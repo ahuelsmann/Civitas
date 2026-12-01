@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Civitas.Client/Civitas.Client.csproj" />
+    <Project Path="src/Civitas.Core/Civitas.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Civitas.Architecture.Tests/Civitas.Architecture.Tests.csproj" />
+    <Project Path="tests/Civitas.Core.Tests/Civitas.Core.Tests.csproj" />
+  </Folder>
+</Solution>
