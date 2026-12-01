@@ -16,7 +16,7 @@ public readonly record struct HexCoord(int Q, int R)
     /// Derived cube coordinate satisfying <c>Q + R + S == 0</c>.
     /// Throws <see cref="OverflowException"/> if <c>-Q - R</c> exceeds 32-bit signed integer bounds.
     /// </summary>
-    public int S => checked(-Q - R);
+    public int S => checked((int)(-(long)Q - R));
 
     /// <summary>
     /// Computes the exact hex-step Manhattan distance between this hex and <paramref name="other"/> as a 64-bit integer,

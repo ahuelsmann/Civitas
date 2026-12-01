@@ -236,6 +236,14 @@ public sealed class HexTopologyTests
         Assert.Equal((12, 8), (HexMapDimensions.Gigantic.ChunkColumns, HexMapDimensions.Gigantic.ChunkRows));
         Assert.Equal(98_304, HexMapDimensions.Gigantic.TotalTiles);
 
+        var minMap = new HexMapDimensions(HexMapDimensions.MinDimension, HexMapDimensions.MinDimension);
+        Assert.Equal(4, minMap.TotalTiles);
+        Assert.Equal(1, minMap.ChunkColumns);
+        Assert.Equal(1, minMap.ChunkRows);
+        Assert.Equal(1, minMap.TotalChunks);
+
+        Assert.Equal(int.MaxValue, new HexCoord(int.MinValue, 1).S);
+
         var maxMap = new HexMapDimensions(HexMapDimensions.MaxDimension, HexMapDimensions.MaxDimension);
         Assert.Equal(268_435_456, maxMap.TotalTiles);
         Assert.Equal(512, maxMap.ChunkColumns);
