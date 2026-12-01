@@ -7,7 +7,7 @@ namespace Civitas.Core.Tests.World;
 public sealed class HexTopologyTests
 {
     [Fact]
-    public void HexDirection_All_ContainsSixDistinctClockwiseDirections()
+    public void HexDirectionAllContainsSixDistinctClockwiseDirections()
     {
         ReadOnlySpan<HexDirection> all = HexDirectionExtensions.All;
 
@@ -21,7 +21,7 @@ public sealed class HexTopologyTests
     }
 
     [Fact]
-    public void HexDirection_OppositeAndRotations_AreSymmetricInvariants()
+    public void HexDirectionOppositeAndRotationsAreSymmetricInvariants()
     {
         foreach (HexDirection dir in HexDirectionExtensions.All)
         {
@@ -34,7 +34,7 @@ public sealed class HexTopologyTests
     }
 
     [Fact]
-    public void HexDirection_OutOfRange_ThrowsArgumentOutOfRangeException()
+    public void HexDirectionOutOfRangeThrowsArgumentOutOfRangeException()
     {
         const HexDirection invalid = (HexDirection)99;
 
@@ -49,7 +49,7 @@ public sealed class HexTopologyTests
     [InlineData(7, -3)]
     [InlineData(-12, 19)]
     [InlineData(255, 159)]
-    public void HexCoord_CubeSumInvariant_AlwaysEqualsZero(int q, int r)
+    public void HexCoordCubeSumInvariantAlwaysEqualsZero(int q, int r)
     {
         var hex = new HexCoord(q, r);
 
@@ -61,7 +61,7 @@ public sealed class HexTopologyTests
     [InlineData(1, 1)]
     [InlineData(-4, 7)]
     [InlineData(13, -8)]
-    public void HexCoord_NeighborSymmetry_SteppingThereAndOppositeReturnsOrigin(int q, int r)
+    public void HexCoordNeighborSymmetrySteppingThereAndOppositeReturnsOrigin(int q, int r)
     {
         var origin = new HexCoord(q, r);
 
@@ -75,7 +75,7 @@ public sealed class HexTopologyTests
     }
 
     [Fact]
-    public void HexCoord_DistanceTo_SatisfiesMetricSpaceAxiomsAndLargeCoordinateSafety()
+    public void HexCoordDistanceToSatisfiesMetricSpaceAxiomsAndLargeCoordinateSafety()
     {
         var a = new HexCoord(-5, 9);
         var b = new HexCoord(4, -2);
@@ -91,7 +91,23 @@ public sealed class HexTopologyTests
     }
 
     [Fact]
-    public void HexCoord_OddROffsetConversion_RoundtripsAcrossNegativeZeroAndPositiveGrid()
+    public void HexCoordExtremeCoordinateOverflowThrowsOverflowExceptionInsteadOfWrapping()
+    {
+        var maxEast = new HexCoord(int.MaxValue, 0);
+        var minWest = new HexCoord(int.MinValue, 0);
+        var minusOneWest = new HexCoord(-1, 0);
+
+        Assert.Equal(2_147_483_648L, maxEast.LongDistanceTo(minusOneWest));
+        Assert.Throws<OverflowException>(() => maxEast.DistanceTo(minusOneWest));
+        Assert.Throws<OverflowException>(() => minWest.S);
+        Assert.Throws<OverflowException>(() => maxEast.Neighbor(HexDirection.East));
+        Assert.Throws<OverflowException>(() => minWest.Neighbor(HexDirection.West));
+        Assert.Throws<OverflowException>(() => new HexCoord(int.MaxValue, 2).ToOffset());
+        Assert.Throws<OverflowException>(() => HexCoord.FromOffset(int.MaxValue, -2));
+    }
+
+    [Fact]
+    public void HexCoordOddROffsetConversionRoundtripsAcrossNegativeZeroAndPositiveGrid()
     {
         for (int row = -9; row <= 9; row++)
         {
@@ -107,7 +123,7 @@ public sealed class HexTopologyTests
     }
 
     [Fact]
-    public void HexEdgeMask_SharedEdgeOperations_MaintainReciprocalBorderSymmetry()
+    public void HexEdgeMaskSharedEdgeOperationsMaintainReciprocalBorderSymmetry()
     {
         HexEdgeMask westState = HexEdgeMask.None;
         HexEdgeMask eastState = HexEdgeMask.None;
@@ -124,7 +140,6 @@ public sealed class HexTopologyTests
             Assert.Equal(1, updatedTile.EdgeCount);
             Assert.Equal(1, updatedNeighbor.EdgeCount);
 
-            // Corrupting one side must be detected as non-reciprocal.
             Assert.False(updatedTile.HasReciprocalEdgeWith(HexEdgeMask.None, dir));
 
             (HexEdgeMask clearedTile, HexEdgeMask clearedNeighbor) =
@@ -138,7 +153,7 @@ public sealed class HexTopologyTests
     }
 
     [Fact]
-    public void HexEdgeMask_BitwiseAndFlagsValidation_EnforcesSixBitDomain()
+    public void HexEdgeMaskBitwiseAndEdgesValidationEnforcesSixBitDomain()
     {
         HexEdgeMask ne = HexEdgeMask.ForDirection(HexDirection.NorthEast);
         HexEdgeMask sw = HexEdgeMask.ForDirection(HexDirection.SouthWest);
@@ -154,7 +169,7 @@ public sealed class HexTopologyTests
     }
 
     [Fact]
-    public void HexMapDimensions_CylindricalEastWestWrapAndPolarBounds_AreExactAndSymmetric()
+    public void HexMapDimensionsCylindricalEastWestWrapAndPolarBoundsAreExactAndSymmetric()
     {
         var map = new HexMapDimensions(width: 8, height: 6, wrapsEastWest: true);
 
@@ -162,18 +177,15 @@ public sealed class HexTopologyTests
         Assert.Equal(0, map.WrapOffsetColumn(8));
         Assert.Equal(5, map.WrapOffsetColumn(-11));
 
-        // North pole (row = 0) rejects NorthEast / NorthWest steps.
         HexCoord northEdge = HexCoord.FromOffset(3, 0);
         Assert.False(map.TryResolveNeighbor(northEdge, HexDirection.NorthEast, out _));
         Assert.False(map.TryResolveNeighbor(northEdge, HexDirection.NorthWest, out _));
         Assert.True(map.TryResolveNeighbor(northEdge, HexDirection.East, out _));
 
-        // South pole (row = Height - 1) rejects SouthEast / SouthWest steps.
         HexCoord southEdge = HexCoord.FromOffset(3, map.Height - 1);
         Assert.False(map.TryResolveNeighbor(southEdge, HexDirection.SouthEast, out _));
         Assert.False(map.TryResolveNeighbor(southEdge, HexDirection.SouthWest, out _));
 
-        // Every valid step across the entire cylindrical world (including seam col=0 <-> col=7) must be reciprocal!
         for (int row = 0; row < map.Height; row++)
         {
             for (int col = 0; col < map.Width; col++)
@@ -198,7 +210,7 @@ public sealed class HexTopologyTests
     }
 
     [Fact]
-    public void HexMapDimensions_NonWrappingMap_RejectsEastAndWestEdgeCrossings()
+    public void HexMapDimensionsNonWrappingMapRejectsEastAndWestEdgeCrossings()
     {
         var bounded = new HexMapDimensions(width: 8, height: 6, wrapsEastWest: false);
 
@@ -212,8 +224,10 @@ public sealed class HexTopologyTests
     }
 
     [Fact]
-    public void HexMapDimensions_PresetsChunkIndexingAndValidation_BehaveExpectedly()
+    public void HexMapDimensionsPresetsChunkIndexingAndMaxDimensionBoundsBehaveExpectedly()
     {
+        Assert.Equal(2, HexMapDimensions.MinDimension);
+        Assert.Equal(16_384, HexMapDimensions.MaxDimension);
         Assert.Equal(32, HexMapDimensions.ChunkSize);
         Assert.Equal(1024, HexMapDimensions.TilesPerChunk);
 
@@ -222,13 +236,25 @@ public sealed class HexTopologyTests
         Assert.Equal((12, 8), (HexMapDimensions.Gigantic.ChunkColumns, HexMapDimensions.Gigantic.ChunkRows));
         Assert.Equal(98_304, HexMapDimensions.Gigantic.TotalTiles);
 
+        var maxMap = new HexMapDimensions(HexMapDimensions.MaxDimension, HexMapDimensions.MaxDimension);
+        Assert.Equal(268_435_456, maxMap.TotalTiles);
+        Assert.Equal(512, maxMap.ChunkColumns);
+        Assert.Equal(512, maxMap.ChunkRows);
+        Assert.Equal(262_144, maxMap.TotalChunks);
+
         (int chunkCol, int chunkRow, int localCol, int localRow) =
             HexMapDimensions.Epic.GetChunkLocation(col: 67, row: 99);
         Assert.Equal((2, 3, 3, 3), (chunkCol, chunkRow, localCol, localRow));
 
+        Assert.Throws<ArgumentOutOfRangeException>(() => new HexMapDimensions(1, 32));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new HexMapDimensions(32, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => new HexMapDimensions(0, 32));
         Assert.Throws<ArgumentOutOfRangeException>(() => new HexMapDimensions(32, -1));
-        Assert.Throws<OverflowException>(() => new HexMapDimensions(70_000, 70_000));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new HexMapDimensions(HexMapDimensions.MaxDimension + 1, 32));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new HexMapDimensions(32, HexMapDimensions.MaxDimension + 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new HexMapDimensions(int.MaxValue, 32));
         Assert.Throws<ArgumentOutOfRangeException>(() => HexMapDimensions.Compact.GetChunkLocation(64, 0));
 
         Assert.Equal(0, (int)CameraViewMode.TopDown2D);

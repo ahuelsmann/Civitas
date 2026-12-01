@@ -48,7 +48,7 @@ Further documentation:
 
 ### Prerequisites
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`10.0.100` or newer feature band via [`global.json`](global.json))
-- Visual Studio 2022 (17.13+) or Visual Studio 2026 with `.slnx` support (optional, for IDE workflow)
+- Visual Studio 2026 (18.0+) with `.slnx` and `.NET 10` support (optional, for IDE workflow)
 
 ### Build & Test (CLI)
 
@@ -59,7 +59,7 @@ dotnet test Civitas.slnx -c Release --no-build
 
 ### Run the Prototype Shell
 
-- **Visual Studio 2022 / 2026:** Open [`Civitas.slnx`](Civitas.slnx), set `Civitas.Client` as the startup project, and press **`F5`**.
+- **Visual Studio 2026 (18.0+):** Open [`Civitas.slnx`](Civitas.slnx), set `Civitas.Client` as the startup project, and press **`F5`**.
 - **Command Line:**
   ```powershell
   dotnet run --project src/Civitas.Client/Civitas.Client.csproj

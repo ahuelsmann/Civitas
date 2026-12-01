@@ -7,6 +7,16 @@ namespace Civitas.Core.World;
 public sealed record HexMapDimensions
 {
     /// <summary>
+    /// Minimum supported map width or height in hexes.
+    /// </summary>
+    public const int MinDimension = 2;
+
+    /// <summary>
+    /// Maximum supported map width or height in hexes (<c>16,384 x 16,384 = 268,435,456</c> tiles).
+    /// </summary>
+    public const int MaxDimension = 16_384;
+
+    /// <summary>
     /// Edge length of a spatial map chunk in hexes (<c>32x32</c>).
     /// </summary>
     public const int ChunkSize = 32;
@@ -27,15 +37,14 @@ public sealed record HexMapDimensions
     public const int TilesPerChunk = ChunkSize * ChunkSize;
 
     /// <summary>
-    /// Initializes validated map dimensions.
+    /// Initializes validated map dimensions within <c>[MinDimension, MaxDimension]</c>.
     /// </summary>
     public HexMapDimensions(int width, int height, bool wrapsEastWest = true)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
-
-        // Ensure total tile count fits safely within 32-bit signed indexing.
-        _ = checked(width * height);
+        ArgumentOutOfRangeException.ThrowIfLessThan(width, MinDimension);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(width, MaxDimension);
+        ArgumentOutOfRangeException.ThrowIfLessThan(height, MinDimension);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(height, MaxDimension);
 
         Width = width;
         Height = height;
@@ -85,22 +94,22 @@ public sealed record HexMapDimensions
     /// <summary>
     /// Total number of addressable hex tiles on the map.
     /// </summary>
-    public int TotalTiles => Width * Height;
+    public int TotalTiles => checked(Width * Height);
 
     /// <summary>
     /// Number of <c>32x32</c> chunk columns spanning <see cref="Width"/>.
     /// </summary>
-    public int ChunkColumns => (Width + ChunkSize - 1) / ChunkSize;
+    public int ChunkColumns => checked((Width + ChunkSize - 1) / ChunkSize);
 
     /// <summary>
     /// Number of <c>32x32</c> chunk rows spanning <see cref="Height"/>.
     /// </summary>
-    public int ChunkRows => (Height + ChunkSize - 1) / ChunkSize;
+    public int ChunkRows => checked((Height + ChunkSize - 1) / ChunkSize);
 
     /// <summary>
     /// Total number of chunks required to cover the world.
     /// </summary>
-    public int TotalChunks => ChunkColumns * ChunkRows;
+    public int TotalChunks => checked(ChunkColumns * ChunkRows);
 
     /// <summary>
     /// Checks whether <paramref name="row"/> lies within polar bounds <c>[0, Height - 1]</c>.

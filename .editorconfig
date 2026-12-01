@@ -15,6 +15,3 @@ indent_size = 2
 
 [*.sh]
 end_of_line = lf
-
-[tests/**/*.cs]
-dotnet_diagnostic.CA1707.severity = none
