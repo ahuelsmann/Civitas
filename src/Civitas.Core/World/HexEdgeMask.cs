@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Civitas.Core.World;
 
 /// <summary>
-/// Six-bit flags corresponding to the six edges of a Pointy-Top hexagon.
+/// Six-bit flags corresponding to the six neighbor directions of a Pointy-Top hexagon.
 /// </summary>
 [Flags]
 public enum HexEdges
@@ -19,8 +19,9 @@ public enum HexEdges
 }
 
 /// <summary>
-/// Compact, immutable 6-bit value type representing roads, walls, fences, or gates on the 6 edges of a hex tile,
-/// including reciprocal shared-edge helpers between neighboring hexes.
+/// Compact, immutable 6-bit value type representing directional tile-to-tile neighbor links (such as road links,
+/// river crossings, or autotiling connections between adjacent tile-owned border tiles), including reciprocal
+/// shared-direction helpers between neighboring hexes. Borders themselves are tile-owned rather than stored between edges.
 /// </summary>
 public readonly record struct HexEdgeMask
 {
@@ -151,8 +152,8 @@ public readonly record struct HexEdgeMask
     public HexEdgeMask BitwiseAnd(HexEdgeMask other) => new((byte)(_bits & other._bits));
 
     /// <summary>
-    /// Sets a shared border/road edge on <paramref name="tileMask"/> facing <paramref name="directionToNeighbor"/>
-    /// and mirrors the reciprocal opposite edge on <paramref name="neighborMask"/>.
+    /// Sets a shared directional link on <paramref name="tileMask"/> facing <paramref name="directionToNeighbor"/>
+    /// and mirrors the reciprocal opposite direction on <paramref name="neighborMask"/>.
     /// </summary>
     public static (HexEdgeMask Tile, HexEdgeMask Neighbor) WithSharedEdge(
         HexEdgeMask tileMask,
@@ -164,8 +165,8 @@ public readonly record struct HexEdgeMask
     }
 
     /// <summary>
-    /// Clears a shared border/road edge on <paramref name="tileMask"/> facing <paramref name="directionToNeighbor"/>
-    /// and clears the reciprocal opposite edge on <paramref name="neighborMask"/>.
+    /// Clears a shared directional link on <paramref name="tileMask"/> facing <paramref name="directionToNeighbor"/>
+    /// and clears the reciprocal opposite direction on <paramref name="neighborMask"/>.
     /// </summary>
     public static (HexEdgeMask Tile, HexEdgeMask Neighbor) WithoutSharedEdge(
         HexEdgeMask tileMask,
@@ -177,8 +178,8 @@ public readonly record struct HexEdgeMask
     }
 
     /// <summary>
-    /// Verifies that this tile's edge facing <paramref name="directionToNeighbor"/> matches the reciprocal
-    /// opposite edge on <paramref name="neighborMask"/>.
+    /// Verifies that this tile's directional link facing <paramref name="directionToNeighbor"/> matches the reciprocal
+    /// opposite direction on <paramref name="neighborMask"/>.
     /// </summary>
     public bool HasReciprocalEdgeWith(HexEdgeMask neighborMask, HexDirection directionToNeighbor)
     {

@@ -1,29 +1,29 @@
 # Civitas
 
-**Back to the roots.** A deliberate, turn-based 4X grand strategy game inspired by the tactile golden era of *Civilization I & II*—where nothing happens automatically and every road, border wall, and outpost of your state is earned by hand.
+**Back to the roots.** A deliberate, turn-based 4X grand strategy game inspired by the tactile golden era of *Civilization I & II*—where every road, fortified border tile, checkpoint, and off-world outpost is earned by hand across unified planetary, star system, and galaxy hex maps.
 
 ---
 
 ## Core Pillars
 
-### 1. Zero Automation
-Modern 4X games abstract logistics and territory into passive sliders and autonomous AI worker swarms. **Civitas** restores deliberate human command:
-- **Manual Tile-by-Tile Engineering:** Roads, specialized extraction sites, airfields, radar stations, and fortifications are built explicitly by engineering units spending Movement and Action Points.
-- **Player-Drawn Blueprints & Corridors:** Plan multi-turn road corridors, defensive perimeters, and industrial zones directly on the map as persistent visual blueprints—never autonomous AI auto-workers making choices behind your back.
+### 1. Deliberate Command & Optional Tech-Unlocked Automation
+Modern 4X games force passive empire sprawl through opaque sliders and autonomous worker swarms from Turn 1. **Civitas** starts with deliberate human command:
+- **Manual Tile-by-Tile Engineering:** Roads, specialized extraction sites, airfields, spaceports, radar/surveillance stations, and fortifications are built explicitly by units spending Movement and Action Points.
+- **Player-Drawn Blueprints & Optional Tech Automation:** Plan multi-turn road corridors, border lines, and industrial zones directly on the map as persistent visual blueprints. Later technologies unlock **optional automation** (such as Auto-Explore and automated freighter routes) under explicit player control.
 
-### 2. Pointy-Top Hex World & Tangible Edge Borders
-- **Cylindrical Worlds at Epic Scale:** Configurable map dimensions from compact theaters up to multi-day epic campaigns with seamless East-West cylindrical wrapping and polar ice boundaries, streamed in cache-friendly `32x32` chunks.
-- **Hex Tiles + Physical Hex-Edge Fortifications:** Cities, roads, watchtowers, and specialized sites occupy **Pointy-Top Hex tiles**, while physical **walls, fences, checkpoints, and gates** are built directly along the **6 shared hex edges**. Territory is held by stone, steel, and garrisoned border posts—not passive culture blobs.
+### 2. Unified Multi-Scale Pointy-Top Hex World & Tile-Owned Borders
+- **Everything Lives on Hex Tiles:** Cities, roads, watchtowers, fortified borders (`Fence`, `Wall`, `FortifiedLine`), and **border crossings** (`BorderCrossing` checkpoints with `Open`, `Customs`, `Restricted`, and `Closed` regimes) live directly **on Pointy-Top hex tiles**—never drawn or simulated between tile edges. Adjacent border and crossing tiles connect cleanly through their centers along shared neighbor directions.
+- **„Map ist Map“ (`Planet`, `StarSystem`, `Galaxy`):** One unified Pointy-Top hex engine powers planetary theaters (cylindrical East-West wrap, polar bounds, `32x32` chunks), Star System maps, and Galaxy maps with direct map combat and a shared turn cadence.
+- **Turn-1 Space Fog & Exploration:** Star System / Galaxy views exist from Turn 1 (initially only Earth, Moon, and Sun are visible; the rest starts in **Fog**). Technologies unlock scouts, ships, aircraft, satellites, telescopes, space probes, deep-space research ships, and surveillance stations to clear Fog, plus **Settler + Colony Ship** landings and space special tiles (**Checkpoints**, **Surveillance**, **Research**, **Asteroid Mining**, **Jump Gates**).
 
-### 3. Three Orthogonal Progression Trees & State Diplomacy
-- **Technology, Culture, and Laws:**
-  - **Technology** unlocks material capabilities, infrastructure, and military hardware.
-  - **Culture** shapes civic cohesion, state identity, and public legitimacy.
-  - **Laws** define constitutional and political paths with sharp, structural trade-offs rather than linear bonuses.
-- **Persona-Free State Diplomacy & Cold-War Espionage:** Negotiate with institutional states—not cartoon leaderheads—through formal treaties, border regimes, embargoes, and covert intelligence operations featuring **Secret Service**, **Secret Police**, **Secret Agents**, and black-budget installations such as **Area 51**.
+### 3. Streamlined Logistics, Three Progression Axes & Open-Ended Statecraft
+- **~7 Clear Resources (No Complex Production Chains):** Planetary networks and Spaceport/Freighter logistics move ~7 readable resources cleanly across planetary and space theaters.
+- **Technology, Culture, and Laws:** Three orthogonal progression axes governing material hardware/sensors, civic legitimacy, and constitutional trade-offs *(detailed tree content will be designed in later slices)*. **Culture & Laws** have **mutually exclusive branching forks** (choosing one branch locks out the alternative branches at that fork—no civilization can unlock every Culture or Law path), while **Technology** stays broadly open **but** supports **cross-tree constraints/interactions** with Culture and Laws (e.g., an authoritarian Culture or specific Law can forbid/lock certain Technologies, or enable others).
+- **Simple, Impersonal State Diplomacy & Espionage:** Negotiate with institutional states—never cartoon leaderheads—through formal treaties, checkpoint regimes, embargoes, and covert intelligence (**Secret Service**, **Secret Police**, **Secret Agents**, **Area 51**).
+- **Open-Ended Campaigns:** No artificial victory conditions—play endlessly and compare empires anytime via the discipline comparison ledger (`F7`).
 
 ### 4. Classic PC Command Ledgers (`F1`–`F7`) & Dual Orthographic Camera
-- **High-Density Command Ledgers (`F1`–`F7`):** Keyboard-first, sortable PC tables give instant command over cities, industrial/military sites, border posts, logistics corridors, intelligence networks, and state decrees without tedious map-hunt micromanagement.
+- **High-Density Command Ledgers (`F1`–`F7`):** Keyboard-first, sortable PC tables give instant command over cities/colonies, infrastructure & space sites, military forces, tile-owned borders & crossings, progression, state diplomacy, intelligence dossiers, and the anytime discipline comparison ledger (`F7`).
 - **Dual Orthographic Perspective (`Tab`):** Press `Tab` at any moment to switch seamlessly between a crisp **`90°` 2D tactical map** (*Civ I* strategic clarity) and a **`30°–35°` 2.5D isometric diorama** (*Civ II* tabletop depth) backed by one unified orthographic renderer and shared asset set.
 
 ---
@@ -32,14 +32,14 @@ Modern 4X games abstract logistics and territory into passive sliders and autono
 
 | Project | Target | Responsibility |
 | --- | --- | --- |
-| [`src/Civitas.Core`](src/Civitas.Core) | `net10.0` | Engine-free, deterministic simulation core, Pointy-Top hex math, cylindrical wrapping, and edge-border masks (`0` external NuGet packages) |
+| [`src/Civitas.Core`](src/Civitas.Core) | `net10.0` | Engine-free, deterministic simulation core, Pointy-Top hex math, cylindrical wrapping, `MapScale`, tile-owned border grids, and directional link masks (`0` external NuGet packages) |
 | [`src/Civitas.Client`](src/Civitas.Client) | `net10.0` | Cross-platform MonoGame DesktopGL shell with dual orthographic camera (`90°` 2D <-> `32°` 2.5D) |
-| [`tests/Civitas.Core.Tests`](tests/Civitas.Core.Tests) | `net10.0` | Unit tests for hex coordinates, neighbor symmetry, odd-r offset conversion, cylindrical wrap, and reciprocal edge masks |
+| [`tests/Civitas.Core.Tests`](tests/Civitas.Core.Tests) | `net10.0` | Unit tests for hex coordinates, neighbor symmetry, odd-r offset conversion, cylindrical wrap, tile-owned borders, and directional link masks |
 | [`tests/Civitas.Architecture.Tests`](tests/Civitas.Architecture.Tests) | `net10.0` | Enforces strict dependency boundaries (`Civitas.Core` never references `MonoGame`, UI toolkits, or `Civitas.Client`) |
 
 Further documentation:
 - [Game Vision & Technical Architecture](docs/game-vision.md)
-- [ADR Index](docs/adr/README.md) · [ADR-0001: Pointy-Top Hex Topology & Headless .NET Core](docs/adr/0001-hex-topology-and-headless-dotnet-core.md)
+- [ADR Index](docs/adr/README.md) · [ADR-0001: Pointy-Top Hex Topology & Headless .NET Core](docs/adr/0001-hex-topology-and-headless-dotnet-core.md) · [ADR-0002: Tile-Owned Borders & Unified Multi-Scale Maps](docs/adr/0002-tile-owned-borders-and-unified-multiscale-maps.md)
 - [Agent Workflow & Governance](AGENTS.md)
 
 ---

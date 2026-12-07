@@ -1,12 +1,12 @@
 # ADR-0001: Pointy-Top Hex Topology, Engine-Free `Civitas.Core`, and MonoGame Dual Orthographic Client
 
-- **Status:** Accepted
+- **Status:** Accepted *(hex-edge border placement superseded by [ADR-0002](0002-tile-owned-borders-and-unified-multiscale-maps.md))*
 - **Date:** 2026-12-01
 - **Tracking Issue:** [#6](https://github.com/ahuelsmann/Civitas/issues/6)
 
 ## Context
 
-**Civitas** is a turn-based 4X strategy game centered on manual tile-by-tile infrastructure, physical border walls/gates along tile boundaries, multi-day epic campaigns (`32x32` chunked cylindrical worlds), and instant switching (`Tab`) between a `90°` 2D tactical map and a `30°–35°` 2.5D isometric diorama.
+**Civitas** is a turn-based 4X strategy game centered on manual tile-by-tile infrastructure, tangible fortified borders and checkpoints, multi-day epic campaigns (`32x32` chunked cylindrical worlds), and instant switching (`Tab`) between a `90°` 2D tactical map and a `30°–35°` 2.5D isometric diorama.
 
 Early bootstrap choices determine long-term velocity and simulation integrity across three axes:
 1. **Map Topology:** Whether to commit directly to a concrete hex geometry or hide world coordinates behind generic `IMapTopology` abstractions (e.g., to keep square and hex grids interchangeable).
@@ -17,7 +17,7 @@ Early bootstrap choices determine long-term velocity and simulation integrity ac
 
 1. **Concrete Pointy-Top Hex Geometry (No `IMapTopology` Abstraction):**
    - Standardize across the entire codebase on **Pointy-Top Hexes** using axial coordinates `HexCoord(int Q, int R)` (`S = -Q - R`) for distance/ring/direction math and **odd-r offset coordinates `(col, row)`** for dense chunked array storage and East-West cylindrical wrapping (`HexMapDimensions`).
-   - Represent tile-boundary infrastructure and fortifications (walls, fences, checkpoints, directional road links) via an immutable 6-bit value type `HexEdgeMask` indexed by `HexDirection` (`NorthEast = 0` clockwise to `NorthWest = 5`), with explicit helpers enforcing reciprocal shared-edge symmetry between neighboring hexes.
+   - Represent directional tile-to-tile neighbor links (such as road links or autotiled border-tile connections) via an immutable 6-bit value type `HexEdgeMask` indexed by `HexDirection` (`NorthEast = 0` clockwise to `NorthWest = 5`), with explicit helpers enforcing reciprocal link symmetry between neighboring hexes. *(Note: Physical borders and border crossings themselves are tile-owned rather than stored between edges; see [ADR-0002](0002-tile-owned-borders-and-unified-multiscale-maps.md).)*
    - Reject `IMapTopology` or runtime-swappable grid abstractions: hex neighbor cardinality (`6`), edge masks (`6` bits), chunk portal geometry, and hex rendering are foundational domain invariants.
 
 2. **Strict Engine-Free `Civitas.Core` (`net10.0`, Zero External NuGet Packages):**
