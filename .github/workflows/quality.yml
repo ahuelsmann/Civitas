@@ -3,14 +3,16 @@ name: Quality
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: quality-${{ github.event_name }}-${{ github.run_id }}
-  cancel-in-progress: false
+  group: quality-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}', github.event_name, github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
@@ -28,6 +30,18 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Validate line endings
+        shell: pwsh
+        run: ./scripts/Test-LineEndings.ps1
+
+      - name: Validate documentation links
+        shell: pwsh
+        run: ./scripts/Test-DocumentationLinks.ps1
+
+      - name: Validate Spec-Kit governance
+        shell: pwsh
+        run: ./scripts/Test-SpecKitGovernance.ps1
+
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -43,4 +57,12 @@ jobs:
         run: dotnet build Civitas.slnx -c Release --no-restore
 
       - name: Run unit and architecture tests
-        run: dotnet test Civitas.slnx -c Release --no-build --logger "console;verbosity=normal"
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath artifacts/test-results) {
+            Remove-Item -LiteralPath artifacts/test-results -Recurse -Force
+          }
+          dotnet test Civitas.slnx -c Release --no-build --logger trx --results-directory artifacts/test-results
+          $testExitCode = $LASTEXITCODE
+          ./scripts/Test-TestRunResults.ps1 -Path artifacts/test-results -MinimumPassed 25 -MinimumFiles 2 -RequiredAssemblies Civitas.Core.Tests.dll,Civitas.Architecture.Tests.dll
+          exit $testExitCode

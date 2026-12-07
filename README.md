@@ -40,6 +40,7 @@ Modern 4X games force passive empire sprawl through opaque sliders and autonomou
 Further documentation:
 - [Game Vision & Technical Architecture](docs/game-vision.md)
 - [ADR Index](docs/adr/README.md) · [ADR-0001: Pointy-Top Hex Topology & Headless .NET Core](docs/adr/0001-hex-topology-and-headless-dotnet-core.md) · [ADR-0002: Tile-Owned Borders & Unified Multi-Scale Maps](docs/adr/0002-tile-owned-borders-and-unified-multiscale-maps.md) · [ADR-0003: Godot 4.7.2 (.NET / C#) Client Engine](docs/adr/0003-godot4-dotnet-client-engine.md)
+- [Spec-Kit Feature Specifications](specs/README.md)
 - [Agent Workflow & Governance](AGENTS.md)
 
 ---
