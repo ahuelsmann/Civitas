@@ -1,6 +1,6 @@
 # ADR-0001: Pointy-Top Hex Topology, Engine-Free `Civitas.Core`, and MonoGame Dual Orthographic Client
 
-- **Status:** Accepted *(hex-edge border placement superseded by [ADR-0002](0002-tile-owned-borders-and-unified-multiscale-maps.md))*
+- **Status:** Accepted *(hex-edge border placement superseded by [ADR-0002](0002-tile-owned-borders-and-unified-multiscale-maps.md); MonoGame client engine superseded by [ADR-0003](0003-godot4-dotnet-client-engine.md))*
 - **Date:** 2026-12-01
 - **Tracking Issue:** [#6](https://github.com/ahuelsmann/Civitas/issues/6)
 
@@ -24,7 +24,7 @@ Early bootstrap choices determine long-term velocity and simulation integrity ac
    - Place all world geometry, simulation state, pathfinding (`HPA*`), progression trees (*Technology, Culture, Laws*), state diplomacy, espionage, and savegame logic inside `src/Civitas.Core` with **zero** external NuGet dependencies.
    - Guard this boundary continuously via `tests/Civitas.Architecture.Tests`, verifying that `Civitas.Core`'s assembly manifest never references `MonoGame*`, `Myra*`, or `Civitas.Client`.
 
-3. **MonoGame (`DesktopGL`) Client with Unified Orthographic Dual-View Camera:**
+3. **MonoGame (`DesktopGL`) Client with Unified Orthographic Dual-View Camera *(Superseded by [ADR-0003](0003-godot4-dotnet-client-engine.md))*:**
    - Implement `src/Civitas.Client` on `MonoGame.Framework.DesktopGL` targeting `net10.0`.
    - Drive both camera modes (`CameraViewMode.TopDown2D` at `90°` and `CameraViewMode.Isometric25D` at `30°–35°` pitch) from a single world-space coordinate plane using orthographic projection matrices, allowing `Tab` to transition seamlessly on one shared geometry and asset pipeline.
    - Support `--headless-check` in `Civitas.Client` so CI pipelines validate client startup invariants without requiring a GPU or window server.

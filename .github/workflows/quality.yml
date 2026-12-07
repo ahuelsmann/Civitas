@@ -44,6 +44,3 @@ jobs:
 
       - name: Run unit and architecture tests
         run: dotnet test Civitas.slnx -c Release --no-build --logger "console;verbosity=normal"
-
-      - name: Verify headless client bootstrap
-        run: dotnet run --project src/Civitas.Client/Civitas.Client.csproj -c Release --no-build -- --headless-check

@@ -1,20 +1,20 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Godot.NET.Sdk/4.7.2">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>Civitas.Client</RootNamespace>
     <AssemblyName>Civitas.Client</AssemblyName>
-    <Description>MonoGame DesktopGL client shell for Civitas with dual orthographic camera.</Description>
+    <Description>Godot 4.7.2 (.NET) client for Civitas with A+B Hybrid 3D hex cartography, multi-scale zoom, and F1 command ledger.</Description>
+    <!-- Godot.NET.Sdk implicitly defines Version on GodotSharp/Godot.SourceGenerators PackageReferences, which conflicts with CPM. -->
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <!-- Godot Nodes and RefCounted Resources implement IDisposable for handle release, while lifetime is owned by the SceneTree/RefCounted engine. -->
+    <NoWarn>$(NoWarn);CA2000;CA2213</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <AssemblyAttribute Include="System.CLSCompliantAttribute">
       <_Parameter1>false</_Parameter1>
     </AssemblyAttribute>
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="MonoGame.Framework.DesktopGL" />
   </ItemGroup>
 
   <ItemGroup>

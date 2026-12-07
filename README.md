@@ -33,13 +33,13 @@ Modern 4X games force passive empire sprawl through opaque sliders and autonomou
 | Project | Target | Responsibility |
 | --- | --- | --- |
 | [`src/Civitas.Core`](src/Civitas.Core) | `net10.0` | Engine-free, deterministic simulation core, Pointy-Top hex math, cylindrical wrapping, `MapScale`, tile-owned border grids, and directional link masks (`0` external NuGet packages) |
-| [`src/Civitas.Client`](src/Civitas.Client) | `net10.0` | Cross-platform MonoGame DesktopGL shell with dual orthographic camera (`90°` 2D <-> `32°` 2.5D) |
+| [`src/Civitas.Client`](src/Civitas.Client) | `net10.0` | Godot 4.7.2 (.NET / C#) client with `A+B Hybrid` 3D hex cartography, dual orthographic camera (`90°` 2D <-> `32°` 3D), `360°` yaw rotation, multi-scale zoom, and `F1` Command Ledger |
 | [`tests/Civitas.Core.Tests`](tests/Civitas.Core.Tests) | `net10.0` | Unit tests for hex coordinates, neighbor symmetry, odd-r offset conversion, cylindrical wrap, tile-owned borders, and directional link masks |
-| [`tests/Civitas.Architecture.Tests`](tests/Civitas.Architecture.Tests) | `net10.0` | Enforces strict dependency boundaries (`Civitas.Core` never references `MonoGame`, UI toolkits, or `Civitas.Client`) |
+| [`tests/Civitas.Architecture.Tests`](tests/Civitas.Architecture.Tests) | `net10.0` | Enforces strict dependency boundaries (`Civitas.Core` never references `GodotSharp`, `Godot`, `MonoGame`, UI toolkits, or `Civitas.Client`) |
 
 Further documentation:
 - [Game Vision & Technical Architecture](docs/game-vision.md)
-- [ADR Index](docs/adr/README.md) · [ADR-0001: Pointy-Top Hex Topology & Headless .NET Core](docs/adr/0001-hex-topology-and-headless-dotnet-core.md) · [ADR-0002: Tile-Owned Borders & Unified Multi-Scale Maps](docs/adr/0002-tile-owned-borders-and-unified-multiscale-maps.md)
+- [ADR Index](docs/adr/README.md) · [ADR-0001: Pointy-Top Hex Topology & Headless .NET Core](docs/adr/0001-hex-topology-and-headless-dotnet-core.md) · [ADR-0002: Tile-Owned Borders & Unified Multi-Scale Maps](docs/adr/0002-tile-owned-borders-and-unified-multiscale-maps.md) · [ADR-0003: Godot 4.7.2 (.NET / C#) Client Engine](docs/adr/0003-godot4-dotnet-client-engine.md)
 - [Agent Workflow & Governance](AGENTS.md)
 
 ---
@@ -48,6 +48,7 @@ Further documentation:
 
 ### Prerequisites
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`10.0.100` or newer feature band via [`global.json`](global.json))
+- [Godot Engine 4.7.2 (.NET)](https://godotengine.org/download) (`godot` / `godot_console` in `PATH`)
 - Visual Studio 2026 (18.0+) with `.slnx` and `.NET 10` support (optional, for IDE workflow)
 
 ### Build & Test (CLI)
@@ -57,18 +58,21 @@ dotnet build Civitas.slnx -c Release
 dotnet test Civitas.slnx -c Release --no-build
 ```
 
-### Run the Prototype Shell
+### Run the Godot 4.7.2 Client Demo
 
-- **Visual Studio 2026 (18.0+):** Open [`Civitas.slnx`](Civitas.slnx), set `Civitas.Client` as the startup project, and press **`F5`**.
-- **Command Line:**
+- **Command Line (Interactive):**
   ```powershell
-  dotnet run --project src/Civitas.Client/Civitas.Client.csproj
+  godot --path src/Civitas.Client
   ```
-  - Press **`Tab`** to smoothly toggle between the **`90°` Top-Down 2D** tactical view and **`32°` Isometric 2.5D** orthographic projection.
-  - Use **`WASD` / Arrow Keys** to pan the camera and **`Escape`** to exit.
-- **Headless CI Check:**
+  - **`WASD` / Arrow Keys / Middle-Mouse-Drag:** Pan across the map
+  - **`Q` / `E` / Right-Mouse-Drag:** Free `360°` yaw rotation
+  - **`Tab`:** Smoothly toggle between **`32°` Isometric 3D** and **`90°` Top-Down 2D** orthographic projection
+  - **Mouse Wheel (or `1` / `2` / `3`):** Continuous multi-scale semantic zoom across **Earth** (`Planet`) ↔ **Star System** ↔ **Galaxy**
+  - **`F1`:** Toggle the **PC Command Ledger** overlay
+  - **`R`:** Reset camera orientation and framing (`Escape` closes ledger or exits)
+- **Headless Engine Verification:**
   ```powershell
-  dotnet run --project src/Civitas.Client/Civitas.Client.csproj -c Release -- --headless-check
+  godot_console --headless --path src/Civitas.Client --quit
   ```
 
 ---

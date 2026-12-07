@@ -4,7 +4,8 @@ Reserve the next four-digit ADR number and record each material architectural de
 
 | Decision | Status |
 | --- | --- |
-| [ADR-0001: Pointy-Top Hex Topology, Engine-Free `Civitas.Core`, and MonoGame Dual Orthographic Client](0001-hex-topology-and-headless-dotnet-core.md) | Accepted *(border-edge placement superseded by [ADR-0002](0002-tile-owned-borders-and-unified-multiscale-maps.md))* |
+| [ADR-0001: Pointy-Top Hex Topology, Engine-Free `Civitas.Core`, and MonoGame Dual Orthographic Client](0001-hex-topology-and-headless-dotnet-core.md) | Accepted *(border-edge placement superseded by [ADR-0002](0002-tile-owned-borders-and-unified-multiscale-maps.md); MonoGame client superseded by [ADR-0003](0003-godot4-dotnet-client-engine.md))* |
 | [ADR-0002: Tile-Owned Borders, Border Crossings, and Unified Multi-Scale Hex Maps](0002-tile-owned-borders-and-unified-multiscale-maps.md) | Accepted |
+| [ADR-0003: Godot 4.7.2 (.NET / C#) Client Engine and A+B Hybrid 3D Hex Cartography](0003-godot4-dotnet-client-engine.md) | Accepted |
 
 See [AGENTS.md](../../AGENTS.md) for engineering governance and [docs/game-vision.md](../game-vision.md) for the full gameplay and technical specification.

@@ -10,6 +10,8 @@ public sealed class CoreDependencyBoundaryTests
 {
     private static readonly string[] ForbiddenReferencePrefixes =
     [
+        "GodotSharp",
+        "Godot",
         "MonoGame",
         "Myra",
         "Civitas.Client",
@@ -78,6 +80,20 @@ public sealed class CoreDependencyBoundaryTests
 
         Assert.Empty(packageReferences);
         Assert.Empty(projectReferences);
+
+        string? sdkAttribute = projectDocument.Root?.Attribute("Sdk")?.Value;
+        Assert.Equal("Microsoft.NET.Sdk", sdkAttribute);
+
+        string directoryBuildPropsPath = Path.Combine(repositoryRoot, "Directory.Build.props");
+        if (File.Exists(directoryBuildPropsPath))
+        {
+            using FileStream propsStream = File.OpenRead(directoryBuildPropsPath);
+            using XmlReader propsReader = XmlReader.Create(propsStream, readerSettings);
+            XDocument propsDocument = XDocument.Load(propsReader);
+
+            Assert.DoesNotContain(propsDocument.Descendants(), static e => string.Equals(e.Name.LocalName, "PackageReference", StringComparison.Ordinal));
+            Assert.DoesNotContain(propsDocument.Descendants(), static e => string.Equals(e.Name.LocalName, "ProjectReference", StringComparison.Ordinal));
+        }
     }
 
     private static string LocateRepositoryRoot()

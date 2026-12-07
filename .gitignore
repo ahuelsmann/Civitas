@@ -39,12 +39,10 @@ project.fragment.lock.json
 *.snupkg
 *.binlog
 
-# MonoGame Content Pipeline intermediates and outputs
-Content/[Bb]in/
-Content/[Oo]bj/
-**/Content/[Bb]in/
-**/Content/[Oo]bj/
-.mgstats
+# Godot 4 C# metadata and build intermediates
+.godot/
+*.godot.uid
+mono_crash.*.json
 
 # Local artifacts and isolated Git worktrees
 artifacts/
