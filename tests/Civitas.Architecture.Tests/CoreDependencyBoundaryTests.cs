@@ -2,11 +2,12 @@ using System.Reflection;
 using System.Xml;
 using System.Xml.Linq;
 using Civitas.Core.World;
-using Xunit;
+using NUnit.Framework;
 
 namespace Civitas.Architecture.Tests;
 
-public sealed class CoreDependencyBoundaryTests
+[TestFixture]
+internal sealed class CoreDependencyBoundaryTests
 {
     private static readonly string[] ForbiddenReferencePrefixes =
     [
@@ -18,7 +19,7 @@ public sealed class CoreDependencyBoundaryTests
         "Microsoft.Xna",
     ];
 
-    [Fact]
+    [Test]
     public void CivitasCoreAssemblyReferencesContainZeroEngineUiOrClientDependencies()
     {
         Assembly coreAssembly = typeof(HexCoord).Assembly;
@@ -32,27 +33,35 @@ public sealed class CoreDependencyBoundaryTests
                     prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))),
         ];
 
-        Assert.Empty(violations);
+        Assert.That(violations, Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public void CivitasCoreAssemblyReferencesOnlyFrameworkBaseLibraries()
     {
         Assembly coreAssembly = typeof(HexCoord).Assembly;
         AssemblyName[] referencedAssemblies = coreAssembly.GetReferencedAssemblies();
 
-        Assert.All(
-            referencedAssemblies,
-            static asm => Assert.StartsWith("System.", asm.Name ?? string.Empty, StringComparison.Ordinal));
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (AssemblyName asm in referencedAssemblies)
+            {
+                string assemblyName = asm.Name ?? string.Empty;
+                Assert.That(
+                    assemblyName.StartsWith("System.", StringComparison.Ordinal),
+                    Is.True,
+                    $"Unexpected non-System dependency '{assemblyName}'.");
+            }
+        }
     }
 
-    [Fact]
+    [Test]
     public void CivitasCoreProjectManifestDeclaresZeroPackageOrProjectReferences()
     {
         string repositoryRoot = LocateRepositoryRoot();
         string coreProjectPath = Path.Combine(repositoryRoot, "src", "Civitas.Core", "Civitas.Core.csproj");
 
-        Assert.True(File.Exists(coreProjectPath), $"Expected Civitas.Core.csproj at '{coreProjectPath}'.");
+        Assert.That(File.Exists(coreProjectPath), Is.True, $"Expected Civitas.Core.csproj at '{coreProjectPath}'.");
 
         var readerSettings = new XmlReaderSettings
         {
@@ -78,21 +87,38 @@ public sealed class CoreDependencyBoundaryTests
                 .Where(static element => string.Equals(element.Name.LocalName, "ProjectReference", StringComparison.Ordinal)),
         ];
 
-        Assert.Empty(packageReferences);
-        Assert.Empty(projectReferences);
-
-        string? sdkAttribute = projectDocument.Root?.Attribute("Sdk")?.Value;
-        Assert.Equal("Microsoft.NET.Sdk", sdkAttribute);
-
-        string directoryBuildPropsPath = Path.Combine(repositoryRoot, "Directory.Build.props");
-        if (File.Exists(directoryBuildPropsPath))
+        using (Assert.EnterMultipleScope())
         {
-            using FileStream propsStream = File.OpenRead(directoryBuildPropsPath);
-            using XmlReader propsReader = XmlReader.Create(propsStream, readerSettings);
-            XDocument propsDocument = XDocument.Load(propsReader);
+            Assert.That(packageReferences, Is.Empty);
+            Assert.That(projectReferences, Is.Empty);
 
-            Assert.DoesNotContain(propsDocument.Descendants(), static e => string.Equals(e.Name.LocalName, "PackageReference", StringComparison.Ordinal));
-            Assert.DoesNotContain(propsDocument.Descendants(), static e => string.Equals(e.Name.LocalName, "ProjectReference", StringComparison.Ordinal));
+            string? sdkAttribute = projectDocument.Root?.Attribute("Sdk")?.Value;
+            Assert.That(sdkAttribute, Is.EqualTo("Microsoft.NET.Sdk"));
+
+            string directoryBuildPropsPath = Path.Combine(repositoryRoot, "Directory.Build.props");
+            if (File.Exists(directoryBuildPropsPath))
+            {
+                using FileStream propsStream = File.OpenRead(directoryBuildPropsPath);
+                using XmlReader propsReader = XmlReader.Create(propsStream, readerSettings);
+                XDocument propsDocument = XDocument.Load(propsReader);
+
+                XElement[] propsPackageReferences =
+                [
+                    .. propsDocument
+                        .Descendants()
+                        .Where(static e => string.Equals(e.Name.LocalName, "PackageReference", StringComparison.Ordinal)),
+                ];
+
+                XElement[] propsProjectReferences =
+                [
+                    .. propsDocument
+                        .Descendants()
+                        .Where(static e => string.Equals(e.Name.LocalName, "ProjectReference", StringComparison.Ordinal)),
+                ];
+
+                Assert.That(propsPackageReferences, Is.Empty);
+                Assert.That(propsProjectReferences, Is.Empty);
+            }
         }
     }
 
