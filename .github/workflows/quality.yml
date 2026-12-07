@@ -54,15 +54,67 @@ jobs:
         run: dotnet restore Civitas.slnx
 
       - name: Build solution (Release, AnalysisMode=All)
-        run: dotnet build Civitas.slnx -c Release --no-restore
+        run: dotnet build Civitas.slnx -c Release --no-restore -p:DebugType=portable -p:DebugSymbols=true
 
-      - name: Run unit and architecture tests
+      - name: Run unit, architecture, and coverage checks
         shell: pwsh
         run: |
           if (Test-Path -LiteralPath artifacts/test-results) {
             Remove-Item -LiteralPath artifacts/test-results -Recurse -Force
           }
-          dotnet test Civitas.slnx -c Release --no-build --logger trx --results-directory artifacts/test-results
+          dotnet test Civitas.slnx -c Release --no-build -p:DebugType=portable -p:DebugSymbols=true --logger trx --collect:"XPlat Code Coverage" --results-directory artifacts/test-results
           $testExitCode = $LASTEXITCODE
           ./scripts/Test-TestRunResults.ps1 -Path artifacts/test-results -MinimumPassed 25 -MinimumFiles 2 -RequiredAssemblies Civitas.Core.Tests.dll,Civitas.Architecture.Tests.dll
+          ./scripts/Test-CoverageThresholds.ps1 -Path artifacts/test-results
           exit $testExitCode
+
+      - name: Archive test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality-${{ matrix.os }}-${{ github.run_number }}
+          path: |
+            artifacts/test-results/**/*.trx
+            artifacts/test-results/**/coverage.cobertura.xml
+          if-no-files-found: warn
+          retention-days: 30
+
+  mutation-core:
+    name: Mutation Testing (Civitas.Core)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore local tools and Civitas.Core test graph
+        run: |
+          dotnet tool restore
+          dotnet restore tests/Civitas.Core.Tests/Civitas.Core.Tests.csproj
+
+      - name: Run Stryker.NET mutation tests on Civitas.Core
+        shell: pwsh
+        working-directory: tests/Civitas.Core.Tests
+        run: |
+          if (Test-Path -LiteralPath ../../artifacts/stryker) {
+            Remove-Item -LiteralPath ../../artifacts/stryker -Recurse -Force
+          }
+          dotnet stryker --config-file ../../stryker-config.json --skip-version-check --output ../../artifacts/stryker
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Archive Stryker.NET mutation report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stryker-core-${{ github.run_number }}
+          path: artifacts/stryker/**
+          if-no-files-found: warn
+          retention-days: 30

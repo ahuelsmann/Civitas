@@ -9,6 +9,8 @@
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
     <!-- Godot Nodes and RefCounted Resources implement IDisposable for handle release, while lifetime is owned by the SceneTree/RefCounted engine. -->
     <NoWarn>$(NoWarn);CA2000;CA2213</NoWarn>
+    <!-- Guard against stale IDE/MonoGame obj/ or bin/ outputs alongside .godot/mono/temp/obj/. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

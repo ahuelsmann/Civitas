@@ -1,0 +1,18 @@
+{
+  "stryker-config": {
+    "project": "Civitas.Core.csproj",
+    "target-framework": "net10.0",
+    "configuration": "Debug",
+    "mutation-level": "Standard",
+    "reporters": [
+      "progress",
+      "cleartext",
+      "json"
+    ],
+    "thresholds": {
+      "high": 85,
+      "low": 75,
+      "break": 70
+    }
+  }
+}

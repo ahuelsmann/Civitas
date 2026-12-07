@@ -1,0 +1,16 @@
+{
+  "profiles": {
+    "Godot 4 (Play)": {
+      "commandName": "Executable",
+      "executablePath": "godot",
+      "commandLineArgs": "--path . --verbose",
+      "workingDirectory": "."
+    },
+    "Godot 4 (Editor)": {
+      "commandName": "Executable",
+      "executablePath": "godot",
+      "commandLineArgs": "--editor --path .",
+      "workingDirectory": "."
+    }
+  }
+}

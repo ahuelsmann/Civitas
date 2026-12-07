@@ -30,6 +30,7 @@ coverage*.json
 coverage*.xml
 coverage*.info
 BenchmarkDotNet.Artifacts/
+StrykerOutput/
 publish/
 project.lock.json
 project.fragment.lock.json

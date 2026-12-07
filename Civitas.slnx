@@ -9,6 +9,9 @@
     <File Path="nuget.config" />
     <File Path="README.md" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Civitas.Benchmarks/Civitas.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Civitas.Client/Civitas.Client.csproj" />
     <Project Path="src/Civitas.Core/Civitas.Core.csproj" />
