@@ -64,6 +64,7 @@ public partial class Main : Node3D
             RegenerateSeed: RegenerateNewSeed,
             ToggleGrid: ToggleGridVisibility,
             ToggleViewMode: () => _cameraRig.ToggleViewMode(),
+            Toggle2DSkin: Toggle2DSkin,
             EndTurn: EndTurnFromAction,
             OpenOrSwitchLedger: tab => HandleLedgerTabAction(tab, toggleIfSame: false),
             CloseLedger: CloseLedgerAndUnlockCamera,
@@ -160,7 +161,8 @@ public partial class Main : Node3D
             _sceneBuilder.ActiveCityMap,
             _activeCityTool,
             _citySelectedCoord,
-            _cityStatusMessage);
+            _cityStatusMessage,
+            _sceneBuilder.Active2DSkin);
 
         _spaceHud.UpdateState(
             _sceneBuilder.Campaign,
@@ -280,6 +282,11 @@ public partial class Main : Node3D
 
             case Key.G:
                 ToggleGridVisibility();
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case Key.H:
+                Toggle2DSkin();
                 GetViewport().SetInputAsHandled();
                 break;
 
@@ -1277,6 +1284,21 @@ public partial class Main : Node3D
         _isGridVisible = !_isGridVisible;
         _sceneBuilder.SetGridVisible(_isGridVisible);
         RefreshOpenLedger(_cameraRig.ActiveScale);
+    }
+
+    private void Toggle2DSkin()
+    {
+        VisualSkin2DId nextSkin = _sceneBuilder.Active2DSkin == VisualSkin2DId.IllustratedFigures
+            ? VisualSkin2DId.SymbolicBadges
+            : VisualSkin2DId.IllustratedFigures;
+        bool settlerSelectedAlive = _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive;
+        _sceneBuilder.Set2DSkin(
+            nextSkin,
+            _selectedCoord,
+            settlerSelectedAlive,
+            _selectedSpaceUnitId,
+            _citySelectedCoord,
+            _selectedPlanetUnitId);
     }
 
     private void HandleLedgerTabAction(LedgerTab tab, bool toggleIfSame)

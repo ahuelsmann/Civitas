@@ -117,6 +117,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     public HexMapDimensions GalaxyDimensions { get; } = new(15, 11, wrapsEastWest: false);
 
     public WorldSeed ActiveSeed { get; private set; }
+    public VisualSkin2DId Active2DSkin => _badges2D.ActiveSkin;
     public MultiScaleCampaignSession Campaign { get; private set; } = null!;
     public PlanetMap PlanetMap => Campaign.ActivePlanetMap;
     public StarSystemMap StarSystemMap => Campaign.ActiveStarSystemSession.Map;
@@ -727,16 +728,15 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
                 Vector3 badgePos = HexGridLayout.GetHexCenter(visualPos, PlanetHexRadius, 0.64f) + stackOffset;
                 float badgeSize = totalAtCoord > 1 ? 0.0048f : 0.0064f;
-                Color? badgeTint = !isPlayerUnit
-                    ? new Color(0.96f, 0.34f, 0.28f)
-                    : (unit.IsStealthed ? new Color(0.74f, 0.68f, 1.00f, 0.88f) : null);
+                Color? rivalColor = !isPlayerUnit ? new Color(0.96f, 0.34f, 0.28f) : null;
                 AddPlanet2DBadge(
                     Symbolic2DBadgeLibrary.ToUnitBadgeKind(unit.Kind),
                     $"BadgeUnit_{unit.Id}_{visualPos.Q}_{visualPos.R}",
                     badgePos,
                     pixelSize: badgeSize,
                     renderPriority: 9,
-                    tint: badgeTint);
+                    factionColor: rivalColor,
+                    isStealthed: unit.IsStealthed);
             }
 
             if (isPlayerUnit &&
@@ -1708,6 +1708,26 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
         _isSymbolic2DMode = isSymbolic2D;
         ApplyPresentationVisibility();
+        RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedPlanetUnitId);
+        RefreshStarSystemDynamicVisuals(selectedCoord, selectedSpaceUnitId);
+        RefreshGalaxyDynamicVisuals(selectedCoord, selectedSpaceUnitId);
+        RefreshCityVisuals(citySelectedCoord);
+    }
+
+    public void Set2DSkin(
+        VisualSkin2DId skin,
+        HexCoord? selectedCoord,
+        bool isSettlerSelected,
+        int? selectedSpaceUnitId = null,
+        HexCoord? citySelectedCoord = null,
+        int? selectedPlanetUnitId = null)
+    {
+        if (_badges2D.ActiveSkin == skin)
+        {
+            return;
+        }
+
+        _badges2D.ActiveSkin = skin;
         RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedPlanetUnitId);
         RefreshStarSystemDynamicVisuals(selectedCoord, selectedSpaceUnitId);
         RefreshGalaxyDynamicVisuals(selectedCoord, selectedSpaceUnitId);
@@ -3441,7 +3461,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                         factionColor);
 
                     Vector3 badgePos = HexGridLayout.GetHexCenter(visualPos, PlanetHexRadius, 0.64f);
-                    AddPlanet2DBadge(SymbolicBadgeKind.SettlerWagon, $"BadgeRivalSettler_{safeTag}_{visualPos.Q}_{visualPos.R}", badgePos, pixelSize: 0.0062f, renderPriority: 9, tint: factionColor);
+                    AddPlanet2DBadge(SymbolicBadgeKind.SettlerWagon, $"BadgeRivalSettler_{safeTag}_{visualPos.Q}_{visualPos.R}", badgePos, pixelSize: 0.0062f, renderPriority: 9, factionColor: factionColor);
                 }
             }
 
@@ -3561,7 +3581,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     factionColor);
 
                 Vector3 badgePos = HexGridLayout.GetHexCenter(visualPos, PlanetHexRadius, 0.64f);
-                AddPlanet2DBadge(badgeKind, $"{badgePrefix}_{visualPos.Q}_{visualPos.R}", badgePos, pixelSize: badgePixelSize, renderPriority: 8, tint: factionColor);
+                AddPlanet2DBadge(badgeKind, $"{badgePrefix}_{visualPos.Q}_{visualPos.R}", badgePos, pixelSize: badgePixelSize, renderPriority: 8, factionColor: factionColor);
             }
         }
     }
@@ -3572,21 +3592,17 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         Vector3 position,
         float pixelSize,
         int renderPriority,
-        Color? tint = null)
+        Color? factionColor = null,
+        bool isStealthed = false)
     {
         if (_planet2DDynamicBadges is null)
         {
             return;
         }
 
-        Sprite3D? sprite = _badges2D.CreateMedallionSprite(kind, name, position, pixelSize, renderPriority);
+        Sprite3D? sprite = _badges2D.CreateMedallionSprite(kind, name, position, pixelSize, renderPriority, factionColor, isStealthed);
         if (sprite is not null)
         {
-            if (tint.HasValue)
-            {
-                sprite.Modulate = tint.Value;
-            }
-
             _planet2DDynamicBadges.AddChild(sprite);
         }
     }

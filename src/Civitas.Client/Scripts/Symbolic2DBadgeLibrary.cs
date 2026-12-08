@@ -60,6 +60,7 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
     private static readonly Color IconWhite = Color.FromHtml("#F4FAFF");
 
     private readonly Dictionary<SymbolicBadgeKind, ImageTexture> _textures = new();
+    private readonly Illustrated2DFigureLibrary _illustratedFigures = new();
     private bool _disposed;
 
     public Symbolic2DBadgeLibrary()
@@ -67,11 +68,19 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
         PrebuildAll();
     }
 
-    public ImageTexture? GetTexture(SymbolicBadgeKind kind)
+    public VisualSkin2DId ActiveSkin { get; set; } = VisualSkin2DId.IllustratedFigures;
+
+    public ImageTexture? GetTexture(SymbolicBadgeKind kind, Color? factionRingColor = null)
     {
         if (_disposed)
         {
             return null;
+        }
+
+        if (ActiveSkin == VisualSkin2DId.IllustratedFigures &&
+            Illustrated2DFigureLibrary.SupportsKind(kind))
+        {
+            return _illustratedFigures.GetTexture(kind, factionRingColor);
         }
 
         return _textures.GetValueOrDefault(kind);
@@ -82,20 +91,27 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
         string name,
         Vector3 position,
         float pixelSize = 0.0062f,
-        int renderPriority = 8)
+        int renderPriority = 8,
+        Color? factionColor = null,
+        bool isStealthed = false)
     {
-        ImageTexture? texture = GetTexture(kind);
+        bool useIllustrated = ActiveSkin == VisualSkin2DId.IllustratedFigures &&
+            Illustrated2DFigureLibrary.SupportsKind(kind);
+        ImageTexture? texture = useIllustrated
+            ? _illustratedFigures.GetTexture(kind, factionColor)
+            : (_disposed ? null : _textures.GetValueOrDefault(kind));
         if (texture is null)
         {
             return null;
         }
 
-        return new Sprite3D
+        float resolvedPixelSize = useIllustrated ? pixelSize * 0.84f : pixelSize;
+        var sprite = new Sprite3D
         {
             Name = name,
             Position = position,
             Texture = texture,
-            PixelSize = pixelSize,
+            PixelSize = resolvedPixelSize,
             Centered = true,
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             Shaded = false,
@@ -104,6 +120,24 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
             RenderPriority = renderPriority,
         };
+
+        if (useIllustrated)
+        {
+            if (isStealthed)
+            {
+                sprite.Modulate = new Color(0.74f, 0.68f, 1.00f, 0.88f);
+            }
+        }
+        else if (factionColor.HasValue)
+        {
+            sprite.Modulate = factionColor.Value;
+        }
+        else if (isStealthed)
+        {
+            sprite.Modulate = new Color(0.74f, 0.68f, 1.00f, 0.88f);
+        }
+
+        return sprite;
     }
 
     public Sprite3D? CreateFlatTerrainDecal(
@@ -113,7 +147,7 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
         float pixelSize = 0.0086f,
         int renderPriority = 1)
     {
-        ImageTexture? texture = GetTexture(kind);
+        ImageTexture? texture = _disposed ? null : _textures.GetValueOrDefault(kind);
         if (texture is null)
         {
             return null;
@@ -178,6 +212,7 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
         }
 
         _disposed = true;
+        _illustratedFigures.Dispose();
         foreach (ImageTexture tex in _textures.Values)
         {
             tex.Dispose();
