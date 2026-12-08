@@ -9,6 +9,7 @@ using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Space;
 using Civitas.Core.Units;
+using Civitas.Core.Weather;
 using Civitas.Core.World;
 using Godot;
 
@@ -55,6 +56,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private readonly CivitasModelLibrary _models = new();
     private readonly Symbolic2DBadgeLibrary _badges2D = new();
     private readonly CityMapSceneRenderer _cityRenderer = new();
+    private readonly DayNightWeatherController _dayNightWeather = new();
     private HexCoord? _activeCityPlanetCoord;
 
     private bool _isGridVisible;
@@ -119,6 +121,23 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private StandardMaterial3D? _spacePathPreviewMaterial;
 
     public VisualSkin3DId ActiveVisualSkin => _visualSkin.Id;
+
+    public DayNightWeatherController DayNightWeather => _dayNightWeather;
+
+    public void CycleTimeOfDay()
+    {
+        _dayNightWeather.CycleMode();
+    }
+
+    public void UpdateDayNightAndWeather(
+        double deltaSeconds,
+        MapScale activeScale,
+        DirectionalLight3D? sunLight,
+        DirectionalLight3D? fillLight,
+        Godot.Environment? worldEnvironment)
+    {
+        _dayNightWeather.Update(deltaSeconds, activeScale, _visualSkin, sunLight, fillLight, worldEnvironment, _cityRenderer);
+    }
 
     public void SetVisualSkin(VisualSkin3DId skinId)
     {
@@ -552,6 +571,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
         _planetFog2DMistMesh = CreateMeshNode("PlanetFog2DMist", new ArrayMesh(), CreateFogMaterial());
         layer.AddChild(_planetFog2DMistMesh);
+
+        _dayNightWeather.AttachPlanetRoots(layer);
 
         RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedUnitId);
         ApplyPresentationVisibility();
@@ -1057,6 +1078,20 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             _selectionRingMesh.ClearSurfaces();
             selectionSurface.Commit(_selectionRingMesh);
         }
+
+        _dayNightWeather.RefreshPlanetAtmosphere(
+            Session,
+            EnumerateWrappedPlanetCoords,
+            GetTileTopPosition3D,
+            coord =>
+            {
+                (int col, int row) = coord.ToOffset();
+                return PlanetDimensions.IsOffsetInBounds(col, row)
+                    ? GetVisualVisibility(Session.Fog, col, row)
+                    : VisibilityState.Unexplored;
+            },
+            CrossingCoord,
+            _isSymbolic2DMode);
     }
 
     public void UpdateSelectionVisualPulse(double elapsedSeconds, bool isUnitSelected)
@@ -2184,11 +2219,19 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         meshNode.Visible = true;
     }
 
-    public Node3D BuildCityLayer(HexCoord? citySelectedCoord = null) =>
-        _cityRenderer.BuildCityLayer(ActiveCityMap, citySelectedCoord, _isGridVisible, _isSymbolic2DMode, _models, _badges2D);
+    public Node3D BuildCityLayer(HexCoord? citySelectedCoord = null)
+    {
+        Node3D layer = _cityRenderer.BuildCityLayer(ActiveCityMap, citySelectedCoord, _isGridVisible, _isSymbolic2DMode, _models, _badges2D);
+        _dayNightWeather.AttachCityRoot(layer);
+        _dayNightWeather.RefreshCityNightLights(Session, ActiveCityMap, _isSymbolic2DMode);
+        return layer;
+    }
 
-    public void RefreshCityVisuals(HexCoord? citySelectedCoord = null) =>
+    public void RefreshCityVisuals(HexCoord? citySelectedCoord = null)
+    {
         _cityRenderer.RefreshCityVisuals(ActiveCityMap, citySelectedCoord, _isGridVisible, _isSymbolic2DMode, _models, _badges2D);
+        _dayNightWeather.RefreshCityNightLights(Session, ActiveCityMap, _isSymbolic2DMode);
+    }
 
     public bool TryPickCityHex(Camera3D camera, Vector2 mousePosition, out HexCoord pickedCoord) =>
         CityMapSceneRenderer.TryPickCityHex(camera, mousePosition, ActiveCityMap, _isSymbolic2DMode, out pickedCoord);
@@ -2953,7 +2996,64 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             entries.Add(new LedgerEntry("Surveyed Biome", kind.GetDisplayName(), string.Create(CultureInfo.InvariantCulture, $"{count} Tiles"), note));
         }
 
+        AppendVisibleWeatherLedgerEntries(entries);
         return entries;
+    }
+
+    private void AppendVisibleWeatherLedgerEntries(List<LedgerEntry> entries)
+    {
+        bool hasSpaceBonus = Session.HasSpaceEraUnlocked();
+        int visibleRainCount = 0;
+        int visibleStormCount = 0;
+        int visibleTornadoCount = 0;
+        var weatherRows = new List<LedgerEntry>();
+
+        foreach (WeatherCell cell in Session.Weather.GetActiveCells())
+        {
+            (int wCol, int wRow) = cell.Coord.ToOffset();
+            if (GetVisualVisibility(Session.Fog, wCol, wRow) != VisibilityState.Visible)
+            {
+                continue;
+            }
+
+            switch (cell.Kind)
+            {
+                case WeatherKind.RainCloud:
+                    visibleRainCount++;
+                    break;
+                case WeatherKind.StormCloud:
+                    visibleStormCount++;
+                    break;
+                case WeatherKind.Tornado:
+                    visibleTornadoCount++;
+                    break;
+            }
+
+            TerrainKind wTerrain = Session.GetTerrain(wCol, wRow);
+            string effectText = cell.Kind == WeatherKind.RainCloud && !wTerrain.IsPassableByLandUnit()
+                ? (wTerrain.IsWaterTerrain() ? "No irrigation on water" : "No irrigation on impassable terrain")
+                : cell.Kind.GetEffectSummary(hasSpaceBonus);
+            string workedTag = IsWorkedByAnySettlement(cell.Coord) ? "Worked" : "Unworked";
+            weatherRows.Add(new LedgerEntry(
+                "Weather",
+                cell.Kind.GetDisplayName(),
+                FormatOffset(wCol, wRow),
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{effectText}  |  {cell.RemainingTurns} Turn(s) left  |  {wTerrain.GetDisplayName()} ({workedTag})")));
+        }
+
+        string stormEraStatus = hasSpaceBonus
+            ? "Space Era Active: Storms grant +1 Energy"
+            : "Ancient Era: Rain +1 Food · Storms -1 Mat/-1 Cr · Tornado -2 Food/-2 Mat";
+        entries.Add(new LedgerEntry(
+            "Weather Summary",
+            "Dynamic Tile Weather",
+            string.Create(CultureInfo.InvariantCulture, $"{weatherRows.Count} Visible"),
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"Rain {visibleRainCount}  |  Storm {visibleStormCount}  |  Tornado {visibleTornadoCount}  |  {stormEraStatus}")));
+        entries.AddRange(weatherRows);
     }
 
     private List<LedgerEntry> BuildSitesLedgerEntries()
@@ -3665,6 +3765,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
     public void Dispose()
     {
+        _dayNightWeather.Dispose();
         _cityRenderer.Dispose();
         _models.Dispose();
         _badges2D.Dispose();
@@ -3706,6 +3807,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         if (_galaxy2DBadges is not null) _galaxy2DBadges.Visible = is2D;
 
         _cityRenderer.ApplyPresentationVisibility(_isGridVisible, _isSymbolic2DMode);
+        _dayNightWeather.ApplyPresentationVisibility(_isSymbolic2DMode);
     }
 
     private IEnumerable<HexCoord> EnumerateWrappedPlanetCoords(HexCoord canonicalCoord)

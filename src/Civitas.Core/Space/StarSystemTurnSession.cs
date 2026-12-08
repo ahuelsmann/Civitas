@@ -190,8 +190,12 @@ public sealed class StarSystemTurnSession
             planetMap.ToTerrainArray(),
             planetMap.Borders,
             planetMap.StartingSettlerCoord,
+            SettlerUnit.DefaultMaxMovementPoints,
             resourceDeposits: planetMap.ToResourceDepositArray(),
-            initialStockpile: starterStockpile);
+            initialStockpile: starterStockpile,
+            progressionGraph: null,
+            worldSeed: descriptor.PlanetSeed);
+        planetSession.EnableWeather(descriptor.PlanetSeed);
 
         colonized = new ColonizedBody(descriptor, planetMap, planetSession);
         _colonizedPlanets[targetCoord] = colonized;

@@ -72,6 +72,7 @@ public partial class Main : Node3D
             ToggleViewMode: () => _cameraRig.ToggleViewMode(),
             Toggle2DSkin: Toggle2DSkin,
             ToggleVisualSkin: ToggleVisualSkin,
+            CycleTimeOfDay: CycleTimeOfDayFromAction,
             EndTurn: EndTurnFromAction,
             OpenOrSwitchLedger: tab => HandleLedgerTabAction(tab, toggleIfSame: false),
             CloseLedger: CloseLedgerAndUnlockCamera,
@@ -139,6 +140,7 @@ public partial class Main : Node3D
         }
 
         _sceneBuilder.UpdateSelectionVisualPulse(_elapsedSeconds, anyUnitSelected);
+        _sceneBuilder.UpdateDayNightAndWeather(delta, activeScale, _sunLight, _fillLight, _worldEnvironment);
 
         if (_isDraggingMovePath)
         {
@@ -173,7 +175,8 @@ public partial class Main : Node3D
             _citySelectedCoord,
             _cityStatusMessage,
             _sceneBuilder.Active2DSkin,
-            _sceneBuilder.IsFogEnabled);
+            _sceneBuilder.IsFogEnabled,
+            _sceneBuilder.DayNightWeather.Mode);
 
         _spaceHud.UpdateState(
             _sceneBuilder.Campaign,
@@ -308,6 +311,11 @@ public partial class Main : Node3D
 
             case Key.T:
                 ToggleVisualSkin();
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case Key.F8:
+                CycleTimeOfDayFromAction();
                 GetViewport().SetInputAsHandled();
                 break;
 
@@ -1352,6 +1360,12 @@ public partial class Main : Node3D
             _selectedPlanetUnitId);
     }
 
+    private void CycleTimeOfDayFromAction()
+    {
+        _sceneBuilder.CycleTimeOfDay();
+        _sceneBuilder.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment);
+    }
+
     private void ToggleVisualSkin()
     {
         _activeVisualSkin = CivitasVisualSkinCatalog.Toggle(_activeVisualSkin);
@@ -1556,5 +1570,7 @@ public partial class Main : Node3D
             _worldEnvironment.GlowBloom = skin.GlowBloom;
             _worldEnvironment.GlowHdrThreshold = skin.GlowHdrThreshold;
         }
+
+        _sceneBuilder?.UpdateDayNightAndWeather(0.0, activeScale, _sunLight, _fillLight, _worldEnvironment);
     }
 }

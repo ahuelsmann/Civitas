@@ -9,6 +9,7 @@ using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Weather;
 using Civitas.Core.World;
 using Godot;
 
@@ -24,6 +25,7 @@ internal readonly record struct HudCallbacks(
     Action ToggleViewMode,
     Action Toggle2DSkin,
     Action ToggleVisualSkin,
+    Action CycleTimeOfDay,
     Action EndTurn,
     Action<LedgerTab> OpenOrSwitchLedger,
     Action CloseLedger,
@@ -120,6 +122,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private Button _viewModeToggleButton = null!;
     private Button _skin2DToggleButton = null!;
     private Button _skinToggleButton = null!;
+    private Button _timeCycleToggleButton = null!;
     private Button _endTurnButton = null!;
     private readonly Dictionary<LedgerTab, Button> _dockTabButtons = [];
 
@@ -167,6 +170,9 @@ public partial class CommandLedgerHud : CanvasLayer
         bool GridVisible,
         bool FogEnabled,
         VisualSkin3DId VisualSkin,
+        TimeOfDayMode TimeMode,
+        bool IsSpaceEra,
+        WeatherKind SelectedWeather,
         bool CanUpgradeCamp,
         HexCoord? SelectedCoord,
         bool IsSettlerSelected,
@@ -194,6 +200,8 @@ public partial class CommandLedgerHud : CanvasLayer
     private CameraViewMode? _renderedViewMode;
     private VisualSkin2DId? _renderedSkin2D;
     private VisualSkin3DId? _renderedVisualSkin;
+    private TimeOfDayMode? _renderedTimeMode;
+    private bool _isSpaceEra;
     private int _renderedMaxMp = -1;
     private int _renderedCurrentMp = -1;
     private int _renderedMaxAp = -1;
@@ -243,7 +251,7 @@ public partial class CommandLedgerHud : CanvasLayer
         BuildLedgerOverlay(_hudRoot);
 
         SyncScaleButtons(MapScale.Planet);
-        SyncCameraToggleButtons(isGridVisible: true, isFogEnabled: true, CameraViewMode.Isometric25D, VisualSkin2DId.IllustratedFigures, VisualSkin3DId.OrganicAtlas);
+        SyncCameraToggleButtons(isGridVisible: true, isFogEnabled: true, CameraViewMode.Isometric25D, VisualSkin2DId.IllustratedFigures, VisualSkin3DId.OrganicAtlas, TimeOfDayMode.AutoCycle);
         SyncLedgerTabButtons(isOpen: false, _activeLedgerTab);
         OnHudViewportResized();
     }
@@ -267,7 +275,8 @@ public partial class CommandLedgerHud : CanvasLayer
         HexCoord? citySelectedCoord = null,
         string? cityStatusMessage = null,
         VisualSkin2DId skin2D = VisualSkin2DId.IllustratedFigures,
-        bool isFogEnabled = true)
+        bool isFogEnabled = true,
+        TimeOfDayMode timeMode = TimeOfDayMode.AutoCycle)
     {
         if (_turnLabel is null)
         {
@@ -276,6 +285,11 @@ public partial class CommandLedgerHud : CanvasLayer
 
         PlanetaryUnitState? selectedUnit = ResolveDisplayUnit(session, selectedPlanetUnitId, selectedCoord);
         int cityFingerprint = ComputeCityFingerprint(activeCityMap);
+        bool isSpaceEra = session.HasSpaceEraUnlocked();
+        HexCoord weatherProbeCoord = selectedCoord ?? selectedUnit?.Position ?? session.Settler.Position;
+        WeatherKind selectedWeather = session.Weather.TryGetWeatherAt(weatherProbeCoord, out WeatherKind wKind)
+            ? wKind
+            : WeatherKind.Clear;
         var current = new HudSnapshot(
             activeSeed,
             scale,
@@ -292,6 +306,9 @@ public partial class CommandLedgerHud : CanvasLayer
             isGridVisible,
             isFogEnabled,
             visualSkin,
+            timeMode,
+            isSpaceEra,
+            selectedWeather,
             canUpgradeCamp,
             selectedCoord,
             isSettlerSelected,
@@ -319,11 +336,12 @@ public partial class CommandLedgerHud : CanvasLayer
         _lastSnapshot = current;
 
         bool hasAnyUrbanSettlement = session.Settlements.Count > 0 || HasAnyPlayerSpecializedCity(session);
-        UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, hasAnyUrbanSettlement);
+        _isSpaceEra = isSpaceEra;
+        UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, hasAnyUrbanSettlement, isSpaceEra);
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
         UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage, isFogEnabled);
-        SyncCameraToggleButtons(isGridVisible, isFogEnabled, viewMode, skin2D, visualSkin);
+        SyncCameraToggleButtons(isGridVisible, isFogEnabled, viewMode, skin2D, visualSkin, timeMode);
     }
 
     private static PlanetaryUnitState? ResolveDisplayUnit(
@@ -474,7 +492,9 @@ public partial class CommandLedgerHud : CanvasLayer
             _materialsNameLabel.Text = compact ? "Mat" : "Materials";
             _energyNameLabel.Text = compact ? "Eng" : "Energy";
             _creditsNameLabel.Text = compact ? "Cr" : "Credits";
-            _eraLabel.Text = compact ? "ANCIENT" : "ANCIENT ERA";
+            _eraLabel.Text = _isSpaceEra
+                ? (compact ? "SPACE" : "SPACE ERA")
+                : (compact ? "ANCIENT" : "ANCIENT ERA");
         }
 
         if (_contextCardPanel is not null)
@@ -501,8 +521,11 @@ public partial class CommandLedgerHud : CanvasLayer
         _hasRenderedSnapshot = false;
     }
 
-    private void UpdateTopBar(WorldSeed activeSeed, MapScale scale, int turnNumber, EconomySnapshot eco, bool hasAnySettlement)
+    private void UpdateTopBar(WorldSeed activeSeed, MapScale scale, int turnNumber, EconomySnapshot eco, bool hasAnySettlement, bool isSpaceEra)
     {
+        _eraLabel.Text = isSpaceEra
+            ? (_isCompactViewport ? "SPACE" : "SPACE ERA")
+            : (_isCompactViewport ? "ANCIENT" : "ANCIENT ERA");
         ResourceYield stock = eco.Stockpile;
         ResourceYield yield = eco.YieldPerTurn;
 
@@ -697,6 +720,21 @@ public partial class CommandLedgerHud : CanvasLayer
         string depositSuffix = session.GetResourceDeposit(col, row) is { } deposit
             ? FormatDepositContextSuffix(deposit)
             : string.Empty;
+        string weatherSuffix = string.Empty;
+        if (!isFogEnabled || session.Fog.GetVisibility(col, row) == VisibilityState.Visible)
+        {
+            WeatherCell weatherCell = session.GetWeatherCellAt(targetCoord);
+            if (weatherCell.IsActive)
+            {
+                string effectSummary = weatherCell.Kind == WeatherKind.RainCloud && !terrain.IsPassableByLandUnit()
+                    ? (terrain.IsWaterTerrain() ? "No irrigation on water" : "No irrigation on impassable terrain")
+                    : weatherCell.Kind.GetEffectSummary(session.HasSpaceEraUnlocked());
+                weatherSuffix = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $" · {weatherCell.Kind.GetDisplayName()} ({effectSummary}, {weatherCell.RemainingTurns}t)");
+            }
+        }
+
         string statusNote = !string.IsNullOrWhiteSpace(unitStatusMessage)
             ? string.Create(CultureInfo.InvariantCulture, $" · {unitStatusMessage}")
             : string.Empty;
@@ -729,14 +767,14 @@ public partial class CommandLedgerHud : CanvasLayer
                 : string.Create(CultureInfo.InvariantCulture, $"{selectedUnit.Spec.DisplayName}{tagLabel}");
             _contextDetailLabel.Text = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix} · {selectedUnit.Spec.PrimaryActionKind.GetDisplayName()} [E]{statusNote}");
+                $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix}{weatherSuffix} · {selectedUnit.Spec.PrimaryActionKind.GetDisplayName()} [E]{statusNote}");
         }
         else if (session.Settler.IsAlive && targetCoord == session.Settler.Position)
         {
             _contextTitleLabel.Text = isSettlerSelected ? "Settler Wagon (Selected)" : "Settler Wagon";
             _contextDetailLabel.Text = isSettlerSelected
-                ? string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix} · Hold RMB Drag Move Arrow · Settle [B]{statusNote}")
-                : string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix} · LMB Select Unit · Settle [B]{statusNote}");
+                ? string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix}{weatherSuffix} · Hold RMB Drag Move Arrow · Settle [B]{statusNote}")
+                : string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix}{weatherSuffix} · LMB Select Unit · Settle [B]{statusNote}");
         }
         else if (TryGetVisibleSpecializedSiteAt(session, targetCoord, isFogEnabled, out SpecializedSiteState? specializedSite))
         {
@@ -755,34 +793,34 @@ public partial class CommandLedgerHud : CanvasLayer
             _contextTitleLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{specializedSite.Name}{badge}");
             _contextDetailLabel.Text = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{siteSpec.DisplayName} · +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C{(siteYield.Exotics > 0 ? $" +{siteYield.Exotics} Ex" : string.Empty)} · Def +{siteSpec.DefenseBonus} · Vis {siteSpec.VisionRadius}{tariffHint}{upkeepHint}{upgradeHint}");
+                $"{siteSpec.DisplayName} · +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C{(siteYield.Exotics > 0 ? $" +{siteYield.Exotics} Ex" : string.Empty)} · Def +{siteSpec.DefenseBonus} · Vis {siteSpec.VisionRadius}{tariffHint}{upkeepHint}{upgradeHint}{weatherSuffix}");
         }
         else if (TryGetVisibleRivalAt(session, targetCoord, isFogEnabled, out string rivalTitle, out string rivalDetail))
         {
             _contextTitleLabel.Text = rivalTitle;
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix} · {rivalDetail}{statusNote}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix}{weatherSuffix} · {rivalDetail}{statusNote}");
         }
         else if (stage == SettlementStage.City)
         {
             _contextTitleLabel.Text = "Ancient City";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix} · Vision Radius 3 · City Map [0]{statusNote}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix}{weatherSuffix} · Vision Radius 3 · City Map [0]{statusNote}");
         }
         else if (stage == SettlementStage.PioneerCamp)
         {
             _contextTitleLabel.Text = "Pioneer Camp";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix} · Upgrade [U] · City Map [0]{statusNote}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix}{weatherSuffix} · Upgrade [U] · City Map [0]{statusNote}");
         }
         else if (borderState.IsCrossing)
         {
             string regime = borderState.CrossingRegime?.ToString() ?? "Standard";
             _contextTitleLabel.Text = "Border Crossing";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix} · Regime: {regime}{statusNote}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{weatherSuffix} · Regime: {regime}{statusNote}");
         }
         else
         {
             string borderSuffix = borderState.IsBorderTile ? string.Create(CultureInfo.InvariantCulture, $" · {borderState.Kind}") : string.Empty;
             _contextTitleLabel.Text = terrainLabel;
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{passText}{roadSuffix}{depositSuffix}{borderSuffix}{statusNote}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{passText}{roadSuffix}{depositSuffix}{borderSuffix}{weatherSuffix}{statusNote}");
         }
     }
 
@@ -941,7 +979,13 @@ public partial class CommandLedgerHud : CanvasLayer
         }
     }
 
-    private void SyncCameraToggleButtons(bool isGridVisible, bool isFogEnabled, CameraViewMode viewMode, VisualSkin2DId skin2D, VisualSkin3DId visualSkin)
+    private void SyncCameraToggleButtons(
+        bool isGridVisible,
+        bool isFogEnabled,
+        CameraViewMode viewMode,
+        VisualSkin2DId skin2D,
+        VisualSkin3DId visualSkin,
+        TimeOfDayMode timeMode)
     {
         if (_renderedGridVisible != isGridVisible)
         {
@@ -978,6 +1022,13 @@ public partial class CommandLedgerHud : CanvasLayer
             VisualSkin3DProfile profile = CivitasVisualSkinCatalog.GetProfile(visualSkin);
             HudKeycapFactory.SetButtonLabel(_skinToggleButton, profile.ShortButtonLabel);
             CivitasUiTheme.ApplyPillButtonTheme(_skinToggleButton, isActive: visualSkin == VisualSkin3DId.OrganicAtlas, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
+        }
+
+        if (_renderedTimeMode != timeMode)
+        {
+            _renderedTimeMode = timeMode;
+            HudKeycapFactory.SetButtonLabel(_timeCycleToggleButton, timeMode.GetButtonLabel());
+            CivitasUiTheme.ApplyPillButtonTheme(_timeCycleToggleButton, isActive: timeMode != TimeOfDayMode.Day, brassAccent: true, padH: 10, padV: 5, fontSize: 13);
         }
     }
 
@@ -1927,6 +1978,19 @@ public partial class CommandLedgerHud : CanvasLayer
             tooltipText: "Switch 3D Visual Skin: Organic Atlas (1a/1b) <-> Tactile Diorama [T]");
         _skinToggleButton.Pressed += () => _callbacks?.ToggleVisualSkin();
 
+        _timeCycleToggleButton = HudKeycapFactory.CreateKeycapButton(
+            "Cycle: Auto",
+            "F8",
+            KeycapAccent.Amber,
+            isActive: true,
+            placement: KeycapPlacement.Trailing,
+            padH: 10,
+            padV: 5,
+            fontSize: 13,
+            name: "TimeCycleToggleButton",
+            tooltipText: "Cycle Day/Night Lighting: Auto <-> Day <-> Dusk <-> Night [F8]");
+        _timeCycleToggleButton.Pressed += () => _callbacks?.CycleTimeOfDay();
+
         cameraControls.AddChild(_gridToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
         cameraControls.AddChild(_fogToggleButton);
@@ -1936,6 +2000,8 @@ public partial class CommandLedgerHud : CanvasLayer
         cameraControls.AddChild(_skin2DToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
         cameraControls.AddChild(_skinToggleButton);
+        cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+        cameraControls.AddChild(_timeCycleToggleButton);
         cameraPanel.AddChild(cameraControls);
         cameraRow.AddChild(cameraPanel);
 

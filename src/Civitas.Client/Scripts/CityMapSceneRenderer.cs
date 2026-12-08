@@ -60,6 +60,7 @@ internal sealed class CityMapSceneRenderer : IDisposable
     private MeshInstance3D? _structures3DMesh;
     private MeshInstance3D? _structures2DMesh;
     private MeshInstance3D? _emissive3DMesh;
+    private StandardMaterial3D? _emissive3DMaterial;
     private MeshInstance3D? _highlightsMesh;
     private Node3D? _models3D;
     private Node3D? _badges2D;
@@ -93,10 +94,11 @@ internal sealed class CityMapSceneRenderer : IDisposable
         _grid2DLines = CreateMeshNode("CityGrid2DLines", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
         _structures3DMesh = CreateMeshNode("CityStructures3D", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.70f));
         _structures2DMesh = CreateMeshNode("CityStructures2D", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true));
+        _emissive3DMaterial = HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, emissionEnergy: _visualSkin.CityWindowEmissionEnergy);
         _emissive3DMesh = CreateMeshNode(
             "CityEmissive3D",
             new ArrayMesh(),
-            HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, emissionEnergy: _visualSkin.CityWindowEmissionEnergy));
+            _emissive3DMaterial);
         _highlightsMesh = CreateMeshNode(
             "CityHighlights",
             new ArrayMesh(),
@@ -337,6 +339,15 @@ internal sealed class CityMapSceneRenderer : IDisposable
         _highlightsMesh.Mesh = highlights.Commit();
 
         ApplyPresentationVisibility(isGridVisible, isSymbolic2DMode);
+    }
+
+    public void UpdateNightLighting(float nightFactor)
+    {
+        if (_emissive3DMaterial is not null)
+        {
+            float clamped = Math.Clamp(nightFactor, 0.0f, 1.0f);
+            _emissive3DMaterial.EmissionEnergyMultiplier = Mathf.Lerp(0.35f, _visualSkin.CityWindowEmissionEnergy + 0.95f, clamped);
+        }
     }
 
     public void ApplyPresentationVisibility(bool isGridVisible, bool isSymbolic2DMode)
@@ -858,6 +869,7 @@ internal sealed class CityMapSceneRenderer : IDisposable
         _structures3DMesh = null;
         _structures2DMesh = null;
         _emissive3DMesh = null;
+        _emissive3DMaterial = null;
         _highlightsMesh = null;
         _models3D = null;
         _badges2D = null;

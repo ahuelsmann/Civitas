@@ -53,8 +53,12 @@ public sealed class MultiScaleCampaignSession
             HomePlanetMap.ToTerrainArray(),
             HomePlanetMap.Borders,
             HomePlanetMap.StartingSettlerCoord,
+            SettlerUnit.DefaultMaxMovementPoints,
             resourceDeposits: HomePlanetMap.ToResourceDepositArray(),
-            initialStockpile: startingStockpile);
+            initialStockpile: startingStockpile,
+            progressionGraph: null,
+            worldSeed: worldSeed);
+        HomePlanetSession.EnableWeather(worldSeed);
 
         if (rivalCount > 0)
         {

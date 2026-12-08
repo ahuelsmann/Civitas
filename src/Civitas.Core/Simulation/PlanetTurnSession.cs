@@ -7,6 +7,7 @@ using Civitas.Core.Generation;
 using Civitas.Core.Progression;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Weather;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Simulation;
@@ -50,6 +51,7 @@ public sealed class PlanetTurnSession
     private int _nextUnitId = 1;
     private int? _primarySettlerUnitId;
     private AiSimulationCoordinator? _aiCoordinator;
+    private WorldSeed _weatherSeed;
     private bool _hasManualSpaceport;
 
     /// <summary>
@@ -164,6 +166,8 @@ public sealed class PlanetTurnSession
         WorldSeed = worldSeed;
         BorderGrid = borderGrid;
         Fog = new FogGrid(dimensions);
+        Weather = new WeatherGrid(dimensions);
+        _weatherSeed = worldSeed;
         Stockpile = initialStockpile is null ? new ResourceStockpile() : initialStockpile.Clone();
         Progression = new ProgressionState(progressionGraph ?? DefaultProgressionCatalog.CreateGraph(), Stockpile);
         Sites = new SpecializedSiteRegistry(dimensions, _terrain);
@@ -206,6 +210,70 @@ public sealed class PlanetTurnSession
     /// Gets the fog-of-war visibility grid for this planet.
     /// </summary>
     public FogGrid Fog { get; }
+
+    /// <summary>
+    /// Gets the dynamic per-tile weather grid for this planet.
+    /// </summary>
+    public WeatherGrid Weather { get; }
+
+    /// <summary>
+    /// Gets whether deterministic weather simulation (seeding and per-turn spawns) is enabled on this session.
+    /// </summary>
+    public bool IsWeatherEnabled { get; private set; }
+
+    /// <summary>
+    /// Gets the <see cref="WeatherKind"/> currently active at <paramref name="coord"/>.
+    /// </summary>
+    public WeatherKind GetWeatherAt(HexCoord coord) =>
+        Weather.GetWeatherAt(coord);
+
+    /// <summary>
+    /// Gets the full <see cref="WeatherCell"/> currently at <paramref name="coord"/>.
+    /// </summary>
+    public WeatherCell GetWeatherCellAt(HexCoord coord) =>
+        Weather.GetCell(coord);
+
+    /// <summary>
+    /// Enables deterministic dynamic weather simulation and seeds Turn-1 weather systems
+    /// from <paramref name="weatherSeed"/> (or <see cref="WorldSeed"/> when omitted).
+    /// </summary>
+    [CLSCompliant(false)]
+    public void EnableWeather(WorldSeed? weatherSeed = null)
+    {
+        _weatherSeed = weatherSeed ?? WorldSeed;
+        IsWeatherEnabled = true;
+        WeatherSimulation.SeedInitialWeather(Weather, _terrain, _weatherSeed, TurnNumber);
+    }
+
+    /// <summary>
+    /// Gets whether Space-Era technology, a Power Plant, or a Spaceport is unlocked on this planet,
+    /// enabling modern night illumination and Storm Cloud energy harvesting.
+    /// </summary>
+    public bool HasSpaceEraUnlocked()
+    {
+        if (HasSpaceport)
+        {
+            return true;
+        }
+
+        foreach (string nodeId in Progression.UnlockedNodeIds)
+        {
+            if (Progression.Graph.GetNode(nodeId).Era == ProgressionEra.Space)
+            {
+                return true;
+            }
+        }
+
+        foreach (CityMap cityMap in _cityMaps.Values)
+        {
+            if (cityMap.HasLandmark(CityLandmarkKind.PowerPlant))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Gets the tile-owned border layer for this planet.
@@ -1171,6 +1239,15 @@ public sealed class PlanetTurnSession
                 ResolvePrimaryPlayerCrossingRegime());
         }
 
+        if (IsWeatherEnabled)
+        {
+            WeatherSimulation.AdvanceTurn(Weather, _terrain, _weatherSeed, nextTurn, allowSpawning: true);
+        }
+        else if (Weather.CountTotalActive() > 0)
+        {
+            WeatherSimulation.AdvanceTurn(Weather, _terrain, _weatherSeed, nextTurn, allowSpawning: false);
+        }
+
         RefreshActiveVision();
     }
 
@@ -1238,10 +1315,17 @@ public sealed class PlanetTurnSession
 
     private ResourceYield CalculateTileIndexYield(int tileIndex)
     {
-        ResourceYield yield = CalculateTileYield(_terrain[tileIndex], _resourceDeposits[tileIndex], HasSpaceport);
-        if (_terrain[tileIndex].IsPassableByLandUnit() && HasAdjacentVolcano(tileIndex))
+        TerrainKind tileTerrain = _terrain[tileIndex];
+        ResourceYield yield = CalculateTileYield(tileTerrain, _resourceDeposits[tileIndex], HasSpaceport);
+        if (tileTerrain.IsPassableByLandUnit() && HasAdjacentVolcano(tileIndex))
         {
             yield = yield.Add(new ResourceYield(food: 1));
+        }
+
+        WeatherKind weather = Weather.GetWeatherAt(tileIndex % Dimensions.Width, tileIndex / Dimensions.Width);
+        if (weather != WeatherKind.Clear && !(weather == WeatherKind.RainCloud && !tileTerrain.IsPassableByLandUnit()))
+        {
+            yield = WeatherSimulation.ApplyWeatherToTileYield(yield, weather, HasSpaceEraUnlocked());
         }
 
         return yield;
