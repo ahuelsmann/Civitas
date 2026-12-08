@@ -18,6 +18,7 @@ internal sealed class TileBorderTests
         MapScale.Planet,
         MapScale.StarSystem,
         MapScale.Galaxy,
+        MapScale.City,
     ];
 
     [Test]

@@ -240,8 +240,8 @@ public partial class SpaceOperationsHud : CanvasLayer
             return;
         }
 
-        _panel.Visible = !isLedgerOpen;
-        if (isLedgerOpen)
+        _panel.Visible = !isLedgerOpen && activeScale != MapScale.City;
+        if (!_panel.Visible)
         {
             return;
         }

@@ -1,3 +1,4 @@
+using Civitas.Core.City;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
@@ -21,6 +22,7 @@ public partial class Main : Node3D
     private Node3D _planetLayer = null!;
     private Node3D _starSystemLayer = null!;
     private Node3D _galaxyLayer = null!;
+    private Node3D _cityLayer = null!;
 
     private const float Strategic2DAltitudeThreshold = 26.0f;
 
@@ -30,6 +32,9 @@ public partial class Main : Node3D
     private HexCoord? _selectedCoord;
     private bool _isSettlerSelected;
     private int? _selectedSpaceUnitId;
+    private CityBuildTool _activeCityTool = CityBuildTool.Inspect;
+    private HexCoord? _citySelectedCoord;
+    private string? _cityStatusMessage;
     private bool _isDraggingMovePath;
     private HexCoord? _dragHoveredCoord;
     private int _dragPreviewMovementPoints = -1;
@@ -57,7 +62,8 @@ public partial class Main : Node3D
             EndTurn: EndTurnFromAction,
             OpenOrSwitchLedger: tab => HandleLedgerTabAction(tab, toggleIfSame: false),
             CloseLedger: CloseLedgerAndUnlockCamera,
-            UnlockProgressionNode: TryUnlockProgressionNodeFromAction));
+            UnlockProgressionNode: TryUnlockProgressionNodeFromAction,
+            SelectCityTool: SelectCityToolFromAction));
         AddChild(_hud);
 
         _spaceHud = new SpaceOperationsHud { Name = "SpaceOperationsHud" };
@@ -78,10 +84,12 @@ public partial class Main : Node3D
             _sceneBuilder.GetWorldCenter,
             OnScaleChanged,
             _sceneBuilder.GetPlanetFocusCenter,
-            ShouldSuppressRightOrbit);
+            ShouldSuppressRightOrbit,
+            _sceneBuilder.GetCityFocusCenter,
+            () => _sceneBuilder.HasAnySettlement);
 
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
-        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, isSettlerSelected: false, _selectedSpaceUnitId);
+        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, isSettlerSelected: false, _selectedSpaceUnitId, _citySelectedCoord);
 
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
     }
@@ -103,7 +111,7 @@ public partial class Main : Node3D
         if (symbolic2D != _isSymbolic2DMode)
         {
             _isSymbolic2DMode = symbolic2D;
-            _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, settlerSelectedAlive, _selectedSpaceUnitId);
+            _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, settlerSelectedAlive, _selectedSpaceUnitId, _citySelectedCoord);
             if (_isDraggingMovePath)
             {
                 UpdateMovePathDragPreview(GetViewport().GetMousePosition(), forceRecompute: true);
@@ -136,7 +144,11 @@ public partial class Main : Node3D
             _isGridVisible,
             activeScale == MapScale.Planet && _sceneBuilder.CanUpgradeAnyCamp(_selectedCoord),
             _selectedCoord,
-            settlerSelectedAlive);
+            settlerSelectedAlive,
+            _sceneBuilder.ActiveCityMap,
+            _activeCityTool,
+            _citySelectedCoord,
+            _cityStatusMessage);
 
         _spaceHud.UpdateState(
             _sceneBuilder.Campaign,
@@ -150,6 +162,16 @@ public partial class Main : Node3D
         MapScale activeScale = _cameraRig.ActiveScale;
         if (@event is InputEventMouseButton mouseButton && !_hud.IsLedgerOpen)
         {
+            if (activeScale == MapScale.City)
+            {
+                if (mouseButton.Pressed && mouseButton.ButtonIndex == MouseButton.Left)
+                {
+                    HandleCityLeftClick(mouseButton.Position);
+                    GetViewport().SetInputAsHandled();
+                }
+
+                return;
+            }
             if (mouseButton.Pressed && mouseButton.ButtonIndex == MouseButton.Left)
             {
                 if (activeScale == MapScale.Planet)
@@ -230,6 +252,13 @@ public partial class Main : Node3D
             return;
         }
 
+        if (_cameraRig.ActiveScale == MapScale.City && TryMapCityBuildToolKey(keyEvent.Keycode, out CityBuildTool cityTool))
+        {
+            SelectCityToolFromAction(cityTool);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         switch (keyEvent.Keycode)
         {
             case Key.Tab:
@@ -292,6 +321,16 @@ public partial class Main : Node3D
                 GetViewport().SetInputAsHandled();
                 break;
 
+            case Key.Key0:
+                if (_sceneBuilder.TrySelectActiveCity(_selectedCoord))
+                {
+                    _cityStatusMessage = null;
+                    _cameraRig.JumpToScale(MapScale.City);
+                }
+
+                GetViewport().SetInputAsHandled();
+                break;
+
             case Key.Key1:
                 _cameraRig.JumpToScale(MapScale.Planet);
                 GetViewport().SetInputAsHandled();
@@ -307,6 +346,15 @@ public partial class Main : Node3D
                 GetViewport().SetInputAsHandled();
                 break;
 
+            case Key.Backspace:
+                if (_cameraRig.ActiveScale == MapScale.City)
+                {
+                    _cameraRig.JumpToScale(MapScale.Planet);
+                    GetViewport().SetInputAsHandled();
+                }
+
+                break;
+
             case Key.R:
                 _cameraRig.ResetView();
                 GetViewport().SetInputAsHandled();
@@ -315,6 +363,15 @@ public partial class Main : Node3D
             case Key.Escape:
                 GetTree().Quit();
                 GetViewport().SetInputAsHandled();
+                break;
+
+            default:
+                if (_cameraRig.ActiveScale == MapScale.City && TryMapCityBuildToolKey(keyEvent.Keycode, out CityBuildTool mappedTool))
+                {
+                    SelectCityToolFromAction(mappedTool);
+                    GetViewport().SetInputAsHandled();
+                }
+
                 break;
         }
     }
@@ -548,10 +605,15 @@ public partial class Main : Node3D
     {
         _isSettlerSelected = false;
         _selectedSpaceUnitId = null;
+        _activeCityTool = CityBuildTool.Inspect;
+        _citySelectedCoord = null;
+        _cityStatusMessage = null;
         CancelMovePathDrag();
         _activeSeed = new WorldSeed(WorldSeed.SplitMix64(_activeSeed.Value));
         _sceneBuilder.Regenerate(_activeSeed);
 
+        RemoveChild(_cityLayer);
+        _cityLayer.QueueFree();
         RemoveChild(_planetLayer);
         _planetLayer.QueueFree();
         RemoveChild(_starSystemLayer);
@@ -562,13 +624,14 @@ public partial class Main : Node3D
         BuildAndAttachWorldLayers();
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
 
-        MapScale activeScale = _cameraRig.ActiveScale;
+        MapScale activeScale = _cameraRig.ActiveScale == MapScale.City ? MapScale.Planet : _cameraRig.ActiveScale;
+        _cityLayer.Visible = false;
         _planetLayer.Visible = activeScale == MapScale.Planet;
         _starSystemLayer.Visible = activeScale == MapScale.StarSystem;
         _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
         _cameraRig.JumpToScale(activeScale);
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
-        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId);
+        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord);
 
         RefreshOpenLedger(activeScale);
     }
@@ -577,6 +640,7 @@ public partial class Main : Node3D
     {
         _selectedCoord = _sceneBuilder.Session.Settler.Position;
 
+        _cityLayer = _sceneBuilder.BuildCityLayer(_citySelectedCoord);
         _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord, _isSettlerSelected);
         _starSystemLayer = _sceneBuilder.BuildStarSystemLayer(_selectedCoord, _selectedSpaceUnitId);
         _galaxyLayer = _sceneBuilder.BuildGalaxyLayer(_selectedCoord, _selectedSpaceUnitId);
@@ -587,6 +651,8 @@ public partial class Main : Node3D
         _galaxyLayer.Position = _sceneBuilder.GetLayerOffset(MapScale.Galaxy);
         _galaxyLayer.Scale = Vector3.One * WorldMapSceneBuilder.GetLayerScaleFactor(MapScale.Galaxy);
 
+        _cityLayer.Visible = false;
+        AddChild(_cityLayer);
         AddChild(_planetLayer);
         AddChild(_starSystemLayer);
         AddChild(_galaxyLayer);
@@ -608,7 +674,125 @@ public partial class Main : Node3D
         _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord, _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive);
         _sceneBuilder.RefreshStarSystemDynamicVisuals(_selectedCoord, _cameraRig.ActiveScale == MapScale.StarSystem ? _selectedSpaceUnitId : null);
         _sceneBuilder.RefreshGalaxyDynamicVisuals(_selectedCoord, _cameraRig.ActiveScale == MapScale.Galaxy ? _selectedSpaceUnitId : null);
+        _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
         RefreshOpenLedger(_cameraRig.ActiveScale);
+    }
+
+    private void HandleCityLeftClick(Vector2 screenPosition)
+    {
+        if (!_sceneBuilder.TryPickCityHex(_cameraRig.Camera, screenPosition, out HexCoord clickedCoord))
+        {
+            return;
+        }
+
+        _citySelectedCoord = clickedCoord;
+        bool applied = _sceneBuilder.TryApplyCityTool(_activeCityTool, clickedCoord, out _cityStatusMessage);
+        if (applied && IsUniqueLandmarkTool(_activeCityTool))
+        {
+            _activeCityTool = CityBuildTool.Inspect;
+        }
+
+        _cachedEconomy = _sceneBuilder.ComputeEconomy();
+        _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
+        RefreshOpenLedger(_cameraRig.ActiveScale);
+    }
+
+    private void SelectCityToolFromAction(CityBuildTool tool)
+    {
+        if (TryGetLandmarkForTool(tool, out CityLandmarkKind landmark) &&
+            _sceneBuilder.ActiveCityMap is { } cityMap &&
+            cityMap.HasLandmark(landmark))
+        {
+            _cityStatusMessage = string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"{landmark.GetDisplayName()} is already built in this city.");
+            return;
+        }
+
+        _activeCityTool = tool;
+        _cityStatusMessage = tool switch
+        {
+            CityBuildTool.Inspect => "Inspect mode: click any city hex.",
+            CityBuildTool.Demolish => "Selected Clear tool — click a road, zone, or landmark to clear.",
+            _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Selected {tool} tool — click an open hex."),
+        };
+    }
+
+    private static bool IsUniqueLandmarkTool(CityBuildTool tool) =>
+        TryGetLandmarkForTool(tool, out _);
+
+    private static bool TryGetLandmarkForTool(CityBuildTool tool, out CityLandmarkKind landmark)
+    {
+        switch (tool)
+        {
+            case CityBuildTool.Granary:
+                landmark = CityLandmarkKind.Granary;
+                return true;
+            case CityBuildTool.Marketplace:
+                landmark = CityLandmarkKind.Marketplace;
+                return true;
+            case CityBuildTool.Barracks:
+                landmark = CityLandmarkKind.Barracks;
+                return true;
+            case CityBuildTool.University:
+                landmark = CityLandmarkKind.University;
+                return true;
+            case CityBuildTool.PowerPlant:
+                landmark = CityLandmarkKind.PowerPlant;
+                return true;
+            case CityBuildTool.Spaceport:
+                landmark = CityLandmarkKind.Spaceport;
+                return true;
+            default:
+                landmark = CityLandmarkKind.None;
+                return false;
+        }
+    }
+
+    private static bool TryMapCityBuildToolKey(Key keycode, out CityBuildTool tool)
+    {
+        switch (keycode)
+        {
+            case Key.V:
+                tool = CityBuildTool.Inspect;
+                return true;
+            case Key.Key4:
+                tool = CityBuildTool.Road;
+                return true;
+            case Key.Key5:
+                tool = CityBuildTool.Residential;
+                return true;
+            case Key.Key6:
+                tool = CityBuildTool.Commercial;
+                return true;
+            case Key.Key7:
+                tool = CityBuildTool.Industrial;
+                return true;
+            case Key.Key8:
+                tool = CityBuildTool.Granary;
+                return true;
+            case Key.M:
+                tool = CityBuildTool.Marketplace;
+                return true;
+            case Key.K:
+                tool = CityBuildTool.Barracks;
+                return true;
+            case Key.Y:
+                tool = CityBuildTool.University;
+                return true;
+            case Key.Key9:
+                tool = CityBuildTool.PowerPlant;
+                return true;
+            case Key.P:
+                tool = CityBuildTool.Spaceport;
+                return true;
+            case Key.X:
+                tool = CityBuildTool.Demolish;
+                return true;
+            default:
+                tool = default;
+                return false;
+        }
     }
 
     private void TrySettleFromAction()
@@ -751,6 +935,9 @@ public partial class Main : Node3D
         }
 
         CancelMovePathDrag();
+        _sceneBuilder.ClearActiveCitySelection();
+        _citySelectedCoord = null;
+        _cityStatusMessage = null;
         _isSettlerSelected = _sceneBuilder.Session.Settler.IsAlive;
         _selectedCoord = _sceneBuilder.Session.Settler.Position;
         RebuildActivePlanetLayer();
@@ -766,6 +953,9 @@ public partial class Main : Node3D
         }
 
         CancelMovePathDrag();
+        _sceneBuilder.ClearActiveCitySelection();
+        _citySelectedCoord = null;
+        _cityStatusMessage = null;
         _selectedSpaceUnitId = null;
         _isSettlerSelected = false;
         _selectedCoord = _sceneBuilder.Session.Settler.Position;
@@ -833,13 +1023,20 @@ public partial class Main : Node3D
     {
         CancelMovePathDrag();
 
+        if (activeScale == MapScale.City && _sceneBuilder.TrySelectActiveCity(_selectedCoord))
+        {
+            _citySelectedCoord ??= _sceneBuilder.ActiveCityMap?.TownHallCoord;
+            _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
+        }
+
+        _cityLayer.Visible = activeScale == MapScale.City;
         _planetLayer.Visible = activeScale == MapScale.Planet;
         _starSystemLayer.Visible = activeScale == MapScale.StarSystem;
         _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
 
         if (_worldEnvironment is not null)
         {
-            _worldEnvironment.BackgroundColor = activeScale == MapScale.Planet
+            _worldEnvironment.BackgroundColor = activeScale is MapScale.Planet or MapScale.City
                 ? new Color(0.045f, 0.090f, 0.155f)
                 : new Color(0.035f, 0.025f, 0.085f);
         }

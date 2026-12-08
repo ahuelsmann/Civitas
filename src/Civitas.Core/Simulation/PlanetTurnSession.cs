@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using Civitas.Core.AI;
+using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Progression;
@@ -32,7 +34,10 @@ public sealed class PlanetTurnSession
     private readonly TileResourceDeposit?[] _resourceDeposits;
     private readonly Dictionary<int, SettlementStage> _settlements = [];
     private readonly ReadOnlyDictionary<int, SettlementStage> _readOnlySettlements;
+    private readonly Dictionary<int, CityMap> _cityMaps = [];
+    private readonly ReadOnlyDictionary<int, CityMap> _readOnlyCityMaps;
     private AiSimulationCoordinator? _aiCoordinator;
+    private bool _hasManualSpaceport;
 
     /// <summary>
     /// Initializes a new planetary turn session at Turn 1 with the active Settler revealed in Fog of War.
@@ -46,6 +51,33 @@ public sealed class PlanetTurnSession
         TileResourceDeposit?[]? resourceDeposits = null,
         ResourceStockpile? initialStockpile = null,
         ProgressionGraph? progressionGraph = null)
+        : this(
+            dimensions,
+            terrain,
+            borderGrid,
+            settlerStart,
+            settlerMaxMovementPoints,
+            resourceDeposits,
+            initialStockpile,
+            progressionGraph,
+            WorldSeed.Default)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new planetary turn session with an explicit <see cref="WorldSeed"/> for deterministic city generation.
+    /// </summary>
+    [CLSCompliant(false)]
+    public PlanetTurnSession(
+        HexMapDimensions dimensions,
+        TerrainKind[] terrain,
+        BorderGrid borderGrid,
+        HexCoord settlerStart,
+        int settlerMaxMovementPoints,
+        TileResourceDeposit?[]? resourceDeposits,
+        ResourceStockpile? initialStockpile,
+        ProgressionGraph? progressionGraph,
+        WorldSeed worldSeed)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -116,11 +148,13 @@ public sealed class PlanetTurnSession
         }
 
         Dimensions = dimensions;
+        WorldSeed = worldSeed;
         BorderGrid = borderGrid;
         Fog = new FogGrid(dimensions);
         Stockpile = initialStockpile is null ? new ResourceStockpile() : initialStockpile.Clone();
         Progression = new ProgressionState(progressionGraph ?? DefaultProgressionCatalog.CreateGraph(), Stockpile);
         _readOnlySettlements = new ReadOnlyDictionary<int, SettlementStage>(_settlements);
+        _readOnlyCityMaps = new ReadOnlyDictionary<int, CityMap>(_cityMaps);
         TurnNumber = 1;
         Settler = new SettlerUnit(canonicalStart, settlerMaxMovementPoints, settlerMaxMovementPoints, IsAlive: true);
 
@@ -131,6 +165,12 @@ public sealed class PlanetTurnSession
     /// Gets the map dimensions governing bounds and East-West cylindrical wrapping.
     /// </summary>
     public HexMapDimensions Dimensions { get; }
+
+    /// <summary>
+    /// Gets the deterministic world seed used when initializing city maps.
+    /// </summary>
+    [CLSCompliant(false)]
+    public WorldSeed WorldSeed { get; }
 
     /// <summary>
     /// Gets the planetary terrain buffer in row-major odd-r offset order.
@@ -166,8 +206,71 @@ public sealed class PlanetTurnSession
 
     /// <summary>
     /// Gets or sets whether this planet has an operational spaceport unlocking spaceport-gated deposits.
+    /// Automatically returns <see langword="true"/> when any city has constructed a <see cref="CityLandmarkKind.Spaceport"/>.
     /// </summary>
-    public bool HasSpaceport { get; set; }
+    public bool HasSpaceport
+    {
+        get
+        {
+            if (_hasManualSpaceport)
+            {
+                return true;
+            }
+
+            foreach (CityMap cityMap in _cityMaps.Values)
+            {
+                if (cityMap.HasSpaceport)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        set => _hasManualSpaceport = value;
+    }
+
+    /// <summary>
+    /// Gets the read-only map of row-major settlement tile indices to lazily instantiated <see cref="CityMap"/> interiors.
+    /// </summary>
+    public IReadOnlyDictionary<int, CityMap> CityMaps => _readOnlyCityMaps;
+
+    /// <summary>
+    /// Lazily retrieves or creates the deterministic <see cref="CityMap"/> for the founded settlement at <paramref name="settlementCoord"/>.
+    /// </summary>
+    public CityMap GetOrCreateCityMap(HexCoord settlementCoord)
+    {
+        int tileIndex = Dimensions.ResolveAxialIndex(settlementCoord, out HexCoord canonicalCoord);
+        if (_settlements.GetValueOrDefault(tileIndex, SettlementStage.None) == SettlementStage.None)
+        {
+            throw new ArgumentException(
+                $"No settlement exists at coordinate {canonicalCoord}.",
+                nameof(settlementCoord));
+        }
+
+        if (_cityMaps.TryGetValue(tileIndex, out CityMap? existing))
+        {
+            return existing;
+        }
+
+        var cityMap = new CityMap(WorldSeed, canonicalCoord);
+        _cityMaps[tileIndex] = cityMap;
+        return cityMap;
+    }
+
+    /// <summary>
+    /// Attempts to retrieve an already-created <see cref="CityMap"/> for <paramref name="settlementCoord"/>.
+    /// </summary>
+    public bool TryGetCityMap(HexCoord settlementCoord, [NotNullWhen(true)] out CityMap? cityMap)
+    {
+        if (!Dimensions.TryResolveAxialIndex(settlementCoord, out int tileIndex, out _))
+        {
+            cityMap = null;
+            return false;
+        }
+
+        return _cityMaps.TryGetValue(tileIndex, out cityMap);
+    }
 
     /// <summary>
     /// Gets the current Settler unit state.
@@ -347,12 +450,17 @@ public sealed class PlanetTurnSession
         }
 
         ResourceYield total = CalculateSettlementBaseYield(stage);
+        if (_cityMaps.TryGetValue(centerIndex, out CityMap? cityMap))
+        {
+            total = total.Add(cityMap.CalculateTurnYield());
+        }
+
         return AddSettlementWorkedTiles(centerIndex, [], total);
     }
 
     /// <summary>
     /// Calculates the net per-turn <see cref="ResourceYield"/> across all active settlements
-    /// (deduplicating overlapping worked tiles) plus open/customs border crossing credit tariffs.
+    /// (deduplicating overlapping worked tiles), city districts/landmarks, plus open/customs border crossing credit tariffs.
     /// </summary>
     public ResourceYield CalculateTurnYield()
     {
@@ -366,6 +474,11 @@ public sealed class PlanetTurnSession
         foreach ((int tileIndex, SettlementStage stage) in _settlements)
         {
             total = total.Add(CalculateSettlementBaseYield(stage));
+            if (_cityMaps.TryGetValue(tileIndex, out CityMap? cityMap))
+            {
+                total = total.Add(cityMap.CalculateTurnYield());
+            }
+
             total = AddSettlementWorkedTiles(tileIndex, workedIndices, total);
         }
 
@@ -636,6 +749,13 @@ public sealed class PlanetTurnSession
         if (Settler.IsAlive)
         {
             Settler = Settler with { MovementPoints = Settler.MaxMovementPoints };
+        }
+
+        foreach ((int tileIndex, CityMap cityMap) in _cityMaps)
+        {
+            SettlementStage stage = _settlements[tileIndex];
+            ResourceYield settlementSupply = AddSettlementWorkedTiles(tileIndex, [], CalculateSettlementBaseYield(stage));
+            cityMap.AdvanceTurn(settlementSupply.Energy);
         }
 
         if (_aiCoordinator is not null)

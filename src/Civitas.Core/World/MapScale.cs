@@ -19,4 +19,9 @@ public enum MapScale
     /// Interstellar galaxy theater (star systems, deep-space routes, and jump gates).
     /// </summary>
     Galaxy = 2,
+
+    /// <summary>
+    /// Local settlement interior theater (SimCity-inspired hex grid of roads, R/C/I zones, and landmarks).
+    /// </summary>
+    City = 3,
 }

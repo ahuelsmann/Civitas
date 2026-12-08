@@ -22,6 +22,12 @@ internal enum SymbolicBadgeKind
     ResourceSpaceMetals = 14,
     ResourceFusionFuel = 15,
     ResourceExotics = 16,
+    CityTownHall = 17,
+    CityGranary = 18,
+    CityMarketplace = 19,
+    CityBarracks = 20,
+    CityUniversity = 21,
+    CityPowerPlant = 22,
 }
 
 /// <summary>
@@ -233,6 +239,12 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
             SymbolicBadgeKind.Spaceport => MaskSpaceport(x, y, aa),
             SymbolicBadgeKind.JumpGate => MaskJumpGate(x, y, aa),
             SymbolicBadgeKind.ColonyShip => MaskColonyShip(x, y, aa),
+            SymbolicBadgeKind.CityTownHall => MaskCityTownHall(x, y, aa),
+            SymbolicBadgeKind.CityGranary => MaskCityGranary(x, y, aa),
+            SymbolicBadgeKind.CityMarketplace => MaskCityMarketplace(x, y, aa),
+            SymbolicBadgeKind.CityBarracks => MaskCityBarracks(x, y, aa),
+            SymbolicBadgeKind.CityUniversity => MaskCityUniversity(x, y, aa),
+            SymbolicBadgeKind.CityPowerPlant => MaskCityPowerPlant(x, y, aa),
             _ => 0.0f,
         };
 
@@ -434,6 +446,59 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
         float leftWing = SmoothCoverage(SdTriangle(x, y, -0.16f, -0.02f, -0.42f, 0.38f, -0.20f, 0.30f), aa);
         float rightWing = SmoothCoverage(SdTriangle(x, y, 0.16f, -0.02f, 0.42f, 0.38f, 0.20f, 0.30f), aa);
         return MathF.Max(Math.Clamp(hull - notch, 0.0f, 1.0f), MathF.Max(leftWing, rightWing));
+    }
+
+    private static float MaskCityTownHall(float x, float y, float aa)
+    {
+        float dome = SmoothCoverage(SdCircle(x, y, 0.0f, -0.08f, 0.24f), aa);
+        float body = SmoothCoverage(SdBox(x, y - 0.16f, 0.36f, 0.18f), aa);
+        float baseStep = SmoothCoverage(SdBox(x, y - 0.36f, 0.44f, 0.06f), aa);
+        float spire = SmoothCoverage(SdSegment(x, y, 0.0f, -0.46f, 0.0f, -0.26f) - 0.032f, aa);
+        return MathF.Max(MathF.Max(dome, body), MathF.Max(baseStep, spire));
+    }
+
+    private static float MaskCityGranary(float x, float y, float aa)
+    {
+        float leftSilo = SmoothCoverage(SdBox(x + 0.18f, y - 0.08f, 0.12f, 0.26f), aa);
+        float rightSilo = SmoothCoverage(SdBox(x - 0.18f, y - 0.08f, 0.12f, 0.26f), aa);
+        float leftCap = SmoothCoverage(SdCircle(x, y, -0.18f, -0.18f, 0.12f), aa);
+        float rightCap = SmoothCoverage(SdCircle(x, y, 0.18f, -0.18f, 0.12f), aa);
+        float barn = SmoothCoverage(SdBox(x, y - 0.20f, 0.20f, 0.14f), aa);
+        return MathF.Max(MathF.Max(leftSilo, rightSilo), MathF.Max(MathF.Max(leftCap, rightCap), barn));
+    }
+
+    private static float MaskCityMarketplace(float x, float y, float aa)
+    {
+        float roof = SmoothCoverage(SdTriangle(x, y, 0.0f, -0.34f, -0.42f, -0.04f, 0.42f, -0.04f), aa);
+        float stall = SmoothCoverage(SdBox(x, y - 0.16f, 0.34f, 0.18f), aa);
+        float coin = SmoothCoverage(SdCircle(x, y, 0.0f, 0.16f, 0.10f), aa);
+        return MathF.Max(roof, Math.Clamp(stall - coin, 0.0f, 1.0f));
+    }
+
+    private static float MaskCityBarracks(float x, float y, float aa)
+    {
+        float shield = SmoothCoverage(SdBox(x, y - 0.02f, 0.30f, 0.24f), aa);
+        float leftTower = SmoothCoverage(SdBox(x + 0.28f, y + 0.14f, 0.10f, 0.18f), aa);
+        float rightTower = SmoothCoverage(SdBox(x - 0.28f, y + 0.14f, 0.10f, 0.18f), aa);
+        return MathF.Max(shield, MathF.Max(leftTower, rightTower));
+    }
+
+    private static float MaskCityUniversity(float x, float y, float aa)
+    {
+        float cap = SmoothCoverage(SdDiamond(x, y + 0.14f, 0.42f, 0.20f), aa);
+        float stem = SmoothCoverage(SdBox(x, y - 0.14f, 0.22f, 0.18f), aa);
+        float tassel = SmoothCoverage(SdSegment(x, y, 0.32f, -0.14f, 0.36f, 0.14f) - 0.03f, aa);
+        return MathF.Max(cap, MathF.Max(stem, tassel));
+    }
+
+    private static float MaskCityPowerPlant(float x, float y, float aa)
+    {
+        float towerL = SmoothCoverage(SdBox(x + 0.20f, y - 0.12f, 0.12f, 0.24f), aa);
+        float towerR = SmoothCoverage(SdBox(x - 0.20f, y - 0.12f, 0.12f, 0.24f), aa);
+        float bolt = MathF.Max(
+            SmoothCoverage(SdTriangle(x, y, 0.08f, -0.44f, -0.16f, -0.06f, 0.06f, -0.06f), aa),
+            SmoothCoverage(SdTriangle(x, y, -0.06f, -0.10f, 0.16f, -0.10f, -0.08f, 0.28f), aa));
+        return MathF.Max(bolt, MathF.Max(towerL, towerR));
     }
 
     private static Color SampleForestDecal(float x, float y, float aa)

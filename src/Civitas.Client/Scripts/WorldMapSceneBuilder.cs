@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Civitas.Core.AI;
+using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Progression;
@@ -51,6 +52,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
     private readonly CivitasModelLibrary _models = new();
     private readonly Symbolic2DBadgeLibrary _badges2D = new();
+    private readonly CityMapSceneRenderer _cityRenderer = new();
+    private HexCoord? _activeCityPlanetCoord;
 
     private bool _isGridVisible;
     private bool _isSymbolic2DMode;
@@ -127,6 +130,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     public HexCoord EarthCoord => StarSystemMap.EarthCoord;
     public HexCoord MoonCoord => StarSystemMap.MoonCoord;
     public HexCoord HomeSystemCoord => GalaxyMap.HomeSystemCoord;
+    public bool HasAnySettlement => Session.Settlements.Count > 0;
+    public HexCoord? ActiveCityPlanetCoord => _activeCityPlanetCoord;
+    public CityMap? ActiveCityMap =>
+        _activeCityPlanetCoord.HasValue && Session.TryGetCityMap(_activeCityPlanetCoord.Value, out CityMap? map)
+            ? map
+            : null;
 
     public WorldMapSceneBuilder(WorldSeed? initialSeed = null)
     {
@@ -136,6 +145,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     public void Regenerate(WorldSeed seed)
     {
         ActiveSeed = seed;
+        _activeCityPlanetCoord = null;
         var initialStockpile = new ResourceStockpile(food: 24, materials: 18, energy: 10, credits: 40);
         Campaign = new MultiScaleCampaignSession(
             seed,
@@ -1441,7 +1451,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         bool isSymbolic2D,
         HexCoord? selectedCoord,
         bool isSettlerSelected,
-        int? selectedSpaceUnitId = null)
+        int? selectedSpaceUnitId = null,
+        HexCoord? citySelectedCoord = null)
     {
         if (_isSymbolic2DMode == isSymbolic2D)
         {
@@ -1453,6 +1464,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected);
         RefreshStarSystemDynamicVisuals(selectedCoord, selectedSpaceUnitId);
         RefreshGalaxyDynamicVisuals(selectedCoord, selectedSpaceUnitId);
+        RefreshCityVisuals(citySelectedCoord);
+    }
+
+    public void ClearActiveCitySelection()
+    {
+        _activeCityPlanetCoord = null;
     }
 
     public bool TryPickSpaceUnitAt(
@@ -1614,6 +1631,192 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         arrayMesh.ClearSurfaces();
         pathSurface.Commit(arrayMesh);
         meshNode.Visible = true;
+    }
+
+    public Node3D BuildCityLayer(HexCoord? citySelectedCoord = null) =>
+        _cityRenderer.BuildCityLayer(ActiveCityMap, citySelectedCoord, _isGridVisible, _isSymbolic2DMode, _models, _badges2D);
+
+    public void RefreshCityVisuals(HexCoord? citySelectedCoord = null) =>
+        _cityRenderer.RefreshCityVisuals(ActiveCityMap, citySelectedCoord, _isGridVisible, _isSymbolic2DMode, _models, _badges2D);
+
+    public bool TryPickCityHex(Camera3D camera, Vector2 mousePosition, out HexCoord pickedCoord) =>
+        CityMapSceneRenderer.TryPickCityHex(camera, mousePosition, ActiveCityMap, _isSymbolic2DMode, out pickedCoord);
+
+    public Vector3 GetCityFocusCenter() =>
+        ActiveCityMap is not null
+            ? CityMapSceneRenderer.GetCityCenter(ActiveCityMap)
+            : HexGridLayout.GetMapCenter(new HexMapDimensions(CityMap.DefaultWidth, CityMap.DefaultHeight, wrapsEastWest: false), CityMapSceneRenderer.CityHexRadius);
+
+    public bool TrySelectActiveCity(HexCoord? preferredCoord = null)
+    {
+        if (preferredCoord.HasValue && Session.GetSettlementStage(preferredCoord.Value) != SettlementStage.None)
+        {
+            _activeCityPlanetCoord = preferredCoord.Value;
+            Session.GetOrCreateCityMap(preferredCoord.Value);
+            return true;
+        }
+
+        if (_activeCityPlanetCoord.HasValue && Session.GetSettlementStage(_activeCityPlanetCoord.Value) != SettlementStage.None)
+        {
+            Session.GetOrCreateCityMap(_activeCityPlanetCoord.Value);
+            return true;
+        }
+
+        foreach (int tileIndex in Session.Settlements.Keys)
+        {
+            HexCoord coord = HexCoord.FromOffset(tileIndex % PlanetDimensions.Width, tileIndex / PlanetDimensions.Width);
+            _activeCityPlanetCoord = coord;
+            Session.GetOrCreateCityMap(coord);
+            return true;
+        }
+
+        _activeCityPlanetCoord = null;
+        return false;
+    }
+
+    public bool TryApplyCityTool(CityBuildTool tool, HexCoord coord, out string statusMessage)
+    {
+        if (!TrySelectActiveCity() || ActiveCityMap is not { } cityMap)
+        {
+            statusMessage = "Found a settlement first to build inside the City Map.";
+            return false;
+        }
+
+        if (!cityMap.TryGetTile(coord, out CityTileState existing))
+        {
+            statusMessage = "Target hex is outside city boundaries.";
+            return false;
+        }
+
+        switch (tool)
+        {
+            case CityBuildTool.Inspect:
+                statusMessage = FormatCityTileDescription(cityMap, existing);
+                return true;
+
+            case CityBuildTool.Road:
+                if (cityMap.TryBuildRoad(coord, Session.Stockpile))
+                {
+                    statusMessage = "Paved Road (-1 Mat, -2 Cr).";
+                    return true;
+                }
+
+                statusMessage = existing.IsEmpty
+                    ? "Insufficient resources for Road (need 1 Mat, 2 Cr)."
+                    : "Tile is already occupied.";
+                return false;
+
+            case CityBuildTool.Residential:
+            case CityBuildTool.Commercial:
+            case CityBuildTool.Industrial:
+                {
+                    CityZoneKind zone = tool switch
+                    {
+                        CityBuildTool.Residential => CityZoneKind.Residential,
+                        CityBuildTool.Commercial => CityZoneKind.Commercial,
+                        _ => CityZoneKind.Industrial,
+                    };
+                    if (cityMap.TryAssignZone(coord, zone, Session.Stockpile))
+                    {
+                        statusMessage = string.Create(CultureInfo.InvariantCulture, $"Zoned {zone.GetDisplayName()} (-4 Cr).");
+                        return true;
+                    }
+
+                    statusMessage = existing.IsEmpty
+                        ? string.Create(CultureInfo.InvariantCulture, $"Insufficient Credits for {zone.GetDisplayName()} zone (need 4 Cr).")
+                        : "Clear road/landmark/zone before zoning.";
+                    return false;
+                }
+
+            case CityBuildTool.Granary:
+            case CityBuildTool.Marketplace:
+            case CityBuildTool.Barracks:
+            case CityBuildTool.University:
+            case CityBuildTool.PowerPlant:
+            case CityBuildTool.Spaceport:
+                {
+                    CityLandmarkKind landmark = tool switch
+                    {
+                        CityBuildTool.Granary => CityLandmarkKind.Granary,
+                        CityBuildTool.Marketplace => CityLandmarkKind.Marketplace,
+                        CityBuildTool.Barracks => CityLandmarkKind.Barracks,
+                        CityBuildTool.University => CityLandmarkKind.University,
+                        CityBuildTool.PowerPlant => CityLandmarkKind.PowerPlant,
+                        _ => CityLandmarkKind.Spaceport,
+                    };
+                    if (cityMap.TryBuildLandmark(coord, landmark, Session.Stockpile))
+                    {
+                        statusMessage = landmark == CityLandmarkKind.Spaceport
+                            ? "Built Spaceport! Orbital & space extraction unlocked."
+                            : string.Create(CultureInfo.InvariantCulture, $"Constructed {landmark.GetDisplayName()}.");
+                        return true;
+                    }
+
+                    if (cityMap.HasLandmark(landmark))
+                    {
+                        statusMessage = string.Create(CultureInfo.InvariantCulture, $"{landmark.GetDisplayName()} already built in this city.");
+                    }
+                    else if (!existing.IsEmpty)
+                    {
+                        statusMessage = "Landmark requires an open empty hex.";
+                    }
+                    else
+                    {
+                        ResourceYield cost = CityMap.GetLandmarkCost(landmark);
+                        statusMessage = string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"Need {cost.Materials} Mat, {cost.Energy} Eng, {cost.Credits} Cr for {landmark.GetDisplayName()}.");
+                    }
+
+                    return false;
+                }
+
+            case CityBuildTool.Demolish:
+                if (cityMap.TryClearTile(coord))
+                {
+                    statusMessage = "Cleared city tile.";
+                    return true;
+                }
+
+                statusMessage = existing.Landmark == CityLandmarkKind.TownHall
+                    ? "Town Hall is immutable."
+                    : "Nothing to clear on this tile.";
+                return false;
+
+            default:
+                statusMessage = "Unknown build tool.";
+                return false;
+        }
+    }
+
+    public static string FormatCityTileDescription(CityMap cityMap, CityTileState tile)
+    {
+        ArgumentNullException.ThrowIfNull(cityMap);
+        bool connected = cityMap.IsConnectedToTownHall(tile.Coord);
+        string connLabel = connected ? "Connected" : "No Road Link";
+
+        if (tile.Landmark != CityLandmarkKind.None)
+        {
+            ResourceYield bonus = CityMap.GetLandmarkBonusYield(tile.Landmark);
+            string bonusText = tile.Landmark == CityLandmarkKind.TownHall
+                ? "Central Hub"
+                : string.Create(CultureInfo.InvariantCulture, $"+{bonus.Food}F +{bonus.Materials}M +{bonus.Energy}E +{bonus.Credits}C");
+            return string.Create(CultureInfo.InvariantCulture, $"{tile.Landmark.GetDisplayName()} · {bonusText} · {connLabel}");
+        }
+
+        if (tile.HasRoad)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"Asphalt Road · {connLabel} to Town Hall");
+        }
+
+        if (tile.Zone != CityZoneKind.None)
+        {
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"{tile.Zone.GetDisplayName()} Zone (Lv {tile.DevelopmentLevel}/{CityTileState.MaxDevelopmentLevel}) · {connLabel}");
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"Open Urban Lot · {connLabel}");
     }
 
     public bool TryPickPlanetHex(Camera3D camera, Vector2 mousePosition, out HexCoord pickedCoord)
@@ -1819,6 +2022,9 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         string systemLabel = isHomeSystem ? "Sol System" : "Outer Star System";
         string scaleInfo = activeScale switch
         {
+            MapScale.City => ActiveCityMap is { } city
+                ? string.Create(CultureInfo.InvariantCulture, $"City Map ({city.Dimensions.Width}x{city.Dimensions.Height}) | Pop {city.Population} | Turn {Session.TurnNumber}")
+                : "City Map (No active settlement)",
             MapScale.Planet => string.Create(CultureInfo.InvariantCulture, $"{Campaign.ActivePlanetDescriptor.Name} ({PlanetDimensions.Width}x{PlanetDimensions.Height}, E-W Wrap) | Seed {ActiveSeed} | Turn {Session.TurnNumber}"),
             MapScale.StarSystem => string.Create(CultureInfo.InvariantCulture, $"{systemLabel} ({StarSystemDimensions.Width}x{StarSystemDimensions.Height}, {StarSystemMap.Fog.CountStates(VisibilityState.Visible)} Visible, {StarSystemSession.Units.Count} Ship(s))"),
             MapScale.Galaxy => string.Create(CultureInfo.InvariantCulture, $"Home Sector ({GalaxyDimensions.Width}x{GalaxyDimensions.Height}, {GalaxyMap.Fog.CountStates(VisibilityState.Visible)} Visible, {GalaxySession.Units.Count} Ship(s))"),
@@ -2723,6 +2929,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
     public void Dispose()
     {
+        _cityRenderer.Dispose();
         _models.Dispose();
         _badges2D.Dispose();
     }
@@ -2757,6 +2964,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         if (_galaxyGridLines is not null) _galaxyGridLines.Visible = _isGridVisible;
         if (_galaxy3DModels is not null) _galaxy3DModels.Visible = is3D;
         if (_galaxy2DBadges is not null) _galaxy2DBadges.Visible = is2D;
+
+        _cityRenderer.ApplyPresentationVisibility(_isGridVisible, _isSymbolic2DMode);
     }
 
     private IEnumerable<HexCoord> EnumerateWrappedPlanetCoords(HexCoord canonicalCoord)

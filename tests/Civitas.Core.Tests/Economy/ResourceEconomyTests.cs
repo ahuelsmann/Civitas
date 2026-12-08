@@ -140,6 +140,20 @@ internal sealed class ResourceEconomyTests
             Assert.That(stockpile.TrySpend(ResourceKind.Materials, 1), Is.False);
             Assert.That(stockpile.Get(ResourceKind.Materials), Is.Zero);
 
+            // Atomic multi-resource TrySpend(ResourceYield)
+            var multiSpendStock = new ResourceStockpile(food: 5, materials: 4, energy: 3, credits: 10, spaceMetals: 2, fusionFuel: 1, exotics: 1);
+            Assert.That(multiSpendStock.TrySpend(new ResourceYield(food: 5, credits: 11)), Is.False);
+            Assert.That(multiSpendStock.TrySpend(new ResourceYield(food: 6, credits: 1)), Is.False);
+            Assert.That(multiSpendStock.TrySpend(new ResourceYield(materials: 5)), Is.False);
+            Assert.That(multiSpendStock.TrySpend(new ResourceYield(energy: 4)), Is.False);
+            Assert.That(multiSpendStock.TrySpend(new ResourceYield(spaceMetals: 3)), Is.False);
+            Assert.That(multiSpendStock.TrySpend(new ResourceYield(fusionFuel: 2)), Is.False);
+            Assert.That(multiSpendStock.TrySpend(new ResourceYield(exotics: 2)), Is.False);
+            Assert.That(multiSpendStock.ToYield(), Is.EqualTo(new ResourceYield(food: 5, materials: 4, energy: 3, credits: 10, spaceMetals: 2, fusionFuel: 1, exotics: 1)));
+
+            Assert.That(multiSpendStock.TrySpend(new ResourceYield(food: 2, materials: 1, energy: 1, credits: 4, spaceMetals: 1, fusionFuel: 1, exotics: 1)), Is.True);
+            Assert.That(multiSpendStock.ToYield(), Is.EqualTo(new ResourceYield(food: 3, materials: 3, energy: 2, credits: 6, spaceMetals: 1, fusionFuel: 0, exotics: 0)));
+
             ResourceStockpile clone = stockpile.Clone();
             clone.Add(ResourceKind.Credits, 100);
             Assert.That(stockpile.Get(ResourceKind.Credits), Is.EqualTo(20));

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Civitas.Core.AI;
+using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Progression;
@@ -20,7 +21,8 @@ internal readonly record struct HudCallbacks(
     Action EndTurn,
     Action<LedgerTab> OpenOrSwitchLedger,
     Action CloseLedger,
-    Action<string> UnlockProgressionNode);
+    Action<string> UnlockProgressionNode,
+    Action<CityBuildTool> SelectCityTool);
 
 /// <summary>
 /// Artistic Obsidian-Slate, Warm-Brass, and Cyan runtime HUD and F1-F7 Command Ledger overlay.
@@ -70,6 +72,10 @@ public partial class CommandLedgerHud : CanvasLayer
     private Label _seedLabel = null!;
 
     private readonly Dictionary<MapScale, Button> _scaleButtons = [];
+
+    // City Map Build Toolbar controls
+    private PanelContainer _cityToolbarPanel = null!;
+    private readonly Dictionary<CityBuildTool, Button> _cityToolButtons = [];
 
     // Bottom-Left Context Card controls
     private PanelContainer _contextCardPanel = null!;
@@ -133,7 +139,12 @@ public partial class CommandLedgerHud : CanvasLayer
         bool GridVisible,
         bool CanUpgradeCamp,
         HexCoord? SelectedCoord,
-        bool IsSettlerSelected);
+        bool IsSettlerSelected,
+        CityBuildTool ActiveCityTool,
+        HexCoord? CitySelectedCoord,
+        string? CityStatusMessage,
+        int CityPopulation,
+        int CityRoadAndZoneHash);
 
     private bool _hasRenderedSnapshot;
     private HudSnapshot _lastSnapshot;
@@ -171,6 +182,7 @@ public partial class CommandLedgerHud : CanvasLayer
         AddChild(_hudRoot);
 
         BuildTopFloatingBar(_hudRoot);
+        BuildCityBuildToolbar(_hudRoot);
         BuildBottomLeftContextCard(_hudRoot);
         BuildBottomRightCommandHub(_hudRoot);
         BuildLedgerOverlay(_hudRoot);
@@ -191,13 +203,18 @@ public partial class CommandLedgerHud : CanvasLayer
         bool isGridVisible,
         bool canUpgradeCamp,
         HexCoord? selectedCoord,
-        bool isSettlerSelected)
+        bool isSettlerSelected,
+        CityMap? activeCityMap = null,
+        CityBuildTool activeCityTool = CityBuildTool.Inspect,
+        HexCoord? citySelectedCoord = null,
+        string? cityStatusMessage = null)
     {
         if (_turnLabel is null)
         {
             return;
         }
 
+        int cityFingerprint = ComputeCityFingerprint(activeCityMap);
         var current = new HudSnapshot(
             activeSeed,
             scale,
@@ -211,7 +228,12 @@ public partial class CommandLedgerHud : CanvasLayer
             isGridVisible,
             canUpgradeCamp,
             selectedCoord,
-            isSettlerSelected);
+            isSettlerSelected,
+            activeCityTool,
+            citySelectedCoord,
+            cityStatusMessage,
+            activeCityMap?.Population ?? 0,
+            cityFingerprint);
 
         if (_hasRenderedSnapshot && current == _lastSnapshot)
         {
@@ -221,8 +243,9 @@ public partial class CommandLedgerHud : CanvasLayer
         _hasRenderedSnapshot = true;
         _lastSnapshot = current;
 
-        UpdateTopBar(activeSeed, scale, session.TurnNumber, economy);
-        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected);
+        UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, session.Settlements.Count > 0);
+        UpdateCityToolbar(scale, activeCityMap, activeCityTool);
+        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage);
         SyncCameraToggleButtons(isGridVisible, viewMode);
     }
 
@@ -245,6 +268,11 @@ public partial class CommandLedgerHud : CanvasLayer
         _activeLedgerTab = tab;
         _progressionState = progressionState;
         _ledgerOverlayRoot.Visible = true;
+        if (_cityToolbarPanel is not null)
+        {
+            _cityToolbarPanel.Visible = false;
+        }
+
         PopulateLedger(entries, activeScale);
         SyncLedgerTabButtons(isOpen: true, tab);
         _ledgerTree.GrabFocus();
@@ -269,6 +297,7 @@ public partial class CommandLedgerHud : CanvasLayer
             _ledgerOverlayRoot.Visible = false;
         }
 
+        _hasRenderedSnapshot = false;
         _ledgerTree?.ReleaseFocus();
         SyncLedgerTabButtons(isOpen: false, _activeLedgerTab);
     }
@@ -318,6 +347,11 @@ public partial class CommandLedgerHud : CanvasLayer
             _topBarFlow.Alignment = compact ? FlowContainer.AlignmentMode.Center : FlowContainer.AlignmentMode.Begin;
         }
 
+        if (_cityToolbarPanel is not null)
+        {
+            _cityToolbarPanel.OffsetTop = compact ? 126.0f : 70.0f;
+        }
+
         if (_foodNameLabel is not null)
         {
             _foodNameLabel.Text = compact ? "Fd" : "Food";
@@ -351,7 +385,7 @@ public partial class CommandLedgerHud : CanvasLayer
         _hasRenderedSnapshot = false;
     }
 
-    private void UpdateTopBar(WorldSeed activeSeed, MapScale scale, int turnNumber, EconomySnapshot eco)
+    private void UpdateTopBar(WorldSeed activeSeed, MapScale scale, int turnNumber, EconomySnapshot eco, bool hasAnySettlement)
     {
         ResourceYield stock = eco.Stockpile;
         ResourceYield yield = eco.YieldPerTurn;
@@ -381,6 +415,14 @@ public partial class CommandLedgerHud : CanvasLayer
         _seedLabel.TooltipText = seedTooltip;
         _eraPanel.TooltipText = seedTooltip;
 
+        if (_scaleButtons.TryGetValue(MapScale.City, out Button? cityButton))
+        {
+            cityButton.Disabled = !hasAnySettlement;
+            cityButton.TooltipText = hasAnySettlement
+                ? "Enter City Map [0]"
+                : "Found a Pioneer Camp [B] or Ancient City first";
+        }
+
         SyncScaleButtons(scale);
     }
 
@@ -390,23 +432,35 @@ public partial class CommandLedgerHud : CanvasLayer
         BorderGrid borderGrid,
         bool canUpgradeCamp,
         HexCoord? selectedCoord,
-        bool isSettlerSelected)
+        bool isSettlerSelected,
+        CityMap? activeCityMap,
+        CityBuildTool activeCityTool,
+        HexCoord? citySelectedCoord,
+        string? cityStatusMessage)
     {
         int camps = session.CountSettlements(SettlementStage.PioneerCamp);
         int cities = session.CountSettlements(SettlementStage.City);
-        _settlementSummaryLabel.Text = string.Create(CultureInfo.InvariantCulture, $"Camps {camps} · Cities {cities}");
+        _settlementSummaryLabel.Text = scale == MapScale.City && activeCityMap is not null
+            ? string.Create(CultureInfo.InvariantCulture, $"Pop {activeCityMap.Population:N0} · {(activeCityMap.HasSpaceport ? "Spaceport" : "Urban")}")
+            : string.Create(CultureInfo.InvariantCulture, $"Camps {camps} · Cities {cities}");
 
-        if (scale != MapScale.Planet)
+        if (scale == MapScale.City)
+        {
+            UpdateCityContextText(session, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage);
+        }
+        else if (scale != MapScale.Planet)
         {
             _contextTitleLabel.Text = scale == MapScale.StarSystem ? "Sol Star System" : "Home Galactic Sector";
             _contextCoordLabel.Text = scale == MapScale.StarSystem ? "Orbital View" : "Sector View";
             _contextDetailLabel.Text = scale == MapScale.StarSystem
                 ? "Sol, Earth & Luna surveyed. Switch to Earth [1] for planetary commands."
                 : "Home beacon active. Switch to Earth [1] or Star System [2] to inspect planets.";
+            _controlsHintLabel.Text = "1 Earth · 2 Star System · 3 Galaxy · Tab 2D/3D · G Grid · Space End Turn";
         }
         else
         {
             UpdatePlanetContextText(session, borderGrid, selectedCoord, isSettlerSelected);
+            _controlsHintLabel.Text = "LMB Select Unit · Hold RMB Drag Move Arrow · B Settle · U Upgrade · 0 City · Space End Turn";
         }
 
         UpdateMovementPips(session.Settler);
@@ -424,6 +478,48 @@ public partial class CommandLedgerHud : CanvasLayer
             _upgradeButton.Disabled = !canUpgrade;
             _renderedCanUpgrade = canUpgrade;
         }
+    }
+
+    private void UpdateCityContextText(
+        PlanetTurnSession session,
+        CityMap? cityMap,
+        CityBuildTool activeTool,
+        HexCoord? citySelectedCoord,
+        string? cityStatusMessage)
+    {
+        if (cityMap is null)
+        {
+            _contextTitleLabel.Text = "City Map";
+            _contextCoordLabel.Text = "--";
+            _contextDetailLabel.Text = "No active settlement selected. Return to Earth [1] and press [B] to settle.";
+            _controlsHintLabel.Text = "1 Back to Earth · B Settle";
+            return;
+        }
+
+        SettlementStage stage = session.GetSettlementStage(cityMap.PlanetCoord);
+        string stageName = stage == SettlementStage.City ? "Ancient City" : "Pioneer Camp";
+        (int pCol, int pRow) = cityMap.PlanetCoord.ToOffset();
+        ResourceYield cityYield = cityMap.CalculateTurnYield();
+        _contextTitleLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{stageName} ({pCol}, {pRow})");
+
+        if (citySelectedCoord.HasValue && cityMap.TryGetTile(citySelectedCoord.Value, out CityTileState tile))
+        {
+            (int cCol, int cRow) = citySelectedCoord.Value.ToOffset();
+            _contextCoordLabel.Text = string.Create(CultureInfo.InvariantCulture, $"Hex ({cCol}, {cRow})");
+            string tileDesc = WorldMapSceneBuilder.FormatCityTileDescription(cityMap, tile);
+            _contextDetailLabel.Text = string.IsNullOrWhiteSpace(cityStatusMessage)
+                ? string.Create(CultureInfo.InvariantCulture, $"{tileDesc} · City Yield: +{cityYield.Food}F +{cityYield.Materials}M +{cityYield.Energy}E +{cityYield.Credits}C")
+                : string.Create(CultureInfo.InvariantCulture, $"{cityStatusMessage} · {tileDesc}");
+        }
+        else
+        {
+            _contextCoordLabel.Text = string.Create(CultureInfo.InvariantCulture, $"Tool: {activeTool}");
+            _contextDetailLabel.Text = string.IsNullOrWhiteSpace(cityStatusMessage)
+                ? string.Create(CultureInfo.InvariantCulture, $"City Yield: +{cityYield.Food}F +{cityYield.Materials}M +{cityYield.Energy}E +{cityYield.Credits}C · Click hex to build or inspect.")
+                : cityStatusMessage;
+        }
+
+        _controlsHintLabel.Text = "LMB Build/Inspect · RMB Orbit · V Inspect · 4 Road · 5-7 R/C/I · 8/9/P Landmarks · 1 Earth";
     }
 
     private void UpdatePlanetContextText(
@@ -476,12 +572,12 @@ public partial class CommandLedgerHud : CanvasLayer
         else if (stage == SettlementStage.City)
         {
             _contextTitleLabel.Text = "Ancient City";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · Vision Radius 3");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · Vision Radius 3 · City Map [0]");
         }
         else if (stage == SettlementStage.PioneerCamp)
         {
             _contextTitleLabel.Text = "Pioneer Camp";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · Vision Radius 2 · Upgrade [U]");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · Upgrade [U] · City Map [0]");
         }
         else if (borderState.IsCrossing)
         {
@@ -870,6 +966,7 @@ public partial class CommandLedgerHud : CanvasLayer
         var scaleRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         scaleRow.AddThemeConstantOverride("separation", 5);
 
+        AddScaleButton(scaleRow, MapScale.City, "City", "Enter City Map [0]");
         AddScaleButton(scaleRow, MapScale.Planet, "Earth", "Jump to Planetary Theater [1]");
         AddScaleButton(scaleRow, MapScale.StarSystem, "Star System", "Jump to Star System Theater [2]");
         AddScaleButton(scaleRow, MapScale.Galaxy, "Galaxy", "Jump to Galactic Sector Theater [3]");
@@ -882,6 +979,133 @@ public partial class CommandLedgerHud : CanvasLayer
         _topBarFlow.AddChild(scalePanel);
 
         root.AddChild(_topBarFlow);
+    }
+
+    private void BuildCityBuildToolbar(Control root)
+    {
+        _cityToolbarPanel = new PanelContainer
+        {
+            Name = "CityBuildToolbar",
+            AnchorLeft = 0.04f,
+            AnchorRight = 0.96f,
+            AnchorTop = 0.0f,
+            AnchorBottom = 0.0f,
+            OffsetTop = 70.0f,
+            Visible = false,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        _cityToolbarPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 10, marginV: 6));
+
+        var flow = new HFlowContainer
+        {
+            Alignment = FlowContainer.AlignmentMode.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        flow.AddThemeConstantOverride("h_separation", 6);
+        flow.AddThemeConstantOverride("v_separation", 5);
+
+        AddCityToolButton(flow, CityBuildTool.Inspect, "Inspect [V]", "Inspect City Hex [V]");
+        AddCityToolButton(flow, CityBuildTool.Road, "Road [4]", "Pave Asphalt Road (1 Mat, 2 Cr) [4]");
+        AddCityToolButton(flow, CityBuildTool.Residential, "Residential [5]", "Zone Green Residential (4 Cr) [5]");
+        AddCityToolButton(flow, CityBuildTool.Commercial, "Commercial [6]", "Zone Blue Commercial (4 Cr) [6]");
+        AddCityToolButton(flow, CityBuildTool.Industrial, "Industrial [7]", "Zone Yellow Industrial (4 Cr) [7]");
+        AddCityToolButton(flow, CityBuildTool.Granary, "Granary [8]", "Build Granary (4 Mat, 8 Cr) [8]");
+        AddCityToolButton(flow, CityBuildTool.Marketplace, "Market [M]", "Build Marketplace (4 Mat, 10 Cr) [M]");
+        AddCityToolButton(flow, CityBuildTool.Barracks, "Barracks [K]", "Build Barracks (6 Mat, 12 Cr) [K]");
+        AddCityToolButton(flow, CityBuildTool.University, "Univ [Y]", "Build University (6 Mat, 2 Eng, 16 Cr) [Y]");
+        AddCityToolButton(flow, CityBuildTool.PowerPlant, "Power Plant [9]", "Build Power Plant (8 Mat, 14 Cr) [9]");
+        AddCityToolButton(flow, CityBuildTool.Spaceport, "Spaceport [P]", "Build Spaceport (12 Mat, 6 Eng, 24 Cr) [P]");
+        AddCityToolButton(flow, CityBuildTool.Demolish, "Clear [X]", "Clear built road, zone, or landmark [X]");
+
+        flow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+
+        var backButton = new Button
+        {
+            Name = "CityBackToPlanetButton",
+            Text = "Back to Planet [1]",
+            TooltipText = "Return to Planetary Map [1]",
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(backButton, isActive: false, brassAccent: true, padH: 10, padV: 5, fontSize: 13);
+        backButton.Pressed += () => _callbacks?.JumpToScale(MapScale.Planet);
+        flow.AddChild(backButton);
+
+        _cityToolbarPanel.AddChild(flow);
+        root.AddChild(_cityToolbarPanel);
+    }
+
+    private void AddCityToolButton(HFlowContainer parent, CityBuildTool tool, string label, string tooltip)
+    {
+        var button = new Button
+        {
+            Name = string.Create(CultureInfo.InvariantCulture, $"CityTool_{tool}"),
+            Text = label,
+            TooltipText = tooltip,
+        };
+        CityBuildTool captured = tool;
+        button.Pressed += () => _callbacks?.SelectCityTool(captured);
+        _cityToolButtons[tool] = button;
+        parent.AddChild(button);
+    }
+
+    private void UpdateCityToolbar(MapScale scale, CityMap? cityMap, CityBuildTool activeTool)
+    {
+        if (_cityToolbarPanel is null)
+        {
+            return;
+        }
+
+        _cityToolbarPanel.Visible = scale == MapScale.City && !IsLedgerOpen;
+        if (!_cityToolbarPanel.Visible)
+        {
+            return;
+        }
+
+        foreach ((CityBuildTool tool, Button button) in _cityToolButtons)
+        {
+            bool builtLandmark = cityMap is not null && tool switch
+            {
+                CityBuildTool.Granary => cityMap.HasLandmark(CityLandmarkKind.Granary),
+                CityBuildTool.Marketplace => cityMap.HasLandmark(CityLandmarkKind.Marketplace),
+                CityBuildTool.Barracks => cityMap.HasLandmark(CityLandmarkKind.Barracks),
+                CityBuildTool.University => cityMap.HasLandmark(CityLandmarkKind.University),
+                CityBuildTool.PowerPlant => cityMap.HasLandmark(CityLandmarkKind.PowerPlant),
+                CityBuildTool.Spaceport => cityMap.HasLandmark(CityLandmarkKind.Spaceport),
+                _ => false,
+            };
+
+            button.Disabled = builtLandmark;
+            bool brass = tool is CityBuildTool.Granary or CityBuildTool.Marketplace or CityBuildTool.Barracks
+                or CityBuildTool.University or CityBuildTool.PowerPlant or CityBuildTool.Spaceport;
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: tool == activeTool && !builtLandmark, brassAccent: brass, padH: 9, padV: 5, fontSize: 13);
+        }
+    }
+
+    private static int ComputeCityFingerprint(CityMap? cityMap)
+    {
+        if (cityMap is null)
+        {
+            return 0;
+        }
+
+        var hash = new HashCode();
+        hash.Add(cityMap.PlanetCoord);
+        hash.Add(cityMap.Population);
+        hash.Add(cityMap.HasSpaceport);
+        foreach (CityTileState tile in cityMap.Tiles)
+        {
+            if (!tile.IsEmpty)
+            {
+                hash.Add(tile.Coord);
+                hash.Add(tile.HasRoad);
+                hash.Add(tile.Zone);
+                hash.Add(tile.Landmark);
+                hash.Add(tile.DevelopmentLevel);
+            }
+        }
+
+        return hash.ToHashCode();
     }
 
     private void BuildBottomLeftContextCard(Control root)

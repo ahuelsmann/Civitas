@@ -104,6 +104,33 @@ public sealed class ResourceStockpile
     }
 
     /// <summary>
+    /// Atomically attempts to spend all resource amounts in <paramref name="cost"/>,
+    /// returning <see langword="false"/> without mutating any balance if any resource is insufficient.
+    /// </summary>
+    public bool TrySpend(ResourceYield cost)
+    {
+        if (_balances[(int)ResourceKind.Food] < cost.Food ||
+            _balances[(int)ResourceKind.Materials] < cost.Materials ||
+            _balances[(int)ResourceKind.Energy] < cost.Energy ||
+            _balances[(int)ResourceKind.Credits] < cost.Credits ||
+            _balances[(int)ResourceKind.SpaceMetals] < cost.SpaceMetals ||
+            _balances[(int)ResourceKind.FusionFuel] < cost.FusionFuel ||
+            _balances[(int)ResourceKind.Exotics] < cost.Exotics)
+        {
+            return false;
+        }
+
+        _balances[(int)ResourceKind.Food] -= cost.Food;
+        _balances[(int)ResourceKind.Materials] -= cost.Materials;
+        _balances[(int)ResourceKind.Energy] -= cost.Energy;
+        _balances[(int)ResourceKind.Credits] -= cost.Credits;
+        _balances[(int)ResourceKind.SpaceMetals] -= cost.SpaceMetals;
+        _balances[(int)ResourceKind.FusionFuel] -= cost.FusionFuel;
+        _balances[(int)ResourceKind.Exotics] -= cost.Exotics;
+        return true;
+    }
+
+    /// <summary>
     /// Atomically adds all resource amounts from <paramref name="yield"/> with checked overflow protection.
     /// </summary>
     public void AddYields(ResourceYield yield)

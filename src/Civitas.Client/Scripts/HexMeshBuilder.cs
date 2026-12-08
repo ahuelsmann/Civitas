@@ -1158,7 +1158,7 @@ internal static class HexMeshBuilder
         }
     }
 
-    private static void AddCone(SurfaceTool surface, Vector3 baseCenter, float radius, float height, int sides, Color color)
+    public static void AddCone(SurfaceTool surface, Vector3 baseCenter, float radius, float height, int sides, Color color)
     {
         var apex = new Vector3(baseCenter.X, baseCenter.Y + height, baseCenter.Z);
         for (int i = 0; i < sides; i++)
@@ -1172,7 +1172,7 @@ internal static class HexMeshBuilder
         }
     }
 
-    private static void AddPrism(
+    public static void AddPrism(
         SurfaceTool surface,
         Vector3 baseCenter,
         float radius,
