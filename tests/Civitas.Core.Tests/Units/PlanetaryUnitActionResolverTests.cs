@@ -1,0 +1,336 @@
+using Civitas.Core.Simulation;
+using Civitas.Core.Units;
+using Civitas.Core.World;
+using NUnit.Framework;
+
+namespace Civitas.Core.Tests.Units;
+
+[TestFixture]
+internal sealed class PlanetaryUnitActionResolverTests
+{
+    private static (HexMapDimensions Dimensions, TerrainKind[] Terrain, FogGrid Fog, BorderGrid BorderGrid, List<PlanetaryUnitState> Units, HashSet<HexCoord> Roads, Dictionary<int, SettlementStage> Settlements, PlanetaryUnitActionContext Context)
+        CreateContext(int width = 16, int height = 10, bool wrapsEastWest = true)
+    {
+        var dimensions = new HexMapDimensions(width, height, wrapsEastWest);
+        var terrain = new TerrainKind[dimensions.TotalTiles];
+        Array.Fill(terrain, TerrainKind.Grassland);
+        var fog = new FogGrid(dimensions);
+        var borderGrid = new BorderGrid(dimensions);
+        var units = new List<PlanetaryUnitState>();
+        var roads = new HashSet<HexCoord>();
+        var settlements = new Dictionary<int, SettlementStage>();
+        var context = new PlanetaryUnitActionContext(dimensions, terrain, fog, borderGrid, units, roads, settlements);
+        return (dimensions, terrain, fog, borderGrid, units, roads, settlements, context);
+    }
+
+    [Test]
+    public void ContextResultAndStaticValidationGuardsRejectInvalidInputs()
+    {
+        var (dims, terrain, fog, borders, units, roads, settlements, ctx) = CreateContext(width: 8, height: 6, wrapsEastWest: false);
+        var otherDims = new HexMapDimensions(width: 10, height: 6);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.Throws<ArgumentNullException>(() => new PlanetaryUnitActionContext(null!, terrain, fog, borders, units, roads, settlements));
+            Assert.Throws<ArgumentNullException>(() => new PlanetaryUnitActionContext(dims, null!, fog, borders, units, roads, settlements));
+            Assert.Throws<ArgumentNullException>(() => new PlanetaryUnitActionContext(dims, terrain, null!, borders, units, roads, settlements));
+            Assert.Throws<ArgumentNullException>(() => new PlanetaryUnitActionContext(dims, terrain, fog, null!, units, roads, settlements));
+            Assert.Throws<ArgumentNullException>(() => new PlanetaryUnitActionContext(dims, terrain, fog, borders, null!, roads, settlements));
+            Assert.Throws<ArgumentNullException>(() => new PlanetaryUnitActionContext(dims, terrain, fog, borders, units, null!, settlements));
+            Assert.Throws<ArgumentNullException>(() => new PlanetaryUnitActionContext(dims, terrain, fog, borders, units, roads, null!));
+            Assert.Throws<ArgumentException>(() => new PlanetaryUnitActionContext(dims, [TerrainKind.Grassland], fog, borders, units, roads, settlements));
+            Assert.Throws<ArgumentException>(() => new PlanetaryUnitActionContext(dims, terrain, new FogGrid(otherDims), borders, units, roads, settlements));
+            Assert.Throws<ArgumentException>(() => new PlanetaryUnitActionContext(dims, terrain, fog, new BorderGrid(otherDims), units, roads, settlements));
+            Assert.That(ctx.Terrain.Length, Is.EqualTo(dims.TotalTiles));
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => new UnitActionResult(false, (UnitActionKind)99, 1, HexCoord.Origin, 0, "bad"));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new UnitActionResult(false, UnitActionKind.Attack, -1, HexCoord.Origin, 0, "bad"));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new UnitActionResult(false, UnitActionKind.Attack, 1, HexCoord.Origin, -1, "bad"));
+            Assert.Throws<ArgumentException>(() => new UnitActionResult(false, UnitActionKind.Attack, 1, HexCoord.Origin, 0, " "));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new UnitActionResult(false, UnitActionKind.Attack, 1, HexCoord.Origin, 0, "x", damageDealt: -1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new UnitActionResult(false, UnitActionKind.Attack, 1, HexCoord.Origin, 0, "x", counterDamageTaken: -1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new UnitActionResult(false, UnitActionKind.Attack, 1, HexCoord.Origin, 0, "x", exposedUnitCount: -1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new UnitActionResult(false, UnitActionKind.Attack, 1, HexCoord.Origin, 0, "x", revealedTileCount: -1));
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => PlanetaryUnitActionResolver.CanPerformAction((UnitKind)99, UnitActionKind.Attack));
+            Assert.Throws<ArgumentOutOfRangeException>(() => PlanetaryUnitActionResolver.CanPerformAction(UnitKind.Warrior, (UnitActionKind)99));
+            Assert.Throws<ArgumentOutOfRangeException>(() => PlanetaryUnitActionResolver.GetActionPointCost((UnitActionKind)99));
+            Assert.Throws<ArgumentNullException>(() => PlanetaryUnitActionResolver.GetWrappedDistance(null!, HexCoord.Origin, HexCoord.Origin));
+            Assert.Throws<ArgumentNullException>(() => PlanetaryUnitActionResolver.Execute(null!, UnitActionKind.Attack, null, ctx));
+            Assert.Throws<ArgumentNullException>(() => PlanetaryUnitActionResolver.Execute(new PlanetaryUnitState(1, UnitKind.Warrior, HexCoord.Origin), UnitActionKind.Attack, null, null!));
+
+            Assert.That(PlanetaryUnitActionResolver.GetWrappedDistance(dims, HexCoord.FromOffset(0, 2), HexCoord.FromOffset(5, 2)), Is.EqualTo(5));
+
+            var wrapDims = new HexMapDimensions(width: 12, height: 6, wrapsEastWest: true);
+            Assert.That(PlanetaryUnitActionResolver.GetWrappedDistance(wrapDims, HexCoord.FromOffset(0, 2), HexCoord.FromOffset(11, 2)), Is.EqualTo(1));
+
+            // Full CanPerformAction matrix check across all 6 UnitKinds and 7 UnitActionKinds.
+            foreach (UnitKind uk in Enum.GetValues<UnitKind>())
+            {
+                foreach (UnitActionKind ak in Enum.GetValues<UnitActionKind>())
+                {
+                    bool expected = (uk, ak) switch
+                    {
+                        (UnitKind.Settler, UnitActionKind.FoundSettlement) => true,
+                        (UnitKind.Warrior, UnitActionKind.Attack or UnitActionKind.Fortify) => true,
+                        (UnitKind.SecretAgent, UnitActionKind.ReconEspionage) => true,
+                        (UnitKind.SecretPolice, UnitActionKind.CounterIntelligence or UnitActionKind.Fortify) => true,
+                        (UnitKind.BorderGuard, UnitActionKind.PatrolBorder or UnitActionKind.Fortify) => true,
+                        (UnitKind.RoadBuilder, UnitActionKind.BuildRoad) => true,
+                        _ => false,
+                    };
+                    Assert.That(PlanetaryUnitActionResolver.CanPerformAction(uk, ak), Is.EqualTo(expected));
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void AllSevenSpecializedActionsExecuteDeterministicallyAndEnforceApCosts()
+    {
+        var (dims, terrain, fog, borders, units, roads, settlements, ctx) = CreateContext();
+        terrain[(4 * dims.Width) + 8] = TerrainKind.Hills;
+
+        var roadBuilder = new PlanetaryUnitState(1, UnitKind.RoadBuilder, HexCoord.FromOffset(4, 4));
+        var warrior = new PlanetaryUnitState(2, UnitKind.Warrior, HexCoord.FromOffset(7, 4));
+        var hostileWarrior = new PlanetaryUnitState(3, UnitKind.Warrior, HexCoord.FromOffset(8, 4), ownerCivId: "rival-valkyria");
+        var borderGuard = new PlanetaryUnitState(4, UnitKind.BorderGuard, HexCoord.FromOffset(5, 6));
+        var settler = new PlanetaryUnitState(5, UnitKind.Settler, HexCoord.FromOffset(2, 2));
+        var agent = new PlanetaryUnitState(6, UnitKind.SecretAgent, HexCoord.FromOffset(10, 5));
+        var hostilePolice = new PlanetaryUnitState(7, UnitKind.SecretPolice, HexCoord.FromOffset(15, 5), ownerCivId: "rival-valkyria");
+        var hostileAgent = new PlanetaryUnitState(8, UnitKind.SecretAgent, HexCoord.FromOffset(13, 5), ownerCivId: "rival-valkyria");
+        var playerPolice = new PlanetaryUnitState(9, UnitKind.SecretPolice, HexCoord.FromOffset(12, 5));
+
+        units.AddRange([roadBuilder, warrior, hostileWarrior, borderGuard, settler, agent, hostilePolice, hostileAgent, playerPolice]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            // 1. RoadBuilder -> BuildRoad
+            UnitActionResult roadRes = PlanetaryUnitActionResolver.Execute(roadBuilder, UnitActionKind.BuildRoad, null, ctx);
+            Assert.That(roadRes.Succeeded, Is.True);
+            Assert.That(roadRes.ActionKind, Is.EqualTo(UnitActionKind.BuildRoad));
+            Assert.That(roadRes.UnitId, Is.EqualTo(roadBuilder.Id));
+            Assert.That(roadRes.TargetCoord, Is.EqualTo(HexCoord.FromOffset(4, 4)));
+            Assert.That(roadRes.RoadBuilt, Is.True);
+            Assert.That(roadRes.ActionPointsSpent, Is.EqualTo(1));
+            Assert.That(roadRes.Summary, Is.Not.Empty);
+            Assert.That(roads, Contains.Item(HexCoord.FromOffset(4, 4)));
+            Assert.That(roadBuilder.ActionPoints, Is.EqualTo(1));
+
+            // Duplicate road fails without spending AP.
+            UnitActionResult dupRoad = PlanetaryUnitActionResolver.Execute(roadBuilder, UnitActionKind.BuildRoad, null, ctx);
+            Assert.That(dupRoad.Succeeded, Is.False);
+            Assert.That(roadBuilder.ActionPoints, Is.EqualTo(1));
+
+            // 2. BorderGuard -> PatrolBorder (Fence -> Wall -> FortifiedLine) & Fortify
+            UnitActionResult patrol1 = PlanetaryUnitActionResolver.Execute(borderGuard, UnitActionKind.PatrolBorder, null, ctx);
+            Assert.That(patrol1.Succeeded, Is.True);
+            Assert.That(patrol1.BorderPatrolled, Is.True);
+            Assert.That(borders.GetTile(5, 6).Kind, Is.EqualTo(BorderTileKind.Fence));
+            Assert.That(borderGuard.BorderDefenseBonus, Is.EqualTo(PlanetaryUnitActionResolver.BorderPatrolDefenseBonus));
+
+            UnitActionResult patrol2 = PlanetaryUnitActionResolver.Execute(borderGuard, UnitActionKind.PatrolBorder, null, ctx);
+            Assert.That(patrol2.Succeeded, Is.True);
+            Assert.That(borders.GetTile(5, 6).Kind, Is.EqualTo(BorderTileKind.Wall));
+            Assert.That(borderGuard.ActionPoints, Is.Zero);
+
+            // Exhausted AP rejects Fortify.
+            UnitActionResult noApFortify = PlanetaryUnitActionResolver.Execute(borderGuard, UnitActionKind.Fortify, null, ctx);
+            Assert.That(noApFortify.Succeeded, Is.False);
+            Assert.That(noApFortify.ActionPointsSpent, Is.Zero);
+
+            borderGuard.ResetTurnPoints();
+            UnitActionResult patrol3 = PlanetaryUnitActionResolver.Execute(borderGuard, UnitActionKind.PatrolBorder, null, ctx);
+            Assert.That(patrol3.Succeeded, Is.True);
+            Assert.That(borders.GetTile(5, 6).Kind, Is.EqualTo(BorderTileKind.FortifiedLine));
+
+            UnitActionResult patrol4 = PlanetaryUnitActionResolver.Execute(borderGuard, UnitActionKind.PatrolBorder, null, ctx);
+            Assert.That(patrol4.Succeeded, Is.True);
+            Assert.That(borders.GetTile(5, 6).Kind, Is.EqualTo(BorderTileKind.FortifiedLine));
+
+            borderGuard.ResetTurnPoints();
+            UnitActionResult fortifyRes = PlanetaryUnitActionResolver.Execute(borderGuard, UnitActionKind.Fortify, null, ctx);
+            Assert.That(fortifyRes.Succeeded, Is.True);
+            Assert.That(borderGuard.IsFortified, Is.True);
+            Assert.That(PlanetaryUnitActionResolver.Execute(borderGuard, UnitActionKind.Fortify, null, ctx).Succeeded, Is.False);
+
+            // 3. Warrior -> Attack adjacent hostile on Hills (deterministic, no randomness)
+            UnitActionResult hostileFortify = PlanetaryUnitActionResolver.Execute(hostileWarrior, UnitActionKind.Fortify, null, ctx);
+            Assert.That(hostileFortify.Succeeded, Is.True);
+            UnitActionResult attack1 = PlanetaryUnitActionResolver.Execute(warrior, UnitActionKind.Attack, HexCoord.FromOffset(8, 4), ctx);
+            Assert.That(attack1.Succeeded, Is.True);
+            Assert.That(attack1.DamageDealt, Is.GreaterThan(0));
+            Assert.That(attack1.CounterDamageTaken, Is.GreaterThan(0));
+            Assert.That(attack1.TargetDefeated, Is.False);
+            Assert.That(hostileWarrior.Health, Is.EqualTo(100 - attack1.DamageDealt));
+            Assert.That(warrior.Health, Is.EqualTo(100 - attack1.CounterDamageTaken));
+
+            // 4. SecretAgent -> ReconEspionage reveals extended radius (VisionRadius + 2 = 5) while staying stealthed (police at 15,5 is distance 5 > 3).
+            // Test both non-self target within VisionRadius and center target.
+            UnitActionResult reconTarget = PlanetaryUnitActionResolver.Execute(agent, UnitActionKind.ReconEspionage, HexCoord.FromOffset(8, 5), ctx);
+            Assert.That(reconTarget.Succeeded, Is.True);
+            Assert.That(reconTarget.TargetCoord, Is.EqualTo(HexCoord.FromOffset(8, 5)));
+            Assert.That(agent.IsStealthed, Is.True);
+            Assert.That(fog.GetVisibility(3, 5), Is.EqualTo(VisibilityState.Visible));
+
+            UnitActionResult recon1 = PlanetaryUnitActionResolver.Execute(agent, UnitActionKind.ReconEspionage, null, ctx);
+            Assert.That(recon1.Succeeded, Is.True);
+            Assert.That(recon1.RevealedTileCount, Is.GreaterThanOrEqualTo(0));
+            Assert.That(agent.IsStealthed, Is.True);
+            Assert.That(fog.GetVisibility(10, 0), Is.EqualTo(VisibilityState.Visible));
+
+            // Move agent next to hostile SecretPolice (at 15,5) -> recon exposes agent!
+            agent.ResetTurnPoints();
+            Assert.That(agent.MoveAlongPath(dims, terrain, [HexCoord.FromOffset(11, 5), HexCoord.FromOffset(12, 5), HexCoord.FromOffset(13, 5), HexCoord.FromOffset(14, 5)]), Is.True);
+            UnitActionResult recon2 = PlanetaryUnitActionResolver.Execute(agent, UnitActionKind.ReconEspionage, null, ctx);
+            Assert.That(recon2.Succeeded, Is.True);
+            Assert.That(agent.IsStealthed, Is.False);
+
+            // 5. SecretPolice -> CounterIntelligence detects & exposes stealthed hostile SecretAgent within radius 3.
+            Assert.That(hostileAgent.IsStealthed, Is.True);
+            UnitActionResult counterRes = PlanetaryUnitActionResolver.Execute(playerPolice, UnitActionKind.CounterIntelligence, null, ctx);
+            Assert.That(counterRes.Succeeded, Is.True);
+            Assert.That(counterRes.ExposedUnitCount, Is.EqualTo(1));
+            Assert.That(hostileAgent.IsStealthed, Is.False);
+
+            // Second sweep finds zero remaining stealthed agents.
+            UnitActionResult counterEmpty = PlanetaryUnitActionResolver.Execute(playerPolice, UnitActionKind.CounterIntelligence, null, ctx);
+            Assert.That(counterEmpty.Succeeded, Is.True);
+            Assert.That(counterEmpty.ExposedUnitCount, Is.Zero);
+
+            // 6. Settler -> FoundSettlement consumes Settler and creates PioneerCamp.
+            UnitActionResult settleRes = PlanetaryUnitActionResolver.Execute(settler, UnitActionKind.FoundSettlement, null, ctx);
+            Assert.That(settleRes.Succeeded, Is.True);
+            Assert.That(settleRes.SettlementFounded, Is.True);
+            Assert.That(settler.IsAlive, Is.False);
+            Assert.That(units, Does.Not.Contain(settler));
+            Assert.That(settlements[(2 * dims.Width) + 2], Is.EqualTo(SettlementStage.PioneerCamp));
+
+            // Dead settler cannot act again.
+            Assert.That(PlanetaryUnitActionResolver.Execute(settler, UnitActionKind.FoundSettlement, null, ctx).Succeeded, Is.False);
+        }
+    }
+
+    [Test]
+    public void ResolverCoversCombatVictoryMutualKillOutpostsAndEdgeFailures()
+    {
+        var (dims, terrain, fog, borders, units, roads, settlements, _) = CreateContext();
+        terrain[(5 * dims.Width) + 4] = TerrainKind.Hills;
+        terrain[(5 * dims.Width) + 5] = TerrainKind.Forest;
+        terrain[(2 * dims.Width) + 2] = TerrainKind.Mountain;
+        settlements[(1 * dims.Width) + 1] = SettlementStage.PioneerCamp;
+
+        bool outpostDefeated = false;
+        var ctx = new PlanetaryUnitActionContext(
+            dims,
+            terrain,
+            fog,
+            borders,
+            units,
+            roads,
+            settlements,
+            isRivalBorderTile: coord => coord == HexCoord.FromOffset(6, 5),
+            tryAttackHostileOutpost: (coord, _) =>
+            {
+                if (coord == HexCoord.FromOffset(6, 5))
+                {
+                    outpostDefeated = true;
+                    return new OutpostCombatOutcome(DamageDealt: 100, CounterDamageTaken: 10, Defeated: true);
+                }
+
+                if (coord == HexCoord.FromOffset(7, 4))
+                {
+                    return new OutpostCombatOutcome(DamageDealt: 25, CounterDamageTaken: 0, Defeated: false);
+                }
+
+                return null;
+            });
+
+        var warriorOnHills = new PlanetaryUnitState(1, UnitKind.Warrior, HexCoord.FromOffset(4, 5));
+        warriorOnHills.SetBorderDefenseBonus(1);
+        var weakSettler = new PlanetaryUnitState(2, UnitKind.Settler, HexCoord.FromOffset(5, 5), ownerCivId: "rival-valkyria");
+        var strongerDefender = new PlanetaryUnitState(3, UnitKind.BorderGuard, HexCoord.FromOffset(5, 5), ownerCivId: "rival-valkyria");
+        var guard = new PlanetaryUnitState(4, UnitKind.BorderGuard, HexCoord.FromOffset(6, 5));
+        var roadBuilder = new PlanetaryUnitState(5, UnitKind.RoadBuilder, HexCoord.FromOffset(2, 2));
+        var settlerOnMountain = new PlanetaryUnitState(6, UnitKind.Settler, HexCoord.FromOffset(2, 2));
+        var settlerOnCamp = new PlanetaryUnitState(7, UnitKind.Settler, HexCoord.FromOffset(1, 1));
+        var agent = new PlanetaryUnitState(8, UnitKind.SecretAgent, HexCoord.FromOffset(10, 5));
+        var police = new PlanetaryUnitState(9, UnitKind.SecretPolice, HexCoord.FromOffset(10, 4));
+        var doomedAttacker = new PlanetaryUnitState(10, UnitKind.Warrior, HexCoord.FromOffset(4, 4), health: 5);
+        var strongHostile = new PlanetaryUnitState(11, UnitKind.Warrior, HexCoord.FromOffset(3, 4), ownerCivId: "rival-valkyria");
+        var dyingHostile = new PlanetaryUnitState(12, UnitKind.Settler, HexCoord.FromOffset(5, 4), ownerCivId: "rival-valkyria", health: 10);
+
+        units.AddRange([warriorOnHills, weakSettler, strongerDefender, guard, roadBuilder, settlerOnMountain, settlerOnCamp, agent, police, doomedAttacker, strongHostile, dyingHostile]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            // Invalid action targets and terrain preconditions.
+            Assert.That(PlanetaryUnitActionResolver.Execute(warriorOnHills, UnitActionKind.BuildRoad, null, ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(warriorOnHills, UnitActionKind.Attack, null, ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(warriorOnHills, UnitActionKind.Attack, HexCoord.FromOffset(8, 5), ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(warriorOnHills, UnitActionKind.Attack, HexCoord.FromOffset(5, -1), ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(warriorOnHills, UnitActionKind.Attack, HexCoord.FromOffset(3, 5), ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(warriorOnHills, UnitActionKind.Fortify, HexCoord.FromOffset(5, 5), ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(guard, UnitActionKind.PatrolBorder, null, ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(guard, UnitActionKind.PatrolBorder, HexCoord.FromOffset(5, 5), ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(roadBuilder, UnitActionKind.BuildRoad, HexCoord.FromOffset(5, 5), ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(roadBuilder, UnitActionKind.BuildRoad, null, ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(roadBuilder, UnitActionKind.PatrolBorder, null, ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(settlerOnMountain, UnitActionKind.FoundSettlement, null, ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(settlerOnCamp, UnitActionKind.FoundSettlement, null, ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(settlerOnCamp, UnitActionKind.FoundSettlement, HexCoord.FromOffset(2, 1), ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(agent, UnitActionKind.ReconEspionage, HexCoord.FromOffset(0, 0), ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(police, UnitActionKind.CounterIntelligence, HexCoord.FromOffset(0, 0), ctx).Succeeded, Is.False);
+
+            // BorderGuard on impassable terrain fails PatrolBorder.
+            var mountainGuard = new PlanetaryUnitState(13, UnitKind.BorderGuard, HexCoord.FromOffset(2, 2));
+            units.Add(mountainGuard);
+            Assert.That(PlanetaryUnitActionResolver.Execute(mountainGuard, UnitActionKind.PatrolBorder, null, ctx).Succeeded, Is.False);
+
+            // Attack picks strongest stacked defender (BorderGuard over Settler) on Forest.
+            UnitActionResult hitStrongest = PlanetaryUnitActionResolver.Execute(warriorOnHills, UnitActionKind.Attack, HexCoord.FromOffset(5, 5), ctx);
+            Assert.That(hitStrongest.Succeeded, Is.True);
+            Assert.That(strongerDefender.Health, Is.LessThan(100));
+            Assert.That(weakSettler.Health, Is.EqualTo(100));
+
+            // Attack kills dying hostile Settler (CombatStrength == 0 -> 0 counter-damage) and removes it from Units.
+            UnitActionResult killSettler = PlanetaryUnitActionResolver.Execute(warriorOnHills, UnitActionKind.Attack, HexCoord.FromOffset(5, 4), ctx);
+            Assert.That(killSettler.Succeeded, Is.True);
+            Assert.That(killSettler.TargetDefeated, Is.True);
+            Assert.That(killSettler.CounterDamageTaken, Is.Zero);
+            Assert.That(units, Does.Not.Contain(dyingHostile));
+
+            // Fatal counter-damage removes doomed attacker from Units.
+            UnitActionResult fatalCounter = PlanetaryUnitActionResolver.Execute(doomedAttacker, UnitActionKind.Attack, HexCoord.FromOffset(3, 4), ctx);
+            Assert.That(fatalCounter.Succeeded, Is.True);
+            Assert.That(doomedAttacker.IsAlive, Is.False);
+            Assert.That(units, Does.Not.Contain(doomedAttacker));
+
+            // Outpost attacks: defeated & non-defeated.
+            UnitActionResult outpostHit = PlanetaryUnitActionResolver.Execute(guard, UnitActionKind.Attack, HexCoord.FromOffset(6, 5), ctx);
+            Assert.That(outpostHit.Succeeded, Is.False); // BorderGuard cannot Attack.
+
+            var raider = new PlanetaryUnitState(14, UnitKind.Warrior, HexCoord.FromOffset(6, 4));
+            units.Add(raider);
+            UnitActionResult raidDefeat = PlanetaryUnitActionResolver.Execute(raider, UnitActionKind.Attack, HexCoord.FromOffset(6, 5), ctx);
+            Assert.That(raidDefeat.Succeeded, Is.True);
+            Assert.That(raidDefeat.TargetDefeated, Is.True);
+            Assert.That(raidDefeat.CounterDamageTaken, Is.EqualTo(10));
+            Assert.That(outpostDefeated, Is.True);
+            Assert.That(raider.Health, Is.EqualTo(90));
+
+            UnitActionResult raidPartial = PlanetaryUnitActionResolver.Execute(raider, UnitActionKind.Attack, HexCoord.FromOffset(7, 4), ctx);
+            Assert.That(raidPartial.Succeeded, Is.True);
+            Assert.That(raidPartial.TargetDefeated, Is.False);
+            Assert.That(raidPartial.DamageDealt, Is.EqualTo(25));
+
+            // Fatal counter-damage on outpost attack removes attacker.
+            var frailRaider = new PlanetaryUnitState(15, UnitKind.Warrior, HexCoord.FromOffset(6, 4), health: 5);
+            units.Add(frailRaider);
+            UnitActionResult fatalOutpost = PlanetaryUnitActionResolver.Execute(frailRaider, UnitActionKind.Attack, HexCoord.FromOffset(6, 5), ctx);
+            Assert.That(fatalOutpost.Succeeded, Is.True);
+            Assert.That(frailRaider.IsAlive, Is.False);
+            Assert.That(units, Does.Not.Contain(frailRaider));
+        }
+    }
+}

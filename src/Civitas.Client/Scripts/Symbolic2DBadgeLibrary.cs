@@ -1,5 +1,6 @@
 using Civitas.Core.Economy;
 using Civitas.Core.Sites;
+using Civitas.Core.Units;
 using Godot;
 
 namespace Civitas.Client;
@@ -37,6 +38,11 @@ internal enum SymbolicBadgeKind
     SiteSecretResearchFacility = 28,
     SiteIntelligenceHeadquarters = 29,
     SiteMilitaryZone = 30,
+    UnitWarrior = 31,
+    UnitSecretAgent = 32,
+    UnitSecretPolice = 33,
+    UnitBorderGuard = 34,
+    UnitRoadBuilder = 35,
 }
 
 /// <summary>
@@ -151,6 +157,17 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
         SpecializedSiteKind.IntelligenceHeadquarters => SymbolicBadgeKind.SiteIntelligenceHeadquarters,
         SpecializedSiteKind.MilitaryZone => SymbolicBadgeKind.SiteMilitaryZone,
         _ => SymbolicBadgeKind.SiteOutpost,
+    };
+
+    public static SymbolicBadgeKind ToUnitBadgeKind(UnitKind kind) => kind switch
+    {
+        UnitKind.Settler => SymbolicBadgeKind.SettlerWagon,
+        UnitKind.Warrior => SymbolicBadgeKind.UnitWarrior,
+        UnitKind.SecretAgent => SymbolicBadgeKind.UnitSecretAgent,
+        UnitKind.SecretPolice => SymbolicBadgeKind.UnitSecretPolice,
+        UnitKind.BorderGuard => SymbolicBadgeKind.UnitBorderGuard,
+        UnitKind.RoadBuilder => SymbolicBadgeKind.UnitRoadBuilder,
+        _ => SymbolicBadgeKind.SettlerWagon,
     };
 
     public void Dispose()
@@ -284,6 +301,11 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
             SymbolicBadgeKind.SiteSecretResearchFacility => MaskSiteSecretResearchFacility(x, y, aa),
             SymbolicBadgeKind.SiteIntelligenceHeadquarters => MaskSiteIntelligenceHeadquarters(x, y, aa),
             SymbolicBadgeKind.SiteMilitaryZone => MaskSiteMilitaryZone(x, y, aa),
+            SymbolicBadgeKind.UnitWarrior => MaskUnitWarrior(x, y, aa),
+            SymbolicBadgeKind.UnitSecretAgent => MaskUnitSecretAgent(x, y, aa),
+            SymbolicBadgeKind.UnitSecretPolice => MaskUnitSecretPolice(x, y, aa),
+            SymbolicBadgeKind.UnitBorderGuard => MaskUnitBorderGuard(x, y, aa),
+            SymbolicBadgeKind.UnitRoadBuilder => MaskUnitRoadBuilder(x, y, aa),
             _ => 0.0f,
         };
 
@@ -620,6 +642,61 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
             SmoothCoverage(SdSegment(x, y, -0.22f, 0.18f, 0.0f, 0.00f) - 0.042f, aa),
             SmoothCoverage(SdSegment(x, y, 0.22f, 0.18f, 0.0f, 0.00f) - 0.042f, aa));
         return MathF.Max(shield, MathF.Max(chevTop, chevBot));
+    }
+
+    private static float MaskUnitWarrior(float x, float y, float aa)
+    {
+        // Crossed twin blades + central shield diamond
+        float bladeA = SmoothCoverage(SdSegment(x, y, -0.38f, 0.38f, 0.36f, -0.36f) - 0.044f, aa);
+        float bladeB = SmoothCoverage(SdSegment(x, y, 0.38f, 0.38f, -0.36f, -0.36f) - 0.044f, aa);
+        float guardA = SmoothCoverage(SdSegment(x, y, -0.34f, 0.14f, -0.14f, 0.34f) - 0.036f, aa);
+        float guardB = SmoothCoverage(SdSegment(x, y, 0.34f, 0.14f, 0.14f, 0.34f) - 0.036f, aa);
+        float shield = SmoothCoverage(SdDiamond(x, y + 0.02f, 0.20f, 0.26f), aa);
+        return MathF.Max(MathF.Max(bladeA, bladeB), MathF.Max(MathF.Max(guardA, guardB), shield));
+    }
+
+    private static float MaskUnitSecretAgent(float x, float y, float aa)
+    {
+        // Hooded stealth silhouette + sharp recon eye
+        float hood = SmoothCoverage(SdTriangle(x, y, 0.0f, -0.44f, -0.38f, 0.36f, 0.38f, 0.36f), aa);
+        float cowlCut = SmoothCoverage(SdCircle(x, y, 0.0f, 0.02f, 0.19f), aa);
+        float body = Math.Clamp(hood - cowlCut, 0.0f, 1.0f);
+        float eye = SmoothCoverage(SdDiamond(x, y - 0.02f, 0.16f, 0.075f), aa);
+        return MathF.Max(body, eye);
+    }
+
+    private static float MaskUnitSecretPolice(float x, float y, float aa)
+    {
+        // Hex/star security badge + inner chevron
+        float badgeOuter = SmoothCoverage(SdDiamond(x, y, 0.38f, 0.42f), aa);
+        float badgeInner = SmoothCoverage(SdDiamond(x, y, 0.24f, 0.27f), aa);
+        float ring = Math.Clamp(badgeOuter - badgeInner, 0.0f, 1.0f);
+        float core = SmoothCoverage(SdCircle(x, y, 0.0f, 0.0f, 0.13f), aa);
+        float topBar = SmoothCoverage(SdBox(x, y + 0.30f, 0.24f, 0.05f), aa);
+        return MathF.Max(MathF.Max(ring, core), topBar);
+    }
+
+    private static float MaskUnitBorderGuard(float x, float y, float aa)
+    {
+        // Crenellated watchtower + gate arch
+        float tower = SmoothCoverage(SdBox(x, y - 0.10f, 0.26f, 0.28f), aa);
+        float door = SmoothCoverage(SdBox(x, y - 0.28f, 0.09f, 0.14f), aa);
+        float body = Math.Clamp(tower - door, 0.0f, 1.0f);
+        float merlonL = SmoothCoverage(SdBox(x + 0.22f, y + 0.24f, 0.08f, 0.10f), aa);
+        float merlonC = SmoothCoverage(SdBox(x, y + 0.26f, 0.08f, 0.12f), aa);
+        float merlonR = SmoothCoverage(SdBox(x - 0.22f, y + 0.24f, 0.08f, 0.10f), aa);
+        return MathF.Max(MathF.Max(body, merlonC), MathF.Max(merlonL, merlonR));
+    }
+
+    private static float MaskUnitRoadBuilder(float x, float y, float aa)
+    {
+        // Tapered road chevron + construction mallet
+        float roadLeft = SmoothCoverage(SdSegment(x, y, -0.38f, 0.38f, -0.10f, -0.34f) - 0.048f, aa);
+        float roadRight = SmoothCoverage(SdSegment(x, y, 0.38f, 0.38f, 0.10f, -0.34f) - 0.048f, aa);
+        float dash1 = SmoothCoverage(SdSegment(x, y, 0.0f, -0.26f, 0.0f, -0.06f) - 0.036f, aa);
+        float dash2 = SmoothCoverage(SdSegment(x, y, 0.0f, 0.10f, 0.0f, 0.34f) - 0.042f, aa);
+        float malletHead = SmoothCoverage(SdBox(x, y + 0.34f, 0.22f, 0.07f), aa);
+        return MathF.Max(MathF.Max(roadLeft, roadRight), MathF.Max(MathF.Max(dash1, dash2), malletHead));
     }
 
     private static Color SampleForestDecal(float x, float y, float aa)

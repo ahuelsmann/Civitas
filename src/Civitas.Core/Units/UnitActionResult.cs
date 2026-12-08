@@ -1,0 +1,109 @@
+using Civitas.Core.World;
+
+namespace Civitas.Core.Units;
+
+/// <summary>
+/// Immutable outcome of executing a specialized <see cref="UnitActionKind"/> via <see cref="PlanetaryUnitActionResolver"/>.
+/// </summary>
+public sealed record UnitActionResult
+{
+    /// <summary>
+    /// Initializes a <see cref="UnitActionResult"/>.
+    /// </summary>
+    public UnitActionResult(
+        bool succeeded,
+        UnitActionKind actionKind,
+        int unitId,
+        HexCoord targetCoord,
+        int actionPointsSpent,
+        string summary,
+        int damageDealt = 0,
+        int counterDamageTaken = 0,
+        bool targetDefeated = false,
+        int exposedUnitCount = 0,
+        int revealedTileCount = 0,
+        bool roadBuilt = false,
+        bool borderPatrolled = false,
+        bool settlementFounded = false)
+    {
+        if (!Enum.IsDefined(actionKind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(actionKind), actionKind, "UnitActionKind must be a defined enum value.");
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(unitId);
+        ArgumentOutOfRangeException.ThrowIfNegative(actionPointsSpent);
+        ArgumentException.ThrowIfNullOrWhiteSpace(summary);
+        ArgumentOutOfRangeException.ThrowIfNegative(damageDealt);
+        ArgumentOutOfRangeException.ThrowIfNegative(counterDamageTaken);
+        ArgumentOutOfRangeException.ThrowIfNegative(exposedUnitCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(revealedTileCount);
+
+        Succeeded = succeeded;
+        ActionKind = actionKind;
+        UnitId = unitId;
+        TargetCoord = targetCoord;
+        ActionPointsSpent = actionPointsSpent;
+        Summary = summary;
+        DamageDealt = damageDealt;
+        CounterDamageTaken = counterDamageTaken;
+        TargetDefeated = targetDefeated;
+        ExposedUnitCount = exposedUnitCount;
+        RevealedTileCount = revealedTileCount;
+        RoadBuilt = roadBuilt;
+        BorderPatrolled = borderPatrolled;
+        SettlementFounded = settlementFounded;
+    }
+
+    /// <summary>Gets whether the action met all preconditions and executed.</summary>
+    public bool Succeeded { get; }
+
+    /// <summary>Gets the action kind attempted.</summary>
+    public UnitActionKind ActionKind { get; }
+
+    /// <summary>Gets the acting unit ID.</summary>
+    public int UnitId { get; }
+
+    /// <summary>Gets the canonical target coordinate (or unit coordinate for self-targeted actions).</summary>
+    public HexCoord TargetCoord { get; }
+
+    /// <summary>Gets the action points deducted (0 on failure).</summary>
+    public int ActionPointsSpent { get; }
+
+    /// <summary>Gets a human-readable summary of the action result.</summary>
+    public string Summary { get; }
+
+    /// <summary>Gets damage dealt to an attacked hostile unit or outpost.</summary>
+    public int DamageDealt { get; }
+
+    /// <summary>Gets counter-damage taken by the attacking unit.</summary>
+    public int CounterDamageTaken { get; }
+
+    /// <summary>Gets whether an attacked hostile unit or outpost was defeated.</summary>
+    public bool TargetDefeated { get; }
+
+    /// <summary>Gets the count of stealthed hostile agents exposed by counter-intelligence.</summary>
+    public int ExposedUnitCount { get; }
+
+    /// <summary>Gets the count of tiles revealed to active visibility by espionage reconnaissance.</summary>
+    public int RevealedTileCount { get; }
+
+    /// <summary>Gets whether a planetary road tile was constructed.</summary>
+    public bool RoadBuilt { get; }
+
+    /// <summary>Gets whether a border tile was established or reinforced.</summary>
+    public bool BorderPatrolled { get; }
+
+    /// <summary>Gets whether a new Pioneer Camp settlement was founded.</summary>
+    public bool SettlementFounded { get; }
+
+    /// <summary>Creates a failed <see cref="UnitActionResult"/> spending zero action points.</summary>
+    public static UnitActionResult Failure(UnitActionKind actionKind, int unitId, HexCoord targetCoord, string summary) =>
+        new(
+            succeeded: false,
+            actionKind: actionKind,
+            unitId: unitId,
+            targetCoord: targetCoord,
+            actionPointsSpent: 0,
+            summary: summary);
+}

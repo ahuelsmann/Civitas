@@ -3,6 +3,7 @@ using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Space;
+using Civitas.Core.Units;
 using Civitas.Core.World;
 using Godot;
 
@@ -32,6 +33,9 @@ public partial class Main : Node3D
     private bool _isSymbolic2DMode;
     private HexCoord? _selectedCoord;
     private bool _isSettlerSelected;
+    private int? _selectedPlanetUnitId;
+    private int? _pendingAttackUnitId;
+    private string? _unitActionStatusMessage;
     private int? _selectedSpaceUnitId;
     private CityBuildTool _activeCityTool = CityBuildTool.Inspect;
     private HexCoord? _citySelectedCoord;
@@ -65,7 +69,9 @@ public partial class Main : Node3D
             CloseLedger: CloseLedgerAndUnlockCamera,
             UnlockProgressionNode: TryUnlockProgressionNodeFromAction,
             SelectCityTool: SelectCityToolFromAction,
-            EstablishSpecializedSite: TryEstablishSpecializedSiteFromAction));
+            EstablishSpecializedSite: TryEstablishSpecializedSiteFromAction,
+            ExecuteUnitAction: TryExecuteUnitActionFromAction,
+            RecruitUnit: TryRecruitUnitFromAction));
         AddChild(_hud);
 
         _spaceHud = new SpaceOperationsHud { Name = "SpaceOperationsHud" };
@@ -91,7 +97,7 @@ public partial class Main : Node3D
             () => _sceneBuilder.HasAnySettlement);
 
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
-        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, isSettlerSelected: false, _selectedSpaceUnitId, _citySelectedCoord);
+        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
 
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
     }
@@ -105,15 +111,17 @@ public partial class Main : Node3D
     {
         _elapsedSeconds += delta;
         MapScale activeScale = _cameraRig.ActiveScale;
+        PlanetaryUnitState? selectedPlanetUnit = ResolveSelectedPlanetUnit();
         bool settlerSelectedAlive = _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive;
+        bool hasSelectedPlanetUnit = selectedPlanetUnit is not null;
         bool hasSelectedSpaceUnit = activeScale != MapScale.Planet && ResolveSelectedSpaceUnit(activeScale) is not null;
-        bool anyUnitSelected = activeScale == MapScale.Planet ? settlerSelectedAlive : hasSelectedSpaceUnit;
+        bool anyUnitSelected = activeScale == MapScale.Planet ? (hasSelectedPlanetUnit || settlerSelectedAlive) : hasSelectedSpaceUnit;
 
         bool symbolic2D = ShouldUseSymbolic2DMode();
         if (symbolic2D != _isSymbolic2DMode)
         {
             _isSymbolic2DMode = symbolic2D;
-            _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, settlerSelectedAlive, _selectedSpaceUnitId, _citySelectedCoord);
+            _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, settlerSelectedAlive, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
             if (_isDraggingMovePath)
             {
                 UpdateMovePathDragPreview(GetViewport().GetMousePosition(), forceRecompute: true);
@@ -147,6 +155,8 @@ public partial class Main : Node3D
             activeScale == MapScale.Planet && _sceneBuilder.CanUpgradeAnyCamp(_selectedCoord),
             _selectedCoord,
             settlerSelectedAlive,
+            _selectedPlanetUnitId,
+            _unitActionStatusMessage,
             _sceneBuilder.ActiveCityMap,
             _activeCityTool,
             _citySelectedCoord,
@@ -278,6 +288,24 @@ public partial class Main : Node3D
                 GetViewport().SetInputAsHandled();
                 break;
 
+            case Key.E:
+                if (_cameraRig.ActiveScale == MapScale.Planet && ResolveSelectedPlanetUnit() is { } primaryUnit)
+                {
+                    TryExecuteUnitActionFromAction(primaryUnit.Spec.PrimaryActionKind);
+                    GetViewport().SetInputAsHandled();
+                }
+
+                break;
+
+            case Key.F:
+                if (_cameraRig.ActiveScale == MapScale.Planet)
+                {
+                    TryExecuteUnitActionFromAction(UnitActionKind.Fortify);
+                    GetViewport().SetInputAsHandled();
+                }
+
+                break;
+
             case Key.U:
                 TryUpgradeFromAction();
                 GetViewport().SetInputAsHandled();
@@ -392,10 +420,27 @@ public partial class Main : Node3D
 
     private bool CanStartMovePathDrag(MapScale activeScale) => activeScale switch
     {
-        MapScale.Planet => _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive,
+        MapScale.Planet => ResolveSelectedPlanetUnit() is not null || (_isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive),
         MapScale.StarSystem or MapScale.Galaxy => ResolveSelectedSpaceUnit(activeScale) is not null,
         _ => false,
     };
+
+    private PlanetaryUnitState? ResolveSelectedPlanetUnit()
+    {
+        if (!_selectedPlanetUnitId.HasValue)
+        {
+            return null;
+        }
+
+        if (_sceneBuilder.Session.TryGetUnit(_selectedPlanetUnitId.Value, out PlanetaryUnitState? unit) &&
+            unit.IsAlive &&
+            string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
+        {
+            return unit;
+        }
+
+        return null;
+    }
 
     private SpaceUnitState? ResolveSelectedSpaceUnit(MapScale activeScale)
     {
@@ -425,15 +470,46 @@ public partial class Main : Node3D
 
         CancelMovePathDrag();
 
-        if (_sceneBuilder.Session.Settler.IsAlive && clickedCoord == _sceneBuilder.Session.Settler.Position)
+        string? attackFailureMessage = null;
+        if (_pendingAttackUnitId.HasValue)
         {
-            _isSettlerSelected = true;
-            _selectedCoord = _sceneBuilder.Session.Settler.Position;
+            int attackerId = _pendingAttackUnitId.Value;
+            _pendingAttackUnitId = null;
+            if (_sceneBuilder.Session.TryExecuteUnitAction(attackerId, UnitActionKind.Attack, clickedCoord))
+            {
+                _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary;
+                if (ResolveSelectedPlanetUnit() is { } attacker)
+                {
+                    _selectedCoord = attacker.Position;
+                }
+                else
+                {
+                    _selectedPlanetUnitId = null;
+                    _isSettlerSelected = false;
+                }
+
+                _sceneBuilder.RefreshPlanetBorders();
+                RefreshHudAndWorld();
+                return;
+            }
+
+            attackFailureMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary ?? "Attack failed.";
+        }
+
+        if (_sceneBuilder.TryPickPlanetUnitAt(clickedCoord, _selectedPlanetUnitId, out PlanetaryUnitState? pickedUnit) &&
+            pickedUnit is not null)
+        {
+            _selectedPlanetUnitId = pickedUnit.Id;
+            _isSettlerSelected = pickedUnit.Kind == UnitKind.Settler;
+            _selectedCoord = pickedUnit.Position;
+            _unitActionStatusMessage = null;
         }
         else
         {
+            _selectedPlanetUnitId = null;
             _isSettlerSelected = false;
             _selectedCoord = clickedCoord;
+            _unitActionStatusMessage = attackFailureMessage;
         }
 
         RefreshHudAndWorld();
@@ -468,10 +544,17 @@ public partial class Main : Node3D
         MapScale activeScale = _cameraRig.ActiveScale;
         if (activeScale == MapScale.Planet)
         {
+            PlanetaryUnitState? planetUnit = ResolveSelectedPlanetUnit();
+            if (planetUnit is null)
+            {
+                ResetDragPreviewState();
+                return;
+            }
+
             if (_sceneBuilder.TryPickPlanetHex(_cameraRig.Camera, screenPosition, out HexCoord hoveredCoord))
             {
-                int currentMp = _sceneBuilder.Session.Settler.MovementPoints;
-                HexCoord currentStart = _sceneBuilder.Session.Settler.Position;
+                int currentMp = planetUnit.MovementPoints;
+                HexCoord currentStart = planetUnit.Position;
                 if (forceRecompute ||
                     _dragHoveredCoord != hoveredCoord ||
                     _dragPreviewMovementPoints != currentMp ||
@@ -480,7 +563,7 @@ public partial class Main : Node3D
                     _dragHoveredCoord = hoveredCoord;
                     _dragPreviewMovementPoints = currentMp;
                     _dragPreviewStartCoord = currentStart;
-                    _sceneBuilder.UpdatePathPreview(hoveredCoord, out _dragPreviewPath);
+                    _sceneBuilder.UpdateUnitPathPreview(planetUnit.Id, hoveredCoord, out _dragPreviewPath);
                 }
             }
             else if (_dragHoveredCoord.HasValue)
@@ -526,10 +609,11 @@ public partial class Main : Node3D
 
         if (_dragPreviewPath.IsReachable && _dragPreviewPath.Steps.Count > 0)
         {
-            if (activeScale == MapScale.Planet)
+            if (activeScale == MapScale.Planet && ResolveSelectedPlanetUnit() is { } selectedUnit)
             {
                 var passablePrefix = new List<HexCoord>(_dragPreviewPath.Steps.Count);
-                int remainingMp = _sceneBuilder.Session.Settler.MovementPoints;
+                int remainingMp = selectedUnit.MovementPoints;
+                bool strideReady = selectedUnit.HasRoadStrideBonus;
                 foreach (HexCoord step in _dragPreviewPath.Steps)
                 {
                     TerrainKind stepTerrain = _sceneBuilder.Session.GetTerrain(step);
@@ -538,7 +622,25 @@ public partial class Main : Node3D
                         break;
                     }
 
-                    int stepCost = stepTerrain.GetMovementCost();
+                    bool isRoad = _sceneBuilder.Session.RoadTiles.Contains(step);
+                    int rawCost = stepTerrain.GetMovementCost();
+                    int stepCost;
+                    if (isRoad && strideReady)
+                    {
+                        stepCost = 0;
+                        strideReady = false;
+                    }
+                    else if (isRoad)
+                    {
+                        stepCost = rawCost;
+                        strideReady = true;
+                    }
+                    else
+                    {
+                        stepCost = rawCost;
+                        strideReady = false;
+                    }
+
                     if (remainingMp < stepCost)
                     {
                         break;
@@ -548,10 +650,11 @@ public partial class Main : Node3D
                     remainingMp -= stepCost;
                 }
 
-                if (passablePrefix.Count > 0 && _sceneBuilder.Session.TryMoveSettlerAlongPath(passablePrefix))
+                if (passablePrefix.Count > 0 && _sceneBuilder.Session.TryMoveUnitAlongPath(selectedUnit.Id, passablePrefix))
                 {
-                    _selectedCoord = _sceneBuilder.Session.Settler.Position;
-                    _isSettlerSelected = _sceneBuilder.Session.Settler.IsAlive;
+                    _selectedCoord = selectedUnit.Position;
+                    _isSettlerSelected = selectedUnit.Kind == UnitKind.Settler && selectedUnit.IsAlive;
+                    _unitActionStatusMessage = null;
                 }
             }
             else if (ResolveSelectedSpaceUnit(activeScale) is { } spaceUnit)
@@ -615,6 +718,9 @@ public partial class Main : Node3D
     private void RegenerateNewSeed()
     {
         _isSettlerSelected = false;
+        _selectedPlanetUnitId = null;
+        _pendingAttackUnitId = null;
+        _unitActionStatusMessage = null;
         _selectedSpaceUnitId = null;
         _activeCityTool = CityBuildTool.Inspect;
         _citySelectedCoord = null;
@@ -642,7 +748,7 @@ public partial class Main : Node3D
         _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
         _cameraRig.JumpToScale(activeScale);
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
-        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord);
+        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
 
         RefreshOpenLedger(activeScale);
     }
@@ -650,9 +756,11 @@ public partial class Main : Node3D
     private void BuildAndAttachWorldLayers()
     {
         _selectedCoord = _sceneBuilder.Session.Settler.Position;
+        _selectedPlanetUnitId = _sceneBuilder.Session.Units.Count > 0 ? _sceneBuilder.Session.Units[0].Id : null;
+        _isSettlerSelected = _selectedPlanetUnitId.HasValue && _sceneBuilder.Session.Settler.IsAlive;
 
         _cityLayer = _sceneBuilder.BuildCityLayer(_citySelectedCoord);
-        _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord, _isSettlerSelected);
+        _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
         _starSystemLayer = _sceneBuilder.BuildStarSystemLayer(_selectedCoord, _selectedSpaceUnitId);
         _galaxyLayer = _sceneBuilder.BuildGalaxyLayer(_selectedCoord, _selectedSpaceUnitId);
         _sceneBuilder.SetGridVisible(_isGridVisible);
@@ -673,7 +781,7 @@ public partial class Main : Node3D
     {
         RemoveChild(_planetLayer);
         _planetLayer.QueueFree();
-        _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord, _isSettlerSelected);
+        _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
         _planetLayer.Visible = _cameraRig.ActiveScale == MapScale.Planet;
         AddChild(_planetLayer);
         _sceneBuilder.SetGridVisible(_isGridVisible);
@@ -682,7 +790,7 @@ public partial class Main : Node3D
     private void RefreshHudAndWorld()
     {
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
-        _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord, _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive);
+        _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord, _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive, _selectedPlanetUnitId);
         _sceneBuilder.RefreshStarSystemDynamicVisuals(_selectedCoord, _cameraRig.ActiveScale == MapScale.StarSystem ? _selectedSpaceUnitId : null);
         _sceneBuilder.RefreshGalaxyDynamicVisuals(_selectedCoord, _cameraRig.ActiveScale == MapScale.Galaxy ? _selectedSpaceUnitId : null);
         _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
@@ -808,13 +916,172 @@ public partial class Main : Node3D
 
     private void TrySettleFromAction()
     {
-        if (_cameraRig.ActiveScale == MapScale.Planet && _sceneBuilder.Session.TrySettle())
+        if (_cameraRig.ActiveScale != MapScale.Planet)
+        {
+            return;
+        }
+
+        if (ResolveSelectedPlanetUnit() is { Kind: UnitKind.Settler } selectedSettler)
+        {
+            if (_sceneBuilder.Session.TryExecuteUnitAction(selectedSettler.Id, UnitActionKind.FoundSettlement))
+            {
+                _isSettlerSelected = false;
+                _selectedPlanetUnitId = null;
+                _pendingAttackUnitId = null;
+                CancelMovePathDrag();
+                _selectedCoord = selectedSettler.Position;
+                _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary;
+                RefreshHudAndWorld();
+            }
+            else
+            {
+                _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary ?? "Cannot found settlement here.";
+                RefreshHudAndWorld();
+            }
+
+            return;
+        }
+
+        if (_sceneBuilder.Session.TrySettle())
         {
             _isSettlerSelected = false;
+            _selectedPlanetUnitId = null;
+            _pendingAttackUnitId = null;
             CancelMovePathDrag();
             _selectedCoord = _sceneBuilder.Session.Settler.Position;
+            _unitActionStatusMessage = "Founded Pioneer Camp.";
             RefreshHudAndWorld();
         }
+    }
+
+    private void TryExecuteUnitActionFromAction(UnitActionKind actionKind)
+    {
+        if (_cameraRig.ActiveScale != MapScale.Planet || ResolveSelectedPlanetUnit() is not { } unit)
+        {
+            return;
+        }
+
+        if (actionKind == UnitActionKind.FoundSettlement)
+        {
+            TrySettleFromAction();
+            return;
+        }
+
+        HexCoord? targetCoord = null;
+        if (actionKind == UnitActionKind.Attack)
+        {
+            targetCoord = FindAdjacentHostileTarget(unit.Position);
+            if (!targetCoord.HasValue)
+            {
+                _pendingAttackUnitId = unit.Id;
+                _unitActionStatusMessage = "Click an adjacent hostile unit or border outpost to attack.";
+                RefreshHudAndWorld();
+                return;
+            }
+        }
+
+        _pendingAttackUnitId = null;
+        bool executed = _sceneBuilder.Session.TryExecuteUnitAction(unit.Id, actionKind, targetCoord);
+        _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary;
+        if (executed && actionKind is UnitActionKind.PatrolBorder or UnitActionKind.Attack)
+        {
+            _sceneBuilder.RefreshPlanetBorders();
+        }
+
+        if (!unit.IsAlive)
+        {
+            _selectedPlanetUnitId = null;
+            _isSettlerSelected = false;
+        }
+
+        RefreshHudAndWorld();
+    }
+
+    private void TryRecruitUnitFromAction(UnitKind kind)
+    {
+        if (_cameraRig.ActiveScale != MapScale.Planet)
+        {
+            return;
+        }
+
+        HexCoord spawnCoord = ResolveRecruitSpawnCoord();
+        if (_sceneBuilder.Session.RecruitUnit(kind, spawnCoord) is { } recruited)
+        {
+            _selectedPlanetUnitId = recruited.Id;
+            _isSettlerSelected = recruited.Kind == UnitKind.Settler;
+            _selectedCoord = recruited.Position;
+            _pendingAttackUnitId = null;
+            _unitActionStatusMessage = string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"Recruited {recruited.Spec.DisplayName} at ({recruited.Position.ToOffset().Column}, {recruited.Position.ToOffset().Row}).");
+            RefreshHudAndWorld();
+        }
+        else
+        {
+            _unitActionStatusMessage = string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"Cannot recruit {kind.GetDisplayName()} (check resources or passable spawn hex).");
+            RefreshHudAndWorld();
+        }
+    }
+
+    private HexCoord ResolveRecruitSpawnCoord()
+    {
+        if (_selectedCoord.HasValue &&
+            (_sceneBuilder.Session.GetSettlementStage(_selectedCoord.Value) != SettlementStage.None ||
+             _sceneBuilder.Session.Sites.TryGetSiteAt(_selectedCoord.Value, out _)))
+        {
+            return _selectedCoord.Value;
+        }
+
+        foreach (int tileIndex in _sceneBuilder.Session.Settlements.Keys)
+        {
+            return HexCoord.FromOffset(
+                tileIndex % _sceneBuilder.PlanetDimensions.Width,
+                tileIndex / _sceneBuilder.PlanetDimensions.Width);
+        }
+
+        foreach (Civitas.Core.Sites.SpecializedSiteState site in _sceneBuilder.Session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId))
+        {
+            return site.Position;
+        }
+
+        if (ResolveSelectedPlanetUnit() is { } selectedUnit)
+        {
+            return selectedUnit.Position;
+        }
+
+        return _sceneBuilder.Session.Settler.Position;
+    }
+
+    private HexCoord? FindAdjacentHostileTarget(HexCoord origin)
+    {
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (!_sceneBuilder.PlanetDimensions.TryResolveNeighbor(origin, dir, out HexCoord neighbor))
+            {
+                continue;
+            }
+
+            foreach (PlanetaryUnitState candidate in _sceneBuilder.Session.Units)
+            {
+                if (candidate.IsAlive &&
+                    candidate.Position == neighbor &&
+                    !candidate.IsStealthed &&
+                    !string.Equals(candidate.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
+                {
+                    return neighbor;
+                }
+            }
+
+            if (_sceneBuilder.Session.IsRivalBorderTile(neighbor) &&
+                _sceneBuilder.PlanetBorderGrid.GetTile(neighbor).IsBorderTile)
+            {
+                return neighbor;
+            }
+        }
+
+        return null;
     }
 
     private void TryUpgradeFromAction()
@@ -966,7 +1233,9 @@ public partial class Main : Node3D
         _sceneBuilder.ClearActiveCitySelection();
         _citySelectedCoord = null;
         _cityStatusMessage = null;
-        _isSettlerSelected = _sceneBuilder.Session.Settler.IsAlive;
+        _selectedSpaceUnitId = null;
+        _selectedPlanetUnitId = _sceneBuilder.Session.Units.Count > 0 ? _sceneBuilder.Session.Units[0].Id : null;
+        _isSettlerSelected = _selectedPlanetUnitId.HasValue && _sceneBuilder.Session.Settler.IsAlive;
         _selectedCoord = _sceneBuilder.Session.Settler.Position;
         RebuildActivePlanetLayer();
         _cameraRig.JumpToScale(MapScale.Planet);
@@ -985,6 +1254,7 @@ public partial class Main : Node3D
         _citySelectedCoord = null;
         _cityStatusMessage = null;
         _selectedSpaceUnitId = null;
+        _selectedPlanetUnitId = null;
         _isSettlerSelected = false;
         _selectedCoord = _sceneBuilder.Session.Settler.Position;
         RebuildActivePlanetLayer();

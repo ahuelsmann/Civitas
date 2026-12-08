@@ -8,6 +8,7 @@ using Civitas.Core.Generation;
 using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
+using Civitas.Core.Units;
 using Civitas.Core.World;
 using Godot;
 
@@ -25,7 +26,9 @@ internal readonly record struct HudCallbacks(
     Action CloseLedger,
     Action<string> UnlockProgressionNode,
     Action<CityBuildTool> SelectCityTool,
-    Action<SpecializedSiteKind> EstablishSpecializedSite);
+    Action<SpecializedSiteKind> EstablishSpecializedSite,
+    Action<UnitActionKind> ExecuteUnitAction,
+    Action<UnitKind> RecruitUnit);
 
 /// <summary>
 /// Artistic Obsidian-Slate, Warm-Brass, and Cyan runtime HUD and F1-F7 Command Ledger overlay.
@@ -34,7 +37,7 @@ public partial class CommandLedgerHud : CanvasLayer
 {
     private static readonly (LedgerTab Tab, string ShortLabel, string CompactLabel, string FullTitle)[] LedgerTabDefinitions =
     [
-        (LedgerTab.Overview, "F1 Overview", "F1", "F1 — OVERVIEW LEDGER (WORLD, UNITS, SETTLEMENTS & BORDERS)"),
+        (LedgerTab.Overview, "F1 Units", "F1", "F1 — UNITS & OVERVIEW LEDGER (UNITS, WORLD, SETTLEMENTS & BORDERS)"),
         (LedgerTab.Economy, "F2 Economy", "F2", "F2 — ECONOMY LEDGER (PLANETARY & SPACE RESOURCES, YIELDS & DEPOSITS)"),
         (LedgerTab.Sites, "F3 Sites", "F3", "F3 — SITES LEDGER (UNITS, SETTLEMENTS & CELESTIAL NODES)"),
         (LedgerTab.Borders, "F4 Borders", "F4", "F4 — BORDERS LEDGER (TILE-OWNED FRONTIERS & CROSSINGS)"),
@@ -93,12 +96,19 @@ public partial class CommandLedgerHud : CanvasLayer
     private HBoxContainer _mpPipsContainer = null!;
     private readonly List<Panel> _mpPipPanels = [];
     private Label _mpValueLabel = null!;
+    private Label _apValueLabel = null!;
+    private Label _unitHealthLabel = null!;
     private Label _settlementSummaryLabel = null!;
     private Label _controlsHintLabel = null!;
     private Button _settleButton = null!;
     private Button _upgradeButton = null!;
     private Button _buildSiteToggleButton = null!;
     private Button _newSeedButton = null!;
+    private HBoxContainer _unitActionRow = null!;
+    private Button _primaryUnitActionButton = null!;
+    private Button _fortifyUnitButton = null!;
+    private HFlowContainer _recruitUnitRow = null!;
+    private readonly Dictionary<UnitKind, Button> _recruitButtons = [];
 
     // Bottom-Right Command Hub controls
     private HBoxContainer _dockRow = null!;
@@ -151,6 +161,15 @@ public partial class CommandLedgerHud : CanvasLayer
         bool CanUpgradeCamp,
         HexCoord? SelectedCoord,
         bool IsSettlerSelected,
+        int? SelectedPlanetUnitId,
+        int ActiveUnitCount,
+        int SelectedUnitMp,
+        int SelectedUnitAp,
+        int SelectedUnitHealth,
+        bool SelectedUnitFortified,
+        bool SelectedUnitStealthed,
+        int RoadTileCount,
+        string? UnitStatusMessage,
         CityBuildTool ActiveCityTool,
         HexCoord? CitySelectedCoord,
         string? CityStatusMessage,
@@ -165,9 +184,13 @@ public partial class CommandLedgerHud : CanvasLayer
     private CameraViewMode? _renderedViewMode;
     private int _renderedMaxMp = -1;
     private int _renderedCurrentMp = -1;
+    private int _renderedMaxAp = -1;
+    private int _renderedCurrentAp = -1;
+    private int _renderedHealth = -1;
     private bool? _renderedSettlerAlive;
     private bool? _renderedCanSettle;
     private bool? _renderedCanUpgrade;
+    private UnitActionKind _activePrimaryUnitAction = UnitActionKind.FoundSettlement;
 
     public bool IsLedgerOpen => _ledgerOverlayRoot is not null && _ledgerOverlayRoot.Visible;
 
@@ -224,6 +247,8 @@ public partial class CommandLedgerHud : CanvasLayer
         bool canUpgradeCamp,
         HexCoord? selectedCoord,
         bool isSettlerSelected,
+        int? selectedPlanetUnitId = null,
+        string? unitStatusMessage = null,
         CityMap? activeCityMap = null,
         CityBuildTool activeCityTool = CityBuildTool.Inspect,
         HexCoord? citySelectedCoord = null,
@@ -234,6 +259,7 @@ public partial class CommandLedgerHud : CanvasLayer
             return;
         }
 
+        PlanetaryUnitState? selectedUnit = ResolveDisplayUnit(session, selectedPlanetUnitId, selectedCoord);
         int cityFingerprint = ComputeCityFingerprint(activeCityMap);
         var current = new HudSnapshot(
             activeSeed,
@@ -251,6 +277,15 @@ public partial class CommandLedgerHud : CanvasLayer
             canUpgradeCamp,
             selectedCoord,
             isSettlerSelected,
+            selectedPlanetUnitId,
+            session.Units.Count,
+            selectedUnit?.MovementPoints ?? 0,
+            selectedUnit?.ActionPoints ?? 0,
+            selectedUnit?.Health ?? 0,
+            selectedUnit?.IsFortified ?? false,
+            selectedUnit?.IsStealthed ?? false,
+            session.RoadTiles.Count,
+            unitStatusMessage,
             activeCityTool,
             citySelectedCoord,
             cityStatusMessage,
@@ -269,8 +304,37 @@ public partial class CommandLedgerHud : CanvasLayer
         UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, hasAnyUrbanSettlement);
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
-        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage);
+        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage);
         SyncCameraToggleButtons(isGridVisible, viewMode);
+    }
+
+    private static PlanetaryUnitState? ResolveDisplayUnit(
+        PlanetTurnSession session,
+        int? selectedPlanetUnitId,
+        HexCoord? selectedCoord)
+    {
+        if (selectedPlanetUnitId.HasValue &&
+            session.TryGetUnit(selectedPlanetUnitId.Value, out PlanetaryUnitState? explicitUnit) &&
+            explicitUnit.IsAlive &&
+            string.Equals(explicitUnit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
+        {
+            return explicitUnit;
+        }
+
+        if (selectedCoord.HasValue)
+        {
+            foreach (PlanetaryUnitState unit in session.Units)
+            {
+                if (unit.IsAlive &&
+                    unit.Position == selectedCoord.Value &&
+                    string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
+                {
+                    return unit;
+                }
+            }
+        }
+
+        return null;
     }
 
     internal void OpenOrSwitchLedger(
@@ -467,6 +531,9 @@ public partial class CommandLedgerHud : CanvasLayer
         bool canUpgradeCamp,
         HexCoord? selectedCoord,
         bool isSettlerSelected,
+        int? selectedPlanetUnitId,
+        PlanetaryUnitState? selectedUnit,
+        string? unitStatusMessage,
         CityMap? activeCityMap,
         CityBuildTool activeCityTool,
         HexCoord? citySelectedCoord,
@@ -496,13 +563,16 @@ public partial class CommandLedgerHud : CanvasLayer
         }
         else
         {
-            UpdatePlanetContextText(session, borderGrid, selectedCoord, isSettlerSelected);
-            _controlsHintLabel.Text = "LMB Select · RMB Drag Move · B Settle · Z Build Site · U Upgrade · 0 City · Space Turn";
+            UpdatePlanetContextText(session, borderGrid, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage);
+            _controlsHintLabel.Text = "LMB Select · RMB Drag Move · E Action · F Fortify · B Settle · Z Site · Space Turn";
         }
 
-        UpdateMovementPips(session.Settler);
+        UpdateUnitMovementAndActionPips(session, selectedUnit);
+        UpdatePlanetUnitActionAndRecruitControls(scale, session, selectedUnit);
 
-        bool canSettle = scale == MapScale.Planet && session.Settler.IsAlive;
+        bool canSettle = scale == MapScale.Planet &&
+            ((selectedUnit is { Kind: UnitKind.Settler, IsAlive: true } && selectedUnit.ActionPoints > 0) ||
+             session.Settler.IsAlive);
         bool canUpgrade = scale == MapScale.Planet && canUpgradeCamp;
         _buildSiteToggleButton.Disabled = scale != MapScale.Planet;
         CivitasUiTheme.ApplyPillButtonTheme(
@@ -572,9 +642,12 @@ public partial class CommandLedgerHud : CanvasLayer
         PlanetTurnSession session,
         BorderGrid borderGrid,
         HexCoord? selectedCoord,
-        bool isSettlerSelected)
+        bool isSettlerSelected,
+        int? selectedPlanetUnitId,
+        PlanetaryUnitState? selectedUnit,
+        string? unitStatusMessage)
     {
-        HexCoord targetCoord = selectedCoord ?? session.Settler.Position;
+        HexCoord targetCoord = selectedCoord ?? selectedUnit?.Position ?? session.Settler.Position;
         (int col, int row) = targetCoord.ToOffset();
         if (!session.Dimensions.IsOffsetInBounds(col, row))
         {
@@ -589,7 +662,7 @@ public partial class CommandLedgerHud : CanvasLayer
         if (session.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
         {
             _contextTitleLabel.Text = "Unexplored Frontier";
-            _contextDetailLabel.Text = "Shrouded in Cloud Fog. Drag Settler path near frontier to reveal.";
+            _contextDetailLabel.Text = "Shrouded in Cloud Fog. Drag unit path near frontier to reveal.";
             return;
         }
 
@@ -599,16 +672,50 @@ public partial class CommandLedgerHud : CanvasLayer
             : "Impassable";
         TileBorderState borderState = borderGrid.GetTile(col, row);
         SettlementStage stage = session.GetSettlementStage(targetCoord);
+        string roadSuffix = session.RoadTiles.Contains(targetCoord) ? " · Paved Road" : string.Empty;
         string depositSuffix = session.GetResourceDeposit(col, row) is { } deposit
             ? string.Create(CultureInfo.InvariantCulture, $" · +{deposit.YieldPerTurn} {deposit.Kind.GetDisplayName()}")
             : string.Empty;
+        string statusNote = !string.IsNullOrWhiteSpace(unitStatusMessage)
+            ? string.Create(CultureInfo.InvariantCulture, $" · {unitStatusMessage}")
+            : string.Empty;
 
-        if (session.Settler.IsAlive && targetCoord == session.Settler.Position)
+        if (selectedUnit is not null && selectedUnit.Position == targetCoord)
+        {
+            bool explicitSel = (selectedPlanetUnitId.HasValue && selectedUnit.Id == selectedPlanetUnitId.Value) ||
+                (selectedUnit.Kind == UnitKind.Settler && isSettlerSelected);
+            var statusTags = new List<string>(3);
+            if (selectedUnit.IsFortified)
+            {
+                statusTags.Add("Fortified");
+            }
+
+            if (selectedUnit.IsStealthed)
+            {
+                statusTags.Add("Stealthed");
+            }
+
+            if (selectedUnit.BorderDefenseBonus > 0)
+            {
+                statusTags.Add(string.Create(CultureInfo.InvariantCulture, $"Patrol +{selectedUnit.BorderDefenseBonus}"));
+            }
+
+            string tagLabel = statusTags.Count > 0
+                ? string.Create(CultureInfo.InvariantCulture, $" [{string.Join(", ", statusTags)}]")
+                : string.Empty;
+            _contextTitleLabel.Text = explicitSel
+                ? string.Create(CultureInfo.InvariantCulture, $"{selectedUnit.Spec.DisplayName} (Selected){tagLabel}")
+                : string.Create(CultureInfo.InvariantCulture, $"{selectedUnit.Spec.DisplayName}{tagLabel}");
+            _contextDetailLabel.Text = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{terrain} · {passText}{roadSuffix}{depositSuffix} · {selectedUnit.Spec.PrimaryActionKind.GetDisplayName()} [E]{statusNote}");
+        }
+        else if (session.Settler.IsAlive && targetCoord == session.Settler.Position)
         {
             _contextTitleLabel.Text = isSettlerSelected ? "Settler Wagon (Selected)" : "Settler Wagon";
             _contextDetailLabel.Text = isSettlerSelected
-                ? string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · Hold RMB Drag Move Arrow · Settle [B]")
-                : string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · LMB Select Unit · Settle [B]");
+                ? string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · Hold RMB Drag Move Arrow · Settle [B]{statusNote}")
+                : string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · LMB Select Unit · Settle [B]{statusNote}");
         }
         else if (TryGetVisibleSpecializedSiteAt(session, targetCoord, out SpecializedSiteState? specializedSite))
         {
@@ -632,48 +739,61 @@ public partial class CommandLedgerHud : CanvasLayer
         else if (TryGetVisibleRivalAt(session, targetCoord, out string rivalTitle, out string rivalDetail))
         {
             _contextTitleLabel.Text = rivalTitle;
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · {rivalDetail}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · {rivalDetail}{statusNote}");
         }
         else if (stage == SettlementStage.City)
         {
             _contextTitleLabel.Text = "Ancient City";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · Vision Radius 3 · City Map [0]");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · Vision Radius 3 · City Map [0]{statusNote}");
         }
         else if (stage == SettlementStage.PioneerCamp)
         {
             _contextTitleLabel.Text = "Pioneer Camp";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · Upgrade [U] · City Map [0]");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · Upgrade [U] · City Map [0]{statusNote}");
         }
         else if (borderState.IsCrossing)
         {
             string regime = borderState.CrossingRegime?.ToString() ?? "Standard";
             _contextTitleLabel.Text = "Border Crossing";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText} · Regime: {regime}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix} · Regime: {regime}{statusNote}");
         }
         else
         {
             string borderSuffix = borderState.IsBorderTile ? string.Create(CultureInfo.InvariantCulture, $" · {borderState.Kind}") : string.Empty;
             _contextTitleLabel.Text = terrain.ToString();
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{passText}{depositSuffix}{borderSuffix}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{passText}{roadSuffix}{depositSuffix}{borderSuffix}{statusNote}");
         }
     }
 
-    private void UpdateMovementPips(SettlerUnit settler)
+    private void UpdateUnitMovementAndActionPips(PlanetTurnSession session, PlanetaryUnitState? selectedUnit)
     {
-        if (_renderedMaxMp == settler.MaxMovementPoints &&
-            _renderedCurrentMp == settler.MovementPoints &&
-            _renderedSettlerAlive == settler.IsAlive)
+        int currentMp = selectedUnit?.MovementPoints ?? (session.Settler.IsAlive ? session.Settler.MovementPoints : 0);
+        int maxMp = selectedUnit?.MaxMovementPoints ?? session.Settler.MaxMovementPoints;
+        int currentAp = selectedUnit?.ActionPoints ?? (session.Settler.IsAlive ? 1 : 0);
+        int maxAp = selectedUnit?.MaxActionPoints ?? 1;
+        int health = selectedUnit?.Health ?? (session.Settler.IsAlive ? 100 : 0);
+        bool unitAlive = selectedUnit is not null ? selectedUnit.IsAlive : session.Settler.IsAlive;
+
+        if (_renderedMaxMp == maxMp &&
+            _renderedCurrentMp == currentMp &&
+            _renderedMaxAp == maxAp &&
+            _renderedCurrentAp == currentAp &&
+            _renderedHealth == health &&
+            _renderedSettlerAlive == unitAlive)
         {
             return;
         }
 
-        _renderedMaxMp = settler.MaxMovementPoints;
-        _renderedCurrentMp = settler.MovementPoints;
-        _renderedSettlerAlive = settler.IsAlive;
+        _renderedMaxMp = maxMp;
+        _renderedCurrentMp = currentMp;
+        _renderedMaxAp = maxAp;
+        _renderedCurrentAp = currentAp;
+        _renderedHealth = health;
+        _renderedSettlerAlive = unitAlive;
 
         const int segmentCount = 8;
-        int displaySegments = settler.MaxMovementPoints <= segmentCount
-            ? settler.MaxMovementPoints
+        int displaySegments = maxMp <= segmentCount
+            ? Math.Max(1, maxMp)
             : segmentCount;
 
         while (_mpPipPanels.Count < displaySegments)
@@ -689,10 +809,10 @@ public partial class CommandLedgerHud : CanvasLayer
         }
 
         int filledSegments = 0;
-        if (settler.IsAlive && settler.MovementPoints > 0 && settler.MaxMovementPoints > 0)
+        if (unitAlive && currentMp > 0 && maxMp > 0)
         {
             filledSegments = Math.Clamp(
-                (int)Math.Ceiling(settler.MovementPoints * displaySegments / (double)settler.MaxMovementPoints),
+                (int)Math.Ceiling(currentMp * displaySegments / (double)maxMp),
                 1,
                 displaySegments);
         }
@@ -710,15 +830,65 @@ public partial class CommandLedgerHud : CanvasLayer
             _mpPipPanels[i].AddThemeStyleboxOverride("panel", filled ? _pipFilledStyle : _pipEmptyStyle);
         }
 
-        if (settler.IsAlive)
+        if (unitAlive)
         {
-            _mpValueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"MP: {settler.MovementPoints} / {settler.MaxMovementPoints}");
-            _mpValueLabel.AddThemeColorOverride("font_color", settler.MovementPoints > 0 ? CivitasUiTheme.CyanAccent : CivitasUiTheme.TextMuted);
+            _mpValueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"MP: {currentMp}/{maxMp}");
+            _mpValueLabel.AddThemeColorOverride("font_color", currentMp > 0 ? CivitasUiTheme.CyanAccent : CivitasUiTheme.TextMuted);
+            _apValueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"AP: {currentAp}/{maxAp}");
+            _apValueLabel.AddThemeColorOverride("font_color", currentAp > 0 ? CivitasUiTheme.BrassAccent : CivitasUiTheme.TextMuted);
+            _unitHealthLabel.Text = string.Create(CultureInfo.InvariantCulture, $"HP {health}");
         }
         else
         {
-            _mpValueLabel.Text = "Settled";
-            _mpValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
+            _mpValueLabel.Text = "MP: 0/0";
+            _mpValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
+            _apValueLabel.Text = "AP: 0/0";
+            _apValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
+            _unitHealthLabel.Text = "No Unit";
+        }
+    }
+
+    private void UpdatePlanetUnitActionAndRecruitControls(
+        MapScale scale,
+        PlanetTurnSession session,
+        PlanetaryUnitState? selectedUnit)
+    {
+        if (_unitActionRow is null || _recruitUnitRow is null)
+        {
+            return;
+        }
+
+        bool isPlanet = scale == MapScale.Planet;
+        _unitActionRow.Visible = isPlanet && selectedUnit is { IsAlive: true };
+        _recruitUnitRow.Visible = isPlanet;
+
+        if (_unitActionRow.Visible && selectedUnit is not null)
+        {
+            UnitActionKind primary = selectedUnit.Spec.PrimaryActionKind;
+            _activePrimaryUnitAction = primary;
+            _primaryUnitActionButton.Text = string.Create(CultureInfo.InvariantCulture, $"{primary.GetDisplayName()} [E]");
+            _primaryUnitActionButton.Disabled = selectedUnit.ActionPoints < PlanetaryUnitActionResolver.GetActionPointCost(primary);
+            _primaryUnitActionButton.TooltipText = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Execute {primary.GetDisplayName()} (1 AP) [E]");
+
+            bool canFortifyKind = PlanetaryUnitActionResolver.CanPerformAction(selectedUnit.Kind, UnitActionKind.Fortify);
+            _fortifyUnitButton.Visible = canFortifyKind;
+            _fortifyUnitButton.Disabled = !canFortifyKind || selectedUnit.IsFortified || selectedUnit.ActionPoints < 1;
+        }
+
+        if (isPlanet)
+        {
+            foreach ((UnitKind kind, Button button) in _recruitButtons)
+            {
+                ResourceYield cost = kind.GetRecruitmentCost();
+                bool affordable =
+                    session.Stockpile.Get(ResourceKind.Food) >= cost.Food &&
+                    session.Stockpile.Get(ResourceKind.Materials) >= cost.Materials &&
+                    session.Stockpile.Get(ResourceKind.Energy) >= cost.Energy &&
+                    session.Stockpile.Get(ResourceKind.Credits) >= cost.Credits;
+                button.Disabled = !affordable;
+            }
         }
     }
 
@@ -1367,7 +1537,7 @@ public partial class CommandLedgerHud : CanvasLayer
 
         _mpValueLabel = new Label
         {
-            Text = "MP: 24 / 24",
+            Text = "MP: 24/24",
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -1375,8 +1545,34 @@ public partial class CommandLedgerHud : CanvasLayer
         _mpValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
         mpPill.AddChild(_mpValueLabel);
 
+        var apPill = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+        };
+        apPill.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateButtonBox(CivitasUiTheme.BrassActiveFill, CivitasUiTheme.BrassBorder, padH: 8, padV: 2, cornerRadius: 4));
+
+        _apValueLabel = new Label
+        {
+            Text = "AP: 1/1",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _apValueLabel.AddThemeFontSizeOverride("font_size", 13);
+        _apValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
+        apPill.AddChild(_apValueLabel);
+
         _mpPipsContainer = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _mpPipsContainer.AddThemeConstantOverride("separation", 3);
+
+        _unitHealthLabel = new Label
+        {
+            Text = "HP 100",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _unitHealthLabel.AddThemeFontSizeOverride("font_size", 13);
+        _unitHealthLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
         var mpSpacer = new Control
         {
@@ -1394,9 +1590,47 @@ public partial class CommandLedgerHud : CanvasLayer
         _settlementSummaryLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
         mpRow.AddChild(mpPill);
+        mpRow.AddChild(apPill);
         mpRow.AddChild(_mpPipsContainer);
+        mpRow.AddChild(_unitHealthLabel);
         mpRow.AddChild(mpSpacer);
         mpRow.AddChild(_settlementSummaryLabel);
+
+        _unitActionRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _unitActionRow.AddThemeConstantOverride("separation", 6);
+
+        _primaryUnitActionButton = new Button
+        {
+            Name = "PrimaryUnitActionButton",
+            Text = "Action [E]",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = "Execute selected unit's primary specialized action [E]",
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(_primaryUnitActionButton, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 13);
+        _primaryUnitActionButton.Pressed += () => _callbacks?.ExecuteUnitAction(_activePrimaryUnitAction);
+
+        _fortifyUnitButton = new Button
+        {
+            Name = "FortifyUnitButton",
+            Text = "Fortify [F]",
+            TooltipText = "Fortify unit on current tile (+4 DEF, 1 AP) [F]",
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(_fortifyUnitButton, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 13);
+        _fortifyUnitButton.Pressed += () => _callbacks?.ExecuteUnitAction(UnitActionKind.Fortify);
+
+        _unitActionRow.AddChild(_primaryUnitActionButton);
+        _unitActionRow.AddChild(_fortifyUnitButton);
+
+        _recruitUnitRow = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _recruitUnitRow.AddThemeConstantOverride("h_separation", 4);
+        _recruitUnitRow.AddThemeConstantOverride("v_separation", 4);
+
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.Warrior, "+Warrior");
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.SecretAgent, "+Agent");
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.SecretPolice, "+Police");
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.BorderGuard, "+Guard");
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.RoadBuilder, "+Road");
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.Settler, "+Settler");
 
         var actionsRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         actionsRow.AddThemeConstantOverride("separation", 8);
@@ -1458,11 +1692,35 @@ public partial class CommandLedgerHud : CanvasLayer
         vbox.AddChild(headerRow);
         vbox.AddChild(_contextDetailLabel);
         vbox.AddChild(mpRow);
+        vbox.AddChild(_unitActionRow);
+        vbox.AddChild(_recruitUnitRow);
         vbox.AddChild(actionsRow);
         vbox.AddChild(_controlsHintLabel);
         _contextCardPanel.AddChild(vbox);
 
         root.AddChild(_contextCardPanel);
+    }
+
+    private void AddRecruitUnitButton(HFlowContainer parent, UnitKind kind, string label)
+    {
+        ResourceYield cost = kind.GetRecruitmentCost();
+        var costParts = new List<string>(4);
+        if (cost.Food > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Food}F"));
+        if (cost.Materials > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Materials}M"));
+        if (cost.Energy > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Energy}E"));
+        if (cost.Credits > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Credits}C"));
+
+        var button = new Button
+        {
+            Name = string.Create(CultureInfo.InvariantCulture, $"Recruit_{kind}"),
+            Text = label,
+            TooltipText = string.Create(CultureInfo.InvariantCulture, $"Recruit {kind.GetDisplayName()} ({string.Join(", ", costParts)})"),
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: false, padH: 7, padV: 4, fontSize: 12);
+        UnitKind captured = kind;
+        button.Pressed += () => _callbacks?.RecruitUnit(captured);
+        _recruitButtons[kind] = button;
+        parent.AddChild(button);
     }
 
     private void BuildBottomRightCommandHub(Control root)
