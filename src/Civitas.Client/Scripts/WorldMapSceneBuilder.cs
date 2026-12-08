@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Text;
 using Civitas.Core.AI;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
+using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 using Godot;
@@ -23,7 +25,13 @@ internal readonly record struct EconomySnapshot(
     ResourceYield Stockpile,
     ResourceYield YieldPerTurn);
 
-internal readonly record struct LedgerEntry(string Category, string Item, string Location, string Status);
+internal readonly record struct LedgerEntry(
+    string Category,
+    string Item,
+    string Location,
+    string Status,
+    string? ProgressionNodeId = null,
+    ProgressionNodeStatus? NodeStatus = null);
 
 internal sealed class WorldMapSceneBuilder : IDisposable
 {
@@ -1967,15 +1975,187 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
     private List<LedgerEntry> BuildTreesLedgerEntries()
     {
-        int cities = Session.CountSettlements(SettlementStage.City);
-        return
-        [
-            new("Active Era", "Ancient Era", string.Create(CultureInfo.InvariantCulture, $"Turn {Session.TurnNumber}"), "Pioneer foundation, planetary cartography, and frontier settlements."),
-            new("Tech Node", "Cartography & Fog Survey", "Active", "Settler Vision Radius 2  |  Toggleable Hex Grid [G]"),
-            new("Tech Node", "Pioneer Urbanization", cities > 0 ? "Demonstrated" : "Available [U]", "Upgrade Pioneer Camp to Ancient City (Vision Radius 3)."),
-            new("Tech Node", "Astro-Navigation", "Upcoming Slice", "Orbital probes, Spaceports, and Star System logistics."),
-            new("Civic Node", "Frontier Governance", "Upcoming Slice", "Automated exploration mandates & crossing regime charters."),
-        ];
+        ProgressionState progression = Session.Progression;
+        var entries = new List<LedgerEntry>(progression.Graph.Nodes.Count);
+
+        foreach (ProgressionTreeKind tree in ProgressionTreeKindExtensions.All)
+        {
+            foreach (ProgressionEra era in ProgressionEraExtensions.All)
+            {
+                IReadOnlyList<ProgressionNode> nodes = progression.Graph.GetNodesInTree(tree, era);
+                foreach (ProgressionNode node in nodes)
+                {
+                    ProgressionDecisionPreview preview = progression.PreviewUnlock(node.Id);
+                    string category = string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{tree.GetDisplayName()} · {era.GetDisplayName()}");
+                    string forkTag = node.ExclusiveBranchGroupId is null ? string.Empty : " [Fork]";
+                    string item = string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{node.Name}{forkTag} ({node.CreditCost} Cr)");
+                    string badge = string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"[{preview.Status.GetBadgeLabel()}]");
+
+                    string details = FormatProgressionDetails(progression, node, preview);
+                    entries.Add(new LedgerEntry(
+                        category,
+                        item,
+                        badge,
+                        details,
+                        ProgressionNodeId: node.Id,
+                        NodeStatus: preview.Status));
+                }
+            }
+        }
+
+        return entries;
+    }
+
+    private static string FormatProgressionDetails(
+        ProgressionState progression,
+        ProgressionNode node,
+        ProgressionDecisionPreview preview)
+    {
+        var sb = new StringBuilder();
+
+        if (preview.DirectBranchLocks.Count > 0)
+        {
+            sb.Append("Locks Branch: ");
+            AppendNodeNames(sb, preview.DirectBranchLocks);
+            sb.Append("  |  ");
+        }
+
+        if (preview.CrossTreeForbiddenNodes.Count > 0)
+        {
+            sb.Append("Cross-Tree Forbids: ");
+            AppendNodeNames(sb, preview.CrossTreeForbiddenNodes);
+            sb.Append("  |  ");
+        }
+
+        if (preview.CrossTreeUnlockedNodes.Count > 0)
+        {
+            AppendSplitCrossTreeUnlocks(sb, preview.CrossTreeUnlockedNodes, preview.CreditsAfterUnlock, "  |  ");
+        }
+
+        if (preview.CrossTreeConditionalNodes.Count > 0)
+        {
+            sb.Append("Cross-Tree Path: ");
+            AppendConditionalCrossTreeNodes(sb, progression, node.Id, preview.CrossTreeConditionalNodes);
+            sb.Append("  |  ");
+        }
+
+        if (preview.BlockingUnlockedNodes.Count > 0)
+        {
+            sb.Append("Blocked By: ");
+            AppendNodeNames(sb, preview.BlockingUnlockedNodes);
+            sb.Append("  |  ");
+        }
+        else if (preview.MissingPrerequisites.Count > 0)
+        {
+            sb.Append("Needs: ");
+            AppendNodeNames(sb, preview.MissingPrerequisites);
+            sb.Append("  |  ");
+        }
+
+        sb.Append(node.Summary);
+        return sb.ToString();
+    }
+
+    private static void AppendSplitCrossTreeUnlocks(
+        StringBuilder sb,
+        IReadOnlyList<ProgressionNode> nodes,
+        int creditsAfterUnlock,
+        string separator)
+    {
+        var affordable = new List<ProgressionNode>();
+        var creditGated = new List<ProgressionNode>();
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            ProgressionNode candidate = nodes[i];
+            if (creditsAfterUnlock >= candidate.CreditCost)
+            {
+                affordable.Add(candidate);
+            }
+            else
+            {
+                creditGated.Add(candidate);
+            }
+        }
+
+        if (affordable.Count > 0)
+        {
+            sb.Append("Cross-Tree Unlocks Now: ");
+            AppendNodeNames(sb, affordable);
+            sb.Append(separator);
+        }
+
+        if (creditGated.Count > 0)
+        {
+            sb.Append("Cross-Tree Credit-Locked: ");
+            for (int i = 0; i < creditGated.Count; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(", ");
+                }
+
+                ProgressionNode candidate = creditGated[i];
+                sb.Append(string.Create(CultureInfo.InvariantCulture, $"{candidate.Name} (needs {candidate.CreditCost} Cr)"));
+            }
+
+            sb.Append(separator);
+        }
+    }
+
+    private static void AppendConditionalCrossTreeNodes(
+        StringBuilder sb,
+        ProgressionState progression,
+        string sourceNodeId,
+        IReadOnlyList<ProgressionNode> nodes)
+    {
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            if (i > 0)
+            {
+                sb.Append("; ");
+            }
+
+            ProgressionNode candidate = nodes[i];
+            sb.Append(candidate.Name);
+            sb.Append(" (also needs ");
+            bool firstReq = true;
+            foreach (string reqId in candidate.RequiresNodeIds)
+            {
+                if (string.Equals(reqId, sourceNodeId, StringComparison.Ordinal) || progression.IsUnlocked(reqId))
+                {
+                    continue;
+                }
+
+                if (!firstReq)
+                {
+                    sb.Append(", ");
+                }
+
+                sb.Append(progression.Graph.GetNode(reqId).Name);
+                firstReq = false;
+            }
+
+            sb.Append(')');
+        }
+    }
+
+    private static void AppendNodeNames(StringBuilder sb, IReadOnlyList<ProgressionNode> nodes)
+    {
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            if (i > 0)
+            {
+                sb.Append(", ");
+            }
+
+            sb.Append(nodes[i].Name);
+        }
     }
 
     private List<LedgerEntry> BuildRankingsLedgerEntries()

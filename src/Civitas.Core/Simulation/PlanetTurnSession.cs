@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Civitas.Core.AI;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
+using Civitas.Core.Progression;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Simulation;
@@ -43,7 +44,8 @@ public sealed class PlanetTurnSession
         HexCoord settlerStart,
         int settlerMaxMovementPoints = SettlerUnit.DefaultMaxMovementPoints,
         TileResourceDeposit?[]? resourceDeposits = null,
-        ResourceStockpile? initialStockpile = null)
+        ResourceStockpile? initialStockpile = null,
+        ProgressionGraph? progressionGraph = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -117,6 +119,7 @@ public sealed class PlanetTurnSession
         BorderGrid = borderGrid;
         Fog = new FogGrid(dimensions);
         Stockpile = initialStockpile is null ? new ResourceStockpile() : initialStockpile.Clone();
+        Progression = new ProgressionState(progressionGraph ?? DefaultProgressionCatalog.CreateGraph(), Stockpile);
         _readOnlySettlements = new ReadOnlyDictionary<int, SettlementStage>(_settlements);
         TurnNumber = 1;
         Settler = new SettlerUnit(canonicalStart, settlerMaxMovementPoints, settlerMaxMovementPoints, IsAlive: true);
@@ -148,6 +151,18 @@ public sealed class PlanetTurnSession
     /// Gets the live planetary <see cref="ResourceStockpile"/> updated each turn.
     /// </summary>
     public ResourceStockpile Stockpile { get; }
+
+    /// <summary>
+    /// Gets the live <see cref="ProgressionState"/> governing Technology, Culture, and Laws unlocks.
+    /// </summary>
+    public ProgressionState Progression { get; }
+
+    /// <summary>
+    /// Attempts to unlock progression node <paramref name="nodeId"/> using <see cref="Stockpile"/> credits
+    /// and enforcing all prerequisite, exclusive-fork, and cross-tree constraints.
+    /// </summary>
+    public bool TryUnlockProgressionNode(string nodeId) =>
+        Progression.TryUnlock(nodeId);
 
     /// <summary>
     /// Gets or sets whether this planet has an operational spaceport unlocking spaceport-gated deposits.

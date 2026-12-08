@@ -53,7 +53,8 @@ public partial class Main : Node3D
             ToggleViewMode: () => _cameraRig.ToggleViewMode(),
             EndTurn: EndTurnFromAction,
             OpenOrSwitchLedger: tab => HandleLedgerTabAction(tab, toggleIfSame: false),
-            CloseLedger: CloseLedgerAndUnlockCamera));
+            CloseLedger: CloseLedgerAndUnlockCamera,
+            UnlockProgressionNode: TryUnlockProgressionNodeFromAction));
         AddChild(_hud);
 
         _cameraRig = new MultiScaleCameraRig { Name = "MultiScaleCameraRig" };
@@ -440,6 +441,14 @@ public partial class Main : Node3D
         }
     }
 
+    private void TryUnlockProgressionNodeFromAction(string nodeId)
+    {
+        if (_sceneBuilder.Session.TryUnlockProgressionNode(nodeId))
+        {
+            RefreshHudAndPlanet();
+        }
+    }
+
     private void EndTurnFromAction()
     {
         _sceneBuilder.AdvanceTurn();
@@ -472,7 +481,8 @@ public partial class Main : Node3D
         _hud.OpenOrSwitchLedger(
             tab,
             _sceneBuilder.BuildLedgerEntries(tab, activeScale, _isGridVisible, _selectedCoord),
-            activeScale);
+            activeScale,
+            _sceneBuilder.Session.Progression);
         _cameraRig.SetNavigationLocked(true);
     }
 
@@ -491,7 +501,8 @@ public partial class Main : Node3D
 
         _hud.RefreshLedgerIfOpen(
             _sceneBuilder.BuildLedgerEntries(_hud.ActiveLedgerTab, activeScale, _isGridVisible, _selectedCoord),
-            activeScale);
+            activeScale,
+            _sceneBuilder.Session.Progression);
     }
 
     private void OnScaleChanged(MapScale activeScale)

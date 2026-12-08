@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Text;
 using Civitas.Core.AI;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
+using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 using Godot;
@@ -17,7 +19,8 @@ internal readonly record struct HudCallbacks(
     Action ToggleViewMode,
     Action EndTurn,
     Action<LedgerTab> OpenOrSwitchLedger,
-    Action CloseLedger);
+    Action CloseLedger,
+    Action<string> UnlockProgressionNode);
 
 /// <summary>
 /// Artistic Obsidian-Slate, Warm-Brass, and Cyan runtime HUD and F1-F7 Command Ledger overlay.
@@ -31,7 +34,7 @@ public partial class CommandLedgerHud : CanvasLayer
         (LedgerTab.Sites, "F3 Sites", "F3", "F3 — SITES LEDGER (UNITS, SETTLEMENTS & CELESTIAL NODES)"),
         (LedgerTab.Borders, "F4 Borders", "F4", "F4 — BORDERS LEDGER (TILE-OWNED FRONTIERS & CROSSINGS)"),
         (LedgerTab.Diplomacy, "F5 Diplomacy", "F5", "F5 — DIPLOMACY LEDGER (POLITIES, REGIMES & PACTS)"),
-        (LedgerTab.Trees, "F6 Trees", "F6", "F6 — TREES LEDGER (ANCIENT TECH & CIVIC PROGRESSION)"),
+        (LedgerTab.Trees, "F6 Trees", "F6", "F6 — TREES LEDGER (TECHNOLOGY, CULTURE & LAWS PROGRESSION)"),
         (LedgerTab.Rankings, "F7 Rankings", "F7", "F7 — DISCIPLINE LEDGER (TERRITORIAL, CIVIC & EXPLORATION)"),
     ];
 
@@ -95,7 +98,13 @@ public partial class CommandLedgerHud : CanvasLayer
     private Label _ledgerTitleLabel = null!;
     private Label _ledgerSubtitleLabel = null!;
     private Tree _ledgerTree = null!;
+    private PanelContainer _progressionPreviewPanel = null!;
+    private Label _progressionPreviewTitleLabel = null!;
+    private Label _progressionPreviewBadgeLabel = null!;
+    private Label _progressionPreviewImpactLabel = null!;
+    private Button _progressionUnlockButton = null!;
     private readonly Dictionary<LedgerTab, Button> _overlayTabButtons = [];
+    private readonly Dictionary<TreeItem, string> _treeRowNodeIds = [];
 
     // Cached styles for zero-allocation frame updates
     private StyleBoxFlat _pipFilledStyle = null!;
@@ -104,8 +113,11 @@ public partial class CommandLedgerHud : CanvasLayer
     private List<LedgerEntry> _currentEntries = [];
     private MapScale _currentScale = MapScale.Planet;
     private LedgerTab _activeLedgerTab = LedgerTab.Overview;
+    private ProgressionState? _progressionState;
+    private string? _selectedProgressionNodeId;
     private int _sortColumn;
     private bool _sortAscending = true;
+    private bool _hasExplicitSort;
 
     // Last-rendered state tracking to avoid redundant style reassignments
     private readonly record struct HudSnapshot(
@@ -117,6 +129,7 @@ public partial class CommandLedgerHud : CanvasLayer
         int Camps,
         int Cities,
         EconomySnapshot Economy,
+        int UnlockedProgressionCount,
         bool GridVisible,
         bool CanUpgradeCamp,
         HexCoord? SelectedCoord,
@@ -194,6 +207,7 @@ public partial class CommandLedgerHud : CanvasLayer
             session.CountSettlements(SettlementStage.PioneerCamp),
             session.CountSettlements(SettlementStage.City),
             economy,
+            session.Progression.UnlockedCount,
             isGridVisible,
             canUpgradeCamp,
             selectedCoord,
@@ -212,24 +226,38 @@ public partial class CommandLedgerHud : CanvasLayer
         SyncCameraToggleButtons(isGridVisible, viewMode);
     }
 
-    internal void OpenOrSwitchLedger(LedgerTab tab, IReadOnlyList<LedgerEntry> entries, MapScale activeScale)
+    internal void OpenOrSwitchLedger(
+        LedgerTab tab,
+        IReadOnlyList<LedgerEntry> entries,
+        MapScale activeScale,
+        ProgressionState? progressionState = null)
     {
         if (_ledgerOverlayRoot is null)
         {
             return;
         }
 
+        if (_activeLedgerTab != tab)
+        {
+            _hasExplicitSort = false;
+        }
+
         _activeLedgerTab = tab;
+        _progressionState = progressionState;
         _ledgerOverlayRoot.Visible = true;
         PopulateLedger(entries, activeScale);
         SyncLedgerTabButtons(isOpen: true, tab);
         _ledgerTree.GrabFocus();
     }
 
-    internal void RefreshLedgerIfOpen(IReadOnlyList<LedgerEntry> entries, MapScale activeScale)
+    internal void RefreshLedgerIfOpen(
+        IReadOnlyList<LedgerEntry> entries,
+        MapScale activeScale,
+        ProgressionState? progressionState = null)
     {
         if (IsLedgerOpen)
         {
+            _progressionState = progressionState;
             PopulateLedger(entries, activeScale);
         }
     }
@@ -587,31 +615,37 @@ public partial class CommandLedgerHud : CanvasLayer
 
     private void RenderSortedEntries()
     {
-        IEnumerable<LedgerEntry> ordered = _sortColumn switch
-        {
-            0 => _sortAscending
-                ? _currentEntries.OrderBy(static e => e.Category, StringComparer.OrdinalIgnoreCase)
-                : _currentEntries.OrderByDescending(static e => e.Category, StringComparer.OrdinalIgnoreCase),
-            1 => _sortAscending
-                ? _currentEntries.OrderBy(static e => e.Item, StringComparer.OrdinalIgnoreCase)
-                : _currentEntries.OrderByDescending(static e => e.Item, StringComparer.OrdinalIgnoreCase),
-            2 => _sortAscending
-                ? _currentEntries.OrderBy(static e => e.Location, StringComparer.OrdinalIgnoreCase)
-                : _currentEntries.OrderByDescending(static e => e.Location, StringComparer.OrdinalIgnoreCase),
-            _ => _sortAscending
-                ? _currentEntries.OrderBy(static e => e.Status, StringComparer.OrdinalIgnoreCase)
-                : _currentEntries.OrderByDescending(static e => e.Status, StringComparer.OrdinalIgnoreCase),
-        };
+        bool preserveCatalogOrder = _activeLedgerTab == LedgerTab.Trees && !_hasExplicitSort;
+        IEnumerable<LedgerEntry> ordered = preserveCatalogOrder
+            ? _currentEntries
+            : _sortColumn switch
+            {
+                0 => _sortAscending
+                    ? _currentEntries.OrderBy(static e => e.Category, StringComparer.OrdinalIgnoreCase)
+                    : _currentEntries.OrderByDescending(static e => e.Category, StringComparer.OrdinalIgnoreCase),
+                1 => _sortAscending
+                    ? _currentEntries.OrderBy(static e => e.Item, StringComparer.OrdinalIgnoreCase)
+                    : _currentEntries.OrderByDescending(static e => e.Item, StringComparer.OrdinalIgnoreCase),
+                2 => _sortAscending
+                    ? _currentEntries.OrderBy(static e => e.Location, StringComparer.OrdinalIgnoreCase)
+                    : _currentEntries.OrderByDescending(static e => e.Location, StringComparer.OrdinalIgnoreCase),
+                _ => _sortAscending
+                    ? _currentEntries.OrderBy(static e => e.Status, StringComparer.OrdinalIgnoreCase)
+                    : _currentEntries.OrderByDescending(static e => e.Status, StringComparer.OrdinalIgnoreCase),
+            };
 
-        string sortOrder = _sortAscending ? "ASC" : "DESC";
-        string sortColName = _ledgerTree.GetColumnTitle(_sortColumn);
+        string sortText = preserveCatalogOrder
+            ? "Grouped (Tree · Era)"
+            : string.Create(CultureInfo.InvariantCulture, $"{_ledgerTree.GetColumnTitle(_sortColumn)} ({(_sortAscending ? "ASC" : "DESC")})");
         _ledgerSubtitleLabel.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"Scale: {_currentScale}  |  Rows: {_currentEntries.Count}  |  Sort: {sortColName} ({sortOrder})  ·  1-4: Sort  ·  Space: Flip  ·  F1-F7: Switch Tab  ·  Esc: Close");
+            $"Scale: {_currentScale}  |  Rows: {_currentEntries.Count}  |  Sort: {sortText}  ·  1-4: Sort  ·  Space: Flip  ·  F1-F7: Switch Tab  ·  Esc: Close");
 
         _ledgerTree.Clear();
+        _treeRowNodeIds.Clear();
         TreeItem root = _ledgerTree.CreateItem();
         TreeItem? firstRow = null;
+        TreeItem? matchingSelectedRow = null;
 
         foreach (LedgerEntry entry in ordered)
         {
@@ -620,10 +654,32 @@ public partial class CommandLedgerHud : CanvasLayer
             row.SetText(1, entry.Item);
             row.SetText(2, entry.Location);
             row.SetText(3, entry.Status);
+
+            if (entry.NodeStatus.HasValue)
+            {
+                row.SetCustomColor(2, GetStatusBadgeColor(entry.NodeStatus.Value));
+            }
+
+            if (entry.ProgressionNodeId is not null)
+            {
+                _treeRowNodeIds[row] = entry.ProgressionNodeId;
+                if (string.Equals(entry.ProgressionNodeId, _selectedProgressionNodeId, StringComparison.Ordinal))
+                {
+                    matchingSelectedRow = row;
+                }
+            }
+
             firstRow ??= row;
         }
 
-        firstRow?.Select(0);
+        TreeItem? activeRow = matchingSelectedRow ?? firstRow;
+        activeRow?.Select(0);
+        if (activeRow is not null && _treeRowNodeIds.TryGetValue(activeRow, out string? activeNodeId))
+        {
+            _selectedProgressionNodeId = activeNodeId;
+        }
+
+        UpdateProgressionPreviewPanel();
     }
 
     private bool HandleLedgerSortKey(Key keycode)
@@ -650,6 +706,13 @@ public partial class CommandLedgerHud : CanvasLayer
 
         if (keycode == Key.Space)
         {
+            Control? focused = GetViewport()?.GuiGetFocusOwner();
+            if (focused is not null && focused != _ledgerTree)
+            {
+                return false;
+            }
+
+            _hasExplicitSort = true;
             _sortAscending = !_sortAscending;
             RenderSortedEntries();
             return true;
@@ -670,12 +733,19 @@ public partial class CommandLedgerHud : CanvasLayer
 
     private void SortByColumn(int colIndex)
     {
-        if (_sortColumn == colIndex)
+        if (_activeLedgerTab == LedgerTab.Trees && !_hasExplicitSort)
+        {
+            _hasExplicitSort = true;
+            _sortColumn = colIndex;
+            _sortAscending = true;
+        }
+        else if (_sortColumn == colIndex)
         {
             _sortAscending = !_sortAscending;
         }
         else
         {
+            _hasExplicitSort = true;
             _sortColumn = colIndex;
             _sortAscending = true;
         }
@@ -1198,17 +1268,290 @@ public partial class CommandLedgerHud : CanvasLayer
         _ledgerTree.SetColumnExpandRatio(3, 3);
         CivitasUiTheme.StyleLedgerTree(_ledgerTree);
         _ledgerTree.ColumnTitleClicked += OnColumnTitleClicked;
+        _ledgerTree.ItemSelected += OnLedgerTreeItemSelected;
+
+        BuildProgressionPreviewPanel();
 
         vbox.AddChild(headerRow);
         vbox.AddChild(overlayTabsRow);
         vbox.AddChild(_ledgerSubtitleLabel);
         vbox.AddChild(_ledgerTree);
+        vbox.AddChild(_progressionPreviewPanel);
         _ledgerPanel.AddChild(vbox);
 
         _ledgerOverlayRoot.AddChild(backdrop);
         _ledgerOverlayRoot.AddChild(_ledgerPanel);
         root.AddChild(_ledgerOverlayRoot);
     }
+
+    private void BuildProgressionPreviewPanel()
+    {
+        _progressionPreviewPanel = new PanelContainer
+        {
+            Name = "ProgressionDecisionPreviewPanel",
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        _progressionPreviewPanel.AddThemeStyleboxOverride(
+            "panel",
+            CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 14, marginV: 10));
+
+        var previewVbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        previewVbox.AddThemeConstantOverride("separation", 6);
+
+        var headerRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        headerRow.AddThemeConstantOverride("separation", 10);
+
+        _progressionPreviewTitleLabel = new Label
+        {
+            Text = "Select a progression node to inspect branch locks and cross-tree impacts",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _progressionPreviewTitleLabel.AddThemeFontSizeOverride("font_size", 15);
+        _progressionPreviewTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
+
+        _progressionPreviewBadgeLabel = new Label
+        {
+            Text = "[--]",
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _progressionPreviewBadgeLabel.AddThemeFontSizeOverride("font_size", 13);
+        _progressionPreviewBadgeLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
+
+        _progressionUnlockButton = new Button
+        {
+            Name = "UnlockProgressionNodeButton",
+            Text = "Unlock Node",
+            Disabled = true,
+            TooltipText = "Unlock the selected progression node using treasury Credits",
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(_progressionUnlockButton, isActive: false, brassAccent: true, padH: 14, padV: 5, fontSize: 14);
+        _progressionUnlockButton.Pressed += OnUnlockProgressionNodePressed;
+
+        headerRow.AddChild(_progressionPreviewTitleLabel);
+        headerRow.AddChild(_progressionPreviewBadgeLabel);
+        headerRow.AddChild(_progressionUnlockButton);
+
+        _progressionPreviewImpactLabel = new Label
+        {
+            Text = string.Empty,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _progressionPreviewImpactLabel.AddThemeFontSizeOverride("font_size", 13);
+        _progressionPreviewImpactLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
+
+        previewVbox.AddChild(headerRow);
+        previewVbox.AddChild(_progressionPreviewImpactLabel);
+        _progressionPreviewPanel.AddChild(previewVbox);
+    }
+
+    private void OnLedgerTreeItemSelected()
+    {
+        if (_activeLedgerTab != LedgerTab.Trees)
+        {
+            return;
+        }
+
+        TreeItem? selected = _ledgerTree.GetSelected();
+        if (selected is not null && _treeRowNodeIds.TryGetValue(selected, out string? nodeId))
+        {
+            _selectedProgressionNodeId = nodeId;
+            UpdateProgressionPreviewPanel();
+        }
+    }
+
+    private void OnUnlockProgressionNodePressed()
+    {
+        if (_selectedProgressionNodeId is { } nodeId)
+        {
+            _callbacks?.UnlockProgressionNode(nodeId);
+        }
+    }
+
+    private void UpdateProgressionPreviewPanel()
+    {
+        if (_progressionPreviewPanel is null)
+        {
+            return;
+        }
+
+        if (_activeLedgerTab != LedgerTab.Trees ||
+            _progressionState is null ||
+            string.IsNullOrWhiteSpace(_selectedProgressionNodeId) ||
+            !_progressionState.Graph.Contains(_selectedProgressionNodeId))
+        {
+            _progressionPreviewPanel.Visible = false;
+            return;
+        }
+
+        ProgressionDecisionPreview preview = _progressionState.PreviewUnlock(_selectedProgressionNodeId);
+        ProgressionNode node = preview.TargetNode;
+
+        _progressionPreviewPanel.Visible = true;
+        _progressionPreviewTitleLabel.Text = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{node.Tree.GetDisplayName()} · {node.Era.GetDisplayName()} — {node.Name} ({node.CreditCost} Cr)");
+        _progressionPreviewBadgeLabel.Text = string.Create(
+            CultureInfo.InvariantCulture,
+            $"[{preview.Status.GetBadgeLabel()}]");
+        _progressionPreviewBadgeLabel.AddThemeColorOverride("font_color", GetStatusBadgeColor(preview.Status));
+
+        _progressionUnlockButton.Text = preview.Status == ProgressionNodeStatus.Unlocked
+            ? "Unlocked"
+            : string.Create(CultureInfo.InvariantCulture, $"Unlock ({node.CreditCost} Cr)");
+        _progressionUnlockButton.Disabled = !preview.CanUnlock;
+
+        var impactBuilder = new StringBuilder();
+        if (preview.Status == ProgressionNodeStatus.Unlocked)
+        {
+            impactBuilder.Append("Status: Unlocked & Active  |  ");
+            impactBuilder.Append(node.Summary);
+        }
+        else if (preview.Status.IsForbidden())
+        {
+            impactBuilder.Append("Status: Permanently Forbidden  |  Blocked By: ");
+            AppendNodeListOrNone(impactBuilder, preview.BlockingUnlockedNodes, "Conflicting Choice");
+            impactBuilder.Append('\n');
+            impactBuilder.Append(node.Summary);
+        }
+        else
+        {
+            impactBuilder.Append("Direct Branch Locks: ");
+            AppendNodeListOrNone(impactBuilder, preview.DirectBranchLocks, "None (Open Branch)");
+            impactBuilder.Append("  |  Cross-Tree Forbids: ");
+            AppendNodeListOrNone(impactBuilder, preview.CrossTreeForbiddenNodes, "None");
+            AppendSplitCrossTreeUnlockPreview(impactBuilder, preview.CrossTreeUnlockedNodes, preview.CreditsAfterUnlock);
+
+            if (preview.CrossTreeConditionalNodes.Count > 0)
+            {
+                impactBuilder.Append('\n');
+                impactBuilder.Append("Cross-Tree Conditional Paths: ");
+                AppendConditionalCrossTreePreview(impactBuilder, _progressionState, node.Id, preview.CrossTreeConditionalNodes);
+            }
+
+            if (preview.MissingPrerequisites.Count > 0)
+            {
+                impactBuilder.Append('\n');
+                impactBuilder.Append("Missing Prerequisites: ");
+                AppendNodeListOrNone(impactBuilder, preview.MissingPrerequisites, "None");
+            }
+        }
+
+        _progressionPreviewImpactLabel.Text = impactBuilder.ToString();
+    }
+
+    private static void AppendSplitCrossTreeUnlockPreview(
+        StringBuilder sb,
+        IReadOnlyList<ProgressionNode> nodes,
+        int creditsAfterUnlock)
+    {
+        var affordable = new List<ProgressionNode>();
+        var creditGated = new List<ProgressionNode>();
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            ProgressionNode candidate = nodes[i];
+            if (creditsAfterUnlock >= candidate.CreditCost)
+            {
+                affordable.Add(candidate);
+            }
+            else
+            {
+                creditGated.Add(candidate);
+            }
+        }
+
+        sb.Append("  |  Cross-Tree Unlocks Now: ");
+        AppendNodeListOrNone(sb, affordable, "None");
+
+        if (creditGated.Count > 0)
+        {
+            sb.Append('\n');
+            sb.Append("Cross-Tree Credit-Locked (Prereqs Met): ");
+            for (int i = 0; i < creditGated.Count; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(", ");
+                }
+
+                ProgressionNode candidate = creditGated[i];
+                sb.Append(string.Create(CultureInfo.InvariantCulture, $"{candidate.Name} (needs {candidate.CreditCost} Cr)"));
+            }
+        }
+    }
+
+    private static void AppendConditionalCrossTreePreview(
+        StringBuilder sb,
+        ProgressionState progression,
+        string sourceNodeId,
+        IReadOnlyList<ProgressionNode> nodes)
+    {
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            if (i > 0)
+            {
+                sb.Append("; ");
+            }
+
+            ProgressionNode candidate = nodes[i];
+            sb.Append(candidate.Name);
+            sb.Append(" (also needs ");
+            bool firstReq = true;
+            foreach (string reqId in candidate.RequiresNodeIds)
+            {
+                if (string.Equals(reqId, sourceNodeId, StringComparison.Ordinal) || progression.IsUnlocked(reqId))
+                {
+                    continue;
+                }
+
+                if (!firstReq)
+                {
+                    sb.Append(", ");
+                }
+
+                sb.Append(progression.Graph.GetNode(reqId).Name);
+                firstReq = false;
+            }
+
+            sb.Append(')');
+        }
+    }
+
+    private static void AppendNodeListOrNone(StringBuilder sb, IReadOnlyList<ProgressionNode> nodes, string emptyText)
+    {
+        if (nodes.Count == 0)
+        {
+            sb.Append(emptyText);
+            return;
+        }
+
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            if (i > 0)
+            {
+                sb.Append(", ");
+            }
+
+            sb.Append(nodes[i].Name);
+        }
+    }
+
+    private static Color GetStatusBadgeColor(ProgressionNodeStatus status) =>
+        status switch
+        {
+            ProgressionNodeStatus.Unlocked => CivitasUiTheme.FoodAccent,
+            ProgressionNodeStatus.Available => CivitasUiTheme.CyanAccent,
+            ProgressionNodeStatus.InsufficientCredits => CivitasUiTheme.BrassAccent,
+            ProgressionNodeStatus.ForbiddenByExclusiveBranch or ProgressionNodeStatus.ForbiddenByCrossTreeConstraint =>
+                new Color(0.95f, 0.42f, 0.36f, 1.0f),
+            _ => CivitasUiTheme.TextSecondary,
+        };
 
     private void OnLedgerBackdropGuiInput(InputEvent @event)
     {

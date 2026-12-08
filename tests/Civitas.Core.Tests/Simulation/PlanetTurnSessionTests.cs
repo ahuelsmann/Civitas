@@ -1,3 +1,5 @@
+using Civitas.Core.Economy;
+using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 using NUnit.Framework;
@@ -336,5 +338,49 @@ internal sealed class PlanetTurnSessionTests
 
             Assert.Throws<ArgumentOutOfRangeException>(() => session.CountSettlements((SettlementStage)99));
         }
+    }
+
+    [Test]
+    public void PlanetTurnSessionIntegratesProgressionStateAndStockpileCredits()
+    {
+        var dimensions = new HexMapDimensions(width: 8, height: 6, wrapsEastWest: true);
+        TerrainKind[] terrain = CreateGrasslandTerrain(dimensions);
+        var stockpile = new ResourceStockpile(credits: 20);
+        var session = new PlanetTurnSession(
+            dimensions,
+            terrain,
+            new BorderGrid(dimensions),
+            HexCoord.FromOffset(3, 3),
+            initialStockpile: stockpile);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(session.Progression.Graph.Nodes, Has.Count.EqualTo(21));
+            Assert.That(session.Progression.EvaluateNode(DefaultProgressionCatalog.AgricultureNodeId), Is.EqualTo(ProgressionNodeStatus.Available));
+            Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
+            Assert.That(session.Stockpile.Get(ResourceKind.Credits), Is.EqualTo(12));
+            Assert.That(session.Progression.IsUnlocked(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
+
+            Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.AuthoritarianOrderNodeId), Is.True);
+            Assert.That(session.Stockpile.Get(ResourceKind.Credits), Is.EqualTo(2));
+            Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.CivicOpennessNodeId), Is.False);
+            Assert.That(session.Progression.EvaluateNode(DefaultProgressionCatalog.CivicOpennessNodeId), Is.EqualTo(ProgressionNodeStatus.ForbiddenByExclusiveBranch));
+        }
+
+        var customGraph = new ProgressionGraph(
+        [
+            new ProgressionNode("custom_root", "Custom Root", ProgressionTreeKind.Technology, ProgressionEra.Ancient, 5, "Custom node"),
+        ]);
+        var customSession = new PlanetTurnSession(
+            dimensions,
+            terrain,
+            new BorderGrid(dimensions),
+            HexCoord.FromOffset(3, 3),
+            initialStockpile: new ResourceStockpile(credits: 10),
+            progressionGraph: customGraph);
+
+        Assert.That(customSession.Progression.Graph, Is.SameAs(customGraph));
+        Assert.That(customSession.TryUnlockProgressionNode("custom_root"), Is.True);
+        Assert.That(customSession.Stockpile.Get(ResourceKind.Credits), Is.EqualTo(5));
     }
 }
