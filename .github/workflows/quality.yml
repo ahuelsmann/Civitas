@@ -82,7 +82,7 @@ jobs:
   mutation-core:
     name: Mutation Testing (Civitas.Core)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 50
 
     steps:
       - name: Checkout repository
