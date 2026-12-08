@@ -30,7 +30,7 @@ public partial class Main : Node3D
     private HexCoord _dragPreviewStartCoord;
     private HexPathResult _dragPreviewPath = HexPathResult.Unreachable;
     private double _elapsedSeconds;
-    private AncientEconomySnapshot _cachedEconomy;
+    private EconomySnapshot _cachedEconomy;
 
     public override void _Ready()
     {
@@ -38,7 +38,7 @@ public partial class Main : Node3D
 
         _sceneBuilder = new WorldMapSceneBuilder(_activeSeed);
         BuildAndAttachWorldLayers();
-        _cachedEconomy = _sceneBuilder.ComputeAncientEconomy();
+        _cachedEconomy = _sceneBuilder.ComputeEconomy();
 
         _hud = new CommandLedgerHud { Name = "CommandLedgerHud" };
         _hud.Initialize(new HudCallbacks(
@@ -358,7 +358,7 @@ public partial class Main : Node3D
         _galaxyLayer.QueueFree();
 
         BuildAndAttachWorldLayers();
-        _cachedEconomy = _sceneBuilder.ComputeAncientEconomy();
+        _cachedEconomy = _sceneBuilder.ComputeEconomy();
 
         MapScale activeScale = _cameraRig.ActiveScale;
         _planetLayer.Visible = activeScale == MapScale.Planet;
@@ -390,7 +390,7 @@ public partial class Main : Node3D
 
     private void RefreshHudAndPlanet()
     {
-        _cachedEconomy = _sceneBuilder.ComputeAncientEconomy();
+        _cachedEconomy = _sceneBuilder.ComputeEconomy();
         _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord, _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive);
         RefreshOpenLedger(_cameraRig.ActiveScale);
     }

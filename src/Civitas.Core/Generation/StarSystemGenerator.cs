@@ -1,3 +1,4 @@
+using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 
@@ -56,11 +57,13 @@ public static class StarSystemGenerator
         };
 
         PopulateUnexploredSystemObjects(dimensions, systemSeed, sunCoord, objects, planets);
+        TileResourceDeposit?[] deposits = PopulateResourceDeposits(objects);
 
         return new StarSystemMap(
             dimensions,
             seed,
             objects,
+            deposits,
             fog,
             sunCoord,
             earthCoord,
@@ -233,5 +236,24 @@ public static class StarSystemGenerator
             2 => PlanetKind.VolcanicToxic,
             _ => PlanetKind.EarthLike,
         };
+    }
+
+    private static TileResourceDeposit?[] PopulateResourceDeposits(SpaceObjectKind[] objects)
+    {
+        var deposits = new TileResourceDeposit?[objects.Length];
+        for (int i = 0; i < objects.Length; i++)
+        {
+            deposits[i] = objects[i] switch
+            {
+                SpaceObjectKind.Moon => new TileResourceDeposit(ResourceKind.FusionFuel, yieldPerTurn: 2, requiresSpaceport: true),
+                SpaceObjectKind.AsteroidBelt => new TileResourceDeposit(ResourceKind.SpaceMetals, yieldPerTurn: 3, requiresSpaceport: true),
+                SpaceObjectKind.Planet => new TileResourceDeposit(ResourceKind.SpaceMetals, yieldPerTurn: 2, requiresSpaceport: true),
+                SpaceObjectKind.Nebula => new TileResourceDeposit(ResourceKind.Exotics, yieldPerTurn: 2, requiresSpaceport: true),
+                SpaceObjectKind.JumpGate => new TileResourceDeposit(ResourceKind.Exotics, yieldPerTurn: 3, requiresSpaceport: true),
+                _ => null,
+            };
+        }
+
+        return deposits;
     }
 }

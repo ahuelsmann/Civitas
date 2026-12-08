@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
@@ -17,15 +18,9 @@ internal enum LedgerTab
     Rankings = 6,
 }
 
-internal readonly record struct AncientEconomySnapshot(
-    int Food,
-    int FoodPerTurn,
-    int Materials,
-    int MaterialsPerTurn,
-    int Energy,
-    int EnergyPerTurn,
-    int Credits,
-    int CreditsPerTurn);
+internal readonly record struct EconomySnapshot(
+    ResourceYield Stockpile,
+    ResourceYield YieldPerTurn);
 
 internal readonly record struct LedgerEntry(string Category, string Item, string Location, string Status);
 
@@ -40,11 +35,6 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private static readonly TerrainKind[] AllTerrains = Enum.GetValues<TerrainKind>();
 
     private readonly CivitasModelLibrary _models = new();
-
-    private int _foodStockpile;
-    private int _materialsStockpile;
-    private int _energyStockpile;
-    private int _creditsStockpile;
 
     private MeshInstance3D? _planetGridLines;
     private MeshInstance3D? _starSystemGridLines;
@@ -92,31 +82,24 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         PlanetMap = earthDescriptor.GenerateMap(PlanetDimensions, includeSampleBorder: true);
         GalaxyMap = GalaxyGenerator.Generate(GalaxyDimensions, seed);
         PlanetBorderGrid = PlanetMap.Borders;
+        var initialStockpile = new ResourceStockpile(food: 24, materials: 18, energy: 10, credits: 40);
         Session = new PlanetTurnSession(
             PlanetDimensions,
             PlanetMap.ToTerrainArray(),
             PlanetBorderGrid,
-            PlanetMap.StartingSettlerCoord);
+            PlanetMap.StartingSettlerCoord,
+            resourceDeposits: PlanetMap.ToResourceDepositArray(),
+            initialStockpile: initialStockpile);
 
         // Survey a generous starting continent slice (radius 4 Explored, inner radius 2 Visible around Settler).
         Session.Fog.RevealRadius(PlanetMap.StartingSettlerCoord, 4);
         Session.Fog.DimVisibleToExplored();
         Session.Fog.RevealRadius(PlanetMap.StartingSettlerCoord, PlanetTurnSession.SettlerVisionRadius);
-
-        _foodStockpile = 24;
-        _materialsStockpile = 18;
-        _energyStockpile = 10;
-        _creditsStockpile = 40;
     }
 
     public void AdvanceTurn()
     {
-        AncientEconomySnapshot rates = ComputeAncientEconomy();
         Session.EndTurn();
-        _foodStockpile += rates.FoodPerTurn;
-        _materialsStockpile += rates.MaterialsPerTurn;
-        _energyStockpile += rates.EnergyPerTurn;
-        _creditsStockpile += rates.CreditsPerTurn;
     }
 
     public Node3D BuildPlanetLayer(HexCoord? selectedCoord = null, bool isSettlerSelected = false)
@@ -1053,26 +1036,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         _ => 1.0f,
     };
 
-    public AncientEconomySnapshot ComputeAncientEconomy()
-    {
-        int camps = Session.CountSettlements(SettlementStage.PioneerCamp);
-        int cities = Session.CountSettlements(SettlementStage.City);
-
-        int foodPerTurn = 2 + (camps * 3) + (cities * 6);
-        int materialsPerTurn = 1 + (camps * 2) + (cities * 5);
-        int energyPerTurn = 1 + camps + (cities * 3);
-        int creditsPerTurn = 3 + (camps * 2) + (cities * 7);
-
-        return new AncientEconomySnapshot(
-            _foodStockpile,
-            foodPerTurn,
-            _materialsStockpile,
-            materialsPerTurn,
-            _energyStockpile,
-            energyPerTurn,
-            _creditsStockpile,
-            creditsPerTurn);
-    }
+    public EconomySnapshot ComputeEconomy() =>
+        new(Session.Stockpile.ToYield(), Session.CalculateTurnYield());
 
     public bool CanUpgradeAnyCamp(HexCoord? selectedCoord)
     {
@@ -1233,23 +1198,94 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
     private List<LedgerEntry> BuildEconomyLedgerEntries()
     {
-        AncientEconomySnapshot eco = ComputeAncientEconomy();
+        EconomySnapshot eco = ComputeEconomy();
+        ResourceYield stock = eco.Stockpile;
+        ResourceYield yield = eco.YieldPerTurn;
+        ResourceYield tariffYield = Session.CalculateBorderTariffYield();
+
         var entries = new List<LedgerEntry>
         {
-            new("Resource", "Food", string.Create(CultureInfo.InvariantCulture, $"{eco.Food} Stockpile"), string.Create(CultureInfo.InvariantCulture, $"+{eco.FoodPerTurn} / Turn  |  Granary & Settlement sustenance")),
-            new("Resource", "Materials", string.Create(CultureInfo.InvariantCulture, $"{eco.Materials} Stockpile"), string.Create(CultureInfo.InvariantCulture, $"+{eco.MaterialsPerTurn} / Turn  |  Construction & frontier expansion")),
-            new("Resource", "Energy", string.Create(CultureInfo.InvariantCulture, $"{eco.Energy} Stockpile"), string.Create(CultureInfo.InvariantCulture, $"+{eco.EnergyPerTurn} / Turn  |  Civic hearth & nascent grid output")),
-            new("Resource", "Credits", string.Create(CultureInfo.InvariantCulture, $"{eco.Credits} Treasury"), string.Create(CultureInfo.InvariantCulture, $"+{eco.CreditsPerTurn} / Turn  |  Trade & scouting charter dividend")),
+            new("Planetary Resource", "Food", string.Create(CultureInfo.InvariantCulture, $"{stock.Food} Stockpile"), string.Create(CultureInfo.InvariantCulture, $"+{yield.Food} / Turn  |  Granary & settlement sustenance")),
+            new("Planetary Resource", "Materials", string.Create(CultureInfo.InvariantCulture, $"{stock.Materials} Stockpile"), string.Create(CultureInfo.InvariantCulture, $"+{yield.Materials} / Turn  |  Construction, borders & spaceports")),
+            new("Planetary Resource", "Energy", string.Create(CultureInfo.InvariantCulture, $"{stock.Energy} Stockpile"), string.Create(CultureInfo.InvariantCulture, $"+{yield.Energy} / Turn  |  Infrastructure, fleets & early spaceflight")),
+            new("Planetary Resource", "Credits", string.Create(CultureInfo.InvariantCulture, $"{stock.Credits} Treasury"), string.Create(CultureInfo.InvariantCulture, $"+{yield.Credits} / Turn  |  Settlement tax & crossing customs (+{tariffYield.Credits})")),
+            new("Space Resource", "Space Metals", string.Create(CultureInfo.InvariantCulture, $"{stock.SpaceMetals} Stockpile"), string.Create(CultureInfo.InvariantCulture, $"+{yield.SpaceMetals} / Turn  |  Asteroid belts & outer worlds (Spaceport)")),
+            new("Space Resource", "Fusion Fuel", string.Create(CultureInfo.InvariantCulture, $"{stock.FusionFuel} Stockpile"), string.Create(CultureInfo.InvariantCulture, $"+{yield.FusionFuel} / Turn  |  Lunar Helium-3 extraction (Spaceport)")),
+            new("Space Resource", "Exotics", string.Create(CultureInfo.InvariantCulture, $"{stock.Exotics} Stockpile"), string.Create(CultureInfo.InvariantCulture, $"+{yield.Exotics} / Turn  |  Deep-space nebulae & jump gates (Spaceport)")),
         };
 
         foreach ((int tileIndex, SettlementStage stage) in Session.Settlements)
         {
             int col = tileIndex % PlanetDimensions.Width;
             int row = tileIndex / PlanetDimensions.Width;
-            string yieldText = stage == SettlementStage.City
-                ? "+6 Food  |  +5 Materials  |  +3 Energy  |  +7 Credits"
-                : "+3 Food  |  +2 Materials  |  +1 Energy  |  +2 Credits";
+            HexCoord coord = HexCoord.FromOffset(col, row);
+            ResourceYield siteYield = Session.CalculateSettlementYield(coord);
+            string yieldText = string.Create(
+                CultureInfo.InvariantCulture,
+                $"+{siteYield.Food} Food  |  +{siteYield.Materials} Materials  |  +{siteYield.Energy} Energy  |  +{siteYield.Credits} Credits");
             entries.Add(new LedgerEntry("Settlement Yield", stage.ToString(), FormatOffset(col, row), yieldText));
+        }
+
+        for (int row = 0; row < PlanetDimensions.Height; row++)
+        {
+            for (int col = 0; col < PlanetDimensions.Width; col++)
+            {
+                if (Session.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
+                {
+                    continue;
+                }
+
+                TileBorderState borderState = PlanetBorderGrid.GetTile(col, row);
+                if (borderState.IsCrossing)
+                {
+                    int crossingCredits = borderState.CrossingRegime switch
+                    {
+                        BorderCrossingRegime.Customs => 3,
+                        BorderCrossingRegime.Open => 1,
+                        _ => 0,
+                    };
+                    string regime = borderState.CrossingRegime?.ToString() ?? "Standard";
+                    entries.Add(new LedgerEntry(
+                        "Border Tariff",
+                        string.Create(CultureInfo.InvariantCulture, $"Crossing ({regime})"),
+                        FormatOffset(col, row),
+                        string.Create(CultureInfo.InvariantCulture, $"+{crossingCredits} Credits / Turn")));
+                }
+
+                if (Session.GetResourceDeposit(col, row) is { } deposit)
+                {
+                    TerrainKind terrain = Session.GetTerrain(col, row);
+                    bool isWorked = IsWorkedByAnySettlement(HexCoord.FromOffset(col, row));
+                    string statusLabel = isWorked ? "Worked" : "Unworked";
+                    string spaceportNote = deposit.RequiresSpaceport || deposit.Kind.IsSpace() ? ", Requires Spaceport" : string.Empty;
+                    entries.Add(new LedgerEntry(
+                        "Planetary Deposit",
+                        deposit.Kind.GetDisplayName(),
+                        FormatOffset(col, row),
+                        string.Create(CultureInfo.InvariantCulture, $"+{deposit.YieldPerTurn} / Turn on {terrain} ({statusLabel}{spaceportNote})")));
+                }
+            }
+        }
+
+        for (int row = 0; row < StarSystemDimensions.Height; row++)
+        {
+            for (int col = 0; col < StarSystemDimensions.Width; col++)
+            {
+                if (StarSystemMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
+                {
+                    continue;
+                }
+
+                if (StarSystemMap.GetResourceDeposit(col, row) is { } deposit)
+                {
+                    SpaceObjectKind spaceObject = StarSystemMap.GetObject(col, row);
+                    entries.Add(new LedgerEntry(
+                        "Space Deposit",
+                        deposit.Kind.GetDisplayName(),
+                        string.Create(CultureInfo.InvariantCulture, $"Sol {FormatOffset(col, row)}"),
+                        string.Create(CultureInfo.InvariantCulture, $"+{deposit.YieldPerTurn} / Turn on {spaceObject} (Spaceport Required)")));
+                }
+            }
         }
 
         Span<int> terrainCounts = stackalloc int[AllTerrains.Length];
@@ -1446,7 +1482,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         int revealed = visible + explored;
         int camps = Session.CountSettlements(SettlementStage.PioneerCamp);
         int cities = Session.CountSettlements(SettlementStage.City);
-        AncientEconomySnapshot eco = ComputeAncientEconomy();
+        EconomySnapshot eco = ComputeEconomy();
+        ResourceYield yield = eco.YieldPerTurn;
         int starVisible = StarSystemMap.Fog.CountStates(VisibilityState.Visible);
         int galaxyVisible = GalaxyMap.Fog.CountStates(VisibilityState.Visible);
 
@@ -1454,7 +1491,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         [
             new("Territorial", "Planetary Footprint", string.Create(CultureInfo.InvariantCulture, $"{revealed}/{PlanetDimensions.TotalTiles} Hexes"), string.Create(CultureInfo.InvariantCulture, $"{visible} Active Vision  |  {PlanetBorderGrid.CountBorderTiles()} Border Tiles")),
             new("Civic", "Settlements Founded", string.Create(CultureInfo.InvariantCulture, $"{camps + cities} Total"), string.Create(CultureInfo.InvariantCulture, $"{camps} Pioneer Camp(s)  |  {cities} Ancient City(s)")),
-            new("Economic", "Ancient Net Output", string.Create(CultureInfo.InvariantCulture, $"+{eco.FoodPerTurn + eco.MaterialsPerTurn + eco.EnergyPerTurn + eco.CreditsPerTurn} / Turn"), string.Create(CultureInfo.InvariantCulture, $"Food +{eco.FoodPerTurn}  |  Mat +{eco.MaterialsPerTurn}  |  Eng +{eco.EnergyPerTurn}  |  Cr +{eco.CreditsPerTurn}")),
+            new("Economic", "Planetary Net Output", string.Create(CultureInfo.InvariantCulture, $"+{yield.TotalPlanetary} / Turn"), string.Create(CultureInfo.InvariantCulture, $"Food +{yield.Food}  |  Mat +{yield.Materials}  |  Eng +{yield.Energy}  |  Cr +{yield.Credits}")),
             new("Exploration", "Multi-Scale Reach", "3 Scales", string.Create(CultureInfo.InvariantCulture, $"Earth {revealed}  |  Star System {starVisible}  |  Galaxy {galaxyVisible}")),
             new("Scientific", "Research Discipline", "Rank #1 (Solo)", "Multi-state discipline comparison populates as AI polities enter."),
             new("Intelligence", "Signals & Dossiers", "Standby", "Secret Service & logbook comparison queued for upcoming slices."),
@@ -1961,6 +1998,25 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             bestCoord = candidate;
             matchedTile = true;
         }
+    }
+
+    private bool IsWorkedByAnySettlement(HexCoord coord)
+    {
+        if (Session.GetSettlementStage(coord) != SettlementStage.None)
+        {
+            return true;
+        }
+
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (PlanetDimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor) &&
+                Session.GetSettlementStage(neighbor) != SettlementStage.None)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string FormatOffset(int col, int row) =>

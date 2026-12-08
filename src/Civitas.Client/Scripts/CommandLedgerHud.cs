@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
@@ -25,7 +26,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private static readonly (LedgerTab Tab, string ShortLabel, string CompactLabel, string FullTitle)[] LedgerTabDefinitions =
     [
         (LedgerTab.Overview, "F1 Overview", "F1", "F1 — OVERVIEW LEDGER (WORLD, UNITS, SETTLEMENTS & BORDERS)"),
-        (LedgerTab.Economy, "F2 Economy", "F2", "F2 — ECONOMY LEDGER (ANCIENT RESOURCES, YIELDS & BIOMES)"),
+        (LedgerTab.Economy, "F2 Economy", "F2", "F2 — ECONOMY LEDGER (PLANETARY & SPACE RESOURCES, YIELDS & DEPOSITS)"),
         (LedgerTab.Sites, "F3 Sites", "F3", "F3 — SITES LEDGER (UNITS, SETTLEMENTS & CELESTIAL NODES)"),
         (LedgerTab.Borders, "F4 Borders", "F4", "F4 — BORDERS LEDGER (TILE-OWNED FRONTIERS & CROSSINGS)"),
         (LedgerTab.Diplomacy, "F5 Diplomacy", "F5", "F5 — DIPLOMACY LEDGER (POLITIES, REGIMES & PACTS)"),
@@ -114,7 +115,7 @@ public partial class CommandLedgerHud : CanvasLayer
         SettlerUnit Settler,
         int Camps,
         int Cities,
-        AncientEconomySnapshot Economy,
+        EconomySnapshot Economy,
         bool GridVisible,
         bool CanUpgradeCamp,
         HexCoord? SelectedCoord,
@@ -172,7 +173,7 @@ public partial class CommandLedgerHud : CanvasLayer
         CameraViewMode viewMode,
         PlanetTurnSession session,
         BorderGrid borderGrid,
-        AncientEconomySnapshot economy,
+        EconomySnapshot economy,
         bool isGridVisible,
         bool canUpgradeCamp,
         HexCoord? selectedCoord,
@@ -321,23 +322,26 @@ public partial class CommandLedgerHud : CanvasLayer
         _hasRenderedSnapshot = false;
     }
 
-    private void UpdateTopBar(WorldSeed activeSeed, MapScale scale, int turnNumber, AncientEconomySnapshot eco)
+    private void UpdateTopBar(WorldSeed activeSeed, MapScale scale, int turnNumber, EconomySnapshot eco)
     {
-        _foodValueLabel.Text = eco.Food.ToString(CultureInfo.InvariantCulture);
-        _foodRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{eco.FoodPerTurn}");
-        _foodBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Food: {eco.Food} (+{eco.FoodPerTurn} / turn)");
+        ResourceYield stock = eco.Stockpile;
+        ResourceYield yield = eco.YieldPerTurn;
 
-        _materialsValueLabel.Text = eco.Materials.ToString(CultureInfo.InvariantCulture);
-        _materialsRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{eco.MaterialsPerTurn}");
-        _materialsBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Materials: {eco.Materials} (+{eco.MaterialsPerTurn} / turn)");
+        _foodValueLabel.Text = stock.Food.ToString(CultureInfo.InvariantCulture);
+        _foodRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{yield.Food}");
+        _foodBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Food: {stock.Food} (+{yield.Food} / turn)");
 
-        _energyValueLabel.Text = eco.Energy.ToString(CultureInfo.InvariantCulture);
-        _energyRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{eco.EnergyPerTurn}");
-        _energyBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Energy: {eco.Energy} (+{eco.EnergyPerTurn} / turn)");
+        _materialsValueLabel.Text = stock.Materials.ToString(CultureInfo.InvariantCulture);
+        _materialsRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{yield.Materials}");
+        _materialsBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Materials: {stock.Materials} (+{yield.Materials} / turn)");
 
-        _creditsValueLabel.Text = eco.Credits.ToString(CultureInfo.InvariantCulture);
-        _creditsRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{eco.CreditsPerTurn}");
-        _creditsBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Credits: {eco.Credits} (+{eco.CreditsPerTurn} / turn)");
+        _energyValueLabel.Text = stock.Energy.ToString(CultureInfo.InvariantCulture);
+        _energyRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{yield.Energy}");
+        _energyBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Energy: {stock.Energy} (+{yield.Energy} / turn)");
+
+        _creditsValueLabel.Text = stock.Credits.ToString(CultureInfo.InvariantCulture);
+        _creditsRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{yield.Credits}");
+        _creditsBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Credits: {stock.Credits} (+{yield.Credits} / turn)");
 
         _turnLabel.Text = string.Create(CultureInfo.InvariantCulture, $"Turn {turnNumber}");
         string seedText = activeSeed.ToString();
@@ -424,23 +428,26 @@ public partial class CommandLedgerHud : CanvasLayer
             : "Impassable";
         TileBorderState borderState = borderGrid.GetTile(col, row);
         SettlementStage stage = session.GetSettlementStage(targetCoord);
+        string depositSuffix = session.GetResourceDeposit(col, row) is { } deposit
+            ? string.Create(CultureInfo.InvariantCulture, $" · +{deposit.YieldPerTurn} {deposit.Kind.GetDisplayName()}")
+            : string.Empty;
 
         if (session.Settler.IsAlive && targetCoord == session.Settler.Position)
         {
             _contextTitleLabel.Text = isSettlerSelected ? "Settler Wagon (Selected)" : "Settler Wagon";
             _contextDetailLabel.Text = isSettlerSelected
-                ? string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText} · Hold RMB Drag Move Arrow · Settle [B]")
-                : string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText} · LMB Select Unit · Settle [B]");
+                ? string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · Hold RMB Drag Move Arrow · Settle [B]")
+                : string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · LMB Select Unit · Settle [B]");
         }
         else if (stage == SettlementStage.City)
         {
             _contextTitleLabel.Text = "Ancient City";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText} · Vision Radius 3");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · Vision Radius 3");
         }
         else if (stage == SettlementStage.PioneerCamp)
         {
             _contextTitleLabel.Text = "Pioneer Camp";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText} · Vision Radius 2 · Upgrade [U]");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · Vision Radius 2 · Upgrade [U]");
         }
         else if (borderState.IsCrossing)
         {
@@ -452,7 +459,7 @@ public partial class CommandLedgerHud : CanvasLayer
         {
             string borderSuffix = borderState.IsBorderTile ? string.Create(CultureInfo.InvariantCulture, $" · {borderState.Kind}") : string.Empty;
             _contextTitleLabel.Text = terrain.ToString();
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{passText}{borderSuffix}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{passText}{depositSuffix}{borderSuffix}");
         }
     }
 

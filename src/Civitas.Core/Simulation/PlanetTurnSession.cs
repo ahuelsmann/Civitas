@@ -1,11 +1,12 @@
 using System.Collections.ObjectModel;
+using Civitas.Core.Economy;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Simulation;
 
 /// <summary>
 /// Minimal, deterministic planetary turn simulation managing terrain, fog of war, borders,
-/// the active Settler unit, and the Settler -&gt; Pioneer Camp -&gt; City founding loop.
+/// strategic resource stockpiles and yields, the active Settler unit, and the Settler -&gt; Pioneer Camp -&gt; City founding loop.
 /// </summary>
 public sealed class PlanetTurnSession
 {
@@ -25,6 +26,7 @@ public sealed class PlanetTurnSession
     public const int CityVisionRadius = 3;
 
     private readonly TerrainKind[] _terrain;
+    private readonly TileResourceDeposit?[] _resourceDeposits;
     private readonly Dictionary<int, SettlementStage> _settlements = [];
     private readonly ReadOnlyDictionary<int, SettlementStage> _readOnlySettlements;
 
@@ -36,7 +38,9 @@ public sealed class PlanetTurnSession
         TerrainKind[] terrain,
         BorderGrid borderGrid,
         HexCoord settlerStart,
-        int settlerMaxMovementPoints = SettlerUnit.DefaultMaxMovementPoints)
+        int settlerMaxMovementPoints = SettlerUnit.DefaultMaxMovementPoints,
+        TileResourceDeposit?[]? resourceDeposits = null,
+        ResourceStockpile? initialStockpile = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -71,6 +75,33 @@ public sealed class PlanetTurnSession
             _terrain[i] = terrain[i];
         }
 
+        _resourceDeposits = new TileResourceDeposit?[dimensions.TotalTiles];
+        if (resourceDeposits is not null)
+        {
+            if (resourceDeposits.Length != dimensions.TotalTiles)
+            {
+                throw new ArgumentException(
+                    $"Expected {dimensions.TotalTiles} resource deposit slots for {dimensions.Width}x{dimensions.Height} map, got {resourceDeposits.Length}.",
+                    nameof(resourceDeposits));
+            }
+
+            for (int i = 0; i < resourceDeposits.Length; i++)
+            {
+                if (resourceDeposits[i] is { } deposit)
+                {
+                    if (deposit.YieldPerTurn < 1)
+                    {
+                        throw new ArgumentOutOfRangeException(
+                            nameof(resourceDeposits),
+                            deposit,
+                            $"Resource deposit at index {i} must have a positive YieldPerTurn.");
+                    }
+
+                    _resourceDeposits[i] = deposit;
+                }
+            }
+        }
+
         int startIndex = dimensions.ResolveAxialIndex(settlerStart, out HexCoord canonicalStart);
         if (!_terrain[startIndex].IsPassableByLandUnit())
         {
@@ -82,6 +113,7 @@ public sealed class PlanetTurnSession
         Dimensions = dimensions;
         BorderGrid = borderGrid;
         Fog = new FogGrid(dimensions);
+        Stockpile = initialStockpile is null ? new ResourceStockpile() : initialStockpile.Clone();
         _readOnlySettlements = new ReadOnlyDictionary<int, SettlementStage>(_settlements);
         TurnNumber = 1;
         Settler = new SettlerUnit(canonicalStart, settlerMaxMovementPoints, settlerMaxMovementPoints, IsAlive: true);
@@ -110,6 +142,16 @@ public sealed class PlanetTurnSession
     public BorderGrid BorderGrid { get; }
 
     /// <summary>
+    /// Gets the live planetary <see cref="ResourceStockpile"/> updated each turn.
+    /// </summary>
+    public ResourceStockpile Stockpile { get; }
+
+    /// <summary>
+    /// Gets or sets whether this planet has an operational spaceport unlocking spaceport-gated deposits.
+    /// </summary>
+    public bool HasSpaceport { get; set; }
+
+    /// <summary>
     /// Gets the current Settler unit state.
     /// </summary>
     public SettlerUnit Settler { get; private set; }
@@ -135,6 +177,142 @@ public sealed class PlanetTurnSession
     /// </summary>
     public TerrainKind GetTerrain(HexCoord coord) =>
         _terrain[Dimensions.ResolveAxialIndex(coord, out _)];
+
+    /// <summary>
+    /// Gets the <see cref="TileResourceDeposit"/> at canonical offset coordinates <c>(col, row)</c>, or <see langword="null"/> if absent.
+    /// </summary>
+    public TileResourceDeposit? GetResourceDeposit(int col, int row) =>
+        _resourceDeposits[Dimensions.ResolveOffsetIndex(col, row)];
+
+    /// <summary>
+    /// Gets the <see cref="TileResourceDeposit"/> at axial coordinate <paramref name="coord"/>, or <see langword="null"/> if absent.
+    /// </summary>
+    public TileResourceDeposit? GetResourceDeposit(HexCoord coord) =>
+        _resourceDeposits[Dimensions.ResolveAxialIndex(coord, out _)];
+
+    /// <summary>
+    /// Returns the base per-turn <see cref="ResourceYield"/> produced by a settlement of <paramref name="stage"/>.
+    /// </summary>
+    public static ResourceYield CalculateSettlementBaseYield(SettlementStage stage) =>
+        stage switch
+        {
+            SettlementStage.None => ResourceYield.Zero,
+            SettlementStage.PioneerCamp => new ResourceYield(food: 2, materials: 1, energy: 0, credits: 1),
+            SettlementStage.City => new ResourceYield(food: 4, materials: 2, energy: 2, credits: 4),
+            _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, "SettlementStage must be a defined enum value."),
+        };
+
+    /// <summary>
+    /// Returns the base terrain per-turn <see cref="ResourceYield"/> when <paramref name="terrain"/> is worked by a settlement.
+    /// </summary>
+    public static ResourceYield GetTerrainBaseYield(TerrainKind terrain) =>
+        terrain switch
+        {
+            TerrainKind.Grassland => new ResourceYield(food: 1),
+            TerrainKind.Forest => new ResourceYield(materials: 1),
+            TerrainKind.Hills => new ResourceYield(materials: 1),
+            TerrainKind.Coast => new ResourceYield(food: 1),
+            TerrainKind.Ocean or TerrainKind.Mountain => ResourceYield.Zero,
+            _ => throw new ArgumentOutOfRangeException(nameof(terrain), terrain, "TerrainKind must be a defined enum value."),
+        };
+
+    /// <summary>
+    /// Calculates the per-turn <see cref="ResourceYield"/> of working the tile at <paramref name="coord"/>
+    /// (terrain yield plus any active <see cref="TileResourceDeposit"/>).
+    /// </summary>
+    public ResourceYield CalculateTileYield(HexCoord coord) =>
+        CalculateTileIndexYield(Dimensions.ResolveAxialIndex(coord, out _));
+
+    /// <summary>
+    /// Calculates the per-turn <see cref="ResourceYield"/> collected from active <see cref="BorderTileKind.BorderCrossing"/>
+    /// tariffs (<see cref="BorderCrossingRegime.Customs"/> +3 Credits, <see cref="BorderCrossingRegime.Open"/> +1 Credit).
+    /// </summary>
+    public ResourceYield CalculateBorderTariffYield()
+    {
+        int credits = 0;
+        foreach (TileBorderState tile in BorderGrid.Tiles)
+        {
+            if (!tile.IsCrossing)
+            {
+                continue;
+            }
+
+            credits = checked(credits + (tile.CrossingRegime switch
+            {
+                BorderCrossingRegime.Customs => 3,
+                BorderCrossingRegime.Open => 1,
+                _ => 0,
+            }));
+        }
+
+        return new ResourceYield(credits: credits);
+    }
+
+    /// <summary>
+    /// Calculates the individual per-turn <see cref="ResourceYield"/> of the settlement at <paramref name="coord"/>
+    /// (base output plus its own tile and adjacent worked tiles), or <see cref="ResourceYield.Zero"/> if unsettled.
+    /// </summary>
+    public ResourceYield CalculateSettlementYield(HexCoord coord)
+    {
+        if (!Dimensions.TryResolveAxialIndex(coord, out int centerIndex, out _))
+        {
+            return ResourceYield.Zero;
+        }
+
+        SettlementStage stage = _settlements.GetValueOrDefault(centerIndex, SettlementStage.None);
+        if (stage == SettlementStage.None)
+        {
+            return ResourceYield.Zero;
+        }
+
+        ResourceYield total = CalculateSettlementBaseYield(stage);
+        return AddSettlementWorkedTiles(centerIndex, [], total);
+    }
+
+    /// <summary>
+    /// Calculates the net per-turn <see cref="ResourceYield"/> across all active settlements
+    /// (deduplicating overlapping worked tiles) plus open/customs border crossing credit tariffs.
+    /// </summary>
+    public ResourceYield CalculateTurnYield()
+    {
+        ResourceYield total = CalculateBorderTariffYield();
+        if (_settlements.Count == 0)
+        {
+            return total;
+        }
+
+        var workedIndices = new HashSet<int>();
+        foreach ((int tileIndex, SettlementStage stage) in _settlements)
+        {
+            total = total.Add(CalculateSettlementBaseYield(stage));
+            total = AddSettlementWorkedTiles(tileIndex, workedIndices, total);
+        }
+
+        return total;
+    }
+
+    private ResourceYield AddSettlementWorkedTiles(int centerIndex, HashSet<int> workedIndices, ResourceYield total)
+    {
+        if (workedIndices.Add(centerIndex))
+        {
+            total = total.Add(CalculateTileIndexYield(centerIndex));
+        }
+
+        HexCoord center = HexCoord.FromOffset(
+            centerIndex % Dimensions.Width,
+            centerIndex / Dimensions.Width);
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (Dimensions.TryResolveNeighbor(center, dir, out HexCoord neighbor) &&
+                Dimensions.TryResolveAxialIndex(neighbor, out int neighborIndex, out _) &&
+                workedIndices.Add(neighborIndex))
+            {
+                total = total.Add(CalculateTileIndexYield(neighborIndex));
+            }
+        }
+
+        return total;
+    }
 
     /// <summary>
     /// Gets the <see cref="SettlementStage"/> at <paramref name="coord"/>, or <see cref="SettlementStage.None"/> if unsettled.
@@ -366,18 +544,35 @@ public sealed class PlanetTurnSession
     }
 
     /// <summary>
-    /// Advances the turn counter, restores movement points for a living Settler,
-    /// and maintains active settlement and unit vision in the Fog grid.
+    /// Advances the turn counter, applies <see cref="CalculateTurnYield"/> to <see cref="Stockpile"/>,
+    /// restores movement points for a living Settler, and maintains active settlement and unit vision in the Fog grid.
     /// </summary>
     public void EndTurn()
     {
-        TurnNumber = checked(TurnNumber + 1);
+        int nextTurn = checked(TurnNumber + 1);
+        Stockpile.AddYields(CalculateTurnYield());
+        TurnNumber = nextTurn;
         if (Settler.IsAlive)
         {
             Settler = Settler with { MovementPoints = Settler.MaxMovementPoints };
         }
 
         RefreshActiveVision();
+    }
+
+    private ResourceYield CalculateTileIndexYield(int tileIndex)
+    {
+        ResourceYield yield = GetTerrainBaseYield(_terrain[tileIndex]);
+        if (_resourceDeposits[tileIndex] is { } deposit)
+        {
+            bool needsSpaceport = deposit.RequiresSpaceport || deposit.Kind.IsSpace();
+            if (!needsSpaceport || HasSpaceport)
+            {
+                yield = yield.Add(deposit.ToYield());
+            }
+        }
+
+        return yield;
     }
 
     private bool TryValidateMove(

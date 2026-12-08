@@ -1,3 +1,4 @@
+using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 
@@ -5,18 +6,20 @@ namespace Civitas.Core.Generation;
 
 /// <summary>
 /// Procedural Star System hex map with Turn-1 Fog of War revealing only Sun, Earth, and Moon,
-/// plus lazy <see cref="PlanetDescriptor"/> entries for on-demand planetary generation.
+/// space resource deposits, plus lazy <see cref="PlanetDescriptor"/> entries for on-demand planetary generation.
 /// </summary>
 [CLSCompliant(false)]
 public sealed class StarSystemMap
 {
     private readonly SpaceObjectKind[] _objects;
+    private readonly TileResourceDeposit?[] _deposits;
     private readonly PlanetDescriptor[] _planets;
 
     internal StarSystemMap(
         HexMapDimensions dimensions,
         WorldSeed seed,
         SpaceObjectKind[] objects,
+        TileResourceDeposit?[] deposits,
         FogGrid fog,
         HexCoord sunCoord,
         HexCoord earthCoord,
@@ -26,6 +29,7 @@ public sealed class StarSystemMap
         Dimensions = dimensions;
         Seed = seed;
         _objects = objects;
+        _deposits = deposits;
         Fog = fog;
         SunCoord = sunCoord;
         EarthCoord = earthCoord;
@@ -74,6 +78,11 @@ public sealed class StarSystemMap
     public IReadOnlyList<PlanetDescriptor> Planets => _planets;
 
     /// <summary>
+    /// Gets a read-only span over all <see cref="TileResourceDeposit"/> slots in row-major odd-r offset order.
+    /// </summary>
+    public ReadOnlySpan<TileResourceDeposit?> ResourceDeposits => _deposits;
+
+    /// <summary>
     /// Gets the <see cref="SpaceObjectKind"/> at canonical offset coordinates <c>(col, row)</c>.
     /// </summary>
     public SpaceObjectKind GetObject(int col, int row) =>
@@ -86,9 +95,48 @@ public sealed class StarSystemMap
         _objects[Dimensions.ResolveAxialIndex(coord, out _)];
 
     /// <summary>
+    /// Gets the <see cref="TileResourceDeposit"/> at canonical offset coordinates <c>(col, row)</c>, or <see langword="null"/> if absent.
+    /// </summary>
+    public TileResourceDeposit? GetResourceDeposit(int col, int row) =>
+        _deposits[Dimensions.ResolveOffsetIndex(col, row)];
+
+    /// <summary>
+    /// Gets the <see cref="TileResourceDeposit"/> at axial coordinate <paramref name="coord"/>, or <see langword="null"/> if absent.
+    /// </summary>
+    public TileResourceDeposit? GetResourceDeposit(HexCoord coord) =>
+        _deposits[Dimensions.ResolveAxialIndex(coord, out _)];
+
+    /// <summary>
     /// Returns a fresh defensive copy of the row-major <see cref="SpaceObjectKind"/> buffer.
     /// </summary>
     public SpaceObjectKind[] ToObjectArray() => [.. _objects];
+
+    /// <summary>
+    /// Returns a fresh defensive copy of the row-major <see cref="TileResourceDeposit"/> buffer.
+    /// </summary>
+    public TileResourceDeposit?[] ToResourceDepositArray() => [.. _deposits];
+
+    /// <summary>
+    /// Counts star system tiles containing a <see cref="TileResourceDeposit"/> of <paramref name="kind"/>.
+    /// </summary>
+    public int CountResourceDeposits(ResourceKind kind)
+    {
+        if (!Enum.IsDefined(kind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "ResourceKind must be a defined enum value.");
+        }
+
+        int count = 0;
+        foreach (TileResourceDeposit? deposit in _deposits)
+        {
+            if (deposit.HasValue && deposit.Value.Kind == kind)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
 
     /// <summary>
     /// Finds the <see cref="PlanetDescriptor"/> at <paramref name="systemCoord"/>, if any.

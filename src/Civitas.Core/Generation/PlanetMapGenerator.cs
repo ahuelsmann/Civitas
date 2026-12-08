@@ -1,3 +1,4 @@
+using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 
@@ -37,6 +38,7 @@ public static class PlanetMapGenerator
         WorldSeed ridgeSeed = seed.Derive(0xB2C3_D4E5_F601_0202UL);
         WorldSeed moistureSeed = seed.Derive(0xC3D4_E5F6_0102_0303UL);
         WorldSeed placementSeed = seed.Derive(0xD4E5_F601_0203_0404UL);
+        WorldSeed depositSeed = seed.Derive(0xE5F6_0102_0304_0505UL);
 
         int total = dimensions.TotalTiles;
         var elevation = new long[total];
@@ -115,6 +117,12 @@ public static class PlanetMapGenerator
         HexCoord? sampleCrossingCoord = includeSampleBorder
             ? PopulateSampleBorderLine(dimensions, terrain, borderGrid, startingSettlerCoord)
             : null;
+        TileResourceDeposit?[] deposits = PopulateResourceDeposits(
+            dimensions,
+            terrain,
+            borderGrid,
+            startingSettlerCoord,
+            depositSeed);
 
         return new PlanetMap(
             dimensions,
@@ -122,6 +130,7 @@ public static class PlanetMapGenerator
             seed,
             terrain,
             borderGrid,
+            deposits,
             startingSettlerCoord,
             sampleCrossingCoord);
     }
@@ -603,5 +612,76 @@ public static class PlanetMapGenerator
         }
 
         return kinds.Count;
+    }
+
+    private static TileResourceDeposit?[] PopulateResourceDeposits(
+        HexMapDimensions dimensions,
+        TerrainKind[] terrain,
+        BorderGrid borderGrid,
+        HexCoord startingSettlerCoord,
+        WorldSeed depositSeed)
+    {
+        var deposits = new TileResourceDeposit?[dimensions.TotalTiles];
+        ReadOnlySpan<TileBorderState> borderTiles = borderGrid.Tiles;
+
+        for (int i = 0; i < terrain.Length; i++)
+        {
+            if (borderTiles[i].IsBorderTile)
+            {
+                continue;
+            }
+
+            int roll = (int)(((depositSeed.NextUInt64((ulong)i + 3000UL) >> 32) * 1000UL) >> 32);
+            deposits[i] = terrain[i] switch
+            {
+                TerrainKind.Grassland when roll < 240 => new TileResourceDeposit(ResourceKind.Food, roll < 60 ? 3 : 2),
+                TerrainKind.Forest when roll < 280 => new TileResourceDeposit(ResourceKind.Materials, roll < 70 ? 3 : 2),
+                TerrainKind.Hills when roll < 200 => new TileResourceDeposit(ResourceKind.Materials, 2),
+                TerrainKind.Hills when roll < 360 => new TileResourceDeposit(ResourceKind.Energy, 2),
+                TerrainKind.Coast when roll < 220 => new TileResourceDeposit(ResourceKind.Energy, 2),
+                _ => null,
+            };
+        }
+
+        EnsureStartingAreaDeposit(dimensions, terrain, borderTiles, deposits, startingSettlerCoord);
+        return deposits;
+    }
+
+    private static void EnsureStartingAreaDeposit(
+        HexMapDimensions dimensions,
+        TerrainKind[] terrain,
+        ReadOnlySpan<TileBorderState> borderTiles,
+        TileResourceDeposit?[] deposits,
+        HexCoord startingSettlerCoord)
+    {
+        int startIndex = dimensions.ResolveAxialIndex(startingSettlerCoord, out _);
+        if (deposits[startIndex].HasValue)
+        {
+            return;
+        }
+
+        int fallbackGrasslandIndex = startIndex;
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (!dimensions.TryResolveNeighbor(startingSettlerCoord, dir, out HexCoord neighbor))
+            {
+                continue;
+            }
+
+            int neighborIndex = dimensions.ResolveAxialIndex(neighbor, out _);
+            if (deposits[neighborIndex].HasValue)
+            {
+                return;
+            }
+
+            if (fallbackGrasslandIndex == startIndex &&
+                !borderTiles[neighborIndex].IsBorderTile &&
+                terrain[neighborIndex] == TerrainKind.Grassland)
+            {
+                fallbackGrasslandIndex = neighborIndex;
+            }
+        }
+
+        deposits[fallbackGrasslandIndex] = new TileResourceDeposit(ResourceKind.Food, 2);
     }
 }
