@@ -22,6 +22,7 @@ internal readonly record struct HudCallbacks(
     Action ToggleGrid,
     Action ToggleViewMode,
     Action Toggle2DSkin,
+    Action ToggleVisualSkin,
     Action EndTurn,
     Action<LedgerTab> OpenOrSwitchLedger,
     Action CloseLedger,
@@ -116,6 +117,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private Button _gridToggleButton = null!;
     private Button _viewModeToggleButton = null!;
     private Button _skin2DToggleButton = null!;
+    private Button _skinToggleButton = null!;
     private Button _endTurnButton = null!;
     private readonly Dictionary<LedgerTab, Button> _dockTabButtons = [];
 
@@ -161,6 +163,7 @@ public partial class CommandLedgerHud : CanvasLayer
         EconomySnapshot Economy,
         int UnlockedProgressionCount,
         bool GridVisible,
+        VisualSkin3DId VisualSkin,
         bool CanUpgradeCamp,
         HexCoord? SelectedCoord,
         bool IsSettlerSelected,
@@ -186,6 +189,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private bool? _renderedGridVisible;
     private CameraViewMode? _renderedViewMode;
     private VisualSkin2DId? _renderedSkin2D;
+    private VisualSkin3DId? _renderedVisualSkin;
     private int _renderedMaxMp = -1;
     private int _renderedCurrentMp = -1;
     private int _renderedMaxAp = -1;
@@ -235,7 +239,7 @@ public partial class CommandLedgerHud : CanvasLayer
         BuildLedgerOverlay(_hudRoot);
 
         SyncScaleButtons(MapScale.Planet);
-        SyncCameraToggleButtons(isGridVisible: true, CameraViewMode.Isometric25D, VisualSkin2DId.IllustratedFigures);
+        SyncCameraToggleButtons(isGridVisible: true, CameraViewMode.Isometric25D, VisualSkin2DId.IllustratedFigures, VisualSkin3DId.OrganicAtlas);
         SyncLedgerTabButtons(isOpen: false, _activeLedgerTab);
         OnHudViewportResized();
     }
@@ -248,6 +252,7 @@ public partial class CommandLedgerHud : CanvasLayer
         BorderGrid borderGrid,
         EconomySnapshot economy,
         bool isGridVisible,
+        VisualSkin3DId visualSkin,
         bool canUpgradeCamp,
         HexCoord? selectedCoord,
         bool isSettlerSelected,
@@ -280,6 +285,7 @@ public partial class CommandLedgerHud : CanvasLayer
             economy,
             session.Progression.UnlockedCount,
             isGridVisible,
+            visualSkin,
             canUpgradeCamp,
             selectedCoord,
             isSettlerSelected,
@@ -311,7 +317,7 @@ public partial class CommandLedgerHud : CanvasLayer
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
         UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage);
-        SyncCameraToggleButtons(isGridVisible, viewMode, skin2D);
+        SyncCameraToggleButtons(isGridVisible, viewMode, skin2D, visualSkin);
     }
 
     private static PlanetaryUnitState? ResolveDisplayUnit(
@@ -916,7 +922,7 @@ public partial class CommandLedgerHud : CanvasLayer
         }
     }
 
-    private void SyncCameraToggleButtons(bool isGridVisible, CameraViewMode viewMode, VisualSkin2DId skin2D)
+    private void SyncCameraToggleButtons(bool isGridVisible, CameraViewMode viewMode, VisualSkin2DId skin2D, VisualSkin3DId visualSkin)
     {
         if (_renderedGridVisible != isGridVisible)
         {
@@ -938,6 +944,14 @@ public partial class CommandLedgerHud : CanvasLayer
             bool isIllustrated = skin2D == VisualSkin2DId.IllustratedFigures;
             HudKeycapFactory.SetButtonLabel(_skin2DToggleButton, isIllustrated ? "2D: Figures" : "2D: Badges");
             CivitasUiTheme.ApplyPillButtonTheme(_skin2DToggleButton, isActive: isIllustrated, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
+        }
+
+        if (_renderedVisualSkin != visualSkin)
+        {
+            _renderedVisualSkin = visualSkin;
+            VisualSkin3DProfile profile = CivitasVisualSkinCatalog.GetProfile(visualSkin);
+            HudKeycapFactory.SetButtonLabel(_skinToggleButton, profile.ShortButtonLabel);
+            CivitasUiTheme.ApplyPillButtonTheme(_skinToggleButton, isActive: visualSkin == VisualSkin3DId.OrganicAtlas, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
         }
     }
 
@@ -1861,11 +1875,26 @@ public partial class CommandLedgerHud : CanvasLayer
             tooltipText: "Switch 2D map icons between Illustrated Figures and 3b Symbolic Badges [H]");
         _skin2DToggleButton.Pressed += () => _callbacks?.Toggle2DSkin();
 
+        _skinToggleButton = HudKeycapFactory.CreateKeycapButton(
+            "Skin: Organic",
+            "T",
+            KeycapAccent.Cyan,
+            isActive: true,
+            placement: KeycapPlacement.Trailing,
+            padH: 10,
+            padV: 5,
+            fontSize: 13,
+            name: "VisualSkinToggleButton",
+            tooltipText: "Switch 3D Visual Skin: Organic Atlas (1a/1b) <-> Tactile Diorama [T]");
+        _skinToggleButton.Pressed += () => _callbacks?.ToggleVisualSkin();
+
         cameraControls.AddChild(_gridToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
         cameraControls.AddChild(_viewModeToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
         cameraControls.AddChild(_skin2DToggleButton);
+        cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+        cameraControls.AddChild(_skinToggleButton);
         cameraPanel.AddChild(cameraControls);
         cameraRow.AddChild(cameraPanel);
 

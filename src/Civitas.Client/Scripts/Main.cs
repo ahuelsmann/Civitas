@@ -20,6 +20,8 @@ public partial class Main : Node3D
     private CommandLedgerHud _hud = null!;
     private SpaceOperationsHud _spaceHud = null!;
     private Godot.Environment _worldEnvironment = null!;
+    private DirectionalLight3D _sunLight = null!;
+    private DirectionalLight3D _fillLight = null!;
 
     private Node3D _planetLayer = null!;
     private Node3D _starSystemLayer = null!;
@@ -31,6 +33,7 @@ public partial class Main : Node3D
     private WorldSeed _activeSeed = WorldSeed.Default;
     private bool _isGridVisible;
     private bool _isSymbolic2DMode;
+    private VisualSkin3DId _activeVisualSkin = VisualSkin3DId.OrganicAtlas;
     private HexCoord? _selectedCoord;
     private bool _isSettlerSelected;
     private int? _selectedPlanetUnitId;
@@ -53,6 +56,7 @@ public partial class Main : Node3D
         SetupLightingAndEnvironment();
 
         _sceneBuilder = new WorldMapSceneBuilder(_activeSeed);
+        _sceneBuilder.SetVisualSkin(_activeVisualSkin);
         BuildAndAttachWorldLayers();
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
 
@@ -65,6 +69,7 @@ public partial class Main : Node3D
             ToggleGrid: ToggleGridVisibility,
             ToggleViewMode: () => _cameraRig.ToggleViewMode(),
             Toggle2DSkin: Toggle2DSkin,
+            ToggleVisualSkin: ToggleVisualSkin,
             EndTurn: EndTurnFromAction,
             OpenOrSwitchLedger: tab => HandleLedgerTabAction(tab, toggleIfSame: false),
             CloseLedger: CloseLedgerAndUnlockCamera,
@@ -153,6 +158,7 @@ public partial class Main : Node3D
             _sceneBuilder.PlanetBorderGrid,
             _cachedEconomy,
             _isGridVisible,
+            _activeVisualSkin,
             activeScale == MapScale.Planet && _sceneBuilder.CanUpgradeAnyCamp(_selectedCoord),
             _selectedCoord,
             settlerSelectedAlive,
@@ -287,6 +293,11 @@ public partial class Main : Node3D
 
             case Key.H:
                 Toggle2DSkin();
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case Key.T:
+                ToggleVisualSkin();
                 GetViewport().SetInputAsHandled();
                 break;
 
@@ -766,6 +777,11 @@ public partial class Main : Node3D
         _selectedPlanetUnitId = _sceneBuilder.Session.Units.Count > 0 ? _sceneBuilder.Session.Units[0].Id : null;
         _isSettlerSelected = _selectedPlanetUnitId.HasValue && _sceneBuilder.Session.Settler.IsAlive;
 
+        RebuildWorldLayerNodes();
+    }
+
+    private void RebuildWorldLayerNodes()
+    {
         _cityLayer = _sceneBuilder.BuildCityLayer(_citySelectedCoord);
         _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
         _starSystemLayer = _sceneBuilder.BuildStarSystemLayer(_selectedCoord, _selectedSpaceUnitId);
@@ -777,7 +793,12 @@ public partial class Main : Node3D
         _galaxyLayer.Position = _sceneBuilder.GetLayerOffset(MapScale.Galaxy);
         _galaxyLayer.Scale = Vector3.One * WorldMapSceneBuilder.GetLayerScaleFactor(MapScale.Galaxy);
 
-        _cityLayer.Visible = false;
+        MapScale currentScale = _cameraRig?.ActiveScale ?? MapScale.Planet;
+        _cityLayer.Visible = currentScale == MapScale.City;
+        _planetLayer.Visible = currentScale == MapScale.Planet;
+        _starSystemLayer.Visible = currentScale == MapScale.StarSystem;
+        _galaxyLayer.Visible = currentScale == MapScale.Galaxy;
+
         AddChild(_cityLayer);
         AddChild(_planetLayer);
         AddChild(_starSystemLayer);
@@ -1301,6 +1322,27 @@ public partial class Main : Node3D
             _selectedPlanetUnitId);
     }
 
+    private void ToggleVisualSkin()
+    {
+        _activeVisualSkin = CivitasVisualSkinCatalog.Toggle(_activeVisualSkin);
+        _sceneBuilder.SetVisualSkin(_activeVisualSkin);
+
+        RemoveChild(_cityLayer);
+        _cityLayer.QueueFree();
+        RemoveChild(_planetLayer);
+        _planetLayer.QueueFree();
+        RemoveChild(_starSystemLayer);
+        _starSystemLayer.QueueFree();
+        RemoveChild(_galaxyLayer);
+        _galaxyLayer.QueueFree();
+
+        RebuildWorldLayerNodes();
+        bool settlerSelectedAlive = _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive;
+        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, settlerSelectedAlive, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
+        ApplySkinEnvironmentAndLighting(_cameraRig.ActiveScale);
+        RefreshOpenLedger(_cameraRig.ActiveScale);
+    }
+
     private void HandleLedgerTabAction(LedgerTab tab, bool toggleIfSame)
     {
         CancelMovePathDrag();
@@ -1354,12 +1396,7 @@ public partial class Main : Node3D
         _starSystemLayer.Visible = activeScale == MapScale.StarSystem;
         _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
 
-        if (_worldEnvironment is not null)
-        {
-            _worldEnvironment.BackgroundColor = activeScale is MapScale.Planet or MapScale.City
-                ? new Color(0.045f, 0.090f, 0.155f)
-                : new Color(0.035f, 0.025f, 0.085f);
-        }
+        ApplySkinEnvironmentAndLighting(activeScale);
 
         if (activeScale == MapScale.StarSystem)
         {
@@ -1406,45 +1443,47 @@ public partial class Main : Node3D
 
     private void SetupLightingAndEnvironment()
     {
-        var sunLight = new DirectionalLight3D
+        VisualSkin3DProfile skin = CivitasVisualSkinCatalog.GetProfile(_activeVisualSkin);
+
+        _sunLight = new DirectionalLight3D
         {
             Name = "SunLight",
-            LightColor = Color.FromHtml("#FFF2DC"),
-            LightEnergy = 1.05f,
+            LightColor = skin.SunLightColor,
+            LightEnergy = skin.SunLightEnergy,
             ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
             ShadowBias = 0.03f,
-            RotationDegrees = new Vector3(-48.0f, 36.0f, 0.0f),
+            RotationDegrees = skin.SunRotationDegrees,
         };
-        AddChild(sunLight);
+        AddChild(_sunLight);
 
-        var fillLight = new DirectionalLight3D
+        _fillLight = new DirectionalLight3D
         {
             Name = "SkyFillLight",
-            LightColor = Color.FromHtml("#7BA7D9"),
-            LightEnergy = 0.26f,
+            LightColor = skin.FillLightColor,
+            LightEnergy = skin.FillLightEnergy,
             ShadowEnabled = false,
             RotationDegrees = new Vector3(-35.0f, -145.0f, 0.0f),
         };
-        AddChild(fillLight);
+        AddChild(_fillLight);
 
         _worldEnvironment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
-            BackgroundColor = new Color(0.045f, 0.090f, 0.155f),
+            BackgroundColor = skin.PlanetBackgroundColor,
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color(0.18f, 0.24f, 0.34f),
-            AmbientLightEnergy = 0.45f,
+            AmbientLightColor = skin.AmbientColorPlanet,
+            AmbientLightEnergy = skin.AmbientEnergyPlanet,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
-            TonemapExposure = 0.90f,
+            TonemapExposure = skin.TonemapExposure,
             AdjustmentEnabled = true,
-            AdjustmentBrightness = 1.02f,
-            AdjustmentContrast = 1.08f,
-            AdjustmentSaturation = 1.18f,
+            AdjustmentBrightness = skin.AdjustmentBrightness,
+            AdjustmentContrast = skin.AdjustmentContrast,
+            AdjustmentSaturation = skin.AdjustmentSaturation,
             GlowEnabled = true,
-            GlowIntensity = 0.50f,
-            GlowBloom = 0.08f,
-            GlowHdrThreshold = 1.15f,
+            GlowIntensity = skin.GlowIntensity,
+            GlowBloom = skin.GlowBloom,
+            GlowHdrThreshold = skin.GlowHdrThreshold,
             GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
         };
 
@@ -1454,5 +1493,38 @@ public partial class Main : Node3D
             Environment = _worldEnvironment,
         };
         AddChild(worldEnv);
+    }
+
+    private void ApplySkinEnvironmentAndLighting(MapScale activeScale)
+    {
+        VisualSkin3DProfile skin = CivitasVisualSkinCatalog.GetProfile(_activeVisualSkin);
+
+        if (_sunLight is not null)
+        {
+            _sunLight.LightColor = skin.SunLightColor;
+            _sunLight.LightEnergy = skin.SunLightEnergy;
+            _sunLight.RotationDegrees = skin.SunRotationDegrees;
+        }
+
+        if (_fillLight is not null)
+        {
+            _fillLight.LightColor = skin.FillLightColor;
+            _fillLight.LightEnergy = skin.FillLightEnergy;
+        }
+
+        if (_worldEnvironment is not null)
+        {
+            bool isSpace = activeScale is MapScale.StarSystem or MapScale.Galaxy;
+            _worldEnvironment.BackgroundColor = isSpace ? skin.SpaceBackgroundColor : skin.PlanetBackgroundColor;
+            _worldEnvironment.AmbientLightColor = isSpace ? skin.AmbientColorSpace : skin.AmbientColorPlanet;
+            _worldEnvironment.AmbientLightEnergy = isSpace ? skin.AmbientEnergySpace : skin.AmbientEnergyPlanet;
+            _worldEnvironment.TonemapExposure = skin.TonemapExposure;
+            _worldEnvironment.AdjustmentBrightness = skin.AdjustmentBrightness;
+            _worldEnvironment.AdjustmentContrast = skin.AdjustmentContrast;
+            _worldEnvironment.AdjustmentSaturation = skin.AdjustmentSaturation;
+            _worldEnvironment.GlowIntensity = skin.GlowIntensity;
+            _worldEnvironment.GlowBloom = skin.GlowBloom;
+            _worldEnvironment.GlowHdrThreshold = skin.GlowHdrThreshold;
+        }
     }
 }

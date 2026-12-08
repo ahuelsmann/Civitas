@@ -7,7 +7,16 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Pluggable 3D Visual Skins (`OrganicAtlas` Default & `TactileDiorama`) + Live HUD Switcher (`#24`):** Added `CivitasVisualSkin.cs` (`VisualSkin3DId.OrganicAtlas` & `VisualSkin3DId.TactileDiorama`, `VisualSkin3DProfile`, `CivitasVisualSkinCatalog`) and a live glowing `Skin: Organic [T]` / `Skin: Diorama [T]` keycap toggle in `CommandLedgerHud` (`[T]` hotkey in `Main.cs`) that switches lighting, ACES bloom, and all 4 map scales live without restarting.
+
 ### Changed
+- **Spectacular 3D Graphics Across All 4 Scales & Upgraded Hero GLB Models (`#24`):**
+  - **Planet (`Scale 1`):** Added `HexMeshBuilder.AddOrganicPlanetHexTile` with seamless periodic coastal contour curves, golden sandy beaches, glowing turquoise shallow-water aura + white shoreline foam, rolling faceted alpine terrain, and multi-sphere volumetric low-poly cloud canopies (`AddVolumetricCloudPuffs`).
+  - **Star System (`Scale 2`):** Added faceted golden Sun with multi-shell solar corona & local `OmniLight3D`, continent/ocean/ice-cap Earth with cyan atmosphere halo, cratered Moon, ringed/banded outer planets, asteroid outpost cluster, glowing cyan torus Jump Gate, and billowing multi-layer purple cosmic nebula (`CreateDetailedSunNode`, `CreateDetailedEarthNode`, `CreateDetailedMoonNode`, `CreateDetailedOuterPlanetNode`, `CreateAsteroidOutpostNode`, `CreateSpaceJumpGateNode`).
+  - **Galaxy (`Scale 3`):** Added O/G/K/M spectral star classes, galactic dust-band starfield, glowing cyan hyperlane jump-routes connecting revealed star systems & jump gates, and deep indigo-violet cosmic nebula rim.
+  - **City (`Scale 4`):** Enriched `CityMapSceneRenderer` with stone road curbs, park trees, warm lit emissive building windows, and enhanced landmark lighting (`TownHall`, `Granary`, `Marketplace`, `University`, `PowerPlant`).
+  - **Hero GLB Models (`tools/assets/generate_glb_models.py`):** Upgraded `settler_wagon.glb` (8-spoke wheels with glowing cyan hubs, cyan side/corner/rear trim, side storage chest, braced stacked crates, organic faceted cream canopy, and 2 brown oxen with pale muzzles, white horns & wooden neck yoke) plus glowing accents on `pioneer_camp.glb`, `ancient_city.glb`, `border_crossing.glb`, and `colony_ship.glb`, and regenerated all 9 `.glb` files.
 - **Glowing Keycap Badges Across Runtime HUD:** Added `HudKeycapFactory` (`KeycapAccent.Cyan`, `KeycapAccent.Amber`, active/hover/disabled glow states) in `Civitas.Client` and styled all keyboard shortcut indicators (`F1`–`F7` Ledger Dock & Overlay Tabs, `0`–`3` Top-Right Scale Tabs, `G`/`Tab` camera toggles, `Space` on `▶ TURN`, `K`/`P`/`C`/`X`/`L`/`J` Space Operations actions, `B`/`U`/`Z`/`N`/`E`/`F` Context Card actions, `V`/`4`–`9`/`M`/`K`/`Y`/`P`/`X`/`1` City Build Toolbar, `Z` Site Bar close, and `Esc` Ledger close) as tactile, glowing keycap badges.
 - **Widened Per-Scale Camera Zoom Bounds:** Gave `MultiScaleCameraRig` independent deep `[Min, Max]` zoom ranges (`City` `2.2..28.0`, `Planet` `3.0..58.0`, `StarSystem` `5.5..72.0`, `Galaxy` `9.5..190.0`) with clean hysteresis transitions, safe `320.0` far-clip distance, and raised `Strategic2DAltitudeThreshold` to `34.0` for wider 3D planetary viewing before auto-swapping to `3b` symbolic 2D badges.
 

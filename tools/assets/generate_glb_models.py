@@ -583,90 +583,104 @@ def register_common_faction_materials(b: GlbMeshBuilder) -> None:
 def build_settler_wagon() -> GlbMeshBuilder:
     b = GlbMeshBuilder("settler_wagon")
     register_common_faction_materials(b)
-    b.register_material(PbrMaterialSpec("ox_hide", "#8A4D2A", metallic=0.0, roughness=0.76))
-    b.register_material(PbrMaterialSpec("ox_dark", "#582E17", metallic=0.0, roughness=0.82))
-    b.register_material(PbrMaterialSpec("ox_horn", "#EFE3C6", metallic=0.0, roughness=0.48))
-    b.register_material(PbrMaterialSpec("wagon_dark", "#2B1E14", metallic=0.0, roughness=0.92))
+    b.register_material(PbrMaterialSpec("ox_hide", "#92522D", metallic=0.0, roughness=0.76))
+    b.register_material(PbrMaterialSpec("ox_dark", "#4F2712", metallic=0.0, roughness=0.84))
+    b.register_material(PbrMaterialSpec("ox_muzzle", "#E2C8A8", metallic=0.0, roughness=0.78))
+    b.register_material(PbrMaterialSpec("ox_horn", "#F5ECD4", metallic=0.0, roughness=0.45))
+    b.register_material(PbrMaterialSpec("wagon_dark", "#251910", metallic=0.0, roughness=0.92))
+    b.register_material(PbrMaterialSpec("crate_wood", "#C48A4D", metallic=0.0, roughness=0.80))
 
-    # Glowing cyan faction base ring
-    b.add_flat_beveled_ring("cyan_glow", "cyan_rim", (0.0, 0.0, 0.0), 0.35, 0.44, 0.008, 0.028, segments=28, rim_width=0.018)
+    def add_braced_crate(center: tuple[float, float, float], size: tuple[float, float, float], yaw: float = 0.0) -> None:
+        b.add_chamfered_box("crate_wood", center, size, bevel=0.006, rot_euler=(0.0, yaw, 0.0))
+        sx, sy, sz = size
+        # Raised dark timber frame borders + diagonal cross-brace on crate faces
+        b.add_box("wood_dark", (center[0], center[1] + sy * 0.46, center[2]), (sx * 1.04, sy * 0.10, sz * 1.04), rot_euler=(0.0, yaw, 0.0))
+        b.add_box("wood_dark", (center[0], center[1] - sy * 0.46, center[2]), (sx * 1.04, sy * 0.10, sz * 1.04), rot_euler=(0.0, yaw, 0.0))
+        b.add_box("wood_dark", center, (sx * 1.04, sy * 0.12, sz * 0.22), rot_euler=(0.65, yaw, 0.0))
+        b.add_box("wood_dark", center, (sx * 0.22, sy * 0.12, sz * 1.04), rot_euler=(0.0, yaw, 0.65))
 
-    wx_center = -0.14  # Wagon bed shifted slightly West so oxen fit cleanly inside +X
-    axle_y = 0.095
-    bed_y = 0.145
+    # Glowing cyan faction base ring encircling the wagon + oxen team
+    b.add_flat_beveled_ring("cyan_glow", "cyan_rim", (0.02, 0.0, 0.0), 0.36, 0.45, 0.008, 0.028, segments=32, rim_width=0.016)
 
-    # 4 spoked wooden wheels with iron rims & glowing cyan hub caps
+    wx_center = -0.15  # Wagon bed shifted slightly West so oxen + yoke sit cleanly inside ring
+    bed_y = 0.148
+
+    # 4 spoked wooden wheels (8 spokes, wooden felloe, iron tire, prominent glowing cyan hub caps)
     wheel_specs = [
-        (wx_center - 0.13, -0.155, 0.112),
-        (wx_center - 0.13, 0.155, 0.112),
-        (wx_center + 0.13, -0.155, 0.095),
-        (wx_center + 0.13, 0.155, 0.095),
+        (wx_center - 0.135, -0.158, 0.114),
+        (wx_center - 0.135, 0.158, 0.114),
+        (wx_center + 0.135, -0.158, 0.098),
+        (wx_center + 0.135, 0.158, 0.098),
     ]
     for wx, wz, wr in wheel_specs:
-        # Iron outer tire ring
-        b.add_torus("iron_dark", (wx, wr, wz), (0.0, 0.0, 1.0), wr - 0.014, 0.014, major_seg=14, minor_seg=6, minor_squash=1.4)
-        # Wooden inner felloe
-        b.add_torus("wood_warm", (wx, wr, wz), (0.0, 0.0, 1.0), wr - 0.026, 0.011, major_seg=14, minor_seg=6, minor_squash=1.3)
-        # 6 wooden spokes
-        for s in range(6):
-            ang = s * math.pi / 3.0
+        b.add_torus("iron_dark", (wx, wr, wz), (0.0, 0.0, 1.0), wr - 0.013, 0.013, major_seg=16, minor_seg=6, minor_squash=1.45)
+        b.add_torus("wood_warm", (wx, wr, wz), (0.0, 0.0, 1.0), wr - 0.026, 0.012, major_seg=16, minor_seg=6, minor_squash=1.35)
+        for s in range(8):
+            ang = s * math.pi / 4.0
             sx = wx + (wr - 0.028) * math.cos(ang)
             sy = wr + (wr - 0.028) * math.sin(ang)
             b.add_prism("wood_dark", (wx, wr, wz), (sx, sy, wz), 0.008, 0.007, sides=5)
-        # Glowing cyan hub cap
-        z_out = wz + (0.022 if wz > 0 else -0.022)
-        b.add_prism("cyan_glow", (wx, wr, wz - 0.014 if wz > 0 else wz + 0.014), (wx, wr, z_out), 0.028, 0.022, sides=8)
+        # Inner wooden hub collar + glowing cyan hub cap on outside face
+        z_sign = 1.0 if wz > 0 else -1.0
+        b.add_prism("wood_dark", (wx, wr, wz - z_sign * 0.016), (wx, wr, wz + z_sign * 0.020), 0.032, 0.028, sides=10)
+        b.add_prism("cyan_glow", (wx, wr, wz + z_sign * 0.018), (wx, wr, wz + z_sign * 0.028), 0.024, 0.020, sides=10)
 
-    # Axles + chassis rails
-    b.add_prism("wood_dark", (wx_center - 0.13, 0.105, -0.16), (wx_center - 0.13, 0.105, 0.16), 0.014, 0.014, sides=6)
-    b.add_prism("wood_dark", (wx_center + 0.13, 0.092, -0.16), (wx_center + 0.13, 0.092, 0.16), 0.014, 0.014, sides=6)
-    b.add_chamfered_box("wood_dark", (wx_center, bed_y - 0.02, 0.0), (0.42, 0.035, 0.24), bevel=0.006)
-    b.add_chamfered_box("wood_warm", (wx_center, bed_y + 0.02, 0.0), (0.44, 0.04, 0.26), bevel=0.008)
+    # Axles + wooden wagon bed & flared side rails
+    b.add_prism("wood_dark", (wx_center - 0.135, 0.108, -0.165), (wx_center - 0.135, 0.108, 0.165), 0.014, 0.014, sides=6)
+    b.add_prism("wood_dark", (wx_center + 0.135, 0.094, -0.165), (wx_center + 0.135, 0.094, 0.165), 0.014, 0.014, sides=6)
+    b.add_chamfered_box("wood_dark", (wx_center, bed_y - 0.02, 0.0), (0.44, 0.036, 0.25), bevel=0.006)
+    b.add_chamfered_box("wood_warm", (wx_center, bed_y + 0.02, 0.0), (0.46, 0.042, 0.27), bevel=0.008)
 
-    # Flared side rails + vertical posts + cyan tech-trim inlay
+    # Flared side rails, vertical posts, cyan tech-trim inlays, front corner cyan braces & side storage chest
     for side in (-1.0, 1.0):
-        b.add_chamfered_box("wood_warm", (wx_center, bed_y + 0.072, side * 0.125), (0.44, 0.075, 0.022), bevel=0.005)
-        b.add_box("cyan_glow", (wx_center, bed_y + 0.072, side * 0.137), (0.34, 0.014, 0.006))
-        for px in (-0.19, -0.06, 0.07, 0.19):
-            b.add_box("wood_dark", (wx_center + px, bed_y + 0.075, side * 0.132), (0.022, 0.095, 0.024))
+        b.add_chamfered_box("wood_warm", (wx_center, bed_y + 0.072, side * 0.130), (0.46, 0.078, 0.022), bevel=0.005)
+        b.add_box("cyan_glow", (wx_center - 0.01, bed_y + 0.074, side * 0.143), (0.38, 0.016, 0.007))
+        # Front vertical cyan corner accent & rear lantern bezel
+        b.add_box("cyan_glow", (wx_center + 0.225, bed_y + 0.068, side * 0.105), (0.014, 0.065, 0.018))
+        b.add_prism("cyan_glow", (wx_center - 0.235, bed_y + 0.088, side * 0.125), (wx_center - 0.255, bed_y + 0.088, side * 0.125), 0.018, 0.014, sides=8)
+        for px in (-0.20, -0.07, 0.06, 0.19):
+            b.add_box("wood_dark", (wx_center + px, bed_y + 0.075, side * 0.136), (0.022, 0.096, 0.024))
 
-    # Cargo crates at front and rear of wagon bed
-    b.add_chamfered_box("wood_warm", (wx_center + 0.13, bed_y + 0.075, -0.04), (0.09, 0.08, 0.09), bevel=0.006, rot_euler=(0.0, 0.12, 0.0))
-    b.add_chamfered_box("wood_cut", (wx_center + 0.12, bed_y + 0.070, 0.055), (0.08, 0.07, 0.08), bevel=0.006, rot_euler=(0.0, -0.18, 0.0))
-    b.add_chamfered_box("wood_warm", (wx_center - 0.16, bed_y + 0.070, 0.02), (0.08, 0.07, 0.10), bevel=0.006)
+    # Side-mounted tool/supply chest with cyan trim stripe on starboard (+Z) & port (-Z)
+    for side in (-1.0, 1.0):
+        b.add_chamfered_box("wood_warm", (wx_center - 0.03, bed_y + 0.055, side * 0.162), (0.11, 0.055, 0.044), bevel=0.005)
+        b.add_box("cyan_glow", (wx_center - 0.03, bed_y + 0.055, side * 0.185), (0.095, 0.012, 0.005))
 
-    # Multi-segment curved arched cream canvas canopy (6 segments, 7 arched ribs, scalloped hem)
-    x_ribs = np.linspace(wx_center - 0.21, wx_center + 0.13, 7)
-    # Profile angles from -72 deg (right hem) over 0 deg (ridge) to +72 deg (left hem)
+    # Front dashboard & footboard
+    b.add_chamfered_box("wood_warm", (wx_center + 0.225, bed_y + 0.068, 0.0), (0.022, 0.076, 0.25), bevel=0.005)
+
+    # Stacked braced cargo crates inside front bay & visible under front canopy arch
+    add_braced_crate((wx_center + 0.155, bed_y + 0.078, -0.055), (0.085, 0.078, 0.085), yaw=0.06)
+    add_braced_crate((wx_center + 0.150, bed_y + 0.074, 0.055), (0.082, 0.072, 0.082), yaw=-0.10)
+    add_braced_crate((wx_center + 0.055, bed_y + 0.082, -0.015), (0.092, 0.084, 0.096), yaw=0.04)
+    add_braced_crate((wx_center + 0.050, bed_y + 0.164, 0.005), (0.076, 0.070, 0.080), yaw=-0.08)
+
+    # Multi-segment curved arched cream canvas canopy (7 segments, organic faceted low-poly cloth)
+    x_ribs = np.linspace(wx_center - 0.22, wx_center + 0.125, 7)
     arch_samples = 9
-    arch_angles = np.linspace(-0.46 * math.pi, 0.46 * math.pi, arch_samples)
+    arch_angles = np.linspace(-0.47 * math.pi, 0.47 * math.pi, arch_samples)
     canopy_rings: list[list[np.ndarray]] = []
     for r_idx, rx in enumerate(x_ribs):
-        # Slight upward flare at front/rear and gentle scalloped pinch between ribs
-        flare = 0.018 if r_idx in (0, len(x_ribs) - 1) else 0.0
+        flare = 0.020 if r_idx in (0, len(x_ribs) - 1) else 0.0
         ring: list[np.ndarray] = []
         for a_idx, ang in enumerate(arch_angles):
-            scallop = -0.012 * abs(math.sin(r_idx * 1.1)) if a_idx in (0, arch_samples - 1) else 0.0
-            # Waist pinch near base
-            rad_z = 0.145 + flare
-            rad_y = 0.225 + flare * 0.8 + scallop
+            scallop = -0.012 * abs(math.sin(r_idx * 1.15)) if a_idx in (0, arch_samples - 1) else 0.0
+            rad_z = 0.150 + flare
+            rad_y = 0.232 + flare * 0.85 + scallop
             z = rad_z * math.sin(ang)
-            y = (bed_y + 0.09) + rad_y * math.cos(ang)
-            # Subtle low-poly cloth facet ripple
+            y = (bed_y + 0.092) + rad_y * math.cos(ang)
+            # Subtle organic cloth facet ripple matching hero reference
             if 0 < a_idx < arch_samples - 1 and 0 < r_idx < len(x_ribs) - 1:
-                y += 0.006 * math.cos(r_idx * 2.1 + a_idx * 1.7)
+                y += 0.008 * math.cos(r_idx * 2.1 + a_idx * 1.7)
             ring.append(np.array([rx, y, z], dtype=np.float64))
         canopy_rings.append(ring)
 
-    # Outer & inner canopy shell for crisp double-sided solid cloth
     for i in range(len(canopy_rings) - 1):
         r0 = canopy_rings[i]
         r1 = canopy_rings[i + 1]
         for k in range(len(arch_angles) - 1):
             mat = "cream_light" if 2 <= k <= 5 else "cream_shade"
-            # Outer face (independently flat-shaded triangles for organic low-poly facets)
             b.add_tri_quad(mat, r0[k], r0[k + 1], r1[k + 1], r1[k])
-            # Inner face slightly inset
             in_off = np.array([0.0, -0.010, 0.0])
             b.add_tri_quad("cream_shade", r1[k] + in_off, r1[k + 1] + in_off, r0[k + 1] + in_off, r0[k] + in_off)
 
@@ -676,36 +690,33 @@ def build_settler_wagon() -> GlbMeshBuilder:
         for k in range(len(ring) - 1):
             b.add_prism("cream_shade", tuple(ring[k]), tuple(ring[k + 1]), 0.009, 0.009, sides=5, cap0=False, cap1=False)
 
-    # Dark interior backing inside front & rear canopy openings
-    b.add_box("wagon_dark", (wx_center + 0.02, bed_y + 0.18, 0.0), (0.04, 0.16, 0.18))
+    # Dark interior backing inside rear of canopy
+    b.add_box("wagon_dark", (wx_center - 0.10, bed_y + 0.17, 0.0), (0.04, 0.16, 0.19))
 
-    # Hitch tongue + wooden yoke
-    b.add_prism("wood_dark", (wx_center + 0.20, 0.135, 0.0), (0.37, 0.175, 0.0), 0.016, 0.013, sides=6)
-    b.add_chamfered_box("wood_warm", (0.35, 0.215, 0.0), (0.036, 0.036, 0.28), bevel=0.006)
+    # Hitch tongue + wooden double yoke
+    b.add_prism("wood_dark", (wx_center + 0.21, 0.135, 0.0), (0.31, 0.175, 0.0), 0.015, 0.012, sides=6)
+    b.add_chamfered_box("wood_warm", (0.295, 0.215, 0.0), (0.036, 0.036, 0.29), bevel=0.006)
     for oz in (-0.105, 0.105):
-        b.add_box("wood_dark", (0.35, 0.175, oz - 0.035), (0.014, 0.075, 0.014))
-        b.add_box("wood_dark", (0.35, 0.175, oz + 0.035), (0.014, 0.075, 0.014))
+        b.add_box("wood_dark", (0.295, 0.175, oz - 0.036), (0.014, 0.075, 0.014))
+        b.add_box("wood_dark", (0.295, 0.175, oz + 0.036), (0.014, 0.075, 0.014))
 
-    # 2 sculpted low-poly oxen pulling East (+X)
+    # 2 sculpted low-poly oxen pulling East (+X) with pale muzzles & curved horns
     for idx, oz in enumerate((-0.105, 0.105)):
-        ox_x = 0.29
-        # Main torso
-        b.add_ellipsoid("ox_hide", (ox_x, 0.145, oz), (0.115, 0.072, 0.058), lat_seg=5, lon_seg=8, hemisphere=False)
-        # Muscular shoulder hump
-        b.add_ellipsoid("ox_hide", (ox_x + 0.055, 0.168, oz), (0.052, 0.052, 0.050), lat_seg=4, lon_seg=8, hemisphere=False)
-        # Neck & head
-        b.add_prism("ox_hide", (ox_x + 0.08, 0.165, oz), (ox_x + 0.145, 0.185, oz), 0.048, 0.036, sides=7)
-        b.add_chamfered_box("ox_hide", (ox_x + 0.165, 0.172, oz), (0.072, 0.062, 0.054), bevel=0.012, rot_euler=(0.0, 0.0, -0.35))
-        # Dark snout
-        b.add_chamfered_box("ox_dark", (ox_x + 0.205, 0.155, oz), (0.035, 0.036, 0.038), bevel=0.007, rot_euler=(0.0, 0.0, -0.35))
-        # Curved ivory horns
+        ox_x = 0.235
+        b.add_ellipsoid("ox_hide", (ox_x, 0.145, oz), (0.118, 0.074, 0.058), lat_seg=5, lon_seg=8, hemisphere=False)
+        b.add_ellipsoid("ox_hide", (ox_x + 0.055, 0.170, oz), (0.054, 0.054, 0.052), lat_seg=4, lon_seg=8, hemisphere=False)
+        b.add_prism("ox_hide", (ox_x + 0.08, 0.165, oz), (ox_x + 0.145, 0.185, oz), 0.048, 0.038, sides=7)
+        b.add_chamfered_box("ox_hide", (ox_x + 0.162, 0.172, oz), (0.072, 0.062, 0.054), bevel=0.012, rot_euler=(0.0, 0.0, -0.35))
+        # Pale tan muzzle matching Andreas's hero reference
+        b.add_chamfered_box("ox_muzzle", (ox_x + 0.204, 0.153, oz), (0.036, 0.036, 0.040), bevel=0.008, rot_euler=(0.0, 0.0, -0.35))
+        # Ears & curved ivory horns
         for side in (-1.0, 1.0):
+            b.add_box("ox_dark", (ox_x + 0.146, 0.184, oz + side * 0.034), (0.016, 0.012, 0.022), rot_euler=(side * 0.3, 0.0, 0.0))
             h_base = (ox_x + 0.155, 0.202, oz + side * 0.026)
-            h_mid = (ox_x + 0.162, 0.228, oz + side * 0.054)
-            h_tip = (ox_x + 0.185, 0.246, oz + side * 0.046)
-            b.add_prism("ox_horn", h_base, h_mid, 0.010, 0.007, sides=5)
+            h_mid = (ox_x + 0.162, 0.228, oz + side * 0.056)
+            h_tip = (ox_x + 0.185, 0.248, oz + side * 0.046)
+            b.add_prism("ox_horn", h_base, h_mid, 0.011, 0.007, sides=5)
             b.add_prism("ox_horn", h_mid, h_tip, 0.007, 0.002, sides=5)
-        # 4 tapered legs planted on y=0
         stride = 0.014 if idx == 0 else -0.014
         for lx, lz, s in [
             (ox_x + 0.065 + stride, oz - 0.030, 1),
@@ -714,8 +725,7 @@ def build_settler_wagon() -> GlbMeshBuilder:
             (ox_x - 0.065 + stride, oz + 0.030, 1),
         ]:
             b.add_prism("ox_dark", (lx, 0.0, lz), (lx - 0.008 * s, 0.105, lz), 0.013, 0.019, sides=5)
-        # Tail
-        b.add_prism("ox_dark", (ox_x - 0.105, 0.165, oz), (ox_x - 0.135, 0.095, oz), 0.007, 0.004, sides=4)
+        b.add_prism("ox_dark", (ox_x - 0.105, 0.165, oz), (ox_x - 0.138, 0.092, oz), 0.007, 0.004, sides=4)
 
     return b
 
@@ -822,6 +832,10 @@ def build_pioneer_camp() -> GlbMeshBuilder:
         b.add_chamfered_box("stone_hearth", (fx + 0.052 * math.cos(ang), 0.020, fz + 0.052 * math.sin(ang)), (0.034, 0.028, 0.034), bevel=0.007, rot_euler=(0.0, ang, 0.0))
     b.add_prism("ember_glow", (fx, 0.015, fz), (fx, 0.085, fz), 0.036, 0.004, sides=5)
 
+    # Warm glowing camp lantern suspended from front ridge pole
+    b.add_box("wood_dark", (x1 + 0.02, yp - 0.02, tz), (0.012, 0.045, 0.012))
+    b.add_ellipsoid("ember_glow", (x1 + 0.02, yp - 0.055, tz), (0.022, 0.026, 0.022), lat_seg=4, lon_seg=6, hemisphere=False)
+
     return b
 
 
@@ -837,6 +851,7 @@ def build_ancient_city() -> GlbMeshBuilder:
     b.register_material(PbrMaterialSpec("roof_ochre", "#DFA02A", metallic=0.0, roughness=0.72))
     b.register_material(PbrMaterialSpec("roof_plum", "#804A6E", metallic=0.0, roughness=0.74))
     b.register_material(PbrMaterialSpec("foliage_green", "#368E32", metallic=0.0, roughness=0.82))
+    b.register_material(PbrMaterialSpec("window_warm", "#FFE28A", metallic=0.05, roughness=0.25, emissive_hex="#FFD166", emissive_strength=1.55))
 
     # Glowing cyan city ring
     b.add_flat_beveled_ring("cyan_glow", "cyan_rim", (0.0, 0.0, 0.0), 0.46, 0.55, 0.008, 0.028, segments=32, rim_width=0.018)
@@ -868,6 +883,8 @@ def build_ancient_city() -> GlbMeshBuilder:
             b.add_chamfered_box("stone_mid", (mx + 0.095, 0.08, mz), (0.08, 0.16, 0.068), bevel=0.007)
             b.add_chamfered_box("stone_light", (mx, 0.155, mz), (0.24, 0.045, 0.072), bevel=0.006)
             b.add_box("wood_dark", (mx, 0.065, mz), (0.095, 0.11, 0.026))
+            b.add_box("cyan_glow", (mx - 0.095, 0.155, mz + 0.036), (0.022, 0.022, 0.012))
+            b.add_box("cyan_glow", (mx + 0.095, 0.155, mz + 0.036), (0.022, 0.022, 0.012))
             for m_off in (-0.09, -0.03, 0.03, 0.09):
                 b.add_box("stone_light", (mx + m_off, 0.19, mz), (0.032, 0.028, 0.056))
             continue
@@ -898,7 +915,9 @@ def build_ancient_city() -> GlbMeshBuilder:
             b.add_box("stone_light", (kx + mx, 0.515, kz + mz), (0.028, 0.028, 0.028))
     for mx in (-0.062, 0.062):
         b.add_box("stone_light", (kx + mx, 0.515, kz), (0.028, 0.028, 0.028))
-    # Citadel spire & cyan banner
+    # Citadel spire & cyan banner + warm illuminated keep windows
+    b.add_box("window_warm", (kx, 0.25, kz + 0.094), (0.095, 0.032, 0.010))
+    b.add_box("window_warm", (kx, 0.39, kz + 0.074), (0.065, 0.030, 0.010))
     b.add_prism("roof_terra", (kx, 0.495, kz), (kx, 0.61, kz), 0.075, 0.005, sides=4, rot_offset=math.pi / 4.0)
     b.add_prism("wood_warm", (kx, 0.60, kz), (kx, 0.77, kz), 0.009, 0.006, sides=5)
     b.add_box("cyan_glow", (kx + 0.065, 0.72, kz), (0.12, 0.065, 0.012))
@@ -917,6 +936,7 @@ def build_ancient_city() -> GlbMeshBuilder:
         b.add_chamfered_box("cream_light", (hx, 0.022 + h * 0.5, hz), (w, h, d), bevel=0.005, rot_euler=(0.0, yaw, 0.0))
         # Pitched gable roof via tapered prism
         b.add_prism(rmat, (hx, 0.022 + h, hz), (hx, 0.022 + h + 0.070, hz), max(w, d) * 0.72, 0.008, sides=4, rot_offset=yaw + math.pi / 4.0)
+        b.add_box("window_warm", (hx, 0.022 + h * 0.55, hz), (w * 1.03, 0.018, d * 0.45), rot_euler=(0.0, yaw, 0.0))
 
     # Miniature lush green shrubs outside/inside walls
     for sx, sz, sr in [(-0.43, 0.22, 0.036), (0.43, -0.18, 0.034), (0.04, 0.05, 0.028)]:
@@ -934,7 +954,7 @@ def build_border_crossing() -> GlbMeshBuilder:
     b.register_material(PbrMaterialSpec("road_cobble", "#8D826E", metallic=0.0, roughness=0.88))
     b.register_material(PbrMaterialSpec("barrier_red", "#DB3B30", metallic=0.10, roughness=0.45))
     b.register_material(PbrMaterialSpec("barrier_white", "#F4EFE6", metallic=0.05, roughness=0.50))
-    b.register_material(PbrMaterialSpec("beacon_teal", "#26F7D0", metallic=0.10, roughness=0.18, emissive_hex="#22F5CD", emissive_strength=2.35))
+    b.register_material(PbrMaterialSpec("beacon_teal", "#26F7D0", metallic=0.10, roughness=0.18, emissive_hex="#22F5CD", emissive_strength=2.55))
 
     # Cobbled road pad spanning X (-0.48..+0.48)
     b.add_chamfered_box("road_cobble", (0.0, 0.015, 0.0), (0.96, 0.030, 0.38), bevel=0.010)
@@ -944,7 +964,7 @@ def build_border_crossing() -> GlbMeshBuilder:
     # Glowing cyan transit threshold strip across road center
     b.add_box("beacon_teal", (0.0, 0.032, 0.0), (0.065, 0.008, 0.34))
 
-    # Flanking stone & steel watch-pylons on North (-Z) and South (+Z)
+    # Flanking stone & steel watch-pylons on North (-Z) and South (+Z) matching 1a/1b glowing gate
     for sz in (-0.31, 0.31):
         # Stepped stone base plinth
         b.add_chamfered_box("stone_pier", (0.0, 0.055, sz), (0.24, 0.11, 0.22), bevel=0.012)
@@ -953,15 +973,18 @@ def build_border_crossing() -> GlbMeshBuilder:
         b.add_chamfered_box("steel_slate", (0.0, 0.25, sz), (0.175, 0.09, 0.175), bevel=0.008)
         # Upper steel watch cap + glowing cyan beacon lantern
         b.add_chamfered_box("steel_slate", (0.0, 0.40, sz), (0.19, 0.055, 0.19), bevel=0.008)
-        b.add_prism("beacon_teal", (0.0, 0.43, sz), (0.0, 0.51, sz), 0.052, 0.038, sides=6)
+        b.add_prism("beacon_teal", (0.0, 0.43, sz), (0.0, 0.51, sz), 0.054, 0.040, sides=6)
         b.add_prism("steel_slate", (0.0, 0.51, sz), (0.0, 0.555, sz), 0.058, 0.012, sides=6)
-        # Cyan vertical slit strips facing road
-        b.add_box("cyan_glow", (0.0, 0.24, sz + (-0.088 if sz > 0 else 0.088)), (0.022, 0.16, 0.008))
+        # Cyan vertical portal ribs facing road & outer faces
+        b.add_box("cyan_glow", (0.0, 0.24, sz + (-0.090 if sz > 0 else 0.090)), (0.032, 0.24, 0.014))
+        b.add_box("cyan_glow", (0.088, 0.24, sz), (0.012, 0.22, 0.026))
+        b.add_box("cyan_glow", (-0.088, 0.24, sz), (0.012, 0.22, 0.026))
 
-    # Overhead steel & stone gatehouse arch spanning across the road
+    # Overhead steel & stone gatehouse arch spanning across the road with bright glowing cyan trim
     b.add_chamfered_box("steel_slate", (0.0, 0.455, 0.0), (0.14, 0.075, 0.68), bevel=0.010)
     b.add_chamfered_box("stone_pier", (0.0, 0.505, 0.0), (0.11, 0.040, 0.50), bevel=0.007)
-    b.add_box("beacon_teal", (0.0, 0.432, 0.0), (0.148, 0.016, 0.46))
+    b.add_box("beacon_teal", (0.0, 0.430, 0.0), (0.152, 0.020, 0.50))
+    b.add_box("cyan_glow", (0.0, 0.526, 0.0), (0.045, 0.014, 0.44))
     # Angled knee-braces supporting arch
     for sz in (-0.21, 0.21):
         sign = 1.0 if sz > 0 else -1.0
@@ -1249,8 +1272,9 @@ def build_colony_ship() -> GlbMeshBuilder:
             ang = s * (math.pi * 0.5) + (math.pi * 0.25)
             p_end = (rx + 0.20 * math.cos(ang), cy + 0.20 * math.sin(ang), rz)
             b.add_prism("hull_mid", (rx, cy, rz), p_end, 0.015, 0.012, sides=6)
-        # Glowing cyan centrifuge hub caps
+        # Glowing cyan centrifuge hub caps + glowing ring viewport accent
         b.add_prism("plasma_cyan", (rx, cy, rz - 0.025), (rx, cy, rz + 0.025), 0.052, 0.052, sides=10)
+        b.add_torus("plasma_cyan", (rx, cy, rz), (0.0, 0.0, 1.0), 0.212, 0.008, major_seg=22, minor_seg=4)
 
     # Aft engine block & 3 glowing cyan-blue plasma thruster bells + flame plumes (-X)
     b.add_chamfered_box("hull_slate", (-0.34, cy, 0.0), (0.12, 0.13, 0.18), bevel=0.014)

@@ -31,14 +31,7 @@ internal sealed class CityMapSceneRenderer : IDisposable
     private const float GroundElevation2D = 0.04f;
     private const int ApronMargin = 1;
 
-    private static readonly Color Meadow3DTop = Color.FromHtml("#3C8D3A");
-    private static readonly Color Meadow3DBevel = Color.FromHtml("#2F722D");
-    private static readonly Color Meadow3DSkirt = Color.FromHtml("#4B3624");
     private static readonly Color Meadow2DFill = Color.FromHtml("#5B9462");
-
-    private static readonly Color Apron3DTop = Color.FromHtml("#1B2836");
-    private static readonly Color Apron3DBevel = Color.FromHtml("#131D28");
-    private static readonly Color Apron3DSkirt = Color.FromHtml("#0D141C");
     private static readonly Color Apron2DFill = Color.FromHtml("#15202C");
 
     private static readonly Color AsphaltTop = Color.FromHtml("#2A303C");
@@ -70,6 +63,13 @@ internal sealed class CityMapSceneRenderer : IDisposable
     private MeshInstance3D? _highlightsMesh;
     private Node3D? _models3D;
     private Node3D? _badges2D;
+    private VisualSkin3DProfile _visualSkin = CivitasVisualSkinCatalog.OrganicAtlas;
+
+    public void SetVisualSkin(VisualSkin3DProfile visualSkin)
+    {
+        ArgumentNullException.ThrowIfNull(visualSkin);
+        _visualSkin = visualSkin;
+    }
 
     public static Vector3 GetCityCenter(CityMap cityMap)
     {
@@ -96,7 +96,7 @@ internal sealed class CityMapSceneRenderer : IDisposable
         _emissive3DMesh = CreateMeshNode(
             "CityEmissive3D",
             new ArrayMesh(),
-            HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, emissionEnergy: 1.55f));
+            HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, emissionEnergy: _visualSkin.CityWindowEmissionEnergy));
         _highlightsMesh = CreateMeshNode(
             "CityHighlights",
             new ArrayMesh(),
@@ -207,9 +207,9 @@ internal sealed class CityMapSceneRenderer : IDisposable
                         CityHexRadius * 1.005f,
                         0.09f,
                         neighborHeights,
-                        Apron3DTop,
-                        Apron3DBevel,
-                        Apron3DSkirt,
+                        _visualSkin.CityApronTop,
+                        _visualSkin.CityApronBevel,
+                        _visualSkin.CityApronSkirt,
                         seed);
                     HexMeshBuilder.AddFlat2DHexTile(terrain2D, center, CityHexRadius, GroundElevation2D - 0.01f, Apron2DFill, seed);
                     continue;
@@ -229,9 +229,9 @@ internal sealed class CityMapSceneRenderer : IDisposable
                     CityHexRadius * 1.005f,
                     GroundElevation3D,
                     neighborHeights,
-                    Meadow3DTop,
-                    Meadow3DBevel,
-                    Meadow3DSkirt,
+                    _visualSkin.CityMeadowTop,
+                    _visualSkin.CityMeadowBevel,
+                    _visualSkin.CityMeadowSkirt,
                     seed);
 
                 Color ground2DColor = tile.Zone switch
@@ -262,8 +262,17 @@ internal sealed class CityMapSceneRenderer : IDisposable
                 if (tile.HasRoad)
                 {
                     HexEdgeMask roadMask = cityMap.GetRoadConnectionMask(coord);
-                    AddRoadGeometry(struct3D, top3D, roadMask, elevationOffset: 0.015f, thickness: 0.020f);
-                    AddRoadGeometry(struct2D, top2D, roadMask, elevationOffset: 0.012f, thickness: 0.004f);
+                    AddRoadGeometry(struct3D, top3D, roadMask, elevationOffset: 0.015f, thickness: 0.020f, withCurb: _visualSkin.UseRichCityDetails);
+                    AddRoadGeometry(struct2D, top2D, roadMask, elevationOffset: 0.012f, thickness: 0.004f, withCurb: false);
+                }
+
+                if (_visualSkin.UseRichCityDetails &&
+                    !tile.HasRoad &&
+                    tile.Zone == CityZoneKind.None &&
+                    tile.Landmark == CityLandmarkKind.None &&
+                    ((seed & 3) != 0))
+                {
+                    AddCityParkTrees3D(struct3D, top3D, seed);
                 }
 
                 if (tile.Zone != CityZoneKind.None)
@@ -296,6 +305,7 @@ internal sealed class CityMapSceneRenderer : IDisposable
                         col,
                         row,
                         tile.Landmark,
+                        _visualSkin.UseRichCityDetails,
                         models,
                         _models3D,
                         badges2D,
@@ -392,10 +402,28 @@ internal sealed class CityMapSceneRenderer : IDisposable
         Vector3 tileTop,
         HexEdgeMask connections,
         float elevationOffset,
-        float thickness)
+        float thickness,
+        bool withCurb)
     {
         float y = tileTop.Y + elevationOffset;
         var hub = new Vector3(tileTop.X, y, tileTop.Z);
+
+        if (withCurb)
+        {
+            Color curbTop = Color.FromHtml("#94A3B8");
+            Color curbSide = Color.FromHtml("#64748B");
+            HexMeshBuilder.AddHexCap(surface, hub, radius: 0.285f, y - 0.006f, y + (thickness * 0.65f), curbTop, curbSide);
+            foreach (HexDirection dir in HexDirectionExtensions.All)
+            {
+                if (!connections.HasEdge(dir))
+                {
+                    continue;
+                }
+
+                Vector3 edgeMid = tileTop + HexGridLayout.GetEdgeMidpointOffset(dir, CityHexRadius);
+                HexMeshBuilder.AddRibbonSegment(surface, hub with { Y = y - 0.006f }, new Vector3(edgeMid.X, y - 0.006f, edgeMid.Z), halfWidth: 0.245f, thickness * 0.65f, curbTop, curbSide);
+            }
+        }
 
         HexMeshBuilder.AddHexCap(surface, hub, radius: 0.25f, y, y + thickness, AsphaltTop, AsphaltSide);
         HexMeshBuilder.AddFlatRing(surface, hub, 0.07f, 0.12f, y + thickness + 0.003f, 12, RoadStripeColor);
@@ -501,7 +529,10 @@ internal sealed class CityMapSceneRenderer : IDisposable
                 Vector3 pos = basePos + new Vector3(dx, 0.0f, dz);
                 HexMeshBuilder.AddBox(shaded, pos + new Vector3(0.0f, 0.09f, 0.0f), new Vector3(0.24f, 0.18f, 0.22f), wallLight, wallShade);
                 HexMeshBuilder.AddCone(shaded, pos + new Vector3(0.0f, 0.18f, 0.0f), 0.19f, 0.14f, 4, roofTerra);
+                HexMeshBuilder.AddBox(emissive, pos + new Vector3(0.0f, 0.09f, 0.0f), new Vector3(0.25f, 0.05f, 0.10f), windowGlow, windowGlow);
             }
+
+            HexMeshBuilder.AddPineCluster(shaded, basePos + new Vector3(0.22f, 0.0f, -0.22f), seed, leaveCenterCorridorClear: true);
         }
         else if (level == 2)
         {
@@ -619,6 +650,33 @@ internal sealed class CityMapSceneRenderer : IDisposable
         }
     }
 
+    private static void AddCityParkTrees3D(SurfaceTool shaded, Vector3 tileTop, int seed)
+    {
+        Color trunk = Color.FromHtml("#6B4226");
+        Color canopyA = Color.FromHtml("#2E8B32");
+        Color canopyB = Color.FromHtml("#3CA33F");
+
+        uint hash = unchecked((uint)seed);
+        int treeCount = 1 + (int)(hash & 1);
+        for (int i = 0; i < treeCount; i++)
+        {
+            float ox = ((((hash >> (i * 4)) & 0x0F) / 15.0f) - 0.5f) * 0.72f;
+            float oz = ((((hash >> ((i * 4) + 8)) & 0x0F) / 15.0f) - 0.5f) * 0.72f;
+            float scale = 0.75f + (((hash >> (i + 16)) & 0x07) / 7.0f * 0.35f);
+            Vector3 p = tileTop + new Vector3(ox, 0.0f, oz);
+            HexMeshBuilder.AddPrism(shaded, p, 0.035f * scale, 0.10f * scale, 5, trunk, trunk);
+            if (((hash >> (i + 20)) & 1) == 0)
+            {
+                HexMeshBuilder.AddCone(shaded, p + new Vector3(0.0f, 0.08f * scale, 0.0f), 0.14f * scale, 0.28f * scale, 6, canopyA);
+                HexMeshBuilder.AddCone(shaded, p + new Vector3(0.0f, 0.22f * scale, 0.0f), 0.10f * scale, 0.22f * scale, 6, canopyB);
+            }
+            else
+            {
+                HexMeshBuilder.AddFacetedCloudSphere(shaded, p + new Vector3(0.0f, 0.20f * scale, 0.0f), new Vector3(0.14f, 0.13f, 0.14f) * scale, 1, canopyB, canopyA);
+            }
+        }
+    }
+
     private static void AddLandmarkVisuals(
         SurfaceTool shaded3D,
         SurfaceTool emissive3D,
@@ -628,6 +686,7 @@ internal sealed class CityMapSceneRenderer : IDisposable
         int col,
         int row,
         CityLandmarkKind landmark,
+        bool richDetails,
         CivitasModelLibrary models,
         Node3D modelsParent,
         Symbolic2DBadgeLibrary badges2D,
@@ -640,10 +699,17 @@ internal sealed class CityMapSceneRenderer : IDisposable
                     Color marble = Color.FromHtml("#F8FAFC");
                     Color stone = Color.FromHtml("#94A3B8");
                     Color brass = Color.FromHtml("#D6A84E");
+                    Color warmGlow = Color.FromHtml("#FFE89E");
                     HexMeshBuilder.AddHexCap(shaded3D, top3D, 0.72f, top3D.Y, top3D.Y + 0.06f, stone, AsphaltSide);
                     HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.0f, 0.22f, 0.0f), new Vector3(0.58f, 0.32f, 0.48f), marble, stone);
                     HexMeshBuilder.AddPrism(shaded3D, top3D + new Vector3(0.0f, 0.38f, 0.0f), 0.22f, 0.16f, 8, brass, brass);
                     HexMeshBuilder.AddCone(shaded3D, top3D + new Vector3(0.0f, 0.54f, 0.0f), 0.18f, 0.28f, 8, brass);
+                    if (richDetails)
+                    {
+                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.0f, 0.22f, 0.0f), new Vector3(0.60f, 0.07f, 0.32f), warmGlow, warmGlow);
+                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.0f, 0.84f, 0.0f), new Vector3(0.06f, 0.08f, 0.06f), SelectionCyan, SelectionCyan);
+                    }
+
                     HexMeshBuilder.AddFlatRing(emissive3D, top3D, 0.74f, 0.82f, top3D.Y + 0.03f, 24, SelectionCyan);
                     break;
                 }
@@ -655,6 +721,11 @@ internal sealed class CityMapSceneRenderer : IDisposable
                     HexMeshBuilder.AddPrism(shaded3D, top3D + new Vector3(-0.22f, 0.0f, -0.10f), 0.16f, 0.44f, 10, siloCap, siloWall);
                     HexMeshBuilder.AddPrism(shaded3D, top3D + new Vector3(0.22f, 0.0f, -0.10f), 0.16f, 0.44f, 10, siloCap, siloWall);
                     HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.0f, 0.14f, 0.18f), new Vector3(0.42f, 0.28f, 0.26f), siloCap, barnWood);
+                    if (richDetails)
+                    {
+                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.0f, 0.14f, 0.32f), new Vector3(0.12f, 0.10f, 0.02f), Color.FromHtml("#FFE89E"), Color.FromHtml("#FFE89E"));
+                    }
+
                     break;
                 }
             case CityLandmarkKind.Marketplace:
@@ -666,6 +737,12 @@ internal sealed class CityMapSceneRenderer : IDisposable
                     HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(-0.18f, 0.22f, -0.10f), new Vector3(0.26f, 0.18f, 0.24f), pavilion, baseStone);
                     HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.18f, 0.22f, 0.12f), new Vector3(0.26f, 0.18f, 0.24f), canopy, baseStone);
                     HexMeshBuilder.AddCone(shaded3D, top3D + new Vector3(0.0f, 0.24f, 0.0f), 0.22f, 0.26f, 4, pavilion);
+                    if (richDetails)
+                    {
+                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(-0.18f, 0.33f, -0.10f), new Vector3(0.10f, 0.04f, 0.10f), Color.FromHtml("#FDE68A"), Color.FromHtml("#FDE68A"));
+                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.18f, 0.33f, 0.12f), new Vector3(0.10f, 0.04f, 0.10f), SelectionCyan, SelectionCyan);
+                    }
+
                     break;
                 }
             case CityLandmarkKind.Barracks:
@@ -692,6 +769,12 @@ internal sealed class CityMapSceneRenderer : IDisposable
                     HexMeshBuilder.AddCone(shaded3D, top3D + new Vector3(0.0f, 0.28f, 0.0f), 0.24f, 0.24f, 8, copper);
                     HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.28f, 0.34f, -0.20f), new Vector3(0.12f, 0.68f, 0.12f), cream, stone);
                     HexMeshBuilder.AddCone(shaded3D, top3D + new Vector3(0.28f, 0.68f, -0.20f), 0.09f, 0.16f, 4, copper);
+                    if (richDetails)
+                    {
+                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.28f, 0.58f, -0.20f), new Vector3(0.13f, 0.07f, 0.13f), SelectionCyan, SelectionCyan);
+                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.0f, 0.15f, 0.0f), new Vector3(0.70f, 0.05f, 0.34f), Color.FromHtml("#FFE89E"), Color.FromHtml("#FFE89E"));
+                    }
+
                     break;
                 }
             case CityLandmarkKind.PowerPlant:
@@ -703,6 +786,12 @@ internal sealed class CityMapSceneRenderer : IDisposable
                     HexMeshBuilder.AddPrism(shaded3D, top3D + new Vector3(-0.20f, 0.0f, -0.18f), 0.18f, 0.62f, 10, concrete, shadow);
                     HexMeshBuilder.AddPrism(shaded3D, top3D + new Vector3(0.20f, 0.0f, -0.18f), 0.18f, 0.62f, 10, concrete, shadow);
                     HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.0f, 0.30f, 0.18f), new Vector3(0.36f, 0.06f, 0.08f), coil, coil);
+                    if (richDetails)
+                    {
+                        HexMeshBuilder.AddFlatRing(emissive3D, top3D + new Vector3(-0.20f, 0.0f, -0.18f), 0.10f, 0.16f, top3D.Y + 0.625f, 10, coil);
+                        HexMeshBuilder.AddFlatRing(emissive3D, top3D + new Vector3(0.20f, 0.0f, -0.18f), 0.10f, 0.16f, top3D.Y + 0.625f, 10, coil);
+                    }
+
                     break;
                 }
             case CityLandmarkKind.Spaceport:

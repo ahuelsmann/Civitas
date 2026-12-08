@@ -1,3 +1,4 @@
+using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.World;
 using Godot;
@@ -18,6 +19,271 @@ internal static class HexMeshBuilder
     private static readonly Color WoodDark = new(0.36f, 0.22f, 0.12f);
     private static readonly Color CreamLight = new(0.97f, 0.94f, 0.84f);
     private static readonly Color CreamShade = new(0.86f, 0.82f, 0.71f);
+
+    public static void AddOrganicPlanetHexTile(
+        SurfaceTool terrainSurface,
+        SurfaceTool coastGlowSurface,
+        Vector3 center,
+        float radius,
+        TerrainKind terrain,
+        ReadOnlySpan<TerrainKind> neighborTerrains,
+        ReadOnlySpan<float> neighborHeights,
+        float plateauHeight,
+        Color plateauColor,
+        Color bevelColor,
+        Color skirtColor,
+        VisualSkin3DProfile skin,
+        float wrapPeriodX,
+        int seed)
+    {
+        ArgumentNullException.ThrowIfNull(terrainSurface);
+        ArgumentNullException.ThrowIfNull(coastGlowSurface);
+        ArgumentNullException.ThrowIfNull(skin);
+
+        static bool IsWaterTerrain(TerrainKind kind) => kind is TerrainKind.Ocean or TerrainKind.Coast;
+
+        bool selfIsWater = IsWaterTerrain(terrain);
+        uint hash = unchecked((uint)seed);
+        float tileBias = (((hash & 0x1F) / 31.0f) - 0.5f) * 0.045f;
+        Color baseTop = AdjustColorLuminance(plateauColor, tileBias);
+
+        // Compute deterministic periodic world-space coastal corner & midpoint contours (0 seams across tiles & E-W wrap).
+        Span<Vector3> outerCorners = stackalloc Vector3[6];
+        Span<float> cornerHeights = stackalloc float[6];
+        Span<bool> cornerIsCoast = stackalloc bool[6];
+        Span<Vector3> edgeMidpoints = stackalloc Vector3[6];
+        Span<float> edgeMidHeights = stackalloc float[6];
+        Span<bool> edgeIsCoast = stackalloc bool[6];
+
+        for (int k = 0; k < 6; k++)
+        {
+            TerrainKind nPrev = neighborTerrains[(k + 5) % 6];
+            TerrainKind nNext = neighborTerrains[k];
+            bool anyWater = selfIsWater || IsWaterTerrain(nPrev) || IsWaterTerrain(nNext);
+            bool anyLand = !selfIsWater || !IsWaterTerrain(nPrev) || !IsWaterTerrain(nNext);
+            bool isCoastCorner = anyWater && anyLand;
+            cornerIsCoast[k] = isCoastCorner;
+
+            Vector3 rawOffset = HexGridLayout.GetCornerOffset(k, radius);
+            float wx = center.X + rawOffset.X;
+            float wz = center.Z + rawOffset.Z;
+            if (isCoastCorner)
+            {
+                (float dx, float dz) = EvaluatePeriodicCoastPerturb(wx, wz, wrapPeriodX, radius * 0.145f);
+                wx += dx;
+                wz += dz;
+            }
+
+            if (selfIsWater)
+            {
+                cornerHeights[k] = plateauHeight;
+            }
+            else if (isCoastCorner)
+            {
+                cornerHeights[k] = 0.088f;
+            }
+            else
+            {
+                float hPrev = neighborHeights[(k + 5) % 6];
+                float hNext = neighborHeights[k];
+                float avgH = (plateauHeight + hPrev + hNext) / 3.0f;
+                cornerHeights[k] = avgH + EvaluatePeriodicLandRelief(wx, wz, wrapPeriodX, 0.042f);
+            }
+
+            outerCorners[k] = new Vector3(wx, cornerHeights[k], wz);
+        }
+
+        for (int i = 0; i < 6; i++)
+        {
+            int nextIdx = (i + 1) % 6;
+            bool isCoastEdge = selfIsWater != IsWaterTerrain(neighborTerrains[i]);
+            edgeIsCoast[i] = isCoastEdge;
+
+            Vector3 c0 = outerCorners[i];
+            Vector3 c1 = outerCorners[nextIdx];
+            float mx = (c0.X + c1.X) * 0.5f;
+            float mz = (c0.Z + c1.Z) * 0.5f;
+
+            if (isCoastEdge)
+            {
+                Vector3 outward = HexGridLayout.GetEdgeMidpointOffset((HexDirection)i, 1.0f);
+                Vector3 dir = new Vector3(outward.X, 0.0f, outward.Z).Normalized();
+                float bulge = EvaluatePeriodicEdgeWave(mx, mz, wrapPeriodX, radius * 0.165f);
+                mx += dir.X * bulge;
+                mz += dir.Z * bulge;
+            }
+
+            float my;
+            if (selfIsWater)
+            {
+                my = plateauHeight;
+            }
+            else if (isCoastEdge)
+            {
+                my = 0.088f;
+            }
+            else
+            {
+                my = ((c0.Y + c1.Y) * 0.5f) + EvaluatePeriodicLandRelief(mx, mz, wrapPeriodX, 0.018f);
+            }
+
+            edgeMidpoints[i] = new Vector3(mx, my, mz);
+            edgeMidHeights[i] = my;
+        }
+
+        // Inner faceted ring at 0.54R for rolling low-poly triangles matching Art-Bible 1a/1b
+        float centerRelief = selfIsWater
+            ? (((hash >> 5) & 0x0F) / 15.0f - 0.5f) * 0.008f
+            : EvaluatePeriodicLandRelief(center.X, center.Z, wrapPeriodX, terrain == TerrainKind.Hills ? 0.075f : 0.048f);
+        var innerCenter = new Vector3(center.X, plateauHeight + centerRelief, center.Z);
+
+        Span<Vector3> innerRing = stackalloc Vector3[6];
+        for (int k = 0; k < 6; k++)
+        {
+            Vector3 inOff = HexGridLayout.GetCornerOffset(k, radius * 0.54f);
+            float ix = center.X + inOff.X;
+            float iz = center.Z + inOff.Z;
+            float iy = selfIsWater
+                ? plateauHeight + ((((hash >> (k * 2)) & 0x03) - 1.5f) * 0.004f)
+                : plateauHeight + EvaluatePeriodicLandRelief(ix, iz, wrapPeriodX, terrain == TerrainKind.Hills ? 0.068f : 0.044f);
+            innerRing[k] = new Vector3(ix, iy, iz);
+        }
+
+        bool touchesAnyLand = false;
+        for (int i = 0; i < 6; i++)
+        {
+            if (edgeIsCoast[i])
+            {
+                touchesAnyLand = true;
+                break;
+            }
+        }
+
+        for (int i = 0; i < 6; i++)
+        {
+            int nextIdx = (i + 1) % 6;
+            float facetDeltaA = ((((hash >> (i * 3)) & 0x07) / 7.0f) - 0.5f) * 0.036f;
+            float facetDeltaB = ((((hash >> ((i * 3 + 7) % 24)) & 0x07) / 7.0f) - 0.5f) * 0.034f;
+            Color innerColor = AdjustColorLuminance(baseTop, facetDeltaA);
+            Color outerColor = AdjustColorLuminance(baseTop, facetDeltaB);
+
+            Vector3 i0 = innerRing[i];
+            Vector3 i1 = innerRing[nextIdx];
+            Vector3 o0 = outerCorners[i];
+            Vector3 o1 = outerCorners[nextIdx];
+            Vector3 m0 = edgeMidpoints[i];
+
+            AddFlatTriangle(terrainSurface, innerCenter, i0, i1, innerColor);
+
+            if (!selfIsWater && (edgeIsCoast[i] || cornerIsCoast[i] || cornerIsCoast[nextIdx]))
+            {
+                // Sculpt golden sandy beach terrace sloping smoothly from meadow down to water edge
+                Vector3 b0 = cornerIsCoast[i] ? i0.Lerp(o0, 0.58f) with { Y = 0.145f } : o0;
+                Vector3 b1 = cornerIsCoast[nextIdx] ? i1.Lerp(o1, 0.58f) with { Y = 0.145f } : o1;
+                Vector3 iMid = (i0 + i1) * 0.5f;
+                Vector3 bm = edgeIsCoast[i] ? iMid.Lerp(m0, 0.58f) with { Y = 0.145f } : m0;
+
+                Color beachUpper = AdjustColorLuminance(skin.BeachSandTopColor, facetDeltaA * 0.5f);
+                Color beachLower = AdjustColorLuminance(skin.BeachSandSlopeColor, facetDeltaB * 0.5f);
+
+                // Grass-to-beach transition band
+                AddFlatTriangle(terrainSurface, i0, b0, bm, outerColor);
+                AddFlatTriangle(terrainSurface, i0, bm, i1, innerColor);
+                AddFlatTriangle(terrainSurface, i1, bm, b1, outerColor);
+
+                // Sandy beach slope down into curved shoreline
+                AddFlatTriangle(terrainSurface, b0, o0, m0, beachUpper);
+                AddFlatTriangle(terrainSurface, b0, m0, bm, beachLower);
+                AddFlatTriangle(terrainSurface, bm, m0, o1, beachUpper);
+                AddFlatTriangle(terrainSurface, bm, o1, b1, beachLower);
+            }
+            else
+            {
+                AddFlatTriangle(terrainSurface, i0, o0, m0, outerColor);
+                AddFlatTriangle(terrainSurface, i0, m0, i1, AdjustColorLuminance(innerColor, -0.012f));
+                AddFlatTriangle(terrainSurface, i1, m0, o1, outerColor);
+            }
+
+            // Glowing turquoise shallow water shelf + crisp white shoreline foam along curved water edges
+            if (selfIsWater && edgeIsCoast[i])
+            {
+                float foamY = plateauHeight + 0.008f;
+                float glowY = plateauHeight + 0.005f;
+                Vector3 f0 = new(o0.X, foamY, o0.Z);
+                Vector3 fm = new(m0.X, foamY, m0.Z);
+                Vector3 f1 = new(o1.X, foamY, o1.Z);
+
+                Vector3 fIn0 = f0.Lerp(new Vector3(center.X, foamY, center.Z), 0.10f);
+                Vector3 fInM = fm.Lerp(new Vector3(center.X, foamY, center.Z), 0.12f);
+                Vector3 fIn1 = f1.Lerp(new Vector3(center.X, foamY, center.Z), 0.10f);
+
+                Color foamSolid = skin.CoastFoamColor with { A = 0.94f };
+                Color foamSoft = skin.CoastGlowInnerColor with { A = 0.88f };
+                AddGradientQuad(coastGlowSurface, fInM, fIn0, f0, fm, foamSoft, foamSoft, foamSolid, foamSolid);
+                AddGradientQuad(coastGlowSurface, fIn1, fInM, fm, f1, foamSoft, foamSoft, foamSolid, foamSolid);
+
+                Vector3 g0 = new(fIn0.X, glowY, fIn0.Z);
+                Vector3 gm = new(fInM.X, glowY, fInM.Z);
+                Vector3 g1 = new(fIn1.X, glowY, fIn1.Z);
+                Vector3 gCenter0 = g0.Lerp(new Vector3(center.X, glowY, center.Z), 0.88f);
+                Vector3 gCenterM = gm.Lerp(new Vector3(center.X, glowY, center.Z), 0.90f);
+                Vector3 gCenter1 = g1.Lerp(new Vector3(center.X, glowY, center.Z), 0.88f);
+
+                Color glowInner = skin.CoastGlowInnerColor;
+                Color glowOuter = skin.CoastGlowOuterColor;
+                AddGradientQuad(coastGlowSurface, gCenterM, gCenter0, g0, gm, glowOuter, glowOuter, glowInner, glowInner);
+                AddGradientQuad(coastGlowSurface, gCenter1, gCenterM, gm, g1, glowOuter, glowOuter, glowInner, glowInner);
+            }
+            else if (terrain == TerrainKind.Coast && !touchesAnyLand)
+            {
+                // Soft turquoise shallow-sea luminescence across open coastal shelf tiles
+                float glowY = plateauHeight + 0.004f;
+                Color shelfMid = skin.CoastGlowInnerColor with { A = 0.24f };
+                Color shelfEdge = skin.CoastGlowOuterColor with { A = 0.06f };
+                var cGlow = new Vector3(center.X, glowY, center.Z);
+                AddGradientTriangle(
+                    coastGlowSurface,
+                    cGlow,
+                    new Vector3(o0.X, glowY, o0.Z),
+                    new Vector3(m0.X, glowY, m0.Z),
+                    shelfMid,
+                    shelfEdge,
+                    shelfEdge);
+                AddGradientTriangle(
+                    coastGlowSurface,
+                    cGlow,
+                    new Vector3(m0.X, glowY, m0.Z),
+                    new Vector3(o1.X, glowY, o1.Z),
+                    shelfMid,
+                    shelfEdge,
+                    shelfEdge);
+            }
+        }
+    }
+
+    private static (float Dx, float Dz) EvaluatePeriodicCoastPerturb(float wx, float wz, float wrapPeriodX, float amplitude)
+    {
+        float phaseX = wrapPeriodX > 0.01f ? wx * (MathF.Tau / wrapPeriodX) : wx * 0.25f;
+        float dx = MathF.Sin((phaseX * 7.0f) + (wz * 1.45f)) * amplitude * 0.65f
+                 + MathF.Cos((phaseX * 13.0f) - (wz * 2.15f)) * amplitude * 0.35f;
+        float dz = MathF.Cos((phaseX * 9.0f) - (wz * 1.75f)) * amplitude * 0.65f
+                 + MathF.Sin((phaseX * 15.0f) + (wz * 2.35f)) * amplitude * 0.35f;
+        return (dx, dz);
+    }
+
+    private static float EvaluatePeriodicEdgeWave(float wx, float wz, float wrapPeriodX, float amplitude)
+    {
+        float phaseX = wrapPeriodX > 0.01f ? wx * (MathF.Tau / wrapPeriodX) : wx * 0.25f;
+        return (MathF.Sin((phaseX * 11.0f) + (wz * 2.30f)) * 0.62f
+              + MathF.Cos((phaseX * 19.0f) - (wz * 1.65f)) * 0.38f) * amplitude;
+    }
+
+    private static float EvaluatePeriodicLandRelief(float wx, float wz, float wrapPeriodX, float amplitude)
+    {
+        float phaseX = wrapPeriodX > 0.01f ? wx * (MathF.Tau / wrapPeriodX) : wx * 0.25f;
+        return (MathF.Sin((phaseX * 6.0f) + (wz * 1.15f)) * 0.58f
+              + MathF.Cos((phaseX * 11.0f) - (wz * 1.85f)) * 0.42f) * amplitude;
+    }
 
     public static void AddSeamlessHexTile(
         SurfaceTool surface,
@@ -337,15 +603,21 @@ internal static class HexMeshBuilder
         float radius,
         ReadOnlySpan<bool> edgeTouchesRevealed,
         ReadOnlySpan<float> edgeRevealedHeights,
-        int seed)
+        int seed,
+        VisualSkin3DProfile? skin = null)
     {
         ArgumentNullException.ThrowIfNull(solidCloudSurface);
         ArgumentNullException.ThrowIfNull(mistSurface);
 
+        bool volumetric = skin?.UseVolumetricCloudCanopy ?? false;
+        Color sunlit = skin?.CloudSunlitColor ?? Color.FromHtml("#EDF3FA");
+        Color midCloud = skin?.CloudMidColor ?? Color.FromHtml("#D6E3F2");
+        Color shadowCloud = skin?.CloudShadowColor ?? Color.FromHtml("#BACBE0");
+
         // World-space continuous height & color ensures zero seams between neighboring cloud hexes.
         float overlapRadius = radius * 1.045f;
         float centerY = GetCloudHeight(center.X, center.Z);
-        Color centerColor = GetCloudColor(center.X, center.Z, isHighlight: false);
+        Color centerColor = GetCloudColor(center.X, center.Z, isHighlight: volumetric, shadowCloud, midCloud, sunlit);
         var centerVert = new Vector3(center.X, centerY, center.Z);
 
         // Compute whether each corner touches any revealed neighbor edge.
@@ -377,7 +649,7 @@ internal static class HexMeshBuilder
                 Vector3 o1 = center + HexGridLayout.GetCornerOffset((i + 1) % 6, overlapRadius);
                 float y0 = GetCloudHeight(o0.X, o0.Z);
                 float y1 = GetCloudHeight(o1.X, o1.Z);
-                Color wedgeColor = GetCloudColor((center.X + o0.X + o1.X) / 3.0f, (center.Z + o0.Z + o1.Z) / 3.0f, isHighlight: false);
+                Color wedgeColor = GetCloudColor((center.X + o0.X + o1.X) / 3.0f, (center.Z + o0.Z + o1.Z) / 3.0f, isHighlight: volumetric, shadowCloud, midCloud, sunlit);
                 AddFlatTriangle(
                     solidCloudSurface,
                     centerVert,
@@ -386,7 +658,14 @@ internal static class HexMeshBuilder
                     wedgeColor);
             }
 
-            AddBillowingCloudPuffs(solidCloudSurface, center, centerY, seed, inset: false);
+            if (volumetric)
+            {
+                AddVolumetricCloudPuffs(solidCloudSurface, center, centerY, seed, inset: false, sunlit, midCloud, shadowCloud);
+            }
+            else
+            {
+                AddBillowingCloudPuffs(solidCloudSurface, center, centerY, seed, inset: false);
+            }
         }
         else
         {
@@ -408,10 +687,10 @@ internal static class HexMeshBuilder
                 var i1 = new Vector3(center.X + innerOff1.X, innerY1, center.Z + innerOff1.Z);
 
                 float y0 = cornerRevealed[i]
-                    ? cornerTerrainY[i] + 0.06f
+                    ? MathF.Max(cornerTerrainY[i] + 0.22f, innerY0 - 0.34f)
                     : GetCloudHeight(center.X + outerOff0.X, center.Z + outerOff0.Z);
                 float y1 = cornerRevealed[nextIdx]
-                    ? cornerTerrainY[nextIdx] + 0.06f
+                    ? MathF.Max(cornerTerrainY[nextIdx] + 0.22f, innerY1 - 0.34f)
                     : GetCloudHeight(center.X + outerOff1.X, center.Z + outerOff1.Z);
 
                 var o0 = new Vector3(center.X + outerOff0.X, y0, center.Z + outerOff0.Z);
@@ -428,12 +707,19 @@ internal static class HexMeshBuilder
                 }
                 else
                 {
-                    Color edgeCol = GetCloudColor((i0.X + o0.X + o1.X) / 3.0f, (i0.Z + o0.Z + o1.Z) / 3.0f, isHighlight: false);
+                    Color edgeCol = GetCloudColor((i0.X + o0.X + o1.X) / 3.0f, (i0.Z + o0.Z + o1.Z) / 3.0f, isHighlight: volumetric, shadowCloud, midCloud, sunlit);
                     AddFlatQuad(solidCloudSurface, i1, i0, o0, o1, edgeCol);
                 }
             }
 
-            AddBillowingCloudPuffs(solidCloudSurface, center, centerY, seed, inset: true);
+            if (volumetric)
+            {
+                AddVolumetricCloudPuffs(solidCloudSurface, center, centerY, seed, inset: true, sunlit, midCloud, shadowCloud);
+            }
+            else
+            {
+                AddBillowingCloudPuffs(solidCloudSurface, center, centerY, seed, inset: true);
+            }
         }
     }
 
@@ -446,8 +732,8 @@ internal static class HexMeshBuilder
         ArgumentNullException.ThrowIfNull(mistSurface);
 
         float overlapRadius = radius * 1.006f;
-        float y = height + 0.045f;
-        var mistColor = new Color(0.11f, 0.17f, 0.26f, 0.22f);
+        float y = height + 0.025f;
+        var mistColor = new Color(0.10f, 0.16f, 0.26f, 0.14f);
         var centerVert = new Vector3(center.X, y, center.Z);
 
         for (int i = 0; i < 6; i++)
@@ -535,13 +821,15 @@ internal static class HexMeshBuilder
         int seed,
         Color deepColor,
         Color midColor,
-        Color highlightColor)
+        Color highlightColor,
+        Color? wispAccentColor = null,
+        bool volumetric = false)
     {
         ArgumentNullException.ThrowIfNull(nebulaSurface);
         ArgumentNullException.ThrowIfNull(nebulaGlowSurface);
 
-        float overlapRadius = radius * 1.055f;
-        float centerY = 0.08f + (0.04f * MathF.Sin((center.X * 0.55f) + (center.Z * 0.45f)));
+        float overlapRadius = radius * 1.06f;
+        float centerY = 0.08f + (0.05f * MathF.Sin((center.X * 0.52f) + (center.Z * 0.44f)));
         var centerVert = new Vector3(center.X, centerY, center.Z);
 
         Span<bool> cornerRevealed = stackalloc bool[6];
@@ -554,6 +842,11 @@ internal static class HexMeshBuilder
                 touchesRevealed = true;
             }
         }
+
+        uint hash = unchecked((uint)seed);
+        float fx = (((hash & 0x0F) / 15.0f) - 0.5f) * 0.44f;
+        float fz = ((((hash >> 4) & 0x0F) / 15.0f) - 0.5f) * 0.44f;
+        Color wispCol = wispAccentColor ?? highlightColor;
 
         if (!touchesRevealed)
         {
@@ -569,11 +862,27 @@ internal static class HexMeshBuilder
                     deepColor);
             }
 
-            // Soft layered purple nebula billows overlapping adjacent tiles
-            uint hash = unchecked((uint)seed);
-            float fx = (((hash & 0x0F) / 15.0f) - 0.5f) * 0.45f;
-            float fz = ((((hash >> 4) & 0x0F) / 15.0f) - 0.5f) * 0.45f;
-            AddCloudDome(nebulaGlowSurface, center + new Vector3(fx, 0.08f, fz), radius * 0.85f, 0.16f, midColor with { A = 0.58f }, highlightColor with { A = 0.45f });
+            if (volumetric)
+            {
+                AddFacetedCloudSphere(
+                    nebulaGlowSurface,
+                    center + new Vector3(fx, 0.14f, fz),
+                    new Vector3(radius * 0.92f, 0.28f, radius * 0.88f),
+                    subdivisions: 1,
+                    highlightColor with { A = 0.68f },
+                    midColor with { A = 0.52f });
+                AddFacetedCloudSphere(
+                    nebulaGlowSurface,
+                    center + new Vector3(-fx * 0.7f, 0.22f, -fz * 0.7f),
+                    new Vector3(radius * 0.58f, 0.22f, radius * 0.58f),
+                    subdivisions: 1,
+                    wispCol with { A = 0.48f },
+                    highlightColor with { A = 0.34f });
+            }
+            else
+            {
+                AddCloudDome(nebulaGlowSurface, center + new Vector3(fx, 0.08f, fz), radius * 0.85f, 0.16f, midColor with { A = 0.58f }, highlightColor with { A = 0.45f });
+            }
         }
         else
         {
@@ -596,6 +905,17 @@ internal static class HexMeshBuilder
                 Color c1 = cornerRevealed[nextIdx] ? deepColor with { A = 0.0f } : deepColor with { A = 0.88f };
                 AddGradientQuad(nebulaGlowSurface, i1, i0, o0, o1, midColor with { A = 0.65f }, midColor with { A = 0.65f }, c0, c1);
             }
+
+            if (volumetric)
+            {
+                AddFacetedCloudSphere(
+                    nebulaGlowSurface,
+                    center + new Vector3(fx * 0.45f, 0.14f, fz * 0.45f),
+                    new Vector3(radius * 0.56f, 0.22f, radius * 0.56f),
+                    subdivisions: 1,
+                    wispCol with { A = 0.45f },
+                    midColor with { A = 0.28f });
+            }
         }
     }
 
@@ -605,7 +925,8 @@ internal static class HexMeshBuilder
         Vector3 maxBounds,
         float y,
         int starCount,
-        int seed)
+        int seed,
+        bool galacticDustBand = false)
     {
         ArgumentNullException.ThrowIfNull(surface);
 
@@ -616,10 +937,11 @@ internal static class HexMeshBuilder
         Color[] starPalette =
         [
             Color.FromHtml("#FFFFFF"),
-            Color.FromHtml("#CFE6FF"),
-            Color.FromHtml("#FFF1CF"),
+            Color.FromHtml("#BAE6FD"),
+            Color.FromHtml("#FEF08A"),
             Color.FromHtml("#A5C8FF"),
-            Color.FromHtml("#FFDFA6"),
+            Color.FromHtml("#FDBA74"),
+            Color.FromHtml("#E9D5FF"),
         ];
 
         for (int i = 0; i < starCount; i++)
@@ -628,8 +950,14 @@ internal static class HexMeshBuilder
             float u = (state & 0xFFFF) / 65535.0f;
             state = NextHash(state);
             float v = (state & 0xFFFF) / 65535.0f;
+            if (galacticDustBand && (i % 3 == 0))
+            {
+                // Concentrate a subtle luminous spiral dust-band diagonally across the sector
+                v = Math.Clamp((u * 0.62f) + 0.19f + ((v - 0.5f) * 0.34f), 0.02f, 0.98f);
+            }
+
             state = NextHash(state);
-            float size = 0.032f + (((state & 0xFF) / 255.0f) * 0.065f);
+            float size = 0.028f + (((state & 0xFF) / 255.0f) * 0.068f);
             float brightness = 0.45f + ((((state >> 8) & 0xFF) / 255.0f) * 0.55f);
             Color baseCol = starPalette[(state >> 16) % (uint)starPalette.Length];
             Color col = new(baseCol.R * brightness, baseCol.G * brightness, baseCol.B * brightness, 0.95f);
@@ -642,6 +970,16 @@ internal static class HexMeshBuilder
             var s = new Vector3(sx, y, sz + size);
             var w = new Vector3(sx - size, y, sz);
             AddFlatQuad(surface, n, e, s, w, col);
+
+            // Occasional 4-point hero sparkle cross for brightest stars
+            if (brightness > 0.90f && (i % 17 == 0))
+            {
+                float arm = size * 2.2f;
+                float thin = size * 0.32f;
+                Color sparkle = baseCol with { A = 0.85f };
+                AddFlatQuad(surface, new(sx, y, sz - arm), new(sx + thin, y, sz), new(sx, y, sz + arm), new(sx - thin, y, sz), sparkle);
+                AddFlatQuad(surface, new(sx, y, sz - thin), new(sx + arm, y, sz), new(sx, y, sz + thin), new(sx - arm, y, sz), sparkle);
+            }
         }
     }
 
@@ -1365,12 +1703,525 @@ internal static class HexMeshBuilder
         + (0.08f * MathF.Sin((x * 0.62f) + (z * 0.38f)))
         + (0.05f * MathF.Cos((x * 1.18f) - (z * 0.87f)));
 
-    private static Color GetCloudColor(float x, float z, bool isHighlight)
+    private static Color GetCloudColor(
+        float x,
+        float z,
+        bool isHighlight,
+        Color? shadowColor = null,
+        Color? midColor = null,
+        Color? sunlitColor = null)
     {
         float wave = 0.5f + (0.5f * MathF.Sin((x * 0.55f) - (z * 0.48f)));
-        Color baseTint = Color.FromHtml("#BACBE0");
-        Color brightTint = isHighlight ? Color.FromHtml("#EDF3FA") : Color.FromHtml("#D6E3F2");
+        Color baseTint = shadowColor ?? Color.FromHtml("#BACBE0");
+        Color brightTint = isHighlight
+            ? (sunlitColor ?? Color.FromHtml("#EDF3FA"))
+            : (midColor ?? Color.FromHtml("#D6E3F2"));
         return baseTint.Lerp(brightTint, wave);
+    }
+
+    private static void AddVolumetricCloudPuffs(
+        SurfaceTool surface,
+        Vector3 center,
+        float baseY,
+        int seed,
+        bool inset,
+        Color sunlit,
+        Color midCloud,
+        Color shadowCloud)
+    {
+        uint hash = unchecked((uint)seed);
+        float scale = inset ? 0.54f : 1.0f;
+        float flipX = (hash & 1) == 0 ? 1.0f : -1.0f;
+        float flipZ = (hash & 2) == 0 ? 1.0f : -1.0f;
+        float jitterX = ((((hash >> 4) & 0x0F) / 15.0f) - 0.5f) * 0.24f * scale;
+        float jitterZ = ((((hash >> 8) & 0x0F) / 15.0f) - 0.5f) * 0.24f * scale;
+
+        Vector3 p1 = center + new Vector3((0.24f * flipX * scale) + jitterX, baseY + (0.04f * scale), (-0.16f * flipZ * scale) + jitterZ);
+        AddFacetedCloudSphere(surface, p1, new Vector3(0.56f, 0.34f, 0.52f) * scale, subdivisions: 1, sunlit, shadowCloud);
+
+        Vector3 p2 = center + new Vector3((-0.30f * flipX * scale) - (jitterX * 0.5f), baseY + (0.01f * scale), (0.24f * flipZ * scale) + (jitterZ * 0.5f));
+        AddFacetedCloudSphere(surface, p2, new Vector3(0.46f, 0.28f, 0.44f) * scale, subdivisions: 1, midCloud, shadowCloud);
+
+        if (!inset)
+        {
+            Vector3 p3 = center + new Vector3((-0.05f * flipX) + jitterZ, baseY + 0.14f, (-0.28f * flipZ) - jitterX);
+            AddFacetedCloudSphere(surface, p3, new Vector3(0.40f, 0.26f, 0.38f), subdivisions: 1, sunlit, midCloud);
+        }
+    }
+
+    public static void AddFacetedCloudSphere(
+        SurfaceTool surface,
+        Vector3 center,
+        Vector3 radii,
+        int subdivisions,
+        Color upperColor,
+        Color lowerColor)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+        List<(Vector3 A, Vector3 B, Vector3 C)> tris = BuildIcosphereTriangles(subdivisions);
+        foreach ((Vector3 a, Vector3 b, Vector3 c) in tris)
+        {
+            Vector3 va = center + new Vector3(a.X * radii.X, a.Y * radii.Y, a.Z * radii.Z);
+            Vector3 vb = center + new Vector3(b.X * radii.X, b.Y * radii.Y, b.Z * radii.Z);
+            Vector3 vc = center + new Vector3(c.X * radii.X, c.Y * radii.Y, c.Z * radii.Z);
+            float avgNy = (a.Y + b.Y + c.Y) / 3.0f;
+            float t = Math.Clamp((avgNy + 0.55f) / 1.25f, 0.0f, 1.0f);
+            Color col = lowerColor.Lerp(upperColor, t);
+            AddFlatTriangle(surface, va, vc, vb, col);
+        }
+    }
+
+    public static Node3D CreateDetailedSunNode(Vector3 position, float radius, int seed)
+    {
+        var root = new Node3D { Name = "Sun", Position = position };
+
+        using var coreSurface = new SurfaceTool();
+        coreSurface.Begin(Mesh.PrimitiveType.Triangles);
+        Color sunBright = Color.FromHtml("#FEF08A");
+        Color sunMid = Color.FromHtml("#FACC15");
+        Color sunWarm = Color.FromHtml("#F59E0B");
+
+        int idx = 0;
+        foreach ((Vector3 a, Vector3 b, Vector3 c) in BuildIcosphereTriangles(2))
+        {
+            uint h = NextHash(unchecked((uint)(seed ^ (idx * 2654435761u))));
+            float s0 = 0.96f + ((h & 0x0F) / 15.0f * 0.08f);
+            float s1 = 0.96f + (((h >> 4) & 0x0F) / 15.0f * 0.08f);
+            float s2 = 0.96f + (((h >> 8) & 0x0F) / 15.0f * 0.08f);
+            float mix = ((h >> 12) & 0xFF) / 255.0f;
+            Color col = mix < 0.35f ? sunWarm.Lerp(sunMid, mix / 0.35f) : sunMid.Lerp(sunBright, (mix - 0.35f) / 0.65f);
+            AddFlatTriangle(coreSurface, a * (radius * s0), c * (radius * s2), b * (radius * s1), col);
+            idx++;
+        }
+
+        var coreMat = new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
+            Roughness = 0.30f,
+            EmissionEnabled = true,
+            Emission = sunMid,
+            EmissionEnergyMultiplier = 2.40f,
+        };
+        root.AddChild(new MeshInstance3D { Name = "SunCore", Mesh = coreSurface.Commit(), MaterialOverride = coreMat });
+
+        // Multi-shell translucent solar corona for radiant glow matching 1a
+        ReadOnlySpan<(float Scale, Color Tint, float Alpha)> coronas =
+        [
+            (1.18f, Color.FromHtml("#FDE047"), 0.28f),
+            (1.38f, Color.FromHtml("#FB923C"), 0.11f),
+        ];
+        foreach ((float cScale, Color cTint, float cAlpha) in coronas)
+        {
+            var coronaMat = new StandardMaterial3D
+            {
+                AlbedoColor = cTint with { A = cAlpha },
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                EmissionEnabled = true,
+                Emission = cTint,
+                EmissionEnergyMultiplier = 1.65f,
+            };
+            root.AddChild(new MeshInstance3D
+            {
+                Name = $"SunCorona_{cScale:0.00}",
+                Mesh = new SphereMesh { Radius = radius * cScale, Height = radius * cScale * 2.0f, Rings = 14, RadialSegments = 20 },
+                MaterialOverride = coronaMat,
+            });
+        }
+
+        var omni = new OmniLight3D
+        {
+            Name = "SolarOmniLight",
+            LightColor = Color.FromHtml("#FFE7A8"),
+            LightEnergy = 2.35f,
+            OmniRange = 20.0f,
+            OmniAttenuation = 0.85f,
+        };
+        root.AddChild(omni);
+
+        return root;
+    }
+
+    public static Node3D CreateDetailedEarthNode(string name, Vector3 position, float radius, int seed)
+    {
+        var root = new Node3D { Name = name, Position = position };
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+
+        Color oceanDeep = Color.FromHtml("#1D4ED8");
+        Color oceanMid = Color.FromHtml("#2563EB");
+        Color coastShelf = Color.FromHtml("#06B6D4");
+        Color landLush = Color.FromHtml("#22C55E");
+        Color landOlive = Color.FromHtml("#65A30D");
+        Color landHigh = Color.FromHtml("#CA8A04");
+        Color iceCap = Color.FromHtml("#F8FAFC");
+
+        float seedPhase = (seed & 0xFF) * 0.04f;
+        foreach ((Vector3 a, Vector3 b, Vector3 c) in BuildIcosphereTriangles(3))
+        {
+            Vector3 n = (a + b + c).Normalized();
+            float polarThresh = 0.78f + (0.06f * MathF.Sin((n.X * 6.0f) + seedPhase));
+            float continent = MathF.Sin((n.X * 3.1f) + seedPhase) * MathF.Cos((n.Z * 2.7f) - seedPhase)
+                            + (0.52f * MathF.Sin((n.Y * 4.0f) - (n.X * 2.4f)))
+                            + (0.32f * MathF.Cos((n.Z * 5.2f) + (n.Y * 3.6f)));
+
+            Color facetColor;
+            float rScale = 1.0f;
+            if (MathF.Abs(n.Y) > polarThresh)
+            {
+                facetColor = iceCap;
+                rScale = 1.015f;
+            }
+            else if (continent > 0.38f)
+            {
+                facetColor = landHigh;
+                rScale = 1.035f;
+            }
+            else if (continent > 0.14f)
+            {
+                facetColor = continent > 0.25f ? landOlive : landLush;
+                rScale = 1.022f;
+            }
+            else if (continent > 0.03f)
+            {
+                facetColor = coastShelf;
+            }
+            else
+            {
+                facetColor = continent > -0.25f ? oceanMid : oceanDeep;
+            }
+
+            AddFlatTriangle(surface, a * (radius * rScale), c * (radius * rScale), b * (radius * rScale), facetColor);
+        }
+
+        var globeMat = new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
+            Roughness = 0.62f,
+            EmissionEnabled = true,
+            Emission = Color.FromHtml("#1E40AF"),
+            EmissionEnergyMultiplier = 0.18f,
+        };
+        root.AddChild(new MeshInstance3D { Name = "EarthGlobe", Mesh = surface.Commit(), MaterialOverride = globeMat });
+
+        // Translucent glowing cyan-blue atmosphere shell matching 1a
+        var atmoMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.24f, 0.76f, 1.00f, 0.20f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            EmissionEnabled = true,
+            Emission = new Color(0.22f, 0.74f, 1.00f),
+            EmissionEnergyMultiplier = 0.75f,
+        };
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "EarthAtmosphere",
+            Mesh = new SphereMesh { Radius = radius * 1.11f, Height = radius * 2.22f, Rings = 14, RadialSegments = 20 },
+            MaterialOverride = atmoMat,
+        });
+
+        return root;
+    }
+
+    public static Node3D CreateDetailedMoonNode(string name, Vector3 position, float radius, int seed)
+    {
+        var root = new Node3D { Name = name, Position = position };
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+
+        // Deterministic crater centers distributed around the lunar sphere
+        Vector3[] craterDirs =
+        [
+            new Vector3(0.45f, 0.55f, 0.70f).Normalized(),
+            new Vector3(-0.62f, 0.35f, 0.70f).Normalized(),
+            new Vector3(0.20f, -0.42f, 0.88f).Normalized(),
+            new Vector3(-0.35f, -0.50f, -0.79f).Normalized(),
+            new Vector3(0.75f, -0.25f, -0.61f).Normalized(),
+            new Vector3(-0.78f, 0.45f, -0.43f).Normalized(),
+            new Vector3(0.05f, 0.88f, -0.47f).Normalized(),
+        ];
+
+        Color lunarLight = Color.FromHtml("#D1D8E2");
+        Color lunarMid = Color.FromHtml("#9CA6B5");
+        Color lunarCrater = Color.FromHtml("#646E7D");
+
+        static float EvaluateMoonDisplacement(Vector3 unitP, ReadOnlySpan<Vector3> dirs)
+        {
+            float d = 0.0f;
+            for (int i = 0; i < dirs.Length; i++)
+            {
+                float angDist = MathF.Acos(Math.Clamp(unitP.Dot(dirs[i]), -1.0f, 1.0f));
+                float bowlR = 0.24f + ((i % 3) * 0.08f);
+                if (angDist < bowlR)
+                {
+                    d += -0.10f * (1.0f - (angDist / bowlR));
+                }
+                else if (angDist < bowlR * 1.32f)
+                {
+                    d += 0.045f;
+                }
+            }
+
+            return 1.0f + d;
+        }
+
+        _ = seed;
+        foreach ((Vector3 a, Vector3 b, Vector3 c) in BuildIcosphereTriangles(3))
+        {
+            float da = EvaluateMoonDisplacement(a, craterDirs);
+            float db = EvaluateMoonDisplacement(b, craterDirs);
+            float dc = EvaluateMoonDisplacement(c, craterDirs);
+            float avgD = (da + db + dc) / 3.0f;
+            Color col = avgD < 0.965f ? lunarCrater : (avgD > 1.015f ? lunarLight : lunarMid);
+            AddFlatTriangle(surface, a * (radius * da), c * (radius * dc), b * (radius * db), col);
+        }
+
+        var moonMat = new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
+            Roughness = 0.88f,
+            EmissionEnabled = true,
+            Emission = lunarMid,
+            EmissionEnergyMultiplier = 0.14f,
+        };
+        root.AddChild(new MeshInstance3D { Name = "MoonMesh", Mesh = surface.Commit(), MaterialOverride = moonMat });
+        return root;
+    }
+
+    public static Node3D CreateDetailedOuterPlanetNode(string name, Vector3 position, float radius, int variant)
+    {
+        var root = new Node3D { Name = name, Position = position };
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+
+        (Color bandA, Color bandB, Color bandC, bool hasRings) = (variant % 3) switch
+        {
+            0 => (Color.FromHtml("#FDE68A"), Color.FromHtml("#D97706"), Color.FromHtml("#92400E"), true),
+            1 => (Color.FromHtml("#FB923C"), Color.FromHtml("#C2410C"), Color.FromHtml("#F8FAFC"), false),
+            _ => (Color.FromHtml("#67E8F9"), Color.FromHtml("#0284C7"), Color.FromHtml("#1E3A8A"), true),
+        };
+
+        foreach ((Vector3 a, Vector3 b, Vector3 c) in BuildIcosphereTriangles(2))
+        {
+            Vector3 n = (a + b + c).Normalized();
+            Color col;
+            if ((variant % 3) == 1 && MathF.Abs(n.Y) > 0.80f)
+            {
+                col = bandC;
+            }
+            else
+            {
+                float band = 0.5f + (0.5f * MathF.Sin(n.Y * 11.0f));
+                col = bandA.Lerp(bandB, band);
+            }
+
+            AddFlatTriangle(surface, a * radius, c * radius, b * radius, col);
+        }
+
+        var mat = new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
+            Roughness = 0.65f,
+            EmissionEnabled = true,
+            Emission = bandB,
+            EmissionEnergyMultiplier = 0.16f,
+        };
+        root.AddChild(new MeshInstance3D { Name = "PlanetBody", Mesh = surface.Commit(), MaterialOverride = mat });
+
+        if (hasRings)
+        {
+            using var ringSurf = new SurfaceTool();
+            ringSurf.Begin(Mesh.PrimitiveType.Triangles);
+            AddFlatRing(ringSurf, Vector3.Zero, radius * 1.32f, radius * 1.88f, 0.0f, 24, bandA with { A = 0.72f });
+            AddFlatRing(ringSurf, Vector3.Zero, radius * 1.94f, radius * 2.15f, 0.0f, 24, bandB with { A = 0.50f });
+            var ringMat = new StandardMaterial3D
+            {
+                VertexColorUseAsAlbedo = true,
+                VertexColorIsSrgb = true,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                Roughness = 0.55f,
+            };
+            root.AddChild(new MeshInstance3D
+            {
+                Name = "PlanetaryRings",
+                Mesh = ringSurf.Commit(),
+                MaterialOverride = ringMat,
+                RotationDegrees = new Vector3(22.0f, 0.0f, -14.0f),
+            });
+        }
+
+        return root;
+    }
+
+    public static Node3D CreateSpaceJumpGateNode(string name, Vector3 position, float radius)
+    {
+        var root = new Node3D
+        {
+            Name = name,
+            Position = position,
+            RotationDegrees = new Vector3(18.0f, -26.0f, 10.0f),
+        };
+
+        var frameMat = new StandardMaterial3D
+        {
+            AlbedoColor = Color.FromHtml("#334155"),
+            Metallic = 0.65f,
+            Roughness = 0.32f,
+        };
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "JumpGateChassis",
+            Mesh = new TorusMesh { InnerRadius = radius * 0.78f, OuterRadius = radius, Rings = 24, RingSegments = 10 },
+            MaterialOverride = frameMat,
+        });
+
+        var plasmaMat = new StandardMaterial3D
+        {
+            AlbedoColor = Color.FromHtml("#22E8FF"),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = Color.FromHtml("#22E8FF"),
+            EmissionEnergyMultiplier = 2.40f,
+        };
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "JumpGatePlasmaRing",
+            Mesh = new TorusMesh { InnerRadius = radius * 0.70f, OuterRadius = radius * 0.82f, Rings = 24, RingSegments = 8 },
+            MaterialOverride = plasmaMat,
+        });
+
+        var fieldMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.14f, 0.88f, 1.00f, 0.22f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+        };
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "JumpGateField",
+            Mesh = new CylinderMesh { TopRadius = radius * 0.70f, BottomRadius = radius * 0.70f, Height = 0.015f, RadialSegments = 24 },
+            MaterialOverride = fieldMat,
+        });
+
+        return root;
+    }
+
+    public static Node3D CreateAsteroidOutpostNode(string name, Vector3 position, int seed)
+    {
+        var root = new Node3D { Name = name, Position = position };
+        using var rockSurf = new SurfaceTool();
+        rockSurf.Begin(Mesh.PrimitiveType.Triangles);
+
+        using var glowSurf = new SurfaceTool();
+        glowSurf.Begin(Mesh.PrimitiveType.Triangles);
+
+        Color rockLight = Color.FromHtml("#A8A29E");
+        Color rockDark = Color.FromHtml("#645E58");
+        Color metal = Color.FromHtml("#CBD5E1");
+        Color cyan = Color.FromHtml("#22E8FF");
+
+        // Primary faceted asteroid body + orbital outpost dome/antenna matching 1a top-left
+        AddFacetedCloudSphere(rockSurf, new Vector3(0.0f, 0.05f, 0.0f), new Vector3(0.30f, 0.20f, 0.25f), subdivisions: 1, rockLight, rockDark);
+        AddBox(rockSurf, new Vector3(0.0f, 0.24f, 0.0f), new Vector3(0.18f, 0.14f, 0.18f), metal, rockDark);
+        AddPrism(rockSurf, new Vector3(-0.04f, 0.31f, -0.02f), 0.07f, 0.12f, 6, metal, rockDark);
+        AddBox(glowSurf, new Vector3(-0.04f, 0.45f, -0.02f), new Vector3(0.05f, 0.04f, 0.05f), cyan, cyan);
+
+        // Orbiting satellite asteroid rocks
+        uint h = unchecked((uint)seed);
+        ReadOnlySpan<(float Dx, float Dy, float Dz, float S)> chunks =
+        [
+            (-0.42f, 0.04f, -0.22f, 0.14f),
+            (0.40f, 0.02f, 0.24f, 0.12f),
+            (-0.28f, -0.02f, 0.36f, 0.10f),
+            (0.34f, 0.08f, -0.30f, 0.11f),
+        ];
+        for (int i = 0; i < chunks.Length; i++)
+        {
+            (float dx, float dy, float dz, float s) = chunks[i];
+            float j = (((h >> (i * 3)) & 0x07) / 7.0f - 0.5f) * 0.08f;
+            AddFacetedCloudSphere(rockSurf, new Vector3(dx + j, dy, dz - j), new Vector3(s, s * 0.78f, s * 0.90f), 1, rockLight, rockDark);
+        }
+
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "AsteroidRocks",
+            Mesh = rockSurf.Commit(),
+            MaterialOverride = CreateVertexColorMaterial(roughness: 0.85f),
+        });
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "AsteroidBeacons",
+            Mesh = glowSurf.Commit(),
+            MaterialOverride = CreateVertexColorMaterial(unshaded: true, emissionEnergy: 1.85f),
+        });
+        return root;
+    }
+
+    private static List<(Vector3 A, Vector3 B, Vector3 C)> BuildIcosphereTriangles(int subdivisions)
+    {
+        float t = (1.0f + MathF.Sqrt(5.0f)) * 0.5f;
+        Vector3[] baseVerts =
+        [
+            new Vector3(-1, t, 0).Normalized(), new Vector3(1, t, 0).Normalized(),
+            new Vector3(-1, -t, 0).Normalized(), new Vector3(1, -t, 0).Normalized(),
+            new Vector3(0, -1, t).Normalized(), new Vector3(0, 1, t).Normalized(),
+            new Vector3(0, -1, -t).Normalized(), new Vector3(0, 1, -t).Normalized(),
+            new Vector3(t, 0, -1).Normalized(), new Vector3(t, 0, 1).Normalized(),
+            new Vector3(-t, 0, -1).Normalized(), new Vector3(-t, 0, 1).Normalized(),
+        ];
+
+        var tris = new List<(Vector3 A, Vector3 B, Vector3 C)>
+        {
+            (baseVerts[0], baseVerts[11], baseVerts[5]),
+            (baseVerts[0], baseVerts[5], baseVerts[1]),
+            (baseVerts[0], baseVerts[1], baseVerts[7]),
+            (baseVerts[0], baseVerts[7], baseVerts[10]),
+            (baseVerts[0], baseVerts[10], baseVerts[11]),
+            (baseVerts[1], baseVerts[5], baseVerts[9]),
+            (baseVerts[5], baseVerts[11], baseVerts[4]),
+            (baseVerts[11], baseVerts[10], baseVerts[2]),
+            (baseVerts[10], baseVerts[7], baseVerts[6]),
+            (baseVerts[7], baseVerts[1], baseVerts[8]),
+            (baseVerts[3], baseVerts[9], baseVerts[4]),
+            (baseVerts[3], baseVerts[4], baseVerts[2]),
+            (baseVerts[3], baseVerts[2], baseVerts[6]),
+            (baseVerts[3], baseVerts[6], baseVerts[8]),
+            (baseVerts[3], baseVerts[8], baseVerts[9]),
+            (baseVerts[4], baseVerts[9], baseVerts[5]),
+            (baseVerts[2], baseVerts[4], baseVerts[11]),
+            (baseVerts[6], baseVerts[2], baseVerts[10]),
+            (baseVerts[8], baseVerts[6], baseVerts[7]),
+            (baseVerts[9], baseVerts[8], baseVerts[1]),
+        };
+
+        for (int s = 0; s < subdivisions; s++)
+        {
+            var next = new List<(Vector3 A, Vector3 B, Vector3 C)>(tris.Count * 4);
+            foreach ((Vector3 a, Vector3 b, Vector3 c) in tris)
+            {
+                Vector3 ab = (a + b).Normalized();
+                Vector3 bc = (b + c).Normalized();
+                Vector3 ca = (c + a).Normalized();
+                next.Add((a, ab, ca));
+                next.Add((b, bc, ab));
+                next.Add((c, ca, bc));
+                next.Add((ab, bc, ca));
+            }
+
+            tris = next;
+        }
+
+        return tris;
     }
 
     private static void AddBillowingCloudPuffs(SurfaceTool surface, Vector3 center, float baseY, int seed, bool inset)
