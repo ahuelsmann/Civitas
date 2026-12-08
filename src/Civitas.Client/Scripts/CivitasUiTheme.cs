@@ -143,6 +143,7 @@ internal static class CivitasUiTheme
         button.MouseFilter = Control.MouseFilterEnum.Stop;
         button.MouseForcePassScrollEvents = false;
         button.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+        HudKeycapFactory.SyncButtonVisualState(button, isActive, padH, padV, fontSize);
     }
 
     public static StyleBoxFlat CreateMovementPipStyle(bool filled)
@@ -290,7 +291,7 @@ internal static class CivitasUiTheme
         var button = new Button
         {
             Name = "EndTurnButton",
-            CustomMinimumSize = new Vector2(174.0f, 48.0f),
+            CustomMinimumSize = new Vector2(190.0f, 48.0f),
             Flat = true,
             FocusMode = Control.FocusModeEnum.None,
             MouseFilter = Control.MouseFilterEnum.Stop,
@@ -328,7 +329,7 @@ internal static class CivitasUiTheme
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        row.AddThemeConstantOverride("separation", 6);
+        row.AddThemeConstantOverride("separation", 7);
 
         Control playIcon = CreateVectorIcon(ResourceIconKind.PlayArrow, CyanAccent, 14.0f);
         playIcon.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
@@ -342,18 +343,16 @@ internal static class CivitasUiTheme
         turnLabel.AddThemeFontSizeOverride("font_size", 16);
         turnLabel.AddThemeColorOverride("font_color", TextPrimary);
 
-        var shortcutLabel = new Label
-        {
-            Text = "[Space]",
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        shortcutLabel.AddThemeFontSizeOverride("font_size", 14);
-        shortcutLabel.AddThemeColorOverride("font_color", BrassAccent);
+        PanelContainer spaceKeycap = HudKeycapFactory.CreateKeycapBadge(
+            "Space",
+            KeycapAccent.Amber,
+            isActive: true,
+            fontSize: 12,
+            minWidthOverride: 48);
 
         row.AddChild(playIcon);
         row.AddChild(turnLabel);
-        row.AddChild(shortcutLabel);
+        row.AddChild(spaceKeycap);
         contentCenter.AddChild(row);
 
         button.AddChild(backdrop);

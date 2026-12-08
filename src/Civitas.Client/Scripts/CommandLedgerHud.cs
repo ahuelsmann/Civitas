@@ -35,15 +35,15 @@ internal readonly record struct HudCallbacks(
 /// </summary>
 public partial class CommandLedgerHud : CanvasLayer
 {
-    private static readonly (LedgerTab Tab, string ShortLabel, string CompactLabel, string FullTitle)[] LedgerTabDefinitions =
+    private static readonly (LedgerTab Tab, string KeyText, string ShortName, string FullTitle)[] LedgerTabDefinitions =
     [
-        (LedgerTab.Overview, "F1 Units", "F1", "F1 — UNITS & OVERVIEW LEDGER (UNITS, WORLD, SETTLEMENTS & BORDERS)"),
-        (LedgerTab.Economy, "F2 Economy", "F2", "F2 — ECONOMY LEDGER (PLANETARY & SPACE RESOURCES, YIELDS & DEPOSITS)"),
-        (LedgerTab.Sites, "F3 Sites", "F3", "F3 — SITES LEDGER (UNITS, SETTLEMENTS & CELESTIAL NODES)"),
-        (LedgerTab.Borders, "F4 Borders", "F4", "F4 — BORDERS LEDGER (TILE-OWNED FRONTIERS & CROSSINGS)"),
-        (LedgerTab.Diplomacy, "F5 Diplomacy", "F5", "F5 — DIPLOMACY LEDGER (POLITIES, REGIMES & PACTS)"),
-        (LedgerTab.Trees, "F6 Trees", "F6", "F6 — TREES LEDGER (TECHNOLOGY, CULTURE & LAWS PROGRESSION)"),
-        (LedgerTab.Rankings, "F7 Rankings", "F7", "F7 — DISCIPLINE LEDGER (TERRITORIAL, CIVIC & EXPLORATION)"),
+        (LedgerTab.Overview, "F1", "Units", "F1 — UNITS & OVERVIEW LEDGER (UNITS, WORLD, SETTLEMENTS & BORDERS)"),
+        (LedgerTab.Economy, "F2", "Economy", "F2 — ECONOMY LEDGER (PLANETARY & SPACE RESOURCES, YIELDS & DEPOSITS)"),
+        (LedgerTab.Sites, "F3", "Sites", "F3 — SITES LEDGER (UNITS, SETTLEMENTS & CELESTIAL NODES)"),
+        (LedgerTab.Borders, "F4", "Borders", "F4 — BORDERS LEDGER (TILE-OWNED FRONTIERS & CROSSINGS)"),
+        (LedgerTab.Diplomacy, "F5", "Diplomacy", "F5 — DIPLOMACY LEDGER (POLITIES, REGIMES & PACTS)"),
+        (LedgerTab.Trees, "F6", "Trees", "F6 — TREES LEDGER (TECHNOLOGY, CULTURE & LAWS PROGRESSION)"),
+        (LedgerTab.Rankings, "F7", "Rankings", "F7 — DISCIPLINE LEDGER (TERRITORIAL, CIVIC & EXPLORATION)"),
     ];
 
     private const float CompactHudWidthThreshold = 1180.0f;
@@ -461,7 +461,7 @@ public partial class CommandLedgerHud : CanvasLayer
 
         if (_contextCardPanel is not null)
         {
-            float cardWidth = compact ? MathF.Max(260.0f, MathF.Min(350.0f, width - 24.0f)) : 380.0f;
+            float cardWidth = compact ? MathF.Max(280.0f, MathF.Min(360.0f, width - 24.0f)) : 424.0f;
             _contextCardPanel.CustomMinimumSize = new Vector2(cardWidth, 0.0f);
             _contextCardPanel.OffsetRight = 14.0f + cardWidth;
 
@@ -472,11 +472,11 @@ public partial class CommandLedgerHud : CanvasLayer
             _contextCardPanel.OffsetBottom = bottomOffset;
         }
 
-        foreach (var (tab, _, compactLabel, _) in LedgerTabDefinitions)
+        foreach (var (tab, _, shortName, _) in LedgerTabDefinitions)
         {
             if (_dockTabButtons.TryGetValue(tab, out Button? dockButton))
             {
-                dockButton.Text = compactLabel;
+                HudKeycapFactory.SetButtonLabel(dockButton, compact ? string.Empty : shortName);
             }
         }
 
@@ -515,7 +515,7 @@ public partial class CommandLedgerHud : CanvasLayer
 
         if (_scaleButtons.TryGetValue(MapScale.City, out Button? cityButton))
         {
-            cityButton.Disabled = !hasAnySettlement;
+            HudKeycapFactory.SetButtonDisabled(cityButton, !hasAnySettlement);
             cityButton.TooltipText = hasAnySettlement
                 ? "Enter City Map [0]"
                 : "Found a Pioneer Camp [B] or Ancient City first";
@@ -574,24 +574,24 @@ public partial class CommandLedgerHud : CanvasLayer
             ((selectedUnit is { Kind: UnitKind.Settler, IsAlive: true } && selectedUnit.ActionPoints > 0) ||
              session.Settler.IsAlive);
         bool canUpgrade = scale == MapScale.Planet && canUpgradeCamp;
-        _buildSiteToggleButton.Disabled = scale != MapScale.Planet;
+        HudKeycapFactory.SetButtonDisabled(_buildSiteToggleButton, scale != MapScale.Planet);
         CivitasUiTheme.ApplyPillButtonTheme(
             _buildSiteToggleButton,
             isActive: scale == MapScale.Planet && _isSitePaletteOpen,
             brassAccent: true,
             padH: 8,
-            padV: 6,
+            padV: 5,
             fontSize: 13);
 
         if (_renderedCanSettle != canSettle)
         {
-            _settleButton.Disabled = !canSettle;
+            HudKeycapFactory.SetButtonDisabled(_settleButton, !canSettle);
             _renderedCanSettle = canSettle;
         }
 
         if (_renderedCanUpgrade != canUpgrade)
         {
-            _upgradeButton.Disabled = !canUpgrade;
+            HudKeycapFactory.SetButtonDisabled(_upgradeButton, !canUpgrade);
             _renderedCanUpgrade = canUpgrade;
         }
     }
@@ -866,15 +866,19 @@ public partial class CommandLedgerHud : CanvasLayer
         {
             UnitActionKind primary = selectedUnit.Spec.PrimaryActionKind;
             _activePrimaryUnitAction = primary;
-            _primaryUnitActionButton.Text = string.Create(CultureInfo.InvariantCulture, $"{primary.GetDisplayName()} [E]");
-            _primaryUnitActionButton.Disabled = selectedUnit.ActionPoints < PlanetaryUnitActionResolver.GetActionPointCost(primary);
+            HudKeycapFactory.SetButtonLabel(_primaryUnitActionButton, primary.GetDisplayName());
+            HudKeycapFactory.SetButtonDisabled(
+                _primaryUnitActionButton,
+                selectedUnit.ActionPoints < PlanetaryUnitActionResolver.GetActionPointCost(primary));
             _primaryUnitActionButton.TooltipText = string.Create(
                 CultureInfo.InvariantCulture,
                 $"Execute {primary.GetDisplayName()} (1 AP) [E]");
 
             bool canFortifyKind = PlanetaryUnitActionResolver.CanPerformAction(selectedUnit.Kind, UnitActionKind.Fortify);
             _fortifyUnitButton.Visible = canFortifyKind;
-            _fortifyUnitButton.Disabled = !canFortifyKind || selectedUnit.IsFortified || selectedUnit.ActionPoints < 1;
+            HudKeycapFactory.SetButtonDisabled(
+                _fortifyUnitButton,
+                !canFortifyKind || selectedUnit.IsFortified || selectedUnit.ActionPoints < 1);
         }
 
         if (isPlanet)
@@ -902,7 +906,7 @@ public partial class CommandLedgerHud : CanvasLayer
         _renderedScale = activeScale;
         foreach ((MapScale scale, Button button) in _scaleButtons)
         {
-            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: scale == activeScale, brassAccent: false, padH: 13, padV: 6, fontSize: 15);
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: scale == activeScale, brassAccent: false, padH: 10, padV: 5, fontSize: 14);
         }
     }
 
@@ -911,15 +915,15 @@ public partial class CommandLedgerHud : CanvasLayer
         if (_renderedGridVisible != isGridVisible)
         {
             _renderedGridVisible = isGridVisible;
-            _gridToggleButton.Text = isGridVisible ? "Grid: ON [G]" : "Grid: OFF [G]";
-            CivitasUiTheme.ApplyPillButtonTheme(_gridToggleButton, isActive: isGridVisible, brassAccent: false, padH: 12, padV: 6, fontSize: 14);
+            HudKeycapFactory.SetButtonLabel(_gridToggleButton, isGridVisible ? "Grid: ON" : "Grid: OFF");
+            CivitasUiTheme.ApplyPillButtonTheme(_gridToggleButton, isActive: isGridVisible, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
         }
 
         if (_renderedViewMode != viewMode)
         {
             _renderedViewMode = viewMode;
-            _viewModeToggleButton.Text = viewMode == CameraViewMode.TopDown2D ? "90° 2D [Tab]" : "32° 3D [Tab]";
-            CivitasUiTheme.ApplyPillButtonTheme(_viewModeToggleButton, isActive: viewMode == CameraViewMode.TopDown2D, brassAccent: false, padH: 12, padV: 6, fontSize: 14);
+            HudKeycapFactory.SetButtonLabel(_viewModeToggleButton, viewMode == CameraViewMode.TopDown2D ? "90° 2D" : "32° 3D");
+            CivitasUiTheme.ApplyPillButtonTheme(_viewModeToggleButton, isActive: viewMode == CameraViewMode.TopDown2D, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
         }
     }
 
@@ -927,12 +931,12 @@ public partial class CommandLedgerHud : CanvasLayer
     {
         foreach ((LedgerTab tab, Button button) in _dockTabButtons)
         {
-            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: isOpen && tab == activeTab, brassAccent: true, padH: 10, padV: 6, fontSize: 15);
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: isOpen && tab == activeTab, brassAccent: true, padH: 9, padV: 5, fontSize: 14);
         }
 
         foreach ((LedgerTab tab, Button button) in _overlayTabButtons)
         {
-            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: isOpen && tab == activeTab, brassAccent: true, padH: 12, padV: 6, fontSize: 15);
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: isOpen && tab == activeTab, brassAccent: true, padH: 11, padV: 5, fontSize: 14);
         }
     }
 
@@ -970,7 +974,7 @@ public partial class CommandLedgerHud : CanvasLayer
             : string.Create(CultureInfo.InvariantCulture, $"{_ledgerTree.GetColumnTitle(_sortColumn)} ({(_sortAscending ? "ASC" : "DESC")})");
         _ledgerSubtitleLabel.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"Scale: {_currentScale}  |  Rows: {_currentEntries.Count}  |  Sort: {sortText}  ·  1-4: Sort  ·  Space: Flip  ·  F1-F7: Switch Tab  ·  Esc: Close");
+            $"Scale: {_currentScale}  |  Rows: {_currentEntries.Count}  |  Sort: {sortText}");
 
         _ledgerTree.Clear();
         _treeRowNodeIds.Clear();
@@ -1201,10 +1205,10 @@ public partial class CommandLedgerHud : CanvasLayer
         var scaleRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         scaleRow.AddThemeConstantOverride("separation", 5);
 
-        AddScaleButton(scaleRow, MapScale.City, "City", "Enter City Map [0]");
-        AddScaleButton(scaleRow, MapScale.Planet, "Earth", "Jump to Planetary Theater [1]");
-        AddScaleButton(scaleRow, MapScale.StarSystem, "Star System", "Jump to Star System Theater [2]");
-        AddScaleButton(scaleRow, MapScale.Galaxy, "Galaxy", "Jump to Galactic Sector Theater [3]");
+        AddScaleButton(scaleRow, MapScale.City, "City", "0", "Enter City Map [0]");
+        AddScaleButton(scaleRow, MapScale.Planet, "Earth", "1", "Jump to Planetary Theater [1]");
+        AddScaleButton(scaleRow, MapScale.StarSystem, "Star System", "2", "Jump to Star System Theater [2]");
+        AddScaleButton(scaleRow, MapScale.Galaxy, "Galaxy", "3", "Jump to Galactic Sector Theater [3]");
         scalePanel.AddChild(scaleRow);
 
         _topBarFlow.AddChild(resourcePanel);
@@ -1241,28 +1245,33 @@ public partial class CommandLedgerHud : CanvasLayer
         flow.AddThemeConstantOverride("h_separation", 6);
         flow.AddThemeConstantOverride("v_separation", 5);
 
-        AddCityToolButton(flow, CityBuildTool.Inspect, "Inspect [V]", "Inspect City Hex [V]");
-        AddCityToolButton(flow, CityBuildTool.Road, "Road [4]", "Pave Asphalt Road (1 Mat, 2 Cr) [4]");
-        AddCityToolButton(flow, CityBuildTool.Residential, "Residential [5]", "Zone Green Residential (4 Cr) [5]");
-        AddCityToolButton(flow, CityBuildTool.Commercial, "Commercial [6]", "Zone Blue Commercial (4 Cr) [6]");
-        AddCityToolButton(flow, CityBuildTool.Industrial, "Industrial [7]", "Zone Yellow Industrial (4 Cr) [7]");
-        AddCityToolButton(flow, CityBuildTool.Granary, "Granary [8]", "Build Granary (4 Mat, 8 Cr) [8]");
-        AddCityToolButton(flow, CityBuildTool.Marketplace, "Market [M]", "Build Marketplace (4 Mat, 10 Cr) [M]");
-        AddCityToolButton(flow, CityBuildTool.Barracks, "Barracks [K]", "Build Barracks (6 Mat, 12 Cr) [K]");
-        AddCityToolButton(flow, CityBuildTool.University, "Univ [Y]", "Build University (6 Mat, 2 Eng, 16 Cr) [Y]");
-        AddCityToolButton(flow, CityBuildTool.PowerPlant, "Power Plant [9]", "Build Power Plant (8 Mat, 14 Cr) [9]");
-        AddCityToolButton(flow, CityBuildTool.Spaceport, "Spaceport [P]", "Build Spaceport (12 Mat, 6 Eng, 24 Cr) [P]");
-        AddCityToolButton(flow, CityBuildTool.Demolish, "Clear [X]", "Clear built road, zone, or landmark [X]");
+        AddCityToolButton(flow, CityBuildTool.Inspect, "Inspect", "V", "Inspect City Hex [V]");
+        AddCityToolButton(flow, CityBuildTool.Road, "Road", "4", "Pave Asphalt Road (1 Mat, 2 Cr) [4]");
+        AddCityToolButton(flow, CityBuildTool.Residential, "Residential", "5", "Zone Green Residential (4 Cr) [5]");
+        AddCityToolButton(flow, CityBuildTool.Commercial, "Commercial", "6", "Zone Blue Commercial (4 Cr) [6]");
+        AddCityToolButton(flow, CityBuildTool.Industrial, "Industrial", "7", "Zone Yellow Industrial (4 Cr) [7]");
+        AddCityToolButton(flow, CityBuildTool.Granary, "Granary", "8", "Build Granary (4 Mat, 8 Cr) [8]");
+        AddCityToolButton(flow, CityBuildTool.Marketplace, "Market", "M", "Build Marketplace (4 Mat, 10 Cr) [M]");
+        AddCityToolButton(flow, CityBuildTool.Barracks, "Barracks", "K", "Build Barracks (6 Mat, 12 Cr) [K]");
+        AddCityToolButton(flow, CityBuildTool.University, "Univ", "Y", "Build University (6 Mat, 2 Eng, 16 Cr) [Y]");
+        AddCityToolButton(flow, CityBuildTool.PowerPlant, "Power Plant", "9", "Build Power Plant (8 Mat, 14 Cr) [9]");
+        AddCityToolButton(flow, CityBuildTool.Spaceport, "Spaceport", "P", "Build Spaceport (12 Mat, 6 Eng, 24 Cr) [P]");
+        AddCityToolButton(flow, CityBuildTool.Demolish, "Clear", "X", "Clear built road, zone, or landmark [X]");
 
         flow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
 
-        var backButton = new Button
-        {
-            Name = "CityBackToPlanetButton",
-            Text = "Back to Planet [1]",
-            TooltipText = "Return to Planetary Map [1]",
-        };
-        CivitasUiTheme.ApplyPillButtonTheme(backButton, isActive: false, brassAccent: true, padH: 10, padV: 5, fontSize: 13);
+        Button backButton = HudKeycapFactory.CreateKeycapButton(
+            "Back to Planet",
+            "1",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 10,
+            padV: 4,
+            fontSize: 13,
+            name: "CityBackToPlanetButton",
+            tooltipText: "Return to Planetary Map [1]");
+        CivitasUiTheme.ApplyPillButtonTheme(backButton, isActive: false, brassAccent: true, padH: 10, padV: 4, fontSize: 13);
         backButton.Pressed += () => _callbacks?.JumpToScale(MapScale.Planet);
         flow.AddChild(backButton);
 
@@ -1325,13 +1334,18 @@ public partial class CommandLedgerHud : CanvasLayer
 
         flow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
 
-        var closeButton = new Button
-        {
-            Name = "PlanetSiteCloseButton",
-            Text = "Hide [Z]",
-            TooltipText = "Close specialized site construction bar [Z]",
-        };
-        CivitasUiTheme.ApplyPillButtonTheme(closeButton, isActive: false, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
+        Button closeButton = HudKeycapFactory.CreateKeycapButton(
+            "Hide",
+            "Z",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 10,
+            padV: 4,
+            fontSize: 13,
+            name: "PlanetSiteCloseButton",
+            tooltipText: "Close specialized site construction bar [Z]");
+        CivitasUiTheme.ApplyPillButtonTheme(closeButton, isActive: false, brassAccent: false, padH: 10, padV: 4, fontSize: 13);
         closeButton.Pressed += ToggleSitePalette;
         flow.AddChild(closeButton);
 
@@ -1394,14 +1408,19 @@ public partial class CommandLedgerHud : CanvasLayer
             $"{spec.DisplayName} — Cost: {costText} | Def +{spec.DefenseBonus}, Vis {spec.VisionRadius}{extra}\n{statusNote}");
     }
 
-    private void AddCityToolButton(HFlowContainer parent, CityBuildTool tool, string label, string tooltip)
+    private void AddCityToolButton(HFlowContainer parent, CityBuildTool tool, string label, string keycapText, string tooltip)
     {
-        var button = new Button
-        {
-            Name = string.Create(CultureInfo.InvariantCulture, $"CityTool_{tool}"),
-            Text = label,
-            TooltipText = tooltip,
-        };
+        Button button = HudKeycapFactory.CreateKeycapButton(
+            label,
+            keycapText,
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 9,
+            padV: 4,
+            fontSize: 13,
+            name: string.Create(CultureInfo.InvariantCulture, $"CityTool_{tool}"),
+            tooltipText: tooltip);
         CityBuildTool captured = tool;
         button.Pressed += () => _callbacks?.SelectCityTool(captured);
         _cityToolButtons[tool] = button;
@@ -1434,10 +1453,10 @@ public partial class CommandLedgerHud : CanvasLayer
                 _ => false,
             };
 
-            button.Disabled = builtLandmark;
+            HudKeycapFactory.SetButtonDisabled(button, builtLandmark);
             bool brass = tool is CityBuildTool.Granary or CityBuildTool.Marketplace or CityBuildTool.Barracks
                 or CityBuildTool.University or CityBuildTool.PowerPlant or CityBuildTool.Spaceport;
-            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: tool == activeTool && !builtLandmark, brassAccent: brass, padH: 9, padV: 5, fontSize: 13);
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: tool == activeTool && !builtLandmark, brassAccent: brass, padH: 9, padV: 4, fontSize: 13);
         }
     }
 
@@ -1477,10 +1496,10 @@ public partial class CommandLedgerHud : CanvasLayer
             AnchorTop = 1.0f,
             AnchorBottom = 1.0f,
             OffsetLeft = 14.0f,
-            OffsetRight = 394.0f,
+            OffsetRight = 438.0f,
             OffsetBottom = -14.0f,
             GrowVertical = Control.GrowDirection.Begin,
-            CustomMinimumSize = new Vector2(380.0f, 0.0f),
+            CustomMinimumSize = new Vector2(424.0f, 0.0f),
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
@@ -1599,22 +1618,32 @@ public partial class CommandLedgerHud : CanvasLayer
         _unitActionRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _unitActionRow.AddThemeConstantOverride("separation", 6);
 
-        _primaryUnitActionButton = new Button
-        {
-            Name = "PrimaryUnitActionButton",
-            Text = "Action [E]",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Execute selected unit's primary specialized action [E]",
-        };
+        _primaryUnitActionButton = HudKeycapFactory.CreateKeycapButton(
+            "Action",
+            "E",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 9,
+            padV: 5,
+            fontSize: 13,
+            name: "PrimaryUnitActionButton",
+            tooltipText: "Execute selected unit's primary specialized action [E]");
+        _primaryUnitActionButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_primaryUnitActionButton, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 13);
         _primaryUnitActionButton.Pressed += () => _callbacks?.ExecuteUnitAction(_activePrimaryUnitAction);
 
-        _fortifyUnitButton = new Button
-        {
-            Name = "FortifyUnitButton",
-            Text = "Fortify [F]",
-            TooltipText = "Fortify unit on current tile (+4 DEF, 1 AP) [F]",
-        };
+        _fortifyUnitButton = HudKeycapFactory.CreateKeycapButton(
+            "Fortify",
+            "F",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 9,
+            padV: 5,
+            fontSize: 13,
+            name: "FortifyUnitButton",
+            tooltipText: "Fortify unit on current tile (+4 DEF, 1 AP) [F]");
         CivitasUiTheme.ApplyPillButtonTheme(_fortifyUnitButton, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 13);
         _fortifyUnitButton.Pressed += () => _callbacks?.ExecuteUnitAction(UnitActionKind.Fortify);
 
@@ -1633,46 +1662,66 @@ public partial class CommandLedgerHud : CanvasLayer
         AddRecruitUnitButton(_recruitUnitRow, UnitKind.Settler, "+Settler");
 
         var actionsRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        actionsRow.AddThemeConstantOverride("separation", 8);
+        actionsRow.AddThemeConstantOverride("separation", 6);
 
-        _settleButton = new Button
-        {
-            Name = "SettleButton",
-            Text = "Settle [B]",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Found a Pioneer Camp at the Settler's location [B]",
-        };
-        CivitasUiTheme.ApplyPillButtonTheme(_settleButton, isActive: false, brassAccent: true, padH: 10, padV: 6, fontSize: 14);
+        _settleButton = HudKeycapFactory.CreateKeycapButton(
+            "Settle",
+            "B",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 8,
+            padV: 5,
+            fontSize: 13,
+            name: "SettleButton",
+            tooltipText: "Found a Pioneer Camp at the Settler's location [B]");
+        _settleButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        CivitasUiTheme.ApplyPillButtonTheme(_settleButton, isActive: false, brassAccent: true, padH: 8, padV: 5, fontSize: 13);
         _settleButton.Pressed += () => _callbacks?.Settle();
 
-        _upgradeButton = new Button
-        {
-            Name = "UpgradeButton",
-            Text = "Upgrade [U]",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Upgrade a Pioneer Camp or Specialized Outpost/Small City [U]",
-        };
-        CivitasUiTheme.ApplyPillButtonTheme(_upgradeButton, isActive: false, brassAccent: false, padH: 10, padV: 6, fontSize: 14);
+        _upgradeButton = HudKeycapFactory.CreateKeycapButton(
+            "Upgrade",
+            "U",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 8,
+            padV: 5,
+            fontSize: 13,
+            name: "UpgradeButton",
+            tooltipText: "Upgrade a Pioneer Camp or Specialized Outpost/Small City [U]");
+        _upgradeButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        CivitasUiTheme.ApplyPillButtonTheme(_upgradeButton, isActive: false, brassAccent: false, padH: 8, padV: 5, fontSize: 13);
         _upgradeButton.Pressed += () => _callbacks?.UpgradeCamp();
 
-        _buildSiteToggleButton = new Button
-        {
-            Name = "BuildSiteToggleButton",
-            Text = "Sites [Z]",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Toggle specialized site construction bar (Outpost, Border Post, Industrial, Area 51, Intel HQ, Military Zone) [Z]",
-        };
-        CivitasUiTheme.ApplyPillButtonTheme(_buildSiteToggleButton, isActive: false, brassAccent: true, padH: 8, padV: 6, fontSize: 13);
+        _buildSiteToggleButton = HudKeycapFactory.CreateKeycapButton(
+            "Sites",
+            "Z",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 8,
+            padV: 5,
+            fontSize: 13,
+            name: "BuildSiteToggleButton",
+            tooltipText: "Toggle specialized site construction bar (Outpost, Border Post, Industrial, Area 51, Intel HQ, Military Zone) [Z]");
+        _buildSiteToggleButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        CivitasUiTheme.ApplyPillButtonTheme(_buildSiteToggleButton, isActive: false, brassAccent: true, padH: 8, padV: 5, fontSize: 13);
         _buildSiteToggleButton.Pressed += ToggleSitePalette;
 
-        _newSeedButton = new Button
-        {
-            Name = "NewSeedButton",
-            Text = "New Seed [N]",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Generate a fresh deterministic world seed [N]",
-        };
-        CivitasUiTheme.ApplyPillButtonTheme(_newSeedButton, isActive: false, brassAccent: false, padH: 10, padV: 6, fontSize: 14);
+        _newSeedButton = HudKeycapFactory.CreateKeycapButton(
+            "New Seed",
+            "N",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 8,
+            padV: 5,
+            fontSize: 13,
+            name: "NewSeedButton",
+            tooltipText: "Generate a fresh deterministic world seed [N]");
+        _newSeedButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        CivitasUiTheme.ApplyPillButtonTheme(_newSeedButton, isActive: false, brassAccent: false, padH: 8, padV: 5, fontSize: 13);
         _newSeedButton.Pressed += () => _callbacks?.RegenerateSeed();
 
         actionsRow.AddChild(_settleButton);
@@ -1759,20 +1808,30 @@ public partial class CommandLedgerHud : CanvasLayer
         var cameraControls = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         cameraControls.AddThemeConstantOverride("separation", 6);
 
-        _gridToggleButton = new Button
-        {
-            Name = "GridToggleButton",
-            Text = "Grid: ON [G]",
-            TooltipText = "Toggle tactical hex grid lines [G]",
-        };
+        _gridToggleButton = HudKeycapFactory.CreateKeycapButton(
+            "Grid: ON",
+            "G",
+            KeycapAccent.Cyan,
+            isActive: true,
+            placement: KeycapPlacement.Trailing,
+            padH: 10,
+            padV: 5,
+            fontSize: 13,
+            name: "GridToggleButton",
+            tooltipText: "Toggle tactical hex grid lines [G]");
         _gridToggleButton.Pressed += () => _callbacks?.ToggleGrid();
 
-        _viewModeToggleButton = new Button
-        {
-            Name = "ViewModeToggleButton",
-            Text = "32° 3D [Tab]",
-            TooltipText = "Switch between 32° 3D diorama and 90° 2D map [Tab]",
-        };
+        _viewModeToggleButton = HudKeycapFactory.CreateKeycapButton(
+            "32° 3D",
+            "Tab",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 10,
+            padV: 5,
+            fontSize: 13,
+            name: "ViewModeToggleButton",
+            tooltipText: "Switch between 32° 3D diorama and 90° 2D map [Tab]");
         _viewModeToggleButton.Pressed += () => _callbacks?.ToggleViewMode();
 
         cameraControls.AddChild(_gridToggleButton);
@@ -1806,14 +1865,20 @@ public partial class CommandLedgerHud : CanvasLayer
         };
         _dockRow.AddThemeConstantOverride("separation", 5);
 
-        foreach (var (tab, _, compactLabel, fullTitle) in LedgerTabDefinitions)
+        foreach (var (tab, keyText, shortName, fullTitle) in LedgerTabDefinitions)
         {
-            var tabButton = new Button
-            {
-                Name = string.Create(CultureInfo.InvariantCulture, $"DockTab_{tab}"),
-                Text = compactLabel,
-                TooltipText = fullTitle,
-            };
+            Button tabButton = HudKeycapFactory.CreateKeycapButton(
+                shortName,
+                keyText,
+                KeycapAccent.Amber,
+                isActive: false,
+                placement: KeycapPlacement.Leading,
+                padH: 9,
+                padV: 5,
+                fontSize: 14,
+                keycapFontSize: 11,
+                name: string.Create(CultureInfo.InvariantCulture, $"DockTab_{tab}"),
+                tooltipText: fullTitle);
             LedgerTab capturedTab = tab;
             tabButton.Pressed += () => _callbacks?.OpenOrSwitchLedger(capturedTab);
             _dockTabButtons[tab] = tabButton;
@@ -1891,12 +1956,17 @@ public partial class CommandLedgerHud : CanvasLayer
         _ledgerTitleLabel.AddThemeFontSizeOverride("font_size", 19);
         _ledgerTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
 
-        var closeButton = new Button
-        {
-            Name = "LedgerCloseButton",
-            Text = "Close [Esc]",
-            TooltipText = "Close Command Ledger [Esc]",
-        };
+        Button closeButton = HudKeycapFactory.CreateKeycapButton(
+            "Close",
+            "Esc",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 12,
+            padV: 5,
+            fontSize: 14,
+            name: "LedgerCloseButton",
+            tooltipText: "Close Command Ledger [Esc]");
         CivitasUiTheme.ApplyPillButtonTheme(closeButton, isActive: false, brassAccent: true, padH: 12, padV: 5, fontSize: 14);
         closeButton.Pressed += () => _callbacks?.CloseLedger();
 
@@ -1906,28 +1976,48 @@ public partial class CommandLedgerHud : CanvasLayer
         var overlayTabsRow = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         overlayTabsRow.AddThemeConstantOverride("h_separation", 6);
         overlayTabsRow.AddThemeConstantOverride("v_separation", 6);
-        foreach (var (tab, shortLabel, _, fullTitle) in LedgerTabDefinitions)
+        foreach (var (tab, keyText, shortName, fullTitle) in LedgerTabDefinitions)
         {
-            var overlayTabButton = new Button
-            {
-                Name = string.Create(CultureInfo.InvariantCulture, $"OverlayTab_{tab}"),
-                Text = shortLabel,
-                TooltipText = fullTitle,
-            };
+            Button overlayTabButton = HudKeycapFactory.CreateKeycapButton(
+                shortName,
+                keyText,
+                KeycapAccent.Amber,
+                isActive: false,
+                placement: KeycapPlacement.Leading,
+                padH: 11,
+                padV: 5,
+                fontSize: 14,
+                keycapFontSize: 11,
+                name: string.Create(CultureInfo.InvariantCulture, $"OverlayTab_{tab}"),
+                tooltipText: fullTitle);
             LedgerTab capturedTab = tab;
             overlayTabButton.Pressed += () => _callbacks?.OpenOrSwitchLedger(capturedTab);
             _overlayTabButtons[tab] = overlayTabButton;
             overlayTabsRow.AddChild(overlayTabButton);
         }
 
+        var subtitleRow = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        subtitleRow.AddThemeConstantOverride("h_separation", 14);
+        subtitleRow.AddThemeConstantOverride("v_separation", 4);
+
         _ledgerSubtitleLabel = new Label
         {
             Text = "Scale: Planet",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         _ledgerSubtitleLabel.AddThemeFontSizeOverride("font_size", 14);
         _ledgerSubtitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
+
+        var ledgerKeyLegend = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        ledgerKeyLegend.AddThemeConstantOverride("separation", 10);
+        ledgerKeyLegend.AddChild(HudKeycapFactory.CreateKeycapHint("1-4", "Sort", KeycapAccent.Cyan));
+        ledgerKeyLegend.AddChild(HudKeycapFactory.CreateKeycapHint("Space", "Flip", KeycapAccent.Amber));
+        ledgerKeyLegend.AddChild(HudKeycapFactory.CreateKeycapHint("F1-F7", "Switch Tab", KeycapAccent.Amber));
+        ledgerKeyLegend.AddChild(HudKeycapFactory.CreateKeycapHint("Esc", "Close", KeycapAccent.Cyan));
+
+        subtitleRow.AddChild(_ledgerSubtitleLabel);
+        subtitleRow.AddChild(ledgerKeyLegend);
 
         _ledgerTree = new Tree
         {
@@ -1956,7 +2046,7 @@ public partial class CommandLedgerHud : CanvasLayer
 
         vbox.AddChild(headerRow);
         vbox.AddChild(overlayTabsRow);
-        vbox.AddChild(_ledgerSubtitleLabel);
+        vbox.AddChild(subtitleRow);
         vbox.AddChild(_ledgerTree);
         vbox.AddChild(_progressionPreviewPanel);
         _ledgerPanel.AddChild(vbox);
@@ -2246,14 +2336,20 @@ public partial class CommandLedgerHud : CanvasLayer
         }
     }
 
-    private void AddScaleButton(HBoxContainer parent, MapScale scale, string label, string tooltip)
+    private void AddScaleButton(HBoxContainer parent, MapScale scale, string label, string keycapText, string tooltip)
     {
-        var button = new Button
-        {
-            Name = string.Create(CultureInfo.InvariantCulture, $"ScaleButton_{scale}"),
-            Text = label,
-            TooltipText = tooltip,
-        };
+        Button button = HudKeycapFactory.CreateKeycapButton(
+            label,
+            keycapText,
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Leading,
+            padH: 10,
+            padV: 5,
+            fontSize: 14,
+            keycapFontSize: 11,
+            name: string.Create(CultureInfo.InvariantCulture, $"ScaleButton_{scale}"),
+            tooltipText: tooltip);
         button.Pressed += () => _callbacks?.JumpToScale(scale);
         _scaleButtons[scale] = button;
         parent.AddChild(button);

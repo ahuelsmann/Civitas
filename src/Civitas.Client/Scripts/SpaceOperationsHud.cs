@@ -69,11 +69,11 @@ public partial class SpaceOperationsHud : CanvasLayer
             AnchorRight = 1.0f,
             AnchorTop = 0.0f,
             AnchorBottom = 0.0f,
-            OffsetLeft = -376.0f,
+            OffsetLeft = -396.0f,
             OffsetRight = -14.0f,
             OffsetTop = 74.0f,
             GrowHorizontal = Control.GrowDirection.Begin,
-            CustomMinimumSize = new Vector2(362.0f, 0.0f),
+            CustomMinimumSize = new Vector2(382.0f, 0.0f),
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
@@ -115,33 +115,48 @@ public partial class SpaceOperationsHud : CanvasLayer
         var launchRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         launchRow.AddThemeConstantOverride("separation", 6);
 
-        _buildSpaceportButton = new Button
-        {
-            Name = "BuildSpaceportButton",
-            Text = "Spaceport [K]",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Build orbital Spaceport on settled planet (Cost: 8 Materials, 4 Energy) [K]",
-        };
+        _buildSpaceportButton = HudKeycapFactory.CreateKeycapButton(
+            "Spaceport",
+            "K",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 8,
+            padV: 4,
+            fontSize: 13,
+            name: "BuildSpaceportButton",
+            tooltipText: "Build orbital Spaceport on settled planet (Cost: 8 Materials, 4 Energy) [K]");
+        _buildSpaceportButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_buildSpaceportButton, isActive: false, brassAccent: true, padH: 8, padV: 4, fontSize: 13);
         _buildSpaceportButton.Pressed += () => _callbacks?.BuildSpaceport();
 
-        _launchProbeButton = new Button
-        {
-            Name = "LaunchProbeButton",
-            Text = "Probe [P]",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Launch Space Probe into Earth orbit (Cost: 6 Mat, 3 Eng, 8 Cr) [P]",
-        };
+        _launchProbeButton = HudKeycapFactory.CreateKeycapButton(
+            "Probe",
+            "P",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 8,
+            padV: 4,
+            fontSize: 13,
+            name: "LaunchProbeButton",
+            tooltipText: "Launch Space Probe into Earth orbit (Cost: 6 Mat, 3 Eng, 8 Cr) [P]");
+        _launchProbeButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_launchProbeButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 13);
         _launchProbeButton.Pressed += () => _callbacks?.LaunchProbe();
 
-        _launchColonyButton = new Button
-        {
-            Name = "LaunchColonyButton",
-            Text = "Colony [C]",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Launch Colony Ship into Earth orbit (Cost: 10 Mat, 4 Eng, 2 Fuel, 15 Cr) [C]",
-        };
+        _launchColonyButton = HudKeycapFactory.CreateKeycapButton(
+            "Colony",
+            "C",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 8,
+            padV: 4,
+            fontSize: 13,
+            name: "LaunchColonyButton",
+            tooltipText: "Launch Colony Ship into Earth orbit (Cost: 10 Mat, 4 Eng, 2 Fuel, 15 Cr) [C]");
+        _launchColonyButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_launchColonyButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 13);
         _launchColonyButton.Pressed += () => _callbacks?.LaunchColonyShip();
 
@@ -166,32 +181,47 @@ public partial class SpaceOperationsHud : CanvasLayer
         };
         _unitActionRow.AddThemeConstantOverride("separation", 6);
 
-        _autoExploreButton = new Button
-        {
-            Name = "AutoExploreButton",
-            Text = "Auto [X]",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Toggle automatic Fog frontier exploration on End Turn [X]",
-        };
+        _autoExploreButton = HudKeycapFactory.CreateKeycapButton(
+            "Auto",
+            "X",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 8,
+            padV: 4,
+            fontSize: 13,
+            name: "AutoExploreButton",
+            tooltipText: "Toggle automatic Fog frontier exploration on End Turn [X]");
+        _autoExploreButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _autoExploreButton.Pressed += () => _callbacks?.ToggleAutoExplore();
 
-        _landColonyButton = new Button
-        {
-            Name = "LandColonyButton",
-            Text = "Land [L]",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Land Colony Ship on revealed Moon or Planet to colonize it [L]",
-        };
+        _landColonyButton = HudKeycapFactory.CreateKeycapButton(
+            "Land",
+            "L",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 8,
+            padV: 4,
+            fontSize: 13,
+            name: "LandColonyButton",
+            tooltipText: "Land Colony Ship on revealed Moon or Planet to colonize it [L]");
+        _landColonyButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_landColonyButton, isActive: false, brassAccent: true, padH: 8, padV: 4, fontSize: 13);
         _landColonyButton.Pressed += () => _callbacks?.LandColonyShip();
 
-        _jumpGateButton = new Button
-        {
-            Name = "JumpGateButton",
-            Text = "Gate [J]",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Transit Jump Gate between Star System and Galaxy [J]",
-        };
+        _jumpGateButton = HudKeycapFactory.CreateKeycapButton(
+            "Gate",
+            "J",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 8,
+            padV: 4,
+            fontSize: 13,
+            name: "JumpGateButton",
+            tooltipText: "Transit Jump Gate between Star System and Galaxy [J]");
+        _jumpGateButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_jumpGateButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 13);
         _jumpGateButton.Pressed += () => _callbacks?.TransitJumpGate();
 
@@ -297,9 +327,9 @@ public partial class SpaceOperationsHud : CanvasLayer
         _fusionFuelLabel.Text = string.Create(CultureInfo.InvariantCulture, $"Fuel {stock.FusionFuel} (+{yield.FusionFuel})");
         _exoticsLabel.Text = string.Create(CultureInfo.InvariantCulture, $"Exotics {stock.Exotics} (+{yield.Exotics})");
 
-        _buildSpaceportButton.Disabled = !canBuildSpaceport;
-        _launchProbeButton.Disabled = !canLaunchProbe;
-        _launchColonyButton.Disabled = !canLaunchColony;
+        HudKeycapFactory.SetButtonDisabled(_buildSpaceportButton, !canBuildSpaceport);
+        HudKeycapFactory.SetButtonDisabled(_launchProbeButton, !canLaunchProbe);
+        HudKeycapFactory.SetButtonDisabled(_launchColonyButton, !canLaunchColony);
 
         if (selectedUnit is not null)
         {
@@ -310,7 +340,8 @@ public partial class SpaceOperationsHud : CanvasLayer
                 $"{selectedUnit.Kind.GetDisplayName()} ({uCol}, {uRow}) · MP {selectedUnit.MovementPoints}/{selectedUnit.MaxMovementPoints} · Hold RMB Drag Move");
             _unitActionRow.Visible = true;
 
-            _autoExploreButton.Disabled = false;
+            HudKeycapFactory.SetButtonDisabled(_autoExploreButton, false);
+            HudKeycapFactory.SetButtonLabel(_autoExploreButton, selectedUnit.AutoExplore ? "Auto: ON" : "Auto");
             CivitasUiTheme.ApplyPillButtonTheme(
                 _autoExploreButton,
                 isActive: selectedUnit.AutoExplore,
@@ -318,10 +349,9 @@ public partial class SpaceOperationsHud : CanvasLayer
                 padH: 8,
                 padV: 4,
                 fontSize: 13);
-            _autoExploreButton.Text = selectedUnit.AutoExplore ? "Auto: ON [X]" : "Auto [X]";
-            _landColonyButton.Disabled = !canLand;
-            _jumpGateButton.Disabled = !canJumpGate;
-            _jumpGateButton.Text = activeScale == MapScale.Galaxy ? "Enter [J]" : "Gate [J]";
+            HudKeycapFactory.SetButtonDisabled(_landColonyButton, !canLand);
+            HudKeycapFactory.SetButtonDisabled(_jumpGateButton, !canJumpGate);
+            HudKeycapFactory.SetButtonLabel(_jumpGateButton, activeScale == MapScale.Galaxy ? "Enter" : "Gate");
         }
         else
         {

@@ -8,6 +8,7 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- **Glowing Keycap Badges Across Runtime HUD:** Added `HudKeycapFactory` (`KeycapAccent.Cyan`, `KeycapAccent.Amber`, active/hover/disabled glow states) in `Civitas.Client` and styled all keyboard shortcut indicators (`F1`–`F7` Ledger Dock & Overlay Tabs, `0`–`3` Top-Right Scale Tabs, `G`/`Tab` camera toggles, `Space` on `▶ TURN`, `K`/`P`/`C`/`X`/`L`/`J` Space Operations actions, `B`/`U`/`Z`/`N`/`E`/`F` Context Card actions, `V`/`4`–`9`/`M`/`K`/`Y`/`P`/`X`/`1` City Build Toolbar, `Z` Site Bar close, and `Esc` Ledger close) as tactile, glowing keycap badges.
 - **Widened Per-Scale Camera Zoom Bounds:** Gave `MultiScaleCameraRig` independent deep `[Min, Max]` zoom ranges (`City` `2.2..28.0`, `Planet` `3.0..58.0`, `StarSystem` `5.5..72.0`, `Galaxy` `9.5..190.0`) with clean hysteresis transitions, safe `320.0` far-clip distance, and raised `Strategic2DAltitudeThreshold` to `34.0` for wider 3D planetary viewing before auto-swapping to `3b` symbolic 2D badges.
 
 ### Added
