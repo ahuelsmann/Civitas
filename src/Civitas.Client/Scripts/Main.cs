@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using Civitas.Core.City;
 using Civitas.Core.Generation;
+using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Space;
@@ -337,6 +338,26 @@ public partial class Main : Node3D
                 if (_cameraRig.ActiveScale == MapScale.Planet)
                 {
                     TryExecuteUnitActionFromAction(UnitActionKind.Fortify);
+                    GetViewport().SetInputAsHandled();
+                }
+
+                break;
+
+            case Key.I:
+                if (_cameraRig.ActiveScale == MapScale.Planet &&
+                    ResolveSelectedPlanetUnit() is { Kind: UnitKind.RoadBuilder })
+                {
+                    TryExecuteUnitActionFromAction(UnitActionKind.BuildImprovement);
+                    GetViewport().SetInputAsHandled();
+                }
+
+                break;
+
+            case Key.M:
+                if (_cameraRig.ActiveScale == MapScale.Planet &&
+                    ResolveSelectedPlanetUnit() is { Kind: UnitKind.RoadBuilder })
+                {
+                    TryExecuteUnitActionFromAction(UnitActionKind.Terraform);
                     GetViewport().SetInputAsHandled();
                 }
 
@@ -1025,6 +1046,11 @@ public partial class Main : Node3D
                 return;
             }
         }
+        else if (actionKind == UnitActionKind.BuildImprovement &&
+                 _sceneBuilder.ResolveBuildImprovementTarget(unit, out HexCoord improvementCoord, out _))
+        {
+            targetCoord = improvementCoord;
+        }
 
         _pendingAttackUnitId = null;
         bool executed = _sceneBuilder.Session.TryExecuteUnitAction(unit.Id, actionKind, targetCoord);
@@ -1032,6 +1058,11 @@ public partial class Main : Node3D
         if (executed && actionKind is UnitActionKind.PatrolBorder or UnitActionKind.Attack)
         {
             _sceneBuilder.RefreshPlanetBorders();
+        }
+
+        if (executed && actionKind == UnitActionKind.Terraform)
+        {
+            RebuildActivePlanetLayer();
         }
 
         if (!unit.IsAlive)

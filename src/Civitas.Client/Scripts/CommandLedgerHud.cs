@@ -5,6 +5,7 @@ using Civitas.Core.AI;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
+using Civitas.Core.Improvements;
 using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
@@ -112,6 +113,9 @@ public partial class CommandLedgerHud : CanvasLayer
     private HBoxContainer _unitActionRow = null!;
     private Button _primaryUnitActionButton = null!;
     private Button _fortifyUnitButton = null!;
+    private HFlowContainer _engineerActionRow = null!;
+    private Button _improveTileButton = null!;
+    private Button _terraformTileButton = null!;
     private HFlowContainer _recruitUnitRow = null!;
     private readonly Dictionary<UnitKind, Button> _recruitButtons = [];
 
@@ -184,6 +188,9 @@ public partial class CommandLedgerHud : CanvasLayer
         bool SelectedUnitFortified,
         bool SelectedUnitStealthed,
         int RoadTileCount,
+        int TileImprovementCount,
+        TerrainKind ContextTileTerrain,
+        TileImprovementKind ContextTileImprovement,
         string? UnitStatusMessage,
         CityBuildTool ActiveCityTool,
         HexCoord? CitySelectedCoord,
@@ -284,6 +291,15 @@ public partial class CommandLedgerHud : CanvasLayer
         }
 
         PlanetaryUnitState? selectedUnit = ResolveDisplayUnit(session, selectedPlanetUnitId, selectedCoord);
+        HexCoord contextCoord = selectedCoord ?? selectedUnit?.Position ?? session.Settler.Position;
+        (int ctxCol, int ctxRow) = contextCoord.ToOffset();
+        TerrainKind contextTerrain = session.Dimensions.IsOffsetInBounds(ctxCol, ctxRow)
+            ? session.GetTerrain(ctxCol, ctxRow)
+            : TerrainKind.Ocean;
+        TileImprovementKind contextImprovement = session.Dimensions.IsOffsetInBounds(ctxCol, ctxRow)
+            ? session.GetTileImprovement(ctxCol, ctxRow)
+            : TileImprovementKind.None;
+        int tileImprovementCount = CountBuiltTileImprovements(session);
         int cityFingerprint = ComputeCityFingerprint(activeCityMap);
         bool isSpaceEra = session.HasSpaceEraUnlocked();
         HexCoord weatherProbeCoord = selectedCoord ?? selectedUnit?.Position ?? session.Settler.Position;
@@ -320,6 +336,9 @@ public partial class CommandLedgerHud : CanvasLayer
             selectedUnit?.IsFortified ?? false,
             selectedUnit?.IsStealthed ?? false,
             session.RoadTiles.Count,
+            tileImprovementCount,
+            contextTerrain,
+            contextImprovement,
             unitStatusMessage,
             activeCityTool,
             citySelectedCoord,
@@ -606,7 +625,9 @@ public partial class CommandLedgerHud : CanvasLayer
         else
         {
             UpdatePlanetContextText(session, borderGrid, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, isFogEnabled);
-            _controlsHintLabel.Text = "LMB Select · RMB Drag Move · E Action · F Fortify · B Settle · Z Site · Space Turn";
+            _controlsHintLabel.Text = selectedUnit is { Kind: UnitKind.RoadBuilder, IsAlive: true }
+                ? "LMB Select · RMB Drag Move · E Road · I Improve · M Terraform · Space Turn"
+                : "LMB Select · RMB Drag Move · E Action · F Fortify · B Settle · Z Site · Space Turn";
         }
 
         UpdateUnitMovementAndActionPips(session, selectedUnit);
@@ -717,8 +738,13 @@ public partial class CommandLedgerHud : CanvasLayer
         TileBorderState borderState = borderGrid.GetTile(col, row);
         SettlementStage stage = session.GetSettlementStage(targetCoord);
         string roadSuffix = session.RoadTiles.Contains(targetCoord) ? " · Paved Road" : string.Empty;
-        string depositSuffix = session.GetResourceDeposit(col, row) is { } deposit
-            ? FormatDepositContextSuffix(deposit)
+        TileResourceDeposit? deposit = session.GetResourceDeposit(col, row);
+        TileImprovementKind improvement = session.GetTileImprovement(col, row);
+        string improvementSuffix = improvement != TileImprovementKind.None
+            ? FormatImprovementContextSuffix(improvement, terrain, deposit)
+            : string.Empty;
+        string depositSuffix = deposit is { } activeDeposit
+            ? FormatDepositContextSuffix(activeDeposit)
             : string.Empty;
         string weatherSuffix = string.Empty;
         if (!isFogEnabled || session.Fog.GetVisibility(col, row) == VisibilityState.Visible)
@@ -767,14 +793,14 @@ public partial class CommandLedgerHud : CanvasLayer
                 : string.Create(CultureInfo.InvariantCulture, $"{selectedUnit.Spec.DisplayName}{tagLabel}");
             _contextDetailLabel.Text = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix}{weatherSuffix} · {selectedUnit.Spec.PrimaryActionKind.GetDisplayName()} [E]{statusNote}");
+                $"{terrainLabel} · {passText}{roadSuffix}{improvementSuffix}{depositSuffix}{weatherSuffix} · {selectedUnit.Spec.PrimaryActionKind.GetDisplayName()} [E]{statusNote}");
         }
         else if (session.Settler.IsAlive && targetCoord == session.Settler.Position)
         {
             _contextTitleLabel.Text = isSettlerSelected ? "Settler Wagon (Selected)" : "Settler Wagon";
             _contextDetailLabel.Text = isSettlerSelected
-                ? string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix}{weatherSuffix} · Hold RMB Drag Move Arrow · Settle [B]{statusNote}")
-                : string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix}{weatherSuffix} · LMB Select Unit · Settle [B]{statusNote}");
+                ? string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{improvementSuffix}{depositSuffix}{weatherSuffix} · Hold RMB Drag Move Arrow · Settle [B]{statusNote}")
+                : string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{improvementSuffix}{depositSuffix}{weatherSuffix} · LMB Select Unit · Settle [B]{statusNote}");
         }
         else if (TryGetVisibleSpecializedSiteAt(session, targetCoord, isFogEnabled, out SpecializedSiteState? specializedSite))
         {
@@ -798,7 +824,7 @@ public partial class CommandLedgerHud : CanvasLayer
         else if (TryGetVisibleRivalAt(session, targetCoord, isFogEnabled, out string rivalTitle, out string rivalDetail))
         {
             _contextTitleLabel.Text = rivalTitle;
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix}{weatherSuffix} · {rivalDetail}{statusNote}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{improvementSuffix}{depositSuffix}{weatherSuffix} · {rivalDetail}{statusNote}");
         }
         else if (stage == SettlementStage.City)
         {
@@ -814,13 +840,13 @@ public partial class CommandLedgerHud : CanvasLayer
         {
             string regime = borderState.CrossingRegime?.ToString() ?? "Standard";
             _contextTitleLabel.Text = "Border Crossing";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{weatherSuffix} · Regime: {regime}{statusNote}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{improvementSuffix}{weatherSuffix} · Regime: {regime}{statusNote}");
         }
         else
         {
             string borderSuffix = borderState.IsBorderTile ? string.Create(CultureInfo.InvariantCulture, $" · {borderState.Kind}") : string.Empty;
             _contextTitleLabel.Text = terrainLabel;
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{passText}{roadSuffix}{depositSuffix}{borderSuffix}{weatherSuffix}{statusNote}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{passText}{roadSuffix}{improvementSuffix}{depositSuffix}{borderSuffix}{weatherSuffix}{statusNote}");
         }
     }
 
@@ -832,6 +858,28 @@ public partial class CommandLedgerHud : CanvasLayer
         return string.Create(
             CultureInfo.InvariantCulture,
             $" · {deposit.Flavor.GetDisplayName()} (+{deposit.YieldPerTurn} {deposit.Kind.GetDisplayName()}{secondary})");
+    }
+
+    private static string FormatImprovementContextSuffix(
+        TileImprovementKind improvement,
+        TerrainKind terrain,
+        TileResourceDeposit? deposit)
+    {
+        ResourceYield bonus = TileImprovementCatalog.GetYieldBonus(improvement, terrain, deposit);
+        string bonusText = FormatCompactCostOrBonus(bonus, prefix: "+");
+        return string.IsNullOrWhiteSpace(bonusText)
+            ? string.Create(CultureInfo.InvariantCulture, $" · {improvement.GetDisplayName()}")
+            : string.Create(CultureInfo.InvariantCulture, $" · {improvement.GetDisplayName()} ({bonusText})");
+    }
+
+    private static string FormatCompactCostOrBonus(ResourceYield yield, string prefix = "")
+    {
+        var parts = new List<string>(4);
+        if (yield.Food > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{prefix}{yield.Food}F"));
+        if (yield.Materials > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{prefix}{yield.Materials}M"));
+        if (yield.Energy > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{prefix}{yield.Energy}E"));
+        if (yield.Credits > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{prefix}{yield.Credits}C"));
+        return string.Join(" ", parts);
     }
 
     private void UpdateUnitMovementAndActionPips(PlanetTurnSession session, PlanetaryUnitState? selectedUnit)
@@ -950,6 +998,8 @@ public partial class CommandLedgerHud : CanvasLayer
                 !canFortifyKind || selectedUnit.IsFortified || selectedUnit.ActionPoints < 1);
         }
 
+        UpdateEngineerActionRow(isPlanet, session, selectedUnit);
+
         if (isPlanet)
         {
             foreach ((UnitKind kind, Button button) in _recruitButtons)
@@ -963,6 +1013,81 @@ public partial class CommandLedgerHud : CanvasLayer
                 button.Disabled = !affordable;
             }
         }
+    }
+
+    private void UpdateEngineerActionRow(
+        bool isPlanet,
+        PlanetTurnSession session,
+        PlanetaryUnitState? selectedUnit)
+    {
+        if (_engineerActionRow is null)
+        {
+            return;
+        }
+
+        if (!isPlanet || selectedUnit is not { IsAlive: true, Kind: UnitKind.RoadBuilder })
+        {
+            _engineerActionRow.Visible = false;
+            return;
+        }
+
+        _ = WorldMapSceneBuilder.ResolveBuildImprovementTarget(session, selectedUnit, out HexCoord impCoord, out TileImprovementKind impKind);
+        TerrainKind currentTerrain = session.GetTerrain(selectedUnit.Position);
+        bool hasTransformRule = TerrainTransformationCatalog.TryGetRule(currentTerrain, out TerrainTransformationRule? transformRule);
+
+        _engineerActionRow.Visible = impKind != TileImprovementKind.None || hasTransformRule;
+        if (!_engineerActionRow.Visible)
+        {
+            return;
+        }
+
+        _improveTileButton.Visible = impKind != TileImprovementKind.None;
+        if (_improveTileButton.Visible)
+        {
+            TileImprovementSpec spec = TileImprovementCatalog.GetSpec(impKind);
+            TerrainKind impTerrain = session.GetTerrain(impCoord);
+            ResourceYield bonus = TileImprovementCatalog.GetYieldBonus(impKind, impTerrain, session.GetResourceDeposit(impCoord));
+            string costText = FormatCompactCostOrBonus(spec.BuildCost);
+            string bonusText = FormatCompactCostOrBonus(bonus, prefix: "+");
+            bool canAffordImp = session.CanBuildTileImprovement(impCoord, impKind, checkCost: true);
+            bool hasAp = selectedUnit.ActionPoints >= PlanetaryUnitActionResolver.GetActionPointCost(UnitActionKind.BuildImprovement);
+
+            HudKeycapFactory.SetButtonLabel(_improveTileButton, impKind.GetDisplayName());
+            HudKeycapFactory.SetButtonDisabled(_improveTileButton, !canAffordImp || !hasAp);
+            string locationNote = impCoord == selectedUnit.Position ? string.Empty : " on nearby water";
+            _improveTileButton.TooltipText = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Build {spec.DisplayName}{locationNote} ({bonusText} / turn, Cost: {costText}, 1 AP) [I]");
+        }
+
+        _terraformTileButton.Visible = hasTransformRule;
+        if (transformRule is not null)
+        {
+            string costText = FormatCompactCostOrBonus(transformRule.BuildCost);
+            bool canTerraform = session.CanTerraformTile(selectedUnit.Position, checkCost: true);
+            bool hasAp = selectedUnit.ActionPoints >= PlanetaryUnitActionResolver.GetActionPointCost(UnitActionKind.Terraform);
+
+            HudKeycapFactory.SetButtonLabel(_terraformTileButton, transformRule.ActionLabel);
+            HudKeycapFactory.SetButtonDisabled(_terraformTileButton, !canTerraform || !hasAp);
+            _terraformTileButton.TooltipText = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{transformRule.ActionLabel}: {transformRule.SourceTerrain.GetDisplayName()} -> {transformRule.TargetTerrain.GetDisplayName()} (Cost: {costText}, 1 AP) [M]");
+        }
+    }
+
+    private static int CountBuiltTileImprovements(PlanetTurnSession session)
+    {
+        int count = 0;
+        ReadOnlySpan<TileImprovementKind> improvements = session.TileImprovements;
+        for (int i = 0; i < improvements.Length; i++)
+        {
+            if (improvements[i] != TileImprovementKind.None)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private void SyncScaleButtons(MapScale activeScale)
@@ -1755,6 +1880,47 @@ public partial class CommandLedgerHud : CanvasLayer
         _unitActionRow.AddChild(_primaryUnitActionButton);
         _unitActionRow.AddChild(_fortifyUnitButton);
 
+        _engineerActionRow = new HFlowContainer
+        {
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _engineerActionRow.AddThemeConstantOverride("h_separation", 6);
+        _engineerActionRow.AddThemeConstantOverride("v_separation", 4);
+
+        _improveTileButton = HudKeycapFactory.CreateKeycapButton(
+            "Improve",
+            "I",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 9,
+            padV: 5,
+            fontSize: 13,
+            name: "ImproveTileButton",
+            tooltipText: "Build tile improvement (1 AP) [I]");
+        _improveTileButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        CivitasUiTheme.ApplyPillButtonTheme(_improveTileButton, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 13);
+        _improveTileButton.Pressed += () => _callbacks?.ExecuteUnitAction(UnitActionKind.BuildImprovement);
+
+        _terraformTileButton = HudKeycapFactory.CreateKeycapButton(
+            "Terraform",
+            "M",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 9,
+            padV: 5,
+            fontSize: 13,
+            name: "TerraformTileButton",
+            tooltipText: "Transform current tile terrain (1 AP) [M]");
+        _terraformTileButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        CivitasUiTheme.ApplyPillButtonTheme(_terraformTileButton, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 13);
+        _terraformTileButton.Pressed += () => _callbacks?.ExecuteUnitAction(UnitActionKind.Terraform);
+
+        _engineerActionRow.AddChild(_improveTileButton);
+        _engineerActionRow.AddChild(_terraformTileButton);
+
         _recruitUnitRow = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _recruitUnitRow.AddThemeConstantOverride("h_separation", 4);
         _recruitUnitRow.AddThemeConstantOverride("v_separation", 4);
@@ -1847,6 +2013,7 @@ public partial class CommandLedgerHud : CanvasLayer
         vbox.AddChild(_contextDetailLabel);
         vbox.AddChild(mpRow);
         vbox.AddChild(_unitActionRow);
+        vbox.AddChild(_engineerActionRow);
         vbox.AddChild(_recruitUnitRow);
         vbox.AddChild(actionsRow);
         vbox.AddChild(_controlsHintLabel);

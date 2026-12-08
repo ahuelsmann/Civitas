@@ -1,4 +1,5 @@
 using Civitas.Core.Economy;
+using Civitas.Core.Improvements;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
 using Godot;
@@ -74,6 +75,11 @@ internal enum SymbolicBadgeKind
     FlavorOil = 64,
     FlavorUranium = 65,
     FlavorGeothermalVent = 66,
+    ImprovementMine = 67,
+    ImprovementFarm = 68,
+    ImprovementPlantation = 69,
+    ImprovementOilWell = 70,
+    ImprovementFishingBoats = 71,
 }
 
 /// <summary>
@@ -283,6 +289,16 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
         _ => SymbolicBadgeKind.SettlerWagon,
     };
 
+    public static SymbolicBadgeKind? ToImprovementBadgeKind(TileImprovementKind kind) => kind switch
+    {
+        TileImprovementKind.Mine => SymbolicBadgeKind.ImprovementMine,
+        TileImprovementKind.Farm => SymbolicBadgeKind.ImprovementFarm,
+        TileImprovementKind.Plantation => SymbolicBadgeKind.ImprovementPlantation,
+        TileImprovementKind.OilWell => SymbolicBadgeKind.ImprovementOilWell,
+        TileImprovementKind.FishingBoats => SymbolicBadgeKind.ImprovementFishingBoats,
+        _ => null,
+    };
+
     public void Dispose()
     {
         if (_disposed)
@@ -390,6 +406,11 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
             SymbolicBadgeKind.SiteIndustrialDistrict => Color.FromHtml("#F59E0B"),
             SymbolicBadgeKind.SiteSecretResearchFacility => Color.FromHtml("#A855F7"),
             SymbolicBadgeKind.SiteMilitaryZone => Color.FromHtml("#F87171"),
+            SymbolicBadgeKind.ImprovementMine => Color.FromHtml("#F59E0B"),
+            SymbolicBadgeKind.ImprovementFarm => Color.FromHtml("#34D399"),
+            SymbolicBadgeKind.ImprovementPlantation => Color.FromHtml("#A3E635"),
+            SymbolicBadgeKind.ImprovementOilWell => Color.FromHtml("#38BDF8"),
+            SymbolicBadgeKind.ImprovementFishingBoats => Color.FromHtml("#22D3EE"),
             _ => CyanGlow,
         };
         float ringDist = MathF.Abs(r - 0.74f) - 0.055f;
@@ -431,6 +452,11 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
             SymbolicBadgeKind.UnitSecretPolice => MaskUnitSecretPolice(x, y, aa),
             SymbolicBadgeKind.UnitBorderGuard => MaskUnitBorderGuard(x, y, aa),
             SymbolicBadgeKind.UnitRoadBuilder => MaskUnitRoadBuilder(x, y, aa),
+            SymbolicBadgeKind.ImprovementMine => MaskImprovementMine(x, y, aa),
+            SymbolicBadgeKind.ImprovementFarm => MaskImprovementFarm(x, y, aa),
+            SymbolicBadgeKind.ImprovementPlantation => MaskImprovementPlantation(x, y, aa),
+            SymbolicBadgeKind.ImprovementOilWell => MaskImprovementOilWell(x, y, aa),
+            SymbolicBadgeKind.ImprovementFishingBoats => MaskImprovementFishingBoats(x, y, aa),
             _ => 0.0f,
         };
 
@@ -822,6 +848,52 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
         float dash2 = SmoothCoverage(SdSegment(x, y, 0.0f, 0.10f, 0.0f, 0.34f) - 0.042f, aa);
         float malletHead = SmoothCoverage(SdBox(x, y + 0.34f, 0.22f, 0.07f), aa);
         return MathF.Max(MathF.Max(roadLeft, roadRight), MathF.Max(MathF.Max(dash1, dash2), malletHead));
+    }
+
+    private static float MaskImprovementMine(float x, float y, float aa)
+    {
+        float handle = SmoothCoverage(SdSegment(x, y, -0.34f, 0.36f, 0.24f, -0.22f) - 0.044f, aa);
+        float headA = SmoothCoverage(SdSegment(x, y, -0.02f, -0.38f, 0.36f, 0.00f) - 0.052f, aa);
+        float headTip = SmoothCoverage(SdTriangle(x, y, 0.24f, -0.24f, 0.44f, -0.04f, 0.36f, 0.08f), aa);
+        float cart = SmoothCoverage(SdBox(x - 0.14f, y - 0.24f, 0.18f, 0.12f), aa);
+        return MathF.Max(MathF.Max(handle, headA), MathF.Max(headTip, cart));
+    }
+
+    private static float MaskImprovementFarm(float x, float y, float aa)
+    {
+        float barn = SmoothCoverage(SdBox(x + 0.12f, y - 0.08f, 0.22f, 0.20f), aa);
+        float roof = SmoothCoverage(SdTriangle(x, y, -0.12f, -0.36f, -0.38f, -0.10f, 0.14f, -0.10f), aa);
+        float row1 = SmoothCoverage(SdSegment(x, y, -0.40f, 0.34f, 0.40f, 0.34f) - 0.036f, aa);
+        float row2 = SmoothCoverage(SdSegment(x, y, 0.16f, 0.18f, 0.42f, 0.18f) - 0.036f, aa);
+        return MathF.Max(MathF.Max(barn, roof), MathF.Max(row1, row2));
+    }
+
+    private static float MaskImprovementPlantation(float x, float y, float aa)
+    {
+        float canopyL = SmoothCoverage(SdCircle(x, y, -0.16f, -0.10f, 0.18f), aa);
+        float canopyR = SmoothCoverage(SdCircle(x, y, 0.16f, -0.10f, 0.18f), aa);
+        float canopyTop = SmoothCoverage(SdCircle(x, y, 0.0f, -0.26f, 0.18f), aa);
+        float trunk = SmoothCoverage(SdBox(x, y - 0.20f, 0.06f, 0.20f), aa);
+        float crate = SmoothCoverage(SdBox(x, y - 0.34f, 0.34f, 0.045f), aa);
+        return MathF.Max(MathF.Max(canopyL, canopyR), MathF.Max(canopyTop, MathF.Max(trunk, crate)));
+    }
+
+    private static float MaskImprovementOilWell(float x, float y, float aa)
+    {
+        float post = SmoothCoverage(SdTriangle(x, y, 0.0f, -0.16f, -0.18f, 0.36f, 0.18f, 0.36f), aa);
+        float beam = SmoothCoverage(SdSegment(x, y, -0.36f, -0.26f, 0.36f, -0.06f) - 0.052f, aa);
+        float head = SmoothCoverage(SdBox(x + 0.34f, y + 0.22f, 0.06f, 0.14f), aa);
+        float rod = SmoothCoverage(SdSegment(x, y, -0.34f, -0.08f, -0.34f, 0.36f) - 0.030f, aa);
+        return MathF.Max(MathF.Max(post, beam), MathF.Max(head, rod));
+    }
+
+    private static float MaskImprovementFishingBoats(float x, float y, float aa)
+    {
+        float hull = SmoothCoverage(SdBox(x, y - 0.22f, 0.34f, 0.09f), aa);
+        float sail = SmoothCoverage(SdTriangle(x, y, 0.0f, -0.40f, -0.24f, 0.08f, 0.04f, 0.08f), aa);
+        float cabin = SmoothCoverage(SdBox(x - 0.16f, y - 0.06f, 0.10f, 0.10f), aa);
+        float wave = SmoothCoverage(SdSegment(x, y, -0.42f, 0.38f, 0.42f, 0.38f) - 0.032f, aa);
+        return MathF.Max(MathF.Max(hull, sail), MathF.Max(cabin, wave));
     }
 
     private static Color SampleForestDecal(float x, float y, float aa)

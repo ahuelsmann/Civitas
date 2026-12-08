@@ -1,3 +1,5 @@
+using Civitas.Core.Economy;
+using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
 using Civitas.Core.Units;
 using Civitas.Core.World;
@@ -64,7 +66,7 @@ internal sealed class PlanetaryUnitActionResolverTests
             var wrapDims = new HexMapDimensions(width: 12, height: 6, wrapsEastWest: true);
             Assert.That(PlanetaryUnitActionResolver.GetWrappedDistance(wrapDims, HexCoord.FromOffset(0, 2), HexCoord.FromOffset(11, 2)), Is.EqualTo(1));
 
-            // Full CanPerformAction matrix check across all 6 UnitKinds and 7 UnitActionKinds.
+            // Full CanPerformAction matrix check across all 6 UnitKinds and 9 UnitActionKinds.
             foreach (UnitKind uk in Enum.GetValues<UnitKind>())
             {
                 foreach (UnitActionKind ak in Enum.GetValues<UnitActionKind>())
@@ -76,12 +78,25 @@ internal sealed class PlanetaryUnitActionResolverTests
                         (UnitKind.SecretAgent, UnitActionKind.ReconEspionage) => true,
                         (UnitKind.SecretPolice, UnitActionKind.CounterIntelligence or UnitActionKind.Fortify) => true,
                         (UnitKind.BorderGuard, UnitActionKind.PatrolBorder or UnitActionKind.Fortify) => true,
-                        (UnitKind.RoadBuilder, UnitActionKind.BuildRoad) => true,
+                        (UnitKind.RoadBuilder, UnitActionKind.BuildRoad or UnitActionKind.Terraform or UnitActionKind.BuildImprovement) => true,
                         _ => false,
                     };
                     Assert.That(PlanetaryUnitActionResolver.CanPerformAction(uk, ak), Is.EqualTo(expected));
                 }
             }
+
+            Assert.Throws<ArgumentException>(() => new PlanetaryUnitActionContext(
+                dims, terrain, fog, borders, units, roads, settlements,
+                resourceDeposits: [null]));
+            Assert.Throws<ArgumentException>(() => new PlanetaryUnitActionContext(
+                dims, terrain, fog, borders, units, roads, settlements,
+                tileImprovements: [TileImprovementKind.None]));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new UnitActionResult(
+                false, UnitActionKind.Terraform, 1, HexCoord.Origin, 0, "x",
+                resultingTerrain: (TerrainKind)999));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new UnitActionResult(
+                false, UnitActionKind.BuildImprovement, 1, HexCoord.Origin, 0, "x",
+                builtImprovementKind: (TileImprovementKind)999));
         }
     }
 
@@ -331,6 +346,145 @@ internal sealed class PlanetaryUnitActionResolverTests
             Assert.That(fatalOutpost.Succeeded, Is.True);
             Assert.That(frailRaider.IsAlive, Is.False);
             Assert.That(units, Does.Not.Contain(frailRaider));
+        }
+    }
+
+    [Test]
+    public void RoadBuilderTerraformAndBuildImprovementActionsEnforceRulesAndCosts()
+    {
+        var dims = new HexMapDimensions(width: 12, height: 8, wrapsEastWest: true);
+        var terrain = new TerrainKind[dims.TotalTiles];
+        Array.Fill(terrain, TerrainKind.Grassland);
+        terrain[(2 * dims.Width) + 2] = TerrainKind.Marsh;
+        terrain[(3 * dims.Width) + 2] = TerrainKind.Mountain; // (col=2, row=3)
+        terrain[(2 * dims.Width) + 4] = TerrainKind.Coast;    // (col=4, row=2)
+        terrain[(2 * dims.Width) + 6] = TerrainKind.Coast;    // (col=6, row=2)
+        terrain[(2 * dims.Width) + 3] = TerrainKind.Grassland;// (col=3, row=2)
+        terrain[(3 * dims.Width) + 3] = TerrainKind.Plains;   // (col=3, row=3)
+
+        var deposits = new TileResourceDeposit?[dims.TotalTiles];
+        deposits[(2 * dims.Width) + 4] = new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.Fish);
+        deposits[(2 * dims.Width) + 6] = new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.Fish);
+        deposits[(3 * dims.Width) + 3] = new TileResourceDeposit(ResourceKind.Credits, 2, flavor: ResourceDepositFlavor.Grapes);
+
+        var improvements = new TileImprovementKind[dims.TotalTiles];
+        var fog = new FogGrid(dims);
+        var borders = new BorderGrid(dims);
+        var units = new List<PlanetaryUnitState>();
+        var roads = new HashSet<HexCoord>();
+        var settlements = new Dictionary<int, SettlementStage>
+        {
+            [(4 * dims.Width) + 4] = SettlementStage.PioneerCamp,
+        };
+        HexCoord siteCoord = HexCoord.FromOffset(4, 5);
+        HexCoord rivalBorderCoord = HexCoord.FromOffset(5, 3);
+        var stockpile = new ResourceStockpile(food: 10, materials: 20, energy: 10, credits: 30);
+
+        var ctx = new PlanetaryUnitActionContext(
+            dims,
+            terrain,
+            fog,
+            borders,
+            units,
+            roads,
+            settlements,
+            isRivalBorderTile: c => c == rivalBorderCoord,
+            resourceDeposits: deposits,
+            tileImprovements: improvements,
+            stockpile: stockpile,
+            hasSpecializedSite: c => c == siteCoord);
+
+        var builder = new PlanetaryUnitState(1, UnitKind.RoadBuilder, HexCoord.FromOffset(2, 2));
+        units.Add(builder);
+
+        using (Assert.EnterMultipleScope())
+        {
+            // Display names for new actions.
+            Assert.That(UnitActionKind.Terraform.GetDisplayName(), Is.EqualTo("Terraform"));
+            Assert.That(UnitActionKind.BuildImprovement.GetDisplayName(), Is.EqualTo("Build Improvement"));
+
+            // Cannot terraform off-tile.
+            Assert.That(PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.Terraform, HexCoord.FromOffset(3, 2), ctx).Succeeded, Is.False);
+
+            // Drain Marsh -> Grassland.
+            UnitActionResult drainRes = PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.Terraform, null, ctx);
+            Assert.That(drainRes.Succeeded, Is.True);
+            Assert.That(drainRes.TerrainTransformed, Is.True);
+            Assert.That(drainRes.ResultingTerrain, Is.EqualTo(TerrainKind.Grassland));
+            Assert.That(terrain[(2 * dims.Width) + 2], Is.EqualTo(TerrainKind.Grassland));
+
+            // Build Farm on drained Grassland.
+            UnitActionResult farmRes = PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.BuildImprovement, null, ctx);
+            Assert.That(farmRes.Succeeded, Is.True);
+            Assert.That(farmRes.ImprovementBuilt, Is.True);
+            Assert.That(farmRes.BuiltImprovementKind, Is.EqualTo(TileImprovementKind.Farm));
+            Assert.That(improvements[(2 * dims.Width) + 2], Is.EqualTo(TileImprovementKind.Farm));
+
+            // Duplicate improvement fails.
+            Assert.That(PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.BuildImprovement, null, ctx).Succeeded, Is.False);
+
+            // Cannot Plant Forest on Grassland that already has an incompatible Farm.
+            builder.ResetTurnPoints();
+            Assert.That(PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.Terraform, null, ctx).Succeeded, Is.False);
+
+            // Cannot improve off-tile for land tiles, or occupied settlement/site tiles.
+            Assert.That(PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.BuildImprovement, HexCoord.FromOffset(3, 2), ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.BuildImprovement, HexCoord.FromOffset(4, 4), ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.BuildImprovement, siteCoord, ctx).Succeeded, Is.False);
+
+            // Move builder from (2,2) to (3,2) Grassland, and verify Mountain (2,3) & out-of-range Coast (6,2) fail.
+            Assert.That(builder.MoveAlongPath(dims, terrain, [HexCoord.FromOffset(3, 2)]), Is.True);
+            Assert.That(PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.BuildImprovement, HexCoord.FromOffset(6, 2), ctx).Succeeded, Is.False);
+
+            // Move builder to (3,3) (Plains with Grapes) -> builds Plantation.
+            Assert.That(builder.MoveAlongPath(dims, terrain, [HexCoord.FromOffset(3, 3)]), Is.True);
+            UnitActionResult plantationRes = PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.BuildImprovement, null, ctx);
+            Assert.That(plantationRes.Succeeded, Is.True);
+            Assert.That(plantationRes.BuiltImprovementKind, Is.EqualTo(TileImprovementKind.Plantation));
+
+            // From (3,3), distance to (4,2) is 1 hex! Deploy FishingBoats on (4,2).
+            builder.ResetTurnPoints();
+            UnitActionResult boatRes = PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.BuildImprovement, HexCoord.FromOffset(4, 2), ctx);
+            Assert.That(boatRes.Succeeded, Is.True);
+            Assert.That(boatRes.BuiltImprovementKind, Is.EqualTo(TileImprovementKind.FishingBoats));
+
+            // Insufficient resources fails cleanly without spending AP.
+            var poorStockpile = new ResourceStockpile();
+            var poorCtx = new PlanetaryUnitActionContext(
+                dims,
+                terrain,
+                fog,
+                borders,
+                units,
+                roads,
+                settlements,
+                resourceDeposits: deposits,
+                tileImprovements: improvements,
+                stockpile: poorStockpile);
+            builder.ResetTurnPoints();
+            Assert.That(builder.MoveAlongPath(dims, terrain, [HexCoord.FromOffset(2, 3) /* impassable Mountain */]), Is.False);
+            Assert.That(builder.MoveAlongPath(dims, terrain, [HexCoord.FromOffset(3, 2)]), Is.True);
+            Assert.That(PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.Terraform, null, poorCtx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.BuildImprovement, null, poorCtx).Succeeded, Is.False);
+            Assert.That(builder.ActionPoints, Is.EqualTo(2));
+
+            // Non-terraformable terrain (Hills) fails Terraform.
+            terrain[(2 * dims.Width) + 3] = TerrainKind.Hills;
+            Assert.That(PlanetaryUnitActionResolver.Execute(builder, UnitActionKind.Terraform, null, ctx).Succeeded, Is.False);
+
+            // Rival border tile blocks Terraform and BuildImprovement.
+            var rivalBuilder = new PlanetaryUnitState(2, UnitKind.RoadBuilder, rivalBorderCoord);
+            units.Add(rivalBuilder);
+            Assert.That(PlanetaryUnitActionResolver.Execute(rivalBuilder, UnitActionKind.Terraform, null, ctx).Succeeded, Is.False);
+            Assert.That(PlanetaryUnitActionResolver.Execute(rivalBuilder, UnitActionKind.BuildImprovement, null, ctx).Succeeded, Is.False);
+
+            // Settling via FoundSettlement clears existing improvement on target tile.
+            HexCoord settleTarget = HexCoord.FromOffset(1, 1);
+            improvements[(1 * dims.Width) + 1] = TileImprovementKind.Farm;
+            var settler = new PlanetaryUnitState(3, UnitKind.Settler, settleTarget);
+            units.Add(settler);
+            Assert.That(PlanetaryUnitActionResolver.Execute(settler, UnitActionKind.FoundSettlement, null, ctx).Succeeded, Is.True);
+            Assert.That(improvements[(1 * dims.Width) + 1], Is.EqualTo(TileImprovementKind.None));
         }
     }
 }

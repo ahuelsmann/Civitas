@@ -165,6 +165,8 @@ public static class UnitKindExtensions
             UnitActionKind.CounterIntelligence => "Counter-Intelligence",
             UnitActionKind.PatrolBorder => "Patrol Border",
             UnitActionKind.BuildRoad => "Build Road",
+            UnitActionKind.Terraform => "Terraform",
+            UnitActionKind.BuildImprovement => "Build Improvement",
             _ => throw new ArgumentOutOfRangeException(nameof(actionKind), actionKind, "UnitActionKind must be a defined enum value."),
         };
 }

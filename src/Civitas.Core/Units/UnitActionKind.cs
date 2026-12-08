@@ -25,4 +25,10 @@ public enum UnitActionKind
 
     /// <summary>Constructs a planetary road on the unit's current tile to reduce land movement cost.</summary>
     BuildRoad = 6,
+
+    /// <summary>Transforms the unit's current tile terrain using a deterministic terraforming rule.</summary>
+    Terraform = 7,
+
+    /// <summary>Constructs a planetary tile improvement (Mine, Farm, Plantation, Oil Well, or Fishing Boats).</summary>
+    BuildImprovement = 8,
 }

@@ -1,4 +1,6 @@
 using System.Globalization;
+using Civitas.Core.Economy;
+using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 
@@ -28,7 +30,11 @@ public sealed class PlanetaryUnitActionContext
         ISet<HexCoord> roadTiles,
         IDictionary<int, SettlementStage> settlements,
         Func<HexCoord, bool>? isRivalBorderTile = null,
-        Func<HexCoord, int, OutpostCombatOutcome?>? tryAttackHostileOutpost = null)
+        Func<HexCoord, int, OutpostCombatOutcome?>? tryAttackHostileOutpost = null,
+        TileResourceDeposit?[]? resourceDeposits = null,
+        TileImprovementKind[]? tileImprovements = null,
+        ResourceStockpile? stockpile = null,
+        Func<HexCoord, bool>? hasSpecializedSite = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -43,6 +49,20 @@ public sealed class PlanetaryUnitActionContext
             throw new ArgumentException(
                 $"Expected {dimensions.TotalTiles} terrain tiles for {dimensions.Width}x{dimensions.Height} map, got {terrain.Length}.",
                 nameof(terrain));
+        }
+
+        if (resourceDeposits is not null && resourceDeposits.Length != dimensions.TotalTiles)
+        {
+            throw new ArgumentException(
+                $"Expected {dimensions.TotalTiles} resource deposit slots for {dimensions.Width}x{dimensions.Height} map, got {resourceDeposits.Length}.",
+                nameof(resourceDeposits));
+        }
+
+        if (tileImprovements is not null && tileImprovements.Length != dimensions.TotalTiles)
+        {
+            throw new ArgumentException(
+                $"Expected {dimensions.TotalTiles} tile improvement slots for {dimensions.Width}x{dimensions.Height} map, got {tileImprovements.Length}.",
+                nameof(tileImprovements));
         }
 
         if (!Equals(fog.Dimensions, dimensions))
@@ -64,6 +84,10 @@ public sealed class PlanetaryUnitActionContext
         Settlements = settlements;
         IsRivalBorderTile = isRivalBorderTile;
         TryAttackHostileOutpost = tryAttackHostileOutpost;
+        ResourceDeposits = resourceDeposits;
+        TileImprovements = tileImprovements;
+        Stockpile = stockpile;
+        HasSpecializedSite = hasSpecializedSite;
     }
 
     /// <summary>Gets the map dimensions.</summary>
@@ -94,6 +118,16 @@ public sealed class PlanetaryUnitActionContext
 
     /// <summary>Gets an optional callback resolving combat against an adjacent hostile outpost or camp.</summary>
     public Func<HexCoord, int, OutpostCombatOutcome?>? TryAttackHostileOutpost { get; }
+
+    internal TileResourceDeposit?[]? ResourceDeposits { get; }
+
+    internal TileImprovementKind[]? TileImprovements { get; }
+
+    /// <summary>Gets the optional player stockpile used for terraforming and improvement build costs.</summary>
+    public ResourceStockpile? Stockpile { get; }
+
+    /// <summary>Gets an optional predicate identifying tiles occupied by specialized sites.</summary>
+    public Func<HexCoord, bool>? HasSpecializedSite { get; }
 }
 
 /// <summary>
@@ -137,6 +171,8 @@ public static class PlanetaryUnitActionResolver
             (UnitKind.BorderGuard, UnitActionKind.PatrolBorder) => true,
             (UnitKind.BorderGuard, UnitActionKind.Fortify) => true,
             (UnitKind.RoadBuilder, UnitActionKind.BuildRoad) => true,
+            (UnitKind.RoadBuilder, UnitActionKind.Terraform) => true,
+            (UnitKind.RoadBuilder, UnitActionKind.BuildImprovement) => true,
             _ => false,
         };
     }
@@ -230,6 +266,8 @@ public static class PlanetaryUnitActionResolver
             UnitActionKind.CounterIntelligence => ExecuteCounterIntelligence(unit, canonicalTarget, cost, context),
             UnitActionKind.PatrolBorder => ExecutePatrolBorder(unit, canonicalTarget, targetIndex, cost, context),
             UnitActionKind.FoundSettlement => ExecuteFoundSettlement(unit, canonicalTarget, targetIndex, cost, context),
+            UnitActionKind.Terraform => ExecuteTerraform(unit, canonicalTarget, targetIndex, cost, context),
+            UnitActionKind.BuildImprovement => ExecuteBuildImprovement(unit, canonicalTarget, targetIndex, cost, context),
             _ => throw new ArgumentOutOfRangeException(nameof(actionKind), actionKind, "UnitActionKind must be a defined enum value."),
         };
     }
@@ -581,6 +619,11 @@ public static class PlanetaryUnitActionResolver
 
         _ = unit.TryConsumeActionPoint(cost);
         context.Settlements[targetIndex] = SettlementStage.PioneerCamp;
+        if (context.TileImprovements is not null)
+        {
+            context.TileImprovements[targetIndex] = TileImprovementKind.None;
+        }
+
         unit.ConsumeForSettlement();
         _ = context.Units.Remove(unit);
         context.Fog.RevealRadius(canonicalTarget, PlanetTurnSession.PioneerCampVisionRadius);
@@ -593,6 +636,140 @@ public static class PlanetaryUnitActionResolver
             actionPointsSpent: cost,
             summary: string.Create(CultureInfo.InvariantCulture, $"Founded Pioneer Camp at {FormatCoord(canonicalTarget)}."),
             settlementFounded: true);
+    }
+
+    private static UnitActionResult ExecuteTerraform(
+        PlanetaryUnitState unit,
+        HexCoord canonicalTarget,
+        int targetIndex,
+        int cost,
+        PlanetaryUnitActionContext context)
+    {
+        if (canonicalTarget != unit.Position)
+        {
+            return UnitActionResult.Failure(UnitActionKind.Terraform, unit.Id, canonicalTarget, "Road Builder must stand on the target tile to terraform.");
+        }
+
+        if (context.IsRivalBorderTile?.Invoke(canonicalTarget) == true)
+        {
+            return UnitActionResult.Failure(UnitActionKind.Terraform, unit.Id, canonicalTarget, "Cannot terraform a rival nation's border tile.");
+        }
+
+        TerrainKind sourceTerrain = context.TerrainArray[targetIndex];
+        if (!TerrainTransformationCatalog.TryGetRule(sourceTerrain, out TerrainTransformationRule? rule))
+        {
+            return UnitActionResult.Failure(
+                UnitActionKind.Terraform,
+                unit.Id,
+                canonicalTarget,
+                string.Create(CultureInfo.InvariantCulture, $"{sourceTerrain.GetDisplayName()} cannot be terraformed."));
+        }
+
+        TileResourceDeposit? deposit = context.ResourceDeposits?[targetIndex];
+        TileImprovementKind existingImprovement = context.TileImprovements is not null
+            ? context.TileImprovements[targetIndex]
+            : TileImprovementKind.None;
+        if (existingImprovement != TileImprovementKind.None &&
+            !TileImprovementCatalog.CanBuild(existingImprovement, rule.TargetTerrain, deposit))
+        {
+            return UnitActionResult.Failure(
+                UnitActionKind.Terraform,
+                unit.Id,
+                canonicalTarget,
+                string.Create(CultureInfo.InvariantCulture, $"Cannot terraform {sourceTerrain.GetDisplayName()} while {existingImprovement.GetDisplayName()} is present."));
+        }
+
+        if (context.Stockpile is not null && !context.Stockpile.TrySpend(rule.BuildCost))
+        {
+            return UnitActionResult.Failure(
+                UnitActionKind.Terraform,
+                unit.Id,
+                canonicalTarget,
+                string.Create(CultureInfo.InvariantCulture, $"Insufficient resources for {rule.ActionLabel}."));
+        }
+
+        _ = unit.TryConsumeActionPoint(cost);
+        context.TerrainArray[targetIndex] = rule.TargetTerrain;
+
+        return new UnitActionResult(
+            succeeded: true,
+            actionKind: UnitActionKind.Terraform,
+            unitId: unit.Id,
+            targetCoord: canonicalTarget,
+            actionPointsSpent: cost,
+            summary: string.Create(CultureInfo.InvariantCulture, $"{rule.ActionLabel}: {sourceTerrain.GetDisplayName()} -> {rule.TargetTerrain.GetDisplayName()} at {FormatCoord(canonicalTarget)}."),
+            terrainTransformed: true,
+            resultingTerrain: rule.TargetTerrain);
+    }
+
+    private static UnitActionResult ExecuteBuildImprovement(
+        PlanetaryUnitState unit,
+        HexCoord canonicalTarget,
+        int targetIndex,
+        int cost,
+        PlanetaryUnitActionContext context)
+    {
+        if ((context.Settlements.TryGetValue(targetIndex, out SettlementStage existingStage) && existingStage != SettlementStage.None) ||
+            context.HasSpecializedSite?.Invoke(canonicalTarget) == true)
+        {
+            return UnitActionResult.Failure(UnitActionKind.BuildImprovement, unit.Id, canonicalTarget, "Cannot build an improvement on an occupied settlement or site tile.");
+        }
+
+        if (context.IsRivalBorderTile?.Invoke(canonicalTarget) == true)
+        {
+            return UnitActionResult.Failure(UnitActionKind.BuildImprovement, unit.Id, canonicalTarget, "Cannot build an improvement on a rival nation's border tile.");
+        }
+
+        if (context.TileImprovements is not null && context.TileImprovements[targetIndex] != TileImprovementKind.None)
+        {
+            return UnitActionResult.Failure(UnitActionKind.BuildImprovement, unit.Id, canonicalTarget, "A tile improvement already exists on this tile.");
+        }
+
+        TerrainKind terrain = context.TerrainArray[targetIndex];
+        TileResourceDeposit? deposit = context.ResourceDeposits?[targetIndex];
+        TileImprovementKind improvementKind = TileImprovementCatalog.ResolveBestImprovement(terrain, deposit);
+        if (improvementKind == TileImprovementKind.None)
+        {
+            return UnitActionResult.Failure(UnitActionKind.BuildImprovement, unit.Id, canonicalTarget, "No tile improvement is available for this tile.");
+        }
+
+        TileImprovementSpec spec = TileImprovementCatalog.GetSpec(improvementKind);
+        if (terrain.IsWaterTerrain() && spec.AllowsWaterDeposit)
+        {
+            if (GetWrappedDistance(context.Dimensions, unit.Position, canonicalTarget) > unit.VisionRadius)
+            {
+                return UnitActionResult.Failure(UnitActionKind.BuildImprovement, unit.Id, canonicalTarget, "Road Builder must be within vision range to deploy marine improvements.");
+            }
+        }
+        else if (canonicalTarget != unit.Position)
+        {
+            return UnitActionResult.Failure(UnitActionKind.BuildImprovement, unit.Id, canonicalTarget, "Road Builder must stand on the target tile.");
+        }
+
+        if (context.Stockpile is not null && !context.Stockpile.TrySpend(spec.BuildCost))
+        {
+            return UnitActionResult.Failure(
+                UnitActionKind.BuildImprovement,
+                unit.Id,
+                canonicalTarget,
+                string.Create(CultureInfo.InvariantCulture, $"Insufficient resources to build {spec.DisplayName}."));
+        }
+
+        _ = unit.TryConsumeActionPoint(cost);
+        if (context.TileImprovements is not null)
+        {
+            context.TileImprovements[targetIndex] = improvementKind;
+        }
+
+        return new UnitActionResult(
+            succeeded: true,
+            actionKind: UnitActionKind.BuildImprovement,
+            unitId: unit.Id,
+            targetCoord: canonicalTarget,
+            actionPointsSpent: cost,
+            summary: string.Create(CultureInfo.InvariantCulture, $"Built {spec.DisplayName} at {FormatCoord(canonicalTarget)}."),
+            improvementBuilt: true,
+            builtImprovementKind: improvementKind);
     }
 
     private static PlanetaryUnitState? FindStrongestHostileUnitAt(

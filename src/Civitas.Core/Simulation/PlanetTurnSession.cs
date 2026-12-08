@@ -4,6 +4,7 @@ using Civitas.Core.AI;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
+using Civitas.Core.Improvements;
 using Civitas.Core.Progression;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
@@ -40,6 +41,7 @@ public sealed class PlanetTurnSession
 
     private readonly TerrainKind[] _terrain;
     private readonly TileResourceDeposit?[] _resourceDeposits;
+    private readonly TileImprovementKind[] _tileImprovements;
     private readonly Dictionary<int, SettlementStage> _settlements = [];
     private readonly ReadOnlyDictionary<int, SettlementStage> _readOnlySettlements;
     private readonly Dictionary<int, CityMap> _cityMaps = [];
@@ -128,6 +130,7 @@ public sealed class PlanetTurnSession
         }
 
         _resourceDeposits = new TileResourceDeposit?[dimensions.TotalTiles];
+        _tileImprovements = new TileImprovementKind[dimensions.TotalTiles];
         if (resourceDeposits is not null)
         {
             if (resourceDeposits.Length != dimensions.TotalTiles)
@@ -205,6 +208,11 @@ public sealed class PlanetTurnSession
     /// Gets the planetary terrain buffer in row-major odd-r offset order.
     /// </summary>
     public ReadOnlySpan<TerrainKind> TerrainTiles => _terrain;
+
+    /// <summary>
+    /// Gets the planetary tile improvement buffer in row-major odd-r offset order.
+    /// </summary>
+    public ReadOnlySpan<TileImprovementKind> TileImprovements => _tileImprovements;
 
     /// <summary>
     /// Gets the fog-of-war visibility grid for this planet.
@@ -490,6 +498,142 @@ public sealed class PlanetTurnSession
     /// </summary>
     public TileResourceDeposit? GetResourceDeposit(HexCoord coord) =>
         _resourceDeposits[Dimensions.ResolveAxialIndex(coord, out _)];
+
+    /// <summary>
+    /// Gets the <see cref="TileImprovementKind"/> at canonical offset coordinates <c>(col, row)</c>.
+    /// </summary>
+    public TileImprovementKind GetTileImprovement(int col, int row) =>
+        _tileImprovements[Dimensions.ResolveOffsetIndex(col, row)];
+
+    /// <summary>
+    /// Gets the <see cref="TileImprovementKind"/> at axial coordinate <paramref name="coord"/>.
+    /// </summary>
+    public TileImprovementKind GetTileImprovement(HexCoord coord) =>
+        _tileImprovements[Dimensions.ResolveAxialIndex(coord, out _)];
+
+    /// <summary>
+    /// Returns whether <paramref name="coord"/> can be terraformed (and optionally paid from <see cref="Stockpile"/>).
+    /// </summary>
+    public bool CanTerraformTile(HexCoord coord, bool checkCost = true)
+    {
+        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+            IsRivalBorderTile(canonicalCoord) ||
+            !TerrainTransformationCatalog.TryGetRule(_terrain[tileIndex], out TerrainTransformationRule? rule))
+        {
+            return false;
+        }
+
+        TileImprovementKind existingImprovement = _tileImprovements[tileIndex];
+        if (existingImprovement != TileImprovementKind.None &&
+            !TileImprovementCatalog.CanBuild(existingImprovement, rule.TargetTerrain, _resourceDeposits[tileIndex]))
+        {
+            return false;
+        }
+
+        return !checkCost || HasSufficientResources(rule.BuildCost);
+    }
+
+    /// <summary>
+    /// Deterministically terraforms the tile at <paramref name="coord"/> according to
+    /// <see cref="TerrainTransformationCatalog"/>, spending the rule's build cost from <see cref="Stockpile"/>.
+    /// </summary>
+    public bool TryTerraformTile(HexCoord coord)
+    {
+        if (!CanTerraformTile(coord, checkCost: false))
+        {
+            return false;
+        }
+
+        int tileIndex = Dimensions.ResolveAxialIndex(coord, out _);
+        TerrainTransformationRule rule = TerrainTransformationCatalog.GetRule(_terrain[tileIndex]);
+        if (!Stockpile.TrySpend(rule.BuildCost))
+        {
+            return false;
+        }
+
+        _terrain[tileIndex] = rule.TargetTerrain;
+        return true;
+    }
+
+    /// <summary>
+    /// Resolves the highest-priority valid <see cref="TileImprovementKind"/> constructible at
+    /// <paramref name="coord"/>, or <see cref="TileImprovementKind.None"/> if occupied, already improved, or ineligible.
+    /// </summary>
+    public TileImprovementKind ResolveAvailableTileImprovement(HexCoord coord)
+    {
+        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+            _tileImprovements[tileIndex] != TileImprovementKind.None ||
+            _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None ||
+            Sites.TryGetSiteAt(canonicalCoord, out _) ||
+            IsRivalBorderTile(canonicalCoord))
+        {
+            return TileImprovementKind.None;
+        }
+
+        return TileImprovementCatalog.ResolveBestImprovement(_terrain[tileIndex], _resourceDeposits[tileIndex]);
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="kind"/> can be constructed at <paramref name="coord"/>
+    /// (and optionally paid from <see cref="Stockpile"/>).
+    /// </summary>
+    public bool CanBuildTileImprovement(HexCoord coord, TileImprovementKind kind, bool checkCost = true)
+    {
+        if (!Enum.IsDefined(kind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "TileImprovementKind must be a defined enum value.");
+        }
+
+        if (kind == TileImprovementKind.None ||
+            !Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+            _tileImprovements[tileIndex] != TileImprovementKind.None ||
+            _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None ||
+            Sites.TryGetSiteAt(canonicalCoord, out _) ||
+            IsRivalBorderTile(canonicalCoord))
+        {
+            return false;
+        }
+
+        if (!TileImprovementCatalog.CanBuild(kind, _terrain[tileIndex], _resourceDeposits[tileIndex]))
+        {
+            return false;
+        }
+
+        return !checkCost || HasSufficientResources(TileImprovementCatalog.GetBuildCost(kind));
+    }
+
+    /// <summary>
+    /// Constructs <paramref name="kind"/> at <paramref name="coord"/>, spending its build cost from <see cref="Stockpile"/>.
+    /// </summary>
+    public bool TryBuildTileImprovement(HexCoord coord, TileImprovementKind kind)
+    {
+        if (!CanBuildTileImprovement(coord, kind, checkCost: false))
+        {
+            return false;
+        }
+
+        int tileIndex = Dimensions.ResolveAxialIndex(coord, out _);
+        if (!Stockpile.TrySpend(TileImprovementCatalog.GetBuildCost(kind)))
+        {
+            return false;
+        }
+
+        _tileImprovements[tileIndex] = kind;
+        return true;
+    }
+
+    private bool HasSufficientResources(ResourceYield cost)
+    {
+        foreach (ResourceKind kind in ResourceKindExtensions.All)
+        {
+            if (Stockpile.Get(kind) < cost.Get(kind))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Returns the base per-turn <see cref="ResourceYield"/> produced by a settlement of <paramref name="stage"/>.
@@ -863,6 +1007,7 @@ public sealed class PlanetTurnSession
         }
 
         _settlements[index] = SettlementStage.PioneerCamp;
+        _tileImprovements[index] = TileImprovementKind.None;
         Settler = new SettlerUnit(canonicalPos, 0, Settler.MaxMovementPoints, IsAlive: false);
         if (TryGetPrimarySettlerUnit(out PlanetaryUnitState? primarySettler))
         {
@@ -907,6 +1052,7 @@ public sealed class PlanetTurnSession
             return false;
         }
 
+        _tileImprovements[tileIndex] = TileImprovementKind.None;
         RefreshActiveVision();
         return true;
     }
@@ -1149,7 +1295,11 @@ public sealed class PlanetTurnSession
             _roadTiles,
             _settlements,
             IsRivalBorderTile,
-            TryAttackRivalOutpost);
+            TryAttackRivalOutpost,
+            _resourceDeposits,
+            _tileImprovements,
+            Stockpile,
+            coord => Sites.TryGetSiteAt(coord, out _));
 
         UnitActionResult result = PlanetaryUnitActionResolver.Execute(unit, actionKind, targetCoord, context);
         LastUnitActionResult = result;
@@ -1254,7 +1404,8 @@ public sealed class PlanetTurnSession
     internal static ResourceYield CalculateTileYield(
         TerrainKind terrain,
         TileResourceDeposit? deposit,
-        bool hasSpaceport)
+        bool hasSpaceport,
+        TileImprovementKind improvement = TileImprovementKind.None)
     {
         ResourceYield yield = GetTerrainBaseYield(terrain);
         if (deposit is { } dep)
@@ -1264,6 +1415,11 @@ public sealed class PlanetTurnSession
             {
                 yield = yield.Add(dep.ToYield());
             }
+        }
+
+        if (improvement != TileImprovementKind.None)
+        {
+            yield = yield.Add(TileImprovementCatalog.GetYieldBonus(improvement, terrain, deposit));
         }
 
         return yield;
@@ -1316,7 +1472,11 @@ public sealed class PlanetTurnSession
     private ResourceYield CalculateTileIndexYield(int tileIndex)
     {
         TerrainKind tileTerrain = _terrain[tileIndex];
-        ResourceYield yield = CalculateTileYield(tileTerrain, _resourceDeposits[tileIndex], HasSpaceport);
+        ResourceYield yield = CalculateTileYield(
+            tileTerrain,
+            _resourceDeposits[tileIndex],
+            HasSpaceport,
+            _tileImprovements[tileIndex]);
         if (tileTerrain.IsPassableByLandUnit() && HasAdjacentVolcano(tileIndex))
         {
             yield = yield.Add(new ResourceYield(food: 1));

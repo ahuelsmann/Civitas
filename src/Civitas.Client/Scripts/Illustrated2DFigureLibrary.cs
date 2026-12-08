@@ -60,6 +60,11 @@ internal sealed class Illustrated2DFigureLibrary : IDisposable
         SymbolicBadgeKind.UnitSecretPolice => true,
         SymbolicBadgeKind.UnitBorderGuard => true,
         SymbolicBadgeKind.UnitRoadBuilder => true,
+        SymbolicBadgeKind.ImprovementMine => true,
+        SymbolicBadgeKind.ImprovementFarm => true,
+        SymbolicBadgeKind.ImprovementPlantation => true,
+        SymbolicBadgeKind.ImprovementOilWell => true,
+        SymbolicBadgeKind.ImprovementFishingBoats => true,
         _ => false,
     };
 
@@ -120,6 +125,11 @@ internal sealed class Illustrated2DFigureLibrary : IDisposable
         SymbolicBadgeKind.SiteIndustrialDistrict => Color.FromHtml("#F59E0B"),
         SymbolicBadgeKind.SiteSecretResearchFacility => Color.FromHtml("#A855F7"),
         SymbolicBadgeKind.SiteMilitaryZone => Color.FromHtml("#F87171"),
+        SymbolicBadgeKind.ImprovementMine => Color.FromHtml("#F59E0B"),
+        SymbolicBadgeKind.ImprovementFarm => Color.FromHtml("#34D399"),
+        SymbolicBadgeKind.ImprovementPlantation => Color.FromHtml("#A3E635"),
+        SymbolicBadgeKind.ImprovementOilWell => Color.FromHtml("#38BDF8"),
+        SymbolicBadgeKind.ImprovementFishingBoats => Color.FromHtml("#22D3EE"),
         _ => DefaultCyanRing,
     };
 
@@ -214,6 +224,21 @@ internal sealed class Illustrated2DFigureLibrary : IDisposable
                 break;
             case SymbolicBadgeKind.CityPowerPlant:
                 DrawCityPowerPlant(c, ringColor);
+                break;
+            case SymbolicBadgeKind.ImprovementMine:
+                DrawImprovementMine(c, ringColor);
+                break;
+            case SymbolicBadgeKind.ImprovementFarm:
+                DrawImprovementFarm(c, ringColor);
+                break;
+            case SymbolicBadgeKind.ImprovementPlantation:
+                DrawImprovementPlantation(c, ringColor);
+                break;
+            case SymbolicBadgeKind.ImprovementOilWell:
+                DrawImprovementOilWell(c, ringColor);
+                break;
+            case SymbolicBadgeKind.ImprovementFishingBoats:
+                DrawImprovementFishingBoats(c, ringColor);
                 break;
         }
     }
@@ -1432,6 +1457,135 @@ internal sealed class Illustrated2DFigureLibrary : IDisposable
         c.FillPolygon(boltTop, boltYellow, Color.FromHtml("#F59E0B"), DarkInk, 0.012f);
         ReadOnlySpan<Vector2> boltBot = [new(-0.04f, -0.02f), new(0.16f, -0.02f), new(-0.06f, 0.36f)];
         c.FillPolygon(boltBot, boltYellow, Color.FromHtml("#F59E0B"), DarkInk, 0.012f);
+    }
+
+    // -------------------------------------------------------------------------
+    // TILE IMPROVEMENTS (#28)
+    // -------------------------------------------------------------------------
+
+    private static void DrawImprovementMine(FigureCanvas c, Color ringColor)
+    {
+        c.FillGlowBaseRing(0.0f, 0.45f, 0.76f, 0.28f, ringColor, padOpacity: 0.74f);
+        c.FillShadowEllipse(0.0f, 0.45f, 0.48f, 0.14f, 0.46f);
+
+        Color timberLight = Color.FromHtml("#B45309");
+        Color timberDark = Color.FromHtml("#5C3317");
+        Color ironLight = Color.FromHtml("#94A3B8");
+        Color ironDark = Color.FromHtml("#334155");
+        Color gold = Color.FromHtml("#FACC15");
+
+        // Timber headframe tower & mine adit
+        c.FillCapsule(-0.34f, 0.40f, -0.14f, -0.34f, 0.045f, timberLight, DarkInk, 0.014f);
+        c.FillCapsule(0.06f, 0.40f, -0.14f, -0.34f, 0.045f, timberDark, DarkInk, 0.014f);
+        c.FillRoundBox(-0.14f, -0.34f, 0.16f, 0.045f, 0.015f, 0.0f, timberLight, timberDark, DarkInk, 0.012f);
+        c.FillCircle(-0.14f, -0.44f, 0.09f, ironLight, ironDark, DarkInk, 0.014f);
+        c.FillRoundBox(-0.14f, 0.20f, 0.14f, 0.18f, 0.03f, 0.0f, Color.FromHtml("#0F172A"), Color.FromHtml("#020617"), timberDark, 0.014f);
+
+        // Steel mine cart with golden ore heap
+        c.FillRoundBox(0.24f, 0.28f, 0.22f, 0.12f, 0.03f, 0.0f, ironLight, ironDark, DarkInk, 0.016f);
+        c.FillCircle(0.12f, 0.41f, 0.065f, ironDark, DarkInk, DarkInk, 0.012f);
+        c.FillCircle(0.36f, 0.41f, 0.065f, ironDark, DarkInk, DarkInk, 0.012f);
+        ReadOnlySpan<Vector2> oreHeap = [new(0.06f, 0.16f), new(0.24f, 0.00f), new(0.42f, 0.16f)];
+        c.FillPolygon(oreHeap, Color.FromHtml("#FEF08A"), gold, DarkInk, 0.014f);
+    }
+
+    private static void DrawImprovementFarm(FigureCanvas c, Color ringColor)
+    {
+        c.FillGlowBaseRing(0.0f, 0.45f, 0.78f, 0.28f, ringColor, padOpacity: 0.74f);
+        c.FillShadowEllipse(0.0f, 0.46f, 0.52f, 0.14f, 0.45f);
+
+        Color barnRed = Color.FromHtml("#DC2626");
+        Color barnDark = Color.FromHtml("#991B1B");
+        Color roofSlate = Color.FromHtml("#475569");
+        Color cream = Color.FromHtml("#F8FAFC");
+        Color cropGold = Color.FromHtml("#FACC15");
+        Color cropGreen = Color.FromHtml("#4D9B24");
+
+        // Plowed golden-green crop rows
+        c.FillRoundBox(0.18f, 0.36f, 0.36f, 0.055f, 0.02f, 0.0f, cropGold, Color.FromHtml("#CA8A04"), DarkInk, 0.012f);
+        c.FillRoundBox(0.22f, 0.22f, 0.32f, 0.055f, 0.02f, 0.0f, cropGreen, Color.FromHtml("#166534"), DarkInk, 0.012f);
+
+        // Red barn + white X door + silver silo
+        c.FillRoundBox(-0.36f, 0.04f, 0.09f, 0.30f, 0.03f, 0.0f, Color.FromHtml("#E2E8F0"), Color.FromHtml("#64748B"), DarkInk, 0.014f);
+        c.FillCircle(-0.36f, -0.24f, 0.09f, cream, Color.FromHtml("#94A3B8"), DarkInk, 0.012f);
+        c.FillRoundBox(-0.08f, 0.12f, 0.24f, 0.24f, 0.02f, 0.0f, barnRed, barnDark, DarkInk, 0.018f);
+        ReadOnlySpan<Vector2> roof = [new(-0.36f, -0.10f), new(-0.08f, -0.38f), new(0.20f, -0.10f)];
+        c.FillPolygon(roof, roofSlate, Color.FromHtml("#1E293B"), DarkInk, 0.018f);
+        c.FillRoundBox(-0.08f, 0.20f, 0.10f, 0.14f, 0.015f, 0.0f, cream, Color.FromHtml("#CBD5E1"), DarkInk, 0.012f);
+    }
+
+    private static void DrawImprovementPlantation(FigureCanvas c, Color ringColor)
+    {
+        c.FillGlowBaseRing(0.0f, 0.45f, 0.76f, 0.28f, ringColor, padOpacity: 0.74f);
+        c.FillShadowEllipse(0.0f, 0.46f, 0.48f, 0.14f, 0.45f);
+
+        Color wood = Color.FromHtml("#78350F");
+        Color leafBright = Color.FromHtml("#4ADE80");
+        Color leafDeep = Color.FromHtml("#15803D");
+        Color grape = Color.FromHtml("#9333EA");
+        Color grapeDark = Color.FromHtml("#581C87");
+
+        // Trellis posts + vine bar
+        c.FillCapsule(-0.32f, 0.40f, -0.32f, -0.22f, 0.036f, wood, DarkInk, 0.012f);
+        c.FillCapsule(0.32f, 0.40f, 0.32f, -0.22f, 0.036f, wood, DarkInk, 0.012f);
+        c.FillCapsule(-0.40f, -0.10f, 0.40f, -0.10f, 0.028f, wood, DarkInk, 0.010f);
+
+        // Lush vine canopy + grape/fruit clusters
+        c.FillCircle(-0.18f, -0.22f, 0.18f, leafBright, leafDeep, DarkInk, 0.014f);
+        c.FillCircle(0.18f, -0.22f, 0.18f, leafBright, leafDeep, DarkInk, 0.014f);
+        c.FillCircle(0.0f, -0.32f, 0.20f, leafBright, leafDeep, DarkInk, 0.014f);
+
+        c.FillCircle(-0.14f, 0.06f, 0.075f, grape, grapeDark, DarkInk, 0.010f);
+        c.FillCircle(-0.04f, 0.16f, 0.075f, grape, grapeDark, DarkInk, 0.010f);
+        c.FillCircle(0.14f, 0.08f, 0.075f, Color.FromHtml("#FACC15"), Color.FromHtml("#CA8A04"), DarkInk, 0.010f);
+    }
+
+    private static void DrawImprovementOilWell(FigureCanvas c, Color ringColor)
+    {
+        c.FillGlowBaseRing(0.0f, 0.45f, 0.78f, 0.28f, ringColor, padOpacity: 0.74f);
+        c.FillShadowEllipse(0.0f, 0.46f, 0.50f, 0.14f, 0.46f);
+
+        Color steelLight = Color.FromHtml("#94A3B8");
+        Color steelDark = Color.FromHtml("#334155");
+        Color amber = Color.FromHtml("#F59E0B");
+        Color amberDark = Color.FromHtml("#B45309");
+
+        // A-frame Samson post
+        c.FillCapsule(-0.16f, 0.40f, 0.04f, -0.12f, 0.038f, steelLight, DarkInk, 0.012f);
+        c.FillCapsule(0.22f, 0.40f, 0.04f, -0.12f, 0.038f, steelDark, DarkInk, 0.012f);
+
+        // Walking beam + horsehead + pump rod + counterweight
+        c.FillCapsule(-0.34f, -0.24f, 0.36f, 0.02f, 0.048f, amber, DarkInk, 0.014f);
+        c.FillRoundBox(-0.36f, -0.20f, 0.075f, 0.14f, 0.03f, -0.15f, amber, amberDark, DarkInk, 0.014f);
+        c.FillCapsule(-0.36f, -0.06f, -0.36f, 0.40f, 0.024f, steelLight, DarkInk, 0.010f);
+        c.FillRoundBox(0.32f, 0.06f, 0.10f, 0.12f, 0.025f, 0.0f, steelDark, Color.FromHtml("#0F172A"), DarkInk, 0.014f);
+    }
+
+    private static void DrawImprovementFishingBoats(FigureCanvas c, Color ringColor)
+    {
+        c.FillGlowBaseRing(0.0f, 0.45f, 0.78f, 0.28f, ringColor, padOpacity: 0.74f);
+        c.FillShadowEllipse(0.0f, 0.46f, 0.50f, 0.14f, 0.40f);
+
+        Color wood = Color.FromHtml("#92400E");
+        Color woodDark = Color.FromHtml("#451A03");
+        Color white = Color.FromHtml("#F8FAFC");
+        Color cyan = Color.FromHtml("#22D3EE");
+        Color buoyRed = Color.FromHtml("#EF4444");
+
+        // Water ripple & hull
+        c.FillCapsule(-0.46f, 0.40f, 0.46f, 0.40f, 0.024f, cyan, null, 0.0f);
+        ReadOnlySpan<Vector2> hull = [new(-0.42f, 0.14f), new(0.40f, 0.14f), new(0.26f, 0.36f), new(-0.30f, 0.36f)];
+        c.FillPolygon(hull, wood, woodDark, DarkInk, 0.018f);
+
+        // Cabin, mast & sail
+        c.FillRoundBox(-0.18f, 0.02f, 0.14f, 0.12f, 0.02f, 0.0f, white, Color.FromHtml("#CBD5E1"), DarkInk, 0.014f);
+        c.FillCapsule(0.08f, 0.14f, 0.08f, -0.52f, 0.025f, woodDark, DarkInk, 0.010f);
+        ReadOnlySpan<Vector2> sail = [new(0.08f, -0.48f), new(0.38f, 0.06f), new(0.08f, 0.06f)];
+        c.FillPolygon(sail, white, cyan, DarkInk, 0.014f);
+
+        // Red-and-white buoy on right
+        c.FillRoundBox(0.48f, 0.24f, 0.07f, 0.11f, 0.02f, 0.0f, buoyRed, white, DarkInk, 0.012f);
+        c.FillCircle(0.48f, 0.08f, 0.045f, Color.FromHtml("#FDE047"), Color.FromHtml("#F59E0B"), DarkInk, 0.010f);
     }
 
     // -------------------------------------------------------------------------

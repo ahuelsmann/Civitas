@@ -1,3 +1,5 @@
+using Civitas.Core.Improvements;
+using Civitas.Core.Simulation;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Units;
@@ -24,11 +26,25 @@ public sealed record UnitActionResult
         int revealedTileCount = 0,
         bool roadBuilt = false,
         bool borderPatrolled = false,
-        bool settlementFounded = false)
+        bool settlementFounded = false,
+        bool terrainTransformed = false,
+        bool improvementBuilt = false,
+        TerrainKind? resultingTerrain = null,
+        TileImprovementKind builtImprovementKind = TileImprovementKind.None)
     {
         if (!Enum.IsDefined(actionKind))
         {
             throw new ArgumentOutOfRangeException(nameof(actionKind), actionKind, "UnitActionKind must be a defined enum value.");
+        }
+
+        if (resultingTerrain.HasValue && !Enum.IsDefined(resultingTerrain.Value))
+        {
+            throw new ArgumentOutOfRangeException(nameof(resultingTerrain), resultingTerrain, "TerrainKind must be a defined enum value.");
+        }
+
+        if (!Enum.IsDefined(builtImprovementKind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(builtImprovementKind), builtImprovementKind, "TileImprovementKind must be a defined enum value.");
         }
 
         ArgumentOutOfRangeException.ThrowIfNegative(unitId);
@@ -53,6 +69,10 @@ public sealed record UnitActionResult
         RoadBuilt = roadBuilt;
         BorderPatrolled = borderPatrolled;
         SettlementFounded = settlementFounded;
+        TerrainTransformed = terrainTransformed;
+        ImprovementBuilt = improvementBuilt;
+        ResultingTerrain = resultingTerrain;
+        BuiltImprovementKind = builtImprovementKind;
     }
 
     /// <summary>Gets whether the action met all preconditions and executed.</summary>
@@ -96,6 +116,18 @@ public sealed record UnitActionResult
 
     /// <summary>Gets whether a new Pioneer Camp settlement was founded.</summary>
     public bool SettlementFounded { get; }
+
+    /// <summary>Gets whether the target tile's terrain was transformed.</summary>
+    public bool TerrainTransformed { get; }
+
+    /// <summary>Gets whether a planetary tile improvement was constructed.</summary>
+    public bool ImprovementBuilt { get; }
+
+    /// <summary>Gets the resulting <see cref="TerrainKind"/> after a successful terraforming action, if any.</summary>
+    public TerrainKind? ResultingTerrain { get; }
+
+    /// <summary>Gets the constructed <see cref="TileImprovementKind"/> after a successful build-improvement action, or <see cref="TileImprovementKind.None"/>.</summary>
+    public TileImprovementKind BuiltImprovementKind { get; }
 
     /// <summary>Creates a failed <see cref="UnitActionResult"/> spending zero action points.</summary>
     public static UnitActionResult Failure(UnitActionKind actionKind, int unitId, HexCoord targetCoord, string summary) =>

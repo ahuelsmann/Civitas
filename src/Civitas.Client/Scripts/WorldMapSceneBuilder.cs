@@ -4,6 +4,7 @@ using Civitas.Core.AI;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
+using Civitas.Core.Improvements;
 using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
@@ -992,34 +993,72 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                         renderPriority: 8);
                 }
 
-                if (Session.GetResourceDeposit(canonicalCol, row) is { } deposit)
+                TileImprovementKind improvement = Session.GetTileImprovement(canonicalCol, row);
+                TileResourceDeposit? deposit = Session.GetResourceDeposit(canonicalCol, row);
+                TerrainKind terrain = Session.GetTerrain(canonicalCol, row);
+                bool hasCenterOccupant = occupiedCenterCoords.Contains(canonicalCoord);
+                bool hasTerrainIcon = Symbolic2DBadgeLibrary.ToTerrainDecalBadgeKind(terrain).HasValue;
+
+                if (improvement != TileImprovementKind.None)
                 {
-                    bool hasCenterOccupant = occupiedCenterCoords.Contains(canonicalCoord);
-                    TerrainKind terrain = Session.GetTerrain(canonicalCol, row);
-                    bool hasTerrainIcon = Symbolic2DBadgeLibrary.ToTerrainDecalBadgeKind(terrain).HasValue;
-                    int depositSeed = (canonicalCol * 73856093) ^ (row * 19349663) ^ ((int)deposit.Flavor * 83492791);
+                    int impSeed = (canonicalCol * 73856093) ^ (row * 19349663) ^ ((int)improvement * 49979687);
                     Vector3 tileTop3D = GetTileTopPosition3D(visualCoord);
-                    BiomePropMeshBuilder.AddResourceDepositProps(
+                    BiomePropMeshBuilder.AddTileImprovementProps(
                         entityShaded,
                         resourceEmissive,
-                        deposit,
+                        improvement,
+                        deposit?.Flavor,
                         tileTop3D,
-                        depositSeed,
-                        offsetFromCenter: hasCenterOccupant || borderState.IsBorderTile || terrain is TerrainKind.Mountain or TerrainKind.Volcano or TerrainKind.Glacier or TerrainKind.Oasis or TerrainKind.Forest or TerrainKind.Jungle);
+                        impSeed,
+                        offsetFromCenter: hasCenterOccupant || borderState.IsBorderTile || terrain is TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Oasis);
 
-                    Vector3 offset = hasCenterOccupant
+                    if (Symbolic2DBadgeLibrary.ToImprovementBadgeKind(improvement) is { } impBadgeKind)
+                    {
+                        Vector3 impBadgeOffset = hasCenterOccupant
+                            ? new Vector3(-0.48f, 0.56f, 0.40f)
+                            : new Vector3(0.0f, 0.56f, 0.0f);
+                        float impBadgeSize = hasCenterOccupant ? 0.0036f : 0.0054f;
+                        AddPlanet2DBadge(
+                            impBadgeKind,
+                            string.Create(CultureInfo.InvariantCulture, $"BadgeImp_{col}_{row}"),
+                            new Vector3(center.X, 0.0f, center.Z) + impBadgeOffset,
+                            pixelSize: impBadgeSize,
+                            renderPriority: hasCenterOccupant ? 10 : 7);
+                    }
+                }
+
+                if (deposit is { } activeDeposit)
+                {
+                    bool skipRawDepositProp =
+                        (improvement == TileImprovementKind.OilWell && activeDeposit.Flavor == ResourceDepositFlavor.Oil) ||
+                        (improvement == TileImprovementKind.Plantation && activeDeposit.Flavor == ResourceDepositFlavor.Grapes);
+
+                    if (!skipRawDepositProp)
+                    {
+                        int depositSeed = (canonicalCol * 73856093) ^ (row * 19349663) ^ ((int)activeDeposit.Flavor * 83492791);
+                        Vector3 tileTop3D = GetTileTopPosition3D(visualCoord);
+                        BiomePropMeshBuilder.AddResourceDepositProps(
+                            entityShaded,
+                            resourceEmissive,
+                            activeDeposit,
+                            tileTop3D,
+                            depositSeed,
+                            offsetFromCenter: hasCenterOccupant || improvement != TileImprovementKind.None || borderState.IsBorderTile || terrain is TerrainKind.Mountain or TerrainKind.Volcano or TerrainKind.Glacier or TerrainKind.Oasis or TerrainKind.Forest or TerrainKind.Jungle);
+                    }
+
+                    Vector3 offset = hasCenterOccupant || improvement != TileImprovementKind.None
                         ? new Vector3(0.54f, 0.50f, 0.44f)
                         : hasTerrainIcon
                             ? new Vector3(0.42f, 0.50f, 0.34f)
                             : new Vector3(0.0f, 0.50f, 0.0f);
-                    float size = hasCenterOccupant ? 0.0028f : 0.0036f;
+                    float size = hasCenterOccupant || improvement != TileImprovementKind.None ? 0.0028f : 0.0036f;
 
                     AddPlanet2DBadge(
-                        Symbolic2DBadgeLibrary.ToDepositBadgeKind(deposit),
+                        Symbolic2DBadgeLibrary.ToDepositBadgeKind(activeDeposit),
                         string.Create(CultureInfo.InvariantCulture, $"BadgeRes_{col}_{row}"),
                         new Vector3(center.X, 0.0f, center.Z) + offset,
                         pixelSize: size,
-                        renderPriority: hasCenterOccupant ? 10 : 6);
+                        renderPriority: hasCenterOccupant || improvement != TileImprovementKind.None ? 10 : 6);
                 }
             }
         }
@@ -1172,6 +1211,101 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
         pickedUnit = matches[0];
         return true;
+    }
+
+    public bool ResolveBuildImprovementTarget(
+        PlanetaryUnitState unit,
+        out HexCoord targetCoord,
+        out TileImprovementKind improvementKind) =>
+        ResolveBuildImprovementTarget(Session, unit, out targetCoord, out improvementKind);
+
+    internal static bool ResolveBuildImprovementTarget(
+        PlanetTurnSession session,
+        PlanetaryUnitState unit,
+        out HexCoord targetCoord,
+        out TileImprovementKind improvementKind)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(unit);
+
+        TileImprovementKind onTile = session.ResolveAvailableTileImprovement(unit.Position);
+        if (onTile != TileImprovementKind.None)
+        {
+            targetCoord = unit.Position;
+            improvementKind = onTile;
+            return true;
+        }
+
+        HexCoord? fallbackCoord = null;
+        TileImprovementKind fallbackKind = TileImprovementKind.None;
+
+        int maxRange = Math.Max(1, unit.VisionRadius);
+        for (int distance = 1; distance <= maxRange; distance++)
+        {
+            for (int dr = -distance; dr <= distance; dr++)
+            {
+                int dqMin = Math.Max(-distance, -dr - distance);
+                int dqMax = Math.Min(distance, -dr + distance);
+                for (int dq = dqMin; dq <= dqMax; dq++)
+                {
+                    var candidate = new HexCoord(unit.Position.Q + dq, unit.Position.R + dr);
+                    (int rawCol, int row) = candidate.ToOffset();
+                    if (!session.Dimensions.IsRowInBounds(row))
+                    {
+                        continue;
+                    }
+
+                    int col = session.Dimensions.WrapsEastWest
+                        ? session.Dimensions.WrapOffsetColumn(rawCol)
+                        : rawCol;
+                    if (!session.Dimensions.IsOffsetInBounds(col, row))
+                    {
+                        continue;
+                    }
+
+                    HexCoord canonicalCandidate = HexCoord.FromOffset(col, row);
+
+                    if (PlanetaryUnitActionResolver.GetWrappedDistance(session.Dimensions, unit.Position, canonicalCandidate) != distance)
+                    {
+                        continue;
+                    }
+
+                    if (!session.GetTerrain(canonicalCandidate).IsWaterTerrain())
+                    {
+                        continue;
+                    }
+
+                    TileImprovementKind marineKind = session.ResolveAvailableTileImprovement(canonicalCandidate);
+                    if (marineKind != TileImprovementKind.None &&
+                        TileImprovementCatalog.GetSpec(marineKind).AllowsWaterDeposit)
+                    {
+                        if (session.CanBuildTileImprovement(canonicalCandidate, marineKind, checkCost: true))
+                        {
+                            targetCoord = canonicalCandidate;
+                            improvementKind = marineKind;
+                            return true;
+                        }
+
+                        if (!fallbackCoord.HasValue)
+                        {
+                            fallbackCoord = canonicalCandidate;
+                            fallbackKind = marineKind;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (fallbackCoord.HasValue)
+        {
+            targetCoord = fallbackCoord.Value;
+            improvementKind = fallbackKind;
+            return true;
+        }
+
+        targetCoord = unit.Position;
+        improvementKind = TileImprovementKind.None;
+        return false;
     }
 
     public void UpdateUnitPathPreview(int unitId, HexCoord? hoveredCoord, out HexPathResult previewResult)
@@ -2922,11 +3056,29 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                         string.Create(CultureInfo.InvariantCulture, $"+{crossingCredits} Credits / Turn")));
                 }
 
+                TileImprovementKind tileImprovement = Session.GetTileImprovement(col, row);
+                if (tileImprovement != TileImprovementKind.None)
+                {
+                    TerrainKind impTerrain = Session.GetTerrain(col, row);
+                    TileResourceDeposit? impDeposit = Session.GetResourceDeposit(col, row);
+                    ResourceYield bonus = TileImprovementCatalog.GetYieldBonus(tileImprovement, impTerrain, impDeposit);
+                    bool isWorked = IsWorkedByAnySettlement(HexCoord.FromOffset(col, row));
+                    string statusLabel = isWorked ? "Worked" : "Unworked";
+                    entries.Add(new LedgerEntry(
+                        "Tile Improvement",
+                        tileImprovement.GetDisplayName(),
+                        FormatOffset(col, row),
+                        string.Create(CultureInfo.InvariantCulture, $"{FormatBonusYieldSummary(bonus)} / Turn on {impTerrain.GetDisplayName()} ({statusLabel})")));
+                }
+
                 if (Session.GetResourceDeposit(col, row) is { } deposit)
                 {
                     TerrainKind terrain = Session.GetTerrain(col, row);
                     bool isWorked = IsWorkedByAnySettlement(HexCoord.FromOffset(col, row));
                     string statusLabel = isWorked ? "Worked" : "Unworked";
+                    string improvementNote = tileImprovement != TileImprovementKind.None
+                        ? string.Create(CultureInfo.InvariantCulture, $" [{tileImprovement.GetDisplayName()}]")
+                        : string.Empty;
                     string spaceportNote = deposit.RequiresSpaceport || deposit.Kind.IsSpace() ? ", Requires Spaceport" : string.Empty;
                     string secondaryNote = deposit.SecondaryKind is { } secKind && deposit.SecondaryYieldPerTurn > 0
                         ? string.Create(CultureInfo.InvariantCulture, $" +{deposit.SecondaryYieldPerTurn} {secKind.GetDisplayName()}")
@@ -2935,7 +3087,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                         "Planetary Deposit",
                         string.Create(CultureInfo.InvariantCulture, $"{deposit.Flavor.GetDisplayName()} ({deposit.Kind.GetDisplayName()})"),
                         FormatOffset(col, row),
-                        string.Create(CultureInfo.InvariantCulture, $"+{deposit.YieldPerTurn} {deposit.Kind.GetDisplayName()}{secondaryNote} / Turn on {terrain.GetDisplayName()} ({statusLabel}{spaceportNote})")));
+                        string.Create(CultureInfo.InvariantCulture, $"+{deposit.YieldPerTurn} {deposit.Kind.GetDisplayName()}{secondaryNote} / Turn on {terrain.GetDisplayName()} ({statusLabel}{improvementNote}{spaceportNote})")));
                 }
             }
         }
@@ -4890,4 +5042,14 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
     private static string FormatOffset(int col, int row) =>
         string.Create(CultureInfo.InvariantCulture, $"({col}, {row})");
+
+    private static string FormatBonusYieldSummary(ResourceYield bonus)
+    {
+        var parts = new List<string>(4);
+        if (bonus.Food > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{bonus.Food} Food"));
+        if (bonus.Materials > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{bonus.Materials} Materials"));
+        if (bonus.Energy > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{bonus.Energy} Energy"));
+        if (bonus.Credits > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{bonus.Credits} Credits"));
+        return parts.Count > 0 ? string.Join(", ", parts) : "+0";
+    }
 }
