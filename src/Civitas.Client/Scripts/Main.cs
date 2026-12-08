@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Civitas.Core.City;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -30,7 +31,7 @@ public partial class Main : Node3D
 
     private const float Strategic2DAltitudeThreshold = 34.0f;
 
-    private WorldSeed _activeSeed = WorldSeed.Default;
+    private WorldSeed _activeSeed = CreateRandomStartupSeed();
     private bool _isGridVisible;
     private bool _isSymbolic2DMode;
     private VisualSkin3DId _activeVisualSkin = VisualSkin3DId.OrganicAtlas;
@@ -67,6 +68,7 @@ public partial class Main : Node3D
             UpgradeCamp: TryUpgradeFromAction,
             RegenerateSeed: RegenerateNewSeed,
             ToggleGrid: ToggleGridVisibility,
+            ToggleFog: ToggleFogVisibility,
             ToggleViewMode: () => _cameraRig.ToggleViewMode(),
             Toggle2DSkin: Toggle2DSkin,
             ToggleVisualSkin: ToggleVisualSkin,
@@ -100,7 +102,8 @@ public partial class Main : Node3D
             _sceneBuilder.GetPlanetFocusCenter,
             ShouldSuppressRightOrbit,
             _sceneBuilder.GetCityFocusCenter,
-            () => _sceneBuilder.HasAnySettlement);
+            () => _sceneBuilder.HasAnySettlement,
+            () => _sceneBuilder.PlanetWrapPeriodX);
 
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
         _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
@@ -168,7 +171,8 @@ public partial class Main : Node3D
             _activeCityTool,
             _citySelectedCoord,
             _cityStatusMessage,
-            _sceneBuilder.Active2DSkin);
+            _sceneBuilder.Active2DSkin,
+            _sceneBuilder.IsFogEnabled);
 
         _spaceHud.UpdateState(
             _sceneBuilder.Campaign,
@@ -288,6 +292,11 @@ public partial class Main : Node3D
 
             case Key.G:
                 ToggleGridVisibility();
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case Key.O:
+                ToggleFogVisibility();
                 GetViewport().SetInputAsHandled();
                 break;
 
@@ -1305,6 +1314,26 @@ public partial class Main : Node3D
         _isGridVisible = !_isGridVisible;
         _sceneBuilder.SetGridVisible(_isGridVisible);
         RefreshOpenLedger(_cameraRig.ActiveScale);
+    }
+
+    private void ToggleFogVisibility()
+    {
+        bool settlerSelectedAlive = _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive;
+        _sceneBuilder.SetFogEnabled(
+            !_sceneBuilder.IsFogEnabled,
+            _selectedCoord,
+            settlerSelectedAlive,
+            _selectedSpaceUnitId,
+            _selectedPlanetUnitId);
+        RefreshOpenLedger(_cameraRig.ActiveScale);
+    }
+
+    private static WorldSeed CreateRandomStartupSeed()
+    {
+        Span<byte> bytes = stackalloc byte[8];
+        System.Security.Cryptography.RandomNumberGenerator.Fill(bytes);
+        ulong value = BinaryPrimitives.ReadUInt64LittleEndian(bytes);
+        return new WorldSeed(value == 0UL ? WorldSeed.Default.Value : value);
     }
 
     private void Toggle2DSkin()

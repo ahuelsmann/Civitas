@@ -20,6 +20,7 @@ internal readonly record struct HudCallbacks(
     Action UpgradeCamp,
     Action RegenerateSeed,
     Action ToggleGrid,
+    Action ToggleFog,
     Action ToggleViewMode,
     Action Toggle2DSkin,
     Action ToggleVisualSkin,
@@ -115,6 +116,7 @@ public partial class CommandLedgerHud : CanvasLayer
     // Bottom-Right Command Hub controls
     private HBoxContainer _dockRow = null!;
     private Button _gridToggleButton = null!;
+    private Button _fogToggleButton = null!;
     private Button _viewModeToggleButton = null!;
     private Button _skin2DToggleButton = null!;
     private Button _skinToggleButton = null!;
@@ -163,6 +165,7 @@ public partial class CommandLedgerHud : CanvasLayer
         EconomySnapshot Economy,
         int UnlockedProgressionCount,
         bool GridVisible,
+        bool FogEnabled,
         VisualSkin3DId VisualSkin,
         bool CanUpgradeCamp,
         HexCoord? SelectedCoord,
@@ -187,6 +190,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private bool _isCompactViewport;
     private MapScale? _renderedScale;
     private bool? _renderedGridVisible;
+    private bool? _renderedFogEnabled;
     private CameraViewMode? _renderedViewMode;
     private VisualSkin2DId? _renderedSkin2D;
     private VisualSkin3DId? _renderedVisualSkin;
@@ -239,7 +243,7 @@ public partial class CommandLedgerHud : CanvasLayer
         BuildLedgerOverlay(_hudRoot);
 
         SyncScaleButtons(MapScale.Planet);
-        SyncCameraToggleButtons(isGridVisible: true, CameraViewMode.Isometric25D, VisualSkin2DId.IllustratedFigures, VisualSkin3DId.OrganicAtlas);
+        SyncCameraToggleButtons(isGridVisible: true, isFogEnabled: true, CameraViewMode.Isometric25D, VisualSkin2DId.IllustratedFigures, VisualSkin3DId.OrganicAtlas);
         SyncLedgerTabButtons(isOpen: false, _activeLedgerTab);
         OnHudViewportResized();
     }
@@ -262,7 +266,8 @@ public partial class CommandLedgerHud : CanvasLayer
         CityBuildTool activeCityTool = CityBuildTool.Inspect,
         HexCoord? citySelectedCoord = null,
         string? cityStatusMessage = null,
-        VisualSkin2DId skin2D = VisualSkin2DId.IllustratedFigures)
+        VisualSkin2DId skin2D = VisualSkin2DId.IllustratedFigures,
+        bool isFogEnabled = true)
     {
         if (_turnLabel is null)
         {
@@ -285,6 +290,7 @@ public partial class CommandLedgerHud : CanvasLayer
             economy,
             session.Progression.UnlockedCount,
             isGridVisible,
+            isFogEnabled,
             visualSkin,
             canUpgradeCamp,
             selectedCoord,
@@ -316,8 +322,8 @@ public partial class CommandLedgerHud : CanvasLayer
         UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, hasAnyUrbanSettlement);
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
-        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage);
-        SyncCameraToggleButtons(isGridVisible, viewMode, skin2D, visualSkin);
+        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage, isFogEnabled);
+        SyncCameraToggleButtons(isGridVisible, isFogEnabled, viewMode, skin2D, visualSkin);
     }
 
     private static PlanetaryUnitState? ResolveDisplayUnit(
@@ -549,7 +555,8 @@ public partial class CommandLedgerHud : CanvasLayer
         CityMap? activeCityMap,
         CityBuildTool activeCityTool,
         HexCoord? citySelectedCoord,
-        string? cityStatusMessage)
+        string? cityStatusMessage,
+        bool isFogEnabled)
     {
         int camps = session.CountSettlements(SettlementStage.PioneerCamp);
         int cities = session.CountSettlements(SettlementStage.City);
@@ -571,11 +578,11 @@ public partial class CommandLedgerHud : CanvasLayer
             _contextDetailLabel.Text = scale == MapScale.StarSystem
                 ? "Sol, Earth & Luna surveyed. Switch to Earth [1] for planetary commands."
                 : "Home beacon active. Switch to Earth [1] or Star System [2] to inspect planets.";
-            _controlsHintLabel.Text = "1 Earth · 2 Star System · 3 Galaxy · Tab 2D/3D · G Grid · Space End Turn";
+            _controlsHintLabel.Text = "1 Earth · 2 Star System · 3 Galaxy · Tab 2D/3D · G Grid · O Fog · Space End Turn";
         }
         else
         {
-            UpdatePlanetContextText(session, borderGrid, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage);
+            UpdatePlanetContextText(session, borderGrid, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, isFogEnabled);
             _controlsHintLabel.Text = "LMB Select · RMB Drag Move · E Action · F Fortify · B Settle · Z Site · Space Turn";
         }
 
@@ -657,7 +664,8 @@ public partial class CommandLedgerHud : CanvasLayer
         bool isSettlerSelected,
         int? selectedPlanetUnitId,
         PlanetaryUnitState? selectedUnit,
-        string? unitStatusMessage)
+        string? unitStatusMessage,
+        bool isFogEnabled)
     {
         HexCoord targetCoord = selectedCoord ?? selectedUnit?.Position ?? session.Settler.Position;
         (int col, int row) = targetCoord.ToOffset();
@@ -671,7 +679,7 @@ public partial class CommandLedgerHud : CanvasLayer
 
         _contextCoordLabel.Text = string.Create(CultureInfo.InvariantCulture, $"({col}, {row})");
 
-        if (session.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
+        if (isFogEnabled && session.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
         {
             _contextTitleLabel.Text = "Unexplored Frontier";
             _contextDetailLabel.Text = "Shrouded in Cloud Fog. Drag unit path near frontier to reveal.";
@@ -729,7 +737,7 @@ public partial class CommandLedgerHud : CanvasLayer
                 ? string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · Hold RMB Drag Move Arrow · Settle [B]{statusNote}")
                 : string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · LMB Select Unit · Settle [B]{statusNote}");
         }
-        else if (TryGetVisibleSpecializedSiteAt(session, targetCoord, out SpecializedSiteState? specializedSite))
+        else if (TryGetVisibleSpecializedSiteAt(session, targetCoord, isFogEnabled, out SpecializedSiteState? specializedSite))
         {
             SpecializedSiteSpec siteSpec = SpecializedSiteCatalog.GetSpec(specializedSite.Kind);
             ResourceYield siteYield = session.CalculateSpecializedSiteYield(targetCoord);
@@ -748,7 +756,7 @@ public partial class CommandLedgerHud : CanvasLayer
                 CultureInfo.InvariantCulture,
                 $"{siteSpec.DisplayName} · +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C{(siteYield.Exotics > 0 ? $" +{siteYield.Exotics} Ex" : string.Empty)} · Def +{siteSpec.DefenseBonus} · Vis {siteSpec.VisionRadius}{tariffHint}{upkeepHint}{upgradeHint}");
         }
-        else if (TryGetVisibleRivalAt(session, targetCoord, out string rivalTitle, out string rivalDetail))
+        else if (TryGetVisibleRivalAt(session, targetCoord, isFogEnabled, out string rivalTitle, out string rivalDetail))
         {
             _contextTitleLabel.Text = rivalTitle;
             _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · {rivalDetail}{statusNote}");
@@ -922,13 +930,20 @@ public partial class CommandLedgerHud : CanvasLayer
         }
     }
 
-    private void SyncCameraToggleButtons(bool isGridVisible, CameraViewMode viewMode, VisualSkin2DId skin2D, VisualSkin3DId visualSkin)
+    private void SyncCameraToggleButtons(bool isGridVisible, bool isFogEnabled, CameraViewMode viewMode, VisualSkin2DId skin2D, VisualSkin3DId visualSkin)
     {
         if (_renderedGridVisible != isGridVisible)
         {
             _renderedGridVisible = isGridVisible;
             HudKeycapFactory.SetButtonLabel(_gridToggleButton, isGridVisible ? "Grid: ON" : "Grid: OFF");
             CivitasUiTheme.ApplyPillButtonTheme(_gridToggleButton, isActive: isGridVisible, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
+        }
+
+        if (_renderedFogEnabled != isFogEnabled)
+        {
+            _renderedFogEnabled = isFogEnabled;
+            HudKeycapFactory.SetButtonLabel(_fogToggleButton, isFogEnabled ? "Fog: ON" : "Fog: OFF");
+            CivitasUiTheme.ApplyPillButtonTheme(_fogToggleButton, isActive: isFogEnabled, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
         }
 
         if (_renderedViewMode != viewMode)
@@ -1849,6 +1864,19 @@ public partial class CommandLedgerHud : CanvasLayer
             tooltipText: "Toggle tactical hex grid lines [G]");
         _gridToggleButton.Pressed += () => _callbacks?.ToggleGrid();
 
+        _fogToggleButton = HudKeycapFactory.CreateKeycapButton(
+            "Fog: ON",
+            "O",
+            KeycapAccent.Cyan,
+            isActive: true,
+            placement: KeycapPlacement.Trailing,
+            padH: 10,
+            padV: 5,
+            fontSize: 13,
+            name: "FogToggleButton",
+            tooltipText: "Toggle Fog-of-War overlay across Planet, Star System, and Galaxy [O]");
+        _fogToggleButton.Pressed += () => _callbacks?.ToggleFog();
+
         _viewModeToggleButton = HudKeycapFactory.CreateKeycapButton(
             "32° 3D",
             "Tab",
@@ -1889,6 +1917,8 @@ public partial class CommandLedgerHud : CanvasLayer
         _skinToggleButton.Pressed += () => _callbacks?.ToggleVisualSkin();
 
         cameraControls.AddChild(_gridToggleButton);
+        cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+        cameraControls.AddChild(_fogToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
         cameraControls.AddChild(_viewModeToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
@@ -2492,12 +2522,16 @@ public partial class CommandLedgerHud : CanvasLayer
     private static bool TryGetVisibleSpecializedSiteAt(
         PlanetTurnSession session,
         HexCoord targetCoord,
+        bool isFogEnabled,
         [NotNullWhen(true)] out SpecializedSiteState? visibleSite)
     {
-        foreach (SpecializedSiteState site in session.Sites.GetSitesVisibleTo(
-                     PlanetTurnSession.PlayerCivilizationId,
-                     session.Fog,
-                     session.HasPlayerCounterIntelligence))
+        IReadOnlyList<SpecializedSiteState> sites = isFogEnabled
+            ? session.Sites.GetSitesVisibleTo(
+                PlanetTurnSession.PlayerCivilizationId,
+                session.Fog,
+                session.HasPlayerCounterIntelligence)
+            : session.Sites.AllSites;
+        foreach (SpecializedSiteState site in sites)
         {
             if (site.Position == targetCoord)
             {
@@ -2513,10 +2547,11 @@ public partial class CommandLedgerHud : CanvasLayer
     private static bool TryGetVisibleRivalAt(
         PlanetTurnSession session,
         HexCoord targetCoord,
+        bool isFogEnabled,
         out string title,
         out string detail)
     {
-        VisibilityState vis = session.Fog.GetVisibility(targetCoord);
+        VisibilityState vis = isFogEnabled ? session.Fog.GetVisibility(targetCoord) : VisibilityState.Visible;
         if (vis == VisibilityState.Unexplored)
         {
             title = string.Empty;

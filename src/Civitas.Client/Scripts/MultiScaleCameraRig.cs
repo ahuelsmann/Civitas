@@ -55,6 +55,7 @@ public partial class MultiScaleCameraRig : Node3D
     private Func<Vector3>? _cityFocusResolver;
     private Func<bool>? _canEnterCityResolver;
     private Func<bool>? _suppressRightDragOrbitResolver;
+    private Func<float>? _planetWrapPeriodXResolver;
     private Action<MapScale>? _onScaleChanged;
 
     private CameraViewMode _viewMode = CameraViewMode.Isometric25D;
@@ -85,13 +86,15 @@ public partial class MultiScaleCameraRig : Node3D
         Func<Vector3>? planetFocusResolver = null,
         Func<bool>? suppressRightDragOrbitResolver = null,
         Func<Vector3>? cityFocusResolver = null,
-        Func<bool>? canEnterCityResolver = null)
+        Func<bool>? canEnterCityResolver = null,
+        Func<float>? planetWrapPeriodXResolver = null)
     {
         _worldCenterResolver = worldCenterResolver;
         _planetFocusResolver = planetFocusResolver;
         _cityFocusResolver = cityFocusResolver;
         _canEnterCityResolver = canEnterCityResolver;
         _suppressRightDragOrbitResolver = suppressRightDragOrbitResolver;
+        _planetWrapPeriodXResolver = planetWrapPeriodXResolver;
         _onScaleChanged = onScaleChanged;
         TransitionToScale(MapScale.Planet, GetDefaultOrthoSize(MapScale.Planet));
     }
@@ -146,6 +149,7 @@ public partial class MultiScaleCameraRig : Node3D
         _currentYawDegrees = Mathf.Lerp(_currentYawDegrees, _targetYawDegrees, blend);
         _currentOrthoSize = Mathf.Lerp(_currentOrthoSize, _targetOrthoSize, blend);
         _smoothedTargetPosition = _smoothedTargetPosition.Lerp(_targetPosition, blend);
+        WrapPlanetTargetX();
 
         if (!_isNavigationLocked)
         {
@@ -197,6 +201,7 @@ public partial class MultiScaleCameraRig : Node3D
         _activeScale = scale;
         _targetPosition = ResolveFocusPosition(scale);
         _smoothedTargetPosition = _targetPosition;
+        WrapPlanetTargetX();
         _targetOrthoSize = landingOrthoSize;
         _currentOrthoSize = landingOrthoSize;
         _onScaleChanged?.Invoke(scale);
@@ -415,6 +420,42 @@ public partial class MultiScaleCameraRig : Node3D
         _camera.Size = _currentOrthoSize;
         _camera.Position = _smoothedTargetPosition + rotatedOffset;
         _camera.LookAt(_smoothedTargetPosition, rotatedUp);
+    }
+
+    private void WrapPlanetTargetX()
+    {
+        if (_activeScale != MapScale.Planet || _planetWrapPeriodXResolver is null)
+        {
+            return;
+        }
+
+        float periodX = _planetWrapPeriodXResolver();
+        if (periodX <= 0.0f)
+        {
+            return;
+        }
+
+        float centerX = _worldCenterResolver().X;
+        float minX = centerX - (periodX * 0.5f);
+        float maxX = centerX + (periodX * 0.5f);
+
+        float shift = 0.0f;
+        if (_targetPosition.X < minX)
+        {
+            int periods = (int)MathF.Floor((minX - _targetPosition.X) / periodX) + 1;
+            shift = periods * periodX;
+        }
+        else if (_targetPosition.X >= maxX)
+        {
+            int periods = (int)MathF.Floor((_targetPosition.X - maxX) / periodX) + 1;
+            shift = -periods * periodX;
+        }
+
+        if (shift != 0.0f)
+        {
+            _targetPosition.X += shift;
+            _smoothedTargetPosition.X += shift;
+        }
     }
 
     private static float GetDefaultOrthoSize(MapScale scale) => scale switch

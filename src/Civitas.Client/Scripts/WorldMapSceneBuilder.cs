@@ -41,7 +41,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 {
     public const float PlanetHexRadius = 1.0f;
     public const float SpaceHexRadius = 1.15f;
-    private const int PlanetWrapMarginCols = 6;
+    private const int PlanetWrapMarginCols = 12;
     private const int PlanetPolarApronRows = 4;
     private const int SpaceNebulaApronMargin = 2;
 
@@ -58,6 +58,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private HexCoord? _activeCityPlanetCoord;
 
     private bool _isGridVisible;
+    private bool _isFogEnabled = true;
     private bool _isSymbolic2DMode;
     private VisualSkin3DProfile _visualSkin = CivitasVisualSkinCatalog.OrganicAtlas;
 
@@ -122,9 +123,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         _cityRenderer.SetVisualSkin(_visualSkin);
     }
 
-    public HexMapDimensions PlanetDimensions { get; } = new(22, 14, wrapsEastWest: true);
-    public HexMapDimensions StarSystemDimensions { get; } = new(15, 11, wrapsEastWest: false);
-    public HexMapDimensions GalaxyDimensions { get; } = new(15, 11, wrapsEastWest: false);
+    public HexMapDimensions PlanetDimensions { get; } = new(40, 28, wrapsEastWest: true);
+    public HexMapDimensions StarSystemDimensions { get; } = new(24, 24, wrapsEastWest: false);
+    public HexMapDimensions GalaxyDimensions { get; } = new(32, 24, wrapsEastWest: false);
+    public bool IsFogEnabled => _isFogEnabled;
+    public float PlanetWrapPeriodX =>
+        PlanetDimensions.WrapsEastWest ? PlanetDimensions.Width * MathF.Sqrt(3.0f) * PlanetHexRadius : 0.0f;
 
     public WorldSeed ActiveSeed { get; private set; }
     public VisualSkin2DId Active2DSkin => _badges2D.ActiveSkin;
@@ -602,7 +606,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 bool isInPolarBounds = row >= 0 && row < PlanetDimensions.Height;
                 if (isInPolarBounds)
                 {
-                    VisibilityState vis = Session.Fog.GetVisibility(canonicalCol, row);
+                    VisibilityState vis = GetVisualVisibility(Session.Fog, canonicalCol, row);
                     if (vis == VisibilityState.Visible)
                     {
                         continue;
@@ -627,7 +631,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     if (nVisRow >= 0 && nVisRow < PlanetDimensions.Height)
                     {
                         int nCanonCol = PlanetDimensions.WrapOffsetColumn(nVisCol);
-                        VisibilityState nVis = Session.Fog.GetVisibility(nCanonCol, nVisRow);
+                        VisibilityState nVis = GetVisualVisibility(Session.Fog, nCanonCol, nVisRow);
                         if (nVis != VisibilityState.Unexplored)
                         {
                             edgeTouchesRevealed[d] = true;
@@ -692,6 +696,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
             bool isPlayerUnit = string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal);
             if (!isPlayerUnit &&
+                _isFogEnabled &&
                 (!Session.Fog.TryGetVisibility(unit.Position, out VisibilityState unitVis) ||
                  unitVis != VisibilityState.Visible ||
                  unit.IsStealthed))
@@ -714,6 +719,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
             bool isPlayerUnit = string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal);
             if (!isPlayerUnit &&
+                _isFogEnabled &&
                 (!Session.Fog.TryGetVisibility(unit.Position, out VisibilityState unitVis) ||
                  unitVis != VisibilityState.Visible ||
                  unit.IsStealthed))
@@ -848,10 +854,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             }
         }
 
-        IReadOnlyList<SpecializedSiteState> visibleSites = Session.Sites.GetSitesVisibleTo(
-            PlanetTurnSession.PlayerCivilizationId,
-            Session.Fog,
-            Session.HasPlayerCounterIntelligence);
+        IReadOnlyList<SpecializedSiteState> visibleSites = _isFogEnabled
+            ? Session.Sites.GetSitesVisibleTo(
+                PlanetTurnSession.PlayerCivilizationId,
+                Session.Fog,
+                Session.HasPlayerCounterIntelligence)
+            : Session.Sites.AllSites;
         foreach (SpecializedSiteState site in visibleSites)
         {
             occupiedCenterCoords.Add(site.Position);
@@ -880,7 +888,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             for (int col = -PlanetWrapMarginCols; col < PlanetDimensions.Width + PlanetWrapMarginCols; col++)
             {
                 int canonicalCol = PlanetDimensions.WrapOffsetColumn(col);
-                if (Session.Fog.GetVisibility(canonicalCol, row) == VisibilityState.Unexplored)
+                if (GetVisualVisibility(Session.Fog, canonicalCol, row) == VisibilityState.Unexplored)
                 {
                     continue;
                 }
@@ -1111,7 +1119,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private Vector3 GetFogAwarePathPoint(HexCoord coord, float revealedOffset)
     {
         (int col, int row) = coord.ToOffset();
-        if (Session.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
+        if (GetVisualVisibility(Session.Fog, col, row) == VisibilityState.Unexplored)
         {
             // Float cleanly above Unexplored cloud puffs (1.32 + 0.14) without leaking underlying terrain elevation.
             return HexGridLayout.GetHexCenter(coord, PlanetHexRadius, 1.50f);
@@ -1368,7 +1376,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 HexCoord coord = HexCoord.FromOffset(col, row);
                 Vector3 center = HexGridLayout.GetHexCenter(coord, SpaceHexRadius);
                 bool inBounds = StarSystemDimensions.IsOffsetInBounds(col, row);
-                VisibilityState vis = inBounds ? sysMap.Fog.GetVisibility(col, row) : VisibilityState.Unexplored;
+                VisibilityState vis = inBounds ? GetVisualVisibility(sysMap.Fog, col, row) : VisibilityState.Unexplored;
 
                 if (!inBounds || vis == VisibilityState.Unexplored)
                 {
@@ -1377,7 +1385,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                         HexCoord n = coord.Neighbor((HexDirection)d);
                         (int nCol, int nRow) = n.ToOffset();
                         edgeTouchesRevealed[d] = StarSystemDimensions.IsOffsetInBounds(nCol, nRow) &&
-                                                 sysMap.Fog.GetVisibility(nCol, nRow) != VisibilityState.Unexplored;
+                                                 GetVisualVisibility(sysMap.Fog, nCol, nRow) != VisibilityState.Unexplored;
                     }
 
                     int seed = (col * 31) ^ (row * 73) ^ unchecked((int)sysMap.Seed.Value);
@@ -1681,7 +1689,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 HexCoord coord = HexCoord.FromOffset(col, row);
                 Vector3 center = HexGridLayout.GetHexCenter(coord, SpaceHexRadius);
                 bool inBounds = GalaxyDimensions.IsOffsetInBounds(col, row);
-                VisibilityState vis = inBounds ? GalaxyMap.Fog.GetVisibility(col, row) : VisibilityState.Unexplored;
+                VisibilityState vis = inBounds ? GetVisualVisibility(GalaxyMap.Fog, col, row) : VisibilityState.Unexplored;
 
                 if (!inBounds || vis == VisibilityState.Unexplored)
                 {
@@ -1690,7 +1698,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                         HexCoord n = coord.Neighbor((HexDirection)d);
                         (int nCol, int nRow) = n.ToOffset();
                         edgeTouchesRevealed[d] = GalaxyDimensions.IsOffsetInBounds(nCol, nRow) &&
-                                                 GalaxyMap.Fog.GetVisibility(nCol, nRow) != VisibilityState.Unexplored;
+                                                 GetVisualVisibility(GalaxyMap.Fog, nCol, nRow) != VisibilityState.Unexplored;
                     }
 
                     int seed = (col * 47) ^ (row * 97) ^ unchecked((int)(ActiveSeed.Value >> 16));
@@ -1853,6 +1861,39 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     {
         _isGridVisible = visible;
         ApplyPresentationVisibility();
+    }
+
+    public void SetFogEnabled(
+        bool enabled,
+        HexCoord? selectedCoord,
+        bool isSettlerSelected,
+        int? selectedSpaceUnitId = null,
+        int? selectedPlanetUnitId = null)
+    {
+        if (_isFogEnabled == enabled)
+        {
+            return;
+        }
+
+        _isFogEnabled = enabled;
+        RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedPlanetUnitId);
+        RefreshStarSystemDynamicVisuals(selectedCoord, selectedSpaceUnitId);
+        RefreshGalaxyDynamicVisuals(selectedCoord, selectedSpaceUnitId);
+    }
+
+    private VisibilityState GetVisualVisibility(FogGrid fog, int col, int row) =>
+        _isFogEnabled ? fog.GetVisibility(col, row) : VisibilityState.Visible;
+
+    private bool TryGetVisualVisibility(FogGrid fog, HexCoord coord, out VisibilityState vis)
+    {
+        if (!fog.TryGetVisibility(coord, out VisibilityState actual))
+        {
+            vis = VisibilityState.Unexplored;
+            return false;
+        }
+
+        vis = _isFogEnabled ? actual : VisibilityState.Visible;
+        return true;
     }
 
     public void SetSymbolic2DMode(
@@ -2316,7 +2357,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 continue;
             }
 
-            VisibilityState vis = Session.Fog.GetVisibility(cCol, cRow);
+            VisibilityState vis = GetVisualVisibility(Session.Fog, cCol, cRow);
             float topY;
             if (vis == VisibilityState.Unexplored)
             {
@@ -2544,11 +2585,11 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
         entries.Add(new LedgerEntry(
             "Cartography",
-            "Hex Grid Overlay (G)",
-            isGridVisible ? "ON" : "OFF",
+            "Grid (G) / Fog (O)",
+            string.Create(CultureInfo.InvariantCulture, $"Grid {(isGridVisible ? "ON" : "OFF")} · Fog {(_isFogEnabled ? "ON" : "OFF")}"),
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"Fog: {Session.Fog.CountStates(VisibilityState.Visible)} Visible / {Session.Fog.CountStates(VisibilityState.Explored)} Explored / {Session.Fog.CountStates(VisibilityState.Unexplored)} Unexplored")));
+                $"Actual Fog: {Session.Fog.CountStates(VisibilityState.Visible)} Visible / {Session.Fog.CountStates(VisibilityState.Explored)} Explored / {Session.Fog.CountStates(VisibilityState.Unexplored)} Unexplored")));
 
         bool hasActivePlayerUnit = false;
         foreach (PlanetaryUnitState unit in Session.Units)
@@ -2610,7 +2651,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             (int selCol, int selRow) = selectedCoord.Value.ToOffset();
             if (PlanetDimensions.IsOffsetInBounds(selCol, selRow))
             {
-                if (Session.Fog.GetVisibility(selCol, selRow) == VisibilityState.Unexplored)
+                if (GetVisualVisibility(Session.Fog, selCol, selRow) == VisibilityState.Unexplored)
                 {
                     entries.Add(new LedgerEntry("Selected Hex", "Unexplored", FormatOffset(selCol, selRow), "Shrouded in Cloud Fog"));
                 }
@@ -2918,7 +2959,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         if (CrossingCoord.HasValue)
         {
             (int cCol, int cRow) = CrossingCoord.Value.ToOffset();
-            VisibilityState vis = Session.Fog.GetVisibility(cCol, cRow);
+            VisibilityState vis = GetVisualVisibility(Session.Fog, cCol, cRow);
             if (vis == VisibilityState.Unexplored)
             {
                 entries.Add(new LedgerEntry("Transit Node", "Border Crossing", "Unexplored", "Shrouded in Cloud Fog — Scout toward frontier border"));
@@ -3602,7 +3643,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             string safeTag = rival.CivilizationId.Replace('-', '_');
 
             if (rival.SettlerPosition is { } settlerCoord &&
-                Session.Fog.TryGetVisibility(settlerCoord, out VisibilityState unitVis) &&
+                TryGetVisualVisibility(Session.Fog, settlerCoord, out VisibilityState unitVis) &&
                 unitVis == VisibilityState.Visible)
             {
                 occupiedCenterCoords.Add(settlerCoord);
@@ -3656,7 +3697,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
             foreach (HexCoord borderCoord in rival.OwnedBorderCoords)
             {
-                if (!Session.Fog.TryGetVisibility(borderCoord, out VisibilityState vis) || vis == VisibilityState.Unexplored)
+                if (!TryGetVisualVisibility(Session.Fog, borderCoord, out VisibilityState vis) || vis == VisibilityState.Unexplored)
                 {
                     continue;
                 }
@@ -3713,7 +3754,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
         foreach (HexCoord siteCoord in coords)
         {
-            if (!Session.Fog.TryGetVisibility(siteCoord, out VisibilityState vis) || vis == VisibilityState.Unexplored)
+            if (!TryGetVisualVisibility(Session.Fog, siteCoord, out VisibilityState vis) || vis == VisibilityState.Unexplored)
             {
                 continue;
             }
@@ -4512,7 +4553,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         foreach (HexCoord roadCoord in Session.RoadTiles)
         {
             (int col, int row) = roadCoord.ToOffset();
-            if (!Session.Fog.TryGetVisibility(roadCoord, out VisibilityState vis) || vis == VisibilityState.Unexplored)
+            if (!TryGetVisualVisibility(Session.Fog, roadCoord, out VisibilityState vis) || vis == VisibilityState.Unexplored)
             {
                 continue;
             }
