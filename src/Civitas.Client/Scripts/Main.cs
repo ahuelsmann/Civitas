@@ -20,8 +20,11 @@ public partial class Main : Node3D
     private Node3D _starSystemLayer = null!;
     private Node3D _galaxyLayer = null!;
 
+    private const float Strategic2DAltitudeThreshold = 26.0f;
+
     private WorldSeed _activeSeed = WorldSeed.Default;
-    private bool _isGridVisible = true;
+    private bool _isGridVisible;
+    private bool _isSymbolic2DMode;
     private HexCoord? _selectedCoord;
     private bool _isSettlerSelected;
     private bool _isDraggingMovePath;
@@ -61,6 +64,9 @@ public partial class Main : Node3D
             _sceneBuilder.GetPlanetFocusCenter,
             ShouldSuppressRightOrbit);
 
+        _isSymbolic2DMode = ShouldUseSymbolic2DMode();
+        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, isSettlerSelected: false);
+
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
     }
 
@@ -73,6 +79,18 @@ public partial class Main : Node3D
     {
         _elapsedSeconds += delta;
         bool settlerSelectedAlive = _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive;
+
+        bool symbolic2D = ShouldUseSymbolic2DMode();
+        if (symbolic2D != _isSymbolic2DMode)
+        {
+            _isSymbolic2DMode = symbolic2D;
+            _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, settlerSelectedAlive);
+            if (_isDraggingMovePath)
+            {
+                UpdateMovePathDragPreview(GetViewport().GetMousePosition(), forceRecompute: true);
+            }
+        }
+
         _sceneBuilder.UpdateSelectionVisualPulse(_elapsedSeconds, settlerSelectedAlive);
 
         if (_isDraggingMovePath)
@@ -247,6 +265,10 @@ public partial class Main : Node3D
         _cameraRig.ActiveScale == MapScale.Planet &&
         _sceneBuilder.Session.Settler.IsAlive;
 
+    private bool ShouldUseSymbolic2DMode() =>
+        _cameraRig.ViewMode == CameraViewMode.TopDown2D ||
+        (_cameraRig.ActiveScale == MapScale.Planet && _cameraRig.OrthoSize >= Strategic2DAltitudeThreshold);
+
     private void HandlePlanetLeftClick(Vector2 screenPosition)
     {
         if (!_sceneBuilder.TryPickPlanetHex(_cameraRig.Camera, screenPosition, out HexCoord clickedCoord))
@@ -365,6 +387,8 @@ public partial class Main : Node3D
         _starSystemLayer.Visible = activeScale == MapScale.StarSystem;
         _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
         _cameraRig.JumpToScale(activeScale);
+        _isSymbolic2DMode = ShouldUseSymbolic2DMode();
+        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected);
 
         RefreshOpenLedger(activeScale);
     }

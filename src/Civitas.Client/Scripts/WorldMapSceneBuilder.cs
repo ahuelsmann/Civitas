@@ -28,20 +28,48 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 {
     public const float PlanetHexRadius = 1.0f;
     public const float SpaceHexRadius = 1.15f;
+    private const int PlanetWrapMarginCols = 6;
+    private const int PlanetPolarApronRows = 4;
+    private const int SpaceNebulaApronMargin = 2;
 
-    private static readonly Color CivilizationBorderColor = new(0.16f, 0.88f, 0.98f);
+    private static readonly Color CivilizationBorderColor = new(0.16f, 0.90f, 1.00f);
     private static readonly Color CivilizationBorderSideColor = new(0.06f, 0.44f, 0.56f);
+    private static readonly Color CivilizationBorder2DGlowColor = new(0.10f, 0.68f, 0.84f, 0.48f);
+    private static readonly Color CivilizationBorder2DCoreColor = new(0.45f, 0.97f, 1.00f, 0.98f);
     private static readonly Color PassageBeaconColor = new(0.24f, 0.98f, 0.82f);
     private static readonly TerrainKind[] AllTerrains = Enum.GetValues<TerrainKind>();
 
     private readonly CivitasModelLibrary _models = new();
+    private readonly Symbolic2DBadgeLibrary _badges2D = new();
 
-    private MeshInstance3D? _planetGridLines;
-    private MeshInstance3D? _starSystemGridLines;
-    private MeshInstance3D? _galaxyGridLines;
+    private bool _isGridVisible;
+    private bool _isSymbolic2DMode;
 
-    private MeshInstance3D? _planetFogMesh;
+    private MeshInstance3D? _planetTerrain3DMesh;
+    private Node3D? _planetPropModels;
+    private MeshInstance3D? _planetBorder3DMesh;
+    private MeshInstance3D? _planetCrossingBeaconsMesh;
+    private MeshInstance3D? _planetGrid3DLines;
+    private MeshInstance3D? _planetFog3DCloudsMesh;
+    private MeshInstance3D? _planetFog3DMistMesh;
     private MeshInstance3D? _planetEntitiesMesh;
+    private Node3D? _planetDynamicModels;
+
+    private MeshInstance3D? _planetTerrain2DMesh;
+    private Node3D? _planet2DTerrainDecals;
+    private MeshInstance3D? _planetBorder2DMesh;
+    private MeshInstance3D? _planetGrid2DLines;
+    private MeshInstance3D? _planetFog2DCloudsMesh;
+    private MeshInstance3D? _planetFog2DMistMesh;
+    private Node3D? _planet2DDynamicBadges;
+
+    private MeshInstance3D? _starSystemGridLines;
+    private Node3D? _starSystem3DModels;
+    private Node3D? _starSystem2DBadges;
+    private MeshInstance3D? _galaxyGridLines;
+    private Node3D? _galaxy3DModels;
+    private Node3D? _galaxy2DBadges;
+
     private MeshInstance3D? _planetHighlightsMesh;
     private MeshInstance3D? _planetSelectionRingMesh;
     private ArrayMesh? _selectionRingMesh;
@@ -49,7 +77,6 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private MeshInstance3D? _planetPathPreviewMesh;
     private ArrayMesh? _pathPreviewMesh;
     private StandardMaterial3D? _pathPreviewMaterial;
-    private Node3D? _planetDynamicModels;
 
     public HexMapDimensions PlanetDimensions { get; } = new(22, 14, wrapsEastWest: true);
     public HexMapDimensions StarSystemDimensions { get; } = new(15, 11, wrapsEastWest: false);
@@ -106,119 +133,176 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     {
         var layer = new Node3D { Name = "PlanetLayer" };
 
-        using var terrainSurface = new SurfaceTool();
-        terrainSurface.Begin(Mesh.PrimitiveType.Triangles);
+        using var terrain3DSurface = new SurfaceTool();
+        terrain3DSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        using var lineSurface = new SurfaceTool();
-        lineSurface.Begin(Mesh.PrimitiveType.Lines);
+        using var terrain2DSurface = new SurfaceTool();
+        terrain2DSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        using var borderLineSurface = new SurfaceTool();
-        borderLineSurface.Begin(Mesh.PrimitiveType.Triangles);
+        using var line3DSurface = new SurfaceTool();
+        line3DSurface.Begin(Mesh.PrimitiveType.Lines);
+
+        using var line2DSurface = new SurfaceTool();
+        line2DSurface.Begin(Mesh.PrimitiveType.Lines);
+
+        using var border3DSurface = new SurfaceTool();
+        border3DSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        using var border2DSurface = new SurfaceTool();
+        border2DSurface.Begin(Mesh.PrimitiveType.Triangles);
 
         using var beaconSurface = new SurfaceTool();
         beaconSurface.Begin(Mesh.PrimitiveType.Triangles);
 
         var propModels = new Node3D { Name = "PlanetPropModels" };
+        var terrain2DDecals = new Node3D { Name = "Planet2DTerrainDecals" };
+
+        const float seamlessRadius = PlanetHexRadius * 1.006f;
+        Span<float> neighborHeights = stackalloc float[6];
 
         for (int row = 0; row < PlanetDimensions.Height; row++)
         {
-            for (int col = 0; col < PlanetDimensions.Width; col++)
+            for (int col = -PlanetWrapMarginCols; col < PlanetDimensions.Width + PlanetWrapMarginCols; col++)
             {
-                HexCoord coord = HexCoord.FromOffset(col, row);
-                Vector3 center = HexGridLayout.GetHexCenter(coord, PlanetHexRadius);
-                TerrainKind terrain = Session.GetTerrain(col, row);
-                (float height, float bevel, Color topCol, Color bevelCol, Color skirtCol) = GetTerrainStyle(terrain);
+                int canonicalCol = PlanetDimensions.WrapOffsetColumn(col);
+                HexCoord visualCoord = HexCoord.FromOffset(col, row);
+                HexCoord canonicalCoord = HexCoord.FromOffset(canonicalCol, row);
+                Vector3 center = HexGridLayout.GetHexCenter(visualCoord, PlanetHexRadius);
+                TerrainKind terrain = Session.GetTerrain(canonicalCol, row);
+                (float height, _, Color topCol, Color bevelCol, Color skirtCol) = GetTerrainStyle(terrain);
+                Color map2DColor = GetTerrain2DColor(terrain);
 
-                // Flush edge-to-edge hex tiles with zero gaps
-                HexMeshBuilder.AddBeveledHexTile(
-                    terrainSurface,
+                for (int d = 0; d < 6; d++)
+                {
+                    HexDirection dir = (HexDirection)d;
+                    if (PlanetDimensions.TryResolveNeighbor(canonicalCoord, dir, out HexCoord neighborCanonical))
+                    {
+                        (int nCol, int nRow) = neighborCanonical.ToOffset();
+                        neighborHeights[d] = GetTerrainStyle(Session.GetTerrain(nCol, nRow)).Height;
+                    }
+                    else
+                    {
+                        neighborHeights[d] = height;
+                    }
+                }
+
+                int seed = (canonicalCol * 73856093) ^ (row * 19349663);
+
+                // Zero-gap seamless 3D terrain (1a) & flat cartographic 2D terrain (3b)
+                HexMeshBuilder.AddSeamlessHexTile(
+                    terrain3DSurface,
                     center,
-                    PlanetHexRadius,
+                    seamlessRadius,
                     height,
-                    bevel,
+                    neighborHeights,
                     topCol,
                     bevelCol,
-                    skirtCol);
+                    skirtCol,
+                    seed);
+
+                HexMeshBuilder.AddFlat2DHexTile(
+                    terrain2DSurface,
+                    center,
+                    PlanetHexRadius,
+                    y: 0.04f,
+                    map2DColor,
+                    seed);
 
                 // Glowing shoreline foam rim where coast meets land
                 if (terrain == TerrainKind.Coast)
                 {
-                    AddCoastShorelineRims(terrainSurface, coord, center, height);
+                    AddCoastShorelineRims(terrain3DSurface, canonicalCoord, center, height);
                 }
 
-                // Whisper-thin hex grid outline (toggleable with G)
-                Color gridColor = terrain is TerrainKind.Ocean or TerrainKind.Coast
-                    ? new Color(0.32f, 0.72f, 0.90f, 0.30f)
+                // Whisper-thin hex grid outlines (toggleable with G) for both 3D and 2D
+                Color gridColor3D = terrain is TerrainKind.Ocean or TerrainKind.Coast
+                    ? new Color(0.32f, 0.72f, 0.90f, 0.32f)
                     : new Color(0.10f, 0.22f, 0.10f, 0.30f);
-                HexMeshBuilder.AddHexOutline(lineSurface, center, PlanetHexRadius * 0.998f, height - bevel + 0.015f, gridColor);
+                HexMeshBuilder.AddHexOutline(line3DSurface, center, PlanetHexRadius * 0.998f, height + 0.014f, gridColor3D);
 
-                // High-craft PBR .glb terrain features with deterministic per-tile yaw & scale variation
-                TileBorderState borderState = PlanetBorderGrid.GetTile(col, row);
-                int seed = (col * 73856093) ^ (row * 19349663);
+                Color gridColor2D = terrain is TerrainKind.Ocean or TerrainKind.Coast
+                    ? new Color(0.08f, 0.28f, 0.40f, 0.34f)
+                    : new Color(0.12f, 0.22f, 0.16f, 0.32f);
+                HexMeshBuilder.AddHexOutline(line2DSurface, center, PlanetHexRadius * 0.998f, 0.062f, gridColor2D);
+
+                // High-craft PBR .glb terrain features (3D) and subtle flat terrain pictograms (2D)
+                TileBorderState borderState = PlanetBorderGrid.GetTile(canonicalCol, row);
                 Vector3 tileTop = new(center.X, height, center.Z);
                 if (terrain == TerrainKind.Forest)
                 {
                     HexEdgeMask borderMask = borderState.IsBorderTile
-                        ? PlanetBorderGrid.GetConnectionMask(coord)
+                        ? PlanetBorderGrid.GetConnectionMask(canonicalCoord)
                         : HexEdgeMask.None;
-                    AddForestFeature(terrainSurface, propModels, tileTop, col, row, seed, borderState.IsBorderTile, borderMask);
+                    AddForestFeature(terrain3DSurface, propModels, tileTop, col, row, seed, borderState.IsBorderTile, borderMask);
+                    TryAdd2DTerrainDecal(terrain2DDecals, SymbolicBadgeKind.TerrainForest, $"DecalForest_{col}_{row}", center);
                 }
                 else if (terrain == TerrainKind.Hills)
                 {
-                    HexMeshBuilder.AddHillsMounds(terrainSurface, tileTop, seed);
+                    HexMeshBuilder.AddHillsMounds(terrain3DSurface, tileTop, seed);
+                    TryAdd2DTerrainDecal(terrain2DDecals, SymbolicBadgeKind.TerrainHills, $"DecalHills_{col}_{row}", center);
                 }
                 else if (terrain == TerrainKind.Mountain)
                 {
-                    AddMountainFeature(terrainSurface, propModels, tileTop, col, row, seed);
+                    AddMountainFeature(terrain3DSurface, propModels, tileTop, col, row, seed);
+                    TryAdd2DTerrainDecal(terrain2DDecals, SymbolicBadgeKind.TerrainMountain, $"DecalMountain_{col}_{row}", center);
                 }
 
-                // Tile-owned cyan civilization border line and Jump Gate crossing
+                // Tile-owned cyan civilization border line running THROUGH THE CENTER of BorderTileKind tiles
                 if (borderState.IsBorderTile)
                 {
-                    HexEdgeMask connections = PlanetBorderGrid.GetConnectionMask(coord);
+                    HexEdgeMask connections = PlanetBorderGrid.GetConnectionMask(canonicalCoord);
                     if (borderState.IsCrossing)
                     {
                         AddBorderCrossingOverlay(
-                            borderLineSurface,
-                            terrainSurface,
+                            border3DSurface,
+                            terrain3DSurface,
                             beaconSurface,
                             propModels,
-                            coord,
+                            canonicalCoord,
                             center,
                             height,
-                            connections);
+                            connections,
+                            col);
+
+                        Add2DCivilizationBorderCrossingStubs(border2DSurface, center, connections);
                     }
                     else
                     {
                         AddCivilizationBorderLine(
-                            borderLineSurface,
-                            coord,
+                            border3DSurface,
+                            canonicalCoord,
                             center,
                             height,
                             borderState.Kind,
                             connections);
+
+                        Add2DCivilizationBorderLine(border2DSurface, center, connections);
                     }
                 }
             }
         }
 
-        // Road corridor leading through the generated BorderCrossing / Jump Gate tile
-        AddRoadCorridor(terrainSurface);
+        // Road corridor leading through the generated BorderCrossing / Jump Gate tile (3D mode)
+        AddRoadCorridor(terrain3DSurface);
 
-        layer.AddChild(CreateMeshNode("PlanetTerrain", terrainSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.80f)));
-        layer.AddChild(propModels);
+        _planetTerrain3DMesh = CreateMeshNode("PlanetTerrain", terrain3DSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.80f));
+        layer.AddChild(_planetTerrain3DMesh);
 
-        _planetGridLines = CreateMeshNode(
+        _planetPropModels = propModels;
+        layer.AddChild(_planetPropModels);
+
+        _planetGrid3DLines = CreateMeshNode(
             "PlanetGridLines",
-            lineSurface.Commit(),
+            line3DSurface.Commit(),
             HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
-        layer.AddChild(_planetGridLines);
+        layer.AddChild(_planetGrid3DLines);
 
         StandardMaterial3D borderMat = HexMeshBuilder.CreateVertexColorMaterial(
             unshaded: false,
-            roughness: 0.30f,
-            emissionEnergy: 1.55f);
-        layer.AddChild(CreateMeshNode("PlanetBorderLines", borderLineSurface.Commit(), borderMat));
+            roughness: 0.28f,
+            emissionEnergy: 1.60f);
+        _planetBorder3DMesh = CreateMeshNode("PlanetBorderLines", border3DSurface.Commit(), borderMat);
+        layer.AddChild(_planetBorder3DMesh);
 
         var beaconMat = new StandardMaterial3D
         {
@@ -229,7 +313,30 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             Emission = PassageBeaconColor,
             EmissionEnergyMultiplier = 1.80f,
         };
-        layer.AddChild(CreateMeshNode("PlanetCrossingBeacons", beaconSurface.Commit(), beaconMat));
+        _planetCrossingBeaconsMesh = CreateMeshNode("PlanetCrossingBeacons", beaconSurface.Commit(), beaconMat);
+        layer.AddChild(_planetCrossingBeaconsMesh);
+
+        // 2D Strategic Cartography layer (Art-Bible 3b)
+        _planetTerrain2DMesh = CreateMeshNode(
+            "PlanetTerrain2D",
+            terrain2DSurface.Commit(),
+            HexMeshBuilder.CreateVertexColorMaterial(unshaded: true));
+        layer.AddChild(_planetTerrain2DMesh);
+
+        _planet2DTerrainDecals = terrain2DDecals;
+        layer.AddChild(_planet2DTerrainDecals);
+
+        _planetGrid2DLines = CreateMeshNode(
+            "PlanetGrid2DLines",
+            line2DSurface.Commit(),
+            HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
+        layer.AddChild(_planetGrid2DLines);
+
+        _planetBorder2DMesh = CreateMeshNode(
+            "PlanetBorder2DLines",
+            border2DSurface.Commit(),
+            HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.35f));
+        layer.AddChild(_planetBorder2DMesh);
 
         _planetEntitiesMesh = CreateMeshNode(
             "PlanetUnitsAndSettlements",
@@ -239,6 +346,9 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
         _planetDynamicModels = new Node3D { Name = "PlanetDynamicModels" };
         layer.AddChild(_planetDynamicModels);
+
+        _planet2DDynamicBadges = new Node3D { Name = "Planet2DDynamicBadges" };
+        layer.AddChild(_planet2DDynamicBadges);
 
         _planetHighlightsMesh = CreateMeshNode(
             "PlanetUnitHighlights",
@@ -263,55 +373,128 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         _planetPathPreviewMesh.Visible = false;
         layer.AddChild(_planetPathPreviewMesh);
 
-        _planetFogMesh = CreateMeshNode("PlanetFog", new ArrayMesh(), CreateFogMaterial());
-        layer.AddChild(_planetFogMesh);
+        _planetFog3DCloudsMesh = CreateMeshNode("PlanetFogClouds", new ArrayMesh(), CreateSolidCloudMaterial());
+        layer.AddChild(_planetFog3DCloudsMesh);
+
+        _planetFog3DMistMesh = CreateMeshNode("PlanetFogMist", new ArrayMesh(), CreateFogMaterial());
+        layer.AddChild(_planetFog3DMistMesh);
+
+        _planetFog2DCloudsMesh = CreateMeshNode("PlanetFog2DClouds", new ArrayMesh(), Create2DCloudMaterial());
+        layer.AddChild(_planetFog2DCloudsMesh);
+
+        _planetFog2DMistMesh = CreateMeshNode("PlanetFog2DMist", new ArrayMesh(), CreateFogMaterial());
+        layer.AddChild(_planetFog2DMistMesh);
 
         RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected);
+        ApplyPresentationVisibility();
 
         return layer;
     }
 
     public void RefreshPlanetDynamicVisuals(HexCoord? selectedCoord, bool isSettlerSelected = false)
     {
-        if (_planetFogMesh is null || _planetEntitiesMesh is null || _planetHighlightsMesh is null)
+        if (_planetFog3DCloudsMesh is null ||
+            _planetFog3DMistMesh is null ||
+            _planetFog2DCloudsMesh is null ||
+            _planetFog2DMistMesh is null ||
+            _planetEntitiesMesh is null ||
+            _planetHighlightsMesh is null)
         {
             return;
         }
 
-        using var fogSurface = new SurfaceTool();
-        fogSurface.Begin(Mesh.PrimitiveType.Triangles);
+        using var cloud3DSurface = new SurfaceTool();
+        cloud3DSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        for (int row = 0; row < PlanetDimensions.Height; row++)
+        using var mist3DSurface = new SurfaceTool();
+        mist3DSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        using var cloud2DSurface = new SurfaceTool();
+        cloud2DSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        using var mist2DSurface = new SurfaceTool();
+        mist2DSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        Span<bool> edgeTouchesRevealed = stackalloc bool[6];
+        Span<float> edgeRevealedHeights = stackalloc float[6];
+
+        for (int row = -PlanetPolarApronRows; row < PlanetDimensions.Height + PlanetPolarApronRows; row++)
         {
-            for (int col = 0; col < PlanetDimensions.Width; col++)
+            for (int col = -PlanetWrapMarginCols; col < PlanetDimensions.Width + PlanetWrapMarginCols; col++)
             {
-                VisibilityState vis = Session.Fog.GetVisibility(col, row);
-                if (vis == VisibilityState.Visible)
+                int canonicalCol = PlanetDimensions.WrapOffsetColumn(col);
+                HexCoord visualCoord = HexCoord.FromOffset(col, row);
+                Vector3 center = HexGridLayout.GetHexCenter(visualCoord, PlanetHexRadius);
+                int seed = (canonicalCol * 486187739) ^ (row * 1610612741);
+
+                bool isInPolarBounds = row >= 0 && row < PlanetDimensions.Height;
+                if (isInPolarBounds)
                 {
-                    continue;
+                    VisibilityState vis = Session.Fog.GetVisibility(canonicalCol, row);
+                    if (vis == VisibilityState.Visible)
+                    {
+                        continue;
+                    }
+
+                    float terrainHeight = GetTerrainStyle(Session.GetTerrain(canonicalCol, row)).Height;
+                    if (vis == VisibilityState.Explored)
+                    {
+                        HexMeshBuilder.AddExploredMistTile(mist3DSurface, center, PlanetHexRadius, terrainHeight);
+                        HexMeshBuilder.AddExploredMistTile(mist2DSurface, center, PlanetHexRadius, 0.04f);
+                        continue;
+                    }
                 }
 
-                HexCoord coord = HexCoord.FromOffset(col, row);
-                Vector3 center = HexGridLayout.GetHexCenter(coord, PlanetHexRadius);
-                float height = GetTerrainStyle(Session.GetTerrain(col, row)).Height;
-                int seed = (col * 486187739) ^ (row * 1610612741);
+                // Unexplored tile or Polar Cloud Apron: compute neighbor reveal boundary for soft feathering
+                HexCoord canonicalCoord = HexCoord.FromOffset(canonicalCol, row);
+                for (int d = 0; d < 6; d++)
+                {
+                    HexDirection dir = (HexDirection)d;
+                    HexCoord nVisual = visualCoord.Neighbor(dir);
+                    (int nVisCol, int nVisRow) = nVisual.ToOffset();
+                    if (nVisRow >= 0 && nVisRow < PlanetDimensions.Height)
+                    {
+                        int nCanonCol = PlanetDimensions.WrapOffsetColumn(nVisCol);
+                        VisibilityState nVis = Session.Fog.GetVisibility(nCanonCol, nVisRow);
+                        if (nVis != VisibilityState.Unexplored)
+                        {
+                            edgeTouchesRevealed[d] = true;
+                            edgeRevealedHeights[d] = GetTerrainStyle(Session.GetTerrain(nCanonCol, nVisRow)).Height;
+                            continue;
+                        }
+                    }
 
-                bool isExploredOnly = vis == VisibilityState.Explored;
-                float fogY = isExploredOnly ? height + 0.14f : 1.32f;
-                HexMeshBuilder.AddCloudFogTile(fogSurface, center, PlanetHexRadius, fogY, seed, isExploredOnly);
+                    edgeTouchesRevealed[d] = false;
+                    edgeRevealedHeights[d] = 0.0f;
+                }
+
+                _ = canonicalCoord;
+                HexMeshBuilder.AddSeamlessCloudFogTile(
+                    cloud3DSurface,
+                    mist3DSurface,
+                    center,
+                    PlanetHexRadius,
+                    edgeTouchesRevealed,
+                    edgeRevealedHeights,
+                    seed);
+
+                HexMeshBuilder.AddFlat2DCloudFogTile(
+                    cloud2DSurface,
+                    center,
+                    PlanetHexRadius,
+                    y: 0.85f,
+                    edgeTouchesRevealed,
+                    seed);
             }
         }
 
-        _planetFogMesh.Mesh = fogSurface.Commit();
+        _planetFog3DCloudsMesh.Mesh = cloud3DSurface.Commit();
+        _planetFog3DMistMesh.Mesh = mist3DSurface.Commit();
+        _planetFog2DCloudsMesh.Mesh = cloud2DSurface.Commit();
+        _planetFog2DMistMesh.Mesh = mist2DSurface.Commit();
 
-        if (_planetDynamicModels is not null)
-        {
-            foreach (Node child in _planetDynamicModels.GetChildren())
-            {
-                _planetDynamicModels.RemoveChild(child);
-                child.QueueFree();
-            }
-        }
+        ClearNodeChildren(_planetDynamicModels);
+        ClearNodeChildren(_planet2DDynamicBadges);
 
         using var entityShaded = new SurfaceTool();
         entityShaded.Begin(Mesh.PrimitiveType.Triangles);
@@ -322,12 +505,23 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         using var selectionSurface = new SurfaceTool();
         selectionSurface.Begin(Mesh.PrimitiveType.Triangles);
 
+        var occupiedCenterCoords = new HashSet<HexCoord>();
+
         if (Session.Settler.IsAlive)
         {
-            Vector3 settlerCenter = GetTileTopPosition(Session.Settler.Position);
-            if (!TryAddDynamicModel(CivitasModelKind.SettlerWagon, "SettlerWagon", settlerCenter, yawRadians: -0.22f))
+            HexCoord settlerCanon = Session.Settler.Position;
+            occupiedCenterCoords.Add(settlerCanon);
+
+            foreach (HexCoord visualPos in EnumerateWrappedPlanetCoords(settlerCanon))
             {
-                HexMeshBuilder.AddSettlerWagon(entityShaded, entityEmissive, settlerCenter);
+                Vector3 settler3DPos = GetTileTopPosition3D(visualPos);
+                if (!TryAddDynamicModel(CivitasModelKind.SettlerWagon, $"SettlerWagon_{visualPos.Q}_{visualPos.R}", settler3DPos, yawRadians: -0.22f))
+                {
+                    HexMeshBuilder.AddSettlerWagon(entityShaded, entityEmissive, settler3DPos);
+                }
+
+                Vector3 badgePos = HexGridLayout.GetHexCenter(visualPos, PlanetHexRadius, 0.64f);
+                AddPlanet2DBadge(SymbolicBadgeKind.SettlerWagon, $"BadgeSettler_{visualPos.Q}_{visualPos.R}", badgePos, pixelSize: 0.0064f, renderPriority: 9);
             }
 
             if (isSettlerSelected && Session.Settler.MovementPoints > 0)
@@ -336,14 +530,17 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 var validMoveColor = new Color(0.18f, 0.90f, 1.00f, 0.56f);
                 foreach (HexCoord moveTarget in Session.GetValidMoveTargets())
                 {
-                    Vector3 targetPos = GetTileTopPosition(moveTarget);
-                    HexMeshBuilder.AddHexHighlightRing(
-                        entityEmissive,
-                        targetPos,
-                        PlanetHexRadius * 0.90f,
-                        PlanetHexRadius * 0.83f,
-                        targetPos.Y + 0.022f,
-                        validMoveColor);
+                    foreach (HexCoord visualTarget in EnumerateWrappedPlanetCoords(moveTarget))
+                    {
+                        Vector3 targetPos = GetActiveTileTopPosition(visualTarget);
+                        HexMeshBuilder.AddHexHighlightRing(
+                            entityEmissive,
+                            targetPos,
+                            PlanetHexRadius * 0.90f,
+                            PlanetHexRadius * 0.83f,
+                            targetPos.Y + 0.022f,
+                            validMoveColor);
+                    }
                 }
             }
         }
@@ -352,60 +549,126 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         {
             int col = tileIndex % PlanetDimensions.Width;
             int row = tileIndex / PlanetDimensions.Width;
-            Vector3 siteTop = GetTileTopPosition(HexCoord.FromOffset(col, row));
+            HexCoord canonCoord = HexCoord.FromOffset(col, row);
+            occupiedCenterCoords.Add(canonCoord);
 
-            if (stage == SettlementStage.PioneerCamp)
+            foreach (HexCoord visualCoord in EnumerateWrappedPlanetCoords(canonCoord))
             {
-                string nodeName = string.Create(CultureInfo.InvariantCulture, $"PioneerCamp_{col}_{row}");
-                if (!TryAddDynamicModel(CivitasModelKind.PioneerCamp, nodeName, siteTop))
+                Vector3 siteTop = GetTileTopPosition3D(visualCoord);
+                Vector3 badgePos = HexGridLayout.GetHexCenter(visualCoord, PlanetHexRadius, 0.64f);
+
+                if (stage == SettlementStage.PioneerCamp)
                 {
-                    HexMeshBuilder.AddPioneerCamp(entityShaded, entityEmissive, siteTop);
+                    string nodeName = string.Create(CultureInfo.InvariantCulture, $"PioneerCamp_{visualCoord.Q}_{visualCoord.R}");
+                    if (!TryAddDynamicModel(CivitasModelKind.PioneerCamp, nodeName, siteTop))
+                    {
+                        HexMeshBuilder.AddPioneerCamp(entityShaded, entityEmissive, siteTop);
+                    }
+
+                    AddPlanet2DBadge(SymbolicBadgeKind.PioneerCamp, $"BadgeCamp_{visualCoord.Q}_{visualCoord.R}", badgePos, pixelSize: 0.0066f, renderPriority: 8);
+                }
+                else if (stage == SettlementStage.City)
+                {
+                    string nodeName = string.Create(CultureInfo.InvariantCulture, $"AncientCity_{visualCoord.Q}_{visualCoord.R}");
+                    if (!TryAddDynamicModel(CivitasModelKind.AncientCity, nodeName, siteTop))
+                    {
+                        HexMeshBuilder.AddCity(entityShaded, entityEmissive, siteTop);
+                    }
+
+                    AddPlanet2DBadge(SymbolicBadgeKind.AncientCity, $"BadgeCity_{visualCoord.Q}_{visualCoord.R}", badgePos, pixelSize: 0.0070f, renderPriority: 8);
                 }
             }
-            else if (stage == SettlementStage.City)
+        }
+
+        // Border Crossing 2D medallions and revealed Resource Deposit 2D sub-badges
+        for (int row = 0; row < PlanetDimensions.Height; row++)
+        {
+            for (int col = -PlanetWrapMarginCols; col < PlanetDimensions.Width + PlanetWrapMarginCols; col++)
             {
-                string nodeName = string.Create(CultureInfo.InvariantCulture, $"AncientCity_{col}_{row}");
-                if (!TryAddDynamicModel(CivitasModelKind.AncientCity, nodeName, siteTop))
+                int canonicalCol = PlanetDimensions.WrapOffsetColumn(col);
+                if (Session.Fog.GetVisibility(canonicalCol, row) == VisibilityState.Unexplored)
                 {
-                    HexMeshBuilder.AddCity(entityShaded, entityEmissive, siteTop);
+                    continue;
+                }
+
+                HexCoord visualCoord = HexCoord.FromOffset(col, row);
+                HexCoord canonicalCoord = HexCoord.FromOffset(canonicalCol, row);
+                Vector3 center = HexGridLayout.GetHexCenter(visualCoord, PlanetHexRadius);
+
+                TileBorderState borderState = PlanetBorderGrid.GetTile(canonicalCol, row);
+                if (borderState.IsCrossing)
+                {
+                    occupiedCenterCoords.Add(canonicalCoord);
+                    AddPlanet2DBadge(
+                        SymbolicBadgeKind.BorderCrossing,
+                        string.Create(CultureInfo.InvariantCulture, $"BadgeCrossing_{col}_{row}"),
+                        new Vector3(center.X, 0.64f, center.Z),
+                        pixelSize: 0.0064f,
+                        renderPriority: 8);
+                }
+
+                if (Session.GetResourceDeposit(canonicalCol, row) is { } deposit)
+                {
+                    bool hasCenterOccupant = occupiedCenterCoords.Contains(canonicalCoord);
+                    TerrainKind terrain = Session.GetTerrain(canonicalCol, row);
+                    bool hasTerrainIcon = terrain is TerrainKind.Forest or TerrainKind.Mountain or TerrainKind.Hills;
+                    Vector3 offset = hasCenterOccupant
+                        ? new Vector3(0.54f, 0.50f, 0.44f)
+                        : hasTerrainIcon
+                            ? new Vector3(0.42f, 0.50f, 0.34f)
+                            : new Vector3(0.0f, 0.50f, 0.0f);
+                    float size = hasCenterOccupant ? 0.0028f : 0.0036f;
+
+                    AddPlanet2DBadge(
+                        Symbolic2DBadgeLibrary.ToResourceBadgeKind(deposit.Kind),
+                        string.Create(CultureInfo.InvariantCulture, $"BadgeRes_{col}_{row}"),
+                        new Vector3(center.X, 0.0f, center.Z) + offset,
+                        pixelSize: size,
+                        renderPriority: hasCenterOccupant ? 10 : 6);
                 }
             }
         }
 
         if (isSettlerSelected && Session.Settler.IsAlive)
         {
-            Vector3 selPos = GetTileTopPosition(Session.Settler.Position);
-            var brightUnitRing = new Color(0.28f, 1.00f, 0.94f, 0.98f);
-            var innerUnitRing = new Color(0.64f, 1.00f, 0.98f, 0.95f);
-            HexMeshBuilder.AddHexHighlightRing(
-                selectionSurface,
-                selPos,
-                PlanetHexRadius * 0.98f,
-                PlanetHexRadius * 0.87f,
-                selPos.Y + 0.036f,
-                brightUnitRing);
-            HexMeshBuilder.AddFlatRing(
-                selectionSurface,
-                selPos,
-                innerRadius: 0.45f,
-                outerRadius: 0.56f,
-                selPos.Y + 0.034f,
-                segments: 24,
-                innerUnitRing);
+            foreach (HexCoord visualSel in EnumerateWrappedPlanetCoords(Session.Settler.Position))
+            {
+                Vector3 selPos = GetActiveTileTopPosition(visualSel);
+                var brightUnitRing = new Color(0.28f, 1.00f, 0.94f, 0.98f);
+                var innerUnitRing = new Color(0.64f, 1.00f, 0.98f, 0.95f);
+                HexMeshBuilder.AddHexHighlightRing(
+                    selectionSurface,
+                    selPos,
+                    PlanetHexRadius * 0.98f,
+                    PlanetHexRadius * 0.87f,
+                    selPos.Y + 0.036f,
+                    brightUnitRing);
+                HexMeshBuilder.AddFlatRing(
+                    selectionSurface,
+                    selPos,
+                    innerRadius: 0.45f,
+                    outerRadius: 0.56f,
+                    selPos.Y + 0.034f,
+                    segments: 24,
+                    innerUnitRing);
+            }
         }
         else if (selectedCoord.HasValue)
         {
             (int sCol, int sRow) = selectedCoord.Value.ToOffset();
             if (PlanetDimensions.IsOffsetInBounds(sCol, sRow))
             {
-                Vector3 selPos = GetTileTopPosition(selectedCoord.Value);
-                HexMeshBuilder.AddHexHighlightRing(
-                    selectionSurface,
-                    selPos,
-                    PlanetHexRadius * 0.96f,
-                    PlanetHexRadius * 0.89f,
-                    selPos.Y + 0.030f,
-                    new Color(0.68f, 0.98f, 1.00f, 0.72f));
+                foreach (HexCoord visualSel in EnumerateWrappedPlanetCoords(selectedCoord.Value))
+                {
+                    Vector3 selPos = GetActiveTileTopPosition(visualSel);
+                    HexMeshBuilder.AddHexHighlightRing(
+                        selectionSurface,
+                        selPos,
+                        PlanetHexRadius * 0.96f,
+                        PlanetHexRadius * 0.89f,
+                        selPos.Y + 0.030f,
+                        new Color(0.68f, 0.98f, 1.00f, 0.72f));
+                }
             }
         }
 
@@ -670,30 +933,67 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     {
         var layer = new Node3D { Name = "StarSystemLayer" };
 
+        using var starfieldSurface = new SurfaceTool();
+        starfieldSurface.Begin(Mesh.PrimitiveType.Triangles);
+
         using var lineSurface = new SurfaceTool();
         lineSurface.Begin(Mesh.PrimitiveType.Lines);
 
-        using var fogSurface = new SurfaceTool();
-        fogSurface.Begin(Mesh.PrimitiveType.Triangles);
+        using var nebulaSolidSurface = new SurfaceTool();
+        nebulaSolidSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        using var nebulaMistSurface = new SurfaceTool();
+        nebulaMistSurface.Begin(Mesh.PrimitiveType.Triangles);
 
         using var ringSurface = new SurfaceTool();
         ringSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        Color nebulaBase = Color.FromHtml("#3A2270") with { A = 0.78f };
-        Color nebulaPuff = Color.FromHtml("#5E35A8") with { A = 0.72f };
+        var models3D = new Node3D { Name = "StarSystem3DModels" };
+        var badges2D = new Node3D { Name = "StarSystem2DBadges" };
 
-        for (int row = 0; row < StarSystemDimensions.Height; row++)
+        Vector3 minCorner = HexGridLayout.GetHexCenter(-SpaceNebulaApronMargin, -SpaceNebulaApronMargin, SpaceHexRadius);
+        Vector3 maxCorner = HexGridLayout.GetHexCenter(StarSystemDimensions.Width + SpaceNebulaApronMargin, StarSystemDimensions.Height + SpaceNebulaApronMargin, SpaceHexRadius);
+        HexMeshBuilder.AddStarfield(starfieldSurface, minCorner, maxCorner, y: -0.22f, starCount: 620, seed: unchecked((int)ActiveSeed.Value) ^ 0x53544152);
+
+        Color deepNebula = Color.FromHtml("#1B0F38");
+        Color midNebula = Color.FromHtml("#3A2270");
+        Color highNebula = Color.FromHtml("#6538B8");
+        Span<bool> edgeTouchesRevealed = stackalloc bool[6];
+
+        for (int row = -SpaceNebulaApronMargin; row < StarSystemDimensions.Height + SpaceNebulaApronMargin; row++)
         {
-            for (int col = 0; col < StarSystemDimensions.Width; col++)
+            for (int col = -SpaceNebulaApronMargin; col < StarSystemDimensions.Width + SpaceNebulaApronMargin; col++)
             {
                 HexCoord coord = HexCoord.FromOffset(col, row);
                 Vector3 center = HexGridLayout.GetHexCenter(coord, SpaceHexRadius);
-                HexMeshBuilder.AddHexOutline(lineSurface, center, SpaceHexRadius * 0.995f, 0.0f, new Color(0.36f, 0.34f, 0.62f, 0.32f));
+                bool inBounds = StarSystemDimensions.IsOffsetInBounds(col, row);
 
-                if (StarSystemMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
+                if (inBounds)
                 {
+                    HexMeshBuilder.AddHexOutline(lineSurface, center, SpaceHexRadius * 0.995f, 0.02f, new Color(0.36f, 0.34f, 0.62f, 0.32f));
+                }
+
+                if (!inBounds || StarSystemMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
+                {
+                    for (int d = 0; d < 6; d++)
+                    {
+                        HexCoord n = coord.Neighbor((HexDirection)d);
+                        (int nCol, int nRow) = n.ToOffset();
+                        edgeTouchesRevealed[d] = StarSystemDimensions.IsOffsetInBounds(nCol, nRow) &&
+                                                 StarSystemMap.Fog.GetVisibility(nCol, nRow) != VisibilityState.Unexplored;
+                    }
+
                     int seed = (col * 31) ^ (row * 73) ^ unchecked((int)ActiveSeed.Value);
-                    HexMeshBuilder.AddCosmicNebulaFogTile(fogSurface, center, SpaceHexRadius, 0.14f, seed, nebulaBase, nebulaPuff);
+                    HexMeshBuilder.AddSeamlessCosmicNebulaTile(
+                        nebulaSolidSurface,
+                        nebulaMistSurface,
+                        center,
+                        SpaceHexRadius,
+                        edgeTouchesRevealed,
+                        seed,
+                        deepNebula,
+                        midNebula,
+                        highNebula);
                     continue;
                 }
 
@@ -720,7 +1020,18 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                                 scale: 0.44f);
                             if (probeModel is not null)
                             {
-                                layer.AddChild(probeModel);
+                                models3D.AddChild(probeModel);
+                            }
+
+                            Sprite3D? probeBadge = _badges2D.CreateMedallionSprite(
+                                SymbolicBadgeKind.SpaceProbe,
+                                "EarthOrbitalProbe2D",
+                                earthPos + new Vector3(0.68f, 0.34f, -0.44f),
+                                pixelSize: 0.0048f,
+                                renderPriority: 8);
+                            if (probeBadge is not null)
+                            {
+                                badges2D.AddChild(probeBadge);
                             }
 
                             break;
@@ -748,7 +1059,18 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                                 scale: 0.36f);
                             if (orbitalPort is not null)
                             {
-                                layer.AddChild(orbitalPort);
+                                models3D.AddChild(orbitalPort);
+                            }
+
+                            Sprite3D? portBadge = _badges2D.CreateMedallionSprite(
+                                SymbolicBadgeKind.Spaceport,
+                                string.Create(CultureInfo.InvariantCulture, $"OrbitalSpaceport2D_{col}_{row}"),
+                                planetPos + new Vector3(0.62f, 0.32f, 0.34f),
+                                pixelSize: 0.0048f,
+                                renderPriority: 8);
+                            if (portBadge is not null)
+                            {
+                                badges2D.AddChild(portBadge);
                             }
 
                             break;
@@ -764,7 +1086,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                                 scale: 0.65f);
                             if (gateModel is not null)
                             {
-                                layer.AddChild(gateModel);
+                                models3D.AddChild(gateModel);
                             }
                             else
                             {
@@ -778,11 +1100,24 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                                     PassageBeaconColor);
                             }
 
+                            Sprite3D? gateBadge = _badges2D.CreateMedallionSprite(
+                                SymbolicBadgeKind.JumpGate,
+                                string.Create(CultureInfo.InvariantCulture, $"StarJumpGate2D_{col}_{row}"),
+                                new Vector3(gatePos.X, 0.34f, gatePos.Z),
+                                pixelSize: 0.0062f,
+                                renderPriority: 8);
+                            if (gateBadge is not null)
+                            {
+                                badges2D.AddChild(gateBadge);
+                            }
+
                             break;
                         }
                 }
             }
         }
+
+        layer.AddChild(CreateMeshNode("StarSystemStarfield", starfieldSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true)));
 
         _starSystemGridLines = CreateMeshNode(
             "StarSystemGrid",
@@ -790,8 +1125,17 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
         layer.AddChild(_starSystemGridLines);
 
+        _starSystem3DModels = models3D;
+        layer.AddChild(_starSystem3DModels);
+
+        _starSystem2DBadges = badges2D;
+        layer.AddChild(_starSystem2DBadges);
+
         layer.AddChild(CreateMeshNode("StarSystemMarkers", ringSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true)));
-        layer.AddChild(CreateMeshNode("StarSystemFog", fogSurface.Commit(), CreateFogMaterial()));
+        layer.AddChild(CreateMeshNode("StarSystemNebulaSolid", nebulaSolidSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true)));
+        layer.AddChild(CreateMeshNode("StarSystemNebulaMist", nebulaMistSurface.Commit(), CreateFogMaterial()));
+
+        ApplyPresentationVisibility();
 
         return layer;
     }
@@ -800,30 +1144,67 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     {
         var layer = new Node3D { Name = "GalaxyLayer" };
 
+        using var starfieldSurface = new SurfaceTool();
+        starfieldSurface.Begin(Mesh.PrimitiveType.Triangles);
+
         using var lineSurface = new SurfaceTool();
         lineSurface.Begin(Mesh.PrimitiveType.Lines);
 
-        using var fogSurface = new SurfaceTool();
-        fogSurface.Begin(Mesh.PrimitiveType.Triangles);
+        using var nebulaSolidSurface = new SurfaceTool();
+        nebulaSolidSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        using var nebulaMistSurface = new SurfaceTool();
+        nebulaMistSurface.Begin(Mesh.PrimitiveType.Triangles);
 
         using var markerSurface = new SurfaceTool();
         markerSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        Color deepNebulaBase = Color.FromHtml("#2B1858") with { A = 0.84f };
-        Color deepNebulaPuff = Color.FromHtml("#4C2890") with { A = 0.76f };
+        var models3D = new Node3D { Name = "Galaxy3DModels" };
+        var badges2D = new Node3D { Name = "Galaxy2DBadges" };
 
-        for (int row = 0; row < GalaxyDimensions.Height; row++)
+        Vector3 minCorner = HexGridLayout.GetHexCenter(-SpaceNebulaApronMargin, -SpaceNebulaApronMargin, SpaceHexRadius);
+        Vector3 maxCorner = HexGridLayout.GetHexCenter(GalaxyDimensions.Width + SpaceNebulaApronMargin, GalaxyDimensions.Height + SpaceNebulaApronMargin, SpaceHexRadius);
+        HexMeshBuilder.AddStarfield(starfieldSurface, minCorner, maxCorner, y: -0.22f, starCount: 680, seed: unchecked((int)(ActiveSeed.Value >> 16)) ^ 0x47414C58);
+
+        Color deepNebula = Color.FromHtml("#150A2B");
+        Color midNebula = Color.FromHtml("#2E185C");
+        Color highNebula = Color.FromHtml("#542C9C");
+        Span<bool> edgeTouchesRevealed = stackalloc bool[6];
+
+        for (int row = -SpaceNebulaApronMargin; row < GalaxyDimensions.Height + SpaceNebulaApronMargin; row++)
         {
-            for (int col = 0; col < GalaxyDimensions.Width; col++)
+            for (int col = -SpaceNebulaApronMargin; col < GalaxyDimensions.Width + SpaceNebulaApronMargin; col++)
             {
                 HexCoord coord = HexCoord.FromOffset(col, row);
                 Vector3 center = HexGridLayout.GetHexCenter(coord, SpaceHexRadius);
-                HexMeshBuilder.AddHexOutline(lineSurface, center, SpaceHexRadius * 0.995f, 0.0f, new Color(0.36f, 0.28f, 0.60f, 0.34f));
+                bool inBounds = GalaxyDimensions.IsOffsetInBounds(col, row);
 
-                if (GalaxyMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
+                if (inBounds)
                 {
+                    HexMeshBuilder.AddHexOutline(lineSurface, center, SpaceHexRadius * 0.995f, 0.02f, new Color(0.36f, 0.28f, 0.60f, 0.34f));
+                }
+
+                if (!inBounds || GalaxyMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
+                {
+                    for (int d = 0; d < 6; d++)
+                    {
+                        HexCoord n = coord.Neighbor((HexDirection)d);
+                        (int nCol, int nRow) = n.ToOffset();
+                        edgeTouchesRevealed[d] = GalaxyDimensions.IsOffsetInBounds(nCol, nRow) &&
+                                                 GalaxyMap.Fog.GetVisibility(nCol, nRow) != VisibilityState.Unexplored;
+                    }
+
                     int seed = (col * 47) ^ (row * 97) ^ unchecked((int)(ActiveSeed.Value >> 16));
-                    HexMeshBuilder.AddCosmicNebulaFogTile(fogSurface, center, SpaceHexRadius, 0.14f, seed, deepNebulaBase, deepNebulaPuff);
+                    HexMeshBuilder.AddSeamlessCosmicNebulaTile(
+                        nebulaSolidSurface,
+                        nebulaMistSurface,
+                        center,
+                        SpaceHexRadius,
+                        edgeTouchesRevealed,
+                        seed,
+                        deepNebula,
+                        midNebula,
+                        highNebula);
                     continue;
                 }
 
@@ -842,11 +1223,24 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                         scale: 0.48f);
                     if (colonyShip is not null)
                     {
-                        layer.AddChild(colonyShip);
+                        models3D.AddChild(colonyShip);
+                    }
+
+                    Sprite3D? shipBadge = _badges2D.CreateMedallionSprite(
+                        SymbolicBadgeKind.ColonyShip,
+                        "HomeColonyShip2D",
+                        homePos + new Vector3(0.76f, 0.32f, 0.42f),
+                        pixelSize: 0.0052f,
+                        renderPriority: 8);
+                    if (shipBadge is not null)
+                    {
+                        badges2D.AddChild(shipBadge);
                     }
                 }
             }
         }
+
+        layer.AddChild(CreateMeshNode("GalaxyStarfield", starfieldSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true)));
 
         _galaxyGridLines = CreateMeshNode(
             "GalaxyGrid",
@@ -854,28 +1248,37 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
         layer.AddChild(_galaxyGridLines);
 
+        _galaxy3DModels = models3D;
+        layer.AddChild(_galaxy3DModels);
+
+        _galaxy2DBadges = badges2D;
+        layer.AddChild(_galaxy2DBadges);
+
         layer.AddChild(CreateMeshNode("GalaxyMarkers", markerSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true)));
-        layer.AddChild(CreateMeshNode("GalaxyFog", fogSurface.Commit(), CreateFogMaterial()));
+        layer.AddChild(CreateMeshNode("GalaxyNebulaSolid", nebulaSolidSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true)));
+        layer.AddChild(CreateMeshNode("GalaxyNebulaMist", nebulaMistSurface.Commit(), CreateFogMaterial()));
+
+        ApplyPresentationVisibility();
 
         return layer;
     }
 
     public void SetGridVisible(bool visible)
     {
-        if (_planetGridLines is not null)
+        _isGridVisible = visible;
+        ApplyPresentationVisibility();
+    }
+
+    public void SetSymbolic2DMode(bool isSymbolic2D, HexCoord? selectedCoord, bool isSettlerSelected)
+    {
+        if (_isSymbolic2DMode == isSymbolic2D)
         {
-            _planetGridLines.Visible = visible;
+            return;
         }
 
-        if (_starSystemGridLines is not null)
-        {
-            _starSystemGridLines.Visible = visible;
-        }
-
-        if (_galaxyGridLines is not null)
-        {
-            _galaxyGridLines.Visible = visible;
-        }
+        _isSymbolic2DMode = isSymbolic2D;
+        ApplyPresentationVisibility();
+        RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected);
     }
 
     public bool TryPickPlanetHex(Camera3D camera, Vector2 mousePosition, out HexCoord pickedCoord)
@@ -900,33 +1303,43 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         Vector3 hitZero = rayOrigin + (rayDir * tZero);
         HexCoord baseCandidate = HexGridLayout.WorldToHex(hitZero, PlanetHexRadius);
 
-        // Intersect the actual rendered plateau, bevel, and skirt triangles and choose the nearest hit.
+        // Intersect revealed terrain surfaces and (when 3D) the Unexplored cloud plane at y = 1.26.
         HexCoord bestCoord = baseCandidate;
         float bestRayT = float.MaxValue;
         bool matchedTile = false;
 
-        Span<HexCoord> candidates =
-        [
-            baseCandidate,
-            baseCandidate.Neighbor(HexDirection.NorthEast),
-            baseCandidate.Neighbor(HexDirection.East),
-            baseCandidate.Neighbor(HexDirection.SouthEast),
-            baseCandidate.Neighbor(HexDirection.SouthWest),
-            baseCandidate.Neighbor(HexDirection.West),
-            baseCandidate.Neighbor(HexDirection.NorthWest),
-        ];
+        var candidateSet = new List<HexCoord>(14);
+        AddCandidateNeighborhood(candidateSet, baseCandidate);
 
-        const float innerScale = 0.88f;
-        foreach (HexCoord candidate in candidates)
+        float cloudPlaneY = _isSymbolic2DMode ? 0.85f : 1.26f;
+        float tCloud = (cloudPlaneY - rayOrigin.Y) / rayDir.Y;
+        if (tCloud >= 0.0f)
         {
-            (int cCol, int cRow) = candidate.ToOffset();
-            if (!PlanetDimensions.IsOffsetInBounds(cCol, cRow))
+            Vector3 hitCloud = rayOrigin + (rayDir * tCloud);
+            HexCoord cloudCandidate = HexGridLayout.WorldToHex(hitCloud, PlanetHexRadius);
+            AddCandidateNeighborhood(candidateSet, cloudCandidate);
+        }
+
+        foreach (HexCoord candidate in candidateSet)
+        {
+            if (!TryResolveCanonicalCoord(candidate, out HexCoord canonical, out int cCol, out int cRow, enforceVisualWrapBounds: true))
             {
                 continue;
             }
 
-            (float topY, float bevel, _, _, _) = GetTerrainStyle(Session.GetTerrain(cCol, cRow));
-            float rimY = MathF.Max(0.02f, topY - bevel);
+            VisibilityState vis = Session.Fog.GetVisibility(cCol, cRow);
+            float topY;
+            if (vis == VisibilityState.Unexplored)
+            {
+                topY = cloudPlaneY;
+            }
+            else
+            {
+                topY = _isSymbolic2DMode
+                    ? 0.04f
+                    : GetTerrainStyle(Session.GetTerrain(cCol, cRow)).Height;
+            }
+
             Vector3 center = HexGridLayout.GetHexCenter(candidate, PlanetHexRadius);
             var innerCenter = new Vector3(center.X, topY, center.Z);
 
@@ -934,23 +1347,17 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             {
                 Vector3 outer0 = HexGridLayout.GetCornerOffset(i, PlanetHexRadius);
                 Vector3 outer1 = HexGridLayout.GetCornerOffset((i + 1) % 6, PlanetHexRadius);
-                Vector3 inner0 = outer0 * innerScale;
-                Vector3 inner1 = outer1 * innerScale;
 
-                var i0 = new Vector3(center.X + inner0.X, topY, center.Z + inner0.Z);
-                var i1 = new Vector3(center.X + inner1.X, topY, center.Z + inner1.Z);
-                var o0 = new Vector3(center.X + outer0.X, rimY, center.Z + outer0.Z);
-                var o1 = new Vector3(center.X + outer1.X, rimY, center.Z + outer1.Z);
-                var b0 = new Vector3(center.X + outer0.X, 0.0f, center.Z + outer0.Z);
-                var b1 = new Vector3(center.X + outer1.X, 0.0f, center.Z + outer1.Z);
+                var o0 = new Vector3(center.X + outer0.X, topY, center.Z + outer0.Z);
+                var o1 = new Vector3(center.X + outer1.X, topY, center.Z + outer1.Z);
 
-                UpdateNearestHit(rayOrigin, rayDir, innerCenter, i0, i1, candidate, ref bestRayT, ref bestCoord, ref matchedTile);
-                UpdateNearestHit(rayOrigin, rayDir, i1, i0, o0, candidate, ref bestRayT, ref bestCoord, ref matchedTile);
-                UpdateNearestHit(rayOrigin, rayDir, i1, o0, o1, candidate, ref bestRayT, ref bestCoord, ref matchedTile);
-                if (rimY > 0.005f)
+                UpdateNearestHit(rayOrigin, rayDir, innerCenter, o0, o1, canonical, ref bestRayT, ref bestCoord, ref matchedTile);
+                if (!_isSymbolic2DMode && vis != VisibilityState.Unexplored && topY > 0.02f)
                 {
-                    UpdateNearestHit(rayOrigin, rayDir, o1, o0, b0, candidate, ref bestRayT, ref bestCoord, ref matchedTile);
-                    UpdateNearestHit(rayOrigin, rayDir, o1, b0, b1, candidate, ref bestRayT, ref bestCoord, ref matchedTile);
+                    var b0 = new Vector3(center.X + outer0.X, 0.0f, center.Z + outer0.Z);
+                    var b1 = new Vector3(center.X + outer1.X, 0.0f, center.Z + outer1.Z);
+                    UpdateNearestHit(rayOrigin, rayDir, o1, o0, b0, canonical, ref bestRayT, ref bestCoord, ref matchedTile);
+                    UpdateNearestHit(rayOrigin, rayDir, o1, b0, b1, canonical, ref bestRayT, ref bestCoord, ref matchedTile);
                 }
             }
         }
@@ -1005,14 +1412,14 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     {
         if (Session.Settler.IsAlive)
         {
-            return HexGridLayout.GetHexCenter(Session.Settler.Position, PlanetHexRadius);
+            return GetTileTopPosition3D(Session.Settler.Position);
         }
 
         foreach (int tileIndex in Session.Settlements.Keys)
         {
             int col = tileIndex % PlanetDimensions.Width;
             int row = tileIndex / PlanetDimensions.Width;
-            return HexGridLayout.GetHexCenter(col, row, PlanetHexRadius);
+            return GetTileTopPosition3D(HexCoord.FromOffset(col, row));
         }
 
         return GetWorldCenter();
@@ -1498,11 +1905,92 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         ];
     }
 
-    private Vector3 GetTileTopPosition(HexCoord coord)
+    private Vector3 GetTileTopPosition(HexCoord coord) =>
+        GetActiveTileTopPosition(coord);
+
+    private Vector3 GetTileTopPosition3D(HexCoord coord)
     {
-        (int col, int row) = coord.ToOffset();
+        if (!TryResolveCanonicalCoord(coord, out _, out int col, out int row))
+        {
+            return HexGridLayout.GetHexCenter(coord, PlanetHexRadius, 0.24f);
+        }
+
         float height = GetTerrainStyle(Session.GetTerrain(col, row)).Height;
         return HexGridLayout.GetHexCenter(coord, PlanetHexRadius, height);
+    }
+
+    private static void AddCandidateNeighborhood(List<HexCoord> target, HexCoord center)
+    {
+        if (!target.Contains(center))
+        {
+            target.Add(center);
+        }
+
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            HexCoord n = center.Neighbor(dir);
+            if (!target.Contains(n))
+            {
+                target.Add(n);
+            }
+        }
+    }
+
+    private bool TryResolveCanonicalCoord(
+        HexCoord coord,
+        out HexCoord canonical,
+        out int col,
+        out int row,
+        bool enforceVisualWrapBounds = false)
+    {
+        (int rawCol, int rawRow) = coord.ToOffset();
+        if (!PlanetDimensions.IsRowInBounds(rawRow))
+        {
+            canonical = default;
+            col = 0;
+            row = 0;
+            return false;
+        }
+
+        if (PlanetDimensions.WrapsEastWest)
+        {
+            if (enforceVisualWrapBounds &&
+                (rawCol < -PlanetWrapMarginCols || rawCol >= PlanetDimensions.Width + PlanetWrapMarginCols))
+            {
+                canonical = default;
+                col = 0;
+                row = 0;
+                return false;
+            }
+
+            col = PlanetDimensions.WrapOffsetColumn(rawCol);
+            row = rawRow;
+            canonical = HexCoord.FromOffset(col, row);
+            return true;
+        }
+
+        if (!PlanetDimensions.IsOffsetInBounds(rawCol, rawRow))
+        {
+            canonical = default;
+            col = 0;
+            row = 0;
+            return false;
+        }
+
+        col = rawCol;
+        row = rawRow;
+        canonical = coord;
+        return true;
+    }
+
+    private Vector3 GetActiveTileTopPosition(HexCoord coord)
+    {
+        if (_isSymbolic2DMode)
+        {
+            return HexGridLayout.GetHexCenter(coord, PlanetHexRadius, 0.04f);
+        }
+
+        return GetTileTopPosition3D(coord);
     }
 
     private void AddCoastShorelineRims(SurfaceTool surface, HexCoord coord, Vector3 center, float coastHeight)
@@ -1574,6 +2062,164 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     public void Dispose()
     {
         _models.Dispose();
+        _badges2D.Dispose();
+    }
+
+    private void ApplyPresentationVisibility()
+    {
+        bool is3D = !_isSymbolic2DMode;
+        bool is2D = _isSymbolic2DMode;
+
+        if (_planetTerrain3DMesh is not null) _planetTerrain3DMesh.Visible = is3D;
+        if (_planetPropModels is not null) _planetPropModels.Visible = is3D;
+        if (_planetBorder3DMesh is not null) _planetBorder3DMesh.Visible = is3D;
+        if (_planetCrossingBeaconsMesh is not null) _planetCrossingBeaconsMesh.Visible = is3D;
+        if (_planetFog3DCloudsMesh is not null) _planetFog3DCloudsMesh.Visible = is3D;
+        if (_planetFog3DMistMesh is not null) _planetFog3DMistMesh.Visible = is3D;
+        if (_planetEntitiesMesh is not null) _planetEntitiesMesh.Visible = is3D;
+        if (_planetDynamicModels is not null) _planetDynamicModels.Visible = is3D;
+        if (_planetGrid3DLines is not null) _planetGrid3DLines.Visible = is3D && _isGridVisible;
+
+        if (_planetTerrain2DMesh is not null) _planetTerrain2DMesh.Visible = is2D;
+        if (_planet2DTerrainDecals is not null) _planet2DTerrainDecals.Visible = is2D;
+        if (_planetBorder2DMesh is not null) _planetBorder2DMesh.Visible = is2D;
+        if (_planetFog2DCloudsMesh is not null) _planetFog2DCloudsMesh.Visible = is2D;
+        if (_planetFog2DMistMesh is not null) _planetFog2DMistMesh.Visible = is2D;
+        if (_planet2DDynamicBadges is not null) _planet2DDynamicBadges.Visible = is2D;
+        if (_planetGrid2DLines is not null) _planetGrid2DLines.Visible = is2D && _isGridVisible;
+
+        if (_starSystemGridLines is not null) _starSystemGridLines.Visible = _isGridVisible;
+        if (_starSystem3DModels is not null) _starSystem3DModels.Visible = is3D;
+        if (_starSystem2DBadges is not null) _starSystem2DBadges.Visible = is2D;
+
+        if (_galaxyGridLines is not null) _galaxyGridLines.Visible = _isGridVisible;
+        if (_galaxy3DModels is not null) _galaxy3DModels.Visible = is3D;
+        if (_galaxy2DBadges is not null) _galaxy2DBadges.Visible = is2D;
+    }
+
+    private IEnumerable<HexCoord> EnumerateWrappedPlanetCoords(HexCoord canonicalCoord)
+    {
+        yield return canonicalCoord;
+
+        if (!PlanetDimensions.WrapsEastWest)
+        {
+            yield break;
+        }
+
+        (int col, int row) = canonicalCoord.ToOffset();
+        if (col < PlanetWrapMarginCols)
+        {
+            yield return HexCoord.FromOffset(col + PlanetDimensions.Width, row);
+        }
+
+        if (col >= PlanetDimensions.Width - PlanetWrapMarginCols)
+        {
+            yield return HexCoord.FromOffset(col - PlanetDimensions.Width, row);
+        }
+    }
+
+    private void AddPlanet2DBadge(
+        SymbolicBadgeKind kind,
+        string name,
+        Vector3 position,
+        float pixelSize,
+        int renderPriority)
+    {
+        if (_planet2DDynamicBadges is null)
+        {
+            return;
+        }
+
+        Sprite3D? sprite = _badges2D.CreateMedallionSprite(kind, name, position, pixelSize, renderPriority);
+        if (sprite is not null)
+        {
+            _planet2DDynamicBadges.AddChild(sprite);
+        }
+    }
+
+    private void TryAdd2DTerrainDecal(Node3D decalsRoot, SymbolicBadgeKind kind, string name, Vector3 center)
+    {
+        Sprite3D? decal = _badges2D.CreateFlatTerrainDecal(
+            kind,
+            name,
+            new Vector3(center.X, 0.052f, center.Z),
+            pixelSize: kind == SymbolicBadgeKind.TerrainHills ? 0.0080f : 0.0086f,
+            renderPriority: 1);
+        if (decal is not null)
+        {
+            decalsRoot.AddChild(decal);
+        }
+    }
+
+    private static void Add2DCivilizationBorderLine(SurfaceTool borderSurface, Vector3 center, HexEdgeMask connections)
+    {
+        const float glowY = 0.068f;
+        const float coreY = 0.072f;
+        var hubGlow = new Vector3(center.X, glowY, center.Z);
+        var hubCore = new Vector3(center.X, coreY, center.Z);
+
+        HexMeshBuilder.AddFlatRing(borderSurface, hubGlow, 0.0f, 0.125f, glowY, 16, CivilizationBorder2DGlowColor);
+        HexMeshBuilder.AddFlatRing(borderSurface, hubCore, 0.0f, 0.070f, coreY, 16, CivilizationBorder2DCoreColor);
+
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (!connections.HasEdge(dir))
+            {
+                continue;
+            }
+
+            Vector3 edgeMid = center + HexGridLayout.GetEdgeMidpointOffset(dir, PlanetHexRadius);
+            var endGlow = new Vector3(edgeMid.X, glowY, edgeMid.Z);
+            var endCore = new Vector3(edgeMid.X, coreY, edgeMid.Z);
+            HexMeshBuilder.AddRibbonSegment(borderSurface, hubGlow, endGlow, 0.125f, 0.0f, CivilizationBorder2DGlowColor, CivilizationBorder2DGlowColor);
+            HexMeshBuilder.AddRibbonSegment(borderSurface, hubCore, endCore, 0.066f, 0.0f, CivilizationBorder2DCoreColor, CivilizationBorder2DCoreColor);
+        }
+    }
+
+    private static void Add2DCivilizationBorderCrossingStubs(SurfaceTool borderSurface, Vector3 center, HexEdgeMask connections)
+    {
+        const float glowY = 0.068f;
+        const float coreY = 0.072f;
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (!connections.HasEdge(dir))
+            {
+                continue;
+            }
+
+            Vector3 edgeMid = center + HexGridLayout.GetEdgeMidpointOffset(dir, PlanetHexRadius);
+            Vector3 stubStart = center.Lerp(edgeMid, 0.58f);
+            HexMeshBuilder.AddRibbonSegment(
+                borderSurface,
+                new Vector3(stubStart.X, glowY, stubStart.Z),
+                new Vector3(edgeMid.X, glowY, edgeMid.Z),
+                0.125f,
+                0.0f,
+                CivilizationBorder2DGlowColor,
+                CivilizationBorder2DGlowColor);
+            HexMeshBuilder.AddRibbonSegment(
+                borderSurface,
+                new Vector3(stubStart.X, coreY, stubStart.Z),
+                new Vector3(edgeMid.X, coreY, edgeMid.Z),
+                0.066f,
+                0.0f,
+                CivilizationBorder2DCoreColor,
+                CivilizationBorder2DCoreColor);
+        }
+    }
+
+    private static void ClearNodeChildren(Node3D? parent)
+    {
+        if (parent is null)
+        {
+            return;
+        }
+
+        foreach (Node child in parent.GetChildren())
+        {
+            parent.RemoveChild(child);
+            child.QueueFree();
+        }
     }
 
     private bool TryAddDynamicModel(
@@ -1718,7 +2364,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         HexCoord coord,
         Vector3 center,
         float elevation,
-        HexEdgeMask connections)
+        HexEdgeMask connections,
+        int visualCol)
     {
         float y = elevation + 0.025f;
         foreach (HexDirection dir in HexDirectionExtensions.All)
@@ -1744,7 +2391,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
         Node3D? crossingModel = _models.Instantiate(
             CivitasModelKind.BorderCrossing,
-            string.Create(CultureInfo.InvariantCulture, $"BorderCrossing_{coord.Q}_{coord.R}"),
+            string.Create(CultureInfo.InvariantCulture, $"BorderCrossing_{visualCol}_{coord.R}"),
             new Vector3(center.X, elevation, center.Z));
         if (crossingModel is not null)
         {
@@ -1815,6 +2462,11 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         var roadTop = new Color(0.86f, 0.76f, 0.56f);
         var roadSide = new Color(0.64f, 0.54f, 0.37f);
 
+        Span<int> wrapShifts = PlanetDimensions.WrapsEastWest
+            ? [-PlanetDimensions.Width, 0, PlanetDimensions.Width]
+            : [0];
+
+        int halfWidth = PlanetDimensions.Width / 2;
         for (int i = 0; i < roadTiles.Count - 1; i++)
         {
             (int c0, int r0) = roadTiles[i].ToOffset();
@@ -1823,10 +2475,34 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             float h0 = GetTerrainStyle(Session.GetTerrain(c0, r0)).Height + 0.016f;
             float h1 = GetTerrainStyle(Session.GetTerrain(c1, r1)).Height + 0.016f;
 
-            Vector3 p0 = HexGridLayout.GetHexCenter(c0, r0, PlanetHexRadius, h0);
-            Vector3 p1 = HexGridLayout.GetHexCenter(c1, r1, PlanetHexRadius, h1);
+            // Unwrap neighbor column step across the E-W cylindrical seam if needed.
+            int unwrappedC1 = c1;
+            if (PlanetDimensions.WrapsEastWest)
+            {
+                if (unwrappedC1 - c0 > halfWidth)
+                {
+                    unwrappedC1 -= PlanetDimensions.Width;
+                }
+                else if (c0 - unwrappedC1 > halfWidth)
+                {
+                    unwrappedC1 += PlanetDimensions.Width;
+                }
+            }
 
-            HexMeshBuilder.AddRibbonSegment(surface, p0, p1, 0.095f, 0.016f, roadTop, roadSide);
+            foreach (int shift in wrapShifts)
+            {
+                int vc0 = c0 + shift;
+                int vc1 = unwrappedC1 + shift;
+                if ((vc0 < -PlanetWrapMarginCols && vc1 < -PlanetWrapMarginCols) ||
+                    (vc0 >= PlanetDimensions.Width + PlanetWrapMarginCols && vc1 >= PlanetDimensions.Width + PlanetWrapMarginCols))
+                {
+                    continue;
+                }
+
+                Vector3 p0 = HexGridLayout.GetHexCenter(vc0, r0, PlanetHexRadius, h0);
+                Vector3 p1 = HexGridLayout.GetHexCenter(vc1, r1, PlanetHexRadius, h1);
+                HexMeshBuilder.AddRibbonSegment(surface, p0, p1, 0.095f, 0.016f, roadTop, roadSide);
+            }
         }
     }
 
@@ -1929,6 +2605,38 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 RadialSegments = 24,
             },
             MaterialOverride = material,
+        };
+    }
+
+    private static Color GetTerrain2DColor(TerrainKind kind) =>
+        kind switch
+        {
+            TerrainKind.Ocean => Color.FromHtml("#2E6D91"),
+            TerrainKind.Coast => Color.FromHtml("#28B8C4"),
+            TerrainKind.Forest => Color.FromHtml("#5E9468"),
+            TerrainKind.Hills => Color.FromHtml("#98996B"),
+            TerrainKind.Mountain => Color.FromHtml("#A6987E"),
+            _ => Color.FromHtml("#6EA879"),
+        };
+
+    private static StandardMaterial3D CreateSolidCloudMaterial()
+    {
+        return new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
+            Roughness = 0.94f,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel,
+        };
+    }
+
+    private static StandardMaterial3D Create2DCloudMaterial()
+    {
+        return new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         };
     }
 

@@ -37,8 +37,8 @@ public partial class MultiScaleCameraRig : Node3D
     private float _targetYawDegrees;
     private float _currentYawDegrees;
     private float _currentPitchDegrees = IsometricPitchDegrees;
-    private float _targetOrthoSize = 22.0f;
-    private float _currentOrthoSize = 22.0f;
+    private float _targetOrthoSize = 13.0f;
+    private float _currentOrthoSize = 13.0f;
 
     private bool _isMiddleDragging;
     private bool _isRightDragging;
@@ -318,10 +318,10 @@ public partial class MultiScaleCameraRig : Node3D
 
     private static float GetDefaultOrthoSize(MapScale scale) => scale switch
     {
-        MapScale.Planet => 22.0f,
+        MapScale.Planet => 13.0f,
         MapScale.StarSystem => 52.0f,
         MapScale.Galaxy => 112.0f,
-        _ => 22.0f,
+        _ => 13.0f,
     };
 
     private static float NormalizeDegrees(float degrees)
