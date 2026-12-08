@@ -6,104 +6,218 @@ using Godot;
 
 namespace Civitas.Client;
 
+internal readonly record struct HudCallbacks(
+    Action<MapScale> JumpToScale,
+    Action Settle,
+    Action UpgradeCamp,
+    Action RegenerateSeed,
+    Action ToggleGrid,
+    Action ToggleViewMode,
+    Action EndTurn,
+    Action<LedgerTab> OpenOrSwitchLedger,
+    Action CloseLedger);
+
 /// <summary>
-/// Godot-native HUD displaying the compact top-left status bar and the toggleable F1 PC Command Ledger overlay.
+/// Artistic Obsidian-Slate, Warm-Brass, and Cyan runtime HUD and F1-F7 Command Ledger overlay.
 /// </summary>
 public partial class CommandLedgerHud : CanvasLayer
 {
-    private Label _statusLabel = null!;
-    private Label _hintsLabel = null!;
+    private static readonly (LedgerTab Tab, string ShortLabel, string CompactLabel, string FullTitle)[] LedgerTabDefinitions =
+    [
+        (LedgerTab.Overview, "F1 Overview", "F1", "F1 — OVERVIEW LEDGER (WORLD, UNITS, SETTLEMENTS & BORDERS)"),
+        (LedgerTab.Economy, "F2 Economy", "F2", "F2 — ECONOMY LEDGER (ANCIENT RESOURCES, YIELDS & BIOMES)"),
+        (LedgerTab.Sites, "F3 Sites", "F3", "F3 — SITES LEDGER (UNITS, SETTLEMENTS & CELESTIAL NODES)"),
+        (LedgerTab.Borders, "F4 Borders", "F4", "F4 — BORDERS LEDGER (TILE-OWNED FRONTIERS & CROSSINGS)"),
+        (LedgerTab.Diplomacy, "F5 Diplomacy", "F5", "F5 — DIPLOMACY LEDGER (POLITIES, REGIMES & PACTS)"),
+        (LedgerTab.Trees, "F6 Trees", "F6", "F6 — TREES LEDGER (ANCIENT TECH & CIVIC PROGRESSION)"),
+        (LedgerTab.Rankings, "F7 Rankings", "F7", "F7 — DISCIPLINE LEDGER (TERRITORIAL, CIVIC & EXPLORATION)"),
+    ];
+
+    private const float CompactHudWidthThreshold = 1180.0f;
+
+    private HudCallbacks? _callbacks;
+
+    // Top Floating Bar controls
+    private Control _hudRoot = null!;
+    private HFlowContainer _topBarFlow = null!;
+    private Control _topLeftSpacer = null!;
+    private Control _topRightSpacer = null!;
+    private Label _foodNameLabel = null!;
+    private Label _foodValueLabel = null!;
+    private Label _foodRateLabel = null!;
+    private Control _foodBox = null!;
+    private Label _materialsNameLabel = null!;
+    private Label _materialsValueLabel = null!;
+    private Label _materialsRateLabel = null!;
+    private Control _materialsBox = null!;
+    private Label _energyNameLabel = null!;
+    private Label _energyValueLabel = null!;
+    private Label _energyRateLabel = null!;
+    private Control _energyBox = null!;
+    private Label _creditsNameLabel = null!;
+    private Label _creditsValueLabel = null!;
+    private Label _creditsRateLabel = null!;
+    private Control _creditsBox = null!;
+
+    private PanelContainer _eraPanel = null!;
+    private Label _eraLabel = null!;
+    private Label _turnLabel = null!;
+    private Label _seedLabel = null!;
+
+    private readonly Dictionary<MapScale, Button> _scaleButtons = [];
+
+    // Bottom-Left Context Card controls
+    private PanelContainer _contextCardPanel = null!;
+    private Label _contextTitleLabel = null!;
+    private Label _contextCoordLabel = null!;
+    private Label _contextDetailLabel = null!;
+    private HBoxContainer _mpPipsContainer = null!;
+    private readonly List<Panel> _mpPipPanels = [];
+    private Label _mpValueLabel = null!;
+    private Label _settlementSummaryLabel = null!;
+    private Button _settleButton = null!;
+    private Button _upgradeButton = null!;
+    private Button _newSeedButton = null!;
+
+    // Bottom-Right Command Hub controls
+    private HFlowContainer _dockRow = null!;
+    private Button _gridToggleButton = null!;
+    private Button _viewModeToggleButton = null!;
+    private Button _endTurnButton = null!;
+    private readonly Dictionary<LedgerTab, Button> _dockTabButtons = [];
+
+    // Ledger Overlay controls
+    private Control _ledgerOverlayRoot = null!;
     private PanelContainer _ledgerPanel = null!;
+    private Label _ledgerTitleLabel = null!;
+    private Label _ledgerSubtitleLabel = null!;
     private Tree _ledgerTree = null!;
-    private Label _ledgerSubtitle = null!;
+    private readonly Dictionary<LedgerTab, Button> _overlayTabButtons = [];
+
+    // Cached styles for zero-allocation frame updates
+    private StyleBoxFlat _pipFilledStyle = null!;
+    private StyleBoxFlat _pipEmptyStyle = null!;
 
     private List<LedgerEntry> _currentEntries = [];
     private MapScale _currentScale = MapScale.Planet;
+    private LedgerTab _activeLedgerTab = LedgerTab.Overview;
     private int _sortColumn;
     private bool _sortAscending = true;
 
-    public bool IsLedgerOpen => _ledgerPanel is not null && _ledgerPanel.Visible;
+    // Last-rendered state tracking to avoid redundant style reassignments
+    private readonly record struct HudSnapshot(
+        WorldSeed Seed,
+        MapScale Scale,
+        CameraViewMode ViewMode,
+        int TurnNumber,
+        SettlerUnit Settler,
+        int Camps,
+        int Cities,
+        AncientEconomySnapshot Economy,
+        bool GridVisible,
+        bool CanUpgradeCamp,
+        HexCoord? SelectedCoord);
+
+    private bool _hasRenderedSnapshot;
+    private HudSnapshot _lastSnapshot;
+    private bool _isCompactViewport;
+    private MapScale? _renderedScale;
+    private bool? _renderedGridVisible;
+    private CameraViewMode? _renderedViewMode;
+    private int _renderedMaxMp = -1;
+    private int _renderedCurrentMp = -1;
+    private bool? _renderedSettlerAlive;
+    private bool? _renderedCanSettle;
+    private bool? _renderedCanUpgrade;
+
+    public bool IsLedgerOpen => _ledgerOverlayRoot is not null && _ledgerOverlayRoot.Visible;
+
+    internal LedgerTab ActiveLedgerTab => _activeLedgerTab;
+
+    internal void Initialize(HudCallbacks callbacks)
+    {
+        _callbacks = callbacks;
+    }
 
     public override void _Ready()
     {
-        BuildTopLeftHud();
-        BuildLedgerOverlay();
+        _pipFilledStyle = CivitasUiTheme.CreateMovementPipStyle(filled: true);
+        _pipEmptyStyle = CivitasUiTheme.CreateMovementPipStyle(filled: false);
+
+        _hudRoot = new Control
+        {
+            Name = "HudRoot",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _hudRoot.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _hudRoot.Resized += OnHudViewportResized;
+        AddChild(_hudRoot);
+
+        BuildTopFloatingBar(_hudRoot);
+        BuildBottomLeftContextCard(_hudRoot);
+        BuildBottomRightCommandHub(_hudRoot);
+        BuildLedgerOverlay(_hudRoot);
+
+        SyncScaleButtons(MapScale.Planet);
+        SyncCameraToggleButtons(isGridVisible: true, CameraViewMode.Isometric25D);
+        SyncLedgerTabButtons(isOpen: false, _activeLedgerTab);
+        OnHudViewportResized();
     }
 
     internal void UpdateStatus(
         WorldSeed activeSeed,
         MapScale scale,
         CameraViewMode viewMode,
-        float yawDegrees,
-        float orthoSize,
         PlanetTurnSession session,
+        BorderGrid borderGrid,
+        AncientEconomySnapshot economy,
         bool isGridVisible,
+        bool canUpgradeCamp,
         HexCoord? selectedCoord)
     {
-        if (_statusLabel is null)
+        if (_turnLabel is null)
         {
             return;
         }
 
-        string scaleLabel = scale switch
+        var current = new HudSnapshot(
+            activeSeed,
+            scale,
+            viewMode,
+            session.TurnNumber,
+            session.Settler,
+            session.CountSettlements(SettlementStage.PioneerCamp),
+            session.CountSettlements(SettlementStage.City),
+            economy,
+            isGridVisible,
+            canUpgradeCamp,
+            selectedCoord);
+
+        if (_hasRenderedSnapshot && current == _lastSnapshot)
         {
-            MapScale.Planet => "Earth",
-            MapScale.StarSystem => "Star System",
-            MapScale.Galaxy => "Galaxy",
-            _ => scale.ToString(),
-        };
-
-        string cameraLabel = viewMode == CameraViewMode.TopDown2D
-            ? "90° 2D"
-            : "32° 3D";
-
-        string settlerStatus = session.Settler.IsAlive
-            ? string.Create(CultureInfo.InvariantCulture, $"Settler {session.Settler.MovementPoints}/{session.Settler.MaxMovementPoints} MP")
-            : "Settler Consumed";
-
-        int camps = session.CountSettlements(SettlementStage.PioneerCamp);
-        int cities = session.CountSettlements(SettlementStage.City);
-        string gridState = isGridVisible ? "ON" : "OFF";
-
-        string selectedInfo = string.Empty;
-        if (selectedCoord.HasValue)
-        {
-            (int sCol, int sRow) = selectedCoord.Value.ToOffset();
-            if (session.Dimensions.IsOffsetInBounds(sCol, sRow))
-            {
-                if (session.Fog.GetVisibility(sCol, sRow) == VisibilityState.Unexplored)
-                {
-                    selectedInfo = string.Create(CultureInfo.InvariantCulture, $"  |  Hex ({sCol},{sRow}) Unexplored");
-                }
-                else
-                {
-                    TerrainKind terrain = session.GetTerrain(sCol, sRow);
-                    SettlementStage stage = session.GetSettlementStage(selectedCoord.Value);
-                    string stageSuffix = stage == SettlementStage.None ? string.Empty : $" [{stage}]";
-                    selectedInfo = string.Create(CultureInfo.InvariantCulture, $"  |  Hex ({sCol},{sRow}) {terrain}{stageSuffix}");
-                }
-            }
+            return;
         }
 
-        int yawRounded = Mathf.RoundToInt(yawDegrees) % 360;
-        _statusLabel.Text = string.Create(
-            CultureInfo.InvariantCulture,
-            $"CIVITAS  |  Seed {activeSeed}  |  Turn {session.TurnNumber}  |  {settlerStatus}  |  Camps: {camps}  Cities: {cities}  |  Grid: {gridState}  |  {scaleLabel} ({cameraLabel}, {yawRounded}°, {orthoSize:0.0}x){selectedInfo}");
+        _hasRenderedSnapshot = true;
+        _lastSnapshot = current;
+
+        UpdateTopBar(activeSeed, scale, session.TurnNumber, economy);
+        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord);
+        SyncCameraToggleButtons(isGridVisible, viewMode);
     }
 
-    internal void ToggleLedger(IReadOnlyList<LedgerEntry> entries, MapScale activeScale)
+    internal void OpenOrSwitchLedger(LedgerTab tab, IReadOnlyList<LedgerEntry> entries, MapScale activeScale)
     {
-        if (_ledgerPanel is null)
+        if (_ledgerOverlayRoot is null)
         {
             return;
         }
 
-        _ledgerPanel.Visible = !_ledgerPanel.Visible;
-        if (_ledgerPanel.Visible)
-        {
-            PopulateLedger(entries, activeScale);
-            _ledgerTree.GrabFocus();
-        }
+        _activeLedgerTab = tab;
+        _ledgerOverlayRoot.Visible = true;
+        PopulateLedger(entries, activeScale);
+        SyncLedgerTabButtons(isOpen: true, tab);
+        _ledgerTree.GrabFocus();
     }
 
     internal void RefreshLedgerIfOpen(IReadOnlyList<LedgerEntry> entries, MapScale activeScale)
@@ -116,9 +230,321 @@ public partial class CommandLedgerHud : CanvasLayer
 
     public void CloseLedger()
     {
-        if (_ledgerPanel is not null)
+        if (_ledgerOverlayRoot is not null)
         {
-            _ledgerPanel.Visible = false;
+            _ledgerOverlayRoot.Visible = false;
+        }
+
+        _ledgerTree?.ReleaseFocus();
+        SyncLedgerTabButtons(isOpen: false, _activeLedgerTab);
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (!IsLedgerOpen || @event is not InputEventKey keyEvent || !keyEvent.Pressed || keyEvent.Echo)
+        {
+            return;
+        }
+
+        if (HandleLedgerSortKey(keyEvent.Keycode))
+        {
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    private void OnHudViewportResized()
+    {
+        if (_hudRoot is null)
+        {
+            return;
+        }
+
+        float width = _hudRoot.Size.X;
+        if (width <= 0.0f)
+        {
+            width = GetViewport().GetVisibleRect().Size.X;
+        }
+
+        bool compact = width > 0.0f && width < CompactHudWidthThreshold;
+        _isCompactViewport = compact;
+
+        bool hideSpacers = compact;
+        if (_topLeftSpacer is not null)
+        {
+            _topLeftSpacer.Visible = !hideSpacers;
+        }
+
+        if (_topRightSpacer is not null)
+        {
+            _topRightSpacer.Visible = !hideSpacers;
+        }
+
+        if (_topBarFlow is not null)
+        {
+            _topBarFlow.Alignment = compact ? FlowContainer.AlignmentMode.Center : FlowContainer.AlignmentMode.Begin;
+        }
+
+        if (_foodNameLabel is not null)
+        {
+            _foodNameLabel.Text = compact ? "Fd" : "Food";
+            _materialsNameLabel.Text = compact ? "Mat" : "Materials";
+            _energyNameLabel.Text = compact ? "Eng" : "Energy";
+            _creditsNameLabel.Text = compact ? "Cr" : "Credits";
+            _eraLabel.Text = compact ? "ANCIENT" : "ANCIENT ERA";
+        }
+
+        if (_contextCardPanel is not null)
+        {
+            float cardWidth = compact ? MathF.Max(240.0f, MathF.Min(320.0f, width - 24.0f)) : 340.0f;
+            _contextCardPanel.CustomMinimumSize = new Vector2(cardWidth, 0.0f);
+            _contextCardPanel.OffsetRight = 12.0f + cardWidth;
+
+            // Stack bottom-left card cleanly above bottom-right hub if viewport is narrow
+            float bottomOffset = width > 0.0f && width < 560.0f
+                ? -168.0f
+                : (width > 0.0f && width < 960.0f ? -114.0f : -12.0f);
+            _contextCardPanel.OffsetBottom = bottomOffset;
+        }
+
+        if (_dockRow is not null)
+        {
+            _dockRow.CustomMinimumSize = width > 0.0f && width < 480.0f
+                ? new Vector2(MathF.Max(200.0f, width - 40.0f), 0.0f)
+                : Vector2.Zero;
+        }
+
+        foreach (var (tab, shortLabel, compactLabel, _) in LedgerTabDefinitions)
+        {
+            if (_dockTabButtons.TryGetValue(tab, out Button? dockButton))
+            {
+                dockButton.Text = compact ? compactLabel : shortLabel;
+            }
+        }
+
+        _hasRenderedSnapshot = false;
+    }
+
+    private void UpdateTopBar(WorldSeed activeSeed, MapScale scale, int turnNumber, AncientEconomySnapshot eco)
+    {
+        _foodValueLabel.Text = eco.Food.ToString(CultureInfo.InvariantCulture);
+        _foodRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{eco.FoodPerTurn}");
+        _foodBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Food: {eco.Food} (+{eco.FoodPerTurn} / turn)");
+
+        _materialsValueLabel.Text = eco.Materials.ToString(CultureInfo.InvariantCulture);
+        _materialsRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{eco.MaterialsPerTurn}");
+        _materialsBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Materials: {eco.Materials} (+{eco.MaterialsPerTurn} / turn)");
+
+        _energyValueLabel.Text = eco.Energy.ToString(CultureInfo.InvariantCulture);
+        _energyRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{eco.EnergyPerTurn}");
+        _energyBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Energy: {eco.Energy} (+{eco.EnergyPerTurn} / turn)");
+
+        _creditsValueLabel.Text = eco.Credits.ToString(CultureInfo.InvariantCulture);
+        _creditsRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{eco.CreditsPerTurn}");
+        _creditsBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Credits: {eco.Credits} (+{eco.CreditsPerTurn} / turn)");
+
+        _turnLabel.Text = string.Create(CultureInfo.InvariantCulture, $"Turn {turnNumber}");
+        string seedText = activeSeed.ToString();
+        _seedLabel.Text = _isCompactViewport && seedText.Length > 8
+            ? string.Create(CultureInfo.InvariantCulture, $"Seed {seedText[..8]}…")
+            : string.Create(CultureInfo.InvariantCulture, $"Seed {seedText}");
+        string seedTooltip = string.Create(CultureInfo.InvariantCulture, $"Active World Seed: {seedText}");
+        _seedLabel.TooltipText = seedTooltip;
+        _eraPanel.TooltipText = seedTooltip;
+
+        SyncScaleButtons(scale);
+    }
+
+    private void UpdateContextCard(
+        MapScale scale,
+        PlanetTurnSession session,
+        BorderGrid borderGrid,
+        bool canUpgradeCamp,
+        HexCoord? selectedCoord)
+    {
+        int camps = session.CountSettlements(SettlementStage.PioneerCamp);
+        int cities = session.CountSettlements(SettlementStage.City);
+        _settlementSummaryLabel.Text = string.Create(CultureInfo.InvariantCulture, $"Camps {camps} · Cities {cities}");
+
+        if (scale != MapScale.Planet)
+        {
+            _contextTitleLabel.Text = scale == MapScale.StarSystem ? "Sol Star System" : "Home Galactic Sector";
+            _contextCoordLabel.Text = scale == MapScale.StarSystem ? "Orbital View" : "Sector View";
+            _contextDetailLabel.Text = scale == MapScale.StarSystem
+                ? "Sol, Earth & Luna surveyed. Switch to Earth [1] for planetary commands."
+                : "Home beacon active. Switch to Earth [1] or Star System [2] to inspect planets.";
+        }
+        else
+        {
+            UpdatePlanetContextText(session, borderGrid, selectedCoord);
+        }
+
+        UpdateMovementPips(session.Settler);
+
+        bool canSettle = scale == MapScale.Planet && session.Settler.IsAlive;
+        bool canUpgrade = scale == MapScale.Planet && canUpgradeCamp;
+        if (_renderedCanSettle != canSettle)
+        {
+            _settleButton.Disabled = !canSettle;
+            _renderedCanSettle = canSettle;
+        }
+
+        if (_renderedCanUpgrade != canUpgrade)
+        {
+            _upgradeButton.Disabled = !canUpgrade;
+            _renderedCanUpgrade = canUpgrade;
+        }
+    }
+
+    private void UpdatePlanetContextText(PlanetTurnSession session, BorderGrid borderGrid, HexCoord? selectedCoord)
+    {
+        HexCoord targetCoord = selectedCoord ?? session.Settler.Position;
+        (int col, int row) = targetCoord.ToOffset();
+        if (!session.Dimensions.IsOffsetInBounds(col, row))
+        {
+            _contextTitleLabel.Text = "Planetary Survey";
+            _contextCoordLabel.Text = "--";
+            _contextDetailLabel.Text = "Select any hex tile to inspect terrain, borders, or move Settler.";
+            return;
+        }
+
+        _contextCoordLabel.Text = string.Create(CultureInfo.InvariantCulture, $"({col}, {row})");
+
+        if (session.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
+        {
+            _contextTitleLabel.Text = "Unexplored Frontier";
+            _contextDetailLabel.Text = "Shrouded in Cloud Fog. Move Settler adjacent to reveal.";
+            return;
+        }
+
+        TerrainKind terrain = session.GetTerrain(col, row);
+        string passText = terrain.IsPassableByLandUnit()
+            ? string.Create(CultureInfo.InvariantCulture, $"Passable ({terrain.GetMovementCost()} MP)")
+            : "Impassable";
+        TileBorderState borderState = borderGrid.GetTile(col, row);
+        SettlementStage stage = session.GetSettlementStage(targetCoord);
+
+        if (session.Settler.IsAlive && targetCoord == session.Settler.Position)
+        {
+            _contextTitleLabel.Text = "Settler Wagon";
+            _contextDetailLabel.Text = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{terrain} · {passText} · Click glowing neighbor to move or Settle [B]");
+        }
+        else if (stage == SettlementStage.City)
+        {
+            _contextTitleLabel.Text = "Ancient City";
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText} · Vision Radius 3");
+        }
+        else if (stage == SettlementStage.PioneerCamp)
+        {
+            _contextTitleLabel.Text = "Pioneer Camp";
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText} · Vision Radius 2 · Upgrade [U]");
+        }
+        else if (borderState.IsCrossing)
+        {
+            string regime = borderState.CrossingRegime?.ToString() ?? "Standard";
+            _contextTitleLabel.Text = "Border Crossing";
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText} · Regime: {regime}");
+        }
+        else
+        {
+            string borderSuffix = borderState.IsBorderTile ? string.Create(CultureInfo.InvariantCulture, $" · {borderState.Kind}") : string.Empty;
+            _contextTitleLabel.Text = terrain.ToString();
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{passText}{borderSuffix}");
+        }
+    }
+
+    private void UpdateMovementPips(SettlerUnit settler)
+    {
+        if (_renderedMaxMp == settler.MaxMovementPoints &&
+            _renderedCurrentMp == settler.MovementPoints &&
+            _renderedSettlerAlive == settler.IsAlive)
+        {
+            return;
+        }
+
+        _renderedMaxMp = settler.MaxMovementPoints;
+        _renderedCurrentMp = settler.MovementPoints;
+        _renderedSettlerAlive = settler.IsAlive;
+
+        while (_mpPipPanels.Count < settler.MaxMovementPoints)
+        {
+            var pip = new Panel
+            {
+                CustomMinimumSize = new Vector2(20.0f, 9.0f),
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            _mpPipPanels.Add(pip);
+            _mpPipsContainer.AddChild(pip);
+        }
+
+        for (int i = 0; i < _mpPipPanels.Count; i++)
+        {
+            bool visible = i < settler.MaxMovementPoints;
+            _mpPipPanels[i].Visible = visible;
+            if (!visible)
+            {
+                continue;
+            }
+
+            bool filled = settler.IsAlive && i < settler.MovementPoints;
+            _mpPipPanels[i].AddThemeStyleboxOverride("panel", filled ? _pipFilledStyle : _pipEmptyStyle);
+        }
+
+        if (settler.IsAlive)
+        {
+            _mpValueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{settler.MovementPoints}/{settler.MaxMovementPoints}");
+            _mpValueLabel.AddThemeColorOverride("font_color", settler.MovementPoints > 0 ? CivitasUiTheme.CyanAccent : CivitasUiTheme.TextMuted);
+        }
+        else
+        {
+            _mpValueLabel.Text = "Settled";
+            _mpValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
+        }
+    }
+
+    private void SyncScaleButtons(MapScale activeScale)
+    {
+        if (_renderedScale == activeScale)
+        {
+            return;
+        }
+
+        _renderedScale = activeScale;
+        foreach ((MapScale scale, Button button) in _scaleButtons)
+        {
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: scale == activeScale, brassAccent: false, padH: 11, padV: 5, fontSize: 12);
+        }
+    }
+
+    private void SyncCameraToggleButtons(bool isGridVisible, CameraViewMode viewMode)
+    {
+        if (_renderedGridVisible != isGridVisible)
+        {
+            _renderedGridVisible = isGridVisible;
+            _gridToggleButton.Text = isGridVisible ? "Grid: ON [G]" : "Grid: OFF [G]";
+            CivitasUiTheme.ApplyPillButtonTheme(_gridToggleButton, isActive: isGridVisible, brassAccent: false, padH: 10, padV: 4, fontSize: 11);
+        }
+
+        if (_renderedViewMode != viewMode)
+        {
+            _renderedViewMode = viewMode;
+            _viewModeToggleButton.Text = viewMode == CameraViewMode.TopDown2D ? "90° 2D [Tab]" : "32° 3D [Tab]";
+            CivitasUiTheme.ApplyPillButtonTheme(_viewModeToggleButton, isActive: viewMode == CameraViewMode.TopDown2D, brassAccent: false, padH: 10, padV: 4, fontSize: 11);
+        }
+    }
+
+    private void SyncLedgerTabButtons(bool isOpen, LedgerTab activeTab)
+    {
+        foreach ((LedgerTab tab, Button button) in _dockTabButtons)
+        {
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: isOpen && tab == activeTab, brassAccent: true, padH: 7, padV: 5, fontSize: 11);
+        }
+
+        foreach ((LedgerTab tab, Button button) in _overlayTabButtons)
+        {
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: isOpen && tab == activeTab, brassAccent: true, padH: 10, padV: 5, fontSize: 12);
         }
     }
 
@@ -126,6 +552,7 @@ public partial class CommandLedgerHud : CanvasLayer
     {
         _currentEntries = [.. entries];
         _currentScale = activeScale;
+        _ledgerTitleLabel.Text = GetTabFullTitle(_activeLedgerTab);
         RenderSortedEntries();
     }
 
@@ -149,9 +576,9 @@ public partial class CommandLedgerHud : CanvasLayer
 
         string sortOrder = _sortAscending ? "ASC" : "DESC";
         string sortColName = _ledgerTree.GetColumnTitle(_sortColumn);
-        _ledgerSubtitle.Text = string.Create(
+        _ledgerSubtitleLabel.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"Active Map Scale: {_currentScale}  —  Entries: {_currentEntries.Count}  |  Sort: {sortColName} ({sortOrder})  (1-4: Sort Column  |  Space: Flip Order  |  Click headers  |  F1/Esc: Close)");
+            $"Scale: {_currentScale}  |  Rows: {_currentEntries.Count}  |  Sort: {sortColName} ({sortOrder})  ·  1-4: Sort  ·  Space: Flip  ·  F1-F7: Switch Tab  ·  Esc: Close");
 
         _ledgerTree.Clear();
         TreeItem root = _ledgerTree.CreateItem();
@@ -168,19 +595,6 @@ public partial class CommandLedgerHud : CanvasLayer
         }
 
         firstRow?.Select(0);
-    }
-
-    public override void _Input(InputEvent @event)
-    {
-        if (!IsLedgerOpen || @event is not InputEventKey keyEvent || !keyEvent.Pressed || keyEvent.Echo)
-        {
-            return;
-        }
-
-        if (HandleLedgerSortKey(keyEvent.Keycode))
-        {
-            GetViewport().SetInputAsHandled();
-        }
     }
 
     private bool HandleLedgerSortKey(Key keycode)
@@ -240,68 +654,493 @@ public partial class CommandLedgerHud : CanvasLayer
         RenderSortedEntries();
     }
 
-    private void BuildTopLeftHud()
+    private void BuildTopFloatingBar(Control root)
     {
-        var panel = new PanelContainer
+        _topBarFlow = new HFlowContainer
         {
-            Name = "TopHudBar",
-            OffsetLeft = 16.0f,
-            OffsetTop = 16.0f,
+            Name = "TopFloatingBar",
+            AnchorLeft = 0.0f,
+            AnchorRight = 1.0f,
+            AnchorTop = 0.0f,
+            AnchorBottom = 0.0f,
+            OffsetLeft = 12.0f,
+            OffsetRight = -12.0f,
+            OffsetTop = 12.0f,
+            OffsetBottom = 112.0f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        panel.AddThemeStyleboxOverride("panel", CreateSlateStyleBox(new Color(0.07f, 0.10f, 0.14f, 0.90f), new Color(0.20f, 0.72f, 0.86f, 0.90f), 12));
+        _topBarFlow.AddThemeConstantOverride("h_separation", 10);
+        _topBarFlow.AddThemeConstantOverride("v_separation", 8);
 
-        var vbox = new VBoxContainer();
-        vbox.AddThemeConstantOverride("separation", 4);
-
-        _statusLabel = new Label
+        // Left: 4 Ancient Resources Pill
+        var resourcePanel = new PanelContainer
         {
-            Text = "CIVITAS  |  Seed --  |  Turn 1  |  Settler 2/2 MP  |  Camps: 0  Cities: 0  |  Grid: ON",
+            Name = "ResourceStripPanel",
+            CustomMinimumSize = new Vector2(0.0f, 44.0f),
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
         };
-        _statusLabel.AddThemeFontSizeOverride("font_size", 15);
-        _statusLabel.AddThemeColorOverride("font_color", new Color(0.94f, 0.96f, 0.98f));
+        resourcePanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 12, marginV: 6));
 
-        _hintsLabel = new Label
+        var resourceRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        resourceRow.AddThemeConstantOverride("separation", 10);
+
+        (_foodBox, _foodNameLabel, _foodValueLabel, _foodRateLabel) = CreateResourceChip("Food", ResourceIconKind.Food, CivitasUiTheme.FoodAccent);
+        (_materialsBox, _materialsNameLabel, _materialsValueLabel, _materialsRateLabel) = CreateResourceChip("Materials", ResourceIconKind.Materials, CivitasUiTheme.MaterialsAccent);
+        (_energyBox, _energyNameLabel, _energyValueLabel, _energyRateLabel) = CreateResourceChip("Energy", ResourceIconKind.Energy, CivitasUiTheme.EnergyAccent);
+        (_creditsBox, _creditsNameLabel, _creditsValueLabel, _creditsRateLabel) = CreateResourceChip("Credits", ResourceIconKind.Credits, CivitasUiTheme.CreditsAccent);
+
+        resourceRow.AddChild(_foodBox);
+        resourceRow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+        resourceRow.AddChild(_materialsBox);
+        resourceRow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+        resourceRow.AddChild(_energyBox);
+        resourceRow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+        resourceRow.AddChild(_creditsBox);
+        resourcePanel.AddChild(resourceRow);
+
+        _topLeftSpacer = new Control
         {
-            Text = "LMB: Move/Select  |  B: Settle  |  U: Upgrade City  |  Space: End Turn  |  N: New Seed  |  G: Grid  |  WASD/MMB: Pan  |  Q/E/RMB: Rotate  |  Tab: 3D↔2D  |  1/2/3: Scale  |  F1: Ledger  |  R: Reset",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _hintsLabel.AddThemeFontSizeOverride("font_size", 12);
-        _hintsLabel.AddThemeColorOverride("font_color", new Color(0.70f, 0.82f, 0.92f));
 
-        vbox.AddChild(_statusLabel);
-        vbox.AddChild(_hintsLabel);
-        panel.AddChild(vbox);
-        AddChild(panel);
+        // Center: Era / Turn / Seed Brass Plaque
+        _eraPanel = new PanelContainer
+        {
+            Name = "EraTurnSeedPlaque",
+            CustomMinimumSize = new Vector2(0.0f, 44.0f),
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        _eraPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 14, marginV: 6));
+
+        var eraRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        eraRow.AddThemeConstantOverride("separation", 10);
+
+        _eraLabel = new Label
+        {
+            Text = "ANCIENT ERA",
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _eraLabel.AddThemeFontSizeOverride("font_size", 12);
+        _eraLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
+
+        _turnLabel = new Label
+        {
+            Text = "Turn 1",
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _turnLabel.AddThemeFontSizeOverride("font_size", 13);
+        _turnLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
+
+        _seedLabel = new Label
+        {
+            Text = "Seed --",
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _seedLabel.AddThemeFontSizeOverride("font_size", 12);
+        _seedLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
+
+        eraRow.AddChild(_eraLabel);
+        eraRow.AddChild(CivitasUiTheme.CreateVerticalDivider(18.0f));
+        eraRow.AddChild(_turnLabel);
+        eraRow.AddChild(CivitasUiTheme.CreateVerticalDivider(18.0f));
+        eraRow.AddChild(_seedLabel);
+        _eraPanel.AddChild(eraRow);
+
+        _topRightSpacer = new Control
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+
+        // Right: 3-Scale Switcher
+        var scalePanel = new PanelContainer
+        {
+            Name = "ScaleSwitcherPanel",
+            CustomMinimumSize = new Vector2(0.0f, 44.0f),
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        scalePanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 6, marginV: 5));
+
+        var scaleRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        scaleRow.AddThemeConstantOverride("separation", 5);
+
+        AddScaleButton(scaleRow, MapScale.Planet, "Earth", "Jump to Planetary Theater [1]");
+        AddScaleButton(scaleRow, MapScale.StarSystem, "Star System", "Jump to Star System Theater [2]");
+        AddScaleButton(scaleRow, MapScale.Galaxy, "Galaxy", "Jump to Galactic Sector Theater [3]");
+        scalePanel.AddChild(scaleRow);
+
+        _topBarFlow.AddChild(resourcePanel);
+        _topBarFlow.AddChild(_topLeftSpacer);
+        _topBarFlow.AddChild(_eraPanel);
+        _topBarFlow.AddChild(_topRightSpacer);
+        _topBarFlow.AddChild(scalePanel);
+
+        root.AddChild(_topBarFlow);
     }
 
-    private void BuildLedgerOverlay()
+    private void BuildBottomLeftContextCard(Control root)
     {
+        _contextCardPanel = new PanelContainer
+        {
+            Name = "BottomLeftContextCard",
+            AnchorLeft = 0.0f,
+            AnchorRight = 0.0f,
+            AnchorTop = 1.0f,
+            AnchorBottom = 1.0f,
+            OffsetLeft = 12.0f,
+            OffsetRight = 352.0f,
+            OffsetBottom = -12.0f,
+            GrowVertical = Control.GrowDirection.Begin,
+            CustomMinimumSize = new Vector2(340.0f, 0.0f),
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        _contextCardPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 14, marginV: 10));
+
+        var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        vbox.AddThemeConstantOverride("separation", 6);
+
+        var headerRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _contextTitleLabel = new Label
+        {
+            Text = "Settler Wagon",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _contextTitleLabel.AddThemeFontSizeOverride("font_size", 15);
+        _contextTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
+
+        var headerSpacer = new Control
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+
+        _contextCoordLabel = new Label
+        {
+            Text = "(0, 0)",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _contextCoordLabel.AddThemeFontSizeOverride("font_size", 12);
+        _contextCoordLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
+
+        headerRow.AddChild(_contextTitleLabel);
+        headerRow.AddChild(headerSpacer);
+        headerRow.AddChild(_contextCoordLabel);
+
+        _contextDetailLabel = new Label
+        {
+            Text = "Grassland · Passable",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _contextDetailLabel.AddThemeFontSizeOverride("font_size", 12);
+        _contextDetailLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
+
+        var mpRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        mpRow.AddThemeConstantOverride("separation", 6);
+
+        var mpCaption = new Label
+        {
+            Text = "MP",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        mpCaption.AddThemeFontSizeOverride("font_size", 11);
+        mpCaption.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
+
+        _mpPipsContainer = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _mpPipsContainer.AddThemeConstantOverride("separation", 4);
+
+        _mpValueLabel = new Label
+        {
+            Text = "2/2",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _mpValueLabel.AddThemeFontSizeOverride("font_size", 12);
+        _mpValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
+
+        var mpSpacer = new Control
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+
+        _settlementSummaryLabel = new Label
+        {
+            Text = "Camps 0 · Cities 0",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _settlementSummaryLabel.AddThemeFontSizeOverride("font_size", 11);
+        _settlementSummaryLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
+
+        mpRow.AddChild(mpCaption);
+        mpRow.AddChild(_mpPipsContainer);
+        mpRow.AddChild(_mpValueLabel);
+        mpRow.AddChild(mpSpacer);
+        mpRow.AddChild(_settlementSummaryLabel);
+
+        var actionsRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        actionsRow.AddThemeConstantOverride("separation", 6);
+
+        _settleButton = new Button
+        {
+            Name = "SettleButton",
+            Text = "Settle [B]",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = "Found a Pioneer Camp at the Settler's location [B]",
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(_settleButton, isActive: false, brassAccent: true, padH: 8, padV: 5, fontSize: 12);
+        _settleButton.Pressed += () => _callbacks?.Settle();
+
+        _upgradeButton = new Button
+        {
+            Name = "UpgradeButton",
+            Text = "Upgrade [U]",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = "Upgrade a Pioneer Camp to an Ancient City [U]",
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(_upgradeButton, isActive: false, brassAccent: false, padH: 8, padV: 5, fontSize: 12);
+        _upgradeButton.Pressed += () => _callbacks?.UpgradeCamp();
+
+        _newSeedButton = new Button
+        {
+            Name = "NewSeedButton",
+            Text = "New Seed [N]",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = "Generate a fresh deterministic world seed [N]",
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(_newSeedButton, isActive: false, brassAccent: false, padH: 8, padV: 5, fontSize: 12);
+        _newSeedButton.Pressed += () => _callbacks?.RegenerateSeed();
+
+        actionsRow.AddChild(_settleButton);
+        actionsRow.AddChild(_upgradeButton);
+        actionsRow.AddChild(_newSeedButton);
+
+        vbox.AddChild(headerRow);
+        vbox.AddChild(_contextDetailLabel);
+        vbox.AddChild(mpRow);
+        vbox.AddChild(actionsRow);
+        _contextCardPanel.AddChild(vbox);
+
+        root.AddChild(_contextCardPanel);
+    }
+
+    private void BuildBottomRightCommandHub(Control root)
+    {
+        var hub = new VBoxContainer
+        {
+            Name = "BottomRightCommandHub",
+            AnchorLeft = 0.0f,
+            AnchorRight = 1.0f,
+            AnchorTop = 1.0f,
+            AnchorBottom = 1.0f,
+            OffsetLeft = 12.0f,
+            OffsetRight = -12.0f,
+            OffsetBottom = -12.0f,
+            GrowVertical = Control.GrowDirection.Begin,
+            Alignment = BoxContainer.AlignmentMode.End,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        hub.AddThemeConstantOverride("separation", 8);
+
+        // Top sub-row: Compact Camera Toggle Pill
+        var cameraRow = new HBoxContainer
+        {
+            Alignment = BoxContainer.AlignmentMode.End,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+
+        var cameraPanel = new PanelContainer
+        {
+            Name = "CameraTogglePill",
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        cameraPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 6, marginV: 4));
+
+        var cameraControls = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        cameraControls.AddThemeConstantOverride("separation", 6);
+
+        _gridToggleButton = new Button
+        {
+            Name = "GridToggleButton",
+            Text = "Grid: ON [G]",
+            TooltipText = "Toggle tactical hex grid lines [G]",
+        };
+        _gridToggleButton.Pressed += () => _callbacks?.ToggleGrid();
+
+        _viewModeToggleButton = new Button
+        {
+            Name = "ViewModeToggleButton",
+            Text = "32° 3D [Tab]",
+            TooltipText = "Switch between 32° 3D diorama and 90° 2D map [Tab]",
+        };
+        _viewModeToggleButton.Pressed += () => _callbacks?.ToggleViewMode();
+
+        cameraControls.AddChild(_gridToggleButton);
+        cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(18.0f));
+        cameraControls.AddChild(_viewModeToggleButton);
+        cameraPanel.AddChild(cameraControls);
+        cameraRow.AddChild(cameraPanel);
+
+        // Bottom sub-row: Slim F1-F7 Ledger Dock + Iconic End Turn button
+        var bottomRow = new HFlowContainer
+        {
+            Alignment = FlowContainer.AlignmentMode.End,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        bottomRow.AddThemeConstantOverride("h_separation", 10);
+        bottomRow.AddThemeConstantOverride("v_separation", 8);
+
+        var dockPanel = new PanelContainer
+        {
+            Name = "LedgerDockPanel",
+            CustomMinimumSize = new Vector2(0.0f, 44.0f),
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        dockPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 6, marginV: 5));
+
+        _dockRow = new HFlowContainer
+        {
+            Alignment = FlowContainer.AlignmentMode.End,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _dockRow.AddThemeConstantOverride("h_separation", 4);
+        _dockRow.AddThemeConstantOverride("v_separation", 4);
+
+        foreach (var (tab, shortLabel, _, fullTitle) in LedgerTabDefinitions)
+        {
+            var tabButton = new Button
+            {
+                Name = string.Create(CultureInfo.InvariantCulture, $"DockTab_{tab}"),
+                Text = shortLabel,
+                TooltipText = fullTitle,
+            };
+            LedgerTab capturedTab = tab;
+            tabButton.Pressed += () => _callbacks?.OpenOrSwitchLedger(capturedTab);
+            _dockTabButtons[tab] = tabButton;
+            _dockRow.AddChild(tabButton);
+        }
+
+        dockPanel.AddChild(_dockRow);
+
+        _endTurnButton = CivitasUiTheme.CreateChamferedEndTurnButton();
+        _endTurnButton.Pressed += () => _callbacks?.EndTurn();
+
+        bottomRow.AddChild(dockPanel);
+        bottomRow.AddChild(_endTurnButton);
+
+        hub.AddChild(cameraRow);
+        hub.AddChild(bottomRow);
+        root.AddChild(hub);
+    }
+
+    private void BuildLedgerOverlay(Control root)
+    {
+        _ledgerOverlayRoot = new Control
+        {
+            Name = "LedgerOverlayRoot",
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _ledgerOverlayRoot.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+
+        var backdrop = new ColorRect
+        {
+            Name = "LedgerBackdrop",
+            Color = CivitasUiTheme.ObsidianBackdrop,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        backdrop.GuiInput += OnLedgerBackdropGuiInput;
+
         _ledgerPanel = new PanelContainer
         {
             Name = "CommandLedgerPanel",
-            Visible = false,
-            AnchorLeft = 0.12f,
-            AnchorRight = 0.88f,
-            AnchorTop = 0.14f,
-            AnchorBottom = 0.86f,
+            AnchorLeft = 0.08f,
+            AnchorRight = 0.92f,
+            AnchorTop = 0.11f,
+            AnchorBottom = 0.85f,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
         };
-        _ledgerPanel.AddThemeStyleboxOverride("panel", CreateSlateStyleBox(new Color(0.06f, 0.09f, 0.13f, 0.95f), new Color(0.20f, 0.84f, 0.96f, 0.90f), 16));
+        _ledgerPanel.AddThemeStyleboxOverride(
+            "panel",
+            CivitasUiTheme.CreateGlassPanelStyle(
+                CivitasUiTheme.BrassBorderStrong,
+                marginH: 18,
+                marginV: 14,
+                bgOverride: CivitasUiTheme.ObsidianOverlay,
+                cornerRadius: 5,
+                borderWidth: 1,
+                shadowSize: 16));
 
-        var vbox = new VBoxContainer();
+        var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         vbox.AddThemeConstantOverride("separation", 10);
 
-        var title = new Label
-        {
-            Text = "F1 — COMMAND LEDGER (WORLD, UNITS, SETTLEMENTS & BORDERS)",
-        };
-        title.AddThemeFontSizeOverride("font_size", 18);
-        title.AddThemeColorOverride("font_color", new Color(0.32f, 0.92f, 1.00f));
+        var headerRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        headerRow.AddThemeConstantOverride("separation", 10);
 
-        _ledgerSubtitle = new Label
+        _ledgerTitleLabel = new Label
         {
-            Text = "Active Map Scale: Planet",
+            Text = LedgerTabDefinitions[0].FullTitle,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _ledgerSubtitle.AddThemeFontSizeOverride("font_size", 13);
-        _ledgerSubtitle.AddThemeColorOverride("font_color", new Color(0.72f, 0.81f, 0.90f));
+        _ledgerTitleLabel.AddThemeFontSizeOverride("font_size", 17);
+        _ledgerTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
+
+        var closeButton = new Button
+        {
+            Name = "LedgerCloseButton",
+            Text = "Close [Esc]",
+            TooltipText = "Close Command Ledger [Esc]",
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(closeButton, isActive: false, brassAccent: true, padH: 10, padV: 4, fontSize: 12);
+        closeButton.Pressed += () => _callbacks?.CloseLedger();
+
+        headerRow.AddChild(_ledgerTitleLabel);
+        headerRow.AddChild(closeButton);
+
+        var overlayTabsRow = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        overlayTabsRow.AddThemeConstantOverride("h_separation", 6);
+        overlayTabsRow.AddThemeConstantOverride("v_separation", 6);
+        foreach (var (tab, shortLabel, _, fullTitle) in LedgerTabDefinitions)
+        {
+            var overlayTabButton = new Button
+            {
+                Name = string.Create(CultureInfo.InvariantCulture, $"OverlayTab_{tab}"),
+                Text = shortLabel,
+                TooltipText = fullTitle,
+            };
+            LedgerTab capturedTab = tab;
+            overlayTabButton.Pressed += () => _callbacks?.OpenOrSwitchLedger(capturedTab);
+            _overlayTabButtons[tab] = overlayTabButton;
+            overlayTabsRow.AddChild(overlayTabButton);
+        }
+
+        _ledgerSubtitleLabel = new Label
+        {
+            Text = "Scale: Planet",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _ledgerSubtitleLabel.AddThemeFontSizeOverride("font_size", 12);
+        _ledgerSubtitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
         _ledgerTree = new Tree
         {
@@ -311,44 +1150,115 @@ public partial class CommandLedgerHud : CanvasLayer
             FocusMode = Control.FocusModeEnum.All,
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
             SelectMode = Tree.SelectModeEnum.Row,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
         };
         _ledgerTree.SetColumnTitle(0, "Category");
         _ledgerTree.SetColumnTitle(1, "Entity / Structure");
-        _ledgerTree.SetColumnTitle(2, "Hex (Col, Row)");
+        _ledgerTree.SetColumnTitle(2, "Location / Scope");
         _ledgerTree.SetColumnTitle(3, "Status / Details");
         _ledgerTree.SetColumnExpandRatio(0, 1);
         _ledgerTree.SetColumnExpandRatio(1, 2);
         _ledgerTree.SetColumnExpandRatio(2, 1);
         _ledgerTree.SetColumnExpandRatio(3, 3);
-        _ledgerTree.AddThemeColorOverride("font_color", new Color(0.90f, 0.93f, 0.96f));
-        _ledgerTree.AddThemeColorOverride("title_button_color", new Color(0.78f, 0.86f, 0.94f));
+        CivitasUiTheme.StyleLedgerTree(_ledgerTree);
         _ledgerTree.ColumnTitleClicked += OnColumnTitleClicked;
 
-        vbox.AddChild(title);
-        vbox.AddChild(_ledgerSubtitle);
+        vbox.AddChild(headerRow);
+        vbox.AddChild(overlayTabsRow);
+        vbox.AddChild(_ledgerSubtitleLabel);
         vbox.AddChild(_ledgerTree);
         _ledgerPanel.AddChild(vbox);
-        AddChild(_ledgerPanel);
+
+        _ledgerOverlayRoot.AddChild(backdrop);
+        _ledgerOverlayRoot.AddChild(_ledgerPanel);
+        root.AddChild(_ledgerOverlayRoot);
     }
 
-    private static StyleBoxFlat CreateSlateStyleBox(Color bgColor, Color borderColor, int padding)
+    private void OnLedgerBackdropGuiInput(InputEvent @event)
     {
-        return new StyleBoxFlat
+        if (@event is InputEventMouseButton mouseButton &&
+            mouseButton.Pressed &&
+            mouseButton.ButtonIndex == MouseButton.Left)
         {
-            BgColor = bgColor,
-            BorderColor = borderColor,
-            BorderWidthLeft = 2,
-            BorderWidthTop = 2,
-            BorderWidthRight = 2,
-            BorderWidthBottom = 2,
-            CornerRadiusTopLeft = 6,
-            CornerRadiusTopRight = 6,
-            CornerRadiusBottomLeft = 6,
-            CornerRadiusBottomRight = 6,
-            ContentMarginLeft = padding,
-            ContentMarginRight = padding,
-            ContentMarginTop = padding - 2,
-            ContentMarginBottom = padding - 2,
+            _callbacks?.CloseLedger();
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    private void AddScaleButton(HBoxContainer parent, MapScale scale, string label, string tooltip)
+    {
+        var button = new Button
+        {
+            Name = string.Create(CultureInfo.InvariantCulture, $"ScaleButton_{scale}"),
+            Text = label,
+            TooltipText = tooltip,
         };
+        button.Pressed += () => _callbacks?.JumpToScale(scale);
+        _scaleButtons[scale] = button;
+        parent.AddChild(button);
+    }
+
+    private static (Control Container, Label NameLabel, Label ValueLabel, Label RateLabel) CreateResourceChip(
+        string name,
+        ResourceIconKind iconKind,
+        Color accentColor)
+    {
+        var chip = new HBoxContainer
+        {
+            Name = string.Create(CultureInfo.InvariantCulture, $"ResourceChip_{name}"),
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        chip.AddThemeConstantOverride("separation", 5);
+
+        Control icon = CivitasUiTheme.CreateVectorIcon(iconKind, accentColor, 13.0f);
+        icon.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+
+        var nameLabel = new Label
+        {
+            Text = name,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        nameLabel.AddThemeFontSizeOverride("font_size", 11);
+        nameLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
+
+        var valueLabel = new Label
+        {
+            Text = "0",
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        valueLabel.AddThemeFontSizeOverride("font_size", 13);
+        valueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
+
+        var rateLabel = new Label
+        {
+            Text = "+0",
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        rateLabel.AddThemeFontSizeOverride("font_size", 11);
+        rateLabel.AddThemeColorOverride("font_color", accentColor);
+
+        chip.AddChild(icon);
+        chip.AddChild(nameLabel);
+        chip.AddChild(valueLabel);
+        chip.AddChild(rateLabel);
+        return (chip, nameLabel, valueLabel, rateLabel);
+    }
+
+    private static string GetTabFullTitle(LedgerTab tab)
+    {
+        foreach (var (candidate, _, _, fullTitle) in LedgerTabDefinitions)
+        {
+            if (candidate == tab)
+            {
+                return fullTitle;
+            }
+        }
+
+        return LedgerTabDefinitions[0].FullTitle;
     }
 }

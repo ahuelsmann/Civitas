@@ -22,6 +22,7 @@ public partial class Main : Node3D
     private WorldSeed _activeSeed = WorldSeed.Default;
     private bool _isGridVisible = true;
     private HexCoord? _selectedCoord;
+    private AncientEconomySnapshot _cachedEconomy;
 
     public override void _Ready()
     {
@@ -29,8 +30,19 @@ public partial class Main : Node3D
 
         _sceneBuilder = new WorldMapSceneBuilder(_activeSeed);
         BuildAndAttachWorldLayers();
+        _cachedEconomy = _sceneBuilder.ComputeAncientEconomy();
 
         _hud = new CommandLedgerHud { Name = "CommandLedgerHud" };
+        _hud.Initialize(new HudCallbacks(
+            JumpToScale: scale => _cameraRig.JumpToScale(scale),
+            Settle: TrySettleFromAction,
+            UpgradeCamp: TryUpgradeFromAction,
+            RegenerateSeed: RegenerateNewSeed,
+            ToggleGrid: ToggleGridVisibility,
+            ToggleViewMode: () => _cameraRig.ToggleViewMode(),
+            EndTurn: EndTurnFromAction,
+            OpenOrSwitchLedger: tab => HandleLedgerTabAction(tab, toggleIfSame: false),
+            CloseLedger: CloseLedgerAndUnlockCamera));
         AddChild(_hud);
 
         _cameraRig = new MultiScaleCameraRig { Name = "MultiScaleCameraRig" };
@@ -46,10 +58,11 @@ public partial class Main : Node3D
             _activeSeed,
             _cameraRig.ActiveScale,
             _cameraRig.ViewMode,
-            _cameraRig.YawDegrees,
-            _cameraRig.OrthoSize,
             _sceneBuilder.Session,
+            _sceneBuilder.PlanetBorderGrid,
+            _cachedEconomy,
             _isGridVisible,
+            _cameraRig.ActiveScale == MapScale.Planet && _sceneBuilder.CanUpgradeAnyCamp(_selectedCoord),
             _selectedCoord);
     }
 
@@ -71,20 +84,18 @@ public partial class Main : Node3D
             return;
         }
 
+        if (TryMapLedgerTab(keyEvent.Keycode, out LedgerTab hotkeyTab))
+        {
+            HandleLedgerTabAction(hotkeyTab, toggleIfSame: true);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (_hud.IsLedgerOpen)
         {
-            if (keyEvent.Keycode == Key.F1)
+            if (keyEvent.Keycode == Key.Escape)
             {
-                _hud.ToggleLedger(
-                    _sceneBuilder.BuildLedgerEntries(_cameraRig.ActiveScale, _isGridVisible, _selectedCoord),
-                    _cameraRig.ActiveScale);
-                _cameraRig.SetNavigationLocked(false);
-                GetViewport().SetInputAsHandled();
-            }
-            else if (keyEvent.Keycode == Key.Escape)
-            {
-                _hud.CloseLedger();
-                _cameraRig.SetNavigationLocked(false);
+                CloseLedgerAndUnlockCamera();
                 GetViewport().SetInputAsHandled();
             }
 
@@ -98,47 +109,23 @@ public partial class Main : Node3D
                 GetViewport().SetInputAsHandled();
                 break;
 
-            case Key.F1:
-                _hud.ToggleLedger(
-                    _sceneBuilder.BuildLedgerEntries(_cameraRig.ActiveScale, _isGridVisible, _selectedCoord),
-                    _cameraRig.ActiveScale);
-                _cameraRig.SetNavigationLocked(_hud.IsLedgerOpen);
-                GetViewport().SetInputAsHandled();
-                break;
-
             case Key.G:
-                _isGridVisible = !_isGridVisible;
-                _sceneBuilder.SetGridVisible(_isGridVisible);
-                _hud.RefreshLedgerIfOpen(
-                    _sceneBuilder.BuildLedgerEntries(_cameraRig.ActiveScale, _isGridVisible, _selectedCoord),
-                    _cameraRig.ActiveScale);
+                ToggleGridVisibility();
                 GetViewport().SetInputAsHandled();
                 break;
 
             case Key.B:
-                if (_cameraRig.ActiveScale == MapScale.Planet && _sceneBuilder.Session.TrySettle())
-                {
-                    _selectedCoord = _sceneBuilder.Session.Settler.Position;
-                    RefreshHudAndPlanet();
-                }
-
+                TrySettleFromAction();
                 GetViewport().SetInputAsHandled();
                 break;
 
             case Key.U:
-                if (_cameraRig.ActiveScale == MapScale.Planet &&
-                    _sceneBuilder.TryUpgradeSelectedOrActiveCamp(_selectedCoord, out HexCoord upgradedCoord))
-                {
-                    _selectedCoord = upgradedCoord;
-                    RefreshHudAndPlanet();
-                }
-
+                TryUpgradeFromAction();
                 GetViewport().SetInputAsHandled();
                 break;
 
             case Key.Space:
-                _sceneBuilder.Session.EndTurn();
-                RefreshHudAndPlanet();
+                EndTurnFromAction();
                 GetViewport().SetInputAsHandled();
                 break;
 
@@ -207,6 +194,7 @@ public partial class Main : Node3D
         _galaxyLayer.QueueFree();
 
         BuildAndAttachWorldLayers();
+        _cachedEconomy = _sceneBuilder.ComputeAncientEconomy();
 
         MapScale activeScale = _cameraRig.ActiveScale;
         _planetLayer.Visible = activeScale == MapScale.Planet;
@@ -214,9 +202,7 @@ public partial class Main : Node3D
         _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
         _cameraRig.JumpToScale(activeScale);
 
-        _hud.RefreshLedgerIfOpen(
-            _sceneBuilder.BuildLedgerEntries(activeScale, _isGridVisible, _selectedCoord),
-            activeScale);
+        RefreshOpenLedger(activeScale);
     }
 
     private void BuildAndAttachWorldLayers()
@@ -240,10 +226,75 @@ public partial class Main : Node3D
 
     private void RefreshHudAndPlanet()
     {
+        _cachedEconomy = _sceneBuilder.ComputeAncientEconomy();
         _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord);
+        RefreshOpenLedger(_cameraRig.ActiveScale);
+    }
+
+    private void TrySettleFromAction()
+    {
+        if (_cameraRig.ActiveScale == MapScale.Planet && _sceneBuilder.Session.TrySettle())
+        {
+            _selectedCoord = _sceneBuilder.Session.Settler.Position;
+            RefreshHudAndPlanet();
+        }
+    }
+
+    private void TryUpgradeFromAction()
+    {
+        if (_cameraRig.ActiveScale == MapScale.Planet &&
+            _sceneBuilder.TryUpgradeSelectedOrActiveCamp(_selectedCoord, out HexCoord upgradedCoord))
+        {
+            _selectedCoord = upgradedCoord;
+            RefreshHudAndPlanet();
+        }
+    }
+
+    private void EndTurnFromAction()
+    {
+        _sceneBuilder.AdvanceTurn();
+        RefreshHudAndPlanet();
+    }
+
+    private void ToggleGridVisibility()
+    {
+        _isGridVisible = !_isGridVisible;
+        _sceneBuilder.SetGridVisible(_isGridVisible);
+        RefreshOpenLedger(_cameraRig.ActiveScale);
+    }
+
+    private void HandleLedgerTabAction(LedgerTab tab, bool toggleIfSame)
+    {
+        if (toggleIfSame && _hud.IsLedgerOpen && _hud.ActiveLedgerTab == tab)
+        {
+            CloseLedgerAndUnlockCamera();
+            return;
+        }
+
+        MapScale activeScale = _cameraRig.ActiveScale;
+        _hud.OpenOrSwitchLedger(
+            tab,
+            _sceneBuilder.BuildLedgerEntries(tab, activeScale, _isGridVisible, _selectedCoord),
+            activeScale);
+        _cameraRig.SetNavigationLocked(true);
+    }
+
+    private void CloseLedgerAndUnlockCamera()
+    {
+        _hud.CloseLedger();
+        _cameraRig.SetNavigationLocked(false);
+    }
+
+    private void RefreshOpenLedger(MapScale activeScale)
+    {
+        if (!_hud.IsLedgerOpen)
+        {
+            return;
+        }
+
         _hud.RefreshLedgerIfOpen(
-            _sceneBuilder.BuildLedgerEntries(_cameraRig.ActiveScale, _isGridVisible, _selectedCoord),
-            _cameraRig.ActiveScale);
+            _sceneBuilder.BuildLedgerEntries(_hud.ActiveLedgerTab, activeScale, _isGridVisible, _selectedCoord),
+            activeScale);
     }
 
     private void OnScaleChanged(MapScale activeScale)
@@ -259,9 +310,38 @@ public partial class Main : Node3D
                 : new Color(0.035f, 0.025f, 0.085f);
         }
 
-        _hud.RefreshLedgerIfOpen(
-            _sceneBuilder.BuildLedgerEntries(activeScale, _isGridVisible, _selectedCoord),
-            activeScale);
+        RefreshOpenLedger(activeScale);
+    }
+
+    private static bool TryMapLedgerTab(Key keycode, out LedgerTab tab)
+    {
+        switch (keycode)
+        {
+            case Key.F1:
+                tab = LedgerTab.Overview;
+                return true;
+            case Key.F2:
+                tab = LedgerTab.Economy;
+                return true;
+            case Key.F3:
+                tab = LedgerTab.Sites;
+                return true;
+            case Key.F4:
+                tab = LedgerTab.Borders;
+                return true;
+            case Key.F5:
+                tab = LedgerTab.Diplomacy;
+                return true;
+            case Key.F6:
+                tab = LedgerTab.Trees;
+                return true;
+            case Key.F7:
+                tab = LedgerTab.Rankings;
+                return true;
+            default:
+                tab = default;
+                return false;
+        }
     }
 
     private void SetupLightingAndEnvironment()
