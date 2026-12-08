@@ -6,7 +6,7 @@ namespace Civitas.Client;
 
 /// <summary>
 /// Dual orthographic camera rig supporting free 360° yaw rotation, 90° 2D ↔ 32° 3D pitch toggle,
-/// WASD/Arrow/MMB panning, and single-axis continuous multi-scale semantic zoom across City, Planet, StarSystem, and Galaxy.
+/// WASD/Arrow/MMB panning, and per-scale semantic zoom with hysteresis across City, Planet, StarSystem, and Galaxy.
 /// </summary>
 public partial class MultiScaleCameraRig : Node3D
 {
@@ -18,12 +18,36 @@ public partial class MultiScaleCameraRig : Node3D
     private const float MouseRotateSensitivity = 0.28f;
     private const float BlendSpeed = 10.0f;
 
-    private const float MinOrthoSize = 5.5f;
-    private const float MaxOrthoSize = 165.0f;
-    private const float PlanetEnterCityThresholdOrthoSize = 7.2f;
-    private const float CityExitToPlanetOrthoSize = 18.5f;
-    private const float StarSystemThresholdOrthoSize = 38.0f;
-    private const float GalaxyThresholdOrthoSize = 82.0f;
+    private const float CityMinOrthoSize = 2.2f;
+    private const float CityDefaultOrthoSize = 10.0f;
+    private const float CityMaxOrthoSize = 28.0f;
+    private const float CityExitToPlanetTargetMaxOrthoSize = 31.0f;
+    private const float CityToPlanetLandingOrthoSize = 6.5f;
+
+    private const float PlanetMinOrthoSize = 3.0f;
+    private const float PlanetDefaultOrthoSize = 13.0f;
+    private const float PlanetMaxOrthoSize = 58.0f;
+    private const float PlanetEnterCityTargetMinOrthoSize = 2.6f;
+    private const float PlanetEnterCityThresholdOrthoSize = 2.9f;
+    private const float PlanetToCityLandingOrthoSize = 18.0f;
+    private const float PlanetExitToStarSystemTargetMaxOrthoSize = 64.0f;
+    private const float PlanetToStarSystemLandingOrthoSize = 26.0f;
+
+    // StarSystem comfortable range: 5.5..72.0; zooming below 5.2 (target clamp 4.8) transitions to Planet.
+    private const float StarSystemDefaultOrthoSize = 28.0f;
+    private const float StarSystemMaxOrthoSize = 72.0f;
+    private const float StarSystemEnterPlanetTargetMinOrthoSize = 4.8f;
+    private const float StarSystemEnterPlanetThresholdOrthoSize = 5.2f;
+    private const float StarSystemToPlanetLandingOrthoSize = 42.0f;
+    private const float StarSystemExitToGalaxyTargetMaxOrthoSize = 80.0f;
+    private const float StarSystemToGalaxyLandingOrthoSize = 40.0f;
+
+    // Galaxy comfortable range: 9.5..190.0; zooming below 9.0 (target clamp 8.2) transitions to StarSystem.
+    private const float GalaxyDefaultOrthoSize = 42.0f;
+    private const float GalaxyMaxOrthoSize = 190.0f;
+    private const float GalaxyEnterStarSystemTargetMinOrthoSize = 8.2f;
+    private const float GalaxyEnterStarSystemThresholdOrthoSize = 9.0f;
+    private const float GalaxyToStarSystemLandingOrthoSize = 54.0f;
 
     private Camera3D _camera = null!;
     private Func<Vector3> _worldCenterResolver = static () => Vector3.Zero;
@@ -41,8 +65,8 @@ public partial class MultiScaleCameraRig : Node3D
     private float _targetYawDegrees;
     private float _currentYawDegrees;
     private float _currentPitchDegrees = IsometricPitchDegrees;
-    private float _targetOrthoSize = 13.0f;
-    private float _currentOrthoSize = 13.0f;
+    private float _targetOrthoSize = PlanetDefaultOrthoSize;
+    private float _currentOrthoSize = PlanetDefaultOrthoSize;
 
     private bool _isMiddleDragging;
     private bool _isRightDragging;
@@ -69,13 +93,7 @@ public partial class MultiScaleCameraRig : Node3D
         _canEnterCityResolver = canEnterCityResolver;
         _suppressRightDragOrbitResolver = suppressRightDragOrbitResolver;
         _onScaleChanged = onScaleChanged;
-        _activeScale = MapScale.Planet;
-        _targetPosition = _planetFocusResolver is not null ? _planetFocusResolver() : _worldCenterResolver();
-        _smoothedTargetPosition = _targetPosition;
-        _targetOrthoSize = GetDefaultOrthoSize(MapScale.Planet);
-        _currentOrthoSize = _targetOrthoSize;
-        _onScaleChanged?.Invoke(_activeScale);
-        ApplyCameraTransform();
+        TransitionToScale(MapScale.Planet, GetDefaultOrthoSize(MapScale.Planet));
     }
 
     public override void _Ready()
@@ -86,7 +104,7 @@ public partial class MultiScaleCameraRig : Node3D
             Projection = Camera3D.ProjectionType.Orthogonal,
             Current = true,
             Near = 0.5f,
-            Far = 250.0f,
+            Far = 320.0f,
             Size = _currentOrthoSize,
         };
         AddChild(_camera);
@@ -166,43 +184,31 @@ public partial class MultiScaleCameraRig : Node3D
 
     public void JumpToScale(MapScale scale)
     {
-        if (scale == MapScale.City)
+        if (scale == MapScale.City && !(_canEnterCityResolver?.Invoke() ?? true))
         {
-            if (!(_canEnterCityResolver?.Invoke() ?? true))
-            {
-                return;
-            }
-
-            _activeScale = MapScale.City;
-            _targetPosition = _cityFocusResolver is not null ? _cityFocusResolver() : _worldCenterResolver();
-            _smoothedTargetPosition = _targetPosition;
-            _targetOrthoSize = GetDefaultOrthoSize(MapScale.City);
-            _currentOrthoSize = _targetOrthoSize;
-            _onScaleChanged?.Invoke(MapScale.City);
-            ApplyCameraTransform();
             return;
         }
 
-        if (_activeScale == MapScale.City)
-        {
-            _activeScale = MapScale.Planet;
-            _targetPosition = _planetFocusResolver is not null ? _planetFocusResolver() : _worldCenterResolver();
-            _smoothedTargetPosition = _targetPosition;
-            _currentOrthoSize = GetDefaultOrthoSize(MapScale.Planet);
-            _onScaleChanged?.Invoke(MapScale.Planet);
-            if (scale == MapScale.Planet)
-            {
-                _targetOrthoSize = _currentOrthoSize;
-                ApplyCameraTransform();
-                return;
-            }
-        }
-
-        _targetPosition = scale == MapScale.Planet && _planetFocusResolver is not null
-            ? _planetFocusResolver()
-            : _worldCenterResolver();
-        _targetOrthoSize = GetDefaultOrthoSize(scale);
+        TransitionToScale(scale, GetDefaultOrthoSize(scale));
     }
+
+    private void TransitionToScale(MapScale scale, float landingOrthoSize)
+    {
+        _activeScale = scale;
+        _targetPosition = ResolveFocusPosition(scale);
+        _smoothedTargetPosition = _targetPosition;
+        _targetOrthoSize = landingOrthoSize;
+        _currentOrthoSize = landingOrthoSize;
+        _onScaleChanged?.Invoke(scale);
+        ApplyCameraTransform();
+    }
+
+    private Vector3 ResolveFocusPosition(MapScale scale) => scale switch
+    {
+        MapScale.City => _cityFocusResolver is not null ? _cityFocusResolver() : _worldCenterResolver(),
+        MapScale.Planet => _planetFocusResolver is not null ? _planetFocusResolver() : _worldCenterResolver(),
+        _ => _worldCenterResolver(),
+    };
 
     private void HandleMouseButton(InputEventMouseButton mouseButton)
     {
@@ -231,14 +237,17 @@ public partial class MultiScaleCameraRig : Node3D
 
         if (mouseButton.ButtonIndex == MouseButton.WheelUp)
         {
-            float minZoom = (_activeScale == MapScale.City || (_canEnterCityResolver?.Invoke() ?? false))
-                ? MinOrthoSize
-                : 7.5f;
-            _targetOrthoSize = Math.Clamp(_targetOrthoSize * 0.88f, minZoom, MaxOrthoSize);
+            _targetOrthoSize = Math.Clamp(
+                _targetOrthoSize * 0.88f,
+                GetMinTargetOrthoSize(_activeScale),
+                GetMaxTargetOrthoSize(_activeScale));
         }
         else if (mouseButton.ButtonIndex == MouseButton.WheelDown)
         {
-            _targetOrthoSize = Math.Clamp(_targetOrthoSize * 1.136f, MinOrthoSize, MaxOrthoSize);
+            _targetOrthoSize = Math.Clamp(
+                _targetOrthoSize * 1.136f,
+                GetMinTargetOrthoSize(_activeScale),
+                GetMaxTargetOrthoSize(_activeScale));
         }
     }
 
@@ -312,38 +321,70 @@ public partial class MultiScaleCameraRig : Node3D
 
     private void UpdateActiveScaleFromOrthoSize()
     {
-        if (_activeScale == MapScale.City)
+        switch (_activeScale)
         {
-            if (_currentOrthoSize >= CityExitToPlanetOrthoSize)
-            {
-                JumpToScale(MapScale.Planet);
-            }
+            case MapScale.City:
+                if (_currentOrthoSize > CityMaxOrthoSize)
+                {
+                    TransitionToScale(MapScale.Planet, CityToPlanetLandingOrthoSize);
+                }
 
-            return;
+                break;
+
+            case MapScale.Planet:
+                if (_currentOrthoSize <= PlanetEnterCityThresholdOrthoSize &&
+                    (_canEnterCityResolver?.Invoke() ?? false))
+                {
+                    TransitionToScale(MapScale.City, PlanetToCityLandingOrthoSize);
+                }
+                else if (_currentOrthoSize > PlanetMaxOrthoSize)
+                {
+                    TransitionToScale(MapScale.StarSystem, PlanetToStarSystemLandingOrthoSize);
+                }
+
+                break;
+
+            case MapScale.StarSystem:
+                if (_currentOrthoSize < StarSystemEnterPlanetThresholdOrthoSize)
+                {
+                    TransitionToScale(MapScale.Planet, StarSystemToPlanetLandingOrthoSize);
+                }
+                else if (_currentOrthoSize > StarSystemMaxOrthoSize)
+                {
+                    TransitionToScale(MapScale.Galaxy, StarSystemToGalaxyLandingOrthoSize);
+                }
+
+                break;
+
+            case MapScale.Galaxy:
+                if (_currentOrthoSize < GalaxyEnterStarSystemThresholdOrthoSize)
+                {
+                    TransitionToScale(MapScale.StarSystem, GalaxyToStarSystemLandingOrthoSize);
+                }
+
+                break;
         }
-
-        if (_currentOrthoSize < PlanetEnterCityThresholdOrthoSize &&
-            (_canEnterCityResolver?.Invoke() ?? false))
-        {
-            JumpToScale(MapScale.City);
-            return;
-        }
-
-        MapScale resolvedScale = _currentOrthoSize switch
-        {
-            >= GalaxyThresholdOrthoSize => MapScale.Galaxy,
-            >= StarSystemThresholdOrthoSize => MapScale.StarSystem,
-            _ => MapScale.Planet,
-        };
-
-        if (resolvedScale == _activeScale)
-        {
-            return;
-        }
-
-        _activeScale = resolvedScale;
-        _onScaleChanged?.Invoke(_activeScale);
     }
+
+    private float GetMinTargetOrthoSize(MapScale scale) => scale switch
+    {
+        MapScale.City => CityMinOrthoSize,
+        MapScale.Planet => (_canEnterCityResolver?.Invoke() ?? false)
+            ? PlanetEnterCityTargetMinOrthoSize
+            : PlanetMinOrthoSize,
+        MapScale.StarSystem => StarSystemEnterPlanetTargetMinOrthoSize,
+        MapScale.Galaxy => GalaxyEnterStarSystemTargetMinOrthoSize,
+        _ => PlanetMinOrthoSize,
+    };
+
+    private static float GetMaxTargetOrthoSize(MapScale scale) => scale switch
+    {
+        MapScale.City => CityExitToPlanetTargetMaxOrthoSize,
+        MapScale.Planet => PlanetExitToStarSystemTargetMaxOrthoSize,
+        MapScale.StarSystem => StarSystemExitToGalaxyTargetMaxOrthoSize,
+        MapScale.Galaxy => GalaxyMaxOrthoSize,
+        _ => PlanetExitToStarSystemTargetMaxOrthoSize,
+    };
 
     private (Vector3 RightXZ, Vector3 ForwardXZ) GetCameraGroundAxes()
     {
@@ -378,11 +419,11 @@ public partial class MultiScaleCameraRig : Node3D
 
     private static float GetDefaultOrthoSize(MapScale scale) => scale switch
     {
-        MapScale.City => 11.5f,
-        MapScale.Planet => 13.0f,
-        MapScale.StarSystem => 52.0f,
-        MapScale.Galaxy => 112.0f,
-        _ => 13.0f,
+        MapScale.City => CityDefaultOrthoSize,
+        MapScale.Planet => PlanetDefaultOrthoSize,
+        MapScale.StarSystem => StarSystemDefaultOrthoSize,
+        MapScale.Galaxy => GalaxyDefaultOrthoSize,
+        _ => PlanetDefaultOrthoSize,
     };
 
     private static float NormalizeDegrees(float degrees)

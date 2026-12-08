@@ -26,7 +26,7 @@ public partial class Main : Node3D
     private Node3D _galaxyLayer = null!;
     private Node3D _cityLayer = null!;
 
-    private const float Strategic2DAltitudeThreshold = 26.0f;
+    private const float Strategic2DAltitudeThreshold = 34.0f;
 
     private WorldSeed _activeSeed = WorldSeed.Default;
     private bool _isGridVisible;
