@@ -47,6 +47,7 @@ public partial class MultiScaleCameraRig : Node3D
     public float YawDegrees => NormalizeDegrees(_currentYawDegrees);
     public float PitchDegrees => _currentPitchDegrees;
     public float OrthoSize => _currentOrthoSize;
+    internal Camera3D Camera => _camera;
 
     internal void Initialize(
         Func<Vector3> worldCenterResolver,

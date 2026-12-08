@@ -182,4 +182,70 @@ public sealed record HexMapDimensions
             LocalColumn: col & ChunkLocalMask,
             LocalRow: row & ChunkLocalMask);
     }
+
+    internal int ResolveOffsetIndex(int col, int row)
+    {
+        if ((uint)col >= (uint)Width)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(col),
+                col,
+                $"Offset column {col} is outside map width [0, {Width - 1}].");
+        }
+
+        if ((uint)row >= (uint)Height)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(row),
+                row,
+                $"Offset row {row} is outside map height [0, {Height - 1}].");
+        }
+
+        return (row * Width) + col;
+    }
+
+    internal int ResolveAxialIndex(HexCoord coord, out HexCoord canonicalCoord)
+    {
+        if (!TryResolveAxialIndex(coord, out int index, out canonicalCoord))
+        {
+            (int rawCol, int rawRow) = coord.ToOffset();
+            throw new ArgumentOutOfRangeException(
+                nameof(coord),
+                $"Axial coordinate ({coord.Q}, {coord.R}) [offset ({rawCol}, {rawRow})] is outside map bounds {Width}x{Height}.");
+        }
+
+        return index;
+    }
+
+    internal bool TryResolveAxialIndex(HexCoord coord, out int index, out HexCoord canonicalCoord)
+    {
+        (int rawCol, int row) = coord.ToOffset();
+        if (!IsRowInBounds(row))
+        {
+            index = -1;
+            canonicalCoord = default;
+            return false;
+        }
+
+        int col;
+        if (WrapsEastWest)
+        {
+            col = WrapOffsetColumn(rawCol);
+        }
+        else
+        {
+            if ((uint)rawCol >= (uint)Width)
+            {
+                index = -1;
+                canonicalCoord = default;
+                return false;
+            }
+
+            col = rawCol;
+        }
+
+        canonicalCoord = HexCoord.FromOffset(col, row);
+        index = (row * Width) + col;
+        return true;
+    }
 }

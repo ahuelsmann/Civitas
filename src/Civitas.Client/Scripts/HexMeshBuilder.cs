@@ -4,12 +4,20 @@ using Godot;
 namespace Civitas.Client;
 
 /// <summary>
-/// Procedural flat-shaded low-poly mesh builder for beveled Pointy-Top hex tiles, terrain props,
-/// civilization border lines, border crossings, units, fog, and celestial bodies.
+/// Procedural flat-shaded low-poly mesh builder for flush beveled Pointy-Top hex tiles, terrain props,
+/// cyan civilization borders, Jump Gate portals, stylized fog clouds, Settler wagons, Pioneer Camps,
+/// Cities, and celestial bodies.
 /// Uses Godot clockwise front-face winding with outward normals computed via (v2 - v0).Cross(v1 - v0).
 /// </summary>
 internal static class HexMeshBuilder
 {
+    private static readonly Color CyanFaction = new(0.16f, 0.90f, 1.00f);
+    private static readonly Color CyanDarkRim = new(0.06f, 0.38f, 0.48f);
+    private static readonly Color WoodWarm = new(0.56f, 0.35f, 0.19f);
+    private static readonly Color WoodDark = new(0.36f, 0.22f, 0.12f);
+    private static readonly Color CreamLight = new(0.97f, 0.94f, 0.84f);
+    private static readonly Color CreamShade = new(0.86f, 0.82f, 0.71f);
+
     public static void AddBeveledHexTile(
         SurfaceTool surface,
         Vector3 center,
@@ -22,7 +30,7 @@ internal static class HexMeshBuilder
     {
         ArgumentNullException.ThrowIfNull(surface);
 
-        const float innerScale = 0.84f;
+        const float innerScale = 0.88f;
         float topY = plateauHeight;
         float rimY = MathF.Max(0.02f, plateauHeight - bevelDrop);
         var innerCenter = new Vector3(center.X, topY, center.Z);
@@ -66,12 +74,12 @@ internal static class HexMeshBuilder
         ArgumentNullException.ThrowIfNull(surface);
 
         int dirIndex = (int)direction;
-        Vector3 outer0 = center + HexGridLayout.GetCornerOffset(dirIndex, radius * 0.99f);
-        Vector3 outer1 = center + HexGridLayout.GetCornerOffset((dirIndex + 1) % 6, radius * 0.99f);
-        Vector3 inner0 = center + HexGridLayout.GetCornerOffset(dirIndex, radius * 0.85f);
-        Vector3 inner1 = center + HexGridLayout.GetCornerOffset((dirIndex + 1) % 6, radius * 0.85f);
+        Vector3 outer0 = center + HexGridLayout.GetCornerOffset(dirIndex, radius);
+        Vector3 outer1 = center + HexGridLayout.GetCornerOffset((dirIndex + 1) % 6, radius);
+        Vector3 inner0 = center + HexGridLayout.GetCornerOffset(dirIndex, radius * 0.84f);
+        Vector3 inner1 = center + HexGridLayout.GetCornerOffset((dirIndex + 1) % 6, radius * 0.84f);
 
-        float y = elevation + 0.015f;
+        float y = elevation + 0.014f;
         AddFlatQuad(
             surface,
             new Vector3(inner1.X, y, inner1.Z),
@@ -92,18 +100,18 @@ internal static class HexMeshBuilder
         ReadOnlySpan<(float Dx, float Dz, float Height, float Radius)> trees = leaveCenterCorridorClear
             ?
             [
-                (-0.46f, -0.14f, 0.40f, 0.15f),
-                (0.46f, 0.16f, 0.42f, 0.16f),
+                (-0.46f, -0.14f, 0.42f, 0.16f),
+                (0.46f, 0.16f, 0.44f, 0.17f),
             ]
             :
             [
-                (-0.28f, -0.18f, 0.44f, 0.17f),
-                (0.24f, -0.22f, 0.38f, 0.15f),
-                (0.02f, 0.24f, 0.48f, 0.19f),
-                (-0.22f, 0.22f, 0.34f, 0.14f),
+                (-0.28f, -0.18f, 0.46f, 0.18f),
+                (0.24f, -0.22f, 0.40f, 0.16f),
+                (0.02f, 0.24f, 0.50f, 0.20f),
+                (-0.22f, 0.22f, 0.36f, 0.15f),
             ];
 
-        var trunkColor = new Color(0.42f, 0.28f, 0.17f);
+        var trunkColor = new Color(0.40f, 0.25f, 0.14f);
         for (int i = 0; i < trees.Length; i++)
         {
             if (!leaveCenterCorridorClear && ((seed + i) & 0x3) == 3 && i == 3)
@@ -119,13 +127,28 @@ internal static class HexMeshBuilder
             AddPrism(surface, treeBase, r * 0.24f, 0.10f, sides: 5, trunkColor, trunkColor);
 
             Color lowerGreen = i % 2 == 0
-                ? new Color(0.14f, 0.39f, 0.22f)
-                : new Color(0.17f, 0.44f, 0.25f);
-            Color upperGreen = new(0.20f, 0.50f, 0.28f);
+                ? new Color(0.07f, 0.34f, 0.15f)
+                : new Color(0.09f, 0.40f, 0.18f);
+            Color upperGreen = new(0.13f, 0.50f, 0.23f);
 
             AddCone(surface, treeBase + new Vector3(0.0f, 0.08f, 0.0f), r, h * 0.62f, sides: 6, lowerGreen);
-            AddCone(surface, treeBase + new Vector3(0.0f, 0.08f + (h * 0.36f), 0.0f), r * 0.72f, h * 0.56f, sides: 6, upperGreen);
+            AddCone(surface, treeBase + new Vector3(0.0f, 0.08f + (h * 0.36f), 0.0f), r * 0.74f, h * 0.58f, sides: 6, upperGreen);
         }
+    }
+
+    public static void AddHillsMounds(
+        SurfaceTool surface,
+        Vector3 tileTopCenter,
+        int seed)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+
+        var hillPrimary = new Color(0.38f, 0.68f, 0.26f);
+        var hillSecondary = new Color(0.32f, 0.59f, 0.22f);
+        float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
+
+        AddCone(surface, tileTopCenter + new Vector3(-0.16f * flip, -0.02f, -0.10f), 0.46f, 0.22f, sides: 7, hillPrimary);
+        AddCone(surface, tileTopCenter + new Vector3(0.24f * flip, -0.02f, 0.16f), 0.34f, 0.16f, sides: 7, hillSecondary);
     }
 
     public static void AddMountainPeaks(
@@ -135,13 +158,13 @@ internal static class HexMeshBuilder
     {
         ArgumentNullException.ThrowIfNull(surface);
 
-        var rockDark = new Color(0.37f, 0.40f, 0.44f);
-        var rockLight = new Color(0.49f, 0.52f, 0.56f);
-        var snowColor = new Color(0.93f, 0.96f, 0.99f);
+        var rockDark = new Color(0.31f, 0.35f, 0.41f);
+        var rockLight = new Color(0.44f, 0.48f, 0.55f);
+        var snowColor = new Color(0.96f, 0.98f, 1.00f);
 
         float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
-        AddSnowCappedPeak(surface, tileTopCenter + new Vector3(-0.08f * flip, 0.0f, -0.04f), 0.52f, 0.72f, 0.66f, rockDark, snowColor);
-        AddSnowCappedPeak(surface, tileTopCenter + new Vector3(0.28f * flip, 0.0f, 0.20f), 0.34f, 0.46f, 0.72f, rockLight, snowColor);
+        AddSnowCappedPeak(surface, tileTopCenter + new Vector3(-0.10f * flip, 0.0f, -0.05f), 0.56f, 0.84f, 0.60f, rockDark, snowColor);
+        AddSnowCappedPeak(surface, tileTopCenter + new Vector3(0.28f * flip, 0.0f, 0.20f), 0.38f, 0.54f, 0.66f, rockLight, snowColor);
     }
 
     public static void AddHexOutline(
@@ -159,6 +182,78 @@ internal static class HexMeshBuilder
             Vector3 c1 = center + HexGridLayout.GetCornerOffset((i + 1) % 6, radius);
             AddLineSegment(lineSurface, new Vector3(c0.X, y, c0.Z), new Vector3(c1.X, y, c1.Z), color);
         }
+    }
+
+    public static void AddHexHighlightRing(
+        SurfaceTool surface,
+        Vector3 center,
+        float outerRadius,
+        float innerRadius,
+        float y,
+        Color color)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+
+        for (int i = 0; i < 6; i++)
+        {
+            Vector3 o0 = center + HexGridLayout.GetCornerOffset(i, outerRadius);
+            Vector3 o1 = center + HexGridLayout.GetCornerOffset((i + 1) % 6, outerRadius);
+            Vector3 i0 = center + HexGridLayout.GetCornerOffset(i, innerRadius);
+            Vector3 i1 = center + HexGridLayout.GetCornerOffset((i + 1) % 6, innerRadius);
+
+            AddFlatQuad(
+                surface,
+                new Vector3(i1.X, y, i1.Z),
+                new Vector3(i0.X, y, i0.Z),
+                new Vector3(o0.X, y, o0.Z),
+                new Vector3(o1.X, y, o1.Z),
+                color);
+        }
+    }
+
+    public static void AddCloudFogTile(
+        SurfaceTool fogSurface,
+        Vector3 center,
+        float radius,
+        float y,
+        int seed,
+        bool isExploredOnly)
+    {
+        ArgumentNullException.ThrowIfNull(fogSurface);
+
+        if (isExploredOnly)
+        {
+            var mistColor = new Color(0.26f, 0.36f, 0.50f, 0.38f);
+            AddHexCap(fogSurface, center, radius, y - 0.02f, y, mistColor, mistColor);
+            return;
+        }
+
+        var cloudBase = new Color(0.84f, 0.90f, 0.97f, 1.00f);
+        var cloudSide = new Color(0.68f, 0.77f, 0.89f, 1.00f);
+        var cloudPuff = new Color(0.95f, 0.98f, 1.00f, 1.00f);
+
+        AddHexCap(fogSurface, center, radius, 0.10f, y, cloudBase, cloudSide);
+
+        float flipX = (seed & 1) == 0 ? 1.0f : -1.0f;
+        float flipZ = (seed & 2) == 0 ? 1.0f : -1.0f;
+        AddHexCap(fogSurface, center + new Vector3(0.18f * flipX, 0.0f, -0.14f * flipZ), radius * 0.52f, y, y + 0.14f, cloudPuff, cloudBase);
+        AddHexCap(fogSurface, center + new Vector3(-0.22f * flipX, 0.0f, 0.16f * flipZ), radius * 0.42f, y, y + 0.10f, cloudPuff, cloudBase);
+    }
+
+    public static void AddCosmicNebulaFogTile(
+        SurfaceTool fogSurface,
+        Vector3 center,
+        float radius,
+        float y,
+        int seed,
+        Color baseColor,
+        Color puffColor)
+    {
+        ArgumentNullException.ThrowIfNull(fogSurface);
+
+        AddHexCap(fogSurface, center, radius, y - 0.04f, y, baseColor, baseColor);
+        float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
+        AddHexCap(fogSurface, center + new Vector3(0.16f * flip, 0.0f, 0.10f * flip), radius * 0.56f, y, y + 0.09f, puffColor, baseColor);
     }
 
     public static void AddRibbonSegment(
@@ -300,91 +395,208 @@ internal static class HexMeshBuilder
         }
     }
 
-    public static void AddSettlerWagon(SurfaceTool surface, Vector3 tileTopCenter)
+    public static void AddSettlerWagon(
+        SurfaceTool shadedSurface,
+        SurfaceTool emissiveSurface,
+        Vector3 tileTopCenter)
     {
-        ArgumentNullException.ThrowIfNull(surface);
+        ArgumentNullException.ThrowIfNull(shadedSurface);
+        ArgumentNullException.ThrowIfNull(emissiveSurface);
 
-        var cyanFaction = new Color(0.18f, 0.84f, 0.96f);
-        var darkRim = new Color(0.08f, 0.34f, 0.44f);
-        var woodWarm = new Color(0.54f, 0.34f, 0.19f);
-        var woodDark = new Color(0.36f, 0.22f, 0.12f);
-        var creamCanopy = new Color(0.96f, 0.93f, 0.83f);
-        var creamShade = new Color(0.86f, 0.82f, 0.71f);
         var metalWheel = new Color(0.28f, 0.22f, 0.18f);
+        var oxHide = new Color(0.46f, 0.28f, 0.16f);
+        var oxDark = new Color(0.32f, 0.19f, 0.10f);
+        var oxHorn = new Color(0.92f, 0.88f, 0.76f);
 
-        // Cyan faction base ring clearly readable in 2D and 3D across 360 rotation
-        AddFlatRing(surface, tileTopCenter, 0.32f, 0.44f, tileTopCenter.Y + 0.025f, 18, cyanFaction);
-        AddFlatRing(surface, tileTopCenter, 0.29f, 0.32f, tileTopCenter.Y + 0.025f, 18, darkRim);
+        // Glowing cyan faction base ring clearly readable in 2D and 3D across 360 rotation
+        AddFlatRing(emissiveSurface, tileTopCenter, 0.34f, 0.45f, tileTopCenter.Y + 0.025f, 20, CyanFaction);
+        AddFlatRing(shadedSurface, tileTopCenter, 0.30f, 0.34f, tileTopCenter.Y + 0.025f, 20, CyanDarkRim);
 
-        // Four chunky low-poly wheels
+        // Four chunky low-poly wheels (shifted slightly West so oxen fit cleanly on +X)
+        Vector3 wagonOrigin = tileTopCenter + new Vector3(-0.10f, 0.0f, 0.0f);
         ReadOnlySpan<(float Dx, float Dz)> wheelOffsets =
         [
-            (-0.15f, -0.14f),
-            (0.15f, -0.14f),
-            (-0.15f, 0.14f),
-            (0.15f, 0.14f),
+            (-0.14f, -0.14f),
+            (0.14f, -0.14f),
+            (-0.14f, 0.14f),
+            (0.14f, 0.14f),
         ];
         foreach ((float wx, float wz) in wheelOffsets)
         {
             AddBox(
-                surface,
-                tileTopCenter + new Vector3(wx, 0.08f, wz),
+                shadedSurface,
+                wagonOrigin + new Vector3(wx, 0.08f, wz),
                 new Vector3(0.11f, 0.12f, 0.05f),
-                woodDark,
+                WoodDark,
                 metalWheel);
         }
 
-        // Wooden wagon bed + hitch tongue pointing East (+X)
-        AddBox(surface, tileTopCenter + new Vector3(0.0f, 0.14f, 0.0f), new Vector3(0.46f, 0.07f, 0.26f), woodWarm, woodDark);
-        AddBox(surface, tileTopCenter + new Vector3(0.30f, 0.12f, 0.0f), new Vector3(0.18f, 0.03f, 0.04f), woodWarm, woodDark);
+        // Wooden wagon bed + hitch tongue pointing East (+X) toward oxen yoke
+        AddBox(shadedSurface, wagonOrigin + new Vector3(0.0f, 0.14f, 0.0f), new Vector3(0.44f, 0.07f, 0.25f), WoodWarm, WoodDark);
+        AddBox(shadedSurface, wagonOrigin + new Vector3(0.32f, 0.12f, 0.0f), new Vector3(0.26f, 0.03f, 0.04f), WoodWarm, WoodDark);
+        AddBox(shadedSurface, wagonOrigin + new Vector3(0.42f, 0.13f, 0.0f), new Vector3(0.04f, 0.04f, 0.24f), WoodWarm, WoodDark);
+
+        // Pair of low-poly oxen silhouettes hitched ahead of the wagon
+        ReadOnlySpan<float> oxenZ = [-0.09f, 0.09f];
+        foreach (float oz in oxenZ)
+        {
+            Vector3 oxCenter = wagonOrigin + new Vector3(0.42f, 0.0f, oz);
+            AddBox(shadedSurface, oxCenter + new Vector3(0.0f, 0.11f, 0.0f), new Vector3(0.18f, 0.11f, 0.09f), oxHide, oxDark);
+            AddBox(shadedSurface, oxCenter + new Vector3(0.11f, 0.13f, 0.0f), new Vector3(0.08f, 0.08f, 0.07f), oxHide, oxDark);
+            AddBox(shadedSurface, oxCenter + new Vector3(0.13f, 0.18f, -0.04f), new Vector3(0.02f, 0.04f, 0.02f), oxHorn, oxHorn);
+            AddBox(shadedSurface, oxCenter + new Vector3(0.13f, 0.18f, 0.04f), new Vector3(0.02f, 0.04f, 0.02f), oxHorn, oxHorn);
+        }
 
         // Arched low-poly pioneer canvas canopy
-        float baseY = tileTopCenter.Y + 0.175f;
-        float midY = tileTopCenter.Y + 0.33f;
-        float ridgeY = tileTopCenter.Y + 0.40f;
-        float x0 = tileTopCenter.X - 0.21f;
-        float x1 = tileTopCenter.X + 0.21f;
+        float baseY = wagonOrigin.Y + 0.175f;
+        float midY = wagonOrigin.Y + 0.33f;
+        float ridgeY = wagonOrigin.Y + 0.41f;
+        float x0 = wagonOrigin.X - 0.20f;
+        float x1 = wagonOrigin.X + 0.20f;
         const float zW = 0.125f;
         const float zMid = 0.105f;
 
-        var flB = new Vector3(x1, baseY, tileTopCenter.Z - zW);
-        var frB = new Vector3(x1, baseY, tileTopCenter.Z + zW);
-        var blB = new Vector3(x0, baseY, tileTopCenter.Z - zW);
-        var brB = new Vector3(x0, baseY, tileTopCenter.Z + zW);
+        var flB = new Vector3(x1, baseY, wagonOrigin.Z - zW);
+        var frB = new Vector3(x1, baseY, wagonOrigin.Z + zW);
+        var blB = new Vector3(x0, baseY, wagonOrigin.Z - zW);
+        var brB = new Vector3(x0, baseY, wagonOrigin.Z + zW);
 
-        var flM = new Vector3(x1, midY, tileTopCenter.Z - zMid);
-        var frM = new Vector3(x1, midY, tileTopCenter.Z + zMid);
-        var blM = new Vector3(x0, midY, tileTopCenter.Z - zMid);
-        var brM = new Vector3(x0, midY, tileTopCenter.Z + zMid);
+        var flM = new Vector3(x1, midY, wagonOrigin.Z - zMid);
+        var frM = new Vector3(x1, midY, wagonOrigin.Z + zMid);
+        var blM = new Vector3(x0, midY, wagonOrigin.Z - zMid);
+        var brM = new Vector3(x0, midY, wagonOrigin.Z + zMid);
 
-        var fRidge = new Vector3(x1, ridgeY, tileTopCenter.Z);
-        var bRidge = new Vector3(x0, ridgeY, tileTopCenter.Z);
+        var fRidge = new Vector3(x1, ridgeY, wagonOrigin.Z);
+        var bRidge = new Vector3(x0, ridgeY, wagonOrigin.Z);
 
         // Canopy sides & roof slopes (clockwise from outside)
-        AddFlatQuad(surface, flM, blM, blB, flB, creamShade);
-        AddFlatQuad(surface, brM, frM, frB, brB, creamShade);
-        AddFlatQuad(surface, fRidge, bRidge, blM, flM, creamCanopy);
-        AddFlatQuad(surface, bRidge, fRidge, frM, brM, creamCanopy);
+        AddFlatQuad(shadedSurface, flM, blM, blB, flB, CreamShade);
+        AddFlatQuad(shadedSurface, brM, frM, frB, brB, CreamShade);
+        AddFlatQuad(shadedSurface, fRidge, bRidge, blM, flM, CreamLight);
+        AddFlatQuad(shadedSurface, bRidge, fRidge, frM, brM, CreamLight);
 
         // Front (+X) & Back (-X) canvas caps
-        AddFlatQuad(surface, frM, flM, flB, frB, woodDark);
-        AddFlatTriangle(surface, frM, fRidge, flM, woodDark);
-        AddFlatQuad(surface, blM, brM, brB, blB, creamShade);
-        AddFlatTriangle(surface, blM, bRidge, brM, creamCanopy);
+        AddFlatQuad(shadedSurface, frM, flM, flB, frB, WoodDark);
+        AddFlatTriangle(shadedSurface, frM, fRidge, flM, WoodDark);
+        AddFlatQuad(shadedSurface, blM, brM, brB, blB, CreamShade);
+        AddFlatTriangle(shadedSurface, blM, bRidge, brM, CreamLight);
 
-        // Survey flag mast + double-sided cyan pennant on rear-left corner
-        Vector3 flagBase = tileTopCenter + new Vector3(-0.20f, 0.17f, -0.14f);
-        AddBox(surface, flagBase + new Vector3(0.0f, 0.21f, 0.0f), new Vector3(0.025f, 0.42f, 0.025f), woodWarm, woodDark);
-        Vector3 p0 = flagBase + new Vector3(0.0f, 0.41f, 0.0f);
-        Vector3 p1 = flagBase + new Vector3(0.0f, 0.29f, 0.0f);
-        Vector3 p2 = flagBase + new Vector3(-0.18f, 0.35f, 0.0f);
-        AddFlatTriangle(surface, p0, p1, p2, cyanFaction);
-        AddFlatTriangle(surface, p0, p2, p1, cyanFaction);
+        // Survey flag mast + glowing double-sided cyan pennant on rear-left corner
+        Vector3 flagBase = wagonOrigin + new Vector3(-0.18f, 0.17f, -0.14f);
+        AddBox(shadedSurface, flagBase + new Vector3(0.0f, 0.22f, 0.0f), new Vector3(0.025f, 0.44f, 0.025f), WoodWarm, WoodDark);
+        Vector3 p0 = flagBase + new Vector3(0.0f, 0.43f, 0.0f);
+        Vector3 p1 = flagBase + new Vector3(0.0f, 0.30f, 0.0f);
+        Vector3 p2 = flagBase + new Vector3(-0.19f, 0.365f, 0.0f);
+        AddFlatTriangle(emissiveSurface, p0, p1, p2, CyanFaction);
+        AddFlatTriangle(emissiveSurface, p0, p2, p1, CyanFaction);
     }
 
-    public static StandardMaterial3D CreateVertexColorMaterial(bool unshaded = false, float roughness = 0.85f)
+    public static void AddPioneerCamp(
+        SurfaceTool shadedSurface,
+        SurfaceTool emissiveSurface,
+        Vector3 tileTopCenter)
     {
-        return new StandardMaterial3D
+        ArgumentNullException.ThrowIfNull(shadedSurface);
+        ArgumentNullException.ThrowIfNull(emissiveSurface);
+
+        // Glowing cyan camp perimeter ring
+        AddFlatRing(emissiveSurface, tileTopCenter, 0.38f, 0.48f, tileTopCenter.Y + 0.024f, 20, CyanFaction);
+        AddFlatRing(shadedSurface, tileTopCenter, 0.34f, 0.38f, tileTopCenter.Y + 0.024f, 20, CyanDarkRim);
+
+        // Stylized cream A-frame pioneer tent with timber ridge pole
+        Vector3 tentCenter = tileTopCenter + new Vector3(-0.12f, 0.0f, -0.04f);
+        float baseY = tentCenter.Y + 0.01f;
+        float peakY = tentCenter.Y + 0.34f;
+        float x0 = tentCenter.X - 0.22f;
+        float x1 = tentCenter.X + 0.22f;
+        float z0 = tentCenter.Z - 0.18f;
+        float z1 = tentCenter.Z + 0.18f;
+
+        var n0 = new Vector3(x0, baseY, z0);
+        var n1 = new Vector3(x1, baseY, z0);
+        var s0 = new Vector3(x0, baseY, z1);
+        var s1 = new Vector3(x1, baseY, z1);
+        var r0 = new Vector3(x0, peakY, tentCenter.Z);
+        var r1 = new Vector3(x1, peakY, tentCenter.Z);
+
+        AddFlatQuad(shadedSurface, r1, r0, n0, n1, CreamLight);
+        AddFlatQuad(shadedSurface, r0, r1, s1, s0, CreamShade);
+        AddFlatTriangle(shadedSurface, s1, r1, n1, WoodDark);
+        AddFlatTriangle(shadedSurface, n0, r0, s0, CreamShade);
+        AddBox(shadedSurface, tentCenter + new Vector3(0.0f, 0.34f, 0.0f), new Vector3(0.48f, 0.03f, 0.03f), WoodWarm, WoodDark);
+
+        // Stacked timber logs beside the tent
+        Vector3 logBase = tileTopCenter + new Vector3(0.20f, 0.04f, 0.16f);
+        AddBox(shadedSurface, logBase + new Vector3(0.0f, 0.0f, -0.05f), new Vector3(0.24f, 0.06f, 0.06f), WoodWarm, WoodDark);
+        AddBox(shadedSurface, logBase + new Vector3(0.0f, 0.0f, 0.04f), new Vector3(0.24f, 0.06f, 0.06f), WoodWarm, WoodDark);
+        AddBox(shadedSurface, logBase + new Vector3(0.0f, 0.055f, -0.005f), new Vector3(0.22f, 0.06f, 0.06f), WoodWarm, WoodDark);
+
+        // Tall cyan banner flagpole
+        Vector3 poleBase = tileTopCenter + new Vector3(0.22f, 0.01f, -0.18f);
+        AddBox(shadedSurface, poleBase + new Vector3(0.0f, 0.34f, 0.0f), new Vector3(0.035f, 0.68f, 0.035f), WoodWarm, WoodDark);
+        Vector3 bTop = poleBase + new Vector3(0.0f, 0.67f, 0.0f);
+        Vector3 bBot = poleBase + new Vector3(0.0f, 0.45f, 0.0f);
+        Vector3 bTip = poleBase + new Vector3(0.26f, 0.56f, 0.0f);
+        AddFlatTriangle(emissiveSurface, bTop, bTip, bBot, CyanFaction);
+        AddFlatTriangle(emissiveSurface, bTop, bBot, bTip, CyanFaction);
+    }
+
+    public static void AddCity(
+        SurfaceTool shadedSurface,
+        SurfaceTool emissiveSurface,
+        Vector3 tileTopCenter)
+    {
+        ArgumentNullException.ThrowIfNull(shadedSurface);
+        ArgumentNullException.ThrowIfNull(emissiveSurface);
+
+        var stoneLight = new Color(0.84f, 0.85f, 0.88f);
+        var stoneDark = new Color(0.60f, 0.63f, 0.68f);
+        var roofTerra = new Color(0.82f, 0.34f, 0.22f);
+        var roofShade = new Color(0.64f, 0.24f, 0.15f);
+
+        // Glowing cyan city ring
+        AddFlatRing(emissiveSurface, tileTopCenter, 0.44f, 0.55f, tileTopCenter.Y + 0.025f, 24, CyanFaction);
+        AddFlatRing(shadedSurface, tileTopCenter, 0.39f, 0.44f, tileTopCenter.Y + 0.025f, 24, CyanDarkRim);
+
+        // Central Citadel Keep + spire roof
+        Vector3 keepCenter = tileTopCenter + new Vector3(0.0f, 0.0f, -0.04f);
+        AddBox(shadedSurface, keepCenter + new Vector3(0.0f, 0.22f, 0.0f), new Vector3(0.32f, 0.44f, 0.32f), stoneLight, stoneDark);
+        AddBox(shadedSurface, keepCenter + new Vector3(0.0f, 0.46f, 0.0f), new Vector3(0.36f, 0.06f, 0.36f), stoneLight, stoneDark);
+        AddCone(shadedSurface, keepCenter + new Vector3(0.0f, 0.49f, 0.0f), 0.24f, 0.26f, sides: 4, roofTerra);
+
+        // Surrounding low-poly houses with terracotta pitched roofs
+        ReadOnlySpan<(float Dx, float Dz, float W, float H, float D)> houses =
+        [
+            (-0.30f, 0.16f, 0.18f, 0.18f, 0.16f),
+            (0.28f, 0.18f, 0.20f, 0.16f, 0.16f),
+            (-0.26f, -0.22f, 0.16f, 0.15f, 0.15f),
+            (0.28f, -0.18f, 0.17f, 0.17f, 0.15f),
+        ];
+
+        foreach ((float hx, float hz, float w, float h, float d) in houses)
+        {
+            Vector3 hc = tileTopCenter + new Vector3(hx, 0.0f, hz);
+            AddBox(shadedSurface, hc + new Vector3(0.0f, h * 0.5f, 0.0f), new Vector3(w, h, d), CreamLight, CreamShade);
+            AddCone(shadedSurface, hc + new Vector3(0.0f, h, 0.0f), MathF.Max(w, d) * 0.72f, 0.12f, sides: 4, roofShade);
+        }
+
+        // Tall glowing cyan citadel banner above keep
+        Vector3 mastBase = keepCenter + new Vector3(0.0f, 0.74f, 0.0f);
+        AddBox(shadedSurface, mastBase + new Vector3(0.0f, 0.16f, 0.0f), new Vector3(0.03f, 0.32f, 0.03f), WoodWarm, WoodDark);
+        Vector3 f0 = mastBase + new Vector3(0.0f, 0.31f, 0.0f);
+        Vector3 f1 = mastBase + new Vector3(0.0f, 0.13f, 0.0f);
+        Vector3 f2 = mastBase + new Vector3(0.26f, 0.22f, 0.0f);
+        AddFlatTriangle(emissiveSurface, f0, f2, f1, CyanFaction);
+        AddFlatTriangle(emissiveSurface, f0, f1, f2, CyanFaction);
+    }
+
+    public static StandardMaterial3D CreateVertexColorMaterial(
+        bool unshaded = false,
+        float roughness = 0.85f,
+        bool transparent = false,
+        float emissionEnergy = 0.0f)
+    {
+        var material = new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
             Roughness = roughness,
@@ -392,6 +604,20 @@ internal static class HexMeshBuilder
                 ? BaseMaterial3D.ShadingModeEnum.Unshaded
                 : BaseMaterial3D.ShadingModeEnum.PerPixel,
         };
+
+        if (transparent)
+        {
+            material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+        }
+
+        if (emissionEnergy > 0.0f)
+        {
+            material.EmissionEnabled = true;
+            material.Emission = CyanFaction;
+            material.EmissionEnergyMultiplier = emissionEnergy;
+        }
+
+        return material;
     }
 
     public static void AddFlatTriangle(SurfaceTool surface, Vector3 v0, Vector3 v1, Vector3 v2, Color color)

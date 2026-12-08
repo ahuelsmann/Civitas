@@ -41,4 +41,43 @@ internal static class HexGridLayout
         int dirIndex = (int)direction;
         return (GetCornerOffset(dirIndex, hexRadius) + GetCornerOffset((dirIndex + 1) % 6, hexRadius)) * 0.5f;
     }
+
+    public static HexCoord WorldToHex(Vector3 worldPosition, float hexRadius = HexRadius)
+    {
+        float qFrac = (((Sqrt3 / 3.0f) * worldPosition.X) - ((1.0f / 3.0f) * worldPosition.Z)) / hexRadius;
+        float rFrac = ((2.0f / 3.0f) * worldPosition.Z) / hexRadius;
+        float sFrac = -qFrac - rFrac;
+
+        int qRound = Mathf.RoundToInt(qFrac);
+        int rRound = Mathf.RoundToInt(rFrac);
+        int sRound = Mathf.RoundToInt(sFrac);
+
+        float qDiff = MathF.Abs(qRound - qFrac);
+        float rDiff = MathF.Abs(rRound - rFrac);
+        float sDiff = MathF.Abs(sRound - sFrac);
+
+        if (qDiff > rDiff && qDiff > sDiff)
+        {
+            qRound = -rRound - sRound;
+        }
+        else if (rDiff > sDiff)
+        {
+            rRound = -qRound - sRound;
+        }
+
+        return new HexCoord(qRound, rRound);
+    }
+
+    public static bool IsPointInsideHexXZ(Vector3 worldPoint, Vector3 hexCenter, float hexRadius = HexRadius)
+    {
+        float dx = MathF.Abs(worldPoint.X - hexCenter.X);
+        float dz = MathF.Abs(worldPoint.Z - hexCenter.Z);
+        float halfWidth = Sqrt3 * 0.5f * hexRadius;
+        if (dx > halfWidth || dz > hexRadius)
+        {
+            return false;
+        }
+
+        return (halfWidth * hexRadius) - (halfWidth * dz) - (0.5f * hexRadius * dx) >= 0.0f;
+    }
 }

@@ -29,7 +29,14 @@ public partial class CommandLedgerHud : CanvasLayer
         BuildLedgerOverlay();
     }
 
-    internal void UpdateStatus(MapScale scale, CameraViewMode viewMode, float yawDegrees, float orthoSize)
+    internal void UpdateStatus(
+        MapScale scale,
+        CameraViewMode viewMode,
+        float yawDegrees,
+        float orthoSize,
+        PlanetTurnSession session,
+        bool isGridVisible,
+        HexCoord? selectedCoord)
     {
         if (_statusLabel is null)
         {
@@ -38,7 +45,7 @@ public partial class CommandLedgerHud : CanvasLayer
 
         string scaleLabel = scale switch
         {
-            MapScale.Planet => "Earth (Planet)",
+            MapScale.Planet => "Earth",
             MapScale.StarSystem => "Star System",
             MapScale.Galaxy => "Galaxy",
             _ => scale.ToString(),
@@ -48,10 +55,38 @@ public partial class CommandLedgerHud : CanvasLayer
             ? "90° 2D"
             : "32° 3D";
 
+        string settlerStatus = session.Settler.IsAlive
+            ? string.Create(CultureInfo.InvariantCulture, $"Settler {session.Settler.MovementPoints}/{session.Settler.MaxMovementPoints} MP")
+            : "Settler Consumed";
+
+        int camps = session.CountSettlements(SettlementStage.PioneerCamp);
+        int cities = session.CountSettlements(SettlementStage.City);
+        string gridState = isGridVisible ? "ON" : "OFF";
+
+        string selectedInfo = string.Empty;
+        if (selectedCoord.HasValue)
+        {
+            (int sCol, int sRow) = selectedCoord.Value.ToOffset();
+            if (session.Dimensions.IsOffsetInBounds(sCol, sRow))
+            {
+                if (session.Fog.GetVisibility(sCol, sRow) == VisibilityState.Unexplored)
+                {
+                    selectedInfo = string.Create(CultureInfo.InvariantCulture, $"  |  Hex ({sCol},{sRow}) Unexplored");
+                }
+                else
+                {
+                    TerrainKind terrain = session.GetTerrain(sCol, sRow);
+                    SettlementStage stage = session.GetSettlementStage(selectedCoord.Value);
+                    string stageSuffix = stage == SettlementStage.None ? string.Empty : $" [{stage}]";
+                    selectedInfo = string.Create(CultureInfo.InvariantCulture, $"  |  Hex ({sCol},{sRow}) {terrain}{stageSuffix}");
+                }
+            }
+        }
+
         int yawRounded = Mathf.RoundToInt(yawDegrees) % 360;
         _statusLabel.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"CIVITAS  |  View: {scaleLabel}  |  Camera: {cameraLabel}  |  Yaw: {yawRounded}°  |  Zoom: {orthoSize:0.0}");
+            $"CIVITAS  |  Turn {session.TurnNumber}  |  {settlerStatus}  |  Camps: {camps}  Cities: {cities}  |  Grid: {gridState}  |  {scaleLabel} ({cameraLabel}, {yawRounded}°, {orthoSize:0.0}x){selectedInfo}");
     }
 
     internal void ToggleLedger(IReadOnlyList<LedgerEntry> entries, MapScale activeScale)
@@ -211,24 +246,24 @@ public partial class CommandLedgerHud : CanvasLayer
             OffsetLeft = 16.0f,
             OffsetTop = 16.0f,
         };
-        panel.AddThemeStyleboxOverride("panel", CreateSlateStyleBox(new Color(0.07f, 0.10f, 0.14f, 0.90f), new Color(0.26f, 0.38f, 0.50f, 0.90f), 12));
+        panel.AddThemeStyleboxOverride("panel", CreateSlateStyleBox(new Color(0.07f, 0.10f, 0.14f, 0.90f), new Color(0.20f, 0.72f, 0.86f, 0.90f), 12));
 
         var vbox = new VBoxContainer();
         vbox.AddThemeConstantOverride("separation", 4);
 
         _statusLabel = new Label
         {
-            Text = "CIVITAS  |  View: Earth (Planet)  |  Camera: 32° 3D  |  Yaw: 0°",
+            Text = "CIVITAS  |  Turn 1  |  Settler 2/2 MP  |  Camps: 0  Cities: 0  |  Grid: ON",
         };
         _statusLabel.AddThemeFontSizeOverride("font_size", 15);
         _statusLabel.AddThemeColorOverride("font_color", new Color(0.94f, 0.96f, 0.98f));
 
         _hintsLabel = new Label
         {
-            Text = "WASD/Arrows/MMB: Pan  |  Q/E/RMB: 360° Rotate  |  Tab: 32° 3D ↔ 90° 2D  |  Wheel & 1/2/3: Earth/Star/Galaxy  |  F1: Ledger  |  R: Reset",
+            Text = "LMB: Move/Select  |  B: Settle  |  U: Upgrade City  |  Space: End Turn  |  G: Grid  |  WASD/MMB: Pan  |  Q/E/RMB: Rotate  |  Tab: 3D↔2D  |  1/2/3: Scale  |  F1: Ledger  |  R: Reset",
         };
         _hintsLabel.AddThemeFontSizeOverride("font_size", 12);
-        _hintsLabel.AddThemeColorOverride("font_color", new Color(0.68f, 0.78f, 0.88f));
+        _hintsLabel.AddThemeColorOverride("font_color", new Color(0.70f, 0.82f, 0.92f));
 
         vbox.AddChild(_statusLabel);
         vbox.AddChild(_hintsLabel);
@@ -247,17 +282,17 @@ public partial class CommandLedgerHud : CanvasLayer
             AnchorTop = 0.14f,
             AnchorBottom = 0.86f,
         };
-        _ledgerPanel.AddThemeStyleboxOverride("panel", CreateSlateStyleBox(new Color(0.06f, 0.09f, 0.13f, 0.95f), new Color(0.95f, 0.74f, 0.22f, 0.90f), 16));
+        _ledgerPanel.AddThemeStyleboxOverride("panel", CreateSlateStyleBox(new Color(0.06f, 0.09f, 0.13f, 0.95f), new Color(0.20f, 0.84f, 0.96f, 0.90f), 16));
 
         var vbox = new VBoxContainer();
         vbox.AddThemeConstantOverride("separation", 10);
 
         var title = new Label
         {
-            Text = "F1 — COMMAND LEDGER (WORLD, UNITS & TILE-OWNED BORDERS)",
+            Text = "F1 — COMMAND LEDGER (WORLD, UNITS, SETTLEMENTS & BORDERS)",
         };
         title.AddThemeFontSizeOverride("font_size", 18);
-        title.AddThemeColorOverride("font_color", new Color(0.98f, 0.82f, 0.34f));
+        title.AddThemeColorOverride("font_color", new Color(0.32f, 0.92f, 1.00f));
 
         _ledgerSubtitle = new Label
         {

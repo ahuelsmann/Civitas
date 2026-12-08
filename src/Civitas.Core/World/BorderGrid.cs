@@ -33,14 +33,14 @@ public sealed class BorderGrid
     /// Gets the <see cref="TileBorderState"/> at canonical offset coordinates <c>(col, row)</c>.
     /// </summary>
     public TileBorderState GetTile(int col, int row) =>
-        _tiles[ResolveOffsetIndex(Dimensions, col, row)];
+        _tiles[Dimensions.ResolveOffsetIndex(col, row)];
 
     /// <summary>
     /// Gets the <see cref="TileBorderState"/> at axial coordinate <paramref name="coord"/>,
     /// applying East-West cylindrical wrapping when enabled.
     /// </summary>
     public TileBorderState GetTile(HexCoord coord) =>
-        _tiles[ResolveAxialIndex(Dimensions, coord, out _)];
+        _tiles[Dimensions.ResolveAxialIndex(coord, out _)];
 
     /// <summary>
     /// Attempts to read the <see cref="TileBorderState"/> at <paramref name="coord"/>,
@@ -48,7 +48,7 @@ public sealed class BorderGrid
     /// </summary>
     public bool TryGetTile(HexCoord coord, out TileBorderState state)
     {
-        if (!TryResolveAxialIndex(Dimensions, coord, out int index, out _))
+        if (!Dimensions.TryResolveAxialIndex(coord, out int index, out _))
         {
             state = default;
             return false;
@@ -62,14 +62,14 @@ public sealed class BorderGrid
     /// Sets the <see cref="TileBorderState"/> at canonical offset coordinates <c>(col, row)</c>.
     /// </summary>
     public void SetTile(int col, int row, TileBorderState state) =>
-        _tiles[ResolveOffsetIndex(Dimensions, col, row)] = state;
+        _tiles[Dimensions.ResolveOffsetIndex(col, row)] = state;
 
     /// <summary>
     /// Sets the <see cref="TileBorderState"/> at axial coordinate <paramref name="coord"/>,
     /// applying East-West cylindrical wrapping when enabled.
     /// </summary>
     public void SetTile(HexCoord coord, TileBorderState state) =>
-        _tiles[ResolveAxialIndex(Dimensions, coord, out _)] = state;
+        _tiles[Dimensions.ResolveAxialIndex(coord, out _)] = state;
 
     /// <summary>
     /// Clears all border structures and crossings from the grid.
@@ -83,7 +83,7 @@ public sealed class BorderGrid
     /// </summary>
     public HexEdgeMask GetConnectionMask(int col, int row)
     {
-        _ = ResolveOffsetIndex(Dimensions, col, row);
+        _ = Dimensions.ResolveOffsetIndex(col, row);
         return ComputeConnectionMask(Dimensions, _tiles, HexCoord.FromOffset(col, row));
     }
 
@@ -112,7 +112,7 @@ public sealed class BorderGrid
                 nameof(tiles));
         }
 
-        int centerIndex = ResolveAxialIndex(dimensions, coord, out HexCoord canonicalCenter);
+        int centerIndex = dimensions.ResolveAxialIndex(coord, out HexCoord canonicalCenter);
         if (!tiles[centerIndex].IsBorderTile)
         {
             return HexEdgeMask.None;
@@ -122,7 +122,7 @@ public sealed class BorderGrid
         foreach (HexDirection direction in HexDirectionExtensions.All)
         {
             if (dimensions.TryResolveNeighbor(canonicalCenter, direction, out HexCoord neighbor) &&
-                TryResolveAxialIndex(dimensions, neighbor, out int neighborIndex, out _) &&
+                dimensions.TryResolveAxialIndex(neighbor, out int neighborIndex, out _) &&
                 tiles[neighborIndex].IsBorderTile)
             {
                 mask = mask.WithEdge(direction);
@@ -169,78 +169,5 @@ public sealed class BorderGrid
         }
 
         return count;
-    }
-
-    private static int ResolveOffsetIndex(HexMapDimensions dimensions, int col, int row)
-    {
-        if ((uint)col >= (uint)dimensions.Width)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(col),
-                col,
-                $"Offset column {col} is outside map width [0, {dimensions.Width - 1}].");
-        }
-
-        if ((uint)row >= (uint)dimensions.Height)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(row),
-                row,
-                $"Offset row {row} is outside map height [0, {dimensions.Height - 1}].");
-        }
-
-        return (row * dimensions.Width) + col;
-    }
-
-    private static int ResolveAxialIndex(
-        HexMapDimensions dimensions,
-        HexCoord coord,
-        out HexCoord canonicalCoord)
-    {
-        if (!TryResolveAxialIndex(dimensions, coord, out int index, out canonicalCoord))
-        {
-            (int rawCol, int rawRow) = coord.ToOffset();
-            throw new ArgumentOutOfRangeException(
-                nameof(coord),
-                $"Axial coordinate ({coord.Q}, {coord.R}) [offset ({rawCol}, {rawRow})] is outside map bounds {dimensions.Width}x{dimensions.Height}.");
-        }
-
-        return index;
-    }
-
-    private static bool TryResolveAxialIndex(
-        HexMapDimensions dimensions,
-        HexCoord coord,
-        out int index,
-        out HexCoord canonicalCoord)
-    {
-        (int rawCol, int row) = coord.ToOffset();
-        if (!dimensions.IsRowInBounds(row))
-        {
-            index = -1;
-            canonicalCoord = default;
-            return false;
-        }
-
-        int col;
-        if (dimensions.WrapsEastWest)
-        {
-            col = dimensions.WrapOffsetColumn(rawCol);
-        }
-        else
-        {
-            if ((uint)rawCol >= (uint)dimensions.Width)
-            {
-                index = -1;
-                canonicalCoord = default;
-                return false;
-            }
-
-            col = rawCol;
-        }
-
-        canonicalCoord = HexCoord.FromOffset(col, row);
-        index = (row * dimensions.Width) + col;
-        return true;
     }
 }

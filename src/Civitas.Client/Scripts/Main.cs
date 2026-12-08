@@ -5,26 +5,33 @@ namespace Civitas.Client;
 
 /// <summary>
 /// Root Godot scene controller assembling the A+B Hybrid 3D hex layers, multi-scale camera rig,
-/// lighting, and F1 Command Ledger overlay.
+/// ACES lighting, interactive Settler -> Pioneer Camp -> City gameplay, and F1 Command Ledger overlay.
 /// </summary>
 public partial class Main : Node3D
 {
     private WorldMapSceneBuilder _sceneBuilder = null!;
     private MultiScaleCameraRig _cameraRig = null!;
     private CommandLedgerHud _hud = null!;
+    private Godot.Environment _worldEnvironment = null!;
 
     private Node3D _planetLayer = null!;
     private Node3D _starSystemLayer = null!;
     private Node3D _galaxyLayer = null!;
+
+    private bool _isGridVisible = true;
+    private HexCoord? _selectedCoord;
 
     public override void _Ready()
     {
         SetupLightingAndEnvironment();
 
         _sceneBuilder = new WorldMapSceneBuilder();
-        _planetLayer = _sceneBuilder.BuildPlanetLayer();
+        _selectedCoord = _sceneBuilder.Session.Settler.Position;
+
+        _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord);
         _starSystemLayer = _sceneBuilder.BuildStarSystemLayer();
         _galaxyLayer = _sceneBuilder.BuildGalaxyLayer();
+        _sceneBuilder.SetGridVisible(_isGridVisible);
 
         _starSystemLayer.Position = _sceneBuilder.GetLayerOffset(MapScale.StarSystem);
         _starSystemLayer.Scale = Vector3.One * WorldMapSceneBuilder.GetLayerScaleFactor(MapScale.StarSystem);
@@ -51,11 +58,25 @@ public partial class Main : Node3D
             _cameraRig.ActiveScale,
             _cameraRig.ViewMode,
             _cameraRig.YawDegrees,
-            _cameraRig.OrthoSize);
+            _cameraRig.OrthoSize,
+            _sceneBuilder.Session,
+            _isGridVisible,
+            _selectedCoord);
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event is InputEventMouseButton mouseButton &&
+            mouseButton.Pressed &&
+            mouseButton.ButtonIndex == MouseButton.Left &&
+            !_hud.IsLedgerOpen &&
+            _cameraRig.ActiveScale == MapScale.Planet)
+        {
+            HandlePlanetLeftClick(mouseButton.Position);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (@event is not InputEventKey keyEvent || !keyEvent.Pressed || keyEvent.Echo)
         {
             return;
@@ -66,7 +87,7 @@ public partial class Main : Node3D
             if (keyEvent.Keycode == Key.F1)
             {
                 _hud.ToggleLedger(
-                    _sceneBuilder.BuildLedgerEntries(_cameraRig.ActiveScale),
+                    _sceneBuilder.BuildLedgerEntries(_cameraRig.ActiveScale, _isGridVisible, _selectedCoord),
                     _cameraRig.ActiveScale);
                 _cameraRig.SetNavigationLocked(false);
                 GetViewport().SetInputAsHandled();
@@ -90,9 +111,45 @@ public partial class Main : Node3D
 
             case Key.F1:
                 _hud.ToggleLedger(
-                    _sceneBuilder.BuildLedgerEntries(_cameraRig.ActiveScale),
+                    _sceneBuilder.BuildLedgerEntries(_cameraRig.ActiveScale, _isGridVisible, _selectedCoord),
                     _cameraRig.ActiveScale);
                 _cameraRig.SetNavigationLocked(_hud.IsLedgerOpen);
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case Key.G:
+                _isGridVisible = !_isGridVisible;
+                _sceneBuilder.SetGridVisible(_isGridVisible);
+                _hud.RefreshLedgerIfOpen(
+                    _sceneBuilder.BuildLedgerEntries(_cameraRig.ActiveScale, _isGridVisible, _selectedCoord),
+                    _cameraRig.ActiveScale);
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case Key.B:
+                if (_cameraRig.ActiveScale == MapScale.Planet && _sceneBuilder.Session.TrySettle())
+                {
+                    _selectedCoord = _sceneBuilder.Session.Settler.Position;
+                    RefreshHudAndPlanet();
+                }
+
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case Key.U:
+                if (_cameraRig.ActiveScale == MapScale.Planet &&
+                    _sceneBuilder.TryUpgradeSelectedOrActiveCamp(_selectedCoord, out HexCoord upgradedCoord))
+                {
+                    _selectedCoord = upgradedCoord;
+                    RefreshHudAndPlanet();
+                }
+
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case Key.Space:
+                _sceneBuilder.Session.EndTurn();
+                RefreshHudAndPlanet();
                 GetViewport().SetInputAsHandled();
                 break;
 
@@ -123,14 +180,49 @@ public partial class Main : Node3D
         }
     }
 
+    private void HandlePlanetLeftClick(Vector2 screenPosition)
+    {
+        if (!_sceneBuilder.TryPickPlanetHex(_cameraRig.Camera, screenPosition, out HexCoord clickedCoord))
+        {
+            return;
+        }
+
+        if (_sceneBuilder.Session.CanMoveSettlerTo(clickedCoord) &&
+            _sceneBuilder.Session.TryMoveSettler(clickedCoord))
+        {
+            _selectedCoord = _sceneBuilder.Session.Settler.Position;
+        }
+        else
+        {
+            _selectedCoord = clickedCoord;
+        }
+
+        RefreshHudAndPlanet();
+    }
+
+    private void RefreshHudAndPlanet()
+    {
+        _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord);
+        _hud.RefreshLedgerIfOpen(
+            _sceneBuilder.BuildLedgerEntries(_cameraRig.ActiveScale, _isGridVisible, _selectedCoord),
+            _cameraRig.ActiveScale);
+    }
+
     private void OnScaleChanged(MapScale activeScale)
     {
         _planetLayer.Visible = activeScale == MapScale.Planet;
         _starSystemLayer.Visible = activeScale == MapScale.StarSystem;
         _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
 
+        if (_worldEnvironment is not null)
+        {
+            _worldEnvironment.BackgroundColor = activeScale == MapScale.Planet
+                ? new Color(0.045f, 0.090f, 0.155f)
+                : new Color(0.035f, 0.025f, 0.085f);
+        }
+
         _hud.RefreshLedgerIfOpen(
-            _sceneBuilder.BuildLedgerEntries(activeScale),
+            _sceneBuilder.BuildLedgerEntries(activeScale, _isGridVisible, _selectedCoord),
             activeScale);
     }
 
@@ -139,36 +231,45 @@ public partial class Main : Node3D
         var sunLight = new DirectionalLight3D
         {
             Name = "SunLight",
-            LightColor = new Color(1.0f, 0.96f, 0.88f),
-            LightEnergy = 1.25f,
-            ShadowEnabled = false,
-            RotationDegrees = new Vector3(-52.0f, 34.0f, 0.0f),
+            LightColor = new Color(1.0f, 0.94f, 0.82f),
+            LightEnergy = 1.45f,
+            ShadowEnabled = true,
+            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
+            ShadowBias = 0.03f,
+            RotationDegrees = new Vector3(-48.0f, 36.0f, 0.0f),
         };
         AddChild(sunLight);
 
         var fillLight = new DirectionalLight3D
         {
             Name = "SkyFillLight",
-            LightColor = new Color(0.65f, 0.78f, 0.95f),
-            LightEnergy = 0.40f,
+            LightColor = new Color(0.58f, 0.76f, 0.98f),
+            LightEnergy = 0.42f,
             ShadowEnabled = false,
             RotationDegrees = new Vector3(-35.0f, -145.0f, 0.0f),
         };
         AddChild(fillLight);
 
-        var environment = new Godot.Environment
+        _worldEnvironment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
-            BackgroundColor = new Color(0.0705882f, 0.0980392f, 0.133333f),
+            BackgroundColor = new Color(0.045f, 0.090f, 0.155f),
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color(0.54f, 0.62f, 0.74f),
+            AmbientLightColor = new Color(0.56f, 0.65f, 0.78f),
             AmbientLightEnergy = 0.55f,
+            TonemapMode = Godot.Environment.ToneMapper.Aces,
+            TonemapExposure = 1.05f,
+            GlowEnabled = true,
+            GlowIntensity = 0.55f,
+            GlowBloom = 0.22f,
+            GlowHdrThreshold = 0.92f,
+            GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
         };
 
         var worldEnv = new WorldEnvironment
         {
             Name = "WorldEnvironment",
-            Environment = environment,
+            Environment = _worldEnvironment,
         };
         AddChild(worldEnv);
     }
