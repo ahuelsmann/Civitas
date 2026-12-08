@@ -441,11 +441,20 @@ public sealed class PlanetTurnSession
     public static ResourceYield GetTerrainBaseYield(TerrainKind terrain) =>
         terrain switch
         {
-            TerrainKind.Grassland => new ResourceYield(food: 1),
-            TerrainKind.Forest => new ResourceYield(materials: 1),
-            TerrainKind.Hills => new ResourceYield(materials: 1),
-            TerrainKind.Coast => new ResourceYield(food: 1),
-            TerrainKind.Ocean or TerrainKind.Mountain => ResourceYield.Zero,
+            TerrainKind.Grassland or TerrainKind.Plains => new ResourceYield(food: 1),
+            TerrainKind.Forest or TerrainKind.Hills => new ResourceYield(materials: 1),
+            TerrainKind.Coast or TerrainKind.Marsh => new ResourceYield(food: 1),
+            TerrainKind.Jungle => new ResourceYield(food: 1, materials: 1),
+            TerrainKind.Oasis => new ResourceYield(food: 2, credits: 1),
+            TerrainKind.CoralReef => new ResourceYield(food: 1, credits: 1),
+            TerrainKind.Ocean or
+            TerrainKind.Mountain or
+            TerrainKind.Desert or
+            TerrainKind.DesertDunes or
+            TerrainKind.Tundra or
+            TerrainKind.Snow or
+            TerrainKind.Glacier or
+            TerrainKind.Volcano => ResourceYield.Zero,
             _ => throw new ArgumentOutOfRangeException(nameof(terrain), terrain, "TerrainKind must be a defined enum value."),
         };
 
@@ -1227,8 +1236,32 @@ public sealed class PlanetTurnSession
         return BorderCrossingRegime.Customs;
     }
 
-    private ResourceYield CalculateTileIndexYield(int tileIndex) =>
-        CalculateTileYield(_terrain[tileIndex], _resourceDeposits[tileIndex], HasSpaceport);
+    private ResourceYield CalculateTileIndexYield(int tileIndex)
+    {
+        ResourceYield yield = CalculateTileYield(_terrain[tileIndex], _resourceDeposits[tileIndex], HasSpaceport);
+        if (_terrain[tileIndex].IsPassableByLandUnit() && HasAdjacentVolcano(tileIndex))
+        {
+            yield = yield.Add(new ResourceYield(food: 1));
+        }
+
+        return yield;
+    }
+
+    private bool HasAdjacentVolcano(int tileIndex)
+    {
+        HexCoord center = HexCoord.FromOffset(tileIndex % Dimensions.Width, tileIndex / Dimensions.Width);
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (Dimensions.TryResolveNeighbor(center, dir, out HexCoord neighbor) &&
+                Dimensions.TryResolveAxialIndex(neighbor, out int neighborIndex, out _) &&
+                _terrain[neighborIndex] == TerrainKind.Volcano)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private void SyncPrimarySettlerState()
     {

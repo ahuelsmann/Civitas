@@ -10,27 +10,70 @@ internal sealed class TerrainAndFogTests
     [Test]
     public void TerrainKindPassabilityAndMovementCostFollowRules()
     {
+        TerrainKind[] waterKinds = [TerrainKind.Ocean, TerrainKind.Coast, TerrainKind.CoralReef];
+        TerrainKind[] lightLandKinds =
+        [
+            TerrainKind.Grassland,
+            TerrainKind.Plains,
+            TerrainKind.Forest,
+            TerrainKind.Hills,
+            TerrainKind.Desert,
+            TerrainKind.Oasis,
+            TerrainKind.Tundra,
+        ];
+        TerrainKind[] heavyLandKinds =
+        [
+            TerrainKind.DesertDunes,
+            TerrainKind.Jungle,
+            TerrainKind.Marsh,
+            TerrainKind.Snow,
+        ];
+        TerrainKind[] impassableLandKinds =
+        [
+            TerrainKind.Mountain,
+            TerrainKind.Glacier,
+            TerrainKind.Volcano,
+        ];
+
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(TerrainKind.Grassland.IsPassableByLandUnit(), Is.True);
-            Assert.That(TerrainKind.Forest.IsPassableByLandUnit(), Is.True);
-            Assert.That(TerrainKind.Hills.IsPassableByLandUnit(), Is.True);
+            foreach (TerrainKind water in waterKinds)
+            {
+                Assert.That(water.IsWaterTerrain(), Is.True);
+                Assert.That(water.IsPassableByLandUnit(), Is.False);
+                Assert.Throws<InvalidOperationException>(() => water.GetMovementCost());
+                Assert.That(water.GetDisplayName(), Is.Not.Null.And.Not.Empty);
+            }
 
-            Assert.That(TerrainKind.Ocean.IsPassableByLandUnit(), Is.False);
-            Assert.That(TerrainKind.Coast.IsPassableByLandUnit(), Is.False);
-            Assert.That(TerrainKind.Mountain.IsPassableByLandUnit(), Is.False);
+            foreach (TerrainKind light in lightLandKinds)
+            {
+                Assert.That(light.IsWaterTerrain(), Is.False);
+                Assert.That(light.IsPassableByLandUnit(), Is.True);
+                Assert.That(light.GetMovementCost(), Is.EqualTo(1));
+                Assert.That(light.GetDisplayName(), Is.Not.Null.And.Not.Empty);
+            }
 
-            Assert.That(TerrainKind.Grassland.GetMovementCost(), Is.EqualTo(1));
-            Assert.That(TerrainKind.Forest.GetMovementCost(), Is.EqualTo(1));
-            Assert.That(TerrainKind.Hills.GetMovementCost(), Is.EqualTo(1));
+            foreach (TerrainKind heavy in heavyLandKinds)
+            {
+                Assert.That(heavy.IsWaterTerrain(), Is.False);
+                Assert.That(heavy.IsPassableByLandUnit(), Is.True);
+                Assert.That(heavy.GetMovementCost(), Is.EqualTo(2));
+                Assert.That(heavy.GetDisplayName(), Is.Not.Null.And.Not.Empty);
+            }
 
-            Assert.Throws<InvalidOperationException>(() => TerrainKind.Ocean.GetMovementCost());
-            Assert.Throws<InvalidOperationException>(() => TerrainKind.Coast.GetMovementCost());
-            Assert.Throws<InvalidOperationException>(() => TerrainKind.Mountain.GetMovementCost());
+            foreach (TerrainKind mountainLike in impassableLandKinds)
+            {
+                Assert.That(mountainLike.IsWaterTerrain(), Is.False);
+                Assert.That(mountainLike.IsPassableByLandUnit(), Is.False);
+                Assert.Throws<InvalidOperationException>(() => mountainLike.GetMovementCost());
+                Assert.That(mountainLike.GetDisplayName(), Is.Not.Null.And.Not.Empty);
+            }
 
             const TerrainKind invalid = (TerrainKind)99;
+            Assert.Throws<ArgumentOutOfRangeException>(() => invalid.IsWaterTerrain());
             Assert.Throws<ArgumentOutOfRangeException>(() => invalid.IsPassableByLandUnit());
             Assert.Throws<ArgumentOutOfRangeException>(() => invalid.GetMovementCost());
+            Assert.Throws<ArgumentOutOfRangeException>(() => invalid.GetDisplayName());
         }
     }
 

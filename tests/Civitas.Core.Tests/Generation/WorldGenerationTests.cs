@@ -103,7 +103,7 @@ internal sealed class WorldGenerationTests
                     for (int col = 0; col < dimensions.Width; col++)
                     {
                         TerrainKind cell = map.GetTerrain(col, row);
-                        if (cell is not (TerrainKind.Ocean or TerrainKind.Coast))
+                        if (!cell.IsWaterTerrain())
                         {
                             continue;
                         }
@@ -115,7 +115,7 @@ internal sealed class WorldGenerationTests
                             if (dimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor))
                             {
                                 TerrainKind neighborTerrain = map.GetTerrain(neighbor);
-                                if (neighborTerrain is not (TerrainKind.Ocean or TerrainKind.Coast))
+                                if (!neighborTerrain.IsWaterTerrain())
                                 {
                                     touchesLand = true;
                                     break;
@@ -123,9 +123,9 @@ internal sealed class WorldGenerationTests
                             }
                         }
 
-                        if (cell == TerrainKind.Coast)
+                        if (cell is TerrainKind.Coast or TerrainKind.CoralReef)
                         {
-                            Assert.That(touchesLand, Is.True, $"Coast at ({col},{row}) on {kind} must touch land.");
+                            Assert.That(touchesLand, Is.True, $"{cell} at ({col},{row}) on {kind} must touch land.");
                         }
                         else
                         {
@@ -181,14 +181,44 @@ internal sealed class WorldGenerationTests
             Assert.That(earth.Borders.CountBorderTiles(), Is.Zero);
 
             Assert.That(CountTerrain(arid, TerrainKind.Ocean), Is.LessThan(CountTerrain(ice, TerrainKind.Ocean)));
-            Assert.That(CountTerrain(volcanic, TerrainKind.Mountain), Is.GreaterThan(CountTerrain(earth, TerrainKind.Mountain)));
-            Assert.That(CountTerrain(earth, TerrainKind.Forest), Is.GreaterThan(CountTerrain(arid, TerrainKind.Forest)));
+            Assert.That(CountTerrain(volcanic, TerrainKind.Mountain) + CountTerrain(volcanic, TerrainKind.Volcano), Is.GreaterThan(CountTerrain(earth, TerrainKind.Mountain)));
+            Assert.That(CountTerrain(volcanic, TerrainKind.Volcano), Is.GreaterThan(0));
+            Assert.That(CountTerrain(earth, TerrainKind.Forest) + CountTerrain(earth, TerrainKind.Jungle), Is.GreaterThan(CountTerrain(arid, TerrainKind.Forest)));
 
-            // All 6 terrain types appear on a standard EarthLike planet.
+            // All 17 terrain types appear on a standard EarthLike planet.
             foreach (TerrainKind kind in Enum.GetValues<TerrainKind>())
             {
                 Assert.That(CountTerrain(earth, kind), Is.GreaterThan(0), $"Missing {kind} on EarthLike map.");
             }
+
+            // Latitude climate bands: polar rows host cold biomes while equatorial rows host warm deserts/jungles/oases.
+            int polarColdCount = 0;
+            int equatorialWarmCount = 0;
+            for (int row = 0; row < dimensions.Height; row++)
+            {
+                for (int col = 0; col < dimensions.Width; col++)
+                {
+                    TerrainKind t = earth.GetTerrain(col, row);
+                    if (row <= 4 || row >= dimensions.Height - 5)
+                    {
+                        if (t is TerrainKind.Snow or TerrainKind.Glacier or TerrainKind.Tundra)
+                        {
+                            polarColdCount++;
+                        }
+                    }
+
+                    if (row >= 11 && row <= 20)
+                    {
+                        if (t is TerrainKind.Desert or TerrainKind.DesertDunes or TerrainKind.Oasis or TerrainKind.Jungle)
+                        {
+                            equatorialWarmCount++;
+                        }
+                    }
+                }
+            }
+
+            Assert.That(polarColdCount, Is.GreaterThan(0));
+            Assert.That(equatorialWarmCount, Is.GreaterThan(0));
 
             // Continents wrap continuously across the col = 0 / col = Width - 1 cylindrical seam.
             bool foundSeamLandLink = false;
@@ -505,17 +535,17 @@ internal sealed class WorldGenerationTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(HashBuffer(planet.ToTerrainArray()), Is.EqualTo(0x40FC_86F3_6B6A_5526UL));
+            Assert.That(HashBuffer(planet.ToTerrainArray()), Is.EqualTo(9_497_860_652_927_016_175UL));
             Assert.That(HashBorders(planet.Borders), Is.EqualTo(7_277_016_559_767_114_775UL));
             Assert.That(planet.StartingSettlerCoord, Is.EqualTo(new HexCoord(15, 6)));
             Assert.That(planet.SampleCrossingCoord, Is.EqualTo(new HexCoord(15, 7)));
             Assert.That(planet.Borders.CountBorderTiles(), Is.EqualTo(7));
 
-            Assert.That(HashBuffer(clientEarth.ToTerrainArray()), Is.EqualTo(0x88C8_A6CD_8472_4039UL));
-            Assert.That(HashBorders(clientEarth.Borders), Is.EqualTo(13_962_219_102_105_339_327UL));
-            Assert.That(clientEarth.StartingSettlerCoord, Is.EqualTo(new HexCoord(2, 6)));
-            Assert.That(clientEarth.SampleCrossingCoord, Is.EqualTo(new HexCoord(-2, 6)));
-            Assert.That(clientEarth.Borders.CountBorderTiles(), Is.EqualTo(7));
+            Assert.That(HashBuffer(clientEarth.ToTerrainArray()), Is.EqualTo(7_206_634_071_862_213_959UL));
+            Assert.That(HashBorders(clientEarth.Borders), Is.EqualTo(5_047_728_069_086_758_727UL));
+            Assert.That(clientEarth.StartingSettlerCoord, Is.EqualTo(new HexCoord(-4, 8)));
+            Assert.That(clientEarth.SampleCrossingCoord, Is.EqualTo(new HexCoord(-2, 5)));
+            Assert.That(clientEarth.Borders.CountBorderTiles(), Is.EqualTo(5));
 
             Assert.That(HashBuffer(starSystem.ToObjectArray()), Is.EqualTo(0x8EAD_220D_DCEC_A337UL));
             Assert.That(starSystem.SunCoord, Is.EqualTo(new HexCoord(5, 5)));

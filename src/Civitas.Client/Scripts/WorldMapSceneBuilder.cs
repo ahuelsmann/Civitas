@@ -63,7 +63,9 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private VisualSkin3DProfile _visualSkin = CivitasVisualSkinCatalog.OrganicAtlas;
 
     private MeshInstance3D? _planetTerrain3DMesh;
+    private MeshInstance3D? _planetWater3DMesh;
     private MeshInstance3D? _planetCoastGlowMesh;
+    private MeshInstance3D? _planetBiomeEmissiveMesh;
     private Node3D? _planetPropModels;
     private MeshInstance3D? _planetBorder3DMesh;
     private MeshInstance3D? _planetCrossingBeaconsMesh;
@@ -71,6 +73,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private MeshInstance3D? _planetFog3DCloudsMesh;
     private MeshInstance3D? _planetFog3DMistMesh;
     private MeshInstance3D? _planetEntitiesMesh;
+    private MeshInstance3D? _planetResourceEmissiveMesh;
     private Node3D? _planetDynamicModels;
 
     private MeshInstance3D? _planetTerrain2DMesh;
@@ -209,6 +212,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         using var terrain3DSurface = new SurfaceTool();
         terrain3DSurface.Begin(Mesh.PrimitiveType.Triangles);
 
+        using var water3DSurface = new SurfaceTool();
+        water3DSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        using var biomeEmissiveSurface = new SurfaceTool();
+        biomeEmissiveSurface.Begin(Mesh.PrimitiveType.Triangles);
+
         using var coastGlowSurface = new SurfaceTool();
         coastGlowSurface.Begin(Mesh.PrimitiveType.Triangles);
 
@@ -273,6 +282,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 {
                     HexMeshBuilder.AddOrganicPlanetHexTile(
                         terrain3DSurface,
+                        water3DSurface,
                         coastGlowSurface,
                         center,
                         seamlessRadius,
@@ -290,20 +300,41 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 else
                 {
                     // Tactile Diorama seamless 3D terrain & coastal rim
-                    HexMeshBuilder.AddSeamlessHexTile(
-                        terrain3DSurface,
-                        center,
-                        seamlessRadius,
-                        height,
-                        neighborHeights,
-                        topCol,
-                        bevelCol,
-                        skirtCol,
-                        seed);
-
-                    if (terrain == TerrainKind.Coast)
+                    if (terrain.IsWaterTerrain())
                     {
-                        AddCoastShorelineRims(terrain3DSurface, canonicalCoord, center, height);
+                        float shallowAlpha = terrain == TerrainKind.CoralReef
+                            ? 0.82f
+                            : terrain == TerrainKind.Coast
+                                ? 0.56f
+                                : 0.08f;
+                        HexMeshBuilder.AddSeamlessHexTile(
+                            water3DSurface,
+                            center,
+                            seamlessRadius,
+                            height,
+                            neighborHeights,
+                            topCol with { A = shallowAlpha },
+                            bevelCol with { A = shallowAlpha },
+                            skirtCol with { A = shallowAlpha },
+                            seed);
+                    }
+                    else
+                    {
+                        HexMeshBuilder.AddSeamlessHexTile(
+                            terrain3DSurface,
+                            center,
+                            seamlessRadius,
+                            height,
+                            neighborHeights,
+                            topCol,
+                            bevelCol,
+                            skirtCol,
+                            seed);
+                    }
+
+                    if (terrain is TerrainKind.Coast or TerrainKind.CoralReef)
+                    {
+                        AddCoastShorelineRims(coastGlowSurface, canonicalCoord, center, height);
                     }
                 }
 
@@ -316,17 +347,17 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     seed);
 
                 // Whisper-thin hex grid outlines (toggleable with G) for both 3D and 2D
-                Color gridColor3D = terrain is TerrainKind.Ocean or TerrainKind.Coast
+                Color gridColor3D = terrain.IsWaterTerrain()
                     ? (_visualSkin.UseOrganicPlanetTerrain ? new Color(0.24f, 0.66f, 0.94f, 0.36f) : new Color(0.32f, 0.72f, 0.90f, 0.32f))
                     : (_visualSkin.UseOrganicPlanetTerrain ? new Color(0.06f, 0.16f, 0.08f, 0.36f) : new Color(0.10f, 0.22f, 0.10f, 0.30f));
                 HexMeshBuilder.AddHexOutline(line3DSurface, center, PlanetHexRadius * 0.998f, height + 0.020f, gridColor3D);
 
-                Color gridColor2D = terrain is TerrainKind.Ocean or TerrainKind.Coast
+                Color gridColor2D = terrain.IsWaterTerrain()
                     ? new Color(0.08f, 0.28f, 0.40f, 0.34f)
                     : new Color(0.12f, 0.22f, 0.16f, 0.32f);
                 HexMeshBuilder.AddHexOutline(line2DSurface, center, PlanetHexRadius * 0.998f, 0.062f, gridColor2D);
 
-                // High-craft PBR .glb terrain features (3D) and subtle flat terrain pictograms (2D)
+                // High-craft PBR .glb terrain features, playful 3D biome props, and subtle flat 2D terrain decals
                 TileBorderState borderState = PlanetBorderGrid.GetTile(canonicalCol, row);
                 Vector3 tileTop = new(center.X, height, center.Z);
                 if (terrain == TerrainKind.Forest)
@@ -335,17 +366,29 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                         ? PlanetBorderGrid.GetConnectionMask(canonicalCoord)
                         : HexEdgeMask.None;
                     AddForestFeature(terrain3DSurface, propModels, tileTop, col, row, seed, borderState.IsBorderTile, borderMask);
-                    TryAdd2DTerrainDecal(terrain2DDecals, SymbolicBadgeKind.TerrainForest, $"DecalForest_{col}_{row}", center);
                 }
                 else if (terrain == TerrainKind.Hills)
                 {
                     HexMeshBuilder.AddHillsMounds(terrain3DSurface, tileTop, seed);
-                    TryAdd2DTerrainDecal(terrain2DDecals, SymbolicBadgeKind.TerrainHills, $"DecalHills_{col}_{row}", center);
                 }
                 else if (terrain == TerrainKind.Mountain)
                 {
                     AddMountainFeature(terrain3DSurface, propModels, tileTop, col, row, seed);
-                    TryAdd2DTerrainDecal(terrain2DDecals, SymbolicBadgeKind.TerrainMountain, $"DecalMountain_{col}_{row}", center);
+                }
+                else
+                {
+                    BiomePropMeshBuilder.AddBiomeProps(
+                        terrain3DSurface,
+                        biomeEmissiveSurface,
+                        terrain,
+                        tileTop,
+                        seed,
+                        leaveCenterClear: borderState.IsBorderTile);
+                }
+
+                if (Symbolic2DBadgeLibrary.ToTerrainDecalBadgeKind(terrain) is { } decalKind)
+                {
+                    TryAdd2DTerrainDecal(terrain2DDecals, decalKind, $"Decal_{terrain}_{col}_{row}", center);
                 }
 
                 // Tile-owned cyan civilization border line running THROUGH THE CENTER of BorderTileKind tiles
@@ -389,13 +432,23 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         _planetTerrain3DMesh = CreateMeshNode("PlanetTerrain", terrain3DSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(roughness: _visualSkin.UseOrganicPlanetTerrain ? 0.76f : 0.80f));
         layer.AddChild(_planetTerrain3DMesh);
 
-        StandardMaterial3D coastGlowMat = HexMeshBuilder.CreateVertexColorMaterial(
-            unshaded: true,
-            transparent: true,
-            emissionEnergy: _visualSkin.CoastGlowEmissionEnergy);
-        coastGlowMat.Emission = _visualSkin.CoastGlowInnerColor with { A = 1.0f };
-        _planetCoastGlowMesh = CreateMeshNode("PlanetCoastGlow", coastGlowSurface.Commit(), coastGlowMat);
+        _planetWater3DMesh = CreateMeshNode(
+            "PlanetWater",
+            water3DSurface.Commit(),
+            WaterShaderFactory.CreatePlanetWaterMaterial(_visualSkin, wrapPeriodX));
+        layer.AddChild(_planetWater3DMesh);
+
+        _planetCoastGlowMesh = CreateMeshNode(
+            "PlanetCoastGlow",
+            coastGlowSurface.Commit(),
+            WaterShaderFactory.CreatePlanetSurfFoamMaterial(_visualSkin, wrapPeriodX));
         layer.AddChild(_planetCoastGlowMesh);
+
+        _planetBiomeEmissiveMesh = CreateMeshNode(
+            "PlanetBiomeEmissiveProps",
+            biomeEmissiveSurface.Commit(),
+            WaterShaderFactory.CreateVertexEmissiveMaterial(1.55f));
+        layer.AddChild(_planetBiomeEmissiveMesh);
 
         _planetPropModels = propModels;
         layer.AddChild(_planetPropModels);
@@ -452,6 +505,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             new ArrayMesh(),
             HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.72f));
         layer.AddChild(_planetEntitiesMesh);
+
+        _planetResourceEmissiveMesh = CreateMeshNode(
+            "PlanetResourceEmissives",
+            new ArrayMesh(),
+            WaterShaderFactory.CreateVertexEmissiveMaterial(1.38f));
+        layer.AddChild(_planetResourceEmissiveMesh);
 
         _planetDynamicModels = new Node3D { Name = "PlanetDynamicModels" };
         layer.AddChild(_planetDynamicModels);
@@ -678,6 +737,9 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
         using var entityEmissive = new SurfaceTool();
         entityEmissive.Begin(Mesh.PrimitiveType.Triangles);
+
+        using var resourceEmissive = new SurfaceTool();
+        resourceEmissive.Begin(Mesh.PrimitiveType.Triangles);
 
         using var selectionSurface = new SurfaceTool();
         selectionSurface.Begin(Mesh.PrimitiveType.Triangles);
@@ -913,7 +975,17 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 {
                     bool hasCenterOccupant = occupiedCenterCoords.Contains(canonicalCoord);
                     TerrainKind terrain = Session.GetTerrain(canonicalCol, row);
-                    bool hasTerrainIcon = terrain is TerrainKind.Forest or TerrainKind.Mountain or TerrainKind.Hills;
+                    bool hasTerrainIcon = Symbolic2DBadgeLibrary.ToTerrainDecalBadgeKind(terrain).HasValue;
+                    int depositSeed = (canonicalCol * 73856093) ^ (row * 19349663) ^ ((int)deposit.Flavor * 83492791);
+                    Vector3 tileTop3D = GetTileTopPosition3D(visualCoord);
+                    BiomePropMeshBuilder.AddResourceDepositProps(
+                        entityShaded,
+                        resourceEmissive,
+                        deposit,
+                        tileTop3D,
+                        depositSeed,
+                        offsetFromCenter: hasCenterOccupant || borderState.IsBorderTile || terrain is TerrainKind.Mountain or TerrainKind.Volcano or TerrainKind.Glacier or TerrainKind.Oasis or TerrainKind.Forest or TerrainKind.Jungle);
+
                     Vector3 offset = hasCenterOccupant
                         ? new Vector3(0.54f, 0.50f, 0.44f)
                         : hasTerrainIcon
@@ -922,7 +994,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     float size = hasCenterOccupant ? 0.0028f : 0.0036f;
 
                     AddPlanet2DBadge(
-                        Symbolic2DBadgeLibrary.ToResourceBadgeKind(deposit.Kind),
+                        Symbolic2DBadgeLibrary.ToDepositBadgeKind(deposit),
                         string.Create(CultureInfo.InvariantCulture, $"BadgeRes_{col}_{row}"),
                         new Vector3(center.X, 0.0f, center.Z) + offset,
                         pixelSize: size,
@@ -976,6 +1048,10 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
         _planetEntitiesMesh.Mesh = entityShaded.Commit();
         _planetHighlightsMesh.Mesh = entityEmissive.Commit();
+        if (_planetResourceEmissiveMesh is not null)
+        {
+            _planetResourceEmissiveMesh.Mesh = resourceEmissive.Commit();
+        }
         if (_selectionRingMesh is not null)
         {
             _selectionRingMesh.ClearSurfaces();
@@ -2676,7 +2752,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     string passInfo = selTerrain.IsPassableByLandUnit()
                         ? string.Create(CultureInfo.InvariantCulture, $"Passable (Cost {selTerrain.GetMovementCost()} MP)")
                         : "Impassable to Land Units";
-                    entries.Add(new LedgerEntry("Selected Hex", selTerrain.ToString(), FormatOffset(selCol, selRow), passInfo));
+                    entries.Add(new LedgerEntry("Selected Hex", selTerrain.GetDisplayName(), FormatOffset(selCol, selRow), passInfo));
                 }
             }
         }
@@ -2809,11 +2885,14 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     bool isWorked = IsWorkedByAnySettlement(HexCoord.FromOffset(col, row));
                     string statusLabel = isWorked ? "Worked" : "Unworked";
                     string spaceportNote = deposit.RequiresSpaceport || deposit.Kind.IsSpace() ? ", Requires Spaceport" : string.Empty;
+                    string secondaryNote = deposit.SecondaryKind is { } secKind && deposit.SecondaryYieldPerTurn > 0
+                        ? string.Create(CultureInfo.InvariantCulture, $" +{deposit.SecondaryYieldPerTurn} {secKind.GetDisplayName()}")
+                        : string.Empty;
                     entries.Add(new LedgerEntry(
                         "Planetary Deposit",
-                        deposit.Kind.GetDisplayName(),
+                        string.Create(CultureInfo.InvariantCulture, $"{deposit.Flavor.GetDisplayName()} ({deposit.Kind.GetDisplayName()})"),
                         FormatOffset(col, row),
-                        string.Create(CultureInfo.InvariantCulture, $"+{deposit.YieldPerTurn} / Turn on {terrain} ({statusLabel}{spaceportNote})")));
+                        string.Create(CultureInfo.InvariantCulture, $"+{deposit.YieldPerTurn} {deposit.Kind.GetDisplayName()}{secondaryNote} / Turn on {terrain.GetDisplayName()} ({statusLabel}{spaceportNote})")));
                 }
             }
         }
@@ -2833,7 +2912,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     string sysPrefix = ReferenceEquals(StarSystemSession, Campaign.HomeStarSystemSession) ? "Sol" : "Outer";
                     entries.Add(new LedgerEntry(
                         "Space Deposit",
-                        deposit.Kind.GetDisplayName(),
+                        string.Create(CultureInfo.InvariantCulture, $"{deposit.Flavor.GetDisplayName()} ({deposit.Kind.GetDisplayName()})"),
                         string.Create(CultureInfo.InvariantCulture, $"{sysPrefix} {FormatOffset(col, row)}"),
                         string.Create(CultureInfo.InvariantCulture, $"+{deposit.YieldPerTurn} / Turn on {spaceObject} (Spaceport Required)")));
                 }
@@ -2871,7 +2950,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             string note = kind.IsPassableByLandUnit()
                 ? string.Create(CultureInfo.InvariantCulture, $"Passable ({kind.GetMovementCost()} MP)")
                 : "Impassable to standard land units";
-            entries.Add(new LedgerEntry("Surveyed Biome", kind.ToString(), string.Create(CultureInfo.InvariantCulture, $"{count} Tiles"), note));
+            entries.Add(new LedgerEntry("Surveyed Biome", kind.GetDisplayName(), string.Create(CultureInfo.InvariantCulture, $"{count} Tiles"), note));
         }
 
         return entries;
@@ -3530,7 +3609,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
             (int nCol, int nRow) = neighbor.ToOffset();
             TerrainKind neighborTerrain = Session.GetTerrain(nCol, nRow);
-            if (neighborTerrain is not (TerrainKind.Ocean or TerrainKind.Coast))
+            if (!neighborTerrain.IsWaterTerrain())
             {
                 HexMeshBuilder.AddShorelineRim(surface, center, PlanetHexRadius, coastHeight, dir, rimColor);
             }
@@ -3597,13 +3676,16 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         bool is2D = _isSymbolic2DMode;
 
         if (_planetTerrain3DMesh is not null) _planetTerrain3DMesh.Visible = is3D;
-        if (_planetCoastGlowMesh is not null) _planetCoastGlowMesh.Visible = is3D && _visualSkin.UseOrganicPlanetTerrain;
+        if (_planetWater3DMesh is not null) _planetWater3DMesh.Visible = is3D;
+        if (_planetCoastGlowMesh is not null) _planetCoastGlowMesh.Visible = is3D && !_visualSkin.UseOrganicPlanetTerrain;
+        if (_planetBiomeEmissiveMesh is not null) _planetBiomeEmissiveMesh.Visible = is3D;
         if (_planetPropModels is not null) _planetPropModels.Visible = is3D;
         if (_planetBorder3DMesh is not null) _planetBorder3DMesh.Visible = is3D;
         if (_planetCrossingBeaconsMesh is not null) _planetCrossingBeaconsMesh.Visible = is3D;
         if (_planetFog3DCloudsMesh is not null) _planetFog3DCloudsMesh.Visible = is3D;
         if (_planetFog3DMistMesh is not null) _planetFog3DMistMesh.Visible = is3D;
         if (_planetEntitiesMesh is not null) _planetEntitiesMesh.Visible = is3D;
+        if (_planetResourceEmissiveMesh is not null) _planetResourceEmissiveMesh.Visible = is3D;
         if (_planetDynamicModels is not null) _planetDynamicModels.Visible = is3D;
         if (_planetGrid3DLines is not null) _planetGrid3DLines.Visible = is3D && _isGridVisible;
 
@@ -3980,18 +4062,28 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             return;
         }
 
-        Node3D? cluster = _models.Instantiate(
+        Node3D? clusterA = _models.Instantiate(
             CivitasModelKind.PineCluster,
-            string.Create(CultureInfo.InvariantCulture, $"PineCluster_{col}_{row}"),
-            tileTop,
+            string.Create(CultureInfo.InvariantCulture, $"PineCluster_{col}_{row}_A"),
+            tileTop + new Vector3(-0.22f, 0.0f, -0.14f),
             baseYaw,
-            baseScale);
-        if (cluster is not null)
+            baseScale * 0.88f);
+        Node3D? clusterB = _models.Instantiate(
+            CivitasModelKind.PineCluster,
+            string.Create(CultureInfo.InvariantCulture, $"PineCluster_{col}_{row}_B"),
+            tileTop + new Vector3(0.24f, 0.0f, 0.18f),
+            baseYaw + 2.15f,
+            baseScale * 0.78f);
+        if (clusterA is not null && clusterB is not null)
         {
-            propModels.AddChild(cluster);
+            propModels.AddChild(clusterA);
+            propModels.AddChild(clusterB);
+            HexMeshBuilder.AddPineCluster(fallbackSurface, tileTop, seed, leaveCenterCorridorClear: false);
             return;
         }
 
+        clusterA?.Free();
+        clusterB?.Free();
         HexMeshBuilder.AddPineCluster(fallbackSurface, tileTop, seed, leaveCenterCorridorClear: false);
     }
 
@@ -4026,14 +4118,16 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         int row,
         int seed)
     {
+        BiomePropMeshBuilder.AddMountainFoothills(fallbackSurface, tileTop, seed);
+
         uint hash = unchecked((uint)seed);
         float yaw = (hash & 0xFF) / 256.0f * MathF.Tau;
-        float scale = 0.86f + (((hash >> 8) & 0x3F) / 63.0f * 0.16f);
+        float scale = 0.88f + (((hash >> 8) & 0x3F) / 63.0f * 0.18f);
 
         Node3D? mountain = _models.Instantiate(
             CivitasModelKind.MountainPeak,
             string.Create(CultureInfo.InvariantCulture, $"MountainPeak_{col}_{row}"),
-            tileTop,
+            tileTop + new Vector3(0.0f, 0.04f, 0.0f),
             yaw,
             scale);
         if (mountain is not null)
@@ -4264,9 +4358,20 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         {
             TerrainKind.Ocean => Color.FromHtml("#2E6D91"),
             TerrainKind.Coast => Color.FromHtml("#28B8C4"),
+            TerrainKind.CoralReef => Color.FromHtml("#2CE0D2"),
+            TerrainKind.Plains => Color.FromHtml("#98CB5A"),
+            TerrainKind.Desert => Color.FromHtml("#E3C776"),
+            TerrainKind.DesertDunes => Color.FromHtml("#EBD07C"),
+            TerrainKind.Oasis => Color.FromHtml("#D8C272"),
             TerrainKind.Forest => Color.FromHtml("#5E9468"),
+            TerrainKind.Jungle => Color.FromHtml("#2D8A4E"),
+            TerrainKind.Marsh => Color.FromHtml("#588164"),
             TerrainKind.Hills => Color.FromHtml("#98996B"),
             TerrainKind.Mountain => Color.FromHtml("#A6987E"),
+            TerrainKind.Volcano => Color.FromHtml("#7B5B53"),
+            TerrainKind.Tundra => Color.FromHtml("#9EB0A6"),
+            TerrainKind.Snow => Color.FromHtml("#DFEBF4"),
+            TerrainKind.Glacier => Color.FromHtml("#A2DCF2"),
             _ => Color.FromHtml("#6EA879"),
         };
 

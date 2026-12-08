@@ -298,7 +298,8 @@ public static class PlanetaryUnitActionResolver
             int defenderTerrainBonus = defenderTerrain switch
             {
                 TerrainKind.Hills => 3,
-                TerrainKind.Forest => 2,
+                TerrainKind.Forest or TerrainKind.Jungle => 2,
+                TerrainKind.Marsh or TerrainKind.DesertDunes => 1,
                 _ => 0,
             };
             int defenderFortifyBonus = defender.IsFortified ? FortifyDefenseBonus : 0;

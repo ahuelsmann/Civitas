@@ -191,22 +191,55 @@ internal sealed class ResourceEconomyTests
     {
         var surfaceDeposit = new TileResourceDeposit(ResourceKind.Materials, yieldPerTurn: 3);
         var orbitalDeposit = new TileResourceDeposit(ResourceKind.FusionFuel, yieldPerTurn: 2, requiresSpaceport: true);
+        var whalesDeposit = new TileResourceDeposit(
+            ResourceKind.Food,
+            yieldPerTurn: 2,
+            flavor: ResourceDepositFlavor.Whales,
+            secondaryKind: ResourceKind.Credits,
+            secondaryYieldPerTurn: 1);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(surfaceDeposit.Kind, Is.EqualTo(ResourceKind.Materials));
             Assert.That(surfaceDeposit.YieldPerTurn, Is.EqualTo(3));
             Assert.That(surfaceDeposit.RequiresSpaceport, Is.False);
+            Assert.That(surfaceDeposit.Flavor, Is.EqualTo(ResourceDepositFlavor.Stone));
+            Assert.That(surfaceDeposit.SecondaryKind, Is.Null);
+            Assert.That(surfaceDeposit.SecondaryYieldPerTurn, Is.Zero);
             Assert.That(surfaceDeposit.ToYield(), Is.EqualTo(new ResourceYield(materials: 3)));
 
             Assert.That(orbitalDeposit.Kind, Is.EqualTo(ResourceKind.FusionFuel));
             Assert.That(orbitalDeposit.YieldPerTurn, Is.EqualTo(2));
             Assert.That(orbitalDeposit.RequiresSpaceport, Is.True);
+            Assert.That(orbitalDeposit.Flavor, Is.EqualTo(ResourceDepositFlavor.Helium3Craters));
             Assert.That(orbitalDeposit.ToYield(), Is.EqualTo(new ResourceYield(fusionFuel: 2)));
 
+            Assert.That(whalesDeposit.Flavor, Is.EqualTo(ResourceDepositFlavor.Whales));
+            Assert.That(whalesDeposit.SecondaryKind, Is.EqualTo(ResourceKind.Credits));
+            Assert.That(whalesDeposit.SecondaryYieldPerTurn, Is.EqualTo(1));
+            Assert.That(whalesDeposit.ToYield(), Is.EqualTo(new ResourceYield(food: 2, credits: 1)));
+
+            foreach (ResourceKind kind in ResourceKindExtensions.All)
+            {
+                Assert.That(Enum.IsDefined(TileResourceDeposit.GetDefaultFlavor(kind)), Is.True);
+            }
+
+            foreach (ResourceDepositFlavor flavor in Enum.GetValues<ResourceDepositFlavor>())
+            {
+                Assert.That(Enum.IsDefined(flavor.GetPrimaryResourceKind()), Is.True);
+                Assert.That(flavor.GetDisplayName(), Is.Not.Null.And.Not.Empty);
+            }
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => TileResourceDeposit.GetDefaultFlavor((ResourceKind)99));
+            Assert.Throws<ArgumentOutOfRangeException>(() => ((ResourceDepositFlavor)99).GetPrimaryResourceKind());
+            Assert.Throws<ArgumentOutOfRangeException>(() => ((ResourceDepositFlavor)99).GetDisplayName());
             Assert.Throws<ArgumentOutOfRangeException>(() => new TileResourceDeposit((ResourceKind)99, 1));
             Assert.Throws<ArgumentOutOfRangeException>(() => new TileResourceDeposit(ResourceKind.Food, 0));
             Assert.Throws<ArgumentOutOfRangeException>(() => new TileResourceDeposit(ResourceKind.Food, -2));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new TileResourceDeposit(ResourceKind.Food, 1, flavor: (ResourceDepositFlavor)99));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new TileResourceDeposit(ResourceKind.Food, 1, secondaryKind: (ResourceKind)99, secondaryYieldPerTurn: 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new TileResourceDeposit(ResourceKind.Food, 1, secondaryKind: ResourceKind.Credits, secondaryYieldPerTurn: -1));
+            Assert.Throws<ArgumentException>(() => new TileResourceDeposit(ResourceKind.Food, 1, secondaryYieldPerTurn: 1));
         }
     }
 

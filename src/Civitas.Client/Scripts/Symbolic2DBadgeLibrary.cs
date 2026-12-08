@@ -43,6 +43,37 @@ internal enum SymbolicBadgeKind
     UnitSecretPolice = 33,
     UnitBorderGuard = 34,
     UnitRoadBuilder = 35,
+    TerrainPlains = 36,
+    TerrainDesertDunes = 37,
+    TerrainOasis = 38,
+    TerrainJungle = 39,
+    TerrainMarsh = 40,
+    TerrainTundra = 41,
+    TerrainSnow = 42,
+    TerrainGlacier = 43,
+    TerrainVolcano = 44,
+    TerrainCoralReef = 45,
+    FlavorWheat = 46,
+    FlavorCattle = 47,
+    FlavorBananas = 48,
+    FlavorDates = 49,
+    FlavorFish = 50,
+    FlavorTunaSchools = 51,
+    FlavorWhales = 52,
+    FlavorSharks = 53,
+    FlavorGrapes = 54,
+    FlavorGold = 55,
+    FlavorGems = 56,
+    FlavorSpices = 57,
+    FlavorPearls = 58,
+    FlavorAncientRuins = 59,
+    FlavorStone = 60,
+    FlavorIron = 61,
+    FlavorHardwood = 62,
+    FlavorCoal = 63,
+    FlavorOil = 64,
+    FlavorUranium = 65,
+    FlavorGeothermalVent = 66,
 }
 
 /// <summary>
@@ -174,10 +205,58 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
         ResourceKind.Food => SymbolicBadgeKind.ResourceFood,
         ResourceKind.Materials => SymbolicBadgeKind.ResourceMaterials,
         ResourceKind.Energy => SymbolicBadgeKind.ResourceEnergy,
+        ResourceKind.Credits => SymbolicBadgeKind.FlavorGold,
         ResourceKind.SpaceMetals => SymbolicBadgeKind.ResourceSpaceMetals,
         ResourceKind.FusionFuel => SymbolicBadgeKind.ResourceFusionFuel,
         ResourceKind.Exotics => SymbolicBadgeKind.ResourceExotics,
         _ => SymbolicBadgeKind.ResourceFood,
+    };
+
+    public static SymbolicBadgeKind ToDepositBadgeKind(TileResourceDeposit deposit) => deposit.Flavor switch
+    {
+        ResourceDepositFlavor.Wheat => SymbolicBadgeKind.FlavorWheat,
+        ResourceDepositFlavor.Cattle => SymbolicBadgeKind.FlavorCattle,
+        ResourceDepositFlavor.Bananas => SymbolicBadgeKind.FlavorBananas,
+        ResourceDepositFlavor.Dates => SymbolicBadgeKind.FlavorDates,
+        ResourceDepositFlavor.Fish => SymbolicBadgeKind.FlavorFish,
+        ResourceDepositFlavor.TunaSchools => SymbolicBadgeKind.FlavorTunaSchools,
+        ResourceDepositFlavor.Whales => SymbolicBadgeKind.FlavorWhales,
+        ResourceDepositFlavor.Sharks => SymbolicBadgeKind.FlavorSharks,
+        ResourceDepositFlavor.Grapes => SymbolicBadgeKind.FlavorGrapes,
+        ResourceDepositFlavor.Gold => SymbolicBadgeKind.FlavorGold,
+        ResourceDepositFlavor.Gems => SymbolicBadgeKind.FlavorGems,
+        ResourceDepositFlavor.Spices => SymbolicBadgeKind.FlavorSpices,
+        ResourceDepositFlavor.Pearls => SymbolicBadgeKind.FlavorPearls,
+        ResourceDepositFlavor.AncientRuins => SymbolicBadgeKind.FlavorAncientRuins,
+        ResourceDepositFlavor.Stone => SymbolicBadgeKind.FlavorStone,
+        ResourceDepositFlavor.Iron => SymbolicBadgeKind.FlavorIron,
+        ResourceDepositFlavor.Hardwood => SymbolicBadgeKind.FlavorHardwood,
+        ResourceDepositFlavor.Coal => SymbolicBadgeKind.FlavorCoal,
+        ResourceDepositFlavor.Oil => SymbolicBadgeKind.FlavorOil,
+        ResourceDepositFlavor.Uranium => SymbolicBadgeKind.FlavorUranium,
+        ResourceDepositFlavor.GeothermalVent => SymbolicBadgeKind.FlavorGeothermalVent,
+        ResourceDepositFlavor.TitaniumAsteroids => SymbolicBadgeKind.ResourceSpaceMetals,
+        ResourceDepositFlavor.Helium3Craters => SymbolicBadgeKind.ResourceFusionFuel,
+        ResourceDepositFlavor.AnomalyCrystals => SymbolicBadgeKind.ResourceExotics,
+        _ => ToResourceBadgeKind(deposit.Kind),
+    };
+
+    public static SymbolicBadgeKind? ToTerrainDecalBadgeKind(Civitas.Core.Simulation.TerrainKind kind) => kind switch
+    {
+        Civitas.Core.Simulation.TerrainKind.Forest => SymbolicBadgeKind.TerrainForest,
+        Civitas.Core.Simulation.TerrainKind.Mountain => SymbolicBadgeKind.TerrainMountain,
+        Civitas.Core.Simulation.TerrainKind.Hills => SymbolicBadgeKind.TerrainHills,
+        Civitas.Core.Simulation.TerrainKind.Plains => SymbolicBadgeKind.TerrainPlains,
+        Civitas.Core.Simulation.TerrainKind.DesertDunes => SymbolicBadgeKind.TerrainDesertDunes,
+        Civitas.Core.Simulation.TerrainKind.Oasis => SymbolicBadgeKind.TerrainOasis,
+        Civitas.Core.Simulation.TerrainKind.Jungle => SymbolicBadgeKind.TerrainJungle,
+        Civitas.Core.Simulation.TerrainKind.Marsh => SymbolicBadgeKind.TerrainMarsh,
+        Civitas.Core.Simulation.TerrainKind.Tundra => SymbolicBadgeKind.TerrainTundra,
+        Civitas.Core.Simulation.TerrainKind.Snow => SymbolicBadgeKind.TerrainSnow,
+        Civitas.Core.Simulation.TerrainKind.Glacier => SymbolicBadgeKind.TerrainGlacier,
+        Civitas.Core.Simulation.TerrainKind.Volcano => SymbolicBadgeKind.TerrainVolcano,
+        Civitas.Core.Simulation.TerrainKind.CoralReef => SymbolicBadgeKind.TerrainCoralReef,
+        _ => null,
     };
 
     public static SymbolicBadgeKind ToSpecializedSiteBadgeKind(SpecializedSiteKind kind) => kind switch
@@ -261,12 +340,23 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
         SymbolicBadgeKind.TerrainForest => SampleForestDecal(x, y, aa),
         SymbolicBadgeKind.TerrainMountain => SampleMountainDecal(x, y, aa),
         SymbolicBadgeKind.TerrainHills => SampleHillsDecal(x, y, aa),
+        SymbolicBadgeKind.TerrainPlains => SamplePlainsDecal(x, y, aa),
+        SymbolicBadgeKind.TerrainDesertDunes => SampleDunesDecal(x, y, aa),
+        SymbolicBadgeKind.TerrainOasis => SampleOasisDecal(x, y, aa),
+        SymbolicBadgeKind.TerrainJungle => SampleJungleDecal(x, y, aa),
+        SymbolicBadgeKind.TerrainMarsh => SampleMarshDecal(x, y, aa),
+        SymbolicBadgeKind.TerrainTundra => SampleTundraDecal(x, y, aa),
+        SymbolicBadgeKind.TerrainSnow => SampleSnowDecal(x, y, aa),
+        SymbolicBadgeKind.TerrainGlacier => SampleGlacierDecal(x, y, aa),
+        SymbolicBadgeKind.TerrainVolcano => SampleVolcanoDecal(x, y, aa),
+        SymbolicBadgeKind.TerrainCoralReef => SampleCoralReefDecal(x, y, aa),
         SymbolicBadgeKind.ResourceFood => SampleResourceBadge(x, y, aa, Color.FromHtml("#34D399"), ResourceKind.Food),
         SymbolicBadgeKind.ResourceMaterials => SampleResourceBadge(x, y, aa, Color.FromHtml("#F59E0B"), ResourceKind.Materials),
         SymbolicBadgeKind.ResourceEnergy => SampleResourceBadge(x, y, aa, Color.FromHtml("#38BDF8"), ResourceKind.Energy),
         SymbolicBadgeKind.ResourceSpaceMetals => SampleResourceBadge(x, y, aa, Color.FromHtml("#60A5FA"), ResourceKind.SpaceMetals),
         SymbolicBadgeKind.ResourceFusionFuel => SampleResourceBadge(x, y, aa, Color.FromHtml("#FBBF24"), ResourceKind.FusionFuel),
         SymbolicBadgeKind.ResourceExotics => SampleResourceBadge(x, y, aa, Color.FromHtml("#C084FC"), ResourceKind.Exotics),
+        >= SymbolicBadgeKind.FlavorWheat and <= SymbolicBadgeKind.FlavorGeothermalVent => SampleFlavorBadge(kind, x, y, aa),
         _ => SampleMedallion(kind, x, y, aa),
     };
 
@@ -825,6 +915,263 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
         if (arcB > 0.0f)
         {
             result = BlendOver(result, new Color(hillB.R, hillB.G, hillB.B, arcB * 0.88f));
+        }
+
+        return result;
+    }
+
+    private static Color SamplePlainsDecal(float x, float y, float aa)
+    {
+        var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
+        ReadOnlySpan<(float Fx, float Fy, string Hex)> blossoms =
+        [
+            (-0.34f, -0.22f, "#FDE047"),
+            (0.28f, -0.26f, "#FFFBEB"),
+            (-0.08f, 0.06f, "#F472B6"),
+            (-0.32f, 0.30f, "#FFFBEB"),
+            (0.32f, 0.24f, "#FDE047"),
+        ];
+        foreach ((float fx, float fy, string hex) in blossoms)
+        {
+            float m = SmoothCoverage(SdCircle(x, y, fx, fy, 0.075f), aa);
+            if (m > 0.0f)
+            {
+                Color c = Color.FromHtml(hex);
+                result = BlendOver(result, new Color(c.R, c.G, c.B, m * 0.90f));
+            }
+        }
+
+        return result;
+    }
+
+    private static Color SampleDunesDecal(float x, float y, float aa)
+    {
+        Color crest = Color.FromHtml("#B4832C");
+        var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
+        float w1 = SmoothCoverage(MathF.Abs(y + 0.16f - (0.14f * MathF.Sin(x * 4.2f))) - 0.036f, aa) * (MathF.Abs(x) < 0.62f ? 1.0f : 0.0f);
+        float w2 = SmoothCoverage(MathF.Abs(y - 0.18f - (0.14f * MathF.Sin((x * 4.2f) + 0.9f))) - 0.036f, aa) * (MathF.Abs(x) < 0.56f ? 1.0f : 0.0f);
+        float m = MathF.Max(w1, w2);
+        if (m > 0.0f)
+        {
+            result = BlendOver(result, new Color(crest.R, crest.G, crest.B, m * 0.86f));
+        }
+
+        return result;
+    }
+
+    private static Color SampleOasisDecal(float x, float y, float aa)
+    {
+        Color water = Color.FromHtml("#06B6D4");
+        Color palm = Color.FromHtml("#15803D");
+        var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
+        float pool = SmoothCoverage(SdCircle(x, y, 0.0f, 0.12f, 0.30f), aa);
+        if (pool > 0.0f)
+        {
+            result = BlendOver(result, new Color(water.R, water.G, water.B, pool * 0.92f));
+        }
+
+        float fronds = MathF.Max(
+            SmoothCoverage(SdTriangle(x, y, 0.22f, -0.18f, -0.02f, -0.34f, 0.12f, -0.04f), aa),
+            SmoothCoverage(SdTriangle(x, y, 0.22f, -0.18f, 0.46f, -0.34f, 0.32f, -0.04f), aa));
+        if (fronds > 0.0f)
+        {
+            result = BlendOver(result, new Color(palm.R, palm.G, palm.B, fronds * 0.95f));
+        }
+
+        return result;
+    }
+
+    private static Color SampleJungleDecal(float x, float y, float aa)
+    {
+        Color deep = Color.FromHtml("#14532D");
+        Color lush = Color.FromHtml("#22C55E");
+        var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
+        ReadOnlySpan<(float Cx, float Cy, float R, bool Bright)> blobs =
+        [
+            (-0.24f, -0.14f, 0.22f, false),
+            (0.24f, -0.12f, 0.20f, true),
+            (0.0f, 0.12f, 0.26f, true),
+            (-0.22f, 0.26f, 0.18f, false),
+            (0.24f, 0.26f, 0.18f, false),
+        ];
+        foreach ((float cx, float cy, float r, bool bright) in blobs)
+        {
+            float m = SmoothCoverage(SdCircle(x, y, cx, cy, r), aa);
+            if (m > 0.0f)
+            {
+                Color c = bright ? lush : deep;
+                result = BlendOver(result, new Color(c.R, c.G, c.B, m * 0.88f));
+            }
+        }
+
+        return result;
+    }
+
+    private static Color SampleMarshDecal(float x, float y, float aa)
+    {
+        Color pool = Color.FromHtml("#0E7490");
+        Color reed = Color.FromHtml("#65A30D");
+        var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
+        float p1 = SmoothCoverage(SdCircle(x, y, -0.12f, 0.14f, 0.24f), aa);
+        if (p1 > 0.0f)
+        {
+            result = BlendOver(result, new Color(pool.R, pool.G, pool.B, p1 * 0.84f));
+        }
+
+        float reeds = MathF.Max(
+            SmoothCoverage(SdSegment(x, y, 0.18f, 0.24f, 0.18f, -0.26f) - 0.032f, aa),
+            SmoothCoverage(SdSegment(x, y, 0.32f, 0.26f, 0.34f, -0.18f) - 0.030f, aa));
+        if (reeds > 0.0f)
+        {
+            result = BlendOver(result, new Color(reed.R, reed.G, reed.B, reeds * 0.92f));
+        }
+
+        return result;
+    }
+
+    private static Color SampleTundraDecal(float x, float y, float aa)
+    {
+        Color pine = Color.FromHtml("#3B6B62");
+        Color frost = Color.FromHtml("#E2EFF8");
+        var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
+        float body = SmoothCoverage(SdTriangle(x, y, 0.0f, -0.34f, -0.26f, 0.28f, 0.26f, 0.28f), aa);
+        float cap = SmoothCoverage(SdTriangle(x, y, 0.0f, -0.34f, -0.12f, -0.05f, 0.12f, -0.05f), aa);
+        if (body > 0.0f) result = BlendOver(result, new Color(pine.R, pine.G, pine.B, body * 0.88f));
+        if (cap > 0.0f) result = BlendOver(result, new Color(frost.R, frost.G, frost.B, cap * 0.94f));
+        return result;
+    }
+
+    private static Color SampleSnowDecal(float x, float y, float aa)
+    {
+        Color ice = Color.FromHtml("#93C5FD");
+        float armA = SmoothCoverage(SdSegment(x, y, -0.32f, 0.0f, 0.32f, 0.0f) - 0.035f, aa);
+        float armB = SmoothCoverage(SdSegment(x, y, -0.22f, -0.22f, 0.22f, 0.22f) - 0.035f, aa);
+        float armC = SmoothCoverage(SdSegment(x, y, -0.22f, 0.22f, 0.22f, -0.22f) - 0.035f, aa);
+        float m = MathF.Max(armA, MathF.Max(armB, armC));
+        return m > 0.0f ? new Color(ice.R, ice.G, ice.B, m * 0.86f) : new Color(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+
+    private static Color SampleGlacierDecal(float x, float y, float aa)
+    {
+        Color iceMid = Color.FromHtml("#38BDF8");
+        Color iceBright = Color.FromHtml("#E0F2FE");
+        var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
+        float g1 = SmoothCoverage(SdTriangle(x, y, -0.14f, -0.44f, -0.52f, 0.36f, 0.22f, 0.36f), aa);
+        float g2 = SmoothCoverage(SdTriangle(x, y, 0.22f, -0.28f, -0.08f, 0.40f, 0.54f, 0.40f), aa);
+        if (g1 > 0.0f) result = BlendOver(result, new Color(iceMid.R, iceMid.G, iceMid.B, g1 * 0.92f));
+        if (g2 > 0.0f) result = BlendOver(result, new Color(iceBright.R, iceBright.G, iceBright.B, g2 * 0.92f));
+        return result;
+    }
+
+    private static Color SampleVolcanoDecal(float x, float y, float aa)
+    {
+        Color cone = Color.FromHtml("#44403C");
+        Color lava = Color.FromHtml("#FF5500");
+        var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
+        float body = SmoothCoverage(SdTriangle(x, y, 0.0f, -0.34f, -0.54f, 0.42f, 0.54f, 0.42f), aa);
+        if (body > 0.0f) result = BlendOver(result, new Color(cone.R, cone.G, cone.B, body * 0.94f));
+        float glow = SmoothCoverage(SdCircle(x, y, 0.0f, -0.28f, 0.16f), aa);
+        if (glow > 0.0f) result = BlendOver(result, new Color(lava.R, lava.G, lava.B, glow * 0.98f));
+        return result;
+    }
+
+    private static Color SampleCoralReefDecal(float x, float y, float aa)
+    {
+        Color pink = Color.FromHtml("#FB7185");
+        Color orange = Color.FromHtml("#FB923C");
+        var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
+        float c1 = SmoothCoverage(SdCircle(x, y, -0.22f, 0.04f, 0.14f), aa);
+        float c2 = SmoothCoverage(SdCircle(x, y, 0.20f, -0.08f, 0.13f), aa);
+        float c3 = SmoothCoverage(SdCircle(x, y, 0.04f, 0.24f, 0.12f), aa);
+        if (c1 > 0.0f) result = BlendOver(result, new Color(pink.R, pink.G, pink.B, c1 * 0.92f));
+        if (c2 > 0.0f) result = BlendOver(result, new Color(orange.R, orange.G, orange.B, c2 * 0.92f));
+        if (c3 > 0.0f) result = BlendOver(result, new Color(pink.R, pink.G, pink.B, c3 * 0.90f));
+        return result;
+    }
+
+    private static Color SampleFlavorBadge(SymbolicBadgeKind kind, float x, float y, float aa)
+    {
+        (Color ringAccent, Color glyphColor) = kind switch
+        {
+            SymbolicBadgeKind.FlavorWheat => (Color.FromHtml("#FACC15"), Color.FromHtml("#FEF08A")),
+            SymbolicBadgeKind.FlavorCattle => (Color.FromHtml("#34D399"), Color.FromHtml("#FDE68A")),
+            SymbolicBadgeKind.FlavorBananas => (Color.FromHtml("#A3E635"), Color.FromHtml("#FDE047")),
+            SymbolicBadgeKind.FlavorDates => (Color.FromHtml("#34D399"), Color.FromHtml("#FDBA74")),
+            SymbolicBadgeKind.FlavorFish => (Color.FromHtml("#38BDF8"), Color.FromHtml("#FDE047")),
+            SymbolicBadgeKind.FlavorTunaSchools => (Color.FromHtml("#0EA5E9"), Color.FromHtml("#E0F2FE")),
+            SymbolicBadgeKind.FlavorWhales => (Color.FromHtml("#60A5FA"), Color.FromHtml("#93C5FD")),
+            SymbolicBadgeKind.FlavorSharks => (Color.FromHtml("#22D3EE"), Color.FromHtml("#CBD5E1")),
+            SymbolicBadgeKind.FlavorGrapes => (Color.FromHtml("#C084FC"), Color.FromHtml("#D8B4FE")),
+            SymbolicBadgeKind.FlavorGold => (Color.FromHtml("#FACC15"), Color.FromHtml("#FEF08A")),
+            SymbolicBadgeKind.FlavorGems => (Color.FromHtml("#F472B6"), Color.FromHtml("#FBCFE8")),
+            SymbolicBadgeKind.FlavorSpices => (Color.FromHtml("#FB923C"), Color.FromHtml("#FED7AA")),
+            SymbolicBadgeKind.FlavorPearls => (Color.FromHtml("#F9A8D4"), Color.FromHtml("#FFFBEB")),
+            SymbolicBadgeKind.FlavorAncientRuins => (Color.FromHtml("#2DD4BF"), Color.FromHtml("#FDE68A")),
+            SymbolicBadgeKind.FlavorStone => (Color.FromHtml("#CBD5E1"), Color.FromHtml("#E2E8F0")),
+            SymbolicBadgeKind.FlavorIron => (Color.FromHtml("#93C5FD"), Color.FromHtml("#DBEAFE")),
+            SymbolicBadgeKind.FlavorHardwood => (Color.FromHtml("#D97706"), Color.FromHtml("#FDBA74")),
+            SymbolicBadgeKind.FlavorCoal => (Color.FromHtml("#F97316"), Color.FromHtml("#CBD5E1")),
+            SymbolicBadgeKind.FlavorOil => (Color.FromHtml("#38BDF8"), Color.FromHtml("#FACC15")),
+            SymbolicBadgeKind.FlavorUranium => (Color.FromHtml("#A3E635"), Color.FromHtml("#D9F99D")),
+            SymbolicBadgeKind.FlavorGeothermalVent => (Color.FromHtml("#22D3EE"), Color.FromHtml("#ECFEFF")),
+            _ => (Color.FromHtml("#34D399"), IconWhite),
+        };
+
+        float r = MathF.Sqrt((x * x) + (y * y));
+        var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
+
+        float haloT = MathF.Max(0.0f, 1.0f - MathF.Abs(r - 0.74f) / 0.16f);
+        result = BlendOver(result, new Color(ringAccent.R, ringAccent.G, ringAccent.B, haloT * haloT * 0.45f));
+
+        float fillMask = SmoothCoverage(r - 0.68f, aa);
+        result = BlendOver(result, new Color(MedallionCore.R, MedallionCore.G, MedallionCore.B, fillMask * 0.95f));
+
+        float ringMask = SmoothCoverage(MathF.Abs(r - 0.69f) - 0.055f, aa);
+        result = BlendOver(result, new Color(ringAccent.R, ringAccent.G, ringAccent.B, ringMask));
+
+        float glyphMask = kind switch
+        {
+            SymbolicBadgeKind.FlavorWhales => MathF.Max(
+                SmoothCoverage(SdCircle(x, y - 0.08f, 0.0f, 0.0f, 0.26f), aa),
+                MathF.Max(
+                    SmoothCoverage(SdSegment(x, y, 0.0f, -0.10f, -0.18f, -0.34f) - 0.045f, aa),
+                    SmoothCoverage(SdSegment(x, y, 0.0f, -0.10f, 0.18f, -0.34f) - 0.045f, aa))),
+            SymbolicBadgeKind.FlavorSharks => SmoothCoverage(SdTriangle(x, y, 0.04f, -0.36f, -0.30f, 0.28f, 0.26f, 0.28f), aa),
+            SymbolicBadgeKind.FlavorTunaSchools or SymbolicBadgeKind.FlavorFish => MathF.Max(
+                SmoothCoverage(SdDiamond(x + 0.06f, y, 0.26f, 0.14f), aa),
+                SmoothCoverage(SdTriangle(x, y, 0.18f, 0.0f, 0.38f, -0.16f, 0.38f, 0.16f), aa)),
+            SymbolicBadgeKind.FlavorBananas => SmoothCoverage(MathF.Abs(SdCircle(x, y, -0.16f, -0.06f, 0.34f)) - 0.07f, aa) * (x > -0.12f ? 1.0f : 0.0f),
+            SymbolicBadgeKind.FlavorGrapes => MathF.Max(
+                SmoothCoverage(SdCircle(x, y, -0.12f, -0.08f, 0.11f), aa),
+                MathF.Max(
+                    SmoothCoverage(SdCircle(x, y, 0.12f, -0.08f, 0.11f), aa),
+                    SmoothCoverage(SdCircle(x, y, 0.0f, 0.14f, 0.12f), aa))),
+            SymbolicBadgeKind.FlavorPearls => SmoothCoverage(SdCircle(x, y, 0.0f, 0.02f, 0.22f), aa),
+            SymbolicBadgeKind.FlavorWheat or SymbolicBadgeKind.FlavorDates => MathF.Max(
+                SmoothCoverage(SdSegment(x, y, 0.0f, 0.34f, 0.0f, -0.34f) - 0.045f, aa),
+                MathF.Max(
+                    SmoothCoverage(SdTriangle(x, y, 0.0f, -0.36f, -0.22f, -0.02f, 0.0f, 0.14f), aa),
+                    SmoothCoverage(SdTriangle(x, y, 0.0f, -0.36f, 0.22f, -0.02f, 0.0f, 0.14f), aa))),
+            SymbolicBadgeKind.FlavorOil => SmoothCoverage(SdTriangle(x, y, 0.0f, -0.36f, -0.22f, 0.22f, 0.22f, 0.22f), aa),
+            SymbolicBadgeKind.FlavorUranium => MathF.Max(
+                SmoothCoverage(SdCircle(x, y, 0.0f, 0.0f, 0.11f), aa),
+                SmoothCoverage(MathF.Abs(SdCircle(x, y, 0.0f, 0.0f, 0.30f)) - 0.045f, aa)),
+            SymbolicBadgeKind.FlavorGems or SymbolicBadgeKind.FlavorGold => SmoothCoverage(SdDiamond(x, y, 0.30f, 0.32f), aa),
+            SymbolicBadgeKind.FlavorAncientRuins => MathF.Max(
+                SmoothCoverage(SdBox(x + 0.16f, y, 0.06f, 0.26f), aa),
+                MathF.Max(
+                    SmoothCoverage(SdBox(x - 0.16f, y, 0.06f, 0.26f), aa),
+                    SmoothCoverage(SdBox(x, y + 0.24f, 0.28f, 0.06f), aa))),
+            SymbolicBadgeKind.FlavorIron or SymbolicBadgeKind.FlavorStone => SmoothCoverage(SdBox(x, y, 0.24f, 0.22f), aa),
+            SymbolicBadgeKind.FlavorCoal or SymbolicBadgeKind.FlavorGeothermalVent => MathF.Max(
+                SmoothCoverage(SdTriangle(x, y, 0.08f, -0.36f, -0.22f, 0.04f, 0.06f, 0.04f), aa),
+                SmoothCoverage(SdTriangle(x, y, -0.06f, 0.0f, 0.22f, 0.0f, -0.08f, 0.36f), aa)),
+            _ => SmoothCoverage(SdCircle(x, y, 0.0f, 0.0f, 0.22f), aa),
+        };
+
+        if (glyphMask > 0.0f)
+        {
+            result = BlendOver(result, new Color(glyphColor.R, glyphColor.G, glyphColor.B, glyphMask));
         }
 
         return result;

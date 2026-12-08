@@ -318,9 +318,9 @@ public sealed class AiSimulationCoordinator
                     continue;
                 }
 
-                // Prefer distance >= 6 from all existing starts and open Grassland/Forest tiles.
+                // Prefer distance >= 6 from all existing starts and open fertile tiles.
                 int distanceTier = minDist >= 6 ? 100 + Math.Min(minDist, 12) : minDist * 10;
-                int terrainBonus = terrain[index] == TerrainKind.Grassland ? 8 : 3;
+                int terrainBonus = terrain[index] is TerrainKind.Grassland or TerrainKind.Plains or TerrainKind.Oasis ? 8 : 3;
                 int score = distanceTier + (passableNeighbors * 3) + terrainBonus;
                 ulong tie = spawnSeed.NextUInt64(unchecked((ulong)index + ((ulong)rivalIndex * 10_000UL)));
 

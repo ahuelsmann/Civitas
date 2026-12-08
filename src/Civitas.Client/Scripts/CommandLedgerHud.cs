@@ -687,6 +687,7 @@ public partial class CommandLedgerHud : CanvasLayer
         }
 
         TerrainKind terrain = session.GetTerrain(col, row);
+        string terrainLabel = terrain.GetDisplayName();
         string passText = terrain.IsPassableByLandUnit()
             ? string.Create(CultureInfo.InvariantCulture, $"Passable ({terrain.GetMovementCost()} MP)")
             : "Impassable";
@@ -694,7 +695,7 @@ public partial class CommandLedgerHud : CanvasLayer
         SettlementStage stage = session.GetSettlementStage(targetCoord);
         string roadSuffix = session.RoadTiles.Contains(targetCoord) ? " · Paved Road" : string.Empty;
         string depositSuffix = session.GetResourceDeposit(col, row) is { } deposit
-            ? string.Create(CultureInfo.InvariantCulture, $" · +{deposit.YieldPerTurn} {deposit.Kind.GetDisplayName()}")
+            ? FormatDepositContextSuffix(deposit)
             : string.Empty;
         string statusNote = !string.IsNullOrWhiteSpace(unitStatusMessage)
             ? string.Create(CultureInfo.InvariantCulture, $" · {unitStatusMessage}")
@@ -728,14 +729,14 @@ public partial class CommandLedgerHud : CanvasLayer
                 : string.Create(CultureInfo.InvariantCulture, $"{selectedUnit.Spec.DisplayName}{tagLabel}");
             _contextDetailLabel.Text = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{terrain} · {passText}{roadSuffix}{depositSuffix} · {selectedUnit.Spec.PrimaryActionKind.GetDisplayName()} [E]{statusNote}");
+                $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix} · {selectedUnit.Spec.PrimaryActionKind.GetDisplayName()} [E]{statusNote}");
         }
         else if (session.Settler.IsAlive && targetCoord == session.Settler.Position)
         {
             _contextTitleLabel.Text = isSettlerSelected ? "Settler Wagon (Selected)" : "Settler Wagon";
             _contextDetailLabel.Text = isSettlerSelected
-                ? string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · Hold RMB Drag Move Arrow · Settle [B]{statusNote}")
-                : string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · LMB Select Unit · Settle [B]{statusNote}");
+                ? string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix} · Hold RMB Drag Move Arrow · Settle [B]{statusNote}")
+                : string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix} · LMB Select Unit · Settle [B]{statusNote}");
         }
         else if (TryGetVisibleSpecializedSiteAt(session, targetCoord, isFogEnabled, out SpecializedSiteState? specializedSite))
         {
@@ -759,30 +760,40 @@ public partial class CommandLedgerHud : CanvasLayer
         else if (TryGetVisibleRivalAt(session, targetCoord, isFogEnabled, out string rivalTitle, out string rivalDetail))
         {
             _contextTitleLabel.Text = rivalTitle;
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · {rivalDetail}{statusNote}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix} · {rivalDetail}{statusNote}");
         }
         else if (stage == SettlementStage.City)
         {
             _contextTitleLabel.Text = "Ancient City";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · Vision Radius 3 · City Map [0]{statusNote}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix} · Vision Radius 3 · City Map [0]{statusNote}");
         }
         else if (stage == SettlementStage.PioneerCamp)
         {
             _contextTitleLabel.Text = "Pioneer Camp";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix}{depositSuffix} · Upgrade [U] · City Map [0]{statusNote}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix}{depositSuffix} · Upgrade [U] · City Map [0]{statusNote}");
         }
         else if (borderState.IsCrossing)
         {
             string regime = borderState.CrossingRegime?.ToString() ?? "Standard";
             _contextTitleLabel.Text = "Border Crossing";
-            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{roadSuffix} · Regime: {regime}{statusNote}");
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passText}{roadSuffix} · Regime: {regime}{statusNote}");
         }
         else
         {
             string borderSuffix = borderState.IsBorderTile ? string.Create(CultureInfo.InvariantCulture, $" · {borderState.Kind}") : string.Empty;
-            _contextTitleLabel.Text = terrain.ToString();
+            _contextTitleLabel.Text = terrainLabel;
             _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{passText}{roadSuffix}{depositSuffix}{borderSuffix}{statusNote}");
         }
+    }
+
+    private static string FormatDepositContextSuffix(TileResourceDeposit deposit)
+    {
+        string secondary = deposit.SecondaryKind is { } secKind && deposit.SecondaryYieldPerTurn > 0
+            ? string.Create(CultureInfo.InvariantCulture, $" +{deposit.SecondaryYieldPerTurn} {secKind.GetDisplayName()}")
+            : string.Empty;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $" · {deposit.Flavor.GetDisplayName()} (+{deposit.YieldPerTurn} {deposit.Kind.GetDisplayName()}{secondary})");
     }
 
     private void UpdateUnitMovementAndActionPips(PlanetTurnSession session, PlanetaryUnitState? selectedUnit)

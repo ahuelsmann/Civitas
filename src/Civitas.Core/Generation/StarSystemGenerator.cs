@@ -245,11 +245,11 @@ public static class StarSystemGenerator
         {
             deposits[i] = objects[i] switch
             {
-                SpaceObjectKind.Moon => new TileResourceDeposit(ResourceKind.FusionFuel, yieldPerTurn: 2, requiresSpaceport: true),
-                SpaceObjectKind.AsteroidBelt => new TileResourceDeposit(ResourceKind.SpaceMetals, yieldPerTurn: 3, requiresSpaceport: true),
-                SpaceObjectKind.Planet => new TileResourceDeposit(ResourceKind.SpaceMetals, yieldPerTurn: 2, requiresSpaceport: true),
-                SpaceObjectKind.Nebula => new TileResourceDeposit(ResourceKind.Exotics, yieldPerTurn: 2, requiresSpaceport: true),
-                SpaceObjectKind.JumpGate => new TileResourceDeposit(ResourceKind.Exotics, yieldPerTurn: 3, requiresSpaceport: true),
+                SpaceObjectKind.Moon => new TileResourceDeposit(ResourceKind.FusionFuel, yieldPerTurn: 2, requiresSpaceport: true, ResourceDepositFlavor.Helium3Craters),
+                SpaceObjectKind.AsteroidBelt => new TileResourceDeposit(ResourceKind.SpaceMetals, yieldPerTurn: 3, requiresSpaceport: true, ResourceDepositFlavor.TitaniumAsteroids),
+                SpaceObjectKind.Planet => new TileResourceDeposit(ResourceKind.SpaceMetals, yieldPerTurn: 2, requiresSpaceport: true, ResourceDepositFlavor.TitaniumAsteroids),
+                SpaceObjectKind.Nebula => new TileResourceDeposit(ResourceKind.Exotics, yieldPerTurn: 2, requiresSpaceport: true, ResourceDepositFlavor.AnomalyCrystals),
+                SpaceObjectKind.JumpGate => new TileResourceDeposit(ResourceKind.Exotics, yieldPerTurn: 3, requiresSpaceport: true, ResourceDepositFlavor.AnomalyCrystals),
                 _ => null,
             };
         }

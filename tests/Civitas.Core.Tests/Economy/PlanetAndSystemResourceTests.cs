@@ -30,6 +30,7 @@ internal sealed class PlanetAndSystemResourceTests
             Assert.That(mapA1.CountResourceDeposits(ResourceKind.Food), Is.GreaterThan(0));
             Assert.That(mapA1.CountResourceDeposits(ResourceKind.Materials), Is.GreaterThan(0));
             Assert.That(mapA1.CountResourceDeposits(ResourceKind.Energy), Is.GreaterThan(0));
+            Assert.That(mapA1.CountResourceDeposits(ResourceKind.Credits), Is.GreaterThan(0));
             Assert.Throws<ArgumentOutOfRangeException>(() => mapA1.CountResourceDeposits((ResourceKind)99));
 
             // Defensive copy must not mutate internal map deposits.
@@ -39,7 +40,7 @@ internal sealed class PlanetAndSystemResourceTests
             Assert.That(mapA1.GetResourceDeposit(0, 0), Is.EqualTo(original0));
             Assert.That(mapA1.GetResourceDeposit(HexCoord.FromOffset(0, 0)), Is.EqualTo(original0));
 
-            // Every placed deposit matches terrain & border rules.
+            // Every placed deposit matches terrain, flavor, and border rules.
             for (int row = 0; row < dimensions.Height; row++)
             {
                 for (int col = 0; col < dimensions.Width; col++)
@@ -53,22 +54,103 @@ internal sealed class PlanetAndSystemResourceTests
                     Assert.That(mapA1.Borders.GetTile(col, row).IsBorderTile, Is.False);
                     Assert.That(deposit.Value.RequiresSpaceport, Is.False);
                     TerrainKind terrain = mapA1.GetTerrain(col, row);
+                    Assert.That(deposit.Value.Kind, Is.EqualTo(deposit.Value.Flavor.GetPrimaryResourceKind()));
                     switch (deposit.Value.Kind)
                     {
                         case ResourceKind.Food:
-                            Assert.That(terrain, Is.EqualTo(TerrainKind.Grassland));
+                            Assert.That(
+                                terrain,
+                                Is.AnyOf(
+                                    TerrainKind.Grassland,
+                                    TerrainKind.Plains,
+                                    TerrainKind.Jungle,
+                                    TerrainKind.Oasis,
+                                    TerrainKind.Coast,
+                                    TerrainKind.CoralReef,
+                                    TerrainKind.Ocean));
+                            if (deposit.Value.Flavor == ResourceDepositFlavor.Whales)
+                            {
+                                Assert.That(terrain, Is.EqualTo(TerrainKind.Ocean));
+                                Assert.That(deposit.Value.SecondaryKind, Is.EqualTo(ResourceKind.Credits));
+                                Assert.That(deposit.Value.SecondaryYieldPerTurn, Is.EqualTo(1));
+                            }
+
                             break;
                         case ResourceKind.Materials:
-                            Assert.That(terrain, Is.AnyOf(TerrainKind.Forest, TerrainKind.Hills));
+                            Assert.That(terrain, Is.AnyOf(TerrainKind.Forest, TerrainKind.Jungle, TerrainKind.Hills, TerrainKind.Mountain, TerrainKind.Tundra));
                             break;
                         case ResourceKind.Energy:
-                            Assert.That(terrain, Is.AnyOf(TerrainKind.Hills, TerrainKind.Coast));
+                            Assert.That(
+                                terrain,
+                                Is.AnyOf(
+                                    TerrainKind.Forest,
+                                    TerrainKind.Marsh,
+                                    TerrainKind.Desert,
+                                    TerrainKind.DesertDunes,
+                                    TerrainKind.Hills,
+                                    TerrainKind.Mountain,
+                                    TerrainKind.Tundra,
+                                    TerrainKind.Snow,
+                                    TerrainKind.Coast));
+                            break;
+                        case ResourceKind.Credits:
+                            Assert.That(
+                                terrain,
+                                Is.AnyOf(
+                                    TerrainKind.Plains,
+                                    TerrainKind.Jungle,
+                                    TerrainKind.Marsh,
+                                    TerrainKind.Desert,
+                                    TerrainKind.DesertDunes,
+                                    TerrainKind.Oasis,
+                                    TerrainKind.Hills,
+                                    TerrainKind.Mountain,
+                                    TerrainKind.CoralReef));
                             break;
                         default:
                             Assert.Fail($"Unexpected planetary deposit kind {deposit.Value.Kind}.");
                             break;
                     }
                 }
+            }
+
+            // Large EarthLike planet includes diverse land & sea flavors (Whales, TunaSchools, Sharks, Bananas, Grapes, Iron, Coal, Oil, Gold, Uranium).
+            PlanetMap largeMap = PlanetMapGenerator.Generate(new HexMapDimensions(64, 32, wrapsEastWest: true), PlanetKind.EarthLike, seedA);
+            var presentFlavors = new HashSet<ResourceDepositFlavor>();
+            foreach (TileResourceDeposit? dep in largeMap.ResourceDeposits)
+            {
+                if (dep.HasValue)
+                {
+                    presentFlavors.Add(dep.Value.Flavor);
+                }
+            }
+
+            ResourceDepositFlavor[] expectedFlavors =
+            [
+                ResourceDepositFlavor.Wheat,
+                ResourceDepositFlavor.Cattle,
+                ResourceDepositFlavor.Bananas,
+                ResourceDepositFlavor.Dates,
+                ResourceDepositFlavor.Fish,
+                ResourceDepositFlavor.TunaSchools,
+                ResourceDepositFlavor.Whales,
+                ResourceDepositFlavor.Sharks,
+                ResourceDepositFlavor.Grapes,
+                ResourceDepositFlavor.Gold,
+                ResourceDepositFlavor.Gems,
+                ResourceDepositFlavor.Spices,
+                ResourceDepositFlavor.Pearls,
+                ResourceDepositFlavor.AncientRuins,
+                ResourceDepositFlavor.Stone,
+                ResourceDepositFlavor.Iron,
+                ResourceDepositFlavor.Hardwood,
+                ResourceDepositFlavor.Coal,
+                ResourceDepositFlavor.Oil,
+                ResourceDepositFlavor.Uranium,
+            ];
+            foreach (ResourceDepositFlavor expected in expectedFlavors)
+            {
+                Assert.That(presentFlavors, Does.Contain(expected), $"Expected flavor {expected} on 64x32 EarthLike map.");
             }
 
             // Starting area (Settler tile or radius-1 neighbor) always guarantees >= 1 deposit across seeds.
@@ -306,6 +388,54 @@ internal sealed class PlanetAndSystemResourceTests
         {
             Assert.That(oneCampYield.Food, Is.EqualTo(2 + 7));
             Assert.That(narrowSession.CalculateTurnYield(), Is.EqualTo(new ResourceYield(food: 6, materials: 1, credits: 1)));
+        }
+    }
+
+    [Test]
+    public void VolcanoGrantsFertileAshBonusToAdjacentPassableTilesAndAllTerrainYieldsAreDefined()
+    {
+        var dimensions = new HexMapDimensions(6, 6, wrapsEastWest: false);
+        var terrain = new TerrainKind[dimensions.TotalTiles];
+        Array.Fill(terrain, TerrainKind.Grassland);
+
+        // Place Volcano at (2, 2); adjacent tiles include passable Plains (3, 2) and impassable Coast (1, 2).
+        HexCoord volcanoCoord = HexCoord.FromOffset(2, 2);
+        HexCoord plainsNearVolcano = HexCoord.FromOffset(3, 2);
+        HexCoord coastNearVolcano = HexCoord.FromOffset(1, 2);
+        HexCoord farGrassland = HexCoord.FromOffset(5, 5);
+
+        terrain[(2 * dimensions.Width) + 2] = TerrainKind.Volcano;
+        terrain[(2 * dimensions.Width) + 3] = TerrainKind.Plains;
+        terrain[(2 * dimensions.Width) + 1] = TerrainKind.Coast;
+
+        var session = new PlanetTurnSession(dimensions, terrain, new BorderGrid(dimensions), farGrassland);
+
+        using (Assert.EnterMultipleScope())
+        {
+            // All 17 TerrainKind values produce valid base yields.
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Grassland), Is.EqualTo(new ResourceYield(food: 1)));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Plains), Is.EqualTo(new ResourceYield(food: 1)));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Forest), Is.EqualTo(new ResourceYield(materials: 1)));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Hills), Is.EqualTo(new ResourceYield(materials: 1)));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Coast), Is.EqualTo(new ResourceYield(food: 1)));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Marsh), Is.EqualTo(new ResourceYield(food: 1)));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Jungle), Is.EqualTo(new ResourceYield(food: 1, materials: 1)));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Oasis), Is.EqualTo(new ResourceYield(food: 2, credits: 1)));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.CoralReef), Is.EqualTo(new ResourceYield(food: 1, credits: 1)));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Ocean), Is.EqualTo(ResourceYield.Zero));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Mountain), Is.EqualTo(ResourceYield.Zero));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Desert), Is.EqualTo(ResourceYield.Zero));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.DesertDunes), Is.EqualTo(ResourceYield.Zero));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Tundra), Is.EqualTo(ResourceYield.Zero));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Snow), Is.EqualTo(ResourceYield.Zero));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Glacier), Is.EqualTo(ResourceYield.Zero));
+            Assert.That(PlanetTurnSession.GetTerrainBaseYield(TerrainKind.Volcano), Is.EqualTo(ResourceYield.Zero));
+
+            // Volcano itself yields 0; adjacent passable Plains gains +1 Food ash bonus; Coast does not gain land ash bonus.
+            Assert.That(session.CalculateTileYield(volcanoCoord), Is.EqualTo(ResourceYield.Zero));
+            Assert.That(session.CalculateTileYield(plainsNearVolcano), Is.EqualTo(new ResourceYield(food: 2)));
+            Assert.That(session.CalculateTileYield(coastNearVolcano), Is.EqualTo(new ResourceYield(food: 1)));
+            Assert.That(session.CalculateTileYield(farGrassland), Is.EqualTo(new ResourceYield(food: 1)));
         }
     }
 }

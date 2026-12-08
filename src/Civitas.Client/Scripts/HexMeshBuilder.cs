@@ -21,7 +21,8 @@ internal static class HexMeshBuilder
     private static readonly Color CreamShade = new(0.86f, 0.82f, 0.71f);
 
     public static void AddOrganicPlanetHexTile(
-        SurfaceTool terrainSurface,
+        SurfaceTool landSurface,
+        SurfaceTool waterSurface,
         SurfaceTool coastGlowSurface,
         Vector3 center,
         float radius,
@@ -36,13 +37,15 @@ internal static class HexMeshBuilder
         float wrapPeriodX,
         int seed)
     {
-        ArgumentNullException.ThrowIfNull(terrainSurface);
+        ArgumentNullException.ThrowIfNull(landSurface);
+        ArgumentNullException.ThrowIfNull(waterSurface);
         ArgumentNullException.ThrowIfNull(coastGlowSurface);
         ArgumentNullException.ThrowIfNull(skin);
 
-        static bool IsWaterTerrain(TerrainKind kind) => kind is TerrainKind.Ocean or TerrainKind.Coast;
+        static bool IsWaterTerrain(TerrainKind kind) => kind.IsWaterTerrain();
 
         bool selfIsWater = IsWaterTerrain(terrain);
+        SurfaceTool targetSurface = selfIsWater ? waterSurface : landSurface;
         uint hash = unchecked((uint)seed);
         float tileBias = (((hash & 0x1F) / 31.0f) - 0.5f) * 0.045f;
         Color baseTop = AdjustColorLuminance(plateauColor, tileBias);
@@ -152,12 +155,31 @@ internal static class HexMeshBuilder
         bool touchesAnyLand = false;
         for (int i = 0; i < 6; i++)
         {
-            if (edgeIsCoast[i])
+            if (edgeIsCoast[i] || cornerIsCoast[i])
             {
                 touchesAnyLand = true;
                 break;
             }
         }
+
+        float waterCenterShallow = terrain switch
+        {
+            TerrainKind.CoralReef => 0.82f,
+            TerrainKind.Coast => touchesAnyLand ? 0.52f : 0.36f,
+            _ => touchesAnyLand ? 0.34f : 0.06f,
+        };
+
+        // Polar/desert/volcanic beaches stay crisp golden sand or frosty white shore.
+        Color shoreTop = terrain is TerrainKind.Snow or TerrainKind.Glacier
+            ? Color.FromHtml("#D8EAF5")
+            : terrain == TerrainKind.Tundra
+                ? Color.FromHtml("#B6C2B4")
+                : skin.BeachSandTopColor;
+        Color shoreSlope = terrain is TerrainKind.Snow or TerrainKind.Glacier
+            ? Color.FromHtml("#B5D1E4")
+            : terrain == TerrainKind.Tundra
+                ? Color.FromHtml("#94A296")
+                : skin.BeachSandSlopeColor;
 
         for (int i = 0; i < 6; i++)
         {
@@ -173,91 +195,76 @@ internal static class HexMeshBuilder
             Vector3 o1 = outerCorners[nextIdx];
             Vector3 m0 = edgeMidpoints[i];
 
-            AddFlatTriangle(terrainSurface, innerCenter, i0, i1, innerColor);
-
-            if (!selfIsWater && (edgeIsCoast[i] || cornerIsCoast[i] || cornerIsCoast[nextIdx]))
+            if (selfIsWater)
             {
-                // Sculpt golden sandy beach terrace sloping smoothly from meadow down to water edge
-                Vector3 b0 = cornerIsCoast[i] ? i0.Lerp(o0, 0.58f) with { Y = 0.145f } : o0;
-                Vector3 b1 = cornerIsCoast[nextIdx] ? i1.Lerp(o1, 0.58f) with { Y = 0.145f } : o1;
-                Vector3 iMid = (i0 + i1) * 0.5f;
-                Vector3 bm = edgeIsCoast[i] ? iMid.Lerp(m0, 0.58f) with { Y = 0.145f } : m0;
+                float sCenter = waterCenterShallow;
+                float sIn0 = cornerIsCoast[i] ? MathF.Max(sCenter, 0.62f) : sCenter;
+                float sIn1 = cornerIsCoast[nextIdx] ? MathF.Max(sCenter, 0.62f) : sCenter;
+                float sO0 = cornerIsCoast[i] ? 1.0f : (terrain == TerrainKind.CoralReef ? 0.78f : terrain == TerrainKind.Coast ? 0.42f : 0.06f);
+                float sO1 = cornerIsCoast[nextIdx] ? 1.0f : (terrain == TerrainKind.CoralReef ? 0.78f : terrain == TerrainKind.Coast ? 0.42f : 0.06f);
+                float sM0 = edgeIsCoast[i] ? 1.0f : (sO0 + sO1) * 0.5f;
 
-                Color beachUpper = AdjustColorLuminance(skin.BeachSandTopColor, facetDeltaA * 0.5f);
-                Color beachLower = AdjustColorLuminance(skin.BeachSandSlopeColor, facetDeltaB * 0.5f);
+                AddGradientTriangle(
+                    targetSurface,
+                    innerCenter, i0, i1,
+                    innerColor with { A = sCenter },
+                    innerColor with { A = sIn0 },
+                    innerColor with { A = sIn1 });
 
-                // Grass-to-beach transition band
-                AddFlatTriangle(terrainSurface, i0, b0, bm, outerColor);
-                AddFlatTriangle(terrainSurface, i0, bm, i1, innerColor);
-                AddFlatTriangle(terrainSurface, i1, bm, b1, outerColor);
-
-                // Sandy beach slope down into curved shoreline
-                AddFlatTriangle(terrainSurface, b0, o0, m0, beachUpper);
-                AddFlatTriangle(terrainSurface, b0, m0, bm, beachLower);
-                AddFlatTriangle(terrainSurface, bm, m0, o1, beachUpper);
-                AddFlatTriangle(terrainSurface, bm, o1, b1, beachLower);
+                AddGradientTriangle(
+                    targetSurface,
+                    i0, o0, m0,
+                    outerColor with { A = sIn0 },
+                    outerColor with { A = sO0 },
+                    outerColor with { A = sM0 });
+                AddGradientTriangle(
+                    targetSurface,
+                    i0, m0, i1,
+                    innerColor with { A = sIn0 },
+                    outerColor with { A = sM0 },
+                    innerColor with { A = sIn1 });
+                AddGradientTriangle(
+                    targetSurface,
+                    i1, m0, o1,
+                    outerColor with { A = sIn1 },
+                    outerColor with { A = sM0 },
+                    outerColor with { A = sO1 });
             }
             else
             {
-                AddFlatTriangle(terrainSurface, i0, o0, m0, outerColor);
-                AddFlatTriangle(terrainSurface, i0, m0, i1, AdjustColorLuminance(innerColor, -0.012f));
-                AddFlatTriangle(terrainSurface, i1, m0, o1, outerColor);
+                AddFlatTriangle(targetSurface, innerCenter, i0, i1, innerColor);
+
+                if (edgeIsCoast[i] || cornerIsCoast[i] || cornerIsCoast[nextIdx])
+                {
+                    // Sculpt golden sandy beach terrace sloping smoothly from meadow down to water edge
+                    Vector3 b0 = cornerIsCoast[i] ? i0.Lerp(o0, 0.58f) with { Y = 0.145f } : o0;
+                    Vector3 b1 = cornerIsCoast[nextIdx] ? i1.Lerp(o1, 0.58f) with { Y = 0.145f } : o1;
+                    Vector3 iMid = (i0 + i1) * 0.5f;
+                    Vector3 bm = edgeIsCoast[i] ? iMid.Lerp(m0, 0.58f) with { Y = 0.145f } : m0;
+
+                    Color beachUpper = AdjustColorLuminance(shoreTop, facetDeltaA * 0.5f);
+                    Color beachLower = AdjustColorLuminance(shoreSlope, facetDeltaB * 0.5f);
+
+                    AddFlatTriangle(targetSurface, i0, b0, bm, outerColor);
+                    AddFlatTriangle(targetSurface, i0, bm, i1, innerColor);
+                    AddFlatTriangle(targetSurface, i1, bm, b1, outerColor);
+
+                    AddFlatTriangle(targetSurface, b0, o0, m0, beachUpper);
+                    AddFlatTriangle(targetSurface, b0, m0, bm, beachLower);
+                    AddFlatTriangle(targetSurface, bm, m0, o1, beachUpper);
+                    AddFlatTriangle(targetSurface, bm, o1, b1, beachLower);
+                }
+                else
+                {
+                    AddFlatTriangle(targetSurface, i0, o0, m0, outerColor);
+                    AddFlatTriangle(targetSurface, i0, m0, i1, AdjustColorLuminance(innerColor, -0.012f));
+                    AddFlatTriangle(targetSurface, i1, m0, o1, outerColor);
+                }
             }
 
-            // Glowing turquoise shallow water shelf + crisp white shoreline foam along curved water edges
-            if (selfIsWater && edgeIsCoast[i])
-            {
-                float foamY = plateauHeight + 0.008f;
-                float glowY = plateauHeight + 0.005f;
-                Vector3 f0 = new(o0.X, foamY, o0.Z);
-                Vector3 fm = new(m0.X, foamY, m0.Z);
-                Vector3 f1 = new(o1.X, foamY, o1.Z);
-
-                Vector3 fIn0 = f0.Lerp(new Vector3(center.X, foamY, center.Z), 0.10f);
-                Vector3 fInM = fm.Lerp(new Vector3(center.X, foamY, center.Z), 0.12f);
-                Vector3 fIn1 = f1.Lerp(new Vector3(center.X, foamY, center.Z), 0.10f);
-
-                Color foamSolid = skin.CoastFoamColor with { A = 0.94f };
-                Color foamSoft = skin.CoastGlowInnerColor with { A = 0.88f };
-                AddGradientQuad(coastGlowSurface, fInM, fIn0, f0, fm, foamSoft, foamSoft, foamSolid, foamSolid);
-                AddGradientQuad(coastGlowSurface, fIn1, fInM, fm, f1, foamSoft, foamSoft, foamSolid, foamSolid);
-
-                Vector3 g0 = new(fIn0.X, glowY, fIn0.Z);
-                Vector3 gm = new(fInM.X, glowY, fInM.Z);
-                Vector3 g1 = new(fIn1.X, glowY, fIn1.Z);
-                Vector3 gCenter0 = g0.Lerp(new Vector3(center.X, glowY, center.Z), 0.88f);
-                Vector3 gCenterM = gm.Lerp(new Vector3(center.X, glowY, center.Z), 0.90f);
-                Vector3 gCenter1 = g1.Lerp(new Vector3(center.X, glowY, center.Z), 0.88f);
-
-                Color glowInner = skin.CoastGlowInnerColor;
-                Color glowOuter = skin.CoastGlowOuterColor;
-                AddGradientQuad(coastGlowSurface, gCenterM, gCenter0, g0, gm, glowOuter, glowOuter, glowInner, glowInner);
-                AddGradientQuad(coastGlowSurface, gCenter1, gCenterM, gm, g1, glowOuter, glowOuter, glowInner, glowInner);
-            }
-            else if (terrain == TerrainKind.Coast && !touchesAnyLand)
-            {
-                // Soft turquoise shallow-sea luminescence across open coastal shelf tiles
-                float glowY = plateauHeight + 0.004f;
-                Color shelfMid = skin.CoastGlowInnerColor with { A = 0.24f };
-                Color shelfEdge = skin.CoastGlowOuterColor with { A = 0.06f };
-                var cGlow = new Vector3(center.X, glowY, center.Z);
-                AddGradientTriangle(
-                    coastGlowSurface,
-                    cGlow,
-                    new Vector3(o0.X, glowY, o0.Z),
-                    new Vector3(m0.X, glowY, m0.Z),
-                    shelfMid,
-                    shelfEdge,
-                    shelfEdge);
-                AddGradientTriangle(
-                    coastGlowSurface,
-                    cGlow,
-                    new Vector3(m0.X, glowY, m0.Z),
-                    new Vector3(o1.X, glowY, o1.Z),
-                    shelfMid,
-                    shelfEdge,
-                    shelfEdge);
-            }
+            // Smooth turquoise shallow water shelf + animated surf are rendered directly by WaterShaderFactory
+            // on waterSurface via vertex COLOR.a shallowness (eliminating harsh spiky coast glow triangles).
+            _ = coastGlowSurface;
         }
     }
 
@@ -485,36 +492,49 @@ internal static class HexMeshBuilder
         ReadOnlySpan<(float Dx, float Dz, float Height, float Radius)> trees = leaveCenterCorridorClear
             ?
             [
-                (-0.46f, -0.14f, 0.42f, 0.16f),
-                (0.46f, 0.16f, 0.44f, 0.17f),
+                (-0.50f, -0.18f, 0.42f, 0.16f),
+                (-0.42f, 0.18f, 0.34f, 0.14f),
+                (-0.28f, -0.38f, 0.38f, 0.15f),
+                (0.48f, 0.16f, 0.44f, 0.17f),
+                (0.42f, -0.22f, 0.36f, 0.14f),
+                (0.26f, 0.40f, 0.38f, 0.15f),
             ]
             :
             [
-                (-0.28f, -0.18f, 0.46f, 0.18f),
-                (0.24f, -0.22f, 0.40f, 0.16f),
-                (0.02f, 0.24f, 0.50f, 0.20f),
-                (-0.22f, 0.22f, 0.36f, 0.15f),
+                (-0.34f, -0.26f, 0.48f, 0.18f),
+                (0.28f, -0.28f, 0.42f, 0.16f),
+                (0.02f, 0.26f, 0.52f, 0.20f),
+                (-0.30f, 0.24f, 0.36f, 0.15f),
+                (0.36f, 0.14f, 0.44f, 0.17f),
+                (-0.04f, -0.36f, 0.38f, 0.15f),
+                (-0.44f, 0.02f, 0.34f, 0.14f),
+                (0.16f, -0.02f, 0.46f, 0.17f),
+                (-0.14f, 0.04f, 0.40f, 0.16f),
             ];
 
         Color trunkColor = Color.FromHtml("#5C3A21");
         for (int i = 0; i < trees.Length; i++)
         {
-            if (!leaveCenterCorridorClear && ((seed + i) & 0x3) == 3 && i == 3)
+            if (!leaveCenterCorridorClear && ((seed + i) & 0x7) == 7)
             {
                 continue;
             }
 
             (float dx, float dz, float h, float r) = trees[i];
-            float jitterX = (((seed >> (i * 2)) & 1) == 0 ? 1.0f : -1.0f) * 0.03f;
-            float jitterZ = (((seed >> ((i * 2) + 1)) & 1) == 0 ? 1.0f : -1.0f) * 0.03f;
+            float jitterX = (((seed >> (i * 2)) & 1) == 0 ? 1.0f : -1.0f) * 0.028f;
+            float jitterZ = (((seed >> ((i * 2) + 1)) & 1) == 0 ? 1.0f : -1.0f) * 0.028f;
             Vector3 treeBase = tileTopCenter + new Vector3(dx + jitterX, 0.0f, dz + jitterZ);
 
             AddPrism(surface, treeBase, r * 0.24f, 0.10f, sides: 5, trunkColor, trunkColor);
 
-            Color lowerGreen = i % 2 == 0
-                ? Color.FromHtml("#1F5E22")
-                : Color.FromHtml("#256B28");
-            Color upperGreen = Color.FromHtml("#2E7D32");
+            Color lowerGreen = i % 3 == 0
+                ? Color.FromHtml("#1B5A20")
+                : i % 3 == 1
+                    ? Color.FromHtml("#246B26")
+                    : Color.FromHtml("#2B792D");
+            Color upperGreen = i % 2 == 0
+                ? Color.FromHtml("#2E8534")
+                : Color.FromHtml("#3A963C");
 
             AddCone(surface, treeBase + new Vector3(0.0f, 0.08f, 0.0f), r, h * 0.62f, sides: 6, lowerGreen);
             AddCone(surface, treeBase + new Vector3(0.0f, 0.08f + (h * 0.36f), 0.0f), r * 0.74f, h * 0.58f, sides: 6, upperGreen);
@@ -2352,7 +2372,7 @@ internal static class HexMeshBuilder
         }
     }
 
-    private static void AddFlatDisc(SurfaceTool surface, Vector3 center, float radius, float y, int segments, Color color)
+    public static void AddFlatDisc(SurfaceTool surface, Vector3 center, float radius, float y, int segments, Color color)
     {
         var centerVert = new Vector3(center.X, y, center.Z);
         for (int i = 0; i < segments; i++)
