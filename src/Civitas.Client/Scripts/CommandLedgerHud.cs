@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.AI;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -438,6 +439,11 @@ public partial class CommandLedgerHud : CanvasLayer
             _contextDetailLabel.Text = isSettlerSelected
                 ? string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · Hold RMB Drag Move Arrow · Settle [B]")
                 : string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · LMB Select Unit · Settle [B]");
+        }
+        else if (TryGetVisibleRivalAt(session, targetCoord, out string rivalTitle, out string rivalDetail))
+        {
+            _contextTitleLabel.Text = rivalTitle;
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · {rivalDetail}");
         }
         else if (stage == SettlementStage.City)
         {
@@ -1289,5 +1295,48 @@ public partial class CommandLedgerHud : CanvasLayer
         }
 
         return LedgerTabDefinitions[0].FullTitle;
+    }
+
+    private static bool TryGetVisibleRivalAt(
+        PlanetTurnSession session,
+        HexCoord targetCoord,
+        out string title,
+        out string detail)
+    {
+        VisibilityState vis = session.Fog.GetVisibility(targetCoord);
+        if (vis == VisibilityState.Unexplored)
+        {
+            title = string.Empty;
+            detail = string.Empty;
+            return false;
+        }
+
+        foreach (RivalNationState rival in session.RivalNations)
+        {
+            if (vis == VisibilityState.Visible && rival.SettlerPosition == targetCoord)
+            {
+                title = string.Create(CultureInfo.InvariantCulture, $"{rival.Name} Settler");
+                detail = string.Create(CultureInfo.InvariantCulture, $"{rival.Strategy.GetDisplayName()} Polity");
+                return true;
+            }
+
+            if (rival.CityPositions.Contains(targetCoord))
+            {
+                title = string.Create(CultureInfo.InvariantCulture, $"{rival.Name} City");
+                detail = string.Create(CultureInfo.InvariantCulture, $"{rival.Strategy.GetDisplayName()} Capital");
+                return true;
+            }
+
+            if (rival.CampPositions.Contains(targetCoord))
+            {
+                title = string.Create(CultureInfo.InvariantCulture, $"{rival.Name} Camp");
+                detail = string.Create(CultureInfo.InvariantCulture, $"{rival.Strategy.GetDisplayName()} Outpost");
+                return true;
+            }
+        }
+
+        title = string.Empty;
+        detail = string.Empty;
+        return false;
     }
 }

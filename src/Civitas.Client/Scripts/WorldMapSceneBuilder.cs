@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.AI;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -117,6 +118,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             PlanetMap.StartingSettlerCoord,
             resourceDeposits: PlanetMap.ToResourceDepositArray(),
             initialStockpile: initialStockpile);
+        Session.EnableRivalNations(seed, rivalCount: 2, rivalStartingStockpile: initialStockpile);
 
         // Survey a generous starting continent slice (radius 4 Explored, inner radius 2 Visible around Settler).
         Session.Fog.RevealRadius(PlanetMap.StartingSettlerCoord, 4);
@@ -579,6 +581,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 }
             }
         }
+
+        RenderRevealedRivalEntities(entityShaded, entityEmissive, occupiedCenterCoords);
 
         // Border Crossing 2D medallions and revealed Resource Deposit 2D sub-badges
         for (int row = 0; row < PlanetDimensions.Height; row++)
@@ -1643,7 +1647,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 }
 
                 TileBorderState borderState = PlanetBorderGrid.GetTile(col, row);
-                if (borderState.IsCrossing)
+                if (borderState.IsCrossing && !Session.IsRivalBorderTile(HexCoord.FromOffset(col, row)))
                 {
                     int crossingCredits = borderState.CrossingRegime switch
                     {
@@ -1783,14 +1787,51 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         entries.Add(new LedgerEntry("Star System", "Luna (Moon)", FormatOffset(mC, mR), "Star System Scale — Natural Satellite"));
         entries.Add(new LedgerEntry("Galaxy", "Sol Sector Beacon", FormatOffset(gC, gR), "Galaxy Scale — Home System Origin"));
 
+        foreach (RivalNationLedgerSnapshot rival in Session.GetRivalLedgerSnapshots())
+        {
+            if (!rival.IsContacted)
+            {
+                continue;
+            }
+
+            if (rival.VisibleSettlerCoord is { } rSettler)
+            {
+                (int rsCol, int rsRow) = rSettler.ToOffset();
+                entries.Add(new LedgerEntry(
+                    "Rival Unit",
+                    string.Create(CultureInfo.InvariantCulture, $"{rival.Name} Settler"),
+                    FormatOffset(rsCol, rsRow),
+                    string.Create(CultureInfo.InvariantCulture, $"{rival.Strategy.GetDisplayName()}  |  Stance: {rival.RelationWithPlayer.Stance.GetDisplayName()}")));
+            }
+
+            foreach (HexCoord campCoord in rival.RevealedCampCoords)
+            {
+                (int rcCol, int rcRow) = campCoord.ToOffset();
+                entries.Add(new LedgerEntry(
+                    "Rival Settlement",
+                    string.Create(CultureInfo.InvariantCulture, $"{rival.Name} Pioneer Camp"),
+                    FormatOffset(rcCol, rcRow),
+                    string.Create(CultureInfo.InvariantCulture, $"Revealed Frontier Site  |  {rival.RelationWithPlayer.Stance.GetDisplayName()}")));
+            }
+
+            foreach (HexCoord cityCoord in rival.RevealedCityCoords)
+            {
+                (int rciCol, int rciRow) = cityCoord.ToOffset();
+                entries.Add(new LedgerEntry(
+                    "Rival Settlement",
+                    string.Create(CultureInfo.InvariantCulture, $"{rival.Name} Ancient City"),
+                    FormatOffset(rciCol, rciRow),
+                    string.Create(CultureInfo.InvariantCulture, $"Revealed Urban Center  |  {rival.RelationWithPlayer.Stance.GetDisplayName()}")));
+            }
+        }
+
         return entries;
     }
 
     private List<LedgerEntry> BuildBordersLedgerEntries()
     {
-        int totalBorderTiles = PlanetBorderGrid.CountBorderTiles();
-        int crossingCount = PlanetBorderGrid.CountTiles(BorderTileKind.BorderCrossing);
         int visibleBorders = 0;
+        int visibleCrossings = 0;
 
         var tileRows = new List<LedgerEntry>();
         for (int row = 0; row < PlanetDimensions.Height; row++)
@@ -1812,12 +1853,15 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 HexCoord coord = HexCoord.FromOffset(col, row);
                 HexEdgeMask mask = PlanetBorderGrid.GetConnectionMask(col, row);
                 int visibleLinks = CountVisibleBorderLinks(coord, mask);
+                bool isRivalBorder = Session.IsRivalBorderTile(coord);
+                string ownerLabel = isRivalBorder ? "Rival Frontier" : "Player Cyan Ribbon";
 
                 if (borderState.IsCrossing)
                 {
+                    visibleCrossings++;
                     string regime = borderState.CrossingRegime?.ToString() ?? "Standard";
                     tileRows.Add(new LedgerEntry(
-                        "Checkpoint",
+                        isRivalBorder ? "Rival Checkpoint" : "Checkpoint",
                         "Border Crossing",
                         FormatOffset(col, row),
                         string.Create(CultureInfo.InvariantCulture, $"Regime: {regime}  |  Visible Links: {visibleLinks}")));
@@ -1828,7 +1872,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                         "Frontier Tile",
                         borderState.Kind.ToString(),
                         FormatOffset(col, row),
-                        string.Create(CultureInfo.InvariantCulture, $"Tile-Owned Cyan Ribbon  |  Visible Links: {visibleLinks}")));
+                        string.Create(CultureInfo.InvariantCulture, $"{ownerLabel}  |  Visible Links: {visibleLinks}")));
                 }
             }
         }
@@ -1838,8 +1882,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             new(
                 "Summary",
                 "Tile-Owned Border Network",
-                string.Create(CultureInfo.InvariantCulture, $"{visibleBorders}/{totalBorderTiles} Revealed"),
-                string.Create(CultureInfo.InvariantCulture, $"{crossingCount} Border Crossing(s)  |  E-W Cylindrical Wrap: {(PlanetDimensions.WrapsEastWest ? "Enabled" : "Disabled")}")),
+                string.Create(CultureInfo.InvariantCulture, $"{visibleBorders} Revealed"),
+                string.Create(CultureInfo.InvariantCulture, $"{visibleCrossings} Revealed Crossing(s)  |  E-W Cylindrical Wrap: {(PlanetDimensions.WrapsEastWest ? "Enabled" : "Disabled")}")),
         };
 
         if (tileRows.Count == 0)
@@ -1860,13 +1904,65 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
     private List<LedgerEntry> BuildDiplomacyLedgerEntries()
     {
-        return
-        [
-            new("Sovereign", "Player Polity (Terran Pioneers)", "Active", string.Create(CultureInfo.InvariantCulture, $"Ancient Era  |  Turn {Session.TurnNumber}  |  Seed {ActiveSeed}")),
-            new("Border Treaty", "Crossing Regime Matrix", "Frontier Gates", "Checkpoint transit rules & customs tolls queued for upcoming Diplomacy slice."),
-            new("Envoys", "External Polities", "0 Contacted", "Scout beyond the frontier border to encounter neighboring civilizations (Upcoming Slice)."),
-            new("Pacts", "Treaties & Trade Corridors", "Standby", "Persona-free bilateral state agreements unlock in upcoming slices."),
-        ];
+        IReadOnlyList<RivalNationLedgerSnapshot> rivals = Session.GetRivalLedgerSnapshots();
+        int contactedCount = 0;
+        foreach (RivalNationLedgerSnapshot rival in rivals)
+        {
+            if (rival.IsContacted)
+            {
+                contactedCount++;
+            }
+        }
+
+        var entries = new List<LedgerEntry>(rivals.Count + 2)
+        {
+            new(
+                "Sovereign",
+                "Player Polity (Terran Pioneers)",
+                "Active",
+                string.Create(CultureInfo.InvariantCulture, $"Ancient Era  |  Turn {Session.TurnNumber}  |  Seed {ActiveSeed}")),
+            new(
+                "Envoys",
+                "Simulated Rival Polities",
+                string.Create(CultureInfo.InvariantCulture, $"{contactedCount}/{rivals.Count} Contacted"),
+                "Impersonal state diplomacy driven by border proximity, crossing tariffs, and strategy weights."),
+        };
+
+        foreach (RivalNationLedgerSnapshot rival in rivals)
+        {
+            if (!rival.IsContacted)
+            {
+                entries.Add(new LedgerEntry(
+                    "Uncharted Polity",
+                    "Unknown Civilization",
+                    "Unexplored Fog",
+                    "Beyond explored frontier — dispatch Settler to establish diplomatic contact."));
+                continue;
+            }
+
+            string stanceText = rival.RelationWithPlayer.Stance.GetDisplayName();
+            string scoreText = rival.RelationWithPlayer.RelationScore >= 0
+                ? string.Create(CultureInfo.InvariantCulture, $"+{rival.RelationWithPlayer.RelationScore}")
+                : rival.RelationWithPlayer.RelationScore.ToString(CultureInfo.InvariantCulture);
+            string location = rival.RevealedCityCoords.Count > 0
+                ? FormatOffset(rival.RevealedCityCoords[0].ToOffset().Column, rival.RevealedCityCoords[0].ToOffset().Row)
+                : rival.RevealedCampCoords.Count > 0
+                    ? FormatOffset(rival.RevealedCampCoords[0].ToOffset().Column, rival.RevealedCampCoords[0].ToOffset().Row)
+                    : rival.VisibleSettlerCoord is { } unitCoord
+                        ? FormatOffset(unitCoord.ToOffset().Column, unitCoord.ToOffset().Row)
+                        : "Contacted";
+
+            string crossingText = rival.CrossingRegime?.ToString() ?? "Unknown";
+            entries.Add(new LedgerEntry(
+                string.Create(CultureInfo.InvariantCulture, $"State ({rival.Strategy.GetDisplayName()})"),
+                rival.Name,
+                location,
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Stance: {stanceText} ({scoreText})  |  Crossing: {crossingText}  |  Sites: {rival.RevealedSettlementCount}  |  {rival.LastActionSummary}")));
+        }
+
+        return entries;
     }
 
     private List<LedgerEntry> BuildTreesLedgerEntries()
@@ -1894,15 +1990,35 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         int starVisible = StarSystemMap.Fog.CountStates(VisibilityState.Visible);
         int galaxyVisible = GalaxyMap.Fog.CountStates(VisibilityState.Visible);
 
-        return
-        [
-            new("Territorial", "Planetary Footprint", string.Create(CultureInfo.InvariantCulture, $"{revealed}/{PlanetDimensions.TotalTiles} Hexes"), string.Create(CultureInfo.InvariantCulture, $"{visible} Active Vision  |  {PlanetBorderGrid.CountBorderTiles()} Border Tiles")),
+        int visibleBorders = CountRevealedBorderTiles();
+        var entries = new List<LedgerEntry>
+        {
+            new("Territorial", "Planetary Footprint", string.Create(CultureInfo.InvariantCulture, $"{revealed}/{PlanetDimensions.TotalTiles} Hexes"), string.Create(CultureInfo.InvariantCulture, $"{visible} Active Vision  |  {visibleBorders} Revealed Border Tiles")),
             new("Civic", "Settlements Founded", string.Create(CultureInfo.InvariantCulture, $"{camps + cities} Total"), string.Create(CultureInfo.InvariantCulture, $"{camps} Pioneer Camp(s)  |  {cities} Ancient City(s)")),
             new("Economic", "Planetary Net Output", string.Create(CultureInfo.InvariantCulture, $"+{yield.TotalPlanetary} / Turn"), string.Create(CultureInfo.InvariantCulture, $"Food +{yield.Food}  |  Mat +{yield.Materials}  |  Eng +{yield.Energy}  |  Cr +{yield.Credits}")),
             new("Exploration", "Multi-Scale Reach", "3 Scales", string.Create(CultureInfo.InvariantCulture, $"Earth {revealed}  |  Star System {starVisible}  |  Galaxy {galaxyVisible}")),
-            new("Scientific", "Research Discipline", "Rank #1 (Solo)", "Multi-state discipline comparison populates as AI polities enter."),
-            new("Intelligence", "Signals & Dossiers", "Standby", "Secret Service & logbook comparison queued for upcoming slices."),
-        ];
+            new("Scientific", "Research Discipline", "Active", string.Create(CultureInfo.InvariantCulture, $"Spaceport: {(Session.HasSpaceport ? "Operational" : "Not Built")}  |  Turn {Session.TurnNumber}")),
+            new("Intelligence", "Signals & Dossiers", "Active", "Fog-of-War isolation enforced across all simulated polities."),
+        };
+
+        foreach (RivalNationLedgerSnapshot rival in Session.GetRivalLedgerSnapshots())
+        {
+            if (!rival.IsContacted)
+            {
+                entries.Add(new LedgerEntry("Rival Polity", "Uncharted State", "Unexplored", "Shrouded in Fog — unknown standings."));
+                continue;
+            }
+
+            entries.Add(new LedgerEntry(
+                "Rival Polity",
+                rival.Name,
+                string.Create(CultureInfo.InvariantCulture, $"{rival.RevealedSettlementCount} Site(s)"),
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{rival.Strategy.GetDisplayName()}  |  {rival.RelationWithPlayer.Stance.GetDisplayName()} ({rival.RelationWithPlayer.RelationScore})  |  Borders: {rival.RevealedBorderCount}")));
+        }
+
+        return entries;
     }
 
     private Vector3 GetTileTopPosition(HexCoord coord) =>
@@ -2118,12 +2234,171 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         }
     }
 
+    private void RenderRevealedRivalEntities(
+        SurfaceTool entityShaded,
+        SurfaceTool entityEmissive,
+        HashSet<HexCoord> occupiedCenterCoords)
+    {
+        foreach (RivalNationState rival in Session.RivalNations)
+        {
+            Color factionColor = Color.FromHtml(rival.PrimaryColorHex);
+            string safeTag = rival.CivilizationId.Replace('-', '_');
+
+            if (rival.SettlerPosition is { } settlerCoord &&
+                Session.Fog.TryGetVisibility(settlerCoord, out VisibilityState unitVis) &&
+                unitVis == VisibilityState.Visible)
+            {
+                occupiedCenterCoords.Add(settlerCoord);
+                foreach (HexCoord visualPos in EnumerateWrappedPlanetCoords(settlerCoord))
+                {
+                    Vector3 pos3D = GetTileTopPosition3D(visualPos);
+                    if (!TryAddDynamicModel(CivitasModelKind.SettlerWagon, $"RivalSettler_{safeTag}_{visualPos.Q}_{visualPos.R}", pos3D, yawRadians: 0.35f))
+                    {
+                        HexMeshBuilder.AddSettlerWagon(entityShaded, entityEmissive, pos3D);
+                    }
+
+                    Vector3 ringPos = GetActiveTileTopPosition(visualPos);
+                    HexMeshBuilder.AddHexHighlightRing(
+                        entityEmissive,
+                        ringPos,
+                        PlanetHexRadius * 0.90f,
+                        PlanetHexRadius * 0.78f,
+                        ringPos.Y + 0.024f,
+                        factionColor);
+
+                    Vector3 badgePos = HexGridLayout.GetHexCenter(visualPos, PlanetHexRadius, 0.64f);
+                    AddPlanet2DBadge(SymbolicBadgeKind.SettlerWagon, $"BadgeRivalSettler_{safeTag}_{visualPos.Q}_{visualPos.R}", badgePos, pixelSize: 0.0062f, renderPriority: 9, tint: factionColor);
+                }
+            }
+
+            RenderRivalSiteGroup(
+                rival.CampPositions,
+                CivitasModelKind.PioneerCamp,
+                SymbolicBadgeKind.PioneerCamp,
+                $"RivalCamp_{safeTag}",
+                $"BadgeRivalCamp_{safeTag}",
+                badgePixelSize: 0.0064f,
+                factionColor,
+                entityShaded,
+                entityEmissive,
+                occupiedCenterCoords,
+                isCity: false);
+
+            RenderRivalSiteGroup(
+                rival.CityPositions,
+                CivitasModelKind.AncientCity,
+                SymbolicBadgeKind.AncientCity,
+                $"RivalCity_{safeTag}",
+                $"BadgeRivalCity_{safeTag}",
+                badgePixelSize: 0.0068f,
+                factionColor,
+                entityShaded,
+                entityEmissive,
+                occupiedCenterCoords,
+                isCity: true);
+
+            foreach (HexCoord borderCoord in rival.OwnedBorderCoords)
+            {
+                if (!Session.Fog.TryGetVisibility(borderCoord, out VisibilityState vis) || vis == VisibilityState.Unexplored)
+                {
+                    continue;
+                }
+
+                TileBorderState borderState = PlanetBorderGrid.GetTile(borderCoord);
+                if (!borderState.IsBorderTile)
+                {
+                    continue;
+                }
+
+                HexEdgeMask connections = PlanetBorderGrid.GetConnectionMask(borderCoord);
+                foreach (HexCoord visualPos in EnumerateWrappedPlanetCoords(borderCoord))
+                {
+                    Vector3 center = HexGridLayout.GetHexCenter(visualPos, PlanetHexRadius);
+                    float y = GetActiveTileTopPosition(visualPos).Y + 0.028f;
+                    HexMeshBuilder.AddHexCap(entityEmissive, new Vector3(center.X, y, center.Z), 0.09f, y, y + 0.025f, factionColor, factionColor);
+                    foreach (HexDirection dir in HexDirectionExtensions.All)
+                    {
+                        if (!connections.HasEdge(dir))
+                        {
+                            continue;
+                        }
+
+                        Vector3 edgeMid = center + HexGridLayout.GetEdgeMidpointOffset(dir, PlanetHexRadius);
+                        HexMeshBuilder.AddRibbonSegment(
+                            entityEmissive,
+                            new Vector3(center.X, y, center.Z),
+                            new Vector3(edgeMid.X, y, edgeMid.Z),
+                            0.06f,
+                            0.024f,
+                            factionColor,
+                            factionColor);
+                    }
+                }
+            }
+        }
+    }
+
+    private void RenderRivalSiteGroup(
+        IReadOnlyList<HexCoord> coords,
+        CivitasModelKind modelKind,
+        SymbolicBadgeKind badgeKind,
+        string modelPrefix,
+        string badgePrefix,
+        float badgePixelSize,
+        Color factionColor,
+        SurfaceTool entityShaded,
+        SurfaceTool entityEmissive,
+        HashSet<HexCoord> occupiedCenterCoords,
+        bool isCity)
+    {
+        float outerRadius = PlanetHexRadius * (isCity ? 0.92f : 0.90f);
+        float innerRadius = PlanetHexRadius * (isCity ? 0.80f : 0.78f);
+
+        foreach (HexCoord siteCoord in coords)
+        {
+            if (!Session.Fog.TryGetVisibility(siteCoord, out VisibilityState vis) || vis == VisibilityState.Unexplored)
+            {
+                continue;
+            }
+
+            occupiedCenterCoords.Add(siteCoord);
+            foreach (HexCoord visualPos in EnumerateWrappedPlanetCoords(siteCoord))
+            {
+                Vector3 siteTop = GetTileTopPosition3D(visualPos);
+                if (!TryAddDynamicModel(modelKind, $"{modelPrefix}_{visualPos.Q}_{visualPos.R}", siteTop))
+                {
+                    if (isCity)
+                    {
+                        HexMeshBuilder.AddCity(entityShaded, entityEmissive, siteTop);
+                    }
+                    else
+                    {
+                        HexMeshBuilder.AddPioneerCamp(entityShaded, entityEmissive, siteTop);
+                    }
+                }
+
+                Vector3 ringPos = GetActiveTileTopPosition(visualPos);
+                HexMeshBuilder.AddHexHighlightRing(
+                    entityEmissive,
+                    ringPos,
+                    outerRadius,
+                    innerRadius,
+                    ringPos.Y + 0.024f,
+                    factionColor);
+
+                Vector3 badgePos = HexGridLayout.GetHexCenter(visualPos, PlanetHexRadius, 0.64f);
+                AddPlanet2DBadge(badgeKind, $"{badgePrefix}_{visualPos.Q}_{visualPos.R}", badgePos, pixelSize: badgePixelSize, renderPriority: 8, tint: factionColor);
+            }
+        }
+    }
+
     private void AddPlanet2DBadge(
         SymbolicBadgeKind kind,
         string name,
         Vector3 position,
         float pixelSize,
-        int renderPriority)
+        int renderPriority,
+        Color? tint = null)
     {
         if (_planet2DDynamicBadges is null)
         {
@@ -2133,6 +2408,11 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         Sprite3D? sprite = _badges2D.CreateMedallionSprite(kind, name, position, pixelSize, renderPriority);
         if (sprite is not null)
         {
+            if (tint.HasValue)
+            {
+                sprite.Modulate = tint.Value;
+            }
+
             _planet2DDynamicBadges.AddChild(sprite);
         }
     }
@@ -2675,6 +2955,24 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 vis != VisibilityState.Unexplored)
             {
                 count++;
+            }
+        }
+
+        return count;
+    }
+
+    private int CountRevealedBorderTiles()
+    {
+        int count = 0;
+        for (int row = 0; row < PlanetDimensions.Height; row++)
+        {
+            for (int col = 0; col < PlanetDimensions.Width; col++)
+            {
+                if (Session.Fog.GetVisibility(col, row) != VisibilityState.Unexplored &&
+                    PlanetBorderGrid.GetTile(col, row).IsBorderTile)
+                {
+                    count++;
+                }
             }
         }
 

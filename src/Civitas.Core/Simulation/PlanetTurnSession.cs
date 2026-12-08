@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using Civitas.Core.AI;
 using Civitas.Core.Economy;
+using Civitas.Core.Generation;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Simulation;
@@ -29,6 +31,7 @@ public sealed class PlanetTurnSession
     private readonly TileResourceDeposit?[] _resourceDeposits;
     private readonly Dictionary<int, SettlementStage> _settlements = [];
     private readonly ReadOnlyDictionary<int, SettlementStage> _readOnlySettlements;
+    private AiSimulationCoordinator? _aiCoordinator;
 
     /// <summary>
     /// Initializes a new planetary turn session at Turn 1 with the active Settler revealed in Fog of War.
@@ -167,6 +170,61 @@ public sealed class PlanetTurnSession
     public int TurnNumber { get; private set; }
 
     /// <summary>
+    /// Gets the active AI coordinator when rival nations are enabled, or <see langword="null"/> otherwise.
+    /// </summary>
+    [CLSCompliant(false)]
+    public AiSimulationCoordinator? AiCoordinator => _aiCoordinator;
+
+    /// <summary>
+    /// Gets the simulated rival nations active in this planetary session.
+    /// </summary>
+    public IReadOnlyList<RivalNationState> RivalNations =>
+        _aiCoordinator is null ? [] : _aiCoordinator.Rivals;
+
+    /// <summary>
+    /// Deterministically spawns <paramref name="rivalCount"/> rival nations safely away from the player's starting coordinate.
+    /// </summary>
+    [CLSCompliant(false)]
+    public void EnableRivalNations(
+        WorldSeed worldSeed,
+        int rivalCount = 2,
+        ResourceStockpile? rivalStartingStockpile = null)
+    {
+        _aiCoordinator = AiSimulationCoordinator.CreateForPlanet(
+            Dimensions,
+            _terrain,
+            BorderGrid,
+            Settler.Position,
+            worldSeed,
+            rivalCount,
+            rivalStartingStockpile);
+    }
+
+    /// <summary>
+    /// Attaches a preconfigured <see cref="AiSimulationCoordinator"/> to this session.
+    /// </summary>
+    [CLSCompliant(false)]
+    public void AttachAiCoordinator(AiSimulationCoordinator coordinator)
+    {
+        ArgumentNullException.ThrowIfNull(coordinator);
+        _aiCoordinator = coordinator;
+    }
+
+    /// <summary>
+    /// Builds Fog-filtered ledger summaries for all simulated rival nations as observed by the player.
+    /// </summary>
+    public IReadOnlyList<RivalNationLedgerSnapshot> GetRivalLedgerSnapshots() =>
+        _aiCoordinator is null ? [] : _aiCoordinator.BuildLedgerSnapshots(Fog);
+
+    /// <summary>
+    /// Returns whether <paramref name="coord"/> hosts a border tile constructed by a simulated rival nation.
+    /// </summary>
+    public bool IsRivalBorderTile(HexCoord coord) =>
+        _aiCoordinator is not null &&
+        Dimensions.TryResolveAxialIndex(coord, out _, out HexCoord canonical) &&
+        _aiCoordinator.IsRivalBorderTile(canonical);
+
+    /// <summary>
     /// Gets the terrain classification at canonical offset coordinates <c>(col, row)</c>.
     /// </summary>
     public TerrainKind GetTerrain(int col, int row) =>
@@ -230,9 +288,17 @@ public sealed class PlanetTurnSession
     public ResourceYield CalculateBorderTariffYield()
     {
         int credits = 0;
-        foreach (TileBorderState tile in BorderGrid.Tiles)
+        ReadOnlySpan<TileBorderState> tiles = BorderGrid.Tiles;
+        for (int i = 0; i < tiles.Length; i++)
         {
+            TileBorderState tile = tiles[i];
             if (!tile.IsCrossing)
+            {
+                continue;
+            }
+
+            HexCoord coord = HexCoord.FromOffset(i % Dimensions.Width, i / Dimensions.Width);
+            if (_aiCoordinator is not null && _aiCoordinator.IsRivalBorderTile(coord))
             {
                 continue;
             }
@@ -557,23 +623,87 @@ public sealed class PlanetTurnSession
             Settler = Settler with { MovementPoints = Settler.MaxMovementPoints };
         }
 
+        if (_aiCoordinator is not null)
+        {
+            HexCoord? playerSettlerCoord = Settler.IsAlive ? Settler.Position : null;
+            _aiCoordinator.AdvancePlanetTurn(
+                nextTurn,
+                Dimensions,
+                _terrain,
+                _resourceDeposits,
+                BorderGrid,
+                playerSettlerCoord,
+                _settlements,
+                ResolvePrimaryPlayerCrossingRegime());
+        }
+
         RefreshActiveVision();
     }
 
-    private ResourceYield CalculateTileIndexYield(int tileIndex)
+    internal static ResourceYield CalculateTileYield(
+        TerrainKind terrain,
+        TileResourceDeposit? deposit,
+        bool hasSpaceport)
     {
-        ResourceYield yield = GetTerrainBaseYield(_terrain[tileIndex]);
-        if (_resourceDeposits[tileIndex] is { } deposit)
+        ResourceYield yield = GetTerrainBaseYield(terrain);
+        if (deposit is { } dep)
         {
-            bool needsSpaceport = deposit.RequiresSpaceport || deposit.Kind.IsSpace();
-            if (!needsSpaceport || HasSpaceport)
+            bool needsSpaceport = dep.RequiresSpaceport || dep.Kind.IsSpace();
+            if (!needsSpaceport || hasSpaceport)
             {
-                yield = yield.Add(deposit.ToYield());
+                yield = yield.Add(dep.ToYield());
             }
         }
 
         return yield;
     }
+
+    internal static bool AreAdjacent(HexMapDimensions dimensions, HexCoord origin, HexCoord canonicalTarget)
+    {
+        if (canonicalTarget == origin)
+        {
+            return false;
+        }
+
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (dimensions.TryResolveNeighbor(origin, dir, out HexCoord neighbor) &&
+                neighbor == canonicalTarget)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private BorderCrossingRegime ResolvePrimaryPlayerCrossingRegime()
+    {
+        ReadOnlySpan<TileBorderState> tiles = BorderGrid.Tiles;
+        for (int i = 0; i < tiles.Length; i++)
+        {
+            if (!tiles[i].IsCrossing)
+            {
+                continue;
+            }
+
+            HexCoord coord = HexCoord.FromOffset(i % Dimensions.Width, i / Dimensions.Width);
+            if (_aiCoordinator is not null && _aiCoordinator.IsRivalBorderTile(coord))
+            {
+                continue;
+            }
+
+            if (tiles[i].CrossingRegime is { } regime)
+            {
+                return regime;
+            }
+        }
+
+        return BorderCrossingRegime.Customs;
+    }
+
+    private ResourceYield CalculateTileIndexYield(int tileIndex) =>
+        CalculateTileYield(_terrain[tileIndex], _resourceDeposits[tileIndex], HasSpaceport);
 
     private bool TryValidateMove(
         HexCoord target,
@@ -610,24 +740,8 @@ public sealed class PlanetTurnSession
         return Settler.MovementPoints >= moveCost;
     }
 
-    private bool IsAdjacent(HexCoord origin, HexCoord canonicalTarget)
-    {
-        if (canonicalTarget == origin)
-        {
-            return false;
-        }
-
-        foreach (HexDirection dir in HexDirectionExtensions.All)
-        {
-            if (Dimensions.TryResolveNeighbor(origin, dir, out HexCoord neighbor) &&
-                neighbor == canonicalTarget)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private bool IsAdjacent(HexCoord origin, HexCoord canonicalTarget) =>
+        AreAdjacent(Dimensions, origin, canonicalTarget);
 
     private void RefreshActiveVision()
     {
