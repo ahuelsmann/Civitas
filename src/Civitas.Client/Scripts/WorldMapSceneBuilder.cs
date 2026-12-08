@@ -29,7 +29,7 @@ internal readonly record struct AncientEconomySnapshot(
 
 internal readonly record struct LedgerEntry(string Category, string Item, string Location, string Status);
 
-internal sealed class WorldMapSceneBuilder
+internal sealed class WorldMapSceneBuilder : IDisposable
 {
     public const float PlanetHexRadius = 1.0f;
     public const float SpaceHexRadius = 1.15f;
@@ -38,6 +38,8 @@ internal sealed class WorldMapSceneBuilder
     private static readonly Color CivilizationBorderSideColor = new(0.06f, 0.44f, 0.56f);
     private static readonly Color PassageBeaconColor = new(0.24f, 0.98f, 0.82f);
     private static readonly TerrainKind[] AllTerrains = Enum.GetValues<TerrainKind>();
+
+    private readonly CivitasModelLibrary _models = new();
 
     private int _foodStockpile;
     private int _materialsStockpile;
@@ -51,6 +53,7 @@ internal sealed class WorldMapSceneBuilder
     private MeshInstance3D? _planetFogMesh;
     private MeshInstance3D? _planetEntitiesMesh;
     private MeshInstance3D? _planetHighlightsMesh;
+    private Node3D? _planetDynamicModels;
 
     public HexMapDimensions PlanetDimensions { get; } = new(22, 14, wrapsEastWest: true);
     public HexMapDimensions StarSystemDimensions { get; } = new(15, 11, wrapsEastWest: false);
@@ -126,6 +129,8 @@ internal sealed class WorldMapSceneBuilder
         using var beaconSurface = new SurfaceTool();
         beaconSurface.Begin(Mesh.PrimitiveType.Triangles);
 
+        var propModels = new Node3D { Name = "PlanetPropModels" };
+
         for (int row = 0; row < PlanetDimensions.Height; row++)
         {
             for (int col = 0; col < PlanetDimensions.Width; col++)
@@ -158,13 +163,16 @@ internal sealed class WorldMapSceneBuilder
                     : new Color(0.10f, 0.22f, 0.10f, 0.30f);
                 HexMeshBuilder.AddHexOutline(lineSurface, center, PlanetHexRadius * 0.998f, height - bevel + 0.015f, gridColor);
 
-                // Low-poly terrain features
+                // High-craft PBR .glb terrain features with deterministic per-tile yaw & scale variation
                 TileBorderState borderState = PlanetBorderGrid.GetTile(col, row);
                 int seed = (col * 73856093) ^ (row * 19349663);
                 Vector3 tileTop = new(center.X, height, center.Z);
                 if (terrain == TerrainKind.Forest)
                 {
-                    HexMeshBuilder.AddPineCluster(terrainSurface, tileTop, seed, leaveCenterCorridorClear: borderState.IsBorderTile);
+                    HexEdgeMask borderMask = borderState.IsBorderTile
+                        ? PlanetBorderGrid.GetConnectionMask(coord)
+                        : HexEdgeMask.None;
+                    AddForestFeature(terrainSurface, propModels, tileTop, col, row, seed, borderState.IsBorderTile, borderMask);
                 }
                 else if (terrain == TerrainKind.Hills)
                 {
@@ -172,7 +180,7 @@ internal sealed class WorldMapSceneBuilder
                 }
                 else if (terrain == TerrainKind.Mountain)
                 {
-                    HexMeshBuilder.AddMountainPeaks(terrainSurface, tileTop, seed);
+                    AddMountainFeature(terrainSurface, propModels, tileTop, col, row, seed);
                 }
 
                 // Tile-owned cyan civilization border line and Jump Gate crossing
@@ -185,6 +193,7 @@ internal sealed class WorldMapSceneBuilder
                             borderLineSurface,
                             terrainSurface,
                             beaconSurface,
+                            propModels,
                             coord,
                             center,
                             height,
@@ -208,6 +217,7 @@ internal sealed class WorldMapSceneBuilder
         AddRoadCorridor(terrainSurface);
 
         layer.AddChild(CreateMeshNode("PlanetTerrain", terrainSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.80f)));
+        layer.AddChild(propModels);
 
         _planetGridLines = CreateMeshNode(
             "PlanetGridLines",
@@ -237,6 +247,9 @@ internal sealed class WorldMapSceneBuilder
             new ArrayMesh(),
             HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.72f));
         layer.AddChild(_planetEntitiesMesh);
+
+        _planetDynamicModels = new Node3D { Name = "PlanetDynamicModels" };
+        layer.AddChild(_planetDynamicModels);
 
         _planetHighlightsMesh = CreateMeshNode(
             "PlanetUnitHighlights",
@@ -285,6 +298,15 @@ internal sealed class WorldMapSceneBuilder
 
         _planetFogMesh.Mesh = fogSurface.Commit();
 
+        if (_planetDynamicModels is not null)
+        {
+            foreach (Node child in _planetDynamicModels.GetChildren())
+            {
+                _planetDynamicModels.RemoveChild(child);
+                child.QueueFree();
+            }
+        }
+
         using var entityShaded = new SurfaceTool();
         entityShaded.Begin(Mesh.PrimitiveType.Triangles);
 
@@ -294,7 +316,10 @@ internal sealed class WorldMapSceneBuilder
         if (Session.Settler.IsAlive)
         {
             Vector3 settlerCenter = GetTileTopPosition(Session.Settler.Position);
-            HexMeshBuilder.AddSettlerWagon(entityShaded, entityEmissive, settlerCenter);
+            if (!TryAddDynamicModel(CivitasModelKind.SettlerWagon, "SettlerWagon", settlerCenter, yawRadians: -0.22f))
+            {
+                HexMeshBuilder.AddSettlerWagon(entityShaded, entityEmissive, settlerCenter);
+            }
 
             // Subtle cyan rings highlighting adjacent passable move targets
             var validMoveColor = new Color(0.18f, 0.90f, 1.00f, 0.72f);
@@ -319,11 +344,19 @@ internal sealed class WorldMapSceneBuilder
 
             if (stage == SettlementStage.PioneerCamp)
             {
-                HexMeshBuilder.AddPioneerCamp(entityShaded, entityEmissive, siteTop);
+                string nodeName = string.Create(CultureInfo.InvariantCulture, $"PioneerCamp_{col}_{row}");
+                if (!TryAddDynamicModel(CivitasModelKind.PioneerCamp, nodeName, siteTop))
+                {
+                    HexMeshBuilder.AddPioneerCamp(entityShaded, entityEmissive, siteTop);
+                }
             }
             else if (stage == SettlementStage.City)
             {
-                HexMeshBuilder.AddCity(entityShaded, entityEmissive, siteTop);
+                string nodeName = string.Create(CultureInfo.InvariantCulture, $"AncientCity_{col}_{row}");
+                if (!TryAddDynamicModel(CivitasModelKind.AncientCity, nodeName, siteTop))
+                {
+                    HexMeshBuilder.AddCity(entityShaded, entityEmissive, siteTop);
+                }
             }
         }
 
@@ -392,12 +425,73 @@ internal sealed class WorldMapSceneBuilder
                             Vector3 earthPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.34f);
                             layer.AddChild(CreateCelestialBody("Earth", earthPos, 0.38f, new Color(0.18f, 0.64f, 0.94f), emissiveStrength: 0.38f));
                             HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(earthPos.X, 0.05f, earthPos.Z), 0.52f, 0.62f, 0.05f, 24, new Color(0.18f, 0.88f, 0.98f));
+
+                            Node3D? probeModel = _models.Instantiate(
+                                CivitasModelKind.SpaceProbe,
+                                "EarthOrbitalProbe",
+                                earthPos + new Vector3(0.46f, 0.22f, -0.32f),
+                                yawRadians: 0.72f,
+                                scale: 0.44f);
+                            if (probeModel is not null)
+                            {
+                                layer.AddChild(probeModel);
+                            }
+
                             break;
                         }
                     case SpaceObjectKind.Moon:
                         {
                             Vector3 moonPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.24f);
                             layer.AddChild(CreateCelestialBody("Moon", moonPos, 0.19f, new Color(0.82f, 0.85f, 0.90f), emissiveStrength: 0.15f));
+                            break;
+                        }
+                    case SpaceObjectKind.Planet:
+                        {
+                            Vector3 planetPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.28f);
+                            layer.AddChild(CreateCelestialBody(
+                                string.Create(CultureInfo.InvariantCulture, $"OuterPlanet_{col}_{row}"),
+                                planetPos,
+                                0.30f,
+                                new Color(0.68f, 0.50f, 0.38f),
+                                emissiveStrength: 0.18f));
+                            Node3D? orbitalPort = _models.Instantiate(
+                                CivitasModelKind.Spaceport,
+                                string.Create(CultureInfo.InvariantCulture, $"OrbitalSpaceport_{col}_{row}"),
+                                planetPos + new Vector3(0.44f, 0.08f, 0.22f),
+                                yawRadians: 0.40f,
+                                scale: 0.36f);
+                            if (orbitalPort is not null)
+                            {
+                                layer.AddChild(orbitalPort);
+                            }
+
+                            break;
+                        }
+                    case SpaceObjectKind.JumpGate:
+                        {
+                            Vector3 gatePos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.16f);
+                            Node3D? gateModel = _models.Instantiate(
+                                CivitasModelKind.BorderCrossing,
+                                string.Create(CultureInfo.InvariantCulture, $"StarJumpGate_{col}_{row}"),
+                                gatePos,
+                                yawRadians: 0.0f,
+                                scale: 0.65f);
+                            if (gateModel is not null)
+                            {
+                                layer.AddChild(gateModel);
+                            }
+                            else
+                            {
+                                HexMeshBuilder.AddFlatRing(
+                                    ringSurface,
+                                    new Vector3(gatePos.X, 0.05f, gatePos.Z),
+                                    0.38f,
+                                    0.54f,
+                                    0.05f,
+                                    24,
+                                    PassageBeaconColor);
+                            }
+
                             break;
                         }
                 }
@@ -453,6 +547,17 @@ internal sealed class WorldMapSceneBuilder
                     layer.AddChild(CreateCelestialBody("HomeStarSystem", homePos, 0.42f, new Color(1.0f, 0.88f, 0.44f), emissiveStrength: 2.10f));
                     HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(homePos.X, 0.05f, homePos.Z), 0.56f, 0.68f, 0.05f, 24, new Color(0.20f, 0.90f, 1.00f));
                     HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(homePos.X, 0.04f, homePos.Z), 0.82f, 0.90f, 0.04f, 24, new Color(0.98f, 0.74f, 0.24f));
+
+                    Node3D? colonyShip = _models.Instantiate(
+                        CivitasModelKind.ColonyShip,
+                        "HomeColonyShip",
+                        homePos + new Vector3(0.54f, 0.20f, 0.30f),
+                        yawRadians: 0.48f,
+                        scale: 0.48f);
+                    if (colonyShip is not null)
+                    {
+                        layer.AddChild(colonyShip);
+                    }
                 }
             }
         }
@@ -1126,10 +1231,150 @@ internal sealed class WorldMapSceneBuilder
         }
     }
 
+    public void Dispose()
+    {
+        _models.Dispose();
+    }
+
+    private bool TryAddDynamicModel(
+        CivitasModelKind kind,
+        string nodeName,
+        Vector3 position,
+        float yawRadians = 0.0f,
+        float scale = 1.0f)
+    {
+        if (_planetDynamicModels is null)
+        {
+            return false;
+        }
+
+        Node3D? model = _models.Instantiate(kind, nodeName, position, yawRadians, scale);
+        if (model is null)
+        {
+            return false;
+        }
+
+        _planetDynamicModels.AddChild(model);
+        return true;
+    }
+
+    private void AddForestFeature(
+        SurfaceTool fallbackSurface,
+        Node3D propModels,
+        Vector3 tileTop,
+        int col,
+        int row,
+        int seed,
+        bool leaveCenterCorridorClear,
+        HexEdgeMask borderMask)
+    {
+        uint hash = unchecked((uint)seed);
+        float baseYaw = (hash & 0xFF) / 256.0f * MathF.Tau;
+        float baseScale = 0.92f + (((hash >> 8) & 0x3F) / 63.0f * 0.20f);
+
+        if (leaveCenterCorridorClear)
+        {
+            // Place two compact clusters (max rotated radius ~0.16) at radius ~0.48 along directions clear of active border links.
+            (Vector3 offsetA, Vector3 offsetB) = ResolveClearForestOffsets(borderMask);
+            const float corridorScale = 0.38f;
+            Node3D? westCluster = _models.Instantiate(
+                CivitasModelKind.PineCluster,
+                string.Create(CultureInfo.InvariantCulture, $"PineCluster_{col}_{row}_A"),
+                tileTop + offsetA,
+                baseYaw,
+                corridorScale);
+            Node3D? eastCluster = westCluster is not null
+                ? _models.Instantiate(
+                    CivitasModelKind.PineCluster,
+                    string.Create(CultureInfo.InvariantCulture, $"PineCluster_{col}_{row}_B"),
+                    tileTop + offsetB,
+                    baseYaw + 1.85f,
+                    corridorScale)
+                : null;
+
+            if (westCluster is not null && eastCluster is not null)
+            {
+                propModels.AddChild(westCluster);
+                propModels.AddChild(eastCluster);
+                return;
+            }
+
+            westCluster?.Free();
+            eastCluster?.Free();
+            HexMeshBuilder.AddPineCluster(fallbackSurface, tileTop, seed, leaveCenterCorridorClear: true);
+            return;
+        }
+
+        Node3D? cluster = _models.Instantiate(
+            CivitasModelKind.PineCluster,
+            string.Create(CultureInfo.InvariantCulture, $"PineCluster_{col}_{row}"),
+            tileTop,
+            baseYaw,
+            baseScale);
+        if (cluster is not null)
+        {
+            propModels.AddChild(cluster);
+            return;
+        }
+
+        HexMeshBuilder.AddPineCluster(fallbackSurface, tileTop, seed, leaveCenterCorridorClear: false);
+    }
+
+    private static (Vector3 OffsetA, Vector3 OffsetB) ResolveClearForestOffsets(HexEdgeMask borderMask)
+    {
+        // Prefer opposite hex directions that do not carry border/road links so rotated pine clusters stay well outside the center corridor.
+        ReadOnlySpan<(HexDirection A, HexDirection B)> oppositePairs =
+        [
+            (HexDirection.NorthEast, HexDirection.SouthWest),
+            (HexDirection.NorthWest, HexDirection.SouthEast),
+            (HexDirection.East, HexDirection.West),
+        ];
+
+        foreach ((HexDirection a, HexDirection b) in oppositePairs)
+        {
+            if (!borderMask.HasEdge(a) && !borderMask.HasEdge(b))
+            {
+                Vector3 dirA = HexGridLayout.GetEdgeMidpointOffset(a, PlanetHexRadius).Normalized() * 0.48f;
+                Vector3 dirB = HexGridLayout.GetEdgeMidpointOffset(b, PlanetHexRadius).Normalized() * 0.48f;
+                return (dirA, dirB);
+            }
+        }
+
+        return (new Vector3(0.0f, 0.0f, -0.48f), new Vector3(0.0f, 0.0f, 0.48f));
+    }
+
+    private void AddMountainFeature(
+        SurfaceTool fallbackSurface,
+        Node3D propModels,
+        Vector3 tileTop,
+        int col,
+        int row,
+        int seed)
+    {
+        uint hash = unchecked((uint)seed);
+        float yaw = (hash & 0xFF) / 256.0f * MathF.Tau;
+        float scale = 0.86f + (((hash >> 8) & 0x3F) / 63.0f * 0.16f);
+
+        Node3D? mountain = _models.Instantiate(
+            CivitasModelKind.MountainPeak,
+            string.Create(CultureInfo.InvariantCulture, $"MountainPeak_{col}_{row}"),
+            tileTop,
+            yaw,
+            scale);
+        if (mountain is not null)
+        {
+            propModels.AddChild(mountain);
+            return;
+        }
+
+        HexMeshBuilder.AddMountainPeaks(fallbackSurface, tileTop, seed);
+    }
+
     private void AddBorderCrossingOverlay(
         SurfaceTool borderSurface,
         SurfaceTool propSurface,
         SurfaceTool beaconSurface,
+        Node3D propModels,
         HexCoord coord,
         Vector3 center,
         float elevation,
@@ -1157,7 +1402,17 @@ internal sealed class WorldMapSceneBuilder
                 CivilizationBorderSideColor);
         }
 
-        // Stylized Jump Gate / Checkpoint pylons and glowing overhead arch spanning the East-West road
+        Node3D? crossingModel = _models.Instantiate(
+            CivitasModelKind.BorderCrossing,
+            string.Create(CultureInfo.InvariantCulture, $"BorderCrossing_{coord.Q}_{coord.R}"),
+            new Vector3(center.X, elevation, center.Z));
+        if (crossingModel is not null)
+        {
+            propModels.AddChild(crossingModel);
+            return;
+        }
+
+        // Stylized Jump Gate / Checkpoint pylons and glowing overhead arch spanning the East-West road (fallback)
         var pylonBody = new Color(0.20f, 0.30f, 0.42f);
         var pylonCap = new Color(0.22f, 0.88f, 0.96f);
         Vector3 northPylon = new(center.X, elevation + 0.22f, center.Z - 0.34f);

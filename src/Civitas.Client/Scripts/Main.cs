@@ -52,6 +52,11 @@ public partial class Main : Node3D
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
     }
 
+    public override void _ExitTree()
+    {
+        _sceneBuilder?.Dispose();
+    }
+
     public override void _Process(double delta)
     {
         _hud.UpdateStatus(
@@ -349,7 +354,7 @@ public partial class Main : Node3D
         var sunLight = new DirectionalLight3D
         {
             Name = "SunLight",
-            LightColor = Color.FromHtml("#FFF4E0"),
+            LightColor = Color.FromHtml("#FFF2DC"),
             LightEnergy = 1.05f,
             ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
@@ -361,8 +366,8 @@ public partial class Main : Node3D
         var fillLight = new DirectionalLight3D
         {
             Name = "SkyFillLight",
-            LightColor = new Color(0.45f, 0.64f, 0.88f),
-            LightEnergy = 0.24f,
+            LightColor = Color.FromHtml("#7BA7D9"),
+            LightEnergy = 0.26f,
             ShadowEnabled = false,
             RotationDegrees = new Vector3(-35.0f, -145.0f, 0.0f),
         };
@@ -376,11 +381,15 @@ public partial class Main : Node3D
             AmbientLightColor = new Color(0.18f, 0.24f, 0.34f),
             AmbientLightEnergy = 0.45f,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
-            TonemapExposure = 0.85f,
+            TonemapExposure = 0.90f,
+            AdjustmentEnabled = true,
+            AdjustmentBrightness = 1.02f,
+            AdjustmentContrast = 1.08f,
+            AdjustmentSaturation = 1.18f,
             GlowEnabled = true,
-            GlowIntensity = 0.45f,
-            GlowBloom = 0.05f,
-            GlowHdrThreshold = 1.25f,
+            GlowIntensity = 0.50f,
+            GlowBloom = 0.08f,
+            GlowHdrThreshold = 1.15f,
             GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
         };
 
