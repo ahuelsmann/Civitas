@@ -1,6 +1,8 @@
+using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
+using Civitas.Core.Sites;
 using Civitas.Core.World;
 using NUnit.Framework;
 
@@ -382,5 +384,112 @@ internal sealed class PlanetTurnSessionTests
         Assert.That(customSession.Progression.Graph, Is.SameAs(customGraph));
         Assert.That(customSession.TryUnlockProgressionNode("custom_root"), Is.True);
         Assert.That(customSession.Stockpile.Get(ResourceKind.Credits), Is.EqualTo(5));
+    }
+
+    [Test]
+    public void PlanetTurnSessionIntegratesSpecializedSitesYieldsTariffsVisionAndUpkeep()
+    {
+        var dimensions = new HexMapDimensions(width: 20, height: 14, wrapsEastWest: true);
+        TerrainKind[] terrain = CreateGrasslandTerrain(dimensions);
+        SetTerrain(dimensions, terrain, 1, 1, TerrainKind.Ocean);
+        SetTerrain(dimensions, terrain, 2, 1, TerrainKind.Mountain);
+
+        var borderGrid = new BorderGrid(dimensions);
+        borderGrid.SetTile(4, 5, TileBorderState.ForCrossing(BorderCrossingRegime.Customs));
+
+        HexCoord start = HexCoord.FromOffset(8, 7);
+        var initialStock = new ResourceStockpile(food: 50, materials: 120, energy: 60, credits: 200);
+        var session = new PlanetTurnSession(dimensions, terrain, borderGrid, start, initialStockpile: initialStock);
+
+        // Settle PioneerCamp at start (8, 7).
+        Assert.That(session.TrySettle(), Is.True);
+
+        using (Assert.EnterMultipleScope())
+        {
+            // Cannot place specialized site on classic settlement, water, mountain, or out-of-bounds.
+            Assert.That(session.CanEstablishSpecializedSite(start, SpecializedSiteKind.Outpost), Is.False);
+            Assert.That(session.TryEstablishSpecializedSite(start, SpecializedSiteKind.Outpost), Is.False);
+            Assert.That(session.TryEstablishSpecializedSite(HexCoord.FromOffset(1, 1), SpecializedSiteKind.Outpost), Is.False);
+            Assert.That(session.TryEstablishSpecializedSite(HexCoord.FromOffset(2, 1), SpecializedSiteKind.Outpost), Is.False);
+            Assert.That(session.TryEstablishSpecializedSite(HexCoord.FromOffset(0, -1), SpecializedSiteKind.Outpost), Is.False);
+            Assert.That(session.TryEstablishSpecializedSite(HexCoord.FromOffset(12, 7), SpecializedSiteKind.Outpost), Is.True);
+
+            // Specialized site cannot be overwritten by TrySettle on another session.
+            var collisionSession = new PlanetTurnSession(dimensions, terrain, new BorderGrid(dimensions), HexCoord.FromOffset(10, 7), initialStockpile: initialStock.Clone());
+            Assert.That(collisionSession.TryEstablishSpecializedSite(HexCoord.FromOffset(10, 7), SpecializedSiteKind.BorderPost), Is.True);
+            Assert.That(collisionSession.TrySettle(), Is.False);
+
+            // Upgrade Outpost -> SmallCity -> LargeCity and verify worked radius 2 & Fog radius 4.
+            HexCoord outpostCoord = HexCoord.FromOffset(12, 7);
+            Assert.That(session.TryUpgradeSpecializedSite(outpostCoord), Is.True);
+            Assert.That(session.TryUpgradeSpecializedSite(outpostCoord), Is.True);
+            Assert.That(session.TryUpgradeSpecializedSite(outpostCoord), Is.False);
+            Assert.That(session.Sites.TryGetSiteAt(outpostCoord, out SpecializedSiteState? largeCity), Is.True);
+            Assert.That(largeCity!.Kind, Is.EqualTo(SpecializedSiteKind.LargeCity));
+            Assert.That(session.Fog.GetVisibility(16, 7), Is.EqualTo(VisibilityState.Visible));
+            Assert.That(session.IsTileWorked(HexCoord.FromOffset(14, 7)), Is.True);
+            Assert.That(session.IsTileWorked(HexCoord.FromOffset(0, -1)), Is.False);
+            Assert.That(session.IsTileWorked(HexCoord.FromOffset(8, 6)), Is.True);
+            Assert.That(session.IsTileWorked(HexCoord.FromOffset(0, 0)), Is.False);
+
+            // Foreign site cannot be upgraded via player session helper.
+            HexCoord foreignCoord = HexCoord.FromOffset(15, 7);
+            Assert.That(session.Sites.TryEstablishSite("rival-1", foreignCoord, SpecializedSiteKind.Outpost, 1, initialStock.Clone()), Is.True);
+            Assert.That(session.TryUpgradeSpecializedSite(foreignCoord), Is.False);
+            Assert.That(session.TryUpgradeSpecializedSite(HexCoord.FromOffset(0, -1)), Is.False);
+
+            // CityMap works for specialized city settlements and advances cleanly on EndTurn.
+            CityMap specializedCityMap = session.GetOrCreateCityMap(outpostCoord);
+            Assert.That(specializedCityMap.PlanetCoord, Is.EqualTo(outpostCoord));
+
+            // BorderPost adds BorderTariffBonus to CalculateBorderTariffYield without double-counting in CalculateTurnYield.
+            int baseCrossingCredits = session.CalculateBorderTariffYield().Credits;
+            Assert.That(baseCrossingCredits, Is.EqualTo(3));
+
+            HexCoord borderPostCoord = HexCoord.FromOffset(4, 6);
+            Assert.That(session.TryEstablishSpecializedSite(borderPostCoord, SpecializedSiteKind.BorderPost), Is.True);
+            Assert.That(session.CalculateBorderTariffYield().Credits, Is.EqualTo(6));
+            Assert.That(session.CalculateSpecializedSiteYield(borderPostCoord), Is.EqualTo(new ResourceYield(credits: 4)));
+            Assert.That(session.CalculateSpecializedSiteYield(HexCoord.FromOffset(0, -1)), Is.EqualTo(ResourceYield.Zero));
+            Assert.That(session.CalculateSpecializedSiteYield(outpostCoord).Food, Is.EqualTo(24));
+
+            // Area 51 & Intelligence HQ extend Exotics + vision radius 5 + counter-intelligence.
+            HexCoord area51Coord = HexCoord.FromOffset(17, 11);
+            HexCoord intelCoord = HexCoord.FromOffset(3, 11);
+            Assert.That(session.HasPlayerCounterIntelligence, Is.False);
+            Assert.That(session.TryEstablishSpecializedSite(area51Coord, SpecializedSiteKind.SecretResearchFacility, "Site Omega"), Is.True);
+            Assert.That(session.TryEstablishSpecializedSite(intelCoord, SpecializedSiteKind.IntelligenceHeadquarters), Is.True);
+            Assert.That(session.HasPlayerCounterIntelligence, Is.True);
+            Assert.That(session.Fog.GetVisibility(3, 6), Is.EqualTo(VisibilityState.Visible));
+
+            ResourceYield beforeMilitary = session.CalculateTurnYield();
+            Assert.That(beforeMilitary.Exotics, Is.EqualTo(1));
+
+            // MilitaryZone deducts garrison upkeep credits cleanly.
+            HexCoord militaryCoord = HexCoord.FromOffset(6, 11);
+            Assert.That(session.TryEstablishSpecializedSite(militaryCoord, SpecializedSiteKind.MilitaryZone), Is.True);
+            ResourceYield afterMilitary = session.CalculateTurnYield();
+            Assert.That(afterMilitary.Credits, Is.EqualTo(beforeMilitary.Credits - 2));
+            Assert.That(afterMilitary.Materials, Is.EqualTo(beforeMilitary.Materials + 1));
+
+            // IndustrialDistrict adds Materials + Energy + worked radius 1 tiles.
+            HexCoord industrialCoord = HexCoord.FromOffset(17, 3);
+            Assert.That(session.TryEstablishSpecializedSite(industrialCoord, SpecializedSiteKind.IndustrialDistrict), Is.True);
+            ResourceYield afterIndustrial = session.CalculateTurnYield();
+            Assert.That(afterIndustrial.Energy, Is.EqualTo(afterMilitary.Energy + 3));
+
+            session.EndTurn();
+            Assert.That(session.TurnNumber, Is.EqualTo(2));
+
+            // Upkeep larger than credit income clamps net credits at 0 cleanly without throwing.
+            var lowCreditSession = new PlanetTurnSession(
+                dimensions,
+                terrain,
+                new BorderGrid(dimensions),
+                HexCoord.FromOffset(6, 6),
+                initialStockpile: new ResourceStockpile(materials: 30, energy: 20, credits: 50));
+            Assert.That(lowCreditSession.TryEstablishSpecializedSite(HexCoord.FromOffset(6, 6), SpecializedSiteKind.MilitaryZone), Is.True);
+            Assert.That(lowCreditSession.CalculateTurnYield().Credits, Is.Zero);
+        }
     }
 }

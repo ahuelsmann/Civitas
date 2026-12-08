@@ -1,4 +1,5 @@
 using Civitas.Core.Economy;
+using Civitas.Core.Sites;
 using Godot;
 
 namespace Civitas.Client;
@@ -28,6 +29,14 @@ internal enum SymbolicBadgeKind
     CityBarracks = 20,
     CityUniversity = 21,
     CityPowerPlant = 22,
+    SiteOutpost = 23,
+    SiteSmallCity = 24,
+    SiteLargeCity = 25,
+    SiteBorderPost = 26,
+    SiteIndustrialDistrict = 27,
+    SiteSecretResearchFacility = 28,
+    SiteIntelligenceHeadquarters = 29,
+    SiteMilitaryZone = 30,
 }
 
 /// <summary>
@@ -131,6 +140,19 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
         _ => SymbolicBadgeKind.ResourceFood,
     };
 
+    public static SymbolicBadgeKind ToSpecializedSiteBadgeKind(SpecializedSiteKind kind) => kind switch
+    {
+        SpecializedSiteKind.Outpost => SymbolicBadgeKind.SiteOutpost,
+        SpecializedSiteKind.SmallCity => SymbolicBadgeKind.SiteSmallCity,
+        SpecializedSiteKind.LargeCity => SymbolicBadgeKind.SiteLargeCity,
+        SpecializedSiteKind.BorderPost => SymbolicBadgeKind.SiteBorderPost,
+        SpecializedSiteKind.IndustrialDistrict => SymbolicBadgeKind.SiteIndustrialDistrict,
+        SpecializedSiteKind.SecretResearchFacility => SymbolicBadgeKind.SiteSecretResearchFacility,
+        SpecializedSiteKind.IntelligenceHeadquarters => SymbolicBadgeKind.SiteIntelligenceHeadquarters,
+        SpecializedSiteKind.MilitaryZone => SymbolicBadgeKind.SiteMilitaryZone,
+        _ => SymbolicBadgeKind.SiteOutpost,
+    };
+
     public void Dispose()
     {
         if (_disposed)
@@ -218,13 +240,22 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
             result = BlendOver(result, new Color(coreCol.R, coreCol.G, coreCol.B, fillMask * 0.97f));
         }
 
-        // Crisp glowing cyan border ring
+        // Crisp glowing ring (role-tinted for specialized sites, cyan default)
+        Color ringAccent = kind switch
+        {
+            SymbolicBadgeKind.SiteLargeCity => Color.FromHtml("#FBBF24"),
+            SymbolicBadgeKind.SiteBorderPost => Color.FromHtml("#34D399"),
+            SymbolicBadgeKind.SiteIndustrialDistrict => Color.FromHtml("#F59E0B"),
+            SymbolicBadgeKind.SiteSecretResearchFacility => Color.FromHtml("#A855F7"),
+            SymbolicBadgeKind.SiteMilitaryZone => Color.FromHtml("#F87171"),
+            _ => CyanGlow,
+        };
         float ringDist = MathF.Abs(r - 0.74f) - 0.055f;
         float ringMask = SmoothCoverage(ringDist, aa);
         if (ringMask > 0.0f)
         {
             float innerCore = SmoothCoverage(MathF.Abs(r - 0.74f) - 0.024f, aa);
-            Color ringCol = CyanGlow.Lerp(CyanBright, innerCore * 0.65f);
+            Color ringCol = ringAccent.Lerp(CyanBright, innerCore * 0.45f);
             result = BlendOver(result, new Color(ringCol.R, ringCol.G, ringCol.B, ringMask));
         }
 
@@ -245,6 +276,14 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
             SymbolicBadgeKind.CityBarracks => MaskCityBarracks(x, y, aa),
             SymbolicBadgeKind.CityUniversity => MaskCityUniversity(x, y, aa),
             SymbolicBadgeKind.CityPowerPlant => MaskCityPowerPlant(x, y, aa),
+            SymbolicBadgeKind.SiteOutpost => MaskSiteOutpost(x, y, aa),
+            SymbolicBadgeKind.SiteSmallCity => MaskSiteSmallCity(x, y, aa),
+            SymbolicBadgeKind.SiteLargeCity => MaskSiteLargeCity(x, y, aa),
+            SymbolicBadgeKind.SiteBorderPost => MaskSiteBorderPost(x, y, aa),
+            SymbolicBadgeKind.SiteIndustrialDistrict => MaskSiteIndustrialDistrict(x, y, aa),
+            SymbolicBadgeKind.SiteSecretResearchFacility => MaskSiteSecretResearchFacility(x, y, aa),
+            SymbolicBadgeKind.SiteIntelligenceHeadquarters => MaskSiteIntelligenceHeadquarters(x, y, aa),
+            SymbolicBadgeKind.SiteMilitaryZone => MaskSiteMilitaryZone(x, y, aa),
             _ => 0.0f,
         };
 
@@ -499,6 +538,88 @@ internal sealed class Symbolic2DBadgeLibrary : IDisposable
             SmoothCoverage(SdTriangle(x, y, 0.08f, -0.44f, -0.16f, -0.06f, 0.06f, -0.06f), aa),
             SmoothCoverage(SdTriangle(x, y, -0.06f, -0.10f, 0.16f, -0.10f, -0.08f, 0.28f), aa));
         return MathF.Max(bolt, MathF.Max(towerL, towerR));
+    }
+
+    private static float MaskSiteOutpost(float x, float y, float aa)
+    {
+        float tower = SmoothCoverage(SdBox(x + 0.08f, y - 0.06f, 0.12f, 0.28f), aa);
+        float roof = SmoothCoverage(SdTriangle(x, y, -0.08f, -0.40f, -0.26f, -0.20f, 0.10f, -0.20f), aa);
+        float mast = SmoothCoverage(SdSegment(x, y, 0.22f, -0.38f, 0.22f, 0.34f) - 0.030f, aa);
+        float flag = SmoothCoverage(SdTriangle(x, y, 0.22f, -0.38f, 0.44f, -0.28f, 0.22f, -0.18f), aa);
+        float baseLine = SmoothCoverage(SdSegment(x, y, -0.38f, 0.36f, 0.38f, 0.36f) - 0.032f, aa);
+        return MathF.Max(MathF.Max(tower, roof), MathF.Max(MathF.Max(mast, flag), baseLine));
+    }
+
+    private static float MaskSiteSmallCity(float x, float y, float aa)
+    {
+        float leftTower = SmoothCoverage(SdBox(x + 0.16f, y - 0.08f, 0.12f, 0.26f), aa);
+        float rightTower = SmoothCoverage(SdBox(x - 0.16f, y - 0.14f, 0.12f, 0.20f), aa);
+        float leftRoof = SmoothCoverage(SdTriangle(x, y, -0.16f, -0.34f, -0.32f, -0.16f, 0.0f, -0.16f), aa);
+        float rightRoof = SmoothCoverage(SdTriangle(x, y, 0.16f, -0.24f, 0.0f, -0.06f, 0.32f, -0.06f), aa);
+        float plinth = SmoothCoverage(SdSegment(x, y, -0.40f, 0.36f, 0.40f, 0.36f) - 0.034f, aa);
+        return MathF.Max(MathF.Max(leftTower, rightTower), MathF.Max(MathF.Max(leftRoof, rightRoof), plinth));
+    }
+
+    private static float MaskSiteLargeCity(float x, float y, float aa)
+    {
+        float centerTower = SmoothCoverage(SdBox(x, y - 0.04f, 0.14f, 0.30f), aa);
+        float spire = SmoothCoverage(SdTriangle(x, y, 0.0f, -0.46f, -0.14f, -0.24f, 0.14f, -0.24f), aa);
+        float leftWing = SmoothCoverage(SdBox(x + 0.26f, y - 0.14f, 0.10f, 0.20f), aa);
+        float rightWing = SmoothCoverage(SdBox(x - 0.26f, y - 0.14f, 0.10f, 0.20f), aa);
+        float plinth = SmoothCoverage(SdSegment(x, y, -0.44f, 0.36f, 0.44f, 0.36f) - 0.036f, aa);
+        return MathF.Max(MathF.Max(centerTower, spire), MathF.Max(MathF.Max(leftWing, rightWing), plinth));
+    }
+
+    private static float MaskSiteBorderPost(float x, float y, float aa)
+    {
+        float gateL = SmoothCoverage(SdBox(x + 0.24f, y - 0.04f, 0.08f, 0.30f), aa);
+        float gateR = SmoothCoverage(SdBox(x - 0.24f, y - 0.04f, 0.08f, 0.30f), aa);
+        float lintel = SmoothCoverage(SdBox(x, y + 0.24f, 0.34f, 0.07f), aa);
+        float barrier = SmoothCoverage(SdSegment(x, y, -0.38f, 0.08f, 0.38f, -0.04f) - 0.038f, aa);
+        return MathF.Max(MathF.Max(gateL, gateR), MathF.Max(lintel, barrier));
+    }
+
+    private static float MaskSiteIndustrialDistrict(float x, float y, float aa)
+    {
+        float hall = SmoothCoverage(SdBox(x, y - 0.18f, 0.36f, 0.16f), aa);
+        float sawL = SmoothCoverage(SdTriangle(x, y, -0.22f, -0.14f, -0.36f, 0.04f, 0.0f, 0.04f), aa);
+        float sawR = SmoothCoverage(SdTriangle(x, y, 0.06f, -0.14f, -0.06f, 0.04f, 0.24f, 0.04f), aa);
+        float stack1 = SmoothCoverage(SdBox(x - 0.22f, y + 0.18f, 0.055f, 0.20f), aa);
+        float stack2 = SmoothCoverage(SdBox(x - 0.34f, y + 0.14f, 0.055f, 0.16f), aa);
+        return MathF.Max(MathF.Max(hall, MathF.Max(sawL, sawR)), MathF.Max(stack1, stack2));
+    }
+
+    private static float MaskSiteSecretResearchFacility(float x, float y, float aa)
+    {
+        // Area 51: stealth geodesic dome + orbital ring + central beacon core
+        float dome = SmoothCoverage(SdCircle(x, y, 0.0f, 0.10f, 0.24f), aa);
+        float baseBar = SmoothCoverage(SdBox(x, y - 0.26f, 0.38f, 0.07f), aa);
+        float rOrbit = MathF.Sqrt((x * x) + ((y + 0.08f) * (y + 0.08f) * 2.4f));
+        float orbitRing = SmoothCoverage(MathF.Abs(rOrbit - 0.40f) - 0.035f, aa);
+        float needle = SmoothCoverage(SdSegment(x, y, 0.0f, -0.44f, 0.0f, -0.12f) - 0.028f, aa);
+        return MathF.Max(MathF.Max(dome, baseBar), MathF.Max(orbitRing, needle));
+    }
+
+    private static float MaskSiteIntelligenceHeadquarters(float x, float y, float aa)
+    {
+        // Surveillance diamond + iris ring + pupil dot
+        float outerDiamond = SmoothCoverage(MathF.Abs(SdDiamond(x, y, 0.44f, 0.28f)) - 0.042f, aa);
+        float iris = SmoothCoverage(MathF.Abs(SdCircle(x, y, 0.0f, 0.0f, 0.17f)) - 0.038f, aa);
+        float pupil = SmoothCoverage(SdCircle(x, y, 0.0f, 0.0f, 0.075f), aa);
+        return MathF.Max(outerDiamond, MathF.Max(iris, pupil));
+    }
+
+    private static float MaskSiteMilitaryZone(float x, float y, float aa)
+    {
+        // Fortified shield + twin crossed chevrons
+        float shield = SmoothCoverage(MathF.Abs(SdDiamond(x, y, 0.38f, 0.42f)) - 0.045f, aa);
+        float chevTop = MathF.Max(
+            SmoothCoverage(SdSegment(x, y, -0.22f, -0.02f, 0.0f, -0.20f) - 0.042f, aa),
+            SmoothCoverage(SdSegment(x, y, 0.22f, -0.02f, 0.0f, -0.20f) - 0.042f, aa));
+        float chevBot = MathF.Max(
+            SmoothCoverage(SdSegment(x, y, -0.22f, 0.18f, 0.0f, 0.00f) - 0.042f, aa),
+            SmoothCoverage(SdSegment(x, y, 0.22f, 0.18f, 0.0f, 0.00f) - 0.042f, aa));
+        return MathF.Max(shield, MathF.Max(chevTop, chevBot));
     }
 
     private static Color SampleForestDecal(float x, float y, float aa)

@@ -5,6 +5,7 @@ using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Progression;
+using Civitas.Core.Sites;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Simulation;
@@ -15,6 +16,11 @@ namespace Civitas.Core.Simulation;
 /// </summary>
 public sealed class PlanetTurnSession
 {
+    /// <summary>
+    /// Stable civilization identifier representing the human player polity.
+    /// </summary>
+    public const string PlayerCivilizationId = "player-terran-pioneers";
+
     /// <summary>
     /// Vision radius revealed by an active Settler unit.
     /// </summary>
@@ -153,6 +159,7 @@ public sealed class PlanetTurnSession
         Fog = new FogGrid(dimensions);
         Stockpile = initialStockpile is null ? new ResourceStockpile() : initialStockpile.Clone();
         Progression = new ProgressionState(progressionGraph ?? DefaultProgressionCatalog.CreateGraph(), Stockpile);
+        Sites = new SpecializedSiteRegistry(dimensions, _terrain);
         _readOnlySettlements = new ReadOnlyDictionary<int, SettlementStage>(_settlements);
         _readOnlyCityMaps = new ReadOnlyDictionary<int, CityMap>(_cityMaps);
         TurnNumber = 1;
@@ -198,6 +205,18 @@ public sealed class PlanetTurnSession
     public ProgressionState Progression { get; }
 
     /// <summary>
+    /// Gets the planetary <see cref="SpecializedSiteRegistry"/> managing outposts, cities, border posts,
+    /// industrial districts, intelligence headquarters, military zones, and concealed research facilities.
+    /// </summary>
+    public SpecializedSiteRegistry Sites { get; }
+
+    /// <summary>
+    /// Gets whether the player operates an active <see cref="SpecializedSiteKind.IntelligenceHeadquarters"/>
+    /// providing counter-intelligence detection of concealed rival sites.
+    /// </summary>
+    public bool HasPlayerCounterIntelligence => Sites.HasCounterIntelligence(PlayerCivilizationId);
+
+    /// <summary>
     /// Attempts to unlock progression node <paramref name="nodeId"/> using <see cref="Stockpile"/> credits
     /// and enforcing all prerequisite, exclusive-fork, and cross-tree constraints.
     /// </summary>
@@ -241,7 +260,12 @@ public sealed class PlanetTurnSession
     public CityMap GetOrCreateCityMap(HexCoord settlementCoord)
     {
         int tileIndex = Dimensions.ResolveAxialIndex(settlementCoord, out HexCoord canonicalCoord);
-        if (_settlements.GetValueOrDefault(tileIndex, SettlementStage.None) == SettlementStage.None)
+        bool hasClassicSettlement = _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None;
+        bool hasSpecializedCity = Sites.TryGetSiteAt(canonicalCoord, out SpecializedSiteState? site) &&
+                                  site.Kind is SpecializedSiteKind.Outpost
+                                      or SpecializedSiteKind.SmallCity
+                                      or SpecializedSiteKind.LargeCity;
+        if (!hasClassicSettlement && !hasSpecializedCity)
         {
             throw new ArgumentException(
                 $"No settlement exists at coordinate {canonicalCoord}.",
@@ -429,7 +453,36 @@ public sealed class PlanetTurnSession
             }));
         }
 
+        credits = checked(credits + Sites.CalculateTotalBorderTariffBonus(PlayerCivilizationId));
         return new ResourceYield(credits: credits);
+    }
+
+    /// <summary>
+    /// Calculates the individual per-turn <see cref="ResourceYield"/> of the specialized site at
+    /// <paramref name="coord"/> (base output, tariff bonus, and any worked tiles within
+    /// <see cref="SpecializedSiteSpec.WorkedTileRadius"/>), or <see cref="ResourceYield.Zero"/> if absent.
+    /// </summary>
+    public ResourceYield CalculateSpecializedSiteYield(HexCoord coord)
+    {
+        if (!Dimensions.TryResolveAxialIndex(coord, out int centerIndex, out HexCoord canonicalCoord) ||
+            !Sites.TryGetSiteAt(canonicalCoord, out SpecializedSiteState? site))
+        {
+            return ResourceYield.Zero;
+        }
+
+        SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(site.Kind);
+        ResourceYield total = Sites.CalculateSiteBonusYield(canonicalCoord);
+        if (_cityMaps.TryGetValue(centerIndex, out CityMap? cityMap))
+        {
+            total = total.Add(cityMap.CalculateTurnYield());
+        }
+
+        if (spec.WorkedTileRadius > 0)
+        {
+            total = AddWorkedTilesInRadius(centerIndex, spec.WorkedTileRadius, [], total);
+        }
+
+        return total;
     }
 
     /// <summary>
@@ -455,17 +508,51 @@ public sealed class PlanetTurnSession
             total = total.Add(cityMap.CalculateTurnYield());
         }
 
-        return AddSettlementWorkedTiles(centerIndex, [], total);
+        return AddWorkedTilesInRadius(centerIndex, radius: 1, [], total);
     }
 
     /// <summary>
-    /// Calculates the net per-turn <see cref="ResourceYield"/> across all active settlements
-    /// (deduplicating overlapping worked tiles), city districts/landmarks, plus open/customs border crossing credit tariffs.
+    /// Returns whether <paramref name="coord"/> is currently worked by any player settlement
+    /// or specialized site with a positive <see cref="SpecializedSiteSpec.WorkedTileRadius"/>.
+    /// </summary>
+    public bool IsTileWorked(HexCoord coord)
+    {
+        if (!Dimensions.TryResolveAxialIndex(coord, out _, out HexCoord canonicalTarget))
+        {
+            return false;
+        }
+
+        foreach (int centerIndex in _settlements.Keys)
+        {
+            HexCoord center = HexCoord.FromOffset(centerIndex % Dimensions.Width, centerIndex / Dimensions.Width);
+            if (FogFilteredPlanetView.ComputeWrappedDistance(Dimensions, center, canonicalTarget) <= 1)
+            {
+                return true;
+            }
+        }
+
+        foreach (SpecializedSiteState site in Sites.GetSitesByOwner(PlayerCivilizationId))
+        {
+            int radius = SpecializedSiteCatalog.GetSpec(site.Kind).WorkedTileRadius;
+            if (radius > 0 && FogFilteredPlanetView.ComputeWrappedDistance(Dimensions, site.Position, canonicalTarget) <= radius)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Calculates the net per-turn <see cref="ResourceYield"/> across all active settlements and player
+    /// specialized sites (deduplicating overlapping worked tiles), city districts/landmarks,
+    /// open/customs border crossing &amp; border-post credit tariffs, minus garrison upkeep.
     /// </summary>
     public ResourceYield CalculateTurnYield()
     {
         ResourceYield total = CalculateBorderTariffYield();
-        if (_settlements.Count == 0)
+        IReadOnlyList<SpecializedSiteState> playerSites = Sites.GetSitesByOwner(PlayerCivilizationId);
+        if (_settlements.Count == 0 && playerSites.Count == 0)
         {
             return total;
         }
@@ -479,29 +566,60 @@ public sealed class PlanetTurnSession
                 total = total.Add(cityMap.CalculateTurnYield());
             }
 
-            total = AddSettlementWorkedTiles(tileIndex, workedIndices, total);
+            total = AddWorkedTilesInRadius(tileIndex, radius: 1, workedIndices, total);
+        }
+
+        foreach (SpecializedSiteState site in playerSites)
+        {
+            SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(site.Kind);
+            total = total.Add(spec.BaseYieldPerTurn);
+            int siteTileIndex = Dimensions.ResolveAxialIndex(site.Position, out _);
+            if (_cityMaps.TryGetValue(siteTileIndex, out CityMap? cityMap))
+            {
+                total = total.Add(cityMap.CalculateTurnYield());
+            }
+
+            if (spec.WorkedTileRadius > 0)
+            {
+                total = AddWorkedTilesInRadius(siteTileIndex, spec.WorkedTileRadius, workedIndices, total);
+            }
+        }
+
+        int upkeepCredits = Sites.CalculateTotalGarrisonUpkeep(PlayerCivilizationId);
+        if (upkeepCredits > 0)
+        {
+            int netCredits = Math.Max(0, total.Credits - upkeepCredits);
+            total = new ResourceYield(
+                food: total.Food,
+                materials: total.Materials,
+                energy: total.Energy,
+                credits: netCredits,
+                spaceMetals: total.SpaceMetals,
+                fusionFuel: total.FusionFuel,
+                exotics: total.Exotics);
         }
 
         return total;
     }
 
-    private ResourceYield AddSettlementWorkedTiles(int centerIndex, HashSet<int> workedIndices, ResourceYield total)
+    private ResourceYield AddWorkedTilesInRadius(int centerIndex, int radius, HashSet<int> workedIndices, ResourceYield total)
     {
-        if (workedIndices.Add(centerIndex))
-        {
-            total = total.Add(CalculateTileIndexYield(centerIndex));
-        }
-
         HexCoord center = HexCoord.FromOffset(
             centerIndex % Dimensions.Width,
             centerIndex / Dimensions.Width);
-        foreach (HexDirection dir in HexDirectionExtensions.All)
+
+        for (int dr = -radius; dr <= radius; dr++)
         {
-            if (Dimensions.TryResolveNeighbor(center, dir, out HexCoord neighbor) &&
-                Dimensions.TryResolveAxialIndex(neighbor, out int neighborIndex, out _) &&
-                workedIndices.Add(neighborIndex))
+            int dqMin = Math.Max(-radius, -dr - radius);
+            int dqMax = Math.Min(radius, -dr + radius);
+            for (int dq = dqMin; dq <= dqMax; dq++)
             {
-                total = total.Add(CalculateTileIndexYield(neighborIndex));
+                var candidate = new HexCoord(center.Q + dq, center.R + dr);
+                if (Dimensions.TryResolveAxialIndex(candidate, out int tileIndex, out _) &&
+                    workedIndices.Add(tileIndex))
+                {
+                    total = total.Add(CalculateTileIndexYield(tileIndex));
+                }
             }
         }
 
@@ -709,8 +827,70 @@ public sealed class PlanetTurnSession
         }
 
         int index = Dimensions.ResolveAxialIndex(Settler.Position, out HexCoord canonicalPos);
+        if (Sites.TryGetSiteAt(canonicalPos, out _))
+        {
+            return false;
+        }
+
         _settlements[index] = SettlementStage.PioneerCamp;
         Settler = new SettlerUnit(canonicalPos, 0, Settler.MaxMovementPoints, IsAlive: false);
+
+        RefreshActiveVision();
+        return true;
+    }
+
+    /// <summary>
+    /// Returns whether the player can establish a specialized site of <paramref name="kind"/> at
+    /// <paramref name="coord"/> (not occupied by any classic settlement or specialized site).
+    /// </summary>
+    public bool CanEstablishSpecializedSite(HexCoord coord, SpecializedSiteKind kind, bool checkCost = true)
+    {
+        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+            _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None)
+        {
+            return false;
+        }
+
+        return Sites.CanEstablishSite(canonicalCoord, kind, checkCost ? Stockpile : null);
+    }
+
+    /// <summary>
+    /// Attempts to establish a player-owned specialized site of <paramref name="kind"/> at
+    /// <paramref name="coord"/>, spending its build cost from <see cref="Stockpile"/> and updating Fog vision.
+    /// </summary>
+    public bool TryEstablishSpecializedSite(HexCoord coord, SpecializedSiteKind kind, string? name = null)
+    {
+        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+            _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None)
+        {
+            return false;
+        }
+
+        if (!Sites.TryEstablishSite(PlayerCivilizationId, canonicalCoord, kind, TurnNumber, Stockpile, name, out _))
+        {
+            return false;
+        }
+
+        RefreshActiveVision();
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to upgrade an existing player-owned specialized site at <paramref name="coord"/>
+    /// (for example <c>Outpost -&gt; SmallCity -&gt; LargeCity</c>) and expands its Fog vision.
+    /// </summary>
+    public bool TryUpgradeSpecializedSite(HexCoord coord)
+    {
+        if (!Sites.TryGetSiteAt(coord, out SpecializedSiteState? site) ||
+            !string.Equals(site.OwnerCivId, PlayerCivilizationId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!Sites.TryUpgradeSite(coord, Stockpile, out _))
+        {
+            return false;
+        }
 
         RefreshActiveVision();
         return true;
@@ -753,8 +933,16 @@ public sealed class PlanetTurnSession
 
         foreach ((int tileIndex, CityMap cityMap) in _cityMaps)
         {
-            SettlementStage stage = _settlements[tileIndex];
-            ResourceYield settlementSupply = AddSettlementWorkedTiles(tileIndex, [], CalculateSettlementBaseYield(stage));
+            SettlementStage stage = _settlements.GetValueOrDefault(tileIndex, SettlementStage.None);
+            ResourceYield baseSupply = stage != SettlementStage.None
+                ? CalculateSettlementBaseYield(stage)
+                : Sites.CalculateSiteBonusYield(cityMap.PlanetCoord);
+            int radius = stage != SettlementStage.None
+                ? 1
+                : (Sites.TryGetSiteAt(cityMap.PlanetCoord, out SpecializedSiteState? site)
+                    ? SpecializedSiteCatalog.GetSpec(site.Kind).WorkedTileRadius
+                    : 1);
+            ResourceYield settlementSupply = AddWorkedTilesInRadius(tileIndex, radius, [], baseSupply);
             cityMap.AdvanceTurn(settlementSupply.Energy);
         }
 
@@ -891,6 +1079,12 @@ public sealed class PlanetTurnSession
                 ? CityVisionRadius
                 : PioneerCampVisionRadius;
             Fog.RevealRadius(settlementCoord, visionRadius);
+        }
+
+        foreach (SpecializedSiteState site in Sites.GetSitesByOwner(PlayerCivilizationId))
+        {
+            int visionRadius = SpecializedSiteCatalog.GetSpec(site.Kind).VisionRadius;
+            Fog.RevealRadius(site.Position, visionRadius);
         }
 
         if (Settler.IsAlive)

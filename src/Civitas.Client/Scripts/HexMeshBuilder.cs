@@ -1,3 +1,4 @@
+using Civitas.Core.Sites;
 using Civitas.Core.World;
 using Godot;
 
@@ -1060,6 +1061,169 @@ internal static class HexMeshBuilder
         Vector3 f2 = mastBase + new Vector3(0.26f, 0.22f, 0.0f);
         AddFlatTriangle(emissiveSurface, f0, f2, f1, CyanFaction);
         AddFlatTriangle(emissiveSurface, f0, f1, f2, CyanFaction);
+    }
+
+    public static void AddSpecializedSite(
+        SurfaceTool shadedSurface,
+        SurfaceTool emissiveSurface,
+        Vector3 tileTopCenter,
+        SpecializedSiteKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(shadedSurface);
+        ArgumentNullException.ThrowIfNull(emissiveSurface);
+
+        switch (kind)
+        {
+            case SpecializedSiteKind.Outpost:
+                AddOutpostSite(shadedSurface, emissiveSurface, tileTopCenter);
+                break;
+            case SpecializedSiteKind.SmallCity:
+                AddCity(shadedSurface, emissiveSurface, tileTopCenter);
+                break;
+            case SpecializedSiteKind.LargeCity:
+                AddLargeCitySite(shadedSurface, emissiveSurface, tileTopCenter);
+                break;
+            case SpecializedSiteKind.BorderPost:
+                AddBorderPostSite(shadedSurface, emissiveSurface, tileTopCenter);
+                break;
+            case SpecializedSiteKind.IndustrialDistrict:
+                AddIndustrialDistrictSite(shadedSurface, emissiveSurface, tileTopCenter);
+                break;
+            case SpecializedSiteKind.SecretResearchFacility:
+                AddSecretResearchFacilitySite(shadedSurface, emissiveSurface, tileTopCenter);
+                break;
+            case SpecializedSiteKind.IntelligenceHeadquarters:
+                AddIntelligenceHqSite(shadedSurface, emissiveSurface, tileTopCenter);
+                break;
+            case SpecializedSiteKind.MilitaryZone:
+                AddMilitaryZoneSite(shadedSurface, emissiveSurface, tileTopCenter);
+                break;
+        }
+    }
+
+    private static void AddOutpostSite(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
+    {
+        AddFlatRing(emissive, pos, 0.36f, 0.45f, pos.Y + 0.024f, 18, CyanFaction);
+        AddFlatRing(shaded, pos, 0.32f, 0.36f, pos.Y + 0.024f, 18, CyanDarkRim);
+
+        // Timber watchtower + palisade corners
+        AddBox(shaded, pos + new Vector3(-0.04f, 0.24f, 0.0f), new Vector3(0.20f, 0.48f, 0.20f), WoodWarm, WoodDark);
+        AddBox(shaded, pos + new Vector3(-0.04f, 0.50f, 0.0f), new Vector3(0.26f, 0.06f, 0.26f), WoodWarm, WoodDark);
+        AddCone(shaded, pos + new Vector3(-0.04f, 0.53f, 0.0f), 0.20f, 0.16f, 4, CreamLight);
+
+        ReadOnlySpan<(float Dx, float Dz)> posts = [(-0.26f, -0.22f), (0.24f, -0.22f), (-0.26f, 0.22f), (0.24f, 0.22f)];
+        foreach ((float px, float pz) in posts)
+        {
+            AddBox(shaded, pos + new Vector3(px, 0.10f, pz), new Vector3(0.06f, 0.20f, 0.06f), WoodWarm, WoodDark);
+        }
+
+        Vector3 mast = pos + new Vector3(0.22f, 0.0f, 0.18f);
+        AddBox(shaded, mast + new Vector3(0.0f, 0.28f, 0.0f), new Vector3(0.03f, 0.56f, 0.03f), WoodWarm, WoodDark);
+        AddFlatTriangle(emissive, mast + new Vector3(0.0f, 0.55f, 0.0f), mast + new Vector3(0.22f, 0.46f, 0.0f), mast + new Vector3(0.0f, 0.37f, 0.0f), CyanFaction);
+        AddFlatTriangle(emissive, mast + new Vector3(0.0f, 0.55f, 0.0f), mast + new Vector3(0.0f, 0.37f, 0.0f), mast + new Vector3(0.22f, 0.46f, 0.0f), CyanFaction);
+    }
+
+    private static void AddLargeCitySite(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
+    {
+        var goldRing = Color.FromHtml("#FBBF24");
+        var steelLight = new Color(0.76f, 0.82f, 0.88f);
+        var steelDark = new Color(0.46f, 0.52f, 0.60f);
+        var towerGlass = new Color(0.22f, 0.48f, 0.66f);
+
+        AddFlatRing(emissive, pos, 0.48f, 0.60f, pos.Y + 0.026f, 24, goldRing);
+        AddFlatRing(emissive, pos, 0.41f, 0.46f, pos.Y + 0.025f, 24, CyanFaction);
+
+        // Grand central metropolis spire
+        AddBox(shaded, pos + new Vector3(0.0f, 0.40f, 0.0f), new Vector3(0.28f, 0.80f, 0.28f), steelLight, towerGlass);
+        AddBox(shaded, pos + new Vector3(0.0f, 0.84f, 0.0f), new Vector3(0.18f, 0.14f, 0.18f), steelLight, steelDark);
+        AddCone(emissive, pos + new Vector3(0.0f, 0.91f, 0.0f), 0.12f, 0.24f, 4, goldRing);
+
+        // Four urban district towers
+        ReadOnlySpan<(float Dx, float Dz, float H)> blocks =
+        [
+            (-0.32f, -0.20f, 0.44f),
+            (0.32f, -0.22f, 0.38f),
+            (-0.30f, 0.26f, 0.36f),
+            (0.30f, 0.24f, 0.48f),
+        ];
+        foreach ((float bx, float bz, float bh) in blocks)
+        {
+            AddBox(shaded, pos + new Vector3(bx, bh * 0.5f, bz), new Vector3(0.20f, bh, 0.20f), steelLight, steelDark);
+        }
+    }
+
+    private static void AddBorderPostSite(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
+    {
+        var emerald = Color.FromHtml("#34D399");
+        var stoneLight = new Color(0.68f, 0.72f, 0.78f);
+        var stoneDark = new Color(0.42f, 0.47f, 0.54f);
+
+        AddFlatRing(emissive, pos, 0.38f, 0.48f, pos.Y + 0.024f, 20, emerald);
+        AddBox(shaded, pos + new Vector3(-0.24f, 0.24f, 0.0f), new Vector3(0.18f, 0.48f, 0.22f), stoneLight, stoneDark);
+        AddBox(shaded, pos + new Vector3(0.24f, 0.24f, 0.0f), new Vector3(0.18f, 0.48f, 0.22f), stoneLight, stoneDark);
+        AddBox(shaded, pos + new Vector3(0.0f, 0.46f, 0.0f), new Vector3(0.66f, 0.10f, 0.18f), stoneLight, stoneDark);
+        AddBox(emissive, pos + new Vector3(0.0f, 0.22f, 0.0f), new Vector3(0.34f, 0.06f, 0.06f), emerald, emerald);
+    }
+
+    private static void AddIndustrialDistrictSite(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
+    {
+        var amber = Color.FromHtml("#F59E0B");
+        var brick = new Color(0.56f, 0.34f, 0.24f);
+        var brickDark = new Color(0.38f, 0.22f, 0.16f);
+        var steel = new Color(0.48f, 0.52f, 0.58f);
+
+        AddFlatRing(emissive, pos, 0.40f, 0.50f, pos.Y + 0.024f, 20, amber);
+        AddBox(shaded, pos + new Vector3(-0.08f, 0.15f, 0.04f), new Vector3(0.46f, 0.30f, 0.36f), steel, brick);
+        AddBox(shaded, pos + new Vector3(0.22f, 0.34f, -0.18f), new Vector3(0.10f, 0.68f, 0.10f), brick, brickDark);
+        AddBox(shaded, pos + new Vector3(0.06f, 0.29f, -0.22f), new Vector3(0.10f, 0.58f, 0.10f), brick, brickDark);
+        AddBox(emissive, pos + new Vector3(0.22f, 0.69f, -0.18f), new Vector3(0.08f, 0.05f, 0.08f), amber, amber);
+        AddBox(emissive, pos + new Vector3(-0.08f, 0.14f, 0.23f), new Vector3(0.28f, 0.08f, 0.04f), amber, amber);
+    }
+
+    private static void AddSecretResearchFacilitySite(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
+    {
+        // Area 51: stealth black-slate dome + perimeter beacons + violet classified ring
+        var violet = Color.FromHtml("#A855F7");
+        var stealthDark = new Color(0.16f, 0.20f, 0.28f);
+        var stealthPlate = new Color(0.28f, 0.34f, 0.44f);
+
+        AddFlatRing(emissive, pos, 0.40f, 0.52f, pos.Y + 0.025f, 24, violet);
+        AddFlatRing(emissive, pos, 0.28f, 0.33f, pos.Y + 0.025f, 24, CyanFaction);
+
+        AddPrism(shaded, pos + new Vector3(0.0f, 0.02f, 0.0f), 0.34f, 0.10f, 8, stealthPlate, stealthDark);
+        AddCone(shaded, pos + new Vector3(0.0f, 0.12f, 0.0f), 0.28f, 0.26f, 8, stealthPlate);
+        AddBox(shaded, pos + new Vector3(0.0f, 0.42f, 0.0f), new Vector3(0.04f, 0.22f, 0.04f), stealthPlate, stealthDark);
+        AddBox(emissive, pos + new Vector3(0.0f, 0.54f, 0.0f), new Vector3(0.09f, 0.07f, 0.09f), violet, violet);
+    }
+
+    private static void AddIntelligenceHqSite(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
+    {
+        var obsidianTop = new Color(0.24f, 0.32f, 0.44f);
+        var obsidianSide = new Color(0.12f, 0.18f, 0.28f);
+
+        AddFlatRing(emissive, pos, 0.38f, 0.49f, pos.Y + 0.024f, 20, CyanFaction);
+        AddBox(shaded, pos + new Vector3(0.0f, 0.28f, 0.0f), new Vector3(0.30f, 0.56f, 0.30f), obsidianTop, obsidianSide);
+        AddBox(shaded, pos + new Vector3(-0.22f, 0.14f, 0.16f), new Vector3(0.16f, 0.28f, 0.16f), obsidianTop, obsidianSide);
+        AddBox(shaded, pos + new Vector3(0.22f, 0.14f, -0.16f), new Vector3(0.16f, 0.28f, 0.16f), obsidianTop, obsidianSide);
+        AddBox(emissive, pos + new Vector3(0.0f, 0.59f, 0.0f), new Vector3(0.18f, 0.07f, 0.18f), CyanFaction, CyanFaction);
+    }
+
+    private static void AddMilitaryZoneSite(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
+    {
+        var tacticalRed = Color.FromHtml("#F87171");
+        var armorLight = new Color(0.42f, 0.46f, 0.42f);
+        var armorDark = new Color(0.26f, 0.30f, 0.26f);
+
+        AddFlatRing(emissive, pos, 0.42f, 0.52f, pos.Y + 0.025f, 16, tacticalRed);
+        AddBox(shaded, pos + new Vector3(0.0f, 0.16f, 0.0f), new Vector3(0.36f, 0.32f, 0.36f), armorLight, armorDark);
+
+        ReadOnlySpan<(float Dx, float Dz)> turrets = [(-0.24f, -0.24f), (0.24f, -0.24f), (-0.24f, 0.24f), (0.24f, 0.24f)];
+        foreach ((float tx, float tz) in turrets)
+        {
+            AddBox(shaded, pos + new Vector3(tx, 0.20f, tz), new Vector3(0.14f, 0.40f, 0.14f), armorLight, armorDark);
+        }
+
+        AddBox(emissive, pos + new Vector3(0.0f, 0.34f, 0.0f), new Vector3(0.16f, 0.05f, 0.16f), tacticalRed, tacticalRed);
     }
 
     public static StandardMaterial3D CreateVertexColorMaterial(

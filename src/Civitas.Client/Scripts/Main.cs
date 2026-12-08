@@ -1,6 +1,7 @@
 using Civitas.Core.City;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
+using Civitas.Core.Sites;
 using Civitas.Core.Space;
 using Civitas.Core.World;
 using Godot;
@@ -63,7 +64,8 @@ public partial class Main : Node3D
             OpenOrSwitchLedger: tab => HandleLedgerTabAction(tab, toggleIfSame: false),
             CloseLedger: CloseLedgerAndUnlockCamera,
             UnlockProgressionNode: TryUnlockProgressionNodeFromAction,
-            SelectCityTool: SelectCityToolFromAction));
+            SelectCityTool: SelectCityToolFromAction,
+            EstablishSpecializedSite: TryEstablishSpecializedSiteFromAction));
         AddChild(_hud);
 
         _spaceHud = new SpaceOperationsHud { Name = "SpaceOperationsHud" };
@@ -279,6 +281,15 @@ public partial class Main : Node3D
             case Key.U:
                 TryUpgradeFromAction();
                 GetViewport().SetInputAsHandled();
+                break;
+
+            case Key.Z:
+                if (_cameraRig.ActiveScale == MapScale.Planet)
+                {
+                    _hud.ToggleSitePalette();
+                    GetViewport().SetInputAsHandled();
+                }
+
                 break;
 
             case Key.K:
@@ -812,6 +823,23 @@ public partial class Main : Node3D
             _sceneBuilder.TryUpgradeSelectedOrActiveCamp(_selectedCoord, out HexCoord upgradedCoord))
         {
             _selectedCoord = upgradedCoord;
+            RefreshHudAndWorld();
+        }
+    }
+
+    private void TryEstablishSpecializedSiteFromAction(SpecializedSiteKind kind)
+    {
+        if (_cameraRig.ActiveScale != MapScale.Planet)
+        {
+            return;
+        }
+
+        HexCoord targetCoord = _selectedCoord ?? _sceneBuilder.Session.Settler.Position;
+        if (_sceneBuilder.Session.TryEstablishSpecializedSite(targetCoord, kind))
+        {
+            _selectedCoord = targetCoord;
+            _isSettlerSelected = false;
+            CancelMovePathDrag();
             RefreshHudAndWorld();
         }
     }

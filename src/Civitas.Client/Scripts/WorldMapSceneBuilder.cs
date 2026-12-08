@@ -6,6 +6,7 @@ using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
+using Civitas.Core.Sites;
 using Civitas.Core.Space;
 using Civitas.Core.World;
 using Godot;
@@ -130,7 +131,26 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     public HexCoord EarthCoord => StarSystemMap.EarthCoord;
     public HexCoord MoonCoord => StarSystemMap.MoonCoord;
     public HexCoord HomeSystemCoord => GalaxyMap.HomeSystemCoord;
-    public bool HasAnySettlement => Session.Settlements.Count > 0;
+    public bool HasAnySettlement
+    {
+        get
+        {
+            if (Session.Settlements.Count > 0)
+            {
+                return true;
+            }
+
+            foreach (SpecializedSiteState site in Session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId))
+            {
+                if (site.Kind is SpecializedSiteKind.Outpost or SpecializedSiteKind.SmallCity or SpecializedSiteKind.LargeCity)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
     public HexCoord? ActiveCityPlanetCoord => _activeCityPlanetCoord;
     public CityMap? ActiveCityMap =>
         _activeCityPlanetCoord.HasValue && Session.TryGetCityMap(_activeCityPlanetCoord.Value, out CityMap? map)
@@ -614,6 +634,30 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
                     AddPlanet2DBadge(SymbolicBadgeKind.AncientCity, $"BadgeCity_{visualCoord.Q}_{visualCoord.R}", badgePos, pixelSize: 0.0070f, renderPriority: 8);
                 }
+            }
+        }
+
+        IReadOnlyList<SpecializedSiteState> visibleSites = Session.Sites.GetSitesVisibleTo(
+            PlanetTurnSession.PlayerCivilizationId,
+            Session.Fog,
+            Session.HasPlayerCounterIntelligence);
+        foreach (SpecializedSiteState site in visibleSites)
+        {
+            occupiedCenterCoords.Add(site.Position);
+            SymbolicBadgeKind badgeKind = Symbolic2DBadgeLibrary.ToSpecializedSiteBadgeKind(site.Kind);
+            float badgeSize = site.Kind == SpecializedSiteKind.LargeCity ? 0.0072f : 0.0066f;
+
+            foreach (HexCoord visualCoord in EnumerateWrappedPlanetCoords(site.Position))
+            {
+                Vector3 siteTop = GetTileTopPosition3D(visualCoord);
+                Vector3 badgePos = HexGridLayout.GetHexCenter(visualCoord, PlanetHexRadius, 0.64f);
+                HexMeshBuilder.AddSpecializedSite(entityShaded, entityEmissive, siteTop, site.Kind);
+                AddPlanet2DBadge(
+                    badgeKind,
+                    string.Create(CultureInfo.InvariantCulture, $"BadgeSite_{site.Id}_{visualCoord.Q}_{visualCoord.R}"),
+                    badgePos,
+                    pixelSize: badgeSize,
+                    renderPriority: 8);
             }
         }
 
@@ -1649,14 +1693,14 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
     public bool TrySelectActiveCity(HexCoord? preferredCoord = null)
     {
-        if (preferredCoord.HasValue && Session.GetSettlementStage(preferredCoord.Value) != SettlementStage.None)
+        if (preferredCoord.HasValue && IsUrbanSettlementTile(preferredCoord.Value))
         {
             _activeCityPlanetCoord = preferredCoord.Value;
             Session.GetOrCreateCityMap(preferredCoord.Value);
             return true;
         }
 
-        if (_activeCityPlanetCoord.HasValue && Session.GetSettlementStage(_activeCityPlanetCoord.Value) != SettlementStage.None)
+        if (_activeCityPlanetCoord.HasValue && IsUrbanSettlementTile(_activeCityPlanetCoord.Value))
         {
             Session.GetOrCreateCityMap(_activeCityPlanetCoord.Value);
             return true;
@@ -1670,8 +1714,30 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             return true;
         }
 
+        foreach (SpecializedSiteState site in Session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId))
+        {
+            if (site.Kind is SpecializedSiteKind.Outpost or SpecializedSiteKind.SmallCity or SpecializedSiteKind.LargeCity)
+            {
+                _activeCityPlanetCoord = site.Position;
+                Session.GetOrCreateCityMap(site.Position);
+                return true;
+            }
+        }
+
         _activeCityPlanetCoord = null;
         return false;
+    }
+
+    private bool IsUrbanSettlementTile(HexCoord coord)
+    {
+        if (Session.GetSettlementStage(coord) != SettlementStage.None)
+        {
+            return true;
+        }
+
+        return Session.Sites.TryGetSiteAt(coord, out SpecializedSiteState? site) &&
+               string.Equals(site.OwnerCivId, PlanetTurnSession.PlayerCivilizationId, StringComparison.Ordinal) &&
+               site.Kind is SpecializedSiteKind.Outpost or SpecializedSiteKind.SmallCity or SpecializedSiteKind.LargeCity;
     }
 
     public bool TryApplyCityTool(CityBuildTool tool, HexCoord coord, out string statusMessage)
@@ -1911,6 +1977,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
     public bool TryUpgradeSelectedOrActiveCamp(HexCoord? selectedCoord, out HexCoord upgradedCoord)
     {
+        if (selectedCoord.HasValue && Session.TryUpgradeSpecializedSite(selectedCoord.Value))
+        {
+            upgradedCoord = selectedCoord.Value;
+            return true;
+        }
+
         if (selectedCoord.HasValue &&
             Session.GetSettlementStage(selectedCoord.Value) == SettlementStage.PioneerCamp &&
             Session.TryUpgradeCampToCity(selectedCoord.Value))
@@ -1932,6 +2004,15 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             if (Session.TryUpgradeCampToCity(campCoord))
             {
                 upgradedCoord = campCoord;
+                return true;
+            }
+        }
+
+        foreach (SpecializedSiteState site in Session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId))
+        {
+            if (Session.TryUpgradeSpecializedSite(site.Position))
+            {
+                upgradedCoord = site.Position;
                 return true;
             }
         }
@@ -1986,13 +2067,57 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
     public bool CanUpgradeAnyCamp(HexCoord? selectedCoord)
     {
-        if (selectedCoord.HasValue &&
-            Session.GetSettlementStage(selectedCoord.Value) == SettlementStage.PioneerCamp)
+        if (selectedCoord.HasValue)
+        {
+            if (Session.GetSettlementStage(selectedCoord.Value) == SettlementStage.PioneerCamp)
+            {
+                return true;
+            }
+
+            if (CanUpgradeSpecializedSiteAt(selectedCoord.Value))
+            {
+                return true;
+            }
+        }
+
+        if (Session.CountSettlements(SettlementStage.PioneerCamp) > 0)
         {
             return true;
         }
 
-        return Session.CountSettlements(SettlementStage.PioneerCamp) > 0;
+        foreach (SpecializedSiteState site in Session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId))
+        {
+            if (CanUpgradeSpecializedSiteAt(site.Position))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool CanUpgradeSpecializedSiteAt(HexCoord coord)
+    {
+        if (!Session.Sites.TryGetSiteAt(coord, out SpecializedSiteState? site) ||
+            !string.Equals(site.OwnerCivId, PlanetTurnSession.PlayerCivilizationId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!SpecializedSiteCatalog.TryGetUpgradeCost(site.Kind, out ResourceYield upgradeCost))
+        {
+            return false;
+        }
+
+        foreach (ResourceKind resourceKind in ResourceKindExtensions.All)
+        {
+            if (Session.Stockpile.Get(resourceKind) < upgradeCost.Get(resourceKind))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public IReadOnlyList<LedgerEntry> BuildLedgerEntries(MapScale activeScale, bool isGridVisible, HexCoord? selectedCoord) =>
@@ -2305,10 +2430,76 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         {
             int col = tileIndex % PlanetDimensions.Width;
             int row = tileIndex / PlanetDimensions.Width;
+            HexCoord coord = HexCoord.FromOffset(col, row);
+            ResourceYield siteYield = Session.CalculateSettlementYield(coord);
             string detail = stage == SettlementStage.City
-                ? "Ancient City — Vision Radius 3"
-                : "Pioneer Camp — Vision Radius 2 (Ready for Upgrade [U])";
+                ? string.Create(CultureInfo.InvariantCulture, $"Ancient City  |  +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C  |  Def +4  |  Vision 3  |  Max Tier")
+                : string.Create(CultureInfo.InvariantCulture, $"Pioneer Camp  |  +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C  |  Def +2  |  Vision 2  |  Upgrade Ready [U]");
             entries.Add(new LedgerEntry("Settlement", stage.ToString(), FormatOffset(col, row), detail));
+        }
+
+        foreach (SpecializedSiteState site in Session.Sites.GetSitesVisibleTo(
+                     PlanetTurnSession.PlayerCivilizationId,
+                     Session.Fog,
+                     Session.HasPlayerCounterIntelligence))
+        {
+            (int sCol, int sRow) = site.Position.ToOffset();
+            SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(site.Kind);
+            ResourceYield siteYield = Session.CalculateSpecializedSiteYield(site.Position);
+            bool isPlayerOwned = string.Equals(site.OwnerCivId, PlanetTurnSession.PlayerCivilizationId, StringComparison.Ordinal);
+
+            string category = !isPlayerOwned
+                ? "Rival Site"
+                : site.IsConcealed
+                    ? "Classified Site"
+                    : "Specialized Site";
+            string concealBadge = site.IsConcealed
+                ? " [Classified / Area 51]"
+                : spec.IsRestrictedAccess
+                    ? " [Restricted]"
+                    : string.Empty;
+            string itemLabel = string.Create(CultureInfo.InvariantCulture, $"{site.Name} ({spec.DisplayName}){concealBadge}");
+
+            var status = new StringBuilder();
+            status.Append(string.Create(
+                CultureInfo.InvariantCulture,
+                $"Yield +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C"));
+            if (siteYield.Exotics > 0)
+            {
+                status.Append(string.Create(CultureInfo.InvariantCulture, $" +{siteYield.Exotics} Exotics"));
+            }
+
+            status.Append(string.Create(CultureInfo.InvariantCulture, $"  |  Def +{spec.DefenseBonus}  |  Vis {spec.VisionRadius}"));
+            if (spec.BorderTariffBonus > 0)
+            {
+                status.Append(string.Create(CultureInfo.InvariantCulture, $"  |  Tariff +{spec.BorderTariffBonus}C"));
+            }
+
+            if (spec.GarrisonUpkeepCredits > 0)
+            {
+                status.Append(string.Create(CultureInfo.InvariantCulture, $"  |  Upkeep -{spec.GarrisonUpkeepCredits}C"));
+            }
+
+            if (site.IsConcealed)
+            {
+                status.Append(site.IsRevealedToRivals ? "  |  Classified / Area 51 (Exposed)" : "  |  Classified / Area 51 (Hidden)");
+            }
+
+            if (isPlayerOwned &&
+                spec.UpgradeTarget is { } nextKind &&
+                SpecializedSiteCatalog.TryGetUpgradeCost(site.Kind, out ResourceYield upgCost))
+            {
+                SpecializedSiteSpec nextSpec = SpecializedSiteCatalog.GetSpec(nextKind);
+                status.Append(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"  |  Upgrade -> {nextSpec.DisplayName} ({upgCost.Food}F {upgCost.Materials}M {upgCost.Energy}E {upgCost.Credits}C) [U]"));
+            }
+            else if (spec.UpgradeTarget is null)
+            {
+                status.Append("  |  Specialized / Max Tier");
+            }
+
+            entries.Add(new LedgerEntry(category, itemLabel, FormatOffset(sCol, sRow), status.ToString()));
         }
 
         (int startCol, int startRow) = SettlerStartCoord.ToOffset();
@@ -3761,24 +3952,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         }
     }
 
-    private bool IsWorkedByAnySettlement(HexCoord coord)
-    {
-        if (Session.GetSettlementStage(coord) != SettlementStage.None)
-        {
-            return true;
-        }
-
-        foreach (HexDirection dir in HexDirectionExtensions.All)
-        {
-            if (PlanetDimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor) &&
-                Session.GetSettlementStage(neighbor) != SettlementStage.None)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private bool IsWorkedByAnySettlement(HexCoord coord) =>
+        Session.IsTileWorked(coord);
 
     private void AddSpaceOrbitalSpaceport(
         Vector3 bodyPos,

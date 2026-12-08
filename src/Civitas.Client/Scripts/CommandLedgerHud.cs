@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using Civitas.Core.AI;
@@ -6,6 +7,7 @@ using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
+using Civitas.Core.Sites;
 using Civitas.Core.World;
 using Godot;
 
@@ -22,7 +24,8 @@ internal readonly record struct HudCallbacks(
     Action<LedgerTab> OpenOrSwitchLedger,
     Action CloseLedger,
     Action<string> UnlockProgressionNode,
-    Action<CityBuildTool> SelectCityTool);
+    Action<CityBuildTool> SelectCityTool,
+    Action<SpecializedSiteKind> EstablishSpecializedSite);
 
 /// <summary>
 /// Artistic Obsidian-Slate, Warm-Brass, and Cyan runtime HUD and F1-F7 Command Ledger overlay.
@@ -77,6 +80,11 @@ public partial class CommandLedgerHud : CanvasLayer
     private PanelContainer _cityToolbarPanel = null!;
     private readonly Dictionary<CityBuildTool, Button> _cityToolButtons = [];
 
+    // Planet Specialized Site Build Toolbar controls
+    private PanelContainer _planetSiteToolbarPanel = null!;
+    private readonly Dictionary<SpecializedSiteKind, Button> _planetSiteButtons = [];
+    private bool _isSitePaletteOpen;
+
     // Bottom-Left Context Card controls
     private PanelContainer _contextCardPanel = null!;
     private Label _contextTitleLabel = null!;
@@ -89,6 +97,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private Label _controlsHintLabel = null!;
     private Button _settleButton = null!;
     private Button _upgradeButton = null!;
+    private Button _buildSiteToggleButton = null!;
     private Button _newSeedButton = null!;
 
     // Bottom-Right Command Hub controls
@@ -134,6 +143,8 @@ public partial class CommandLedgerHud : CanvasLayer
         SettlerUnit Settler,
         int Camps,
         int Cities,
+        int SpecializedSitesCount,
+        bool IsSitePaletteOpen,
         EconomySnapshot Economy,
         int UnlockedProgressionCount,
         bool GridVisible,
@@ -160,7 +171,15 @@ public partial class CommandLedgerHud : CanvasLayer
 
     public bool IsLedgerOpen => _ledgerOverlayRoot is not null && _ledgerOverlayRoot.Visible;
 
+    public bool IsSitePaletteOpen => _isSitePaletteOpen;
+
     internal LedgerTab ActiveLedgerTab => _activeLedgerTab;
+
+    public void ToggleSitePalette()
+    {
+        _isSitePaletteOpen = !_isSitePaletteOpen;
+        _hasRenderedSnapshot = false;
+    }
 
     internal void Initialize(HudCallbacks callbacks)
     {
@@ -183,6 +202,7 @@ public partial class CommandLedgerHud : CanvasLayer
 
         BuildTopFloatingBar(_hudRoot);
         BuildCityBuildToolbar(_hudRoot);
+        BuildPlanetSiteToolbar(_hudRoot);
         BuildBottomLeftContextCard(_hudRoot);
         BuildBottomRightCommandHub(_hudRoot);
         BuildLedgerOverlay(_hudRoot);
@@ -223,6 +243,8 @@ public partial class CommandLedgerHud : CanvasLayer
             session.Settler,
             session.CountSettlements(SettlementStage.PioneerCamp),
             session.CountSettlements(SettlementStage.City),
+            session.Sites.Count,
+            _isSitePaletteOpen,
             economy,
             session.Progression.UnlockedCount,
             isGridVisible,
@@ -243,8 +265,10 @@ public partial class CommandLedgerHud : CanvasLayer
         _hasRenderedSnapshot = true;
         _lastSnapshot = current;
 
-        UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, session.Settlements.Count > 0);
+        bool hasAnyUrbanSettlement = session.Settlements.Count > 0 || HasAnyPlayerSpecializedCity(session);
+        UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, hasAnyUrbanSettlement);
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
+        UpdatePlanetSiteToolbar(scale, session, selectedCoord);
         UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage);
         SyncCameraToggleButtons(isGridVisible, viewMode);
     }
@@ -271,6 +295,11 @@ public partial class CommandLedgerHud : CanvasLayer
         if (_cityToolbarPanel is not null)
         {
             _cityToolbarPanel.Visible = false;
+        }
+
+        if (_planetSiteToolbarPanel is not null)
+        {
+            _planetSiteToolbarPanel.Visible = false;
         }
 
         PopulateLedger(entries, activeScale);
@@ -350,6 +379,11 @@ public partial class CommandLedgerHud : CanvasLayer
         if (_cityToolbarPanel is not null)
         {
             _cityToolbarPanel.OffsetTop = compact ? 126.0f : 70.0f;
+        }
+
+        if (_planetSiteToolbarPanel is not null)
+        {
+            _planetSiteToolbarPanel.OffsetTop = compact ? 126.0f : 70.0f;
         }
 
         if (_foodNameLabel is not null)
@@ -440,9 +474,12 @@ public partial class CommandLedgerHud : CanvasLayer
     {
         int camps = session.CountSettlements(SettlementStage.PioneerCamp);
         int cities = session.CountSettlements(SettlementStage.City);
+        int specializedCount = session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId).Count;
         _settlementSummaryLabel.Text = scale == MapScale.City && activeCityMap is not null
             ? string.Create(CultureInfo.InvariantCulture, $"Pop {activeCityMap.Population:N0} · {(activeCityMap.HasSpaceport ? "Spaceport" : "Urban")}")
-            : string.Create(CultureInfo.InvariantCulture, $"Camps {camps} · Cities {cities}");
+            : specializedCount > 0
+                ? string.Create(CultureInfo.InvariantCulture, $"Camps {camps} · Cities {cities} · Sites {specializedCount}")
+                : string.Create(CultureInfo.InvariantCulture, $"Camps {camps} · Cities {cities}");
 
         if (scale == MapScale.City)
         {
@@ -460,13 +497,22 @@ public partial class CommandLedgerHud : CanvasLayer
         else
         {
             UpdatePlanetContextText(session, borderGrid, selectedCoord, isSettlerSelected);
-            _controlsHintLabel.Text = "LMB Select Unit · Hold RMB Drag Move Arrow · B Settle · U Upgrade · 0 City · Space End Turn";
+            _controlsHintLabel.Text = "LMB Select · RMB Drag Move · B Settle · Z Build Site · U Upgrade · 0 City · Space Turn";
         }
 
         UpdateMovementPips(session.Settler);
 
         bool canSettle = scale == MapScale.Planet && session.Settler.IsAlive;
         bool canUpgrade = scale == MapScale.Planet && canUpgradeCamp;
+        _buildSiteToggleButton.Disabled = scale != MapScale.Planet;
+        CivitasUiTheme.ApplyPillButtonTheme(
+            _buildSiteToggleButton,
+            isActive: scale == MapScale.Planet && _isSitePaletteOpen,
+            brassAccent: true,
+            padH: 8,
+            padV: 6,
+            fontSize: 13);
+
         if (_renderedCanSettle != canSettle)
         {
             _settleButton.Disabled = !canSettle;
@@ -563,6 +609,25 @@ public partial class CommandLedgerHud : CanvasLayer
             _contextDetailLabel.Text = isSettlerSelected
                 ? string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · Hold RMB Drag Move Arrow · Settle [B]")
                 : string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText}{depositSuffix} · LMB Select Unit · Settle [B]");
+        }
+        else if (TryGetVisibleSpecializedSiteAt(session, targetCoord, out SpecializedSiteState? specializedSite))
+        {
+            SpecializedSiteSpec siteSpec = SpecializedSiteCatalog.GetSpec(specializedSite.Kind);
+            ResourceYield siteYield = session.CalculateSpecializedSiteYield(targetCoord);
+            string badge = specializedSite.IsConcealed ? " [Classified / Area 51]" : string.Empty;
+            string upgradeHint = siteSpec.UpgradeTarget is { } nextKind
+                ? string.Create(CultureInfo.InvariantCulture, $" · Upgrade [U] -> {nextKind.GetDisplayName()}")
+                : string.Empty;
+            string tariffHint = siteSpec.BorderTariffBonus > 0
+                ? string.Create(CultureInfo.InvariantCulture, $" · Tariff +{siteSpec.BorderTariffBonus}C")
+                : string.Empty;
+            string upkeepHint = siteSpec.GarrisonUpkeepCredits > 0
+                ? string.Create(CultureInfo.InvariantCulture, $" · Upkeep -{siteSpec.GarrisonUpkeepCredits}C")
+                : string.Empty;
+            _contextTitleLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{specializedSite.Name}{badge}");
+            _contextDetailLabel.Text = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{siteSpec.DisplayName} · +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C{(siteYield.Exotics > 0 ? $" +{siteYield.Exotics} Ex" : string.Empty)} · Def +{siteSpec.DefenseBonus} · Vis {siteSpec.VisionRadius}{tariffHint}{upkeepHint}{upgradeHint}");
         }
         else if (TryGetVisibleRivalAt(session, targetCoord, out string rivalTitle, out string rivalDetail))
         {
@@ -1035,6 +1100,130 @@ public partial class CommandLedgerHud : CanvasLayer
         root.AddChild(_cityToolbarPanel);
     }
 
+    private void BuildPlanetSiteToolbar(Control root)
+    {
+        _planetSiteToolbarPanel = new PanelContainer
+        {
+            Name = "PlanetSiteBuildToolbar",
+            AnchorLeft = 0.04f,
+            AnchorRight = 0.96f,
+            AnchorTop = 0.0f,
+            AnchorBottom = 0.0f,
+            OffsetTop = 70.0f,
+            Visible = false,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        _planetSiteToolbarPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 10, marginV: 6));
+
+        var flow = new HFlowContainer
+        {
+            Alignment = FlowContainer.AlignmentMode.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        flow.AddThemeConstantOverride("h_separation", 6);
+        flow.AddThemeConstantOverride("v_separation", 5);
+
+        foreach (SpecializedSiteKind kind in SpecializedSiteKindExtensions.All)
+        {
+            SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(kind);
+            string shortLabel = kind switch
+            {
+                SpecializedSiteKind.Outpost => "Outpost",
+                SpecializedSiteKind.SmallCity => "Small City",
+                SpecializedSiteKind.LargeCity => "Large City",
+                SpecializedSiteKind.BorderPost => "Border Post",
+                SpecializedSiteKind.IndustrialDistrict => "Industrial",
+                SpecializedSiteKind.SecretResearchFacility => "Area 51",
+                SpecializedSiteKind.IntelligenceHeadquarters => "Intel HQ",
+                SpecializedSiteKind.MilitaryZone => "Military Zone",
+                _ => spec.DisplayName,
+            };
+
+            var button = new Button
+            {
+                Name = string.Create(CultureInfo.InvariantCulture, $"PlanetSite_{kind}"),
+                Text = shortLabel,
+                TooltipText = FormatSiteBuildTooltip(spec, canPlaceOnTile: true, canAfford: true),
+            };
+            SpecializedSiteKind capturedKind = kind;
+            button.Pressed += () => _callbacks?.EstablishSpecializedSite(capturedKind);
+            _planetSiteButtons[kind] = button;
+            flow.AddChild(button);
+        }
+
+        flow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+
+        var closeButton = new Button
+        {
+            Name = "PlanetSiteCloseButton",
+            Text = "Hide [Z]",
+            TooltipText = "Close specialized site construction bar [Z]",
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(closeButton, isActive: false, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
+        closeButton.Pressed += ToggleSitePalette;
+        flow.AddChild(closeButton);
+
+        _planetSiteToolbarPanel.AddChild(flow);
+        root.AddChild(_planetSiteToolbarPanel);
+    }
+
+    private void UpdatePlanetSiteToolbar(MapScale scale, PlanetTurnSession session, HexCoord? selectedCoord)
+    {
+        if (_planetSiteToolbarPanel is null)
+        {
+            return;
+        }
+
+        _planetSiteToolbarPanel.Visible = scale == MapScale.Planet && _isSitePaletteOpen && !IsLedgerOpen;
+        if (!_planetSiteToolbarPanel.Visible)
+        {
+            return;
+        }
+
+        HexCoord targetCoord = selectedCoord ?? session.Settler.Position;
+        foreach ((SpecializedSiteKind kind, Button button) in _planetSiteButtons)
+        {
+            SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(kind);
+            bool canPlaceOnTile = session.CanEstablishSpecializedSite(targetCoord, kind, checkCost: false);
+            bool canAfford = session.CanEstablishSpecializedSite(targetCoord, kind, checkCost: true);
+            button.Disabled = !canAfford;
+            button.TooltipText = FormatSiteBuildTooltip(spec, canPlaceOnTile, canAfford);
+            bool brass = kind is SpecializedSiteKind.SecretResearchFacility
+                or SpecializedSiteKind.LargeCity
+                or SpecializedSiteKind.MilitaryZone;
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: brass, padH: 9, padV: 5, fontSize: 13);
+        }
+    }
+
+    private static string FormatSiteBuildTooltip(SpecializedSiteSpec spec, bool canPlaceOnTile, bool canAfford)
+    {
+        var costParts = new List<string>(4);
+        if (spec.BuildCost.Food > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.Food} Food"));
+        if (spec.BuildCost.Materials > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.Materials} Mat"));
+        if (spec.BuildCost.Energy > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.Energy} Eng"));
+        if (spec.BuildCost.Credits > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.Credits} Cr"));
+        string costText = string.Join(", ", costParts);
+
+        string statusNote = !canPlaceOnTile
+            ? "Select an unoccupied passable land hex to construct."
+            : !canAfford
+                ? "Insufficient stockpile resources."
+                : "Click to establish on selected hex.";
+        string extra = spec.IsConcealed
+            ? " | Classified / Area 51 (+Exotics, Concealed)"
+            : spec.BorderTariffBonus > 0
+                ? string.Create(CultureInfo.InvariantCulture, $" | Border Tariff +{spec.BorderTariffBonus} Cr")
+                : spec.GarrisonUpkeepCredits > 0
+                    ? string.Create(CultureInfo.InvariantCulture, $" | Garrison Upkeep -{spec.GarrisonUpkeepCredits} Cr")
+                    : string.Empty;
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{spec.DisplayName} — Cost: {costText} | Def +{spec.DefenseBonus}, Vis {spec.VisionRadius}{extra}\n{statusNote}");
+    }
+
     private void AddCityToolButton(HFlowContainer parent, CityBuildTool tool, string label, string tooltip)
     {
         var button = new Button
@@ -1227,10 +1416,20 @@ public partial class CommandLedgerHud : CanvasLayer
             Name = "UpgradeButton",
             Text = "Upgrade [U]",
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Upgrade a Pioneer Camp to an Ancient City [U]",
+            TooltipText = "Upgrade a Pioneer Camp or Specialized Outpost/Small City [U]",
         };
         CivitasUiTheme.ApplyPillButtonTheme(_upgradeButton, isActive: false, brassAccent: false, padH: 10, padV: 6, fontSize: 14);
         _upgradeButton.Pressed += () => _callbacks?.UpgradeCamp();
+
+        _buildSiteToggleButton = new Button
+        {
+            Name = "BuildSiteToggleButton",
+            Text = "Sites [Z]",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = "Toggle specialized site construction bar (Outpost, Border Post, Industrial, Area 51, Intel HQ, Military Zone) [Z]",
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(_buildSiteToggleButton, isActive: false, brassAccent: true, padH: 8, padV: 6, fontSize: 13);
+        _buildSiteToggleButton.Pressed += ToggleSitePalette;
 
         _newSeedButton = new Button
         {
@@ -1244,6 +1443,7 @@ public partial class CommandLedgerHud : CanvasLayer
 
         actionsRow.AddChild(_settleButton);
         actionsRow.AddChild(_upgradeButton);
+        actionsRow.AddChild(_buildSiteToggleButton);
         actionsRow.AddChild(_newSeedButton);
 
         _controlsHintLabel = new Label
@@ -1862,6 +2062,40 @@ public partial class CommandLedgerHud : CanvasLayer
         }
 
         return LedgerTabDefinitions[0].FullTitle;
+    }
+
+    private static bool HasAnyPlayerSpecializedCity(PlanetTurnSession session)
+    {
+        foreach (SpecializedSiteState site in session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId))
+        {
+            if (site.Kind is SpecializedSiteKind.Outpost or SpecializedSiteKind.SmallCity or SpecializedSiteKind.LargeCity)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryGetVisibleSpecializedSiteAt(
+        PlanetTurnSession session,
+        HexCoord targetCoord,
+        [NotNullWhen(true)] out SpecializedSiteState? visibleSite)
+    {
+        foreach (SpecializedSiteState site in session.Sites.GetSitesVisibleTo(
+                     PlanetTurnSession.PlayerCivilizationId,
+                     session.Fog,
+                     session.HasPlayerCounterIntelligence))
+        {
+            if (site.Position == targetCoord)
+            {
+                visibleSite = site;
+                return true;
+            }
+        }
+
+        visibleSite = null;
+        return false;
     }
 
     private static bool TryGetVisibleRivalAt(
