@@ -47,7 +47,7 @@ public partial class Main : Node3D
 
         _cameraRig = new MultiScaleCameraRig { Name = "MultiScaleCameraRig" };
         AddChild(_cameraRig);
-        _cameraRig.Initialize(_sceneBuilder.GetWorldCenter, OnScaleChanged);
+        _cameraRig.Initialize(_sceneBuilder.GetWorldCenter, OnScaleChanged, _sceneBuilder.GetPlanetFocusCenter);
 
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
     }
@@ -349,8 +349,8 @@ public partial class Main : Node3D
         var sunLight = new DirectionalLight3D
         {
             Name = "SunLight",
-            LightColor = new Color(1.0f, 0.94f, 0.82f),
-            LightEnergy = 1.45f,
+            LightColor = Color.FromHtml("#FFF4E0"),
+            LightEnergy = 1.05f,
             ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
             ShadowBias = 0.03f,
@@ -361,8 +361,8 @@ public partial class Main : Node3D
         var fillLight = new DirectionalLight3D
         {
             Name = "SkyFillLight",
-            LightColor = new Color(0.58f, 0.76f, 0.98f),
-            LightEnergy = 0.42f,
+            LightColor = new Color(0.45f, 0.64f, 0.88f),
+            LightEnergy = 0.24f,
             ShadowEnabled = false,
             RotationDegrees = new Vector3(-35.0f, -145.0f, 0.0f),
         };
@@ -373,14 +373,14 @@ public partial class Main : Node3D
             BackgroundMode = Godot.Environment.BGMode.Color,
             BackgroundColor = new Color(0.045f, 0.090f, 0.155f),
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color(0.56f, 0.65f, 0.78f),
-            AmbientLightEnergy = 0.55f,
+            AmbientLightColor = new Color(0.18f, 0.24f, 0.34f),
+            AmbientLightEnergy = 0.45f,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
-            TonemapExposure = 1.05f,
+            TonemapExposure = 0.85f,
             GlowEnabled = true,
-            GlowIntensity = 0.55f,
-            GlowBloom = 0.22f,
-            GlowHdrThreshold = 0.92f,
+            GlowIntensity = 0.45f,
+            GlowBloom = 0.05f,
+            GlowHdrThreshold = 1.25f,
             GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
         };
 

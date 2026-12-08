@@ -252,8 +252,8 @@ internal static class CivitasUiTheme
         tree.AddThemeStyleboxOverride("selected", selectedRow);
         tree.AddThemeStyleboxOverride("selected_focus", selectedFocusRow);
 
-        tree.AddThemeFontSizeOverride("font_size", 13);
-        tree.AddThemeFontSizeOverride("title_button_font_size", 12);
+        tree.AddThemeFontSizeOverride("font_size", 15);
+        tree.AddThemeFontSizeOverride("title_button_font_size", 14);
         tree.AddThemeColorOverride("font_color", TextPrimary);
         tree.AddThemeColorOverride("font_selected_color", TextPrimary);
         tree.AddThemeColorOverride("title_button_color", BrassAccent);
@@ -290,7 +290,7 @@ internal static class CivitasUiTheme
         var button = new Button
         {
             Name = "EndTurnButton",
-            CustomMinimumSize = new Vector2(146.0f, 44.0f),
+            CustomMinimumSize = new Vector2(174.0f, 48.0f),
             Flat = true,
             FocusMode = Control.FocusModeEnum.None,
             MouseFilter = Control.MouseFilterEnum.Stop,
@@ -330,7 +330,7 @@ internal static class CivitasUiTheme
         };
         row.AddThemeConstantOverride("separation", 6);
 
-        Control playIcon = CreateVectorIcon(ResourceIconKind.PlayArrow, CyanAccent, 12.0f);
+        Control playIcon = CreateVectorIcon(ResourceIconKind.PlayArrow, CyanAccent, 14.0f);
         playIcon.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 
         var turnLabel = new Label
@@ -339,7 +339,7 @@ internal static class CivitasUiTheme
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        turnLabel.AddThemeFontSizeOverride("font_size", 14);
+        turnLabel.AddThemeFontSizeOverride("font_size", 16);
         turnLabel.AddThemeColorOverride("font_color", TextPrimary);
 
         var shortcutLabel = new Label
@@ -348,7 +348,7 @@ internal static class CivitasUiTheme
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        shortcutLabel.AddThemeFontSizeOverride("font_size", 11);
+        shortcutLabel.AddThemeFontSizeOverride("font_size", 14);
         shortcutLabel.AddThemeColorOverride("font_color", BrassAccent);
 
         row.AddChild(playIcon);

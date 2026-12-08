@@ -25,6 +25,7 @@ public partial class MultiScaleCameraRig : Node3D
 
     private Camera3D _camera = null!;
     private Func<Vector3> _worldCenterResolver = static () => Vector3.Zero;
+    private Func<Vector3>? _planetFocusResolver;
     private Action<MapScale>? _onScaleChanged;
 
     private CameraViewMode _viewMode = CameraViewMode.Isometric25D;
@@ -35,8 +36,8 @@ public partial class MultiScaleCameraRig : Node3D
     private float _targetYawDegrees;
     private float _currentYawDegrees;
     private float _currentPitchDegrees = IsometricPitchDegrees;
-    private float _targetOrthoSize = 16.5f;
-    private float _currentOrthoSize = 16.5f;
+    private float _targetOrthoSize = 22.0f;
+    private float _currentOrthoSize = 22.0f;
 
     private bool _isMiddleDragging;
     private bool _isRightDragging;
@@ -51,12 +52,14 @@ public partial class MultiScaleCameraRig : Node3D
 
     internal void Initialize(
         Func<Vector3> worldCenterResolver,
-        Action<MapScale> onScaleChanged)
+        Action<MapScale> onScaleChanged,
+        Func<Vector3>? planetFocusResolver = null)
     {
         _worldCenterResolver = worldCenterResolver;
+        _planetFocusResolver = planetFocusResolver;
         _onScaleChanged = onScaleChanged;
         _activeScale = MapScale.Planet;
-        _targetPosition = _worldCenterResolver();
+        _targetPosition = _planetFocusResolver is not null ? _planetFocusResolver() : _worldCenterResolver();
         _smoothedTargetPosition = _targetPosition;
         _targetOrthoSize = GetDefaultOrthoSize(MapScale.Planet);
         _currentOrthoSize = _targetOrthoSize;
@@ -152,7 +155,9 @@ public partial class MultiScaleCameraRig : Node3D
 
     public void JumpToScale(MapScale scale)
     {
-        _targetPosition = _worldCenterResolver();
+        _targetPosition = scale == MapScale.Planet && _planetFocusResolver is not null
+            ? _planetFocusResolver()
+            : _worldCenterResolver();
         _targetOrthoSize = GetDefaultOrthoSize(scale);
     }
 
@@ -304,10 +309,10 @@ public partial class MultiScaleCameraRig : Node3D
 
     private static float GetDefaultOrthoSize(MapScale scale) => scale switch
     {
-        MapScale.Planet => 16.5f,
+        MapScale.Planet => 22.0f,
         MapScale.StarSystem => 52.0f,
         MapScale.Galaxy => 112.0f,
-        _ => 16.5f,
+        _ => 22.0f,
     };
 
     private static float NormalizeDegrees(float degrees)

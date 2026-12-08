@@ -89,6 +89,11 @@ internal sealed class WorldMapSceneBuilder
             PlanetBorderGrid,
             PlanetMap.StartingSettlerCoord);
 
+        // Survey a generous starting continent slice (radius 4 Explored, inner radius 2 Visible around Settler).
+        Session.Fog.RevealRadius(PlanetMap.StartingSettlerCoord, 4);
+        Session.Fog.DimVisibleToExplored();
+        Session.Fog.RevealRadius(PlanetMap.StartingSettlerCoord, PlanetTurnSession.SettlerVisionRadius);
+
         _foodStockpile = 24;
         _materialsStockpile = 18;
         _energyStockpile = 10;
@@ -149,8 +154,8 @@ internal sealed class WorldMapSceneBuilder
 
                 // Whisper-thin hex grid outline (toggleable with G)
                 Color gridColor = terrain is TerrainKind.Ocean or TerrainKind.Coast
-                    ? new Color(0.24f, 0.56f, 0.72f, 0.24f)
-                    : new Color(0.14f, 0.24f, 0.14f, 0.26f);
+                    ? new Color(0.32f, 0.72f, 0.90f, 0.30f)
+                    : new Color(0.10f, 0.22f, 0.10f, 0.30f);
                 HexMeshBuilder.AddHexOutline(lineSurface, center, PlanetHexRadius * 0.998f, height - bevel + 0.015f, gridColor);
 
                 // Low-poly terrain features
@@ -213,16 +218,17 @@ internal sealed class WorldMapSceneBuilder
         StandardMaterial3D borderMat = HexMeshBuilder.CreateVertexColorMaterial(
             unshaded: false,
             roughness: 0.30f,
-            emissionEnergy: 1.20f);
+            emissionEnergy: 1.55f);
         layer.AddChild(CreateMeshNode("PlanetBorderLines", borderLineSurface.Commit(), borderMat));
 
         var beaconMat = new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             EmissionEnabled = true,
             Emission = PassageBeaconColor,
-            EmissionEnergyMultiplier = 1.65f,
+            EmissionEnergyMultiplier = 1.80f,
         };
         layer.AddChild(CreateMeshNode("PlanetCrossingBeacons", beaconSurface.Commit(), beaconMat));
 
@@ -235,7 +241,7 @@ internal sealed class WorldMapSceneBuilder
         _planetHighlightsMesh = CreateMeshNode(
             "PlanetUnitHighlights",
             new ArrayMesh(),
-            HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.30f));
+            HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.50f));
         layer.AddChild(_planetHighlightsMesh);
 
         _planetFogMesh = CreateMeshNode("PlanetFog", new ArrayMesh(), CreateFogMaterial());
@@ -354,8 +360,8 @@ internal sealed class WorldMapSceneBuilder
         using var ringSurface = new SurfaceTool();
         ringSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        var nebulaBase = new Color(0.20f, 0.12f, 0.42f, 0.80f);
-        var nebulaPuff = new Color(0.32f, 0.18f, 0.58f, 0.72f);
+        Color nebulaBase = Color.FromHtml("#3A2270") with { A = 0.78f };
+        Color nebulaPuff = Color.FromHtml("#5E35A8") with { A = 0.72f };
 
         for (int row = 0; row < StarSystemDimensions.Height; row++)
         {
@@ -377,7 +383,7 @@ internal sealed class WorldMapSceneBuilder
                     case SpaceObjectKind.Sun:
                         {
                             Vector3 sunPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.48f);
-                            layer.AddChild(CreateCelestialBody("Sun", sunPos, 0.68f, new Color(1.0f, 0.82f, 0.26f), emissiveStrength: 2.10f));
+                            layer.AddChild(CreateCelestialBody("Sun", sunPos, 0.68f, new Color(1.0f, 0.82f, 0.26f), emissiveStrength: 2.20f));
                             HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(sunPos.X, 0.05f, sunPos.Z), 0.76f, 0.92f, 0.05f, 24, new Color(1.0f, 0.76f, 0.25f));
                             break;
                         }
@@ -423,8 +429,8 @@ internal sealed class WorldMapSceneBuilder
         using var markerSurface = new SurfaceTool();
         markerSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        var deepNebulaBase = new Color(0.14f, 0.08f, 0.32f, 0.86f);
-        var deepNebulaPuff = new Color(0.25f, 0.13f, 0.48f, 0.78f);
+        Color deepNebulaBase = Color.FromHtml("#2B1858") with { A = 0.84f };
+        Color deepNebulaPuff = Color.FromHtml("#4C2890") with { A = 0.76f };
 
         for (int row = 0; row < GalaxyDimensions.Height; row++)
         {
@@ -444,7 +450,7 @@ internal sealed class WorldMapSceneBuilder
                 if (GalaxyMap.GetObject(col, row) == SpaceObjectKind.StarSystem)
                 {
                     Vector3 homePos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.38f);
-                    layer.AddChild(CreateCelestialBody("HomeStarSystem", homePos, 0.42f, new Color(1.0f, 0.88f, 0.44f), emissiveStrength: 2.0f));
+                    layer.AddChild(CreateCelestialBody("HomeStarSystem", homePos, 0.42f, new Color(1.0f, 0.88f, 0.44f), emissiveStrength: 2.10f));
                     HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(homePos.X, 0.05f, homePos.Z), 0.56f, 0.68f, 0.05f, 24, new Color(0.20f, 0.90f, 1.00f));
                     HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(homePos.X, 0.04f, homePos.Z), 0.82f, 0.90f, 0.04f, 24, new Color(0.98f, 0.74f, 0.24f));
                 }
@@ -603,6 +609,23 @@ internal sealed class WorldMapSceneBuilder
 
     public Vector3 GetWorldCenter() =>
         HexGridLayout.GetMapCenter(PlanetDimensions, PlanetHexRadius);
+
+    public Vector3 GetPlanetFocusCenter()
+    {
+        if (Session.Settler.IsAlive)
+        {
+            return HexGridLayout.GetHexCenter(Session.Settler.Position, PlanetHexRadius);
+        }
+
+        foreach (int tileIndex in Session.Settlements.Keys)
+        {
+            int col = tileIndex % PlanetDimensions.Width;
+            int row = tileIndex / PlanetDimensions.Width;
+            return HexGridLayout.GetHexCenter(col, row, PlanetHexRadius);
+        }
+
+        return GetWorldCenter();
+    }
 
     public Vector3 GetLayerOffset(MapScale scale)
     {
@@ -1039,7 +1062,7 @@ internal sealed class WorldMapSceneBuilder
 
     private void AddCoastShorelineRims(SurfaceTool surface, HexCoord coord, Vector3 center, float coastHeight)
     {
-        var rimColor = new Color(0.76f, 0.97f, 0.99f);
+        Color rimColor = Color.FromHtml("#96E6F2");
         foreach (HexDirection dir in HexDirectionExtensions.All)
         {
             if (!PlanetDimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor))
@@ -1243,39 +1266,39 @@ internal sealed class WorldMapSceneBuilder
             TerrainKind.Ocean => (
                 0.06f,
                 0.02f,
-                new Color(0.05f, 0.21f, 0.42f),
-                new Color(0.04f, 0.16f, 0.34f),
-                new Color(0.03f, 0.11f, 0.24f)),
+                Color.FromHtml("#0E4D82"),
+                Color.FromHtml("#0B3E6A"),
+                Color.FromHtml("#082E50")),
             TerrainKind.Coast => (
                 0.13f,
                 0.02f,
-                new Color(0.10f, 0.56f, 0.68f),
-                new Color(0.08f, 0.46f, 0.57f),
-                new Color(0.05f, 0.32f, 0.42f)),
+                Color.FromHtml("#189AB4"),
+                Color.FromHtml("#137F95"),
+                Color.FromHtml("#0D5D6E")),
             TerrainKind.Forest => (
                 0.28f,
                 0.05f,
-                new Color(0.18f, 0.54f, 0.22f),
-                new Color(0.14f, 0.43f, 0.18f),
-                new Color(0.09f, 0.30f, 0.12f)),
+                Color.FromHtml("#2E7D28"),
+                Color.FromHtml("#256620"),
+                Color.FromHtml("#593920")),
             TerrainKind.Hills => (
                 0.32f,
                 0.05f,
-                new Color(0.40f, 0.72f, 0.27f),
-                new Color(0.32f, 0.58f, 0.21f),
-                new Color(0.22f, 0.42f, 0.15f)),
+                Color.FromHtml("#7A8A45"),
+                Color.FromHtml("#647237"),
+                Color.FromHtml("#5C4A38")),
             TerrainKind.Mountain => (
                 0.38f,
                 0.06f,
-                new Color(0.42f, 0.46f, 0.52f),
-                new Color(0.33f, 0.36f, 0.42f),
-                new Color(0.22f, 0.25f, 0.30f)),
+                Color.FromHtml("#525B66"),
+                Color.FromHtml("#434B54"),
+                Color.FromHtml("#343B42")),
             _ => (
                 0.24f,
                 0.04f,
-                new Color(0.345f, 0.769f, 0.251f), // #58C440 vivid emerald grassland
-                new Color(0.306f, 0.722f, 0.220f), // #4EB838 rich emerald bevel
-                new Color(0.20f, 0.48f, 0.15f)),
+                Color.FromHtml("#47A82E"),
+                Color.FromHtml("#3B8E26"),
+                Color.FromHtml("#6E4728")),
         };
 
     private static MeshInstance3D CreateMeshNode(string name, ArrayMesh mesh, Material material)
@@ -1319,6 +1342,7 @@ internal sealed class WorldMapSceneBuilder
         return new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,

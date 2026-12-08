@@ -111,7 +111,7 @@ internal static class HexMeshBuilder
                 (-0.22f, 0.22f, 0.36f, 0.15f),
             ];
 
-        var trunkColor = new Color(0.40f, 0.25f, 0.14f);
+        Color trunkColor = Color.FromHtml("#5C3A21");
         for (int i = 0; i < trees.Length; i++)
         {
             if (!leaveCenterCorridorClear && ((seed + i) & 0x3) == 3 && i == 3)
@@ -127,9 +127,9 @@ internal static class HexMeshBuilder
             AddPrism(surface, treeBase, r * 0.24f, 0.10f, sides: 5, trunkColor, trunkColor);
 
             Color lowerGreen = i % 2 == 0
-                ? new Color(0.07f, 0.34f, 0.15f)
-                : new Color(0.09f, 0.40f, 0.18f);
-            Color upperGreen = new(0.13f, 0.50f, 0.23f);
+                ? Color.FromHtml("#1F5E22")
+                : Color.FromHtml("#256B28");
+            Color upperGreen = Color.FromHtml("#2E7D32");
 
             AddCone(surface, treeBase + new Vector3(0.0f, 0.08f, 0.0f), r, h * 0.62f, sides: 6, lowerGreen);
             AddCone(surface, treeBase + new Vector3(0.0f, 0.08f + (h * 0.36f), 0.0f), r * 0.74f, h * 0.58f, sides: 6, upperGreen);
@@ -143,8 +143,8 @@ internal static class HexMeshBuilder
     {
         ArgumentNullException.ThrowIfNull(surface);
 
-        var hillPrimary = new Color(0.38f, 0.68f, 0.26f);
-        var hillSecondary = new Color(0.32f, 0.59f, 0.22f);
+        Color hillPrimary = Color.FromHtml("#7A8A45");
+        Color hillSecondary = Color.FromHtml("#687739");
         float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
 
         AddCone(surface, tileTopCenter + new Vector3(-0.16f * flip, -0.02f, -0.10f), 0.46f, 0.22f, sides: 7, hillPrimary);
@@ -158,9 +158,9 @@ internal static class HexMeshBuilder
     {
         ArgumentNullException.ThrowIfNull(surface);
 
-        var rockDark = new Color(0.31f, 0.35f, 0.41f);
-        var rockLight = new Color(0.44f, 0.48f, 0.55f);
-        var snowColor = new Color(0.96f, 0.98f, 1.00f);
+        Color rockDark = Color.FromHtml("#464E58");
+        Color rockLight = Color.FromHtml("#525B66");
+        Color snowColor = Color.FromHtml("#DCE4EE");
 
         float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
         AddSnowCappedPeak(surface, tileTopCenter + new Vector3(-0.10f * flip, 0.0f, -0.05f), 0.56f, 0.84f, 0.60f, rockDark, snowColor);
@@ -223,21 +223,22 @@ internal static class HexMeshBuilder
 
         if (isExploredOnly)
         {
-            var mistColor = new Color(0.26f, 0.36f, 0.50f, 0.38f);
+            var mistColor = new Color(0.102f, 0.149f, 0.212f, 0.28f);
             AddHexCap(fogSurface, center, radius, y - 0.02f, y, mistColor, mistColor);
             return;
         }
 
-        var cloudBase = new Color(0.84f, 0.90f, 0.97f, 1.00f);
-        var cloudSide = new Color(0.68f, 0.77f, 0.89f, 1.00f);
-        var cloudPuff = new Color(0.95f, 0.98f, 1.00f, 1.00f);
+        Color cloudBaseTop = Color.FromHtml("#263447");
+        Color cloudBaseSide = Color.FromHtml("#1A2636");
+        Color cloudPuffTop = Color.FromHtml("#7E94AD");
+        Color cloudPuffSide = Color.FromHtml("#536880");
 
-        AddHexCap(fogSurface, center, radius, 0.10f, y, cloudBase, cloudSide);
+        AddHexCap(fogSurface, center, radius, 0.10f, y, cloudBaseTop, cloudBaseSide);
 
         float flipX = (seed & 1) == 0 ? 1.0f : -1.0f;
         float flipZ = (seed & 2) == 0 ? 1.0f : -1.0f;
-        AddHexCap(fogSurface, center + new Vector3(0.18f * flipX, 0.0f, -0.14f * flipZ), radius * 0.52f, y, y + 0.14f, cloudPuff, cloudBase);
-        AddHexCap(fogSurface, center + new Vector3(-0.22f * flipX, 0.0f, 0.16f * flipZ), radius * 0.42f, y, y + 0.10f, cloudPuff, cloudBase);
+        AddHexCap(fogSurface, center + new Vector3(0.18f * flipX, 0.0f, -0.14f * flipZ), radius * 0.52f, y, y + 0.14f, cloudPuffTop, cloudPuffSide);
+        AddHexCap(fogSurface, center + new Vector3(-0.22f * flipX, 0.0f, 0.16f * flipZ), radius * 0.42f, y, y + 0.10f, cloudPuffTop, cloudPuffSide);
     }
 
     public static void AddCosmicNebulaFogTile(
@@ -599,6 +600,7 @@ internal static class HexMeshBuilder
         var material = new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
             Roughness = roughness,
             ShadingMode = unshaded
                 ? BaseMaterial3D.ShadingModeEnum.Unshaded
