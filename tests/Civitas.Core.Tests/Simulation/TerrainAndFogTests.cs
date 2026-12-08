@@ -21,8 +21,8 @@ internal sealed class TerrainAndFogTests
             Assert.That(TerrainKind.Mountain.IsPassableByLandUnit(), Is.False);
 
             Assert.That(TerrainKind.Grassland.GetMovementCost(), Is.EqualTo(1));
-            Assert.That(TerrainKind.Forest.GetMovementCost(), Is.EqualTo(2));
-            Assert.That(TerrainKind.Hills.GetMovementCost(), Is.EqualTo(2));
+            Assert.That(TerrainKind.Forest.GetMovementCost(), Is.EqualTo(1));
+            Assert.That(TerrainKind.Hills.GetMovementCost(), Is.EqualTo(1));
 
             Assert.Throws<InvalidOperationException>(() => TerrainKind.Ocean.GetMovementCost());
             Assert.Throws<InvalidOperationException>(() => TerrainKind.Coast.GetMovementCost());

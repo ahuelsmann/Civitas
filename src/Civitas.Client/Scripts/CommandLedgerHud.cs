@@ -75,6 +75,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private readonly List<Panel> _mpPipPanels = [];
     private Label _mpValueLabel = null!;
     private Label _settlementSummaryLabel = null!;
+    private Label _controlsHintLabel = null!;
     private Button _settleButton = null!;
     private Button _upgradeButton = null!;
     private Button _newSeedButton = null!;
@@ -116,7 +117,8 @@ public partial class CommandLedgerHud : CanvasLayer
         AncientEconomySnapshot Economy,
         bool GridVisible,
         bool CanUpgradeCamp,
-        HexCoord? SelectedCoord);
+        HexCoord? SelectedCoord,
+        bool IsSettlerSelected);
 
     private bool _hasRenderedSnapshot;
     private HudSnapshot _lastSnapshot;
@@ -173,7 +175,8 @@ public partial class CommandLedgerHud : CanvasLayer
         AncientEconomySnapshot economy,
         bool isGridVisible,
         bool canUpgradeCamp,
-        HexCoord? selectedCoord)
+        HexCoord? selectedCoord,
+        bool isSettlerSelected)
     {
         if (_turnLabel is null)
         {
@@ -191,7 +194,8 @@ public partial class CommandLedgerHud : CanvasLayer
             economy,
             isGridVisible,
             canUpgradeCamp,
-            selectedCoord);
+            selectedCoord,
+            isSettlerSelected);
 
         if (_hasRenderedSnapshot && current == _lastSnapshot)
         {
@@ -202,7 +206,7 @@ public partial class CommandLedgerHud : CanvasLayer
         _lastSnapshot = current;
 
         UpdateTopBar(activeSeed, scale, session.TurnNumber, economy);
-        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord);
+        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected);
         SyncCameraToggleButtons(isGridVisible, viewMode);
     }
 
@@ -352,7 +356,8 @@ public partial class CommandLedgerHud : CanvasLayer
         PlanetTurnSession session,
         BorderGrid borderGrid,
         bool canUpgradeCamp,
-        HexCoord? selectedCoord)
+        HexCoord? selectedCoord,
+        bool isSettlerSelected)
     {
         int camps = session.CountSettlements(SettlementStage.PioneerCamp);
         int cities = session.CountSettlements(SettlementStage.City);
@@ -368,7 +373,7 @@ public partial class CommandLedgerHud : CanvasLayer
         }
         else
         {
-            UpdatePlanetContextText(session, borderGrid, selectedCoord);
+            UpdatePlanetContextText(session, borderGrid, selectedCoord, isSettlerSelected);
         }
 
         UpdateMovementPips(session.Settler);
@@ -388,7 +393,11 @@ public partial class CommandLedgerHud : CanvasLayer
         }
     }
 
-    private void UpdatePlanetContextText(PlanetTurnSession session, BorderGrid borderGrid, HexCoord? selectedCoord)
+    private void UpdatePlanetContextText(
+        PlanetTurnSession session,
+        BorderGrid borderGrid,
+        HexCoord? selectedCoord,
+        bool isSettlerSelected)
     {
         HexCoord targetCoord = selectedCoord ?? session.Settler.Position;
         (int col, int row) = targetCoord.ToOffset();
@@ -396,7 +405,7 @@ public partial class CommandLedgerHud : CanvasLayer
         {
             _contextTitleLabel.Text = "Planetary Survey";
             _contextCoordLabel.Text = "--";
-            _contextDetailLabel.Text = "Select any hex tile to inspect terrain, borders, or move Settler.";
+            _contextDetailLabel.Text = "LMB Select Unit · Hold RMB Drag Move Arrow · Click any hex to inspect.";
             return;
         }
 
@@ -405,7 +414,7 @@ public partial class CommandLedgerHud : CanvasLayer
         if (session.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
         {
             _contextTitleLabel.Text = "Unexplored Frontier";
-            _contextDetailLabel.Text = "Shrouded in Cloud Fog. Move Settler adjacent to reveal.";
+            _contextDetailLabel.Text = "Shrouded in Cloud Fog. Drag Settler path near frontier to reveal.";
             return;
         }
 
@@ -418,10 +427,10 @@ public partial class CommandLedgerHud : CanvasLayer
 
         if (session.Settler.IsAlive && targetCoord == session.Settler.Position)
         {
-            _contextTitleLabel.Text = "Settler Wagon";
-            _contextDetailLabel.Text = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{terrain} · {passText} · Click glowing neighbor to move or Settle [B]");
+            _contextTitleLabel.Text = isSettlerSelected ? "Settler Wagon (Selected)" : "Settler Wagon";
+            _contextDetailLabel.Text = isSettlerSelected
+                ? string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText} · Hold RMB Drag Move Arrow · Settle [B]")
+                : string.Create(CultureInfo.InvariantCulture, $"{terrain} · {passText} · LMB Select Unit · Settle [B]");
         }
         else if (stage == SettlementStage.City)
         {
@@ -460,11 +469,16 @@ public partial class CommandLedgerHud : CanvasLayer
         _renderedCurrentMp = settler.MovementPoints;
         _renderedSettlerAlive = settler.IsAlive;
 
-        while (_mpPipPanels.Count < settler.MaxMovementPoints)
+        const int segmentCount = 8;
+        int displaySegments = settler.MaxMovementPoints <= segmentCount
+            ? settler.MaxMovementPoints
+            : segmentCount;
+
+        while (_mpPipPanels.Count < displaySegments)
         {
             var pip = new Panel
             {
-                CustomMinimumSize = new Vector2(22.0f, 10.0f),
+                CustomMinimumSize = new Vector2(12.0f, 9.0f),
                 SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
@@ -472,22 +486,31 @@ public partial class CommandLedgerHud : CanvasLayer
             _mpPipsContainer.AddChild(pip);
         }
 
+        int filledSegments = 0;
+        if (settler.IsAlive && settler.MovementPoints > 0 && settler.MaxMovementPoints > 0)
+        {
+            filledSegments = Math.Clamp(
+                (int)Math.Ceiling(settler.MovementPoints * displaySegments / (double)settler.MaxMovementPoints),
+                1,
+                displaySegments);
+        }
+
         for (int i = 0; i < _mpPipPanels.Count; i++)
         {
-            bool visible = i < settler.MaxMovementPoints;
+            bool visible = i < displaySegments;
             _mpPipPanels[i].Visible = visible;
             if (!visible)
             {
                 continue;
             }
 
-            bool filled = settler.IsAlive && i < settler.MovementPoints;
+            bool filled = i < filledSegments;
             _mpPipPanels[i].AddThemeStyleboxOverride("panel", filled ? _pipFilledStyle : _pipEmptyStyle);
         }
 
         if (settler.IsAlive)
         {
-            _mpValueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{settler.MovementPoints}/{settler.MaxMovementPoints}");
+            _mpValueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"MP: {settler.MovementPoints} / {settler.MaxMovementPoints}");
             _mpValueLabel.AddThemeColorOverride("font_color", settler.MovementPoints > 0 ? CivitasUiTheme.CyanAccent : CivitasUiTheme.TextMuted);
         }
         else
@@ -839,26 +862,25 @@ public partial class CommandLedgerHud : CanvasLayer
         var mpRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         mpRow.AddThemeConstantOverride("separation", 6);
 
-        var mpCaption = new Label
+        var mpPill = new PanelContainer
         {
-            Text = "MP",
             MouseFilter = Control.MouseFilterEnum.Ignore,
-            VerticalAlignment = VerticalAlignment.Center,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
         };
-        mpCaption.AddThemeFontSizeOverride("font_size", 14);
-        mpCaption.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
-
-        _mpPipsContainer = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        _mpPipsContainer.AddThemeConstantOverride("separation", 4);
+        mpPill.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateButtonBox(CivitasUiTheme.CyanActiveFill, CivitasUiTheme.CyanBorder, padH: 8, padV: 2, cornerRadius: 4));
 
         _mpValueLabel = new Label
         {
-            Text = "2/2",
+            Text = "MP: 24 / 24",
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _mpValueLabel.AddThemeFontSizeOverride("font_size", 14);
+        _mpValueLabel.AddThemeFontSizeOverride("font_size", 13);
         _mpValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
+        mpPill.AddChild(_mpValueLabel);
+
+        _mpPipsContainer = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _mpPipsContainer.AddThemeConstantOverride("separation", 3);
 
         var mpSpacer = new Control
         {
@@ -875,9 +897,8 @@ public partial class CommandLedgerHud : CanvasLayer
         _settlementSummaryLabel.AddThemeFontSizeOverride("font_size", 14);
         _settlementSummaryLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
-        mpRow.AddChild(mpCaption);
+        mpRow.AddChild(mpPill);
         mpRow.AddChild(_mpPipsContainer);
-        mpRow.AddChild(_mpValueLabel);
         mpRow.AddChild(mpSpacer);
         mpRow.AddChild(_settlementSummaryLabel);
 
@@ -918,10 +939,20 @@ public partial class CommandLedgerHud : CanvasLayer
         actionsRow.AddChild(_upgradeButton);
         actionsRow.AddChild(_newSeedButton);
 
+        _controlsHintLabel = new Label
+        {
+            Text = "LMB Select Unit · Hold RMB Drag Move Arrow · B Settle · U Upgrade · Space End Turn",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _controlsHintLabel.AddThemeFontSizeOverride("font_size", 12);
+        _controlsHintLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
+
         vbox.AddChild(headerRow);
         vbox.AddChild(_contextDetailLabel);
         vbox.AddChild(mpRow);
         vbox.AddChild(actionsRow);
+        vbox.AddChild(_controlsHintLabel);
         _contextCardPanel.AddChild(vbox);
 
         root.AddChild(_contextCardPanel);

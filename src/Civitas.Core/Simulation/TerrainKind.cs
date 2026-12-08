@@ -34,14 +34,13 @@ public static class TerrainKindExtensions
 
     /// <summary>
     /// Returns the land movement point cost required to enter <paramref name="terrain"/>.
-    /// Throws <see cref="InvalidOperationException"/> for impassable terrain.
+    /// Every passable land tile currently costs <c>1</c> MP per step; throws <see cref="InvalidOperationException"/>
+    /// for impassable terrain.
     /// </summary>
     public static int GetMovementCost(this TerrainKind terrain) =>
         terrain switch
         {
-            TerrainKind.Grassland => 1,
-            TerrainKind.Forest => 2,
-            TerrainKind.Hills => 2,
+            TerrainKind.Grassland or TerrainKind.Forest or TerrainKind.Hills => 1,
             TerrainKind.Ocean or TerrainKind.Coast or TerrainKind.Mountain => throw new InvalidOperationException(
                 $"Terrain '{terrain}' is impassable to standard land units."),
             _ => throw new ArgumentOutOfRangeException(nameof(terrain), terrain, "TerrainKind must be a defined enum value."),

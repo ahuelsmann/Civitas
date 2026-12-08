@@ -1,4 +1,5 @@
 using Civitas.Core.Generation;
+using Civitas.Core.Simulation;
 using Civitas.Core.World;
 using Godot;
 
@@ -22,6 +23,13 @@ public partial class Main : Node3D
     private WorldSeed _activeSeed = WorldSeed.Default;
     private bool _isGridVisible = true;
     private HexCoord? _selectedCoord;
+    private bool _isSettlerSelected;
+    private bool _isDraggingMovePath;
+    private HexCoord? _dragHoveredCoord;
+    private int _dragPreviewMovementPoints = -1;
+    private HexCoord _dragPreviewStartCoord;
+    private HexPathResult _dragPreviewPath = HexPathResult.Unreachable;
+    private double _elapsedSeconds;
     private AncientEconomySnapshot _cachedEconomy;
 
     public override void _Ready()
@@ -47,7 +55,11 @@ public partial class Main : Node3D
 
         _cameraRig = new MultiScaleCameraRig { Name = "MultiScaleCameraRig" };
         AddChild(_cameraRig);
-        _cameraRig.Initialize(_sceneBuilder.GetWorldCenter, OnScaleChanged, _sceneBuilder.GetPlanetFocusCenter);
+        _cameraRig.Initialize(
+            _sceneBuilder.GetWorldCenter,
+            OnScaleChanged,
+            _sceneBuilder.GetPlanetFocusCenter,
+            ShouldSuppressRightOrbit);
 
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
     }
@@ -59,6 +71,25 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        _elapsedSeconds += delta;
+        bool settlerSelectedAlive = _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive;
+        _sceneBuilder.UpdateSelectionVisualPulse(_elapsedSeconds, settlerSelectedAlive);
+
+        if (_isDraggingMovePath)
+        {
+            if ((Input.GetMouseButtonMask() & MouseButtonMask.Right) == 0 ||
+                _hud.IsLedgerOpen ||
+                _cameraRig.ActiveScale != MapScale.Planet ||
+                !settlerSelectedAlive)
+            {
+                CancelMovePathDrag();
+            }
+            else
+            {
+                UpdateMovePathDragPreview(GetViewport().GetMousePosition());
+            }
+        }
+
         _hud.UpdateStatus(
             _activeSeed,
             _cameraRig.ActiveScale,
@@ -68,24 +99,69 @@ public partial class Main : Node3D
             _cachedEconomy,
             _isGridVisible,
             _cameraRig.ActiveScale == MapScale.Planet && _sceneBuilder.CanUpgradeAnyCamp(_selectedCoord),
-            _selectedCoord);
+            _selectedCoord,
+            settlerSelectedAlive);
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
         if (@event is InputEventMouseButton mouseButton &&
-            mouseButton.Pressed &&
-            mouseButton.ButtonIndex == MouseButton.Left &&
             !_hud.IsLedgerOpen &&
             _cameraRig.ActiveScale == MapScale.Planet)
         {
-            HandlePlanetLeftClick(mouseButton.Position);
-            GetViewport().SetInputAsHandled();
+            if (mouseButton.Pressed && mouseButton.ButtonIndex == MouseButton.Left)
+            {
+                HandlePlanetLeftClick(mouseButton.Position);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if (mouseButton.ButtonIndex == MouseButton.Right)
+            {
+                if (mouseButton.Pressed && _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive)
+                {
+                    _isDraggingMovePath = true;
+                    UpdateMovePathDragPreview(mouseButton.Position);
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+
+                if (!mouseButton.Pressed && _isDraggingMovePath)
+                {
+                    CommitOrCancelMovePathDrag(mouseButton.Position);
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+            }
+        }
+
+        if (@event is InputEventMouseMotion mouseMotion && _isDraggingMovePath)
+        {
+            if ((mouseMotion.ButtonMask & MouseButtonMask.Right) == 0 ||
+                _hud.IsLedgerOpen ||
+                _cameraRig.ActiveScale != MapScale.Planet ||
+                !_isSettlerSelected ||
+                !_sceneBuilder.Session.Settler.IsAlive)
+            {
+                CancelMovePathDrag();
+            }
+            else
+            {
+                UpdateMovePathDragPreview(mouseMotion.Position);
+            }
+
             return;
         }
 
         if (@event is not InputEventKey keyEvent || !keyEvent.Pressed || keyEvent.Echo)
         {
+            return;
+        }
+
+        if (_isDraggingMovePath && keyEvent.Keycode == Key.Escape)
+        {
+            CancelMovePathDrag();
+            GetViewport().SetInputAsHandled();
             return;
         }
 
@@ -166,6 +242,11 @@ public partial class Main : Node3D
         }
     }
 
+    private bool ShouldSuppressRightOrbit() =>
+        _isSettlerSelected &&
+        _cameraRig.ActiveScale == MapScale.Planet &&
+        _sceneBuilder.Session.Settler.IsAlive;
+
     private void HandlePlanetLeftClick(Vector2 screenPosition)
     {
         if (!_sceneBuilder.TryPickPlanetHex(_cameraRig.Camera, screenPosition, out HexCoord clickedCoord))
@@ -173,21 +254,99 @@ public partial class Main : Node3D
             return;
         }
 
-        if (_sceneBuilder.Session.CanMoveSettlerTo(clickedCoord) &&
-            _sceneBuilder.Session.TryMoveSettler(clickedCoord))
+        CancelMovePathDrag();
+
+        if (_sceneBuilder.Session.Settler.IsAlive && clickedCoord == _sceneBuilder.Session.Settler.Position)
         {
+            _isSettlerSelected = true;
             _selectedCoord = _sceneBuilder.Session.Settler.Position;
         }
         else
         {
+            _isSettlerSelected = false;
             _selectedCoord = clickedCoord;
         }
 
         RefreshHudAndPlanet();
     }
 
+    private void UpdateMovePathDragPreview(Vector2 screenPosition, bool forceRecompute = false)
+    {
+        if (_sceneBuilder.TryPickPlanetHex(_cameraRig.Camera, screenPosition, out HexCoord hoveredCoord))
+        {
+            int currentMp = _sceneBuilder.Session.Settler.MovementPoints;
+            HexCoord currentStart = _sceneBuilder.Session.Settler.Position;
+            if (forceRecompute ||
+                _dragHoveredCoord != hoveredCoord ||
+                _dragPreviewMovementPoints != currentMp ||
+                _dragPreviewStartCoord != currentStart)
+            {
+                _dragHoveredCoord = hoveredCoord;
+                _dragPreviewMovementPoints = currentMp;
+                _dragPreviewStartCoord = currentStart;
+                _sceneBuilder.UpdatePathPreview(hoveredCoord, out _dragPreviewPath);
+            }
+        }
+        else if (_dragHoveredCoord.HasValue)
+        {
+            _dragHoveredCoord = null;
+            _dragPreviewMovementPoints = -1;
+            _dragPreviewPath = HexPathResult.Unreachable;
+            _sceneBuilder.ClearPathPreview();
+        }
+    }
+
+    private void CommitOrCancelMovePathDrag(Vector2 screenPosition)
+    {
+        UpdateMovePathDragPreview(screenPosition, forceRecompute: true);
+
+        if (_dragPreviewPath.IsReachable && _dragPreviewPath.Steps.Count > 0)
+        {
+            // Move as far along the planned path as true terrain passability allows (stopping cleanly if Fog hid an obstacle).
+            var passablePrefix = new List<HexCoord>(_dragPreviewPath.Steps.Count);
+            int remainingMp = _sceneBuilder.Session.Settler.MovementPoints;
+            foreach (HexCoord step in _dragPreviewPath.Steps)
+            {
+                TerrainKind stepTerrain = _sceneBuilder.Session.GetTerrain(step);
+                if (!stepTerrain.IsPassableByLandUnit())
+                {
+                    break;
+                }
+
+                int stepCost = stepTerrain.GetMovementCost();
+                if (remainingMp < stepCost)
+                {
+                    break;
+                }
+
+                passablePrefix.Add(step);
+                remainingMp -= stepCost;
+            }
+
+            if (passablePrefix.Count > 0 && _sceneBuilder.Session.TryMoveSettlerAlongPath(passablePrefix))
+            {
+                _selectedCoord = _sceneBuilder.Session.Settler.Position;
+                _isSettlerSelected = _sceneBuilder.Session.Settler.IsAlive;
+            }
+        }
+
+        CancelMovePathDrag();
+        RefreshHudAndPlanet();
+    }
+
+    private void CancelMovePathDrag()
+    {
+        _isDraggingMovePath = false;
+        _dragHoveredCoord = null;
+        _dragPreviewMovementPoints = -1;
+        _dragPreviewPath = HexPathResult.Unreachable;
+        _sceneBuilder.ClearPathPreview();
+    }
+
     private void RegenerateNewSeed()
     {
+        _isSettlerSelected = false;
+        CancelMovePathDrag();
         _activeSeed = new WorldSeed(WorldSeed.SplitMix64(_activeSeed.Value));
         _sceneBuilder.Regenerate(_activeSeed);
 
@@ -214,7 +373,7 @@ public partial class Main : Node3D
     {
         _selectedCoord = _sceneBuilder.Session.Settler.Position;
 
-        _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord);
+        _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord, _isSettlerSelected);
         _starSystemLayer = _sceneBuilder.BuildStarSystemLayer();
         _galaxyLayer = _sceneBuilder.BuildGalaxyLayer();
         _sceneBuilder.SetGridVisible(_isGridVisible);
@@ -232,7 +391,7 @@ public partial class Main : Node3D
     private void RefreshHudAndPlanet()
     {
         _cachedEconomy = _sceneBuilder.ComputeAncientEconomy();
-        _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord);
+        _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord, _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive);
         RefreshOpenLedger(_cameraRig.ActiveScale);
     }
 
@@ -240,6 +399,8 @@ public partial class Main : Node3D
     {
         if (_cameraRig.ActiveScale == MapScale.Planet && _sceneBuilder.Session.TrySettle())
         {
+            _isSettlerSelected = false;
+            CancelMovePathDrag();
             _selectedCoord = _sceneBuilder.Session.Settler.Position;
             RefreshHudAndPlanet();
         }
@@ -258,6 +419,11 @@ public partial class Main : Node3D
     private void EndTurnFromAction()
     {
         _sceneBuilder.AdvanceTurn();
+        if (_isDraggingMovePath)
+        {
+            UpdateMovePathDragPreview(GetViewport().GetMousePosition(), forceRecompute: true);
+        }
+
         RefreshHudAndPlanet();
     }
 
@@ -270,6 +436,8 @@ public partial class Main : Node3D
 
     private void HandleLedgerTabAction(LedgerTab tab, bool toggleIfSame)
     {
+        CancelMovePathDrag();
+
         if (toggleIfSame && _hud.IsLedgerOpen && _hud.ActiveLedgerTab == tab)
         {
             CloseLedgerAndUnlockCamera();
@@ -304,6 +472,11 @@ public partial class Main : Node3D
 
     private void OnScaleChanged(MapScale activeScale)
     {
+        if (activeScale != MapScale.Planet)
+        {
+            CancelMovePathDrag();
+        }
+
         _planetLayer.Visible = activeScale == MapScale.Planet;
         _starSystemLayer.Visible = activeScale == MapScale.StarSystem;
         _galaxyLayer.Visible = activeScale == MapScale.Galaxy;

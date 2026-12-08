@@ -26,6 +26,7 @@ public partial class MultiScaleCameraRig : Node3D
     private Camera3D _camera = null!;
     private Func<Vector3> _worldCenterResolver = static () => Vector3.Zero;
     private Func<Vector3>? _planetFocusResolver;
+    private Func<bool>? _suppressRightDragOrbitResolver;
     private Action<MapScale>? _onScaleChanged;
 
     private CameraViewMode _viewMode = CameraViewMode.Isometric25D;
@@ -53,10 +54,12 @@ public partial class MultiScaleCameraRig : Node3D
     internal void Initialize(
         Func<Vector3> worldCenterResolver,
         Action<MapScale> onScaleChanged,
-        Func<Vector3>? planetFocusResolver = null)
+        Func<Vector3>? planetFocusResolver = null,
+        Func<bool>? suppressRightDragOrbitResolver = null)
     {
         _worldCenterResolver = worldCenterResolver;
         _planetFocusResolver = planetFocusResolver;
+        _suppressRightDragOrbitResolver = suppressRightDragOrbitResolver;
         _onScaleChanged = onScaleChanged;
         _activeScale = MapScale.Planet;
         _targetPosition = _planetFocusResolver is not null ? _planetFocusResolver() : _worldCenterResolver();
@@ -171,6 +174,12 @@ public partial class MultiScaleCameraRig : Node3D
 
         if (mouseButton.ButtonIndex == MouseButton.Right)
         {
+            if (mouseButton.Pressed && (_suppressRightDragOrbitResolver?.Invoke() ?? false))
+            {
+                _isRightDragging = false;
+                return;
+            }
+
             _isRightDragging = mouseButton.Pressed;
             return;
         }

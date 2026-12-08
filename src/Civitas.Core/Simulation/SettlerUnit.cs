@@ -13,4 +13,10 @@ public readonly record struct SettlerUnit(
     HexCoord Position,
     int MovementPoints,
     int MaxMovementPoints,
-    bool IsAlive);
+    bool IsAlive)
+{
+    /// <summary>
+    /// Default starting and per-turn maximum land movement allowance for a Settler unit.
+    /// </summary>
+    public const int DefaultMaxMovementPoints = 24;
+}

@@ -36,7 +36,7 @@ public sealed class PlanetTurnSession
         TerrainKind[] terrain,
         BorderGrid borderGrid,
         HexCoord settlerStart,
-        int settlerMaxMovementPoints = 2)
+        int settlerMaxMovementPoints = SettlerUnit.DefaultMaxMovementPoints)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -238,6 +238,94 @@ public sealed class PlanetTurnSession
     }
 
     /// <summary>
+    /// Attempts to move the Settler step-by-step along <paramref name="steps"/>, validating that the Settler
+    /// is alive, the path is non-empty, every step is adjacent and passable, and the total cost fits within
+    /// <see cref="SettlerUnit.MovementPoints"/>. Reveals Fog radius 2 at every traversed step.
+    /// </summary>
+    public bool TryMoveSettlerAlongPath(IReadOnlyList<HexCoord> steps)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+
+        if (!Settler.IsAlive || steps.Count == 0)
+        {
+            return false;
+        }
+
+        var resolvedSteps = new (HexCoord Coord, int Cost)[steps.Count];
+        HexCoord previous = Settler.Position;
+        int totalCost = 0;
+
+        for (int i = 0; i < steps.Count; i++)
+        {
+            if (!Dimensions.TryResolveAxialIndex(steps[i], out int stepIndex, out HexCoord canonicalStep))
+            {
+                return false;
+            }
+
+            if (!IsAdjacent(previous, canonicalStep))
+            {
+                return false;
+            }
+
+            TerrainKind stepTerrain = _terrain[stepIndex];
+            if (!stepTerrain.IsPassableByLandUnit())
+            {
+                return false;
+            }
+
+            int stepCost = stepTerrain.GetMovementCost();
+            totalCost = checked(totalCost + stepCost);
+            if (totalCost > Settler.MovementPoints)
+            {
+                return false;
+            }
+
+            resolvedSteps[i] = (canonicalStep, stepCost);
+            previous = canonicalStep;
+        }
+
+        for (int i = 0; i < resolvedSteps.Length; i++)
+        {
+            (HexCoord stepCoord, int stepCost) = resolvedSteps[i];
+            Settler = Settler with
+            {
+                Position = stepCoord,
+                MovementPoints = Settler.MovementPoints - stepCost,
+            };
+            Fog.RevealRadius(stepCoord, SettlerVisionRadius);
+        }
+
+        RefreshActiveVision();
+        return true;
+    }
+
+    /// <summary>
+    /// Computes the shortest passable land path from the Settler's current tile to <paramref name="goal"/>
+    /// within its remaining movement points and moves along it if reachable.
+    /// </summary>
+    public bool TryMoveSettlerTo(HexCoord goal)
+    {
+        if (!Settler.IsAlive)
+        {
+            return false;
+        }
+
+        HexPathResult path = HexPathfinder.FindLandPath(
+            Dimensions,
+            _terrain,
+            Settler.Position,
+            goal,
+            Settler.MovementPoints);
+
+        if (!path.IsReachable || path.Steps.Count == 0)
+        {
+            return false;
+        }
+
+        return TryMoveSettlerAlongPath(path.Steps);
+    }
+
+    /// <summary>
     /// Consumes the living Settler on its current passable unsettled tile to establish a
     /// <see cref="SettlementStage.PioneerCamp"/> and reveal Fog radius 2.
     /// </summary>
@@ -312,18 +400,7 @@ public sealed class PlanetTurnSession
             return false;
         }
 
-        bool isAdjacent = false;
-        foreach (HexDirection dir in HexDirectionExtensions.All)
-        {
-            if (Dimensions.TryResolveNeighbor(Settler.Position, dir, out HexCoord neighbor) &&
-                neighbor == canonicalTarget)
-            {
-                isAdjacent = true;
-                break;
-            }
-        }
-
-        if (!isAdjacent)
+        if (!IsAdjacent(Settler.Position, canonicalTarget))
         {
             return false;
         }
@@ -336,6 +413,25 @@ public sealed class PlanetTurnSession
 
         moveCost = targetTerrain.GetMovementCost();
         return Settler.MovementPoints >= moveCost;
+    }
+
+    private bool IsAdjacent(HexCoord origin, HexCoord canonicalTarget)
+    {
+        if (canonicalTarget == origin)
+        {
+            return false;
+        }
+
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (Dimensions.TryResolveNeighbor(origin, dir, out HexCoord neighbor) &&
+                neighbor == canonicalTarget)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void RefreshActiveVision()

@@ -40,8 +40,8 @@ internal sealed class PlanetTurnSessionTests
             Assert.That(session.TurnNumber, Is.EqualTo(1));
             Assert.That(session.Settler.IsAlive, Is.True);
             Assert.That(session.Settler.Position, Is.EqualTo(start));
-            Assert.That(session.Settler.MovementPoints, Is.EqualTo(2));
-            Assert.That(session.Settler.MaxMovementPoints, Is.EqualTo(2));
+            Assert.That(session.Settler.MovementPoints, Is.EqualTo(24));
+            Assert.That(session.Settler.MaxMovementPoints, Is.EqualTo(SettlerUnit.DefaultMaxMovementPoints));
             Assert.That(session.GetTerrain(6, 5), Is.EqualTo(TerrainKind.Grassland));
             Assert.That(session.GetTerrain(HexCoord.FromOffset(2, 2)), Is.EqualTo(TerrainKind.Mountain));
             Assert.That(session.TerrainTiles.Length, Is.EqualTo(dimensions.TotalTiles));
@@ -76,7 +76,7 @@ internal sealed class PlanetTurnSessionTests
     [Test]
     public void SettlerMovementValidatesPassabilityTerrainCostDistanceAndRestoresMpOnEndTurn()
     {
-        var dimensions = new HexMapDimensions(width: 12, height: 10, wrapsEastWest: true);
+        var dimensions = new HexMapDimensions(width: 30, height: 10, wrapsEastWest: true);
         TerrainKind[] terrain = CreateGrasslandTerrain(dimensions);
 
         // Start at (5, 5). Neighbors:
@@ -84,8 +84,8 @@ internal sealed class PlanetTurnSessionTests
         // NorthEast (odd row 5): (6, 4) Mountain (impassable)
         // NorthWest (odd row 5): (5, 4) Ocean (impassable)
         // West: (4, 5) Coast (impassable)
-        // SouthEast (odd row 5): (6, 6) Forest (cost 2)
-        // SouthWest (odd row 5): (5, 6) Hills (cost 2)
+        // SouthEast (odd row 5): (6, 6) Forest (cost 1)
+        // SouthWest (odd row 5): (5, 6) Hills (cost 1)
         SetTerrain(dimensions, terrain, 6, 4, TerrainKind.Mountain);
         SetTerrain(dimensions, terrain, 5, 4, TerrainKind.Ocean);
         SetTerrain(dimensions, terrain, 4, 5, TerrainKind.Coast);
@@ -99,6 +99,7 @@ internal sealed class PlanetTurnSessionTests
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(session.Settler.MovementPoints, Is.EqualTo(24));
             IReadOnlyList<HexCoord> validInitial = session.GetValidMoveTargets();
             Assert.That(validInitial, Has.Count.EqualTo(3));
             Assert.That(validInitial, Contains.Item(HexCoord.FromOffset(6, 5)));
@@ -113,45 +114,127 @@ internal sealed class PlanetTurnSessionTests
             Assert.That(session.TryMoveSettler(HexCoord.FromOffset(8, 5)), Is.False);
             Assert.That(session.TryMoveSettler(HexCoord.FromOffset(5, -1)), Is.False);
 
-            // Move to East Grassland (cost 1) -> 1 MP remaining.
+            // Move to East Grassland (cost 1) -> 23 MP remaining.
             HexCoord east = HexCoord.FromOffset(6, 5);
             Assert.That(session.CanMoveSettlerTo(east), Is.True);
             Assert.That(session.TryMoveSettler(east), Is.True);
             Assert.That(session.Settler.Position, Is.EqualTo(east));
-            Assert.That(session.Settler.MovementPoints, Is.EqualTo(1));
+            Assert.That(session.Settler.MovementPoints, Is.EqualTo(23));
 
             // Old far-west tiles dimmed to Explored while new radius 2 is Visible.
             Assert.That(session.Fog.GetVisibility(3, 5), Is.EqualTo(VisibilityState.Explored));
             Assert.That(session.Fog.GetVisibility(8, 5), Is.EqualTo(VisibilityState.Visible));
 
-            // Cannot enter adjacent Forest (6, 6) or adjacent Hills (7, 6) with only 1 MP remaining.
-            Assert.That(session.CanMoveSettlerTo(HexCoord.FromOffset(6, 6)), Is.False);
-            Assert.That(session.TryMoveSettler(HexCoord.FromOffset(6, 6)), Is.False);
-            Assert.That(session.CanMoveSettlerTo(HexCoord.FromOffset(7, 6)), Is.False);
-            Assert.That(session.TryMoveSettler(HexCoord.FromOffset(7, 6)), Is.False);
+            // Move SouthEast to Forest (6, 6) (cost 1) -> 22 MP remaining.
+            Assert.That(session.CanMoveSettlerTo(HexCoord.FromOffset(6, 6)), Is.True);
+            Assert.That(session.TryMoveSettler(HexCoord.FromOffset(6, 6)), Is.True);
+            Assert.That(session.Settler.Position, Is.EqualTo(HexCoord.FromOffset(6, 6)));
+            Assert.That(session.Settler.MovementPoints, Is.EqualTo(22));
 
-            // Spend last 1 MP moving East to (7, 5).
-            Assert.That(session.TryMoveSettler(HexCoord.FromOffset(7, 5)), Is.True);
-            Assert.That(session.Settler.MovementPoints, Is.Zero);
-            Assert.That(session.GetValidMoveTargets(), Is.Empty);
-            Assert.That(session.TryMoveSettler(HexCoord.FromOffset(8, 5)), Is.False);
-
-            // EndTurn restores 2 MP and advances TurnNumber.
-            session.EndTurn();
-            Assert.That(session.TurnNumber, Is.EqualTo(2));
-            Assert.That(session.Settler.MovementPoints, Is.EqualTo(2));
-
-            // Now with 2 MP at (7, 5), move SouthWest to (7, 6) Forest (cost 2).
+            // Move East to Forest (7, 6) and Hills (8, 6) (cost 1 each) -> 20 MP remaining.
             Assert.That(session.TryMoveSettler(HexCoord.FromOffset(7, 6)), Is.True);
-            Assert.That(session.Settler.Position, Is.EqualTo(HexCoord.FromOffset(7, 6)));
-            Assert.That(session.Settler.MovementPoints, Is.Zero);
-
-            // EndTurn and move East onto adjacent (8, 6) Hills (cost 2).
-            session.EndTurn();
-            Assert.That(session.TurnNumber, Is.EqualTo(3));
             Assert.That(session.TryMoveSettler(HexCoord.FromOffset(8, 6)), Is.True);
             Assert.That(session.Settler.Position, Is.EqualTo(HexCoord.FromOffset(8, 6)));
+            Assert.That(session.Settler.MovementPoints, Is.EqualTo(20));
+
+            // Spend all remaining 20 MP stepping East along row 6.
+            for (int step = 1; step <= 20; step++)
+            {
+                Assert.That(session.TryMoveSettler(HexCoord.FromOffset(8 + step, 6)), Is.True);
+            }
+
             Assert.That(session.Settler.MovementPoints, Is.Zero);
+            Assert.That(session.GetValidMoveTargets(), Is.Empty);
+            Assert.That(session.TryMoveSettler(HexCoord.FromOffset(29, 6)), Is.False);
+
+            // EndTurn restores 24 MP and advances TurnNumber.
+            session.EndTurn();
+            Assert.That(session.TurnNumber, Is.EqualTo(2));
+            Assert.That(session.Settler.MovementPoints, Is.EqualTo(24));
+            Assert.That(session.TryMoveSettler(HexCoord.FromOffset(29, 6)), Is.True);
+            Assert.That(session.Settler.MovementPoints, Is.EqualTo(23));
+        }
+    }
+
+    [Test]
+    public void TryMoveSettlerAlongPathRevealsEveryTraversedStepAndRejectsInvalidPathsAtomically()
+    {
+        var dimensions = new HexMapDimensions(width: 22, height: 10, wrapsEastWest: true);
+        TerrainKind[] terrain = CreateGrasslandTerrain(dimensions);
+        SetTerrain(dimensions, terrain, 4, 5, TerrainKind.Forest);
+        SetTerrain(dimensions, terrain, 5, 5, TerrainKind.Hills);
+        SetTerrain(dimensions, terrain, 7, 5, TerrainKind.Mountain);
+
+        HexCoord start = HexCoord.FromOffset(2, 5);
+        var session = new PlanetTurnSession(dimensions, terrain, new BorderGrid(dimensions), start, settlerMaxMovementPoints: 6);
+
+        HexCoord[] validPath =
+        [
+            HexCoord.FromOffset(3, 5),
+            HexCoord.FromOffset(4, 5),
+            HexCoord.FromOffset(5, 5),
+            HexCoord.FromOffset(6, 5),
+        ];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.Throws<ArgumentNullException>(() => session.TryMoveSettlerAlongPath(null!));
+
+            // Reject empty, non-adjacent, out-of-bounds, impassable, and over-budget paths without mutating state.
+            Assert.That(session.TryMoveSettlerAlongPath([]), Is.False);
+            Assert.That(session.TryMoveSettlerAlongPath([HexCoord.FromOffset(4, 5)]), Is.False);
+            Assert.That(session.TryMoveSettlerAlongPath([HexCoord.FromOffset(2, -1)]), Is.False);
+            Assert.That(session.TryMoveSettlerAlongPath([HexCoord.FromOffset(3, 5), HexCoord.FromOffset(7, 5)]), Is.False);
+            Assert.That(
+                session.TryMoveSettlerAlongPath(
+                    [
+                        HexCoord.FromOffset(3, 5),
+                        HexCoord.FromOffset(4, 5),
+                        HexCoord.FromOffset(5, 5),
+                        HexCoord.FromOffset(6, 5),
+                        HexCoord.FromOffset(6, 4),
+                        HexCoord.FromOffset(7, 4),
+                        HexCoord.FromOffset(8, 4),
+                    ]),
+                Is.False);
+
+            // Impassable intermediate/final tile along an otherwise adjacent path must fail atomically without mutating Fog.
+            SetTerrain(dimensions, terrain, 7, 5, TerrainKind.Grassland);
+            SetTerrain(dimensions, terrain, 8, 5, TerrainKind.Mountain);
+            var blockedSession = new PlanetTurnSession(dimensions, terrain, new BorderGrid(dimensions), HexCoord.FromOffset(6, 5), 6);
+            Assert.That(
+                blockedSession.TryMoveSettlerAlongPath([HexCoord.FromOffset(6, 5)]),
+                Is.False);
+            Assert.That(
+                blockedSession.TryMoveSettlerAlongPath([HexCoord.FromOffset(7, 5), HexCoord.FromOffset(8, 5)]),
+                Is.False);
+            Assert.That(blockedSession.Settler.Position, Is.EqualTo(HexCoord.FromOffset(6, 5)));
+            Assert.That(blockedSession.Settler.MovementPoints, Is.EqualTo(6));
+            Assert.That(blockedSession.Fog.GetVisibility(9, 5), Is.EqualTo(VisibilityState.Unexplored));
+
+            // Execute valid 4-step path across Grassland, Forest, and Hills.
+            Assert.That(session.TryMoveSettlerAlongPath(validPath), Is.True);
+            Assert.That(session.Settler.Position, Is.EqualTo(HexCoord.FromOffset(6, 5)));
+            Assert.That(session.Settler.MovementPoints, Is.EqualTo(2));
+
+            // Intermediate corridor tiles (e.g. (3, 3) revealed when passing (3, 5) and (4, 3) when passing (4, 5))
+            // are Explored, not Unexplored, while final radius 2 is Visible.
+            Assert.That(session.Fog.GetVisibility(3, 3), Is.EqualTo(VisibilityState.Explored));
+            Assert.That(session.Fog.GetVisibility(4, 3), Is.EqualTo(VisibilityState.Explored));
+            Assert.That(session.Fog.GetVisibility(8, 5), Is.EqualTo(VisibilityState.Visible));
+
+            // TryMoveSettlerTo rejects same tile, unreachable tile, or > remaining MP, and succeeds within budget.
+            Assert.That(session.TryMoveSettlerTo(HexCoord.FromOffset(6, 5)), Is.False);
+            Assert.That(session.TryMoveSettlerTo(HexCoord.FromOffset(7, 5)), Is.False);
+            Assert.That(session.TryMoveSettlerTo(HexCoord.FromOffset(10, 5)), Is.False);
+            Assert.That(session.TryMoveSettlerTo(HexCoord.FromOffset(6, 3)), Is.True);
+            Assert.That(session.Settler.Position, Is.EqualTo(HexCoord.FromOffset(6, 3)));
+            Assert.That(session.Settler.MovementPoints, Is.Zero);
+
+            // Settled Settler cannot move along path or via TryMoveSettlerTo.
+            Assert.That(session.TrySettle(), Is.True);
+            Assert.That(session.TryMoveSettlerAlongPath([HexCoord.FromOffset(7, 3)]), Is.False);
+            Assert.That(session.TryMoveSettlerTo(HexCoord.FromOffset(7, 3)), Is.False);
         }
     }
 

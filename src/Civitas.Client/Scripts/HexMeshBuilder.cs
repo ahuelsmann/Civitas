@@ -309,6 +309,53 @@ internal static class HexMeshBuilder
         }
     }
 
+    public static void AddPathArrowhead(
+        SurfaceTool surface,
+        Vector3 baseCenter,
+        Vector3 tip,
+        float halfWidth,
+        float thickness,
+        Color topColor,
+        Color sideColor)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+
+        Vector3 delta = tip - baseCenter;
+        delta.Y = 0.0f;
+        if (delta.LengthSquared() < 0.00001f)
+        {
+            return;
+        }
+
+        Vector3 forward = delta.Normalized();
+        Vector3 right = new(-forward.Z, 0.0f, forward.X);
+
+        Vector3 bL = baseCenter + (right * halfWidth);
+        Vector3 bR = baseCenter - (right * halfWidth);
+
+        float yBotBase = baseCenter.Y;
+        float yTopBase = baseCenter.Y + thickness;
+        float yBotTip = tip.Y;
+        float yTopTip = tip.Y + thickness;
+
+        var bLTop = new Vector3(bL.X, yTopBase, bL.Z);
+        var bRTop = new Vector3(bR.X, yTopBase, bR.Z);
+        var tipTop = new Vector3(tip.X, yTopTip, tip.Z);
+
+        var bLBot = new Vector3(bL.X, yBotBase, bL.Z);
+        var bRBot = new Vector3(bR.X, yBotBase, bR.Z);
+        var tipBot = new Vector3(tip.X, yBotTip, tip.Z);
+
+        // Top face (clockwise from +Y)
+        AddFlatTriangle(surface, bRTop, tipTop, bLTop, topColor);
+        if (thickness > 0.005f)
+        {
+            AddFlatQuad(surface, bRTop, bLTop, bLBot, bRBot, sideColor);
+            AddFlatQuad(surface, tipTop, bRTop, bRBot, tipBot, sideColor);
+            AddFlatQuad(surface, bLTop, tipTop, tipBot, bLBot, sideColor);
+        }
+    }
+
     public static void AddHexCap(
         SurfaceTool surface,
         Vector3 center,
