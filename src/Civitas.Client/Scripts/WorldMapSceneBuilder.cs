@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 using Godot;
@@ -28,23 +29,38 @@ internal sealed class WorldMapSceneBuilder
     public HexMapDimensions StarSystemDimensions { get; } = new(15, 11, wrapsEastWest: false);
     public HexMapDimensions GalaxyDimensions { get; } = new(15, 11, wrapsEastWest: false);
 
-    public BorderGrid PlanetBorderGrid { get; }
-    public PlanetTurnSession Session { get; }
+    public WorldSeed ActiveSeed { get; private set; }
+    public PlanetMap PlanetMap { get; private set; } = null!;
+    public StarSystemMap StarSystemMap { get; private set; } = null!;
+    public GalaxyMap GalaxyMap { get; private set; } = null!;
+    public BorderGrid PlanetBorderGrid { get; private set; } = null!;
+    public PlanetTurnSession Session { get; private set; } = null!;
 
-    public HexCoord SettlerStartCoord { get; } = HexCoord.FromOffset(9, 6);
-    public HexCoord CrossingCoord { get; } = HexCoord.FromOffset(11, 7);
-    public HexCoord SunCoord { get; } = HexCoord.FromOffset(7, 5);
-    public HexCoord EarthCoord { get; } = HexCoord.FromOffset(10, 5);
-    public HexCoord MoonCoord { get; } = HexCoord.FromOffset(11, 4);
-    public HexCoord HomeSystemCoord { get; } = HexCoord.FromOffset(7, 5);
+    public HexCoord SettlerStartCoord => PlanetMap.StartingSettlerCoord;
+    public HexCoord? CrossingCoord => PlanetMap.SampleCrossingCoord;
+    public HexCoord SunCoord => StarSystemMap.SunCoord;
+    public HexCoord EarthCoord => StarSystemMap.EarthCoord;
+    public HexCoord MoonCoord => StarSystemMap.MoonCoord;
+    public HexCoord HomeSystemCoord => GalaxyMap.HomeSystemCoord;
 
-    public WorldMapSceneBuilder()
+    public WorldMapSceneBuilder(WorldSeed? initialSeed = null)
     {
-        PlanetBorderGrid = new BorderGrid(PlanetDimensions);
-        PopulateSampleBorders();
+        Regenerate(initialSeed ?? WorldSeed.Default);
+    }
 
-        TerrainKind[] terrain = BuildPlanetTerrain();
-        Session = new PlanetTurnSession(PlanetDimensions, terrain, PlanetBorderGrid, SettlerStartCoord);
+    public void Regenerate(WorldSeed seed)
+    {
+        ActiveSeed = seed;
+        StarSystemMap = StarSystemGenerator.Generate(StarSystemDimensions, seed);
+        PlanetDescriptor earthDescriptor = StarSystemMap.Planets[0];
+        PlanetMap = earthDescriptor.GenerateMap(PlanetDimensions, includeSampleBorder: true);
+        GalaxyMap = GalaxyGenerator.Generate(GalaxyDimensions, seed);
+        PlanetBorderGrid = PlanetMap.Borders;
+        Session = new PlanetTurnSession(
+            PlanetDimensions,
+            PlanetMap.ToTerrainArray(),
+            PlanetBorderGrid,
+            PlanetMap.StartingSettlerCoord);
     }
 
     public Node3D BuildPlanetLayer(HexCoord? selectedCoord = null)
@@ -141,7 +157,7 @@ internal sealed class WorldMapSceneBuilder
             }
         }
 
-        // Road corridor leading through the BorderCrossing / Jump Gate tile at (11, 7)
+        // Road corridor leading through the generated BorderCrossing / Jump Gate tile
         AddRoadCorridor(terrainSurface);
 
         layer.AddChild(CreateMeshNode("PlanetTerrain", terrainSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.80f)));
@@ -307,28 +323,38 @@ internal sealed class WorldMapSceneBuilder
                 Vector3 center = HexGridLayout.GetHexCenter(coord, SpaceHexRadius);
                 HexMeshBuilder.AddHexOutline(lineSurface, center, SpaceHexRadius * 0.995f, 0.0f, new Color(0.36f, 0.34f, 0.62f, 0.32f));
 
-                bool isVisibleBody = coord == SunCoord || coord == EarthCoord || coord == MoonCoord;
-                if (!isVisibleBody)
+                if (StarSystemMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
                 {
-                    int seed = (col * 31) ^ (row * 73);
+                    int seed = (col * 31) ^ (row * 73) ^ unchecked((int)ActiveSeed.Value);
                     HexMeshBuilder.AddCosmicNebulaFogTile(fogSurface, center, SpaceHexRadius, 0.14f, seed, nebulaBase, nebulaPuff);
+                    continue;
+                }
+
+                switch (StarSystemMap.GetObject(col, row))
+                {
+                    case SpaceObjectKind.Sun:
+                        {
+                            Vector3 sunPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.48f);
+                            layer.AddChild(CreateCelestialBody("Sun", sunPos, 0.68f, new Color(1.0f, 0.82f, 0.26f), emissiveStrength: 2.10f));
+                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(sunPos.X, 0.05f, sunPos.Z), 0.76f, 0.92f, 0.05f, 24, new Color(1.0f, 0.76f, 0.25f));
+                            break;
+                        }
+                    case SpaceObjectKind.Earth:
+                        {
+                            Vector3 earthPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.34f);
+                            layer.AddChild(CreateCelestialBody("Earth", earthPos, 0.38f, new Color(0.18f, 0.64f, 0.94f), emissiveStrength: 0.38f));
+                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(earthPos.X, 0.05f, earthPos.Z), 0.52f, 0.62f, 0.05f, 24, new Color(0.18f, 0.88f, 0.98f));
+                            break;
+                        }
+                    case SpaceObjectKind.Moon:
+                        {
+                            Vector3 moonPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.24f);
+                            layer.AddChild(CreateCelestialBody("Moon", moonPos, 0.19f, new Color(0.82f, 0.85f, 0.90f), emissiveStrength: 0.15f));
+                            break;
+                        }
                 }
             }
         }
-
-        // Sun at (7, 5) with strong ACES bloom
-        Vector3 sunPos = HexGridLayout.GetHexCenter(SunCoord, SpaceHexRadius, 0.48f);
-        layer.AddChild(CreateCelestialBody("Sun", sunPos, 0.68f, new Color(1.0f, 0.82f, 0.26f), emissiveStrength: 2.10f));
-        HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(sunPos.X, 0.05f, sunPos.Z), 0.76f, 0.92f, 0.05f, 24, new Color(1.0f, 0.76f, 0.25f));
-
-        // Earth at (10, 5)
-        Vector3 earthPos = HexGridLayout.GetHexCenter(EarthCoord, SpaceHexRadius, 0.34f);
-        layer.AddChild(CreateCelestialBody("Earth", earthPos, 0.38f, new Color(0.18f, 0.64f, 0.94f), emissiveStrength: 0.38f));
-        HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(earthPos.X, 0.05f, earthPos.Z), 0.52f, 0.62f, 0.05f, 24, new Color(0.18f, 0.88f, 0.98f));
-
-        // Moon at (11, 4)
-        Vector3 moonPos = HexGridLayout.GetHexCenter(MoonCoord, SpaceHexRadius, 0.24f);
-        layer.AddChild(CreateCelestialBody("Moon", moonPos, 0.19f, new Color(0.82f, 0.85f, 0.90f), emissiveStrength: 0.15f));
 
         _starSystemGridLines = CreateMeshNode(
             "StarSystemGrid",
@@ -366,19 +392,22 @@ internal sealed class WorldMapSceneBuilder
                 Vector3 center = HexGridLayout.GetHexCenter(coord, SpaceHexRadius);
                 HexMeshBuilder.AddHexOutline(lineSurface, center, SpaceHexRadius * 0.995f, 0.0f, new Color(0.36f, 0.28f, 0.60f, 0.34f));
 
-                if (coord != HomeSystemCoord)
+                if (GalaxyMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
                 {
-                    int seed = (col * 47) ^ (row * 97);
+                    int seed = (col * 47) ^ (row * 97) ^ unchecked((int)(ActiveSeed.Value >> 16));
                     HexMeshBuilder.AddCosmicNebulaFogTile(fogSurface, center, SpaceHexRadius, 0.14f, seed, deepNebulaBase, deepNebulaPuff);
+                    continue;
+                }
+
+                if (GalaxyMap.GetObject(col, row) == SpaceObjectKind.StarSystem)
+                {
+                    Vector3 homePos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.38f);
+                    layer.AddChild(CreateCelestialBody("HomeStarSystem", homePos, 0.42f, new Color(1.0f, 0.88f, 0.44f), emissiveStrength: 2.0f));
+                    HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(homePos.X, 0.05f, homePos.Z), 0.56f, 0.68f, 0.05f, 24, new Color(0.20f, 0.90f, 1.00f));
+                    HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(homePos.X, 0.04f, homePos.Z), 0.82f, 0.90f, 0.04f, 24, new Color(0.98f, 0.74f, 0.24f));
                 }
             }
         }
-
-        // Home Star System glowing at center
-        Vector3 homePos = HexGridLayout.GetHexCenter(HomeSystemCoord, SpaceHexRadius, 0.38f);
-        layer.AddChild(CreateCelestialBody("HomeStarSystem", homePos, 0.42f, new Color(1.0f, 0.88f, 0.44f), emissiveStrength: 2.0f));
-        HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(homePos.X, 0.05f, homePos.Z), 0.56f, 0.68f, 0.05f, 24, new Color(0.20f, 0.90f, 1.00f));
-        HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(homePos.X, 0.04f, homePos.Z), 0.82f, 0.90f, 0.04f, 24, new Color(0.98f, 0.74f, 0.24f));
 
         _galaxyGridLines = CreateMeshNode(
             "GalaxyGrid",
@@ -557,9 +586,9 @@ internal sealed class WorldMapSceneBuilder
 
         string scaleInfo = activeScale switch
         {
-            MapScale.Planet => string.Create(CultureInfo.InvariantCulture, $"Earth ({PlanetDimensions.Width}x{PlanetDimensions.Height}, E-W Wrap) | Turn {Session.TurnNumber}"),
-            MapScale.StarSystem => string.Create(CultureInfo.InvariantCulture, $"Sol System ({StarSystemDimensions.Width}x{StarSystemDimensions.Height}, 3 Visible / Cosmic Nebula)"),
-            MapScale.Galaxy => string.Create(CultureInfo.InvariantCulture, $"Home Sector ({GalaxyDimensions.Width}x{GalaxyDimensions.Height}, Home Star / Deep Nebula)"),
+            MapScale.Planet => string.Create(CultureInfo.InvariantCulture, $"Earth ({PlanetDimensions.Width}x{PlanetDimensions.Height}, E-W Wrap) | Seed {ActiveSeed} | Turn {Session.TurnNumber}"),
+            MapScale.StarSystem => string.Create(CultureInfo.InvariantCulture, $"Sol System ({StarSystemDimensions.Width}x{StarSystemDimensions.Height}, {StarSystemMap.Fog.CountStates(VisibilityState.Visible)} Visible / Cosmic Nebula)"),
+            MapScale.Galaxy => string.Create(CultureInfo.InvariantCulture, $"Home Sector ({GalaxyDimensions.Width}x{GalaxyDimensions.Height}, {GalaxyMap.Fog.CountStates(VisibilityState.Visible)} Visible / Deep Nebula)"),
             _ => activeScale.ToString(),
         };
         entries.Add(new LedgerEntry("Map Scale", activeScale.ToString(), "Active Theater", scaleInfo));
@@ -685,42 +714,6 @@ internal sealed class WorldMapSceneBuilder
         return HexGridLayout.GetHexCenter(coord, PlanetHexRadius, height);
     }
 
-    private void PopulateSampleBorders()
-    {
-        PlanetBorderGrid.Clear();
-
-        ReadOnlySpan<(int Col, int Row, TileBorderState State)> borderTiles =
-        [
-            (11, 3, TileBorderState.ForStructure(BorderTileKind.Fence)),
-            (11, 4, TileBorderState.ForStructure(BorderTileKind.Fence)),
-            (11, 5, TileBorderState.ForStructure(BorderTileKind.Wall)),
-            (11, 6, TileBorderState.ForStructure(BorderTileKind.FortifiedLine)),
-            (11, 7, TileBorderState.ForCrossing(BorderCrossingRegime.Customs)),
-            (11, 8, TileBorderState.ForStructure(BorderTileKind.FortifiedLine)),
-            (11, 9, TileBorderState.ForStructure(BorderTileKind.Wall)),
-            (11, 10, TileBorderState.ForStructure(BorderTileKind.Fence)),
-        ];
-
-        foreach ((int col, int row, TileBorderState state) in borderTiles)
-        {
-            PlanetBorderGrid.SetTile(col, row, state);
-        }
-    }
-
-    private TerrainKind[] BuildPlanetTerrain()
-    {
-        var terrain = new TerrainKind[PlanetDimensions.TotalTiles];
-        for (int row = 0; row < PlanetDimensions.Height; row++)
-        {
-            for (int col = 0; col < PlanetDimensions.Width; col++)
-            {
-                terrain[(row * PlanetDimensions.Width) + col] = ClassifyPlanetTerrain(col, row);
-            }
-        }
-
-        return terrain;
-    }
-
     private void AddCoastShorelineRims(SurfaceTool surface, HexCoord coord, Vector3 center, float coastHeight)
     {
         var rimColor = new Color(0.76f, 0.97f, 0.99f);
@@ -844,25 +837,47 @@ internal sealed class WorldMapSceneBuilder
 
     private void AddRoadCorridor(SurfaceTool surface)
     {
-        ReadOnlySpan<(int Col, int Row)> roadTiles =
-        [
-            (7, 7),
-            (8, 7),
-            (9, 7),
-            (10, 7),
-            (11, 7),
-            (12, 7),
-            (13, 7),
-            (14, 7),
-        ];
+        if (!CrossingCoord.HasValue)
+        {
+            return;
+        }
+
+        HexCoord crossing = CrossingCoord.Value;
+        var roadTiles = new List<HexCoord>();
+
+        HexCoord current = crossing;
+        for (int step = 0; step < 2; step++)
+        {
+            if (!TryStepAcrossCorridor(current, HexDirection.West, HexDirection.SouthWest, out HexCoord westStep))
+            {
+                break;
+            }
+
+            roadTiles.Insert(0, westStep);
+            current = westStep;
+        }
+
+        roadTiles.Add(crossing);
+
+        current = crossing;
+        for (int step = 0; step < 2; step++)
+        {
+            if (!TryStepAcrossCorridor(current, HexDirection.East, HexDirection.SouthEast, out HexCoord eastStep))
+            {
+                break;
+            }
+
+            roadTiles.Add(eastStep);
+            current = eastStep;
+        }
 
         var roadTop = new Color(0.86f, 0.76f, 0.56f);
         var roadSide = new Color(0.64f, 0.54f, 0.37f);
 
-        for (int i = 0; i < roadTiles.Length - 1; i++)
+        for (int i = 0; i < roadTiles.Count - 1; i++)
         {
-            (int c0, int r0) = roadTiles[i];
-            (int c1, int r1) = roadTiles[i + 1];
+            (int c0, int r0) = roadTiles[i].ToOffset();
+            (int c1, int r1) = roadTiles[i + 1].ToOffset();
 
             float h0 = GetTerrainStyle(Session.GetTerrain(c0, r0)).Height + 0.016f;
             float h1 = GetTerrainStyle(Session.GetTerrain(c1, r1)).Height + 0.016f;
@@ -874,48 +889,29 @@ internal sealed class WorldMapSceneBuilder
         }
     }
 
-    private TerrainKind ClassifyPlanetTerrain(int col, int row)
+    private bool TryStepAcrossCorridor(
+        HexCoord origin,
+        HexDirection primary,
+        HexDirection fallback,
+        out HexCoord next)
     {
-        if (row <= 1 || row >= PlanetDimensions.Height - 2 || col <= 2 || col >= PlanetDimensions.Width - 3)
+        (int origCol, _) = origin.ToOffset();
+        foreach (HexDirection dir in new[] { primary, fallback })
         {
-            return TerrainKind.Ocean;
+            if (PlanetDimensions.TryResolveNeighbor(origin, dir, out HexCoord candidate))
+            {
+                (int nCol, int nRow) = candidate.ToOffset();
+                if (Math.Abs(nCol - origCol) <= 2 &&
+                    Session.GetTerrain(nCol, nRow).IsPassableByLandUnit())
+                {
+                    next = candidate;
+                    return true;
+                }
+            }
         }
 
-        if (row == 2 || row == PlanetDimensions.Height - 3 || col == 3 || col == PlanetDimensions.Width - 4)
-        {
-            return TerrainKind.Coast;
-        }
-
-        // Keep Settler start, Jump Gate, and Road corridor cleanly passable Grassland
-        if ((col, row) == SettlerStartCoord.ToOffset() || (col, row) == CrossingCoord.ToOffset() || (row == 7 && col is >= 7 and <= 14))
-        {
-            return TerrainKind.Grassland;
-        }
-
-        // Guarantee an inviting mix of Hills, Forest, Grassland, and Mountain around Settler start (9, 6)
-        if ((col, row) == (10, 6))
-        {
-            return TerrainKind.Hills;
-        }
-
-        if ((col, row) == (8, 6))
-        {
-            return TerrainKind.Forest;
-        }
-
-        if (col == 11 && row is >= 3 and <= 10)
-        {
-            return row is 4 or 9 ? TerrainKind.Forest : TerrainKind.Grassland;
-        }
-
-        int hash = ((col * 37) ^ (row * 53)) & 0x7;
-        return hash switch
-        {
-            0 => TerrainKind.Mountain,
-            1 or 2 => TerrainKind.Hills,
-            3 or 4 => TerrainKind.Forest,
-            _ => TerrainKind.Grassland,
-        };
+        next = default;
+        return false;
     }
 
     private static (float Height, float Bevel, Color Top, Color BevelColor, Color Skirt) GetTerrainStyle(TerrainKind kind) =>

@@ -1,0 +1,113 @@
+using Civitas.Core.Simulation;
+using Civitas.Core.World;
+
+namespace Civitas.Core.Generation;
+
+/// <summary>
+/// Procedural Star System hex map with Turn-1 Fog of War revealing only Sun, Earth, and Moon,
+/// plus lazy <see cref="PlanetDescriptor"/> entries for on-demand planetary generation.
+/// </summary>
+[CLSCompliant(false)]
+public sealed class StarSystemMap
+{
+    private readonly SpaceObjectKind[] _objects;
+    private readonly PlanetDescriptor[] _planets;
+
+    internal StarSystemMap(
+        HexMapDimensions dimensions,
+        WorldSeed seed,
+        SpaceObjectKind[] objects,
+        FogGrid fog,
+        HexCoord sunCoord,
+        HexCoord earthCoord,
+        HexCoord moonCoord,
+        PlanetDescriptor[] planets)
+    {
+        Dimensions = dimensions;
+        Seed = seed;
+        _objects = objects;
+        Fog = fog;
+        SunCoord = sunCoord;
+        EarthCoord = earthCoord;
+        MoonCoord = moonCoord;
+        _planets = planets;
+    }
+
+    /// <summary>
+    /// Gets the map dimensions for this star system.
+    /// </summary>
+    public HexMapDimensions Dimensions { get; }
+
+    /// <summary>
+    /// Gets the deterministic <see cref="WorldSeed"/> that generated this star system.
+    /// </summary>
+    public WorldSeed Seed { get; }
+
+    /// <summary>
+    /// Gets a read-only span over all <see cref="SpaceObjectKind"/> tiles in row-major odd-r offset order.
+    /// </summary>
+    public ReadOnlySpan<SpaceObjectKind> Objects => _objects;
+
+    /// <summary>
+    /// Gets the Turn-1 fog-of-war visibility grid (only Sun, Earth, and Moon visible initially).
+    /// </summary>
+    public FogGrid Fog { get; }
+
+    /// <summary>
+    /// Gets the hex coordinate of the central star (<see cref="SpaceObjectKind.Sun"/>).
+    /// </summary>
+    public HexCoord SunCoord { get; }
+
+    /// <summary>
+    /// Gets the hex coordinate of the home planet (<see cref="SpaceObjectKind.Earth"/>).
+    /// </summary>
+    public HexCoord EarthCoord { get; }
+
+    /// <summary>
+    /// Gets the hex coordinate of Earth's orbiting moon (<see cref="SpaceObjectKind.Moon"/>).
+    /// </summary>
+    public HexCoord MoonCoord { get; }
+
+    /// <summary>
+    /// Gets all planet descriptors (Earth and outer unexplored planets) for lazy map generation.
+    /// </summary>
+    public IReadOnlyList<PlanetDescriptor> Planets => _planets;
+
+    /// <summary>
+    /// Gets the <see cref="SpaceObjectKind"/> at canonical offset coordinates <c>(col, row)</c>.
+    /// </summary>
+    public SpaceObjectKind GetObject(int col, int row) =>
+        _objects[Dimensions.ResolveOffsetIndex(col, row)];
+
+    /// <summary>
+    /// Gets the <see cref="SpaceObjectKind"/> at axial coordinate <paramref name="coord"/>.
+    /// </summary>
+    public SpaceObjectKind GetObject(HexCoord coord) =>
+        _objects[Dimensions.ResolveAxialIndex(coord, out _)];
+
+    /// <summary>
+    /// Returns a fresh defensive copy of the row-major <see cref="SpaceObjectKind"/> buffer.
+    /// </summary>
+    public SpaceObjectKind[] ToObjectArray() => [.. _objects];
+
+    /// <summary>
+    /// Finds the <see cref="PlanetDescriptor"/> at <paramref name="systemCoord"/>, if any.
+    /// </summary>
+    public PlanetDescriptor? FindPlanetAt(HexCoord systemCoord)
+    {
+        if (!Dimensions.TryResolveAxialIndex(systemCoord, out _, out HexCoord canonical))
+        {
+            return null;
+        }
+
+        foreach (PlanetDescriptor planet in _planets)
+        {
+            if (planet.SystemCoord == canonical)
+            {
+                return planet;
+            }
+        }
+
+        return null;
+    }
+}

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 using Godot;
@@ -30,6 +31,7 @@ public partial class CommandLedgerHud : CanvasLayer
     }
 
     internal void UpdateStatus(
+        WorldSeed activeSeed,
         MapScale scale,
         CameraViewMode viewMode,
         float yawDegrees,
@@ -86,7 +88,7 @@ public partial class CommandLedgerHud : CanvasLayer
         int yawRounded = Mathf.RoundToInt(yawDegrees) % 360;
         _statusLabel.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"CIVITAS  |  Turn {session.TurnNumber}  |  {settlerStatus}  |  Camps: {camps}  Cities: {cities}  |  Grid: {gridState}  |  {scaleLabel} ({cameraLabel}, {yawRounded}°, {orthoSize:0.0}x){selectedInfo}");
+            $"CIVITAS  |  Seed {activeSeed}  |  Turn {session.TurnNumber}  |  {settlerStatus}  |  Camps: {camps}  Cities: {cities}  |  Grid: {gridState}  |  {scaleLabel} ({cameraLabel}, {yawRounded}°, {orthoSize:0.0}x){selectedInfo}");
     }
 
     internal void ToggleLedger(IReadOnlyList<LedgerEntry> entries, MapScale activeScale)
@@ -253,14 +255,14 @@ public partial class CommandLedgerHud : CanvasLayer
 
         _statusLabel = new Label
         {
-            Text = "CIVITAS  |  Turn 1  |  Settler 2/2 MP  |  Camps: 0  Cities: 0  |  Grid: ON",
+            Text = "CIVITAS  |  Seed --  |  Turn 1  |  Settler 2/2 MP  |  Camps: 0  Cities: 0  |  Grid: ON",
         };
         _statusLabel.AddThemeFontSizeOverride("font_size", 15);
         _statusLabel.AddThemeColorOverride("font_color", new Color(0.94f, 0.96f, 0.98f));
 
         _hintsLabel = new Label
         {
-            Text = "LMB: Move/Select  |  B: Settle  |  U: Upgrade City  |  Space: End Turn  |  G: Grid  |  WASD/MMB: Pan  |  Q/E/RMB: Rotate  |  Tab: 3D↔2D  |  1/2/3: Scale  |  F1: Ledger  |  R: Reset",
+            Text = "LMB: Move/Select  |  B: Settle  |  U: Upgrade City  |  Space: End Turn  |  N: New Seed  |  G: Grid  |  WASD/MMB: Pan  |  Q/E/RMB: Rotate  |  Tab: 3D↔2D  |  1/2/3: Scale  |  F1: Ledger  |  R: Reset",
         };
         _hintsLabel.AddThemeFontSizeOverride("font_size", 12);
         _hintsLabel.AddThemeColorOverride("font_color", new Color(0.70f, 0.82f, 0.92f));

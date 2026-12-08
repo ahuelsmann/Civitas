@@ -1,3 +1,4 @@
+using Civitas.Core.Generation;
 using Civitas.Core.World;
 using Godot;
 
@@ -18,6 +19,7 @@ public partial class Main : Node3D
     private Node3D _starSystemLayer = null!;
     private Node3D _galaxyLayer = null!;
 
+    private WorldSeed _activeSeed = WorldSeed.Default;
     private bool _isGridVisible = true;
     private HexCoord? _selectedCoord;
 
@@ -25,22 +27,8 @@ public partial class Main : Node3D
     {
         SetupLightingAndEnvironment();
 
-        _sceneBuilder = new WorldMapSceneBuilder();
-        _selectedCoord = _sceneBuilder.Session.Settler.Position;
-
-        _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord);
-        _starSystemLayer = _sceneBuilder.BuildStarSystemLayer();
-        _galaxyLayer = _sceneBuilder.BuildGalaxyLayer();
-        _sceneBuilder.SetGridVisible(_isGridVisible);
-
-        _starSystemLayer.Position = _sceneBuilder.GetLayerOffset(MapScale.StarSystem);
-        _starSystemLayer.Scale = Vector3.One * WorldMapSceneBuilder.GetLayerScaleFactor(MapScale.StarSystem);
-        _galaxyLayer.Position = _sceneBuilder.GetLayerOffset(MapScale.Galaxy);
-        _galaxyLayer.Scale = Vector3.One * WorldMapSceneBuilder.GetLayerScaleFactor(MapScale.Galaxy);
-
-        AddChild(_planetLayer);
-        AddChild(_starSystemLayer);
-        AddChild(_galaxyLayer);
+        _sceneBuilder = new WorldMapSceneBuilder(_activeSeed);
+        BuildAndAttachWorldLayers();
 
         _hud = new CommandLedgerHud { Name = "CommandLedgerHud" };
         AddChild(_hud);
@@ -49,12 +37,13 @@ public partial class Main : Node3D
         AddChild(_cameraRig);
         _cameraRig.Initialize(_sceneBuilder.GetWorldCenter, OnScaleChanged);
 
-        GD.Print("Civitas Godot 4.7.2 client initialized.");
+        GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
     }
 
     public override void _Process(double delta)
     {
         _hud.UpdateStatus(
+            _activeSeed,
             _cameraRig.ActiveScale,
             _cameraRig.ViewMode,
             _cameraRig.YawDegrees,
@@ -153,6 +142,11 @@ public partial class Main : Node3D
                 GetViewport().SetInputAsHandled();
                 break;
 
+            case Key.N:
+                RegenerateNewSeed();
+                GetViewport().SetInputAsHandled();
+                break;
+
             case Key.Key1:
                 _cameraRig.JumpToScale(MapScale.Planet);
                 GetViewport().SetInputAsHandled();
@@ -198,6 +192,50 @@ public partial class Main : Node3D
         }
 
         RefreshHudAndPlanet();
+    }
+
+    private void RegenerateNewSeed()
+    {
+        _activeSeed = new WorldSeed(WorldSeed.SplitMix64(_activeSeed.Value));
+        _sceneBuilder.Regenerate(_activeSeed);
+
+        RemoveChild(_planetLayer);
+        _planetLayer.QueueFree();
+        RemoveChild(_starSystemLayer);
+        _starSystemLayer.QueueFree();
+        RemoveChild(_galaxyLayer);
+        _galaxyLayer.QueueFree();
+
+        BuildAndAttachWorldLayers();
+
+        MapScale activeScale = _cameraRig.ActiveScale;
+        _planetLayer.Visible = activeScale == MapScale.Planet;
+        _starSystemLayer.Visible = activeScale == MapScale.StarSystem;
+        _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
+        _cameraRig.JumpToScale(activeScale);
+
+        _hud.RefreshLedgerIfOpen(
+            _sceneBuilder.BuildLedgerEntries(activeScale, _isGridVisible, _selectedCoord),
+            activeScale);
+    }
+
+    private void BuildAndAttachWorldLayers()
+    {
+        _selectedCoord = _sceneBuilder.Session.Settler.Position;
+
+        _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord);
+        _starSystemLayer = _sceneBuilder.BuildStarSystemLayer();
+        _galaxyLayer = _sceneBuilder.BuildGalaxyLayer();
+        _sceneBuilder.SetGridVisible(_isGridVisible);
+
+        _starSystemLayer.Position = _sceneBuilder.GetLayerOffset(MapScale.StarSystem);
+        _starSystemLayer.Scale = Vector3.One * WorldMapSceneBuilder.GetLayerScaleFactor(MapScale.StarSystem);
+        _galaxyLayer.Position = _sceneBuilder.GetLayerOffset(MapScale.Galaxy);
+        _galaxyLayer.Scale = Vector3.One * WorldMapSceneBuilder.GetLayerScaleFactor(MapScale.Galaxy);
+
+        AddChild(_planetLayer);
+        AddChild(_starSystemLayer);
+        AddChild(_galaxyLayer);
     }
 
     private void RefreshHudAndPlanet()
