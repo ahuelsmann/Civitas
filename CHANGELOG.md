@@ -7,6 +7,11 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **Velvety World-Space FBM Cosmic Nebula `GDShader` Replacing Space Bubble Spheres (`StarSystem` & `Galaxy`):**
+  - Removed the repeating bright neon-purple per-hex sphere/dome fog tiles (`AddSeamlessCosmicNebulaTile` & `AddCosmicNebulaFogTile`) in `HexMeshBuilder.cs` and replaced them with `SpaceNebulaShaderFactory.cs` (world-space 5-octave domain-warped FBM cosmic nebula `GDShader` with subtle drift, deep midnight `#04030D`/`#110824`/`#1F0E3D` dust, smoky `#3B1A6E`–`#5B2A9E` ridge/rim wisps, faint distant pinprick stars in thin troughs, and continuous vertex-alpha boundary feathering via `HexMeshBuilder.AddSpaceNebulaFogSurface`).
+  - Elevated the `StarSystem` & `Galaxy` starfield with `SpaceNebulaShaderFactory.CreateStarfieldMaterial()`, `#02040C` deep pitch-black space backdrop (`CivitasVisualSkin.cs`), softer `SpaceObjectKind.Nebula` deposit rings, Turn-1 camera framing centering `Sun`, `Earth`, and `Moon` together (`WorldMapSceneBuilder.GetStarSystemFocusCenter`, `MultiScaleCameraRig`), and clean `Fog: ON/OFF [O]` toggling.
+
 ### Added
 - **Live Fog-of-War Display Toggle (`Fog: ON [O]` / `Fog: OFF [O]`, `#26`):** Added a glowing Cyan keycap toggle button (`Fog: ON [O]` / `Fog: OFF [O]`) beside `Grid [G]` and `32° 3D [Tab]` in `CommandLedgerHud` (`Key.O` in `Main.cs`) that visually reveals or restores Fog-of-War across `Planet`, `StarSystem`, and `Galaxy` in both 3D and 2D (including terrain, oceans, rival nations, settlements, deposits, star systems, and space bodies) without mutating underlying `FogGrid` simulation state.
 - **Pluggable 3D Visual Skins (`OrganicAtlas` Default & `TactileDiorama`) + Live HUD Switcher (`#24`):** Added `CivitasVisualSkin.cs` (`VisualSkin3DId.OrganicAtlas` & `VisualSkin3DId.TactileDiorama`, `VisualSkin3DProfile`, `CivitasVisualSkinCatalog`) and a live glowing `Skin: Organic [T]` / `Skin: Diorama [T]` keycap toggle in `CommandLedgerHud` (`[T]` hotkey in `Main.cs`) that switches lighting, ACES bloom, and all 4 map scales live without restarting.

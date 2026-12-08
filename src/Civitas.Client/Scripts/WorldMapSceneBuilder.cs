@@ -43,7 +43,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     public const float SpaceHexRadius = 1.15f;
     private const int PlanetWrapMarginCols = 12;
     private const int PlanetPolarApronRows = 4;
-    private const int SpaceNebulaApronMargin = 2;
+    private const int SpaceNebulaApronMargin = 5;
 
     private static readonly Color CivilizationBorderColor = new(0.16f, 0.90f, 1.00f);
     private static readonly Color CivilizationBorderSideColor = new(0.06f, 0.44f, 0.56f);
@@ -86,8 +86,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private Node3D? _starSystem3DModels;
     private Node3D? _starSystem2DBadges;
     private MeshInstance3D? _starSystemMarkersMesh;
-    private MeshInstance3D? _starSystemNebulaSolidMesh;
-    private MeshInstance3D? _starSystemNebulaMistMesh;
+    private MeshInstance3D? _starSystemNebulaMesh;
+    private MeshInstance3D? _starSystemExploredMistMesh;
     private MeshInstance3D? _starSystemSelectionRingMesh;
     private ArrayMesh? _starSystemSelectionMesh;
     private MeshInstance3D? _starSystemPathPreviewMesh;
@@ -98,8 +98,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private Node3D? _galaxy3DModels;
     private Node3D? _galaxy2DBadges;
     private MeshInstance3D? _galaxyMarkersMesh;
-    private MeshInstance3D? _galaxyNebulaSolidMesh;
-    private MeshInstance3D? _galaxyNebulaMistMesh;
+    private MeshInstance3D? _galaxyNebulaMesh;
+    private MeshInstance3D? _galaxyExploredMistMesh;
     private MeshInstance3D? _galaxySelectionRingMesh;
     private ArrayMesh? _galaxySelectionMesh;
     private MeshInstance3D? _galaxyPathPreviewMesh;
@@ -1291,7 +1291,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             }
         }
 
-        layer.AddChild(CreateMeshNode("StarSystemStarfield", starfieldSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true)));
+        layer.AddChild(CreateMeshNode("StarSystemStarfield", starfieldSurface.Commit(), SpaceNebulaShaderFactory.CreateStarfieldMaterial()));
 
         _starSystemGridLines = CreateMeshNode(
             "StarSystemGrid",
@@ -1311,11 +1311,20 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         _starSystemMarkersMesh = CreateMeshNode("StarSystemMarkers", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
         layer.AddChild(_starSystemMarkersMesh);
 
-        _starSystemNebulaSolidMesh = CreateMeshNode("StarSystemNebulaSolid", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true));
-        layer.AddChild(_starSystemNebulaSolidMesh);
+        _starSystemExploredMistMesh = CreateMeshNode("StarSystemExploredMist", new ArrayMesh(), CreateFogMaterial());
+        layer.AddChild(_starSystemExploredMistMesh);
 
-        _starSystemNebulaMistMesh = CreateMeshNode("StarSystemNebulaMist", new ArrayMesh(), CreateFogMaterial());
-        layer.AddChild(_starSystemNebulaMistMesh);
+        _starSystemNebulaMesh = CreateMeshNode(
+            "StarSystemNebula",
+            new ArrayMesh(),
+            SpaceNebulaShaderFactory.CreateNebulaMaterial(
+                _visualSkin.SpaceNebulaVoid,
+                _visualSkin.StarSystemNebulaDeep,
+                _visualSkin.StarSystemNebulaMid,
+                _visualSkin.StarSystemNebulaHigh,
+                _visualSkin.StarSystemNebulaWisp,
+                noiseScale: 0.085f));
+        layer.AddChild(_starSystemNebulaMesh);
 
         _spaceSelectionRingMaterial ??= HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.85f);
         _starSystemSelectionMesh = new ArrayMesh();
@@ -1339,8 +1348,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             _starSystem3DModels is null ||
             _starSystem2DBadges is null ||
             _starSystemMarkersMesh is null ||
-            _starSystemNebulaSolidMesh is null ||
-            _starSystemNebulaMistMesh is null ||
+            _starSystemNebulaMesh is null ||
+            _starSystemExploredMistMesh is null ||
             _starSystemSelectionMesh is null)
         {
             return;
@@ -1350,11 +1359,11 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         ClearNodeChildren(_starSystem3DModels);
         ClearNodeChildren(_starSystem2DBadges);
 
-        using var nebulaSolidSurface = new SurfaceTool();
-        nebulaSolidSurface.Begin(Mesh.PrimitiveType.Triangles);
+        using var nebulaSurface = new SurfaceTool();
+        nebulaSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        using var nebulaMistSurface = new SurfaceTool();
-        nebulaMistSurface.Begin(Mesh.PrimitiveType.Triangles);
+        using var exploredMistSurface = new SurfaceTool();
+        exploredMistSurface.Begin(Mesh.PrimitiveType.Triangles);
 
         using var ringSurface = new SurfaceTool();
         ringSurface.Begin(Mesh.PrimitiveType.Triangles);
@@ -1362,51 +1371,23 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         using var selectionSurface = new SurfaceTool();
         selectionSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        Color deepNebula = _visualSkin.StarSystemNebulaDeep;
-        Color midNebula = _visualSkin.StarSystemNebulaMid;
-        Color highNebula = _visualSkin.StarSystemNebulaHigh;
-        Color wispNebula = _visualSkin.StarSystemNebulaWisp;
-        Span<bool> edgeTouchesRevealed = stackalloc bool[6];
-
         StarSystemMap sysMap = StarSystemMap;
-        for (int row = -SpaceNebulaApronMargin; row < StarSystemDimensions.Height + SpaceNebulaApronMargin; row++)
+        for (int row = 0; row < StarSystemDimensions.Height; row++)
         {
-            for (int col = -SpaceNebulaApronMargin; col < StarSystemDimensions.Width + SpaceNebulaApronMargin; col++)
+            for (int col = 0; col < StarSystemDimensions.Width; col++)
             {
                 HexCoord coord = HexCoord.FromOffset(col, row);
                 Vector3 center = HexGridLayout.GetHexCenter(coord, SpaceHexRadius);
-                bool inBounds = StarSystemDimensions.IsOffsetInBounds(col, row);
-                VisibilityState vis = inBounds ? GetVisualVisibility(sysMap.Fog, col, row) : VisibilityState.Unexplored;
+                VisibilityState vis = GetVisualVisibility(sysMap.Fog, col, row);
 
-                if (!inBounds || vis == VisibilityState.Unexplored)
+                if (vis == VisibilityState.Unexplored)
                 {
-                    for (int d = 0; d < 6; d++)
-                    {
-                        HexCoord n = coord.Neighbor((HexDirection)d);
-                        (int nCol, int nRow) = n.ToOffset();
-                        edgeTouchesRevealed[d] = StarSystemDimensions.IsOffsetInBounds(nCol, nRow) &&
-                                                 GetVisualVisibility(sysMap.Fog, nCol, nRow) != VisibilityState.Unexplored;
-                    }
-
-                    int seed = (col * 31) ^ (row * 73) ^ unchecked((int)sysMap.Seed.Value);
-                    HexMeshBuilder.AddSeamlessCosmicNebulaTile(
-                        nebulaSolidSurface,
-                        nebulaMistSurface,
-                        center,
-                        SpaceHexRadius,
-                        edgeTouchesRevealed,
-                        seed,
-                        deepNebula,
-                        midNebula,
-                        highNebula,
-                        wispNebula,
-                        volumetric: _visualSkin.UseVolumetricCloudCanopy);
                     continue;
                 }
 
                 if (vis == VisibilityState.Explored)
                 {
-                    HexMeshBuilder.AddExploredMistTile(nebulaMistSurface, center, SpaceHexRadius, 0.02f);
+                    HexMeshBuilder.AddExploredMistTile(exploredMistSurface, center, SpaceHexRadius, 0.02f);
                 }
 
                 switch (sysMap.GetObject(col, row))
@@ -1433,16 +1414,16 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                             string bodyName = isHomeSystem ? "Earth" : "InnerWorld";
                             if (_visualSkin.UseDetailedCelestialBodies)
                             {
-                                _starSystemCelestialBodies.AddChild(HexMeshBuilder.CreateDetailedEarthNode(bodyName, earthPos, 0.42f, unchecked((int)ActiveSeed.Value) ^ (col * 31 + row)));
+                                _starSystemCelestialBodies.AddChild(HexMeshBuilder.CreateDetailedEarthNode(bodyName, earthPos, 0.48f, unchecked((int)ActiveSeed.Value) ^ (col * 31 + row)));
                             }
                             else
                             {
-                                _starSystemCelestialBodies.AddChild(CreateCelestialBody(bodyName, earthPos, 0.38f, new Color(0.18f, 0.64f, 0.94f), emissiveStrength: 0.38f));
+                                _starSystemCelestialBodies.AddChild(CreateCelestialBody(bodyName, earthPos, 0.42f, new Color(0.18f, 0.64f, 0.94f), emissiveStrength: 0.38f));
                             }
 
                             if (isHomeSystem)
                             {
-                                HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(earthPos.X, 0.05f, earthPos.Z), 0.54f, 0.64f, 0.05f, 24, new Color(0.18f, 0.88f, 0.98f));
+                                HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(earthPos.X, 0.05f, earthPos.Z), 0.58f, 0.68f, 0.05f, 24, new Color(0.18f, 0.88f, 0.98f));
                                 if (Campaign.HomePlanetSession.HasSpaceport)
                                 {
                                     AddSpaceOrbitalSpaceport(earthPos, col, row, _starSystem3DModels, _starSystem2DBadges);
@@ -1456,16 +1437,16 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                             Vector3 moonPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.26f);
                             if (_visualSkin.UseDetailedCelestialBodies)
                             {
-                                _starSystemCelestialBodies.AddChild(HexMeshBuilder.CreateDetailedMoonNode("Moon", moonPos, 0.23f, unchecked((int)ActiveSeed.Value)));
+                                _starSystemCelestialBodies.AddChild(HexMeshBuilder.CreateDetailedMoonNode("Moon", moonPos, 0.26f, unchecked((int)ActiveSeed.Value)));
                             }
                             else
                             {
-                                _starSystemCelestialBodies.AddChild(CreateCelestialBody("Moon", moonPos, 0.19f, new Color(0.82f, 0.85f, 0.90f), emissiveStrength: 0.15f));
+                                _starSystemCelestialBodies.AddChild(CreateCelestialBody("Moon", moonPos, 0.22f, new Color(0.82f, 0.85f, 0.90f), emissiveStrength: 0.15f));
                             }
 
                             if (StarSystemSession.TryGetColonizedPlanet(coord, out ColonizedBody? moonColony) && moonColony is not null)
                             {
-                                HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(moonPos.X, 0.05f, moonPos.Z), 0.34f, 0.44f, 0.05f, 20, new Color(0.18f, 0.88f, 0.98f));
+                                HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(moonPos.X, 0.05f, moonPos.Z), 0.36f, 0.46f, 0.05f, 20, new Color(0.18f, 0.88f, 0.98f));
                                 if (moonColony.Session.HasSpaceport)
                                 {
                                     AddSpaceOrbitalSpaceport(moonPos, col, row, _starSystem3DModels, _starSystem2DBadges);
@@ -1514,8 +1495,9 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                         }
                     case SpaceObjectKind.Nebula:
                         {
-                            Vector3 nebPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.10f);
-                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.30f, 0.52f, 0.05f, 18, new Color(0.70f, 0.44f, 0.95f, 0.78f));
+                            Vector3 nebPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.06f);
+                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.36f, 0.50f, 0.05f, 20, new Color(0.48f, 0.30f, 0.82f, 0.38f));
+                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.16f, 0.32f, 0.05f, 18, new Color(0.32f, 0.18f, 0.62f, 0.24f));
                             break;
                         }
                     case SpaceObjectKind.JumpGate:
@@ -1574,9 +1556,29 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             ringSurface,
             selectionSurface);
 
+        if (_isFogEnabled)
+        {
+            HexMeshBuilder.AddSpaceNebulaFogSurface(
+                nebulaSurface,
+                StarSystemDimensions,
+                SpaceHexRadius,
+                SpaceNebulaApronMargin,
+                y: 0.035f,
+                (col, row) => GetVisualVisibility(sysMap.Fog, col, row));
+            _starSystemNebulaMesh.Mesh = nebulaSurface.Commit();
+            _starSystemNebulaMesh.Visible = true;
+            _starSystemExploredMistMesh.Mesh = exploredMistSurface.Commit();
+            _starSystemExploredMistMesh.Visible = true;
+        }
+        else
+        {
+            _starSystemNebulaMesh.Mesh = new ArrayMesh();
+            _starSystemNebulaMesh.Visible = false;
+            _starSystemExploredMistMesh.Mesh = new ArrayMesh();
+            _starSystemExploredMistMesh.Visible = false;
+        }
+
         _starSystemMarkersMesh.Mesh = ringSurface.Commit();
-        _starSystemNebulaSolidMesh.Mesh = nebulaSolidSurface.Commit();
-        _starSystemNebulaMistMesh.Mesh = nebulaMistSurface.Commit();
         _starSystemSelectionMesh.ClearSurfaces();
         selectionSurface.Commit(_starSystemSelectionMesh);
     }
@@ -1604,7 +1606,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             }
         }
 
-        layer.AddChild(CreateMeshNode("GalaxyStarfield", starfieldSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true)));
+        layer.AddChild(CreateMeshNode("GalaxyStarfield", starfieldSurface.Commit(), SpaceNebulaShaderFactory.CreateStarfieldMaterial()));
 
         _galaxyGridLines = CreateMeshNode(
             "GalaxyGrid",
@@ -1624,11 +1626,20 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         _galaxyMarkersMesh = CreateMeshNode("GalaxyMarkers", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
         layer.AddChild(_galaxyMarkersMesh);
 
-        _galaxyNebulaSolidMesh = CreateMeshNode("GalaxyNebulaSolid", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true));
-        layer.AddChild(_galaxyNebulaSolidMesh);
+        _galaxyExploredMistMesh = CreateMeshNode("GalaxyExploredMist", new ArrayMesh(), CreateFogMaterial());
+        layer.AddChild(_galaxyExploredMistMesh);
 
-        _galaxyNebulaMistMesh = CreateMeshNode("GalaxyNebulaMist", new ArrayMesh(), CreateFogMaterial());
-        layer.AddChild(_galaxyNebulaMistMesh);
+        _galaxyNebulaMesh = CreateMeshNode(
+            "GalaxyNebula",
+            new ArrayMesh(),
+            SpaceNebulaShaderFactory.CreateNebulaMaterial(
+                _visualSkin.SpaceNebulaVoid,
+                _visualSkin.GalaxyNebulaDeep,
+                _visualSkin.GalaxyNebulaMid,
+                _visualSkin.GalaxyNebulaHigh,
+                _visualSkin.GalaxyNebulaWisp,
+                noiseScale: 0.038f));
+        layer.AddChild(_galaxyNebulaMesh);
 
         _spaceSelectionRingMaterial ??= HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.85f);
         _galaxySelectionMesh = new ArrayMesh();
@@ -1652,8 +1663,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             _galaxy3DModels is null ||
             _galaxy2DBadges is null ||
             _galaxyMarkersMesh is null ||
-            _galaxyNebulaSolidMesh is null ||
-            _galaxyNebulaMistMesh is null ||
+            _galaxyNebulaMesh is null ||
+            _galaxyExploredMistMesh is null ||
             _galaxySelectionMesh is null)
         {
             return;
@@ -1663,11 +1674,11 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         ClearNodeChildren(_galaxy3DModels);
         ClearNodeChildren(_galaxy2DBadges);
 
-        using var nebulaSolidSurface = new SurfaceTool();
-        nebulaSolidSurface.Begin(Mesh.PrimitiveType.Triangles);
+        using var nebulaSurface = new SurfaceTool();
+        nebulaSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        using var nebulaMistSurface = new SurfaceTool();
-        nebulaMistSurface.Begin(Mesh.PrimitiveType.Triangles);
+        using var exploredMistSurface = new SurfaceTool();
+        exploredMistSurface.Begin(Mesh.PrimitiveType.Triangles);
 
         using var markerSurface = new SurfaceTool();
         markerSurface.Begin(Mesh.PrimitiveType.Triangles);
@@ -1675,51 +1686,24 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         using var selectionSurface = new SurfaceTool();
         selectionSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        Color deepNebula = _visualSkin.GalaxyNebulaDeep;
-        Color midNebula = _visualSkin.GalaxyNebulaMid;
-        Color highNebula = _visualSkin.GalaxyNebulaHigh;
-        Color wispNebula = _visualSkin.GalaxyNebulaWisp;
-        Span<bool> edgeTouchesRevealed = stackalloc bool[6];
         var revealedGalacticNodes = new List<Vector3>();
 
-        for (int row = -SpaceNebulaApronMargin; row < GalaxyDimensions.Height + SpaceNebulaApronMargin; row++)
+        for (int row = 0; row < GalaxyDimensions.Height; row++)
         {
-            for (int col = -SpaceNebulaApronMargin; col < GalaxyDimensions.Width + SpaceNebulaApronMargin; col++)
+            for (int col = 0; col < GalaxyDimensions.Width; col++)
             {
                 HexCoord coord = HexCoord.FromOffset(col, row);
                 Vector3 center = HexGridLayout.GetHexCenter(coord, SpaceHexRadius);
-                bool inBounds = GalaxyDimensions.IsOffsetInBounds(col, row);
-                VisibilityState vis = inBounds ? GetVisualVisibility(GalaxyMap.Fog, col, row) : VisibilityState.Unexplored;
+                VisibilityState vis = GetVisualVisibility(GalaxyMap.Fog, col, row);
 
-                if (!inBounds || vis == VisibilityState.Unexplored)
+                if (vis == VisibilityState.Unexplored)
                 {
-                    for (int d = 0; d < 6; d++)
-                    {
-                        HexCoord n = coord.Neighbor((HexDirection)d);
-                        (int nCol, int nRow) = n.ToOffset();
-                        edgeTouchesRevealed[d] = GalaxyDimensions.IsOffsetInBounds(nCol, nRow) &&
-                                                 GetVisualVisibility(GalaxyMap.Fog, nCol, nRow) != VisibilityState.Unexplored;
-                    }
-
-                    int seed = (col * 47) ^ (row * 97) ^ unchecked((int)(ActiveSeed.Value >> 16));
-                    HexMeshBuilder.AddSeamlessCosmicNebulaTile(
-                        nebulaSolidSurface,
-                        nebulaMistSurface,
-                        center,
-                        SpaceHexRadius,
-                        edgeTouchesRevealed,
-                        seed,
-                        deepNebula,
-                        midNebula,
-                        highNebula,
-                        wispNebula,
-                        volumetric: _visualSkin.UseVolumetricCloudCanopy);
                     continue;
                 }
 
                 if (vis == VisibilityState.Explored)
                 {
-                    HexMeshBuilder.AddExploredMistTile(nebulaMistSurface, center, SpaceHexRadius, 0.02f);
+                    HexMeshBuilder.AddExploredMistTile(exploredMistSurface, center, SpaceHexRadius, 0.02f);
                 }
 
                 SpaceObjectKind obj = GalaxyMap.GetObject(col, row);
@@ -1814,8 +1798,9 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 }
                 else if (obj == SpaceObjectKind.Nebula)
                 {
-                    Vector3 nebPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.08f);
-                    HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.30f, 0.50f, 0.05f, 18, new Color(0.68f, 0.42f, 0.94f, 0.75f));
+                    Vector3 nebPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.06f);
+                    HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.36f, 0.50f, 0.05f, 20, new Color(0.48f, 0.30f, 0.82f, 0.36f));
+                    HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.16f, 0.32f, 0.05f, 18, new Color(0.32f, 0.18f, 0.62f, 0.22f));
                 }
             }
         }
@@ -1850,9 +1835,29 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             markerSurface,
             selectionSurface);
 
+        if (_isFogEnabled)
+        {
+            HexMeshBuilder.AddSpaceNebulaFogSurface(
+                nebulaSurface,
+                GalaxyDimensions,
+                SpaceHexRadius,
+                SpaceNebulaApronMargin,
+                y: 0.035f,
+                (col, row) => GetVisualVisibility(GalaxyMap.Fog, col, row));
+            _galaxyNebulaMesh.Mesh = nebulaSurface.Commit();
+            _galaxyNebulaMesh.Visible = true;
+            _galaxyExploredMistMesh.Mesh = exploredMistSurface.Commit();
+            _galaxyExploredMistMesh.Visible = true;
+        }
+        else
+        {
+            _galaxyNebulaMesh.Mesh = new ArrayMesh();
+            _galaxyNebulaMesh.Visible = false;
+            _galaxyExploredMistMesh.Mesh = new ArrayMesh();
+            _galaxyExploredMistMesh.Visible = false;
+        }
+
         _galaxyMarkersMesh.Mesh = markerSurface.Commit();
-        _galaxyNebulaSolidMesh.Mesh = nebulaSolidSurface.Commit();
-        _galaxyNebulaMistMesh.Mesh = nebulaMistSurface.Commit();
         _galaxySelectionMesh.ClearSurfaces();
         selectionSurface.Commit(_galaxySelectionMesh);
     }
@@ -2468,6 +2473,16 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         }
 
         return GetWorldCenter();
+    }
+
+    public Vector3 GetStarSystemFocusCenter()
+    {
+        Vector3 offset = GetLayerOffset(MapScale.StarSystem);
+        Vector3 sunWorld = offset + (HexGridLayout.GetHexCenter(SunCoord, SpaceHexRadius) * StarSystemScaleFactor);
+        Vector3 earthWorld = offset + (HexGridLayout.GetHexCenter(EarthCoord, SpaceHexRadius) * StarSystemScaleFactor);
+        Vector3 moonWorld = offset + (HexGridLayout.GetHexCenter(MoonCoord, SpaceHexRadius) * StarSystemScaleFactor);
+        Vector3 earthMoonCenter = (earthWorld + moonWorld) * 0.5f;
+        return (sunWorld + earthMoonCenter) * 0.5f;
     }
 
     public Vector3 GetLayerOffset(MapScale scale)

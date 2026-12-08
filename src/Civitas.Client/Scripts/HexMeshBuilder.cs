@@ -812,111 +812,130 @@ internal static class HexMeshBuilder
         }
     }
 
-    public static void AddSeamlessCosmicNebulaTile(
+    public static void AddSpaceNebulaFogSurface(
         SurfaceTool nebulaSurface,
-        SurfaceTool nebulaGlowSurface,
-        Vector3 center,
+        HexMapDimensions dimensions,
         float radius,
-        ReadOnlySpan<bool> edgeTouchesRevealed,
-        int seed,
-        Color deepColor,
-        Color midColor,
-        Color highlightColor,
-        Color? wispAccentColor = null,
-        bool volumetric = false)
+        int apronMargin,
+        float y,
+        Func<int, int, VisibilityState> getVisibility)
     {
         ArgumentNullException.ThrowIfNull(nebulaSurface);
-        ArgumentNullException.ThrowIfNull(nebulaGlowSurface);
+        ArgumentNullException.ThrowIfNull(dimensions);
+        ArgumentNullException.ThrowIfNull(getVisibility);
 
-        float overlapRadius = radius * 1.06f;
-        float centerY = 0.08f + (0.05f * MathF.Sin((center.X * 0.52f) + (center.Z * 0.44f)));
-        var centerVert = new Vector3(center.X, centerY, center.Z);
-
-        Span<bool> cornerRevealed = stackalloc bool[6];
-        bool touchesRevealed = false;
-        for (int k = 0; k < 6; k++)
+        bool IsUnexplored(HexCoord coord)
         {
-            if (edgeTouchesRevealed[(k + 5) % 6] || edgeTouchesRevealed[k])
-            {
-                cornerRevealed[k] = true;
-                touchesRevealed = true;
-            }
+            (int c, int r) = coord.ToOffset();
+            return !dimensions.IsOffsetInBounds(c, r) || getVisibility(c, r) == VisibilityState.Unexplored;
         }
 
-        uint hash = unchecked((uint)seed);
-        float fx = (((hash & 0x0F) / 15.0f) - 0.5f) * 0.44f;
-        float fz = ((((hash >> 4) & 0x0F) / 15.0f) - 0.5f) * 0.44f;
-        Color wispCol = wispAccentColor ?? highlightColor;
-
-        if (!touchesRevealed)
+        bool TouchesRevealed(HexCoord coord)
         {
-            for (int i = 0; i < 6; i++)
+            for (int d = 0; d < 6; d++)
             {
-                Vector3 o0 = center + HexGridLayout.GetCornerOffset(i, overlapRadius);
-                Vector3 o1 = center + HexGridLayout.GetCornerOffset((i + 1) % 6, overlapRadius);
-                AddFlatTriangle(
-                    nebulaSurface,
-                    centerVert,
-                    new Vector3(o0.X, 0.06f, o0.Z),
-                    new Vector3(o1.X, 0.06f, o1.Z),
-                    deepColor);
+                if (!IsUnexplored(coord.Neighbor((HexDirection)d)))
+                {
+                    return true;
+                }
             }
 
-            if (volumetric)
+            return false;
+        }
+
+        Span<float> cornerAlpha = stackalloc float[6];
+        Span<Vector3> corners = stackalloc Vector3[6];
+
+        for (int row = -apronMargin; row < dimensions.Height + apronMargin; row++)
+        {
+            for (int col = -apronMargin; col < dimensions.Width + apronMargin; col++)
             {
-                AddFacetedCloudSphere(
-                    nebulaGlowSurface,
-                    center + new Vector3(fx, 0.14f, fz),
-                    new Vector3(radius * 0.92f, 0.28f, radius * 0.88f),
-                    subdivisions: 1,
-                    highlightColor with { A = 0.68f },
-                    midColor with { A = 0.52f });
-                AddFacetedCloudSphere(
-                    nebulaGlowSurface,
-                    center + new Vector3(-fx * 0.7f, 0.22f, -fz * 0.7f),
-                    new Vector3(radius * 0.58f, 0.22f, radius * 0.58f),
-                    subdivisions: 1,
-                    wispCol with { A = 0.48f },
-                    highlightColor with { A = 0.34f });
-            }
-            else
-            {
-                AddCloudDome(nebulaGlowSurface, center + new Vector3(fx, 0.08f, fz), radius * 0.85f, 0.16f, midColor with { A = 0.58f }, highlightColor with { A = 0.45f });
+                HexCoord coord = HexCoord.FromOffset(col, row);
+                bool selfUnexplored = IsUnexplored(coord);
+                bool selfTouchesRevealed = selfUnexplored && TouchesRevealed(coord);
+
+                float centerAlpha = !selfUnexplored
+                    ? 0.0f
+                    : (selfTouchesRevealed ? 0.48f : 1.0f);
+
+                for (int k = 0; k < 6; k++)
+                {
+                    HexCoord nPrev = coord.Neighbor((HexDirection)((k + 5) % 6));
+                    HexCoord nNext = coord.Neighbor((HexDirection)k);
+
+                    int unexploredTouching =
+                        (selfUnexplored ? 1 : 0) +
+                        (IsUnexplored(nPrev) ? 1 : 0) +
+                        (IsUnexplored(nNext) ? 1 : 0);
+
+                    if (unexploredTouching == 0)
+                    {
+                        cornerAlpha[k] = 0.0f;
+                    }
+                    else if (unexploredTouching < 3)
+                    {
+                        cornerAlpha[k] = unexploredTouching == 1 ? 0.14f : 0.28f;
+                    }
+                    else if (selfTouchesRevealed || TouchesRevealed(nPrev) || TouchesRevealed(nNext))
+                    {
+                        cornerAlpha[k] = 0.90f;
+                    }
+                    else
+                    {
+                        cornerAlpha[k] = 1.0f;
+                    }
+                }
+
+                Vector3 center = HexGridLayout.GetHexCenter(coord, radius, y);
+                for (int k = 0; k < 6; k++)
+                {
+                    Vector3 offset = HexGridLayout.GetCornerOffset(k, radius);
+                    corners[k] = new Vector3(center.X + offset.X, y, center.Z + offset.Z);
+                }
+
+                for (int i = 0; i < 6; i++)
+                {
+                    int nextIdx = (i + 1) % 6;
+                    float a0 = cornerAlpha[i];
+                    float a1 = cornerAlpha[nextIdx];
+                    if (centerAlpha <= 0.0f && a0 <= 0.0f && a1 <= 0.0f)
+                    {
+                        continue;
+                    }
+
+                    AddAlphaVertexTriangle(
+                        nebulaSurface,
+                        center,
+                        corners[i],
+                        corners[nextIdx],
+                        centerAlpha,
+                        a0,
+                        a1);
+                }
             }
         }
-        else
-        {
-            const float innerRatio = 0.36f;
-            for (int i = 0; i < 6; i++)
-            {
-                int nextIdx = (i + 1) % 6;
-                Vector3 inner0 = center + HexGridLayout.GetCornerOffset(i, overlapRadius * innerRatio);
-                Vector3 inner1 = center + HexGridLayout.GetCornerOffset(nextIdx, overlapRadius * innerRatio);
-                Vector3 outer0 = center + HexGridLayout.GetCornerOffset(i, overlapRadius);
-                Vector3 outer1 = center + HexGridLayout.GetCornerOffset(nextIdx, overlapRadius);
+    }
 
-                var i0 = new Vector3(inner0.X, 0.06f, inner0.Z);
-                var i1 = new Vector3(inner1.X, 0.06f, inner1.Z);
-                var o0 = new Vector3(outer0.X, 0.01f, outer0.Z);
-                var o1 = new Vector3(outer1.X, 0.01f, outer1.Z);
+    private static void AddAlphaVertexTriangle(
+        SurfaceTool surface,
+        Vector3 v0,
+        Vector3 v1,
+        Vector3 v2,
+        float a0,
+        float a1,
+        float a2)
+    {
+        surface.SetNormal(Vector3.Up);
+        surface.SetColor(new Color(1.0f, 1.0f, 1.0f, a0));
+        surface.AddVertex(v0);
 
-                AddFlatTriangle(nebulaGlowSurface, centerVert, i0, i1, midColor with { A = 0.72f });
-                Color c0 = cornerRevealed[i] ? deepColor with { A = 0.0f } : deepColor with { A = 0.88f };
-                Color c1 = cornerRevealed[nextIdx] ? deepColor with { A = 0.0f } : deepColor with { A = 0.88f };
-                AddGradientQuad(nebulaGlowSurface, i1, i0, o0, o1, midColor with { A = 0.65f }, midColor with { A = 0.65f }, c0, c1);
-            }
+        surface.SetNormal(Vector3.Up);
+        surface.SetColor(new Color(1.0f, 1.0f, 1.0f, a1));
+        surface.AddVertex(v1);
 
-            if (volumetric)
-            {
-                AddFacetedCloudSphere(
-                    nebulaGlowSurface,
-                    center + new Vector3(fx * 0.45f, 0.14f, fz * 0.45f),
-                    new Vector3(radius * 0.56f, 0.22f, radius * 0.56f),
-                    subdivisions: 1,
-                    wispCol with { A = 0.45f },
-                    midColor with { A = 0.28f });
-            }
-        }
+        surface.SetNormal(Vector3.Up);
+        surface.SetColor(new Color(1.0f, 1.0f, 1.0f, a2));
+        surface.AddVertex(v2);
     }
 
     public static void AddStarfield(
@@ -941,7 +960,7 @@ internal static class HexMeshBuilder
             Color.FromHtml("#FEF08A"),
             Color.FromHtml("#A5C8FF"),
             Color.FromHtml("#FDBA74"),
-            Color.FromHtml("#E9D5FF"),
+            Color.FromHtml("#E0E7FF"),
         ];
 
         for (int i = 0; i < starCount; i++)
@@ -957,30 +976,104 @@ internal static class HexMeshBuilder
             }
 
             state = NextHash(state);
-            float size = 0.028f + (((state & 0xFF) / 255.0f) * 0.068f);
-            float brightness = 0.45f + ((((state >> 8) & 0xFF) / 255.0f) * 0.55f);
+            float size = 0.052f + (((state & 0xFF) / 255.0f) * 0.088f);
+            float brightness = 0.58f + ((((state >> 8) & 0xFF) / 255.0f) * 0.42f);
+            float twinklePhase = 0.08f + ((((state >> 24) & 0xFF) / 255.0f) * 0.90f);
             Color baseCol = starPalette[(state >> 16) % (uint)starPalette.Length];
-            Color col = new(baseCol.R * brightness, baseCol.G * brightness, baseCol.B * brightness, 0.95f);
+            Color col = new(baseCol.R * brightness, baseCol.G * brightness, baseCol.B * brightness, twinklePhase);
 
             float sx = minBounds.X + (u * spanX);
             float sz = minBounds.Z + (v * spanZ);
 
-            var n = new Vector3(sx, y, sz - size);
-            var e = new Vector3(sx + size, y, sz);
-            var s = new Vector3(sx, y, sz + size);
-            var w = new Vector3(sx - size, y, sz);
-            AddFlatQuad(surface, n, e, s, w, col);
+            var nw = new Vector3(sx - size, y, sz - size);
+            var ne = new Vector3(sx + size, y, sz - size);
+            var se = new Vector3(sx + size, y, sz + size);
+            var sw = new Vector3(sx - size, y, sz + size);
+            AddUvQuad(
+                surface,
+                nw,
+                ne,
+                se,
+                sw,
+                new Vector2(-1.0f, -1.0f),
+                new Vector2(1.0f, -1.0f),
+                new Vector2(1.0f, 1.0f),
+                new Vector2(-1.0f, 1.0f),
+                col);
 
             // Occasional 4-point hero sparkle cross for brightest stars
             if (brightness > 0.90f && (i % 17 == 0))
             {
-                float arm = size * 2.2f;
-                float thin = size * 0.32f;
-                Color sparkle = baseCol with { A = 0.85f };
-                AddFlatQuad(surface, new(sx, y, sz - arm), new(sx + thin, y, sz), new(sx, y, sz + arm), new(sx - thin, y, sz), sparkle);
-                AddFlatQuad(surface, new(sx, y, sz - thin), new(sx + arm, y, sz), new(sx, y, sz + thin), new(sx - arm, y, sz), sparkle);
+                float arm = size * 2.4f;
+                float thin = size * 0.36f;
+                Color sparkle = baseCol with { A = twinklePhase };
+                AddUvQuad(
+                    surface,
+                    new(sx, y, sz - arm),
+                    new(sx + thin, y, sz),
+                    new(sx, y, sz + arm),
+                    new(sx - thin, y, sz),
+                    new Vector2(0.0f, -1.0f),
+                    new Vector2(0.38f, 0.0f),
+                    new Vector2(0.0f, 1.0f),
+                    new Vector2(-0.38f, 0.0f),
+                    sparkle);
+                AddUvQuad(
+                    surface,
+                    new(sx - arm, y, sz),
+                    new(sx, y, sz - thin),
+                    new(sx + arm, y, sz),
+                    new(sx, y, sz + thin),
+                    new Vector2(-1.0f, 0.0f),
+                    new Vector2(0.0f, -0.38f),
+                    new Vector2(1.0f, 0.0f),
+                    new Vector2(0.0f, 0.38f),
+                    sparkle);
             }
         }
+    }
+
+    private static void AddUvQuad(
+        SurfaceTool surface,
+        Vector3 v0,
+        Vector3 v1,
+        Vector3 v2,
+        Vector3 v3,
+        Vector2 uv0,
+        Vector2 uv1,
+        Vector2 uv2,
+        Vector2 uv3,
+        Color color)
+    {
+        surface.SetNormal(Vector3.Up);
+        surface.SetUV(uv0);
+        surface.SetColor(color);
+        surface.AddVertex(v0);
+
+        surface.SetNormal(Vector3.Up);
+        surface.SetUV(uv1);
+        surface.SetColor(color);
+        surface.AddVertex(v1);
+
+        surface.SetNormal(Vector3.Up);
+        surface.SetUV(uv2);
+        surface.SetColor(color);
+        surface.AddVertex(v2);
+
+        surface.SetNormal(Vector3.Up);
+        surface.SetUV(uv0);
+        surface.SetColor(color);
+        surface.AddVertex(v0);
+
+        surface.SetNormal(Vector3.Up);
+        surface.SetUV(uv2);
+        surface.SetColor(color);
+        surface.AddVertex(v2);
+
+        surface.SetNormal(Vector3.Up);
+        surface.SetUV(uv3);
+        surface.SetColor(color);
+        surface.AddVertex(v3);
     }
 
     public static void AddCloudFogTile(
@@ -1002,22 +1095,6 @@ internal static class HexMeshBuilder
         Span<bool> noneRevealed = stackalloc bool[6];
         Span<float> zeroHeights = stackalloc float[6];
         AddSeamlessCloudFogTile(fogSurface, fogSurface, center, radius, noneRevealed, zeroHeights, seed);
-    }
-
-    public static void AddCosmicNebulaFogTile(
-        SurfaceTool fogSurface,
-        Vector3 center,
-        float radius,
-        float y,
-        int seed,
-        Color baseColor,
-        Color puffColor)
-    {
-        ArgumentNullException.ThrowIfNull(fogSurface);
-
-        AddHexCap(fogSurface, center, radius * 1.04f, y - 0.04f, y, baseColor, baseColor);
-        float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
-        AddHexCap(fogSurface, center + new Vector3(0.16f * flip, 0.0f, 0.10f * flip), radius * 0.68f, y, y + 0.09f, puffColor, baseColor);
     }
 
     public static void AddRibbonSegment(

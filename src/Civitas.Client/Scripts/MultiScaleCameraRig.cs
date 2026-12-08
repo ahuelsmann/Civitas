@@ -31,19 +31,19 @@ public partial class MultiScaleCameraRig : Node3D
     private const float PlanetEnterCityThresholdOrthoSize = 2.9f;
     private const float PlanetToCityLandingOrthoSize = 18.0f;
     private const float PlanetExitToStarSystemTargetMaxOrthoSize = 64.0f;
-    private const float PlanetToStarSystemLandingOrthoSize = 26.0f;
+    private const float PlanetToStarSystemLandingOrthoSize = 34.0f;
 
     // StarSystem comfortable range: 5.5..72.0; zooming below 5.2 (target clamp 4.8) transitions to Planet.
-    private const float StarSystemDefaultOrthoSize = 28.0f;
+    private const float StarSystemDefaultOrthoSize = 36.0f;
     private const float StarSystemMaxOrthoSize = 72.0f;
     private const float StarSystemEnterPlanetTargetMinOrthoSize = 4.8f;
     private const float StarSystemEnterPlanetThresholdOrthoSize = 5.2f;
     private const float StarSystemToPlanetLandingOrthoSize = 42.0f;
     private const float StarSystemExitToGalaxyTargetMaxOrthoSize = 80.0f;
-    private const float StarSystemToGalaxyLandingOrthoSize = 40.0f;
+    private const float StarSystemToGalaxyLandingOrthoSize = 44.0f;
 
     // Galaxy comfortable range: 9.5..190.0; zooming below 9.0 (target clamp 8.2) transitions to StarSystem.
-    private const float GalaxyDefaultOrthoSize = 42.0f;
+    private const float GalaxyDefaultOrthoSize = 46.0f;
     private const float GalaxyMaxOrthoSize = 190.0f;
     private const float GalaxyEnterStarSystemTargetMinOrthoSize = 8.2f;
     private const float GalaxyEnterStarSystemThresholdOrthoSize = 9.0f;
@@ -52,6 +52,7 @@ public partial class MultiScaleCameraRig : Node3D
     private Camera3D _camera = null!;
     private Func<Vector3> _worldCenterResolver = static () => Vector3.Zero;
     private Func<Vector3>? _planetFocusResolver;
+    private Func<Vector3>? _starSystemFocusResolver;
     private Func<Vector3>? _cityFocusResolver;
     private Func<bool>? _canEnterCityResolver;
     private Func<bool>? _suppressRightDragOrbitResolver;
@@ -87,10 +88,12 @@ public partial class MultiScaleCameraRig : Node3D
         Func<bool>? suppressRightDragOrbitResolver = null,
         Func<Vector3>? cityFocusResolver = null,
         Func<bool>? canEnterCityResolver = null,
-        Func<float>? planetWrapPeriodXResolver = null)
+        Func<float>? planetWrapPeriodXResolver = null,
+        Func<Vector3>? starSystemFocusResolver = null)
     {
         _worldCenterResolver = worldCenterResolver;
         _planetFocusResolver = planetFocusResolver;
+        _starSystemFocusResolver = starSystemFocusResolver;
         _cityFocusResolver = cityFocusResolver;
         _canEnterCityResolver = canEnterCityResolver;
         _suppressRightDragOrbitResolver = suppressRightDragOrbitResolver;
@@ -212,6 +215,7 @@ public partial class MultiScaleCameraRig : Node3D
     {
         MapScale.City => _cityFocusResolver is not null ? _cityFocusResolver() : _worldCenterResolver(),
         MapScale.Planet => _planetFocusResolver is not null ? _planetFocusResolver() : _worldCenterResolver(),
+        MapScale.StarSystem => _starSystemFocusResolver is not null ? _starSystemFocusResolver() : _worldCenterResolver(),
         _ => _worldCenterResolver(),
     };
 

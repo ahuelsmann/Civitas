@@ -103,7 +103,8 @@ public partial class Main : Node3D
             ShouldSuppressRightOrbit,
             _sceneBuilder.GetCityFocusCenter,
             () => _sceneBuilder.HasAnySettlement,
-            () => _sceneBuilder.PlanetWrapPeriodX);
+            () => _sceneBuilder.PlanetWrapPeriodX,
+            _sceneBuilder.GetStarSystemFocusCenter);
 
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
         _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
