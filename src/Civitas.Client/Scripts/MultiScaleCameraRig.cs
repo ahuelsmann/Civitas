@@ -6,7 +6,8 @@ namespace Civitas.Client;
 
 /// <summary>
 /// Dual orthographic camera rig supporting free 360° yaw rotation, 90° 2D ↔ 32° 3D pitch toggle,
-/// WASD/Arrow/MMB panning, and per-scale semantic zoom with hysteresis across City, Planet, StarSystem, and Galaxy.
+/// WASD/Arrow/MMB panning, cursor-centered Zoom-to-Mouse, and per-scale semantic zoom with hysteresis
+/// across City, Planet, StarSystem, and Galaxy.
 /// </summary>
 public partial class MultiScaleCameraRig : Node3D
 {
@@ -17,6 +18,9 @@ public partial class MultiScaleCameraRig : Node3D
     private const float YawDegreesPerSecond = 95.0f;
     private const float MouseRotateSensitivity = 0.28f;
     private const float BlendSpeed = 10.0f;
+    private const float ZoomInFactor = 0.88f;
+    private const float ZoomOutFactor = 1.136f;
+    private const float RayNormalEpsilon = 1e-4f;
 
     private const float CityMinOrthoSize = 2.2f;
     private const float CityDefaultOrthoSize = 10.0f;
@@ -246,18 +250,90 @@ public partial class MultiScaleCameraRig : Node3D
 
         if (mouseButton.ButtonIndex == MouseButton.WheelUp)
         {
-            _targetOrthoSize = Math.Clamp(
-                _targetOrthoSize * 0.88f,
-                GetMinTargetOrthoSize(_activeScale),
-                GetMaxTargetOrthoSize(_activeScale));
+            ZoomTowardsCursor(mouseButton.Position, ZoomInFactor);
         }
         else if (mouseButton.ButtonIndex == MouseButton.WheelDown)
         {
-            _targetOrthoSize = Math.Clamp(
-                _targetOrthoSize * 1.136f,
-                GetMinTargetOrthoSize(_activeScale),
-                GetMaxTargetOrthoSize(_activeScale));
+            ZoomTowardsCursor(mouseButton.Position, ZoomOutFactor);
         }
+    }
+
+    private void ZoomTowardsCursor(Vector2 screenPosition, float zoomFactor)
+    {
+        float oldTargetOrtho = _targetOrthoSize;
+        float newTargetOrtho = Math.Clamp(
+            oldTargetOrtho * zoomFactor,
+            GetMinTargetOrthoSize(_activeScale),
+            GetMaxTargetOrthoSize(_activeScale));
+
+        if (oldTargetOrtho <= 0.0f || MathF.Abs(newTargetOrtho - oldTargetOrtho) <= 1e-6f)
+        {
+            _targetOrthoSize = newTargetOrtho;
+            return;
+        }
+
+        if (TryProjectScreenToFocusPlane(screenPosition, out Vector3 cursorWorld))
+        {
+            // Keep cursorWorld pinned at its current screen pixel as ortho size scales by new/old.
+            Vector3 offsetFromTarget = cursorWorld - _targetPosition;
+            offsetFromTarget.Y = 0.0f;
+
+            float zoomRatio = newTargetOrtho / oldTargetOrtho;
+            Vector3 targetDelta = offsetFromTarget * (1.0f - zoomRatio);
+
+            float maxReasonableStep = (MathF.Max(_currentOrthoSize, newTargetOrtho) * 4.0f) + 10.0f;
+            if (float.IsFinite(targetDelta.X) &&
+                float.IsFinite(targetDelta.Z) &&
+                targetDelta.LengthSquared() <= maxReasonableStep * maxReasonableStep)
+            {
+                _targetPosition += targetDelta;
+                if (WrapPlanetTargetX())
+                {
+                    ApplyCameraTransform();
+                }
+            }
+        }
+
+        _targetOrthoSize = newTargetOrtho;
+    }
+
+    private bool TryProjectScreenToFocusPlane(Vector2 screenPosition, out Vector3 worldPoint)
+    {
+        worldPoint = Vector3.Zero;
+        if (_camera is null || !_camera.IsInsideTree())
+        {
+            return false;
+        }
+
+        Viewport? viewport = GetViewport();
+        if (viewport is not null)
+        {
+            Rect2 visibleRect = viewport.GetVisibleRect();
+            if (visibleRect.Size.X <= 0.0f ||
+                visibleRect.Size.Y <= 0.0f ||
+                !visibleRect.HasPoint(screenPosition))
+            {
+                return false;
+            }
+        }
+
+        Vector3 rayOrigin = _camera.ProjectRayOrigin(screenPosition);
+        Vector3 rayNormal = _camera.ProjectRayNormal(screenPosition);
+        if (MathF.Abs(rayNormal.Y) <= RayNormalEpsilon)
+        {
+            return false;
+        }
+
+        float planeY = _smoothedTargetPosition.Y;
+        float t = (planeY - rayOrigin.Y) / rayNormal.Y;
+        if (!float.IsFinite(t) || t < 0.0f)
+        {
+            return false;
+        }
+
+        worldPoint = rayOrigin + (rayNormal * t);
+        worldPoint.Y = planeY;
+        return float.IsFinite(worldPoint.X) && float.IsFinite(worldPoint.Z);
     }
 
     private void HandleMouseMotion(InputEventMouseMotion mouseMotion)
@@ -426,17 +502,17 @@ public partial class MultiScaleCameraRig : Node3D
         _camera.LookAt(_smoothedTargetPosition, rotatedUp);
     }
 
-    private void WrapPlanetTargetX()
+    private bool WrapPlanetTargetX()
     {
         if (_activeScale != MapScale.Planet || _planetWrapPeriodXResolver is null)
         {
-            return;
+            return false;
         }
 
         float periodX = _planetWrapPeriodXResolver();
         if (periodX <= 0.0f)
         {
-            return;
+            return false;
         }
 
         float centerX = _worldCenterResolver().X;
@@ -459,7 +535,10 @@ public partial class MultiScaleCameraRig : Node3D
         {
             _targetPosition.X += shift;
             _smoothedTargetPosition.X += shift;
+            return true;
         }
+
+        return false;
     }
 
     private static float GetDefaultOrthoSize(MapScale scale) => scale switch
