@@ -5,7 +5,7 @@ namespace Civitas.Core.Generation;
 
 /// <summary>
 /// Deterministic Galaxy sector generator initializing Turn-1 Fog so only the home star system
-/// at center is visible while rival systems, nebulae, and jump-gate corridors start unexplored.
+/// along an outer spiral arm is visible while rival systems, nebulae, and jump-gate corridors start unexplored.
 /// </summary>
 [CLSCompliant(false)]
 public static class GalaxyGenerator
@@ -21,7 +21,7 @@ public static class GalaxyGenerator
         var objects = new SpaceObjectKind[dimensions.TotalTiles];
         var fog = new FogGrid(dimensions);
 
-        HexCoord homeSystemCoord = HexCoord.FromOffset(dimensions.Width / 2, dimensions.Height / 2);
+        HexCoord homeSystemCoord = PickHomeSystemCoord(dimensions, galaxySeed);
         objects[dimensions.ResolveAxialIndex(homeSystemCoord, out _)] = SpaceObjectKind.StarSystem;
 
         // Turn-1 invariant: only the Home Star System is visible at campaign start.
@@ -115,6 +115,117 @@ public static class GalaxyGenerator
                 objects[index] = SpaceObjectKind.Nebula;
             }
         }
+    }
+
+    private static HexCoord PickHomeSystemCoord(HexMapDimensions dimensions, WorldSeed galaxySeed)
+    {
+        if (dimensions.Width < 5 || dimensions.Height < 5)
+        {
+            return HexCoord.FromOffset(dimensions.Width / 2, dimensions.Height / 2);
+        }
+
+        const long q16 = 65_536L;
+        const long sqrt3Q16 = 113_512L;
+        const long lnFiveEighthsQ30 = -504_662_552L;
+        const long minRSqQ32 = (55L * 55L * q16 * q16) / 10_000L;
+        const long maxRSqQ32 = (70L * 70L * q16 * q16) / 10_000L;
+
+        static (long Px, long Pz) ToPlaneQ16(int col, int row) =>
+            ((sqrt3Q16 * ((col * 2L) + (row & 1))) / 2L, (3L * q16 * row) / 2L);
+
+        (long minX, long _) = ToPlaneQ16(0, 0);
+        long maxX = dimensions.Height > 1
+            ? Math.Max(ToPlaneQ16(dimensions.Width - 1, 0).Px, ToPlaneQ16(dimensions.Width - 1, 1).Px)
+            : ToPlaneQ16(dimensions.Width - 1, 0).Px;
+        long maxZ = ToPlaneQ16(dimensions.Width - 1, dimensions.Height - 1).Pz;
+        long centerX = (minX + maxX) / 2L;
+        long centerZ = maxZ / 2L;
+        long halfW = Math.Max(q16, (maxX - minX) / 2L);
+        long halfH = Math.Max(q16, maxZ / 2L);
+
+        int armIndex = galaxySeed.NextInt(17UL, 4);
+        long targetPermille = 550L + galaxySeed.NextInt(29UL, 151);
+        long targetRadiusQ16 = (targetPermille * q16) / 1000L;
+        long r0Q16 = (5L * q16) / 8L;
+
+        int marginX = dimensions.Width >= 9 ? 2 : 1;
+        int marginY = dimensions.Height >= 7 ? 2 : 1;
+
+        HexCoord? bestInBand = null;
+        long bestBandScore = long.MaxValue;
+        HexCoord? bestFallback = null;
+        long bestFallbackScore = long.MaxValue;
+
+        for (int row = marginY; row <= dimensions.Height - 1 - marginY; row++)
+        {
+            for (int col = marginX; col <= dimensions.Width - 1 - marginX; col++)
+            {
+                (long px, long pz) = ToPlaneQ16(col, row);
+                long dxQ16 = ((px - centerX) * q16) / halfW;
+                long dzQ16 = ((pz - centerZ) * q16) / halfH;
+                long rSqQ32 = (dxQ16 * dxQ16) + (dzQ16 * dzQ16);
+                if (rSqQ32 < 100L)
+                {
+                    continue;
+                }
+
+                long rQ16 = IntegerSqrt(rSqQ32);
+
+                // Evaluate spiral arm angle at this candidate's actual radius via Q30 4-term Taylor series around r0 = 5/8,
+                // matching the shader's 4 * (theta - 2.45 * ln(r)) curve with 100% integer math.
+                long rForLogQ16 = Math.Clamp(rQ16, q16 / 4L, q16);
+                long uQ16 = ((rForLogQ16 - r0Q16) * 8L) / 5L;
+                long u2Q16 = (uQ16 * uQ16) / q16;
+                long u3Q16 = (u2Q16 * uQ16) / q16;
+                long u4Q16 = (u2Q16 * u2Q16) / q16;
+                long lnRQ30 = lnFiveEighthsQ30 + ((uQ16 - (u2Q16 / 2L) + (u3Q16 / 3L) - (u4Q16 / 4L)) * (DeterministicNoise.One / q16));
+                long armThetaQ30 = ((armIndex * DeterministicNoise.PiQ30) / 2L) + ((245L * lnRQ30) / 100L);
+                long armCosQ16 = DeterministicNoise.CosQ30(armThetaQ30) >> 14;
+                long armSinQ16 = DeterministicNoise.SinQ30(armThetaQ30) >> 14;
+
+                long projQ16 = ((dxQ16 * armCosQ16) + (dzQ16 * armSinQ16)) / q16;
+                long anglePenaltyQ16 = Math.Max(0L, rQ16 - projQ16);
+                long drQ16 = Math.Abs(rQ16 - targetRadiusQ16);
+
+                long jitter = galaxySeed.NextInt(unchecked((ulong)((row * dimensions.Width) + col + 2000)), 1024);
+                long score = (((anglePenaltyQ16 * 32L) + ((drQ16 * drQ16) / q16)) * 1024L) + jitter;
+
+                HexCoord candidate = HexCoord.FromOffset(col, row);
+                if (rSqQ32 is >= minRSqQ32 and <= maxRSqQ32)
+                {
+                    if (score < bestBandScore)
+                    {
+                        bestBandScore = score;
+                        bestInBand = candidate;
+                    }
+                }
+                else if (score < bestFallbackScore)
+                {
+                    bestFallbackScore = score;
+                    bestFallback = candidate;
+                }
+            }
+        }
+
+        return bestInBand ?? bestFallback ?? HexCoord.FromOffset(dimensions.Width / 2, dimensions.Height / 2);
+    }
+
+    private static long IntegerSqrt(long value)
+    {
+        if (value <= 0L)
+        {
+            return 0L;
+        }
+
+        long x = value;
+        long y = (x + 1L) >> 1;
+        while (y < x)
+        {
+            x = y;
+            y = (x + (value / x)) >> 1;
+        }
+
+        return x;
     }
 
     private static bool IsFarEnoughFromAll(HexCoord candidate, List<HexCoord> existing, int minSpacing)

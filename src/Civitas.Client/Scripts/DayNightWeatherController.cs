@@ -201,7 +201,7 @@ internal sealed partial class DayNightWeatherController : IDisposable
             EmissionEnergyMultiplier = 3.60f,
         };
 
-        _tornadoFunnelMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f);
+        _tornadoFunnelMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f, transparent: true);
         _tornadoDebrisMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.90f);
 
         _rainCloudMesh = BuildRainCloudMesh();

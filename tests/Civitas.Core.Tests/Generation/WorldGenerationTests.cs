@@ -1,5 +1,7 @@
+using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using NUnit.Framework;
 
@@ -362,8 +364,9 @@ internal sealed class WorldGenerationTests
             Assert.That(galA1.ToObjectArray(), Is.EqualTo(galA2.ToObjectArray()));
             Assert.That(galA1.ToObjectArray(), Is.Not.EqualTo(galB.ToObjectArray()));
 
-            // Turn-1 Fog invariant: only HomeSystemCoord at center is visible.
-            Assert.That(galA1.HomeSystemCoord, Is.EqualTo(HexCoord.FromOffset(dimensions.Width / 2, dimensions.Height / 2)));
+            // Turn-1 Fog invariant: only HomeSystemCoord on the outer spiral arm is visible.
+            Assert.That(galA1.HomeSystemCoord, Is.EqualTo(galA2.HomeSystemCoord));
+            Assert.That(galA1.HomeSystemCoord, Is.Not.EqualTo(HexCoord.FromOffset(dimensions.Width / 2, dimensions.Height / 2)));
             Assert.That(galA1.GetObject(galA1.HomeSystemCoord), Is.EqualTo(SpaceObjectKind.StarSystem));
             (int hCol, int hRow) = galA1.HomeSystemCoord.ToOffset();
             Assert.That(galA1.GetObject(hCol, hRow), Is.EqualTo(SpaceObjectKind.StarSystem));
@@ -553,9 +556,9 @@ internal sealed class WorldGenerationTests
             Assert.That(starSystem.MoonCoord, Is.EqualTo(new HexCoord(5, 6)));
             Assert.That(starSystem.Planets, Has.Count.EqualTo(7));
 
-            Assert.That(HashBuffer(galaxy.ToObjectArray()), Is.EqualTo(0xFE78_AAA0_3F8E_E70FUL));
-            Assert.That(galaxy.HomeSystemCoord, Is.EqualTo(new HexCoord(5, 5)));
-            Assert.That(galaxy.DeriveSystemSeed(galaxy.HomeSystemCoord).Value, Is.EqualTo(0x5BA6_1FCF_696D_9FABUL));
+            Assert.That(HashBuffer(galaxy.ToObjectArray()), Is.EqualTo(15_356_631_556_430_715_825UL));
+            Assert.That(galaxy.HomeSystemCoord, Is.EqualTo(new HexCoord(2, 8)));
+            Assert.That(galaxy.DeriveSystemSeed(galaxy.HomeSystemCoord).Value, Is.EqualTo(16_722_862_726_867_805_542UL));
         }
     }
 

@@ -19,10 +19,17 @@ internal sealed partial class WorldMapSceneBuilder
         using var lineSurface = new SurfaceTool();
         lineSurface.Begin(Mesh.PrimitiveType.Lines);
 
-        Vector3 minCorner = HexGridLayout.GetHexCenter(-SpaceNebulaApronMargin, -SpaceNebulaApronMargin, SpaceHexRadius);
-        Vector3 maxCorner = HexGridLayout.GetHexCenter(GalaxyDimensions.Width + SpaceNebulaApronMargin, GalaxyDimensions.Height + SpaceNebulaApronMargin, SpaceHexRadius);
-        Vector3 homeCenter = HexGridLayout.GetHexCenter(GalaxyMap.HomeSystemCoord, SpaceHexRadius);
-        HexMeshBuilder.AddStarfield(starfieldSurface, minCorner, maxCorner, y: -0.22f, starCount: _visualSkin.GalaxyStarCount, seed: unchecked((int)(ActiveSeed.Value >> 16)) ^ 0x47414C58, galacticDustBand: _visualSkin.UseDetailedCelestialBodies);
+        float maxGalaxyLocalX = MathF.Sqrt(3.0f) * ((GalaxyDimensions.Width - 1) + (GalaxyDimensions.Height > 1 ? 0.5f : 0.0f)) * SpaceHexRadius;
+        float maxGalaxyLocalZ = 1.5f * (GalaxyDimensions.Height - 1) * SpaceHexRadius;
+        float halfGalaxyX = MathF.Max(1.0f, maxGalaxyLocalX * 0.5f);
+        float halfGalaxyZ = MathF.Max(1.0f, maxGalaxyLocalZ * 0.5f);
+        var galaxyCenter = new Vector3(halfGalaxyX, 0.0f, halfGalaxyZ);
+
+        float starMarginX = halfGalaxyX + 90.0f;
+        float starMarginZ = halfGalaxyZ + 90.0f;
+        var starMinCorner = new Vector3(galaxyCenter.X - starMarginX, 0.0f, galaxyCenter.Z - starMarginZ);
+        var starMaxCorner = new Vector3(galaxyCenter.X + starMarginX, 0.0f, galaxyCenter.Z + starMarginZ);
+        HexMeshBuilder.AddStarfield(starfieldSurface, starMinCorner, starMaxCorner, y: -0.22f, starCount: _visualSkin.GalaxyStarCount, seed: unchecked((int)(ActiveSeed.Value >> 16)) ^ 0x47414C58, galacticDustBand: _visualSkin.UseDetailedCelestialBodies);
 
         for (int row = 0; row < GalaxyDimensions.Height; row++)
         {
@@ -33,9 +40,15 @@ internal sealed partial class WorldMapSceneBuilder
             }
         }
 
+        // Elliptical UV normalization matches GalaxyGenerator.PickHomeSystemCoord so Sol aligns with the outer spiral arm,
+        // while keeping quad bounds > 1.05x uvRadius so radial edge fade reaches 0.0 well inside the quad.
+        float spiralUvRadiusX = halfGalaxyX;
+        float spiralUvRadiusZ = halfGalaxyZ;
+        var spiralMinCorner = new Vector3(galaxyCenter.X - (spiralUvRadiusX * 1.12f), 0.0f, galaxyCenter.Z - (spiralUvRadiusZ * 1.12f));
+        var spiralMaxCorner = new Vector3(galaxyCenter.X + (spiralUvRadiusX * 1.12f), 0.0f, galaxyCenter.Z + (spiralUvRadiusZ * 1.12f));
         _galaxySpiralBackdropMesh = CreateMeshNode(
             "GalaxySpiralBackdrop",
-            HexMeshBuilder.CreateCenteredUvQuadMesh(minCorner, maxCorner, y: -0.24f, homeCenter, uvRadius: 34.0f),
+            HexMeshBuilder.CreateCenteredUvQuadMesh(spiralMinCorner, spiralMaxCorner, y: -0.24f, galaxyCenter, spiralUvRadiusX, spiralUvRadiusZ),
             SpaceNebulaShaderFactory.CreateSpiralGalaxyBackdropMaterial());
         layer.AddChild(_galaxySpiralBackdropMesh);
 

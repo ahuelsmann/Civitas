@@ -1,3 +1,4 @@
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Generation;
@@ -19,4 +20,11 @@ public sealed record PlanetDescriptor(
     /// </summary>
     public PlanetMap GenerateMap(HexMapDimensions dimensions, bool includeSampleBorder = true) =>
         PlanetMapGenerator.Generate(dimensions, Kind, PlanetSeed, includeSampleBorder);
+
+    /// <summary>
+    /// Lazily generates the full planetary hex map for this descriptor using <see cref="PlanetSeed"/>
+    /// and explicit celestial <paramref name="bodyKind"/> classification.
+    /// </summary>
+    public PlanetMap GenerateMap(HexMapDimensions dimensions, bool includeSampleBorder, PlanetBodyKind? bodyKind) =>
+        PlanetMapGenerator.Generate(dimensions, Kind, PlanetSeed, includeSampleBorder, bodyKind);
 }

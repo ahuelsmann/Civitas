@@ -48,6 +48,11 @@ public partial class Main : Node3D
     private HexCoord? _citySelectedCoord;
     private string? _cityStatusMessage;
     private bool _isDraggingMovePath;
+    private bool _chordPanJustUsed;
+    private bool _hasPendingLeftClick;
+    private bool _pendingLeftDoubleClick;
+    private Vector2 _pendingLeftClickPos;
+    private MapScale _pendingLeftClickScale;
     private HexCoord? _dragHoveredCoord;
     private int _dragPreviewMovementPoints = -1;
     private HexCoord _dragPreviewStartCoord;
@@ -75,7 +80,6 @@ public partial class Main : Node3D
             ToggleGrid: ToggleGridVisibility,
             ToggleFog: ToggleFogVisibility,
             ToggleViewMode: () => _cameraRig.ToggleViewMode(),
-            ToggleVisualSkin: ToggleVisualSkin,
             CycleTimeOfDay: CycleTimeOfDayFromAction,
             EndTurn: EndTurnFromAction,
             OpenOrSwitchLedger: tab => HandleLedgerTabAction(tab, toggleIfSame: false),
@@ -122,7 +126,9 @@ public partial class Main : Node3D
             () => _sceneBuilder.PlanetWrapPeriodX,
             _sceneBuilder.GetStarSystemFocusCenter,
             CanDrillDownAt,
-            TryExecuteDrillDownAt);
+            TryExecuteDrillDownAt,
+            _sceneBuilder.GetGalaxyFocusCenter,
+            _sceneBuilder.GetPanBounds);
 
         string[] userArgs = OS.GetCmdlineUserArgs();
         if (Array.Exists(userArgs, static arg => string.Equals(arg, "--planet=mars", StringComparison.OrdinalIgnoreCase)) &&
@@ -198,13 +204,28 @@ public partial class Main : Node3D
         _sceneBuilder.UpdateSpaceVisuals(delta, _elapsedSeconds, activeScale);
         _sceneBuilder.UpdateDayNightAndWeather(delta, activeScale, _sunLight, _fillLight, _worldEnvironment);
 
+        MouseButtonMask heldButtons = Input.GetMouseButtonMask();
+        if ((heldButtons & (MouseButtonMask.Left | MouseButtonMask.Right)) == 0)
+        {
+            _chordPanJustUsed = false;
+            _hasPendingLeftClick = false;
+            _pendingLeftDoubleClick = false;
+        }
+
         if (_isDraggingMovePath)
         {
-            if ((Input.GetMouseButtonMask() & MouseButtonMask.Right) == 0 ||
+            MouseButtonMask buttons = heldButtons;
+            if ((buttons & MouseButtonMask.Right) == 0 ||
+                (buttons & MouseButtonMask.Left) != 0 ||
                 _hud.IsLedgerOpen ||
                 _pauseMenu.IsOpen ||
                 !anyUnitSelected)
             {
+                if ((buttons & MouseButtonMask.Left) != 0)
+                {
+                    _chordPanJustUsed = true;
+                }
+
                 CancelMovePathDrag();
             }
             else
@@ -227,7 +248,6 @@ public partial class Main : Node3D
             _sceneBuilder.PlanetBorderGrid,
             _cachedEconomy,
             _isGridVisible,
-            _activeVisualSkin,
             activeScale == MapScale.Planet && _sceneBuilder.CanUpgradeAnyCamp(_selectedCoord),
             _selectedCoord,
             settlerSelectedAlive,

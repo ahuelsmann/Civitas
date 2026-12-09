@@ -1,4 +1,5 @@
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Generation;
@@ -8,6 +9,7 @@ public static partial class PlanetMapGenerator
     private static void ClassifyLandTiles(
         HexMapDimensions dimensions,
         PlanetKind kind,
+        PlanetBodyKind? bodyKind,
         BiomeProfile profile,
         long[] elevation,
         long[] ridge,
@@ -17,6 +19,7 @@ public static partial class PlanetMapGenerator
         WorldSeed climateSeed,
         TerrainKind[] terrain)
     {
+        bool isMoonSurface = bodyKind == PlanetBodyKind.Moon;
         long polarLatFloor = PctQ30(86);
         long tundraLatFloor = PctQ30(76);
         long equatorialLatCeiling = PctQ30(35);
@@ -51,6 +54,28 @@ public static partial class PlanetMapGenerator
             long m = moisture[i];
             long w = warmth[i];
             int roll = (int)(((climateSeed.NextUInt64((ulong)i + 5000UL) >> 32) * 100UL) >> 32);
+
+            if (isMoonSurface)
+            {
+                if (r >= PctQ30(82) && elev >= PctQ30(50))
+                {
+                    terrain[i] = TerrainKind.Mountain;
+                }
+                else if (elev >= PctQ30(58) || r >= PctQ30(72))
+                {
+                    terrain[i] = TerrainKind.Hills;
+                }
+                else if (m < PctQ30(36))
+                {
+                    terrain[i] = TerrainKind.DesertDunes;
+                }
+                else
+                {
+                    terrain[i] = TerrainKind.Desert;
+                }
+
+                continue;
+            }
 
             bool isPolarSnowBand = kind switch
             {
@@ -184,7 +209,7 @@ public static partial class PlanetMapGenerator
         }
 
         // Enforce 70/30 visual-calm Mountain budget (~5-7% of land on EarthLike) by demoting excess peaks to Hills.
-        if (kind == PlanetKind.EarthLike && landCount > 0)
+        if (!isMoonSurface && kind == PlanetKind.EarthLike && landCount > 0)
         {
             int maxMountains = Math.Max(2, (landCount * 7) / 100);
             if (mountainCandidates.Count > maxMountains)
@@ -240,11 +265,14 @@ public static partial class PlanetMapGenerator
     private static void EnsureAtLeastOneValidSettlerSpot(
         HexMapDimensions dimensions,
         PlanetKind kind,
+        PlanetBodyKind? bodyKind,
         bool[] isLand,
         TerrainKind[] terrain,
         WorldSeed seed)
     {
-        TerrainKind startTerrain = kind == PlanetKind.Mars ? TerrainKind.Desert : TerrainKind.Grassland;
+        TerrainKind startTerrain = kind == PlanetKind.Mars || bodyKind == PlanetBodyKind.Moon
+            ? TerrainKind.Desert
+            : TerrainKind.Grassland;
         if (HasValidStartingSettlerSpot(dimensions, isLand, terrain, startTerrain))
         {
             return;
@@ -336,11 +364,12 @@ public static partial class PlanetMapGenerator
     private static void EnsureEarthLikeBiomeDiversity(
         HexMapDimensions dimensions,
         PlanetKind kind,
+        PlanetBodyKind? bodyKind,
         bool[] isLand,
         TerrainKind[] terrain,
         WorldSeed climateSeed)
     {
-        if (kind != PlanetKind.EarthLike || dimensions.TotalTiles < 250)
+        if (bodyKind == PlanetBodyKind.Moon || kind != PlanetKind.EarthLike || dimensions.TotalTiles < 250)
         {
             return;
         }
@@ -356,11 +385,12 @@ public static partial class PlanetMapGenerator
     private static void EnsureMarsLandmarks(
         HexMapDimensions dimensions,
         PlanetKind kind,
+        PlanetBodyKind? bodyKind,
         bool[] isLand,
         TerrainKind[] terrain,
         WorldSeed climateSeed)
     {
-        if (kind != PlanetKind.Mars || dimensions.TotalTiles < 100)
+        if (bodyKind == PlanetBodyKind.Moon || kind != PlanetKind.Mars || dimensions.TotalTiles < 100)
         {
             return;
         }
@@ -492,10 +522,13 @@ public static partial class PlanetMapGenerator
     private static HexCoord PickStartingSettlerCoord(
         HexMapDimensions dimensions,
         PlanetKind kind,
+        PlanetBodyKind? bodyKind,
         TerrainKind[] terrain,
         WorldSeed seed)
     {
-        TerrainKind startTerrain = kind == PlanetKind.Mars ? TerrainKind.Desert : TerrainKind.Grassland;
+        TerrainKind startTerrain = kind == PlanetKind.Mars || bodyKind == PlanetBodyKind.Moon
+            ? TerrainKind.Desert
+            : TerrainKind.Grassland;
         HexCoord bestCoord = default;
         int bestScore = int.MinValue;
         ulong bestTieBreaker = ulong.MaxValue;

@@ -195,36 +195,6 @@ internal sealed partial class WorldMapSceneBuilder
         };
     }
 
-    private void AddSpaceOrbitalSpaceport(
-        Vector3 bodyPos,
-        int col,
-        int row,
-        Node3D models3D,
-        Node3D badges2D)
-    {
-        Node3D? orbitalPort = _models.Instantiate(
-            CivitasModelKind.Spaceport,
-            string.Create(CultureInfo.InvariantCulture, $"OrbitalSpaceport_{col}_{row}"),
-            bodyPos + new Vector3(0.44f, 0.08f, 0.22f),
-            yawRadians: 0.40f,
-            scale: 0.36f);
-        if (orbitalPort is not null)
-        {
-            models3D.AddChild(orbitalPort);
-        }
-
-        Sprite3D? portBadge = _badges2D.CreateMedallionSprite(
-            SymbolicBadgeKind.Spaceport,
-            string.Create(CultureInfo.InvariantCulture, $"OrbitalSpaceport2D_{col}_{row}"),
-            bodyPos + new Vector3(0.62f, 0.32f, 0.34f),
-            pixelSize: 0.0046f,
-            renderPriority: 8);
-        if (portBadge is not null)
-        {
-            badges2D.AddChild(portBadge);
-        }
-    }
-
     private void RenderSpaceUnitsAndSelection(
         IReadOnlyList<SpaceUnitState> units,
         HexMapDimensions dimensions,

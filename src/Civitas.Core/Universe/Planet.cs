@@ -17,6 +17,27 @@ public enum PlanetBodyKind
 }
 
 /// <summary>
+/// Domain helpers for <see cref="PlanetBodyKind"/> atmospheric and environmental rules.
+/// </summary>
+public static class PlanetBodyKindExtensions
+{
+    /// <summary>
+    /// Returns whether <paramref name="bodyKind"/> supports an atmosphere with dynamic weather systems.
+    /// Airless moons (<see cref="PlanetBodyKind.Moon"/>) and barren worlds (<see cref="PlanetBodyKind.Barren"/>)
+    /// have no weather.
+    /// </summary>
+    public static bool SupportsWeather(this PlanetBodyKind bodyKind)
+    {
+        if (!Enum.IsDefined(bodyKind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(bodyKind), bodyKind, "PlanetBodyKind must be a defined enum value.");
+        }
+
+        return bodyKind is not (PlanetBodyKind.Moon or PlanetBodyKind.Barren);
+    }
+}
+
+/// <summary>
 /// Strongly-typed planetary domain object supporting zero-waste lazy deterministic <see cref="PlanetWorldMap"/>
 /// materialization on first access or direct injection for already-generated worlds such as Earth.
 /// </summary>

@@ -11,10 +11,48 @@ internal sealed partial class WorldMapSceneBuilder
             .FindPlanetBySeed(Campaign.ActivePlanetDescriptor.PlanetSeed)?.BodyKind
         ?? PlanetBodyKind.Terrestrial;
 
-    private (float Height, float Bevel, Color Top, Color BevelColor, Color Skirt) GetTerrainStyle(TerrainKind kind)
+    private (float Height, float Bevel, Color Top, Color BevelColor, Color Skirt) GetTerrainStyle(TerrainKind kind, TerrainVariant variant = default)
     {
         (float height, float bevel, Color top, Color bevelCol, Color skirt) = _visualSkin.GetTerrainStyle(kind);
-        if (GetActivePlanetBodyKind() != PlanetBodyKind.DesertWorld)
+        PlanetBodyKind bodyKind = GetActivePlanetBodyKind();
+        if (bodyKind == PlanetBodyKind.Moon)
+        {
+            return kind switch
+            {
+                TerrainKind.DesertDunes => (
+                    height,
+                    bevel,
+                    Color.FromHtml("#4B5563"),
+                    Color.FromHtml("#3B4452"),
+                    Color.FromHtml("#2D3440")),
+                TerrainKind.Hills => (
+                    height,
+                    bevel,
+                    Color.FromHtml("#B4BCC8"),
+                    Color.FromHtml("#9CA3AF"),
+                    Color.FromHtml("#6B7280")),
+                TerrainKind.Mountain => (
+                    0.34f,
+                    0.05f,
+                    Color.FromHtml("#C4CBD6"),
+                    Color.FromHtml("#9CA3AF"),
+                    Color.FromHtml("#4B5563")),
+                TerrainKind.Desert when (variant.Index & 1) == 1 => (
+                    height,
+                    bevel,
+                    Color.FromHtml("#4B5563"),
+                    Color.FromHtml("#3B4452"),
+                    Color.FromHtml("#2D3440")),
+                _ => (
+                    height,
+                    bevel,
+                    Color.FromHtml("#9CA3AF"),
+                    Color.FromHtml("#838C99"),
+                    Color.FromHtml("#5B6370")),
+            };
+        }
+
+        if (bodyKind != PlanetBodyKind.DesertWorld)
         {
             return (height, bevel, top, bevelCol, skirt);
         }
@@ -87,6 +125,17 @@ internal sealed partial class WorldMapSceneBuilder
 
     private static Color GetTerrain2DColor(TerrainKind kind, PlanetBodyKind bodyKind)
     {
+        if (bodyKind == PlanetBodyKind.Moon)
+        {
+            return kind switch
+            {
+                TerrainKind.DesertDunes => Color.FromHtml("#374151"),
+                TerrainKind.Hills => Color.FromHtml("#737B88"),
+                TerrainKind.Mountain => Color.FromHtml("#9CA3AF"),
+                _ => Color.FromHtml("#59616E"),
+            };
+        }
+
         if (bodyKind == PlanetBodyKind.DesertWorld)
         {
             return kind switch

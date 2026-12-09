@@ -59,12 +59,14 @@ public partial class MultiScaleCameraRig : Node3D
     private Func<Vector3> _worldCenterResolver = static () => Vector3.Zero;
     private Func<Vector3>? _planetFocusResolver;
     private Func<Vector3>? _starSystemFocusResolver;
+    private Func<Vector3>? _galaxyFocusResolver;
     private Func<Vector3>? _cityFocusResolver;
     private Func<bool>? _canEnterCityResolver;
     private Func<MapScale, Vector2?, Vector3?, bool>? _canDrillDownResolver;
     private Func<MapScale, Vector2?, Vector3?, bool>? _tryExecuteDrillDownResolver;
     private Func<bool>? _suppressRightDragOrbitResolver;
     private Func<float>? _planetWrapPeriodXResolver;
+    private Func<MapScale, CameraPanBounds>? _panBoundsResolver;
     private Action<MapScale>? _onScaleChanged;
 
     private CameraViewMode _viewMode = CameraViewMode.Isometric25D;
@@ -82,6 +84,8 @@ public partial class MultiScaleCameraRig : Node3D
 
     private bool _isMiddleDragging;
     private bool _isRightDragging;
+    private bool _isChordPanning;
+    private bool _suppressOrbitUntilRightRelease;
     private bool _isNavigationLocked;
 
     public MapScale ActiveScale => _activeScale;
@@ -101,17 +105,21 @@ public partial class MultiScaleCameraRig : Node3D
         Func<float>? planetWrapPeriodXResolver = null,
         Func<Vector3>? starSystemFocusResolver = null,
         Func<MapScale, Vector2?, Vector3?, bool>? canDrillDownResolver = null,
-        Func<MapScale, Vector2?, Vector3?, bool>? tryExecuteDrillDownResolver = null)
+        Func<MapScale, Vector2?, Vector3?, bool>? tryExecuteDrillDownResolver = null,
+        Func<Vector3>? galaxyFocusResolver = null,
+        Func<MapScale, CameraPanBounds>? panBoundsResolver = null)
     {
         _worldCenterResolver = worldCenterResolver;
         _planetFocusResolver = planetFocusResolver;
         _starSystemFocusResolver = starSystemFocusResolver;
+        _galaxyFocusResolver = galaxyFocusResolver;
         _cityFocusResolver = cityFocusResolver;
         _canEnterCityResolver = canEnterCityResolver;
         _canDrillDownResolver = canDrillDownResolver;
         _tryExecuteDrillDownResolver = tryExecuteDrillDownResolver;
         _suppressRightDragOrbitResolver = suppressRightDragOrbitResolver;
         _planetWrapPeriodXResolver = planetWrapPeriodXResolver;
+        _panBoundsResolver = panBoundsResolver;
         _onScaleChanged = onScaleChanged;
         TransitionToScale(MapScale.Planet, GetDefaultOrthoSize(MapScale.Planet));
     }
@@ -136,6 +144,8 @@ public partial class MultiScaleCameraRig : Node3D
         {
             _isMiddleDragging = false;
             _isRightDragging = false;
+            _isChordPanning = false;
+            _suppressOrbitUntilRightRelease = false;
             return;
         }
 
@@ -152,6 +162,23 @@ public partial class MultiScaleCameraRig : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        MouseButtonMask buttons = Input.GetMouseButtonMask();
+        if ((buttons & ChordPanMask) != ChordPanMask)
+        {
+            _isChordPanning = false;
+        }
+
+        if ((buttons & MouseButtonMask.Right) == 0)
+        {
+            _isRightDragging = false;
+            _suppressOrbitUntilRightRelease = false;
+        }
+
+        if ((buttons & MouseButtonMask.Middle) == 0)
+        {
+            _isMiddleDragging = false;
+        }
+
         if (!_isNavigationLocked)
         {
             UpdateKeyboardControls(dt);
@@ -166,7 +193,7 @@ public partial class MultiScaleCameraRig : Node3D
         _currentYawDegrees = Mathf.Lerp(_currentYawDegrees, _targetYawDegrees, blend);
         _currentOrthoSize = Mathf.Lerp(_currentOrthoSize, _targetOrthoSize, blend);
         _smoothedTargetPosition = _smoothedTargetPosition.Lerp(_targetPosition, blend);
-        WrapPlanetTargetX();
+        ClampTargetsToPanBounds();
 
         if (!_isNavigationLocked)
         {
@@ -183,6 +210,8 @@ public partial class MultiScaleCameraRig : Node3D
         {
             _isMiddleDragging = false;
             _isRightDragging = false;
+            _isChordPanning = false;
+            _suppressOrbitUntilRightRelease = false;
             _targetOrthoSize = _currentOrthoSize;
             _targetPosition = _smoothedTargetPosition;
         }
@@ -232,7 +261,7 @@ public partial class MultiScaleCameraRig : Node3D
         _lastZoomWorldPosition = null;
         _targetPosition = ResolveFocusPosition(scale);
         _smoothedTargetPosition = _targetPosition;
-        WrapPlanetTargetX();
+        ClampTargetsToPanBounds();
         _targetOrthoSize = landingOrthoSize;
         _currentOrthoSize = landingOrthoSize;
         _onScaleChanged?.Invoke(scale);
@@ -244,43 +273,9 @@ public partial class MultiScaleCameraRig : Node3D
         MapScale.City => _cityFocusResolver is not null ? _cityFocusResolver() : _worldCenterResolver(),
         MapScale.Planet => _planetFocusResolver is not null ? _planetFocusResolver() : _worldCenterResolver(),
         MapScale.StarSystem => _starSystemFocusResolver is not null ? _starSystemFocusResolver() : _worldCenterResolver(),
+        MapScale.Galaxy => _galaxyFocusResolver is not null ? _galaxyFocusResolver() : _worldCenterResolver(),
         _ => _worldCenterResolver(),
     };
-
-    private void HandleMouseButton(InputEventMouseButton mouseButton)
-    {
-        if (mouseButton.ButtonIndex == MouseButton.Middle)
-        {
-            _isMiddleDragging = mouseButton.Pressed;
-            return;
-        }
-
-        if (mouseButton.ButtonIndex == MouseButton.Right)
-        {
-            if (mouseButton.Pressed && (_suppressRightDragOrbitResolver?.Invoke() ?? false))
-            {
-                _isRightDragging = false;
-                return;
-            }
-
-            _isRightDragging = mouseButton.Pressed;
-            return;
-        }
-
-        if (!mouseButton.Pressed)
-        {
-            return;
-        }
-
-        if (mouseButton.ButtonIndex == MouseButton.WheelUp)
-        {
-            ZoomTowardsCursor(mouseButton.Position, ZoomInFactor);
-        }
-        else if (mouseButton.ButtonIndex == MouseButton.WheelDown)
-        {
-            ZoomTowardsCursor(mouseButton.Position, ZoomOutFactor);
-        }
-    }
 
     private void ZoomTowardsCursor(Vector2 screenPosition, float zoomFactor)
     {
@@ -317,8 +312,15 @@ public partial class MultiScaleCameraRig : Node3D
                 float.IsFinite(targetDelta.Z) &&
                 targetDelta.LengthSquared() <= maxReasonableStep * maxReasonableStep)
             {
+                bool shifted = false;
                 _targetPosition += targetDelta;
                 if (WrapPlanetTargetX())
+                {
+                    shifted = true;
+                }
+
+                ClampTargetsToPanBounds();
+                if (shifted)
                 {
                     ApplyCameraTransform();
                 }
@@ -365,79 +367,6 @@ public partial class MultiScaleCameraRig : Node3D
         worldPoint = rayOrigin + (rayNormal * t);
         worldPoint.Y = planeY;
         return float.IsFinite(worldPoint.X) && float.IsFinite(worldPoint.Z);
-    }
-
-    private void HandleMouseMotion(InputEventMouseMotion mouseMotion)
-    {
-        if ((mouseMotion.ButtonMask & MouseButtonMask.Right) == 0)
-        {
-            _isRightDragging = false;
-        }
-
-        if ((mouseMotion.ButtonMask & MouseButtonMask.Middle) == 0)
-        {
-            _isMiddleDragging = false;
-        }
-
-        if (_isRightDragging)
-        {
-            _targetYawDegrees -= mouseMotion.Relative.X * MouseRotateSensitivity;
-            ClearPendingZoomTarget();
-        }
-
-        if (_isMiddleDragging)
-        {
-            float viewportHeight = MathF.Max(1.0f, GetViewport().GetVisibleRect().Size.Y);
-            float worldPerPixel = _currentOrthoSize / viewportHeight;
-            (Vector3 rightXZ, Vector3 forwardXZ) = GetCameraGroundAxes();
-            _targetPosition += ((-rightXZ * mouseMotion.Relative.X) + (forwardXZ * mouseMotion.Relative.Y)) * worldPerPixel;
-            ClearPendingZoomTarget();
-        }
-    }
-
-    private void UpdateKeyboardControls(float dt)
-    {
-        Vector2 pan = Vector2.Zero;
-        if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left))
-        {
-            pan.X -= 1.0f;
-        }
-
-        if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right))
-        {
-            pan.X += 1.0f;
-        }
-
-        if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up))
-        {
-            pan.Y += 1.0f;
-        }
-
-        if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down))
-        {
-            pan.Y -= 1.0f;
-        }
-
-        if (pan.LengthSquared() > 0.0f)
-        {
-            pan = pan.Normalized();
-            (Vector3 rightXZ, Vector3 forwardXZ) = GetCameraGroundAxes();
-            float speed = PanUnitsPerSecond * _currentOrthoSize * dt;
-            _targetPosition += ((rightXZ * pan.X) + (forwardXZ * pan.Y)) * speed;
-            ClearPendingZoomTarget();
-        }
-
-        if (Input.IsKeyPressed(Key.Q))
-        {
-            _targetYawDegrees += YawDegreesPerSecond * dt;
-            ClearPendingZoomTarget();
-        }
-
-        if (Input.IsKeyPressed(Key.E))
-        {
-            _targetYawDegrees -= YawDegreesPerSecond * dt;
-            ClearPendingZoomTarget();
-        }
     }
 
     private void UpdateActiveScaleFromOrthoSize()

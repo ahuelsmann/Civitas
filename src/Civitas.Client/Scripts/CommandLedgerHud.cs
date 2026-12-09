@@ -21,7 +21,6 @@ internal readonly record struct HudCallbacks(
     Action ToggleGrid,
     Action ToggleFog,
     Action ToggleViewMode,
-    Action ToggleVisualSkin,
     Action CycleTimeOfDay,
     Action EndTurn,
     Action<LedgerTabKind> OpenOrSwitchLedger,
@@ -117,7 +116,6 @@ public partial class CommandLedgerHud : CanvasLayer
     private Button _gridToggleButton = null!;
     private Button _fogToggleButton = null!;
     private Button _viewModeToggleButton = null!;
-    private Button _skinToggleButton = null!;
     private Button _timeCycleToggleButton = null!;
     private Button _endTurnButton = null!;
     private readonly Dictionary<LedgerTabKind, Button> _dockTabButtons = [];
@@ -161,7 +159,6 @@ public partial class CommandLedgerHud : CanvasLayer
         int UnlockedProgressionCount,
         bool GridVisible,
         bool FogEnabled,
-        VisualSkin3DId VisualSkin,
         TimeOfDayMode TimeMode,
         bool IsSpaceEra,
         WeatherKind SelectedWeather,
@@ -197,7 +194,6 @@ public partial class CommandLedgerHud : CanvasLayer
     private bool? _renderedGridVisible;
     private bool? _renderedFogEnabled;
     private CameraViewMode? _renderedViewMode;
-    private VisualSkin3DId? _renderedVisualSkin;
     private TimeOfDayMode? _renderedTimeMode;
     private bool _isSpaceEra;
     private int _renderedMaxMp = -1;
@@ -249,7 +245,7 @@ public partial class CommandLedgerHud : CanvasLayer
         BuildLedgerOverlay(_hudRoot);
 
         SyncScaleButtons(MapScale.Planet);
-        SyncCameraToggleButtons(isGridVisible: true, isFogEnabled: true, CameraViewMode.Isometric25D, VisualSkin3DId.OrganicAtlas, TimeOfDayMode.AutoCycle);
+        SyncCameraToggleButtons(isGridVisible: true, isFogEnabled: true, CameraViewMode.Isometric25D, TimeOfDayMode.AutoCycle);
         SyncLedgerTabButtons(isOpen: false, _activeLedgerTab);
         OnHudViewportResized();
     }
@@ -262,7 +258,6 @@ public partial class CommandLedgerHud : CanvasLayer
         BorderGrid borderGrid,
         CampaignEconomySnapshot economy,
         bool isGridVisible,
-        VisualSkin3DId visualSkin,
         bool canUpgradeCamp,
         HexCoord? selectedCoord,
         bool isSettlerSelected,
@@ -317,7 +312,6 @@ public partial class CommandLedgerHud : CanvasLayer
             session.Progression.UnlockedCount,
             isGridVisible,
             isFogEnabled,
-            visualSkin,
             timeMode,
             isSpaceEra,
             selectedWeather,
@@ -360,7 +354,7 @@ public partial class CommandLedgerHud : CanvasLayer
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
         UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage, isFogEnabled, contextVariant, activeBodyKind, current.ActivePlanetName, current.ActiveStarSystemName);
-        SyncCameraToggleButtons(isGridVisible, isFogEnabled, viewMode, visualSkin, timeMode);
+        SyncCameraToggleButtons(isGridVisible, isFogEnabled, viewMode, timeMode);
     }
 
     private static PlanetaryUnitState? ResolveDisplayUnit(

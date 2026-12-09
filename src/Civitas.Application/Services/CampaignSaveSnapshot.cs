@@ -151,6 +151,9 @@ public sealed record CampaignSaveSnapshot(
     /// <summary>Optional rival nation count configured for the homeworld.</summary>
     public int? RivalCount { get; init; }
 
+    /// <summary>Indicates snapshots written after #39 moved Sol to an outer galactic spiral arm.</summary>
+    public bool? UsesOuterArmSol { get; init; }
+
     /// <summary>
     /// Captures a deterministic <see cref="CampaignSaveSnapshot"/> from a live <see cref="MultiScaleCampaignSession"/>.
     /// </summary>
@@ -270,6 +273,7 @@ public sealed record CampaignSaveSnapshot(
             StarSystemDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.StarSystemDimensions),
             GalaxyDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.GalaxyDimensions),
             RivalCount = campaign.HomePlanetSession.RivalNations.Count,
+            UsesOuterArmSol = true,
         };
     }
 }

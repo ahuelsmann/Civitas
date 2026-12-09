@@ -1,5 +1,7 @@
+using Civitas.Core.AI;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
+using Civitas.Core.Sites;
 using Civitas.Core.Units;
 using Civitas.Core.World;
 using Godot;
@@ -450,6 +452,36 @@ internal sealed partial class WorldMapSceneBuilder
         return true;
     }
 
+    private bool IsTileBlockedForRoad(HexCoord canonicalCoord)
+    {
+        if (Session.GetSettlementStage(canonicalCoord) != SettlementStage.None ||
+            Session.Sites.TryGetSiteAt(canonicalCoord, out _))
+        {
+            return true;
+        }
+
+        foreach (RivalNationState rival in Session.RivalNations)
+        {
+            foreach (HexCoord camp in rival.CampPositions)
+            {
+                if (camp == canonicalCoord)
+                {
+                    return true;
+                }
+            }
+
+            foreach (HexCoord city in rival.CityPositions)
+            {
+                if (city == canonicalCoord)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private void RenderConstructedPlanetRoads(SurfaceTool surface)
     {
         if (Session.RoadTiles.Count == 0)
@@ -462,6 +494,11 @@ internal sealed partial class WorldMapSceneBuilder
 
         foreach (HexCoord roadCoord in Session.RoadTiles)
         {
+            if (IsTileBlockedForRoad(roadCoord))
+            {
+                continue;
+            }
+
             (int col, int row) = roadCoord.ToOffset();
             if (!TryGetVisualVisibility(Session.Fog, roadCoord, out VisibilityState vis) || vis == VisibilityState.Unexplored)
             {

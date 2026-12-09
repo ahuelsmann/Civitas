@@ -74,7 +74,11 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
         MultiScaleCampaignSession campaign = AsyncCampaignGeneratorService.GenerateSynchronously(request);
 
         HexCoord targetSystemCoord = snapshot.ActiveStarSystemCoord is { } sysCoord
-            ? new HexCoord(sysCoord.Q, sysCoord.R)
+            ? ResolveRestoredStarSystemCoord(
+                campaign,
+                galaxyDims,
+                new HexCoord(sysCoord.Q, sysCoord.R),
+                isLegacyPreOuterArmLayout: snapshot.UsesOuterArmSol != true)
             : campaign.GalaxySession.Map.HomeSystemCoord;
         HexCoord targetPlanetCoord = snapshot.ActivePlanetCoord is { } planetCoord
             ? new HexCoord(planetCoord.Q, planetCoord.R)
@@ -159,5 +163,49 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
         }
 
         return campaign;
+    }
+
+    private static HexCoord ResolveRestoredStarSystemCoord(
+        MultiScaleCampaignSession campaign,
+        HexMapDimensions galaxyDims,
+        HexCoord requestedSystemCoord,
+        bool isLegacyPreOuterArmLayout)
+    {
+        (int col, int row) = requestedSystemCoord.ToOffset();
+        if (!galaxyDims.IsOffsetInBounds(col, row))
+        {
+            return requestedSystemCoord;
+        }
+
+        if (!isLegacyPreOuterArmLayout)
+        {
+            return requestedSystemCoord;
+        }
+
+        // Backward compatibility for legacy v1 snapshots saved before #39 moved Sol off galactic center.
+        HexCoord legacyCenter = HexCoord.FromOffset(galaxyDims.Width / 2, galaxyDims.Height / 2);
+        if (requestedSystemCoord == legacyCenter)
+        {
+            return campaign.GalaxySession.Map.HomeSystemCoord;
+        }
+
+        if (campaign.Universe.FindStarSystem(requestedSystemCoord) is not null)
+        {
+            return requestedSystemCoord;
+        }
+
+        HexCoord nearest = campaign.GalaxySession.Map.HomeSystemCoord;
+        int bestDistance = int.MaxValue;
+        foreach (Civitas.Core.Universe.StarSystem system in campaign.Universe.StarSystems)
+        {
+            int dist = requestedSystemCoord.DistanceTo(system.Coord);
+            if (dist < bestDistance)
+            {
+                bestDistance = dist;
+                nearest = system.Coord;
+            }
+        }
+
+        return nearest;
     }
 }

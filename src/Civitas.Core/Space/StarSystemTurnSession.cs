@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Space;
@@ -468,7 +469,10 @@ public sealed class StarSystemTurnSession
 
     private ColonizedBody CreatePlanetSurface(PlanetDescriptor descriptor)
     {
-        PlanetMap planetMap = descriptor.GenerateMap(PlanetDimensions, includeSampleBorder: false);
+        PlanetBodyKind bodyKind = Map.GetObject(descriptor.SystemCoord) == SpaceObjectKind.Moon
+            ? PlanetBodyKind.Moon
+            : UniverseBuilder.MapBodyKind(descriptor, isHomeworld: false);
+        PlanetMap planetMap = descriptor.GenerateMap(PlanetDimensions, includeSampleBorder: false, bodyKind: bodyKind);
         var starterStockpile = new ResourceStockpile(food: 12, materials: 10, energy: 6, credits: 16);
         var planetSession = new PlanetTurnSession(
             PlanetDimensions,
@@ -479,7 +483,8 @@ public sealed class StarSystemTurnSession
             resourceDeposits: planetMap.ToResourceDepositArray(),
             initialStockpile: starterStockpile,
             progressionGraph: null,
-            worldSeed: descriptor.PlanetSeed);
+            worldSeed: descriptor.PlanetSeed,
+            bodyKind: bodyKind);
         planetSession.EnableWeather(descriptor.PlanetSeed);
         return new ColonizedBody(descriptor, planetMap, planetSession);
     }

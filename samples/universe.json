@@ -62,8 +62,8 @@
   ],
   "roadTiles": [
     {
-      "q": 24,
-      "r": 13
+      "q": 25,
+      "r": 12
     }
   ],
   "activeWeather": [
@@ -93,8 +93,8 @@
     }
   ],
   "activeStarSystemCoord": {
-    "q": 10,
-    "r": 12
+    "q": 16,
+    "r": 5
   },
   "activePlanetCoord": {
     "q": 9,
@@ -120,5 +120,6 @@
     "height": 24,
     "wrapsEastWest": false
   },
-  "rivalCount": 2
+  "rivalCount": 2,
+  "usesOuterArmSol": true
 }

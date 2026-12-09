@@ -14,9 +14,7 @@ internal sealed partial class WorldMapSceneBuilder
 {
     public void RefreshPlanetDynamicVisuals(HexCoord? selectedCoord, bool isSettlerSelected = false, int? selectedUnitId = null)
     {
-        if (_planetFog3DCloudsMesh is null ||
-            _planetFog3DMistMesh is null ||
-            _planetFog2DCloudsMesh is null ||
+        if (_planetFog3DMistMesh is null ||
             _planetFog2DMistMesh is null ||
             _planetEntitiesMesh is null ||
             _planetHighlightsMesh is null)
@@ -24,93 +22,39 @@ internal sealed partial class WorldMapSceneBuilder
             return;
         }
 
-        using var cloud3DSurface = new SurfaceTool();
-        cloud3DSurface.Begin(Mesh.PrimitiveType.Triangles);
-
         using var mist3DSurface = new SurfaceTool();
         mist3DSurface.Begin(Mesh.PrimitiveType.Triangles);
-
-        using var cloud2DSurface = new SurfaceTool();
-        cloud2DSurface.Begin(Mesh.PrimitiveType.Triangles);
 
         using var mist2DSurface = new SurfaceTool();
         mist2DSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        Span<bool> edgeTouchesRevealed = stackalloc bool[6];
-        Span<float> edgeRevealedHeights = stackalloc float[6];
-
-        for (int row = -PlanetPolarApronRows; row < PlanetDimensions.Height + PlanetPolarApronRows; row++)
+        if (_isFogEnabled)
         {
-            for (int col = -PlanetWrapMarginCols; col < PlanetDimensions.Width + PlanetWrapMarginCols; col++)
-            {
-                int canonicalCol = PlanetDimensions.WrapOffsetColumn(col);
-                HexCoord visualCoord = HexCoord.FromOffset(col, row);
-                Vector3 center = HexGridLayout.GetHexCenter(visualCoord, PlanetHexRadius);
-                int seed = (canonicalCol * 486187739) ^ (row * 1610612741);
+            HexMeshBuilder.AddPlanetFbmMistSurface(
+                mist3DSurface,
+                PlanetDimensions,
+                PlanetHexRadius,
+                PlanetWrapMarginCols,
+                PlanetPolarApronRows,
+                isFlat2D: false,
+                (col, row) => GetVisualVisibility(Session.Fog, col, row),
+                (col, row) => GetTerrainStyle(Session.GetTerrain(col, row)).Height);
 
-                bool isInPolarBounds = row >= 0 && row < PlanetDimensions.Height;
-                if (isInPolarBounds)
-                {
-                    VisibilityState vis = GetVisualVisibility(Session.Fog, canonicalCol, row);
-                    if (vis == VisibilityState.Visible)
-                    {
-                        continue;
-                    }
-
-                    float terrainHeight = GetTerrainStyle(Session.GetTerrain(canonicalCol, row)).Height;
-                    if (vis == VisibilityState.Explored)
-                    {
-                        HexMeshBuilder.AddExploredMistTile(mist3DSurface, center, PlanetHexRadius, terrainHeight);
-                        HexMeshBuilder.AddExploredMistTile(mist2DSurface, center, PlanetHexRadius, 0.04f);
-                        continue;
-                    }
-                }
-
-                for (int d = 0; d < 6; d++)
-                {
-                    HexDirection dir = (HexDirection)d;
-                    HexCoord nVisual = visualCoord.Neighbor(dir);
-                    (int nVisCol, int nVisRow) = nVisual.ToOffset();
-                    if (nVisRow >= 0 && nVisRow < PlanetDimensions.Height)
-                    {
-                        int nCanonCol = PlanetDimensions.WrapOffsetColumn(nVisCol);
-                        VisibilityState nVis = GetVisualVisibility(Session.Fog, nCanonCol, nVisRow);
-                        if (nVis != VisibilityState.Unexplored)
-                        {
-                            edgeTouchesRevealed[d] = true;
-                            edgeRevealedHeights[d] = GetTerrainStyle(Session.GetTerrain(nCanonCol, nVisRow)).Height;
-                            continue;
-                        }
-                    }
-
-                    edgeTouchesRevealed[d] = false;
-                    edgeRevealedHeights[d] = 0.0f;
-                }
-
-                HexMeshBuilder.AddSeamlessCloudFogTile(
-                    cloud3DSurface,
-                    mist3DSurface,
-                    center,
-                    PlanetHexRadius,
-                    edgeTouchesRevealed,
-                    edgeRevealedHeights,
-                    seed,
-                    _visualSkin);
-
-                HexMeshBuilder.AddFlat2DCloudFogTile(
-                    cloud2DSurface,
-                    center,
-                    PlanetHexRadius,
-                    y: 0.85f,
-                    edgeTouchesRevealed,
-                    seed);
-            }
+            HexMeshBuilder.AddPlanetFbmMistSurface(
+                mist2DSurface,
+                PlanetDimensions,
+                PlanetHexRadius,
+                PlanetWrapMarginCols,
+                PlanetPolarApronRows,
+                isFlat2D: true,
+                (col, row) => GetVisualVisibility(Session.Fog, col, row),
+                (col, row) => GetTerrainStyle(Session.GetTerrain(col, row)).Height);
         }
 
-        _planetFog3DCloudsMesh.Mesh = cloud3DSurface.Commit();
         _planetFog3DMistMesh.Mesh = mist3DSurface.Commit();
-        _planetFog2DCloudsMesh.Mesh = cloud2DSurface.Commit();
         _planetFog2DMistMesh.Mesh = mist2DSurface.Commit();
+        _planetFog3DMistMesh.Visible = _isFogEnabled && !_isSymbolic2DMode;
+        _planetFog2DMistMesh.Visible = _isFogEnabled && _isSymbolic2DMode;
 
         ClearNodeChildren(_planetDynamicModels);
         ClearNodeChildren(_planet2DDynamicBadges);
@@ -129,6 +73,7 @@ internal sealed partial class WorldMapSceneBuilder
 
         var occupiedCenterCoords = new HashSet<HexCoord>();
 
+        AddRoadCorridor(entityShaded);
         RenderConstructedPlanetRoads(entityShaded);
 
         var unitCountAtCoord = new Dictionary<HexCoord, int>();

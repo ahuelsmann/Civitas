@@ -1,5 +1,6 @@
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Generation;
@@ -250,7 +251,8 @@ public static partial class PlanetMapGenerator
         TerrainKind[] terrain,
         BorderGrid borderGrid,
         HexCoord startingSettlerCoord,
-        WorldSeed depositSeed)
+        WorldSeed depositSeed,
+        PlanetBodyKind? bodyKind = null)
     {
         var deposits = new TileResourceDeposit?[dimensions.TotalTiles];
         ReadOnlySpan<TileBorderState> borderTiles = borderGrid.Tiles;
@@ -265,7 +267,7 @@ public static partial class PlanetMapGenerator
 
             int roll = (int)(((depositSeed.NextUInt64((ulong)i + 3000UL) >> 32) * 1000UL) >> 32);
             bool adjVolcano = terrain[i] == TerrainKind.Hills && HasAdjacentTerrain(dimensions, terrain, i, TerrainKind.Volcano);
-            TileResourceDeposit? candidate = ResolveBiomeDeposit(terrain[i], roll, adjVolcano);
+            TileResourceDeposit? candidate = ResolveBiomeDeposit(terrain[i], roll, adjVolcano, bodyKind);
             if (candidate.HasValue && IsSpacedSeaLifeFlavor(candidate.Value.Flavor))
             {
                 HexCoord coord = HexCoord.FromOffset(i % dimensions.Width, i / dimensions.Width);
@@ -297,8 +299,32 @@ public static partial class PlanetMapGenerator
     private static bool IsSpacedSeaLifeFlavor(ResourceDepositFlavor flavor) =>
         flavor is ResourceDepositFlavor.Whales or ResourceDepositFlavor.Sharks or ResourceDepositFlavor.TunaSchools;
 
-    private static TileResourceDeposit? ResolveBiomeDeposit(TerrainKind terrain, int roll, bool adjacentToVolcano)
+    private static TileResourceDeposit? ResolveBiomeDeposit(
+        TerrainKind terrain,
+        int roll,
+        bool adjacentToVolcano,
+        PlanetBodyKind? bodyKind = null)
     {
+        if (bodyKind == PlanetBodyKind.Moon)
+        {
+            return terrain switch
+            {
+                TerrainKind.Desert when roll < 42 => new TileResourceDeposit(ResourceKind.Materials, 2, flavor: ResourceDepositFlavor.Iron),
+                TerrainKind.Desert when roll < 74 => new TileResourceDeposit(ResourceKind.Materials, 2, flavor: ResourceDepositFlavor.Stone),
+                TerrainKind.Desert when roll < 96 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gold),
+                TerrainKind.DesertDunes when roll < 52 => new TileResourceDeposit(ResourceKind.Materials, 2, flavor: ResourceDepositFlavor.Stone),
+                TerrainKind.DesertDunes when roll < 86 => new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.Uranium),
+                TerrainKind.Hills when roll < 58 => new TileResourceDeposit(ResourceKind.Materials, roll < 22 ? 3 : 2, flavor: ResourceDepositFlavor.Iron),
+                TerrainKind.Hills when roll < 95 => new TileResourceDeposit(ResourceKind.Materials, 2, flavor: ResourceDepositFlavor.Stone),
+                TerrainKind.Hills when roll < 118 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gold),
+                TerrainKind.Mountain when roll < 54 => new TileResourceDeposit(ResourceKind.Materials, 3, flavor: ResourceDepositFlavor.Iron),
+                TerrainKind.Mountain when roll < 76 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gold),
+                TerrainKind.Mountain when roll < 96 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gems),
+                TerrainKind.Mountain when roll < 112 => new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.Uranium),
+                _ => null,
+            };
+        }
+
         if (adjacentToVolcano && roll < 240)
         {
             return new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.GeothermalVent);

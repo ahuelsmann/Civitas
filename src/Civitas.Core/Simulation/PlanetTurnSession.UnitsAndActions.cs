@@ -296,7 +296,8 @@ public sealed partial class PlanetTurnSession
             _resourceDeposits,
             _tileImprovements,
             Stockpile,
-            coord => Sites.TryGetSiteAt(coord, out _));
+            coord => Sites.TryGetSiteAt(coord, out _),
+            IsRivalSettlementTile);
 
         UnitActionResult result = PlanetaryUnitActionResolver.Execute(unit, actionKind, targetCoord, context);
         LastUnitActionResult = result;

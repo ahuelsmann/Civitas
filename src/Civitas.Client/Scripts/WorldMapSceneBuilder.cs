@@ -11,6 +11,14 @@ using Godot;
 
 namespace Civitas.Client;
 
+internal readonly record struct CameraPanBounds(
+    bool ClampX,
+    float MinX,
+    float MaxX,
+    bool ClampZ,
+    float MinZ,
+    float MaxZ);
+
 internal sealed partial class WorldMapSceneBuilder : IDisposable
 {
     public const float PlanetHexRadius = 1.0f;
@@ -49,7 +57,6 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private MeshInstance3D? _planetBorder3DMesh;
     private MeshInstance3D? _planetCrossingBeaconsMesh;
     private MeshInstance3D? _planetGrid3DLines;
-    private MeshInstance3D? _planetFog3DCloudsMesh;
     private MeshInstance3D? _planetFog3DMistMesh;
     private MeshInstance3D? _planetEntitiesMesh;
     private MeshInstance3D? _planetResourceEmissiveMesh;
@@ -60,7 +67,6 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private Node3D? _planet2DTerrainDecals;
     private MeshInstance3D? _planetBorder2DMesh;
     private MeshInstance3D? _planetGrid2DLines;
-    private MeshInstance3D? _planetFog2DCloudsMesh;
     private MeshInstance3D? _planetFog2DMistMesh;
     private Node3D? _planet2DDynamicBadges;
 
@@ -275,6 +281,40 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         return (sunWorld + earthMoonCenter) * 0.5f;
     }
 
+    public Vector3 GetGalaxyFocusCenter()
+    {
+        Vector3 offset = GetLayerOffset(MapScale.Galaxy);
+        return offset + (HexGridLayout.GetHexCenter(HomeSystemCoord, SpaceHexRadius) * GalaxyScaleFactor);
+    }
+
+    public CameraPanBounds GetPanBounds(MapScale scale)
+    {
+        (HexMapDimensions dims, float hexRadius, Vector3 offset, float scaleFactor) = scale switch
+        {
+            MapScale.City => (
+                ActiveCityMap?.Dimensions ?? new HexMapDimensions(CityMap.DefaultWidth, CityMap.DefaultHeight, wrapsEastWest: false),
+                CityMapSceneRenderer.CityHexRadius,
+                Vector3.Zero,
+                1.0f),
+            MapScale.StarSystem => (StarSystemDimensions, SpaceHexRadius, GetLayerOffset(MapScale.StarSystem), StarSystemScaleFactor),
+            MapScale.Galaxy => (GalaxyDimensions, SpaceHexRadius, GetLayerOffset(MapScale.Galaxy), GalaxyScaleFactor),
+            _ => (PlanetDimensions, PlanetHexRadius, Vector3.Zero, 1.0f),
+        };
+
+        const float hudMarginHexes = 1.5f;
+        float marginWorld = hudMarginHexes * hexRadius * scaleFactor;
+        float maxLocalX = MathF.Sqrt(3.0f) * ((dims.Width - 1) + (dims.Height > 1 ? 0.5f : 0.0f)) * hexRadius;
+        float maxLocalZ = 1.5f * (dims.Height - 1) * hexRadius;
+
+        return new CameraPanBounds(
+            ClampX: scale != MapScale.Planet || !dims.WrapsEastWest,
+            MinX: offset.X - marginWorld,
+            MaxX: offset.X + (maxLocalX * scaleFactor) + marginWorld,
+            ClampZ: true,
+            MinZ: offset.Z - marginWorld,
+            MaxZ: offset.Z + (maxLocalZ * scaleFactor) + marginWorld);
+    }
+
     public Vector3 GetLayerOffset(MapScale scale)
     {
         Vector3 planetCenter = HexGridLayout.GetMapCenter(PlanetDimensions, PlanetHexRadius);
@@ -313,7 +353,6 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         if (_planetPropModels is not null) _planetPropModels.Visible = is3D;
         if (_planetBorder3DMesh is not null) _planetBorder3DMesh.Visible = is3D;
         if (_planetCrossingBeaconsMesh is not null) _planetCrossingBeaconsMesh.Visible = is3D;
-        if (_planetFog3DCloudsMesh is not null) _planetFog3DCloudsMesh.Visible = is3D;
         if (_planetFog3DMistMesh is not null) _planetFog3DMistMesh.Visible = is3D;
         if (_planetEntitiesMesh is not null) _planetEntitiesMesh.Visible = is3D;
         if (_planetResourceEmissiveMesh is not null) _planetResourceEmissiveMesh.Visible = is3D;
@@ -324,7 +363,6 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         if (_planetTerrain2DOverlayMesh is not null) _planetTerrain2DOverlayMesh.Visible = is2D;
         if (_planet2DTerrainDecals is not null) _planet2DTerrainDecals.Visible = is2D;
         if (_planetBorder2DMesh is not null) _planetBorder2DMesh.Visible = is2D;
-        if (_planetFog2DCloudsMesh is not null) _planetFog2DCloudsMesh.Visible = is2D;
         if (_planetFog2DMistMesh is not null) _planetFog2DMistMesh.Visible = is2D;
         if (_planet2DDynamicBadges is not null) _planet2DDynamicBadges.Visible = is2D;
         if (_planetGrid2DLines is not null) _planetGrid2DLines.Visible = is2D && _isGridVisible;

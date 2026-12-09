@@ -124,7 +124,8 @@ public sealed class AiSimulationCoordinator
         BorderGrid borderGrid,
         HexCoord? playerSettlerCoord,
         IReadOnlyDictionary<int, SettlementStage> playerSettlements,
-        BorderCrossingRegime playerCrossingRegime = BorderCrossingRegime.Customs)
+        BorderCrossingRegime playerCrossingRegime = BorderCrossingRegime.Customs,
+        IReadOnlySet<HexCoord>? blockedRoadTiles = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(turnNumber, 1);
         ArgumentNullException.ThrowIfNull(dimensions);
@@ -177,7 +178,8 @@ public sealed class AiSimulationCoordinator
                 borderGrid,
                 WorldSeed,
                 turnNumber,
-                sightings);
+                sightings,
+                blockedRoadTiles);
         }
     }
 

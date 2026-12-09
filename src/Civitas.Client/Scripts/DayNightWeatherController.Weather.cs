@@ -3,6 +3,7 @@ using Civitas.Core.City;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 using Godot;
@@ -81,7 +82,9 @@ internal sealed partial class DayNightWeatherController
         ClearChildren(_planetWeather3DRoot);
         ClearChildren(_planetWeather2DRoot);
 
-        if (_planetWeather3DRoot is null || _planetWeather2DRoot is null)
+        if (_planetWeather3DRoot is null ||
+            _planetWeather2DRoot is null ||
+            !session.BodyKind.SupportsWeather())
         {
             return;
         }
@@ -305,13 +308,14 @@ internal sealed partial class DayNightWeatherController
         using var surf = new SurfaceTool();
         surf.Begin(Mesh.PrimitiveType.Triangles);
 
+        const float funnelAlpha = 0.78f;
         ReadOnlySpan<(float Y, float R, float Ox, float Oz, string TopHex, string SideHex)> tiers =
         [
-            (0.00f, 0.07f, 0.00f, 0.00f, "#CBD5E1", "#94A3B8"),
-            (0.18f, 0.13f, 0.03f, -0.02f, "#94A3B8", "#64748B"),
-            (0.38f, 0.21f, -0.03f, 0.03f, "#64748B", "#475569"),
-            (0.60f, 0.32f, 0.02f, 0.02f, "#475569", "#334155"),
-            (0.84f, 0.46f, -0.02f, -0.02f, "#334155", "#1E293B"),
+            (0.00f, 0.07f, 0.00f, 0.00f, "#E2E8F0", "#CBD5E1"),
+            (0.18f, 0.13f, 0.03f, -0.02f, "#CBD5E1", "#B8C4D4"),
+            (0.38f, 0.21f, -0.03f, 0.03f, "#CBD5E1", "#94A3B8"),
+            (0.60f, 0.32f, 0.02f, 0.02f, "#B8C4D4", "#94A3B8"),
+            (0.84f, 0.46f, -0.02f, -0.02f, "#94A3B8", "#7B8CA3"),
         ];
 
         for (int i = 0; i < tiers.Length; i++)
@@ -324,12 +328,18 @@ internal sealed partial class DayNightWeatherController
                 r,
                 h,
                 sides: 7,
-                Color.FromHtml(topHex),
-                Color.FromHtml(sideHex));
+                Color.FromHtml(topHex) with { A = funnelAlpha },
+                Color.FromHtml(sideHex) with { A = funnelAlpha });
         }
 
-        // Swirling upper cloud collar
-        HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(0.0f, 1.04f, 0.0f), new Vector3(0.52f, 0.16f, 0.48f), 1, Color.FromHtml("#475569"), Color.FromHtml("#1E293B"));
+        // Swirling upper cloud collar (dusty silver-grey translucent)
+        HexMeshBuilder.AddFacetedCloudSphere(
+            surf,
+            new Vector3(0.0f, 1.04f, 0.0f),
+            new Vector3(0.52f, 0.16f, 0.48f),
+            1,
+            Color.FromHtml("#CBD5E1") with { A = funnelAlpha },
+            Color.FromHtml("#94A3B8") with { A = funnelAlpha });
         return surf.Commit();
     }
 

@@ -56,14 +56,14 @@ internal sealed partial class Symbolic2DBadgeLibrary
         return result;
     }
 
-    private static Color SampleMountainDecal(float x, float y, float aa, bool isMars)
+    private static Color SampleMountainDecal(float x, float y, float aa, bool isMars, bool isMoon)
     {
-        Color contourCol = isMars ? Color.FromHtml("#D47B52") : Color.FromHtml("#647D94");
+        Color contourCol = isMoon ? Color.FromHtml("#9CA3AF") : isMars ? Color.FromHtml("#D47B52") : Color.FromHtml("#647D94");
         Color inkCol = Color.FromHtml("#0B1524");
-        Color rockLeft = isMars ? Color.FromHtml("#9E4E38") : Color.FromHtml("#7B8FA3");
-        Color rockRight = isMars ? Color.FromHtml("#5B2B22") : Color.FromHtml("#445464");
-        Color capLeft = isMars ? Color.FromHtml("#E3966F") : Color.FromHtml("#E6F1FA");
-        Color capRight = isMars ? Color.FromHtml("#B86244") : Color.FromHtml("#B0C6DA");
+        Color rockLeft = isMoon ? Color.FromHtml("#9CA3AF") : isMars ? Color.FromHtml("#9E4E38") : Color.FromHtml("#7B8FA3");
+        Color rockRight = isMoon ? Color.FromHtml("#4B5563") : isMars ? Color.FromHtml("#5B2B22") : Color.FromHtml("#445464");
+        Color capLeft = isMoon ? Color.FromHtml("#D1D5DB") : isMars ? Color.FromHtml("#E3966F") : Color.FromHtml("#E6F1FA");
+        Color capRight = isMoon ? Color.FromHtml("#9CA3AF") : isMars ? Color.FromHtml("#B86244") : Color.FromHtml("#B0C6DA");
 
         var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
 
@@ -148,12 +148,12 @@ internal sealed partial class Symbolic2DBadgeLibrary
         return dst;
     }
 
-    private static Color SampleHillsDecal(float x, float y, float aa, bool isMars)
+    private static Color SampleHillsDecal(float x, float y, float aa, bool isMars, bool isMoon)
     {
-        Color ringOuter = isMars ? Color.FromHtml("#BD6844") : Color.FromHtml("#5D8C72");
-        Color ringMid = isMars ? Color.FromHtml("#D68159") : Color.FromHtml("#7AAE90");
-        Color ringInner = isMars ? Color.FromHtml("#EB9F77") : Color.FromHtml("#9DCBB0");
-        Color fillTint = isMars ? Color.FromHtml("#7B3D2A") : Color.FromHtml("#3C5D4B");
+        Color ringOuter = isMoon ? Color.FromHtml("#6B7280") : isMars ? Color.FromHtml("#BD6844") : Color.FromHtml("#5D8C72");
+        Color ringMid = isMoon ? Color.FromHtml("#9CA3AF") : isMars ? Color.FromHtml("#D68159") : Color.FromHtml("#7AAE90");
+        Color ringInner = isMoon ? Color.FromHtml("#D1D5DB") : isMars ? Color.FromHtml("#EB9F77") : Color.FromHtml("#9DCBB0");
+        Color fillTint = isMoon ? Color.FromHtml("#4B5563") : isMars ? Color.FromHtml("#7B3D2A") : Color.FromHtml("#3C5D4B");
 
         var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
 
@@ -205,10 +205,10 @@ internal sealed partial class Symbolic2DBadgeLibrary
         return result;
     }
 
-    private static Color SampleDunesDecal(float x, float y, float aa, bool isMars)
+    private static Color SampleDunesDecal(float x, float y, float aa, bool isMars, bool isMoon)
     {
-        Color ridgeLight = isMars ? Color.FromHtml("#EA9C6B") : Color.FromHtml("#C7B07B");
-        Color ridgeShadow = isMars ? Color.FromHtml("#A65132") : Color.FromHtml("#8B764A");
+        Color ridgeLight = isMoon ? Color.FromHtml("#D1D5DB") : isMars ? Color.FromHtml("#EA9C6B") : Color.FromHtml("#C7B07B");
+        Color ridgeShadow = isMoon ? Color.FromHtml("#4B5563") : isMars ? Color.FromHtml("#A65132") : Color.FromHtml("#8B764A");
 
         var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
         ReadOnlySpan<(float OffsetY, float Phase, float HalfW)> waves =

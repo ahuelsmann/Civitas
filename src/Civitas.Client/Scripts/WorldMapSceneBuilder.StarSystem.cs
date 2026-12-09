@@ -20,8 +20,13 @@ internal sealed partial class WorldMapSceneBuilder
         using var lineSurface = new SurfaceTool();
         lineSurface.Begin(Mesh.PrimitiveType.Lines);
 
-        Vector3 minCorner = HexGridLayout.GetHexCenter(-SpaceNebulaApronMargin, -SpaceNebulaApronMargin, SpaceHexRadius);
-        Vector3 maxCorner = HexGridLayout.GetHexCenter(StarSystemDimensions.Width + SpaceNebulaApronMargin, StarSystemDimensions.Height + SpaceNebulaApronMargin, SpaceHexRadius);
+        Vector3 sysCenter = HexGridLayout.GetMapCenter(StarSystemDimensions, SpaceHexRadius);
+        float halfSysX = MathF.Sqrt(3.0f) * StarSystemDimensions.Width * SpaceHexRadius * 0.5f;
+        float halfSysZ = 1.5f * StarSystemDimensions.Height * SpaceHexRadius * 0.5f;
+        float starMarginX = halfSysX + 85.0f;
+        float starMarginZ = halfSysZ + 85.0f;
+        var minCorner = new Vector3(sysCenter.X - starMarginX, 0.0f, sysCenter.Z - starMarginZ);
+        var maxCorner = new Vector3(sysCenter.X + starMarginX, 0.0f, sysCenter.Z + starMarginZ);
         HexMeshBuilder.AddStarfield(starfieldSurface, minCorner, maxCorner, y: -0.22f, starCount: _visualSkin.StarSystemStarCount, seed: unchecked((int)ActiveSeed.Value) ^ 0x53544152);
 
         for (int row = 0; row < StarSystemDimensions.Height; row++)
@@ -219,19 +224,10 @@ internal sealed partial class WorldMapSceneBuilder
                                 {
                                     _starSystem2DBadges.AddChild(earthBadge);
                                 }
-
-                                if (Campaign.HomePlanetSession.HasSpaceport)
-                                {
-                                    AddSpaceOrbitalSpaceport(earthPos, col, row, _starSystem3DModels, _starSystem2DBadges);
-                                }
                             }
                             else if (StarSystemSession.TryGetColonizedPlanet(coord, out ColonizedBody? innerColony) && innerColony is not null)
                             {
                                 HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(earthPos.X, 0.05f, earthPos.Z), 0.58f, 0.68f, 0.05f, 24, new Color(0.18f, 0.88f, 0.98f));
-                                if (innerColony.Session.HasSpaceport)
-                                {
-                                    AddSpaceOrbitalSpaceport(earthPos, col, row, _starSystem3DModels, _starSystem2DBadges);
-                                }
                             }
 
                             break;
@@ -254,10 +250,6 @@ internal sealed partial class WorldMapSceneBuilder
                             if (StarSystemSession.TryGetColonizedPlanet(coord, out ColonizedBody? moonColony) && moonColony is not null)
                             {
                                 HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(moonPos.X, 0.05f, moonPos.Z), 0.36f, 0.46f, 0.05f, 20, new Color(0.18f, 0.88f, 0.98f));
-                                if (moonColony.Session.HasSpaceport)
-                                {
-                                    AddSpaceOrbitalSpaceport(moonPos, col, row, _starSystem3DModels, _starSystem2DBadges);
-                                }
                             }
 
                             break;
@@ -317,36 +309,8 @@ internal sealed partial class WorldMapSceneBuilder
                             if (StarSystemSession.TryGetColonizedPlanet(coord, out ColonizedBody? planetColony) && planetColony is not null)
                             {
                                 HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(planetPos.X, 0.05f, planetPos.Z), 0.46f, 0.56f, 0.05f, 24, new Color(0.18f, 0.88f, 0.98f));
-                                if (planetColony.Session.HasSpaceport)
-                                {
-                                    AddSpaceOrbitalSpaceport(planetPos, col, row, _starSystem3DModels, _starSystem2DBadges);
-                                }
                             }
 
-                            break;
-                        }
-                    case SpaceObjectKind.AsteroidBelt:
-                        {
-                            Vector3 beltPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.14f);
-                            int beltSeed = (col * 97) ^ (row * 31) ^ unchecked((int)sysMap.Seed.Value);
-                            if (_visualSkin.UseDetailedCelestialBodies)
-                            {
-                                Node3D outpostNode = HexMeshBuilder.CreateAsteroidOutpostNode(
-                                    string.Create(CultureInfo.InvariantCulture, $"AsteroidOutpost_{col}_{row}"),
-                                    beltPos,
-                                    beltSeed);
-                                _starSystemCelestialBodies.AddChild(outpostNode);
-                                _spaceAnimator.RegisterAsteroidOutpost(outpostNode, beltSeed);
-                            }
-
-                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(beltPos.X, 0.05f, beltPos.Z), 0.38f, 0.48f, 0.05f, 12, new Color(0.66f, 0.72f, 0.82f, 0.75f));
-                            break;
-                        }
-                    case SpaceObjectKind.Nebula:
-                        {
-                            Vector3 nebPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.06f);
-                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.36f, 0.50f, 0.05f, 20, new Color(0.48f, 0.30f, 0.82f, 0.20f));
-                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.16f, 0.32f, 0.05f, 18, new Color(0.32f, 0.18f, 0.62f, 0.12f));
                             break;
                         }
                     case SpaceObjectKind.JumpGate:

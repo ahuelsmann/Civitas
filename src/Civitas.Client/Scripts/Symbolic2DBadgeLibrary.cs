@@ -100,6 +100,7 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
 
     private readonly Dictionary<SymbolicBadgeKind, ImageTexture> _textures = new();
     private readonly Dictionary<SymbolicBadgeKind, ImageTexture> _marsTerrainTextures = new();
+    private readonly Dictionary<SymbolicBadgeKind, ImageTexture> _moonTerrainTextures = new();
     private readonly Illustrated2DFigureLibrary _illustratedFigures = new();
     private bool _disposed;
 
@@ -178,10 +179,13 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
             return null;
         }
 
-        ImageTexture? texture = bodyKind == Civitas.Core.Universe.PlanetBodyKind.DesertWorld &&
-            _marsTerrainTextures.TryGetValue(kind, out ImageTexture? marsTex)
-            ? marsTex
-            : _textures.GetValueOrDefault(kind);
+        ImageTexture? texture = bodyKind == Civitas.Core.Universe.PlanetBodyKind.Moon &&
+            _moonTerrainTextures.TryGetValue(kind, out ImageTexture? moonTex)
+            ? moonTex
+            : bodyKind == Civitas.Core.Universe.PlanetBodyKind.DesertWorld &&
+              _marsTerrainTextures.TryGetValue(kind, out ImageTexture? marsTex)
+                ? marsTex
+                : _textures.GetValueOrDefault(kind);
         if (texture is null)
         {
             return null;
@@ -315,8 +319,14 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
             tex.Dispose();
         }
 
+        foreach (ImageTexture tex in _moonTerrainTextures.Values)
+        {
+            tex.Dispose();
+        }
+
         _textures.Clear();
         _marsTerrainTextures.Clear();
+        _moonTerrainTextures.Clear();
     }
 
     private void PrebuildAll()
@@ -328,10 +338,11 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
                 continue;
             }
 
-            _textures[kind] = BuildTexture(kind, isMars: false);
+            _textures[kind] = BuildTexture(kind, isMars: false, isMoon: false);
             if (SupportsMarsTerrainDecal(kind))
             {
-                _marsTerrainTextures[kind] = BuildTexture(kind, isMars: true);
+                _marsTerrainTextures[kind] = BuildTexture(kind, isMars: true, isMoon: false);
+                _moonTerrainTextures[kind] = BuildTexture(kind, isMars: false, isMoon: true);
             }
         }
     }
@@ -347,7 +358,7 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
         SymbolicBadgeKind.TerrainGlacier or
         SymbolicBadgeKind.TerrainVolcano;
 
-    private static ImageTexture BuildTexture(SymbolicBadgeKind kind, bool isMars)
+    private static ImageTexture BuildTexture(SymbolicBadgeKind kind, bool isMars, bool isMoon)
     {
         byte[] rgba = new byte[TextureSize * TextureSize * 4];
         float invHalf = 2.0f / TextureSize;
@@ -359,7 +370,7 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
             for (int px = 0; px < TextureSize; px++)
             {
                 float nx = ((px + 0.5f) * invHalf) - 1.0f;
-                Color pixel = SamplePixel(kind, nx, ny, aa, isMars);
+                Color pixel = SamplePixel(kind, nx, ny, aa, isMars, isMoon);
 
                 int idx = ((py * TextureSize) + px) * 4;
                 rgba[idx] = (byte)Math.Clamp(MathF.Round(pixel.R * 255.0f), 0.0f, 255.0f);
@@ -374,13 +385,13 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
         return ImageTexture.CreateFromImage(image);
     }
 
-    private static Color SamplePixel(SymbolicBadgeKind kind, float x, float y, float aa, bool isMars) => kind switch
+    private static Color SamplePixel(SymbolicBadgeKind kind, float x, float y, float aa, bool isMars, bool isMoon) => kind switch
     {
         SymbolicBadgeKind.TerrainForest => SampleForestDecal(x, y, aa),
-        SymbolicBadgeKind.TerrainMountain => SampleMountainDecal(x, y, aa, isMars),
-        SymbolicBadgeKind.TerrainHills => SampleHillsDecal(x, y, aa, isMars),
+        SymbolicBadgeKind.TerrainMountain => SampleMountainDecal(x, y, aa, isMars, isMoon),
+        SymbolicBadgeKind.TerrainHills => SampleHillsDecal(x, y, aa, isMars, isMoon),
         SymbolicBadgeKind.TerrainPlains => SamplePlainsDecal(x, y, aa, isMars),
-        SymbolicBadgeKind.TerrainDesertDunes => SampleDunesDecal(x, y, aa, isMars),
+        SymbolicBadgeKind.TerrainDesertDunes => SampleDunesDecal(x, y, aa, isMars, isMoon),
         SymbolicBadgeKind.TerrainOasis => SampleOasisDecal(x, y, aa, isMars),
         SymbolicBadgeKind.TerrainJungle => SampleJungleDecal(x, y, aa),
         SymbolicBadgeKind.TerrainMarsh => SampleMarshDecal(x, y, aa),

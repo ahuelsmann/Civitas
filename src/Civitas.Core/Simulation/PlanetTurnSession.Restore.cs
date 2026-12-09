@@ -2,6 +2,7 @@ using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 
@@ -204,13 +205,28 @@ public sealed partial class PlanetTurnSession
         _roadTiles.Clear();
         foreach (HexCoord roadCoord in validatedRoads)
         {
-            _roadTiles.Add(roadCoord);
+            int roadIndex = Dimensions.ResolveAxialIndex(roadCoord, out HexCoord canonicalRoad);
+            if (_settlements.GetValueOrDefault(roadIndex, SettlementStage.None) != SettlementStage.None ||
+                Sites.TryGetSiteAt(canonicalRoad, out _) ||
+                IsRivalSettlementTile(canonicalRoad))
+            {
+                continue;
+            }
+
+            _roadTiles.Add(canonicalRoad);
         }
 
         Weather.ClearAll();
-        foreach (WeatherCell cell in validatedWeather)
+        if (BodyKind.SupportsWeather())
         {
-            Weather.SetWeather(cell.Coord, cell.Kind, cell.RemainingTurns);
+            foreach (WeatherCell cell in validatedWeather)
+            {
+                Weather.SetWeather(cell.Coord, cell.Kind, cell.RemainingTurns);
+            }
+        }
+        else
+        {
+            IsWeatherEnabled = false;
         }
 
         _hasManualSpaceport = hasSpaceport;

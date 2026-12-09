@@ -68,7 +68,7 @@ internal sealed partial class WorldMapSceneBuilder
                     activeBodyKind,
                     terrain,
                     PlanetMap.GetTerrainVariant(canonicalCol, row));
-                (float height, _, Color topCol, Color bevelCol, Color skirtCol) = GetTerrainStyle(terrain);
+                (float height, _, Color topCol, Color bevelCol, Color skirtCol) = GetTerrainStyle(terrain, variant);
                 Color map2DColor = GetTerrain2DColor(terrain, activeBodyKind);
 
                 for (int d = 0; d < 6; d++)
@@ -172,15 +172,19 @@ internal sealed partial class WorldMapSceneBuilder
                 }
 
                 Color gridColor3D = terrain.IsWaterTerrain()
-                    ? (_visualSkin.UseOrganicPlanetTerrain ? new Color(0.24f, 0.66f, 0.94f, 0.36f) : new Color(0.32f, 0.72f, 0.90f, 0.32f))
-                    : (_visualSkin.UseOrganicPlanetTerrain ? new Color(0.06f, 0.16f, 0.08f, 0.36f) : new Color(0.10f, 0.22f, 0.10f, 0.30f));
+                    ? new Color(0.24f, 0.66f, 0.94f, 0.36f)
+                    : activeBodyKind == PlanetBodyKind.Moon
+                        ? new Color(0.16f, 0.20f, 0.26f, 0.34f)
+                        : new Color(0.06f, 0.16f, 0.08f, 0.36f);
                 HexMeshBuilder.AddHexOutline(line3DSurface, center, PlanetHexRadius * 0.998f, height + 0.020f, gridColor3D);
 
                 Color gridColor2D = terrain.IsWaterTerrain()
                     ? new Color(0.03f, 0.08f, 0.15f, 0.56f)
                     : activeBodyKind == PlanetBodyKind.DesertWorld
                         ? new Color(0.14f, 0.06f, 0.04f, 0.52f)
-                        : new Color(0.04f, 0.08f, 0.14f, 0.58f);
+                        : activeBodyKind == PlanetBodyKind.Moon
+                            ? new Color(0.10f, 0.13f, 0.18f, 0.54f)
+                            : new Color(0.04f, 0.08f, 0.14f, 0.58f);
                 HexMeshBuilder.AddHexOutline(line2DSurface, center, PlanetHexRadius * 0.998f, 0.062f, gridColor2D);
 
                 TileBorderState borderState = PlanetBorderGrid.GetTile(canonicalCol, row);
@@ -251,8 +255,6 @@ internal sealed partial class WorldMapSceneBuilder
                 }
             }
         }
-
-        AddRoadCorridor(terrain3DSurface);
 
         _planetTerrain3DMesh = CreateMeshNode("PlanetTerrain", terrain3DSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(roughness: _visualSkin.UseOrganicPlanetTerrain ? 0.76f : 0.80f));
         layer.AddChild(_planetTerrain3DMesh);
@@ -372,16 +374,16 @@ internal sealed partial class WorldMapSceneBuilder
         _planetPathPreviewMesh.Visible = false;
         layer.AddChild(_planetPathPreviewMesh);
 
-        _planetFog3DCloudsMesh = CreateMeshNode("PlanetFogClouds", new ArrayMesh(), CreateSolidCloudMaterial());
-        layer.AddChild(_planetFog3DCloudsMesh);
-
-        _planetFog3DMistMesh = CreateMeshNode("PlanetFogMist", new ArrayMesh(), CreateFogMaterial());
+        _planetFog3DMistMesh = CreateMeshNode(
+            "PlanetFogMist",
+            new ArrayMesh(),
+            PlanetFogShaderFactory.CreatePlanetMistMaterial(activeBodyKind, wrapPeriodX));
         layer.AddChild(_planetFog3DMistMesh);
 
-        _planetFog2DCloudsMesh = CreateMeshNode("PlanetFog2DClouds", new ArrayMesh(), Create2DCloudMaterial());
-        layer.AddChild(_planetFog2DCloudsMesh);
-
-        _planetFog2DMistMesh = CreateMeshNode("PlanetFog2DMist", new ArrayMesh(), CreateFogMaterial());
+        _planetFog2DMistMesh = CreateMeshNode(
+            "PlanetFog2DMist",
+            new ArrayMesh(),
+            PlanetFogShaderFactory.CreatePlanetMistMaterial(activeBodyKind, wrapPeriodX));
         layer.AddChild(_planetFog2DMistMesh);
 
         _dayNightWeather.AttachPlanetRoots(layer);
@@ -521,9 +523,9 @@ internal sealed partial class WorldMapSceneBuilder
         TerrainVariant variant,
         PlanetBodyKind bodyKind)
     {
-        BiomePropMeshBuilder.AddMountainFoothills(fallbackSurface, tileTop, seed);
+        BiomePropMeshBuilder.AddMountainFoothills(fallbackSurface, tileTop, seed, bodyKind);
 
-        if (variant != TerrainVariant.Standard || bodyKind == PlanetBodyKind.DesertWorld)
+        if (variant != TerrainVariant.Standard || bodyKind is PlanetBodyKind.DesertWorld or PlanetBodyKind.Moon)
         {
             HexMeshBuilder.AddMountainPeaks(fallbackSurface, tileTop, seed, variant, bodyKind);
             return;
@@ -555,27 +557,6 @@ internal sealed partial class WorldMapSceneBuilder
             Name = name,
             Mesh = mesh,
             MaterialOverride = material,
-        };
-    }
-
-    private static StandardMaterial3D CreateSolidCloudMaterial()
-    {
-        return new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            Roughness = 0.94f,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel,
-        };
-    }
-
-    private static StandardMaterial3D Create2DCloudMaterial()
-    {
-        return new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         };
     }
 

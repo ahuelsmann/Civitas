@@ -25,6 +25,13 @@ public static partial class PlanetaryUnitActionResolver
             return UnitActionResult.Failure(UnitActionKind.BuildRoad, unit.Id, canonicalTarget, "Cannot build road on impassable terrain.");
         }
 
+        if ((context.Settlements.TryGetValue(targetIndex, out SettlementStage existingStage) && existingStage != SettlementStage.None) ||
+            context.HasSpecializedSite?.Invoke(canonicalTarget) == true ||
+            context.IsRivalSettlementTile?.Invoke(canonicalTarget) == true)
+        {
+            return UnitActionResult.Failure(UnitActionKind.BuildRoad, unit.Id, canonicalTarget, "Cannot build a road on a tile occupied by a settlement or specialized site.");
+        }
+
         if (context.RoadTiles.Contains(canonicalTarget))
         {
             return UnitActionResult.Failure(UnitActionKind.BuildRoad, unit.Id, canonicalTarget, "A planetary road already exists on this tile.");
@@ -351,6 +358,17 @@ public static partial class PlanetaryUnitActionResolver
         if (context.Settlements.TryGetValue(targetIndex, out SettlementStage existing) && existing != SettlementStage.None)
         {
             return UnitActionResult.Failure(UnitActionKind.FoundSettlement, unit.Id, canonicalTarget, "A settlement already exists on this tile.");
+        }
+
+        if (context.HasSpecializedSite?.Invoke(canonicalTarget) == true ||
+            context.IsRivalSettlementTile?.Invoke(canonicalTarget) == true)
+        {
+            return UnitActionResult.Failure(UnitActionKind.FoundSettlement, unit.Id, canonicalTarget, "A settlement or specialized strategic site already occupies this tile.");
+        }
+
+        if (context.RoadTiles.Contains(canonicalTarget))
+        {
+            return UnitActionResult.Failure(UnitActionKind.FoundSettlement, unit.Id, canonicalTarget, "Cannot found a settlement on a road tile.");
         }
 
         _ = unit.TryConsumeActionPoint(cost);

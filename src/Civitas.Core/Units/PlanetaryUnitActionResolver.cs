@@ -34,7 +34,8 @@ public sealed class PlanetaryUnitActionContext
         TileResourceDeposit?[]? resourceDeposits = null,
         TileImprovementKind[]? tileImprovements = null,
         ResourceStockpile? stockpile = null,
-        Func<HexCoord, bool>? hasSpecializedSite = null)
+        Func<HexCoord, bool>? hasSpecializedSite = null,
+        Func<HexCoord, bool>? isRivalSettlementTile = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -88,6 +89,7 @@ public sealed class PlanetaryUnitActionContext
         TileImprovements = tileImprovements;
         Stockpile = stockpile;
         HasSpecializedSite = hasSpecializedSite;
+        IsRivalSettlementTile = isRivalSettlementTile;
     }
 
     /// <summary>Gets the map dimensions.</summary>
@@ -128,6 +130,9 @@ public sealed class PlanetaryUnitActionContext
 
     /// <summary>Gets an optional predicate identifying tiles occupied by specialized sites.</summary>
     public Func<HexCoord, bool>? HasSpecializedSite { get; }
+
+    /// <summary>Gets an optional predicate identifying tiles occupied by rival camps or cities.</summary>
+    public Func<HexCoord, bool>? IsRivalSettlementTile { get; }
 }
 
 /// <summary>

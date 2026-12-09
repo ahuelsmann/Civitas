@@ -105,7 +105,8 @@ public sealed class DeterministicAiEngine
         BorderGrid borderGrid,
         WorldSeed worldSeed,
         int turnNumber,
-        IReadOnlyList<KnownPolitySighting>? otherPolities = null)
+        IReadOnlyList<KnownPolitySighting>? otherPolities = null,
+        IReadOnlySet<HexCoord>? blockedRoadTiles = null)
     {
         ArgumentNullException.ThrowIfNull(rival);
         ArgumentNullException.ThrowIfNull(dimensions);
@@ -115,7 +116,7 @@ public sealed class DeterministicAiEngine
 
         var view = new FogFilteredPlanetView(dimensions, rival, terrain, deposits, borderGrid, otherPolities);
         AiTurnDecision decision = EvaluatePlanetTurn(view, worldSeed, turnNumber);
-        ApplyPlanetDecision(rival, view, dimensions, terrain, borderGrid, decision, turnNumber);
+        ApplyPlanetDecision(rival, view, dimensions, terrain, borderGrid, decision, turnNumber, blockedRoadTiles);
         rival.RecordDecision(decision);
         return decision;
     }
@@ -152,7 +153,8 @@ public sealed class DeterministicAiEngine
         ReadOnlySpan<TerrainKind> terrain,
         BorderGrid borderGrid,
         AiTurnDecision decision,
-        int turnNumber)
+        int turnNumber,
+        IReadOnlySet<HexCoord>? blockedRoadTiles = null)
     {
         switch (decision.ActionKind)
         {
@@ -172,7 +174,7 @@ public sealed class DeterministicAiEngine
                 }
 
             case AiActionKind.FoundCamp:
-                rival.TryFoundCamp(dimensions);
+                rival.TryFoundCamp(dimensions, blockedRoadTiles);
                 break;
 
             case AiActionKind.UpgradeToCity:

@@ -1,7 +1,11 @@
 using Civitas.Core.Economy;
+using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
+using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
+using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Weather;
 using Civitas.Core.World;
 using NUnit.Framework;
 
@@ -485,6 +489,90 @@ internal sealed class PlanetaryUnitActionResolverTests
             units.Add(settler);
             Assert.That(PlanetaryUnitActionResolver.Execute(settler, UnitActionKind.FoundSettlement, null, ctx).Succeeded, Is.True);
             Assert.That(improvements[(1 * dims.Width) + 1], Is.EqualTo(TileImprovementKind.None));
+        }
+    }
+
+    [Test]
+    public void RoadAndSettlementSeparationPreventsCoexistenceAcrossUnitsSessionAndRestore()
+    {
+        var dimensions = new HexMapDimensions(width: 16, height: 12, wrapsEastWest: true);
+        var terrain = new TerrainKind[dimensions.TotalTiles];
+        Array.Fill(terrain, TerrainKind.Grassland);
+        HexCoord start = HexCoord.FromOffset(4, 4);
+        HexCoord roadCoord = HexCoord.FromOffset(5, 4);
+        HexCoord siteCoord = HexCoord.FromOffset(6, 4);
+
+        var session = new PlanetTurnSession(
+            dimensions,
+            terrain,
+            new BorderGrid(dimensions),
+            start,
+            SettlerUnit.DefaultMaxMovementPoints,
+            resourceDeposits: new TileResourceDeposit?[dimensions.TotalTiles],
+            new ResourceStockpile(food: 50, materials: 50, energy: 20, credits: 200),
+            DefaultProgressionCatalog.CreateGraph(),
+            WorldSeed.Default);
+
+        using (Assert.EnterMultipleScope())
+        {
+            // Found PioneerCamp on start -> RoadBuilder cannot build road on PioneerCamp tile.
+            Assert.That(session.TrySettle(), Is.True);
+            PlanetaryUnitState? builder = session.RecruitUnit(UnitKind.RoadBuilder, start);
+            Assert.That(builder, Is.Not.Null);
+            Assert.That(session.TryExecuteUnitAction(builder!.Id, UnitActionKind.BuildRoad), Is.False);
+            Assert.That(session.RoadTiles, Does.Not.Contain(start));
+
+            // Move RoadBuilder to unoccupied roadCoord -> BuildRoad succeeds.
+            Assert.That(session.TryMoveUnit(builder.Id, roadCoord), Is.True);
+            Assert.That(session.TryExecuteUnitAction(builder.Id, UnitActionKind.BuildRoad), Is.True);
+            Assert.That(session.RoadTiles, Contains.Item(roadCoord));
+
+            // Specialized site cannot be founded on a road tile, and RoadBuilder cannot build a road on a specialized site.
+            Assert.That(session.CanEstablishSpecializedSite(roadCoord, SpecializedSiteKind.Outpost, checkCost: false), Is.False);
+            Assert.That(session.TryEstablishSpecializedSite(roadCoord, SpecializedSiteKind.Outpost), Is.False);
+            Assert.That(session.TryEstablishSpecializedSite(siteCoord, SpecializedSiteKind.Outpost), Is.True);
+            Assert.That(session.TryMoveUnit(builder.Id, siteCoord), Is.True);
+            Assert.That(session.TryExecuteUnitAction(builder.Id, UnitActionKind.BuildRoad), Is.False);
+
+            // Second Settler / TrySettle on road tile is rejected cleanly.
+            var extraSettler = session.RecruitUnit(UnitKind.Settler, start);
+            Assert.That(extraSettler, Is.Not.Null);
+            Assert.That(session.TryMoveUnit(extraSettler!.Id, roadCoord), Is.True);
+            Assert.That(session.TryExecuteUnitAction(extraSettler.Id, UnitActionKind.FoundSettlement), Is.False);
+
+            // RestoreState filters out any legacy road tile overlapping a settlement or specialized site.
+            var legacySites = new[] { session.Sites.AllSites[0] };
+            session.RestoreState(
+                turnNumber: 2,
+                stockpileBalances: session.Stockpile.ToYield(),
+                terrainOverrides: null,
+                settlements: [(start, SettlementStage.PioneerCamp)],
+                sites: legacySites,
+                units: session.Units,
+                unlockedProgressionNodeIds: Array.Empty<string>(),
+                improvements: Array.Empty<(HexCoord, TileImprovementKind)>(),
+                roadTiles: [start, siteCoord, roadCoord],
+                weatherCells: Array.Empty<WeatherCell>());
+
+            Assert.That(session.RoadTiles, Does.Not.Contain(start));
+            Assert.That(session.RoadTiles, Does.Not.Contain(siteCoord));
+            Assert.That(session.RoadTiles, Contains.Item(roadCoord));
+
+            // Rival camp founding respects blockedRoadTiles and player RoadBuilder respects rival camps.
+            var rival = new Civitas.Core.AI.RivalNationState("rival-alpha", "Valkyria", "#EF4444", Civitas.Core.AI.AiStrategyProfile.Expansionist, dimensions, roadCoord);
+            Assert.That(rival.TryFoundCamp(dimensions, session.RoadTiles), Is.False);
+            HexCoord rivalCampCoord = HexCoord.FromOffset(8, 6);
+            var rivalBuilder = new PlanetaryUnitState(99, UnitKind.RoadBuilder, rivalCampCoord);
+            var rivalCtx = new PlanetaryUnitActionContext(
+                dimensions,
+                terrain,
+                session.Fog,
+                session.BorderGrid,
+                [rivalBuilder],
+                new HashSet<HexCoord>(),
+                new Dictionary<int, SettlementStage>(),
+                isRivalSettlementTile: coord => coord == rivalCampCoord);
+            Assert.That(PlanetaryUnitActionResolver.Execute(rivalBuilder, UnitActionKind.BuildRoad, null, rivalCtx).Succeeded, Is.False);
         }
     }
 }

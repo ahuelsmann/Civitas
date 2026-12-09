@@ -182,47 +182,6 @@ internal sealed class SpaceVisualsAnimator
         }
     }
 
-    public void RegisterAsteroidOutpost(Node3D outpostRoot, int seed)
-    {
-        ArgumentNullException.ThrowIfNull(outpostRoot);
-
-        Node3D? cluster = outpostRoot.GetNodeOrNull<Node3D>("AsteroidCluster");
-        if (cluster is not null)
-        {
-            _starSystemTumblers.Add(new TumbleVisualState
-            {
-                TargetNode = cluster,
-                AngularVelocity = new Vector3(0.0f, 0.14f, 0.0f),
-            });
-
-            int idx = 0;
-            foreach (Node child in cluster.GetChildren())
-            {
-                if (child is Node3D rock)
-                {
-                    float sign = (idx & 1) == 0 ? 1.0f : -1.0f;
-                    float baseRate = 0.28f + (((seed + idx * 17) & 0x07) * 0.05f);
-                    _starSystemTumblers.Add(new TumbleVisualState
-                    {
-                        TargetNode = rock,
-                        AngularVelocity = new Vector3(baseRate * 0.65f * sign, baseRate, baseRate * 0.45f * -sign),
-                    });
-                    idx++;
-                }
-            }
-        }
-
-        Node3D? beaconPivot = outpostRoot.GetNodeOrNull<Node3D>("OutpostRadarPivot");
-        if (beaconPivot is not null)
-        {
-            _starSystemTumblers.Add(new TumbleVisualState
-            {
-                TargetNode = beaconPivot,
-                AngularVelocity = new Vector3(0.0f, 0.65f, 0.0f),
-            });
-        }
-    }
-
     public void RegisterJumpGate(Node3D gateRoot, MapScale scale)
     {
         ArgumentNullException.ThrowIfNull(gateRoot);

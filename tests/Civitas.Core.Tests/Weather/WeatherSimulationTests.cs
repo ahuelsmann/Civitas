@@ -1,9 +1,12 @@
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
+using Civitas.Core.Improvements;
 using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
+using Civitas.Core.Sites;
 using Civitas.Core.Space;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 using NUnit.Framework;
@@ -377,6 +380,78 @@ internal sealed class WeatherSimulationTests
             Assert.That(campaign.HomePlanetSession.Weather.CountTotalActive(), Is.GreaterThan(0));
             campaign.EndTurn();
             Assert.That(campaign.HomePlanetSession.Weather.CountTotalActive(), Is.GreaterThan(0));
+        }
+    }
+
+    [Test]
+    public void AirlessMoonsAndBarrenBodiesDisableWeatherAcrossSimulationAndRestore()
+    {
+        var dimensions = new HexMapDimensions(width: 16, height: 12, wrapsEastWest: true);
+        var terrain = new TerrainKind[dimensions.TotalTiles];
+        Array.Fill(terrain, TerrainKind.Desert);
+        HexCoord start = HexCoord.FromOffset(4, 4);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PlanetBodyKind.Moon.SupportsWeather(), Is.False);
+            Assert.That(PlanetBodyKind.Barren.SupportsWeather(), Is.False);
+            Assert.That(PlanetBodyKind.Terrestrial.SupportsWeather(), Is.True);
+            Assert.That(PlanetBodyKind.DesertWorld.SupportsWeather(), Is.True);
+            Assert.That(PlanetBodyKind.IceWorld.SupportsWeather(), Is.True);
+
+            foreach (PlanetBodyKind airless in new[] { PlanetBodyKind.Moon, PlanetBodyKind.Barren })
+            {
+                var session = new PlanetTurnSession(
+                    dimensions,
+                    terrain,
+                    new BorderGrid(dimensions),
+                    start,
+                    SettlerUnit.DefaultMaxMovementPoints,
+                    resourceDeposits: new TileResourceDeposit?[dimensions.TotalTiles],
+                    new ResourceStockpile(credits: 100),
+                    DefaultProgressionCatalog.CreateGraph(),
+                    WorldSeed.Default,
+                    bodyKind: airless);
+
+                session.EnableWeather(WorldSeed.Default);
+                Assert.That(session.IsWeatherEnabled, Is.False);
+                Assert.That(session.Weather.CountTotalActive(), Is.Zero);
+
+                // Direct weather mutations must neither change tile yields nor survive EndTurn.
+                ResourceYield baseYield = session.CalculateTileYield(start);
+                session.Weather.SetWeather(start, WeatherKind.StormCloud, 3);
+                Assert.That(session.CalculateTileYield(start), Is.EqualTo(baseYield));
+                session.EndTurn();
+                Assert.That(session.Weather.CountTotalActive(), Is.Zero);
+
+                session.RestoreState(
+                    turnNumber: 3,
+                    stockpileBalances: session.Stockpile.ToYield(),
+                    terrainOverrides: null,
+                    settlements: Array.Empty<(HexCoord, SettlementStage)>(),
+                    sites: Array.Empty<SpecializedSiteState>(),
+                    units: session.Units,
+                    unlockedProgressionNodeIds: Array.Empty<string>(),
+                    improvements: Array.Empty<(HexCoord, TileImprovementKind)>(),
+                    roadTiles: Array.Empty<HexCoord>(),
+                    weatherCells: [new WeatherCell(start, WeatherKind.Tornado, 2)]);
+                Assert.That(session.Weather.CountTotalActive(), Is.Zero);
+            }
+
+            // Selecting Luna in MultiScaleCampaignSession keeps weather disabled on the Moon.
+            var campaign = new MultiScaleCampaignSession(
+                WorldSeed.Default,
+                planetDimensions: new HexMapDimensions(24, 16, wrapsEastWest: true),
+                starSystemDimensions: new HexMapDimensions(16, 16, wrapsEastWest: false),
+                galaxyDimensions: new HexMapDimensions(18, 14, wrapsEastWest: false),
+                initialStockpile: new ResourceStockpile(food: 200, materials: 200, energy: 100, credits: 500, spaceMetals: 50, fusionFuel: 20),
+                rivalCount: 0);
+            Assert.That(campaign.TrySelectPlanet(campaign.HomeStarSystemSession.Map.MoonCoord), Is.True);
+            Assert.That(campaign.ActivePlanetSession.BodyKind, Is.EqualTo(PlanetBodyKind.Moon));
+            Assert.That(campaign.ActivePlanetSession.IsWeatherEnabled, Is.False);
+            Assert.That(campaign.ActivePlanetSession.Weather.CountTotalActive(), Is.Zero);
+            campaign.EndTurn();
+            Assert.That(campaign.ActivePlanetSession.Weather.CountTotalActive(), Is.Zero);
         }
     }
 }

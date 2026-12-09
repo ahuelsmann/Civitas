@@ -15,9 +15,9 @@ internal static partial class BiomePropMeshBuilder
 
         uint h = unchecked((uint)(seed ^ (variant.Index * 7919)));
         float flip = (h & 1) == 0 ? 1.0f : -1.0f;
-        Color grassBright = Color.FromHtml("#58B82A");
-        Color grassDeep = Color.FromHtml("#3C8D18");
-        Color clover = Color.FromHtml("#4BAE1E");
+        Color grassBright = Color.FromHtml("#518B3A");
+        Color grassDeep = Color.FromHtml("#3A6D2A");
+        Color clover = Color.FromHtml("#487E34");
         Color daisy = Color.FromHtml("#FFFDF7");
         Color buttercup = Color.FromHtml("#FDE047");
         Color stone = Color.FromHtml("#828B8C");
@@ -73,7 +73,7 @@ internal static partial class BiomePropMeshBuilder
         {
             // Amber savanna with flat-topped acacia shrub & dry grass tufts
             Color bark = Color.FromHtml("#6B4423");
-            Color savannaLeaf = Color.FromHtml("#73A832");
+            Color savannaLeaf = Color.FromHtml("#688E38");
             Color dryGrass = Color.FromHtml("#D9B24C");
             Vector3 shrubPos = tileTop + new Vector3((leaveCenterClear ? 0.44f : -0.14f) * flip, 0.0f, -0.12f);
             HexMeshBuilder.AddPrism(shaded, shrubPos, 0.028f, 0.14f, 5, bark, bark);
@@ -82,7 +82,7 @@ internal static partial class BiomePropMeshBuilder
             return;
         }
 
-        Color stemGreen = variantSlot == 1 ? Color.FromHtml("#98A82A") : Color.FromHtml("#4D9B24");
+        Color stemGreen = variantSlot == 1 ? Color.FromHtml("#839432") : Color.FromHtml("#49822D");
         Color[] petalColors = variantSlot switch
         {
             1 => [Color.FromHtml("#FACC15"), Color.FromHtml("#F59E0B"), Color.FromHtml("#FDE047")],
@@ -117,6 +117,44 @@ internal static partial class BiomePropMeshBuilder
         uint h = unchecked((uint)(seed ^ (variant.Index * 7919)));
         float sign = (h & 1) == 0 ? 1.0f : -1.0f;
         bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
+        bool isMoon = bodyKind == PlanetBodyKind.Moon;
+        if (isMoon)
+        {
+            Color rimLight = Color.FromHtml("#D1D5DB");
+            Color regolith = Color.FromHtml("#9CA3AF");
+            Color basalt = Color.FromHtml("#4B5563");
+            switch (variant.Index % 5)
+            {
+                case 1:
+                    // Lunar crater cluster: stepped rim boulder & pale ejecta rocks
+                    Vector3 crag = tileTop + new Vector3((leaveCenterClear ? -0.42f : -0.12f) * sign, 0.0f, -0.10f);
+                    HexMeshBuilder.AddPrism(shaded, crag, 0.20f, 0.08f, 7, rimLight, regolith);
+                    HexMeshBuilder.AddPrism(shaded, crag + new Vector3(0.16f * sign, 0.0f, 0.14f), 0.11f, 0.06f, 6, regolith, basalt);
+                    break;
+                case 2:
+                    // Basalt maria ridge + dark scree
+                    AddSandDuneRidge(shaded, tileTop + new Vector3((leaveCenterClear ? 0.36f : 0.0f) * sign, -0.01f, 0.12f), 0.28f, 0.13f, 0.09f, 0.25f * sign, regolith, basalt);
+                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.34f * sign, 0.0f, -0.18f), 0.09f, 0.06f, 5, basalt, basalt);
+                    break;
+                case 3:
+                    // Impact ring terrace
+                    Vector3 mesa = tileTop + new Vector3((leaveCenterClear ? -0.42f : -0.10f) * sign, 0.0f, 0.06f);
+                    HexMeshBuilder.AddPrism(shaded, mesa, 0.22f, 0.11f, 6, rimLight, basalt);
+                    HexMeshBuilder.AddPrism(shaded, mesa + new Vector3(0.03f * sign, 0.11f, -0.02f), 0.13f, 0.07f, 5, rimLight, regolith);
+                    break;
+                case 4:
+                    HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.24f * sign, 0.0f, -0.12f), 0.14f, 0.16f, 5, regolith);
+                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(0.28f * sign, 0.0f, 0.18f), 0.10f, 0.07f, 5, rimLight, basalt);
+                    break;
+                default:
+                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.32f * sign, 0.0f, -0.18f), 0.12f, 0.08f, 6, rimLight, regolith);
+                    HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.32f * sign, 0.0f, 0.20f), 0.10f, 0.12f, 5, basalt);
+                    break;
+            }
+
+            return;
+        }
+
         Color sandStone = isMartian ? Color.FromHtml("#B55A38") : Color.FromHtml("#C48F45");
         Color sandStoneShade = isMartian ? Color.FromHtml("#7D3A24") : Color.FromHtml("#9E6D2E");
         Color redRock = isMartian ? Color.FromHtml("#8F3E28") : Color.FromHtml("#B85835");
@@ -203,12 +241,17 @@ internal static partial class BiomePropMeshBuilder
         uint h = unchecked((uint)(seed ^ (variant.Index * 7919)));
         int variantSlot = variant.Index & 3;
         bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
-        Color sunlitSand = isMartian
-            ? (variantSlot == 3 ? Color.FromHtml("#E6824C") : Color.FromHtml("#DC7540"))
-            : (variantSlot == 3 ? Color.FromHtml("#FCE694") : Color.FromHtml("#F9DF8B"));
-        Color shadowSand = isMartian
-            ? (variantSlot == 2 ? Color.FromHtml("#8C3A1E") : Color.FromHtml("#9F4424"))
-            : (variantSlot == 2 ? Color.FromHtml("#BA8B2E") : Color.FromHtml("#C99B3B"));
+        bool isMoon = bodyKind == PlanetBodyKind.Moon;
+        Color sunlitSand = isMoon
+            ? Color.FromHtml("#9CA3AF")
+            : isMartian
+                ? (variantSlot == 3 ? Color.FromHtml("#E6824C") : Color.FromHtml("#DC7540"))
+                : (variantSlot == 3 ? Color.FromHtml("#FCE694") : Color.FromHtml("#F9DF8B"));
+        Color shadowSand = isMoon
+            ? Color.FromHtml("#4B5563")
+            : isMartian
+                ? (variantSlot == 2 ? Color.FromHtml("#8C3A1E") : Color.FromHtml("#9F4424"))
+                : (variantSlot == 2 ? Color.FromHtml("#BA8B2E") : Color.FromHtml("#C99B3B"));
         float yaw = ((h & 0x3F) / 63.0f - 0.5f) * 0.70f;
 
         if (leaveCenterClear)
@@ -228,9 +271,10 @@ internal static partial class BiomePropMeshBuilder
                 break;
 
             case 2:
-                // Broad towering slipface dune + sandstone flank boulder
+                // Broad towering slipface dune + flank boulder
                 AddSandDuneRidge(shaded, tileTop + new Vector3(0.02f, -0.01f, 0.0f), 0.58f, 0.25f, 0.26f, yaw - 0.22f, sunlitSand, shadowSand);
-                HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.38f, 0.0f, 0.26f), 0.10f, 0.08f, 5, Color.FromHtml("#C48F45"), shadowSand);
+                Color flankBoulder = isMoon ? Color.FromHtml("#D1D5DB") : isMartian ? Color.FromHtml("#A85232") : Color.FromHtml("#C48F45");
+                HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.38f, 0.0f, 0.26f), 0.10f, 0.08f, 5, flankBoulder, shadowSand);
                 break;
 
             case 3:

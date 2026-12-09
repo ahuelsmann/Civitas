@@ -15,35 +15,88 @@ public partial class Main
         MapScale activeScale = _cameraRig.ActiveScale;
         if (@event is InputEventMouseButton mouseButton && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen)
         {
-            if (activeScale == MapScale.City)
+            MouseButtonMask heldButtons = Input.GetMouseButtonMask() | mouseButton.ButtonMask;
+            if (mouseButton.Pressed)
             {
-                if (mouseButton.Pressed && mouseButton.ButtonIndex == MouseButton.Left)
+                bool isChordPress =
+                    (mouseButton.ButtonIndex == MouseButton.Left && (heldButtons & MouseButtonMask.Right) != 0) ||
+                    (mouseButton.ButtonIndex == MouseButton.Right && (heldButtons & MouseButtonMask.Left) != 0);
+                if (isChordPress)
                 {
-                    HandleCityLeftClick(mouseButton.Position);
+                    _chordPanJustUsed = true;
+                    _hasPendingLeftClick = false;
+                    _pendingLeftDoubleClick = false;
+                    CancelMovePathDrag();
                     GetViewport().SetInputAsHandled();
+                    return;
                 }
-
-                return;
             }
-
-            if (mouseButton.Pressed && mouseButton.ButtonIndex == MouseButton.Left)
+            else if (mouseButton.ButtonIndex is MouseButton.Left or MouseButton.Right)
             {
-                if (mouseButton.DoubleClick && HandleLeftDoubleClick(activeScale, mouseButton.Position))
+                MouseButtonMask releaseMask = mouseButton.ButtonIndex == MouseButton.Left
+                    ? MouseButtonMask.Left
+                    : MouseButtonMask.Right;
+                MouseButtonMask remainingButtons = Input.GetMouseButtonMask() & ~releaseMask;
+
+                if (_chordPanJustUsed)
                 {
+                    _hasPendingLeftClick = false;
+                    _pendingLeftDoubleClick = false;
+                    CancelMovePathDrag();
+                    if ((remainingButtons & (MouseButtonMask.Left | MouseButtonMask.Right)) == 0)
+                    {
+                        _chordPanJustUsed = false;
+                    }
+
                     GetViewport().SetInputAsHandled();
                     return;
                 }
 
-                if (activeScale == MapScale.Planet)
+                if (mouseButton.ButtonIndex == MouseButton.Left && _hasPendingLeftClick)
                 {
-                    HandlePlanetLeftClick(mouseButton.Position);
-                }
-                else
-                {
-                    HandleSpaceLeftClick(activeScale, mouseButton.Position);
-                }
+                    Vector2 clickPos = _pendingLeftClickPos;
+                    MapScale clickScale = _pendingLeftClickScale;
+                    bool isDoubleClick = _pendingLeftDoubleClick;
+                    _hasPendingLeftClick = false;
+                    _pendingLeftDoubleClick = false;
 
+                    if (clickScale == activeScale && clickPos.DistanceTo(mouseButton.Position) <= 8.0f)
+                    {
+                        if (activeScale == MapScale.City)
+                        {
+                            HandleCityLeftClick(clickPos);
+                        }
+                        else if (isDoubleClick && HandleLeftDoubleClick(activeScale, clickPos))
+                        {
+                            // Handled drill-down cleanly on release when not chord-panning.
+                        }
+                        else if (activeScale == MapScale.Planet)
+                        {
+                            HandlePlanetLeftClick(clickPos);
+                        }
+                        else
+                        {
+                            HandleSpaceLeftClick(activeScale, clickPos);
+                        }
+                    }
+
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+            }
+
+            if (mouseButton.Pressed && mouseButton.ButtonIndex == MouseButton.Left)
+            {
+                _hasPendingLeftClick = true;
+                _pendingLeftDoubleClick = activeScale != MapScale.City && mouseButton.DoubleClick;
+                _pendingLeftClickPos = mouseButton.Position;
+                _pendingLeftClickScale = activeScale;
                 GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if (activeScale == MapScale.City)
+            {
                 return;
             }
 
@@ -66,21 +119,49 @@ public partial class Main
             }
         }
 
-        if (@event is InputEventMouseMotion mouseMotion && _isDraggingMovePath)
+        if (@event is InputEventMouseMotion mouseMotion)
         {
-            if ((mouseMotion.ButtonMask & MouseButtonMask.Right) == 0 ||
-                _hud.IsLedgerOpen ||
-                _pauseMenu.IsOpen ||
-                !CanStartMovePathDrag(activeScale))
+            if (_hasPendingLeftClick)
             {
-                CancelMovePathDrag();
-            }
-            else
-            {
-                UpdateMovePathDragPreview(mouseMotion.Position);
+                if ((mouseMotion.ButtonMask & MouseButtonMask.Right) != 0)
+                {
+                    _chordPanJustUsed = true;
+                    _hasPendingLeftClick = false;
+                    _pendingLeftDoubleClick = false;
+                    CancelMovePathDrag();
+                    return;
+                }
+
+                if (mouseMotion.Position.DistanceTo(_pendingLeftClickPos) > 8.0f)
+                {
+                    _hasPendingLeftClick = false;
+                    _pendingLeftDoubleClick = false;
+                }
             }
 
-            return;
+            if (_isDraggingMovePath)
+            {
+                if ((mouseMotion.ButtonMask & MouseButtonMask.Left) != 0)
+                {
+                    _chordPanJustUsed = true;
+                    CancelMovePathDrag();
+                    return;
+                }
+
+                if ((mouseMotion.ButtonMask & MouseButtonMask.Right) == 0 ||
+                    _hud.IsLedgerOpen ||
+                    _pauseMenu.IsOpen ||
+                    !CanStartMovePathDrag(activeScale))
+                {
+                    CancelMovePathDrag();
+                }
+                else
+                {
+                    UpdateMovePathDragPreview(mouseMotion.Position);
+                }
+
+                return;
+            }
         }
 
         if (@event is not InputEventKey keyEvent || !keyEvent.Pressed || keyEvent.Echo)
@@ -146,11 +227,6 @@ public partial class Main
 
             case Key.O:
                 ToggleFogVisibility();
-                GetViewport().SetInputAsHandled();
-                break;
-
-            case Key.T:
-                ToggleVisualSkin();
                 GetViewport().SetInputAsHandled();
                 break;
 
@@ -417,182 +493,6 @@ public partial class Main
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
         _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
         RefreshOpenLedger(_cameraRig.ActiveScale);
-    }
-
-    private void UpdateMovePathDragPreview(Vector2 screenPosition, bool forceRecompute = false)
-    {
-        MapScale activeScale = _cameraRig.ActiveScale;
-        if (activeScale == MapScale.Planet)
-        {
-            PlanetaryUnitState? planetUnit = ResolveSelectedPlanetUnit();
-            if (planetUnit is null)
-            {
-                ResetDragPreviewState();
-                return;
-            }
-
-            if (_sceneBuilder.TryPickPlanetHex(_cameraRig.Camera, screenPosition, out HexCoord hoveredCoord))
-            {
-                int currentMp = planetUnit.MovementPoints;
-                HexCoord currentStart = planetUnit.Position;
-                if (forceRecompute ||
-                    _dragHoveredCoord != hoveredCoord ||
-                    _dragPreviewMovementPoints != currentMp ||
-                    _dragPreviewStartCoord != currentStart)
-                {
-                    _dragHoveredCoord = hoveredCoord;
-                    _dragPreviewMovementPoints = currentMp;
-                    _dragPreviewStartCoord = currentStart;
-                    _sceneBuilder.UpdateUnitPathPreview(planetUnit.Id, hoveredCoord, out _dragPreviewPath);
-                }
-            }
-            else if (_dragHoveredCoord.HasValue)
-            {
-                ResetDragPreviewState();
-            }
-
-            return;
-        }
-
-        SpaceUnitState? selectedUnit = ResolveSelectedSpaceUnit(activeScale);
-        if (selectedUnit is null)
-        {
-            ResetDragPreviewState();
-            return;
-        }
-
-        if (_sceneBuilder.TryPickSpaceHex(activeScale, _cameraRig.Camera, screenPosition, out HexCoord spaceHovered))
-        {
-            int currentMp = selectedUnit.MovementPoints;
-            HexCoord currentStart = selectedUnit.Position;
-            if (forceRecompute ||
-                _dragHoveredCoord != spaceHovered ||
-                _dragPreviewMovementPoints != currentMp ||
-                _dragPreviewStartCoord != currentStart)
-            {
-                _dragHoveredCoord = spaceHovered;
-                _dragPreviewMovementPoints = currentMp;
-                _dragPreviewStartCoord = currentStart;
-                _sceneBuilder.UpdateSpacePathPreview(activeScale, selectedUnit.Id, spaceHovered, out _dragPreviewPath);
-            }
-        }
-        else if (_dragHoveredCoord.HasValue)
-        {
-            ResetDragPreviewState();
-        }
-    }
-
-    private void CommitOrCancelMovePathDrag(Vector2 screenPosition)
-    {
-        UpdateMovePathDragPreview(screenPosition, forceRecompute: true);
-        MapScale activeScale = _cameraRig.ActiveScale;
-
-        if (_dragPreviewPath.IsReachable && _dragPreviewPath.Steps.Count > 0)
-        {
-            if (activeScale == MapScale.Planet && ResolveSelectedPlanetUnit() is { } selectedUnit)
-            {
-                var passablePrefix = new List<HexCoord>(_dragPreviewPath.Steps.Count);
-                int remainingMp = selectedUnit.MovementPoints;
-                bool strideReady = selectedUnit.HasRoadStrideBonus;
-                foreach (HexCoord step in _dragPreviewPath.Steps)
-                {
-                    TerrainKind stepTerrain = _sceneBuilder.Session.GetTerrain(step);
-                    if (!stepTerrain.IsPassableByLandUnit())
-                    {
-                        break;
-                    }
-
-                    bool isRoad = _sceneBuilder.Session.RoadTiles.Contains(step);
-                    int rawCost = stepTerrain.GetMovementCost();
-                    int stepCost;
-                    if (isRoad && strideReady)
-                    {
-                        stepCost = 0;
-                        strideReady = false;
-                    }
-                    else if (isRoad)
-                    {
-                        stepCost = rawCost;
-                        strideReady = true;
-                    }
-                    else
-                    {
-                        stepCost = rawCost;
-                        strideReady = false;
-                    }
-
-                    if (remainingMp < stepCost)
-                    {
-                        break;
-                    }
-
-                    passablePrefix.Add(step);
-                    remainingMp -= stepCost;
-                }
-
-                if (passablePrefix.Count > 0 && _sceneBuilder.Session.TryMoveUnitAlongPath(selectedUnit.Id, passablePrefix))
-                {
-                    _selectedCoord = selectedUnit.Position;
-                    _isSettlerSelected = selectedUnit.Kind == UnitKind.Settler && selectedUnit.IsAlive;
-                    _unitActionStatusMessage = null;
-                }
-            }
-            else if (ResolveSelectedSpaceUnit(activeScale) is { } spaceUnit)
-            {
-                HexMapDimensions dims = activeScale == MapScale.StarSystem
-                    ? _sceneBuilder.StarSystemDimensions
-                    : _sceneBuilder.GalaxyDimensions;
-
-                var passablePrefix = new List<HexCoord>(_dragPreviewPath.Steps.Count);
-                int remainingMp = spaceUnit.MovementPoints;
-                foreach (HexCoord step in _dragPreviewPath.Steps)
-                {
-                    (int sCol, int sRow) = step.ToOffset();
-                    if (remainingMp < 1 || !dims.IsOffsetInBounds(sCol, sRow))
-                    {
-                        break;
-                    }
-
-                    SpaceObjectKind obj = activeScale == MapScale.StarSystem
-                        ? _sceneBuilder.StarSystemMap.GetObject(sCol, sRow)
-                        : _sceneBuilder.GalaxyMap.GetObject(sCol, sRow);
-                    if (!obj.IsPassableBySpaceUnit())
-                    {
-                        break;
-                    }
-
-                    passablePrefix.Add(step);
-                    remainingMp--;
-                }
-
-                bool moved = passablePrefix.Count > 0 && (activeScale == MapScale.StarSystem
-                    ? _sceneBuilder.StarSystemSession.TryMoveUnitAlongPath(spaceUnit.Id, passablePrefix)
-                    : _sceneBuilder.GalaxySession.TryMoveUnitAlongPath(spaceUnit.Id, passablePrefix));
-
-                if (moved && ResolveSelectedSpaceUnit(activeScale) is { } updated)
-                {
-                    _selectedCoord = updated.Position;
-                }
-            }
-        }
-
-        CancelMovePathDrag();
-        RefreshHudAndWorld();
-    }
-
-    private void ResetDragPreviewState()
-    {
-        _dragHoveredCoord = null;
-        _dragPreviewMovementPoints = -1;
-        _dragPreviewPath = HexPathResult.Unreachable;
-        _sceneBuilder.ClearPathPreview();
-        _sceneBuilder.ClearSpacePathPreview();
-    }
-
-    private void CancelMovePathDrag()
-    {
-        _isDraggingMovePath = false;
-        ResetDragPreviewState();
     }
 
     private static bool TryMapCityBuildToolKey(Key keyEventCode, out CityBuildTool tool)

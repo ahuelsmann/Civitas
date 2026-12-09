@@ -375,32 +375,32 @@ internal static class SpaceNebulaShaderFactory
 
         void fragment()
         {
-            // Gentle slow galactic drift rotation
-            float rot_a = TIME * 0.006;
-            mat2 spin = mat2(vec2(cos(rot_a), -sin(rot_a)), vec2(sin(rot_a), cos(rot_a)));
-            vec2 p = spin * v_uv;
+            // Keep spiral arms pinned to Sol's galactic frame while drifting subtle dust filaments gently.
+            vec2 p = v_uv;
 
             float r = length(p);
-            if (r > 1.08)
+            if (r > 0.96)
             {
                 discard;
             }
 
             float theta = atan(p.y, p.x);
             float log_r = log(max(r, 0.025));
-            float warp_fbm = fbm4(p * 3.8 + vec2(2.1, -3.7));
-            float detail_fbm = fbm4(p * 8.4 - vec2(4.5, 1.8));
+            float warp_fbm = fbm4(p * 3.8 + vec2(2.1 + TIME * 0.008, -3.7 - TIME * 0.006));
+            float detail_fbm = fbm4(p * 8.4 - vec2(4.5 - TIME * 0.012, 1.8));
 
-            // 4-arm logarithmic spiral with organic FBM dust filaments
-            float spiral_phase = 4.0 * (theta - 2.45 * log_r) + (warp_fbm - 0.5) * 2.15;
+            // 4-arm logarithmic spiral matching GalaxyGenerator arm placement with gentle FBM dust filaments.
+            float spiral_phase = 4.0 * (theta - 2.45 * log_r) + (warp_fbm - 0.5) * 1.15;
             float arm_wave = pow(0.5 + 0.5 * cos(spiral_phase), 2.8);
             float arm_filament = arm_wave * mix(0.45, 1.15, detail_fbm);
 
-            float radial_fade = exp(-r * 2.25) * smoothstep(1.02, 0.25, r);
+            // Smooth radial fade strictly reaching 0.0 well before quad edge (zero clipped bars)
+            float edge_envelope = 1.0 - smoothstep(0.22, 0.92, r);
+            float radial_fade = exp(-r * 2.10) * edge_envelope;
             float arm_density = clamp(arm_filament * radial_fade * 1.15, 0.0, 1.0);
 
             // Tight warm golden-white galactic core + deep royal-blue inner arms so Turn-1 Fog ON blends seamlessly
-            float core_glow = exp(-r * r * 145.0) * 0.22 + exp(-r * r * 45.0) * 0.08;
+            float core_glow = (exp(-r * r * 145.0) * 0.22 + exp(-r * r * 45.0) * 0.08) * edge_envelope;
             float dust_halo = fbm4(p * 2.6) * radial_fade * 0.18;
 
             vec3 col = mix(color_arm_outer.rgb, color_arm_inner.rgb, smoothstep(0.08, 0.65, radial_fade + arm_wave * 0.35));
@@ -411,7 +411,7 @@ internal static class SpaceNebulaShaderFactory
             col += vec3(0.66, 0.80, 1.0) * clusters * 0.34;
 
             float inner_calm = mix(0.48, 1.0, smoothstep(0.04, 0.24, r));
-            float alpha = clamp((arm_density * 0.40 + dust_halo * 0.24) * inner_calm + core_glow * 0.34, 0.0, 0.40);
+            float alpha = clamp(((arm_density * 0.40 + dust_halo * 0.24) * inner_calm + core_glow * 0.34) * edge_envelope, 0.0, 0.40);
             if (alpha <= 0.004)
             {
                 discard;

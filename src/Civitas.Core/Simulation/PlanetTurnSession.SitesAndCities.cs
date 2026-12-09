@@ -276,7 +276,10 @@ public sealed partial class PlanetTurnSession
         }
 
         int index = Dimensions.ResolveAxialIndex(Settler.Position, out HexCoord canonicalPos);
-        if (Sites.TryGetSiteAt(canonicalPos, out _))
+        if (_settlements.GetValueOrDefault(index, SettlementStage.None) != SettlementStage.None ||
+            Sites.TryGetSiteAt(canonicalPos, out _) ||
+            _roadTiles.Contains(canonicalPos) ||
+            IsRivalSettlementTile(canonicalPos))
         {
             return false;
         }
@@ -302,7 +305,9 @@ public sealed partial class PlanetTurnSession
     public bool CanEstablishSpecializedSite(HexCoord coord, SpecializedSiteKind kind, bool checkCost = true)
     {
         if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
-            _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None)
+            _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None ||
+            _roadTiles.Contains(canonicalCoord) ||
+            IsRivalSettlementTile(canonicalCoord))
         {
             return false;
         }
@@ -317,7 +322,9 @@ public sealed partial class PlanetTurnSession
     public bool TryEstablishSpecializedSite(HexCoord coord, SpecializedSiteKind kind, string? name = null)
     {
         if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
-            _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None)
+            _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None ||
+            _roadTiles.Contains(canonicalCoord) ||
+            IsRivalSettlementTile(canonicalCoord))
         {
             return false;
         }

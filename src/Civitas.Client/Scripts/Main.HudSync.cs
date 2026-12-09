@@ -79,27 +79,6 @@ public partial class Main
         _sceneBuilder.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment);
     }
 
-    private void ToggleVisualSkin()
-    {
-        _activeVisualSkin = CivitasVisualSkinCatalog.Toggle(_activeVisualSkin);
-        _sceneBuilder.SetVisualSkin(_activeVisualSkin);
-
-        RemoveChild(_cityLayer);
-        _cityLayer.QueueFree();
-        RemoveChild(_planetLayer);
-        _planetLayer.QueueFree();
-        RemoveChild(_starSystemLayer);
-        _starSystemLayer.QueueFree();
-        RemoveChild(_galaxyLayer);
-        _galaxyLayer.QueueFree();
-
-        RebuildWorldLayerNodes();
-        bool settlerSelectedAlive = _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive;
-        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, settlerSelectedAlive, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
-        ApplySkinEnvironmentAndLighting(_cameraRig.ActiveScale);
-        RefreshOpenLedger(_cameraRig.ActiveScale);
-    }
-
     private void HandleLedgerTabAction(LedgerTabKind tab, bool toggleIfSame)
     {
         CancelMovePathDrag();

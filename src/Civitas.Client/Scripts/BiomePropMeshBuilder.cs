@@ -259,17 +259,19 @@ internal static partial class BiomePropMeshBuilder
         HexMeshBuilder.AddCone(shaded, treePos + new Vector3(0.0f, 0.14f, 0.0f), 0.10f, 0.18f, 6, snowTop);
     }
 
-    public static void AddMountainFoothills(SurfaceTool shaded, Vector3 tileTop, int seed)
+    public static void AddMountainFoothills(SurfaceTool shaded, Vector3 tileTop, int seed, PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
     {
         ArgumentNullException.ThrowIfNull(shaded);
 
         uint h = unchecked((uint)seed);
-        Color foothillRock = Color.FromHtml("#5B625C");
-        Color foothillMoss = Color.FromHtml("#64724B");
-        Color boulderDark = Color.FromHtml("#4A5158");
-        Color alpinePine = Color.FromHtml("#25622B");
+        bool isMoon = bodyKind == PlanetBodyKind.Moon;
+        bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
+        Color foothillRock = isMoon ? Color.FromHtml("#9CA3AF") : isMartian ? Color.FromHtml("#773A2D") : Color.FromHtml("#5B625C");
+        Color foothillMoss = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#5C2A21") : Color.FromHtml("#606C4A");
+        Color boulderDark = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#421D16") : Color.FromHtml("#4A5158");
+        Color alpinePine = Color.FromHtml("#2A622E");
 
-        // Broad stepped stone/moss foothill collar so mountain peaks sit organically in the terrain
+        // Broad stepped stone/regolith foothill collar so peaks sit organically in the terrain
         HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(0.0f, -0.02f, 0.0f), 0.74f, 0.08f, 7, foothillRock, foothillMoss);
 
         float flip = (h & 1) == 0 ? 1.0f : -1.0f;
@@ -286,9 +288,12 @@ internal static partial class BiomePropMeshBuilder
             HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(dx, 0.03f, dz), r, ch, 5, (i & 1) == 0 ? foothillRock : boulderDark);
         }
 
-        // Tiny alpine pines tucked among the lower foothills
-        HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.56f * flip, 0.04f, 0.12f), 0.09f, 0.20f, 5, alpinePine);
-        HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.52f * flip, 0.04f, 0.08f), 0.08f, 0.18f, 5, alpinePine);
+        if (!isMoon && !isMartian)
+        {
+            // Tiny alpine pines tucked among the lower terrestrial foothills
+            HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.56f * flip, 0.04f, 0.12f), 0.09f, 0.20f, 5, alpinePine);
+            HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.52f * flip, 0.04f, 0.08f), 0.08f, 0.18f, 5, alpinePine);
+        }
     }
 
     private static void AddVolcanoCrater(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed)

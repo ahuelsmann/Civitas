@@ -3,6 +3,7 @@ using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Sites;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 
@@ -305,10 +306,13 @@ public sealed partial class PlanetTurnSession
             yield = yield.Add(new ResourceYield(food: 1));
         }
 
-        WeatherKind weather = Weather.GetWeatherAt(tileIndex % Dimensions.Width, tileIndex / Dimensions.Width);
-        if (weather != WeatherKind.Clear && !(weather == WeatherKind.RainCloud && !tileTerrain.IsPassableByLandUnit()))
+        if (BodyKind.SupportsWeather())
         {
-            yield = WeatherSimulation.ApplyWeatherToTileYield(yield, weather, HasSpaceEraUnlocked());
+            WeatherKind weather = Weather.GetWeatherAt(tileIndex % Dimensions.Width, tileIndex / Dimensions.Width);
+            if (weather != WeatherKind.Clear && !(weather == WeatherKind.RainCloud && !tileTerrain.IsPassableByLandUnit()))
+            {
+                yield = WeatherSimulation.ApplyWeatherToTileYield(yield, weather, HasSpaceEraUnlocked());
+            }
         }
 
         return yield;

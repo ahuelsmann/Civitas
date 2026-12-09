@@ -43,11 +43,12 @@ internal static partial class HexMeshBuilder
         ArgumentNullException.ThrowIfNull(surface);
 
         bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
-        Color hillPrimary = isMartian ? Color.FromHtml("#A64E32") : Color.FromHtml("#7A8A45");
-        Color hillSecondary = isMartian ? Color.FromHtml("#823A24") : Color.FromHtml("#687739");
-        Color hillSunlit = isMartian ? Color.FromHtml("#C96A42") : Color.FromHtml("#96B33E");
-        Color torStone = isMartian ? Color.FromHtml("#7D4234") : Color.FromHtml("#7C7A72");
-        Color torDark = isMartian ? Color.FromHtml("#592C22") : Color.FromHtml("#575650");
+        bool isMoon = bodyKind == PlanetBodyKind.Moon;
+        Color hillPrimary = isMoon ? Color.FromHtml("#9CA3AF") : isMartian ? Color.FromHtml("#A64E32") : Color.FromHtml("#688642");
+        Color hillSecondary = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#823A24") : Color.FromHtml("#557035");
+        Color hillSunlit = isMoon ? Color.FromHtml("#D1D5DB") : isMartian ? Color.FromHtml("#C96A42") : Color.FromHtml("#7D9C48");
+        Color torStone = isMoon ? Color.FromHtml("#D1D5DB") : isMartian ? Color.FromHtml("#7D4234") : Color.FromHtml("#7C7A72");
+        Color torDark = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#592C22") : Color.FromHtml("#575650");
         int effectiveSeed = seed ^ (variant.Index * 7919);
         float flip = (effectiveSeed & 1) == 0 ? 1.0f : -1.0f;
 
@@ -92,12 +93,13 @@ internal static partial class HexMeshBuilder
         ArgumentNullException.ThrowIfNull(surface);
 
         bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
-        Color rockDark = isMartian ? Color.FromHtml("#5C2C24") : Color.FromHtml("#464E58");
-        Color rockLight = isMartian ? Color.FromHtml("#824234") : Color.FromHtml("#5B6572");
-        Color basaltDark = isMartian ? Color.FromHtml("#45211B") : Color.FromHtml("#2E343C");
-        Color basaltSlate = isMartian ? Color.FromHtml("#6B3429") : Color.FromHtml("#404854");
-        Color snowColor = isMartian ? Color.FromHtml("#BD6648") : Color.FromHtml("#E6EEF7");
-        Color snowWarm = isMartian ? Color.FromHtml("#A45238") : Color.FromHtml("#DCE4EE");
+        bool isMoon = bodyKind == PlanetBodyKind.Moon;
+        Color rockDark = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#5C2C24") : Color.FromHtml("#464E58");
+        Color rockLight = isMoon ? Color.FromHtml("#9CA3AF") : isMartian ? Color.FromHtml("#824234") : Color.FromHtml("#5B6572");
+        Color basaltDark = isMoon ? Color.FromHtml("#374151") : isMartian ? Color.FromHtml("#45211B") : Color.FromHtml("#2E343C");
+        Color basaltSlate = isMoon ? Color.FromHtml("#6B7280") : isMartian ? Color.FromHtml("#6B3429") : Color.FromHtml("#404854");
+        Color snowColor = isMoon ? Color.FromHtml("#D1D5DB") : isMartian ? Color.FromHtml("#BD6648") : Color.FromHtml("#E6EEF7");
+        Color snowWarm = isMoon ? Color.FromHtml("#B8C0CC") : isMartian ? Color.FromHtml("#A45238") : Color.FromHtml("#DCE4EE");
         int effectiveSeed = seed ^ (variant.Index * 7919);
         float flip = (effectiveSeed & 1) == 0 ? 1.0f : -1.0f;
 
@@ -192,9 +194,9 @@ internal static partial class HexMeshBuilder
     {
         Color birchWhite = Color.FromHtml("#E7E5DC");
         Color birchBark = Color.FromHtml("#9E9A8E");
-        Color canopyLime = Color.FromHtml("#65B832");
-        Color canopyGold = Color.FromHtml("#84CC16");
-        Color canopyDeep = Color.FromHtml("#3F8F29");
+        Color canopyLime = Color.FromHtml("#5A9B3B");
+        Color canopyGold = Color.FromHtml("#7CA038");
+        Color canopyDeep = Color.FromHtml("#357229");
         float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
 
         ReadOnlySpan<(float Dx, float Dz, float H, float R)> birches = leaveCenterCorridorClear
@@ -228,10 +230,10 @@ internal static partial class HexMeshBuilder
     private static void AddMixedLeafyPineCopse(SurfaceTool surface, Vector3 tileTopCenter, int seed, bool leaveCenterCorridorClear)
     {
         Color trunkDark = Color.FromHtml("#573720");
-        Color pineDark = Color.FromHtml("#1B5E27");
-        Color pineMid = Color.FromHtml("#2B7D34");
-        Color oakBright = Color.FromHtml("#4BB332");
-        Color oakDeep = Color.FromHtml("#2B7A28");
+        Color pineDark = Color.FromHtml("#1B5A28");
+        Color pineMid = Color.FromHtml("#2C7234");
+        Color oakBright = Color.FromHtml("#458F32");
+        Color oakDeep = Color.FromHtml("#2A6B28");
         float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
 
         ReadOnlySpan<(float Dx, float Dz, float H, float R, bool IsLeafy)> trees = leaveCenterCorridorClear

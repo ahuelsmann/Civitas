@@ -344,7 +344,7 @@ public static class UniverseBuilder
         };
     }
 
-    private static PlanetBodyKind MapBodyKind(PlanetDescriptor descriptor, bool isHomeworld)
+    internal static PlanetBodyKind MapBodyKind(PlanetDescriptor descriptor, bool isHomeworld)
     {
         if (isHomeworld)
         {

@@ -256,7 +256,7 @@ public sealed class RivalNationState
     /// <summary>
     /// Consumes the living Settler on its current tile to found a <see cref="SettlementStage.PioneerCamp"/>.
     /// </summary>
-    public bool TryFoundCamp(HexMapDimensions dimensions)
+    public bool TryFoundCamp(HexMapDimensions dimensions, IReadOnlySet<HexCoord>? blockedRoadTiles = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
 
@@ -266,7 +266,9 @@ public sealed class RivalNationState
         }
 
         _ = dimensions.ResolveAxialIndex(Settler.Position, out HexCoord canonicalPos);
-        if (_campPositions.Contains(canonicalPos) || _cityPositions.Contains(canonicalPos))
+        if (_campPositions.Contains(canonicalPos) ||
+            _cityPositions.Contains(canonicalPos) ||
+            (blockedRoadTiles is not null && blockedRoadTiles.Contains(canonicalPos)))
         {
             return false;
         }

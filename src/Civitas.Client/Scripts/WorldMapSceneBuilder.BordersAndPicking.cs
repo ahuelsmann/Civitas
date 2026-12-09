@@ -103,7 +103,7 @@ internal sealed partial class WorldMapSceneBuilder
         var candidateSet = new List<HexCoord>(14);
         AddCandidateNeighborhood(candidateSet, baseCandidate);
 
-        float cloudPlaneY = _isSymbolic2DMode ? 0.85f : 1.26f;
+        float cloudPlaneY = _isSymbolic2DMode ? 0.85f : 1.48f;
         float tCloud = (cloudPlaneY - rayOrigin.Y) / rayDir.Y;
         if (tCloud >= 0.0f)
         {
@@ -411,7 +411,7 @@ internal sealed partial class WorldMapSceneBuilder
 
     private void AddRoadCorridor(SurfaceTool surface)
     {
-        if (!CrossingCoord.HasValue)
+        if (!CrossingCoord.HasValue || IsTileBlockedForRoad(CrossingCoord.Value))
         {
             return;
         }
@@ -455,8 +455,22 @@ internal sealed partial class WorldMapSceneBuilder
         int halfWidth = PlanetDimensions.Width / 2;
         for (int i = 0; i < roadTiles.Count - 1; i++)
         {
-            (int c0, int r0) = roadTiles[i].ToOffset();
-            (int c1, int r1) = roadTiles[i + 1].ToOffset();
+            HexCoord cFrom = roadTiles[i];
+            HexCoord cTo = roadTiles[i + 1];
+            if (IsTileBlockedForRoad(cFrom) || IsTileBlockedForRoad(cTo))
+            {
+                continue;
+            }
+
+            if (_isFogEnabled &&
+                (!TryGetVisualVisibility(Session.Fog, cFrom, out VisibilityState visA) || visA == VisibilityState.Unexplored) &&
+                (!TryGetVisualVisibility(Session.Fog, cTo, out VisibilityState visB) || visB == VisibilityState.Unexplored))
+            {
+                continue;
+            }
+
+            (int c0, int r0) = cFrom.ToOffset();
+            (int c1, int r1) = cTo.ToOffset();
 
             float h0 = GetTerrainStyle(Session.GetTerrain(c0, r0)).Height + 0.016f;
             float h1 = GetTerrainStyle(Session.GetTerrain(c1, r1)).Height + 0.016f;
@@ -504,7 +518,8 @@ internal sealed partial class WorldMapSceneBuilder
             {
                 (int nCol, int nRow) = candidate.ToOffset();
                 if (Math.Abs(nCol - origCol) <= 2 &&
-                    Session.GetTerrain(nCol, nRow).IsPassableByLandUnit())
+                    Session.GetTerrain(nCol, nRow).IsPassableByLandUnit() &&
+                    !IsTileBlockedForRoad(candidate))
                 {
                     next = candidate;
                     return true;

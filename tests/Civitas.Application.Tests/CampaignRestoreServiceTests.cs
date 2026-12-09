@@ -277,6 +277,35 @@ internal sealed class CampaignRestoreServiceTests
         // Restored sample universe advances cleanly to Turn 4.
         restored.EndTurn();
         Assert.That(restored.TurnNumber, Is.EqualTo(4));
+
+        // Legacy pre-#39 v1 snapshot pointing to old galactic center (10, 12) transparently remaps to outer-arm Sol,
+        // even when a rival star system happens to generate at (10, 12) (such as seed 72) or when an outer system shifted (seed 0).
+        CampaignSaveSnapshot legacyCenterSave = snapshot with
+        {
+            ActiveStarSystemCoord = new HexCoordSaveEntry(10, 12),
+            UsesOuterArmSol = null,
+        };
+        MultiScaleCampaignSession restoredLegacyCenter = restoreService.RestoreSession(legacyCenterSave);
+        Assert.That(restoredLegacyCenter.ActiveStarSystemCoord, Is.EqualTo(restoredLegacyCenter.GalaxySession.Map.HomeSystemCoord));
+        Assert.That(restoredLegacyCenter.IsOnHomePlanet, Is.True);
+
+        CampaignSaveSnapshot seed72CenterSave = CampaignSaveSnapshot.FromCampaign(
+            AsyncCampaignGeneratorService.GenerateSynchronously(new CampaignGenerationRequest(new WorldSeed(72UL), RivalCount: 0))) with
+        {
+            ActiveStarSystemCoord = new HexCoordSaveEntry(10, 12),
+            UsesOuterArmSol = null,
+        };
+        MultiScaleCampaignSession restoredSeed72 = restoreService.RestoreSession(seed72CenterSave);
+        Assert.That(restoredSeed72.ActiveStarSystemCoord, Is.EqualTo(restoredSeed72.GalaxySession.Map.HomeSystemCoord));
+
+        CampaignSaveSnapshot seed0OuterSave = CampaignSaveSnapshot.FromCampaign(
+            AsyncCampaignGeneratorService.GenerateSynchronously(new CampaignGenerationRequest(new WorldSeed(0UL), RivalCount: 0))) with
+        {
+            ActiveStarSystemCoord = new HexCoordSaveEntry(0, 10),
+            UsesOuterArmSol = null,
+        };
+        MultiScaleCampaignSession restoredSeed0Outer = restoreService.RestoreSession(seed0OuterSave);
+        Assert.That(restoredSeed0Outer.Universe.FindStarSystem(restoredSeed0Outer.ActiveStarSystemCoord), Is.Not.Null);
     }
 
     private static string LocateSampleUniversePath()

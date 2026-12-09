@@ -7,6 +7,7 @@ using Civitas.Core.Improvements;
 using Civitas.Core.Progression;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 
@@ -93,12 +94,17 @@ public sealed partial class PlanetTurnSession
         TileResourceDeposit?[]? resourceDeposits,
         ResourceStockpile? initialStockpile,
         ProgressionGraph? progressionGraph,
-        WorldSeed worldSeed)
+        WorldSeed worldSeed,
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
         ArgumentNullException.ThrowIfNull(borderGrid);
         ArgumentOutOfRangeException.ThrowIfLessThan(settlerMaxMovementPoints, 1);
+        if (!Enum.IsDefined(bodyKind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(bodyKind), bodyKind, "PlanetBodyKind must be a defined enum value.");
+        }
 
         if (!Equals(borderGrid.Dimensions, dimensions))
         {
@@ -166,6 +172,7 @@ public sealed partial class PlanetTurnSession
 
         Dimensions = dimensions;
         WorldSeed = worldSeed;
+        BodyKind = bodyKind;
         BorderGrid = borderGrid;
         Fog = new FogGrid(dimensions);
         Weather = new WeatherGrid(dimensions);
@@ -202,6 +209,11 @@ public sealed partial class PlanetTurnSession
     /// </summary>
     [CLSCompliant(false)]
     public WorldSeed WorldSeed { get; }
+
+    /// <summary>
+    /// Gets the celestial body classification governing atmosphere and weather support.
+    /// </summary>
+    public PlanetBodyKind BodyKind { get; }
 
     /// <summary>
     /// Gets the planetary terrain buffer in row-major odd-r offset order.

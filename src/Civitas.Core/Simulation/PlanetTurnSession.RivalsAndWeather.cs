@@ -4,6 +4,7 @@ using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 
@@ -41,6 +42,13 @@ public sealed partial class PlanetTurnSession
     public void EnableWeather(WorldSeed? weatherSeed = null)
     {
         _weatherSeed = weatherSeed ?? WorldSeed;
+        if (!BodyKind.SupportsWeather())
+        {
+            IsWeatherEnabled = false;
+            Weather.ClearAll();
+            return;
+        }
+
         IsWeatherEnabled = true;
         WeatherSimulation.SeedInitialWeather(Weather, _terrain, _weatherSeed, TurnNumber);
     }
@@ -101,6 +109,28 @@ public sealed partial class PlanetTurnSession
         _aiCoordinator.IsRivalBorderTile(canonical);
 
     /// <summary>
+    /// Returns whether <paramref name="coord"/> hosts a camp or city founded by a simulated rival nation.
+    /// </summary>
+    public bool IsRivalSettlementTile(HexCoord coord)
+    {
+        if (_aiCoordinator is null ||
+            !Dimensions.TryResolveAxialIndex(coord, out _, out HexCoord canonical))
+        {
+            return false;
+        }
+
+        foreach (RivalNationState rival in _aiCoordinator.Rivals)
+        {
+            if (rival.CampPositions.Contains(canonical) || rival.CityPositions.Contains(canonical))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Advances the turn counter, applies <see cref="CalculateTurnYield"/> to <see cref="Stockpile"/>,
     /// restores movement points for a living Settler, and maintains active settlement and unit vision in the Fog grid.
     /// </summary>
@@ -145,10 +175,16 @@ public sealed partial class PlanetTurnSession
                 BorderGrid,
                 playerSettlerCoord,
                 _settlements,
-                ResolvePrimaryPlayerCrossingRegime());
+                ResolvePrimaryPlayerCrossingRegime(),
+                _roadTiles);
         }
 
-        if (IsWeatherEnabled)
+        if (!BodyKind.SupportsWeather())
+        {
+            IsWeatherEnabled = false;
+            Weather.ClearAll();
+        }
+        else if (IsWeatherEnabled)
         {
             WeatherSimulation.AdvanceTurn(Weather, _terrain, _weatherSeed, nextTurn, allowSpawning: true);
         }

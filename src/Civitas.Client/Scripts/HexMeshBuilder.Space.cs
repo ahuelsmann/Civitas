@@ -308,13 +308,23 @@ internal static partial class HexMeshBuilder
         Vector3 maxBounds,
         float y,
         Vector3 uvCenter,
-        float uvRadius)
+        float uvRadius) =>
+        CreateCenteredUvQuadMesh(minBounds, maxBounds, y, uvCenter, uvRadius, uvRadius);
+
+    public static ArrayMesh CreateCenteredUvQuadMesh(
+        Vector3 minBounds,
+        Vector3 maxBounds,
+        float y,
+        Vector3 uvCenter,
+        float uvRadiusX,
+        float uvRadiusZ)
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
 
-        float invR = uvRadius > 0.001f ? 1.0f / uvRadius : 1.0f;
-        Vector2 ToUv(float x, float z) => new((x - uvCenter.X) * invR, (z - uvCenter.Z) * invR);
+        float invRx = uvRadiusX > 0.001f ? 1.0f / uvRadiusX : 1.0f;
+        float invRz = uvRadiusZ > 0.001f ? 1.0f / uvRadiusZ : 1.0f;
+        Vector2 ToUv(float x, float z) => new((x - uvCenter.X) * invRx, (z - uvCenter.Z) * invRz);
 
         var v0 = new Vector3(minBounds.X, y, minBounds.Z);
         var v1 = new Vector3(maxBounds.X, y, minBounds.Z);
