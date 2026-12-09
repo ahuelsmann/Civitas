@@ -3,8 +3,10 @@ using Godot;
 namespace Civitas.Client;
 
 /// <summary>
-/// Procedural Godot 4.7.2 GDShader factory for animated planetary ocean waves, sun-sparkle ripples,
-/// turquoise coastal depth gradients, and rhythmic white foaming surf along sandy shorelines.
+/// Procedural Godot 4.7.2 GDShader factory for calm, matte-painterly 4X ocean water:
+/// fine multi-octave world-space FBM micro-ripples, high roughness/low specular (eliminating
+/// harsh white glare streaks), smooth turquoise coastal shallows blending into deep nautical
+/// slate-blue, and delicate soft shoreline foam.
 /// </summary>
 internal static class WaterShaderFactory
 {
@@ -12,19 +14,63 @@ internal static class WaterShaderFactory
         shader_type spatial;
         render_mode cull_back, specular_schlick_ggx;
 
-        uniform float wrap_period_x = 38.105118;
-        uniform float wave_amplitude = 0.013;
-        uniform float ripple_strength = 0.16;
-        uniform vec3 shallow_tint : source_color = vec3(0.08, 0.84, 0.92);
-        uniform vec3 foam_tint : source_color = vec3(0.96, 1.0, 1.0);
-        uniform float shallow_glow_energy = 0.42;
+        uniform float wrap_period_x = 69.282032;
+        uniform float wave_amplitude = 0.004;
+        uniform float ripple_strength = 0.068;
+        uniform vec3 shallow_tint : source_color = vec3(0.18, 0.49, 0.55);
+        uniform vec3 deep_tint : source_color = vec3(0.06, 0.16, 0.28);
+        uniform vec3 foam_tint : source_color = vec3(0.76, 0.80, 0.81);
+        uniform float shallow_glow_energy = 0.04;
 
         varying vec3 v_world_pos;
         varying vec4 v_color;
         varying vec3 v_view_x;
         varying vec3 v_view_z;
 
-        void vertex() {
+        float hash31(vec3 p)
+        {
+            p = fract(p * 0.1031);
+            p += dot(p, p.yzx + 33.33);
+            return fract((p.x + p.y) * p.z);
+        }
+
+        float noise3d(vec3 p)
+        {
+            vec3 i = floor(p);
+            vec3 f = fract(p);
+            vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+
+            float n000 = hash31(i);
+            float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+            float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+            float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+            float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+            float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+            float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+            float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+
+            float nx00 = mix(n000, n100, u.x);
+            float nx10 = mix(n010, n110, u.x);
+            float nx01 = mix(n001, n101, u.x);
+            float nx11 = mix(n011, n111, u.x);
+            return mix(mix(nx00, nx10, u.y), mix(nx01, nx11, u.y), u.z);
+        }
+
+        float fbm2(vec3 p)
+        {
+            return 0.65 * noise3d(p) + 0.35 * noise3d(p * 2.13 + vec3(5.7, 9.3, 3.1));
+        }
+
+        vec3 to_cylindrical(vec3 wp, float scale)
+        {
+            float period = max(wrap_period_x, 1.0);
+            float angle_x = wp.x * (6.2831853 / period);
+            float cyl_r = (period * scale) / 6.2831853;
+            return vec3(cos(angle_x) * cyl_r, wp.z * scale, sin(angle_x) * cyl_r);
+        }
+
+        void vertex()
+        {
             vec4 world = MODEL_MATRIX * vec4(VERTEX, 1.0);
             v_world_pos = world.xyz;
             v_color = COLOR;
@@ -33,48 +79,59 @@ internal static class WaterShaderFactory
 
             float period = max(wrap_period_x, 0.5);
             float phase_x = world.x * (6.2831853 / period);
-            float shore_damp = 1.0 - smoothstep(0.50, 1.0, COLOR.a) * 0.75;
-            float w1 = sin(phase_x * 6.0 + world.z * 2.25 + TIME * 1.85);
-            float w2 = cos(phase_x * 11.0 - world.z * 3.10 + TIME * 1.35);
-            VERTEX.y += (w1 * 0.60 + w2 * 0.40) * wave_amplitude * shore_damp;
+            float shore_damp = 1.0 - smoothstep(0.38, 0.88, COLOR.a);
+            float t = mod(TIME, 3600.0);
+            float w1 = sin(phase_x * 6.0 + world.z * 2.15 + t * 1.15);
+            float w2 = cos(phase_x * 11.0 - world.z * 2.85 + t * 0.85);
+            VERTEX.y += (w1 * 0.58 + w2 * 0.42) * wave_amplitude * shore_damp;
         }
 
-        void fragment() {
-            float period = max(wrap_period_x, 0.5);
-            float px = v_world_pos.x * (6.2831853 / period);
-            float pz = v_world_pos.z;
+        void fragment()
+        {
+            float t = mod(TIME, 3600.0);
+            vec3 drift_a = vec3(t * 0.14, t * 0.11, -t * 0.09);
+            vec3 drift_b = vec3(-t * 0.11, t * 0.16, t * 0.12);
 
-            // Multi-directional periodic ripples for shimmering sun specular highlights.
-            float p1 = px * 10.0 + pz * 3.4 + TIME * 1.75;
-            float p2 = px * 16.0 - pz * 4.8 - TIME * 1.45;
-            float p3 = px * 7.0 + pz * 5.7 + TIME * 2.10;
-            float ripple = sin(p1) * 0.45 + cos(p2) * 0.35 + sin(p3) * 0.20;
+            float eps = 0.045;
+            vec3 p0 = to_cylindrical(v_world_pos, 2.85);
+            vec3 px = to_cylindrical(v_world_pos + vec3(eps, 0.0, 0.0), 2.85);
+            vec3 pz = to_cylindrical(v_world_pos + vec3(0.0, 0.0, eps), 2.85);
 
-            float d_dx = cos(p1) * 0.45 + sin(p2) * 0.35 + cos(p3) * 0.20;
-            float d_dz = cos(p1) * 0.40 - sin(p2) * 0.42 + cos(p3) * 0.28;
-            NORMAL = normalize(NORMAL + (v_view_x * d_dx + v_view_z * d_dz) * ripple_strength);
+            float r0 = fbm2(p0 + drift_a) * 0.60 + noise3d(p0 * 2.35 + drift_b) * 0.40;
+            float rx = fbm2(px + drift_a) * 0.60 + noise3d(px * 2.35 + drift_b) * 0.40;
+            float rz = fbm2(pz + drift_a) * 0.60 + noise3d(pz * 2.35 + drift_b) * 0.40;
+
+            float d_dx = (rx - r0) / eps;
+            float d_dz = (rz - r0) / eps;
+            NORMAL = normalize(NORMAL - (v_view_x * d_dx + v_view_z * d_dz) * ripple_strength);
 
             vec3 base_lin = pow(max(v_color.rgb, vec3(0.0)), vec3(2.2));
             float shallow = clamp(v_color.a, 0.0, 1.0);
+            float macro_depth = fbm2(to_cylindrical(v_world_pos, 0.42));
 
-            // Crest shimmer + smooth, soft turquoise lagoon transition (zero harsh neon triangles).
-            float crest = smoothstep(0.18, 0.92, ripple * 0.5 + 0.5);
-            float soft_shallow = smoothstep(0.08, 0.96, shallow);
-            vec3 water_col = mix(base_lin, shallow_tint, soft_shallow * 0.58);
-            water_col = mix(water_col, water_col * 1.18 + shallow_tint * 0.09, crest * 0.34);
+            // Smooth painterly turquoise lagoon shallows into calm deep nautical slate-blue.
+            float soft_shallow = smoothstep(0.08, 0.94, shallow);
+            vec3 ocean_base = mix(deep_tint, base_lin, 0.65);
+            ocean_base = mix(ocean_base, ocean_base * (0.92 + 0.16 * macro_depth), 0.70);
+            vec3 water_col = mix(ocean_base, shallow_tint, soft_shallow * 0.66);
 
-            // Animated rhythmic white surf waves pulsing softly onto sandy beaches & reefs.
-            float coast_band = smoothstep(0.55, 0.98, shallow);
-            float surf_phase = shallow * 22.0 - TIME * 2.35 + sin(px * 8.0 + pz * 2.4) * 1.40;
-            float surf_crest = smoothstep(0.52, 0.90, sin(surf_phase));
-            float shore_lip = smoothstep(0.91, 1.0, shallow);
-            float foam = clamp(max(surf_crest * coast_band * 0.72, shore_lip * 0.82), 0.0, 1.0);
+            // Subtle organic water mottling without harsh white specular glare.
+            float ripple_tone = smoothstep(0.32, 0.72, r0);
+            water_col *= mix(0.95, 1.05, ripple_tone);
 
-            ALBEDO = mix(water_col, foam_tint, foam);
-            ROUGHNESS = mix(0.15, 0.76, foam);
-            METALLIC = 0.03;
-            SPECULAR = mix(0.72, 0.18, foam);
-            EMISSION = (shallow_tint * soft_shallow * 0.14 + foam_tint * foam * 0.12) * shallow_glow_energy;
+            // Delicate soft shoreline surf & foam fringe.
+            float foam_noise = noise3d(to_cylindrical(v_world_pos, 3.6) - vec3(t * 0.16, 0.0, t * 0.12));
+            float coast_band = smoothstep(0.64, 0.98, shallow);
+            float surf_wave = 0.5 + 0.5 * sin(shallow * 18.0 - t * 1.45 + (foam_noise - 0.5) * 4.2);
+            float surf_crest = smoothstep(0.58, 0.92, surf_wave) * coast_band * 0.44;
+            float shore_lip = smoothstep(0.90, 1.0, shallow) * mix(0.42, 0.82, foam_noise);
+            float foam = clamp(max(surf_crest, shore_lip), 0.0, 0.70);
+
+            ALBEDO = clamp(mix(water_col, foam_tint, foam), vec3(0.015), vec3(0.57));
+            ROUGHNESS = mix(0.57, 0.82, foam);
+            METALLIC = 0.01;
+            SPECULAR = mix(0.13, 0.07, foam);
+            EMISSION = shallow_tint * soft_shallow * shallow_glow_energy * 0.25;
         }
         """;
 
@@ -82,26 +139,28 @@ internal static class WaterShaderFactory
         shader_type spatial;
         render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
-        uniform float wrap_period_x = 38.105118;
-        uniform float glow_energy = 1.15;
+        uniform float wrap_period_x = 69.282032;
+        uniform float glow_energy = 0.25;
 
         varying vec3 v_world_pos;
         varying vec4 v_color;
 
-        void vertex() {
+        void vertex()
+        {
             v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
             v_color = COLOR;
         }
 
-        void fragment() {
+        void fragment()
+        {
             float period = max(wrap_period_x, 0.5);
             float px = v_world_pos.x * (6.2831853 / period);
-            float surf_wave = 0.5 + 0.5 * sin(px * 9.0 + v_world_pos.z * 2.6 - TIME * 2.55);
-            float pulse = mix(0.68, 1.06, surf_wave);
+            float surf_wave = 0.5 + 0.5 * sin(px * 9.0 + v_world_pos.z * 2.6 - mod(TIME, 3600.0) * 1.65);
+            float pulse = mix(0.62, 0.96, surf_wave);
 
             vec3 col_lin = pow(max(v_color.rgb, vec3(0.0)), vec3(2.2));
-            ALBEDO = col_lin * (1.0 + glow_energy * 0.28 * surf_wave);
-            ALPHA = clamp(v_color.a * pulse, 0.0, 1.0);
+            ALBEDO = col_lin * (1.0 + glow_energy * 0.14 * surf_wave);
+            ALPHA = clamp(v_color.a * pulse * 0.72, 0.0, 0.78);
         }
         """;
 
@@ -109,15 +168,17 @@ internal static class WaterShaderFactory
         shader_type spatial;
         render_mode unshaded, cull_back;
 
-        uniform float emission_strength = 1.35;
+        uniform float emission_strength = 1.25;
 
         varying vec4 v_color;
 
-        void vertex() {
+        void vertex()
+        {
             v_color = COLOR;
         }
 
-        void fragment() {
+        void fragment()
+        {
             vec3 col_lin = pow(max(v_color.rgb, vec3(0.0)), vec3(2.2));
             ALBEDO = col_lin;
             EMISSION = col_lin * emission_strength;
@@ -125,7 +186,7 @@ internal static class WaterShaderFactory
         }
         """;
 
-    public static ShaderMaterial CreateVertexEmissiveMaterial(float emissionStrength = 1.35f)
+    public static ShaderMaterial CreateVertexEmissiveMaterial(float emissionStrength = 1.25f)
     {
         var shader = new Shader { Code = VertexEmissiveShaderSource };
         var mat = new ShaderMaterial { Shader = shader };
@@ -137,14 +198,16 @@ internal static class WaterShaderFactory
     {
         ArgumentNullException.ThrowIfNull(skin);
 
+        Color deepOcean = skin.GetTerrainStyle(Civitas.Core.Simulation.TerrainKind.Ocean).Top;
         var shader = new Shader { Code = PlanetWaterShaderSource };
         var mat = new ShaderMaterial { Shader = shader };
-        mat.SetShaderParameter("wrap_period_x", wrapPeriodX);
-        mat.SetShaderParameter("wave_amplitude", skin.UseOrganicPlanetTerrain ? 0.013f : 0.008f);
-        mat.SetShaderParameter("ripple_strength", skin.UseOrganicPlanetTerrain ? 0.17f : 0.11f);
+        mat.SetShaderParameter("wrap_period_x", wrapPeriodX > 0.5f ? wrapPeriodX : TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX);
+        mat.SetShaderParameter("wave_amplitude", skin.UseOrganicPlanetTerrain ? 0.004f : 0.002f);
+        mat.SetShaderParameter("ripple_strength", skin.UseOrganicPlanetTerrain ? 0.068f : 0.045f);
         mat.SetShaderParameter("shallow_tint", skin.CoastGlowInnerColor with { A = 1.0f });
+        mat.SetShaderParameter("deep_tint", deepOcean with { A = 1.0f });
         mat.SetShaderParameter("foam_tint", skin.CoastFoamColor with { A = 1.0f });
-        mat.SetShaderParameter("shallow_glow_energy", skin.UseOrganicPlanetTerrain ? 0.22f : 0.12f);
+        mat.SetShaderParameter("shallow_glow_energy", skin.CoastGlowEmissionEnergy);
         return mat;
     }
 
@@ -154,7 +217,7 @@ internal static class WaterShaderFactory
 
         var shader = new Shader { Code = PlanetSurfFoamShaderSource };
         var mat = new ShaderMaterial { Shader = shader };
-        mat.SetShaderParameter("wrap_period_x", wrapPeriodX);
+        mat.SetShaderParameter("wrap_period_x", wrapPeriodX > 0.5f ? wrapPeriodX : TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX);
         mat.SetShaderParameter("glow_energy", skin.CoastGlowEmissionEnergy);
         return mat;
     }

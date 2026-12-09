@@ -35,23 +35,31 @@ internal static partial class HexMeshBuilder
         bool selfIsWater = IsWaterTerrain(terrain);
         SurfaceTool targetSurface = selfIsWater ? waterSurface : landSurface;
         uint hash = unchecked((uint)seed);
-        float tileBias = (((hash & 0x1F) / 31.0f) - 0.5f) * 0.045f;
+        float tileBias = (((hash & 0x1F) / 31.0f) - 0.5f) * 0.024f;
         Color baseTop = ApplyTerrainVariantTint(AdjustColorLuminance(plateauColor, tileBias), variant, selfIsWater);
 
         // Compute deterministic periodic world-space coastal corner & midpoint contours (0 seams across tiles & E-W wrap).
         Span<Vector3> outerCorners = stackalloc Vector3[6];
+        Span<Vector3> outerCornerNormals = stackalloc Vector3[6];
+        Span<Vector3> cornerLandOutDirs = stackalloc Vector3[6];
         Span<float> cornerHeights = stackalloc float[6];
         Span<bool> cornerIsCoast = stackalloc bool[6];
         Span<Vector3> edgeMidpoints = stackalloc Vector3[6];
+        Span<Vector3> edgeMidNormals = stackalloc Vector3[6];
         Span<float> edgeMidHeights = stackalloc float[6];
         Span<bool> edgeIsCoast = stackalloc bool[6];
+
+        float centerSpacing = MathF.Sqrt(3.0f) * radius;
+        float reliefAmp = terrain == TerrainKind.Hills ? 0.072f : 0.044f;
 
         for (int k = 0; k < 6; k++)
         {
             TerrainKind nPrev = neighborTerrains[(k + 5) % 6];
             TerrainKind nNext = neighborTerrains[k];
-            bool anyWater = selfIsWater || IsWaterTerrain(nPrev) || IsWaterTerrain(nNext);
-            bool anyLand = !selfIsWater || !IsWaterTerrain(nPrev) || !IsWaterTerrain(nNext);
+            bool prevWater = IsWaterTerrain(nPrev);
+            bool nextWater = IsWaterTerrain(nNext);
+            bool anyWater = selfIsWater || prevWater || nextWater;
+            bool anyLand = !selfIsWater || !prevWater || !nextWater;
             bool isCoastCorner = anyWater && anyLand;
             cornerIsCoast[k] = isCoastCorner;
 
@@ -63,22 +71,77 @@ internal static partial class HexMeshBuilder
                 (float dx, float dz) = EvaluatePeriodicCoastPerturb(wx, wz, wrapPeriodX, radius * 0.145f);
                 wx += dx;
                 wz += dz;
+
+                // World-space symmetric direction from corner k toward water centers (identical on all 3 touching hexes).
+                Vector3 seaVec = Vector3.Zero;
+                if (selfIsWater)
+                {
+                    seaVec -= HexGridLayout.GetCornerOffset(k, 1.0f);
+                }
+
+                if (prevWater)
+                {
+                    seaVec += HexGridLayout.GetCornerOffset((k + 5) % 6, 1.0f);
+                }
+
+                if (nextWater)
+                {
+                    seaVec += HexGridLayout.GetCornerOffset((k + 1) % 6, 1.0f);
+                }
+
+                seaVec.Y = 0.0f;
+                cornerLandOutDirs[k] = seaVec.LengthSquared() > 0.0001f ? -seaVec.Normalized() : Vector3.Zero;
             }
 
             if (selfIsWater)
             {
                 cornerHeights[k] = plateauHeight;
+                outerCornerNormals[k] = Vector3.Up;
             }
             else if (isCoastCorner)
             {
-                cornerHeights[k] = 0.088f;
+                // Extend coastal land edges cleanly beneath the 0.065 water plane to eliminate shoreline gaps.
+                cornerHeights[k] = 0.044f;
+                Vector3 seaHoriz = -cornerLandOutDirs[k] * 0.28f;
+                outerCornerNormals[k] = (Vector3.Up + seaHoriz).Normalized();
             }
             else
             {
                 float hPrev = neighborHeights[(k + 5) % 6];
                 float hNext = neighborHeights[k];
-                float avgH = (plateauHeight + hPrev + hNext) / 3.0f;
+                float sumH = plateauHeight;
+                int countH = 1;
+                if (!float.IsNaN(hPrev))
+                {
+                    sumH += hPrev;
+                    countH++;
+                }
+
+                if (!float.IsNaN(hNext))
+                {
+                    sumH += hNext;
+                    countH++;
+                }
+
+                float avgH = sumH / countH;
+                float effPrev = float.IsNaN(hPrev) ? avgH : hPrev;
+                float effNext = float.IsNaN(hNext) ? avgH : hNext;
                 cornerHeights[k] = avgH + EvaluatePeriodicLandRelief(wx, wz, wrapPeriodX, 0.042f);
+
+                Vector3 dPrev = HexGridLayout.GetEdgeMidpointOffset((HexDirection)((k + 5) % 6), 1.0f);
+                Vector3 dNext = HexGridLayout.GetEdgeMidpointOffset((HexDirection)k, 1.0f);
+                var pPrev = new Vector3(dPrev.X * centerSpacing, effPrev - plateauHeight, dPrev.Z * centerSpacing);
+                var pNext = new Vector3(dNext.X * centerSpacing, effNext - plateauHeight, dNext.Z * centerSpacing);
+                Vector3 macroN = pNext.Cross(pPrev);
+                if (macroN.Y < 0.0f)
+                {
+                    macroN = -macroN;
+                }
+
+                macroN = macroN.LengthSquared() > 0.0001f ? macroN.Normalized() : Vector3.Up;
+                (float dHx, float dHz) = EvaluatePeriodicLandReliefGradient(wx, wz, wrapPeriodX, 0.042f);
+                Vector3 reliefN = new(-dHx, 1.0f, -dHz);
+                outerCornerNormals[k] = (Vector3.Up.Lerp(macroN, 0.55f) + (reliefN - Vector3.Up)).Normalized();
             }
 
             outerCorners[k] = new Vector3(wx, cornerHeights[k], wz);
@@ -99,6 +162,12 @@ internal static partial class HexMeshBuilder
             {
                 Vector3 outward = HexGridLayout.GetEdgeMidpointOffset((HexDirection)i, 1.0f);
                 Vector3 dir = new Vector3(outward.X, 0.0f, outward.Z).Normalized();
+                // Always orient displacement Land -> Water so adjacent land & water tiles match identically.
+                if (selfIsWater)
+                {
+                    dir = -dir;
+                }
+
                 float bulge = EvaluatePeriodicEdgeWave(mx, mz, wrapPeriodX, radius * 0.165f);
                 mx += dir.X * bulge;
                 mz += dir.Z * bulge;
@@ -108,36 +177,82 @@ internal static partial class HexMeshBuilder
             if (selfIsWater)
             {
                 my = plateauHeight;
+                edgeMidNormals[i] = Vector3.Up;
             }
             else if (isCoastEdge)
             {
-                my = 0.088f;
+                my = 0.044f;
+                Vector3 outward = HexGridLayout.GetEdgeMidpointOffset((HexDirection)i, 1.0f);
+                Vector3 dir = new Vector3(outward.X, 0.0f, outward.Z).Normalized();
+                edgeMidNormals[i] = (Vector3.Up + (dir * 0.28f)).Normalized();
             }
             else
             {
                 my = ((c0.Y + c1.Y) * 0.5f) + EvaluatePeriodicLandRelief(mx, mz, wrapPeriodX, 0.018f);
+                (float dHx, float dHz) = EvaluatePeriodicLandReliefGradient(mx, mz, wrapPeriodX, 0.018f);
+                Vector3 avgCornerN = (outerCornerNormals[i] + outerCornerNormals[nextIdx]) * 0.5f;
+                edgeMidNormals[i] = (avgCornerN + new Vector3(-dHx, 0.0f, -dHz)).Normalized();
             }
 
             edgeMidpoints[i] = new Vector3(mx, my, mz);
             edgeMidHeights[i] = my;
         }
 
-        // Inner faceted ring at 0.54R for rolling low-poly triangles matching Art-Bible 1a/1b
+        // Macro slope across the hex interior for smooth rolling hill/plateau continuity.
+        float macroGradX = 0.0f;
+        float macroGradZ = 0.0f;
+        if (!selfIsWater)
+        {
+            for (int d = 0; d < 6; d++)
+            {
+                if (float.IsNaN(neighborHeights[d]))
+                {
+                    continue;
+                }
+
+                Vector3 dir = HexGridLayout.GetEdgeMidpointOffset((HexDirection)d, 1.0f);
+                float dh = (neighborHeights[d] - plateauHeight) / centerSpacing;
+                macroGradX += dir.X * dh;
+                macroGradZ += dir.Z * dh;
+            }
+
+            macroGradX /= 3.0f;
+            macroGradZ /= 3.0f;
+        }
+
+        // Inner ring at 0.54R with continuous smooth normals eliminating pie-slice facets.
         float centerRelief = selfIsWater
-            ? (((hash >> 5) & 0x0F) / 15.0f - 0.5f) * 0.008f
-            : EvaluatePeriodicLandRelief(center.X, center.Z, wrapPeriodX, terrain == TerrainKind.Hills ? 0.075f : 0.048f);
+            ? (((hash >> 5) & 0x0F) / 15.0f - 0.5f) * 0.004f
+            : EvaluatePeriodicLandRelief(center.X, center.Z, wrapPeriodX, reliefAmp);
         var innerCenter = new Vector3(center.X, plateauHeight + centerRelief, center.Z);
+        Vector3 innerCenterNormal = Vector3.Up;
+        if (!selfIsWater)
+        {
+            (float cDx, float cDz) = EvaluatePeriodicLandReliefGradient(center.X, center.Z, wrapPeriodX, reliefAmp);
+            innerCenterNormal = new Vector3(-(cDx + (macroGradX * 0.45f)), 1.0f, -(cDz + (macroGradZ * 0.45f))).Normalized();
+        }
 
         Span<Vector3> innerRing = stackalloc Vector3[6];
+        Span<Vector3> innerRingNormals = stackalloc Vector3[6];
         for (int k = 0; k < 6; k++)
         {
             Vector3 inOff = HexGridLayout.GetCornerOffset(k, radius * 0.54f);
             float ix = center.X + inOff.X;
             float iz = center.Z + inOff.Z;
             float iy = selfIsWater
-                ? plateauHeight + ((((hash >> (k * 2)) & 0x03) - 1.5f) * 0.004f)
-                : plateauHeight + EvaluatePeriodicLandRelief(ix, iz, wrapPeriodX, terrain == TerrainKind.Hills ? 0.068f : 0.044f);
+                ? plateauHeight + ((((hash >> (k * 2)) & 0x03) - 1.5f) * 0.002f)
+                : plateauHeight + EvaluatePeriodicLandRelief(ix, iz, wrapPeriodX, reliefAmp * 0.92f);
             innerRing[k] = new Vector3(ix, iy, iz);
+
+            if (selfIsWater)
+            {
+                innerRingNormals[k] = Vector3.Up;
+            }
+            else
+            {
+                (float iDx, float iDz) = EvaluatePeriodicLandReliefGradient(ix, iz, wrapPeriodX, reliefAmp * 0.92f);
+                innerRingNormals[k] = new Vector3(-(iDx + (macroGradX * 0.35f)), 1.0f, -(iDz + (macroGradZ * 0.35f))).Normalized();
+            }
         }
 
         bool touchesAnyLand = false;
@@ -223,25 +338,25 @@ internal static partial class HexMeshBuilder
             }
         }
 
-        // Polar/desert/volcanic beaches stay crisp golden sand or frosty white shore.
+        // Polar/desert/volcanic beaches stay warm sandstone or soft frost shore within HDR albedo headroom.
         Color shoreTop = terrain is TerrainKind.Snow or TerrainKind.Glacier
-            ? Color.FromHtml("#D8EAF5")
+            ? Color.FromHtml("#B9BFC6")
             : terrain == TerrainKind.Tundra
-                ? Color.FromHtml("#B6C2B4")
+                ? Color.FromHtml("#9DA79D")
                 : skin.BeachSandTopColor;
         Color shoreSlope = terrain is TerrainKind.Snow or TerrainKind.Glacier
-            ? Color.FromHtml("#B5D1E4")
+            ? Color.FromHtml("#9EA9B5")
             : terrain == TerrainKind.Tundra
-                ? Color.FromHtml("#94A296")
+                ? Color.FromHtml("#838D85")
                 : skin.BeachSandSlopeColor;
+
+        Color centerColor = selfIsWater
+            ? baseTop
+            : AdjustColorLuminance(baseTop, EvaluatePeriodicLandRelief(innerCenter.X, innerCenter.Z, wrapPeriodX, 0.016f));
 
         for (int i = 0; i < 6; i++)
         {
             int nextIdx = (i + 1) % 6;
-            float facetDeltaA = ((((hash >> (i * 3)) & 0x07) / 7.0f) - 0.5f) * 0.036f;
-            float facetDeltaB = ((((hash >> ((i * 3 + 7) % 24)) & 0x07) / 7.0f) - 0.5f) * 0.034f;
-            Color innerColor = AdjustColorLuminance(baseTop, facetDeltaA);
-            Color outerColor = AdjustColorLuminance(baseTop, facetDeltaB);
 
             Vector3 i0 = innerRing[i];
             Vector3 i1 = innerRing[nextIdx];
@@ -274,61 +389,114 @@ internal static partial class HexMeshBuilder
                     sIn1 = MathF.Max(sIn1, 0.62f);
                 }
 
-                AddGradientTriangle(
+                AddSmoothTriangle(
                     targetSurface,
                     innerCenter, i0, i1,
+                    Vector3.Up, Vector3.Up, Vector3.Up,
                     cCenter with { A = sCenter },
                     cIn0 with { A = sIn0 },
                     cIn1 with { A = sIn1 });
 
-                AddGradientTriangle(
+                AddSmoothTriangle(
                     targetSurface,
                     i0, o0, m0,
+                    Vector3.Up, Vector3.Up, Vector3.Up,
                     cIn0 with { A = sIn0 },
                     cO0 with { A = sO0 },
                     cM0 with { A = sM0 });
-                AddGradientTriangle(
+                AddSmoothTriangle(
                     targetSurface,
                     i0, m0, i1,
+                    Vector3.Up, Vector3.Up, Vector3.Up,
                     cIn0 with { A = sIn0 },
                     cM0 with { A = sM0 },
                     cIn1 with { A = sIn1 });
-                AddGradientTriangle(
+                AddSmoothTriangle(
                     targetSurface,
                     i1, m0, o1,
+                    Vector3.Up, Vector3.Up, Vector3.Up,
                     cIn1 with { A = sIn1 },
                     cM0 with { A = sM0 },
                     cO1 with { A = sO1 });
+
+                // Extend coastal water apron horizontally beneath the rising sand beach slope (zero gaps at 32° pitch).
+                if (edgeIsCoast[i])
+                {
+                    const float shoreOverlap = 0.085f;
+                    Vector3 outward = HexGridLayout.GetEdgeMidpointOffset((HexDirection)i, 1.0f);
+                    Vector3 edgeOutDir = new Vector3(outward.X, 0.0f, outward.Z).Normalized();
+                    Vector3 o0Ext = o0 + (cornerLandOutDirs[i] * shoreOverlap);
+                    Vector3 o1Ext = o1 + (cornerLandOutDirs[nextIdx] * shoreOverlap);
+                    Vector3 m0Ext = m0 + (edgeOutDir * shoreOverlap);
+
+                    Color col0 = cO0 with { A = sO0 };
+                    Color colM = cM0 with { A = sM0 };
+                    Color col1 = cO1 with { A = sO1 };
+
+                    AddSmoothTriangle(targetSurface, o0, o0Ext, m0Ext, Vector3.Up, Vector3.Up, Vector3.Up, col0, col0, colM);
+                    AddSmoothTriangle(targetSurface, o0, m0Ext, m0, Vector3.Up, Vector3.Up, Vector3.Up, col0, colM, colM);
+                    AddSmoothTriangle(targetSurface, m0, m0Ext, o1Ext, Vector3.Up, Vector3.Up, Vector3.Up, colM, colM, col1);
+                    AddSmoothTriangle(targetSurface, m0, o1Ext, o1, Vector3.Up, Vector3.Up, Vector3.Up, colM, col1, col1);
+                }
             }
             else
             {
-                AddFlatTriangle(targetSurface, innerCenter, i0, i1, innerColor);
+                Vector3 nCenter = innerCenterNormal;
+                Vector3 ni0 = innerRingNormals[i];
+                Vector3 ni1 = innerRingNormals[nextIdx];
+                Vector3 no0 = outerCornerNormals[i];
+                Vector3 no1 = outerCornerNormals[nextIdx];
+                Vector3 nm0 = edgeMidNormals[i];
+
+                Color ci0 = AdjustColorLuminance(baseTop, EvaluatePeriodicLandRelief(i0.X, i0.Z, wrapPeriodX, 0.016f));
+                Color ci1 = AdjustColorLuminance(baseTop, EvaluatePeriodicLandRelief(i1.X, i1.Z, wrapPeriodX, 0.016f));
+                Color co0 = AdjustColorLuminance(baseTop, EvaluatePeriodicLandRelief(o0.X, o0.Z, wrapPeriodX, 0.016f));
+                Color co1 = AdjustColorLuminance(baseTop, EvaluatePeriodicLandRelief(o1.X, o1.Z, wrapPeriodX, 0.016f));
+                Color cm0 = AdjustColorLuminance(baseTop, EvaluatePeriodicLandRelief(m0.X, m0.Z, wrapPeriodX, 0.016f));
+
+                AddSmoothTriangle(targetSurface, innerCenter, i0, i1, nCenter, ni0, ni1, centerColor, ci0, ci1);
 
                 if (edgeIsCoast[i] || cornerIsCoast[i] || cornerIsCoast[nextIdx])
                 {
-                    // Sculpt golden sandy beach terrace sloping smoothly from meadow down to water edge
-                    Vector3 b0 = cornerIsCoast[i] ? i0.Lerp(o0, 0.58f) with { Y = 0.145f } : o0;
-                    Vector3 b1 = cornerIsCoast[nextIdx] ? i1.Lerp(o1, 0.58f) with { Y = 0.145f } : o1;
+                    // Sculpt warm sandy beach terrace sloping smoothly beneath the water plane (zero gaps or color steps).
+                    Vector3 b0 = cornerIsCoast[i] ? i0.Lerp(o0, 0.56f) with { Y = 0.135f } : o0;
+                    Vector3 b1 = cornerIsCoast[nextIdx] ? i1.Lerp(o1, 0.56f) with { Y = 0.135f } : o1;
                     Vector3 iMid = (i0 + i1) * 0.5f;
-                    Vector3 bm = edgeIsCoast[i] ? iMid.Lerp(m0, 0.58f) with { Y = 0.145f } : m0;
+                    Vector3 bm = edgeIsCoast[i] ? iMid.Lerp(m0, 0.56f) with { Y = 0.135f } : m0;
 
-                    Color beachUpper = AdjustColorLuminance(shoreTop, facetDeltaA * 0.5f);
-                    Color beachLower = AdjustColorLuminance(shoreSlope, facetDeltaB * 0.5f);
+                    Vector3 nb0 = cornerIsCoast[i] ? ni0.Lerp(no0, 0.50f).Normalized() : no0;
+                    Vector3 nb1 = cornerIsCoast[nextIdx] ? ni1.Lerp(no1, 0.50f).Normalized() : no1;
+                    Vector3 nbm = edgeIsCoast[i] ? ((ni0 + ni1) * 0.5f).Lerp(nm0, 0.50f).Normalized() : nm0;
 
-                    AddFlatTriangle(targetSurface, i0, b0, bm, outerColor);
-                    AddFlatTriangle(targetSurface, i0, bm, i1, innerColor);
-                    AddFlatTriangle(targetSurface, i1, bm, b1, outerColor);
+                    Color cb0 = cornerIsCoast[i] ? shoreTop : co0;
+                    Color cb1 = cornerIsCoast[nextIdx] ? shoreTop : co1;
+                    Color cbm = edgeIsCoast[i] ? shoreTop : cm0;
 
-                    AddFlatTriangle(targetSurface, b0, o0, m0, beachUpper);
-                    AddFlatTriangle(targetSurface, b0, m0, bm, beachLower);
-                    AddFlatTriangle(targetSurface, bm, m0, o1, beachUpper);
-                    AddFlatTriangle(targetSurface, bm, o1, b1, beachLower);
+                    AddSmoothTriangle(targetSurface, i0, b0, bm, ni0, nb0, nbm, ci0, cb0, cbm);
+                    AddSmoothTriangle(targetSurface, i0, bm, i1, ni0, nbm, ni1, ci0, cbm, ci1);
+                    AddSmoothTriangle(targetSurface, i1, bm, b1, ni1, nbm, nb1, ci1, cbm, cb1);
+
+                    if (cornerIsCoast[i])
+                    {
+                        AddSmoothTriangle(targetSurface, b0, o0, m0, nb0, no0, nm0, cb0, shoreSlope, edgeIsCoast[i] ? shoreSlope : cbm);
+                    }
+
+                    if (edgeIsCoast[i])
+                    {
+                        AddSmoothTriangle(targetSurface, b0, m0, bm, nb0, nm0, nbm, cb0, shoreSlope, cbm);
+                        AddSmoothTriangle(targetSurface, bm, m0, o1, nbm, nm0, no1, cbm, shoreSlope, shoreSlope);
+                    }
+
+                    if (cornerIsCoast[nextIdx])
+                    {
+                        AddSmoothTriangle(targetSurface, bm, o1, b1, nbm, no1, nb1, edgeIsCoast[i] ? cbm : cm0, shoreSlope, cb1);
+                    }
                 }
                 else
                 {
-                    AddFlatTriangle(targetSurface, i0, o0, m0, outerColor);
-                    AddFlatTriangle(targetSurface, i0, m0, i1, AdjustColorLuminance(innerColor, -0.012f));
-                    AddFlatTriangle(targetSurface, i1, m0, o1, outerColor);
+                    AddSmoothTriangle(targetSurface, i0, o0, m0, ni0, no0, nm0, ci0, co0, cm0);
+                    AddSmoothTriangle(targetSurface, i0, m0, i1, ni0, nm0, ni1, ci0, cm0, ci1);
+                    AddSmoothTriangle(targetSurface, i1, m0, o1, ni1, nm0, no1, ci1, cm0, co1);
                 }
             }
 
@@ -362,218 +530,17 @@ internal static partial class HexMeshBuilder
               + MathF.Cos((phaseX * 11.0f) - (wz * 1.85f)) * 0.42f) * amplitude;
     }
 
-    public static void AddSeamlessHexTile(
-        SurfaceTool surface,
-        Vector3 center,
-        float radius,
-        float plateauHeight,
-        ReadOnlySpan<float> neighborHeights,
-        Color plateauColor,
-        Color bevelColor,
-        Color skirtColor,
-        int seed,
-        TerrainVariant variant = default)
+    private static (float DHx, float DHz) EvaluatePeriodicLandReliefGradient(float wx, float wz, float wrapPeriodX, float amplitude)
     {
-        ArgumentNullException.ThrowIfNull(surface);
+        float kX = wrapPeriodX > 0.01f ? (MathF.Tau / wrapPeriodX) : 0.25f;
+        float phaseX = wx * kX;
+        float a = (phaseX * 6.0f) + (wz * 1.15f);
+        float b = (phaseX * 11.0f) - (wz * 1.85f);
 
-        // Compute deterministic per-tile and per-wedge color nuance for living low-poly facets.
-        uint hash = unchecked((uint)seed);
-        float tileBias = (((hash & 0x1F) / 31.0f) - 0.5f) * 0.055f;
-        Color baseTop = ApplyTerrainVariantTint(AdjustColorLuminance(plateauColor, tileBias), variant, isWater: false);
-
-        // Compute shared corner heights across adjacent tiles of similar elevation so Land and Water
-        // form continuous, gap-free surfaces without boardgame bevel trenches.
-        Span<float> cornerTopHeights = stackalloc float[6];
-        for (int k = 0; k < 6; k++)
-        {
-            float hPrev = neighborHeights[(k + 5) % 6];
-            float hNext = neighborHeights[k];
-            float sum = plateauHeight;
-            int count = 1;
-
-            if (MathF.Abs(hPrev - plateauHeight) < 0.11f)
-            {
-                sum += hPrev;
-                count++;
-            }
-
-            if (MathF.Abs(hNext - plateauHeight) < 0.11f)
-            {
-                sum += hNext;
-                count++;
-            }
-
-            cornerTopHeights[k] = sum / count;
-        }
-
-        float centerNoise = ((((hash >> 5) & 0x0F) / 15.0f) - 0.5f) * 0.028f;
-        var innerCenter = new Vector3(center.X, plateauHeight + centerNoise, center.Z);
-        const float cliffInnerScale = 0.90f;
-
-        for (int i = 0; i < 6; i++)
-        {
-            int nextIdx = (i + 1) % 6;
-            float nH = neighborHeights[i];
-            float facetDelta = ((((hash >> (i * 3)) & 0x07) / 7.0f) - 0.5f) * 0.032f;
-            Color wedgeColor = AdjustColorLuminance(baseTop, facetDelta);
-
-            Vector3 outerOffset0 = HexGridLayout.GetCornerOffset(i, radius);
-            Vector3 outerOffset1 = HexGridLayout.GetCornerOffset(nextIdx, radius);
-            float yCorner0 = cornerTopHeights[i];
-            float yCorner1 = cornerTopHeights[nextIdx];
-
-            if (plateauHeight > nH + 0.11f)
-            {
-                // Coastal / ridge step-down edge: bevel smoothly down to the lower neighbor height.
-                Vector3 innerOffset0 = outerOffset0 * cliffInnerScale;
-                Vector3 innerOffset1 = outerOffset1 * cliffInnerScale;
-
-                var i0 = new Vector3(center.X + innerOffset0.X, yCorner0, center.Z + innerOffset0.Z);
-                var i1 = new Vector3(center.X + innerOffset1.X, yCorner1, center.Z + innerOffset1.Z);
-                var o0 = new Vector3(center.X + outerOffset0.X, nH, center.Z + outerOffset0.Z);
-                var o1 = new Vector3(center.X + outerOffset1.X, nH, center.Z + outerOffset1.Z);
-
-                AddFlatTriangle(surface, innerCenter, i0, i1, wedgeColor);
-                AddFlatQuad(surface, i1, i0, o0, o1, bevelColor);
-
-                if (nH > 0.01f)
-                {
-                    var b0 = new Vector3(o0.X, 0.0f, o0.Z);
-                    var b1 = new Vector3(o1.X, 0.0f, o1.Z);
-                    AddFlatQuad(surface, o1, o0, b0, b1, skirtColor);
-                }
-            }
-            else
-            {
-                // Seamless edge: flush vertex meeting neighboring tile with zero bevel trench.
-                var o0 = new Vector3(center.X + outerOffset0.X, yCorner0, center.Z + outerOffset0.Z);
-                var o1 = new Vector3(center.X + outerOffset1.X, yCorner1, center.Z + outerOffset1.Z);
-                AddFlatTriangle(surface, innerCenter, o0, o1, wedgeColor);
-            }
-        }
+        float cosA = MathF.Cos(a);
+        float sinB = MathF.Sin(b);
+        float dHx = ((cosA * 6.0f * kX * 0.58f) - (sinB * 11.0f * kX * 0.42f)) * amplitude;
+        float dHz = ((cosA * 1.15f * 0.58f) + (sinB * 1.85f * 0.42f)) * amplitude;
+        return (dHx, dHz);
     }
-
-    public static void AddFlat2DHexTile(
-        SurfaceTool surface,
-        Vector3 center,
-        float radius,
-        float y,
-        Color color,
-        int seed)
-    {
-        ArgumentNullException.ThrowIfNull(surface);
-
-        uint hash = unchecked((uint)seed);
-        float tileBias = (((hash & 0x0F) / 15.0f) - 0.5f) * 0.025f;
-        Color tinted = AdjustColorLuminance(color, tileBias);
-        var centerVertex = new Vector3(center.X, y, center.Z);
-
-        for (int i = 0; i < 6; i++)
-        {
-            Vector3 o0 = center + HexGridLayout.GetCornerOffset(i, radius);
-            Vector3 o1 = center + HexGridLayout.GetCornerOffset((i + 1) % 6, radius);
-            AddFlatTriangle(
-                surface,
-                centerVertex,
-                new Vector3(o0.X, y, o0.Z),
-                new Vector3(o1.X, y, o1.Z),
-                tinted);
-        }
-    }
-
-    public static void AddBeveledHexTile(
-        SurfaceTool surface,
-        Vector3 center,
-        float radius,
-        float plateauHeight,
-        float bevelDrop,
-        Color plateauColor,
-        Color bevelColor,
-        Color skirtColor)
-    {
-        ArgumentNullException.ThrowIfNull(surface);
-
-        const float innerScale = 0.88f;
-        float topY = plateauHeight;
-        float rimY = MathF.Max(0.02f, plateauHeight - bevelDrop);
-        var innerCenter = new Vector3(center.X, topY, center.Z);
-
-        for (int i = 0; i < 6; i++)
-        {
-            Vector3 outer0 = HexGridLayout.GetCornerOffset(i, radius);
-            Vector3 outer1 = HexGridLayout.GetCornerOffset((i + 1) % 6, radius);
-            Vector3 inner0 = outer0 * innerScale;
-            Vector3 inner1 = outer1 * innerScale;
-
-            var i0 = new Vector3(center.X + inner0.X, topY, center.Z + inner0.Z);
-            var i1 = new Vector3(center.X + inner1.X, topY, center.Z + inner1.Z);
-            var o0 = new Vector3(center.X + outer0.X, rimY, center.Z + outer0.Z);
-            var o1 = new Vector3(center.X + outer1.X, rimY, center.Z + outer1.Z);
-            var b0 = new Vector3(center.X + outer0.X, 0.0f, center.Z + outer0.Z);
-            var b1 = new Vector3(center.X + outer1.X, 0.0f, center.Z + outer1.Z);
-
-            // Top plateau triangle (clockwise when viewed from +Y)
-            AddFlatTriangle(surface, innerCenter, i0, i1, plateauColor);
-
-            // Bevel rim quad (clockwise when viewed from outside/+Y)
-            AddFlatQuad(surface, i1, i0, o0, o1, bevelColor);
-
-            // Vertical terrain skirt down to baseline (clockwise when viewed from outside)
-            if (rimY > 0.005f)
-            {
-                AddFlatQuad(surface, o1, o0, b0, b1, skirtColor);
-            }
-        }
-    }
-
-    public static void AddShorelineRim(
-        SurfaceTool surface,
-        Vector3 center,
-        float radius,
-        float elevation,
-        HexDirection direction,
-        Color rimColor)
-    {
-        ArgumentNullException.ThrowIfNull(surface);
-
-        int dirIndex = (int)direction;
-        Vector3 outer0 = center + HexGridLayout.GetCornerOffset(dirIndex, radius * 1.015f);
-        Vector3 outer1 = center + HexGridLayout.GetCornerOffset((dirIndex + 1) % 6, radius * 1.015f);
-        Vector3 inner0 = center + HexGridLayout.GetCornerOffset(dirIndex, radius * 0.84f);
-        Vector3 inner1 = center + HexGridLayout.GetCornerOffset((dirIndex + 1) % 6, radius * 0.84f);
-
-        float y = elevation + 0.028f;
-        AddFlatQuad(
-            surface,
-            new Vector3(inner1.X, y, inner1.Z),
-            new Vector3(inner0.X, y, inner0.Z),
-            new Vector3(outer0.X, y, outer0.Z),
-            new Vector3(outer1.X, y, outer1.Z),
-            rimColor);
-    }
-
-    private static Color ApplyTerrainVariantTint(Color color, TerrainVariant variant, bool isWater)
-    {
-        float scale = isWater ? 0.55f : 1.0f;
-        return (variant.Index & 3) switch
-        {
-            1 => new Color(
-                Math.Clamp(color.R + (0.028f * scale), 0.0f, 1.0f),
-                Math.Clamp(color.G + (0.022f * scale), 0.0f, 1.0f),
-                Math.Clamp(color.B - (0.010f * scale), 0.0f, 1.0f),
-                color.A),
-            2 => new Color(
-                Math.Clamp(color.R - (0.022f * scale), 0.0f, 1.0f),
-                Math.Clamp(color.G - (0.008f * scale), 0.0f, 1.0f),
-                Math.Clamp(color.B + (0.024f * scale), 0.0f, 1.0f),
-                color.A),
-            3 => new Color(
-                Math.Clamp(color.R + (0.018f * scale), 0.0f, 1.0f),
-                Math.Clamp(color.G - (0.012f * scale), 0.0f, 1.0f),
-                Math.Clamp(color.B - (0.018f * scale), 0.0f, 1.0f),
-                color.A),
-            _ => color,
-        };
-    }
-
 }

@@ -115,6 +115,11 @@ internal sealed class CivitasModelLibrary : IDisposable
             Node3D? prototype = LoadGlbPrototype(resourcePath);
             if (prototype is not null)
             {
+                if (IsPlanetaryModel(kind))
+                {
+                    ApplyPainterlyColorGrading(prototype);
+                }
+
                 _prototypes[kind] = prototype;
             }
         }
@@ -220,5 +225,96 @@ internal sealed class CivitasModelLibrary : IDisposable
         }
 
         return false;
+    }
+
+    private static bool IsPlanetaryModel(CivitasModelKind kind) => kind is
+        CivitasModelKind.SettlerWagon or
+        CivitasModelKind.PioneerCamp or
+        CivitasModelKind.AncientCity or
+        CivitasModelKind.BorderCrossing or
+        CivitasModelKind.PineCluster or
+        CivitasModelKind.MountainPeak;
+
+    private static void ApplyPainterlyColorGrading(Node node)
+    {
+        if (node is MeshInstance3D meshInstance)
+        {
+            if (meshInstance.MaterialOverride is not null &&
+                TryGradeMaterial(meshInstance.MaterialOverride, out Material? gradedOverride))
+            {
+                meshInstance.MaterialOverride = gradedOverride;
+            }
+
+            if (meshInstance.Mesh is not null)
+            {
+                Mesh duplicatedMesh = (Mesh)meshInstance.Mesh.Duplicate(false);
+                int surfaceCount = duplicatedMesh.GetSurfaceCount();
+                for (int i = 0; i < surfaceCount; i++)
+                {
+                    Material? surfaceOverride = meshInstance.GetSurfaceOverrideMaterial(i);
+                    if (surfaceOverride is not null &&
+                        TryGradeMaterial(surfaceOverride, out Material? gradedSurfaceOverride))
+                    {
+                        meshInstance.SetSurfaceOverrideMaterial(i, gradedSurfaceOverride);
+                    }
+
+                    Material? mat = duplicatedMesh.SurfaceGetMaterial(i);
+                    if (mat is not null && TryGradeMaterial(mat, out Material? gradedSurface))
+                    {
+                        duplicatedMesh.SurfaceSetMaterial(i, gradedSurface);
+                    }
+                }
+
+                meshInstance.Mesh = duplicatedMesh;
+            }
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            ApplyPainterlyColorGrading(child);
+        }
+    }
+
+    private static bool TryGradeMaterial(Material source, out Material? graded)
+    {
+        if (source is BaseMaterial3D baseMat)
+        {
+            var clone = (BaseMaterial3D)baseMat.Duplicate(false);
+            clone.AlbedoColor = GradePbrAlbedo(clone.AlbedoColor);
+            if (clone is StandardMaterial3D std)
+            {
+                std.Roughness = std.Metallic > 0.35f
+                    ? MathF.Max(std.Roughness, 0.48f)
+                    : MathF.Max(std.Roughness, 0.82f);
+            }
+
+            clone.MetallicSpecular = MathF.Min(clone.MetallicSpecular, 0.14f);
+            if (clone.EmissionEnabled)
+            {
+                clone.Emission = GradePbrAlbedo(clone.Emission);
+                clone.EmissionEnergyMultiplier = MathF.Min(clone.EmissionEnergyMultiplier, 1.45f);
+            }
+
+            graded = clone;
+            return true;
+        }
+
+        graded = null;
+        return false;
+    }
+
+    private static Color GradePbrAlbedo(Color c)
+    {
+        // Keep diffuse albedo within physically grounded PBR luminance (<= 0.78 sRGB)
+        // and gently desaturate toward warm painterly harmony.
+        float avg = (c.R + c.G + c.B) / 3.0f;
+        float r = Mathf.Lerp(avg, c.R, 0.86f);
+        float g = Mathf.Lerp(avg, c.G, 0.86f);
+        float b = Mathf.Lerp(avg, c.B, 0.86f);
+        return new Color(
+            Math.Clamp(r * 0.94f, 0.06f, 0.78f),
+            Math.Clamp(g * 0.93f, 0.06f, 0.78f),
+            Math.Clamp(b * 0.90f, 0.06f, 0.78f),
+            c.A);
     }
 }

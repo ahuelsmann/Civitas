@@ -57,10 +57,10 @@ internal static partial class BiomePropMeshBuilder
                 AddGrapeVineyard(shadedSurface, pos);
                 break;
             case ResourceDepositFlavor.Gold:
-                AddOreOutcrop(shadedSurface, emissiveSurface, pos, Color.FromHtml("#57534E"), Color.FromHtml("#FACC15"), emissiveOre: true);
+                AddOreOutcrop(shadedSurface, emissiveSurface, pos, Color.FromHtml("#625E57"), Color.FromHtml("#B59143"), emissiveOre: true);
                 break;
             case ResourceDepositFlavor.Gems:
-                AddCrystalCluster(shadedSurface, emissiveSurface, pos, Color.FromHtml("#EC4899"), Color.FromHtml("#A855F7"));
+                AddCrystalCluster(shadedSurface, emissiveSurface, pos, Color.FromHtml("#9E5E72"), Color.FromHtml("#7D5B94"));
                 break;
             case ResourceDepositFlavor.Spices:
                 AddSpicesStall(shadedSurface, pos);
@@ -69,7 +69,7 @@ internal static partial class BiomePropMeshBuilder
                 AddAncientRuins(shadedSurface, emissiveSurface, pos);
                 break;
             case ResourceDepositFlavor.Iron:
-                AddOreOutcrop(shadedSurface, emissiveSurface, pos, Color.FromHtml("#475569"), Color.FromHtml("#93C5FD"), emissiveOre: false);
+                AddOreOutcrop(shadedSurface, emissiveSurface, pos, Color.FromHtml("#585F68"), Color.FromHtml("#839BB2"), emissiveOre: false);
                 break;
             case ResourceDepositFlavor.Stone:
                 AddStoneQuarryBlocks(shadedSurface, pos);
@@ -84,7 +84,7 @@ internal static partial class BiomePropMeshBuilder
                 AddOilDerrickAndPool(shadedSurface, pos);
                 break;
             case ResourceDepositFlavor.Uranium:
-                AddCrystalCluster(shadedSurface, emissiveSurface, pos, Color.FromHtml("#84CC16"), Color.FromHtml("#BEF264"));
+                AddCrystalCluster(shadedSurface, emissiveSurface, pos, Color.FromHtml("#759648"), Color.FromHtml("#9AB362"));
                 break;
             case ResourceDepositFlavor.GeothermalVent:
                 AddGeothermalGeyser(shadedSurface, emissiveSurface, pos);
@@ -105,11 +105,11 @@ internal static partial class BiomePropMeshBuilder
         Vector3 Rot(float lx, float ly, float lz) =>
             pos + new Vector3((lx * cos) - (lz * sin), ly, (lx * sin) + (lz * cos));
 
-        Color whaleBack = Color.FromHtml("#1E3A8A");
-        Color whaleMid = Color.FromHtml("#2563EB");
-        Color whaleBelly = Color.FromHtml("#93C5FD");
-        Color mistSoft = Color.FromHtml("#BAE6FD");
-        Color rippleBlue = Color.FromHtml("#38BDF8");
+        Color whaleBack = Color.FromHtml("#2B4666");
+        Color whaleMid = Color.FromHtml("#3C5F82");
+        Color whaleBelly = Color.FromHtml("#8CA3B8");
+        Color mistSoft = Color.FromHtml("#A7B8C4");
+        Color rippleBlue = Color.FromHtml("#4B7F94");
 
         // Sleek smooth low-poly arched whale body + tapered head + tail peduncle & horizontal flukes
         HexMeshBuilder.AddFacetedCloudSphere(shaded, Rot(0.04f, 0.06f, 0.0f), new Vector3(0.20f, 0.085f, 0.095f), 2, whaleBack, whaleBelly);
@@ -134,9 +134,9 @@ internal static partial class BiomePropMeshBuilder
         Vector3 Rot(float lx, float ly, float lz) =>
             pos + new Vector3((lx * cos) - (lz * sin), ly, (lx * sin) + (lz * cos));
 
-        Color finDark = Color.FromHtml("#334155");
-        Color finEdge = Color.FromHtml("#64748B");
-        Color wakeSoft = Color.FromHtml("#60A5FA");
+        Color finDark = Color.FromHtml("#3E4956");
+        Color finEdge = Color.FromHtml("#687482");
+        Color wakeSoft = Color.FromHtml("#5D8EA4");
 
         // Sleek compact swept shark dorsal fin
         Vector3 fFront = Rot(0.07f, 0.01f, 0.0f);
@@ -161,9 +161,9 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddTunaSchoolFigure(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos, uint hash)
     {
-        Color tunaTop = Color.FromHtml("#0284C7");
-        Color tunaSilver = Color.FromHtml("#E0F2FE");
-        Color ripple = Color.FromHtml("#38BDF8");
+        Color tunaTop = Color.FromHtml("#346582");
+        Color tunaSilver = Color.FromHtml("#AAB9C4");
+        Color ripple = Color.FromHtml("#4D879A");
 
         HexMeshBuilder.AddFlatRing(shaded, pos, 0.18f, 0.22f, pos.Y + 0.010f, 12, ripple);
         _ = emissive;
@@ -180,8 +180,8 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddFishFigure(SurfaceTool shaded, Vector3 pos, uint hash)
     {
-        Color fishGold = Color.FromHtml("#F59E0B");
-        Color fishSilver = Color.FromHtml("#E2E8F0");
+        Color fishGold = Color.FromHtml("#B3884B");
+        Color fishSilver = Color.FromHtml("#AAB5BF");
         float flip = (hash & 1) == 0 ? 1.0f : -1.0f;
 
         HexMeshBuilder.AddBox(shaded, pos + new Vector3(-0.06f * flip, 0.06f, -0.05f), new Vector3(0.11f, 0.055f, 0.045f), fishGold, fishSilver);
@@ -190,21 +190,22 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddPearlsFigure(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
     {
-        Color shellOuter = Color.FromHtml("#F472B6");
-        Color shellInner = Color.FromHtml("#FCE7F3");
-        Color pearlGlow = Color.FromHtml("#FFFBEB");
+        Color shellOuter = Color.FromHtml("#9D7B7F");
+        Color shellInner = Color.FromHtml("#BEB4AB");
+        Color pearlGlow = Color.FromHtml("#C4BEB0");
 
         HexMeshBuilder.AddFlatDisc(shaded, pos, 0.16f, pos.Y + 0.025f, 8, shellOuter);
         HexMeshBuilder.AddFlatDisc(shaded, pos, 0.12f, pos.Y + 0.030f, 8, shellInner);
         HexMeshBuilder.AddBox(shaded, pos + new Vector3(0.0f, 0.12f, -0.10f), new Vector3(0.20f, 0.14f, 0.04f), shellOuter, shellInner);
-        HexMeshBuilder.AddFacetedCloudSphere(emissive, pos + new Vector3(0.0f, 0.08f, 0.01f), new Vector3(0.065f, 0.065f, 0.065f), 1, pearlGlow, pearlGlow);
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, pos + new Vector3(0.0f, 0.08f, 0.01f), new Vector3(0.065f, 0.065f, 0.065f), 1, pearlGlow, shellInner);
+        _ = emissive;
     }
 
     private static void AddWheatSheaves(SurfaceTool shaded, Vector3 pos, uint hash)
     {
-        Color wheatGold = Color.FromHtml("#FACC15");
-        Color wheatStem = Color.FromHtml("#CA8A04");
-        Color tieBand = Color.FromHtml("#B45309");
+        Color wheatGold = Color.FromHtml("#BE9F54");
+        Color wheatStem = Color.FromHtml("#9E8040");
+        Color tieBand = Color.FromHtml("#7D552E");
 
         ReadOnlySpan<(float Dx, float Dz)> sheaves = [(-0.10f, -0.06f), (0.10f, -0.04f), (0.0f, 0.10f)];
         float flip = (hash & 1) == 0 ? 1.0f : -1.0f;
@@ -219,8 +220,8 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddCattleHerd(SurfaceTool shaded, Vector3 pos, uint hash)
     {
-        Color cowWhite = Color.FromHtml("#FAF7F0");
-        Color cowBrown = Color.FromHtml("#78350F");
+        Color cowWhite = Color.FromHtml("#C4BEB0");
+        Color cowBrown = Color.FromHtml("#6E4429");
         float flip = (hash & 1) == 0 ? 1.0f : -1.0f;
 
         AddSingleCow(shaded, pos + new Vector3(-0.10f * flip, 0.0f, -0.06f), cowWhite, cowBrown);
@@ -236,16 +237,16 @@ internal static partial class BiomePropMeshBuilder
     private static void AddBananaCluster(SurfaceTool shaded, Vector3 pos)
     {
         AddPalmTree(shaded, pos + new Vector3(-0.04f, 0.0f, 0.0f), height: 0.30f, leanX: 0.04f, leanZ: 0.02f, seed: 11);
-        Color bananaYellow = Color.FromHtml("#FDE047");
-        Color bananaWarm = Color.FromHtml("#EAB308");
+        Color bananaYellow = Color.FromHtml("#BEAA50");
+        Color bananaWarm = Color.FromHtml("#A28C3C");
         HexMeshBuilder.AddBox(shaded, pos + new Vector3(0.04f, 0.21f, 0.04f), new Vector3(0.07f, 0.08f, 0.06f), bananaYellow, bananaWarm);
         HexMeshBuilder.AddBox(shaded, pos + new Vector3(-0.02f, 0.20f, -0.04f), new Vector3(0.06f, 0.08f, 0.06f), bananaYellow, bananaWarm);
     }
 
     private static void AddDatesBasket(SurfaceTool shaded, Vector3 pos)
     {
-        Color basket = Color.FromHtml("#B45309");
-        Color datesAmber = Color.FromHtml("#7C2D12");
+        Color basket = Color.FromHtml("#9B7245");
+        Color datesAmber = Color.FromHtml("#6D3D24");
         HexMeshBuilder.AddPrism(shaded, pos + new Vector3(-0.07f, 0.0f, 0.04f), 0.075f, 0.08f, 6, basket, basket);
         HexMeshBuilder.AddCone(shaded, pos + new Vector3(-0.07f, 0.08f, 0.04f), 0.065f, 0.06f, 6, datesAmber);
         HexMeshBuilder.AddPrism(shaded, pos + new Vector3(0.08f, 0.0f, -0.05f), 0.065f, 0.07f, 6, basket, basket);
@@ -254,9 +255,9 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddGrapeVineyard(SurfaceTool shaded, Vector3 pos)
     {
-        Color wood = Color.FromHtml("#78350F");
-        Color leaf = Color.FromHtml("#4D9B24");
-        Color grapePurple = Color.FromHtml("#7E22CE");
+        Color wood = Color.FromHtml("#6E4B32");
+        Color leaf = Color.FromHtml("#557845");
+        Color grapePurple = Color.FromHtml("#6E4378");
 
         for (int row = -1; row <= 1; row += 2)
         {
@@ -281,7 +282,7 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddCrystalCluster(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos, Color c1, Color c2)
     {
-        Color rock = Color.FromHtml("#334155");
+        Color rock = Color.FromHtml("#464E57");
         HexMeshBuilder.AddPrism(shaded, pos, 0.15f, 0.06f, 6, rock, rock);
         HexMeshBuilder.AddCone(emissive, pos + new Vector3(-0.05f, 0.05f, -0.03f), 0.055f, 0.22f, 5, c1);
         HexMeshBuilder.AddCone(emissive, pos + new Vector3(0.06f, 0.05f, 0.04f), 0.048f, 0.18f, 5, c2);
@@ -290,10 +291,10 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddSpicesStall(SurfaceTool shaded, Vector3 pos)
     {
-        Color crate = Color.FromHtml("#92400E");
-        Color crimson = Color.FromHtml("#EF4444");
-        Color saffron = Color.FromHtml("#F59E0B");
-        Color cinnamon = Color.FromHtml("#B45309");
+        Color crate = Color.FromHtml("#7A5233");
+        Color crimson = Color.FromHtml("#A64C42");
+        Color saffron = Color.FromHtml("#B88940");
+        Color cinnamon = Color.FromHtml("#8C5532");
 
         HexMeshBuilder.AddBox(shaded, pos + new Vector3(0.0f, 0.04f, 0.0f), new Vector3(0.26f, 0.07f, 0.16f), crate, crate);
         HexMeshBuilder.AddCone(shaded, pos + new Vector3(-0.08f, 0.07f, 0.0f), 0.055f, 0.07f, 6, crimson);
@@ -303,9 +304,9 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddAncientRuins(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
     {
-        Color stoneLight = Color.FromHtml("#D6C7A9");
-        Color stoneDark = Color.FromHtml("#9E8E72");
-        Color runeGlow = Color.FromHtml("#22D3EE");
+        Color stoneLight = Color.FromHtml("#B5A88F");
+        Color stoneDark = Color.FromHtml("#847863");
+        Color runeGlow = Color.FromHtml("#4B9DA8");
 
         HexMeshBuilder.AddPrism(shaded, pos + new Vector3(-0.11f, 0.0f, -0.05f), 0.04f, 0.22f, 6, stoneLight, stoneDark);
         HexMeshBuilder.AddPrism(shaded, pos + new Vector3(0.11f, 0.0f, -0.05f), 0.04f, 0.22f, 6, stoneLight, stoneDark);
@@ -316,8 +317,8 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddStoneQuarryBlocks(SurfaceTool shaded, Vector3 pos)
     {
-        Color stoneTop = Color.FromHtml("#CBD5E1");
-        Color stoneSide = Color.FromHtml("#94A3B8");
+        Color stoneTop = Color.FromHtml("#9EA5AE");
+        Color stoneSide = Color.FromHtml("#737A83");
         HexMeshBuilder.AddBox(shaded, pos + new Vector3(-0.07f, 0.06f, 0.0f), new Vector3(0.14f, 0.12f, 0.14f), stoneTop, stoneSide);
         HexMeshBuilder.AddBox(shaded, pos + new Vector3(0.09f, 0.05f, 0.05f), new Vector3(0.11f, 0.10f, 0.11f), stoneTop, stoneSide);
         HexMeshBuilder.AddBox(shaded, pos + new Vector3(-0.02f, 0.15f, 0.02f), new Vector3(0.10f, 0.08f, 0.10f), stoneTop, stoneSide);
@@ -325,8 +326,8 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddHardwoodLogs(SurfaceTool shaded, Vector3 pos)
     {
-        Color bark = Color.FromHtml("#5C3317");
-        Color cutEnd = Color.FromHtml("#D4A373");
+        Color bark = Color.FromHtml("#5B3D28");
+        Color cutEnd = Color.FromHtml("#B3906B");
         HexMeshBuilder.AddBox(shaded, pos + new Vector3(0.0f, 0.035f, -0.04f), new Vector3(0.22f, 0.06f, 0.06f), bark, cutEnd);
         HexMeshBuilder.AddBox(shaded, pos + new Vector3(0.0f, 0.035f, 0.04f), new Vector3(0.22f, 0.06f, 0.06f), bark, cutEnd);
         HexMeshBuilder.AddBox(shaded, pos + new Vector3(0.0f, 0.090f, 0.0f), new Vector3(0.20f, 0.055f, 0.055f), bark, cutEnd);
@@ -334,9 +335,9 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddCoalMound(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
     {
-        Color coalDark = Color.FromHtml("#1E293B");
-        Color coalFacet = Color.FromHtml("#334155");
-        Color ember = Color.FromHtml("#F97316");
+        Color coalDark = Color.FromHtml("#272C34");
+        Color coalFacet = Color.FromHtml("#3D4550");
+        Color ember = Color.FromHtml("#C8682B");
 
         HexMeshBuilder.AddCone(shaded, pos, 0.17f, 0.16f, 6, coalDark);
         HexMeshBuilder.AddCone(shaded, pos + new Vector3(0.09f, 0.0f, 0.06f), 0.11f, 0.11f, 5, coalFacet);
@@ -345,9 +346,9 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddOilDerrickAndPool(SurfaceTool shaded, Vector3 pos)
     {
-        Color oilBlack = Color.FromHtml("#0F172A");
-        Color steel = Color.FromHtml("#475569");
-        Color accent = Color.FromHtml("#F59E0B");
+        Color oilBlack = Color.FromHtml("#20242A");
+        Color steel = Color.FromHtml("#555E68");
+        Color accent = Color.FromHtml("#B28442");
 
         HexMeshBuilder.AddFlatDisc(shaded, pos + new Vector3(-0.05f, 0.0f, 0.05f), 0.15f, pos.Y + 0.015f, 9, oilBlack);
         HexMeshBuilder.AddCone(shaded, pos + new Vector3(0.07f, 0.0f, -0.04f), 0.08f, 0.24f, 4, steel);
@@ -356,13 +357,13 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddGeothermalGeyser(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
     {
-        Color rim = Color.FromHtml("#CBD5E1");
-        Color cyanGlow = Color.FromHtml("#22D3EE");
-        Color steam = Color.FromHtml("#ECFEFF");
+        Color rim = Color.FromHtml("#9DA5AE");
+        Color cyanGlow = Color.FromHtml("#4B9AA6");
+        Color steam = Color.FromHtml("#B6C0C6");
 
-        HexMeshBuilder.AddPrism(shaded, pos, 0.16f, 0.05f, 7, rim, Color.FromHtml("#64748B"));
+        HexMeshBuilder.AddPrism(shaded, pos, 0.16f, 0.05f, 7, rim, Color.FromHtml("#646D77"));
         HexMeshBuilder.AddFlatDisc(emissive, pos, 0.11f, pos.Y + 0.055f, 8, cyanGlow);
-        HexMeshBuilder.AddFacetedCloudSphere(emissive, pos + new Vector3(0.0f, 0.16f, 0.0f), new Vector3(0.09f, 0.08f, 0.09f), 1, steam, cyanGlow);
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, pos + new Vector3(0.0f, 0.16f, 0.0f), new Vector3(0.09f, 0.08f, 0.09f), 1, steam, cyanGlow);
         HexMeshBuilder.AddFacetedCloudSphere(shaded, pos + new Vector3(0.04f, 0.28f, -0.02f), new Vector3(0.11f, 0.09f, 0.11f), 1, steam, rim);
     }
 

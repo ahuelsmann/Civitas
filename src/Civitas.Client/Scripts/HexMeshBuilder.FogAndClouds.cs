@@ -202,4 +202,39 @@ internal static partial class HexMeshBuilder
             AddFlatTriangle(surface, va, vc, vb, col);
         }
     }
+
+    public static void AddSmoothCloudEllipsoid(
+        SurfaceTool surface,
+        Vector3 center,
+        Vector3 radii,
+        int subdivisions,
+        Color upperColor,
+        Color lowerColor)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+
+        float invRx = 1.0f / MathF.Max(radii.X, 0.001f);
+        float invRy = 1.0f / MathF.Max(radii.Y, 0.001f);
+        float invRz = 1.0f / MathF.Max(radii.Z, 0.001f);
+
+        Vector3 EllipsoidNormal(Vector3 unit) =>
+            new Vector3(unit.X * invRx, unit.Y * invRy, unit.Z * invRz).Normalized();
+
+        Color EllipsoidColor(Vector3 unit) =>
+            lowerColor.Lerp(upperColor, Math.Clamp((unit.Y + 0.55f) / 1.25f, 0.0f, 1.0f));
+
+        List<(Vector3 A, Vector3 B, Vector3 C)> tris = BuildIcosphereTriangles(subdivisions);
+        foreach ((Vector3 a, Vector3 b, Vector3 c) in tris)
+        {
+            Vector3 va = center + new Vector3(a.X * radii.X, a.Y * radii.Y, a.Z * radii.Z);
+            Vector3 vb = center + new Vector3(b.X * radii.X, b.Y * radii.Y, b.Z * radii.Z);
+            Vector3 vc = center + new Vector3(c.X * radii.X, c.Y * radii.Y, c.Z * radii.Z);
+
+            AddSmoothTriangle(
+                surface,
+                va, vc, vb,
+                EllipsoidNormal(a), EllipsoidNormal(c), EllipsoidNormal(b),
+                EllipsoidColor(a), EllipsoidColor(c), EllipsoidColor(b));
+        }
+    }
 }

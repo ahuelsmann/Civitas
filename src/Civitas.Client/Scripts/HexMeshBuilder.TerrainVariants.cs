@@ -44,41 +44,45 @@ internal static partial class HexMeshBuilder
 
         bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
         bool isMoon = bodyKind == PlanetBodyKind.Moon;
-        Color hillPrimary = isMoon ? Color.FromHtml("#9CA3AF") : isMartian ? Color.FromHtml("#A64E32") : Color.FromHtml("#688642");
-        Color hillSecondary = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#823A24") : Color.FromHtml("#557035");
-        Color hillSunlit = isMoon ? Color.FromHtml("#D1D5DB") : isMartian ? Color.FromHtml("#C96A42") : Color.FromHtml("#7D9C48");
-        Color torStone = isMoon ? Color.FromHtml("#D1D5DB") : isMartian ? Color.FromHtml("#7D4234") : Color.FromHtml("#7C7A72");
-        Color torDark = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#592C22") : Color.FromHtml("#575650");
+        Color hillPrimary = isMoon ? Color.FromHtml("#9CA3AF") : isMartian ? Color.FromHtml("#93523B") : Color.FromHtml("#6E7D55");
+        Color hillSecondary = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#733D2B") : Color.FromHtml("#5A6644");
+        Color hillSunlit = isMoon ? Color.FromHtml("#B5BCC6") : isMartian ? Color.FromHtml("#AF6B49") : Color.FromHtml("#7F8E5E");
+        Color torStone = isMoon ? Color.FromHtml("#B4BBC4") : isMartian ? Color.FromHtml("#744135") : Color.FromHtml("#6E747D");
+        Color torDark = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#562E25") : Color.FromHtml("#5C626B");
+        Color shrub = isMoon ? Color.FromHtml("#6B7280") : isMartian ? Color.FromHtml("#824834") : Color.FromHtml("#526F44");
         int effectiveSeed = seed ^ (variant.Index * 7919);
         float flip = (effectiveSeed & 1) == 0 ? 1.0f : -1.0f;
 
         switch (variant.Index & 3)
         {
             case 1:
-                // Terraced rocky knoll with weathered stone tor outcrop
-                AddPrism(surface, tileTopCenter + new Vector3(-0.08f * flip, -0.02f, -0.06f), 0.50f, 0.11f, sides: 7, hillPrimary, hillSecondary);
-                AddPrism(surface, tileTopCenter + new Vector3(-0.04f * flip, 0.09f, -0.02f), 0.31f, 0.10f, sides: 6, hillSunlit, hillPrimary);
-                AddCone(surface, tileTopCenter + new Vector3(0.02f * flip, 0.18f, 0.02f), 0.17f, 0.15f, sides: 5, torStone);
-                AddCone(surface, tileTopCenter + new Vector3(-0.14f * flip, 0.09f, 0.10f), 0.11f, 0.10f, sides: 5, torDark);
+                // Terraced rocky knoll with weathered slate-granite tor outcrop & scree
+                AddTaperedFrustum(surface, tileTopCenter + new Vector3(-0.08f * flip, -0.02f, -0.05f), 0.52f, 0.38f, 0.11f, sides: 7, hillPrimary, hillSecondary);
+                AddTaperedFrustum(surface, tileTopCenter + new Vector3(-0.04f * flip, 0.09f, -0.02f), 0.34f, 0.22f, 0.10f, sides: 6, hillSunlit, hillPrimary);
+                AddCone(surface, tileTopCenter + new Vector3(0.02f * flip, 0.18f, 0.02f), 0.16f, 0.16f, sides: 6, torStone);
+                AddCone(surface, tileTopCenter + new Vector3(-0.15f * flip, 0.09f, 0.11f), 0.11f, 0.10f, sides: 5, torDark);
+                AddTaperedFrustum(surface, tileTopCenter + new Vector3(0.28f * flip, -0.01f, -0.18f), 0.10f, 0.06f, 0.07f, sides: 5, torStone, torDark);
                 break;
 
             case 2:
-                // Twin low asymmetric mounds
-                AddCone(surface, tileTopCenter + new Vector3(-0.22f * flip, -0.02f, -0.14f), 0.40f, 0.21f, sides: 7, hillPrimary);
-                AddCone(surface, tileTopCenter + new Vector3(0.24f * flip, -0.02f, 0.16f), 0.36f, 0.18f, sides: 7, hillSecondary);
-                AddCone(surface, tileTopCenter + new Vector3(0.06f * flip, -0.02f, -0.24f), 0.22f, 0.12f, sides: 6, hillSunlit);
+                // Multi-mound rolling upland with flank scree
+                AddTaperedFrustum(surface, tileTopCenter + new Vector3(-0.20f * flip, -0.02f, -0.14f), 0.42f, 0.20f, 0.16f, sides: 7, hillSunlit, hillPrimary);
+                AddCone(surface, tileTopCenter + new Vector3(-0.20f * flip, 0.12f, -0.14f), 0.20f, 0.10f, sides: 7, hillSunlit);
+                AddTaperedFrustum(surface, tileTopCenter + new Vector3(0.24f * flip, -0.02f, 0.16f), 0.36f, 0.16f, 0.14f, sides: 7, hillPrimary, hillSecondary);
+                AddCone(surface, tileTopCenter + new Vector3(0.06f * flip, -0.02f, -0.24f), 0.22f, 0.12f, sides: 6, torStone);
                 break;
 
             case 3:
-                // Sunlit grassy ridge
-                AddHillRidge(surface, tileTopCenter + new Vector3(0.0f, -0.01f, 0.0f), halfLen: 0.52f, halfWidth: 0.30f, height: 0.24f, yaw: 0.38f * flip, hillSunlit, hillSecondary);
-                AddCone(surface, tileTopCenter + new Vector3(-0.32f * flip, -0.01f, 0.24f), 0.22f, 0.12f, sides: 6, hillPrimary);
+                // Sunlit upland ridge with granite spur & scrub
+                AddHillRidge(surface, tileTopCenter + new Vector3(0.0f, -0.01f, 0.0f), halfLen: 0.54f, halfWidth: 0.31f, height: 0.24f, yaw: 0.38f * flip, hillSunlit, hillSecondary);
+                AddCone(surface, tileTopCenter + new Vector3(-0.32f * flip, -0.01f, 0.24f), 0.20f, 0.13f, sides: 6, torStone);
+                AddCone(surface, tileTopCenter + new Vector3(0.30f * flip, -0.01f, -0.22f), 0.11f, 0.09f, sides: 5, shrub);
                 break;
 
             default:
-                // Soft rounded green dome
-                AddFacetedCloudSphere(surface, tileTopCenter + new Vector3(-0.06f * flip, -0.01f, -0.04f), new Vector3(0.46f, 0.22f, 0.42f), subdivisions: 1, hillPrimary, hillSecondary);
-                AddCone(surface, tileTopCenter + new Vector3(0.26f * flip, -0.02f, 0.20f), 0.24f, 0.13f, sides: 7, hillSecondary);
+                // Soft rounded organic dome with granite shoulder
+                AddFacetedCloudSphere(surface, tileTopCenter + new Vector3(-0.06f * flip, -0.01f, -0.04f), new Vector3(0.48f, 0.22f, 0.43f), subdivisions: 2, hillPrimary, hillSecondary);
+                AddTaperedFrustum(surface, tileTopCenter + new Vector3(0.27f * flip, -0.02f, 0.20f), 0.24f, 0.13f, 0.11f, sides: 6, torStone, torDark);
                 break;
         }
     }
@@ -94,44 +98,46 @@ internal static partial class HexMeshBuilder
 
         bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
         bool isMoon = bodyKind == PlanetBodyKind.Moon;
-        Color rockDark = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#5C2C24") : Color.FromHtml("#464E58");
-        Color rockLight = isMoon ? Color.FromHtml("#9CA3AF") : isMartian ? Color.FromHtml("#824234") : Color.FromHtml("#5B6572");
-        Color basaltDark = isMoon ? Color.FromHtml("#374151") : isMartian ? Color.FromHtml("#45211B") : Color.FromHtml("#2E343C");
-        Color basaltSlate = isMoon ? Color.FromHtml("#6B7280") : isMartian ? Color.FromHtml("#6B3429") : Color.FromHtml("#404854");
-        Color snowColor = isMoon ? Color.FromHtml("#D1D5DB") : isMartian ? Color.FromHtml("#BD6648") : Color.FromHtml("#E6EEF7");
-        Color snowWarm = isMoon ? Color.FromHtml("#B8C0CC") : isMartian ? Color.FromHtml("#A45238") : Color.FromHtml("#DCE4EE");
+        Color rockDark = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#5A3128") : Color.FromHtml("#5C626B");
+        Color rockLight = isMoon ? Color.FromHtml("#9CA3AF") : isMartian ? Color.FromHtml("#834A3B") : Color.FromHtml("#6E747D");
+        Color basaltDark = isMoon ? Color.FromHtml("#374151") : isMartian ? Color.FromHtml("#47261F") : Color.FromHtml("#484D54");
+        Color basaltSlate = isMoon ? Color.FromHtml("#6B7280") : isMartian ? Color.FromHtml("#69392E") : Color.FromHtml("#5C626B");
+        Color snowColor = isMoon ? Color.FromHtml("#B4BBC4") : isMartian ? Color.FromHtml("#B97455") : Color.FromHtml("#BDC1C5");
+        Color snowWarm = isMoon ? Color.FromHtml("#A5ADB8") : isMartian ? Color.FromHtml("#A26045") : Color.FromHtml("#B4B9C1");
         int effectiveSeed = seed ^ (variant.Index * 7919);
         float flip = (effectiveSeed & 1) == 0 ? 1.0f : -1.0f;
 
         switch (variant.Index & 3)
         {
             case 1:
-                // Twin-peaked jagged massif: two offset peaks of distinct heights + saddle crag
-                AddSnowCappedPeak(surface, tileTopCenter + new Vector3(-0.20f * flip, 0.0f, -0.10f), 0.44f, 0.90f, 0.58f, rockDark, snowColor);
-                AddSnowCappedPeak(surface, tileTopCenter + new Vector3(0.24f * flip, 0.0f, 0.16f), 0.36f, 0.64f, 0.64f, rockLight, snowWarm);
-                AddCone(surface, tileTopCenter + new Vector3(0.02f * flip, 0.0f, 0.04f), 0.22f, 0.34f, sides: 5, rockDark);
+                // Twin-peaked jagged massif: two offset stepped peaks + central ridge saddle + scree spurs
+                AddSnowCappedPeak(surface, tileTopCenter + new Vector3(-0.20f * flip, 0.0f, -0.10f), 0.45f, 0.90f, 0.58f, rockDark, snowColor);
+                AddSnowCappedPeak(surface, tileTopCenter + new Vector3(0.24f * flip, 0.0f, 0.16f), 0.36f, 0.65f, 0.64f, rockLight, snowWarm);
+                AddHillRidge(surface, tileTopCenter + new Vector3(0.02f * flip, 0.0f, 0.03f), halfLen: 0.34f, halfWidth: 0.18f, height: 0.34f, yaw: 0.55f * flip, rockLight, rockDark);
+                AddCone(surface, tileTopCenter + new Vector3(-0.34f * flip, 0.0f, 0.24f), 0.18f, 0.24f, sides: 5, basaltSlate);
                 break;
 
             case 2:
-                // Broad craggy rocky ridge with terraced shoulders & snow-dusted spine
-                AddPrism(surface, tileTopCenter + new Vector3(0.0f, 0.0f, 0.0f), 0.56f, 0.18f, sides: 6, rockLight, rockDark);
-                AddPrism(surface, tileTopCenter + new Vector3(-0.04f * flip, 0.18f, -0.02f), 0.38f, 0.16f, sides: 6, rockLight, rockDark);
-                AddSnowCappedPeak(surface, tileTopCenter + new Vector3(-0.08f * flip, 0.32f, -0.04f), 0.30f, 0.42f, 0.50f, rockLight, snowColor);
-                AddCone(surface, tileTopCenter + new Vector3(0.26f * flip, 0.16f, 0.18f), 0.19f, 0.26f, sides: 5, rockDark);
-                AddCone(surface, tileTopCenter + new Vector3(-0.30f * flip, 0.16f, 0.22f), 0.17f, 0.22f, sides: 5, rockDark);
+                // Multi-ridge terraced massif with shoulder buttresses & snow-dusted summit
+                AddTaperedFrustum(surface, tileTopCenter + new Vector3(0.0f, 0.0f, 0.0f), 0.58f, 0.44f, 0.18f, sides: 7, rockLight, rockDark);
+                AddTaperedFrustum(surface, tileTopCenter + new Vector3(-0.04f * flip, 0.18f, -0.02f), 0.40f, 0.28f, 0.16f, sides: 6, rockLight, rockDark);
+                AddSnowCappedPeak(surface, tileTopCenter + new Vector3(-0.08f * flip, 0.32f, -0.04f), 0.30f, 0.44f, 0.50f, rockLight, snowColor);
+                AddCone(surface, tileTopCenter + new Vector3(0.26f * flip, 0.16f, 0.18f), 0.19f, 0.28f, sides: 5, rockDark);
+                AddCone(surface, tileTopCenter + new Vector3(-0.30f * flip, 0.16f, 0.22f), 0.17f, 0.24f, sides: 5, basaltSlate);
                 break;
 
             case 3:
-                // Steep dark basalt spire with dramatic snow cap & talus shards
-                AddSnowCappedPeak(surface, tileTopCenter + new Vector3(0.04f * flip, 0.0f, -0.02f), 0.38f, 1.04f, 0.72f, basaltDark, snowColor);
-                AddCone(surface, tileTopCenter + new Vector3(-0.28f * flip, 0.0f, 0.18f), 0.18f, 0.34f, sides: 4, basaltSlate);
-                AddCone(surface, tileTopCenter + new Vector3(0.30f * flip, 0.0f, -0.18f), 0.16f, 0.28f, sides: 4, basaltDark);
+                // Steep slate-basalt spire with stepped shoulder ridge & talus shards
+                AddSnowCappedPeak(surface, tileTopCenter + new Vector3(0.04f * flip, 0.0f, -0.02f), 0.39f, 1.02f, 0.70f, basaltDark, snowColor);
+                AddSnowCappedPeak(surface, tileTopCenter + new Vector3(-0.22f * flip, 0.0f, 0.14f), 0.24f, 0.48f, 0.74f, basaltSlate, snowWarm);
+                AddCone(surface, tileTopCenter + new Vector3(0.30f * flip, 0.0f, -0.18f), 0.17f, 0.28f, sides: 5, basaltSlate);
                 break;
 
             default:
-                // Classic single snow-capped alpine peak
+                // Classic stepped alpine massif with secondary ridge & foothills
                 AddSnowCappedPeak(surface, tileTopCenter + new Vector3(-0.04f * flip, 0.0f, -0.02f), 0.54f, 0.88f, 0.60f, rockDark, snowColor);
-                AddCone(surface, tileTopCenter + new Vector3(0.32f * flip, 0.0f, 0.22f), 0.22f, 0.26f, sides: 5, rockLight);
+                AddSnowCappedPeak(surface, tileTopCenter + new Vector3(0.28f * flip, 0.0f, 0.20f), 0.28f, 0.42f, 0.72f, rockLight, snowWarm);
+                AddCone(surface, tileTopCenter + new Vector3(-0.32f * flip, 0.0f, -0.24f), 0.20f, 0.24f, sides: 5, basaltSlate);
                 break;
         }
     }
@@ -141,27 +147,31 @@ internal static partial class HexMeshBuilder
         ReadOnlySpan<(float Dx, float Dz, float Height, float Radius)> trees = leaveCenterCorridorClear
             ?
             [
-                (-0.50f, -0.18f, 0.42f, 0.16f),
-                (-0.42f, 0.18f, 0.34f, 0.14f),
-                (-0.28f, -0.38f, 0.38f, 0.15f),
-                (0.48f, 0.16f, 0.44f, 0.17f),
-                (0.42f, -0.22f, 0.36f, 0.14f),
+                (-0.50f, -0.18f, 0.44f, 0.16f),
+                (-0.42f, 0.18f, 0.35f, 0.14f),
+                (-0.28f, -0.38f, 0.39f, 0.15f),
+                (0.48f, 0.16f, 0.45f, 0.17f),
+                (0.42f, -0.22f, 0.37f, 0.14f),
                 (0.26f, 0.40f, 0.38f, 0.15f),
             ]
             :
             [
                 (-0.34f, -0.26f, 0.48f, 0.18f),
                 (0.28f, -0.28f, 0.42f, 0.16f),
-                (0.02f, 0.26f, 0.52f, 0.20f),
+                (0.02f, 0.26f, 0.54f, 0.20f),
                 (-0.30f, 0.24f, 0.36f, 0.15f),
-                (0.36f, 0.14f, 0.44f, 0.17f),
-                (-0.04f, -0.36f, 0.38f, 0.15f),
+                (0.36f, 0.14f, 0.45f, 0.17f),
+                (-0.04f, -0.36f, 0.39f, 0.15f),
                 (-0.44f, 0.02f, 0.34f, 0.14f),
-                (0.16f, -0.02f, 0.46f, 0.17f),
+                (0.16f, -0.02f, 0.47f, 0.17f),
                 (-0.14f, 0.04f, 0.40f, 0.16f),
             ];
 
-        Color trunkColor = Color.FromHtml("#5C3A21");
+        Color trunkBase = Color.FromHtml("#5B412D");
+        Color trunkUpper = Color.FromHtml("#70523B");
+        Color shrubDeep = Color.FromHtml("#3C5936");
+        Color shrubSage = Color.FromHtml("#577548");
+
         for (int i = 0; i < trees.Length; i++)
         {
             if (!leaveCenterCorridorClear && ((seed + i) & 0x7) == 7)
@@ -173,30 +183,42 @@ internal static partial class HexMeshBuilder
             float jitterX = (((seed >> (i * 2)) & 1) == 0 ? 1.0f : -1.0f) * 0.028f;
             float jitterZ = (((seed >> ((i * 2) + 1)) & 1) == 0 ? 1.0f : -1.0f) * 0.028f;
             Vector3 treeBase = tileTopCenter + new Vector3(dx + jitterX, 0.0f, dz + jitterZ);
+            float yaw = ((i * 1.13f) + ((seed & 0xF) * 0.21f)) % MathF.Tau;
 
-            AddPrism(surface, treeBase, r * 0.24f, 0.10f, sides: 5, trunkColor, trunkColor);
+            // Tapered wooden trunk + flared root base
+            AddTaperedFrustum(surface, treeBase, r * 0.24f, r * 0.13f, 0.12f, sides: 6, trunkUpper, trunkBase, yaw);
 
-            Color lowerGreen = i % 3 == 0
-                ? Color.FromHtml("#1B5A20")
-                : i % 3 == 1
-                    ? Color.FromHtml("#246B26")
-                    : Color.FromHtml("#2B792D");
-            Color upperGreen = i % 2 == 0
-                ? Color.FromHtml("#2E8534")
-                : Color.FromHtml("#3A963C");
+            (Color tier1, Color tier2, Color tier3) = (i % 4) switch
+            {
+                0 => (Color.FromHtml("#395734"), Color.FromHtml("#4A6B40"), Color.FromHtml("#587A4B")),
+                1 => (Color.FromHtml("#3E5F38"), Color.FromHtml("#4E7044"), Color.FromHtml("#628250")),
+                2 => (Color.FromHtml("#426139"), Color.FromHtml("#567448"), Color.FromHtml("#6C8652")),
+                _ => (Color.FromHtml("#4A623B"), Color.FromHtml("#687B49"), Color.FromHtml("#83894E")), // Olive/warm tint
+            };
 
-            AddCone(surface, treeBase + new Vector3(0.0f, 0.08f, 0.0f), r, h * 0.62f, sides: 6, lowerGreen);
-            AddCone(surface, treeBase + new Vector3(0.0f, 0.08f + (h * 0.36f), 0.0f), r * 0.74f, h * 0.58f, sides: 6, upperGreen);
+            // 3 tiered overlapping organic canopy layers
+            AddCone(surface, treeBase + new Vector3(0.0f, 0.09f, 0.0f), r * 1.04f, h * 0.46f, sides: 7, tier1);
+            AddCone(surface, treeBase + new Vector3(MathF.Cos(yaw) * 0.012f, 0.09f + (h * 0.26f), MathF.Sin(yaw) * 0.012f), r * 0.80f, h * 0.44f, sides: 7, tier2);
+            AddCone(surface, treeBase + new Vector3(-MathF.Cos(yaw) * 0.008f, 0.09f + (h * 0.50f), -MathF.Sin(yaw) * 0.008f), r * 0.52f, h * 0.42f, sides: 6, tier3);
+        }
+
+        // Low undergrowth shrubs tucked between trunks
+        if (!leaveCenterCorridorClear)
+        {
+            float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
+            AddFacetedCloudSphere(surface, tileTopCenter + new Vector3(-0.18f * flip, 0.03f, -0.14f), new Vector3(0.09f, 0.06f, 0.08f), 1, shrubSage, shrubDeep);
+            AddFacetedCloudSphere(surface, tileTopCenter + new Vector3(0.22f * flip, 0.03f, 0.16f), new Vector3(0.08f, 0.055f, 0.09f), 1, shrubSage, shrubDeep);
         }
     }
 
     private static void AddBirchAndClearingGrove(SurfaceTool surface, Vector3 tileTopCenter, int seed, bool leaveCenterCorridorClear)
     {
-        Color birchWhite = Color.FromHtml("#E7E5DC");
-        Color birchBark = Color.FromHtml("#9E9A8E");
-        Color canopyLime = Color.FromHtml("#5A9B3B");
-        Color canopyGold = Color.FromHtml("#7CA038");
-        Color canopyDeep = Color.FromHtml("#357229");
+        Color birchWhite = Color.FromHtml("#BDB8AA");
+        Color birchBark = Color.FromHtml("#8C8678");
+        Color canopyOlive = Color.FromHtml("#6D894E");
+        Color canopyAutumn = Color.FromHtml("#987E48");
+        Color canopyDeep = Color.FromHtml("#4A6B40");
+        Color shrub = Color.FromHtml("#587A4B");
         float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
 
         ReadOnlySpan<(float Dx, float Dz, float H, float R)> birches = leaveCenterCorridorClear
@@ -221,19 +243,29 @@ internal static partial class HexMeshBuilder
         {
             (float dx, float dz, float h, float r) = birches[i];
             Vector3 p = tileTopCenter + new Vector3(dx, 0.0f, dz);
-            AddPrism(surface, p, r * 0.22f, h * 0.52f, sides: 5, birchWhite, birchBark);
-            Color topCol = i % 3 == 0 ? canopyGold : (i % 3 == 1 ? canopyLime : canopyDeep);
-            AddFacetedCloudSphere(surface, p + new Vector3(0.0f, h * 0.66f, 0.0f), new Vector3(r * 1.1f, r * 0.95f, r * 1.1f), 1, topCol, canopyDeep);
+            AddTaperedFrustum(surface, p, r * 0.23f, r * 0.12f, h * 0.52f, sides: 6, birchWhite, birchBark);
+            Color crownTop = i % 3 == 0 ? canopyAutumn : (i % 3 == 1 ? canopyOlive : canopyDeep);
+            Color crownLow = i % 3 == 0 ? canopyOlive : canopyDeep;
+            AddFacetedCloudSphere(surface, p + new Vector3(0.0f, h * 0.62f, 0.0f), new Vector3(r * 1.12f, r * 0.85f, r * 1.12f), 1, crownTop, crownLow);
+            AddFacetedCloudSphere(surface, p + new Vector3(0.03f * flip, h * 0.78f, -0.02f), new Vector3(r * 0.78f, r * 0.68f, r * 0.78f), 1, crownTop, crownLow);
+        }
+
+        if (!leaveCenterCorridorClear)
+        {
+            AddFacetedCloudSphere(surface, tileTopCenter + new Vector3(0.05f * flip, 0.03f, 0.02f), new Vector3(0.11f, 0.06f, 0.10f), 1, shrub, canopyDeep);
         }
     }
 
     private static void AddMixedLeafyPineCopse(SurfaceTool surface, Vector3 tileTopCenter, int seed, bool leaveCenterCorridorClear)
     {
-        Color trunkDark = Color.FromHtml("#573720");
-        Color pineDark = Color.FromHtml("#1B5A28");
-        Color pineMid = Color.FromHtml("#2C7234");
-        Color oakBright = Color.FromHtml("#458F32");
-        Color oakDeep = Color.FromHtml("#2A6B28");
+        Color trunkDark = Color.FromHtml("#5A402C");
+        Color trunkLight = Color.FromHtml("#73553C");
+        Color pineDark = Color.FromHtml("#3C5D38");
+        Color pineMid = Color.FromHtml("#4E7245");
+        Color pineTop = Color.FromHtml("#62834F");
+        Color oakBright = Color.FromHtml("#6E8B4D");
+        Color oakWarm = Color.FromHtml("#8F7845");
+        Color oakDeep = Color.FromHtml("#4A6B40");
         float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
 
         ReadOnlySpan<(float Dx, float Dz, float H, float R, bool IsLeafy)> trees = leaveCenterCorridorClear
@@ -259,32 +291,38 @@ internal static partial class HexMeshBuilder
         {
             (float dx, float dz, float h, float r, bool isLeafy) = trees[i];
             Vector3 p = tileTopCenter + new Vector3(dx, 0.0f, dz);
-            AddPrism(surface, p, r * 0.22f, h * 0.30f, sides: 5, trunkDark, trunkDark);
+            AddTaperedFrustum(surface, p, r * 0.24f, r * 0.13f, h * 0.34f, sides: 6, trunkLight, trunkDark);
             if (isLeafy)
             {
-                AddFacetedCloudSphere(surface, p + new Vector3(0.0f, h * 0.54f, 0.0f), new Vector3(r * 1.05f, r * 0.88f, r * 1.05f), 1, oakBright, oakDeep);
+                Color topC = (i == 3 || i == 6) ? oakWarm : oakBright;
+                AddFacetedCloudSphere(surface, p + new Vector3(0.0f, h * 0.50f, 0.0f), new Vector3(r * 1.08f, r * 0.85f, r * 1.08f), 1, topC, oakDeep);
+                AddFacetedCloudSphere(surface, p + new Vector3(-0.02f * flip, h * 0.66f, 0.02f), new Vector3(r * 0.78f, r * 0.68f, r * 0.78f), 1, topC, oakDeep);
             }
             else
             {
-                AddCone(surface, p + new Vector3(0.0f, h * 0.22f, 0.0f), r, h * 0.54f, sides: 6, pineDark);
-                AddCone(surface, p + new Vector3(0.0f, h * 0.48f, 0.0f), r * 0.72f, h * 0.52f, sides: 6, pineMid);
+                AddCone(surface, p + new Vector3(0.0f, h * 0.20f, 0.0f), r, h * 0.44f, sides: 7, pineDark);
+                AddCone(surface, p + new Vector3(0.0f, h * 0.42f, 0.0f), r * 0.76f, h * 0.40f, sides: 7, pineMid);
+                AddCone(surface, p + new Vector3(0.0f, h * 0.62f, 0.0f), r * 0.50f, h * 0.36f, sides: 6, pineTop);
             }
         }
     }
 
     private static void AddStaggeredHillsideGrove(SurfaceTool surface, Vector3 tileTopCenter, int seed, bool leaveCenterCorridorClear)
     {
-        Color trunk = Color.FromHtml("#5E3A22");
-        Color spruceDeep = Color.FromHtml("#1F662B");
-        Color spruceBright = Color.FromHtml("#36943B");
-        Color boulder = Color.FromHtml("#737B80");
-        Color boulderDark = Color.FromHtml("#50575C");
+        Color trunk = Color.FromHtml("#5C412D");
+        Color trunkLight = Color.FromHtml("#73553C");
+        Color spruceDeep = Color.FromHtml("#3B5B35");
+        Color spruceMid = Color.FromHtml("#4D6F42");
+        Color spruceBright = Color.FromHtml("#65824B");
+        Color boulder = Color.FromHtml("#6E747D");
+        Color boulderDark = Color.FromHtml("#565B63");
         float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
 
         if (!leaveCenterCorridorClear)
         {
-            AddPrism(surface, tileTopCenter + new Vector3(-0.08f * flip, 0.0f, 0.06f), 0.14f, 0.09f, sides: 5, boulder, boulderDark);
-            AddBox(surface, tileTopCenter + new Vector3(0.12f * flip, 0.03f, -0.06f), new Vector3(0.20f, 0.05f, 0.05f), trunk, trunk);
+            AddTaperedFrustum(surface, tileTopCenter + new Vector3(-0.08f * flip, 0.0f, 0.06f), 0.15f, 0.09f, 0.09f, sides: 6, boulder, boulderDark);
+            AddBox(surface, tileTopCenter + new Vector3(0.12f * flip, 0.03f, -0.06f), new Vector3(0.20f, 0.05f, 0.05f), trunkLight, trunk);
+            AddFacetedCloudSphere(surface, tileTopCenter + new Vector3(-0.18f * flip, 0.03f, -0.10f), new Vector3(0.08f, 0.05f, 0.08f), 1, spruceBright, spruceDeep);
         }
 
         ReadOnlySpan<(float Dx, float Dz, float H, float R)> perimeter =
@@ -301,9 +339,10 @@ internal static partial class HexMeshBuilder
         {
             (float dx, float dz, float h, float r) = perimeter[i];
             Vector3 p = tileTopCenter + new Vector3(dx, 0.0f, dz);
-            AddPrism(surface, p, r * 0.22f, 0.09f, sides: 5, trunk, trunk);
-            AddCone(surface, p + new Vector3(0.0f, 0.08f, 0.0f), r, h * 0.60f, sides: 6, spruceDeep);
-            AddCone(surface, p + new Vector3(0.0f, 0.08f + (h * 0.35f), 0.0f), r * 0.72f, h * 0.55f, sides: 6, spruceBright);
+            AddTaperedFrustum(surface, p, r * 0.24f, r * 0.12f, 0.10f, sides: 6, trunkLight, trunk);
+            AddCone(surface, p + new Vector3(0.0f, 0.08f, 0.0f), r, h * 0.46f, sides: 7, spruceDeep);
+            AddCone(surface, p + new Vector3(0.0f, 0.08f + (h * 0.28f), 0.0f), r * 0.76f, h * 0.44f, sides: 7, spruceMid);
+            AddCone(surface, p + new Vector3(0.0f, 0.08f + (h * 0.52f), 0.0f), r * 0.50f, h * 0.38f, sides: 6, spruceBright);
         }
     }
 

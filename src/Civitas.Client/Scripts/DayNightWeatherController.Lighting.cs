@@ -62,7 +62,12 @@ internal sealed partial class DayNightWeatherController
                 worldEnvironment.BackgroundColor = skin.SpaceBackgroundColor;
                 worldEnvironment.AmbientLightColor = skin.AmbientColorSpace;
                 worldEnvironment.AmbientLightEnergy = skin.AmbientEnergySpace;
+                worldEnvironment.TonemapMode = Godot.Environment.ToneMapper.Agx;
                 worldEnvironment.TonemapExposure = skin.TonemapExposure;
+                worldEnvironment.TonemapWhite = skin.TonemapWhite;
+                worldEnvironment.TonemapAgxWhite = skin.TonemapWhite;
+                worldEnvironment.TonemapAgxContrast = skin.TonemapAgxContrast;
+                worldEnvironment.SsaoEnabled = false;
                 worldEnvironment.AdjustmentBrightness = skin.AdjustmentBrightness;
                 worldEnvironment.AdjustmentContrast = skin.AdjustmentContrast;
                 worldEnvironment.AdjustmentSaturation = skin.AdjustmentSaturation;
@@ -134,13 +139,18 @@ internal sealed partial class DayNightWeatherController
                 + (0.30f * duskWeight)
                 + (0.24f * nightWeight)
                 + (0.32f * dawnWeight);
+            worldEnvironment.TonemapMode = Godot.Environment.ToneMapper.Agx;
             worldEnvironment.TonemapExposure = skin.TonemapExposure;
+            worldEnvironment.TonemapWhite = skin.TonemapWhite;
+            worldEnvironment.TonemapAgxWhite = skin.TonemapWhite;
+            worldEnvironment.TonemapAgxContrast = skin.TonemapAgxContrast;
+            worldEnvironment.SsaoEnabled = true;
             worldEnvironment.AdjustmentBrightness = skin.AdjustmentBrightness;
             worldEnvironment.AdjustmentContrast = skin.AdjustmentContrast;
-            worldEnvironment.AdjustmentSaturation = skin.AdjustmentSaturation + (nightWeight * 0.08f);
-            worldEnvironment.GlowIntensity = skin.GlowIntensity + (_nightLightFactor * 0.16f);
-            worldEnvironment.GlowBloom = skin.GlowBloom + (_nightLightFactor * 0.04f);
-            worldEnvironment.GlowHdrThreshold = MathF.Max(0.95f, skin.GlowHdrThreshold - (_nightLightFactor * 0.22f));
+            worldEnvironment.AdjustmentSaturation = skin.AdjustmentSaturation + (nightWeight * 0.06f);
+            worldEnvironment.GlowIntensity = skin.GlowIntensity + (_nightLightFactor * 0.14f);
+            worldEnvironment.GlowBloom = skin.GlowBloom + (_nightLightFactor * 0.03f);
+            worldEnvironment.GlowHdrThreshold = MathF.Max(1.08f, skin.GlowHdrThreshold - (_nightLightFactor * 0.10f));
         }
     }
 
@@ -149,9 +159,9 @@ internal sealed partial class DayNightWeatherController
         float t = (float)_elapsedSeconds;
         float globalFlicker = 0.92f + (0.08f * MathF.Sin(t * 9.3f)) + (0.05f * MathF.Cos(t * 17.1f));
 
-        _ancientFlameMaterial.EmissionEnergyMultiplier = (0.18f + (nightFactor * 2.55f)) * globalFlicker;
-        _streetLightGlowMaterial.EmissionEnergyMultiplier = 0.06f + (nightFactor * 2.50f);
-        _modernSkylineGlowMaterial.EmissionEnergyMultiplier = 0.12f + (nightFactor * 2.35f);
+        _ancientFlameMaterial.EmissionEnergyMultiplier = (0.18f + (nightFactor * 2.25f)) * globalFlicker;
+        _streetLightGlowMaterial.EmissionEnergyMultiplier = 0.06f + (nightFactor * 2.15f);
+        _modernSkylineGlowMaterial.EmissionEnergyMultiplier = 0.12f + (nightFactor * 2.05f);
 
         if (nightFactor > 0.02f)
         {

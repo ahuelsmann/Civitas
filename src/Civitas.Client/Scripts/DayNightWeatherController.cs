@@ -71,9 +71,9 @@ internal sealed partial class DayNightWeatherController : IDisposable
     private readonly StandardMaterial3D _ancientFlameMaterial;
     private readonly StandardMaterial3D _streetLightGlowMaterial;
     private readonly StandardMaterial3D _modernSkylineGlowMaterial;
-    private readonly StandardMaterial3D _rainCloudMaterial;
+    private readonly ShaderMaterial _rainCloudMaterial;
     private readonly StandardMaterial3D _rainDropMaterial;
-    private readonly StandardMaterial3D _stormCloudMaterial;
+    private readonly ShaderMaterial _stormCloudMaterial;
     private readonly StandardMaterial3D _lightningBoltMaterial;
     private readonly StandardMaterial3D _tornadoFunnelMaterial;
     private readonly StandardMaterial3D _tornadoDebrisMaterial;
@@ -117,7 +117,7 @@ internal sealed partial class DayNightWeatherController : IDisposable
 
     private sealed class StormCloudVisual
     {
-        public required Node3D CloudNode { get; init; }
+        public required MeshInstance3D CloudNode { get; init; }
         public required Node3D BoltNode { get; init; }
         public required Vector3 BoltWorldPosition { get; init; }
         public required float BaseCloudY { get; init; }
@@ -178,9 +178,9 @@ internal sealed partial class DayNightWeatherController : IDisposable
             EmissionEnergyMultiplier = 0.15f,
         };
 
-        _nightPropShadedMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.72f);
+        _nightPropShadedMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.84f);
 
-        _rainCloudMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.92f, transparent: true);
+        _rainCloudMaterial = WeatherCloudShaderFactory.CreateRainCloudMaterial(69.282032f);
         _rainDropMaterial = new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
@@ -188,9 +188,10 @@ internal sealed partial class DayNightWeatherController : IDisposable
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
         };
 
-        _stormCloudMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.95f, transparent: true);
+        _stormCloudMaterial = WeatherCloudShaderFactory.CreateStormCloudMaterial(69.282032f);
         _lightningBoltMaterial = new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
@@ -198,7 +199,7 @@ internal sealed partial class DayNightWeatherController : IDisposable
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             EmissionEnabled = true,
             Emission = LightningFlashColor,
-            EmissionEnergyMultiplier = 3.60f,
+            EmissionEnergyMultiplier = 2.40f,
         };
 
         _tornadoFunnelMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f, transparent: true);
@@ -238,9 +239,13 @@ internal sealed partial class DayNightWeatherController : IDisposable
         };
     }
 
-    public void AttachPlanetRoots(Node3D planetLayer)
+    public void AttachPlanetRoots(Node3D planetLayer, float wrapPeriodX = 69.282032f)
     {
         ArgumentNullException.ThrowIfNull(planetLayer);
+
+        float effectivePeriod = wrapPeriodX > 0.5f ? wrapPeriodX : 69.282032f;
+        _rainCloudMaterial.SetShaderParameter("wrap_period_x", effectivePeriod);
+        _stormCloudMaterial.SetShaderParameter("wrap_period_x", effectivePeriod);
 
         _planetNightLights3DRoot = new Node3D { Name = "PlanetEraNightLights" };
         _planetWeather3DRoot = new Node3D { Name = "PlanetWeather3D" };

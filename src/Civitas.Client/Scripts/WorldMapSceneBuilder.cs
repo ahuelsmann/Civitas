@@ -29,11 +29,11 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private const float StarSystemScaleFactor = 2.2f;
     private const float GalaxyScaleFactor = 4.8f;
 
-    private static readonly Color CivilizationBorderColor = Color.FromHtml("#06D6F2");
-    private static readonly Color CivilizationBorderSideColor = Color.FromHtml("#0891B2");
-    private static readonly Color CivilizationBorder2DGlowColor = new(0.10f, 0.68f, 0.84f, 0.48f);
-    private static readonly Color CivilizationBorder2DCoreColor = new(0.45f, 0.97f, 1.00f, 0.98f);
-    private static readonly Color PassageBeaconColor = new(0.24f, 0.98f, 0.82f);
+    private static readonly Color CivilizationBorderColor = Color.FromHtml("#3D9CA9");
+    private static readonly Color CivilizationBorderSideColor = Color.FromHtml("#266772");
+    private static readonly Color CivilizationBorder2DGlowColor = new(0.14f, 0.58f, 0.68f, 0.45f);
+    private static readonly Color CivilizationBorder2DCoreColor = new(0.42f, 0.85f, 0.90f, 0.96f);
+    private static readonly Color PassageBeaconColor = Color.FromHtml("#4DA888");
 
     private readonly ICampaignLedgerPresenter _ledgerPresenter;
     private readonly ICampaignGeneratorService _campaignGenerator;
@@ -153,7 +153,12 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     public HexCoord SettlerStartCoord => PlanetMap.StartingSettlerCoord;
 
-    public HexCoord? CrossingCoord => PlanetMap.SampleCrossingCoord;
+    public HexCoord? CrossingCoord =>
+        PlanetMap.SampleCrossingCoord is { } crossing &&
+        PlanetBorderGrid.TryGetTile(crossing, out TileBorderState state) &&
+        state.IsCrossing
+            ? crossing
+            : null;
 
     public HexCoord SunCoord => StarSystemMap.SunCoord;
 
@@ -244,6 +249,47 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         ActiveSeed = seed;
         _activeCityPlanetCoord = null;
         Campaign = campaign;
+        ClearInitialDemoBorders(campaign);
+    }
+
+    private static void ClearInitialDemoBorders(MultiScaleCampaignSession campaign)
+    {
+        // Demo border lines & border-crossing gates from initial map generation are cleared
+        // on starter/sample worlds by walking only the contiguous chain seeded at SampleCrossingCoord.
+        if (campaign.TurnNumber > 3 ||
+            campaign.HomePlanetSession.Sites.AllSites.Count > 0 ||
+            campaign.HomePlanetMap.SampleCrossingCoord is not { } crossing)
+        {
+            return;
+        }
+
+        BorderGrid borders = campaign.HomePlanetSession.BorderGrid;
+        if (!borders.TryGetTile(crossing, out TileBorderState crossingState) || !crossingState.IsCrossing)
+        {
+            return;
+        }
+
+        var queue = new Queue<HexCoord>();
+        var visited = new HashSet<HexCoord>();
+        queue.Enqueue(crossing);
+        visited.Add(crossing);
+
+        while (queue.Count > 0)
+        {
+            HexCoord current = queue.Dequeue();
+            HexEdgeMask mask = borders.GetConnectionMask(current);
+            borders.SetTile(current, TileBorderState.None);
+
+            foreach (HexDirection dir in HexDirectionExtensions.All)
+            {
+                if (mask.HasEdge(dir) &&
+                    borders.Dimensions.TryResolveNeighbor(current, dir, out HexCoord neighbor) &&
+                    visited.Add(neighbor))
+                {
+                    queue.Enqueue(neighbor);
+                }
+            }
+        }
     }
 
     public void AdvanceTurn()

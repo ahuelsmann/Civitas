@@ -12,10 +12,10 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
 {
     public const int TextureSize = 256;
 
-    private static readonly Color DefaultCyanRing = Color.FromHtml("#22D3EE");
-    private static readonly Color DarkInk = Color.FromHtml("#0B1524");
-    private static readonly Color BasePadDark = Color.FromHtml("#0D1E32");
-    private static readonly Color BasePadInner = Color.FromHtml("#152D49");
+    private static readonly Color DefaultCyanRing = Color.FromHtml("#4B9DA8");
+    private static readonly Color DarkInk = Color.FromHtml("#141C26");
+    private static readonly Color BasePadDark = Color.FromHtml("#182534");
+    private static readonly Color BasePadInner = Color.FromHtml("#213448");
 
     private readonly Dictionary<(SymbolicBadgeKind Kind, uint RingRgba), ImageTexture> _textures = [];
     private bool _disposed;
@@ -116,18 +116,18 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
 
     private static Color ResolveDefaultRingColor(SymbolicBadgeKind kind) => kind switch
     {
-        SymbolicBadgeKind.SiteLargeCity => Color.FromHtml("#FBBF24"),
-        SymbolicBadgeKind.SiteBorderPost => Color.FromHtml("#34D399"),
-        SymbolicBadgeKind.SiteIndustrialDistrict => Color.FromHtml("#F59E0B"),
-        SymbolicBadgeKind.SiteSecretResearchFacility => Color.FromHtml("#A855F7"),
-        SymbolicBadgeKind.SiteMilitaryZone => Color.FromHtml("#F87171"),
-        SymbolicBadgeKind.ImprovementMine => Color.FromHtml("#F59E0B"),
-        SymbolicBadgeKind.ImprovementFarm => Color.FromHtml("#34D399"),
-        SymbolicBadgeKind.ImprovementPlantation => Color.FromHtml("#A3E635"),
-        SymbolicBadgeKind.ImprovementOilWell => Color.FromHtml("#38BDF8"),
-        SymbolicBadgeKind.ImprovementFishingBoats => Color.FromHtml("#22D3EE"),
-        SymbolicBadgeKind.PlanetEarth => Color.FromHtml("#22D3EE"),
-        SymbolicBadgeKind.PlanetMars => Color.FromHtml("#F97316"),
+        SymbolicBadgeKind.SiteLargeCity => Color.FromHtml("#B89246"),
+        SymbolicBadgeKind.SiteBorderPost => Color.FromHtml("#4D9674"),
+        SymbolicBadgeKind.SiteIndustrialDistrict => Color.FromHtml("#B5803D"),
+        SymbolicBadgeKind.SiteSecretResearchFacility => Color.FromHtml("#84629E"),
+        SymbolicBadgeKind.SiteMilitaryZone => Color.FromHtml("#AC5A54"),
+        SymbolicBadgeKind.ImprovementMine => Color.FromHtml("#B5803D"),
+        SymbolicBadgeKind.ImprovementFarm => Color.FromHtml("#58966E"),
+        SymbolicBadgeKind.ImprovementPlantation => Color.FromHtml("#7E964A"),
+        SymbolicBadgeKind.ImprovementOilWell => Color.FromHtml("#528DA8"),
+        SymbolicBadgeKind.ImprovementFishingBoats => Color.FromHtml("#4B9DA8"),
+        SymbolicBadgeKind.PlanetEarth => Color.FromHtml("#4B9DA8"),
+        SymbolicBadgeKind.PlanetMars => Color.FromHtml("#B36A44"),
         _ => DefaultCyanRing,
     };
 

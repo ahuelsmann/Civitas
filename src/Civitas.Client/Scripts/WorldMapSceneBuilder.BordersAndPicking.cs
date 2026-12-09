@@ -387,8 +387,8 @@ internal sealed partial class WorldMapSceneBuilder
             return;
         }
 
-        var pylonBody = new Color(0.20f, 0.30f, 0.42f);
-        var pylonCap = new Color(0.22f, 0.88f, 0.96f);
+        Color pylonBody = Color.FromHtml("#5B6068");
+        Color pylonCap = Color.FromHtml("#4B949F");
         Vector3 northPylon = new(center.X, elevation + 0.22f, center.Z - 0.34f);
         Vector3 southPylon = new(center.X, elevation + 0.22f, center.Z + 0.34f);
 
@@ -445,8 +445,8 @@ internal sealed partial class WorldMapSceneBuilder
             current = eastStep;
         }
 
-        var roadTop = new Color(0.86f, 0.76f, 0.56f);
-        var roadSide = new Color(0.64f, 0.54f, 0.37f);
+        Color roadTop = Color.FromHtml("#A5967B");
+        Color roadSide = Color.FromHtml("#786B55");
 
         Span<int> wrapShifts = PlanetDimensions.WrapsEastWest
             ? [-PlanetDimensions.Width, 0, PlanetDimensions.Width]

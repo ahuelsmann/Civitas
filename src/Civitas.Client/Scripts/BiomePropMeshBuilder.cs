@@ -99,11 +99,11 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddPalmTree(SurfaceTool shaded, Vector3 basePos, float height, float leanX, float leanZ, int seed)
     {
-        Color trunkLight = Color.FromHtml("#9A6B3F");
-        Color trunkDark = Color.FromHtml("#704B2A");
-        Color frondBright = Color.FromHtml("#34B83A");
-        Color frondDeep = Color.FromHtml("#1F8A2E");
-        Color coconut = Color.FromHtml("#5C371C");
+        Color trunkLight = Color.FromHtml("#8A6848");
+        Color trunkDark = Color.FromHtml("#634931");
+        Color frondBright = Color.FromHtml("#5B7D48");
+        Color frondDeep = Color.FromHtml("#446339");
+        Color coconut = Color.FromHtml("#5A3E28");
 
         const int segments = 4;
         Vector3 prev = basePos;
@@ -145,12 +145,12 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddJungleCanopy(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear)
     {
-        Color trunkDark = Color.FromHtml("#4F331C");
-        Color canopyDeep = Color.FromHtml("#146E33");
-        Color canopyMid = Color.FromHtml("#1F9342");
-        Color canopyBright = Color.FromHtml("#3AC24B");
-        Color bloomCoral = Color.FromHtml("#FB7185");
-        Color bloomGold = Color.FromHtml("#FACC15");
+        Color trunkDark = Color.FromHtml("#543C29");
+        Color canopyDeep = Color.FromHtml("#345838");
+        Color canopyMid = Color.FromHtml("#436C44");
+        Color canopyBright = Color.FromHtml("#59804D");
+        Color bloomCoral = Color.FromHtml("#B36A5E");
+        Color bloomGold = Color.FromHtml("#B5964C");
 
         ReadOnlySpan<(float Dx, float Dz, float H, float R)> trees = leaveCenterClear
             ?
@@ -176,9 +176,10 @@ internal static partial class BiomePropMeshBuilder
         {
             (float dx, float dz, float h, float r) = trees[i];
             Vector3 p = tileTop + new Vector3(dx, 0.0f, dz);
-            HexMeshBuilder.AddPrism(shaded, p, r * 0.24f, h * 0.65f, 5, trunkDark, trunkDark);
+            HexMeshBuilder.AddTaperedFrustum(shaded, p, r * 0.25f, r * 0.14f, h * 0.65f, 6, trunkDark, trunkDark);
             Color topCol = i % 3 == 0 ? canopyBright : (i % 3 == 1 ? canopyMid : canopyDeep);
-            HexMeshBuilder.AddFacetedCloudSphere(shaded, p + new Vector3(0.0f, h * 0.72f, 0.0f), new Vector3(r, r * 0.72f, r), 1, topCol, canopyDeep);
+            HexMeshBuilder.AddFacetedCloudSphere(shaded, p + new Vector3(0.0f, h * 0.70f, 0.0f), new Vector3(r, r * 0.72f, r), 1, topCol, canopyDeep);
+            HexMeshBuilder.AddFacetedCloudSphere(shaded, p + new Vector3(0.03f, h * 0.84f, -0.02f), new Vector3(r * 0.70f, r * 0.56f, r * 0.70f), 1, canopyBright, canopyMid);
         }
 
         if (!leaveCenterClear)
@@ -193,10 +194,10 @@ internal static partial class BiomePropMeshBuilder
     private static void AddMarshWetlands(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear)
     {
         uint h = unchecked((uint)seed);
-        Color bogWater = Color.FromHtml("#1B6B73");
-        Color mossLight = Color.FromHtml("#659B3E");
-        Color reedGreen = Color.FromHtml("#4B7C38");
-        Color cattailBrown = Color.FromHtml("#5E3A22");
+        Color bogWater = Color.FromHtml("#2F5C61");
+        Color mossLight = Color.FromHtml("#647D4E");
+        Color reedGreen = Color.FromHtml("#556E44");
+        Color cattailBrown = Color.FromHtml("#624732");
 
         float flip = (h & 1) == 0 ? 1.0f : -1.0f;
         Vector3 poolA = tileTop + new Vector3(leaveCenterClear ? -0.36f * flip : -0.14f * flip, 0.0f, -0.14f);
@@ -221,14 +222,14 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddTundraFrostPines(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear)
     {
-        Color trunk = Color.FromHtml("#574131");
-        Color frostPine = Color.FromHtml("#3C7066");
-        Color snowTip = Color.FromHtml("#E2EFF8");
-        Color rock = Color.FromHtml("#6B767E");
+        Color trunk = Color.FromHtml("#5A4535");
+        Color frostPine = Color.FromHtml("#47685E");
+        Color snowTip = Color.FromHtml("#B7BEC5");
+        Color rock = Color.FromHtml("#6E747D");
 
         float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
         Vector3 rockPos = tileTop + new Vector3(-0.28f * flip, 0.0f, 0.22f);
-        HexMeshBuilder.AddPrism(shaded, rockPos, 0.12f, 0.09f, 5, rock, Color.FromHtml("#4B555D"));
+        HexMeshBuilder.AddTaperedFrustum(shaded, rockPos, 0.13f, 0.08f, 0.09f, 5, rock, Color.FromHtml("#585E67"));
 
         ReadOnlySpan<(float Dx, float Dz, float H)> pines = leaveCenterClear
             ? [(-0.44f * flip, -0.18f, 0.34f), (0.44f * flip, 0.16f, 0.32f)]
@@ -236,17 +237,17 @@ internal static partial class BiomePropMeshBuilder
         foreach ((float px, float pz, float ph) in pines)
         {
             Vector3 tp = tileTop + new Vector3(px, 0.0f, pz);
-            HexMeshBuilder.AddPrism(shaded, tp, 0.035f, 0.08f, 5, trunk, trunk);
-            HexMeshBuilder.AddCone(shaded, tp + new Vector3(0.0f, 0.06f, 0.0f), 0.14f, ph * 0.60f, 6, frostPine);
-            HexMeshBuilder.AddCone(shaded, tp + new Vector3(0.0f, 0.06f + (ph * 0.38f), 0.0f), 0.10f, ph * 0.52f, 6, snowTip);
+            HexMeshBuilder.AddTaperedFrustum(shaded, tp, 0.036f, 0.020f, 0.09f, 5, trunk, trunk);
+            HexMeshBuilder.AddCone(shaded, tp + new Vector3(0.0f, 0.06f, 0.0f), 0.14f, ph * 0.56f, 6, frostPine);
+            HexMeshBuilder.AddCone(shaded, tp + new Vector3(0.0f, 0.06f + (ph * 0.34f), 0.0f), 0.10f, ph * 0.50f, 6, snowTip);
         }
     }
 
     private static void AddSnowDrifts(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear)
     {
-        Color snowTop = Color.FromHtml("#F4FAFF");
-        Color snowShade = Color.FromHtml("#C4D9EA");
-        Color pine = Color.FromHtml("#2E5E5A");
+        Color snowTop = Color.FromHtml("#BDC1C5");
+        Color snowShade = Color.FromHtml("#A2ABB6");
+        Color pine = Color.FromHtml("#42615A");
 
         float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
         if (!leaveCenterClear)
@@ -266,13 +267,13 @@ internal static partial class BiomePropMeshBuilder
         uint h = unchecked((uint)seed);
         bool isMoon = bodyKind == PlanetBodyKind.Moon;
         bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
-        Color foothillRock = isMoon ? Color.FromHtml("#9CA3AF") : isMartian ? Color.FromHtml("#773A2D") : Color.FromHtml("#5B625C");
-        Color foothillMoss = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#5C2A21") : Color.FromHtml("#606C4A");
-        Color boulderDark = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#421D16") : Color.FromHtml("#4A5158");
-        Color alpinePine = Color.FromHtml("#2A622E");
+        Color foothillRock = isMoon ? Color.FromHtml("#9CA3AF") : isMartian ? Color.FromHtml("#744135") : Color.FromHtml("#6E747D");
+        Color foothillMoss = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#5A3128") : Color.FromHtml("#5D6B4F");
+        Color boulderDark = isMoon ? Color.FromHtml("#4B5563") : isMartian ? Color.FromHtml("#47261F") : Color.FromHtml("#5C626B");
+        Color alpinePine = Color.FromHtml("#44623E");
 
-        // Broad stepped stone/regolith foothill collar so peaks sit organically in the terrain
-        HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(0.0f, -0.02f, 0.0f), 0.74f, 0.08f, 7, foothillRock, foothillMoss);
+        // Broad tapered stone/regolith foothill apron so peaks settle organically into terrain
+        HexMeshBuilder.AddTaperedFrustum(shaded, tileTop + new Vector3(0.0f, -0.02f, 0.0f), 0.76f, 0.64f, 0.08f, 7, foothillRock, foothillMoss);
 
         float flip = (h & 1) == 0 ? 1.0f : -1.0f;
         ReadOnlySpan<(float Dx, float Dz, float R, float H)> crags =
@@ -298,13 +299,11 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddVolcanoCrater(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed)
     {
-        Color basaltDark = Color.FromHtml("#362F2D");
-        Color basaltWarm = Color.FromHtml("#524540");
-        Color ashFoothill = Color.FromHtml("#4A403C");
-        Color lavaCore = Color.FromHtml("#FF5500");
-        Color lavaBright = Color.FromHtml("#FFB800");
-        Color smokeMid = Color.FromHtml("#CBD5E1");
-        Color smokeDark = Color.FromHtml("#64748B");
+        Color basaltDark = Color.FromHtml("#3C3533");
+        Color basaltWarm = Color.FromHtml("#574D49");
+        Color ashFoothill = Color.FromHtml("#4D4440");
+        Color lavaCore = Color.FromHtml("#D9561C");
+        Color lavaBright = Color.FromHtml("#E09428");
 
         // Broad dark basalt & ash foothill apron + flanking volcanic boulders
         HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(0.0f, -0.02f, 0.0f), 0.76f, 0.08f, 7, ashFoothill, basaltDark);
@@ -347,8 +346,8 @@ internal static partial class BiomePropMeshBuilder
         HexMeshBuilder.AddFlatDisc(emissive, tileTop, rimR * 0.52f, rimY + 0.005f, sides, lavaBright);
 
         // Subtle airy volcanic steam wisps drifting gently above the crater
-        Color steamTop = Color.FromHtml("#E2E8F0");
-        Color steamSoft = Color.FromHtml("#94A3B8");
+        Color steamTop = Color.FromHtml("#B9BFC6");
+        Color steamSoft = Color.FromHtml("#8B95A3");
         HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(0.03f * drift, craterH + 0.16f, 0.01f), new Vector3(0.09f, 0.06f, 0.09f), 1, steamTop, steamSoft);
         HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(0.11f * drift, craterH + 0.31f, -0.04f), new Vector3(0.11f, 0.07f, 0.10f), 1, steamTop, steamSoft);
         HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(0.20f * drift, craterH + 0.45f, -0.08f), new Vector3(0.07f, 0.05f, 0.07f), 1, steamTop, steamSoft);
@@ -356,31 +355,37 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddCoralReefClusters(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed)
     {
+        _ = emissive;
         uint h = unchecked((uint)seed);
-        Color coralPink = Color.FromHtml("#FB7185");
-        Color coralOrange = Color.FromHtml("#FB923C");
-        Color coralCyan = Color.FromHtml("#22D3EE");
-        Color reefSand = Color.FromHtml("#FDE68A");
+        float flip = (h & 1) == 0 ? 1.0f : -1.0f;
 
-        HexMeshBuilder.AddFlatRing(emissive, tileTop, 0.24f, 0.42f, tileTop.Y + 0.015f, 12, coralCyan with { A = 0.48f });
-        HexMeshBuilder.AddFlatDisc(shaded, tileTop + new Vector3(-0.18f, 0.0f, 0.16f), 0.14f, tileTop.Y + 0.012f, 7, reefSand);
+        Color lagoonRing = Color.FromHtml("#428A91");
+        Color shelfStone = Color.FromHtml("#8C8575");
+        Color shelfShade = Color.FromHtml("#69655A");
+        Color reefSand = Color.FromHtml("#BAA884");
+        Color coralMuted = Color.FromHtml("#A6685C");
+        Color coralOchre = Color.FromHtml("#B38258");
+        Color kelpOlive = Color.FromHtml("#5D7348");
 
-        ReadOnlySpan<(float Dx, float Dz, float H, Color Col)> corals =
+        // Soft turquoise water rings + submerged organic limestone reef shelves (zero neon cones)
+        HexMeshBuilder.AddFlatRing(shaded, tileTop, 0.30f, 0.48f, tileTop.Y + 0.008f, 16, lagoonRing);
+        HexMeshBuilder.AddTaperedFrustum(shaded, tileTop + new Vector3(-0.08f * flip, 0.0f, 0.04f), 0.36f, 0.28f, 0.022f, 7, shelfStone, shelfShade);
+        HexMeshBuilder.AddTaperedFrustum(shaded, tileTop + new Vector3(0.18f * flip, 0.0f, -0.10f), 0.24f, 0.17f, 0.018f, 6, reefSand, shelfShade);
+
+        ReadOnlySpan<(float Dx, float Dz, float Rx, float Ry, float Rz, Color Top, Color Base)> mounds =
         [
-            (-0.24f, -0.18f, 0.11f, coralPink),
-            (0.22f, -0.16f, 0.12f, coralOrange),
-            (0.04f, 0.24f, 0.10f, coralCyan),
-            (-0.14f, 0.26f, 0.09f, coralPink),
-            (0.28f, 0.14f, 0.10f, coralOrange),
+            (-0.18f, -0.12f, 0.10f, 0.038f, 0.09f, coralMuted, shelfShade),
+            (0.16f, -0.12f, 0.09f, 0.034f, 0.08f, coralOchre, shelfShade),
+            (0.02f, 0.18f, 0.11f, 0.036f, 0.09f, kelpOlive, shelfStone),
+            (-0.22f, 0.16f, 0.08f, 0.030f, 0.07f, coralOchre, shelfShade),
+            (0.24f, 0.12f, 0.08f, 0.032f, 0.08f, coralMuted, shelfStone),
         ];
 
-        float flip = (h & 1) == 0 ? 1.0f : -1.0f;
-        for (int i = 0; i < corals.Length; i++)
+        for (int i = 0; i < mounds.Length; i++)
         {
-            (float dx, float dz, float ch, Color col) = corals[i];
-            Vector3 cp = tileTop + new Vector3(dx * flip, 0.0f, dz);
-            HexMeshBuilder.AddCone(emissive, cp + new Vector3(0.0f, 0.01f, 0.0f), 0.065f, ch, 5, col);
-            HexMeshBuilder.AddBox(emissive, cp + new Vector3(0.03f, ch * 0.72f, 0.0f), new Vector3(0.04f, 0.04f, 0.04f), col, col);
+            (float dx, float dz, float rx, float ry, float rz, Color topCol, Color baseCol) = mounds[i];
+            Vector3 mp = tileTop + new Vector3(dx * flip, 0.016f, dz);
+            HexMeshBuilder.AddFacetedCloudSphere(shaded, mp, new Vector3(rx, ry, rz), 1, topCol, baseCol);
         }
     }
 

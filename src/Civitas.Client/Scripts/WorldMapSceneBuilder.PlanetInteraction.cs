@@ -489,8 +489,8 @@ internal sealed partial class WorldMapSceneBuilder
             return;
         }
 
-        var roadTop = new Color(0.88f, 0.78f, 0.56f);
-        var roadSide = new Color(0.64f, 0.54f, 0.37f);
+        Color roadTop = Color.FromHtml("#A5967B");
+        Color roadSide = Color.FromHtml("#786B55");
 
         foreach (HexCoord roadCoord in Session.RoadTiles)
         {
@@ -546,70 +546,6 @@ internal sealed partial class WorldMapSceneBuilder
         SurfaceTool emissiveSurface,
         PlanetaryUnitState unit,
         Vector3 basePos,
-        bool isPlayerUnit)
-    {
-        Color ringColor = isPlayerUnit
-            ? new Color(0.16f, 0.90f, 1.00f)
-            : new Color(0.96f, 0.30f, 0.24f);
-        Color ringDark = isPlayerUnit
-            ? new Color(0.06f, 0.38f, 0.48f)
-            : new Color(0.45f, 0.12f, 0.10f);
-
-        HexMeshBuilder.AddFlatRing(emissiveSurface, basePos, 0.28f, 0.38f, basePos.Y + 0.022f, 18, ringColor);
-        HexMeshBuilder.AddFlatRing(shadedSurface, basePos, 0.24f, 0.28f, basePos.Y + 0.022f, 18, ringDark);
-
-        switch (unit.Kind)
-        {
-            case UnitKind.Warrior:
-                {
-                    var steelTop = new Color(0.84f, 0.88f, 0.94f);
-                    var crimsonSide = new Color(0.78f, 0.22f, 0.20f);
-                    HexMeshBuilder.AddBox(shadedSurface, basePos + new Vector3(0.0f, 0.14f, 0.0f), new Vector3(0.24f, 0.28f, 0.24f), steelTop, crimsonSide);
-                    HexMeshBuilder.AddCone(shadedSurface, basePos + new Vector3(0.0f, 0.28f, 0.0f), 0.16f, 0.28f, sides: 4, steelTop);
-                    HexMeshBuilder.AddBox(emissiveSurface, basePos + new Vector3(0.0f, 0.58f, 0.0f), new Vector3(0.06f, 0.10f, 0.06f), ringColor, ringColor);
-                    break;
-                }
-            case UnitKind.SecretAgent:
-                {
-                    var cloakTop = new Color(0.22f, 0.18f, 0.36f);
-                    var cloakDark = new Color(0.12f, 0.10f, 0.22f);
-                    var visor = new Color(0.66f, 0.44f, 0.98f);
-                    HexMeshBuilder.AddCone(shadedSurface, basePos + new Vector3(0.0f, 0.02f, 0.0f), 0.20f, 0.46f, sides: 6, cloakTop);
-                    HexMeshBuilder.AddPrism(shadedSurface, basePos + new Vector3(0.0f, 0.02f, 0.0f), 0.14f, 0.14f, sides: 6, cloakTop, cloakDark);
-                    HexMeshBuilder.AddBox(emissiveSurface, basePos + new Vector3(0.0f, 0.34f, 0.0f), new Vector3(0.14f, 0.05f, 0.14f), visor, visor);
-                    break;
-                }
-            case UnitKind.SecretPolice:
-                {
-                    var coatTop = new Color(0.18f, 0.24f, 0.32f);
-                    var brass = new Color(0.92f, 0.72f, 0.24f);
-                    HexMeshBuilder.AddPrism(shadedSurface, basePos + new Vector3(0.0f, 0.02f, 0.0f), 0.20f, 0.30f, sides: 6, coatTop, coatTop);
-                    HexMeshBuilder.AddBox(shadedSurface, basePos + new Vector3(0.0f, 0.36f, 0.0f), new Vector3(0.24f, 0.08f, 0.24f), brass, coatTop);
-                    HexMeshBuilder.AddBox(emissiveSurface, basePos + new Vector3(0.0f, 0.45f, 0.0f), new Vector3(0.10f, 0.08f, 0.10f), brass, brass);
-                    break;
-                }
-            case UnitKind.BorderGuard:
-                {
-                    var stoneTop = new Color(0.76f, 0.80f, 0.84f);
-                    var stoneSide = new Color(0.46f, 0.52f, 0.58f);
-                    HexMeshBuilder.AddBox(shadedSurface, basePos + new Vector3(0.0f, 0.20f, 0.0f), new Vector3(0.28f, 0.40f, 0.28f), stoneTop, stoneSide);
-                    HexMeshBuilder.AddBox(shadedSurface, basePos + new Vector3(0.0f, 0.43f, 0.0f), new Vector3(0.32f, 0.06f, 0.32f), stoneTop, stoneSide);
-                    HexMeshBuilder.AddBox(emissiveSurface, basePos + new Vector3(0.0f, 0.50f, 0.0f), new Vector3(0.14f, 0.08f, 0.14f), ringColor, ringColor);
-                    break;
-                }
-            case UnitKind.RoadBuilder:
-                {
-                    var brass = new Color(0.92f, 0.66f, 0.20f);
-                    var darkIron = new Color(0.30f, 0.26f, 0.22f);
-                    HexMeshBuilder.AddBox(shadedSurface, basePos + new Vector3(0.0f, 0.12f, 0.0f), new Vector3(0.32f, 0.16f, 0.20f), brass, darkIron);
-                    HexMeshBuilder.AddBox(shadedSurface, basePos + new Vector3(0.14f, 0.10f, 0.0f), new Vector3(0.12f, 0.14f, 0.26f), darkIron, darkIron);
-                    HexMeshBuilder.AddBox(shadedSurface, basePos + new Vector3(-0.08f, 0.26f, 0.0f), new Vector3(0.14f, 0.14f, 0.16f), brass, darkIron);
-                    HexMeshBuilder.AddBox(emissiveSurface, basePos + new Vector3(-0.08f, 0.36f, 0.0f), new Vector3(0.08f, 0.06f, 0.08f), new Color(1.0f, 0.82f, 0.28f), brass);
-                    break;
-                }
-            default:
-                HexMeshBuilder.AddSettlerWagon(shadedSurface, emissiveSurface, basePos);
-                break;
-        }
-    }
+        bool isPlayerUnit) =>
+        HexMeshBuilder.AddSpecializedUnitMarker(shadedSurface, emissiveSurface, unit, basePos, isPlayerUnit);
 }

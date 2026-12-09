@@ -192,7 +192,7 @@ internal sealed partial class WorldMapSceneBuilder
 
         if (activeSelectedUnit is not null && activeSelectedUnit.MovementPoints > 0)
         {
-            var validMoveColor = new Color(0.18f, 0.90f, 1.00f, 0.56f);
+            var validMoveColor = new Color(0.26f, 0.74f, 0.82f, 0.52f);
             foreach (HexCoord moveTarget in Session.GetValidMoveTargets(activeSelectedUnit.Id))
             {
                 foreach (HexCoord visualTarget in EnumerateWrappedPlanetCoords(moveTarget))
@@ -373,8 +373,8 @@ internal sealed partial class WorldMapSceneBuilder
             foreach (HexCoord visualSel in EnumerateWrappedPlanetCoords(activeSelectedUnit.Position))
             {
                 Vector3 selPos = GetActiveTileTopPosition(visualSel);
-                var brightUnitRing = new Color(0.28f, 1.00f, 0.94f, 0.98f);
-                var innerUnitRing = new Color(0.64f, 1.00f, 0.98f, 0.95f);
+                var brightUnitRing = new Color(0.32f, 0.84f, 0.82f, 0.95f);
+                var innerUnitRing = new Color(0.56f, 0.88f, 0.88f, 0.90f);
                 HexMeshBuilder.AddHexHighlightRing(
                     selectionSurface,
                     selPos,
@@ -406,7 +406,7 @@ internal sealed partial class WorldMapSceneBuilder
                         PlanetHexRadius * 0.96f,
                         PlanetHexRadius * 0.89f,
                         selPos.Y + 0.030f,
-                        new Color(0.68f, 0.98f, 1.00f, 0.72f));
+                        new Color(0.56f, 0.84f, 0.88f, 0.68f));
                 }
             }
         }

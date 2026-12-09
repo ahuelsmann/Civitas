@@ -92,11 +92,11 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
 {
     private const int TextureSize = 256;
 
-    private static readonly Color CyanBright = Color.FromHtml("#8AF5FF");
-    private static readonly Color DarkInk = Color.FromHtml("#0B1524");
-    private static readonly Color MedallionCore = Color.FromHtml("#0D1E32");
-    private static readonly Color MedallionInner = Color.FromHtml("#152D49");
-    private static readonly Color IconWhite = Color.FromHtml("#F4FAFF");
+    private static readonly Color CyanBright = Color.FromHtml("#68B8C2");
+    private static readonly Color DarkInk = Color.FromHtml("#141C26");
+    private static readonly Color MedallionCore = Color.FromHtml("#182534");
+    private static readonly Color MedallionInner = Color.FromHtml("#213448");
+    private static readonly Color IconWhite = Color.FromHtml("#C4C6C9");
 
     private readonly Dictionary<SymbolicBadgeKind, ImageTexture> _textures = new();
     private readonly Dictionary<SymbolicBadgeKind, ImageTexture> _marsTerrainTextures = new();
@@ -400,12 +400,12 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
         SymbolicBadgeKind.TerrainGlacier => SampleGlacierDecal(x, y, aa, isMars),
         SymbolicBadgeKind.TerrainVolcano => SampleVolcanoDecal(x, y, aa, isMars),
         SymbolicBadgeKind.TerrainCoralReef => SampleCoralReefDecal(x, y, aa),
-        SymbolicBadgeKind.ResourceFood => SampleResourceBadge(x, y, aa, Color.FromHtml("#34D399"), ResourceKind.Food),
-        SymbolicBadgeKind.ResourceMaterials => SampleResourceBadge(x, y, aa, Color.FromHtml("#F59E0B"), ResourceKind.Materials),
-        SymbolicBadgeKind.ResourceEnergy => SampleResourceBadge(x, y, aa, Color.FromHtml("#38BDF8"), ResourceKind.Energy),
-        SymbolicBadgeKind.ResourceSpaceMetals => SampleResourceBadge(x, y, aa, Color.FromHtml("#60A5FA"), ResourceKind.SpaceMetals),
-        SymbolicBadgeKind.ResourceFusionFuel => SampleResourceBadge(x, y, aa, Color.FromHtml("#FBBF24"), ResourceKind.FusionFuel),
-        SymbolicBadgeKind.ResourceExotics => SampleResourceBadge(x, y, aa, Color.FromHtml("#C084FC"), ResourceKind.Exotics),
+        SymbolicBadgeKind.ResourceFood => SampleResourceBadge(x, y, aa, Color.FromHtml("#5A9B74"), ResourceKind.Food),
+        SymbolicBadgeKind.ResourceMaterials => SampleResourceBadge(x, y, aa, Color.FromHtml("#B88B44"), ResourceKind.Materials),
+        SymbolicBadgeKind.ResourceEnergy => SampleResourceBadge(x, y, aa, Color.FromHtml("#5696B2"), ResourceKind.Energy),
+        SymbolicBadgeKind.ResourceSpaceMetals => SampleResourceBadge(x, y, aa, Color.FromHtml("#688CB5"), ResourceKind.SpaceMetals),
+        SymbolicBadgeKind.ResourceFusionFuel => SampleResourceBadge(x, y, aa, Color.FromHtml("#BFA04C"), ResourceKind.FusionFuel),
+        SymbolicBadgeKind.ResourceExotics => SampleResourceBadge(x, y, aa, Color.FromHtml("#9676A8"), ResourceKind.Exotics),
         >= SymbolicBadgeKind.FlavorWheat and <= SymbolicBadgeKind.FlavorGeothermalVent => SampleFlavorBadge(kind, x, y, aa),
         _ => new Color(0.0f, 0.0f, 0.0f, 0.0f),
     };

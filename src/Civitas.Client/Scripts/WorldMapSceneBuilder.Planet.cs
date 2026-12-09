@@ -84,7 +84,7 @@ internal sealed partial class WorldMapSceneBuilder
                     else
                     {
                         neighborTerrains[d] = terrain;
-                        neighborHeights[d] = height;
+                        neighborHeights[d] = float.NaN;
                     }
                 }
 
@@ -172,7 +172,7 @@ internal sealed partial class WorldMapSceneBuilder
                 }
 
                 Color gridColor3D = terrain.IsWaterTerrain()
-                    ? new Color(0.24f, 0.66f, 0.94f, 0.36f)
+                    ? new Color(0.20f, 0.56f, 0.76f, 0.36f)
                     : activeBodyKind == PlanetBodyKind.Moon
                         ? new Color(0.16f, 0.20f, 0.26f, 0.34f)
                         : new Color(0.06f, 0.16f, 0.08f, 0.36f);
@@ -256,7 +256,10 @@ internal sealed partial class WorldMapSceneBuilder
             }
         }
 
-        _planetTerrain3DMesh = CreateMeshNode("PlanetTerrain", terrain3DSurface.Commit(), HexMeshBuilder.CreateVertexColorMaterial(roughness: _visualSkin.UseOrganicPlanetTerrain ? 0.76f : 0.80f));
+        Material terrainMaterial = _visualSkin.UseOrganicPlanetTerrain
+            ? TerrainDetailShaderFactory.CreatePlanetTerrainMaterial(activeBodyKind, wrapPeriodX)
+            : HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f);
+        _planetTerrain3DMesh = CreateMeshNode("PlanetTerrain", terrain3DSurface.Commit(), terrainMaterial);
         layer.AddChild(_planetTerrain3DMesh);
 
         _planetWater3DMesh = CreateMeshNode(
@@ -274,7 +277,7 @@ internal sealed partial class WorldMapSceneBuilder
         _planetBiomeEmissiveMesh = CreateMeshNode(
             "PlanetBiomeEmissiveProps",
             biomeEmissiveSurface.Commit(),
-            WaterShaderFactory.CreateVertexEmissiveMaterial(1.55f));
+            WaterShaderFactory.CreateVertexEmissiveMaterial(1.32f));
         layer.AddChild(_planetBiomeEmissiveMesh);
 
         _planetPropModels = propModels;
@@ -333,16 +336,18 @@ internal sealed partial class WorldMapSceneBuilder
             HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.35f));
         layer.AddChild(_planetBorder2DMesh);
 
+        StandardMaterial3D entityMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.84f);
+        entityMaterial.MetallicSpecular = 0.12f;
         _planetEntitiesMesh = CreateMeshNode(
             "PlanetUnitsAndSettlements",
             new ArrayMesh(),
-            HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.72f));
+            entityMaterial);
         layer.AddChild(_planetEntitiesMesh);
 
         _planetResourceEmissiveMesh = CreateMeshNode(
             "PlanetResourceEmissives",
             new ArrayMesh(),
-            WaterShaderFactory.CreateVertexEmissiveMaterial(1.38f));
+            WaterShaderFactory.CreateVertexEmissiveMaterial(1.26f));
         layer.AddChild(_planetResourceEmissiveMesh);
 
         _planetDynamicModels = new Node3D { Name = "PlanetDynamicModels" };
@@ -386,7 +391,7 @@ internal sealed partial class WorldMapSceneBuilder
             PlanetFogShaderFactory.CreatePlanetMistMaterial(activeBodyKind, wrapPeriodX));
         layer.AddChild(_planetFog2DMistMesh);
 
-        _dayNightWeather.AttachPlanetRoots(layer);
+        _dayNightWeather.AttachPlanetRoots(layer, wrapPeriodX);
 
         RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedUnitId);
         ApplyPresentationVisibility();
@@ -396,7 +401,7 @@ internal sealed partial class WorldMapSceneBuilder
 
     private void AddCoastShorelineRims(SurfaceTool surface, HexCoord coord, Vector3 center, float coastHeight)
     {
-        Color rimColor = Color.FromHtml("#96E6F2");
+        Color rimColor = Color.FromHtml("#84C0C6");
         foreach (HexDirection dir in HexDirectionExtensions.All)
         {
             if (!PlanetDimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor))

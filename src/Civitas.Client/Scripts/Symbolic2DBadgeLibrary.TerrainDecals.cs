@@ -454,9 +454,9 @@ internal sealed partial class Symbolic2DBadgeLibrary
 
     private static Color SampleCoralReefDecal(float x, float y, float aa)
     {
-        Color atoll = Color.FromHtml("#2DD4BF");
-        Color pink = Color.FromHtml("#FB7185");
-        Color orange = Color.FromHtml("#FB923C");
+        Color atoll = Color.FromHtml("#4B9490");
+        Color coralMuted = Color.FromHtml("#B06D5E");
+        Color coralOchre = Color.FromHtml("#B8855A");
 
         var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
         float ring = SmoothCoverage(MathF.Abs(SdOrganicContour(x, y, 0.0f, 0.02f, 0.56f, 0.44f, 0.10f, 0.9f)) - 0.015f, aa);
@@ -468,9 +468,9 @@ internal sealed partial class Symbolic2DBadgeLibrary
         float c1 = SmoothCoverage(SdCircle(x, y, -0.20f, 0.04f, 0.11f), aa);
         float c2 = SmoothCoverage(SdCircle(x, y, 0.18f, -0.08f, 0.10f), aa);
         float c3 = SmoothCoverage(SdCircle(x, y, 0.04f, 0.20f, 0.095f), aa);
-        if (c1 > 0.0f) result = BlendOver(result, new Color(pink.R, pink.G, pink.B, c1 * 0.85f));
-        if (c2 > 0.0f) result = BlendOver(result, new Color(orange.R, orange.G, orange.B, c2 * 0.85f));
-        if (c3 > 0.0f) result = BlendOver(result, new Color(pink.R, pink.G, pink.B, c3 * 0.82f));
+        if (c1 > 0.0f) result = BlendOver(result, new Color(coralMuted.R, coralMuted.G, coralMuted.B, c1 * 0.82f));
+        if (c2 > 0.0f) result = BlendOver(result, new Color(coralOchre.R, coralOchre.G, coralOchre.B, c2 * 0.82f));
+        if (c3 > 0.0f) result = BlendOver(result, new Color(coralMuted.R, coralMuted.G, coralMuted.B, c3 * 0.80f));
         return result;
     }
 

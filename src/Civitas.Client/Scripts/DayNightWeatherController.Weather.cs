@@ -45,14 +45,18 @@ internal sealed partial class DayNightWeatherController
             float cycle = ((t * 0.30f) + (storm.PhaseOffset * 0.17f)) % 1.0f;
             bool isFlashing = cycle < 0.032f || (cycle >= 0.052f && cycle < 0.078f);
             storm.BoltNode.Visible = isFlashing;
+            storm.CloudNode.SetInstanceShaderParameter("lightning_boost", isFlashing ? 0.36f : 0.0f);
             if (isFlashing && flashLightIndex < _stormFlashPool.Count)
             {
                 OmniLight3D flashLight = _stormFlashPool[flashLightIndex++];
                 flashLight.Position = storm.BoltWorldPosition + new Vector3(0.0f, 0.48f, 0.0f);
-                flashLight.LightEnergy = 2.6f + (nightFactor * 2.2f);
+                flashLight.LightEnergy = 2.4f + (nightFactor * 1.9f);
                 flashLight.Visible = true;
             }
         }
+
+        _rainCloudMaterial.SetShaderParameter("night_dim", nightFactor);
+        _stormCloudMaterial.SetShaderParameter("night_dim", nightFactor);
 
         for (int i = 0; i < _tornadoVisuals.Count; i++)
         {
@@ -245,12 +249,17 @@ internal sealed partial class DayNightWeatherController
         using var surf = new SurfaceTool();
         surf.Begin(Mesh.PrimitiveType.Triangles);
 
-        Color top = Color.FromHtml("#DCEAF8") with { A = 0.82f };
-        Color bottom = Color.FromHtml("#9CB8D8") with { A = 0.82f };
-        HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(0.0f, 0.06f, 0.0f), new Vector3(0.46f, 0.24f, 0.38f), 1, top, bottom);
-        HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(-0.30f, -0.02f, 0.10f), new Vector3(0.32f, 0.19f, 0.28f), 1, top, bottom);
-        HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(0.30f, 0.00f, -0.10f), new Vector3(0.34f, 0.20f, 0.30f), 1, top, bottom);
-        HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(0.08f, 0.02f, 0.24f), new Vector3(0.26f, 0.16f, 0.24f), 1, top, bottom);
+        // Smooth ellipsoid puffs driven by WeatherCloudShaderFactory FBM (zero faceted seams).
+        Color coreTop = new(0.75f, 0.77f, 0.78f, 0.95f);
+        Color coreLow = new(0.58f, 0.65f, 0.72f, 0.85f);
+        Color wispTop = new(0.72f, 0.75f, 0.77f, 0.65f);
+        Color wispLow = new(0.55f, 0.61f, 0.68f, 0.55f);
+
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.0f, 0.06f, 0.0f), new Vector3(0.52f, 0.25f, 0.42f), 2, coreTop, coreLow);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(-0.32f, -0.02f, 0.10f), new Vector3(0.36f, 0.20f, 0.31f), 2, coreTop, coreLow);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.32f, 0.01f, -0.10f), new Vector3(0.38f, 0.21f, 0.33f), 2, coreTop, coreLow);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.06f, 0.03f, 0.26f), new Vector3(0.30f, 0.17f, 0.26f), 2, wispTop, wispLow);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(-0.14f, 0.15f, -0.08f), new Vector3(0.32f, 0.18f, 0.28f), 2, wispTop, wispLow);
         return surf.Commit();
     }
 
@@ -259,21 +268,45 @@ internal sealed partial class DayNightWeatherController
         using var surf = new SurfaceTool();
         surf.Begin(Mesh.PrimitiveType.Triangles);
 
-        Color dropTop = new(0.68f, 0.90f, 1.00f, 0.78f);
-        Color dropTip = new(0.40f, 0.76f, 0.98f, 0.58f);
+        // Delicate crossed-quad translucent rain streaks visible from all camera angles & yaw 0.
+        Color streakTop = new(0.58f, 0.68f, 0.76f, 0.48f);
+        Color streakTip = new(0.48f, 0.60f, 0.70f, 0.08f);
         ReadOnlySpan<(float X, float Y, float Z)> drops =
         [
-            (-0.28f, 0.00f, -0.12f), (-0.12f, -0.18f, 0.16f), (0.04f, -0.06f, -0.20f),
-            (0.22f, -0.22f, 0.08f), (0.34f, -0.04f, -0.06f), (-0.18f, -0.28f, -0.02f),
+            (-0.30f, 0.00f, -0.12f), (-0.14f, -0.18f, 0.18f), (0.04f, -0.06f, -0.22f),
+            (0.22f, -0.22f, 0.08f), (0.34f, -0.04f, -0.06f), (-0.20f, -0.28f, -0.02f),
             (0.14f, -0.32f, 0.22f), (-0.04f, -0.14f, 0.02f), (0.28f, -0.16f, -0.18f),
+            (-0.10f, -0.04f, 0.10f), (0.18f, -0.10f, -0.10f), (-0.26f, -0.14f, 0.20f),
         ];
 
+        const float hw = 0.007f;
         foreach ((float x, float y, float z) in drops)
         {
-            HexMeshBuilder.AddBox(surf, new Vector3(x, y, z), new Vector3(0.022f, 0.15f, 0.022f), dropTop, dropTip);
+            var top = new Vector3(x + 0.015f, y + 0.11f, z);
+            var bot = new Vector3(x - 0.015f, y - 0.11f, z);
+            AddCrossedRainQuad(surf, top, bot, new Vector3(hw, 0.0f, 0.0f), streakTop, streakTip);
+            AddCrossedRainQuad(surf, top, bot, new Vector3(0.0f, 0.0f, hw), streakTop, streakTip);
         }
 
         return surf.Commit();
+    }
+
+    private static void AddCrossedRainQuad(
+        SurfaceTool surf,
+        Vector3 top,
+        Vector3 bot,
+        Vector3 halfSpan,
+        Color topCol,
+        Color tipCol)
+    {
+        Vector3 tL = top - halfSpan;
+        Vector3 tR = top + halfSpan;
+        Vector3 bR = bot + halfSpan;
+        Vector3 bL = bot - halfSpan;
+        Vector3 n = halfSpan.X > 0.001f ? Vector3.Back : Vector3.Right;
+
+        HexMeshBuilder.AddSmoothTriangle(surf, tL, tR, bR, n, n, n, topCol, topCol, tipCol);
+        HexMeshBuilder.AddSmoothTriangle(surf, tL, bR, bL, n, n, n, topCol, tipCol, tipCol);
     }
 
     private static ArrayMesh BuildStormCloudMesh()
@@ -281,12 +314,16 @@ internal sealed partial class DayNightWeatherController
         using var surf = new SurfaceTool();
         surf.Begin(Mesh.PrimitiveType.Triangles);
 
-        Color top = Color.FromHtml("#7E91AD") with { A = 0.84f };
-        Color bottom = Color.FromHtml("#4B5B76") with { A = 0.84f };
-        HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(0.0f, 0.08f, 0.0f), new Vector3(0.54f, 0.28f, 0.44f), 1, top, bottom);
-        HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(-0.34f, -0.03f, 0.12f), new Vector3(0.36f, 0.22f, 0.32f), 1, top, bottom);
-        HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(0.34f, 0.01f, -0.12f), new Vector3(0.38f, 0.24f, 0.34f), 1, top, bottom);
-        HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(0.0f, 0.20f, 0.04f), new Vector3(0.34f, 0.22f, 0.30f), 1, top, bottom);
+        Color coreTop = new(0.62f, 0.68f, 0.76f, 0.96f);
+        Color coreLow = new(0.36f, 0.42f, 0.50f, 0.88f);
+        Color wispTop = new(0.56f, 0.62f, 0.70f, 0.70f);
+        Color wispLow = new(0.32f, 0.38f, 0.46f, 0.60f);
+
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.0f, 0.08f, 0.0f), new Vector3(0.58f, 0.30f, 0.48f), 2, coreTop, coreLow);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(-0.36f, -0.03f, 0.12f), new Vector3(0.40f, 0.24f, 0.36f), 2, coreTop, coreLow);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.36f, 0.01f, -0.12f), new Vector3(0.42f, 0.25f, 0.38f), 2, coreTop, coreLow);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.0f, 0.22f, 0.04f), new Vector3(0.38f, 0.24f, 0.34f), 2, wispTop, wispLow);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.14f, 0.04f, 0.28f), new Vector3(0.32f, 0.19f, 0.28f), 2, wispTop, wispLow);
         return surf.Commit();
     }
 
@@ -311,11 +348,11 @@ internal sealed partial class DayNightWeatherController
         const float funnelAlpha = 0.78f;
         ReadOnlySpan<(float Y, float R, float Ox, float Oz, string TopHex, string SideHex)> tiers =
         [
-            (0.00f, 0.07f, 0.00f, 0.00f, "#E2E8F0", "#CBD5E1"),
-            (0.18f, 0.13f, 0.03f, -0.02f, "#CBD5E1", "#B8C4D4"),
-            (0.38f, 0.21f, -0.03f, 0.03f, "#CBD5E1", "#94A3B8"),
-            (0.60f, 0.32f, 0.02f, 0.02f, "#B8C4D4", "#94A3B8"),
-            (0.84f, 0.46f, -0.02f, -0.02f, "#94A3B8", "#7B8CA3"),
+            (0.00f, 0.07f, 0.00f, 0.00f, "#B6C0C6", "#A4B0BD"),
+            (0.18f, 0.13f, 0.03f, -0.02f, "#A8B4C0", "#96A4B3"),
+            (0.38f, 0.21f, -0.03f, 0.03f, "#A2AFBC", "#8392A2"),
+            (0.60f, 0.32f, 0.02f, 0.02f, "#94A2B0", "#768696"),
+            (0.84f, 0.46f, -0.02f, -0.02f, "#8392A2", "#6B7C8E"),
         ];
 
         for (int i = 0; i < tiers.Length; i++)
@@ -338,8 +375,8 @@ internal sealed partial class DayNightWeatherController
             new Vector3(0.0f, 1.04f, 0.0f),
             new Vector3(0.52f, 0.16f, 0.48f),
             1,
-            Color.FromHtml("#CBD5E1") with { A = funnelAlpha },
-            Color.FromHtml("#94A3B8") with { A = funnelAlpha });
+            Color.FromHtml("#A4B0BD") with { A = funnelAlpha },
+            Color.FromHtml("#768696") with { A = funnelAlpha });
         return surf.Commit();
     }
 
@@ -348,7 +385,7 @@ internal sealed partial class DayNightWeatherController
         using var surf = new SurfaceTool();
         surf.Begin(Mesh.PrimitiveType.Triangles);
 
-        Color dustLight = Color.FromHtml("#D6C29F");
+        Color dustLight = Color.FromHtml("#BFA988");
         Color dustDark = Color.FromHtml("#8C7756");
         for (int i = 0; i < 8; i++)
         {
