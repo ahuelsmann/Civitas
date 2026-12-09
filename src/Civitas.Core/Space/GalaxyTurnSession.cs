@@ -211,6 +211,12 @@ public sealed class GalaxyTurnSession
         RefreshActiveVision();
     }
 
+    internal void RestoreTurnNumber(int turnNumber)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(turnNumber, 1);
+        TurnNumber = turnNumber;
+    }
+
     internal bool TryRemoveUnit(int unitId, out SpaceUnitState? removed) =>
         _roster.TryRemoveUnit(unitId, out removed);
 

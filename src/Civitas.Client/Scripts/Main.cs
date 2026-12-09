@@ -20,10 +20,12 @@ public partial class Main : Node3D
     private MultiScaleCameraRig _cameraRig = null!;
     private CommandLedgerHud _hud = null!;
     private SpaceOperationsHud _spaceHud = null!;
+    private PauseGameMenuOverlay _pauseMenu = null!;
     private Godot.Environment _worldEnvironment = null!;
     private DirectionalLight3D _sunLight = null!;
     private DirectionalLight3D _fillLight = null!;
     private CancellationTokenSource? _regenerationCts;
+    private CancellationTokenSource? _saveLoadCts;
 
     private Node3D _planetLayer = null!;
     private Node3D _starSystemLayer = null!;
@@ -82,8 +84,19 @@ public partial class Main : Node3D
             SelectCityTool: SelectCityToolFromAction,
             EstablishSpecializedSite: TryEstablishSpecializedSiteFromAction,
             ExecuteUnitAction: TryExecuteUnitActionFromAction,
-            RecruitUnit: TryRecruitUnitFromAction));
+            RecruitUnit: TryRecruitUnitFromAction,
+            OpenPauseMenu: OpenPauseMenuAndLockCamera));
         AddChild(_hud);
+
+        _pauseMenu = CivitasClientCompositionRoot.CreatePauseGameMenuOverlay();
+        _pauseMenu.Initialize(new PauseMenuCallbacks(
+            Resume: ClosePauseMenuAndUnlockCamera,
+            QuickSave: QuickSaveFromPauseMenu,
+            QuickLoad: QuickLoadFromPauseMenu,
+            LoadSample: LoadSampleFromPauseMenu,
+            NewGame: NewGameFromPauseMenu,
+            Quit: QuitFromPauseMenu));
+        AddChild(_pauseMenu);
 
         _spaceHud = CivitasClientCompositionRoot.CreateSpaceOperationsHud();
         _spaceHud.Initialize(new SpaceHudCallbacks(
@@ -155,9 +168,7 @@ public partial class Main : Node3D
 
     public override void _ExitTree()
     {
-        CancellationTokenSource? activeCts = _regenerationCts;
-        _regenerationCts = null;
-        activeCts?.Cancel();
+        CancelPendingBackgroundTasks();
 
         _sceneBuilder?.Dispose();
     }
@@ -191,6 +202,7 @@ public partial class Main : Node3D
         {
             if ((Input.GetMouseButtonMask() & MouseButtonMask.Right) == 0 ||
                 _hud.IsLedgerOpen ||
+                _pauseMenu.IsOpen ||
                 !anyUnitSelected)
             {
                 CancelMovePathDrag();
@@ -236,7 +248,7 @@ public partial class Main : Node3D
             _sceneBuilder.Campaign,
             activeScale,
             _selectedSpaceUnitId,
-            _hud.IsLedgerOpen);
+            _hud.IsLedgerOpen || _pauseMenu.IsOpen);
 
         if (_capturePreviewPath is not null && --_capturePreviewFrameCountdown <= 0)
         {

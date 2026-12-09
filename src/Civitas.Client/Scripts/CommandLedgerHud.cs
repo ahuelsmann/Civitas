@@ -30,7 +30,8 @@ internal readonly record struct HudCallbacks(
     Action<CityBuildTool> SelectCityTool,
     Action<SpecializedSiteKind> EstablishSpecializedSite,
     Action<UnitActionKind> ExecuteUnitAction,
-    Action<UnitKind> RecruitUnit);
+    Action<UnitKind> RecruitUnit,
+    Action OpenPauseMenu);
 
 /// <summary>
 /// Artistic Obsidian-Slate, Warm-Brass, and Cyan runtime HUD and F1-F7 Command Ledger overlay.
@@ -79,6 +80,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private Label _seedLabel = null!;
 
     private readonly Dictionary<MapScale, Button> _scaleButtons = [];
+    private Button _menuButton = null!;
 
     private PanelContainer _cityToolbarPanel = null!;
     private readonly Dictionary<CityBuildTool, Button> _cityToolButtons = [];
@@ -474,6 +476,11 @@ public partial class CommandLedgerHud : CanvasLayer
             {
                 HudKeycapFactory.SetButtonLabel(dockButton, compact ? string.Empty : shortName);
             }
+        }
+
+        if (_menuButton is not null)
+        {
+            HudKeycapFactory.SetButtonLabel(_menuButton, compact ? string.Empty : "Menu");
         }
 
         _hasRenderedSnapshot = false;

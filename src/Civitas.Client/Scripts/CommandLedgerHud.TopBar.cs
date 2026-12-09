@@ -194,6 +194,22 @@ public partial class CommandLedgerHud
         AddScaleButton(scaleRow, MapScale.Planet, "Earth", "1", "Jump to Planetary Theater [1]");
         AddScaleButton(scaleRow, MapScale.StarSystem, "Star System", "2", "Jump to Star System Theater [2]");
         AddScaleButton(scaleRow, MapScale.Galaxy, "Galaxy", "3", "Jump to Galactic Sector Theater [3]");
+        scaleRow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+        _menuButton = HudKeycapFactory.CreateKeycapButton(
+            "Menu",
+            "Esc",
+            KeycapAccent.Amber,
+            isActive: false,
+            placement: KeycapPlacement.Leading,
+            padH: 9,
+            padV: 5,
+            fontSize: 13,
+            keycapFontSize: 11,
+            name: "TopBarMenuButton",
+            tooltipText: "Open Pause / Game Menu (Save, Load, New Game, Quit) [Esc]");
+        CivitasUiTheme.ApplyPillButtonTheme(_menuButton, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 13);
+        _menuButton.Pressed += () => _callbacks?.OpenPauseMenu();
+        scaleRow.AddChild(_menuButton);
         scalePanel.AddChild(scaleRow);
 
         _topBarFlow.AddChild(resourcePanel);

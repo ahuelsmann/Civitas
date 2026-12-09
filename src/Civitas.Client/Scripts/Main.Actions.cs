@@ -14,8 +14,15 @@ public partial class Main
 {
     private void RegenerateNewSeed() => _ = RegenerateNewSeedAsync();
 
-    private async Task RegenerateNewSeedAsync()
+    private async Task<bool> RegenerateNewSeedAsync()
     {
+        CancellationTokenSource? previousSaveLoadCts = _saveLoadCts;
+        _saveLoadCts = null;
+        if (previousSaveLoadCts is not null)
+        {
+            await previousSaveLoadCts.CancelAsync().ConfigureAwait(true);
+        }
+
         CancellationTokenSource? previousCts = _regenerationCts;
         var nextCts = new CancellationTokenSource();
         _regenerationCts = nextCts;
@@ -33,18 +40,21 @@ public partial class Main
 
             if (!ReferenceEquals(_regenerationCts, nextCts) || !IsInsideTree())
             {
-                return;
+                return false;
             }
 
             ApplyGeneratedSeed(nextSeed, generated);
+            return true;
         }
         catch (OperationCanceledException)
         {
             // Superseded by a newer seed request or tree exit.
+            return false;
         }
         catch (InvalidOperationException ex)
         {
             GD.PushError($"Failed to generate campaign seed {nextSeed}: {ex.Message}");
+            return false;
         }
         finally
         {

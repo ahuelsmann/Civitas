@@ -13,7 +13,7 @@ public partial class Main
     public override void _UnhandledInput(InputEvent @event)
     {
         MapScale activeScale = _cameraRig.ActiveScale;
-        if (@event is InputEventMouseButton mouseButton && !_hud.IsLedgerOpen)
+        if (@event is InputEventMouseButton mouseButton && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen)
         {
             if (activeScale == MapScale.City)
             {
@@ -70,6 +70,7 @@ public partial class Main
         {
             if ((mouseMotion.ButtonMask & MouseButtonMask.Right) == 0 ||
                 _hud.IsLedgerOpen ||
+                _pauseMenu.IsOpen ||
                 !CanStartMovePathDrag(activeScale))
             {
                 CancelMovePathDrag();
@@ -90,6 +91,13 @@ public partial class Main
         if (_isDraggingMovePath && keyEvent.Keycode == Key.Escape)
         {
             CancelMovePathDrag();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (_pauseMenu.IsOpen)
+        {
+            HandlePauseMenuKey(keyEvent.Keycode);
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -289,7 +297,7 @@ public partial class Main
                 break;
 
             case Key.Escape:
-                GetTree().Quit();
+                OpenPauseMenuAndLockCamera();
                 GetViewport().SetInputAsHandled();
                 break;
 

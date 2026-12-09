@@ -119,6 +119,62 @@ public sealed class SpecializedSiteRegistry
     }
 
     /// <summary>
+    /// Restores previously persisted <see cref="SpecializedSiteState"/> entries into this registry.
+    /// </summary>
+    public void RestoreSites(IEnumerable<SpecializedSiteState> sites)
+    {
+        ArgumentNullException.ThrowIfNull(sites);
+
+        var validated = new List<(int TileIndex, SpecializedSiteState State)>();
+        var seenIds = new HashSet<int>();
+        var seenTileIndices = new HashSet<int>();
+        int maxId = 0;
+        foreach (SpecializedSiteState site in sites)
+        {
+            ArgumentNullException.ThrowIfNull(site);
+            if (!Enum.IsDefined(site.Kind))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(sites),
+                    site.Kind,
+                    "SpecializedSiteKind must be a defined enum value.");
+            }
+
+            if (!seenIds.Add(site.Id))
+            {
+                throw new ArgumentException($"Duplicate specialized site ID {site.Id} in restore payload.", nameof(sites));
+            }
+
+            int tileIndex = Dimensions.ResolveAxialIndex(site.Position, out HexCoord canonicalCoord);
+            if (!seenTileIndices.Add(tileIndex))
+            {
+                throw new ArgumentException($"Duplicate specialized site tile coordinate {canonicalCoord} in restore payload.", nameof(sites));
+            }
+
+            SpecializedSiteState normalized = site.Position == canonicalCoord
+                ? site
+                : site with { Position = canonicalCoord };
+            validated.Add((tileIndex, normalized));
+            if (normalized.Id > maxId)
+            {
+                maxId = normalized.Id;
+            }
+        }
+
+        _sitesByTileIndex.Clear();
+        _sitesById.Clear();
+        _orderedSites.Clear();
+        foreach ((int tileIndex, SpecializedSiteState state) in validated)
+        {
+            _sitesByTileIndex[tileIndex] = state;
+            _sitesById[state.Id] = state;
+            _orderedSites.Add(state);
+        }
+
+        _nextSiteId = maxId + 1;
+    }
+
+    /// <summary>
     /// Attempts to establish a specialized site of <paramref name="kind"/> at <paramref name="coord"/>,
     /// validating terrain passability, single-site occupancy, and atomically spending <see cref="SpecializedSiteSpec.BuildCost"/>.
     /// </summary>

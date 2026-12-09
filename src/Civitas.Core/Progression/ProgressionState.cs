@@ -186,6 +186,28 @@ public sealed class ProgressionState
     }
 
     /// <summary>
+    /// Restores previously unlocked progression node identifiers without re-debiting <see cref="Stockpile"/> credits.
+    /// </summary>
+    public void RestoreUnlockedNodes(IEnumerable<string> nodeIds)
+    {
+        ArgumentNullException.ThrowIfNull(nodeIds);
+
+        var validated = new List<string>();
+        foreach (string nodeId in nodeIds)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(nodeId);
+            _ = Graph.GetNode(nodeId);
+            validated.Add(nodeId);
+        }
+
+        _unlockedIds.Clear();
+        foreach (string nodeId in validated)
+        {
+            _unlockedIds.Add(nodeId);
+        }
+    }
+
+    /// <summary>
     /// Attempts to unlock <paramref name="nodeId"/>, returning <see langword="false"/> without mutating state
     /// if the node does not exist, is already unlocked, is missing prerequisites, is forbidden, or lacks credits.
     /// </summary>

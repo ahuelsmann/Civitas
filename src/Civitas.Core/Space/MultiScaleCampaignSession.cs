@@ -22,7 +22,7 @@ public sealed record AvailablePlanetSummary(
 /// active <see cref="MapScale"/> selection, and synchronized single-cadence <see cref="EndTurn"/> progression.
 /// </summary>
 [CLSCompliant(false)]
-public sealed class MultiScaleCampaignSession
+public sealed partial class MultiScaleCampaignSession
 {
     /// <summary>
     /// Initializes a complete multi-scale campaign session from <paramref name="worldSeed"/>.

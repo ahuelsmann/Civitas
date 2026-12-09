@@ -79,6 +79,23 @@ public sealed record HexCoordSaveEntry(int Q, int R);
 /// <summary>Serializable active weather cell captured in <see cref="CampaignSaveSnapshot"/>.</summary>
 public sealed record WeatherCellSaveEntry(int Q, int R, WeatherKind Kind, int RemainingTurns);
 
+/// <summary>Serializable terraformed terrain override captured in <see cref="CampaignSaveSnapshot"/>.</summary>
+public sealed record TerraformedTileSaveEntry(int Q, int R, TerrainKind Terrain);
+
+/// <summary>Serializable hex map dimensions captured in <see cref="CampaignSaveSnapshot"/>.</summary>
+public sealed record MapDimensionsSaveEntry(int Width, int Height, bool WrapsEastWest)
+{
+    /// <summary>Converts a <see cref="HexMapDimensions"/> instance to a serializable entry.</summary>
+    public static MapDimensionsSaveEntry FromDimensions(HexMapDimensions dimensions)
+    {
+        ArgumentNullException.ThrowIfNull(dimensions);
+        return new MapDimensionsSaveEntry(dimensions.Width, dimensions.Height, dimensions.WrapsEastWest);
+    }
+
+    /// <summary>Materializes a <see cref="HexMapDimensions"/> instance from this entry.</summary>
+    public HexMapDimensions ToDimensions() => new(Width, Height, WrapsEastWest);
+}
+
 /// <summary>
 /// Versioned, JSON-serializable snapshot of a multi-scale campaign state covering seed, turn, active scale,
 /// resource stockpile, settlements, specialized sites, units, progression unlocks, tile improvements, roads, and weather.
@@ -100,6 +117,39 @@ public sealed record CampaignSaveSnapshot(
 {
     /// <summary>Current save schema version written by <see cref="JsonCampaignSaveService"/>.</summary>
     public const int CurrentFormatVersion = 1;
+
+    /// <summary>Optional galactic coordinate of the active star system.</summary>
+    public HexCoordSaveEntry? ActiveStarSystemCoord { get; init; }
+
+    /// <summary>Optional star-system coordinate of the active planet or moon.</summary>
+    public HexCoordSaveEntry? ActivePlanetCoord { get; init; }
+
+    /// <summary>Whether the active planet was colonized in its star system.</summary>
+    public bool IsActivePlanetColonized { get; init; }
+
+    /// <summary>Whether the active planetary session has an operational spaceport.</summary>
+    public bool HasSpaceport { get; init; }
+
+    /// <summary>Whether the homeworld has an operational spaceport.</summary>
+    public bool HomeHasSpaceport { get; init; }
+
+    /// <summary>Optional active planet stockpile when viewing a non-homeworld body.</summary>
+    public StockpileSnapshot? ActivePlanetStockpile { get; init; }
+
+    /// <summary>Optional terraformed terrain overrides relative to deterministic generation.</summary>
+    public IReadOnlyList<TerraformedTileSaveEntry>? TerraformedTiles { get; init; }
+
+    /// <summary>Optional planetary map dimensions used for this campaign.</summary>
+    public MapDimensionsSaveEntry? PlanetDimensions { get; init; }
+
+    /// <summary>Optional star-system map dimensions used for this campaign.</summary>
+    public MapDimensionsSaveEntry? StarSystemDimensions { get; init; }
+
+    /// <summary>Optional galactic map dimensions used for this campaign.</summary>
+    public MapDimensionsSaveEntry? GalaxyDimensions { get; init; }
+
+    /// <summary>Optional rival nation count configured for the homeworld.</summary>
+    public int? RivalCount { get; init; }
 
     /// <summary>
     /// Captures a deterministic <see cref="CampaignSaveSnapshot"/> from a live <see cref="MultiScaleCampaignSession"/>.
@@ -169,6 +219,19 @@ public sealed record CampaignSaveSnapshot(
             improvements.Add(new TileImprovementSaveEntry(coord.Q, coord.R, kind));
         }
 
+        var terraformed = new List<TerraformedTileSaveEntry>();
+        ReadOnlySpan<TerrainKind> terrainSpan = session.TerrainTiles;
+        for (int index = 0; index < terrainSpan.Length; index++)
+        {
+            int col = index % dimensions.Width;
+            int row = index / dimensions.Width;
+            if (terrainSpan[index] != campaign.ActivePlanetMap.GetTerrain(col, row))
+            {
+                HexCoord coord = HexCoord.FromOffset(col, row);
+                terraformed.Add(new TerraformedTileSaveEntry(coord.Q, coord.R, terrainSpan[index]));
+            }
+        }
+
         var roads = new List<HexCoordSaveEntry>(session.RoadTiles.Count);
         foreach (HexCoord roadCoord in session.RoadTiles)
         {
@@ -194,6 +257,19 @@ public sealed record CampaignSaveSnapshot(
             [.. session.Progression.UnlockedNodeIds],
             improvements,
             roads,
-            weather);
+            weather)
+        {
+            ActiveStarSystemCoord = new HexCoordSaveEntry(campaign.ActiveStarSystemCoord.Q, campaign.ActiveStarSystemCoord.R),
+            ActivePlanetCoord = new HexCoordSaveEntry(campaign.ActivePlanetCoord.Q, campaign.ActivePlanetCoord.R),
+            IsActivePlanetColonized = campaign.ActiveStarSystemSession.ColonizedPlanets.ContainsKey(campaign.ActivePlanetCoord),
+            HasSpaceport = session.HasSpaceport,
+            HomeHasSpaceport = campaign.HomePlanetSession.HasSpaceport,
+            ActivePlanetStockpile = campaign.IsOnHomePlanet ? null : StockpileSnapshot.FromStockpile(session.Stockpile),
+            TerraformedTiles = terraformed,
+            PlanetDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.PlanetDimensions),
+            StarSystemDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.StarSystemDimensions),
+            GalaxyDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.GalaxyDimensions),
+            RivalCount = campaign.HomePlanetSession.RivalNations.Count,
+        };
     }
 }

@@ -346,6 +346,24 @@ public sealed class StarSystemTurnSession
         RefreshActiveVision();
     }
 
+    internal bool TryMarkPlanetColonized(HexCoord coord)
+    {
+        if (!TryGetOrCreatePlanetSurface(coord, out ColonizedBody? surface) || surface is null)
+        {
+            return false;
+        }
+
+        _colonizedPlanets[surface.Descriptor.SystemCoord] = surface;
+        RefreshActiveVision();
+        return true;
+    }
+
+    internal void RestoreTurnNumber(int turnNumber)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(turnNumber, 1);
+        TurnNumber = turnNumber;
+    }
+
     internal bool TryRemoveUnit(int unitId, out SpaceUnitState? removed) =>
         _roster.TryRemoveUnit(unitId, out removed);
 

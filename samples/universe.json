@@ -1,0 +1,124 @@
+{
+  "formatVersion": 1,
+  "seedValue": 2026120938,
+  "turnNumber": 3,
+  "activeScale": "planet",
+  "stockpile": {
+    "food": 84,
+    "materials": 65,
+    "energy": 30,
+    "credits": 118,
+    "spaceMetals": 0,
+    "fusionFuel": 0,
+    "exotics": 0
+  },
+  "settlements": [
+    {
+      "q": 24,
+      "r": 13,
+      "stage": "pioneerCamp"
+    }
+  ],
+  "specializedSites": [],
+  "units": [
+    {
+      "id": 2,
+      "kind": "settler",
+      "ownerCivId": "player-terran-pioneers",
+      "q": 24,
+      "r": 13,
+      "movementPoints": 24,
+      "maxMovementPoints": 24,
+      "actionPoints": 1,
+      "maxActionPoints": 1,
+      "health": 100,
+      "isFortified": false,
+      "isStealthed": false
+    },
+    {
+      "id": 3,
+      "kind": "roadBuilder",
+      "ownerCivId": "player-terran-pioneers",
+      "q": 24,
+      "r": 13,
+      "movementPoints": 4,
+      "maxMovementPoints": 4,
+      "actionPoints": 2,
+      "maxActionPoints": 2,
+      "health": 100,
+      "isFortified": false,
+      "isStealthed": false
+    }
+  ],
+  "unlockedProgressionNodeIds": [
+    "tech_agriculture"
+  ],
+  "improvements": [
+    {
+      "q": 3,
+      "r": 0,
+      "kind": "fishingBoats"
+    }
+  ],
+  "roadTiles": [
+    {
+      "q": 24,
+      "r": 13
+    }
+  ],
+  "activeWeather": [
+    {
+      "q": 7,
+      "r": 0,
+      "kind": "stormCloud",
+      "remainingTurns": 2
+    },
+    {
+      "q": 12,
+      "r": 13,
+      "kind": "tornado",
+      "remainingTurns": 3
+    },
+    {
+      "q": 26,
+      "r": 21,
+      "kind": "rainCloud",
+      "remainingTurns": 1
+    },
+    {
+      "q": 20,
+      "r": 22,
+      "kind": "rainCloud",
+      "remainingTurns": 3
+    }
+  ],
+  "activeStarSystemCoord": {
+    "q": 10,
+    "r": 12
+  },
+  "activePlanetCoord": {
+    "q": 9,
+    "r": 5
+  },
+  "isActivePlanetColonized": false,
+  "hasSpaceport": false,
+  "homeHasSpaceport": false,
+  "activePlanetStockpile": null,
+  "terraformedTiles": [],
+  "planetDimensions": {
+    "width": 40,
+    "height": 28,
+    "wrapsEastWest": true
+  },
+  "starSystemDimensions": {
+    "width": 24,
+    "height": 24,
+    "wrapsEastWest": false
+  },
+  "galaxyDimensions": {
+    "width": 32,
+    "height": 24,
+    "wrapsEastWest": false
+  },
+  "rivalCount": 2
+}

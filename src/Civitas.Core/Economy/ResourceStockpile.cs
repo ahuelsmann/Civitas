@@ -166,6 +166,20 @@ public sealed class ResourceStockpile
             exotics: _balances[(int)ResourceKind.Exotics]);
 
     /// <summary>
+    /// Replaces all stockpile balances with the non-negative values in <paramref name="balances"/>.
+    /// </summary>
+    public void SetBalances(ResourceYield balances)
+    {
+        _balances[(int)ResourceKind.Food] = balances.Food;
+        _balances[(int)ResourceKind.Materials] = balances.Materials;
+        _balances[(int)ResourceKind.Energy] = balances.Energy;
+        _balances[(int)ResourceKind.Credits] = balances.Credits;
+        _balances[(int)ResourceKind.SpaceMetals] = balances.SpaceMetals;
+        _balances[(int)ResourceKind.FusionFuel] = balances.FusionFuel;
+        _balances[(int)ResourceKind.Exotics] = balances.Exotics;
+    }
+
+    /// <summary>
     /// Creates an independent copy of this <see cref="ResourceStockpile"/>.
     /// </summary>
     public ResourceStockpile Clone() => new(ToYield());

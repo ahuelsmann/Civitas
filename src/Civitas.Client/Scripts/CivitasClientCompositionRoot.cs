@@ -13,16 +13,20 @@ internal sealed class CivitasClientCompositionRoot
     public CivitasClientCompositionRoot(
         ICampaignGeneratorService? campaignGenerator = null,
         ICampaignSaveService? campaignSaveService = null,
+        ICampaignRestoreService? campaignRestoreService = null,
         ICampaignLedgerPresenter? ledgerPresenter = null)
     {
         CampaignGenerator = campaignGenerator ?? new AsyncCampaignGeneratorService();
         CampaignSaveService = campaignSaveService ?? new JsonCampaignSaveService();
+        CampaignRestoreService = campaignRestoreService ?? new CampaignRestoreService();
         LedgerPresenter = ledgerPresenter ?? new CampaignLedgerPresenter();
     }
 
     public ICampaignGeneratorService CampaignGenerator { get; }
 
     public ICampaignSaveService CampaignSaveService { get; }
+
+    public ICampaignRestoreService CampaignRestoreService { get; }
 
     public ICampaignLedgerPresenter LedgerPresenter { get; }
 
@@ -34,6 +38,9 @@ internal sealed class CivitasClientCompositionRoot
 
     public static SpaceOperationsHud CreateSpaceOperationsHud() =>
         new() { Name = "SpaceOperationsHud" };
+
+    public static PauseGameMenuOverlay CreatePauseGameMenuOverlay() =>
+        new() { Name = "PauseGameMenuOverlay" };
 
     public static MultiScaleCameraRig CreateCameraRig() =>
         new() { Name = "MultiScaleCameraRig" };
