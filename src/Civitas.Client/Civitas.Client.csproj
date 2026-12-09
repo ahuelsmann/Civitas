@@ -23,4 +23,10 @@
     <ProjectReference Include="..\Civitas.Application\Civitas.Application.csproj" />
     <ProjectReference Include="..\Civitas.Core\Civitas.Core.csproj" />
   </ItemGroup>
+  <!-- Auto-resolve Godot 4 .NET executable for Visual Studio F5 (uses GODOT4 env var first, then WinGet Mono package). -->
+  <PropertyGroup>
+    <GodotExecutable Condition="'$(GODOT4)' != ''">$(GODOT4)</GodotExecutable>
+    <_WinGetGodotDir Condition="'$(GodotExecutable)' == '' and '$(LOCALAPPDATA)' != ''">$([System.IO.Directory]::GetDirectories('$(LOCALAPPDATA)\Microsoft\WinGet\Packages', 'GodotEngine.GodotEngine.Mono_*')[0])</_WinGetGodotDir>
+    <GodotExecutable Condition="'$(GodotExecutable)' == '' and '$(_WinGetGodotDir)' != ''">$([System.IO.Directory]::GetFiles('$(_WinGetGodotDir)', 'Godot_v*_mono_win64.exe', System.IO.SearchOption.AllDirectories)[0])</GodotExecutable>
+  </PropertyGroup>
 </Project>
