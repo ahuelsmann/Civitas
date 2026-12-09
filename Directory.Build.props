@@ -14,6 +14,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Do not fail local/offline builds when api.nuget.org audit feed hiccups (NU1901-NU1904 remain hard errors). -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900</WarningsNotAsErrors>
     <UseSharedCompilation>true</UseSharedCompilation>
     <ProduceReferenceAssembly>true</ProduceReferenceAssembly>
 
