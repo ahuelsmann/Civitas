@@ -42,7 +42,9 @@ internal sealed partial class WorldMapSceneBuilder
         HexCoord? selectedCoord,
         bool isSettlerSelected,
         int? selectedSpaceUnitId = null,
-        int? selectedPlanetUnitId = null)
+        int? selectedPlanetUnitId = null,
+        HexCoord? starSystemSelectedCoord = null,
+        HexCoord? galaxySelectedCoord = null)
     {
         if (_isFogEnabled == enabled)
         {
@@ -51,8 +53,8 @@ internal sealed partial class WorldMapSceneBuilder
 
         _isFogEnabled = enabled;
         RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedPlanetUnitId);
-        RefreshStarSystemDynamicVisuals(selectedCoord, selectedSpaceUnitId);
-        RefreshGalaxyDynamicVisuals(selectedCoord, selectedSpaceUnitId);
+        RefreshStarSystemDynamicVisuals(starSystemSelectedCoord ?? selectedCoord, selectedSpaceUnitId);
+        RefreshGalaxyDynamicVisuals(galaxySelectedCoord ?? selectedCoord, selectedSpaceUnitId);
     }
 
     public void SetSymbolic2DMode(
@@ -61,7 +63,9 @@ internal sealed partial class WorldMapSceneBuilder
         bool isSettlerSelected,
         int? selectedSpaceUnitId = null,
         HexCoord? citySelectedCoord = null,
-        int? selectedPlanetUnitId = null)
+        int? selectedPlanetUnitId = null,
+        HexCoord? starSystemSelectedCoord = null,
+        HexCoord? galaxySelectedCoord = null)
     {
         if (_isSymbolic2DMode == isSymbolic2D)
         {
@@ -71,8 +75,8 @@ internal sealed partial class WorldMapSceneBuilder
         _isSymbolic2DMode = isSymbolic2D;
         ApplyPresentationVisibility();
         RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedPlanetUnitId);
-        RefreshStarSystemDynamicVisuals(selectedCoord, selectedSpaceUnitId);
-        RefreshGalaxyDynamicVisuals(selectedCoord, selectedSpaceUnitId);
+        RefreshStarSystemDynamicVisuals(starSystemSelectedCoord ?? selectedCoord, selectedSpaceUnitId);
+        RefreshGalaxyDynamicVisuals(galaxySelectedCoord ?? selectedCoord, selectedSpaceUnitId);
         RefreshCityVisuals(citySelectedCoord);
     }
 

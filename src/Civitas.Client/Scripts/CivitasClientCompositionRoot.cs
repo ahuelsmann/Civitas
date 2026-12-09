@@ -14,12 +14,14 @@ internal sealed class CivitasClientCompositionRoot
         ICampaignGeneratorService? campaignGenerator = null,
         ICampaignSaveService? campaignSaveService = null,
         ICampaignRestoreService? campaignRestoreService = null,
-        ICampaignLedgerPresenter? ledgerPresenter = null)
+        ICampaignLedgerPresenter? ledgerPresenter = null,
+        ISelectionInspectorPresenter? selectionInspectorPresenter = null)
     {
         CampaignGenerator = campaignGenerator ?? new AsyncCampaignGeneratorService();
         CampaignSaveService = campaignSaveService ?? new JsonCampaignSaveService();
         CampaignRestoreService = campaignRestoreService ?? new CampaignRestoreService();
         LedgerPresenter = ledgerPresenter ?? new CampaignLedgerPresenter();
+        SelectionInspectorPresenter = selectionInspectorPresenter ?? new SelectionInspectorPresenter();
     }
 
     public ICampaignGeneratorService CampaignGenerator { get; }
@@ -30,11 +32,17 @@ internal sealed class CivitasClientCompositionRoot
 
     public ICampaignLedgerPresenter LedgerPresenter { get; }
 
+    public ISelectionInspectorPresenter SelectionInspectorPresenter { get; }
+
     public WorldMapSceneBuilder CreateWorldMapSceneBuilder(WorldSeed? initialSeed = null) =>
         new(initialSeed, LedgerPresenter, CampaignGenerator);
 
-    public static CommandLedgerHud CreateCommandLedgerHud() =>
-        new() { Name = "CommandLedgerHud" };
+    public CommandLedgerHud CreateCommandLedgerHud()
+    {
+        var hud = new CommandLedgerHud { Name = "CommandLedgerHud" };
+        hud.SetSelectionInspectorPresenter(SelectionInspectorPresenter);
+        return hud;
+    }
 
     public static SpaceOperationsHud CreateSpaceOperationsHud() =>
         new() { Name = "SpaceOperationsHud" };

@@ -12,11 +12,19 @@ public partial class Main
     {
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
         _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord, _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive, _selectedPlanetUnitId);
-        _sceneBuilder.RefreshStarSystemDynamicVisuals(_selectedCoord, _cameraRig.ActiveScale == MapScale.StarSystem ? _selectedSpaceUnitId : null);
-        _sceneBuilder.RefreshGalaxyDynamicVisuals(_selectedCoord, _cameraRig.ActiveScale == MapScale.Galaxy ? _selectedSpaceUnitId : null);
+        _sceneBuilder.RefreshStarSystemDynamicVisuals(_starSystemSelectedCoord, _cameraRig.ActiveScale == MapScale.StarSystem ? _selectedSpaceUnitId : null);
+        _sceneBuilder.RefreshGalaxyDynamicVisuals(_galaxySelectedCoord, _cameraRig.ActiveScale == MapScale.Galaxy ? _selectedSpaceUnitId : null);
         _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
         RefreshOpenLedger(_cameraRig.ActiveScale);
     }
+
+    private HexCoord? ResolveSelectedCoordForScale(MapScale scale) => scale switch
+    {
+        MapScale.City => _citySelectedCoord,
+        MapScale.StarSystem => _starSystemSelectedCoord,
+        MapScale.Galaxy => _galaxySelectedCoord,
+        _ => _selectedCoord,
+    };
 
     private PlanetaryUnitState? ResolveSelectedPlanetUnit()
     {
@@ -69,7 +77,9 @@ public partial class Main
             _selectedCoord,
             settlerSelectedAlive,
             _selectedSpaceUnitId,
-            _selectedPlanetUnitId);
+            _selectedPlanetUnitId,
+            _starSystemSelectedCoord,
+            _galaxySelectedCoord);
         RefreshOpenLedger(_cameraRig.ActiveScale);
     }
 
@@ -92,7 +102,7 @@ public partial class Main
         MapScale activeScale = _cameraRig.ActiveScale;
         _hud.OpenOrSwitchLedger(
             tab,
-            _sceneBuilder.BuildLedgerEntries(tab, activeScale, _isGridVisible, _selectedCoord),
+            _sceneBuilder.BuildLedgerEntries(tab, activeScale, _isGridVisible, ResolveSelectedCoordForScale(activeScale)),
             activeScale,
             _sceneBuilder.Session.Progression);
         _cameraRig.SetNavigationLocked(true);
@@ -112,7 +122,7 @@ public partial class Main
         }
 
         _hud.RefreshLedgerIfOpen(
-            _sceneBuilder.BuildLedgerEntries(_hud.ActiveLedgerTab, activeScale, _isGridVisible, _selectedCoord),
+            _sceneBuilder.BuildLedgerEntries(_hud.ActiveLedgerTab, activeScale, _isGridVisible, ResolveSelectedCoordForScale(activeScale)),
             activeScale,
             _sceneBuilder.Session.Progression);
     }
@@ -136,11 +146,13 @@ public partial class Main
 
         if (activeScale == MapScale.StarSystem)
         {
-            _sceneBuilder.RefreshStarSystemDynamicVisuals(_selectedCoord, _selectedSpaceUnitId);
+            _starSystemSelectedCoord ??= _sceneBuilder.StarSystemMap.EarthCoord;
+            _sceneBuilder.RefreshStarSystemDynamicVisuals(_starSystemSelectedCoord, _selectedSpaceUnitId);
         }
         else if (activeScale == MapScale.Galaxy)
         {
-            _sceneBuilder.RefreshGalaxyDynamicVisuals(_selectedCoord, _selectedSpaceUnitId);
+            _galaxySelectedCoord ??= _sceneBuilder.GalaxyMap.HomeSystemCoord;
+            _sceneBuilder.RefreshGalaxyDynamicVisuals(_galaxySelectedCoord, _selectedSpaceUnitId);
         }
 
         RefreshOpenLedger(activeScale);

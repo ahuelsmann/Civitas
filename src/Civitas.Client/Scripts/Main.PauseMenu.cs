@@ -389,6 +389,8 @@ public partial class Main
             }
         }
 
+        _starSystemSelectedCoord = _sceneBuilder.StarSystemMap.EarthCoord;
+        _galaxySelectedCoord = _sceneBuilder.GalaxyMap.HomeSystemCoord;
         RebuildWorldLayerNodes();
 
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
@@ -404,7 +406,9 @@ public partial class Main
             _isSettlerSelected,
             _selectedSpaceUnitId,
             _citySelectedCoord,
-            _selectedPlanetUnitId);
+            _selectedPlanetUnitId,
+            _starSystemSelectedCoord,
+            _galaxySelectedCoord);
         ApplySkinEnvironmentAndLighting(targetScale);
         RefreshOpenLedger(targetScale);
     }

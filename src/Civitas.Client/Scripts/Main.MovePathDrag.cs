@@ -162,7 +162,14 @@ public partial class Main
 
                 if (moved && ResolveSelectedSpaceUnit(activeScale) is { } updated)
                 {
-                    _selectedCoord = updated.Position;
+                    if (activeScale == MapScale.StarSystem)
+                    {
+                        _starSystemSelectedCoord = updated.Position;
+                    }
+                    else if (activeScale == MapScale.Galaxy)
+                    {
+                        _galaxySelectedCoord = updated.Position;
+                    }
                 }
             }
         }

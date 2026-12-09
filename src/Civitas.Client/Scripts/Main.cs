@@ -39,6 +39,8 @@ public partial class Main : Node3D
     private bool _isSymbolic2DMode;
     private VisualSkin3DId _activeVisualSkin = VisualSkin3DId.OrganicAtlas;
     private HexCoord? _selectedCoord;
+    private HexCoord? _starSystemSelectedCoord;
+    private HexCoord? _galaxySelectedCoord;
     private bool _isSettlerSelected;
     private int? _selectedPlanetUnitId;
     private int? _pendingAttackUnitId;
@@ -71,7 +73,7 @@ public partial class Main : Node3D
         BuildAndAttachWorldLayers();
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
 
-        _hud = CivitasClientCompositionRoot.CreateCommandLedgerHud();
+        _hud = _compositionRoot.CreateCommandLedgerHud();
         _hud.Initialize(new HudCallbacks(
             JumpToScale: scale => _cameraRig.JumpToScale(scale),
             Settle: TrySettleFromAction,
@@ -150,11 +152,11 @@ public partial class Main : Node3D
         }
 
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
-        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
+        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId, _starSystemSelectedCoord, _galaxySelectedCoord);
 
         if (Array.Exists(userArgs, static arg => string.Equals(arg, "--fog-off", StringComparison.OrdinalIgnoreCase)))
         {
-            _sceneBuilder.SetFogEnabled(false, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _selectedPlanetUnitId);
+            _sceneBuilder.SetFogEnabled(false, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _selectedPlanetUnitId, _starSystemSelectedCoord, _galaxySelectedCoord);
         }
 
         if (TryResolveCliScale(userArgs, out MapScale requestedScale) &&
@@ -193,7 +195,7 @@ public partial class Main : Node3D
         if (symbolic2D != _isSymbolic2DMode)
         {
             _isSymbolic2DMode = symbolic2D;
-            _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, settlerSelectedAlive, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
+            _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, settlerSelectedAlive, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId, _starSystemSelectedCoord, _galaxySelectedCoord);
             if (_isDraggingMovePath)
             {
                 UpdateMovePathDragPreview(GetViewport().GetMousePosition(), forceRecompute: true);
@@ -234,18 +236,11 @@ public partial class Main : Node3D
             }
         }
 
-        PlanetBodyKind activeBodyKind = _sceneBuilder.Campaign.Universe
-            .FindPlanetBySeed(_sceneBuilder.Campaign.ActivePlanetDescriptor.PlanetSeed)?.BodyKind
-            ?? PlanetBodyKind.Terrestrial;
-        string activeSystemName = _sceneBuilder.Campaign.Universe
-            .FindStarSystem(_sceneBuilder.Campaign.ActiveStarSystemCoord)?.Name
-            ?? "Sol";
         _hud.UpdateStatus(
             _activeSeed,
             activeScale,
             _cameraRig.ViewMode,
-            _sceneBuilder.Session,
-            _sceneBuilder.PlanetBorderGrid,
+            _sceneBuilder.Campaign,
             _cachedEconomy,
             _isGridVisible,
             activeScale == MapScale.Planet && _sceneBuilder.CanUpgradeAnyCamp(_selectedCoord),
@@ -259,10 +254,9 @@ public partial class Main : Node3D
             _cityStatusMessage,
             _sceneBuilder.IsFogEnabled,
             _sceneBuilder.DayNightWeather.Mode,
-            _sceneBuilder.PlanetMap,
-            activeBodyKind,
-            _sceneBuilder.Campaign.ActivePlanetDescriptor.Name,
-            activeSystemName);
+            _starSystemSelectedCoord,
+            _galaxySelectedCoord,
+            _selectedSpaceUnitId);
 
         _spaceHud.UpdateState(
             _sceneBuilder.Campaign,
@@ -283,6 +277,8 @@ public partial class Main : Node3D
         _selectedCoord = _sceneBuilder.Session.Settler.Position;
         _selectedPlanetUnitId = _sceneBuilder.Session.Units.Count > 0 ? _sceneBuilder.Session.Units[0].Id : null;
         _isSettlerSelected = _selectedPlanetUnitId.HasValue && _sceneBuilder.Session.Settler.IsAlive;
+        _starSystemSelectedCoord = _sceneBuilder.StarSystemMap.EarthCoord;
+        _galaxySelectedCoord = _sceneBuilder.GalaxyMap.HomeSystemCoord;
 
         RebuildWorldLayerNodes();
     }
@@ -291,8 +287,8 @@ public partial class Main : Node3D
     {
         _cityLayer = _sceneBuilder.BuildCityLayer(_citySelectedCoord);
         _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
-        _starSystemLayer = _sceneBuilder.BuildStarSystemLayer(_selectedCoord, _selectedSpaceUnitId);
-        _galaxyLayer = _sceneBuilder.BuildGalaxyLayer(_selectedCoord, _selectedSpaceUnitId);
+        _starSystemLayer = _sceneBuilder.BuildStarSystemLayer(_starSystemSelectedCoord, _selectedSpaceUnitId);
+        _galaxyLayer = _sceneBuilder.BuildGalaxyLayer(_galaxySelectedCoord, _selectedSpaceUnitId);
         _sceneBuilder.SetGridVisible(_isGridVisible);
 
         _starSystemLayer.Position = _sceneBuilder.GetLayerOffset(MapScale.StarSystem);

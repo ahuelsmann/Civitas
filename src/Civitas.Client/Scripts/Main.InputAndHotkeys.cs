@@ -454,23 +454,33 @@ public partial class Main
 
     private void HandleSpaceLeftClick(MapScale activeScale, Vector2 screenPosition)
     {
-        if (!_sceneBuilder.TryPickSpaceHex(activeScale, _cameraRig.Camera, screenPosition, out HexCoord clickedCoord))
+        if (!_sceneBuilder.TryPickSpaceHex(activeScale, _cameraRig.Camera, screenPosition, out HexCoord clickedCoord, preferBodySpheres: true))
         {
             return;
         }
 
         CancelMovePathDrag();
 
+        HexCoord targetCoord;
         if (_sceneBuilder.TryPickSpaceUnitAt(activeScale, clickedCoord, _selectedSpaceUnitId, out SpaceUnitState? pickedUnit) &&
             pickedUnit is not null)
         {
             _selectedSpaceUnitId = pickedUnit.Id;
-            _selectedCoord = pickedUnit.Position;
+            targetCoord = pickedUnit.Position;
         }
         else
         {
             _selectedSpaceUnitId = null;
-            _selectedCoord = clickedCoord;
+            targetCoord = clickedCoord;
+        }
+
+        if (activeScale == MapScale.StarSystem)
+        {
+            _starSystemSelectedCoord = targetCoord;
+        }
+        else if (activeScale == MapScale.Galaxy)
+        {
+            _galaxySelectedCoord = targetCoord;
         }
 
         RefreshHudAndWorld();

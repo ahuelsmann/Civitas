@@ -5,6 +5,7 @@ using Civitas.Core.Improvements;
 using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
+using Civitas.Core.Space;
 using Civitas.Core.Units;
 using Civitas.Core.Universe;
 using Civitas.Core.Weather;
@@ -49,8 +50,18 @@ public partial class CommandLedgerHud : CanvasLayer
     ];
 
     private const float CompactHudWidthThreshold = 1180.0f;
+    private const int MaxInspectorPropertyChips = 14;
+
+    private sealed record InspectorPropertyChip(
+        PanelContainer Panel,
+        Label KeyLabel,
+        Label ValueLabel)
+    {
+        public InspectorPropertyTone? RenderedTone { get; set; }
+    }
 
     private HudCallbacks? _callbacks;
+    private ISelectionInspectorPresenter? _inspectorPresenter;
 
     private Control _hudRoot = null!;
     private HFlowContainer _topBarFlow = null!;
@@ -90,13 +101,19 @@ public partial class CommandLedgerHud : CanvasLayer
 
     private PanelContainer _contextCardPanel = null!;
     private Label _contextTitleLabel = null!;
+    private Label _contextSubtitleLabel = null!;
     private Label _contextCoordLabel = null!;
     private Label _contextDetailLabel = null!;
+    private GridContainer _inspectorPropertiesGrid = null!;
+    private readonly List<InspectorPropertyChip> _propertyChips = [];
+    private HBoxContainer _unitStatsGroup = null!;
+    private PanelContainer _apPillPanel = null!;
     private HBoxContainer _mpPipsContainer = null!;
     private readonly List<Panel> _mpPipPanels = [];
     private Label _mpValueLabel = null!;
     private Label _apValueLabel = null!;
     private Label _unitHealthLabel = null!;
+    private Label _unitStatsLineLabel = null!;
     private Label _settlementSummaryLabel = null!;
     private Label _controlsHintLabel = null!;
     private Button _settleButton = null!;
@@ -164,8 +181,19 @@ public partial class CommandLedgerHud : CanvasLayer
         WeatherKind SelectedWeather,
         bool CanUpgradeCamp,
         HexCoord? SelectedCoord,
+        HexCoord? StarSystemSelectedCoord,
+        HexCoord? GalaxySelectedCoord,
         bool IsSettlerSelected,
         int? SelectedPlanetUnitId,
+        int? SelectedSpaceUnitId,
+        int SelectedSpaceUnitMp,
+        bool SelectedSpaceUnitAutoExplore,
+        int SpaceUnitCount,
+        HexCoord ActiveStarSystemCoord,
+        HexCoord ActivePlanetCoord,
+        int VisitedStarSystemsCount,
+        int ColonizedPlanetsCount,
+        bool HasSpaceport,
         int ActiveUnitCount,
         int SelectedUnitMp,
         int SelectedUnitAp,
@@ -201,9 +229,13 @@ public partial class CommandLedgerHud : CanvasLayer
     private int _renderedMaxAp = -1;
     private int _renderedCurrentAp = -1;
     private int _renderedHealth = -1;
-    private bool? _renderedSettlerAlive;
     private bool? _renderedCanSettle;
     private bool? _renderedCanUpgrade;
+    private bool _hasRenderedUnitStats;
+    private bool _renderedUnitHasStats;
+    private bool? _renderedUnitHasAp;
+    private bool? _renderedUnitHasHealth;
+    private string? _renderedUnitStatsLine;
     private UnitActionKind _activePrimaryUnitAction = UnitActionKind.FoundSettlement;
 
     public bool IsLedgerOpen => _ledgerOverlayRoot is not null && _ledgerOverlayRoot.Visible;
@@ -215,6 +247,13 @@ public partial class CommandLedgerHud : CanvasLayer
     public void ToggleSitePalette()
     {
         _isSitePaletteOpen = !_isSitePaletteOpen;
+        _hasRenderedSnapshot = false;
+    }
+
+    internal void SetSelectionInspectorPresenter(ISelectionInspectorPresenter presenter)
+    {
+        ArgumentNullException.ThrowIfNull(presenter);
+        _inspectorPresenter = presenter;
         _hasRenderedSnapshot = false;
     }
 
@@ -254,8 +293,7 @@ public partial class CommandLedgerHud : CanvasLayer
         WorldSeed activeSeed,
         MapScale scale,
         CameraViewMode viewMode,
-        PlanetTurnSession session,
-        BorderGrid borderGrid,
+        MultiScaleCampaignSession campaign,
         CampaignEconomySnapshot economy,
         bool isGridVisible,
         bool canUpgradeCamp,
@@ -269,23 +307,31 @@ public partial class CommandLedgerHud : CanvasLayer
         string? cityStatusMessage = null,
         bool isFogEnabled = true,
         TimeOfDayMode timeMode = TimeOfDayMode.AutoCycle,
-        PlanetMap? activePlanetMap = null,
-        PlanetBodyKind activeBodyKind = PlanetBodyKind.Terrestrial,
-        string? activePlanetName = null,
-        string? activeStarSystemName = null)
+        HexCoord? starSystemSelectedCoord = null,
+        HexCoord? galaxySelectedCoord = null,
+        int? selectedSpaceUnitId = null)
     {
+        ArgumentNullException.ThrowIfNull(campaign);
         if (_turnLabel is null)
         {
             return;
         }
 
+        PlanetTurnSession session = campaign.ActivePlanetSession;
+        PlanetMap activePlanetMap = campaign.ActivePlanetMap;
+        PlanetBodyKind activeBodyKind = campaign.Universe
+            .FindPlanetBySeed(campaign.ActivePlanetDescriptor.PlanetSeed)?.BodyKind
+            ?? session.BodyKind;
+        string activePlanetName = campaign.ActivePlanetDescriptor.Name;
+
         PlanetaryUnitState? selectedUnit = ResolveDisplayUnit(session, selectedPlanetUnitId, selectedCoord);
+        SpaceUnitState? selectedSpaceUnit = ResolveDisplaySpaceUnit(campaign, scale, selectedSpaceUnitId);
         HexCoord contextCoord = selectedCoord ?? selectedUnit?.Position ?? session.Settler.Position;
         (int ctxCol, int ctxRow) = contextCoord.ToOffset();
         TerrainKind contextTerrain = session.Dimensions.IsOffsetInBounds(ctxCol, ctxRow)
             ? session.GetTerrain(ctxCol, ctxRow)
             : TerrainKind.Ocean;
-        TerrainVariant contextVariant = activePlanetMap is not null && session.Dimensions.IsOffsetInBounds(ctxCol, ctxRow)
+        TerrainVariant contextVariant = session.Dimensions.IsOffsetInBounds(ctxCol, ctxRow)
             ? activePlanetMap.GetTerrainVariant(ctxCol, ctxRow)
             : TerrainVariant.Standard;
         TileImprovementKind contextImprovement = session.Dimensions.IsOffsetInBounds(ctxCol, ctxRow)
@@ -298,6 +344,9 @@ public partial class CommandLedgerHud : CanvasLayer
         WeatherKind selectedWeather = session.Weather.TryGetWeatherAt(weatherProbeCoord, out WeatherKind wKind)
             ? wKind
             : WeatherKind.Clear;
+        int spaceUnitCount = scale == MapScale.Galaxy
+            ? campaign.GalaxySession.Units.Count
+            : campaign.ActiveStarSystemSession.Units.Count;
         var current = new HudSnapshot(
             activeSeed,
             scale,
@@ -317,8 +366,19 @@ public partial class CommandLedgerHud : CanvasLayer
             selectedWeather,
             canUpgradeCamp,
             selectedCoord,
+            starSystemSelectedCoord,
+            galaxySelectedCoord,
             isSettlerSelected,
             selectedPlanetUnitId,
+            selectedSpaceUnitId,
+            selectedSpaceUnit?.MovementPoints ?? 0,
+            selectedSpaceUnit?.AutoExplore ?? false,
+            spaceUnitCount,
+            campaign.ActiveStarSystemCoord,
+            campaign.ActivePlanetCoord,
+            campaign.GalaxySession.VisitedStarSystems.Count,
+            campaign.ActiveStarSystemSession.ColonizedPlanets.Count,
+            session.HasSpaceport || campaign.ActiveStarSystemSession.HasSpaceport,
             session.Units.Count,
             selectedUnit?.MovementPoints ?? 0,
             selectedUnit?.ActionPoints ?? 0,
@@ -331,7 +391,7 @@ public partial class CommandLedgerHud : CanvasLayer
             contextVariant,
             activeBodyKind,
             string.IsNullOrWhiteSpace(activePlanetName) ? "Earth" : activePlanetName,
-            string.IsNullOrWhiteSpace(activeStarSystemName) ? "Sol" : activeStarSystemName,
+            campaign.Universe.FindStarSystem(campaign.ActiveStarSystemCoord)?.Name ?? "Sol",
             contextImprovement,
             unitStatusMessage,
             activeCityTool,
@@ -350,11 +410,65 @@ public partial class CommandLedgerHud : CanvasLayer
 
         bool hasAnyUrbanSettlement = session.Settlements.Count > 0 || HasAnyPlayerSpecializedCity(session);
         _isSpaceEra = isSpaceEra;
+        HexCoord? activeInspectCoord = scale switch
+        {
+            MapScale.City => citySelectedCoord,
+            MapScale.StarSystem => starSystemSelectedCoord,
+            MapScale.Galaxy => galaxySelectedCoord,
+            _ => selectedCoord,
+        };
+        string? statusNotice = scale == MapScale.City ? cityStatusMessage : unitStatusMessage;
+        ISelectionInspectorPresenter presenter = _inspectorPresenter ??= new SelectionInspectorPresenter();
+        SelectionInspectorSnapshot inspectorSnapshot = presenter.Inspect(
+            campaign,
+            scale,
+            activeInspectCoord,
+            isFogEnabled,
+            selectedPlanetUnitId,
+            isSettlerSelected,
+            selectedSpaceUnitId,
+            activeCityMap,
+            FormatCityBuildToolName(activeCityTool),
+            statusNotice);
+
         UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, hasAnyUrbanSettlement, isSpaceEra, current.ActivePlanetName);
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
-        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage, isFogEnabled, contextVariant, activeBodyKind, current.ActivePlanetName, current.ActiveStarSystemName);
+        UpdateContextCard(inspectorSnapshot, scale, session, canUpgradeCamp, selectedUnit);
         SyncCameraToggleButtons(isGridVisible, isFogEnabled, viewMode, timeMode);
+    }
+
+    private static string FormatCityBuildToolName(CityBuildTool tool) =>
+        tool switch
+        {
+            CityBuildTool.PowerPlant => "Power Plant",
+            CityBuildTool.Demolish => "Clear",
+            _ => tool.ToString(),
+        };
+
+    private static SpaceUnitState? ResolveDisplaySpaceUnit(
+        MultiScaleCampaignSession campaign,
+        MapScale scale,
+        int? selectedSpaceUnitId)
+    {
+        if (!selectedSpaceUnitId.HasValue)
+        {
+            return null;
+        }
+
+        IReadOnlyList<SpaceUnitState> units = scale == MapScale.Galaxy
+            ? campaign.GalaxySession.Units
+            : campaign.ActiveStarSystemSession.Units;
+
+        foreach (SpaceUnitState unit in units)
+        {
+            if (unit.Id == selectedSpaceUnitId.Value)
+            {
+                return unit;
+            }
+        }
+
+        return null;
     }
 
     private static PlanetaryUnitState? ResolveDisplayUnit(
@@ -462,6 +576,11 @@ public partial class CommandLedgerHud : CanvasLayer
                 ? -168.0f
                 : (width > 0.0f && width < 960.0f ? -120.0f : -14.0f);
             _contextCardPanel.OffsetBottom = bottomOffset;
+
+            if (_inspectorPropertiesGrid is not null)
+            {
+                _inspectorPropertiesGrid.Columns = width > 0.0f && width < 380.0f ? 1 : 2;
+            }
         }
 
         foreach (var (tab, _, shortName, _) in LedgerTabDefinitions)

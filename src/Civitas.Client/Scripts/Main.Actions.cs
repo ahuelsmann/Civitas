@@ -100,7 +100,7 @@ public partial class Main
         _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
         _cameraRig.JumpToScale(activeScale);
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
-        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
+        _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId, _starSystemSelectedCoord, _galaxySelectedCoord);
 
         RefreshOpenLedger(activeScale);
     }
@@ -385,7 +385,7 @@ public partial class Main
         if (_sceneBuilder.Campaign.LaunchSpaceProbe() is { } probe)
         {
             _selectedSpaceUnitId = probe.Id;
-            _selectedCoord = probe.Position;
+            _starSystemSelectedCoord = probe.Position;
             if (_cameraRig.ActiveScale == MapScale.Planet)
             {
                 _cameraRig.JumpToScale(MapScale.StarSystem);
@@ -400,7 +400,7 @@ public partial class Main
         if (_sceneBuilder.Campaign.LaunchColonyShip() is { } ship)
         {
             _selectedSpaceUnitId = ship.Id;
-            _selectedCoord = ship.Position;
+            _starSystemSelectedCoord = ship.Position;
             if (_cameraRig.ActiveScale == MapScale.Planet)
             {
                 _cameraRig.JumpToScale(MapScale.StarSystem);
@@ -459,7 +459,7 @@ public partial class Main
             galUnit is not null)
         {
             _selectedSpaceUnitId = galUnit.Id;
-            _selectedCoord = galUnit.Position;
+            _galaxySelectedCoord = galUnit.Position;
             _cameraRig.JumpToScale(MapScale.Galaxy);
             RefreshHudAndWorld();
         }
@@ -468,7 +468,7 @@ public partial class Main
                  sysUnit is not null)
         {
             _selectedSpaceUnitId = sysUnit.Id;
-            _selectedCoord = sysUnit.Position;
+            _starSystemSelectedCoord = sysUnit.Position;
             RebuildActivePlanetLayer();
             _cameraRig.JumpToScale(MapScale.StarSystem);
             RefreshHudAndWorld();
@@ -501,6 +501,8 @@ public partial class Main
         _selectedPlanetUnitId = null;
         _isSettlerSelected = false;
         _selectedCoord = _sceneBuilder.Session.Settler.Position;
+        _starSystemSelectedCoord = _sceneBuilder.StarSystemMap.EarthCoord;
+        _galaxySelectedCoord = _sceneBuilder.GalaxyMap.HomeSystemCoord;
         RebuildActivePlanetLayer();
         RefreshHudAndWorld();
     }
@@ -508,6 +510,26 @@ public partial class Main
     private void EndTurnFromAction()
     {
         _sceneBuilder.AdvanceTurn();
+
+        MapScale activeScale = _cameraRig.ActiveScale;
+        if (_selectedSpaceUnitId.HasValue && ResolveSelectedSpaceUnit(activeScale) is { } updatedSpaceUnit)
+        {
+            if (activeScale == MapScale.StarSystem)
+            {
+                _starSystemSelectedCoord = updatedSpaceUnit.Position;
+            }
+            else if (activeScale == MapScale.Galaxy)
+            {
+                _galaxySelectedCoord = updatedSpaceUnit.Position;
+            }
+        }
+
+        if (_selectedPlanetUnitId.HasValue && ResolveSelectedPlanetUnit() is null)
+        {
+            _selectedPlanetUnitId = null;
+            _isSettlerSelected = false;
+        }
+
         if (_isDraggingMovePath)
         {
             UpdateMovePathDragPreview(GetViewport().GetMousePosition(), forceRecompute: true);

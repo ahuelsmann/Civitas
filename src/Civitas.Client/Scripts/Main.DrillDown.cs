@@ -61,7 +61,8 @@ public partial class Main
 
                     CancelMovePathDrag();
                     _selectedSpaceUnitId = null;
-                    _selectedCoord = null;
+                    _galaxySelectedCoord = targetCoord;
+                    _starSystemSelectedCoord = _sceneBuilder.StarSystemMap.EarthCoord;
                     if (!ReferenceEquals(previousSession, _sceneBuilder.Session))
                     {
                         _sceneBuilder.ClearActiveCitySelection();

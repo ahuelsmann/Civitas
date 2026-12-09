@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
 using Civitas.Core.World;
@@ -52,13 +53,71 @@ internal sealed partial class WorldMapSceneBuilder
         return true;
     }
 
-    public bool TryPickSpaceHex(MapScale scale, Camera3D camera, Vector2 mousePosition, out HexCoord pickedCoord)
+    public bool TryPickSpaceHex(
+        MapScale scale,
+        Camera3D camera,
+        Vector2 mousePosition,
+        out HexCoord pickedCoord,
+        bool preferBodySpheres = false)
     {
         ArgumentNullException.ThrowIfNull(camera);
         pickedCoord = default;
         if (scale is not (MapScale.StarSystem or MapScale.Galaxy))
         {
             return false;
+        }
+
+        Vector3 layerOffset = GetLayerOffset(scale);
+        float layerScale = GetLayerScaleFactor(scale);
+
+        if (preferBodySpheres && !_isSymbolic2DMode)
+        {
+            if (scale == MapScale.StarSystem &&
+                TryPickSpaceBodySphere(
+                    camera,
+                    mousePosition,
+                    layerOffset,
+                    layerScale,
+                    StarSystemDimensions,
+                    StarSystemMap.Fog,
+                    colRow => StarSystemMap.GetObject(colRow.Col, colRow.Row) switch
+                    {
+                        SpaceObjectKind.Sun => 0.48f,
+                        SpaceObjectKind.Earth => 0.36f,
+                        SpaceObjectKind.Planet => 0.30f,
+                        SpaceObjectKind.Moon => 0.26f,
+                        SpaceObjectKind.JumpGate => 0.24f,
+                        _ => -1.0f,
+                    },
+                    pickRadiusLocal: 0.72f,
+                    out HexCoord starBodyHit,
+                    ignoreFog: !_isFogEnabled))
+            {
+                pickedCoord = starBodyHit;
+                return true;
+            }
+
+            if (scale == MapScale.Galaxy &&
+                TryPickSpaceBodySphere(
+                    camera,
+                    mousePosition,
+                    layerOffset,
+                    layerScale,
+                    GalaxyDimensions,
+                    GalaxyMap.Fog,
+                    colRow => GalaxyMap.GetObject(colRow.Col, colRow.Row) switch
+                    {
+                        SpaceObjectKind.StarSystem => 0.38f,
+                        SpaceObjectKind.JumpGate => 0.22f,
+                        _ => -1.0f,
+                    },
+                    pickRadiusLocal: 0.78f,
+                    out HexCoord galaxyBodyHit,
+                    ignoreFog: !_isFogEnabled))
+            {
+                pickedCoord = galaxyBodyHit;
+                return true;
+            }
         }
 
         Vector3 rayOrigin = camera.ProjectRayOrigin(mousePosition);
@@ -68,8 +127,6 @@ internal sealed partial class WorldMapSceneBuilder
             return false;
         }
 
-        Vector3 layerOffset = GetLayerOffset(scale);
-        float layerScale = GetLayerScaleFactor(scale);
         Vector3 localOrigin = (rayOrigin - layerOffset) / layerScale;
         float t = -localOrigin.Y / rayDir.Y;
         if (t < 0.0f)

@@ -208,7 +208,8 @@ internal sealed partial class WorldMapSceneBuilder
         FogGrid fog,
         Func<(int Col, int Row), float> bodyHeightResolver,
         float pickRadiusLocal,
-        out HexCoord pickedCoord)
+        out HexCoord pickedCoord,
+        bool ignoreFog = false)
     {
         pickedCoord = default;
         Vector3 rayOriginLocal = (camera.ProjectRayOrigin(screenPosition) - layerOffset) / layerScale;
@@ -227,7 +228,7 @@ internal sealed partial class WorldMapSceneBuilder
         {
             for (int col = 0; col < dimensions.Width; col++)
             {
-                if (fog.GetVisibility(col, row) == VisibilityState.Unexplored)
+                if (!ignoreFog && fog.GetVisibility(col, row) == VisibilityState.Unexplored)
                 {
                     continue;
                 }
