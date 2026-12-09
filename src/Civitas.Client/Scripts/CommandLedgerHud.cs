@@ -91,6 +91,10 @@ public partial class CommandLedgerHud : CanvasLayer
 
     private readonly Dictionary<MapScale, Button> _scaleButtons = [];
     private Button _menuButton = null!;
+    private Panel _zoomProgressTrack = null!;
+    private Panel _zoomProgressFill = null!;
+    private Panel _zoomProgressMarker = null!;
+    private readonly Panel[] _zoomSegmentHighlights = new Panel[ZoomProgressCalculator.ScaleCount];
 
     private PanelContainer _cityToolbarPanel = null!;
     private readonly Dictionary<CityBuildTool, Button> _cityToolButtons = [];
@@ -223,6 +227,8 @@ public partial class CommandLedgerHud : CanvasLayer
     private bool? _renderedFogEnabled;
     private CameraViewMode? _renderedViewMode;
     private TimeOfDayMode? _renderedTimeMode;
+    private float _renderedZoomProgress = -1.0f;
+    private MapScale? _renderedZoomProgressScale;
     private bool _isSpaceEra;
     private int _renderedMaxMp = -1;
     private int _renderedCurrentMp = -1;
@@ -547,12 +553,12 @@ public partial class CommandLedgerHud : CanvasLayer
 
         if (_cityToolbarPanel is not null)
         {
-            _cityToolbarPanel.OffsetTop = compact ? 126.0f : 70.0f;
+            _cityToolbarPanel.OffsetTop = compact ? 134.0f : 78.0f;
         }
 
         if (_planetSiteToolbarPanel is not null)
         {
-            _planetSiteToolbarPanel.OffsetTop = compact ? 126.0f : 70.0f;
+            _planetSiteToolbarPanel.OffsetTop = compact ? 134.0f : 78.0f;
         }
 
         if (_foodNameLabel is not null)

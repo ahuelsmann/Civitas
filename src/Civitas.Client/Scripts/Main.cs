@@ -32,8 +32,6 @@ public partial class Main : Node3D
     private Node3D _galaxyLayer = null!;
     private Node3D _cityLayer = null!;
 
-    private const float Strategic2DAltitudeThreshold = 34.0f;
-
     private WorldSeed _activeSeed = CreateRandomStartupSeed();
     private bool _isGridVisible;
     private bool _isSymbolic2DMode;
@@ -130,7 +128,8 @@ public partial class Main : Node3D
             CanDrillDownAt,
             TryExecuteDrillDownAt,
             _sceneBuilder.GetGalaxyFocusCenter,
-            _sceneBuilder.GetPanBounds);
+            _sceneBuilder.GetPanBounds,
+            _sceneBuilder.GetParentScaleFocusCenter);
 
         string[] userArgs = OS.GetCmdlineUserArgs();
         if (Array.Exists(userArgs, static arg => string.Equals(arg, "--planet=mars", StringComparison.OrdinalIgnoreCase)) &&
@@ -164,6 +163,8 @@ public partial class Main : Node3D
         {
             _cameraRig.JumpToScale(requestedScale);
         }
+
+        _hud.UpdateZoomProgress(_cameraRig.GlobalZoomProgress, _cameraRig.ActiveScale);
 
         if (TryResolveCliCapturePath(userArgs, out string? capturePath))
         {
@@ -263,6 +264,8 @@ public partial class Main : Node3D
             activeScale,
             _selectedSpaceUnitId,
             _hud.IsLedgerOpen || _pauseMenu.IsOpen);
+
+        _hud.UpdateZoomProgress(_cameraRig.GlobalZoomProgress, activeScale);
 
         if (_capturePreviewPath is not null && --_capturePreviewFrameCountdown <= 0)
         {

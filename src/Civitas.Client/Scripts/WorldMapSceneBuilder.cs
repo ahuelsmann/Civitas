@@ -287,6 +287,20 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         return offset + (HexGridLayout.GetHexCenter(HomeSystemCoord, SpaceHexRadius) * GalaxyScaleFactor);
     }
 
+    public Vector3 GetParentScaleFocusCenter(MapScale fromScale) => fromScale switch
+    {
+        MapScale.City => _activeCityPlanetCoord.HasValue
+            ? GetTileTopPosition3D(_activeCityPlanetCoord.Value)
+            : GetPlanetFocusCenter(),
+        MapScale.Planet => Campaign.ActivePlanetDescriptor.SystemCoord == Campaign.ActiveStarSystemCoord
+            ? GetLayerOffset(MapScale.StarSystem) +
+                (HexGridLayout.GetHexCenter(Campaign.ActivePlanetCoord, SpaceHexRadius) * StarSystemScaleFactor)
+            : GetStarSystemFocusCenter(),
+        MapScale.StarSystem => GetLayerOffset(MapScale.Galaxy) +
+            (HexGridLayout.GetHexCenter(Campaign.ActiveStarSystemCoord, SpaceHexRadius) * GalaxyScaleFactor),
+        _ => GetWorldCenter(),
+    };
+
     public CameraPanBounds GetPanBounds(MapScale scale)
     {
         (HexMapDimensions dims, float hexRadius, Vector3 offset, float scaleFactor) = scale switch

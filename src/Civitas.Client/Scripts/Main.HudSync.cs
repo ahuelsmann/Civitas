@@ -59,8 +59,7 @@ public partial class Main
     }
 
     private bool ShouldUseSymbolic2DMode() =>
-        _cameraRig.ViewMode == CameraViewMode.TopDown2D ||
-        (_cameraRig.ActiveScale == MapScale.Planet && _cameraRig.OrthoSize >= Strategic2DAltitudeThreshold);
+        _cameraRig.ViewMode == CameraViewMode.TopDown2D;
 
     private void ToggleGridVisibility()
     {
