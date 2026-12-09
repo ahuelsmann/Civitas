@@ -58,6 +58,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private readonly Symbolic2DBadgeLibrary _badges2D = new();
     private readonly CityMapSceneRenderer _cityRenderer = new();
     private readonly DayNightWeatherController _dayNightWeather = new();
+    private readonly SpaceVisualsAnimator _spaceAnimator = new();
     private HexCoord? _activeCityPlanetCoord;
 
     private bool _isGridVisible;
@@ -91,6 +92,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private Node3D? _starSystemCelestialBodies;
     private Node3D? _starSystem3DModels;
     private Node3D? _starSystem2DBadges;
+    private MeshInstance3D? _starSystemOrbitRingsMesh;
     private MeshInstance3D? _starSystemMarkersMesh;
     private MeshInstance3D? _starSystemNebulaMesh;
     private MeshInstance3D? _starSystemExploredMistMesh;
@@ -99,10 +101,13 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private MeshInstance3D? _starSystemPathPreviewMesh;
     private ArrayMesh? _starSystemPathMesh;
 
+    private MeshInstance3D? _galaxySpiralBackdropMesh;
     private MeshInstance3D? _galaxyGridLines;
     private Node3D? _galaxyCelestialBodies;
     private Node3D? _galaxy3DModels;
     private Node3D? _galaxy2DBadges;
+    private MeshInstance3D? _galaxyStarHalosMesh;
+    private MeshInstance3D? _galaxyHyperlanesMesh;
     private MeshInstance3D? _galaxyMarkersMesh;
     private MeshInstance3D? _galaxyNebulaMesh;
     private MeshInstance3D? _galaxyExploredMistMesh;
@@ -138,6 +143,11 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         Godot.Environment? worldEnvironment)
     {
         _dayNightWeather.Update(deltaSeconds, activeScale, _visualSkin, sunLight, fillLight, worldEnvironment, _cityRenderer);
+    }
+
+    public void UpdateSpaceVisuals(double deltaSeconds, double elapsedSeconds, MapScale activeScale)
+    {
+        _spaceAnimator.Update(deltaSeconds, elapsedSeconds, activeScale);
     }
 
     public void SetVisualSkin(VisualSkin3DId skinId)
@@ -1554,6 +1564,9 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         _starSystem2DBadges = new Node3D { Name = "StarSystem2DBadges" };
         layer.AddChild(_starSystem2DBadges);
 
+        _starSystemOrbitRingsMesh = CreateMeshNode("StarSystemOrbitRings", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
+        layer.AddChild(_starSystemOrbitRingsMesh);
+
         _starSystemMarkersMesh = CreateMeshNode("StarSystemMarkers", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
         layer.AddChild(_starSystemMarkersMesh);
 
@@ -1593,6 +1606,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         if (_starSystemCelestialBodies is null ||
             _starSystem3DModels is null ||
             _starSystem2DBadges is null ||
+            _starSystemOrbitRingsMesh is null ||
             _starSystemMarkersMesh is null ||
             _starSystemNebulaMesh is null ||
             _starSystemExploredMistMesh is null ||
@@ -1601,6 +1615,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             return;
         }
 
+        _spaceAnimator.ClearStarSystem();
         ClearNodeChildren(_starSystemCelestialBodies);
         ClearNodeChildren(_starSystem3DModels);
         ClearNodeChildren(_starSystem2DBadges);
@@ -1611,11 +1626,20 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         using var exploredMistSurface = new SurfaceTool();
         exploredMistSurface.Begin(Mesh.PrimitiveType.Triangles);
 
+        using var orbitRingSurface = new SurfaceTool();
+        orbitRingSurface.Begin(Mesh.PrimitiveType.Triangles);
+
         using var ringSurface = new SurfaceTool();
         ringSurface.Begin(Mesh.PrimitiveType.Triangles);
 
         using var selectionSurface = new SurfaceTool();
         selectionSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        Vector3? revealedSunPos = null;
+        Vector3? revealedEarthPos = null;
+        Vector3? revealedMoonPos = null;
+        var discoveredPlanetOrbits = new List<(Vector3 Pos, int Variant)>();
+        int outerPlanetIndex = 0;
 
         StarSystemMap sysMap = StarSystemMap;
         for (int row = 0; row < StarSystemDimensions.Height; row++)
@@ -1641,26 +1665,32 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     case SpaceObjectKind.Sun:
                         {
                             Vector3 sunPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.48f);
+                            revealedSunPos = sunPos;
                             if (_visualSkin.UseDetailedCelestialBodies)
                             {
-                                _starSystemCelestialBodies.AddChild(HexMeshBuilder.CreateDetailedSunNode(sunPos, 0.72f, unchecked((int)ActiveSeed.Value)));
+                                Node3D sunNode = HexMeshBuilder.CreateDetailedSunNode(sunPos, 0.72f, unchecked((int)ActiveSeed.Value));
+                                _starSystemCelestialBodies.AddChild(sunNode);
+                                _spaceAnimator.RegisterSun(sunNode, MapScale.StarSystem);
                             }
                             else
                             {
                                 _starSystemCelestialBodies.AddChild(CreateCelestialBody("Sun", sunPos, 0.68f, new Color(1.0f, 0.82f, 0.26f), emissiveStrength: 2.20f));
+                                HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(sunPos.X, 0.05f, sunPos.Z), 0.78f, 0.90f, 0.05f, 24, new Color(1.0f, 0.78f, 0.25f));
                             }
 
-                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(sunPos.X, 0.05f, sunPos.Z), 0.78f, 0.94f, 0.05f, 24, new Color(1.0f, 0.78f, 0.25f));
                             break;
                         }
                     case SpaceObjectKind.Earth:
                         {
                             Vector3 earthPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.36f);
+                            revealedEarthPos = earthPos;
                             bool isHomeSystem = ReferenceEquals(StarSystemSession, Campaign.HomeStarSystemSession);
                             string bodyName = isHomeSystem ? "Earth" : "InnerWorld";
                             if (_visualSkin.UseDetailedCelestialBodies)
                             {
-                                _starSystemCelestialBodies.AddChild(HexMeshBuilder.CreateDetailedEarthNode(bodyName, earthPos, 0.48f, unchecked((int)ActiveSeed.Value) ^ (col * 31 + row)));
+                                Node3D earthNode = HexMeshBuilder.CreateDetailedEarthNode(bodyName, earthPos, 0.48f, unchecked((int)ActiveSeed.Value) ^ (col * 31 + row));
+                                _starSystemCelestialBodies.AddChild(earthNode);
+                                _spaceAnimator.RegisterEarth(earthNode);
                             }
                             else
                             {
@@ -1681,9 +1711,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     case SpaceObjectKind.Moon:
                         {
                             Vector3 moonPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.26f);
+                            revealedMoonPos = moonPos;
                             if (_visualSkin.UseDetailedCelestialBodies)
                             {
-                                _starSystemCelestialBodies.AddChild(HexMeshBuilder.CreateDetailedMoonNode("Moon", moonPos, 0.26f, unchecked((int)ActiveSeed.Value)));
+                                Node3D moonNode = HexMeshBuilder.CreateDetailedMoonNode("Moon", moonPos, 0.26f, unchecked((int)ActiveSeed.Value));
+                                _starSystemCelestialBodies.AddChild(moonNode);
+                                _spaceAnimator.RegisterMoon(moonNode);
                             }
                             else
                             {
@@ -1704,10 +1737,14 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     case SpaceObjectKind.Planet:
                         {
                             Vector3 planetPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.30f);
+                            int variant = outerPlanetIndex++;
+                            discoveredPlanetOrbits.Add((planetPos, variant));
                             string outerName = string.Create(CultureInfo.InvariantCulture, $"OuterPlanet_{col}_{row}");
                             if (_visualSkin.UseDetailedCelestialBodies)
                             {
-                                _starSystemCelestialBodies.AddChild(HexMeshBuilder.CreateDetailedOuterPlanetNode(outerName, planetPos, 0.34f, Math.Abs(col + (row * 3))));
+                                Node3D outerNode = HexMeshBuilder.CreateDetailedOuterPlanetNode(outerName, planetPos, 0.34f, variant);
+                                _starSystemCelestialBodies.AddChild(outerNode);
+                                _spaceAnimator.RegisterOuterPlanet(outerNode, variant);
                             }
                             else
                             {
@@ -1728,12 +1765,15 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     case SpaceObjectKind.AsteroidBelt:
                         {
                             Vector3 beltPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.14f);
+                            int beltSeed = (col * 97) ^ (row * 31) ^ unchecked((int)sysMap.Seed.Value);
                             if (_visualSkin.UseDetailedCelestialBodies)
                             {
-                                _starSystemCelestialBodies.AddChild(HexMeshBuilder.CreateAsteroidOutpostNode(
+                                Node3D outpostNode = HexMeshBuilder.CreateAsteroidOutpostNode(
                                     string.Create(CultureInfo.InvariantCulture, $"AsteroidOutpost_{col}_{row}"),
                                     beltPos,
-                                    (col * 97) ^ (row * 31) ^ unchecked((int)sysMap.Seed.Value)));
+                                    beltSeed);
+                                _starSystemCelestialBodies.AddChild(outpostNode);
+                                _spaceAnimator.RegisterAsteroidOutpost(outpostNode, beltSeed);
                             }
 
                             HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(beltPos.X, 0.05f, beltPos.Z), 0.38f, 0.48f, 0.05f, 12, new Color(0.66f, 0.72f, 0.82f, 0.75f));
@@ -1742,8 +1782,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     case SpaceObjectKind.Nebula:
                         {
                             Vector3 nebPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.06f);
-                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.36f, 0.50f, 0.05f, 20, new Color(0.48f, 0.30f, 0.82f, 0.38f));
-                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.16f, 0.32f, 0.05f, 18, new Color(0.32f, 0.18f, 0.62f, 0.24f));
+                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.36f, 0.50f, 0.05f, 20, new Color(0.48f, 0.30f, 0.82f, 0.20f));
+                            HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.16f, 0.32f, 0.05f, 18, new Color(0.32f, 0.18f, 0.62f, 0.12f));
                             break;
                         }
                     case SpaceObjectKind.JumpGate:
@@ -1751,10 +1791,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                             Vector3 gatePos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.18f);
                             if (_visualSkin.UseDetailedCelestialBodies)
                             {
-                                _starSystem3DModels.AddChild(HexMeshBuilder.CreateSpaceJumpGateNode(
+                                Node3D gateNode = HexMeshBuilder.CreateSpaceJumpGateNode(
                                     string.Create(CultureInfo.InvariantCulture, $"StarJumpGate_{col}_{row}"),
                                     gatePos + new Vector3(0.0f, 0.16f, 0.0f),
-                                    0.46f));
+                                    0.46f);
+                                _starSystem3DModels.AddChild(gateNode);
+                                _spaceAnimator.RegisterJumpGate(gateNode, MapScale.StarSystem);
                             }
                             else
                             {
@@ -1787,6 +1829,71 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
                             break;
                         }
+                }
+            }
+        }
+
+        // Ultra-fine, subtle concentric orrery orbit rings centered on the Sun at y = 0.028 (below Nebula fog)
+        if (revealedSunPos is { } sunCenter)
+        {
+            var sunFlat = new Vector3(sunCenter.X, 0.028f, sunCenter.Z);
+            if (revealedEarthPos is { } earthCenter)
+            {
+                float earthRadius = MathF.Sqrt(
+                    MathF.Pow(earthCenter.X - sunCenter.X, 2.0f) +
+                    MathF.Pow(earthCenter.Z - sunCenter.Z, 2.0f));
+                if (earthRadius > 1.2f)
+                {
+                    HexMeshBuilder.AddFlatRing(
+                        orbitRingSurface,
+                        sunFlat,
+                        earthRadius - 0.020f,
+                        earthRadius + 0.020f,
+                        0.028f,
+                        96,
+                        new Color(0.54f, 0.84f, 1.00f, 0.17f));
+                }
+
+                if (revealedMoonPos is { } moonCenter)
+                {
+                    float moonOrbitR = MathF.Sqrt(
+                        MathF.Pow(moonCenter.X - earthCenter.X, 2.0f) +
+                        MathF.Pow(moonCenter.Z - earthCenter.Z, 2.0f));
+                    if (moonOrbitR > 0.7f)
+                    {
+                        HexMeshBuilder.AddFlatRing(
+                            orbitRingSurface,
+                            new Vector3(earthCenter.X, 0.028f, earthCenter.Z),
+                            moonOrbitR - 0.014f,
+                            moonOrbitR + 0.014f,
+                            0.028f,
+                            48,
+                            new Color(0.76f, 0.86f, 0.98f, 0.13f));
+                    }
+                }
+            }
+
+            foreach ((Vector3 planetCenter, int variant) in discoveredPlanetOrbits)
+            {
+                float pRadius = MathF.Sqrt(
+                    MathF.Pow(planetCenter.X - sunCenter.X, 2.0f) +
+                    MathF.Pow(planetCenter.Z - sunCenter.Z, 2.0f));
+                if (pRadius > 1.2f)
+                {
+                    Color orbitTint = (variant % 3) switch
+                    {
+                        0 => new Color(0.95f, 0.80f, 0.48f, 0.15f),
+                        1 => new Color(0.92f, 0.62f, 0.48f, 0.14f),
+                        _ => new Color(0.58f, 0.86f, 0.98f, 0.15f),
+                    };
+                    HexMeshBuilder.AddFlatRing(
+                        orbitRingSurface,
+                        sunFlat,
+                        pRadius - 0.018f,
+                        pRadius + 0.018f,
+                        0.028f,
+                        112,
+                        orbitTint);
                 }
             }
         }
@@ -1824,6 +1931,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             _starSystemExploredMistMesh.Visible = false;
         }
 
+        _starSystemOrbitRingsMesh.Mesh = orbitRingSurface.Commit();
         _starSystemMarkersMesh.Mesh = ringSurface.Commit();
         _starSystemSelectionMesh.ClearSurfaces();
         selectionSurface.Commit(_starSystemSelectionMesh);
@@ -1841,6 +1949,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
         Vector3 minCorner = HexGridLayout.GetHexCenter(-SpaceNebulaApronMargin, -SpaceNebulaApronMargin, SpaceHexRadius);
         Vector3 maxCorner = HexGridLayout.GetHexCenter(GalaxyDimensions.Width + SpaceNebulaApronMargin, GalaxyDimensions.Height + SpaceNebulaApronMargin, SpaceHexRadius);
+        Vector3 homeCenter = HexGridLayout.GetHexCenter(GalaxyMap.HomeSystemCoord, SpaceHexRadius);
         HexMeshBuilder.AddStarfield(starfieldSurface, minCorner, maxCorner, y: -0.22f, starCount: _visualSkin.GalaxyStarCount, seed: unchecked((int)(ActiveSeed.Value >> 16)) ^ 0x47414C58, galacticDustBand: _visualSkin.UseDetailedCelestialBodies);
 
         for (int row = 0; row < GalaxyDimensions.Height; row++)
@@ -1851,6 +1960,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 HexMeshBuilder.AddHexOutline(lineSurface, center, SpaceHexRadius * 0.995f, 0.02f, new Color(0.36f, 0.28f, 0.60f, 0.34f));
             }
         }
+
+        _galaxySpiralBackdropMesh = CreateMeshNode(
+            "GalaxySpiralBackdrop",
+            HexMeshBuilder.CreateCenteredUvQuadMesh(minCorner, maxCorner, y: -0.24f, homeCenter, uvRadius: 34.0f),
+            SpaceNebulaShaderFactory.CreateSpiralGalaxyBackdropMaterial());
+        layer.AddChild(_galaxySpiralBackdropMesh);
 
         layer.AddChild(CreateMeshNode("GalaxyStarfield", starfieldSurface.Commit(), SpaceNebulaShaderFactory.CreateStarfieldMaterial()));
 
@@ -1868,6 +1983,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
         _galaxy2DBadges = new Node3D { Name = "Galaxy2DBadges" };
         layer.AddChild(_galaxy2DBadges);
+
+        _galaxyStarHalosMesh = CreateMeshNode("GalaxyStarHalos", new ArrayMesh(), SpaceNebulaShaderFactory.CreateStarGlowHaloMaterial());
+        layer.AddChild(_galaxyStarHalosMesh);
+
+        _galaxyHyperlanesMesh = CreateMeshNode("GalaxyHyperlanes", new ArrayMesh(), SpaceNebulaShaderFactory.CreateHyperlaneMaterial());
+        layer.AddChild(_galaxyHyperlanesMesh);
 
         _galaxyMarkersMesh = CreateMeshNode("GalaxyMarkers", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
         layer.AddChild(_galaxyMarkersMesh);
@@ -1908,6 +2029,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         if (_galaxyCelestialBodies is null ||
             _galaxy3DModels is null ||
             _galaxy2DBadges is null ||
+            _galaxyStarHalosMesh is null ||
+            _galaxyHyperlanesMesh is null ||
             _galaxyMarkersMesh is null ||
             _galaxyNebulaMesh is null ||
             _galaxyExploredMistMesh is null ||
@@ -1916,6 +2039,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             return;
         }
 
+        _spaceAnimator.ClearGalaxy();
         ClearNodeChildren(_galaxyCelestialBodies);
         ClearNodeChildren(_galaxy3DModels);
         ClearNodeChildren(_galaxy2DBadges);
@@ -1925,6 +2049,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
         using var exploredMistSurface = new SurfaceTool();
         exploredMistSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        using var starHaloSurface = new SurfaceTool();
+        starHaloSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        using var hyperlaneSurface = new SurfaceTool();
+        hyperlaneSurface.Begin(Mesh.PrimitiveType.Triangles);
 
         using var markerSurface = new SurfaceTool();
         markerSurface.Begin(Mesh.PrimitiveType.Triangles);
@@ -1959,30 +2089,65 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                     bool isVisited = GalaxySession.VisitedStarSystems.ContainsKey(coord);
                     Vector3 sysPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.38f);
                     revealedGalacticNodes.Add(new Vector3(sysPos.X, 0.08f, sysPos.Z));
+                    int sysSeed = unchecked((int)ActiveSeed.Value) ^ (col * 131 + row * 977);
+                    float twinklePhase = (Math.Abs(col * 37 + row * 73) % 100) / 100.0f;
 
                     if (_visualSkin.UseDetailedCelestialBodies)
                     {
                         if (isHome)
                         {
-                            _galaxyCelestialBodies.AddChild(HexMeshBuilder.CreateDetailedSunNode(sysPos, 0.44f, unchecked((int)ActiveSeed.Value)));
+                            Node3D homeSun = HexMeshBuilder.CreateDetailedSunNode(sysPos, 0.38f, unchecked((int)ActiveSeed.Value));
+                            _galaxyCelestialBodies.AddChild(homeSun);
+                            _spaceAnimator.RegisterSun(homeSun, MapScale.Galaxy, twinklePhase);
+
+                            // Orbiting mini-planets around Sol so Home System feels immediately alive
+                            Node3D homeOrbiter = HexMeshBuilder.CreateGalaxyStarSystemNode(
+                                "SolMiniOrbits",
+                                sysPos,
+                                Color.FromHtml("#FDE047"),
+                                starEmissive: 0.0f,
+                                radius: 0.01f,
+                                seed: sysSeed);
+                            if (homeOrbiter.GetNodeOrNull<Node3D>("StarCore") is { } dummyCore)
+                            {
+                                dummyCore.Visible = false;
+                            }
+
+                            _galaxyCelestialBodies.AddChild(homeOrbiter);
+                            RegisterGalaxyNodeOrbits(homeOrbiter);
+
+                            HexMeshBuilder.AddStarGlowQuad(
+                                starHaloSurface,
+                                new Vector3(sysPos.X, 0.055f, sysPos.Z),
+                                0.92f,
+                                new Color(1.0f, 0.84f, 0.34f, twinklePhase));
                         }
                         else
                         {
-                            (Color starAlbedo, float starEmissive) = ((Math.Abs(col * 17 + row * 31)) % 4) switch
+                            (Color starAlbedo, float starEmissive) = ((Math.Abs(col * 17 + row * 31)) % 5) switch
                             {
-                                0 => (new Color(0.55f, 0.82f, 1.00f), 1.85f), // O/B blue-white giant
-                                1 => (new Color(1.00f, 0.86f, 0.38f), 1.65f), // G golden star
-                                2 => (new Color(1.00f, 0.62f, 0.24f), 1.55f), // K amber star
-                                _ => (new Color(0.98f, 0.42f, 0.42f), 1.45f), // M crimson dwarf
+                                0 => (new Color(0.55f, 0.82f, 1.00f), 0.78f), // O-Bluewhite
+                                1 => (new Color(1.00f, 0.84f, 0.24f), 0.75f), // G-Gold
+                                2 => (new Color(1.00f, 0.50f, 0.14f), 0.78f), // K-Amber
+                                3 => (new Color(0.96f, 0.24f, 0.28f), 0.82f), // M-Crimson
+                                _ => (new Color(0.12f, 0.92f, 1.00f), 0.95f), // Cyan-Pulsar
                             };
-                            Node3D starBody = CreateCelestialBody(
+                            Node3D starNode = HexMeshBuilder.CreateGalaxyStarSystemNode(
                                 string.Create(CultureInfo.InvariantCulture, $"StarSystem_{col}_{row}"),
                                 sysPos,
-                                0.30f,
                                 starAlbedo,
-                                starEmissive);
-                            _galaxyCelestialBodies.AddChild(starBody);
-                            HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(sysPos.X, 0.06f, sysPos.Z), 0.36f, 0.50f, 0.06f, 18, starAlbedo with { A = 0.42f });
+                                starEmissive,
+                                radius: 0.28f,
+                                seed: sysSeed);
+                            _galaxyCelestialBodies.AddChild(starNode);
+                            RegisterGalaxyNodeOrbits(starNode);
+
+                            HexMeshBuilder.AddStarGlowQuad(
+                                starHaloSurface,
+                                new Vector3(sysPos.X, 0.055f, sysPos.Z),
+                                0.78f,
+                                starAlbedo with { A = twinklePhase });
+                            HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(sysPos.X, 0.052f, sysPos.Z), 0.36f, 0.45f, 0.052f, 20, starAlbedo with { A = 0.28f });
                         }
                     }
                     else
@@ -1997,12 +2162,21 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
                     if (isHome || isVisited)
                     {
-                        HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(sysPos.X, 0.05f, sysPos.Z), 0.56f, 0.68f, 0.05f, 24, new Color(0.20f, 0.90f, 1.00f));
+                        HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(sysPos.X, 0.05f, sysPos.Z), 0.56f, 0.66f, 0.05f, 28, new Color(0.20f, 0.90f, 1.00f));
                     }
 
                     if (isHome)
                     {
-                        HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(sysPos.X, 0.04f, sysPos.Z), 0.82f, 0.90f, 0.04f, 24, new Color(0.98f, 0.74f, 0.24f));
+                        // Golden-cyan compass reticle ring so Sol is unmistakably spotted at a glance
+                        Color reticleGold = new(0.98f, 0.78f, 0.26f, 0.94f);
+                        HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(sysPos.X, 0.048f, sysPos.Z), 0.80f, 0.88f, 0.048f, 32, reticleGold);
+                        for (int dirIdx = 0; dirIdx < 4; dirIdx++)
+                        {
+                            float a = dirIdx * (MathF.PI * 0.5f);
+                            var pIn = new Vector3(sysPos.X + (MathF.Cos(a) * 0.72f), 0.052f, sysPos.Z + (MathF.Sin(a) * 0.72f));
+                            var pOut = new Vector3(sysPos.X + (MathF.Cos(a) * 1.04f), 0.052f, sysPos.Z + (MathF.Sin(a) * 1.04f));
+                            HexMeshBuilder.AddRibbonSegment(markerSurface, pIn, pOut, 0.028f, 0.0f, reticleGold, reticleGold);
+                        }
                     }
                 }
                 else if (obj == SpaceObjectKind.JumpGate)
@@ -2012,10 +2186,12 @@ internal sealed class WorldMapSceneBuilder : IDisposable
 
                     if (_visualSkin.UseDetailedCelestialBodies)
                     {
-                        _galaxy3DModels.AddChild(HexMeshBuilder.CreateSpaceJumpGateNode(
+                        Node3D gateNode = HexMeshBuilder.CreateSpaceJumpGateNode(
                             string.Create(CultureInfo.InvariantCulture, $"GalJumpGate_{col}_{row}"),
                             gatePos + new Vector3(0.0f, 0.14f, 0.0f),
-                            0.42f));
+                            0.42f);
+                        _galaxy3DModels.AddChild(gateNode);
+                        _spaceAnimator.RegisterJumpGate(gateNode, MapScale.Galaxy);
                     }
                     else
                     {
@@ -2045,27 +2221,76 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 else if (obj == SpaceObjectKind.Nebula)
                 {
                     Vector3 nebPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.06f);
-                    HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.36f, 0.50f, 0.05f, 20, new Color(0.48f, 0.30f, 0.82f, 0.36f));
-                    HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.16f, 0.32f, 0.05f, 18, new Color(0.32f, 0.18f, 0.62f, 0.22f));
+                    HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.36f, 0.50f, 0.05f, 20, new Color(0.48f, 0.30f, 0.82f, 0.18f));
+                    HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.16f, 0.32f, 0.05f, 18, new Color(0.32f, 0.18f, 0.62f, 0.10f));
                 }
             }
         }
 
         if (_visualSkin.UseGalacticHyperlanes && revealedGalacticNodes.Count > 1)
         {
-            var hyperCore = new Color(0.18f, 0.92f, 1.00f, 0.85f);
-            var hyperGlow = new Color(0.06f, 0.56f, 0.88f, 0.38f);
+            var connectedNodes = new bool[revealedGalacticNodes.Count];
+            int laneIndex = 0;
             for (int i = 0; i < revealedGalacticNodes.Count; i++)
             {
                 Vector3 a = revealedGalacticNodes[i];
                 for (int j = i + 1; j < revealedGalacticNodes.Count; j++)
                 {
                     Vector3 b = revealedGalacticNodes[j];
-                    if (a.DistanceSquaredTo(b) <= 52.0f)
+                    if (a.DistanceSquaredTo(b) <= 58.0f)
                     {
-                        HexMeshBuilder.AddRibbonSegment(markerSurface, a, b, 0.065f, 0.0f, hyperGlow, hyperGlow);
-                        HexMeshBuilder.AddRibbonSegment(markerSurface, a + new Vector3(0, 0.004f, 0), b + new Vector3(0, 0.004f, 0), 0.022f, 0.0f, hyperCore, hyperCore);
+                        connectedNodes[i] = true;
+                        connectedNodes[j] = true;
+                        float phase = ((laneIndex * 37) % 100) / 100.0f;
+                        HexMeshBuilder.AddHyperlaneRibbonSegment(
+                            hyperlaneSurface,
+                            a,
+                            b,
+                            halfWidth: 0.11f,
+                            new Color(0.36f, 0.94f, 1.00f, phase),
+                            laneIndex);
+                        laneIndex++;
                     }
+                }
+            }
+
+            // Ensure any isolated discovered star/gate connects cleanly to its nearest neighbor
+            for (int i = 0; i < revealedGalacticNodes.Count; i++)
+            {
+                if (connectedNodes[i])
+                {
+                    continue;
+                }
+
+                Vector3 a = revealedGalacticNodes[i];
+                int bestJ = -1;
+                float bestDistSq = float.MaxValue;
+                for (int j = 0; j < revealedGalacticNodes.Count; j++)
+                {
+                    if (i == j)
+                    {
+                        continue;
+                    }
+
+                    float dSq = a.DistanceSquaredTo(revealedGalacticNodes[j]);
+                    if (dSq < bestDistSq)
+                    {
+                        bestDistSq = dSq;
+                        bestJ = j;
+                    }
+                }
+
+                if (bestJ >= 0)
+                {
+                    float phase = ((laneIndex * 37) % 100) / 100.0f;
+                    HexMeshBuilder.AddHyperlaneRibbonSegment(
+                        hyperlaneSurface,
+                        a,
+                        revealedGalacticNodes[bestJ],
+                        halfWidth: 0.11f,
+                        new Color(0.36f, 0.94f, 1.00f, phase),
+                        laneIndex);
+                    laneIndex++;
                 }
             }
         }
@@ -2103,9 +2328,24 @@ internal sealed class WorldMapSceneBuilder : IDisposable
             _galaxyExploredMistMesh.Visible = false;
         }
 
+        _galaxyStarHalosMesh.Mesh = starHaloSurface.Commit();
+        _galaxyHyperlanesMesh.Mesh = hyperlaneSurface.Commit();
         _galaxyMarkersMesh.Mesh = markerSurface.Commit();
         _galaxySelectionMesh.ClearSurfaces();
         selectionSurface.Commit(_galaxySelectionMesh);
+    }
+
+    private void RegisterGalaxyNodeOrbits(Node3D starNode)
+    {
+        if (starNode.GetNodeOrNull<Node3D>("OrbitPivot_0") is { } p0)
+        {
+            _spaceAnimator.RegisterGalaxyOrbitPivot(p0, 0.68f);
+        }
+
+        if (starNode.GetNodeOrNull<Node3D>("OrbitPivot_1") is { } p1)
+        {
+            _spaceAnimator.RegisterGalaxyOrbitPivot(p1, -0.44f);
+        }
     }
 
     public void SetGridVisible(bool visible)

@@ -7,6 +7,12 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Space WHOA-Factor Shaders & Living Animations (`StarSystem` & `Galaxy`, `#32`):**
+  - Added `SpaceVisualsAnimator.cs` and extended `SpaceNebulaShaderFactory.cs` with custom `GDShader` pipelines (`CreateEarthAtmosphereMaterial`, `CreateEarthCloudShellMaterial`, `CreateJumpGatePortalMaterial`, `CreateSpiralGalaxyBackdropMaterial`, `CreateHyperlaneMaterial`, and `CreateStarGlowHaloMaterial`) plus `--scale=starsystem` and `--scale=galaxy` CLI flags in `Main.cs`.
+  - **Living `StarSystem` Orrery (`HexMeshBuilder.cs`, `WorldMapSceneBuilder.cs`):** Added rotating 3D Earth (`0.14 rad/s`) with faster-drifting translucent white cloud shell (`1.045×`) & cyan Fresnel atmosphere rim, pulsing dual-shell solar corona & `OmniLight3D` shimmer, orbiting/rotating cratered Moon with lunar orbit trace, ultra-fine translucent concentric orrery orbit rings centered on the Sun, sequential outer planet variety (banded amber/cream Gas Giant with tilted Saturn rings, rusty red Mars with polar cap, pale cyan Ice Giant), tumbling Asteroid Belt rocks around an illuminated Orbital Outpost, and JumpGates with animated swirling cyan/indigo warp-portal discs.
+  - **Living Spiral `Galaxy` (`HexMeshBuilder.cs`, `WorldMapSceneBuilder.cs`, `MultiScaleCameraRig.cs`):** Added a calm 4-arm logarithmic spiral galaxy backdrop shader (warm golden core fading into deep royal-blue & smoky-violet dust arms), 5 spectral star classes (`O-Bluewhite`, `G-Gold`, `K-Amber`, `M-Crimson`, `Cyan-Pulsar`) with breathing glow halos and orbiting mini-planet dots, golden-cyan Sol compass reticle, animated pulsing hyperlane ribbons, and widened default Galaxy camera framing (`96.0` ortho size).
+
 ### Fixed
 - **Velvety World-Space FBM Cosmic Nebula `GDShader` Replacing Space Bubble Spheres (`StarSystem` & `Galaxy`):**
   - Removed the repeating bright neon-purple per-hex sphere/dome fog tiles (`AddSeamlessCosmicNebulaTile` & `AddCosmicNebulaFogTile`) in `HexMeshBuilder.cs` and replaced them with `SpaceNebulaShaderFactory.cs` (world-space 5-octave domain-warped FBM cosmic nebula `GDShader` with subtle drift, deep midnight `#04030D`/`#110824`/`#1F0E3D` dust, smoky `#3B1A6E`–`#5B2A9E` ridge/rim wisps, faint distant pinprick stars in thin troughs, and continuous vertex-alpha boundary feathering via `HexMeshBuilder.AddSpaceNebulaFogSurface`).

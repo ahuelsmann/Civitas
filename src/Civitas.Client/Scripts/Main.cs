@@ -117,6 +117,12 @@ public partial class Main : Node3D
             _sceneBuilder.SetFogEnabled(false, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _selectedPlanetUnitId);
         }
 
+        if (TryResolveCliScale(userArgs, out MapScale requestedScale) &&
+            (requestedScale != MapScale.City || _sceneBuilder.HasAnySettlement))
+        {
+            _cameraRig.JumpToScale(requestedScale);
+        }
+
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
     }
 
@@ -147,6 +153,7 @@ public partial class Main : Node3D
         }
 
         _sceneBuilder.UpdateSelectionVisualPulse(_elapsedSeconds, anyUnitSelected);
+        _sceneBuilder.UpdateSpaceVisuals(delta, _elapsedSeconds, activeScale);
         _sceneBuilder.UpdateDayNightAndWeather(delta, activeScale, _sunLight, _fillLight, _worldEnvironment);
 
         if (_isDraggingMovePath)
@@ -1372,6 +1379,43 @@ public partial class Main : Node3D
             _selectedSpaceUnitId,
             _selectedPlanetUnitId);
         RefreshOpenLedger(_cameraRig.ActiveScale);
+    }
+
+    private static bool TryResolveCliScale(string[] userArgs, out MapScale scale)
+    {
+        foreach (string arg in userArgs)
+        {
+            if (arg.StartsWith("--scale=", StringComparison.OrdinalIgnoreCase))
+            {
+                string value = arg["--scale=".Length..].Trim();
+                if (string.Equals(value, "starsystem", StringComparison.OrdinalIgnoreCase))
+                {
+                    scale = MapScale.StarSystem;
+                    return true;
+                }
+
+                if (string.Equals(value, "galaxy", StringComparison.OrdinalIgnoreCase))
+                {
+                    scale = MapScale.Galaxy;
+                    return true;
+                }
+
+                if (string.Equals(value, "planet", StringComparison.OrdinalIgnoreCase))
+                {
+                    scale = MapScale.Planet;
+                    return true;
+                }
+
+                if (string.Equals(value, "city", StringComparison.OrdinalIgnoreCase))
+                {
+                    scale = MapScale.City;
+                    return true;
+                }
+            }
+        }
+
+        scale = MapScale.Planet;
+        return false;
     }
 
     private static WorldSeed CreateRandomStartupSeed()

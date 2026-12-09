@@ -1985,12 +1985,12 @@ internal static class HexMeshBuilder
         root.AddChild(new MeshInstance3D { Name = "SunCore", Mesh = coreSurface.Commit(), MaterialOverride = coreMat });
 
         // Multi-shell translucent solar corona for radiant glow matching 1a
-        ReadOnlySpan<(float Scale, Color Tint, float Alpha)> coronas =
+        ReadOnlySpan<(string NodeName, float Scale, Color Tint, float Alpha)> coronas =
         [
-            (1.18f, Color.FromHtml("#FDE047"), 0.28f),
-            (1.38f, Color.FromHtml("#FB923C"), 0.11f),
+            ("SunCoronaInner", 1.20f, Color.FromHtml("#FDE047"), 0.28f),
+            ("SunCoronaOuter", 1.42f, Color.FromHtml("#FB923C"), 0.12f),
         ];
-        foreach ((float cScale, Color cTint, float cAlpha) in coronas)
+        foreach ((string coronaName, float cScale, Color cTint, float cAlpha) in coronas)
         {
             var coronaMat = new StandardMaterial3D
             {
@@ -2004,7 +2004,7 @@ internal static class HexMeshBuilder
             };
             root.AddChild(new MeshInstance3D
             {
-                Name = $"SunCorona_{cScale:0.00}",
+                Name = coronaName,
                 Mesh = new SphereMesh { Radius = radius * cScale, Height = radius * cScale * 2.0f, Rings = 14, RadialSegments = 20 },
                 MaterialOverride = coronaMat,
             });
@@ -2056,12 +2056,12 @@ internal static class HexMeshBuilder
             else if (continent > 0.38f)
             {
                 facetColor = landHigh;
-                rScale = 1.035f;
+                rScale = 1.032f;
             }
             else if (continent > 0.14f)
             {
                 facetColor = continent > 0.25f ? landOlive : landLush;
-                rScale = 1.022f;
+                rScale = 1.020f;
             }
             else if (continent > 0.03f)
             {
@@ -2079,29 +2079,27 @@ internal static class HexMeshBuilder
         {
             VertexColorUseAsAlbedo = true,
             VertexColorIsSrgb = true,
-            Roughness = 0.62f,
+            Roughness = 0.58f,
             EmissionEnabled = true,
             Emission = Color.FromHtml("#1E40AF"),
-            EmissionEnergyMultiplier = 0.18f,
+            EmissionEnergyMultiplier = 0.20f,
         };
         root.AddChild(new MeshInstance3D { Name = "EarthGlobe", Mesh = surface.Commit(), MaterialOverride = globeMat });
 
-        // Translucent glowing cyan-blue atmosphere shell matching 1a
-        var atmoMat = new StandardMaterial3D
+        // Drifting translucent white cloud shell (1.045x radius, rotating faster than globe)
+        root.AddChild(new MeshInstance3D
         {
-            AlbedoColor = new Color(0.24f, 0.76f, 1.00f, 0.20f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-            EmissionEnabled = true,
-            Emission = new Color(0.22f, 0.74f, 1.00f),
-            EmissionEnergyMultiplier = 0.75f,
-        };
+            Name = "EarthClouds",
+            Mesh = new SphereMesh { Radius = radius * 1.045f, Height = radius * 2.09f, Rings = 16, RadialSegments = 24 },
+            MaterialOverride = SpaceNebulaShaderFactory.CreateEarthCloudShellMaterial(),
+        });
+
+        // Soft cyan-blue Fresnel atmosphere rim shader matching 1a
         root.AddChild(new MeshInstance3D
         {
             Name = "EarthAtmosphere",
-            Mesh = new SphereMesh { Radius = radius * 1.11f, Height = radius * 2.22f, Rings = 14, RadialSegments = 20 },
-            MaterialOverride = atmoMat,
+            Mesh = new SphereMesh { Radius = radius * 1.13f, Height = radius * 2.26f, Rings = 16, RadialSegments = 24 },
+            MaterialOverride = SpaceNebulaShaderFactory.CreateEarthAtmosphereMaterial(),
         });
 
         return root;
@@ -2125,9 +2123,9 @@ internal static class HexMeshBuilder
             new Vector3(0.05f, 0.88f, -0.47f).Normalized(),
         ];
 
-        Color lunarLight = Color.FromHtml("#D1D8E2");
+        Color lunarLight = Color.FromHtml("#DDE4EE");
         Color lunarMid = Color.FromHtml("#9CA6B5");
-        Color lunarCrater = Color.FromHtml("#646E7D");
+        Color lunarCrater = Color.FromHtml("#5B6575");
 
         static float EvaluateMoonDisplacement(Vector3 unitP, ReadOnlySpan<Vector3> dirs)
         {
@@ -2175,29 +2173,55 @@ internal static class HexMeshBuilder
 
     public static Node3D CreateDetailedOuterPlanetNode(string name, Vector3 position, float radius, int variant)
     {
-        var root = new Node3D { Name = name, Position = position };
+        int archetype = variant % 3;
+        float tiltZ = archetype switch
+        {
+            0 => -10.0f,
+            1 => 14.0f,
+            _ => -18.0f,
+        };
+        var root = new Node3D
+        {
+            Name = name,
+            Position = position,
+            RotationDegrees = new Vector3(0.0f, 0.0f, tiltZ),
+        };
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
 
-        (Color bandA, Color bandB, Color bandC, bool hasRings) = (variant % 3) switch
+        // 0 = banded amber/cream Gas Giant with Saturn rings, 1 = rusty red Mars with polar cap, 2 = pale cyan Ice Giant
+        (Color bandA, Color bandB, Color bandC, bool hasRings) = archetype switch
         {
-            0 => (Color.FromHtml("#FDE68A"), Color.FromHtml("#D97706"), Color.FromHtml("#92400E"), true),
-            1 => (Color.FromHtml("#FB923C"), Color.FromHtml("#C2410C"), Color.FromHtml("#F8FAFC"), false),
-            _ => (Color.FromHtml("#67E8F9"), Color.FromHtml("#0284C7"), Color.FromHtml("#1E3A8A"), true),
+            0 => (Color.FromHtml("#FEF3C7"), Color.FromHtml("#D97706"), Color.FromHtml("#92400E"), true),
+            1 => (Color.FromHtml("#EA6A3B"), Color.FromHtml("#B43F22"), Color.FromHtml("#F8FAFC"), false),
+            _ => (Color.FromHtml("#CFFAFE"), Color.FromHtml("#38BDF8"), Color.FromHtml("#0369A1"), false),
         };
 
-        foreach ((Vector3 a, Vector3 b, Vector3 c) in BuildIcosphereTriangles(2))
+        foreach ((Vector3 a, Vector3 b, Vector3 c) in BuildIcosphereTriangles(3))
         {
             Vector3 n = (a + b + c).Normalized();
             Color col;
-            if ((variant % 3) == 1 && MathF.Abs(n.Y) > 0.80f)
+            if (archetype == 1)
             {
-                col = bandC;
+                if (MathF.Abs(n.Y) > 0.81f)
+                {
+                    col = bandC;
+                }
+                else
+                {
+                    float patch = 0.5f + (0.5f * MathF.Sin((n.X * 6.5f) + (n.Z * 5.2f)) * MathF.Cos(n.Y * 4.2f));
+                    col = bandA.Lerp(bandB, patch);
+                }
+            }
+            else if (archetype == 0)
+            {
+                float band = 0.5f + (0.5f * MathF.Sin(n.Y * 14.0f));
+                col = band < 0.32f ? bandC.Lerp(bandB, band / 0.32f) : bandB.Lerp(bandA, (band - 0.32f) / 0.68f);
             }
             else
             {
-                float band = 0.5f + (0.5f * MathF.Sin(n.Y * 11.0f));
-                col = bandA.Lerp(bandB, band);
+                float iceBand = 0.5f + (0.5f * MathF.Sin((n.Y * 9.0f) + (0.4f * MathF.Cos(n.X * 4.0f))));
+                col = MathF.Abs(n.Y) > 0.78f ? bandA : bandB.Lerp(bandC, iceBand * 0.68f);
             }
 
             AddFlatTriangle(surface, a * radius, c * radius, b * radius, col);
@@ -2207,33 +2231,49 @@ internal static class HexMeshBuilder
         {
             VertexColorUseAsAlbedo = true,
             VertexColorIsSrgb = true,
-            Roughness = 0.65f,
+            Roughness = archetype == 1 ? 0.80f : 0.58f,
             EmissionEnabled = true,
             Emission = bandB,
-            EmissionEnergyMultiplier = 0.16f,
+            EmissionEnergyMultiplier = 0.18f,
         };
         root.AddChild(new MeshInstance3D { Name = "PlanetBody", Mesh = surface.Commit(), MaterialOverride = mat });
+
+        if (archetype == 2)
+        {
+            ShaderMaterial iceRimMat = SpaceNebulaShaderFactory.CreateEarthAtmosphereMaterial();
+            iceRimMat.SetShaderParameter("rim_color", Color.FromHtml("#A5F3FC"));
+            iceRimMat.SetShaderParameter("rim_intensity", 0.90f);
+            root.AddChild(new MeshInstance3D
+            {
+                Name = "IceAtmosphere",
+                Mesh = new SphereMesh { Radius = radius * 1.10f, Height = radius * 2.20f, Rings = 12, RadialSegments = 18 },
+                MaterialOverride = iceRimMat,
+            });
+        }
 
         if (hasRings)
         {
             using var ringSurf = new SurfaceTool();
             ringSurf.Begin(Mesh.PrimitiveType.Triangles);
-            AddFlatRing(ringSurf, Vector3.Zero, radius * 1.32f, radius * 1.88f, 0.0f, 24, bandA with { A = 0.72f });
-            AddFlatRing(ringSurf, Vector3.Zero, radius * 1.94f, radius * 2.15f, 0.0f, 24, bandB with { A = 0.50f });
+            AddFlatRing(ringSurf, Vector3.Zero, radius * 1.32f, radius * 1.86f, 0.0f, 32, bandA with { A = 0.66f });
+            AddFlatRing(ringSurf, Vector3.Zero, radius * 1.92f, radius * 2.18f, 0.0f, 32, bandB with { A = 0.44f });
             var ringMat = new StandardMaterial3D
             {
                 VertexColorUseAsAlbedo = true,
                 VertexColorIsSrgb = true,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-                Roughness = 0.55f,
+                Roughness = 0.52f,
+                EmissionEnabled = true,
+                Emission = bandA,
+                EmissionEnergyMultiplier = 0.16f,
             };
             root.AddChild(new MeshInstance3D
             {
                 Name = "PlanetaryRings",
                 Mesh = ringSurf.Commit(),
                 MaterialOverride = ringMat,
-                RotationDegrees = new Vector3(22.0f, 0.0f, -14.0f),
+                RotationDegrees = new Vector3(22.0f, 0.0f, -12.0f),
             });
         }
 
@@ -2246,19 +2286,19 @@ internal static class HexMeshBuilder
         {
             Name = name,
             Position = position,
-            RotationDegrees = new Vector3(18.0f, -26.0f, 10.0f),
+            RotationDegrees = new Vector3(22.0f, -26.0f, 10.0f),
         };
 
         var frameMat = new StandardMaterial3D
         {
             AlbedoColor = Color.FromHtml("#334155"),
-            Metallic = 0.65f,
-            Roughness = 0.32f,
+            Metallic = 0.68f,
+            Roughness = 0.30f,
         };
         root.AddChild(new MeshInstance3D
         {
             Name = "JumpGateChassis",
-            Mesh = new TorusMesh { InnerRadius = radius * 0.78f, OuterRadius = radius, Rings = 24, RingSegments = 10 },
+            Mesh = new TorusMesh { InnerRadius = radius * 0.78f, OuterRadius = radius, Rings = 28, RingSegments = 10 },
             MaterialOverride = frameMat,
         });
 
@@ -2268,28 +2308,20 @@ internal static class HexMeshBuilder
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             EmissionEnabled = true,
             Emission = Color.FromHtml("#22E8FF"),
-            EmissionEnergyMultiplier = 2.40f,
+            EmissionEnergyMultiplier = 2.45f,
         };
         root.AddChild(new MeshInstance3D
         {
             Name = "JumpGatePlasmaRing",
-            Mesh = new TorusMesh { InnerRadius = radius * 0.70f, OuterRadius = radius * 0.82f, Rings = 24, RingSegments = 8 },
+            Mesh = new TorusMesh { InnerRadius = radius * 0.68f, OuterRadius = radius * 0.81f, Rings = 28, RingSegments = 8 },
             MaterialOverride = plasmaMat,
         });
 
-        var fieldMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.14f, 0.88f, 1.00f, 0.22f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-        };
         root.AddChild(new MeshInstance3D
         {
-            Name = "JumpGateField",
-            Mesh = new CylinderMesh { TopRadius = radius * 0.70f, BottomRadius = radius * 0.70f, Height = 0.015f, RadialSegments = 24 },
-            MaterialOverride = fieldMat,
+            Name = "JumpGatePortalDisc",
+            Mesh = CreateUvDiscMesh(radius * 0.70f, 32),
+            MaterialOverride = SpaceNebulaShaderFactory.CreateJumpGatePortalMaterial(),
         });
 
         return root;
@@ -2298,51 +2330,279 @@ internal static class HexMeshBuilder
     public static Node3D CreateAsteroidOutpostNode(string name, Vector3 position, int seed)
     {
         var root = new Node3D { Name = name, Position = position };
-        using var rockSurf = new SurfaceTool();
-        rockSurf.Begin(Mesh.PrimitiveType.Triangles);
+        using var baseRockSurf = new SurfaceTool();
+        baseRockSurf.Begin(Mesh.PrimitiveType.Triangles);
 
         using var glowSurf = new SurfaceTool();
         glowSurf.Begin(Mesh.PrimitiveType.Triangles);
 
         Color rockLight = Color.FromHtml("#A8A29E");
-        Color rockDark = Color.FromHtml("#645E58");
+        Color rockDark = Color.FromHtml("#57534E");
         Color metal = Color.FromHtml("#CBD5E1");
+        Color metalDark = Color.FromHtml("#64748B");
         Color cyan = Color.FromHtml("#22E8FF");
+        Color warmWindow = Color.FromHtml("#FEF08A");
 
-        // Primary faceted asteroid body + orbital outpost dome/antenna matching 1a top-left
-        AddFacetedCloudSphere(rockSurf, new Vector3(0.0f, 0.05f, 0.0f), new Vector3(0.30f, 0.20f, 0.25f), subdivisions: 1, rockLight, rockDark);
-        AddBox(rockSurf, new Vector3(0.0f, 0.24f, 0.0f), new Vector3(0.18f, 0.14f, 0.18f), metal, rockDark);
-        AddPrism(rockSurf, new Vector3(-0.04f, 0.31f, -0.02f), 0.07f, 0.12f, 6, metal, rockDark);
-        AddBox(glowSurf, new Vector3(-0.04f, 0.45f, -0.02f), new Vector3(0.05f, 0.04f, 0.05f), cyan, cyan);
+        // Primary faceted asteroid body + illuminated orbital outpost dome & landing pad matching 1a top-left
+        AddFacetedCloudSphere(baseRockSurf, new Vector3(0.0f, 0.04f, 0.0f), new Vector3(0.32f, 0.21f, 0.26f), subdivisions: 1, rockLight, rockDark);
+        AddFlatRing(baseRockSurf, new Vector3(0.0f, 0.19f, 0.0f), 0.16f, 0.25f, 0.19f, 12, metalDark);
+        AddBox(baseRockSurf, new Vector3(0.0f, 0.25f, 0.0f), new Vector3(0.20f, 0.14f, 0.20f), metal, metalDark);
+        AddPrism(baseRockSurf, new Vector3(-0.04f, 0.32f, -0.02f), 0.08f, 0.13f, 6, metal, metalDark);
+        AddBox(glowSurf, new Vector3(0.0f, 0.26f, 0.105f), new Vector3(0.11f, 0.032f, 0.012f), warmWindow, warmWindow);
+        AddBox(glowSurf, new Vector3(0.105f, 0.26f, 0.0f), new Vector3(0.012f, 0.032f, 0.11f), warmWindow, warmWindow);
 
-        // Orbiting satellite asteroid rocks
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "AsteroidOutpostBase",
+            Mesh = baseRockSurf.Commit(),
+            MaterialOverride = CreateVertexColorMaterial(roughness: 0.82f),
+        });
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "AsteroidOutpostWindows",
+            Mesh = glowSurf.Commit(),
+            MaterialOverride = CreateVertexColorMaterial(unshaded: true, emissionEnergy: 1.95f),
+        });
+
+        var radarPivot = new Node3D { Name = "OutpostRadarPivot", Position = new Vector3(-0.04f, 0.46f, -0.02f) };
+        using var radarSurf = new SurfaceTool();
+        radarSurf.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(radarSurf, Vector3.Zero, new Vector3(0.09f, 0.025f, 0.025f), cyan, cyan);
+        AddBox(radarSurf, new Vector3(0.0f, 0.025f, 0.0f), new Vector3(0.035f, 0.035f, 0.035f), cyan, cyan);
+        radarPivot.AddChild(new MeshInstance3D
+        {
+            Name = "RadarBeaconMesh",
+            Mesh = radarSurf.Commit(),
+            MaterialOverride = CreateVertexColorMaterial(unshaded: true, emissionEnergy: 2.15f),
+        });
+        root.AddChild(radarPivot);
+
+        // Orbiting tumbling satellite asteroid rocks
+        var cluster = new Node3D { Name = "AsteroidCluster" };
         uint h = unchecked((uint)seed);
         ReadOnlySpan<(float Dx, float Dy, float Dz, float S)> chunks =
         [
-            (-0.42f, 0.04f, -0.22f, 0.14f),
-            (0.40f, 0.02f, 0.24f, 0.12f),
-            (-0.28f, -0.02f, 0.36f, 0.10f),
-            (0.34f, 0.08f, -0.30f, 0.11f),
+            (-0.46f, 0.05f, -0.24f, 0.145f),
+            (0.44f, 0.03f, 0.26f, 0.125f),
+            (-0.30f, -0.01f, 0.40f, 0.105f),
+            (0.36f, 0.09f, -0.34f, 0.115f),
+            (0.08f, 0.02f, -0.46f, 0.095f),
         ];
+        Material rockMat = CreateVertexColorMaterial(roughness: 0.88f);
         for (int i = 0; i < chunks.Length; i++)
         {
             (float dx, float dy, float dz, float s) = chunks[i];
             float j = (((h >> (i * 3)) & 0x07) / 7.0f - 0.5f) * 0.08f;
-            AddFacetedCloudSphere(rockSurf, new Vector3(dx + j, dy, dz - j), new Vector3(s, s * 0.78f, s * 0.90f), 1, rockLight, rockDark);
+            using var chunkSurf = new SurfaceTool();
+            chunkSurf.Begin(Mesh.PrimitiveType.Triangles);
+            AddFacetedCloudSphere(chunkSurf, Vector3.Zero, new Vector3(s, s * 0.78f, s * 0.90f), 1, rockLight, rockDark);
+            cluster.AddChild(new MeshInstance3D
+            {
+                Name = $"AsteroidRock_{i}",
+                Position = new Vector3(dx + j, dy, dz - j),
+                Mesh = chunkSurf.Commit(),
+                MaterialOverride = rockMat,
+            });
         }
 
+        root.AddChild(cluster);
+        return root;
+    }
+
+    public static ArrayMesh CreateUvDiscMesh(float radius, int segments)
+    {
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+
+        for (int i = 0; i < segments; i++)
+        {
+            float a0 = MathF.Tau * i / segments;
+            float a1 = MathF.Tau * ((i + 1) % segments) / segments;
+            var uv0 = new Vector2(MathF.Cos(a0), MathF.Sin(a0));
+            var uv1 = new Vector2(MathF.Cos(a1), MathF.Sin(a1));
+
+            var v0 = Vector3.Zero;
+            var v1 = new Vector3(uv0.X * radius, 0.0f, uv0.Y * radius);
+            var v2 = new Vector3(uv1.X * radius, 0.0f, uv1.Y * radius);
+
+            surface.SetNormal(Vector3.Up);
+            surface.SetUV(Vector2.Zero);
+            surface.AddVertex(v0);
+
+            surface.SetNormal(Vector3.Up);
+            surface.SetUV(uv1);
+            surface.AddVertex(v2);
+
+            surface.SetNormal(Vector3.Up);
+            surface.SetUV(uv0);
+            surface.AddVertex(v1);
+        }
+
+        return surface.Commit();
+    }
+
+    public static ArrayMesh CreateCenteredUvQuadMesh(
+        Vector3 minBounds,
+        Vector3 maxBounds,
+        float y,
+        Vector3 uvCenter,
+        float uvRadius)
+    {
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+
+        float invR = uvRadius > 0.001f ? 1.0f / uvRadius : 1.0f;
+        Vector2 ToUv(float x, float z) => new((x - uvCenter.X) * invR, (z - uvCenter.Z) * invR);
+
+        var v0 = new Vector3(minBounds.X, y, minBounds.Z);
+        var v1 = new Vector3(maxBounds.X, y, minBounds.Z);
+        var v2 = new Vector3(maxBounds.X, y, maxBounds.Z);
+        var v3 = new Vector3(minBounds.X, y, maxBounds.Z);
+
+        AddUvQuad(
+            surface,
+            v0,
+            v1,
+            v2,
+            v3,
+            ToUv(v0.X, v0.Z),
+            ToUv(v1.X, v1.Z),
+            ToUv(v2.X, v2.Z),
+            ToUv(v3.X, v3.Z),
+            Colors.White);
+
+        return surface.Commit();
+    }
+
+    public static void AddHyperlaneRibbonSegment(
+        SurfaceTool surface,
+        Vector3 start,
+        Vector3 end,
+        float halfWidth,
+        Color tintWithPhase,
+        float phaseIndex)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+
+        Vector3 delta = end - start;
+        delta.Y = 0.0f;
+        float len = delta.Length();
+        if (len < 0.001f)
+        {
+            return;
+        }
+
+        Vector3 forward = delta / len;
+        Vector3 right = new(-forward.Z, 0.0f, forward.X);
+
+        Vector3 sL = start + (right * halfWidth);
+        Vector3 sR = start - (right * halfWidth);
+        Vector3 eR = end - (right * halfWidth);
+        Vector3 eL = end + (right * halfWidth);
+
+        float uStart = phaseIndex * 1.7f;
+        float uEnd = uStart + len;
+
+        AddUvQuad(
+            surface,
+            sR,
+            eR,
+            eL,
+            sL,
+            new Vector2(uStart, -1.0f),
+            new Vector2(uEnd, -1.0f),
+            new Vector2(uEnd, 1.0f),
+            new Vector2(uStart, 1.0f),
+            tintWithPhase);
+    }
+
+    public static void AddStarGlowQuad(
+        SurfaceTool surface,
+        Vector3 center,
+        float halfSize,
+        Color colorWithPhase)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+
+        AddUvQuad(
+            surface,
+            new Vector3(center.X - halfSize, center.Y, center.Z - halfSize),
+            new Vector3(center.X + halfSize, center.Y, center.Z - halfSize),
+            new Vector3(center.X + halfSize, center.Y, center.Z + halfSize),
+            new Vector3(center.X - halfSize, center.Y, center.Z + halfSize),
+            new Vector2(-1.0f, -1.0f),
+            new Vector2(1.0f, -1.0f),
+            new Vector2(1.0f, 1.0f),
+            new Vector2(-1.0f, 1.0f),
+            colorWithPhase);
+    }
+
+    public static Node3D CreateGalaxyStarSystemNode(
+        string name,
+        Vector3 position,
+        Color starAlbedo,
+        float starEmissive,
+        float radius,
+        int seed)
+    {
+        var root = new Node3D { Name = name, Position = position };
+
+        var starMat = new StandardMaterial3D
+        {
+            AlbedoColor = starAlbedo,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = starAlbedo,
+            EmissionEnergyMultiplier = starEmissive,
+        };
         root.AddChild(new MeshInstance3D
         {
-            Name = "AsteroidRocks",
-            Mesh = rockSurf.Commit(),
-            MaterialOverride = CreateVertexColorMaterial(roughness: 0.85f),
+            Name = "StarCore",
+            Mesh = new SphereMesh { Radius = radius, Height = radius * 2.0f, Rings = 14, RadialSegments = 20 },
+            MaterialOverride = starMat,
         });
-        root.AddChild(new MeshInstance3D
+
+        uint h = unchecked((uint)seed);
+        int planetCount = 1 + (int)(h & 1u);
+        Color[] planetPalette =
+        [
+            Color.FromHtml("#38BDF8"),
+            Color.FromHtml("#34D399"),
+            Color.FromHtml("#FBBF24"),
+            Color.FromHtml("#FB7185"),
+            Color.FromHtml("#A78BFA"),
+        ];
+
+        for (int p = 0; p < planetCount; p++)
         {
-            Name = "AsteroidBeacons",
-            Mesh = glowSurf.Commit(),
-            MaterialOverride = CreateVertexColorMaterial(unshaded: true, emissionEnergy: 1.85f),
-        });
+            float orbitRadius = p == 0 ? 0.46f : 0.66f;
+            float dotRadius = p == 0 ? 0.068f : 0.052f;
+            float startAngle = (((h >> (p * 8)) & 0xFF) / 255.0f) * MathF.Tau;
+            Color pColor = planetPalette[(int)((h >> (p * 4 + 2)) % (uint)planetPalette.Length)];
+
+            var pivot = new Node3D
+            {
+                Name = $"OrbitPivot_{p}",
+                Rotation = new Vector3(0.0f, startAngle, 0.0f),
+            };
+            var planetMat = new StandardMaterial3D
+            {
+                AlbedoColor = pColor,
+                Roughness = 0.45f,
+                EmissionEnabled = true,
+                Emission = pColor,
+                EmissionEnergyMultiplier = 1.15f,
+            };
+            pivot.AddChild(new MeshInstance3D
+            {
+                Name = $"MiniPlanet_{p}",
+                Position = new Vector3(orbitRadius, -0.06f, 0.0f),
+                Mesh = new SphereMesh { Radius = dotRadius, Height = dotRadius * 2.0f, Rings = 8, RadialSegments = 12 },
+                MaterialOverride = planetMat,
+            });
+            root.AddChild(pivot);
+        }
+
         return root;
     }
 

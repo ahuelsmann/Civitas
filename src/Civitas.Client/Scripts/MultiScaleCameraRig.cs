@@ -40,10 +40,10 @@ public partial class MultiScaleCameraRig : Node3D
     private const float StarSystemEnterPlanetThresholdOrthoSize = 5.2f;
     private const float StarSystemToPlanetLandingOrthoSize = 42.0f;
     private const float StarSystemExitToGalaxyTargetMaxOrthoSize = 80.0f;
-    private const float StarSystemToGalaxyLandingOrthoSize = 44.0f;
+    private const float StarSystemToGalaxyLandingOrthoSize = 86.0f;
 
     // Galaxy comfortable range: 9.5..190.0; zooming below 9.0 (target clamp 8.2) transitions to StarSystem.
-    private const float GalaxyDefaultOrthoSize = 46.0f;
+    private const float GalaxyDefaultOrthoSize = 96.0f;
     private const float GalaxyMaxOrthoSize = 190.0f;
     private const float GalaxyEnterStarSystemTargetMinOrthoSize = 8.2f;
     private const float GalaxyEnterStarSystemThresholdOrthoSize = 9.0f;
