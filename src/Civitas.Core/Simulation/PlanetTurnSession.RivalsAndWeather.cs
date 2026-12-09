@@ -1,0 +1,218 @@
+using Civitas.Core.AI;
+using Civitas.Core.City;
+using Civitas.Core.Economy;
+using Civitas.Core.Generation;
+using Civitas.Core.Sites;
+using Civitas.Core.Units;
+using Civitas.Core.Weather;
+using Civitas.Core.World;
+
+namespace Civitas.Core.Simulation;
+
+public sealed partial class PlanetTurnSession
+{
+    /// <summary>
+    /// Gets the dynamic per-tile weather grid for this planet.
+    /// </summary>
+    public WeatherGrid Weather { get; }
+
+    /// <summary>
+    /// Gets whether deterministic weather simulation (seeding and per-turn spawns) is enabled on this session.
+    /// </summary>
+    public bool IsWeatherEnabled { get; private set; }
+
+    /// <summary>
+    /// Gets the <see cref="WeatherKind"/> currently active at <paramref name="coord"/>.
+    /// </summary>
+    public WeatherKind GetWeatherAt(HexCoord coord) =>
+        Weather.GetWeatherAt(coord);
+
+    /// <summary>
+    /// Gets the full <see cref="WeatherCell"/> currently at <paramref name="coord"/>.
+    /// </summary>
+    public WeatherCell GetWeatherCellAt(HexCoord coord) =>
+        Weather.GetCell(coord);
+
+    /// <summary>
+    /// Enables deterministic dynamic weather simulation and seeds Turn-1 weather systems
+    /// from <paramref name="weatherSeed"/> (or <see cref="WorldSeed"/> when omitted).
+    /// </summary>
+    [CLSCompliant(false)]
+    public void EnableWeather(WorldSeed? weatherSeed = null)
+    {
+        _weatherSeed = weatherSeed ?? WorldSeed;
+        IsWeatherEnabled = true;
+        WeatherSimulation.SeedInitialWeather(Weather, _terrain, _weatherSeed, TurnNumber);
+    }
+
+    /// <summary>
+    /// Gets the active AI coordinator when rival nations are enabled, or <see langword="null"/> otherwise.
+    /// </summary>
+    [CLSCompliant(false)]
+    public AiSimulationCoordinator? AiCoordinator => _aiCoordinator;
+
+    /// <summary>
+    /// Gets the simulated rival nations active in this planetary session.
+    /// </summary>
+    public IReadOnlyList<RivalNationState> RivalNations =>
+        _aiCoordinator is null ? [] : _aiCoordinator.Rivals;
+
+    /// <summary>
+    /// Deterministically spawns <paramref name="rivalCount"/> rival nations safely away from the player's starting coordinate.
+    /// </summary>
+    [CLSCompliant(false)]
+    public void EnableRivalNations(
+        WorldSeed worldSeed,
+        int rivalCount = 2,
+        ResourceStockpile? rivalStartingStockpile = null)
+    {
+        _aiCoordinator = AiSimulationCoordinator.CreateForPlanet(
+            Dimensions,
+            _terrain,
+            BorderGrid,
+            Settler.Position,
+            worldSeed,
+            rivalCount,
+            rivalStartingStockpile);
+    }
+
+    /// <summary>
+    /// Attaches a preconfigured <see cref="AiSimulationCoordinator"/> to this session.
+    /// </summary>
+    [CLSCompliant(false)]
+    public void AttachAiCoordinator(AiSimulationCoordinator coordinator)
+    {
+        ArgumentNullException.ThrowIfNull(coordinator);
+        _aiCoordinator = coordinator;
+    }
+
+    /// <summary>
+    /// Builds Fog-filtered ledger summaries for all simulated rival nations as observed by the player.
+    /// </summary>
+    public IReadOnlyList<RivalNationLedgerSnapshot> GetRivalLedgerSnapshots() =>
+        _aiCoordinator is null ? [] : _aiCoordinator.BuildLedgerSnapshots(Fog);
+
+    /// <summary>
+    /// Returns whether <paramref name="coord"/> hosts a border tile constructed by a simulated rival nation.
+    /// </summary>
+    public bool IsRivalBorderTile(HexCoord coord) =>
+        _aiCoordinator is not null &&
+        Dimensions.TryResolveAxialIndex(coord, out _, out HexCoord canonical) &&
+        _aiCoordinator.IsRivalBorderTile(canonical);
+
+    /// <summary>
+    /// Advances the turn counter, applies <see cref="CalculateTurnYield"/> to <see cref="Stockpile"/>,
+    /// restores movement points for a living Settler, and maintains active settlement and unit vision in the Fog grid.
+    /// </summary>
+    public void EndTurn()
+    {
+        int nextTurn = checked(TurnNumber + 1);
+        Stockpile.AddYields(CalculateTurnYield());
+        TurnNumber = nextTurn;
+        if (Settler.IsAlive)
+        {
+            Settler = Settler with { MovementPoints = Settler.MaxMovementPoints };
+        }
+
+        foreach (PlanetaryUnitState unit in _units)
+        {
+            unit.ResetTurnPoints();
+        }
+
+        foreach ((int tileIndex, CityMap cityMap) in _cityMaps)
+        {
+            SettlementStage stage = _settlements.GetValueOrDefault(tileIndex, SettlementStage.None);
+            ResourceYield baseSupply = stage != SettlementStage.None
+                ? CalculateSettlementBaseYield(stage)
+                : Sites.CalculateSiteBonusYield(cityMap.PlanetCoord);
+            int radius = stage != SettlementStage.None
+                ? 1
+                : (Sites.TryGetSiteAt(cityMap.PlanetCoord, out SpecializedSiteState? site)
+                    ? SpecializedSiteCatalog.GetSpec(site.Kind).WorkedTileRadius
+                    : 1);
+            ResourceYield settlementSupply = AddWorkedTilesInRadius(tileIndex, radius, [], baseSupply);
+            cityMap.AdvanceTurn(settlementSupply.Energy);
+        }
+
+        if (_aiCoordinator is not null)
+        {
+            HexCoord? playerSettlerCoord = Settler.IsAlive ? Settler.Position : null;
+            _aiCoordinator.AdvancePlanetTurn(
+                nextTurn,
+                Dimensions,
+                _terrain,
+                _resourceDeposits,
+                BorderGrid,
+                playerSettlerCoord,
+                _settlements,
+                ResolvePrimaryPlayerCrossingRegime());
+        }
+
+        if (IsWeatherEnabled)
+        {
+            WeatherSimulation.AdvanceTurn(Weather, _terrain, _weatherSeed, nextTurn, allowSpawning: true);
+        }
+        else if (Weather.CountTotalActive() > 0)
+        {
+            WeatherSimulation.AdvanceTurn(Weather, _terrain, _weatherSeed, nextTurn, allowSpawning: false);
+        }
+
+        RefreshActiveVision();
+    }
+
+    private BorderCrossingRegime ResolvePrimaryPlayerCrossingRegime()
+    {
+        ReadOnlySpan<TileBorderState> tiles = BorderGrid.Tiles;
+        for (int i = 0; i < tiles.Length; i++)
+        {
+            if (!tiles[i].IsCrossing)
+            {
+                continue;
+            }
+
+            HexCoord coord = HexCoord.FromOffset(i % Dimensions.Width, i / Dimensions.Width);
+            if (_aiCoordinator is not null && _aiCoordinator.IsRivalBorderTile(coord))
+            {
+                continue;
+            }
+
+            if (tiles[i].CrossingRegime is { } regime)
+            {
+                return regime;
+            }
+        }
+
+        return BorderCrossingRegime.Customs;
+    }
+
+    private OutpostCombatOutcome? TryAttackRivalOutpost(HexCoord targetCoord, int attackerStrength)
+    {
+        if (_aiCoordinator is null || !_aiCoordinator.IsRivalBorderTile(targetCoord))
+        {
+            return null;
+        }
+
+        TileBorderState border = BorderGrid.GetTile(targetCoord);
+        if (!border.IsBorderTile)
+        {
+            return null;
+        }
+
+        int defense = border.Kind switch
+        {
+            BorderTileKind.FortifiedLine => 10,
+            BorderTileKind.Wall => 7,
+            BorderTileKind.BorderCrossing => 6,
+            _ => 4,
+        };
+        int damage = Math.Clamp(30 + ((attackerStrength - defense) * 5), 20, 100);
+        int counterDamage = Math.Clamp(16 - ((attackerStrength - defense) * 2), 4, 30);
+        bool defeated = damage >= 40 || border.Kind == BorderTileKind.Fence;
+        if (defeated)
+        {
+            BorderGrid.SetTile(targetCoord, TileBorderState.None);
+        }
+
+        return new OutpostCombatOutcome(damage, counterDamage, defeated);
+    }
+}

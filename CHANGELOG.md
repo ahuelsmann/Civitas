@@ -7,6 +7,13 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **Layered Solution Architecture, Pure DI, Async Services & File-Size Gates (`#33`, `ADR-0004`):**
+  - Added [`src/Civitas.Application`](src/Civitas.Application) (`net10.0`, `CLSCompliant(true)`, zero Godot/NuGet dependencies, referencing only `Civitas.Core`) containing engine-free `F1`–`F7` ledger presentation (`LedgerTabKind`, `LedgerRowViewModel`, `CampaignEconomySnapshot`, `ICampaignLedgerPresenter`, `CampaignLedgerPresenter`), async off-thread campaign generation (`ICampaignGeneratorService`, `AsyncCampaignGeneratorService`, `CampaignGenerationRequest`), and atomic JSON campaign persistence (`ICampaignSaveService`, `JsonCampaignSaveService`, `CampaignSaveSnapshot`), backed by [`tests/Civitas.Application.Tests`](tests/Civitas.Application.Tests).
+  - Introduced [`CivitasClientCompositionRoot`](src/Civitas.Client/Scripts/CivitasClientCompositionRoot.cs) as a Pure DI composition root wiring application services into `Main.cs` and `WorldMapSceneBuilder`, plus async new-seed world generation with `CancellationToken` lifecycle cleanup.
+  - Modularized all oversized source files in `Civitas.Core` (`PlanetTurnSession`, `PlanetMapGenerator`, `PlanetaryUnitActionResolver`) and `Civitas.Client` (`WorldMapSceneBuilder`, `CommandLedgerHud`, `HexMeshBuilder`, `Illustrated2DFigureLibrary`, `Main`, `DayNightWeatherController`, `Symbolic2DBadgeLibrary`, `BiomePropMeshBuilder`, `CityMapSceneRenderer`) into focused `partial` files with zero behavioral or visual regression.
+  - Added `ApplicationLayerBoundaryTests` and `SourceFileSizeArchitectureTests` (enforcing `<= 700` lines per `.cs` file under `src/`) in [`tests/Civitas.Architecture.Tests`](tests/Civitas.Architecture.Tests), recorded [ADR-0004](docs/adr/ADR-0004-layered-solution-architecture.md), and updated CI `.github/workflows/quality.yml`.
+
 ### Added
 - **Space WHOA-Factor Shaders & Living Animations (`StarSystem` & `Galaxy`, `#32`):**
   - Added `SpaceVisualsAnimator.cs` and extended `SpaceNebulaShaderFactory.cs` with custom `GDShader` pipelines (`CreateEarthAtmosphereMaterial`, `CreateEarthCloudShellMaterial`, `CreateJumpGatePortalMaterial`, `CreateSpiralGalaxyBackdropMaterial`, `CreateHyperlaneMaterial`, and `CreateStarGlowHaloMaterial`) plus `--scale=starsystem` and `--scale=galaxy` CLI flags in `Main.cs`.

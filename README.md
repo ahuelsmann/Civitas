@@ -33,14 +33,16 @@ Modern 4X games force passive empire sprawl through opaque sliders and autonomou
 | Project | Target | Responsibility |
 | --- | --- | --- |
 | [`src/Civitas.Core`](src/Civitas.Core) | `net10.0` | Engine-free, deterministic simulation core, Pointy-Top hex math, cylindrical wrapping, `MapScale`, tile-owned border grids, and directional link masks (`0` external NuGet packages) |
-| [`src/Civitas.Client`](src/Civitas.Client) | `net10.0` | Godot 4.7.2 (.NET / C#) client with `A+B Hybrid` 3D hex cartography, dual orthographic camera (`90°` 2D <-> `32°` 3D), `360°` yaw rotation, multi-scale zoom, and `F1` Command Ledger |
+| [`src/Civitas.Application`](src/Civitas.Application) | `net10.0` | Engine-free presentation & async application services (`CampaignLedgerPresenter`, `ICampaignGeneratorService`, `ICampaignSaveService` with atomic JSON saves; references only `Civitas.Core`) |
+| [`src/Civitas.Client`](src/Civitas.Client) | `net10.0` | Godot 4.7.2 (.NET / C#) client with Pure DI composition root (`CivitasClientCompositionRoot`), `A+B Hybrid` 3D hex cartography, dual orthographic camera (`90°` 2D <-> `32°` 3D), `360°` yaw rotation, multi-scale zoom, and `F1`–`F7` Command Ledgers |
 | [`tests/Civitas.Core.Tests`](tests/Civitas.Core.Tests) | `net10.0` | Unit tests for hex coordinates, neighbor symmetry, odd-r offset conversion, cylindrical wrap, tile-owned borders, and directional link masks |
-| [`tests/Civitas.Architecture.Tests`](tests/Civitas.Architecture.Tests) | `net10.0` | Enforces strict dependency boundaries (`Civitas.Core` never references `GodotSharp`, `Godot`, `MonoGame`, UI toolkits, or `Civitas.Client`) |
+| [`tests/Civitas.Application.Tests`](tests/Civitas.Application.Tests) | `net10.0` | Unit tests for `CampaignLedgerPresenter` (`F1`–`F7`), `AsyncCampaignGeneratorService`, and atomic `JsonCampaignSaveService` round-trips |
+| [`tests/Civitas.Architecture.Tests`](tests/Civitas.Architecture.Tests) | `net10.0` | Enforces strict dependency boundaries (`Civitas.Core` 0 deps; `Civitas.Application` Core-only, 0 Godot refs) and `<= 700` line limits on every `.cs` file in `src/` |
 
 Further documentation:
 - [Game Vision & Technical Architecture](docs/game-vision.md)
 - [Official Art Bible (`A+B Hybrid` Visual Direction)](docs/art-bible/README.md)
-- [ADR Index](docs/adr/README.md) · [ADR-0001: Pointy-Top Hex Topology & Headless .NET Core](docs/adr/0001-hex-topology-and-headless-dotnet-core.md) · [ADR-0002: Tile-Owned Borders & Unified Multi-Scale Maps](docs/adr/0002-tile-owned-borders-and-unified-multiscale-maps.md) · [ADR-0003: Godot 4.7.2 (.NET / C#) Client Engine](docs/adr/0003-godot4-dotnet-client-engine.md)
+- [ADR Index](docs/adr/README.md) · [ADR-0001: Pointy-Top Hex Topology & Headless .NET Core](docs/adr/0001-hex-topology-and-headless-dotnet-core.md) · [ADR-0002: Tile-Owned Borders & Unified Multi-Scale Maps](docs/adr/0002-tile-owned-borders-and-unified-multiscale-maps.md) · [ADR-0003: Godot 4.7.2 (.NET / C#) Client Engine](docs/adr/0003-godot4-dotnet-client-engine.md) · [ADR-0004: Layered Solution Architecture](docs/adr/ADR-0004-layered-solution-architecture.md)
 - [Spec-Kit Feature Specifications](specs/README.md)
 - [Agent Workflow & Governance](AGENTS.md)
 

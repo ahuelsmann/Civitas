@@ -64,7 +64,7 @@ jobs:
           }
           dotnet test Civitas.slnx -c Release --no-build -p:DebugType=portable -p:DebugSymbols=true --logger trx --collect:"XPlat Code Coverage" --results-directory artifacts/test-results
           $testExitCode = $LASTEXITCODE
-          ./scripts/Test-TestRunResults.ps1 -Path artifacts/test-results -MinimumPassed 25 -MinimumFiles 2 -RequiredAssemblies Civitas.Core.Tests.dll,Civitas.Architecture.Tests.dll
+          ./scripts/Test-TestRunResults.ps1 -Path artifacts/test-results -MinimumPassed 25 -MinimumFiles 3 -RequiredAssemblies Civitas.Core.Tests.dll,Civitas.Application.Tests.dll,Civitas.Architecture.Tests.dll
           ./scripts/Test-CoverageThresholds.ps1 -Path artifacts/test-results
           exit $testExitCode
 

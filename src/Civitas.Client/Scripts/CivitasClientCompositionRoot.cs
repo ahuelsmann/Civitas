@@ -1,0 +1,40 @@
+using Civitas.Application.Presentation;
+using Civitas.Application.Services;
+using Civitas.Core.Generation;
+
+namespace Civitas.Client;
+
+/// <summary>
+/// Pure DI composition root wiring application services, Godot-free presenters, and client nodes
+/// without reflection-based container dependencies.
+/// </summary>
+internal sealed class CivitasClientCompositionRoot
+{
+    public CivitasClientCompositionRoot(
+        ICampaignGeneratorService? campaignGenerator = null,
+        ICampaignSaveService? campaignSaveService = null,
+        ICampaignLedgerPresenter? ledgerPresenter = null)
+    {
+        CampaignGenerator = campaignGenerator ?? new AsyncCampaignGeneratorService();
+        CampaignSaveService = campaignSaveService ?? new JsonCampaignSaveService();
+        LedgerPresenter = ledgerPresenter ?? new CampaignLedgerPresenter();
+    }
+
+    public ICampaignGeneratorService CampaignGenerator { get; }
+
+    public ICampaignSaveService CampaignSaveService { get; }
+
+    public ICampaignLedgerPresenter LedgerPresenter { get; }
+
+    public WorldMapSceneBuilder CreateWorldMapSceneBuilder(WorldSeed? initialSeed = null) =>
+        new(initialSeed, LedgerPresenter, CampaignGenerator);
+
+    public static CommandLedgerHud CreateCommandLedgerHud() =>
+        new() { Name = "CommandLedgerHud" };
+
+    public static SpaceOperationsHud CreateSpaceOperationsHud() =>
+        new() { Name = "SpaceOperationsHud" };
+
+    public static MultiScaleCameraRig CreateCameraRig() =>
+        new() { Name = "MultiScaleCameraRig" };
+}

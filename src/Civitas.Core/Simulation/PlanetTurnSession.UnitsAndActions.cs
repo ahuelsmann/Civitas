@@ -1,0 +1,377 @@
+using System.Diagnostics.CodeAnalysis;
+using Civitas.Core.Units;
+using Civitas.Core.World;
+
+namespace Civitas.Core.Simulation;
+
+public sealed partial class PlanetTurnSession
+{
+    /// <summary>
+    /// Checks whether the active Settler can move to <paramref name="target"/> in its current turn state.
+    /// </summary>
+    public bool CanMoveSettlerTo(HexCoord target)
+    {
+        if (!TryGetPrimarySettlerUnit(out PlanetaryUnitState? primarySettler) ||
+            !Dimensions.TryResolveAxialIndex(target, out int targetIndex, out HexCoord canonicalTarget) ||
+            canonicalTarget == primarySettler.Position ||
+            !IsAdjacent(primarySettler.Position, canonicalTarget))
+        {
+            return false;
+        }
+
+        TerrainKind targetTerrain = _terrain[targetIndex];
+        if (!targetTerrain.IsPassableByLandUnit())
+        {
+            return false;
+        }
+
+        int moveCost = _roadTiles.Contains(canonicalTarget) && primarySettler.HasRoadStrideBonus
+            ? 0
+            : targetTerrain.GetMovementCost();
+        return primarySettler.MovementPoints >= moveCost;
+    }
+
+    /// <summary>
+    /// Returns all adjacent passable hex coordinates the active Settler can currently enter.
+    /// </summary>
+    public IReadOnlyList<HexCoord> GetValidMoveTargets() =>
+        TryGetPrimarySettlerUnit(out PlanetaryUnitState? primarySettler)
+            ? GetValidMoveTargets(primarySettler.Id)
+            : [];
+
+    /// <summary>
+    /// Attempts to move the Settler to an adjacent passable <paramref name="target"/> hex,
+    /// deducting terrain movement points and revealing Fog radius 2 around the new position.
+    /// </summary>
+    public bool TryMoveSettler(HexCoord target)
+    {
+        if (!TryGetPrimarySettlerUnit(out PlanetaryUnitState? primarySettler) ||
+            !Dimensions.TryResolveAxialIndex(target, out _, out HexCoord canonicalTarget) ||
+            !IsAdjacent(primarySettler.Position, canonicalTarget))
+        {
+            return false;
+        }
+
+        return TryMoveUnitAlongPath(primarySettler.Id, [canonicalTarget]);
+    }
+
+    /// <summary>
+    /// Attempts to move the Settler step-by-step along <paramref name="steps"/>, validating that the Settler
+    /// is alive, the path is non-empty, every step is adjacent and passable, and the total cost fits within
+    /// <see cref="SettlerUnit.MovementPoints"/>. Reveals Fog radius 2 at every traversed step.
+    /// </summary>
+    public bool TryMoveSettlerAlongPath(IReadOnlyList<HexCoord> steps)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        return TryGetPrimarySettlerUnit(out PlanetaryUnitState? primarySettler) &&
+               TryMoveUnitAlongPath(primarySettler.Id, steps);
+    }
+
+    /// <summary>
+    /// Computes the shortest passable land path from the Settler's current tile to <paramref name="goal"/>
+    /// within its remaining movement points and moves along it if reachable.
+    /// </summary>
+    public bool TryMoveSettlerTo(HexCoord goal) =>
+        TryGetPrimarySettlerUnit(out PlanetaryUnitState? primarySettler) &&
+        TryMoveUnit(primarySettler.Id, goal);
+
+    /// <summary>
+    /// Attempts to retrieve an active planetary unit by <paramref name="unitId"/>.
+    /// </summary>
+    public bool TryGetUnit(int unitId, [NotNullWhen(true)] out PlanetaryUnitState? unit)
+    {
+        foreach (PlanetaryUnitState candidate in _units)
+        {
+            if (candidate.Id == unitId)
+            {
+                unit = candidate;
+                return true;
+            }
+        }
+
+        unit = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Recruits a specialized player planetary unit of <paramref name="kind"/> at passable coordinate <paramref name="coord"/>,
+    /// spending <see cref="UnitSpec.RecruitmentCost"/> from <see cref="Stockpile"/> and revealing unit vision.
+    /// Returns <see langword="null"/> if the coordinate is invalid/impassable or funds are insufficient.
+    /// </summary>
+    public PlanetaryUnitState? RecruitUnit(UnitKind kind, HexCoord coord)
+    {
+        UnitSpec spec = UnitCatalog.GetSpec(kind);
+        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+            !_terrain[tileIndex].IsPassableByLandUnit())
+        {
+            return null;
+        }
+
+        if (!Stockpile.TrySpend(spec.RecruitmentCost))
+        {
+            return null;
+        }
+
+        var unit = new PlanetaryUnitState(
+            _nextUnitId++,
+            kind,
+            canonicalCoord,
+            PlanetaryUnitState.DefaultPlayerCivId);
+        _units.Add(unit);
+        RefreshActiveVision();
+        return unit;
+    }
+
+    /// <summary>
+    /// Spawns a hostile planetary unit for rival/scenario simulation at passable coordinate <paramref name="coord"/>
+    /// without consuming player resources or revealing player Fog.
+    /// </summary>
+    public PlanetaryUnitState? SpawnHostileUnit(UnitKind kind, HexCoord coord, string ownerCivId)
+    {
+        _ = UnitCatalog.GetSpec(kind);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerCivId);
+        if (string.Equals(ownerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Hostile unit OwnerCivId must differ from the player civilization ID.", nameof(ownerCivId));
+        }
+
+        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+            !_terrain[tileIndex].IsPassableByLandUnit())
+        {
+            return null;
+        }
+
+        var unit = new PlanetaryUnitState(_nextUnitId++, kind, canonicalCoord, ownerCivId);
+        _units.Add(unit);
+        return unit;
+    }
+
+    /// <summary>
+    /// Returns all adjacent passable coordinates unit <paramref name="unitId"/> can currently enter.
+    /// </summary>
+    public IReadOnlyList<HexCoord> GetValidMoveTargets(int unitId)
+    {
+        if (!TryGetUnit(unitId, out PlanetaryUnitState? unit) || !unit.IsAlive)
+        {
+            return [];
+        }
+
+        var targets = new List<HexCoord>(6);
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (!Dimensions.TryResolveNeighbor(unit.Position, dir, out HexCoord neighbor))
+            {
+                continue;
+            }
+
+            int index = Dimensions.ResolveAxialIndex(neighbor, out HexCoord canonicalNeighbor);
+            if (canonicalNeighbor == unit.Position || targets.Contains(canonicalNeighbor))
+            {
+                continue;
+            }
+
+            TerrainKind terrain = _terrain[index];
+            if (!terrain.IsPassableByLandUnit())
+            {
+                continue;
+            }
+
+            bool isRoad = _roadTiles.Contains(canonicalNeighbor);
+            int stepCost = isRoad && unit.HasRoadStrideBonus ? 0 : terrain.GetMovementCost();
+            if (unit.MovementPoints >= stepCost)
+            {
+                targets.Add(canonicalNeighbor);
+            }
+        }
+
+        return targets;
+    }
+
+    /// <summary>
+    /// Computes the road-aware shortest passable land path for <paramref name="unitId"/> to <paramref name="targetCoord"/>.
+    /// </summary>
+    public HexPathResult FindUnitPath(int unitId, HexCoord targetCoord, bool maskUnexplored = false)
+    {
+        if (!TryGetUnit(unitId, out PlanetaryUnitState? unit))
+        {
+            return HexPathResult.Unreachable;
+        }
+
+        return UnitPathfinder.FindPath(
+            Dimensions,
+            _terrain,
+            unit,
+            targetCoord,
+            _roadTiles,
+            maskUnexplored ? Fog : null);
+    }
+
+    /// <summary>
+    /// Attempts to move unit <paramref name="unitId"/> along the road-aware shortest passable path to <paramref name="targetCoord"/>.
+    /// </summary>
+    public bool TryMoveUnit(int unitId, HexCoord targetCoord)
+    {
+        if (!TryGetUnit(unitId, out PlanetaryUnitState? unit) || !unit.IsAlive)
+        {
+            return false;
+        }
+
+        HexPathResult path = UnitPathfinder.FindPath(Dimensions, _terrain, unit, targetCoord, _roadTiles);
+        if (!path.IsReachable || path.Steps.Count == 0)
+        {
+            return false;
+        }
+
+        return TryMoveUnitAlongPath(unitId, path.Steps);
+    }
+
+    /// <summary>
+    /// Attempts to move unit <paramref name="unitId"/> step-by-step along <paramref name="steps"/>,
+    /// revealing player Fog when owned by the player and syncing <see cref="Settler"/> if applicable.
+    /// </summary>
+    public bool TryMoveUnitAlongPath(int unitId, IReadOnlyList<HexCoord> steps)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        if (!TryGetUnit(unitId, out PlanetaryUnitState? unit) || !unit.IsAlive)
+        {
+            return false;
+        }
+
+        bool isPlayerUnit = string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal);
+        if (!unit.MoveAlongPath(Dimensions, _terrain, steps, _roadTiles, isPlayerUnit ? Fog : null))
+        {
+            return false;
+        }
+
+        if (_primarySettlerUnitId == unit.Id)
+        {
+            Settler = Settler with
+            {
+                Position = unit.Position,
+                MovementPoints = unit.MovementPoints,
+            };
+        }
+
+        RefreshActiveVision();
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to execute specialized <paramref name="actionKind"/> for unit <paramref name="unitId"/>
+    /// against optional <paramref name="targetCoord"/>, enforcing action point costs and deterministic rules.
+    /// </summary>
+    public bool TryExecuteUnitAction(int unitId, UnitActionKind actionKind, HexCoord? targetCoord = null)
+    {
+        if (!TryGetUnit(unitId, out PlanetaryUnitState? unit))
+        {
+            LastUnitActionResult = UnitActionResult.Failure(
+                actionKind,
+                Math.Max(0, unitId),
+                targetCoord ?? default,
+                "Selected unit no longer exists.");
+            return false;
+        }
+
+        if (actionKind == UnitActionKind.FoundSettlement &&
+            Sites.TryGetSiteAt(unit.Position, out _))
+        {
+            LastUnitActionResult = UnitActionResult.Failure(
+                actionKind,
+                unit.Id,
+                unit.Position,
+                "A specialized strategic site already occupies this tile.");
+            return false;
+        }
+
+        var context = new PlanetaryUnitActionContext(
+            Dimensions,
+            _terrain,
+            Fog,
+            BorderGrid,
+            _units,
+            _roadTiles,
+            _settlements,
+            IsRivalBorderTile,
+            TryAttackRivalOutpost,
+            _resourceDeposits,
+            _tileImprovements,
+            Stockpile,
+            coord => Sites.TryGetSiteAt(coord, out _));
+
+        UnitActionResult result = PlanetaryUnitActionResolver.Execute(unit, actionKind, targetCoord, context);
+        LastUnitActionResult = result;
+        if (!result.Succeeded)
+        {
+            return false;
+        }
+
+        bool primaryWasAliveBefore = _primarySettlerUnitId.HasValue;
+        SyncPrimarySettlerState();
+        bool primaryKilledOrConsumed = primaryWasAliveBefore && !_primarySettlerUnitId.HasValue;
+
+        if (actionKind == UnitActionKind.FoundSettlement || primaryKilledOrConsumed || !unit.IsAlive || result.TargetDefeated)
+        {
+            RefreshActiveVision();
+        }
+
+        return true;
+    }
+
+    internal static bool AreAdjacent(HexMapDimensions dimensions, HexCoord origin, HexCoord canonicalTarget)
+    {
+        if (canonicalTarget == origin)
+        {
+            return false;
+        }
+
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (dimensions.TryResolveNeighbor(origin, dir, out HexCoord neighbor) &&
+                neighbor == canonicalTarget)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void SyncPrimarySettlerState()
+    {
+        if (!_primarySettlerUnitId.HasValue)
+        {
+            return;
+        }
+
+        if (TryGetUnit(_primarySettlerUnitId.Value, out PlanetaryUnitState? primarySettler) && primarySettler.IsAlive)
+        {
+            Settler = new SettlerUnit(
+                primarySettler.Position,
+                primarySettler.MovementPoints,
+                primarySettler.MaxMovementPoints,
+                IsAlive: true);
+        }
+        else
+        {
+            Settler = new SettlerUnit(Settler.Position, 0, Settler.MaxMovementPoints, IsAlive: false);
+            _primarySettlerUnitId = null;
+        }
+    }
+
+    private bool IsAdjacent(HexCoord origin, HexCoord canonicalTarget) =>
+        AreAdjacent(Dimensions, origin, canonicalTarget);
+
+    private bool TryGetPrimarySettlerUnit([NotNullWhen(true)] out PlanetaryUnitState? primarySettler)
+    {
+        if (_primarySettlerUnitId.HasValue &&
+            TryGetUnit(_primarySettlerUnitId.Value, out PlanetaryUnitState? candidate) &&
+            candidate.IsAlive)
+        {
+            primarySettler = candidate;
+            return true;
+        }
+
+        primarySettler = null;
+        return false;
+    }
+}

@@ -13,10 +13,12 @@
     <Project Path="benchmarks/Civitas.Benchmarks/Civitas.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Civitas.Application/Civitas.Application.csproj" />
     <Project Path="src/Civitas.Client/Civitas.Client.csproj" />
     <Project Path="src/Civitas.Core/Civitas.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Civitas.Application.Tests/Civitas.Application.Tests.csproj" />
     <Project Path="tests/Civitas.Architecture.Tests/Civitas.Architecture.Tests.csproj" />
     <Project Path="tests/Civitas.Core.Tests/Civitas.Core.Tests.csproj" />
   </Folder>

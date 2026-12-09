@@ -1,0 +1,199 @@
+using Civitas.Core.Economy;
+using Civitas.Core.Improvements;
+using Civitas.Core.Simulation;
+using Civitas.Core.Sites;
+using Civitas.Core.Space;
+using Civitas.Core.Units;
+using Civitas.Core.Weather;
+using Civitas.Core.World;
+
+namespace Civitas.Application.Services;
+
+/// <summary>
+/// Serializable stockpile balances stored inside <see cref="CampaignSaveSnapshot"/>.
+/// </summary>
+public sealed record StockpileSnapshot(
+    int Food,
+    int Materials,
+    int Energy,
+    int Credits,
+    int SpaceMetals,
+    int FusionFuel,
+    int Exotics)
+{
+    /// <summary>Creates a <see cref="StockpileSnapshot"/> from a live <see cref="ResourceStockpile"/>.</summary>
+    public static StockpileSnapshot FromStockpile(ResourceStockpile stockpile)
+    {
+        ArgumentNullException.ThrowIfNull(stockpile);
+        return new StockpileSnapshot(
+            stockpile.Get(ResourceKind.Food),
+            stockpile.Get(ResourceKind.Materials),
+            stockpile.Get(ResourceKind.Energy),
+            stockpile.Get(ResourceKind.Credits),
+            stockpile.Get(ResourceKind.SpaceMetals),
+            stockpile.Get(ResourceKind.FusionFuel),
+            stockpile.Get(ResourceKind.Exotics));
+    }
+
+    /// <summary>Materializes a live <see cref="ResourceStockpile"/> from this snapshot.</summary>
+    public ResourceStockpile ToStockpile() =>
+        new(Food, Materials, Energy, Credits, SpaceMetals, FusionFuel, Exotics);
+}
+
+/// <summary>Serializable settlement entry captured in <see cref="CampaignSaveSnapshot"/>.</summary>
+public sealed record SettlementSaveEntry(int Q, int R, SettlementStage Stage);
+
+/// <summary>Serializable specialized site entry captured in <see cref="CampaignSaveSnapshot"/>.</summary>
+public sealed record SpecializedSiteSaveEntry(
+    int Id,
+    SpecializedSiteKind Kind,
+    string OwnerCivId,
+    int Q,
+    int R,
+    string Name,
+    int FoundedTurn,
+    bool IsConcealed,
+    bool IsRevealedToRivals);
+
+/// <summary>Serializable planetary unit entry captured in <see cref="CampaignSaveSnapshot"/>.</summary>
+public sealed record PlanetaryUnitSaveEntry(
+    int Id,
+    UnitKind Kind,
+    string OwnerCivId,
+    int Q,
+    int R,
+    int MovementPoints,
+    int MaxMovementPoints,
+    int ActionPoints,
+    int MaxActionPoints,
+    int Health,
+    bool IsFortified,
+    bool IsStealthed);
+
+/// <summary>Serializable tile improvement entry captured in <see cref="CampaignSaveSnapshot"/>.</summary>
+public sealed record TileImprovementSaveEntry(int Q, int R, TileImprovementKind Kind);
+
+/// <summary>Serializable axial hex coordinate entry captured in <see cref="CampaignSaveSnapshot"/>.</summary>
+public sealed record HexCoordSaveEntry(int Q, int R);
+
+/// <summary>Serializable active weather cell captured in <see cref="CampaignSaveSnapshot"/>.</summary>
+public sealed record WeatherCellSaveEntry(int Q, int R, WeatherKind Kind, int RemainingTurns);
+
+/// <summary>
+/// Versioned, JSON-serializable snapshot of a multi-scale campaign state covering seed, turn, active scale,
+/// resource stockpile, settlements, specialized sites, units, progression unlocks, tile improvements, roads, and weather.
+/// </summary>
+[CLSCompliant(false)]
+public sealed record CampaignSaveSnapshot(
+    int FormatVersion,
+    ulong SeedValue,
+    int TurnNumber,
+    MapScale ActiveScale,
+    StockpileSnapshot Stockpile,
+    IReadOnlyList<SettlementSaveEntry> Settlements,
+    IReadOnlyList<SpecializedSiteSaveEntry> SpecializedSites,
+    IReadOnlyList<PlanetaryUnitSaveEntry> Units,
+    IReadOnlyList<string> UnlockedProgressionNodeIds,
+    IReadOnlyList<TileImprovementSaveEntry> Improvements,
+    IReadOnlyList<HexCoordSaveEntry> RoadTiles,
+    IReadOnlyList<WeatherCellSaveEntry> ActiveWeather)
+{
+    /// <summary>Current save schema version written by <see cref="JsonCampaignSaveService"/>.</summary>
+    public const int CurrentFormatVersion = 1;
+
+    /// <summary>
+    /// Captures a deterministic <see cref="CampaignSaveSnapshot"/> from a live <see cref="MultiScaleCampaignSession"/>.
+    /// </summary>
+    public static CampaignSaveSnapshot FromCampaign(MultiScaleCampaignSession campaign)
+    {
+        ArgumentNullException.ThrowIfNull(campaign);
+
+        PlanetTurnSession session = campaign.ActivePlanetSession;
+        HexMapDimensions dimensions = campaign.PlanetDimensions;
+
+        var settlements = new List<SettlementSaveEntry>(session.Settlements.Count);
+        foreach ((int tileIndex, SettlementStage stage) in session.Settlements)
+        {
+            int col = tileIndex % dimensions.Width;
+            int row = tileIndex / dimensions.Width;
+            HexCoord coord = HexCoord.FromOffset(col, row);
+            settlements.Add(new SettlementSaveEntry(coord.Q, coord.R, stage));
+        }
+
+        var sites = new List<SpecializedSiteSaveEntry>(session.Sites.AllSites.Count);
+        foreach (SpecializedSiteState site in session.Sites.AllSites)
+        {
+            sites.Add(new SpecializedSiteSaveEntry(
+                site.Id,
+                site.Kind,
+                site.OwnerCivId,
+                site.Position.Q,
+                site.Position.R,
+                site.Name,
+                site.FoundedTurn,
+                site.IsConcealed,
+                site.IsRevealedToRivals));
+        }
+
+        var units = new List<PlanetaryUnitSaveEntry>(session.Units.Count);
+        foreach (PlanetaryUnitState unit in session.Units)
+        {
+            units.Add(new PlanetaryUnitSaveEntry(
+                unit.Id,
+                unit.Kind,
+                unit.OwnerCivId,
+                unit.Position.Q,
+                unit.Position.R,
+                unit.MovementPoints,
+                unit.MaxMovementPoints,
+                unit.ActionPoints,
+                unit.MaxActionPoints,
+                unit.Health,
+                unit.IsFortified,
+                unit.IsStealthed));
+        }
+
+        var improvements = new List<TileImprovementSaveEntry>();
+        ReadOnlySpan<TileImprovementKind> improvementSpan = session.TileImprovements;
+        for (int index = 0; index < improvementSpan.Length; index++)
+        {
+            TileImprovementKind kind = improvementSpan[index];
+            if (kind == TileImprovementKind.None)
+            {
+                continue;
+            }
+
+            int col = index % dimensions.Width;
+            int row = index / dimensions.Width;
+            HexCoord coord = HexCoord.FromOffset(col, row);
+            improvements.Add(new TileImprovementSaveEntry(coord.Q, coord.R, kind));
+        }
+
+        var roads = new List<HexCoordSaveEntry>(session.RoadTiles.Count);
+        foreach (HexCoord roadCoord in session.RoadTiles)
+        {
+            roads.Add(new HexCoordSaveEntry(roadCoord.Q, roadCoord.R));
+        }
+
+        IReadOnlyList<WeatherCell> activeWeatherCells = session.Weather.GetActiveCells();
+        var weather = new List<WeatherCellSaveEntry>(activeWeatherCells.Count);
+        foreach (WeatherCell cell in activeWeatherCells)
+        {
+            weather.Add(new WeatherCellSaveEntry(cell.Coord.Q, cell.Coord.R, cell.Kind, cell.RemainingTurns));
+        }
+
+        return new CampaignSaveSnapshot(
+            CurrentFormatVersion,
+            campaign.WorldSeed.Value,
+            campaign.TurnNumber,
+            campaign.ActiveScale,
+            StockpileSnapshot.FromStockpile(campaign.EmpireStockpile),
+            settlements,
+            sites,
+            units,
+            [.. session.Progression.UnlockedNodeIds],
+            improvements,
+            roads,
+            weather);
+    }
+}
