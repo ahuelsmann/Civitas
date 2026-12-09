@@ -6,6 +6,7 @@ using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 using Godot;
@@ -178,6 +179,8 @@ public partial class CommandLedgerHud : CanvasLayer
         int RoadTileCount,
         int TileImprovementCount,
         TerrainKind ContextTileTerrain,
+        TerrainVariant ContextTileVariant,
+        PlanetBodyKind ContextBodyKind,
         TileImprovementKind ContextTileImprovement,
         string? UnitStatusMessage,
         CityBuildTool ActiveCityTool,
@@ -271,7 +274,9 @@ public partial class CommandLedgerHud : CanvasLayer
         string? cityStatusMessage = null,
         VisualSkin2DId skin2D = VisualSkin2DId.IllustratedFigures,
         bool isFogEnabled = true,
-        TimeOfDayMode timeMode = TimeOfDayMode.AutoCycle)
+        TimeOfDayMode timeMode = TimeOfDayMode.AutoCycle,
+        PlanetMap? activePlanetMap = null,
+        PlanetBodyKind activeBodyKind = PlanetBodyKind.Terrestrial)
     {
         if (_turnLabel is null)
         {
@@ -284,6 +289,9 @@ public partial class CommandLedgerHud : CanvasLayer
         TerrainKind contextTerrain = session.Dimensions.IsOffsetInBounds(ctxCol, ctxRow)
             ? session.GetTerrain(ctxCol, ctxRow)
             : TerrainKind.Ocean;
+        TerrainVariant contextVariant = activePlanetMap is not null && session.Dimensions.IsOffsetInBounds(ctxCol, ctxRow)
+            ? activePlanetMap.GetTerrainVariant(ctxCol, ctxRow)
+            : TerrainVariant.Standard;
         TileImprovementKind contextImprovement = session.Dimensions.IsOffsetInBounds(ctxCol, ctxRow)
             ? session.GetTileImprovement(ctxCol, ctxRow)
             : TileImprovementKind.None;
@@ -326,6 +334,8 @@ public partial class CommandLedgerHud : CanvasLayer
             session.RoadTiles.Count,
             tileImprovementCount,
             contextTerrain,
+            contextVariant,
+            activeBodyKind,
             contextImprovement,
             unitStatusMessage,
             activeCityTool,
@@ -347,7 +357,7 @@ public partial class CommandLedgerHud : CanvasLayer
         UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, hasAnyUrbanSettlement, isSpaceEra);
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
-        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage, isFogEnabled);
+        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage, isFogEnabled, contextVariant, activeBodyKind);
         SyncCameraToggleButtons(isGridVisible, isFogEnabled, viewMode, skin2D, visualSkin, timeMode);
     }
 

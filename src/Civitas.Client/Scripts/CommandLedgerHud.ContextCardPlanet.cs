@@ -6,6 +6,7 @@ using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 using Godot;
@@ -22,7 +23,9 @@ public partial class CommandLedgerHud
         int? selectedPlanetUnitId,
         PlanetaryUnitState? selectedUnit,
         string? unitStatusMessage,
-        bool isFogEnabled)
+        bool isFogEnabled,
+        TerrainVariant terrainVariant,
+        PlanetBodyKind bodyKind)
     {
         HexCoord targetCoord = selectedCoord ?? selectedUnit?.Position ?? session.Settler.Position;
         (int col, int row) = targetCoord.ToOffset();
@@ -44,7 +47,8 @@ public partial class CommandLedgerHud
         }
 
         TerrainKind terrain = session.GetTerrain(col, row);
-        string terrainLabel = terrain.GetDisplayName();
+        TerrainVariant effectiveVariant = TerrainVariantCatalog.ResolveEffectiveVariant(bodyKind, terrain, terrainVariant);
+        string terrainLabel = string.Create(CultureInfo.InvariantCulture, $"{terrain.GetDisplayName()} · {TerrainVariantCatalog.GetVariantDisplayName(terrain, effectiveVariant, bodyKind)}");
         string passText = terrain.IsPassableByLandUnit()
             ? string.Create(CultureInfo.InvariantCulture, $"Passable ({terrain.GetMovementCost()} MP)")
             : "Impassable";

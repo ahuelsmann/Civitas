@@ -18,111 +18,50 @@ internal static partial class BiomePropMeshBuilder
         TerrainKind terrain,
         Vector3 tileTop,
         int seed,
-        bool leaveCenterClear)
+        bool leaveCenterClear,
+        TerrainVariant variant = default)
     {
         ArgumentNullException.ThrowIfNull(shadedSurface);
         ArgumentNullException.ThrowIfNull(emissiveSurface);
 
         switch (terrain)
         {
+            case TerrainKind.Grassland:
+                AddGrasslandVariantProps(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                break;
             case TerrainKind.Plains:
-                AddPlainsWildflowers(shadedSurface, tileTop, seed, leaveCenterClear);
+                AddPlainsVariantWildflowers(shadedSurface, tileTop, seed, leaveCenterClear, variant);
                 break;
             case TerrainKind.Desert:
-                AddDesertAccents(shadedSurface, tileTop, seed, leaveCenterClear);
+                AddDesertVariantAccents(shadedSurface, tileTop, seed, leaveCenterClear, variant);
                 break;
             case TerrainKind.DesertDunes:
-                AddDesertDunes(shadedSurface, tileTop, seed, leaveCenterClear);
+                AddDesertDunesVariant(shadedSurface, tileTop, seed, leaveCenterClear, variant);
                 break;
             case TerrainKind.Oasis:
-                AddOasisPalms(shadedSurface, emissiveSurface, tileTop, seed, leaveCenterClear);
+                AddOasisVariantPalms(shadedSurface, emissiveSurface, tileTop, seed, leaveCenterClear, variant);
                 break;
             case TerrainKind.Jungle:
-                AddJungleCanopy(shadedSurface, tileTop, seed, leaveCenterClear);
+                AddJungleVariantCanopy(shadedSurface, tileTop, seed, leaveCenterClear, variant);
                 break;
             case TerrainKind.Marsh:
-                AddMarshWetlands(shadedSurface, tileTop, seed, leaveCenterClear);
+                AddMarshVariantWetlands(shadedSurface, tileTop, seed, leaveCenterClear, variant);
                 break;
             case TerrainKind.Tundra:
-                AddTundraFrostPines(shadedSurface, tileTop, seed, leaveCenterClear);
+                AddTundraVariantFrostPines(shadedSurface, tileTop, seed, leaveCenterClear, variant);
                 break;
             case TerrainKind.Snow:
-                AddSnowDrifts(shadedSurface, tileTop, seed, leaveCenterClear);
+                AddSnowVariantDrifts(shadedSurface, tileTop, seed, leaveCenterClear, variant);
                 break;
             case TerrainKind.Glacier:
-                AddGlacierSpires(shadedSurface, emissiveSurface, tileTop, seed);
+                AddGlacierVariantSpires(shadedSurface, emissiveSurface, tileTop, seed, variant);
                 break;
             case TerrainKind.Volcano:
-                AddVolcanoCrater(shadedSurface, emissiveSurface, tileTop, seed);
+                AddVolcanoVariantCrater(shadedSurface, emissiveSurface, tileTop, seed, variant);
                 break;
             case TerrainKind.CoralReef:
-                AddCoralReefClusters(shadedSurface, emissiveSurface, tileTop, seed);
+                AddCoralReefVariantClusters(shadedSurface, emissiveSurface, tileTop, seed, variant);
                 break;
-        }
-    }
-
-    private static void AddPlainsWildflowers(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear)
-    {
-        uint h = unchecked((uint)seed);
-        Color stemGreen = Color.FromHtml("#4D9B24");
-        Color[] petalColors =
-        [
-            Color.FromHtml("#FDE047"), // sunny buttercup
-            Color.FromHtml("#FFFDF7"), // daisy white
-            Color.FromHtml("#F472B6"), // wild rose pink
-            Color.FromHtml("#C084FC"), // meadow lavender
-        ];
-
-        int count = leaveCenterClear ? 4 : 7;
-        for (int i = 0; i < count; i++)
-        {
-            uint s = NextHash(h ^ ((uint)i * 747796405u));
-            float angle = ((s & 0xFF) / 255.0f) * MathF.Tau;
-            float dist = leaveCenterClear
-                ? 0.44f + (((s >> 8) & 0x3F) / 63.0f * 0.22f)
-                : 0.14f + (((s >> 8) & 0x3F) / 63.0f * 0.52f);
-            Vector3 p = tileTop + new Vector3(MathF.Cos(angle) * dist, 0.0f, MathF.Sin(angle) * dist);
-            Color blossom = petalColors[(s >> 16) % (uint)petalColors.Length];
-
-            HexMeshBuilder.AddCone(shaded, p, 0.045f, 0.065f, 5, stemGreen);
-            HexMeshBuilder.AddBox(shaded, p + new Vector3(0.0f, 0.072f, 0.0f), new Vector3(0.055f, 0.030f, 0.055f), blossom, blossom);
-        }
-    }
-
-    private static void AddDesertAccents(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear)
-    {
-        uint h = unchecked((uint)seed);
-        Color sandStone = Color.FromHtml("#C48F45");
-        Color sandStoneShade = Color.FromHtml("#9E6D2E");
-        Color cactusGreen = Color.FromHtml("#3F8F45");
-        Color cactusDark = Color.FromHtml("#2E6B33");
-
-        float sign = (h & 1) == 0 ? 1.0f : -1.0f;
-        Vector3 rockPos = tileTop + new Vector3(-0.36f * sign, 0.0f, -0.22f);
-        HexMeshBuilder.AddPrism(shaded, rockPos, 0.11f, 0.08f, 5, sandStone, sandStoneShade);
-
-        Vector3 cactusPos = tileTop + new Vector3((leaveCenterClear ? 0.45f : 0.26f) * sign, 0.0f, 0.24f);
-        HexMeshBuilder.AddPrism(shaded, cactusPos, 0.036f, 0.18f, 6, cactusGreen, cactusDark);
-        HexMeshBuilder.AddBox(shaded, cactusPos + new Vector3(0.055f, 0.11f, 0.0f), new Vector3(0.06f, 0.025f, 0.025f), cactusGreen, cactusDark);
-        HexMeshBuilder.AddPrism(shaded, cactusPos + new Vector3(0.075f, 0.11f, 0.0f), 0.020f, 0.07f, 5, cactusGreen, cactusDark);
-    }
-
-    private static void AddDesertDunes(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear)
-    {
-        uint h = unchecked((uint)seed);
-        Color sunlitSand = Color.FromHtml("#F9DF8B");
-        Color shadowSand = Color.FromHtml("#C99B3B");
-        float yaw = ((h & 0x3F) / 63.0f - 0.5f) * 0.70f;
-
-        if (!leaveCenterClear)
-        {
-            AddSandDuneRidge(shaded, tileTop + new Vector3(-0.08f, -0.01f, -0.14f), 0.52f, 0.20f, 0.22f, yaw, sunlitSand, shadowSand);
-            AddSandDuneRidge(shaded, tileTop + new Vector3(0.16f, -0.01f, 0.24f), 0.42f, 0.16f, 0.16f, yaw + 0.18f, sunlitSand, shadowSand);
-        }
-        else
-        {
-            AddSandDuneRidge(shaded, tileTop + new Vector3(-0.42f, -0.01f, -0.28f), 0.30f, 0.13f, 0.15f, yaw, sunlitSand, shadowSand);
-            AddSandDuneRidge(shaded, tileTop + new Vector3(0.42f, -0.01f, 0.28f), 0.30f, 0.13f, 0.15f, yaw, sunlitSand, shadowSand);
         }
     }
 
@@ -154,30 +93,6 @@ internal static partial class BiomePropMeshBuilder
         // Steep leeward slipface (-Z side)
         HexMeshBuilder.AddFlatTriangle(shaded, endR, midCrest, backMid, shadowColor);
         HexMeshBuilder.AddFlatTriangle(shaded, backMid, midCrest, endL, shadowColor);
-    }
-
-    private static void AddOasisPalms(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed, bool leaveCenterClear)
-    {
-        uint h = unchecked((uint)seed);
-        Color poolDeep = Color.FromHtml("#06B6D4");
-        Color poolGlow = Color.FromHtml("#67E8F9");
-        Color rimGrass = Color.FromHtml("#65B832");
-        Color stoneRim = Color.FromHtml("#B89C72");
-
-        Vector3 poolCenter = leaveCenterClear ? tileTop + new Vector3(-0.32f, 0.0f, 0.24f) : tileTop + new Vector3(-0.04f, 0.0f, 0.04f);
-        float poolRadius = leaveCenterClear ? 0.22f : 0.34f;
-        HexMeshBuilder.AddFlatDisc(shaded, poolCenter, poolRadius * 1.24f, tileTop.Y + 0.010f, 10, rimGrass);
-        HexMeshBuilder.AddFlatDisc(emissive, poolCenter, poolRadius, tileTop.Y + 0.016f, 10, poolDeep);
-        HexMeshBuilder.AddFlatRing(emissive, poolCenter, poolRadius * 0.72f, poolRadius * 0.94f, tileTop.Y + 0.018f, 10, poolGlow with { A = 0.65f });
-        HexMeshBuilder.AddBox(shaded, poolCenter + new Vector3(poolRadius * 0.95f, 0.03f, -poolRadius * 0.35f), new Vector3(0.10f, 0.06f, 0.09f), stoneRim, stoneRim);
-
-        float flip = (h & 1) == 0 ? 1.0f : -1.0f;
-        AddPalmTree(shaded, poolCenter + new Vector3(poolRadius * 0.75f * flip, 0.0f, -poolRadius * 0.70f), height: 0.42f, leanX: -0.10f * flip, leanZ: 0.08f, seed);
-        AddPalmTree(shaded, poolCenter + new Vector3(-poolRadius * 0.85f * flip, 0.0f, poolRadius * 0.52f), height: 0.34f, leanX: 0.08f * flip, leanZ: -0.06f, seed + 17);
-        if (!leaveCenterClear)
-        {
-            AddPalmTree(shaded, poolCenter + new Vector3(poolRadius * 0.55f * flip, 0.0f, poolRadius * 0.78f), height: 0.30f, leanX: -0.05f * flip, leanZ: -0.07f, seed + 43);
-        }
     }
 
     private static void AddPalmTree(SurfaceTool shaded, Vector3 basePos, float height, float leanX, float leanZ, int seed)
@@ -372,25 +287,6 @@ internal static partial class BiomePropMeshBuilder
         // Tiny alpine pines tucked among the lower foothills
         HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.56f * flip, 0.04f, 0.12f), 0.09f, 0.20f, 5, alpinePine);
         HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.52f * flip, 0.04f, 0.08f), 0.08f, 0.18f, 5, alpinePine);
-    }
-
-    private static void AddGlacierSpires(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed)
-    {
-        Color iceLight = Color.FromHtml("#E0F2FE");
-        Color iceMid = Color.FromHtml("#7DD3FC");
-        Color iceDeep = Color.FromHtml("#0284C7");
-        Color iceShelf = Color.FromHtml("#BAE6FD");
-        Color iceGlow = Color.FromHtml("#38BDF8");
-
-        // Broad crystalline ice-shelf apron blending glacier spires into surrounding snow/coast
-        HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(0.0f, -0.02f, 0.0f), 0.72f, 0.09f, 6, iceShelf, iceMid);
-
-        float flip = (seed & 1) == 0 ? 1.0f : -1.0f;
-        HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.10f * flip, 0.04f, -0.06f), 0.44f, 0.72f, 5, iceMid);
-        HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.28f * flip, 0.04f, 0.18f), 0.32f, 0.50f, 5, iceLight);
-        HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.34f * flip, 0.03f, 0.24f), 0.26f, 0.38f, 4, iceDeep);
-        HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.36f * flip, 0.03f, -0.26f), 0.22f, 0.30f, 4, iceLight);
-        HexMeshBuilder.AddFlatRing(emissive, tileTop, 0.36f, 0.48f, tileTop.Y + 0.016f, 6, iceGlow with { A = 0.38f });
     }
 
     private static void AddVolcanoCrater(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed)

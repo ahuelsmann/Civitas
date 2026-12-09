@@ -22,7 +22,8 @@ internal static partial class HexMeshBuilder
         Color skirtColor,
         VisualSkin3DProfile skin,
         float wrapPeriodX,
-        int seed)
+        int seed,
+        TerrainVariant variant = default)
     {
         ArgumentNullException.ThrowIfNull(landSurface);
         ArgumentNullException.ThrowIfNull(waterSurface);
@@ -35,7 +36,7 @@ internal static partial class HexMeshBuilder
         SurfaceTool targetSurface = selfIsWater ? waterSurface : landSurface;
         uint hash = unchecked((uint)seed);
         float tileBias = (((hash & 0x1F) / 31.0f) - 0.5f) * 0.045f;
-        Color baseTop = AdjustColorLuminance(plateauColor, tileBias);
+        Color baseTop = ApplyTerrainVariantTint(AdjustColorLuminance(plateauColor, tileBias), variant, selfIsWater);
 
         // Compute deterministic periodic world-space coastal corner & midpoint contours (0 seams across tiles & E-W wrap).
         Span<Vector3> outerCorners = stackalloc Vector3[6];
@@ -370,14 +371,15 @@ internal static partial class HexMeshBuilder
         Color plateauColor,
         Color bevelColor,
         Color skirtColor,
-        int seed)
+        int seed,
+        TerrainVariant variant = default)
     {
         ArgumentNullException.ThrowIfNull(surface);
 
         // Compute deterministic per-tile and per-wedge color nuance for living low-poly facets.
         uint hash = unchecked((uint)seed);
         float tileBias = (((hash & 0x1F) / 31.0f) - 0.5f) * 0.055f;
-        Color baseTop = AdjustColorLuminance(plateauColor, tileBias);
+        Color baseTop = ApplyTerrainVariantTint(AdjustColorLuminance(plateauColor, tileBias), variant, isWater: false);
 
         // Compute shared corner heights across adjacent tiles of similar elevation so Land and Water
         // form continuous, gap-free surfaces without boardgame bevel trenches.
@@ -548,6 +550,30 @@ internal static partial class HexMeshBuilder
             new Vector3(outer0.X, y, outer0.Z),
             new Vector3(outer1.X, y, outer1.Z),
             rimColor);
+    }
+
+    private static Color ApplyTerrainVariantTint(Color color, TerrainVariant variant, bool isWater)
+    {
+        float scale = isWater ? 0.55f : 1.0f;
+        return (variant.Index & 3) switch
+        {
+            1 => new Color(
+                Math.Clamp(color.R + (0.028f * scale), 0.0f, 1.0f),
+                Math.Clamp(color.G + (0.022f * scale), 0.0f, 1.0f),
+                Math.Clamp(color.B - (0.010f * scale), 0.0f, 1.0f),
+                color.A),
+            2 => new Color(
+                Math.Clamp(color.R - (0.022f * scale), 0.0f, 1.0f),
+                Math.Clamp(color.G - (0.008f * scale), 0.0f, 1.0f),
+                Math.Clamp(color.B + (0.024f * scale), 0.0f, 1.0f),
+                color.A),
+            3 => new Color(
+                Math.Clamp(color.R + (0.018f * scale), 0.0f, 1.0f),
+                Math.Clamp(color.G - (0.012f * scale), 0.0f, 1.0f),
+                Math.Clamp(color.B - (0.018f * scale), 0.0f, 1.0f),
+                color.A),
+            _ => color,
+        };
     }
 
 }

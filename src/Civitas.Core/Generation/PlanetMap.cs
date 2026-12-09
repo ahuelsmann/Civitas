@@ -12,6 +12,7 @@ namespace Civitas.Core.Generation;
 public sealed class PlanetMap
 {
     private readonly TerrainKind[] _terrain;
+    private readonly TerrainVariant[] _variants;
     private readonly TileResourceDeposit?[] _deposits;
 
     internal PlanetMap(
@@ -19,6 +20,7 @@ public sealed class PlanetMap
         PlanetKind kind,
         WorldSeed seed,
         TerrainKind[] terrain,
+        TerrainVariant[] variants,
         BorderGrid borders,
         TileResourceDeposit?[] deposits,
         HexCoord startingSettlerCoord,
@@ -28,6 +30,7 @@ public sealed class PlanetMap
         Kind = kind;
         Seed = seed;
         _terrain = terrain;
+        _variants = variants;
         Borders = borders;
         _deposits = deposits;
         StartingSettlerCoord = startingSettlerCoord;
@@ -53,6 +56,11 @@ public sealed class PlanetMap
     /// Gets a read-only span over the generated <see cref="TerrainKind"/> buffer in row-major odd-r offset order.
     /// </summary>
     public ReadOnlySpan<TerrainKind> TerrainTiles => _terrain;
+
+    /// <summary>
+    /// Gets a read-only span over the deterministic <see cref="TerrainVariant"/> buffer in row-major odd-r offset order.
+    /// </summary>
+    public ReadOnlySpan<TerrainVariant> TerrainVariants => _variants;
 
     /// <summary>
     /// Gets the tile-owned border grid populated with any initial sample border/crossing line.
@@ -88,6 +96,19 @@ public sealed class PlanetMap
         _terrain[Dimensions.ResolveAxialIndex(coord, out _)];
 
     /// <summary>
+    /// Gets the visual <see cref="TerrainVariant"/> at canonical offset coordinates <c>(col, row)</c>.
+    /// </summary>
+    public TerrainVariant GetTerrainVariant(int col, int row) =>
+        _variants[Dimensions.ResolveOffsetIndex(col, row)];
+
+    /// <summary>
+    /// Gets the visual <see cref="TerrainVariant"/> at axial coordinate <paramref name="coord"/>,
+    /// applying East-West wrapping when enabled.
+    /// </summary>
+    public TerrainVariant GetTerrainVariant(HexCoord coord) =>
+        _variants[Dimensions.ResolveAxialIndex(coord, out _)];
+
+    /// <summary>
     /// Gets the <see cref="TileResourceDeposit"/> at canonical offset coordinates <c>(col, row)</c>, or <see langword="null"/> if absent.
     /// </summary>
     public TileResourceDeposit? GetResourceDeposit(int col, int row) =>
@@ -103,6 +124,11 @@ public sealed class PlanetMap
     /// Returns a fresh defensive copy of the row-major <see cref="TerrainKind"/> array.
     /// </summary>
     public TerrainKind[] ToTerrainArray() => [.. _terrain];
+
+    /// <summary>
+    /// Returns a fresh defensive copy of the row-major <see cref="TerrainVariant"/> array.
+    /// </summary>
+    public TerrainVariant[] ToTerrainVariantArray() => [.. _variants];
 
     /// <summary>
     /// Returns a fresh defensive copy of the row-major <see cref="TileResourceDeposit"/> buffer.

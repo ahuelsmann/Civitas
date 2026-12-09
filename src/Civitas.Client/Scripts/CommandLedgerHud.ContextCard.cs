@@ -3,6 +3,7 @@ using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -24,7 +25,9 @@ public partial class CommandLedgerHud
         CityBuildTool activeCityTool,
         HexCoord? citySelectedCoord,
         string? cityStatusMessage,
-        bool isFogEnabled)
+        bool isFogEnabled,
+        TerrainVariant contextVariant,
+        PlanetBodyKind activeBodyKind)
     {
         int camps = session.CountSettlements(SettlementStage.PioneerCamp);
         int cities = session.CountSettlements(SettlementStage.City);
@@ -50,7 +53,7 @@ public partial class CommandLedgerHud
         }
         else
         {
-            UpdatePlanetContextText(session, borderGrid, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, isFogEnabled);
+            UpdatePlanetContextText(session, borderGrid, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, isFogEnabled, contextVariant, activeBodyKind);
             _controlsHintLabel.Text = selectedUnit is { Kind: UnitKind.RoadBuilder, IsAlive: true }
                 ? "LMB Select · RMB Drag Move · E Road · I Improve · M Terraform · Space Turn"
                 : "LMB Select · RMB Drag Move · E Action · F Fortify · B Settle · Z Site · Space Turn";

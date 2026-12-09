@@ -1,5 +1,6 @@
 using System.Globalization;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -49,6 +50,10 @@ internal sealed partial class WorldMapSceneBuilder
         Span<float> neighborHeights = stackalloc float[6];
         Span<TerrainKind> neighborTerrains = stackalloc TerrainKind[6];
 
+        PlanetBodyKind activeBodyKind = Campaign.Universe
+            .FindPlanetBySeed(Campaign.ActivePlanetDescriptor.PlanetSeed)?.BodyKind
+            ?? PlanetBodyKind.Terrestrial;
+
         for (int row = 0; row < PlanetDimensions.Height; row++)
         {
             for (int col = -PlanetWrapMarginCols; col < PlanetDimensions.Width + PlanetWrapMarginCols; col++)
@@ -58,6 +63,10 @@ internal sealed partial class WorldMapSceneBuilder
                 HexCoord canonicalCoord = HexCoord.FromOffset(canonicalCol, row);
                 Vector3 center = HexGridLayout.GetHexCenter(visualCoord, PlanetHexRadius);
                 TerrainKind terrain = Session.GetTerrain(canonicalCol, row);
+                TerrainVariant variant = TerrainVariantCatalog.ResolveEffectiveVariant(
+                    activeBodyKind,
+                    terrain,
+                    PlanetMap.GetTerrainVariant(canonicalCol, row));
                 (float height, _, Color topCol, Color bevelCol, Color skirtCol) = GetTerrainStyle(terrain);
                 Color map2DColor = GetTerrain2DColor(terrain);
 
@@ -97,7 +106,8 @@ internal sealed partial class WorldMapSceneBuilder
                         skirtCol,
                         _visualSkin,
                         wrapPeriodX,
-                        seed);
+                        seed,
+                        variant);
                 }
                 else
                 {
@@ -117,7 +127,8 @@ internal sealed partial class WorldMapSceneBuilder
                             topCol with { A = shallowAlpha },
                             bevelCol with { A = shallowAlpha },
                             skirtCol with { A = shallowAlpha },
-                            seed);
+                            seed,
+                            variant);
                     }
                     else
                     {
@@ -130,7 +141,8 @@ internal sealed partial class WorldMapSceneBuilder
                             topCol,
                             bevelCol,
                             skirtCol,
-                            seed);
+                            seed,
+                            variant);
                     }
 
                     if (terrain is TerrainKind.Coast or TerrainKind.CoralReef)
@@ -164,15 +176,15 @@ internal sealed partial class WorldMapSceneBuilder
                     HexEdgeMask borderMask = borderState.IsBorderTile
                         ? PlanetBorderGrid.GetConnectionMask(canonicalCoord)
                         : HexEdgeMask.None;
-                    AddForestFeature(terrain3DSurface, propModels, tileTop, col, row, seed, borderState.IsBorderTile, borderMask);
+                    AddForestFeature(terrain3DSurface, propModels, tileTop, col, row, seed, borderState.IsBorderTile, borderMask, variant);
                 }
                 else if (terrain == TerrainKind.Hills)
                 {
-                    HexMeshBuilder.AddHillsMounds(terrain3DSurface, tileTop, seed);
+                    HexMeshBuilder.AddHillsMounds(terrain3DSurface, tileTop, seed, variant);
                 }
                 else if (terrain == TerrainKind.Mountain)
                 {
-                    AddMountainFeature(terrain3DSurface, propModels, tileTop, col, row, seed);
+                    AddMountainFeature(terrain3DSurface, propModels, tileTop, col, row, seed, variant);
                 }
                 else
                 {
@@ -182,7 +194,8 @@ internal sealed partial class WorldMapSceneBuilder
                         terrain,
                         tileTop,
                         seed,
-                        leaveCenterClear: borderState.IsBorderTile);
+                        leaveCenterClear: borderState.IsBorderTile,
+                        variant: variant);
                 }
 
                 if (Symbolic2DBadgeLibrary.ToTerrainDecalBadgeKind(terrain) is { } decalKind)
@@ -385,8 +398,15 @@ internal sealed partial class WorldMapSceneBuilder
         int row,
         int seed,
         bool leaveCenterCorridorClear,
-        HexEdgeMask borderMask)
+        HexEdgeMask borderMask,
+        TerrainVariant variant)
     {
+        if (variant != TerrainVariant.Standard)
+        {
+            HexMeshBuilder.AddPineCluster(fallbackSurface, tileTop, seed, leaveCenterCorridorClear, variant);
+            return;
+        }
+
         uint hash = unchecked((uint)seed);
         float baseYaw = (hash & 0xFF) / 256.0f * MathF.Tau;
         float baseScale = 0.92f + (((hash >> 8) & 0x3F) / 63.0f * 0.20f);
@@ -419,7 +439,7 @@ internal sealed partial class WorldMapSceneBuilder
 
             westCluster?.Free();
             eastCluster?.Free();
-            HexMeshBuilder.AddPineCluster(fallbackSurface, tileTop, seed, leaveCenterCorridorClear: true);
+            HexMeshBuilder.AddPineCluster(fallbackSurface, tileTop, seed, leaveCenterCorridorClear: true, variant);
             return;
         }
 
@@ -439,13 +459,13 @@ internal sealed partial class WorldMapSceneBuilder
         {
             propModels.AddChild(clusterA);
             propModels.AddChild(clusterB);
-            HexMeshBuilder.AddPineCluster(fallbackSurface, tileTop, seed, leaveCenterCorridorClear: false);
+            HexMeshBuilder.AddPineCluster(fallbackSurface, tileTop, seed, leaveCenterCorridorClear: false, variant);
             return;
         }
 
         clusterA?.Free();
         clusterB?.Free();
-        HexMeshBuilder.AddPineCluster(fallbackSurface, tileTop, seed, leaveCenterCorridorClear: false);
+        HexMeshBuilder.AddPineCluster(fallbackSurface, tileTop, seed, leaveCenterCorridorClear: false, variant);
     }
 
     private static (Vector3 OffsetA, Vector3 OffsetB) ResolveClearForestOffsets(HexEdgeMask borderMask)
@@ -476,9 +496,16 @@ internal sealed partial class WorldMapSceneBuilder
         Vector3 tileTop,
         int col,
         int row,
-        int seed)
+        int seed,
+        TerrainVariant variant)
     {
         BiomePropMeshBuilder.AddMountainFoothills(fallbackSurface, tileTop, seed);
+
+        if (variant != TerrainVariant.Standard)
+        {
+            HexMeshBuilder.AddMountainPeaks(fallbackSurface, tileTop, seed, variant);
+            return;
+        }
 
         uint hash = unchecked((uint)seed);
         float yaw = (hash & 0xFF) / 256.0f * MathF.Tau;
@@ -496,7 +523,7 @@ internal sealed partial class WorldMapSceneBuilder
             return;
         }
 
-        HexMeshBuilder.AddMountainPeaks(fallbackSurface, tileTop, seed);
+        HexMeshBuilder.AddMountainPeaks(fallbackSurface, tileTop, seed, variant);
     }
 
     private (float Height, float Bevel, Color Top, Color BevelColor, Color Skirt) GetTerrainStyle(TerrainKind kind) =>

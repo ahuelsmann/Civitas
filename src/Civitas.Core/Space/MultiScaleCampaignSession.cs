@@ -1,6 +1,7 @@
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Space;
@@ -79,6 +80,8 @@ public sealed class MultiScaleCampaignSession
             HomePlanetSession.Stockpile,
             HomeStarSystemSession);
 
+        Universe = UniverseBuilder.Build(worldSeed, galaxyMap, homeSystemMap, HomePlanetMap);
+
         ActiveScale = MapScale.Planet;
         ActiveStarSystemCoord = galaxyMap.HomeSystemCoord;
         ActiveStarSystemSession = HomeStarSystemSession;
@@ -115,6 +118,9 @@ public sealed class MultiScaleCampaignSession
 
     /// <summary>Gets the galactic sector turn session.</summary>
     public GalaxyTurnSession GalaxySession { get; }
+
+    /// <summary>Gets the strongly-typed OOP universe hierarchy spanning star systems, suns, planets, and hex fields.</summary>
+    public Civitas.Core.Universe.Universe Universe { get; }
 
     /// <summary>Gets the central empire stockpile shared across homeworld and space theaters.</summary>
     public ResourceStockpile EmpireStockpile => HomePlanetSession.Stockpile;
@@ -219,8 +225,21 @@ public sealed class MultiScaleCampaignSession
     /// Lands Colony Ship <paramref name="unitId"/> in <see cref="ActiveStarSystemSession"/>, lazily materializing
     /// the target celestial body's deterministic <see cref="PlanetMap"/> and <see cref="PlanetTurnSession"/>.
     /// </summary>
-    public bool TryLandColonyShip(int unitId, out ColonizedBody? colonized) =>
-        ActiveStarSystemSession.TryLandColonyShip(unitId, out colonized);
+    public bool TryLandColonyShip(int unitId, out ColonizedBody? colonized)
+    {
+        if (!ActiveStarSystemSession.TryLandColonyShip(unitId, out colonized) || colonized is null)
+        {
+            return false;
+        }
+
+        if (Universe.FindStarSystem(ActiveStarSystemCoord) is { } starSystem)
+        {
+            starSystem.AttachSpatialMap(ActiveStarSystemSession.Map);
+            starSystem.FindPlanetAt(colonized.Descriptor.SystemCoord)?.AttachMaterializedMap(colonized.Map);
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Switches the active planetary theater to Earth or a colonized body at <paramref name="systemPlanetCoord"/>
@@ -282,6 +301,7 @@ public sealed class MultiScaleCampaignSession
 
         ActiveStarSystemCoord = canonical;
         ActiveStarSystemSession = system;
+        Universe.FindStarSystem(canonical)?.AttachSpatialMap(system.Map);
         SelectDefaultPlanetForSystem(canonical, system);
         return true;
     }
@@ -343,6 +363,7 @@ public sealed class MultiScaleCampaignSession
 
         HexCoord entryCoord = targetSystem.FindJumpGateCoord() ?? targetSystem.Map.EarthCoord;
         systemUnit = targetSystem.ReceiveTransferredUnit(removed, entryCoord);
+        Universe.FindStarSystem(unit.Position)?.AttachSpatialMap(targetSystem.Map);
         ActiveStarSystemCoord = unit.Position;
         ActiveStarSystemSession = targetSystem;
         SelectDefaultPlanetForSystem(unit.Position, targetSystem);

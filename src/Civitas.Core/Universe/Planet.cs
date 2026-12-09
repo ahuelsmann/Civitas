@@ -1,0 +1,142 @@
+using Civitas.Core.Generation;
+using Civitas.Core.World;
+
+namespace Civitas.Core.Universe;
+
+/// <summary>
+/// High-level celestial body classification for a <see cref="Planet"/> inside a <see cref="StarSystem"/>.
+/// </summary>
+public enum PlanetBodyKind
+{
+    Terrestrial = 0,
+    DesertWorld = 1,
+    IceWorld = 2,
+    GasGiant = 3,
+    Moon = 4,
+    Barren = 5,
+}
+
+/// <summary>
+/// Strongly-typed planetary domain object supporting zero-waste lazy deterministic <see cref="PlanetWorldMap"/>
+/// materialization on first access or direct injection for already-generated worlds such as Earth.
+/// </summary>
+[CLSCompliant(false)]
+public sealed class Planet
+{
+    private PlanetWorldMap? _map;
+
+    /// <summary>
+    /// Initializes a <see cref="Planet"/> with lazy deterministic map generation from <paramref name="planetSeed"/>
+    /// or an injected <paramref name="existingMap"/>.
+    /// </summary>
+    public Planet(
+        int id,
+        string name,
+        WorldSeed planetSeed,
+        HexCoord coord,
+        PlanetBodyKind bodyKind,
+        PlanetKind generationKind,
+        HexMapDimensions mapDimensions,
+        bool isHomeworld = false,
+        PlanetMap? existingMap = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(id);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!Enum.IsDefined(bodyKind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(bodyKind), bodyKind, "PlanetBodyKind must be a defined enum value.");
+        }
+
+        if (!Enum.IsDefined(generationKind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(generationKind), generationKind, "PlanetKind must be a defined enum value.");
+        }
+
+        ArgumentNullException.ThrowIfNull(mapDimensions);
+
+        if (existingMap is not null)
+        {
+            if (!Equals(existingMap.Dimensions, mapDimensions))
+            {
+                throw new ArgumentException(
+                    "Injected PlanetMap dimensions must match MapDimensions.",
+                    nameof(existingMap));
+            }
+
+            _map = new PlanetWorldMap(existingMap);
+        }
+
+        Id = id;
+        Name = name;
+        PlanetSeed = planetSeed;
+        Coord = coord;
+        BodyKind = bodyKind;
+        GenerationKind = generationKind;
+        MapDimensions = mapDimensions;
+        IsHomeworld = isHomeworld;
+    }
+
+    /// <summary>Gets the planet identifier within its <see cref="StarSystem"/>.</summary>
+    public int Id { get; }
+
+    /// <summary>Gets the planet or moon display name.</summary>
+    public string Name { get; }
+
+    /// <summary>Gets the deterministic <see cref="WorldSeed"/> governing this planet's surface generation.</summary>
+    public WorldSeed PlanetSeed { get; }
+
+    /// <summary>Gets the star-system hex coordinate occupied by this body.</summary>
+    public HexCoord Coord { get; }
+
+    /// <summary>Gets the celestial classification of this body.</summary>
+    public PlanetBodyKind BodyKind { get; }
+
+    /// <summary>Gets the procedural terrain archetype used when materializing the surface map.</summary>
+    public PlanetKind GenerationKind { get; }
+
+    /// <summary>Gets the dimensions used when materializing <see cref="Map"/>.</summary>
+    public HexMapDimensions MapDimensions { get; }
+
+    /// <summary>Gets whether this planet is the player's starting homeworld.</summary>
+    public bool IsHomeworld { get; }
+
+    /// <summary>Gets whether <see cref="Map"/> has already been materialized in memory.</summary>
+    public bool IsMapMaterialized => Volatile.Read(ref _map) is not null;
+
+    /// <summary>
+    /// Gets the strongly-typed <see cref="PlanetWorldMap"/> for this planet, lazily generating it
+    /// deterministically from <see cref="PlanetSeed"/> on first access when not pre-injected.
+    /// </summary>
+    public PlanetWorldMap Map
+    {
+        get
+        {
+            PlanetWorldMap? existing = Volatile.Read(ref _map);
+            if (existing is not null)
+            {
+                return existing;
+            }
+
+            PlanetMap generated = PlanetMapGenerator.Generate(
+                MapDimensions,
+                GenerationKind,
+                PlanetSeed,
+                includeSampleBorder: IsHomeworld,
+                bodyKind: BodyKind);
+            var wrapped = new PlanetWorldMap(generated);
+            PlanetWorldMap? prior = Interlocked.CompareExchange(ref _map, wrapped, null);
+            return prior ?? wrapped;
+        }
+    }
+
+    internal void AttachMaterializedMap(PlanetMap planetMap)
+    {
+        ArgumentNullException.ThrowIfNull(planetMap);
+        if (!Equals(planetMap.Dimensions, MapDimensions))
+        {
+            return;
+        }
+
+        _ = Interlocked.CompareExchange(ref _map, new PlanetWorldMap(planetMap), null);
+    }
+}

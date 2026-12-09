@@ -1,5 +1,6 @@
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Generation;
@@ -34,7 +35,8 @@ public static partial class PlanetMapGenerator
         HexMapDimensions dimensions,
         PlanetKind kind,
         WorldSeed seed,
-        bool includeSampleBorder = true)
+        bool includeSampleBorder = true,
+        PlanetBodyKind? bodyKind = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         BiomeProfile profile = GetBiomeProfile(kind);
@@ -146,16 +148,68 @@ public static partial class PlanetMapGenerator
             borderGrid,
             startingSettlerCoord,
             depositSeed);
+        TerrainVariant[] variants = PopulateTerrainVariants(dimensions, kind, bodyKind, terrain, seed);
 
         return new PlanetMap(
             dimensions,
             kind,
             seed,
             terrain,
+            variants,
             borderGrid,
             deposits,
             startingSettlerCoord,
             sampleCrossingCoord);
+    }
+
+    /// <summary>
+    /// Deterministically derives a <see cref="TerrainVariant"/> in <c>[0, variantCount)</c> from
+    /// <paramref name="seed"/> and canonical axial <paramref name="canonicalCoord"/>.
+    /// </summary>
+    public static TerrainVariant ComputeTerrainVariant(
+        WorldSeed seed,
+        HexCoord canonicalCoord,
+        int variantCount = TerrainVariantCatalog.DefaultVariantCount)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(variantCount, 1);
+        WorldSeed variantSeed = seed.Derive(0x5641_5249_414E_5401UL);
+        return ComputeTerrainVariantFromDerivedSeed(variantSeed, canonicalCoord, variantCount);
+    }
+
+    private static TerrainVariant ComputeTerrainVariantFromDerivedSeed(
+        WorldSeed variantSeed,
+        HexCoord canonicalCoord,
+        int variantCount)
+    {
+        ulong coordKey = unchecked(((ulong)(uint)canonicalCoord.Q << 32) | (uint)canonicalCoord.R);
+        return new TerrainVariant(variantSeed.NextInt(coordKey, variantCount));
+    }
+
+    private static TerrainVariant[] PopulateTerrainVariants(
+        HexMapDimensions dimensions,
+        PlanetKind kind,
+        PlanetBodyKind? bodyKind,
+        TerrainKind[] terrain,
+        WorldSeed seed)
+    {
+        WorldSeed variantSeed = seed.Derive(0x5641_5249_414E_5401UL);
+        var variants = new TerrainVariant[dimensions.TotalTiles];
+        for (int row = 0; row < dimensions.Height; row++)
+        {
+            for (int col = 0; col < dimensions.Width; col++)
+            {
+                int index = (row * dimensions.Width) + col;
+                int variantCount = bodyKind.HasValue
+                    ? TerrainVariantCatalog.GetVariantCount(bodyKind.Value, terrain[index])
+                    : TerrainVariantCatalog.GetVariantCount(kind, terrain[index]);
+                variants[index] = ComputeTerrainVariantFromDerivedSeed(
+                    variantSeed,
+                    HexCoord.FromOffset(col, row),
+                    variantCount);
+            }
+        }
+
+        return variants;
     }
 
     private static long PctQ30(int percent) => (percent * One) / 100L;

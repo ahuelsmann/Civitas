@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Civitas.Application.Presentation;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -173,6 +174,9 @@ public partial class Main : Node3D
             }
         }
 
+        PlanetBodyKind activeBodyKind = _sceneBuilder.Campaign.Universe
+            .FindPlanetBySeed(_sceneBuilder.Campaign.ActivePlanetDescriptor.PlanetSeed)?.BodyKind
+            ?? PlanetBodyKind.Terrestrial;
         _hud.UpdateStatus(
             _activeSeed,
             activeScale,
@@ -193,7 +197,9 @@ public partial class Main : Node3D
             _cityStatusMessage,
             _sceneBuilder.Active2DSkin,
             _sceneBuilder.IsFogEnabled,
-            _sceneBuilder.DayNightWeather.Mode);
+            _sceneBuilder.DayNightWeather.Mode,
+            _sceneBuilder.PlanetMap,
+            activeBodyKind);
 
         _spaceHud.UpdateState(
             _sceneBuilder.Campaign,

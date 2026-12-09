@@ -1,6 +1,7 @@
 using System.Globalization;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -194,20 +195,20 @@ internal sealed partial class WorldMapSceneBuilder
                         }
                         else
                         {
-                            (Color starAlbedo, float starEmissive) = ((Math.Abs(col * 17 + row * 31)) % 5) switch
+                            Sun? primarySun = Campaign.Universe.FindStarSystem(coord)?.PrimarySun;
+                            (Color starAlbedo, float starEmissive) = primarySun?.Color switch
                             {
-                                0 => (new Color(0.55f, 0.82f, 1.00f), 0.78f),
-                                1 => (new Color(1.00f, 0.84f, 0.24f), 0.75f),
-                                2 => (new Color(1.00f, 0.50f, 0.14f), 0.78f),
-                                3 => (new Color(0.96f, 0.24f, 0.28f), 0.82f),
-                                _ => (new Color(0.12f, 0.92f, 1.00f), 0.95f),
+                                StarColor.Blue => (new Color(0.50f, 0.84f, 1.00f), 0.85f),
+                                StarColor.Red => (new Color(0.98f, 0.34f, 0.24f), 0.82f),
+                                _ => (new Color(1.00f, 0.84f, 0.26f), 0.78f),
                             };
+                            float starRadius = primarySun?.Size == StarSize.Large ? 0.34f : 0.24f;
                             Node3D starNode = HexMeshBuilder.CreateGalaxyStarSystemNode(
                                 string.Create(CultureInfo.InvariantCulture, $"StarSystem_{col}_{row}"),
                                 sysPos,
                                 starAlbedo,
                                 starEmissive,
-                                radius: 0.28f,
+                                radius: starRadius,
                                 seed: sysSeed);
                             _galaxyCelestialBodies.AddChild(starNode);
                             RegisterGalaxyNodeOrbits(starNode);
@@ -215,9 +216,9 @@ internal sealed partial class WorldMapSceneBuilder
                             HexMeshBuilder.AddStarGlowQuad(
                                 starHaloSurface,
                                 new Vector3(sysPos.X, 0.055f, sysPos.Z),
-                                0.78f,
+                                primarySun?.Size == StarSize.Large ? 0.88f : 0.68f,
                                 starAlbedo with { A = twinklePhase });
-                            HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(sysPos.X, 0.052f, sysPos.Z), 0.36f, 0.45f, 0.052f, 20, starAlbedo with { A = 0.28f });
+                            HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(sysPos.X, 0.052f, sysPos.Z), starRadius + 0.08f, starRadius + 0.17f, 0.052f, 20, starAlbedo with { A = 0.28f });
                         }
                     }
                     else
