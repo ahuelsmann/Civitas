@@ -14,7 +14,6 @@ public partial class CommandLedgerHud
         bool isGridVisible,
         bool isFogEnabled,
         CameraViewMode viewMode,
-        VisualSkin2DId skin2D,
         VisualSkin3DId visualSkin,
         TimeOfDayMode timeMode)
     {
@@ -37,14 +36,6 @@ public partial class CommandLedgerHud
             _renderedViewMode = viewMode;
             HudKeycapFactory.SetButtonLabel(_viewModeToggleButton, viewMode == CameraViewMode.TopDown2D ? "90° 2D" : "32° 3D");
             CivitasUiTheme.ApplyPillButtonTheme(_viewModeToggleButton, isActive: viewMode == CameraViewMode.TopDown2D, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
-        }
-
-        if (_renderedSkin2D != skin2D)
-        {
-            _renderedSkin2D = skin2D;
-            bool isIllustrated = skin2D == VisualSkin2DId.IllustratedFigures;
-            HudKeycapFactory.SetButtonLabel(_skin2DToggleButton, isIllustrated ? "2D: Figures" : "2D: Badges");
-            CivitasUiTheme.ApplyPillButtonTheme(_skin2DToggleButton, isActive: isIllustrated, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
         }
 
         if (_renderedVisualSkin != visualSkin)
@@ -403,19 +394,6 @@ public partial class CommandLedgerHud
             tooltipText: "Switch between 32° 3D diorama and 90° 2D map [Tab]");
         _viewModeToggleButton.Pressed += () => _callbacks?.ToggleViewMode();
 
-        _skin2DToggleButton = HudKeycapFactory.CreateKeycapButton(
-            "2D: Figures",
-            "H",
-            KeycapAccent.Cyan,
-            isActive: true,
-            placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 13,
-            name: "Skin2DToggleButton",
-            tooltipText: "Switch 2D map icons between Illustrated Figures and 3b Symbolic Badges [H]");
-        _skin2DToggleButton.Pressed += () => _callbacks?.Toggle2DSkin();
-
         _skinToggleButton = HudKeycapFactory.CreateKeycapButton(
             "Skin: Organic",
             "T",
@@ -447,8 +425,6 @@ public partial class CommandLedgerHud
         cameraControls.AddChild(_fogToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
         cameraControls.AddChild(_viewModeToggleButton);
-        cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
-        cameraControls.AddChild(_skin2DToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
         cameraControls.AddChild(_skinToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));

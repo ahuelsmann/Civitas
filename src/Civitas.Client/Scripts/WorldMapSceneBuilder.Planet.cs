@@ -27,6 +27,9 @@ internal sealed partial class WorldMapSceneBuilder
         using var terrain2DSurface = new SurfaceTool();
         terrain2DSurface.Begin(Mesh.PrimitiveType.Triangles);
 
+        using var terrain2DOverlaySurface = new SurfaceTool();
+        terrain2DOverlaySurface.Begin(Mesh.PrimitiveType.Triangles);
+
         using var line3DSurface = new SurfaceTool();
         line3DSurface.Begin(Mesh.PrimitiveType.Lines);
 
@@ -157,14 +160,27 @@ internal sealed partial class WorldMapSceneBuilder
                     map2DColor,
                     seed);
 
+                if (terrain.IsWaterTerrain())
+                {
+                    HexMeshBuilder.Add2DWaterBathymetryContours(
+                        terrain2DOverlaySurface,
+                        center,
+                        PlanetHexRadius,
+                        y: 0.045f,
+                        terrain,
+                        neighborTerrains);
+                }
+
                 Color gridColor3D = terrain.IsWaterTerrain()
                     ? (_visualSkin.UseOrganicPlanetTerrain ? new Color(0.24f, 0.66f, 0.94f, 0.36f) : new Color(0.32f, 0.72f, 0.90f, 0.32f))
                     : (_visualSkin.UseOrganicPlanetTerrain ? new Color(0.06f, 0.16f, 0.08f, 0.36f) : new Color(0.10f, 0.22f, 0.10f, 0.30f));
                 HexMeshBuilder.AddHexOutline(line3DSurface, center, PlanetHexRadius * 0.998f, height + 0.020f, gridColor3D);
 
                 Color gridColor2D = terrain.IsWaterTerrain()
-                    ? new Color(0.08f, 0.28f, 0.40f, 0.34f)
-                    : new Color(0.12f, 0.22f, 0.16f, 0.32f);
+                    ? new Color(0.03f, 0.08f, 0.15f, 0.56f)
+                    : activeBodyKind == PlanetBodyKind.DesertWorld
+                        ? new Color(0.14f, 0.06f, 0.04f, 0.52f)
+                        : new Color(0.04f, 0.08f, 0.14f, 0.58f);
                 HexMeshBuilder.AddHexOutline(line2DSurface, center, PlanetHexRadius * 0.998f, 0.062f, gridColor2D);
 
                 TileBorderState borderState = PlanetBorderGrid.GetTile(canonicalCol, row);
@@ -199,7 +215,7 @@ internal sealed partial class WorldMapSceneBuilder
 
                 if (Symbolic2DBadgeLibrary.ToTerrainDecalBadgeKind(terrain) is { } decalKind)
                 {
-                    TryAdd2DTerrainDecal(terrain2DDecals, decalKind, $"Decal_{terrain}_{col}_{row}", center);
+                    TryAdd2DTerrainDecal(terrain2DDecals, decalKind, $"Decal_{terrain}_{col}_{row}", center, activeBodyKind);
                 }
 
                 if (borderState.IsBorderTile)
@@ -293,6 +309,12 @@ internal sealed partial class WorldMapSceneBuilder
             terrain2DSurface.Commit(),
             HexMeshBuilder.CreateVertexColorMaterial(unshaded: true));
         layer.AddChild(_planetTerrain2DMesh);
+
+        _planetTerrain2DOverlayMesh = CreateMeshNode(
+            "PlanetTerrain2DOverlay",
+            terrain2DOverlaySurface.Commit(),
+            HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
+        layer.AddChild(_planetTerrain2DOverlayMesh);
 
         _planet2DTerrainDecals = terrain2DDecals;
         layer.AddChild(_planet2DTerrainDecals);

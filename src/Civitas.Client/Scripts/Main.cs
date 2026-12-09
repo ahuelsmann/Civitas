@@ -52,6 +52,8 @@ public partial class Main : Node3D
     private HexPathResult _dragPreviewPath = HexPathResult.Unreachable;
     private double _elapsedSeconds;
     private CampaignEconomySnapshot _cachedEconomy;
+    private string? _capturePreviewPath;
+    private int _capturePreviewFrameCountdown;
 
     public override void _Ready()
     {
@@ -71,7 +73,6 @@ public partial class Main : Node3D
             ToggleGrid: ToggleGridVisibility,
             ToggleFog: ToggleFogVisibility,
             ToggleViewMode: () => _cameraRig.ToggleViewMode(),
-            Toggle2DSkin: Toggle2DSkin,
             ToggleVisualSkin: ToggleVisualSkin,
             CycleTimeOfDay: CycleTimeOfDayFromAction,
             EndTurn: EndTurnFromAction,
@@ -110,10 +111,28 @@ public partial class Main : Node3D
             CanDrillDownAt,
             TryExecuteDrillDownAt);
 
+        string[] userArgs = OS.GetCmdlineUserArgs();
+        if (Array.Exists(userArgs, static arg => string.Equals(arg, "--planet=mars", StringComparison.OrdinalIgnoreCase)) &&
+            _sceneBuilder.Campaign.HomeStarSystemSession.Map.MarsCoord is { } marsCoord)
+        {
+            TryPrepareSwitchToPlanet(marsCoord);
+            _cameraRig.JumpToScale(MapScale.Planet);
+        }
+
+        if (TryResolveCliViewMode(userArgs, out CameraViewMode requestedViewMode))
+        {
+            _cameraRig.SetViewMode(requestedViewMode, immediate: true);
+        }
+
+        if (Array.Exists(userArgs, static arg => string.Equals(arg, "--grid-on", StringComparison.OrdinalIgnoreCase) || string.Equals(arg, "--grid=on", StringComparison.OrdinalIgnoreCase)))
+        {
+            _isGridVisible = true;
+            _sceneBuilder.SetGridVisible(true);
+        }
+
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
         _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
 
-        string[] userArgs = OS.GetCmdlineUserArgs();
         if (Array.Exists(userArgs, static arg => string.Equals(arg, "--fog-off", StringComparison.OrdinalIgnoreCase)))
         {
             _sceneBuilder.SetFogEnabled(false, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _selectedPlanetUnitId);
@@ -123,6 +142,12 @@ public partial class Main : Node3D
             (requestedScale != MapScale.City || _sceneBuilder.HasAnySettlement))
         {
             _cameraRig.JumpToScale(requestedScale);
+        }
+
+        if (TryResolveCliCapturePath(userArgs, out string? capturePath))
+        {
+            _capturePreviewPath = capturePath;
+            _capturePreviewFrameCountdown = 8;
         }
 
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
@@ -200,7 +225,6 @@ public partial class Main : Node3D
             _activeCityTool,
             _citySelectedCoord,
             _cityStatusMessage,
-            _sceneBuilder.Active2DSkin,
             _sceneBuilder.IsFogEnabled,
             _sceneBuilder.DayNightWeather.Mode,
             _sceneBuilder.PlanetMap,
@@ -213,6 +237,13 @@ public partial class Main : Node3D
             activeScale,
             _selectedSpaceUnitId,
             _hud.IsLedgerOpen);
+
+        if (_capturePreviewPath is not null && --_capturePreviewFrameCountdown <= 0)
+        {
+            string targetPath = _capturePreviewPath;
+            _capturePreviewPath = null;
+            CaptureViewportPreview(targetPath);
+        }
     }
 
     private void BuildAndAttachWorldLayers()
@@ -294,6 +325,68 @@ public partial class Main : Node3D
 
         scale = MapScale.Planet;
         return false;
+    }
+
+    private static bool TryResolveCliViewMode(string[] userArgs, out CameraViewMode viewMode)
+    {
+        foreach (string arg in userArgs)
+        {
+            if (arg.StartsWith("--view=", StringComparison.OrdinalIgnoreCase))
+            {
+                string value = arg["--view=".Length..].Trim();
+                if (string.Equals(value, "2d", StringComparison.OrdinalIgnoreCase))
+                {
+                    viewMode = CameraViewMode.TopDown2D;
+                    return true;
+                }
+
+                if (string.Equals(value, "3d", StringComparison.OrdinalIgnoreCase))
+                {
+                    viewMode = CameraViewMode.Isometric25D;
+                    return true;
+                }
+            }
+        }
+
+        viewMode = CameraViewMode.Isometric25D;
+        return false;
+    }
+
+    private static bool TryResolveCliCapturePath(string[] userArgs, out string? capturePath)
+    {
+        foreach (string arg in userArgs)
+        {
+            if (arg.StartsWith("--capture-preview=", StringComparison.OrdinalIgnoreCase))
+            {
+                string value = arg["--capture-preview=".Length..].Trim().Trim('"');
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    capturePath = value;
+                    return true;
+                }
+            }
+        }
+
+        capturePath = null;
+        return false;
+    }
+
+    private void CaptureViewportPreview(string path)
+    {
+        string? directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrWhiteSpace(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        using Image? image = GetViewport().GetTexture().GetImage();
+        if (image is not null)
+        {
+            Error err = image.SavePng(path);
+            GD.Print($"Captured preview PNG ({err}) -> {path}");
+        }
+
+        GetTree().Quit(0);
     }
 
     private static WorldSeed CreateRandomStartupSeed()

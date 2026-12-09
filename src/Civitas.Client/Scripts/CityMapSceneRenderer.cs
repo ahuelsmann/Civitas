@@ -31,8 +31,8 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
     private const float GroundElevation2D = 0.04f;
     private const int ApronMargin = 1;
 
-    private static readonly Color Meadow2DFill = Color.FromHtml("#5B9462");
-    private static readonly Color Apron2DFill = Color.FromHtml("#15202C");
+    private static readonly Color Meadow2DFill = Color.FromHtml("#23413B");
+    private static readonly Color Apron2DFill = Color.FromHtml("#0E1A2A");
 
     private static readonly Color AsphaltTop = Color.FromHtml("#2A303C");
     private static readonly Color AsphaltSide = Color.FromHtml("#1A1E26");

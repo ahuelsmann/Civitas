@@ -76,26 +76,6 @@ internal sealed partial class WorldMapSceneBuilder
         RefreshCityVisuals(citySelectedCoord);
     }
 
-    public void Set2DSkin(
-        VisualSkin2DId skin,
-        HexCoord? selectedCoord,
-        bool isSettlerSelected,
-        int? selectedSpaceUnitId = null,
-        HexCoord? citySelectedCoord = null,
-        int? selectedPlanetUnitId = null)
-    {
-        if (_badges2D.ActiveSkin == skin)
-        {
-            return;
-        }
-
-        _badges2D.ActiveSkin = skin;
-        RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedPlanetUnitId);
-        RefreshStarSystemDynamicVisuals(selectedCoord, selectedSpaceUnitId);
-        RefreshGalaxyDynamicVisuals(selectedCoord, selectedSpaceUnitId);
-        RefreshCityVisuals(citySelectedCoord);
-    }
-
     public bool CanUpgradeAnyCamp(HexCoord? selectedCoord)
     {
         if (selectedCoord.HasValue)

@@ -73,21 +73,6 @@ public partial class Main
         RefreshOpenLedger(_cameraRig.ActiveScale);
     }
 
-    private void Toggle2DSkin()
-    {
-        VisualSkin2DId nextSkin = _sceneBuilder.Active2DSkin == VisualSkin2DId.IllustratedFigures
-            ? VisualSkin2DId.SymbolicBadges
-            : VisualSkin2DId.IllustratedFigures;
-        bool settlerSelectedAlive = _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive;
-        _sceneBuilder.Set2DSkin(
-            nextSkin,
-            _selectedCoord,
-            settlerSelectedAlive,
-            _selectedSpaceUnitId,
-            _citySelectedCoord,
-            _selectedPlanetUnitId);
-    }
-
     private void CycleTimeOfDayFromAction()
     {
         _sceneBuilder.CycleTimeOfDay();

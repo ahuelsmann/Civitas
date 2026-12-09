@@ -7,6 +7,12 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **Unified Modern Vector Boardgame `90° 2D` Cartography & Token Emblems (`#37`):**
+  - **Single Unified `90° 2D` Aesthetic (`CommandLedgerHud`, `Main.InputAndHotkeys.cs`, `Symbolic2DBadgeLibrary`):** Removed the redundant `2D: Figures / Badges [H]` toggle button and `Key.H` hotkey so `90° 2D` and strategic altitude views always render in one cohesive Modern Vector Boardgame style, and added `--view=2d`, `--grid-on`, `--planet=mars`, and `--capture-preview=` CLI flags in `Main.cs` / `MultiScaleCameraRig.cs`.
+  - **Crisp Topographic Contours & Boardgame Cartography (`HexMeshBuilder.BordersAnd2D.cs`, `WorldMapSceneBuilder.Planet.cs`, `WorldMapSceneBuilder.PlanetStyles.cs`, `Symbolic2DBadgeLibrary.TerrainDecals.cs`):** Refined Earth and Mars `90° 2D` palettes with deep navy-slate oceans, glowing ice-cyan coastal rims & bathymetry contour lines (`HexMeshBuilder.Add2DWaterBathymetryContours`), `256×256` SDF topographic contour rings on `Hills`, `Mountain`, `Volcano`, `DesertDunes`, and `Glacier`, crisp vector pine triangles, fine dark-slate `Grid: ON/OFF [G]` hairlines, and center-through-tile cyan borders interrupted at `BorderCrossing`.
+  - **Cohesive `256×256` Boardgame Token & Banner Emblems (`Illustrated2DFigureLibrary*.cs`, `Symbolic2DBadgeLibrary.Masks.cs`, `Symbolic2DBadgeLibrary.FlavorBadges.cs`, `WorldMapSceneBuilder.StarSystem.cs`):** Reframed all planetary units, settlements, specialized sites, city landmarks, tile improvements, resources, and space nodes into double-bordered circular/heraldic-shield boardgame tokens (`#0B1524` dark ink + faction/role rim + subtle faction pennant/banner on units & settlements), including `PlanetEarth` and `PlanetMars` tokens in `90° 2D` Star System view.
+
 ### Added
 - **Mars Neighbor Planet, Multi-Sun StarSystem & Galaxy Clarity, and Context-Sensitive Zoom-In & Double-Click Drill-Down (`#36`):**
   - **Guaranteed Playable Neighbor Planet `Mars` (`Civitas.Core`):** Added `PlanetKind.Mars` and `StarSystemGenerator.GenerateHomeSystem` so Sol always includes a revealed neighbor planet **Mars** (`PlanetBodyKind.DesertWorld`) on Turn 1 with an ocean-free Martian surface (`Desert`, `DesertDunes`, `Hills`, `Mountain`, `Volcano` for Olympus Mons, and `Snow`/`Glacier` polar ice caps), a pre-initialized `PlanetTurnSession` carrying a live **Settler Wagon** (`24 MP`, Fog radius 2, `[B]` Settle, `[0]` City Map), plus `MultiScaleCampaignSession.TrySelectPlanet` and `TrySelectStarSystem`.

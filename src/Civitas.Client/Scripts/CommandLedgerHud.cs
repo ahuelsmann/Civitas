@@ -21,7 +21,6 @@ internal readonly record struct HudCallbacks(
     Action ToggleGrid,
     Action ToggleFog,
     Action ToggleViewMode,
-    Action Toggle2DSkin,
     Action ToggleVisualSkin,
     Action CycleTimeOfDay,
     Action EndTurn,
@@ -116,7 +115,6 @@ public partial class CommandLedgerHud : CanvasLayer
     private Button _gridToggleButton = null!;
     private Button _fogToggleButton = null!;
     private Button _viewModeToggleButton = null!;
-    private Button _skin2DToggleButton = null!;
     private Button _skinToggleButton = null!;
     private Button _timeCycleToggleButton = null!;
     private Button _endTurnButton = null!;
@@ -151,7 +149,6 @@ public partial class CommandLedgerHud : CanvasLayer
         WorldSeed Seed,
         MapScale Scale,
         CameraViewMode ViewMode,
-        VisualSkin2DId Skin2D,
         int TurnNumber,
         SettlerUnit Settler,
         int Camps,
@@ -198,7 +195,6 @@ public partial class CommandLedgerHud : CanvasLayer
     private bool? _renderedGridVisible;
     private bool? _renderedFogEnabled;
     private CameraViewMode? _renderedViewMode;
-    private VisualSkin2DId? _renderedSkin2D;
     private VisualSkin3DId? _renderedVisualSkin;
     private TimeOfDayMode? _renderedTimeMode;
     private bool _isSpaceEra;
@@ -251,7 +247,7 @@ public partial class CommandLedgerHud : CanvasLayer
         BuildLedgerOverlay(_hudRoot);
 
         SyncScaleButtons(MapScale.Planet);
-        SyncCameraToggleButtons(isGridVisible: true, isFogEnabled: true, CameraViewMode.Isometric25D, VisualSkin2DId.IllustratedFigures, VisualSkin3DId.OrganicAtlas, TimeOfDayMode.AutoCycle);
+        SyncCameraToggleButtons(isGridVisible: true, isFogEnabled: true, CameraViewMode.Isometric25D, VisualSkin3DId.OrganicAtlas, TimeOfDayMode.AutoCycle);
         SyncLedgerTabButtons(isOpen: false, _activeLedgerTab);
         OnHudViewportResized();
     }
@@ -274,7 +270,6 @@ public partial class CommandLedgerHud : CanvasLayer
         CityBuildTool activeCityTool = CityBuildTool.Inspect,
         HexCoord? citySelectedCoord = null,
         string? cityStatusMessage = null,
-        VisualSkin2DId skin2D = VisualSkin2DId.IllustratedFigures,
         bool isFogEnabled = true,
         TimeOfDayMode timeMode = TimeOfDayMode.AutoCycle,
         PlanetMap? activePlanetMap = null,
@@ -310,7 +305,6 @@ public partial class CommandLedgerHud : CanvasLayer
             activeSeed,
             scale,
             viewMode,
-            skin2D,
             session.TurnNumber,
             session.Settler,
             session.CountSettlements(SettlementStage.PioneerCamp),
@@ -364,7 +358,7 @@ public partial class CommandLedgerHud : CanvasLayer
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
         UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage, isFogEnabled, contextVariant, activeBodyKind, current.ActivePlanetName, current.ActiveStarSystemName);
-        SyncCameraToggleButtons(isGridVisible, isFogEnabled, viewMode, skin2D, visualSkin, timeMode);
+        SyncCameraToggleButtons(isGridVisible, isFogEnabled, viewMode, visualSkin, timeMode);
     }
 
     private static PlanetaryUnitState? ResolveDisplayUnit(

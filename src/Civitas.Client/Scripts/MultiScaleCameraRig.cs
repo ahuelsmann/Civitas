@@ -195,6 +195,18 @@ public partial class MultiScaleCameraRig : Node3D
             : CameraViewMode.TopDown2D;
     }
 
+    public void SetViewMode(CameraViewMode mode, bool immediate = false)
+    {
+        _viewMode = mode;
+        if (immediate)
+        {
+            _currentPitchDegrees = mode == CameraViewMode.TopDown2D
+                ? TopDownPitchDegrees
+                : IsometricPitchDegrees;
+            ApplyCameraTransform();
+        }
+    }
+
     public void ResetView()
     {
         // Wrap current yaw to [-180, 180) so Reset always takes the shortest arc back to 0°.

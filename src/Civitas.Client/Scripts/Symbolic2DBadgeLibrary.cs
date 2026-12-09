@@ -80,23 +80,26 @@ internal enum SymbolicBadgeKind
     ImprovementPlantation = 69,
     ImprovementOilWell = 70,
     ImprovementFishingBoats = 71,
+    PlanetEarth = 72,
+    PlanetMars = 73,
 }
 
 /// <summary>
-/// Procedural high-resolution SDF vector-style 2D badge and terrain pictogram texture cache
-/// powering Art-Bible 3b semantic swap in 90° 2D and high-altitude strategic views.
+/// Procedural high-resolution SDF vector-style 2D badge and topographic terrain decal cache
+/// powering the unified Modern Vector Boardgame style in 90° 2D and high-altitude strategic views.
 /// </summary>
 internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
 {
-    private const int TextureSize = 192;
+    private const int TextureSize = 256;
 
-    private static readonly Color CyanGlow = Color.FromHtml("#22D3EE");
     private static readonly Color CyanBright = Color.FromHtml("#8AF5FF");
-    private static readonly Color MedallionCore = Color.FromHtml("#091929");
-    private static readonly Color MedallionInner = Color.FromHtml("#0F273E");
+    private static readonly Color DarkInk = Color.FromHtml("#0B1524");
+    private static readonly Color MedallionCore = Color.FromHtml("#0D1E32");
+    private static readonly Color MedallionInner = Color.FromHtml("#152D49");
     private static readonly Color IconWhite = Color.FromHtml("#F4FAFF");
 
     private readonly Dictionary<SymbolicBadgeKind, ImageTexture> _textures = new();
+    private readonly Dictionary<SymbolicBadgeKind, ImageTexture> _marsTerrainTextures = new();
     private readonly Illustrated2DFigureLibrary _illustratedFigures = new();
     private bool _disposed;
 
@@ -105,8 +108,6 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
         PrebuildAll();
     }
 
-    public VisualSkin2DId ActiveSkin { get; set; } = VisualSkin2DId.IllustratedFigures;
-
     public ImageTexture? GetTexture(SymbolicBadgeKind kind, Color? factionRingColor = null)
     {
         if (_disposed)
@@ -114,8 +115,7 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
             return null;
         }
 
-        if (ActiveSkin == VisualSkin2DId.IllustratedFigures &&
-            Illustrated2DFigureLibrary.SupportsKind(kind))
+        if (Illustrated2DFigureLibrary.SupportsKind(kind))
         {
             return _illustratedFigures.GetTexture(kind, factionRingColor);
         }
@@ -132,8 +132,7 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
         Color? factionColor = null,
         bool isStealthed = false)
     {
-        bool useIllustrated = ActiveSkin == VisualSkin2DId.IllustratedFigures &&
-            Illustrated2DFigureLibrary.SupportsKind(kind);
+        bool useIllustrated = Illustrated2DFigureLibrary.SupportsKind(kind);
         ImageTexture? texture = useIllustrated
             ? _illustratedFigures.GetTexture(kind, factionColor)
             : (_disposed ? null : _textures.GetValueOrDefault(kind));
@@ -142,7 +141,7 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
             return null;
         }
 
-        float resolvedPixelSize = useIllustrated ? pixelSize * 0.84f : pixelSize;
+        float resolvedPixelSize = useIllustrated ? pixelSize * 0.84f : pixelSize * 0.75f;
         var sprite = new Sprite3D
         {
             Name = name,
@@ -158,18 +157,7 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
             RenderPriority = renderPriority,
         };
 
-        if (useIllustrated)
-        {
-            if (isStealthed)
-            {
-                sprite.Modulate = new Color(0.74f, 0.68f, 1.00f, 0.88f);
-            }
-        }
-        else if (factionColor.HasValue)
-        {
-            sprite.Modulate = factionColor.Value;
-        }
-        else if (isStealthed)
+        if (isStealthed)
         {
             sprite.Modulate = new Color(0.74f, 0.68f, 1.00f, 0.88f);
         }
@@ -182,9 +170,18 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
         string name,
         Vector3 position,
         float pixelSize = 0.0086f,
-        int renderPriority = 1)
+        int renderPriority = 1,
+        Civitas.Core.Universe.PlanetBodyKind bodyKind = Civitas.Core.Universe.PlanetBodyKind.Terrestrial)
     {
-        ImageTexture? texture = _disposed ? null : _textures.GetValueOrDefault(kind);
+        if (_disposed)
+        {
+            return null;
+        }
+
+        ImageTexture? texture = bodyKind == Civitas.Core.Universe.PlanetBodyKind.DesertWorld &&
+            _marsTerrainTextures.TryGetValue(kind, out ImageTexture? marsTex)
+            ? marsTex
+            : _textures.GetValueOrDefault(kind);
         if (texture is null)
         {
             return null;
@@ -195,7 +192,7 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
             Name = name,
             Position = position,
             Texture = texture,
-            PixelSize = pixelSize,
+            PixelSize = pixelSize * 0.75f,
             Centered = true,
             Axis = Vector3.Axis.Y,
             Shaded = false,
@@ -313,22 +310,48 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
             tex.Dispose();
         }
 
+        foreach (ImageTexture tex in _marsTerrainTextures.Values)
+        {
+            tex.Dispose();
+        }
+
         _textures.Clear();
+        _marsTerrainTextures.Clear();
     }
 
     private void PrebuildAll()
     {
         foreach (SymbolicBadgeKind kind in Enum.GetValues<SymbolicBadgeKind>())
         {
-            _textures[kind] = BuildTexture(kind);
+            if (Illustrated2DFigureLibrary.SupportsKind(kind))
+            {
+                continue;
+            }
+
+            _textures[kind] = BuildTexture(kind, isMars: false);
+            if (SupportsMarsTerrainDecal(kind))
+            {
+                _marsTerrainTextures[kind] = BuildTexture(kind, isMars: true);
+            }
         }
     }
 
-    private static ImageTexture BuildTexture(SymbolicBadgeKind kind)
+    private static bool SupportsMarsTerrainDecal(SymbolicBadgeKind kind) => kind is
+        SymbolicBadgeKind.TerrainMountain or
+        SymbolicBadgeKind.TerrainHills or
+        SymbolicBadgeKind.TerrainPlains or
+        SymbolicBadgeKind.TerrainDesertDunes or
+        SymbolicBadgeKind.TerrainOasis or
+        SymbolicBadgeKind.TerrainTundra or
+        SymbolicBadgeKind.TerrainSnow or
+        SymbolicBadgeKind.TerrainGlacier or
+        SymbolicBadgeKind.TerrainVolcano;
+
+    private static ImageTexture BuildTexture(SymbolicBadgeKind kind, bool isMars)
     {
         byte[] rgba = new byte[TextureSize * TextureSize * 4];
         float invHalf = 2.0f / TextureSize;
-        float aa = 2.2f / TextureSize;
+        float aa = 2.0f / TextureSize;
 
         for (int py = 0; py < TextureSize; py++)
         {
@@ -336,7 +359,7 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
             for (int px = 0; px < TextureSize; px++)
             {
                 float nx = ((px + 0.5f) * invHalf) - 1.0f;
-                Color pixel = SamplePixel(kind, nx, ny, aa);
+                Color pixel = SamplePixel(kind, nx, ny, aa, isMars);
 
                 int idx = ((py * TextureSize) + px) * 4;
                 rgba[idx] = (byte)Math.Clamp(MathF.Round(pixel.R * 255.0f), 0.0f, 255.0f);
@@ -351,20 +374,20 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
         return ImageTexture.CreateFromImage(image);
     }
 
-    private static Color SamplePixel(SymbolicBadgeKind kind, float x, float y, float aa) => kind switch
+    private static Color SamplePixel(SymbolicBadgeKind kind, float x, float y, float aa, bool isMars) => kind switch
     {
         SymbolicBadgeKind.TerrainForest => SampleForestDecal(x, y, aa),
-        SymbolicBadgeKind.TerrainMountain => SampleMountainDecal(x, y, aa),
-        SymbolicBadgeKind.TerrainHills => SampleHillsDecal(x, y, aa),
-        SymbolicBadgeKind.TerrainPlains => SamplePlainsDecal(x, y, aa),
-        SymbolicBadgeKind.TerrainDesertDunes => SampleDunesDecal(x, y, aa),
-        SymbolicBadgeKind.TerrainOasis => SampleOasisDecal(x, y, aa),
+        SymbolicBadgeKind.TerrainMountain => SampleMountainDecal(x, y, aa, isMars),
+        SymbolicBadgeKind.TerrainHills => SampleHillsDecal(x, y, aa, isMars),
+        SymbolicBadgeKind.TerrainPlains => SamplePlainsDecal(x, y, aa, isMars),
+        SymbolicBadgeKind.TerrainDesertDunes => SampleDunesDecal(x, y, aa, isMars),
+        SymbolicBadgeKind.TerrainOasis => SampleOasisDecal(x, y, aa, isMars),
         SymbolicBadgeKind.TerrainJungle => SampleJungleDecal(x, y, aa),
         SymbolicBadgeKind.TerrainMarsh => SampleMarshDecal(x, y, aa),
-        SymbolicBadgeKind.TerrainTundra => SampleTundraDecal(x, y, aa),
-        SymbolicBadgeKind.TerrainSnow => SampleSnowDecal(x, y, aa),
-        SymbolicBadgeKind.TerrainGlacier => SampleGlacierDecal(x, y, aa),
-        SymbolicBadgeKind.TerrainVolcano => SampleVolcanoDecal(x, y, aa),
+        SymbolicBadgeKind.TerrainTundra => SampleTundraDecal(x, y, aa, isMars),
+        SymbolicBadgeKind.TerrainSnow => SampleSnowDecal(x, y, aa, isMars),
+        SymbolicBadgeKind.TerrainGlacier => SampleGlacierDecal(x, y, aa, isMars),
+        SymbolicBadgeKind.TerrainVolcano => SampleVolcanoDecal(x, y, aa, isMars),
         SymbolicBadgeKind.TerrainCoralReef => SampleCoralReefDecal(x, y, aa),
         SymbolicBadgeKind.ResourceFood => SampleResourceBadge(x, y, aa, Color.FromHtml("#34D399"), ResourceKind.Food),
         SymbolicBadgeKind.ResourceMaterials => SampleResourceBadge(x, y, aa, Color.FromHtml("#F59E0B"), ResourceKind.Materials),
@@ -373,99 +396,6 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
         SymbolicBadgeKind.ResourceFusionFuel => SampleResourceBadge(x, y, aa, Color.FromHtml("#FBBF24"), ResourceKind.FusionFuel),
         SymbolicBadgeKind.ResourceExotics => SampleResourceBadge(x, y, aa, Color.FromHtml("#C084FC"), ResourceKind.Exotics),
         >= SymbolicBadgeKind.FlavorWheat and <= SymbolicBadgeKind.FlavorGeothermalVent => SampleFlavorBadge(kind, x, y, aa),
-        _ => SampleMedallion(kind, x, y, aa),
+        _ => new Color(0.0f, 0.0f, 0.0f, 0.0f),
     };
-
-    private static Color SampleMedallion(SymbolicBadgeKind kind, float x, float y, float aa)
-    {
-        float r = MathF.Sqrt((x * x) + (y * y));
-        var result = new Color(0.0f, 0.0f, 0.0f, 0.0f);
-
-        // Soft outer cyan halo
-        if (r < 0.96f)
-        {
-            float haloT = MathF.Max(0.0f, 1.0f - MathF.Abs(r - 0.78f) / 0.18f);
-            float haloAlpha = haloT * haloT * 0.55f;
-            result = BlendOver(result, new Color(CyanGlow.R, CyanGlow.G, CyanGlow.B, haloAlpha));
-        }
-
-        // Dark slate medallion fill
-        float fillMask = SmoothCoverage(r - 0.73f, aa);
-        if (fillMask > 0.0f)
-        {
-            float coreGrad = Math.Clamp(1.0f - (r / 0.73f), 0.0f, 1.0f);
-            Color coreCol = MedallionCore.Lerp(MedallionInner, coreGrad * 0.65f);
-            result = BlendOver(result, new Color(coreCol.R, coreCol.G, coreCol.B, fillMask * 0.97f));
-        }
-
-        // Crisp glowing ring (role-tinted for specialized sites, cyan default)
-        Color ringAccent = kind switch
-        {
-            SymbolicBadgeKind.SiteLargeCity => Color.FromHtml("#FBBF24"),
-            SymbolicBadgeKind.SiteBorderPost => Color.FromHtml("#34D399"),
-            SymbolicBadgeKind.SiteIndustrialDistrict => Color.FromHtml("#F59E0B"),
-            SymbolicBadgeKind.SiteSecretResearchFacility => Color.FromHtml("#A855F7"),
-            SymbolicBadgeKind.SiteMilitaryZone => Color.FromHtml("#F87171"),
-            SymbolicBadgeKind.ImprovementMine => Color.FromHtml("#F59E0B"),
-            SymbolicBadgeKind.ImprovementFarm => Color.FromHtml("#34D399"),
-            SymbolicBadgeKind.ImprovementPlantation => Color.FromHtml("#A3E635"),
-            SymbolicBadgeKind.ImprovementOilWell => Color.FromHtml("#38BDF8"),
-            SymbolicBadgeKind.ImprovementFishingBoats => Color.FromHtml("#22D3EE"),
-            _ => CyanGlow,
-        };
-        float ringDist = MathF.Abs(r - 0.74f) - 0.055f;
-        float ringMask = SmoothCoverage(ringDist, aa);
-        if (ringMask > 0.0f)
-        {
-            float innerCore = SmoothCoverage(MathF.Abs(r - 0.74f) - 0.024f, aa);
-            Color ringCol = ringAccent.Lerp(CyanBright, innerCore * 0.45f);
-            result = BlendOver(result, new Color(ringCol.R, ringCol.G, ringCol.B, ringMask));
-        }
-
-        // Crisp white pictogram inside the medallion
-        float iconMask = kind switch
-        {
-            SymbolicBadgeKind.SettlerWagon => MaskSettlerWagon(x, y, aa),
-            SymbolicBadgeKind.PioneerCamp => MaskPioneerCamp(x, y, aa),
-            SymbolicBadgeKind.AncientCity => MaskAncientCity(x, y, aa),
-            SymbolicBadgeKind.BorderCrossing => MaskBorderCrossing(x, y, aa),
-            SymbolicBadgeKind.SpaceProbe => MaskSpaceProbe(x, y, aa),
-            SymbolicBadgeKind.Spaceport => MaskSpaceport(x, y, aa),
-            SymbolicBadgeKind.JumpGate => MaskJumpGate(x, y, aa),
-            SymbolicBadgeKind.ColonyShip => MaskColonyShip(x, y, aa),
-            SymbolicBadgeKind.CityTownHall => MaskCityTownHall(x, y, aa),
-            SymbolicBadgeKind.CityGranary => MaskCityGranary(x, y, aa),
-            SymbolicBadgeKind.CityMarketplace => MaskCityMarketplace(x, y, aa),
-            SymbolicBadgeKind.CityBarracks => MaskCityBarracks(x, y, aa),
-            SymbolicBadgeKind.CityUniversity => MaskCityUniversity(x, y, aa),
-            SymbolicBadgeKind.CityPowerPlant => MaskCityPowerPlant(x, y, aa),
-            SymbolicBadgeKind.SiteOutpost => MaskSiteOutpost(x, y, aa),
-            SymbolicBadgeKind.SiteSmallCity => MaskSiteSmallCity(x, y, aa),
-            SymbolicBadgeKind.SiteLargeCity => MaskSiteLargeCity(x, y, aa),
-            SymbolicBadgeKind.SiteBorderPost => MaskSiteBorderPost(x, y, aa),
-            SymbolicBadgeKind.SiteIndustrialDistrict => MaskSiteIndustrialDistrict(x, y, aa),
-            SymbolicBadgeKind.SiteSecretResearchFacility => MaskSiteSecretResearchFacility(x, y, aa),
-            SymbolicBadgeKind.SiteIntelligenceHeadquarters => MaskSiteIntelligenceHeadquarters(x, y, aa),
-            SymbolicBadgeKind.SiteMilitaryZone => MaskSiteMilitaryZone(x, y, aa),
-            SymbolicBadgeKind.UnitWarrior => MaskUnitWarrior(x, y, aa),
-            SymbolicBadgeKind.UnitSecretAgent => MaskUnitSecretAgent(x, y, aa),
-            SymbolicBadgeKind.UnitSecretPolice => MaskUnitSecretPolice(x, y, aa),
-            SymbolicBadgeKind.UnitBorderGuard => MaskUnitBorderGuard(x, y, aa),
-            SymbolicBadgeKind.UnitRoadBuilder => MaskUnitRoadBuilder(x, y, aa),
-            SymbolicBadgeKind.ImprovementMine => MaskImprovementMine(x, y, aa),
-            SymbolicBadgeKind.ImprovementFarm => MaskImprovementFarm(x, y, aa),
-            SymbolicBadgeKind.ImprovementPlantation => MaskImprovementPlantation(x, y, aa),
-            SymbolicBadgeKind.ImprovementOilWell => MaskImprovementOilWell(x, y, aa),
-            SymbolicBadgeKind.ImprovementFishingBoats => MaskImprovementFishingBoats(x, y, aa),
-            _ => 0.0f,
-        };
-
-        if (iconMask > 0.0f)
-        {
-            result = BlendOver(result, new Color(IconWhite.R, IconWhite.G, IconWhite.B, iconMask));
-        }
-
-        return result;
-    }
-
 }

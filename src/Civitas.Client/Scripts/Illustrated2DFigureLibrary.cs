@@ -3,25 +3,19 @@ using Godot;
 
 namespace Civitas.Client;
 
-internal enum VisualSkin2DId
-{
-    IllustratedFigures = 0,
-    SymbolicBadges = 1,
-}
-
 /// <summary>
-/// Procedural 256x256 crisp anti-aliased multi-color layered 2D vector/canvas figure cache
+/// Procedural 256x256 crisp anti-aliased Modern Vector Boardgame 2D token cache
 /// for immediate visual recognition of planetary units, settlements, specialized sites,
-/// city landmarks, and space vessels/structures in 90° 2D and strategic altitude modes.
+/// city landmarks, tile improvements, and space vessels/planets in 90° 2D and strategic views.
 /// </summary>
 internal sealed partial class Illustrated2DFigureLibrary : IDisposable
 {
     public const int TextureSize = 256;
 
     private static readonly Color DefaultCyanRing = Color.FromHtml("#22D3EE");
-    private static readonly Color DarkInk = Color.FromHtml("#07111C");
-    private static readonly Color BasePadDark = Color.FromHtml("#091929");
-    private static readonly Color BasePadInner = Color.FromHtml("#112B44");
+    private static readonly Color DarkInk = Color.FromHtml("#0B1524");
+    private static readonly Color BasePadDark = Color.FromHtml("#0D1E32");
+    private static readonly Color BasePadInner = Color.FromHtml("#152D49");
 
     private readonly Dictionary<(SymbolicBadgeKind Kind, uint RingRgba), ImageTexture> _textures = [];
     private bool _disposed;
@@ -65,6 +59,8 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
         SymbolicBadgeKind.ImprovementPlantation => true,
         SymbolicBadgeKind.ImprovementOilWell => true,
         SymbolicBadgeKind.ImprovementFishingBoats => true,
+        SymbolicBadgeKind.PlanetEarth => true,
+        SymbolicBadgeKind.PlanetMars => true,
         _ => false,
     };
 
@@ -130,6 +126,8 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
         SymbolicBadgeKind.ImprovementPlantation => Color.FromHtml("#A3E635"),
         SymbolicBadgeKind.ImprovementOilWell => Color.FromHtml("#38BDF8"),
         SymbolicBadgeKind.ImprovementFishingBoats => Color.FromHtml("#22D3EE"),
+        SymbolicBadgeKind.PlanetEarth => Color.FromHtml("#22D3EE"),
+        SymbolicBadgeKind.PlanetMars => Color.FromHtml("#F97316"),
         _ => DefaultCyanRing,
     };
 
@@ -239,6 +237,12 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
                 break;
             case SymbolicBadgeKind.ImprovementFishingBoats:
                 DrawImprovementFishingBoats(c, ringColor);
+                break;
+            case SymbolicBadgeKind.PlanetEarth:
+                DrawPlanetEarth(c, ringColor);
+                break;
+            case SymbolicBadgeKind.PlanetMars:
+                DrawPlanetMars(c, ringColor);
                 break;
         }
     }

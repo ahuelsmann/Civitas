@@ -83,6 +83,131 @@ internal sealed partial class Illustrated2DFigureLibrary
             }
         }
 
+        public void FillBoardgameCircleToken(Color ringColor, float outerRadius = 0.78f)
+        {
+            float pad = 0.16f;
+            GetBounds(-outerRadius - pad, -outerRadius - pad, outerRadius + pad, outerRadius + pad, out int minX, out int minY, out int maxX, out int maxY);
+            Color rimBright = ringColor.Lerp(new Color(0.90f, 0.99f, 1.0f), 0.30f);
+
+            float outerInkR = outerRadius + 0.042f;
+            float innerInkR = outerRadius - 0.062f;
+            float coreR = outerRadius - 0.095f;
+
+            for (int py = minY; py <= maxY; py++)
+            {
+                float ny = PixelToNorm(py);
+                for (int px = minX; px <= maxX; px++)
+                {
+                    float nx = PixelToNorm(px);
+                    float dist = MathF.Sqrt((nx * nx) + (ny * ny));
+
+                    if (dist < outerRadius + pad && dist > outerRadius - 0.08f)
+                    {
+                        float haloT = MathF.Max(0.0f, 1.0f - (MathF.Abs(dist - outerRadius) / pad));
+                        BlendPixel(px, py, new Color(ringColor.R, ringColor.G, ringColor.B, haloT * haloT * 0.30f));
+                    }
+
+                    float outerInkCov = SmoothCoverage(dist - outerInkR);
+                    if (outerInkCov > 0.0f)
+                    {
+                        BlendPixel(px, py, new Color(DarkInk.R, DarkInk.G, DarkInk.B, outerInkCov * 0.98f));
+                    }
+
+                    float ringCov = SmoothCoverage(dist - outerRadius);
+                    if (ringCov > 0.0f)
+                    {
+                        float topT = Math.Clamp(0.55f - (ny * 0.55f), 0.0f, 1.0f);
+                        Color ringCol = ringColor.Lerp(rimBright, topT * 0.30f);
+                        BlendPixel(px, py, new Color(ringCol.R, ringCol.G, ringCol.B, ringCov));
+                    }
+
+                    float innerInkCov = SmoothCoverage(dist - innerInkR);
+                    if (innerInkCov > 0.0f)
+                    {
+                        BlendPixel(px, py, new Color(DarkInk.R, DarkInk.G, DarkInk.B, innerInkCov));
+                    }
+
+                    float coreCov = SmoothCoverage(dist - coreR);
+                    if (coreCov > 0.0f)
+                    {
+                        float gradT = Math.Clamp((ny + coreR) / (2.0f * coreR), 0.0f, 1.0f);
+                        Color coreCol = BasePadDark.Lerp(BasePadInner, gradT * 0.72f);
+                        BlendPixel(px, py, new Color(coreCol.R, coreCol.G, coreCol.B, coreCov));
+                    }
+                }
+            }
+        }
+
+        public void FillBoardgameShieldToken(Color ringColor)
+        {
+            ReadOnlySpan<Vector2> outerInkPts =
+            [
+                new(-0.74f, -0.78f),
+                new(0.74f, -0.78f),
+                new(0.70f, 0.14f),
+                new(0.46f, 0.54f),
+                new(0.00f, 0.86f),
+                new(-0.46f, 0.54f),
+                new(-0.70f, 0.14f),
+            ];
+            ReadOnlySpan<Vector2> ringPts =
+            [
+                new(-0.70f, -0.74f),
+                new(0.70f, -0.74f),
+                new(0.66f, 0.13f),
+                new(0.43f, 0.51f),
+                new(0.00f, 0.81f),
+                new(-0.43f, 0.51f),
+                new(-0.66f, 0.13f),
+            ];
+            ReadOnlySpan<Vector2> innerInkPts =
+            [
+                new(-0.63f, -0.67f),
+                new(0.63f, -0.67f),
+                new(0.60f, 0.12f),
+                new(0.39f, 0.46f),
+                new(0.00f, 0.74f),
+                new(-0.39f, 0.46f),
+                new(-0.60f, 0.12f),
+            ];
+            ReadOnlySpan<Vector2> corePts =
+            [
+                new(-0.59f, -0.63f),
+                new(0.59f, -0.63f),
+                new(0.56f, 0.11f),
+                new(0.36f, 0.43f),
+                new(0.00f, 0.70f),
+                new(-0.36f, 0.43f),
+                new(-0.56f, 0.11f),
+            ];
+
+            FillRadialGlow(0.0f, 0.0f, 0.92f, ringColor, 0.28f);
+            Color rimBright = ringColor.Lerp(new Color(0.90f, 0.99f, 1.0f), 0.25f);
+            FillPolygon(outerInkPts, DarkInk, DarkInk, null, 0.0f);
+            FillPolygon(ringPts, rimBright, ringColor, null, 0.0f);
+            FillPolygon(innerInkPts, DarkInk, DarkInk, null, 0.0f);
+            FillPolygon(corePts, BasePadDark, BasePadInner, null, 0.0f);
+        }
+
+        public void DrawFactionPennant(float mastX, float mastTopY, float mastBotY, Color factionColor, bool pointRight = true)
+        {
+            float dir = pointRight ? 1.0f : -1.0f;
+            Color highlight = factionColor.Lerp(new Color(0.92f, 0.99f, 1.0f), 0.35f);
+            Color shade = factionColor.Lerp(DarkInk, 0.22f);
+
+            FillCapsule(mastX, mastBotY, mastX, mastTopY, 0.014f, Color.FromHtml("#CBD5E1"), DarkInk, 0.008f);
+            ReadOnlySpan<Vector2> pennant =
+            [
+                new(mastX, mastTopY),
+                new(mastX + (0.24f * dir), mastTopY + 0.065f),
+                new(mastX + (0.16f * dir), mastTopY + 0.11f),
+                new(mastX + (0.24f * dir), mastTopY + 0.155f),
+                new(mastX, mastTopY + 0.21f),
+            ];
+            FillPolygon(pennant, highlight, shade, DarkInk, 0.011f);
+            FillCircle(mastX, mastTopY, 0.022f, Color.FromHtml("#FBBF24"), Color.FromHtml("#B45309"), DarkInk, 0.007f);
+        }
+
         public void FillGlowBaseRing(float cx, float cy, float rx, float ry, Color ringColor, float padOpacity)
         {
             float pad = 0.24f;

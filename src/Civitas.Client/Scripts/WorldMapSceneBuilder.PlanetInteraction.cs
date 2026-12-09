@@ -408,14 +408,20 @@ internal sealed partial class WorldMapSceneBuilder
         }
     }
 
-    private void TryAdd2DTerrainDecal(Node3D decalsRoot, SymbolicBadgeKind kind, string name, Vector3 center)
+    private void TryAdd2DTerrainDecal(
+        Node3D decalsRoot,
+        SymbolicBadgeKind kind,
+        string name,
+        Vector3 center,
+        Civitas.Core.Universe.PlanetBodyKind bodyKind)
     {
         Sprite3D? decal = _badges2D.CreateFlatTerrainDecal(
             kind,
             name,
             new Vector3(center.X, 0.052f, center.Z),
             pixelSize: kind == SymbolicBadgeKind.TerrainHills ? 0.0080f : 0.0086f,
-            renderPriority: 1);
+            renderPriority: 1,
+            bodyKind: bodyKind);
         if (decal is not null)
         {
             decalsRoot.AddChild(decal);

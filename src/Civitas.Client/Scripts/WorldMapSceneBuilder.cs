@@ -56,6 +56,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private Node3D? _planetDynamicModels;
 
     private MeshInstance3D? _planetTerrain2DMesh;
+    private MeshInstance3D? _planetTerrain2DOverlayMesh;
     private Node3D? _planet2DTerrainDecals;
     private MeshInstance3D? _planetBorder2DMesh;
     private MeshInstance3D? _planetGrid2DLines;
@@ -127,8 +128,6 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         PlanetDimensions.WrapsEastWest ? PlanetDimensions.Width * MathF.Sqrt(3.0f) * PlanetHexRadius : 0.0f;
 
     public WorldSeed ActiveSeed { get; private set; }
-
-    public VisualSkin2DId Active2DSkin => _badges2D.ActiveSkin;
 
     public MultiScaleCampaignSession Campaign { get; private set; } = null!;
 
@@ -322,6 +321,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         if (_planetGrid3DLines is not null) _planetGrid3DLines.Visible = is3D && _isGridVisible;
 
         if (_planetTerrain2DMesh is not null) _planetTerrain2DMesh.Visible = is2D;
+        if (_planetTerrain2DOverlayMesh is not null) _planetTerrain2DOverlayMesh.Visible = is2D;
         if (_planet2DTerrainDecals is not null) _planet2DTerrainDecals.Visible = is2D;
         if (_planetBorder2DMesh is not null) _planetBorder2DMesh.Visible = is2D;
         if (_planetFog2DCloudsMesh is not null) _planetFog2DCloudsMesh.Visible = is2D;

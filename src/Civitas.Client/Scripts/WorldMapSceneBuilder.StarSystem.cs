@@ -209,6 +209,17 @@ internal sealed partial class WorldMapSceneBuilder
                             if (isHomeSystem)
                             {
                                 HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(earthPos.X, 0.05f, earthPos.Z), 0.58f, 0.68f, 0.05f, 24, new Color(0.18f, 0.88f, 0.98f));
+                                Sprite3D? earthBadge = _badges2D.CreateMedallionSprite(
+                                    SymbolicBadgeKind.PlanetEarth,
+                                    string.Create(CultureInfo.InvariantCulture, $"StarEarth2D_{col}_{row}"),
+                                    new Vector3(earthPos.X, 1.12f, earthPos.Z),
+                                    pixelSize: 0.0062f,
+                                    renderPriority: 10);
+                                if (earthBadge is not null)
+                                {
+                                    _starSystem2DBadges.AddChild(earthBadge);
+                                }
+
                                 if (Campaign.HomePlanetSession.HasSpaceport)
                                 {
                                     AddSpaceOrbitalSpaceport(earthPos, col, row, _starSystem3DModels, _starSystem2DBadges);
@@ -291,6 +302,16 @@ internal sealed partial class WorldMapSceneBuilder
                             if (isMars)
                             {
                                 HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(planetPos.X, 0.05f, planetPos.Z), 0.46f, 0.55f, 0.05f, 24, new Color(0.95f, 0.48f, 0.30f, 0.85f));
+                                Sprite3D? marsBadge = _badges2D.CreateMedallionSprite(
+                                    SymbolicBadgeKind.PlanetMars,
+                                    string.Create(CultureInfo.InvariantCulture, $"StarMars2D_{col}_{row}"),
+                                    new Vector3(planetPos.X, 0.90f, planetPos.Z),
+                                    pixelSize: 0.0056f,
+                                    renderPriority: 10);
+                                if (marsBadge is not null)
+                                {
+                                    _starSystem2DBadges.AddChild(marsBadge);
+                                }
                             }
 
                             if (StarSystemSession.TryGetColonizedPlanet(coord, out ColonizedBody? planetColony) && planetColony is not null)
@@ -361,9 +382,9 @@ internal sealed partial class WorldMapSceneBuilder
                             Sprite3D? gateBadge = _badges2D.CreateMedallionSprite(
                                 SymbolicBadgeKind.JumpGate,
                                 string.Create(CultureInfo.InvariantCulture, $"StarJumpGate2D_{col}_{row}"),
-                                new Vector3(gatePos.X, 0.34f, gatePos.Z),
+                                new Vector3(gatePos.X, 0.88f, gatePos.Z),
                                 pixelSize: 0.0062f,
-                                renderPriority: 8);
+                                renderPriority: 10);
                             if (gateBadge is not null)
                             {
                                 _starSystem2DBadges.AddChild(gateBadge);

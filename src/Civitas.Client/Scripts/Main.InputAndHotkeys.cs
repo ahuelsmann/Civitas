@@ -141,11 +141,6 @@ public partial class Main
                 GetViewport().SetInputAsHandled();
                 break;
 
-            case Key.H:
-                Toggle2DSkin();
-                GetViewport().SetInputAsHandled();
-                break;
-
             case Key.T:
                 ToggleVisualSkin();
                 GetViewport().SetInputAsHandled();
