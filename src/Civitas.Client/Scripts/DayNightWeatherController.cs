@@ -180,7 +180,7 @@ internal sealed class DayNightWeatherController : IDisposable
 
         _nightPropShadedMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.72f);
 
-        _rainCloudMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.92f);
+        _rainCloudMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.92f, transparent: true);
         _rainDropMaterial = new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
@@ -190,7 +190,7 @@ internal sealed class DayNightWeatherController : IDisposable
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
         };
 
-        _stormCloudMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.95f);
+        _stormCloudMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.95f, transparent: true);
         _lightningBoltMaterial = new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
@@ -1006,13 +1006,14 @@ internal sealed class DayNightWeatherController : IDisposable
                 {
                     case WeatherKind.RainCloud:
                         {
-                            float cloudY = tileTop.Y + 1.08f;
+                            float cloudY = tileTop.Y + 2.65f;
                             var cloudNode = new MeshInstance3D
                             {
                                 Name = string.Create(CultureInfo.InvariantCulture, $"RainCloud_{visualCoord.Q}_{visualCoord.R}"),
                                 Position = new Vector3(tileTop.X, cloudY, tileTop.Z),
                                 Mesh = _rainCloudMesh,
                                 MaterialOverride = _rainCloudMaterial,
+                                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                             };
                             var dropsNode = new MeshInstance3D
                             {
@@ -1020,6 +1021,7 @@ internal sealed class DayNightWeatherController : IDisposable
                                 Position = new Vector3(tileTop.X, cloudY - 0.16f, tileTop.Z),
                                 Mesh = _rainDropsMesh,
                                 MaterialOverride = _rainDropMaterial,
+                                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                             };
                             _planetWeather3DRoot.AddChild(cloudNode);
                             _planetWeather3DRoot.AddChild(dropsNode);
@@ -1034,13 +1036,14 @@ internal sealed class DayNightWeatherController : IDisposable
                         }
                     case WeatherKind.StormCloud:
                         {
-                            float cloudY = tileTop.Y + 1.18f;
+                            float cloudY = tileTop.Y + 2.85f;
                             var cloudNode = new MeshInstance3D
                             {
                                 Name = string.Create(CultureInfo.InvariantCulture, $"StormCloud_{visualCoord.Q}_{visualCoord.R}"),
                                 Position = new Vector3(tileTop.X, cloudY, tileTop.Z),
                                 Mesh = _stormCloudMesh,
                                 MaterialOverride = _stormCloudMaterial,
+                                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                             };
                             var boltNode = new MeshInstance3D
                             {
@@ -1252,8 +1255,8 @@ internal sealed class DayNightWeatherController : IDisposable
         using var surf = new SurfaceTool();
         surf.Begin(Mesh.PrimitiveType.Triangles);
 
-        Color top = Color.FromHtml("#6482A6");
-        Color bottom = Color.FromHtml("#3C5270");
+        Color top = Color.FromHtml("#DCEAF8") with { A = 0.82f };
+        Color bottom = Color.FromHtml("#9CB8D8") with { A = 0.82f };
         HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(0.0f, 0.06f, 0.0f), new Vector3(0.46f, 0.24f, 0.38f), 1, top, bottom);
         HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(-0.30f, -0.02f, 0.10f), new Vector3(0.32f, 0.19f, 0.28f), 1, top, bottom);
         HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(0.30f, 0.00f, -0.10f), new Vector3(0.34f, 0.20f, 0.30f), 1, top, bottom);
@@ -1288,8 +1291,8 @@ internal sealed class DayNightWeatherController : IDisposable
         using var surf = new SurfaceTool();
         surf.Begin(Mesh.PrimitiveType.Triangles);
 
-        Color top = Color.FromHtml("#37435C");
-        Color bottom = Color.FromHtml("#1B2233");
+        Color top = Color.FromHtml("#7E91AD") with { A = 0.84f };
+        Color bottom = Color.FromHtml("#4B5B76") with { A = 0.84f };
         HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(0.0f, 0.08f, 0.0f), new Vector3(0.54f, 0.28f, 0.44f), 1, top, bottom);
         HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(-0.34f, -0.03f, 0.12f), new Vector3(0.36f, 0.22f, 0.32f), 1, top, bottom);
         HexMeshBuilder.AddFacetedCloudSphere(surf, new Vector3(0.34f, 0.01f, -0.12f), new Vector3(0.38f, 0.24f, 0.34f), 1, top, bottom);
@@ -1304,9 +1307,9 @@ internal sealed class DayNightWeatherController : IDisposable
 
         Color core = Color.FromHtml("#F0F9FF");
         Color edge = Color.FromHtml("#7DD3FC");
-        HexMeshBuilder.AddRibbonSegment(surf, new Vector3(0.02f, 1.05f, 0.0f), new Vector3(-0.14f, 0.68f, 0.04f), 0.042f, 0.024f, core, edge);
-        HexMeshBuilder.AddRibbonSegment(surf, new Vector3(-0.14f, 0.68f, 0.04f), new Vector3(0.11f, 0.44f, -0.02f), 0.038f, 0.022f, core, edge);
-        HexMeshBuilder.AddRibbonSegment(surf, new Vector3(0.11f, 0.44f, -0.02f), new Vector3(-0.04f, 0.02f, 0.02f), 0.030f, 0.018f, core, edge);
+        HexMeshBuilder.AddRibbonSegment(surf, new Vector3(0.02f, 2.75f, 0.0f), new Vector3(-0.14f, 1.85f, 0.04f), 0.040f, 0.022f, core, edge);
+        HexMeshBuilder.AddRibbonSegment(surf, new Vector3(-0.14f, 1.85f, 0.04f), new Vector3(0.11f, 0.96f, -0.02f), 0.036f, 0.020f, core, edge);
+        HexMeshBuilder.AddRibbonSegment(surf, new Vector3(0.11f, 0.96f, -0.02f), new Vector3(-0.04f, 0.02f, 0.02f), 0.028f, 0.016f, core, edge);
         return surf.Commit();
     }
 

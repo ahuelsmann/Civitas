@@ -52,14 +52,14 @@ public static class PlanetMapGenerator
         var warmth = new long[total];
         var isLand = new bool[total];
 
-        long cylinderRadiusQ30 = Math.Max((16L * One) / 10L, (dimensions.Width * One) / 8L);
-        long verticalScaleQ30 = Math.Max((16L * One) / 10L, (dimensions.Height * One) / 5L);
-        long ridgeRadiusQ30 = (cylinderRadiusQ30 * 145L) / 100L;
-        long ridgeVerticalQ30 = (verticalScaleQ30 * 145L) / 100L;
-        long moistRadiusQ30 = (cylinderRadiusQ30 * 130L) / 100L;
-        long moistVerticalQ30 = (verticalScaleQ30 * 130L) / 100L;
-        long climateRadiusQ30 = (cylinderRadiusQ30 * 115L) / 100L;
-        long climateVerticalQ30 = (verticalScaleQ30 * 115L) / 100L;
+        long cylinderRadiusQ30 = Math.Max((12L * One) / 10L, (dimensions.Width * One) / 15L);
+        long verticalScaleQ30 = Math.Max((12L * One) / 10L, (dimensions.Height * One) / 9L);
+        long ridgeRadiusQ30 = (cylinderRadiusQ30 * 185L) / 100L;
+        long ridgeVerticalQ30 = (verticalScaleQ30 * 185L) / 100L;
+        long moistRadiusQ30 = (cylinderRadiusQ30 * 115L) / 100L;
+        long moistVerticalQ30 = (verticalScaleQ30 * 115L) / 100L;
+        long climateRadiusQ30 = (cylinderRadiusQ30 * 105L) / 100L;
+        long climateVerticalQ30 = (verticalScaleQ30 * 105L) / 100L;
         bool enforcePolarWater = dimensions.Height >= 4;
         long heightSpan = Math.Max(1, dimensions.Height - 1);
 
@@ -82,7 +82,7 @@ public static class PlanetMapGenerator
                     latNormQ30,
                     cylinderRadiusQ30,
                     verticalScaleQ30,
-                    octaves: 4);
+                    octaves: 3);
                 long ridgeSample = DeterministicNoise.SampleCylinderFbmQ30(
                     ridgeSeed,
                     angleQ30,
@@ -108,7 +108,7 @@ public static class PlanetMapGenerator
                 long ridged = One - Math.Abs((2L * ridgeSample) - One);
                 long adjustedElev = elev - polarPenaltyQ30;
                 long latWarmth = One - absLatQ30;
-                long tempJitter = ((tempNoise - (One / 2L)) * 36L) / 100L;
+                long tempJitter = ((tempNoise - (One / 2L)) * 12L) / 100L;
                 long tileWarmth = Math.Clamp(latWarmth + tempJitter + profile.TemperatureBiasQ30, 0L, One);
 
                 elevation[index] = adjustedElev;
@@ -126,6 +126,8 @@ public static class PlanetMapGenerator
                 }
             }
         }
+
+        SmoothLandWaterMask(dimensions, isLand, enforcePolarWater, passes: 2);
 
         var terrain = new TerrainKind[total];
         ClassifyLandTiles(dimensions, kind, profile, elevation, ridge, moisture, warmth, isLand, climateSeed, terrain);
@@ -162,51 +164,114 @@ public static class PlanetMapGenerator
         kind switch
         {
             PlanetKind.EarthLike => new BiomeProfile(
-                SeaLevelQ30: PctQ30(43),
-                PolarFalloffQ30: PctQ30(22),
-                MountainRidgeThresholdQ30: PctQ30(72),
-                MountainElevationThresholdQ30: PctQ30(50),
-                HillThresholdQ30: PctQ30(56),
-                ForestMoistureThresholdQ30: PctQ30(50),
-                ForestElevationCeilingQ30: PctQ30(62),
-                TemperatureBiasQ30: 0L,
-                CoralReefPercent: 22,
-                VolcanoThresholdPercent: 86),
-            PlanetKind.AridMars => new BiomeProfile(
-                SeaLevelQ30: PctQ30(30),
+                SeaLevelQ30: PctQ30(48),
                 PolarFalloffQ30: PctQ30(14),
-                MountainRidgeThresholdQ30: PctQ30(68),
-                MountainElevationThresholdQ30: PctQ30(43),
-                HillThresholdQ30: PctQ30(46),
-                ForestMoistureThresholdQ30: PctQ30(66),
-                ForestElevationCeilingQ30: PctQ30(56),
-                TemperatureBiasQ30: PctQ30(26),
-                CoralReefPercent: 18,
-                VolcanoThresholdPercent: 84),
+                MountainRidgeThresholdQ30: PctQ30(88),
+                MountainElevationThresholdQ30: PctQ30(56),
+                HillThresholdQ30: PctQ30(71),
+                ForestMoistureThresholdQ30: PctQ30(56),
+                ForestElevationCeilingQ30: PctQ30(68),
+                TemperatureBiasQ30: 0L,
+                CoralReefPercent: 5,
+                VolcanoThresholdPercent: 93),
+            PlanetKind.AridMars => new BiomeProfile(
+                SeaLevelQ30: PctQ30(32),
+                PolarFalloffQ30: PctQ30(10),
+                MountainRidgeThresholdQ30: PctQ30(82),
+                MountainElevationThresholdQ30: PctQ30(48),
+                HillThresholdQ30: PctQ30(52),
+                ForestMoistureThresholdQ30: PctQ30(72),
+                ForestElevationCeilingQ30: PctQ30(58),
+                TemperatureBiasQ30: PctQ30(28),
+                CoralReefPercent: 5,
+                VolcanoThresholdPercent: 90),
             PlanetKind.IceWorld => new BiomeProfile(
                 SeaLevelQ30: PctQ30(49),
-                PolarFalloffQ30: PctQ30(26),
-                MountainRidgeThresholdQ30: PctQ30(69),
-                MountainElevationThresholdQ30: PctQ30(51),
-                HillThresholdQ30: PctQ30(54),
-                ForestMoistureThresholdQ30: PctQ30(54),
-                ForestElevationCeilingQ30: PctQ30(60),
-                TemperatureBiasQ30: -PctQ30(42),
+                PolarFalloffQ30: PctQ30(20),
+                MountainRidgeThresholdQ30: PctQ30(82),
+                MountainElevationThresholdQ30: PctQ30(54),
+                HillThresholdQ30: PctQ30(58),
+                ForestMoistureThresholdQ30: PctQ30(58),
+                ForestElevationCeilingQ30: PctQ30(62),
+                TemperatureBiasQ30: -PctQ30(48),
                 CoralReefPercent: 0,
-                VolcanoThresholdPercent: 92),
+                VolcanoThresholdPercent: 94),
             PlanetKind.VolcanicToxic => new BiomeProfile(
-                SeaLevelQ30: PctQ30(38),
-                PolarFalloffQ30: PctQ30(16),
-                MountainRidgeThresholdQ30: PctQ30(61),
-                MountainElevationThresholdQ30: PctQ30(44),
-                HillThresholdQ30: PctQ30(47),
-                ForestMoistureThresholdQ30: PctQ30(67),
-                ForestElevationCeilingQ30: PctQ30(55),
+                SeaLevelQ30: PctQ30(40),
+                PolarFalloffQ30: PctQ30(12),
+                MountainRidgeThresholdQ30: PctQ30(70),
+                MountainElevationThresholdQ30: PctQ30(46),
+                HillThresholdQ30: PctQ30(50),
+                ForestMoistureThresholdQ30: PctQ30(70),
+                ForestElevationCeilingQ30: PctQ30(56),
                 TemperatureBiasQ30: PctQ30(22),
-                CoralReefPercent: 8,
-                VolcanoThresholdPercent: 70),
+                CoralReefPercent: 4,
+                VolcanoThresholdPercent: 78),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "PlanetKind must be a defined enum value."),
         };
+
+    private static void SmoothLandWaterMask(
+        HexMapDimensions dimensions,
+        bool[] isLand,
+        bool enforcePolarWater,
+        int passes)
+    {
+        var next = new bool[isLand.Length];
+        for (int pass = 0; pass < passes; pass++)
+        {
+            Array.Copy(isLand, next, isLand.Length);
+            for (int row = 0; row < dimensions.Height; row++)
+            {
+                if (enforcePolarWater && (row == 0 || row == dimensions.Height - 1))
+                {
+                    continue;
+                }
+
+                for (int col = 0; col < dimensions.Width; col++)
+                {
+                    int index = (row * dimensions.Width) + col;
+                    HexCoord coord = HexCoord.FromOffset(col, row);
+                    int landNeighbors = 0;
+                    int waterNeighbors = 0;
+                    foreach (HexDirection dir in HexDirectionExtensions.All)
+                    {
+                        if (!dimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor))
+                        {
+                            continue;
+                        }
+
+                        int nIdx = dimensions.ResolveAxialIndex(neighbor, out _);
+                        if (isLand[nIdx])
+                        {
+                            landNeighbors++;
+                        }
+                        else
+                        {
+                            waterNeighbors++;
+                        }
+                    }
+
+                    if (!isLand[index] && landNeighbors >= 4)
+                    {
+                        next[index] = true;
+                    }
+                    else if (isLand[index] && waterNeighbors >= 5)
+                    {
+                        next[index] = false;
+                    }
+                }
+            }
+
+            Array.Copy(next, isLand, isLand.Length);
+        }
+    }
+
+    private static long ComputeAbsLatitudeQ30(int row, int height)
+    {
+        long heightSpan = Math.Max(1, height - 1);
+        long latNormQ30 = (((2L * row) - heightSpan) * One) / heightSpan;
+        return Math.Abs(latNormQ30);
+    }
 
     private static void ClassifyLandTiles(
         HexMapDimensions dimensions,
@@ -220,10 +285,25 @@ public static class PlanetMapGenerator
         WorldSeed climateSeed,
         TerrainKind[] terrain)
     {
-        long polarTempCeiling = PctQ30(25);
-        long subPolarTempCeiling = PctQ30(42);
-        long temperateTempCeiling = PctQ30(66);
+        long polarLatFloor = PctQ30(86);
+        long tundraLatFloor = PctQ30(76);
+        long equatorialLatCeiling = PctQ30(35);
         long volcanoRidgeThreshold = PctQ30(profile.VolcanoThresholdPercent);
+
+        int landCount = 0;
+        for (int i = 0; i < isLand.Length; i++)
+        {
+            if (isLand[i])
+            {
+                landCount++;
+            }
+        }
+
+        int maxVolcanoes = kind == PlanetKind.VolcanicToxic
+            ? Math.Max(2, landCount / 22)
+            : (dimensions.TotalTiles >= 400 ? 2 : 1);
+        var volcanoCandidates = new List<(int Index, long Score)>();
+        var mountainCandidates = new List<(int Index, long Score)>();
 
         for (int i = 0; i < dimensions.TotalTiles; i++)
         {
@@ -232,49 +312,39 @@ public static class PlanetMapGenerator
                 continue;
             }
 
+            int row = i / dimensions.Width;
+            long absLat = ComputeAbsLatitudeQ30(row, dimensions.Height);
             long elev = elevation[i];
             long r = ridge[i];
             long m = moisture[i];
             long w = warmth[i];
             int roll = (int)(((climateSeed.NextUInt64((ulong)i + 5000UL) >> 32) * 100UL) >> 32);
 
-            if (r >= profile.MountainRidgeThresholdQ30 && elev >= profile.MountainElevationThresholdQ30)
+            bool isPolarSnowBand = kind == PlanetKind.IceWorld
+                ? (absLat >= PctQ30(38) || w <= PctQ30(28))
+                : absLat >= polarLatFloor;
+            bool isTundraBand = !isPolarSnowBand && (kind == PlanetKind.IceWorld
+                ? absLat >= PctQ30(18)
+                : absLat >= tundraLatFloor);
+
+            if (isPolarSnowBand)
             {
-                if (w <= polarTempCeiling)
-                {
-                    terrain[i] = TerrainKind.Glacier;
-                }
-                else if (r >= volcanoRidgeThreshold && (kind == PlanetKind.VolcanicToxic ? roll < 36 : roll < 14))
-                {
-                    terrain[i] = TerrainKind.Volcano;
-                }
-                else
+                bool highPeak = (r >= profile.MountainRidgeThresholdQ30 && elev >= profile.MountainElevationThresholdQ30)
+                    || elev >= profile.HillThresholdQ30;
+                terrain[i] = highPeak ? TerrainKind.Glacier : TerrainKind.Snow;
+                continue;
+            }
+
+            if (isTundraBand)
+            {
+                if (r >= profile.MountainRidgeThresholdQ30 && elev >= profile.MountainElevationThresholdQ30)
                 {
                     terrain[i] = TerrainKind.Mountain;
+                    mountainCandidates.Add((i, r + elev));
                 }
-
-                continue;
-            }
-
-            if (w <= polarTempCeiling)
-            {
-                terrain[i] = elev >= profile.HillThresholdQ30 ? TerrainKind.Glacier : TerrainKind.Snow;
-                continue;
-            }
-
-            if (w <= subPolarTempCeiling)
-            {
-                if (elev >= profile.HillThresholdQ30)
+                else if (elev >= profile.HillThresholdQ30)
                 {
                     terrain[i] = TerrainKind.Hills;
-                }
-                else if (m >= profile.ForestMoistureThresholdQ30 && elev <= profile.ForestElevationCeilingQ30)
-                {
-                    terrain[i] = TerrainKind.Forest;
-                }
-                else if (m < PctQ30(36) || roll < 22)
-                {
-                    terrain[i] = TerrainKind.Snow;
                 }
                 else
                 {
@@ -284,58 +354,132 @@ public static class PlanetMapGenerator
                 continue;
             }
 
-            if (w <= temperateTempCeiling)
+            if (r >= profile.MountainRidgeThresholdQ30 && elev >= profile.MountainElevationThresholdQ30)
             {
-                if (elev >= profile.HillThresholdQ30)
+                terrain[i] = TerrainKind.Mountain;
+                mountainCandidates.Add((i, r + elev));
+                if (r >= volcanoRidgeThreshold && (kind == PlanetKind.VolcanicToxic ? roll < 42 : roll < 24))
                 {
-                    terrain[i] = TerrainKind.Hills;
-                }
-                else if (m >= PctQ30(68) && elev <= PctQ30(53))
-                {
-                    terrain[i] = TerrainKind.Marsh;
-                }
-                else if (m >= profile.ForestMoistureThresholdQ30 && elev <= profile.ForestElevationCeilingQ30)
-                {
-                    terrain[i] = TerrainKind.Forest;
-                }
-                else if (kind == PlanetKind.AridMars && m < PctQ30(46))
-                {
-                    terrain[i] = roll < 28 ? TerrainKind.DesertDunes : TerrainKind.Desert;
-                }
-                else
-                {
-                    terrain[i] = m < PctQ30(40) || roll < 42 ? TerrainKind.Plains : TerrainKind.Grassland;
+                    volcanoCandidates.Add((i, r + elev));
                 }
 
                 continue;
             }
 
-            // Warm subtropical & equatorial belt.
+            bool isEquatorialBelt = kind == PlanetKind.AridMars
+                ? absLat <= PctQ30(68)
+                : absLat <= equatorialLatCeiling;
+
+            if (!isEquatorialBelt)
+            {
+                // Temperate mid-latitudes (0.35..0.76): calm, cohesive Grassland, Plains, Forest groves, occasional Hills, rare Marsh.
+                if (elev >= profile.HillThresholdQ30)
+                {
+                    terrain[i] = TerrainKind.Hills;
+                }
+                else if (m >= PctQ30(74) && elev <= PctQ30(51))
+                {
+                    terrain[i] = TerrainKind.Marsh;
+                }
+                else if (m >= profile.ForestMoistureThresholdQ30 && elev <= profile.ForestElevationCeilingQ30 && kind != PlanetKind.AridMars)
+                {
+                    terrain[i] = TerrainKind.Forest;
+                }
+                else if (kind == PlanetKind.AridMars && m < PctQ30(48))
+                {
+                    terrain[i] = m < PctQ30(32) ? TerrainKind.DesertDunes : TerrainKind.Desert;
+                }
+                else
+                {
+                    terrain[i] = m < PctQ30(44) ? TerrainKind.Plains : TerrainKind.Grassland;
+                }
+
+                continue;
+            }
+
+            // Warm subtropical & equatorial belt (latitude <= 0.35).
             if (elev >= profile.HillThresholdQ30)
             {
-                terrain[i] = m < PctQ30(38) ? TerrainKind.DesertDunes : TerrainKind.Hills;
+                terrain[i] = m < PctQ30(28) ? TerrainKind.DesertDunes : TerrainKind.Hills;
             }
-            else if (m >= PctQ30(53) && elev <= profile.ForestElevationCeilingQ30 && kind != PlanetKind.AridMars)
+            else if (m >= PctQ30(68) && elev <= profile.ForestElevationCeilingQ30 && kind != PlanetKind.AridMars)
             {
-                terrain[i] = m >= PctQ30(74) && elev <= PctQ30(50)
+                terrain[i] = m >= PctQ30(79) && elev <= PctQ30(50)
                     ? TerrainKind.Marsh
                     : TerrainKind.Jungle;
             }
-            else if (m >= PctQ30(40) && kind != PlanetKind.AridMars)
+            else if (m >= PctQ30(57) && elev <= profile.ForestElevationCeilingQ30 && kind != PlanetKind.AridMars)
             {
-                terrain[i] = (roll & 1) == 0 ? TerrainKind.Plains : TerrainKind.Grassland;
+                terrain[i] = TerrainKind.Forest;
             }
-            else if (roll < 11)
+            else if (m >= PctQ30(29) && kind != PlanetKind.AridMars)
+            {
+                terrain[i] = m < PctQ30(43) ? TerrainKind.Plains : TerrainKind.Grassland;
+            }
+            else if (roll < 12)
             {
                 terrain[i] = TerrainKind.Oasis;
             }
-            else if (r >= PctQ30(55) || m < PctQ30(28) || roll < 45)
+            else if (r >= PctQ30(58) || m < PctQ30(25))
             {
                 terrain[i] = TerrainKind.DesertDunes;
             }
             else
             {
                 terrain[i] = TerrainKind.Desert;
+            }
+        }
+
+        // Enforce 70/30 visual-calm Mountain budget (~5-7% of land on EarthLike) by demoting excess peaks to Hills.
+        if (kind == PlanetKind.EarthLike && landCount > 0)
+        {
+            int maxMountains = Math.Max(2, (landCount * 7) / 100);
+            if (mountainCandidates.Count > maxMountains)
+            {
+                mountainCandidates.Sort((a, b) => b.Score.CompareTo(a.Score));
+                for (int k = maxMountains; k < mountainCandidates.Count; k++)
+                {
+                    terrain[mountainCandidates[k].Index] = TerrainKind.Hills;
+                }
+
+                mountainCandidates.RemoveRange(maxMountains, mountainCandidates.Count - maxMountains);
+            }
+        }
+
+        // Place rare spaced Volcanoes (capped at 1-2 on normal planets, never adjacent to each other).
+        if (volcanoCandidates.Count > 0 && maxVolcanoes > 0)
+        {
+            volcanoCandidates.Sort((a, b) => b.Score.CompareTo(a.Score));
+            int minSpacing = kind == PlanetKind.VolcanicToxic ? 2 : 5;
+            var placedVolcanoCoords = new List<HexCoord>(maxVolcanoes);
+            foreach ((int idx, _) in volcanoCandidates)
+            {
+                if (placedVolcanoCoords.Count >= maxVolcanoes)
+                {
+                    break;
+                }
+
+                if (terrain[idx] != TerrainKind.Mountain)
+                {
+                    continue;
+                }
+
+                HexCoord candidateCoord = HexCoord.FromOffset(idx % dimensions.Width, idx / dimensions.Width);
+                bool tooClose = false;
+                foreach (HexCoord existing in placedVolcanoCoords)
+                {
+                    if (GetCylindricalDistance(dimensions, candidateCoord, existing) < minSpacing)
+                    {
+                        tooClose = true;
+                        break;
+                    }
+                }
+
+                if (!tooClose)
+                {
+                    terrain[idx] = TerrainKind.Volcano;
+                    placedVolcanoCoords.Add(candidateCoord);
+                }
             }
         }
     }
@@ -446,12 +590,12 @@ public static class PlanetMapGenerator
             return;
         }
 
-        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Volcano, [TerrainKind.Mountain, TerrainKind.Hills], avoidPolarRows: true);
-        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Oasis, [TerrainKind.Desert, TerrainKind.DesertDunes, TerrainKind.Plains], avoidPolarRows: true);
-        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.CoralReef, [TerrainKind.Coast], avoidPolarRows: true);
-        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Glacier, [TerrainKind.Snow, TerrainKind.Mountain], avoidPolarRows: false);
-        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Tundra, [TerrainKind.Snow, TerrainKind.Hills], avoidPolarRows: false);
-        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Marsh, [TerrainKind.Jungle, TerrainKind.Forest, TerrainKind.Plains], avoidPolarRows: true);
+        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Volcano, [TerrainKind.Mountain, TerrainKind.Hills], minAbsLatPct: 0, maxAbsLatPct: 75, avoidPolarRows: true);
+        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Oasis, [TerrainKind.Desert, TerrainKind.DesertDunes, TerrainKind.Plains], minAbsLatPct: 0, maxAbsLatPct: 35, avoidPolarRows: true);
+        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.CoralReef, [TerrainKind.Coast], minAbsLatPct: 0, maxAbsLatPct: 55, avoidPolarRows: true);
+        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Glacier, [TerrainKind.Snow], minAbsLatPct: 86, maxAbsLatPct: 100, avoidPolarRows: false);
+        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Tundra, [TerrainKind.Hills, TerrainKind.Mountain], minAbsLatPct: 76, maxAbsLatPct: 85, avoidPolarRows: false);
+        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Marsh, [TerrainKind.Jungle, TerrainKind.Forest, TerrainKind.Plains], minAbsLatPct: 0, maxAbsLatPct: 75, avoidPolarRows: true);
     }
 
     private static void EnsureTerrainPresent(
@@ -461,6 +605,8 @@ public static class PlanetMapGenerator
         WorldSeed climateSeed,
         TerrainKind desired,
         ReadOnlySpan<TerrainKind> donors,
+        int minAbsLatPct,
+        int maxAbsLatPct,
         bool avoidPolarRows)
     {
         for (int i = 0; i < terrain.Length; i++)
@@ -474,10 +620,18 @@ public static class PlanetMapGenerator
         int bestIdx = -1;
         ulong bestTie = ulong.MaxValue;
         bool wantWater = desired.IsWaterTerrain();
+        long minLatQ30 = PctQ30(minAbsLatPct);
+        long maxLatQ30 = PctQ30(maxAbsLatPct);
 
         for (int row = 0; row < dimensions.Height; row++)
         {
             if (avoidPolarRows && dimensions.Height >= 4 && (row == 0 || row == dimensions.Height - 1))
+            {
+                continue;
+            }
+
+            long absLatQ30 = ComputeAbsLatitudeQ30(row, dimensions.Height);
+            if (absLatQ30 < minLatQ30 || absLatQ30 > maxLatQ30)
             {
                 continue;
             }
@@ -855,6 +1009,7 @@ public static class PlanetMapGenerator
     {
         var deposits = new TileResourceDeposit?[dimensions.TotalTiles];
         ReadOnlySpan<TileBorderState> borderTiles = borderGrid.Tiles;
+        var seaLifeCoords = new List<HexCoord>();
 
         for (int i = 0; i < terrain.Length; i++)
         {
@@ -865,73 +1020,99 @@ public static class PlanetMapGenerator
 
             int roll = (int)(((depositSeed.NextUInt64((ulong)i + 3000UL) >> 32) * 1000UL) >> 32);
             bool adjVolcano = terrain[i] == TerrainKind.Hills && HasAdjacentTerrain(dimensions, terrain, i, TerrainKind.Volcano);
-            deposits[i] = ResolveBiomeDeposit(terrain[i], roll, adjVolcano);
+            TileResourceDeposit? candidate = ResolveBiomeDeposit(terrain[i], roll, adjVolcano);
+            if (candidate.HasValue && IsSpacedSeaLifeFlavor(candidate.Value.Flavor))
+            {
+                HexCoord coord = HexCoord.FromOffset(i % dimensions.Width, i / dimensions.Width);
+                bool tooClose = false;
+                foreach (HexCoord existing in seaLifeCoords)
+                {
+                    if (GetCylindricalDistance(dimensions, coord, existing) < 4)
+                    {
+                        tooClose = true;
+                        break;
+                    }
+                }
+
+                if (tooClose)
+                {
+                    continue;
+                }
+
+                seaLifeCoords.Add(coord);
+            }
+
+            deposits[i] = candidate;
         }
 
         EnsureStartingAreaDeposit(dimensions, terrain, borderTiles, deposits, startingSettlerCoord);
         return deposits;
     }
 
+    private static bool IsSpacedSeaLifeFlavor(ResourceDepositFlavor flavor) =>
+        flavor is ResourceDepositFlavor.Whales or ResourceDepositFlavor.Sharks or ResourceDepositFlavor.TunaSchools;
+
     private static TileResourceDeposit? ResolveBiomeDeposit(TerrainKind terrain, int roll, bool adjacentToVolcano)
     {
-        if (adjacentToVolcano && roll < 340)
+        if (adjacentToVolcano && roll < 240)
         {
             return new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.GeothermalVent);
         }
 
         return terrain switch
         {
-            TerrainKind.Grassland when roll < 130 => new TileResourceDeposit(ResourceKind.Food, roll < 45 ? 3 : 2, flavor: ResourceDepositFlavor.Wheat),
-            TerrainKind.Grassland when roll < 250 => new TileResourceDeposit(ResourceKind.Food, roll < 175 ? 3 : 2, flavor: ResourceDepositFlavor.Cattle),
-            TerrainKind.Plains when roll < 120 => new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.Wheat),
-            TerrainKind.Plains when roll < 200 => new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.Cattle),
-            TerrainKind.Plains when roll < 280 => new TileResourceDeposit(ResourceKind.Credits, roll < 230 ? 3 : 2, flavor: ResourceDepositFlavor.Grapes),
-            TerrainKind.Forest when roll < 210 => new TileResourceDeposit(ResourceKind.Materials, roll < 65 ? 3 : 2, flavor: ResourceDepositFlavor.Hardwood),
-            TerrainKind.Forest when roll < 290 => new TileResourceDeposit(ResourceKind.Energy, 2, flavor: ResourceDepositFlavor.Coal),
-            TerrainKind.Jungle when roll < 150 => new TileResourceDeposit(ResourceKind.Food, roll < 55 ? 3 : 2, flavor: ResourceDepositFlavor.Bananas),
-            TerrainKind.Jungle when roll < 235 => new TileResourceDeposit(ResourceKind.Credits, 2, flavor: ResourceDepositFlavor.Spices),
-            TerrainKind.Jungle when roll < 295 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gems),
-            TerrainKind.Jungle when roll < 345 => new TileResourceDeposit(ResourceKind.Materials, 2, flavor: ResourceDepositFlavor.Hardwood),
-            TerrainKind.Marsh when roll < 130 => new TileResourceDeposit(ResourceKind.Energy, 2, flavor: ResourceDepositFlavor.Coal),
-            TerrainKind.Marsh when roll < 210 => new TileResourceDeposit(ResourceKind.Credits, 2, flavor: ResourceDepositFlavor.Spices),
-            TerrainKind.Marsh when roll < 265 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.AncientRuins),
-            TerrainKind.Desert when roll < 150 => new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.Oil),
-            TerrainKind.Desert when roll < 235 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gold),
-            TerrainKind.Desert when roll < 285 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.AncientRuins),
-            TerrainKind.DesertDunes when roll < 160 => new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.Oil),
-            TerrainKind.DesertDunes when roll < 235 => new TileResourceDeposit(ResourceKind.Credits, 2, flavor: ResourceDepositFlavor.Gold),
-            TerrainKind.DesertDunes when roll < 285 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.AncientRuins),
-            TerrainKind.Oasis when roll < 650 => new TileResourceDeposit(ResourceKind.Food, 3, flavor: ResourceDepositFlavor.Dates),
-            TerrainKind.Oasis when roll < 850 => new TileResourceDeposit(ResourceKind.Credits, 2, flavor: ResourceDepositFlavor.Spices),
-            TerrainKind.Hills when roll < 130 => new TileResourceDeposit(ResourceKind.Materials, roll < 50 ? 3 : 2, flavor: ResourceDepositFlavor.Iron),
-            TerrainKind.Hills when roll < 210 => new TileResourceDeposit(ResourceKind.Materials, 2, flavor: ResourceDepositFlavor.Stone),
-            TerrainKind.Hills when roll < 285 => new TileResourceDeposit(ResourceKind.Energy, 2, flavor: ResourceDepositFlavor.Coal),
-            TerrainKind.Hills when roll < 345 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gold),
-            TerrainKind.Hills when roll < 395 => new TileResourceDeposit(ResourceKind.Credits, 2, flavor: ResourceDepositFlavor.Grapes),
-            TerrainKind.Mountain when roll < 120 => new TileResourceDeposit(ResourceKind.Materials, 3, flavor: ResourceDepositFlavor.Iron),
-            TerrainKind.Mountain when roll < 200 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gold),
-            TerrainKind.Mountain when roll < 270 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gems),
-            TerrainKind.Mountain when roll < 330 => new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.Uranium),
-            TerrainKind.Tundra when roll < 120 => new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.Uranium),
-            TerrainKind.Tundra when roll < 210 => new TileResourceDeposit(ResourceKind.Energy, 2, flavor: ResourceDepositFlavor.Oil),
-            TerrainKind.Tundra when roll < 280 => new TileResourceDeposit(ResourceKind.Materials, 2, flavor: ResourceDepositFlavor.Iron),
-            TerrainKind.Snow when roll < 120 => new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.Uranium),
-            TerrainKind.Snow when roll < 200 => new TileResourceDeposit(ResourceKind.Energy, 2, flavor: ResourceDepositFlavor.Oil),
-            TerrainKind.Coast when roll < 110 => new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.Fish),
-            TerrainKind.Coast when roll < 185 => new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.TunaSchools),
-            TerrainKind.Coast when roll < 245 => new TileResourceDeposit(ResourceKind.Food, 1, flavor: ResourceDepositFlavor.Sharks),
-            TerrainKind.Coast when roll < 305 => new TileResourceDeposit(ResourceKind.Energy, 2, flavor: ResourceDepositFlavor.Oil),
-            TerrainKind.CoralReef when roll < 220 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Pearls),
-            TerrainKind.CoralReef when roll < 340 => new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.TunaSchools),
-            TerrainKind.CoralReef when roll < 420 => new TileResourceDeposit(ResourceKind.Food, 1, flavor: ResourceDepositFlavor.Sharks),
-            TerrainKind.Ocean when roll < 70 => new TileResourceDeposit(
+            TerrainKind.Grassland when roll < 45 => new TileResourceDeposit(ResourceKind.Food, roll < 16 ? 3 : 2, flavor: ResourceDepositFlavor.Wheat),
+            TerrainKind.Grassland when roll < 88 => new TileResourceDeposit(ResourceKind.Food, roll < 60 ? 3 : 2, flavor: ResourceDepositFlavor.Cattle),
+            TerrainKind.Plains when roll < 42 => new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.Wheat),
+            TerrainKind.Plains when roll < 70 => new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.Cattle),
+            TerrainKind.Plains when roll < 96 => new TileResourceDeposit(ResourceKind.Credits, roll < 80 ? 3 : 2, flavor: ResourceDepositFlavor.Grapes),
+            TerrainKind.Forest when roll < 92 => new TileResourceDeposit(ResourceKind.Materials, roll < 30 ? 3 : 2, flavor: ResourceDepositFlavor.Hardwood),
+            TerrainKind.Forest when roll < 115 => new TileResourceDeposit(ResourceKind.Energy, 2, flavor: ResourceDepositFlavor.Coal),
+            TerrainKind.Jungle when roll < 45 => new TileResourceDeposit(ResourceKind.Food, roll < 18 ? 3 : 2, flavor: ResourceDepositFlavor.Bananas),
+            TerrainKind.Jungle when roll < 75 => new TileResourceDeposit(ResourceKind.Credits, 2, flavor: ResourceDepositFlavor.Spices),
+            TerrainKind.Jungle when roll < 100 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gems),
+            TerrainKind.Jungle when roll < 120 => new TileResourceDeposit(ResourceKind.Materials, 2, flavor: ResourceDepositFlavor.Hardwood),
+            TerrainKind.Jungle when roll < 142 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.AncientRuins),
+            TerrainKind.Marsh when roll < 38 => new TileResourceDeposit(ResourceKind.Energy, 2, flavor: ResourceDepositFlavor.Coal),
+            TerrainKind.Marsh when roll < 64 => new TileResourceDeposit(ResourceKind.Credits, 2, flavor: ResourceDepositFlavor.Spices),
+            TerrainKind.Marsh when roll < 125 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.AncientRuins),
+            TerrainKind.Desert when roll < 42 => new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.Oil),
+            TerrainKind.Desert when roll < 68 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gold),
+            TerrainKind.Desert when roll < 125 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.AncientRuins),
+            TerrainKind.DesertDunes when roll < 44 => new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.Oil),
+            TerrainKind.DesertDunes when roll < 70 => new TileResourceDeposit(ResourceKind.Credits, 2, flavor: ResourceDepositFlavor.Gold),
+            TerrainKind.DesertDunes when roll < 125 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.AncientRuins),
+            TerrainKind.Oasis when roll < 420 => new TileResourceDeposit(ResourceKind.Food, 3, flavor: ResourceDepositFlavor.Dates),
+            TerrainKind.Oasis when roll < 580 => new TileResourceDeposit(ResourceKind.Credits, 2, flavor: ResourceDepositFlavor.Spices),
+            TerrainKind.Hills when roll < 52 => new TileResourceDeposit(ResourceKind.Materials, roll < 20 ? 3 : 2, flavor: ResourceDepositFlavor.Iron),
+            TerrainKind.Hills when roll < 88 => new TileResourceDeposit(ResourceKind.Materials, 2, flavor: ResourceDepositFlavor.Stone),
+            TerrainKind.Hills when roll < 106 => new TileResourceDeposit(ResourceKind.Energy, 2, flavor: ResourceDepositFlavor.Coal),
+            TerrainKind.Hills when roll < 120 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gold),
+            TerrainKind.Hills when roll < 132 => new TileResourceDeposit(ResourceKind.Credits, 2, flavor: ResourceDepositFlavor.Grapes),
+            TerrainKind.Mountain when roll < 54 => new TileResourceDeposit(ResourceKind.Materials, 3, flavor: ResourceDepositFlavor.Iron),
+            TerrainKind.Mountain when roll < 76 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gold),
+            TerrainKind.Mountain when roll < 96 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Gems),
+            TerrainKind.Mountain when roll < 112 => new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.Uranium),
+            TerrainKind.Tundra when roll < 40 => new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.Uranium),
+            TerrainKind.Tundra when roll < 70 => new TileResourceDeposit(ResourceKind.Energy, 2, flavor: ResourceDepositFlavor.Oil),
+            TerrainKind.Tundra when roll < 95 => new TileResourceDeposit(ResourceKind.Materials, 2, flavor: ResourceDepositFlavor.Iron),
+            TerrainKind.Snow when roll < 48 => new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.Uranium),
+            TerrainKind.Snow when roll < 82 => new TileResourceDeposit(ResourceKind.Energy, 2, flavor: ResourceDepositFlavor.Oil),
+            TerrainKind.Coast when roll < 38 => new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.Fish),
+            TerrainKind.Coast when roll < 56 => new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.TunaSchools),
+            TerrainKind.Coast when roll < 68 => new TileResourceDeposit(ResourceKind.Food, 1, flavor: ResourceDepositFlavor.Sharks),
+            TerrainKind.Coast when roll < 92 => new TileResourceDeposit(ResourceKind.Energy, 2, flavor: ResourceDepositFlavor.Oil),
+            TerrainKind.CoralReef when roll < 460 => new TileResourceDeposit(ResourceKind.Credits, 3, flavor: ResourceDepositFlavor.Pearls),
+            TerrainKind.CoralReef when roll < 510 => new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.TunaSchools),
+            TerrainKind.CoralReef when roll < 550 => new TileResourceDeposit(ResourceKind.Food, 1, flavor: ResourceDepositFlavor.Sharks),
+            TerrainKind.Ocean when roll < 30 => new TileResourceDeposit(
                 ResourceKind.Food,
                 2,
                 flavor: ResourceDepositFlavor.Whales,
                 secondaryKind: ResourceKind.Credits,
                 secondaryYieldPerTurn: 1),
-            TerrainKind.Ocean when roll < 130 => new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.TunaSchools),
-            TerrainKind.Ocean when roll < 180 => new TileResourceDeposit(ResourceKind.Food, 1, flavor: ResourceDepositFlavor.Sharks),
+            TerrainKind.Ocean when roll < 56 => new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.TunaSchools),
+            TerrainKind.Ocean when roll < 78 => new TileResourceDeposit(ResourceKind.Food, 1, flavor: ResourceDepositFlavor.Sharks),
             _ => null,
         };
     }

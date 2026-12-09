@@ -532,10 +532,12 @@ internal static class BiomePropMeshBuilder
         HexMeshBuilder.AddFlatDisc(emissive, tileTop, rimR * 0.90f, rimY - 0.01f, sides, lavaCore);
         HexMeshBuilder.AddFlatDisc(emissive, tileTop, rimR * 0.52f, rimY + 0.005f, sides, lavaBright);
 
-        // Floating ash & smoke puffs rising playfully above the crater
-        HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(0.04f * drift, craterH + 0.18f, 0.02f), new Vector3(0.14f, 0.10f, 0.14f), 1, smokeMid, smokeDark);
-        HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(0.13f * drift, craterH + 0.36f, -0.05f), new Vector3(0.19f, 0.13f, 0.18f), 1, smokeMid, smokeDark);
-        HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(0.24f * drift, craterH + 0.54f, -0.10f), new Vector3(0.12f, 0.09f, 0.12f), 1, smokeMid, smokeDark);
+        // Subtle airy volcanic steam wisps drifting gently above the crater
+        Color steamTop = Color.FromHtml("#E2E8F0");
+        Color steamSoft = Color.FromHtml("#94A3B8");
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(0.03f * drift, craterH + 0.16f, 0.01f), new Vector3(0.09f, 0.06f, 0.09f), 1, steamTop, steamSoft);
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(0.11f * drift, craterH + 0.31f, -0.04f), new Vector3(0.11f, 0.07f, 0.10f), 1, steamTop, steamSoft);
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(0.20f * drift, craterH + 0.45f, -0.08f), new Vector3(0.07f, 0.05f, 0.07f), 1, steamTop, steamSoft);
     }
 
     private static void AddCoralReefClusters(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed)
@@ -574,36 +576,36 @@ internal static class BiomePropMeshBuilder
 
     private static void AddWhaleFigure(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos, uint hash)
     {
+        _ = emissive;
         float yaw = ((hash & 0xF) / 16.0f) * MathF.Tau;
         float cos = MathF.Cos(yaw);
         float sin = MathF.Sin(yaw);
         Vector3 Rot(float lx, float ly, float lz) =>
             pos + new Vector3((lx * cos) - (lz * sin), ly, (lx * sin) + (lz * cos));
 
-        Color whaleBlue = Color.FromHtml("#1D4ED8");
-        Color whaleBelly = Color.FromHtml("#BFDBFE");
-        Color splashWhite = Color.FromHtml("#F0FDFA");
-        Color spoutCyan = Color.FromHtml("#A5F3FC");
+        Color whaleBack = Color.FromHtml("#1E3A8A");
+        Color whaleMid = Color.FromHtml("#2563EB");
+        Color whaleBelly = Color.FromHtml("#93C5FD");
+        Color mistSoft = Color.FromHtml("#BAE6FD");
+        Color rippleBlue = Color.FromHtml("#38BDF8");
 
-        // Foam splash ring on surface
-        HexMeshBuilder.AddFlatRing(emissive, pos, 0.18f, 0.27f, pos.Y + 0.020f, 12, splashWhite with { A = 0.85f });
+        // Sleek smooth low-poly arched whale body + tapered head + tail peduncle & horizontal flukes
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, Rot(0.04f, 0.06f, 0.0f), new Vector3(0.20f, 0.085f, 0.095f), 2, whaleBack, whaleBelly);
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, Rot(0.19f, 0.045f, 0.0f), new Vector3(0.10f, 0.068f, 0.082f), 1, whaleMid, whaleBelly);
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, Rot(-0.14f, 0.065f, 0.0f), new Vector3(0.10f, 0.045f, 0.048f), 1, whaleBack, whaleMid);
+        HexMeshBuilder.AddBox(shaded, Rot(-0.24f, 0.11f, -0.055f), new Vector3(0.065f, 0.018f, 0.09f), whaleBack, whaleMid);
+        HexMeshBuilder.AddBox(shaded, Rot(-0.24f, 0.11f, 0.055f), new Vector3(0.065f, 0.018f, 0.09f), whaleBack, whaleMid);
 
-        // Cute arched whale body + head + raised tail fluke
-        HexMeshBuilder.AddFacetedCloudSphere(shaded, Rot(0.04f, 0.09f, 0.0f), new Vector3(0.22f, 0.11f, 0.11f), 1, whaleBlue, whaleBelly);
-        HexMeshBuilder.AddBox(shaded, Rot(0.21f, 0.07f, 0.0f), new Vector3(0.11f, 0.09f, 0.10f), whaleBlue, whaleBelly);
-        HexMeshBuilder.AddBox(shaded, Rot(-0.18f, 0.10f, 0.0f), new Vector3(0.12f, 0.05f, 0.06f), whaleBlue, whaleBlue);
-        HexMeshBuilder.AddBox(shaded, Rot(-0.25f, 0.15f, -0.06f), new Vector3(0.06f, 0.025f, 0.10f), whaleBlue, whaleBlue);
-        HexMeshBuilder.AddBox(shaded, Rot(-0.25f, 0.15f, 0.06f), new Vector3(0.06f, 0.025f, 0.10f), whaleBlue, whaleBlue);
-
-        // Sparkling V-shaped water spout!
-        Vector3 blowhole = Rot(0.14f, 0.18f, 0.0f);
-        HexMeshBuilder.AddCone(emissive, blowhole, 0.032f, 0.14f, 5, spoutCyan);
-        HexMeshBuilder.AddFacetedCloudSphere(emissive, blowhole + new Vector3(0.04f, 0.17f, 0.04f), new Vector3(0.055f, 0.04f, 0.055f), 1, splashWhite, spoutCyan);
-        HexMeshBuilder.AddFacetedCloudSphere(emissive, blowhole + new Vector3(-0.04f, 0.16f, -0.04f), new Vector3(0.055f, 0.04f, 0.055f), 1, splashWhite, spoutCyan);
+        // Subtle soft water ripple + delicate translucent-look mist spout (no clunky white rings or spheres)
+        HexMeshBuilder.AddFlatRing(shaded, pos, 0.17f, 0.21f, pos.Y + 0.010f, 14, rippleBlue);
+        Vector3 blowhole = Rot(0.14f, 0.13f, 0.0f);
+        HexMeshBuilder.AddCone(shaded, blowhole, 0.018f, 0.11f, 5, mistSoft);
+        HexMeshBuilder.AddCone(shaded, blowhole + new Vector3(0.02f * cos, 0.04f, 0.02f * sin), 0.032f, 0.07f, 5, mistSoft);
     }
 
     private static void AddSharkFigure(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos, uint hash)
     {
+        _ = emissive;
         float yaw = ((hash & 0xF) / 16.0f) * MathF.Tau;
         float cos = MathF.Cos(yaw);
         float sin = MathF.Sin(yaw);
@@ -611,37 +613,38 @@ internal static class BiomePropMeshBuilder
             pos + new Vector3((lx * cos) - (lz * sin), ly, (lx * sin) + (lz * cos));
 
         Color finDark = Color.FromHtml("#334155");
-        Color finEdge = Color.FromHtml("#94A3B8");
-        Color wakeWhite = Color.FromHtml("#E0F2FE");
+        Color finEdge = Color.FromHtml("#64748B");
+        Color wakeSoft = Color.FromHtml("#60A5FA");
 
-        // Swept iconic shark dorsal fin
-        Vector3 fFront = Rot(0.10f, 0.01f, 0.0f);
-        Vector3 fBack = Rot(-0.09f, 0.01f, 0.0f);
-        Vector3 fTip = Rot(-0.06f, 0.24f, 0.0f);
-        Vector3 fLeft = Rot(0.0f, 0.01f, -0.030f);
-        Vector3 fRight = Rot(0.0f, 0.01f, 0.030f);
+        // Sleek compact swept shark dorsal fin
+        Vector3 fFront = Rot(0.07f, 0.01f, 0.0f);
+        Vector3 fBack = Rot(-0.06f, 0.01f, 0.0f);
+        Vector3 fTip = Rot(-0.05f, 0.15f, 0.0f);
+        Vector3 fLeft = Rot(0.0f, 0.01f, -0.020f);
+        Vector3 fRight = Rot(0.0f, 0.01f, 0.020f);
 
         HexMeshBuilder.AddFlatTriangle(shaded, fFront, fTip, fLeft, finDark);
         HexMeshBuilder.AddFlatTriangle(shaded, fFront, fRight, fTip, finEdge);
         HexMeshBuilder.AddFlatTriangle(shaded, fLeft, fTip, fBack, finDark);
         HexMeshBuilder.AddFlatTriangle(shaded, fBack, fTip, fRight, finEdge);
 
-        // Smaller tail fin slicing surface behind dorsal fin
-        Vector3 tBase = Rot(-0.22f, 0.01f, 0.0f);
-        HexMeshBuilder.AddCone(shaded, tBase, 0.035f, 0.12f, 4, finDark);
+        // Subtle small tail tip slicing surface behind dorsal fin
+        Vector3 tBase = Rot(-0.16f, 0.01f, 0.0f);
+        HexMeshBuilder.AddCone(shaded, tBase, 0.022f, 0.075f, 4, finDark);
 
-        // White V-wake behind the slicing fin
-        HexMeshBuilder.AddRibbonSegment(emissive, Rot(0.12f, 0.018f, 0.0f), Rot(-0.26f, 0.018f, -0.14f), 0.018f, 0.004f, wakeWhite, wakeWhite);
-        HexMeshBuilder.AddRibbonSegment(emissive, Rot(0.12f, 0.018f, 0.0f), Rot(-0.26f, 0.018f, 0.14f), 0.018f, 0.004f, wakeWhite, wakeWhite);
+        // Soft shaded water wake (without harsh glowing white sticks)
+        HexMeshBuilder.AddRibbonSegment(shaded, Rot(0.08f, 0.012f, 0.0f), Rot(-0.19f, 0.010f, -0.08f), 0.010f, 0.002f, wakeSoft, wakeSoft);
+        HexMeshBuilder.AddRibbonSegment(shaded, Rot(0.08f, 0.012f, 0.0f), Rot(-0.19f, 0.010f, 0.08f), 0.010f, 0.002f, wakeSoft, wakeSoft);
     }
 
     private static void AddTunaSchoolFigure(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos, uint hash)
     {
         Color tunaTop = Color.FromHtml("#0284C7");
         Color tunaSilver = Color.FromHtml("#E0F2FE");
-        Color ripple = Color.FromHtml("#BAE6FD");
+        Color ripple = Color.FromHtml("#38BDF8");
 
-        HexMeshBuilder.AddFlatRing(emissive, pos, 0.19f, 0.25f, pos.Y + 0.016f, 12, ripple with { A = 0.65f });
+        HexMeshBuilder.AddFlatRing(shaded, pos, 0.18f, 0.22f, pos.Y + 0.010f, 12, ripple);
+        _ = emissive;
         for (int i = 0; i < 5; i++)
         {
             float a = ((hash & 0x7) * 0.4f) + (i * (MathF.Tau / 5.0f));

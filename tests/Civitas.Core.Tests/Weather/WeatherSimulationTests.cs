@@ -196,6 +196,13 @@ internal sealed class WeatherSimulationTests
             WeatherSimulation.SeedInitialWeather(gridOtherSeed, terrain, new WorldSeed(0x1122_3344_5566_7788UL), turnNumber: 1);
             Assert.That(gridOtherSeed.GetActiveCells(), Is.Not.EqualTo(gridA.GetActiveCells()));
 
+            // 40x28 standard planet caps active weather cells cleanly to 2-4 total fronts.
+            var planet40x28 = new HexMapDimensions(width: 40, height: 28, wrapsEastWest: true);
+            PlanetMap fullPlanet = PlanetMapGenerator.Generate(planet40x28, PlanetKind.EarthLike, WorldSeed.Default);
+            var weather40x28 = new WeatherGrid(planet40x28);
+            WeatherSimulation.SeedInitialWeather(weather40x28, fullPlanet.ToTerrainArray(), WorldSeed.Default);
+            Assert.That(weather40x28.CountTotalActive(), Is.InRange(2, 4));
+
             // Tiny map under 12 tiles spawns 0 cells gracefully.
             var tinyDims = new HexMapDimensions(3, 3, wrapsEastWest: false);
             var tinyTerrain = new TerrainKind[tinyDims.TotalTiles];

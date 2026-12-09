@@ -111,6 +111,12 @@ public partial class Main : Node3D
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
         _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
 
+        string[] userArgs = OS.GetCmdlineUserArgs();
+        if (Array.Exists(userArgs, static arg => string.Equals(arg, "--fog-off", StringComparison.OrdinalIgnoreCase)))
+        {
+            _sceneBuilder.SetFogEnabled(false, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _selectedPlanetUnitId);
+        }
+
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
     }
 
@@ -1528,6 +1534,8 @@ public partial class Main : Node3D
             ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
             ShadowBias = 0.03f,
+            ShadowOpacity = 0.32f,
+            ShadowBlur = 2.5f,
             RotationDegrees = skin.SunRotationDegrees,
         };
         AddChild(_sunLight);

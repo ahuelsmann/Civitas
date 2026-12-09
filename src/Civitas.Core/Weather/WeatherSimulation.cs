@@ -126,9 +126,9 @@ public static class WeatherSimulation
             return (0, 0, 0);
         }
 
-        int rain = Math.Max(1, totalTiles / 56);
-        int storm = Math.Max(1, totalTiles / 96);
-        int tornado = totalTiles >= 36 ? Math.Max(1, totalTiles / 260) : 0;
+        int rain = totalTiles >= 700 ? 2 : 1;
+        int storm = 1;
+        int tornado = totalTiles >= 36 ? 1 : 0;
         return (rain, storm, tornado);
     }
 

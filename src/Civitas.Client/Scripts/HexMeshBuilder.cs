@@ -13,7 +13,7 @@ namespace Civitas.Client;
 /// </summary>
 internal static class HexMeshBuilder
 {
-    private static readonly Color CyanFaction = new(0.16f, 0.90f, 1.00f);
+    private static readonly Color CyanFaction = Color.FromHtml("#22D3EE");
     private static readonly Color CyanDarkRim = new(0.06f, 0.38f, 0.48f);
     private static readonly Color WoodWarm = new(0.56f, 0.35f, 0.19f);
     private static readonly Color WoodDark = new(0.36f, 0.22f, 0.12f);
@@ -153,21 +153,87 @@ internal static class HexMeshBuilder
         }
 
         bool touchesAnyLand = false;
+        bool touchesAnyCoast = false;
         for (int i = 0; i < 6; i++)
         {
             if (edgeIsCoast[i] || cornerIsCoast[i])
             {
                 touchesAnyLand = true;
-                break;
+            }
+
+            if (neighborTerrains[i] is TerrainKind.Coast or TerrainKind.CoralReef)
+            {
+                touchesAnyCoast = true;
             }
         }
 
+        static (Color Col, float Shallow) GetWaterSample(TerrainKind kind, VisualSkin3DProfile profile) =>
+            kind switch
+            {
+                TerrainKind.CoralReef => (profile.GetTerrainStyle(TerrainKind.CoralReef).Top, 0.80f),
+                TerrainKind.Coast => (profile.GetTerrainStyle(TerrainKind.Coast).Top, 0.48f),
+                _ => (profile.GetTerrainStyle(TerrainKind.Ocean).Top, 0.06f),
+            };
+
         float waterCenterShallow = terrain switch
         {
-            TerrainKind.CoralReef => 0.82f,
-            TerrainKind.Coast => touchesAnyLand ? 0.52f : 0.36f,
-            _ => touchesAnyLand ? 0.34f : 0.06f,
+            TerrainKind.CoralReef => 0.80f,
+            TerrainKind.Coast => touchesAnyLand ? 0.52f : 0.40f,
+            _ => touchesAnyLand ? 0.34f : (touchesAnyCoast ? 0.14f : 0.06f),
         };
+
+        Span<Color> cornerWaterColor = stackalloc Color[6];
+        Span<float> cornerWaterShallow = stackalloc float[6];
+        Span<Color> edgeWaterColor = stackalloc Color[6];
+        Span<float> edgeWaterShallow = stackalloc float[6];
+        if (selfIsWater)
+        {
+            (Color selfWCol, _) = GetWaterSample(terrain, skin);
+            Color coastTint = skin.GetTerrainStyle(TerrainKind.Coast).Top;
+            for (int k = 0; k < 6; k++)
+            {
+                TerrainKind nPrev = neighborTerrains[(k + 5) % 6];
+                TerrainKind nNext = neighborTerrains[k];
+                int waterCount = 1;
+                (Color sumCol, float sumS) = GetWaterSample(terrain, skin);
+                if (IsWaterTerrain(nPrev))
+                {
+                    (Color cP, float sP) = GetWaterSample(nPrev, skin);
+                    sumCol += cP;
+                    sumS += sP;
+                    waterCount++;
+                }
+
+                if (IsWaterTerrain(nNext))
+                {
+                    (Color cN, float sN) = GetWaterSample(nNext, skin);
+                    sumCol += cN;
+                    sumS += sN;
+                    waterCount++;
+                }
+
+                Color avgCol = sumCol / waterCount;
+                float avgS = sumS / waterCount;
+                cornerWaterColor[k] = cornerIsCoast[k] ? avgCol.Lerp(coastTint, 0.5f) : avgCol;
+                cornerWaterShallow[k] = cornerIsCoast[k] ? 1.0f : avgS;
+            }
+
+            for (int i = 0; i < 6; i++)
+            {
+                TerrainKind nEdge = neighborTerrains[i];
+                if (edgeIsCoast[i] || !IsWaterTerrain(nEdge))
+                {
+                    edgeWaterColor[i] = selfWCol.Lerp(coastTint, 0.5f);
+                    edgeWaterShallow[i] = 1.0f;
+                }
+                else
+                {
+                    (Color cE, float sE) = GetWaterSample(nEdge, skin);
+                    edgeWaterColor[i] = selfWCol.Lerp(cE, 0.5f);
+                    edgeWaterShallow[i] = (GetWaterSample(terrain, skin).Shallow + sE) * 0.5f;
+                }
+            }
+        }
 
         // Polar/desert/volcanic beaches stay crisp golden sand or frosty white shore.
         Color shoreTop = terrain is TerrainKind.Snow or TerrainKind.Glacier
@@ -197,38 +263,54 @@ internal static class HexMeshBuilder
 
             if (selfIsWater)
             {
+                Color cCenter = plateauColor;
                 float sCenter = waterCenterShallow;
-                float sIn0 = cornerIsCoast[i] ? MathF.Max(sCenter, 0.62f) : sCenter;
-                float sIn1 = cornerIsCoast[nextIdx] ? MathF.Max(sCenter, 0.62f) : sCenter;
-                float sO0 = cornerIsCoast[i] ? 1.0f : (terrain == TerrainKind.CoralReef ? 0.78f : terrain == TerrainKind.Coast ? 0.42f : 0.06f);
-                float sO1 = cornerIsCoast[nextIdx] ? 1.0f : (terrain == TerrainKind.CoralReef ? 0.78f : terrain == TerrainKind.Coast ? 0.42f : 0.06f);
-                float sM0 = edgeIsCoast[i] ? 1.0f : (sO0 + sO1) * 0.5f;
+                Color cO0 = cornerWaterColor[i];
+                Color cO1 = cornerWaterColor[nextIdx];
+                Color cM0 = edgeWaterColor[i];
+                float sO0 = cornerWaterShallow[i];
+                float sO1 = cornerWaterShallow[nextIdx];
+                float sM0 = edgeWaterShallow[i];
+
+                Color cIn0 = cCenter.Lerp(cO0.Lerp(cornerWaterColor[(i + 5) % 6], 0.5f), 0.34f);
+                Color cIn1 = cCenter.Lerp(cO1.Lerp(cO0, 0.5f), 0.34f);
+                float sIn0 = Mathf.Lerp(sCenter, (sO0 + cornerWaterShallow[(i + 5) % 6]) * 0.5f, 0.36f);
+                float sIn1 = Mathf.Lerp(sCenter, (sO1 + sO0) * 0.5f, 0.36f);
+                if (cornerIsCoast[i])
+                {
+                    sIn0 = MathF.Max(sIn0, 0.62f);
+                }
+
+                if (cornerIsCoast[nextIdx])
+                {
+                    sIn1 = MathF.Max(sIn1, 0.62f);
+                }
 
                 AddGradientTriangle(
                     targetSurface,
                     innerCenter, i0, i1,
-                    innerColor with { A = sCenter },
-                    innerColor with { A = sIn0 },
-                    innerColor with { A = sIn1 });
+                    cCenter with { A = sCenter },
+                    cIn0 with { A = sIn0 },
+                    cIn1 with { A = sIn1 });
 
                 AddGradientTriangle(
                     targetSurface,
                     i0, o0, m0,
-                    outerColor with { A = sIn0 },
-                    outerColor with { A = sO0 },
-                    outerColor with { A = sM0 });
+                    cIn0 with { A = sIn0 },
+                    cO0 with { A = sO0 },
+                    cM0 with { A = sM0 });
                 AddGradientTriangle(
                     targetSurface,
                     i0, m0, i1,
-                    innerColor with { A = sIn0 },
-                    outerColor with { A = sM0 },
-                    innerColor with { A = sIn1 });
+                    cIn0 with { A = sIn0 },
+                    cM0 with { A = sM0 },
+                    cIn1 with { A = sIn1 });
                 AddGradientTriangle(
                     targetSurface,
                     i1, m0, o1,
-                    outerColor with { A = sIn1 },
-                    outerColor with { A = sM0 },
-                    outerColor with { A = sO1 });
+                    cIn1 with { A = sIn1 },
+                    cM0 with { A = sM0 },
+                    cO1 with { A = sO1 });
             }
             else
             {

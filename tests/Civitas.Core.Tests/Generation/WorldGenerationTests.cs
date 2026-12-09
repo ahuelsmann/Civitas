@@ -535,17 +535,17 @@ internal sealed class WorldGenerationTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(HashBuffer(planet.ToTerrainArray()), Is.EqualTo(9_497_860_652_927_016_175UL));
-            Assert.That(HashBorders(planet.Borders), Is.EqualTo(7_277_016_559_767_114_775UL));
-            Assert.That(planet.StartingSettlerCoord, Is.EqualTo(new HexCoord(15, 6)));
-            Assert.That(planet.SampleCrossingCoord, Is.EqualTo(new HexCoord(15, 7)));
+            Assert.That(HashBuffer(planet.ToTerrainArray()), Is.EqualTo(4_516_707_732_676_410_880UL));
+            Assert.That(HashBorders(planet.Borders), Is.EqualTo(17_325_870_806_283_149_655UL));
+            Assert.That(planet.StartingSettlerCoord, Is.EqualTo(new HexCoord(1, 7)));
+            Assert.That(planet.SampleCrossingCoord, Is.EqualTo(new HexCoord(3, 7)));
             Assert.That(planet.Borders.CountBorderTiles(), Is.EqualTo(7));
 
-            Assert.That(HashBuffer(clientEarth.ToTerrainArray()), Is.EqualTo(7_206_634_071_862_213_959UL));
-            Assert.That(HashBorders(clientEarth.Borders), Is.EqualTo(5_047_728_069_086_758_727UL));
-            Assert.That(clientEarth.StartingSettlerCoord, Is.EqualTo(new HexCoord(-4, 8)));
-            Assert.That(clientEarth.SampleCrossingCoord, Is.EqualTo(new HexCoord(-2, 5)));
-            Assert.That(clientEarth.Borders.CountBorderTiles(), Is.EqualTo(5));
+            Assert.That(HashBuffer(clientEarth.ToTerrainArray()), Is.EqualTo(17_393_718_868_991_805_091UL));
+            Assert.That(HashBorders(clientEarth.Borders), Is.EqualTo(6_984_894_506_404_411_311UL));
+            Assert.That(clientEarth.StartingSettlerCoord, Is.EqualTo(new HexCoord(14, 6)));
+            Assert.That(clientEarth.SampleCrossingCoord, Is.EqualTo(new HexCoord(16, 6)));
+            Assert.That(clientEarth.Borders.CountBorderTiles(), Is.EqualTo(7));
 
             Assert.That(HashBuffer(starSystem.ToObjectArray()), Is.EqualTo(0x8EAD_220D_DCEC_A337UL));
             Assert.That(starSystem.SunCoord, Is.EqualTo(new HexCoord(5, 5)));
@@ -616,5 +616,142 @@ internal sealed class WorldGenerationTests
         }
 
         return count;
+    }
+
+    [Test]
+    public void EarthLikePlanetEnforcesVisualCalmSmoothContinentsStrictClimateBandsAndRarityBudgets()
+    {
+        var dimensions = new HexMapDimensions(40, 28, wrapsEastWest: true);
+        using (Assert.EnterMultipleScope())
+        {
+            for (ulong offset = 1; offset <= 4; offset++)
+            {
+                PlanetMap map = PlanetMapGenerator.Generate(dimensions, PlanetKind.EarthLike, new WorldSeed(offset * 1001UL));
+                int landCount = 0;
+                int calmCount = 0;
+                int mountainCount = 0;
+                int volcanoCount = 0;
+                int coastCount = 0;
+                int reefCount = 0;
+                var volcanoCoords = new List<HexCoord>();
+                var seaLifeCoords = new List<HexCoord>();
+
+                for (int row = 0; row < dimensions.Height; row++)
+                {
+                    double absLat = Math.Abs(((2.0 * row) - (dimensions.Height - 1)) / (dimensions.Height - 1));
+                    for (int col = 0; col < dimensions.Width; col++)
+                    {
+                        TerrainKind t = map.GetTerrain(col, row);
+                        HexCoord coord = HexCoord.FromOffset(col, row);
+
+                        if (t.IsWaterTerrain())
+                        {
+                            if (t is TerrainKind.Coast or TerrainKind.CoralReef)
+                            {
+                                coastCount++;
+                                if (t == TerrainKind.CoralReef)
+                                {
+                                    reefCount++;
+                                }
+                            }
+
+                            if (row > 0 && row < dimensions.Height - 1)
+                            {
+                                int landNeighbors = 0;
+                                foreach (HexDirection dir in HexDirectionExtensions.All)
+                                {
+                                    if (dimensions.TryResolveNeighbor(coord, dir, out HexCoord n) &&
+                                        !map.GetTerrain(n).IsWaterTerrain())
+                                    {
+                                        landNeighbors++;
+                                    }
+                                }
+
+                                Assert.That(landNeighbors, Is.LessThan(5), $"Swiss-cheese 1-hex water puddle at ({col},{row}).");
+                            }
+                        }
+                        else
+                        {
+                            landCount++;
+                            if (t is TerrainKind.Grassland or TerrainKind.Plains or TerrainKind.Forest)
+                            {
+                                calmCount++;
+                            }
+
+                            if (t == TerrainKind.Mountain)
+                            {
+                                mountainCount++;
+                            }
+
+                            if (t == TerrainKind.Volcano)
+                            {
+                                volcanoCount++;
+                                volcanoCoords.Add(coord);
+                            }
+
+                            if (t is TerrainKind.Snow or TerrainKind.Glacier)
+                            {
+                                Assert.That(absLat, Is.GreaterThanOrEqualTo(0.86));
+                                foreach (HexDirection dir in HexDirectionExtensions.All)
+                                {
+                                    if (dimensions.TryResolveNeighbor(coord, dir, out HexCoord n))
+                                    {
+                                        TerrainKind nt = map.GetTerrain(n);
+                                        Assert.That(nt, Is.Not.EqualTo(TerrainKind.Grassland));
+                                        Assert.That(nt, Is.Not.EqualTo(TerrainKind.Volcano));
+                                    }
+                                }
+                            }
+
+                            if (t is TerrainKind.Desert or TerrainKind.DesertDunes or TerrainKind.Oasis or TerrainKind.Jungle)
+                            {
+                                Assert.That(absLat, Is.LessThanOrEqualTo(0.35));
+                            }
+                        }
+
+                        Civitas.Core.Economy.TileResourceDeposit? dep = map.GetResourceDeposit(col, row);
+                        if (dep.HasValue && dep.Value.Flavor is
+                            Civitas.Core.Economy.ResourceDepositFlavor.Whales or
+                            Civitas.Core.Economy.ResourceDepositFlavor.Sharks or
+                            Civitas.Core.Economy.ResourceDepositFlavor.TunaSchools)
+                        {
+                            seaLifeCoords.Add(coord);
+                        }
+                    }
+                }
+
+                Assert.That(calmCount / (double)landCount, Is.GreaterThanOrEqualTo(0.62));
+                Assert.That(mountainCount / (double)landCount, Is.LessThanOrEqualTo(0.08));
+                Assert.That(volcanoCount, Is.InRange(1, 2));
+                Assert.That(reefCount, Is.LessThanOrEqualTo(Math.Max(2, (coastCount * 8) / 100)));
+
+                for (int i = 0; i < volcanoCoords.Count; i++)
+                {
+                    for (int j = i + 1; j < volcanoCoords.Count; j++)
+                    {
+                        int dist = GetWrappedHexDist(dimensions, volcanoCoords[i], volcanoCoords[j]);
+                        Assert.That(dist, Is.GreaterThanOrEqualTo(4));
+                    }
+                }
+
+                for (int i = 0; i < seaLifeCoords.Count; i++)
+                {
+                    for (int j = i + 1; j < seaLifeCoords.Count; j++)
+                    {
+                        int dist = GetWrappedHexDist(dimensions, seaLifeCoords[i], seaLifeCoords[j]);
+                        Assert.That(dist, Is.GreaterThanOrEqualTo(4));
+                    }
+                }
+            }
+        }
+    }
+
+    private static int GetWrappedHexDist(HexMapDimensions dims, HexCoord a, HexCoord b)
+    {
+        int direct = a.DistanceTo(b);
+        (int bCol, int bRow) = b.ToOffset();
+        int east = a.DistanceTo(HexCoord.FromOffset(bCol + dims.Width, bRow));
+        int west = a.DistanceTo(HexCoord.FromOffset(bCol - dims.Width, bRow));
+        return Math.Min(direct, Math.Min(east, west));
     }
 }

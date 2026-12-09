@@ -47,8 +47,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     private const int PlanetPolarApronRows = 4;
     private const int SpaceNebulaApronMargin = 5;
 
-    private static readonly Color CivilizationBorderColor = new(0.16f, 0.90f, 1.00f);
-    private static readonly Color CivilizationBorderSideColor = new(0.06f, 0.44f, 0.56f);
+    private static readonly Color CivilizationBorderColor = Color.FromHtml("#06D6F2");
+    private static readonly Color CivilizationBorderSideColor = Color.FromHtml("#0891B2");
     private static readonly Color CivilizationBorder2DGlowColor = new(0.10f, 0.68f, 0.84f, 0.48f);
     private static readonly Color CivilizationBorder2DCoreColor = new(0.45f, 0.97f, 1.00f, 0.98f);
     private static readonly Color PassageBeaconColor = new(0.24f, 0.98f, 0.82f);
@@ -480,9 +480,10 @@ internal sealed class WorldMapSceneBuilder : IDisposable
         layer.AddChild(_planetGrid3DLines);
 
         StandardMaterial3D borderMat = HexMeshBuilder.CreateVertexColorMaterial(
-            unshaded: false,
+            unshaded: true,
             roughness: 0.24f,
-            emissionEnergy: _visualSkin.BorderGlowEnergy);
+            emissionEnergy: _visualSkin.BorderGlowEnergy * 0.50f);
+        borderMat.Emission = CivilizationBorderColor;
         _planetBorder3DMesh = CreateMeshNode("PlanetBorderLines", border3DSurface.Commit(), borderMat);
         layer.AddChild(_planetBorder3DMesh);
 
@@ -3878,19 +3879,19 @@ internal sealed class WorldMapSceneBuilder : IDisposable
     {
         float halfWidth = kind switch
         {
-            BorderTileKind.Fence => 0.048f,
-            BorderTileKind.Wall => 0.065f,
-            _ => 0.080f,
+            BorderTileKind.Fence => 0.025f,
+            BorderTileKind.Wall => 0.029f,
+            _ => 0.032f,
         };
 
-        float y = elevation + 0.025f;
+        float y = elevation + 0.022f;
         Vector3 hub = new(center.X, y, center.Z);
         HexMeshBuilder.AddHexCap(
             borderSurface,
             hub,
-            halfWidth * 1.45f,
+            halfWidth * 1.15f,
             y,
-            y + 0.030f,
+            y + 0.018f,
             CivilizationBorderColor,
             CivilizationBorderSideColor);
 
@@ -3909,7 +3910,7 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 hub,
                 end,
                 halfWidth,
-                0.030f,
+                0.018f,
                 CivilizationBorderColor,
                 CivilizationBorderSideColor);
         }
@@ -4420,8 +4421,8 @@ internal sealed class WorldMapSceneBuilder : IDisposable
                 borderSurface,
                 new Vector3(stubStart.X, stubY, stubStart.Z),
                 new Vector3(edgeMid.X, edgeY, edgeMid.Z),
-                0.068f,
-                0.030f,
+                0.029f,
+                0.018f,
                 CivilizationBorderColor,
                 CivilizationBorderSideColor);
         }
