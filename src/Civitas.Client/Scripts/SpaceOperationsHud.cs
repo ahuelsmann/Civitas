@@ -310,12 +310,16 @@ public partial class SpaceOperationsHud : CanvasLayer
 
         _renderedSignature = signature;
 
+        string activeSystemName = campaign.Universe.FindStarSystem(campaign.ActiveStarSystemCoord)?.Name ?? (isOuterSystem ? "Outer Star System" : "Sol");
+        bool isColonizedBody = campaign.ActiveStarSystemSession.ColonizedPlanets.ContainsKey(campaign.ActivePlanetCoord);
         _headerTitleLabel.Text = activeScale switch
         {
             MapScale.Planet => campaign.IsOnHomePlanet
                 ? "Earth (Homeworld)"
-                : string.Create(CultureInfo.InvariantCulture, $"{campaign.ActivePlanetDescriptor.Name} (Colony)"),
-            MapScale.StarSystem => isOuterSystem ? "Outer Star System" : "Sol Star System",
+                : string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{campaign.ActivePlanetDescriptor.Name} ({(isColonizedBody ? "Colony" : "Surface")})"),
+            MapScale.StarSystem => string.Create(CultureInfo.InvariantCulture, $"{activeSystemName} Star System"),
             _ => "Galactic Sector",
         };
         _headerStatusLabel.Text = homeHasSpaceport ? "Spaceport Online" : "No Spaceport";

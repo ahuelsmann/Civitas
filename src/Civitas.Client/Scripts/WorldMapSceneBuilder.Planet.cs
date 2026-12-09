@@ -50,9 +50,7 @@ internal sealed partial class WorldMapSceneBuilder
         Span<float> neighborHeights = stackalloc float[6];
         Span<TerrainKind> neighborTerrains = stackalloc TerrainKind[6];
 
-        PlanetBodyKind activeBodyKind = Campaign.Universe
-            .FindPlanetBySeed(Campaign.ActivePlanetDescriptor.PlanetSeed)?.BodyKind
-            ?? PlanetBodyKind.Terrestrial;
+        PlanetBodyKind activeBodyKind = GetActivePlanetBodyKind();
 
         for (int row = 0; row < PlanetDimensions.Height; row++)
         {
@@ -68,7 +66,7 @@ internal sealed partial class WorldMapSceneBuilder
                     terrain,
                     PlanetMap.GetTerrainVariant(canonicalCol, row));
                 (float height, _, Color topCol, Color bevelCol, Color skirtCol) = GetTerrainStyle(terrain);
-                Color map2DColor = GetTerrain2DColor(terrain);
+                Color map2DColor = GetTerrain2DColor(terrain, activeBodyKind);
 
                 for (int d = 0; d < 6; d++)
                 {
@@ -180,11 +178,11 @@ internal sealed partial class WorldMapSceneBuilder
                 }
                 else if (terrain == TerrainKind.Hills)
                 {
-                    HexMeshBuilder.AddHillsMounds(terrain3DSurface, tileTop, seed, variant);
+                    HexMeshBuilder.AddHillsMounds(terrain3DSurface, tileTop, seed, variant, activeBodyKind);
                 }
                 else if (terrain == TerrainKind.Mountain)
                 {
-                    AddMountainFeature(terrain3DSurface, propModels, tileTop, col, row, seed, variant);
+                    AddMountainFeature(terrain3DSurface, propModels, tileTop, col, row, seed, variant, activeBodyKind);
                 }
                 else
                 {
@@ -195,7 +193,8 @@ internal sealed partial class WorldMapSceneBuilder
                         tileTop,
                         seed,
                         leaveCenterClear: borderState.IsBorderTile,
-                        variant: variant);
+                        variant: variant,
+                        bodyKind: activeBodyKind);
                 }
 
                 if (Symbolic2DBadgeLibrary.ToTerrainDecalBadgeKind(terrain) is { } decalKind)
@@ -497,13 +496,14 @@ internal sealed partial class WorldMapSceneBuilder
         int col,
         int row,
         int seed,
-        TerrainVariant variant)
+        TerrainVariant variant,
+        PlanetBodyKind bodyKind)
     {
         BiomePropMeshBuilder.AddMountainFoothills(fallbackSurface, tileTop, seed);
 
-        if (variant != TerrainVariant.Standard)
+        if (variant != TerrainVariant.Standard || bodyKind == PlanetBodyKind.DesertWorld)
         {
-            HexMeshBuilder.AddMountainPeaks(fallbackSurface, tileTop, seed, variant);
+            HexMeshBuilder.AddMountainPeaks(fallbackSurface, tileTop, seed, variant, bodyKind);
             return;
         }
 
@@ -523,11 +523,8 @@ internal sealed partial class WorldMapSceneBuilder
             return;
         }
 
-        HexMeshBuilder.AddMountainPeaks(fallbackSurface, tileTop, seed, variant);
+        HexMeshBuilder.AddMountainPeaks(fallbackSurface, tileTop, seed, variant, bodyKind);
     }
-
-    private (float Height, float Bevel, Color Top, Color BevelColor, Color Skirt) GetTerrainStyle(TerrainKind kind) =>
-        _visualSkin.GetTerrainStyle(kind);
 
     private static MeshInstance3D CreateMeshNode(string name, ArrayMesh mesh, Material material)
     {
@@ -538,28 +535,6 @@ internal sealed partial class WorldMapSceneBuilder
             MaterialOverride = material,
         };
     }
-
-    private static Color GetTerrain2DColor(TerrainKind kind) =>
-        kind switch
-        {
-            TerrainKind.Ocean => Color.FromHtml("#2E6D91"),
-            TerrainKind.Coast => Color.FromHtml("#28B8C4"),
-            TerrainKind.CoralReef => Color.FromHtml("#2CE0D2"),
-            TerrainKind.Plains => Color.FromHtml("#98CB5A"),
-            TerrainKind.Desert => Color.FromHtml("#E3C776"),
-            TerrainKind.DesertDunes => Color.FromHtml("#EBD07C"),
-            TerrainKind.Oasis => Color.FromHtml("#D8C272"),
-            TerrainKind.Forest => Color.FromHtml("#5E9468"),
-            TerrainKind.Jungle => Color.FromHtml("#2D8A4E"),
-            TerrainKind.Marsh => Color.FromHtml("#588164"),
-            TerrainKind.Hills => Color.FromHtml("#98996B"),
-            TerrainKind.Mountain => Color.FromHtml("#A6987E"),
-            TerrainKind.Volcano => Color.FromHtml("#7B5B53"),
-            TerrainKind.Tundra => Color.FromHtml("#9EB0A6"),
-            TerrainKind.Snow => Color.FromHtml("#DFEBF4"),
-            TerrainKind.Glacier => Color.FromHtml("#A2DCF2"),
-            _ => Color.FromHtml("#6EA879"),
-        };
 
     private static StandardMaterial3D CreateSolidCloudMaterial()
     {

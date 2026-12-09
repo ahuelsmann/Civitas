@@ -223,12 +223,19 @@ internal sealed partial class WorldMapSceneBuilder
                     }
                     else
                     {
+                        Sun? primarySun = Campaign.Universe.FindStarSystem(coord)?.PrimarySun;
+                        Color starAlbedo = isHome
+                            ? new Color(1.0f, 0.88f, 0.44f)
+                            : GetStarColorAlbedo(primarySun?.Color ?? StarColor.Yellow);
+                        float starRadius = isHome
+                            ? 0.42f
+                            : (primarySun?.Size == StarSize.Large ? 0.38f : 0.26f);
                         _galaxyCelestialBodies.AddChild(CreateCelestialBody(
                             isHome ? "HomeStarSystem" : string.Create(CultureInfo.InvariantCulture, $"StarSystem_{col}_{row}"),
                             sysPos,
-                            isHome ? 0.42f : 0.32f,
-                            isHome ? new Color(1.0f, 0.88f, 0.44f) : new Color(0.96f, 0.78f, 0.42f),
-                            emissiveStrength: isHome ? 2.10f : 1.45f));
+                            starRadius,
+                            starAlbedo,
+                            emissiveStrength: isHome ? 2.10f : 1.55f));
                     }
 
                     if (isHome || isVisited)

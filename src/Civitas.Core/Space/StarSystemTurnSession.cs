@@ -24,6 +24,7 @@ public sealed class StarSystemTurnSession
     private readonly SpaceObjectKind[] _objects;
     private readonly SpaceUnitRoster _roster;
     private readonly Dictionary<HexCoord, ColonizedBody> _colonizedPlanets = [];
+    private readonly Dictionary<HexCoord, ColonizedBody> _planetSurfaces = [];
     private readonly ReadOnlyDictionary<HexCoord, ColonizedBody> _readOnlyColonizedPlanets;
 
     /// <summary>
@@ -183,24 +184,70 @@ public sealed class StarSystemTurnSession
             return false;
         }
 
-        PlanetMap planetMap = descriptor.GenerateMap(PlanetDimensions, includeSampleBorder: false);
-        var starterStockpile = new ResourceStockpile(food: 12, materials: 10, energy: 6, credits: 16);
-        var planetSession = new PlanetTurnSession(
-            PlanetDimensions,
-            planetMap.ToTerrainArray(),
-            planetMap.Borders,
-            planetMap.StartingSettlerCoord,
-            SettlerUnit.DefaultMaxMovementPoints,
-            resourceDeposits: planetMap.ToResourceDepositArray(),
-            initialStockpile: starterStockpile,
-            progressionGraph: null,
-            worldSeed: descriptor.PlanetSeed);
-        planetSession.EnableWeather(descriptor.PlanetSeed);
+        if (_planetSurfaces.TryGetValue(targetCoord, out ColonizedBody? existingSurface))
+        {
+            colonized = existingSurface;
+        }
+        else
+        {
+            colonized = CreatePlanetSurface(descriptor);
+            _planetSurfaces[targetCoord] = colonized;
+        }
 
-        colonized = new ColonizedBody(descriptor, planetMap, planetSession);
         _colonizedPlanets[targetCoord] = colonized;
         RefreshActiveVision();
         return true;
+    }
+
+    /// <summary>
+    /// Retrieves or lazily materializes the playable <see cref="ColonizedBody"/> surface theater
+    /// (including <see cref="PlanetMap"/> and <see cref="PlanetTurnSession"/> with a starting Settler)
+    /// for any revealed planet or moon at <paramref name="coord"/>.
+    /// </summary>
+    public bool TryGetOrCreatePlanetSurface(HexCoord coord, out ColonizedBody? surface)
+    {
+        if (!Map.Dimensions.TryResolveAxialIndex(coord, out _, out HexCoord canonical))
+        {
+            surface = null;
+            return false;
+        }
+
+        if (_colonizedPlanets.TryGetValue(canonical, out surface) ||
+            _planetSurfaces.TryGetValue(canonical, out surface))
+        {
+            return true;
+        }
+
+        if (Fog.GetVisibility(canonical) == VisibilityState.Unexplored ||
+            (Map.MarsCoord.HasValue && Map.GetObject(canonical) == SpaceObjectKind.Earth))
+        {
+            surface = null;
+            return false;
+        }
+
+        if (!TryResolveBodyDescriptor(canonical, out PlanetDescriptor? descriptor) || descriptor is null)
+        {
+            surface = null;
+            return false;
+        }
+
+        surface = CreatePlanetSurface(descriptor);
+        _planetSurfaces[canonical] = surface;
+        return true;
+    }
+
+    internal IEnumerable<ColonizedBody> ExtraPlanetSurfaces
+    {
+        get
+        {
+            foreach ((HexCoord coord, ColonizedBody body) in _planetSurfaces)
+            {
+                if (!_colonizedPlanets.ContainsKey(coord))
+                {
+                    yield return body;
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -369,8 +416,18 @@ public sealed class StarSystemTurnSession
             return false;
         }
 
+        if (Map.GetObject(canonicalCoord) == SpaceObjectKind.Earth)
+        {
+            return false;
+        }
+
+        return TryResolveBodyDescriptor(canonicalCoord, out descriptor);
+    }
+
+    private bool TryResolveBodyDescriptor(HexCoord canonicalCoord, out PlanetDescriptor? descriptor)
+    {
         SpaceObjectKind occupant = Map.GetObject(canonicalCoord);
-        if (occupant == SpaceObjectKind.Planet)
+        if (occupant is SpaceObjectKind.Planet or SpaceObjectKind.Earth)
         {
             descriptor = Map.FindPlanetAt(canonicalCoord);
             return descriptor is not null;
@@ -387,15 +444,42 @@ public sealed class StarSystemTurnSession
             return true;
         }
 
+        descriptor = null;
         return false;
+    }
+
+    private ColonizedBody CreatePlanetSurface(PlanetDescriptor descriptor)
+    {
+        PlanetMap planetMap = descriptor.GenerateMap(PlanetDimensions, includeSampleBorder: false);
+        var starterStockpile = new ResourceStockpile(food: 12, materials: 10, energy: 6, credits: 16);
+        var planetSession = new PlanetTurnSession(
+            PlanetDimensions,
+            planetMap.ToTerrainArray(),
+            planetMap.Borders,
+            planetMap.StartingSettlerCoord,
+            SettlerUnit.DefaultMaxMovementPoints,
+            resourceDeposits: planetMap.ToResourceDepositArray(),
+            initialStockpile: starterStockpile,
+            progressionGraph: null,
+            worldSeed: descriptor.PlanetSeed);
+        planetSession.EnableWeather(descriptor.PlanetSeed);
+        return new ColonizedBody(descriptor, planetMap, planetSession);
     }
 
     private void RefreshActiveVision()
     {
         Fog.DimVisibleToExplored();
-        Fog.RevealRadius(Map.SunCoord, 0);
+        foreach (HexCoord sunCoord in Map.SunCoords)
+        {
+            Fog.RevealRadius(sunCoord, 0);
+        }
+
         Fog.RevealRadius(Map.EarthCoord, 0);
         Fog.RevealRadius(Map.MoonCoord, 0);
+        if (Map.MarsCoord.HasValue)
+        {
+            Fog.RevealRadius(Map.MarsCoord.Value, 0);
+        }
 
         foreach (HexCoord colonyCoord in _colonizedPlanets.Keys)
         {

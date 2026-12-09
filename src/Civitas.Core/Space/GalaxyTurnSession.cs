@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Space;
@@ -190,7 +191,8 @@ public sealed class GalaxyTurnSession
         }
 
         WorldSeed systemSeed = Map.DeriveSystemSeed(canonical);
-        StarSystemMap generatedMap = StarSystemGenerator.Generate(StarSystemDimensions, systemSeed);
+        HexCoord[] sunCoords = UniverseBuilder.BuildOuterSunCoords(systemSeed, StarSystemDimensions);
+        StarSystemMap generatedMap = StarSystemGenerator.GenerateOuterSystem(StarSystemDimensions, systemSeed, sunCoords);
         systemSession = new StarSystemTurnSession(generatedMap, PlanetDimensions, Stockpile);
         _visitedStarSystems[canonical] = systemSession;
         return true;

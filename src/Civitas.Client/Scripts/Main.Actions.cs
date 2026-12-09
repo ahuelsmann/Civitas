@@ -467,20 +467,11 @@ public partial class Main
 
     private void SwitchToPlanetFromAction(HexCoord systemPlanetCoord)
     {
-        if (!_sceneBuilder.Campaign.TrySwitchPlanet(systemPlanetCoord))
+        if (!TryPrepareSwitchToPlanet(systemPlanetCoord))
         {
             return;
         }
 
-        CancelMovePathDrag();
-        _sceneBuilder.ClearActiveCitySelection();
-        _citySelectedCoord = null;
-        _cityStatusMessage = null;
-        _selectedSpaceUnitId = null;
-        _selectedPlanetUnitId = _sceneBuilder.Session.Units.Count > 0 ? _sceneBuilder.Session.Units[0].Id : null;
-        _isSettlerSelected = _selectedPlanetUnitId.HasValue && _sceneBuilder.Session.Settler.IsAlive;
-        _selectedCoord = _sceneBuilder.Session.Settler.Position;
-        RebuildActivePlanetLayer();
         _cameraRig.JumpToScale(MapScale.Planet);
         RefreshHudAndWorld();
     }

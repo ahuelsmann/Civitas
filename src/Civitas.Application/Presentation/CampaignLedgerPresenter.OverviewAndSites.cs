@@ -139,6 +139,11 @@ public sealed partial class CampaignLedgerPresenter
             entries.Add(new LedgerRowViewModel("Celestial", isHomeSystem ? "Sol (Star)" : "Central Star", FormatOffset(sunC, sunR), isHomeSystem ? "Visible — Home Star" : "Visible — System Star"));
             entries.Add(new LedgerRowViewModel("Celestial", isHomeSystem ? "Earth (Planet)" : "Inner World", FormatOffset(eC, eR), isHomeSystem ? "Visible — Homeworld" : "Visible — Surveyed World"));
             entries.Add(new LedgerRowViewModel("Celestial", isHomeSystem ? "Luna (Moon)" : "Satellite Moon", FormatOffset(mC, mR), "Visible — Orbiting Satellite"));
+            if (starSystemMap.MarsCoord is { } marsC)
+            {
+                (int marsCol, int marsRow) = marsC.ToOffset();
+                entries.Add(new LedgerRowViewModel("Celestial", "Mars (Planet)", FormatOffset(marsCol, marsRow), "Visible — Martian Neighbor"));
+            }
             foreach (SpaceUnitState unit in starSystemSession.Units)
             {
                 (int uC, int uR) = unit.Position.ToOffset();

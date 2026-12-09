@@ -1,4 +1,5 @@
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Godot;
 
 namespace Civitas.Client;
@@ -105,17 +106,55 @@ internal static partial class BiomePropMeshBuilder
         }
     }
 
-    private static void AddDesertVariantAccents(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear, TerrainVariant variant)
+    private static void AddDesertVariantAccents(
+        SurfaceTool shaded,
+        Vector3 tileTop,
+        int seed,
+        bool leaveCenterClear,
+        TerrainVariant variant,
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
     {
         uint h = unchecked((uint)(seed ^ (variant.Index * 7919)));
         float sign = (h & 1) == 0 ? 1.0f : -1.0f;
-        Color sandStone = Color.FromHtml("#C48F45");
-        Color sandStoneShade = Color.FromHtml("#9E6D2E");
-        Color redRock = Color.FromHtml("#B85835");
-        Color redRockDark = Color.FromHtml("#873A20");
+        bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
+        Color sandStone = isMartian ? Color.FromHtml("#B55A38") : Color.FromHtml("#C48F45");
+        Color sandStoneShade = isMartian ? Color.FromHtml("#7D3A24") : Color.FromHtml("#9E6D2E");
+        Color redRock = isMartian ? Color.FromHtml("#8F3E28") : Color.FromHtml("#B85835");
+        Color redRockDark = isMartian ? Color.FromHtml("#5E271A") : Color.FromHtml("#873A20");
         Color cactusGreen = Color.FromHtml("#3F8F45");
         Color cactusDark = Color.FromHtml("#2E6B33");
-        Color dryScrub = Color.FromHtml("#8C8748");
+        Color dryScrub = isMartian ? Color.FromHtml("#9B4E34") : Color.FromHtml("#8C8748");
+
+        if (isMartian)
+        {
+            switch (variant.Index % 5)
+            {
+                case 1:
+                    Vector3 spirePos = tileTop + new Vector3((leaveCenterClear ? -0.44f : -0.14f) * sign, 0.0f, -0.10f);
+                    HexMeshBuilder.AddCone(shaded, spirePos, 0.16f, 0.30f, 5, redRock);
+                    HexMeshBuilder.AddCone(shaded, spirePos + new Vector3(0.16f * sign, 0.0f, 0.14f), 0.10f, 0.19f, 5, sandStone);
+                    break;
+                case 2:
+                    AddSandDuneRidge(shaded, tileTop + new Vector3((leaveCenterClear ? 0.36f : 0.0f) * sign, -0.01f, 0.14f), 0.28f, 0.13f, 0.10f, 0.25f * sign, Color.FromHtml("#DF7B47"), Color.FromHtml("#9C4424"));
+                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.34f * sign, 0.0f, -0.18f), 0.09f, 0.06f, 5, redRockDark, sandStoneShade);
+                    break;
+                case 3:
+                    Vector3 mesaPos = tileTop + new Vector3((leaveCenterClear ? -0.42f : -0.10f) * sign, 0.0f, 0.06f);
+                    HexMeshBuilder.AddPrism(shaded, mesaPos, 0.22f, 0.14f, 6, redRock, redRockDark);
+                    HexMeshBuilder.AddPrism(shaded, mesaPos + new Vector3(0.03f * sign, 0.14f, -0.02f), 0.13f, 0.08f, 5, sandStone, redRockDark);
+                    break;
+                case 4:
+                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.22f * sign, 0.0f, -0.12f), 0.14f, 0.09f, 6, redRockDark, sandStoneShade);
+                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(0.28f * sign, 0.0f, 0.18f), 0.10f, 0.07f, 5, sandStone, redRockDark);
+                    break;
+                default:
+                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.34f * sign, 0.0f, -0.20f), 0.11f, 0.08f, 5, sandStone, sandStoneShade);
+                    HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.32f * sign, 0.0f, 0.22f), 0.10f, 0.14f, 5, redRock);
+                    break;
+            }
+
+            return;
+        }
 
         switch (variant.Index & 3)
         {
@@ -153,12 +192,23 @@ internal static partial class BiomePropMeshBuilder
         }
     }
 
-    private static void AddDesertDunesVariant(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear, TerrainVariant variant)
+    private static void AddDesertDunesVariant(
+        SurfaceTool shaded,
+        Vector3 tileTop,
+        int seed,
+        bool leaveCenterClear,
+        TerrainVariant variant,
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
     {
         uint h = unchecked((uint)(seed ^ (variant.Index * 7919)));
         int variantSlot = variant.Index & 3;
-        Color sunlitSand = variantSlot == 3 ? Color.FromHtml("#FCE694") : Color.FromHtml("#F9DF8B");
-        Color shadowSand = variantSlot == 2 ? Color.FromHtml("#BA8B2E") : Color.FromHtml("#C99B3B");
+        bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
+        Color sunlitSand = isMartian
+            ? (variantSlot == 3 ? Color.FromHtml("#E6824C") : Color.FromHtml("#DC7540"))
+            : (variantSlot == 3 ? Color.FromHtml("#FCE694") : Color.FromHtml("#F9DF8B"));
+        Color shadowSand = isMartian
+            ? (variantSlot == 2 ? Color.FromHtml("#8C3A1E") : Color.FromHtml("#9F4424"))
+            : (variantSlot == 2 ? Color.FromHtml("#BA8B2E") : Color.FromHtml("#C99B3B"));
         float yaw = ((h & 0x3F) / 63.0f - 0.5f) * 0.70f;
 
         if (leaveCenterClear)

@@ -394,7 +394,7 @@ public static partial class PlanetMapGenerator
             return;
         }
 
-        int fallbackGrasslandIndex = startIndex;
+        int fallbackLandIndex = startIndex;
         foreach (HexDirection dir in HexDirectionExtensions.All)
         {
             if (!dimensions.TryResolveNeighbor(startingSettlerCoord, dir, out HexCoord neighbor))
@@ -408,14 +408,16 @@ public static partial class PlanetMapGenerator
                 return;
             }
 
-            if (fallbackGrasslandIndex == startIndex &&
+            if (fallbackLandIndex == startIndex &&
                 !borderTiles[neighborIndex].IsBorderTile &&
-                terrain[neighborIndex] == TerrainKind.Grassland)
+                terrain[neighborIndex] is TerrainKind.Grassland or TerrainKind.Desert)
             {
-                fallbackGrasslandIndex = neighborIndex;
+                fallbackLandIndex = neighborIndex;
             }
         }
 
-        deposits[fallbackGrasslandIndex] = new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.Wheat);
+        deposits[fallbackLandIndex] = terrain[fallbackLandIndex] == TerrainKind.Grassland
+            ? new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.Wheat)
+            : new TileResourceDeposit(ResourceKind.Materials, 2, flavor: ResourceDepositFlavor.Iron);
     }
 }

@@ -181,6 +181,8 @@ public partial class CommandLedgerHud : CanvasLayer
         TerrainKind ContextTileTerrain,
         TerrainVariant ContextTileVariant,
         PlanetBodyKind ContextBodyKind,
+        string ActivePlanetName,
+        string ActiveStarSystemName,
         TileImprovementKind ContextTileImprovement,
         string? UnitStatusMessage,
         CityBuildTool ActiveCityTool,
@@ -276,7 +278,9 @@ public partial class CommandLedgerHud : CanvasLayer
         bool isFogEnabled = true,
         TimeOfDayMode timeMode = TimeOfDayMode.AutoCycle,
         PlanetMap? activePlanetMap = null,
-        PlanetBodyKind activeBodyKind = PlanetBodyKind.Terrestrial)
+        PlanetBodyKind activeBodyKind = PlanetBodyKind.Terrestrial,
+        string? activePlanetName = null,
+        string? activeStarSystemName = null)
     {
         if (_turnLabel is null)
         {
@@ -336,6 +340,8 @@ public partial class CommandLedgerHud : CanvasLayer
             contextTerrain,
             contextVariant,
             activeBodyKind,
+            string.IsNullOrWhiteSpace(activePlanetName) ? "Earth" : activePlanetName,
+            string.IsNullOrWhiteSpace(activeStarSystemName) ? "Sol" : activeStarSystemName,
             contextImprovement,
             unitStatusMessage,
             activeCityTool,
@@ -354,10 +360,10 @@ public partial class CommandLedgerHud : CanvasLayer
 
         bool hasAnyUrbanSettlement = session.Settlements.Count > 0 || HasAnyPlayerSpecializedCity(session);
         _isSpaceEra = isSpaceEra;
-        UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, hasAnyUrbanSettlement, isSpaceEra);
+        UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, hasAnyUrbanSettlement, isSpaceEra, current.ActivePlanetName);
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
-        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage, isFogEnabled, contextVariant, activeBodyKind);
+        UpdateContextCard(scale, session, borderGrid, canUpgradeCamp, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage, isFogEnabled, contextVariant, activeBodyKind, current.ActivePlanetName, current.ActiveStarSystemName);
         SyncCameraToggleButtons(isGridVisible, isFogEnabled, viewMode, skin2D, visualSkin, timeMode);
     }
 

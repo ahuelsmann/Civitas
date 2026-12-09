@@ -24,7 +24,34 @@ public static class StarSystemGenerator
     /// <summary>
     /// Generates a deterministic <see cref="StarSystemMap"/> for <paramref name="dimensions"/> and <paramref name="seed"/>.
     /// </summary>
-    public static StarSystemMap Generate(HexMapDimensions dimensions, WorldSeed seed)
+    public static StarSystemMap Generate(HexMapDimensions dimensions, WorldSeed seed) =>
+        GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: null);
+
+    /// <summary>
+    /// Generates the deterministic Sol home <see cref="StarSystemMap"/> containing Sun, Earth, Moon,
+    /// and a revealed neighbor planet <c>Mars</c> (<see cref="PlanetKind.Mars"/>) on Turn 1.
+    /// </summary>
+    public static StarSystemMap GenerateHomeSystem(HexMapDimensions dimensions, WorldSeed seed) =>
+        GenerateCore(dimensions, seed, includeMars: true, explicitSunCoords: null);
+
+    /// <summary>
+    /// Generates an outer <see cref="StarSystemMap"/> with 1 to 3 <paramref name="sunCoords"/>
+    /// placed on distinct hexes and revealed in initial system Fog.
+    /// </summary>
+    public static StarSystemMap GenerateOuterSystem(
+        HexMapDimensions dimensions,
+        WorldSeed seed,
+        IReadOnlyList<HexCoord> sunCoords)
+    {
+        ArgumentNullException.ThrowIfNull(sunCoords);
+        return GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: sunCoords);
+    }
+
+    private static StarSystemMap GenerateCore(
+        HexMapDimensions dimensions,
+        WorldSeed seed,
+        bool includeMars,
+        IReadOnlyList<HexCoord>? explicitSunCoords)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
 
@@ -32,29 +59,71 @@ public static class StarSystemGenerator
         var objects = new SpaceObjectKind[dimensions.TotalTiles];
         var fog = new FogGrid(dimensions);
 
-        HexCoord sunCoord = HexCoord.FromOffset(dimensions.Width / 2, dimensions.Height / 2);
-        objects[dimensions.ResolveAxialIndex(sunCoord, out _)] = SpaceObjectKind.Sun;
+        HexCoord primarySunCoord = HexCoord.FromOffset(dimensions.Width / 2, dimensions.Height / 2);
+        var resolvedSuns = new List<HexCoord>(3);
+        if (explicitSunCoords is { Count: > 0 })
+        {
+            foreach (HexCoord sc in explicitSunCoords)
+            {
+                if (dimensions.TryResolveAxialIndex(sc, out int sIdx, out HexCoord canonicalSun) &&
+                    !resolvedSuns.Contains(canonicalSun))
+                {
+                    resolvedSuns.Add(canonicalSun);
+                    objects[sIdx] = SpaceObjectKind.Sun;
+                }
+            }
+        }
 
-        HexCoord earthCoord = PickEarthCoord(dimensions, sunCoord, systemSeed);
+        if (resolvedSuns.Count == 0)
+        {
+            resolvedSuns.Add(primarySunCoord);
+            objects[dimensions.ResolveAxialIndex(primarySunCoord, out _)] = SpaceObjectKind.Sun;
+        }
+
+        HexCoord sunCoord = resolvedSuns[0];
+        var sunSet = new HashSet<HexCoord>(resolvedSuns);
+
+        HexCoord earthCoord = PickEarthCoord(dimensions, sunCoord, sunSet, systemSeed);
         objects[dimensions.ResolveAxialIndex(earthCoord, out _)] = SpaceObjectKind.Earth;
 
-        HexCoord moonCoord = PickMoonCoord(dimensions, sunCoord, earthCoord, systemSeed);
+        HexCoord moonCoord = PickMoonCoord(dimensions, sunSet, earthCoord, systemSeed);
         objects[dimensions.ResolveAxialIndex(moonCoord, out _)] = SpaceObjectKind.Moon;
 
-        // Turn-1 invariant: ONLY Sun, Earth, and Moon are visible; everything else starts in Unexplored Fog.
-        fog.RevealRadius(sunCoord, 0);
+        foreach (HexCoord sc in resolvedSuns)
+        {
+            fog.RevealRadius(sc, 0);
+        }
+
         fog.RevealRadius(earthCoord, 0);
         fog.RevealRadius(moonCoord, 0);
 
+        string innerWorldName = explicitSunCoords is { Count: > 0 } ? "Inner World" : "Earth";
         var planets = new List<PlanetDescriptor>
         {
             new(
                 Id: 0,
-                Name: "Earth",
+                Name: innerWorldName,
                 Kind: PlanetKind.EarthLike,
                 SystemCoord: earthCoord,
                 PlanetSeed: seed.Derive(0x4541_5254_4800_0001UL)),
         };
+
+        HexCoord? marsCoord = null;
+        if (includeMars)
+        {
+            marsCoord = PickMarsCoord(dimensions, sunCoord, sunSet, earthCoord, moonCoord, objects, systemSeed);
+            if (marsCoord.HasValue)
+            {
+                objects[dimensions.ResolveAxialIndex(marsCoord.Value, out _)] = SpaceObjectKind.Planet;
+                fog.RevealRadius(marsCoord.Value, 0);
+                planets.Add(new PlanetDescriptor(
+                    Id: 1,
+                    Name: "Mars",
+                    Kind: PlanetKind.Mars,
+                    SystemCoord: marsCoord.Value,
+                    PlanetSeed: seed.Derive(0x4D41_5253_0000_0002UL)));
+            }
+        }
 
         PopulateUnexploredSystemObjects(dimensions, systemSeed, sunCoord, objects, planets);
         TileResourceDeposit?[] deposits = PopulateResourceDeposits(objects);
@@ -68,26 +137,34 @@ public static class StarSystemGenerator
             sunCoord,
             earthCoord,
             moonCoord,
-            [.. planets]);
+            [.. planets],
+            marsCoord,
+            [.. resolvedSuns]);
     }
 
-    private static HexCoord PickEarthCoord(HexMapDimensions dimensions, HexCoord sunCoord, WorldSeed seed)
+    private static HexCoord PickEarthCoord(
+        HexMapDimensions dimensions,
+        HexCoord sunCoord,
+        HashSet<HexCoord> sunSet,
+        WorldSeed seed)
     {
         int preferredMinDist = dimensions.Width >= 7 && dimensions.Height >= 7 ? 2 : 1;
         int preferredMaxDist = Math.Max(preferredMinDist, Math.Min(dimensions.Width, dimensions.Height) / 3);
 
         var candidates = new List<HexCoord>();
+        var fallback = new List<HexCoord>();
 
         for (int row = 0; row < dimensions.Height; row++)
         {
             for (int col = 0; col < dimensions.Width; col++)
             {
                 HexCoord candidate = HexCoord.FromOffset(col, row);
-                if (candidate == sunCoord)
+                if (sunSet.Contains(candidate))
                 {
                     continue;
                 }
 
+                fallback.Add(candidate);
                 int dist = sunCoord.DistanceTo(candidate);
                 if (dist >= preferredMinDist && dist <= preferredMaxDist)
                 {
@@ -96,13 +173,14 @@ public static class StarSystemGenerator
             }
         }
 
-        int chosen = seed.NextInt(17UL, candidates.Count);
-        return candidates[chosen];
+        List<HexCoord> pool = candidates.Count > 0 ? candidates : fallback;
+        int chosen = seed.NextInt(17UL, pool.Count);
+        return pool[chosen];
     }
 
     private static HexCoord PickMoonCoord(
         HexMapDimensions dimensions,
-        HexCoord sunCoord,
+        HashSet<HexCoord> sunSet,
         HexCoord earthCoord,
         WorldSeed seed)
     {
@@ -110,15 +188,88 @@ public static class StarSystemGenerator
         foreach (HexDirection dir in HexDirectionExtensions.All)
         {
             if (dimensions.TryResolveNeighbor(earthCoord, dir, out HexCoord neighbor) &&
-                neighbor != sunCoord &&
+                !sunSet.Contains(neighbor) &&
                 !neighbors.Contains(neighbor))
             {
                 neighbors.Add(neighbor);
             }
         }
 
-        int chosen = seed.NextInt(29UL, neighbors.Count);
-        return neighbors[chosen];
+        if (neighbors.Count > 0)
+        {
+            int chosen = seed.NextInt(29UL, neighbors.Count);
+            return neighbors[chosen];
+        }
+
+        for (int row = 0; row < dimensions.Height; row++)
+        {
+            for (int col = 0; col < dimensions.Width; col++)
+            {
+                HexCoord candidate = HexCoord.FromOffset(col, row);
+                if (candidate != earthCoord && !sunSet.Contains(candidate))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        return earthCoord;
+    }
+
+    private static HexCoord? PickMarsCoord(
+        HexMapDimensions dimensions,
+        HexCoord sunCoord,
+        HashSet<HexCoord> sunSet,
+        HexCoord earthCoord,
+        HexCoord moonCoord,
+        SpaceObjectKind[] objects,
+        WorldSeed seed)
+    {
+        int earthSunDist = sunCoord.DistanceTo(earthCoord);
+        var preferred = new List<HexCoord>();
+        var nearEarth = new List<HexCoord>();
+        var fallback = new List<HexCoord>();
+
+        for (int row = 0; row < dimensions.Height; row++)
+        {
+            for (int col = 0; col < dimensions.Width; col++)
+            {
+                int idx = (row * dimensions.Width) + col;
+                if (objects[idx] != SpaceObjectKind.Empty)
+                {
+                    continue;
+                }
+
+                HexCoord candidate = HexCoord.FromOffset(col, row);
+                if (sunSet.Contains(candidate) || candidate == earthCoord || candidate == moonCoord)
+                {
+                    continue;
+                }
+
+                fallback.Add(candidate);
+                int earthDist = earthCoord.DistanceTo(candidate);
+                int sunDist = sunCoord.DistanceTo(candidate);
+                if (earthDist is >= 1 and <= 3)
+                {
+                    nearEarth.Add(candidate);
+                    if (earthDist == 2 && sunDist >= Math.Max(2, earthSunDist))
+                    {
+                        preferred.Add(candidate);
+                    }
+                }
+            }
+        }
+
+        List<HexCoord> pool = preferred.Count > 0
+            ? preferred
+            : (nearEarth.Count > 0 ? nearEarth : fallback);
+        if (pool.Count == 0)
+        {
+            return null;
+        }
+
+        int chosen = seed.NextInt(37UL, pool.Count);
+        return pool[chosen];
     }
 
     private static void PopulateUnexploredSystemObjects(
@@ -156,6 +307,7 @@ public static class StarSystemGenerator
 
         emptyCoords.Sort(static (a, b) => a.Hash.CompareTo(b.Hash));
         int placedPlanets = 0;
+        int nextId = planets.Count;
         foreach ((HexCoord coord, int dist, _) in emptyCoords)
         {
             if (placedPlanets >= maxAdditionalPlanets)
@@ -175,7 +327,7 @@ public static class StarSystemGenerator
 
             objects[idx] = SpaceObjectKind.Planet;
             planets.Add(new PlanetDescriptor(
-                Id: placedPlanets + 1,
+                Id: nextId++,
                 Name: name,
                 Kind: kind,
                 SystemCoord: coord,

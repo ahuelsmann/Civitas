@@ -9,7 +9,7 @@ namespace Civitas.Client;
 
 public partial class CommandLedgerHud
 {
-    private void UpdateTopBar(WorldSeed activeSeed, MapScale scale, int turnNumber, CampaignEconomySnapshot eco, bool hasAnySettlement, bool isSpaceEra)
+    private void UpdateTopBar(WorldSeed activeSeed, MapScale scale, int turnNumber, CampaignEconomySnapshot eco, bool hasAnySettlement, bool isSpaceEra, string activePlanetName)
     {
         _eraLabel.Text = isSpaceEra
             ? (_isCompactViewport ? "SPACE" : "SPACE ERA")
@@ -48,6 +48,15 @@ public partial class CommandLedgerHud
             cityButton.TooltipText = hasAnySettlement
                 ? "Enter City Map [0]"
                 : "Found a Pioneer Camp [B] or Ancient City first";
+        }
+
+        if (_scaleButtons.TryGetValue(MapScale.Planet, out Button? planetButton))
+        {
+            string planetLabel = string.IsNullOrWhiteSpace(activePlanetName) ? "Earth" : activePlanetName;
+            HudKeycapFactory.SetButtonLabel(planetButton, planetLabel);
+            planetButton.TooltipText = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Jump to {planetLabel} Planetary Theater [1]");
         }
 
         SyncScaleButtons(scale);

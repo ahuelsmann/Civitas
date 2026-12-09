@@ -1,6 +1,7 @@
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Godot;
 
 namespace Civitas.Client;
@@ -19,7 +20,8 @@ internal static partial class BiomePropMeshBuilder
         Vector3 tileTop,
         int seed,
         bool leaveCenterClear,
-        TerrainVariant variant = default)
+        TerrainVariant variant = default,
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
     {
         ArgumentNullException.ThrowIfNull(shadedSurface);
         ArgumentNullException.ThrowIfNull(emissiveSurface);
@@ -33,10 +35,10 @@ internal static partial class BiomePropMeshBuilder
                 AddPlainsVariantWildflowers(shadedSurface, tileTop, seed, leaveCenterClear, variant);
                 break;
             case TerrainKind.Desert:
-                AddDesertVariantAccents(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                AddDesertVariantAccents(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
                 break;
             case TerrainKind.DesertDunes:
-                AddDesertDunesVariant(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                AddDesertDunesVariant(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
                 break;
             case TerrainKind.Oasis:
                 AddOasisVariantPalms(shadedSurface, emissiveSurface, tileTop, seed, leaveCenterClear, variant);

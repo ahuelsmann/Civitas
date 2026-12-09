@@ -69,7 +69,7 @@ public static class TerrainVariantCatalog
         PlanetBodyKind bodyKind = planetKind switch
         {
             PlanetKind.EarthLike => PlanetBodyKind.Terrestrial,
-            PlanetKind.AridMars => PlanetBodyKind.DesertWorld,
+            PlanetKind.AridMars or PlanetKind.Mars => PlanetBodyKind.DesertWorld,
             PlanetKind.IceWorld => PlanetBodyKind.IceWorld,
             _ => PlanetBodyKind.Barren,
         };

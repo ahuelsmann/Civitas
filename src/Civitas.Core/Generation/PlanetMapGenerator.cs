@@ -62,7 +62,8 @@ public static partial class PlanetMapGenerator
         long moistVerticalQ30 = (verticalScaleQ30 * 115L) / 100L;
         long climateRadiusQ30 = (cylinderRadiusQ30 * 105L) / 100L;
         long climateVerticalQ30 = (verticalScaleQ30 * 105L) / 100L;
-        bool enforcePolarWater = dimensions.Height >= 4;
+        bool isMarsSurface = kind == PlanetKind.Mars;
+        bool enforcePolarWater = !isMarsSurface && dimensions.Height >= 4;
         long heightSpan = Math.Max(1, dimensions.Height - 1);
 
         for (int row = 0; row < dimensions.Height; row++)
@@ -118,7 +119,11 @@ public static partial class PlanetMapGenerator
                 moisture[index] = moist;
                 warmth[index] = tileWarmth;
 
-                if (enforcePolarWater && (row == 0 || row == dimensions.Height - 1))
+                if (isMarsSurface)
+                {
+                    isLand[index] = true;
+                }
+                else if (enforcePolarWater && (row == 0 || row == dimensions.Height - 1))
                 {
                     isLand[index] = false;
                 }
@@ -129,15 +134,19 @@ public static partial class PlanetMapGenerator
             }
         }
 
-        SmoothLandWaterMask(dimensions, isLand, enforcePolarWater, passes: 2);
+        if (!isMarsSurface)
+        {
+            SmoothLandWaterMask(dimensions, isLand, enforcePolarWater, passes: 2);
+        }
 
         var terrain = new TerrainKind[total];
         ClassifyLandTiles(dimensions, kind, profile, elevation, ridge, moisture, warmth, isLand, climateSeed, terrain);
-        EnsureAtLeastOneValidSettlerSpot(dimensions, isLand, terrain, placementSeed);
+        EnsureAtLeastOneValidSettlerSpot(dimensions, kind, isLand, terrain, placementSeed);
         ClassifyWaterTiles(dimensions, kind, profile, isLand, warmth, climateSeed, terrain);
         EnsureEarthLikeBiomeDiversity(dimensions, kind, isLand, terrain, climateSeed);
+        EnsureMarsLandmarks(dimensions, kind, isLand, terrain, climateSeed);
 
-        HexCoord startingSettlerCoord = PickStartingSettlerCoord(dimensions, terrain, placementSeed);
+        HexCoord startingSettlerCoord = PickStartingSettlerCoord(dimensions, kind, terrain, placementSeed);
         var borderGrid = new BorderGrid(dimensions);
         HexCoord? sampleCrossingCoord = includeSampleBorder
             ? PopulateSampleBorderLine(dimensions, terrain, borderGrid, startingSettlerCoord)
@@ -261,6 +270,17 @@ public static partial class PlanetMapGenerator
                 TemperatureBiasQ30: PctQ30(22),
                 CoralReefPercent: 4,
                 VolcanoThresholdPercent: 78),
+            PlanetKind.Mars => new BiomeProfile(
+                SeaLevelQ30: -One,
+                PolarFalloffQ30: PctQ30(8),
+                MountainRidgeThresholdQ30: PctQ30(80),
+                MountainElevationThresholdQ30: PctQ30(46),
+                HillThresholdQ30: PctQ30(62),
+                ForestMoistureThresholdQ30: PctQ30(95),
+                ForestElevationCeilingQ30: PctQ30(40),
+                TemperatureBiasQ30: -PctQ30(12),
+                CoralReefPercent: 0,
+                VolcanoThresholdPercent: 86),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "PlanetKind must be a defined enum value."),
         };
 

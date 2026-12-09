@@ -2,6 +2,7 @@ using System.Globalization;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -123,10 +124,14 @@ internal sealed partial class WorldMapSceneBuilder
         Vector3? revealedSunPos = null;
         Vector3? revealedEarthPos = null;
         Vector3? revealedMoonPos = null;
-        var discoveredPlanetOrbits = new List<(Vector3 Pos, int Variant)>();
+        Vector3? revealedMarsPos = null;
+        var discoveredPlanetOrbits = new List<(Vector3 Pos, int Archetype)>();
         int outerPlanetIndex = 0;
 
         StarSystemMap sysMap = StarSystemMap;
+        StarSystem? domainSystem = Campaign.Universe.FindStarSystem(Campaign.ActiveStarSystemCoord);
+        bool isHomeSystem = ReferenceEquals(StarSystemSession, Campaign.HomeStarSystemSession);
+
         for (int row = 0; row < StarSystemDimensions.Height; row++)
         {
             for (int col = 0; col < StarSystemDimensions.Width; col++)
@@ -150,17 +155,37 @@ internal sealed partial class WorldMapSceneBuilder
                     case SpaceObjectKind.Sun:
                         {
                             Vector3 sunPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.48f);
-                            revealedSunPos = sunPos;
+                            Sun? domainSun = FindSunAt(domainSystem, coord);
+                            bool isPrimarySun = domainSystem is null
+                                ? coord == sysMap.SunCoord
+                                : domainSystem.PrimarySun.Coord == coord;
+                            if (isPrimarySun || !revealedSunPos.HasValue)
+                            {
+                                revealedSunPos = sunPos;
+                            }
+
+                            StarColor starColor = domainSun?.Color ?? StarColor.Yellow;
+                            float sunRadius = domainSun is not null
+                                ? (domainSun.Size == StarSize.Large ? 0.78f : (isHomeSystem ? 0.68f : 0.54f))
+                                : 0.72f;
+                            string sunNodeName = domainSun?.Name ?? string.Create(CultureInfo.InvariantCulture, $"Sun_{col}_{row}");
+
                             if (_visualSkin.UseDetailedCelestialBodies)
                             {
-                                Node3D sunNode = HexMeshBuilder.CreateDetailedSunNode(sunPos, 0.72f, unchecked((int)ActiveSeed.Value));
+                                Node3D sunNode = HexMeshBuilder.CreateDetailedSunNode(
+                                    sunPos,
+                                    sunRadius,
+                                    unchecked((int)ActiveSeed.Value) ^ (col * 31 + row),
+                                    starColor,
+                                    sunNodeName);
                                 _starSystemCelestialBodies.AddChild(sunNode);
-                                _spaceAnimator.RegisterSun(sunNode, MapScale.StarSystem);
+                                _spaceAnimator.RegisterSun(sunNode, MapScale.StarSystem, phaseOffset: (col * 0.37f) + (row * 0.53f));
                             }
                             else
                             {
-                                _starSystemCelestialBodies.AddChild(CreateCelestialBody("Sun", sunPos, 0.68f, new Color(1.0f, 0.82f, 0.26f), emissiveStrength: 2.20f));
-                                HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(sunPos.X, 0.05f, sunPos.Z), 0.78f, 0.90f, 0.05f, 24, new Color(1.0f, 0.78f, 0.25f));
+                                Color starAlbedo = GetStarColorAlbedo(starColor);
+                                _starSystemCelestialBodies.AddChild(CreateCelestialBody(sunNodeName, sunPos, sunRadius * 0.94f, starAlbedo, emissiveStrength: 2.20f));
+                                HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(sunPos.X, 0.05f, sunPos.Z), sunRadius + 0.08f, sunRadius + 0.18f, 0.05f, 24, starAlbedo);
                             }
 
                             break;
@@ -169,7 +194,6 @@ internal sealed partial class WorldMapSceneBuilder
                         {
                             Vector3 earthPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.36f);
                             revealedEarthPos = earthPos;
-                            bool isHomeSystem = ReferenceEquals(StarSystemSession, Campaign.HomeStarSystemSession);
                             string bodyName = isHomeSystem ? "Earth" : "InnerWorld";
                             if (_visualSkin.UseDetailedCelestialBodies)
                             {
@@ -186,6 +210,14 @@ internal sealed partial class WorldMapSceneBuilder
                             {
                                 HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(earthPos.X, 0.05f, earthPos.Z), 0.58f, 0.68f, 0.05f, 24, new Color(0.18f, 0.88f, 0.98f));
                                 if (Campaign.HomePlanetSession.HasSpaceport)
+                                {
+                                    AddSpaceOrbitalSpaceport(earthPos, col, row, _starSystem3DModels, _starSystem2DBadges);
+                                }
+                            }
+                            else if (StarSystemSession.TryGetColonizedPlanet(coord, out ColonizedBody? innerColony) && innerColony is not null)
+                            {
+                                HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(earthPos.X, 0.05f, earthPos.Z), 0.58f, 0.68f, 0.05f, 24, new Color(0.18f, 0.88f, 0.98f));
+                                if (innerColony.Session.HasSpaceport)
                                 {
                                     AddSpaceOrbitalSpaceport(earthPos, col, row, _starSystem3DModels, _starSystem2DBadges);
                                 }
@@ -222,18 +254,43 @@ internal sealed partial class WorldMapSceneBuilder
                     case SpaceObjectKind.Planet:
                         {
                             Vector3 planetPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.30f);
-                            int variant = outerPlanetIndex++;
-                            discoveredPlanetOrbits.Add((planetPos, variant));
-                            string outerName = string.Create(CultureInfo.InvariantCulture, $"OuterPlanet_{col}_{row}");
-                            if (_visualSkin.UseDetailedCelestialBodies)
+                            Planet? domainPlanet = domainSystem?.FindPlanetAt(coord);
+                            PlanetDescriptor? descriptor = sysMap.FindPlanetAt(coord);
+                            bool isMars = isHomeSystem && sysMap.MarsCoord == coord;
+                            int archetype = ResolvePlanetArchetype(domainPlanet, descriptor, ref outerPlanetIndex);
+                            if (isMars)
                             {
-                                Node3D outerNode = HexMeshBuilder.CreateDetailedOuterPlanetNode(outerName, planetPos, 0.34f, variant);
-                                _starSystemCelestialBodies.AddChild(outerNode);
-                                _spaceAnimator.RegisterOuterPlanet(outerNode, variant);
+                                revealedMarsPos = planetPos;
                             }
                             else
                             {
-                                _starSystemCelestialBodies.AddChild(CreateCelestialBody(outerName, planetPos, 0.30f, new Color(0.68f, 0.50f, 0.38f), emissiveStrength: 0.18f));
+                                discoveredPlanetOrbits.Add((planetPos, archetype));
+                            }
+
+                            string planetNodeName = isMars
+                                ? "Mars"
+                                : string.Create(CultureInfo.InvariantCulture, $"OuterPlanet_{col}_{row}");
+                            float planetRadius = isMars ? 0.36f : 0.34f;
+                            if (_visualSkin.UseDetailedCelestialBodies)
+                            {
+                                Node3D outerNode = HexMeshBuilder.CreateDetailedOuterPlanetNode(planetNodeName, planetPos, planetRadius, archetype);
+                                _starSystemCelestialBodies.AddChild(outerNode);
+                                _spaceAnimator.RegisterOuterPlanet(outerNode, archetype);
+                            }
+                            else
+                            {
+                                Color fallbackColor = archetype switch
+                                {
+                                    1 => new Color(0.86f, 0.38f, 0.22f),
+                                    2 => new Color(0.42f, 0.82f, 0.96f),
+                                    _ => new Color(0.88f, 0.64f, 0.34f),
+                                };
+                                _starSystemCelestialBodies.AddChild(CreateCelestialBody(planetNodeName, planetPos, planetRadius * 0.90f, fallbackColor, emissiveStrength: 0.22f));
+                            }
+
+                            if (isMars)
+                            {
+                                HexMeshBuilder.AddFlatRing(ringSurface, new Vector3(planetPos.X, 0.05f, planetPos.Z), 0.46f, 0.55f, 0.05f, 24, new Color(0.95f, 0.48f, 0.30f, 0.85f));
                             }
 
                             if (StarSystemSession.TryGetColonizedPlanet(coord, out ColonizedBody? planetColony) && planetColony is not null)
@@ -357,6 +414,24 @@ internal sealed partial class WorldMapSceneBuilder
                 }
             }
 
+            if (revealedMarsPos is { } marsCenter)
+            {
+                float marsRadius = MathF.Sqrt(
+                    MathF.Pow(marsCenter.X - sunCenter.X, 2.0f) +
+                    MathF.Pow(marsCenter.Z - sunCenter.Z, 2.0f));
+                if (marsRadius > 1.2f)
+                {
+                    HexMeshBuilder.AddFlatRing(
+                        orbitRingSurface,
+                        sunFlat,
+                        marsRadius - 0.020f,
+                        marsRadius + 0.020f,
+                        0.028f,
+                        96,
+                        new Color(0.95f, 0.50f, 0.34f, 0.22f));
+                }
+            }
+
             foreach ((Vector3 planetCenter, int variant) in discoveredPlanetOrbits)
             {
                 float pRadius = MathF.Sqrt(
@@ -419,5 +494,55 @@ internal sealed partial class WorldMapSceneBuilder
         _starSystemMarkersMesh.Mesh = ringSurface.Commit();
         _starSystemSelectionMesh.ClearSurfaces();
         selectionSurface.Commit(_starSystemSelectionMesh);
+    }
+
+    private static Sun? FindSunAt(StarSystem? system, HexCoord coord)
+    {
+        if (system is null)
+        {
+            return null;
+        }
+
+        foreach (Sun sun in system.Suns)
+        {
+            if (sun.Coord == coord)
+            {
+                return sun;
+            }
+        }
+
+        return null;
+    }
+
+    private static Color GetStarColorAlbedo(StarColor color) => color switch
+    {
+        StarColor.Blue => new Color(0.50f, 0.84f, 1.00f),
+        StarColor.Red => new Color(0.98f, 0.34f, 0.24f),
+        _ => new Color(1.00f, 0.84f, 0.26f),
+    };
+
+    private static int ResolvePlanetArchetype(
+        Planet? domainPlanet,
+        PlanetDescriptor? descriptor,
+        ref int outerPlanetIndex)
+    {
+        if (domainPlanet?.BodyKind == PlanetBodyKind.DesertWorld ||
+            descriptor?.Kind is PlanetKind.Mars or PlanetKind.AridMars)
+        {
+            return 1;
+        }
+
+        if (domainPlanet?.BodyKind == PlanetBodyKind.IceWorld ||
+            descriptor?.Kind == PlanetKind.IceWorld)
+        {
+            return 2;
+        }
+
+        if (domainPlanet?.BodyKind == PlanetBodyKind.GasGiant)
+        {
+            return 0;
+        }
+
+        return outerPlanetIndex++;
     }
 }

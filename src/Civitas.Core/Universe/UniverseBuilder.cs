@@ -209,7 +209,13 @@ public static class UniverseBuilder
         HexMapDimensions planetDimensions)
     {
         Sun[] suns = BuildOuterSuns(systemName, outerSeed, systemDimensions);
-        Planet[] planets = BuildOuterLazyPlanets(outerSeed, systemDimensions, planetDimensions);
+        HexCoord[] sunCoords = new HexCoord[suns.Length];
+        for (int i = 0; i < suns.Length; i++)
+        {
+            sunCoords[i] = suns[i].Coord;
+        }
+
+        Planet[] planets = BuildOuterLazyPlanets(outerSeed, systemDimensions, planetDimensions, sunCoords);
 
         return new StarSystem(
             systemId,
@@ -222,11 +228,9 @@ public static class UniverseBuilder
             isHomeSystem: false);
     }
 
-    private static Sun[] BuildOuterSuns(
-        string systemName,
-        WorldSeed outerSeed,
-        HexMapDimensions systemDimensions)
+    internal static HexCoord[] BuildOuterSunCoords(WorldSeed outerSeed, HexMapDimensions systemDimensions)
     {
+        ArgumentNullException.ThrowIfNull(systemDimensions);
         HexCoord primaryCoord = HexCoord.FromOffset(systemDimensions.Width / 2, systemDimensions.Height / 2);
         int multiplicityRoll = outerSeed.NextInt(101UL, 10);
         int targetStarCount = multiplicityRoll switch
@@ -251,15 +255,25 @@ public static class UniverseBuilder
             }
         }
 
-        var suns = new Sun[sunCoords.Count];
+        return [.. sunCoords];
+    }
+
+    private static Sun[] BuildOuterSuns(
+        string systemName,
+        WorldSeed outerSeed,
+        HexMapDimensions systemDimensions)
+    {
+        HexCoord[] sunCoords = BuildOuterSunCoords(outerSeed, systemDimensions);
+
+        var suns = new Sun[sunCoords.Length];
         string[] componentSuffix = ["A", "B", "C"];
 
-        for (int i = 0; i < sunCoords.Count; i++)
+        for (int i = 0; i < sunCoords.Length; i++)
         {
             SunSpectralClass spectralClass = PickSpectralClass(outerSeed, i);
             (double baseRadius, double baseLuminosity) = spectralClass.GetBaselineProfile();
             double jitter = 0.90 + (outerSeed.NextUnitDouble(150UL + (ulong)i) * 0.20);
-            string starName = sunCoords.Count == 1
+            string starName = sunCoords.Length == 1
                 ? systemName
                 : string.Create(CultureInfo.InvariantCulture, $"{systemName} {componentSuffix[i]}");
 
@@ -278,10 +292,11 @@ public static class UniverseBuilder
     private static Planet[] BuildOuterLazyPlanets(
         WorldSeed outerSeed,
         HexMapDimensions systemDimensions,
-        HexMapDimensions planetDimensions)
+        HexMapDimensions planetDimensions,
+        HexCoord[] sunCoords)
     {
         // Derive lightweight outer planet metadata deterministically without retaining a StarSystemMap.
-        StarSystemMap previewMap = StarSystemGenerator.Generate(systemDimensions, outerSeed);
+        StarSystemMap previewMap = StarSystemGenerator.GenerateOuterSystem(systemDimensions, outerSeed, sunCoords);
         var planets = new Planet[previewMap.Planets.Count + 1];
 
         for (int i = 0; i < previewMap.Planets.Count; i++)
@@ -339,7 +354,7 @@ public static class UniverseBuilder
         return descriptor.Kind switch
         {
             PlanetKind.EarthLike => descriptor.Id >= 4 ? PlanetBodyKind.GasGiant : PlanetBodyKind.Terrestrial,
-            PlanetKind.AridMars => PlanetBodyKind.DesertWorld,
+            PlanetKind.AridMars or PlanetKind.Mars => PlanetBodyKind.DesertWorld,
             PlanetKind.IceWorld => PlanetBodyKind.IceWorld,
             PlanetKind.VolcanicToxic => descriptor.Id % 3 == 0 ? PlanetBodyKind.GasGiant : PlanetBodyKind.Barren,
             _ => PlanetBodyKind.Barren,

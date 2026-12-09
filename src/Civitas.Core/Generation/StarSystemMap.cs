@@ -14,6 +14,7 @@ public sealed class StarSystemMap
     private readonly SpaceObjectKind[] _objects;
     private readonly TileResourceDeposit?[] _deposits;
     private readonly PlanetDescriptor[] _planets;
+    private readonly HexCoord[] _sunCoords;
 
     internal StarSystemMap(
         HexMapDimensions dimensions,
@@ -25,6 +26,22 @@ public sealed class StarSystemMap
         HexCoord earthCoord,
         HexCoord moonCoord,
         PlanetDescriptor[] planets)
+        : this(dimensions, seed, objects, deposits, fog, sunCoord, earthCoord, moonCoord, planets, marsCoord: null, sunCoords: [sunCoord])
+    {
+    }
+
+    internal StarSystemMap(
+        HexMapDimensions dimensions,
+        WorldSeed seed,
+        SpaceObjectKind[] objects,
+        TileResourceDeposit?[] deposits,
+        FogGrid fog,
+        HexCoord sunCoord,
+        HexCoord earthCoord,
+        HexCoord moonCoord,
+        PlanetDescriptor[] planets,
+        HexCoord? marsCoord,
+        HexCoord[] sunCoords)
     {
         Dimensions = dimensions;
         Seed = seed;
@@ -35,6 +52,8 @@ public sealed class StarSystemMap
         EarthCoord = earthCoord;
         MoonCoord = moonCoord;
         _planets = planets;
+        MarsCoord = marsCoord;
+        _sunCoords = sunCoords;
     }
 
     /// <summary>
@@ -61,6 +80,16 @@ public sealed class StarSystemMap
     /// Gets the hex coordinate of the central star (<see cref="SpaceObjectKind.Sun"/>).
     /// </summary>
     public HexCoord SunCoord { get; }
+
+    /// <summary>
+    /// Gets all star coordinates (1 to 3 suns) present in this star system.
+    /// </summary>
+    public IReadOnlyList<HexCoord> SunCoords => _sunCoords;
+
+    /// <summary>
+    /// Gets the hex coordinate of Earth's neighbor planet Mars in the home star system, if present.
+    /// </summary>
+    public HexCoord? MarsCoord { get; }
 
     /// <summary>
     /// Gets the hex coordinate of the home planet (<see cref="SpaceObjectKind.Earth"/>).
@@ -158,4 +187,10 @@ public sealed class StarSystemMap
 
         return null;
     }
+
+    /// <summary>
+    /// Finds the <see cref="PlanetDescriptor"/> for Mars in this system, if present.
+    /// </summary>
+    public PlanetDescriptor? FindMars() =>
+        MarsCoord.HasValue ? FindPlanetAt(MarsCoord.Value) : null;
 }

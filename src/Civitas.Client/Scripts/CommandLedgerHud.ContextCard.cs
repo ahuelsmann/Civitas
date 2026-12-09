@@ -27,7 +27,9 @@ public partial class CommandLedgerHud
         string? cityStatusMessage,
         bool isFogEnabled,
         TerrainVariant contextVariant,
-        PlanetBodyKind activeBodyKind)
+        PlanetBodyKind activeBodyKind,
+        string activePlanetName,
+        string activeStarSystemName)
     {
         int camps = session.CountSettlements(SettlementStage.PioneerCamp);
         int cities = session.CountSettlements(SettlementStage.City);
@@ -40,23 +42,30 @@ public partial class CommandLedgerHud
 
         if (scale == MapScale.City)
         {
-            UpdateCityContextText(session, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage);
+            UpdateCityContextText(session, activeCityMap, activeCityTool, citySelectedCoord, cityStatusMessage, activePlanetName);
         }
         else if (scale != MapScale.Planet)
         {
-            _contextTitleLabel.Text = scale == MapScale.StarSystem ? "Sol Star System" : "Home Galactic Sector";
+            bool isHomeSystem = string.Equals(activeStarSystemName, "Sol", StringComparison.Ordinal);
+            _contextTitleLabel.Text = scale == MapScale.StarSystem
+                ? string.Create(CultureInfo.InvariantCulture, $"{activeStarSystemName} Star System")
+                : "Galactic Sector";
             _contextCoordLabel.Text = scale == MapScale.StarSystem ? "Orbital View" : "Sector View";
             _contextDetailLabel.Text = scale == MapScale.StarSystem
-                ? "Sol, Earth & Luna surveyed. Switch to Earth [1] for planetary commands."
-                : "Home beacon active. Switch to Earth [1] or Star System [2] to inspect planets.";
-            _controlsHintLabel.Text = "1 Earth · 2 Star System · 3 Galaxy · Tab 2D/3D · G Grid · O Fog · Space End Turn";
+                ? (isHomeSystem
+                    ? string.Create(CultureInfo.InvariantCulture, $"Sol, Earth, Luna & Mars surveyed. Double-click or zoom onto a planet, or switch to {activePlanetName} [1].")
+                    : string.Create(CultureInfo.InvariantCulture, $"{activeStarSystemName} surveyed. Double-click or zoom onto any revealed planet."))
+                : string.Create(CultureInfo.InvariantCulture, $"Home beacon active. Double-click or zoom into a Star System, or switch to {activePlanetName} [1] / System [2].");
+            _controlsHintLabel.Text = string.Create(
+                CultureInfo.InvariantCulture,
+                $"1 {activePlanetName} · 2 Star System · 3 Galaxy · Tab 2D/3D · G Grid · O Fog · Enter End Turn");
         }
         else
         {
             UpdatePlanetContextText(session, borderGrid, selectedCoord, isSettlerSelected, selectedPlanetUnitId, selectedUnit, unitStatusMessage, isFogEnabled, contextVariant, activeBodyKind);
             _controlsHintLabel.Text = selectedUnit is { Kind: UnitKind.RoadBuilder, IsAlive: true }
-                ? "LMB Select · RMB Drag Move · E Road · I Improve · M Terraform · Space Turn"
-                : "LMB Select · RMB Drag Move · E Action · F Fortify · B Settle · Z Site · Space Turn";
+                ? "LMB Select · RMB Drag Move · E Road · I Improve · M Terraform · Enter Turn"
+                : "LMB Select · RMB Drag Move · E Action · F Fortify · B Settle · Z Site · Enter Turn";
         }
 
         UpdateUnitMovementAndActionPips(session, selectedUnit);
@@ -93,14 +102,15 @@ public partial class CommandLedgerHud
         CityMap? cityMap,
         CityBuildTool activeTool,
         HexCoord? citySelectedCoord,
-        string? cityStatusMessage)
+        string? cityStatusMessage,
+        string activePlanetName)
     {
         if (cityMap is null)
         {
             _contextTitleLabel.Text = "City Map";
             _contextCoordLabel.Text = "--";
-            _contextDetailLabel.Text = "No active settlement selected. Return to Earth [1] and press [B] to settle.";
-            _controlsHintLabel.Text = "1 Back to Earth · B Settle";
+            _contextDetailLabel.Text = string.Create(CultureInfo.InvariantCulture, $"No active settlement selected. Return to {activePlanetName} [1] and press [B] to settle.");
+            _controlsHintLabel.Text = string.Create(CultureInfo.InvariantCulture, $"1 Back to {activePlanetName} · B Settle");
             return;
         }
 
@@ -416,7 +426,7 @@ public partial class CommandLedgerHud
 
         _controlsHintLabel = new Label
         {
-            Text = "LMB Select Unit · Hold RMB Drag Move Arrow · B Settle · U Upgrade · Space End Turn",
+            Text = "LMB Select Unit · Hold RMB Drag Move Arrow · B Settle · U Upgrade · Enter End Turn",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };

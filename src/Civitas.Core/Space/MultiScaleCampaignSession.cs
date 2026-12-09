@@ -42,7 +42,7 @@ public sealed class MultiScaleCampaignSession
         StarSystemDimensions = starSystemDimensions ?? GalaxyTurnSession.DefaultStarSystemDimensions;
         GalaxyDimensions = galaxyDimensions ?? new HexMapDimensions(15, 11, wrapsEastWest: false);
 
-        StarSystemMap homeSystemMap = StarSystemGenerator.Generate(StarSystemDimensions, worldSeed);
+        StarSystemMap homeSystemMap = StarSystemGenerator.GenerateHomeSystem(StarSystemDimensions, worldSeed);
         HomePlanetDescriptor = homeSystemMap.Planets[0];
         HomePlanetMap = HomePlanetDescriptor.GenerateMap(PlanetDimensions, includeSampleBorder: true);
 
@@ -81,6 +81,13 @@ public sealed class MultiScaleCampaignSession
             HomeStarSystemSession);
 
         Universe = UniverseBuilder.Build(worldSeed, galaxyMap, homeSystemMap, HomePlanetMap);
+
+        if (homeSystemMap.MarsCoord is { } marsCoord &&
+            HomeStarSystemSession.TryGetOrCreatePlanetSurface(marsCoord, out ColonizedBody? marsSurface) &&
+            marsSurface is not null)
+        {
+            Universe.HomeStarSystem.FindPlanetAt(marsCoord)?.AttachMaterializedMap(marsSurface.Map);
+        }
 
         ActiveScale = MapScale.Planet;
         ActiveStarSystemCoord = galaxyMap.HomeSystemCoord;
@@ -247,28 +254,65 @@ public sealed class MultiScaleCampaignSession
     /// </summary>
     public bool TrySwitchPlanet(HexCoord systemPlanetCoord)
     {
-        if (ActiveStarSystemCoord == GalaxySession.Map.HomeSystemCoord &&
-            ActiveStarSystemSession.Map.Dimensions.TryResolveAxialIndex(systemPlanetCoord, out _, out HexCoord canonicalHomeCheck) &&
-            canonicalHomeCheck == HomeStarSystemSession.Map.EarthCoord)
+        if (TryActivateHomeEarth(systemPlanetCoord))
         {
-            ActivePlanetCoord = HomeStarSystemSession.Map.EarthCoord;
-            ActivePlanetDescriptor = HomePlanetDescriptor;
-            ActivePlanetMap = HomePlanetMap;
-            ActivePlanetSession = HomePlanetSession;
             return true;
         }
 
         if (ActiveStarSystemSession.TryGetColonizedPlanet(systemPlanetCoord, out ColonizedBody? colonized) &&
             colonized is not null)
         {
-            ActivePlanetCoord = colonized.Descriptor.SystemCoord;
-            ActivePlanetDescriptor = colonized.Descriptor;
-            ActivePlanetMap = colonized.Map;
-            ActivePlanetSession = colonized.Session;
+            ActivatePlanet(colonized);
             return true;
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Selects and enters any revealed celestial body (Earth, Mars, Luna, or any revealed outer planet)
+    /// at <paramref name="celestialCoord"/> inside <see cref="ActiveStarSystemSession"/>,
+    /// initializing a playable <see cref="PlanetTurnSession"/> with a Settler on first visit.
+    /// </summary>
+    public bool TrySelectPlanet(HexCoord celestialCoord)
+    {
+        if (TryActivateHomeEarth(celestialCoord))
+        {
+            return true;
+        }
+
+        if (!ActiveStarSystemSession.TryGetOrCreatePlanetSurface(celestialCoord, out ColonizedBody? surface) ||
+            surface is null)
+        {
+            return false;
+        }
+
+        Universe.FindStarSystem(ActiveStarSystemCoord)
+            ?.FindPlanetAt(surface.Descriptor.SystemCoord)
+            ?.AttachMaterializedMap(surface.Map);
+
+        ActivatePlanet(surface);
+        return true;
+    }
+
+    /// <summary>
+    /// Enters any revealed star system at <paramref name="galaxyCoord"/> from the Galaxy view,
+    /// lazily materializing its <see cref="StarSystemTurnSession"/> (including 1 to 3 suns) if not yet visited.
+    /// </summary>
+    public bool TrySelectStarSystem(HexCoord galaxyCoord)
+    {
+        if (!GalaxySession.TryGetOrMaterializeStarSystem(galaxyCoord, out StarSystemTurnSession? system) ||
+            system is null)
+        {
+            return false;
+        }
+
+        _ = GalaxySession.Map.Dimensions.TryResolveAxialIndex(galaxyCoord, out _, out HexCoord canonical);
+        ActiveStarSystemCoord = canonical;
+        ActiveStarSystemSession = system;
+        Universe.FindStarSystem(canonical)?.AttachSpatialMap(system.Map);
+        SelectDefaultPlanetForSystem(canonical, system);
+        return true;
     }
 
     /// <summary>
@@ -278,10 +322,11 @@ public sealed class MultiScaleCampaignSession
     {
         ActiveStarSystemCoord = GalaxySession.Map.HomeSystemCoord;
         ActiveStarSystemSession = HomeStarSystemSession;
-        ActivePlanetCoord = HomeStarSystemSession.Map.EarthCoord;
-        ActivePlanetDescriptor = HomePlanetDescriptor;
-        ActivePlanetMap = HomePlanetMap;
-        ActivePlanetSession = HomePlanetSession;
+        ActivatePlanet(
+            HomeStarSystemSession.Map.EarthCoord,
+            HomePlanetDescriptor,
+            HomePlanetMap,
+            HomePlanetSession);
     }
 
     /// <summary>
@@ -430,6 +475,11 @@ public sealed class MultiScaleCampaignSession
             {
                 total = total.Add(colony.Session.CalculateTurnYield());
             }
+
+            foreach (ColonizedBody surface in system.ExtraPlanetSurfaces)
+            {
+                total = total.Add(surface.Session.CalculateTurnYield());
+            }
         }
 
         return total;
@@ -449,6 +499,11 @@ public sealed class MultiScaleCampaignSession
             foreach (ColonizedBody colony in system.ColonizedPlanets.Values)
             {
                 colony.Session.EndTurn();
+            }
+
+            foreach (ColonizedBody surface in system.ExtraPlanetSurfaces)
+            {
+                surface.Session.EndTurn();
             }
 
             system.EndTurn();
@@ -475,6 +530,15 @@ public sealed class MultiScaleCampaignSession
                     return;
                 }
             }
+
+            foreach (ColonizedBody surface in system.ExtraPlanetSurfaces)
+            {
+                if (ReferenceEquals(surface.Session, ActivePlanetSession))
+                {
+                    system.HasSpaceport = true;
+                    return;
+                }
+            }
         }
     }
 
@@ -482,38 +546,77 @@ public sealed class MultiScaleCampaignSession
     {
         if (systemCoord == GalaxySession.Map.HomeSystemCoord)
         {
-            ActivePlanetCoord = HomeStarSystemSession.Map.EarthCoord;
-            ActivePlanetDescriptor = HomePlanetDescriptor;
-            ActivePlanetMap = HomePlanetMap;
-            ActivePlanetSession = HomePlanetSession;
+            ActivatePlanet(
+                HomeStarSystemSession.Map.EarthCoord,
+                HomePlanetDescriptor,
+                HomePlanetMap,
+                HomePlanetSession);
             return;
         }
 
-        ColonizedBody? deterministicFirst = null;
-        (int Row, int Col) bestOffset = (int.MaxValue, int.MaxValue);
-        foreach (ColonizedBody colony in system.ColonizedPlanets.Values)
-        {
-            (int col, int row) = colony.Descriptor.SystemCoord.ToOffset();
-            if ((row, col).CompareTo(bestOffset) < 0)
-            {
-                bestOffset = (row, col);
-                deterministicFirst = colony;
-            }
-        }
+        ColonizedBody? deterministicFirst = SelectDeterministicFirstBody(system.ColonizedPlanets.Values)
+            ?? SelectDeterministicFirstBody(system.ExtraPlanetSurfaces);
 
         if (deterministicFirst is not null)
         {
-            ActivePlanetCoord = deterministicFirst.Descriptor.SystemCoord;
-            ActivePlanetDescriptor = deterministicFirst.Descriptor;
-            ActivePlanetMap = deterministicFirst.Map;
-            ActivePlanetSession = deterministicFirst.Session;
+            ActivatePlanet(deterministicFirst);
             return;
         }
 
-        ActivePlanetCoord = HomeStarSystemSession.Map.EarthCoord;
-        ActivePlanetDescriptor = HomePlanetDescriptor;
-        ActivePlanetMap = HomePlanetMap;
-        ActivePlanetSession = HomePlanetSession;
+        ActivatePlanet(
+            HomeStarSystemSession.Map.EarthCoord,
+            HomePlanetDescriptor,
+            HomePlanetMap,
+            HomePlanetSession);
+    }
+
+    private static ColonizedBody? SelectDeterministicFirstBody(IEnumerable<ColonizedBody> bodies)
+    {
+        ColonizedBody? best = null;
+        (int Row, int Col) bestOffset = (int.MaxValue, int.MaxValue);
+        foreach (ColonizedBody body in bodies)
+        {
+            (int col, int row) = body.Descriptor.SystemCoord.ToOffset();
+            if ((row, col).CompareTo(bestOffset) < 0)
+            {
+                bestOffset = (row, col);
+                best = body;
+            }
+        }
+
+        return best;
+    }
+
+    private bool TryActivateHomeEarth(HexCoord coord)
+    {
+        if (ActiveStarSystemCoord != GalaxySession.Map.HomeSystemCoord ||
+            !ActiveStarSystemSession.Map.Dimensions.TryResolveAxialIndex(coord, out _, out HexCoord canonical) ||
+            canonical != HomeStarSystemSession.Map.EarthCoord)
+        {
+            return false;
+        }
+
+        ActivatePlanet(
+            HomeStarSystemSession.Map.EarthCoord,
+            HomePlanetDescriptor,
+            HomePlanetMap,
+            HomePlanetSession);
+        return true;
+    }
+
+    private void ActivatePlanet(ColonizedBody body) =>
+        ActivatePlanet(body.Descriptor.SystemCoord, body.Descriptor, body.Map, body.Session);
+
+    private void ActivatePlanet(
+        HexCoord coord,
+        PlanetDescriptor descriptor,
+        PlanetMap map,
+        PlanetTurnSession session)
+    {
+        ActivePlanetCoord = coord;
+        ActivePlanetDescriptor = descriptor;
+        ActivePlanetMap = map;
+        ActivePlanetSession = session;
     }
 
     private void SyncSpaceportStatus(StarSystemTurnSession system)
@@ -527,6 +630,15 @@ public sealed class MultiScaleCampaignSession
         foreach (ColonizedBody colony in system.ColonizedPlanets.Values)
         {
             if (colony.Session.HasSpaceport)
+            {
+                system.HasSpaceport = true;
+                return;
+            }
+        }
+
+        foreach (ColonizedBody surface in system.ExtraPlanetSurfaces)
+        {
+            if (surface.Session.HasSpaceport)
             {
                 system.HasSpaceport = true;
                 return;

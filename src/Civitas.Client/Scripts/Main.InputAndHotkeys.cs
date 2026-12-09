@@ -28,6 +28,12 @@ public partial class Main
 
             if (mouseButton.Pressed && mouseButton.ButtonIndex == MouseButton.Left)
             {
+                if (mouseButton.DoubleClick && HandleLeftDoubleClick(activeScale, mouseButton.Position))
+                {
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+
                 if (activeScale == MapScale.Planet)
                 {
                     HandlePlanetLeftClick(mouseButton.Position);
@@ -237,7 +243,8 @@ public partial class Main
                 GetViewport().SetInputAsHandled();
                 break;
 
-            case Key.Space:
+            case Key.Enter:
+            case Key.KpEnter:
                 EndTurnFromAction();
                 GetViewport().SetInputAsHandled();
                 break;

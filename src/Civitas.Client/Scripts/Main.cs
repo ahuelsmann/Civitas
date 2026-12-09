@@ -106,7 +106,9 @@ public partial class Main : Node3D
             _sceneBuilder.GetCityFocusCenter,
             () => _sceneBuilder.HasAnySettlement,
             () => _sceneBuilder.PlanetWrapPeriodX,
-            _sceneBuilder.GetStarSystemFocusCenter);
+            _sceneBuilder.GetStarSystemFocusCenter,
+            CanDrillDownAt,
+            TryExecuteDrillDownAt);
 
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
         _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId);
@@ -177,6 +179,9 @@ public partial class Main : Node3D
         PlanetBodyKind activeBodyKind = _sceneBuilder.Campaign.Universe
             .FindPlanetBySeed(_sceneBuilder.Campaign.ActivePlanetDescriptor.PlanetSeed)?.BodyKind
             ?? PlanetBodyKind.Terrestrial;
+        string activeSystemName = _sceneBuilder.Campaign.Universe
+            .FindStarSystem(_sceneBuilder.Campaign.ActiveStarSystemCoord)?.Name
+            ?? "Sol";
         _hud.UpdateStatus(
             _activeSeed,
             activeScale,
@@ -199,7 +204,9 @@ public partial class Main : Node3D
             _sceneBuilder.IsFogEnabled,
             _sceneBuilder.DayNightWeather.Mode,
             _sceneBuilder.PlanetMap,
-            activeBodyKind);
+            activeBodyKind,
+            _sceneBuilder.Campaign.ActivePlanetDescriptor.Name,
+            activeSystemName);
 
         _spaceHud.UpdateState(
             _sceneBuilder.Campaign,

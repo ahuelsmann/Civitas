@@ -297,7 +297,7 @@ internal static class CivitasUiTheme
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
-            TooltipText = "Advance to the next turn and refresh unit movement points [Space]",
+            TooltipText = "Advance to the next turn and refresh unit movement points [Enter]",
         };
 
         var empty = new StyleBoxEmpty();
@@ -343,8 +343,8 @@ internal static class CivitasUiTheme
         turnLabel.AddThemeFontSizeOverride("font_size", 16);
         turnLabel.AddThemeColorOverride("font_color", TextPrimary);
 
-        PanelContainer spaceKeycap = HudKeycapFactory.CreateKeycapBadge(
-            "Space",
+        PanelContainer enterKeycap = HudKeycapFactory.CreateKeycapBadge(
+            "Enter",
             KeycapAccent.Amber,
             isActive: true,
             fontSize: 12,
@@ -352,7 +352,7 @@ internal static class CivitasUiTheme
 
         row.AddChild(playIcon);
         row.AddChild(turnLabel);
-        row.AddChild(spaceKeycap);
+        row.AddChild(enterKeycap);
         contentCenter.AddChild(row);
 
         button.AddChild(backdrop);

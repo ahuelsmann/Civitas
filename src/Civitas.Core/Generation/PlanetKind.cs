@@ -9,4 +9,5 @@ public enum PlanetKind
     AridMars = 1,
     IceWorld = 2,
     VolcanicToxic = 3,
+    Mars = 4,
 }

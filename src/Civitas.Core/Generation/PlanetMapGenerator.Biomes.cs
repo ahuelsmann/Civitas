@@ -52,10 +52,13 @@ public static partial class PlanetMapGenerator
             long w = warmth[i];
             int roll = (int)(((climateSeed.NextUInt64((ulong)i + 5000UL) >> 32) * 100UL) >> 32);
 
-            bool isPolarSnowBand = kind == PlanetKind.IceWorld
-                ? (absLat >= PctQ30(38) || w <= PctQ30(28))
-                : absLat >= polarLatFloor;
-            bool isTundraBand = !isPolarSnowBand && (kind == PlanetKind.IceWorld
+            bool isPolarSnowBand = kind switch
+            {
+                PlanetKind.IceWorld => absLat >= PctQ30(38) || w <= PctQ30(28),
+                PlanetKind.Mars => (dimensions.Height >= 4 && (row == 0 || row == dimensions.Height - 1)) || absLat >= PctQ30(84),
+                _ => absLat >= polarLatFloor,
+            };
+            bool isTundraBand = !isPolarSnowBand && kind != PlanetKind.Mars && (kind == PlanetKind.IceWorld
                 ? absLat >= PctQ30(18)
                 : absLat >= tundraLatFloor);
 
@@ -93,6 +96,24 @@ public static partial class PlanetMapGenerator
                 if (r >= volcanoRidgeThreshold && (kind == PlanetKind.VolcanicToxic ? roll < 42 : roll < 24))
                 {
                     volcanoCandidates.Add((i, r + elev));
+                }
+
+                continue;
+            }
+
+            if (kind == PlanetKind.Mars)
+            {
+                if (elev >= profile.HillThresholdQ30)
+                {
+                    terrain[i] = TerrainKind.Hills;
+                }
+                else if (r >= PctQ30(56) || m < PctQ30(28))
+                {
+                    terrain[i] = TerrainKind.DesertDunes;
+                }
+                else
+                {
+                    terrain[i] = TerrainKind.Desert;
                 }
 
                 continue;
@@ -218,11 +239,13 @@ public static partial class PlanetMapGenerator
 
     private static void EnsureAtLeastOneValidSettlerSpot(
         HexMapDimensions dimensions,
+        PlanetKind kind,
         bool[] isLand,
         TerrainKind[] terrain,
         WorldSeed seed)
     {
-        if (HasValidStartingSettlerSpot(dimensions, isLand, terrain))
+        TerrainKind startTerrain = kind == PlanetKind.Mars ? TerrainKind.Desert : TerrainKind.Grassland;
+        if (HasValidStartingSettlerSpot(dimensions, isLand, terrain, startTerrain))
         {
             return;
         }
@@ -232,7 +255,7 @@ public static partial class PlanetMapGenerator
         int bestIndex = (anchorRow * dimensions.Width) + anchorCol;
 
         isLand[bestIndex] = true;
-        terrain[bestIndex] = TerrainKind.Grassland;
+        terrain[bestIndex] = startTerrain;
         HexCoord anchor = HexCoord.FromOffset(anchorCol, anchorRow);
         int converted = 0;
         foreach (HexDirection dir in HexDirectionExtensions.All)
@@ -250,7 +273,7 @@ public static partial class PlanetMapGenerator
 
             int nIdx = dimensions.ResolveAxialIndex(neighbor, out _);
             isLand[nIdx] = true;
-            terrain[nIdx] = TerrainKind.Grassland;
+            terrain[nIdx] = startTerrain;
             converted++;
             if (converted >= 2)
             {
@@ -330,6 +353,23 @@ public static partial class PlanetMapGenerator
         EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Marsh, [TerrainKind.Jungle, TerrainKind.Forest, TerrainKind.Plains], minAbsLatPct: 0, maxAbsLatPct: 75, avoidPolarRows: true);
     }
 
+    private static void EnsureMarsLandmarks(
+        HexMapDimensions dimensions,
+        PlanetKind kind,
+        bool[] isLand,
+        TerrainKind[] terrain,
+        WorldSeed climateSeed)
+    {
+        if (kind != PlanetKind.Mars || dimensions.TotalTiles < 100)
+        {
+            return;
+        }
+
+        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Volcano, [TerrainKind.Mountain, TerrainKind.Hills], minAbsLatPct: 0, maxAbsLatPct: 75, avoidPolarRows: true);
+        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Glacier, [TerrainKind.Snow], minAbsLatPct: 84, maxAbsLatPct: 100, avoidPolarRows: false);
+        EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.DesertDunes, [TerrainKind.Desert], minAbsLatPct: 0, maxAbsLatPct: 75, avoidPolarRows: true);
+    }
+
     private static void EnsureTerrainPresent(
         HexMapDimensions dimensions,
         bool[] isLand,
@@ -407,14 +447,14 @@ public static partial class PlanetMapGenerator
         }
     }
 
-    private static bool HasValidStartingSettlerSpot(HexMapDimensions dimensions, bool[] isLand, TerrainKind[] terrain)
+    private static bool HasValidStartingSettlerSpot(HexMapDimensions dimensions, bool[] isLand, TerrainKind[] terrain, TerrainKind startTerrain)
     {
         for (int row = 0; row < dimensions.Height; row++)
         {
             for (int col = 0; col < dimensions.Width; col++)
             {
                 int index = (row * dimensions.Width) + col;
-                if (!isLand[index] || terrain[index] != TerrainKind.Grassland)
+                if (!isLand[index] || terrain[index] != startTerrain)
                 {
                     continue;
                 }
@@ -451,9 +491,11 @@ public static partial class PlanetMapGenerator
 
     private static HexCoord PickStartingSettlerCoord(
         HexMapDimensions dimensions,
+        PlanetKind kind,
         TerrainKind[] terrain,
         WorldSeed seed)
     {
+        TerrainKind startTerrain = kind == PlanetKind.Mars ? TerrainKind.Desert : TerrainKind.Grassland;
         HexCoord bestCoord = default;
         int bestScore = int.MinValue;
         ulong bestTieBreaker = ulong.MaxValue;
@@ -464,7 +506,7 @@ public static partial class PlanetMapGenerator
             for (int col = 0; col < dimensions.Width; col++)
             {
                 int index = (row * dimensions.Width) + col;
-                if (terrain[index] != TerrainKind.Grassland)
+                if (terrain[index] != startTerrain)
                 {
                     continue;
                 }

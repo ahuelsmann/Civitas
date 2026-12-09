@@ -1,4 +1,5 @@
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Godot;
 
 namespace Civitas.Client;
@@ -36,15 +37,17 @@ internal static partial class HexMeshBuilder
         SurfaceTool surface,
         Vector3 tileTopCenter,
         int seed,
-        TerrainVariant variant = default)
+        TerrainVariant variant = default,
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
     {
         ArgumentNullException.ThrowIfNull(surface);
 
-        Color hillPrimary = Color.FromHtml("#7A8A45");
-        Color hillSecondary = Color.FromHtml("#687739");
-        Color hillSunlit = Color.FromHtml("#96B33E");
-        Color torStone = Color.FromHtml("#7C7A72");
-        Color torDark = Color.FromHtml("#575650");
+        bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
+        Color hillPrimary = isMartian ? Color.FromHtml("#A64E32") : Color.FromHtml("#7A8A45");
+        Color hillSecondary = isMartian ? Color.FromHtml("#823A24") : Color.FromHtml("#687739");
+        Color hillSunlit = isMartian ? Color.FromHtml("#C96A42") : Color.FromHtml("#96B33E");
+        Color torStone = isMartian ? Color.FromHtml("#7D4234") : Color.FromHtml("#7C7A72");
+        Color torDark = isMartian ? Color.FromHtml("#592C22") : Color.FromHtml("#575650");
         int effectiveSeed = seed ^ (variant.Index * 7919);
         float flip = (effectiveSeed & 1) == 0 ? 1.0f : -1.0f;
 
@@ -83,16 +86,18 @@ internal static partial class HexMeshBuilder
         SurfaceTool surface,
         Vector3 tileTopCenter,
         int seed,
-        TerrainVariant variant = default)
+        TerrainVariant variant = default,
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
     {
         ArgumentNullException.ThrowIfNull(surface);
 
-        Color rockDark = Color.FromHtml("#464E58");
-        Color rockLight = Color.FromHtml("#5B6572");
-        Color basaltDark = Color.FromHtml("#2E343C");
-        Color basaltSlate = Color.FromHtml("#404854");
-        Color snowColor = Color.FromHtml("#E6EEF7");
-        Color snowWarm = Color.FromHtml("#DCE4EE");
+        bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
+        Color rockDark = isMartian ? Color.FromHtml("#5C2C24") : Color.FromHtml("#464E58");
+        Color rockLight = isMartian ? Color.FromHtml("#824234") : Color.FromHtml("#5B6572");
+        Color basaltDark = isMartian ? Color.FromHtml("#45211B") : Color.FromHtml("#2E343C");
+        Color basaltSlate = isMartian ? Color.FromHtml("#6B3429") : Color.FromHtml("#404854");
+        Color snowColor = isMartian ? Color.FromHtml("#BD6648") : Color.FromHtml("#E6EEF7");
+        Color snowWarm = isMartian ? Color.FromHtml("#A45238") : Color.FromHtml("#DCE4EE");
         int effectiveSeed = seed ^ (variant.Index * 7919);
         float flip = (effectiveSeed & 1) == 0 ? 1.0f : -1.0f;
 

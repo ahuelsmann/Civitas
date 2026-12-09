@@ -1,5 +1,6 @@
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -7,15 +8,41 @@ namespace Civitas.Client;
 
 internal static partial class HexMeshBuilder
 {
-    public static Node3D CreateDetailedSunNode(Vector3 position, float radius, int seed)
+    public static Node3D CreateDetailedSunNode(
+        Vector3 position,
+        float radius,
+        int seed,
+        StarColor starColor = StarColor.Yellow,
+        string nodeName = "Sun")
     {
-        var root = new Node3D { Name = "Sun", Position = position };
+        var root = new Node3D { Name = nodeName, Position = position };
 
         using var coreSurface = new SurfaceTool();
         coreSurface.Begin(Mesh.PrimitiveType.Triangles);
-        Color sunBright = Color.FromHtml("#FEF08A");
-        Color sunMid = Color.FromHtml("#FACC15");
-        Color sunWarm = Color.FromHtml("#F59E0B");
+        (Color sunBright, Color sunMid, Color sunWarm, Color coronaInnerColor, Color coronaOuterColor, Color omniColor) = starColor switch
+        {
+            StarColor.Blue => (
+                Color.FromHtml("#E0F2FE"),
+                Color.FromHtml("#38BDF8"),
+                Color.FromHtml("#0284C7"),
+                Color.FromHtml("#7DD3FC"),
+                Color.FromHtml("#3B82F6"),
+                Color.FromHtml("#BAE6FD")),
+            StarColor.Red => (
+                Color.FromHtml("#FED7AA"),
+                Color.FromHtml("#F97316"),
+                Color.FromHtml("#DC2626"),
+                Color.FromHtml("#FB923C"),
+                Color.FromHtml("#EF4444"),
+                Color.FromHtml("#FDBA74")),
+            _ => (
+                Color.FromHtml("#FEF08A"),
+                Color.FromHtml("#FACC15"),
+                Color.FromHtml("#F59E0B"),
+                Color.FromHtml("#FDE047"),
+                Color.FromHtml("#FB923C"),
+                Color.FromHtml("#FFE7A8")),
+        };
 
         int idx = 0;
         foreach ((Vector3 a, Vector3 b, Vector3 c) in BuildIcosphereTriangles(2))
@@ -44,8 +71,8 @@ internal static partial class HexMeshBuilder
         // Multi-shell translucent solar corona for radiant glow matching 1a
         ReadOnlySpan<(string NodeName, float Scale, Color Tint, float Alpha)> coronas =
         [
-            ("SunCoronaInner", 1.20f, Color.FromHtml("#FDE047"), 0.28f),
-            ("SunCoronaOuter", 1.42f, Color.FromHtml("#FB923C"), 0.12f),
+            ("SunCoronaInner", 1.20f, coronaInnerColor, 0.28f),
+            ("SunCoronaOuter", 1.42f, coronaOuterColor, 0.12f),
         ];
         foreach ((string coronaName, float cScale, Color cTint, float cAlpha) in coronas)
         {
@@ -70,7 +97,7 @@ internal static partial class HexMeshBuilder
         var omni = new OmniLight3D
         {
             Name = "SolarOmniLight",
-            LightColor = Color.FromHtml("#FFE7A8"),
+            LightColor = omniColor,
             LightEnergy = 2.35f,
             OmniRange = 20.0f,
             OmniAttenuation = 0.85f,
