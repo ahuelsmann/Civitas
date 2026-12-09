@@ -1,4 +1,4 @@
-using System.Globalization;
+using Civitas.Application.Localization;
 using Civitas.Application.Services;
 using Civitas.Core.Generation;
 using Civitas.Core.Space;
@@ -10,12 +10,166 @@ namespace Civitas.Client;
 public partial class Main
 {
     private const string QuickSaveUserPath = "user://saves/quicksave.json";
+    private const string LanguagePreferenceUserPath = "user://language.txt";
+
+    private readonly SemaphoreSlim _languagePreferenceWriteLock = new(1, 1);
+    private readonly object _languageSaveStateLock = new();
+    private Task _pendingLanguageSaveTask = Task.CompletedTask;
+    private bool _isQuittingLanguageSaves;
+    private bool _isLanguageSubscribed;
 
     private static string ResolveQuickSavePath() =>
         ProjectSettings.GlobalizePath(QuickSaveUserPath);
 
+    private static string ResolveLanguagePreferencePath() =>
+        ProjectSettings.GlobalizePath(LanguagePreferenceUserPath);
+
     private static bool HasQuickSaveFile() =>
         File.Exists(ResolveQuickSavePath());
+
+    private void SubscribeToLanguageChanges()
+    {
+        if (_isLanguageSubscribed)
+        {
+            return;
+        }
+
+        _compositionRoot.LocalizationService.LanguageChanged += OnLanguageChanged;
+        _isLanguageSubscribed = true;
+    }
+
+    private void UnsubscribeFromLanguageChanges()
+    {
+        if (!_isLanguageSubscribed)
+        {
+            return;
+        }
+
+        _compositionRoot.LocalizationService.LanguageChanged -= OnLanguageChanged;
+        _isLanguageSubscribed = false;
+    }
+
+    private void LoadSavedLanguagePreference()
+    {
+        try
+        {
+            string path = ResolveLanguagePreferencePath();
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            string raw = File.ReadAllText(path);
+            if (CivitasLanguageExtensions.TryParseCultureCode(raw, out CivitasLanguage saved))
+            {
+                _compositionRoot.LocalizationService.SetLanguage(saved);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Unable to read language preference: {ex.Message}");
+        }
+    }
+
+    private void ToggleLanguageFromPauseMenu()
+    {
+        if (_pauseMenu.IsBusy)
+        {
+            return;
+        }
+
+        ILocalizationService localization = _compositionRoot.LocalizationService;
+        localization.SetLanguage(localization.CurrentLanguage.ToggleNext());
+    }
+
+    private void OnLanguageChanged(object? sender, CivitasLanguage language)
+    {
+        lock (_languageSaveStateLock)
+        {
+            if (!_isQuittingLanguageSaves)
+            {
+                _pendingLanguageSaveTask = SaveLatestLanguagePreferenceAsync();
+            }
+        }
+
+        if (!IsInsideTree())
+        {
+            return;
+        }
+
+        void RefreshOnMainThread()
+        {
+            if (IsInsideTree() && !IsQueuedForDeletion() &&
+                _hud is not null && _cameraRig is not null && _sceneBuilder is not null)
+            {
+                RefreshOpenLedger(_cameraRig.ActiveScale);
+            }
+        }
+
+        if (OS.GetThreadCallerId() == OS.GetMainThreadId())
+        {
+            RefreshOnMainThread();
+            return;
+        }
+
+        Callable.From(RefreshOnMainThread).CallDeferred();
+    }
+
+    private async Task SaveLatestLanguagePreferenceAsync()
+    {
+        try
+        {
+            await _languagePreferenceWriteLock.WaitAsync().ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
+        string? tempPath = null;
+        try
+        {
+            CivitasLanguage latest = _compositionRoot.LocalizationService.CurrentLanguage;
+            string path = ResolveLanguagePreferencePath();
+            string? directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
+            await File.WriteAllTextAsync(tempPath, latest.ToCultureCode()).ConfigureAwait(false);
+            File.Move(tempPath, path, overwrite: true);
+            tempPath = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Unable to persist language preference: {ex.Message}");
+        }
+        finally
+        {
+            if (tempPath is not null)
+            {
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch (IOException)
+                {
+                    // Best-effort temp file cleanup.
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Best-effort temp file cleanup.
+                }
+            }
+
+            _languagePreferenceWriteLock.Release();
+        }
+    }
 
     private static string? ResolveSampleUniversePath()
     {
@@ -107,7 +261,7 @@ public partial class Main
     {
         if (!_pauseMenu.IsBusy && HasQuickSaveFile())
         {
-            _ = LoadCampaignFileAsync(ResolveQuickSavePath(), "quicksave");
+            _ = LoadCampaignFileAsync(ResolveQuickSavePath(), "pause.source_quicksave");
         }
     }
 
@@ -115,7 +269,7 @@ public partial class Main
     {
         if (!_pauseMenu.IsBusy && ResolveSampleUniversePath() is { } samplePath)
         {
-            _ = LoadCampaignFileAsync(samplePath, "sample universe.json");
+            _ = LoadCampaignFileAsync(samplePath, "pause.source_sample");
         }
     }
 
@@ -130,7 +284,39 @@ public partial class Main
     private void QuitFromPauseMenu()
     {
         CancelPendingBackgroundTasks();
-        GetTree().Quit();
+        Task pendingSave;
+        lock (_languageSaveStateLock)
+        {
+            _isQuittingLanguageSaves = true;
+            pendingSave = _pendingLanguageSaveTask;
+        }
+
+        UnsubscribeFromLanguageChanges();
+        if (pendingSave.IsCompleted)
+        {
+            GetTree().Quit();
+            return;
+        }
+
+        _pauseMenu.SetBusy(true);
+        _ = QuitAfterPendingLanguageSaveAsync(pendingSave);
+    }
+
+    private async Task QuitAfterPendingLanguageSaveAsync(Task pendingSave)
+    {
+        try
+        {
+            await pendingSave.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            // Best-effort flush before exiting.
+        }
+
+        if (IsInsideTree() && !IsQueuedForDeletion())
+        {
+            GetTree().Quit();
+        }
     }
 
     private void CancelPendingBackgroundTasks()
@@ -154,7 +340,8 @@ public partial class Main
             await previous.CancelAsync().ConfigureAwait(true);
         }
 
-        _pauseMenu.SetBusy(true, "Saving campaign...");
+        ILocalizationService localization = _compositionRoot.LocalizationService;
+        _pauseMenu.SetBusyLocalized(true, "pause.status_saving");
         try
         {
             _sceneBuilder.Campaign.SetActiveScale(_cameraRig.ActiveScale);
@@ -177,13 +364,14 @@ public partial class Main
                 _cameraRig.ActiveScale,
                 hasQuickSave: true,
                 hasSampleUniverse: ResolveSampleUniversePath() is not null);
-            string timestamp = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-            _pauseMenu.SetStatus(
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Saved Turn {snapshot.TurnNumber} (Seed {snapshot.SeedValue}) — {timestamp}"),
+            string timestamp = DateTime.Now.ToString("HH:mm:ss", localization.CurrentLanguage.GetCultureInfo());
+            _pauseMenu.SetLocalizedStatus(
+                "pause.status_saved",
                 isError: false,
-                isSuccess: true);
+                isSuccess: true,
+                snapshot.TurnNumber,
+                snapshot.SeedValue,
+                timestamp);
         }
         catch (OperationCanceledException)
         {
@@ -193,9 +381,11 @@ public partial class Main
         {
             if (IsInsideTree())
             {
-                _pauseMenu.SetStatus(
-                    string.Create(CultureInfo.InvariantCulture, $"Save failed: {ex.Message}"),
-                    isError: true);
+                _pauseMenu.SetLocalizedStatus(
+                    "pause.status_save_failed",
+                    isError: true,
+                    isSuccess: false,
+                    ex.Message);
             }
         }
         finally
@@ -213,7 +403,7 @@ public partial class Main
         }
     }
 
-    private async Task LoadCampaignFileAsync(string filePath, string sourceLabel)
+    private async Task LoadCampaignFileAsync(string filePath, string sourceKey)
     {
         CancellationTokenSource? pendingRegen = _regenerationCts;
         _regenerationCts = null;
@@ -230,7 +420,8 @@ public partial class Main
             await previous.CancelAsync().ConfigureAwait(true);
         }
 
-        _pauseMenu.SetBusy(true, string.Create(CultureInfo.InvariantCulture, $"Loading {sourceLabel}..."));
+        ILocalizationService localization = _compositionRoot.LocalizationService;
+        _pauseMenu.SetBusyLocalizedWithResourceArg(true, "pause.status_loading", sourceKey);
         try
         {
             if (!File.Exists(filePath))
@@ -242,9 +433,11 @@ public partial class Main
                     _cameraRig.ActiveScale,
                     HasQuickSaveFile(),
                     ResolveSampleUniversePath() is not null);
-                _pauseMenu.SetStatus(
-                    string.Create(CultureInfo.InvariantCulture, $"Save file '{sourceLabel}' not found."),
-                    isError: true);
+                _pauseMenu.SetLocalizedStatusWithResourceArg(
+                    "pause.status_not_found",
+                    sourceKey,
+                    isError: true,
+                    isSuccess: false);
                 return;
             }
 
@@ -265,13 +458,14 @@ public partial class Main
 
             ApplyRestoredCampaign(restored);
 
-            string timestamp = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-            _pauseMenu.SetStatus(
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Loaded Turn {restored.TurnNumber} (Seed {restored.WorldSeed}) — {timestamp}"),
+            string timestamp = DateTime.Now.ToString("HH:mm:ss", localization.CurrentLanguage.GetCultureInfo());
+            _pauseMenu.SetLocalizedStatus(
+                "pause.status_loaded",
                 isError: false,
-                isSuccess: true);
+                isSuccess: true,
+                restored.TurnNumber,
+                restored.WorldSeed,
+                timestamp);
             _pauseMenu.Close();
             _cameraRig.SetNavigationLocked(false);
         }
@@ -283,9 +477,11 @@ public partial class Main
         {
             if (IsInsideTree())
             {
-                _pauseMenu.SetStatus(
-                    string.Create(CultureInfo.InvariantCulture, $"Load failed: {ex.Message}"),
-                    isError: true);
+                _pauseMenu.SetLocalizedStatus(
+                    "pause.status_load_failed",
+                    isError: true,
+                    isSuccess: false,
+                    ex.Message);
             }
         }
         finally
@@ -305,7 +501,7 @@ public partial class Main
 
     private async Task NewGameFromPauseMenuAsync()
     {
-        _pauseMenu.SetBusy(true, "Generating fresh world...");
+        _pauseMenu.SetBusyLocalized(true, "pause.status_generating");
         try
         {
             bool generated = await RegenerateNewSeedAsync().ConfigureAwait(true);
@@ -316,13 +512,13 @@ public partial class Main
 
             if (generated)
             {
-                _pauseMenu.SetStatus("Started new campaign.", isError: false, isSuccess: true);
+                _pauseMenu.SetLocalizedStatus("pause.status_new_game_ok", isError: false, isSuccess: true);
                 _pauseMenu.Close();
                 _cameraRig.SetNavigationLocked(false);
             }
             else
             {
-                _pauseMenu.SetStatus("New game generation failed or was cancelled.", isError: true);
+                _pauseMenu.SetLocalizedStatus("pause.status_new_game_failed", isError: true);
             }
         }
         finally

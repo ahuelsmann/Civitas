@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Localization;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
@@ -16,6 +17,25 @@ namespace Civitas.Application.Presentation;
 [CLSCompliant(false)]
 public sealed partial class SelectionInspectorPresenter : ISelectionInspectorPresenter
 {
+    private readonly ILocalizationService _localization;
+
+    /// <summary>
+    /// Initializes a new presenter defaulting to English (<c>en-US</c>).
+    /// </summary>
+    public SelectionInspectorPresenter()
+        : this(new EmbeddedJsonLocalizationService(CivitasLanguage.English))
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new presenter using the supplied <paramref name="localizationService"/>.
+    /// </summary>
+    public SelectionInspectorPresenter(ILocalizationService localizationService)
+    {
+        ArgumentNullException.ThrowIfNull(localizationService);
+        _localization = localizationService;
+    }
+
     /// <summary>
     /// Builds a <see cref="SelectionInspectorSnapshot"/> for the specified <paramref name="scale"/>
     /// and coordinate without touching any rendering engine types.
@@ -74,16 +94,18 @@ public sealed partial class SelectionInspectorPresenter : ISelectionInspectorPre
         };
     }
 
-    private static string BuildSettlementSummary(
+    private string BuildSettlementSummary(
         PlanetTurnSession session,
         MapScale scale,
         CityMap? activeCityMap)
     {
         if (scale == MapScale.City && activeCityMap is not null)
         {
-            return string.Create(
-                CultureInfo.InvariantCulture,
-                $"Pop {activeCityMap.Population:N0} · {(activeCityMap.HasSpaceport ? "Spaceport" : "Urban")}");
+            string popText = activeCityMap.Population.ToString("N0", _localization.CurrentLanguage.GetCultureInfo());
+            string kindTag = activeCityMap.HasSpaceport
+                ? _localization.Get("inspector.summary.spaceport")
+                : _localization.Get("inspector.summary.urban");
+            return _localization.Format("inspector.summary.city", popText, kindTag);
         }
 
         int camps = session.CountSettlements(SettlementStage.PioneerCamp);
@@ -91,8 +113,8 @@ public sealed partial class SelectionInspectorPresenter : ISelectionInspectorPre
         int specializedCount = session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId).Count;
 
         return specializedCount > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"Camps {camps} · Cities {cities} · Sites {specializedCount}")
-            : string.Create(CultureInfo.InvariantCulture, $"Camps {camps} · Cities {cities}");
+            ? _localization.Format("inspector.summary.planet_sites", camps, cities, specializedCount)
+            : _localization.Format("inspector.summary.planet", camps, cities);
     }
 
     private static bool TryResolveCanonicalCoord(
@@ -155,18 +177,21 @@ public sealed partial class SelectionInspectorPresenter : ISelectionInspectorPre
             : core;
     }
 
-    private static string FormatDepositSummary(TileResourceDeposit deposit)
+    private string FormatDepositSummary(TileResourceDeposit deposit)
     {
         string secondary = deposit.SecondaryKind is { } secKind && deposit.SecondaryYieldPerTurn > 0
-            ? string.Create(CultureInfo.InvariantCulture, $" +{deposit.SecondaryYieldPerTurn} {secKind.GetDisplayName()}")
+            ? string.Create(CultureInfo.InvariantCulture, $" +{deposit.SecondaryYieldPerTurn} {_localization.GetResourceName(secKind)}")
             : string.Empty;
         string spaceportTag = deposit.RequiresSpaceport || deposit.Kind.IsSpace()
-            ? " · Spaceport"
+            ? _localization.Get("inspector.deposit.spaceport")
             : string.Empty;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{deposit.Flavor.GetDisplayName()} (+{deposit.YieldPerTurn} {deposit.Kind.GetDisplayName()}{secondary}{spaceportTag})");
+            $"{_localization.GetDepositFlavorName(deposit.Flavor)} (+{deposit.YieldPerTurn} {_localization.GetResourceName(deposit.Kind)}{secondary}{spaceportTag})");
     }
+
+    private string PropLabel(string keySuffix) =>
+        _localization.Get($"inspector.prop.{keySuffix}");
 
     private static string ResolveActivePlanetName(MultiScaleCampaignSession campaign) =>
         string.IsNullOrWhiteSpace(campaign.ActivePlanetDescriptor.Name)

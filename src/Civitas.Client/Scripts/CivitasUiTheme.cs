@@ -336,6 +336,7 @@ internal static class CivitasUiTheme
 
         var turnLabel = new Label
         {
+            Name = "EndTurnTextLabel",
             Text = "TURN",
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
@@ -358,6 +359,19 @@ internal static class CivitasUiTheme
         button.AddChild(backdrop);
         button.AddChild(contentCenter);
         return button;
+    }
+
+    public static void UpdateChamferedEndTurnButton(Button button, string text, string tooltip)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(tooltip);
+
+        button.TooltipText = tooltip;
+        if (button.FindChild("EndTurnTextLabel", recursive: true, owned: false) is Label turnLabel)
+        {
+            turnLabel.Text = text;
+        }
     }
 
     private static void DrawChamferedTurnFrame(Control canvas, Button owner)

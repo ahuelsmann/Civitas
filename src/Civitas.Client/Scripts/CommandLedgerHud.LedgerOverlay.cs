@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Core.Progression;
 using Civitas.Core.World;
@@ -109,11 +110,11 @@ public partial class CommandLedgerHud
             };
 
         string sortText = preserveCatalogOrder
-            ? "Grouped (Tree · Era)"
-            : string.Create(CultureInfo.InvariantCulture, $"{_ledgerTree.GetColumnTitle(_sortColumn)} ({(_sortAscending ? "ASC" : "DESC")})");
-        _ledgerSubtitleLabel.Text = string.Create(
-            CultureInfo.InvariantCulture,
-            $"Scale: {_currentScale}  |  Rows: {_currentEntries.Count}  |  Sort: {sortText}");
+            ? Loc.Get("hud.ledger.sort_grouped")
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"{_ledgerTree.GetColumnTitle(_sortColumn)} ({Loc.Get(_sortAscending ? "hud.ledger.sort_asc" : "hud.ledger.sort_desc")})");
+        _ledgerSubtitleLabel.Text = Loc.Format("hud.ledger.subtitle", Loc.GetScaleName(_currentScale), _currentEntries.Count, sortText);
 
         _ledgerTree.Clear();
         _treeRowNodeIds.Clear();
@@ -276,7 +277,7 @@ public partial class CommandLedgerHud
 
         _ledgerTitleLabel = new Label
         {
-            Text = LedgerTabDefinitions[0].FullTitle,
+            Text = Loc.Get($"hud.tabs.{LedgerTabDefinitions[0].LocalizationSlug}_full"),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             ClipText = true,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
@@ -285,8 +286,8 @@ public partial class CommandLedgerHud
         _ledgerTitleLabel.AddThemeFontSizeOverride("font_size", 19);
         _ledgerTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
 
-        Button closeButton = HudKeycapFactory.CreateKeycapButton(
-            "Close",
+        _ledgerCloseButton = HudKeycapFactory.CreateKeycapButton(
+            Loc.Get("hud.ledger.close"),
             "Esc",
             KeycapAccent.Cyan,
             isActive: false,
@@ -295,20 +296,20 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 14,
             name: "LedgerCloseButton",
-            tooltipText: "Close Command Ledger [Esc]");
-        CivitasUiTheme.ApplyPillButtonTheme(closeButton, isActive: false, brassAccent: true, padH: 12, padV: 5, fontSize: 14);
-        closeButton.Pressed += () => _callbacks?.CloseLedger();
+            tooltipText: Loc.Get("hud.ledger.close_tooltip"));
+        CivitasUiTheme.ApplyPillButtonTheme(_ledgerCloseButton, isActive: false, brassAccent: true, padH: 12, padV: 5, fontSize: 14);
+        _ledgerCloseButton.Pressed += () => _callbacks?.CloseLedger();
 
         headerRow.AddChild(_ledgerTitleLabel);
-        headerRow.AddChild(closeButton);
+        headerRow.AddChild(_ledgerCloseButton);
 
         var overlayTabsRow = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         overlayTabsRow.AddThemeConstantOverride("h_separation", 6);
         overlayTabsRow.AddThemeConstantOverride("v_separation", 6);
-        foreach (var (tab, keyText, shortName, fullTitle) in LedgerTabDefinitions)
+        foreach (var (tab, keyText, slug) in LedgerTabDefinitions)
         {
             Button overlayTabButton = HudKeycapFactory.CreateKeycapButton(
-                shortName,
+                Loc.Get($"hud.tabs.{slug}_short"),
                 keyText,
                 KeycapAccent.Amber,
                 isActive: false,
@@ -318,7 +319,7 @@ public partial class CommandLedgerHud
                 fontSize: 14,
                 keycapFontSize: 11,
                 name: string.Create(CultureInfo.InvariantCulture, $"OverlayTab_{tab}"),
-                tooltipText: fullTitle);
+                tooltipText: Loc.Get($"hud.tabs.{slug}_full"));
             LedgerTabKind capturedTab = tab;
             overlayTabButton.Pressed += () => _callbacks?.OpenOrSwitchLedger(capturedTab);
             _overlayTabButtons[tab] = overlayTabButton;
@@ -331,7 +332,7 @@ public partial class CommandLedgerHud
 
         _ledgerSubtitleLabel = new Label
         {
-            Text = "Scale: Planet",
+            Text = Loc.GetScaleName(MapScale.Planet),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
@@ -340,10 +341,14 @@ public partial class CommandLedgerHud
 
         var ledgerKeyLegend = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         ledgerKeyLegend.AddThemeConstantOverride("separation", 10);
-        ledgerKeyLegend.AddChild(HudKeycapFactory.CreateKeycapHint("1-4", "Sort", KeycapAccent.Cyan));
-        ledgerKeyLegend.AddChild(HudKeycapFactory.CreateKeycapHint("Space", "Flip", KeycapAccent.Amber));
-        ledgerKeyLegend.AddChild(HudKeycapFactory.CreateKeycapHint("F1-F7", "Switch Tab", KeycapAccent.Amber));
-        ledgerKeyLegend.AddChild(HudKeycapFactory.CreateKeycapHint("Esc", "Close", KeycapAccent.Cyan));
+        _ledgerHintSort = HudKeycapFactory.CreateKeycapHint("1-4", Loc.Get("hud.ledger.hint_sort"), KeycapAccent.Cyan);
+        _ledgerHintFlip = HudKeycapFactory.CreateKeycapHint("Space", Loc.Get("hud.ledger.hint_flip"), KeycapAccent.Amber);
+        _ledgerHintSwitch = HudKeycapFactory.CreateKeycapHint("F1-F7", Loc.Get("hud.ledger.hint_switch"), KeycapAccent.Amber);
+        _ledgerHintClose = HudKeycapFactory.CreateKeycapHint("Esc", Loc.Get("hud.ledger.hint_close"), KeycapAccent.Cyan);
+        ledgerKeyLegend.AddChild(_ledgerHintSort);
+        ledgerKeyLegend.AddChild(_ledgerHintFlip);
+        ledgerKeyLegend.AddChild(_ledgerHintSwitch);
+        ledgerKeyLegend.AddChild(_ledgerHintClose);
 
         subtitleRow.AddChild(_ledgerSubtitleLabel);
         subtitleRow.AddChild(ledgerKeyLegend);
@@ -359,10 +364,10 @@ public partial class CommandLedgerHud
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        _ledgerTree.SetColumnTitle(0, "Category");
-        _ledgerTree.SetColumnTitle(1, "Entity / Structure");
-        _ledgerTree.SetColumnTitle(2, "Location / Scope");
-        _ledgerTree.SetColumnTitle(3, "Status / Details");
+        _ledgerTree.SetColumnTitle(0, Loc.Get("hud.ledger.col_category"));
+        _ledgerTree.SetColumnTitle(1, Loc.Get("hud.ledger.col_entity"));
+        _ledgerTree.SetColumnTitle(2, Loc.Get("hud.ledger.col_location"));
+        _ledgerTree.SetColumnTitle(3, Loc.Get("hud.ledger.col_status"));
         _ledgerTree.SetColumnExpandRatio(0, 1);
         _ledgerTree.SetColumnExpandRatio(1, 2);
         _ledgerTree.SetColumnExpandRatio(2, 1);
@@ -396,16 +401,16 @@ public partial class CommandLedgerHud
         }
     }
 
-    private static string GetTabFullTitle(LedgerTabKind tab)
+    private string GetTabFullTitle(LedgerTabKind tab)
     {
-        foreach (var (candidate, _, _, fullTitle) in LedgerTabDefinitions)
+        foreach (var (candidate, _, slug) in LedgerTabDefinitions)
         {
             if (candidate == tab)
             {
-                return fullTitle;
+                return Loc.Get($"hud.tabs.{slug}_full");
             }
         }
 
-        return LedgerTabDefinitions[0].FullTitle;
+        return Loc.Get($"hud.tabs.{LedgerTabDefinitions[0].LocalizationSlug}_full");
     }
 }

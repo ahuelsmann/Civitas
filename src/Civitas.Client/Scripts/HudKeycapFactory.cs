@@ -217,6 +217,7 @@ internal static class HudKeycapFactory
         PanelContainer badge = CreateKeycapBadge(keycapText, accent, isActive: false, fontSize: keycapFontSize);
         var descLabel = new Label
         {
+            Name = "HintText",
             Text = description,
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -227,6 +228,17 @@ internal static class HudKeycapFactory
         row.AddChild(badge);
         row.AddChild(descLabel);
         return row;
+    }
+
+    public static void SetKeycapHintText(HBoxContainer hintRow, string description)
+    {
+        ArgumentNullException.ThrowIfNull(hintRow);
+        ArgumentNullException.ThrowIfNull(description);
+
+        if (hintRow.GetNodeOrNull<Label>("HintText") is { } label)
+        {
+            label.Text = description;
+        }
     }
 
     public static void SetButtonLabel(Button button, string label)

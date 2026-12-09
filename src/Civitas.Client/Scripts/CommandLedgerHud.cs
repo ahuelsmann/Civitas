@@ -1,3 +1,4 @@
+using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Core.City;
 using Civitas.Core.Generation;
@@ -38,15 +39,15 @@ internal readonly record struct HudCallbacks(
 /// </summary>
 public partial class CommandLedgerHud : CanvasLayer
 {
-    private static readonly (LedgerTabKind Tab, string KeyText, string ShortName, string FullTitle)[] LedgerTabDefinitions =
+    private static readonly (LedgerTabKind Tab, string KeyText, string LocalizationSlug)[] LedgerTabDefinitions =
     [
-        (LedgerTabKind.Overview, "F1", "Units", "F1 — UNITS & OVERVIEW LEDGER (UNITS, WORLD, SETTLEMENTS & BORDERS)"),
-        (LedgerTabKind.Economy, "F2", "Economy", "F2 — ECONOMY LEDGER (PLANETARY & SPACE RESOURCES, YIELDS & DEPOSITS)"),
-        (LedgerTabKind.Sites, "F3", "Sites", "F3 — SITES LEDGER (UNITS, SETTLEMENTS & CELESTIAL NODES)"),
-        (LedgerTabKind.Borders, "F4", "Borders", "F4 — BORDERS LEDGER (TILE-OWNED FRONTIERS & CROSSINGS)"),
-        (LedgerTabKind.Diplomacy, "F5", "Diplomacy", "F5 — DIPLOMACY LEDGER (POLITIES, REGIMES & PACTS)"),
-        (LedgerTabKind.Trees, "F6", "Trees", "F6 — TREES LEDGER (TECHNOLOGY, CULTURE & LAWS PROGRESSION)"),
-        (LedgerTabKind.Rankings, "F7", "Rankings", "F7 — DISCIPLINE LEDGER (TERRITORIAL, CIVIC & EXPLORATION)"),
+        (LedgerTabKind.Overview, "F1", "overview"),
+        (LedgerTabKind.Economy, "F2", "economy"),
+        (LedgerTabKind.Sites, "F3", "sites"),
+        (LedgerTabKind.Borders, "F4", "borders"),
+        (LedgerTabKind.Diplomacy, "F5", "diplomacy"),
+        (LedgerTabKind.Trees, "F6", "trees"),
+        (LedgerTabKind.Rankings, "F7", "rankings"),
     ];
 
     private const float CompactHudWidthThreshold = 1180.0f;
@@ -62,6 +63,10 @@ public partial class CommandLedgerHud : CanvasLayer
 
     private HudCallbacks? _callbacks;
     private ISelectionInspectorPresenter? _inspectorPresenter;
+    private ILocalizationService? _localization;
+    private ILocalizationService? _subscribedLocalization;
+
+    private ILocalizationService Loc => _localization ??= new EmbeddedJsonLocalizationService(CivitasLanguage.English);
 
     private Control _hudRoot = null!;
     private HFlowContainer _topBarFlow = null!;
@@ -98,9 +103,11 @@ public partial class CommandLedgerHud : CanvasLayer
 
     private PanelContainer _cityToolbarPanel = null!;
     private readonly Dictionary<CityBuildTool, Button> _cityToolButtons = [];
+    private Button _cityBackToPlanetButton = null!;
 
     private PanelContainer _planetSiteToolbarPanel = null!;
     private readonly Dictionary<SpecializedSiteKind, Button> _planetSiteButtons = [];
+    private Button _planetSiteCloseButton = null!;
     private bool _isSitePaletteOpen;
 
     private PanelContainer _contextCardPanel = null!;
@@ -145,6 +152,11 @@ public partial class CommandLedgerHud : CanvasLayer
     private PanelContainer _ledgerPanel = null!;
     private Label _ledgerTitleLabel = null!;
     private Label _ledgerSubtitleLabel = null!;
+    private Button _ledgerCloseButton = null!;
+    private HBoxContainer _ledgerHintSort = null!;
+    private HBoxContainer _ledgerHintFlip = null!;
+    private HBoxContainer _ledgerHintSwitch = null!;
+    private HBoxContainer _ledgerHintClose = null!;
     private Tree _ledgerTree = null!;
     private PanelContainer _progressionPreviewPanel = null!;
     private Label _progressionPreviewTitleLabel = null!;
@@ -256,6 +268,23 @@ public partial class CommandLedgerHud : CanvasLayer
         _hasRenderedSnapshot = false;
     }
 
+    internal void SetLocalizationService(ILocalizationService localization)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (ReferenceEquals(_localization, localization) && _subscribedLocalization is not null)
+        {
+            return;
+        }
+
+        UnsubscribeFromLocalization();
+        _localization = localization;
+        if (IsInsideTree())
+        {
+            SubscribeToLocalization();
+            ApplyLocalization();
+        }
+    }
+
     internal void SetSelectionInspectorPresenter(ISelectionInspectorPresenter presenter)
     {
         ArgumentNullException.ThrowIfNull(presenter);
@@ -266,6 +295,39 @@ public partial class CommandLedgerHud : CanvasLayer
     internal void Initialize(HudCallbacks callbacks)
     {
         _callbacks = callbacks;
+    }
+
+    public override void _EnterTree()
+    {
+        SubscribeToLocalization();
+        ApplyLocalization();
+    }
+
+    public override void _ExitTree()
+    {
+        UnsubscribeFromLocalization();
+    }
+
+    private void SubscribeToLocalization()
+    {
+        ILocalizationService target = Loc;
+        if (ReferenceEquals(_subscribedLocalization, target))
+        {
+            return;
+        }
+
+        UnsubscribeFromLocalization();
+        _subscribedLocalization = target;
+        _subscribedLocalization.LanguageChanged += OnLanguageChanged;
+    }
+
+    private void UnsubscribeFromLocalization()
+    {
+        if (_subscribedLocalization is not null)
+        {
+            _subscribedLocalization.LanguageChanged -= OnLanguageChanged;
+            _subscribedLocalization = null;
+        }
     }
 
     public override void _Ready()
@@ -424,7 +486,7 @@ public partial class CommandLedgerHud : CanvasLayer
             _ => selectedCoord,
         };
         string? statusNotice = scale == MapScale.City ? cityStatusMessage : unitStatusMessage;
-        ISelectionInspectorPresenter presenter = _inspectorPresenter ??= new SelectionInspectorPresenter();
+        ISelectionInspectorPresenter presenter = _inspectorPresenter ??= new SelectionInspectorPresenter(Loc);
         SelectionInspectorSnapshot inspectorSnapshot = presenter.Inspect(
             campaign,
             scale,
@@ -444,13 +506,8 @@ public partial class CommandLedgerHud : CanvasLayer
         SyncCameraToggleButtons(isGridVisible, isFogEnabled, viewMode, timeMode);
     }
 
-    private static string FormatCityBuildToolName(CityBuildTool tool) =>
-        tool switch
-        {
-            CityBuildTool.PowerPlant => "Power Plant",
-            CityBuildTool.Demolish => "Clear",
-            _ => tool.ToString(),
-        };
+    private string FormatCityBuildToolName(CityBuildTool tool) =>
+        Loc.Get(GetCityToolLabelKey(tool));
 
     private static SpaceUnitState? ResolveDisplaySpaceUnit(
         MultiScaleCampaignSession campaign,
@@ -563,13 +620,13 @@ public partial class CommandLedgerHud : CanvasLayer
 
         if (_foodNameLabel is not null)
         {
-            _foodNameLabel.Text = compact ? "Fd" : "Food";
-            _materialsNameLabel.Text = compact ? "Mat" : "Materials";
-            _energyNameLabel.Text = compact ? "Eng" : "Energy";
-            _creditsNameLabel.Text = compact ? "Cr" : "Credits";
+            _foodNameLabel.Text = Loc.Get(compact ? "hud.top.food_short" : "hud.top.food");
+            _materialsNameLabel.Text = Loc.Get(compact ? "hud.top.materials_short" : "hud.top.materials");
+            _energyNameLabel.Text = Loc.Get(compact ? "hud.top.energy_short" : "hud.top.energy");
+            _creditsNameLabel.Text = Loc.Get(compact ? "hud.top.credits_short" : "hud.top.credits");
             _eraLabel.Text = _isSpaceEra
-                ? (compact ? "SPACE" : "SPACE ERA")
-                : (compact ? "ANCIENT" : "ANCIENT ERA");
+                ? Loc.Get(compact ? "hud.top.era_space_short" : "hud.top.era_space")
+                : Loc.Get(compact ? "hud.top.era_ancient_short" : "hud.top.era_ancient");
         }
 
         if (_contextCardPanel is not null)
@@ -589,17 +646,17 @@ public partial class CommandLedgerHud : CanvasLayer
             }
         }
 
-        foreach (var (tab, _, shortName, _) in LedgerTabDefinitions)
+        foreach (var (tab, _, slug) in LedgerTabDefinitions)
         {
             if (_dockTabButtons.TryGetValue(tab, out Button? dockButton))
             {
-                HudKeycapFactory.SetButtonLabel(dockButton, compact ? string.Empty : shortName);
+                HudKeycapFactory.SetButtonLabel(dockButton, compact ? string.Empty : Loc.Get($"hud.tabs.{slug}_short"));
             }
         }
 
         if (_menuButton is not null)
         {
-            HudKeycapFactory.SetButtonLabel(_menuButton, compact ? string.Empty : "Menu");
+            HudKeycapFactory.SetButtonLabel(_menuButton, compact ? string.Empty : Loc.Get("hud.top.menu"));
         }
 
         _hasRenderedSnapshot = false;

@@ -62,8 +62,16 @@ public partial class Main : Node3D
     private string? _capturePreviewPath;
     private int _capturePreviewFrameCountdown;
 
+    public override void _EnterTree()
+    {
+        SubscribeToLanguageChanges();
+    }
+
     public override void _Ready()
     {
+        LoadSavedLanguagePreference();
+        SubscribeToLanguageChanges();
+
         SetupLightingAndEnvironment();
 
         _sceneBuilder = _compositionRoot.CreateWorldMapSceneBuilder(_activeSeed);
@@ -92,17 +100,18 @@ public partial class Main : Node3D
             OpenPauseMenu: OpenPauseMenuAndLockCamera));
         AddChild(_hud);
 
-        _pauseMenu = CivitasClientCompositionRoot.CreatePauseGameMenuOverlay();
+        _pauseMenu = _compositionRoot.CreatePauseGameMenuOverlay();
         _pauseMenu.Initialize(new PauseMenuCallbacks(
             Resume: ClosePauseMenuAndUnlockCamera,
             QuickSave: QuickSaveFromPauseMenu,
             QuickLoad: QuickLoadFromPauseMenu,
             LoadSample: LoadSampleFromPauseMenu,
             NewGame: NewGameFromPauseMenu,
+            ToggleLanguage: ToggleLanguageFromPauseMenu,
             Quit: QuitFromPauseMenu));
         AddChild(_pauseMenu);
 
-        _spaceHud = CivitasClientCompositionRoot.CreateSpaceOperationsHud();
+        _spaceHud = _compositionRoot.CreateSpaceOperationsHud();
         _spaceHud.Initialize(new SpaceHudCallbacks(
             BuildSpaceport: TryBuildSpaceportFromAction,
             LaunchProbe: TryLaunchProbeFromAction,
@@ -177,6 +186,7 @@ public partial class Main : Node3D
 
     public override void _ExitTree()
     {
+        UnsubscribeFromLanguageChanges();
         CancelPendingBackgroundTasks();
 
         _sceneBuilder?.Dispose();

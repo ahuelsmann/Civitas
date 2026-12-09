@@ -12,33 +12,32 @@ public partial class CommandLedgerHud
     private void UpdateTopBar(WorldSeed activeSeed, MapScale scale, int turnNumber, CampaignEconomySnapshot eco, bool hasAnySettlement, bool isSpaceEra, string activePlanetName)
     {
         _eraLabel.Text = isSpaceEra
-            ? (_isCompactViewport ? "SPACE" : "SPACE ERA")
-            : (_isCompactViewport ? "ANCIENT" : "ANCIENT ERA");
+            ? Loc.Get(_isCompactViewport ? "hud.top.era_space_short" : "hud.top.era_space")
+            : Loc.Get(_isCompactViewport ? "hud.top.era_ancient_short" : "hud.top.era_ancient");
         ResourceYield stock = eco.Stockpile;
         ResourceYield yield = eco.YieldPerTurn;
 
         _foodValueLabel.Text = stock.Food.ToString(CultureInfo.InvariantCulture);
         _foodRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{yield.Food}");
-        _foodBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Food: {stock.Food} (+{yield.Food} / turn)");
+        _foodBox.TooltipText = Loc.Format("hud.top.food_tooltip", stock.Food, yield.Food);
 
         _materialsValueLabel.Text = stock.Materials.ToString(CultureInfo.InvariantCulture);
         _materialsRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{yield.Materials}");
-        _materialsBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Materials: {stock.Materials} (+{yield.Materials} / turn)");
+        _materialsBox.TooltipText = Loc.Format("hud.top.materials_tooltip", stock.Materials, yield.Materials);
 
         _energyValueLabel.Text = stock.Energy.ToString(CultureInfo.InvariantCulture);
         _energyRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{yield.Energy}");
-        _energyBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Energy: {stock.Energy} (+{yield.Energy} / turn)");
+        _energyBox.TooltipText = Loc.Format("hud.top.energy_tooltip", stock.Energy, yield.Energy);
 
         _creditsValueLabel.Text = stock.Credits.ToString(CultureInfo.InvariantCulture);
         _creditsRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"+{yield.Credits}");
-        _creditsBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"Credits: {stock.Credits} (+{yield.Credits} / turn)");
+        _creditsBox.TooltipText = Loc.Format("hud.top.credits_tooltip", stock.Credits, yield.Credits);
 
-        _turnLabel.Text = string.Create(CultureInfo.InvariantCulture, $"Turn {turnNumber}");
+        _turnLabel.Text = Loc.Format("hud.top.turn", turnNumber);
         string seedText = activeSeed.ToString();
-        _seedLabel.Text = _isCompactViewport && seedText.Length > 8
-            ? string.Create(CultureInfo.InvariantCulture, $"Seed {seedText[..8]}…")
-            : string.Create(CultureInfo.InvariantCulture, $"Seed {seedText}");
-        string seedTooltip = string.Create(CultureInfo.InvariantCulture, $"Active World Seed: {seedText}");
+        string displaySeed = _isCompactViewport && seedText.Length > 8 ? $"{seedText[..8]}…" : seedText;
+        _seedLabel.Text = Loc.Format("hud.top.seed", displaySeed);
+        string seedTooltip = Loc.Format("hud.top.seed_tooltip", seedText);
         _seedLabel.TooltipText = seedTooltip;
         _eraPanel.TooltipText = seedTooltip;
 
@@ -46,17 +45,15 @@ public partial class CommandLedgerHud
         {
             HudKeycapFactory.SetButtonDisabled(cityButton, !hasAnySettlement);
             cityButton.TooltipText = hasAnySettlement
-                ? "Enter City Map [0]"
-                : "Found a Pioneer Camp [B] or Ancient City first";
+                ? Loc.Get("hud.top.scale_city_tooltip")
+                : Loc.Get("hud.top.scale_city_disabled_tooltip");
         }
 
         if (_scaleButtons.TryGetValue(MapScale.Planet, out Button? planetButton))
         {
             string planetLabel = string.IsNullOrWhiteSpace(activePlanetName) ? "Earth" : activePlanetName;
             HudKeycapFactory.SetButtonLabel(planetButton, planetLabel);
-            planetButton.TooltipText = string.Create(
-                CultureInfo.InvariantCulture,
-                $"Jump to {planetLabel} Planetary Theater [1]");
+            planetButton.TooltipText = Loc.Format("hud.top.scale_planet_tooltip", planetLabel);
         }
 
         SyncScaleButtons(scale);
@@ -135,10 +132,10 @@ public partial class CommandLedgerHud
         var resourceRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         resourceRow.AddThemeConstantOverride("separation", 10);
 
-        (_foodBox, _foodNameLabel, _foodValueLabel, _foodRateLabel) = CreateResourceChip("Food", ResourceIconKind.Food, CivitasUiTheme.FoodAccent);
-        (_materialsBox, _materialsNameLabel, _materialsValueLabel, _materialsRateLabel) = CreateResourceChip("Materials", ResourceIconKind.Materials, CivitasUiTheme.MaterialsAccent);
-        (_energyBox, _energyNameLabel, _energyValueLabel, _energyRateLabel) = CreateResourceChip("Energy", ResourceIconKind.Energy, CivitasUiTheme.EnergyAccent);
-        (_creditsBox, _creditsNameLabel, _creditsValueLabel, _creditsRateLabel) = CreateResourceChip("Credits", ResourceIconKind.Credits, CivitasUiTheme.CreditsAccent);
+        (_foodBox, _foodNameLabel, _foodValueLabel, _foodRateLabel) = CreateResourceChip("Food", Loc.Get("hud.top.food"), ResourceIconKind.Food, CivitasUiTheme.FoodAccent);
+        (_materialsBox, _materialsNameLabel, _materialsValueLabel, _materialsRateLabel) = CreateResourceChip("Materials", Loc.Get("hud.top.materials"), ResourceIconKind.Materials, CivitasUiTheme.MaterialsAccent);
+        (_energyBox, _energyNameLabel, _energyValueLabel, _energyRateLabel) = CreateResourceChip("Energy", Loc.Get("hud.top.energy"), ResourceIconKind.Energy, CivitasUiTheme.EnergyAccent);
+        (_creditsBox, _creditsNameLabel, _creditsValueLabel, _creditsRateLabel) = CreateResourceChip("Credits", Loc.Get("hud.top.credits"), ResourceIconKind.Credits, CivitasUiTheme.CreditsAccent);
 
         resourceRow.AddChild(_foodBox);
         resourceRow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
@@ -169,7 +166,7 @@ public partial class CommandLedgerHud
 
         _eraLabel = new Label
         {
-            Text = "ANCIENT ERA",
+            Text = Loc.Get("hud.top.era_ancient"),
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
@@ -178,7 +175,7 @@ public partial class CommandLedgerHud
 
         _turnLabel = new Label
         {
-            Text = "Turn 1",
+            Text = Loc.Format("hud.top.turn", 1),
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
@@ -187,7 +184,7 @@ public partial class CommandLedgerHud
 
         _seedLabel = new Label
         {
-            Text = "Seed --",
+            Text = Loc.Format("hud.top.seed", "--"),
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
@@ -233,10 +230,10 @@ public partial class CommandLedgerHud
         };
         scaleButtonsRow.AddThemeConstantOverride("separation", 5);
 
-        AddScaleButton(scaleButtonsRow, MapScale.City, "City", "0", "Enter City Map [0]");
-        AddScaleButton(scaleButtonsRow, MapScale.Planet, "Earth", "1", "Jump to Planetary Theater [1]");
-        AddScaleButton(scaleButtonsRow, MapScale.StarSystem, "Star System", "2", "Jump to Star System Theater [2]");
-        AddScaleButton(scaleButtonsRow, MapScale.Galaxy, "Galaxy", "3", "Jump to Galactic Sector Theater [3]");
+        AddScaleButton(scaleButtonsRow, MapScale.City, Loc.Get("hud.top.scale_city"), "0", Loc.Get("hud.top.scale_city_tooltip"));
+        AddScaleButton(scaleButtonsRow, MapScale.Planet, "Earth", "1", Loc.Format("hud.top.scale_planet_tooltip", "Earth"));
+        AddScaleButton(scaleButtonsRow, MapScale.StarSystem, Loc.Get("hud.top.scale_starsystem"), "2", Loc.Get("hud.top.scale_starsystem_tooltip"));
+        AddScaleButton(scaleButtonsRow, MapScale.Galaxy, Loc.Get("hud.top.scale_galaxy"), "3", Loc.Get("hud.top.scale_galaxy_tooltip"));
 
         scaleButtonsColumn.AddChild(scaleButtonsRow);
         scaleButtonsColumn.AddChild(BuildZoomProgressBar());
@@ -248,7 +245,7 @@ public partial class CommandLedgerHud
         scaleRow.AddChild(menuDivider);
 
         _menuButton = HudKeycapFactory.CreateKeycapButton(
-            "Menu",
+            Loc.Get("hud.top.menu"),
             "Esc",
             KeycapAccent.Amber,
             isActive: false,
@@ -258,7 +255,7 @@ public partial class CommandLedgerHud
             fontSize: 13,
             keycapFontSize: 11,
             name: "TopBarMenuButton",
-            tooltipText: "Open Pause / Game Menu (Save, Load, New Game, Quit) [Esc]");
+            tooltipText: Loc.Get("hud.top.menu_tooltip"));
         _menuButton.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         CivitasUiTheme.ApplyPillButtonTheme(_menuButton, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 13);
         _menuButton.Pressed += () => _callbacks?.OpenPauseMenu();
@@ -428,13 +425,14 @@ public partial class CommandLedgerHud
     }
 
     private static (Control Container, Label NameLabel, Label ValueLabel, Label RateLabel) CreateResourceChip(
-        string name,
+        string chipKey,
+        string displayName,
         ResourceIconKind iconKind,
         Color accentColor)
     {
         var chip = new HBoxContainer
         {
-            Name = string.Create(CultureInfo.InvariantCulture, $"ResourceChip_{name}"),
+            Name = string.Create(CultureInfo.InvariantCulture, $"ResourceChip_{chipKey}"),
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
@@ -445,7 +443,7 @@ public partial class CommandLedgerHud
 
         var nameLabel = new Label
         {
-            Text = name,
+            Text = displayName,
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };

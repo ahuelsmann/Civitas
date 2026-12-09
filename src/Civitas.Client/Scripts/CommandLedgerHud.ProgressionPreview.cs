@@ -29,7 +29,7 @@ public partial class CommandLedgerHud
 
         _progressionPreviewTitleLabel = new Label
         {
-            Text = "Select a progression node to inspect branch locks and cross-tree impacts",
+            Text = Loc.Get("hud.ledger.preview_placeholder"),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             ClipText = true,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
@@ -50,9 +50,9 @@ public partial class CommandLedgerHud
         _progressionUnlockButton = new Button
         {
             Name = "UnlockProgressionNodeButton",
-            Text = "Unlock Node",
+            Text = Loc.Get("hud.ledger.unlock_node"),
             Disabled = true,
-            TooltipText = "Unlock the selected progression node using treasury Credits",
+            TooltipText = Loc.Get("hud.ledger.unlock_tooltip"),
         };
         CivitasUiTheme.ApplyPillButtonTheme(_progressionUnlockButton, isActive: false, brassAccent: true, padH: 14, padV: 5, fontSize: 14);
         _progressionUnlockButton.Pressed += OnUnlockProgressionNodePressed;
@@ -127,8 +127,9 @@ public partial class CommandLedgerHud
         _progressionPreviewBadgeLabel.AddThemeColorOverride("font_color", GetStatusBadgeColor(preview.Status));
 
         _progressionUnlockButton.Text = preview.Status == ProgressionNodeStatus.Unlocked
-            ? "Unlocked"
-            : string.Create(CultureInfo.InvariantCulture, $"Unlock ({node.CreditCost} Cr)");
+            ? Loc.Get("hud.ledger.unlocked")
+            : Loc.Format("hud.ledger.unlock_cost", node.CreditCost);
+        _progressionUnlockButton.TooltipText = Loc.Get("hud.ledger.unlock_tooltip");
         _progressionUnlockButton.Disabled = !preview.CanUnlock;
 
         var impactBuilder = new StringBuilder();

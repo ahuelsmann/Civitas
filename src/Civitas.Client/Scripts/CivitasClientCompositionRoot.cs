@@ -1,3 +1,4 @@
+using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Application.Services;
 using Civitas.Core.Generation;
@@ -15,14 +16,18 @@ internal sealed class CivitasClientCompositionRoot
         ICampaignSaveService? campaignSaveService = null,
         ICampaignRestoreService? campaignRestoreService = null,
         ICampaignLedgerPresenter? ledgerPresenter = null,
-        ISelectionInspectorPresenter? selectionInspectorPresenter = null)
+        ISelectionInspectorPresenter? selectionInspectorPresenter = null,
+        ILocalizationService? localizationService = null)
     {
+        LocalizationService = localizationService ?? new EmbeddedJsonLocalizationService(CivitasLanguage.English);
         CampaignGenerator = campaignGenerator ?? new AsyncCampaignGeneratorService();
         CampaignSaveService = campaignSaveService ?? new JsonCampaignSaveService();
         CampaignRestoreService = campaignRestoreService ?? new CampaignRestoreService();
         LedgerPresenter = ledgerPresenter ?? new CampaignLedgerPresenter();
-        SelectionInspectorPresenter = selectionInspectorPresenter ?? new SelectionInspectorPresenter();
+        SelectionInspectorPresenter = selectionInspectorPresenter ?? new SelectionInspectorPresenter(LocalizationService);
     }
+
+    public ILocalizationService LocalizationService { get; }
 
     public ICampaignGeneratorService CampaignGenerator { get; }
 
@@ -40,15 +45,24 @@ internal sealed class CivitasClientCompositionRoot
     public CommandLedgerHud CreateCommandLedgerHud()
     {
         var hud = new CommandLedgerHud { Name = "CommandLedgerHud" };
+        hud.SetLocalizationService(LocalizationService);
         hud.SetSelectionInspectorPresenter(SelectionInspectorPresenter);
         return hud;
     }
 
-    public static SpaceOperationsHud CreateSpaceOperationsHud() =>
-        new() { Name = "SpaceOperationsHud" };
+    public SpaceOperationsHud CreateSpaceOperationsHud()
+    {
+        var hud = new SpaceOperationsHud { Name = "SpaceOperationsHud" };
+        hud.SetLocalizationService(LocalizationService);
+        return hud;
+    }
 
-    public static PauseGameMenuOverlay CreatePauseGameMenuOverlay() =>
-        new() { Name = "PauseGameMenuOverlay" };
+    public PauseGameMenuOverlay CreatePauseGameMenuOverlay()
+    {
+        var overlay = new PauseGameMenuOverlay { Name = "PauseGameMenuOverlay" };
+        overlay.SetLocalizationService(LocalizationService);
+        return overlay;
+    }
 
     public static MultiScaleCameraRig CreateCameraRig() =>
         new() { Name = "MultiScaleCameraRig" };

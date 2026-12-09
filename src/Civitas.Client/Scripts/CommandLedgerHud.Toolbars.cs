@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Core.City;
 using Civitas.Core.Simulation;
@@ -19,31 +20,40 @@ public partial class CommandLedgerHud
         if (_renderedGridVisible != isGridVisible)
         {
             _renderedGridVisible = isGridVisible;
-            HudKeycapFactory.SetButtonLabel(_gridToggleButton, isGridVisible ? "Grid: ON" : "Grid: OFF");
+            HudKeycapFactory.SetButtonLabel(_gridToggleButton, Loc.Get(isGridVisible ? "hud.toolbar.grid_on" : "hud.toolbar.grid_off"));
             CivitasUiTheme.ApplyPillButtonTheme(_gridToggleButton, isActive: isGridVisible, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
         }
 
         if (_renderedFogEnabled != isFogEnabled)
         {
             _renderedFogEnabled = isFogEnabled;
-            HudKeycapFactory.SetButtonLabel(_fogToggleButton, isFogEnabled ? "Fog: ON" : "Fog: OFF");
+            HudKeycapFactory.SetButtonLabel(_fogToggleButton, Loc.Get(isFogEnabled ? "hud.toolbar.fog_on" : "hud.toolbar.fog_off"));
             CivitasUiTheme.ApplyPillButtonTheme(_fogToggleButton, isActive: isFogEnabled, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
         }
 
         if (_renderedViewMode != viewMode)
         {
             _renderedViewMode = viewMode;
-            HudKeycapFactory.SetButtonLabel(_viewModeToggleButton, viewMode == CameraViewMode.TopDown2D ? "90° 2D" : "32° 3D");
+            HudKeycapFactory.SetButtonLabel(_viewModeToggleButton, Loc.Get(viewMode == CameraViewMode.TopDown2D ? "hud.toolbar.view_2d" : "hud.toolbar.view_3d"));
             CivitasUiTheme.ApplyPillButtonTheme(_viewModeToggleButton, isActive: viewMode == CameraViewMode.TopDown2D, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
         }
 
         if (_renderedTimeMode != timeMode)
         {
             _renderedTimeMode = timeMode;
-            HudKeycapFactory.SetButtonLabel(_timeCycleToggleButton, timeMode.GetButtonLabel());
+            HudKeycapFactory.SetButtonLabel(_timeCycleToggleButton, Loc.Get(GetTimeOfDayLabelKey(timeMode)));
             CivitasUiTheme.ApplyPillButtonTheme(_timeCycleToggleButton, isActive: timeMode != TimeOfDayMode.Day, brassAccent: true, padH: 10, padV: 5, fontSize: 13);
         }
     }
+
+    private static string GetTimeOfDayLabelKey(TimeOfDayMode mode) =>
+        mode switch
+        {
+            TimeOfDayMode.Day => "hud.toolbar.cycle_day",
+            TimeOfDayMode.Dusk => "hud.toolbar.cycle_dusk",
+            TimeOfDayMode.Night => "hud.toolbar.cycle_night",
+            _ => "hud.toolbar.cycle_auto",
+        };
 
     private void BuildCityBuildToolbar(Control root)
     {
@@ -70,23 +80,23 @@ public partial class CommandLedgerHud
         flow.AddThemeConstantOverride("h_separation", 6);
         flow.AddThemeConstantOverride("v_separation", 5);
 
-        AddCityToolButton(flow, CityBuildTool.Inspect, "Inspect", "V", "Inspect City Hex [V]");
-        AddCityToolButton(flow, CityBuildTool.Road, "Road", "4", "Pave Asphalt Road (1 Mat, 2 Cr) [4]");
-        AddCityToolButton(flow, CityBuildTool.Residential, "Residential", "5", "Zone Green Residential (4 Cr) [5]");
-        AddCityToolButton(flow, CityBuildTool.Commercial, "Commercial", "6", "Zone Blue Commercial (4 Cr) [6]");
-        AddCityToolButton(flow, CityBuildTool.Industrial, "Industrial", "7", "Zone Yellow Industrial (4 Cr) [7]");
-        AddCityToolButton(flow, CityBuildTool.Granary, "Granary", "8", "Build Granary (4 Mat, 8 Cr) [8]");
-        AddCityToolButton(flow, CityBuildTool.Marketplace, "Market", "M", "Build Marketplace (4 Mat, 10 Cr) [M]");
-        AddCityToolButton(flow, CityBuildTool.Barracks, "Barracks", "K", "Build Barracks (6 Mat, 12 Cr) [K]");
-        AddCityToolButton(flow, CityBuildTool.University, "Univ", "Y", "Build University (6 Mat, 2 Eng, 16 Cr) [Y]");
-        AddCityToolButton(flow, CityBuildTool.PowerPlant, "Power Plant", "9", "Build Power Plant (8 Mat, 14 Cr) [9]");
-        AddCityToolButton(flow, CityBuildTool.Spaceport, "Spaceport", "P", "Build Spaceport (12 Mat, 6 Eng, 24 Cr) [P]");
-        AddCityToolButton(flow, CityBuildTool.Demolish, "Clear", "X", "Clear built road, zone, or landmark [X]");
+        AddCityToolButton(flow, CityBuildTool.Inspect, Loc.Get("hud.city.inspect"), "V", Loc.Get("hud.city.inspect_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Road, Loc.Get("hud.city.road"), "4", Loc.Get("hud.city.road_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Residential, Loc.Get("hud.city.residential"), "5", Loc.Get("hud.city.residential_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Commercial, Loc.Get("hud.city.commercial"), "6", Loc.Get("hud.city.commercial_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Industrial, Loc.Get("hud.city.industrial"), "7", Loc.Get("hud.city.industrial_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Granary, Loc.Get("hud.city.granary"), "8", Loc.Get("hud.city.granary_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Marketplace, Loc.Get("hud.city.market"), "M", Loc.Get("hud.city.market_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Barracks, Loc.Get("hud.city.barracks"), "K", Loc.Get("hud.city.barracks_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.University, Loc.Get("hud.city.univ"), "Y", Loc.Get("hud.city.univ_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.PowerPlant, Loc.Get("hud.city.power_plant"), "9", Loc.Get("hud.city.power_plant_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Spaceport, Loc.Get("hud.city.spaceport"), "P", Loc.Get("hud.city.spaceport_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Demolish, Loc.Get("hud.city.clear"), "X", Loc.Get("hud.city.clear_tooltip"));
 
         flow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
 
-        Button backButton = HudKeycapFactory.CreateKeycapButton(
-            "Back to Planet",
+        _cityBackToPlanetButton = HudKeycapFactory.CreateKeycapButton(
+            Loc.Get("hud.city.back_to_planet"),
             "1",
             KeycapAccent.Cyan,
             isActive: false,
@@ -95,10 +105,10 @@ public partial class CommandLedgerHud
             padV: 4,
             fontSize: 13,
             name: "CityBackToPlanetButton",
-            tooltipText: "Return to Planetary Map [1]");
-        CivitasUiTheme.ApplyPillButtonTheme(backButton, isActive: false, brassAccent: true, padH: 10, padV: 4, fontSize: 13);
-        backButton.Pressed += () => _callbacks?.JumpToScale(MapScale.Planet);
-        flow.AddChild(backButton);
+            tooltipText: Loc.Get("hud.city.back_to_planet_tooltip"));
+        CivitasUiTheme.ApplyPillButtonTheme(_cityBackToPlanetButton, isActive: false, brassAccent: true, padH: 10, padV: 4, fontSize: 13);
+        _cityBackToPlanetButton.Pressed += () => _callbacks?.JumpToScale(MapScale.Planet);
+        flow.AddChild(_cityBackToPlanetButton);
 
         _cityToolbarPanel.AddChild(flow);
         root.AddChild(_cityToolbarPanel);
@@ -132,18 +142,7 @@ public partial class CommandLedgerHud
         foreach (SpecializedSiteKind kind in SpecializedSiteKindExtensions.All)
         {
             SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(kind);
-            string shortLabel = kind switch
-            {
-                SpecializedSiteKind.Outpost => "Outpost",
-                SpecializedSiteKind.SmallCity => "Small City",
-                SpecializedSiteKind.LargeCity => "Large City",
-                SpecializedSiteKind.BorderPost => "Border Post",
-                SpecializedSiteKind.IndustrialDistrict => "Industrial",
-                SpecializedSiteKind.SecretResearchFacility => "Area 51",
-                SpecializedSiteKind.IntelligenceHeadquarters => "Intel HQ",
-                SpecializedSiteKind.MilitaryZone => "Military Zone",
-                _ => spec.DisplayName,
-            };
+            string shortLabel = Loc.Get(GetSiteShortLabelKey(kind));
 
             var button = new Button
             {
@@ -159,8 +158,8 @@ public partial class CommandLedgerHud
 
         flow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
 
-        Button closeButton = HudKeycapFactory.CreateKeycapButton(
-            "Hide",
+        _planetSiteCloseButton = HudKeycapFactory.CreateKeycapButton(
+            Loc.Get("hud.sites.hide"),
             "Z",
             KeycapAccent.Cyan,
             isActive: false,
@@ -169,10 +168,10 @@ public partial class CommandLedgerHud
             padV: 4,
             fontSize: 13,
             name: "PlanetSiteCloseButton",
-            tooltipText: "Close specialized site construction bar [Z]");
-        CivitasUiTheme.ApplyPillButtonTheme(closeButton, isActive: false, brassAccent: false, padH: 10, padV: 4, fontSize: 13);
-        closeButton.Pressed += ToggleSitePalette;
-        flow.AddChild(closeButton);
+            tooltipText: Loc.Get("hud.sites.hide_tooltip"));
+        CivitasUiTheme.ApplyPillButtonTheme(_planetSiteCloseButton, isActive: false, brassAccent: false, padH: 10, padV: 4, fontSize: 13);
+        _planetSiteCloseButton.Pressed += ToggleSitePalette;
+        flow.AddChild(_planetSiteCloseButton);
 
         _planetSiteToolbarPanel.AddChild(flow);
         root.AddChild(_planetSiteToolbarPanel);
@@ -206,31 +205,36 @@ public partial class CommandLedgerHud
         }
     }
 
-    private static string FormatSiteBuildTooltip(SpecializedSiteSpec spec, bool canPlaceOnTile, bool canAfford)
+    private string FormatSiteBuildTooltip(SpecializedSiteSpec spec, bool canPlaceOnTile, bool canAfford)
     {
         var costParts = new List<string>(4);
-        if (spec.BuildCost.Food > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.Food} Food"));
-        if (spec.BuildCost.Materials > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.Materials} Mat"));
-        if (spec.BuildCost.Energy > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.Energy} Eng"));
-        if (spec.BuildCost.Credits > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.Credits} Cr"));
+        if (spec.BuildCost.Food > 0) costParts.Add(Loc.Format("hud.sites.cost_food", spec.BuildCost.Food));
+        if (spec.BuildCost.Materials > 0) costParts.Add(Loc.Format("hud.sites.cost_mat", spec.BuildCost.Materials));
+        if (spec.BuildCost.Energy > 0) costParts.Add(Loc.Format("hud.sites.cost_eng", spec.BuildCost.Energy));
+        if (spec.BuildCost.Credits > 0) costParts.Add(Loc.Format("hud.sites.cost_cr", spec.BuildCost.Credits));
         string costText = string.Join(", ", costParts);
 
         string statusNote = !canPlaceOnTile
-            ? "Select an unoccupied passable land hex to construct."
+            ? Loc.Get("hud.sites.status_unoccupied")
             : !canAfford
-                ? "Insufficient stockpile resources."
-                : "Click to establish on selected hex.";
+                ? Loc.Get("hud.sites.status_insufficient")
+                : Loc.Get("hud.sites.status_ready");
         string extra = spec.IsConcealed
-            ? " | Classified / Area 51 (+Exotics, Concealed)"
+            ? Loc.Get("hud.sites.extra_classified")
             : spec.BorderTariffBonus > 0
-                ? string.Create(CultureInfo.InvariantCulture, $" | Border Tariff +{spec.BorderTariffBonus} Cr")
+                ? Loc.Format("hud.sites.extra_tariff", spec.BorderTariffBonus)
                 : spec.GarrisonUpkeepCredits > 0
-                    ? string.Create(CultureInfo.InvariantCulture, $" | Garrison Upkeep -{spec.GarrisonUpkeepCredits} Cr")
+                    ? Loc.Format("hud.sites.extra_upkeep", spec.GarrisonUpkeepCredits)
                     : string.Empty;
 
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{spec.DisplayName} — Cost: {costText} | Def +{spec.DefenseBonus}, Vis {spec.VisionRadius}{extra}\n{statusNote}");
+        return Loc.Format(
+            "hud.sites.tooltip_format",
+            Loc.GetSiteName(spec.Kind),
+            costText,
+            spec.DefenseBonus,
+            spec.VisionRadius,
+            extra,
+            statusNote);
     }
 
     private void AddCityToolButton(HFlowContainer parent, CityBuildTool tool, string label, string keycapText, string tooltip)
@@ -347,7 +351,7 @@ public partial class CommandLedgerHud
         cameraControls.AddThemeConstantOverride("separation", 6);
 
         _gridToggleButton = HudKeycapFactory.CreateKeycapButton(
-            "Grid: ON",
+            Loc.Get("hud.toolbar.grid_on"),
             "G",
             KeycapAccent.Cyan,
             isActive: true,
@@ -356,11 +360,11 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 13,
             name: "GridToggleButton",
-            tooltipText: "Toggle tactical hex grid lines [G]");
+            tooltipText: Loc.Get("hud.toolbar.grid_tooltip"));
         _gridToggleButton.Pressed += () => _callbacks?.ToggleGrid();
 
         _fogToggleButton = HudKeycapFactory.CreateKeycapButton(
-            "Fog: ON",
+            Loc.Get("hud.toolbar.fog_on"),
             "O",
             KeycapAccent.Cyan,
             isActive: true,
@@ -369,11 +373,11 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 13,
             name: "FogToggleButton",
-            tooltipText: "Toggle Fog-of-War overlay across Planet, Star System, and Galaxy [O]");
+            tooltipText: Loc.Get("hud.toolbar.fog_tooltip"));
         _fogToggleButton.Pressed += () => _callbacks?.ToggleFog();
 
         _viewModeToggleButton = HudKeycapFactory.CreateKeycapButton(
-            "32° 3D",
+            Loc.Get("hud.toolbar.view_3d"),
             "Tab",
             KeycapAccent.Cyan,
             isActive: false,
@@ -382,11 +386,11 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 13,
             name: "ViewModeToggleButton",
-            tooltipText: "Switch between 32° 3D diorama and 90° 2D map [Tab]");
+            tooltipText: Loc.Get("hud.toolbar.view_tooltip"));
         _viewModeToggleButton.Pressed += () => _callbacks?.ToggleViewMode();
 
         _timeCycleToggleButton = HudKeycapFactory.CreateKeycapButton(
-            "Cycle: Auto",
+            Loc.Get("hud.toolbar.cycle_auto"),
             "F8",
             KeycapAccent.Amber,
             isActive: true,
@@ -395,7 +399,7 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 13,
             name: "TimeCycleToggleButton",
-            tooltipText: "Cycle Day/Night Lighting: Auto <-> Day <-> Dusk <-> Night [F8]");
+            tooltipText: Loc.Get("hud.toolbar.cycle_tooltip"));
         _timeCycleToggleButton.Pressed += () => _callbacks?.CycleTimeOfDay();
 
         cameraControls.AddChild(_gridToggleButton);
@@ -432,10 +436,10 @@ public partial class CommandLedgerHud
         };
         _dockRow.AddThemeConstantOverride("separation", 5);
 
-        foreach (var (tab, keyText, shortName, fullTitle) in LedgerTabDefinitions)
+        foreach (var (tab, keyText, slug) in LedgerTabDefinitions)
         {
             Button tabButton = HudKeycapFactory.CreateKeycapButton(
-                shortName,
+                Loc.Get($"hud.tabs.{slug}_short"),
                 keyText,
                 KeycapAccent.Amber,
                 isActive: false,
@@ -445,7 +449,7 @@ public partial class CommandLedgerHud
                 fontSize: 14,
                 keycapFontSize: 11,
                 name: string.Create(CultureInfo.InvariantCulture, $"DockTab_{tab}"),
-                tooltipText: fullTitle);
+                tooltipText: Loc.Get($"hud.tabs.{slug}_full"));
             LedgerTabKind capturedTab = tab;
             tabButton.Pressed += () => _callbacks?.OpenOrSwitchLedger(capturedTab);
             _dockTabButtons[tab] = tabButton;
@@ -455,6 +459,7 @@ public partial class CommandLedgerHud
         dockPanel.AddChild(_dockRow);
 
         _endTurnButton = CivitasUiTheme.CreateChamferedEndTurnButton();
+        CivitasUiTheme.UpdateChamferedEndTurnButton(_endTurnButton, Loc.Get("hud.toolbar.turn"), Loc.Get("hud.toolbar.turn_tooltip"));
         _endTurnButton.Pressed += () => _callbacks?.EndTurn();
 
         bottomRow.AddChild(dockPanel);

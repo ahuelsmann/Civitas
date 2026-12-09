@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
@@ -97,24 +98,24 @@ public partial class CommandLedgerHud
             _mpPipPanels[i].AddThemeStyleboxOverride("panel", filled ? _pipFilledStyle : _pipEmptyStyle);
         }
 
-        _mpValueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"MP: {currentMp}/{maxMp}");
+        _mpValueLabel.Text = Loc.Format("hud.context.mp_format", currentMp, maxMp);
         _mpValueLabel.AddThemeColorOverride("font_color", currentMp > 0 ? CivitasUiTheme.CyanAccent : CivitasUiTheme.TextMuted);
 
         _apPillPanel.Visible = hasAp;
         if (hasAp)
         {
-            _apValueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"AP: {currentAp}/{maxAp}");
+            _apValueLabel.Text = Loc.Format("hud.context.ap_format", currentAp, maxAp);
             _apValueLabel.AddThemeColorOverride("font_color", currentAp > 0 ? CivitasUiTheme.BrassAccent : CivitasUiTheme.TextMuted);
         }
 
         _unitHealthLabel.Visible = hasHealth;
         if (hasHealth)
         {
-            _unitHealthLabel.Text = string.Create(CultureInfo.InvariantCulture, $"HP {health}");
+            _unitHealthLabel.Text = Loc.Format("hud.context.hp_format", health);
         }
     }
 
-    private static string BuildUnitStatsHintLine(InspectorUnitStats? unitStats)
+    private string BuildUnitStatsHintLine(InspectorUnitStats? unitStats)
     {
         if (unitStats is null)
         {
@@ -133,10 +134,10 @@ public partial class CommandLedgerHud
             parts.Add(unitStats.SecondaryActionHint);
         }
 
-        parts.Add(string.Create(CultureInfo.InvariantCulture, $"Vis {unitStats.VisionRadius}"));
+        parts.Add(Loc.Format("hud.context.vis_format", unitStats.VisionRadius));
         if (unitStats.CombatStrength.HasValue)
         {
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"Str {unitStats.CombatStrength.Value}"));
+            parts.Add(Loc.Format("hud.context.str_format", unitStats.CombatStrength.Value));
         }
 
         return string.Join(" · ", parts);
@@ -170,13 +171,12 @@ public partial class CommandLedgerHud
         {
             UnitActionKind primary = selectedUnit.Spec.PrimaryActionKind;
             _activePrimaryUnitAction = primary;
-            HudKeycapFactory.SetButtonLabel(_primaryUnitActionButton, primary.GetDisplayName());
+            string actionDisplay = Loc.GetUnitActionName(primary);
+            HudKeycapFactory.SetButtonLabel(_primaryUnitActionButton, actionDisplay);
             HudKeycapFactory.SetButtonDisabled(
                 _primaryUnitActionButton,
                 selectedUnit.ActionPoints < PlanetaryUnitActionResolver.GetActionPointCost(primary));
-            _primaryUnitActionButton.TooltipText = string.Create(
-                CultureInfo.InvariantCulture,
-                $"Execute {primary.GetDisplayName()} (1 AP) [E]");
+            _primaryUnitActionButton.TooltipText = Loc.Format("hud.context.execute_action_tooltip", actionDisplay);
 
             bool canFortifyKind = PlanetaryUnitActionResolver.CanPerformAction(selectedUnit.Kind, UnitActionKind.Fortify);
             _fortifyUnitButton.Visible = canFortifyKind;
@@ -231,20 +231,19 @@ public partial class CommandLedgerHud
         _improveTileButton.Visible = impKind != TileImprovementKind.None;
         if (_improveTileButton.Visible)
         {
-            TileImprovementSpec spec = TileImprovementCatalog.GetSpec(impKind);
             TerrainKind impTerrain = session.GetTerrain(impCoord);
+            TileImprovementSpec spec = TileImprovementCatalog.GetSpec(impKind);
             ResourceYield bonus = TileImprovementCatalog.GetYieldBonus(impKind, impTerrain, session.GetResourceDeposit(impCoord));
             string costText = FormatCompactCostOrBonus(spec.BuildCost);
             string bonusText = FormatCompactCostOrBonus(bonus, prefix: "+");
             bool canAffordImp = session.CanBuildTileImprovement(impCoord, impKind, checkCost: true);
             bool hasAp = selectedUnit.ActionPoints >= PlanetaryUnitActionResolver.GetActionPointCost(UnitActionKind.BuildImprovement);
+            string impName = Loc.GetImprovementName(impKind);
 
-            HudKeycapFactory.SetButtonLabel(_improveTileButton, impKind.GetDisplayName());
+            HudKeycapFactory.SetButtonLabel(_improveTileButton, impName);
             HudKeycapFactory.SetButtonDisabled(_improveTileButton, !canAffordImp || !hasAp);
-            string locationNote = impCoord == selectedUnit.Position ? string.Empty : " on nearby water";
-            _improveTileButton.TooltipText = string.Create(
-                CultureInfo.InvariantCulture,
-                $"Build {spec.DisplayName}{locationNote} ({bonusText} / turn, Cost: {costText}, 1 AP) [I]");
+            string locationNote = impCoord == selectedUnit.Position ? string.Empty : Loc.Get("hud.context.nearby_water");
+            _improveTileButton.TooltipText = Loc.Format("hud.context.improve_detail_tooltip", impName, locationNote, bonusText, costText);
         }
 
         _terraformTileButton.Visible = hasTransformRule;
@@ -253,12 +252,16 @@ public partial class CommandLedgerHud
             string costText = FormatCompactCostOrBonus(transformRule.BuildCost);
             bool canTerraform = session.CanTerraformTile(selectedUnit.Position, checkCost: true);
             bool hasAp = selectedUnit.ActionPoints >= PlanetaryUnitActionResolver.GetActionPointCost(UnitActionKind.Terraform);
+            string actionLabel = Loc.GetTerraformActionLabel(transformRule);
 
-            HudKeycapFactory.SetButtonLabel(_terraformTileButton, transformRule.ActionLabel);
+            HudKeycapFactory.SetButtonLabel(_terraformTileButton, actionLabel);
             HudKeycapFactory.SetButtonDisabled(_terraformTileButton, !canTerraform || !hasAp);
-            _terraformTileButton.TooltipText = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{transformRule.ActionLabel}: {transformRule.SourceTerrain.GetDisplayName()} -> {transformRule.TargetTerrain.GetDisplayName()} (Cost: {costText}, 1 AP) [M]");
+            _terraformTileButton.TooltipText = Loc.Format(
+                "hud.context.terraform_detail_tooltip",
+                actionLabel,
+                Loc.GetTerrainName(transformRule.SourceTerrain),
+                Loc.GetTerrainName(transformRule.TargetTerrain),
+                costText);
         }
     }
 

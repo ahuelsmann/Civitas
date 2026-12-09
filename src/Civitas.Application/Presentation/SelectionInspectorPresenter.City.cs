@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Localization;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
@@ -10,7 +11,7 @@ namespace Civitas.Application.Presentation;
 
 public sealed partial class SelectionInspectorPresenter
 {
-    private static SelectionInspectorSnapshot InspectCity(
+    private SelectionInspectorSnapshot InspectCity(
         MultiScaleCampaignSession campaign,
         HexCoord? selectedCoord,
         CityMap? activeCityMap,
@@ -24,15 +25,15 @@ public sealed partial class SelectionInspectorPresenter
         {
             return new SelectionInspectorSnapshot(
                 Scale: MapScale.City,
-                Title: "City Map",
+                Title: _localization.Get("inspector.city.title"),
                 Subtitle: activePlanetName,
                 CoordBadge: "--",
-                SummaryLine: string.Create(CultureInfo.InvariantCulture, $"No active settlement selected. Return to {activePlanetName} [1] and press [B] to settle."),
+                SummaryLine: _localization.Format("inspector.city.no_settlement", activePlanetName),
                 IsUnexplored: false,
                 SettlementSummary: settlementSummary,
                 Properties: [],
                 UnitStats: null,
-                ControlsHint: string.Create(CultureInfo.InvariantCulture, $"1 Back to {activePlanetName} · B Settle"),
+                ControlsHint: _localization.Format("inspector.city.empty_hint", activePlanetName),
                 StatusNotice: statusNotice);
         }
 
@@ -40,11 +41,11 @@ public sealed partial class SelectionInspectorPresenter
         SettlementStage stage = session.GetSettlementStage(activeCityMap.PlanetCoord);
         string stageName = stage switch
         {
-            SettlementStage.City => "Ancient City",
-            SettlementStage.PioneerCamp => "Pioneer Camp",
+            SettlementStage.City => _localization.Get("inspector.planet.ancient_city"),
+            SettlementStage.PioneerCamp => _localization.Get("inspector.planet.pioneer_camp"),
             _ => session.Sites.TryGetSiteAt(activeCityMap.PlanetCoord, out SpecializedSiteState? urbanSite)
-                ? string.Create(CultureInfo.InvariantCulture, $"{urbanSite.Name} ({SpecializedSiteCatalog.GetSpec(urbanSite.Kind).DisplayName})")
-                : "Urban Settlement",
+                ? string.Create(CultureInfo.InvariantCulture, $"{urbanSite.Name} ({_localization.GetSiteName(urbanSite.Kind)})")
+                : _localization.Get("inspector.city.urban_settlement"),
         };
         (int pCol, int pRow) = activeCityMap.PlanetCoord.ToOffset();
         ResourceYield cityYield = activeCityMap.CalculateTurnYield();
@@ -59,7 +60,9 @@ public sealed partial class SelectionInspectorPresenter
         (int cCol, int cRow) = tile.Coord.ToOffset();
         string coordBadge = FormatOffset(cCol, cRow);
         bool connected = activeCityMap.IsConnectedToTownHall(tile.Coord);
-        string toolLabel = string.IsNullOrWhiteSpace(activeCityToolName) ? "Inspect" : activeCityToolName;
+        string toolLabel = string.IsNullOrWhiteSpace(activeCityToolName)
+            ? _localization.Get("hud.city.inspect")
+            : activeCityToolName;
 
         string title;
         string zoneLabel;
@@ -74,99 +77,111 @@ public sealed partial class SelectionInspectorPresenter
         if (tile.Landmark != CityLandmarkKind.None)
         {
             ResourceYield landmarkBonus = CityMap.GetLandmarkBonusYield(tile.Landmark);
-            title = tile.Landmark.GetDisplayName();
-            zoneLabel = "Civic Landmark";
+            title = _localization.GetCityLandmarkName(tile.Landmark);
+            zoneLabel = _localization.Get("inspector.city.civic_landmark");
             zoneTone = InspectorPropertyTone.AccentBrass;
             buildingLabel = tile.Landmark == CityLandmarkKind.TownHall
-                ? "Central Hub (Immutable)"
-                : tile.Landmark.GetDisplayName();
+                ? _localization.Get("inspector.city.central_hub")
+                : title;
             roadStatusLabel = tile.HasRoad
-                ? "Paved Hub · Origin"
+                ? _localization.Get("inspector.city.paved_hub")
                 : connected
-                    ? "Connected to Town Hall"
-                    : "No Road Link";
+                    ? _localization.Get("inspector.city.connected")
+                    : _localization.Get("inspector.city.no_road");
             popJobsLabel = ResolveLandmarkPopJobsText(tile.Landmark);
             parcelYieldLabel = tile.Landmark == CityLandmarkKind.TownHall
-                ? "+100 Base Pop · Hub"
+                ? _localization.Get("inspector.city.townhall_yield")
                 : FormatStandardYield(landmarkBonus);
             landValueLabel = tile.Landmark == CityLandmarkKind.TownHall
-                ? "Prime Civic Core (100%)"
+                ? _localization.Get("inspector.city.lv_prime_core")
                 : connected
-                    ? "High · Active Landmark"
-                    : "Unlinked Landmark";
+                    ? _localization.Get("inspector.city.lv_high_landmark")
+                    : _localization.Get("inspector.city.lv_unlinked_landmark");
             yieldTone = InspectorPropertyTone.Positive;
         }
         else if (tile.HasRoad)
         {
-            title = "Asphalt Road";
-            zoneLabel = "Infrastructure";
+            title = _localization.Get("inspector.city.asphalt_road");
+            zoneLabel = _localization.Get("inspector.city.infrastructure");
             zoneTone = InspectorPropertyTone.AccentCyan;
-            buildingLabel = "Paved Corridor";
-            roadStatusLabel = connected ? "Linked to Town Hall" : "Isolated Road Segment";
-            popJobsLabel = "Transit Network";
-            parcelYieldLabel = "Connects R/C/I Growth";
-            landValueLabel = connected ? "Active Transit (Utility)" : "Isolated Corridor";
+            buildingLabel = _localization.Get("inspector.city.paved_corridor");
+            roadStatusLabel = connected
+                ? _localization.Get("inspector.city.linked_hall")
+                : _localization.Get("inspector.city.isolated_road");
+            popJobsLabel = _localization.Get("inspector.city.transit_network");
+            parcelYieldLabel = _localization.Get("inspector.city.connects_rci");
+            landValueLabel = connected
+                ? _localization.Get("inspector.city.active_transit")
+                : _localization.Get("inspector.city.isolated_corridor");
             yieldTone = InspectorPropertyTone.AccentCyan;
         }
         else if (tile.Zone != CityZoneKind.None)
         {
-            title = string.Create(CultureInfo.InvariantCulture, $"{tile.Zone.GetDisplayName()} Zone");
+            title = _localization.Format("inspector.city.zone_title", _localization.GetCityZoneName(tile.Zone));
             zoneLabel = tile.Zone switch
             {
-                CityZoneKind.Residential => "Residential (R)",
-                CityZoneKind.Commercial => "Commercial (C)",
-                CityZoneKind.Industrial => "Industrial (I)",
-                _ => tile.Zone.GetDisplayName(),
+                CityZoneKind.Residential => _localization.Get("inspector.city.zone_res"),
+                CityZoneKind.Commercial => _localization.Get("inspector.city.zone_com"),
+                CityZoneKind.Industrial => _localization.Get("inspector.city.zone_ind"),
+                _ => _localization.GetCityZoneName(tile.Zone),
             };
             zoneTone = InspectorPropertyTone.Positive;
-            buildingLabel = string.Create(CultureInfo.InvariantCulture, $"Level {tile.DevelopmentLevel}/{CityTileState.MaxDevelopmentLevel}");
-            roadStatusLabel = connected ? "Connected to Town Hall" : "No Road Link (Stalled)";
+            buildingLabel = _localization.Format("inspector.city.level_format", tile.DevelopmentLevel, CityTileState.MaxDevelopmentLevel);
+            roadStatusLabel = connected
+                ? _localization.Get("inspector.city.connected")
+                : _localization.Get("inspector.city.no_road_stalled");
             popJobsLabel = ResolveZonePopJobsText(activeCityMap, tile.Zone, tile.DevelopmentLevel, connected);
             ResourceYield zoneYield = CalculateZoneParcelYield(activeCityMap, tile.Zone, tile.DevelopmentLevel, connected);
             parcelYieldLabel = connected && tile.DevelopmentLevel > 0
                 ? FormatStandardYield(zoneYield)
-                : (connected ? "Growing next turn" : "Requires road link");
+                : (connected ? _localization.Get("inspector.city.growing_next_turn") : _localization.Get("inspector.city.requires_road"));
             landValueLabel = !connected
-                ? "Low (Unlinked)"
+                ? _localization.Get("inspector.city.lv_low")
                 : tile.DevelopmentLevel switch
                 {
-                    >= 3 => "Prime (100% Density)",
-                    2 => "High (67% Density)",
-                    1 => "Medium (33% Density)",
-                    _ => "Developing (0%)",
+                    >= 3 => _localization.Get("inspector.city.lv_prime"),
+                    2 => _localization.Get("inspector.city.lv_high"),
+                    1 => _localization.Get("inspector.city.lv_medium"),
+                    _ => _localization.Get("inspector.city.lv_developing"),
                 };
             yieldTone = connected && tile.DevelopmentLevel > 0 ? InspectorPropertyTone.Positive : InspectorPropertyTone.Muted;
         }
         else
         {
-            title = "Unzoned Parcel";
-            zoneLabel = "Unzoned";
+            title = _localization.Get("inspector.city.unzoned_title");
+            zoneLabel = _localization.Get("inspector.city.unzoned_zone");
             zoneTone = InspectorPropertyTone.Muted;
-            buildingLabel = "Open Urban Lot";
-            roadStatusLabel = connected ? "Adjacent to Road Network" : "No Road Link";
-            popJobsLabel = "0 Pop / 0 Jobs";
-            parcelYieldLabel = "Ready for Road / Zone";
-            landValueLabel = connected ? "Serviced Lot (0% Used)" : "Unserviced Lot (0% Used)";
+            buildingLabel = _localization.Get("inspector.city.open_lot");
+            roadStatusLabel = connected
+                ? _localization.Get("inspector.city.adjacent_road")
+                : _localization.Get("inspector.city.no_road");
+            popJobsLabel = _localization.Get("inspector.city.pop_zero");
+            parcelYieldLabel = _localization.Get("inspector.city.ready_for_zone");
+            landValueLabel = connected
+                ? _localization.Get("inspector.city.serviced_lot")
+                : _localization.Get("inspector.city.unserviced_lot");
             yieldTone = InspectorPropertyTone.Muted;
         }
 
-        string subtitle = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{stageName} ({pCol}, {pRow}) · Tool: {toolLabel}");
+        string subtitle = _localization.Format("inspector.city.subtitle", stageName, pCol, pRow, toolLabel);
 
         string summary = string.IsNullOrWhiteSpace(statusNotice)
-            ? string.Create(CultureInfo.InvariantCulture, $"{zoneLabel} · {roadStatusLabel} · City Yield {FormatStandardYield(cityYield, includeZero: true)}")
+            ? _localization.Format("inspector.city.summary", zoneLabel, roadStatusLabel, FormatStandardYield(cityYield, includeZero: true))
             : statusNotice;
+
+        string cityTotalStatus = activeCityMap.HasSpaceport
+            ? _localization.Get("inspector.summary.spaceport")
+            : _localization.Get("inspector.summary.urban");
 
         var properties = new List<InspectorPropertyEntry>(7)
         {
-            new("Zone", zoneLabel, zoneTone),
-            new("Structure", buildingLabel, InspectorPropertyTone.AccentBrass),
-            new("Road", roadStatusLabel, connected ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Warning),
-            new("Pop / Jobs", popJobsLabel, InspectorPropertyTone.Neutral),
-            new("Parcel Yield", parcelYieldLabel, yieldTone),
-            new("Land Value", landValueLabel, connected ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted),
-            new("City Total", string.Create(CultureInfo.InvariantCulture, $"{FormatStandardYield(cityYield, includeZero: true)} · {(activeCityMap.HasSpaceport ? "Spaceport" : "Urban")}"), InspectorPropertyTone.AccentBrass),
+            new(PropLabel("Zone"), zoneLabel, zoneTone),
+            new(PropLabel("Structure"), buildingLabel, InspectorPropertyTone.AccentBrass),
+            new(PropLabel("Road"), roadStatusLabel, connected ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Warning),
+            new(PropLabel("PopJobs"), popJobsLabel, InspectorPropertyTone.Neutral),
+            new(PropLabel("ParcelYield"), parcelYieldLabel, yieldTone),
+            new(PropLabel("LandValue"), landValueLabel, connected ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted),
+            new(PropLabel("CityTotal"), _localization.Format("inspector.city.total_format", FormatStandardYield(cityYield, includeZero: true), cityTotalStatus), InspectorPropertyTone.AccentBrass),
         };
 
         return new SelectionInspectorSnapshot(
@@ -179,24 +194,24 @@ public sealed partial class SelectionInspectorPresenter
             SettlementSummary: settlementSummary,
             Properties: properties,
             UnitStats: null,
-            ControlsHint: string.Create(CultureInfo.InvariantCulture, $"LMB Build/Inspect · RMB Orbit · V Inspect · 4 Road · 5-7 R/C/I · 8/9/P Landmarks · 1 {activePlanetName}"),
+            ControlsHint: _localization.Format("inspector.city.hint", activePlanetName),
             StatusNotice: statusNotice);
     }
 
-    private static string ResolveLandmarkPopJobsText(CityLandmarkKind landmark) =>
+    private string ResolveLandmarkPopJobsText(CityLandmarkKind landmark) =>
         landmark switch
         {
-            CityLandmarkKind.TownHall => "+100 Base Pop · Civic Hub",
-            CityLandmarkKind.Granary => "+100 Pop · +50/Res",
-            CityLandmarkKind.Marketplace => "Commerce Hub (+1C/Com)",
-            CityLandmarkKind.Barracks => "Garrison & Unit Training",
-            CityLandmarkKind.University => "Academic Research (+5C)",
-            CityLandmarkKind.PowerPlant => "Grid Power (+1M/Ind)",
-            CityLandmarkKind.Spaceport => "Orbital Launchpad",
-            _ => "Civic Staff",
+            CityLandmarkKind.TownHall => _localization.Get("inspector.city.lm_townhall"),
+            CityLandmarkKind.Granary => _localization.Get("inspector.city.lm_granary"),
+            CityLandmarkKind.Marketplace => _localization.Get("inspector.city.lm_market"),
+            CityLandmarkKind.Barracks => _localization.Get("inspector.city.lm_barracks"),
+            CityLandmarkKind.University => _localization.Get("inspector.city.lm_university"),
+            CityLandmarkKind.PowerPlant => _localization.Get("inspector.city.lm_powerplant"),
+            CityLandmarkKind.Spaceport => _localization.Get("inspector.city.lm_spaceport"),
+            _ => _localization.Get("inspector.city.lm_staff"),
         };
 
-    private static string ResolveZonePopJobsText(
+    private string ResolveZonePopJobsText(
         CityMap cityMap,
         CityZoneKind zone,
         int level,
@@ -204,7 +219,7 @@ public sealed partial class SelectionInspectorPresenter
     {
         if (!connected)
         {
-            return "0 (Needs Road Link)";
+            return _localization.Get("inspector.city.needs_road");
         }
 
         switch (zone)
@@ -224,18 +239,18 @@ public sealed partial class SelectionInspectorPresenter
                         pop += 50;
                     }
 
-                    return string.Create(CultureInfo.InvariantCulture, $"{pop:N0} Residents");
+                    return _localization.Format("inspector.city.residents", pop.ToString("N0", _localization.CurrentLanguage.GetCultureInfo()));
                 }
 
             case CityZoneKind.Commercial:
                 return level == 0
-                    ? "Developing Commerce"
-                    : string.Create(CultureInfo.InvariantCulture, $"{level * 40} Commercial Jobs");
+                    ? _localization.Get("inspector.city.developing_com")
+                    : _localization.Format("inspector.city.com_jobs", level * 40);
 
             case CityZoneKind.Industrial:
                 return level == 0
-                    ? "Developing Industry"
-                    : string.Create(CultureInfo.InvariantCulture, $"{level * 45} Industrial Jobs");
+                    ? _localization.Get("inspector.city.developing_ind")
+                    : _localization.Format("inspector.city.ind_jobs", level * 45);
 
             default:
                 return "0";

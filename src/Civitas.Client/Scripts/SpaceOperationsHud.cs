@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Localization;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -26,6 +27,10 @@ internal readonly record struct SpaceHudCallbacks(
 public partial class SpaceOperationsHud : CanvasLayer
 {
     private SpaceHudCallbacks? _callbacks;
+    private ILocalizationService? _localization;
+    private ILocalizationService? _subscribedLocalization;
+
+    private ILocalizationService Loc => _localization ??= new EmbeddedJsonLocalizationService(CivitasLanguage.English);
 
     private PanelContainer _panel = null!;
     private Label _headerTitleLabel = null!;
@@ -47,9 +52,105 @@ public partial class SpaceOperationsHud : CanvasLayer
 
     private string _renderedSignature = string.Empty;
 
+    internal void SetLocalizationService(ILocalizationService localization)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (ReferenceEquals(_localization, localization) && _subscribedLocalization is not null)
+        {
+            return;
+        }
+
+        UnsubscribeFromLocalization();
+        _localization = localization;
+        if (IsInsideTree())
+        {
+            SubscribeToLocalization();
+            ApplyLocalization();
+        }
+    }
+
     internal void Initialize(SpaceHudCallbacks callbacks)
     {
         _callbacks = callbacks;
+    }
+
+    public override void _EnterTree()
+    {
+        SubscribeToLocalization();
+        ApplyLocalization();
+    }
+
+    public override void _ExitTree()
+    {
+        UnsubscribeFromLocalization();
+    }
+
+    private void SubscribeToLocalization()
+    {
+        ILocalizationService target = Loc;
+        if (ReferenceEquals(_subscribedLocalization, target))
+        {
+            return;
+        }
+
+        UnsubscribeFromLocalization();
+        _subscribedLocalization = target;
+        _subscribedLocalization.LanguageChanged += OnLanguageChanged;
+    }
+
+    private void UnsubscribeFromLocalization()
+    {
+        if (_subscribedLocalization is not null)
+        {
+            _subscribedLocalization.LanguageChanged -= OnLanguageChanged;
+            _subscribedLocalization = null;
+        }
+    }
+
+    private void OnLanguageChanged(object? sender, CivitasLanguage language)
+    {
+        if (!IsInsideTree())
+        {
+            return;
+        }
+
+        if (OS.GetThreadCallerId() == OS.GetMainThreadId())
+        {
+            ApplyLocalization();
+            return;
+        }
+
+        Callable.From(ApplyLocalizationIfInsideTree).CallDeferred();
+    }
+
+    private void ApplyLocalizationIfInsideTree()
+    {
+        if (IsInsideTree() && !IsQueuedForDeletion())
+        {
+            ApplyLocalization();
+        }
+    }
+
+    private void ApplyLocalization()
+    {
+        _renderedSignature = string.Empty;
+        if (_panel is null)
+        {
+            return;
+        }
+
+        HudKeycapFactory.SetButtonLabel(_buildSpaceportButton, Loc.Get("space.btn_spaceport"));
+        _buildSpaceportButton.TooltipText = Loc.Get("space.btn_spaceport_tooltip");
+        HudKeycapFactory.SetButtonLabel(_launchProbeButton, Loc.Get("space.btn_probe"));
+        _launchProbeButton.TooltipText = Loc.Get("space.btn_probe_tooltip");
+        HudKeycapFactory.SetButtonLabel(_launchColonyButton, Loc.Get("space.btn_colony"));
+        _launchColonyButton.TooltipText = Loc.Get("space.btn_colony_tooltip");
+        _autoExploreButton.TooltipText = Loc.Get("space.btn_auto_tooltip");
+        HudKeycapFactory.SetButtonLabel(_landColonyButton, Loc.Get("space.btn_land"));
+        _landColonyButton.TooltipText = Loc.Get("space.btn_land_tooltip");
+        _jumpGateButton.TooltipText = Loc.Get("space.btn_gate_tooltip");
+        _returnHomeSystemButton.Text = Loc.Get("space.btn_sol_system");
+        _returnHomeSystemButton.TooltipText = Loc.Get("space.btn_sol_system_tooltip");
     }
 
     public override void _Ready()
@@ -116,7 +217,7 @@ public partial class SpaceOperationsHud : CanvasLayer
         launchRow.AddThemeConstantOverride("separation", 6);
 
         _buildSpaceportButton = HudKeycapFactory.CreateKeycapButton(
-            "Spaceport",
+            Loc.Get("space.btn_spaceport"),
             "K",
             KeycapAccent.Cyan,
             isActive: false,
@@ -125,13 +226,13 @@ public partial class SpaceOperationsHud : CanvasLayer
             padV: 4,
             fontSize: 13,
             name: "BuildSpaceportButton",
-            tooltipText: "Build orbital Spaceport on settled planet (Cost: 8 Materials, 4 Energy) [K]");
+            tooltipText: Loc.Get("space.btn_spaceport_tooltip"));
         _buildSpaceportButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_buildSpaceportButton, isActive: false, brassAccent: true, padH: 8, padV: 4, fontSize: 13);
         _buildSpaceportButton.Pressed += () => _callbacks?.BuildSpaceport();
 
         _launchProbeButton = HudKeycapFactory.CreateKeycapButton(
-            "Probe",
+            Loc.Get("space.btn_probe"),
             "P",
             KeycapAccent.Cyan,
             isActive: false,
@@ -140,13 +241,13 @@ public partial class SpaceOperationsHud : CanvasLayer
             padV: 4,
             fontSize: 13,
             name: "LaunchProbeButton",
-            tooltipText: "Launch Space Probe into Earth orbit (Cost: 6 Mat, 3 Eng, 8 Cr) [P]");
+            tooltipText: Loc.Get("space.btn_probe_tooltip"));
         _launchProbeButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_launchProbeButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 13);
         _launchProbeButton.Pressed += () => _callbacks?.LaunchProbe();
 
         _launchColonyButton = HudKeycapFactory.CreateKeycapButton(
-            "Colony",
+            Loc.Get("space.btn_colony"),
             "C",
             KeycapAccent.Cyan,
             isActive: false,
@@ -155,7 +256,7 @@ public partial class SpaceOperationsHud : CanvasLayer
             padV: 4,
             fontSize: 13,
             name: "LaunchColonyButton",
-            tooltipText: "Launch Colony Ship into Earth orbit (Cost: 10 Mat, 4 Eng, 2 Fuel, 15 Cr) [C]");
+            tooltipText: Loc.Get("space.btn_colony_tooltip"));
         _launchColonyButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_launchColonyButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 13);
         _launchColonyButton.Pressed += () => _callbacks?.LaunchColonyShip();
@@ -182,7 +283,7 @@ public partial class SpaceOperationsHud : CanvasLayer
         _unitActionRow.AddThemeConstantOverride("separation", 6);
 
         _autoExploreButton = HudKeycapFactory.CreateKeycapButton(
-            "Auto",
+            Loc.Get("space.btn_auto"),
             "X",
             KeycapAccent.Cyan,
             isActive: false,
@@ -191,12 +292,12 @@ public partial class SpaceOperationsHud : CanvasLayer
             padV: 4,
             fontSize: 13,
             name: "AutoExploreButton",
-            tooltipText: "Toggle automatic Fog frontier exploration on End Turn [X]");
+            tooltipText: Loc.Get("space.btn_auto_tooltip"));
         _autoExploreButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _autoExploreButton.Pressed += () => _callbacks?.ToggleAutoExplore();
 
         _landColonyButton = HudKeycapFactory.CreateKeycapButton(
-            "Land",
+            Loc.Get("space.btn_land"),
             "L",
             KeycapAccent.Cyan,
             isActive: false,
@@ -205,13 +306,13 @@ public partial class SpaceOperationsHud : CanvasLayer
             padV: 4,
             fontSize: 13,
             name: "LandColonyButton",
-            tooltipText: "Land Colony Ship on revealed Moon or Planet to colonize it [L]");
+            tooltipText: Loc.Get("space.btn_land_tooltip"));
         _landColonyButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_landColonyButton, isActive: false, brassAccent: true, padH: 8, padV: 4, fontSize: 13);
         _landColonyButton.Pressed += () => _callbacks?.LandColonyShip();
 
         _jumpGateButton = HudKeycapFactory.CreateKeycapButton(
-            "Gate",
+            Loc.Get("space.btn_gate"),
             "J",
             KeycapAccent.Cyan,
             isActive: false,
@@ -220,7 +321,7 @@ public partial class SpaceOperationsHud : CanvasLayer
             padV: 4,
             fontSize: 13,
             name: "JumpGateButton",
-            tooltipText: "Transit Jump Gate between Star System and Galaxy [J]");
+            tooltipText: Loc.Get("space.btn_gate_tooltip"));
         _jumpGateButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_jumpGateButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 13);
         _jumpGateButton.Pressed += () => _callbacks?.TransitJumpGate();
@@ -240,9 +341,9 @@ public partial class SpaceOperationsHud : CanvasLayer
         _returnHomeSystemButton = new Button
         {
             Name = "ReturnHomeSystemButton",
-            Text = "Sol System",
+            Text = Loc.Get("space.btn_sol_system"),
             Visible = false,
-            TooltipText = "Switch back to Sol Home Star System",
+            TooltipText = Loc.Get("space.btn_sol_system_tooltip"),
         };
         CivitasUiTheme.ApplyPillButtonTheme(_returnHomeSystemButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 12);
         _returnHomeSystemButton.Pressed += () => _callbacks?.SwitchToHomeSystem();
@@ -310,26 +411,27 @@ public partial class SpaceOperationsHud : CanvasLayer
 
         _renderedSignature = signature;
 
-        string activeSystemName = campaign.Universe.FindStarSystem(campaign.ActiveStarSystemCoord)?.Name ?? (isOuterSystem ? "Outer Star System" : "Sol");
+        string activeSystemName = campaign.Universe.FindStarSystem(campaign.ActiveStarSystemCoord)?.Name ?? (isOuterSystem ? Loc.Get("space.header_outer_system") : "Sol");
         bool isColonizedBody = campaign.ActiveStarSystemSession.ColonizedPlanets.ContainsKey(campaign.ActivePlanetCoord);
         _headerTitleLabel.Text = activeScale switch
         {
             MapScale.Planet => campaign.IsOnHomePlanet
-                ? "Earth (Homeworld)"
-                : string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{campaign.ActivePlanetDescriptor.Name} ({(isColonizedBody ? "Colony" : "Surface")})"),
-            MapScale.StarSystem => string.Create(CultureInfo.InvariantCulture, $"{activeSystemName} Star System"),
-            _ => "Galactic Sector",
+                ? Loc.Get("space.header_homeworld")
+                : Loc.Format(
+                    "space.header_planet",
+                    campaign.ActivePlanetDescriptor.Name,
+                    Loc.Get(isColonizedBody ? "space.header_colony" : "space.header_surface")),
+            MapScale.StarSystem => Loc.Format("space.header_starsystem", activeSystemName),
+            _ => Loc.Get("space.header_galaxy"),
         };
-        _headerStatusLabel.Text = homeHasSpaceport ? "Spaceport Online" : "No Spaceport";
+        _headerStatusLabel.Text = Loc.Get(homeHasSpaceport ? "space.status_online" : "space.status_offline");
         _headerStatusLabel.AddThemeColorOverride(
             "font_color",
             homeHasSpaceport ? CivitasUiTheme.CyanAccent : CivitasUiTheme.BrassAccent);
 
-        _spaceMetalsLabel.Text = string.Create(CultureInfo.InvariantCulture, $"Metals {stock.SpaceMetals} (+{yield.SpaceMetals})");
-        _fusionFuelLabel.Text = string.Create(CultureInfo.InvariantCulture, $"Fuel {stock.FusionFuel} (+{yield.FusionFuel})");
-        _exoticsLabel.Text = string.Create(CultureInfo.InvariantCulture, $"Exotics {stock.Exotics} (+{yield.Exotics})");
+        _spaceMetalsLabel.Text = Loc.Format("space.metals", stock.SpaceMetals, yield.SpaceMetals);
+        _fusionFuelLabel.Text = Loc.Format("space.fuel", stock.FusionFuel, yield.FusionFuel);
+        _exoticsLabel.Text = Loc.Format("space.exotics", stock.Exotics, yield.Exotics);
 
         HudKeycapFactory.SetButtonDisabled(_buildSpaceportButton, !canBuildSpaceport);
         HudKeycapFactory.SetButtonDisabled(_launchProbeButton, !canLaunchProbe);
@@ -339,13 +441,17 @@ public partial class SpaceOperationsHud : CanvasLayer
         {
             (int uCol, int uRow) = selectedUnit.Position.ToOffset();
             _unitStatusLabel.Visible = true;
-            _unitStatusLabel.Text = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{selectedUnit.Kind.GetDisplayName()} ({uCol}, {uRow}) · MP {selectedUnit.MovementPoints}/{selectedUnit.MaxMovementPoints} · Hold RMB Drag Move");
+            _unitStatusLabel.Text = Loc.Format(
+                "space.unit_status",
+                Loc.GetSpaceUnitName(selectedUnit.Kind),
+                uCol,
+                uRow,
+                selectedUnit.MovementPoints,
+                selectedUnit.MaxMovementPoints);
             _unitActionRow.Visible = true;
 
             HudKeycapFactory.SetButtonDisabled(_autoExploreButton, false);
-            HudKeycapFactory.SetButtonLabel(_autoExploreButton, selectedUnit.AutoExplore ? "Auto: ON" : "Auto");
+            HudKeycapFactory.SetButtonLabel(_autoExploreButton, Loc.Get(selectedUnit.AutoExplore ? "space.btn_auto_on" : "space.btn_auto"));
             CivitasUiTheme.ApplyPillButtonTheme(
                 _autoExploreButton,
                 isActive: selectedUnit.AutoExplore,
@@ -355,7 +461,7 @@ public partial class SpaceOperationsHud : CanvasLayer
                 fontSize: 13);
             HudKeycapFactory.SetButtonDisabled(_landColonyButton, !canLand);
             HudKeycapFactory.SetButtonDisabled(_jumpGateButton, !canJumpGate);
-            HudKeycapFactory.SetButtonLabel(_jumpGateButton, activeScale == MapScale.Galaxy ? "Enter" : "Gate");
+            HudKeycapFactory.SetButtonLabel(_jumpGateButton, Loc.Get(activeScale == MapScale.Galaxy ? "space.btn_enter" : "space.btn_gate"));
         }
         else
         {
@@ -366,8 +472,8 @@ public partial class SpaceOperationsHud : CanvasLayer
                     ? campaign.ActiveStarSystemSession.Units.Count
                     : campaign.GalaxySession.Units.Count;
                 _unitStatusLabel.Text = unitCount > 0
-                    ? string.Create(CultureInfo.InvariantCulture, $"{unitCount} active spacecraft — LMB click a ship to command.")
-                    : "Build Spaceport [K] & launch Probe [P] or Colony Ship [C].";
+                    ? Loc.Format("space.active_craft", unitCount)
+                    : Loc.Get("space.launch_prompt");
             }
 
             _unitActionRow.Visible = false;
@@ -401,9 +507,7 @@ public partial class SpaceOperationsHud : CanvasLayer
             var btn = new Button
             {
                 Text = planet.Descriptor.Name,
-                TooltipText = string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Switch to {planet.Descriptor.Name} ({planet.Descriptor.Kind})"),
+                TooltipText = Loc.Format("space.switch_planet_tooltip", planet.Descriptor.Name, Loc.GetPlanetKindName(planet.Descriptor.Kind)),
             };
             CivitasUiTheme.ApplyPillButtonTheme(btn, isActive: isSelected, brassAccent: !planet.IsHomeworld, padH: 8, padV: 3, fontSize: 12);
             HexCoord capturedCoord = planet.SystemCoord;

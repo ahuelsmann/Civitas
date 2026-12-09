@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Localization;
 using Civitas.Core.AI;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
@@ -15,7 +16,7 @@ namespace Civitas.Application.Presentation;
 
 public sealed partial class SelectionInspectorPresenter
 {
-    private static SelectionInspectorSnapshot InspectPlanet(
+    private SelectionInspectorSnapshot InspectPlanet(
         MultiScaleCampaignSession campaign,
         HexCoord? selectedCoord,
         bool isFogEnabled,
@@ -37,15 +38,15 @@ public sealed partial class SelectionInspectorPresenter
         {
             return new SelectionInspectorSnapshot(
                 Scale: MapScale.Planet,
-                Title: "Planetary Survey",
+                Title: _localization.Get("inspector.planet.survey_title"),
                 Subtitle: planetName,
                 CoordBadge: "--",
-                SummaryLine: "Click any planetary hex to inspect terrain, yields, weather, sites, or units.",
+                SummaryLine: _localization.Get("inspector.planet.survey_summary"),
                 IsUnexplored: false,
                 SettlementSummary: settlementSummary,
                 Properties: [],
                 UnitStats: null,
-                ControlsHint: "LMB Select · RMB Drag Move · E Action · B Settle · Enter Turn",
+                ControlsHint: _localization.Get("inspector.planet.survey_hint"),
                 StatusNotice: statusNotice);
         }
 
@@ -57,21 +58,21 @@ public sealed partial class SelectionInspectorPresenter
         {
             return new SelectionInspectorSnapshot(
                 Scale: MapScale.Planet,
-                Title: "Unexplored Territory",
-                Subtitle: string.Create(CultureInfo.InvariantCulture, $"{planetName} · Cloud Fog"),
+                Title: _localization.Get("inspector.planet.unexplored_title"),
+                Subtitle: _localization.Format("inspector.planet.unexplored_subtitle", planetName),
                 CoordBadge: coordBadge,
-                SummaryLine: "Shrouded in Cloud Fog. Move a unit near the frontier to survey.",
+                SummaryLine: _localization.Get("inspector.planet.unexplored_summary"),
                 IsUnexplored: true,
                 SettlementSummary: settlementSummary,
                 Properties:
                 [
-                    new("Visibility", "Unexplored", InspectorPropertyTone.Muted),
-                    new("Terrain", "Unknown", InspectorPropertyTone.Muted),
-                    new("Resources", "Unscanned", InspectorPropertyTone.Muted),
-                    new("Weather", bodyKind.SupportsWeather() ? "Unknown" : "Airless / No Weather", InspectorPropertyTone.Muted),
+                    new(PropLabel("Visibility"), _localization.Get("inspector.planet.unexplored_val"), InspectorPropertyTone.Muted),
+                    new(PropLabel("Terrain"), _localization.Get("inspector.planet.unknown_val"), InspectorPropertyTone.Muted),
+                    new(PropLabel("Resources"), _localization.Get("inspector.planet.unscanned_val"), InspectorPropertyTone.Muted),
+                    new(PropLabel("Weather"), bodyKind.SupportsWeather() ? _localization.Get("inspector.planet.unknown_val") : _localization.Get("inspector.planet.airless"), InspectorPropertyTone.Muted),
                 ],
                 UnitStats: null,
-                ControlsHint: "LMB Select · RMB Drag Move near Frontier · O Fog · Enter Turn",
+                ControlsHint: _localization.Get("inspector.planet.unexplored_hint"),
                 StatusNotice: statusNotice);
         }
 
@@ -80,8 +81,8 @@ public sealed partial class SelectionInspectorPresenter
             ? planetMap.GetTerrainVariant(col, row)
             : TerrainVariant.Standard;
         TerrainVariant effectiveVariant = TerrainVariantCatalog.ResolveEffectiveVariant(bodyKind, terrain, rawVariant);
-        string variantName = TerrainVariantCatalog.GetVariantDisplayName(terrain, effectiveVariant, bodyKind);
-        string terrainLabel = string.Create(CultureInfo.InvariantCulture, $"{terrain.GetDisplayName()} · {variantName}");
+        string variantName = _localization.GetTerrainVariantName(terrain, effectiveVariant, bodyKind);
+        string terrainLabel = string.Create(CultureInfo.InvariantCulture, $"{_localization.GetTerrainName(terrain)} · {variantName}");
 
         bool hasRoad = session.RoadTiles.Contains(canonicalCoord);
         string passabilityText = FormatPassabilityAndDefense(terrain, hasRoad);
@@ -127,15 +128,15 @@ public sealed partial class SelectionInspectorPresenter
 
         var properties = new List<InspectorPropertyEntry>(12)
         {
-            new("Terrain", terrainLabel, InspectorPropertyTone.AccentCyan),
-            new("Climate", climateText, InspectorPropertyTone.Neutral),
-            new("Access", passabilityText, terrain.IsPassableByLandUnit() ? InspectorPropertyTone.Positive : InspectorPropertyTone.Warning),
-            new("Yield", FormatTileYieldProperty(tileYield, isWorked, yieldBreakdown), hasPositiveYield ? InspectorPropertyTone.Positive : InspectorPropertyTone.Muted),
+            new(PropLabel("Terrain"), terrainLabel, InspectorPropertyTone.AccentCyan),
+            new(PropLabel("Climate"), climateText, InspectorPropertyTone.Neutral),
+            new(PropLabel("Access"), passabilityText, terrain.IsPassableByLandUnit() ? InspectorPropertyTone.Positive : InspectorPropertyTone.Warning),
+            new(PropLabel("Yield"), FormatTileYieldProperty(tileYield, isWorked, yieldBreakdown), hasPositiveYield ? InspectorPropertyTone.Positive : InspectorPropertyTone.Muted),
         };
 
         if (deposit is { } activeDeposit)
         {
-            properties.Add(new("Deposit", FormatDepositSummary(activeDeposit), InspectorPropertyTone.AccentBrass));
+            properties.Add(new(PropLabel("Deposit"), FormatDepositSummary(activeDeposit), InspectorPropertyTone.AccentBrass));
         }
 
         if (improvement != TileImprovementKind.None)
@@ -143,17 +144,17 @@ public sealed partial class SelectionInspectorPresenter
             ResourceYield impBonus = TileImprovementCatalog.GetYieldBonus(improvement, terrain, deposit);
             string impText = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{improvement.GetDisplayName()} ({FormatStandardYield(impBonus)})");
-            properties.Add(new("Improve", impText, InspectorPropertyTone.Positive));
+                $"{_localization.GetImprovementName(improvement)} ({FormatStandardYield(impBonus)})");
+            properties.Add(new(PropLabel("Improve"), impText, InspectorPropertyTone.Positive));
         }
 
         properties.Add(new(
-            "Road",
-            hasRoad ? "Paved Road (Road Stride)" : "None",
+            PropLabel("Road"),
+            hasRoad ? _localization.Get("inspector.planet.road_paved") : _localization.Get("inspector.planet.road_none"),
             hasRoad ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted));
 
         (string weatherText, InspectorPropertyTone weatherTone) = FormatPlanetWeather(session, bodyKind, terrain, canonicalCoord, vis);
-        properties.Add(new("Weather", weatherText, weatherTone));
+        properties.Add(new(PropLabel("Weather"), weatherText, weatherTone));
 
         (string ownerText, InspectorPropertyTone ownerTone) = FormatTerritoryAndBorder(
             session,
@@ -162,7 +163,7 @@ public sealed partial class SelectionInspectorPresenter
             visibleSite,
             settlementStage,
             rivalOwner);
-        properties.Add(new("Territory", ownerText, ownerTone));
+        properties.Add(new(PropLabel("Territory"), ownerText, ownerTone));
 
         AppendSiteOrSettlementProperties(
             session,
@@ -174,17 +175,13 @@ public sealed partial class SelectionInspectorPresenter
 
         if (unitStats is not null)
         {
-            string combatInfo = string.Create(
-                CultureInfo.InvariantCulture,
-                $"Vis {unitStats.VisionRadius} · Str {unitStats.CombatStrength ?? 0}");
+            string combatInfo = _localization.Format("inspector.planet.combat_info", unitStats.VisionRadius, unitStats.CombatStrength ?? 0);
             if (unitStats.StealthLevel > 0 || unitStats.DetectionLevel > 0)
             {
-                combatInfo = string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{combatInfo} · Stl {unitStats.StealthLevel}/Det {unitStats.DetectionLevel}");
+                combatInfo = _localization.Format("inspector.planet.stealth_info", combatInfo, unitStats.StealthLevel, unitStats.DetectionLevel);
             }
 
-            properties.Add(new("Unit", string.Create(CultureInfo.InvariantCulture, $"{unitStats.StatusSummary} · {combatInfo}"), unitStats.IsPlayerOwned ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Warning));
+            properties.Add(new(PropLabel("Unit"), string.Create(CultureInfo.InvariantCulture, $"{unitStats.StatusSummary} · {combatInfo}"), unitStats.IsPlayerOwned ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Warning));
         }
 
         (string title, string subtitle, string summary) = BuildPlanetHeaderAndSummary(
@@ -199,8 +196,8 @@ public sealed partial class SelectionInspectorPresenter
             statusNotice);
 
         string controlsHint = displayUnit is { Kind: UnitKind.RoadBuilder, IsAlive: true } && unitStats?.IsPlayerOwned == true
-            ? "LMB Select · RMB Drag Move · E Road · I Improve · M Terraform · Enter Turn"
-            : "LMB Select · RMB Drag Move · E Action · F Fortify · B Settle · Z Site · Enter Turn";
+            ? _localization.Get("inspector.planet.hint_engineer")
+            : _localization.Get("inspector.planet.hint_default");
 
         return new SelectionInspectorSnapshot(
             Scale: MapScale.Planet,

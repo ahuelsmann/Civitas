@@ -1,0 +1,194 @@
+using System.Globalization;
+using Civitas.Core.AI;
+using Civitas.Core.City;
+using Civitas.Core.Economy;
+using Civitas.Core.Generation;
+using Civitas.Core.Improvements;
+using Civitas.Core.Simulation;
+using Civitas.Core.Sites;
+using Civitas.Core.Space;
+using Civitas.Core.Units;
+using Civitas.Core.Universe;
+using Civitas.Core.Weather;
+using Civitas.Core.World;
+
+namespace Civitas.Application.Localization;
+
+/// <summary>
+/// Convenience helpers translating <c>Civitas.Core</c> enums and scales through an <see cref="ILocalizationService"/>
+/// while keeping <c>Civitas.Core</c> completely free of localization dependencies.
+/// </summary>
+public static class LocalizationDisplayHelpers
+{
+    public static string GetScaleName(this ILocalizationService localization, MapScale scale)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"scale.{scale}");
+    }
+
+    public static string GetTerrainName(this ILocalizationService localization, TerrainKind terrain)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.terrain.{terrain}");
+    }
+
+    public static string GetUnitName(this ILocalizationService localization, UnitKind unitKind)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.unit.{unitKind}");
+    }
+
+    public static string GetUnitActionName(this ILocalizationService localization, UnitActionKind actionKind)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.unit_action.{actionKind}");
+    }
+
+    public static string GetWeatherName(this ILocalizationService localization, WeatherKind weatherKind)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.weather.{weatherKind}");
+    }
+
+    public static string GetImprovementName(this ILocalizationService localization, TileImprovementKind improvement)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.improvement.{improvement}");
+    }
+
+    public static string GetSiteName(this ILocalizationService localization, SpecializedSiteKind siteKind)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.site.{siteKind}");
+    }
+
+    public static string GetCityLandmarkName(this ILocalizationService localization, CityLandmarkKind landmark)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.city_landmark.{landmark}");
+    }
+
+    public static string GetCityZoneName(this ILocalizationService localization, CityZoneKind zone)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.city_zone.{zone}");
+    }
+
+    public static string GetResourceName(this ILocalizationService localization, ResourceKind resource)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.resource.{resource}");
+    }
+
+    public static string GetPlanetBodyKindName(this ILocalizationService localization, PlanetBodyKind bodyKind)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.body_kind.{bodyKind}");
+    }
+
+    public static string GetSpaceUnitName(this ILocalizationService localization, SpaceUnitKind unitKind)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.space_unit.{unitKind}");
+    }
+
+    public static string GetSpectralClassName(this ILocalizationService localization, SunSpectralClass spectral)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.spectral.{spectral}");
+    }
+
+    public static string GetStarColorName(this ILocalizationService localization, StarColor color)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.star_color.{color}");
+    }
+
+    public static string GetStarSizeName(this ILocalizationService localization, StarSize size)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.star_size.{size}");
+    }
+
+    public static string GetStrategyName(this ILocalizationService localization, AiStrategyProfile strategy)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.strategy.{strategy}");
+    }
+
+    public static string GetPlanetKindName(this ILocalizationService localization, PlanetKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.planet_kind.{kind}");
+    }
+
+    public static string GetBorderTileKindName(this ILocalizationService localization, BorderTileKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.border_kind.{kind}");
+    }
+
+    public static string GetBorderCrossingRegimeName(this ILocalizationService localization, BorderCrossingRegime regime)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.crossing_regime.{regime}");
+    }
+
+    public static string GetDepositFlavorName(this ILocalizationService localization, ResourceDepositFlavor flavor)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        string resolved = localization.Get($"enum.flavor.{flavor}");
+        return resolved.StartsWith('[') ? flavor.GetDisplayName() : resolved;
+    }
+
+    public static string GetTerraformActionLabel(this ILocalizationService localization, TerrainTransformationRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(rule);
+
+        string key = string.Create(CultureInfo.InvariantCulture, $"enum.terraform.{rule.SourceTerrain}");
+        string resolved = localization.Get(key);
+        return resolved.StartsWith('[') ? rule.ActionLabel : resolved;
+    }
+
+    public static string GetWeatherEffectSummary(
+        this ILocalizationService localization,
+        WeatherKind weather,
+        bool hasSpaceEraEnergyBonus = false)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return weather switch
+        {
+            WeatherKind.Clear => localization.Get("inspector.weather_effect.clear"),
+            WeatherKind.RainCloud => localization.Get("inspector.weather_effect.rain"),
+            WeatherKind.StormCloud => localization.Get(hasSpaceEraEnergyBonus ? "inspector.weather_effect.storm_space" : "inspector.weather_effect.storm"),
+            WeatherKind.Tornado => localization.Get("inspector.weather_effect.tornado"),
+            _ => weather.GetEffectSummary(hasSpaceEraEnergyBonus),
+        };
+    }
+
+    public static string GetTerrainVariantName(
+        this ILocalizationService localization,
+        TerrainKind terrain,
+        TerrainVariant variant,
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+
+        string specializedKey = string.Create(CultureInfo.InvariantCulture, $"enum.variant.{bodyKind}.{terrain}.{variant.Index}");
+        string specialized = localization.Get(specializedKey);
+        if (!specialized.StartsWith('['))
+        {
+            return specialized;
+        }
+
+        string standardKey = string.Create(CultureInfo.InvariantCulture, $"enum.variant.{terrain}.{variant.Index}");
+        string standard = localization.Get(standardKey);
+        if (!standard.StartsWith('['))
+        {
+            return standard;
+        }
+
+        return TerrainVariantCatalog.GetVariantDisplayName(terrain, variant, bodyKind);
+    }
+}

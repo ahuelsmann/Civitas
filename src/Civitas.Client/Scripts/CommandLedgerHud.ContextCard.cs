@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
@@ -325,7 +326,7 @@ public partial class CommandLedgerHud
         _unitActionRow.AddThemeConstantOverride("separation", 6);
 
         _primaryUnitActionButton = HudKeycapFactory.CreateKeycapButton(
-            "Action",
+            Loc.Get("hud.context.action"),
             "E",
             KeycapAccent.Cyan,
             isActive: false,
@@ -334,13 +335,13 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 13,
             name: "PrimaryUnitActionButton",
-            tooltipText: "Execute selected unit's primary specialized action [E]");
+            tooltipText: Loc.Get("hud.context.action_tooltip"));
         _primaryUnitActionButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_primaryUnitActionButton, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 13);
         _primaryUnitActionButton.Pressed += () => _callbacks?.ExecuteUnitAction(_activePrimaryUnitAction);
 
         _fortifyUnitButton = HudKeycapFactory.CreateKeycapButton(
-            "Fortify",
+            Loc.Get("hud.context.fortify"),
             "F",
             KeycapAccent.Cyan,
             isActive: false,
@@ -349,7 +350,7 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 13,
             name: "FortifyUnitButton",
-            tooltipText: "Fortify unit on current tile (+4 DEF, 1 AP) [F]");
+            tooltipText: Loc.Get("hud.context.fortify_tooltip"));
         CivitasUiTheme.ApplyPillButtonTheme(_fortifyUnitButton, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 13);
         _fortifyUnitButton.Pressed += () => _callbacks?.ExecuteUnitAction(UnitActionKind.Fortify);
 
@@ -365,7 +366,7 @@ public partial class CommandLedgerHud
         _engineerActionRow.AddThemeConstantOverride("v_separation", 4);
 
         _improveTileButton = HudKeycapFactory.CreateKeycapButton(
-            "Improve",
+            Loc.Get("hud.context.improve"),
             "I",
             KeycapAccent.Cyan,
             isActive: false,
@@ -374,13 +375,13 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 13,
             name: "ImproveTileButton",
-            tooltipText: "Build tile improvement (1 AP) [I]");
+            tooltipText: Loc.Get("hud.context.improve_tooltip"));
         _improveTileButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_improveTileButton, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 13);
         _improveTileButton.Pressed += () => _callbacks?.ExecuteUnitAction(UnitActionKind.BuildImprovement);
 
         _terraformTileButton = HudKeycapFactory.CreateKeycapButton(
-            "Terraform",
+            Loc.Get("hud.context.terraform"),
             "M",
             KeycapAccent.Cyan,
             isActive: false,
@@ -389,7 +390,7 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 13,
             name: "TerraformTileButton",
-            tooltipText: "Transform current tile terrain (1 AP) [M]");
+            tooltipText: Loc.Get("hud.context.terraform_tooltip"));
         _terraformTileButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_terraformTileButton, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 13);
         _terraformTileButton.Pressed += () => _callbacks?.ExecuteUnitAction(UnitActionKind.Terraform);
@@ -401,18 +402,18 @@ public partial class CommandLedgerHud
         _recruitUnitRow.AddThemeConstantOverride("h_separation", 4);
         _recruitUnitRow.AddThemeConstantOverride("v_separation", 4);
 
-        AddRecruitUnitButton(_recruitUnitRow, UnitKind.Warrior, "+Warrior");
-        AddRecruitUnitButton(_recruitUnitRow, UnitKind.SecretAgent, "+Agent");
-        AddRecruitUnitButton(_recruitUnitRow, UnitKind.SecretPolice, "+Police");
-        AddRecruitUnitButton(_recruitUnitRow, UnitKind.BorderGuard, "+Guard");
-        AddRecruitUnitButton(_recruitUnitRow, UnitKind.RoadBuilder, "+Road");
-        AddRecruitUnitButton(_recruitUnitRow, UnitKind.Settler, "+Settler");
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.Warrior);
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.SecretAgent);
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.SecretPolice);
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.BorderGuard);
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.RoadBuilder);
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.Settler);
 
         var actionsRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         actionsRow.AddThemeConstantOverride("separation", 6);
 
         _settleButton = HudKeycapFactory.CreateKeycapButton(
-            "Settle",
+            Loc.Get("hud.context.settle"),
             "B",
             KeycapAccent.Cyan,
             isActive: false,
@@ -421,13 +422,13 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 13,
             name: "SettleButton",
-            tooltipText: "Found a Pioneer Camp at the Settler's location [B]");
+            tooltipText: Loc.Get("hud.context.settle_tooltip"));
         _settleButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_settleButton, isActive: false, brassAccent: true, padH: 8, padV: 5, fontSize: 13);
         _settleButton.Pressed += () => _callbacks?.Settle();
 
         _upgradeButton = HudKeycapFactory.CreateKeycapButton(
-            "Upgrade",
+            Loc.Get("hud.context.upgrade"),
             "U",
             KeycapAccent.Cyan,
             isActive: false,
@@ -436,13 +437,13 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 13,
             name: "UpgradeButton",
-            tooltipText: "Upgrade a Pioneer Camp or Specialized Outpost/Small City [U]");
+            tooltipText: Loc.Get("hud.context.upgrade_tooltip"));
         _upgradeButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_upgradeButton, isActive: false, brassAccent: false, padH: 8, padV: 5, fontSize: 13);
         _upgradeButton.Pressed += () => _callbacks?.UpgradeCamp();
 
         _buildSiteToggleButton = HudKeycapFactory.CreateKeycapButton(
-            "Sites",
+            Loc.Get("hud.context.sites"),
             "Z",
             KeycapAccent.Cyan,
             isActive: false,
@@ -451,13 +452,13 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 13,
             name: "BuildSiteToggleButton",
-            tooltipText: "Toggle specialized site construction bar (Outpost, Border Post, Industrial, Area 51, Intel HQ, Military Zone) [Z]");
+            tooltipText: Loc.Get("hud.context.sites_tooltip"));
         _buildSiteToggleButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_buildSiteToggleButton, isActive: false, brassAccent: true, padH: 8, padV: 5, fontSize: 13);
         _buildSiteToggleButton.Pressed += ToggleSitePalette;
 
         _newSeedButton = HudKeycapFactory.CreateKeycapButton(
-            "New Seed",
+            Loc.Get("hud.context.new_seed"),
             "N",
             KeycapAccent.Cyan,
             isActive: false,
@@ -466,7 +467,7 @@ public partial class CommandLedgerHud
             padV: 5,
             fontSize: 13,
             name: "NewSeedButton",
-            tooltipText: "Generate a fresh deterministic world seed [N]");
+            tooltipText: Loc.Get("hud.context.new_seed_tooltip"));
         _newSeedButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         CivitasUiTheme.ApplyPillButtonTheme(_newSeedButton, isActive: false, brassAccent: false, padH: 8, padV: 5, fontSize: 13);
         _newSeedButton.Pressed += () => _callbacks?.RegenerateSeed();
@@ -478,7 +479,7 @@ public partial class CommandLedgerHud
 
         _controlsHintLabel = new Label
         {
-            Text = "LMB Select Unit · Hold RMB Drag Move Arrow · B Settle · U Upgrade · Enter End Turn",
+            Text = Loc.Get("inspector.planet.hint_default"),
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
@@ -500,7 +501,22 @@ public partial class CommandLedgerHud
         root.AddChild(_contextCardPanel);
     }
 
-    private void AddRecruitUnitButton(HFlowContainer parent, UnitKind kind, string label)
+    private void AddRecruitUnitButton(HFlowContainer parent, UnitKind kind)
+    {
+        var button = new Button
+        {
+            Name = string.Create(CultureInfo.InvariantCulture, $"Recruit_{kind}"),
+            Text = Loc.Get($"hud.context.recruit.{kind}"),
+            TooltipText = FormatRecruitButtonTooltip(kind),
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: false, padH: 7, padV: 4, fontSize: 12);
+        UnitKind captured = kind;
+        button.Pressed += () => _callbacks?.RecruitUnit(captured);
+        _recruitButtons[kind] = button;
+        parent.AddChild(button);
+    }
+
+    private string FormatRecruitButtonTooltip(UnitKind kind)
     {
         ResourceYield cost = kind.GetRecruitmentCost();
         var costParts = new List<string>(4);
@@ -508,17 +524,6 @@ public partial class CommandLedgerHud
         if (cost.Materials > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Materials}M"));
         if (cost.Energy > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Energy}E"));
         if (cost.Credits > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Credits}C"));
-
-        var button = new Button
-        {
-            Name = string.Create(CultureInfo.InvariantCulture, $"Recruit_{kind}"),
-            Text = label,
-            TooltipText = string.Create(CultureInfo.InvariantCulture, $"Recruit {kind.GetDisplayName()} ({string.Join(", ", costParts)})"),
-        };
-        CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: false, padH: 7, padV: 4, fontSize: 12);
-        UnitKind captured = kind;
-        button.Pressed += () => _callbacks?.RecruitUnit(captured);
-        _recruitButtons[kind] = button;
-        parent.AddChild(button);
+        return Loc.Format("hud.context.recruit_tooltip", Loc.GetUnitName(kind), string.Join(", ", costParts));
     }
 }

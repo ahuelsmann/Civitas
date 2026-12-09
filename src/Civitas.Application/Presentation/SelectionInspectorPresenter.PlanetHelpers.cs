@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Localization;
 using Civitas.Core.AI;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
@@ -15,23 +16,23 @@ namespace Civitas.Application.Presentation;
 
 public sealed partial class SelectionInspectorPresenter
 {
-    private static string FormatPassabilityAndDefense(TerrainKind terrain, bool hasRoad)
+    private string FormatPassabilityAndDefense(TerrainKind terrain, bool hasRoad)
     {
         int defBonus = GetTerrainDefenseBonus(terrain);
         string defSuffix = defBonus > 0
-            ? string.Create(CultureInfo.InvariantCulture, $" · +{defBonus} DEF")
+            ? _localization.Format("inspector.planet.def_suffix", defBonus)
             : string.Empty;
 
         if (!terrain.IsPassableByLandUnit())
         {
             return terrain.IsWaterTerrain()
-                ? "Impassable (Marine)"
-                : "Impassable";
+                ? _localization.Get("inspector.planet.impassable_marine")
+                : _localization.Get("inspector.planet.impassable");
         }
 
         return hasRoad
-            ? string.Create(CultureInfo.InvariantCulture, $"Passable ({terrain.GetMovementCost()} MP · Road Stride{defSuffix})")
-            : string.Create(CultureInfo.InvariantCulture, $"Passable ({terrain.GetMovementCost()} MP{defSuffix})");
+            ? _localization.Format("inspector.planet.passable_road", terrain.GetMovementCost(), defSuffix)
+            : _localization.Format("inspector.planet.passable", terrain.GetMovementCost(), defSuffix);
     }
 
     private static int GetTerrainDefenseBonus(TerrainKind terrain) =>
@@ -43,7 +44,7 @@ public sealed partial class SelectionInspectorPresenter
             _ => 0,
         };
 
-    private static ResourceYield CalculateFogSafeTileYield(
+    private ResourceYield CalculateFogSafeTileYield(
         PlanetTurnSession session,
         PlanetBodyKind bodyKind,
         TerrainKind terrain,
@@ -60,7 +61,7 @@ public sealed partial class SelectionInspectorPresenter
 
         if (baseYield != ResourceYield.Zero)
         {
-            sources.Add(string.Create(CultureInfo.InvariantCulture, $"Base {FormatStandardYield(baseYield)}"));
+            sources.Add(_localization.Format("inspector.planet.yield_base", FormatStandardYield(baseYield)));
         }
 
         if (deposit is { } dep)
@@ -70,7 +71,7 @@ public sealed partial class SelectionInspectorPresenter
             {
                 ResourceYield depYield = dep.ToYield();
                 total = total.Add(depYield);
-                sources.Add(string.Create(CultureInfo.InvariantCulture, $"Dep {FormatStandardYield(depYield)}"));
+                sources.Add(_localization.Format("inspector.planet.yield_dep", FormatStandardYield(depYield)));
             }
         }
 
@@ -80,14 +81,14 @@ public sealed partial class SelectionInspectorPresenter
             total = total.Add(impBonus);
             if (impBonus != ResourceYield.Zero)
             {
-                sources.Add(string.Create(CultureInfo.InvariantCulture, $"{improvement.GetDisplayName()} {FormatStandardYield(impBonus)}"));
+                sources.Add(string.Create(CultureInfo.InvariantCulture, $"{_localization.GetImprovementName(improvement)} {FormatStandardYield(impBonus)}"));
             }
         }
 
         if (hasVisibleVolcanicAsh)
         {
             total = total.Add(new ResourceYield(food: 1));
-            sources.Add("Ash +1F");
+            sources.Add(_localization.Get("inspector.planet.yield_ash"));
         }
 
         if (includeLiveWeather && bodyKind.SupportsWeather())
@@ -96,11 +97,11 @@ public sealed partial class SelectionInspectorPresenter
             if (weather != WeatherKind.Clear && !(weather == WeatherKind.RainCloud && !terrain.IsPassableByLandUnit()))
             {
                 total = WeatherSimulation.ApplyWeatherToTileYield(total, weather, session.HasSpaceEraUnlocked());
-                sources.Add(weather.GetDisplayName());
+                sources.Add(_localization.GetWeatherName(weather));
             }
         }
 
-        breakdown = sources.Count > 0 ? string.Join(", ", sources) : "No Base Yield";
+        breakdown = sources.Count > 0 ? string.Join(", ", sources) : _localization.Get("inspector.planet.yield_none");
         return total;
     }
 
@@ -160,7 +161,7 @@ public sealed partial class SelectionInspectorPresenter
         return (visibleRivalUnit, 0);
     }
 
-    private static InspectorUnitStats? BuildPlanetUnitStats(
+    private InspectorUnitStats? BuildPlanetUnitStats(
         PlanetTurnSession session,
         PlanetaryUnitState? unit,
         int playerStackCount,
@@ -178,29 +179,29 @@ public sealed partial class SelectionInspectorPresenter
              (unit.Kind == UnitKind.Settler && isSettlerSelected));
 
         string ownerDisplay = isPlayer
-            ? "Player"
+            ? _localization.Get("inspector.planet.unit_player")
             : ResolveRivalNameByCivId(session, unit.OwnerCivId);
 
         var tags = new List<string>(4);
-        if (unit.IsFortified) tags.Add("Fortified");
-        if (unit.IsStealthed) tags.Add("Stealthed");
-        if (unit.BorderDefenseBonus > 0) tags.Add(string.Create(CultureInfo.InvariantCulture, $"Patrol +{unit.BorderDefenseBonus}"));
-        if (playerStackCount > 1) tags.Add(string.Create(CultureInfo.InvariantCulture, $"Stack {playerStackCount}"));
-        string statusSummary = tags.Count > 0 ? string.Join(", ", tags) : "Ready";
+        if (unit.IsFortified) tags.Add(_localization.Get("inspector.planet.unit_fortified"));
+        if (unit.IsStealthed) tags.Add(_localization.Get("inspector.planet.unit_stealthed"));
+        if (unit.BorderDefenseBonus > 0) tags.Add(_localization.Format("inspector.planet.unit_patrol", unit.BorderDefenseBonus));
+        if (playerStackCount > 1) tags.Add(_localization.Format("inspector.planet.unit_stack", playerStackCount));
+        string statusSummary = tags.Count > 0 ? string.Join(", ", tags) : _localization.Get("inspector.planet.unit_ready");
 
         UnitSpec spec = unit.Spec;
         string primaryHint = isPlayer
-            ? string.Create(CultureInfo.InvariantCulture, $"{spec.PrimaryActionKind.GetDisplayName()} [E]")
-            : "Hostile / Rival Unit";
+            ? _localization.Format("inspector.planet.unit_primary_hint", _localization.GetUnitActionName(spec.PrimaryActionKind))
+            : _localization.Get("inspector.planet.unit_rival_hint");
         string? secondaryHint = isPlayer && unit.Kind == UnitKind.RoadBuilder
-            ? "Improve [I] · Terraform [M]"
+            ? _localization.Get("inspector.planet.unit_roadbuilder_hint")
             : isPlayer && unit.Kind == UnitKind.Settler
-                ? "Settle [B]"
+                ? _localization.Get("inspector.planet.unit_settler_hint")
                 : null;
 
         return new InspectorUnitStats(
             UnitId: unit.Id,
-            DisplayName: spec.DisplayName,
+            DisplayName: _localization.GetUnitName(unit.Kind),
             OwnerDisplay: ownerDisplay,
             IsPlayerOwned: isPlayer,
             IsSelected: isSelected,
@@ -258,7 +259,7 @@ public sealed partial class SelectionInspectorPresenter
         return null;
     }
 
-    private static RivalNationState? ResolveRivalAt(
+    private RivalNationState? ResolveRivalAt(
         PlanetTurnSession session,
         HexCoord coord,
         VisibilityState vis,
@@ -266,21 +267,22 @@ public sealed partial class SelectionInspectorPresenter
     {
         foreach (RivalNationState rival in session.RivalNations)
         {
+            string strat = _localization.GetStrategyName(rival.Strategy);
             if (vis == VisibilityState.Visible && rival.SettlerPosition == coord)
             {
-                structureLabel = string.Create(CultureInfo.InvariantCulture, $"{rival.Name} Settler ({rival.Strategy.GetDisplayName()})");
+                structureLabel = _localization.Format("inspector.planet.rival_settler", rival.Name, strat);
                 return rival;
             }
 
             if (rival.CityPositions.Contains(coord))
             {
-                structureLabel = string.Create(CultureInfo.InvariantCulture, $"{rival.Name} City ({rival.Strategy.GetDisplayName()})");
+                structureLabel = _localization.Format("inspector.planet.rival_city", rival.Name, strat);
                 return rival;
             }
 
             if (rival.CampPositions.Contains(coord))
             {
-                structureLabel = string.Create(CultureInfo.InvariantCulture, $"{rival.Name} Camp ({rival.Strategy.GetDisplayName()})");
+                structureLabel = _localization.Format("inspector.planet.rival_camp", rival.Name, strat);
                 return rival;
             }
         }
@@ -289,7 +291,7 @@ public sealed partial class SelectionInspectorPresenter
         return null;
     }
 
-    private static (string Text, InspectorPropertyTone Tone) FormatPlanetWeather(
+    private (string Text, InspectorPropertyTone Tone) FormatPlanetWeather(
         PlanetTurnSession session,
         PlanetBodyKind bodyKind,
         TerrainKind terrain,
@@ -298,33 +300,33 @@ public sealed partial class SelectionInspectorPresenter
     {
         if (!bodyKind.SupportsWeather())
         {
-            return ("Airless / No Weather", InspectorPropertyTone.Muted);
+            return (_localization.Get("inspector.planet.airless"), InspectorPropertyTone.Muted);
         }
 
         if (vis != VisibilityState.Visible)
         {
-            return ("Out of Sight (Explored)", InspectorPropertyTone.Muted);
+            return (_localization.Get("inspector.planet.weather_out_of_sight"), InspectorPropertyTone.Muted);
         }
 
         WeatherCell cell = session.GetWeatherCellAt(coord);
         if (!cell.IsActive)
         {
-            return ("Clear Skies", InspectorPropertyTone.Neutral);
+            return (_localization.Get("inspector.planet.weather_clear"), InspectorPropertyTone.Neutral);
         }
 
         string effect = cell.Kind == WeatherKind.RainCloud && !terrain.IsPassableByLandUnit()
-            ? (terrain.IsWaterTerrain() ? "No water irrigation" : "No irrigation")
-            : cell.Kind.GetEffectSummary(session.HasSpaceEraUnlocked());
-        string text = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{cell.Kind.GetDisplayName()} ({effect}, {cell.RemainingTurns}t)");
+            ? (terrain.IsWaterTerrain()
+                ? _localization.Get("inspector.planet.weather_no_water_irrigation")
+                : _localization.Get("inspector.planet.weather_no_irrigation"))
+            : _localization.GetWeatherEffectSummary(cell.Kind, session.HasSpaceEraUnlocked());
+        string text = _localization.Format("inspector.planet.weather_active", _localization.GetWeatherName(cell.Kind), effect, cell.RemainingTurns);
         InspectorPropertyTone tone = cell.Kind == WeatherKind.Tornado
             ? InspectorPropertyTone.Warning
             : InspectorPropertyTone.AccentCyan;
         return (text, tone);
     }
 
-    private static (string Text, InspectorPropertyTone Tone) FormatTerritoryAndBorder(
+    private (string Text, InspectorPropertyTone Tone) FormatTerritoryAndBorder(
         PlanetTurnSession session,
         HexCoord coord,
         TileBorderState borderState,
@@ -332,38 +334,43 @@ public sealed partial class SelectionInspectorPresenter
         SettlementStage settlementStage,
         RivalNationState? rivalOwner)
     {
+        string playerLabel = _localization.Get("inspector.planet.unit_player");
         bool isRivalBorder = session.IsRivalBorderTile(coord);
-        string owner = settlementStage != SettlementStage.None ||
-                       (visibleSite is not null && string.Equals(visibleSite.OwnerCivId, PlanetTurnSession.PlayerCivilizationId, StringComparison.Ordinal))
-            ? "Player"
+        string? owner = settlementStage != SettlementStage.None ||
+                        (visibleSite is not null && string.Equals(visibleSite.OwnerCivId, PlanetTurnSession.PlayerCivilizationId, StringComparison.Ordinal))
+            ? playerLabel
             : rivalOwner is not null
                 ? rivalOwner.Name
                 : isRivalBorder
                     ? ResolveRivalBorderOwnerName(session, coord)
                     : borderState.IsBorderTile
-                        ? "Player"
-                        : "Unclaimed";
+                        ? playerLabel
+                        : null;
 
+        string displayOwner = owner ?? _localization.Get("inspector.planet.territory_unclaimed");
         if (borderState.IsCrossing)
         {
-            string regime = borderState.CrossingRegime?.ToString() ?? "Standard";
-            return (string.Create(CultureInfo.InvariantCulture, $"{owner} · Crossing ({regime})"), InspectorPropertyTone.AccentCyan);
+            string regime = borderState.CrossingRegime is { } crossingRegime
+                ? _localization.GetBorderCrossingRegimeName(crossingRegime)
+                : _localization.Get("enum.crossing_regime.Standard");
+            return (_localization.Format("inspector.planet.territory_crossing", displayOwner, regime), InspectorPropertyTone.AccentCyan);
         }
 
         if (borderState.IsBorderTile)
         {
-            return (string.Create(CultureInfo.InvariantCulture, $"{owner} ({borderState.Kind})"), InspectorPropertyTone.AccentCyan);
+            return (_localization.Format("inspector.planet.territory_border", displayOwner, _localization.GetBorderTileKindName(borderState.Kind)), InspectorPropertyTone.AccentCyan);
         }
 
-        if (!string.Equals(owner, "Unclaimed", StringComparison.Ordinal))
+        if (owner is not null)
         {
-            return (string.Create(CultureInfo.InvariantCulture, $"{owner} Territory"), string.Equals(owner, "Player", StringComparison.Ordinal) ? InspectorPropertyTone.Positive : InspectorPropertyTone.Warning);
+            bool isPlayerOwned = string.Equals(owner, playerLabel, StringComparison.Ordinal);
+            return (_localization.Format("inspector.planet.territory_owned", owner), isPlayerOwned ? InspectorPropertyTone.Positive : InspectorPropertyTone.Warning);
         }
 
-        return ("Unclaimed Frontier", InspectorPropertyTone.Muted);
+        return (_localization.Get("inspector.planet.territory_unclaimed_frontier"), InspectorPropertyTone.Muted);
     }
 
-    private static string ResolveRivalBorderOwnerName(PlanetTurnSession session, HexCoord coord)
+    private string ResolveRivalBorderOwnerName(PlanetTurnSession session, HexCoord coord)
     {
         foreach (RivalNationState rival in session.RivalNations)
         {
@@ -373,10 +380,10 @@ public sealed partial class SelectionInspectorPresenter
             }
         }
 
-        return "Rival Polity";
+        return _localization.Get("inspector.planet.territory_rival_polity");
     }
 
-    private static void AppendSiteOrSettlementProperties(
+    private void AppendSiteOrSettlementProperties(
         PlanetTurnSession session,
         HexCoord coord,
         SpecializedSiteState? visibleSite,
@@ -384,48 +391,50 @@ public sealed partial class SelectionInspectorPresenter
         string? rivalStructureLabel,
         List<InspectorPropertyEntry> properties)
     {
+        CultureInfo culture = _localization.CurrentLanguage.GetCultureInfo();
         if (visibleSite is not null)
         {
             SpecializedSiteSpec siteSpec = SpecializedSiteCatalog.GetSpec(visibleSite.Kind);
             ResourceYield siteYield = session.CalculateSpecializedSiteYield(coord);
+            string siteName = _localization.GetSiteName(visibleSite.Kind);
             string role = visibleSite.IsConcealed
-                ? string.Create(CultureInfo.InvariantCulture, $"{siteSpec.DisplayName} [Classified]")
-                : siteSpec.DisplayName;
+                ? _localization.Format("inspector.planet.classified_inline", siteName)
+                : siteName;
             string popTag = session.TryGetCityMap(coord, out CityMap? siteCityMap)
-                ? string.Create(CultureInfo.InvariantCulture, $" · Pop {siteCityMap.Population:N0}")
+                ? _localization.Format("inspector.planet.pop_tag", siteCityMap.Population.ToString("N0", culture))
                 : string.Empty;
-            string stats = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{FormatStandardYield(siteYield)}{popTag} · Def +{siteSpec.DefenseBonus} · Vis {siteSpec.VisionRadius}");
+            string stats = _localization.Format("inspector.planet.site_stats", FormatStandardYield(siteYield), popTag, siteSpec.DefenseBonus, siteSpec.VisionRadius);
             if (siteSpec.UpgradeTarget is { } nextKind)
             {
-                stats = string.Create(CultureInfo.InvariantCulture, $"{stats} · Next: {nextKind.GetDisplayName()} [U]");
+                stats = string.Create(CultureInfo.InvariantCulture, $"{stats}{_localization.Format("inspector.planet.site_next", _localization.GetSiteName(nextKind))}");
             }
 
-            properties.Add(new("Site", string.Create(CultureInfo.InvariantCulture, $"{visibleSite.Name} ({role})"), InspectorPropertyTone.AccentBrass));
-            properties.Add(new("Site Stats", stats, InspectorPropertyTone.Positive));
+            properties.Add(new(PropLabel("Site"), string.Create(CultureInfo.InvariantCulture, $"{visibleSite.Name} ({role})"), InspectorPropertyTone.AccentBrass));
+            properties.Add(new(PropLabel("SiteStats"), stats, InspectorPropertyTone.Positive));
             return;
         }
 
         if (settlementStage != SettlementStage.None)
         {
             ResourceYield setYield = session.CalculateSettlementYield(coord);
-            string stageName = settlementStage == SettlementStage.City ? "Ancient City" : "Pioneer Camp";
+            string stageName = settlementStage == SettlementStage.City
+                ? _localization.Get("inspector.planet.ancient_city")
+                : _localization.Get("inspector.planet.pioneer_camp");
             string popSuffix = session.TryGetCityMap(coord, out CityMap? cityMap)
-                ? string.Create(CultureInfo.InvariantCulture, $"Pop {cityMap.Population:N0}")
-                : string.Create(CultureInfo.InvariantCulture, $"Vis {(settlementStage == SettlementStage.City ? 3 : 2)}");
-            properties.Add(new("Settlement", string.Create(CultureInfo.InvariantCulture, $"{stageName} ({popSuffix})"), InspectorPropertyTone.AccentBrass));
-            properties.Add(new("City Yield", string.Create(CultureInfo.InvariantCulture, $"{FormatStandardYield(setYield, includeZero: true)} · City [0]"), InspectorPropertyTone.Positive));
+                ? _localization.Format("inspector.planet.pop_inline", cityMap.Population.ToString("N0", culture))
+                : _localization.Format("inspector.planet.vis_inline", settlementStage == SettlementStage.City ? 3 : 2);
+            properties.Add(new(PropLabel("Settlement"), string.Create(CultureInfo.InvariantCulture, $"{stageName} ({popSuffix})"), InspectorPropertyTone.AccentBrass));
+            properties.Add(new(PropLabel("CityYield"), _localization.Format("inspector.planet.city_yield_val", FormatStandardYield(setYield, includeZero: true)), InspectorPropertyTone.Positive));
             return;
         }
 
         if (!string.IsNullOrWhiteSpace(rivalStructureLabel))
         {
-            properties.Add(new("Polity", rivalStructureLabel, InspectorPropertyTone.Warning));
+            properties.Add(new(PropLabel("Polity"), rivalStructureLabel, InspectorPropertyTone.Warning));
         }
     }
 
-    private static (string Title, string Subtitle, string Summary) BuildPlanetHeaderAndSummary(
+    private (string Title, string Subtitle, string Summary) BuildPlanetHeaderAndSummary(
         string planetName,
         string terrainLabel,
         string passabilityText,
@@ -438,8 +447,9 @@ public sealed partial class SelectionInspectorPresenter
     {
         if (unitStats is not null)
         {
-            string selTag = unitStats.IsSelected ? " (Selected)" : string.Empty;
-            string statusTag = string.Equals(unitStats.StatusSummary, "Ready", StringComparison.Ordinal)
+            string selTag = unitStats.IsSelected ? _localization.Get("inspector.planet.selected_tag") : string.Empty;
+            string readyStr = _localization.Get("inspector.planet.unit_ready");
+            string statusTag = string.Equals(unitStats.StatusSummary, readyStr, StringComparison.Ordinal)
                 ? string.Empty
                 : string.Create(CultureInfo.InvariantCulture, $" [{unitStats.StatusSummary}]");
             string title = string.Create(CultureInfo.InvariantCulture, $"{unitStats.DisplayName}{selTag}{statusTag}");
@@ -455,21 +465,24 @@ public sealed partial class SelectionInspectorPresenter
 
         if (visibleSite is not null)
         {
-            SpecializedSiteSpec siteSpec = SpecializedSiteCatalog.GetSpec(visibleSite.Kind);
-            string classified = visibleSite.IsConcealed ? " [Classified]" : string.Empty;
+            string classified = visibleSite.IsConcealed ? _localization.Get("inspector.planet.classified_tag") : string.Empty;
             return (
                 string.Create(CultureInfo.InvariantCulture, $"{visibleSite.Name}{classified}"),
-                string.Create(CultureInfo.InvariantCulture, $"{planetName} · {siteSpec.DisplayName}"),
+                string.Create(CultureInfo.InvariantCulture, $"{planetName} · {_localization.GetSiteName(visibleSite.Kind)}"),
                 string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passabilityText}"));
         }
 
         if (settlementStage != SettlementStage.None)
         {
-            string stageTitle = settlementStage == SettlementStage.City ? "Ancient City" : "Pioneer Camp";
-            string action = settlementStage == SettlementStage.City ? "City Map [0]" : "Upgrade [U] · City Map [0]";
+            string stageTitle = settlementStage == SettlementStage.City
+                ? _localization.Get("inspector.planet.ancient_city")
+                : _localization.Get("inspector.planet.pioneer_camp");
+            string action = settlementStage == SettlementStage.City
+                ? _localization.Get("inspector.planet.action_city")
+                : _localization.Get("inspector.planet.action_camp");
             return (
                 stageTitle,
-                string.Create(CultureInfo.InvariantCulture, $"{planetName} · Player Settlement"),
+                _localization.Format("inspector.planet.subtitle_player_settlement", planetName),
                 string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {action}"));
         }
 
@@ -477,28 +490,30 @@ public sealed partial class SelectionInspectorPresenter
         {
             return (
                 rivalStructureLabel,
-                string.Create(CultureInfo.InvariantCulture, $"{planetName} · Rival Presence"),
+                _localization.Format("inspector.planet.subtitle_rival", planetName),
                 string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passabilityText}"));
         }
 
         if (borderState.IsCrossing)
         {
             return (
-                "Border Crossing",
-                string.Create(CultureInfo.InvariantCulture, $"{planetName} · Frontier Gate"),
+                _localization.Get("inspector.planet.border_crossing_title"),
+                _localization.Format("inspector.planet.border_crossing_subtitle", planetName),
                 string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passabilityText}"));
         }
 
         return (
             terrainLabel,
-            string.Create(CultureInfo.InvariantCulture, $"{planetName} · Planetary Hex"),
+            _localization.Format("inspector.planet.hex_subtitle", planetName),
             string.IsNullOrWhiteSpace(statusNotice) ? passabilityText : string.Create(CultureInfo.InvariantCulture, $"{passabilityText} · {statusNotice}"));
     }
 
-    private static string FormatTileYieldProperty(ResourceYield tileYield, bool isWorked, string breakdown)
+    private string FormatTileYieldProperty(ResourceYield tileYield, bool isWorked, string breakdown)
     {
         string yieldText = FormatStandardYield(tileYield, includeZero: true);
-        string workedTag = isWorked ? "Worked" : "Unworked";
+        string workedTag = isWorked
+            ? _localization.Get("inspector.planet.yield_worked")
+            : _localization.Get("inspector.planet.yield_unworked");
         return string.Create(CultureInfo.InvariantCulture, $"{yieldText} ({workedTag} · {breakdown})");
     }
 
@@ -517,7 +532,7 @@ public sealed partial class SelectionInspectorPresenter
         return false;
     }
 
-    private static string ResolveClimateBiome(
+    private string ResolveClimateBiome(
         PlanetBodyKind bodyKind,
         PlanetKind planetKind,
         TerrainKind terrain,
@@ -528,49 +543,53 @@ public sealed partial class SelectionInspectorPresenter
         {
             return terrain switch
             {
-                TerrainKind.Mountain => "Lunar Highlands",
-                TerrainKind.Hills => "Cratered Rim",
-                TerrainKind.DesertDunes => "Regolith Drift",
-                _ => "Airless Lunar Mare",
+                TerrainKind.Mountain => _localization.Get("inspector.climate.lunar_highlands"),
+                TerrainKind.Hills => _localization.Get("inspector.climate.cratered_rim"),
+                TerrainKind.DesertDunes => _localization.Get("inspector.climate.regolith_drift"),
+                _ => _localization.Get("inspector.climate.lunar_mare"),
             };
         }
 
         if (bodyKind == PlanetBodyKind.DesertWorld || planetKind is PlanetKind.Mars or PlanetKind.AridMars)
         {
             return terrain is TerrainKind.Snow or TerrainKind.Glacier
-                ? "Martian Polar Cap"
+                ? _localization.Get("inspector.climate.martian_polar")
                 : terrain == TerrainKind.Volcano
-                    ? "Volcanic Shield"
-                    : "Martian Arid";
+                    ? _localization.Get("inspector.climate.volcanic_shield")
+                    : _localization.Get("inspector.climate.martian_arid");
         }
 
         if (bodyKind == PlanetBodyKind.IceWorld || planetKind == PlanetKind.IceWorld)
         {
-            return "Cryogenic Ice World";
+            return _localization.Get("inspector.climate.cryo_ice");
         }
 
         if (terrain.IsWaterTerrain())
         {
-            return terrain == TerrainKind.CoralReef ? "Tropical Reef" : "Marine Basin";
+            return terrain == TerrainKind.CoralReef
+                ? _localization.Get("inspector.climate.tropical_reef")
+                : _localization.Get("inspector.climate.marine_basin");
         }
 
         double halfH = Math.Max(1.0, (mapHeight - 1) * 0.5);
         double absLat = Math.Abs(row - halfH) / halfH;
         if (terrain is TerrainKind.Snow or TerrainKind.Glacier || absLat >= 0.86)
         {
-            return "Polar / Glacial";
+            return _localization.Get("inspector.climate.polar_glacial");
         }
 
         if (terrain == TerrainKind.Tundra || absLat >= 0.76)
         {
-            return "Subpolar Boreal";
+            return _localization.Get("inspector.climate.subpolar_boreal");
         }
 
         if (terrain is TerrainKind.Desert or TerrainKind.DesertDunes or TerrainKind.Oasis or TerrainKind.Jungle || absLat <= 0.35)
         {
-            return terrain is TerrainKind.Jungle or TerrainKind.Oasis ? "Tropical / Equatorial" : "Subtropical Arid";
+            return terrain is TerrainKind.Jungle or TerrainKind.Oasis
+                ? _localization.Get("inspector.climate.tropical_equatorial")
+                : _localization.Get("inspector.climate.subtropical_arid");
         }
 
-        return "Temperate";
+        return _localization.Get("inspector.climate.temperate");
     }
 }
