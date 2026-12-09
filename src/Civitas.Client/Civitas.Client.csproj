@@ -23,10 +23,14 @@
     <ProjectReference Include="..\Civitas.Application\Civitas.Application.csproj" />
     <ProjectReference Include="..\Civitas.Core\Civitas.Core.csproj" />
   </ItemGroup>
-  <!-- Auto-resolve Godot 4 .NET executable for Visual Studio F5 (uses GODOT4 env var first, then WinGet Mono package). -->
+  <!-- Auto-resolve Godot 4 .NET executable for Visual Studio F5 (uses GODOT4 env var first, then WinGet Mono package if present, else PATH fallback). -->
   <PropertyGroup>
     <GodotExecutable Condition="'$(GODOT4)' != ''">$(GODOT4)</GodotExecutable>
-    <_WinGetGodotDir Condition="'$(GodotExecutable)' == '' and '$(LOCALAPPDATA)' != ''">$([System.IO.Directory]::GetDirectories('$(LOCALAPPDATA)\Microsoft\WinGet\Packages', 'GodotEngine.GodotEngine.Mono_*')[0])</_WinGetGodotDir>
-    <GodotExecutable Condition="'$(GodotExecutable)' == '' and '$(_WinGetGodotDir)' != ''">$([System.IO.Directory]::GetFiles('$(_WinGetGodotDir)', 'Godot_v*_mono_win64.exe', System.IO.SearchOption.AllDirectories)[0])</GodotExecutable>
+    <_WinGetPackagesDir Condition="'$(LOCALAPPDATA)' != ''">$(LOCALAPPDATA)\Microsoft\WinGet\Packages</_WinGetPackagesDir>
+    <_WinGetGodotDirs Condition="'$(GodotExecutable)' == '' and '$(_WinGetPackagesDir)' != '' and Exists('$(_WinGetPackagesDir)')">$([System.String]::Join(';', $([System.IO.Directory]::GetDirectories('$(_WinGetPackagesDir)', 'GodotEngine.GodotEngine.Mono_*'))))</_WinGetGodotDirs>
+    <_WinGetGodotDir Condition="'$(_WinGetGodotDirs)' != ''">$(_WinGetGodotDirs.Split(';')[0])</_WinGetGodotDir>
+    <_WinGetGodotExes Condition="'$(GodotExecutable)' == '' and '$(_WinGetGodotDir)' != '' and Exists('$(_WinGetGodotDir)')">$([System.String]::Join(';', $([System.IO.Directory]::GetFiles('$(_WinGetGodotDir)', 'Godot_v*_mono_win64.exe', System.IO.SearchOption.AllDirectories))))</_WinGetGodotExes>
+    <GodotExecutable Condition="'$(GodotExecutable)' == '' and '$(_WinGetGodotExes)' != ''">$(_WinGetGodotExes.Split(';')[0])</GodotExecutable>
+    <GodotExecutable Condition="'$(GodotExecutable)' == ''">godot</GodotExecutable>
   </PropertyGroup>
 </Project>
