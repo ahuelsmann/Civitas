@@ -55,7 +55,7 @@ public static class UniverseBuilder
         StarSystemMap homeStarSystemMap,
         PlanetMap homePlanetMap,
         string? universeName = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         ArgumentNullException.ThrowIfNull(galaxyMap);
         ArgumentNullException.ThrowIfNull(homeStarSystemMap);
@@ -245,7 +245,7 @@ public static class UniverseBuilder
     internal static HexCoord[] BuildOuterSunCoords(
         WorldSeed outerSeed,
         HexMapDimensions systemDimensions,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         ArgumentNullException.ThrowIfNull(systemDimensions);
         HexCoord primaryCoord = HexCoord.FromOffset(systemDimensions.Width / 2, systemDimensions.Height / 2);
@@ -384,6 +384,11 @@ public static class UniverseBuilder
         if (isHomeworld)
         {
             return PlanetBodyKind.Terrestrial;
+        }
+
+        if (descriptor.BodyKind is { } explicitBodyKind)
+        {
+            return explicitBodyKind;
         }
 
         return descriptor.Kind switch

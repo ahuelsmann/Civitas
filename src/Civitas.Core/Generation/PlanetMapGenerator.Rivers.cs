@@ -14,7 +14,7 @@ public static partial class PlanetMapGenerator
         bool[] isLand,
         TerrainKind[] terrain,
         WorldSeed riverSeed,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         var riverTiles = new bool[dimensions.TotalTiles];
         PlanetBodyKind effectiveBody = bodyKind ?? PlanetBodyKind.Terrestrial;

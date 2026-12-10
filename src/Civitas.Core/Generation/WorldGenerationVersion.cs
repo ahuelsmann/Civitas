@@ -11,4 +11,7 @@ public enum WorldGenerationVersion
 
     /// <summary>Expanded #52 world generation (4–6 large continents, rivers, POIs, spiral galaxies, blizzards).</summary>
     CurrentV2 = 2,
+
+    /// <summary>#53 Earth-inspired mega-continents and real 8-planet Sol system layout.</summary>
+    CurrentV3 = 3,
 }

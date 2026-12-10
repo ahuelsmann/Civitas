@@ -319,17 +319,16 @@ internal sealed partial class WorldMapSceneBuilder
 
         if (selectedUnit is not null)
         {
-            Vector3 selCenter = HexGridLayout.GetHexCenter(selectedUnit.Position, SpaceHexRadius, 0.08f);
-            HexMeshBuilder.AddHexHighlightRing(selectionSurface, selCenter, SpaceHexRadius * 0.98f, SpaceHexRadius * 0.87f, selCenter.Y, new Color(0.28f, 1.00f, 0.94f, 0.98f));
-            HexMeshBuilder.AddFlatRing(selectionSurface, selCenter, 0.46f, 0.56f, selCenter.Y, 24, new Color(0.64f, 1.00f, 0.98f, 0.95f));
+            Vector3 selCenter = HexGridLayout.GetHexCenter(selectedUnit.Position, SpaceHexRadius, 0.07f);
+            HexMeshBuilder.AddHexHighlightRing(selectionSurface, selCenter, SpaceHexRadius * 0.96f, SpaceHexRadius * 0.90f, selCenter.Y, new Color(0.36f, 0.96f, 0.94f, 0.66f));
 
             if (selectedUnit.MovementPoints > 0)
             {
-                var validMoveColor = new Color(0.18f, 0.90f, 1.00f, 0.56f);
+                var validMoveColor = new Color(0.18f, 0.90f, 1.00f, 0.44f);
                 foreach (HexCoord target in validTargetsResolver(selectedUnit.Id))
                 {
                     Vector3 targetPos = HexGridLayout.GetHexCenter(target, SpaceHexRadius, 0.06f);
-                    HexMeshBuilder.AddHexHighlightRing(markerSurface, targetPos, SpaceHexRadius * 0.90f, SpaceHexRadius * 0.83f, targetPos.Y, validMoveColor);
+                    HexMeshBuilder.AddHexHighlightRing(markerSurface, targetPos, SpaceHexRadius * 0.90f, SpaceHexRadius * 0.85f, targetPos.Y, validMoveColor);
                 }
             }
         }
@@ -339,7 +338,7 @@ internal sealed partial class WorldMapSceneBuilder
             if (dimensions.IsOffsetInBounds(sCol, sRow))
             {
                 Vector3 selCenter = HexGridLayout.GetHexCenter(selectedCoord.Value, SpaceHexRadius, 0.07f);
-                HexMeshBuilder.AddHexHighlightRing(selectionSurface, selCenter, SpaceHexRadius * 0.96f, SpaceHexRadius * 0.89f, selCenter.Y, new Color(0.68f, 0.98f, 1.00f, 0.72f));
+                HexMeshBuilder.AddHexHighlightRing(selectionSurface, selCenter, SpaceHexRadius * 0.96f, SpaceHexRadius * 0.90f, selCenter.Y, new Color(0.60f, 0.92f, 0.98f, 0.52f));
             }
         }
     }

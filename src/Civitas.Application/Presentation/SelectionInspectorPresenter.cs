@@ -193,10 +193,13 @@ public sealed partial class SelectionInspectorPresenter : ISelectionInspectorPre
     private string PropLabel(string keySuffix) =>
         _localization.Get($"inspector.prop.{keySuffix}");
 
-    private static string ResolveActivePlanetName(MultiScaleCampaignSession campaign) =>
-        string.IsNullOrWhiteSpace(campaign.ActivePlanetDescriptor.Name)
+    private string ResolveActivePlanetName(MultiScaleCampaignSession campaign)
+    {
+        string rawName = string.IsNullOrWhiteSpace(campaign.ActivePlanetDescriptor.Name)
             ? "Earth"
             : campaign.ActivePlanetDescriptor.Name;
+        return _localization.GetCelestialBodyName(rawName);
+    }
 
     private static PlanetBodyKind ResolveActiveBodyKind(MultiScaleCampaignSession campaign) =>
         campaign.Universe.FindPlanetBySeed(campaign.ActivePlanetDescriptor.PlanetSeed)?.BodyKind

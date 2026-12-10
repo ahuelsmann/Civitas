@@ -57,7 +57,7 @@ internal static partial class HexMeshBuilder
             (int rawCol, int rawRow) = coord.ToOffset();
             if (rawRow < 0 || rawRow >= dimensions.Height)
             {
-                return 1.95f;
+                return 1.52f;
             }
 
             int canonCol = dimensions.WrapsEastWest
@@ -68,8 +68,8 @@ internal static partial class HexMeshBuilder
                 : 0.25f;
 
             return vis == VisibilityState.Unexplored
-                ? MathF.Max(1.95f, baseH + 0.45f)
-                : baseH + 0.24f;
+                ? MathF.Max(1.52f, baseH + 0.55f)
+                : baseH + 0.22f;
         }
 
         Span<Color> cornerColors = stackalloc Color[6];

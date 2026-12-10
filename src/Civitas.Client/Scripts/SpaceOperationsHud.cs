@@ -419,7 +419,7 @@ public partial class SpaceOperationsHud : CanvasLayer
                 ? Loc.Get("space.header_homeworld")
                 : Loc.Format(
                     "space.header_planet",
-                    campaign.ActivePlanetDescriptor.Name,
+                    Loc.GetCelestialBodyName(campaign.ActivePlanetDescriptor.Name),
                     Loc.Get(isColonizedBody ? "space.header_colony" : "space.header_surface")),
             MapScale.StarSystem => Loc.Format("space.header_starsystem", activeSystemName),
             _ => Loc.Get("space.header_galaxy"),

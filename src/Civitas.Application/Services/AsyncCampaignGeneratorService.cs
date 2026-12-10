@@ -1,4 +1,5 @@
 using Civitas.Core.Economy;
+using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
 using Civitas.Core.World;
@@ -12,7 +13,8 @@ namespace Civitas.Application.Services;
 public sealed class AsyncCampaignGeneratorService : ICampaignGeneratorService
 {
     private static readonly HexMapDimensions DefaultPlanetDimensions = new(96, 48, wrapsEastWest: true);
-    private static readonly HexMapDimensions DefaultStarSystemDimensions = new(24, 24, wrapsEastWest: false);
+    private static readonly HexMapDimensions LegacyDefaultStarSystemDimensions = new(24, 24, wrapsEastWest: false);
+    private static readonly HexMapDimensions DefaultStarSystemDimensions = new(28, 28, wrapsEastWest: false);
     private static readonly HexMapDimensions DefaultGalaxyDimensions = new(32, 24, wrapsEastWest: false);
 
     /// <inheritdoc />
@@ -39,10 +41,13 @@ public sealed class AsyncCampaignGeneratorService : ICampaignGeneratorService
         ResourceStockpile initialStockpile = request.InitialStockpile?.Clone()
             ?? new ResourceStockpile(food: 24, materials: 18, energy: 10, credits: 40);
 
+        HexMapDimensions defaultStarDims = request.GenerationVersion < WorldGenerationVersion.CurrentV3
+            ? LegacyDefaultStarSystemDimensions
+            : DefaultStarSystemDimensions;
         var session = new MultiScaleCampaignSession(
             request.Seed,
             request.PlanetDimensions ?? DefaultPlanetDimensions,
-            request.StarSystemDimensions ?? DefaultStarSystemDimensions,
+            request.StarSystemDimensions ?? defaultStarDims,
             request.GalaxyDimensions ?? DefaultGalaxyDimensions,
             initialStockpile,
             request.RivalCount,

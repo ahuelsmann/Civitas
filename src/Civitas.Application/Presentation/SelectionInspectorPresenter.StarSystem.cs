@@ -259,6 +259,7 @@ public sealed partial class SelectionInspectorPresenter
             {
                 PlanetKind.Mars or PlanetKind.AridMars => PlanetBodyKind.DesertWorld,
                 PlanetKind.IceWorld => PlanetBodyKind.IceWorld,
+                PlanetKind.VolcanicToxic => PlanetBodyKind.Volcanic,
                 PlanetKind.EarthLike => PlanetBodyKind.Terrestrial,
                 _ => PlanetBodyKind.Barren,
             },
@@ -267,9 +268,10 @@ public sealed partial class SelectionInspectorPresenter
         string fallbackMoonName = isHomeSystem
             ? "Luna"
             : _localization.Format("inspector.starsys.moon_fallback", systemName);
-        string bodyName = domainPlanet?.Name
+        string rawBodyName = domainPlanet?.Name
             ?? descriptor?.Name
             ?? (obj == SpaceObjectKind.Moon ? fallbackMoonName : (isHomeEarth ? "Earth" : _localization.Get("inspector.starsys.planetary_body")));
+        string bodyName = _localization.GetCelestialBodyName(rawBodyName);
 
         bool supportsWeather = bodyKind.SupportsWeather();
         string atmosphereText = supportsWeather
@@ -314,9 +316,19 @@ public sealed partial class SelectionInspectorPresenter
             ? _localization.Get("inspector.starsys.homeworld")
             : domainSystem?.Name ?? _localization.Get("inspector.starsys.orbit");
         subtitle = string.Create(CultureInfo.InvariantCulture, $"{bodyKindText} · {locationTag}");
-        summary = isSimRevealed
+        string? solSummary = null;
+        if (isHomeSystem && isSimRevealed)
+        {
+            string solKey = string.Create(CultureInfo.InvariantCulture, $"inspector.starsys.sol_summary.{rawBodyName}");
+            if (_localization.TryGet(solKey, out string candidate))
+            {
+                solSummary = candidate;
+            }
+        }
+
+        summary = solSummary ?? (isSimRevealed
             ? _localization.Format("inspector.starsys.body_sum_ready", bodyName, bodyKindText, atmosphereText)
-            : _localization.Format("inspector.starsys.body_sum_locked", bodyName, bodyKindText, atmosphereText);
+            : _localization.Format("inspector.starsys.body_sum_locked", bodyName, bodyKindText, atmosphereText));
 
         properties.Add(new(PropLabel("BodyKind"), bodyKindText, InspectorPropertyTone.AccentCyan));
         properties.Add(new(PropLabel("Atmosphere"), atmosphereText, supportsWeather ? InspectorPropertyTone.Positive : InspectorPropertyTone.Muted));
@@ -387,6 +399,7 @@ public sealed partial class SelectionInspectorPresenter
             PlanetBodyKind.IceWorld => _localization.Get("inspector.starsys.potential_ice"),
             PlanetBodyKind.GasGiant => _localization.Get("inspector.starsys.potential_gas"),
             PlanetBodyKind.Terrestrial => _localization.Get("inspector.starsys.potential_terrestrial"),
+            PlanetBodyKind.Volcanic => _localization.Get("inspector.starsys.potential_volcanic"),
             _ => _localization.Get("inspector.starsys.potential_barren"),
         };
     }

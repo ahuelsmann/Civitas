@@ -119,7 +119,7 @@ public sealed record CampaignSaveSnapshot(
     public const int CurrentFormatVersion = 1;
 
     /// <summary>Current procedural world generation revision persisted in new savegames.</summary>
-    public const int CurrentGenerationVersion = 2;
+    public const int CurrentGenerationVersion = 3;
 
     /// <summary>Optional galactic coordinate of the active star system.</summary>
     public HexCoordSaveEntry? ActiveStarSystemCoord { get; init; }

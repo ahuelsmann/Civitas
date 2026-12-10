@@ -87,6 +87,7 @@ public partial class Main : Node3D
             RegenerateSeed: RegenerateNewSeed,
             ToggleGrid: ToggleGridVisibility,
             ToggleFog: ToggleFogVisibility,
+            ToggleOrbits: ToggleOrbitsVisibility,
             ToggleViewMode: () => _cameraRig.ToggleViewMode(),
             CycleTimeOfDay: CycleTimeOfDayFromAction,
             EndTurn: EndTurnFromAction,
@@ -267,7 +268,8 @@ public partial class Main : Node3D
             _sceneBuilder.DayNightWeather.Mode,
             _starSystemSelectedCoord,
             _galaxySelectedCoord,
-            _selectedSpaceUnitId);
+            _selectedSpaceUnitId,
+            _sceneBuilder.IsOrbitsVisible);
 
         _spaceHud.UpdateState(
             _sceneBuilder.Campaign,

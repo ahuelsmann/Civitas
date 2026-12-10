@@ -25,36 +25,36 @@ public partial class MultiScaleCameraRig : Node3D
 
     private const float CityMinOrthoSize = 2.2f;
     private const float CityDefaultOrthoSize = 10.0f;
-    private const float CityMaxOrthoSize = 28.0f;
-    private const float CityExitToPlanetTargetMaxOrthoSize = 31.0f;
+    private const float CityMaxOrthoSize = 40.0f;
+    private const float CityExitToPlanetTargetMaxOrthoSize = 44.0f;
     private const float CityToPlanetLandingOrthoSize = 3.20f;
 
     private const float PlanetMinOrthoSize = 3.0f;
     private const float PlanetDefaultOrthoSize = 13.0f;
-    private const float PlanetMaxOrthoSize = 58.0f;
+    private const float PlanetMaxOrthoSize = 92.0f;
     private const float PlanetEnterCityTargetMinOrthoSize = 2.6f;
     private const float PlanetEnterCityThresholdOrthoSize = 2.9f;
-    private const float PlanetToCityLandingOrthoSize = 25.6f;
-    private const float PlanetExitToStarSystemTargetMaxOrthoSize = 64.0f;
+    private const float PlanetToCityLandingOrthoSize = 36.5f;
+    private const float PlanetExitToStarSystemTargetMaxOrthoSize = 102.0f;
     private const float PlanetToStarSystemLandingOrthoSize = 5.75f;
 
-    // StarSystem comfortable range: 5.5..72.0; zooming <= 5.2 (target clamp 4.8) transitions to Planet.
+    // StarSystem comfortable range: 5.5..114.0; zooming <= 5.2 (target clamp 4.8) transitions to Planet.
     private const float StarSystemMinOrthoSize = 5.5f;
-    private const float StarSystemDefaultOrthoSize = 36.0f;
-    private const float StarSystemMaxOrthoSize = 72.0f;
+    private const float StarSystemDefaultOrthoSize = 42.0f;
+    private const float StarSystemMaxOrthoSize = 114.0f;
     private const float StarSystemEnterPlanetTargetMinOrthoSize = 4.8f;
     private const float StarSystemEnterPlanetThresholdOrthoSize = 5.2f;
-    private const float StarSystemToPlanetLandingOrthoSize = 53.0f;
-    private const float StarSystemExitToGalaxyTargetMaxOrthoSize = 80.0f;
+    private const float StarSystemToPlanetLandingOrthoSize = 84.0f;
+    private const float StarSystemExitToGalaxyTargetMaxOrthoSize = 126.0f;
     private const float StarSystemToGalaxyLandingOrthoSize = 9.95f;
 
-    // Galaxy comfortable range: 9.5..190.0; zooming <= 9.0 (target clamp 8.2) transitions to StarSystem.
+    // Galaxy comfortable range: 9.5..260.0; zooming <= 9.0 (target clamp 8.2) transitions to StarSystem.
     private const float GalaxyMinOrthoSize = 9.5f;
-    private const float GalaxyDefaultOrthoSize = 96.0f;
-    private const float GalaxyMaxOrthoSize = 190.0f;
+    private const float GalaxyDefaultOrthoSize = 112.0f;
+    private const float GalaxyMaxOrthoSize = 260.0f;
     private const float GalaxyEnterStarSystemTargetMinOrthoSize = 8.2f;
     private const float GalaxyEnterStarSystemThresholdOrthoSize = 9.0f;
-    private const float GalaxyToStarSystemLandingOrthoSize = 66.0f;
+    private const float GalaxyToStarSystemLandingOrthoSize = 104.0f;
 
     private Camera3D _camera = null!;
     private Func<Vector3> _worldCenterResolver = static () => Vector3.Zero;
@@ -85,6 +85,7 @@ public partial class MultiScaleCameraRig : Node3D
     private float _targetOrthoSize = PlanetDefaultOrthoSize;
     private float _currentOrthoSize = PlanetDefaultOrthoSize;
 
+    private readonly ScaleZoomBarrier _zoomBarrier = new();
     private bool _isMiddleDragging;
     private bool _isRightDragging;
     private bool _isChordPanning;
@@ -187,6 +188,7 @@ public partial class MultiScaleCameraRig : Node3D
 
         if (!_isNavigationLocked)
         {
+            _zoomBarrier.AdvanceTime(delta);
             UpdateKeyboardControls(dt);
         }
 
@@ -219,6 +221,7 @@ public partial class MultiScaleCameraRig : Node3D
         _isNavigationLocked = locked;
         if (locked)
         {
+            _zoomBarrier.Reset();
             _isMiddleDragging = false;
             _isRightDragging = false;
             _isChordPanning = false;
@@ -262,7 +265,20 @@ public partial class MultiScaleCameraRig : Node3D
             return;
         }
 
-        TransitionToScale(scale, GetDefaultOrthoSize(scale));
+        Vector3? focusOverride = ResolveZoomOutParentFocus(_activeScale, scale);
+        TransitionToScale(scale, GetDefaultOrthoSize(scale), focusOverride, focusOverride);
+    }
+
+    private Vector3? ResolveZoomOutParentFocus(MapScale fromScale, MapScale toScale)
+    {
+        if (_parentScaleFocusResolver is null)
+        {
+            return null;
+        }
+
+        return ScaleFocusCalculator.ResolveZoomOutParentSource(fromScale, toScale) is { } sourceScale
+            ? _parentScaleFocusResolver(sourceScale)
+            : null;
     }
 
     private void TransitionToScale(
@@ -272,6 +288,7 @@ public partial class MultiScaleCameraRig : Node3D
         Vector3? zoomOutReturnTarget = null)
     {
         _activeScale = scale;
+        _zoomBarrier.Reset();
         _lastZoomScreenPosition = null;
         _lastZoomWorldPosition = null;
         _targetPosition = focusOverride ?? ResolveFocusPosition(scale);
@@ -307,10 +324,20 @@ public partial class MultiScaleCameraRig : Node3D
         }
 
         float oldTargetOrtho = _targetOrthoSize;
-        float newTargetOrtho = Math.Clamp(
-            oldTargetOrtho * zoomFactor,
-            GetMinTargetOrthoSize(_activeScale, screenPosition, hasCursorWorld ? cursorWorld : null),
-            GetMaxTargetOrthoSize(_activeScale));
+        (float comfortableMin, float comfortableMax) = GetComfortableOrthoBounds(_activeScale);
+        float? drillDownBreak = CanDrillDownAt(_activeScale, screenPosition, hasCursorWorld ? cursorWorld : null)
+            ? GetDrillDownBreakTargetOrthoSize(_activeScale)
+            : null;
+        float? exitUpBreak = GetExitUpBreakTargetOrthoSize(_activeScale);
+
+        ScaleZoomStepResult step = _zoomBarrier.EvaluateScrollStep(
+            oldTargetOrtho,
+            zoomFactor,
+            comfortableMin,
+            comfortableMax,
+            drillDownBreak,
+            exitUpBreak);
+        float newTargetOrtho = step.NextTargetOrthoSize;
 
         if (oldTargetOrtho <= 0.0f || MathF.Abs(newTargetOrtho - oldTargetOrtho) <= 1e-6f)
         {
@@ -501,35 +528,48 @@ public partial class MultiScaleCameraRig : Node3D
 
     private void ClearPendingZoomTarget()
     {
+        _zoomBarrier.Reset();
         _lastZoomScreenPosition = null;
         _lastZoomWorldPosition = null;
         _recentZoomOutTargetPosition = null;
     }
 
-    private float GetMinTargetOrthoSize(MapScale scale, Vector2? screenPosition, Vector3? worldPosition)
+    private bool CanDrillDownAt(MapScale scale, Vector2? screenPosition, Vector3? worldPosition)
     {
-        bool canDrillDown = _canDrillDownResolver is not null
+        if (scale == MapScale.City)
+        {
+            return false;
+        }
+
+        return _canDrillDownResolver is not null
             ? (_canDrillDownResolver(scale, screenPosition, worldPosition) ||
                (_recentZoomOutTargetPosition.HasValue && _canDrillDownResolver(scale, null, _recentZoomOutTargetPosition)))
             : (scale != MapScale.Planet || (_canEnterCityResolver?.Invoke() ?? false));
-
-        return scale switch
-        {
-            MapScale.City => CityMinOrthoSize,
-            MapScale.Planet => canDrillDown ? PlanetEnterCityTargetMinOrthoSize : PlanetMinOrthoSize,
-            MapScale.StarSystem => canDrillDown ? StarSystemEnterPlanetTargetMinOrthoSize : StarSystemMinOrthoSize,
-            MapScale.Galaxy => canDrillDown ? GalaxyEnterStarSystemTargetMinOrthoSize : GalaxyMinOrthoSize,
-            _ => PlanetMinOrthoSize,
-        };
     }
 
-    private static float GetMaxTargetOrthoSize(MapScale scale) => scale switch
+    private static (float MinOrtho, float MaxOrtho) GetComfortableOrthoBounds(MapScale scale) => scale switch
+    {
+        MapScale.City => (CityMinOrthoSize, CityMaxOrthoSize),
+        MapScale.Planet => (PlanetMinOrthoSize, PlanetMaxOrthoSize),
+        MapScale.StarSystem => (StarSystemMinOrthoSize, StarSystemMaxOrthoSize),
+        MapScale.Galaxy => (GalaxyMinOrthoSize, GalaxyMaxOrthoSize),
+        _ => (PlanetMinOrthoSize, PlanetMaxOrthoSize),
+    };
+
+    private static float? GetDrillDownBreakTargetOrthoSize(MapScale scale) => scale switch
+    {
+        MapScale.Planet => PlanetEnterCityTargetMinOrthoSize,
+        MapScale.StarSystem => StarSystemEnterPlanetTargetMinOrthoSize,
+        MapScale.Galaxy => GalaxyEnterStarSystemTargetMinOrthoSize,
+        _ => null,
+    };
+
+    private static float? GetExitUpBreakTargetOrthoSize(MapScale scale) => scale switch
     {
         MapScale.City => CityExitToPlanetTargetMaxOrthoSize,
         MapScale.Planet => PlanetExitToStarSystemTargetMaxOrthoSize,
         MapScale.StarSystem => StarSystemExitToGalaxyTargetMaxOrthoSize,
-        MapScale.Galaxy => GalaxyMaxOrthoSize,
-        _ => PlanetExitToStarSystemTargetMaxOrthoSize,
+        _ => null,
     };
 
     private (Vector3 RightXZ, Vector3 ForwardXZ) GetCameraGroundAxes()
@@ -552,9 +592,7 @@ public partial class MultiScaleCameraRig : Node3D
         float sinPitch = MathF.Sin(pitchRad);
         float cosPitch = MathF.Cos(pitchRad);
         bool isSpaceScale = _activeScale is MapScale.StarSystem or MapScale.Galaxy;
-        float armDistance = isSpaceScale
-            ? MathF.Max(CameraDistance, _currentOrthoSize * 2.5f)
-            : CameraDistance;
+        float armDistance = MathF.Max(CameraDistance, _currentOrthoSize * 2.5f);
 
         var localOffset = new Vector3(0.0f, armDistance * sinPitch, armDistance * cosPitch);
         var localUp = new Vector3(0.0f, cosPitch, -sinPitch);
@@ -563,9 +601,7 @@ public partial class MultiScaleCameraRig : Node3D
         Vector3 rotatedUp = localUp.Rotated(Vector3.Up, yawRad).Normalized();
 
         _camera.Near = 0.25f;
-        _camera.Far = isSpaceScale
-            ? MathF.Max(1600.0f, armDistance * 4.0f)
-            : 320.0f;
+        _camera.Far = MathF.Max(isSpaceScale ? 1600.0f : 320.0f, armDistance * 4.0f);
         _camera.Size = _currentOrthoSize;
         _camera.Position = _smoothedTargetPosition + rotatedOffset;
         _camera.LookAt(_smoothedTargetPosition, rotatedUp);

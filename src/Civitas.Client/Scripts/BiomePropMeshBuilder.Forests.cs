@@ -30,7 +30,7 @@ internal static partial class BiomePropMeshBuilder
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(borderGrid);
 
-        if (bodyKind is PlanetBodyKind.Moon or PlanetBodyKind.DesertWorld or PlanetBodyKind.Barren)
+        if (bodyKind is PlanetBodyKind.Moon or PlanetBodyKind.DesertWorld or PlanetBodyKind.Barren or PlanetBodyKind.Volcanic)
         {
             return;
         }

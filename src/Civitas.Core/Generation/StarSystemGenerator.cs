@@ -9,7 +9,7 @@ namespace Civitas.Core.Generation;
 /// are visible while surrounding planets, asteroid belts, nebulae, and jump gates await discovery.
 /// </summary>
 [CLSCompliant(false)]
-public static class StarSystemGenerator
+public static partial class StarSystemGenerator
 {
     private static readonly string[] OuterPlanetNames =
     [
@@ -31,8 +31,21 @@ public static class StarSystemGenerator
     /// Generates the deterministic Sol home <see cref="StarSystemMap"/> containing Sun, Earth, Moon,
     /// and a revealed neighbor planet <c>Mars</c> (<see cref="PlanetKind.Mars"/>) on Turn 1.
     /// </summary>
-    public static StarSystemMap GenerateHomeSystem(HexMapDimensions dimensions, WorldSeed seed) =>
-        GenerateCore(dimensions, seed, includeMars: true, explicitSunCoords: null);
+    public static StarSystemMap GenerateHomeSystem(
+        HexMapDimensions dimensions,
+        WorldSeed seed,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
+    {
+        ArgumentNullException.ThrowIfNull(dimensions);
+        if (generationVersion >= WorldGenerationVersion.CurrentV3 &&
+            dimensions.Width >= 15 &&
+            dimensions.Height >= 11)
+        {
+            return GenerateRealSolSystem(dimensions, seed);
+        }
+
+        return GenerateCore(dimensions, seed, includeMars: true, explicitSunCoords: null);
+    }
 
     /// <summary>
     /// Generates an outer <see cref="StarSystemMap"/> with 1 to 3 <paramref name="sunCoords"/>

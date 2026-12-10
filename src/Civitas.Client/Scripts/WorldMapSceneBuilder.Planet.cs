@@ -167,9 +167,12 @@ internal sealed partial class WorldMapSceneBuilder
 
                 Color gridColor3D = terrain.IsWaterTerrain()
                     ? new Color(0.20f, 0.56f, 0.76f, 0.36f)
-                    : activeBodyKind == PlanetBodyKind.Moon
-                        ? new Color(0.16f, 0.20f, 0.26f, 0.34f)
-                        : new Color(0.06f, 0.16f, 0.08f, 0.36f);
+                    : activeBodyKind switch
+                    {
+                        PlanetBodyKind.Moon => new Color(0.16f, 0.20f, 0.26f, 0.34f),
+                        PlanetBodyKind.Volcanic => new Color(0.28f, 0.14f, 0.06f, 0.36f),
+                        _ => new Color(0.06f, 0.16f, 0.08f, 0.36f),
+                    };
                 if (_planetTerrainField is not null)
                 {
                     ContinuousTerrainMeshBuilder.AddConformingHexOutline(
@@ -186,11 +189,13 @@ internal sealed partial class WorldMapSceneBuilder
 
                 Color gridColor2D = terrain.IsWaterTerrain()
                     ? new Color(0.03f, 0.08f, 0.15f, 0.56f)
-                    : activeBodyKind == PlanetBodyKind.DesertWorld
-                        ? new Color(0.14f, 0.06f, 0.04f, 0.52f)
-                        : activeBodyKind == PlanetBodyKind.Moon
-                            ? new Color(0.10f, 0.13f, 0.18f, 0.54f)
-                            : new Color(0.04f, 0.08f, 0.14f, 0.58f);
+                    : activeBodyKind switch
+                    {
+                        PlanetBodyKind.DesertWorld => new Color(0.14f, 0.06f, 0.04f, 0.52f),
+                        PlanetBodyKind.Volcanic => new Color(0.22f, 0.10f, 0.04f, 0.54f),
+                        PlanetBodyKind.Moon => new Color(0.10f, 0.13f, 0.18f, 0.54f),
+                        _ => new Color(0.04f, 0.08f, 0.14f, 0.58f),
+                    };
                 HexMeshBuilder.AddHexOutline(line2DSurface, center, PlanetHexRadius * 0.998f, 0.062f, gridColor2D);
 
                 TileBorderState borderState = PlanetBorderGrid.GetTile(canonicalCol, row);

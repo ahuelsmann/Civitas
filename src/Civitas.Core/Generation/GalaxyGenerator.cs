@@ -16,7 +16,7 @@ public static class GalaxyGenerator
     public static GalaxyMap Generate(
         HexMapDimensions dimensions,
         WorldSeed seed,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
 

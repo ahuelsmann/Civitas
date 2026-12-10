@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Civitas.Core.Generation;
 
 /// <summary>
@@ -119,6 +121,29 @@ internal static class DeterministicNoise
         MulQ30(MulQ30(tQ30, tQ30), (3L * One) - (2L * tQ30));
 
     private static long LerpQ30(long a, long b, long tQ30) => a + MulQ30(b - a, tQ30);
+
+    public static long IntegerSqrt(long value)
+    {
+        if (value <= 0L)
+        {
+            return 0L;
+        }
+
+        int shift = (64 - BitOperations.LeadingZeroCount((ulong)value) + 1) >> 1;
+        long x = 1L << shift;
+        for (int iter = 0; iter < 12 && x > 0L; iter++)
+        {
+            long next = (x + (value / x)) >> 1;
+            if (next >= x)
+            {
+                return x;
+            }
+
+            x = next;
+        }
+
+        return x;
+    }
 
     private static long HashLatticeQ30(WorldSeed seed, int x, int y, int z)
     {

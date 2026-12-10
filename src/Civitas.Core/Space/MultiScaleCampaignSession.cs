@@ -34,7 +34,7 @@ public sealed partial class MultiScaleCampaignSession
         HexMapDimensions? galaxyDimensions = null,
         ResourceStockpile? initialStockpile = null,
         int rivalCount = 2,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(rivalCount);
 
@@ -44,9 +44,14 @@ public sealed partial class MultiScaleCampaignSession
         StarSystemDimensions = starSystemDimensions ?? GalaxyTurnSession.DefaultStarSystemDimensions;
         GalaxyDimensions = galaxyDimensions ?? new HexMapDimensions(15, 11, wrapsEastWest: false);
 
-        StarSystemMap homeSystemMap = StarSystemGenerator.GenerateHomeSystem(StarSystemDimensions, worldSeed);
+        StarSystemMap homeSystemMap = StarSystemGenerator.GenerateHomeSystem(StarSystemDimensions, worldSeed, generationVersion);
         HomePlanetDescriptor = homeSystemMap.Planets[0];
-        HomePlanetMap = HomePlanetDescriptor.GenerateMap(PlanetDimensions, includeSampleBorder: true, bodyKind: PlanetBodyKind.Terrestrial, generationVersion: generationVersion);
+        HomePlanetMap = HomePlanetDescriptor.GenerateMap(
+            PlanetDimensions,
+            includeSampleBorder: true,
+            bodyKind: PlanetBodyKind.Terrestrial,
+            generationVersion: generationVersion,
+            useEarthTemplate: HomePlanetDescriptor.UseEarthTemplate);
 
         ResourceStockpile startingStockpile = initialStockpile?.Clone()
             ?? new ResourceStockpile(food: 24, materials: 18, energy: 10, credits: 40);

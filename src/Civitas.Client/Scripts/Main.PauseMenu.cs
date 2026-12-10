@@ -102,7 +102,6 @@ public partial class Main
             if (IsInsideTree() && !IsQueuedForDeletion() &&
                 _hud is not null && _cameraRig is not null && _sceneBuilder is not null)
             {
-                _sceneBuilder.RefreshLocalizedVisuals();
                 RefreshOpenLedger(_cameraRig.ActiveScale);
             }
         }

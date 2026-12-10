@@ -13,13 +13,15 @@ public sealed record PlanetDescriptor(
     string Name,
     PlanetKind Kind,
     HexCoord SystemCoord,
-    WorldSeed PlanetSeed)
+    WorldSeed PlanetSeed,
+    PlanetBodyKind? BodyKind = null,
+    bool UseEarthTemplate = false)
 {
     /// <summary>
     /// Lazily generates the full planetary hex map for this descriptor using <see cref="PlanetSeed"/>.
     /// </summary>
     public PlanetMap GenerateMap(HexMapDimensions dimensions, bool includeSampleBorder = true) =>
-        PlanetMapGenerator.Generate(dimensions, Kind, PlanetSeed, includeSampleBorder);
+        PlanetMapGenerator.Generate(dimensions, Kind, PlanetSeed, includeSampleBorder, BodyKind, WorldGenerationVersion.CurrentV3, UseEarthTemplate);
 
     /// <summary>
     /// Lazily generates the full planetary hex map for this descriptor using <see cref="PlanetSeed"/>
@@ -29,6 +31,14 @@ public sealed record PlanetDescriptor(
         HexMapDimensions dimensions,
         bool includeSampleBorder,
         PlanetBodyKind? bodyKind,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2) =>
-        PlanetMapGenerator.Generate(dimensions, Kind, PlanetSeed, includeSampleBorder, bodyKind, generationVersion);
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3,
+        bool? useEarthTemplate = null) =>
+        PlanetMapGenerator.Generate(
+            dimensions,
+            Kind,
+            PlanetSeed,
+            includeSampleBorder,
+            bodyKind,
+            generationVersion,
+            useEarthTemplate ?? UseEarthTemplate);
 }

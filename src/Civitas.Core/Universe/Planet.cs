@@ -14,6 +14,7 @@ public enum PlanetBodyKind
     GasGiant = 3,
     Moon = 4,
     Barren = 5,
+    Volcanic = 6,
 }
 
 /// <summary>
@@ -102,7 +103,7 @@ public sealed class Planet
         HexMapDimensions mapDimensions,
         bool isHomeworld = false,
         PlanetMap? existingMap = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -191,7 +192,8 @@ public sealed class Planet
                 PlanetSeed,
                 includeSampleBorder: IsHomeworld,
                 bodyKind: BodyKind,
-                generationVersion: GenerationVersion);
+                generationVersion: GenerationVersion,
+                useEarthTemplate: IsHomeworld && GenerationVersion >= WorldGenerationVersion.CurrentV3);
             var wrapped = new PlanetWorldMap(generated);
             PlanetWorldMap? prior = Interlocked.CompareExchange(ref _map, wrapped, null);
             return prior ?? wrapped;

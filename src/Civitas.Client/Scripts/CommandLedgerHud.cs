@@ -22,6 +22,7 @@ internal readonly record struct HudCallbacks(
     Action RegenerateSeed,
     Action ToggleGrid,
     Action ToggleFog,
+    Action ToggleOrbits,
     Action ToggleViewMode,
     Action CycleTimeOfDay,
     Action EndTurn,
@@ -143,6 +144,8 @@ public partial class CommandLedgerHud : CanvasLayer
     private HBoxContainer _dockRow = null!;
     private Button _gridToggleButton = null!;
     private Button _fogToggleButton = null!;
+    private Button _orbitToggleButton = null!;
+    private Control _orbitToggleDivider = null!;
     private Button _viewModeToggleButton = null!;
     private Button _timeCycleToggleButton = null!;
     private Button _endTurnButton = null!;
@@ -192,6 +195,7 @@ public partial class CommandLedgerHud : CanvasLayer
         int UnlockedProgressionCount,
         bool GridVisible,
         bool FogEnabled,
+        bool OrbitsVisible,
         TimeOfDayMode TimeMode,
         bool IsSpaceEra,
         WeatherKind SelectedWeather,
@@ -237,6 +241,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private MapScale? _renderedScale;
     private bool? _renderedGridVisible;
     private bool? _renderedFogEnabled;
+    private bool? _renderedOrbitsVisible;
     private CameraViewMode? _renderedViewMode;
     private TimeOfDayMode? _renderedTimeMode;
     private float _renderedZoomProgress = -1.0f;
@@ -352,7 +357,7 @@ public partial class CommandLedgerHud : CanvasLayer
         BuildLedgerOverlay(_hudRoot);
 
         SyncScaleButtons(MapScale.Planet);
-        SyncCameraToggleButtons(isGridVisible: true, isFogEnabled: true, CameraViewMode.Isometric25D, TimeOfDayMode.AutoCycle);
+        SyncCameraToggleButtons(isGridVisible: true, isFogEnabled: true, isOrbitsVisible: true, MapScale.Planet, CameraViewMode.Isometric25D, TimeOfDayMode.AutoCycle);
         SyncLedgerTabButtons(isOpen: false, _activeLedgerTab);
         OnHudViewportResized();
     }
@@ -377,7 +382,8 @@ public partial class CommandLedgerHud : CanvasLayer
         TimeOfDayMode timeMode = TimeOfDayMode.AutoCycle,
         HexCoord? starSystemSelectedCoord = null,
         HexCoord? galaxySelectedCoord = null,
-        int? selectedSpaceUnitId = null)
+        int? selectedSpaceUnitId = null,
+        bool isOrbitsVisible = true)
     {
         ArgumentNullException.ThrowIfNull(campaign);
         if (_turnLabel is null)
@@ -429,6 +435,7 @@ public partial class CommandLedgerHud : CanvasLayer
             session.Progression.UnlockedCount,
             isGridVisible,
             isFogEnabled,
+            isOrbitsVisible,
             timeMode,
             isSpaceEra,
             selectedWeather,
@@ -503,7 +510,7 @@ public partial class CommandLedgerHud : CanvasLayer
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
         UpdateContextCard(inspectorSnapshot, scale, session, canUpgradeCamp, selectedUnit);
-        SyncCameraToggleButtons(isGridVisible, isFogEnabled, viewMode, timeMode);
+        SyncCameraToggleButtons(isGridVisible, isFogEnabled, isOrbitsVisible, scale, viewMode, timeMode);
     }
 
     private string FormatCityBuildToolName(CityBuildTool tool) =>

@@ -158,10 +158,12 @@ internal sealed class SpaceVisualsAnimator
         Node3D? body = planetRoot.GetNodeOrNull<Node3D>("PlanetBody");
         if (body is not null)
         {
-            float speed = (variant % 3) switch
+            float speed = (Math.Abs(variant) % 6) switch
             {
                 0 => 0.18f,
                 1 => 0.14f,
+                3 => 0.09f,
+                4 => 0.11f,
                 _ => 0.22f,
             };
             _starSystemTumblers.Add(new TumbleVisualState

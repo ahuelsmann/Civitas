@@ -37,7 +37,8 @@ public static partial class PlanetMapGenerator
         WorldSeed seed,
         bool includeSampleBorder = true,
         PlanetBodyKind? bodyKind = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3,
+        bool useEarthTemplate = false)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         BiomeProfile profile = GetBiomeProfile(kind);
@@ -58,6 +59,7 @@ public static partial class PlanetMapGenerator
         var isLand = new bool[total];
 
         bool useLargeWorldShaping = generationVersion >= WorldGenerationVersion.CurrentV2 && dimensions.TotalTiles > 1200;
+        bool useEarthContinents = ShouldUseEarthContinentShaping(dimensions, kind, bodyKind, generationVersion, useEarthTemplate);
         long cylinderRadiusQ30 = useLargeWorldShaping
             ? Math.Clamp((dimensions.Width * One) / 28L, (14L * One) / 10L, (34L * One) / 10L)
             : Math.Max((12L * One) / 10L, (dimensions.Width * One) / 15L);
@@ -157,7 +159,13 @@ public static partial class PlanetMapGenerator
                     octaves: 3);
 
                 long ridged = One - Math.Abs((2L * ridgeSample) - One);
-                long adjustedElev = combinedElev - polarPenaltyQ30;
+                long adjustedElev = useEarthContinents
+                    ? EvaluateEarthContinentElevationQ30(col, row, dimensions, elev, archElev, angleQ30, latNormQ30, elevationSeed, ref ridged, ref moist)
+                    : combinedElev - polarPenaltyQ30;
+                if (useEarthContinents)
+                {
+                    adjustedElev -= polarPenaltyQ30 / 3L;
+                }
                 long latWarmth = One - absLatQ30;
                 long tempJitter = ((tempNoise - (One / 2L)) * 12L) / 100L;
                 long tileWarmth = Math.Clamp(latWarmth + tempJitter + profile.TemperatureBiasQ30, 0L, One);
@@ -185,7 +193,7 @@ public static partial class PlanetMapGenerator
         if (!isAirlessLandWorld)
         {
             SmoothLandWaterMask(dimensions, isLand, enforcePolarWater, passes: 2);
-            if (useLargeWorldShaping && kind == PlanetKind.EarthLike && generationVersion >= WorldGenerationVersion.CurrentV2)
+            if (!useEarthContinents && useLargeWorldShaping && kind == PlanetKind.EarthLike && generationVersion >= WorldGenerationVersion.CurrentV2)
             {
                 EnsureLargeContinentCount(dimensions, isLand, elevation, enforcePolarWater, minContinentTiles: 30, minContinents: 4, maxContinents: 6);
             }
@@ -406,7 +414,7 @@ public static partial class PlanetMapGenerator
         }
     }
 
-    private static void EnsureLargeContinentCount(
+    internal static void EnsureLargeContinentCount(
         HexMapDimensions dimensions,
         bool[] isLand,
         long[] elevation,

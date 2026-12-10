@@ -18,7 +18,7 @@ public static partial class PlanetMapGenerator
         bool[] isLand,
         WorldSeed climateSeed,
         TerrainKind[] terrain,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         bool isMoonSurface = bodyKind == PlanetBodyKind.Moon;
         bool useLargeWorldBiomes = generationVersion >= WorldGenerationVersion.CurrentV2 && dimensions.TotalTiles > 1200;
@@ -418,7 +418,7 @@ public static partial class PlanetMapGenerator
         bool[] isLand,
         TerrainKind[] terrain,
         WorldSeed climateSeed,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         if (bodyKind == PlanetBodyKind.Moon || kind != PlanetKind.EarthLike || dimensions.TotalTiles < 250)
         {

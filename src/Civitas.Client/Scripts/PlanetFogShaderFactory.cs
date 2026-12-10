@@ -102,15 +102,15 @@ internal static class PlanetFogShaderFactory
             float detail = clamp((raw_detail - 0.25) / 0.50, 0.0, 1.0);
             float organic = clamp(mist * 0.68 + detail * 0.32, 0.0, 1.0);
 
-            // Soft feathered erosion for Unexplored borders, translucent ~0.82-0.88 interior mist.
-            float unexp_feathered = smoothstep(0.02, 0.94, unexp_mask * 1.18 - (1.0 - organic) * 0.34);
-            float unexp_alpha = unexp_feathered * mix(0.81, 0.88, mist) * smoothstep(0.01, 0.14, unexp_mask);
+            // Soft feathered erosion for Unexplored borders, silky slightly translucent ~0.68-0.76 mist veil.
+            float unexp_feathered = smoothstep(0.03, 0.96, unexp_mask * 1.06 - (1.0 - organic) * 0.36);
+            float unexp_alpha = unexp_feathered * mix(0.66, 0.76, mist) * smoothstep(0.01, 0.16, unexp_mask);
 
-            // Delicate atmospheric haze (~0.32-0.38) for Explored tiles so landmarks remain readable.
-            float exp_feathered = smoothstep(0.02, 0.88, exp_mask * 1.10 - (1.0 - mist) * 0.22);
-            float exp_alpha = exp_feathered * mix(0.31, 0.38, organic) * smoothstep(0.01, 0.16, exp_mask);
+            // Delicate atmospheric haze (~0.23-0.31) for Explored tiles so landmarks remain crisp and readable.
+            float exp_feathered = smoothstep(0.03, 0.90, exp_mask * 1.02 - (1.0 - mist) * 0.24);
+            float exp_alpha = exp_feathered * mix(0.23, 0.31, organic) * smoothstep(0.01, 0.18, exp_mask);
 
-            float alpha = clamp(max(unexp_alpha, exp_alpha), 0.0, 0.89);
+            float alpha = clamp(max(unexp_alpha, exp_alpha), 0.0, 0.78);
             if (alpha <= 0.003)
             {
                 discard;
@@ -155,6 +155,11 @@ internal static class PlanetFogShaderFactory
                 Color.FromHtml("#ECC8AD"),
                 Color.FromHtml("#9E7358"),
                 Color.FromHtml("#B88464")),
+            PlanetBodyKind.Volcanic => (
+                Color.FromHtml("#C89B5E"),
+                Color.FromHtml("#E6BE7E"),
+                Color.FromHtml("#7D5636"),
+                Color.FromHtml("#A67646")),
             PlanetBodyKind.Moon => (
                 Color.FromHtml("#4B5565"),
                 Color.FromHtml("#6B778A"),

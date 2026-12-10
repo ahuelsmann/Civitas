@@ -82,6 +82,11 @@ public partial class Main
         RefreshOpenLedger(_cameraRig.ActiveScale);
     }
 
+    private void ToggleOrbitsVisibility()
+    {
+        _sceneBuilder.SetOrbitsVisible(!_sceneBuilder.IsOrbitsVisible);
+    }
+
     private void CycleTimeOfDayFromAction()
     {
         _sceneBuilder.CycleTimeOfDay();

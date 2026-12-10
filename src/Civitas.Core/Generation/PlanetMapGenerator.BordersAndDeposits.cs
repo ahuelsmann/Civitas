@@ -254,7 +254,7 @@ public static partial class PlanetMapGenerator
         HexCoord startingSettlerCoord,
         WorldSeed depositSeed,
         PlanetBodyKind? bodyKind = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         var deposits = new TileResourceDeposit?[dimensions.TotalTiles];
         ReadOnlySpan<TileBorderState> borderTiles = borderGrid.Tiles;
@@ -312,7 +312,7 @@ public static partial class PlanetMapGenerator
         bool adjacentToVolcano,
         PlanetKind kind,
         PlanetBodyKind? bodyKind = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         bool isLegacyV1 = generationVersion < WorldGenerationVersion.CurrentV2;
         if (bodyKind == PlanetBodyKind.Moon)

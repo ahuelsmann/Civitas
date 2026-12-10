@@ -1,3 +1,4 @@
+using Civitas.Application.Presentation;
 using Civitas.Core.World;
 using Godot;
 
@@ -13,8 +14,7 @@ internal static class HexGridLayout
 
     public static Vector3 GetHexCenter(HexCoord coord, float hexRadius = HexRadius, float y = 0.0f)
     {
-        float x = hexRadius * Sqrt3 * (coord.Q + (0.5f * coord.R));
-        float z = hexRadius * 1.5f * coord.R;
+        (float x, float z) = ScaleFocusCalculator.GetHexCenterXZ(coord, hexRadius);
         return new Vector3(x, y, z);
     }
 
@@ -23,10 +23,8 @@ internal static class HexGridLayout
 
     public static Vector3 GetMapCenter(HexMapDimensions dimensions, float hexRadius = HexRadius)
     {
-        ArgumentNullException.ThrowIfNull(dimensions);
-        Vector3 first = GetHexCenter(0, 0, hexRadius);
-        Vector3 last = GetHexCenter(dimensions.Width - 1, dimensions.Height - 1, hexRadius);
-        return (first + last) * 0.5f;
+        (float x, float z) = ScaleFocusCalculator.GetMapCenterXZ(dimensions, hexRadius);
+        return new Vector3(x, 0.0f, z);
     }
 
     public static Vector3 GetCornerOffset(int cornerIndex, float hexRadius = HexRadius)

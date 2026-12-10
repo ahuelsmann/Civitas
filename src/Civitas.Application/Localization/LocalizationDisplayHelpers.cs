@@ -86,6 +86,48 @@ public static class LocalizationDisplayHelpers
         return localization.Get($"enum.body_kind.{bodyKind}");
     }
 
+    public static bool TryGet(this ILocalizationService localization, string key, out string value)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            value = string.Empty;
+            return false;
+        }
+
+        CivitasLanguage language = localization.CurrentLanguage;
+        if (localization.GetCatalog(language).TryGetValue(key, out string? found) &&
+            !string.IsNullOrWhiteSpace(found))
+        {
+            value = found;
+            return true;
+        }
+
+        if (language != CivitasLanguage.English &&
+            localization.GetCatalog(CivitasLanguage.English).TryGetValue(key, out string? fallback) &&
+            !string.IsNullOrWhiteSpace(fallback))
+        {
+            value = fallback;
+            return true;
+        }
+
+        value = string.Empty;
+        return false;
+    }
+
+    public static string GetCelestialBodyName(this ILocalizationService localization, string canonicalName)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (string.IsNullOrWhiteSpace(canonicalName))
+        {
+            return string.Empty;
+        }
+
+        return localization.TryGet($"enum.celestial_body.{canonicalName}", out string localized)
+            ? localized
+            : canonicalName;
+    }
+
     public static string GetSpaceUnitName(this ILocalizationService localization, SpaceUnitKind unitKind)
     {
         ArgumentNullException.ThrowIfNull(localization);

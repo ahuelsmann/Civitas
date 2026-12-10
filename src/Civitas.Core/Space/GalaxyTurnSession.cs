@@ -38,7 +38,7 @@ public sealed class GalaxyTurnSession
         HexMapDimensions? planetDimensions = null,
         ResourceStockpile? stockpile = null,
         StarSystemTurnSession? homeStarSystem = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         ArgumentNullException.ThrowIfNull(map);
 

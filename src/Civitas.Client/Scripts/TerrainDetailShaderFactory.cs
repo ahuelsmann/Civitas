@@ -137,6 +137,7 @@ internal static class TerrainDetailShaderFactory
         Color rockTint = bodyKind switch
         {
             PlanetBodyKind.DesertWorld => Color.FromHtml("#733F2E"),
+            PlanetBodyKind.Volcanic => Color.FromHtml("#5C3524"),
             PlanetBodyKind.Moon => Color.FromHtml("#646C78"),
             _ => Color.FromHtml("#7A7269"),
         };
@@ -145,6 +146,7 @@ internal static class TerrainDetailShaderFactory
         {
             PlanetBodyKind.Moon => 0.24f,
             PlanetBodyKind.DesertWorld => 0.30f,
+            PlanetBodyKind.Volcanic => 0.32f,
             _ => 0.24f,
         };
 

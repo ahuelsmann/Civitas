@@ -575,6 +575,11 @@ public sealed partial class SelectionInspectorPresenter
             return _localization.Get("inspector.climate.cryo_ice");
         }
 
+        if (bodyKind == PlanetBodyKind.Volcanic)
+        {
+            return _localization.Get("inspector.climate.volcanic_shield");
+        }
+
         if (terrain.IsWaterTerrain())
         {
             return terrain == TerrainKind.CoralReef

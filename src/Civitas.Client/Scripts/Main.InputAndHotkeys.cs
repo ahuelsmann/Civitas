@@ -230,6 +230,15 @@ public partial class Main
                 GetViewport().SetInputAsHandled();
                 break;
 
+            case Key.V:
+                if (_cameraRig.ActiveScale == MapScale.StarSystem)
+                {
+                    ToggleOrbitsVisibility();
+                    GetViewport().SetInputAsHandled();
+                }
+
+                break;
+
             case Key.F8:
                 CycleTimeOfDayFromAction();
                 GetViewport().SetInputAsHandled();

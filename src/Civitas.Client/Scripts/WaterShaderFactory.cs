@@ -16,8 +16,8 @@ internal static class WaterShaderFactory
 
         uniform float wrap_period_x = 69.282032;
         uniform float wave_amplitude = 0.004;
-        uniform float open_swell_amplitude = 0.052;
-        uniform float ripple_strength = 0.052;
+        uniform float open_swell_amplitude = 0.009;
+        uniform float ripple_strength = 0.048;
         uniform vec3 shallow_tint : source_color = vec3(0.20, 0.82, 0.86);
         uniform vec3 mid_azure_tint : source_color = vec3(0.086, 0.298, 0.471);
         uniform vec3 deep_tint : source_color = vec3(0.059, 0.208, 0.345);
@@ -89,29 +89,29 @@ internal static class WaterShaderFactory
             v_open_ocean = open_ocean;
             float t = mod(TIME, 3600.0);
 
-            // Calm coastal micro-waves + taller rolling open-ocean swells far from coastlines.
-            float w1 = sin(phase_x * 6.0 + world.z * 2.15 + t * 1.15);
-            float w2 = cos(phase_x * 11.0 - world.z * 2.85 + t * 0.85);
+            // Calm coastal micro-waves + subtle gentle deep-ocean swell motion (glare-free 4X aesthetic).
+            float w1 = sin(phase_x * 6.0 + world.z * 2.15 + t * 1.05);
+            float w2 = cos(phase_x * 11.0 - world.z * 2.85 + t * 0.80);
             float coastal_y = (w1 * 0.58 + w2 * 0.42) * wave_amplitude * shore_damp;
 
-            float swell_a = sin(phase_x * 9.0 + world.z * 1.15 - t * 1.30);
-            float swell_b = sin(phase_x * 14.0 - world.z * 1.55 - t * 0.95);
-            float swell_c = cos(phase_x * 5.0 + world.z * 0.85 + t * 0.72);
+            float swell_a = sin(phase_x * 4.0 + world.z * 0.65 - t * 0.72);
+            float swell_b = sin(phase_x * 6.0 - world.z * 0.82 - t * 0.54);
+            float swell_c = cos(phase_x * 3.0 + world.z * 0.48 + t * 0.42);
             float swell_sum = swell_a * 0.50 + swell_b * 0.32 + swell_c * 0.18;
             float swell_y = swell_sum * open_swell_amplitude * open_ocean;
 
-            // Analytic swell slope normal so open-ocean rollers catch soft daylight smoothly.
+            // Keep surface normal nearly flat so open water stays silky and glare-free.
             float d_swell_dx = (
-                cos(phase_x * 9.0 + world.z * 1.15 - t * 1.30) * (9.0 * k_x) * 0.50 +
-                cos(phase_x * 14.0 - world.z * 1.55 - t * 0.95) * (14.0 * k_x) * 0.32 -
-                sin(phase_x * 5.0 + world.z * 0.85 + t * 0.72) * (5.0 * k_x) * 0.18
+                cos(phase_x * 4.0 + world.z * 0.65 - t * 0.72) * (4.0 * k_x) * 0.50 +
+                cos(phase_x * 6.0 - world.z * 0.82 - t * 0.54) * (6.0 * k_x) * 0.32 -
+                sin(phase_x * 3.0 + world.z * 0.48 + t * 0.42) * (3.0 * k_x) * 0.18
             ) * open_swell_amplitude * open_ocean;
             float d_swell_dz = (
-                cos(phase_x * 9.0 + world.z * 1.15 - t * 1.30) * 1.15 * 0.50 -
-                cos(phase_x * 14.0 - world.z * 1.55 - t * 0.95) * 1.55 * 0.32 -
-                sin(phase_x * 5.0 + world.z * 0.85 + t * 0.72) * 0.85 * 0.18
+                cos(phase_x * 4.0 + world.z * 0.65 - t * 0.72) * 0.65 * 0.50 -
+                cos(phase_x * 6.0 - world.z * 0.82 - t * 0.54) * 0.82 * 0.32 -
+                sin(phase_x * 3.0 + world.z * 0.48 + t * 0.42) * 0.48 * 0.18
             ) * open_swell_amplitude * open_ocean;
-            NORMAL = normalize(vec3(-d_swell_dx * 0.55, 1.0, -d_swell_dz * 0.55));
+            NORMAL = normalize(vec3(-d_swell_dx * 0.08, 1.0, -d_swell_dz * 0.08));
             v_swell_crest = clamp(swell_sum * 0.5 + 0.5, 0.0, 1.0);
 
             VERTEX.y += coastal_y + swell_y;
@@ -148,24 +148,23 @@ internal static class WaterShaderFactory
             ocean_base *= (0.94 + 0.12 * macro_depth);
             vec3 water_col = mix(ocean_base, shallow_tint, lagoon_band * 0.90);
 
-            // Subtle organic water mottling & deep-swell trough/crest shading without harsh specular streaks.
+            // Subtle organic water mottling & gentle swell shading without harsh specular streaks.
             float ripple_tone = smoothstep(0.32, 0.72, r0);
             water_col *= mix(0.96, 1.04, ripple_tone);
-            water_col *= mix(1.0, mix(0.90, 1.12, v_swell_crest), v_open_ocean);
+            water_col *= mix(1.0, mix(0.97, 1.03, v_swell_crest), v_open_ocean);
 
-            // Delicate painted white shoreline surf ribbons + subtle open-ocean whitecap crests.
+            // Delicate painted white shoreline surf ribbons following the continuous organic contour.
             float foam_noise = noise3d(to_cylindrical(v_world_pos, 2.8) - vec3(t * 0.12, 0.0, t * 0.09));
             float surf_pos = shallow + (foam_noise - 0.5) * 0.065;
             float outer_ribbon = (1.0 - smoothstep(0.008, 0.042, abs(surf_pos - 0.79))) * smoothstep(0.32, 0.68, foam_noise) * 0.72;
             float inner_ribbon = (1.0 - smoothstep(0.006, 0.036, abs(surf_pos - 0.91))) * smoothstep(0.24, 0.62, foam_noise) * 0.84;
             float shore_lip = smoothstep(0.945, 0.985, surf_pos) * 0.88;
-            float swell_whitecap = v_open_ocean * smoothstep(0.66, 0.96, v_swell_crest) * smoothstep(0.38, 0.74, foam_noise) * 0.52;
-            float foam = clamp(max(max(outer_ribbon, inner_ribbon), max(shore_lip, swell_whitecap)), 0.0, 0.88);
+            float foam = clamp(max(max(outer_ribbon, inner_ribbon), shore_lip), 0.0, 0.88);
 
             ALBEDO = clamp(mix(water_col, foam_tint, foam), vec3(0.015), vec3(0.86));
-            ROUGHNESS = mix(0.56, 0.80, foam);
-            METALLIC = 0.01;
-            SPECULAR = mix(0.10, 0.05, foam);
+            ROUGHNESS = mix(0.64, 0.84, foam);
+            METALLIC = 0.0;
+            SPECULAR = mix(0.06, 0.03, foam);
             EMISSION = shallow_tint * lagoon_band * shallow_glow_energy * 0.35;
         }
         """;
@@ -238,8 +237,8 @@ internal static class WaterShaderFactory
         var mat = new ShaderMaterial { Shader = shader };
         mat.SetShaderParameter("wrap_period_x", wrapPeriodX > 0.5f ? wrapPeriodX : TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX);
         mat.SetShaderParameter("wave_amplitude", skin.UseOrganicPlanetTerrain ? 0.004f : 0.002f);
-        mat.SetShaderParameter("open_swell_amplitude", skin.UseOrganicPlanetTerrain ? 0.052f : 0.012f);
-        mat.SetShaderParameter("ripple_strength", skin.UseOrganicPlanetTerrain ? 0.052f : 0.045f);
+        mat.SetShaderParameter("open_swell_amplitude", skin.UseOrganicPlanetTerrain ? 0.009f : 0.004f);
+        mat.SetShaderParameter("ripple_strength", skin.UseOrganicPlanetTerrain ? 0.048f : 0.040f);
         mat.SetShaderParameter("shallow_tint", skin.CoastGlowInnerColor with { A = 1.0f });
         mat.SetShaderParameter("mid_azure_tint", Color.FromHtml("#164C78"));
         mat.SetShaderParameter("deep_tint", deepOcean with { A = 1.0f });

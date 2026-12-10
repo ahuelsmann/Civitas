@@ -255,14 +255,29 @@ internal static partial class HexMeshBuilder
         return root;
     }
 
-    public static Node3D CreateDetailedOuterPlanetNode(string name, Vector3 position, float radius, int variant)
+    public static Node3D CreateDetailedOuterPlanetNode(
+        string name,
+        Vector3 position,
+        float radius,
+        int variant,
+        bool? hasRingsOverride = null)
     {
-        int archetype = variant % 3;
+        // Variant archetypes:
+        // 0 = Banded amber/gold Gas Giant (Jupiter/Saturn; Saturn has rings)
+        // 1 = Rusty red Mars with polar ice cap
+        // 2 = Pale cyan Ice Giant (Uranus)
+        // 3 = Cratered slate/bronze Barren rock (Mercury)
+        // 4 = Dense warm amber Volcanic / Venusian cloud world (Venus)
+        // 5 = Deep cobalt-blue Ice Giant (Neptune)
+        int archetype = Math.Abs(variant) % 6;
         float tiltZ = archetype switch
         {
             0 => -10.0f,
             1 => 14.0f,
-            _ => -18.0f,
+            2 => -24.0f,
+            3 => 4.0f,
+            4 => 6.0f,
+            _ => -16.0f,
         };
         var root = new Node3D
         {
@@ -273,13 +288,16 @@ internal static partial class HexMeshBuilder
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
 
-        // 0 = banded amber/cream Gas Giant with Saturn rings, 1 = rusty red Mars with polar cap, 2 = pale cyan Ice Giant
-        (Color bandA, Color bandB, Color bandC, bool hasRings) = archetype switch
+        (Color bandA, Color bandB, Color bandC, bool defaultRings) = archetype switch
         {
-            0 => (Color.FromHtml("#FEF3C7"), Color.FromHtml("#D97706"), Color.FromHtml("#92400E"), true),
+            0 => (Color.FromHtml("#FEF3C7"), Color.FromHtml("#D97706"), Color.FromHtml("#9A3412"), true),
             1 => (Color.FromHtml("#EA6A3B"), Color.FromHtml("#B43F22"), Color.FromHtml("#F8FAFC"), false),
-            _ => (Color.FromHtml("#CFFAFE"), Color.FromHtml("#38BDF8"), Color.FromHtml("#0369A1"), false),
+            2 => (Color.FromHtml("#CFFAFE"), Color.FromHtml("#67E8F9"), Color.FromHtml("#0891B2"), false),
+            3 => (Color.FromHtml("#CBD5E1"), Color.FromHtml("#64748B"), Color.FromHtml("#334155"), false),
+            4 => (Color.FromHtml("#FDE68A"), Color.FromHtml("#F59E0B"), Color.FromHtml("#B45309"), false),
+            _ => (Color.FromHtml("#93C5FD"), Color.FromHtml("#2563EB"), Color.FromHtml("#1E3A8A"), false),
         };
+        bool hasRings = hasRingsOverride ?? (archetype == 0 && defaultRings);
 
         foreach ((Vector3 a, Vector3 b, Vector3 c) in BuildIcosphereTriangles(3))
         {
@@ -302,6 +320,16 @@ internal static partial class HexMeshBuilder
                 float band = 0.5f + (0.5f * MathF.Sin(n.Y * 14.0f));
                 col = band < 0.32f ? bandC.Lerp(bandB, band / 0.32f) : bandB.Lerp(bandA, (band - 0.32f) / 0.68f);
             }
+            else if (archetype == 3)
+            {
+                float crater = 0.5f + (0.5f * MathF.Sin((n.X * 8.0f) + (n.Z * 7.0f)) * MathF.Cos(n.Y * 6.5f));
+                col = crater < 0.35f ? bandC.Lerp(bandB, crater / 0.35f) : bandB.Lerp(bandA, (crater - 0.35f) / 0.65f);
+            }
+            else if (archetype == 4)
+            {
+                float swirl = 0.5f + (0.5f * MathF.Sin((n.Y * 8.0f) + (0.65f * MathF.Sin(n.X * 5.0f + n.Z * 4.0f))));
+                col = swirl < 0.36f ? bandC.Lerp(bandB, swirl / 0.36f) : bandB.Lerp(bandA, (swirl - 0.36f) / 0.64f);
+            }
             else
             {
                 float iceBand = 0.5f + (0.5f * MathF.Sin((n.Y * 9.0f) + (0.4f * MathF.Cos(n.X * 4.0f))));
@@ -315,23 +343,29 @@ internal static partial class HexMeshBuilder
         {
             VertexColorUseAsAlbedo = true,
             VertexColorIsSrgb = true,
-            Roughness = archetype == 1 ? 0.80f : 0.58f,
+            Roughness = archetype is 1 or 3 ? 0.84f : 0.58f,
             EmissionEnabled = true,
             Emission = bandB,
-            EmissionEnergyMultiplier = 0.18f,
+            EmissionEnergyMultiplier = archetype == 3 ? 0.08f : 0.18f,
         };
         root.AddChild(new MeshInstance3D { Name = "PlanetBody", Mesh = surface.Commit(), MaterialOverride = mat });
 
-        if (archetype == 2)
+        if (archetype is 2 or 4 or 5)
         {
-            ShaderMaterial iceRimMat = SpaceNebulaShaderFactory.CreateEarthAtmosphereMaterial();
-            iceRimMat.SetShaderParameter("rim_color", Color.FromHtml("#A5F3FC"));
-            iceRimMat.SetShaderParameter("rim_intensity", 0.90f);
+            ShaderMaterial rimMat = SpaceNebulaShaderFactory.CreateEarthAtmosphereMaterial();
+            Color rimColor = archetype switch
+            {
+                4 => Color.FromHtml("#FBBF24"),
+                5 => Color.FromHtml("#3B82F6"),
+                _ => Color.FromHtml("#A5F3FC"),
+            };
+            rimMat.SetShaderParameter("rim_color", rimColor);
+            rimMat.SetShaderParameter("rim_intensity", archetype == 4 ? 0.85f : 0.92f);
             root.AddChild(new MeshInstance3D
             {
-                Name = "IceAtmosphere",
+                Name = "PlanetAtmosphere",
                 Mesh = new SphereMesh { Radius = radius * 1.10f, Height = radius * 2.20f, Rings = 12, RadialSegments = 18 },
-                MaterialOverride = iceRimMat,
+                MaterialOverride = rimMat,
             });
         }
 
@@ -339,8 +373,9 @@ internal static partial class HexMeshBuilder
         {
             using var ringSurf = new SurfaceTool();
             ringSurf.Begin(Mesh.PrimitiveType.Triangles);
-            AddFlatRing(ringSurf, Vector3.Zero, radius * 1.32f, radius * 1.86f, 0.0f, 32, bandA with { A = 0.66f });
-            AddFlatRing(ringSurf, Vector3.Zero, radius * 1.92f, radius * 2.18f, 0.0f, 32, bandB with { A = 0.44f });
+            AddFlatRing(ringSurf, Vector3.Zero, radius * 1.24f, radius * 1.42f, 0.0f, 36, bandC with { A = 0.36f });
+            AddFlatRing(ringSurf, Vector3.Zero, radius * 1.46f, radius * 1.88f, 0.0f, 40, bandA with { A = 0.76f });
+            AddFlatRing(ringSurf, Vector3.Zero, radius * 1.94f, radius * 2.24f, 0.0f, 40, bandB with { A = 0.52f });
             var ringMat = new StandardMaterial3D
             {
                 VertexColorUseAsAlbedo = true,

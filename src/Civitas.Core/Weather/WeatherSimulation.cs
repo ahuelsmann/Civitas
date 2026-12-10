@@ -75,7 +75,7 @@ public static class WeatherSimulation
         WorldSeed worldSeed,
         int turnNumber = 1,
         bool allowBlizzards = true,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ValidateTerrainAndTurn(grid, terrain, turnNumber);
@@ -98,7 +98,7 @@ public static class WeatherSimulation
         int nextTurnNumber,
         bool allowSpawning = true,
         bool allowBlizzards = true,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ValidateTerrainAndTurn(grid, terrain, nextTurnNumber);
@@ -139,7 +139,7 @@ public static class WeatherSimulation
     internal static (int RainTarget, int StormTarget, int TornadoTarget, int BlizzardTarget) ComputeTargetCounts(
         int totalTiles,
         bool allowBlizzards = true,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         if (totalTiles < 12)
         {

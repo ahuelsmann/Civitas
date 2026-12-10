@@ -19,7 +19,8 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
 {
     private static readonly HexMapDimensions LegacyDefaultPlanetDimensions = new(40, 28, wrapsEastWest: true);
     private static readonly HexMapDimensions CurrentDefaultPlanetDimensions = new(96, 48, wrapsEastWest: true);
-    private static readonly HexMapDimensions DefaultStarSystemDimensions = new(24, 24, wrapsEastWest: false);
+    private static readonly HexMapDimensions LegacyDefaultStarSystemDimensions = new(24, 24, wrapsEastWest: false);
+    private static readonly HexMapDimensions CurrentDefaultStarSystemDimensions = new(28, 28, wrapsEastWest: false);
     private static readonly HexMapDimensions DefaultGalaxyDimensions = new(32, 24, wrapsEastWest: false);
 
     /// <inheritdoc />
@@ -51,15 +52,18 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
 
         var seed = new WorldSeed(snapshot.SeedValue);
         if (snapshot.GenerationVersion is { } rawVersion &&
-            rawVersion is not ((int)WorldGenerationVersion.LegacyV1 or (int)WorldGenerationVersion.CurrentV2))
+            rawVersion is not ((int)WorldGenerationVersion.LegacyV1 or (int)WorldGenerationVersion.CurrentV2 or (int)WorldGenerationVersion.CurrentV3))
         {
             throw new InvalidDataException(
-                $"Unsupported campaign generation version {rawVersion} (expected {(int)WorldGenerationVersion.LegacyV1} or {(int)WorldGenerationVersion.CurrentV2}).");
+                $"Unsupported campaign generation version {rawVersion} (expected {(int)WorldGenerationVersion.LegacyV1}, {(int)WorldGenerationVersion.CurrentV2}, or {(int)WorldGenerationVersion.CurrentV3}).");
         }
 
-        WorldGenerationVersion generationVersion = snapshot.GenerationVersion == CampaignSaveSnapshot.CurrentGenerationVersion
-            ? WorldGenerationVersion.CurrentV2
-            : WorldGenerationVersion.LegacyV1;
+        WorldGenerationVersion generationVersion = snapshot.GenerationVersion switch
+        {
+            CampaignSaveSnapshot.CurrentGenerationVersion => WorldGenerationVersion.CurrentV3,
+            (int)WorldGenerationVersion.CurrentV2 => WorldGenerationVersion.CurrentV2,
+            _ => WorldGenerationVersion.LegacyV1,
+        };
         HexMapDimensions fallbackPlanetDimensions = generationVersion < WorldGenerationVersion.CurrentV2
             ? LegacyDefaultPlanetDimensions
             : CurrentDefaultPlanetDimensions;
@@ -70,9 +74,12 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
         HexMapDimensions planetDims = snapshot.PlanetDimensions?.ToDimensions()
             ?? overridePlanetDimensions
             ?? fallbackPlanetDimensions;
+        HexMapDimensions fallbackStarSystemDimensions = generationVersion < WorldGenerationVersion.CurrentV3
+            ? LegacyDefaultStarSystemDimensions
+            : CurrentDefaultStarSystemDimensions;
         HexMapDimensions starSystemDims = snapshot.StarSystemDimensions?.ToDimensions()
             ?? generationOverrides?.StarSystemDimensions
-            ?? DefaultStarSystemDimensions;
+            ?? fallbackStarSystemDimensions;
         HexMapDimensions galaxyDims = snapshot.GalaxyDimensions?.ToDimensions()
             ?? generationOverrides?.GalaxyDimensions
             ?? DefaultGalaxyDimensions;

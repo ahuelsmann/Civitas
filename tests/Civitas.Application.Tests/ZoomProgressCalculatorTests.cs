@@ -8,13 +8,13 @@ namespace Civitas.Application.Tests;
 internal sealed class ZoomProgressCalculatorTests
 {
     private const float CityMin = 2.2f;
-    private const float CityMax = 28.0f;
+    private const float CityMax = 40.0f;
     private const float PlanetMin = 2.9f;
-    private const float PlanetMax = 58.0f;
+    private const float PlanetMax = 92.0f;
     private const float StarSystemMin = 5.2f;
-    private const float StarSystemMax = 72.0f;
+    private const float StarSystemMax = 114.0f;
     private const float GalaxyMin = 9.0f;
-    private const float GalaxyMax = 190.0f;
+    private const float GalaxyMax = 260.0f;
 
     [Test]
     public void GetSegmentIndexMapsScalesInDeepToWideOrder()
@@ -152,11 +152,11 @@ internal sealed class ZoomProgressCalculatorTests
     public void ComputeGlobalZoomProgressPlacesHysteresisLandingsAdjacentToScaleBoundaries()
     {
         float cityExitToPlanet = ZoomProgressCalculator.ComputeGlobalZoomProgress(MapScale.Planet, 3.20f, PlanetMin, PlanetMax);
-        float planetEnterCity = ZoomProgressCalculator.ComputeGlobalZoomProgress(MapScale.City, 25.6f, CityMin, CityMax);
+        float planetEnterCity = ZoomProgressCalculator.ComputeGlobalZoomProgress(MapScale.City, 36.5f, CityMin, CityMax);
         float planetExitToSystem = ZoomProgressCalculator.ComputeGlobalZoomProgress(MapScale.StarSystem, 5.75f, StarSystemMin, StarSystemMax);
-        float systemEnterPlanet = ZoomProgressCalculator.ComputeGlobalZoomProgress(MapScale.Planet, 53.0f, PlanetMin, PlanetMax);
+        float systemEnterPlanet = ZoomProgressCalculator.ComputeGlobalZoomProgress(MapScale.Planet, 84.0f, PlanetMin, PlanetMax);
         float systemExitToGalaxy = ZoomProgressCalculator.ComputeGlobalZoomProgress(MapScale.Galaxy, 9.95f, GalaxyMin, GalaxyMax);
-        float galaxyEnterSystem = ZoomProgressCalculator.ComputeGlobalZoomProgress(MapScale.StarSystem, 66.0f, StarSystemMin, StarSystemMax);
+        float galaxyEnterSystem = ZoomProgressCalculator.ComputeGlobalZoomProgress(MapScale.StarSystem, 104.0f, StarSystemMin, StarSystemMax);
 
         using (Assert.EnterMultipleScope())
         {

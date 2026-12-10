@@ -48,6 +48,7 @@ public partial class CommandLedgerHud
         _renderedScale = null;
         _renderedGridVisible = null;
         _renderedFogEnabled = null;
+        _renderedOrbitsVisible = null;
         _renderedViewMode = null;
         _renderedTimeMode = null;
         _renderedCanSettle = null;
@@ -98,6 +99,7 @@ public partial class CommandLedgerHud
         {
             _gridToggleButton.TooltipText = Loc.Get("hud.toolbar.grid_tooltip");
             _fogToggleButton.TooltipText = Loc.Get("hud.toolbar.fog_tooltip");
+            _orbitToggleButton.TooltipText = Loc.Get("hud.toolbar.orbits_tooltip");
             _viewModeToggleButton.TooltipText = Loc.Get("hud.toolbar.view_tooltip");
             _timeCycleToggleButton.TooltipText = Loc.Get("hud.toolbar.cycle_tooltip");
         }

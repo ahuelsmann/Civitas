@@ -99,7 +99,7 @@ public sealed partial class PlanetTurnSession
         WorldSeed worldSeed,
         PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial,
         bool[]? riverTiles = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);

@@ -50,6 +50,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     private bool _isGridVisible;
     private bool _isFogEnabled = true;
+    private bool _isOrbitsVisible = true;
     private bool _isSymbolic2DMode;
     private VisualSkin3DProfile _visualSkin = CivitasVisualSkinCatalog.OrganicAtlas;
     private ContinuousTerrainField? _planetTerrainField;
@@ -96,7 +97,6 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private Node3D? _galaxyCelestialBodies;
     private Node3D? _galaxy3DModels;
     private Node3D? _galaxy2DBadges;
-    private readonly (GalacticQuadrant Quadrant, Label3D Label)[] _galaxyQuadrantLabels = new (GalacticQuadrant, Label3D)[4];
     private MeshInstance3D? _galaxyStarHalosMesh;
     private MeshInstance3D? _galaxyMarkersMesh;
     private MeshInstance3D? _galaxyNebulaMesh;
@@ -128,19 +128,9 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         Regenerate(initialSeed ?? WorldSeed.Default);
     }
 
-    public void RefreshLocalizedVisuals()
-    {
-        for (int i = 0; i < _galaxyQuadrantLabels.Length; i++)
-        {
-            (GalacticQuadrant q, Label3D? label) = _galaxyQuadrantLabels[i];
-            if (label is not null && GodotObject.IsInstanceValid(label))
-            {
-                label.Text = _localization.GetQuadrantName(q);
-            }
-        }
-    }
-
     public static HexMapDimensions DefaultPlanetDimensions { get; } = new(96, 48, wrapsEastWest: true);
+
+    public static HexMapDimensions DefaultStarSystemDimensions { get; } = new(28, 28, wrapsEastWest: false);
 
     public VisualSkin3DId ActiveVisualSkin => _visualSkin.Id;
 
@@ -148,11 +138,22 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     public HexMapDimensions PlanetDimensions => Campaign?.PlanetDimensions ?? DefaultPlanetDimensions;
 
-    public HexMapDimensions StarSystemDimensions { get; } = new(24, 24, wrapsEastWest: false);
+    public HexMapDimensions StarSystemDimensions => Campaign?.StarSystemDimensions ?? DefaultStarSystemDimensions;
 
     public HexMapDimensions GalaxyDimensions { get; } = new(32, 24, wrapsEastWest: false);
 
     public bool IsFogEnabled => _isFogEnabled;
+
+    public bool IsOrbitsVisible => _isOrbitsVisible;
+
+    public void SetOrbitsVisible(bool visible)
+    {
+        _isOrbitsVisible = visible;
+        if (_starSystemOrbitRingsMesh is not null)
+        {
+            _starSystemOrbitRingsMesh.Visible = visible;
+        }
+    }
 
     public float PlanetWrapPeriodX =>
         PlanetDimensions.WrapsEastWest ? PlanetDimensions.Width * MathF.Sqrt(3.0f) * PlanetHexRadius : 0.0f;
@@ -250,7 +251,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         new(
             seed,
             DefaultPlanetDimensions,
-            StarSystemDimensions,
+            DefaultStarSystemDimensions,
             GalaxyDimensions,
             new ResourceStockpile(food: 24, materials: 18, energy: 10, credits: 40),
             RivalCount: 2,
@@ -344,9 +345,9 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     public Vector3 GetStarSystemFocusCenter()
     {
         Vector3 offset = GetLayerOffset(MapScale.StarSystem);
-        Vector3 sunWorld = offset + (HexGridLayout.GetHexCenter(SunCoord, SpaceHexRadius) * StarSystemScaleFactor);
-        Vector3 earthWorld = offset + (HexGridLayout.GetHexCenter(EarthCoord, SpaceHexRadius) * StarSystemScaleFactor);
-        Vector3 moonWorld = offset + (HexGridLayout.GetHexCenter(MoonCoord, SpaceHexRadius) * StarSystemScaleFactor);
+        Vector3 sunWorld = offset + (HexGridLayout.GetHexCenter(SunCoord, SpaceHexRadius, 0.48f) * StarSystemScaleFactor);
+        Vector3 earthWorld = offset + (HexGridLayout.GetHexCenter(EarthCoord, SpaceHexRadius, 0.36f) * StarSystemScaleFactor);
+        Vector3 moonWorld = offset + (HexGridLayout.GetHexCenter(MoonCoord, SpaceHexRadius, 0.26f) * StarSystemScaleFactor);
         Vector3 earthMoonCenter = (earthWorld + moonWorld) * 0.5f;
         return (sunWorld + earthMoonCenter) * 0.5f;
     }
@@ -354,22 +355,54 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     public Vector3 GetGalaxyFocusCenter()
     {
         Vector3 offset = GetLayerOffset(MapScale.Galaxy);
-        return offset + (HexGridLayout.GetHexCenter(HomeSystemCoord, SpaceHexRadius) * GalaxyScaleFactor);
+        return offset + (HexGridLayout.GetHexCenter(HomeSystemCoord, SpaceHexRadius, 0.38f) * GalaxyScaleFactor);
     }
 
-    public Vector3 GetParentScaleFocusCenter(MapScale fromScale) => fromScale switch
+    public Vector3 GetParentScaleFocusCenter(MapScale fromScale)
     {
-        MapScale.City => _activeCityPlanetCoord.HasValue
-            ? GetTileTopPosition3D(_activeCityPlanetCoord.Value)
-            : GetPlanetFocusCenter(),
-        MapScale.Planet => Campaign.ActivePlanetDescriptor.SystemCoord == Campaign.ActiveStarSystemCoord
-            ? GetLayerOffset(MapScale.StarSystem) +
-                (HexGridLayout.GetHexCenter(Campaign.ActivePlanetCoord, SpaceHexRadius) * StarSystemScaleFactor)
-            : GetStarSystemFocusCenter(),
-        MapScale.StarSystem => GetLayerOffset(MapScale.Galaxy) +
-            (HexGridLayout.GetHexCenter(Campaign.ActiveStarSystemCoord, SpaceHexRadius) * GalaxyScaleFactor),
-        _ => GetWorldCenter(),
-    };
+        switch (fromScale)
+        {
+            case MapScale.City:
+                return _activeCityPlanetCoord.HasValue
+                    ? GetTileTopPosition3D(_activeCityPlanetCoord.Value)
+                    : GetPlanetFocusCenter();
+
+            case MapScale.Planet:
+                {
+                    (float x, float z) = ScaleFocusCalculator.GetWorldSpaceCoordCenterXZ(
+                        PlanetDimensions,
+                        PlanetHexRadius,
+                        StarSystemDimensions,
+                        SpaceHexRadius,
+                        StarSystemScaleFactor,
+                        Campaign.ActivePlanetCoord);
+                    float localY = StarSystemMap.GetObject(Campaign.ActivePlanetCoord) switch
+                    {
+                        SpaceObjectKind.Earth => 0.36f,
+                        SpaceObjectKind.Moon => 0.26f,
+                        SpaceObjectKind.Planet => 0.30f,
+                        SpaceObjectKind.Sun => 0.48f,
+                        _ => 0.0f,
+                    };
+                    return new Vector3(x, localY * StarSystemScaleFactor, z);
+                }
+
+            case MapScale.StarSystem:
+                {
+                    (float x, float z) = ScaleFocusCalculator.GetWorldSpaceCoordCenterXZ(
+                        PlanetDimensions,
+                        PlanetHexRadius,
+                        GalaxyDimensions,
+                        SpaceHexRadius,
+                        GalaxyScaleFactor,
+                        Campaign.ActiveStarSystemCoord);
+                    return new Vector3(x, 0.38f * GalaxyScaleFactor, z);
+                }
+
+            default:
+                return GetWorldCenter();
+        }
+    }
 
     public CameraPanBounds GetPanBounds(MapScale scale)
     {
@@ -401,13 +434,33 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     public Vector3 GetLayerOffset(MapScale scale)
     {
-        Vector3 planetCenter = HexGridLayout.GetMapCenter(PlanetDimensions, PlanetHexRadius);
-        return scale switch
+        switch (scale)
         {
-            MapScale.StarSystem => planetCenter - (HexGridLayout.GetMapCenter(StarSystemDimensions, SpaceHexRadius) * StarSystemScaleFactor),
-            MapScale.Galaxy => planetCenter - (HexGridLayout.GetMapCenter(GalaxyDimensions, SpaceHexRadius) * GalaxyScaleFactor),
-            _ => Vector3.Zero,
-        };
+            case MapScale.StarSystem:
+                {
+                    (float x, float z) = ScaleFocusCalculator.GetLayerOffsetXZ(
+                        PlanetDimensions,
+                        PlanetHexRadius,
+                        StarSystemDimensions,
+                        SpaceHexRadius,
+                        StarSystemScaleFactor);
+                    return new Vector3(x, 0.0f, z);
+                }
+
+            case MapScale.Galaxy:
+                {
+                    (float x, float z) = ScaleFocusCalculator.GetLayerOffsetXZ(
+                        PlanetDimensions,
+                        PlanetHexRadius,
+                        GalaxyDimensions,
+                        SpaceHexRadius,
+                        GalaxyScaleFactor);
+                    return new Vector3(x, 0.0f, z);
+                }
+
+            default:
+                return Vector3.Zero;
+        }
     }
 
     public static float GetLayerScaleFactor(MapScale scale) => scale switch
@@ -456,6 +509,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         if (_planetGrid2DLines is not null) _planetGrid2DLines.Visible = is2D && _isGridVisible;
 
         if (_starSystemGridLines is not null) _starSystemGridLines.Visible = _isGridVisible;
+        if (_starSystemOrbitRingsMesh is not null) _starSystemOrbitRingsMesh.Visible = _isOrbitsVisible;
         if (_starSystem3DModels is not null) _starSystem3DModels.Visible = is3D;
         if (_starSystem2DBadges is not null) _starSystem2DBadges.Visible = is2D;
 

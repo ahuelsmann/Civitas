@@ -16,4 +16,4 @@ public sealed record CampaignGenerationRequest(
     ResourceStockpile? InitialStockpile = null,
     int RivalCount = 2,
     bool RevealStartingSlice = true,
-    WorldGenerationVersion GenerationVersion = WorldGenerationVersion.CurrentV2);
+    WorldGenerationVersion GenerationVersion = WorldGenerationVersion.CurrentV3);
