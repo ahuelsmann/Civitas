@@ -492,6 +492,24 @@ internal sealed partial class WorldMapSceneBuilder
             },
             CrossingCoord,
             _isSymbolic2DMode);
+
+        RefreshPlanetRivers();
+
+        if (_planetWildlifeRoot is not null)
+        {
+            _wildlifeController.PopulatePlanetWildlife(
+                _planetWildlifeRoot,
+                Session,
+                PlanetMap,
+                _planetTerrainField,
+                PlanetBorderGrid,
+                GetActivePlanetBodyKind(),
+                wrapMarginCols,
+                (col, row) => GetVisualVisibility(Session.Fog, col, row),
+                terrain => GetTerrainStyle(terrain).Height,
+                occupiedCenterCoords,
+                _isSymbolic2DMode);
+        }
     }
 
     private void RenderRevealedRivalEntities(

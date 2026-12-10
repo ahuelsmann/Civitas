@@ -1,4 +1,5 @@
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Generation;
@@ -62,6 +63,15 @@ public sealed class GalaxyMap
     /// </summary>
     public SpaceObjectKind GetObject(HexCoord coord) =>
         _objects[Dimensions.ResolveAxialIndex(coord, out _)];
+
+    /// <summary>
+    /// Returns the <see cref="GalacticQuadrant"/> containing <paramref name="coord"/>.
+    /// </summary>
+    public GalacticQuadrant GetQuadrant(HexCoord coord)
+    {
+        _ = Dimensions.ResolveAxialIndex(coord, out HexCoord canonical);
+        return GalacticQuadrantExtensions.FromGalaxyCoord(Dimensions, canonical);
+    }
 
     /// <summary>
     /// Derives a deterministic <see cref="WorldSeed"/> for a star system located at <paramref name="coord"/>.

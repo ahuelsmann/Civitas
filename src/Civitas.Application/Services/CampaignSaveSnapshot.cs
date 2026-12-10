@@ -118,6 +118,9 @@ public sealed record CampaignSaveSnapshot(
     /// <summary>Current save schema version written by <see cref="JsonCampaignSaveService"/>.</summary>
     public const int CurrentFormatVersion = 1;
 
+    /// <summary>Current procedural world generation revision persisted in new savegames.</summary>
+    public const int CurrentGenerationVersion = 2;
+
     /// <summary>Optional galactic coordinate of the active star system.</summary>
     public HexCoordSaveEntry? ActiveStarSystemCoord { get; init; }
 
@@ -153,6 +156,9 @@ public sealed record CampaignSaveSnapshot(
 
     /// <summary>Indicates snapshots written after #39 moved Sol to an outer galactic spiral arm.</summary>
     public bool? UsesOuterArmSol { get; init; }
+
+    /// <summary>Optional procedural world generation revision (omitted or 1 for pre-#52 saves).</summary>
+    public int? GenerationVersion { get; init; }
 
     /// <summary>
     /// Captures a deterministic <see cref="CampaignSaveSnapshot"/> from a live <see cref="MultiScaleCampaignSession"/>.
@@ -274,6 +280,7 @@ public sealed record CampaignSaveSnapshot(
             GalaxyDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.GalaxyDimensions),
             RivalCount = campaign.HomePlanetSession.RivalNations.Count,
             UsesOuterArmSol = true,
+            GenerationVersion = (int)campaign.GenerationVersion,
         };
     }
 }

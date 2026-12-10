@@ -33,18 +33,20 @@ public sealed partial class MultiScaleCampaignSession
         HexMapDimensions? starSystemDimensions = null,
         HexMapDimensions? galaxyDimensions = null,
         ResourceStockpile? initialStockpile = null,
-        int rivalCount = 2)
+        int rivalCount = 2,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(rivalCount);
 
         WorldSeed = worldSeed;
+        GenerationVersion = generationVersion;
         PlanetDimensions = planetDimensions ?? StarSystemTurnSession.DefaultPlanetDimensions;
         StarSystemDimensions = starSystemDimensions ?? GalaxyTurnSession.DefaultStarSystemDimensions;
         GalaxyDimensions = galaxyDimensions ?? new HexMapDimensions(15, 11, wrapsEastWest: false);
 
         StarSystemMap homeSystemMap = StarSystemGenerator.GenerateHomeSystem(StarSystemDimensions, worldSeed);
         HomePlanetDescriptor = homeSystemMap.Planets[0];
-        HomePlanetMap = HomePlanetDescriptor.GenerateMap(PlanetDimensions, includeSampleBorder: true);
+        HomePlanetMap = HomePlanetDescriptor.GenerateMap(PlanetDimensions, includeSampleBorder: true, bodyKind: PlanetBodyKind.Terrestrial, generationVersion: generationVersion);
 
         ResourceStockpile startingStockpile = initialStockpile?.Clone()
             ?? new ResourceStockpile(food: 24, materials: 18, energy: 10, credits: 40);
@@ -58,7 +60,10 @@ public sealed partial class MultiScaleCampaignSession
             resourceDeposits: HomePlanetMap.ToResourceDepositArray(),
             initialStockpile: startingStockpile,
             progressionGraph: null,
-            worldSeed: worldSeed);
+            worldSeed: worldSeed,
+            bodyKind: PlanetBodyKind.Terrestrial,
+            riverTiles: HomePlanetMap.ToRiverArray(),
+            generationVersion: generationVersion);
         HomePlanetSession.EnableWeather(worldSeed);
 
         if (rivalCount > 0)
@@ -70,17 +75,19 @@ public sealed partial class MultiScaleCampaignSession
         HomeStarSystemSession = new StarSystemTurnSession(
             homeSystemMap,
             PlanetDimensions,
-            HomePlanetSession.Stockpile);
+            HomePlanetSession.Stockpile,
+            generationVersion: generationVersion);
 
-        GalaxyMap galaxyMap = GalaxyGenerator.Generate(GalaxyDimensions, worldSeed);
+        GalaxyMap galaxyMap = GalaxyGenerator.Generate(GalaxyDimensions, worldSeed, generationVersion);
         GalaxySession = new GalaxyTurnSession(
             galaxyMap,
             StarSystemDimensions,
             PlanetDimensions,
             HomePlanetSession.Stockpile,
-            HomeStarSystemSession);
+            HomeStarSystemSession,
+            generationVersion: generationVersion);
 
-        Universe = UniverseBuilder.Build(worldSeed, galaxyMap, homeSystemMap, HomePlanetMap);
+        Universe = UniverseBuilder.Build(worldSeed, galaxyMap, homeSystemMap, HomePlanetMap, generationVersion: generationVersion);
 
         if (homeSystemMap.MarsCoord is { } marsCoord &&
             HomeStarSystemSession.TryGetOrCreatePlanetSurface(marsCoord, out ColonizedBody? marsSurface) &&
@@ -101,6 +108,9 @@ public sealed partial class MultiScaleCampaignSession
 
     /// <summary>Gets the root deterministic world seed for this campaign.</summary>
     public WorldSeed WorldSeed { get; }
+
+    /// <summary>Gets the procedural world-generation version governing map, universe, and weather rules.</summary>
+    public WorldGenerationVersion GenerationVersion { get; }
 
     /// <summary>Gets the shared planetary hex map dimensions.</summary>
     public HexMapDimensions PlanetDimensions { get; }

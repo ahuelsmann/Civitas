@@ -1,3 +1,4 @@
+using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Application.Services;
 using Civitas.Core.City;
@@ -6,6 +7,7 @@ using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Space;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -37,11 +39,13 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     private readonly ICampaignLedgerPresenter _ledgerPresenter;
     private readonly ICampaignGeneratorService _campaignGenerator;
+    private readonly ILocalizationService _localization;
     private readonly CivitasModelLibrary _models = new();
     private readonly Symbolic2DBadgeLibrary _badges2D = new();
     private readonly CityMapSceneRenderer _cityRenderer = new();
     private readonly DayNightWeatherController _dayNightWeather = new();
     private readonly SpaceVisualsAnimator _spaceAnimator = new();
+    private readonly WildlifeController _wildlifeController = new();
     private HexCoord? _activeCityPlanetCoord;
 
     private bool _isGridVisible;
@@ -52,9 +56,11 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     private MeshInstance3D? _planetTerrain3DMesh;
     private MeshInstance3D? _planetWater3DMesh;
+    private MeshInstance3D? _planetRiver3DMesh;
     private MeshInstance3D? _planetCoastGlowMesh;
     private MeshInstance3D? _planetBiomeEmissiveMesh;
     private Node3D? _planetPropModels;
+    private Node3D? _planetWildlifeRoot;
     private MeshInstance3D? _planetBorder3DMesh;
     private MeshInstance3D? _planetCrossingBeaconsMesh;
     private MeshInstance3D? _planetGrid3DLines;
@@ -65,6 +71,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     private MeshInstance3D? _planetTerrain2DMesh;
     private MeshInstance3D? _planetTerrain2DOverlayMesh;
+    private MeshInstance3D? _planetRiver2DMesh;
     private Node3D? _planet2DTerrainDecals;
     private MeshInstance3D? _planetBorder2DMesh;
     private MeshInstance3D? _planetGrid2DLines;
@@ -89,6 +96,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private Node3D? _galaxyCelestialBodies;
     private Node3D? _galaxy3DModels;
     private Node3D? _galaxy2DBadges;
+    private readonly (GalacticQuadrant Quadrant, Label3D Label)[] _galaxyQuadrantLabels = new (GalacticQuadrant, Label3D)[4];
     private MeshInstance3D? _galaxyStarHalosMesh;
     private MeshInstance3D? _galaxyMarkersMesh;
     private MeshInstance3D? _galaxyNebulaMesh;
@@ -111,18 +119,34 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     public WorldMapSceneBuilder(
         WorldSeed? initialSeed = null,
         ICampaignLedgerPresenter? ledgerPresenter = null,
-        ICampaignGeneratorService? campaignGenerator = null)
+        ICampaignGeneratorService? campaignGenerator = null,
+        ILocalizationService? localization = null)
     {
         _ledgerPresenter = ledgerPresenter ?? new CampaignLedgerPresenter();
         _campaignGenerator = campaignGenerator ?? new AsyncCampaignGeneratorService();
+        _localization = localization ?? new EmbeddedJsonLocalizationService(CivitasLanguage.English);
         Regenerate(initialSeed ?? WorldSeed.Default);
     }
+
+    public void RefreshLocalizedVisuals()
+    {
+        for (int i = 0; i < _galaxyQuadrantLabels.Length; i++)
+        {
+            (GalacticQuadrant q, Label3D? label) = _galaxyQuadrantLabels[i];
+            if (label is not null && GodotObject.IsInstanceValid(label))
+            {
+                label.Text = _localization.GetQuadrantName(q);
+            }
+        }
+    }
+
+    public static HexMapDimensions DefaultPlanetDimensions { get; } = new(96, 48, wrapsEastWest: true);
 
     public VisualSkin3DId ActiveVisualSkin => _visualSkin.Id;
 
     public DayNightWeatherController DayNightWeather => _dayNightWeather;
 
-    public HexMapDimensions PlanetDimensions { get; } = new(40, 28, wrapsEastWest: true);
+    public HexMapDimensions PlanetDimensions => Campaign?.PlanetDimensions ?? DefaultPlanetDimensions;
 
     public HexMapDimensions StarSystemDimensions { get; } = new(24, 24, wrapsEastWest: false);
 
@@ -225,7 +249,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     public CampaignGenerationRequest CreateGenerationRequest(WorldSeed seed) =>
         new(
             seed,
-            PlanetDimensions,
+            DefaultPlanetDimensions,
             StarSystemDimensions,
             GalaxyDimensions,
             new ResourceStockpile(food: 24, materials: 18, energy: 10, credits: 40),
@@ -395,6 +419,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     public void Dispose()
     {
+        _wildlifeController.Dispose();
         _dayNightWeather.Dispose();
         _cityRenderer.Dispose();
         _models.Dispose();
@@ -408,9 +433,11 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
         if (_planetTerrain3DMesh is not null) _planetTerrain3DMesh.Visible = is3D;
         if (_planetWater3DMesh is not null) _planetWater3DMesh.Visible = is3D;
+        if (_planetRiver3DMesh is not null) _planetRiver3DMesh.Visible = is3D;
         if (_planetCoastGlowMesh is not null) _planetCoastGlowMesh.Visible = is3D && !_visualSkin.UseOrganicPlanetTerrain;
         if (_planetBiomeEmissiveMesh is not null) _planetBiomeEmissiveMesh.Visible = is3D;
         if (_planetPropModels is not null) _planetPropModels.Visible = is3D;
+        if (_planetWildlifeRoot is not null) _planetWildlifeRoot.Visible = is3D;
         if (_planetBorder3DMesh is not null) _planetBorder3DMesh.Visible = is3D;
         if (_planetCrossingBeaconsMesh is not null) _planetCrossingBeaconsMesh.Visible = is3D;
         if (_planetFog3DMistMesh is not null) _planetFog3DMistMesh.Visible = is3D;
@@ -421,6 +448,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
         if (_planetTerrain2DMesh is not null) _planetTerrain2DMesh.Visible = is2D;
         if (_planetTerrain2DOverlayMesh is not null) _planetTerrain2DOverlayMesh.Visible = is2D;
+        if (_planetRiver2DMesh is not null) _planetRiver2DMesh.Visible = is2D;
         if (_planet2DTerrainDecals is not null) _planet2DTerrainDecals.Visible = is2D;
         if (_planetBorder2DMesh is not null) _planetBorder2DMesh.Visible = is2D;
         if (_planetFog2DMistMesh is not null) _planetFog2DMistMesh.Visible = is2D;

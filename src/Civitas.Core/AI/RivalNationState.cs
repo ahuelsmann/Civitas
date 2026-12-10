@@ -442,7 +442,8 @@ public sealed class RivalNationState
         HexMapDimensions dimensions,
         ReadOnlySpan<TerrainKind> terrain,
         TileResourceDeposit?[]? deposits = null,
-        BorderGrid? borderGrid = null)
+        BorderGrid? borderGrid = null,
+        ReadOnlySpan<bool> riverTiles = default)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         if (terrain.Length != dimensions.TotalTiles)
@@ -457,6 +458,13 @@ public sealed class RivalNationState
             throw new ArgumentException(
                 $"Expected {dimensions.TotalTiles} deposit slots, got {deposits.Length}.",
                 nameof(deposits));
+        }
+
+        if (!riverTiles.IsEmpty && riverTiles.Length != dimensions.TotalTiles)
+        {
+            throw new ArgumentException(
+                $"Expected {dimensions.TotalTiles} river slots, got {riverTiles.Length}.",
+                nameof(riverTiles));
         }
 
         if (borderGrid is not null && !Equals(borderGrid.Dimensions, dimensions))
@@ -492,13 +500,13 @@ public sealed class RivalNationState
         foreach (HexCoord camp in _campPositions)
         {
             total = total.Add(PlanetTurnSession.CalculateSettlementBaseYield(SettlementStage.PioneerCamp));
-            total = AddWorkedTiles(dimensions, terrain, deposits, camp, workedIndices, total);
+            total = AddWorkedTiles(dimensions, terrain, deposits, riverTiles, camp, workedIndices, total);
         }
 
         foreach (HexCoord city in _cityPositions)
         {
             total = total.Add(PlanetTurnSession.CalculateSettlementBaseYield(SettlementStage.City));
-            total = AddWorkedTiles(dimensions, terrain, deposits, city, workedIndices, total);
+            total = AddWorkedTiles(dimensions, terrain, deposits, riverTiles, city, workedIndices, total);
         }
 
         return total;
@@ -508,13 +516,29 @@ public sealed class RivalNationState
         HexMapDimensions dimensions,
         ReadOnlySpan<TerrainKind> terrain,
         TileResourceDeposit?[]? deposits,
+        ReadOnlySpan<bool> riverTiles,
         HexCoord center,
         HashSet<int> workedIndices,
         ResourceYield total)
     {
-        if (dimensions.TryResolveAxialIndex(center, out int centerIndex, out _) && workedIndices.Add(centerIndex))
+        if (dimensions.TryResolveAxialIndex(center, out int centerIndex, out _))
         {
-            total = total.Add(PlanetTurnSession.CalculateTileYield(terrain[centerIndex], deposits?[centerIndex], HasSpaceport));
+            bool hasCenterRiver = !riverTiles.IsEmpty && riverTiles[centerIndex];
+            if (workedIndices.Add(centerIndex))
+            {
+                total = total.Add(PlanetTurnSession.CalculateTileYield(
+                    terrain[centerIndex],
+                    deposits?[centerIndex],
+                    HasSpaceport,
+                    hasRiver: hasCenterRiver));
+            }
+
+            if (!terrain[centerIndex].IsWaterTerrain() &&
+                !hasCenterRiver &&
+                HasAdjacentRiverTile(dimensions, riverTiles, center))
+            {
+                total = total.Add(new ResourceYield(food: 1));
+            }
         }
 
         foreach (HexDirection dir in HexDirectionExtensions.All)
@@ -523,11 +547,36 @@ public sealed class RivalNationState
                 dimensions.TryResolveAxialIndex(neighbor, out int neighborIndex, out _) &&
                 workedIndices.Add(neighborIndex))
             {
-                total = total.Add(PlanetTurnSession.CalculateTileYield(terrain[neighborIndex], deposits?[neighborIndex], HasSpaceport));
+                bool hasNeighborRiver = !riverTiles.IsEmpty && riverTiles[neighborIndex];
+                total = total.Add(PlanetTurnSession.CalculateTileYield(
+                    terrain[neighborIndex],
+                    deposits?[neighborIndex],
+                    HasSpaceport,
+                    hasRiver: hasNeighborRiver));
             }
         }
 
         return total;
+    }
+
+    private static bool HasAdjacentRiverTile(HexMapDimensions dimensions, ReadOnlySpan<bool> riverTiles, HexCoord center)
+    {
+        if (riverTiles.IsEmpty)
+        {
+            return false;
+        }
+
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (dimensions.TryResolveNeighbor(center, dir, out HexCoord neighbor) &&
+                dimensions.TryResolveAxialIndex(neighbor, out int neighborIndex, out _) &&
+                riverTiles[neighborIndex])
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsValidHexColor(string hex)

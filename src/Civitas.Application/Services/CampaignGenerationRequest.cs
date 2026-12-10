@@ -15,4 +15,5 @@ public sealed record CampaignGenerationRequest(
     HexMapDimensions? GalaxyDimensions = null,
     ResourceStockpile? InitialStockpile = null,
     int RivalCount = 2,
-    bool RevealStartingSlice = true);
+    bool RevealStartingSlice = true,
+    WorldGenerationVersion GenerationVersion = WorldGenerationVersion.CurrentV2);

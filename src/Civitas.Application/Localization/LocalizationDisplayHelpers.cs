@@ -134,6 +134,12 @@ public static class LocalizationDisplayHelpers
         return localization.Get($"enum.crossing_regime.{regime}");
     }
 
+    public static string GetQuadrantName(this ILocalizationService localization, GalacticQuadrant quadrant)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.quadrant.{quadrant}");
+    }
+
     public static string GetDepositFlavorName(this ILocalizationService localization, ResourceDepositFlavor flavor)
     {
         ArgumentNullException.ThrowIfNull(localization);
@@ -163,6 +169,7 @@ public static class LocalizationDisplayHelpers
             WeatherKind.RainCloud => localization.Get("inspector.weather_effect.rain"),
             WeatherKind.StormCloud => localization.Get(hasSpaceEraEnergyBonus ? "inspector.weather_effect.storm_space" : "inspector.weather_effect.storm"),
             WeatherKind.Tornado => localization.Get("inspector.weather_effect.tornado"),
+            WeatherKind.Blizzard => localization.Get("inspector.weather_effect.blizzard"),
             _ => weather.GetEffectSummary(hasSpaceEraEnergyBonus),
         };
     }

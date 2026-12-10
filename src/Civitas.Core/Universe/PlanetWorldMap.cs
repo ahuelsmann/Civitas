@@ -35,7 +35,8 @@ public sealed class PlanetWorldMap
                     HexCoord.FromOffset(col, row),
                     planetMap.GetTerrain(col, row),
                     planetMap.GetTerrainVariant(col, row),
-                    planetMap.GetResourceDeposit(col, row));
+                    planetMap.GetResourceDeposit(col, row),
+                    hasRiver: planetMap.HasRiver(col, row));
             }
         }
 
@@ -53,6 +54,12 @@ public sealed class PlanetWorldMap
 
     /// <summary>Gets all planetary <see cref="HexField"/> tiles in row-major odd-r offset order.</summary>
     public IReadOnlyList<HexField> Fields => _readOnlyFields;
+
+    /// <summary>Gets all deterministic river paths on this planet.</summary>
+    public IReadOnlyList<RiverPath> RiverPaths => UnderlyingMap.RiverPaths;
+
+    /// <summary>Gets whether a fresh-water river traverses <paramref name="coord"/>.</summary>
+    public bool HasRiver(HexCoord coord) => UnderlyingMap.HasRiver(coord);
 
     /// <summary>
     /// Gets the <see cref="HexField"/> at axial coordinate <paramref name="coord"/>,

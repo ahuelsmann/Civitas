@@ -102,6 +102,7 @@ public partial class Main
             if (IsInsideTree() && !IsQueuedForDeletion() &&
                 _hud is not null && _cameraRig is not null && _sceneBuilder is not null)
             {
+                _sceneBuilder.RefreshLocalizedVisuals();
                 RefreshOpenLedger(_cameraRig.ActiveScale);
             }
         }
@@ -445,10 +446,8 @@ public partial class Main
                 .LoadAsync(filePath, nextCts.Token)
                 .ConfigureAwait(true);
 
-            var seed = new WorldSeed(snapshot.SeedValue);
-            CampaignGenerationRequest generationDefaults = _sceneBuilder.CreateGenerationRequest(seed);
             MultiScaleCampaignSession restored = await Task
-                .Run(() => _compositionRoot.CampaignRestoreService.RestoreSession(snapshot, generationDefaults), nextCts.Token)
+                .Run(() => _compositionRoot.CampaignRestoreService.RestoreSession(snapshot), nextCts.Token)
                 .ConfigureAwait(true);
 
             if (!ReferenceEquals(_saveLoadCts, nextCts) || !IsInsideTree())

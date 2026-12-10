@@ -51,6 +51,14 @@ public static class WeatherSimulation
                 spaceMetals: baseYield.SpaceMetals,
                 fusionFuel: baseYield.FusionFuel,
                 exotics: baseYield.Exotics),
+            WeatherKind.Blizzard => new ResourceYield(
+                food: Math.Max(0, baseYield.Food - 1),
+                materials: Math.Max(0, baseYield.Materials - 1),
+                energy: baseYield.Energy,
+                credits: baseYield.Credits,
+                spaceMetals: baseYield.SpaceMetals,
+                fusionFuel: baseYield.FusionFuel,
+                exotics: baseYield.Exotics),
             _ => throw new ArgumentOutOfRangeException(nameof(weather), weather, "WeatherKind must be a defined enum value."),
         };
     }
@@ -65,14 +73,16 @@ public static class WeatherSimulation
         WeatherGrid grid,
         ReadOnlySpan<TerrainKind> terrain,
         WorldSeed worldSeed,
-        int turnNumber = 1)
+        int turnNumber = 1,
+        bool allowBlizzards = true,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ValidateTerrainAndTurn(grid, terrain, turnNumber);
 
         grid.ClearAll();
         WorldSeed seed = worldSeed.Derive(InitialSeedSalt ^ (ulong)(uint)turnNumber);
-        SpawnMissingWeather(grid, terrain, seed, streamSalt: 0x1001UL);
+        SpawnMissingWeather(grid, terrain, seed, streamSalt: 0x1001UL, allowBlizzards, generationVersion);
     }
 
     /// <summary>
@@ -86,7 +96,9 @@ public static class WeatherSimulation
         ReadOnlySpan<TerrainKind> terrain,
         WorldSeed worldSeed,
         int nextTurnNumber,
-        bool allowSpawning = true)
+        bool allowSpawning = true,
+        bool allowBlizzards = true,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ValidateTerrainAndTurn(grid, terrain, nextTurnNumber);
@@ -106,7 +118,12 @@ public static class WeatherSimulation
                 continue;
             }
 
-            if (TryResolveDriftDestination(grid, dimensions, cell, driftSeed, (ulong)(i + 1), out HexCoord destination))
+            if (cell.Kind == WeatherKind.Blizzard && !allowBlizzards)
+            {
+                continue;
+            }
+
+            if (TryResolveDriftDestination(grid, dimensions, terrain, cell, driftSeed, (ulong)(i + 1), out HexCoord destination))
             {
                 grid.SetWeather(destination, cell.Kind, nextRemaining);
             }
@@ -115,21 +132,33 @@ public static class WeatherSimulation
         if (allowSpawning)
         {
             WorldSeed spawnSeed = worldSeed.Derive(SpawnSeedSalt ^ ((ulong)(uint)nextTurnNumber * 0xBF58_476D_1CE4_E5B9UL));
-            SpawnMissingWeather(grid, terrain, spawnSeed, streamSalt: 0x2002UL);
+            SpawnMissingWeather(grid, terrain, spawnSeed, streamSalt: 0x2002UL, allowBlizzards, generationVersion);
         }
     }
 
-    internal static (int RainTarget, int StormTarget, int TornadoTarget) ComputeTargetCounts(int totalTiles)
+    internal static (int RainTarget, int StormTarget, int TornadoTarget, int BlizzardTarget) ComputeTargetCounts(
+        int totalTiles,
+        bool allowBlizzards = true,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
     {
         if (totalTiles < 12)
         {
-            return (0, 0, 0);
+            return (0, 0, 0, 0);
         }
 
-        int rain = totalTiles >= 700 ? 2 : 1;
-        int storm = 1;
+        if (generationVersion < WorldGenerationVersion.CurrentV2)
+        {
+            int v1Rain = totalTiles >= 700 ? 2 : 1;
+            int v1Storm = 1;
+            int v1Tornado = totalTiles >= 36 ? 1 : 0;
+            return (v1Rain, v1Storm, v1Tornado, 0);
+        }
+
+        int rain = totalTiles >= 1600 ? 2 : 1;
+        int storm = totalTiles >= 1600 ? 2 : 1;
         int tornado = totalTiles >= 36 ? 1 : 0;
-        return (rain, storm, tornado);
+        int blizzard = allowBlizzards && totalTiles >= 120 ? (totalTiles >= 1600 ? 2 : 1) : 0;
+        return (rain, storm, tornado, blizzard);
     }
 
     internal static bool IsPreferredTerrain(WeatherKind kind, TerrainKind terrain) =>
@@ -154,6 +183,10 @@ public static class WeatherSimulation
                 TerrainKind.Desert or
                 TerrainKind.DesertDunes or
                 TerrainKind.Grassland,
+            WeatherKind.Blizzard => terrain is
+                TerrainKind.Snow or
+                TerrainKind.Glacier or
+                TerrainKind.Tundra,
             _ => false,
         };
 
@@ -161,13 +194,21 @@ public static class WeatherSimulation
         WeatherGrid grid,
         ReadOnlySpan<TerrainKind> terrain,
         WorldSeed seed,
-        ulong streamSalt)
+        ulong streamSalt,
+        bool allowBlizzards,
+        WorldGenerationVersion generationVersion)
     {
-        (int rainTarget, int stormTarget, int tornadoTarget) = ComputeTargetCounts(grid.Dimensions.TotalTiles);
+        (int rainTarget, int stormTarget, int tornadoTarget, int blizzardTarget) =
+            ComputeTargetCounts(grid.Dimensions.TotalTiles, allowBlizzards, generationVersion);
         ulong streamOffset = streamSalt;
 
         streamOffset = SpawnForKind(grid, terrain, WeatherKind.Tornado, tornadoTarget, minTurns: 2, turnSpan: 2, seed, streamOffset);
         streamOffset = SpawnForKind(grid, terrain, WeatherKind.StormCloud, stormTarget, minTurns: 2, turnSpan: 3, seed, streamOffset);
+        if (blizzardTarget > 0)
+        {
+            streamOffset = SpawnForKind(grid, terrain, WeatherKind.Blizzard, blizzardTarget, minTurns: 3, turnSpan: 3, seed, streamOffset);
+        }
+
         _ = SpawnForKind(grid, terrain, WeatherKind.RainCloud, rainTarget, minTurns: 3, turnSpan: 3, seed, streamOffset);
     }
 
@@ -205,6 +246,13 @@ public static class WeatherSimulation
             {
                 preferred.Add(i);
             }
+            else if (kind == WeatherKind.Blizzard)
+            {
+                if (IsPolarBlizzardLatitudeFallback(dims, row, terrain[i]))
+                {
+                    fallback.Add(i);
+                }
+            }
             else if (kind != WeatherKind.Tornado || terrain[i].IsPassableByLandUnit())
             {
                 fallback.Add(i);
@@ -228,9 +276,23 @@ public static class WeatherSimulation
         return streamCursor;
     }
 
+    private static bool IsBlizzardEligibleForTile(HexMapDimensions dimensions, ReadOnlySpan<TerrainKind> terrain, HexCoord coord)
+    {
+        int idx = dimensions.ResolveAxialIndex(coord, out _);
+        return IsPreferredTerrain(WeatherKind.Blizzard, terrain[idx]);
+    }
+
+    private static bool IsPolarBlizzardLatitudeFallback(HexMapDimensions dimensions, int row, TerrainKind terrain)
+    {
+        long heightSpan = Math.Max(1, dimensions.Height - 1);
+        long absLatNumer = Math.Abs((2L * row) - heightSpan);
+        return absLatNumer * 100L >= 78L * heightSpan && terrain != TerrainKind.Volcano;
+    }
+
     private static bool TryResolveDriftDestination(
         WeatherGrid grid,
         HexMapDimensions dimensions,
+        ReadOnlySpan<TerrainKind> terrain,
         WeatherCell cell,
         WorldSeed driftSeed,
         ulong cellIndex,
@@ -249,14 +311,16 @@ public static class WeatherSimulation
         {
             HexDirection dir = allDirections[(startDir + attempt) % allDirections.Length];
             if (dimensions.TryResolveNeighbor(cell.Coord, dir, out HexCoord candidate) &&
-                grid.GetWeatherAt(candidate) == WeatherKind.Clear)
+                grid.GetWeatherAt(candidate) == WeatherKind.Clear &&
+                (cell.Kind != WeatherKind.Blizzard || IsBlizzardEligibleForTile(dimensions, terrain, candidate)))
             {
                 destination = candidate;
                 return true;
             }
         }
 
-        if (grid.GetWeatherAt(cell.Coord) == WeatherKind.Clear)
+        if (grid.GetWeatherAt(cell.Coord) == WeatherKind.Clear &&
+            (cell.Kind != WeatherKind.Blizzard || IsBlizzardEligibleForTile(dimensions, terrain, cell.Coord)))
         {
             destination = cell.Coord;
             return true;

@@ -590,4 +590,92 @@ internal sealed class SelectionInspectorPresenterTests
         Assert.Throws<ArgumentNullException>(() => presenter.Inspect(null!, MapScale.Planet, null));
         Assert.Throws<ArgumentOutOfRangeException>(() => presenter.Inspect(campaign, (MapScale)999, null));
     }
+
+    [Test]
+    public void InspectPlanetHighlightsRiversAncientPoisAndBlizzardWeather()
+    {
+        var campaign = new MultiScaleCampaignSession(
+            WorldSeed.Default,
+            planetDimensions: new HexMapDimensions(96, 48, wrapsEastWest: true),
+            starSystemDimensions: new HexMapDimensions(24, 24, wrapsEastWest: false),
+            galaxyDimensions: new HexMapDimensions(32, 24, wrapsEastWest: false));
+        PlanetTurnSession planet = campaign.ActivePlanetSession;
+        var presenter = new SelectionInspectorPresenter();
+
+        HexCoord riverCoord = campaign.HomePlanetMap.RiverPaths[0].LandTiles[0];
+        planet.Weather.SetWeather(riverCoord, WeatherKind.Blizzard, 3);
+
+        HexCoord? treasureOrRuinsCoord = null;
+        for (int row = 0; row < planet.Dimensions.Height && !treasureOrRuinsCoord.HasValue; row++)
+        {
+            for (int col = 0; col < planet.Dimensions.Width; col++)
+            {
+                if (planet.GetResourceDeposit(col, row) is { } dep &&
+                    dep.Flavor is ResourceDepositFlavor.AncientTreasure or ResourceDepositFlavor.AncientRuins)
+                {
+                    treasureOrRuinsCoord = HexCoord.FromOffset(col, row);
+                    break;
+                }
+            }
+        }
+
+        SelectionInspectorSnapshot riverSnap = presenter.Inspect(
+            campaign,
+            MapScale.Planet,
+            riverCoord,
+            isFogEnabled: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(riverSnap.Properties.Any(p => p.Label == "River" && p.Value.Contains("+1 Food", StringComparison.Ordinal)), Is.True);
+            Assert.That(riverSnap.Properties.Any(p => p.Label == "Yield" && p.Value.Contains("River", StringComparison.Ordinal)), Is.True);
+            Assert.That(riverSnap.Properties.Any(p => p.Label == "Weather" && p.Value.Contains("Polar Blizzard", StringComparison.Ordinal) && p.Tone == InspectorPropertyTone.Warning), Is.True);
+
+            if (treasureOrRuinsCoord is { } poiCoord)
+            {
+                SelectionInspectorSnapshot poiSnap = presenter.Inspect(campaign, MapScale.Planet, poiCoord, isFogEnabled: false);
+                Assert.That(poiSnap.Properties.Any(p => p.Label == "Exploration"), Is.True);
+            }
+
+            SelectionInspectorSnapshot galSnap = presenter.Inspect(
+                campaign,
+                MapScale.Galaxy,
+                campaign.Universe.HomeStarSystem.Coord,
+                isFogEnabled: false);
+            Assert.That(galSnap.Properties.Any(p => p.Label == "Quadrant" && p.Value.EndsWith("Quadrant", StringComparison.Ordinal)), Is.True);
+        }
+
+        // Switch to Luna, find a Moon Helium-3 crater deposit, build a Mine, and verify Spaceport gating in inspector.
+        HexCoord moonCoord = campaign.HomeStarSystemSession.Map.MoonCoord;
+        Assert.That(campaign.TrySelectPlanet(moonCoord), Is.True);
+        PlanetTurnSession moon = campaign.ActivePlanetSession;
+        moon.Stockpile.AddYields(new ResourceYield(materials: 30, credits: 30));
+        HexCoord? moonHelium = null;
+        for (int r = 0; r < moon.Dimensions.Height && !moonHelium.HasValue; r++)
+        {
+            for (int c = 0; c < moon.Dimensions.Width; c++)
+            {
+                if (moon.GetResourceDeposit(c, r) is { Flavor: ResourceDepositFlavor.Helium3Craters })
+                {
+                    moonHelium = HexCoord.FromOffset(c, r);
+                    break;
+                }
+            }
+        }
+
+        Assert.That(moonHelium.HasValue, Is.True);
+        Assert.That(moon.TryBuildTileImprovement(moonHelium!.Value, TileImprovementKind.Mine), Is.True);
+
+        SelectionInspectorSnapshot preSpaceport = presenter.Inspect(campaign, MapScale.Planet, moonHelium.Value, isFogEnabled: false);
+        moon.HasSpaceport = true;
+        SelectionInspectorSnapshot postSpaceport = presenter.Inspect(campaign, MapScale.Planet, moonHelium.Value, isFogEnabled: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preSpaceport.Properties.Any(p => p.Label == "Improve" && !p.Value.Contains("FF", StringComparison.Ordinal)), Is.True);
+            Assert.That(preSpaceport.Properties.Any(p => p.Label == "Yield" && !p.Value.Contains("FF", StringComparison.Ordinal)), Is.True);
+            Assert.That(postSpaceport.Properties.Any(p => p.Label == "Improve" && p.Value.Contains("+2FF", StringComparison.Ordinal)), Is.True);
+            Assert.That(postSpaceport.Properties.Any(p => p.Label == "Yield" && p.Value.Contains("+4FF", StringComparison.Ordinal)), Is.True);
+        }
+    }
 }

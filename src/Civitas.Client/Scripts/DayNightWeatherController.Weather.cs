@@ -57,6 +57,7 @@ internal sealed partial class DayNightWeatherController
 
         _rainCloudMaterial.SetShaderParameter("night_dim", nightFactor);
         _stormCloudMaterial.SetShaderParameter("night_dim", nightFactor);
+        _blizzardCloudMaterial.SetShaderParameter("night_dim", nightFactor * 0.72f);
 
         for (int i = 0; i < _tornadoVisuals.Count; i++)
         {
@@ -71,6 +72,24 @@ internal sealed partial class DayNightWeatherController
                 tornado.BaseY + (MathF.Sin((t * 3.1f) + tornado.PhaseOffset) * 0.02f),
                 tornado.FunnelNode.Position.Z);
         }
+
+        for (int i = 0; i < _blizzardVisuals.Count; i++)
+        {
+            BlizzardVisual blizzard = _blizzardVisuals[i];
+            blizzard.HazeNode.RotateY(dt * 0.65f);
+            float gustY = MathF.Sin((t * 1.9f) + blizzard.PhaseOffset) * 0.03f;
+            blizzard.HazeNode.Position = new Vector3(blizzard.BaseX, blizzard.BaseY + gustY, blizzard.HazeNode.Position.Z);
+
+            // Slanted blowing snow sweeps laterally and downward continuously.
+            float snowCycle = ((t * 1.35f) + (blizzard.PhaseOffset * 0.30f)) % 1.0f;
+            float slantX = (snowCycle - 0.5f) * 0.34f;
+            float dropY = -0.26f * snowCycle;
+            blizzard.SnowNode.Position = new Vector3(
+                blizzard.BaseX + slantX,
+                blizzard.BaseY + 0.32f + dropY,
+                blizzard.SnowNode.Position.Z);
+            blizzard.SnowNode.RotateY(dt * 1.25f);
+        }
     }
 
     private void RefreshPlanetWeather(
@@ -82,6 +101,7 @@ internal sealed partial class DayNightWeatherController
         _rainVisuals.Clear();
         _stormVisuals.Clear();
         _tornadoVisuals.Clear();
+        _blizzardVisuals.Clear();
         _stormFlashPool.Clear();
         ClearChildren(_planetWeather3DRoot);
         ClearChildren(_planetWeather2DRoot);
@@ -214,6 +234,37 @@ internal sealed partial class DayNightWeatherController
                             {
                                 FunnelNode = funnelNode,
                                 DebrisNode = debrisNode,
+                                BaseY = baseY,
+                                PhaseOffset = phase,
+                            });
+                            break;
+                        }
+                    case WeatherKind.Blizzard:
+                        {
+                            float baseY = tileTop.Y + 0.58f;
+                            var hazeNode = new MeshInstance3D
+                            {
+                                Name = string.Create(CultureInfo.InvariantCulture, $"BlizzardHaze_{visualCoord.Q}_{visualCoord.R}"),
+                                Position = new Vector3(tileTop.X, baseY, tileTop.Z),
+                                Mesh = _blizzardHazeMesh,
+                                MaterialOverride = _blizzardCloudMaterial,
+                                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                            };
+                            var snowNode = new MeshInstance3D
+                            {
+                                Name = string.Create(CultureInfo.InvariantCulture, $"BlizzardSnow_{visualCoord.Q}_{visualCoord.R}"),
+                                Position = new Vector3(tileTop.X, baseY + 0.30f, tileTop.Z),
+                                Mesh = _blizzardSnowMesh,
+                                MaterialOverride = _blizzardSnowMaterial,
+                                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                            };
+                            _planetWeather3DRoot.AddChild(hazeNode);
+                            _planetWeather3DRoot.AddChild(snowNode);
+                            _blizzardVisuals.Add(new BlizzardVisual
+                            {
+                                HazeNode = hazeNode,
+                                SnowNode = snowNode,
+                                BaseX = tileTop.X,
                                 BaseY = baseY,
                                 PhaseOffset = phase,
                             });
@@ -403,6 +454,48 @@ internal sealed partial class DayNightWeatherController
         return surf.Commit();
     }
 
+    private static ArrayMesh BuildBlizzardHazeMesh()
+    {
+        using var surf = new SurfaceTool();
+        surf.Begin(Mesh.PrimitiveType.Triangles);
+
+        Color topTint = new(0.86f, 0.93f, 0.98f, 0.72f);
+        Color lowTint = new(0.68f, 0.80f, 0.90f, 0.58f);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.0f, 0.08f, 0.0f), new Vector3(0.66f, 0.24f, 0.56f), 2, topTint, lowTint);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(-0.32f, -0.02f, 0.16f), new Vector3(0.46f, 0.19f, 0.38f), 2, topTint, lowTint);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.32f, 0.02f, -0.14f), new Vector3(0.46f, 0.19f, 0.38f), 2, topTint, lowTint);
+        return surf.Commit();
+    }
+
+    private static ArrayMesh BuildBlizzardSnowMesh()
+    {
+        using var surf = new SurfaceTool();
+        surf.Begin(Mesh.PrimitiveType.Triangles);
+
+        Color flakeTop = new(0.92f, 0.96f, 1.00f, 0.82f);
+        Color flakeTip = new(0.76f, 0.88f, 0.98f, 0.20f);
+        ReadOnlySpan<(float X, float Y, float Z)> flakes =
+        [
+            (-0.34f, 0.12f, -0.18f), (-0.18f, -0.08f, 0.20f), (0.04f, 0.18f, -0.26f),
+            (0.22f, -0.14f, 0.12f), (0.36f, 0.08f, -0.08f), (-0.26f, -0.22f, 0.04f),
+            (0.14f, -0.24f, 0.24f), (-0.04f, 0.02f, 0.02f), (0.30f, 0.14f, -0.20f),
+            (-0.12f, 0.22f, 0.12f), (0.18f, -0.02f, -0.12f), (-0.30f, 0.02f, 0.22f),
+            (0.08f, 0.28f, 0.18f), (-0.22f, 0.16f, -0.06f), (0.26f, -0.18f, -0.22f),
+        ];
+
+        const float hw = 0.011f;
+        foreach ((float x, float y, float z) in flakes)
+        {
+            // Slanted wind-driven snow streaks & flakes.
+            var top = new Vector3(x + 0.055f, y + 0.065f, z);
+            var bot = new Vector3(x - 0.055f, y - 0.065f, z);
+            AddCrossedRainQuad(surf, top, bot, new Vector3(hw, 0.0f, 0.0f), flakeTop, flakeTip);
+            AddCrossedRainQuad(surf, top, bot, new Vector3(0.0f, 0.0f, hw), flakeTop, flakeTip);
+        }
+
+        return surf.Commit();
+    }
+
     private static ImageTexture CreateWeatherIconTexture(WeatherKind kind)
     {
         const int size = 128;
@@ -414,6 +507,7 @@ internal sealed partial class DayNightWeatherController
         {
             WeatherKind.RainCloud => Color.FromHtml("#38BDF8"),
             WeatherKind.StormCloud => Color.FromHtml("#FBBF24"),
+            WeatherKind.Blizzard => Color.FromHtml("#7DD3FC"),
             _ => Color.FromHtml("#F87171"),
         };
 
@@ -447,6 +541,16 @@ internal sealed partial class DayNightWeatherController
             DrawLineSegment(image, 68.0f, 62.0f, 55.0f, 80.0f, 4.2f, bolt);
             DrawLineSegment(image, 55.0f, 80.0f, 70.0f, 80.0f, 4.0f, bolt);
             DrawLineSegment(image, 70.0f, 80.0f, 58.0f, 99.0f, 3.8f, bolt);
+        }
+        else if (kind == WeatherKind.Blizzard)
+        {
+            Color crystal = Color.FromHtml("#E0F2FE");
+            DrawLineSegment(image, 64.0f, 34.0f, 64.0f, 94.0f, 3.6f, crystal);
+            DrawLineSegment(image, 38.0f, 49.0f, 90.0f, 79.0f, 3.6f, crystal);
+            DrawLineSegment(image, 90.0f, 49.0f, 38.0f, 79.0f, 3.6f, crystal);
+            Color flake = Color.FromHtml("#7DD3FC");
+            DrawFilledCircle(image, 42.0f, 38.0f, 4.0f, flake);
+            DrawFilledCircle(image, 86.0f, 88.0f, 4.0f, flake);
         }
         else
         {

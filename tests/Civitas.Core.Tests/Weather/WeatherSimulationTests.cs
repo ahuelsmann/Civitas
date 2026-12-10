@@ -26,12 +26,14 @@ internal sealed class WeatherSimulationTests
                 WeatherKind.RainCloud,
                 WeatherKind.StormCloud,
                 WeatherKind.Tornado,
+                WeatherKind.Blizzard,
             }));
 
             Assert.That(WeatherKind.Clear.GetDisplayName(), Is.EqualTo("Clear Skies"));
             Assert.That(WeatherKind.RainCloud.GetDisplayName(), Is.EqualTo("Rain Cloud"));
             Assert.That(WeatherKind.StormCloud.GetDisplayName(), Is.EqualTo("Storm Cloud"));
             Assert.That(WeatherKind.Tornado.GetDisplayName(), Is.EqualTo("Tornado"));
+            Assert.That(WeatherKind.Blizzard.GetDisplayName(), Is.EqualTo("Polar Blizzard"));
             Assert.Throws<ArgumentOutOfRangeException>(() => ((WeatherKind)99).GetDisplayName());
 
             Assert.That(WeatherKind.Clear.GetEffectSummary(), Is.EqualTo("Normal Yield"));
@@ -39,6 +41,7 @@ internal sealed class WeatherSimulationTests
             Assert.That(WeatherKind.StormCloud.GetEffectSummary(hasSpaceEraEnergyBonus: false), Is.EqualTo("-1 Mat, -1 Cr"));
             Assert.That(WeatherKind.StormCloud.GetEffectSummary(hasSpaceEraEnergyBonus: true), Is.EqualTo("-1 Mat, -1 Cr, +1 Eng"));
             Assert.That(WeatherKind.Tornado.GetEffectSummary(), Is.EqualTo("-2 Food, -2 Mat"));
+            Assert.That(WeatherKind.Blizzard.GetEffectSummary(), Is.EqualTo("-1 Food, -1 Mat"));
             Assert.Throws<ArgumentOutOfRangeException>(() => ((WeatherKind)99).GetEffectSummary());
 
             HexCoord coord = HexCoord.FromOffset(3, 4);
@@ -162,6 +165,14 @@ internal sealed class WeatherSimulationTests
                 WeatherSimulation.ApplyWeatherToTileYield(lowBase, WeatherKind.Tornado),
                 Is.EqualTo(ResourceYield.Zero));
 
+            Assert.That(
+                WeatherSimulation.ApplyWeatherToTileYield(richBase, WeatherKind.Blizzard),
+                Is.EqualTo(new ResourceYield(food: 2, materials: 3, energy: 2, credits: 5, spaceMetals: 2, fusionFuel: 1, exotics: 3)));
+
+            Assert.That(
+                WeatherSimulation.ApplyWeatherToTileYield(lowBase, WeatherKind.Blizzard),
+                Is.EqualTo(ResourceYield.Zero));
+
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 WeatherSimulation.ApplyWeatherToTileYield(richBase, (WeatherKind)99));
         }
@@ -205,6 +216,48 @@ internal sealed class WeatherSimulationTests
             var weather40x28 = new WeatherGrid(planet40x28);
             WeatherSimulation.SeedInitialWeather(weather40x28, fullPlanet.ToTerrainArray(), WorldSeed.Default);
             Assert.That(weather40x28.CountTotalActive(), Is.InRange(2, 4));
+            Assert.That(weather40x28.CountActive(WeatherKind.Blizzard), Is.EqualTo(1));
+
+            // 72x46 large EarthLike world scales up to 2 blizzards, 2 storms, 2 rains, 1 tornado (7 fronts).
+            var planet72x46 = new HexMapDimensions(width: 72, height: 46, wrapsEastWest: true);
+            PlanetMap largePlanet = PlanetMapGenerator.Generate(planet72x46, PlanetKind.EarthLike, WorldSeed.Default);
+            var weather72x46 = new WeatherGrid(planet72x46);
+            WeatherSimulation.SeedInitialWeather(weather72x46, largePlanet.ToTerrainArray(), WorldSeed.Default);
+            Assert.That(weather72x46.CountActive(WeatherKind.Blizzard), Is.EqualTo(2));
+            Assert.That(weather72x46.CountTotalActive(), Is.EqualTo(7));
+            foreach (WeatherCell cell in weather72x46.GetActiveCells())
+            {
+                if (cell.Kind != WeatherKind.Blizzard)
+                {
+                    continue;
+                }
+
+                TerrainKind blizzardTerrain = largePlanet.GetTerrain(cell.Coord);
+                Assert.That(blizzardTerrain, Is.AnyOf(TerrainKind.Snow, TerrainKind.Glacier, TerrainKind.Tundra));
+            }
+
+            // Fallback polar-latitude blizzard spawn works when no Snow/Glacier/Tundra exists, excluding Volcano.
+            var warmPolarDims = new HexMapDimensions(width: 15, height: 10, wrapsEastWest: true);
+            var warmPolarTerrain = new TerrainKind[warmPolarDims.TotalTiles];
+            Array.Fill(warmPolarTerrain, TerrainKind.Grassland);
+            for (int c = 0; c < warmPolarDims.Width; c++)
+            {
+                warmPolarTerrain[c] = TerrainKind.Volcano;
+            }
+
+            var warmPolarWeather = new WeatherGrid(warmPolarDims);
+            WeatherSimulation.SeedInitialWeather(warmPolarWeather, warmPolarTerrain, WorldSeed.Default);
+            Assert.That(warmPolarWeather.CountActive(WeatherKind.Blizzard), Is.EqualTo(1));
+            foreach (WeatherCell cell in warmPolarWeather.GetActiveCells())
+            {
+                if (cell.Kind == WeatherKind.Blizzard)
+                {
+                    (_, int bRow) = cell.Coord.ToOffset();
+                    Assert.That(warmPolarTerrain[(bRow * warmPolarDims.Width) + cell.Coord.ToOffset().Column], Is.Not.EqualTo(TerrainKind.Volcano));
+                    double lat = Math.Abs(((bRow / (double)(warmPolarDims.Height - 1)) * 2.0) - 1.0);
+                    Assert.That(lat, Is.GreaterThanOrEqualTo(0.77));
+                }
+            }
 
             // Tiny map under 12 tiles spawns 0 cells gracefully.
             var tinyDims = new HexMapDimensions(3, 3, wrapsEastWest: false);
@@ -452,6 +505,84 @@ internal sealed class WeatherSimulationTests
             Assert.That(campaign.ActivePlanetSession.Weather.CountTotalActive(), Is.Zero);
             campaign.EndTurn();
             Assert.That(campaign.ActivePlanetSession.Weather.CountTotalActive(), Is.Zero);
+
+            // Mars (DesertWorld) supports non-blizzard weather, never spawns/drifts/restores Blizzards.
+            PlanetMap marsMap = PlanetMapGenerator.Generate(dimensions, PlanetKind.Mars, WorldSeed.Default, includeSampleBorder: false, bodyKind: PlanetBodyKind.DesertWorld);
+            var marsSession = new PlanetTurnSession(
+                dimensions,
+                marsMap.ToTerrainArray(),
+                marsMap.Borders,
+                marsMap.StartingSettlerCoord,
+                SettlerUnit.DefaultMaxMovementPoints,
+                marsMap.ToResourceDepositArray(),
+                new ResourceStockpile(credits: 100),
+                DefaultProgressionCatalog.CreateGraph(),
+                WorldSeed.Default,
+                bodyKind: PlanetBodyKind.DesertWorld);
+            marsSession.EnableWeather(WorldSeed.Default);
+            Assert.That(marsSession.IsWeatherEnabled, Is.True);
+            Assert.That(marsSession.Weather.CountActive(WeatherKind.Blizzard), Is.Zero);
+            marsSession.RestoreState(
+                turnNumber: 2,
+                stockpileBalances: marsSession.Stockpile.ToYield(),
+                terrainOverrides: null,
+                settlements: Array.Empty<(HexCoord, SettlementStage)>(),
+                sites: Array.Empty<SpecializedSiteState>(),
+                units: marsSession.Units,
+                unlockedProgressionNodeIds: Array.Empty<string>(),
+                improvements: Array.Empty<(HexCoord, TileImprovementKind)>(),
+                roadTiles: Array.Empty<HexCoord>(),
+                weatherCells: [new WeatherCell(marsMap.StartingSettlerCoord, WeatherKind.Blizzard, 3)]);
+            Assert.That(marsSession.Weather.CountActive(WeatherKind.Blizzard), Is.Zero);
+
+            // Blizzards never drift into warm non-polar desert or polar grassland tiles; they stay on cold tile or dissipate if warm.
+            var midDims = new HexMapDimensions(20, 14, wrapsEastWest: true);
+            var desertTerrain = new TerrainKind[midDims.TotalTiles];
+            Array.Fill(desertTerrain, TerrainKind.Desert);
+            for (int c = 0; c < midDims.Width; c++)
+            {
+                desertTerrain[c] = TerrainKind.Grassland;
+            }
+
+            HexCoord midWarm = HexCoord.FromOffset(10, 7);
+            desertTerrain[(7 * midDims.Width) + 10] = TerrainKind.Tundra;
+            var blizzardTrapGrid = new WeatherGrid(midDims);
+            blizzardTrapGrid.SetWeather(midWarm, WeatherKind.Blizzard, 3);
+            WeatherSimulation.AdvanceTurn(blizzardTrapGrid, desertTerrain, WorldSeed.Default, 2, allowSpawning: false);
+            Assert.That(blizzardTrapGrid.CountActive(WeatherKind.Blizzard), Is.EqualTo(1));
+            Assert.That(blizzardTrapGrid.GetActiveCells()[0].Coord, Is.EqualTo(midWarm));
+
+            HexCoord polarTundra = HexCoord.FromOffset(10, 1);
+            desertTerrain[(1 * midDims.Width) + 10] = TerrainKind.Tundra;
+            desertTerrain[(1 * midDims.Width) + 9] = TerrainKind.Grassland;
+            desertTerrain[(1 * midDims.Width) + 11] = TerrainKind.Grassland;
+            desertTerrain[(2 * midDims.Width) + 10] = TerrainKind.Grassland;
+            blizzardTrapGrid.ClearAll();
+            blizzardTrapGrid.SetWeather(polarTundra, WeatherKind.Blizzard, 3);
+            WeatherSimulation.AdvanceTurn(blizzardTrapGrid, desertTerrain, WorldSeed.Default, 2, allowSpawning: false);
+            Assert.That(blizzardTrapGrid.CountActive(WeatherKind.Blizzard), Is.EqualTo(1));
+            Assert.That(blizzardTrapGrid.GetActiveCells()[0].Coord, Is.EqualTo(polarTundra));
+
+            desertTerrain[(1 * midDims.Width) + 10] = TerrainKind.Desert;
+            WeatherSimulation.AdvanceTurn(blizzardTrapGrid, desertTerrain, WorldSeed.Default, 2, allowSpawning: false);
+            Assert.That(blizzardTrapGrid.CountActive(WeatherKind.Blizzard), Is.Zero);
+
+            // Blizzards DO drift onto neighboring polar Snow/Tundra tiles.
+            desertTerrain[(7 * midDims.Width) + 11] = TerrainKind.Snow;
+            blizzardTrapGrid.SetWeather(midWarm, WeatherKind.Blizzard, 3);
+            WeatherSimulation.AdvanceTurn(blizzardTrapGrid, desertTerrain, WorldSeed.Default, 2, allowSpawning: false);
+            Assert.That(blizzardTrapGrid.CountActive(WeatherKind.Blizzard), Is.EqualTo(1));
+            Assert.That(blizzardTrapGrid.GetActiveCells()[0].Coord, Is.EqualTo(HexCoord.FromOffset(11, 7)));
+
+            // LegacyV1 weather target counts omit blizzards and preserve pre-#52 densities.
+            Assert.That(WeatherSimulation.ComputeTargetCounts(1120, allowBlizzards: true, WorldGenerationVersion.LegacyV1), Is.EqualTo((2, 1, 1, 0)));
+            Assert.That(PlanetBodyKind.Terrestrial.SupportsBlizzards(), Is.True);
+            Assert.That(PlanetBodyKind.IceWorld.SupportsBlizzards(), Is.True);
+            Assert.That(PlanetBodyKind.DesertWorld.SupportsBlizzards(), Is.False);
+            Assert.That(PlanetBodyKind.Moon.SupportsBlizzards(), Is.False);
+            Assert.Throws<ArgumentOutOfRangeException>(() => ((PlanetBodyKind)99).SupportsBlizzards());
+            Assert.Throws<ArgumentOutOfRangeException>(() => ((PlanetBodyKind)99).SupportsRivers(PlanetKind.EarthLike));
+            Assert.Throws<ArgumentOutOfRangeException>(() => ((PlanetBodyKind)99).SupportsLivingDeposits(PlanetKind.EarthLike));
         }
     }
 }

@@ -35,9 +35,6 @@ internal static partial class BiomePropMeshBuilder
             return;
         }
 
-        var coniferInstances = new List<TreePlacement>(2048);
-        var broadleafInstances = new List<TreePlacement>(1024);
-
         HexMapDimensions dims = session.Dimensions;
         float hexRadius = field.HexRadius;
         int marginCols = dims.WrapsEastWest ? Math.Min(wrapMarginCols, dims.Width) : 0;
@@ -45,6 +42,9 @@ internal static partial class BiomePropMeshBuilder
 
         var coniferChunks = new Dictionary<int, List<TreePlacement>>();
         var broadleafChunks = new Dictionary<int, List<TreePlacement>>();
+        var jungleCanopyChunks = new Dictionary<int, List<TreePlacement>>();
+        var junglePalmChunks = new Dictionary<int, List<TreePlacement>>();
+        var jungleFernChunks = new Dictionary<int, List<TreePlacement>>();
         Span<bool> neighborIsWoodland = stackalloc bool[6];
 
         for (int row = 0; row < dims.Height; row++)
@@ -90,20 +90,20 @@ internal static partial class BiomePropMeshBuilder
                 int seed = (canonicalCol * 73856093) ^ (row * 19349663) ^ (variant.Index * 7919);
 
                 int chunkIdx = (int)MathF.Floor(col / (float)ChunkCols);
-                if (!coniferChunks.TryGetValue(chunkIdx, out List<TreePlacement>? chunkConifers))
-                {
-                    chunkConifers = new List<TreePlacement>(256);
-                    coniferChunks[chunkIdx] = chunkConifers;
-                }
-
-                if (!broadleafChunks.TryGetValue(chunkIdx, out List<TreePlacement>? chunkBroadleaf))
-                {
-                    chunkBroadleaf = new List<TreePlacement>(256);
-                    broadleafChunks[chunkIdx] = chunkBroadleaf;
-                }
-
                 if (terrain == TerrainKind.Forest)
                 {
+                    if (!coniferChunks.TryGetValue(chunkIdx, out List<TreePlacement>? chunkConifers))
+                    {
+                        chunkConifers = new List<TreePlacement>(256);
+                        coniferChunks[chunkIdx] = chunkConifers;
+                    }
+
+                    if (!broadleafChunks.TryGetValue(chunkIdx, out List<TreePlacement>? chunkBroadleaf))
+                    {
+                        chunkBroadleaf = new List<TreePlacement>(256);
+                        broadleafChunks[chunkIdx] = chunkBroadleaf;
+                    }
+
                     CollectForestTileTrees(
                         chunkConifers,
                         chunkBroadleaf,
@@ -118,9 +118,28 @@ internal static partial class BiomePropMeshBuilder
                 }
                 else
                 {
-                    CollectJungleTileTrees(
-                        chunkBroadleaf,
-                        chunkConifers,
+                    if (!jungleCanopyChunks.TryGetValue(chunkIdx, out List<TreePlacement>? chunkCanopies))
+                    {
+                        chunkCanopies = new List<TreePlacement>(256);
+                        jungleCanopyChunks[chunkIdx] = chunkCanopies;
+                    }
+
+                    if (!junglePalmChunks.TryGetValue(chunkIdx, out List<TreePlacement>? chunkPalms))
+                    {
+                        chunkPalms = new List<TreePlacement>(128);
+                        junglePalmChunks[chunkIdx] = chunkPalms;
+                    }
+
+                    if (!jungleFernChunks.TryGetValue(chunkIdx, out List<TreePlacement>? chunkFerns))
+                    {
+                        chunkFerns = new List<TreePlacement>(128);
+                        jungleFernChunks[chunkIdx] = chunkFerns;
+                    }
+
+                    CollectJungleTileFlora(
+                        chunkCanopies,
+                        chunkPalms,
+                        chunkFerns,
                         field,
                         hexCenter,
                         hexRadius,
@@ -137,6 +156,10 @@ internal static partial class BiomePropMeshBuilder
         ArrayMesh? sharedTrunkMesh = null;
         ArrayMesh? sharedConiferMesh = null;
         ArrayMesh? sharedBroadleafMesh = null;
+        ArrayMesh? sharedJungleUmbrellaMesh = null;
+        ArrayMesh? sharedJunglePalmCanopyMesh = null;
+        ArrayMesh? sharedJunglePalmTrunkMesh = null;
+        ArrayMesh? sharedJungleFernMesh = null;
 
         foreach ((int chunkIdx, List<TreePlacement> chunkConifers) in coniferChunks)
         {
@@ -176,6 +199,63 @@ internal static partial class BiomePropMeshBuilder
                 sharedTrunkMesh,
                 sharedMaterial,
                 chunkBroadleaf);
+        }
+
+        foreach ((int chunkIdx, List<TreePlacement> chunkCanopies) in jungleCanopyChunks)
+        {
+            if (chunkCanopies.Count == 0)
+            {
+                continue;
+            }
+
+            sharedMaterial ??= CreateTreeMaterial();
+            sharedTrunkMesh ??= BuildTreeTrunkPrototype();
+            sharedJungleUmbrellaMesh ??= BuildJungleUmbrellaCanopyPrototype();
+            AddTreeMultiMeshPair(
+                propModelsRoot,
+                $"JungleUmbrellaCanopies_{chunkIdx}",
+                $"JungleUmbrellaTrunks_{chunkIdx}",
+                sharedJungleUmbrellaMesh,
+                sharedTrunkMesh,
+                sharedMaterial,
+                chunkCanopies);
+        }
+
+        foreach ((int chunkIdx, List<TreePlacement> chunkPalms) in junglePalmChunks)
+        {
+            if (chunkPalms.Count == 0)
+            {
+                continue;
+            }
+
+            sharedMaterial ??= CreateTreeMaterial();
+            sharedJunglePalmCanopyMesh ??= BuildJunglePalmCanopyPrototype();
+            sharedJunglePalmTrunkMesh ??= BuildJunglePalmTrunkPrototype();
+            AddTreeMultiMeshPair(
+                propModelsRoot,
+                $"JunglePalmCanopies_{chunkIdx}",
+                $"JunglePalmTrunks_{chunkIdx}",
+                sharedJunglePalmCanopyMesh,
+                sharedJunglePalmTrunkMesh,
+                sharedMaterial,
+                chunkPalms);
+        }
+
+        foreach ((int chunkIdx, List<TreePlacement> chunkFerns) in jungleFernChunks)
+        {
+            if (chunkFerns.Count == 0)
+            {
+                continue;
+            }
+
+            sharedMaterial ??= CreateTreeMaterial();
+            sharedJungleFernMesh ??= BuildJungleFernPrototype();
+            AddSingleMultiMesh(
+                propModelsRoot,
+                $"JungleUndergrowthFerns_{chunkIdx}",
+                sharedJungleFernMesh,
+                sharedMaterial,
+                chunkFerns);
         }
     }
 
@@ -273,80 +353,6 @@ internal static partial class BiomePropMeshBuilder
         }
     }
 
-    private static void CollectJungleTileTrees(
-        List<TreePlacement> broadleafTarget,
-        List<TreePlacement> coniferTarget,
-        ContinuousTerrainField field,
-        Vector3 hexCenter,
-        float hexRadius,
-        int seed,
-        bool leaveCenterClear,
-        ReadOnlySpan<bool> neighborIsWoodland,
-        bool hasWoodlandNeighbor,
-        TerrainVariant variant)
-    {
-        uint rng = unchecked((uint)(seed ^ 0x3A17)) | 1u;
-        int candidateCount = leaveCenterClear ? 20 : (hasWoodlandNeighbor ? 25 : 20);
-        float maxR = hasWoodlandNeighbor ? hexRadius * 1.02f : hexRadius * 0.74f;
-        float baseAngle = ((rng & 0xFF) / 255.0f) * MathF.Tau;
-
-        for (int i = 0; i < candidateCount; i++)
-        {
-            rng = NextHash(rng ^ ((uint)i * 747796405u));
-            float frac = (i + 0.35f) / candidateCount;
-            float r = maxR * MathF.Sqrt(frac);
-            if (leaveCenterClear && r < hexRadius * 0.36f)
-            {
-                continue;
-            }
-
-            float angleJitter = ((((rng >> 8) & 0xFF) / 255.0f) - 0.5f) * 0.38f;
-            float angle = baseAngle + (i * 2.3999632f) + angleJitter;
-            float dx = MathF.Cos(angle) * r;
-            float dz = MathF.Sin(angle) * r;
-            if (hasWoodlandNeighbor && r > hexRadius * 0.72f && !IsWoodlandBoundaryDirection(dx, dz, neighborIsWoodland))
-            {
-                continue;
-            }
-
-            float wx = hexCenter.X + dx;
-            float wz = hexCenter.Z + dz;
-            if (!field.IsDryLand(wx, wz))
-            {
-                continue;
-            }
-
-            float wy = field.SampleSurfaceHeight(wx, wz);
-            if (wy > 0.90f)
-            {
-                continue;
-            }
-
-            float scaleH = 0.80f + (((rng >> 16) & 0x3F) / 63.0f * 0.44f);
-            float scaleW = 0.90f + (((rng >> 22) & 0x3F) / 63.0f * 0.38f);
-            float yaw = ((rng >> 10) & 0xFF) / 255.0f * MathF.Tau;
-            var basis = Basis.Identity.Rotated(Vector3.Up, yaw).Scaled(new Vector3(scaleW, scaleH, scaleW));
-            var xform = new Transform3D(basis, new Vector3(wx, wy - 0.018f, wz));
-
-            bool emergentPine = (variant.Index & 3) == 2 && (rng & 7) == 0;
-            var placement = new TreePlacement
-            {
-                Transform = xform,
-                FoliageColor = emergentPine ? ResolveConiferTint(rng) : ResolveBroadleafTint(rng, isJungle: true),
-                TrunkColor = ResolveTrunkTint(rng),
-            };
-
-            if (emergentPine)
-            {
-                coniferTarget.Add(placement);
-            }
-            else
-            {
-                broadleafTarget.Add(placement);
-            }
-        }
-    }
-
     private static bool IsWoodlandBoundaryDirection(float dx, float dz, ReadOnlySpan<bool> neighborIsWoodland)
     {
         float bestDot = float.MinValue;
@@ -363,6 +369,37 @@ internal static partial class BiomePropMeshBuilder
         }
 
         return neighborIsWoodland[bestDir];
+    }
+
+    private static void AddSingleMultiMesh(
+        Node3D parent,
+        string nodeName,
+        ArrayMesh mesh,
+        StandardMaterial3D treeMaterial,
+        List<TreePlacement> placements)
+    {
+        var multiMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = mesh,
+            InstanceCount = placements.Count,
+        };
+
+        for (int i = 0; i < placements.Count; i++)
+        {
+            TreePlacement p = placements[i];
+            multiMesh.SetInstanceTransform(i, p.Transform);
+            multiMesh.SetInstanceColor(i, p.FoliageColor);
+        }
+
+        parent.AddChild(new MultiMeshInstance3D
+        {
+            Name = nodeName,
+            Multimesh = multiMesh,
+            MaterialOverride = treeMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        });
     }
 
     private static void AddTreeMultiMeshPair(

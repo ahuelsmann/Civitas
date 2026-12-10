@@ -11,7 +11,7 @@ namespace Civitas.Application.Services;
 [CLSCompliant(false)]
 public sealed class AsyncCampaignGeneratorService : ICampaignGeneratorService
 {
-    private static readonly HexMapDimensions DefaultPlanetDimensions = new(40, 28, wrapsEastWest: true);
+    private static readonly HexMapDimensions DefaultPlanetDimensions = new(96, 48, wrapsEastWest: true);
     private static readonly HexMapDimensions DefaultStarSystemDimensions = new(24, 24, wrapsEastWest: false);
     private static readonly HexMapDimensions DefaultGalaxyDimensions = new(32, 24, wrapsEastWest: false);
 
@@ -45,7 +45,8 @@ public sealed class AsyncCampaignGeneratorService : ICampaignGeneratorService
             request.StarSystemDimensions ?? DefaultStarSystemDimensions,
             request.GalaxyDimensions ?? DefaultGalaxyDimensions,
             initialStockpile,
-            request.RivalCount);
+            request.RivalCount,
+            request.GenerationVersion);
 
         cancellationToken.ThrowIfCancellationRequested();
 

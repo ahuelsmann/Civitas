@@ -13,7 +13,10 @@ public static class GalaxyGenerator
     /// <summary>
     /// Generates a deterministic <see cref="GalaxyMap"/> for <paramref name="dimensions"/> and <paramref name="seed"/>.
     /// </summary>
-    public static GalaxyMap Generate(HexMapDimensions dimensions, WorldSeed seed)
+    public static GalaxyMap Generate(
+        HexMapDimensions dimensions,
+        WorldSeed seed,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
 
@@ -27,7 +30,7 @@ public static class GalaxyGenerator
         // Turn-1 invariant: only the Home Star System is visible at campaign start.
         fog.RevealRadius(homeSystemCoord, 0);
 
-        PopulateGalacticSector(dimensions, galaxySeed, homeSystemCoord, objects);
+        PopulateGalacticSector(dimensions, galaxySeed, homeSystemCoord, objects, generationVersion);
 
         return new GalaxyMap(dimensions, seed, objects, fog, homeSystemCoord);
     }
@@ -36,9 +39,11 @@ public static class GalaxyGenerator
         HexMapDimensions dimensions,
         WorldSeed galaxySeed,
         HexCoord homeSystemCoord,
-        SpaceObjectKind[] objects)
+        SpaceObjectKind[] objects,
+        WorldGenerationVersion generationVersion)
     {
-        var candidates = new List<(HexCoord Coord, int Index, ulong Hash)>();
+        bool isLegacyV1 = generationVersion < WorldGenerationVersion.CurrentV2;
+        var candidates = new List<(HexCoord Coord, int Index, ulong Hash, long ArmScore)>();
         for (int row = 0; row < dimensions.Height; row++)
         {
             for (int col = 0; col < dimensions.Width; col++)
@@ -49,20 +54,31 @@ public static class GalaxyGenerator
                     continue;
                 }
 
+                ulong hash = galaxySeed.NextUInt64((ulong)index + 500UL);
+                long armScore = isLegacyV1
+                    ? unchecked((long)(hash >> 1))
+                    : ComputeSpiralArmPlacementScore(dimensions, col, row, hash);
                 candidates.Add((
                     HexCoord.FromOffset(col, row),
                     index,
-                    galaxySeed.NextUInt64((ulong)index + 500UL)));
+                    hash,
+                    armScore));
             }
         }
 
-        candidates.Sort(static (a, b) => a.Hash.CompareTo(b.Hash));
+        candidates.Sort(static (a, b) =>
+        {
+            int cmp = a.ArmScore.CompareTo(b.ArmScore);
+            return cmp != 0 ? cmp : a.Index.CompareTo(b.Index);
+        });
 
         var starSystems = new List<HexCoord> { homeSystemCoord };
-        int targetSystems = Math.Min(12, dimensions.TotalTiles / 16);
+        int targetSystems = !isLegacyV1 && dimensions.TotalTiles >= 500
+            ? Math.Min(22, dimensions.TotalTiles / 32)
+            : Math.Min(12, dimensions.TotalTiles / 16);
         int minSpacing = dimensions.Width >= 9 && dimensions.Height >= 7 ? 3 : 2;
 
-        foreach ((HexCoord coord, int index, _) in candidates)
+        foreach ((HexCoord coord, int index, _, _) in candidates)
         {
             if (starSystems.Count - 1 >= targetSystems)
             {
@@ -102,7 +118,7 @@ public static class GalaxyGenerator
         }
 
         // Place deep-space Nebula clouds across remaining empty tiles.
-        foreach ((_, int index, ulong hash) in candidates)
+        foreach ((_, int index, ulong hash, _) in candidates)
         {
             if (objects[index] != SpaceObjectKind.Empty)
             {
@@ -115,6 +131,62 @@ public static class GalaxyGenerator
                 objects[index] = SpaceObjectKind.Nebula;
             }
         }
+    }
+
+    private static long ComputeSpiralArmPlacementScore(HexMapDimensions dimensions, int col, int row, ulong hash)
+    {
+        if (dimensions.Width < 16 || dimensions.Height < 12)
+        {
+            return unchecked((long)(hash >> 1));
+        }
+
+        const long q16 = 65_536L;
+        const long sqrt3Q16 = 113_512L;
+        const long lnFiveEighthsQ30 = -504_662_552L;
+        static (long Px, long Pz) ToPlaneQ16(int c, int r) =>
+            ((sqrt3Q16 * ((c * 2L) + (r & 1))) / 2L, (3L * q16 * r) / 2L);
+
+        long maxX = Math.Max(ToPlaneQ16(dimensions.Width - 1, 0).Px, ToPlaneQ16(dimensions.Width - 1, 1).Px);
+        long maxZ = ToPlaneQ16(dimensions.Width - 1, dimensions.Height - 1).Pz;
+        long centerX = maxX / 2L;
+        long centerZ = maxZ / 2L;
+        long halfW = Math.Max(q16, centerX);
+        long halfH = Math.Max(q16, centerZ);
+
+        (long px, long pz) = ToPlaneQ16(col, row);
+        long dxQ16 = ((px - centerX) * q16) / halfW;
+        long dzQ16 = ((pz - centerZ) * q16) / halfH;
+        long rSqQ32 = (dxQ16 * dxQ16) + (dzQ16 * dzQ16);
+        if (rSqQ32 < (15L * 15L * q16 * q16) / 10_000L || rSqQ32 > (88L * 88L * q16 * q16) / 10_000L)
+        {
+            return long.MaxValue / 2L + (long)((hash >> 16) & 0xFFFF_FFFFUL);
+        }
+
+        long rQ16 = IntegerSqrt(rSqQ32);
+        long r0Q16 = (5L * q16) / 8L;
+        long rForLogQ16 = Math.Clamp(rQ16, q16 / 4L, q16);
+        long uQ16 = ((rForLogQ16 - r0Q16) * 8L) / 5L;
+        long u2Q16 = (uQ16 * uQ16) / q16;
+        long u3Q16 = (u2Q16 * uQ16) / q16;
+        long u4Q16 = (u2Q16 * u2Q16) / q16;
+        long lnRQ30 = lnFiveEighthsQ30 + ((uQ16 - (u2Q16 / 2L) + (u3Q16 / 3L) - (u4Q16 / 4L)) * (DeterministicNoise.One / q16));
+
+        long bestPenalty = long.MaxValue;
+        for (int arm = 0; arm < 4; arm++)
+        {
+            long armThetaQ30 = ((arm * DeterministicNoise.PiQ30) / 2L) + ((245L * lnRQ30) / 100L);
+            long armCosQ16 = DeterministicNoise.CosQ30(armThetaQ30) >> 14;
+            long armSinQ16 = DeterministicNoise.SinQ30(armThetaQ30) >> 14;
+            long projQ16 = ((dxQ16 * armCosQ16) + (dzQ16 * armSinQ16)) / q16;
+            long penalty = Math.Max(0L, rQ16 - projQ16);
+            if (penalty < bestPenalty)
+            {
+                bestPenalty = penalty;
+            }
+        }
+
+        long jitter = (long)((hash >> 32) & 0x7FFFUL);
+        return (bestPenalty * 16L) + jitter;
     }
 
     private static HexCoord PickHomeSystemCoord(HexMapDimensions dimensions, WorldSeed galaxySeed)

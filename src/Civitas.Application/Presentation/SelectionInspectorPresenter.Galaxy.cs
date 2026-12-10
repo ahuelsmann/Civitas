@@ -46,6 +46,8 @@ public sealed partial class SelectionInspectorPresenter
 
         (int col, int row) = canonicalCoord.ToOffset();
         string coordBadge = FormatOffset(col, row);
+        GalacticQuadrant quadrant = galMap.GetQuadrant(canonicalCoord);
+        string quadrantLabel = _localization.GetQuadrantName(quadrant);
         VisibilityState vis = isFogEnabled ? galMap.Fog.GetVisibility(col, row) : VisibilityState.Visible;
 
         if (vis == VisibilityState.Unexplored)
@@ -61,6 +63,7 @@ public sealed partial class SelectionInspectorPresenter
                 Properties:
                 [
                     new(PropLabel("Visibility"), _localization.Get("inspector.planet.unexplored_val"), InspectorPropertyTone.Muted),
+                    new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan),
                     new(PropLabel("Sector"), _localization.Get("inspector.galaxy.deep_fog"), InspectorPropertyTone.Muted),
                     new(PropLabel("Telemetry"), _localization.Get("inspector.galaxy.no_hyperlane"), InspectorPropertyTone.Muted),
                 ],
@@ -147,6 +150,7 @@ public sealed partial class SelectionInspectorPresenter
                 PropLabel("Designation"),
                 isHome ? _localization.Get("inspector.galaxy.home_beacon") : _localization.Get("inspector.galaxy.foreign_system"),
                 isHome ? InspectorPropertyTone.AccentBrass : InspectorPropertyTone.Neutral));
+            properties.Add(new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan));
             properties.Add(new(PropLabel("Suns"), string.Create(CultureInfo.InvariantCulture, $"{sunCount} · {primarySunText}"), InspectorPropertyTone.AccentBrass));
             properties.Add(new(PropLabel("Planets"), _localization.Format("inspector.galaxy.planets_moons", planetCount), InspectorPropertyTone.AccentCyan));
             properties.Add(new(PropLabel("Hyperlanes"), hyperlaneText, InspectorPropertyTone.AccentCyan));
@@ -160,6 +164,7 @@ public sealed partial class SelectionInspectorPresenter
             subtitle = _localization.Format("inspector.galaxy.jump_gate_sub", campaign.Universe.Name);
             summary = _localization.Get("inspector.galaxy.jump_gate_sum");
             properties.Add(new(PropLabel("Role"), _localization.Get("inspector.galaxy.jump_gate_role"), InspectorPropertyTone.AccentCyan));
+            properties.Add(new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan));
             properties.Add(new(PropLabel("Hyperlanes"), hyperlaneText, InspectorPropertyTone.AccentCyan));
             properties.Add(new(PropLabel("Traversal"), _localization.Get("inspector.starsys.passable_1mp"), InspectorPropertyTone.Positive));
         }
@@ -168,6 +173,7 @@ public sealed partial class SelectionInspectorPresenter
             title = _localization.Get("inspector.galaxy.nebula_title");
             subtitle = _localization.Format("inspector.galaxy.nebula_sub", campaign.Universe.Name);
             summary = _localization.Get("inspector.galaxy.nebula_sum");
+            properties.Add(new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan));
             properties.Add(new(PropLabel("Sector"), _localization.Format("inspector.galaxy.nebula_sector", coordBadge), InspectorPropertyTone.Neutral));
             properties.Add(new(PropLabel("Traversal"), _localization.Get("inspector.starsys.passable_1mp"), InspectorPropertyTone.Positive));
         }
@@ -176,6 +182,7 @@ public sealed partial class SelectionInspectorPresenter
             title = _localization.Get("inspector.galaxy.title");
             subtitle = _localization.Format("inspector.galaxy.void_sub", campaign.Universe.Name);
             summary = _localization.Format("inspector.galaxy.void_sum", coordBadge);
+            properties.Add(new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan));
             properties.Add(new(PropLabel("Sector"), _localization.Format("inspector.galaxy.void_sector", coordBadge), InspectorPropertyTone.Neutral));
             properties.Add(new(PropLabel("Traversal"), _localization.Get("inspector.starsys.passable_1mp"), InspectorPropertyTone.Positive));
             properties.Add(new(

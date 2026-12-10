@@ -85,6 +85,9 @@ public sealed partial class SelectionInspectorPresenter
         string terrainLabel = string.Create(CultureInfo.InvariantCulture, $"{_localization.GetTerrainName(terrain)} · {variantName}");
 
         bool hasRoad = session.RoadTiles.Contains(canonicalCoord);
+        bool hasRiver = session.HasRiver(canonicalCoord);
+        SettlementStage settlementStage = session.GetSettlementStage(canonicalCoord);
+        bool hasSettlementFreshWater = !hasRiver && settlementStage != SettlementStage.None && session.HasFreshWaterAccess(canonicalCoord);
         string passabilityText = FormatPassabilityAndDefense(terrain, hasRoad);
 
         string climateText = ResolveClimateBiome(bodyKind, planetMap.Kind, terrain, row, session.Dimensions.Height);
@@ -100,12 +103,12 @@ public sealed partial class SelectionInspectorPresenter
             deposit,
             improvement,
             canonicalCoord,
+            hasRiver || hasSettlementFreshWater,
             hasVisibleVolcanicAsh,
             includeLiveWeatherInYield,
             out string yieldBreakdown);
 
         SpecializedSiteState? visibleSite = FindVisibleSpecializedSiteAt(session, canonicalCoord, isFogEnabled);
-        SettlementStage settlementStage = session.GetSettlementStage(canonicalCoord);
         RivalNationState? rivalOwner = ResolveRivalAt(session, canonicalCoord, vis, out string? rivalStructureLabel);
         TileBorderState borderState = session.BorderGrid.GetTile(col, row);
         (PlanetaryUnitState? displayUnit, int playerStackCount) = ResolveDisplayUnitAtCoord(
@@ -137,11 +140,27 @@ public sealed partial class SelectionInspectorPresenter
         if (deposit is { } activeDeposit)
         {
             properties.Add(new(PropLabel("Deposit"), FormatDepositSummary(activeDeposit), InspectorPropertyTone.AccentBrass));
+            if (activeDeposit.Flavor is ResourceDepositFlavor.AncientRuins or ResourceDepositFlavor.AncientTreasure)
+            {
+                string poiKey = activeDeposit.Flavor == ResourceDepositFlavor.AncientRuins
+                    ? "inspector.planet.poi_ruins"
+                    : "inspector.planet.poi_treasure";
+                properties.Add(new(PropLabel("Exploration"), _localization.Get(poiKey), InspectorPropertyTone.AccentBrass));
+            }
+        }
+
+        if (hasRiver && !terrain.IsWaterTerrain())
+        {
+            properties.Add(new(PropLabel("River"), _localization.Get("inspector.planet.river_fresh_water"), InspectorPropertyTone.AccentCyan));
         }
 
         if (improvement != TileImprovementKind.None)
         {
-            ResourceYield impBonus = TileImprovementCatalog.GetYieldBonus(improvement, terrain, deposit);
+            TileResourceDeposit? effectiveImpDeposit =
+                deposit is { } d && (d.RequiresSpaceport || d.Kind.IsSpace()) && !session.HasSpaceport
+                    ? null
+                    : deposit;
+            ResourceYield impBonus = TileImprovementCatalog.GetYieldBonus(improvement, terrain, effectiveImpDeposit);
             string impText = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{_localization.GetImprovementName(improvement)} ({FormatStandardYield(impBonus)})");

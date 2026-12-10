@@ -81,7 +81,11 @@ internal sealed class MoonAndOuterArmTests
                                 ResourceDepositFlavor.Stone,
                                 ResourceDepositFlavor.Gold,
                                 ResourceDepositFlavor.Gems,
-                                ResourceDepositFlavor.Uranium),
+                                ResourceDepositFlavor.Uranium,
+                                ResourceDepositFlavor.Helium3Craters,
+                                ResourceDepositFlavor.WaterIce,
+                                ResourceDepositFlavor.RareEarths,
+                                ResourceDepositFlavor.TitaniumAsteroids),
                             $"Unexpected deposit {deposit.Flavor} on airless Moon.");
                     }
                 }

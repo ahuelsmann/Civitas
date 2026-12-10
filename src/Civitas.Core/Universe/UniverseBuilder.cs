@@ -54,7 +54,8 @@ public static class UniverseBuilder
         GalaxyMap galaxyMap,
         StarSystemMap homeStarSystemMap,
         PlanetMap homePlanetMap,
-        string? universeName = null)
+        string? universeName = null,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
     {
         ArgumentNullException.ThrowIfNull(galaxyMap);
         ArgumentNullException.ThrowIfNull(homeStarSystemMap);
@@ -84,6 +85,7 @@ public static class UniverseBuilder
                 }
 
                 HexCoord systemCoord = HexCoord.FromOffset(col, row);
+                GalacticQuadrant quadrant = galaxyMap.GetQuadrant(systemCoord);
                 int systemId = nextSystemId++;
 
                 if (systemCoord == galaxyMap.HomeSystemCoord)
@@ -91,8 +93,10 @@ public static class UniverseBuilder
                     (StarSystem builtHome, Planet builtEarth) = BuildHomeStarSystem(
                         systemId,
                         systemCoord,
+                        quadrant,
                         homeStarSystemMap,
-                        homePlanetMap);
+                        homePlanetMap,
+                        generationVersion);
                     starSystems.Add(builtHome);
                     homeStarSystem = builtHome;
                     homePlanet = builtEarth;
@@ -106,8 +110,10 @@ public static class UniverseBuilder
                         systemName,
                         outerSeed,
                         systemCoord,
+                        quadrant,
                         systemDimensions,
-                        planetDimensions);
+                        planetDimensions,
+                        generationVersion);
                     starSystems.Add(outerSystem);
                 }
             }
@@ -132,8 +138,10 @@ public static class UniverseBuilder
     private static (StarSystem HomeSystem, Planet HomePlanet) BuildHomeStarSystem(
         int systemId,
         HexCoord systemCoord,
+        GalacticQuadrant quadrant,
         StarSystemMap homeStarSystemMap,
-        PlanetMap homePlanetMap)
+        PlanetMap homePlanetMap,
+        WorldGenerationVersion generationVersion)
     {
         (double radiusScale, double luminosity) = SunSpectralClass.ClassG.GetBaselineProfile();
         var sol = new Sun(
@@ -160,7 +168,8 @@ public static class UniverseBuilder
                 descriptor.Kind,
                 homePlanetMap.Dimensions,
                 isHomeworld: isHomeworld,
-                existingMap: isHomeworld ? homePlanetMap : null);
+                existingMap: isHomeworld ? homePlanetMap : null,
+                generationVersion: generationVersion);
 
             planets.Add(planet);
             if (isHomeworld)
@@ -178,7 +187,8 @@ public static class UniverseBuilder
             generationKind: PlanetKind.AridMars,
             mapDimensions: homePlanetMap.Dimensions,
             isHomeworld: false,
-            existingMap: null));
+            existingMap: null,
+            generationVersion: generationVersion));
 
         if (earth is null)
         {
@@ -195,7 +205,8 @@ public static class UniverseBuilder
             [sol],
             planets,
             spatialMap: homeStarSystemMap,
-            isHomeSystem: true);
+            isHomeSystem: true,
+            quadrant: quadrant);
 
         return (system, earth);
     }
@@ -205,17 +216,19 @@ public static class UniverseBuilder
         string systemName,
         WorldSeed outerSeed,
         HexCoord systemCoord,
+        GalacticQuadrant quadrant,
         HexMapDimensions systemDimensions,
-        HexMapDimensions planetDimensions)
+        HexMapDimensions planetDimensions,
+        WorldGenerationVersion generationVersion)
     {
-        Sun[] suns = BuildOuterSuns(systemName, outerSeed, systemDimensions);
+        Sun[] suns = BuildOuterSuns(systemName, outerSeed, systemDimensions, generationVersion);
         HexCoord[] sunCoords = new HexCoord[suns.Length];
         for (int i = 0; i < suns.Length; i++)
         {
             sunCoords[i] = suns[i].Coord;
         }
 
-        Planet[] planets = BuildOuterLazyPlanets(outerSeed, systemDimensions, planetDimensions, sunCoords);
+        Planet[] planets = BuildOuterLazyPlanets(outerSeed, systemDimensions, planetDimensions, sunCoords, generationVersion);
 
         return new StarSystem(
             systemId,
@@ -225,20 +238,38 @@ public static class UniverseBuilder
             suns,
             planets,
             spatialMap: null,
-            isHomeSystem: false);
+            isHomeSystem: false,
+            quadrant: quadrant);
     }
 
-    internal static HexCoord[] BuildOuterSunCoords(WorldSeed outerSeed, HexMapDimensions systemDimensions)
+    internal static HexCoord[] BuildOuterSunCoords(
+        WorldSeed outerSeed,
+        HexMapDimensions systemDimensions,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
     {
         ArgumentNullException.ThrowIfNull(systemDimensions);
         HexCoord primaryCoord = HexCoord.FromOffset(systemDimensions.Width / 2, systemDimensions.Height / 2);
-        int multiplicityRoll = outerSeed.NextInt(101UL, 10);
-        int targetStarCount = multiplicityRoll switch
+        int targetStarCount;
+        if (generationVersion < WorldGenerationVersion.CurrentV2)
         {
-            < 6 => 1,
-            < 9 => 2,
-            _ => 3,
-        };
+            int legacyRoll = outerSeed.NextInt(101UL, 10);
+            targetStarCount = legacyRoll switch
+            {
+                < 6 => 1,
+                < 9 => 2,
+                _ => 3,
+            };
+        }
+        else
+        {
+            int multiplicityRoll = outerSeed.NextInt(101UL, 20);
+            targetStarCount = multiplicityRoll switch
+            {
+                < 9 => 1,
+                < 16 => 2,
+                _ => 3,
+            };
+        }
 
         var sunCoords = new List<HexCoord>(targetStarCount) { primaryCoord };
         foreach (HexDirection dir in HexDirectionExtensions.All)
@@ -261,9 +292,10 @@ public static class UniverseBuilder
     private static Sun[] BuildOuterSuns(
         string systemName,
         WorldSeed outerSeed,
-        HexMapDimensions systemDimensions)
+        HexMapDimensions systemDimensions,
+        WorldGenerationVersion generationVersion)
     {
-        HexCoord[] sunCoords = BuildOuterSunCoords(outerSeed, systemDimensions);
+        HexCoord[] sunCoords = BuildOuterSunCoords(outerSeed, systemDimensions, generationVersion);
 
         var suns = new Sun[sunCoords.Length];
         string[] componentSuffix = ["A", "B", "C"];
@@ -293,7 +325,8 @@ public static class UniverseBuilder
         WorldSeed outerSeed,
         HexMapDimensions systemDimensions,
         HexMapDimensions planetDimensions,
-        HexCoord[] sunCoords)
+        HexCoord[] sunCoords,
+        WorldGenerationVersion generationVersion)
     {
         // Derive lightweight outer planet metadata deterministically without retaining a StarSystemMap.
         StarSystemMap previewMap = StarSystemGenerator.GenerateOuterSystem(systemDimensions, outerSeed, sunCoords);
@@ -311,7 +344,8 @@ public static class UniverseBuilder
                 descriptor.Kind,
                 planetDimensions,
                 isHomeworld: false,
-                existingMap: null);
+                existingMap: null,
+                generationVersion: generationVersion);
         }
 
         planets[previewMap.Planets.Count] = new Planet(
@@ -323,7 +357,8 @@ public static class UniverseBuilder
             generationKind: PlanetKind.AridMars,
             mapDimensions: planetDimensions,
             isHomeworld: false,
-            existingMap: null);
+            existingMap: null,
+            generationVersion: generationVersion);
 
         return planets;
     }

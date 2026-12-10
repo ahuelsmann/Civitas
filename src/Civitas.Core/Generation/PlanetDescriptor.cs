@@ -25,6 +25,10 @@ public sealed record PlanetDescriptor(
     /// Lazily generates the full planetary hex map for this descriptor using <see cref="PlanetSeed"/>
     /// and explicit celestial <paramref name="bodyKind"/> classification.
     /// </summary>
-    public PlanetMap GenerateMap(HexMapDimensions dimensions, bool includeSampleBorder, PlanetBodyKind? bodyKind) =>
-        PlanetMapGenerator.Generate(dimensions, Kind, PlanetSeed, includeSampleBorder, bodyKind);
+    public PlanetMap GenerateMap(
+        HexMapDimensions dimensions,
+        bool includeSampleBorder,
+        PlanetBodyKind? bodyKind,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2) =>
+        PlanetMapGenerator.Generate(dimensions, Kind, PlanetSeed, includeSampleBorder, bodyKind, generationVersion);
 }

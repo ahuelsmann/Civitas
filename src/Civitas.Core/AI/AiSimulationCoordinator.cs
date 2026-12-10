@@ -125,7 +125,8 @@ public sealed class AiSimulationCoordinator
         HexCoord? playerSettlerCoord,
         IReadOnlyDictionary<int, SettlementStage> playerSettlements,
         BorderCrossingRegime playerCrossingRegime = BorderCrossingRegime.Customs,
-        IReadOnlySet<HexCoord>? blockedRoadTiles = null)
+        IReadOnlySet<HexCoord>? blockedRoadTiles = null,
+        ReadOnlySpan<bool> riverTiles = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(turnNumber, 1);
         ArgumentNullException.ThrowIfNull(dimensions);
@@ -144,7 +145,7 @@ public sealed class AiSimulationCoordinator
         for (int i = 0; i < _rivals.Count; i++)
         {
             RivalNationState rival = _rivals[i];
-            rival.ResourceStockpile.AddYields(rival.CalculatePerTurnYield(dimensions, terrain, deposits, borderGrid));
+            rival.ResourceStockpile.AddYields(rival.CalculatePerTurnYield(dimensions, terrain, deposits, borderGrid, riverTiles));
             rival.RestoreTurnMovement();
             rival.RefreshVision(dimensions);
 

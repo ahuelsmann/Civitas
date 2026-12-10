@@ -36,16 +36,19 @@ public static partial class PlanetMapGenerator
         PlanetKind kind,
         WorldSeed seed,
         bool includeSampleBorder = true,
-        PlanetBodyKind? bodyKind = null)
+        PlanetBodyKind? bodyKind = null,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         BiomeProfile profile = GetBiomeProfile(kind);
         WorldSeed elevationSeed = seed.Derive(0xA1B2_C3D4_E5F6_0101UL);
+        WorldSeed archipelagoSeed = seed.Derive(0xA7C9_1133_5577_0909UL);
         WorldSeed ridgeSeed = seed.Derive(0xB2C3_D4E5_F601_0202UL);
         WorldSeed moistureSeed = seed.Derive(0xC3D4_E5F6_0102_0303UL);
         WorldSeed climateSeed = seed.Derive(0xF601_0203_0405_0606UL);
         WorldSeed placementSeed = seed.Derive(0xD4E5_F601_0203_0404UL);
         WorldSeed depositSeed = seed.Derive(0xE5F6_0102_0304_0505UL);
+        WorldSeed riverSeed = seed.Derive(0x5249_5645_5253_0707UL);
 
         int total = dimensions.TotalTiles;
         var elevation = new long[total];
@@ -54,14 +57,35 @@ public static partial class PlanetMapGenerator
         var warmth = new long[total];
         var isLand = new bool[total];
 
-        long cylinderRadiusQ30 = Math.Max((12L * One) / 10L, (dimensions.Width * One) / 15L);
-        long verticalScaleQ30 = Math.Max((12L * One) / 10L, (dimensions.Height * One) / 9L);
+        bool useLargeWorldShaping = generationVersion >= WorldGenerationVersion.CurrentV2 && dimensions.TotalTiles > 1200;
+        long cylinderRadiusQ30 = useLargeWorldShaping
+            ? Math.Clamp((dimensions.Width * One) / 28L, (14L * One) / 10L, (34L * One) / 10L)
+            : Math.Max((12L * One) / 10L, (dimensions.Width * One) / 15L);
+        long verticalScaleQ30 = useLargeWorldShaping
+            ? Math.Clamp((dimensions.Height * One) / 16L, (14L * One) / 10L, (30L * One) / 10L)
+            : Math.Max((12L * One) / 10L, (dimensions.Height * One) / 9L);
+        long phase5Q30 = useLargeWorldShaping
+            ? (elevationSeed.NextInt(9001UL, 360) * DeterministicNoise.TwoPiQ30) / 360L
+            : 0L;
+        long phase4Q30 = useLargeWorldShaping
+            ? (elevationSeed.NextInt(9002UL, 360) * DeterministicNoise.TwoPiQ30) / 360L
+            : 0L;
+        long archipelagoRadiusQ30 = (cylinderRadiusQ30 * 235L) / 100L;
+        long archipelagoVerticalQ30 = (verticalScaleQ30 * 235L) / 100L;
         long ridgeRadiusQ30 = (cylinderRadiusQ30 * 185L) / 100L;
         long ridgeVerticalQ30 = (verticalScaleQ30 * 185L) / 100L;
-        long moistRadiusQ30 = (cylinderRadiusQ30 * 115L) / 100L;
-        long moistVerticalQ30 = (verticalScaleQ30 * 115L) / 100L;
-        long climateRadiusQ30 = (cylinderRadiusQ30 * 105L) / 100L;
-        long climateVerticalQ30 = (verticalScaleQ30 * 105L) / 100L;
+        long moistRadiusQ30 = useLargeWorldShaping
+            ? (cylinderRadiusQ30 * 125L) / 100L
+            : (cylinderRadiusQ30 * 115L) / 100L;
+        long moistVerticalQ30 = useLargeWorldShaping
+            ? (verticalScaleQ30 * 125L) / 100L
+            : (verticalScaleQ30 * 115L) / 100L;
+        long climateRadiusQ30 = useLargeWorldShaping
+            ? (cylinderRadiusQ30 * 110L) / 100L
+            : (cylinderRadiusQ30 * 105L) / 100L;
+        long climateVerticalQ30 = useLargeWorldShaping
+            ? (verticalScaleQ30 * 110L) / 100L
+            : (verticalScaleQ30 * 105L) / 100L;
         bool isMarsSurface = kind == PlanetKind.Mars;
         bool isMoonSurface = bodyKind == PlanetBodyKind.Moon;
         bool isAirlessLandWorld = isMarsSurface || isMoonSurface;
@@ -88,6 +112,28 @@ public static partial class PlanetMapGenerator
                     cylinderRadiusQ30,
                     verticalScaleQ30,
                     octaves: 3);
+                long archElev = useLargeWorldShaping
+                    ? DeterministicNoise.SampleCylinderFbmQ30(
+                        archipelagoSeed,
+                        angleQ30,
+                        latNormQ30,
+                        archipelagoRadiusQ30,
+                        archipelagoVerticalQ30,
+                        octaves: 2)
+                    : elev;
+                long continentHarmonic = 0L;
+                if (useLargeWorldShaping)
+                {
+                    long wave5 = DeterministicNoise.CosQ30((angleQ30 * 5L) + phase5Q30);
+                    long wave3 = DeterministicNoise.CosQ30((angleQ30 * 3L) + phase4Q30);
+                    long latEnvelopeQ30 = Math.Max(0L, One - DeterministicNoise.MulQ30(latNormQ30, latNormQ30));
+                    long combinedWave = ((wave5 * 74L) + (wave3 * 26L)) / 100L;
+                    continentHarmonic = DeterministicNoise.MulQ30((combinedWave * 105L) / 1000L, latEnvelopeQ30);
+                }
+
+                long combinedElev = useLargeWorldShaping
+                    ? (((elev * 68L) + (archElev * 32L)) / 100L) + continentHarmonic
+                    : elev;
                 long ridgeSample = DeterministicNoise.SampleCylinderFbmQ30(
                     ridgeSeed,
                     angleQ30,
@@ -111,7 +157,7 @@ public static partial class PlanetMapGenerator
                     octaves: 3);
 
                 long ridged = One - Math.Abs((2L * ridgeSample) - One);
-                long adjustedElev = elev - polarPenaltyQ30;
+                long adjustedElev = combinedElev - polarPenaltyQ30;
                 long latWarmth = One - absLatQ30;
                 long tempJitter = ((tempNoise - (One / 2L)) * 12L) / 100L;
                 long tileWarmth = Math.Clamp(latWarmth + tempJitter + profile.TemperatureBiasQ30, 0L, One);
@@ -139,27 +185,42 @@ public static partial class PlanetMapGenerator
         if (!isAirlessLandWorld)
         {
             SmoothLandWaterMask(dimensions, isLand, enforcePolarWater, passes: 2);
+            if (useLargeWorldShaping && kind == PlanetKind.EarthLike && generationVersion >= WorldGenerationVersion.CurrentV2)
+            {
+                EnsureLargeContinentCount(dimensions, isLand, elevation, enforcePolarWater, minContinentTiles: 30, minContinents: 4, maxContinents: 6);
+            }
         }
 
         var terrain = new TerrainKind[total];
-        ClassifyLandTiles(dimensions, kind, bodyKind, profile, elevation, ridge, moisture, warmth, isLand, climateSeed, terrain);
+        ClassifyLandTiles(dimensions, kind, bodyKind, profile, elevation, ridge, moisture, warmth, isLand, climateSeed, terrain, generationVersion);
         EnsureAtLeastOneValidSettlerSpot(dimensions, kind, bodyKind, isLand, terrain, placementSeed);
         ClassifyWaterTiles(dimensions, kind, profile, isLand, warmth, climateSeed, terrain);
-        EnsureEarthLikeBiomeDiversity(dimensions, kind, bodyKind, isLand, terrain, climateSeed);
+        EnsureEarthLikeBiomeDiversity(dimensions, kind, bodyKind, isLand, terrain, climateSeed, generationVersion);
         EnsureMarsLandmarks(dimensions, kind, bodyKind, isLand, terrain, climateSeed);
 
         HexCoord startingSettlerCoord = PickStartingSettlerCoord(dimensions, kind, bodyKind, terrain, placementSeed);
+        (bool[] riverTiles, IReadOnlyList<RiverPath> riverPaths) = PopulateRivers(
+            dimensions,
+            kind,
+            bodyKind,
+            elevation,
+            isLand,
+            terrain,
+            riverSeed,
+            generationVersion);
         var borderGrid = new BorderGrid(dimensions);
         HexCoord? sampleCrossingCoord = includeSampleBorder
             ? PopulateSampleBorderLine(dimensions, terrain, borderGrid, startingSettlerCoord)
             : null;
         TileResourceDeposit?[] deposits = PopulateResourceDeposits(
             dimensions,
+            kind,
             terrain,
             borderGrid,
             startingSettlerCoord,
             depositSeed,
-            bodyKind);
+            bodyKind,
+            generationVersion);
         TerrainVariant[] variants = PopulateTerrainVariants(dimensions, kind, bodyKind, terrain, seed);
 
         return new PlanetMap(
@@ -171,7 +232,9 @@ public static partial class PlanetMapGenerator
             borderGrid,
             deposits,
             startingSettlerCoord,
-            sampleCrossingCoord);
+            sampleCrossingCoord,
+            riverTiles,
+            riverPaths);
     }
 
     /// <summary>
@@ -341,6 +404,250 @@ public static partial class PlanetMapGenerator
 
             Array.Copy(next, isLand, isLand.Length);
         }
+    }
+
+    private static void EnsureLargeContinentCount(
+        HexMapDimensions dimensions,
+        bool[] isLand,
+        long[] elevation,
+        bool enforcePolarWater,
+        int minContinentTiles,
+        int minContinents,
+        int maxContinents)
+    {
+        for (int iteration = 0; iteration < 12; iteration++)
+        {
+            List<List<int>> components = FindLandComponents(dimensions, isLand);
+            int largeCount = 0;
+            for (int i = 0; i < components.Count; i++)
+            {
+                if (components[i].Count >= minContinentTiles)
+                {
+                    largeCount++;
+                }
+            }
+
+            if (largeCount >= minContinents && largeCount <= maxContinents)
+            {
+                return;
+            }
+
+            if (largeCount > maxContinents)
+            {
+                // Trim excess mid-sized continents below minContinentTiles into small archipelago islands.
+                List<int> excess = components[largeCount - 1];
+                excess.Sort((a, b) =>
+                {
+                    int cmp = elevation[a].CompareTo(elevation[b]);
+                    return cmp != 0 ? cmp : a.CompareTo(b);
+                });
+                int toSink = Math.Max(1, excess.Count - (minContinentTiles - 6));
+                for (int k = 0; k < toSink && k < excess.Count; k++)
+                {
+                    isLand[excess[k]] = false;
+                }
+            }
+            else if (components.Count > 0 && components[0].Count >= minContinentTiles * 2)
+            {
+                // Split the largest mega-continent cleanly along its lowest-elevation N-S seam channel.
+                if (!TryCarveLowestElevationChannel(dimensions, isLand, elevation, enforcePolarWater, components[0]))
+                {
+                    return;
+                }
+            }
+            else
+            {
+                return;
+            }
+        }
+    }
+
+    private static List<List<int>> FindLandComponents(HexMapDimensions dimensions, bool[] isLand)
+    {
+        var visited = new bool[isLand.Length];
+        var components = new List<List<int>>();
+        var queue = new Queue<int>();
+
+        for (int i = 0; i < isLand.Length; i++)
+        {
+            if (!isLand[i] || visited[i])
+            {
+                continue;
+            }
+
+            var comp = new List<int>();
+            visited[i] = true;
+            queue.Enqueue(i);
+            while (queue.Count > 0)
+            {
+                int cur = queue.Dequeue();
+                comp.Add(cur);
+                HexCoord coord = HexCoord.FromOffset(cur % dimensions.Width, cur / dimensions.Width);
+                foreach (HexDirection dir in HexDirectionExtensions.All)
+                {
+                    if (dimensions.TryResolveNeighbor(coord, dir, out HexCoord next))
+                    {
+                        int nIdx = dimensions.ResolveAxialIndex(next, out _);
+                        if (isLand[nIdx] && !visited[nIdx])
+                        {
+                            visited[nIdx] = true;
+                            queue.Enqueue(nIdx);
+                        }
+                    }
+                }
+            }
+
+            components.Add(comp);
+        }
+
+        components.Sort(static (a, b) =>
+        {
+            int cmp = b.Count.CompareTo(a.Count);
+            return cmp != 0 ? cmp : a[0].CompareTo(b[0]);
+        });
+        return components;
+    }
+
+    private static bool TryCarveLowestElevationChannel(
+        HexMapDimensions dimensions,
+        bool[] isLand,
+        long[] elevation,
+        bool enforcePolarWater,
+        List<int> continent)
+    {
+        var inContinent = new HashSet<int>(continent);
+        int width = dimensions.Width;
+        int height = dimensions.Height;
+        int bestCol = -1;
+        long bestColCost = long.MaxValue;
+
+        var colCounts = new int[width];
+        var colElevSum = new long[width];
+        var rowCounts = new int[height];
+        var rowElevSum = new long[height];
+        foreach (int idx in continent)
+        {
+            int col = idx % width;
+            int row = idx / width;
+            colCounts[col]++;
+            colElevSum[col] += elevation[idx];
+            rowCounts[row]++;
+            rowElevSum[row] += elevation[idx];
+        }
+
+        int halfW = Math.Max(1, (width / 2) - 2);
+        for (int c = 0; c < width; c++)
+        {
+            if (colCounts[c] == 0)
+            {
+                continue;
+            }
+
+            int westCount = 0;
+            int eastCount = 0;
+            for (int d = 1; d <= halfW; d++)
+            {
+                westCount += colCounts[(c - d + width) % width];
+                eastCount += colCounts[(c + d) % width];
+            }
+
+            if (westCount < 36 || eastCount < 36)
+            {
+                continue;
+            }
+
+            long avgElev = colElevSum[c] / Math.Max(1, colCounts[c]);
+            long score = avgElev + (colCounts[c] * (One / 16L));
+            if (score < bestColCost)
+            {
+                bestColCost = score;
+                bestCol = c;
+            }
+        }
+
+        if (bestCol >= 0)
+        {
+            bool carvedAny = false;
+            int minRow = enforcePolarWater ? 1 : 0;
+            int maxRow = enforcePolarWater ? height - 2 : height - 1;
+            int[] offsets = [0, 1, 2];
+            for (int row = minRow; row <= maxRow; row++)
+            {
+                int wobble = (row / 3) % 2;
+                foreach (int off in offsets)
+                {
+                    int col = (bestCol + wobble + off) % width;
+                    int idx = (row * width) + col;
+                    if (inContinent.Contains(idx) && isLand[idx])
+                    {
+                        isLand[idx] = false;
+                        carvedAny = true;
+                    }
+                }
+            }
+
+            if (carvedAny)
+            {
+                return true;
+            }
+        }
+
+        // Fallback for North-South-spanning supercontinents or closed rings: carve a 2-row latitudinal channel.
+        int bestRow = -1;
+        long bestRowCost = long.MaxValue;
+        for (int r = 2; r < height - 2; r++)
+        {
+            if (rowCounts[r] == 0)
+            {
+                continue;
+            }
+
+            int northCount = 0;
+            for (int nr = 0; nr < r - 1; nr++)
+            {
+                northCount += rowCounts[nr];
+            }
+
+            int southCount = 0;
+            for (int sr = r + 2; sr < height; sr++)
+            {
+                southCount += rowCounts[sr];
+            }
+
+            if (northCount < 34 || southCount < 34)
+            {
+                continue;
+            }
+
+            long avgElev = rowElevSum[r] / Math.Max(1, rowCounts[r]);
+            long score = avgElev + (rowCounts[r] * (One / 16L));
+            if (score < bestRowCost)
+            {
+                bestRowCost = score;
+                bestRow = r;
+            }
+        }
+
+        if (bestRow < 0)
+        {
+            return false;
+        }
+
+        bool carvedLat = false;
+        for (int r = bestRow; r <= Math.Min(height - 2, bestRow + 1); r++)
+        {
+            for (int col = 0; col < width; col++)
+            {
+                int idx = (r * width) + col;
+                if (inContinent.Contains(idx) && isLand[idx])
+                {
+                    isLand[idx] = false;
+                    carvedLat = true;
+                }
+            }
+        }
+
+        return carvedLat;
     }
 
     private static long ComputeAbsLatitudeQ30(int row, int height)

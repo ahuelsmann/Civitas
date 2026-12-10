@@ -40,7 +40,7 @@ internal sealed class CivitasClientCompositionRoot
     public ISelectionInspectorPresenter SelectionInspectorPresenter { get; }
 
     public WorldMapSceneBuilder CreateWorldMapSceneBuilder(WorldSeed? initialSeed = null) =>
-        new(initialSeed, LedgerPresenter, CampaignGenerator);
+        new(initialSeed, LedgerPresenter, CampaignGenerator, LocalizationService);
 
     public CommandLedgerHud CreateCommandLedgerHud()
     {

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
@@ -6,7 +7,7 @@ namespace Civitas.Core.Generation;
 
 /// <summary>
 /// Immutable procedural planet generation output containing terrain, tile-owned starter borders,
-/// strategic resource deposits, and a guaranteed passable starting location for the Settler.
+/// strategic resource deposits, deterministic river networks, and a guaranteed passable starting location for the Settler.
 /// </summary>
 [CLSCompliant(false)]
 public sealed class PlanetMap
@@ -14,6 +15,8 @@ public sealed class PlanetMap
     private readonly TerrainKind[] _terrain;
     private readonly TerrainVariant[] _variants;
     private readonly TileResourceDeposit?[] _deposits;
+    private readonly bool[] _riverTiles;
+    private readonly ReadOnlyCollection<RiverPath> _riverPaths;
 
     internal PlanetMap(
         HexMapDimensions dimensions,
@@ -24,7 +27,9 @@ public sealed class PlanetMap
         BorderGrid borders,
         TileResourceDeposit?[] deposits,
         HexCoord startingSettlerCoord,
-        HexCoord? sampleCrossingCoord)
+        HexCoord? sampleCrossingCoord,
+        bool[]? riverTiles = null,
+        IReadOnlyList<RiverPath>? riverPaths = null)
     {
         Dimensions = dimensions;
         Kind = kind;
@@ -35,6 +40,15 @@ public sealed class PlanetMap
         _deposits = deposits;
         StartingSettlerCoord = startingSettlerCoord;
         SampleCrossingCoord = sampleCrossingCoord;
+        if (riverTiles is not null && riverTiles.Length != dimensions.TotalTiles)
+        {
+            throw new ArgumentException(
+                $"Expected {dimensions.TotalTiles} river slots for {dimensions.Width}x{dimensions.Height} map, got {riverTiles.Length}.",
+                nameof(riverTiles));
+        }
+
+        _riverTiles = riverTiles is not null ? [.. riverTiles] : new bool[dimensions.TotalTiles];
+        _riverPaths = new ReadOnlyCollection<RiverPath>(riverPaths is null ? [] : [.. riverPaths]);
     }
 
     /// <summary>
@@ -82,6 +96,33 @@ public sealed class PlanetMap
     /// Gets a read-only span over the generated <see cref="TileResourceDeposit"/> slots in row-major odd-r offset order.
     /// </summary>
     public ReadOnlySpan<TileResourceDeposit?> ResourceDeposits => _deposits;
+
+    /// <summary>
+    /// Gets a read-only span indicating which tiles carry fresh-water rivers in row-major odd-r offset order.
+    /// </summary>
+    public ReadOnlySpan<bool> RiverTiles => _riverTiles;
+
+    /// <summary>
+    /// Gets all deterministic river paths flowing from mountain/hill sources down to the sea.
+    /// </summary>
+    public IReadOnlyList<RiverPath> RiverPaths => _riverPaths;
+
+    /// <summary>
+    /// Gets whether a fresh-water river traverses canonical offset coordinates <c>(col, row)</c>.
+    /// </summary>
+    public bool HasRiver(int col, int row) =>
+        _riverTiles[Dimensions.ResolveOffsetIndex(col, row)];
+
+    /// <summary>
+    /// Gets whether a fresh-water river traverses axial coordinate <paramref name="coord"/>.
+    /// </summary>
+    public bool HasRiver(HexCoord coord) =>
+        _riverTiles[Dimensions.ResolveAxialIndex(coord, out _)];
+
+    /// <summary>
+    /// Returns a fresh defensive copy of the row-major river mask array.
+    /// </summary>
+    public bool[] ToRiverArray() => [.. _riverTiles];
 
     /// <summary>
     /// Gets the terrain at canonical offset coordinates <c>(col, row)</c>.

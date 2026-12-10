@@ -35,6 +35,48 @@ public static class PlanetBodyKindExtensions
 
         return bodyKind is not (PlanetBodyKind.Moon or PlanetBodyKind.Barren);
     }
+
+    /// <summary>
+    /// Returns whether <paramref name="bodyKind"/> supports high-latitude polar blizzards.
+    /// Excludes airless moons, barren worlds, and arid Mars-class desert worlds.
+    /// </summary>
+    public static bool SupportsBlizzards(this PlanetBodyKind bodyKind)
+    {
+        if (!Enum.IsDefined(bodyKind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(bodyKind), bodyKind, "PlanetBodyKind must be a defined enum value.");
+        }
+
+        return bodyKind is PlanetBodyKind.Terrestrial or PlanetBodyKind.IceWorld;
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="bodyKind"/> with <paramref name="kind"/> supports surface liquid rivers.
+    /// Strictly limited to wet Earth-like terrestrial worlds.
+    /// </summary>
+    public static bool SupportsRivers(this PlanetBodyKind bodyKind, PlanetKind kind)
+    {
+        if (!Enum.IsDefined(bodyKind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(bodyKind), bodyKind, "PlanetBodyKind must be a defined enum value.");
+        }
+
+        return bodyKind == PlanetBodyKind.Terrestrial && kind == PlanetKind.EarthLike;
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="bodyKind"/> with <paramref name="kind"/> supports living biosphere deposits
+    /// such as herds, crops, sea life, and terrestrial exploration POIs.
+    /// </summary>
+    public static bool SupportsLivingDeposits(this PlanetBodyKind bodyKind, PlanetKind kind)
+    {
+        if (!Enum.IsDefined(bodyKind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(bodyKind), bodyKind, "PlanetBodyKind must be a defined enum value.");
+        }
+
+        return bodyKind == PlanetBodyKind.Terrestrial && kind is PlanetKind.EarthLike or PlanetKind.IceWorld or PlanetKind.AridMars;
+    }
 }
 
 /// <summary>
@@ -59,7 +101,8 @@ public sealed class Planet
         PlanetKind generationKind,
         HexMapDimensions mapDimensions,
         bool isHomeworld = false,
-        PlanetMap? existingMap = null)
+        PlanetMap? existingMap = null,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -95,6 +138,7 @@ public sealed class Planet
         GenerationKind = generationKind;
         MapDimensions = mapDimensions;
         IsHomeworld = isHomeworld;
+        GenerationVersion = generationVersion;
     }
 
     /// <summary>Gets the planet identifier within its <see cref="StarSystem"/>.</summary>
@@ -121,6 +165,9 @@ public sealed class Planet
     /// <summary>Gets whether this planet is the player's starting homeworld.</summary>
     public bool IsHomeworld { get; }
 
+    /// <summary>Gets the world-generation rule version used when lazily generating <see cref="Map"/>.</summary>
+    public WorldGenerationVersion GenerationVersion { get; }
+
     /// <summary>Gets whether <see cref="Map"/> has already been materialized in memory.</summary>
     public bool IsMapMaterialized => Volatile.Read(ref _map) is not null;
 
@@ -143,7 +190,8 @@ public sealed class Planet
                 GenerationKind,
                 PlanetSeed,
                 includeSampleBorder: IsHomeworld,
-                bodyKind: BodyKind);
+                bodyKind: BodyKind,
+                generationVersion: GenerationVersion);
             var wrapped = new PlanetWorldMap(generated);
             PlanetWorldMap? prior = Interlocked.CompareExchange(ref _map, wrapped, null);
             return prior ?? wrapped;

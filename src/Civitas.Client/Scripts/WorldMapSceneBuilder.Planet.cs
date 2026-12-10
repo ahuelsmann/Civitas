@@ -314,6 +314,13 @@ internal sealed partial class WorldMapSceneBuilder
             WaterShaderFactory.CreatePlanetWaterMaterial(_visualSkin, wrapPeriodX));
         layer.AddChild(_planetWater3DMesh);
 
+        _planetRiver3DMesh = CreateMeshNode(
+            "PlanetRivers3D",
+            new ArrayMesh(),
+            WaterShaderFactory.CreatePlanetRiverMaterial(_visualSkin));
+        _planetRiver3DMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        layer.AddChild(_planetRiver3DMesh);
+
         _planetCoastGlowMesh = CreateMeshNode(
             "PlanetCoastGlow",
             coastGlowSurface.Commit(),
@@ -367,6 +374,15 @@ internal sealed partial class WorldMapSceneBuilder
             HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
         layer.AddChild(_planetTerrain2DOverlayMesh);
 
+        StandardMaterial3D river2DMaterial = HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true);
+        river2DMaterial.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        _planetRiver2DMesh = CreateMeshNode(
+            "PlanetRivers2D",
+            new ArrayMesh(),
+            river2DMaterial);
+        _planetRiver2DMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        layer.AddChild(_planetRiver2DMesh);
+
         _planet2DTerrainDecals = terrain2DDecals;
         layer.AddChild(_planet2DTerrainDecals);
 
@@ -398,6 +414,9 @@ internal sealed partial class WorldMapSceneBuilder
 
         _planetDynamicModels = new Node3D { Name = "PlanetDynamicModels" };
         layer.AddChild(_planetDynamicModels);
+
+        _planetWildlifeRoot = new Node3D { Name = "PlanetWildlife3D" };
+        layer.AddChild(_planetWildlifeRoot);
 
         _planet2DDynamicBadges = new Node3D { Name = "Planet2DDynamicBadges" };
         layer.AddChild(_planet2DDynamicBadges);
@@ -439,10 +458,37 @@ internal sealed partial class WorldMapSceneBuilder
 
         _dayNightWeather.AttachPlanetRoots(layer, wrapPeriodX);
 
+        _wildlifeController.InvalidateCache();
         RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedUnitId);
         ApplyPresentationVisibility();
 
         return layer;
+    }
+
+    private void RefreshPlanetRivers()
+    {
+        if (_planetRiver3DMesh is null || _planetRiver2DMesh is null)
+        {
+            return;
+        }
+
+        using var river3DSurface = new SurfaceTool();
+        river3DSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        using var river2DSurface = new SurfaceTool();
+        river2DSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        ContinuousTerrainMeshBuilder.BuildPlanetRiverSurfaces(
+            PlanetMap,
+            _planetTerrainField,
+            GetActivePlanetBodyKind(),
+            GetEffectiveWrapMarginCols(),
+            river3DSurface,
+            river2DSurface,
+            (col, row) => GetVisualVisibility(Session.Fog, col, row));
+
+        _planetRiver3DMesh.Mesh = river3DSurface.Commit();
+        _planetRiver2DMesh.Mesh = river2DSurface.Commit();
     }
 
     private void AddCoastShorelineRims(SurfaceTool surface, HexCoord coord, Vector3 center, float coastHeight)

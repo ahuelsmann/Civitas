@@ -17,7 +17,8 @@ namespace Civitas.Application.Services;
 [CLSCompliant(false)]
 public sealed class CampaignRestoreService : ICampaignRestoreService
 {
-    private static readonly HexMapDimensions DefaultPlanetDimensions = new(40, 28, wrapsEastWest: true);
+    private static readonly HexMapDimensions LegacyDefaultPlanetDimensions = new(40, 28, wrapsEastWest: true);
+    private static readonly HexMapDimensions CurrentDefaultPlanetDimensions = new(96, 48, wrapsEastWest: true);
     private static readonly HexMapDimensions DefaultStarSystemDimensions = new(24, 24, wrapsEastWest: false);
     private static readonly HexMapDimensions DefaultGalaxyDimensions = new(32, 24, wrapsEastWest: false);
 
@@ -49,9 +50,26 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
         ArgumentNullException.ThrowIfNull(snapshot.ActiveWeather);
 
         var seed = new WorldSeed(snapshot.SeedValue);
+        if (snapshot.GenerationVersion is { } rawVersion &&
+            rawVersion is not ((int)WorldGenerationVersion.LegacyV1 or (int)WorldGenerationVersion.CurrentV2))
+        {
+            throw new InvalidDataException(
+                $"Unsupported campaign generation version {rawVersion} (expected {(int)WorldGenerationVersion.LegacyV1} or {(int)WorldGenerationVersion.CurrentV2}).");
+        }
+
+        WorldGenerationVersion generationVersion = snapshot.GenerationVersion == CampaignSaveSnapshot.CurrentGenerationVersion
+            ? WorldGenerationVersion.CurrentV2
+            : WorldGenerationVersion.LegacyV1;
+        HexMapDimensions fallbackPlanetDimensions = generationVersion < WorldGenerationVersion.CurrentV2
+            ? LegacyDefaultPlanetDimensions
+            : CurrentDefaultPlanetDimensions;
+        HexMapDimensions? overridePlanetDimensions = generationVersion < WorldGenerationVersion.CurrentV2 &&
+            generationOverrides?.GenerationVersion >= WorldGenerationVersion.CurrentV2
+                ? null
+                : generationOverrides?.PlanetDimensions;
         HexMapDimensions planetDims = snapshot.PlanetDimensions?.ToDimensions()
-            ?? generationOverrides?.PlanetDimensions
-            ?? DefaultPlanetDimensions;
+            ?? overridePlanetDimensions
+            ?? fallbackPlanetDimensions;
         HexMapDimensions starSystemDims = snapshot.StarSystemDimensions?.ToDimensions()
             ?? generationOverrides?.StarSystemDimensions
             ?? DefaultStarSystemDimensions;
@@ -69,7 +87,8 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
             galaxyDims,
             generationOverrides?.InitialStockpile?.Clone(),
             rivalCount,
-            revealStartingSlice);
+            revealStartingSlice,
+            generationVersion);
 
         MultiScaleCampaignSession campaign = AsyncCampaignGeneratorService.GenerateSynchronously(request);
 

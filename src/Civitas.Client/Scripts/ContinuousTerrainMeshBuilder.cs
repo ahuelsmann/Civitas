@@ -6,7 +6,7 @@ namespace Civitas.Client;
 /// Builds the continuous organic 3D continent mesh, generous deep-ocean water surface with
 /// continuous coastal shallowness gradients, and terrain-conforming hex grid/highlight overlays.
 /// </summary>
-internal static class ContinuousTerrainMeshBuilder
+internal static partial class ContinuousTerrainMeshBuilder
 {
     private const float OuterOceanApronExtent = 75.0f;
 

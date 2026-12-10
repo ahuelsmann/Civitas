@@ -89,6 +89,9 @@ internal static partial class BiomePropMeshBuilder
             case ResourceDepositFlavor.GeothermalVent:
                 AddGeothermalGeyser(shadedSurface, emissiveSurface, pos);
                 break;
+            default:
+                _ = TryAddExtraResourceDepositProps(shadedSurface, emissiveSurface, deposit.Flavor, pos, h);
+                break;
         }
     }
 

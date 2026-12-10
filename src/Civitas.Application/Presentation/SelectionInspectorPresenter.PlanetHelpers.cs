@@ -51,13 +51,14 @@ public sealed partial class SelectionInspectorPresenter
         TileResourceDeposit? deposit,
         TileImprovementKind improvement,
         HexCoord coord,
+        bool hasRiver,
         bool hasVisibleVolcanicAsh,
         bool includeLiveWeather,
         out string breakdown)
     {
         ResourceYield baseYield = PlanetTurnSession.GetTerrainBaseYield(terrain);
         ResourceYield total = baseYield;
-        var sources = new List<string>(5);
+        var sources = new List<string>(6);
 
         if (baseYield != ResourceYield.Zero)
         {
@@ -77,12 +78,22 @@ public sealed partial class SelectionInspectorPresenter
 
         if (improvement != TileImprovementKind.None)
         {
-            ResourceYield impBonus = TileImprovementCatalog.GetYieldBonus(improvement, terrain, deposit);
+            TileResourceDeposit? effectiveImpDeposit =
+                deposit is { } d && (d.RequiresSpaceport || d.Kind.IsSpace()) && !session.HasSpaceport
+                    ? null
+                    : deposit;
+            ResourceYield impBonus = TileImprovementCatalog.GetYieldBonus(improvement, terrain, effectiveImpDeposit);
             total = total.Add(impBonus);
             if (impBonus != ResourceYield.Zero)
             {
                 sources.Add(string.Create(CultureInfo.InvariantCulture, $"{_localization.GetImprovementName(improvement)} {FormatStandardYield(impBonus)}"));
             }
+        }
+
+        if (hasRiver && !terrain.IsWaterTerrain())
+        {
+            total = total.Add(new ResourceYield(food: 1));
+            sources.Add(_localization.Get("inspector.planet.yield_river"));
         }
 
         if (hasVisibleVolcanicAsh)
@@ -320,7 +331,7 @@ public sealed partial class SelectionInspectorPresenter
                 : _localization.Get("inspector.planet.weather_no_irrigation"))
             : _localization.GetWeatherEffectSummary(cell.Kind, session.HasSpaceEraUnlocked());
         string text = _localization.Format("inspector.planet.weather_active", _localization.GetWeatherName(cell.Kind), effect, cell.RemainingTurns);
-        InspectorPropertyTone tone = cell.Kind == WeatherKind.Tornado
+        InspectorPropertyTone tone = cell.Kind is WeatherKind.Tornado or WeatherKind.Blizzard
             ? InspectorPropertyTone.Warning
             : InspectorPropertyTone.AccentCyan;
         return (text, tone);

@@ -1,6 +1,7 @@
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using NUnit.Framework;
 
@@ -52,7 +53,15 @@ internal sealed class PlanetAndSystemResourceTests
                     }
 
                     Assert.That(mapA1.Borders.GetTile(col, row).IsBorderTile, Is.False);
-                    Assert.That(deposit.Value.RequiresSpaceport, Is.False);
+                    if (deposit.Value.Kind.IsSpace())
+                    {
+                        Assert.That(deposit.Value.RequiresSpaceport, Is.True);
+                    }
+                    else
+                    {
+                        Assert.That(deposit.Value.RequiresSpaceport, Is.False);
+                    }
+
                     TerrainKind terrain = mapA1.GetTerrain(col, row);
                     Assert.That(deposit.Value.Kind, Is.EqualTo(deposit.Value.Flavor.GetPrimaryResourceKind()));
                     switch (deposit.Value.Kind)
@@ -63,8 +72,13 @@ internal sealed class PlanetAndSystemResourceTests
                                 Is.AnyOf(
                                     TerrainKind.Grassland,
                                     TerrainKind.Plains,
+                                    TerrainKind.Forest,
                                     TerrainKind.Jungle,
+                                    TerrainKind.Marsh,
                                     TerrainKind.Oasis,
+                                    TerrainKind.Tundra,
+                                    TerrainKind.Snow,
+                                    TerrainKind.Glacier,
                                     TerrainKind.Coast,
                                     TerrainKind.CoralReef,
                                     TerrainKind.Ocean));
@@ -77,7 +91,18 @@ internal sealed class PlanetAndSystemResourceTests
 
                             break;
                         case ResourceKind.Materials:
-                            Assert.That(terrain, Is.AnyOf(TerrainKind.Forest, TerrainKind.Jungle, TerrainKind.Hills, TerrainKind.Mountain, TerrainKind.Tundra));
+                            Assert.That(
+                                terrain,
+                                Is.AnyOf(
+                                    TerrainKind.Grassland,
+                                    TerrainKind.Plains,
+                                    TerrainKind.Forest,
+                                    TerrainKind.Jungle,
+                                    TerrainKind.Hills,
+                                    TerrainKind.Mountain,
+                                    TerrainKind.Tundra,
+                                    TerrainKind.Snow,
+                                    TerrainKind.Glacier));
                             break;
                         case ResourceKind.Energy:
                             Assert.That(
@@ -97,7 +122,9 @@ internal sealed class PlanetAndSystemResourceTests
                             Assert.That(
                                 terrain,
                                 Is.AnyOf(
+                                    TerrainKind.Grassland,
                                     TerrainKind.Plains,
+                                    TerrainKind.Forest,
                                     TerrainKind.Jungle,
                                     TerrainKind.Marsh,
                                     TerrainKind.Desert,
@@ -105,6 +132,8 @@ internal sealed class PlanetAndSystemResourceTests
                                     TerrainKind.Oasis,
                                     TerrainKind.Hills,
                                     TerrainKind.Mountain,
+                                    TerrainKind.Tundra,
+                                    TerrainKind.Snow,
                                     TerrainKind.CoralReef));
                             break;
                         default:
@@ -178,6 +207,13 @@ internal sealed class PlanetAndSystemResourceTests
             var tiny = new HexMapDimensions(2, 2, wrapsEastWest: true);
             PlanetMap tinyMap = PlanetMapGenerator.Generate(tiny, PlanetKind.IceWorld, new WorldSeed(1UL));
             Assert.That(tinyMap.CountResourceDeposits(), Is.GreaterThanOrEqualTo(1));
+
+            // AridMars preserves Dates/Spices oases, while Mars uses IronOxide/IceCraters/Quartz tables.
+            PlanetMap aridMars = PlanetMapGenerator.Generate(new HexMapDimensions(48, 28, wrapsEastWest: true), PlanetKind.AridMars, seedA, bodyKind: PlanetBodyKind.DesertWorld);
+            PlanetMap mars = PlanetMapGenerator.Generate(new HexMapDimensions(48, 28, wrapsEastWest: true), PlanetKind.Mars, seedA, bodyKind: PlanetBodyKind.DesertWorld);
+            Assert.That(aridMars.ResourceDeposits.ToArray().Any(d => d is { Flavor: ResourceDepositFlavor.Dates or ResourceDepositFlavor.Spices }), Is.True);
+            Assert.That(mars.ResourceDeposits.ToArray().Any(d => d is { Flavor: ResourceDepositFlavor.IronOxide }), Is.True);
+            Assert.That(mars.ResourceDeposits.ToArray().Any(d => d is { Flavor: ResourceDepositFlavor.IceCraters or ResourceDepositFlavor.WaterIce }), Is.True);
         }
     }
 

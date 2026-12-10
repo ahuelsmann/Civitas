@@ -236,7 +236,8 @@ public sealed partial class PlanetTurnSession
         TerrainKind terrain,
         TileResourceDeposit? deposit,
         bool hasSpaceport,
-        TileImprovementKind improvement = TileImprovementKind.None)
+        TileImprovementKind improvement = TileImprovementKind.None,
+        bool hasRiver = false)
     {
         ResourceYield yield = GetTerrainBaseYield(terrain);
         if (deposit is { } dep)
@@ -250,7 +251,16 @@ public sealed partial class PlanetTurnSession
 
         if (improvement != TileImprovementKind.None)
         {
-            yield = yield.Add(TileImprovementCatalog.GetYieldBonus(improvement, terrain, deposit));
+            TileResourceDeposit? effectiveImprovementDeposit =
+                deposit is { } d && (d.RequiresSpaceport || d.Kind.IsSpace()) && !hasSpaceport
+                    ? null
+                    : deposit;
+            yield = yield.Add(TileImprovementCatalog.GetYieldBonus(improvement, terrain, effectiveImprovementDeposit));
+        }
+
+        if (hasRiver && !terrain.IsWaterTerrain())
+        {
+            yield = yield.Add(new ResourceYield(food: 1));
         }
 
         return yield;
@@ -300,8 +310,17 @@ public sealed partial class PlanetTurnSession
             tileTerrain,
             _resourceDeposits[tileIndex],
             HasSpaceport,
-            _tileImprovements[tileIndex]);
+            _tileImprovements[tileIndex],
+            _riverTiles[tileIndex]);
         if (tileTerrain.IsPassableByLandUnit() && HasAdjacentVolcano(tileIndex))
+        {
+            yield = yield.Add(new ResourceYield(food: 1));
+        }
+
+        if (!tileTerrain.IsWaterTerrain() &&
+            !_riverTiles[tileIndex] &&
+            _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None &&
+            HasAdjacentRiver(tileIndex))
         {
             yield = yield.Add(new ResourceYield(food: 1));
         }
@@ -326,6 +345,22 @@ public sealed partial class PlanetTurnSession
             if (Dimensions.TryResolveNeighbor(center, dir, out HexCoord neighbor) &&
                 Dimensions.TryResolveAxialIndex(neighbor, out int neighborIndex, out _) &&
                 _terrain[neighborIndex] == TerrainKind.Volcano)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    internal bool HasAdjacentRiver(int tileIndex)
+    {
+        HexCoord center = HexCoord.FromOffset(tileIndex % Dimensions.Width, tileIndex / Dimensions.Width);
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (Dimensions.TryResolveNeighbor(center, dir, out HexCoord neighbor) &&
+                Dimensions.TryResolveAxialIndex(neighbor, out int neighborIndex, out _) &&
+                _riverTiles[neighborIndex])
             {
                 return true;
             }

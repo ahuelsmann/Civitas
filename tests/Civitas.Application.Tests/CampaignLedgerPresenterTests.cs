@@ -135,6 +135,58 @@ internal sealed class CampaignLedgerPresenterTests
                 selectedCoord: settlerCoord);
             Assert.That(rankings.Any(static row => row.Category == "Territorial" && row.Item == "Planetary Footprint"), Is.True);
             Assert.That(rankings.Any(static row => row.Category == "Rival Polity"), Is.True);
+
+            planet.Weather.SetWeather(settlerCoord, Civitas.Core.Weather.WeatherKind.Blizzard, remainingTurns: 2);
+            IReadOnlyList<LedgerRowViewModel> economyWithBlizzard = presenter.BuildLedgerRows(
+                campaign,
+                LedgerTabKind.Economy,
+                MapScale.Planet,
+                isGridVisible: false,
+                isFogEnabled: true,
+                selectedCoord: settlerCoord);
+            Assert.That(economyWithBlizzard.Any(static row => row.Category == "Weather Summary" && row.Status.Contains("Blizzard 1", StringComparison.Ordinal)), Is.True);
+            Assert.That(economyWithBlizzard.Any(static row => row.Category == "Weather" && row.Item == "Polar Blizzard"), Is.True);
+
+            // F3 Economy Ledger reports Mine bonus on Moon Helium-3 Craters as +0 before Spaceport and +2 Fusion Fuel after Spaceport.
+            HexCoord moonCoord = campaign.HomeStarSystemSession.Map.MoonCoord;
+            Assert.That(campaign.TrySelectPlanet(moonCoord), Is.True);
+            PlanetTurnSession moon = campaign.ActivePlanetSession;
+            moon.Stockpile.AddYields(new ResourceYield(materials: 30, credits: 30));
+            HexCoord? heliumCoord = null;
+            for (int r = 0; r < moon.Dimensions.Height && !heliumCoord.HasValue; r++)
+            {
+                for (int c = 0; c < moon.Dimensions.Width; c++)
+                {
+                    if (moon.GetResourceDeposit(c, r) is { Flavor: ResourceDepositFlavor.Helium3Craters })
+                    {
+                        heliumCoord = HexCoord.FromOffset(c, r);
+                        break;
+                    }
+                }
+            }
+
+            Assert.That(heliumCoord.HasValue, Is.True);
+            moon.Fog.RevealRadius(heliumCoord!.Value, 1);
+            Assert.That(moon.TryBuildTileImprovement(heliumCoord.Value, Civitas.Core.Improvements.TileImprovementKind.Mine), Is.True);
+
+            IReadOnlyList<LedgerRowViewModel> preSpaceportEco = presenter.BuildLedgerRows(
+                campaign,
+                LedgerTabKind.Economy,
+                MapScale.Planet,
+                isGridVisible: false,
+                isFogEnabled: false,
+                selectedCoord: heliumCoord);
+            Assert.That(preSpaceportEco.Any(static row => row.Category == "Tile Improvement" && row.Item == "Mine" && row.Status.StartsWith("+0 ", StringComparison.Ordinal)), Is.True);
+
+            moon.HasSpaceport = true;
+            IReadOnlyList<LedgerRowViewModel> postSpaceportEco = presenter.BuildLedgerRows(
+                campaign,
+                LedgerTabKind.Economy,
+                MapScale.Planet,
+                isGridVisible: false,
+                isFogEnabled: false,
+                selectedCoord: heliumCoord);
+            Assert.That(postSpaceportEco.Any(static row => row.Category == "Tile Improvement" && row.Item == "Mine" && row.Status.Contains("+2 Fusion Fuel", StringComparison.Ordinal)), Is.True);
         }
     }
 

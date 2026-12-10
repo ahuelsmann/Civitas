@@ -152,4 +152,22 @@ internal static class WeatherCloudShaderFactory
         material.SetShaderParameter("shadow_color", Color.FromHtml("#394352"));
         return material;
     }
+
+    public static ShaderMaterial CreateBlizzardCloudMaterial(float wrapPeriodX)
+    {
+        var shader = new Shader { Code = WeatherCloudShaderSource };
+        var material = new ShaderMaterial
+        {
+            Shader = shader,
+            RenderPriority = 4,
+        };
+        material.SetShaderParameter("wrap_period_x", wrapPeriodX > 0.5f ? wrapPeriodX : TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX);
+        material.SetShaderParameter("noise_scale", 1.75f);
+        material.SetShaderParameter("drift_speed", 0.24f);
+        material.SetShaderParameter("base_opacity", 0.72f);
+        material.SetShaderParameter("sunlit_color", Color.FromHtml("#D2E2EE"));
+        material.SetShaderParameter("mid_color", Color.FromHtml("#A8C2D6"));
+        material.SetShaderParameter("shadow_color", Color.FromHtml("#7D99B2"));
+        return material;
+    }
 }

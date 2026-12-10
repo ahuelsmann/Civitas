@@ -50,7 +50,13 @@ public sealed partial class PlanetTurnSession
         }
 
         IsWeatherEnabled = true;
-        WeatherSimulation.SeedInitialWeather(Weather, _terrain, _weatherSeed, TurnNumber);
+        WeatherSimulation.SeedInitialWeather(
+            Weather,
+            _terrain,
+            _weatherSeed,
+            TurnNumber,
+            allowBlizzards: BodyKind.SupportsBlizzards(),
+            generationVersion: _generationVersion);
     }
 
     /// <summary>
@@ -176,7 +182,8 @@ public sealed partial class PlanetTurnSession
                 playerSettlerCoord,
                 _settlements,
                 ResolvePrimaryPlayerCrossingRegime(),
-                _roadTiles);
+                _roadTiles,
+                _riverTiles);
         }
 
         if (!BodyKind.SupportsWeather())
@@ -186,11 +193,25 @@ public sealed partial class PlanetTurnSession
         }
         else if (IsWeatherEnabled)
         {
-            WeatherSimulation.AdvanceTurn(Weather, _terrain, _weatherSeed, nextTurn, allowSpawning: true);
+            WeatherSimulation.AdvanceTurn(
+                Weather,
+                _terrain,
+                _weatherSeed,
+                nextTurn,
+                allowSpawning: true,
+                allowBlizzards: BodyKind.SupportsBlizzards(),
+                generationVersion: _generationVersion);
         }
         else if (Weather.CountTotalActive() > 0)
         {
-            WeatherSimulation.AdvanceTurn(Weather, _terrain, _weatherSeed, nextTurn, allowSpawning: false);
+            WeatherSimulation.AdvanceTurn(
+                Weather,
+                _terrain,
+                _weatherSeed,
+                nextTurn,
+                allowSpawning: false,
+                allowBlizzards: BodyKind.SupportsBlizzards(),
+                generationVersion: _generationVersion);
         }
 
         RefreshActiveVision();

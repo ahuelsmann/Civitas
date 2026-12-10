@@ -161,7 +161,7 @@ internal sealed partial class ContinuousTerrainField
             TerrainKind.Grassland => Color.FromHtml("#7BC038"),
             TerrainKind.Plains => Color.FromHtml("#90BF44"),
             TerrainKind.Forest => Color.FromHtml("#4B8028"),
-            TerrainKind.Jungle => Color.FromHtml("#3C772C"),
+            TerrainKind.Jungle => Color.FromHtml("#2B6D27"),
             TerrainKind.Marsh => Color.FromHtml("#52804A"),
             TerrainKind.Hills => Color.FromHtml("#6FAD34"),
             TerrainKind.Mountain => Color.FromHtml("#6A9636"),

@@ -34,12 +34,17 @@ public sealed class StarSystem
         IReadOnlyList<Sun> suns,
         IReadOnlyList<Planet> planets,
         StarSystemMap? spatialMap = null,
-        bool isHomeSystem = false)
+        bool isHomeSystem = false,
+        GalacticQuadrant quadrant = GalacticQuadrant.Alpha)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(suns);
         ArgumentNullException.ThrowIfNull(planets);
+        if (!Enum.IsDefined(quadrant))
+        {
+            throw new ArgumentOutOfRangeException(nameof(quadrant), quadrant, "GalacticQuadrant must be a defined enum value.");
+        }
 
         if (suns.Count is < MinSuns or > MaxSuns)
         {
@@ -100,6 +105,7 @@ public sealed class StarSystem
         Coord = coord;
         PrimarySun = SelectPrimarySun(_suns);
         IsHomeSystem = isHomeSystem;
+        Quadrant = quadrant;
     }
 
     /// <summary>Gets the star system identifier within the <see cref="Universe"/>.</summary>
@@ -113,6 +119,9 @@ public sealed class StarSystem
 
     /// <summary>Gets the galactic hex coordinate of this star system.</summary>
     public HexCoord Coord { get; }
+
+    /// <summary>Gets the <see cref="GalacticQuadrant"/> in which this star system resides.</summary>
+    public GalacticQuadrant Quadrant { get; }
 
     /// <summary>Gets all stars in this system (1 for single-star, 2 for binary, 3 for trinary), each on a distinct <see cref="HexCoord"/>.</summary>
     public IReadOnlyList<Sun> Suns => _readOnlySuns;

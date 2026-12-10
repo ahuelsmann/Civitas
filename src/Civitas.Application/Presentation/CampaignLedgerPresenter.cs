@@ -62,11 +62,14 @@ public sealed partial class CampaignLedgerPresenter : ICampaignLedgerPresenter
 
     private static string FormatBonusYieldSummary(ResourceYield bonus)
     {
-        var parts = new List<string>(4);
+        var parts = new List<string>(7);
         if (bonus.Food > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{bonus.Food} Food"));
         if (bonus.Materials > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{bonus.Materials} Materials"));
         if (bonus.Energy > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{bonus.Energy} Energy"));
         if (bonus.Credits > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{bonus.Credits} Credits"));
+        if (bonus.SpaceMetals > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{bonus.SpaceMetals} Space Metals"));
+        if (bonus.FusionFuel > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{bonus.FusionFuel} Fusion Fuel"));
+        if (bonus.Exotics > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{bonus.Exotics} Exotics"));
         return parts.Count > 0 ? string.Join(", ", parts) : "+0";
     }
 

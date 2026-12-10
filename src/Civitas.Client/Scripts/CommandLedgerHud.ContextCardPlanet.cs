@@ -233,7 +233,12 @@ public partial class CommandLedgerHud
         {
             TerrainKind impTerrain = session.GetTerrain(impCoord);
             TileImprovementSpec spec = TileImprovementCatalog.GetSpec(impKind);
-            ResourceYield bonus = TileImprovementCatalog.GetYieldBonus(impKind, impTerrain, session.GetResourceDeposit(impCoord));
+            TileResourceDeposit? impDeposit = session.GetResourceDeposit(impCoord);
+            TileResourceDeposit? effectiveImpDeposit =
+                impDeposit is { } d && (d.RequiresSpaceport || d.Kind.IsSpace()) && !session.HasSpaceport
+                    ? null
+                    : impDeposit;
+            ResourceYield bonus = TileImprovementCatalog.GetYieldBonus(impKind, impTerrain, effectiveImpDeposit);
             string costText = FormatCompactCostOrBonus(spec.BuildCost);
             string bonusText = FormatCompactCostOrBonus(bonus, prefix: "+");
             bool canAffordImp = session.CanBuildTileImprovement(impCoord, impKind, checkCost: true);

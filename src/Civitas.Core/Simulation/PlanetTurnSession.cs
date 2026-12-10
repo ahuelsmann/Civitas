@@ -42,6 +42,8 @@ public sealed partial class PlanetTurnSession
     private readonly TerrainKind[] _terrain;
     private readonly TileResourceDeposit?[] _resourceDeposits;
     private readonly TileImprovementKind[] _tileImprovements;
+    private readonly bool[] _riverTiles;
+    private readonly WorldGenerationVersion _generationVersion;
     private readonly Dictionary<int, SettlementStage> _settlements = [];
     private readonly ReadOnlyDictionary<int, SettlementStage> _readOnlySettlements;
     private readonly Dictionary<int, CityMap> _cityMaps = [];
@@ -95,7 +97,9 @@ public sealed partial class PlanetTurnSession
         ResourceStockpile? initialStockpile,
         ProgressionGraph? progressionGraph,
         WorldSeed worldSeed,
-        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial,
+        bool[]? riverTiles = null,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV2)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -136,6 +140,18 @@ public sealed partial class PlanetTurnSession
 
         _resourceDeposits = new TileResourceDeposit?[dimensions.TotalTiles];
         _tileImprovements = new TileImprovementKind[dimensions.TotalTiles];
+        _riverTiles = new bool[dimensions.TotalTiles];
+        if (riverTiles is not null)
+        {
+            if (riverTiles.Length != dimensions.TotalTiles)
+            {
+                throw new ArgumentException(
+                    $"Expected {dimensions.TotalTiles} river slots for {dimensions.Width}x{dimensions.Height} map, got {riverTiles.Length}.",
+                    nameof(riverTiles));
+            }
+
+            Array.Copy(riverTiles, _riverTiles, dimensions.TotalTiles);
+        }
         if (resourceDeposits is not null)
         {
             if (resourceDeposits.Length != dimensions.TotalTiles)
@@ -173,6 +189,7 @@ public sealed partial class PlanetTurnSession
         Dimensions = dimensions;
         WorldSeed = worldSeed;
         BodyKind = bodyKind;
+        _generationVersion = generationVersion;
         BorderGrid = borderGrid;
         Fog = new FogGrid(dimensions);
         Weather = new WeatherGrid(dimensions);
@@ -224,6 +241,32 @@ public sealed partial class PlanetTurnSession
     /// Gets the planetary tile improvement buffer in row-major odd-r offset order.
     /// </summary>
     public ReadOnlySpan<TileImprovementKind> TileImprovements => _tileImprovements;
+
+    /// <summary>
+    /// Gets the planetary fresh-water river mask buffer in row-major odd-r offset order.
+    /// </summary>
+    public ReadOnlySpan<bool> RiverTiles => _riverTiles;
+
+    /// <summary>
+    /// Returns whether a fresh-water river flows across <c>(col, row)</c>.
+    /// </summary>
+    public bool HasRiver(int col, int row) =>
+        _riverTiles[Dimensions.ResolveOffsetIndex(col, row)];
+
+    /// <summary>
+    /// Returns whether a fresh-water river flows across <paramref name="coord"/>.
+    /// </summary>
+    public bool HasRiver(HexCoord coord) =>
+        _riverTiles[Dimensions.ResolveAxialIndex(coord, out _)];
+
+    /// <summary>
+    /// Returns whether <paramref name="coord"/> lies on or adjacent to a fresh-water river (honoring wrapping).
+    /// </summary>
+    public bool HasFreshWaterAccess(HexCoord coord)
+    {
+        int tileIndex = Dimensions.ResolveAxialIndex(coord, out _);
+        return !_terrain[tileIndex].IsWaterTerrain() && (_riverTiles[tileIndex] || HasAdjacentRiver(tileIndex));
+    }
 
     /// <summary>
     /// Gets the fog-of-war visibility grid for this planet.

@@ -80,7 +80,11 @@ public sealed partial class CampaignLedgerPresenter
                 {
                     TerrainKind impTerrain = session.GetTerrain(col, row);
                     TileResourceDeposit? impDeposit = session.GetResourceDeposit(col, row);
-                    ResourceYield bonus = TileImprovementCatalog.GetYieldBonus(tileImprovement, impTerrain, impDeposit);
+                    TileResourceDeposit? effectiveImpDeposit =
+                        impDeposit is { } d && (d.RequiresSpaceport || d.Kind.IsSpace()) && !session.HasSpaceport
+                            ? null
+                            : impDeposit;
+                    ResourceYield bonus = TileImprovementCatalog.GetYieldBonus(tileImprovement, impTerrain, effectiveImpDeposit);
                     bool isWorked = session.IsTileWorked(tileCoord);
                     string statusLabel = isWorked ? "Worked" : "Unworked";
                     entries.Add(new LedgerRowViewModel(
@@ -180,6 +184,7 @@ public sealed partial class CampaignLedgerPresenter
         int visibleRainCount = 0;
         int visibleStormCount = 0;
         int visibleTornadoCount = 0;
+        int visibleBlizzardCount = 0;
         var weatherRows = new List<LedgerRowViewModel>();
 
         foreach (WeatherCell cell in session.Weather.GetActiveCells())
@@ -201,6 +206,9 @@ public sealed partial class CampaignLedgerPresenter
                 case WeatherKind.Tornado:
                     visibleTornadoCount++;
                     break;
+                case WeatherKind.Blizzard:
+                    visibleBlizzardCount++;
+                    break;
             }
 
             TerrainKind wTerrain = session.GetTerrain(wCol, wRow);
@@ -219,14 +227,14 @@ public sealed partial class CampaignLedgerPresenter
 
         string stormEraStatus = hasSpaceBonus
             ? "Space Era Active: Storms grant +1 Energy"
-            : "Ancient Era: Rain +1 Food · Storms -1 Mat/-1 Cr · Tornado -2 Food/-2 Mat";
+            : "Ancient Era: Rain +1 Food · Storms -1 Mat/-1 Cr · Tornado -2 Food/-2 Mat · Blizzard -1 Food/-1 Mat";
         entries.Add(new LedgerRowViewModel(
             "Weather Summary",
             "Dynamic Tile Weather",
             string.Create(CultureInfo.InvariantCulture, $"{weatherRows.Count} Visible"),
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"Rain {visibleRainCount}  |  Storm {visibleStormCount}  |  Tornado {visibleTornadoCount}  |  {stormEraStatus}")));
+                $"Rain {visibleRainCount}  |  Storm {visibleStormCount}  |  Tornado {visibleTornadoCount}  |  Blizzard {visibleBlizzardCount}  |  {stormEraStatus}")));
         entries.AddRange(weatherRows);
     }
 

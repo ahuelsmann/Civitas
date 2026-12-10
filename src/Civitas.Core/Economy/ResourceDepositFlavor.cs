@@ -30,6 +30,19 @@ public enum ResourceDepositFlavor
     TitaniumAsteroids = 21,
     Helium3Craters = 22,
     AnomalyCrystals = 23,
+    Horses = 24,
+    Deer = 25,
+    Cacao = 26,
+    Copper = 27,
+    Salt = 28,
+    Quartz = 29,
+    Crabs = 30,
+    Furs = 31,
+    WaterIce = 32,
+    RareEarths = 33,
+    IronOxide = 34,
+    IceCraters = 35,
+    AncientTreasure = 36,
 }
 
 /// <summary>
@@ -50,20 +63,33 @@ public static class ResourceDepositFlavorExtensions
             ResourceDepositFlavor.Fish or
             ResourceDepositFlavor.TunaSchools or
             ResourceDepositFlavor.Whales or
-            ResourceDepositFlavor.Sharks => ResourceKind.Food,
+            ResourceDepositFlavor.Sharks or
+            ResourceDepositFlavor.Deer or
+            ResourceDepositFlavor.Crabs or
+            ResourceDepositFlavor.WaterIce or
+            ResourceDepositFlavor.IceCraters => ResourceKind.Food,
             ResourceDepositFlavor.Grapes or
             ResourceDepositFlavor.Gold or
             ResourceDepositFlavor.Gems or
             ResourceDepositFlavor.Spices or
             ResourceDepositFlavor.Pearls or
-            ResourceDepositFlavor.AncientRuins => ResourceKind.Credits,
+            ResourceDepositFlavor.AncientRuins or
+            ResourceDepositFlavor.Cacao or
+            ResourceDepositFlavor.Salt or
+            ResourceDepositFlavor.Furs or
+            ResourceDepositFlavor.AncientTreasure => ResourceKind.Credits,
             ResourceDepositFlavor.Stone or
             ResourceDepositFlavor.Iron or
-            ResourceDepositFlavor.Hardwood => ResourceKind.Materials,
+            ResourceDepositFlavor.Hardwood or
+            ResourceDepositFlavor.Horses or
+            ResourceDepositFlavor.Copper or
+            ResourceDepositFlavor.RareEarths or
+            ResourceDepositFlavor.IronOxide => ResourceKind.Materials,
             ResourceDepositFlavor.Coal or
             ResourceDepositFlavor.Oil or
             ResourceDepositFlavor.Uranium or
-            ResourceDepositFlavor.GeothermalVent => ResourceKind.Energy,
+            ResourceDepositFlavor.GeothermalVent or
+            ResourceDepositFlavor.Quartz => ResourceKind.Energy,
             ResourceDepositFlavor.TitaniumAsteroids => ResourceKind.SpaceMetals,
             ResourceDepositFlavor.Helium3Craters => ResourceKind.FusionFuel,
             ResourceDepositFlavor.AnomalyCrystals => ResourceKind.Exotics,
@@ -100,6 +126,19 @@ public static class ResourceDepositFlavorExtensions
             ResourceDepositFlavor.TitaniumAsteroids => "Titanium Asteroids",
             ResourceDepositFlavor.Helium3Craters => "Helium-3 Craters",
             ResourceDepositFlavor.AnomalyCrystals => "Anomaly Crystals",
+            ResourceDepositFlavor.Horses => "Horses",
+            ResourceDepositFlavor.Deer => "Deer",
+            ResourceDepositFlavor.Cacao => "Cacao",
+            ResourceDepositFlavor.Copper => "Copper",
+            ResourceDepositFlavor.Salt => "Salt",
+            ResourceDepositFlavor.Quartz => "Quartz",
+            ResourceDepositFlavor.Crabs => "Crabs",
+            ResourceDepositFlavor.Furs => "Furs",
+            ResourceDepositFlavor.WaterIce => "Water Ice",
+            ResourceDepositFlavor.RareEarths => "Rare Earths",
+            ResourceDepositFlavor.IronOxide => "Iron Oxide",
+            ResourceDepositFlavor.IceCraters => "Ice Craters",
+            ResourceDepositFlavor.AncientTreasure => "Ancient Treasure Chest",
             _ => throw new ArgumentOutOfRangeException(nameof(flavor), flavor, "ResourceDepositFlavor must be a defined enum value."),
         };
 }

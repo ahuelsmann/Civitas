@@ -219,8 +219,14 @@ public sealed partial class PlanetTurnSession
         Weather.ClearAll();
         if (BodyKind.SupportsWeather())
         {
+            bool allowBlizzards = BodyKind.SupportsBlizzards();
             foreach (WeatherCell cell in validatedWeather)
             {
+                if (cell.Kind == WeatherKind.Blizzard && !allowBlizzards)
+                {
+                    continue;
+                }
+
                 Weather.SetWeather(cell.Coord, cell.Kind, cell.RemainingTurns);
             }
         }

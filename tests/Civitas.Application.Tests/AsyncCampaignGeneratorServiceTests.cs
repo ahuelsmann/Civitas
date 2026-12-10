@@ -79,4 +79,22 @@ internal sealed class AsyncCampaignGeneratorServiceTests
                 new CampaignGenerationRequest(WorldSeed.Default),
                 cts.Token).ConfigureAwait(false));
     }
+
+    [Test]
+    public async Task GenerateCampaignAsyncDefaultsToRich96x48PlanetWithRiversAndPois()
+    {
+        var service = new AsyncCampaignGeneratorService();
+        MultiScaleCampaignSession campaign = await service
+            .GenerateCampaignAsync(new CampaignGenerationRequest(WorldSeed.Default))
+            .ConfigureAwait(false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(campaign.PlanetDimensions, Is.EqualTo(new HexMapDimensions(96, 48, wrapsEastWest: true)));
+            Assert.That(campaign.HomePlanetMap.RiverPaths.Count, Is.GreaterThanOrEqualTo(5));
+            Assert.That(
+                campaign.HomePlanetSession.HasRiver(campaign.HomePlanetMap.RiverPaths[0].LandTiles[0]),
+                Is.True);
+        }
+    }
 }

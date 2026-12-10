@@ -155,19 +155,31 @@ public static class TileImprovementCatalog
                 [
                     ResourceDepositFlavor.Coal,
                     ResourceDepositFlavor.Iron,
+                    ResourceDepositFlavor.Copper,
                     ResourceDepositFlavor.Gold,
                     ResourceDepositFlavor.Gems,
                     ResourceDepositFlavor.Uranium,
                     ResourceDepositFlavor.Stone,
+                    ResourceDepositFlavor.Salt,
+                    ResourceDepositFlavor.Quartz,
+                    ResourceDepositFlavor.RareEarths,
+                    ResourceDepositFlavor.IronOxide,
+                    ResourceDepositFlavor.Helium3Craters,
                 ],
                 depositBonuses: new Dictionary<ResourceDepositFlavor, ResourceYield>
                 {
                     [ResourceDepositFlavor.Coal] = new(energy: 2),
                     [ResourceDepositFlavor.Iron] = new(materials: 2),
+                    [ResourceDepositFlavor.Copper] = new(materials: 2),
                     [ResourceDepositFlavor.Gold] = new(credits: 2),
                     [ResourceDepositFlavor.Gems] = new(credits: 2),
                     [ResourceDepositFlavor.Uranium] = new(energy: 2),
                     [ResourceDepositFlavor.Stone] = new(materials: 1),
+                    [ResourceDepositFlavor.Salt] = new(credits: 2),
+                    [ResourceDepositFlavor.Quartz] = new(energy: 2),
+                    [ResourceDepositFlavor.RareEarths] = new(materials: 2, energy: 1),
+                    [ResourceDepositFlavor.IronOxide] = new(materials: 2),
+                    [ResourceDepositFlavor.Helium3Craters] = new(fusionFuel: 2),
                 }),
             new(
                 kind: TileImprovementKind.Farm,
@@ -179,11 +191,15 @@ public static class TileImprovementCatalog
                 [
                     ResourceDepositFlavor.Wheat,
                     ResourceDepositFlavor.Cattle,
+                    ResourceDepositFlavor.Horses,
+                    ResourceDepositFlavor.Deer,
                 ],
                 depositBonuses: new Dictionary<ResourceDepositFlavor, ResourceYield>
                 {
                     [ResourceDepositFlavor.Wheat] = new(food: 2),
                     [ResourceDepositFlavor.Cattle] = new(food: 2),
+                    [ResourceDepositFlavor.Horses] = new(materials: 2),
+                    [ResourceDepositFlavor.Deer] = new(food: 2),
                 }),
             new(
                 kind: TileImprovementKind.Plantation,
@@ -197,6 +213,7 @@ public static class TileImprovementCatalog
                     ResourceDepositFlavor.Dates,
                     ResourceDepositFlavor.Grapes,
                     ResourceDepositFlavor.Spices,
+                    ResourceDepositFlavor.Cacao,
                 ],
                 depositBonuses: new Dictionary<ResourceDepositFlavor, ResourceYield>
                 {
@@ -204,6 +221,7 @@ public static class TileImprovementCatalog
                     [ResourceDepositFlavor.Dates] = new(food: 2),
                     [ResourceDepositFlavor.Grapes] = new(credits: 2),
                     [ResourceDepositFlavor.Spices] = new(credits: 2),
+                    [ResourceDepositFlavor.Cacao] = new(credits: 2, food: 1),
                 }),
             new(
                 kind: TileImprovementKind.OilWell,
@@ -232,6 +250,7 @@ public static class TileImprovementCatalog
                     ResourceDepositFlavor.TunaSchools,
                     ResourceDepositFlavor.Whales,
                     ResourceDepositFlavor.Pearls,
+                    ResourceDepositFlavor.Crabs,
                 ],
                 depositBonuses: new Dictionary<ResourceDepositFlavor, ResourceYield>
                 {
@@ -239,6 +258,7 @@ public static class TileImprovementCatalog
                     [ResourceDepositFlavor.TunaSchools] = new(food: 2),
                     [ResourceDepositFlavor.Whales] = new(food: 2, credits: 1),
                     [ResourceDepositFlavor.Pearls] = new(food: 2, credits: 1),
+                    [ResourceDepositFlavor.Crabs] = new(food: 2, credits: 1),
                 },
                 allowsWaterDeposit: true),
         };

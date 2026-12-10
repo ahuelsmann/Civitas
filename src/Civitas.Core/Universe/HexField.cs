@@ -21,7 +21,8 @@ public sealed class HexField
         TileResourceDeposit? deposit = null,
         TileImprovementKind improvement = TileImprovementKind.None,
         WeatherKind weather = WeatherKind.Clear,
-        bool hasRoad = false)
+        bool hasRoad = false,
+        bool hasRiver = false)
     {
         if (!Enum.IsDefined(terrain))
         {
@@ -50,6 +51,7 @@ public sealed class HexField
         Improvement = improvement;
         Weather = weather;
         HasRoad = hasRoad;
+        HasRiver = hasRiver;
     }
 
     /// <summary>Gets the canonical axial hex coordinate of this field.</summary>
@@ -72,6 +74,9 @@ public sealed class HexField
 
     /// <summary>Gets whether a constructed road passes through this tile.</summary>
     public bool HasRoad { get; }
+
+    /// <summary>Gets whether a fresh-water river flows across this tile.</summary>
+    public bool HasRiver { get; }
 
     /// <summary>Gets whether standard planetary land units can enter this tile.</summary>
     public bool IsPassable => Terrain.IsPassableByLandUnit();

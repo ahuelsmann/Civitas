@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Localization;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Universe;
@@ -59,6 +60,8 @@ internal sealed partial class WorldMapSceneBuilder
             lineSurface.Commit(),
             HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
         layer.AddChild(_galaxyGridLines);
+
+        layer.AddChild(BuildGalaxyQuadrantOverlay(galaxyCenter, halfGalaxyX, halfGalaxyZ));
 
         _galaxyCelestialBodies = new Node3D { Name = "GalaxyCelestialBodies" };
         layer.AddChild(_galaxyCelestialBodies);
@@ -337,6 +340,107 @@ internal sealed partial class WorldMapSceneBuilder
         _galaxyMarkersMesh.Mesh = markerSurface.Commit();
         _galaxySelectionMesh.ClearSurfaces();
         selectionSurface.Commit(_galaxySelectionMesh);
+    }
+
+    private Node3D BuildGalaxyQuadrantOverlay(Vector3 galaxyCenter, float halfGalaxyX, float halfGalaxyZ)
+    {
+        var overlay = new Node3D { Name = "GalaxyQuadrantOverlay" };
+
+        using var axisSurface = new SurfaceTool();
+        axisSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+        Color axisCenterCol = new(0.32f, 0.78f, 0.92f, 0.24f);
+        Color axisTipCol = new(0.22f, 0.62f, 0.80f, 0.03f);
+        float spanX = halfGalaxyX * 1.06f;
+        float spanZ = halfGalaxyZ * 1.06f;
+        const float axisY = 0.018f;
+
+        // Horizontal (East-West) and Vertical (North-South) holographic quadrant dividers.
+        HexMeshBuilder.AddRibbonSegment(
+            axisSurface,
+            new Vector3(galaxyCenter.X, axisY, galaxyCenter.Z),
+            new Vector3(galaxyCenter.X - spanX, axisY, galaxyCenter.Z),
+            0.055f,
+            0.0f,
+            axisCenterCol,
+            axisTipCol);
+        HexMeshBuilder.AddRibbonSegment(
+            axisSurface,
+            new Vector3(galaxyCenter.X, axisY, galaxyCenter.Z),
+            new Vector3(galaxyCenter.X + spanX, axisY, galaxyCenter.Z),
+            0.055f,
+            0.0f,
+            axisCenterCol,
+            axisTipCol);
+        HexMeshBuilder.AddRibbonSegment(
+            axisSurface,
+            new Vector3(galaxyCenter.X, axisY, galaxyCenter.Z),
+            new Vector3(galaxyCenter.X, axisY, galaxyCenter.Z - spanZ),
+            0.055f,
+            0.0f,
+            axisCenterCol,
+            axisTipCol);
+        HexMeshBuilder.AddRibbonSegment(
+            axisSurface,
+            new Vector3(galaxyCenter.X, axisY, galaxyCenter.Z),
+            new Vector3(galaxyCenter.X, axisY, galaxyCenter.Z + spanZ),
+            0.055f,
+            0.0f,
+            axisCenterCol,
+            axisTipCol);
+
+        // Subtle galactic core intersection ring.
+        HexMeshBuilder.AddFlatRing(
+            axisSurface,
+            new Vector3(galaxyCenter.X, axisY, galaxyCenter.Z),
+            innerRadius: 1.32f,
+            outerRadius: 1.44f,
+            axisY,
+            segments: 36,
+            new Color(0.34f, 0.78f, 0.92f, 0.20f));
+
+        MeshInstance3D axisMesh = CreateMeshNode(
+            "GalaxyQuadrantAxes",
+            axisSurface.Commit(),
+            HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
+        axisMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        overlay.AddChild(axisMesh);
+
+        // Understated outer-sector quadrant labels oriented cleanly flat across the XZ galactic plane.
+        ReadOnlySpan<(GalacticQuadrant Quadrant, string NodeName, float OffsetX, float OffsetZ)> quadrantLabels =
+        [
+            (GalacticQuadrant.Alpha, "QuadrantLabel_Alpha", -halfGalaxyX * 0.62f, halfGalaxyZ * 0.68f),
+            (GalacticQuadrant.Beta, "QuadrantLabel_Beta", halfGalaxyX * 0.62f, halfGalaxyZ * 0.68f),
+            (GalacticQuadrant.Gamma, "QuadrantLabel_Gamma", -halfGalaxyX * 0.62f, -halfGalaxyZ * 0.68f),
+            (GalacticQuadrant.Delta, "QuadrantLabel_Delta", halfGalaxyX * 0.62f, -halfGalaxyZ * 0.68f),
+        ];
+
+        Color labelTint = new(0.56f, 0.84f, 0.94f, 0.50f);
+        Color outlineTint = new(0.03f, 0.06f, 0.12f, 0.70f);
+        for (int i = 0; i < quadrantLabels.Length; i++)
+        {
+            (GalacticQuadrant quadrant, string nodeName, float ox, float oz) = quadrantLabels[i];
+            var label = new Label3D
+            {
+                Name = nodeName,
+                Text = _localization.GetQuadrantName(quadrant),
+                Position = new Vector3(galaxyCenter.X + ox, 0.045f, galaxyCenter.Z + oz),
+                RotationDegrees = new Vector3(-90.0f, 0.0f, 0.0f),
+                FontSize = 36,
+                PixelSize = 0.036f,
+                Modulate = labelTint,
+                OutlineModulate = outlineTint,
+                OutlineSize = 6,
+                Shaded = false,
+                DoubleSided = false,
+                RenderPriority = 5,
+                Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+            };
+            _galaxyQuadrantLabels[i] = (quadrant, label);
+            overlay.AddChild(label);
+        }
+
+        return overlay;
     }
 
     private void RegisterGalaxyNodeOrbits(Node3D starNode)
