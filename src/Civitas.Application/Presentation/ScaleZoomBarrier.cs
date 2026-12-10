@@ -16,7 +16,7 @@ public readonly record struct ScaleZoomStepResult(
 public sealed class ScaleZoomBarrier
 {
     public const double DefaultIdleTimeoutSeconds = 1.5;
-    public const double DefaultMinimumArmSeconds = 0.14;
+    public const double DefaultMinimumArmSeconds = 0.05;
     private const float BoundaryEpsilon = 1e-4f;
 
     private readonly double _idleTimeoutSeconds;
@@ -114,7 +114,6 @@ public sealed class ScaleZoomBarrier
                     return new ScaleZoomStepResult(drillDownBreakOrtho.Value, ArmedBarrier: false, BrokeBarrier: true);
                 }
 
-                ElapsedArmedSeconds = 0.0;
                 return new ScaleZoomStepResult(comfortableMinOrtho, ArmedBarrier: true, BrokeBarrier: false);
             }
 
@@ -151,7 +150,6 @@ public sealed class ScaleZoomBarrier
                     return new ScaleZoomStepResult(exitUpBreakOrtho.Value, ArmedBarrier: false, BrokeBarrier: true);
                 }
 
-                ElapsedArmedSeconds = 0.0;
                 return new ScaleZoomStepResult(comfortableMaxOrtho, ArmedBarrier: true, BrokeBarrier: false);
             }
 

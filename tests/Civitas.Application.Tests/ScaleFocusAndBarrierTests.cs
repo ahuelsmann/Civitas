@@ -92,20 +92,17 @@ internal sealed class ScaleFocusAndBarrierTests
             Assert.That(reverse.ArmedBarrier, Is.False);
             Assert.That(barrier.PendingDirection, Is.Zero);
 
-            // 4. Arm inner again; continuous 50ms rapid wheel bursts stay blocked without breaking until a >= 0.14s pause + extra notch,
-            // and another scroll while already past the boundary never cancels the transition back to minOrtho.
+            // 4. Arm inner again; an immediate sub-50ms wheel bounce stays at the short stop without resetting the timer,
+            // and the next notch once >= 0.05s has elapsed breaks through cleanly without requiring excessive scrolling.
             ScaleZoomStepResult rearmInner = barrier.EvaluateScrollStep(minOrtho, 0.88f, minOrtho, maxOrtho, drillBreak, exitBreak);
             Assert.That(rearmInner.ArmedBarrier, Is.True);
-            for (int tick = 0; tick < 4; tick++)
-            {
-                barrier.AdvanceTime(0.05);
-                ScaleZoomStepResult burst = barrier.EvaluateScrollStep(minOrtho, 0.88f, minOrtho, maxOrtho, drillBreak, exitBreak);
-                Assert.That(burst.ArmedBarrier, Is.True);
-                Assert.That(burst.BrokeBarrier, Is.False);
-                Assert.That(burst.NextTargetOrthoSize, Is.EqualTo(minOrtho));
-            }
+            barrier.AdvanceTime(0.02);
+            ScaleZoomStepResult bounce = barrier.EvaluateScrollStep(minOrtho, 0.88f, minOrtho, maxOrtho, drillBreak, exitBreak);
+            Assert.That(bounce.ArmedBarrier, Is.True);
+            Assert.That(bounce.BrokeBarrier, Is.False);
+            Assert.That(bounce.NextTargetOrthoSize, Is.EqualTo(minOrtho));
 
-            barrier.AdvanceTime(0.15);
+            barrier.AdvanceTime(0.035);
             ScaleZoomStepResult breakInner = barrier.EvaluateScrollStep(minOrtho, 0.88f, minOrtho, maxOrtho, drillBreak, exitBreak);
             Assert.That(breakInner.BrokeBarrier, Is.True);
             Assert.That(breakInner.NextTargetOrthoSize, Is.EqualTo(drillBreak));
