@@ -339,7 +339,7 @@ internal static partial class BiomePropMeshBuilder
         }
     }
 
-    private static void AddGlacierVariantSpires(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed, TerrainVariant variant)
+    private static void AddGlacierVariantSpires(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed, TerrainVariant variant, bool omitBaseSlab = false)
     {
         Color iceLight = Color.FromHtml("#AFC0C6");
         Color iceMid = Color.FromHtml("#83A6B8");
@@ -347,7 +347,10 @@ internal static partial class BiomePropMeshBuilder
         Color iceShelf = Color.FromHtml("#9AB5C4");
         Color iceGlow = Color.FromHtml("#5D98AD");
 
-        HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(0.0f, -0.02f, 0.0f), 0.72f, 0.09f, 6, iceShelf, iceMid);
+        if (!omitBaseSlab)
+        {
+            HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(0.0f, -0.02f, 0.0f), 0.72f, 0.09f, 6, iceShelf, iceMid);
+        }
         float flip = ((seed ^ (variant.Index * 7919)) & 1) == 0 ? 1.0f : -1.0f;
 
         switch (variant.Index & 3)
@@ -500,9 +503,9 @@ internal static partial class BiomePropMeshBuilder
         AddTundraFrostPines(shaded, tileTop, seed + (variant.Index * 71), leaveCenterClear);
     }
 
-    private static void AddSnowVariantDrifts(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear, TerrainVariant variant)
+    private static void AddSnowVariantDrifts(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear, TerrainVariant variant, PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
     {
-        AddSnowDrifts(shaded, tileTop, seed + (variant.Index * 53), leaveCenterClear);
+        AddSnowDrifts(shaded, tileTop, seed + (variant.Index * 53), leaveCenterClear, bodyKind);
         if ((variant.Index & 3) == 2 && !leaveCenterClear)
         {
             // Wind-scoured snow: exposed dark slate boulder
@@ -510,9 +513,9 @@ internal static partial class BiomePropMeshBuilder
         }
     }
 
-    private static void AddCoralReefVariantClusters(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed, TerrainVariant variant)
+    private static void AddCoralReefVariantClusters(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed, TerrainVariant variant, bool omitLagoonRing = false)
     {
-        AddCoralReefClusters(shaded, emissive, tileTop, seed + (variant.Index * 89));
+        AddCoralReefClusters(shaded, emissive, tileTop, seed + (variant.Index * 89), omitLagoonRing);
         if ((variant.Index & 3) == 1)
         {
             HexMeshBuilder.AddTaperedFrustum(shaded, tileTop + new Vector3(0.18f, 0.0f, -0.16f), 0.14f, 0.10f, 0.015f, 7, Color.FromHtml("#BAA884"), Color.FromHtml("#8C8575"));

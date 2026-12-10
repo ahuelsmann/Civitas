@@ -20,7 +20,8 @@ internal static partial class HexMeshBuilder
         int polarApronRows,
         bool isFlat2D,
         Func<int, int, VisibilityState> getVisibility,
-        Func<int, int, float> getTerrainHeight)
+        Func<int, int, float> getTerrainHeight,
+        Func<float, float, float>? sampleWorldHeight = null)
     {
         ArgumentNullException.ThrowIfNull(surface);
         ArgumentNullException.ThrowIfNull(dimensions);
@@ -56,7 +57,7 @@ internal static partial class HexMeshBuilder
             (int rawCol, int rawRow) = coord.ToOffset();
             if (rawRow < 0 || rawRow >= dimensions.Height)
             {
-                return 1.48f;
+                return 1.95f;
             }
 
             int canonCol = dimensions.WrapsEastWest
@@ -67,31 +68,50 @@ internal static partial class HexMeshBuilder
                 : 0.25f;
 
             return vis == VisibilityState.Unexplored
-                ? MathF.Max(1.48f, baseH + 1.14f)
-                : baseH + 0.22f;
+                ? MathF.Max(1.95f, baseH + 0.45f)
+                : baseH + 0.24f;
         }
 
         Span<Color> cornerColors = stackalloc Color[6];
         Span<Vector3> cornerPositions = stackalloc Vector3[6];
+        Span<VisibilityState> neighborVis = stackalloc VisibilityState[6];
+        Span<HexCoord> neighborCoords = stackalloc HexCoord[6];
+        int effectiveMargin = dimensions.WrapsEastWest ? Math.Min(wrapMarginCols, dimensions.Width) : 0;
 
         for (int row = -polarApronRows; row < dimensions.Height + polarApronRows; row++)
         {
-            for (int col = -wrapMarginCols; col < dimensions.Width + wrapMarginCols; col++)
+            for (int col = -effectiveMargin; col < dimensions.Width + effectiveMargin; col++)
             {
                 HexCoord coord = HexCoord.FromOffset(col, row);
                 VisibilityState selfVis = SampleVisibility(coord);
 
                 bool touchesNonVisible = selfVis != VisibilityState.Visible;
+                for (int d = 0; d < 6; d++)
+                {
+                    HexCoord nCoord = coord.Neighbor((HexDirection)d);
+                    neighborCoords[d] = nCoord;
+                    VisibilityState nVis = SampleVisibility(nCoord);
+                    neighborVis[d] = nVis;
+                    if (nVis != VisibilityState.Visible)
+                    {
+                        touchesNonVisible = true;
+                    }
+                }
+
+                if (!touchesNonVisible)
+                {
+                    continue;
+                }
+
                 float selfH = SampleSurfaceHeight(coord, selfVis);
                 float centerUnexp = selfVis == VisibilityState.Unexplored ? 1.0f : 0.0f;
                 float centerExp = selfVis == VisibilityState.Explored ? 1.0f : 0.0f;
 
                 for (int k = 0; k < 6; k++)
                 {
-                    HexCoord nPrev = coord.Neighbor((HexDirection)((k + 5) % 6));
-                    HexCoord nNext = coord.Neighbor((HexDirection)k);
-                    VisibilityState prevVis = SampleVisibility(nPrev);
-                    VisibilityState nextVis = SampleVisibility(nNext);
+                    int prevIdx = (k + 5) % 6;
+                    VisibilityState prevVis = neighborVis[prevIdx];
+                    VisibilityState nextVis = neighborVis[k];
 
                     int unexpCount =
                         (selfVis == VisibilityState.Unexplored ? 1 : 0) +
@@ -102,26 +122,23 @@ internal static partial class HexMeshBuilder
                         (prevVis == VisibilityState.Explored ? 1 : 0) +
                         (nextVis == VisibilityState.Explored ? 1 : 0);
 
-                    if (unexpCount > 0 || expCount > 0)
-                    {
-                        touchesNonVisible = true;
-                    }
-
                     cornerColors[k] = new Color(unexpCount / 3.0f, expCount / 3.0f, 0.0f, 1.0f);
 
-                    float hPrev = SampleSurfaceHeight(nPrev, prevVis);
-                    float hNext = SampleSurfaceHeight(nNext, nextVis);
-                    float cornerY = unexpCount > 0
-                        ? MathF.Max(selfH, MathF.Max(hPrev, hNext))
-                        : (selfH + hPrev + hNext) / 3.0f;
+                    float hPrev = SampleSurfaceHeight(neighborCoords[prevIdx], prevVis);
+                    float hNext = SampleSurfaceHeight(neighborCoords[k], nextVis);
                     Vector3 cornerOffset = HexGridLayout.GetCornerOffset(k, radius);
                     Vector3 center = HexGridLayout.GetHexCenter(coord, radius);
-                    cornerPositions[k] = new Vector3(center.X + cornerOffset.X, cornerY, center.Z + cornerOffset.Z);
-                }
-
-                if (!touchesNonVisible)
-                {
-                    continue;
+                    float cornerX = center.X + cornerOffset.X;
+                    float cornerZ = center.Z + cornerOffset.Z;
+                    float avgCornerH = !isFlat2D && sampleWorldHeight is not null
+                        ? sampleWorldHeight(cornerX, cornerZ) + 0.24f
+                        : (selfH + hPrev + hNext) / 3.0f;
+                    float maxUnexpH = MathF.Max(selfH, MathF.Max(hPrev, hNext));
+                    float unexpFrac = unexpCount / 3.0f;
+                    float cornerY = unexpCount > 0
+                        ? Mathf.Lerp(avgCornerH, maxUnexpH, unexpFrac)
+                        : avgCornerH;
+                    cornerPositions[k] = new Vector3(cornerX, cornerY, cornerZ);
                 }
 
                 Vector3 centerPos = HexGridLayout.GetHexCenter(coord, radius, selfH);

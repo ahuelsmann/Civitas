@@ -21,11 +21,12 @@ internal sealed partial class WorldMapSceneBuilder
         using var border2DSurface = new SurfaceTool();
         border2DSurface.Begin(Mesh.PrimitiveType.Triangles);
 
+        int wrapMarginCols = GetEffectiveWrapMarginCols();
         for (int row = 0; row < PlanetDimensions.Height; row++)
         {
-            for (int col = -PlanetWrapMarginCols; col < PlanetDimensions.Width + PlanetWrapMarginCols; col++)
+            for (int col = -wrapMarginCols; col < PlanetDimensions.Width + wrapMarginCols; col++)
             {
-                int canonicalCol = PlanetDimensions.WrapOffsetColumn(col);
+                int canonicalCol = PlanetDimensions.WrapsEastWest ? PlanetDimensions.WrapOffsetColumn(col) : col;
                 TileBorderState borderState = PlanetBorderGrid.GetTile(canonicalCol, row);
                 if (!borderState.IsBorderTile)
                 {
@@ -35,7 +36,9 @@ internal sealed partial class WorldMapSceneBuilder
                 HexCoord visualCoord = HexCoord.FromOffset(col, row);
                 HexCoord canonicalCoord = HexCoord.FromOffset(canonicalCol, row);
                 Vector3 center = HexGridLayout.GetHexCenter(visualCoord, PlanetHexRadius);
-                float height = GetTerrainStyle(Session.GetTerrain(canonicalCol, row)).Height;
+                float height = _planetTerrainField is not null
+                    ? _planetTerrainField.SampleSurfaceHeight(center.X, center.Z)
+                    : GetTerrainStyle(Session.GetTerrain(canonicalCol, row)).Height;
                 HexEdgeMask connections = PlanetBorderGrid.GetConnectionMask(canonicalCoord);
 
                 if (borderState.IsCrossing)
@@ -73,94 +76,6 @@ internal sealed partial class WorldMapSceneBuilder
 
         _planetBorder3DMesh.Mesh = border3DSurface.Commit();
         _planetBorder2DMesh.Mesh = border2DSurface.Commit();
-    }
-
-    public bool TryPickPlanetHex(Camera3D camera, Vector2 mousePosition, out HexCoord pickedCoord)
-    {
-        ArgumentNullException.ThrowIfNull(camera);
-        pickedCoord = default;
-
-        Vector3 rayOrigin = camera.ProjectRayOrigin(mousePosition);
-        Vector3 rayDir = camera.ProjectRayNormal(mousePosition);
-        if (MathF.Abs(rayDir.Y) < 0.0001f)
-        {
-            return false;
-        }
-
-        float tZero = -rayOrigin.Y / rayDir.Y;
-        if (tZero < 0.0f)
-        {
-            return false;
-        }
-
-        Vector3 hitZero = rayOrigin + (rayDir * tZero);
-        HexCoord baseCandidate = HexGridLayout.WorldToHex(hitZero, PlanetHexRadius);
-
-        HexCoord bestCoord = baseCandidate;
-        float bestRayT = float.MaxValue;
-        bool matchedTile = false;
-
-        var candidateSet = new List<HexCoord>(14);
-        AddCandidateNeighborhood(candidateSet, baseCandidate);
-
-        float cloudPlaneY = _isSymbolic2DMode ? 0.85f : 1.48f;
-        float tCloud = (cloudPlaneY - rayOrigin.Y) / rayDir.Y;
-        if (tCloud >= 0.0f)
-        {
-            Vector3 hitCloud = rayOrigin + (rayDir * tCloud);
-            HexCoord cloudCandidate = HexGridLayout.WorldToHex(hitCloud, PlanetHexRadius);
-            AddCandidateNeighborhood(candidateSet, cloudCandidate);
-        }
-
-        foreach (HexCoord candidate in candidateSet)
-        {
-            if (!TryResolveCanonicalCoord(candidate, out HexCoord canonical, out int cCol, out int cRow, enforceVisualWrapBounds: true))
-            {
-                continue;
-            }
-
-            VisibilityState vis = GetVisualVisibility(Session.Fog, cCol, cRow);
-            float topY;
-            if (vis == VisibilityState.Unexplored)
-            {
-                topY = cloudPlaneY;
-            }
-            else
-            {
-                topY = _isSymbolic2DMode
-                    ? 0.04f
-                    : GetTerrainStyle(Session.GetTerrain(cCol, cRow)).Height;
-            }
-
-            Vector3 center = HexGridLayout.GetHexCenter(candidate, PlanetHexRadius);
-            var innerCenter = new Vector3(center.X, topY, center.Z);
-
-            for (int i = 0; i < 6; i++)
-            {
-                Vector3 outer0 = HexGridLayout.GetCornerOffset(i, PlanetHexRadius);
-                Vector3 outer1 = HexGridLayout.GetCornerOffset((i + 1) % 6, PlanetHexRadius);
-
-                var o0 = new Vector3(center.X + outer0.X, topY, center.Z + outer0.Z);
-                var o1 = new Vector3(center.X + outer1.X, topY, center.Z + outer1.Z);
-
-                UpdateNearestHit(rayOrigin, rayDir, innerCenter, o0, o1, canonical, ref bestRayT, ref bestCoord, ref matchedTile);
-                if (!_isSymbolic2DMode && vis != VisibilityState.Unexplored && topY > 0.02f)
-                {
-                    var b0 = new Vector3(center.X + outer0.X, 0.0f, center.Z + outer0.Z);
-                    var b1 = new Vector3(center.X + outer1.X, 0.0f, center.Z + outer1.Z);
-                    UpdateNearestHit(rayOrigin, rayDir, o1, o0, b0, canonical, ref bestRayT, ref bestCoord, ref matchedTile);
-                    UpdateNearestHit(rayOrigin, rayDir, o1, b0, b1, canonical, ref bestRayT, ref bestCoord, ref matchedTile);
-                }
-            }
-        }
-
-        if (!matchedTile)
-        {
-            return false;
-        }
-
-        pickedCoord = bestCoord;
-        return true;
     }
 
     public bool TryUpgradeSelectedOrActiveCamp(HexCoord? selectedCoord, out HexCoord upgradedCoord)
@@ -219,25 +134,11 @@ internal sealed partial class WorldMapSceneBuilder
             return HexGridLayout.GetHexCenter(coord, PlanetHexRadius, 0.24f);
         }
 
-        float height = GetTerrainStyle(Session.GetTerrain(col, row)).Height;
-        return HexGridLayout.GetHexCenter(coord, PlanetHexRadius, height);
-    }
-
-    private static void AddCandidateNeighborhood(List<HexCoord> target, HexCoord center)
-    {
-        if (!target.Contains(center))
-        {
-            target.Add(center);
-        }
-
-        foreach (HexDirection dir in HexDirectionExtensions.All)
-        {
-            HexCoord n = center.Neighbor(dir);
-            if (!target.Contains(n))
-            {
-                target.Add(n);
-            }
-        }
+        Vector3 center = HexGridLayout.GetHexCenter(coord, PlanetHexRadius);
+        float height = _planetTerrainField is not null
+            ? _planetTerrainField.SampleSurfaceHeight(center.X, center.Z)
+            : GetTerrainStyle(Session.GetTerrain(col, row)).Height;
+        return new Vector3(center.X, height, center.Z);
     }
 
     private bool TryResolveCanonicalCoord(
@@ -258,8 +159,9 @@ internal sealed partial class WorldMapSceneBuilder
 
         if (PlanetDimensions.WrapsEastWest)
         {
+            int wrapMarginCols = GetEffectiveWrapMarginCols();
             if (enforceVisualWrapBounds &&
-                (rawCol < -PlanetWrapMarginCols || rawCol >= PlanetDimensions.Width + PlanetWrapMarginCols))
+                (rawCol < -wrapMarginCols || rawCol >= PlanetDimensions.Width + wrapMarginCols))
             {
                 canonical = default;
                 col = 0;
@@ -472,9 +374,6 @@ internal sealed partial class WorldMapSceneBuilder
             (int c0, int r0) = cFrom.ToOffset();
             (int c1, int r1) = cTo.ToOffset();
 
-            float h0 = GetTerrainStyle(Session.GetTerrain(c0, r0)).Height + 0.016f;
-            float h1 = GetTerrainStyle(Session.GetTerrain(c1, r1)).Height + 0.016f;
-
             int unwrappedC1 = c1;
             if (PlanetDimensions.WrapsEastWest)
             {
@@ -488,19 +387,28 @@ internal sealed partial class WorldMapSceneBuilder
                 }
             }
 
+            int wrapMarginCols = GetEffectiveWrapMarginCols();
             foreach (int shift in wrapShifts)
             {
                 int vc0 = c0 + shift;
                 int vc1 = unwrappedC1 + shift;
-                if ((vc0 < -PlanetWrapMarginCols && vc1 < -PlanetWrapMarginCols) ||
-                    (vc0 >= PlanetDimensions.Width + PlanetWrapMarginCols && vc1 >= PlanetDimensions.Width + PlanetWrapMarginCols))
+                if ((vc0 < -wrapMarginCols && vc1 < -wrapMarginCols) ||
+                    (vc0 >= PlanetDimensions.Width + wrapMarginCols && vc1 >= PlanetDimensions.Width + wrapMarginCols))
                 {
                     continue;
                 }
 
-                Vector3 p0 = HexGridLayout.GetHexCenter(vc0, r0, PlanetHexRadius, h0);
-                Vector3 p1 = HexGridLayout.GetHexCenter(vc1, r1, PlanetHexRadius, h1);
-                HexMeshBuilder.AddRibbonSegment(surface, p0, p1, 0.095f, 0.016f, roadTop, roadSide);
+                Vector3 cFromPos = HexGridLayout.GetHexCenter(vc0, r0, PlanetHexRadius);
+                Vector3 cToPos = HexGridLayout.GetHexCenter(vc1, r1, PlanetHexRadius);
+                float h0 = _planetTerrainField is not null
+                    ? _planetTerrainField.SampleSurfaceHeight(cFromPos.X, cFromPos.Z) + 0.022f
+                    : GetTerrainStyle(Session.GetTerrain(c0, r0)).Height + 0.016f;
+                float h1 = _planetTerrainField is not null
+                    ? _planetTerrainField.SampleSurfaceHeight(cToPos.X, cToPos.Z) + 0.022f
+                    : GetTerrainStyle(Session.GetTerrain(c1, r1)).Height + 0.016f;
+                Vector3 p0 = new(cFromPos.X, h0, cFromPos.Z);
+                Vector3 p1 = new(cToPos.X, h1, cToPos.Z);
+                AddConformingRoadRibbon(surface, p0, p1, 0.095f, 0.016f, 0.022f, roadTop, roadSide);
             }
         }
     }
@@ -538,9 +446,47 @@ internal sealed partial class WorldMapSceneBuilder
             return centerElevation + 0.025f;
         }
 
+        if (_planetTerrainField is not null)
+        {
+            Vector3 edgePos = HexGridLayout.GetHexCenter(coord, PlanetHexRadius) + HexGridLayout.GetEdgeMidpointOffset(direction, PlanetHexRadius);
+            return _planetTerrainField.SampleSurfaceHeight(edgePos.X, edgePos.Z) + 0.025f;
+        }
+
         (int nCol, int nRow) = neighbor.ToOffset();
         float neighborElevation = GetTerrainStyle(Session.GetTerrain(nCol, nRow)).Height;
         return ((centerElevation + neighborElevation) * 0.5f) + 0.025f;
+    }
+
+    private int GetEffectiveWrapMarginCols() =>
+        PlanetDimensions.WrapsEastWest ? Math.Min(PlanetWrapMarginCols, PlanetDimensions.Width) : 0;
+
+    private void AddConformingRoadRibbon(
+        SurfaceTool surface,
+        Vector3 p0,
+        Vector3 p1,
+        float halfWidth,
+        float thickness,
+        float yOffset,
+        Color roadTop,
+        Color roadSide,
+        int steps = 6)
+    {
+        if (_planetTerrainField is null)
+        {
+            HexMeshBuilder.AddRibbonSegment(surface, p0, p1, halfWidth, thickness, roadTop, roadSide);
+            return;
+        }
+
+        Vector3 prev = new(p0.X, _planetTerrainField.SampleSurfaceHeight(p0.X, p0.Z) + yOffset, p0.Z);
+        for (int s = 1; s <= steps; s++)
+        {
+            float t = s / (float)steps;
+            float x = Mathf.Lerp(p0.X, p1.X, t);
+            float z = Mathf.Lerp(p0.Z, p1.Z, t);
+            Vector3 next = new(x, _planetTerrainField.SampleSurfaceHeight(x, z) + yOffset, z);
+            HexMeshBuilder.AddRibbonSegment(surface, prev, next, halfWidth, thickness, roadTop, roadSide);
+            prev = next;
+        }
     }
 
     private IEnumerable<HexCoord> EnumerateWrappedPlanetCoords(HexCoord canonicalCoord)
@@ -552,13 +498,14 @@ internal sealed partial class WorldMapSceneBuilder
             yield break;
         }
 
+        int wrapMarginCols = GetEffectiveWrapMarginCols();
         (int col, int row) = canonicalCoord.ToOffset();
-        if (col < PlanetWrapMarginCols)
+        if (col < wrapMarginCols)
         {
             yield return HexCoord.FromOffset(col + PlanetDimensions.Width, row);
         }
 
-        if (col >= PlanetDimensions.Width - PlanetWrapMarginCols)
+        if (col >= PlanetDimensions.Width - wrapMarginCols)
         {
             yield return HexCoord.FromOffset(col - PlanetDimensions.Width, row);
         }
@@ -632,33 +579,6 @@ internal sealed partial class WorldMapSceneBuilder
         {
             parent.RemoveChild(child);
             child.QueueFree();
-        }
-    }
-
-    private static void UpdateNearestHit(
-        Vector3 rayOrigin,
-        Vector3 rayDir,
-        Vector3 v0,
-        Vector3 v1,
-        Vector3 v2,
-        HexCoord candidate,
-        ref float bestRayT,
-        ref HexCoord bestCoord,
-        ref bool matchedTile)
-    {
-        Variant hit = Geometry3D.RayIntersectsTriangle(rayOrigin, rayDir, v0, v1, v2);
-        if (hit.VariantType != Variant.Type.Vector3)
-        {
-            return;
-        }
-
-        Vector3 hitPoint = hit.AsVector3();
-        float t = (hitPoint - rayOrigin).Dot(rayDir);
-        if (t >= 0.0f && t < bestRayT)
-        {
-            bestRayT = t;
-            bestCoord = candidate;
-            matchedTile = true;
         }
     }
 }

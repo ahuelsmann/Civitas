@@ -305,24 +305,8 @@ internal sealed partial class CityMapSceneRenderer
         switch (landmark)
         {
             case CityLandmarkKind.TownHall:
-                {
-                    Color marble = Color.FromHtml("#F8FAFC");
-                    Color stone = Color.FromHtml("#94A3B8");
-                    Color brass = Color.FromHtml("#D6A84E");
-                    Color warmGlow = Color.FromHtml("#FFE89E");
-                    HexMeshBuilder.AddHexCap(shaded3D, top3D, 0.72f, top3D.Y, top3D.Y + 0.06f, stone, AsphaltSide);
-                    HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.0f, 0.22f, 0.0f), new Vector3(0.58f, 0.32f, 0.48f), marble, stone);
-                    HexMeshBuilder.AddPrism(shaded3D, top3D + new Vector3(0.0f, 0.38f, 0.0f), 0.22f, 0.16f, 8, brass, brass);
-                    HexMeshBuilder.AddCone(shaded3D, top3D + new Vector3(0.0f, 0.54f, 0.0f), 0.18f, 0.28f, 8, brass);
-                    if (richDetails)
-                    {
-                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.0f, 0.22f, 0.0f), new Vector3(0.60f, 0.07f, 0.32f), warmGlow, warmGlow);
-                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.0f, 0.84f, 0.0f), new Vector3(0.06f, 0.08f, 0.06f), SelectionCyan, SelectionCyan);
-                    }
-
-                    HexMeshBuilder.AddFlatRing(emissive3D, top3D, 0.74f, 0.82f, top3D.Y + 0.03f, 24, SelectionCyan);
-                    break;
-                }
+                // Center parcel stays clean/road-only until lightweight Civ-style city buildings (#50).
+                break;
             case CityLandmarkKind.Granary:
                 {
                     Color siloWall = Color.FromHtml("#F1E7D2");

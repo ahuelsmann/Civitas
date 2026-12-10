@@ -72,9 +72,6 @@ internal sealed partial class WorldMapSceneBuilder
         _galaxyStarHalosMesh = CreateMeshNode("GalaxyStarHalos", new ArrayMesh(), SpaceNebulaShaderFactory.CreateStarGlowHaloMaterial());
         layer.AddChild(_galaxyStarHalosMesh);
 
-        _galaxyHyperlanesMesh = CreateMeshNode("GalaxyHyperlanes", new ArrayMesh(), SpaceNebulaShaderFactory.CreateHyperlaneMaterial());
-        layer.AddChild(_galaxyHyperlanesMesh);
-
         _galaxyMarkersMesh = CreateMeshNode("GalaxyMarkers", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
         layer.AddChild(_galaxyMarkersMesh);
 
@@ -115,7 +112,6 @@ internal sealed partial class WorldMapSceneBuilder
             _galaxy3DModels is null ||
             _galaxy2DBadges is null ||
             _galaxyStarHalosMesh is null ||
-            _galaxyHyperlanesMesh is null ||
             _galaxyMarkersMesh is null ||
             _galaxyNebulaMesh is null ||
             _galaxyExploredMistMesh is null ||
@@ -138,16 +134,11 @@ internal sealed partial class WorldMapSceneBuilder
         using var starHaloSurface = new SurfaceTool();
         starHaloSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        using var hyperlaneSurface = new SurfaceTool();
-        hyperlaneSurface.Begin(Mesh.PrimitiveType.Triangles);
-
         using var markerSurface = new SurfaceTool();
         markerSurface.Begin(Mesh.PrimitiveType.Triangles);
 
         using var selectionSurface = new SurfaceTool();
         selectionSurface.Begin(Mesh.PrimitiveType.Triangles);
-
-        var revealedGalacticNodes = new List<Vector3>();
 
         for (int row = 0; row < GalaxyDimensions.Height; row++)
         {
@@ -173,7 +164,6 @@ internal sealed partial class WorldMapSceneBuilder
                     bool isHome = coord == GalaxyMap.HomeSystemCoord;
                     bool isVisited = GalaxySession.VisitedStarSystems.ContainsKey(coord);
                     Vector3 sysPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.38f);
-                    revealedGalacticNodes.Add(new Vector3(sysPos.X, 0.08f, sysPos.Z));
                     int sysSeed = unchecked((int)ActiveSeed.Value) ^ (col * 131 + row * 977);
                     float twinklePhase = (Math.Abs(col * 37 + row * 73) % 100) / 100.0f;
 
@@ -272,7 +262,6 @@ internal sealed partial class WorldMapSceneBuilder
                 else if (obj == SpaceObjectKind.JumpGate)
                 {
                     Vector3 gatePos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.16f);
-                    revealedGalacticNodes.Add(new Vector3(gatePos.X, 0.08f, gatePos.Z));
 
                     if (_visualSkin.UseDetailedCelestialBodies)
                     {
@@ -307,79 +296,6 @@ internal sealed partial class WorldMapSceneBuilder
                     {
                         _galaxy2DBadges.AddChild(gateBadge);
                     }
-                }
-                else if (obj == SpaceObjectKind.Nebula)
-                {
-                    Vector3 nebPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.06f);
-                    HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.36f, 0.50f, 0.05f, 20, new Color(0.48f, 0.30f, 0.82f, 0.18f));
-                    HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(nebPos.X, 0.05f, nebPos.Z), 0.16f, 0.32f, 0.05f, 18, new Color(0.32f, 0.18f, 0.62f, 0.10f));
-                }
-            }
-        }
-
-        if (_visualSkin.UseGalacticHyperlanes && revealedGalacticNodes.Count > 1)
-        {
-            var connectedNodes = new bool[revealedGalacticNodes.Count];
-            int laneIndex = 0;
-            for (int i = 0; i < revealedGalacticNodes.Count; i++)
-            {
-                Vector3 a = revealedGalacticNodes[i];
-                for (int j = i + 1; j < revealedGalacticNodes.Count; j++)
-                {
-                    Vector3 b = revealedGalacticNodes[j];
-                    if (a.DistanceSquaredTo(b) <= 58.0f)
-                    {
-                        connectedNodes[i] = true;
-                        connectedNodes[j] = true;
-                        float phase = ((laneIndex * 37) % 100) / 100.0f;
-                        HexMeshBuilder.AddHyperlaneRibbonSegment(
-                            hyperlaneSurface,
-                            a,
-                            b,
-                            halfWidth: 0.11f,
-                            new Color(0.36f, 0.94f, 1.00f, phase),
-                            laneIndex);
-                        laneIndex++;
-                    }
-                }
-            }
-
-            for (int i = 0; i < revealedGalacticNodes.Count; i++)
-            {
-                if (connectedNodes[i])
-                {
-                    continue;
-                }
-
-                Vector3 a = revealedGalacticNodes[i];
-                int bestJ = -1;
-                float bestDistSq = float.MaxValue;
-                for (int j = 0; j < revealedGalacticNodes.Count; j++)
-                {
-                    if (i == j)
-                    {
-                        continue;
-                    }
-
-                    float dSq = a.DistanceSquaredTo(revealedGalacticNodes[j]);
-                    if (dSq < bestDistSq)
-                    {
-                        bestDistSq = dSq;
-                        bestJ = j;
-                    }
-                }
-
-                if (bestJ >= 0)
-                {
-                    float phase = ((laneIndex * 37) % 100) / 100.0f;
-                    HexMeshBuilder.AddHyperlaneRibbonSegment(
-                        hyperlaneSurface,
-                        a,
-                        revealedGalacticNodes[bestJ],
-                        halfWidth: 0.11f,
-                        new Color(0.36f, 0.94f, 1.00f, phase),
-                        laneIndex);
-                    laneIndex++;
                 }
             }
         }
@@ -418,7 +334,6 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         _galaxyStarHalosMesh.Mesh = starHaloSurface.Commit();
-        _galaxyHyperlanesMesh.Mesh = hyperlaneSurface.Commit();
         _galaxyMarkersMesh.Mesh = markerSurface.Commit();
         _galaxySelectionMesh.ClearSurfaces();
         selectionSurface.Commit(_galaxySelectionMesh);

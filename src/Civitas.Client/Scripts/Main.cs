@@ -449,9 +449,10 @@ public partial class Main : Node3D
             LightEnergy = skin.SunLightEnergy,
             ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
-            ShadowBias = 0.03f,
-            ShadowOpacity = 0.32f,
-            ShadowBlur = 2.5f,
+            DirectionalShadowMaxDistance = 180.0f,
+            ShadowBias = 0.025f,
+            ShadowOpacity = 0.45f,
+            ShadowBlur = 1.8f,
             RotationDegrees = skin.SunRotationDegrees,
         };
         AddChild(_sunLight);

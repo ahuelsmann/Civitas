@@ -21,7 +21,8 @@ internal static partial class BiomePropMeshBuilder
         int seed,
         bool leaveCenterClear,
         TerrainVariant variant = default,
-        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial,
+        bool isOrganicContinuous = false)
     {
         ArgumentNullException.ThrowIfNull(shadedSurface);
         ArgumentNullException.ThrowIfNull(emissiveSurface);
@@ -44,7 +45,10 @@ internal static partial class BiomePropMeshBuilder
                 AddOasisVariantPalms(shadedSurface, emissiveSurface, tileTop, seed, leaveCenterClear, variant);
                 break;
             case TerrainKind.Jungle:
-                AddJungleVariantCanopy(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                if (!isOrganicContinuous)
+                {
+                    AddJungleVariantCanopy(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                }
                 break;
             case TerrainKind.Marsh:
                 AddMarshVariantWetlands(shadedSurface, tileTop, seed, leaveCenterClear, variant);
@@ -53,18 +57,71 @@ internal static partial class BiomePropMeshBuilder
                 AddTundraVariantFrostPines(shadedSurface, tileTop, seed, leaveCenterClear, variant);
                 break;
             case TerrainKind.Snow:
-                AddSnowVariantDrifts(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                AddSnowVariantDrifts(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
                 break;
             case TerrainKind.Glacier:
-                AddGlacierVariantSpires(shadedSurface, emissiveSurface, tileTop, seed, variant);
+                AddGlacierVariantSpires(shadedSurface, emissiveSurface, tileTop, seed, variant, omitBaseSlab: isOrganicContinuous);
                 break;
             case TerrainKind.Volcano:
                 AddVolcanoVariantCrater(shadedSurface, emissiveSurface, tileTop, seed, variant);
                 break;
             case TerrainKind.CoralReef:
-                AddCoralReefVariantClusters(shadedSurface, emissiveSurface, tileTop, seed, variant);
+                AddCoralReefVariantClusters(shadedSurface, emissiveSurface, tileTop, seed, variant, omitLagoonRing: isOrganicContinuous);
                 break;
         }
+    }
+
+    public static void AddOrganicVolcanoDetails(
+        SurfaceTool shaded,
+        SurfaceTool emissive,
+        ContinuousTerrainField field,
+        Vector3 center,
+        int seed)
+    {
+        ArgumentNullException.ThrowIfNull(shaded);
+        ArgumentNullException.ThrowIfNull(emissive);
+        ArgumentNullException.ThrowIfNull(field);
+
+        Color lavaCore = Color.FromHtml("#E05A1C");
+        Color lavaBright = Color.FromHtml("#F0A42A");
+        Color steamTop = Color.FromHtml("#DCE3EB");
+        Color steamSoft = Color.FromHtml("#A6B2C2");
+
+        float centerY = field.SampleSurfaceHeight(center.X, center.Z);
+        float rimY = centerY;
+        for (int i = 0; i < 6; i++)
+        {
+            float a = MathF.Tau * i / 6.0f;
+            float rx = center.X + (0.34f * MathF.Cos(a));
+            float rz = center.Z + (0.34f * MathF.Sin(a));
+            rimY = MathF.Max(rimY, field.SampleSurfaceHeight(rx, rz));
+        }
+
+        float poolY = MathF.Max(centerY + 0.04f, rimY - 0.08f);
+        HexMeshBuilder.AddFlatDisc(emissive, center, 0.22f, poolY, 7, lavaCore);
+        HexMeshBuilder.AddFlatDisc(emissive, center, 0.13f, poolY + 0.015f, 7, lavaBright);
+
+        float drift = (seed & 1) == 0 ? 1.0f : -1.0f;
+        for (int s = 0; s < 2; s++)
+        {
+            float flowAngle = (s == 0 ? 0.55f : 3.45f) + (drift * 0.25f);
+            float cos = MathF.Cos(flowAngle);
+            float sin = MathF.Sin(flowAngle);
+            Vector3 pPrev = new(center.X + (cos * 0.26f), rimY + 0.025f, center.Z + (sin * 0.26f));
+            for (int step = 1; step <= 4; step++)
+            {
+                float dist = 0.26f + (step * 0.16f);
+                float px = center.X + (cos * dist);
+                float pz = center.Z + (sin * dist);
+                Vector3 pNext = new(px, field.SampleSurfaceHeight(px, pz) + 0.032f, pz);
+                HexMeshBuilder.AddRibbonSegment(emissive, pPrev, pNext, 0.032f, 0.016f, lavaCore, lavaBright);
+                pPrev = pNext;
+            }
+        }
+
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, new Vector3(center.X + (0.04f * drift), rimY + 0.16f, center.Z), new Vector3(0.09f, 0.06f, 0.09f), 1, steamTop, steamSoft);
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, new Vector3(center.X + (0.13f * drift), rimY + 0.30f, center.Z - 0.04f), new Vector3(0.11f, 0.07f, 0.10f), 1, steamTop, steamSoft);
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, new Vector3(center.X + (0.22f * drift), rimY + 0.44f, center.Z - 0.08f), new Vector3(0.075f, 0.05f, 0.075f), 1, steamTop, steamSoft);
     }
 
     private static void AddSandDuneRidge(
@@ -243,7 +300,7 @@ internal static partial class BiomePropMeshBuilder
         }
     }
 
-    private static void AddSnowDrifts(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear)
+    private static void AddSnowDrifts(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear, PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
     {
         Color snowTop = Color.FromHtml("#BDC1C5");
         Color snowShade = Color.FromHtml("#A2ABB6");
@@ -255,9 +312,12 @@ internal static partial class BiomePropMeshBuilder
             HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(-0.18f * flip, 0.01f, 0.12f), new Vector3(0.28f, 0.09f, 0.22f), 1, snowTop, snowShade);
         }
 
-        Vector3 treePos = tileTop + new Vector3(0.30f * flip, 0.0f, -0.20f);
-        HexMeshBuilder.AddCone(shaded, treePos + new Vector3(0.0f, 0.04f, 0.0f), 0.13f, 0.22f, 6, pine);
-        HexMeshBuilder.AddCone(shaded, treePos + new Vector3(0.0f, 0.14f, 0.0f), 0.10f, 0.18f, 6, snowTop);
+        if (bodyKind == PlanetBodyKind.Terrestrial)
+        {
+            Vector3 treePos = tileTop + new Vector3(0.30f * flip, 0.0f, -0.20f);
+            HexMeshBuilder.AddCone(shaded, treePos + new Vector3(0.0f, 0.04f, 0.0f), 0.13f, 0.22f, 6, pine);
+            HexMeshBuilder.AddCone(shaded, treePos + new Vector3(0.0f, 0.14f, 0.0f), 0.10f, 0.18f, 6, snowTop);
+        }
     }
 
     public static void AddMountainFoothills(SurfaceTool shaded, Vector3 tileTop, int seed, PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
@@ -353,22 +413,25 @@ internal static partial class BiomePropMeshBuilder
         HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(0.20f * drift, craterH + 0.45f, -0.08f), new Vector3(0.07f, 0.05f, 0.07f), 1, steamTop, steamSoft);
     }
 
-    private static void AddCoralReefClusters(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed)
+    private static void AddCoralReefClusters(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed, bool omitLagoonRing = false)
     {
         _ = emissive;
         uint h = unchecked((uint)seed);
         float flip = (h & 1) == 0 ? 1.0f : -1.0f;
 
-        Color lagoonRing = Color.FromHtml("#428A91");
+        Color lagoonRing = Color.FromHtml("#3CBAC8");
         Color shelfStone = Color.FromHtml("#8C8575");
         Color shelfShade = Color.FromHtml("#69655A");
-        Color reefSand = Color.FromHtml("#BAA884");
-        Color coralMuted = Color.FromHtml("#A6685C");
-        Color coralOchre = Color.FromHtml("#B38258");
-        Color kelpOlive = Color.FromHtml("#5D7348");
+        Color reefSand = Color.FromHtml("#C8B48A");
+        Color coralMuted = Color.FromHtml("#B66E60");
+        Color coralOchre = Color.FromHtml("#C48A5A");
+        Color kelpOlive = Color.FromHtml("#5D7E48");
 
-        // Soft turquoise water rings + submerged organic limestone reef shelves (zero neon cones)
-        HexMeshBuilder.AddFlatRing(shaded, tileTop, 0.30f, 0.48f, tileTop.Y + 0.008f, 16, lagoonRing);
+        // Submerged organic limestone reef shelves (continuous turquoise shallows are painted by the water shader).
+        if (!omitLagoonRing)
+        {
+            HexMeshBuilder.AddFlatRing(shaded, tileTop, 0.30f, 0.48f, tileTop.Y + 0.008f, 16, lagoonRing);
+        }
         HexMeshBuilder.AddTaperedFrustum(shaded, tileTop + new Vector3(-0.08f * flip, 0.0f, 0.04f), 0.36f, 0.28f, 0.022f, 7, shelfStone, shelfShade);
         HexMeshBuilder.AddTaperedFrustum(shaded, tileTop + new Vector3(0.18f * flip, 0.0f, -0.10f), 0.24f, 0.17f, 0.018f, 6, reefSand, shelfShade);
 

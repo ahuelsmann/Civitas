@@ -137,8 +137,8 @@ public partial class MultiScaleCameraRig : Node3D
             Name = "OrthoCamera",
             Projection = Camera3D.ProjectionType.Orthogonal,
             Current = true,
-            Near = 0.5f,
-            Far = 320.0f,
+            Near = 0.25f,
+            Far = 2000.0f,
             Size = _currentOrthoSize,
         };
         AddChild(_camera);
@@ -551,13 +551,21 @@ public partial class MultiScaleCameraRig : Node3D
         float yawRad = Mathf.DegToRad(_currentYawDegrees);
         float sinPitch = MathF.Sin(pitchRad);
         float cosPitch = MathF.Cos(pitchRad);
+        bool isSpaceScale = _activeScale is MapScale.StarSystem or MapScale.Galaxy;
+        float armDistance = isSpaceScale
+            ? MathF.Max(CameraDistance, _currentOrthoSize * 2.5f)
+            : CameraDistance;
 
-        var localOffset = new Vector3(0.0f, CameraDistance * sinPitch, CameraDistance * cosPitch);
+        var localOffset = new Vector3(0.0f, armDistance * sinPitch, armDistance * cosPitch);
         var localUp = new Vector3(0.0f, cosPitch, -sinPitch);
 
         Vector3 rotatedOffset = localOffset.Rotated(Vector3.Up, yawRad);
         Vector3 rotatedUp = localUp.Rotated(Vector3.Up, yawRad).Normalized();
 
+        _camera.Near = 0.25f;
+        _camera.Far = isSpaceScale
+            ? MathF.Max(1600.0f, armDistance * 4.0f)
+            : 320.0f;
         _camera.Size = _currentOrthoSize;
         _camera.Position = _smoothedTargetPosition + rotatedOffset;
         _camera.LookAt(_smoothedTargetPosition, rotatedUp);

@@ -23,8 +23,8 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 {
     public const float PlanetHexRadius = 1.0f;
     public const float SpaceHexRadius = 1.15f;
-    private const int PlanetWrapMarginCols = 12;
-    private const int PlanetPolarApronRows = 4;
+    private const int PlanetWrapMarginCols = 30;
+    private const int PlanetPolarApronRows = 8;
     private const int SpaceNebulaApronMargin = 5;
     private const float StarSystemScaleFactor = 2.2f;
     private const float GalaxyScaleFactor = 4.8f;
@@ -48,6 +48,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private bool _isFogEnabled = true;
     private bool _isSymbolic2DMode;
     private VisualSkin3DProfile _visualSkin = CivitasVisualSkinCatalog.OrganicAtlas;
+    private ContinuousTerrainField? _planetTerrainField;
 
     private MeshInstance3D? _planetTerrain3DMesh;
     private MeshInstance3D? _planetWater3DMesh;
@@ -89,7 +90,6 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private Node3D? _galaxy3DModels;
     private Node3D? _galaxy2DBadges;
     private MeshInstance3D? _galaxyStarHalosMesh;
-    private MeshInstance3D? _galaxyHyperlanesMesh;
     private MeshInstance3D? _galaxyMarkersMesh;
     private MeshInstance3D? _galaxyNebulaMesh;
     private MeshInstance3D? _galaxyExploredMistMesh;

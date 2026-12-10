@@ -243,7 +243,7 @@ internal sealed partial class WorldMapSceneBuilder
         (int col, int row) = coord.ToOffset();
         if (GetVisualVisibility(Session.Fog, col, row) == VisibilityState.Unexplored)
         {
-            return HexGridLayout.GetHexCenter(coord, PlanetHexRadius, 1.50f);
+            return HexGridLayout.GetHexCenter(coord, PlanetHexRadius, 1.98f);
         }
 
         return GetTileTopPosition(coord) + new Vector3(0.0f, revealedOffset, 0.0f);
@@ -505,10 +505,11 @@ internal sealed partial class WorldMapSceneBuilder
                 continue;
             }
 
-            float baseH = GetTerrainStyle(Session.GetTerrain(col, row)).Height + 0.015f;
             foreach (HexCoord visualCoord in EnumerateWrappedPlanetCoords(roadCoord))
             {
-                Vector3 center = HexGridLayout.GetHexCenter(visualCoord, PlanetHexRadius, baseH);
+                Vector3 center = GetTileTopPosition3D(visualCoord);
+                float baseH = center.Y + 0.022f;
+                center = center with { Y = baseH };
                 HexMeshBuilder.AddHexCap(surface, center, 0.14f, baseH, baseH + 0.016f, roadTop, roadSide);
 
                 foreach (HexDirection dir in HexDirectionExtensions.All)
@@ -524,16 +525,18 @@ internal sealed partial class WorldMapSceneBuilder
                         continue;
                     }
 
-                    Vector3 edgeMid = center + HexGridLayout.GetEdgeMidpointOffset(dir, PlanetHexRadius);
                     (int nCol, int nRow) = neighbor.ToOffset();
-                    float nHeight = GetTerrainStyle(Session.GetTerrain(nCol, nRow)).Height + 0.015f;
-                    float edgeY = (baseH + nHeight) * 0.5f;
-                    HexMeshBuilder.AddRibbonSegment(
+                    Vector3 edgeMid = center + HexGridLayout.GetEdgeMidpointOffset(dir, PlanetHexRadius);
+                    float edgeY = _planetTerrainField is not null
+                        ? _planetTerrainField.SampleSurfaceHeight(edgeMid.X, edgeMid.Z) + 0.022f
+                        : (baseH + GetTerrainStyle(Session.GetTerrain(nCol, nRow)).Height + 0.015f) * 0.5f;
+                    AddConformingRoadRibbon(
                         surface,
                         center,
                         new Vector3(edgeMid.X, edgeY, edgeMid.Z),
                         0.095f,
                         0.016f,
+                        0.022f,
                         roadTop,
                         roadSide);
                 }

@@ -53,13 +53,27 @@ internal sealed partial class WorldMapSceneBuilder
         Span<float> neighborHeights = stackalloc float[6];
         Span<TerrainKind> neighborTerrains = stackalloc TerrainKind[6];
 
+        int wrapMarginCols = GetEffectiveWrapMarginCols();
         PlanetBodyKind activeBodyKind = GetActivePlanetBodyKind();
+        _planetTerrainField = _visualSkin.UseOrganicPlanetTerrain
+            ? new ContinuousTerrainField(Session, PlanetMap, activeBodyKind, _visualSkin, PlanetHexRadius)
+            : null;
+
+        if (_planetTerrainField is not null)
+        {
+            ContinuousTerrainMeshBuilder.BuildPlanetSurfaces(
+                _planetTerrainField,
+                _visualSkin,
+                wrapMarginCols,
+                terrain3DSurface,
+                water3DSurface);
+        }
 
         for (int row = 0; row < PlanetDimensions.Height; row++)
         {
-            for (int col = -PlanetWrapMarginCols; col < PlanetDimensions.Width + PlanetWrapMarginCols; col++)
+            for (int col = -wrapMarginCols; col < PlanetDimensions.Width + wrapMarginCols; col++)
             {
-                int canonicalCol = PlanetDimensions.WrapOffsetColumn(col);
+                int canonicalCol = PlanetDimensions.WrapsEastWest ? PlanetDimensions.WrapOffsetColumn(col) : col;
                 HexCoord visualCoord = HexCoord.FromOffset(col, row);
                 HexCoord canonicalCoord = HexCoord.FromOffset(canonicalCol, row);
                 Vector3 center = HexGridLayout.GetHexCenter(visualCoord, PlanetHexRadius);
@@ -90,27 +104,7 @@ internal sealed partial class WorldMapSceneBuilder
 
                 int seed = (canonicalCol * 73856093) ^ (row * 19349663);
 
-                if (_visualSkin.UseOrganicPlanetTerrain)
-                {
-                    HexMeshBuilder.AddOrganicPlanetHexTile(
-                        terrain3DSurface,
-                        water3DSurface,
-                        coastGlowSurface,
-                        center,
-                        seamlessRadius,
-                        terrain,
-                        neighborTerrains,
-                        neighborHeights,
-                        height,
-                        topCol,
-                        bevelCol,
-                        skirtCol,
-                        _visualSkin,
-                        wrapPeriodX,
-                        seed,
-                        variant);
-                }
-                else
+                if (_planetTerrainField is null)
                 {
                     if (terrain.IsWaterTerrain())
                     {
@@ -176,7 +170,19 @@ internal sealed partial class WorldMapSceneBuilder
                     : activeBodyKind == PlanetBodyKind.Moon
                         ? new Color(0.16f, 0.20f, 0.26f, 0.34f)
                         : new Color(0.06f, 0.16f, 0.08f, 0.36f);
-                HexMeshBuilder.AddHexOutline(line3DSurface, center, PlanetHexRadius * 0.998f, height + 0.020f, gridColor3D);
+                if (_planetTerrainField is not null)
+                {
+                    ContinuousTerrainMeshBuilder.AddConformingHexOutline(
+                        line3DSurface,
+                        center,
+                        PlanetHexRadius * 0.998f,
+                        gridColor3D,
+                        _planetTerrainField.SampleSurfaceHeight);
+                }
+                else
+                {
+                    HexMeshBuilder.AddHexOutline(line3DSurface, center, PlanetHexRadius * 0.998f, height + 0.020f, gridColor3D);
+                }
 
                 Color gridColor2D = terrain.IsWaterTerrain()
                     ? new Color(0.03f, 0.08f, 0.15f, 0.56f)
@@ -188,8 +194,36 @@ internal sealed partial class WorldMapSceneBuilder
                 HexMeshBuilder.AddHexOutline(line2DSurface, center, PlanetHexRadius * 0.998f, 0.062f, gridColor2D);
 
                 TileBorderState borderState = PlanetBorderGrid.GetTile(canonicalCol, row);
-                Vector3 tileTop = new(center.X, height, center.Z);
-                if (terrain == TerrainKind.Forest)
+                float continuousHeight = _planetTerrainField is not null
+                    ? _planetTerrainField.SampleSurfaceHeight(center.X, center.Z)
+                    : height;
+                Vector3 tileTop = new(center.X, continuousHeight, center.Z);
+                if (_planetTerrainField is not null)
+                {
+                    if (terrain == TerrainKind.Volcano)
+                    {
+                        BiomePropMeshBuilder.AddOrganicVolcanoDetails(
+                            terrain3DSurface,
+                            biomeEmissiveSurface,
+                            _planetTerrainField,
+                            center,
+                            seed);
+                    }
+                    else if (terrain is not (TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Hills or TerrainKind.Mountain))
+                    {
+                        BiomePropMeshBuilder.AddBiomeProps(
+                            terrain3DSurface,
+                            biomeEmissiveSurface,
+                            terrain,
+                            tileTop,
+                            seed,
+                            leaveCenterClear: borderState.IsBorderTile,
+                            variant: variant,
+                            bodyKind: activeBodyKind,
+                            isOrganicContinuous: true);
+                    }
+                }
+                else if (terrain == TerrainKind.Forest)
                 {
                     HexEdgeMask borderMask = borderState.IsBorderTile
                         ? PlanetBorderGrid.GetConnectionMask(canonicalCoord)
@@ -234,7 +268,7 @@ internal sealed partial class WorldMapSceneBuilder
                             propModels,
                             canonicalCoord,
                             center,
-                            height,
+                            continuousHeight,
                             connections,
                             col);
 
@@ -246,7 +280,7 @@ internal sealed partial class WorldMapSceneBuilder
                             border3DSurface,
                             canonicalCoord,
                             center,
-                            height,
+                            continuousHeight,
                             borderState.Kind,
                             connections);
 
@@ -254,6 +288,18 @@ internal sealed partial class WorldMapSceneBuilder
                     }
                 }
             }
+        }
+
+        if (_planetTerrainField is not null)
+        {
+            BiomePropMeshBuilder.AddContinuousWoodlandMultiMeshes(
+                propModels,
+                Session,
+                PlanetMap,
+                _planetTerrainField,
+                PlanetBorderGrid,
+                activeBodyKind,
+                wrapMarginCols);
         }
 
         Material terrainMaterial = _visualSkin.UseOrganicPlanetTerrain

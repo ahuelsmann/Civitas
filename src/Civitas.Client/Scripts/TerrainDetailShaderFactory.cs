@@ -18,11 +18,11 @@ internal static class TerrainDetailShaderFactory
         render_mode cull_back, specular_schlick_ggx;
 
         uniform float wrap_period_x = 69.282032;
-        uniform float detail_strength = 0.14;
-        uniform float slope_rock_strength = 0.44;
-        uniform float micro_normal_strength = 0.032;
-        uniform float base_roughness = 0.87;
-        uniform vec3 rock_tint : source_color = vec3(0.28, 0.30, 0.32);
+        uniform float detail_strength = 0.09;
+        uniform float slope_rock_strength = 0.24;
+        uniform float micro_normal_strength = 0.015;
+        uniform float base_roughness = 0.85;
+        uniform vec3 rock_tint : source_color = vec3(0.46, 0.43, 0.40);
 
         varying vec3 v_world_pos;
         varying vec3 v_world_normal;
@@ -124,11 +124,11 @@ internal static class TerrainDetailShaderFactory
             float d_dz = (n_z1 - n_0) / eps;
             NORMAL = normalize(NORMAL - (v_view_x * d_dx + v_view_z * d_dz) * micro_normal_strength);
 
-            // Keep diffuse albedo strictly within <= ~0.78 sRGB (~0.57 linear) PBR headroom.
-            ALBEDO = clamp(albedo, vec3(0.015), vec3(0.57));
-            ROUGHNESS = clamp(base_roughness + (mid_n - 0.5) * 0.09 + (fine_n - 0.5) * 0.04, 0.82, 0.94);
+            // Preserve crisp sunlit greens, golden sand, and clean alpine snow within AgX headroom.
+            ALBEDO = clamp(albedo, vec3(0.015), vec3(0.86));
+            ROUGHNESS = clamp(base_roughness + (mid_n - 0.5) * 0.07 + (fine_n - 0.5) * 0.03, 0.80, 0.92);
             METALLIC = 0.0;
-            SPECULAR = 0.08;
+            SPECULAR = 0.09;
         }
         """;
 
@@ -136,25 +136,25 @@ internal static class TerrainDetailShaderFactory
     {
         Color rockTint = bodyKind switch
         {
-            PlanetBodyKind.DesertWorld => Color.FromHtml("#6B3B2B"),
-            PlanetBodyKind.Moon => Color.FromHtml("#555D69"),
-            _ => Color.FromHtml("#62666B"),
+            PlanetBodyKind.DesertWorld => Color.FromHtml("#733F2E"),
+            PlanetBodyKind.Moon => Color.FromHtml("#646C78"),
+            _ => Color.FromHtml("#7A7269"),
         };
 
         float slopeRockStrength = bodyKind switch
         {
-            PlanetBodyKind.Moon => 0.34f,
-            PlanetBodyKind.DesertWorld => 0.42f,
-            _ => 0.44f,
+            PlanetBodyKind.Moon => 0.24f,
+            PlanetBodyKind.DesertWorld => 0.30f,
+            _ => 0.24f,
         };
 
         var shader = new Shader { Code = PlanetTerrainShaderSource };
         var material = new ShaderMaterial { Shader = shader };
         material.SetShaderParameter("wrap_period_x", wrapPeriodX > 0.5f ? wrapPeriodX : DefaultPlanetWrapPeriodX);
-        material.SetShaderParameter("detail_strength", 0.14f);
+        material.SetShaderParameter("detail_strength", 0.09f);
         material.SetShaderParameter("slope_rock_strength", slopeRockStrength);
-        material.SetShaderParameter("micro_normal_strength", 0.032f);
-        material.SetShaderParameter("base_roughness", 0.87f);
+        material.SetShaderParameter("micro_normal_strength", 0.015f);
+        material.SetShaderParameter("base_roughness", 0.85f);
         material.SetShaderParameter("rock_tint", rockTint);
         return material;
     }

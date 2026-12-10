@@ -16,11 +16,12 @@ internal static class WaterShaderFactory
 
         uniform float wrap_period_x = 69.282032;
         uniform float wave_amplitude = 0.004;
-        uniform float ripple_strength = 0.068;
-        uniform vec3 shallow_tint : source_color = vec3(0.18, 0.49, 0.55);
-        uniform vec3 deep_tint : source_color = vec3(0.06, 0.16, 0.28);
-        uniform vec3 foam_tint : source_color = vec3(0.76, 0.80, 0.81);
-        uniform float shallow_glow_energy = 0.04;
+        uniform float ripple_strength = 0.052;
+        uniform vec3 shallow_tint : source_color = vec3(0.20, 0.82, 0.86);
+        uniform vec3 mid_azure_tint : source_color = vec3(0.086, 0.298, 0.471);
+        uniform vec3 deep_tint : source_color = vec3(0.059, 0.208, 0.345);
+        uniform vec3 foam_tint : source_color = vec3(0.95, 0.97, 0.98);
+        uniform float shallow_glow_energy = 0.06;
 
         varying vec3 v_world_pos;
         varying vec4 v_color;
@@ -109,29 +110,31 @@ internal static class WaterShaderFactory
             float shallow = clamp(v_color.a, 0.0, 1.0);
             float macro_depth = fbm2(to_cylindrical(v_world_pos, 0.42));
 
-            // Smooth painterly turquoise lagoon shallows into calm deep nautical slate-blue.
-            float soft_shallow = smoothstep(0.08, 0.94, shallow);
-            vec3 ocean_base = mix(deep_tint, base_lin, 0.65);
-            ocean_base = mix(ocean_base, ocean_base * (0.92 + 0.16 * macro_depth), 0.70);
-            vec3 water_col = mix(ocean_base, shallow_tint, soft_shallow * 0.66);
+            // Luminous Caribbean-turquoise coastal shallows fading smoothly into azure and deep ocean blue.
+            float mid_band = smoothstep(0.03, 0.52, shallow);
+            float lagoon_band = smoothstep(0.24, 0.90, shallow);
+            vec3 ocean_base = mix(deep_tint, mid_azure_tint, mid_band);
+            ocean_base = mix(ocean_base, base_lin, 0.24);
+            ocean_base *= (0.94 + 0.12 * macro_depth);
+            vec3 water_col = mix(ocean_base, shallow_tint, lagoon_band * 0.90);
 
             // Subtle organic water mottling without harsh white specular glare.
             float ripple_tone = smoothstep(0.32, 0.72, r0);
-            water_col *= mix(0.95, 1.05, ripple_tone);
+            water_col *= mix(0.96, 1.04, ripple_tone);
 
-            // Delicate soft shoreline surf & foam fringe.
-            float foam_noise = noise3d(to_cylindrical(v_world_pos, 3.6) - vec3(t * 0.16, 0.0, t * 0.12));
-            float coast_band = smoothstep(0.64, 0.98, shallow);
-            float surf_wave = 0.5 + 0.5 * sin(shallow * 18.0 - t * 1.45 + (foam_noise - 0.5) * 4.2);
-            float surf_crest = smoothstep(0.58, 0.92, surf_wave) * coast_band * 0.44;
-            float shore_lip = smoothstep(0.90, 1.0, shallow) * mix(0.42, 0.82, foam_noise);
-            float foam = clamp(max(surf_crest, shore_lip), 0.0, 0.70);
+            // Delicate painted white shoreline surf ribbons following the continuous organic contour.
+            float foam_noise = noise3d(to_cylindrical(v_world_pos, 2.8) - vec3(t * 0.12, 0.0, t * 0.09));
+            float surf_pos = shallow + (foam_noise - 0.5) * 0.065;
+            float outer_ribbon = (1.0 - smoothstep(0.008, 0.042, abs(surf_pos - 0.79))) * smoothstep(0.32, 0.68, foam_noise) * 0.72;
+            float inner_ribbon = (1.0 - smoothstep(0.006, 0.036, abs(surf_pos - 0.91))) * smoothstep(0.24, 0.62, foam_noise) * 0.84;
+            float shore_lip = smoothstep(0.945, 0.985, surf_pos) * 0.88;
+            float foam = clamp(max(max(outer_ribbon, inner_ribbon), shore_lip), 0.0, 0.88);
 
-            ALBEDO = clamp(mix(water_col, foam_tint, foam), vec3(0.015), vec3(0.57));
-            ROUGHNESS = mix(0.57, 0.82, foam);
+            ALBEDO = clamp(mix(water_col, foam_tint, foam), vec3(0.015), vec3(0.88));
+            ROUGHNESS = mix(0.52, 0.78, foam);
             METALLIC = 0.01;
-            SPECULAR = mix(0.13, 0.07, foam);
-            EMISSION = shallow_tint * soft_shallow * shallow_glow_energy * 0.25;
+            SPECULAR = mix(0.12, 0.06, foam);
+            EMISSION = shallow_tint * lagoon_band * shallow_glow_energy * 0.35;
         }
         """;
 
@@ -203,8 +206,9 @@ internal static class WaterShaderFactory
         var mat = new ShaderMaterial { Shader = shader };
         mat.SetShaderParameter("wrap_period_x", wrapPeriodX > 0.5f ? wrapPeriodX : TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX);
         mat.SetShaderParameter("wave_amplitude", skin.UseOrganicPlanetTerrain ? 0.004f : 0.002f);
-        mat.SetShaderParameter("ripple_strength", skin.UseOrganicPlanetTerrain ? 0.068f : 0.045f);
+        mat.SetShaderParameter("ripple_strength", skin.UseOrganicPlanetTerrain ? 0.052f : 0.045f);
         mat.SetShaderParameter("shallow_tint", skin.CoastGlowInnerColor with { A = 1.0f });
+        mat.SetShaderParameter("mid_azure_tint", Color.FromHtml("#164C78"));
         mat.SetShaderParameter("deep_tint", deepOcean with { A = 1.0f });
         mat.SetShaderParameter("foam_tint", skin.CoastFoamColor with { A = 1.0f });
         mat.SetShaderParameter("shallow_glow_energy", skin.CoastGlowEmissionEnergy);

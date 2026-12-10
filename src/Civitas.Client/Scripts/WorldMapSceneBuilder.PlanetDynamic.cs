@@ -28,23 +28,27 @@ internal sealed partial class WorldMapSceneBuilder
         using var mist2DSurface = new SurfaceTool();
         mist2DSurface.Begin(Mesh.PrimitiveType.Triangles);
 
+        int wrapMarginCols = GetEffectiveWrapMarginCols();
         if (_isFogEnabled)
         {
             HexMeshBuilder.AddPlanetFbmMistSurface(
                 mist3DSurface,
                 PlanetDimensions,
                 PlanetHexRadius,
-                PlanetWrapMarginCols,
+                wrapMarginCols,
                 PlanetPolarApronRows,
                 isFlat2D: false,
                 (col, row) => GetVisualVisibility(Session.Fog, col, row),
-                (col, row) => GetTerrainStyle(Session.GetTerrain(col, row)).Height);
+                (col, row) => _planetTerrainField is not null
+                    ? _planetTerrainField.SampleTilePeakHeight(col, row)
+                    : GetTerrainStyle(Session.GetTerrain(col, row)).Height,
+                _planetTerrainField is not null ? _planetTerrainField.SampleSurfaceHeight : null);
 
             HexMeshBuilder.AddPlanetFbmMistSurface(
                 mist2DSurface,
                 PlanetDimensions,
                 PlanetHexRadius,
-                PlanetWrapMarginCols,
+                wrapMarginCols,
                 PlanetPolarApronRows,
                 isFlat2D: true,
                 (col, row) => GetVisualVisibility(Session.Fog, col, row),
@@ -132,7 +136,15 @@ internal sealed partial class WorldMapSceneBuilder
 
             foreach (HexCoord visualPos in EnumerateWrappedPlanetCoords(unit.Position))
             {
-                Vector3 unit3DPos = GetTileTopPosition3D(visualPos) + stackOffset;
+                Vector3 basePos = GetTileTopPosition3D(visualPos);
+                Vector3 unit3DPos = basePos + stackOffset;
+                if (_planetTerrainField is not null && stackOffset.LengthSquared() > 1e-6f)
+                {
+                    unit3DPos = new Vector3(
+                        unit3DPos.X,
+                        _planetTerrainField.SampleSurfaceHeight(unit3DPos.X, unit3DPos.Z),
+                        unit3DPos.Z);
+                }
                 if (isPlayerUnit && unit.Kind == UnitKind.Settler)
                 {
                     if (!TryAddDynamicModel(CivitasModelKind.SettlerWagon, $"SettlerWagon_{unit.Id}_{visualPos.Q}_{visualPos.R}", unit3DPos, yawRadians: -0.22f))
@@ -198,13 +210,27 @@ internal sealed partial class WorldMapSceneBuilder
                 foreach (HexCoord visualTarget in EnumerateWrappedPlanetCoords(moveTarget))
                 {
                     Vector3 targetPos = GetActiveTileTopPosition(visualTarget);
-                    HexMeshBuilder.AddHexHighlightRing(
-                        entityEmissive,
-                        targetPos,
-                        PlanetHexRadius * 0.90f,
-                        PlanetHexRadius * 0.83f,
-                        targetPos.Y + 0.022f,
-                        validMoveColor);
+                    if (!_isSymbolic2DMode && _planetTerrainField is not null)
+                    {
+                        ContinuousTerrainMeshBuilder.AddConformingHexHighlightRing(
+                            entityEmissive,
+                            targetPos,
+                            PlanetHexRadius * 0.90f,
+                            PlanetHexRadius * 0.83f,
+                            validMoveColor,
+                            _planetTerrainField.SampleSurfaceHeight,
+                            yOffset: 0.024f);
+                    }
+                    else
+                    {
+                        HexMeshBuilder.AddHexHighlightRing(
+                            entityEmissive,
+                            targetPos,
+                            PlanetHexRadius * 0.90f,
+                            PlanetHexRadius * 0.83f,
+                            targetPos.Y + 0.022f,
+                            validMoveColor);
+                    }
                 }
             }
         }
@@ -274,9 +300,9 @@ internal sealed partial class WorldMapSceneBuilder
 
         for (int row = 0; row < PlanetDimensions.Height; row++)
         {
-            for (int col = -PlanetWrapMarginCols; col < PlanetDimensions.Width + PlanetWrapMarginCols; col++)
+            for (int col = -wrapMarginCols; col < PlanetDimensions.Width + wrapMarginCols; col++)
             {
-                int canonicalCol = PlanetDimensions.WrapOffsetColumn(col);
+                int canonicalCol = PlanetDimensions.WrapsEastWest ? PlanetDimensions.WrapOffsetColumn(col) : col;
                 if (GetVisualVisibility(Session.Fog, canonicalCol, row) == VisibilityState.Unexplored)
                 {
                     continue;
@@ -375,13 +401,28 @@ internal sealed partial class WorldMapSceneBuilder
                 Vector3 selPos = GetActiveTileTopPosition(visualSel);
                 var brightUnitRing = new Color(0.32f, 0.84f, 0.82f, 0.95f);
                 var innerUnitRing = new Color(0.56f, 0.88f, 0.88f, 0.90f);
-                HexMeshBuilder.AddHexHighlightRing(
-                    selectionSurface,
-                    selPos,
-                    PlanetHexRadius * 0.98f,
-                    PlanetHexRadius * 0.87f,
-                    selPos.Y + 0.036f,
-                    brightUnitRing);
+                if (!_isSymbolic2DMode && _planetTerrainField is not null)
+                {
+                    ContinuousTerrainMeshBuilder.AddConformingHexHighlightRing(
+                        selectionSurface,
+                        selPos,
+                        PlanetHexRadius * 0.98f,
+                        PlanetHexRadius * 0.87f,
+                        brightUnitRing,
+                        _planetTerrainField.SampleSurfaceHeight,
+                        yOffset: 0.036f);
+                }
+                else
+                {
+                    HexMeshBuilder.AddHexHighlightRing(
+                        selectionSurface,
+                        selPos,
+                        PlanetHexRadius * 0.98f,
+                        PlanetHexRadius * 0.87f,
+                        selPos.Y + 0.036f,
+                        brightUnitRing);
+                }
+
                 HexMeshBuilder.AddFlatRing(
                     selectionSurface,
                     selPos,
@@ -400,13 +441,28 @@ internal sealed partial class WorldMapSceneBuilder
                 foreach (HexCoord visualSel in EnumerateWrappedPlanetCoords(selectedCoord.Value))
                 {
                     Vector3 selPos = GetActiveTileTopPosition(visualSel);
-                    HexMeshBuilder.AddHexHighlightRing(
-                        selectionSurface,
-                        selPos,
-                        PlanetHexRadius * 0.96f,
-                        PlanetHexRadius * 0.89f,
-                        selPos.Y + 0.030f,
-                        new Color(0.56f, 0.84f, 0.88f, 0.68f));
+                    var selColor = new Color(0.56f, 0.84f, 0.88f, 0.68f);
+                    if (!_isSymbolic2DMode && _planetTerrainField is not null)
+                    {
+                        ContinuousTerrainMeshBuilder.AddConformingHexHighlightRing(
+                            selectionSurface,
+                            selPos,
+                            PlanetHexRadius * 0.96f,
+                            PlanetHexRadius * 0.89f,
+                            selColor,
+                            _planetTerrainField.SampleSurfaceHeight,
+                            yOffset: 0.030f);
+                    }
+                    else
+                    {
+                        HexMeshBuilder.AddHexHighlightRing(
+                            selectionSurface,
+                            selPos,
+                            PlanetHexRadius * 0.96f,
+                            PlanetHexRadius * 0.89f,
+                            selPos.Y + 0.030f,
+                            selColor);
+                    }
                 }
             }
         }
