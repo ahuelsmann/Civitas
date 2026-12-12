@@ -56,3 +56,5 @@ Thumbs.db
 *.tmp
 *~
 ~$*
+/src/Civitas.Client/assets/models
+/src/Civitas.Client/Scripts
