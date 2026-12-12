@@ -457,8 +457,12 @@ internal sealed partial class WorldMapSceneBuilder
         return ((centerElevation + neighborElevation) * 0.5f) + 0.025f;
     }
 
+    // One shared wrap margin for terrain, fog, overlays and picking so zoomed-out seam copies never reveal
+    // unexplored terrain; scales with map width (160 cols -> 108-col margin, ~187 units) so a rotated 16:9 max zoom-out stays covered.
     private int GetEffectiveWrapMarginCols() =>
-        PlanetDimensions.WrapsEastWest ? Math.Min(PlanetWrapMarginCols, PlanetDimensions.Width) : 0;
+        PlanetDimensions.WrapsEastWest
+            ? Math.Min(PlanetDimensions.Width, Math.Max(PlanetWrapMarginCols, ((PlanetDimensions.Width * 5) / 8) + 8))
+            : 0;
 
     private void AddConformingRoadRibbon(
         SurfaceTool surface,

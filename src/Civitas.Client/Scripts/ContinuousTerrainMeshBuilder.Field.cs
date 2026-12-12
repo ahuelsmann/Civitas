@@ -14,7 +14,7 @@ namespace Civitas.Client;
 internal sealed partial class ContinuousTerrainField
 {
     public const float WaterLevel = 0.065f;
-    public const int SubDivisionsPerHex = 4;
+    public const int SubDivisionsPerHex = 3;
     public const int PolarDetailRows = 4;
 
     private static readonly float Sqrt3 = MathF.Sqrt(3.0f);
@@ -31,13 +31,21 @@ internal sealed partial class ContinuousTerrainField
     internal readonly struct GridVertex
     {
         public required Vector3 Position { get; init; }
+        public required Vector3 Normal { get; init; }
         public required Color LandColor { get; init; }
         public required float Shallow { get; init; }
     }
 
     private readonly HexMapDimensions _dimensions;
+    private readonly PlanetKind _planetKind;
     private readonly PlanetBodyKind _bodyKind;
+    private readonly WorldGenerationVersion _generationVersion;
     private readonly VisualSkin3DProfile _skin;
+    private readonly ulong _planetSeed;
+    private readonly float _marsRiftCenterAngle;
+    private readonly float _marsRiftLatNorm;
+    private readonly float _marsOlympusAngle;
+    private readonly float _marsOlympusLatNorm;
     private readonly float _hexRadius;
     private readonly float _colSpacing;
     private readonly float _rowSpacing;
@@ -65,8 +73,21 @@ internal sealed partial class ContinuousTerrainField
         ArgumentNullException.ThrowIfNull(skin);
 
         _dimensions = session.Dimensions;
+        _planetKind = planetMap.Kind;
         _bodyKind = bodyKind;
+        _generationVersion = session.GenerationVersion;
         _skin = skin;
+        _planetSeed = planetMap.Seed.Value;
+        if (bodyKind == PlanetBodyKind.DesertWorld && planetMap.Kind == PlanetKind.Mars && _generationVersion >= WorldGenerationVersion.CurrentV4)
+        {
+            MarsLandmarkLayoutQ30 marsLayout = PlanetMapGenerator.ComputeMarsLandmarkLayout(planetMap.Seed);
+            const double twoPiQ30 = MarsLandmarkLayoutQ30.AngularPeriodQ30;
+            const double oneQ30 = MarsLandmarkLayoutQ30.UnitScaleQ30;
+            _marsRiftCenterAngle = (float)((marsLayout.RiftCenterAngleQ30 / twoPiQ30) * Math.Tau);
+            _marsRiftLatNorm = (float)(marsLayout.RiftLatNormQ30 / oneQ30);
+            _marsOlympusAngle = (float)((marsLayout.OlympusAngleQ30 / twoPiQ30) * Math.Tau);
+            _marsOlympusLatNorm = (float)(marsLayout.OlympusLatNormQ30 / oneQ30);
+        }
         _hexRadius = hexRadius;
         _colSpacing = Sqrt3 * hexRadius;
         _rowSpacing = 1.5f * hexRadius;
@@ -191,7 +212,7 @@ internal sealed partial class ContinuousTerrainField
 
     private void BuildGridCache()
     {
-        for (int iz = 0; iz < _nz; iz++)
+        Parallel.For(0, _nz, iz =>
         {
             float baseZ = _minZ + (iz * _stepZ);
             for (int ix = 0; ix < _nx; ix++)
@@ -205,10 +226,53 @@ internal sealed partial class ContinuousTerrainField
                 _grid[(iz * _nx) + ix] = new GridVertex
                 {
                     Position = new Vector3(vx, sample.TerrainBedY, vz),
+                    Normal = Vector3.Up,
                     LandColor = sample.LandColor,
                     Shallow = sample.Shallow,
                 };
             }
+        });
+
+        // Compute smooth continuous terrain normals into a separate array (zero data race) using actual jittered vertex positions.
+        var computedNormals = new Vector3[_nx * _nz];
+        Parallel.For(0, _nz, iz =>
+        {
+            int izM = Math.Max(0, iz - 1);
+            int izP = Math.Min(_nz - 1, iz + 1);
+
+            for (int ix = 0; ix < _nx; ix++)
+            {
+                int ixM = _dimensions.WrapsEastWest ? Mod(ix - 1, _nx) : Math.Max(0, ix - 1);
+                int ixP = _dimensions.WrapsEastWest ? Mod(ix + 1, _nx) : Math.Min(_nx - 1, ix + 1);
+
+                Vector3 pL = _grid[(iz * _nx) + ixM].Position;
+                Vector3 pR = _grid[(iz * _nx) + ixP].Position;
+                Vector3 pD = _grid[(izM * _nx) + ix].Position;
+                Vector3 pU = _grid[(izP * _nx) + ix].Position;
+
+                float dx = pR.X - pL.X;
+                if (_dimensions.WrapsEastWest)
+                {
+                    if (ix == 0) dx += _wrapPeriodX;
+                    if (ix == _nx - 1) dx += _wrapPeriodX;
+                }
+
+                dx = MathF.Max(1e-4f, dx);
+                float dz = MathF.Max(1e-4f, pU.Z - pD.Z);
+                computedNormals[(iz * _nx) + ix] = new Vector3(-(pR.Y - pL.Y) / dx, 1.0f, -(pU.Y - pD.Y) / dz).Normalized();
+            }
+        });
+
+        for (int i = 0; i < _grid.Length; i++)
+        {
+            GridVertex cur = _grid[i];
+            _grid[i] = new GridVertex
+            {
+                Position = cur.Position,
+                Normal = computedNormals[i],
+                LandColor = cur.LandColor,
+                Shallow = cur.Shallow,
+            };
         }
     }
 
@@ -232,115 +296,6 @@ internal sealed partial class ContinuousTerrainField
         float ux = ((hash & 0xFFFF) / 65535.0f) - 0.5f;
         float uz = (((hash >> 16) & 0xFFFF) / 65535.0f) - 0.5f;
         return (ux * _stepX * 0.28f, uz * _stepZ * 0.28f);
-    }
-
-    private bool TrySampleCachedTriangleHeight(float worldX, float worldZ, out float height)
-    {
-        if (worldZ < _minZ || worldZ >= MaxZ)
-        {
-            height = 0.0f;
-            return false;
-        }
-
-        float wx = WrapWorldX(worldX);
-        if (!_dimensions.WrapsEastWest && (wx < _minX || wx >= MaxX))
-        {
-            height = 0.0f;
-            return false;
-        }
-
-        int baseIx = (int)MathF.Floor((wx - _minX) / _stepX);
-        int baseIz = (int)MathF.Floor((worldZ - _minZ) / _stepZ);
-
-        for (int dz = -1; dz <= 1; dz++)
-        {
-            int iz = baseIz + dz;
-            if (iz < 0 || iz >= _nz - 1)
-            {
-                continue;
-            }
-
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                int ix = baseIx + dx;
-                if (!_dimensions.WrapsEastWest && (ix < 0 || ix >= _nx - 1))
-                {
-                    continue;
-                }
-
-                float shiftX = 0.0f;
-                int wrappedIx = ix;
-                if (_dimensions.WrapsEastWest)
-                {
-                    if (ix < 0)
-                    {
-                        wrappedIx = ix + _nx;
-                        shiftX = -_wrapPeriodX;
-                    }
-                    else if (ix >= _nx)
-                    {
-                        wrappedIx = ix - _nx;
-                        shiftX = _wrapPeriodX;
-                    }
-                }
-
-                Vector3 p00 = GetGridVertex(wrappedIx, iz).Position + new Vector3(shiftX, 0.0f, 0.0f);
-                Vector3 p10 = GetGridVertex(wrappedIx + 1, iz).Position + new Vector3(shiftX + (wrappedIx + 1 >= _nx && _dimensions.WrapsEastWest ? _wrapPeriodX : 0.0f), 0.0f, 0.0f);
-                Vector3 p01 = GetGridVertex(wrappedIx, iz + 1).Position + new Vector3(shiftX, 0.0f, 0.0f);
-                Vector3 p11 = GetGridVertex(wrappedIx + 1, iz + 1).Position + new Vector3(shiftX + (wrappedIx + 1 >= _nx && _dimensions.WrapsEastWest ? _wrapPeriodX : 0.0f), 0.0f, 0.0f);
-
-                bool flipDiag = ((ix + iz) & 1) == 1;
-                if (flipDiag)
-                {
-                    if (TryInterpolateTriangleXZ(wx, worldZ, p00, p10, p11, out height) ||
-                        TryInterpolateTriangleXZ(wx, worldZ, p00, p11, p01, out height))
-                    {
-                        return true;
-                    }
-                }
-                else
-                {
-                    if (TryInterpolateTriangleXZ(wx, worldZ, p00, p10, p01, out height) ||
-                        TryInterpolateTriangleXZ(wx, worldZ, p10, p11, p01, out height))
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        height = 0.0f;
-        return false;
-    }
-
-    private static bool TryInterpolateTriangleXZ(float px, float pz, Vector3 a, Vector3 b, Vector3 c, out float y)
-    {
-        float v0x = b.X - a.X;
-        float v0z = b.Z - a.Z;
-        float v1x = c.X - a.X;
-        float v1z = c.Z - a.Z;
-        float v2x = px - a.X;
-        float v2z = pz - a.Z;
-
-        float denom = (v0x * v1z) - (v1x * v0z);
-        if (MathF.Abs(denom) < 1e-7f)
-        {
-            y = 0.0f;
-            return false;
-        }
-
-        float invDenom = 1.0f / denom;
-        float u = ((v2x * v1z) - (v1x * v2z)) * invDenom;
-        float v = ((v0x * v2z) - (v2x * v0z)) * invDenom;
-        float w = 1.0f - u - v;
-        if (u >= -1e-4f && v >= -1e-4f && w >= -1e-4f)
-        {
-            y = (w * a.Y) + (u * b.Y) + (v * c.Y);
-            return true;
-        }
-
-        y = 0.0f;
-        return false;
     }
 
     private readonly record struct FieldSample(float TerrainBedY, Color LandColor, float Shallow);
@@ -469,16 +424,45 @@ internal sealed partial class ContinuousTerrainField
         float dunesN = dunesW * invSumW;
         float marshN = marshW * invSumW;
 
+        float rollingNoise = PeriodicFbm(wx, worldZ, scale: 0.56f, octaves: 2, seedOff: 11.4f);
+        float ridgeNoise = PeriodicRidgedFbm(wx, worldZ, scale: 0.58f, seedOff: 21.7f);
+
+        if (_bodyKind == PlanetBodyKind.Moon && _generationVersion >= WorldGenerationVersion.CurrentV4)
+        {
+            (float moonY, Color moonCol) = EvaluateLunarField(
+                wx,
+                worldZ,
+                baseLandY,
+                baseLandCol,
+                rollingNoise,
+                hillsN,
+                dunesN);
+            return new FieldSample(moonY, moonCol, 0.0f);
+        }
+
+        if (_bodyKind == PlanetBodyKind.DesertWorld && _planetKind == PlanetKind.Mars && _generationVersion >= WorldGenerationVersion.CurrentV4)
+        {
+            (float marsY, Color marsCol) = EvaluateMarsField(
+                wx,
+                worldZ,
+                baseLandY,
+                baseLandCol,
+                rollingNoise,
+                ridgeNoise,
+                hillsN,
+                mountainN,
+                volcanoN,
+                snowN,
+                dunesN,
+                nearestVolcDistSq);
+            return new FieldSample(marsY, marsCol, 0.0f);
+        }
+
         // Elevation sculpting: rolling hills, grand merged mountain massifs, and seamless volcano calderas.
         float shoreRamp = _hasLiquidOcean ? SmoothStep(0.36f, 0.64f, landWeight) : 1.0f;
         float interiorMask = _hasLiquidOcean ? SmoothStep(0.48f, 0.72f, landWeight) : 1.0f;
 
-        float rollingNoise = PeriodicFbm(wx, worldZ, scale: 0.56f, octaves: 2, seedOff: 11.4f);
-        float meadowRelief = _bodyKind == PlanetBodyKind.Moon
-            ? (rollingNoise - 0.45f) * 0.16f
-            : (rollingNoise - 0.44f) * 0.14f;
-
-        float ridgeNoise = PeriodicRidgedFbm(wx, worldZ, scale: 0.58f, seedOff: 21.7f);
+        float meadowRelief = (rollingNoise - 0.44f) * 0.14f;
         float hillsLift = hillsN * (0.14f + (0.34f * ridgeNoise));
 
         float mtnEnvelope = MathF.Pow(Math.Clamp(mountainN * 1.24f, 0.0f, 1.0f), 0.74f);
@@ -545,11 +529,6 @@ internal sealed partial class ContinuousTerrainField
                 Color basalt = Color.FromHtml("#4A3F3B");
                 finalColor = finalColor.Lerp(basalt, volcBlend);
             }
-        }
-        else if (_bodyKind == PlanetBodyKind.DesertWorld)
-        {
-            float rockMask = SmoothStep(0.26f, 0.72f, elevAbovePlains) * Math.Clamp(mtnEnvelope + volcanoN + (hillsN * 0.3f), 0.0f, 1.0f);
-            finalColor = finalColor.Lerp(Color.FromHtml("#6C392B"), rockMask * 0.85f);
         }
 
         // Subtle continuous tonal variation across rolling hills for painterly depth.

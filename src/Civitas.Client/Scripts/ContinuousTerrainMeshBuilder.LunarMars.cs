@@ -1,0 +1,306 @@
+using Civitas.Core.Simulation;
+using Civitas.Core.World;
+using Godot;
+
+namespace Civitas.Client;
+
+internal sealed partial class ContinuousTerrainField
+{
+    private (float BedY, Color Color) EvaluateLunarField(
+        float wx,
+        float wz,
+        float baseLandY,
+        Color baseLandCol,
+        float rollingNoise,
+        float hillsN,
+        float dunesN)
+    {
+        // Smooth dark basalt Maria basins (~45%) vs undulating bright silver-grey Regolith highlands (~45%) & uplands (~10%).
+        float mareMask = SmoothStep(0.28f, 0.78f, dunesN);
+        float highlandRolling = (rollingNoise - 0.48f) * (0.14f * (1.0f - (0.72f * mareMask)));
+        float mareBasinDip = mareMask * 0.085f;
+        float uplandLift = hillsN * 0.11f;
+
+        float craterDeltaY = 0.0f;
+        float craterTint = 0.0f;
+
+        // Three periodic cellular crater layers: large basin craters, medium Copernicus-style craters, and small pockmarks.
+        SampleLunarCraterLayer(wx, wz, targetCellSize: 7.4f * _hexRadius, depthScale: 0.175f, rimScale: 0.088f, spawnChance: 0.62f, allowCentralPeak: true, layerSalt: 0x101u, ref craterDeltaY, ref craterTint);
+        SampleLunarCraterLayer(wx, wz, targetCellSize: 3.7f * _hexRadius, depthScale: 0.105f, rimScale: 0.056f, spawnChance: 0.64f, allowCentralPeak: true, layerSalt: 0x202u, ref craterDeltaY, ref craterTint);
+        SampleLunarCraterLayer(wx, wz, targetCellSize: 1.85f * _hexRadius, depthScale: 0.055f, rimScale: 0.030f, spawnChance: 0.50f, allowCentralPeak: false, layerSalt: 0x303u, ref craterDeltaY, ref craterTint);
+
+        float bedY = MathF.Max(0.06f, baseLandY + highlandRolling - mareBasinDip + uplandLift + craterDeltaY);
+
+        Color mareColor = Color.FromHtml("#3C4452");
+        Color highlandColor = Color.FromHtml("#A5ADB9");
+        Color blendedColor = baseLandCol.Lerp(mareColor, mareMask * 0.65f);
+        blendedColor = blendedColor.Lerp(highlandColor, SmoothStep(0.25f, 0.80f, hillsN) * 0.40f);
+
+        float grain = (rollingNoise - 0.5f) * 0.055f;
+        float shift = grain + craterTint;
+        Color finalColor = new(
+            Math.Clamp(blendedColor.R + shift, 0.06f, 0.90f),
+            Math.Clamp(blendedColor.G + shift, 0.06f, 0.90f),
+            Math.Clamp(blendedColor.B + (shift * 1.03f), 0.07f, 0.92f),
+            1.0f);
+
+        return (bedY, finalColor);
+    }
+
+    private void SampleLunarCraterLayer(
+        float wx,
+        float wz,
+        float targetCellSize,
+        float depthScale,
+        float rimScale,
+        float spawnChance,
+        bool allowCentralPeak,
+        uint layerSalt,
+        ref float deltaY,
+        ref float tint)
+    {
+        float cellW = targetCellSize;
+        int cellsX = 0;
+        if (_wrapPeriodX > 0.01f)
+        {
+            cellsX = Math.Max(4, (int)MathF.Round(_wrapPeriodX / targetCellSize));
+            cellW = _wrapPeriodX / cellsX;
+        }
+
+        float cellH = targetCellSize;
+        int baseCx = (int)MathF.Floor(wx / cellW);
+        int baseCz = (int)MathF.Floor(wz / cellH);
+        uint seedMix = unchecked((uint)(_planetSeed ^ (_planetSeed >> 32)));
+
+        for (int dz = -1; dz <= 1; dz++)
+        {
+            int cz = baseCz + dz;
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int cx = baseCx + dx;
+                int wrappedCx = cellsX > 0 ? Mod(cx, cellsX) : cx;
+                uint h = HashCell(wrappedCx, cz, layerSalt ^ seedMix);
+
+                float jx = 0.20f + (0.60f * (((h >> 8) & 0xFF) / 255.0f));
+                float jz = 0.20f + (0.60f * (((h >> 16) & 0xFF) / 255.0f));
+                float centerX = (cx + jx) * cellW;
+                float centerZ = (cz + jz) * cellH;
+
+                // Evaluate Maria mask at the crater center so every crater has a single consistent spawn decision & radius.
+                float centerMare = SampleMareFactorAt(WrapWorldX(centerX), centerZ);
+                float prob = (h & 0xFF) / 255.0f;
+                float effectiveChance = spawnChance * (1.0f - (0.38f * centerMare));
+                if (prob > effectiveChance)
+                {
+                    continue;
+                }
+
+                float radiusJitter = 0.29f + (0.14f * (((h >> 24) & 0xFF) / 255.0f));
+                float radius = MathF.Min(cellW, cellH) * radiusJitter * (1.0f - (0.18f * centerMare));
+                float ddx = wx - centerX;
+                float ddz = wz - centerZ;
+                float distSq = (ddx * ddx) + (ddz * ddz);
+                float maxR = radius * 1.40f;
+                if (distSq >= maxR * maxR)
+                {
+                    continue;
+                }
+
+                float d = MathF.Sqrt(distSq) / radius;
+                float craterDepth = depthScale * (0.78f + (0.35f * (((h >> 4) & 0xF) / 15.0f)));
+                float rimHeight = rimScale * (0.82f + (0.30f * (((h >> 12) & 0xF) / 15.0f)));
+
+                if (d < 1.0f)
+                {
+                    // Flat-bottomed bowl profile (d^4 - 1) characteristic of lunar impact craters.
+                    float d2 = d * d;
+                    float bowl = ((d2 * d2) - 1.0f) * craterDepth;
+                    deltaY += bowl;
+                    tint -= (1.0f - d2) * 0.055f;
+
+                    if (allowCentralPeak && ((h >> 20) & 3u) == 0u && d < 0.24f)
+                    {
+                        float p = 1.0f - (d / 0.24f);
+                        deltaY += p * p * (craterDepth * 0.44f);
+                        tint += p * 0.05f;
+                    }
+                }
+
+                if (d > 0.70f && d < 1.38f)
+                {
+                    float rimDelta = (d - 0.99f) / 0.16f;
+                    float rim = MathF.Exp(-rimDelta * rimDelta) * rimHeight;
+                    deltaY += rim;
+                    tint += rim * 0.95f;
+                }
+            }
+        }
+    }
+
+    private float SampleMareFactorAt(float wx, float wz)
+    {
+        HexCoord centerHex = HexGridLayout.WorldToHex(new Vector3(wx, 0.0f, wz), _hexRadius);
+        float mareWeight = SampleHexTile(centerHex).Kind == TerrainKind.DesertDunes ? 1.0f : 0.0f;
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            mareWeight += SampleHexTile(centerHex.Neighbor(dir)).Kind == TerrainKind.DesertDunes ? 0.5f : 0.0f;
+        }
+
+        return Math.Clamp(mareWeight / 4.0f, 0.0f, 1.0f);
+    }
+
+    private (float BedY, Color Color) EvaluateMarsField(
+        float wx,
+        float wz,
+        float baseLandY,
+        Color baseLandCol,
+        float rollingNoise,
+        float ridgeNoise,
+        float hillsN,
+        float mountainN,
+        float volcanoN,
+        float snowN,
+        float dunesN,
+        float nearestVolcDistSq)
+    {
+        // Broad sweeping Martian plains & wind-blown dunes instead of spiky egg-carton mountains.
+        float plainUndulation = (rollingNoise - 0.46f) * 0.095f;
+        float duneRidge = PeriodicRidgedFbm(wx, wz, scale: 1.02f, seedOff: 43.2f);
+        float dunesLift = dunesN * (0.025f + (0.095f * duneRidge));
+
+        // Terraced mesas and rocky plateaus (no sharp Alpine cone spikes).
+        float mesaMask = SmoothStep(0.14f, 0.56f, hillsN + (mountainN * 1.15f));
+        float mesaStepA = SmoothStep(0.30f, 0.52f, rollingNoise);
+        float mesaStepB = SmoothStep(0.58f, 0.80f, ridgeNoise);
+        float mesaLift = mesaMask * (0.14f + (0.14f * mesaStepA) + (0.12f * mesaStepB));
+
+        // Broad Olympus Mons shield dome evaluated from shared Core landmark coordinates (never clipped by biome kernel)
+        // plus subtle secondary dome lift around any additional Volcano tiles.
+        float shieldLift = EvaluateOlympusMonsShieldDome(wx, wz);
+        if (nearestVolcDistSq < 1.80f * 1.80f * _hexRadius * _hexRadius)
+        {
+            float vr = MathF.Sqrt(nearestVolcDistSq) / _hexRadius;
+            float secondaryDome = SmoothStep(1.75f, 0.40f, vr) * 0.34f;
+            float secondaryCaldera = SmoothStep(0.36f, 0.06f, vr) * 0.10f;
+            shieldLift = MathF.Max(shieldLift, MathF.Max(0.0f, secondaryDome - secondaryCaldera));
+        }
+
+        // Valles Marineris equatorial rift canyon matched to PlanetMapGenerator.MarsV4.
+        (float canyonCut, float canyonRimLift, float canyonWallMask) = EvaluateVallesMarinerisRift(wx, wz);
+
+        float polarIceLift = snowN * 0.10f;
+        float bedY = MathF.Max(0.05f, baseLandY + plainUndulation + dunesLift + mesaLift + shieldLift + canyonRimLift - canyonCut + polarIceLift);
+
+        Color finalColor = baseLandCol;
+        float mesaRockMask = mesaMask * (0.35f + (0.55f * mesaStepA));
+        finalColor = finalColor.Lerp(Color.FromHtml("#7B3D2D"), Math.Clamp(mesaRockMask * 0.72f, 0.0f, 0.80f));
+
+        if (canyonCut > 0.01f || canyonWallMask > 0.01f)
+        {
+            Color canyonFloor = Color.FromHtml("#8B432C");
+            Color canyonWall = Color.FromHtml("#5E2A1E");
+            finalColor = finalColor.Lerp(canyonFloor, Math.Clamp(canyonCut * 4.5f, 0.0f, 0.75f));
+            finalColor = finalColor.Lerp(canyonWall, Math.Clamp(canyonWallMask * 0.82f, 0.0f, 0.85f));
+        }
+
+        if (volcanoN > 0.12f || shieldLift > 0.08f)
+        {
+            float volcBlend = Math.Clamp(MathF.Max(volcanoN * 1.15f, shieldLift * 1.45f), 0.0f, 0.88f);
+            finalColor = finalColor.Lerp(Color.FromHtml("#5B2D23"), volcBlend);
+        }
+
+        if (snowN > 0.20f)
+        {
+            finalColor = finalColor.Lerp(Color.FromHtml("#E6E1DD"), SmoothStep(0.20f, 0.72f, snowN));
+        }
+
+        float grain = (rollingNoise - 0.5f) * 0.065f;
+        finalColor = new Color(
+            Math.Clamp(finalColor.R + grain, 0.04f, 0.92f),
+            Math.Clamp(finalColor.G + (grain * 0.75f), 0.04f, 0.90f),
+            Math.Clamp(finalColor.B + (grain * 0.55f), 0.04f, 0.90f),
+            1.0f);
+
+        return (bedY, finalColor);
+    }
+
+    private float EvaluateOlympusMonsShieldDome(float wx, float wz)
+    {
+        if (_dimensions.Height < 8)
+        {
+            return 0.0f;
+        }
+
+        float period = MathF.Max(_wrapPeriodX, _dimensions.Width * _colSpacing);
+        float angle = (wx / period) * MathF.Tau;
+        float dAngle = WrapAngleRad(angle - _marsOlympusAngle);
+        float heightWorld = (_dimensions.Height - 1) * _rowSpacing;
+        float latNorm = ((2.0f * wz) / MathF.Max(1.0f, heightWorld)) - 1.0f;
+        float dLat = latNorm - _marsOlympusLatNorm;
+
+        float u = dAngle / (18.0f * MathF.Tau / 360.0f);
+        float v = dLat / 0.18f;
+        float dist = MathF.Sqrt((u * u) + (v * v));
+        if (dist >= 1.0f)
+        {
+            return 0.0f;
+        }
+
+        float broadDome = SmoothStep(1.0f, 0.20f, dist) * 0.56f;
+        float caldera = SmoothStep(0.18f, 0.03f, dist) * 0.14f;
+        return MathF.Max(0.0f, broadDome - caldera);
+    }
+
+    private (float Cut, float RimLift, float WallMask) EvaluateVallesMarinerisRift(float wx, float wz)
+    {
+        if (_dimensions.Height < 8)
+        {
+            return (0.0f, 0.0f, 0.0f);
+        }
+
+        float period = MathF.Max(_wrapPeriodX, _dimensions.Width * _colSpacing);
+        float angle = (wx / period) * MathF.Tau;
+        float dAngle = WrapAngleRad(angle - _marsRiftCenterAngle);
+        float halfSpanRad = 55.0f * MathF.Tau / 360.0f;
+
+        float absAngle = MathF.Abs(dAngle);
+        if (absAngle >= halfSpanRad)
+        {
+            return (0.0f, 0.0f, 0.0f);
+        }
+
+        float lonTaper = SmoothStep(halfSpanRad, halfSpanRad * 0.25f, absAngle);
+        float heightWorld = (_dimensions.Height - 1) * _rowSpacing;
+        float latNorm = ((2.0f * wz) / MathF.Max(1.0f, heightWorld)) - 1.0f;
+        float canyonCenterLat = _marsRiftLatNorm + (MathF.Sin(dAngle * 3.0f) * 0.04f);
+        float dLat = MathF.Abs(latNorm - canyonCenterLat);
+
+        float canyonCut = SmoothStep(0.088f, 0.032f, dLat) * 0.18f * lonTaper;
+        float wallBand = SmoothStep(0.025f, 0.065f, dLat) * SmoothStep(0.125f, 0.075f, dLat) * lonTaper;
+        float rimBand = SmoothStep(0.065f, 0.10f, dLat) * SmoothStep(0.145f, 0.105f, dLat) * lonTaper;
+        return (canyonCut, rimBand * 0.12f, wallBand);
+    }
+
+    private static float WrapAngleRad(float angle)
+    {
+        float wrapped = angle % MathF.Tau;
+        if (wrapped >= MathF.PI)
+        {
+            wrapped -= MathF.Tau;
+        }
+        else if (wrapped < -MathF.PI)
+        {
+            wrapped += MathF.Tau;
+        }
+
+        return wrapped;
+    }
+
+    private static uint HashCell(int x, int z, uint salt)
+    {
+        uint h = unchecked((uint)((x * 374761393) + (z * 668265263)) ^ salt);
+        h = (h ^ (h >> 13)) * 1274126177u;
+        h ^= h >> 16;
+        return h;
+    }
+}

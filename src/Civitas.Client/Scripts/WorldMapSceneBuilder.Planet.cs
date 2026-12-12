@@ -59,14 +59,24 @@ internal sealed partial class WorldMapSceneBuilder
             ? new ContinuousTerrainField(Session, PlanetMap, activeBodyKind, _visualSkin, PlanetHexRadius)
             : null;
 
+        Material terrainMaterial = _visualSkin.UseOrganicPlanetTerrain
+            ? TerrainDetailShaderFactory.CreatePlanetTerrainMaterial(activeBodyKind, wrapPeriodX)
+            : HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f);
+        Material waterMaterial = WaterShaderFactory.CreatePlanetWaterMaterial(_visualSkin, wrapPeriodX);
+
+        _planetTerrain3DRoot = new Node3D { Name = "PlanetTerrain" };
+        _planetWater3DRoot = new Node3D { Name = "PlanetWater" };
+
         if (_planetTerrainField is not null)
         {
-            ContinuousTerrainMeshBuilder.BuildPlanetSurfaces(
+            ContinuousTerrainMeshBuilder.BuildPlanetChunkedSurfaces(
                 _planetTerrainField,
                 _visualSkin,
                 wrapMarginCols,
-                terrain3DSurface,
-                water3DSurface);
+                _planetTerrain3DRoot,
+                _planetWater3DRoot,
+                terrainMaterial,
+                waterMaterial);
         }
 
         for (int row = 0; row < PlanetDimensions.Height; row++)
@@ -212,7 +222,8 @@ internal sealed partial class WorldMapSceneBuilder
                             biomeEmissiveSurface,
                             _planetTerrainField,
                             center,
-                            seed);
+                            seed,
+                            isDormant: activeBodyKind == PlanetBodyKind.DesertWorld);
                     }
                     else if (terrain is not (TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Hills or TerrainKind.Mountain))
                     {
@@ -307,17 +318,25 @@ internal sealed partial class WorldMapSceneBuilder
                 wrapMarginCols);
         }
 
-        Material terrainMaterial = _visualSkin.UseOrganicPlanetTerrain
-            ? TerrainDetailShaderFactory.CreatePlanetTerrainMaterial(activeBodyKind, wrapPeriodX)
-            : HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f);
-        _planetTerrain3DMesh = CreateMeshNode("PlanetTerrain", terrain3DSurface.Commit(), terrainMaterial);
-        layer.AddChild(_planetTerrain3DMesh);
+        if (_planetTerrainField is not null)
+        {
+            ArrayMesh propTerrainMesh = terrain3DSurface.Commit();
+            if (propTerrainMesh.GetSurfaceCount() > 0)
+            {
+                _planetTerrain3DRoot.AddChild(CreateMeshNode(
+                    "PlanetTerrainProps",
+                    propTerrainMesh,
+                    HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f)));
+            }
+        }
+        else
+        {
+            _planetTerrain3DRoot.AddChild(CreateMeshNode("PlanetTerrainMesh", terrain3DSurface.Commit(), terrainMaterial));
+            _planetWater3DRoot.AddChild(CreateMeshNode("PlanetWaterMesh", water3DSurface.Commit(), waterMaterial));
+        }
 
-        _planetWater3DMesh = CreateMeshNode(
-            "PlanetWater",
-            water3DSurface.Commit(),
-            WaterShaderFactory.CreatePlanetWaterMaterial(_visualSkin, wrapPeriodX));
-        layer.AddChild(_planetWater3DMesh);
+        layer.AddChild(_planetTerrain3DRoot);
+        layer.AddChild(_planetWater3DRoot);
 
         _planetRiver3DMesh = CreateMeshNode(
             "PlanetRivers3D",

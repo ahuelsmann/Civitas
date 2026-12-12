@@ -11,18 +11,24 @@ namespace Civitas.Client;
 /// </summary>
 internal static class TerrainDetailShaderFactory
 {
-    public const float DefaultPlanetWrapPeriodX = 69.282032f;
+    public const float DefaultPlanetWrapPeriodX = 277.128129f;
 
     private const string PlanetTerrainShaderSource = """
         shader_type spatial;
         render_mode cull_back, specular_schlick_ggx;
 
-        uniform float wrap_period_x = 69.282032;
+        uniform float wrap_period_x = 277.128129;
         uniform float detail_strength = 0.09;
         uniform float slope_rock_strength = 0.24;
         uniform float micro_normal_strength = 0.015;
+        uniform float tex_normal_strength = 0.34;
+        uniform float tex_albedo_strength = 0.24;
+        uniform float texture_tile_scale = 0.28;
         uniform float base_roughness = 0.85;
         uniform vec3 rock_tint : source_color = vec3(0.46, 0.43, 0.40);
+        uniform sampler2D detail_albedo_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D detail_normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D detail_roughness_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 
         varying vec3 v_world_pos;
         varying vec3 v_world_normal;
@@ -96,7 +102,17 @@ internal static class TerrainDetailShaderFactory
         {
             vec3 base_lin = pow(max(v_color.rgb, vec3(0.0)), vec3(2.2));
 
-            // Multi-scale world-space organic variation across hex boundaries.
+            // Multi-scale world-space organic variation + tileable PBR detail albedo across hex boundaries.
+            float period = max(wrap_period_x, 1.0);
+            float tiles_x = max(1.0, round(period * texture_tile_scale));
+            float tiles_x_macro = max(1.0, round(period * (texture_tile_scale * 0.5)));
+            vec2 detail_uv = vec2(v_world_pos.x * (tiles_x / period), v_world_pos.z * texture_tile_scale);
+            vec2 macro_uv = vec2(v_world_pos.x * (tiles_x_macro / period), v_world_pos.z * (texture_tile_scale * 0.5));
+            vec3 tex_albedo = mix(
+                texture(detail_albedo_tex, detail_uv).rgb,
+                texture(detail_albedo_tex, macro_uv + vec2(0.19, 0.43)).rgb,
+                0.38);
+
             float macro_n = fbm3(to_cylindrical(v_world_pos, 0.46));
             float mid_n = fbm3(to_cylindrical(v_world_pos, 1.75) + vec3(3.1, 8.4, 2.7));
             float fine_n = noise3d(to_cylindrical(v_world_pos, 5.40));
@@ -106,7 +122,7 @@ internal static class TerrainDetailShaderFactory
                 1.0 + grain * detail_strength * 1.15,
                 1.0 + grain * detail_strength,
                 1.0 + grain * detail_strength * 0.85);
-            vec3 albedo = base_lin * warm_shift;
+            vec3 albedo = base_lin * warm_shift * mix(vec3(1.0), tex_albedo * 2.0, tex_albedo_strength);
 
             // Subtle slope-driven rock/earth exposure on steep bevels and ridges.
             float up_dot = clamp(v_world_normal.y, 0.0, 1.0);
@@ -115,18 +131,32 @@ internal static class TerrainDetailShaderFactory
             float rock_blend = slope_mask * slope_rock_strength * mix(0.65, 1.0, rock_breakup);
             albedo = mix(albedo, rock_tint * (0.90 + 0.22 * macro_n), rock_blend);
 
-            // Soft tactile micro-normal perturbation along world X/Z (periodic across wrap seam).
+            // Tangent-space PBR detail normal perturbation with strict orthonormal TBN basis.
+            vec3 ts_n1 = texture(detail_normal_tex, detail_uv).xyz * 2.0 - 1.0;
+            vec3 ts_n2 = texture(detail_normal_tex, macro_uv + vec2(0.37, 0.61)).xyz * 2.0 - 1.0;
+            vec2 tex_n_xy = (ts_n1.xy * 0.68 + ts_n2.xy * 0.32) * tex_normal_strength;
+
+            vec3 n_base = normalize(NORMAL);
+            vec3 t_proj = v_view_x - n_base * dot(n_base, v_view_x);
+            vec3 t_dir = length(t_proj) > 1e-4 ? normalize(t_proj) : normalize(cross(vec3(0.0, 1.0, 0.0), n_base));
+            vec3 b_dir = normalize(cross(t_dir, n_base));
+            if (dot(b_dir, v_view_z) < 0.0) {
+                b_dir = -b_dir;
+            }
+
             float eps = 0.06;
             float n_0 = noise3d(to_cylindrical(v_world_pos, 3.4));
             float n_x1 = noise3d(to_cylindrical(v_world_pos + vec3(eps, 0.0, 0.0), 3.4));
             float n_z1 = noise3d(to_cylindrical(v_world_pos + vec3(0.0, 0.0, eps), 3.4));
             float d_dx = (n_x1 - n_0) / eps;
             float d_dz = (n_z1 - n_0) / eps;
-            NORMAL = normalize(NORMAL - (v_view_x * d_dx + v_view_z * d_dz) * micro_normal_strength);
+            NORMAL = normalize(n_base + (t_dir * tex_n_xy.x + b_dir * tex_n_xy.y) - (v_view_x * d_dx + v_view_z * d_dz) * micro_normal_strength);
+
+            float tex_rough = texture(detail_roughness_tex, detail_uv).r;
 
             // Preserve crisp sunlit greens, golden sand, and clean alpine snow within AgX headroom.
             ALBEDO = clamp(albedo, vec3(0.015), vec3(0.86));
-            ROUGHNESS = clamp(base_roughness + (mid_n - 0.5) * 0.07 + (fine_n - 0.5) * 0.03, 0.80, 0.92);
+            ROUGHNESS = clamp(mix(base_roughness, tex_rough, 0.62) + (mid_n - 0.5) * 0.05, 0.74, 0.94);
             METALLIC = 0.0;
             SPECULAR = 0.09;
         }
@@ -150,14 +180,27 @@ internal static class TerrainDetailShaderFactory
             _ => 0.24f,
         };
 
+        float texNormalStrength = bodyKind switch
+        {
+            PlanetBodyKind.Moon => 0.42f,
+            PlanetBodyKind.DesertWorld => 0.38f,
+            _ => 0.32f,
+        };
+
         var shader = new Shader { Code = PlanetTerrainShaderSource };
         var material = new ShaderMaterial { Shader = shader };
         material.SetShaderParameter("wrap_period_x", wrapPeriodX > 0.5f ? wrapPeriodX : DefaultPlanetWrapPeriodX);
         material.SetShaderParameter("detail_strength", 0.09f);
         material.SetShaderParameter("slope_rock_strength", slopeRockStrength);
         material.SetShaderParameter("micro_normal_strength", 0.015f);
+        material.SetShaderParameter("tex_normal_strength", texNormalStrength);
+        material.SetShaderParameter("tex_albedo_strength", 0.24f);
+        material.SetShaderParameter("texture_tile_scale", 0.28f);
         material.SetShaderParameter("base_roughness", 0.85f);
         material.SetShaderParameter("rock_tint", rockTint);
+        material.SetShaderParameter("detail_albedo_tex", PbrTerrainTextureFactory.GetTerrainDetailAlbedoTexture());
+        material.SetShaderParameter("detail_normal_tex", PbrTerrainTextureFactory.GetTerrainDetailNormalTexture());
+        material.SetShaderParameter("detail_roughness_tex", PbrTerrainTextureFactory.GetTerrainDetailRoughnessTexture());
         return material;
     }
 }

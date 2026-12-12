@@ -8,68 +8,140 @@ namespace Civitas.Client;
 /// </summary>
 internal static partial class ContinuousTerrainMeshBuilder
 {
+    public const int ChunkHexSize = 16;
     private const float OuterOceanApronExtent = 75.0f;
 
-    public static void BuildPlanetSurfaces(
+    public static void BuildPlanetChunkedSurfaces(
         ContinuousTerrainField field,
         VisualSkin3DProfile skin,
         int wrapMarginCols,
-        SurfaceTool landSurface,
-        SurfaceTool waterSurface)
+        Node3D terrainRoot,
+        Node3D waterRoot,
+        Material terrainMaterial,
+        Material waterMaterial)
     {
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(skin);
-        ArgumentNullException.ThrowIfNull(landSurface);
-        ArgumentNullException.ThrowIfNull(waterSurface);
+        ArgumentNullException.ThrowIfNull(terrainRoot);
+        ArgumentNullException.ThrowIfNull(waterRoot);
+        ArgumentNullException.ThrowIfNull(terrainMaterial);
+        ArgumentNullException.ThrowIfNull(waterMaterial);
 
-        int subX = ContinuousTerrainField.SubDivisionsPerHex;
-        int ixStart = field.Dimensions.WrapsEastWest ? -wrapMarginCols * subX : 0;
+        int sub = ContinuousTerrainField.SubDivisionsPerHex;
+        int chunkSpan = ChunkHexSize * sub;
+        int terrainWrapCols = field.Dimensions.WrapsEastWest
+            ? Math.Min(wrapMarginCols, field.Dimensions.Width)
+            : 0;
+        int ixStart = field.Dimensions.WrapsEastWest ? -terrainWrapCols * sub : 0;
         int ixEnd = field.Dimensions.WrapsEastWest
-            ? (field.Dimensions.Width + wrapMarginCols) * subX
+            ? (field.Dimensions.Width + terrainWrapCols) * sub
             : field.GridWidth - 1;
         int izEnd = field.GridHeight - 1;
 
         Color deepOcean = skin.GetTerrainStyle(Civitas.Core.Simulation.TerrainKind.Ocean).Top;
         Color shallowTurquoise = skin.CoastGlowInnerColor with { A = 1.0f };
 
-        for (int iz = 0; iz < izEnd; iz++)
+        int minChunkX = (int)MathF.Floor(ixStart / (float)chunkSpan);
+        int maxChunkX = (int)MathF.Floor((ixEnd - 1) / (float)chunkSpan);
+        int maxChunkZ = (int)MathF.Floor((izEnd - 1) / (float)chunkSpan);
+
+        for (int cz = 0; cz <= maxChunkZ; cz++)
         {
-            for (int ix = ixStart; ix < ixEnd; ix++)
+            int cIzStart = cz * chunkSpan;
+            int cIzEnd = Math.Min(izEnd, (cz + 1) * chunkSpan);
+            if (cIzStart >= cIzEnd)
             {
-                ContinuousTerrainField.GridVertex v00 = SampleWrappedGridVertex(field, ix, iz);
-                ContinuousTerrainField.GridVertex v10 = SampleWrappedGridVertex(field, ix + 1, iz);
-                ContinuousTerrainField.GridVertex v01 = SampleWrappedGridVertex(field, ix, iz + 1);
-                ContinuousTerrainField.GridVertex v11 = SampleWrappedGridVertex(field, ix + 1, iz + 1);
+                continue;
+            }
 
-                bool flipDiag = ((ix + iz) & 1) == 1;
-                if (flipDiag)
+            for (int cx = minChunkX; cx <= maxChunkX; cx++)
+            {
+                int cIxStart = Math.Max(ixStart, cx * chunkSpan);
+                int cIxEnd = Math.Min(ixEnd, (cx + 1) * chunkSpan);
+                if (cIxStart >= cIxEnd)
                 {
-                    EmitLandTriangle(field, landSurface, v00, v10, v11);
-                    EmitLandTriangle(field, landSurface, v00, v11, v01);
+                    continue;
+                }
 
-                    if (field.HasLiquidOcean)
+                using var landSurface = new SurfaceTool();
+                landSurface.Begin(Mesh.PrimitiveType.Triangles);
+                using var waterSurface = new SurfaceTool();
+                waterSurface.Begin(Mesh.PrimitiveType.Triangles);
+
+                bool hasLand = false;
+                bool hasWater = false;
+
+                for (int iz = cIzStart; iz < cIzEnd; iz++)
+                {
+                    for (int ix = cIxStart; ix < cIxEnd; ix++)
                     {
-                        EmitWaterTriangle(waterSurface, v00, v10, v11, deepOcean, shallowTurquoise);
-                        EmitWaterTriangle(waterSurface, v00, v11, v01, deepOcean, shallowTurquoise);
+                        ContinuousTerrainField.GridVertex v00 = SampleWrappedGridVertex(field, ix, iz);
+                        ContinuousTerrainField.GridVertex v10 = SampleWrappedGridVertex(field, ix + 1, iz);
+                        ContinuousTerrainField.GridVertex v01 = SampleWrappedGridVertex(field, ix, iz + 1);
+                        ContinuousTerrainField.GridVertex v11 = SampleWrappedGridVertex(field, ix + 1, iz + 1);
+
+                        // Parity from the canonical column so every wrap copy (incl. odd-width maps) matches height sampling.
+                        bool flipDiag = ((CanonicalGridIx(field, ix) + iz) & 1) == 1;
+                        if (flipDiag)
+                        {
+                            hasLand |= EmitLandTriangle(field, landSurface, v00, v10, v11);
+                            hasLand |= EmitLandTriangle(field, landSurface, v00, v11, v01);
+
+                            if (field.HasLiquidOcean)
+                            {
+                                hasWater |= EmitWaterTriangle(waterSurface, v00, v10, v11, deepOcean, shallowTurquoise);
+                                hasWater |= EmitWaterTriangle(waterSurface, v00, v11, v01, deepOcean, shallowTurquoise);
+                            }
+                        }
+                        else
+                        {
+                            hasLand |= EmitLandTriangle(field, landSurface, v00, v10, v01);
+                            hasLand |= EmitLandTriangle(field, landSurface, v10, v11, v01);
+
+                            if (field.HasLiquidOcean)
+                            {
+                                hasWater |= EmitWaterTriangle(waterSurface, v00, v10, v01, deepOcean, shallowTurquoise);
+                                hasWater |= EmitWaterTriangle(waterSurface, v10, v11, v01, deepOcean, shallowTurquoise);
+                            }
+                        }
                     }
                 }
-                else
-                {
-                    EmitLandTriangle(field, landSurface, v00, v10, v01);
-                    EmitLandTriangle(field, landSurface, v10, v11, v01);
 
-                    if (field.HasLiquidOcean)
+                if (hasLand)
+                {
+                    terrainRoot.AddChild(new MeshInstance3D
                     {
-                        EmitWaterTriangle(waterSurface, v00, v10, v01, deepOcean, shallowTurquoise);
-                        EmitWaterTriangle(waterSurface, v10, v11, v01, deepOcean, shallowTurquoise);
-                    }
+                        Name = $"PlanetTerrainChunk_{cx}_{cz}",
+                        Mesh = landSurface.Commit(),
+                        MaterialOverride = terrainMaterial,
+                    });
+                }
+
+                if (hasWater)
+                {
+                    waterRoot.AddChild(new MeshInstance3D
+                    {
+                        Name = $"PlanetWaterChunk_{cx}_{cz}",
+                        Mesh = waterSurface.Commit(),
+                        MaterialOverride = waterMaterial,
+                        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    });
                 }
             }
         }
 
         if (field.HasLiquidOcean)
         {
-            EmitOuterOceanApron(field, waterSurface, ixStart, ixEnd, izEnd, deepOcean, shallowTurquoise);
+            using var apronSurface = new SurfaceTool();
+            apronSurface.Begin(Mesh.PrimitiveType.Triangles);
+            EmitOuterOceanApron(field, apronSurface, ixStart, ixEnd, izEnd, deepOcean, shallowTurquoise);
+            waterRoot.AddChild(new MeshInstance3D
+            {
+                Name = "PlanetWaterOuterApron",
+                Mesh = apronSurface.Commit(),
+                MaterialOverride = waterMaterial,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
         }
     }
 
@@ -79,7 +151,7 @@ internal static partial class ContinuousTerrainMeshBuilder
         float radius,
         Color color,
         Func<float, float, float> sampleHeight,
-        int subdivisionsPerEdge = 8,
+        int subdivisionsPerEdge = 3,
         float yOffset = 0.036f)
     {
         ArgumentNullException.ThrowIfNull(lineSurface);
@@ -143,6 +215,18 @@ internal static partial class ContinuousTerrainMeshBuilder
         }
     }
 
+    private static int CanonicalGridIx(ContinuousTerrainField field, int ix)
+    {
+        if (!field.Dimensions.WrapsEastWest)
+        {
+            return ix;
+        }
+
+        int nx = field.GridWidth;
+        int local = ix % nx;
+        return local < 0 ? local + nx : local;
+    }
+
     private static ContinuousTerrainField.GridVertex SampleWrappedGridVertex(
         ContinuousTerrainField field,
         int ix,
@@ -161,12 +245,13 @@ internal static partial class ContinuousTerrainMeshBuilder
         return new ContinuousTerrainField.GridVertex
         {
             Position = new Vector3(v.Position.X + shiftX, v.Position.Y, v.Position.Z),
+            Normal = v.Normal,
             LandColor = v.LandColor,
             Shallow = v.Shallow,
         };
     }
 
-    private static void EmitLandTriangle(
+    private static bool EmitLandTriangle(
         ContinuousTerrainField field,
         SurfaceTool landSurface,
         ContinuousTerrainField.GridVertex a,
@@ -180,27 +265,25 @@ internal static partial class ContinuousTerrainMeshBuilder
                 b.Position.Y <= cullBelowWater &&
                 c.Position.Y <= cullBelowWater)
             {
-                return;
+                return false;
             }
         }
 
-        Vector3 normal = (c.Position - a.Position).Cross(b.Position - a.Position);
-        normal = normal.LengthSquared() > 1e-7f ? normal.Normalized() : Vector3.Up;
-
-        landSurface.SetNormal(normal);
+        landSurface.SetNormal(a.Normal);
         landSurface.SetColor(a.LandColor);
         landSurface.AddVertex(a.Position);
 
-        landSurface.SetNormal(normal);
+        landSurface.SetNormal(b.Normal);
         landSurface.SetColor(b.LandColor);
         landSurface.AddVertex(b.Position);
 
-        landSurface.SetNormal(normal);
+        landSurface.SetNormal(c.Normal);
         landSurface.SetColor(c.LandColor);
         landSurface.AddVertex(c.Position);
+        return true;
     }
 
-    private static void EmitWaterTriangle(
+    private static bool EmitWaterTriangle(
         SurfaceTool waterSurface,
         ContinuousTerrainField.GridVertex a,
         ContinuousTerrainField.GridVertex b,
@@ -213,7 +296,7 @@ internal static partial class ContinuousTerrainMeshBuilder
             b.Position.Y > skipInlandAbove &&
             c.Position.Y > skipInlandAbove)
         {
-            return;
+            return false;
         }
 
         const float y = ContinuousTerrainField.WaterLevel;
@@ -236,6 +319,7 @@ internal static partial class ContinuousTerrainMeshBuilder
         waterSurface.SetNormal(Vector3.Up);
         waterSurface.SetColor(cc);
         waterSurface.AddVertex(pc);
+        return true;
     }
 
     private static void EmitOuterOceanApron(

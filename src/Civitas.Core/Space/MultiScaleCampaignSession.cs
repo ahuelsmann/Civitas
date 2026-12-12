@@ -34,9 +34,13 @@ public sealed partial class MultiScaleCampaignSession
         HexMapDimensions? galaxyDimensions = null,
         ResourceStockpile? initialStockpile = null,
         int rivalCount = 2,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(rivalCount);
+        if (generationVersion == WorldGenerationVersion.None || !Enum.IsDefined(generationVersion))
+        {
+            throw new ArgumentOutOfRangeException(nameof(generationVersion), generationVersion, "WorldGenerationVersion must be a defined non-None enum value.");
+        }
 
         WorldSeed = worldSeed;
         GenerationVersion = generationVersion;

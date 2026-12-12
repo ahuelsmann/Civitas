@@ -76,7 +76,8 @@ internal static partial class BiomePropMeshBuilder
         SurfaceTool emissive,
         ContinuousTerrainField field,
         Vector3 center,
-        int seed)
+        int seed,
+        bool isDormant = false)
     {
         ArgumentNullException.ThrowIfNull(shaded);
         ArgumentNullException.ThrowIfNull(emissive);
@@ -98,6 +99,14 @@ internal static partial class BiomePropMeshBuilder
         }
 
         float poolY = MathF.Max(centerY + 0.04f, rimY - 0.08f);
+        if (isDormant)
+        {
+            // Extinct shield volcano (e.g. Olympus Mons): dark basalt caldera floor, no lava glow or steam.
+            HexMeshBuilder.AddFlatDisc(shaded, center, 0.24f, poolY, 7, Color.FromHtml("#3A2A24"));
+            HexMeshBuilder.AddFlatDisc(shaded, center, 0.14f, poolY + 0.012f, 7, Color.FromHtml("#2A1E1A"));
+            return;
+        }
+
         HexMeshBuilder.AddFlatDisc(emissive, center, 0.22f, poolY, 7, lavaCore);
         HexMeshBuilder.AddFlatDisc(emissive, center, 0.13f, poolY + 0.015f, 7, lavaBright);
 

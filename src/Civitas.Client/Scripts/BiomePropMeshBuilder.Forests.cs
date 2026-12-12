@@ -39,12 +39,13 @@ internal static partial class BiomePropMeshBuilder
         float hexRadius = field.HexRadius;
         int marginCols = dims.WrapsEastWest ? Math.Min(wrapMarginCols, dims.Width) : 0;
         const int ChunkCols = 16;
+        const int ChunkRows = 16;
 
-        var coniferChunks = new Dictionary<int, List<TreePlacement>>();
-        var broadleafChunks = new Dictionary<int, List<TreePlacement>>();
-        var jungleCanopyChunks = new Dictionary<int, List<TreePlacement>>();
-        var junglePalmChunks = new Dictionary<int, List<TreePlacement>>();
-        var jungleFernChunks = new Dictionary<int, List<TreePlacement>>();
+        var coniferChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
+        var broadleafChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
+        var jungleCanopyChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
+        var junglePalmChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
+        var jungleFernChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
         Span<bool> neighborIsWoodland = stackalloc bool[6];
 
         for (int row = 0; row < dims.Height; row++)
@@ -89,19 +90,19 @@ internal static partial class BiomePropMeshBuilder
                     planetMap.GetTerrainVariant(canonicalCol, row));
                 int seed = (canonicalCol * 73856093) ^ (row * 19349663) ^ (variant.Index * 7919);
 
-                int chunkIdx = (int)MathF.Floor(col / (float)ChunkCols);
+                (int Col, int Row) chunkKey = ((int)MathF.Floor(col / (float)ChunkCols), row / ChunkRows);
                 if (terrain == TerrainKind.Forest)
                 {
-                    if (!coniferChunks.TryGetValue(chunkIdx, out List<TreePlacement>? chunkConifers))
+                    if (!coniferChunks.TryGetValue(chunkKey, out List<TreePlacement>? chunkConifers))
                     {
                         chunkConifers = new List<TreePlacement>(256);
-                        coniferChunks[chunkIdx] = chunkConifers;
+                        coniferChunks[chunkKey] = chunkConifers;
                     }
 
-                    if (!broadleafChunks.TryGetValue(chunkIdx, out List<TreePlacement>? chunkBroadleaf))
+                    if (!broadleafChunks.TryGetValue(chunkKey, out List<TreePlacement>? chunkBroadleaf))
                     {
                         chunkBroadleaf = new List<TreePlacement>(256);
-                        broadleafChunks[chunkIdx] = chunkBroadleaf;
+                        broadleafChunks[chunkKey] = chunkBroadleaf;
                     }
 
                     CollectForestTileTrees(
@@ -118,22 +119,22 @@ internal static partial class BiomePropMeshBuilder
                 }
                 else
                 {
-                    if (!jungleCanopyChunks.TryGetValue(chunkIdx, out List<TreePlacement>? chunkCanopies))
+                    if (!jungleCanopyChunks.TryGetValue(chunkKey, out List<TreePlacement>? chunkCanopies))
                     {
                         chunkCanopies = new List<TreePlacement>(256);
-                        jungleCanopyChunks[chunkIdx] = chunkCanopies;
+                        jungleCanopyChunks[chunkKey] = chunkCanopies;
                     }
 
-                    if (!junglePalmChunks.TryGetValue(chunkIdx, out List<TreePlacement>? chunkPalms))
+                    if (!junglePalmChunks.TryGetValue(chunkKey, out List<TreePlacement>? chunkPalms))
                     {
                         chunkPalms = new List<TreePlacement>(128);
-                        junglePalmChunks[chunkIdx] = chunkPalms;
+                        junglePalmChunks[chunkKey] = chunkPalms;
                     }
 
-                    if (!jungleFernChunks.TryGetValue(chunkIdx, out List<TreePlacement>? chunkFerns))
+                    if (!jungleFernChunks.TryGetValue(chunkKey, out List<TreePlacement>? chunkFerns))
                     {
                         chunkFerns = new List<TreePlacement>(128);
-                        jungleFernChunks[chunkIdx] = chunkFerns;
+                        jungleFernChunks[chunkKey] = chunkFerns;
                     }
 
                     CollectJungleTileFlora(
@@ -161,7 +162,7 @@ internal static partial class BiomePropMeshBuilder
         ArrayMesh? sharedJunglePalmTrunkMesh = null;
         ArrayMesh? sharedJungleFernMesh = null;
 
-        foreach ((int chunkIdx, List<TreePlacement> chunkConifers) in coniferChunks)
+        foreach (((int cx, int cz), List<TreePlacement> chunkConifers) in coniferChunks)
         {
             if (chunkConifers.Count == 0)
             {
@@ -173,15 +174,15 @@ internal static partial class BiomePropMeshBuilder
             sharedConiferMesh ??= BuildConiferCanopyPrototype();
             AddTreeMultiMeshPair(
                 propModelsRoot,
-                $"ForestConiferCanopies_{chunkIdx}",
-                $"ForestConiferTrunks_{chunkIdx}",
+                $"ForestConiferCanopies_{cx}_{cz}",
+                $"ForestConiferTrunks_{cx}_{cz}",
                 sharedConiferMesh,
                 sharedTrunkMesh,
                 sharedMaterial,
                 chunkConifers);
         }
 
-        foreach ((int chunkIdx, List<TreePlacement> chunkBroadleaf) in broadleafChunks)
+        foreach (((int cx, int cz), List<TreePlacement> chunkBroadleaf) in broadleafChunks)
         {
             if (chunkBroadleaf.Count == 0)
             {
@@ -193,15 +194,15 @@ internal static partial class BiomePropMeshBuilder
             sharedBroadleafMesh ??= BuildBroadleafCanopyPrototype();
             AddTreeMultiMeshPair(
                 propModelsRoot,
-                $"WoodlandBroadleafCanopies_{chunkIdx}",
-                $"WoodlandBroadleafTrunks_{chunkIdx}",
+                $"WoodlandBroadleafCanopies_{cx}_{cz}",
+                $"WoodlandBroadleafTrunks_{cx}_{cz}",
                 sharedBroadleafMesh,
                 sharedTrunkMesh,
                 sharedMaterial,
                 chunkBroadleaf);
         }
 
-        foreach ((int chunkIdx, List<TreePlacement> chunkCanopies) in jungleCanopyChunks)
+        foreach (((int cx, int cz), List<TreePlacement> chunkCanopies) in jungleCanopyChunks)
         {
             if (chunkCanopies.Count == 0)
             {
@@ -213,15 +214,15 @@ internal static partial class BiomePropMeshBuilder
             sharedJungleUmbrellaMesh ??= BuildJungleUmbrellaCanopyPrototype();
             AddTreeMultiMeshPair(
                 propModelsRoot,
-                $"JungleUmbrellaCanopies_{chunkIdx}",
-                $"JungleUmbrellaTrunks_{chunkIdx}",
+                $"JungleUmbrellaCanopies_{cx}_{cz}",
+                $"JungleUmbrellaTrunks_{cx}_{cz}",
                 sharedJungleUmbrellaMesh,
                 sharedTrunkMesh,
                 sharedMaterial,
                 chunkCanopies);
         }
 
-        foreach ((int chunkIdx, List<TreePlacement> chunkPalms) in junglePalmChunks)
+        foreach (((int cx, int cz), List<TreePlacement> chunkPalms) in junglePalmChunks)
         {
             if (chunkPalms.Count == 0)
             {
@@ -233,15 +234,15 @@ internal static partial class BiomePropMeshBuilder
             sharedJunglePalmTrunkMesh ??= BuildJunglePalmTrunkPrototype();
             AddTreeMultiMeshPair(
                 propModelsRoot,
-                $"JunglePalmCanopies_{chunkIdx}",
-                $"JunglePalmTrunks_{chunkIdx}",
+                $"JunglePalmCanopies_{cx}_{cz}",
+                $"JunglePalmTrunks_{cx}_{cz}",
                 sharedJunglePalmCanopyMesh,
                 sharedJunglePalmTrunkMesh,
                 sharedMaterial,
                 chunkPalms);
         }
 
-        foreach ((int chunkIdx, List<TreePlacement> chunkFerns) in jungleFernChunks)
+        foreach (((int cx, int cz), List<TreePlacement> chunkFerns) in jungleFernChunks)
         {
             if (chunkFerns.Count == 0)
             {
@@ -252,7 +253,7 @@ internal static partial class BiomePropMeshBuilder
             sharedJungleFernMesh ??= BuildJungleFernPrototype();
             AddSingleMultiMesh(
                 propModelsRoot,
-                $"JungleUndergrowthFerns_{chunkIdx}",
+                $"JungleUndergrowthFerns_{cx}_{cz}",
                 sharedJungleFernMesh,
                 sharedMaterial,
                 chunkFerns);

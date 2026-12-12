@@ -16,9 +16,13 @@ public static class GalaxyGenerator
     public static GalaxyMap Generate(
         HexMapDimensions dimensions,
         WorldSeed seed,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
+        if (generationVersion == WorldGenerationVersion.None || !Enum.IsDefined(generationVersion))
+        {
+            throw new ArgumentOutOfRangeException(nameof(generationVersion), generationVersion, "WorldGenerationVersion must be a defined non-None enum value.");
+        }
 
         WorldSeed galaxySeed = seed.Derive(0x4741_4C41_5859_4701UL);
         var objects = new SpaceObjectKind[dimensions.TotalTiles];

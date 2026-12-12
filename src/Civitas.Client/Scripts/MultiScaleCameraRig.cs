@@ -31,11 +31,11 @@ public partial class MultiScaleCameraRig : Node3D
 
     private const float PlanetMinOrthoSize = 3.0f;
     private const float PlanetDefaultOrthoSize = 13.0f;
-    private const float PlanetMaxOrthoSize = 92.0f;
+    private const float PlanetMaxOrthoSize = 160.0f;
     private const float PlanetEnterCityTargetMinOrthoSize = 2.6f;
     private const float PlanetEnterCityThresholdOrthoSize = 2.9f;
     private const float PlanetToCityLandingOrthoSize = 36.5f;
-    private const float PlanetExitToStarSystemTargetMaxOrthoSize = 102.0f;
+    private const float PlanetExitToStarSystemTargetMaxOrthoSize = 174.0f;
     private const float PlanetToStarSystemLandingOrthoSize = 5.75f;
 
     // StarSystem comfortable range: 5.5..114.0; zooming <= 5.2 (target clamp 4.8) transitions to Planet.
@@ -44,7 +44,7 @@ public partial class MultiScaleCameraRig : Node3D
     private const float StarSystemMaxOrthoSize = 114.0f;
     private const float StarSystemEnterPlanetTargetMinOrthoSize = 4.8f;
     private const float StarSystemEnterPlanetThresholdOrthoSize = 5.2f;
-    private const float StarSystemToPlanetLandingOrthoSize = 84.0f;
+    private const float StarSystemToPlanetLandingOrthoSize = 142.0f;
     private const float StarSystemExitToGalaxyTargetMaxOrthoSize = 126.0f;
     private const float StarSystemToGalaxyLandingOrthoSize = 9.95f;
 
@@ -85,7 +85,6 @@ public partial class MultiScaleCameraRig : Node3D
     private float _targetOrthoSize = PlanetDefaultOrthoSize;
     private float _currentOrthoSize = PlanetDefaultOrthoSize;
 
-    private readonly ScaleZoomBarrier _zoomBarrier = new();
     private bool _isMiddleDragging;
     private bool _isRightDragging;
     private bool _isChordPanning;
@@ -188,7 +187,6 @@ public partial class MultiScaleCameraRig : Node3D
 
         if (!_isNavigationLocked)
         {
-            _zoomBarrier.AdvanceTime(delta);
             UpdateKeyboardControls(dt);
         }
 
@@ -221,7 +219,6 @@ public partial class MultiScaleCameraRig : Node3D
         _isNavigationLocked = locked;
         if (locked)
         {
-            _zoomBarrier.Reset();
             _isMiddleDragging = false;
             _isRightDragging = false;
             _isChordPanning = false;
@@ -288,7 +285,6 @@ public partial class MultiScaleCameraRig : Node3D
         Vector3? zoomOutReturnTarget = null)
     {
         _activeScale = scale;
-        _zoomBarrier.Reset();
         _lastZoomScreenPosition = null;
         _lastZoomWorldPosition = null;
         _targetPosition = focusOverride ?? ResolveFocusPosition(scale);
@@ -325,19 +321,13 @@ public partial class MultiScaleCameraRig : Node3D
 
         float oldTargetOrtho = _targetOrthoSize;
         (float comfortableMin, float comfortableMax) = GetComfortableOrthoBounds(_activeScale);
-        float? drillDownBreak = CanDrillDownAt(_activeScale, screenPosition, hasCursorWorld ? cursorWorld : null)
-            ? GetDrillDownBreakTargetOrthoSize(_activeScale)
-            : null;
-        float? exitUpBreak = GetExitUpBreakTargetOrthoSize(_activeScale);
-
-        ScaleZoomStepResult step = _zoomBarrier.EvaluateScrollStep(
-            oldTargetOrtho,
-            zoomFactor,
-            comfortableMin,
-            comfortableMax,
-            drillDownBreak,
-            exitUpBreak);
-        float newTargetOrtho = step.NextTargetOrthoSize;
+        float minAllowed = CanDrillDownAt(_activeScale, screenPosition, hasCursorWorld ? cursorWorld : null)
+            ? (GetDrillDownBreakTargetOrthoSize(_activeScale) ?? comfortableMin)
+            : comfortableMin;
+        float maxAllowed = GetExitUpBreakTargetOrthoSize(_activeScale) ?? comfortableMax;
+        float newTargetOrtho = float.IsFinite(zoomFactor) && zoomFactor > 0.0f
+            ? Math.Clamp(oldTargetOrtho * zoomFactor, minAllowed, maxAllowed)
+            : oldTargetOrtho;
 
         if (oldTargetOrtho <= 0.0f || MathF.Abs(newTargetOrtho - oldTargetOrtho) <= 1e-6f)
         {
@@ -528,7 +518,6 @@ public partial class MultiScaleCameraRig : Node3D
 
     private void ClearPendingZoomTarget()
     {
-        _zoomBarrier.Reset();
         _lastZoomScreenPosition = null;
         _lastZoomWorldPosition = null;
         _recentZoomOutTargetPosition = null;

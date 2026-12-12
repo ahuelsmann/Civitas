@@ -55,8 +55,8 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private VisualSkin3DProfile _visualSkin = CivitasVisualSkinCatalog.OrganicAtlas;
     private ContinuousTerrainField? _planetTerrainField;
 
-    private MeshInstance3D? _planetTerrain3DMesh;
-    private MeshInstance3D? _planetWater3DMesh;
+    private Node3D? _planetTerrain3DRoot;
+    private Node3D? _planetWater3DRoot;
     private MeshInstance3D? _planetRiver3DMesh;
     private MeshInstance3D? _planetCoastGlowMesh;
     private MeshInstance3D? _planetBiomeEmissiveMesh;
@@ -128,7 +128,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         Regenerate(initialSeed ?? WorldSeed.Default);
     }
 
-    public static HexMapDimensions DefaultPlanetDimensions { get; } = new(96, 48, wrapsEastWest: true);
+    public static HexMapDimensions DefaultPlanetDimensions { get; } = new(160, 96, wrapsEastWest: true);
 
     public static HexMapDimensions DefaultStarSystemDimensions { get; } = new(28, 28, wrapsEastWest: false);
 
@@ -484,8 +484,8 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         bool is3D = !_isSymbolic2DMode;
         bool is2D = _isSymbolic2DMode;
 
-        if (_planetTerrain3DMesh is not null) _planetTerrain3DMesh.Visible = is3D;
-        if (_planetWater3DMesh is not null) _planetWater3DMesh.Visible = is3D;
+        if (_planetTerrain3DRoot is not null) _planetTerrain3DRoot.Visible = is3D;
+        if (_planetWater3DRoot is not null) _planetWater3DRoot.Visible = is3D;
         if (_planetRiver3DMesh is not null) _planetRiver3DMesh.Visible = is3D;
         if (_planetCoastGlowMesh is not null) _planetCoastGlowMesh.Visible = is3D && !_visualSkin.UseOrganicPlanetTerrain;
         if (_planetBiomeEmissiveMesh is not null) _planetBiomeEmissiveMesh.Visible = is3D;

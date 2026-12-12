@@ -103,7 +103,7 @@ public sealed class Planet
         HexMapDimensions mapDimensions,
         bool isHomeworld = false,
         PlanetMap? existingMap = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

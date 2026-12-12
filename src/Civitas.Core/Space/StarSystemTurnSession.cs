@@ -38,7 +38,7 @@ public sealed class StarSystemTurnSession
         HexMapDimensions? planetDimensions = null,
         ResourceStockpile? stockpile = null,
         bool hasSpaceport = false,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
     {
         ArgumentNullException.ThrowIfNull(map);
 

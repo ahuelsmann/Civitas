@@ -256,6 +256,18 @@ internal sealed class CampaignRestoreServiceTests
             Assert.That(restoredV2.HomeStarSystemSession.Map.EarthCoord, Is.EqualTo(new HexCoord(3, 17)));
             Assert.That(restoredV2.HomePlanetMap.RiverPaths, Is.Not.Empty);
         }
+        // V3 saves (28x28 Sol, 96x48 #53 Earth) continue restoring deterministically after #54 bumped CurrentV4.
+        MultiScaleCampaignSession v3Source = AsyncCampaignGeneratorService.GenerateSynchronously(
+            new CampaignGenerationRequest(WorldSeed.Default, RivalCount: 0, GenerationVersion: WorldGenerationVersion.CurrentV3));
+        CampaignSaveSnapshot v3Snapshot = CampaignSaveSnapshot.FromCampaign(v3Source);
+        MultiScaleCampaignSession restoredV3 = restoreService.RestoreSession(v3Snapshot);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(v3Snapshot.GenerationVersion, Is.EqualTo((int)WorldGenerationVersion.CurrentV3));
+            Assert.That(restoredV3.GenerationVersion, Is.EqualTo(WorldGenerationVersion.CurrentV3));
+            Assert.That(restoredV3.PlanetDimensions, Is.EqualTo(new HexMapDimensions(96, 48, wrapsEastWest: true)));
+            Assert.That(restoredV3.HomePlanetMap.ToTerrainArray(), Is.EqualTo(v3Source.HomePlanetMap.ToTerrainArray()));
+        }
     }
 
     [Test]
@@ -268,9 +280,12 @@ internal sealed class CampaignRestoreServiceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.Throws<ArgumentNullException>(() => restoreService.RestoreSession(null!));
+            Assert.Throws<ArgumentOutOfRangeException>(() => restoreService.RestoreSession(
+                valid,
+                new CampaignGenerationRequest(WorldSeed.Default, GenerationVersion: WorldGenerationVersion.None)));
             Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { FormatVersion = 99 }));
             Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { GenerationVersion = 0 }));
-            Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { GenerationVersion = 4 }));
+            Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { GenerationVersion = 5 }));
             Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { TurnNumber = 0 }));
             Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with
             {

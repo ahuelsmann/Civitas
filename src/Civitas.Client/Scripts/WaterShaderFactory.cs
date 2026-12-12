@@ -14,15 +14,17 @@ internal static class WaterShaderFactory
         shader_type spatial;
         render_mode cull_back, specular_schlick_ggx;
 
-        uniform float wrap_period_x = 69.282032;
+        uniform float wrap_period_x = 277.128129;
         uniform float wave_amplitude = 0.004;
         uniform float open_swell_amplitude = 0.011;
-        uniform float ripple_strength = 0.092;
+        uniform float ripple_strength = 0.28;
+        uniform float water_uv_scale = 0.16;
         uniform vec3 shallow_tint : source_color = vec3(0.24, 0.86, 0.90);
         uniform vec3 mid_azure_tint : source_color = vec3(0.114, 0.471, 0.722);
         uniform vec3 deep_tint : source_color = vec3(0.071, 0.282, 0.522);
         uniform vec3 foam_tint : source_color = vec3(0.95, 0.98, 1.00);
         uniform float shallow_glow_energy = 0.12;
+        uniform sampler2D water_normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 
         varying vec3 v_world_pos;
         varying vec4 v_color;
@@ -120,21 +122,28 @@ internal static class WaterShaderFactory
         void fragment()
         {
             float t = mod(TIME, 3600.0);
+            float period = max(wrap_period_x, 1.0);
+            float tiles_x_a = max(1.0, round(period * water_uv_scale));
+            float tiles_x_b = max(1.0, round(period * water_uv_scale * 1.5));
+            vec2 uv_a = vec2(v_world_pos.x * (tiles_x_a / period), v_world_pos.z * water_uv_scale) + vec2(t * 0.022, t * 0.014);
+            vec2 uv_b = vec2(v_world_pos.x * (tiles_x_b / period), v_world_pos.z * water_uv_scale * 1.5) + vec2(-t * 0.017, t * 0.021);
+
+            vec3 wn_a = texture(water_normal_map, uv_a).xyz * 2.0 - 1.0;
+            vec3 wn_b = texture(water_normal_map, uv_b).xyz * 2.0 - 1.0;
+            vec3 wn = normalize(vec3((wn_a.xy + wn_b.xy) * 0.65, wn_a.z * wn_b.z));
+
+            vec3 n_base = normalize(NORMAL);
+            vec3 t_proj = v_view_x - n_base * dot(n_base, v_view_x);
+            vec3 t_dir = length(t_proj) > 1e-4 ? normalize(t_proj) : normalize(cross(vec3(0.0, 1.0, 0.0), n_base));
+            vec3 b_dir = normalize(cross(t_dir, n_base));
+            if (dot(b_dir, v_view_z) < 0.0) {
+                b_dir = -b_dir;
+            }
+            NORMAL = normalize(n_base + (t_dir * wn.x + b_dir * wn.y) * ripple_strength);
+
             vec3 drift_a = vec3(t * 0.14, t * 0.11, -t * 0.09);
             vec3 drift_b = vec3(-t * 0.11, t * 0.16, t * 0.12);
-
-            float eps = 0.045;
             vec3 p0 = to_cylindrical(v_world_pos, 2.85);
-            vec3 px = to_cylindrical(v_world_pos + vec3(eps, 0.0, 0.0), 2.85);
-            vec3 pz = to_cylindrical(v_world_pos + vec3(0.0, 0.0, eps), 2.85);
-
-            float r0 = fbm2(p0 + drift_a) * 0.60 + noise3d(p0 * 2.35 + drift_b) * 0.40;
-            float rx = fbm2(px + drift_a) * 0.60 + noise3d(px * 2.35 + drift_b) * 0.40;
-            float rz = fbm2(pz + drift_a) * 0.60 + noise3d(pz * 2.35 + drift_b) * 0.40;
-
-            float d_dx = (rx - r0) / eps;
-            float d_dz = (rz - r0) / eps;
-            NORMAL = normalize(NORMAL - (v_view_x * d_dx + v_view_z * d_dz) * ripple_strength);
 
             vec3 base_lin = pow(max(v_color.rgb, vec3(0.0)), vec3(2.2));
             float shallow = clamp(v_color.a, 0.0, 1.0);
@@ -148,13 +157,13 @@ internal static class WaterShaderFactory
             ocean_base *= (0.93 + 0.14 * macro_depth);
             vec3 water_col = mix(ocean_base, shallow_tint, lagoon_band * 0.86);
 
-            // Living liquid caustics in shallows + crisp wave-band shading across open ocean (zero triangle glare).
+            // Living liquid caustics in shallows + crisp normal-modulated wavelet shading across open ocean.
             float caustic_a = noise3d(p0 * 1.45 + drift_a * 1.35);
             float caustic_b = noise3d(p0 * 2.10 - drift_b * 1.15);
             float caustics = smoothstep(0.56, 0.86, caustic_a * 0.55 + caustic_b * 0.45);
             water_col += shallow_tint * caustics * lagoon_band * 0.16;
 
-            float ripple_tone = smoothstep(0.28, 0.74, r0);
+            float ripple_tone = clamp(0.5 + (wn.x * 0.36 + wn.y * 0.28), 0.0, 1.0);
             water_col *= mix(0.93, 1.07, ripple_tone);
             water_col *= mix(1.0, mix(0.95, 1.06, v_swell_crest), v_open_ocean);
 
@@ -167,7 +176,7 @@ internal static class WaterShaderFactory
             float foam = clamp(max(max(outer_ribbon, inner_ribbon), shore_lip), 0.0, 0.88);
 
             ALBEDO = clamp(mix(water_col, foam_tint, foam), vec3(0.02), vec3(0.88));
-            ROUGHNESS = mix(0.26, 0.78, foam);
+            ROUGHNESS = mix(0.24, 0.78, foam);
             METALLIC = 0.0;
             SPECULAR = mix(0.36, 0.06, foam);
             EMISSION = shallow_tint * lagoon_band * shallow_glow_energy * 0.42;
@@ -243,7 +252,9 @@ internal static class WaterShaderFactory
         mat.SetShaderParameter("wrap_period_x", wrapPeriodX > 0.5f ? wrapPeriodX : TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX);
         mat.SetShaderParameter("wave_amplitude", skin.UseOrganicPlanetTerrain ? 0.004f : 0.002f);
         mat.SetShaderParameter("open_swell_amplitude", skin.UseOrganicPlanetTerrain ? 0.011f : 0.005f);
-        mat.SetShaderParameter("ripple_strength", skin.UseOrganicPlanetTerrain ? 0.092f : 0.072f);
+        mat.SetShaderParameter("ripple_strength", skin.UseOrganicPlanetTerrain ? 0.28f : 0.18f);
+        mat.SetShaderParameter("water_uv_scale", 0.16f);
+        mat.SetShaderParameter("water_normal_map", PbrTerrainTextureFactory.GetWaterNormalTexture());
         mat.SetShaderParameter("shallow_tint", skin.CoastGlowInnerColor with { A = 1.0f });
         mat.SetShaderParameter("mid_azure_tint", Color.FromHtml("#1D78B8"));
         mat.SetShaderParameter("deep_tint", Color.FromHtml("#124885").Lerp(deepOcean with { A = 1.0f }, 0.30f));

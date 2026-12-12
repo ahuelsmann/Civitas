@@ -131,11 +131,11 @@ internal sealed partial class ContinuousTerrainField
         {
             return kind switch
             {
-                TerrainKind.DesertDunes => Color.FromHtml("#4B5563"),
-                TerrainKind.Hills => Color.FromHtml("#A6AEBA"),
+                TerrainKind.DesertDunes => Color.FromHtml("#3C4452"),
+                TerrainKind.Hills => Color.FromHtml("#B4BCC7"),
                 TerrainKind.Mountain => Color.FromHtml("#B8BFC9"),
-                TerrainKind.Desert when (variant.Index & 1) == 1 => Color.FromHtml("#4D5663"),
-                _ => Color.FromHtml("#9CA3AF"),
+                TerrainKind.Desert when (variant.Index & 1) == 1 => Color.FromHtml("#8C94A2"),
+                _ => Color.FromHtml("#A4ACB8"),
             };
         }
 
@@ -143,13 +143,13 @@ internal sealed partial class ContinuousTerrainField
         {
             return kind switch
             {
-                TerrainKind.Desert => Color.FromHtml("#C26F49"),
-                TerrainKind.DesertDunes => Color.FromHtml("#CE7C52"),
-                TerrainKind.Hills => Color.FromHtml("#9B553C"),
-                TerrainKind.Mountain => Color.FromHtml("#7D4234"),
-                TerrainKind.Volcano => Color.FromHtml("#5D3028"),
-                TerrainKind.Snow => Color.FromHtml("#D6CFC8"),
-                TerrainKind.Glacier => Color.FromHtml("#AEBAC6"),
+                TerrainKind.Desert => Color.FromHtml("#BA6440"),
+                TerrainKind.DesertDunes => Color.FromHtml("#CA754B"),
+                TerrainKind.Hills => Color.FromHtml("#964B34"),
+                TerrainKind.Mountain => Color.FromHtml("#7B3B2B"),
+                TerrainKind.Volcano => Color.FromHtml("#5E2E24"),
+                TerrainKind.Snow => Color.FromHtml("#E6E1DD"),
+                TerrainKind.Glacier => Color.FromHtml("#BCC8D4"),
                 TerrainKind.Oasis => Color.FromHtml("#B8764D"),
                 TerrainKind.Tundra => Color.FromHtml("#A3634B"),
                 _ => Color.FromHtml("#B46945"),
@@ -183,5 +183,114 @@ internal sealed partial class ContinuousTerrainField
             Math.Clamp(baseColor.G + shift, 0.04f, 0.94f),
             Math.Clamp(baseColor.B + (shift * 0.6f), 0.04f, 0.94f),
             1.0f);
+    }
+
+    private bool TrySampleCachedTriangleHeight(float worldX, float worldZ, out float height)
+    {
+        if (worldZ < _minZ || worldZ >= MaxZ)
+        {
+            height = 0.0f;
+            return false;
+        }
+
+        float wx = WrapWorldX(worldX);
+        if (!_dimensions.WrapsEastWest && (wx < _minX || wx >= MaxX))
+        {
+            height = 0.0f;
+            return false;
+        }
+
+        int baseIx = (int)MathF.Floor((wx - _minX) / _stepX);
+        int baseIz = (int)MathF.Floor((worldZ - _minZ) / _stepZ);
+
+        for (int dz = -1; dz <= 1; dz++)
+        {
+            int iz = baseIz + dz;
+            if (iz < 0 || iz >= _nz - 1)
+            {
+                continue;
+            }
+
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int ix = baseIx + dx;
+                if (!_dimensions.WrapsEastWest && (ix < 0 || ix >= _nx - 1))
+                {
+                    continue;
+                }
+
+                float shiftX = 0.0f;
+                int wrappedIx = ix;
+                if (_dimensions.WrapsEastWest)
+                {
+                    if (ix < 0)
+                    {
+                        wrappedIx = ix + _nx;
+                        shiftX = -_wrapPeriodX;
+                    }
+                    else if (ix >= _nx)
+                    {
+                        wrappedIx = ix - _nx;
+                        shiftX = _wrapPeriodX;
+                    }
+                }
+
+                Vector3 p00 = GetGridVertex(wrappedIx, iz).Position + new Vector3(shiftX, 0.0f, 0.0f);
+                Vector3 p10 = GetGridVertex(wrappedIx + 1, iz).Position + new Vector3(shiftX + (wrappedIx + 1 >= _nx && _dimensions.WrapsEastWest ? _wrapPeriodX : 0.0f), 0.0f, 0.0f);
+                Vector3 p01 = GetGridVertex(wrappedIx, iz + 1).Position + new Vector3(shiftX, 0.0f, 0.0f);
+                Vector3 p11 = GetGridVertex(wrappedIx + 1, iz + 1).Position + new Vector3(shiftX + (wrappedIx + 1 >= _nx && _dimensions.WrapsEastWest ? _wrapPeriodX : 0.0f), 0.0f, 0.0f);
+
+                bool flipDiag = ((wrappedIx + iz) & 1) == 1;
+                if (flipDiag)
+                {
+                    if (TryInterpolateTriangleXZ(wx, worldZ, p00, p10, p11, out height) ||
+                        TryInterpolateTriangleXZ(wx, worldZ, p00, p11, p01, out height))
+                    {
+                        return true;
+                    }
+                }
+                else
+                {
+                    if (TryInterpolateTriangleXZ(wx, worldZ, p00, p10, p01, out height) ||
+                        TryInterpolateTriangleXZ(wx, worldZ, p10, p11, p01, out height))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        height = 0.0f;
+        return false;
+    }
+
+    private static bool TryInterpolateTriangleXZ(float px, float pz, Vector3 a, Vector3 b, Vector3 c, out float y)
+    {
+        float v0x = b.X - a.X;
+        float v0z = b.Z - a.Z;
+        float v1x = c.X - a.X;
+        float v1z = c.Z - a.Z;
+        float v2x = px - a.X;
+        float v2z = pz - a.Z;
+
+        float denom = (v0x * v1z) - (v1x * v0z);
+        if (MathF.Abs(denom) < 1e-7f)
+        {
+            y = 0.0f;
+            return false;
+        }
+
+        float invDenom = 1.0f / denom;
+        float u = ((v2x * v1z) - (v1x * v2z)) * invDenom;
+        float v = ((v0x * v2z) - (v2x * v0z)) * invDenom;
+        float w = 1.0f - u - v;
+        if (u >= -1e-4f && v >= -1e-4f && w >= -1e-4f)
+        {
+            y = (w * a.Y) + (u * b.Y) + (v * c.Y);
+            return true;
+        }
+
+        y = 0.0f;
+        return false;
     }
 }

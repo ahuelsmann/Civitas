@@ -6,6 +6,9 @@ namespace Civitas.Core.Generation;
 /// </summary>
 public enum WorldGenerationVersion
 {
+    /// <summary>Unspecified/unset generation version.</summary>
+    None = 0,
+
     /// <summary>Pre-#52 world, deposit, galaxy, and weather generation (used when restoring v1 saves).</summary>
     LegacyV1 = 1,
 
@@ -14,4 +17,7 @@ public enum WorldGenerationVersion
 
     /// <summary>#53 Earth-inspired mega-continents and real 8-planet Sol system layout.</summary>
     CurrentV3 = 3,
+
+    /// <summary>#54 true-proportion 160x96 Giant Earth, authentic Mars canyons/shield volcanoes &amp; Moon impact craters.</summary>
+    CurrentV4 = 4,
 }

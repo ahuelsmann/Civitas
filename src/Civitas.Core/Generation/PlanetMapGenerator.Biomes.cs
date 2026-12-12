@@ -18,13 +18,12 @@ public static partial class PlanetMapGenerator
         bool[] isLand,
         WorldSeed climateSeed,
         TerrainKind[] terrain,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
     {
         bool isMoonSurface = bodyKind == PlanetBodyKind.Moon;
         bool useLargeWorldBiomes = generationVersion >= WorldGenerationVersion.CurrentV2 && dimensions.TotalTiles > 1200;
         long polarLatFloor = PctQ30(86);
         long tundraLatFloor = PctQ30(76);
-        long equatorialLatCeiling = PctQ30(35);
         long volcanoRidgeThreshold = PctQ30(profile.VolcanoThresholdPercent);
 
         int landCount = 0;
@@ -59,23 +58,7 @@ public static partial class PlanetMapGenerator
 
             if (isMoonSurface)
             {
-                if (r >= PctQ30(82) && elev >= PctQ30(50))
-                {
-                    terrain[i] = TerrainKind.Mountain;
-                }
-                else if (elev >= PctQ30(58) || r >= PctQ30(72))
-                {
-                    terrain[i] = TerrainKind.Hills;
-                }
-                else if (m < PctQ30(36))
-                {
-                    terrain[i] = TerrainKind.DesertDunes;
-                }
-                else
-                {
-                    terrain[i] = TerrainKind.Desert;
-                }
-
+                terrain[i] = ClassifyMoonTileTerrain(elev, r, m, generationVersion);
                 continue;
             }
 
@@ -134,145 +117,14 @@ public static partial class PlanetMapGenerator
 
             if (kind == PlanetKind.Mars)
             {
-                if (elev >= profile.HillThresholdQ30)
-                {
-                    terrain[i] = TerrainKind.Hills;
-                }
-                else if (r >= PctQ30(56) || m < PctQ30(28))
-                {
-                    terrain[i] = TerrainKind.DesertDunes;
-                }
-                else
-                {
-                    terrain[i] = TerrainKind.Desert;
-                }
-
+                terrain[i] = ClassifyMarsTileTerrain(elev, r, m, profile, generationVersion);
                 continue;
             }
 
-            bool isEquatorialBelt = kind == PlanetKind.AridMars
-                ? absLat <= PctQ30(68)
-                : absLat <= (useLargeWorldBiomes ? PctQ30(40) : equatorialLatCeiling);
-
-            if (!isEquatorialBelt)
-            {
-                // Temperate mid-latitudes: cohesive Grassland, Plains, Forest groves, occasional Hills, rare Marsh.
-                if (elev >= profile.HillThresholdQ30)
-                {
-                    terrain[i] = TerrainKind.Hills;
-                }
-                else if (m >= PctQ30(74) && elev <= PctQ30(51))
-                {
-                    terrain[i] = TerrainKind.Marsh;
-                }
-                else if (m >= profile.ForestMoistureThresholdQ30 && elev <= profile.ForestElevationCeilingQ30 && kind != PlanetKind.AridMars)
-                {
-                    terrain[i] = TerrainKind.Forest;
-                }
-                else if (kind == PlanetKind.AridMars && m < PctQ30(48))
-                {
-                    terrain[i] = m < PctQ30(32) ? TerrainKind.DesertDunes : TerrainKind.Desert;
-                }
-                else
-                {
-                    terrain[i] = m < PctQ30(44) ? TerrainKind.Plains : TerrainKind.Grassland;
-                }
-
-                continue;
-            }
-
-            if (!useLargeWorldBiomes)
-            {
-                // Standard <= 40x28 warm subtropical & equatorial belt (preserves golden hashes & tests).
-                if (elev >= profile.HillThresholdQ30)
-                {
-                    terrain[i] = m < PctQ30(28) ? TerrainKind.DesertDunes : TerrainKind.Hills;
-                }
-                else if (m >= PctQ30(68) && elev <= profile.ForestElevationCeilingQ30 && kind != PlanetKind.AridMars)
-                {
-                    terrain[i] = m >= PctQ30(79) && elev <= PctQ30(50)
-                        ? TerrainKind.Marsh
-                        : TerrainKind.Jungle;
-                }
-                else if (m >= PctQ30(57) && elev <= profile.ForestElevationCeilingQ30 && kind != PlanetKind.AridMars)
-                {
-                    terrain[i] = TerrainKind.Forest;
-                }
-                else if (m >= PctQ30(29) && kind != PlanetKind.AridMars)
-                {
-                    terrain[i] = m < PctQ30(43) ? TerrainKind.Plains : TerrainKind.Grassland;
-                }
-                else if (roll < 12)
-                {
-                    terrain[i] = TerrainKind.Oasis;
-                }
-                else if (r >= PctQ30(58) || m < PctQ30(25))
-                {
-                    terrain[i] = TerrainKind.DesertDunes;
-                }
-                else
-                {
-                    terrain[i] = TerrainKind.Desert;
-                }
-
-                continue;
-            }
-
-            // Large worlds (> 1200 tiles, e.g. 72x46): lush equatorial Jungle belt & subtropical arid/savanna belt.
-            bool isDeepTropics = absLat <= PctQ30(22) && kind != PlanetKind.AridMars;
-            if (elev >= profile.HillThresholdQ30)
-            {
-                terrain[i] = m < PctQ30(30) ? TerrainKind.DesertDunes : TerrainKind.Hills;
-            }
-            else if (isDeepTropics && m >= PctQ30(54) && elev <= profile.ForestElevationCeilingQ30)
-            {
-                terrain[i] = m >= PctQ30(80) && elev <= PctQ30(50)
-                    ? TerrainKind.Marsh
-                    : TerrainKind.Jungle;
-            }
-            else if (!isDeepTropics && m >= PctQ30(68) && elev <= profile.ForestElevationCeilingQ30 && kind != PlanetKind.AridMars)
-            {
-                terrain[i] = m >= PctQ30(80) && elev <= PctQ30(50)
-                    ? TerrainKind.Marsh
-                    : TerrainKind.Jungle;
-            }
-            else if (m >= PctQ30(54) && elev <= profile.ForestElevationCeilingQ30 && kind != PlanetKind.AridMars)
-            {
-                terrain[i] = TerrainKind.Forest;
-            }
-            else if (m >= PctQ30(33) && kind != PlanetKind.AridMars)
-            {
-                terrain[i] = m < (isDeepTropics ? PctQ30(43) : PctQ30(50)) ? TerrainKind.Plains : TerrainKind.Grassland;
-            }
-            else if (roll < 12)
-            {
-                terrain[i] = TerrainKind.Oasis;
-            }
-            else if (r >= PctQ30(60) || m < PctQ30(24))
-            {
-                terrain[i] = TerrainKind.DesertDunes;
-            }
-            else
-            {
-                terrain[i] = TerrainKind.Desert;
-            }
+            terrain[i] = ClassifyTemperateOrEquatorialTile(kind, profile, elev, r, m, absLat, roll, useLargeWorldBiomes);
         }
 
-        // Enforce 70/30 visual-calm Mountain budget (~5-7% of land on EarthLike) by demoting excess peaks to Hills.
-        if (!isMoonSurface && kind == PlanetKind.EarthLike && landCount > 0)
-        {
-            int maxMountains = Math.Max(2, (landCount * 7) / 100);
-            if (mountainCandidates.Count > maxMountains)
-            {
-                mountainCandidates.Sort((a, b) => b.Score.CompareTo(a.Score));
-                for (int k = maxMountains; k < mountainCandidates.Count; k++)
-                {
-                    terrain[mountainCandidates[k].Index] = TerrainKind.Hills;
-                }
-
-                mountainCandidates.RemoveRange(maxMountains, mountainCandidates.Count - maxMountains);
-            }
-        }
+        ApplyMountainBudget(kind, isMoonSurface, landCount, mountainCandidates, terrain, generationVersion);
 
         // Place rare spaced Volcanoes (capped at 1-2 on normal planets, never adjacent to each other).
         if (volcanoCandidates.Count > 0 && maxVolcanoes > 0)
@@ -418,7 +270,7 @@ public static partial class PlanetMapGenerator
         bool[] isLand,
         TerrainKind[] terrain,
         WorldSeed climateSeed,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
     {
         if (bodyKind == PlanetBodyKind.Moon || kind != PlanetKind.EarthLike || dimensions.TotalTiles < 250)
         {
@@ -443,11 +295,18 @@ public static partial class PlanetMapGenerator
         PlanetBodyKind? bodyKind,
         bool[] isLand,
         TerrainKind[] terrain,
-        WorldSeed climateSeed)
+        WorldSeed climateSeed,
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4,
+        MarsLandmarkLayoutQ30 landmarks = default)
     {
         if (bodyKind == PlanetBodyKind.Moon || kind != PlanetKind.Mars || dimensions.TotalTiles < 100)
         {
             return;
+        }
+
+        if (generationVersion >= WorldGenerationVersion.CurrentV4)
+        {
+            PlaceOlympusMonsVolcano(dimensions, isLand, terrain, landmarks);
         }
 
         EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Volcano, [TerrainKind.Mountain, TerrainKind.Hills], minAbsLatPct: 0, maxAbsLatPct: 75, avoidPolarRows: true);

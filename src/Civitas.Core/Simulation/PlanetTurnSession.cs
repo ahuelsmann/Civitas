@@ -99,7 +99,7 @@ public sealed partial class PlanetTurnSession
         WorldSeed worldSeed,
         PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial,
         bool[]? riverTiles = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV3)
+        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -190,6 +190,7 @@ public sealed partial class PlanetTurnSession
         WorldSeed = worldSeed;
         BodyKind = bodyKind;
         _generationVersion = generationVersion;
+        GenerationVersion = generationVersion;
         BorderGrid = borderGrid;
         Fog = new FogGrid(dimensions);
         Weather = new WeatherGrid(dimensions);
@@ -231,6 +232,11 @@ public sealed partial class PlanetTurnSession
     /// Gets the celestial body classification governing atmosphere and weather support.
     /// </summary>
     public PlanetBodyKind BodyKind { get; }
+
+    /// <summary>
+    /// Gets the procedural world-generation version governing this planet session.
+    /// </summary>
+    public WorldGenerationVersion GenerationVersion { get; }
 
     /// <summary>
     /// Gets the planetary terrain buffer in row-major odd-r offset order.
