@@ -192,6 +192,19 @@ public sealed class RivalNationState
         RefreshVision(dimensions);
     }
 
+    internal bool DismissSettler(HexMapDimensions dimensions)
+    {
+        ArgumentNullException.ThrowIfNull(dimensions);
+        if (!Settler.IsAlive)
+        {
+            return false;
+        }
+
+        Settler = Settler with { MovementPoints = 0, IsAlive = false };
+        RefreshVision(dimensions);
+        return true;
+    }
+
     /// <summary>
     /// Atomically validates the entire <paramref name="steps"/> path before moving the living Settler,
     /// deducting terrain movement cost and revealing Fog radius 2 at every traversed step.

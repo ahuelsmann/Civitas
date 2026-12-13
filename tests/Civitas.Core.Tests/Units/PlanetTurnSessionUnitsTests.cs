@@ -214,4 +214,165 @@ internal sealed class PlanetTurnSessionUnitsTests
         Assert.That(session.LastUnitActionResult?.Succeeded, Is.False);
         Assert.That(recruitedSettler.IsAlive, Is.True);
     }
+
+    [Test]
+    public void SessionPlacesUnitOnEmptyTileWithFullStatsAndBoundsValidation()
+    {
+        var dims = new HexMapDimensions(width: 16, height: 10, wrapsEastWest: true);
+        TerrainKind[] terrain = CreateGrasslandTerrain(dims);
+        terrain[(5 * dims.Width) + 1] = TerrainKind.Mountain;
+        terrain[(5 * dims.Width) + 2] = TerrainKind.Ocean;
+        var start = HexCoord.FromOffset(4, 5);
+        var session = new PlanetTurnSession(dims, terrain, new BorderGrid(dims), start);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            session.TryPlaceOrReplaceUnit(start, (UnitKind)999, out _, out _));
+        Assert.Throws<ArgumentException>(() =>
+            session.TryPlaceOrReplaceUnit(start, UnitKind.Warrior, out _, out _, ownerCivId: " "));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(session.TryPlaceOrReplaceUnit(HexCoord.FromOffset(4, -1), UnitKind.Warrior, out PlanetaryUnitState? oobUnit, out IReadOnlyList<int> oobRemoved), Is.False);
+            Assert.That(oobUnit, Is.Null);
+            Assert.That(oobRemoved, Is.Empty);
+
+            Assert.That(session.TryPlaceOrReplaceUnit(HexCoord.FromOffset(1, 5), UnitKind.Warrior, out _, out _), Is.False);
+            Assert.That(session.TryPlaceOrReplaceUnit(HexCoord.FromOffset(2, 5), UnitKind.Warrior, out _, out _, allowWaterTerrain: false), Is.False);
+            Assert.That(session.TryPlaceOrReplaceUnit(HexCoord.FromOffset(1, 5), UnitKind.Warrior, out _, out _, allowWaterTerrain: true), Is.False);
+        }
+
+        HexCoord emptyTile = HexCoord.FromOffset(11, 5);
+        Assert.That(session.Fog.GetVisibility(emptyTile), Is.EqualTo(VisibilityState.Unexplored));
+        Assert.That(session.TryPlaceOrReplaceUnit(emptyTile, UnitKind.Warrior, out PlanetaryUnitState? warrior, out IReadOnlyList<int> emptyReplaced), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(warrior, Is.Not.Null);
+            Assert.That(emptyReplaced, Is.Empty);
+            Assert.That(warrior!.Kind, Is.EqualTo(UnitKind.Warrior));
+            Assert.That(warrior.Position, Is.EqualTo(emptyTile));
+            Assert.That(warrior.MovementPoints, Is.EqualTo(warrior.MaxMovementPoints));
+            Assert.That(warrior.ActionPoints, Is.EqualTo(warrior.MaxActionPoints));
+            Assert.That(warrior.Health, Is.EqualTo(PlanetaryUnitState.MaxHealth));
+            Assert.That(session.Fog.GetVisibility(emptyTile), Is.EqualTo(VisibilityState.Visible));
+
+            Assert.That(session.TryPlaceOrReplaceUnit(HexCoord.FromOffset(2, 5), UnitKind.Warrior, out PlanetaryUnitState? waterUnit, out _, allowWaterTerrain: true), Is.True);
+            Assert.That(waterUnit!.Position, Is.EqualTo(HexCoord.FromOffset(2, 5)));
+        }
+    }
+
+    [Test]
+    public void SessionReplacesStackedAndDeadUnitsAndDismissesRivalSettler()
+    {
+        var dims = new HexMapDimensions(width: 18, height: 12, wrapsEastWest: true);
+        TerrainKind[] terrain = CreateGrasslandTerrain(dims);
+        var stockpile = new ResourceStockpile(food: 20, materials: 20, energy: 10, credits: 50);
+        var start = HexCoord.FromOffset(2, 2);
+        var session = new PlanetTurnSession(dims, terrain, new BorderGrid(dims), start, initialStockpile: stockpile);
+        session.EnableRivalNations(WorldSeed.Default, rivalCount: 1);
+
+        // Replace stacked player + hostile units (plus a defeated dead unit) on the same wrapped coordinate.
+        HexCoord stackTile = HexCoord.FromOffset(8, 5);
+        PlanetaryUnitState? guard = session.RecruitUnit(UnitKind.BorderGuard, stackTile);
+        PlanetaryUnitState? hostile = session.SpawnHostileUnit(UnitKind.SecretAgent, stackTile, "rival-aurelia");
+        Assert.That(guard, Is.Not.Null);
+        Assert.That(hostile, Is.Not.Null);
+        hostile!.ApplyDamage(PlanetaryUnitState.MaxHealth);
+        Assert.That(hostile.IsAlive, Is.False);
+
+        HexCoord wrappedStackTile = HexCoord.FromOffset(dims.Width + 8, 5);
+        Assert.That(session.TryPlaceOrReplaceUnit(wrappedStackTile, UnitKind.RoadBuilder, out PlanetaryUnitState? roadBuilder, out IReadOnlyList<int> stackReplaced), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(stackReplaced, Is.EqualTo(new[] { guard!.Id, hostile.Id }));
+            Assert.That(session.TryGetUnit(guard.Id, out _), Is.False);
+            Assert.That(session.TryGetUnit(hostile.Id, out _), Is.False);
+            Assert.That(roadBuilder!.Position, Is.EqualTo(stackTile));
+            Assert.That(roadBuilder.Kind, Is.EqualTo(UnitKind.RoadBuilder));
+        }
+
+        // Replacing on a rival AI Settler's tile dismisses the rival Settler cleanly.
+        RivalNationState rival = session.RivalNations[0];
+        HexCoord? rivalSettlerCoord = rival.SettlerPosition;
+        Assert.That(rivalSettlerCoord, Is.Not.Null);
+        Assert.That(session.TryPlaceOrReplaceUnit(rivalSettlerCoord!.Value, UnitKind.Warrior, out PlanetaryUnitState? warriorOnRival, out _), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(warriorOnRival!.Position, Is.EqualTo(rivalSettlerCoord.Value));
+            Assert.That(rival.Settler.IsAlive, Is.False);
+            Assert.That(rival.SettlerPosition, Is.Null);
+        }
+    }
+
+    [Test]
+    public void SessionKeepsPrimarySettlerConsistentAcrossReplacementPromotionAndSettle()
+    {
+        var dims = new HexMapDimensions(width: 16, height: 10, wrapsEastWest: true);
+        TerrainKind[] terrain = CreateGrasslandTerrain(dims);
+        var start = HexCoord.FromOffset(4, 5);
+        var session = new PlanetTurnSession(dims, terrain, new BorderGrid(dims), start);
+
+        // Placing a second Settler preserves the original primary Settler.
+        HexCoord secondSettlerTile = HexCoord.FromOffset(9, 5);
+        Assert.That(session.TryPlaceOrReplaceUnit(secondSettlerTile, UnitKind.Settler, out PlanetaryUnitState? extraSettler, out _), Is.True);
+        Assert.That(session.Settler.Position, Is.EqualTo(start));
+
+        // Replacing primary Settler promotes the remaining living player Settler (matching RestoreState).
+        int originalSettlerId = session.Units[0].Id;
+        Assert.That(session.TryPlaceOrReplaceUnit(start, UnitKind.SecretPolice, out _, out IReadOnlyList<int> settlerReplaced), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(settlerReplaced, Is.EqualTo(new[] { originalSettlerId }));
+            Assert.That(session.Settler.IsAlive, Is.True);
+            Assert.That(session.Settler.Position, Is.EqualTo(secondSettlerTile));
+        }
+
+        // Removing the promoted Settler marks Settler inactive.
+        Assert.That(session.TryRemoveUnitsAt(secondSettlerTile, out IReadOnlyList<int> removedExtra), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(removedExtra, Is.EqualTo(new[] { extraSettler!.Id }));
+            Assert.That(session.Settler.IsAlive, Is.False);
+        }
+
+        // Hostile Settler placement does NOT hijack player Settler snapshot.
+        Assert.That(session.TryPlaceOrReplaceUnit(HexCoord.FromOffset(10, 5), UnitKind.Settler, out _, out _, ownerCivId: "rival-valkyria"), Is.True);
+        Assert.That(session.Settler.IsAlive, Is.False);
+
+        // Placing a new player Settler after settling/removal reactivates primary Settler tracking.
+        HexCoord newSettlerTile = HexCoord.FromOffset(6, 5);
+        Assert.That(session.TryPlaceOrReplaceUnit(newSettlerTile, UnitKind.Settler, out PlanetaryUnitState? newSettler, out _), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(session.Settler.IsAlive, Is.True);
+            Assert.That(session.Settler.Position, Is.EqualTo(newSettlerTile));
+            Assert.That(session.Settler.MovementPoints, Is.EqualTo(newSettler!.MaxMovementPoints));
+            Assert.That(session.TrySettle(), Is.True);
+            Assert.That(session.Settler.IsAlive, Is.False);
+            Assert.That(session.GetSettlementStage(newSettlerTile), Is.EqualTo(SettlementStage.PioneerCamp));
+        }
+    }
+
+    [Test]
+    public void SessionRemovesUnitsAndRevealsToolboxAreaWithValidation()
+    {
+        var dims = new HexMapDimensions(width: 16, height: 10, wrapsEastWest: true);
+        TerrainKind[] terrain = CreateGrasslandTerrain(dims);
+        var start = HexCoord.FromOffset(4, 5);
+        var session = new PlanetTurnSession(dims, terrain, new BorderGrid(dims), start);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.RevealToolboxArea(start, radius: -1));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(session.TryRemoveUnitsAt(HexCoord.FromOffset(4, -1), out IReadOnlyList<int> oobDel), Is.False);
+            Assert.That(oobDel, Is.Empty);
+            Assert.That(session.TryRemoveUnitsAt(HexCoord.FromOffset(9, 5), out IReadOnlyList<int> emptyDel), Is.False);
+            Assert.That(emptyDel, Is.Empty);
+            Assert.That(session.RevealToolboxArea(HexCoord.FromOffset(4, -1)), Is.False);
+
+            HexCoord farTile = HexCoord.FromOffset(13, 5);
+            Assert.That(session.Fog.GetVisibility(farTile), Is.EqualTo(VisibilityState.Unexplored));
+            Assert.That(session.RevealToolboxArea(farTile, radius: 2), Is.True);
+            Assert.That(session.Fog.GetVisibility(farTile), Is.EqualTo(VisibilityState.Visible));
+        }
+    }
 }

@@ -1,3 +1,4 @@
+using Civitas.Application.Presentation;
 using Civitas.Application.Services;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
@@ -157,5 +158,47 @@ internal sealed class JsonCampaignSaveServiceTests
         }
 
         return center;
+    }
+
+    [Test]
+    public async Task SaveAndLoadPreservesOptionalShowcaseFigurePlacementsAsync()
+    {
+        var campaign = AsyncCampaignGeneratorService.GenerateSynchronously(
+            new CampaignGenerationRequest(
+                new WorldSeed(918273645UL),
+                PlanetDimensions: new HexMapDimensions(20, 12, wrapsEastWest: true),
+                StarSystemDimensions: new HexMapDimensions(15, 11, wrapsEastWest: false),
+                GalaxyDimensions: new HexMapDimensions(15, 11, wrapsEastWest: false),
+                RivalCount: 0,
+                RevealStartingSlice: true));
+
+        ShowcaseFigureSaveEntry[] showcases =
+        [
+            new ShowcaseFigureSaveEntry(3, 4, ShowcaseFigureKind.AltayMbt),
+            new ShowcaseFigureSaveEntry(5, 6, ShowcaseFigureKind.TaiKaan),
+        ];
+
+        CampaignSaveSnapshot original = CampaignSaveSnapshot.FromCampaign(campaign) with
+        {
+            ShowcaseFigures = showcases,
+        };
+
+        string savePath = Path.Combine(Path.GetTempPath(), $"civitas-showcase-{Guid.NewGuid():N}.json");
+        try
+        {
+            var service = new JsonCampaignSaveService();
+            await service.SaveAsync(original, savePath).ConfigureAwait(false);
+            CampaignSaveSnapshot? loaded = await service.LoadAsync(savePath).ConfigureAwait(false);
+
+            Assert.That(loaded, Is.Not.Null);
+            Assert.That(loaded!.ShowcaseFigures, Is.EqualTo(showcases));
+        }
+        finally
+        {
+            if (File.Exists(savePath))
+            {
+                File.Delete(savePath);
+            }
+        }
     }
 }

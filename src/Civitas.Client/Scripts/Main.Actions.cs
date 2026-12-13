@@ -78,6 +78,7 @@ public partial class Main
         _citySelectedCoord = null;
         _cityStatusMessage = null;
         CancelMovePathDrag();
+        _figureToolbox?.CancelDrag();
         _activeSeed = nextSeed;
         _sceneBuilder.ApplyCampaign(nextSeed, generated);
 

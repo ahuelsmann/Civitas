@@ -147,6 +147,87 @@ public sealed partial class PlanetTurnSession
     }
 
     /// <summary>
+    /// Atomically removes any existing planetary units at <paramref name="coord"/> and places a newly spawned
+    /// unit of <paramref name="kind"/> at <paramref name="coord"/> with full movement points, action points, and health.
+    /// </summary>
+    public bool TryPlaceOrReplaceUnit(
+        HexCoord coord,
+        UnitKind kind,
+        [NotNullWhen(true)] out PlanetaryUnitState? placedUnit,
+        out IReadOnlyList<int> replacedUnitIds,
+        string ownerCivId = PlanetaryUnitState.DefaultPlayerCivId,
+        bool allowWaterTerrain = false)
+    {
+        _ = UnitCatalog.GetSpec(kind);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerCivId);
+
+        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+            !IsTerrainValidForToolboxUnit(_terrain[tileIndex], allowWaterTerrain))
+        {
+            placedUnit = null;
+            replacedUnitIds = [];
+            return false;
+        }
+
+        _ = TryRemoveUnitsAtCanonical(canonicalCoord, out IReadOnlyList<int> removedIds, refreshVisionOnRemoval: false);
+
+        var unit = new PlanetaryUnitState(
+            _nextUnitId++,
+            kind,
+            canonicalCoord,
+            ownerCivId);
+        _units.Add(unit);
+
+        if (_primarySettlerUnitId is null &&
+            kind == UnitKind.Settler &&
+            string.Equals(ownerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
+        {
+            _primarySettlerUnitId = unit.Id;
+            Settler = new SettlerUnit(
+                unit.Position,
+                unit.MovementPoints,
+                unit.MaxMovementPoints,
+                IsAlive: true);
+        }
+
+        RefreshActiveVision();
+        placedUnit = unit;
+        replacedUnitIds = removedIds;
+        return true;
+    }
+
+    /// <summary>
+    /// Removes all planetary units (including any rival AI Settler) currently occupying <paramref name="coord"/>
+    /// and synchronizes active vision and primary Settler tracking.
+    /// </summary>
+    public bool TryRemoveUnitsAt(HexCoord coord, out IReadOnlyList<int> removedUnitIds)
+    {
+        if (!Dimensions.TryResolveAxialIndex(coord, out _, out HexCoord canonicalCoord))
+        {
+            removedUnitIds = [];
+            return false;
+        }
+
+        return TryRemoveUnitsAtCanonical(canonicalCoord, out removedUnitIds, refreshVisionOnRemoval: true);
+    }
+
+    /// <summary>
+    /// Reveals Fog-of-War within <paramref name="radius"/> hexes around <paramref name="coord"/>
+    /// when placing a non-unit showcase figure from the runtime toolbox.
+    /// </summary>
+    public bool RevealToolboxArea(HexCoord coord, int radius = SettlerVisionRadius)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(radius);
+        if (!Dimensions.TryResolveAxialIndex(coord, out _, out HexCoord canonicalCoord))
+        {
+            return false;
+        }
+
+        Fog.RevealRadius(canonicalCoord, radius);
+        return true;
+    }
+
+    /// <summary>
     /// Returns all adjacent passable coordinates unit <paramref name="unitId"/> can currently enter.
     /// </summary>
     public IReadOnlyList<HexCoord> GetValidMoveTargets(int unitId)
@@ -339,24 +420,40 @@ public sealed partial class PlanetTurnSession
 
     private void SyncPrimarySettlerState()
     {
-        if (!_primarySettlerUnitId.HasValue)
-        {
-            return;
-        }
-
-        if (TryGetUnit(_primarySettlerUnitId.Value, out PlanetaryUnitState? primarySettler) && primarySettler.IsAlive)
+        if (_primarySettlerUnitId.HasValue &&
+            TryGetUnit(_primarySettlerUnitId.Value, out PlanetaryUnitState? primarySettler) &&
+            primarySettler.IsAlive)
         {
             Settler = new SettlerUnit(
                 primarySettler.Position,
                 primarySettler.MovementPoints,
                 primarySettler.MaxMovementPoints,
                 IsAlive: true);
+            return;
         }
-        else
+
+        foreach (PlanetaryUnitState candidate in _units)
+        {
+            if (candidate.Kind == UnitKind.Settler &&
+                candidate.IsAlive &&
+                string.Equals(candidate.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
+            {
+                _primarySettlerUnitId = candidate.Id;
+                Settler = new SettlerUnit(
+                    candidate.Position,
+                    candidate.MovementPoints,
+                    candidate.MaxMovementPoints,
+                    IsAlive: true);
+                return;
+            }
+        }
+
+        if (_primarySettlerUnitId.HasValue || Settler.IsAlive)
         {
             Settler = new SettlerUnit(Settler.Position, 0, Settler.MaxMovementPoints, IsAlive: false);
-            _primarySettlerUnitId = null;
         }
+
+        _primarySettlerUnitId = null;
     }
 
     private bool IsAdjacent(HexCoord origin, HexCoord canonicalTarget) =>
@@ -374,5 +471,75 @@ public sealed partial class PlanetTurnSession
 
         primarySettler = null;
         return false;
+    }
+
+    private static bool IsTerrainValidForToolboxUnit(TerrainKind terrain, bool allowWaterTerrain) =>
+        terrain.IsPassableByLandUnit() || (allowWaterTerrain && terrain.IsWaterTerrain());
+
+    private bool TryRemoveUnitsAtCanonical(
+        HexCoord canonicalCoord,
+        out IReadOnlyList<int> removedUnitIds,
+        bool refreshVisionOnRemoval)
+    {
+        List<int>? removed = null;
+        bool removedPrimarySettler = false;
+
+        for (int i = _units.Count - 1; i >= 0; i--)
+        {
+            PlanetaryUnitState existing = _units[i];
+            if (existing.Position != canonicalCoord)
+            {
+                continue;
+            }
+
+            removed ??= [];
+            removed.Add(existing.Id);
+            if (_primarySettlerUnitId == existing.Id)
+            {
+                removedPrimarySettler = true;
+            }
+
+            _units.RemoveAt(i);
+        }
+
+        bool dismissedRivalSettler = false;
+        if (_aiCoordinator is not null)
+        {
+            foreach (AI.RivalNationState rival in _aiCoordinator.Rivals)
+            {
+                if (rival.SettlerPosition == canonicalCoord && rival.DismissSettler(Dimensions))
+                {
+                    dismissedRivalSettler = true;
+                }
+            }
+        }
+
+        if (removed is null && !dismissedRivalSettler)
+        {
+            removedUnitIds = [];
+            return false;
+        }
+
+        if (removed is not null)
+        {
+            removed.Reverse();
+            if (removedPrimarySettler)
+            {
+                SyncPrimarySettlerState();
+            }
+
+            removedUnitIds = removed.AsReadOnly();
+        }
+        else
+        {
+            removedUnitIds = [];
+        }
+
+        if (refreshVisionOnRemoval)
+        {
+            RefreshActiveVision();
+        }
+
+        return true;
     }
 }

@@ -21,6 +21,7 @@ public partial class Main : Node3D
     private CommandLedgerHud _hud = null!;
     private SpaceOperationsHud _spaceHud = null!;
     private PauseGameMenuOverlay _pauseMenu = null!;
+    private FigureToolboxOverlay _figureToolbox = null!;
     private Godot.Environment _worldEnvironment = null!;
     private DirectionalLight3D _sunLight = null!;
     private DirectionalLight3D _fillLight = null!;
@@ -98,8 +99,19 @@ public partial class Main : Node3D
             EstablishSpecializedSite: TryEstablishSpecializedSiteFromAction,
             ExecuteUnitAction: TryExecuteUnitActionFromAction,
             RecruitUnit: TryRecruitUnitFromAction,
+            ToggleFigureToolbox: ToggleFigureToolboxFromAction,
             OpenPauseMenu: OpenPauseMenuAndLockCamera));
         AddChild(_hud);
+
+        _figureToolbox = _compositionRoot.CreateFigureToolboxOverlay();
+        _figureToolbox.Initialize(new FigureToolboxCallbacks(
+            ResolveEntryTexture: entry => _sceneBuilder.GetToolboxEntryTexture(entry),
+            DragStarted: OnToolboxDragStarted,
+            DragMoved: OnToolboxDragMoved,
+            DragEnded: OnToolboxDragEnded,
+            DragCancelled: OnToolboxDragCancelled,
+            Closed: () => _sceneBuilder.ClearToolboxDropPreview()));
+        AddChild(_figureToolbox);
 
         _pauseMenu = _compositionRoot.CreatePauseGameMenuOverlay();
         _pauseMenu.Initialize(new PauseMenuCallbacks(
@@ -139,7 +151,8 @@ public partial class Main : Node3D
             TryExecuteDrillDownAt,
             _sceneBuilder.GetGalaxyFocusCenter,
             _sceneBuilder.GetPanBounds,
-            _sceneBuilder.GetParentScaleFocusCenter);
+            _sceneBuilder.GetParentScaleFocusCenter,
+            () => _figureToolbox.IsDragging);
 
         string[] userArgs = OS.GetCmdlineUserArgs();
         if (Array.Exists(userArgs, static arg => string.Equals(arg, "--profile-transitions", StringComparison.OrdinalIgnoreCase)))
@@ -254,6 +267,15 @@ public partial class Main : Node3D
             }
         }
 
+        _figureToolbox.SetAvailable(activeScale == MapScale.Planet && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen);
+        ShowcaseFigureKind? selectedShowcaseFigure =
+            activeScale == MapScale.Planet &&
+            _selectedCoord.HasValue &&
+            !_selectedPlanetUnitId.HasValue &&
+            _sceneBuilder.TryGetShowcaseFigureAt(_selectedCoord.Value, out ShowcaseFigureKind showcaseKind)
+                ? showcaseKind
+                : null;
+
         _hud.UpdateStatus(
             _activeSeed,
             activeScale,
@@ -275,7 +297,9 @@ public partial class Main : Node3D
             _starSystemSelectedCoord,
             _galaxySelectedCoord,
             _selectedSpaceUnitId,
-            _sceneBuilder.IsOrbitsVisible);
+            _sceneBuilder.IsOrbitsVisible,
+            _figureToolbox.IsOpen,
+            selectedShowcaseFigure);
 
         _spaceHud.UpdateState(
             _sceneBuilder.Campaign,

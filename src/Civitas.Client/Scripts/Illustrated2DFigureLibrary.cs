@@ -61,6 +61,10 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
         SymbolicBadgeKind.ImprovementFishingBoats => true,
         SymbolicBadgeKind.PlanetEarth => true,
         SymbolicBadgeKind.PlanetMars => true,
+        SymbolicBadgeKind.ShowcaseAnadolu => true,
+        SymbolicBadgeKind.ShowcaseAltay => true,
+        SymbolicBadgeKind.ShowcaseKaan => true,
+        SymbolicBadgeKind.ShowcaseBayraktar => true,
         _ => false,
     };
 
@@ -128,6 +132,10 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
         SymbolicBadgeKind.ImprovementFishingBoats => Color.FromHtml("#4B9DA8"),
         SymbolicBadgeKind.PlanetEarth => Color.FromHtml("#4B9DA8"),
         SymbolicBadgeKind.PlanetMars => Color.FromHtml("#B36A44"),
+        SymbolicBadgeKind.ShowcaseAnadolu => Color.FromHtml("#38BDF8"),
+        SymbolicBadgeKind.ShowcaseAltay => Color.FromHtml("#E30A17"),
+        SymbolicBadgeKind.ShowcaseKaan => Color.FromHtml("#E30A17"),
+        SymbolicBadgeKind.ShowcaseBayraktar => Color.FromHtml("#D6A84E"),
         _ => DefaultCyanRing,
     };
 
@@ -243,6 +251,18 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
                 break;
             case SymbolicBadgeKind.PlanetMars:
                 DrawPlanetMars(c, ringColor);
+                break;
+            case SymbolicBadgeKind.ShowcaseAnadolu:
+                DrawShowcaseAnadolu(c, ringColor);
+                break;
+            case SymbolicBadgeKind.ShowcaseAltay:
+                DrawShowcaseAltay(c, ringColor);
+                break;
+            case SymbolicBadgeKind.ShowcaseKaan:
+                DrawShowcaseKaan(c, ringColor);
+                break;
+            case SymbolicBadgeKind.ShowcaseBayraktar:
+                DrawShowcaseBayraktar(c, ringColor);
                 break;
         }
     }

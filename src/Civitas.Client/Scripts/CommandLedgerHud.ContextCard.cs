@@ -16,7 +16,9 @@ public partial class CommandLedgerHud
         MapScale scale,
         PlanetTurnSession session,
         bool canUpgradeCamp,
-        PlanetaryUnitState? selectedUnit)
+        PlanetaryUnitState? selectedUnit,
+        ShowcaseFigureKind? selectedShowcaseFigure = null,
+        string? activePlanetName = null)
     {
         _settlementSummaryLabel.Text = snapshot.SettlementSummary;
         _contextTitleLabel.Text = snapshot.Title;
@@ -25,6 +27,25 @@ public partial class CommandLedgerHud
         _contextCoordLabel.Text = snapshot.CoordBadge;
         _contextDetailLabel.Text = snapshot.SummaryLine;
         _controlsHintLabel.Text = snapshot.ControlsHint;
+
+        if (scale == MapScale.Planet &&
+            selectedShowcaseFigure is { } showcaseKind &&
+            snapshot.UnitStats is null &&
+            !snapshot.IsUnexplored &&
+            FigureToolboxCatalog.TryGetByShowcaseKind(showcaseKind, out FigureToolboxEntry? showcaseEntry))
+        {
+            string planetLabel = string.IsNullOrWhiteSpace(activePlanetName)
+                ? Loc.GetCelestialBodyName("Earth")
+                : Loc.GetCelestialBodyName(activePlanetName);
+            _contextTitleLabel.Text = Loc.Get(showcaseEntry.LocalizationNameKey);
+            _contextSubtitleLabel.Text = string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"{planetLabel} · {Loc.Get("toolbox.showcase_badge")}");
+            _contextSubtitleLabel.Visible = true;
+            _contextDetailLabel.Text = string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"{Loc.Get(showcaseEntry.LocalizationRoleKey)} · {snapshot.SummaryLine}");
+        }
 
         UpdateInspectorPropertiesGrid(snapshot.Properties);
         UpdateUnitMovementAndActionPips(snapshot.UnitStats);

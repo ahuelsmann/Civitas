@@ -62,14 +62,6 @@ internal static partial class TurkeyEasterEggBuilder
                 fallbackHeightResolver,
                 wrapMarginCols,
                 hexRadius);
-            AttachTurkishVehicleMiniatures3D(
-                propModelsRoot,
-                session,
-                planetMap,
-                terrainField,
-                fallbackHeightResolver,
-                wrapMarginCols,
-                hexRadius);
             return null;
         }
 

@@ -11,10 +11,13 @@ namespace Civitas.Client;
 
 public partial class CommandLedgerHud
 {
+    private VBoxContainer? _bottomRightHub;
+
     private void SyncCameraToggleButtons(
         bool isGridVisible,
         bool isFogEnabled,
         bool isOrbitsVisible,
+        bool isFigureToolboxOpen,
         MapScale activeScale,
         CameraViewMode viewMode,
         TimeOfDayMode timeMode)
@@ -43,6 +46,18 @@ public partial class CommandLedgerHud
                 _renderedOrbitsVisible = isOrbitsVisible;
                 HudKeycapFactory.SetButtonLabel(_orbitToggleButton, Loc.Get(isOrbitsVisible ? "hud.toolbar.orbits_on" : "hud.toolbar.orbits_off"));
                 CivitasUiTheme.ApplyPillButtonTheme(_orbitToggleButton, isActive: isOrbitsVisible, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
+            }
+        }
+
+        bool showToolboxToggle = activeScale == MapScale.Planet;
+        if (_figureToolboxToggleButton is not null)
+        {
+            _figureToolboxToggleButton.Visible = showToolboxToggle;
+            _figureToolboxDivider.Visible = showToolboxToggle;
+            if (_renderedFigureToolboxOpen != isFigureToolboxOpen)
+            {
+                _renderedFigureToolboxOpen = isFigureToolboxOpen;
+                CivitasUiTheme.ApplyPillButtonTheme(_figureToolboxToggleButton, isActive: isFigureToolboxOpen, brassAccent: true, padH: 10, padV: 5, fontSize: 13);
             }
         }
 
@@ -405,6 +420,20 @@ public partial class CommandLedgerHud
         _orbitToggleButton.Pressed += () => _callbacks?.ToggleOrbits();
         _orbitToggleDivider = CivitasUiTheme.CreateVerticalDivider(20.0f);
 
+        _figureToolboxToggleButton = HudKeycapFactory.CreateKeycapButton(
+            Loc.Get("hud.toolbar.toolbox"),
+            "T",
+            KeycapAccent.Amber,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 10,
+            padV: 5,
+            fontSize: 13,
+            name: "FigureToolboxToggleButton",
+            tooltipText: Loc.Get("hud.toolbar.toolbox_tooltip"));
+        _figureToolboxToggleButton.Pressed += () => _callbacks?.ToggleFigureToolbox();
+        _figureToolboxDivider = CivitasUiTheme.CreateVerticalDivider(20.0f);
+
         _viewModeToggleButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("hud.toolbar.view_3d"),
             "Tab",
@@ -436,6 +465,8 @@ public partial class CommandLedgerHud
         cameraControls.AddChild(_fogToggleButton);
         cameraControls.AddChild(_orbitToggleDivider);
         cameraControls.AddChild(_orbitToggleButton);
+        cameraControls.AddChild(_figureToolboxDivider);
+        cameraControls.AddChild(_figureToolboxToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
         cameraControls.AddChild(_viewModeToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
@@ -498,6 +529,64 @@ public partial class CommandLedgerHud
 
         hub.AddChild(cameraRow);
         hub.AddChild(bottomRow);
+        _bottomRightHub = hub;
         root.AddChild(hub);
+    }
+
+    internal bool IsPointOverBlockingHud(Vector2 screenPosition)
+    {
+        if (IsLedgerOpen)
+        {
+            return true;
+        }
+
+        if (_contextCardPanel is { Visible: true } && _contextCardPanel.GetGlobalRect().HasPoint(screenPosition))
+        {
+            return true;
+        }
+
+        if (_cityToolbarPanel is { Visible: true } && _cityToolbarPanel.GetGlobalRect().HasPoint(screenPosition))
+        {
+            return true;
+        }
+
+        if (_planetSiteToolbarPanel is { Visible: true } && _planetSiteToolbarPanel.GetGlobalRect().HasPoint(screenPosition))
+        {
+            return true;
+        }
+
+        if (_topBarFlow is not null && HasPointInVisiblePanelChildren(_topBarFlow, screenPosition))
+        {
+            return true;
+        }
+
+        if (_bottomRightHub is { Visible: true } hub)
+        {
+            foreach (Node child in hub.GetChildren())
+            {
+                if (child is Control row && row.Visible && HasPointInVisiblePanelChildren(row, screenPosition))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasPointInVisiblePanelChildren(Control parent, Vector2 screenPosition)
+    {
+        foreach (Node child in parent.GetChildren())
+        {
+            if (child is (PanelContainer or Button) &&
+                child is Control ctrl &&
+                ctrl.Visible &&
+                ctrl.GetGlobalRect().HasPoint(screenPosition))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

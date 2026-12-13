@@ -1,3 +1,4 @@
+using Civitas.Application.Presentation;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
@@ -82,6 +83,9 @@ public sealed record WeatherCellSaveEntry(int Q, int R, WeatherKind Kind, int Re
 /// <summary>Serializable terraformed terrain override captured in <see cref="CampaignSaveSnapshot"/>.</summary>
 public sealed record TerraformedTileSaveEntry(int Q, int R, TerrainKind Terrain);
 
+/// <summary>Serializable modern showcase miniature placement captured in <see cref="CampaignSaveSnapshot"/>.</summary>
+public sealed record ShowcaseFigureSaveEntry(int Q, int R, ShowcaseFigureKind Kind);
+
 /// <summary>Serializable hex map dimensions captured in <see cref="CampaignSaveSnapshot"/>.</summary>
 public sealed record MapDimensionsSaveEntry(int Width, int Height, bool WrapsEastWest)
 {
@@ -150,6 +154,9 @@ public sealed record CampaignSaveSnapshot(
 
     /// <summary>Optional rival nation count configured for the homeworld.</summary>
     public int? RivalCount { get; init; }
+
+    /// <summary>Optional active-planet showcase miniature placements captured by the client.</summary>
+    public IReadOnlyList<ShowcaseFigureSaveEntry>? ShowcaseFigures { get; init; }
 
     /// <summary>
     /// Captures a deterministic <see cref="CampaignSaveSnapshot"/> from a live <see cref="MultiScaleCampaignSession"/>.

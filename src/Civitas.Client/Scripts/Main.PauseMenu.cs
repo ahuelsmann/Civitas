@@ -345,7 +345,10 @@ public partial class Main
         try
         {
             _sceneBuilder.Campaign.SetActiveScale(_cameraRig.ActiveScale);
-            CampaignSaveSnapshot snapshot = CampaignSaveSnapshot.FromCampaign(_sceneBuilder.Campaign);
+            CampaignSaveSnapshot snapshot = CampaignSaveSnapshot.FromCampaign(_sceneBuilder.Campaign) with
+            {
+                ShowcaseFigures = _sceneBuilder.CaptureShowcaseFiguresForActiveSession(),
+            };
             string quickSavePath = ResolveQuickSavePath();
 
             await _compositionRoot.CampaignSaveService
@@ -454,7 +457,7 @@ public partial class Main
                 return;
             }
 
-            ApplyRestoredCampaign(restored);
+            ApplyRestoredCampaign(restored, snapshot.ShowcaseFigures);
 
             string timestamp = DateTime.Now.ToString("HH:mm:ss", localization.CurrentLanguage.GetCultureInfo());
             _pauseMenu.SetLocalizedStatus(
@@ -528,7 +531,9 @@ public partial class Main
         }
     }
 
-    private void ApplyRestoredCampaign(MultiScaleCampaignSession restored)
+    private void ApplyRestoredCampaign(
+        MultiScaleCampaignSession restored,
+        IReadOnlyList<ShowcaseFigureSaveEntry>? showcaseFigures = null)
     {
         _isSettlerSelected = false;
         _selectedPlanetUnitId = null;
@@ -539,9 +544,11 @@ public partial class Main
         _citySelectedCoord = null;
         _cityStatusMessage = null;
         CancelMovePathDrag();
+        _figureToolbox.CancelDrag();
 
         _activeSeed = restored.WorldSeed;
         _sceneBuilder.ApplyCampaign(restored.WorldSeed, restored);
+        _sceneBuilder.RestoreShowcaseFiguresForActiveSession(showcaseFigures);
 
         MapScale targetScale = restored.ActiveScale;
         if (targetScale == MapScale.City)

@@ -303,6 +303,7 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         RenderRevealedRivalEntities(entityShaded, entityEmissive, occupiedCenterCoords);
+        RenderRuntimeShowcaseFigures(occupiedCenterCoords);
 
         for (int row = 0; row < PlanetDimensions.Height; row++)
         {

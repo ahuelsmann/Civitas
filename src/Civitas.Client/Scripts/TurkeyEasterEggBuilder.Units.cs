@@ -8,7 +8,7 @@ namespace Civitas.Client;
 
 internal static partial class TurkeyEasterEggBuilder
 {
-    private const string AirVehicleHoverShaderSource = """
+    internal const string AirVehicleHoverShaderSource = """
         shader_type spatial;
         render_mode cull_back, specular_schlick_ggx;
 
@@ -111,164 +111,7 @@ internal static partial class TurkeyEasterEggBuilder
         return new TurkishVehicleCoords(anadolu, altay, kaan, bayraktar);
     }
 
-    private static void AttachTurkishVehicleMiniatures3D(
-        Node3D propModelsRoot,
-        PlanetTurnSession session,
-        PlanetMap planetMap,
-        ContinuousTerrainField? terrainField,
-        Func<TerrainKind, float> fallbackHeightResolver,
-        int wrapMarginCols,
-        float hexRadius)
-    {
-        TurkishVehicleCoords coords = FindTurkishVehicleCoords(session, planetMap);
-
-        StandardMaterial3D surfaceUnitMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.62f);
-        surfaceUnitMaterial.Metallic = 0.18f;
-        surfaceUnitMaterial.MetallicSpecular = 0.26f;
-
-        StandardMaterial3D shadowRingMaterial = HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true);
-        shadowRingMaterial.DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled;
-
-        Shader airShader = new() { Code = AirVehicleHoverShaderSource };
-        ShaderMaterial kaanMaterial = CreateAirHoverMaterial(airShader, hoverSpeed: 2.35f, hoverAmp: 0.036f, bankAmp: 0.095f, phaseOffset: 0.4f);
-        ShaderMaterial bayraktarMaterial = CreateAirHoverMaterial(airShader, hoverSpeed: 1.85f, hoverAmp: 0.028f, bankAmp: 0.065f, phaseOffset: 2.1f);
-
-        ArrayMesh anadoluMesh = BuildAnadoluCarrierMesh();
-        ArrayMesh altayMesh = BuildAltayTankMesh();
-        ArrayMesh kaanMesh = BuildKaanFighterMesh();
-        ArrayMesh bayraktarMesh = BuildBayraktarDroneMesh();
-        ArrayMesh airShadowMesh = BuildAirShadowMarkerMesh();
-
-        AttachVehicleWrapCopies(
-            propModelsRoot,
-            "TcgAnadoluCarrier",
-            coords.AnadoluCarrier,
-            yawRadians: 0.35f,
-            anadoluMesh,
-            surfaceUnitMaterial,
-            groundShadowMesh: null,
-            groundShadowMaterial: null,
-            hoverOffsetY: 0.0f,
-            session,
-            terrainField,
-            fallbackHeightResolver,
-            wrapMarginCols,
-            hexRadius);
-
-        AttachVehicleWrapCopies(
-            propModelsRoot,
-            "AltayMbt",
-            coords.AltayTank,
-            yawRadians: -0.45f,
-            altayMesh,
-            surfaceUnitMaterial,
-            groundShadowMesh: null,
-            groundShadowMaterial: null,
-            hoverOffsetY: 0.0f,
-            session,
-            terrainField,
-            fallbackHeightResolver,
-            wrapMarginCols,
-            hexRadius);
-
-        AttachVehicleWrapCopies(
-            propModelsRoot,
-            "TaiKaanFighter",
-            coords.KaanFighter,
-            yawRadians: 0.62f,
-            kaanMesh,
-            kaanMaterial,
-            airShadowMesh,
-            shadowRingMaterial,
-            hoverOffsetY: 0.58f,
-            session,
-            terrainField,
-            fallbackHeightResolver,
-            wrapMarginCols,
-            hexRadius);
-
-        AttachVehicleWrapCopies(
-            propModelsRoot,
-            "BayraktarUcav",
-            coords.BayraktarDrone,
-            yawRadians: -0.32f,
-            bayraktarMesh,
-            bayraktarMaterial,
-            airShadowMesh,
-            shadowRingMaterial,
-            hoverOffsetY: 0.48f,
-            session,
-            terrainField,
-            fallbackHeightResolver,
-            wrapMarginCols,
-            hexRadius);
-    }
-
-    private static void AttachVehicleWrapCopies(
-        Node3D propModelsRoot,
-        string namePrefix,
-        HexCoord? canonicalCoordOrNull,
-        float yawRadians,
-        ArrayMesh vehicleMesh,
-        Material vehicleMaterial,
-        ArrayMesh? groundShadowMesh,
-        Material? groundShadowMaterial,
-        float hoverOffsetY,
-        PlanetTurnSession session,
-        ContinuousTerrainField? terrainField,
-        Func<TerrainKind, float> fallbackHeightResolver,
-        int wrapMarginCols,
-        float hexRadius)
-    {
-        if (canonicalCoordOrNull is not { } canonicalCoord)
-        {
-            return;
-        }
-
-        (int cCol, int cRow) = canonicalCoord.ToOffset();
-        TerrainKind terrain = session.GetTerrain(cCol, cRow);
-
-        foreach (HexCoord visualCoord in EnumerateWrappedCoords(canonicalCoord, session.Dimensions, wrapMarginCols))
-        {
-            Vector3 center = HexGridLayout.GetHexCenter(visualCoord, hexRadius);
-            float groundY = terrainField is not null
-                ? terrainField.SampleSurfaceHeight(center.X, center.Z)
-                : fallbackHeightResolver(terrain);
-
-            var root = new Node3D
-            {
-                Name = string.Create(CultureInfo.InvariantCulture, $"{namePrefix}_{visualCoord.Q}_{visualCoord.R}"),
-                Position = new Vector3(center.X, groundY, center.Z),
-            };
-
-            root.AddChild(new MeshInstance3D
-            {
-                Name = $"{namePrefix}Body",
-                Mesh = vehicleMesh,
-                MaterialOverride = vehicleMaterial,
-                Position = new Vector3(0.0f, hoverOffsetY, 0.0f),
-                Rotation = new Vector3(0.0f, yawRadians, 0.0f),
-                ExtraCullMargin = hoverOffsetY > 0.0f ? 0.25f : 0.0f,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-            });
-
-            if (groundShadowMesh is not null && groundShadowMaterial is not null)
-            {
-                root.AddChild(new MeshInstance3D
-                {
-                    Name = $"{namePrefix}GroundRing",
-                    Mesh = groundShadowMesh,
-                    MaterialOverride = groundShadowMaterial,
-                    Position = new Vector3(0.0f, 0.042f, 0.0f),
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                });
-            }
-
-            propModelsRoot.AddChild(root);
-        }
-    }
-
-    private static ShaderMaterial CreateAirHoverMaterial(Shader shader, float hoverSpeed, float hoverAmp, float bankAmp, float phaseOffset)
+    internal static ShaderMaterial CreateAirHoverMaterial(Shader shader, float hoverSpeed, float hoverAmp, float bankAmp, float phaseOffset)
     {
         var material = new ShaderMaterial
         {
@@ -496,7 +339,7 @@ internal static partial class TurkeyEasterEggBuilder
         return null;
     }
 
-    private static ArrayMesh BuildAnadoluCarrierMesh()
+    internal static ArrayMesh BuildAnadoluCarrierMesh()
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
@@ -548,7 +391,7 @@ internal static partial class TurkeyEasterEggBuilder
         return surface.Commit();
     }
 
-    private static ArrayMesh BuildAltayTankMesh()
+    internal static ArrayMesh BuildAltayTankMesh()
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
@@ -593,7 +436,7 @@ internal static partial class TurkeyEasterEggBuilder
         return surface.Commit();
     }
 
-    private static ArrayMesh BuildKaanFighterMesh()
+    internal static ArrayMesh BuildKaanFighterMesh()
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
@@ -641,7 +484,7 @@ internal static partial class TurkeyEasterEggBuilder
         return surface.Commit();
     }
 
-    private static ArrayMesh BuildBayraktarDroneMesh()
+    internal static ArrayMesh BuildBayraktarDroneMesh()
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
@@ -676,7 +519,7 @@ internal static partial class TurkeyEasterEggBuilder
         return surface.Commit();
     }
 
-    private static ArrayMesh BuildAirShadowMarkerMesh()
+    internal static ArrayMesh BuildAirShadowMarkerMesh()
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);

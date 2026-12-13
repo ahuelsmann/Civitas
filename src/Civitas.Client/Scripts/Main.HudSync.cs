@@ -96,6 +96,7 @@ public partial class Main
     private void HandleLedgerTabAction(LedgerTabKind tab, bool toggleIfSame)
     {
         CancelMovePathDrag();
+        _figureToolbox?.CancelDrag();
 
         if (toggleIfSame && _hud.IsLedgerOpen && _hud.ActiveLedgerTab == tab)
         {
@@ -134,6 +135,7 @@ public partial class Main
     private void OnScaleChanged(MapScale activeScale)
     {
         CancelMovePathDrag();
+        _figureToolbox?.SetAvailable(activeScale == MapScale.Planet && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen);
 
         if (activeScale == MapScale.City && _sceneBuilder.TrySelectActiveCity(_selectedCoord))
         {

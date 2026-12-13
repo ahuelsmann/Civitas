@@ -64,6 +64,13 @@ internal sealed class CivitasClientCompositionRoot
         return overlay;
     }
 
+    public FigureToolboxOverlay CreateFigureToolboxOverlay()
+    {
+        var overlay = new FigureToolboxOverlay { Name = "FigureToolboxOverlay" };
+        overlay.SetLocalizationService(LocalizationService);
+        return overlay;
+    }
+
     public static MultiScaleCameraRig CreateCameraRig() =>
         new() { Name = "MultiScaleCameraRig" };
 }

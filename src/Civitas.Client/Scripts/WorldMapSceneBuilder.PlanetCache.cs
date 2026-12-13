@@ -390,6 +390,9 @@ internal sealed partial class WorldMapSceneBuilder
         PathPreviewNode = _planetPathPreviewMesh,
         PathPreviewMesh = _pathPreviewMesh,
         PathPreviewMaterial = _pathPreviewMaterial,
+        ToolboxDropHighlightNode = _planetToolboxDropHighlightMesh,
+        ToolboxDropHighlightMesh = _toolboxDropHighlightMesh,
+        ToolboxDropHighlightMaterial = _toolboxDropHighlightMaterial,
         AtmosphereRoots = _dayNightWeather.CapturePlanetRoots(),
         GridLinesBuilt = _planetGridLinesBuilt,
         Terrain2DBuilt = _planet2DTerrainBuilt,
@@ -431,6 +434,9 @@ internal sealed partial class WorldMapSceneBuilder
         _planetPathPreviewMesh = state.PathPreviewNode;
         _pathPreviewMesh = state.PathPreviewMesh;
         _pathPreviewMaterial = state.PathPreviewMaterial;
+        _planetToolboxDropHighlightMesh = state.ToolboxDropHighlightNode;
+        _toolboxDropHighlightMesh = state.ToolboxDropHighlightMesh;
+        _toolboxDropHighlightMaterial = state.ToolboxDropHighlightMaterial;
         _planetGridLinesBuilt = state.GridLinesBuilt;
         _planet2DTerrainBuilt = state.Terrain2DBuilt;
         _planetMist3DSignature = state.Mist3DSignature;
@@ -482,6 +488,9 @@ internal sealed partial class WorldMapSceneBuilder
         public MeshInstance3D? PathPreviewNode { get; init; }
         public ArrayMesh? PathPreviewMesh { get; init; }
         public StandardMaterial3D? PathPreviewMaterial { get; init; }
+        public MeshInstance3D? ToolboxDropHighlightNode { get; init; }
+        public ArrayMesh? ToolboxDropHighlightMesh { get; init; }
+        public StandardMaterial3D? ToolboxDropHighlightMaterial { get; init; }
         public DayNightWeatherController.PlanetAtmosphereRoots AtmosphereRoots { get; init; }
         public bool GridLinesBuilt { get; init; }
         public bool Terrain2DBuilt { get; init; }

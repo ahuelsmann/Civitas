@@ -115,6 +115,9 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private MeshInstance3D? _planetPathPreviewMesh;
     private ArrayMesh? _pathPreviewMesh;
     private StandardMaterial3D? _pathPreviewMaterial;
+    private MeshInstance3D? _planetToolboxDropHighlightMesh;
+    private ArrayMesh? _toolboxDropHighlightMesh;
+    private StandardMaterial3D? _toolboxDropHighlightMaterial;
     private StandardMaterial3D? _spacePathPreviewMaterial;
 
     public WorldMapSceneBuilder(
@@ -273,6 +276,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     {
         ArgumentNullException.ThrowIfNull(campaign);
         ClearPlanetLayerCache();
+        _showcaseFiguresBySession.Clear();
         ActiveSeed = seed;
         _activeCityPlanetCoord = null;
         Campaign = campaign;
@@ -475,6 +479,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     public void Dispose()
     {
         DisposePlanetLayerCache();
+        DisposeShowcaseRenderResources();
         _wildlifeController.Dispose();
         _dayNightWeather.Dispose();
         _cityRenderer.Dispose();

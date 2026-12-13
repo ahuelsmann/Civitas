@@ -1,3 +1,4 @@
+using Civitas.Application.Presentation;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Sites;
@@ -97,6 +98,10 @@ internal enum SymbolicBadgeKind
     FlavorAncientTreasure = 86,
     FlavorHelium3Craters = 87,
     FlavorTitaniumAsteroids = 88,
+    ShowcaseAnadolu = 89,
+    ShowcaseAltay = 90,
+    ShowcaseKaan = 91,
+    ShowcaseBayraktar = 92,
 }
 
 /// <summary>
@@ -316,6 +321,15 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
         UnitKind.BorderGuard => SymbolicBadgeKind.UnitBorderGuard,
         UnitKind.RoadBuilder => SymbolicBadgeKind.UnitRoadBuilder,
         _ => SymbolicBadgeKind.SettlerWagon,
+    };
+
+    public static SymbolicBadgeKind ToShowcaseBadgeKind(ShowcaseFigureKind kind) => kind switch
+    {
+        ShowcaseFigureKind.TcgAnadolu => SymbolicBadgeKind.ShowcaseAnadolu,
+        ShowcaseFigureKind.AltayMbt => SymbolicBadgeKind.ShowcaseAltay,
+        ShowcaseFigureKind.TaiKaan => SymbolicBadgeKind.ShowcaseKaan,
+        ShowcaseFigureKind.BayraktarUcav => SymbolicBadgeKind.ShowcaseBayraktar,
+        _ => SymbolicBadgeKind.ShowcaseAltay,
     };
 
     public static SymbolicBadgeKind? ToImprovementBadgeKind(TileImprovementKind kind) => kind switch

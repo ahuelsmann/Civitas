@@ -12,6 +12,13 @@ public partial class Main
 {
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (_figureToolbox is { IsDragging: true })
+        {
+            _hasPendingLeftClick = false;
+            _pendingLeftDoubleClick = false;
+            return;
+        }
+
         MapScale activeScale = _cameraRig.ActiveScale;
         if (@event is InputEventMouseButton mouseButton && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen)
         {
@@ -208,12 +215,12 @@ public partial class Main
             return;
         }
 
-        HandleWorldKey(keyEvent.Keycode);
+        HandleWorldKey(keyEvent);
     }
 
-    private void HandleWorldKey(Key keycode)
+    private void HandleWorldKey(InputEventKey keyEvent)
     {
-        switch (keycode)
+        switch (keyEvent.Keycode)
         {
             case Key.Tab:
                 _cameraRig.ToggleViewMode();
@@ -301,6 +308,15 @@ public partial class Main
 
                 break;
 
+            case Key.T:
+                if (!keyEvent.CtrlPressed && !keyEvent.AltPressed && !keyEvent.MetaPressed)
+                {
+                    ToggleFigureToolboxFromAction();
+                    GetViewport().SetInputAsHandled();
+                }
+
+                break;
+
             case Key.K:
                 TryBuildSpaceportFromAction();
                 GetViewport().SetInputAsHandled();
@@ -382,12 +398,20 @@ public partial class Main
                 break;
 
             case Key.Escape:
-                OpenPauseMenuAndLockCamera();
+                if (_figureToolbox.IsOpen)
+                {
+                    _figureToolbox.Close();
+                }
+                else
+                {
+                    OpenPauseMenuAndLockCamera();
+                }
+
                 GetViewport().SetInputAsHandled();
                 break;
 
             default:
-                if (_cameraRig.ActiveScale == MapScale.City && TryMapCityBuildToolKey(keyEventCode: keycode, out CityBuildTool mappedTool))
+                if (_cameraRig.ActiveScale == MapScale.City && TryMapCityBuildToolKey(keyEventCode: keyEvent.Keycode, out CityBuildTool mappedTool))
                 {
                     SelectCityToolFromAction(mappedTool);
                     GetViewport().SetInputAsHandled();

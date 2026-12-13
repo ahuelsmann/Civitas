@@ -1,0 +1,165 @@
+using Civitas.Application.Localization;
+using Civitas.Application.Presentation;
+using Civitas.Core.Simulation;
+using Civitas.Core.Units;
+using Civitas.Core.World;
+using Godot;
+
+namespace Civitas.Client;
+
+public partial class Main
+{
+    private void ToggleFigureToolboxFromAction()
+    {
+        if (_cameraRig.ActiveScale != MapScale.Planet || _hud.IsLedgerOpen || _pauseMenu.IsOpen)
+        {
+            return;
+        }
+
+        _figureToolbox.Toggle();
+    }
+
+    private void OnToolboxDragStarted(FigureToolboxEntry entry)
+    {
+        _ = entry;
+        CancelMovePathDrag();
+        _hasPendingLeftClick = false;
+        _pendingLeftDoubleClick = false;
+        _pendingAttackUnitId = null;
+    }
+
+    private void OnToolboxDragMoved(FigureToolboxEntry entry, Vector2 screenPosition)
+    {
+        bool valid = EvaluateToolboxDropTarget(
+            entry,
+            screenPosition,
+            out HexCoord? hoveredCoord,
+            out ToolboxDropHighlightState highlightState,
+            out string feedbackText);
+
+        _ = valid;
+        _sceneBuilder.UpdateToolboxDropPreview(hoveredCoord, highlightState);
+        _figureToolbox.UpdateDragGhostFeedback(screenPosition, highlightState, feedbackText);
+    }
+
+    private void OnToolboxDragEnded(FigureToolboxEntry entry, Vector2 screenPosition)
+    {
+        bool valid = EvaluateToolboxDropTarget(
+            entry,
+            screenPosition,
+            out HexCoord? hoveredCoord,
+            out _,
+            out _);
+
+        _sceneBuilder.ClearToolboxDropPreview();
+        if (!valid || hoveredCoord is not { } targetCoord)
+        {
+            return;
+        }
+
+        _ = _sceneBuilder.TryDescribeOccupyingFigureAt(targetCoord, out string? replacedLabel);
+        ILocalizationService loc = _compositionRoot.LocalizationService;
+        string figureName = loc.Get(entry.LocalizationNameKey);
+        (int col, int row) = targetCoord.ToOffset();
+
+        if (entry.UnitKind is { } unitKind)
+        {
+            if (_sceneBuilder.PlaceOrReplaceToolboxUnit(targetCoord, unitKind, out PlanetaryUnitState? placedUnit, out _, out _) &&
+                placedUnit is not null)
+            {
+                _selectedCoord = placedUnit.Position;
+                _selectedPlanetUnitId = placedUnit.Id;
+                _isSettlerSelected = placedUnit.Kind == UnitKind.Settler;
+                _pendingAttackUnitId = null;
+                _unitActionStatusMessage = FormatToolboxPlacementMessage(loc, figureName, replacedLabel, col, row);
+                RefreshHudAndWorld();
+            }
+
+            return;
+        }
+
+        if (entry.ShowcaseKind is { } showcaseKind &&
+            _sceneBuilder.TryResolvePlanetCoord(targetCoord, out HexCoord canonicalCoord) &&
+            _sceneBuilder.PlaceOrReplaceShowcaseFigure(canonicalCoord, showcaseKind, out _, out _))
+        {
+            _selectedCoord = canonicalCoord;
+            _selectedPlanetUnitId = null;
+            _isSettlerSelected = false;
+            _pendingAttackUnitId = null;
+            _unitActionStatusMessage = FormatToolboxPlacementMessage(loc, figureName, replacedLabel, col, row);
+            RefreshHudAndWorld();
+        }
+    }
+
+    private void OnToolboxDragCancelled()
+    {
+        _sceneBuilder.ClearToolboxDropPreview();
+    }
+
+    private bool EvaluateToolboxDropTarget(
+        FigureToolboxEntry entry,
+        Vector2 screenPosition,
+        out HexCoord? hoveredCoord,
+        out ToolboxDropHighlightState highlightState,
+        out string feedbackText)
+    {
+        ILocalizationService loc = _compositionRoot.LocalizationService;
+        hoveredCoord = null;
+
+        if (_cameraRig.ActiveScale != MapScale.Planet ||
+            _hud.IsLedgerOpen ||
+            _pauseMenu.IsOpen ||
+            _figureToolbox.ContainsPoint(screenPosition) ||
+            _hud.IsPointOverBlockingHud(screenPosition) ||
+            !_sceneBuilder.TryPickPlanetHex(_cameraRig.Camera, screenPosition, out HexCoord pickedCoord))
+        {
+            highlightState = ToolboxDropHighlightState.None;
+            feedbackText = loc.Get("toolbox.drag.cancel");
+            return false;
+        }
+
+        if (!_sceneBuilder.TryResolvePlanetCoord(pickedCoord, out HexCoord canonicalCoord))
+        {
+            highlightState = ToolboxDropHighlightState.None;
+            feedbackText = loc.Get("toolbox.drag.cancel");
+            return false;
+        }
+
+        hoveredCoord = canonicalCoord;
+        bool isUnexplored = _sceneBuilder.IsFogEnabled &&
+                            _sceneBuilder.Session.Fog.TryGetVisibility(canonicalCoord, out VisibilityState vis) &&
+                            vis == VisibilityState.Unexplored;
+
+        if (!_sceneBuilder.IsValidToolboxDropTarget(entry, canonicalCoord, out bool willReplace, out string? existingLabel))
+        {
+            highlightState = ToolboxDropHighlightState.Invalid;
+            string terrainName = isUnexplored
+                ? loc.Get("inspector.planet.unexplored_val")
+                : loc.GetTerrainName(_sceneBuilder.Session.GetTerrain(canonicalCoord));
+            feedbackText = loc.Format("toolbox.drag.invalid_terrain", terrainName);
+            return false;
+        }
+
+        if (willReplace)
+        {
+            highlightState = ToolboxDropHighlightState.ValidReplace;
+            feedbackText = loc.Format("toolbox.drag.replace", existingLabel ?? string.Empty);
+            return true;
+        }
+
+        (int col, int row) = canonicalCoord.ToOffset();
+        highlightState = ToolboxDropHighlightState.ValidEmpty;
+        feedbackText = loc.Format("toolbox.drag.place", col, row);
+        return true;
+    }
+
+    private static string FormatToolboxPlacementMessage(
+        ILocalizationService loc,
+        string figureName,
+        string? replacedLabel,
+        int col,
+        int row) =>
+        !string.IsNullOrWhiteSpace(replacedLabel)
+            ? loc.Format("toolbox.status.replaced", replacedLabel, figureName, col, row)
+            : loc.Format("toolbox.status.placed", figureName, col, row);
+}

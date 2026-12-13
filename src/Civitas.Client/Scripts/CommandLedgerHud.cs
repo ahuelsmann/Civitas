@@ -33,6 +33,7 @@ internal readonly record struct HudCallbacks(
     Action<SpecializedSiteKind> EstablishSpecializedSite,
     Action<UnitActionKind> ExecuteUnitAction,
     Action<UnitKind> RecruitUnit,
+    Action ToggleFigureToolbox,
     Action OpenPauseMenu);
 
 /// <summary>
@@ -146,6 +147,8 @@ public partial class CommandLedgerHud : CanvasLayer
     private Button _fogToggleButton = null!;
     private Button _orbitToggleButton = null!;
     private Control _orbitToggleDivider = null!;
+    private Button _figureToolboxToggleButton = null!;
+    private Control _figureToolboxDivider = null!;
     private Button _viewModeToggleButton = null!;
     private Button _timeCycleToggleButton = null!;
     private Button _endTurnButton = null!;
@@ -233,7 +236,9 @@ public partial class CommandLedgerHud : CanvasLayer
         HexCoord? CitySelectedCoord,
         string? CityStatusMessage,
         int CityPopulation,
-        int CityRoadAndZoneHash);
+        int CityRoadAndZoneHash,
+        bool IsFigureToolboxOpen,
+        ShowcaseFigureKind? SelectedShowcaseFigure);
 
     private bool _hasRenderedSnapshot;
     private HudSnapshot _lastSnapshot;
@@ -242,6 +247,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private bool? _renderedGridVisible;
     private bool? _renderedFogEnabled;
     private bool? _renderedOrbitsVisible;
+    private bool? _renderedFigureToolboxOpen;
     private CameraViewMode? _renderedViewMode;
     private TimeOfDayMode? _renderedTimeMode;
     private float _renderedZoomProgress = -1.0f;
@@ -357,7 +363,7 @@ public partial class CommandLedgerHud : CanvasLayer
         BuildLedgerOverlay(_hudRoot);
 
         SyncScaleButtons(MapScale.Planet);
-        SyncCameraToggleButtons(isGridVisible: true, isFogEnabled: true, isOrbitsVisible: true, MapScale.Planet, CameraViewMode.Isometric25D, TimeOfDayMode.AutoCycle);
+        SyncCameraToggleButtons(isGridVisible: true, isFogEnabled: true, isOrbitsVisible: true, isFigureToolboxOpen: false, MapScale.Planet, CameraViewMode.Isometric25D, TimeOfDayMode.AutoCycle);
         SyncLedgerTabButtons(isOpen: false, _activeLedgerTab);
         OnHudViewportResized();
     }
@@ -383,7 +389,9 @@ public partial class CommandLedgerHud : CanvasLayer
         HexCoord? starSystemSelectedCoord = null,
         HexCoord? galaxySelectedCoord = null,
         int? selectedSpaceUnitId = null,
-        bool isOrbitsVisible = true)
+        bool isOrbitsVisible = true,
+        bool isFigureToolboxOpen = false,
+        ShowcaseFigureKind? selectedShowcaseFigure = null)
     {
         ArgumentNullException.ThrowIfNull(campaign);
         if (_turnLabel is null)
@@ -473,7 +481,9 @@ public partial class CommandLedgerHud : CanvasLayer
             citySelectedCoord,
             cityStatusMessage,
             activeCityMap?.Population ?? 0,
-            cityFingerprint);
+            cityFingerprint,
+            isFigureToolboxOpen,
+            selectedShowcaseFigure);
 
         if (_hasRenderedSnapshot && current == _lastSnapshot)
         {
@@ -509,8 +519,8 @@ public partial class CommandLedgerHud : CanvasLayer
         UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, hasAnyUrbanSettlement, isSpaceEra, current.ActivePlanetName);
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
-        UpdateContextCard(inspectorSnapshot, scale, session, canUpgradeCamp, selectedUnit);
-        SyncCameraToggleButtons(isGridVisible, isFogEnabled, isOrbitsVisible, scale, viewMode, timeMode);
+        UpdateContextCard(inspectorSnapshot, scale, session, canUpgradeCamp, selectedUnit, selectedShowcaseFigure, current.ActivePlanetName);
+        SyncCameraToggleButtons(isGridVisible, isFogEnabled, isOrbitsVisible, isFigureToolboxOpen, scale, viewMode, timeMode);
     }
 
     private string FormatCityBuildToolName(CityBuildTool tool) =>

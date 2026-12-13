@@ -69,6 +69,7 @@ public partial class MultiScaleCameraRig : Node3D
     private Func<float>? _planetWrapPeriodXResolver;
     private Func<MapScale, CameraPanBounds>? _panBoundsResolver;
     private Func<MapScale, Vector3>? _parentScaleFocusResolver;
+    private Func<bool>? _isExternalDragActiveResolver;
     private Action<MapScale>? _onScaleChanged;
 
     private CameraViewMode _viewMode = CameraViewMode.Isometric25D;
@@ -112,7 +113,8 @@ public partial class MultiScaleCameraRig : Node3D
         Func<MapScale, Vector2?, Vector3?, bool>? tryExecuteDrillDownResolver = null,
         Func<Vector3>? galaxyFocusResolver = null,
         Func<MapScale, CameraPanBounds>? panBoundsResolver = null,
-        Func<MapScale, Vector3>? parentScaleFocusResolver = null)
+        Func<MapScale, Vector3>? parentScaleFocusResolver = null,
+        Func<bool>? isExternalDragActiveResolver = null)
     {
         _worldCenterResolver = worldCenterResolver;
         _planetFocusResolver = planetFocusResolver;
@@ -126,6 +128,7 @@ public partial class MultiScaleCameraRig : Node3D
         _planetWrapPeriodXResolver = planetWrapPeriodXResolver;
         _panBoundsResolver = panBoundsResolver;
         _parentScaleFocusResolver = parentScaleFocusResolver;
+        _isExternalDragActiveResolver = isExternalDragActiveResolver;
         _onScaleChanged = onScaleChanged;
         TransitionToScale(MapScale.Planet, GetDefaultOrthoSize(MapScale.Planet));
     }
@@ -146,7 +149,7 @@ public partial class MultiScaleCameraRig : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (_isNavigationLocked)
+        if (_isNavigationLocked || (_isExternalDragActiveResolver?.Invoke() ?? false))
         {
             _isMiddleDragging = false;
             _isRightDragging = false;
@@ -185,7 +188,16 @@ public partial class MultiScaleCameraRig : Node3D
             _isMiddleDragging = false;
         }
 
-        if (!_isNavigationLocked)
+        bool blockNavigation = _isNavigationLocked || (_isExternalDragActiveResolver?.Invoke() ?? false);
+        if (blockNavigation)
+        {
+            _targetPosition = _smoothedTargetPosition;
+            _targetOrthoSize = _currentOrthoSize;
+            _targetYawDegrees = _currentYawDegrees;
+            _lastZoomScreenPosition = null;
+            _lastZoomWorldPosition = null;
+        }
+        else
         {
             UpdateKeyboardControls(dt);
         }
@@ -206,7 +218,7 @@ public partial class MultiScaleCameraRig : Node3D
         _smoothedTargetPosition = _smoothedTargetPosition.Lerp(_targetPosition, blend);
         ClampTargetsToPanBounds();
 
-        if (!_isNavigationLocked)
+        if (!blockNavigation)
         {
             UpdateActiveScaleFromOrthoSize();
         }

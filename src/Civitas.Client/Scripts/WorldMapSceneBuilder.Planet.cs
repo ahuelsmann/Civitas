@@ -430,6 +430,15 @@ internal sealed partial class WorldMapSceneBuilder
         _planetPathPreviewMesh.Visible = false;
         layer.AddChild(_planetPathPreviewMesh);
 
+        _toolboxDropHighlightMaterial = HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.75f);
+        _toolboxDropHighlightMesh = new ArrayMesh();
+        _planetToolboxDropHighlightMesh = CreateMeshNode(
+            "PlanetToolboxDropHighlight",
+            _toolboxDropHighlightMesh,
+            _toolboxDropHighlightMaterial);
+        _planetToolboxDropHighlightMesh.Visible = false;
+        layer.AddChild(_planetToolboxDropHighlightMesh);
+
         ShaderMaterial fog3DMaterial = PlanetFogShaderFactory.CreatePlanetMistMaterial(activeBodyKind, wrapPeriodX);
         _planetFog3DMistMesh = CreateMeshNode(
             "PlanetFogMist",
