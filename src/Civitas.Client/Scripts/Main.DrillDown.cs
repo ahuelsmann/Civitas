@@ -116,6 +116,7 @@ public partial class Main
         return true;
     }
 
+#if DEBUG
     private void RunTransitionProfileSequence()
     {
         var map = _sceneBuilder.Campaign.HomeStarSystemSession.Map;
@@ -128,6 +129,7 @@ public partial class Main
             _ = TryPrepareSwitchToPlanet(coord);
         }
     }
+#endif
 
     private void SyncActivePlanetSelection()
     {

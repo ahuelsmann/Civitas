@@ -478,25 +478,9 @@ public partial class CommandLedgerHud
         CivitasUiTheme.ApplyPillButtonTheme(_buildSiteToggleButton, isActive: false, brassAccent: true, padH: 8, padV: 5, fontSize: 13);
         _buildSiteToggleButton.Pressed += ToggleSitePalette;
 
-        _newSeedButton = HudKeycapFactory.CreateKeycapButton(
-            Loc.Get("hud.context.new_seed"),
-            "N",
-            KeycapAccent.Cyan,
-            isActive: false,
-            placement: KeycapPlacement.Trailing,
-            padH: 8,
-            padV: 5,
-            fontSize: 13,
-            name: "NewSeedButton",
-            tooltipText: Loc.Get("hud.context.new_seed_tooltip"));
-        _newSeedButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_newSeedButton, isActive: false, brassAccent: false, padH: 8, padV: 5, fontSize: 13);
-        _newSeedButton.Pressed += () => _callbacks?.RegenerateSeed();
-
         actionsRow.AddChild(_settleButton);
         actionsRow.AddChild(_upgradeButton);
         actionsRow.AddChild(_buildSiteToggleButton);
-        actionsRow.AddChild(_newSeedButton);
 
         _controlsHintLabel = new Label
         {

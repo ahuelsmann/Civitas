@@ -544,7 +544,9 @@ public partial class Main
         _citySelectedCoord = null;
         _cityStatusMessage = null;
         CancelMovePathDrag();
+#if DEBUG
         _figureToolbox.CancelDrag();
+#endif
 
         _activeSeed = restored.WorldSeed;
         _sceneBuilder.ApplyCampaign(restored.WorldSeed, restored);

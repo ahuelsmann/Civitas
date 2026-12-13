@@ -17,7 +17,8 @@ internal sealed class CivitasClientCompositionRoot
         ICampaignRestoreService? campaignRestoreService = null,
         ICampaignLedgerPresenter? ledgerPresenter = null,
         ISelectionInspectorPresenter? selectionInspectorPresenter = null,
-        ILocalizationService? localizationService = null)
+        ILocalizationService? localizationService = null,
+        IDeveloperToolsPolicy? developerToolsPolicy = null)
     {
         LocalizationService = localizationService ?? new EmbeddedJsonLocalizationService(CivitasLanguage.English);
         CampaignGenerator = campaignGenerator ?? new AsyncCampaignGeneratorService();
@@ -25,6 +26,11 @@ internal sealed class CivitasClientCompositionRoot
         CampaignRestoreService = campaignRestoreService ?? new CampaignRestoreService();
         LedgerPresenter = ledgerPresenter ?? new CampaignLedgerPresenter();
         SelectionInspectorPresenter = selectionInspectorPresenter ?? new SelectionInspectorPresenter(LocalizationService);
+#if DEBUG
+        DeveloperToolsPolicy = developerToolsPolicy ?? new DeveloperToolsPolicy(isEnabled: true);
+#else
+        DeveloperToolsPolicy = developerToolsPolicy ?? new DeveloperToolsPolicy(isEnabled: false);
+#endif
     }
 
     public ILocalizationService LocalizationService { get; }
@@ -38,6 +44,8 @@ internal sealed class CivitasClientCompositionRoot
     public ICampaignLedgerPresenter LedgerPresenter { get; }
 
     public ISelectionInspectorPresenter SelectionInspectorPresenter { get; }
+
+    public IDeveloperToolsPolicy DeveloperToolsPolicy { get; }
 
     public WorldMapSceneBuilder CreateWorldMapSceneBuilder(WorldSeed? initialSeed = null) =>
         new(initialSeed, LedgerPresenter, CampaignGenerator, LocalizationService);
@@ -64,12 +72,21 @@ internal sealed class CivitasClientCompositionRoot
         return overlay;
     }
 
+#if DEBUG
     public FigureToolboxOverlay CreateFigureToolboxOverlay()
     {
         var overlay = new FigureToolboxOverlay { Name = "FigureToolboxOverlay" };
         overlay.SetLocalizationService(LocalizationService);
         return overlay;
     }
+
+    public DeveloperToolsOverlay CreateDeveloperToolsOverlay()
+    {
+        var overlay = new DeveloperToolsOverlay { Name = "DeveloperToolsOverlay" };
+        overlay.SetLocalizationService(LocalizationService);
+        return overlay;
+    }
+#endif
 
     public static MultiScaleCameraRig CreateCameraRig() =>
         new() { Name = "MultiScaleCameraRig" };

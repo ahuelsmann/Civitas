@@ -1,5 +1,8 @@
 using System.Buffers.Binary;
 using Civitas.Application.Presentation;
+#if DEBUG
+using Civitas.Application.Services;
+#endif
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Universe;
@@ -21,7 +24,10 @@ public partial class Main : Node3D
     private CommandLedgerHud _hud = null!;
     private SpaceOperationsHud _spaceHud = null!;
     private PauseGameMenuOverlay _pauseMenu = null!;
+#if DEBUG
     private FigureToolboxOverlay _figureToolbox = null!;
+    private DeveloperToolsOverlay _developerTools = null!;
+#endif
     private Godot.Environment _worldEnvironment = null!;
     private DirectionalLight3D _sunLight = null!;
     private DirectionalLight3D _fillLight = null!;
@@ -85,9 +91,7 @@ public partial class Main : Node3D
             JumpToScale: scale => _cameraRig.JumpToScale(scale),
             Settle: TrySettleFromAction,
             UpgradeCamp: TryUpgradeFromAction,
-            RegenerateSeed: RegenerateNewSeed,
             ToggleGrid: ToggleGridVisibility,
-            ToggleFog: ToggleFogVisibility,
             ToggleOrbits: ToggleOrbitsVisibility,
             ToggleViewMode: () => _cameraRig.ToggleViewMode(),
             CycleTimeOfDay: CycleTimeOfDayFromAction,
@@ -99,10 +103,13 @@ public partial class Main : Node3D
             EstablishSpecializedSite: TryEstablishSpecializedSiteFromAction,
             ExecuteUnitAction: TryExecuteUnitActionFromAction,
             RecruitUnit: TryRecruitUnitFromAction,
-            ToggleFigureToolbox: ToggleFigureToolboxFromAction,
+#if DEBUG
+            ToggleDeveloperTools: ToggleDeveloperToolsFromAction,
+#endif
             OpenPauseMenu: OpenPauseMenuAndLockCamera));
         AddChild(_hud);
 
+#if DEBUG
         _figureToolbox = _compositionRoot.CreateFigureToolboxOverlay();
         _figureToolbox.Initialize(new FigureToolboxCallbacks(
             ResolveEntryTexture: entry => _sceneBuilder.GetToolboxEntryTexture(entry),
@@ -112,6 +119,14 @@ public partial class Main : Node3D
             DragCancelled: OnToolboxDragCancelled,
             Closed: () => _sceneBuilder.ClearToolboxDropPreview()));
         AddChild(_figureToolbox);
+
+        _developerTools = _compositionRoot.CreateDeveloperToolsOverlay();
+        _developerTools.Initialize(new DeveloperToolsCallbacks(
+            RegenerateSeed: RegenerateNewSeed,
+            ToggleFog: ToggleFogVisibility,
+            ToggleFigureToolbox: ToggleFigureToolboxFromAction));
+        AddChild(_developerTools);
+#endif
 
         _pauseMenu = _compositionRoot.CreatePauseGameMenuOverlay();
         _pauseMenu.Initialize(new PauseMenuCallbacks(
@@ -152,14 +167,20 @@ public partial class Main : Node3D
             _sceneBuilder.GetGalaxyFocusCenter,
             _sceneBuilder.GetPanBounds,
             _sceneBuilder.GetParentScaleFocusCenter,
+#if DEBUG
             () => _figureToolbox.IsDragging);
+#else
+            static () => false);
+#endif
 
         string[] userArgs = OS.GetCmdlineUserArgs();
+#if DEBUG
         if (Array.Exists(userArgs, static arg => string.Equals(arg, "--profile-transitions", StringComparison.OrdinalIgnoreCase)))
         {
             ScaleTransitionProfiler.IsEnabled = true;
             RunTransitionProfileSequence();
         }
+#endif
 
         if (Array.Exists(userArgs, static arg => string.Equals(arg, "--planet=mars", StringComparison.OrdinalIgnoreCase)) &&
             _sceneBuilder.Campaign.HomeStarSystemSession.Map.MarsCoord is { } marsCoord)
@@ -182,10 +203,13 @@ public partial class Main : Node3D
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
         _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId, _starSystemSelectedCoord, _galaxySelectedCoord);
 
-        if (Array.Exists(userArgs, static arg => string.Equals(arg, "--fog-off", StringComparison.OrdinalIgnoreCase)))
+#if DEBUG
+        if (_compositionRoot.DeveloperToolsPolicy.IsActionAllowed(DeveloperToolAction.ToggleFog) &&
+            Array.Exists(userArgs, static arg => string.Equals(arg, "--fog-off", StringComparison.OrdinalIgnoreCase)))
         {
             _sceneBuilder.SetFogEnabled(false, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _selectedPlanetUnitId, _starSystemSelectedCoord, _galaxySelectedCoord);
         }
+#endif
 
         if (TryResolveCliScale(userArgs, out MapScale requestedScale) &&
             (requestedScale != MapScale.City || _sceneBuilder.HasAnySettlement))
@@ -267,7 +291,19 @@ public partial class Main : Node3D
             }
         }
 
-        _figureToolbox.SetAvailable(activeScale == MapScale.Planet && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen);
+#if DEBUG
+        bool devEnabled = _compositionRoot.DeveloperToolsPolicy.IsEnabled;
+        _figureToolbox.SetAvailable(devEnabled && activeScale == MapScale.Planet && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen);
+        _developerTools.SetAvailable(devEnabled && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen);
+        _developerTools.UpdateDiagnostics(
+            _activeSeed,
+            _sceneBuilder.IsFogEnabled,
+            _figureToolbox.IsOpen,
+            activeScale,
+            _sceneBuilder.Campaign.ActivePlanetDescriptor.Name,
+            Engine.GetFramesPerSecond());
+        _hud.SetDeveloperToolsOpen(_developerTools.IsOpen);
+#endif
         ShowcaseFigureKind? selectedShowcaseFigure =
             activeScale == MapScale.Planet &&
             _selectedCoord.HasValue &&
@@ -277,7 +313,6 @@ public partial class Main : Node3D
                 : null;
 
         _hud.UpdateStatus(
-            _activeSeed,
             activeScale,
             _cameraRig.ViewMode,
             _sceneBuilder.Campaign,
@@ -298,7 +333,6 @@ public partial class Main : Node3D
             _galaxySelectedCoord,
             _selectedSpaceUnitId,
             _sceneBuilder.IsOrbitsVisible,
-            _figureToolbox.IsOpen,
             selectedShowcaseFigure);
 
         _spaceHud.UpdateState(

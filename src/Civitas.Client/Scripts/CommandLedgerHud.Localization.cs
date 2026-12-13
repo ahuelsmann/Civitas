@@ -47,14 +47,15 @@ public partial class CommandLedgerHud
         _hasRenderedSnapshot = false;
         _renderedScale = null;
         _renderedGridVisible = null;
-        _renderedFogEnabled = null;
         _renderedOrbitsVisible = null;
-        _renderedFigureToolboxOpen = null;
         _renderedViewMode = null;
         _renderedTimeMode = null;
         _renderedCanSettle = null;
         _renderedCanUpgrade = null;
         _hasRenderedUnitStats = false;
+#if DEBUG
+        _renderedDevToolsOpen = null;
+#endif
     }
 
     private void ApplyTopBarLocalization()
@@ -92,6 +93,14 @@ public partial class CommandLedgerHud
             HudKeycapFactory.SetButtonLabel(_menuButton, _isCompactViewport ? string.Empty : Loc.Get("hud.top.menu"));
             _menuButton.TooltipText = Loc.Get("hud.top.menu_tooltip");
         }
+
+#if DEBUG
+        if (_devToolsButton is not null)
+        {
+            HudKeycapFactory.SetButtonLabel(_devToolsButton, _isCompactViewport ? string.Empty : Loc.Get("devtools.pill_label"));
+            _devToolsButton.TooltipText = Loc.Get("devtools.pill_tooltip");
+        }
+#endif
     }
 
     private void ApplyToolbarsLocalization()
@@ -99,10 +108,7 @@ public partial class CommandLedgerHud
         if (_gridToggleButton is not null)
         {
             _gridToggleButton.TooltipText = Loc.Get("hud.toolbar.grid_tooltip");
-            _fogToggleButton.TooltipText = Loc.Get("hud.toolbar.fog_tooltip");
             _orbitToggleButton.TooltipText = Loc.Get("hud.toolbar.orbits_tooltip");
-            HudKeycapFactory.SetButtonLabel(_figureToolboxToggleButton, Loc.Get("hud.toolbar.toolbox"));
-            _figureToolboxToggleButton.TooltipText = Loc.Get("hud.toolbar.toolbox_tooltip");
             _viewModeToggleButton.TooltipText = Loc.Get("hud.toolbar.view_tooltip");
             _timeCycleToggleButton.TooltipText = Loc.Get("hud.toolbar.cycle_tooltip");
         }
@@ -149,8 +155,6 @@ public partial class CommandLedgerHud
             _upgradeButton.TooltipText = Loc.Get("hud.context.upgrade_tooltip");
             HudKeycapFactory.SetButtonLabel(_buildSiteToggleButton, Loc.Get("hud.context.sites"));
             _buildSiteToggleButton.TooltipText = Loc.Get("hud.context.sites_tooltip");
-            HudKeycapFactory.SetButtonLabel(_newSeedButton, Loc.Get("hud.context.new_seed"));
-            _newSeedButton.TooltipText = Loc.Get("hud.context.new_seed_tooltip");
             HudKeycapFactory.SetButtonLabel(_fortifyUnitButton, Loc.Get("hud.context.fortify"));
             _fortifyUnitButton.TooltipText = Loc.Get("hud.context.fortify_tooltip");
         }

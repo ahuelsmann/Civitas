@@ -1,3 +1,4 @@
+#if DEBUG
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Godot;
@@ -415,3 +416,4 @@ public partial class FigureToolboxOverlay : CanvasLayer
         }
     }
 }
+#endif

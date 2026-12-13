@@ -1,7 +1,6 @@
 using System.Globalization;
 using Civitas.Application.Presentation;
 using Civitas.Core.Economy;
-using Civitas.Core.Generation;
 using Civitas.Core.World;
 using Godot;
 
@@ -9,7 +8,20 @@ namespace Civitas.Client;
 
 public partial class CommandLedgerHud
 {
-    private void UpdateTopBar(WorldSeed activeSeed, MapScale scale, int turnNumber, CampaignEconomySnapshot eco, bool hasAnySettlement, bool isSpaceEra, string activePlanetName)
+#if DEBUG
+    internal void SetDeveloperToolsOpen(bool isOpen)
+    {
+        if (_devToolsButton is null || _renderedDevToolsOpen == isOpen)
+        {
+            return;
+        }
+
+        _renderedDevToolsOpen = isOpen;
+        CivitasUiTheme.ApplyPillButtonTheme(_devToolsButton, isActive: isOpen, brassAccent: false, padH: 8, padV: 5, fontSize: 12);
+    }
+#endif
+
+    private void UpdateTopBar(MapScale scale, int turnNumber, CampaignEconomySnapshot eco, bool hasAnySettlement, bool isSpaceEra, string activePlanetName)
     {
         _eraLabel.Text = isSpaceEra
             ? Loc.Get(_isCompactViewport ? "hud.top.era_space_short" : "hud.top.era_space")
@@ -34,12 +46,6 @@ public partial class CommandLedgerHud
         _creditsBox.TooltipText = Loc.Format("hud.top.credits_tooltip", stock.Credits, yield.Credits);
 
         _turnLabel.Text = Loc.Format("hud.top.turn", turnNumber);
-        string seedText = activeSeed.ToString();
-        string displaySeed = _isCompactViewport && seedText.Length > 8 ? $"{seedText[..8]}…" : seedText;
-        _seedLabel.Text = Loc.Format("hud.top.seed", displaySeed);
-        string seedTooltip = Loc.Format("hud.top.seed_tooltip", seedText);
-        _seedLabel.TooltipText = seedTooltip;
-        _eraPanel.TooltipText = seedTooltip;
 
         if (_scaleButtons.TryGetValue(MapScale.City, out Button? cityButton))
         {
@@ -154,7 +160,7 @@ public partial class CommandLedgerHud
 
         _eraPanel = new PanelContainer
         {
-            Name = "EraTurnSeedPlaque",
+            Name = "EraTurnPlaque",
             CustomMinimumSize = new Vector2(0.0f, 48.0f),
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
@@ -182,20 +188,9 @@ public partial class CommandLedgerHud
         _turnLabel.AddThemeFontSizeOverride("font_size", 16);
         _turnLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
-        _seedLabel = new Label
-        {
-            Text = Loc.Format("hud.top.seed", "--"),
-            VerticalAlignment = VerticalAlignment.Center,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        _seedLabel.AddThemeFontSizeOverride("font_size", 14);
-        _seedLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
-
         eraRow.AddChild(_eraLabel);
         eraRow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
         eraRow.AddChild(_turnLabel);
-        eraRow.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
-        eraRow.AddChild(_seedLabel);
         _eraPanel.AddChild(eraRow);
 
         _topRightSpacer = new Control
@@ -260,6 +255,28 @@ public partial class CommandLedgerHud
         CivitasUiTheme.ApplyPillButtonTheme(_menuButton, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 13);
         _menuButton.Pressed += () => _callbacks?.OpenPauseMenu();
         scaleRow.AddChild(_menuButton);
+#if DEBUG
+        Control devDivider = CivitasUiTheme.CreateVerticalDivider(28.0f);
+        devDivider.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        scaleRow.AddChild(devDivider);
+
+        _devToolsButton = HudKeycapFactory.CreateKeycapButton(
+            Loc.Get("devtools.pill_label"),
+            "F12",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Leading,
+            padH: 8,
+            padV: 5,
+            fontSize: 12,
+            keycapFontSize: 10,
+            name: "TopBarDevToolsButton",
+            tooltipText: Loc.Get("devtools.pill_tooltip"));
+        _devToolsButton.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        CivitasUiTheme.ApplyPillButtonTheme(_devToolsButton, isActive: false, brassAccent: false, padH: 8, padV: 5, fontSize: 12);
+        _devToolsButton.Pressed += () => _callbacks?.ToggleDeveloperTools();
+        scaleRow.AddChild(_devToolsButton);
+#endif
         scalePanel.AddChild(scaleRow);
 
         _topBarFlow.AddChild(resourcePanel);

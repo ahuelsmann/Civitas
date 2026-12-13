@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Civitas.Application\Civitas.Application.csproj" />
+    <ProjectReference Include="..\..\src\Civitas.Client\Civitas.Client.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\src\Civitas.Core\Civitas.Core.csproj" />
   </ItemGroup>
 </Project>

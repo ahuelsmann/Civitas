@@ -1,4 +1,7 @@
 using Civitas.Application.Presentation;
+#if DEBUG
+using Civitas.Application.Services;
+#endif
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
 using Civitas.Core.Units;
@@ -68,19 +71,42 @@ public partial class Main
         RefreshOpenLedger(_cameraRig.ActiveScale);
     }
 
+#if DEBUG
+    private void ToggleDeveloperToolsFromAction()
+    {
+        _compositionRoot.DeveloperToolsPolicy.TryExecute(
+            DeveloperToolAction.ToggleOverlay,
+            () =>
+            {
+                if (_hud.IsLedgerOpen || _pauseMenu.IsOpen)
+                {
+                    return;
+                }
+
+                _developerTools.Toggle();
+                _hud.SetDeveloperToolsOpen(_developerTools.IsOpen);
+            });
+    }
+
     private void ToggleFogVisibility()
     {
-        bool settlerSelectedAlive = _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive;
-        _sceneBuilder.SetFogEnabled(
-            !_sceneBuilder.IsFogEnabled,
-            _selectedCoord,
-            settlerSelectedAlive,
-            _selectedSpaceUnitId,
-            _selectedPlanetUnitId,
-            _starSystemSelectedCoord,
-            _galaxySelectedCoord);
-        RefreshOpenLedger(_cameraRig.ActiveScale);
+        _compositionRoot.DeveloperToolsPolicy.TryExecute(
+            DeveloperToolAction.ToggleFog,
+            () =>
+            {
+                bool settlerSelectedAlive = _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive;
+                _sceneBuilder.SetFogEnabled(
+                    !_sceneBuilder.IsFogEnabled,
+                    _selectedCoord,
+                    settlerSelectedAlive,
+                    _selectedSpaceUnitId,
+                    _selectedPlanetUnitId,
+                    _starSystemSelectedCoord,
+                    _galaxySelectedCoord);
+                RefreshOpenLedger(_cameraRig.ActiveScale);
+            });
     }
+#endif
 
     private void ToggleOrbitsVisibility()
     {
@@ -96,7 +122,9 @@ public partial class Main
     private void HandleLedgerTabAction(LedgerTabKind tab, bool toggleIfSame)
     {
         CancelMovePathDrag();
+#if DEBUG
         _figureToolbox?.CancelDrag();
+#endif
 
         if (toggleIfSame && _hud.IsLedgerOpen && _hud.ActiveLedgerTab == tab)
         {
@@ -135,7 +163,13 @@ public partial class Main
     private void OnScaleChanged(MapScale activeScale)
     {
         CancelMovePathDrag();
-        _figureToolbox?.SetAvailable(activeScale == MapScale.Planet && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen);
+#if DEBUG
+        _figureToolbox?.SetAvailable(
+            _compositionRoot.DeveloperToolsPolicy.IsEnabled &&
+            activeScale == MapScale.Planet &&
+            !_hud.IsLedgerOpen &&
+            !_pauseMenu.IsOpen);
+#endif
 
         if (activeScale == MapScale.City && _sceneBuilder.TrySelectActiveCity(_selectedCoord))
         {

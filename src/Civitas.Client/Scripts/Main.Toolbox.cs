@@ -1,5 +1,7 @@
+#if DEBUG
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
+using Civitas.Application.Services;
 using Civitas.Core.Simulation;
 using Civitas.Core.Units;
 using Civitas.Core.World;
@@ -11,12 +13,17 @@ public partial class Main
 {
     private void ToggleFigureToolboxFromAction()
     {
-        if (_cameraRig.ActiveScale != MapScale.Planet || _hud.IsLedgerOpen || _pauseMenu.IsOpen)
-        {
-            return;
-        }
+        _compositionRoot.DeveloperToolsPolicy.TryExecute(
+            DeveloperToolAction.ToggleFigureToolbox,
+            () =>
+            {
+                if (_cameraRig.ActiveScale != MapScale.Planet || _hud.IsLedgerOpen || _pauseMenu.IsOpen)
+                {
+                    return;
+                }
 
-        _figureToolbox.Toggle();
+                _figureToolbox.Toggle();
+            });
     }
 
     private void OnToolboxDragStarted(FigureToolboxEntry entry)
@@ -110,6 +117,7 @@ public partial class Main
             _hud.IsLedgerOpen ||
             _pauseMenu.IsOpen ||
             _figureToolbox.ContainsPoint(screenPosition) ||
+            _developerTools.ContainsPoint(screenPosition) ||
             _hud.IsPointOverBlockingHud(screenPosition) ||
             !_sceneBuilder.TryPickPlanetHex(_cameraRig.Camera, screenPosition, out HexCoord pickedCoord))
         {
@@ -163,3 +171,4 @@ public partial class Main
             ? loc.Format("toolbox.status.replaced", replacedLabel, figureName, col, row)
             : loc.Format("toolbox.status.placed", figureName, col, row);
 }
+#endif

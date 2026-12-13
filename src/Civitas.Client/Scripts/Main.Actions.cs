@@ -1,4 +1,7 @@
 using System.Globalization;
+#if DEBUG
+using Civitas.Application.Services;
+#endif
 using Civitas.Core.City;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -12,7 +15,12 @@ namespace Civitas.Client;
 
 public partial class Main
 {
-    private void RegenerateNewSeed() => _ = RegenerateNewSeedAsync();
+#if DEBUG
+    private void RegenerateNewSeed() =>
+        _compositionRoot.DeveloperToolsPolicy.TryExecute(
+            DeveloperToolAction.RegenerateSeed,
+            () => _ = RegenerateNewSeedAsync());
+#endif
 
     private async Task<bool> RegenerateNewSeedAsync()
     {
@@ -78,7 +86,9 @@ public partial class Main
         _citySelectedCoord = null;
         _cityStatusMessage = null;
         CancelMovePathDrag();
+#if DEBUG
         _figureToolbox?.CancelDrag();
+#endif
         _activeSeed = nextSeed;
         _sceneBuilder.ApplyCampaign(nextSeed, generated);
 

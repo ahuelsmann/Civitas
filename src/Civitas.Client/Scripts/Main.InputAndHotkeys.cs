@@ -12,12 +12,14 @@ public partial class Main
 {
     public override void _UnhandledInput(InputEvent @event)
     {
+#if DEBUG
         if (_figureToolbox is { IsDragging: true })
         {
             _hasPendingLeftClick = false;
             _pendingLeftDoubleClick = false;
             return;
         }
+#endif
 
         MapScale activeScale = _cameraRig.ActiveScale;
         if (@event is InputEventMouseButton mouseButton && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen)
@@ -232,10 +234,17 @@ public partial class Main
                 GetViewport().SetInputAsHandled();
                 break;
 
+#if DEBUG
             case Key.O:
                 ToggleFogVisibility();
                 GetViewport().SetInputAsHandled();
                 break;
+
+            case Key.F12:
+                ToggleDeveloperToolsFromAction();
+                GetViewport().SetInputAsHandled();
+                break;
+#endif
 
             case Key.V:
                 if (_cameraRig.ActiveScale == MapScale.StarSystem)
@@ -308,6 +317,7 @@ public partial class Main
 
                 break;
 
+#if DEBUG
             case Key.T:
                 if (!keyEvent.CtrlPressed && !keyEvent.AltPressed && !keyEvent.MetaPressed)
                 {
@@ -316,6 +326,7 @@ public partial class Main
                 }
 
                 break;
+#endif
 
             case Key.K:
                 TryBuildSpaceportFromAction();
@@ -353,10 +364,12 @@ public partial class Main
                 GetViewport().SetInputAsHandled();
                 break;
 
+#if DEBUG
             case Key.N:
                 RegenerateNewSeed();
                 GetViewport().SetInputAsHandled();
                 break;
+#endif
 
             case Key.Key0:
                 if (_sceneBuilder.TrySelectActiveCity(_selectedCoord))
@@ -398,14 +411,23 @@ public partial class Main
                 break;
 
             case Key.Escape:
+#if DEBUG
                 if (_figureToolbox.IsOpen)
                 {
                     _figureToolbox.Close();
+                }
+                else if (_developerTools.IsOpen)
+                {
+                    _developerTools.Close();
+                    _hud.SetDeveloperToolsOpen(false);
                 }
                 else
                 {
                     OpenPauseMenuAndLockCamera();
                 }
+#else
+                OpenPauseMenuAndLockCamera();
+#endif
 
                 GetViewport().SetInputAsHandled();
                 break;

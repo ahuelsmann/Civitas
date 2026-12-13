@@ -15,9 +15,7 @@ public partial class CommandLedgerHud
 
     private void SyncCameraToggleButtons(
         bool isGridVisible,
-        bool isFogEnabled,
         bool isOrbitsVisible,
-        bool isFigureToolboxOpen,
         MapScale activeScale,
         CameraViewMode viewMode,
         TimeOfDayMode timeMode)
@@ -27,13 +25,6 @@ public partial class CommandLedgerHud
             _renderedGridVisible = isGridVisible;
             HudKeycapFactory.SetButtonLabel(_gridToggleButton, Loc.Get(isGridVisible ? "hud.toolbar.grid_on" : "hud.toolbar.grid_off"));
             CivitasUiTheme.ApplyPillButtonTheme(_gridToggleButton, isActive: isGridVisible, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
-        }
-
-        if (_renderedFogEnabled != isFogEnabled)
-        {
-            _renderedFogEnabled = isFogEnabled;
-            HudKeycapFactory.SetButtonLabel(_fogToggleButton, Loc.Get(isFogEnabled ? "hud.toolbar.fog_on" : "hud.toolbar.fog_off"));
-            CivitasUiTheme.ApplyPillButtonTheme(_fogToggleButton, isActive: isFogEnabled, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
         }
 
         bool showOrbitsToggle = activeScale == MapScale.StarSystem;
@@ -46,18 +37,6 @@ public partial class CommandLedgerHud
                 _renderedOrbitsVisible = isOrbitsVisible;
                 HudKeycapFactory.SetButtonLabel(_orbitToggleButton, Loc.Get(isOrbitsVisible ? "hud.toolbar.orbits_on" : "hud.toolbar.orbits_off"));
                 CivitasUiTheme.ApplyPillButtonTheme(_orbitToggleButton, isActive: isOrbitsVisible, brassAccent: false, padH: 10, padV: 5, fontSize: 13);
-            }
-        }
-
-        bool showToolboxToggle = activeScale == MapScale.Planet;
-        if (_figureToolboxToggleButton is not null)
-        {
-            _figureToolboxToggleButton.Visible = showToolboxToggle;
-            _figureToolboxDivider.Visible = showToolboxToggle;
-            if (_renderedFigureToolboxOpen != isFigureToolboxOpen)
-            {
-                _renderedFigureToolboxOpen = isFigureToolboxOpen;
-                CivitasUiTheme.ApplyPillButtonTheme(_figureToolboxToggleButton, isActive: isFigureToolboxOpen, brassAccent: true, padH: 10, padV: 5, fontSize: 13);
             }
         }
 
@@ -393,19 +372,6 @@ public partial class CommandLedgerHud
             tooltipText: Loc.Get("hud.toolbar.grid_tooltip"));
         _gridToggleButton.Pressed += () => _callbacks?.ToggleGrid();
 
-        _fogToggleButton = HudKeycapFactory.CreateKeycapButton(
-            Loc.Get("hud.toolbar.fog_on"),
-            "O",
-            KeycapAccent.Cyan,
-            isActive: true,
-            placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 13,
-            name: "FogToggleButton",
-            tooltipText: Loc.Get("hud.toolbar.fog_tooltip"));
-        _fogToggleButton.Pressed += () => _callbacks?.ToggleFog();
-
         _orbitToggleButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("hud.toolbar.orbits_on"),
             "V",
@@ -419,20 +385,6 @@ public partial class CommandLedgerHud
             tooltipText: Loc.Get("hud.toolbar.orbits_tooltip"));
         _orbitToggleButton.Pressed += () => _callbacks?.ToggleOrbits();
         _orbitToggleDivider = CivitasUiTheme.CreateVerticalDivider(20.0f);
-
-        _figureToolboxToggleButton = HudKeycapFactory.CreateKeycapButton(
-            Loc.Get("hud.toolbar.toolbox"),
-            "T",
-            KeycapAccent.Amber,
-            isActive: false,
-            placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 13,
-            name: "FigureToolboxToggleButton",
-            tooltipText: Loc.Get("hud.toolbar.toolbox_tooltip"));
-        _figureToolboxToggleButton.Pressed += () => _callbacks?.ToggleFigureToolbox();
-        _figureToolboxDivider = CivitasUiTheme.CreateVerticalDivider(20.0f);
 
         _viewModeToggleButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("hud.toolbar.view_3d"),
@@ -461,12 +413,8 @@ public partial class CommandLedgerHud
         _timeCycleToggleButton.Pressed += () => _callbacks?.CycleTimeOfDay();
 
         cameraControls.AddChild(_gridToggleButton);
-        cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
-        cameraControls.AddChild(_fogToggleButton);
         cameraControls.AddChild(_orbitToggleDivider);
         cameraControls.AddChild(_orbitToggleButton);
-        cameraControls.AddChild(_figureToolboxDivider);
-        cameraControls.AddChild(_figureToolboxToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
         cameraControls.AddChild(_viewModeToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));

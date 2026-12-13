@@ -19,9 +19,7 @@ internal readonly record struct HudCallbacks(
     Action<MapScale> JumpToScale,
     Action Settle,
     Action UpgradeCamp,
-    Action RegenerateSeed,
     Action ToggleGrid,
-    Action ToggleFog,
     Action ToggleOrbits,
     Action ToggleViewMode,
     Action CycleTimeOfDay,
@@ -33,7 +31,9 @@ internal readonly record struct HudCallbacks(
     Action<SpecializedSiteKind> EstablishSpecializedSite,
     Action<UnitActionKind> ExecuteUnitAction,
     Action<UnitKind> RecruitUnit,
-    Action ToggleFigureToolbox,
+#if DEBUG
+    Action ToggleDeveloperTools,
+#endif
     Action OpenPauseMenu);
 
 /// <summary>
@@ -94,10 +94,13 @@ public partial class CommandLedgerHud : CanvasLayer
     private PanelContainer _eraPanel = null!;
     private Label _eraLabel = null!;
     private Label _turnLabel = null!;
-    private Label _seedLabel = null!;
 
     private readonly Dictionary<MapScale, Button> _scaleButtons = [];
     private Button _menuButton = null!;
+#if DEBUG
+    private Button _devToolsButton = null!;
+    private bool? _renderedDevToolsOpen;
+#endif
     private Panel _zoomProgressTrack = null!;
     private Panel _zoomProgressFill = null!;
     private Panel _zoomProgressMarker = null!;
@@ -132,7 +135,6 @@ public partial class CommandLedgerHud : CanvasLayer
     private Button _settleButton = null!;
     private Button _upgradeButton = null!;
     private Button _buildSiteToggleButton = null!;
-    private Button _newSeedButton = null!;
     private HBoxContainer _unitActionRow = null!;
     private Button _primaryUnitActionButton = null!;
     private Button _fortifyUnitButton = null!;
@@ -144,11 +146,8 @@ public partial class CommandLedgerHud : CanvasLayer
 
     private HBoxContainer _dockRow = null!;
     private Button _gridToggleButton = null!;
-    private Button _fogToggleButton = null!;
     private Button _orbitToggleButton = null!;
     private Control _orbitToggleDivider = null!;
-    private Button _figureToolboxToggleButton = null!;
-    private Control _figureToolboxDivider = null!;
     private Button _viewModeToggleButton = null!;
     private Button _timeCycleToggleButton = null!;
     private Button _endTurnButton = null!;
@@ -185,7 +184,6 @@ public partial class CommandLedgerHud : CanvasLayer
     private bool _hasExplicitSort;
 
     private readonly record struct HudSnapshot(
-        WorldSeed Seed,
         MapScale Scale,
         CameraViewMode ViewMode,
         int TurnNumber,
@@ -237,7 +235,6 @@ public partial class CommandLedgerHud : CanvasLayer
         string? CityStatusMessage,
         int CityPopulation,
         int CityRoadAndZoneHash,
-        bool IsFigureToolboxOpen,
         ShowcaseFigureKind? SelectedShowcaseFigure);
 
     private bool _hasRenderedSnapshot;
@@ -245,9 +242,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private bool _isCompactViewport;
     private MapScale? _renderedScale;
     private bool? _renderedGridVisible;
-    private bool? _renderedFogEnabled;
     private bool? _renderedOrbitsVisible;
-    private bool? _renderedFigureToolboxOpen;
     private CameraViewMode? _renderedViewMode;
     private TimeOfDayMode? _renderedTimeMode;
     private float _renderedZoomProgress = -1.0f;
@@ -363,13 +358,12 @@ public partial class CommandLedgerHud : CanvasLayer
         BuildLedgerOverlay(_hudRoot);
 
         SyncScaleButtons(MapScale.Planet);
-        SyncCameraToggleButtons(isGridVisible: true, isFogEnabled: true, isOrbitsVisible: true, isFigureToolboxOpen: false, MapScale.Planet, CameraViewMode.Isometric25D, TimeOfDayMode.AutoCycle);
+        SyncCameraToggleButtons(isGridVisible: true, isOrbitsVisible: true, MapScale.Planet, CameraViewMode.Isometric25D, TimeOfDayMode.AutoCycle);
         SyncLedgerTabButtons(isOpen: false, _activeLedgerTab);
         OnHudViewportResized();
     }
 
     internal void UpdateStatus(
-        WorldSeed activeSeed,
         MapScale scale,
         CameraViewMode viewMode,
         MultiScaleCampaignSession campaign,
@@ -390,7 +384,6 @@ public partial class CommandLedgerHud : CanvasLayer
         HexCoord? galaxySelectedCoord = null,
         int? selectedSpaceUnitId = null,
         bool isOrbitsVisible = true,
-        bool isFigureToolboxOpen = false,
         ShowcaseFigureKind? selectedShowcaseFigure = null)
     {
         ArgumentNullException.ThrowIfNull(campaign);
@@ -430,7 +423,6 @@ public partial class CommandLedgerHud : CanvasLayer
             ? campaign.GalaxySession.Units.Count
             : campaign.ActiveStarSystemSession.Units.Count;
         var current = new HudSnapshot(
-            activeSeed,
             scale,
             viewMode,
             session.TurnNumber,
@@ -482,7 +474,6 @@ public partial class CommandLedgerHud : CanvasLayer
             cityStatusMessage,
             activeCityMap?.Population ?? 0,
             cityFingerprint,
-            isFigureToolboxOpen,
             selectedShowcaseFigure);
 
         if (_hasRenderedSnapshot && current == _lastSnapshot)
@@ -516,11 +507,11 @@ public partial class CommandLedgerHud : CanvasLayer
             FormatCityBuildToolName(activeCityTool),
             statusNotice);
 
-        UpdateTopBar(activeSeed, scale, session.TurnNumber, economy, hasAnyUrbanSettlement, isSpaceEra, current.ActivePlanetName);
+        UpdateTopBar(scale, session.TurnNumber, economy, hasAnyUrbanSettlement, isSpaceEra, current.ActivePlanetName);
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
         UpdateContextCard(inspectorSnapshot, scale, session, canUpgradeCamp, selectedUnit, selectedShowcaseFigure, current.ActivePlanetName);
-        SyncCameraToggleButtons(isGridVisible, isFogEnabled, isOrbitsVisible, isFigureToolboxOpen, scale, viewMode, timeMode);
+        SyncCameraToggleButtons(isGridVisible, isOrbitsVisible, scale, viewMode, timeMode);
     }
 
     private string FormatCityBuildToolName(CityBuildTool tool) =>
@@ -675,6 +666,13 @@ public partial class CommandLedgerHud : CanvasLayer
         {
             HudKeycapFactory.SetButtonLabel(_menuButton, compact ? string.Empty : Loc.Get("hud.top.menu"));
         }
+
+#if DEBUG
+        if (_devToolsButton is not null)
+        {
+            HudKeycapFactory.SetButtonLabel(_devToolsButton, compact ? string.Empty : Loc.Get("devtools.pill_label"));
+        }
+#endif
 
         _hasRenderedSnapshot = false;
     }
