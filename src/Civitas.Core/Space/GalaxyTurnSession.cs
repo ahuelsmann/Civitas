@@ -26,8 +26,6 @@ public sealed class GalaxyTurnSession
     private readonly Dictionary<HexCoord, StarSystemTurnSession> _visitedStarSystems = [];
     private readonly ReadOnlyDictionary<HexCoord, StarSystemTurnSession> _readOnlyVisitedStarSystems;
 
-    private readonly WorldGenerationVersion _generationVersion;
-
     /// <summary>
     /// Initializes a new <see cref="GalaxyTurnSession"/> from <paramref name="map"/>,
     /// revealing <see cref="GalaxyMap.HomeSystemCoord"/> and its immediate neighbor halo.
@@ -37,8 +35,7 @@ public sealed class GalaxyTurnSession
         HexMapDimensions? starSystemDimensions = null,
         HexMapDimensions? planetDimensions = null,
         ResourceStockpile? stockpile = null,
-        StarSystemTurnSession? homeStarSystem = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        StarSystemTurnSession? homeStarSystem = null)
     {
         ArgumentNullException.ThrowIfNull(map);
 
@@ -46,7 +43,6 @@ public sealed class GalaxyTurnSession
         StarSystemDimensions = starSystemDimensions ?? DefaultStarSystemDimensions;
         PlanetDimensions = planetDimensions ?? StarSystemTurnSession.DefaultPlanetDimensions;
         Stockpile = stockpile ?? new ResourceStockpile();
-        _generationVersion = generationVersion;
         BorderGrid = new BorderGrid(map.Dimensions);
         _objects = map.ToObjectArray();
         _roster = new SpaceUnitRoster(MapScale.Galaxy, map.Dimensions, _objects, map.Fog);
@@ -195,9 +191,9 @@ public sealed class GalaxyTurnSession
         }
 
         WorldSeed systemSeed = Map.DeriveSystemSeed(canonical);
-        HexCoord[] sunCoords = UniverseBuilder.BuildOuterSunCoords(systemSeed, StarSystemDimensions, _generationVersion);
+        HexCoord[] sunCoords = UniverseBuilder.BuildOuterSunCoords(systemSeed, StarSystemDimensions);
         StarSystemMap generatedMap = StarSystemGenerator.GenerateOuterSystem(StarSystemDimensions, systemSeed, sunCoords);
-        systemSession = new StarSystemTurnSession(generatedMap, PlanetDimensions, Stockpile, generationVersion: _generationVersion);
+        systemSession = new StarSystemTurnSession(generatedMap, PlanetDimensions, Stockpile);
         _visitedStarSystems[canonical] = systemSession;
         return true;
     }

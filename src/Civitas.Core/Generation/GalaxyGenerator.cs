@@ -15,14 +15,9 @@ public static class GalaxyGenerator
     /// </summary>
     public static GalaxyMap Generate(
         HexMapDimensions dimensions,
-        WorldSeed seed,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        WorldSeed seed)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
-        if (generationVersion == WorldGenerationVersion.None || !Enum.IsDefined(generationVersion))
-        {
-            throw new ArgumentOutOfRangeException(nameof(generationVersion), generationVersion, "WorldGenerationVersion must be a defined non-None enum value.");
-        }
 
         WorldSeed galaxySeed = seed.Derive(0x4741_4C41_5859_4701UL);
         var objects = new SpaceObjectKind[dimensions.TotalTiles];
@@ -34,7 +29,7 @@ public static class GalaxyGenerator
         // Turn-1 invariant: only the Home Star System is visible at campaign start.
         fog.RevealRadius(homeSystemCoord, 0);
 
-        PopulateGalacticSector(dimensions, galaxySeed, homeSystemCoord, objects, generationVersion);
+        PopulateGalacticSector(dimensions, galaxySeed, homeSystemCoord, objects);
 
         return new GalaxyMap(dimensions, seed, objects, fog, homeSystemCoord);
     }
@@ -43,10 +38,8 @@ public static class GalaxyGenerator
         HexMapDimensions dimensions,
         WorldSeed galaxySeed,
         HexCoord homeSystemCoord,
-        SpaceObjectKind[] objects,
-        WorldGenerationVersion generationVersion)
+        SpaceObjectKind[] objects)
     {
-        bool isLegacyV1 = generationVersion < WorldGenerationVersion.CurrentV2;
         var candidates = new List<(HexCoord Coord, int Index, ulong Hash, long ArmScore)>();
         for (int row = 0; row < dimensions.Height; row++)
         {
@@ -59,9 +52,7 @@ public static class GalaxyGenerator
                 }
 
                 ulong hash = galaxySeed.NextUInt64((ulong)index + 500UL);
-                long armScore = isLegacyV1
-                    ? unchecked((long)(hash >> 1))
-                    : ComputeSpiralArmPlacementScore(dimensions, col, row, hash);
+                long armScore = ComputeSpiralArmPlacementScore(dimensions, col, row, hash);
                 candidates.Add((
                     HexCoord.FromOffset(col, row),
                     index,
@@ -77,7 +68,7 @@ public static class GalaxyGenerator
         });
 
         var starSystems = new List<HexCoord> { homeSystemCoord };
-        int targetSystems = !isLegacyV1 && dimensions.TotalTiles >= 500
+        int targetSystems = dimensions.TotalTiles >= 500
             ? Math.Min(22, dimensions.TotalTiles / 32)
             : Math.Min(12, dimensions.TotalTiles / 16);
         int minSpacing = dimensions.Width >= 9 && dimensions.Height >= 7 ? 3 : 2;

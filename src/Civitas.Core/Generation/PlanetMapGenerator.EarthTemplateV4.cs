@@ -72,6 +72,16 @@ public static partial class PlanetMapGenerator
 
     internal static IReadOnlyList<string> GetEarthTemplateRows() => EarthTemplateRows;
 
+    private static bool ShouldUseEarthContinentShaping(
+        HexMapDimensions dimensions,
+        PlanetKind kind,
+        PlanetBodyKind? bodyKind,
+        bool useEarthTemplate) =>
+        useEarthTemplate &&
+        kind == PlanetKind.EarthLike &&
+        bodyKind != PlanetBodyKind.Moon &&
+        dimensions.TotalTiles > 1200;
+
     private static long EvaluateEarthTemplateV4Q30(
         int col,
         int row,

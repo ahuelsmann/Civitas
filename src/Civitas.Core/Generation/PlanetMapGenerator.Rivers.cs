@@ -13,13 +13,11 @@ public static partial class PlanetMapGenerator
         long[] elevation,
         bool[] isLand,
         TerrainKind[] terrain,
-        WorldSeed riverSeed,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        WorldSeed riverSeed)
     {
         var riverTiles = new bool[dimensions.TotalTiles];
         PlanetBodyKind effectiveBody = bodyKind ?? PlanetBodyKind.Terrestrial;
-        if (generationVersion < WorldGenerationVersion.CurrentV2 ||
-            !effectiveBody.SupportsRivers(kind) ||
+        if (!effectiveBody.SupportsRivers(kind) ||
             dimensions.TotalTiles < 120 ||
             dimensions.Height < 6)
         {

@@ -37,14 +37,9 @@ public static partial class PlanetMapGenerator
         WorldSeed seed,
         bool includeSampleBorder = true,
         PlanetBodyKind? bodyKind = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4,
         bool useEarthTemplate = false)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
-        if (generationVersion == WorldGenerationVersion.None || !Enum.IsDefined(generationVersion))
-        {
-            throw new ArgumentOutOfRangeException(nameof(generationVersion), generationVersion, "WorldGenerationVersion must be a defined non-None enum value.");
-        }
 
         BiomeProfile profile = GetBiomeProfile(kind);
         WorldSeed elevationSeed = seed.Derive(0xA1B2_C3D4_E5F6_0101UL);
@@ -63,8 +58,8 @@ public static partial class PlanetMapGenerator
         var warmth = new long[total];
         var isLand = new bool[total];
 
-        bool useLargeWorldShaping = generationVersion >= WorldGenerationVersion.CurrentV2 && dimensions.TotalTiles > 1200;
-        bool useEarthContinents = ShouldUseEarthContinentShaping(dimensions, kind, bodyKind, generationVersion, useEarthTemplate);
+        bool useLargeWorldShaping = dimensions.TotalTiles > 1200;
+        bool useEarthContinents = ShouldUseEarthContinentShaping(dimensions, kind, bodyKind, useEarthTemplate);
         long cylinderRadiusQ30 = useLargeWorldShaping
             ? Math.Clamp((dimensions.Width * One) / 28L, (14L * One) / 10L, (34L * One) / 10L)
             : Math.Max((12L * One) / 10L, (dimensions.Width * One) / 15L);
@@ -98,14 +93,13 @@ public static partial class PlanetMapGenerator
         bool isAirlessLandWorld = isMarsSurface || isMoonSurface;
         bool enforcePolarWater = !isAirlessLandWorld && dimensions.Height >= 4;
         long heightSpan = Math.Max(1, dimensions.Height - 1);
-        MarsLandmarkLayoutQ30 marsLandmarks = isMarsSurface && generationVersion >= WorldGenerationVersion.CurrentV4
+        MarsLandmarkLayoutQ30 marsLandmarks = isMarsSurface
             ? ComputeMarsLandmarkLayout(seed)
             : default;
 
         var shaping = new TileElevationShaping(
             dimensions,
             elevationSeed,
-            generationVersion,
             useEarthContinents,
             isMarsSurface,
             isMoonSurface,
@@ -217,19 +211,19 @@ public static partial class PlanetMapGenerator
         if (!isAirlessLandWorld)
         {
             SmoothLandWaterMask(dimensions, isLand, enforcePolarWater, passes: 2);
-            if (!useEarthContinents && useLargeWorldShaping && kind == PlanetKind.EarthLike && generationVersion >= WorldGenerationVersion.CurrentV2)
+            if (!useEarthContinents && useLargeWorldShaping && kind == PlanetKind.EarthLike)
             {
                 EnsureLargeContinentCount(dimensions, isLand, elevation, enforcePolarWater, minContinentTiles: 30, minContinents: 4, maxContinents: 6);
             }
         }
 
         var terrain = new TerrainKind[total];
-        ClassifyLandTiles(dimensions, kind, bodyKind, profile, elevation, ridge, moisture, warmth, isLand, climateSeed, terrain, generationVersion);
-        AddMountainFoothills(dimensions, kind, terrain, climateSeed, useLargeWorldShaping, generationVersion);
+        ClassifyLandTiles(dimensions, kind, bodyKind, profile, elevation, ridge, moisture, warmth, isLand, climateSeed, terrain);
+        AddMountainFoothills(dimensions, kind, terrain, climateSeed, useLargeWorldShaping);
         EnsureAtLeastOneValidSettlerSpot(dimensions, kind, bodyKind, isLand, terrain, placementSeed);
         ClassifyWaterTiles(dimensions, kind, profile, isLand, warmth, climateSeed, terrain);
-        EnsureEarthLikeBiomeDiversity(dimensions, kind, bodyKind, isLand, terrain, climateSeed, generationVersion);
-        EnsureMarsLandmarks(dimensions, kind, bodyKind, isLand, terrain, climateSeed, generationVersion, marsLandmarks);
+        EnsureEarthLikeBiomeDiversity(dimensions, kind, bodyKind, isLand, terrain, climateSeed);
+        EnsureMarsLandmarks(dimensions, kind, bodyKind, isLand, terrain, climateSeed, marsLandmarks);
 
         HexCoord startingSettlerCoord = PickStartingSettlerCoord(dimensions, kind, bodyKind, terrain, placementSeed);
         (bool[] riverTiles, IReadOnlyList<RiverPath> riverPaths) = PopulateRivers(
@@ -239,8 +233,7 @@ public static partial class PlanetMapGenerator
             elevation,
             isLand,
             terrain,
-            riverSeed,
-            generationVersion);
+            riverSeed);
         var borderGrid = new BorderGrid(dimensions);
         HexCoord? sampleCrossingCoord = includeSampleBorder
             ? PopulateSampleBorderLine(dimensions, terrain, borderGrid, startingSettlerCoord)
@@ -252,8 +245,7 @@ public static partial class PlanetMapGenerator
             borderGrid,
             startingSettlerCoord,
             depositSeed,
-            bodyKind,
-            generationVersion);
+            bodyKind);
         TerrainVariant[] variants = PopulateTerrainVariants(dimensions, kind, bodyKind, terrain, seed);
 
         return new PlanetMap(

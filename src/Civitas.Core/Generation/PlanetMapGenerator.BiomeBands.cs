@@ -140,43 +140,20 @@ public static partial class PlanetMapGenerator
         return ridge >= duneRidgeQ30 || moisture < duneMoistureQ30 ? TerrainKind.DesertDunes : TerrainKind.Desert;
     }
 
-    private static TerrainKind ClassifyMoonTileTerrain(long elev, long ridge, long moisture, WorldGenerationVersion generationVersion)
+    private static TerrainKind ClassifyMoonTileTerrain(long elev)
     {
-        if (generationVersion >= WorldGenerationVersion.CurrentV4)
-        {
-            // V4 Luna: no spiky mountains; undulating regolith highlands, dark basalt maria and plains.
-            if (elev >= PctQ30(63))
-            {
-                return TerrainKind.Hills;
-            }
-
-            return elev < PctQ30(49) ? TerrainKind.DesertDunes : TerrainKind.Desert;
-        }
-
-        if (ridge >= PctQ30(82) && elev >= PctQ30(50))
-        {
-            return TerrainKind.Mountain;
-        }
-
-        if (elev >= PctQ30(58) || ridge >= PctQ30(72))
+        // Luna: no spiky mountains; undulating regolith highlands, dark basalt maria and plains.
+        if (elev >= PctQ30(63))
         {
             return TerrainKind.Hills;
         }
 
-        return moisture < PctQ30(36) ? TerrainKind.DesertDunes : TerrainKind.Desert;
+        return elev < PctQ30(49) ? TerrainKind.DesertDunes : TerrainKind.Desert;
     }
 
-    private static TerrainKind ClassifyMarsTileTerrain(
-        long elev,
-        long ridge,
-        long moisture,
-        BiomeProfile profile,
-        WorldGenerationVersion generationVersion)
+    private static TerrainKind ClassifyMarsTileTerrain(long elev, long ridge, long moisture)
     {
-        long marsHillThreshold = generationVersion >= WorldGenerationVersion.CurrentV4
-            ? PctQ30(65)
-            : profile.HillThresholdQ30;
-        if (elev >= marsHillThreshold)
+        if (elev >= PctQ30(65))
         {
             return TerrainKind.Hills;
         }
@@ -185,19 +162,17 @@ public static partial class PlanetMapGenerator
     }
 
     /// <summary>
-    /// Enforces the 70/30 visual-calm Mountain budget (~7% of land on EarthLike; ~8% on V4 Mars) by demoting excess peaks to Hills.
+    /// Enforces the 70/30 visual-calm Mountain budget (~7% of land on EarthLike; ~8% on Mars) by demoting excess peaks to Hills.
     /// </summary>
     private static void ApplyMountainBudget(
         PlanetKind kind,
         bool isMoonSurface,
         int landCount,
         List<(int Index, long Score)> mountainCandidates,
-        TerrainKind[] terrain,
-        WorldGenerationVersion generationVersion)
+        TerrainKind[] terrain)
     {
-        bool isV4 = generationVersion >= WorldGenerationVersion.CurrentV4;
         bool enforceMountainCap = !isMoonSurface && landCount > 0 &&
-            (kind == PlanetKind.EarthLike || (kind == PlanetKind.Mars && isV4));
+            kind is PlanetKind.EarthLike or PlanetKind.Mars;
         if (!enforceMountainCap)
         {
             return;
@@ -210,19 +185,11 @@ public static partial class PlanetMapGenerator
             return;
         }
 
-        if (isV4)
+        mountainCandidates.Sort(static (a, b) =>
         {
-            mountainCandidates.Sort(static (a, b) =>
-            {
-                int cmp = b.Score.CompareTo(a.Score);
-                return cmp != 0 ? cmp : a.Index.CompareTo(b.Index);
-            });
-        }
-        else
-        {
-            // Preserve the exact pre-V4 ordering so V1-V3 saves regenerate identical terrain.
-            mountainCandidates.Sort(static (a, b) => b.Score.CompareTo(a.Score));
-        }
+            int cmp = b.Score.CompareTo(a.Score);
+            return cmp != 0 ? cmp : a.Index.CompareTo(b.Index);
+        });
 
         for (int k = maxMountains; k < mountainCandidates.Count; k++)
         {

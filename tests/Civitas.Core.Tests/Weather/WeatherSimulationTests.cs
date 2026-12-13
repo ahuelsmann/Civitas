@@ -574,8 +574,7 @@ internal sealed class WeatherSimulationTests
             Assert.That(blizzardTrapGrid.CountActive(WeatherKind.Blizzard), Is.EqualTo(1));
             Assert.That(blizzardTrapGrid.GetActiveCells()[0].Coord, Is.EqualTo(HexCoord.FromOffset(11, 7)));
 
-            // LegacyV1 weather target counts omit blizzards and preserve pre-#52 densities.
-            Assert.That(WeatherSimulation.ComputeTargetCounts(1120, allowBlizzards: true, WorldGenerationVersion.LegacyV1), Is.EqualTo((2, 1, 1, 0)));
+            Assert.That(WeatherSimulation.ComputeTargetCounts(1120, allowBlizzards: true), Is.EqualTo((1, 1, 1, 1)));
             Assert.That(PlanetBodyKind.Terrestrial.SupportsBlizzards(), Is.True);
             Assert.That(PlanetBodyKind.IceWorld.SupportsBlizzards(), Is.True);
             Assert.That(PlanetBodyKind.DesertWorld.SupportsBlizzards(), Is.False);

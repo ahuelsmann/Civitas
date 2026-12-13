@@ -43,7 +43,6 @@ public sealed partial class PlanetTurnSession
     private readonly TileResourceDeposit?[] _resourceDeposits;
     private readonly TileImprovementKind[] _tileImprovements;
     private readonly bool[] _riverTiles;
-    private readonly WorldGenerationVersion _generationVersion;
     private readonly Dictionary<int, SettlementStage> _settlements = [];
     private readonly ReadOnlyDictionary<int, SettlementStage> _readOnlySettlements;
     private readonly Dictionary<int, CityMap> _cityMaps = [];
@@ -98,8 +97,7 @@ public sealed partial class PlanetTurnSession
         ProgressionGraph? progressionGraph,
         WorldSeed worldSeed,
         PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial,
-        bool[]? riverTiles = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        bool[]? riverTiles = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -189,8 +187,6 @@ public sealed partial class PlanetTurnSession
         Dimensions = dimensions;
         WorldSeed = worldSeed;
         BodyKind = bodyKind;
-        _generationVersion = generationVersion;
-        GenerationVersion = generationVersion;
         BorderGrid = borderGrid;
         Fog = new FogGrid(dimensions);
         Weather = new WeatherGrid(dimensions);
@@ -232,11 +228,6 @@ public sealed partial class PlanetTurnSession
     /// Gets the celestial body classification governing atmosphere and weather support.
     /// </summary>
     public PlanetBodyKind BodyKind { get; }
-
-    /// <summary>
-    /// Gets the procedural world-generation version governing this planet session.
-    /// </summary>
-    public WorldGenerationVersion GenerationVersion { get; }
 
     /// <summary>
     /// Gets the planetary terrain buffer in row-major odd-r offset order.

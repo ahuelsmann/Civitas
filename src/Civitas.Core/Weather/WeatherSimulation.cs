@@ -74,15 +74,14 @@ public static class WeatherSimulation
         ReadOnlySpan<TerrainKind> terrain,
         WorldSeed worldSeed,
         int turnNumber = 1,
-        bool allowBlizzards = true,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        bool allowBlizzards = true)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ValidateTerrainAndTurn(grid, terrain, turnNumber);
 
         grid.ClearAll();
         WorldSeed seed = worldSeed.Derive(InitialSeedSalt ^ (ulong)(uint)turnNumber);
-        SpawnMissingWeather(grid, terrain, seed, streamSalt: 0x1001UL, allowBlizzards, generationVersion);
+        SpawnMissingWeather(grid, terrain, seed, streamSalt: 0x1001UL, allowBlizzards);
     }
 
     /// <summary>
@@ -97,8 +96,7 @@ public static class WeatherSimulation
         WorldSeed worldSeed,
         int nextTurnNumber,
         bool allowSpawning = true,
-        bool allowBlizzards = true,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        bool allowBlizzards = true)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ValidateTerrainAndTurn(grid, terrain, nextTurnNumber);
@@ -132,26 +130,17 @@ public static class WeatherSimulation
         if (allowSpawning)
         {
             WorldSeed spawnSeed = worldSeed.Derive(SpawnSeedSalt ^ ((ulong)(uint)nextTurnNumber * 0xBF58_476D_1CE4_E5B9UL));
-            SpawnMissingWeather(grid, terrain, spawnSeed, streamSalt: 0x2002UL, allowBlizzards, generationVersion);
+            SpawnMissingWeather(grid, terrain, spawnSeed, streamSalt: 0x2002UL, allowBlizzards);
         }
     }
 
     internal static (int RainTarget, int StormTarget, int TornadoTarget, int BlizzardTarget) ComputeTargetCounts(
         int totalTiles,
-        bool allowBlizzards = true,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        bool allowBlizzards = true)
     {
         if (totalTiles < 12)
         {
             return (0, 0, 0, 0);
-        }
-
-        if (generationVersion < WorldGenerationVersion.CurrentV2)
-        {
-            int v1Rain = totalTiles >= 700 ? 2 : 1;
-            int v1Storm = 1;
-            int v1Tornado = totalTiles >= 36 ? 1 : 0;
-            return (v1Rain, v1Storm, v1Tornado, 0);
         }
 
         int rain = totalTiles >= 1600 ? 2 : 1;
@@ -195,11 +184,10 @@ public static class WeatherSimulation
         ReadOnlySpan<TerrainKind> terrain,
         WorldSeed seed,
         ulong streamSalt,
-        bool allowBlizzards,
-        WorldGenerationVersion generationVersion)
+        bool allowBlizzards)
     {
         (int rainTarget, int stormTarget, int tornadoTarget, int blizzardTarget) =
-            ComputeTargetCounts(grid.Dimensions.TotalTiles, allowBlizzards, generationVersion);
+            ComputeTargetCounts(grid.Dimensions.TotalTiles, allowBlizzards);
         ulong streamOffset = streamSalt;
 
         streamOffset = SpawnForKind(grid, terrain, WeatherKind.Tornado, tornadoTarget, minTurns: 2, turnSpan: 2, seed, streamOffset);

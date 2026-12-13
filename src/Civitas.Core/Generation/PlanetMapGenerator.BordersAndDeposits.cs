@@ -253,8 +253,7 @@ public static partial class PlanetMapGenerator
         BorderGrid borderGrid,
         HexCoord startingSettlerCoord,
         WorldSeed depositSeed,
-        PlanetBodyKind? bodyKind = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        PlanetBodyKind? bodyKind = null)
     {
         var deposits = new TileResourceDeposit?[dimensions.TotalTiles];
         ReadOnlySpan<TileBorderState> borderTiles = borderGrid.Tiles;
@@ -269,7 +268,7 @@ public static partial class PlanetMapGenerator
 
             int roll = (int)(((depositSeed.NextUInt64((ulong)i + 3000UL) >> 32) * 1000UL) >> 32);
             bool adjVolcano = terrain[i] == TerrainKind.Hills && HasAdjacentTerrain(dimensions, terrain, i, TerrainKind.Volcano);
-            TileResourceDeposit? candidate = ResolveBiomeDeposit(terrain[i], roll, adjVolcano, kind, bodyKind, generationVersion);
+            TileResourceDeposit? candidate = ResolveBiomeDeposit(terrain[i], roll, adjVolcano, kind, bodyKind);
             if (candidate.HasValue && IsSpacedSeaLifeFlavor(candidate.Value.Flavor))
             {
                 HexCoord coord = HexCoord.FromOffset(i % dimensions.Width, i / dimensions.Width);
@@ -294,12 +293,8 @@ public static partial class PlanetMapGenerator
             deposits[i] = candidate;
         }
 
-        if (generationVersion >= WorldGenerationVersion.CurrentV2)
-        {
-            PopulateExplorationPois(dimensions, kind, bodyKind, terrain, borderTiles, deposits, startingSettlerCoord, depositSeed);
-        }
-
-        EnsureStartingAreaDeposit(dimensions, kind, bodyKind, terrain, borderTiles, deposits, startingSettlerCoord, generationVersion);
+        PopulateExplorationPois(dimensions, kind, bodyKind, terrain, borderTiles, deposits, startingSettlerCoord, depositSeed);
+        EnsureStartingAreaDeposit(dimensions, kind, bodyKind, terrain, borderTiles, deposits, startingSettlerCoord);
         return deposits;
     }
 
@@ -311,23 +306,16 @@ public static partial class PlanetMapGenerator
         int roll,
         bool adjacentToVolcano,
         PlanetKind kind,
-        PlanetBodyKind? bodyKind = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        PlanetBodyKind? bodyKind = null)
     {
-        bool isLegacyV1 = generationVersion < WorldGenerationVersion.CurrentV2;
         if (bodyKind == PlanetBodyKind.Moon)
         {
-            return MatchDepositFromTable(isLegacyV1 ? LegacyMoonDepositTable : MoonDepositTable, terrain, roll);
+            return MatchDepositFromTable(MoonDepositTable, terrain, roll);
         }
 
-        if (adjacentToVolcano && roll < (kind == PlanetKind.Mars && !isLegacyV1 ? 220 : 240))
+        if (adjacentToVolcano && roll < (kind == PlanetKind.Mars ? 220 : 240))
         {
             return new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.GeothermalVent);
-        }
-
-        if (isLegacyV1)
-        {
-            return MatchDepositFromTable(LegacyTerrestrialDepositTable, terrain, roll);
         }
 
         if (bodyKind == PlanetBodyKind.Barren)
@@ -474,8 +462,7 @@ public static partial class PlanetMapGenerator
         TerrainKind[] terrain,
         ReadOnlySpan<TileBorderState> borderTiles,
         TileResourceDeposit?[] deposits,
-        HexCoord startingSettlerCoord,
-        WorldGenerationVersion generationVersion)
+        HexCoord startingSettlerCoord)
     {
         int startIndex = dimensions.ResolveAxialIndex(startingSettlerCoord, out _);
         if (deposits[startIndex].HasValue)
@@ -511,7 +498,7 @@ public static partial class PlanetMapGenerator
         {
             deposits[fallbackLandIndex] = new TileResourceDeposit(ResourceKind.Food, 2, flavor: ResourceDepositFlavor.Wheat);
         }
-        else if (kind == PlanetKind.Mars && generationVersion >= WorldGenerationVersion.CurrentV2)
+        else if (kind == PlanetKind.Mars)
         {
             deposits[fallbackLandIndex] = new TileResourceDeposit(ResourceKind.Materials, 2, flavor: ResourceDepositFlavor.IronOxide);
         }

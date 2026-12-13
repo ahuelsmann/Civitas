@@ -55,8 +55,7 @@ public sealed partial class PlanetTurnSession
             _terrain,
             _weatherSeed,
             TurnNumber,
-            allowBlizzards: BodyKind.SupportsBlizzards(),
-            generationVersion: _generationVersion);
+            allowBlizzards: BodyKind.SupportsBlizzards());
     }
 
     /// <summary>
@@ -199,8 +198,7 @@ public sealed partial class PlanetTurnSession
                 _weatherSeed,
                 nextTurn,
                 allowSpawning: true,
-                allowBlizzards: BodyKind.SupportsBlizzards(),
-                generationVersion: _generationVersion);
+                allowBlizzards: BodyKind.SupportsBlizzards());
         }
         else if (Weather.CountTotalActive() > 0)
         {
@@ -210,8 +208,7 @@ public sealed partial class PlanetTurnSession
                 _weatherSeed,
                 nextTurn,
                 allowSpawning: false,
-                allowBlizzards: BodyKind.SupportsBlizzards(),
-                generationVersion: _generationVersion);
+                allowBlizzards: BodyKind.SupportsBlizzards());
         }
 
         RefreshActiveVision();

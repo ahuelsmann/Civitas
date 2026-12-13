@@ -17,11 +17,10 @@ public static partial class PlanetMapGenerator
         long[] warmth,
         bool[] isLand,
         WorldSeed climateSeed,
-        TerrainKind[] terrain,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        TerrainKind[] terrain)
     {
         bool isMoonSurface = bodyKind == PlanetBodyKind.Moon;
-        bool useLargeWorldBiomes = generationVersion >= WorldGenerationVersion.CurrentV2 && dimensions.TotalTiles > 1200;
+        bool useLargeWorldBiomes = dimensions.TotalTiles > 1200;
         long polarLatFloor = PctQ30(86);
         long tundraLatFloor = PctQ30(76);
         long volcanoRidgeThreshold = PctQ30(profile.VolcanoThresholdPercent);
@@ -58,7 +57,7 @@ public static partial class PlanetMapGenerator
 
             if (isMoonSurface)
             {
-                terrain[i] = ClassifyMoonTileTerrain(elev, r, m, generationVersion);
+                terrain[i] = ClassifyMoonTileTerrain(elev);
                 continue;
             }
 
@@ -117,14 +116,14 @@ public static partial class PlanetMapGenerator
 
             if (kind == PlanetKind.Mars)
             {
-                terrain[i] = ClassifyMarsTileTerrain(elev, r, m, profile, generationVersion);
+                terrain[i] = ClassifyMarsTileTerrain(elev, r, m);
                 continue;
             }
 
             terrain[i] = ClassifyTemperateOrEquatorialTile(kind, profile, elev, r, m, absLat, roll, useLargeWorldBiomes);
         }
 
-        ApplyMountainBudget(kind, isMoonSurface, landCount, mountainCandidates, terrain, generationVersion);
+        ApplyMountainBudget(kind, isMoonSurface, landCount, mountainCandidates, terrain);
 
         // Place rare spaced Volcanoes (capped at 1-2 on normal planets, never adjacent to each other).
         if (volcanoCandidates.Count > 0 && maxVolcanoes > 0)
@@ -269,8 +268,7 @@ public static partial class PlanetMapGenerator
         PlanetBodyKind? bodyKind,
         bool[] isLand,
         TerrainKind[] terrain,
-        WorldSeed climateSeed,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        WorldSeed climateSeed)
     {
         if (bodyKind == PlanetBodyKind.Moon || kind != PlanetKind.EarthLike || dimensions.TotalTiles < 250)
         {
@@ -278,7 +276,7 @@ public static partial class PlanetMapGenerator
         }
 
         EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Volcano, [TerrainKind.Mountain, TerrainKind.Hills], minAbsLatPct: 0, maxAbsLatPct: 75, avoidPolarRows: true);
-        if (generationVersion >= WorldGenerationVersion.CurrentV2 && dimensions.TotalTiles > 1200)
+        if (dimensions.TotalTiles > 1200)
         {
             EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Desert, [TerrainKind.DesertDunes, TerrainKind.Plains, TerrainKind.Grassland], minAbsLatPct: 12, maxAbsLatPct: 40, avoidPolarRows: true);
         }
@@ -296,18 +294,14 @@ public static partial class PlanetMapGenerator
         bool[] isLand,
         TerrainKind[] terrain,
         WorldSeed climateSeed,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4,
-        MarsLandmarkLayoutQ30 landmarks = default)
+        MarsLandmarkLayoutQ30 landmarks)
     {
         if (bodyKind == PlanetBodyKind.Moon || kind != PlanetKind.Mars || dimensions.TotalTiles < 100)
         {
             return;
         }
 
-        if (generationVersion >= WorldGenerationVersion.CurrentV4)
-        {
-            PlaceOlympusMonsVolcano(dimensions, isLand, terrain, landmarks);
-        }
+        PlaceOlympusMonsVolcano(dimensions, isLand, terrain, landmarks);
 
         EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Volcano, [TerrainKind.Mountain, TerrainKind.Hills], minAbsLatPct: 0, maxAbsLatPct: 75, avoidPolarRows: true);
         EnsureTerrainPresent(dimensions, isLand, terrain, climateSeed, TerrainKind.Glacier, [TerrainKind.Snow], minAbsLatPct: 84, maxAbsLatPct: 100, avoidPolarRows: false);

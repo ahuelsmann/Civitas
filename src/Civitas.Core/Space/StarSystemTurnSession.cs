@@ -28,8 +28,6 @@ public sealed class StarSystemTurnSession
     private readonly Dictionary<HexCoord, ColonizedBody> _planetSurfaces = [];
     private readonly ReadOnlyDictionary<HexCoord, ColonizedBody> _readOnlyColonizedPlanets;
 
-    private readonly WorldGenerationVersion _generationVersion;
-
     /// <summary>
     /// Initializes a new <see cref="StarSystemTurnSession"/> from <paramref name="map"/>.
     /// </summary>
@@ -37,15 +35,13 @@ public sealed class StarSystemTurnSession
         StarSystemMap map,
         HexMapDimensions? planetDimensions = null,
         ResourceStockpile? stockpile = null,
-        bool hasSpaceport = false,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        bool hasSpaceport = false)
     {
         ArgumentNullException.ThrowIfNull(map);
 
         Map = map;
         PlanetDimensions = planetDimensions ?? DefaultPlanetDimensions;
         Stockpile = stockpile ?? new ResourceStockpile();
-        _generationVersion = generationVersion;
         BorderGrid = new BorderGrid(map.Dimensions);
         _objects = map.ToObjectArray();
         _roster = new SpaceUnitRoster(MapScale.StarSystem, map.Dimensions, _objects, map.Fog);
@@ -476,7 +472,7 @@ public sealed class StarSystemTurnSession
         PlanetBodyKind bodyKind = Map.GetObject(descriptor.SystemCoord) == SpaceObjectKind.Moon
             ? PlanetBodyKind.Moon
             : UniverseBuilder.MapBodyKind(descriptor, isHomeworld: false);
-        PlanetMap planetMap = descriptor.GenerateMap(PlanetDimensions, includeSampleBorder: false, bodyKind: bodyKind, generationVersion: _generationVersion);
+        PlanetMap planetMap = descriptor.GenerateMap(PlanetDimensions, includeSampleBorder: false, bodyKind: bodyKind);
         var starterStockpile = new ResourceStockpile(food: 12, materials: 10, energy: 6, credits: 16);
         var planetSession = new PlanetTurnSession(
             PlanetDimensions,
@@ -489,8 +485,7 @@ public sealed class StarSystemTurnSession
             progressionGraph: null,
             worldSeed: descriptor.PlanetSeed,
             bodyKind: bodyKind,
-            riverTiles: planetMap.ToRiverArray(),
-            generationVersion: _generationVersion);
+            riverTiles: planetMap.ToRiverArray());
         planetSession.EnableWeather(descriptor.PlanetSeed);
         return new ColonizedBody(descriptor, planetMap, planetSession);
     }

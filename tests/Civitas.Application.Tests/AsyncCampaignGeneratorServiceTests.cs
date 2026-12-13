@@ -73,12 +73,6 @@ internal sealed class AsyncCampaignGeneratorServiceTests
 
         _ = Assert.ThrowsAsync<ArgumentNullException>(async () =>
             await service.GenerateCampaignAsync(null!).ConfigureAwait(false));
-        _ = Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
-            await service.GenerateCampaignAsync(
-                new CampaignGenerationRequest(WorldSeed.Default, GenerationVersion: WorldGenerationVersion.None)).ConfigureAwait(false));
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            AsyncCampaignGeneratorService.GenerateSynchronously(
-                new CampaignGenerationRequest(WorldSeed.Default, GenerationVersion: WorldGenerationVersion.None)));
 
         _ = Assert.CatchAsync<OperationCanceledException>(async () =>
             await service.GenerateCampaignAsync(
@@ -93,19 +87,16 @@ internal sealed class AsyncCampaignGeneratorServiceTests
         MultiScaleCampaignSession campaign = await service
             .GenerateCampaignAsync(new CampaignGenerationRequest(WorldSeed.Default))
             .ConfigureAwait(false);
-        MultiScaleCampaignSession v3Campaign = AsyncCampaignGeneratorService.GenerateSynchronously(
-            new CampaignGenerationRequest(WorldSeed.Default, GenerationVersion: WorldGenerationVersion.CurrentV3));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(campaign.PlanetDimensions, Is.EqualTo(new HexMapDimensions(160, 128, wrapsEastWest: true)));
-            Assert.That(campaign.GenerationVersion, Is.EqualTo(WorldGenerationVersion.CurrentV4));
+            Assert.That(campaign.StarSystemDimensions, Is.EqualTo(new HexMapDimensions(28, 28, wrapsEastWest: false)));
+            Assert.That(campaign.GalaxyDimensions, Is.EqualTo(new HexMapDimensions(32, 24, wrapsEastWest: false)));
             Assert.That(campaign.HomePlanetMap.RiverPaths.Count, Is.GreaterThanOrEqualTo(8));
             Assert.That(
                 campaign.HomePlanetSession.HasRiver(campaign.HomePlanetMap.RiverPaths[0].LandTiles[0]),
                 Is.True);
-            Assert.That(v3Campaign.PlanetDimensions, Is.EqualTo(new HexMapDimensions(96, 48, wrapsEastWest: true)));
-            Assert.That(v3Campaign.GenerationVersion, Is.EqualTo(WorldGenerationVersion.CurrentV3));
         }
     }
 }

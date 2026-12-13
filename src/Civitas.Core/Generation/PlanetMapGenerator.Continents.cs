@@ -7,7 +7,6 @@ public static partial class PlanetMapGenerator
     private readonly record struct TileElevationShaping(
         HexMapDimensions Dimensions,
         WorldSeed ElevationSeed,
-        WorldGenerationVersion GenerationVersion,
         bool UseEarthContinents,
         bool IsMarsSurface,
         bool IsMoonSurface,
@@ -28,26 +27,9 @@ public static partial class PlanetMapGenerator
         out long warmthBiasQ30)
     {
         warmthBiasQ30 = 0L;
-        bool isV4 = shaping.GenerationVersion >= WorldGenerationVersion.CurrentV4;
         if (shaping.UseEarthContinents)
         {
-            if (isV4)
-            {
-                return EvaluateEarthTemplateV4Q30(
-                    col,
-                    row,
-                    shaping.Dimensions,
-                    elev,
-                    archElev,
-                    angleQ30,
-                    latNormQ30,
-                    shaping.ElevationSeed,
-                    ref ridged,
-                    ref moist,
-                    out warmthBiasQ30);
-            }
-
-            long legacyElev = EvaluateEarthContinentElevationQ30(
+            return EvaluateEarthTemplateV4Q30(
                 col,
                 row,
                 shaping.Dimensions,
@@ -57,16 +39,16 @@ public static partial class PlanetMapGenerator
                 latNormQ30,
                 shaping.ElevationSeed,
                 ref ridged,
-                ref moist);
-            return legacyElev - (polarPenaltyQ30 / 3L);
+                ref moist,
+                out warmthBiasQ30);
         }
 
-        if (isV4 && shaping.IsMoonSurface)
+        if (shaping.IsMoonSurface)
         {
             return combinedElev;
         }
 
-        if (isV4 && shaping.IsMarsSurface)
+        if (shaping.IsMarsSurface)
         {
             return ShapeMarsV4ElevationQ30(
                 shaping.MarsLandmarks,

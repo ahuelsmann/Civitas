@@ -39,7 +39,6 @@ internal sealed partial class ContinuousTerrainField
     private readonly HexMapDimensions _dimensions;
     private readonly PlanetKind _planetKind;
     private readonly PlanetBodyKind _bodyKind;
-    private readonly WorldGenerationVersion _generationVersion;
     private readonly VisualSkin3DProfile _skin;
     private readonly ulong _planetSeed;
     private readonly float _marsRiftCenterAngle;
@@ -75,10 +74,9 @@ internal sealed partial class ContinuousTerrainField
         _dimensions = session.Dimensions;
         _planetKind = planetMap.Kind;
         _bodyKind = bodyKind;
-        _generationVersion = session.GenerationVersion;
         _skin = skin;
         _planetSeed = planetMap.Seed.Value;
-        if (bodyKind == PlanetBodyKind.DesertWorld && planetMap.Kind == PlanetKind.Mars && _generationVersion >= WorldGenerationVersion.CurrentV4)
+        if (bodyKind == PlanetBodyKind.DesertWorld && planetMap.Kind == PlanetKind.Mars)
         {
             MarsLandmarkLayoutQ30 marsLayout = PlanetMapGenerator.ComputeMarsLandmarkLayout(planetMap.Seed);
             const double twoPiQ30 = MarsLandmarkLayoutQ30.AngularPeriodQ30;
@@ -427,7 +425,7 @@ internal sealed partial class ContinuousTerrainField
         float rollingNoise = PeriodicFbm(wx, worldZ, scale: 0.56f, octaves: 2, seedOff: 11.4f);
         float ridgeNoise = PeriodicRidgedFbm(wx, worldZ, scale: 0.58f, seedOff: 21.7f);
 
-        if (_bodyKind == PlanetBodyKind.Moon && _generationVersion >= WorldGenerationVersion.CurrentV4)
+        if (_bodyKind == PlanetBodyKind.Moon)
         {
             (float moonY, Color moonCol) = EvaluateLunarField(
                 wx,
@@ -440,7 +438,7 @@ internal sealed partial class ContinuousTerrainField
             return new FieldSample(moonY, moonCol, 0.0f);
         }
 
-        if (_bodyKind == PlanetBodyKind.DesertWorld && _planetKind == PlanetKind.Mars && _generationVersion >= WorldGenerationVersion.CurrentV4)
+        if (_bodyKind == PlanetBodyKind.DesertWorld && _planetKind == PlanetKind.Mars)
         {
             (float marsY, Color marsCol) = EvaluateMarsField(
                 wx,

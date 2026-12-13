@@ -18,12 +18,10 @@ public static partial class PlanetMapGenerator
         PlanetKind kind,
         TerrainKind[] terrain,
         WorldSeed climateSeed,
-        bool useLargeWorldShaping,
-        WorldGenerationVersion generationVersion)
+        bool useLargeWorldShaping)
     {
         if (!useLargeWorldShaping ||
-            kind != PlanetKind.EarthLike ||
-            generationVersion < WorldGenerationVersion.CurrentV4)
+            kind != PlanetKind.EarthLike)
         {
             return;
         }

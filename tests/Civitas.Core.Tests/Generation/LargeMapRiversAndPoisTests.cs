@@ -309,48 +309,37 @@ internal sealed class LargeMapRiversAndPoisTests
             // Worked tiles include river (2,1) (+1 Food) AND settlement (1,1) adjacent freshwater (+1 Food) even though (0,1) visited (1,1) first.
             Assert.That(overlapWithRiver.Food, Is.EqualTo(overlapDry.Food + 2));
 
-            // LegacyV1 2x2 Mars starting deposit fallback keeps origin/main Iron instead of V2 IronOxide.
-            PlanetMap legacyMarsTiny = PlanetMapGenerator.Generate(
+            // 2x2 Mars starting deposit fallback produces IronOxide cleanly.
+            PlanetMap marsTiny = PlanetMapGenerator.Generate(
                 new HexMapDimensions(2, 2, wrapsEastWest: true),
                 PlanetKind.Mars,
                 new WorldSeed(21UL),
                 includeSampleBorder: false,
-                bodyKind: PlanetBodyKind.DesertWorld,
-                generationVersion: WorldGenerationVersion.LegacyV1);
-            Assert.That(legacyMarsTiny.ResourceDeposits.ToArray().Any(d => d is { Flavor: ResourceDepositFlavor.IronOxide }), Is.False);
+                bodyKind: PlanetBodyKind.DesertWorld);
+            Assert.That(marsTiny.ResourceDeposits.ToArray().Any(d => d is { Flavor: ResourceDepositFlavor.IronOxide }), Is.True);
 
-            // LegacyV1 lazy planets (including Luna & outer systems) and star counts match origin/main parity.
-            var legacyCampaign = new MultiScaleCampaignSession(
+            // Lazy planets (including Luna & outer systems) and outer multi-star counts generate deterministically.
+            var smallCampaign = new MultiScaleCampaignSession(
                 new WorldSeed(2026120938UL),
                 planetDimensions: new HexMapDimensions(40, 28, wrapsEastWest: true),
                 starSystemDimensions: new HexMapDimensions(24, 24, wrapsEastWest: false),
-                galaxyDimensions: new HexMapDimensions(32, 24, wrapsEastWest: false),
-                generationVersion: WorldGenerationVersion.LegacyV1);
-            Planet legacyLuna = legacyCampaign.Universe.HomeStarSystem.Planets[^1];
-            Assert.That(legacyLuna.GenerationVersion, Is.EqualTo(WorldGenerationVersion.LegacyV1));
-            Assert.That(legacyLuna.Map.UnderlyingMap.ResourceDeposits.ToArray().Count(d => d is { Flavor: ResourceDepositFlavor.Helium3Craters }), Is.Zero);
+                galaxyDimensions: new HexMapDimensions(32, 24, wrapsEastWest: false));
+            Planet luna = smallCampaign.Universe.HomeStarSystem.Planets[^1];
+            Assert.That(luna.Map.UnderlyingMap.ResourceDeposits.ToArray().Count(d => d is { Flavor: ResourceDepositFlavor.Helium3Craters }), Is.GreaterThan(0));
             var sysDims = new HexMapDimensions(24, 24, wrapsEastWest: false);
-            WorldSeed? roll6Seed = null;
+            WorldSeed? multiStarSeed = null;
             for (ulong v = 1UL; v < 200UL; v++)
             {
                 var cand = new WorldSeed(v);
-                if (cand.NextInt(101UL, 10) == 6)
+                if (cand.NextInt(101UL, 20) == 10)
                 {
-                    roll6Seed = cand;
+                    multiStarSeed = cand;
                     break;
                 }
             }
 
-            Assert.That(roll6Seed.HasValue, Is.True);
-            Assert.That(UniverseBuilder.BuildOuterSunCoords(roll6Seed!.Value, sysDims, WorldGenerationVersion.LegacyV1), Has.Length.EqualTo(2));
-
-            // LegacyV1 72x46 suppresses V2 large-world rivers cleanly.
-            PlanetMap legacyLarge = PlanetMapGenerator.Generate(
-                new HexMapDimensions(72, 46, wrapsEastWest: true),
-                PlanetKind.EarthLike,
-                new WorldSeed(2026120938UL),
-                generationVersion: WorldGenerationVersion.LegacyV1);
-            Assert.That(legacyLarge.RiverPaths, Is.Empty);
+            Assert.That(multiStarSeed.HasValue, Is.True);
+            Assert.That(UniverseBuilder.BuildOuterSunCoords(multiStarSeed!.Value, sysDims), Has.Length.EqualTo(2));
 
             Assert.That(moonSession.TryBuildTileImprovement(hillHelium, TileImprovementKind.Mine), Is.True);
             Assert.That(moonSession.HasSpaceport, Is.False);

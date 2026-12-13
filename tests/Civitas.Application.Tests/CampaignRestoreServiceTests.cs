@@ -144,7 +144,7 @@ internal sealed class CampaignRestoreServiceTests
     }
 
     [Test]
-    public async Task SaveLoadAndRestoreAsyncPreservesMarsColonyTheaterAndLegacyV1Compatibility()
+    public async Task SaveLoadAndRestoreAsyncPreservesMarsColonyTheaterAndSnapshotPrecedence()
     {
         MultiScaleCampaignSession original = AsyncCampaignGeneratorService.GenerateSynchronously(
             new CampaignGenerationRequest(
@@ -203,75 +203,10 @@ internal sealed class CampaignRestoreServiceTests
             Assert.That(restoredWithOverrides.PlanetDimensions.Height, Is.EqualTo(16));
             Assert.That(restoredWithOverrides.HomePlanetSession.RivalNations, Is.Empty);
         }
-
-        // Legacy v1 snapshot without optional init properties (including null PlanetDimensions/GenerationVersion)
-        // restores to 40x28 LegacyV1 cleanly (ignoring V2 96x48 overrides), and FromCampaign preserves LegacyV1 (1).
-        var baseRequest = new CampaignGenerationRequest(
-            new WorldSeed(44556677UL),
-            PlanetDimensions: new HexMapDimensions(40, 28, wrapsEastWest: true),
-            RivalCount: 0,
-            GenerationVersion: WorldGenerationVersion.LegacyV1);
-        MultiScaleCampaignSession legacySource = AsyncCampaignGeneratorService.GenerateSynchronously(baseRequest);
-        CampaignSaveSnapshot fullSnapshot = CampaignSaveSnapshot.FromCampaign(legacySource);
-        Assert.That(fullSnapshot.GenerationVersion, Is.EqualTo((int)WorldGenerationVersion.LegacyV1));
-        StarSystem legacyForeign = legacySource.Universe.StarSystems.First(s => !s.IsHomeSystem);
-        var minimalLegacy = new CampaignSaveSnapshot(
-            CampaignSaveSnapshot.CurrentFormatVersion,
-            fullSnapshot.SeedValue,
-            fullSnapshot.TurnNumber,
-            fullSnapshot.ActiveScale,
-            fullSnapshot.Stockpile,
-            fullSnapshot.Settlements,
-            fullSnapshot.SpecializedSites,
-            fullSnapshot.Units,
-            fullSnapshot.UnlockedProgressionNodeIds,
-            fullSnapshot.Improvements,
-            fullSnapshot.RoadTiles,
-            fullSnapshot.ActiveWeather)
-        {
-            ActiveStarSystemCoord = new HexCoordSaveEntry(legacyForeign.Coord.Q, legacyForeign.Coord.R),
-        };
-
-        var v2MenuDefaults = new CampaignGenerationRequest(new WorldSeed(44556677UL));
-        MultiScaleCampaignSession restoredLegacy = restoreService.RestoreSession(minimalLegacy, v2MenuDefaults);
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(restoredLegacy.WorldSeed, Is.EqualTo(legacySource.WorldSeed));
-            Assert.That(restoredLegacy.GenerationVersion, Is.EqualTo(WorldGenerationVersion.LegacyV1));
-            Assert.That(restoredLegacy.PlanetDimensions, Is.EqualTo(new HexMapDimensions(40, 28, wrapsEastWest: true)));
-            Assert.That(restoredLegacy.ActiveStarSystemCoord, Is.EqualTo(legacyForeign.Coord));
-            Assert.That(restoredLegacy.HomePlanetMap.RiverPaths, Is.Empty);
-        }
-
-        // V2 saves (24x24 Sol, #52 continents) continue restoring deterministically after #53 bumped CurrentV3.
-        MultiScaleCampaignSession v2Source = AsyncCampaignGeneratorService.GenerateSynchronously(
-            new CampaignGenerationRequest(WorldSeed.Default, RivalCount: 0, GenerationVersion: WorldGenerationVersion.CurrentV2));
-        CampaignSaveSnapshot v2Snapshot = CampaignSaveSnapshot.FromCampaign(v2Source);
-        MultiScaleCampaignSession restoredV2 = restoreService.RestoreSession(v2Snapshot);
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(v2Snapshot.GenerationVersion, Is.EqualTo((int)WorldGenerationVersion.CurrentV2));
-            Assert.That(restoredV2.GenerationVersion, Is.EqualTo(WorldGenerationVersion.CurrentV2));
-            Assert.That(restoredV2.StarSystemDimensions, Is.EqualTo(new HexMapDimensions(24, 24, wrapsEastWest: false)));
-            Assert.That(restoredV2.HomeStarSystemSession.Map.EarthCoord, Is.EqualTo(new HexCoord(3, 17)));
-            Assert.That(restoredV2.HomePlanetMap.RiverPaths, Is.Not.Empty);
-        }
-        // V3 saves (28x28 Sol, 96x48 #53 Earth) continue restoring deterministically after #54 bumped CurrentV4.
-        MultiScaleCampaignSession v3Source = AsyncCampaignGeneratorService.GenerateSynchronously(
-            new CampaignGenerationRequest(WorldSeed.Default, RivalCount: 0, GenerationVersion: WorldGenerationVersion.CurrentV3));
-        CampaignSaveSnapshot v3Snapshot = CampaignSaveSnapshot.FromCampaign(v3Source);
-        MultiScaleCampaignSession restoredV3 = restoreService.RestoreSession(v3Snapshot);
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(v3Snapshot.GenerationVersion, Is.EqualTo((int)WorldGenerationVersion.CurrentV3));
-            Assert.That(restoredV3.GenerationVersion, Is.EqualTo(WorldGenerationVersion.CurrentV3));
-            Assert.That(restoredV3.PlanetDimensions, Is.EqualTo(new HexMapDimensions(96, 48, wrapsEastWest: true)));
-            Assert.That(restoredV3.HomePlanetMap.ToTerrainArray(), Is.EqualTo(v3Source.HomePlanetMap.ToTerrainArray()));
-        }
     }
 
     [Test]
-    public void RestoreSessionValidatesSnapshotAndRejectsUnsupportedVersionsOrLocations()
+    public void RestoreSessionValidatesSnapshotAndRejectsUnsupportedFormatOrLocations()
     {
         var restoreService = new CampaignRestoreService();
         CampaignSaveSnapshot valid = CampaignSaveSnapshot.FromCampaign(
@@ -280,13 +215,16 @@ internal sealed class CampaignRestoreServiceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.Throws<ArgumentNullException>(() => restoreService.RestoreSession(null!));
-            Assert.Throws<ArgumentOutOfRangeException>(() => restoreService.RestoreSession(
-                valid,
-                new CampaignGenerationRequest(WorldSeed.Default, GenerationVersion: WorldGenerationVersion.None)));
+            Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { FormatVersion = 1 }));
             Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { FormatVersion = 99 }));
-            Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { GenerationVersion = 0 }));
-            Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { GenerationVersion = 5 }));
             Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { TurnNumber = 0 }));
+            Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { PlanetDimensions = null }));
+            Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { StarSystemDimensions = null }));
+            Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { GalaxyDimensions = null }));
+            Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { RivalCount = null }));
+            Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { RivalCount = -1 }));
+            Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { ActiveStarSystemCoord = null }));
+            Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with { ActivePlanetCoord = null }));
             Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(valid with
             {
                 ActiveStarSystemCoord = new HexCoordSaveEntry(999, 999),
@@ -310,10 +248,11 @@ internal sealed class CampaignRestoreServiceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(restored.WorldSeed.Value, Is.EqualTo(2026120938UL));
-            Assert.That(restored.PlanetDimensions, Is.EqualTo(new HexMapDimensions(40, 28, wrapsEastWest: true)));
-            Assert.That(restored.HomePlanetMap.RiverPaths, Is.Empty);
-            Assert.That(restored.HomePlanetMap.CountResourceDeposits(), Is.EqualTo(98));
-            Assert.That(restored.Universe.StarSystems, Has.Count.EqualTo(13));
+            Assert.That(restored.PlanetDimensions, Is.EqualTo(new HexMapDimensions(160, 128, wrapsEastWest: true)));
+            Assert.That(restored.StarSystemDimensions, Is.EqualTo(new HexMapDimensions(28, 28, wrapsEastWest: false)));
+            Assert.That(restored.GalaxyDimensions, Is.EqualTo(new HexMapDimensions(32, 24, wrapsEastWest: false)));
+            Assert.That(restored.HomePlanetMap.RiverPaths, Is.Not.Empty);
+            Assert.That(restored.HomeStarSystemSession.Map.Planets, Has.Count.EqualTo(8));
             Assert.That(restored.TurnNumber, Is.EqualTo(3));
             Assert.That(restored.ActiveScale, Is.EqualTo(MapScale.Planet));
             Assert.That(restored.IsOnHomePlanet, Is.True);
@@ -324,48 +263,19 @@ internal sealed class CampaignRestoreServiceTests
             Assert.That(planet.Units.Any(static u => u.Kind == UnitKind.RoadBuilder && u.IsAlive), Is.True);
             Assert.That(planet.Progression.UnlockedCount, Is.EqualTo(1));
             Assert.That(planet.RoadTiles, Has.Count.EqualTo(1));
-            Assert.That(planet.Weather.CountTotalActive(), Is.EqualTo(4));
+            Assert.That(planet.Weather.CountTotalActive(), Is.EqualTo(7));
             Assert.That(restored.EmpireStockpile.Get(ResourceKind.Credits), Is.GreaterThan(0));
         }
 
-        // Restoring, advancing, re-saving, and reloading samples/universe.json keeps LegacyV1 parity.
+        // Restoring, advancing, re-saving, and reloading samples/universe.json preserves full parity.
         restored.EndTurn();
         Assert.That(restored.TurnNumber, Is.EqualTo(4));
         CampaignSaveSnapshot resavedSample = CampaignSaveSnapshot.FromCampaign(restored);
-        Assert.That(resavedSample.GenerationVersion, Is.EqualTo((int)WorldGenerationVersion.LegacyV1));
         MultiScaleCampaignSession reloadedSample = restoreService.RestoreSession(resavedSample);
-        Assert.That(reloadedSample.PlanetDimensions, Is.EqualTo(new HexMapDimensions(40, 28, wrapsEastWest: true)));
-        Assert.That(reloadedSample.HomePlanetMap.CountResourceDeposits(), Is.EqualTo(98));
-        Assert.That(reloadedSample.Universe.StarSystems, Has.Count.EqualTo(13));
-
-        // Legacy pre-#39 v1 snapshot pointing to old galactic center (10, 12) transparently remaps to outer-arm Sol,
-        // even when a rival star system happens to generate at (10, 12) (such as seed 72) or when an outer system shifted (seed 0).
-        CampaignSaveSnapshot legacyCenterSave = snapshot with
-        {
-            ActiveStarSystemCoord = new HexCoordSaveEntry(10, 12),
-            UsesOuterArmSol = null,
-        };
-        MultiScaleCampaignSession restoredLegacyCenter = restoreService.RestoreSession(legacyCenterSave);
-        Assert.That(restoredLegacyCenter.ActiveStarSystemCoord, Is.EqualTo(restoredLegacyCenter.GalaxySession.Map.HomeSystemCoord));
-        Assert.That(restoredLegacyCenter.IsOnHomePlanet, Is.True);
-
-        CampaignSaveSnapshot seed72CenterSave = CampaignSaveSnapshot.FromCampaign(
-            AsyncCampaignGeneratorService.GenerateSynchronously(new CampaignGenerationRequest(new WorldSeed(72UL), RivalCount: 0))) with
-        {
-            ActiveStarSystemCoord = new HexCoordSaveEntry(10, 12),
-            UsesOuterArmSol = null,
-        };
-        MultiScaleCampaignSession restoredSeed72 = restoreService.RestoreSession(seed72CenterSave);
-        Assert.That(restoredSeed72.ActiveStarSystemCoord, Is.EqualTo(restoredSeed72.GalaxySession.Map.HomeSystemCoord));
-
-        CampaignSaveSnapshot seed0OuterSave = CampaignSaveSnapshot.FromCampaign(
-            AsyncCampaignGeneratorService.GenerateSynchronously(new CampaignGenerationRequest(new WorldSeed(0UL), RivalCount: 0))) with
-        {
-            ActiveStarSystemCoord = new HexCoordSaveEntry(0, 10),
-            UsesOuterArmSol = null,
-        };
-        MultiScaleCampaignSession restoredSeed0Outer = restoreService.RestoreSession(seed0OuterSave);
-        Assert.That(restoredSeed0Outer.Universe.FindStarSystem(restoredSeed0Outer.ActiveStarSystemCoord), Is.Not.Null);
+        Assert.That(reloadedSample.PlanetDimensions, Is.EqualTo(new HexMapDimensions(160, 128, wrapsEastWest: true)));
+        Assert.That(reloadedSample.HomePlanetMap.RiverPaths, Has.Count.EqualTo(restored.HomePlanetMap.RiverPaths.Count));
+        Assert.That(reloadedSample.HomePlanetMap.ToRiverArray(), Is.EqualTo(restored.HomePlanetMap.ToRiverArray()));
+        Assert.That(reloadedSample.Universe.StarSystems, Has.Count.EqualTo(restored.Universe.StarSystems.Count));
     }
 
     private static string LocateSampleUniversePath()

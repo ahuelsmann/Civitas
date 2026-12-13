@@ -33,17 +33,10 @@ public static partial class StarSystemGenerator
     /// </summary>
     public static StarSystemMap GenerateHomeSystem(
         HexMapDimensions dimensions,
-        WorldSeed seed,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        WorldSeed seed)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
-        if (generationVersion == WorldGenerationVersion.None || !Enum.IsDefined(generationVersion))
-        {
-            throw new ArgumentOutOfRangeException(nameof(generationVersion), generationVersion, "WorldGenerationVersion must be a defined non-None enum value.");
-        }
-        if (generationVersion >= WorldGenerationVersion.CurrentV3 &&
-            dimensions.Width >= 15 &&
-            dimensions.Height >= 11)
+        if (dimensions.Width >= 15 && dimensions.Height >= 11)
         {
             return GenerateRealSolSystem(dimensions, seed);
         }

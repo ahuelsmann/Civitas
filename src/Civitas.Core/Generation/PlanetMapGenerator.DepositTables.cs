@@ -37,22 +37,6 @@ public static partial class PlanetMapGenerator
         new(TerrainKind.Mountain, 118, ResourceKind.Food, 2, ResourceDepositFlavor.WaterIce),
     ];
 
-    private static readonly DepositEntry[] LegacyMoonDepositTable =
-    [
-        new(TerrainKind.Desert, 42, ResourceKind.Materials, 2, ResourceDepositFlavor.Iron),
-        new(TerrainKind.Desert, 74, ResourceKind.Materials, 2, ResourceDepositFlavor.Stone),
-        new(TerrainKind.Desert, 96, ResourceKind.Credits, 3, ResourceDepositFlavor.Gold),
-        new(TerrainKind.DesertDunes, 52, ResourceKind.Materials, 2, ResourceDepositFlavor.Stone),
-        new(TerrainKind.DesertDunes, 86, ResourceKind.Energy, 3, ResourceDepositFlavor.Uranium),
-        new(TerrainKind.Hills, 58, ResourceKind.Materials, 2, ResourceDepositFlavor.Iron, BonusThreshold: 22, BonusYield: 3),
-        new(TerrainKind.Hills, 95, ResourceKind.Materials, 2, ResourceDepositFlavor.Stone),
-        new(TerrainKind.Hills, 118, ResourceKind.Credits, 3, ResourceDepositFlavor.Gold),
-        new(TerrainKind.Mountain, 54, ResourceKind.Materials, 3, ResourceDepositFlavor.Iron),
-        new(TerrainKind.Mountain, 76, ResourceKind.Credits, 3, ResourceDepositFlavor.Gold),
-        new(TerrainKind.Mountain, 96, ResourceKind.Credits, 3, ResourceDepositFlavor.Gems),
-        new(TerrainKind.Mountain, 112, ResourceKind.Energy, 3, ResourceDepositFlavor.Uranium),
-    ];
-
     private static readonly DepositEntry[] MarsDepositTable =
     [
         new(TerrainKind.Desert, 50, ResourceKind.Materials, 3, ResourceDepositFlavor.IronOxide),
@@ -95,57 +79,6 @@ public static partial class PlanetMapGenerator
         new(TerrainKind.Tundra, 84, ResourceKind.Energy, 3, ResourceDepositFlavor.Uranium),
         new(TerrainKind.Snow, 46, ResourceKind.Energy, 3, ResourceDepositFlavor.Uranium),
         new(TerrainKind.Snow, 84, ResourceKind.Materials, 2, ResourceDepositFlavor.Stone),
-    ];
-
-    private static readonly DepositEntry[] LegacyTerrestrialDepositTable =
-    [
-        new(TerrainKind.Grassland, 45, ResourceKind.Food, 2, ResourceDepositFlavor.Wheat, BonusThreshold: 16, BonusYield: 3),
-        new(TerrainKind.Grassland, 88, ResourceKind.Food, 2, ResourceDepositFlavor.Cattle, BonusThreshold: 60, BonusYield: 3),
-        new(TerrainKind.Plains, 42, ResourceKind.Food, 2, ResourceDepositFlavor.Wheat),
-        new(TerrainKind.Plains, 70, ResourceKind.Food, 2, ResourceDepositFlavor.Cattle),
-        new(TerrainKind.Plains, 96, ResourceKind.Credits, 2, ResourceDepositFlavor.Grapes, BonusThreshold: 80, BonusYield: 3),
-        new(TerrainKind.Forest, 92, ResourceKind.Materials, 2, ResourceDepositFlavor.Hardwood, BonusThreshold: 30, BonusYield: 3),
-        new(TerrainKind.Forest, 115, ResourceKind.Energy, 2, ResourceDepositFlavor.Coal),
-        new(TerrainKind.Jungle, 45, ResourceKind.Food, 2, ResourceDepositFlavor.Bananas, BonusThreshold: 18, BonusYield: 3),
-        new(TerrainKind.Jungle, 75, ResourceKind.Credits, 2, ResourceDepositFlavor.Spices),
-        new(TerrainKind.Jungle, 100, ResourceKind.Credits, 3, ResourceDepositFlavor.Gems),
-        new(TerrainKind.Jungle, 120, ResourceKind.Materials, 2, ResourceDepositFlavor.Hardwood),
-        new(TerrainKind.Jungle, 142, ResourceKind.Credits, 3, ResourceDepositFlavor.AncientRuins),
-        new(TerrainKind.Marsh, 38, ResourceKind.Energy, 2, ResourceDepositFlavor.Coal),
-        new(TerrainKind.Marsh, 64, ResourceKind.Credits, 2, ResourceDepositFlavor.Spices),
-        new(TerrainKind.Marsh, 125, ResourceKind.Credits, 3, ResourceDepositFlavor.AncientRuins),
-        new(TerrainKind.Desert, 42, ResourceKind.Energy, 3, ResourceDepositFlavor.Oil),
-        new(TerrainKind.Desert, 68, ResourceKind.Credits, 3, ResourceDepositFlavor.Gold),
-        new(TerrainKind.Desert, 125, ResourceKind.Credits, 3, ResourceDepositFlavor.AncientRuins),
-        new(TerrainKind.DesertDunes, 44, ResourceKind.Energy, 3, ResourceDepositFlavor.Oil),
-        new(TerrainKind.DesertDunes, 70, ResourceKind.Credits, 2, ResourceDepositFlavor.Gold),
-        new(TerrainKind.DesertDunes, 125, ResourceKind.Credits, 3, ResourceDepositFlavor.AncientRuins),
-        new(TerrainKind.Oasis, 420, ResourceKind.Food, 3, ResourceDepositFlavor.Dates),
-        new(TerrainKind.Oasis, 580, ResourceKind.Credits, 2, ResourceDepositFlavor.Spices),
-        new(TerrainKind.Hills, 52, ResourceKind.Materials, 2, ResourceDepositFlavor.Iron, BonusThreshold: 20, BonusYield: 3),
-        new(TerrainKind.Hills, 88, ResourceKind.Materials, 2, ResourceDepositFlavor.Stone),
-        new(TerrainKind.Hills, 106, ResourceKind.Energy, 2, ResourceDepositFlavor.Coal),
-        new(TerrainKind.Hills, 120, ResourceKind.Credits, 3, ResourceDepositFlavor.Gold),
-        new(TerrainKind.Hills, 132, ResourceKind.Credits, 2, ResourceDepositFlavor.Grapes),
-        new(TerrainKind.Mountain, 54, ResourceKind.Materials, 3, ResourceDepositFlavor.Iron),
-        new(TerrainKind.Mountain, 76, ResourceKind.Credits, 3, ResourceDepositFlavor.Gold),
-        new(TerrainKind.Mountain, 96, ResourceKind.Credits, 3, ResourceDepositFlavor.Gems),
-        new(TerrainKind.Mountain, 112, ResourceKind.Energy, 3, ResourceDepositFlavor.Uranium),
-        new(TerrainKind.Tundra, 40, ResourceKind.Energy, 3, ResourceDepositFlavor.Uranium),
-        new(TerrainKind.Tundra, 70, ResourceKind.Energy, 2, ResourceDepositFlavor.Oil),
-        new(TerrainKind.Tundra, 95, ResourceKind.Materials, 2, ResourceDepositFlavor.Iron),
-        new(TerrainKind.Snow, 48, ResourceKind.Energy, 3, ResourceDepositFlavor.Uranium),
-        new(TerrainKind.Snow, 82, ResourceKind.Energy, 2, ResourceDepositFlavor.Oil),
-        new(TerrainKind.Coast, 38, ResourceKind.Food, 2, ResourceDepositFlavor.Fish),
-        new(TerrainKind.Coast, 56, ResourceKind.Food, 2, ResourceDepositFlavor.TunaSchools),
-        new(TerrainKind.Coast, 68, ResourceKind.Food, 1, ResourceDepositFlavor.Sharks),
-        new(TerrainKind.Coast, 92, ResourceKind.Energy, 2, ResourceDepositFlavor.Oil),
-        new(TerrainKind.CoralReef, 460, ResourceKind.Credits, 3, ResourceDepositFlavor.Pearls),
-        new(TerrainKind.CoralReef, 510, ResourceKind.Food, 2, ResourceDepositFlavor.TunaSchools),
-        new(TerrainKind.CoralReef, 550, ResourceKind.Food, 1, ResourceDepositFlavor.Sharks),
-        new(TerrainKind.Ocean, 30, ResourceKind.Food, 2, ResourceDepositFlavor.Whales, ResourceKind.Credits, 1),
-        new(TerrainKind.Ocean, 56, ResourceKind.Food, 2, ResourceDepositFlavor.TunaSchools),
-        new(TerrainKind.Ocean, 78, ResourceKind.Food, 1, ResourceDepositFlavor.Sharks),
     ];
 
     private static readonly DepositEntry[] TerrestrialDepositTable =

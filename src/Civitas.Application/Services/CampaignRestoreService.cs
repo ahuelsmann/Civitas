@@ -17,28 +17,12 @@ namespace Civitas.Application.Services;
 [CLSCompliant(false)]
 public sealed class CampaignRestoreService : ICampaignRestoreService
 {
-    private static readonly HexMapDimensions LegacyDefaultPlanetDimensions = new(40, 28, wrapsEastWest: true);
-    private static readonly HexMapDimensions LegacyV2V3DefaultPlanetDimensions = new(96, 48, wrapsEastWest: true);
-    private static readonly HexMapDimensions CurrentDefaultPlanetDimensions = new(160, 128, wrapsEastWest: true);
-    private static readonly HexMapDimensions LegacyDefaultStarSystemDimensions = new(24, 24, wrapsEastWest: false);
-    private static readonly HexMapDimensions CurrentDefaultStarSystemDimensions = new(28, 28, wrapsEastWest: false);
-    private static readonly HexMapDimensions DefaultGalaxyDimensions = new(32, 24, wrapsEastWest: false);
-
     /// <inheritdoc />
     public MultiScaleCampaignSession RestoreSession(
         CampaignSaveSnapshot snapshot,
         CampaignGenerationRequest? generationOverrides = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (generationOverrides is not null &&
-            (generationOverrides.GenerationVersion == WorldGenerationVersion.None ||
-             !Enum.IsDefined(generationOverrides.GenerationVersion)))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(generationOverrides),
-                generationOverrides.GenerationVersion,
-                "CampaignGenerationRequest.GenerationVersion must be a defined non-None enum value.");
-        }
 
         if (snapshot.FormatVersion != CampaignSaveSnapshot.CurrentFormatVersion)
         {
@@ -61,43 +45,26 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
         ArgumentNullException.ThrowIfNull(snapshot.ActiveWeather);
 
         var seed = new WorldSeed(snapshot.SeedValue);
-        if (snapshot.GenerationVersion is { } rawVersion &&
-            rawVersion is not ((int)WorldGenerationVersion.LegacyV1 or (int)WorldGenerationVersion.CurrentV2 or (int)WorldGenerationVersion.CurrentV3 or (int)WorldGenerationVersion.CurrentV4))
+        if (snapshot.PlanetDimensions is null ||
+            snapshot.StarSystemDimensions is null ||
+            snapshot.GalaxyDimensions is null ||
+            snapshot.RivalCount is null ||
+            snapshot.ActiveStarSystemCoord is null ||
+            snapshot.ActivePlanetCoord is null)
         {
             throw new InvalidDataException(
-                $"Unsupported campaign generation version {rawVersion} (expected {(int)WorldGenerationVersion.LegacyV1}, {(int)WorldGenerationVersion.CurrentV2}, {(int)WorldGenerationVersion.CurrentV3}, or {(int)WorldGenerationVersion.CurrentV4}).");
+                "CampaignSaveSnapshot is missing required world metadata (dimensions, rivalCount, or active coordinates).");
         }
 
-        WorldGenerationVersion generationVersion = snapshot.GenerationVersion switch
+        if (snapshot.RivalCount.Value < 0)
         {
-            CampaignSaveSnapshot.CurrentGenerationVersion => WorldGenerationVersion.CurrentV4,
-            (int)WorldGenerationVersion.CurrentV3 => WorldGenerationVersion.CurrentV3,
-            (int)WorldGenerationVersion.CurrentV2 => WorldGenerationVersion.CurrentV2,
-            _ => WorldGenerationVersion.LegacyV1,
-        };
-        HexMapDimensions fallbackPlanetDimensions = generationVersion switch
-        {
-            < WorldGenerationVersion.CurrentV2 => LegacyDefaultPlanetDimensions,
-            < WorldGenerationVersion.CurrentV4 => LegacyV2V3DefaultPlanetDimensions,
-            _ => CurrentDefaultPlanetDimensions,
-        };
-        HexMapDimensions? overridePlanetDimensions = generationVersion < WorldGenerationVersion.CurrentV2 &&
-            generationOverrides?.GenerationVersion >= WorldGenerationVersion.CurrentV2
-                ? null
-                : generationOverrides?.PlanetDimensions;
-        HexMapDimensions planetDims = snapshot.PlanetDimensions?.ToDimensions()
-            ?? overridePlanetDimensions
-            ?? fallbackPlanetDimensions;
-        HexMapDimensions fallbackStarSystemDimensions = generationVersion < WorldGenerationVersion.CurrentV3
-            ? LegacyDefaultStarSystemDimensions
-            : CurrentDefaultStarSystemDimensions;
-        HexMapDimensions starSystemDims = snapshot.StarSystemDimensions?.ToDimensions()
-            ?? generationOverrides?.StarSystemDimensions
-            ?? fallbackStarSystemDimensions;
-        HexMapDimensions galaxyDims = snapshot.GalaxyDimensions?.ToDimensions()
-            ?? generationOverrides?.GalaxyDimensions
-            ?? DefaultGalaxyDimensions;
-        int rivalCount = snapshot.RivalCount ?? generationOverrides?.RivalCount ?? 2;
+            throw new InvalidDataException($"Saved RivalCount must be non-negative, got {snapshot.RivalCount.Value}.");
+        }
+
+        HexMapDimensions planetDims = snapshot.PlanetDimensions.ToDimensions();
+        HexMapDimensions starSystemDims = snapshot.StarSystemDimensions.ToDimensions();
+        HexMapDimensions galaxyDims = snapshot.GalaxyDimensions.ToDimensions();
+        int rivalCount = snapshot.RivalCount.Value;
         bool revealStartingSlice = generationOverrides?.RevealStartingSlice ?? true;
 
         ResourceStockpile empireStockpile = snapshot.Stockpile.ToStockpile();
@@ -108,21 +75,12 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
             galaxyDims,
             generationOverrides?.InitialStockpile?.Clone(),
             rivalCount,
-            revealStartingSlice,
-            generationVersion);
+            revealStartingSlice);
 
         MultiScaleCampaignSession campaign = AsyncCampaignGeneratorService.GenerateSynchronously(request);
 
-        HexCoord targetSystemCoord = snapshot.ActiveStarSystemCoord is { } sysCoord
-            ? ResolveRestoredStarSystemCoord(
-                campaign,
-                galaxyDims,
-                new HexCoord(sysCoord.Q, sysCoord.R),
-                isLegacyPreOuterArmLayout: snapshot.UsesOuterArmSol != true)
-            : campaign.GalaxySession.Map.HomeSystemCoord;
-        HexCoord targetPlanetCoord = snapshot.ActivePlanetCoord is { } planetCoord
-            ? new HexCoord(planetCoord.Q, planetCoord.R)
-            : campaign.HomeStarSystemSession.Map.EarthCoord;
+        var targetSystemCoord = new HexCoord(snapshot.ActiveStarSystemCoord.Q, snapshot.ActiveStarSystemCoord.R);
+        var targetPlanetCoord = new HexCoord(snapshot.ActivePlanetCoord.Q, snapshot.ActivePlanetCoord.R);
 
         if (!campaign.TryRestoreActiveLocation(targetSystemCoord, targetPlanetCoord, snapshot.IsActivePlanetColonized))
         {
@@ -203,49 +161,5 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
         }
 
         return campaign;
-    }
-
-    private static HexCoord ResolveRestoredStarSystemCoord(
-        MultiScaleCampaignSession campaign,
-        HexMapDimensions galaxyDims,
-        HexCoord requestedSystemCoord,
-        bool isLegacyPreOuterArmLayout)
-    {
-        (int col, int row) = requestedSystemCoord.ToOffset();
-        if (!galaxyDims.IsOffsetInBounds(col, row))
-        {
-            return requestedSystemCoord;
-        }
-
-        if (!isLegacyPreOuterArmLayout)
-        {
-            return requestedSystemCoord;
-        }
-
-        // Backward compatibility for legacy v1 snapshots saved before #39 moved Sol off galactic center.
-        HexCoord legacyCenter = HexCoord.FromOffset(galaxyDims.Width / 2, galaxyDims.Height / 2);
-        if (requestedSystemCoord == legacyCenter)
-        {
-            return campaign.GalaxySession.Map.HomeSystemCoord;
-        }
-
-        if (campaign.Universe.FindStarSystem(requestedSystemCoord) is not null)
-        {
-            return requestedSystemCoord;
-        }
-
-        HexCoord nearest = campaign.GalaxySession.Map.HomeSystemCoord;
-        int bestDistance = int.MaxValue;
-        foreach (Civitas.Core.Universe.StarSystem system in campaign.Universe.StarSystems)
-        {
-            int dist = requestedSystemCoord.DistanceTo(system.Coord);
-            if (dist < bestDistance)
-            {
-                bestDistance = dist;
-                nearest = system.Coord;
-            }
-        }
-
-        return nearest;
     }
 }

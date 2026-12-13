@@ -102,8 +102,7 @@ public sealed class Planet
         PlanetKind generationKind,
         HexMapDimensions mapDimensions,
         bool isHomeworld = false,
-        PlanetMap? existingMap = null,
-        WorldGenerationVersion generationVersion = WorldGenerationVersion.CurrentV4)
+        PlanetMap? existingMap = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -139,7 +138,6 @@ public sealed class Planet
         GenerationKind = generationKind;
         MapDimensions = mapDimensions;
         IsHomeworld = isHomeworld;
-        GenerationVersion = generationVersion;
     }
 
     /// <summary>Gets the planet identifier within its <see cref="StarSystem"/>.</summary>
@@ -166,9 +164,6 @@ public sealed class Planet
     /// <summary>Gets whether this planet is the player's starting homeworld.</summary>
     public bool IsHomeworld { get; }
 
-    /// <summary>Gets the world-generation rule version used when lazily generating <see cref="Map"/>.</summary>
-    public WorldGenerationVersion GenerationVersion { get; }
-
     /// <summary>Gets whether <see cref="Map"/> has already been materialized in memory.</summary>
     public bool IsMapMaterialized => Volatile.Read(ref _map) is not null;
 
@@ -192,8 +187,7 @@ public sealed class Planet
                 PlanetSeed,
                 includeSampleBorder: IsHomeworld,
                 bodyKind: BodyKind,
-                generationVersion: GenerationVersion,
-                useEarthTemplate: IsHomeworld && GenerationVersion >= WorldGenerationVersion.CurrentV3);
+                useEarthTemplate: IsHomeworld);
             var wrapped = new PlanetWorldMap(generated);
             PlanetWorldMap? prior = Interlocked.CompareExchange(ref _map, wrapped, null);
             return prior ?? wrapped;
