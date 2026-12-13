@@ -54,6 +54,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private bool _isSymbolic2DMode;
     private VisualSkin3DProfile _visualSkin = CivitasVisualSkinCatalog.OrganicAtlas;
     private ContinuousTerrainField? _planetTerrainField;
+    private HexCoord? _planetMarsFlagCoord;
 
     private Node3D? _planetTerrain3DRoot;
     private Node3D? _planetWater3DRoot;

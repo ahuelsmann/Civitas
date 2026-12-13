@@ -343,6 +343,16 @@ internal sealed partial class WorldMapSceneBuilder
             }
         }
 
+        TurkeyEasterEggBuilder.AttachPlanet2DEasterEggs(
+            _planet2DTerrainDecals,
+            Session,
+            PlanetMap,
+            Campaign.ActivePlanetDescriptor,
+            activeBodyKind,
+            wrapMarginCols,
+            PlanetHexRadius,
+            _planetMarsFlagCoord);
+
         _planetTerrain2DMesh.Mesh = terrain2DSurface.Commit();
         _planetTerrain2DOverlayMesh.Mesh = terrain2DOverlaySurface.Commit();
         _planet2DTerrainBuilt = true;
@@ -386,6 +396,7 @@ internal sealed partial class WorldMapSceneBuilder
         Mist3DSignature = _planetMist3DSignature,
         Mist2DSignature = _planetMist2DSignature,
         RiversSignature = _planetRiversSignature,
+        MarsFlagCoord = _planetMarsFlagCoord,
     };
 
     private void RestorePlanetLayerState(PlanetLayerState state)
@@ -425,6 +436,7 @@ internal sealed partial class WorldMapSceneBuilder
         _planetMist3DSignature = state.Mist3DSignature;
         _planetMist2DSignature = state.Mist2DSignature;
         _planetRiversSignature = state.RiversSignature;
+        _planetMarsFlagCoord = state.MarsFlagCoord;
     }
 
     private sealed class PlanetLayerCacheEntry(Node3D layer, ulong staticSignature)
@@ -476,5 +488,6 @@ internal sealed partial class WorldMapSceneBuilder
         public ulong? Mist3DSignature { get; init; }
         public ulong? Mist2DSignature { get; init; }
         public ulong? RiversSignature { get; init; }
+        public HexCoord? MarsFlagCoord { get; init; }
     }
 }

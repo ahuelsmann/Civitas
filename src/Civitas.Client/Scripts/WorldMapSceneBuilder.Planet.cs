@@ -302,6 +302,18 @@ internal sealed partial class WorldMapSceneBuilder
         _planetPropModels = propModels;
         layer.AddChild(_planetPropModels);
 
+        _planetMarsFlagCoord = TurkeyEasterEggBuilder.AttachPlanet3DEasterEggs(
+            _planetTerrain3DRoot,
+            _planetPropModels,
+            Session,
+            PlanetMap,
+            Campaign.ActivePlanetDescriptor,
+            activeBodyKind,
+            _planetTerrainField,
+            terrain => GetTerrainStyle(terrain).Height,
+            wrapMarginCols,
+            PlanetHexRadius);
+
         // Grid lines are hidden by default; they are built lazily on first reveal (see EnsurePlanetGridLinesBuilt).
         _planetGridLinesBuilt = false;
         _planetGrid3DLines = CreateMeshNode(
