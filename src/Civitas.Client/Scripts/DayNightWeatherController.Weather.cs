@@ -12,6 +12,13 @@ namespace Civitas.Client;
 
 internal sealed partial class DayNightWeatherController
 {
+    private static (float Dx, float Dz) ComputeCloudDriftOffset(float t, float phase, float radiusX, float radiusZ)
+    {
+        float dx = (MathF.Sin((t * 0.25f) + phase) * radiusX) + (MathF.Cos((t * 0.14f) + (phase * 1.6f)) * (radiusX * 0.34f));
+        float dz = (MathF.Cos((t * 0.20f) + (phase * 0.85f)) * radiusZ) + (MathF.Sin((t * 0.12f) + (phase * 2.1f)) * (radiusZ * 0.32f));
+        return (dx, dz);
+    }
+
     private void UpdateAnimatedWeather(float dt, float nightFactor)
     {
         float t = (float)_elapsedSeconds;
@@ -19,13 +26,12 @@ internal sealed partial class DayNightWeatherController
         for (int i = 0; i < _rainVisuals.Count; i++)
         {
             RainCloudVisual rain = _rainVisuals[i];
+            (float dx, float dz) = ComputeCloudDriftOffset(t, rain.PhaseOffset, radiusX: 0.42f, radiusZ: 0.34f);
             float bob = MathF.Sin((t * 1.45f) + rain.PhaseOffset) * 0.045f;
-            Vector3 cloudPos = rain.CloudNode.Position;
-            rain.CloudNode.Position = new Vector3(cloudPos.X, rain.BaseCloudY + bob, cloudPos.Z);
+            rain.CloudNode.Position = new Vector3(rain.BaseX + dx, rain.BaseCloudY + bob, rain.BaseZ + dz);
 
             float dropCycle = ((t * 1.65f) + (rain.PhaseOffset * 0.25f)) % 1.0f;
-            Vector3 dropPos = rain.DropsNode.Position;
-            rain.DropsNode.Position = new Vector3(dropPos.X, rain.BaseCloudY - 0.14f - (dropCycle * 0.42f), dropPos.Z);
+            rain.DropsNode.Position = new Vector3(rain.BaseX + dx, rain.BaseCloudY - 0.14f - (dropCycle * 0.42f), rain.BaseZ + dz);
         }
 
         int flashLightIndex = 0;
@@ -37,27 +43,26 @@ internal sealed partial class DayNightWeatherController
         for (int i = 0; i < _stormVisuals.Count; i++)
         {
             StormCloudVisual storm = _stormVisuals[i];
-            float bob = MathF.Sin((t * 1.85f) + storm.PhaseOffset) * 0.05f;
-            Vector3 cloudPos = storm.CloudNode.Position;
-            storm.CloudNode.Position = new Vector3(cloudPos.X, storm.BaseCloudY + bob, cloudPos.Z);
+            (float dx, float dz) = ComputeCloudDriftOffset(t, storm.PhaseOffset, radiusX: 0.48f, radiusZ: 0.38f);
+            float bob = MathF.Sin((t * 1.85f) + storm.PhaseOffset) * 0.055f;
+            storm.CloudNode.Position = new Vector3(storm.BaseX + dx, storm.BaseCloudY + bob, storm.BaseZ + dz);
+            storm.BoltNode.Position = new Vector3(storm.BaseX + dx, storm.BoltBaseY, storm.BaseZ + dz);
 
             // Periodic crisp double-flicker lightning flash (~every 3.4s per storm cloud).
             float cycle = ((t * 0.30f) + (storm.PhaseOffset * 0.17f)) % 1.0f;
-            bool isFlashing = cycle < 0.032f || (cycle >= 0.052f && cycle < 0.078f);
+            bool primaryFlash = cycle < 0.036f;
+            bool secondaryFlash = cycle >= 0.054f && cycle < 0.084f;
+            bool isFlashing = primaryFlash || secondaryFlash;
             storm.BoltNode.Visible = isFlashing;
-            storm.CloudNode.SetInstanceShaderParameter("lightning_boost", isFlashing ? 0.36f : 0.0f);
+            storm.CloudNode.SetInstanceShaderParameter("lightning_boost", primaryFlash ? 0.96f : secondaryFlash ? 0.64f : 0.0f);
             if (isFlashing && flashLightIndex < _stormFlashPool.Count)
             {
                 OmniLight3D flashLight = _stormFlashPool[flashLightIndex++];
-                flashLight.Position = storm.BoltWorldPosition + new Vector3(0.0f, 0.48f, 0.0f);
-                flashLight.LightEnergy = 2.4f + (nightFactor * 1.9f);
+                flashLight.Position = new Vector3(storm.BaseX + dx, storm.BoltBaseY + 0.48f, storm.BaseZ + dz);
+                flashLight.LightEnergy = (primaryFlash ? 2.8f : 1.9f) + (nightFactor * 2.1f);
                 flashLight.Visible = true;
             }
         }
-
-        _rainCloudMaterial.SetShaderParameter("night_dim", nightFactor);
-        _stormCloudMaterial.SetShaderParameter("night_dim", nightFactor);
-        _blizzardCloudMaterial.SetShaderParameter("night_dim", nightFactor * 0.72f);
 
         for (int i = 0; i < _tornadoVisuals.Count; i++)
         {
@@ -76,19 +81,10 @@ internal sealed partial class DayNightWeatherController
         for (int i = 0; i < _blizzardVisuals.Count; i++)
         {
             BlizzardVisual blizzard = _blizzardVisuals[i];
+            (float dx, float dz) = ComputeCloudDriftOffset(t * 1.35f, blizzard.PhaseOffset, radiusX: 0.32f, radiusZ: 0.26f);
             blizzard.HazeNode.RotateY(dt * 0.65f);
-            float gustY = MathF.Sin((t * 1.9f) + blizzard.PhaseOffset) * 0.03f;
-            blizzard.HazeNode.Position = new Vector3(blizzard.BaseX, blizzard.BaseY + gustY, blizzard.HazeNode.Position.Z);
-
-            // Slanted blowing snow sweeps laterally and downward continuously.
-            float snowCycle = ((t * 1.35f) + (blizzard.PhaseOffset * 0.30f)) % 1.0f;
-            float slantX = (snowCycle - 0.5f) * 0.34f;
-            float dropY = -0.26f * snowCycle;
-            blizzard.SnowNode.Position = new Vector3(
-                blizzard.BaseX + slantX,
-                blizzard.BaseY + 0.32f + dropY,
-                blizzard.SnowNode.Position.Z);
-            blizzard.SnowNode.RotateY(dt * 1.25f);
+            float gustY = MathF.Sin((t * 1.9f) + blizzard.PhaseOffset) * 0.035f;
+            blizzard.HazeNode.Position = new Vector3(blizzard.BaseX + dx, blizzard.BaseY + gustY, blizzard.BaseZ + dz);
         }
     }
 
@@ -96,49 +92,82 @@ internal sealed partial class DayNightWeatherController
         PlanetTurnSession session,
         Func<HexCoord, IEnumerable<HexCoord>> wrapEnumerator,
         Func<HexCoord, Vector3> tileTopResolver,
-        Func<HexCoord, VisibilityState> visualVisibilityResolver)
+        Func<HexCoord, VisibilityState> visualVisibilityResolver,
+        ulong fogSignature = 0UL)
     {
-        _rainVisuals.Clear();
-        _stormVisuals.Clear();
-        _tornadoVisuals.Clear();
-        _blizzardVisuals.Clear();
-        _stormFlashPool.Clear();
-        ClearChildren(_planetWeather3DRoot);
-        ClearChildren(_planetWeather2DRoot);
-
         if (_planetWeather3DRoot is null ||
             _planetWeather2DRoot is null ||
             !session.BodyKind.SupportsWeather())
         {
+            _rainVisuals.Clear();
+            _stormVisuals.Clear();
+            _tornadoVisuals.Clear();
+            _blizzardVisuals.Clear();
+            _rainbowVisuals.Clear();
+            _stormFlashPool.Clear();
+            _lastWeatherRoot = null;
+            _lastWeatherSignature = 0UL;
+            ClearChildren(_planetWeather3DRoot);
+            ClearChildren(_planetWeather2DRoot);
             return;
         }
 
+        HashSet<HexCoord> postRainCoords = UpdatePostRainTracking(session);
+        ulong weatherSig = ComputeWeatherSignature(session, fogSignature, postRainCoords);
+        if (ReferenceEquals(_lastWeatherRoot, _planetWeather3DRoot) &&
+            _lastWeatherSignature == weatherSig)
+        {
+            return;
+        }
+
+        _rainVisuals.Clear();
+        _stormVisuals.Clear();
+        _tornadoVisuals.Clear();
+        _blizzardVisuals.Clear();
+        _rainbowVisuals.Clear();
+        _stormFlashPool.Clear();
+        ClearChildren(_planetWeather3DRoot);
+        ClearChildren(_planetWeather2DRoot);
+
+        _lastWeatherRoot = _planetWeather3DRoot;
+        _lastWeatherSignature = weatherSig;
+
+        bool isEarth = session.BodyKind == PlanetBodyKind.Terrestrial;
         IReadOnlyList<WeatherCell> activeCells = session.Weather.GetActiveCells();
-        if (activeCells.Count == 0)
-        {
-            return;
-        }
 
-        for (int i = 0; i < MaxStormFlashLights; i++)
+        if (activeCells.Count > 0 && isEarth)
         {
-            var flash = new OmniLight3D
+            for (int i = 0; i < MaxStormFlashLights; i++)
             {
-                Name = string.Create(CultureInfo.InvariantCulture, $"StormLightningFlash_{i}"),
-                LightColor = LightningFlashColor,
-                LightEnergy = 0.0f,
-                OmniRange = 3.6f,
-                OmniAttenuation = 1.35f,
-                ShadowEnabled = false,
-                Visible = false,
-            };
-            _planetWeather3DRoot.AddChild(flash);
-            _stormFlashPool.Add(flash);
+                var flash = new OmniLight3D
+                {
+                    Name = string.Create(CultureInfo.InvariantCulture, $"StormLightningFlash_{i}"),
+                    LightColor = LightningFlashColor,
+                    LightEnergy = 0.0f,
+                    OmniRange = 3.8f,
+                    OmniAttenuation = 1.35f,
+                    ShadowEnabled = false,
+                    Visible = false,
+                };
+                _planetWeather3DRoot.AddChild(flash);
+                _stormFlashPool.Add(flash);
+            }
         }
 
         for (int i = 0; i < activeCells.Count; i++)
         {
             WeatherCell cell = activeCells[i];
             if (visualVisibilityResolver(cell.Coord) != VisibilityState.Visible)
+            {
+                continue;
+            }
+
+            if ((cell.Kind is WeatherKind.RainCloud or WeatherKind.StormCloud) && !isEarth)
+            {
+                continue;
+            }
+
+            if (cell.Kind == WeatherKind.Blizzard && !session.BodyKind.SupportsBlizzards())
             {
                 continue;
             }
@@ -175,14 +204,19 @@ internal sealed partial class DayNightWeatherController
                             {
                                 CloudNode = cloudNode,
                                 DropsNode = dropsNode,
+                                BaseX = tileTop.X,
+                                BaseZ = tileTop.Z,
                                 BaseCloudY = cloudY,
                                 PhaseOffset = phase,
                             });
+
+                            SpawnRainbowArc(visualCoord, tileTop, phase, isPostRain: false);
                             break;
                         }
                     case WeatherKind.StormCloud:
                         {
-                            float cloudY = tileTop.Y + 2.85f;
+                            float cloudY = tileTop.Y + 2.90f;
+                            float boltBaseY = tileTop.Y + 0.06f;
                             var cloudNode = new MeshInstance3D
                             {
                                 Name = string.Create(CultureInfo.InvariantCulture, $"StormCloud_{visualCoord.Q}_{visualCoord.R}"),
@@ -194,7 +228,7 @@ internal sealed partial class DayNightWeatherController
                             var boltNode = new MeshInstance3D
                             {
                                 Name = string.Create(CultureInfo.InvariantCulture, $"StormLightning_{visualCoord.Q}_{visualCoord.R}"),
-                                Position = new Vector3(tileTop.X, tileTop.Y + 0.06f, tileTop.Z),
+                                Position = new Vector3(tileTop.X, boltBaseY, tileTop.Z),
                                 Mesh = _lightningBoltMesh,
                                 MaterialOverride = _lightningBoltMaterial,
                                 Visible = false,
@@ -205,7 +239,9 @@ internal sealed partial class DayNightWeatherController
                             {
                                 CloudNode = cloudNode,
                                 BoltNode = boltNode,
-                                BoltWorldPosition = tileTop,
+                                BaseX = tileTop.X,
+                                BaseZ = tileTop.Z,
+                                BoltBaseY = boltBaseY,
                                 BaseCloudY = cloudY,
                                 PhaseOffset = phase,
                             });
@@ -241,7 +277,7 @@ internal sealed partial class DayNightWeatherController
                         }
                     case WeatherKind.Blizzard:
                         {
-                            float baseY = tileTop.Y + 0.58f;
+                            float baseY = tileTop.Y + 0.62f;
                             var hazeNode = new MeshInstance3D
                             {
                                 Name = string.Create(CultureInfo.InvariantCulture, $"BlizzardHaze_{visualCoord.Q}_{visualCoord.R}"),
@@ -250,21 +286,12 @@ internal sealed partial class DayNightWeatherController
                                 MaterialOverride = _blizzardCloudMaterial,
                                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                             };
-                            var snowNode = new MeshInstance3D
-                            {
-                                Name = string.Create(CultureInfo.InvariantCulture, $"BlizzardSnow_{visualCoord.Q}_{visualCoord.R}"),
-                                Position = new Vector3(tileTop.X, baseY + 0.30f, tileTop.Z),
-                                Mesh = _blizzardSnowMesh,
-                                MaterialOverride = _blizzardSnowMaterial,
-                                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                            };
                             _planetWeather3DRoot.AddChild(hazeNode);
-                            _planetWeather3DRoot.AddChild(snowNode);
                             _blizzardVisuals.Add(new BlizzardVisual
                             {
                                 HazeNode = hazeNode,
-                                SnowNode = snowNode,
                                 BaseX = tileTop.X,
+                                BaseZ = tileTop.Z,
                                 BaseY = baseY,
                                 PhaseOffset = phase,
                             });
@@ -293,6 +320,26 @@ internal sealed partial class DayNightWeatherController
                 }
             }
         }
+
+        if (isEarth)
+        {
+            foreach (HexCoord postCoord in postRainCoords)
+            {
+                if (visualVisibilityResolver(postCoord) != VisibilityState.Visible ||
+                    session.Weather.GetWeatherAt(postCoord) != WeatherKind.Clear)
+                {
+                    continue;
+                }
+
+                float phase = ComputeCoordPhase(postCoord.Q, postCoord.R);
+                foreach (HexCoord visualCoord in wrapEnumerator(postCoord))
+                {
+                    SpawnRainbowArc(visualCoord, tileTopResolver(visualCoord), phase, isPostRain: true);
+                }
+            }
+        }
+
+        PopulateSnowfallMultiMesh(session, wrapEnumerator, tileTopResolver, visualVisibilityResolver);
     }
 
     private static ArrayMesh BuildRainCloudMesh()
@@ -365,16 +412,27 @@ internal sealed partial class DayNightWeatherController
         using var surf = new SurfaceTool();
         surf.Begin(Mesh.PrimitiveType.Triangles);
 
-        Color coreTop = new(0.62f, 0.68f, 0.76f, 0.96f);
-        Color coreLow = new(0.36f, 0.42f, 0.50f, 0.88f);
-        Color wispTop = new(0.56f, 0.62f, 0.70f, 0.70f);
-        Color wispLow = new(0.32f, 0.38f, 0.46f, 0.60f);
+        // Towering dark slate-charcoal cumulonimbus thunderhead:
+        // broad dark convective rain-base + tall surging tower + brighter anvil crown.
+        Color bellyTop = new(0.24f, 0.28f, 0.34f, 0.98f);
+        Color bellyLow = new(0.10f, 0.13f, 0.18f, 0.94f);
+        Color towerTop = new(0.56f, 0.62f, 0.70f, 0.94f);
+        Color towerLow = new(0.20f, 0.25f, 0.32f, 0.88f);
+        Color anvilTop = new(0.88f, 0.92f, 0.96f, 0.88f);
+        Color anvilLow = new(0.36f, 0.42f, 0.50f, 0.76f);
 
-        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.0f, 0.08f, 0.0f), new Vector3(0.58f, 0.30f, 0.48f), 2, coreTop, coreLow);
-        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(-0.36f, -0.03f, 0.12f), new Vector3(0.40f, 0.24f, 0.36f), 2, coreTop, coreLow);
-        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.36f, 0.01f, -0.12f), new Vector3(0.42f, 0.25f, 0.38f), 2, coreTop, coreLow);
-        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.0f, 0.22f, 0.04f), new Vector3(0.38f, 0.24f, 0.34f), 2, wispTop, wispLow);
-        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.14f, 0.04f, 0.28f), new Vector3(0.32f, 0.19f, 0.28f), 2, wispTop, wispLow);
+        // Broad dark storm belly
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.0f, -0.02f, 0.0f), new Vector3(0.68f, 0.24f, 0.56f), 2, bellyTop, bellyLow);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(-0.42f, -0.06f, 0.14f), new Vector3(0.46f, 0.20f, 0.40f), 2, bellyTop, bellyLow);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.42f, -0.04f, -0.14f), new Vector3(0.48f, 0.21f, 0.42f), 2, bellyTop, bellyLow);
+
+        // Towering convective column
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.02f, 0.24f, 0.02f), new Vector3(0.46f, 0.28f, 0.40f), 2, towerTop, towerLow);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(-0.16f, 0.42f, 0.08f), new Vector3(0.36f, 0.24f, 0.32f), 2, towerTop, towerLow);
+
+        // Brighter upper anvil shelf
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.08f, 0.62f, -0.04f), new Vector3(0.54f, 0.18f, 0.42f), 2, anvilTop, anvilLow);
+        HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(-0.18f, 0.60f, 0.10f), new Vector3(0.38f, 0.15f, 0.32f), 2, anvilTop, anvilLow);
         return surf.Commit();
     }
 
@@ -464,35 +522,6 @@ internal sealed partial class DayNightWeatherController
         HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.0f, 0.08f, 0.0f), new Vector3(0.66f, 0.24f, 0.56f), 2, topTint, lowTint);
         HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(-0.32f, -0.02f, 0.16f), new Vector3(0.46f, 0.19f, 0.38f), 2, topTint, lowTint);
         HexMeshBuilder.AddSmoothCloudEllipsoid(surf, new Vector3(0.32f, 0.02f, -0.14f), new Vector3(0.46f, 0.19f, 0.38f), 2, topTint, lowTint);
-        return surf.Commit();
-    }
-
-    private static ArrayMesh BuildBlizzardSnowMesh()
-    {
-        using var surf = new SurfaceTool();
-        surf.Begin(Mesh.PrimitiveType.Triangles);
-
-        Color flakeTop = new(0.92f, 0.96f, 1.00f, 0.82f);
-        Color flakeTip = new(0.76f, 0.88f, 0.98f, 0.20f);
-        ReadOnlySpan<(float X, float Y, float Z)> flakes =
-        [
-            (-0.34f, 0.12f, -0.18f), (-0.18f, -0.08f, 0.20f), (0.04f, 0.18f, -0.26f),
-            (0.22f, -0.14f, 0.12f), (0.36f, 0.08f, -0.08f), (-0.26f, -0.22f, 0.04f),
-            (0.14f, -0.24f, 0.24f), (-0.04f, 0.02f, 0.02f), (0.30f, 0.14f, -0.20f),
-            (-0.12f, 0.22f, 0.12f), (0.18f, -0.02f, -0.12f), (-0.30f, 0.02f, 0.22f),
-            (0.08f, 0.28f, 0.18f), (-0.22f, 0.16f, -0.06f), (0.26f, -0.18f, -0.22f),
-        ];
-
-        const float hw = 0.011f;
-        foreach ((float x, float y, float z) in flakes)
-        {
-            // Slanted wind-driven snow streaks & flakes.
-            var top = new Vector3(x + 0.055f, y + 0.065f, z);
-            var bot = new Vector3(x - 0.055f, y - 0.065f, z);
-            AddCrossedRainQuad(surf, top, bot, new Vector3(hw, 0.0f, 0.0f), flakeTop, flakeTip);
-            AddCrossedRainQuad(surf, top, bot, new Vector3(0.0f, 0.0f, hw), flakeTop, flakeTip);
-        }
-
         return surf.Commit();
     }
 

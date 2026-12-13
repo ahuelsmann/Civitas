@@ -418,19 +418,21 @@ internal sealed partial class WorldMapSceneBuilder
         _planetPathPreviewMesh.Visible = false;
         layer.AddChild(_planetPathPreviewMesh);
 
+        ShaderMaterial fog3DMaterial = PlanetFogShaderFactory.CreatePlanetMistMaterial(activeBodyKind, wrapPeriodX);
         _planetFog3DMistMesh = CreateMeshNode(
             "PlanetFogMist",
             new ArrayMesh(),
-            PlanetFogShaderFactory.CreatePlanetMistMaterial(activeBodyKind, wrapPeriodX));
+            fog3DMaterial);
         layer.AddChild(_planetFog3DMistMesh);
 
+        ShaderMaterial fog2DMaterial = PlanetFogShaderFactory.CreatePlanetMistMaterial(activeBodyKind, wrapPeriodX);
         _planetFog2DMistMesh = CreateMeshNode(
             "PlanetFog2DMist",
             new ArrayMesh(),
-            PlanetFogShaderFactory.CreatePlanetMistMaterial(activeBodyKind, wrapPeriodX));
+            fog2DMaterial);
         layer.AddChild(_planetFog2DMistMesh);
 
-        _dayNightWeather.AttachPlanetRoots(layer, wrapPeriodX);
+        _dayNightWeather.AttachPlanetRoots(layer, wrapPeriodX, activeBodyKind, fog3DMaterial, fog2DMaterial);
         profiler.Mark("woodlandAndNodes");
 
         if (_isSymbolic2DMode)

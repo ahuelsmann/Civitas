@@ -497,7 +497,8 @@ internal sealed partial class WorldMapSceneBuilder
                     : VisibilityState.Unexplored;
             },
             CrossingCoord,
-            _isSymbolic2DMode);
+            _isSymbolic2DMode,
+            fogSignature: mistSig);
 
         if (_planetRiversSignature != mistSig)
         {

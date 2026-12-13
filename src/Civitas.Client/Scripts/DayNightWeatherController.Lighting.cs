@@ -3,6 +3,7 @@ using Civitas.Core.City;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 using Godot;
@@ -11,6 +12,31 @@ namespace Civitas.Client;
 
 internal sealed partial class DayNightWeatherController
 {
+    private static readonly Color CloudDayLit = Color.FromHtml("#F6FAFF");
+    private static readonly Color CloudDawnLit = Color.FromHtml("#FFD0AC");
+    private static readonly Color CloudDuskLit = Color.FromHtml("#FFBD88");
+    private static readonly Color CloudNightLit = Color.FromHtml("#8AA6D4");
+
+    private static readonly Color CloudDayMid = Color.FromHtml("#D4E3F3");
+    private static readonly Color CloudDawnMid = Color.FromHtml("#CA92A4");
+    private static readonly Color CloudDuskMid = Color.FromHtml("#B6717C");
+    private static readonly Color CloudNightMid = Color.FromHtml("#34476D");
+
+    private static readonly Color CloudDayShadow = Color.FromHtml("#738CAB");
+    private static readonly Color CloudDawnShadow = Color.FromHtml("#4B5478");
+    private static readonly Color CloudDuskShadow = Color.FromHtml("#3C3558");
+    private static readonly Color CloudNightShadow = Color.FromHtml("#141F38");
+
+    private static readonly Color CloudDayRim = Color.FromHtml("#FFFDF8");
+    private static readonly Color CloudDawnRim = Color.FromHtml("#FFA374");
+    private static readonly Color CloudDuskRim = Color.FromHtml("#FF835B");
+    private static readonly Color CloudNightRim = Color.FromHtml("#A6BFE8");
+
+    private static readonly Color CloudDayHaze = Color.FromHtml("#7FA2C9");
+    private static readonly Color CloudDawnHaze = Color.FromHtml("#7B6F93");
+    private static readonly Color CloudDuskHaze = Color.FromHtml("#6B587E");
+    private static readonly Color CloudNightHaze = Color.FromHtml("#1B2B4B");
+
     private void UpdateCyclePhase(float dt)
     {
         if (_mode == TimeOfDayMode.AutoCycle)
@@ -152,6 +178,88 @@ internal sealed partial class DayNightWeatherController
             worldEnvironment.GlowBloom = skin.GlowBloom + (_nightLightFactor * 0.03f);
             worldEnvironment.GlowHdrThreshold = MathF.Max(1.08f, skin.GlowHdrThreshold - (_nightLightFactor * 0.10f));
         }
+
+        ApplyAtmosphericCloudTinting(dayWeight, duskWeight, nightWeight, dawnWeight, sunRot);
+    }
+
+    private void ApplyAtmosphericCloudTinting(
+        float dayWeight,
+        float duskWeight,
+        float nightWeight,
+        float dawnWeight,
+        Vector3 sunRot)
+    {
+        float shaderTime = (float)_elapsedSeconds;
+        float radY = Mathf.DegToRad(sunRot.Y);
+        float radX = Mathf.DegToRad(sunRot.X);
+        float cosX = MathF.Max(0.25f, MathF.Cos(radX));
+        Vector2 sunDirXz = new Vector2(MathF.Sin(radY), MathF.Cos(radY)).Normalized();
+        _sunDirXz = sunDirXz;
+        Vector3 sunDir3D = new Vector3(sunDirXz.X * cosX, MathF.Max(0.28f, -MathF.Sin(radX)), sunDirXz.Y * cosX).Normalized();
+
+        if (_activeBodyKind == PlanetBodyKind.Terrestrial)
+        {
+            Color litCol = (CloudDayLit * dayWeight) + (CloudDawnLit * dawnWeight) + (CloudDuskLit * duskWeight) + (CloudNightLit * nightWeight);
+            Color midCol = (CloudDayMid * dayWeight) + (CloudDawnMid * dawnWeight) + (CloudDuskMid * duskWeight) + (CloudNightMid * nightWeight);
+            Color shadowCol = (CloudDayShadow * dayWeight) + (CloudDawnShadow * dawnWeight) + (CloudDuskShadow * duskWeight) + (CloudNightShadow * nightWeight);
+            Color rimCol = (CloudDayRim * dayWeight) + (CloudDawnRim * dawnWeight) + (CloudDuskRim * duskWeight) + (CloudNightRim * nightWeight);
+            Color hazeCol = (CloudDayHaze * dayWeight) + (CloudDawnHaze * dawnWeight) + (CloudDuskHaze * duskWeight) + (CloudNightHaze * nightWeight);
+
+            if (_activeFog3DMaterial is not null && GodotObject.IsInstanceValid(_activeFog3DMaterial))
+            {
+                PlanetFogShaderFactory.ApplyEarthCloudTint(_activeFog3DMaterial, litCol, midCol, shadowCol, rimCol, hazeCol, sunDirXz, shaderTime);
+            }
+
+            if (_activeFog2DMaterial is not null && GodotObject.IsInstanceValid(_activeFog2DMaterial))
+            {
+                PlanetFogShaderFactory.ApplyEarthCloudTint(_activeFog2DMaterial, litCol, midCol, shadowCol, rimCol, hazeCol, sunDirXz, shaderTime);
+            }
+        }
+
+        Vector3 cloudSunTint =
+            (new Vector3(1.00f, 1.00f, 1.00f) * dayWeight) +
+            (new Vector3(1.06f, 0.84f, 0.72f) * dawnWeight) +
+            (new Vector3(1.08f, 0.76f, 0.60f) * duskWeight) +
+            (new Vector3(0.64f, 0.76f, 0.98f) * nightWeight);
+        Vector3 cloudRimTint =
+            (new Vector3(1.00f, 0.99f, 0.96f) * dayWeight) +
+            (new Vector3(1.10f, 0.74f, 0.56f) * dawnWeight) +
+            (new Vector3(1.12f, 0.64f, 0.46f) * duskWeight) +
+            (new Vector3(0.74f, 0.84f, 1.00f) * nightWeight);
+
+        WeatherCloudShaderFactory.ApplySunTint(_rainCloudMaterial, cloudSunTint, cloudRimTint, sunDir3D, _nightLightFactor, shaderTime);
+        WeatherCloudShaderFactory.ApplySunTint(_stormCloudMaterial, cloudSunTint, cloudRimTint, sunDir3D, _nightLightFactor, shaderTime);
+        WeatherCloudShaderFactory.ApplySunTint(_blizzardCloudMaterial, cloudSunTint, cloudRimTint, sunDir3D, _nightLightFactor * 0.72f, shaderTime);
+
+        float sunLitWeight = dayWeight + (dawnWeight * 0.85f) + (duskWeight * 0.85f);
+        _rainbowSunFactor = Mathf.Clamp((sunLitWeight - 0.08f) / 0.92f, 0.0f, 1.0f);
+        Vector3 rainbowWarmTint =
+            (Vector3.One * dayWeight) +
+            (new Vector3(1.05f, 0.92f, 0.84f) * dawnWeight) +
+            (new Vector3(1.08f, 0.86f, 0.76f) * duskWeight) +
+            (new Vector3(0.75f, 0.82f, 0.95f) * nightWeight);
+        _rainbowMaterial.SetShaderParameter("sun_visibility", _rainbowSunFactor);
+        _rainbowMaterial.SetShaderParameter("warm_tint", rainbowWarmTint);
+        _rainbowMaterial.SetShaderParameter("shader_time", shaderTime);
+
+        bool showRainbows = _rainbowSunFactor > 0.01f;
+        for (int i = 0; i < _rainbowVisuals.Count; i++)
+        {
+            MeshInstance3D arc = _rainbowVisuals[i];
+            if (GodotObject.IsInstanceValid(arc))
+            {
+                arc.Visible = showRainbows;
+            }
+        }
+
+        Vector3 snowTint =
+            (new Vector3(0.96f, 0.98f, 1.00f) * dayWeight) +
+            (new Vector3(1.00f, 0.91f, 0.85f) * dawnWeight) +
+            (new Vector3(1.00f, 0.86f, 0.78f) * duskWeight) +
+            (new Vector3(0.74f, 0.84f, 0.98f) * nightWeight);
+        _snowfallCurtainMaterial.SetShaderParameter("snow_tint", snowTint);
+        _snowfallCurtainMaterial.SetShaderParameter("night_dim", (nightWeight * 0.80f) + (duskWeight * 0.25f));
+        _snowfallCurtainMaterial.SetShaderParameter("shader_time", shaderTime);
     }
 
     private void UpdateEraNightLights(float nightFactor)
@@ -225,11 +333,11 @@ internal sealed partial class DayNightWeatherController
         return t * t * (3.0f - (2.0f * t));
     }
 
-    private static float ComputeCoordPhase(int q, int r)
-    {
-        uint hash = unchecked((uint)((q * 73856093) ^ (r * 19349663)));
-        return (hash & 0xFF) / 255.0f * MathF.Tau;
-    }
+    private static uint ComputeCoordHash(int q, int r) =>
+        unchecked((uint)((q * 73856093) ^ (r * 19349663)));
+
+    private static float ComputeCoordPhase(int q, int r) =>
+        (ComputeCoordHash(q, r) & 0xFFU) / 255.0f * MathF.Tau;
 
     private static void ClearChildren(Node? node)
     {

@@ -3,6 +3,7 @@ using Civitas.Core.City;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 using Godot;
@@ -78,7 +79,8 @@ internal sealed partial class DayNightWeatherController : IDisposable
     private readonly StandardMaterial3D _tornadoFunnelMaterial;
     private readonly StandardMaterial3D _tornadoDebrisMaterial;
     private readonly ShaderMaterial _blizzardCloudMaterial;
-    private readonly StandardMaterial3D _blizzardSnowMaterial;
+    private readonly ShaderMaterial _rainbowMaterial;
+    private readonly ShaderMaterial _snowfallCurtainMaterial;
     private readonly StandardMaterial3D _nightPropShadedMaterial;
 
     private readonly ArrayMesh _rainCloudMesh;
@@ -88,27 +90,44 @@ internal sealed partial class DayNightWeatherController : IDisposable
     private readonly ArrayMesh _tornadoFunnelMesh;
     private readonly ArrayMesh _tornadoDebrisMesh;
     private readonly ArrayMesh _blizzardHazeMesh;
-    private readonly ArrayMesh _blizzardSnowMesh;
+    private readonly ArrayMesh _rainbowArcMesh;
+    private readonly ArrayMesh _snowCurtainMesh;
     private readonly Dictionary<WeatherKind, ImageTexture> _weather2DTextures = [];
 
     private Node3D? _planetWeather3DRoot;
     private Node3D? _planetWeather2DRoot;
     private Node3D? _planetNightLights3DRoot;
     private Node3D? _cityNightLights3DRoot;
+    private PlanetBodyKind _activeBodyKind = PlanetBodyKind.Terrestrial;
+    private ShaderMaterial? _activeFog3DMaterial;
+    private ShaderMaterial? _activeFog2DMaterial;
+    private Node3D? _lastWeatherRoot;
+    private ulong _lastWeatherSignature;
+    private Vector2 _sunDirXz = new(0.72f, 0.45f);
 
     private readonly List<RainCloudVisual> _rainVisuals = [];
     private readonly List<StormCloudVisual> _stormVisuals = [];
     private readonly List<TornadoVisual> _tornadoVisuals = [];
     private readonly List<BlizzardVisual> _blizzardVisuals = [];
+    private readonly List<MeshInstance3D> _rainbowVisuals = [];
+    private readonly Dictionary<PlanetTurnSession, SessionRainHistory> _rainHistoryBySession = new(ReferenceEqualityComparer.Instance);
     private readonly List<FlameVisual> _planetFlameVisuals = [];
     private readonly List<FlameVisual> _cityFlameVisuals = [];
     private readonly List<OmniLightEntry> _planetOmniLights = [];
     private readonly List<OmniLightEntry> _cityOmniLights = [];
     private readonly List<OmniLight3D> _stormFlashPool = [];
 
+    private sealed class SessionRainHistory
+    {
+        public int LastTurn { get; set; } = -1;
+        public HashSet<HexCoord> PreviousRainCoords { get; } = [];
+        public HashSet<HexCoord> PostRainRainbowCoords { get; } = [];
+    }
+
     private TimeOfDayMode _mode = TimeOfDayMode.AutoCycle;
     private float _cyclePhase = DayPhase;
     private float _nightLightFactor;
+    private float _rainbowSunFactor = 1.0f;
     private double _elapsedSeconds;
     private bool _isDisposed;
 
@@ -116,6 +135,8 @@ internal sealed partial class DayNightWeatherController : IDisposable
     {
         public required Node3D CloudNode { get; init; }
         public required Node3D DropsNode { get; init; }
+        public required float BaseX { get; init; }
+        public required float BaseZ { get; init; }
         public required float BaseCloudY { get; init; }
         public required float PhaseOffset { get; init; }
     }
@@ -124,7 +145,9 @@ internal sealed partial class DayNightWeatherController : IDisposable
     {
         public required MeshInstance3D CloudNode { get; init; }
         public required Node3D BoltNode { get; init; }
-        public required Vector3 BoltWorldPosition { get; init; }
+        public required float BaseX { get; init; }
+        public required float BaseZ { get; init; }
+        public required float BoltBaseY { get; init; }
         public required float BaseCloudY { get; init; }
         public required float PhaseOffset { get; init; }
     }
@@ -140,8 +163,8 @@ internal sealed partial class DayNightWeatherController : IDisposable
     private sealed class BlizzardVisual
     {
         public required Node3D HazeNode { get; init; }
-        public required Node3D SnowNode { get; init; }
         public required float BaseX { get; init; }
+        public required float BaseZ { get; init; }
         public required float BaseY { get; init; }
         public required float PhaseOffset { get; init; }
     }
@@ -218,16 +241,9 @@ internal sealed partial class DayNightWeatherController : IDisposable
 
         _tornadoFunnelMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f, transparent: true);
         _tornadoDebrisMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.90f);
-        _blizzardCloudMaterial = WeatherCloudShaderFactory.CreateBlizzardCloudMaterial(69.282032f);
-        _blizzardSnowMaterial = new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
-        };
+        _blizzardCloudMaterial = WeatherCloudShaderFactory.CreateBlizzardCloudMaterial(TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX);
+        _rainbowMaterial = WeatherCloudShaderFactory.CreateRainbowMaterial();
+        _snowfallCurtainMaterial = WeatherCloudShaderFactory.CreateSnowfallCurtainMaterial();
 
         _rainCloudMesh = BuildRainCloudMesh();
         _rainDropsMesh = BuildRainDropsMesh();
@@ -236,7 +252,8 @@ internal sealed partial class DayNightWeatherController : IDisposable
         _tornadoFunnelMesh = BuildTornadoFunnelMesh();
         _tornadoDebrisMesh = BuildTornadoDebrisMesh();
         _blizzardHazeMesh = BuildBlizzardHazeMesh();
-        _blizzardSnowMesh = BuildBlizzardSnowMesh();
+        _rainbowArcMesh = BuildRainbowArcMesh();
+        _snowCurtainMesh = BuildSnowCurtainMesh();
 
         _weather2DTextures[WeatherKind.RainCloud] = CreateWeatherIconTexture(WeatherKind.RainCloud);
         _weather2DTextures[WeatherKind.StormCloud] = CreateWeatherIconTexture(WeatherKind.StormCloud);
@@ -269,14 +286,17 @@ internal sealed partial class DayNightWeatherController : IDisposable
     internal readonly record struct PlanetAtmosphereRoots(
         Node3D? NightLights3DRoot,
         Node3D? Weather3DRoot,
-        Node3D? Weather2DRoot);
+        Node3D? Weather2DRoot,
+        PlanetBodyKind BodyKind,
+        ShaderMaterial? Fog3DMaterial,
+        ShaderMaterial? Fog2DMaterial);
 
     public PlanetAtmosphereRoots CapturePlanetRoots() =>
-        new(_planetNightLights3DRoot, _planetWeather3DRoot, _planetWeather2DRoot);
+        new(_planetNightLights3DRoot, _planetWeather3DRoot, _planetWeather2DRoot, _activeBodyKind, _activeFog3DMaterial, _activeFog2DMaterial);
 
-    public void RestorePlanetRoots(PlanetAtmosphereRoots roots, float wrapPeriodX = 69.282032f)
+    public void RestorePlanetRoots(PlanetAtmosphereRoots roots, float wrapPeriodX = TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX)
     {
-        float effectivePeriod = wrapPeriodX > 0.5f ? wrapPeriodX : 69.282032f;
+        float effectivePeriod = wrapPeriodX > 0.5f ? wrapPeriodX : TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX;
         _rainCloudMaterial.SetShaderParameter("wrap_period_x", effectivePeriod);
         _stormCloudMaterial.SetShaderParameter("wrap_period_x", effectivePeriod);
         _blizzardCloudMaterial.SetShaderParameter("wrap_period_x", effectivePeriod);
@@ -284,13 +304,21 @@ internal sealed partial class DayNightWeatherController : IDisposable
         _planetNightLights3DRoot = roots.NightLights3DRoot;
         _planetWeather3DRoot = roots.Weather3DRoot;
         _planetWeather2DRoot = roots.Weather2DRoot;
+        _activeBodyKind = roots.BodyKind;
+        _activeFog3DMaterial = roots.Fog3DMaterial;
+        _activeFog2DMaterial = roots.Fog2DMaterial;
     }
 
-    public void AttachPlanetRoots(Node3D planetLayer, float wrapPeriodX = 69.282032f)
+    public void AttachPlanetRoots(
+        Node3D planetLayer,
+        float wrapPeriodX = TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX,
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial,
+        ShaderMaterial? fog3DMaterial = null,
+        ShaderMaterial? fog2DMaterial = null)
     {
         ArgumentNullException.ThrowIfNull(planetLayer);
 
-        float effectivePeriod = wrapPeriodX > 0.5f ? wrapPeriodX : 69.282032f;
+        float effectivePeriod = wrapPeriodX > 0.5f ? wrapPeriodX : TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX;
         _rainCloudMaterial.SetShaderParameter("wrap_period_x", effectivePeriod);
         _stormCloudMaterial.SetShaderParameter("wrap_period_x", effectivePeriod);
         _blizzardCloudMaterial.SetShaderParameter("wrap_period_x", effectivePeriod);
@@ -298,6 +326,9 @@ internal sealed partial class DayNightWeatherController : IDisposable
         _planetNightLights3DRoot = new Node3D { Name = "PlanetEraNightLights" };
         _planetWeather3DRoot = new Node3D { Name = "PlanetWeather3D" };
         _planetWeather2DRoot = new Node3D { Name = "PlanetWeather2D" };
+        _activeBodyKind = bodyKind;
+        _activeFog3DMaterial = fog3DMaterial;
+        _activeFog2DMaterial = fog2DMaterial;
 
         planetLayer.AddChild(_planetNightLights3DRoot);
         planetLayer.AddChild(_planetWeather3DRoot);
@@ -341,7 +372,8 @@ internal sealed partial class DayNightWeatherController : IDisposable
         Func<HexCoord, Vector3> tileTopResolver,
         Func<HexCoord, VisibilityState> visualVisibilityResolver,
         HexCoord? crossingCoord,
-        bool isSymbolic2DMode)
+        bool isSymbolic2DMode,
+        ulong fogSignature = 0UL)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(wrapEnumerator);
@@ -349,7 +381,7 @@ internal sealed partial class DayNightWeatherController : IDisposable
         ArgumentNullException.ThrowIfNull(visualVisibilityResolver);
 
         RefreshPlanetNightLights(session, wrapEnumerator, tileTopResolver, visualVisibilityResolver, crossingCoord);
-        RefreshPlanetWeather(session, wrapEnumerator, tileTopResolver, visualVisibilityResolver);
+        RefreshPlanetWeather(session, wrapEnumerator, tileTopResolver, visualVisibilityResolver, fogSignature);
         ApplyPresentationVisibility(isSymbolic2DMode);
     }
 
@@ -394,6 +426,10 @@ internal sealed partial class DayNightWeatherController : IDisposable
         _stormVisuals.Clear();
         _tornadoVisuals.Clear();
         _blizzardVisuals.Clear();
+        _rainbowVisuals.Clear();
+        _rainHistoryBySession.Clear();
+        _lastWeatherRoot = null;
+        _lastWeatherSignature = 0UL;
         _planetFlameVisuals.Clear();
         _cityFlameVisuals.Clear();
         _planetOmniLights.Clear();
@@ -414,7 +450,8 @@ internal sealed partial class DayNightWeatherController : IDisposable
         _tornadoFunnelMesh.Dispose();
         _tornadoDebrisMesh.Dispose();
         _blizzardHazeMesh.Dispose();
-        _blizzardSnowMesh.Dispose();
+        _rainbowArcMesh.Dispose();
+        _snowCurtainMesh.Dispose();
 
         _ancientFlameMaterial.Dispose();
         _streetLightGlowMaterial.Dispose();
@@ -426,7 +463,8 @@ internal sealed partial class DayNightWeatherController : IDisposable
         _tornadoFunnelMaterial.Dispose();
         _tornadoDebrisMaterial.Dispose();
         _blizzardCloudMaterial.Dispose();
-        _blizzardSnowMaterial.Dispose();
+        _rainbowMaterial.Dispose();
+        _snowfallCurtainMaterial.Dispose();
         _nightPropShadedMaterial.Dispose();
     }
 
