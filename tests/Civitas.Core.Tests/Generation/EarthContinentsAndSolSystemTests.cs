@@ -83,9 +83,9 @@ internal sealed class EarthContinentsAndSolSystemTests
     }
 
     [Test]
-    public void CurrentV4GiantEarth160x96ProducesTrueProportionContinentsMarsCanyonsAndMoonCraters()
+    public void CurrentV4GiantEarth160x128ProducesTrueProportionContinentsFoothillsMarsCanyonsAndMoonCraters()
     {
-        var giantDims = new HexMapDimensions(160, 96, wrapsEastWest: true);
+        var giantDims = new HexMapDimensions(160, 128, wrapsEastWest: true);
         var sysDims = new HexMapDimensions(28, 28, wrapsEastWest: false);
         var galDims = new HexMapDimensions(32, 24, wrapsEastWest: false);
 
@@ -104,30 +104,81 @@ internal sealed class EarthContinentsAndSolSystemTests
             PlanetMap[] earthMaps = [v4Campaign.HomePlanetMap, seed42Earth];
             foreach (PlanetMap map in earthMaps)
             {
-                int americasLand = CountLandInWindow(map, giantDims, colStart: 12, colEnd: 62, rowStart: 10, rowEnd: 74);
-                int africaLand = CountLandInWindow(map, giantDims, colStart: 70, colEnd: 104, rowStart: 28, rowEnd: 66);
-                int eurasiaLand = CountLandInWindow(map, giantDims, colStart: 72, colEnd: 154, rowStart: 8, rowEnd: 50);
-                int australiaLand = CountLandInWindow(map, giantDims, colStart: 128, colEnd: 150, rowStart: 50, rowEnd: 68);
-                int greenlandLand = CountLandInWindow(map, giantDims, colStart: 48, colEnd: 64, rowStart: 4, rowEnd: 18);
-                int antarcticaLand = CountLandInWindow(map, giantDims, colStart: 0, colEnd: 159, rowStart: 80, rowEnd: 94);
-                int atlanticOcean = CountOceanInWindow(map, giantDims, colStart: 58, colEnd: 70, rowStart: 24, rowEnd: 66);
+                int americasLand = CountLandInWindow(map, giantDims, colStart: 12, colEnd: 62, rowStart: 13, rowEnd: 99);
+                int africaLand = CountLandInWindow(map, giantDims, colStart: 70, colEnd: 104, rowStart: 37, rowEnd: 88);
+                int eurasiaLand = CountLandInWindow(map, giantDims, colStart: 72, colEnd: 154, rowStart: 11, rowEnd: 67);
+                int australiaLand = CountLandInWindow(map, giantDims, colStart: 128, colEnd: 150, rowStart: 67, rowEnd: 91);
+                int greenlandLand = CountLandInWindow(map, giantDims, colStart: 48, colEnd: 64, rowStart: 5, rowEnd: 24);
+                int antarcticaLand = CountLandInWindow(map, giantDims, colStart: 0, colEnd: 159, rowStart: 106, rowEnd: 126);
+                int atlanticOcean = CountOceanInWindow(map, giantDims, colStart: 58, colEnd: 70, rowStart: 32, rowEnd: 88);
 
-                Assert.That(americasLand, Is.GreaterThanOrEqualTo(600));
-                Assert.That(africaLand, Is.GreaterThanOrEqualTo(320));
-                Assert.That(eurasiaLand, Is.GreaterThanOrEqualTo(1100));
-                Assert.That(australiaLand, Is.GreaterThanOrEqualTo(70));
-                Assert.That(greenlandLand, Is.GreaterThanOrEqualTo(45));
-                Assert.That(antarcticaLand, Is.GreaterThanOrEqualTo(350));
-                Assert.That(atlanticOcean, Is.GreaterThanOrEqualTo(220));
+                Assert.That(americasLand, Is.GreaterThanOrEqualTo(800));
+                Assert.That(africaLand, Is.GreaterThanOrEqualTo(420));
+                Assert.That(eurasiaLand, Is.GreaterThanOrEqualTo(1450));
+                Assert.That(australiaLand, Is.GreaterThanOrEqualTo(90));
+                Assert.That(greenlandLand, Is.GreaterThanOrEqualTo(60));
+                Assert.That(antarcticaLand, Is.GreaterThanOrEqualTo(450));
+                Assert.That(atlanticOcean, Is.GreaterThanOrEqualTo(290));
                 Assert.That(map.RiverPaths.Count, Is.GreaterThanOrEqualTo(10));
 
-                // Irregular Antarctic coastline check: row 83 has both land peninsulas and ocean embayments.
-                int row83Land = CountLandInWindow(map, giantDims, colStart: 0, colEnd: 159, rowStart: 83, rowEnd: 83);
-                Assert.That(row83Land, Is.InRange(15, 145));
+                // Irregular Antarctic coastline check: row 111 has both land peninsulas and ocean embayments.
+                int row111Land = CountLandInWindow(map, giantDims, colStart: 0, colEnd: 159, rowStart: 111, rowEnd: 111);
+                Assert.That(row111Land, Is.InRange(15, 145));
 
                 // East Antarctica (~55E..160E, ~75S..85S) must be continuous ice-sheet land, not open ocean.
-                int eastAntarcticaLand = CountLandInWindow(map, giantDims, colStart: 104, colEnd: 150, rowStart: 88, rowEnd: 92);
-                Assert.That(eastAntarcticaLand, Is.GreaterThanOrEqualTo(200));
+                int eastAntarcticaLand = CountLandInWindow(map, giantDims, colStart: 104, colEnd: 150, rowStart: 117, rowEnd: 123);
+                Assert.That(eastAntarcticaLand, Is.GreaterThanOrEqualTo(260));
+
+                // Mountain foothills (#58): mountains on EarthLike V4 that border flat-candidate biomes are ringed by Hills foothills (~75%).
+                int boundaryMountains = 0;
+                int boundaryMountainsWithHills = 0;
+                int totalMountains = 0;
+                for (int r = 0; r < giantDims.Height; r++)
+                {
+                    for (int c = 0; c < giantDims.Width; c++)
+                    {
+                        if (map.GetTerrain(c, r) != TerrainKind.Mountain)
+                        {
+                            continue;
+                        }
+
+                        totalMountains++;
+                        HexCoord coord = HexCoord.FromOffset(c, r);
+                        bool hasHillsNeighbor = false;
+                        bool hasNonMountainNeighbor = false;
+                        foreach (HexDirection dir in HexDirectionExtensions.All)
+                        {
+                            if (!giantDims.TryResolveNeighbor(coord, dir, out HexCoord nb))
+                            {
+                                continue;
+                            }
+
+                            TerrainKind nbTerrain = map.GetTerrain(nb);
+                            if (nbTerrain == TerrainKind.Hills)
+                            {
+                                hasHillsNeighbor = true;
+                            }
+
+                            if (nbTerrain != TerrainKind.Mountain)
+                            {
+                                hasNonMountainNeighbor = true;
+                            }
+                        }
+
+                        if (hasNonMountainNeighbor)
+                        {
+                            boundaryMountains++;
+                            if (hasHillsNeighbor)
+                            {
+                                boundaryMountainsWithHills++;
+                            }
+                        }
+                    }
+                }
+
+                Assert.That(totalMountains, Is.GreaterThan(0));
+                Assert.That(boundaryMountains, Is.GreaterThan(0));
+                Assert.That(boundaryMountainsWithHills, Is.GreaterThanOrEqualTo((boundaryMountains * 75) / 100));
 
                 TerrainKind[] allTerrain = map.ToTerrainArray();
                 Assert.That(allTerrain, Does.Contain(TerrainKind.Glacier));
@@ -138,26 +189,26 @@ internal sealed class EarthContinentsAndSolSystemTests
                 Assert.That(allTerrain, Does.Contain(TerrainKind.Tundra));
             }
 
-            // Golden terrain & biome diversity guard for V4 160x96 Giant Earth (seed 42).
+            // Golden terrain & biome diversity guard for V4 160x128 Giant Earth (seed 42).
             var earth42Counts = new Dictionary<TerrainKind, int>();
             foreach (TerrainKind t in seed42Earth.ToTerrainArray())
             {
                 earth42Counts[t] = earth42Counts.GetValueOrDefault(t) + 1;
             }
 
-            Assert.That(earth42Counts[TerrainKind.Ocean], Is.EqualTo(8553));
-            Assert.That(earth42Counts[TerrainKind.Coast], Is.EqualTo(1150));
-            Assert.That(earth42Counts[TerrainKind.Forest], Is.EqualTo(728));
-            Assert.That(earth42Counts[TerrainKind.Grassland], Is.EqualTo(615));
-            Assert.That(earth42Counts[TerrainKind.Plains], Is.EqualTo(485));
-            Assert.That(earth42Counts[TerrainKind.Jungle], Is.EqualTo(417));
-            Assert.That(earth42Counts[TerrainKind.Hills], Is.EqualTo(332));
-            Assert.That(earth42Counts[TerrainKind.Mountain], Is.EqualTo(99));
-            Assert.That(earth42Counts[TerrainKind.Desert], Is.EqualTo(130));
-            Assert.That(earth42Counts[TerrainKind.DesertDunes], Is.EqualTo(168));
-            Assert.That(earth42Counts[TerrainKind.Glacier], Is.EqualTo(159));
-            Assert.That(earth42Counts[TerrainKind.Snow], Is.EqualTo(1776));
-            Assert.That(earth42Counts[TerrainKind.Tundra], Is.EqualTo(683));
+            Assert.That(earth42Counts[TerrainKind.Ocean], Is.EqualTo(11654));
+            Assert.That(earth42Counts[TerrainKind.Coast], Is.EqualTo(1307));
+            Assert.That(earth42Counts[TerrainKind.Forest], Is.EqualTo(939));
+            Assert.That(earth42Counts[TerrainKind.Grassland], Is.EqualTo(836));
+            Assert.That(earth42Counts[TerrainKind.Plains], Is.EqualTo(645));
+            Assert.That(earth42Counts[TerrainKind.Jungle], Is.EqualTo(577));
+            Assert.That(earth42Counts[TerrainKind.Hills], Is.EqualTo(470));
+            Assert.That(earth42Counts[TerrainKind.Mountain], Is.EqualTo(119));
+            Assert.That(earth42Counts[TerrainKind.Desert], Is.EqualTo(164));
+            Assert.That(earth42Counts[TerrainKind.DesertDunes], Is.EqualTo(202));
+            Assert.That(earth42Counts[TerrainKind.Glacier], Is.EqualTo(220));
+            Assert.That(earth42Counts[TerrainKind.Snow], Is.EqualTo(2365));
+            Assert.That(earth42Counts[TerrainKind.Tundra], Is.EqualTo(886));
 
             // V4 Mars: dramatically lower mountain density (<= 10%), vast rust plains/dunes (>= 65%), volcano & polar ice caps.
             PlanetMap marsMap = PlanetMapGenerator.Generate(
@@ -179,13 +230,13 @@ internal sealed class EarthContinentsAndSolSystemTests
             Assert.That(marsTiles.Count(static t => t.IsWaterTerrain()), Is.Zero);
             Assert.That(marsMountains, Is.InRange(10, (giantDims.TotalTiles * 10) / 100));
             Assert.That(marsPlainsAndDunes, Is.GreaterThanOrEqualTo((giantDims.TotalTiles * 65) / 100));
-            Assert.That(marsCounts[TerrainKind.Desert], Is.EqualTo(3606));
-            Assert.That(marsCounts[TerrainKind.DesertDunes], Is.EqualTo(8516));
-            Assert.That(marsCounts[TerrainKind.Hills], Is.EqualTo(653));
-            Assert.That(marsCounts[TerrainKind.Mountain], Is.EqualTo(24));
+            Assert.That(marsCounts[TerrainKind.Desert], Is.EqualTo(4760));
+            Assert.That(marsCounts[TerrainKind.DesertDunes], Is.EqualTo(11303));
+            Assert.That(marsCounts[TerrainKind.Hills], Is.EqualTo(863));
+            Assert.That(marsCounts[TerrainKind.Mountain], Is.EqualTo(33));
             Assert.That(marsCounts[TerrainKind.Volcano], Is.EqualTo(1));
-            Assert.That(marsCounts[TerrainKind.Snow], Is.EqualTo(2456));
-            Assert.That(marsCounts[TerrainKind.Glacier], Is.EqualTo(104));
+            Assert.That(marsCounts[TerrainKind.Snow], Is.EqualTo(3371));
+            Assert.That(marsCounts[TerrainKind.Glacier], Is.EqualTo(149));
 
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 PlanetMapGenerator.Generate(
@@ -231,6 +282,91 @@ internal sealed class EarthContinentsAndSolSystemTests
             Assert.That(moonTiles.Count(static t => t == TerrainKind.Hills), Is.GreaterThanOrEqualTo((giantDims.TotalTiles * 4) / 100));
             Assert.That(moonTiles.Count(static t => t.IsWaterTerrain()), Is.Zero);
         }
+    }
+
+    [Test]
+    public void MountainFoothillsOnlyApplyToLargeV4EarthLikeWorldsAndPreserveNonCandidateNeighbors()
+    {
+        var largeDims = new HexMapDimensions(48, 30, wrapsEastWest: true);
+        var smallDims = new HexMapDimensions(40, 30, wrapsEastWest: true);
+        var nonWrappingLarge = new HexMapDimensions(42, 30, wrapsEastWest: false);
+
+        PlanetMap v3Earth = PlanetMapGenerator.Generate(largeDims, PlanetKind.EarthLike, WorldSeed.Default, generationVersion: WorldGenerationVersion.CurrentV3);
+        PlanetMap v4Earth = PlanetMapGenerator.Generate(largeDims, PlanetKind.EarthLike, WorldSeed.Default, generationVersion: WorldGenerationVersion.CurrentV4);
+        PlanetMap smallV4Earth = PlanetMapGenerator.Generate(smallDims, PlanetKind.EarthLike, WorldSeed.Default, generationVersion: WorldGenerationVersion.CurrentV4);
+        PlanetMap smallV3Earth = PlanetMapGenerator.Generate(smallDims, PlanetKind.EarthLike, WorldSeed.Default, generationVersion: WorldGenerationVersion.CurrentV3);
+        PlanetMap nonWrappingV3 = PlanetMapGenerator.Generate(nonWrappingLarge, PlanetKind.EarthLike, WorldSeed.Default, generationVersion: WorldGenerationVersion.CurrentV3);
+        PlanetMap nonWrappingV4 = PlanetMapGenerator.Generate(nonWrappingLarge, PlanetKind.EarthLike, WorldSeed.Default, generationVersion: WorldGenerationVersion.CurrentV4);
+        PlanetMap iceWorldV3 = PlanetMapGenerator.Generate(largeDims, PlanetKind.IceWorld, WorldSeed.Default, generationVersion: WorldGenerationVersion.CurrentV3);
+        PlanetMap iceWorldV4 = PlanetMapGenerator.Generate(largeDims, PlanetKind.IceWorld, WorldSeed.Default, generationVersion: WorldGenerationVersion.CurrentV4);
+
+        (int convertedFlatNeighbors, int preservedProtectedNeighbors) = AssertFoothillsDifference(largeDims, v3Earth, v4Earth);
+        (int nonWrappingConverted, int _) = AssertFoothillsDifference(nonWrappingLarge, nonWrappingV3, nonWrappingV4);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(convertedFlatNeighbors, Is.GreaterThan(0));
+            Assert.That(preservedProtectedNeighbors, Is.GreaterThan(0));
+            Assert.That(smallV4Earth.ToTerrainArray(), Is.EqualTo(smallV3Earth.ToTerrainArray()));
+            Assert.That(nonWrappingConverted, Is.GreaterThan(0));
+            Assert.That(iceWorldV4.ToTerrainArray(), Is.EqualTo(iceWorldV3.ToTerrainArray()));
+        }
+    }
+
+    private static (int ConvertedFlatNeighbors, int PreservedProtectedNeighbors) AssertFoothillsDifference(
+        HexMapDimensions dims,
+        PlanetMap v3Map,
+        PlanetMap v4Map)
+    {
+        int convertedFlatNeighbors = 0;
+        int preservedProtectedNeighbors = 0;
+        for (int r = 0; r < dims.Height; r++)
+        {
+            for (int c = 0; c < dims.Width; c++)
+            {
+                HexCoord coord = HexCoord.FromOffset(c, r);
+                TerrainKind t3 = v3Map.GetTerrain(c, r);
+                TerrainKind t4 = v4Map.GetTerrain(c, r);
+                if (t3 != t4)
+                {
+                    Assert.That(t4, Is.EqualTo(TerrainKind.Hills));
+                    Assert.That(t3, Is.AnyOf(TerrainKind.Grassland, TerrainKind.Plains, TerrainKind.Desert, TerrainKind.Tundra));
+                    bool bordersMountain = false;
+                    foreach (HexDirection dir in HexDirectionExtensions.All)
+                    {
+                        if (dims.TryResolveNeighbor(coord, dir, out HexCoord nb) &&
+                            v3Map.GetTerrain(nb) == TerrainKind.Mountain)
+                        {
+                            bordersMountain = true;
+                            break;
+                        }
+                    }
+
+                    Assert.That(bordersMountain, Is.True, $"Converted tile ({c},{r}) must border a Mountain.");
+                    convertedFlatNeighbors++;
+                }
+
+                if (t3 == TerrainKind.Mountain)
+                {
+                    foreach (HexDirection dir in HexDirectionExtensions.All)
+                    {
+                        if (!dims.TryResolveNeighbor(coord, dir, out HexCoord nb))
+                        {
+                            continue;
+                        }
+
+                        TerrainKind nb3 = v3Map.GetTerrain(nb);
+                        if (nb3 is TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Marsh or TerrainKind.Coast or TerrainKind.Ocean or TerrainKind.Snow or TerrainKind.Glacier)
+                        {
+                            Assert.That(v4Map.GetTerrain(nb), Is.EqualTo(nb3));
+                            preservedProtectedNeighbors++;
+                        }
+                    }
+                }
+            }
+        }
+
+        return (convertedFlatNeighbors, preservedProtectedNeighbors);
     }
 
     [Test]

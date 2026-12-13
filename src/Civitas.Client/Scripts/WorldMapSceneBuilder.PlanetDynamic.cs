@@ -22,41 +22,47 @@ internal sealed partial class WorldMapSceneBuilder
             return;
         }
 
-        using var mist3DSurface = new SurfaceTool();
-        mist3DSurface.Begin(Mesh.PrimitiveType.Triangles);
-
-        using var mist2DSurface = new SurfaceTool();
-        mist2DSurface.Begin(Mesh.PrimitiveType.Triangles);
-
         int wrapMarginCols = GetEffectiveWrapMarginCols();
+        ulong mistSig = ComputePlanetMistSignature();
         if (_isFogEnabled)
         {
-            HexMeshBuilder.AddPlanetFbmMistSurface(
-                mist3DSurface,
-                PlanetDimensions,
-                PlanetHexRadius,
-                wrapMarginCols,
-                PlanetPolarApronRows,
-                isFlat2D: false,
-                (col, row) => GetVisualVisibility(Session.Fog, col, row),
-                (col, row) => _planetTerrainField is not null
-                    ? _planetTerrainField.SampleTilePeakHeight(col, row)
-                    : GetTerrainStyle(Session.GetTerrain(col, row)).Height,
-                _planetTerrainField is not null ? _planetTerrainField.SampleSurfaceHeight : null);
-
-            HexMeshBuilder.AddPlanetFbmMistSurface(
-                mist2DSurface,
-                PlanetDimensions,
-                PlanetHexRadius,
-                wrapMarginCols,
-                PlanetPolarApronRows,
-                isFlat2D: true,
-                (col, row) => GetVisualVisibility(Session.Fog, col, row),
-                (col, row) => GetTerrainStyle(Session.GetTerrain(col, row)).Height);
+            if (!_isSymbolic2DMode && _planetMist3DSignature != mistSig)
+            {
+                using var mist3DSurface = new SurfaceTool();
+                mist3DSurface.Begin(Mesh.PrimitiveType.Triangles);
+                HexMeshBuilder.AddPlanetFbmMistSurface(
+                    mist3DSurface,
+                    PlanetDimensions,
+                    PlanetHexRadius,
+                    wrapMarginCols,
+                    PlanetPolarApronRows,
+                    isFlat2D: false,
+                    (col, row) => GetVisualVisibility(Session.Fog, col, row),
+                    (col, row) => _planetTerrainField is not null
+                        ? _planetTerrainField.SampleTilePeakHeight(col, row)
+                        : GetTerrainStyle(Session.GetTerrain(col, row)).Height,
+                    _planetTerrainField is not null ? _planetTerrainField.SampleSurfaceHeight : null);
+                _planetFog3DMistMesh.Mesh = mist3DSurface.Commit();
+                _planetMist3DSignature = mistSig;
+            }
+            else if (_isSymbolic2DMode && _planetMist2DSignature != mistSig)
+            {
+                using var mist2DSurface = new SurfaceTool();
+                mist2DSurface.Begin(Mesh.PrimitiveType.Triangles);
+                HexMeshBuilder.AddPlanetFbmMistSurface(
+                    mist2DSurface,
+                    PlanetDimensions,
+                    PlanetHexRadius,
+                    wrapMarginCols,
+                    PlanetPolarApronRows,
+                    isFlat2D: true,
+                    (col, row) => GetVisualVisibility(Session.Fog, col, row),
+                    (col, row) => GetTerrainStyle(Session.GetTerrain(col, row)).Height);
+                _planetFog2DMistMesh.Mesh = mist2DSurface.Commit();
+                _planetMist2DSignature = mistSig;
+            }
         }
 
-        _planetFog3DMistMesh.Mesh = mist3DSurface.Commit();
-        _planetFog2DMistMesh.Mesh = mist2DSurface.Commit();
         _planetFog3DMistMesh.Visible = _isFogEnabled && !_isSymbolic2DMode;
         _planetFog2DMistMesh.Visible = _isFogEnabled && _isSymbolic2DMode;
 
@@ -493,7 +499,11 @@ internal sealed partial class WorldMapSceneBuilder
             CrossingCoord,
             _isSymbolic2DMode);
 
-        RefreshPlanetRivers();
+        if (_planetRiversSignature != mistSig)
+        {
+            RefreshPlanetRivers();
+            _planetRiversSignature = mistSig;
+        }
 
         if (_planetWildlifeRoot is not null)
         {

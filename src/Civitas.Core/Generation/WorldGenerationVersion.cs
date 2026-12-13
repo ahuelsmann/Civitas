@@ -18,6 +18,6 @@ public enum WorldGenerationVersion
     /// <summary>#53 Earth-inspired mega-continents and real 8-planet Sol system layout.</summary>
     CurrentV3 = 3,
 
-    /// <summary>#54 true-proportion 160x96 Giant Earth, authentic Mars canyons/shield volcanoes &amp; Moon impact craters.</summary>
+    /// <summary>#54/#58 true-proportion 160x128 Giant Earth, authentic Mars canyons/shield volcanoes &amp; Moon impact craters.</summary>
     CurrentV4 = 4,
 }

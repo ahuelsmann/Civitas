@@ -7,6 +7,7 @@ These instructions govern human-first, AI-assisted engineering in **Civitas**. R
 - **Human-First Principle:** The human maintainer owns product vision, gameplay rules, material architecture trade-offs, scope priorities, licensing, publication, and any decision that incurs external cost.
 - **Slice Discipline:** Keep each slice focused on one coherent concern, at most ~25 files, on a dedicated branch inside an isolated Git worktree under `artifacts/worktrees/<slug>`.
 - **Never Edit the Primary Checkout as a Slice Writer:** Coordinate path locks via SwarmBus (`workspace_id: civitas`) before editing. Never commit directly to `main`.
+- **Development-Phase Compatibility Rule:** During the development phase, save-game backward compatibility is not required; change generation and save formats freely and regenerate samples/tests.
 - **Conventional Commits:** Write clear English [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) referencing the tracking GitHub issue (`(#N)`).
 - **Evidence-Based Handoffs:** Report exact commands run, Debug/Release build and test results, and any remaining gates.
 

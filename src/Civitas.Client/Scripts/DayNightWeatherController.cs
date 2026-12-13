@@ -266,6 +266,26 @@ internal sealed partial class DayNightWeatherController : IDisposable
         };
     }
 
+    internal readonly record struct PlanetAtmosphereRoots(
+        Node3D? NightLights3DRoot,
+        Node3D? Weather3DRoot,
+        Node3D? Weather2DRoot);
+
+    public PlanetAtmosphereRoots CapturePlanetRoots() =>
+        new(_planetNightLights3DRoot, _planetWeather3DRoot, _planetWeather2DRoot);
+
+    public void RestorePlanetRoots(PlanetAtmosphereRoots roots, float wrapPeriodX = 69.282032f)
+    {
+        float effectivePeriod = wrapPeriodX > 0.5f ? wrapPeriodX : 69.282032f;
+        _rainCloudMaterial.SetShaderParameter("wrap_period_x", effectivePeriod);
+        _stormCloudMaterial.SetShaderParameter("wrap_period_x", effectivePeriod);
+        _blizzardCloudMaterial.SetShaderParameter("wrap_period_x", effectivePeriod);
+
+        _planetNightLights3DRoot = roots.NightLights3DRoot;
+        _planetWeather3DRoot = roots.Weather3DRoot;
+        _planetWeather2DRoot = roots.Weather2DRoot;
+    }
+
     public void AttachPlanetRoots(Node3D planetLayer, float wrapPeriodX = 69.282032f)
     {
         ArgumentNullException.ThrowIfNull(planetLayer);

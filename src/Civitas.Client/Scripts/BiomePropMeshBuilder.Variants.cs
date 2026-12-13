@@ -120,38 +120,7 @@ internal static partial class BiomePropMeshBuilder
         bool isMoon = bodyKind == PlanetBodyKind.Moon;
         if (isMoon)
         {
-            Color rimLight = Color.FromHtml("#B4BBC4");
-            Color regolith = Color.FromHtml("#9CA3AF");
-            Color basalt = Color.FromHtml("#4B5563");
-            switch (variant.Index % 5)
-            {
-                case 1:
-                    // Lunar crater cluster: stepped rim boulder & pale ejecta rocks
-                    Vector3 crag = tileTop + new Vector3((leaveCenterClear ? -0.42f : -0.12f) * sign, 0.0f, -0.10f);
-                    HexMeshBuilder.AddPrism(shaded, crag, 0.20f, 0.08f, 7, rimLight, regolith);
-                    HexMeshBuilder.AddPrism(shaded, crag + new Vector3(0.16f * sign, 0.0f, 0.14f), 0.11f, 0.06f, 6, regolith, basalt);
-                    break;
-                case 2:
-                    // Basalt maria ridge + dark scree
-                    AddSandDuneRidge(shaded, tileTop + new Vector3((leaveCenterClear ? 0.36f : 0.0f) * sign, -0.01f, 0.12f), 0.28f, 0.13f, 0.09f, 0.25f * sign, regolith, basalt);
-                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.34f * sign, 0.0f, -0.18f), 0.09f, 0.06f, 5, basalt, basalt);
-                    break;
-                case 3:
-                    // Impact ring terrace
-                    Vector3 mesa = tileTop + new Vector3((leaveCenterClear ? -0.42f : -0.10f) * sign, 0.0f, 0.06f);
-                    HexMeshBuilder.AddPrism(shaded, mesa, 0.22f, 0.11f, 6, rimLight, basalt);
-                    HexMeshBuilder.AddPrism(shaded, mesa + new Vector3(0.03f * sign, 0.11f, -0.02f), 0.13f, 0.07f, 5, rimLight, regolith);
-                    break;
-                case 4:
-                    HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.24f * sign, 0.0f, -0.12f), 0.14f, 0.16f, 5, regolith);
-                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(0.28f * sign, 0.0f, 0.18f), 0.10f, 0.07f, 5, rimLight, basalt);
-                    break;
-                default:
-                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.32f * sign, 0.0f, -0.18f), 0.12f, 0.08f, 6, rimLight, regolith);
-                    HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.32f * sign, 0.0f, 0.20f), 0.10f, 0.12f, 5, basalt);
-                    break;
-            }
-
+            AddLunarSparseCratersAndBoulders(shaded, tileTop, seed, leaveCenterClear, variant);
             return;
         }
 
@@ -165,32 +134,7 @@ internal static partial class BiomePropMeshBuilder
 
         if (isMartian)
         {
-            switch (variant.Index % 5)
-            {
-                case 1:
-                    Vector3 spirePos = tileTop + new Vector3((leaveCenterClear ? -0.44f : -0.14f) * sign, 0.0f, -0.10f);
-                    HexMeshBuilder.AddCone(shaded, spirePos, 0.16f, 0.30f, 5, redRock);
-                    HexMeshBuilder.AddCone(shaded, spirePos + new Vector3(0.16f * sign, 0.0f, 0.14f), 0.10f, 0.19f, 5, sandStone);
-                    break;
-                case 2:
-                    AddSandDuneRidge(shaded, tileTop + new Vector3((leaveCenterClear ? 0.36f : 0.0f) * sign, -0.01f, 0.14f), 0.28f, 0.13f, 0.10f, 0.25f * sign, Color.FromHtml("#B86E48"), Color.FromHtml("#85442A"));
-                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.34f * sign, 0.0f, -0.18f), 0.09f, 0.06f, 5, redRockDark, sandStoneShade);
-                    break;
-                case 3:
-                    Vector3 mesaPos = tileTop + new Vector3((leaveCenterClear ? -0.42f : -0.10f) * sign, 0.0f, 0.06f);
-                    HexMeshBuilder.AddPrism(shaded, mesaPos, 0.22f, 0.14f, 6, redRock, redRockDark);
-                    HexMeshBuilder.AddPrism(shaded, mesaPos + new Vector3(0.03f * sign, 0.14f, -0.02f), 0.13f, 0.08f, 5, sandStone, redRockDark);
-                    break;
-                case 4:
-                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.22f * sign, 0.0f, -0.12f), 0.14f, 0.09f, 6, redRockDark, sandStoneShade);
-                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(0.28f * sign, 0.0f, 0.18f), 0.10f, 0.07f, 5, sandStone, redRockDark);
-                    break;
-                default:
-                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.34f * sign, 0.0f, -0.20f), 0.11f, 0.08f, 5, sandStone, sandStoneShade);
-                    HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.32f * sign, 0.0f, 0.22f), 0.10f, 0.14f, 5, redRock);
-                    break;
-            }
-
+            AddMartianSparseBoulders(shaded, tileTop, seed, leaveCenterClear, variant, sparsePercent: 14);
             return;
         }
 
@@ -240,18 +184,21 @@ internal static partial class BiomePropMeshBuilder
     {
         uint h = unchecked((uint)(seed ^ (variant.Index * 7919)));
         int variantSlot = variant.Index & 3;
-        bool isMartian = bodyKind == PlanetBodyKind.DesertWorld;
-        bool isMoon = bodyKind == PlanetBodyKind.Moon;
-        Color sunlitSand = isMoon
-            ? Color.FromHtml("#9CA3AF")
-            : isMartian
-                ? (variantSlot == 3 ? Color.FromHtml("#BE724C") : Color.FromHtml("#B46845"))
-                : (variantSlot == 3 ? Color.FromHtml("#C5B088") : Color.FromHtml("#C2AC84"));
-        Color shadowSand = isMoon
-            ? Color.FromHtml("#4B5563")
-            : isMartian
-                ? (variantSlot == 2 ? Color.FromHtml("#7E3E26") : Color.FromHtml("#8E482D"))
-                : (variantSlot == 2 ? Color.FromHtml("#9F8962") : Color.FromHtml("#AC956D"));
+        if (bodyKind == PlanetBodyKind.Moon)
+        {
+            // Dark lunar maria stay completely smooth and grid-free (#58).
+            return;
+        }
+
+        if (bodyKind == PlanetBodyKind.DesertWorld)
+        {
+            // Mars dune plains rely on continuous wind-sculpted terrain; only sparse boulders break up flat stretches (#58).
+            AddMartianSparseBoulders(shaded, tileTop, seed, leaveCenterClear, variant, sparsePercent: 10);
+            return;
+        }
+
+        Color sunlitSand = variantSlot == 3 ? Color.FromHtml("#C5B088") : Color.FromHtml("#C2AC84");
+        Color shadowSand = variantSlot == 2 ? Color.FromHtml("#9F8962") : Color.FromHtml("#AC956D");
         float yaw = ((h & 0x3F) / 63.0f - 0.5f) * 0.70f;
 
         if (leaveCenterClear)
@@ -273,8 +220,7 @@ internal static partial class BiomePropMeshBuilder
             case 2:
                 // Broad towering slipface dune + flank boulder
                 AddSandDuneRidge(shaded, tileTop + new Vector3(0.02f, -0.01f, 0.0f), 0.58f, 0.25f, 0.26f, yaw - 0.22f, sunlitSand, shadowSand);
-                Color flankBoulder = isMoon ? Color.FromHtml("#B4BBC4") : isMartian ? Color.FromHtml("#A85232") : Color.FromHtml("#C48F45");
-                HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.38f, 0.0f, 0.26f), 0.10f, 0.08f, 5, flankBoulder, shadowSand);
+                HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.38f, 0.0f, 0.26f), 0.10f, 0.08f, 5, Color.FromHtml("#C48F45"), shadowSand);
                 break;
 
             case 3:
@@ -505,11 +451,99 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddSnowVariantDrifts(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear, TerrainVariant variant, PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
     {
+        if (bodyKind == PlanetBodyKind.DesertWorld && (unchecked((uint)seed) % 5u) != 0u)
+        {
+            return;
+        }
+
         AddSnowDrifts(shaded, tileTop, seed + (variant.Index * 53), leaveCenterClear, bodyKind);
         if ((variant.Index & 3) == 2 && !leaveCenterClear)
         {
             // Wind-scoured snow: exposed dark slate boulder
             HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.26f, 0.0f, -0.22f), 0.11f, 0.12f, 5, Color.FromHtml("#5C626B"));
+        }
+    }
+
+    private static void AddLunarSparseCratersAndBoulders(
+        SurfaceTool shaded,
+        Vector3 tileTop,
+        int seed,
+        bool leaveCenterClear,
+        TerrainVariant variant)
+    {
+        uint h = NextHash(unchecked((uint)(seed ^ (variant.Index * 7919) ^ 0x4D4F4F4Eu)));
+        if ((h % 100u) >= 15u)
+        {
+            return;
+        }
+
+        Color rimLight = Color.FromHtml("#B4BBC4");
+        Color regolith = Color.FromHtml("#98A0AC");
+        Color boulderDark = Color.FromHtml("#646D7A");
+
+        uint posHash = NextHash(h ^ 0x9E3779B9u);
+        float angle = ((posHash & 0xFFu) / 255.0f) * MathF.Tau;
+        float dist = leaveCenterClear
+            ? 0.40f + (((posHash >> 8) & 0x3Fu) / 63.0f * 0.14f)
+            : 0.14f + (((posHash >> 8) & 0x3Fu) / 63.0f * 0.36f);
+        float sizeScale = 0.70f + (((posHash >> 16) & 0x3Fu) / 63.0f * 0.65f);
+        Vector3 pos = tileTop + new Vector3(MathF.Cos(angle) * dist, 0.0f, MathF.Sin(angle) * dist);
+
+        if ((h & 1u) == 0u)
+        {
+            float rimOuter = 0.17f * sizeScale;
+            float rimInner = 0.10f * sizeScale;
+            HexMeshBuilder.AddFlatRing(shaded, pos, rimInner, rimOuter, pos.Y + 0.016f, 10, rimLight);
+            HexMeshBuilder.AddFlatDisc(shaded, pos, rimInner * 0.96f, pos.Y + 0.008f, 10, boulderDark);
+        }
+        else
+        {
+            float r = 0.10f * sizeScale;
+            float bh = 0.048f * sizeScale;
+            HexMeshBuilder.AddTaperedFrustum(shaded, pos, r, r * 0.68f, bh, 7, regolith, boulderDark);
+            if (((h >> 2) & 1u) == 0u)
+            {
+                Vector3 side = pos + new Vector3(MathF.Cos(angle + 1.9f) * (0.14f * sizeScale), 0.0f, MathF.Sin(angle + 1.9f) * (0.14f * sizeScale));
+                HexMeshBuilder.AddTaperedFrustum(shaded, side, r * 0.62f, r * 0.40f, bh * 0.72f, 6, rimLight, boulderDark);
+            }
+        }
+    }
+
+    private static void AddMartianSparseBoulders(
+        SurfaceTool shaded,
+        Vector3 tileTop,
+        int seed,
+        bool leaveCenterClear,
+        TerrainVariant variant,
+        uint sparsePercent)
+    {
+        uint h = NextHash(unchecked((uint)(seed ^ (variant.Index * 7919) ^ 0x4D415253u)));
+        if ((h % 100u) >= sparsePercent)
+        {
+            return;
+        }
+
+        Color redRock = Color.FromHtml("#8A4530");
+        Color redRockDark = Color.FromHtml("#5C2D20");
+        Color sandStone = Color.FromHtml("#A65B3F");
+        Color basalt = Color.FromHtml("#4A261D");
+
+        int count = 1 + (int)((h >> 4) % 3u);
+        for (int i = 0; i < count; i++)
+        {
+            uint s = NextHash(h ^ ((uint)i * 0x85EBCA6Bu));
+            float angle = ((s & 0xFFu) / 255.0f) * MathF.Tau;
+            float dist = leaveCenterClear
+                ? 0.42f + (((s >> 8) & 0x3Fu) / 63.0f * 0.16f)
+                : 0.12f + (((s >> 8) & 0x3Fu) / 63.0f * 0.42f);
+            float scale = 0.68f + (((s >> 16) & 0x3Fu) / 63.0f * 0.68f);
+            float r = 0.095f * scale;
+            float bh = 0.052f * scale;
+            int sides = 5 + (int)((s >> 22) % 3u);
+            Color topCol = (i & 1) == 0 ? redRock : sandStone;
+            Color sideCol = (s & 1u) == 0u ? redRockDark : basalt;
+            Vector3 pos = tileTop + new Vector3(MathF.Cos(angle) * dist, 0.0f, MathF.Sin(angle) * dist);
+            HexMeshBuilder.AddTaperedFrustum(shaded, pos, r, r * 0.66f, bh, sides, topCol, sideCol);
         }
     }
 

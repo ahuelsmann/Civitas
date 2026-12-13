@@ -36,6 +36,7 @@ internal sealed partial class WildlifeController : IDisposable
     private readonly ShaderMaterial _birdMaterial;
     private readonly ShaderMaterial _wildlifeMaterial;
     private readonly Dictionary<WildlifeSpecies, ArrayMesh> _speciesMeshes = [];
+    private readonly Dictionary<Node3D, string> _rootCacheKeys = new(ReferenceEqualityComparer.Instance);
     private string? _lastPopulationKey;
     private bool _disposed;
 
@@ -75,7 +76,11 @@ internal sealed partial class WildlifeController : IDisposable
         if (_disposed || bodyKind != PlanetBodyKind.Terrestrial)
         {
             _lastPopulationKey = null;
-            ClearChildren(root);
+            _rootCacheKeys.Remove(root);
+            if (root.GetChildCount() > 0)
+            {
+                ClearChildren(root);
+            }
             return;
         }
 
@@ -89,12 +94,16 @@ internal sealed partial class WildlifeController : IDisposable
         string cacheKey = string.Create(
             CultureInfo.InvariantCulture,
             $"{planetMap.Seed.Value}:{session.Dimensions.Width}x{session.Dimensions.Height}:{isAncientEra}:{wrapMarginCols}:{visHash}");
-        if (string.Equals(_lastPopulationKey, cacheKey, StringComparison.Ordinal) && root.GetChildCount() > 0)
+        if ((string.Equals(_lastPopulationKey, cacheKey, StringComparison.Ordinal) ||
+             (_rootCacheKeys.TryGetValue(root, out string? rootKey) && string.Equals(rootKey, cacheKey, StringComparison.Ordinal))) &&
+            root.GetChildCount() > 0)
         {
+            _lastPopulationKey = cacheKey;
             return;
         }
 
         _lastPopulationKey = cacheKey;
+        _rootCacheKeys[root] = cacheKey;
         ClearChildren(root);
 
         var instancesBySpecies = new Dictionary<WildlifeSpecies, List<(Transform3D Transform, Color Custom)>>();
@@ -205,7 +214,19 @@ internal sealed partial class WildlifeController : IDisposable
         }
     }
 
-    public void InvalidateCache() => _lastPopulationKey = null;
+    public void InvalidateCache()
+    {
+        _lastPopulationKey = null;
+        _rootCacheKeys.Clear();
+    }
+
+    public void InvalidateRoot(Node3D? root)
+    {
+        if (root is not null)
+        {
+            _rootCacheKeys.Remove(root);
+        }
+    }
 
     private static ulong ComputeVisibilityAndOccupancyHash(
         PlanetTurnSession session,

@@ -34,6 +34,11 @@ internal sealed partial class WorldMapSceneBuilder
     public void SetGridVisible(bool visible)
     {
         _isGridVisible = visible;
+        if (visible)
+        {
+            EnsurePlanetGridLinesBuilt();
+        }
+
         ApplyPresentationVisibility();
     }
 
@@ -73,6 +78,11 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         _isSymbolic2DMode = isSymbolic2D;
+        if (isSymbolic2D)
+        {
+            EnsurePlanet2DLayerBuilt();
+        }
+
         ApplyPresentationVisibility();
         RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedPlanetUnitId);
         RefreshStarSystemDynamicVisuals(starSystemSelectedCoord ?? selectedCoord, selectedSpaceUnitId);

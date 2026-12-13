@@ -142,6 +142,12 @@ public partial class Main : Node3D
             _sceneBuilder.GetParentScaleFocusCenter);
 
         string[] userArgs = OS.GetCmdlineUserArgs();
+        if (Array.Exists(userArgs, static arg => string.Equals(arg, "--profile-transitions", StringComparison.OrdinalIgnoreCase)))
+        {
+            ScaleTransitionProfiler.IsEnabled = true;
+            RunTransitionProfileSequence();
+        }
+
         if (Array.Exists(userArgs, static arg => string.Equals(arg, "--planet=mars", StringComparison.OrdinalIgnoreCase)) &&
             _sceneBuilder.Campaign.HomeStarSystemSession.Map.MarsCoord is { } marsCoord)
         {
@@ -301,7 +307,7 @@ public partial class Main : Node3D
     private void RebuildWorldLayerNodes()
     {
         _cityLayer = _sceneBuilder.BuildCityLayer(_citySelectedCoord);
-        _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
+        _planetLayer = _sceneBuilder.AcquirePlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
         _starSystemLayer = _sceneBuilder.BuildStarSystemLayer(_starSystemSelectedCoord, _selectedSpaceUnitId);
         _galaxyLayer = _sceneBuilder.BuildGalaxyLayer(_galaxySelectedCoord, _selectedSpaceUnitId);
         _sceneBuilder.SetGridVisible(_isGridVisible);
@@ -318,18 +324,32 @@ public partial class Main : Node3D
         _galaxyLayer.Visible = currentScale == MapScale.Galaxy;
 
         AddChild(_cityLayer);
-        AddChild(_planetLayer);
+        if (_planetLayer.GetParent() is null)
+        {
+            AddChild(_planetLayer);
+        }
         AddChild(_starSystemLayer);
         AddChild(_galaxyLayer);
     }
 
     private void RebuildActivePlanetLayer()
     {
-        RemoveChild(_planetLayer);
-        _planetLayer.QueueFree();
-        _planetLayer = _sceneBuilder.BuildPlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
+        Node3D nextLayer = _sceneBuilder.AcquirePlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
+        if (!ReferenceEquals(nextLayer, _planetLayer))
+        {
+            if (GodotObject.IsInstanceValid(_planetLayer))
+            {
+                _planetLayer.Visible = false;
+            }
+
+            _planetLayer = nextLayer;
+            if (_planetLayer.GetParent() is null)
+            {
+                AddChild(_planetLayer);
+            }
+        }
+
         _planetLayer.Visible = _cameraRig.ActiveScale == MapScale.Planet;
-        AddChild(_planetLayer);
         _sceneBuilder.SetGridVisible(_isGridVisible);
     }
 

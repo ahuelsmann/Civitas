@@ -31,11 +31,11 @@ public partial class MultiScaleCameraRig : Node3D
 
     private const float PlanetMinOrthoSize = 3.0f;
     private const float PlanetDefaultOrthoSize = 13.0f;
-    private const float PlanetMaxOrthoSize = 160.0f;
+    private const float PlanetMaxOrthoSize = 192.0f;
     private const float PlanetEnterCityTargetMinOrthoSize = 2.6f;
     private const float PlanetEnterCityThresholdOrthoSize = 2.9f;
     private const float PlanetToCityLandingOrthoSize = 36.5f;
-    private const float PlanetExitToStarSystemTargetMaxOrthoSize = 174.0f;
+    private const float PlanetExitToStarSystemTargetMaxOrthoSize = 208.0f;
     private const float PlanetToStarSystemLandingOrthoSize = 5.75f;
 
     // StarSystem comfortable range: 5.5..114.0; zooming <= 5.2 (target clamp 4.8) transitions to Planet.
@@ -44,7 +44,7 @@ public partial class MultiScaleCameraRig : Node3D
     private const float StarSystemMaxOrthoSize = 114.0f;
     private const float StarSystemEnterPlanetTargetMinOrthoSize = 4.8f;
     private const float StarSystemEnterPlanetThresholdOrthoSize = 5.2f;
-    private const float StarSystemToPlanetLandingOrthoSize = 142.0f;
+    private const float StarSystemToPlanetLandingOrthoSize = 172.0f;
     private const float StarSystemExitToGalaxyTargetMaxOrthoSize = 126.0f;
     private const float StarSystemToGalaxyLandingOrthoSize = 9.95f;
 

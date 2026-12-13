@@ -14,7 +14,7 @@ public sealed class AsyncCampaignGeneratorService : ICampaignGeneratorService
 {
     private static readonly HexMapDimensions LegacyV1DefaultPlanetDimensions = new(40, 28, wrapsEastWest: true);
     private static readonly HexMapDimensions LegacyV2V3DefaultPlanetDimensions = new(96, 48, wrapsEastWest: true);
-    private static readonly HexMapDimensions DefaultPlanetDimensions = new(160, 96, wrapsEastWest: true);
+    private static readonly HexMapDimensions DefaultPlanetDimensions = new(160, 128, wrapsEastWest: true);
     private static readonly HexMapDimensions LegacyDefaultStarSystemDimensions = new(24, 24, wrapsEastWest: false);
     private static readonly HexMapDimensions DefaultStarSystemDimensions = new(28, 28, wrapsEastWest: false);
     private static readonly HexMapDimensions DefaultGalaxyDimensions = new(32, 24, wrapsEastWest: false);

@@ -225,6 +225,7 @@ public static partial class PlanetMapGenerator
 
         var terrain = new TerrainKind[total];
         ClassifyLandTiles(dimensions, kind, bodyKind, profile, elevation, ridge, moisture, warmth, isLand, climateSeed, terrain, generationVersion);
+        AddMountainFoothills(dimensions, kind, terrain, climateSeed, useLargeWorldShaping, generationVersion);
         EnsureAtLeastOneValidSettlerSpot(dimensions, kind, bodyKind, isLand, terrain, placementSeed);
         ClassifyWaterTiles(dimensions, kind, profile, isLand, warmth, climateSeed, terrain);
         EnsureEarthLikeBiomeDiversity(dimensions, kind, bodyKind, isLand, terrain, climateSeed, generationVersion);

@@ -83,8 +83,14 @@ public partial class Main
 
         RemoveChild(_cityLayer);
         _cityLayer.QueueFree();
-        RemoveChild(_planetLayer);
-        _planetLayer.QueueFree();
+        if (GodotObject.IsInstanceValid(_planetLayer))
+        {
+            _planetLayer.GetParent()?.RemoveChild(_planetLayer);
+            if (!_planetLayer.IsQueuedForDeletion())
+            {
+                _planetLayer.QueueFree();
+            }
+        }
         RemoveChild(_starSystemLayer);
         _starSystemLayer.QueueFree();
         RemoveChild(_galaxyLayer);

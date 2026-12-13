@@ -97,11 +97,13 @@ public partial class Main
 
     private bool TryPrepareSwitchToPlanet(HexCoord systemPlanetCoord)
     {
+        var profiler = new ScaleTransitionProfiler("SwitchToPlanet " + systemPlanetCoord.ToString());
         if (!_sceneBuilder.Campaign.TrySelectPlanet(systemPlanetCoord))
         {
             return false;
         }
 
+        profiler.Mark("selectOrGeneratePlanet");
         CancelMovePathDrag();
         _sceneBuilder.ClearActiveCitySelection();
         _citySelectedCoord = null;
@@ -109,7 +111,22 @@ public partial class Main
         _selectedSpaceUnitId = null;
         SyncActivePlanetSelection();
         RebuildActivePlanetLayer();
+        profiler.Mark("planetLayer");
+        profiler.Report();
         return true;
+    }
+
+    private void RunTransitionProfileSequence()
+    {
+        var map = _sceneBuilder.Campaign.HomeStarSystemSession.Map;
+        HexCoord earth = map.EarthCoord;
+        HexCoord[] sequence = map.MarsCoord is { } mars
+            ? [mars, earth, map.MoonCoord, earth, mars, earth]
+            : [map.MoonCoord, earth, map.MoonCoord, earth];
+        foreach (HexCoord coord in sequence)
+        {
+            _ = TryPrepareSwitchToPlanet(coord);
+        }
     }
 
     private void SyncActivePlanetSelection()

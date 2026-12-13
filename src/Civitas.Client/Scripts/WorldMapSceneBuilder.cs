@@ -128,7 +128,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         Regenerate(initialSeed ?? WorldSeed.Default);
     }
 
-    public static HexMapDimensions DefaultPlanetDimensions { get; } = new(160, 96, wrapsEastWest: true);
+    public static HexMapDimensions DefaultPlanetDimensions { get; } = new(160, 128, wrapsEastWest: true);
 
     public static HexMapDimensions DefaultStarSystemDimensions { get; } = new(28, 28, wrapsEastWest: false);
 
@@ -271,6 +271,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     public void ApplyCampaign(WorldSeed seed, MultiScaleCampaignSession campaign)
     {
         ArgumentNullException.ThrowIfNull(campaign);
+        ClearPlanetLayerCache();
         ActiveSeed = seed;
         _activeCityPlanetCoord = null;
         Campaign = campaign;
@@ -472,6 +473,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     public void Dispose()
     {
+        DisposePlanetLayerCache();
         _wildlifeController.Dispose();
         _dayNightWeather.Dispose();
         _cityRenderer.Dispose();
@@ -493,7 +495,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         if (_planetWildlifeRoot is not null) _planetWildlifeRoot.Visible = is3D;
         if (_planetBorder3DMesh is not null) _planetBorder3DMesh.Visible = is3D;
         if (_planetCrossingBeaconsMesh is not null) _planetCrossingBeaconsMesh.Visible = is3D;
-        if (_planetFog3DMistMesh is not null) _planetFog3DMistMesh.Visible = is3D;
+        if (_planetFog3DMistMesh is not null) _planetFog3DMistMesh.Visible = is3D && _isFogEnabled;
         if (_planetEntitiesMesh is not null) _planetEntitiesMesh.Visible = is3D;
         if (_planetResourceEmissiveMesh is not null) _planetResourceEmissiveMesh.Visible = is3D;
         if (_planetDynamicModels is not null) _planetDynamicModels.Visible = is3D;
@@ -504,7 +506,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         if (_planetRiver2DMesh is not null) _planetRiver2DMesh.Visible = is2D;
         if (_planet2DTerrainDecals is not null) _planet2DTerrainDecals.Visible = is2D;
         if (_planetBorder2DMesh is not null) _planetBorder2DMesh.Visible = is2D;
-        if (_planetFog2DMistMesh is not null) _planetFog2DMistMesh.Visible = is2D;
+        if (_planetFog2DMistMesh is not null) _planetFog2DMistMesh.Visible = is2D && _isFogEnabled;
         if (_planet2DDynamicBadges is not null) _planet2DDynamicBadges.Visible = is2D;
         if (_planetGrid2DLines is not null) _planetGrid2DLines.Visible = is2D && _isGridVisible;
 

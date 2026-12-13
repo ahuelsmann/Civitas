@@ -87,7 +87,7 @@ internal sealed class AsyncCampaignGeneratorServiceTests
     }
 
     [Test]
-    public async Task GenerateCampaignAsyncDefaultsToGiant160x96PlanetWithRiversAndPois()
+    public async Task GenerateCampaignAsyncDefaultsToGiant160x128PlanetWithRiversAndPois()
     {
         var service = new AsyncCampaignGeneratorService();
         MultiScaleCampaignSession campaign = await service
@@ -98,7 +98,7 @@ internal sealed class AsyncCampaignGeneratorServiceTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(campaign.PlanetDimensions, Is.EqualTo(new HexMapDimensions(160, 96, wrapsEastWest: true)));
+            Assert.That(campaign.PlanetDimensions, Is.EqualTo(new HexMapDimensions(160, 128, wrapsEastWest: true)));
             Assert.That(campaign.GenerationVersion, Is.EqualTo(WorldGenerationVersion.CurrentV4));
             Assert.That(campaign.HomePlanetMap.RiverPaths.Count, Is.GreaterThanOrEqualTo(8));
             Assert.That(

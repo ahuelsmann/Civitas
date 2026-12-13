@@ -19,7 +19,7 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
 {
     private static readonly HexMapDimensions LegacyDefaultPlanetDimensions = new(40, 28, wrapsEastWest: true);
     private static readonly HexMapDimensions LegacyV2V3DefaultPlanetDimensions = new(96, 48, wrapsEastWest: true);
-    private static readonly HexMapDimensions CurrentDefaultPlanetDimensions = new(160, 96, wrapsEastWest: true);
+    private static readonly HexMapDimensions CurrentDefaultPlanetDimensions = new(160, 128, wrapsEastWest: true);
     private static readonly HexMapDimensions LegacyDefaultStarSystemDimensions = new(24, 24, wrapsEastWest: false);
     private static readonly HexMapDimensions CurrentDefaultStarSystemDimensions = new(28, 28, wrapsEastWest: false);
     private static readonly HexMapDimensions DefaultGalaxyDimensions = new(32, 24, wrapsEastWest: false);
