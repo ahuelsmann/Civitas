@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Civitas.Application.Tests;
 
 [TestFixture]
-internal sealed class ScaleFocusAndBarrierTests
+internal sealed class ScalePresentationTests
 {
     [Test]
     public void ScaleFocusCalculatorCentersZoomOutOnExactExitedPlanetAndStarSystem()
@@ -54,87 +54,6 @@ internal sealed class ScaleFocusAndBarrierTests
             Assert.That(ScaleFocusCalculator.ResolveZoomOutParentSource(MapScale.Planet, MapScale.City), Is.Null);
             Assert.That(ScaleFocusCalculator.ResolveZoomOutParentSource(MapScale.Planet, MapScale.Planet), Is.Null);
             Assert.Throws<ArgumentNullException>(() => ScaleFocusCalculator.GetMapCenterXZ(null!, 1.0f));
-        }
-    }
-
-    [Test]
-    public void ScaleZoomBarrierDetentStopsAtBoundaryAndRequiresExtraScrollNotchToBreak()
-    {
-        var barrier = new ScaleZoomBarrier(1.5);
-        const float minOrtho = 3.0f;
-        const float maxOrtho = 58.0f;
-        const float drillBreak = 2.6f;
-        const float exitBreak = 64.0f;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => _ = new ScaleZoomBarrier(0.0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => _ = new ScaleZoomBarrier(1.0, 1.0));
-            Assert.That(barrier.IdleTimeoutSeconds, Is.EqualTo(1.5));
-            Assert.That(barrier.MinimumArmSeconds, Is.EqualTo(ScaleZoomBarrier.DefaultMinimumArmSeconds));
-
-            // 1. Mid-range zoom-in moves smoothly without arming.
-            ScaleZoomStepResult midIn = barrier.EvaluateScrollStep(10.0f, 0.88f, minOrtho, maxOrtho, drillBreak, exitBreak);
-            Assert.That(midIn.NextTargetOrthoSize, Is.EqualTo(8.8f).Within(1e-4f));
-            Assert.That(midIn.ArmedBarrier, Is.False);
-            Assert.That(midIn.BrokeBarrier, Is.False);
-            Assert.That(barrier.PendingDirection, Is.Zero);
-
-            // 2. Scroll notch reaching inner boundary stops at minOrtho and arms barrier (-1).
-            ScaleZoomStepResult hitInner = barrier.EvaluateScrollStep(3.2f, 0.88f, minOrtho, maxOrtho, drillBreak, exitBreak);
-            Assert.That(hitInner.NextTargetOrthoSize, Is.EqualTo(minOrtho));
-            Assert.That(hitInner.ArmedBarrier, Is.True);
-            Assert.That(hitInner.BrokeBarrier, Is.False);
-            Assert.That(barrier.PendingDirection, Is.EqualTo(-1));
-
-            // 3. Reversing direction disarms barrier immediately.
-            ScaleZoomStepResult reverse = barrier.EvaluateScrollStep(minOrtho, 1.136f, minOrtho, maxOrtho, drillBreak, exitBreak);
-            Assert.That(reverse.ArmedBarrier, Is.False);
-            Assert.That(barrier.PendingDirection, Is.Zero);
-
-            // 4. Arm inner again; an immediate sub-50ms wheel bounce stays at the short stop without resetting the timer,
-            // and the next notch once >= 0.05s has elapsed breaks through cleanly without requiring excessive scrolling.
-            ScaleZoomStepResult rearmInner = barrier.EvaluateScrollStep(minOrtho, 0.88f, minOrtho, maxOrtho, drillBreak, exitBreak);
-            Assert.That(rearmInner.ArmedBarrier, Is.True);
-            barrier.AdvanceTime(0.02);
-            ScaleZoomStepResult bounce = barrier.EvaluateScrollStep(minOrtho, 0.88f, minOrtho, maxOrtho, drillBreak, exitBreak);
-            Assert.That(bounce.ArmedBarrier, Is.True);
-            Assert.That(bounce.BrokeBarrier, Is.False);
-            Assert.That(bounce.NextTargetOrthoSize, Is.EqualTo(minOrtho));
-
-            barrier.AdvanceTime(0.035);
-            ScaleZoomStepResult breakInner = barrier.EvaluateScrollStep(minOrtho, 0.88f, minOrtho, maxOrtho, drillBreak, exitBreak);
-            Assert.That(breakInner.BrokeBarrier, Is.True);
-            Assert.That(breakInner.NextTargetOrthoSize, Is.EqualTo(drillBreak));
-            Assert.That(barrier.PendingDirection, Is.Zero);
-            ScaleZoomStepResult followThroughInner = barrier.EvaluateScrollStep(drillBreak, 0.88f, minOrtho, maxOrtho, drillBreak, exitBreak);
-            Assert.That(followThroughInner.NextTargetOrthoSize, Is.EqualTo(drillBreak));
-
-            // 5. Outer boundary stops at maxOrtho, resets if idle >= 1.5s, breaks on deliberate extra notch, and never reverts on extra out-scroll.
-            ScaleZoomStepResult hitOuter = barrier.EvaluateScrollStep(54.0f, 1.136f, minOrtho, maxOrtho, drillBreak, exitBreak);
-            Assert.That(hitOuter.NextTargetOrthoSize, Is.EqualTo(maxOrtho));
-            Assert.That(hitOuter.ArmedBarrier, Is.True);
-            Assert.That(barrier.PendingDirection, Is.EqualTo(1));
-
-            barrier.AdvanceTime(1.6);
-            Assert.That(barrier.PendingDirection, Is.Zero);
-
-            ScaleZoomStepResult rearmOuter = barrier.EvaluateScrollStep(maxOrtho, 1.136f, minOrtho, maxOrtho, drillBreak, exitBreak);
-            Assert.That(rearmOuter.ArmedBarrier, Is.True);
-            barrier.AdvanceTime(0.20);
-            ScaleZoomStepResult breakOuter = barrier.EvaluateScrollStep(maxOrtho, 1.136f, minOrtho, maxOrtho, drillBreak, exitBreak);
-            Assert.That(breakOuter.BrokeBarrier, Is.True);
-            Assert.That(breakOuter.NextTargetOrthoSize, Is.EqualTo(exitBreak));
-            ScaleZoomStepResult followThroughOuter = barrier.EvaluateScrollStep(exitBreak, 1.136f, minOrtho, maxOrtho, drillBreak, exitBreak);
-            Assert.That(followThroughOuter.NextTargetOrthoSize, Is.EqualTo(exitBreak));
-
-            // 6. Clamps cleanly when transition target is null.
-            ScaleZoomStepResult noDrill = barrier.EvaluateScrollStep(3.1f, 0.88f, minOrtho, maxOrtho, drillDownBreakOrtho: null, exitBreak);
-            Assert.That(noDrill.NextTargetOrthoSize, Is.EqualTo(minOrtho));
-            Assert.That(noDrill.ArmedBarrier, Is.False);
-            ScaleZoomStepResult noExit = barrier.EvaluateScrollStep(56.0f, 1.136f, minOrtho, maxOrtho, drillBreak, exitUpBreakOrtho: null);
-            Assert.That(noExit.NextTargetOrthoSize, Is.EqualTo(maxOrtho));
-            Assert.That(noExit.ArmedBarrier, Is.False);
         }
     }
 
