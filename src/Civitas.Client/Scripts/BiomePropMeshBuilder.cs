@@ -22,7 +22,8 @@ internal static partial class BiomePropMeshBuilder
         bool leaveCenterClear,
         TerrainVariant variant = default,
         PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial,
-        bool isOrganicContinuous = false)
+        bool isOrganicContinuous = false,
+        bool omitOasisPalms = false)
     {
         ArgumentNullException.ThrowIfNull(shadedSurface);
         ArgumentNullException.ThrowIfNull(emissiveSurface);
@@ -42,7 +43,7 @@ internal static partial class BiomePropMeshBuilder
                 AddDesertDunesVariant(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
                 break;
             case TerrainKind.Oasis:
-                AddOasisVariantPalms(shadedSurface, emissiveSurface, tileTop, seed, leaveCenterClear, variant);
+                AddOasisVariantPalms(shadedSurface, emissiveSurface, tileTop, seed, leaveCenterClear, variant, omitOasisPalms);
                 break;
             case TerrainKind.Jungle:
                 if (!isOrganicContinuous)

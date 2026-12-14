@@ -182,7 +182,8 @@ internal sealed partial class WorldMapSceneBuilder
                             leaveCenterClear: borderState.IsBorderTile,
                             variant: variant,
                             bodyKind: activeBodyKind,
-                            isOrganicContinuous: true);
+                            isOrganicContinuous: true,
+                            omitOasisPalms: activeBodyKind == PlanetBodyKind.Terrestrial);
                     }
                 }
                 else if (terrain == TerrainKind.Forest)
@@ -210,7 +211,8 @@ internal sealed partial class WorldMapSceneBuilder
                         seed,
                         leaveCenterClear: borderState.IsBorderTile,
                         variant: variant,
-                        bodyKind: activeBodyKind);
+                        bodyKind: activeBodyKind,
+                        omitOasisPalms: activeBodyKind == PlanetBodyKind.Terrestrial);
                 }
 
                 if (borderState.IsBorderTile)
@@ -395,7 +397,7 @@ internal sealed partial class WorldMapSceneBuilder
         _planetResourceEmissiveMesh = CreateMeshNode(
             "PlanetResourceEmissives",
             new ArrayMesh(),
-            WaterShaderFactory.CreateVertexEmissiveMaterial(1.26f));
+            ResourceLandmarkShaderFactory.CreateResourceEmissivePulseMaterial(1.12f));
         layer.AddChild(_planetResourceEmissiveMesh);
 
         _planetDynamicModels = new Node3D { Name = "PlanetDynamicModels" };
@@ -403,6 +405,9 @@ internal sealed partial class WorldMapSceneBuilder
 
         _planetWildlifeRoot = new Node3D { Name = "PlanetWildlife3D" };
         layer.AddChild(_planetWildlifeRoot);
+
+        _planetLivingResourcesRoot = new Node3D { Name = "PlanetLivingResources3D" };
+        layer.AddChild(_planetLivingResourcesRoot);
 
         _planet2DDynamicBadges = new Node3D { Name = "Planet2DDynamicBadges" };
         layer.AddChild(_planet2DDynamicBadges);

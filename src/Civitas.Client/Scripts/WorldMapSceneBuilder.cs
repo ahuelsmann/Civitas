@@ -48,6 +48,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private readonly DayNightWeatherController _dayNightWeather = new();
     private readonly SpaceVisualsAnimator _spaceAnimator = new();
     private readonly WildlifeController _wildlifeController = new();
+    private readonly ResourceLandmarkController _resourceLandmarkController = new();
     private HexCoord? _activeCityPlanetCoord;
 
     private bool _isGridVisible;
@@ -65,6 +66,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private MeshInstance3D? _planetBiomeEmissiveMesh;
     private Node3D? _planetPropModels;
     private Node3D? _planetWildlifeRoot;
+    private Node3D? _planetLivingResourcesRoot;
     private MeshInstance3D? _planetBorder3DMesh;
     private MeshInstance3D? _planetCrossingBeaconsMesh;
     private MeshInstance3D? _planetGrid3DLines;
@@ -346,6 +348,14 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     public Vector3 GetWorldCenter() =>
         HexGridLayout.GetMapCenter(PlanetDimensions, PlanetHexRadius);
 
+    internal int PlanetWrapMarginColumns => GetEffectiveWrapMarginCols();
+
+    internal Vector3 GetPlanetTileSurfacePosition(HexCoord visualCoord) =>
+        GetActiveTileTopPosition(visualCoord);
+
+    internal VisibilityState GetPlanetTileVisualVisibility(int col, int row) =>
+        GetVisualVisibility(Session.Fog, col, row);
+
     public Vector3 GetPlanetFocusCenter()
     {
         if (Session.Settler.IsAlive)
@@ -496,6 +506,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         DisposePlanetLayerCache();
         DisposeShowcaseRenderResources();
         _wildlifeController.Dispose();
+        _resourceLandmarkController.Dispose();
         _dayNightWeather.Dispose();
         _cityRenderer.Dispose();
         _models.Dispose();
@@ -514,6 +525,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         if (_planetBiomeEmissiveMesh is not null) _planetBiomeEmissiveMesh.Visible = is3D;
         if (_planetPropModels is not null) _planetPropModels.Visible = is3D;
         if (_planetWildlifeRoot is not null) _planetWildlifeRoot.Visible = is3D;
+        if (_planetLivingResourcesRoot is not null) _planetLivingResourcesRoot.Visible = is3D;
         if (_planetBorder3DMesh is not null) _planetBorder3DMesh.Visible = is3D;
         if (_planetCrossingBeaconsMesh is not null) _planetCrossingBeaconsMesh.Visible = is3D;
         if (_planetFog3DMistMesh is not null) _planetFog3DMistMesh.Visible = is3D && _isFogEnabled;

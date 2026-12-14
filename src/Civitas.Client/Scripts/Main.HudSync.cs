@@ -20,6 +20,7 @@ public partial class Main
         _sceneBuilder.RefreshGalaxyDynamicVisuals(_galaxySelectedCoord, _cameraRig.ActiveScale == MapScale.Galaxy ? _selectedSpaceUnitId : null);
         _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
         RefreshOpenLedger(_cameraRig.ActiveScale);
+        MarkYieldOverlayDirty();
     }
 
     private HexCoord? ResolveSelectedCoordForScale(MapScale scale) => scale switch
@@ -107,6 +108,7 @@ public partial class Main
                     _starSystemSelectedCoord,
                     _galaxySelectedCoord);
                 _compositionRoot.UndoRedoService.ClearOnFogReveal = _sceneBuilder.IsFogEnabled;
+                MarkYieldOverlayDirty();
                 RefreshOpenLedger(_cameraRig.ActiveScale);
             });
     }

@@ -187,6 +187,7 @@ public partial class Main : Node3D
 #endif
 
         ApplyStartupSceneAndCameraSettings(startupSettings);
+        InitializeYieldOverlay();
 
         string[] userArgs = OS.GetCmdlineUserArgs();
 #if DEBUG
@@ -404,6 +405,7 @@ public partial class Main : Node3D
             _hud.IsLedgerOpen || _pauseMenu.IsOpen);
 
         SyncOverlayDockLayouts();
+        UpdateYieldOverlayState(activeScale, settlerSelectedAlive);
 
         _hud.UpdateZoomProgress(_cameraRig.GlobalZoomProgress, activeScale);
 
@@ -452,6 +454,7 @@ public partial class Main : Node3D
         }
         AddChild(_starSystemLayer);
         AddChild(_galaxyLayer);
+        MarkYieldOverlayDirty();
     }
 
     private void RebuildActivePlanetLayer()
@@ -473,6 +476,7 @@ public partial class Main : Node3D
 
         _planetLayer.Visible = _cameraRig.ActiveScale == MapScale.Planet;
         _sceneBuilder.SetGridVisible(_isGridVisible);
+        MarkYieldOverlayDirty();
     }
 
     private static bool TryResolveCliScale(string[] userArgs, out MapScale scale)

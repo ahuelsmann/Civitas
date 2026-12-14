@@ -992,5 +992,13 @@
   "tech.automated_surveillance_grid": "Automated Surveillance Grid",
   "tech.orbital_trade_network": "Orbital Trade Network",
   "tech.colony_ships": "Colony Ships",
-  "tech.jump_gate_physics": "Jump Gate Physics"
+  "tech.jump_gate_physics": "Jump Gate Physics",
+
+  "hud.toolbar.yields_on": "Yields: ON",
+  "hud.toolbar.yields_off": "Yields: OFF",
+  "hud.toolbar.yields_tooltip": "Toggle tile yields, resources & Settler site highlights [Y]",
+  "hud.yield_overlay.enabled": "Tile Yields & Settler Sites: ON [Y]",
+  "hud.yield_overlay.disabled": "Tile Yields & Settler Sites: OFF [Y]",
+  "hud.yield_overlay.settler_spot": "Prime City Site",
+  "hud.yield_overlay.fresh_water": "River City Site"
 }

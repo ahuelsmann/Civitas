@@ -64,6 +64,7 @@ internal sealed partial class WorldMapSceneBuilder
 
             _planetLayerCache.Remove(session);
             _wildlifeController.InvalidateRoot(cached.State.WildlifeRoot);
+            _resourceLandmarkController.InvalidateRoot(cached.State.LivingResourcesRoot);
             FreePlanetLayer(cached.Layer);
         }
 
@@ -92,6 +93,7 @@ internal sealed partial class WorldMapSceneBuilder
         foreach (PlanetLayerCacheEntry entry in _planetLayerCache.Values)
         {
             _wildlifeController.InvalidateRoot(entry.State.WildlifeRoot);
+            _resourceLandmarkController.InvalidateRoot(entry.State.LivingResourcesRoot);
             FreePlanetLayer(entry.Layer);
         }
 
@@ -104,6 +106,7 @@ internal sealed partial class WorldMapSceneBuilder
         foreach (PlanetLayerCacheEntry entry in _planetLayerCache.Values)
         {
             _wildlifeController.InvalidateRoot(entry.State.WildlifeRoot);
+            _resourceLandmarkController.InvalidateRoot(entry.State.LivingResourcesRoot);
             if (GodotObject.IsInstanceValid(entry.Layer) && !entry.Layer.IsInsideTree())
             {
                 entry.Layer.Free();
@@ -148,6 +151,7 @@ internal sealed partial class WorldMapSceneBuilder
 
             PlanetLayerCacheEntry evicted = _planetLayerCache[oldestKey];
             _wildlifeController.InvalidateRoot(evicted.State.WildlifeRoot);
+            _resourceLandmarkController.InvalidateRoot(evicted.State.LivingResourcesRoot);
             FreePlanetLayer(evicted.Layer);
             _planetLayerCache.Remove(oldestKey);
         }
@@ -373,6 +377,7 @@ internal sealed partial class WorldMapSceneBuilder
         BiomeEmissiveMesh = _planetBiomeEmissiveMesh,
         PropModels = _planetPropModels,
         WildlifeRoot = _planetWildlifeRoot,
+        LivingResourcesRoot = _planetLivingResourcesRoot,
         Border3DMesh = _planetBorder3DMesh,
         CrossingBeaconsMesh = _planetCrossingBeaconsMesh,
         Grid3DLines = _planetGrid3DLines,
@@ -417,6 +422,7 @@ internal sealed partial class WorldMapSceneBuilder
         _planetBiomeEmissiveMesh = state.BiomeEmissiveMesh;
         _planetPropModels = state.PropModels;
         _planetWildlifeRoot = state.WildlifeRoot;
+        _planetLivingResourcesRoot = state.LivingResourcesRoot;
         _planetBorder3DMesh = state.Border3DMesh;
         _planetCrossingBeaconsMesh = state.CrossingBeaconsMesh;
         _planetGrid3DLines = state.Grid3DLines;
@@ -471,6 +477,7 @@ internal sealed partial class WorldMapSceneBuilder
         public MeshInstance3D? BiomeEmissiveMesh { get; init; }
         public Node3D? PropModels { get; init; }
         public Node3D? WildlifeRoot { get; init; }
+        public Node3D? LivingResourcesRoot { get; init; }
         public MeshInstance3D? Border3DMesh { get; init; }
         public MeshInstance3D? CrossingBeaconsMesh { get; init; }
         public MeshInstance3D? Grid3DLines { get; init; }

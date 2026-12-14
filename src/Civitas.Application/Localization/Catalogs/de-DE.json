@@ -992,5 +992,13 @@
   "tech.automated_surveillance_grid": "Automatisiertes Überwachungsnetz",
   "tech.orbital_trade_network": "Orbitales Handelsnetzwerk",
   "tech.colony_ships": "Kolonieschiffe",
-  "tech.jump_gate_physics": "Sprungtor-Physik"
+  "tech.jump_gate_physics": "Sprungtor-Physik",
+
+  "hud.toolbar.yields_on": "Erträge: AN",
+  "hud.toolbar.yields_off": "Erträge: AUS",
+  "hud.toolbar.yields_tooltip": "Feld-Erträge, Ressourcen & Siedlungsplätze umschalten [Y]",
+  "hud.yield_overlay.enabled": "Feld-Erträge & Siedlungsplätze: AN [Y]",
+  "hud.yield_overlay.disabled": "Feld-Erträge & Siedlungsplätze: AUS [Y]",
+  "hud.yield_overlay.settler_spot": "Top-Siedlungsplatz",
+  "hud.yield_overlay.fresh_water": "Fluss-Siedlungsplatz"
 }

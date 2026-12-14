@@ -577,6 +577,7 @@ public partial class CommandLedgerHud
         _timeCycleToggleButton.Pressed += () => _callbacks?.CycleTimeOfDay();
 
         cameraControls.AddChild(_gridToggleButton);
+        AttachYieldToggleButton(cameraControls);
         cameraControls.AddChild(_orbitToggleDivider);
         cameraControls.AddChild(_orbitToggleButton);
         cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
@@ -585,7 +586,6 @@ public partial class CommandLedgerHud
         cameraControls.AddChild(_timeCycleToggleButton);
         cameraPanel.AddChild(cameraControls);
         cameraRow.AddChild(cameraPanel);
-
         var bottomRow = new HBoxContainer
         {
             Alignment = BoxContainer.AlignmentMode.End,

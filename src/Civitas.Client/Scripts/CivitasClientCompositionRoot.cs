@@ -114,6 +114,13 @@ internal sealed class CivitasClientCompositionRoot
         return hud;
     }
 
+    public TileYieldResourceOverlay CreateTileYieldResourceOverlay()
+    {
+        var overlay = new TileYieldResourceOverlay { Name = "TileYieldResourceOverlay" };
+        overlay.SetLocalizationService(LocalizationService);
+        return overlay;
+    }
+
     public PauseGameMenuOverlay CreatePauseGameMenuOverlay()
     {
         var overlay = new PauseGameMenuOverlay { Name = "PauseGameMenuOverlay" };

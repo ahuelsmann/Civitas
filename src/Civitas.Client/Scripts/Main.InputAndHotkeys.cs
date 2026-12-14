@@ -324,6 +324,18 @@ public partial class Main
 
                 break;
 
+            case Key.Y:
+                if (_cameraRig.ActiveScale == MapScale.Planet &&
+                    !keyEvent.CtrlPressed &&
+                    !keyEvent.AltPressed &&
+                    !keyEvent.MetaPressed)
+                {
+                    ToggleYieldOverlayFromAction();
+                    GetViewport().SetInputAsHandled();
+                }
+
+                break;
+
 #if DEBUG
             case Key.T:
                 if (!keyEvent.CtrlPressed && !keyEvent.AltPressed && !keyEvent.MetaPressed)

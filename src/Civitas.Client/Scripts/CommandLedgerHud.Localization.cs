@@ -115,6 +115,8 @@ public partial class CommandLedgerHud
             _timeCycleToggleButton.TooltipText = Loc.Get("hud.toolbar.cycle_tooltip");
         }
 
+        ApplyYieldToggleLocalization();
+
         _undoRedoDirty = true;
         SyncUndoRedoButtons();
 

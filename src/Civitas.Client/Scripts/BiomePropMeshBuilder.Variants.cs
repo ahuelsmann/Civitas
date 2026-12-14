@@ -236,21 +236,39 @@ internal static partial class BiomePropMeshBuilder
         }
     }
 
-    private static void AddOasisVariantPalms(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, int seed, bool leaveCenterClear, TerrainVariant variant)
+    private static void AddOasisVariantPalms(
+        SurfaceTool shaded,
+        SurfaceTool emissive,
+        Vector3 tileTop,
+        int seed,
+        bool leaveCenterClear,
+        TerrainVariant variant,
+        bool omitPalms = false)
     {
         uint h = unchecked((uint)(seed ^ (variant.Index * 7919)));
         int variantSlot = variant.Index & 3;
-        Color poolDeep = Color.FromHtml("#2A6D75");
-        Color poolGlow = Color.FromHtml("#4D9BA2");
-        Color rimGrass = Color.FromHtml("#647E49");
+        Color poolDeep = Color.FromHtml("#257A85");
+        Color poolGlow = Color.FromHtml("#5ED2DE");
+        Color rimGrass = Color.FromHtml("#5E8C44");
         Color stoneRim = Color.FromHtml("#9D8E70");
 
         Vector3 poolCenter = leaveCenterClear ? tileTop + new Vector3(-0.32f, 0.0f, 0.24f) : tileTop + new Vector3(-0.04f, 0.0f, 0.04f);
-        float poolRadius = leaveCenterClear ? 0.22f : (variantSlot == 2 ? 0.38f : 0.30f);
-        HexMeshBuilder.AddFlatDisc(shaded, poolCenter, poolRadius * 1.24f, tileTop.Y + 0.010f, 10, rimGrass);
-        HexMeshBuilder.AddFlatDisc(shaded, poolCenter, poolRadius, tileTop.Y + 0.016f, 10, poolDeep);
-        HexMeshBuilder.AddFlatRing(emissive, poolCenter, poolRadius * 0.72f, poolRadius * 0.94f, tileTop.Y + 0.018f, 10, poolGlow with { A = 0.28f });
-        HexMeshBuilder.AddBox(shaded, poolCenter + new Vector3(poolRadius * 0.95f, 0.03f, -poolRadius * 0.35f), new Vector3(0.10f, 0.06f, 0.09f), stoneRim, stoneRim);
+        float poolRadius = leaveCenterClear ? 0.24f : (variantSlot == 2 ? 0.42f : 0.34f);
+        HexMeshBuilder.AddFlatDisc(shaded, poolCenter, poolRadius * 1.28f, tileTop.Y + 0.012f, 10, rimGrass);
+        HexMeshBuilder.AddFlatDisc(shaded, poolCenter, poolRadius, tileTop.Y + 0.018f, 10, poolDeep);
+        HexMeshBuilder.AddFlatRing(emissive, poolCenter, poolRadius * 0.66f, poolRadius * 0.94f, tileTop.Y + 0.021f, 12, poolGlow with { A = 0.48f });
+        HexMeshBuilder.AddBox(shaded, poolCenter + new Vector3(poolRadius * 0.95f, 0.03f, -poolRadius * 0.35f), new Vector3(0.11f, 0.07f, 0.10f), stoneRim, stoneRim);
+
+        if (omitPalms)
+        {
+            if (variantSlot == 3)
+            {
+                float cFlip = (h & 1) == 0 ? 1.0f : -1.0f;
+                HexMeshBuilder.AddPrism(shaded, poolCenter + new Vector3(-poolRadius * 0.90f * cFlip, 0.0f, -poolRadius * 0.40f), 0.12f, 0.14f, 5, Color.FromHtml("#C48F45"), stoneRim);
+            }
+
+            return;
+        }
 
         float flip = (h & 1) == 0 ? 1.0f : -1.0f;
         switch (variantSlot)
