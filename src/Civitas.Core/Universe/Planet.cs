@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Generation;
 using Civitas.Core.World;
 
@@ -88,6 +89,9 @@ public static class PlanetBodyKindExtensions
 public sealed class Planet
 {
     private PlanetWorldMap? _map;
+    private readonly IGameContentCatalog? _contentCatalog;
+    private readonly string? _planetArchetypeId;
+    private readonly bool _preserveLegacyKindWhenImplicit;
 
     /// <summary>
     /// Initializes a <see cref="Planet"/> with lazy deterministic map generation from <paramref name="planetSeed"/>
@@ -102,7 +106,10 @@ public sealed class Planet
         PlanetKind generationKind,
         HexMapDimensions mapDimensions,
         bool isHomeworld = false,
-        PlanetMap? existingMap = null)
+        PlanetMap? existingMap = null,
+        IGameContentCatalog? contentCatalog = null,
+        string? planetArchetypeId = null,
+        bool preserveLegacyKindWhenImplicit = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -138,6 +145,9 @@ public sealed class Planet
         GenerationKind = generationKind;
         MapDimensions = mapDimensions;
         IsHomeworld = isHomeworld;
+        _contentCatalog = contentCatalog;
+        _planetArchetypeId = planetArchetypeId;
+        _preserveLegacyKindWhenImplicit = preserveLegacyKindWhenImplicit;
     }
 
     /// <summary>Gets the planet identifier within its <see cref="StarSystem"/>.</summary>
@@ -181,13 +191,16 @@ public sealed class Planet
                 return existing;
             }
 
-            PlanetMap generated = PlanetMapGenerator.Generate(
+            PlanetMap generated = PlanetMapGenerator.GenerateForDescriptor(
                 MapDimensions,
                 GenerationKind,
                 PlanetSeed,
                 includeSampleBorder: IsHomeworld,
                 bodyKind: BodyKind,
-                useEarthTemplate: IsHomeworld);
+                useEarthTemplate: IsHomeworld,
+                contentCatalog: _contentCatalog,
+                planetArchetypeId: _planetArchetypeId,
+                preserveLegacyKindWhenImplicit: _preserveLegacyKindWhenImplicit);
             var wrapped = new PlanetWorldMap(generated);
             PlanetWorldMap? prior = Interlocked.CompareExchange(ref _map, wrapped, null);
             return prior ?? wrapped;

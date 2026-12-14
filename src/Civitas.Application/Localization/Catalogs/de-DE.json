@@ -160,6 +160,7 @@
   "hud.sites.cost_mat": "{0} Mat",
   "hud.sites.cost_eng": "{0} Eng",
   "hud.sites.cost_cr": "{0} Cr",
+  "hud.sites.status_tech_locked": "Gesperrt — erfordert Technologieforschung.",
   "hud.sites.status_unoccupied": "Wähle ein freies, passierbares Landfeld zum Bauen.",
   "hud.sites.status_insufficient": "Nicht genügend Ressourcen im Lager.",
   "hud.sites.status_ready": "Klicken, um auf dem gewählten Feld zu errichten.",
@@ -220,6 +221,7 @@
   "space.btn_probe_tooltip": "Raumsonde in den Erdorbit starten (Kosten: 6 Mat, 3 Eng, 8 Cr) [P]",
   "space.btn_colony": "Kolonieschiff",
   "space.btn_colony_tooltip": "Kolonieschiff in den Erdorbit starten (Kosten: 10 Mat, 4 Eng, 2 Treibstoff, 15 Cr) [C]",
+  "space.btn_launch_tooltip_format": "{0} in den Erdorbit starten (Kosten: {1}) [{2}]",
   "space.btn_auto": "Auto",
   "space.btn_auto_on": "Auto: AN",
   "space.btn_auto_tooltip": "Automatische Nebel-Erkundung am Zugende umschalten [X]",
@@ -970,5 +972,19 @@
   "pause.settings.status_reset": "Einstellungen auf Standardwerte zurückgesetzt.",
   "pause.settings.status_error": "Einstellungen konnten nicht gespeichert werden: {0}",
   "pause.settings.speed_format": "{0:0.00}×",
-  "pause.settings.percent_format": "{0}%"
+  "pause.settings.percent_format": "{0}%",
+
+  "tech.agriculture": "Landwirtschaft",
+  "tech.cartography": "Kartografie & Aufklärung",
+  "tech.writing": "Schrift & Archive",
+  "tech.bronze_working": "Bronzeverarbeitung",
+  "tech.astronomy": "Himmelsastronomie",
+  "tech.orbital_mechanics": "Orbitalmechanik",
+  "tech.spaceport_engineering": "Raumhafenbau",
+  "tech.fusion_propulsion": "Fusionsantrieb",
+  "tech.decentralized_mesh_networks": "Dezentrale Mesh-Netzwerke",
+  "tech.automated_surveillance_grid": "Automatisiertes Überwachungsnetz",
+  "tech.orbital_trade_network": "Orbitales Handelsnetzwerk",
+  "tech.colony_ships": "Kolonieschiffe",
+  "tech.jump_gate_physics": "Sprungtor-Physik"
 }

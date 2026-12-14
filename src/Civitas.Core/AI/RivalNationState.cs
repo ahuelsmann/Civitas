@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
@@ -18,6 +19,7 @@ public sealed class RivalNationState
     private readonly List<HexCoord> _spaceOutpostPositions = [];
     private readonly Dictionary<string, DiplomaticRelation> _diplomacy = new(StringComparer.Ordinal);
     private readonly ReadOnlyDictionary<string, DiplomaticRelation> _readOnlyDiplomacy;
+    private int _settlerVisionRadius;
 
     /// <summary>
     /// Initializes a new simulated rival nation with its own <see cref="Simulation.FogGrid"/>
@@ -33,7 +35,9 @@ public sealed class RivalNationState
         ResourceStockpile? initialStockpile = null,
         HexMapDimensions? spaceDimensions = null,
         HexCoord? spaceProbeStart = null,
-        bool hasSpaceport = false)
+        bool hasSpaceport = false,
+        int? settlerMaxMovementPoints = null,
+        int? settlerSightRange = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(civilizationId);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -58,10 +62,16 @@ public sealed class RivalNationState
         Strategy = strategy;
         FogGrid = new FogGrid(planetDimensions);
         ResourceStockpile = initialStockpile is null ? new ResourceStockpile() : initialStockpile.Clone();
+        int resolvedMovementPoints = settlerMaxMovementPoints ?? SettlerUnit.DefaultMaxMovementPoints;
+        ArgumentOutOfRangeException.ThrowIfLessThan(resolvedMovementPoints, 1, nameof(settlerMaxMovementPoints));
+        int resolvedSightRange = settlerSightRange ?? PlanetTurnSession.SettlerVisionRadius;
+        ArgumentOutOfRangeException.ThrowIfNegative(resolvedSightRange, nameof(settlerSightRange));
+        _settlerVisionRadius = resolvedSightRange;
+
         Settler = new SettlerUnit(
             canonicalSettlerStart,
-            SettlerUnit.DefaultMaxMovementPoints,
-            SettlerUnit.DefaultMaxMovementPoints,
+            resolvedMovementPoints,
+            resolvedMovementPoints,
             IsAlive: true);
         HasSpaceport = hasSpaceport;
         ActiveCrossingRegime = strategy.GetPreferredCrossingRegime(DiplomaticStance.Neutral);
@@ -181,14 +191,25 @@ public sealed class RivalNationState
         }
     }
 
+    /// <summary>Gets the active planetary vision radius used for this rival's Settler.</summary>
+    public int SettlerVisionRadius => _settlerVisionRadius;
+
     /// <summary>
     /// Spawns or relocates a living Settler unit at <paramref name="coord"/> and refreshes vision.
     /// </summary>
-    public void SpawnSettler(HexMapDimensions dimensions, HexCoord coord)
+    public void SpawnSettler(HexMapDimensions dimensions, HexCoord coord, int? maxMovementPoints = null, int? sightRange = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
+        int resolvedMovement = maxMovementPoints ?? Math.Max(1, Settler.MaxMovementPoints);
+        ArgumentOutOfRangeException.ThrowIfLessThan(resolvedMovement, 1, nameof(maxMovementPoints));
+        if (sightRange.HasValue)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(sightRange.Value, nameof(sightRange));
+            _settlerVisionRadius = sightRange.Value;
+        }
+
         _ = dimensions.ResolveAxialIndex(coord, out HexCoord canonical);
-        Settler = new SettlerUnit(canonical, SettlerUnit.DefaultMaxMovementPoints, SettlerUnit.DefaultMaxMovementPoints, IsAlive: true);
+        Settler = new SettlerUnit(canonical, resolvedMovement, resolvedMovement, IsAlive: true);
         RefreshVision(dimensions);
     }
 
@@ -218,7 +239,8 @@ public sealed class RivalNationState
     public bool TryMoveSettlerAlongPath(
         HexMapDimensions dimensions,
         ReadOnlySpan<TerrainKind> terrain,
-        IReadOnlyList<HexCoord> steps)
+        IReadOnlyList<HexCoord> steps,
+        Catalogs.IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(steps);
@@ -245,17 +267,18 @@ public sealed class RivalNationState
             }
 
             TerrainKind stepTerrain = terrain[stepIndex];
-            if (!stepTerrain.IsPassableByLandUnit())
+            if (!Catalogs.GameContentCatalog.IsTerrainPassable(contentCatalog, stepTerrain))
             {
                 return false;
             }
 
-            int stepCost = stepTerrain.GetMovementCost();
-            totalCost = checked(totalCost + stepCost);
-            if (totalCost > Settler.MovementPoints)
+            int stepCost = Catalogs.GameContentCatalog.GetTerrainMovementCost(contentCatalog, stepTerrain);
+            if (stepCost > Settler.MovementPoints - totalCost)
             {
                 return false;
             }
+
+            totalCost += stepCost;
 
             resolvedSteps[i] = (canonicalStep, stepCost);
             previous = canonicalStep;
@@ -265,7 +288,7 @@ public sealed class RivalNationState
         {
             (HexCoord stepCoord, int stepCost) = resolvedSteps[i];
             Settler = Settler with { Position = stepCoord, MovementPoints = Settler.MovementPoints - stepCost };
-            FogGrid.RevealRadius(stepCoord, PlanetTurnSession.SettlerVisionRadius);
+            FogGrid.RevealRadius(stepCoord, _settlerVisionRadius);
         }
 
         RefreshVision(dimensions);
@@ -426,7 +449,7 @@ public sealed class RivalNationState
 
         if (Settler.IsAlive)
         {
-            FogGrid.RevealRadius(Settler.Position, PlanetTurnSession.SettlerVisionRadius);
+            FogGrid.RevealRadius(Settler.Position, _settlerVisionRadius);
         }
     }
 
@@ -462,7 +485,8 @@ public sealed class RivalNationState
         ReadOnlySpan<TerrainKind> terrain,
         TileResourceDeposit?[]? deposits = null,
         BorderGrid? borderGrid = null,
-        ReadOnlySpan<bool> riverTiles = default)
+        ReadOnlySpan<bool> riverTiles = default,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         if (terrain.Length != dimensions.TotalTiles)
@@ -511,21 +535,21 @@ public sealed class RivalNationState
 
             if (tariffCredits > 0)
             {
-                total = total.Add(new ResourceYield(credits: tariffCredits));
+                total = total.AddSaturating(new ResourceYield(credits: tariffCredits));
             }
         }
 
         var workedIndices = new HashSet<int>();
         foreach (HexCoord camp in _campPositions)
         {
-            total = total.Add(PlanetTurnSession.CalculateSettlementBaseYield(SettlementStage.PioneerCamp));
-            total = AddWorkedTiles(dimensions, terrain, deposits, riverTiles, camp, workedIndices, total);
+            total = total.AddSaturating(PlanetTurnSession.CalculateSettlementBaseYield(SettlementStage.PioneerCamp));
+            total = AddWorkedTiles(dimensions, terrain, deposits, riverTiles, camp, workedIndices, total, contentCatalog);
         }
 
         foreach (HexCoord city in _cityPositions)
         {
-            total = total.Add(PlanetTurnSession.CalculateSettlementBaseYield(SettlementStage.City));
-            total = AddWorkedTiles(dimensions, terrain, deposits, riverTiles, city, workedIndices, total);
+            total = total.AddSaturating(PlanetTurnSession.CalculateSettlementBaseYield(SettlementStage.City));
+            total = AddWorkedTiles(dimensions, terrain, deposits, riverTiles, city, workedIndices, total, contentCatalog);
         }
 
         return total;
@@ -538,25 +562,27 @@ public sealed class RivalNationState
         ReadOnlySpan<bool> riverTiles,
         HexCoord center,
         HashSet<int> workedIndices,
-        ResourceYield total)
+        ResourceYield total,
+        IGameContentCatalog? contentCatalog)
     {
         if (dimensions.TryResolveAxialIndex(center, out int centerIndex, out _))
         {
             bool hasCenterRiver = !riverTiles.IsEmpty && riverTiles[centerIndex];
             if (workedIndices.Add(centerIndex))
             {
-                total = total.Add(PlanetTurnSession.CalculateTileYield(
+                total = total.AddSaturating(PlanetTurnSession.CalculateTileYield(
                     terrain[centerIndex],
                     deposits?[centerIndex],
                     HasSpaceport,
-                    hasRiver: hasCenterRiver));
+                    hasRiver: hasCenterRiver,
+                    contentCatalog: contentCatalog));
             }
 
             if (!terrain[centerIndex].IsWaterTerrain() &&
                 !hasCenterRiver &&
                 HasAdjacentRiverTile(dimensions, riverTiles, center))
             {
-                total = total.Add(new ResourceYield(food: 1));
+                total = total.AddSaturating(new ResourceYield(food: 1));
             }
         }
 
@@ -567,11 +593,12 @@ public sealed class RivalNationState
                 workedIndices.Add(neighborIndex))
             {
                 bool hasNeighborRiver = !riverTiles.IsEmpty && riverTiles[neighborIndex];
-                total = total.Add(PlanetTurnSession.CalculateTileYield(
+                total = total.AddSaturating(PlanetTurnSession.CalculateTileYield(
                     terrain[neighborIndex],
                     deposits?[neighborIndex],
                     HasSpaceport,
-                    hasRiver: hasNeighborRiver));
+                    hasRiver: hasNeighborRiver,
+                    contentCatalog: contentCatalog));
             }
         }
 

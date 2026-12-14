@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 using Civitas.Core.Universe;
@@ -37,9 +38,86 @@ public static partial class PlanetMapGenerator
         WorldSeed seed,
         bool includeSampleBorder = true,
         PlanetBodyKind? bodyKind = null,
-        bool useEarthTemplate = false)
+        bool useEarthTemplate = false,
+        IGameContentCatalog? contentCatalog = null,
+        string? planetArchetypeId = null) =>
+        GenerateInternal(
+            dimensions,
+            kind,
+            seed,
+            includeSampleBorder,
+            bodyKind,
+            useEarthTemplate,
+            contentCatalog,
+            planetArchetypeId,
+            preserveLegacyKindWhenImplicit: false);
+
+    internal static PlanetMap GenerateForDescriptor(
+        HexMapDimensions dimensions,
+        PlanetKind kind,
+        WorldSeed seed,
+        bool includeSampleBorder,
+        PlanetBodyKind? bodyKind,
+        bool useEarthTemplate,
+        IGameContentCatalog? contentCatalog,
+        string? planetArchetypeId,
+        bool preserveLegacyKindWhenImplicit) =>
+        GenerateInternal(
+            dimensions,
+            kind,
+            seed,
+            includeSampleBorder,
+            bodyKind,
+            useEarthTemplate,
+            contentCatalog,
+            planetArchetypeId,
+            preserveLegacyKindWhenImplicit);
+
+    private static PlanetMap GenerateInternal(
+        HexMapDimensions dimensions,
+        PlanetKind kind,
+        WorldSeed seed,
+        bool includeSampleBorder,
+        PlanetBodyKind? bodyKind,
+        bool useEarthTemplate,
+        IGameContentCatalog? contentCatalog,
+        string? planetArchetypeId,
+        bool preserveLegacyKindWhenImplicit)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
+
+        PlanetArchetypeDefinition? resolvedArchetype = null;
+        bool explicitArchetypeRequested = !string.IsNullOrWhiteSpace(planetArchetypeId);
+        IGameContentCatalog? lookupCatalog = contentCatalog ?? (explicitArchetypeRequested ? GameContentCatalog.Default : null);
+        if (lookupCatalog is not null)
+        {
+            if (explicitArchetypeRequested)
+            {
+                if (!lookupCatalog.TryGetPlanetArchetype(planetArchetypeId!, out resolvedArchetype))
+                {
+                    throw new ArgumentException(
+                        $"Unknown planet archetype '{planetArchetypeId}' in content catalog.",
+                        nameof(planetArchetypeId));
+                }
+            }
+            else
+            {
+                resolvedArchetype = GameContentCatalog.ResolvePlanetArchetype(lookupCatalog, kind, bodyKind, null);
+            }
+
+            if (resolvedArchetype is not null)
+            {
+                bodyKind ??= resolvedArchetype.BodyKind;
+                bool isCustomizedBuiltIn = !GameContentCatalog.Default.TryGetPlanetArchetype(
+                        resolvedArchetype.Id,
+                        out PlanetArchetypeDefinition? defaultArch) ||
+                    resolvedArchetype.PlanetType != defaultArch.PlanetType;
+                if ((explicitArchetypeRequested && !preserveLegacyKindWhenImplicit) || isCustomizedBuiltIn)
+                {
+                    kind = resolvedArchetype.PlanetType;
+                }
+            }
+        }
 
         BiomeProfile profile = GetBiomeProfile(kind);
         WorldSeed elevationSeed = seed.Derive(0xA1B2_C3D4_E5F6_0101UL);
@@ -90,7 +168,16 @@ public static partial class PlanetMapGenerator
             : (verticalScaleQ30 * 105L) / 100L;
         bool isMarsSurface = kind == PlanetKind.Mars;
         bool isMoonSurface = bodyKind == PlanetBodyKind.Moon;
-        bool isAirlessLandWorld = isMarsSurface || isMoonSurface;
+        PlanetArchetypeDefinition? defaultArchetype = null;
+        bool hasDefaultArchetype = resolvedArchetype is not null &&
+            GameContentCatalog.Default.TryGetPlanetArchetype(resolvedArchetype.Id, out defaultArchetype);
+        bool hasCustomOceanOverride = resolvedArchetype is { HasOcean: true } &&
+            (!hasDefaultArchetype ||
+             !defaultArchetype!.HasOcean ||
+             resolvedArchetype.PlanetType != defaultArchetype.PlanetType ||
+             resolvedArchetype.BodyKind != defaultArchetype.BodyKind);
+        bool suppressOceansFromCatalog = resolvedArchetype is { HasOcean: false };
+        bool isAirlessLandWorld = ((isMarsSurface || isMoonSurface) && !hasCustomOceanOverride) || suppressOceansFromCatalog;
         bool enforcePolarWater = !isAirlessLandWorld && dimensions.Height >= 4;
         long heightSpan = Math.Max(1, dimensions.Height - 1);
         MarsLandmarkLayoutQ30 marsLandmarks = isMarsSurface
@@ -225,7 +312,23 @@ public static partial class PlanetMapGenerator
         EnsureEarthLikeBiomeDiversity(dimensions, kind, bodyKind, isLand, terrain, climateSeed);
         EnsureMarsLandmarks(dimensions, kind, bodyKind, isLand, terrain, climateSeed, marsLandmarks);
 
-        HexCoord startingSettlerCoord = PickStartingSettlerCoord(dimensions, kind, bodyKind, terrain, placementSeed);
+        IGameContentCatalog? scopedCatalog = contentCatalog is not null
+            ? GameContentCatalog.ScopeToPlanet(contentCatalog, resolvedArchetype?.Id)
+            : null;
+        if (scopedCatalog is not null &&
+            !ApplyCatalogAllowedBiomesIfOverridden(kind, bodyKind, isLand, terrain, placementSeed, scopedCatalog, resolvedArchetype))
+        {
+            EnsureAtLeastOnePassableTileForUnscopedCatalog(dimensions, isLand, terrain, scopedCatalog);
+        }
+
+        HexCoord startingSettlerCoord = PickStartingSettlerCoord(dimensions, kind, bodyKind, terrain, placementSeed, scopedCatalog);
+        TerrainKind startTile = terrain[dimensions.ResolveAxialIndex(startingSettlerCoord, out _)];
+        if (scopedCatalog is not null &&
+            (!GameContentCatalog.IsTerrainPassable(scopedCatalog, startTile) ||
+             (startTile.IsWaterTerrain() && HasAnyPassableLandTile(terrain, scopedCatalog))))
+        {
+            startingSettlerCoord = PickAnyPassableSettlerCoord(dimensions, terrain, scopedCatalog);
+        }
         (bool[] riverTiles, IReadOnlyList<RiverPath> riverPaths) = PopulateRivers(
             dimensions,
             kind,
@@ -236,7 +339,7 @@ public static partial class PlanetMapGenerator
             riverSeed);
         var borderGrid = new BorderGrid(dimensions);
         HexCoord? sampleCrossingCoord = includeSampleBorder
-            ? PopulateSampleBorderLine(dimensions, terrain, borderGrid, startingSettlerCoord)
+            ? PopulateSampleBorderLine(dimensions, terrain, borderGrid, startingSettlerCoord, scopedCatalog)
             : null;
         TileResourceDeposit?[] deposits = PopulateResourceDeposits(
             dimensions,
@@ -245,7 +348,8 @@ public static partial class PlanetMapGenerator
             borderGrid,
             startingSettlerCoord,
             depositSeed,
-            bodyKind);
+            bodyKind,
+            scopedCatalog);
         TerrainVariant[] variants = PopulateTerrainVariants(dimensions, kind, bodyKind, terrain, seed);
 
         return new PlanetMap(
@@ -259,7 +363,8 @@ public static partial class PlanetMapGenerator
             startingSettlerCoord,
             sampleCrossingCoord,
             riverTiles,
-            riverPaths);
+            riverPaths,
+            resolvedArchetype?.Id);
     }
 
     /// <summary>

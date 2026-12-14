@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Civitas.Core.AI;
+using Civitas.Core.Catalogs;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Events;
@@ -99,7 +100,9 @@ public sealed partial class PlanetTurnSession
         ProgressionGraph? progressionGraph,
         WorldSeed worldSeed,
         PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial,
-        bool[]? riverTiles = null)
+        bool[]? riverTiles = null,
+        IGameContentCatalog? contentCatalog = null,
+        string? planetArchetypeId = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -178,8 +181,10 @@ public sealed partial class PlanetTurnSession
             }
         }
 
+        ContentCatalog = GameContentCatalog.ScopeToPlanet(contentCatalog ?? GameContentCatalog.Default, planetArchetypeId);
+        PlanetArchetypeId = planetArchetypeId;
         int startIndex = dimensions.ResolveAxialIndex(settlerStart, out HexCoord canonicalStart);
-        if (!_terrain[startIndex].IsPassableByLandUnit())
+        if (!GameContentCatalog.IsTerrainPassable(ContentCatalog, _terrain[startIndex]))
         {
             throw new ArgumentException(
                 $"Settler starting terrain '{_terrain[startIndex]}' at {canonicalStart} is impassable.",
@@ -194,26 +199,99 @@ public sealed partial class PlanetTurnSession
         Weather = new WeatherGrid(dimensions);
         _weatherSeed = worldSeed;
         Stockpile = initialStockpile is null ? new ResourceStockpile() : initialStockpile.Clone();
-        Progression = new ProgressionState(progressionGraph ?? DefaultProgressionCatalog.CreateGraph(), Stockpile);
-        Sites = new SpecializedSiteRegistry(dimensions, _terrain);
+        Progression = new ProgressionState(progressionGraph ?? BuildProgressionGraph(ContentCatalog), Stockpile);
+        Sites = new SpecializedSiteRegistry(dimensions, _terrain, ContentCatalog);
         _readOnlySettlements = new ReadOnlyDictionary<int, SettlementStage>(_settlements);
         _readOnlyCityMaps = new ReadOnlyDictionary<int, CityMap>(_cityMaps);
         _readOnlyUnits = _units.AsReadOnly();
         _readOnlyRoadTiles = new ReadOnlySet<HexCoord>(_roadTiles);
         TurnNumber = 1;
         Settler = new SettlerUnit(canonicalStart, settlerMaxMovementPoints, settlerMaxMovementPoints, IsAlive: true);
+        UnitSpec settlerSpec = UnitCatalog.GetSpec(UnitKind.Settler);
+        bool hasCatalogSettler = ContentCatalog.TryGetUnitVariant(UnitKind.Settler, PlayerCivilizationId, out UnitDefinition? settlerDef);
         var startingSettler = new PlanetaryUnitState(
             _nextUnitId++,
             UnitKind.Settler,
             canonicalStart,
             PlanetaryUnitState.DefaultPlayerCivId,
             movementPoints: settlerMaxMovementPoints,
-            maxMovementPoints: settlerMaxMovementPoints);
+            maxMovementPoints: settlerMaxMovementPoints,
+            maxActionPoints: hasCatalogSettler ? settlerDef!.ActionPoints : settlerSpec.MaxActionPoints,
+            visionRadius: hasCatalogSettler ? settlerDef!.SightRange : settlerSpec.VisionRadius,
+            maxHealth: hasCatalogSettler ? settlerDef!.MaxHealth : null,
+            catalogUnitId: hasCatalogSettler ? settlerDef!.Id : null);
         _units.Add(startingSettler);
         _primarySettlerUnitId = startingSettler.Id;
 
         RefreshActiveVision();
     }
+
+    internal static ProgressionGraph BuildProgressionGraph(IGameContentCatalog contentCatalog)
+    {
+        ArgumentNullException.ThrowIfNull(contentCatalog);
+
+        var techsById = new Dictionary<string, TechDefinition>(contentCatalog.Techs.Count, StringComparer.Ordinal);
+        foreach (TechDefinition tech in contentCatalog.Techs)
+        {
+            techsById.TryAdd(tech.Id, tech);
+        }
+
+        ProgressionGraph baseline = DefaultProgressionCatalog.CreateGraph();
+        var nodes = new List<ProgressionNode>(baseline.Nodes.Count);
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (ProgressionNode node in baseline.Nodes)
+        {
+            seenIds.Add(node.Id);
+            if (node.Tree == ProgressionTreeKind.Technology &&
+                techsById.TryGetValue(node.Id, out TechDefinition? techDef))
+            {
+                List<string> mergedPrerequisites = GameContentCatalogValidator.BuildMergedTechPrerequisites(baseline, node, techDef);
+
+                nodes.Add(new ProgressionNode(
+                    node.Id,
+                    techDef.DisplayNameKey,
+                    node.Tree,
+                    techDef.Era,
+                    techDef.ResearchCost,
+                    node.Summary,
+                    node.ExclusiveBranchGroupId,
+                    mergedPrerequisites,
+                    node.ExcludesNodeIds,
+                    node.ForbiddenByNodeIds));
+            }
+            else
+            {
+                nodes.Add(node);
+            }
+        }
+
+        foreach (TechDefinition tech in contentCatalog.Techs)
+        {
+            if (seenIds.Add(tech.Id))
+            {
+                nodes.Add(new ProgressionNode(
+                    tech.Id,
+                    tech.DisplayNameKey,
+                    ProgressionTreeKind.Technology,
+                    tech.Era,
+                    tech.ResearchCost,
+                    tech.DisplayNameKey,
+                    requiresNodeIds: tech.PrerequisiteTechIds));
+            }
+        }
+
+        return new ProgressionGraph(nodes);
+    }
+
+    /// <summary>
+    /// Gets the active data-driven content catalog governing biome yields, units, sites, and technologies.
+    /// </summary>
+    public IGameContentCatalog ContentCatalog { get; }
+
+    /// <summary>
+    /// Gets the optional catalog planet archetype ID scoping biome rules for this session.
+    /// </summary>
+    public string? PlanetArchetypeId { get; }
 
     /// <summary>
     /// Gets the map dimensions governing bounds and East-West cylindrical wrapping.

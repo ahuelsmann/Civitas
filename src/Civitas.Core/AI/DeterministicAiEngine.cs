@@ -106,7 +106,8 @@ public sealed class DeterministicAiEngine
         WorldSeed worldSeed,
         int turnNumber,
         IReadOnlyList<KnownPolitySighting>? otherPolities = null,
-        IReadOnlySet<HexCoord>? blockedRoadTiles = null)
+        IReadOnlySet<HexCoord>? blockedRoadTiles = null,
+        Catalogs.IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(rival);
         ArgumentNullException.ThrowIfNull(dimensions);
@@ -114,9 +115,9 @@ public sealed class DeterministicAiEngine
         ArgumentNullException.ThrowIfNull(borderGrid);
         ArgumentOutOfRangeException.ThrowIfLessThan(turnNumber, 1);
 
-        var view = new FogFilteredPlanetView(dimensions, rival, terrain, deposits, borderGrid, otherPolities);
+        var view = new FogFilteredPlanetView(dimensions, rival, terrain, deposits, borderGrid, otherPolities, contentCatalog);
         AiTurnDecision decision = EvaluatePlanetTurn(view, worldSeed, turnNumber);
-        ApplyPlanetDecision(rival, view, dimensions, terrain, borderGrid, decision, turnNumber, blockedRoadTiles);
+        ApplyPlanetDecision(rival, view, dimensions, terrain, borderGrid, decision, turnNumber, blockedRoadTiles, contentCatalog);
         rival.RecordDecision(decision);
         return decision;
     }
@@ -154,7 +155,8 @@ public sealed class DeterministicAiEngine
         BorderGrid borderGrid,
         AiTurnDecision decision,
         int turnNumber,
-        IReadOnlySet<HexCoord>? blockedRoadTiles = null)
+        IReadOnlySet<HexCoord>? blockedRoadTiles = null,
+        Catalogs.IGameContentCatalog? contentCatalog = null)
     {
         switch (decision.ActionKind)
         {
@@ -167,7 +169,7 @@ public sealed class DeterministicAiEngine
                         rival.Settler.MovementPoints);
                     if (path.IsReachable && path.Steps.Count > 0)
                     {
-                        rival.TryMoveSettlerAlongPath(dimensions, terrain, path.Steps);
+                        rival.TryMoveSettlerAlongPath(dimensions, terrain, path.Steps, contentCatalog);
                     }
 
                     break;

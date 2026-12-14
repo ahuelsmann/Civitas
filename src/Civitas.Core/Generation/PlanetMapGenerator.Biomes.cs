@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Simulation;
 using Civitas.Core.Universe;
 using Civitas.Core.World;
@@ -432,7 +433,8 @@ public static partial class PlanetMapGenerator
         PlanetKind kind,
         PlanetBodyKind? bodyKind,
         TerrainKind[] terrain,
-        WorldSeed seed)
+        WorldSeed seed,
+        IGameContentCatalog? contentCatalog = null)
     {
         TerrainKind startTerrain = kind == PlanetKind.Mars || bodyKind == PlanetBodyKind.Moon
             ? TerrainKind.Desert
@@ -447,13 +449,14 @@ public static partial class PlanetMapGenerator
             for (int col = 0; col < dimensions.Width; col++)
             {
                 int index = (row * dimensions.Width) + col;
-                if (terrain[index] != startTerrain)
+                if (terrain[index] != startTerrain ||
+                    !GameContentCatalog.IsTerrainPassable(contentCatalog, terrain[index]))
                 {
                     continue;
                 }
 
                 HexCoord coord = HexCoord.FromOffset(col, row);
-                int passableNeighbors = CountPassableNeighbors(dimensions, coord, terrain);
+                int passableNeighbors = CountPassableNeighbors(dimensions, coord, terrain, contentCatalog);
                 if (passableNeighbors < 2)
                 {
                     continue;

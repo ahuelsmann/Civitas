@@ -1,5 +1,6 @@
 using Civitas.Application.Presentation;
 using Civitas.Application.Services;
+using Civitas.Core.Catalogs;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;

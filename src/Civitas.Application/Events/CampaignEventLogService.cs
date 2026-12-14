@@ -360,10 +360,15 @@ public sealed class CampaignEventLogService : ICampaignEventLogService, IDisposa
                 }
 
             case TechUnlockedEvent techUnlocked:
-                return _localization.Format(
-                    techUnlocked.LocalizationKey,
-                    techUnlocked.NodeName,
-                    techUnlocked.CreditCost);
+                {
+                    string techDisplayName = _localization.TryGet(techUnlocked.NodeName, out string localizedTech)
+                        ? localizedTech
+                        : techUnlocked.NodeName;
+                    return _localization.Format(
+                        techUnlocked.LocalizationKey,
+                        techDisplayName,
+                        techUnlocked.CreditCost);
+                }
 
             case PlanetColonizedEvent planetColonized:
                 return _localization.Format(

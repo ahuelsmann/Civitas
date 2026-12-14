@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 using Civitas.Core.Universe;
@@ -11,7 +12,8 @@ public static partial class PlanetMapGenerator
         HexMapDimensions dimensions,
         TerrainKind[] terrain,
         BorderGrid borderGrid,
-        HexCoord startingSettlerCoord)
+        HexCoord startingSettlerCoord,
+        IGameContentCatalog? contentCatalog = null)
     {
         List<HexCoord>? bestChain = null;
 
@@ -22,7 +24,7 @@ public static partial class PlanetMapGenerator
             for (int col = 0; col < dimensions.Width; col++)
             {
                 HexCoord coord = HexCoord.FromOffset(col, row);
-                if (coord == startingSettlerCoord || !IsPassable(dimensions, terrain, coord))
+                if (coord == startingSettlerCoord || !IsPassable(dimensions, terrain, coord, contentCatalog))
                 {
                     continue;
                 }
@@ -71,7 +73,7 @@ public static partial class PlanetMapGenerator
 
         foreach ((HexCoord anchor, _) in candidates)
         {
-            List<HexCoord> chain = BuildBorderChain(dimensions, terrain, startingSettlerCoord, anchor, maxTiles: 7);
+            List<HexCoord> chain = BuildBorderChain(dimensions, terrain, startingSettlerCoord, anchor, maxTiles: 7, contentCatalog);
             if (chain.Count >= 5)
             {
                 bestChain = chain;
@@ -116,13 +118,14 @@ public static partial class PlanetMapGenerator
         TerrainKind[] terrain,
         HexCoord startingSettlerCoord,
         HexCoord anchor,
-        int maxTiles)
+        int maxTiles,
+        IGameContentCatalog? contentCatalog)
     {
         var chain = new List<HexCoord>(maxTiles) { anchor };
         var visited = new HashSet<HexCoord> { startingSettlerCoord, anchor };
 
-        ExtendDirection(dimensions, terrain, visited, chain, anchor, HexDirection.NorthWest, HexDirection.NorthEast, prepend: true, maxHalf: (maxTiles - 1) / 2);
-        ExtendDirection(dimensions, terrain, visited, chain, anchor, HexDirection.SouthEast, HexDirection.SouthWest, prepend: false, maxHalf: maxTiles - chain.Count);
+        ExtendDirection(dimensions, terrain, visited, chain, anchor, HexDirection.NorthWest, HexDirection.NorthEast, prepend: true, maxHalf: (maxTiles - 1) / 2, contentCatalog);
+        ExtendDirection(dimensions, terrain, visited, chain, anchor, HexDirection.SouthEast, HexDirection.SouthWest, prepend: false, maxHalf: maxTiles - chain.Count, contentCatalog);
 
         return chain;
     }
@@ -136,7 +139,8 @@ public static partial class PlanetMapGenerator
         HexDirection primary,
         HexDirection secondary,
         bool prepend,
-        int maxHalf)
+        int maxHalf,
+        IGameContentCatalog? contentCatalog)
     {
         HexCoord current = start;
         for (int step = 0; step < maxHalf; step++)
@@ -144,7 +148,7 @@ public static partial class PlanetMapGenerator
             HexDirection preferred = (step & 1) == 0 ? primary : secondary;
             HexDirection fallback = (step & 1) == 0 ? secondary : primary;
 
-            if (!TryPickPassableNeighbor(dimensions, terrain, visited, current, preferred, fallback, out HexCoord next))
+            if (!TryPickPassableNeighbor(dimensions, terrain, visited, current, preferred, fallback, out HexCoord next, contentCatalog))
             {
                 break;
             }
@@ -170,13 +174,14 @@ public static partial class PlanetMapGenerator
         HexCoord origin,
         HexDirection preferred,
         HexDirection fallback,
-        out HexCoord next)
+        out HexCoord next,
+        IGameContentCatalog? contentCatalog)
     {
         foreach (HexDirection dir in new[] { preferred, fallback, HexDirection.East, HexDirection.West })
         {
             if (dimensions.TryResolveNeighbor(origin, dir, out HexCoord candidate) &&
                 !visited.Contains(candidate) &&
-                IsPassable(dimensions, terrain, candidate))
+                IsPassable(dimensions, terrain, candidate, contentCatalog))
             {
                 next = candidate;
                 return true;
@@ -212,10 +217,18 @@ public static partial class PlanetMapGenerator
         return targetCol >= startCol ? 0 : 1;
     }
 
-    private static bool IsPassable(HexMapDimensions dimensions, TerrainKind[] terrain, HexCoord coord) =>
-        terrain[dimensions.ResolveAxialIndex(coord, out _)].IsPassableByLandUnit();
+    private static bool IsPassable(
+        HexMapDimensions dimensions,
+        TerrainKind[] terrain,
+        HexCoord coord,
+        IGameContentCatalog? contentCatalog = null) =>
+        GameContentCatalog.IsTerrainPassable(contentCatalog, terrain[dimensions.ResolveAxialIndex(coord, out _)]);
 
-    private static int CountPassableNeighbors(HexMapDimensions dimensions, HexCoord coord, TerrainKind[] terrain)
+    private static int CountPassableNeighbors(
+        HexMapDimensions dimensions,
+        HexCoord coord,
+        TerrainKind[] terrain,
+        IGameContentCatalog? contentCatalog = null)
     {
         var seen = new HashSet<HexCoord>();
         int count = 0;
@@ -223,7 +236,7 @@ public static partial class PlanetMapGenerator
         {
             if (dimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor) &&
                 seen.Add(neighbor) &&
-                terrain[dimensions.ResolveAxialIndex(neighbor, out _)].IsPassableByLandUnit())
+                GameContentCatalog.IsTerrainPassable(contentCatalog, terrain[dimensions.ResolveAxialIndex(neighbor, out _)]))
             {
                 count++;
             }
@@ -253,7 +266,8 @@ public static partial class PlanetMapGenerator
         BorderGrid borderGrid,
         HexCoord startingSettlerCoord,
         WorldSeed depositSeed,
-        PlanetBodyKind? bodyKind = null)
+        PlanetBodyKind? bodyKind = null,
+        IGameContentCatalog? contentCatalog = null)
     {
         var deposits = new TileResourceDeposit?[dimensions.TotalTiles];
         ReadOnlySpan<TileBorderState> borderTiles = borderGrid.Tiles;
@@ -293,7 +307,7 @@ public static partial class PlanetMapGenerator
             deposits[i] = candidate;
         }
 
-        PopulateExplorationPois(dimensions, kind, bodyKind, terrain, borderTiles, deposits, startingSettlerCoord, depositSeed);
+        PopulateExplorationPois(dimensions, kind, bodyKind, terrain, borderTiles, deposits, startingSettlerCoord, depositSeed, contentCatalog);
         EnsureStartingAreaDeposit(dimensions, kind, bodyKind, terrain, borderTiles, deposits, startingSettlerCoord);
         return deposits;
     }
@@ -365,7 +379,8 @@ public static partial class PlanetMapGenerator
         ReadOnlySpan<TileBorderState> borderTiles,
         TileResourceDeposit?[] deposits,
         HexCoord startingSettlerCoord,
-        WorldSeed depositSeed)
+        WorldSeed depositSeed,
+        IGameContentCatalog? contentCatalog = null)
     {
         PlanetBodyKind effectiveBody = bodyKind ?? PlanetBodyKind.Terrestrial;
         if (!effectiveBody.SupportsLivingDeposits(kind) ||
@@ -385,7 +400,7 @@ public static partial class PlanetMapGenerator
             }
 
             TerrainKind t = terrain[i];
-            if (!t.IsPassableByLandUnit() || t is TerrainKind.Snow or TerrainKind.Glacier)
+            if (!GameContentCatalog.IsTerrainPassable(contentCatalog, t) || t is TerrainKind.Snow or TerrainKind.Glacier)
             {
                 continue;
             }

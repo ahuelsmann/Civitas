@@ -1,4 +1,6 @@
 using System.Globalization;
+using Civitas.Application.Localization;
+using Civitas.Core.Catalogs;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
@@ -16,6 +18,24 @@ namespace Civitas.Application.Presentation;
 public sealed partial class CampaignLedgerPresenter : ICampaignLedgerPresenter
 {
     private static readonly TerrainKind[] AllTerrains = Enum.GetValues<TerrainKind>();
+    private readonly ILocalizationService _localization;
+
+    /// <summary>
+    /// Initializes a new presenter defaulting to English (<c>en-US</c>).
+    /// </summary>
+    public CampaignLedgerPresenter()
+        : this(new EmbeddedJsonLocalizationService(CivitasLanguage.English))
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new presenter using <paramref name="localizationService"/>.
+    /// </summary>
+    public CampaignLedgerPresenter(ILocalizationService localizationService)
+    {
+        ArgumentNullException.ThrowIfNull(localizationService);
+        _localization = localizationService;
+    }
 
     /// <summary>
     /// Computes the combined empire stockpile and per-turn yield across all scales.
@@ -52,6 +72,19 @@ public sealed partial class CampaignLedgerPresenter : ICampaignLedgerPresenter
             LedgerTabKind.Rankings => BuildRankingsRows(campaign),
             _ => BuildOverviewRows(campaign, activeScale, isGridVisible, isFogEnabled, selectedCoord, activeCityMap),
         };
+    }
+
+    private string FormatLedgerBiomeName(IGameContentCatalog contentCatalog, TerrainKind terrain)
+    {
+        if (contentCatalog.TryGetBiomeByTerrain(terrain, out BiomeDefinition? biomeDef) &&
+            !string.Equals(biomeDef.DisplayNameKey, $"enum.terrain.{terrain}", StringComparison.Ordinal))
+        {
+            return _localization.TryGet(biomeDef.DisplayNameKey, out string localizedBiome)
+                ? localizedBiome
+                : biomeDef.DisplayNameKey;
+        }
+
+        return terrain.GetDisplayName();
     }
 
     private static VisibilityState GetVisualVisibility(FogGrid fog, int col, int row, bool isFogEnabled) =>

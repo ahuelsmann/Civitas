@@ -2,10 +2,12 @@ using System.Globalization;
 #if DEBUG
 using Civitas.Application.Services;
 #endif
+using Civitas.Application.Localization;
 using Civitas.Application.UndoRedo;
 using Civitas.Core.City;
 using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
+using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Space;
@@ -290,7 +292,22 @@ public partial class Main
         RefreshHudAndWorld();
     }
 
-    private void TryRecruitUnitFromAction(UnitKind kind)
+    private void TryRecruitUnitFromAction(UnitKind kind) =>
+        TryRecruitUnitCore(kind, catalogUnitId: null);
+
+    private void TryRecruitCatalogUnitFromAction(string catalogUnitId)
+    {
+        if (string.IsNullOrWhiteSpace(catalogUnitId) ||
+            !_sceneBuilder.Session.ContentCatalog.TryGetUnit(catalogUnitId, out Civitas.Core.Catalogs.UnitDefinition? def) ||
+            def.UnitType is not { } kind)
+        {
+            return;
+        }
+
+        TryRecruitUnitCore(kind, catalogUnitId);
+    }
+
+    private void TryRecruitUnitCore(UnitKind kind, string? catalogUnitId)
     {
         if (_cameraRig.ActiveScale != MapScale.Planet)
         {
@@ -298,7 +315,7 @@ public partial class Main
         }
 
         HexCoord spawnCoord = ResolveRecruitSpawnCoord();
-        var command = new RecruitUnitCommand(_sceneBuilder.Session, kind, spawnCoord);
+        var command = new RecruitUnitCommand(_sceneBuilder.Session, kind, spawnCoord, catalogUnitId);
         if (ExecuteUndoableCommand(
                 command,
                 () =>
@@ -309,9 +326,10 @@ public partial class Main
                         _isSettlerSelected = recruited.Kind == UnitKind.Settler;
                         _selectedCoord = recruited.Position;
                         _pendingAttackUnitId = null;
+                        string displayName = ResolveCatalogRecruitDisplayName(recruited.Kind, recruited.CatalogUnitId);
                         _unitActionStatusMessage = string.Create(
                             CultureInfo.InvariantCulture,
-                            $"Recruited {recruited.Spec.DisplayName} at ({recruited.Position.ToOffset().Column}, {recruited.Position.ToOffset().Row}).");
+                            $"Recruited {displayName} at ({recruited.Position.ToOffset().Column}, {recruited.Position.ToOffset().Row}).");
                     }
                 }))
         {
@@ -319,41 +337,41 @@ public partial class Main
         }
         else
         {
+            string recruitLabel = ResolveCatalogRecruitDisplayName(kind, catalogUnitId);
             _unitActionStatusMessage = string.Create(
                 CultureInfo.InvariantCulture,
-                $"Cannot recruit {kind.GetDisplayName()} (check resources or passable spawn hex).");
+                $"Cannot recruit {recruitLabel} (check resources or passable spawn hex).");
             RefreshHudAndWorld();
         }
     }
 
-    private HexCoord ResolveRecruitSpawnCoord()
+    private string ResolveCatalogRecruitDisplayName(UnitKind kind, string? catalogUnitId)
     {
-        if (_selectedCoord.HasValue &&
-            (_sceneBuilder.Session.GetSettlementStage(_selectedCoord.Value) != SettlementStage.None ||
-             _sceneBuilder.Session.Sites.TryGetSiteAt(_selectedCoord.Value, out _)))
+        Civitas.Core.Catalogs.IGameContentCatalog catalog = _sceneBuilder.Session.ContentCatalog;
+        if (!string.IsNullOrWhiteSpace(catalogUnitId) &&
+            catalog.TryGetUnit(catalogUnitId, out Civitas.Core.Catalogs.UnitDefinition? byId))
         {
-            return _selectedCoord.Value;
+            return _compositionRoot.LocalizationService.TryGet(byId.DisplayNameKey, out string localizedById)
+                ? localizedById
+                : byId.Id;
         }
 
-        foreach (int tileIndex in _sceneBuilder.Session.Settlements.Keys)
+        if (catalog.TryGetUnitVariant(
+                kind,
+                Civitas.Core.Simulation.PlanetTurnSession.PlayerCivilizationId,
+                out Civitas.Core.Catalogs.UnitDefinition? byKind) &&
+            !string.Equals(byKind.DisplayNameKey, $"enum.unit.{kind}", StringComparison.Ordinal))
         {
-            return HexCoord.FromOffset(
-                tileIndex % _sceneBuilder.PlanetDimensions.Width,
-                tileIndex / _sceneBuilder.PlanetDimensions.Width);
+            return _compositionRoot.LocalizationService.TryGet(byKind.DisplayNameKey, out string localizedByKind)
+                ? localizedByKind
+                : byKind.Id;
         }
 
-        foreach (SpecializedSiteState site in _sceneBuilder.Session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId))
-        {
-            return site.Position;
-        }
-
-        if (ResolveSelectedPlanetUnit() is { } selectedUnit)
-        {
-            return selectedUnit.Position;
-        }
-
-        return _sceneBuilder.Session.Settler.Position;
+        return _compositionRoot.LocalizationService.GetUnitName(kind);
     }
+
+    private HexCoord ResolveRecruitSpawnCoord() =>
+        _sceneBuilder.Session.ResolveRecruitSpawnCoord(_selectedCoord, ResolveSelectedPlanetUnit());
 
     private HexCoord? FindAdjacentHostileTarget(HexCoord origin)
     {
@@ -420,7 +438,8 @@ public partial class Main
 
     private void TryUnlockProgressionNodeFromAction(string nodeId)
     {
-        string nodeTitle = _sceneBuilder.Session.Progression.Graph.GetNode(nodeId).Name;
+        ProgressionNode node = _sceneBuilder.Session.Progression.Graph.GetNode(nodeId);
+        string nodeTitle = _compositionRoot.LocalizationService.GetProgressionNodeName(node);
         if (ExecuteUndoableCommand(new UnlockProgressionNodeCommand(_sceneBuilder.Session, nodeId, nodeTitle)))
         {
             RefreshHudAndWorld();

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Civitas.Application.Localization;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -413,10 +414,15 @@ public partial class SpaceOperationsHud : CanvasLayer
             hasSettlementOnActive &&
             SpaceUnitCostsAndSpecs.CanAfford(campaign.EmpireStockpile, SpaceUnitCostsAndSpecs.SpaceportBuildCost);
         bool homeHasSpaceport = campaign.HomePlanetSession.HasSpaceport || campaign.HomeStarSystemSession.HasSpaceport;
-        bool canLaunchProbe = homeHasSpaceport &&
-                              SpaceUnitCostsAndSpecs.CanAfford(campaign.EmpireStockpile, SpaceUnitCostsAndSpecs.SpaceProbeLaunchCost);
-        bool canLaunchColony = homeHasSpaceport &&
-                               SpaceUnitCostsAndSpecs.CanAfford(campaign.EmpireStockpile, SpaceUnitCostsAndSpecs.ColonyShipLaunchCost);
+        IGameContentCatalog spaceCatalog = campaign.HomeStarSystemSession.ContentCatalog;
+        ResourceYield probeCost = GameContentCatalog.TryResolveSpaceUnit(spaceCatalog, SpaceUnitKind.SpaceProbe, out UnitDefinition? probeDef)
+            ? probeDef.RecruitmentCost
+            : SpaceUnitCostsAndSpecs.SpaceProbeLaunchCost;
+        ResourceYield colonyCost = GameContentCatalog.TryResolveSpaceUnit(spaceCatalog, SpaceUnitKind.ColonyShip, out UnitDefinition? colonyDef)
+            ? colonyDef.RecruitmentCost
+            : SpaceUnitCostsAndSpecs.ColonyShipLaunchCost;
+        bool canLaunchProbe = campaign.CanLaunchSpaceUnit(SpaceUnitKind.SpaceProbe);
+        bool canLaunchColony = campaign.CanLaunchSpaceUnit(SpaceUnitKind.ColonyShip);
 
         SpaceUnitState? selectedUnit = ResolveSelectedUnit(campaign, activeScale, selectedSpaceUnitId);
         bool canLand = activeScale == MapScale.StarSystem &&
@@ -428,7 +434,7 @@ public partial class SpaceOperationsHud : CanvasLayer
 
         string signature = string.Create(
             CultureInfo.InvariantCulture,
-            $"{activeScale}|{campaign.ActivePlanetDescriptor.Name}|{campaign.IsOnHomePlanet}|{campaign.ActivePlanetSession.HasSpaceport}|{homeHasSpaceport}|{stock.SpaceMetals}/{yield.SpaceMetals}|{stock.FusionFuel}/{yield.FusionFuel}|{stock.Exotics}/{yield.Exotics}|{canBuildSpaceport}|{canLaunchProbe}|{canLaunchColony}|{selectedUnit?.Id ?? -1}|{selectedUnit?.Position.Q ?? 0},{selectedUnit?.Position.R ?? 0}|{selectedUnit?.MovementPoints ?? -1}|{selectedUnit?.AutoExplore ?? false}|{canLand}|{canJumpGate}|{planets.Count}|{campaign.ActivePlanetCoord.Q},{campaign.ActivePlanetCoord.R}|{isOuterSystem}");
+            $"{activeScale}|{campaign.ActivePlanetDescriptor.Name}|{campaign.IsOnHomePlanet}|{campaign.ActivePlanetSession.HasSpaceport}|{homeHasSpaceport}|{stock.SpaceMetals}/{yield.SpaceMetals}|{stock.FusionFuel}/{yield.FusionFuel}|{stock.Exotics}/{yield.Exotics}|{canBuildSpaceport}|{canLaunchProbe}|{canLaunchColony}|{probeCost.Materials}/{probeCost.Energy}/{probeCost.Credits}/{probeCost.FusionFuel}/{probeCost.SpaceMetals}/{probeCost.Exotics}|{colonyCost.Materials}/{colonyCost.Energy}/{colonyCost.Credits}/{colonyCost.FusionFuel}/{colonyCost.SpaceMetals}/{colonyCost.Exotics}|{selectedUnit?.Id ?? -1}|{selectedUnit?.Position.Q ?? 0},{selectedUnit?.Position.R ?? 0}|{selectedUnit?.MovementPoints ?? -1}|{selectedUnit?.AutoExplore ?? false}|{canLand}|{canJumpGate}|{planets.Count}|{campaign.ActivePlanetCoord.Q},{campaign.ActivePlanetCoord.R}|{isOuterSystem}");
 
         if (string.Equals(signature, _renderedSignature, StringComparison.Ordinal))
         {
@@ -462,6 +468,12 @@ public partial class SpaceOperationsHud : CanvasLayer
         HudKeycapFactory.SetButtonDisabled(_buildSpaceportButton, !canBuildSpaceport);
         HudKeycapFactory.SetButtonDisabled(_launchProbeButton, !canLaunchProbe);
         HudKeycapFactory.SetButtonDisabled(_launchColonyButton, !canLaunchColony);
+        _launchProbeButton.TooltipText = probeCost == SpaceUnitCostsAndSpecs.SpaceProbeLaunchCost
+            ? Loc.Get("space.btn_probe_tooltip")
+            : FormatSpaceLaunchTooltip(Loc.Get("space.btn_probe"), "P", probeCost);
+        _launchColonyButton.TooltipText = colonyCost == SpaceUnitCostsAndSpecs.ColonyShipLaunchCost
+            ? Loc.Get("space.btn_colony_tooltip")
+            : FormatSpaceLaunchTooltip(Loc.Get("space.btn_colony"), "C", colonyCost);
 
         if (selectedUnit is not null)
         {
@@ -469,7 +481,7 @@ public partial class SpaceOperationsHud : CanvasLayer
             _unitStatusLabel.Visible = true;
             _unitStatusLabel.Text = Loc.Format(
                 "space.unit_status",
-                Loc.GetSpaceUnitName(selectedUnit.Kind),
+                Loc.GetSpaceUnitName(campaign.ContentCatalog, selectedUnit.Kind, selectedUnit.OwnerCivId, selectedUnit.Scale),
                 uCol,
                 uRow,
                 selectedUnit.MovementPoints,
@@ -533,7 +545,14 @@ public partial class SpaceOperationsHud : CanvasLayer
             var btn = new Button
             {
                 Text = planet.Descriptor.Name,
-                TooltipText = Loc.Format("space.switch_planet_tooltip", planet.Descriptor.Name, Loc.GetPlanetKindName(planet.Descriptor.Kind)),
+                TooltipText = Loc.Format(
+                    "space.switch_planet_tooltip",
+                    planet.Descriptor.Name,
+                    Loc.GetPlanetArchetypeName(
+                        planet.Session.ContentCatalog,
+                        planet.Descriptor.Kind,
+                        planet.Descriptor.BodyKind ?? planet.Session.BodyKind,
+                        planet.Descriptor.ArchetypeId ?? planet.Session.PlanetArchetypeId)),
             };
             CivitasUiTheme.ApplyPillButtonTheme(btn, isActive: isSelected, brassAccent: !planet.IsHomeworld, padH: 8, padV: 3, fontSize: 12);
             HexCoord capturedCoord = planet.SystemCoord;
@@ -591,5 +610,19 @@ public partial class SpaceOperationsHud : CanvasLayer
         label.AddThemeFontSizeOverride("font_size", 12);
         label.AddThemeColorOverride("font_color", color);
         return label;
+    }
+
+    private string FormatSpaceLaunchTooltip(string label, string keycap, ResourceYield cost)
+    {
+        var parts = new List<string>(7);
+        if (cost.Food > 0) parts.Add(Loc.Format("hud.sites.cost_food", cost.Food));
+        if (cost.Materials > 0) parts.Add(Loc.Format("hud.sites.cost_mat", cost.Materials));
+        if (cost.Energy > 0) parts.Add(Loc.Format("hud.sites.cost_eng", cost.Energy));
+        if (cost.SpaceMetals > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.SpaceMetals} {Loc.GetResourceName(Civitas.Core.Economy.ResourceKind.SpaceMetals)}"));
+        if (cost.FusionFuel > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.FusionFuel} {Loc.GetResourceName(Civitas.Core.Economy.ResourceKind.FusionFuel)}"));
+        if (cost.Exotics > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Exotics} {Loc.GetResourceName(Civitas.Core.Economy.ResourceKind.Exotics)}"));
+        if (cost.Credits > 0) parts.Add(Loc.Format("hud.sites.cost_cr", cost.Credits));
+        string costText = parts.Count > 0 ? string.Join(", ", parts) : "0";
+        return Loc.Format("space.btn_launch_tooltip_format", label, costText, keycap);
     }
 }

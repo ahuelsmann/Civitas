@@ -1,5 +1,7 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Generation;
@@ -24,8 +26,8 @@ public static partial class StarSystemGenerator
     /// <summary>
     /// Generates a deterministic <see cref="StarSystemMap"/> for <paramref name="dimensions"/> and <paramref name="seed"/>.
     /// </summary>
-    public static StarSystemMap Generate(HexMapDimensions dimensions, WorldSeed seed) =>
-        GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: null);
+    public static StarSystemMap Generate(HexMapDimensions dimensions, WorldSeed seed, IGameContentCatalog? contentCatalog = null) =>
+        GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: null, contentCatalog);
 
     /// <summary>
     /// Generates the deterministic Sol home <see cref="StarSystemMap"/> containing Sun, Earth, Moon,
@@ -33,7 +35,8 @@ public static partial class StarSystemGenerator
     /// </summary>
     public static StarSystemMap GenerateHomeSystem(
         HexMapDimensions dimensions,
-        WorldSeed seed)
+        WorldSeed seed,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         if (dimensions.Width >= 15 && dimensions.Height >= 11)
@@ -41,7 +44,7 @@ public static partial class StarSystemGenerator
             return GenerateRealSolSystem(dimensions, seed);
         }
 
-        return GenerateCore(dimensions, seed, includeMars: true, explicitSunCoords: null);
+        return GenerateCore(dimensions, seed, includeMars: true, explicitSunCoords: null, contentCatalog);
     }
 
     /// <summary>
@@ -51,17 +54,19 @@ public static partial class StarSystemGenerator
     public static StarSystemMap GenerateOuterSystem(
         HexMapDimensions dimensions,
         WorldSeed seed,
-        IReadOnlyList<HexCoord> sunCoords)
+        IReadOnlyList<HexCoord> sunCoords,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(sunCoords);
-        return GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: sunCoords);
+        return GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: sunCoords, contentCatalog);
     }
 
     private static StarSystemMap GenerateCore(
         HexMapDimensions dimensions,
         WorldSeed seed,
         bool includeMars,
-        IReadOnlyList<HexCoord>? explicitSunCoords)
+        IReadOnlyList<HexCoord>? explicitSunCoords,
+        IGameContentCatalog? contentCatalog)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
 
@@ -135,7 +140,7 @@ public static partial class StarSystemGenerator
             }
         }
 
-        PopulateUnexploredSystemObjects(dimensions, systemSeed, sunCoord, objects, planets);
+        PopulateUnexploredSystemObjects(dimensions, systemSeed, sunCoord, objects, planets, contentCatalog);
         TileResourceDeposit?[] deposits = PopulateResourceDeposits(objects);
 
         return new StarSystemMap(
@@ -287,7 +292,8 @@ public static partial class StarSystemGenerator
         WorldSeed systemSeed,
         HexCoord sunCoord,
         SpaceObjectKind[] objects,
-        List<PlanetDescriptor> planets)
+        List<PlanetDescriptor> planets,
+        IGameContentCatalog? contentCatalog = null)
     {
         // Collect candidate empty tiles ordered by deterministic hash so placement scales cleanly for any dimensions.
         var emptyCoords = new List<(HexCoord Coord, int Dist, ulong Hash)>();
@@ -315,6 +321,10 @@ public static partial class StarSystemGenerator
             maxAdditionalPlanets = 1;
         }
 
+        List<PlanetArchetypeDefinition>? customPlanets = CollectCustomPlanetArchetypes(contentCatalog);
+        int customOffset = customPlanets is { Count: > 0 }
+            ? systemSeed.NextInt(173UL, customPlanets.Count)
+            : 0;
         emptyCoords.Sort(static (a, b) => a.Hash.CompareTo(b.Hash));
         int placedPlanets = 0;
         int nextId = planets.Count;
@@ -332,6 +342,16 @@ public static partial class StarSystemGenerator
 
             int idx = dimensions.ResolveAxialIndex(coord, out _);
             PlanetKind kind = SelectPlanetKind(placedPlanets, systemSeed);
+            PlanetBodyKind? bodyKind = null;
+            string? archetypeId = null;
+            if (customPlanets is { Count: > 0 } && placedPlanets < customPlanets.Count)
+            {
+                PlanetArchetypeDefinition customArch = customPlanets[(customOffset + placedPlanets) % customPlanets.Count];
+                kind = customArch.PlanetType;
+                bodyKind = customArch.BodyKind;
+                archetypeId = customArch.Id;
+            }
+
             string name = OuterPlanetNames[placedPlanets];
             WorldSeed planetSeed = systemSeed.Derive((ulong)(placedPlanets + 1) * 0x4F55_5445_5201UL);
 
@@ -341,7 +361,9 @@ public static partial class StarSystemGenerator
                 Name: name,
                 Kind: kind,
                 SystemCoord: coord,
-                PlanetSeed: planetSeed));
+                PlanetSeed: planetSeed,
+                BodyKind: bodyKind,
+                ArchetypeId: archetypeId));
             placedPlanets++;
         }
 
@@ -387,6 +409,25 @@ public static partial class StarSystemGenerator
                 objects[idx] = SpaceObjectKind.Nebula;
             }
         }
+    }
+
+    private static List<PlanetArchetypeDefinition>? CollectCustomPlanetArchetypes(IGameContentCatalog? contentCatalog)
+    {
+        if (contentCatalog is null || ReferenceEquals(contentCatalog, GameContentCatalog.Default))
+        {
+            return null;
+        }
+
+        List<PlanetArchetypeDefinition>? custom = null;
+        foreach (PlanetArchetypeDefinition archetype in contentCatalog.PlanetArchetypes)
+        {
+            if (!GameContentCatalog.Default.TryGetPlanetArchetype(archetype.Id, out _))
+            {
+                (custom ??= []).Add(archetype);
+            }
+        }
+
+        return custom;
     }
 
     private static PlanetKind SelectPlanetKind(int planetIndex, WorldSeed seed)

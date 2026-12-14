@@ -1,5 +1,6 @@
 using Civitas.Application.Presentation;
 using Civitas.Application.UndoRedo;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
@@ -89,13 +90,13 @@ public partial class Main
                 foreach (HexCoord step in _dragPreviewPath.Steps)
                 {
                     TerrainKind stepTerrain = _sceneBuilder.Session.GetTerrain(step);
-                    if (!stepTerrain.IsPassableByLandUnit())
+                    if (!GameContentCatalog.IsTerrainPassable(_sceneBuilder.Session.ContentCatalog, stepTerrain))
                     {
                         break;
                     }
 
                     bool isRoad = _sceneBuilder.Session.RoadTiles.Contains(step);
-                    int rawCost = stepTerrain.GetMovementCost();
+                    int rawCost = GameContentCatalog.GetTerrainMovementCost(_sceneBuilder.Session.ContentCatalog, stepTerrain);
                     int stepCost;
                     if (isRoad && strideReady)
                     {

@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <None Include="..\..\samples\universe.json" Link="samples\universe.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\data\catalogs\*.json" Link="data\catalogs\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

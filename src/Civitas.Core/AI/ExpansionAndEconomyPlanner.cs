@@ -117,8 +117,9 @@ public static class ExpansionAndEconomyPlanner
 
         foreach (HexCoord campCoord in rival.CampPositions)
         {
-            int localYield = ComputeRevealedNeighborhoodYield(view, campCoord, rival.HasSpaceport);
-            int utility = checked((weights.EconomyWeight * 5) + (weights.ExpandWeight * 3) + (localYield * 2));
+            long localYield = ComputeRevealedNeighborhoodYield(view, campCoord, rival.HasSpaceport);
+            long rawUtility = (weights.EconomyWeight * 5L) + (weights.ExpandWeight * 3L) + (localYield * 2L);
+            int utility = (int)Math.Clamp(rawUtility, int.MinValue, int.MaxValue);
             candidates.Add(new AiTurnDecision(
                 utilityScore: utility,
                 actionKind: AiActionKind.UpgradeToCity,
@@ -142,12 +143,13 @@ public static class ExpansionAndEconomyPlanner
         HexCoord settlerPos = rival.Settler.Position;
         if (view.IsRevealedPassableTile(settlerPos, allowOwnSettlement: false))
         {
-            int localYield = ComputeRevealedNeighborhoodYield(view, settlerPos, rival.HasSpaceport);
+            long localYield = ComputeRevealedNeighborhoodYield(view, settlerPos, rival.HasSpaceport);
             bool hasOwnNeighborSettlement = HasSettlementWithinDistance(view, rival, settlerPos, maxDist: 1);
             int spacingModifier = hasOwnNeighborSettlement ? -35 : 22;
-            int depositBonus = GetRevealedDepositYield(view, settlerPos, rival.HasSpaceport) * 6;
+            long depositBonus = GetRevealedDepositYield(view, settlerPos, rival.HasSpaceport) * 6L;
 
-            int settleUtility = checked((weights.ExpandWeight * 4) + (localYield * 3) + depositBonus + spacingModifier);
+            long rawSettleUtility = (weights.ExpandWeight * 4L) + (localYield * 3L) + depositBonus + spacingModifier;
+            int settleUtility = (int)Math.Clamp(rawSettleUtility, int.MinValue, int.MaxValue);
             if (settleUtility > 0)
             {
                 candidates.Add(new AiTurnDecision(
@@ -220,29 +222,30 @@ public static class ExpansionAndEconomyPlanner
             reason: "Prepare Spaceport orbital probe and colonization payload."));
     }
 
-    private static int ComputeRevealedNeighborhoodYield(FogFilteredPlanetView view, HexCoord center, bool hasSpaceport)
+    private static long ComputeRevealedNeighborhoodYield(FogFilteredPlanetView view, HexCoord center, bool hasSpaceport)
     {
-        int score = GetSingleRevealedTileScore(view, center, hasSpaceport);
+        long score = GetSingleRevealedTileScore(view, center, hasSpaceport);
         foreach (HexDirection dir in HexDirectionExtensions.All)
         {
             if (view.Dimensions.TryResolveNeighbor(center, dir, out HexCoord neighbor))
             {
-                score = checked(score + GetSingleRevealedTileScore(view, neighbor, hasSpaceport));
+                score += GetSingleRevealedTileScore(view, neighbor, hasSpaceport);
             }
         }
 
         return score;
     }
 
-    private static int GetSingleRevealedTileScore(FogFilteredPlanetView view, HexCoord coord, bool hasSpaceport)
+    private static long GetSingleRevealedTileScore(FogFilteredPlanetView view, HexCoord coord, bool hasSpaceport)
     {
         if (!view.TryGetRevealedTerrain(coord, out TerrainKind terrain))
         {
-            return 0;
+            return 0L;
         }
 
-        int total = PlanetTurnSession.GetTerrainBaseYield(terrain).TotalPlanetary;
-        return checked(total + GetRevealedDepositYield(view, coord, hasSpaceport));
+        ResourceYield baseYield = PlanetTurnSession.GetTerrainBaseYield(terrain, view.ContentCatalog);
+        long total = (long)baseYield.Food + baseYield.Materials + baseYield.Energy + baseYield.Credits;
+        return total + GetRevealedDepositYield(view, coord, hasSpaceport);
     }
 
     private static int GetBestWorkedDepositYield(FogFilteredPlanetView view, HexCoord coord, bool hasSpaceport)

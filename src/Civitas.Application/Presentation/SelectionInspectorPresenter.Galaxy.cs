@@ -75,6 +75,7 @@ public sealed partial class SelectionInspectorPresenter
         SpaceObjectKind obj = galMap.GetObject(col, row);
         SpaceUnitState? unitAtCoord = ResolveSpaceUnitAtCoord(galSession.Units, canonicalCoord, explicitUnit);
         InspectorUnitStats? unitStats = BuildSpaceUnitStats(
+            galSession.ContentCatalog,
             unitAtCoord,
             explicitUnit,
             canLand: false,
@@ -255,6 +256,7 @@ public sealed partial class SelectionInspectorPresenter
     }
 
     private InspectorUnitStats? BuildSpaceUnitStats(
+        Civitas.Core.Catalogs.IGameContentCatalog? contentCatalog,
         SpaceUnitState? unit,
         SpaceUnitState? explicitUnit,
         bool canLand,
@@ -281,7 +283,7 @@ public sealed partial class SelectionInspectorPresenter
 
         return new InspectorUnitStats(
             UnitId: unit.Id,
-            DisplayName: _localization.GetSpaceUnitName(unit.Kind),
+            DisplayName: _localization.GetSpaceUnitName(contentCatalog, unit.Kind, unit.OwnerCivId, unit.Scale),
             OwnerDisplay: ownerDisplay,
             IsPlayerOwned: isPlayer,
             IsSelected: isSelected,

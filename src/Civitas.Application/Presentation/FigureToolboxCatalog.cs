@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Simulation;
 using Civitas.Core.Units;
 
@@ -51,8 +52,8 @@ public sealed record FigureToolboxEntry(
     /// <summary>
     /// Returns whether this figure may be placed onto <paramref name="terrain"/>.
     /// </summary>
-    public bool CanPlaceOnTerrain(TerrainKind terrain) =>
-        FigureToolboxCatalog.CanPlaceOnTerrain(this, terrain);
+    public bool CanPlaceOnTerrain(TerrainKind terrain, IGameContentCatalog? contentCatalog = null) =>
+        FigureToolboxCatalog.CanPlaceOnTerrain(this, terrain, contentCatalog);
 }
 
 /// <summary>
@@ -234,7 +235,10 @@ public static class FigureToolboxCatalog
     /// <summary>
     /// Evaluates whether <paramref name="entry"/> may be placed on <paramref name="terrain"/>.
     /// </summary>
-    public static bool CanPlaceOnTerrain(FigureToolboxEntry entry, TerrainKind terrain)
+    public static bool CanPlaceOnTerrain(
+        FigureToolboxEntry entry,
+        TerrainKind terrain,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (!Enum.IsDefined(terrain))
@@ -244,7 +248,7 @@ public static class FigureToolboxCatalog
 
         return entry.TerrainRule switch
         {
-            FigureTerrainRule.LandPassable => terrain.IsPassableByLandUnit(),
+            FigureTerrainRule.LandPassable => GameContentCatalog.IsTerrainPassable(contentCatalog, terrain),
             FigureTerrainRule.Water => terrain.IsWaterTerrain(),
             FigureTerrainRule.AnyInBounds => true,
             _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.TerrainRule, "FigureTerrainRule must be a defined enum value."),

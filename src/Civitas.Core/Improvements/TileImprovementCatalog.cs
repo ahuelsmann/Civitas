@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 
@@ -55,21 +56,29 @@ public static class TileImprovementCatalog
     /// <summary>
     /// Returns whether <paramref name="kind"/> can be constructed on <paramref name="terrain"/> with optional <paramref name="deposit"/>.
     /// </summary>
-    public static bool CanBuild(TileImprovementKind kind, TerrainKind terrain, TileResourceDeposit? deposit)
+    public static bool CanBuild(
+        TileImprovementKind kind,
+        TerrainKind terrain,
+        TileResourceDeposit? deposit,
+        IGameContentCatalog? contentCatalog = null)
     {
         if (!Enum.IsDefined(kind))
         {
             throw new ArgumentOutOfRangeException(nameof(kind), kind, "TileImprovementKind must be a defined enum value.");
         }
 
-        return TryGetSpec(kind, out TileImprovementSpec? spec) && spec.CanBuildOn(terrain, deposit);
+        return TryGetSpec(kind, out TileImprovementSpec? spec) && spec.CanBuildOn(terrain, deposit, contentCatalog);
     }
 
     /// <summary>
     /// Calculates the per-turn <see cref="ResourceYield"/> bonus granted by <paramref name="kind"/> on
     /// <paramref name="terrain"/> with optional <paramref name="deposit"/>.
     /// </summary>
-    public static ResourceYield GetYieldBonus(TileImprovementKind kind, TerrainKind terrain, TileResourceDeposit? deposit)
+    public static ResourceYield GetYieldBonus(
+        TileImprovementKind kind,
+        TerrainKind terrain,
+        TileResourceDeposit? deposit,
+        IGameContentCatalog? contentCatalog = null)
     {
         if (!Enum.IsDefined(kind))
         {
@@ -77,7 +86,7 @@ public static class TileImprovementCatalog
         }
 
         return TryGetSpec(kind, out TileImprovementSpec? spec)
-            ? spec.CalculateYieldBonus(terrain, deposit)
+            ? spec.CalculateYieldBonus(terrain, deposit, contentCatalog)
             : ResourceYield.Zero;
     }
 
@@ -86,14 +95,17 @@ public static class TileImprovementCatalog
     /// <paramref name="deposit"/> (preferring deposit-matched extractors before generic terrain improvements),
     /// or <see cref="TileImprovementKind.None"/> if none apply.
     /// </summary>
-    public static TileImprovementKind ResolveBestImprovement(TerrainKind terrain, TileResourceDeposit? deposit)
+    public static TileImprovementKind ResolveBestImprovement(
+        TerrainKind terrain,
+        TileResourceDeposit? deposit,
+        IGameContentCatalog? contentCatalog = null)
     {
         if (deposit is { } dep)
         {
             foreach (TileImprovementKind candidate in PriorityOrder)
             {
                 TileImprovementSpec spec = Specs[candidate];
-                if (ContainsDeposit(spec.AllowedDeposits, dep.Flavor) && spec.CanBuildOn(terrain, deposit))
+                if (ContainsDeposit(spec.AllowedDeposits, dep.Flavor) && spec.CanBuildOn(terrain, deposit, contentCatalog))
                 {
                     return candidate;
                 }
@@ -102,7 +114,7 @@ public static class TileImprovementCatalog
 
         foreach (TileImprovementKind candidate in PriorityOrder)
         {
-            if (Specs[candidate].CanBuildOn(terrain, deposit))
+            if (Specs[candidate].CanBuildOn(terrain, deposit, contentCatalog))
             {
                 return candidate;
             }
@@ -114,12 +126,15 @@ public static class TileImprovementCatalog
     /// <summary>
     /// Returns all valid buildable improvements for <paramref name="terrain"/> and <paramref name="deposit"/>.
     /// </summary>
-    public static IReadOnlyList<TileImprovementKind> GetAvailableImprovements(TerrainKind terrain, TileResourceDeposit? deposit)
+    public static IReadOnlyList<TileImprovementKind> GetAvailableImprovements(
+        TerrainKind terrain,
+        TileResourceDeposit? deposit,
+        IGameContentCatalog? contentCatalog = null)
     {
         var matches = new List<TileImprovementKind>(2);
         foreach (TileImprovementKind candidate in PriorityOrder)
         {
-            if (Specs[candidate].CanBuildOn(terrain, deposit))
+            if (Specs[candidate].CanBuildOn(terrain, deposit, contentCatalog))
             {
                 matches.Add(candidate);
             }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Civitas.Application.Localization;
 using Civitas.Core.AI;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
@@ -69,7 +70,7 @@ public sealed partial class SelectionInspectorPresenter
                     new(PropLabel("Visibility"), _localization.Get("inspector.planet.unexplored_val"), InspectorPropertyTone.Muted),
                     new(PropLabel("Terrain"), _localization.Get("inspector.planet.unknown_val"), InspectorPropertyTone.Muted),
                     new(PropLabel("Resources"), _localization.Get("inspector.planet.unscanned_val"), InspectorPropertyTone.Muted),
-                    new(PropLabel("Weather"), bodyKind.SupportsWeather() ? _localization.Get("inspector.planet.unknown_val") : _localization.Get("inspector.planet.airless"), InspectorPropertyTone.Muted),
+                    new(PropLabel("Weather"), session.HasAtmosphere ? _localization.Get("inspector.planet.unknown_val") : _localization.Get("inspector.planet.airless"), InspectorPropertyTone.Muted),
                 ],
                 UnitStats: null,
                 ControlsHint: _localization.Get("inspector.planet.unexplored_hint"),
@@ -82,23 +83,23 @@ public sealed partial class SelectionInspectorPresenter
             : TerrainVariant.Standard;
         TerrainVariant effectiveVariant = TerrainVariantCatalog.ResolveEffectiveVariant(bodyKind, terrain, rawVariant);
         string variantName = _localization.GetTerrainVariantName(terrain, effectiveVariant, bodyKind);
-        string terrainLabel = string.Create(CultureInfo.InvariantCulture, $"{_localization.GetTerrainName(terrain)} · {variantName}");
+        string biomeName = _localization.GetBiomeName(session.ContentCatalog, terrain, session.PlanetArchetypeId);
+        string terrainLabel = string.Create(CultureInfo.InvariantCulture, $"{biomeName} · {variantName}");
 
         bool hasRoad = session.RoadTiles.Contains(canonicalCoord);
         bool hasRiver = session.HasRiver(canonicalCoord);
         SettlementStage settlementStage = session.GetSettlementStage(canonicalCoord);
         bool hasSettlementFreshWater = !hasRiver && settlementStage != SettlementStage.None && session.HasFreshWaterAccess(canonicalCoord);
-        string passabilityText = FormatPassabilityAndDefense(terrain, hasRoad);
+        string passabilityText = FormatPassabilityAndDefense(session.ContentCatalog, terrain, hasRoad);
 
         string climateText = ResolveClimateBiome(bodyKind, planetMap.Kind, terrain, row, session.Dimensions.Height);
         TileResourceDeposit? deposit = session.GetResourceDeposit(col, row);
         TileImprovementKind improvement = session.GetTileImprovement(col, row);
         bool isWorked = session.IsTileWorked(canonicalCoord);
-        bool hasVisibleVolcanicAsh = terrain.IsPassableByLandUnit() && HasAdjacentVolcano(session, canonicalCoord, isFogEnabled);
+        bool hasVisibleVolcanicAsh = GameContentCatalog.IsTerrainPassable(session.ContentCatalog, terrain) && HasAdjacentVolcano(session, canonicalCoord, isFogEnabled);
         bool includeLiveWeatherInYield = !isFogEnabled || vis == VisibilityState.Visible;
         ResourceYield tileYield = CalculateFogSafeTileYield(
             session,
-            bodyKind,
             terrain,
             deposit,
             improvement,
@@ -125,15 +126,16 @@ public sealed partial class SelectionInspectorPresenter
             explicitUnit,
             isSettlerSelected);
 
+        bool isPassable = GameContentCatalog.IsTerrainPassable(session.ContentCatalog, terrain);
         bool hasPositiveYield =
-            tileYield.Food + tileYield.Materials + tileYield.Energy + tileYield.Credits +
-            tileYield.SpaceMetals + tileYield.FusionFuel + tileYield.Exotics > 0;
+            (long)tileYield.Food + tileYield.Materials + tileYield.Energy + tileYield.Credits +
+            tileYield.SpaceMetals + tileYield.FusionFuel + tileYield.Exotics > 0L;
 
         var properties = new List<InspectorPropertyEntry>(12)
         {
             new(PropLabel("Terrain"), terrainLabel, InspectorPropertyTone.AccentCyan),
             new(PropLabel("Climate"), climateText, InspectorPropertyTone.Neutral),
-            new(PropLabel("Access"), passabilityText, terrain.IsPassableByLandUnit() ? InspectorPropertyTone.Positive : InspectorPropertyTone.Warning),
+            new(PropLabel("Access"), passabilityText, isPassable ? InspectorPropertyTone.Positive : InspectorPropertyTone.Warning),
             new(PropLabel("Yield"), FormatTileYieldProperty(tileYield, isWorked, yieldBreakdown), hasPositiveYield ? InspectorPropertyTone.Positive : InspectorPropertyTone.Muted),
         };
 
@@ -160,7 +162,7 @@ public sealed partial class SelectionInspectorPresenter
                 deposit is { } d && (d.RequiresSpaceport || d.Kind.IsSpace()) && !session.HasSpaceport
                     ? null
                     : deposit;
-            ResourceYield impBonus = TileImprovementCatalog.GetYieldBonus(improvement, terrain, effectiveImpDeposit);
+            ResourceYield impBonus = TileImprovementCatalog.GetYieldBonus(improvement, terrain, effectiveImpDeposit, session.ContentCatalog);
             string impText = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{_localization.GetImprovementName(improvement)} ({FormatStandardYield(impBonus)})");
@@ -172,7 +174,7 @@ public sealed partial class SelectionInspectorPresenter
             hasRoad ? _localization.Get("inspector.planet.road_paved") : _localization.Get("inspector.planet.road_none"),
             hasRoad ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted));
 
-        (string weatherText, InspectorPropertyTone weatherTone) = FormatPlanetWeather(session, bodyKind, terrain, canonicalCoord, vis);
+        (string weatherText, InspectorPropertyTone weatherTone) = FormatPlanetWeather(session, terrain, canonicalCoord, vis);
         properties.Add(new(PropLabel("Weather"), weatherText, weatherTone));
 
         (string ownerText, InspectorPropertyTone ownerTone) = FormatTerritoryAndBorder(
@@ -205,6 +207,7 @@ public sealed partial class SelectionInspectorPresenter
 
         (string title, string subtitle, string summary) = BuildPlanetHeaderAndSummary(
             planetName,
+            session.ContentCatalog,
             terrainLabel,
             passabilityText,
             unitStats,

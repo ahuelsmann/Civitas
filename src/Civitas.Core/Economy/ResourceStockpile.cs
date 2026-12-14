@@ -152,6 +152,15 @@ public sealed class ResourceStockpile
         _balances[(int)ResourceKind.Exotics] = nextExotics;
     }
 
+    internal void AddYieldsSaturating(ResourceYield yield)
+    {
+        foreach (ResourceKind kind in ResourceKindExtensions.All)
+        {
+            int index = (int)kind;
+            _balances[index] = (int)Math.Min((long)_balances[index] + yield.Get(kind), int.MaxValue);
+        }
+    }
+
     /// <summary>
     /// Returns an immutable <see cref="ResourceYield"/> snapshot of all current stockpile balances.
     /// </summary>

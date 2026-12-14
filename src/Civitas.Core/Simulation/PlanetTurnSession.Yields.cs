@@ -1,4 +1,5 @@
 using Civitas.Core.AI;
+using Civitas.Core.Catalogs;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
@@ -47,6 +48,15 @@ public sealed partial class PlanetTurnSession
         };
 
     /// <summary>
+    /// Returns the base terrain per-turn <see cref="ResourceYield"/> when <paramref name="terrain"/> is worked by a settlement,
+    /// consulting <paramref name="contentCatalog"/> before falling back to built-in terrain yields.
+    /// </summary>
+    public static ResourceYield GetTerrainBaseYield(TerrainKind terrain, IGameContentCatalog? contentCatalog) =>
+        contentCatalog is not null && contentCatalog.TryGetBiomeByTerrain(terrain, out BiomeDefinition? biome)
+            ? biome.BaseYield
+            : GetTerrainBaseYield(terrain);
+
+    /// <summary>
     /// Calculates the per-turn <see cref="ResourceYield"/> of working the tile at <paramref name="coord"/>
     /// (terrain yield plus any active <see cref="TileResourceDeposit"/>).
     /// </summary>
@@ -57,9 +67,12 @@ public sealed partial class PlanetTurnSession
     /// Calculates the per-turn <see cref="ResourceYield"/> collected from active <see cref="BorderTileKind.BorderCrossing"/>
     /// tariffs (<see cref="BorderCrossingRegime.Customs"/> +3 Credits, <see cref="BorderCrossingRegime.Open"/> +1 Credit).
     /// </summary>
-    public ResourceYield CalculateBorderTariffYield()
+    public ResourceYield CalculateBorderTariffYield() =>
+        new(credits: (int)Math.Min(CalculateBorderTariffYieldLong(), int.MaxValue));
+
+    private long CalculateBorderTariffYieldLong()
     {
-        int credits = 0;
+        long credits = 0;
         ReadOnlySpan<TileBorderState> tiles = BorderGrid.Tiles;
         for (int i = 0; i < tiles.Length; i++)
         {
@@ -75,16 +88,15 @@ public sealed partial class PlanetTurnSession
                 continue;
             }
 
-            credits = checked(credits + (tile.CrossingRegime switch
+            credits += tile.CrossingRegime switch
             {
                 BorderCrossingRegime.Customs => 3,
                 BorderCrossingRegime.Open => 1,
                 _ => 0,
-            }));
+            };
         }
 
-        credits = checked(credits + Sites.CalculateTotalBorderTariffBonus(PlayerCivilizationId));
-        return new ResourceYield(credits: credits);
+        return credits + Sites.CalculateTotalBorderTariffBonusLong(PlayerCivilizationId);
     }
 
     /// <summary>
@@ -100,19 +112,21 @@ public sealed partial class PlanetTurnSession
             return ResourceYield.Zero;
         }
 
-        SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(site.Kind);
-        ResourceYield total = Sites.CalculateSiteBonusYield(canonicalCoord);
+        SpecializedSiteSpec spec = Sites.GetSiteSpec(site.Kind);
+        var total = new ResourceYieldAccumulator();
+        total.Add(spec.BaseYieldPerTurn);
+        total.AddCredits(spec.BorderTariffBonus);
         if (_cityMaps.TryGetValue(centerIndex, out CityMap? cityMap))
         {
-            total = total.Add(cityMap.CalculateTurnYield());
+            total.Add(cityMap.CalculateTurnYield());
         }
 
         if (spec.WorkedTileRadius > 0)
         {
-            total = AddWorkedTilesInRadius(centerIndex, spec.WorkedTileRadius, [], total);
+            AddWorkedTilesInRadius(centerIndex, spec.WorkedTileRadius, [], ref total);
         }
 
-        return total;
+        return total.ToResourceYield();
     }
 
     /// <summary>
@@ -132,13 +146,15 @@ public sealed partial class PlanetTurnSession
             return ResourceYield.Zero;
         }
 
-        ResourceYield total = CalculateSettlementBaseYield(stage);
+        var total = new ResourceYieldAccumulator();
+        total.Add(CalculateSettlementBaseYield(stage));
         if (_cityMaps.TryGetValue(centerIndex, out CityMap? cityMap))
         {
-            total = total.Add(cityMap.CalculateTurnYield());
+            total.Add(cityMap.CalculateTurnYield());
         }
 
-        return AddWorkedTilesInRadius(centerIndex, radius: 1, [], total);
+        AddWorkedTilesInRadius(centerIndex, radius: 1, [], ref total);
+        return total.ToResourceYield();
     }
 
     /// <summary>
@@ -163,7 +179,7 @@ public sealed partial class PlanetTurnSession
 
         foreach (SpecializedSiteState site in Sites.GetSitesByOwner(PlayerCivilizationId))
         {
-            int radius = SpecializedSiteCatalog.GetSpec(site.Kind).WorkedTileRadius;
+            int radius = Sites.GetSiteSpec(site.Kind).WorkedTileRadius;
             if (radius > 0 && FogFilteredPlanetView.ComputeWrappedDistance(Dimensions, site.Position, canonicalTarget) <= radius)
             {
                 return true;
@@ -180,56 +196,44 @@ public sealed partial class PlanetTurnSession
     /// </summary>
     public ResourceYield CalculateTurnYield()
     {
-        ResourceYield total = CalculateBorderTariffYield();
+        var total = new ResourceYieldAccumulator();
+        total.AddCredits(CalculateBorderTariffYieldLong());
         IReadOnlyList<SpecializedSiteState> playerSites = Sites.GetSitesByOwner(PlayerCivilizationId);
         if (_settlements.Count == 0 && playerSites.Count == 0)
         {
-            return total;
+            return total.ToResourceYield();
         }
 
         var workedIndices = new HashSet<int>();
         foreach ((int tileIndex, SettlementStage stage) in _settlements)
         {
-            total = total.Add(CalculateSettlementBaseYield(stage));
+            total.Add(CalculateSettlementBaseYield(stage));
             if (_cityMaps.TryGetValue(tileIndex, out CityMap? cityMap))
             {
-                total = total.Add(cityMap.CalculateTurnYield());
+                total.Add(cityMap.CalculateTurnYield());
             }
 
-            total = AddWorkedTilesInRadius(tileIndex, radius: 1, workedIndices, total);
+            AddWorkedTilesInRadius(tileIndex, radius: 1, workedIndices, ref total);
         }
 
         foreach (SpecializedSiteState site in playerSites)
         {
-            SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(site.Kind);
-            total = total.Add(spec.BaseYieldPerTurn);
+            SpecializedSiteSpec spec = Sites.GetSiteSpec(site.Kind);
+            total.Add(spec.BaseYieldPerTurn);
             int siteTileIndex = Dimensions.ResolveAxialIndex(site.Position, out _);
             if (_cityMaps.TryGetValue(siteTileIndex, out CityMap? cityMap))
             {
-                total = total.Add(cityMap.CalculateTurnYield());
+                total.Add(cityMap.CalculateTurnYield());
             }
 
             if (spec.WorkedTileRadius > 0)
             {
-                total = AddWorkedTilesInRadius(siteTileIndex, spec.WorkedTileRadius, workedIndices, total);
+                AddWorkedTilesInRadius(siteTileIndex, spec.WorkedTileRadius, workedIndices, ref total);
             }
         }
 
-        int upkeepCredits = Sites.CalculateTotalGarrisonUpkeep(PlayerCivilizationId);
-        if (upkeepCredits > 0)
-        {
-            int netCredits = Math.Max(0, total.Credits - upkeepCredits);
-            total = new ResourceYield(
-                food: total.Food,
-                materials: total.Materials,
-                energy: total.Energy,
-                credits: netCredits,
-                spaceMetals: total.SpaceMetals,
-                fusionFuel: total.FusionFuel,
-                exotics: total.Exotics);
-        }
-
-        return total;
+        long upkeepCredits = Sites.CalculateTotalGarrisonUpkeepLong(PlayerCivilizationId);
+        return total.ToResourceYield(creditDeduction: upkeepCredits);
     }
 
     internal static ResourceYield CalculateTileYield(
@@ -237,15 +241,30 @@ public sealed partial class PlanetTurnSession
         TileResourceDeposit? deposit,
         bool hasSpaceport,
         TileImprovementKind improvement = TileImprovementKind.None,
-        bool hasRiver = false)
+        bool hasRiver = false,
+        IGameContentCatalog? contentCatalog = null)
     {
-        ResourceYield yield = GetTerrainBaseYield(terrain);
+        var tile = new ResourceYieldAccumulator();
+        AccumulateTileYield(terrain, deposit, hasSpaceport, improvement, hasRiver, contentCatalog, ref tile);
+        return tile.ToResourceYield();
+    }
+
+    private static void AccumulateTileYield(
+        TerrainKind terrain,
+        TileResourceDeposit? deposit,
+        bool hasSpaceport,
+        TileImprovementKind improvement,
+        bool hasRiver,
+        IGameContentCatalog? contentCatalog,
+        ref ResourceYieldAccumulator tile)
+    {
+        tile.Add(GetTerrainBaseYield(terrain, contentCatalog));
         if (deposit is { } dep)
         {
             bool needsSpaceport = dep.RequiresSpaceport || dep.Kind.IsSpace();
             if (!needsSpaceport || hasSpaceport)
             {
-                yield = yield.Add(dep.ToYield());
+                tile.Add(dep.ToYield());
             }
         }
 
@@ -255,15 +274,13 @@ public sealed partial class PlanetTurnSession
                 deposit is { } d && (d.RequiresSpaceport || d.Kind.IsSpace()) && !hasSpaceport
                     ? null
                     : deposit;
-            yield = yield.Add(TileImprovementCatalog.GetYieldBonus(improvement, terrain, effectiveImprovementDeposit));
+            tile.Add(TileImprovementCatalog.GetYieldBonus(improvement, terrain, effectiveImprovementDeposit, contentCatalog));
         }
 
         if (hasRiver && !terrain.IsWaterTerrain())
         {
-            yield = yield.Add(new ResourceYield(food: 1));
+            tile.AddFood(1L);
         }
-
-        return yield;
     }
 
     private bool HasSufficientResources(ResourceYield cost)
@@ -279,42 +296,159 @@ public sealed partial class PlanetTurnSession
         return true;
     }
 
-    private ResourceYield AddWorkedTilesInRadius(int centerIndex, int radius, HashSet<int> workedIndices, ResourceYield total)
+    private void AddWorkedTilesInRadius(int centerIndex, int radius, HashSet<int> workedIndices, ref ResourceYieldAccumulator total)
     {
+        // On any WxH odd-r grid, max hex distance between two in-bounds tiles is <= (W - 1) + ceil((H - 1)/2) < W + H.
+        if ((long)radius >= (long)Dimensions.Width + Dimensions.Height)
+        {
+            for (int tileIndex = 0; tileIndex < Dimensions.TotalTiles; tileIndex++)
+            {
+                if (workedIndices.Add(tileIndex))
+                {
+                    AccumulateTileIndexYield(tileIndex, ref total);
+                }
+            }
+
+            return;
+        }
+
         HexCoord center = HexCoord.FromOffset(
             centerIndex % Dimensions.Width,
             centerIndex / Dimensions.Width);
 
-        for (int dr = -radius; dr <= radius; dr++)
+        int drMin = Math.Max(-radius, -center.R);
+        int drMax = Math.Min(radius, (Dimensions.Height - 1) - center.R);
+        for (int dr = drMin; dr <= drMax; dr++)
         {
+            int row = center.R + dr;
+            int rowOffset = row * Dimensions.Width;
+            int rowHalf = (row - (row & 1)) / 2;
             int dqMin = Math.Max(-radius, -dr - radius);
             int dqMax = Math.Min(radius, -dr + radius);
-            for (int dq = dqMin; dq <= dqMax; dq++)
+
+            if (Dimensions.WrapsEastWest)
             {
-                var candidate = new HexCoord(center.Q + dq, center.R + dr);
-                if (Dimensions.TryResolveAxialIndex(candidate, out int tileIndex, out _) &&
-                    workedIndices.Add(tileIndex))
+                if ((long)dqMax - dqMin + 1 >= Dimensions.Width)
                 {
-                    total = total.Add(CalculateTileIndexYield(tileIndex));
+                    for (int col = 0; col < Dimensions.Width; col++)
+                    {
+                        int tileIndex = rowOffset + col;
+                        if (workedIndices.Add(tileIndex))
+                        {
+                            AccumulateTileIndexYield(tileIndex, ref total);
+                        }
+                    }
+
+                    continue;
+                }
+
+                for (int dq = dqMin; dq <= dqMax; dq++)
+                {
+                    int col = Dimensions.WrapOffsetColumn(center.Q + dq + rowHalf);
+                    int tileIndex = rowOffset + col;
+                    if (workedIndices.Add(tileIndex))
+                    {
+                        AccumulateTileIndexYield(tileIndex, ref total);
+                    }
+                }
+            }
+            else
+            {
+                int colShift = center.Q + rowHalf;
+                int clampedDqMin = Math.Max(dqMin, -colShift);
+                int clampedDqMax = Math.Min(dqMax, (Dimensions.Width - 1) - colShift);
+
+                for (int dq = clampedDqMin; dq <= clampedDqMax; dq++)
+                {
+                    int tileIndex = rowOffset + colShift + dq;
+                    if (workedIndices.Add(tileIndex))
+                    {
+                        AccumulateTileIndexYield(tileIndex, ref total);
+                    }
                 }
             }
         }
+    }
 
-        return total;
+    private struct ResourceYieldAccumulator
+    {
+        private long _food;
+        private long _materials;
+        private long _energy;
+        private long _credits;
+        private long _spaceMetals;
+        private long _fusionFuel;
+        private long _exotics;
+
+        public void Add(ResourceYield yield)
+        {
+            _food += yield.Food;
+            _materials += yield.Materials;
+            _energy += yield.Energy;
+            _credits += yield.Credits;
+            _spaceMetals += yield.SpaceMetals;
+            _fusionFuel += yield.FusionFuel;
+            _exotics += yield.Exotics;
+        }
+
+        public void Add(in ResourceYieldAccumulator other)
+        {
+            _food += other._food;
+            _materials += other._materials;
+            _energy += other._energy;
+            _credits += other._credits;
+            _spaceMetals += other._spaceMetals;
+            _fusionFuel += other._fusionFuel;
+            _exotics += other._exotics;
+        }
+
+        public void AddFood(long food) => _food += food;
+
+        public void AddCredits(long credits) => _credits += credits;
+
+        public void ApplyWeather(WeatherKind weather, bool hasSpaceEraEnergyBonus)
+        {
+            (int foodDelta, int materialsDelta, int energyDelta, int creditsDelta) =
+                WeatherSimulation.GetWeatherDeltas(weather, hasSpaceEraEnergyBonus);
+            _food = Math.Max(0L, _food + foodDelta);
+            _materials = Math.Max(0L, _materials + materialsDelta);
+            _energy = Math.Max(0L, _energy + energyDelta);
+            _credits = Math.Max(0L, _credits + creditsDelta);
+        }
+
+        public readonly ResourceYield ToResourceYield(long creditDeduction = 0L) =>
+            new(
+                food: (int)Math.Min(_food, int.MaxValue),
+                materials: (int)Math.Min(_materials, int.MaxValue),
+                energy: (int)Math.Min(_energy, int.MaxValue),
+                credits: (int)Math.Clamp(_credits - creditDeduction, 0L, int.MaxValue),
+                spaceMetals: (int)Math.Min(_spaceMetals, int.MaxValue),
+                fusionFuel: (int)Math.Min(_fusionFuel, int.MaxValue),
+                exotics: (int)Math.Min(_exotics, int.MaxValue));
     }
 
     private ResourceYield CalculateTileIndexYield(int tileIndex)
     {
+        var tile = new ResourceYieldAccumulator();
+        AccumulateTileIndexYield(tileIndex, ref tile);
+        return tile.ToResourceYield();
+    }
+
+    private void AccumulateTileIndexYield(int tileIndex, ref ResourceYieldAccumulator total)
+    {
         TerrainKind tileTerrain = _terrain[tileIndex];
-        ResourceYield yield = CalculateTileYield(
+        var tile = new ResourceYieldAccumulator();
+        AccumulateTileYield(
             tileTerrain,
             _resourceDeposits[tileIndex],
             HasSpaceport,
             _tileImprovements[tileIndex],
-            _riverTiles[tileIndex]);
-        if (tileTerrain.IsPassableByLandUnit() && HasAdjacentVolcano(tileIndex))
+            _riverTiles[tileIndex],
+            ContentCatalog,
+            ref tile);
+        if (GameContentCatalog.IsTerrainPassable(ContentCatalog, tileTerrain) && HasAdjacentVolcano(tileIndex))
         {
-            yield = yield.Add(new ResourceYield(food: 1));
+            tile.AddFood(1L);
         }
 
         if (!tileTerrain.IsWaterTerrain() &&
@@ -322,19 +456,19 @@ public sealed partial class PlanetTurnSession
             _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None &&
             HasAdjacentRiver(tileIndex))
         {
-            yield = yield.Add(new ResourceYield(food: 1));
+            tile.AddFood(1L);
         }
 
-        if (BodyKind.SupportsWeather())
+        if (SupportsAtmosphereAndWeather())
         {
             WeatherKind weather = Weather.GetWeatherAt(tileIndex % Dimensions.Width, tileIndex / Dimensions.Width);
-            if (weather != WeatherKind.Clear && !(weather == WeatherKind.RainCloud && !tileTerrain.IsPassableByLandUnit()))
+            if (weather != WeatherKind.Clear && !(weather == WeatherKind.RainCloud && !GameContentCatalog.IsTerrainPassable(ContentCatalog, tileTerrain)))
             {
-                yield = WeatherSimulation.ApplyWeatherToTileYield(yield, weather, HasSpaceEraUnlocked());
+                tile.ApplyWeather(weather, HasSpaceEraUnlocked());
             }
         }
 
-        return yield;
+        total.Add(in tile);
     }
 
     private bool HasAdjacentVolcano(int tileIndex)

@@ -1,4 +1,5 @@
 using Civitas.Application.Services;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -98,5 +99,53 @@ internal sealed class AsyncCampaignGeneratorServiceTests
                 campaign.HomePlanetSession.HasRiver(campaign.HomePlanetMap.RiverPaths[0].LandTiles[0]),
                 Is.True);
         }
+    }
+
+    [Test]
+    public async Task GenerateCampaignAsyncUsesCatalogSettlerSightRangeWhenRevealingStartingSlice()
+    {
+        var units = new List<UnitDefinition>(GameContentCatalog.Default.Units);
+        int settlerIdx = units.FindIndex(static u => u.Id == "unit.settler");
+        UnitDefinition origSettler = units[settlerIdx];
+        units[settlerIdx] = new UnitDefinition(
+            origSettler.Id,
+            origSettler.UnitType,
+            origSettler.CivilizationId,
+            origSettler.VariantId,
+            origSettler.DisplayNameKey,
+            origSettler.MaxHealth,
+            origSettler.MovementPoints,
+            sightRange: 6,
+            origSettler.AttackStrength,
+            origSettler.DefenseStrength,
+            origSettler.Domain,
+            origSettler.Layer,
+            origSettler.Tags,
+            origSettler.SpaceUnitType,
+            origSettler.ActionPoints,
+            origSettler.RecruitmentCost,
+            origSettler.ArchetypeId);
+        var catalog = new GameContentCatalog(
+            GameContentCatalog.Default.Biomes,
+            units,
+            GameContentCatalog.Default.Sites,
+            GameContentCatalog.Default.Techs,
+            GameContentCatalog.Default.PlanetArchetypes);
+
+        var service = new AsyncCampaignGeneratorService(catalog);
+        MultiScaleCampaignSession campaign = await service.GenerateCampaignAsync(
+            new CampaignGenerationRequest(
+                WorldSeed.Default,
+                PlanetDimensions: new HexMapDimensions(20, 14, wrapsEastWest: true),
+                StarSystemDimensions: new HexMapDimensions(16, 16, wrapsEastWest: false),
+                GalaxyDimensions: new HexMapDimensions(18, 14, wrapsEastWest: false),
+                RivalCount: 0,
+                RevealStartingSlice: true,
+                ContentCatalog: catalog)).ConfigureAwait(false);
+
+        HexCoord start = campaign.HomePlanetMap.StartingSettlerCoord;
+        (int startCol, int startRow) = start.ToOffset();
+        HexCoord sixAway = HexCoord.FromOffset((startCol + 6) % 20, startRow);
+        Assert.That(campaign.HomePlanetSession.Fog.GetVisibility(sixAway), Is.EqualTo(VisibilityState.Visible));
     }
 }

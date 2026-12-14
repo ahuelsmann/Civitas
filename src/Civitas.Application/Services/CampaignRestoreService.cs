@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
@@ -17,6 +18,16 @@ namespace Civitas.Application.Services;
 [CLSCompliant(false)]
 public sealed class CampaignRestoreService : ICampaignRestoreService
 {
+    private readonly IGameContentCatalog? _defaultContentCatalog;
+
+    /// <summary>
+    /// Initializes a new <see cref="CampaignRestoreService"/> with an optional default <see cref="IGameContentCatalog"/>.
+    /// </summary>
+    public CampaignRestoreService(IGameContentCatalog? defaultContentCatalog = null)
+    {
+        _defaultContentCatalog = defaultContentCatalog;
+    }
+
     /// <inheritdoc />
     public MultiScaleCampaignSession RestoreSession(
         CampaignSaveSnapshot snapshot,
@@ -75,7 +86,8 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
             galaxyDims,
             generationOverrides?.InitialStockpile?.Clone(),
             rivalCount,
-            revealStartingSlice);
+            revealStartingSlice,
+            generationOverrides?.ContentCatalog ?? _defaultContentCatalog);
 
         MultiScaleCampaignSession campaign = AsyncCampaignGeneratorService.GenerateSynchronously(request);
 
@@ -88,11 +100,44 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
                 $"Saved campaign location System ({targetSystemCoord.Q}, {targetSystemCoord.R}) / Planet ({targetPlanetCoord.Q}, {targetPlanetCoord.R}) is invalid.");
         }
 
+        if ((snapshot.ActivePlanetKind.HasValue && campaign.ActivePlanetDescriptor.Kind != snapshot.ActivePlanetKind.Value) ||
+            (snapshot.ActivePlanetBodyKind.HasValue && campaign.ActivePlanetSession.BodyKind != snapshot.ActivePlanetBodyKind.Value) ||
+            (!string.IsNullOrWhiteSpace(snapshot.ActivePlanetArchetypeId) &&
+             !string.Equals(campaign.ActivePlanetMap.PlanetArchetypeId, snapshot.ActivePlanetArchetypeId, StringComparison.Ordinal)))
+        {
+            throw new InvalidDataException(
+                $"Saved active planet body ({snapshot.ActivePlanetArchetypeId ?? snapshot.ActivePlanetKind?.ToString()}, {snapshot.ActivePlanetBodyKind}) does not match generated target ({campaign.ActivePlanetMap.PlanetArchetypeId ?? campaign.ActivePlanetDescriptor.Kind.ToString()}, {campaign.ActivePlanetSession.BodyKind}) at ({targetPlanetCoord.Q}, {targetPlanetCoord.R}).");
+        }
+
+        if (snapshot.ActivePlanetBaseTerrainHash.HasValue &&
+            CampaignSaveSnapshot.ComputePlanetMapSignature(campaign.ActivePlanetMap) != snapshot.ActivePlanetBaseTerrainHash.Value)
+        {
+            throw new InvalidDataException(
+                $"Saved active planet base terrain signature does not match current generated terrain at ({targetPlanetCoord.Q}, {targetPlanetCoord.R}).");
+        }
+
+        List<string>? validatedHomeProgressionIds = null;
+        if (!campaign.IsOnHomePlanet && snapshot.HomeUnlockedProgressionNodeIds is not null)
+        {
+            validatedHomeProgressionIds = new List<string>(snapshot.HomeUnlockedProgressionNodeIds.Count);
+            foreach (string nodeId in snapshot.HomeUnlockedProgressionNodeIds)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(nodeId);
+                _ = campaign.HomePlanetSession.Progression.Graph.GetNode(nodeId);
+                validatedHomeProgressionIds.Add(nodeId);
+            }
+        }
+
         campaign.EmpireStockpile.SetBalances(empireStockpile.ToYield());
         if (snapshot.HomeHasSpaceport)
         {
             campaign.HomePlanetSession.HasSpaceport = true;
             campaign.HomeStarSystemSession.HasSpaceport = true;
+        }
+
+        if (validatedHomeProgressionIds is not null)
+        {
+            campaign.HomePlanetSession.Progression.RestoreUnlockedNodes(validatedHomeProgressionIds);
         }
 
         campaign.RestoreTurnNumber(snapshot.TurnNumber);
@@ -120,18 +165,45 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
                 s.IsRevealedToRivals));
 
         IEnumerable<PlanetaryUnitState> units = snapshot.Units
-            .Select(static u => new PlanetaryUnitState(
-                u.Id,
-                u.Kind,
-                new HexCoord(u.Q, u.R),
-                u.OwnerCivId,
-                u.MovementPoints,
-                u.MaxMovementPoints,
-                u.ActionPoints,
-                u.MaxActionPoints,
-                u.Health,
-                u.IsFortified,
-                u.IsStealthed));
+            .Select(u =>
+            {
+                IGameContentCatalog catalog = campaign.ActivePlanetSession.ContentCatalog;
+                Civitas.Core.Catalogs.UnitDefinition? unitDef = null;
+                bool hasCatalogUnit;
+                if (!string.IsNullOrWhiteSpace(u.CatalogUnitId))
+                {
+                    if (!catalog.TryGetUnit(u.CatalogUnitId, out unitDef) ||
+                        unitDef.Layer != MapScale.Planet ||
+                        unitDef.Domain != UnitDomain.Land ||
+                        unitDef.UnitType != u.Kind)
+                    {
+                        throw new InvalidDataException(
+                            $"Saved unit {u.Id} references unknown or incompatible CatalogUnitId '{u.CatalogUnitId}' for unit kind '{u.Kind}'.");
+                    }
+
+                    hasCatalogUnit = true;
+                }
+                else
+                {
+                    hasCatalogUnit = catalog.TryGetUnitVariant(u.Kind, u.OwnerCivId, out unitDef);
+                }
+
+                return new PlanetaryUnitState(
+                    u.Id,
+                    u.Kind,
+                    new HexCoord(u.Q, u.R),
+                    u.OwnerCivId,
+                    u.MovementPoints,
+                    u.MaxMovementPoints,
+                    u.ActionPoints,
+                    u.MaxActionPoints,
+                    u.Health,
+                    u.IsFortified,
+                    u.IsStealthed,
+                    u.VisionRadius ?? (hasCatalogUnit ? unitDef!.SightRange : null),
+                    u.MaxHealth ?? (hasCatalogUnit ? Math.Max(u.Health, unitDef!.MaxHealth) : null),
+                    u.CatalogUnitId ?? (hasCatalogUnit ? unitDef!.Id : null));
+            });
 
         IEnumerable<(HexCoord Coord, TileImprovementKind Kind)> improvements = snapshot.Improvements
             .Select(static i => (new HexCoord(i.Q, i.R), i.Kind));

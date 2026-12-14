@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Civitas.Application.Localization;
 using Civitas.Core.AI;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
@@ -76,7 +77,7 @@ public sealed partial class CampaignLedgerPresenter
         return entries;
     }
 
-    private static List<LedgerRowViewModel> BuildTreesRows(MultiScaleCampaignSession campaign)
+    private List<LedgerRowViewModel> BuildTreesRows(MultiScaleCampaignSession campaign)
     {
         ProgressionState progression = campaign.ActivePlanetSession.Progression;
         var entries = new List<LedgerRowViewModel>(progression.Graph.Nodes.Count);
@@ -95,7 +96,7 @@ public sealed partial class CampaignLedgerPresenter
                     string forkTag = node.ExclusiveBranchGroupId is null ? string.Empty : " [Fork]";
                     string item = string.Create(
                         CultureInfo.InvariantCulture,
-                        $"{node.Name}{forkTag} ({node.CreditCost} Cr)");
+                        $"{_localization.GetProgressionNodeName(node)}{forkTag} ({node.CreditCost} Cr)");
                     string badge = string.Create(
                         CultureInfo.InvariantCulture,
                         $"[{preview.Status.GetBadgeLabel()}]");
@@ -118,7 +119,7 @@ public sealed partial class CampaignLedgerPresenter
     private List<LedgerRowViewModel> BuildRankingsRows(MultiScaleCampaignSession campaign)
     {
         PlanetTurnSession session = campaign.ActivePlanetSession;
-        HexMapDimensions planetDimensions = campaign.PlanetDimensions;
+        HexMapDimensions planetDimensions = session.Dimensions;
         StarSystemTurnSession starSystemSession = campaign.ActiveStarSystemSession;
         StarSystemMap starSystemMap = starSystemSession.Map;
         GalaxyMap galaxyMap = campaign.GalaxySession.Map;
@@ -130,6 +131,7 @@ public sealed partial class CampaignLedgerPresenter
         int cities = session.CountSettlements(SettlementStage.City);
         CampaignEconomySnapshot eco = ComputeEconomy(campaign);
         ResourceYield yield = eco.YieldPerTurn;
+        long totalPlanetary = (long)yield.Food + yield.Materials + yield.Energy + yield.Credits;
         int starVisible = starSystemMap.Fog.CountStates(VisibilityState.Visible);
         int galaxyVisible = galaxyMap.Fog.CountStates(VisibilityState.Visible);
 
@@ -138,7 +140,7 @@ public sealed partial class CampaignLedgerPresenter
         {
             new("Territorial", "Planetary Footprint", string.Create(CultureInfo.InvariantCulture, $"{revealed}/{planetDimensions.TotalTiles} Hexes"), string.Create(CultureInfo.InvariantCulture, $"{visible} Active Vision  |  {visibleBorders} Revealed Border Tiles")),
             new("Civic", "Settlements Founded", string.Create(CultureInfo.InvariantCulture, $"{camps + cities} Total"), string.Create(CultureInfo.InvariantCulture, $"{camps} Pioneer Camp(s)  |  {cities} Ancient City(s)")),
-            new("Economic", "Planetary Net Output", string.Create(CultureInfo.InvariantCulture, $"+{yield.TotalPlanetary} / Turn"), string.Create(CultureInfo.InvariantCulture, $"Food +{yield.Food}  |  Mat +{yield.Materials}  |  Eng +{yield.Energy}  |  Cr +{yield.Credits}")),
+            new("Economic", "Planetary Net Output", string.Create(CultureInfo.InvariantCulture, $"+{totalPlanetary} / Turn"), string.Create(CultureInfo.InvariantCulture, $"Food +{yield.Food}  |  Mat +{yield.Materials}  |  Eng +{yield.Energy}  |  Cr +{yield.Credits}")),
             new("Exploration", "Multi-Scale Reach", "3 Scales", string.Create(CultureInfo.InvariantCulture, $"{campaign.ActivePlanetDescriptor.Name} {revealed}  |  Star System {starVisible}  |  Galaxy {galaxyVisible}  |  Colonies {starSystemSession.ColonizedPlanets.Count}")),
             new("Scientific", "Research Discipline", "Active", string.Create(CultureInfo.InvariantCulture, $"Spaceport: {(session.HasSpaceport ? "Operational" : "Not Built")}  |  Turn {session.TurnNumber}")),
             new("Intelligence", "Signals & Dossiers", "Active", "Fog-of-War isolation enforced across all simulated polities."),
@@ -164,7 +166,7 @@ public sealed partial class CampaignLedgerPresenter
         return entries;
     }
 
-    private static string FormatProgressionDetails(
+    private string FormatProgressionDetails(
         ProgressionState progression,
         ProgressionNode node,
         ProgressionDecisionPreview preview)
@@ -210,11 +212,11 @@ public sealed partial class CampaignLedgerPresenter
             sb.Append("  |  ");
         }
 
-        sb.Append(node.Summary);
+        sb.Append(_localization.GetProgressionNodeSummary(node));
         return sb.ToString();
     }
 
-    private static void AppendSplitCrossTreeUnlocks(
+    private void AppendSplitCrossTreeUnlocks(
         StringBuilder sb,
         IReadOnlyList<ProgressionNode> nodes,
         int creditsAfterUnlock,
@@ -253,14 +255,14 @@ public sealed partial class CampaignLedgerPresenter
                 }
 
                 ProgressionNode candidate = creditGated[i];
-                sb.Append(string.Create(CultureInfo.InvariantCulture, $"{candidate.Name} (needs {candidate.CreditCost} Cr)"));
+                sb.Append(string.Create(CultureInfo.InvariantCulture, $"{_localization.GetProgressionNodeName(candidate)} (needs {candidate.CreditCost} Cr)"));
             }
 
             sb.Append(separator);
         }
     }
 
-    private static void AppendConditionalCrossTreeNodes(
+    private void AppendConditionalCrossTreeNodes(
         StringBuilder sb,
         ProgressionState progression,
         string sourceNodeId,
@@ -274,7 +276,7 @@ public sealed partial class CampaignLedgerPresenter
             }
 
             ProgressionNode candidate = nodes[i];
-            sb.Append(candidate.Name);
+            sb.Append(_localization.GetProgressionNodeName(candidate));
             sb.Append(" (also needs ");
             bool firstReq = true;
             foreach (string reqId in candidate.RequiresNodeIds)
@@ -289,7 +291,7 @@ public sealed partial class CampaignLedgerPresenter
                     sb.Append(", ");
                 }
 
-                sb.Append(progression.Graph.GetNode(reqId).Name);
+                sb.Append(_localization.GetProgressionNodeName(progression.Graph.GetNode(reqId)));
                 firstReq = false;
             }
 
@@ -297,7 +299,7 @@ public sealed partial class CampaignLedgerPresenter
         }
     }
 
-    private static void AppendNodeNames(StringBuilder sb, IReadOnlyList<ProgressionNode> nodes)
+    private void AppendNodeNames(StringBuilder sb, IReadOnlyList<ProgressionNode> nodes)
     {
         for (int i = 0; i < nodes.Count; i++)
         {
@@ -306,7 +308,7 @@ public sealed partial class CampaignLedgerPresenter
                 sb.Append(", ");
             }
 
-            sb.Append(nodes[i].Name);
+            sb.Append(_localization.GetProgressionNodeName(nodes[i]));
         }
     }
 }

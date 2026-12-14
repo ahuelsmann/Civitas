@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 
@@ -27,9 +28,12 @@ public sealed class PlanetaryUnitState
         int? maxMovementPoints = null,
         int? actionPoints = null,
         int? maxActionPoints = null,
-        int health = MaxHealth,
+        int? health = null,
         bool isFortified = false,
-        bool? isStealthed = null)
+        bool? isStealthed = null,
+        int? visionRadius = null,
+        int? maxHealth = null,
+        string? catalogUnitId = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(id, 1);
         UnitSpec spec = UnitCatalog.GetSpec(kind);
@@ -49,8 +53,15 @@ public sealed class PlanetaryUnitState
         ArgumentOutOfRangeException.ThrowIfNegative(resolvedAp);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(resolvedAp, resolvedMaxAp);
 
-        ArgumentOutOfRangeException.ThrowIfNegative(health);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(health, MaxHealth);
+        int resolvedMaxHealth = maxHealth ?? MaxHealth;
+        ArgumentOutOfRangeException.ThrowIfLessThan(resolvedMaxHealth, 1);
+
+        int resolvedHealth = health ?? resolvedMaxHealth;
+        ArgumentOutOfRangeException.ThrowIfNegative(resolvedHealth);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(resolvedHealth, resolvedMaxHealth);
+
+        int resolvedVision = visionRadius ?? spec.VisionRadius;
+        ArgumentOutOfRangeException.ThrowIfNegative(resolvedVision);
 
         Id = id;
         Kind = kind;
@@ -60,14 +71,19 @@ public sealed class PlanetaryUnitState
         MaxMovementPoints = resolvedMaxMp;
         ActionPoints = resolvedAp;
         MaxActionPoints = resolvedMaxAp;
-        Health = health;
-        IsFortified = health > 0 && isFortified;
-        IsStealthed = health > 0 && (isStealthed ?? spec.StealthLevel > 0);
-        VisionRadius = spec.VisionRadius;
+        MaxUnitHealth = resolvedMaxHealth;
+        Health = resolvedHealth;
+        IsFortified = resolvedHealth > 0 && isFortified;
+        IsStealthed = resolvedHealth > 0 && (isStealthed ?? spec.StealthLevel > 0);
+        VisionRadius = resolvedVision;
+        CatalogUnitId = string.IsNullOrWhiteSpace(catalogUnitId) ? null : catalogUnitId;
     }
 
     /// <summary>Gets the unique unit identifier within the planetary session.</summary>
     public int Id { get; }
+
+    /// <summary>Gets the optional catalog <see cref="UnitDefinition.Id"/> used to recruit this unit variant.</summary>
+    public string? CatalogUnitId { get; }
 
     /// <summary>Gets the specialized unit archetype.</summary>
     public UnitKind Kind { get; }
@@ -90,8 +106,11 @@ public sealed class PlanetaryUnitState
     /// <summary>Gets the maximum action points restored each turn.</summary>
     public int MaxActionPoints { get; }
 
-    /// <summary>Gets the unit's current health in the range <c>[0, 100]</c>.</summary>
+    /// <summary>Gets the unit's current health in the range <c>[0, MaxUnitHealth]</c>.</summary>
     public int Health { get; private set; }
+
+    /// <summary>Gets this unit's maximum health (catalog override or <see cref="MaxHealth"/>).</summary>
+    public int MaxUnitHealth { get; }
 
     /// <summary>Gets whether the unit is alive (<c>Health &gt; 0</c>).</summary>
     public bool IsAlive => Health > 0;
@@ -123,7 +142,8 @@ public sealed class PlanetaryUnitState
         ReadOnlySpan<TerrainKind> terrain,
         IReadOnlyList<HexCoord> steps,
         IReadOnlySet<HexCoord>? roadTiles = null,
-        FogGrid? fog = null)
+        FogGrid? fog = null,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(steps);
@@ -158,13 +178,13 @@ public sealed class PlanetaryUnitState
             }
 
             TerrainKind stepTerrain = terrain[stepIndex];
-            if (!stepTerrain.IsPassableByLandUnit())
+            if (!GameContentCatalog.IsTerrainPassable(contentCatalog, stepTerrain))
             {
                 return false;
             }
 
             bool isRoad = roadTiles is not null && roadTiles.Contains(canonicalStep);
-            int rawCost = stepTerrain.GetMovementCost();
+            int rawCost = GameContentCatalog.GetTerrainMovementCost(contentCatalog, stepTerrain);
             int stepCost;
             if (isRoad && strideReady)
             {
@@ -182,11 +202,12 @@ public sealed class PlanetaryUnitState
                 strideReady = false;
             }
 
-            totalCost = checked(totalCost + stepCost);
-            if (totalCost > MovementPoints)
+            if (stepCost > MovementPoints - totalCost)
             {
                 return false;
             }
+
+            totalCost += stepCost;
 
             resolvedSteps[i] = (canonicalStep, stepCost, strideReady);
             previous = canonicalStep;
@@ -299,7 +320,10 @@ public sealed class PlanetaryUnitState
             MaxActionPoints,
             Health,
             IsFortified,
-            IsStealthed);
+            IsStealthed,
+            VisionRadius,
+            MaxUnitHealth,
+            CatalogUnitId);
         copy.RestoreTransientState(HasRoadStrideBonus, BorderDefenseBonus);
         return copy;
     }

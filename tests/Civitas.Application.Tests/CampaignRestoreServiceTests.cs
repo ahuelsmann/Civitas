@@ -1,4 +1,5 @@
 using Civitas.Application.Services;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
@@ -276,6 +277,39 @@ internal sealed class CampaignRestoreServiceTests
         Assert.That(reloadedSample.HomePlanetMap.RiverPaths, Has.Count.EqualTo(restored.HomePlanetMap.RiverPaths.Count));
         Assert.That(reloadedSample.HomePlanetMap.ToRiverArray(), Is.EqualTo(restored.HomePlanetMap.ToRiverArray()));
         Assert.That(reloadedSample.Universe.StarSystems, Has.Count.EqualTo(restored.Universe.StarSystems.Count));
+
+        // Saving and restoring when active on an off-world planet with custom dimensions (20x12 Mars vs 28x16 Earth)
+        // indexes settlements/improvements/terrain with the active surface dimensions and restores both accurately.
+        var customPlanets = new List<PlanetArchetypeDefinition>(GameContentCatalog.Default.PlanetArchetypes);
+        int earthIdx = customPlanets.FindIndex(static p => p.Id == "planet.earth_like");
+        int marsIdx = customPlanets.FindIndex(static p => p.Id == "planet.mars");
+        PlanetArchetypeDefinition origEarth = customPlanets[earthIdx];
+        PlanetArchetypeDefinition origMars = customPlanets[marsIdx];
+        customPlanets[earthIdx] = new PlanetArchetypeDefinition(
+            origEarth.Id, origEarth.PlanetType, origEarth.DisplayNameKey,
+            defaultWidth: 28, defaultHeight: 16, origEarth.HasAtmosphere, origEarth.HasOcean,
+            origEarth.AllowedBiomeIds, origEarth.Tags, origEarth.BodyKind);
+        customPlanets[marsIdx] = new PlanetArchetypeDefinition(
+            origMars.Id, origMars.PlanetType, origMars.DisplayNameKey,
+            defaultWidth: 20, defaultHeight: 12, origMars.HasAtmosphere, origMars.HasOcean,
+            origMars.AllowedBiomeIds, origMars.Tags, origMars.BodyKind);
+        var offWorldCatalog = new GameContentCatalog(
+            GameContentCatalog.Default.Biomes, GameContentCatalog.Default.Units, GameContentCatalog.Default.Sites,
+            GameContentCatalog.Default.Techs, customPlanets);
+
+        var offWorldCampaign = AsyncCampaignGeneratorService.GenerateSynchronously(
+            new CampaignGenerationRequest(WorldSeed.Default, RivalCount: 0, RevealStartingSlice: true, ContentCatalog: offWorldCatalog));
+        HexCoord marsCoord = offWorldCampaign.HomeStarSystemSession.Map.MarsCoord!.Value;
+        Assert.That(offWorldCampaign.TrySelectPlanet(marsCoord), Is.True);
+        Assert.That(offWorldCampaign.ActivePlanetSession.Dimensions, Is.EqualTo(new HexMapDimensions(20, 12, wrapsEastWest: true)));
+        Assert.That(offWorldCampaign.ActivePlanetSession.TrySettle(), Is.True);
+
+        CampaignSaveSnapshot marsSnapshot = CampaignSaveSnapshot.FromCampaign(offWorldCampaign);
+        var offWorldRestoreService = new CampaignRestoreService(offWorldCatalog);
+        MultiScaleCampaignSession restoredMarsCampaign = offWorldRestoreService.RestoreSession(marsSnapshot);
+        Assert.That(restoredMarsCampaign.PlanetDimensions, Is.EqualTo(new HexMapDimensions(28, 16, wrapsEastWest: true)));
+        Assert.That(restoredMarsCampaign.ActivePlanetSession.Dimensions, Is.EqualTo(new HexMapDimensions(20, 12, wrapsEastWest: true)));
+        Assert.That(restoredMarsCampaign.ActivePlanetSession.CountSettlements(SettlementStage.PioneerCamp), Is.EqualTo(1));
     }
 
     private static string LocateSampleUniversePath()
@@ -356,5 +390,68 @@ internal sealed class CampaignRestoreServiceTests
         }
 
         throw new InvalidOperationException("Expected at least one available progression node.");
+    }
+
+    [Test]
+    public void RestoreSessionFailsClosedOnActiveBodyMismatchOrIncompatibleCatalogUnitId()
+    {
+        MultiScaleCampaignSession campaign = AsyncCampaignGeneratorService.GenerateSynchronously(
+            new CampaignGenerationRequest(
+                new WorldSeed(424242UL),
+                PlanetDimensions: new HexMapDimensions(16, 10, wrapsEastWest: true),
+                StarSystemDimensions: new HexMapDimensions(12, 10, wrapsEastWest: false),
+                GalaxyDimensions: new HexMapDimensions(12, 10, wrapsEastWest: false),
+                InitialStockpile: new ResourceStockpile(food: 60, materials: 60, energy: 40, credits: 80),
+                RivalCount: 0,
+                RevealStartingSlice: true));
+
+        _ = campaign.ActivePlanetSession.RecruitUnit(UnitKind.Warrior, campaign.ActivePlanetSession.Settler.Position);
+        CampaignSaveSnapshot baseline = CampaignSaveSnapshot.FromCampaign(campaign);
+        var restoreService = new CampaignRestoreService();
+
+        CampaignSaveSnapshot wrongBodySnapshot = baseline with { ActivePlanetBodyKind = PlanetBodyKind.GasGiant };
+        Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(wrongBodySnapshot));
+
+        CampaignSaveSnapshot wrongTerrainHashSnapshot = baseline with { ActivePlanetBaseTerrainHash = baseline.ActivePlanetBaseTerrainHash ^ 0x1UL };
+        Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(wrongTerrainHashSnapshot));
+
+        var badUnits = new List<PlanetaryUnitSaveEntry>(baseline.Units);
+        int warriorIdx = badUnits.FindIndex(static u => u.Kind == UnitKind.Warrior);
+        badUnits[warriorIdx] = badUnits[warriorIdx] with { CatalogUnitId = "unit.space_probe" };
+        CampaignSaveSnapshot wrongUnitCatalogSnapshot = baseline with { Units = badUnits };
+        Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(wrongUnitCatalogSnapshot));
+
+        // Saving while viewing Mars preserves HomePlanetSession tech unlocks for spacecraft launches after restore.
+        var gatedTechs = new List<TechDefinition>(GameContentCatalog.Default.Techs);
+        int agGateIdx = gatedTechs.FindIndex(static t => t.Id == DefaultProgressionCatalog.AgricultureNodeId);
+        TechDefinition origGateAg = gatedTechs[agGateIdx];
+        gatedTechs[agGateIdx] = new TechDefinition(
+            origGateAg.Id, origGateAg.DisplayNameKey, origGateAg.Era, researchCost: 5,
+            origGateAg.PrerequisiteTechIds, ["unit.space_probe"], origGateAg.UnlocksSiteIds, origGateAg.Tags);
+        var gatedCatalog = new GameContentCatalog(
+            GameContentCatalog.Default.Biomes, GameContentCatalog.Default.Units, GameContentCatalog.Default.Sites,
+            gatedTechs, GameContentCatalog.Default.PlanetArchetypes);
+        var offworldRestoreService = new CampaignRestoreService(gatedCatalog);
+        MultiScaleCampaignSession offworldCampaign = AsyncCampaignGeneratorService.GenerateSynchronously(
+            new CampaignGenerationRequest(
+                new WorldSeed(424242UL),
+                PlanetDimensions: new HexMapDimensions(16, 10, wrapsEastWest: true),
+                StarSystemDimensions: new HexMapDimensions(12, 10, wrapsEastWest: false),
+                GalaxyDimensions: new HexMapDimensions(12, 10, wrapsEastWest: false),
+                InitialStockpile: new ResourceStockpile(food: 60, materials: 60, energy: 40, credits: 120),
+                RivalCount: 0,
+                RevealStartingSlice: true,
+                ContentCatalog: gatedCatalog));
+        Assert.That(offworldCampaign.HomePlanetSession.TrySettle(), Is.True);
+        Assert.That(offworldCampaign.TryBuildSpaceport(), Is.True);
+        Assert.That(offworldCampaign.HomePlanetSession.TryUnlockProgressionNode(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
+        HexCoord marsCoord = offworldCampaign.HomeStarSystemSession.Map.MarsCoord!.Value;
+        Assert.That(offworldCampaign.TrySelectPlanet(marsCoord), Is.True);
+        Assert.That(offworldCampaign.IsOnHomePlanet, Is.False);
+        CampaignSaveSnapshot offworldSnapshot = CampaignSaveSnapshot.FromCampaign(offworldCampaign);
+        MultiScaleCampaignSession restoredOffworld = offworldRestoreService.RestoreSession(offworldSnapshot);
+        Assert.That(restoredOffworld.IsOnHomePlanet, Is.False);
+        Assert.That(restoredOffworld.HomePlanetSession.Progression.IsUnlocked(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
+        Assert.That(restoredOffworld.LaunchSpaceProbe(), Is.Not.Null);
     }
 }

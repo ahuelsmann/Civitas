@@ -1,10 +1,12 @@
 using Civitas.Application.Presentation;
 using Civitas.Core.Economy;
+using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Space;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 
@@ -69,7 +71,10 @@ public sealed record PlanetaryUnitSaveEntry(
     int MaxActionPoints,
     int Health,
     bool IsFortified,
-    bool IsStealthed);
+    bool IsStealthed,
+    int? VisionRadius = null,
+    int? MaxHealth = null,
+    string? CatalogUnitId = null);
 
 /// <summary>Serializable tile improvement entry captured in <see cref="CampaignSaveSnapshot"/>.</summary>
 public sealed record TileImprovementSaveEntry(int Q, int R, TileImprovementKind Kind);
@@ -137,6 +142,9 @@ public sealed record CampaignSaveSnapshot(
     /// <summary>Whether the homeworld has an operational spaceport.</summary>
     public bool HomeHasSpaceport { get; init; }
 
+    /// <summary>Optional unlocked progression node IDs on the homeworld when saving while viewing an off-world colony.</summary>
+    public IReadOnlyList<string>? HomeUnlockedProgressionNodeIds { get; init; }
+
     /// <summary>Optional active planet stockpile when viewing a non-homeworld body.</summary>
     public StockpileSnapshot? ActivePlanetStockpile { get; init; }
 
@@ -158,6 +166,19 @@ public sealed record CampaignSaveSnapshot(
     /// <summary>Optional active-planet showcase miniature placements captured by the client.</summary>
     public IReadOnlyList<ShowcaseFigureSaveEntry>? ShowcaseFigures { get; init; }
 
+    /// <summary>Optional catalog archetype identifier of the active planetary body.</summary>
+    public string? ActivePlanetArchetypeId { get; init; }
+
+    /// <summary>Optional procedural <see cref="PlanetKind"/> of the active planetary body.</summary>
+    public PlanetKind? ActivePlanetKind { get; init; }
+
+    /// <summary>Optional <see cref="PlanetBodyKind"/> of the active planetary body.</summary>
+    public PlanetBodyKind? ActivePlanetBodyKind { get; init; }
+
+    /// <summary>Optional deterministic FNV-1a hash of the un-terraformed base planetary map.</summary>
+    [CLSCompliant(false)]
+    public ulong? ActivePlanetBaseTerrainHash { get; init; }
+
     /// <summary>
     /// Captures a deterministic <see cref="CampaignSaveSnapshot"/> from a live <see cref="MultiScaleCampaignSession"/>.
     /// </summary>
@@ -166,7 +187,7 @@ public sealed record CampaignSaveSnapshot(
         ArgumentNullException.ThrowIfNull(campaign);
 
         PlanetTurnSession session = campaign.ActivePlanetSession;
-        HexMapDimensions dimensions = campaign.PlanetDimensions;
+        HexMapDimensions dimensions = session.Dimensions;
 
         var settlements = new List<SettlementSaveEntry>(session.Settlements.Count);
         foreach ((int tileIndex, SettlementStage stage) in session.Settlements)
@@ -207,7 +228,10 @@ public sealed record CampaignSaveSnapshot(
                 unit.MaxActionPoints,
                 unit.Health,
                 unit.IsFortified,
-                unit.IsStealthed));
+                unit.IsStealthed,
+                unit.VisionRadius,
+                unit.MaxUnitHealth,
+                unit.CatalogUnitId));
         }
 
         var improvements = new List<TileImprovementSaveEntry>();
@@ -271,12 +295,49 @@ public sealed record CampaignSaveSnapshot(
             IsActivePlanetColonized = campaign.ActiveStarSystemSession.ColonizedPlanets.ContainsKey(campaign.ActivePlanetCoord),
             HasSpaceport = session.HasSpaceport,
             HomeHasSpaceport = campaign.HomePlanetSession.HasSpaceport,
+            HomeUnlockedProgressionNodeIds = campaign.IsOnHomePlanet ? null : [.. campaign.HomePlanetSession.Progression.UnlockedNodeIds],
             ActivePlanetStockpile = campaign.IsOnHomePlanet ? null : StockpileSnapshot.FromStockpile(session.Stockpile),
             TerraformedTiles = terraformed,
             PlanetDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.PlanetDimensions),
             StarSystemDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.StarSystemDimensions),
             GalaxyDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.GalaxyDimensions),
             RivalCount = campaign.HomePlanetSession.RivalNations.Count,
+            ActivePlanetArchetypeId = campaign.ActivePlanetMap.PlanetArchetypeId,
+            ActivePlanetKind = campaign.ActivePlanetDescriptor.Kind,
+            ActivePlanetBodyKind = campaign.ActivePlanetSession.BodyKind,
+            ActivePlanetBaseTerrainHash = ComputePlanetMapSignature(campaign.ActivePlanetMap),
         };
+    }
+
+    internal static ulong ComputePlanetMapSignature(PlanetMap map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        ulong hash = 14695981039346656037UL;
+        const ulong prime = 1099511628211UL;
+
+        void MixUInt(uint value)
+        {
+            hash ^= value;
+            hash *= prime;
+        }
+
+        MixUInt(unchecked((uint)map.Dimensions.Width));
+        MixUInt(unchecked((uint)map.Dimensions.Height));
+        MixUInt(map.Dimensions.WrapsEastWest ? 1U : 0U);
+        MixUInt(unchecked((uint)map.Kind));
+        if (!string.IsNullOrEmpty(map.PlanetArchetypeId))
+        {
+            foreach (char ch in map.PlanetArchetypeId)
+            {
+                MixUInt(ch);
+            }
+        }
+
+        foreach (TerrainKind tile in map.TerrainTiles)
+        {
+            MixUInt(unchecked((uint)tile));
+        }
+
+        return hash;
     }
 }

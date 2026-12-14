@@ -1,4 +1,6 @@
+using System.Globalization;
 using Civitas.Application.Localization;
+using Civitas.Core.Economy;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
 using Civitas.Core.World;
@@ -166,6 +168,16 @@ public partial class CommandLedgerHud
         {
             button.Text = Loc.Get($"hud.context.recruit.{kind}");
             button.TooltipText = FormatRecruitButtonTooltip(kind);
+        }
+
+        foreach ((string id, Button button) in _catalogRecruitButtons)
+        {
+            if (_catalogRecruitMetadata.TryGetValue(id, out (UnitKind Kind, string DisplayNameKey, ResourceYield Cost) meta))
+            {
+                string displayName = Loc.TryGet(meta.DisplayNameKey, out string localized) ? localized : id;
+                button.Text = string.Create(CultureInfo.InvariantCulture, $"+ {displayName}");
+                button.TooltipText = FormatRecruitButtonTooltip(meta.Kind, meta.Cost, displayName);
+            }
         }
     }
 

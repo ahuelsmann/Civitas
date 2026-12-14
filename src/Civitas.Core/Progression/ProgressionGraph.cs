@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 
 namespace Civitas.Core.Progression;
 
@@ -41,10 +42,10 @@ public sealed class ProgressionGraph
 
         ValidateReferences(nodeList, nameof(nodes));
         ValidateExclusiveGroupsAndSymmetry(nodeList, nameof(nodes));
-        ValidateAcyclicPrerequisites(nodeList, nameof(nodes));
+        List<ProgressionNode> postOrder = ValidateAcyclicPrerequisites(nodeList, nameof(nodes));
 
         _exclusivePeersById = BuildExclusivePeersIndex(nodeList);
-        ValidateNoContradictoryPrerequisites(nodeList, nameof(nodes));
+        ValidateNoContradictoryPrerequisites(nodeList, postOrder, nameof(nodes));
 
         _dependentsById = BuildDependentsIndex(nodeList);
         _directlyForbidsById = BuildDirectlyForbidsIndex(nodeList);
@@ -262,41 +263,53 @@ public sealed class ProgressionGraph
         }
     }
 
-    private void ValidateAcyclicPrerequisites(List<ProgressionNode> nodeList, string paramName)
+    private List<ProgressionNode> ValidateAcyclicPrerequisites(List<ProgressionNode> nodeList, string paramName)
     {
-        // 0 = unvisited, 1 = visiting, 2 = visited
+        // 0 = unvisited, 1 = visiting, 2 = visited (iterative DFS prevents stack overflow on deep graphs)
         var visitState = new Dictionary<string, int>(nodeList.Count, StringComparer.Ordinal);
+        var postOrder = new List<ProgressionNode>(nodeList.Count);
+        var stack = new Stack<(ProgressionNode Node, int NextPrereqIndex)>();
 
-        foreach (ProgressionNode node in nodeList)
+        foreach (ProgressionNode start in nodeList)
         {
-            if (visitState.GetValueOrDefault(node.Id) == 0)
+            if (visitState.GetValueOrDefault(start.Id) != 0)
             {
-                VisitPrerequisites(node, visitState, paramName);
+                continue;
+            }
+
+            visitState[start.Id] = 1;
+            stack.Push((start, 0));
+
+            while (stack.Count > 0)
+            {
+                (ProgressionNode current, int idx) = stack.Pop();
+                if (idx < current.RequiresNodeIds.Count)
+                {
+                    stack.Push((current, idx + 1));
+                    string reqId = current.RequiresNodeIds[idx];
+                    int reqState = visitState.GetValueOrDefault(reqId);
+                    if (reqState == 1)
+                    {
+                        throw new ArgumentException(
+                            $"Cycle detected in progression prerequisites involving '{current.Id}' and '{reqId}'.",
+                            paramName);
+                    }
+
+                    if (reqState == 0)
+                    {
+                        visitState[reqId] = 1;
+                        stack.Push((_nodesById[reqId], 0));
+                    }
+                }
+                else
+                {
+                    visitState[current.Id] = 2;
+                    postOrder.Add(current);
+                }
             }
         }
-    }
 
-    private void VisitPrerequisites(ProgressionNode node, Dictionary<string, int> visitState, string paramName)
-    {
-        visitState[node.Id] = 1;
-
-        foreach (string reqId in node.RequiresNodeIds)
-        {
-            int reqState = visitState.GetValueOrDefault(reqId);
-            if (reqState == 1)
-            {
-                throw new ArgumentException(
-                    $"Cycle detected in progression prerequisites involving '{node.Id}' and '{reqId}'.",
-                    paramName);
-            }
-
-            if (reqState == 0)
-            {
-                VisitPrerequisites(_nodesById[reqId], visitState, paramName);
-            }
-        }
-
-        visitState[node.Id] = 2;
+        return postOrder;
     }
 
     private static Dictionary<string, IReadOnlyList<ProgressionNode>> BuildExclusivePeersIndex(List<ProgressionNode> nodeList)
@@ -354,57 +367,113 @@ public sealed class ProgressionGraph
         return peersById;
     }
 
-    private void ValidateNoContradictoryPrerequisites(List<ProgressionNode> nodeList, string paramName)
+    private void ValidateNoContradictoryPrerequisites(
+        List<ProgressionNode> nodeList,
+        List<ProgressionNode> postOrder,
+        string paramName)
     {
-        var closureMemo = new Dictionary<string, HashSet<string>>(nodeList.Count, StringComparer.Ordinal);
-
-        foreach (ProgressionNode node in nodeList)
+        var conflictTargetsById = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (ProgressionNode left in nodeList)
         {
-            HashSet<string> ancestorsAndSelf = CollectAncestorsAndSelf(node.Id, closureMemo);
-            string[] ids = [.. ancestorsAndSelf];
-
-            for (int i = 0; i < ids.Length; i++)
+            foreach (ProgressionNode peer in _exclusivePeersById[left.Id])
             {
-                ProgressionNode left = _nodesById[ids[i]];
-                IReadOnlyList<ProgressionNode> leftPeers = _exclusivePeersById[left.Id];
+                AddConflictTarget(conflictTargetsById, left.Id, peer.Id);
+            }
 
-                for (int j = i + 1; j < ids.Length; j++)
+            foreach (string blockerId in left.ForbiddenByNodeIds)
+            {
+                AddConflictTarget(conflictTargetsById, left.Id, blockerId);
+                AddConflictTarget(conflictTargetsById, blockerId, left.Id);
+            }
+        }
+
+        if (conflictTargetsById.Count == 0)
+        {
+            return;
+        }
+
+        var conflictIds = new List<string>(conflictTargetsById.Count);
+        var conflictBitById = new Dictionary<string, int>(conflictTargetsById.Count, StringComparer.Ordinal);
+        foreach (string id in conflictTargetsById.Keys)
+        {
+            conflictBitById[id] = conflictIds.Count;
+            conflictIds.Add(id);
+        }
+
+        int wordCount = (conflictIds.Count + 63) / 64;
+        var conflictMasks = new ulong[conflictIds.Count * wordCount];
+        for (int ci = 0; ci < conflictIds.Count; ci++)
+        {
+            foreach (string targetId in conflictTargetsById[conflictIds[ci]])
+            {
+                int cj = conflictBitById[targetId];
+                conflictMasks[(ci * wordCount) + (cj >> 6)] |= 1UL << (cj & 63);
+            }
+        }
+
+        var nodeIndexById = new Dictionary<string, int>(nodeList.Count, StringComparer.Ordinal);
+        var ancestorMasks = new ulong[nodeList.Count * wordCount];
+        var forbiddenMasks = new ulong[nodeList.Count * wordCount];
+        for (int i = 0; i < nodeList.Count; i++)
+        {
+            string id = nodeList[i].Id;
+            nodeIndexById[id] = i;
+            if (conflictBitById.TryGetValue(id, out int ci))
+            {
+                int uBase = i * wordCount;
+                ancestorMasks[uBase + (ci >> 6)] |= 1UL << (ci & 63);
+                int cBase = ci * wordCount;
+                for (int w = 0; w < wordCount; w++)
                 {
-                    ProgressionNode right = _nodesById[ids[j]];
-                    bool conflicts = ContainsNode(leftPeers, right.Id) ||
-                        ContainsOrdinal(left.ForbiddenByNodeIds, right.Id) ||
-                        ContainsOrdinal(right.ForbiddenByNodeIds, left.Id);
+                    forbiddenMasks[uBase + w] |= conflictMasks[cBase + w];
+                }
+            }
+        }
 
-                    if (conflicts)
+        foreach (ProgressionNode node in postOrder)
+        {
+            int uBase = nodeIndexById[node.Id] * wordCount;
+            foreach (string reqId in node.RequiresNodeIds)
+            {
+                int rBase = nodeIndexById[reqId] * wordCount;
+                for (int w = 0; w < wordCount; w++)
+                {
+                    ancestorMasks[uBase + w] |= ancestorMasks[rBase + w];
+                    forbiddenMasks[uBase + w] |= forbiddenMasks[rBase + w];
+                }
+            }
+
+            for (int w = 0; w < wordCount; w++)
+            {
+                ulong hit = ancestorMasks[uBase + w] & forbiddenMasks[uBase + w];
+                if (hit != 0)
+                {
+                    int cj = (w << 6) + BitOperations.TrailingZeroCount(hit);
+                    string rightId = conflictIds[cj];
+                    foreach (string leftId in conflictTargetsById[rightId])
                     {
-                        throw new ArgumentException(
-                            $"Progression node '{node.Id}' has contradictory prerequisites involving '{left.Id}' and '{right.Id}'.",
-                            paramName);
+                        int ci = conflictBitById[leftId];
+                        if ((ancestorMasks[uBase + (ci >> 6)] & (1UL << (ci & 63))) != 0)
+                        {
+                            throw new ArgumentException(
+                                $"Progression node '{node.Id}' has contradictory prerequisites involving '{leftId}' and '{rightId}'.",
+                                paramName);
+                        }
                     }
                 }
             }
         }
     }
 
-    private HashSet<string> CollectAncestorsAndSelf(string nodeId, Dictionary<string, HashSet<string>> memo)
+    private static void AddConflictTarget(Dictionary<string, List<string>> map, string sourceId, string targetId)
     {
-        if (memo.TryGetValue(nodeId, out HashSet<string>? cached))
+        if (!map.TryGetValue(sourceId, out List<string>? list))
         {
-            return cached;
+            list = [];
+            map[sourceId] = list;
         }
 
-        var closure = new HashSet<string>(StringComparer.Ordinal) { nodeId };
-        ProgressionNode node = _nodesById[nodeId];
-        foreach (string reqId in node.RequiresNodeIds)
-        {
-            foreach (string ancestorId in CollectAncestorsAndSelf(reqId, memo))
-            {
-                closure.Add(ancestorId);
-            }
-        }
-
-        memo[nodeId] = closure;
-        return closure;
+        list.Add(targetId);
     }
 
     private static Dictionary<string, IReadOnlyList<ProgressionNode>> BuildDependentsIndex(List<ProgressionNode> nodeList)
@@ -466,19 +535,6 @@ public sealed class ProgressionGraph
         for (int i = 0; i < ids.Count; i++)
         {
             if (string.Equals(ids[i], targetId, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool ContainsNode(IReadOnlyList<ProgressionNode> nodes, string targetId)
-    {
-        for (int i = 0; i < nodes.Count; i++)
-        {
-            if (string.Equals(nodes[i].Id, targetId, StringComparison.Ordinal))
             {
                 return true;
             }

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
@@ -14,6 +15,7 @@ namespace Civitas.Core.Sites;
 public sealed class SpecializedSiteRegistry
 {
     private readonly TerrainKind[] _terrain;
+    private readonly IGameContentCatalog _contentCatalog;
     private readonly Dictionary<int, SpecializedSiteState> _sitesByTileIndex = [];
     private readonly Dictionary<int, SpecializedSiteState> _sitesById = [];
     private readonly List<SpecializedSiteState> _orderedSites = [];
@@ -23,9 +25,13 @@ public sealed class SpecializedSiteRegistry
     /// Initializes a <see cref="SpecializedSiteRegistry"/> bound to planetary <paramref name="dimensions"/>
     /// and a defensive copy of <paramref name="terrain"/>.
     /// </summary>
-    public SpecializedSiteRegistry(HexMapDimensions dimensions, ReadOnlySpan<TerrainKind> terrain)
+    public SpecializedSiteRegistry(
+        HexMapDimensions dimensions,
+        ReadOnlySpan<TerrainKind> terrain,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
+        _contentCatalog = contentCatalog ?? GameContentCatalog.Default;
         if (terrain.Length != dimensions.TotalTiles)
         {
             throw new ArgumentException(
@@ -58,6 +64,30 @@ public sealed class SpecializedSiteRegistry
 
     /// <summary>Gets the total number of established specialized sites.</summary>
     public int Count => _orderedSites.Count;
+
+    internal void UpdateTerrainTile(int tileIndex, TerrainKind terrain)
+    {
+        if ((uint)tileIndex < (uint)_terrain.Length)
+        {
+            _terrain[tileIndex] = terrain;
+        }
+    }
+
+    internal void UpdateTerrainTile(HexCoord coord, TerrainKind terrain)
+    {
+        if (Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out _))
+        {
+            _terrain[tileIndex] = terrain;
+        }
+    }
+
+    internal void RestoreTerrain(TerrainKind[] terrain)
+    {
+        if (terrain.Length == _terrain.Length)
+        {
+            Array.Copy(terrain, _terrain, _terrain.Length);
+        }
+    }
 
     /// <summary>
     /// Attempts to retrieve the specialized site located at <paramref name="coord"/>.
@@ -98,14 +128,14 @@ public sealed class SpecializedSiteRegistry
             return false;
         }
 
-        if (!_terrain[tileIndex].IsPassableByLandUnit() || _sitesByTileIndex.ContainsKey(tileIndex))
+        if (!GameContentCatalog.IsTerrainPassable(_contentCatalog, _terrain[tileIndex]) || _sitesByTileIndex.ContainsKey(tileIndex))
         {
             return false;
         }
 
         if (stockpile is not null)
         {
-            ResourceYield cost = SpecializedSiteCatalog.GetSpec(kind).BuildCost;
+            ResourceYield cost = GetSiteSpec(kind).BuildCost;
             foreach (ResourceKind resourceKind in ResourceKindExtensions.All)
             {
                 if (stockpile.Get(resourceKind) < cost.Get(resourceKind))
@@ -215,12 +245,12 @@ public sealed class SpecializedSiteRegistry
             return false;
         }
 
-        if (!_terrain[tileIndex].IsPassableByLandUnit() || _sitesByTileIndex.ContainsKey(tileIndex))
+        if (!GameContentCatalog.IsTerrainPassable(_contentCatalog, _terrain[tileIndex]) || _sitesByTileIndex.ContainsKey(tileIndex))
         {
             return false;
         }
 
-        SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(kind);
+        SpecializedSiteSpec spec = GetSiteSpec(kind);
         if (!stockpile.TrySpend(spec.BuildCost))
         {
             return false;
@@ -257,6 +287,31 @@ public sealed class SpecializedSiteRegistry
         TryUpgradeSite(coord, stockpile, out _);
 
     /// <summary>
+    /// Computes the catalog-backed incremental resource cost to upgrade <paramref name="currentKind"/>,
+    /// returning <see langword="false"/> when no upgrade path exists.
+    /// </summary>
+    public bool TryGetUpgradeCost(SpecializedSiteKind currentKind, out ResourceYield upgradeCost)
+    {
+        SpecializedSiteSpec currentSpec = GetSiteSpec(currentKind);
+        if (currentSpec.UpgradeTarget is not { } targetKind)
+        {
+            upgradeCost = ResourceYield.Zero;
+            return false;
+        }
+
+        SpecializedSiteSpec targetSpec = GetSiteSpec(targetKind);
+        upgradeCost = new ResourceYield(
+            food: Math.Max(0, targetSpec.BuildCost.Food - currentSpec.BuildCost.Food),
+            materials: Math.Max(0, targetSpec.BuildCost.Materials - currentSpec.BuildCost.Materials),
+            energy: Math.Max(0, targetSpec.BuildCost.Energy - currentSpec.BuildCost.Energy),
+            credits: Math.Max(0, targetSpec.BuildCost.Credits - currentSpec.BuildCost.Credits),
+            spaceMetals: Math.Max(0, targetSpec.BuildCost.SpaceMetals - currentSpec.BuildCost.SpaceMetals),
+            fusionFuel: Math.Max(0, targetSpec.BuildCost.FusionFuel - currentSpec.BuildCost.FusionFuel),
+            exotics: Math.Max(0, targetSpec.BuildCost.Exotics - currentSpec.BuildCost.Exotics));
+        return true;
+    }
+
+    /// <summary>
     /// Attempts to upgrade an existing specialized site at <paramref name="coord"/> along its
     /// <see cref="SpecializedSiteSpec.UpgradeTarget"/> path, returning the updated state via <paramref name="upgraded"/>.
     /// </summary>
@@ -274,19 +329,19 @@ public sealed class SpecializedSiteRegistry
             return false;
         }
 
-        SpecializedSiteSpec currentSpec = SpecializedSiteCatalog.GetSpec(existing.Kind);
+        SpecializedSiteSpec currentSpec = GetSiteSpec(existing.Kind);
         if (currentSpec.UpgradeTarget is not { } targetKind ||
-            !SpecializedSiteCatalog.TryGetUpgradeCost(existing.Kind, out ResourceYield upgradeCost))
+            !TryGetUpgradeCost(existing.Kind, out ResourceYield upgradeCost))
         {
             return false;
         }
 
+        SpecializedSiteSpec targetSpec = GetSiteSpec(targetKind);
         if (!stockpile.TrySpend(upgradeCost))
         {
             return false;
         }
 
-        SpecializedSiteSpec targetSpec = SpecializedSiteCatalog.GetSpec(targetKind);
         string updatedName = string.Equals(existing.Name, FormatDefaultSiteName(currentSpec, canonicalCoord), StringComparison.Ordinal)
             ? FormatDefaultSiteName(targetSpec, canonicalCoord)
             : existing.Name;
@@ -369,25 +424,28 @@ public sealed class SpecializedSiteRegistry
             return ResourceYield.Zero;
         }
 
-        SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(site.Kind);
+        SpecializedSiteSpec spec = GetSiteSpec(site.Kind);
         return spec.BorderTariffBonus > 0
-            ? spec.BaseYieldPerTurn.WithAdded(ResourceKind.Credits, spec.BorderTariffBonus)
+            ? spec.BaseYieldPerTurn.AddSaturating(new ResourceYield(credits: spec.BorderTariffBonus))
             : spec.BaseYieldPerTurn;
     }
 
     /// <summary>
     /// Sums the per-turn <see cref="SpecializedSiteSpec.BorderTariffBonus"/> across all sites owned by <paramref name="ownerCivId"/>.
     /// </summary>
-    public int CalculateTotalBorderTariffBonus(string ownerCivId)
+    public int CalculateTotalBorderTariffBonus(string ownerCivId) =>
+        (int)Math.Min(CalculateTotalBorderTariffBonusLong(ownerCivId), int.MaxValue);
+
+    internal long CalculateTotalBorderTariffBonusLong(string ownerCivId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerCivId);
 
-        int bonus = 0;
+        long bonus = 0;
         foreach (SpecializedSiteState site in _orderedSites)
         {
             if (string.Equals(site.OwnerCivId, ownerCivId, StringComparison.Ordinal))
             {
-                bonus = checked(bonus + SpecializedSiteCatalog.GetSpec(site.Kind).BorderTariffBonus);
+                bonus += GetSiteSpec(site.Kind).BorderTariffBonus;
             }
         }
 
@@ -397,16 +455,19 @@ public sealed class SpecializedSiteRegistry
     /// <summary>
     /// Sums the per-turn <see cref="SpecializedSiteSpec.GarrisonUpkeepCredits"/> across all sites owned by <paramref name="ownerCivId"/>.
     /// </summary>
-    public int CalculateTotalGarrisonUpkeep(string ownerCivId)
+    public int CalculateTotalGarrisonUpkeep(string ownerCivId) =>
+        (int)Math.Min(CalculateTotalGarrisonUpkeepLong(ownerCivId), int.MaxValue);
+
+    internal long CalculateTotalGarrisonUpkeepLong(string ownerCivId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerCivId);
 
-        int upkeep = 0;
+        long upkeep = 0;
         foreach (SpecializedSiteState site in _orderedSites)
         {
             if (string.Equals(site.OwnerCivId, ownerCivId, StringComparison.Ordinal))
             {
-                upkeep = checked(upkeep + SpecializedSiteCatalog.GetSpec(site.Kind).GarrisonUpkeepCredits);
+                upkeep += GetSiteSpec(site.Kind).GarrisonUpkeepCredits;
             }
         }
 
@@ -418,7 +479,7 @@ public sealed class SpecializedSiteRegistry
     /// </summary>
     public int GetDefenseBonusAt(HexCoord coord) =>
         TryGetSiteAt(coord, out SpecializedSiteState? site)
-            ? SpecializedSiteCatalog.GetSpec(site.Kind).DefenseBonus
+            ? GetSiteSpec(site.Kind).DefenseBonus
             : 0;
 
     /// <summary>
@@ -428,16 +489,43 @@ public sealed class SpecializedSiteRegistry
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerCivId);
 
-        int total = 0;
+        long total = 0;
         foreach (SpecializedSiteState site in _orderedSites)
         {
             if (string.Equals(site.OwnerCivId, ownerCivId, StringComparison.Ordinal))
             {
-                total = checked(total + SpecializedSiteCatalog.GetSpec(site.Kind).DefenseBonus);
+                total += GetSiteSpec(site.Kind).DefenseBonus;
             }
         }
 
-        return total;
+        return (int)Math.Min(total, int.MaxValue);
+    }
+
+    /// <summary>
+    /// Resolves the effective <see cref="SpecializedSiteSpec"/> for <paramref name="kind"/>,
+    /// incorporating overrides from the active <see cref="IGameContentCatalog"/>.
+    /// </summary>
+    public SpecializedSiteSpec GetSiteSpec(SpecializedSiteKind kind)
+    {
+        SpecializedSiteSpec baseline = SpecializedSiteCatalog.GetSpec(kind);
+        if (!_contentCatalog.TryGetSiteByKind(kind, out SiteDefinition? def))
+        {
+            return baseline;
+        }
+
+        return new SpecializedSiteSpec(
+            kind,
+            baseline.DisplayName,
+            def.BuildCost,
+            def.YieldBonus,
+            def.WorkedTileRadius,
+            def.VisionRadius,
+            def.DefenseBonus,
+            def.BorderTariffBonus,
+            def.IsConcealed,
+            def.IsRestrictedAccess,
+            baseline.UpgradeTarget,
+            def.MaintenanceCredits);
     }
 
     /// <summary>

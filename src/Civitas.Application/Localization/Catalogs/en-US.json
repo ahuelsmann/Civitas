@@ -160,6 +160,7 @@
   "hud.sites.cost_mat": "{0} Mat",
   "hud.sites.cost_eng": "{0} Eng",
   "hud.sites.cost_cr": "{0} Cr",
+  "hud.sites.status_tech_locked": "Locked — requires technology research.",
   "hud.sites.status_unoccupied": "Select an unoccupied passable land hex to construct.",
   "hud.sites.status_insufficient": "Insufficient stockpile resources.",
   "hud.sites.status_ready": "Click to establish on selected hex.",
@@ -220,6 +221,7 @@
   "space.btn_probe_tooltip": "Launch Space Probe into Earth orbit (Cost: 6 Mat, 3 Eng, 8 Cr) [P]",
   "space.btn_colony": "Colony",
   "space.btn_colony_tooltip": "Launch Colony Ship into Earth orbit (Cost: 10 Mat, 4 Eng, 2 Fuel, 15 Cr) [C]",
+  "space.btn_launch_tooltip_format": "Launch {0} into Earth orbit (Cost: {1}) [{2}]",
   "space.btn_auto": "Auto",
   "space.btn_auto_on": "Auto: ON",
   "space.btn_auto_tooltip": "Toggle automatic Fog frontier exploration on End Turn [X]",
@@ -970,5 +972,19 @@
   "pause.settings.status_reset": "Settings reset to defaults.",
   "pause.settings.status_error": "Could not save settings: {0}",
   "pause.settings.speed_format": "{0:0.00}×",
-  "pause.settings.percent_format": "{0}%"
+  "pause.settings.percent_format": "{0}%",
+
+  "tech.agriculture": "Agriculture",
+  "tech.cartography": "Cartography & Scouting",
+  "tech.writing": "Writing & Archives",
+  "tech.bronze_working": "Bronze Working",
+  "tech.astronomy": "Celestial Astronomy",
+  "tech.orbital_mechanics": "Orbital Mechanics",
+  "tech.spaceport_engineering": "Spaceport Engineering",
+  "tech.fusion_propulsion": "Fusion Propulsion",
+  "tech.decentralized_mesh_networks": "Decentralized Mesh Networks",
+  "tech.automated_surveillance_grid": "Automated Surveillance Grid",
+  "tech.orbital_trade_network": "Orbital Trade Network",
+  "tech.colony_ships": "Colony Ships",
+  "tech.jump_gate_physics": "Jump Gate Physics"
 }

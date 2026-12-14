@@ -1,5 +1,6 @@
 using System.Globalization;
 using Civitas.Core.AI;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
@@ -140,6 +141,7 @@ internal sealed partial class WorldMapSceneBuilder
 
             occupiedCenterCoords.Add(unit.Position);
 
+            _ = GameContentCatalog.TryResolveUnit(Session.ContentCatalog, unit, out UnitDefinition? unitDef);
             foreach (HexCoord visualPos in EnumerateWrappedPlanetCoords(unit.Position))
             {
                 Vector3 basePos = GetTileTopPosition3D(visualPos);
@@ -151,16 +153,26 @@ internal sealed partial class WorldMapSceneBuilder
                         _planetTerrainField.SampleSurfaceHeight(unit3DPos.X, unit3DPos.Z),
                         unit3DPos.Z);
                 }
-                if (isPlayerUnit && unit.Kind == UnitKind.Settler)
+
+                SymbolicBadgeKind unitBadgeKind = Symbolic2DBadgeLibrary.ToUnitBadgeKind(unit.Kind);
+                if (TryAddCatalogVariantModel3D(unitDef, unit, visualPos, unit3DPos, out SymbolicBadgeKind? variantBadge))
                 {
-                    if (!TryAddDynamicModel(CivitasModelKind.SettlerWagon, $"SettlerWagon_{unit.Id}_{visualPos.Q}_{visualPos.R}", unit3DPos, yawRadians: -0.22f))
-                    {
-                        HexMeshBuilder.AddSettlerWagon(entityShaded, entityEmissive, unit3DPos);
-                    }
+                    unitBadgeKind = variantBadge ?? unitBadgeKind;
                 }
                 else
                 {
-                    AddSpecializedUnitMarker3D(entityShaded, entityEmissive, unit, unit3DPos, isPlayerUnit);
+                    unitBadgeKind = variantBadge ?? unitBadgeKind;
+                    if (isPlayerUnit && unit.Kind == UnitKind.Settler)
+                    {
+                        if (!TryAddDynamicModel(CivitasModelKind.SettlerWagon, $"SettlerWagon_{unit.Id}_{visualPos.Q}_{visualPos.R}", unit3DPos, yawRadians: -0.22f))
+                        {
+                            HexMeshBuilder.AddSettlerWagon(entityShaded, entityEmissive, unit3DPos);
+                        }
+                    }
+                    else
+                    {
+                        AddSpecializedUnitMarker3D(entityShaded, entityEmissive, unit, unit3DPos, isPlayerUnit);
+                    }
                 }
 
                 if (unit.IsFortified)
@@ -191,13 +203,14 @@ internal sealed partial class WorldMapSceneBuilder
                 float badgeSize = totalAtCoord > 1 ? 0.0048f : 0.0064f;
                 Color? rivalColor = !isPlayerUnit ? new Color(0.96f, 0.34f, 0.28f) : null;
                 AddPlanet2DBadge(
-                    Symbolic2DBadgeLibrary.ToUnitBadgeKind(unit.Kind),
+                    unitBadgeKind,
                     $"BadgeUnit_{unit.Id}_{visualPos.Q}_{visualPos.R}",
                     badgePos,
                     pixelSize: badgeSize,
                     renderPriority: 9,
                     factionColor: rivalColor,
                     isStealthed: unit.IsStealthed);
+                AddCatalogEmblemTagIfCustom(unitDef, unit, visualPos, badgePos);
             }
 
             if (isPlayerUnit &&

@@ -109,6 +109,7 @@ public partial class Main : Node3D
             EstablishSpecializedSite: TryEstablishSpecializedSiteFromAction,
             ExecuteUnitAction: TryExecuteUnitActionFromAction,
             RecruitUnit: TryRecruitUnitFromAction,
+            RecruitCatalogUnit: TryRecruitCatalogUnitFromAction,
 #if DEBUG
             ToggleDeveloperTools: ToggleDeveloperToolsFromAction,
 #endif
@@ -240,6 +241,11 @@ public partial class Main : Node3D
         {
             _capturePreviewPath = capturePath;
             _capturePreviewFrameCountdown = 8;
+        }
+
+        if (!string.IsNullOrWhiteSpace(_compositionRoot.CatalogLoadErrorMessage))
+        {
+            _unitActionStatusMessage = _compositionRoot.CatalogLoadErrorMessage;
         }
 
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");

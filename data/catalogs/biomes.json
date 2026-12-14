@@ -1,0 +1,272 @@
+[
+  {
+    "id": "biome.ocean",
+    "terrainType": "Ocean",
+    "displayNameKey": "enum.terrain.Ocean",
+    "movementCost": 0,
+    "baseFood": 0,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": false,
+    "tags": [
+      "water",
+      "marine",
+      "impassable"
+    ]
+  },
+  {
+    "id": "biome.coast",
+    "terrainType": "Coast",
+    "displayNameKey": "enum.terrain.Coast",
+    "movementCost": 0,
+    "baseFood": 1,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": false,
+    "tags": [
+      "water",
+      "coastal",
+      "impassable"
+    ]
+  },
+  {
+    "id": "biome.grassland",
+    "terrainType": "Grassland",
+    "displayNameKey": "enum.terrain.Grassland",
+    "movementCost": 1,
+    "baseFood": 1,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": true,
+    "tags": [
+      "land",
+      "fertile",
+      "temperate"
+    ]
+  },
+  {
+    "id": "biome.forest",
+    "terrainType": "Forest",
+    "displayNameKey": "enum.terrain.Forest",
+    "movementCost": 1,
+    "baseFood": 0,
+    "baseMaterials": 1,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": true,
+    "tags": [
+      "land",
+      "woodland"
+    ]
+  },
+  {
+    "id": "biome.hills",
+    "terrainType": "Hills",
+    "displayNameKey": "enum.terrain.Hills",
+    "movementCost": 1,
+    "baseFood": 0,
+    "baseMaterials": 1,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": true,
+    "tags": [
+      "land",
+      "elevated",
+      "mining"
+    ]
+  },
+  {
+    "id": "biome.mountain",
+    "terrainType": "Mountain",
+    "displayNameKey": "enum.terrain.Mountain",
+    "movementCost": 0,
+    "baseFood": 0,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": false,
+    "tags": [
+      "land",
+      "alpine",
+      "impassable"
+    ]
+  },
+  {
+    "id": "biome.plains",
+    "terrainType": "Plains",
+    "displayNameKey": "enum.terrain.Plains",
+    "movementCost": 1,
+    "baseFood": 1,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": true,
+    "tags": [
+      "land",
+      "open"
+    ]
+  },
+  {
+    "id": "biome.desert",
+    "terrainType": "Desert",
+    "displayNameKey": "enum.terrain.Desert",
+    "movementCost": 1,
+    "baseFood": 0,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": true,
+    "tags": [
+      "land",
+      "arid"
+    ]
+  },
+  {
+    "id": "biome.desert_dunes",
+    "terrainType": "DesertDunes",
+    "displayNameKey": "enum.terrain.DesertDunes",
+    "movementCost": 2,
+    "baseFood": 0,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": true,
+    "tags": [
+      "land",
+      "arid",
+      "rugged"
+    ]
+  },
+  {
+    "id": "biome.oasis",
+    "terrainType": "Oasis",
+    "displayNameKey": "enum.terrain.Oasis",
+    "movementCost": 1,
+    "baseFood": 2,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 1,
+    "passable": true,
+    "tags": [
+      "land",
+      "arid",
+      "fertile"
+    ]
+  },
+  {
+    "id": "biome.jungle",
+    "terrainType": "Jungle",
+    "displayNameKey": "enum.terrain.Jungle",
+    "movementCost": 2,
+    "baseFood": 1,
+    "baseMaterials": 1,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": true,
+    "tags": [
+      "land",
+      "tropical",
+      "rugged"
+    ]
+  },
+  {
+    "id": "biome.marsh",
+    "terrainType": "Marsh",
+    "displayNameKey": "enum.terrain.Marsh",
+    "movementCost": 2,
+    "baseFood": 1,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": true,
+    "tags": [
+      "land",
+      "wetland",
+      "rugged"
+    ]
+  },
+  {
+    "id": "biome.tundra",
+    "terrainType": "Tundra",
+    "displayNameKey": "enum.terrain.Tundra",
+    "movementCost": 1,
+    "baseFood": 0,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": true,
+    "tags": [
+      "land",
+      "subpolar"
+    ]
+  },
+  {
+    "id": "biome.snow",
+    "terrainType": "Snow",
+    "displayNameKey": "enum.terrain.Snow",
+    "movementCost": 2,
+    "baseFood": 0,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": true,
+    "tags": [
+      "land",
+      "polar",
+      "rugged"
+    ]
+  },
+  {
+    "id": "biome.glacier",
+    "terrainType": "Glacier",
+    "displayNameKey": "enum.terrain.Glacier",
+    "movementCost": 0,
+    "baseFood": 0,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": false,
+    "tags": [
+      "land",
+      "polar",
+      "impassable"
+    ]
+  },
+  {
+    "id": "biome.volcano",
+    "terrainType": "Volcano",
+    "displayNameKey": "enum.terrain.Volcano",
+    "movementCost": 0,
+    "baseFood": 0,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 0,
+    "passable": false,
+    "tags": [
+      "land",
+      "hazard",
+      "volcanic",
+      "impassable"
+    ]
+  },
+  {
+    "id": "biome.coral_reef",
+    "terrainType": "CoralReef",
+    "displayNameKey": "enum.terrain.CoralReef",
+    "movementCost": 0,
+    "baseFood": 1,
+    "baseMaterials": 0,
+    "baseEnergy": 0,
+    "baseCredits": 1,
+    "passable": false,
+    "tags": [
+      "water",
+      "coastal",
+      "reef",
+      "impassable"
+    ]
+  }
+]

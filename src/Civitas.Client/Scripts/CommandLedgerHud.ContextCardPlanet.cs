@@ -1,6 +1,7 @@
 using System.Globalization;
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
@@ -80,7 +81,7 @@ public partial class CommandLedgerHud
         if (currentMp > 0 && maxMp > 0)
         {
             filledSegments = Math.Clamp(
-                (int)Math.Ceiling(currentMp * displaySegments / (double)maxMp),
+                (int)Math.Ceiling((double)currentMp * displaySegments / maxMp),
                 1,
                 displaySegments);
         }
@@ -156,7 +157,8 @@ public partial class CommandLedgerHud
     private void UpdatePlanetUnitActionAndRecruitControls(
         MapScale scale,
         PlanetTurnSession session,
-        PlanetaryUnitState? selectedUnit)
+        PlanetaryUnitState? selectedUnit,
+        HexCoord? selectedCoord)
     {
         if (_unitActionRow is null || _recruitUnitRow is null)
         {
@@ -166,6 +168,10 @@ public partial class CommandLedgerHud
         bool isPlanet = scale == MapScale.Planet;
         _unitActionRow.Visible = isPlanet && selectedUnit is { IsAlive: true };
         _recruitUnitRow.Visible = isPlanet;
+        if (_recruitUnitScroll is not null)
+        {
+            _recruitUnitScroll.Visible = isPlanet;
+        }
 
         if (_unitActionRow.Visible && selectedUnit is not null)
         {
@@ -189,18 +195,103 @@ public partial class CommandLedgerHud
 
         if (isPlanet)
         {
+            HexCoord spawnCoord = session.ResolveRecruitSpawnCoord(selectedCoord, selectedUnit);
             foreach ((UnitKind kind, Button button) in _recruitButtons)
             {
-                ResourceYield cost = kind.GetRecruitmentCost();
-                bool affordable =
-                    session.Stockpile.Get(ResourceKind.Food) >= cost.Food &&
-                    session.Stockpile.Get(ResourceKind.Materials) >= cost.Materials &&
-                    session.Stockpile.Get(ResourceKind.Energy) >= cost.Energy &&
-                    session.Stockpile.Get(ResourceKind.Credits) >= cost.Credits;
-                button.Disabled = !affordable;
+                bool hasUnitDef = session.ContentCatalog.TryGetUnitVariant(
+                    kind,
+                    PlanetTurnSession.PlayerCivilizationId,
+                    out UnitDefinition? unitDef);
+                ResourceYield cost = hasUnitDef ? unitDef!.RecruitmentCost : kind.GetRecruitmentCost();
+                string? customName = hasUnitDef &&
+                                     !string.Equals(unitDef!.DisplayNameKey, $"enum.unit.{kind}", StringComparison.Ordinal)
+                    ? (Loc.TryGet(unitDef.DisplayNameKey, out string localizedName) ? localizedName : unitDef.Id)
+                    : null;
+                button.Text = customName ?? Loc.Get($"hud.context.recruit.{kind}");
+                button.TooltipText = FormatRecruitButtonTooltip(kind, cost, customName);
+                button.Disabled = !session.CanRecruitUnit(kind, spawnCoord);
+            }
+
+            SyncCatalogVariantRecruitButtons(session, spawnCoord);
+        }
+
+        UpdateRecruitScrollHeight();
+    }
+
+    private void UpdateRecruitScrollHeight()
+    {
+        if (_recruitUnitScroll is null || _recruitUnitRow is null)
+        {
+            return;
+        }
+
+        if (!_recruitUnitScroll.Visible)
+        {
+            if (_recruitUnitScroll.CustomMinimumSize != Vector2.Zero)
+            {
+                _recruitUnitScroll.CustomMinimumSize = Vector2.Zero;
+            }
+            return;
+        }
+
+        float rowHeight = _recruitUnitRow.GetCombinedMinimumSize().Y;
+        float clampedHeight = Math.Clamp(
+            rowHeight > 1.0f ? rowHeight : FallbackRecruitRowHeight,
+            FallbackRecruitRowHeight,
+            MaxRecruitScrollHeight);
+        if (MathF.Abs(_recruitUnitScroll.CustomMinimumSize.Y - clampedHeight) > 0.5f)
+        {
+            _recruitUnitScroll.CustomMinimumSize = new Vector2(0.0f, clampedHeight);
+        }
+    }
+
+    private void SyncCatalogVariantRecruitButtons(PlanetTurnSession session, HexCoord spawnCoord)
+    {
+        var activeVariantIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (UnitDefinition def in session.ContentCatalog.Units)
+        {
+            if (def.Layer != MapScale.Planet ||
+                def.Domain != UnitDomain.Land ||
+                !def.UnitType.HasValue ||
+                string.IsNullOrWhiteSpace(def.VariantId))
+            {
+                continue;
+            }
+
+            _ = activeVariantIds.Add(def.Id);
+            if (!_catalogRecruitButtons.TryGetValue(def.Id, out Button? button))
+            {
+                button = new Button
+                {
+                    Name = string.Create(CultureInfo.InvariantCulture, $"RecruitVariant_{def.Id}"),
+                };
+                CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: true, padH: 7, padV: 4, fontSize: 12);
+                button.MouseForcePassScrollEvents = true;
+                string capturedId = def.Id;
+                button.Pressed += () => _callbacks?.RecruitCatalogUnit(capturedId);
+                _catalogRecruitButtons[def.Id] = button;
+                _recruitUnitRow.AddChild(button);
+            }
+
+            string displayName = Loc.TryGet(def.DisplayNameKey, out string localized) ? localized : def.Id;
+            button.Text = string.Create(CultureInfo.InvariantCulture, $"+ {displayName}");
+            button.TooltipText = FormatRecruitButtonTooltip(def.UnitType.Value, def.RecruitmentCost, displayName);
+            button.Disabled = !session.CanRecruitUnitByCatalogId(def.Id, spawnCoord);
+            button.Visible = true;
+            _catalogRecruitMetadata[def.Id] = (def.UnitType.Value, def.DisplayNameKey, def.RecruitmentCost);
+        }
+
+        foreach ((string id, Button btn) in _catalogRecruitButtons)
+        {
+            if (!activeVariantIds.Contains(id))
+            {
+                btn.Visible = false;
             }
         }
     }
+
+    private readonly Dictionary<string, (UnitKind Kind, string DisplayNameKey, ResourceYield Cost)> _catalogRecruitMetadata =
+        new(StringComparer.Ordinal);
 
     private void UpdateEngineerActionRow(
         bool isPlanet,
@@ -238,7 +329,7 @@ public partial class CommandLedgerHud
                 impDeposit is { } d && (d.RequiresSpaceport || d.Kind.IsSpace()) && !session.HasSpaceport
                     ? null
                     : impDeposit;
-            ResourceYield bonus = TileImprovementCatalog.GetYieldBonus(impKind, impTerrain, effectiveImpDeposit);
+            ResourceYield bonus = TileImprovementCatalog.GetYieldBonus(impKind, impTerrain, effectiveImpDeposit, session.ContentCatalog);
             string costText = FormatCompactCostOrBonus(spec.BuildCost);
             string bonusText = FormatCompactCostOrBonus(bonus, prefix: "+");
             bool canAffordImp = session.CanBuildTileImprovement(impCoord, impKind, checkCost: true);

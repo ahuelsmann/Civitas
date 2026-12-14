@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 
@@ -20,7 +21,8 @@ public static class UnitPathfinder
         PlanetaryUnitState unit,
         HexCoord goal,
         IReadOnlySet<HexCoord>? roadTiles = null,
-        FogGrid? fog = null)
+        FogGrid? fog = null,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(unit);
@@ -39,7 +41,7 @@ public static class UnitPathfinder
             return HexPathResult.Unreachable;
         }
 
-        if (!IsPassable(terrain, fog, startIndex) || !IsPassable(terrain, fog, goalIndex))
+        if (!IsPassable(terrain, fog, startIndex, contentCatalog) || !IsPassable(terrain, fog, goalIndex, contentCatalog))
         {
             return HexPathResult.Unreachable;
         }
@@ -82,14 +84,14 @@ public static class UnitPathfinder
                 }
 
                 int neighborIndex = dimensions.ResolveAxialIndex(neighbor, out HexCoord canonicalNeighbor);
-                if (!IsPassable(terrain, fog, neighborIndex))
+                if (!IsPassable(terrain, fog, neighborIndex, contentCatalog))
                 {
                     continue;
                 }
 
                 int rawCost = fog is not null && fog.States[neighborIndex] == VisibilityState.Unexplored
                     ? 1
-                    : terrain[neighborIndex].GetMovementCost();
+                    : GameContentCatalog.GetTerrainMovementCost(contentCatalog, terrain[neighborIndex]);
                 bool isRoad = roadTiles is not null && roadTiles.Contains(canonicalNeighbor);
 
                 int stepCost;
@@ -110,11 +112,12 @@ public static class UnitPathfinder
                     nextStride = false;
                 }
 
-                int nextCost = checked(currentCost + stepCost);
-                if (nextCost > unit.MovementPoints)
+                if (stepCost > unit.MovementPoints - currentCost)
                 {
                     continue;
                 }
+
+                int nextCost = currentCost + stepCost;
 
                 int nextSteps = checked(currentSteps + 1);
                 var nextState = (neighborIndex, nextStride);
@@ -133,14 +136,14 @@ public static class UnitPathfinder
         return HexPathResult.Unreachable;
     }
 
-    private static bool IsPassable(ReadOnlySpan<TerrainKind> terrain, FogGrid? fog, int index)
+    private static bool IsPassable(ReadOnlySpan<TerrainKind> terrain, FogGrid? fog, int index, IGameContentCatalog? contentCatalog)
     {
         if (fog is not null && fog.States[index] == VisibilityState.Unexplored)
         {
             return true;
         }
 
-        return terrain[index].IsPassableByLandUnit();
+        return GameContentCatalog.IsTerrainPassable(contentCatalog, terrain[index]);
     }
 
     private static HexPathResult ReconstructPath(

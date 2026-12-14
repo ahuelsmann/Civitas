@@ -24,44 +24,31 @@ public static class WeatherSimulation
         WeatherKind weather,
         bool hasSpaceEraEnergyBonus = false)
     {
-        return weather switch
+        (int foodDelta, int materialsDelta, int energyDelta, int creditsDelta) =
+            GetWeatherDeltas(weather, hasSpaceEraEnergyBonus);
+
+        return new ResourceYield(
+            food: (int)Math.Clamp((long)baseYield.Food + foodDelta, 0L, int.MaxValue),
+            materials: (int)Math.Clamp((long)baseYield.Materials + materialsDelta, 0L, int.MaxValue),
+            energy: (int)Math.Clamp((long)baseYield.Energy + energyDelta, 0L, int.MaxValue),
+            credits: (int)Math.Clamp((long)baseYield.Credits + creditsDelta, 0L, int.MaxValue),
+            spaceMetals: baseYield.SpaceMetals,
+            fusionFuel: baseYield.FusionFuel,
+            exotics: baseYield.Exotics);
+    }
+
+    internal static (int FoodDelta, int MaterialsDelta, int EnergyDelta, int CreditsDelta) GetWeatherDeltas(
+        WeatherKind weather,
+        bool hasSpaceEraEnergyBonus) =>
+        weather switch
         {
-            WeatherKind.Clear => baseYield,
-            WeatherKind.RainCloud => new ResourceYield(
-                food: checked(baseYield.Food + 1),
-                materials: baseYield.Materials,
-                energy: baseYield.Energy,
-                credits: baseYield.Credits,
-                spaceMetals: baseYield.SpaceMetals,
-                fusionFuel: baseYield.FusionFuel,
-                exotics: baseYield.Exotics),
-            WeatherKind.StormCloud => new ResourceYield(
-                food: baseYield.Food,
-                materials: Math.Max(0, baseYield.Materials - 1),
-                energy: hasSpaceEraEnergyBonus ? checked(baseYield.Energy + 1) : baseYield.Energy,
-                credits: Math.Max(0, baseYield.Credits - 1),
-                spaceMetals: baseYield.SpaceMetals,
-                fusionFuel: baseYield.FusionFuel,
-                exotics: baseYield.Exotics),
-            WeatherKind.Tornado => new ResourceYield(
-                food: Math.Max(0, baseYield.Food - 2),
-                materials: Math.Max(0, baseYield.Materials - 2),
-                energy: baseYield.Energy,
-                credits: baseYield.Credits,
-                spaceMetals: baseYield.SpaceMetals,
-                fusionFuel: baseYield.FusionFuel,
-                exotics: baseYield.Exotics),
-            WeatherKind.Blizzard => new ResourceYield(
-                food: Math.Max(0, baseYield.Food - 1),
-                materials: Math.Max(0, baseYield.Materials - 1),
-                energy: baseYield.Energy,
-                credits: baseYield.Credits,
-                spaceMetals: baseYield.SpaceMetals,
-                fusionFuel: baseYield.FusionFuel,
-                exotics: baseYield.Exotics),
+            WeatherKind.Clear => (0, 0, 0, 0),
+            WeatherKind.RainCloud => (1, 0, 0, 0),
+            WeatherKind.StormCloud => (0, -1, hasSpaceEraEnergyBonus ? 1 : 0, -1),
+            WeatherKind.Tornado => (-2, -2, 0, 0),
+            WeatherKind.Blizzard => (-1, -1, 0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(weather), weather, "WeatherKind must be a defined enum value."),
         };
-    }
 
     /// <summary>
     /// Deterministically seeds initial <see cref="WeatherKind.RainCloud"/>, <see cref="WeatherKind.StormCloud"/>,

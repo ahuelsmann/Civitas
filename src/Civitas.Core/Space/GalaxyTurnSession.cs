@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -35,10 +36,12 @@ public sealed class GalaxyTurnSession
         HexMapDimensions? starSystemDimensions = null,
         HexMapDimensions? planetDimensions = null,
         ResourceStockpile? stockpile = null,
-        StarSystemTurnSession? homeStarSystem = null)
+        StarSystemTurnSession? homeStarSystem = null,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(map);
 
+        ContentCatalog = contentCatalog ?? GameContentCatalog.Default;
         Map = map;
         StarSystemDimensions = starSystemDimensions ?? DefaultStarSystemDimensions;
         PlanetDimensions = planetDimensions ?? StarSystemTurnSession.DefaultPlanetDimensions;
@@ -57,6 +60,9 @@ public sealed class GalaxyTurnSession
         // Initial Galaxy Fog reveals Home Star System + immediate neighbor halo (radius 1).
         Map.Fog.RevealRadius(map.HomeSystemCoord, 1);
     }
+
+    /// <summary>Gets the active data-driven game content catalog propagated to visited star systems.</summary>
+    public IGameContentCatalog ContentCatalog { get; }
 
     /// <summary>Gets the underlying deterministic <see cref="GalaxyMap"/>.</summary>
     public GalaxyMap Map { get; }
@@ -96,15 +102,23 @@ public sealed class GalaxyTurnSession
     {
         ArgumentNullException.ThrowIfNull(sourceUnit);
         HexCoord spawn = entryCoord ?? Map.HomeSystemCoord;
-        int mp = Math.Max(0, Math.Min(sourceUnit.MovementPoints, sourceUnit.MaxMovementPoints));
+        bool hasGalaxyOverride = GameContentCatalog.TryResolveSpaceUnit(
+            ContentCatalog,
+            sourceUnit.Kind,
+            out UnitDefinition? galaxyDef,
+            sourceUnit.OwnerCivId,
+            targetLayer: MapScale.Galaxy);
+        int maxMp = hasGalaxyOverride ? galaxyDef!.MovementPoints : sourceUnit.MaxMovementPoints;
+        int mp = GameContentCatalog.ScaleTransferMovementPoints(sourceUnit.MovementPoints, sourceUnit.MaxMovementPoints, maxMp);
+        int visionRadius = hasGalaxyOverride ? galaxyDef!.SightRange : sourceUnit.VisionRadius;
         SpaceUnitState entered = _roster.Spawn(
             sourceUnit.Kind,
             spawn,
             autoExplore: sourceUnit.AutoExplore,
             ownerCivId: sourceUnit.OwnerCivId,
             movementPoints: mp,
-            maxMovementPoints: sourceUnit.MaxMovementPoints,
-            visionRadius: sourceUnit.VisionRadius,
+            maxMovementPoints: maxMp,
+            visionRadius: visionRadius,
             revealFog: true);
 
         OnStepEntered(entered.Position);
@@ -192,8 +206,8 @@ public sealed class GalaxyTurnSession
 
         WorldSeed systemSeed = Map.DeriveSystemSeed(canonical);
         HexCoord[] sunCoords = UniverseBuilder.BuildOuterSunCoords(systemSeed, StarSystemDimensions);
-        StarSystemMap generatedMap = StarSystemGenerator.GenerateOuterSystem(StarSystemDimensions, systemSeed, sunCoords);
-        systemSession = new StarSystemTurnSession(generatedMap, PlanetDimensions, Stockpile);
+        StarSystemMap generatedMap = StarSystemGenerator.GenerateOuterSystem(StarSystemDimensions, systemSeed, sunCoords, ContentCatalog);
+        systemSession = new StarSystemTurnSession(generatedMap, PlanetDimensions, Stockpile, contentCatalog: ContentCatalog);
         _visitedStarSystems[canonical] = systemSession;
         return true;
     }

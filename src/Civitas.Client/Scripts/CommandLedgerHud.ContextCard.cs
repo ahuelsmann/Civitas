@@ -11,6 +11,10 @@ namespace Civitas.Client;
 
 public partial class CommandLedgerHud
 {
+    private const float MaxRecruitScrollHeight = 104.0f;
+    private const float FallbackRecruitRowHeight = 32.0f;
+    private ScrollContainer _recruitUnitScroll = null!;
+
     private void UpdateContextCard(
         SelectionInspectorSnapshot snapshot,
         MapScale scale,
@@ -18,14 +22,18 @@ public partial class CommandLedgerHud
         bool canUpgradeCamp,
         PlanetaryUnitState? selectedUnit,
         ShowcaseFigureKind? selectedShowcaseFigure = null,
-        string? activePlanetName = null)
+        string? activePlanetName = null,
+        HexCoord? selectedCoord = null)
     {
         _settlementSummaryLabel.Text = snapshot.SettlementSummary;
         _contextTitleLabel.Text = snapshot.Title;
         _contextSubtitleLabel.Text = snapshot.Subtitle;
         _contextSubtitleLabel.Visible = !string.IsNullOrWhiteSpace(snapshot.Subtitle);
         _contextCoordLabel.Text = snapshot.CoordBadge;
-        _contextDetailLabel.Text = snapshot.SummaryLine;
+        _contextDetailLabel.Text = !string.IsNullOrWhiteSpace(snapshot.StatusNotice) &&
+                                   !snapshot.SummaryLine.Contains(snapshot.StatusNotice, StringComparison.Ordinal)
+            ? string.Create(CultureInfo.InvariantCulture, $"{snapshot.StatusNotice}\n{snapshot.SummaryLine}")
+            : snapshot.SummaryLine;
         _controlsHintLabel.Text = snapshot.ControlsHint;
 
         if (scale == MapScale.Planet &&
@@ -42,14 +50,18 @@ public partial class CommandLedgerHud
                 System.Globalization.CultureInfo.InvariantCulture,
                 $"{planetLabel} · {Loc.Get("toolbox.showcase_badge")}");
             _contextSubtitleLabel.Visible = true;
-            _contextDetailLabel.Text = string.Create(
+            string showcaseText = string.Create(
                 System.Globalization.CultureInfo.InvariantCulture,
                 $"{Loc.Get(showcaseEntry.LocalizationRoleKey)} · {snapshot.SummaryLine}");
+            _contextDetailLabel.Text = !string.IsNullOrWhiteSpace(snapshot.StatusNotice) &&
+                                       !showcaseText.Contains(snapshot.StatusNotice, StringComparison.Ordinal)
+                ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{snapshot.StatusNotice}\n{showcaseText}")
+                : showcaseText;
         }
 
         UpdateInspectorPropertiesGrid(snapshot.Properties);
         UpdateUnitMovementAndActionPips(snapshot.UnitStats);
-        UpdatePlanetUnitActionAndRecruitControls(scale, session, selectedUnit);
+        UpdatePlanetUnitActionAndRecruitControls(scale, session, selectedUnit, selectedCoord);
 
         bool canSettle = scale == MapScale.Planet &&
             ((selectedUnit is { Kind: UnitKind.Settler, IsAlive: true } && selectedUnit.ActionPoints > 0) ||
@@ -419,9 +431,24 @@ public partial class CommandLedgerHud
         _engineerActionRow.AddChild(_improveTileButton);
         _engineerActionRow.AddChild(_terraformTileButton);
 
-        _recruitUnitRow = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _recruitUnitScroll = new ScrollContainer
+        {
+            Name = "RecruitUnitScroll",
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Pass,
+            MouseForcePassScrollEvents = false,
+        };
+
+        _recruitUnitRow = new HFlowContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
         _recruitUnitRow.AddThemeConstantOverride("h_separation", 4);
         _recruitUnitRow.AddThemeConstantOverride("v_separation", 4);
+        _recruitUnitRow.MinimumSizeChanged += UpdateRecruitScrollHeight;
 
         AddRecruitUnitButton(_recruitUnitRow, UnitKind.Warrior);
         AddRecruitUnitButton(_recruitUnitRow, UnitKind.SecretAgent);
@@ -429,6 +456,7 @@ public partial class CommandLedgerHud
         AddRecruitUnitButton(_recruitUnitRow, UnitKind.BorderGuard);
         AddRecruitUnitButton(_recruitUnitRow, UnitKind.RoadBuilder);
         AddRecruitUnitButton(_recruitUnitRow, UnitKind.Settler);
+        _recruitUnitScroll.AddChild(_recruitUnitRow);
 
         var actionsRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         actionsRow.AddThemeConstantOverride("separation", 6);
@@ -498,7 +526,7 @@ public partial class CommandLedgerHud
         vbox.AddChild(_unitStatsLineLabel);
         vbox.AddChild(_unitActionRow);
         vbox.AddChild(_engineerActionRow);
-        vbox.AddChild(_recruitUnitRow);
+        vbox.AddChild(_recruitUnitScroll);
         vbox.AddChild(actionsRow);
         vbox.AddChild(_controlsHintLabel);
         _contextCardPanel.AddChild(vbox);
@@ -515,20 +543,25 @@ public partial class CommandLedgerHud
             TooltipText = FormatRecruitButtonTooltip(kind),
         };
         CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: false, padH: 7, padV: 4, fontSize: 12);
+        button.MouseForcePassScrollEvents = true;
         UnitKind captured = kind;
         button.Pressed += () => _callbacks?.RecruitUnit(captured);
         _recruitButtons[kind] = button;
         parent.AddChild(button);
     }
 
-    private string FormatRecruitButtonTooltip(UnitKind kind)
+    private string FormatRecruitButtonTooltip(UnitKind kind, ResourceYield? overrideCost = null, string? overrideDisplayName = null)
     {
-        ResourceYield cost = kind.GetRecruitmentCost();
+        ResourceYield cost = overrideCost ?? kind.GetRecruitmentCost();
         var costParts = new List<string>(4);
         if (cost.Food > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Food}F"));
         if (cost.Materials > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Materials}M"));
         if (cost.Energy > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Energy}E"));
         if (cost.Credits > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Credits}C"));
-        return Loc.Format("hud.context.recruit_tooltip", Loc.GetUnitName(kind), string.Join(", ", costParts));
+        if (cost.SpaceMetals > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.SpaceMetals}SM"));
+        if (cost.FusionFuel > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.FusionFuel}FF"));
+        if (cost.Exotics > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Exotics}EX"));
+        string unitName = string.IsNullOrWhiteSpace(overrideDisplayName) ? Loc.GetUnitName(kind) : overrideDisplayName;
+        return Loc.Format("hud.context.recruit_tooltip", unitName, string.Join(", ", costParts));
     }
 }

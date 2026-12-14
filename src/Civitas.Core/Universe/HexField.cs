@@ -81,6 +81,10 @@ public sealed class HexField
     /// <summary>Gets whether standard planetary land units can enter this tile.</summary>
     public bool IsPassable => Terrain.IsPassableByLandUnit();
 
+    /// <summary>Gets whether standard planetary land units can enter this tile under <paramref name="contentCatalog"/>.</summary>
+    public bool IsPassableForCatalog(Catalogs.IGameContentCatalog? contentCatalog) =>
+        Catalogs.GameContentCatalog.IsTerrainPassable(contentCatalog, Terrain);
+
     /// <summary>Gets whether this tile is a marine/coastal water biome.</summary>
     public bool IsWater => Terrain.IsWaterTerrain();
 

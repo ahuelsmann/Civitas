@@ -119,6 +119,20 @@ public readonly record struct ResourceYield
             exotics: checked(Exotics + other.Exotics));
 
     /// <summary>
+    /// Returns a new <see cref="ResourceYield"/> with <paramref name="other"/> added using saturating arithmetic
+    /// clamped at <see cref="int.MaxValue"/>.
+    /// </summary>
+    public ResourceYield AddSaturating(ResourceYield other) =>
+        new(
+            food: (int)Math.Min((long)Food + other.Food, int.MaxValue),
+            materials: (int)Math.Min((long)Materials + other.Materials, int.MaxValue),
+            energy: (int)Math.Min((long)Energy + other.Energy, int.MaxValue),
+            credits: (int)Math.Min((long)Credits + other.Credits, int.MaxValue),
+            spaceMetals: (int)Math.Min((long)SpaceMetals + other.SpaceMetals, int.MaxValue),
+            fusionFuel: (int)Math.Min((long)FusionFuel + other.FusionFuel, int.MaxValue),
+            exotics: (int)Math.Min((long)Exotics + other.Exotics, int.MaxValue));
+
+    /// <summary>
     /// Returns a new <see cref="ResourceYield"/> with <paramref name="amount"/> added to <paramref name="kind"/>.
     /// </summary>
     public ResourceYield WithAdded(ResourceKind kind, int amount) =>

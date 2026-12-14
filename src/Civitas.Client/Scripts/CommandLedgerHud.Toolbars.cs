@@ -251,7 +251,7 @@ public partial class CommandLedgerHud
             {
                 Name = string.Create(CultureInfo.InvariantCulture, $"PlanetSite_{kind}"),
                 Text = shortLabel,
-                TooltipText = FormatSiteBuildTooltip(spec, canPlaceOnTile: true, canAfford: true),
+                TooltipText = FormatSiteBuildTooltip(spec, isUnlocked: true, canPlaceOnTile: true, canAfford: true),
             };
             SpecializedSiteKind capturedKind = kind;
             button.Pressed += () => _callbacks?.EstablishSpecializedSite(capturedKind);
@@ -297,10 +297,31 @@ public partial class CommandLedgerHud
         foreach ((SpecializedSiteKind kind, Button button) in _planetSiteButtons)
         {
             SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(kind);
+            if (session.ContentCatalog.TryGetSiteByKind(kind, out Civitas.Core.Catalogs.SiteDefinition? siteDef))
+            {
+                spec = new SpecializedSiteSpec(
+                    kind,
+                    spec.DisplayName,
+                    siteDef.BuildCost,
+                    siteDef.YieldBonus,
+                    siteDef.WorkedTileRadius,
+                    siteDef.VisionRadius,
+                    siteDef.DefenseBonus,
+                    siteDef.BorderTariffBonus,
+                    siteDef.IsConcealed,
+                    siteDef.IsRestrictedAccess,
+                    spec.UpgradeTarget,
+                    siteDef.MaintenanceCredits);
+            }
+
+            bool isUnlocked = session.IsSiteUnlocked(kind);
             bool canPlaceOnTile = session.CanEstablishSpecializedSite(targetCoord, kind, checkCost: false);
             bool canAfford = session.CanEstablishSpecializedSite(targetCoord, kind, checkCost: true);
+            button.Text = siteDef is not null && !string.Equals(siteDef.DisplayNameKey, $"enum.site.{kind}", StringComparison.Ordinal)
+                ? Loc.GetSiteName(session.ContentCatalog, kind)
+                : Loc.Get(GetSiteShortLabelKey(kind));
             button.Disabled = !canAfford;
-            button.TooltipText = FormatSiteBuildTooltip(spec, canPlaceOnTile, canAfford);
+            button.TooltipText = FormatSiteBuildTooltip(spec, isUnlocked, canPlaceOnTile, canAfford, session.ContentCatalog);
             bool brass = kind is SpecializedSiteKind.SecretResearchFacility
                 or SpecializedSiteKind.LargeCity
                 or SpecializedSiteKind.MilitaryZone;
@@ -308,20 +329,25 @@ public partial class CommandLedgerHud
         }
     }
 
-    private string FormatSiteBuildTooltip(SpecializedSiteSpec spec, bool canPlaceOnTile, bool canAfford)
+    private string FormatSiteBuildTooltip(SpecializedSiteSpec spec, bool isUnlocked, bool canPlaceOnTile, bool canAfford, Civitas.Core.Catalogs.IGameContentCatalog? contentCatalog = null)
     {
-        var costParts = new List<string>(4);
+        var costParts = new List<string>(7);
         if (spec.BuildCost.Food > 0) costParts.Add(Loc.Format("hud.sites.cost_food", spec.BuildCost.Food));
         if (spec.BuildCost.Materials > 0) costParts.Add(Loc.Format("hud.sites.cost_mat", spec.BuildCost.Materials));
         if (spec.BuildCost.Energy > 0) costParts.Add(Loc.Format("hud.sites.cost_eng", spec.BuildCost.Energy));
+        if (spec.BuildCost.SpaceMetals > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.SpaceMetals} {Loc.GetResourceName(Civitas.Core.Economy.ResourceKind.SpaceMetals)}"));
+        if (spec.BuildCost.FusionFuel > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.FusionFuel} {Loc.GetResourceName(Civitas.Core.Economy.ResourceKind.FusionFuel)}"));
+        if (spec.BuildCost.Exotics > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.Exotics} {Loc.GetResourceName(Civitas.Core.Economy.ResourceKind.Exotics)}"));
         if (spec.BuildCost.Credits > 0) costParts.Add(Loc.Format("hud.sites.cost_cr", spec.BuildCost.Credits));
         string costText = string.Join(", ", costParts);
 
-        string statusNote = !canPlaceOnTile
-            ? Loc.Get("hud.sites.status_unoccupied")
-            : !canAfford
-                ? Loc.Get("hud.sites.status_insufficient")
-                : Loc.Get("hud.sites.status_ready");
+        string statusNote = !isUnlocked
+            ? Loc.Get("hud.sites.status_tech_locked")
+            : !canPlaceOnTile
+                ? Loc.Get("hud.sites.status_unoccupied")
+                : !canAfford
+                    ? Loc.Get("hud.sites.status_insufficient")
+                    : Loc.Get("hud.sites.status_ready");
         string extra = spec.IsConcealed
             ? Loc.Get("hud.sites.extra_classified")
             : spec.BorderTariffBonus > 0
@@ -332,7 +358,7 @@ public partial class CommandLedgerHud
 
         return Loc.Format(
             "hud.sites.tooltip_format",
-            Loc.GetSiteName(spec.Kind),
+            Loc.GetSiteName(contentCatalog, spec.Kind),
             costText,
             spec.DefenseBonus,
             spec.VisionRadius,
@@ -664,13 +690,8 @@ public partial class CommandLedgerHud
     {
         foreach (Node child in parent.GetChildren())
         {
-            if (child is (PanelContainer or Button) &&
-                child is Control ctrl &&
-                ctrl.Visible &&
-                ctrl.GetGlobalRect().HasPoint(screenPosition))
-            {
+            if (child is (PanelContainer or Button) && child is Control ctrl && ctrl.Visible && ctrl.GetGlobalRect().HasPoint(screenPosition))
                 return true;
-            }
         }
 
         return false;

@@ -1,0 +1,195 @@
+[
+  {
+    "id": "tech_agriculture",
+    "displayNameKey": "tech.agriculture",
+    "era": "Ancient",
+    "researchCost": 8,
+    "prerequisiteTechIds": [],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "ancient",
+      "economy"
+    ]
+  },
+  {
+    "id": "tech_cartography",
+    "displayNameKey": "tech.cartography",
+    "era": "Ancient",
+    "researchCost": 10,
+    "prerequisiteTechIds": [],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "ancient",
+      "exploration"
+    ]
+  },
+  {
+    "id": "tech_writing",
+    "displayNameKey": "tech.writing",
+    "era": "Ancient",
+    "researchCost": 12,
+    "prerequisiteTechIds": [
+      "tech_agriculture"
+    ],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "ancient",
+      "civic"
+    ]
+  },
+  {
+    "id": "tech_bronze_working",
+    "displayNameKey": "tech.bronze_working",
+    "era": "Ancient",
+    "researchCost": 14,
+    "prerequisiteTechIds": [
+      "tech_agriculture"
+    ],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "ancient",
+      "metallurgy"
+    ]
+  },
+  {
+    "id": "tech_astronomy",
+    "displayNameKey": "tech.astronomy",
+    "era": "Ancient",
+    "researchCost": 18,
+    "prerequisiteTechIds": [
+      "tech_writing",
+      "tech_cartography"
+    ],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "ancient",
+      "science"
+    ]
+  },
+  {
+    "id": "tech_orbital_mechanics",
+    "displayNameKey": "tech.orbital_mechanics",
+    "era": "Space",
+    "researchCost": 26,
+    "prerequisiteTechIds": [
+      "tech_astronomy"
+    ],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "space",
+      "orbital"
+    ]
+  },
+  {
+    "id": "tech_spaceport_engineering",
+    "displayNameKey": "tech.spaceport_engineering",
+    "era": "Space",
+    "researchCost": 34,
+    "prerequisiteTechIds": [
+      "tech_orbital_mechanics",
+      "tech_bronze_working"
+    ],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "space",
+      "infrastructure"
+    ]
+  },
+  {
+    "id": "tech_fusion_propulsion",
+    "displayNameKey": "tech.fusion_propulsion",
+    "era": "Space",
+    "researchCost": 42,
+    "prerequisiteTechIds": [
+      "tech_spaceport_engineering"
+    ],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "space",
+      "propulsion"
+    ]
+  },
+  {
+    "id": "tech_decentralized_mesh_networks",
+    "displayNameKey": "tech.decentralized_mesh_networks",
+    "era": "Space",
+    "researchCost": 36,
+    "prerequisiteTechIds": [
+      "tech_orbital_mechanics"
+    ],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "space",
+      "telemetry"
+    ]
+  },
+  {
+    "id": "tech_automated_surveillance_grid",
+    "displayNameKey": "tech.automated_surveillance_grid",
+    "era": "Space",
+    "researchCost": 36,
+    "prerequisiteTechIds": [
+      "tech_orbital_mechanics"
+    ],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "space",
+      "security"
+    ]
+  },
+  {
+    "id": "tech_orbital_trade_network",
+    "displayNameKey": "tech.orbital_trade_network",
+    "era": "Space",
+    "researchCost": 40,
+    "prerequisiteTechIds": [
+      "tech_spaceport_engineering"
+    ],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "space",
+      "trade"
+    ]
+  },
+  {
+    "id": "tech_colony_ships",
+    "displayNameKey": "tech.colony_ships",
+    "era": "Space",
+    "researchCost": 52,
+    "prerequisiteTechIds": [
+      "tech_fusion_propulsion"
+    ],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "space",
+      "colonization"
+    ]
+  },
+  {
+    "id": "tech_jump_gate_physics",
+    "displayNameKey": "tech.jump_gate_physics",
+    "era": "Space",
+    "researchCost": 70,
+    "prerequisiteTechIds": [
+      "tech_colony_ships"
+    ],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "space",
+      "interstellar"
+    ]
+  }
+]

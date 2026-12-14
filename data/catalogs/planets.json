@@ -1,0 +1,177 @@
+[
+  {
+    "id": "planet.earth_like",
+    "planetType": "EarthLike",
+    "bodyKind": "Terrestrial",
+    "displayNameKey": "enum.planet_kind.EarthLike",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": true,
+    "hasOcean": true,
+    "allowedBiomeIds": [
+      "biome.ocean",
+      "biome.coast",
+      "biome.grassland",
+      "biome.forest",
+      "biome.hills",
+      "biome.mountain",
+      "biome.plains",
+      "biome.desert",
+      "biome.desert_dunes",
+      "biome.oasis",
+      "biome.jungle",
+      "biome.marsh",
+      "biome.tundra",
+      "biome.snow",
+      "biome.glacier",
+      "biome.volcano",
+      "biome.coral_reef"
+    ],
+    "tags": [
+      "terrestrial",
+      "biosphere",
+      "oceanic"
+    ]
+  },
+  {
+    "id": "planet.arid_mars",
+    "planetType": "AridMars",
+    "bodyKind": "DesertWorld",
+    "displayNameKey": "enum.planet_kind.AridMars",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": true,
+    "hasOcean": true,
+    "allowedBiomeIds": [
+      "biome.ocean",
+      "biome.coast",
+      "biome.desert",
+      "biome.desert_dunes",
+      "biome.hills",
+      "biome.mountain",
+      "biome.volcano",
+      "biome.tundra",
+      "biome.snow",
+      "biome.glacier",
+      "biome.grassland",
+      "biome.plains"
+    ],
+    "tags": [
+      "arid",
+      "frontier"
+    ]
+  },
+  {
+    "id": "planet.ice_world",
+    "planetType": "IceWorld",
+    "bodyKind": "IceWorld",
+    "displayNameKey": "enum.planet_kind.IceWorld",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": true,
+    "hasOcean": true,
+    "allowedBiomeIds": [
+      "biome.snow",
+      "biome.glacier",
+      "biome.tundra",
+      "biome.hills",
+      "biome.mountain",
+      "biome.ocean",
+      "biome.coast"
+    ],
+    "tags": [
+      "cryogenic",
+      "polar"
+    ]
+  },
+  {
+    "id": "planet.volcanic_toxic",
+    "planetType": "VolcanicToxic",
+    "bodyKind": "Volcanic",
+    "displayNameKey": "enum.planet_kind.VolcanicToxic",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": true,
+    "hasOcean": true,
+    "allowedBiomeIds": [
+      "biome.ocean",
+      "biome.coast",
+      "biome.volcano",
+      "biome.mountain",
+      "biome.hills",
+      "biome.desert",
+      "biome.desert_dunes",
+      "biome.marsh"
+    ],
+    "tags": [
+      "volcanic",
+      "hazardous"
+    ]
+  },
+  {
+    "id": "planet.mars",
+    "planetType": "Mars",
+    "bodyKind": "DesertWorld",
+    "displayNameKey": "enum.planet_kind.Mars",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": true,
+    "hasOcean": false,
+    "allowedBiomeIds": [
+      "biome.desert",
+      "biome.desert_dunes",
+      "biome.hills",
+      "biome.mountain",
+      "biome.volcano",
+      "biome.snow",
+      "biome.glacier"
+    ],
+    "tags": [
+      "sol",
+      "mars",
+      "arid"
+    ]
+  },
+  {
+    "id": "planet.lunar_moon",
+    "planetType": "AridMars",
+    "bodyKind": "Moon",
+    "displayNameKey": "enum.body_kind.Moon",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": false,
+    "hasOcean": false,
+    "allowedBiomeIds": [
+      "biome.desert",
+      "biome.desert_dunes",
+      "biome.hills",
+      "biome.mountain"
+    ],
+    "tags": [
+      "airless",
+      "moon",
+      "regolith"
+    ]
+  },
+  {
+    "id": "planet.barren_rock",
+    "planetType": "VolcanicToxic",
+    "bodyKind": "Barren",
+    "displayNameKey": "enum.body_kind.Barren",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": false,
+    "hasOcean": true,
+    "allowedBiomeIds": [
+      "biome.ocean",
+      "biome.coast",
+      "biome.desert",
+      "biome.hills",
+      "biome.mountain"
+    ],
+    "tags": [
+      "airless",
+      "barren"
+    ]
+  }
+]

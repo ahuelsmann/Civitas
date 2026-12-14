@@ -1,6 +1,9 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
+using Civitas.Core.Units;
+using Civitas.Core.World;
 using NUnit.Framework;
 
 namespace Civitas.Core.Tests.Improvements;
@@ -200,5 +203,49 @@ internal sealed class TileImprovementAndTerraformingTests
             Assert.Throws<ArgumentException>(() => new TerrainTransformationRule(TerrainKind.Marsh, TerrainKind.Marsh, "x", ResourceYield.Zero));
             Assert.Throws<ArgumentException>(() => new TerrainTransformationRule(TerrainKind.Marsh, TerrainKind.Grassland, " ", ResourceYield.Zero));
         }
+    }
+
+    [Test]
+    public void CatalogPassabilityGovernsLandAndDepositImprovementEligibilityAndActionExecution()
+    {
+        var biomes = new List<BiomeDefinition>(GameContentCatalog.Default.Biomes);
+        int mtnIdx = biomes.FindIndex(static b => b.TerrainType == TerrainKind.Mountain);
+        BiomeDefinition mtn = biomes[mtnIdx];
+        biomes[mtnIdx] = new BiomeDefinition(mtn.Id, mtn.TerrainType, mtn.DisplayNameKey, 2, mtn.BaseFood, mtn.BaseMaterials, mtn.BaseEnergy, mtn.BaseCredits, passable: true, mtn.Tags);
+        int grassIdx = biomes.FindIndex(static b => b.TerrainType == TerrainKind.Grassland);
+        BiomeDefinition grass = biomes[grassIdx];
+        biomes[grassIdx] = new BiomeDefinition(grass.Id, grass.TerrainType, grass.DisplayNameKey, 0, grass.BaseFood, grass.BaseMaterials, grass.BaseEnergy, grass.BaseCredits, passable: false, grass.Tags);
+        var overrideCatalog = new GameContentCatalog(
+            biomes, GameContentCatalog.Default.Units, GameContentCatalog.Default.Sites, GameContentCatalog.Default.Techs, GameContentCatalog.Default.PlanetArchetypes);
+
+        var iron = new TileResourceDeposit(ResourceKind.Materials, 3, flavor: ResourceDepositFlavor.Iron);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TileImprovementCatalog.CanBuild(TileImprovementKind.Mine, TerrainKind.Mountain, iron, overrideCatalog), Is.True);
+            Assert.That(TileImprovementCatalog.ResolveBestImprovement(TerrainKind.Mountain, iron, overrideCatalog), Is.EqualTo(TileImprovementKind.Mine));
+            Assert.That(TileImprovementCatalog.GetYieldBonus(TileImprovementKind.Mine, TerrainKind.Mountain, iron, overrideCatalog).Materials, Is.GreaterThan(0));
+            Assert.That(TileImprovementCatalog.CanBuild(TileImprovementKind.Farm, TerrainKind.Grassland, null, overrideCatalog), Is.False);
+            Assert.That(TileImprovementCatalog.ResolveBestImprovement(TerrainKind.Grassland, null, overrideCatalog), Is.EqualTo(TileImprovementKind.None));
+        }
+
+        var dims = new HexMapDimensions(8, 6, wrapsEastWest: true);
+        TerrainKind[] terrain = new TerrainKind[dims.TotalTiles];
+        Array.Fill(terrain, TerrainKind.Plains);
+        HexCoord mtnCoord = HexCoord.FromOffset(3, 2);
+        terrain[dims.ResolveAxialIndex(mtnCoord, out _)] = TerrainKind.Mountain;
+        TileResourceDeposit?[] deposits = new TileResourceDeposit?[dims.TotalTiles];
+        deposits[dims.ResolveAxialIndex(mtnCoord, out _)] = iron;
+        TileImprovementKind[] improvements = new TileImprovementKind[dims.TotalTiles];
+        var fog = new FogGrid(dims);
+        var borders = new BorderGrid(dims);
+        var engineer = new PlanetaryUnitState(10, UnitKind.RoadBuilder, mtnCoord, PlanetaryUnitState.DefaultPlayerCivId);
+        var context = new PlanetaryUnitActionContext(
+            dims, terrain, fog, borders, [engineer], new HashSet<HexCoord>(), new Dictionary<int, SettlementStage>(),
+            resourceDeposits: deposits, tileImprovements: improvements, stockpile: new ResourceStockpile(materials: 20, credits: 20),
+            contentCatalog: overrideCatalog);
+
+        UnitActionResult result = PlanetaryUnitActionResolver.Execute(engineer, UnitActionKind.BuildImprovement, mtnCoord, context);
+        Assert.That(result.Succeeded, Is.True);
+        Assert.That(result.BuiltImprovementKind, Is.EqualTo(TileImprovementKind.Mine));
     }
 }

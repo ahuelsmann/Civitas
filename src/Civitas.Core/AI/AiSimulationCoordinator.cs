@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -24,18 +25,21 @@ public sealed class AiSimulationCoordinator
     ];
 
     private readonly List<RivalNationState> _rivals;
+    private readonly IGameContentCatalog? _contentCatalog;
 
     /// <summary>
     /// Initializes an <see cref="AiSimulationCoordinator"/> managing <paramref name="rivals"/> under <paramref name="worldSeed"/>.
     /// </summary>
     public AiSimulationCoordinator(
         WorldSeed worldSeed,
-        IEnumerable<RivalNationState> rivals)
+        IEnumerable<RivalNationState> rivals,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(rivals);
 
         WorldSeed = worldSeed;
         _rivals = [.. rivals];
+        _contentCatalog = contentCatalog;
     }
 
     /// <summary>Gets the world seed driving deterministic tie-breaking.</summary>
@@ -55,7 +59,8 @@ public sealed class AiSimulationCoordinator
         HexCoord playerStart,
         WorldSeed worldSeed,
         int rivalCount = 2,
-        ResourceStockpile? rivalStartingStockpile = null)
+        ResourceStockpile? rivalStartingStockpile = null,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(borderGrid);
@@ -86,7 +91,8 @@ public sealed class AiSimulationCoordinator
                 borderGrid,
                 takenCoords,
                 spawnSeed,
-                i);
+                i,
+                contentCatalog);
 
             if (!spawnCoord.HasValue)
             {
@@ -98,6 +104,8 @@ public sealed class AiSimulationCoordinator
                 ? new ResourceStockpile(food: 24, materials: 18, energy: 10, credits: 40)
                 : rivalStartingStockpile.Clone();
 
+            Catalogs.UnitDefinition? settlerDef = null;
+            _ = contentCatalog?.TryGetUnitVariant(Units.UnitKind.Settler, id, out settlerDef);
             var rival = new RivalNationState(
                 civilizationId: id,
                 name: name,
@@ -105,11 +113,13 @@ public sealed class AiSimulationCoordinator
                 strategy: strategy,
                 planetDimensions: dimensions,
                 settlerStart: spawnCoord.Value,
-                initialStockpile: startingStock);
+                initialStockpile: startingStock,
+                settlerMaxMovementPoints: settlerDef?.MovementPoints,
+                settlerSightRange: settlerDef?.SightRange);
             rivals.Add(rival);
         }
 
-        return new AiSimulationCoordinator(worldSeed, rivals);
+        return new AiSimulationCoordinator(worldSeed, rivals, contentCatalog);
     }
 
     /// <summary>
@@ -145,7 +155,7 @@ public sealed class AiSimulationCoordinator
         for (int i = 0; i < _rivals.Count; i++)
         {
             RivalNationState rival = _rivals[i];
-            rival.ResourceStockpile.AddYields(rival.CalculatePerTurnYield(dimensions, terrain, deposits, borderGrid, riverTiles));
+            rival.ResourceStockpile.AddYieldsSaturating(rival.CalculatePerTurnYield(dimensions, terrain, deposits, borderGrid, riverTiles, _contentCatalog));
             rival.RestoreTurnMovement();
             rival.RefreshVision(dimensions);
 
@@ -180,7 +190,8 @@ public sealed class AiSimulationCoordinator
                 WorldSeed,
                 turnNumber,
                 sightings,
-                blockedRoadTiles);
+                blockedRoadTiles,
+                _contentCatalog);
         }
     }
 
@@ -292,7 +303,8 @@ public sealed class AiSimulationCoordinator
         BorderGrid borderGrid,
         List<HexCoord> takenCoords,
         WorldSeed spawnSeed,
-        int rivalIndex)
+        int rivalIndex,
+        IGameContentCatalog? contentCatalog)
     {
         HexCoord? bestCoord = null;
         int bestScore = int.MinValue;
@@ -303,7 +315,7 @@ public sealed class AiSimulationCoordinator
             for (int col = 0; col < dimensions.Width; col++)
             {
                 int index = (row * dimensions.Width) + col;
-                if (!terrain[index].IsPassableByLandUnit() || borderGrid.Tiles[index].IsBorderTile)
+                if (!GameContentCatalog.IsTerrainPassable(contentCatalog, terrain[index]) || borderGrid.Tiles[index].IsBorderTile)
                 {
                     continue;
                 }
@@ -315,7 +327,7 @@ public sealed class AiSimulationCoordinator
                     continue;
                 }
 
-                int passableNeighbors = CountPassableNeighbors(dimensions, terrain, candidate);
+                int passableNeighbors = CountPassableNeighbors(dimensions, terrain, candidate, contentCatalog);
                 if (passableNeighbors == 0)
                 {
                     continue;
@@ -350,14 +362,18 @@ public sealed class AiSimulationCoordinator
         return minDist;
     }
 
-    private static int CountPassableNeighbors(HexMapDimensions dimensions, ReadOnlySpan<TerrainKind> terrain, HexCoord coord)
+    private static int CountPassableNeighbors(
+        HexMapDimensions dimensions,
+        ReadOnlySpan<TerrainKind> terrain,
+        HexCoord coord,
+        IGameContentCatalog? contentCatalog)
     {
         int count = 0;
         foreach (HexDirection dir in HexDirectionExtensions.All)
         {
             if (dimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor) &&
                 dimensions.TryResolveAxialIndex(neighbor, out int idx, out _) &&
-                terrain[idx].IsPassableByLandUnit())
+                GameContentCatalog.IsTerrainPassable(contentCatalog, terrain[idx]))
             {
                 count++;
             }

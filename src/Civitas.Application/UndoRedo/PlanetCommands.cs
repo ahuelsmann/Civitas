@@ -242,12 +242,14 @@ public sealed class EstablishSpecializedSiteCommand : SnapshotPlanetCommand
 public sealed class RecruitUnitCommand : SnapshotPlanetCommand
 {
     private readonly UnitKind _kind;
+    private readonly string? _catalogUnitId;
     private readonly HexCoord _spawnCoord;
 
-    public RecruitUnitCommand(PlanetTurnSession session, UnitKind kind, HexCoord spawnCoord)
+    public RecruitUnitCommand(PlanetTurnSession session, UnitKind kind, HexCoord spawnCoord, string? catalogUnitId = null)
         : base(session, "undo.action.recruit_unit", kind)
     {
         _kind = kind;
+        _catalogUnitId = catalogUnitId;
         _spawnCoord = spawnCoord;
     }
 
@@ -256,7 +258,9 @@ public sealed class RecruitUnitCommand : SnapshotPlanetCommand
 
     protected override bool ExecuteCore()
     {
-        RecruitedUnit = Session.RecruitUnit(_kind, _spawnCoord);
+        RecruitedUnit = !string.IsNullOrWhiteSpace(_catalogUnitId)
+            ? Session.RecruitUnitByCatalogId(_catalogUnitId, _spawnCoord)
+            : Session.RecruitUnit(_kind, _spawnCoord);
         return RecruitedUnit is not null;
     }
 }

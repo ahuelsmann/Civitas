@@ -34,6 +34,7 @@ internal readonly record struct HudCallbacks(
     Action<SpecializedSiteKind> EstablishSpecializedSite,
     Action<UnitActionKind> ExecuteUnitAction,
     Action<UnitKind> RecruitUnit,
+    Action<string> RecruitCatalogUnit,
 #if DEBUG
     Action ToggleDeveloperTools,
 #endif
@@ -149,6 +150,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private Button _terraformTileButton = null!;
     private HFlowContainer _recruitUnitRow = null!;
     private readonly Dictionary<UnitKind, Button> _recruitButtons = [];
+    private readonly Dictionary<string, Button> _catalogRecruitButtons = new(StringComparer.Ordinal);
 
     private HBoxContainer _dockRow = null!;
     private Button _undoButton = null!;
@@ -526,7 +528,7 @@ public partial class CommandLedgerHud : CanvasLayer
         UpdateTopBar(scale, session.TurnNumber, economy, hasAnyUrbanSettlement, isSpaceEra, current.ActivePlanetName);
         UpdateCityToolbar(scale, activeCityMap, activeCityTool);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
-        UpdateContextCard(inspectorSnapshot, scale, session, canUpgradeCamp, selectedUnit, selectedShowcaseFigure, current.ActivePlanetName);
+        UpdateContextCard(inspectorSnapshot, scale, session, canUpgradeCamp, selectedUnit, selectedShowcaseFigure, current.ActivePlanetName, selectedCoord);
         SyncCameraToggleButtons(isGridVisible, isOrbitsVisible, scale, viewMode, timeMode);
     }
 

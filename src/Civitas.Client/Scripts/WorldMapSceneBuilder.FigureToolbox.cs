@@ -3,6 +3,7 @@ using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Application.Services;
 using Civitas.Core.AI;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Simulation;
 using Civitas.Core.Units;
 using Civitas.Core.World;
@@ -76,7 +77,7 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         TerrainKind terrain = Session.GetTerrain(canonicalCoord);
-        if (!entry.CanPlaceOnTerrain(terrain))
+        if (!entry.CanPlaceOnTerrain(terrain, Session.ContentCatalog))
         {
             return false;
         }
@@ -203,7 +204,7 @@ internal sealed partial class WorldMapSceneBuilder
 
         if (!TryResolveCanonicalCoord(coord, out HexCoord canonicalCoord, out _, out _) ||
             !FigureToolboxCatalog.TryGetByUnitKind(kind, out FigureToolboxEntry? entry) ||
-            !entry.CanPlaceOnTerrain(Session.GetTerrain(canonicalCoord)))
+            !entry.CanPlaceOnTerrain(Session.GetTerrain(canonicalCoord), Session.ContentCatalog))
         {
             return false;
         }
@@ -234,7 +235,7 @@ internal sealed partial class WorldMapSceneBuilder
 
         if (!TryResolveCanonicalCoord(coord, out HexCoord canonicalCoord, out _, out _) ||
             !FigureToolboxCatalog.TryGetByShowcaseKind(kind, out FigureToolboxEntry? entry) ||
-            !entry.CanPlaceOnTerrain(Session.GetTerrain(canonicalCoord)))
+            !entry.CanPlaceOnTerrain(Session.GetTerrain(canonicalCoord), Session.ContentCatalog))
         {
             return false;
         }
@@ -378,15 +379,7 @@ internal sealed partial class WorldMapSceneBuilder
 
             occupiedCenterCoords.Add(canonicalCoord);
 
-            (string namePrefix, float yawRadians, ArrayMesh? mesh, Material? material, float hoverOffsetY, bool isAirUnit) = kind switch
-            {
-                ShowcaseFigureKind.TcgAnadolu => ("TcgAnadoluCarrier", 0.35f, _showcaseAnadoluMesh, (Material?)_showcaseSurfaceMaterial, 0.0f, false),
-                ShowcaseFigureKind.AltayMbt => ("AltayMbt", -0.45f, _showcaseAltayMesh, (Material?)_showcaseSurfaceMaterial, 0.0f, false),
-                ShowcaseFigureKind.TaiKaan => ("TaiKaanFighter", 0.62f, _showcaseKaanMesh, (Material?)_showcaseKaanMaterial, 0.58f, true),
-                ShowcaseFigureKind.BayraktarUcav => ("BayraktarUcav", -0.32f, _showcaseBayraktarMesh, (Material?)_showcaseBayraktarMaterial, 0.48f, true),
-                _ => ("AltayMbt", 0.0f, _showcaseAltayMesh, (Material?)_showcaseSurfaceMaterial, 0.0f, false),
-            };
-
+            (string namePrefix, float yawRadians, ArrayMesh? mesh, Material? material, float hoverOffsetY, bool isAirUnit) = ResolveShowcaseVisualSpec(kind);
             if (mesh is null || material is null)
             {
                 continue;
@@ -394,40 +387,8 @@ internal sealed partial class WorldMapSceneBuilder
 
             foreach (HexCoord visualCoord in EnumerateWrappedPlanetCoords(canonicalCoord))
             {
-                if (_planetDynamicModels is not null)
-                {
-                    Vector3 topPos = GetTileTopPosition3D(visualCoord);
-                    var root = new Node3D
-                    {
-                        Name = string.Create(CultureInfo.InvariantCulture, $"{namePrefix}_{visualCoord.Q}_{visualCoord.R}"),
-                        Position = topPos,
-                    };
-
-                    root.AddChild(new MeshInstance3D
-                    {
-                        Name = $"{namePrefix}Body",
-                        Mesh = mesh,
-                        MaterialOverride = material,
-                        Position = new Vector3(0.0f, hoverOffsetY, 0.0f),
-                        Rotation = new Vector3(0.0f, yawRadians, 0.0f),
-                        ExtraCullMargin = hoverOffsetY > 0.0f ? 0.25f : 0.0f,
-                        CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-                    });
-
-                    if (isAirUnit && _showcaseAirShadowMesh is not null && _showcaseShadowRingMaterial is not null)
-                    {
-                        root.AddChild(new MeshInstance3D
-                        {
-                            Name = $"{namePrefix}GroundRing",
-                            Mesh = _showcaseAirShadowMesh,
-                            MaterialOverride = _showcaseShadowRingMaterial,
-                            Position = new Vector3(0.0f, 0.042f, 0.0f),
-                            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                        });
-                    }
-
-                    _planetDynamicModels.AddChild(root);
-                }
+                Vector3 topPos = GetTileTopPosition3D(visualCoord);
+                TryAddShowcaseModelNode(namePrefix, visualCoord, topPos, yawRadians, mesh, material, hoverOffsetY, isAirUnit);
 
                 if (isVisibleUnderFog)
                 {
@@ -441,6 +402,167 @@ internal sealed partial class WorldMapSceneBuilder
                 }
             }
         }
+    }
+
+    private bool TryAddCatalogVariantModel3D(
+        UnitDefinition? unitDef,
+        PlanetaryUnitState unit,
+        HexCoord visualCoord,
+        Vector3 worldPos,
+        out SymbolicBadgeKind? overrideBadgeKind)
+    {
+        string? modelKey = unitDef?.ModelKey;
+        string? emblemKey = unitDef?.EmblemKey;
+
+        ShowcaseFigureKind? mapped = modelKey switch
+        {
+            "showcase.tcg_anadolu" => ShowcaseFigureKind.TcgAnadolu,
+            "showcase.altay_mbt" => ShowcaseFigureKind.AltayMbt,
+            "showcase.tai_kaan" => ShowcaseFigureKind.TaiKaan,
+            "showcase.bayraktar_ucav" => ShowcaseFigureKind.BayraktarUcav,
+            _ => null,
+        };
+
+        overrideBadgeKind = emblemKey switch
+        {
+            "LHD" => SymbolicBadgeKind.ShowcaseAnadolu,
+            "MBT" => SymbolicBadgeKind.ShowcaseAltay,
+            "KAA" => SymbolicBadgeKind.ShowcaseKaan,
+            "TB3" => SymbolicBadgeKind.ShowcaseBayraktar,
+            "SET" => SymbolicBadgeKind.SettlerWagon,
+            "WAR" => SymbolicBadgeKind.UnitWarrior,
+            "AGT" => SymbolicBadgeKind.UnitSecretAgent,
+            "POL" => SymbolicBadgeKind.UnitSecretPolice,
+            "GRD" => SymbolicBadgeKind.UnitBorderGuard,
+            "ENG" => SymbolicBadgeKind.UnitRoadBuilder,
+            _ => null,
+        };
+
+        if (mapped is { } showcaseKind)
+        {
+            EnsureShowcaseRenderResources();
+            (string namePrefix, float yawRadians, ArrayMesh? mesh, Material? material, float hoverOffsetY, bool isAirUnit) = ResolveShowcaseVisualSpec(showcaseKind);
+            if (mesh is not null && material is not null)
+            {
+                overrideBadgeKind ??= Symbolic2DBadgeLibrary.ToShowcaseBadgeKind(showcaseKind);
+                TryAddShowcaseModelNode($"{namePrefix}_Unit_{unit.Id}", visualCoord, worldPos, yawRadians, mesh, material, hoverOffsetY, isAirUnit);
+                return true;
+            }
+        }
+
+        if (string.Equals(modelKey, "settler_wagon", StringComparison.Ordinal))
+        {
+            if (TryAddDynamicModel(CivitasModelKind.SettlerWagon, $"CatalogUnit_{unit.Id}_{visualCoord.Q}_{visualCoord.R}", worldPos, yawRadians: -0.22f))
+            {
+                return true;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(modelKey) &&
+            modelKey.StartsWith("res://assets/", StringComparison.Ordinal) &&
+            !modelKey.Contains("..", StringComparison.Ordinal) &&
+            _planetDynamicModels is not null &&
+            ResourceLoader.Exists(modelKey) &&
+            ResourceLoader.Load(modelKey) is PackedScene packedScene)
+        {
+            Node instance = packedScene.Instantiate();
+            if (instance is Node3D customNode)
+            {
+                customNode.Name = string.Create(CultureInfo.InvariantCulture, $"CatalogModel_{unit.Id}_{visualCoord.Q}_{visualCoord.R}");
+                customNode.Position = worldPos;
+                _planetDynamicModels.AddChild(customNode);
+                return true;
+            }
+
+            instance.Free();
+        }
+
+        return false;
+    }
+
+    private void AddCatalogEmblemTagIfCustom(UnitDefinition? unitDef, PlanetaryUnitState unit, HexCoord visualCoord, Vector3 badgePos)
+    {
+        if (unitDef is null ||
+            string.IsNullOrWhiteSpace(unitDef.EmblemKey) ||
+            _planet2DDynamicBadges is null)
+        {
+            return;
+        }
+
+        bool isDefaultEmblem = unitDef.EmblemKey is "LHD" or "MBT" or "KAA" or "TB3" or "SET" or "WAR" or "AGT" or "POL" or "GRD" or "ENG";
+        if (isDefaultEmblem)
+        {
+            return;
+        }
+
+        _planet2DDynamicBadges.AddChild(new Label3D
+        {
+            Name = string.Create(CultureInfo.InvariantCulture, $"EmblemTag_{unit.Id}_{visualCoord.Q}_{visualCoord.R}"),
+            Text = unitDef.EmblemKey,
+            Position = new Vector3(badgePos.X, badgePos.Y + 0.16f, badgePos.Z),
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            FontSize = 24,
+            PixelSize = 0.0045f,
+            OutlineSize = 6,
+            Modulate = new Color(0.95f, 0.97f, 1.0f),
+        });
+    }
+
+    private (string NamePrefix, float YawRadians, ArrayMesh? Mesh, Material? Material, float HoverOffsetY, bool IsAirUnit) ResolveShowcaseVisualSpec(ShowcaseFigureKind kind) =>
+        kind switch
+        {
+            ShowcaseFigureKind.TcgAnadolu => ("TcgAnadoluCarrier", 0.35f, _showcaseAnadoluMesh, (Material?)_showcaseSurfaceMaterial, 0.0f, false),
+            ShowcaseFigureKind.AltayMbt => ("AltayMbt", -0.45f, _showcaseAltayMesh, (Material?)_showcaseSurfaceMaterial, 0.0f, false),
+            ShowcaseFigureKind.TaiKaan => ("TaiKaanFighter", 0.62f, _showcaseKaanMesh, (Material?)_showcaseKaanMaterial, 0.58f, true),
+            ShowcaseFigureKind.BayraktarUcav => ("BayraktarUcav", -0.32f, _showcaseBayraktarMesh, (Material?)_showcaseBayraktarMaterial, 0.48f, true),
+            _ => ("AltayMbt", 0.0f, _showcaseAltayMesh, (Material?)_showcaseSurfaceMaterial, 0.0f, false),
+        };
+
+    private void TryAddShowcaseModelNode(
+        string namePrefix,
+        HexCoord visualCoord,
+        Vector3 topPos,
+        float yawRadians,
+        ArrayMesh mesh,
+        Material material,
+        float hoverOffsetY,
+        bool isAirUnit)
+    {
+        if (_planetDynamicModels is null)
+        {
+            return;
+        }
+
+        var root = new Node3D
+        {
+            Name = string.Create(CultureInfo.InvariantCulture, $"{namePrefix}_{visualCoord.Q}_{visualCoord.R}"),
+            Position = topPos,
+        };
+
+        root.AddChild(new MeshInstance3D
+        {
+            Name = $"{namePrefix}Body",
+            Mesh = mesh,
+            MaterialOverride = material,
+            Position = new Vector3(0.0f, hoverOffsetY, 0.0f),
+            Rotation = new Vector3(0.0f, yawRadians, 0.0f),
+            ExtraCullMargin = hoverOffsetY > 0.0f ? 0.25f : 0.0f,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        });
+
+        if (isAirUnit && _showcaseAirShadowMesh is not null && _showcaseShadowRingMaterial is not null)
+        {
+            root.AddChild(new MeshInstance3D
+            {
+                Name = $"{namePrefix}GroundRing",
+                Mesh = _showcaseAirShadowMesh,
+                MaterialOverride = _showcaseShadowRingMaterial,
+                Position = new Vector3(0.0f, 0.042f, 0.0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        }
+
+        _planetDynamicModels.AddChild(root);
     }
 
     private Dictionary<HexCoord, ShowcaseFigureKind> EnsureShowcaseFiguresForSession(PlanetTurnSession session)

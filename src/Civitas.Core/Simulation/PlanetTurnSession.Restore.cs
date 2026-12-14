@@ -95,7 +95,10 @@ public sealed partial class PlanetTurnSession
                 unit.MaxActionPoints,
                 unit.Health,
                 unit.IsFortified,
-                unit.IsStealthed);
+                unit.IsStealthed,
+                unit.VisionRadius,
+                unit.MaxUnitHealth,
+                unit.CatalogUnitId);
             restoredUnits.Add(copy);
             if (copy.Id > maxUnitId)
             {
@@ -169,6 +172,7 @@ public sealed partial class PlanetTurnSession
         foreach ((int index, TerrainKind terrain) in validatedTerrain)
         {
             _terrain[index] = terrain;
+            Sites.UpdateTerrainTile(index, terrain);
         }
 
         _settlements.Clear();
@@ -217,7 +221,7 @@ public sealed partial class PlanetTurnSession
         }
 
         Weather.ClearAll();
-        if (BodyKind.SupportsWeather())
+        if (SupportsAtmosphereAndWeather())
         {
             bool allowBlizzards = BodyKind.SupportsBlizzards();
             foreach (WeatherCell cell in validatedWeather)

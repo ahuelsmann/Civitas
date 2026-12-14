@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
@@ -35,7 +36,8 @@ public sealed class PlanetaryUnitActionContext
         TileImprovementKind[]? tileImprovements = null,
         ResourceStockpile? stockpile = null,
         Func<HexCoord, bool>? hasSpecializedSite = null,
-        Func<HexCoord, bool>? isRivalSettlementTile = null)
+        Func<HexCoord, bool>? isRivalSettlementTile = null,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -90,6 +92,7 @@ public sealed class PlanetaryUnitActionContext
         Stockpile = stockpile;
         HasSpecializedSite = hasSpecializedSite;
         IsRivalSettlementTile = isRivalSettlementTile;
+        ContentCatalog = contentCatalog ?? GameContentCatalog.Default;
     }
 
     /// <summary>Gets the map dimensions.</summary>
@@ -133,6 +136,9 @@ public sealed class PlanetaryUnitActionContext
 
     /// <summary>Gets an optional predicate identifying tiles occupied by rival camps or cities.</summary>
     public Func<HexCoord, bool>? IsRivalSettlementTile { get; }
+
+    /// <summary>Gets the active data-driven game content catalog for combat strength resolution.</summary>
+    public IGameContentCatalog ContentCatalog { get; }
 }
 
 /// <summary>

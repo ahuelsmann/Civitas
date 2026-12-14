@@ -453,7 +453,7 @@ public sealed class CityMap
         ArgumentOutOfRangeException.ThrowIfNegative(externalEnergy);
 
         bool[] connected = ComputeConnectivity();
-        int totalEnergy = checked(CalculateTurnYield().Energy + externalEnergy);
+        long totalEnergy = (long)CalculateTurnYield().Energy + externalEnergy;
 
         for (int i = 0; i < _tiles.Length; i++)
         {

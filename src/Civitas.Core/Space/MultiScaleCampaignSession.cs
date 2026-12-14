@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Events;
 using Civitas.Core.Generation;
@@ -34,38 +35,46 @@ public sealed partial class MultiScaleCampaignSession
         HexMapDimensions? starSystemDimensions = null,
         HexMapDimensions? galaxyDimensions = null,
         ResourceStockpile? initialStockpile = null,
-        int rivalCount = 2)
+        int rivalCount = 2,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(rivalCount);
 
+        ContentCatalog = contentCatalog ?? GameContentCatalog.Default;
         WorldSeed = worldSeed;
-        PlanetDimensions = planetDimensions ?? StarSystemTurnSession.DefaultPlanetDimensions;
+        PlanetDimensions = planetDimensions ?? GameContentCatalog.ResolveEarthPlanetDimensions(ContentCatalog, StarSystemTurnSession.DefaultPlanetDimensions, overrideOnlyWhenCustom: true);
         StarSystemDimensions = starSystemDimensions ?? GalaxyTurnSession.DefaultStarSystemDimensions;
         GalaxyDimensions = galaxyDimensions ?? new HexMapDimensions(15, 11, wrapsEastWest: false);
 
-        StarSystemMap homeSystemMap = StarSystemGenerator.GenerateHomeSystem(StarSystemDimensions, worldSeed);
+        StarSystemMap homeSystemMap = StarSystemGenerator.GenerateHomeSystem(StarSystemDimensions, worldSeed, ContentCatalog);
         HomePlanetDescriptor = homeSystemMap.Planets[0];
-        HomePlanetMap = HomePlanetDescriptor.GenerateMap(
-            PlanetDimensions,
-            includeSampleBorder: true,
-            bodyKind: PlanetBodyKind.Terrestrial,
-            useEarthTemplate: HomePlanetDescriptor.UseEarthTemplate);
+        PlanetBodyKind homeBodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(ContentCatalog, HomePlanetDescriptor.Kind, PlanetBodyKind.Terrestrial, HomePlanetDescriptor.ArchetypeId, out string? homeArchetypeId);
+        HomePlanetMap = PlanetMapGenerator.Generate(
+            PlanetDimensions, HomePlanetDescriptor.Kind, HomePlanetDescriptor.PlanetSeed,
+            includeSampleBorder: true, bodyKind: homeBodyKind, useEarthTemplate: HomePlanetDescriptor.UseEarthTemplate,
+            contentCatalog: ContentCatalog, planetArchetypeId: homeArchetypeId);
 
         ResourceStockpile startingStockpile = initialStockpile?.Clone()
             ?? new ResourceStockpile(food: 24, materials: 18, energy: 10, credits: 40);
+
+        int startingSettlerMp = ContentCatalog.TryGetUnitVariant(Units.UnitKind.Settler, PlanetTurnSession.PlayerCivilizationId, out UnitDefinition? settlerDef)
+            ? settlerDef.MovementPoints
+            : SettlerUnit.DefaultMaxMovementPoints;
 
         HomePlanetSession = new PlanetTurnSession(
             PlanetDimensions,
             HomePlanetMap.ToTerrainArray(),
             HomePlanetMap.Borders,
             HomePlanetMap.StartingSettlerCoord,
-            SettlerUnit.DefaultMaxMovementPoints,
+            startingSettlerMp,
             resourceDeposits: HomePlanetMap.ToResourceDepositArray(),
             initialStockpile: startingStockpile,
             progressionGraph: null,
             worldSeed: worldSeed,
-            bodyKind: PlanetBodyKind.Terrestrial,
-            riverTiles: HomePlanetMap.ToRiverArray());
+            bodyKind: homeBodyKind,
+            riverTiles: HomePlanetMap.ToRiverArray(),
+            contentCatalog: ContentCatalog,
+            planetArchetypeId: HomePlanetMap.PlanetArchetypeId);
         HomePlanetSession.AttachEventCollector(Events, HomePlanetDescriptor.Name);
         HomePlanetSession.EnableWeather(worldSeed);
 
@@ -78,7 +87,8 @@ public sealed partial class MultiScaleCampaignSession
         HomeStarSystemSession = new StarSystemTurnSession(
             homeSystemMap,
             PlanetDimensions,
-            HomePlanetSession.Stockpile);
+            HomePlanetSession.Stockpile,
+            contentCatalog: ContentCatalog);
 
         GalaxyMap galaxyMap = GalaxyGenerator.Generate(GalaxyDimensions, worldSeed);
         GalaxySession = new GalaxyTurnSession(
@@ -86,9 +96,10 @@ public sealed partial class MultiScaleCampaignSession
             StarSystemDimensions,
             PlanetDimensions,
             HomePlanetSession.Stockpile,
-            HomeStarSystemSession);
+            HomeStarSystemSession,
+            contentCatalog: ContentCatalog);
 
-        Universe = UniverseBuilder.Build(worldSeed, galaxyMap, homeSystemMap, HomePlanetMap);
+        Universe = UniverseBuilder.Build(worldSeed, galaxyMap, homeSystemMap, HomePlanetMap, contentCatalog: ContentCatalog);
 
         if (homeSystemMap.MarsCoord is { } marsCoord &&
             HomeStarSystemSession.TryGetOrCreatePlanetSurface(marsCoord, out ColonizedBody? marsSurface) &&
@@ -107,6 +118,9 @@ public sealed partial class MultiScaleCampaignSession
         ActivePlanetSession = HomePlanetSession;
         TurnNumber = 1;
     }
+
+    /// <summary>Gets the active data-driven game content catalog for this campaign.</summary>
+    public IGameContentCatalog ContentCatalog { get; }
 
     /// <summary>Gets the root deterministic world seed for this campaign.</summary>
     public WorldSeed WorldSeed { get; }
@@ -218,6 +232,11 @@ public sealed partial class MultiScaleCampaignSession
     /// </summary>
     public SpaceUnitState? LaunchSpaceProbe(bool autoExplore = false)
     {
+        if (!GameContentCatalog.IsSpaceUnitUnlocked(ContentCatalog, SpaceUnitKind.SpaceProbe, HomePlanetSession.Progression))
+        {
+            return null;
+        }
+
         SyncSpaceportStatus(HomeStarSystemSession);
         return HomeStarSystemSession.LaunchSpaceProbe(EmpireStockpile, autoExplore);
     }
@@ -227,6 +246,11 @@ public sealed partial class MultiScaleCampaignSession
     /// </summary>
     public SpaceUnitState? LaunchColonyShip()
     {
+        if (!GameContentCatalog.IsSpaceUnitUnlocked(ContentCatalog, SpaceUnitKind.ColonyShip, HomePlanetSession.Progression))
+        {
+            return null;
+        }
+
         SyncSpaceportStatus(HomeStarSystemSession);
         return HomeStarSystemSession.LaunchColonyShip(EmpireStockpile);
     }
@@ -236,6 +260,11 @@ public sealed partial class MultiScaleCampaignSession
     /// </summary>
     public SpaceUnitState? LaunchFreighter()
     {
+        if (!GameContentCatalog.IsSpaceUnitUnlocked(ContentCatalog, SpaceUnitKind.Freighter, HomePlanetSession.Progression))
+        {
+            return null;
+        }
+
         SyncSpaceportStatus(HomeStarSystemSession);
         return HomeStarSystemSession.LaunchFreighter(EmpireStockpile);
     }
@@ -492,15 +521,15 @@ public sealed partial class MultiScaleCampaignSession
         foreach (StarSystemTurnSession system in GalaxySession.VisitedStarSystems.Values)
         {
             SyncSpaceportStatus(system);
-            total = total.Add(system.CalculateSpaceDepositYield());
+            total = total.AddSaturating(system.CalculateSpaceDepositYield());
             foreach (ColonizedBody colony in system.ColonizedPlanets.Values)
             {
-                total = total.Add(colony.Session.CalculateTurnYield());
+                total = total.AddSaturating(colony.Session.CalculateTurnYield());
             }
 
             foreach (ColonizedBody surface in system.ExtraPlanetSurfaces)
             {
-                total = total.Add(surface.Session.CalculateTurnYield());
+                total = total.AddSaturating(surface.Session.CalculateTurnYield());
             }
         }
 

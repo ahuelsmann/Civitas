@@ -29,10 +29,12 @@ public sealed class PlanetMap
         HexCoord startingSettlerCoord,
         HexCoord? sampleCrossingCoord,
         bool[]? riverTiles = null,
-        IReadOnlyList<RiverPath>? riverPaths = null)
+        IReadOnlyList<RiverPath>? riverPaths = null,
+        string? planetArchetypeId = null)
     {
         Dimensions = dimensions;
         Kind = kind;
+        PlanetArchetypeId = planetArchetypeId;
         Seed = seed;
         _terrain = terrain;
         _variants = variants;
@@ -60,6 +62,11 @@ public sealed class PlanetMap
     /// Gets the geological/biome archetype used to generate this planet.
     /// </summary>
     public PlanetKind Kind { get; }
+
+    /// <summary>
+    /// Gets the optional catalog planet archetype ID used to generate this planet.
+    /// </summary>
+    public string? PlanetArchetypeId { get; }
 
     /// <summary>
     /// Gets the deterministic <see cref="WorldSeed"/> that produced this planet.

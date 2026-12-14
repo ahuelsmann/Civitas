@@ -1,5 +1,6 @@
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Simulation;
 using Civitas.Core.Units;
 using NUnit.Framework;
@@ -86,6 +87,22 @@ internal sealed class FigureToolboxCatalogTests
         }
 
         Assert.Throws<ArgumentOutOfRangeException>(() => warrior.CanPlaceOnTerrain((TerrainKind)999));
+
+        var biomes = new List<BiomeDefinition>(GameContentCatalog.Default.Biomes);
+        int mtnIdx = biomes.FindIndex(static b => b.TerrainType == TerrainKind.Mountain);
+        BiomeDefinition mtn = biomes[mtnIdx];
+        biomes[mtnIdx] = new BiomeDefinition(mtn.Id, mtn.TerrainType, mtn.DisplayNameKey, 2, mtn.BaseFood, mtn.BaseMaterials, mtn.BaseEnergy, mtn.BaseCredits, passable: true, mtn.Tags);
+        int grassIdx = biomes.FindIndex(static b => b.TerrainType == TerrainKind.Grassland);
+        BiomeDefinition grass = biomes[grassIdx];
+        biomes[grassIdx] = new BiomeDefinition(grass.Id, grass.TerrainType, grass.DisplayNameKey, 0, grass.BaseFood, grass.BaseMaterials, grass.BaseEnergy, grass.BaseCredits, passable: false, grass.Tags);
+        var overrideCatalog = new GameContentCatalog(biomes, GameContentCatalog.Default.Units, GameContentCatalog.Default.Sites, GameContentCatalog.Default.Techs, GameContentCatalog.Default.PlanetArchetypes);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(warrior.CanPlaceOnTerrain(TerrainKind.Mountain, overrideCatalog), Is.True);
+            Assert.That(warrior.CanPlaceOnTerrain(TerrainKind.Grassland, overrideCatalog), Is.False);
+            Assert.That(altay.CanPlaceOnTerrain(TerrainKind.Mountain, overrideCatalog), Is.True);
+            Assert.That(kaan.CanPlaceOnTerrain(TerrainKind.Grassland, overrideCatalog), Is.True);
+        }
     }
 
     [Test]

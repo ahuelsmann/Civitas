@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
+using Civitas.Application.Localization;
 using Civitas.Core.AI;
+using Civitas.Core.Catalogs;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
@@ -14,7 +16,7 @@ namespace Civitas.Application.Presentation;
 
 public sealed partial class CampaignLedgerPresenter
 {
-    private static List<LedgerRowViewModel> BuildOverviewRows(
+    private List<LedgerRowViewModel> BuildOverviewRows(
         MultiScaleCampaignSession campaign,
         MapScale activeScale,
         bool isGridVisible,
@@ -28,7 +30,7 @@ public sealed partial class CampaignLedgerPresenter
         StarSystemMap starSystemMap = starSystemSession.Map;
         GalaxyMap galaxyMap = galaxySession.Map;
         BorderGrid borderGrid = session.BorderGrid;
-        HexMapDimensions planetDimensions = campaign.PlanetDimensions;
+        HexMapDimensions planetDimensions = session.Dimensions;
         HexMapDimensions starDimensions = campaign.StarSystemDimensions;
         HexMapDimensions galaxyDimensions = campaign.GalaxyDimensions;
 
@@ -82,14 +84,20 @@ public sealed partial class CampaignLedgerPresenter
                 tags.Add(string.Create(CultureInfo.InvariantCulture, $"Border +{unit.BorderDefenseBonus} DEF"));
             }
 
+            string unitDisplayName =
+                GameContentCatalog.TryResolveUnit(session.ContentCatalog, unit, out UnitDefinition? unitDef) &&
+                (!string.IsNullOrWhiteSpace(unit.CatalogUnitId) ||
+                 !string.Equals(unitDef.DisplayNameKey, $"enum.unit.{unit.Kind}", StringComparison.Ordinal))
+                    ? (_localization.TryGet(unitDef.DisplayNameKey, out string localizedUnitName) ? localizedUnitName : unitDef.DisplayNameKey)
+                    : unit.Spec.DisplayName;
             string tagSuffix = tags.Count > 0 ? string.Create(CultureInfo.InvariantCulture, $" [{string.Join(", ", tags)}]") : string.Empty;
             entries.Add(new LedgerRowViewModel(
                 "Unit",
-                string.Create(CultureInfo.InvariantCulture, $"#{unit.Id} {unit.Spec.DisplayName}{tagSuffix}"),
+                string.Create(CultureInfo.InvariantCulture, $"#{unit.Id} {unitDisplayName}{tagSuffix}"),
                 FormatOffset(uCol, uRow),
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"MP {unit.MovementPoints}/{unit.MaxMovementPoints}  |  AP {unit.ActionPoints}/{unit.MaxActionPoints}  |  HP {unit.Health}/100  |  Action: {unit.Spec.PrimaryActionKind.GetDisplayName()}")));
+                    $"MP {unit.MovementPoints}/{unit.MaxMovementPoints}  |  AP {unit.ActionPoints}/{unit.MaxActionPoints}  |  HP {unit.Health}/{unit.MaxUnitHealth}  |  Action: {unit.Spec.PrimaryActionKind.GetDisplayName()}")));
         }
 
         if (!hasActivePlayerUnit)
@@ -123,10 +131,10 @@ public sealed partial class CampaignLedgerPresenter
                 else
                 {
                     TerrainKind selTerrain = session.GetTerrain(selCol, selRow);
-                    string passInfo = selTerrain.IsPassableByLandUnit()
-                        ? string.Create(CultureInfo.InvariantCulture, $"Passable (Cost {selTerrain.GetMovementCost()} MP)")
+                    string passInfo = GameContentCatalog.IsTerrainPassable(session.ContentCatalog, selTerrain)
+                        ? string.Create(CultureInfo.InvariantCulture, $"Passable (Cost {GameContentCatalog.GetTerrainMovementCost(session.ContentCatalog, selTerrain)} MP)")
                         : "Impassable to Land Units";
-                    entries.Add(new LedgerRowViewModel("Selected Hex", selTerrain.GetDisplayName(), FormatOffset(selCol, selRow), passInfo));
+                    entries.Add(new LedgerRowViewModel("Selected Hex", FormatLedgerBiomeName(session.ContentCatalog, selTerrain), FormatOffset(selCol, selRow), passInfo));
                 }
             }
         }
@@ -147,7 +155,8 @@ public sealed partial class CampaignLedgerPresenter
             foreach (SpaceUnitState unit in starSystemSession.Units)
             {
                 (int uC, int uR) = unit.Position.ToOffset();
-                entries.Add(new LedgerRowViewModel("Spacecraft", unit.Kind.GetDisplayName(), FormatOffset(uC, uR), string.Create(CultureInfo.InvariantCulture, $"MP {unit.MovementPoints}/{unit.MaxMovementPoints}  |  AutoExplore: {(unit.AutoExplore ? "ON" : "OFF")}")));
+                string craftName = _localization.GetSpaceUnitName(starSystemSession.ContentCatalog, unit.Kind, unit.OwnerCivId, unit.Scale);
+                entries.Add(new LedgerRowViewModel("Spacecraft", craftName, FormatOffset(uC, uR), string.Create(CultureInfo.InvariantCulture, $"MP {unit.MovementPoints}/{unit.MaxMovementPoints}  |  AutoExplore: {(unit.AutoExplore ? "ON" : "OFF")}")));
             }
         }
         else if (activeScale == MapScale.Galaxy)
@@ -157,7 +166,8 @@ public sealed partial class CampaignLedgerPresenter
             foreach (SpaceUnitState unit in galaxySession.Units)
             {
                 (int uC, int uR) = unit.Position.ToOffset();
-                entries.Add(new LedgerRowViewModel("Starship", unit.Kind.GetDisplayName(), FormatOffset(uC, uR), string.Create(CultureInfo.InvariantCulture, $"MP {unit.MovementPoints}/{unit.MaxMovementPoints}  |  AutoExplore: {(unit.AutoExplore ? "ON" : "OFF")}")));
+                string shipName = _localization.GetSpaceUnitName(galaxySession.ContentCatalog, unit.Kind, unit.OwnerCivId, unit.Scale);
+                entries.Add(new LedgerRowViewModel("Starship", shipName, FormatOffset(uC, uR), string.Create(CultureInfo.InvariantCulture, $"MP {unit.MovementPoints}/{unit.MaxMovementPoints}  |  AutoExplore: {(unit.AutoExplore ? "ON" : "OFF")}")));
             }
         }
 
@@ -202,7 +212,7 @@ public sealed partial class CampaignLedgerPresenter
         return entries;
     }
 
-    private static List<LedgerRowViewModel> BuildSitesRows(MultiScaleCampaignSession campaign, bool isFogEnabled)
+    private List<LedgerRowViewModel> BuildSitesRows(MultiScaleCampaignSession campaign, bool isFogEnabled)
     {
         PlanetTurnSession session = campaign.ActivePlanetSession;
         PlanetMap planetMap = campaign.ActivePlanetMap;
@@ -210,7 +220,7 @@ public sealed partial class CampaignLedgerPresenter
         StarSystemMap starSystemMap = starSystemSession.Map;
         GalaxyTurnSession galaxySession = campaign.GalaxySession;
         GalaxyMap galaxyMap = galaxySession.Map;
-        HexMapDimensions planetDimensions = campaign.PlanetDimensions;
+        HexMapDimensions planetDimensions = session.Dimensions;
 
         var entries = new List<LedgerRowViewModel>();
 
@@ -243,7 +253,7 @@ public sealed partial class CampaignLedgerPresenter
                      session.HasPlayerCounterIntelligence))
         {
             (int sCol, int sRow) = site.Position.ToOffset();
-            SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(site.Kind);
+            SpecializedSiteSpec spec = session.Sites.GetSiteSpec(site.Kind);
             ResourceYield siteYield = session.CalculateSpecializedSiteYield(site.Position);
             bool isPlayerOwned = string.Equals(site.OwnerCivId, PlanetTurnSession.PlayerCivilizationId, StringComparison.Ordinal);
 
@@ -257,12 +267,23 @@ public sealed partial class CampaignLedgerPresenter
                 : spec.IsRestrictedAccess
                     ? " [Restricted]"
                     : string.Empty;
-            string itemLabel = string.Create(CultureInfo.InvariantCulture, $"{site.Name} ({spec.DisplayName}){concealBadge}");
+            string siteDisplayName = _localization.GetSiteName(session.ContentCatalog, site.Kind);
+            string itemLabel = string.Create(CultureInfo.InvariantCulture, $"{site.Name} ({siteDisplayName}){concealBadge}");
 
             var status = new StringBuilder();
             status.Append(string.Create(
                 CultureInfo.InvariantCulture,
                 $"Yield +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C"));
+            if (siteYield.SpaceMetals > 0)
+            {
+                status.Append(string.Create(CultureInfo.InvariantCulture, $" +{siteYield.SpaceMetals}SM"));
+            }
+
+            if (siteYield.FusionFuel > 0)
+            {
+                status.Append(string.Create(CultureInfo.InvariantCulture, $" +{siteYield.FusionFuel}FF"));
+            }
+
             if (siteYield.Exotics > 0)
             {
                 status.Append(string.Create(CultureInfo.InvariantCulture, $" +{siteYield.Exotics} Exotics"));
@@ -286,12 +307,28 @@ public sealed partial class CampaignLedgerPresenter
 
             if (isPlayerOwned &&
                 spec.UpgradeTarget is { } nextKind &&
-                SpecializedSiteCatalog.TryGetUpgradeCost(site.Kind, out ResourceYield upgCost))
+                session.Sites.TryGetUpgradeCost(site.Kind, out ResourceYield upgCost))
             {
-                SpecializedSiteSpec nextSpec = SpecializedSiteCatalog.GetSpec(nextKind);
+                string nextDisplayName = _localization.GetSiteName(session.ContentCatalog, nextKind);
                 status.Append(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"  |  Upgrade -> {nextSpec.DisplayName} ({upgCost.Food}F {upgCost.Materials}M {upgCost.Energy}E {upgCost.Credits}C) [U]"));
+                    $"  |  Upgrade -> {nextDisplayName} ({upgCost.Food}F {upgCost.Materials}M {upgCost.Energy}E {upgCost.Credits}C"));
+                if (upgCost.SpaceMetals > 0)
+                {
+                    status.Append(string.Create(CultureInfo.InvariantCulture, $" {upgCost.SpaceMetals}SM"));
+                }
+
+                if (upgCost.FusionFuel > 0)
+                {
+                    status.Append(string.Create(CultureInfo.InvariantCulture, $" {upgCost.FusionFuel}FF"));
+                }
+
+                if (upgCost.Exotics > 0)
+                {
+                    status.Append(string.Create(CultureInfo.InvariantCulture, $" {upgCost.Exotics}EX"));
+                }
+
+                status.Append(") [U]");
             }
             else if (spec.UpgradeTarget is null)
             {
@@ -340,9 +377,10 @@ public sealed partial class CampaignLedgerPresenter
         foreach (SpaceUnitState unit in starSystemSession.Units)
         {
             (int uC, int uR) = unit.Position.ToOffset();
+            string craftName = _localization.GetSpaceUnitName(starSystemSession.ContentCatalog, unit.Kind, unit.OwnerCivId, unit.Scale);
             entries.Add(new LedgerRowViewModel(
                 "Space Unit",
-                unit.Kind.GetDisplayName(),
+                craftName,
                 FormatOffset(uC, uR),
                 string.Create(CultureInfo.InvariantCulture, $"Star System  |  MP {unit.MovementPoints}/{unit.MaxMovementPoints}")));
         }
@@ -350,9 +388,10 @@ public sealed partial class CampaignLedgerPresenter
         foreach (SpaceUnitState unit in galaxySession.Units)
         {
             (int uC, int uR) = unit.Position.ToOffset();
+            string shipName = _localization.GetSpaceUnitName(galaxySession.ContentCatalog, unit.Kind, unit.OwnerCivId, unit.Scale);
             entries.Add(new LedgerRowViewModel(
                 "Galactic Unit",
-                unit.Kind.GetDisplayName(),
+                shipName,
                 FormatOffset(uC, uR),
                 string.Create(CultureInfo.InvariantCulture, $"Galaxy  |  MP {unit.MovementPoints}/{unit.MaxMovementPoints}")));
         }

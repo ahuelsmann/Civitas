@@ -1,0 +1,284 @@
+[
+  {
+    "id": "site.outpost",
+    "siteKind": "Outpost",
+    "displayNameKey": "enum.site.Outpost",
+    "buildCostMaterials": 4,
+    "maintenanceCredits": 0,
+    "yieldBonus": {
+      "food": 1,
+      "materials": 1,
+      "energy": 0,
+      "credits": 1,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildCost": {
+      "food": 2,
+      "materials": 4,
+      "energy": 0,
+      "credits": 6,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "workedTileRadius": 1,
+    "visionRadius": 2,
+    "defenseBonus": 2,
+    "borderTariffBonus": 0,
+    "isConcealed": false,
+    "isRestrictedAccess": false,
+    "tags": [
+      "settlement",
+      "frontier"
+    ]
+  },
+  {
+    "id": "site.small_city",
+    "siteKind": "SmallCity",
+    "displayNameKey": "enum.site.SmallCity",
+    "buildCostMaterials": 8,
+    "maintenanceCredits": 0,
+    "yieldBonus": {
+      "food": 3,
+      "materials": 2,
+      "energy": 2,
+      "credits": 4,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildCost": {
+      "food": 4,
+      "materials": 8,
+      "energy": 2,
+      "credits": 12,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "workedTileRadius": 1,
+    "visionRadius": 3,
+    "defenseBonus": 4,
+    "borderTariffBonus": 0,
+    "isConcealed": false,
+    "isRestrictedAccess": false,
+    "tags": [
+      "settlement",
+      "urban"
+    ]
+  },
+  {
+    "id": "site.large_city",
+    "siteKind": "LargeCity",
+    "displayNameKey": "enum.site.LargeCity",
+    "buildCostMaterials": 14,
+    "maintenanceCredits": 0,
+    "yieldBonus": {
+      "food": 5,
+      "materials": 4,
+      "energy": 4,
+      "credits": 8,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildCost": {
+      "food": 6,
+      "materials": 14,
+      "energy": 6,
+      "credits": 22,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "workedTileRadius": 2,
+    "visionRadius": 4,
+    "defenseBonus": 8,
+    "borderTariffBonus": 0,
+    "isConcealed": false,
+    "isRestrictedAccess": false,
+    "tags": [
+      "settlement",
+      "metropolis"
+    ]
+  },
+  {
+    "id": "site.border_post",
+    "siteKind": "BorderPost",
+    "displayNameKey": "enum.site.BorderPost",
+    "buildCostMaterials": 5,
+    "maintenanceCredits": 0,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 0,
+      "energy": 0,
+      "credits": 1,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildCost": {
+      "food": 0,
+      "materials": 5,
+      "energy": 0,
+      "credits": 8,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "workedTileRadius": 0,
+    "visionRadius": 3,
+    "defenseBonus": 6,
+    "borderTariffBonus": 3,
+    "isConcealed": false,
+    "isRestrictedAccess": false,
+    "tags": [
+      "border",
+      "defense",
+      "tariff"
+    ]
+  },
+  {
+    "id": "site.industrial_district",
+    "siteKind": "IndustrialDistrict",
+    "displayNameKey": "enum.site.IndustrialDistrict",
+    "buildCostMaterials": 6,
+    "maintenanceCredits": 0,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 5,
+      "energy": 3,
+      "credits": 0,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildCost": {
+      "food": 0,
+      "materials": 6,
+      "energy": 2,
+      "credits": 10,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "workedTileRadius": 1,
+    "visionRadius": 2,
+    "defenseBonus": 2,
+    "borderTariffBonus": 0,
+    "isConcealed": false,
+    "isRestrictedAccess": false,
+    "tags": [
+      "economy",
+      "production"
+    ]
+  },
+  {
+    "id": "site.secret_research_facility",
+    "siteKind": "SecretResearchFacility",
+    "displayNameKey": "enum.site.SecretResearchFacility",
+    "buildCostMaterials": 8,
+    "maintenanceCredits": 0,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 0,
+      "energy": 2,
+      "credits": 4,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 1
+    },
+    "buildCost": {
+      "food": 0,
+      "materials": 8,
+      "energy": 4,
+      "credits": 18,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "workedTileRadius": 0,
+    "visionRadius": 2,
+    "defenseBonus": 5,
+    "borderTariffBonus": 0,
+    "isConcealed": true,
+    "isRestrictedAccess": true,
+    "tags": [
+      "classified",
+      "research",
+      "exotics"
+    ]
+  },
+  {
+    "id": "site.intelligence_headquarters",
+    "siteKind": "IntelligenceHeadquarters",
+    "displayNameKey": "enum.site.IntelligenceHeadquarters",
+    "buildCostMaterials": 6,
+    "maintenanceCredits": 0,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 0,
+      "energy": 1,
+      "credits": 3,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildCost": {
+      "food": 0,
+      "materials": 6,
+      "energy": 3,
+      "credits": 16,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "workedTileRadius": 0,
+    "visionRadius": 5,
+    "defenseBonus": 4,
+    "borderTariffBonus": 0,
+    "isConcealed": false,
+    "isRestrictedAccess": true,
+    "tags": [
+      "security",
+      "counter_intel"
+    ]
+  },
+  {
+    "id": "site.military_zone",
+    "siteKind": "MilitaryZone",
+    "displayNameKey": "enum.site.MilitaryZone",
+    "buildCostMaterials": 7,
+    "maintenanceCredits": 2,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 1,
+      "energy": 0,
+      "credits": 0,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildCost": {
+      "food": 0,
+      "materials": 7,
+      "energy": 2,
+      "credits": 12,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "workedTileRadius": 0,
+    "visionRadius": 3,
+    "defenseBonus": 10,
+    "borderTariffBonus": 0,
+    "isConcealed": false,
+    "isRestrictedAccess": true,
+    "tags": [
+      "military",
+      "fortress"
+    ]
+  }
+]

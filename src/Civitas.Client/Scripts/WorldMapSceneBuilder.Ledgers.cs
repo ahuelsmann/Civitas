@@ -129,7 +129,7 @@ internal sealed partial class WorldMapSceneBuilder
             return false;
         }
 
-        if (!SpecializedSiteCatalog.TryGetUpgradeCost(site.Kind, out ResourceYield upgradeCost))
+        if (!Session.Sites.TryGetUpgradeCost(site.Kind, out ResourceYield upgradeCost))
         {
             return false;
         }

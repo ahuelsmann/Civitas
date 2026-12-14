@@ -1,9 +1,11 @@
 using System.Globalization;
 using Civitas.Core.AI;
 using Civitas.Core.City;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
+using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Space;
@@ -134,6 +136,27 @@ public static class LocalizationDisplayHelpers
         return localization.Get($"enum.space_unit.{unitKind}");
     }
 
+    public static string GetSpaceUnitName(
+        this ILocalizationService localization,
+        IGameContentCatalog? contentCatalog,
+        SpaceUnitKind unitKind,
+        string? civilizationId = null,
+        MapScale targetLayer = MapScale.StarSystem)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (contentCatalog is not null &&
+            (GameContentCatalog.TryResolveSpaceUnit(contentCatalog, unitKind, out UnitDefinition? unitDef, civilizationId, targetLayer) ||
+             (targetLayer == MapScale.Galaxy &&
+              GameContentCatalog.TryResolveSpaceUnit(contentCatalog, unitKind, out unitDef, civilizationId, MapScale.StarSystem))))
+        {
+            return localization.TryGet(unitDef.DisplayNameKey, out string localized)
+                ? localized
+                : unitDef.DisplayNameKey;
+        }
+
+        return localization.GetSpaceUnitName(unitKind);
+    }
+
     public static string GetSpectralClassName(this ILocalizationService localization, SunSpectralClass spectral)
     {
         ArgumentNullException.ThrowIfNull(localization);
@@ -239,5 +262,94 @@ public static class LocalizationDisplayHelpers
         }
 
         return TerrainVariantCatalog.GetVariantDisplayName(terrain, variant, bodyKind);
+    }
+
+    public static string GetProgressionNodeName(this ILocalizationService localization, ProgressionNode node)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(node);
+        return localization.TryGet(node.Name, out string localized) ? localized : node.Name;
+    }
+
+    public static string GetSiteName(
+        this ILocalizationService localization,
+        IGameContentCatalog? contentCatalog,
+        SpecializedSiteKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (contentCatalog is not null &&
+            contentCatalog.TryGetSiteByKind(kind, out SiteDefinition? siteDef))
+        {
+            return localization.TryGet(siteDef.DisplayNameKey, out string localized)
+                ? localized
+                : siteDef.DisplayNameKey;
+        }
+
+        return localization.GetSiteName(kind);
+    }
+
+    public static string GetBiomeName(
+        this ILocalizationService localization,
+        IGameContentCatalog? contentCatalog,
+        TerrainKind terrain,
+        string? planetArchetypeId = null)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        IGameContentCatalog? scoped = contentCatalog is not null
+            ? GameContentCatalog.ScopeToPlanet(contentCatalog, planetArchetypeId)
+            : null;
+        if (scoped is not null &&
+            scoped.TryGetBiomeByTerrain(terrain, out BiomeDefinition? biomeDef))
+        {
+            return localization.TryGet(biomeDef.DisplayNameKey, out string localized)
+                ? localized
+                : biomeDef.DisplayNameKey;
+        }
+
+        return localization.GetTerrainName(terrain);
+    }
+
+    public static string GetPlanetArchetypeName(
+        this ILocalizationService localization,
+        IGameContentCatalog? contentCatalog,
+        PlanetKind kind,
+        PlanetBodyKind? bodyKind = null,
+        string? archetypeId = null)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (contentCatalog is not null &&
+            GameContentCatalog.ResolvePlanetArchetype(contentCatalog, kind, bodyKind, archetypeId) is { } arch)
+        {
+            return localization.TryGet(arch.DisplayNameKey, out string localized)
+                ? localized
+                : arch.DisplayNameKey;
+        }
+
+        return localization.GetPlanetKindName(kind);
+    }
+
+    public static string GetPlanetBodyDisplayName(
+        this ILocalizationService localization,
+        PlanetArchetypeDefinition? planetArch,
+        PlanetBodyKind bodyKind)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (planetArch is not null &&
+            (!GameContentCatalog.Default.TryGetPlanetArchetype(planetArch.Id, out PlanetArchetypeDefinition? defaultArch) ||
+             !string.Equals(planetArch.DisplayNameKey, defaultArch.DisplayNameKey, StringComparison.Ordinal)))
+        {
+            return localization.TryGet(planetArch.DisplayNameKey, out string localized)
+                ? localized
+                : planetArch.DisplayNameKey;
+        }
+
+        return localization.GetPlanetBodyKindName(bodyKind);
+    }
+
+    public static string GetProgressionNodeSummary(this ILocalizationService localization, ProgressionNode node)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(node);
+        return localization.TryGet(node.Summary, out string localized) ? localized : node.Summary;
     }
 }

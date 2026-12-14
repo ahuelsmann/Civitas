@@ -97,7 +97,7 @@ internal sealed partial class DayNightWeatherController
     {
         if (_planetWeather3DRoot is null ||
             _planetWeather2DRoot is null ||
-            !session.BodyKind.SupportsWeather())
+            !session.HasAtmosphere)
         {
             _rainVisuals.Clear();
             _stormVisuals.Clear();

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.World;
@@ -123,31 +124,8 @@ internal sealed partial class WorldMapSceneBuilder
         return false;
     }
 
-    private bool CanUpgradeSpecializedSite(HexCoord coord)
-    {
-        if (!Session.Sites.TryGetSiteAt(coord, out SpecializedSiteState? site) ||
-            !string.Equals(site.OwnerCivId, PlanetTurnSession.PlayerCivilizationId, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(site.Kind);
-        if (spec.UpgradeTarget is null ||
-            !SpecializedSiteCatalog.TryGetUpgradeCost(site.Kind, out Civitas.Core.Economy.ResourceYield upgradeCost))
-        {
-            return false;
-        }
-
-        foreach (var resourceKind in Civitas.Core.Economy.ResourceKindExtensions.All)
-        {
-            if (Session.Stockpile.Get(resourceKind) < upgradeCost.Get(resourceKind))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    private bool CanUpgradeSpecializedSite(HexCoord coord) =>
+        Session.CanUpgradeSpecializedSite(coord, checkCost: true);
 
     private Vector3 GetTileTopPosition(HexCoord coord) =>
         GetActiveTileTopPosition(coord);
@@ -451,7 +429,7 @@ internal sealed partial class WorldMapSceneBuilder
             {
                 (int nCol, int nRow) = candidate.ToOffset();
                 if (Math.Abs(nCol - origCol) <= 2 &&
-                    Session.GetTerrain(nCol, nRow).IsPassableByLandUnit() &&
+                    GameContentCatalog.IsTerrainPassable(Session.ContentCatalog, Session.GetTerrain(nCol, nRow)) &&
                     !IsTileBlockedForRoad(candidate))
                 {
                     next = candidate;

@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using Civitas.Core.Catalogs;
+using Civitas.Core.Economy;
 using Civitas.Core.Events;
 using Civitas.Core.Units;
 using Civitas.Core.World;
@@ -21,14 +23,14 @@ public sealed partial class PlanetTurnSession
         }
 
         TerrainKind targetTerrain = _terrain[targetIndex];
-        if (!targetTerrain.IsPassableByLandUnit())
+        if (!GameContentCatalog.IsTerrainPassable(ContentCatalog, targetTerrain))
         {
             return false;
         }
 
         int moveCost = _roadTiles.Contains(canonicalTarget) && primarySettler.HasRoadStrideBonus
             ? 0
-            : targetTerrain.GetMovementCost();
+            : GameContentCatalog.GetTerrainMovementCost(ContentCatalog, targetTerrain);
         return primarySettler.MovementPoints >= moveCost;
     }
 
@@ -95,6 +97,82 @@ public sealed partial class PlanetTurnSession
     }
 
     /// <summary>
+    /// Returns whether <paramref name="kind"/> is currently unlocked for player recruitment
+    /// according to <see cref="ContentCatalog"/> technology gates and <see cref="Progression"/>.
+    /// </summary>
+    public bool IsUnitUnlocked(UnitKind kind) =>
+        !ContentCatalog.TryGetUnitVariant(kind, PlanetaryUnitState.DefaultPlayerCivId, out UnitDefinition? unitDef) ||
+        GameContentCatalog.IsUnitUnlocked(ContentCatalog, unitDef.Id, Progression);
+
+    /// <summary>
+    /// Returns whether a unit of <paramref name="kind"/> can currently be recruited at <paramref name="coord"/>,
+    /// validating catalog technology unlocks, passable terrain, and optional <see cref="Stockpile"/> affordability.
+    /// </summary>
+    public bool CanRecruitUnit(UnitKind kind, HexCoord coord, bool checkCost = true)
+    {
+        if (ContentCatalog.TryGetUnitVariant(kind, PlanetaryUnitState.DefaultPlayerCivId, out UnitDefinition? unitDef))
+        {
+            return CanRecruitUnitDef(unitDef, coord, checkCost);
+        }
+
+        return Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out _) &&
+            GameContentCatalog.IsTerrainPassable(ContentCatalog, _terrain[tileIndex]) &&
+            (!checkCost || Space.SpaceUnitCostsAndSpecs.CanAfford(Stockpile, UnitCatalog.GetSpec(kind).RecruitmentCost));
+    }
+
+    /// <summary>
+    /// Returns whether the catalog unit identified by <paramref name="catalogUnitId"/> can currently be recruited
+    /// at <paramref name="coord"/>, validating planetary domain/layer, tech unlock, passable terrain, and cost.
+    /// </summary>
+    public bool CanRecruitUnitByCatalogId(string catalogUnitId, HexCoord coord, bool checkCost = true) =>
+        !string.IsNullOrWhiteSpace(catalogUnitId) &&
+        ContentCatalog.TryGetUnit(catalogUnitId, out UnitDefinition? unitDef) &&
+        unitDef.UnitType.HasValue &&
+        CanRecruitUnitDef(unitDef, coord, checkCost);
+
+    private bool CanRecruitUnitDef(UnitDefinition unitDef, HexCoord coord, bool checkCost) =>
+        unitDef.Layer == MapScale.Planet &&
+        unitDef.Domain == UnitDomain.Land &&
+        GameContentCatalog.IsUnitUnlocked(ContentCatalog, unitDef.Id, Progression) &&
+        Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out _) &&
+        GameContentCatalog.IsTerrainPassable(ContentCatalog, _terrain[tileIndex]) &&
+        (!checkCost || Space.SpaceUnitCostsAndSpecs.CanAfford(Stockpile, unitDef.RecruitmentCost));
+
+    /// <summary>
+    /// Resolves the canonical spawn coordinate for player recruitment from <paramref name="selectedCoord"/>,
+    /// player settlements, player sites, <paramref name="selectedUnit"/>, or the active Settler.
+    /// </summary>
+    public HexCoord ResolveRecruitSpawnCoord(HexCoord? selectedCoord = null, PlanetaryUnitState? selectedUnit = null)
+    {
+        if (selectedCoord.HasValue &&
+            (GetSettlementStage(selectedCoord.Value) != SettlementStage.None ||
+             Sites.TryGetSiteAt(selectedCoord.Value, out _)))
+        {
+            return selectedCoord.Value;
+        }
+
+        foreach (int tileIndex in _settlements.Keys)
+        {
+            return HexCoord.FromOffset(
+                tileIndex % Dimensions.Width,
+                tileIndex / Dimensions.Width);
+        }
+
+        foreach (Sites.SpecializedSiteState site in Sites.GetSitesByOwner(PlayerCivilizationId))
+        {
+            return site.Position;
+        }
+
+        if (selectedUnit is { IsAlive: true } &&
+            string.Equals(selectedUnit.OwnerCivId, PlayerCivilizationId, StringComparison.Ordinal))
+        {
+            return selectedUnit.Position;
+        }
+
+        return Settler.Position;
+    }
+
+    /// <summary>
     /// Recruits a specialized player planetary unit of <paramref name="kind"/> at passable coordinate <paramref name="coord"/>,
     /// spending <see cref="UnitSpec.RecruitmentCost"/> from <see cref="Stockpile"/> and revealing unit vision.
     /// Returns <see langword="null"/> if the coordinate is invalid/impassable or funds are insufficient.
@@ -102,22 +180,65 @@ public sealed partial class PlanetTurnSession
     public PlanetaryUnitState? RecruitUnit(UnitKind kind, HexCoord coord)
     {
         UnitSpec spec = UnitCatalog.GetSpec(kind);
+        bool hasCatalogUnit = ContentCatalog.TryGetUnitVariant(kind, PlanetaryUnitState.DefaultPlayerCivId, out UnitDefinition? unitDef);
+        if (hasCatalogUnit &&
+            (unitDef!.Layer != MapScale.Planet ||
+             unitDef.Domain != UnitDomain.Land ||
+             !GameContentCatalog.IsUnitUnlocked(ContentCatalog, unitDef.Id, Progression)))
+        {
+            return null;
+        }
+
+        ResourceYield cost = hasCatalogUnit
+            ? unitDef!.RecruitmentCost
+            : spec.RecruitmentCost;
+
         if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
-            !_terrain[tileIndex].IsPassableByLandUnit())
+            !GameContentCatalog.IsTerrainPassable(ContentCatalog, _terrain[tileIndex]))
         {
             return null;
         }
 
-        if (!Stockpile.TrySpend(spec.RecruitmentCost))
+        if (!Stockpile.TrySpend(cost))
         {
             return null;
         }
 
-        var unit = new PlanetaryUnitState(
-            _nextUnitId++,
-            kind,
-            canonicalCoord,
-            PlanetaryUnitState.DefaultPlayerCivId);
+        PlanetaryUnitState unit = CreateUnitState(_nextUnitId++, kind, canonicalCoord, PlanetaryUnitState.DefaultPlayerCivId, unitDef);
+        _units.Add(unit);
+        RefreshActiveVision();
+        return unit;
+    }
+
+    /// <summary>
+    /// Recruits a specific catalog planetary unit variant identified by <paramref name="catalogUnitId"/> at
+    /// passable coordinate <paramref name="coord"/>, preserving its exact catalog identity, stats, and localization key.
+    /// </summary>
+    public PlanetaryUnitState? RecruitUnitByCatalogId(string catalogUnitId, HexCoord coord)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(catalogUnitId);
+
+        if (!ContentCatalog.TryGetUnit(catalogUnitId, out UnitDefinition? unitDef) ||
+            unitDef.Layer != MapScale.Planet ||
+            unitDef.Domain != UnitDomain.Land ||
+            unitDef.UnitType is not { } unitKind ||
+            !GameContentCatalog.IsUnitUnlocked(ContentCatalog, unitDef.Id, Progression))
+        {
+            return null;
+        }
+
+        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+            !GameContentCatalog.IsTerrainPassable(ContentCatalog, _terrain[tileIndex]))
+        {
+            return null;
+        }
+
+        if (!Stockpile.TrySpend(unitDef.RecruitmentCost))
+        {
+            return null;
+        }
+
+        PlanetaryUnitState unit = CreateUnitState(_nextUnitId++, unitKind, canonicalCoord, PlanetaryUnitState.DefaultPlayerCivId, unitDef);
         _units.Add(unit);
         RefreshActiveVision();
         return unit;
@@ -137,12 +258,12 @@ public sealed partial class PlanetTurnSession
         }
 
         if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
-            !_terrain[tileIndex].IsPassableByLandUnit())
+            !GameContentCatalog.IsTerrainPassable(ContentCatalog, _terrain[tileIndex]))
         {
             return null;
         }
 
-        var unit = new PlanetaryUnitState(_nextUnitId++, kind, canonicalCoord, ownerCivId);
+        PlanetaryUnitState unit = CreateUnitState(_nextUnitId++, kind, canonicalCoord, ownerCivId);
         _units.Add(unit);
         return unit;
     }
@@ -172,11 +293,7 @@ public sealed partial class PlanetTurnSession
 
         _ = TryRemoveUnitsAtCanonical(canonicalCoord, out IReadOnlyList<int> removedIds, refreshVisionOnRemoval: false);
 
-        var unit = new PlanetaryUnitState(
-            _nextUnitId++,
-            kind,
-            canonicalCoord,
-            ownerCivId);
+        PlanetaryUnitState unit = CreateUnitState(_nextUnitId++, kind, canonicalCoord, ownerCivId);
         _units.Add(unit);
 
         if (_primarySettlerUnitId is null &&
@@ -253,13 +370,13 @@ public sealed partial class PlanetTurnSession
             }
 
             TerrainKind terrain = _terrain[index];
-            if (!terrain.IsPassableByLandUnit())
+            if (!GameContentCatalog.IsTerrainPassable(ContentCatalog, terrain))
             {
                 continue;
             }
 
             bool isRoad = _roadTiles.Contains(canonicalNeighbor);
-            int stepCost = isRoad && unit.HasRoadStrideBonus ? 0 : terrain.GetMovementCost();
+            int stepCost = isRoad && unit.HasRoadStrideBonus ? 0 : GameContentCatalog.GetTerrainMovementCost(ContentCatalog, terrain);
             if (unit.MovementPoints >= stepCost)
             {
                 targets.Add(canonicalNeighbor);
@@ -285,7 +402,8 @@ public sealed partial class PlanetTurnSession
             unit,
             targetCoord,
             _roadTiles,
-            maskUnexplored ? Fog : null);
+            maskUnexplored ? Fog : null,
+            ContentCatalog);
     }
 
     /// <summary>
@@ -298,7 +416,7 @@ public sealed partial class PlanetTurnSession
             return false;
         }
 
-        HexPathResult path = UnitPathfinder.FindPath(Dimensions, _terrain, unit, targetCoord, _roadTiles);
+        HexPathResult path = UnitPathfinder.FindPath(Dimensions, _terrain, unit, targetCoord, _roadTiles, contentCatalog: ContentCatalog);
         if (!path.IsReachable || path.Steps.Count == 0)
         {
             return false;
@@ -321,7 +439,7 @@ public sealed partial class PlanetTurnSession
 
         HexCoord previousPosition = unit.Position;
         bool isPlayerUnit = string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal);
-        if (!unit.MoveAlongPath(Dimensions, _terrain, steps, _roadTiles, isPlayerUnit ? Fog : null))
+        if (!unit.MoveAlongPath(Dimensions, _terrain, steps, _roadTiles, isPlayerUnit ? Fog : null, ContentCatalog))
         {
             return false;
         }
@@ -389,13 +507,19 @@ public sealed partial class PlanetTurnSession
             _tileImprovements,
             Stockpile,
             coord => Sites.TryGetSiteAt(coord, out _),
-            IsRivalSettlementTile);
+            IsRivalSettlementTile,
+            ContentCatalog);
 
         UnitActionResult result = PlanetaryUnitActionResolver.Execute(unit, actionKind, targetCoord, context);
         LastUnitActionResult = result;
         if (!result.Succeeded)
         {
             return false;
+        }
+
+        if (result.TerrainTransformed && result.ResultingTerrain.HasValue)
+        {
+            Sites.UpdateTerrainTile(result.TargetCoord, result.ResultingTerrain.Value);
         }
 
         bool primaryWasAliveBefore = _primarySettlerUnitId.HasValue;
@@ -457,6 +581,33 @@ public sealed partial class PlanetTurnSession
         return false;
     }
 
+    private PlanetaryUnitState CreateUnitState(
+        int id,
+        UnitKind kind,
+        HexCoord canonicalCoord,
+        string ownerCivId,
+        UnitDefinition? explicitDefinition = null)
+    {
+        UnitSpec spec = UnitCatalog.GetSpec(kind);
+        UnitDefinition? unitDef = explicitDefinition;
+        if (unitDef is null)
+        {
+            _ = ContentCatalog.TryGetUnitVariant(kind, ownerCivId, out unitDef);
+        }
+
+        bool hasCatalogUnit = unitDef is not null;
+        return new PlanetaryUnitState(
+            id,
+            kind,
+            canonicalCoord,
+            ownerCivId,
+            maxMovementPoints: hasCatalogUnit ? unitDef!.MovementPoints : spec.MaxMovementPoints,
+            maxActionPoints: hasCatalogUnit ? unitDef!.ActionPoints : spec.MaxActionPoints,
+            visionRadius: hasCatalogUnit ? unitDef!.SightRange : spec.VisionRadius,
+            maxHealth: hasCatalogUnit ? unitDef!.MaxHealth : null,
+            catalogUnitId: unitDef?.Id);
+    }
+
     private void SyncPrimarySettlerState()
     {
         if (_primarySettlerUnitId.HasValue &&
@@ -512,73 +663,6 @@ public sealed partial class PlanetTurnSession
         return false;
     }
 
-    private static bool IsTerrainValidForToolboxUnit(TerrainKind terrain, bool allowWaterTerrain) =>
-        terrain.IsPassableByLandUnit() || (allowWaterTerrain && terrain.IsWaterTerrain());
-
-    private bool TryRemoveUnitsAtCanonical(
-        HexCoord canonicalCoord,
-        out IReadOnlyList<int> removedUnitIds,
-        bool refreshVisionOnRemoval)
-    {
-        List<int>? removed = null;
-        bool removedPrimarySettler = false;
-
-        for (int i = _units.Count - 1; i >= 0; i--)
-        {
-            PlanetaryUnitState existing = _units[i];
-            if (existing.Position != canonicalCoord)
-            {
-                continue;
-            }
-
-            removed ??= [];
-            removed.Add(existing.Id);
-            if (_primarySettlerUnitId == existing.Id)
-            {
-                removedPrimarySettler = true;
-            }
-
-            _units.RemoveAt(i);
-        }
-
-        bool dismissedRivalSettler = false;
-        if (_aiCoordinator is not null)
-        {
-            foreach (AI.RivalNationState rival in _aiCoordinator.Rivals)
-            {
-                if (rival.SettlerPosition == canonicalCoord && rival.DismissSettler(Dimensions))
-                {
-                    dismissedRivalSettler = true;
-                }
-            }
-        }
-
-        if (removed is null && !dismissedRivalSettler)
-        {
-            removedUnitIds = [];
-            return false;
-        }
-
-        if (removed is not null)
-        {
-            removed.Reverse();
-            if (removedPrimarySettler)
-            {
-                SyncPrimarySettlerState();
-            }
-
-            removedUnitIds = removed.AsReadOnly();
-        }
-        else
-        {
-            removedUnitIds = [];
-        }
-
-        if (refreshVisionOnRemoval)
-        {
-            RefreshActiveVision();
-        }
-
-        return true;
-    }
+    private bool IsTerrainValidForToolboxUnit(TerrainKind terrain, bool allowWaterTerrain) =>
+        GameContentCatalog.IsTerrainPassable(ContentCatalog, terrain) || (allowWaterTerrain && terrain.IsWaterTerrain());
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
@@ -20,7 +21,7 @@ public static partial class PlanetaryUnitActionResolver
             return UnitActionResult.Failure(UnitActionKind.BuildRoad, unit.Id, canonicalTarget, "Road Builder must stand on the target tile.");
         }
 
-        if (!context.TerrainArray[targetIndex].IsPassableByLandUnit())
+        if (!Catalogs.GameContentCatalog.IsTerrainPassable(context.ContentCatalog, context.TerrainArray[targetIndex]))
         {
             return UnitActionResult.Failure(UnitActionKind.BuildRoad, unit.Id, canonicalTarget, "Cannot build road on impassable terrain.");
         }
@@ -67,11 +68,14 @@ public static partial class PlanetaryUnitActionResolver
             return UnitActionResult.Failure(UnitActionKind.Attack, unit.Id, canonicalTarget, "Attack target must be adjacent.");
         }
 
-        PlanetaryUnitState? defender = FindStrongestHostileUnitAt(unit.OwnerCivId, canonicalTarget, context.Units);
+        PlanetaryUnitState? defender = FindStrongestHostileUnitAt(unit.OwnerCivId, canonicalTarget, context.Units, context.ContentCatalog);
         int attackerIndex = context.Dimensions.ResolveAxialIndex(unit.Position, out _);
         int attackerTerrainBonus = context.TerrainArray[attackerIndex] == TerrainKind.Hills ? 2 : 0;
         int attackerBorderBonus = unit.BorderDefenseBonus > 0 ? 1 : 0;
-        int attackerStrength = unit.Spec.CombatStrength + attackerTerrainBonus + attackerBorderBonus;
+        int attackerBaseStrength = Catalogs.GameContentCatalog.TryResolveUnit(context.ContentCatalog, unit, out Catalogs.UnitDefinition? atkDef)
+            ? atkDef.AttackStrength
+            : unit.Spec.CombatStrength;
+        long attackerStrengthLong = (long)attackerBaseStrength + attackerTerrainBonus + attackerBorderBonus;
 
         if (defender is not null)
         {
@@ -84,13 +88,14 @@ public static partial class PlanetaryUnitActionResolver
                 _ => 0,
             };
             int defenderFortifyBonus = defender.IsFortified ? FortifyDefenseBonus : 0;
-            int defenderStrength = defender.Spec.CombatStrength + defenderTerrainBonus + defenderFortifyBonus + defender.BorderDefenseBonus;
+            int defenderBaseStrength = ResolveDefenseStrength(defender, context.ContentCatalog);
+            long defenderStrengthLong = (long)defenderBaseStrength + defenderTerrainBonus + defenderFortifyBonus + defender.BorderDefenseBonus;
 
-            int advantage = attackerStrength - defenderStrength;
-            int damageDealt = Math.Clamp(30 + (advantage * 5), 10, 100);
-            int counterDamage = defender.Spec.CombatStrength == 0
+            long advantage = attackerStrengthLong - defenderStrengthLong;
+            int damageDealt = (int)Math.Clamp(30L + (advantage * 5L), 10L, 100L);
+            int counterDamage = defenderBaseStrength == 0
                 ? 0
-                : Math.Clamp(20 - (advantage * 3), 5, 60);
+                : (int)Math.Clamp(20L - (advantage * 3L), 5L, 60L);
 
             _ = unit.TryConsumeActionPoint(cost);
             unit.SetFortified(false);
@@ -123,6 +128,7 @@ public static partial class PlanetaryUnitActionResolver
                 targetDefeated: targetDefeated);
         }
 
+        int attackerStrength = (int)Math.Clamp(attackerStrengthLong, 0L, int.MaxValue);
         if (context.TryAttackHostileOutpost?.Invoke(canonicalTarget, attackerStrength) is { } outpostOutcome)
         {
             _ = unit.TryConsumeActionPoint(cost);
@@ -198,7 +204,7 @@ public static partial class PlanetaryUnitActionResolver
 
         _ = unit.TryConsumeActionPoint(cost);
 
-        int extendedRadius = unit.VisionRadius + 2;
+        int extendedRadius = (int)Math.Min((long)unit.VisionRadius + 2L, int.MaxValue);
         int visibleBefore = context.Fog.CountStates(VisibilityState.Visible);
         context.Fog.RevealRadius(canonicalTarget, extendedRadius);
         int visibleAfter = context.Fog.CountStates(VisibilityState.Visible);
@@ -305,7 +311,7 @@ public static partial class PlanetaryUnitActionResolver
             return UnitActionResult.Failure(UnitActionKind.PatrolBorder, unit.Id, canonicalTarget, "Border Guard must stand on the patrolled tile.");
         }
 
-        if (!context.TerrainArray[targetIndex].IsPassableByLandUnit())
+        if (!Catalogs.GameContentCatalog.IsTerrainPassable(context.ContentCatalog, context.TerrainArray[targetIndex]))
         {
             return UnitActionResult.Failure(UnitActionKind.PatrolBorder, unit.Id, canonicalTarget, "Cannot establish border patrol on impassable terrain.");
         }
@@ -350,7 +356,7 @@ public static partial class PlanetaryUnitActionResolver
             return UnitActionResult.Failure(UnitActionKind.FoundSettlement, unit.Id, canonicalTarget, "Settler must stand on the settlement tile.");
         }
 
-        if (!context.TerrainArray[targetIndex].IsPassableByLandUnit())
+        if (!Catalogs.GameContentCatalog.IsTerrainPassable(context.ContentCatalog, context.TerrainArray[targetIndex]))
         {
             return UnitActionResult.Failure(UnitActionKind.FoundSettlement, unit.Id, canonicalTarget, "Cannot found a settlement on impassable terrain.");
         }
@@ -419,12 +425,21 @@ public static partial class PlanetaryUnitActionResolver
                 string.Create(CultureInfo.InvariantCulture, $"{sourceTerrain.GetDisplayName()} cannot be terraformed."));
         }
 
+        if (!GameContentCatalog.IsTerrainPassable(context.ContentCatalog, rule.TargetTerrain))
+        {
+            return UnitActionResult.Failure(
+                UnitActionKind.Terraform,
+                unit.Id,
+                canonicalTarget,
+                string.Create(CultureInfo.InvariantCulture, $"{rule.TargetTerrain.GetDisplayName()} is impassable in the active catalog."));
+        }
+
         TileResourceDeposit? deposit = context.ResourceDeposits?[targetIndex];
         TileImprovementKind existingImprovement = context.TileImprovements is not null
             ? context.TileImprovements[targetIndex]
             : TileImprovementKind.None;
         if (existingImprovement != TileImprovementKind.None &&
-            !TileImprovementCatalog.CanBuild(existingImprovement, rule.TargetTerrain, deposit))
+            !TileImprovementCatalog.CanBuild(existingImprovement, rule.TargetTerrain, deposit, context.ContentCatalog))
         {
             return UnitActionResult.Failure(
                 UnitActionKind.Terraform,
@@ -481,7 +496,7 @@ public static partial class PlanetaryUnitActionResolver
 
         TerrainKind terrain = context.TerrainArray[targetIndex];
         TileResourceDeposit? deposit = context.ResourceDeposits?[targetIndex];
-        TileImprovementKind improvementKind = TileImprovementCatalog.ResolveBestImprovement(terrain, deposit);
+        TileImprovementKind improvementKind = TileImprovementCatalog.ResolveBestImprovement(terrain, deposit, context.ContentCatalog);
         if (improvementKind == TileImprovementKind.None)
         {
             return UnitActionResult.Failure(UnitActionKind.BuildImprovement, unit.Id, canonicalTarget, "No tile improvement is available for this tile.");
@@ -529,9 +544,11 @@ public static partial class PlanetaryUnitActionResolver
     private static PlanetaryUnitState? FindStrongestHostileUnitAt(
         string attackerCivId,
         HexCoord coord,
-        IList<PlanetaryUnitState> units)
+        IList<PlanetaryUnitState> units,
+        Catalogs.IGameContentCatalog contentCatalog)
     {
         PlanetaryUnitState? best = null;
+        int bestStrength = -1;
         foreach (PlanetaryUnitState candidate in units)
         {
             if (!candidate.IsAlive ||
@@ -541,12 +558,19 @@ public static partial class PlanetaryUnitActionResolver
                 continue;
             }
 
-            if (best is null || candidate.Spec.CombatStrength > best.Spec.CombatStrength)
+            int candidateStrength = ResolveDefenseStrength(candidate, contentCatalog);
+            if (best is null || candidateStrength > bestStrength)
             {
                 best = candidate;
+                bestStrength = candidateStrength;
             }
         }
 
         return best;
     }
+
+    private static int ResolveDefenseStrength(PlanetaryUnitState unit, Catalogs.IGameContentCatalog contentCatalog) =>
+        Catalogs.GameContentCatalog.TryResolveUnit(contentCatalog, unit, out Catalogs.UnitDefinition? def)
+            ? def.DefenseStrength
+            : unit.Spec.CombatStrength;
 }

@@ -1,6 +1,7 @@
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Application.Services;
+using Civitas.Core.Catalogs;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
@@ -40,6 +41,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private readonly ICampaignLedgerPresenter _ledgerPresenter;
     private readonly ICampaignGeneratorService _campaignGenerator;
     private readonly ILocalizationService _localization;
+    private readonly IGameContentCatalog _contentCatalog;
     private readonly CivitasModelLibrary _models = new();
     private readonly Symbolic2DBadgeLibrary _badges2D = new();
     private readonly CityMapSceneRenderer _cityRenderer = new();
@@ -124,11 +126,13 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         WorldSeed? initialSeed = null,
         ICampaignLedgerPresenter? ledgerPresenter = null,
         ICampaignGeneratorService? campaignGenerator = null,
-        ILocalizationService? localization = null)
+        ILocalizationService? localization = null,
+        IGameContentCatalog? contentCatalog = null)
     {
         _ledgerPresenter = ledgerPresenter ?? new CampaignLedgerPresenter();
         _campaignGenerator = campaignGenerator ?? new AsyncCampaignGeneratorService();
         _localization = localization ?? new EmbeddedJsonLocalizationService(CivitasLanguage.English);
+        _contentCatalog = contentCatalog ?? GameContentCatalog.Default;
         Regenerate(initialSeed ?? WorldSeed.Default);
     }
 
@@ -140,7 +144,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     public DayNightWeatherController DayNightWeather => _dayNightWeather;
 
-    public HexMapDimensions PlanetDimensions => Campaign?.PlanetDimensions ?? DefaultPlanetDimensions;
+    public HexMapDimensions PlanetDimensions => Campaign?.ActivePlanetSession.Dimensions ?? DefaultPlanetDimensions;
 
     public HexMapDimensions StarSystemDimensions => Campaign?.StarSystemDimensions ?? DefaultStarSystemDimensions;
 
@@ -259,12 +263,13 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     public CampaignGenerationRequest CreateGenerationRequest(WorldSeed seed) =>
         new(
             seed,
-            DefaultPlanetDimensions,
+            GameContentCatalog.ResolveEarthPlanetDimensions(_contentCatalog, DefaultPlanetDimensions),
             DefaultStarSystemDimensions,
             GalaxyDimensions,
             new ResourceStockpile(food: 24, materials: 18, energy: 10, credits: 40),
             RivalCount: 2,
-            RevealStartingSlice: true);
+            RevealStartingSlice: true,
+            ContentCatalog: _contentCatalog);
 
     public Task<MultiScaleCampaignSession> GenerateCampaignAsync(
         WorldSeed seed,

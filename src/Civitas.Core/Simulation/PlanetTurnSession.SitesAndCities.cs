@@ -1,5 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
+using Civitas.Core.Catalogs;
 using Civitas.Core.City;
+using Civitas.Core.Economy;
 using Civitas.Core.Events;
 using Civitas.Core.Improvements;
 using Civitas.Core.Progression;
@@ -121,14 +123,15 @@ public sealed partial class PlanetTurnSession
     {
         if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
             IsRivalBorderTile(canonicalCoord) ||
-            !TerrainTransformationCatalog.TryGetRule(_terrain[tileIndex], out TerrainTransformationRule? rule))
+            !TerrainTransformationCatalog.TryGetRule(_terrain[tileIndex], out TerrainTransformationRule? rule) ||
+            !GameContentCatalog.IsTerrainPassable(ContentCatalog, rule.TargetTerrain))
         {
             return false;
         }
 
         TileImprovementKind existingImprovement = _tileImprovements[tileIndex];
         if (existingImprovement != TileImprovementKind.None &&
-            !TileImprovementCatalog.CanBuild(existingImprovement, rule.TargetTerrain, _resourceDeposits[tileIndex]))
+            !TileImprovementCatalog.CanBuild(existingImprovement, rule.TargetTerrain, _resourceDeposits[tileIndex], ContentCatalog))
         {
             return false;
         }
@@ -155,6 +158,7 @@ public sealed partial class PlanetTurnSession
         }
 
         _terrain[tileIndex] = rule.TargetTerrain;
+        Sites.UpdateTerrainTile(tileIndex, rule.TargetTerrain);
         return true;
     }
 
@@ -173,7 +177,7 @@ public sealed partial class PlanetTurnSession
             return TileImprovementKind.None;
         }
 
-        return TileImprovementCatalog.ResolveBestImprovement(_terrain[tileIndex], _resourceDeposits[tileIndex]);
+        return TileImprovementCatalog.ResolveBestImprovement(_terrain[tileIndex], _resourceDeposits[tileIndex], ContentCatalog);
     }
 
     /// <summary>
@@ -197,7 +201,7 @@ public sealed partial class PlanetTurnSession
             return false;
         }
 
-        if (!TileImprovementCatalog.CanBuild(kind, _terrain[tileIndex], _resourceDeposits[tileIndex]))
+        if (!TileImprovementCatalog.CanBuild(kind, _terrain[tileIndex], _resourceDeposits[tileIndex], ContentCatalog))
         {
             return false;
         }
@@ -283,7 +287,8 @@ public sealed partial class PlanetTurnSession
         }
 
         int index = Dimensions.ResolveAxialIndex(Settler.Position, out HexCoord canonicalPos);
-        if (_settlements.GetValueOrDefault(index, SettlementStage.None) != SettlementStage.None ||
+        if (!GameContentCatalog.IsTerrainPassable(ContentCatalog, _terrain[index]) ||
+            _settlements.GetValueOrDefault(index, SettlementStage.None) != SettlementStage.None ||
             Sites.TryGetSiteAt(canonicalPos, out _) ||
             _roadTiles.Contains(canonicalPos) ||
             IsRivalSettlementTile(canonicalPos))
@@ -312,6 +317,13 @@ public sealed partial class PlanetTurnSession
     }
 
     /// <summary>
+    /// Returns whether <paramref name="kind"/> is unlocked by current technology progression in <see cref="ContentCatalog"/>.
+    /// </summary>
+    public bool IsSiteUnlocked(SpecializedSiteKind kind) =>
+        !ContentCatalog.TryGetSiteByKind(kind, out SiteDefinition? siteDef) ||
+        GameContentCatalog.IsSiteUnlocked(ContentCatalog, siteDef, Progression);
+
+    /// <summary>
     /// Returns whether the player can establish a specialized site of <paramref name="kind"/> at
     /// <paramref name="coord"/> (not occupied by any classic settlement or specialized site).
     /// </summary>
@@ -320,7 +332,8 @@ public sealed partial class PlanetTurnSession
         if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
             _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None ||
             _roadTiles.Contains(canonicalCoord) ||
-            IsRivalSettlementTile(canonicalCoord))
+            IsRivalSettlementTile(canonicalCoord) ||
+            !IsSiteUnlocked(kind))
         {
             return false;
         }
@@ -337,7 +350,9 @@ public sealed partial class PlanetTurnSession
         if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
             _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None ||
             _roadTiles.Contains(canonicalCoord) ||
-            IsRivalSettlementTile(canonicalCoord))
+            IsRivalSettlementTile(canonicalCoord) ||
+            (ContentCatalog.TryGetSiteByKind(kind, out SiteDefinition? siteDef) &&
+             !GameContentCatalog.IsSiteUnlocked(ContentCatalog, siteDef, Progression)))
         {
             return false;
         }
@@ -368,10 +383,10 @@ public sealed partial class PlanetTurnSession
     }
 
     /// <summary>
-    /// Attempts to upgrade an existing player-owned specialized site at <paramref name="coord"/>
-    /// (for example <c>Outpost -&gt; SmallCity -&gt; LargeCity</c>) and expands its Fog vision.
+    /// Returns whether the player owns an upgradeable specialized site at <paramref name="coord"/>
+    /// whose upgrade target is unlocked and affordable.
     /// </summary>
-    public bool TryUpgradeSpecializedSite(HexCoord coord)
+    public bool CanUpgradeSpecializedSite(HexCoord coord, bool checkCost = true)
     {
         if (!Sites.TryGetSiteAt(coord, out SpecializedSiteState? site) ||
             !string.Equals(site.OwnerCivId, PlayerCivilizationId, StringComparison.Ordinal))
@@ -379,7 +394,42 @@ public sealed partial class PlanetTurnSession
             return false;
         }
 
-        if (!Sites.TryUpgradeSite(coord, Stockpile, out _))
+        if (Sites.GetSiteSpec(site.Kind).UpgradeTarget is not { } targetKind ||
+            !Sites.TryGetUpgradeCost(site.Kind, out ResourceYield upgradeCost))
+        {
+            return false;
+        }
+
+        if (ContentCatalog.TryGetSiteByKind(targetKind, out SiteDefinition? targetSiteDef) &&
+            !GameContentCatalog.IsSiteUnlocked(ContentCatalog, targetSiteDef, Progression))
+        {
+            return false;
+        }
+
+        if (!checkCost)
+        {
+            return true;
+        }
+
+        foreach (ResourceKind resourceKind in ResourceKindExtensions.All)
+        {
+            if (Stockpile.Get(resourceKind) < upgradeCost.Get(resourceKind))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to upgrade an existing player-owned specialized site at <paramref name="coord"/>
+    /// (for example <c>Outpost -&gt; SmallCity -&gt; LargeCity</c>) and expands its Fog vision.
+    /// </summary>
+    public bool TryUpgradeSpecializedSite(HexCoord coord)
+    {
+        if (!CanUpgradeSpecializedSite(coord, checkCost: true) ||
+            !Sites.TryUpgradeSite(coord, Stockpile, out _))
         {
             return false;
         }
@@ -426,13 +476,16 @@ public sealed partial class PlanetTurnSession
 
         foreach (SpecializedSiteState site in Sites.GetSitesByOwner(PlayerCivilizationId))
         {
-            int visionRadius = SpecializedSiteCatalog.GetSpec(site.Kind).VisionRadius;
+            int visionRadius = Sites.GetSiteSpec(site.Kind).VisionRadius;
             Fog.RevealRadius(site.Position, visionRadius);
         }
 
-        if (Settler.IsAlive)
+        if (Settler.IsAlive && !TryGetPrimarySettlerUnit(out _))
         {
-            Fog.RevealRadius(Settler.Position, SettlerVisionRadius);
+            int settlerVision = ContentCatalog.TryGetUnitVariant(UnitKind.Settler, PlayerCivilizationId, out Catalogs.UnitDefinition? settlerDef)
+                ? settlerDef.SightRange
+                : SettlerVisionRadius;
+            Fog.RevealRadius(Settler.Position, settlerVision);
         }
 
         foreach (PlanetaryUnitState unit in _units)

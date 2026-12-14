@@ -1,0 +1,398 @@
+[
+  {
+    "id": "unit.settler",
+    "unitType": "Settler",
+    "archetypeId": "settler",
+    "modelKey": "settler_wagon",
+    "emblemKey": "SET",
+    "displayNameKey": "enum.unit.Settler",
+    "maxHealth": 100,
+    "movementPoints": 24,
+    "actionPoints": 1,
+    "sightRange": 2,
+    "attackStrength": 0,
+    "defenseStrength": 0,
+    "domain": "Land",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 10,
+      "materials": 6,
+      "energy": 0,
+      "credits": 12,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "civilian",
+      "settler"
+    ]
+  },
+  {
+    "id": "unit.warrior",
+    "unitType": "Warrior",
+    "archetypeId": "infantry",
+    "modelKey": "warrior",
+    "emblemKey": "WAR",
+    "displayNameKey": "enum.unit.Warrior",
+    "maxHealth": 100,
+    "movementPoints": 4,
+    "actionPoints": 2,
+    "sightRange": 2,
+    "attackStrength": 10,
+    "defenseStrength": 10,
+    "domain": "Land",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 6,
+      "energy": 0,
+      "credits": 8,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "military",
+      "infantry"
+    ]
+  },
+  {
+    "id": "unit.secret_agent",
+    "unitType": "SecretAgent",
+    "archetypeId": "recon",
+    "modelKey": "secret_agent",
+    "emblemKey": "AGT",
+    "displayNameKey": "enum.unit.SecretAgent",
+    "maxHealth": 100,
+    "movementPoints": 5,
+    "actionPoints": 2,
+    "sightRange": 3,
+    "attackStrength": 4,
+    "defenseStrength": 4,
+    "domain": "Land",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 0,
+      "energy": 2,
+      "credits": 14,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "stealth",
+      "recon",
+      "espionage"
+    ]
+  },
+  {
+    "id": "unit.secret_police",
+    "unitType": "SecretPolice",
+    "archetypeId": "security",
+    "modelKey": "secret_police",
+    "emblemKey": "POL",
+    "displayNameKey": "enum.unit.SecretPolice",
+    "maxHealth": 100,
+    "movementPoints": 4,
+    "actionPoints": 2,
+    "sightRange": 2,
+    "attackStrength": 6,
+    "defenseStrength": 6,
+    "domain": "Land",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 4,
+      "energy": 0,
+      "credits": 12,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "security",
+      "counter_intel"
+    ]
+  },
+  {
+    "id": "unit.border_guard",
+    "unitType": "BorderGuard",
+    "archetypeId": "garrison",
+    "modelKey": "border_guard",
+    "emblemKey": "GRD",
+    "displayNameKey": "enum.unit.BorderGuard",
+    "maxHealth": 100,
+    "movementPoints": 3,
+    "actionPoints": 2,
+    "sightRange": 2,
+    "attackStrength": 8,
+    "defenseStrength": 8,
+    "domain": "Land",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 6,
+      "energy": 0,
+      "credits": 10,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "military",
+      "garrison",
+      "border"
+    ]
+  },
+  {
+    "id": "unit.road_builder",
+    "unitType": "RoadBuilder",
+    "archetypeId": "engineer",
+    "modelKey": "road_builder",
+    "emblemKey": "ENG",
+    "displayNameKey": "enum.unit.RoadBuilder",
+    "maxHealth": 100,
+    "movementPoints": 4,
+    "actionPoints": 2,
+    "sightRange": 2,
+    "attackStrength": 1,
+    "defenseStrength": 1,
+    "domain": "Land",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 5,
+      "energy": 0,
+      "credits": 6,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "civilian",
+      "engineer"
+    ]
+  },
+  {
+    "id": "unit.turkey.tcg_anadolu",
+    "civilizationId": "turkey",
+    "variantId": "tcg_anadolu",
+    "archetypeId": "drone_carrier",
+    "modelKey": "showcase.tcg_anadolu",
+    "emblemKey": "LHD",
+    "displayNameKey": "toolbox.figure.TcgAnadolu",
+    "maxHealth": 100,
+    "movementPoints": 5,
+    "actionPoints": 2,
+    "sightRange": 3,
+    "attackStrength": 14,
+    "defenseStrength": 14,
+    "domain": "Naval",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 12,
+      "energy": 4,
+      "credits": 20,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "military",
+      "turkey",
+      "naval",
+      "carrier",
+      "showcase"
+    ]
+  },
+  {
+    "id": "unit.turkey.altay_mbt",
+    "unitType": "Warrior",
+    "civilizationId": "turkey",
+    "variantId": "altay_mbt",
+    "archetypeId": "main_battle_tank",
+    "modelKey": "showcase.altay_mbt",
+    "emblemKey": "MBT",
+    "displayNameKey": "toolbox.figure.AltayMbt",
+    "maxHealth": 100,
+    "movementPoints": 5,
+    "actionPoints": 2,
+    "sightRange": 2,
+    "attackStrength": 16,
+    "defenseStrength": 14,
+    "domain": "Land",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 10,
+      "energy": 2,
+      "credits": 16,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "military",
+      "turkey",
+      "land",
+      "armor",
+      "showcase"
+    ]
+  },
+  {
+    "id": "unit.turkey.tai_kaan",
+    "civilizationId": "turkey",
+    "variantId": "tai_kaan",
+    "archetypeId": "stealth_fighter",
+    "modelKey": "showcase.tai_kaan",
+    "emblemKey": "KAA",
+    "displayNameKey": "toolbox.figure.TaiKaan",
+    "maxHealth": 100,
+    "movementPoints": 8,
+    "actionPoints": 2,
+    "sightRange": 4,
+    "attackStrength": 18,
+    "defenseStrength": 12,
+    "domain": "Air",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 10,
+      "energy": 6,
+      "credits": 24,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "military",
+      "turkey",
+      "air",
+      "stealth",
+      "showcase"
+    ]
+  },
+  {
+    "id": "unit.turkey.bayraktar_ucav",
+    "civilizationId": "turkey",
+    "variantId": "bayraktar_ucav",
+    "archetypeId": "ucav_drone",
+    "modelKey": "showcase.bayraktar_ucav",
+    "emblemKey": "TB3",
+    "displayNameKey": "toolbox.figure.BayraktarUcav",
+    "maxHealth": 100,
+    "movementPoints": 6,
+    "actionPoints": 2,
+    "sightRange": 4,
+    "attackStrength": 12,
+    "defenseStrength": 6,
+    "domain": "Air",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 6,
+      "energy": 3,
+      "credits": 14,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "military",
+      "turkey",
+      "air",
+      "uav",
+      "showcase"
+    ]
+  },
+  {
+    "id": "unit.space_probe",
+    "spaceUnitType": "SpaceProbe",
+    "archetypeId": "space_probe",
+    "modelKey": "space_probe",
+    "emblemKey": "PRB",
+    "displayNameKey": "enum.space_unit.SpaceProbe",
+    "maxHealth": 100,
+    "movementPoints": 6,
+    "actionPoints": 1,
+    "sightRange": 2,
+    "attackStrength": 0,
+    "defenseStrength": 2,
+    "domain": "Space",
+    "layer": "StarSystem",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 6,
+      "energy": 3,
+      "credits": 8,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "space",
+      "recon"
+    ]
+  },
+  {
+    "id": "unit.colony_ship",
+    "spaceUnitType": "ColonyShip",
+    "archetypeId": "colony_ship",
+    "modelKey": "colony_ship",
+    "emblemKey": "COL",
+    "displayNameKey": "enum.space_unit.ColonyShip",
+    "maxHealth": 100,
+    "movementPoints": 4,
+    "actionPoints": 1,
+    "sightRange": 1,
+    "attackStrength": 0,
+    "defenseStrength": 4,
+    "domain": "Space",
+    "layer": "StarSystem",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 10,
+      "energy": 4,
+      "credits": 15,
+      "spaceMetals": 0,
+      "fusionFuel": 2,
+      "exotics": 0
+    },
+    "tags": [
+      "space",
+      "colony"
+    ]
+  },
+  {
+    "id": "unit.freighter",
+    "spaceUnitType": "Freighter",
+    "archetypeId": "freighter",
+    "modelKey": "freighter",
+    "emblemKey": "FRT",
+    "displayNameKey": "enum.space_unit.Freighter",
+    "maxHealth": 100,
+    "movementPoints": 5,
+    "actionPoints": 1,
+    "sightRange": 1,
+    "attackStrength": 0,
+    "defenseStrength": 4,
+    "domain": "Space",
+    "layer": "StarSystem",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 8,
+      "energy": 3,
+      "credits": 10,
+      "spaceMetals": 0,
+      "fusionFuel": 1,
+      "exotics": 0
+    },
+    "tags": [
+      "space",
+      "logistics"
+    ]
+  }
+]

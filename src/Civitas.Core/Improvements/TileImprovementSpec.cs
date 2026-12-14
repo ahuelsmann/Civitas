@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 
@@ -72,7 +73,14 @@ public sealed class TileImprovementSpec
     /// <summary>
     /// Returns whether this improvement can be constructed on <paramref name="terrain"/> with optional <paramref name="deposit"/>.
     /// </summary>
-    public bool CanBuildOn(TerrainKind terrain, TileResourceDeposit? deposit)
+    public bool CanBuildOn(TerrainKind terrain, TileResourceDeposit? deposit) =>
+        CanBuildOn(terrain, deposit, contentCatalog: null);
+
+    /// <summary>
+    /// Returns whether this improvement can be constructed on <paramref name="terrain"/> with optional
+    /// <paramref name="deposit"/> and optional catalog passability rules.
+    /// </summary>
+    public bool CanBuildOn(TerrainKind terrain, TileResourceDeposit? deposit, IGameContentCatalog? contentCatalog)
     {
         if (!Enum.IsDefined(terrain))
         {
@@ -87,10 +95,10 @@ public sealed class TileImprovementSpec
                 return isWater;
             }
 
-            return isWater ? AllowsWaterDeposit : terrain.IsPassableByLandUnit();
+            return isWater ? AllowsWaterDeposit : GameContentCatalog.IsTerrainPassable(contentCatalog, terrain);
         }
 
-        if (isWater || !terrain.IsPassableByLandUnit())
+        if (isWater || !GameContentCatalog.IsTerrainPassable(contentCatalog, terrain))
         {
             return false;
         }
@@ -102,9 +110,20 @@ public sealed class TileImprovementSpec
     /// Calculates the per-turn <see cref="ResourceYield"/> bonus granted by this improvement on
     /// <paramref name="terrain"/> with optional <paramref name="deposit"/>, or <see cref="ResourceYield.Zero"/> if ineligible.
     /// </summary>
-    public ResourceYield CalculateYieldBonus(TerrainKind terrain, TileResourceDeposit? deposit)
+    public ResourceYield CalculateYieldBonus(TerrainKind terrain, TileResourceDeposit? deposit) =>
+        CalculateYieldBonus(terrain, deposit, contentCatalog: null);
+
+    /// <summary>
+    /// Calculates the per-turn <see cref="ResourceYield"/> bonus granted by this improvement on
+    /// <paramref name="terrain"/> with optional <paramref name="deposit"/> and <paramref name="contentCatalog"/>,
+    /// or <see cref="ResourceYield.Zero"/> if ineligible.
+    /// </summary>
+    public ResourceYield CalculateYieldBonus(
+        TerrainKind terrain,
+        TileResourceDeposit? deposit,
+        IGameContentCatalog? contentCatalog)
     {
-        if (!CanBuildOn(terrain, deposit))
+        if (!CanBuildOn(terrain, deposit, contentCatalog))
         {
             return ResourceYield.Zero;
         }

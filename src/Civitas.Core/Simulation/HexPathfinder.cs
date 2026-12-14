@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Civitas.Core.Catalogs;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Simulation;
@@ -81,23 +82,24 @@ public static class HexPathfinder
 {
     /// <summary>
     /// Finds a deterministic shortest passable land path from <paramref name="start"/> to <paramref name="goal"/>
-    /// using at most <paramref name="maxSteps"/> movement steps.
+    /// within <paramref name="maxSteps"/> (step count when <paramref name="contentCatalog"/> is <see langword="null"/>,
+    /// or movement-point budget when <paramref name="contentCatalog"/> is provided).
     /// </summary>
     /// <remarks>
-    /// Uses breadth-first search iterating <see cref="HexDirection"/> in canonical <c>0..5</c> order
-    /// (<see cref="HexDirectionExtensions.All"/>) and resolving neighbors through
-    /// <see cref="HexMapDimensions.TryResolveNeighbor"/> so East-West cylindrical seams wrap deterministically.
-    /// Rejects out-of-bounds coordinates, impassable start or goal terrain (<see cref="TerrainKind.Mountain"/>,
-    /// <see cref="TerrainKind.Coast"/>, <see cref="TerrainKind.Ocean"/>), and paths longer than <paramref name="maxSteps"/>.
-    /// When <paramref name="start"/> and <paramref name="goal"/> resolve to the same passable in-bounds tile,
-    /// returns a reachable 0-cost result with an empty <see cref="HexPathResult.Steps"/> list.
+    /// Uses breadth-first search (or catalog-weighted Dijkstra when <paramref name="contentCatalog"/> is non-null)
+    /// iterating <see cref="HexDirection"/> in canonical <c>0..5</c> order (<see cref="HexDirectionExtensions.All"/>)
+    /// and resolving neighbors through <see cref="HexMapDimensions.TryResolveNeighbor"/> so East-West seams wrap deterministically.
+    /// Rejects out-of-bounds coordinates, unexplored tiles when <paramref name="visibilityFilter"/> is supplied,
+    /// impassable terrain, and routes exceeding <paramref name="maxSteps"/>.
     /// </remarks>
     public static HexPathResult FindLandPath(
         HexMapDimensions dimensions,
         ReadOnlySpan<TerrainKind> terrain,
         HexCoord start,
         HexCoord goal,
-        int maxSteps)
+        int maxSteps,
+        IGameContentCatalog? contentCatalog = null,
+        ReadOnlySpan<VisibilityState> visibilityFilter = default)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentOutOfRangeException.ThrowIfNegative(maxSteps);
@@ -109,13 +111,24 @@ public static class HexPathfinder
                 nameof(terrain));
         }
 
+        if (!visibilityFilter.IsEmpty && visibilityFilter.Length != dimensions.TotalTiles)
+        {
+            throw new ArgumentException(
+                $"Expected {dimensions.TotalTiles} visibility states for {dimensions.Width}x{dimensions.Height} map, got {visibilityFilter.Length}.",
+                nameof(visibilityFilter));
+        }
+
         if (!dimensions.TryResolveAxialIndex(start, out int startIndex, out _) ||
             !dimensions.TryResolveAxialIndex(goal, out int goalIndex, out _))
         {
             return HexPathResult.Unreachable;
         }
 
-        if (!terrain[startIndex].IsPassableByLandUnit() || !terrain[goalIndex].IsPassableByLandUnit())
+        if ((!visibilityFilter.IsEmpty &&
+             (visibilityFilter[startIndex] == VisibilityState.Unexplored ||
+              visibilityFilter[goalIndex] == VisibilityState.Unexplored)) ||
+            !GameContentCatalog.IsTerrainPassable(contentCatalog, terrain[startIndex]) ||
+            !GameContentCatalog.IsTerrainPassable(contentCatalog, terrain[goalIndex]))
         {
             return HexPathResult.Unreachable;
         }
@@ -128,6 +141,11 @@ public static class HexPathfinder
         if (maxSteps == 0)
         {
             return HexPathResult.Unreachable;
+        }
+
+        if (contentCatalog is not null)
+        {
+            return FindWeightedLandPath(dimensions, terrain, contentCatalog, visibilityFilter, startIndex, goalIndex, maxSteps);
         }
 
         var parentByIndex = new Dictionary<int, int> { [startIndex] = -1 };
@@ -160,7 +178,8 @@ public static class HexPathfinder
                         continue;
                     }
 
-                    if (!terrain[neighborIndex].IsPassableByLandUnit())
+                    if ((!visibilityFilter.IsEmpty && visibilityFilter[neighborIndex] == VisibilityState.Unexplored) ||
+                        !GameContentCatalog.IsTerrainPassable(contentCatalog, terrain[neighborIndex]))
                     {
                         continue;
                     }
@@ -195,5 +214,86 @@ public static class HexPathfinder
         }
 
         return HexPathResult.CreateReachable(path, totalSteps);
+    }
+
+    private static HexPathResult FindWeightedLandPath(
+        HexMapDimensions dimensions,
+        ReadOnlySpan<TerrainKind> terrain,
+        IGameContentCatalog contentCatalog,
+        ReadOnlySpan<VisibilityState> visibilityFilter,
+        int startIndex,
+        int goalIndex,
+        int maxBudget)
+    {
+        var bestCostByIndex = new Dictionary<int, int> { [startIndex] = 0 };
+        var parentByIndex = new Dictionary<int, int> { [startIndex] = -1 };
+        var queue = new PriorityQueue<(int Index, int Cost), (int Cost, int Sequence)>();
+        int sequence = 0;
+        queue.Enqueue((startIndex, 0), (0, sequence++));
+
+        int width = dimensions.Width;
+        while (queue.Count > 0)
+        {
+            (int currentIndex, int currentCost) = queue.Dequeue();
+            if (currentCost > bestCostByIndex.GetValueOrDefault(currentIndex, int.MaxValue))
+            {
+                continue;
+            }
+
+            if (currentIndex == goalIndex)
+            {
+                return ReconstructWeightedPath(width, parentByIndex, goalIndex, currentCost);
+            }
+
+            HexCoord currentCoord = HexCoord.FromOffset(currentIndex % width, currentIndex / width);
+            foreach (HexDirection direction in HexDirectionExtensions.All)
+            {
+                if (!dimensions.TryResolveNeighbor(currentCoord, direction, out HexCoord neighbor))
+                {
+                    continue;
+                }
+
+                int neighborIndex = dimensions.ResolveAxialIndex(neighbor, out _);
+                if ((!visibilityFilter.IsEmpty && visibilityFilter[neighborIndex] == VisibilityState.Unexplored) ||
+                    !GameContentCatalog.IsTerrainPassable(contentCatalog, terrain[neighborIndex]))
+                {
+                    continue;
+                }
+
+                int stepCost = GameContentCatalog.GetTerrainMovementCost(contentCatalog, terrain[neighborIndex]);
+                if (stepCost > maxBudget - currentCost)
+                {
+                    continue;
+                }
+
+                int nextCost = currentCost + stepCost;
+                if (!bestCostByIndex.TryGetValue(neighborIndex, out int existingCost) || nextCost < existingCost)
+                {
+                    bestCostByIndex[neighborIndex] = nextCost;
+                    parentByIndex[neighborIndex] = currentIndex;
+                    queue.Enqueue((neighborIndex, nextCost), (nextCost, sequence++));
+                }
+            }
+        }
+
+        return HexPathResult.Unreachable;
+    }
+
+    private static HexPathResult ReconstructWeightedPath(
+        int width,
+        Dictionary<int, int> parentByIndex,
+        int goalIndex,
+        int totalCost)
+    {
+        var reversed = new List<HexCoord>();
+        int cursor = goalIndex;
+        while (parentByIndex[cursor] != -1)
+        {
+            reversed.Add(HexCoord.FromOffset(cursor % width, cursor / width));
+            cursor = parentByIndex[cursor];
+        }
+
+        reversed.Reverse();
+        return HexPathResult.CreateReachable([.. reversed], totalCost);
     }
 }

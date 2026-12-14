@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Generation;
 using Civitas.Core.World;
 
@@ -54,7 +55,8 @@ public static class UniverseBuilder
         GalaxyMap galaxyMap,
         StarSystemMap homeStarSystemMap,
         PlanetMap homePlanetMap,
-        string? universeName = null)
+        string? universeName = null,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(galaxyMap);
         ArgumentNullException.ThrowIfNull(homeStarSystemMap);
@@ -94,7 +96,8 @@ public static class UniverseBuilder
                         systemCoord,
                         quadrant,
                         homeStarSystemMap,
-                        homePlanetMap);
+                        homePlanetMap,
+                        contentCatalog);
                     starSystems.Add(builtHome);
                     homeStarSystem = builtHome;
                     homePlanet = builtEarth;
@@ -110,7 +113,8 @@ public static class UniverseBuilder
                         systemCoord,
                         quadrant,
                         systemDimensions,
-                        planetDimensions);
+                        planetDimensions,
+                        contentCatalog);
                     starSystems.Add(outerSystem);
                 }
             }
@@ -137,7 +141,8 @@ public static class UniverseBuilder
         HexCoord systemCoord,
         GalacticQuadrant quadrant,
         StarSystemMap homeStarSystemMap,
-        PlanetMap homePlanetMap)
+        PlanetMap homePlanetMap,
+        IGameContentCatalog? contentCatalog)
     {
         (double radiusScale, double luminosity) = SunSpectralClass.ClassG.GetBaselineProfile();
         var sol = new Sun(
@@ -154,7 +159,21 @@ public static class UniverseBuilder
         foreach (PlanetDescriptor descriptor in homeStarSystemMap.Planets)
         {
             bool isHomeworld = descriptor.Id == 0;
-            PlanetBodyKind bodyKind = MapBodyKind(descriptor, isHomeworld);
+            PlanetBodyKind legacyBodyKind = MapBodyKind(descriptor, isHomeworld);
+            PlanetBodyKind bodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(
+                contentCatalog,
+                descriptor.Kind,
+                legacyBodyKind,
+                isHomeworld ? homePlanetMap.PlanetArchetypeId : descriptor.ArchetypeId,
+                out string? resolvedArchetypeId);
+            HexMapDimensions bodyDims = isHomeworld
+                ? homePlanetMap.Dimensions
+                : GameContentCatalog.ResolveBodyPlanetDimensions(
+                    contentCatalog,
+                    descriptor.Kind,
+                    bodyKind,
+                    resolvedArchetypeId,
+                    homePlanetMap.Dimensions);
             Planet planet = new(
                 descriptor.Id,
                 descriptor.Name,
@@ -162,9 +181,12 @@ public static class UniverseBuilder
                 descriptor.SystemCoord,
                 bodyKind,
                 descriptor.Kind,
-                homePlanetMap.Dimensions,
+                bodyDims,
                 isHomeworld: isHomeworld,
-                existingMap: isHomeworld ? homePlanetMap : null);
+                existingMap: isHomeworld ? homePlanetMap : null,
+                contentCatalog: contentCatalog,
+                planetArchetypeId: isHomeworld ? homePlanetMap.PlanetArchetypeId : resolvedArchetypeId,
+                preserveLegacyKindWhenImplicit: !isHomeworld && string.IsNullOrWhiteSpace(descriptor.ArchetypeId));
 
             planets.Add(planet);
             if (isHomeworld)
@@ -173,16 +195,36 @@ public static class UniverseBuilder
             }
         }
 
+        string? requestedHomeMoonArchetypeId = contentCatalog is null ||
+            (contentCatalog.TryGetPlanetArchetype("planet.lunar_moon", out PlanetArchetypeDefinition? homeMoonArch) &&
+             homeMoonArch.BodyKind == PlanetBodyKind.Moon)
+            ? "planet.lunar_moon"
+            : null;
+        PlanetBodyKind homeMoonBodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(
+            contentCatalog,
+            PlanetKind.AridMars,
+            PlanetBodyKind.Moon,
+            requestedHomeMoonArchetypeId,
+            out string? homeMoonArchetypeId);
+        HexMapDimensions moonDims = GameContentCatalog.ResolveBodyPlanetDimensions(
+            contentCatalog,
+            PlanetKind.AridMars,
+            homeMoonBodyKind,
+            homeMoonArchetypeId,
+            homePlanetMap.Dimensions);
         planets.Add(new Planet(
             id: homeStarSystemMap.Planets.Count,
             name: "Luna",
             planetSeed: homeStarSystemMap.Seed.Derive(0x4D4F_4F4E_4C55_4E41UL),
             coord: homeStarSystemMap.MoonCoord,
-            bodyKind: PlanetBodyKind.Moon,
+            bodyKind: homeMoonBodyKind,
             generationKind: PlanetKind.AridMars,
-            mapDimensions: homePlanetMap.Dimensions,
+            mapDimensions: moonDims,
             isHomeworld: false,
-            existingMap: null));
+            existingMap: null,
+            contentCatalog: contentCatalog,
+            planetArchetypeId: homeMoonArchetypeId,
+            preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(requestedHomeMoonArchetypeId)));
 
         if (earth is null)
         {
@@ -212,7 +254,8 @@ public static class UniverseBuilder
         HexCoord systemCoord,
         GalacticQuadrant quadrant,
         HexMapDimensions systemDimensions,
-        HexMapDimensions planetDimensions)
+        HexMapDimensions planetDimensions,
+        IGameContentCatalog? contentCatalog)
     {
         Sun[] suns = BuildOuterSuns(systemName, outerSeed, systemDimensions);
         HexCoord[] sunCoords = new HexCoord[suns.Length];
@@ -221,7 +264,7 @@ public static class UniverseBuilder
             sunCoords[i] = suns[i].Coord;
         }
 
-        Planet[] planets = BuildOuterLazyPlanets(outerSeed, systemDimensions, planetDimensions, sunCoords);
+        Planet[] planets = BuildOuterLazyPlanets(outerSeed, systemDimensions, planetDimensions, sunCoords, contentCatalog);
 
         return new StarSystem(
             systemId,
@@ -302,37 +345,73 @@ public static class UniverseBuilder
         WorldSeed outerSeed,
         HexMapDimensions systemDimensions,
         HexMapDimensions planetDimensions,
-        HexCoord[] sunCoords)
+        HexCoord[] sunCoords,
+        IGameContentCatalog? contentCatalog)
     {
         // Derive lightweight outer planet metadata deterministically without retaining a StarSystemMap.
-        StarSystemMap previewMap = StarSystemGenerator.GenerateOuterSystem(systemDimensions, outerSeed, sunCoords);
+        StarSystemMap previewMap = StarSystemGenerator.GenerateOuterSystem(systemDimensions, outerSeed, sunCoords, contentCatalog);
         var planets = new Planet[previewMap.Planets.Count + 1];
 
         for (int i = 0; i < previewMap.Planets.Count; i++)
         {
             PlanetDescriptor descriptor = previewMap.Planets[i];
+            PlanetBodyKind bodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(
+                contentCatalog,
+                descriptor.Kind,
+                MapBodyKind(descriptor, isHomeworld: false),
+                descriptor.ArchetypeId,
+                out string? resolvedArchetypeId);
+            HexMapDimensions bodyDims = GameContentCatalog.ResolveBodyPlanetDimensions(
+                contentCatalog,
+                descriptor.Kind,
+                bodyKind,
+                resolvedArchetypeId,
+                planetDimensions);
             planets[i] = new Planet(
                 descriptor.Id,
                 descriptor.Name,
                 descriptor.PlanetSeed,
                 descriptor.SystemCoord,
-                MapBodyKind(descriptor, isHomeworld: false),
+                bodyKind,
                 descriptor.Kind,
-                planetDimensions,
+                bodyDims,
                 isHomeworld: false,
-                existingMap: null);
+                existingMap: null,
+                contentCatalog: contentCatalog,
+                planetArchetypeId: resolvedArchetypeId,
+                preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(descriptor.ArchetypeId));
         }
 
+        string? requestedOuterMoonArchetypeId = contentCatalog is null ||
+            (contentCatalog.TryGetPlanetArchetype("planet.lunar_moon", out PlanetArchetypeDefinition? outerMoonArch) &&
+             outerMoonArch.BodyKind == PlanetBodyKind.Moon)
+            ? "planet.lunar_moon"
+            : null;
+        PlanetBodyKind outerMoonBodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(
+            contentCatalog,
+            PlanetKind.AridMars,
+            PlanetBodyKind.Moon,
+            requestedOuterMoonArchetypeId,
+            out string? outerMoonArchetypeId);
+        HexMapDimensions moonDims = GameContentCatalog.ResolveBodyPlanetDimensions(
+            contentCatalog,
+            PlanetKind.AridMars,
+            outerMoonBodyKind,
+            outerMoonArchetypeId,
+            planetDimensions);
         planets[previewMap.Planets.Count] = new Planet(
             id: previewMap.Planets.Count,
             name: "Luna",
             planetSeed: previewMap.Seed.Derive(0x4D4F_4F4E_4C55_4E41UL),
             coord: previewMap.MoonCoord,
-            bodyKind: PlanetBodyKind.Moon,
+            bodyKind: outerMoonBodyKind,
             generationKind: PlanetKind.AridMars,
-            mapDimensions: planetDimensions,
+            mapDimensions: moonDims,
             isHomeworld: false,
-            existingMap: null);
+            existingMap: null,
+            contentCatalog: contentCatalog,
+            planetArchetypeId: outerMoonArchetypeId,
+            preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(requestedOuterMoonArchetypeId));
 
         return planets;
     }

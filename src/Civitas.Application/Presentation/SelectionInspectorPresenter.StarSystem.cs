@@ -1,5 +1,6 @@
 using System.Globalization;
 using Civitas.Application.Localization;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -74,6 +75,7 @@ public sealed partial class SelectionInspectorPresenter
         TileResourceDeposit? deposit = sysMap.GetResourceDeposit(col, row);
         SpaceUnitState? unitAtCoord = ResolveSpaceUnitAtCoord(sysSession.Units, canonicalCoord, explicitUnit);
         InspectorUnitStats? unitStats = BuildSpaceUnitStats(
+            sysSession.ContentCatalog,
             unitAtCoord,
             explicitUnit,
             canLand: unitAtCoord is not null && sysSession.CanLandColonyShip(unitAtCoord.Id),
@@ -251,7 +253,7 @@ public sealed partial class SelectionInspectorPresenter
         PlanetDescriptor? descriptor = sysMap.FindPlanetAt(coord);
         bool isHomeEarth = isHomeSystem && obj == SpaceObjectKind.Earth;
 
-        PlanetBodyKind bodyKind = domainPlanet?.BodyKind ?? obj switch
+        PlanetBodyKind legacyBodyKind = descriptor?.BodyKind ?? domainPlanet?.BodyKind ?? obj switch
         {
             SpaceObjectKind.Moon => PlanetBodyKind.Moon,
             SpaceObjectKind.Earth => PlanetBodyKind.Terrestrial,
@@ -273,11 +275,38 @@ public sealed partial class SelectionInspectorPresenter
             ?? (obj == SpaceObjectKind.Moon ? fallbackMoonName : (isHomeEarth ? "Earth" : _localization.Get("inspector.starsys.planetary_body")));
         string bodyName = _localization.GetCelestialBodyName(rawBodyName);
 
-        bool supportsWeather = bodyKind.SupportsWeather();
+        PlanetKind resolvedKind = obj == SpaceObjectKind.Earth
+            ? PlanetKind.EarthLike
+            : descriptor?.Kind ?? legacyBodyKind switch
+            {
+                PlanetBodyKind.DesertWorld => PlanetKind.AridMars,
+                PlanetBodyKind.Moon => PlanetKind.AridMars,
+                PlanetBodyKind.IceWorld => PlanetKind.IceWorld,
+                PlanetBodyKind.Volcanic => PlanetKind.VolcanicToxic,
+                _ => PlanetKind.EarthLike,
+            };
+        string? requestedArchetypeId = descriptor?.ArchetypeId
+            ?? (obj == SpaceObjectKind.Moon &&
+                sysSession.ContentCatalog.TryGetPlanetArchetype("planet.lunar_moon", out PlanetArchetypeDefinition? moonArch) &&
+                moonArch.BodyKind == PlanetBodyKind.Moon
+                ? "planet.lunar_moon"
+                : null);
+        PlanetBodyKind bodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(
+            sysSession.ContentCatalog,
+            resolvedKind,
+            legacyBodyKind,
+            requestedArchetypeId,
+            out string? resolvedArchetypeId);
+        PlanetArchetypeDefinition? planetArch = GameContentCatalog.ResolvePlanetArchetype(
+            sysSession.ContentCatalog,
+            resolvedKind,
+            bodyKind,
+            resolvedArchetypeId);
+        bool supportsWeather = planetArch?.HasAtmosphere ?? bodyKind.SupportsWeather();
         string atmosphereText = supportsWeather
             ? _localization.Get("inspector.starsys.atmosphere_active")
             : _localization.Get("inspector.planet.airless");
-        string bodyKindText = _localization.GetPlanetBodyKindName(bodyKind);
+        string bodyKindText = _localization.GetPlanetBodyDisplayName(planetArch, bodyKind);
 
         string colonizationText;
         InspectorPropertyTone colonyTone;

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Civitas.Application.Localization;
 using Civitas.Core.AI;
+using Civitas.Core.Catalogs;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
@@ -16,23 +17,24 @@ namespace Civitas.Application.Presentation;
 
 public sealed partial class SelectionInspectorPresenter
 {
-    private string FormatPassabilityAndDefense(TerrainKind terrain, bool hasRoad)
+    private string FormatPassabilityAndDefense(IGameContentCatalog contentCatalog, TerrainKind terrain, bool hasRoad)
     {
         int defBonus = GetTerrainDefenseBonus(terrain);
         string defSuffix = defBonus > 0
             ? _localization.Format("inspector.planet.def_suffix", defBonus)
             : string.Empty;
 
-        if (!terrain.IsPassableByLandUnit())
+        if (!GameContentCatalog.IsTerrainPassable(contentCatalog, terrain))
         {
             return terrain.IsWaterTerrain()
                 ? _localization.Get("inspector.planet.impassable_marine")
                 : _localization.Get("inspector.planet.impassable");
         }
 
+        int moveCost = GameContentCatalog.GetTerrainMovementCost(contentCatalog, terrain);
         return hasRoad
-            ? _localization.Format("inspector.planet.passable_road", terrain.GetMovementCost(), defSuffix)
-            : _localization.Format("inspector.planet.passable", terrain.GetMovementCost(), defSuffix);
+            ? _localization.Format("inspector.planet.passable_road", moveCost, defSuffix)
+            : _localization.Format("inspector.planet.passable", moveCost, defSuffix);
     }
 
     private static int GetTerrainDefenseBonus(TerrainKind terrain) =>
@@ -46,7 +48,6 @@ public sealed partial class SelectionInspectorPresenter
 
     private ResourceYield CalculateFogSafeTileYield(
         PlanetTurnSession session,
-        PlanetBodyKind bodyKind,
         TerrainKind terrain,
         TileResourceDeposit? deposit,
         TileImprovementKind improvement,
@@ -56,9 +57,28 @@ public sealed partial class SelectionInspectorPresenter
         bool includeLiveWeather,
         out string breakdown)
     {
-        ResourceYield baseYield = PlanetTurnSession.GetTerrainBaseYield(terrain);
-        ResourceYield total = baseYield;
+        ResourceYield baseYield = session.ContentCatalog.TryGetBiomeByTerrain(terrain, out BiomeDefinition? biome)
+            ? biome.BaseYield
+            : PlanetTurnSession.GetTerrainBaseYield(terrain);
+        long food = baseYield.Food;
+        long materials = baseYield.Materials;
+        long energy = baseYield.Energy;
+        long credits = baseYield.Credits;
+        long spaceMetals = baseYield.SpaceMetals;
+        long fusionFuel = baseYield.FusionFuel;
+        long exotics = baseYield.Exotics;
         var sources = new List<string>(6);
+
+        void AddYield(ResourceYield yield)
+        {
+            food += yield.Food;
+            materials += yield.Materials;
+            energy += yield.Energy;
+            credits += yield.Credits;
+            spaceMetals += yield.SpaceMetals;
+            fusionFuel += yield.FusionFuel;
+            exotics += yield.Exotics;
+        }
 
         if (baseYield != ResourceYield.Zero)
         {
@@ -71,7 +91,7 @@ public sealed partial class SelectionInspectorPresenter
             if (!needsSpaceport || session.HasSpaceport)
             {
                 ResourceYield depYield = dep.ToYield();
-                total = total.Add(depYield);
+                AddYield(depYield);
                 sources.Add(_localization.Format("inspector.planet.yield_dep", FormatStandardYield(depYield)));
             }
         }
@@ -82,8 +102,8 @@ public sealed partial class SelectionInspectorPresenter
                 deposit is { } d && (d.RequiresSpaceport || d.Kind.IsSpace()) && !session.HasSpaceport
                     ? null
                     : deposit;
-            ResourceYield impBonus = TileImprovementCatalog.GetYieldBonus(improvement, terrain, effectiveImpDeposit);
-            total = total.Add(impBonus);
+            ResourceYield impBonus = TileImprovementCatalog.GetYieldBonus(improvement, terrain, effectiveImpDeposit, session.ContentCatalog);
+            AddYield(impBonus);
             if (impBonus != ResourceYield.Zero)
             {
                 sources.Add(string.Create(CultureInfo.InvariantCulture, $"{_localization.GetImprovementName(improvement)} {FormatStandardYield(impBonus)}"));
@@ -92,28 +112,40 @@ public sealed partial class SelectionInspectorPresenter
 
         if (hasRiver && !terrain.IsWaterTerrain())
         {
-            total = total.Add(new ResourceYield(food: 1));
+            food += 1L;
             sources.Add(_localization.Get("inspector.planet.yield_river"));
         }
 
         if (hasVisibleVolcanicAsh)
         {
-            total = total.Add(new ResourceYield(food: 1));
+            food += 1L;
             sources.Add(_localization.Get("inspector.planet.yield_ash"));
         }
 
-        if (includeLiveWeather && bodyKind.SupportsWeather())
+        if (includeLiveWeather && session.HasAtmosphere)
         {
             WeatherKind weather = session.GetWeatherAt(coord);
-            if (weather != WeatherKind.Clear && !(weather == WeatherKind.RainCloud && !terrain.IsPassableByLandUnit()))
+            if (weather != WeatherKind.Clear && !(weather == WeatherKind.RainCloud && !GameContentCatalog.IsTerrainPassable(session.ContentCatalog, terrain)))
             {
-                total = WeatherSimulation.ApplyWeatherToTileYield(total, weather, session.HasSpaceEraUnlocked());
+                ResourceYield weatherBaseline = new(food: 10, materials: 10, energy: 10, credits: 10);
+                ResourceYield weatherAdjusted = WeatherSimulation.ApplyWeatherToTileYield(weatherBaseline, weather, session.HasSpaceEraUnlocked());
+                food = Math.Max(0L, food + (weatherAdjusted.Food - weatherBaseline.Food));
+                materials = Math.Max(0L, materials + (weatherAdjusted.Materials - weatherBaseline.Materials));
+                energy = Math.Max(0L, energy + (weatherAdjusted.Energy - weatherBaseline.Energy));
+                credits = Math.Max(0L, credits + (weatherAdjusted.Credits - weatherBaseline.Credits));
                 sources.Add(_localization.GetWeatherName(weather));
             }
         }
 
         breakdown = sources.Count > 0 ? string.Join(", ", sources) : _localization.Get("inspector.planet.yield_none");
-        return total;
+        return new ResourceYield(
+            food: (int)Math.Clamp(food, 0L, int.MaxValue),
+            materials: (int)Math.Clamp(materials, 0L, int.MaxValue),
+            energy: (int)Math.Clamp(energy, 0L, int.MaxValue),
+            credits: (int)Math.Clamp(credits, 0L, int.MaxValue),
+            spaceMetals: (int)Math.Clamp(spaceMetals, 0L, int.MaxValue),
+            fusionFuel: (int)Math.Clamp(fusionFuel, 0L, int.MaxValue),
+            exotics: (int)Math.Clamp(exotics, 0L, int.MaxValue));
     }
 
     private static PlanetaryUnitState? ResolveExplicitPlayerUnit(PlanetTurnSession session, int? selectedPlanetUnitId)
@@ -210,9 +242,19 @@ public sealed partial class SelectionInspectorPresenter
                 ? _localization.Get("inspector.planet.unit_settler_hint")
                 : null;
 
+        bool hasCatalogUnit = GameContentCatalog.TryResolveUnit(session.ContentCatalog, unit, out UnitDefinition? unitDef);
+        int combatStrength = hasCatalogUnit
+            ? Math.Max(unitDef!.AttackStrength, unitDef.DefenseStrength)
+            : spec.CombatStrength;
+        string displayName = !string.IsNullOrWhiteSpace(unit.CatalogUnitId) &&
+                             hasCatalogUnit &&
+                             _localization.TryGet(unitDef!.DisplayNameKey, out string localizedName)
+            ? localizedName
+            : _localization.GetUnitName(unit.Kind);
+
         return new InspectorUnitStats(
             UnitId: unit.Id,
-            DisplayName: _localization.GetUnitName(unit.Kind),
+            DisplayName: displayName,
             OwnerDisplay: ownerDisplay,
             IsPlayerOwned: isPlayer,
             IsSelected: isSelected,
@@ -221,9 +263,9 @@ public sealed partial class SelectionInspectorPresenter
             ActionPoints: unit.ActionPoints,
             MaxActionPoints: unit.MaxActionPoints,
             Health: unit.Health,
-            MaxHealth: PlanetaryUnitState.MaxHealth,
+            MaxHealth: unit.MaxUnitHealth,
             VisionRadius: unit.VisionRadius,
-            CombatStrength: spec.CombatStrength,
+            CombatStrength: combatStrength,
             StealthLevel: spec.StealthLevel,
             DetectionLevel: spec.DetectionLevel,
             IsFortified: unit.IsFortified,
@@ -304,12 +346,11 @@ public sealed partial class SelectionInspectorPresenter
 
     private (string Text, InspectorPropertyTone Tone) FormatPlanetWeather(
         PlanetTurnSession session,
-        PlanetBodyKind bodyKind,
         TerrainKind terrain,
         HexCoord coord,
         VisibilityState vis)
     {
-        if (!bodyKind.SupportsWeather())
+        if (!session.HasAtmosphere)
         {
             return (_localization.Get("inspector.planet.airless"), InspectorPropertyTone.Muted);
         }
@@ -325,7 +366,7 @@ public sealed partial class SelectionInspectorPresenter
             return (_localization.Get("inspector.planet.weather_clear"), InspectorPropertyTone.Neutral);
         }
 
-        string effect = cell.Kind == WeatherKind.RainCloud && !terrain.IsPassableByLandUnit()
+        string effect = cell.Kind == WeatherKind.RainCloud && !GameContentCatalog.IsTerrainPassable(session.ContentCatalog, terrain)
             ? (terrain.IsWaterTerrain()
                 ? _localization.Get("inspector.planet.weather_no_water_irrigation")
                 : _localization.Get("inspector.planet.weather_no_irrigation"))
@@ -405,9 +446,9 @@ public sealed partial class SelectionInspectorPresenter
         CultureInfo culture = _localization.CurrentLanguage.GetCultureInfo();
         if (visibleSite is not null)
         {
-            SpecializedSiteSpec siteSpec = SpecializedSiteCatalog.GetSpec(visibleSite.Kind);
+            SpecializedSiteSpec siteSpec = session.Sites.GetSiteSpec(visibleSite.Kind);
             ResourceYield siteYield = session.CalculateSpecializedSiteYield(coord);
-            string siteName = _localization.GetSiteName(visibleSite.Kind);
+            string siteName = _localization.GetSiteName(session.ContentCatalog, visibleSite.Kind);
             string role = visibleSite.IsConcealed
                 ? _localization.Format("inspector.planet.classified_inline", siteName)
                 : siteName;
@@ -417,7 +458,7 @@ public sealed partial class SelectionInspectorPresenter
             string stats = _localization.Format("inspector.planet.site_stats", FormatStandardYield(siteYield), popTag, siteSpec.DefenseBonus, siteSpec.VisionRadius);
             if (siteSpec.UpgradeTarget is { } nextKind)
             {
-                stats = string.Create(CultureInfo.InvariantCulture, $"{stats}{_localization.Format("inspector.planet.site_next", _localization.GetSiteName(nextKind))}");
+                stats = string.Create(CultureInfo.InvariantCulture, $"{stats}{_localization.Format("inspector.planet.site_next", _localization.GetSiteName(session.ContentCatalog, nextKind))}");
             }
 
             properties.Add(new(PropLabel("Site"), string.Create(CultureInfo.InvariantCulture, $"{visibleSite.Name} ({role})"), InspectorPropertyTone.AccentBrass));
@@ -447,6 +488,7 @@ public sealed partial class SelectionInspectorPresenter
 
     private (string Title, string Subtitle, string Summary) BuildPlanetHeaderAndSummary(
         string planetName,
+        IGameContentCatalog contentCatalog,
         string terrainLabel,
         string passabilityText,
         InspectorUnitStats? unitStats,
@@ -479,7 +521,7 @@ public sealed partial class SelectionInspectorPresenter
             string classified = visibleSite.IsConcealed ? _localization.Get("inspector.planet.classified_tag") : string.Empty;
             return (
                 string.Create(CultureInfo.InvariantCulture, $"{visibleSite.Name}{classified}"),
-                string.Create(CultureInfo.InvariantCulture, $"{planetName} · {_localization.GetSiteName(visibleSite.Kind)}"),
+                string.Create(CultureInfo.InvariantCulture, $"{planetName} · {_localization.GetSiteName(contentCatalog, visibleSite.Kind)}"),
                 string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passabilityText}"));
         }
 

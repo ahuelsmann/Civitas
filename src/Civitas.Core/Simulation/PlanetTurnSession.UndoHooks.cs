@@ -112,6 +112,7 @@ public sealed partial class PlanetTurnSession
         Stockpile.SetBalances(snapshot.StockpileBalances);
 
         Array.Copy(snapshot.Terrain, _terrain, _terrain.Length);
+        Sites.RestoreTerrain(_terrain);
         Array.Copy(snapshot.TileImprovements, _tileImprovements, _tileImprovements.Length);
 
         _settlements.Clear();
@@ -164,5 +165,72 @@ public sealed partial class PlanetTurnSession
         {
             _events.RemovePendingAfterSequence(snapshot.LastRecordedSequenceNumber);
         }
+    }
+
+    private bool TryRemoveUnitsAtCanonical(
+        HexCoord canonicalCoord,
+        out IReadOnlyList<int> removedUnitIds,
+        bool refreshVisionOnRemoval)
+    {
+        List<int>? removed = null;
+        bool removedPrimarySettler = false;
+
+        for (int i = _units.Count - 1; i >= 0; i--)
+        {
+            PlanetaryUnitState existing = _units[i];
+            if (existing.Position != canonicalCoord)
+            {
+                continue;
+            }
+
+            removed ??= [];
+            removed.Add(existing.Id);
+            if (_primarySettlerUnitId == existing.Id)
+            {
+                removedPrimarySettler = true;
+            }
+
+            _units.RemoveAt(i);
+        }
+
+        bool dismissedRivalSettler = false;
+        if (_aiCoordinator is not null)
+        {
+            foreach (AI.RivalNationState rival in _aiCoordinator.Rivals)
+            {
+                if (rival.SettlerPosition == canonicalCoord && rival.DismissSettler(Dimensions))
+                {
+                    dismissedRivalSettler = true;
+                }
+            }
+        }
+
+        if (removed is null && !dismissedRivalSettler)
+        {
+            removedUnitIds = [];
+            return false;
+        }
+
+        if (removed is not null)
+        {
+            removed.Reverse();
+            if (removedPrimarySettler)
+            {
+                SyncPrimarySettlerState();
+            }
+
+            removedUnitIds = removed.AsReadOnly();
+        }
+        else
+        {
+            removedUnitIds = [];
+        }
+
+        if (refreshVisionOnRemoval)
+        {
+            RefreshActiveVision();
+        }
+
+        return true;
     }
 }

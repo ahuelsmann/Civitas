@@ -1,4 +1,6 @@
 using System.Globalization;
+using Civitas.Application.Localization;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
@@ -17,7 +19,7 @@ public sealed partial class CampaignLedgerPresenter
         StarSystemTurnSession starSystemSession = campaign.ActiveStarSystemSession;
         StarSystemMap starSystemMap = starSystemSession.Map;
         BorderGrid borderGrid = session.BorderGrid;
-        HexMapDimensions planetDimensions = campaign.PlanetDimensions;
+        HexMapDimensions planetDimensions = session.Dimensions;
         HexMapDimensions starDimensions = campaign.StarSystemDimensions;
 
         CampaignEconomySnapshot eco = ComputeEconomy(campaign);
@@ -84,14 +86,14 @@ public sealed partial class CampaignLedgerPresenter
                         impDeposit is { } d && (d.RequiresSpaceport || d.Kind.IsSpace()) && !session.HasSpaceport
                             ? null
                             : impDeposit;
-                    ResourceYield bonus = TileImprovementCatalog.GetYieldBonus(tileImprovement, impTerrain, effectiveImpDeposit);
+                    ResourceYield bonus = TileImprovementCatalog.GetYieldBonus(tileImprovement, impTerrain, effectiveImpDeposit, session.ContentCatalog);
                     bool isWorked = session.IsTileWorked(tileCoord);
                     string statusLabel = isWorked ? "Worked" : "Unworked";
                     entries.Add(new LedgerRowViewModel(
                         "Tile Improvement",
                         tileImprovement.GetDisplayName(),
                         FormatOffset(col, row),
-                        string.Create(CultureInfo.InvariantCulture, $"{FormatBonusYieldSummary(bonus)} / Turn on {impTerrain.GetDisplayName()} ({statusLabel})")));
+                        string.Create(CultureInfo.InvariantCulture, $"{FormatBonusYieldSummary(bonus)} / Turn on {FormatLedgerBiomeName(session.ContentCatalog, impTerrain)} ({statusLabel})")));
                 }
 
                 if (session.GetResourceDeposit(col, row) is { } deposit)
@@ -110,7 +112,7 @@ public sealed partial class CampaignLedgerPresenter
                         "Planetary Deposit",
                         string.Create(CultureInfo.InvariantCulture, $"{deposit.Flavor.GetDisplayName()} ({deposit.Kind.GetDisplayName()})"),
                         FormatOffset(col, row),
-                        string.Create(CultureInfo.InvariantCulture, $"+{deposit.YieldPerTurn} {deposit.Kind.GetDisplayName()}{secondaryNote} / Turn on {terrain.GetDisplayName()} ({statusLabel}{improvementNote}{spaceportNote})")));
+                        string.Create(CultureInfo.InvariantCulture, $"+{deposit.YieldPerTurn} {deposit.Kind.GetDisplayName()}{secondaryNote} / Turn on {FormatLedgerBiomeName(session.ContentCatalog, terrain)} ({statusLabel}{improvementNote}{spaceportNote})")));
                 }
             }
         }
@@ -165,17 +167,18 @@ public sealed partial class CampaignLedgerPresenter
                 continue;
             }
 
-            string note = kind.IsPassableByLandUnit()
-                ? string.Create(CultureInfo.InvariantCulture, $"Passable ({kind.GetMovementCost()} MP)")
+            string biomeLabel = FormatLedgerBiomeName(session.ContentCatalog, kind);
+            string note = GameContentCatalog.IsTerrainPassable(session.ContentCatalog, kind)
+                ? string.Create(CultureInfo.InvariantCulture, $"Passable ({GameContentCatalog.GetTerrainMovementCost(session.ContentCatalog, kind)} MP)")
                 : "Impassable to standard land units";
-            entries.Add(new LedgerRowViewModel("Surveyed Biome", kind.GetDisplayName(), string.Create(CultureInfo.InvariantCulture, $"{count} Tiles"), note));
+            entries.Add(new LedgerRowViewModel("Surveyed Biome", biomeLabel, string.Create(CultureInfo.InvariantCulture, $"{count} Tiles"), note));
         }
 
         AppendVisibleWeatherRows(session, isFogEnabled, entries);
         return entries;
     }
 
-    private static void AppendVisibleWeatherRows(
+    private void AppendVisibleWeatherRows(
         PlanetTurnSession session,
         bool isFogEnabled,
         List<LedgerRowViewModel> entries)
@@ -212,7 +215,7 @@ public sealed partial class CampaignLedgerPresenter
             }
 
             TerrainKind wTerrain = session.GetTerrain(wCol, wRow);
-            string effectText = cell.Kind == WeatherKind.RainCloud && !wTerrain.IsPassableByLandUnit()
+            string effectText = cell.Kind == WeatherKind.RainCloud && !GameContentCatalog.IsTerrainPassable(session.ContentCatalog, wTerrain)
                 ? (wTerrain.IsWaterTerrain() ? "No irrigation on water" : "No irrigation on impassable terrain")
                 : cell.Kind.GetEffectSummary(hasSpaceBonus);
             string workedTag = session.IsTileWorked(cell.Coord) ? "Worked" : "Unworked";
@@ -222,7 +225,7 @@ public sealed partial class CampaignLedgerPresenter
                 FormatOffset(wCol, wRow),
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{effectText}  |  {cell.RemainingTurns} Turn(s) left  |  {wTerrain.GetDisplayName()} ({workedTag})")));
+                    $"{effectText}  |  {cell.RemainingTurns} Turn(s) left  |  {FormatLedgerBiomeName(session.ContentCatalog, wTerrain)} ({workedTag})")));
         }
 
         string stormEraStatus = hasSpaceBonus
@@ -241,7 +244,7 @@ public sealed partial class CampaignLedgerPresenter
     private static List<LedgerRowViewModel> BuildBordersRows(MultiScaleCampaignSession campaign)
     {
         PlanetTurnSession session = campaign.ActivePlanetSession;
-        HexMapDimensions planetDimensions = campaign.PlanetDimensions;
+        HexMapDimensions planetDimensions = session.Dimensions;
         BorderGrid borderGrid = session.BorderGrid;
 
         int visibleBorders = 0;

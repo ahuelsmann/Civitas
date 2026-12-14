@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Events;
 using Civitas.Core.Generation;
@@ -138,5 +139,33 @@ public sealed partial class MultiScaleCampaignSession
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Returns whether the campaign can currently launch a <paramref name="kind"/> spacecraft
+    /// based on home spaceport availability, catalog technology unlocks, and empire stockpile affordability.
+    /// </summary>
+    public bool CanLaunchSpaceUnit(SpaceUnitKind kind)
+    {
+        if (!HomePlanetSession.HasSpaceport && !HomeStarSystemSession.HasSpaceport)
+        {
+            return false;
+        }
+
+        if (!GameContentCatalog.IsSpaceUnitUnlocked(ContentCatalog, kind, HomePlanetSession.Progression))
+        {
+            return false;
+        }
+
+        ResourceYield cost = GameContentCatalog.TryResolveSpaceUnit(ContentCatalog, kind, out UnitDefinition? unitDef)
+            ? unitDef.RecruitmentCost
+            : kind switch
+            {
+                SpaceUnitKind.SpaceProbe => SpaceUnitCostsAndSpecs.SpaceProbeLaunchCost,
+                SpaceUnitKind.ColonyShip => SpaceUnitCostsAndSpecs.ColonyShipLaunchCost,
+                SpaceUnitKind.Freighter => SpaceUnitCostsAndSpecs.FreighterLaunchCost,
+                _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported space unit kind."),
+            };
+        return SpaceUnitCostsAndSpecs.CanAfford(EmpireStockpile, cost);
     }
 }

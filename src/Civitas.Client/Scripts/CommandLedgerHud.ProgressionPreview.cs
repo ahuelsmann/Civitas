@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Core.Progression;
 using Godot;
@@ -120,7 +121,7 @@ public partial class CommandLedgerHud
         _progressionPreviewPanel.Visible = true;
         _progressionPreviewTitleLabel.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"{node.Tree.GetDisplayName()} · {node.Era.GetDisplayName()} — {node.Name} ({node.CreditCost} Cr)");
+            $"{node.Tree.GetDisplayName()} · {node.Era.GetDisplayName()} — {Loc.GetProgressionNodeName(node)} ({node.CreditCost} Cr)");
         _progressionPreviewBadgeLabel.Text = string.Create(
             CultureInfo.InvariantCulture,
             $"[{preview.Status.GetBadgeLabel()}]");
@@ -136,14 +137,14 @@ public partial class CommandLedgerHud
         if (preview.Status == ProgressionNodeStatus.Unlocked)
         {
             impactBuilder.Append("Status: Unlocked & Active  |  ");
-            impactBuilder.Append(node.Summary);
+            impactBuilder.Append(Loc.GetProgressionNodeSummary(node));
         }
         else if (preview.Status.IsForbidden())
         {
             impactBuilder.Append("Status: Permanently Forbidden  |  Blocked By: ");
             AppendNodeListOrNone(impactBuilder, preview.BlockingUnlockedNodes, "Conflicting Choice");
             impactBuilder.Append('\n');
-            impactBuilder.Append(node.Summary);
+            impactBuilder.Append(Loc.GetProgressionNodeSummary(node));
         }
         else
         {
@@ -171,7 +172,7 @@ public partial class CommandLedgerHud
         _progressionPreviewImpactLabel.Text = impactBuilder.ToString();
     }
 
-    private static void AppendSplitCrossTreeUnlockPreview(
+    private void AppendSplitCrossTreeUnlockPreview(
         StringBuilder sb,
         IReadOnlyList<ProgressionNode> nodes,
         int creditsAfterUnlock)
@@ -206,12 +207,12 @@ public partial class CommandLedgerHud
                 }
 
                 ProgressionNode candidate = creditGated[i];
-                sb.Append(string.Create(CultureInfo.InvariantCulture, $"{candidate.Name} (needs {candidate.CreditCost} Cr)"));
+                sb.Append(string.Create(CultureInfo.InvariantCulture, $"{Loc.GetProgressionNodeName(candidate)} (needs {candidate.CreditCost} Cr)"));
             }
         }
     }
 
-    private static void AppendConditionalCrossTreePreview(
+    private void AppendConditionalCrossTreePreview(
         StringBuilder sb,
         ProgressionState progression,
         string sourceNodeId,
@@ -225,7 +226,7 @@ public partial class CommandLedgerHud
             }
 
             ProgressionNode candidate = nodes[i];
-            sb.Append(candidate.Name);
+            sb.Append(Loc.GetProgressionNodeName(candidate));
             sb.Append(" (also needs ");
             bool firstReq = true;
             foreach (string reqId in candidate.RequiresNodeIds)
@@ -240,7 +241,7 @@ public partial class CommandLedgerHud
                     sb.Append(", ");
                 }
 
-                sb.Append(progression.Graph.GetNode(reqId).Name);
+                sb.Append(Loc.GetProgressionNodeName(progression.Graph.GetNode(reqId)));
                 firstReq = false;
             }
 
@@ -248,7 +249,7 @@ public partial class CommandLedgerHud
         }
     }
 
-    private static void AppendNodeListOrNone(StringBuilder sb, IReadOnlyList<ProgressionNode> nodes, string emptyText)
+    private void AppendNodeListOrNone(StringBuilder sb, IReadOnlyList<ProgressionNode> nodes, string emptyText)
     {
         if (nodes.Count == 0)
         {
@@ -263,7 +264,7 @@ public partial class CommandLedgerHud
                 sb.Append(", ");
             }
 
-            sb.Append(nodes[i].Name);
+            sb.Append(Loc.GetProgressionNodeName(nodes[i]));
         }
     }
 

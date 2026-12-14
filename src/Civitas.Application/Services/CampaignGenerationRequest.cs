@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.World;
@@ -15,4 +16,5 @@ public sealed record CampaignGenerationRequest(
     HexMapDimensions? GalaxyDimensions = null,
     ResourceStockpile? InitialStockpile = null,
     int RivalCount = 2,
-    bool RevealStartingSlice = true);
+    bool RevealStartingSlice = true,
+    IGameContentCatalog? ContentCatalog = null);

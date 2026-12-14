@@ -1,4 +1,5 @@
 using System.Text;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -29,7 +30,7 @@ public sealed class FogFilteredPlanetView
     private readonly TerrainKind[] _terrain;
     private readonly TileResourceDeposit?[] _deposits;
     private readonly BorderGrid _borderGrid;
-    private readonly TerrainKind[] _revealedOnlyPathTerrain;
+    private readonly IGameContentCatalog? _contentCatalog;
     private readonly HashSet<HexCoord> _revealedForeignSettlements = [];
     private readonly HashSet<HexCoord> _visibleForeignUnits = [];
     private readonly List<ObservedPolityPresence> _observedPolities = [];
@@ -43,7 +44,8 @@ public sealed class FogFilteredPlanetView
         ReadOnlySpan<TerrainKind> terrain,
         TileResourceDeposit?[]? deposits = null,
         BorderGrid? borderGrid = null,
-        IReadOnlyList<KnownPolitySighting>? otherPolities = null)
+        IReadOnlyList<KnownPolitySighting>? otherPolities = null,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(rival);
@@ -72,16 +74,7 @@ public sealed class FogFilteredPlanetView
         _terrain = terrain.ToArray();
         _deposits = deposits is null ? new TileResourceDeposit?[dimensions.TotalTiles] : [.. deposits];
         _borderGrid = borderGrid ?? new BorderGrid(dimensions);
-
-        _revealedOnlyPathTerrain = new TerrainKind[dimensions.TotalTiles];
-        for (int i = 0; i < _terrain.Length; i++)
-        {
-            int col = i % dimensions.Width;
-            int row = i / dimensions.Width;
-            _revealedOnlyPathTerrain[i] = rival.FogGrid.GetVisibility(col, row) == VisibilityState.Unexplored
-                ? TerrainKind.Ocean
-                : _terrain[i];
-        }
+        _contentCatalog = contentCatalog;
 
         if (otherPolities is not null)
         {
@@ -94,6 +87,8 @@ public sealed class FogFilteredPlanetView
 
     /// <summary>Gets the owning rival nation whose <see cref="RivalNationState.FogGrid"/> gates all reads.</summary>
     public RivalNationState Rival { get; }
+
+    internal IGameContentCatalog? ContentCatalog => _contentCatalog;
 
     /// <summary>
     /// Gets the Fog visibility state at <paramref name="coord"/> within <see cref="Rival"/>'s own grid.
@@ -159,7 +154,7 @@ public sealed class FogFilteredPlanetView
     /// </summary>
     public bool IsRevealedPassableTile(HexCoord coord, bool allowOwnSettlement = true)
     {
-        if (!TryGetRevealedTerrain(coord, out TerrainKind terrain) || !terrain.IsPassableByLandUnit())
+        if (!TryGetRevealedTerrain(coord, out TerrainKind terrain) || !GameContentCatalog.IsTerrainPassable(_contentCatalog, terrain))
         {
             return false;
         }
@@ -181,16 +176,15 @@ public sealed class FogFilteredPlanetView
     /// <summary>
     /// Computes the shortest land path using strictly revealed tiles (unexplored tiles are treated as impassable).
     /// </summary>
-    public HexPathResult FindRevealedLandPath(HexCoord start, HexCoord goal, int maxSteps)
-    {
-        if (GetVisibility(start) == VisibilityState.Unexplored ||
-            GetVisibility(goal) == VisibilityState.Unexplored)
-        {
-            return HexPathResult.Unreachable;
-        }
-
-        return HexPathfinder.FindLandPath(Dimensions, _revealedOnlyPathTerrain, start, goal, maxSteps);
-    }
+    public HexPathResult FindRevealedLandPath(HexCoord start, HexCoord goal, int maxSteps) =>
+        HexPathfinder.FindLandPath(
+            Dimensions,
+            _terrain,
+            start,
+            goal,
+            maxSteps,
+            _contentCatalog,
+            Rival.FogGrid.States);
 
     /// <summary>
     /// Enumerates all canonical coordinates currently revealed (<see cref="VisibilityState.Explored"/> or

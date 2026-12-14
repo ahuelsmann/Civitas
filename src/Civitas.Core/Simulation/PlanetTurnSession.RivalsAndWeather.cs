@@ -1,4 +1,5 @@
 using Civitas.Core.AI;
+using Civitas.Core.Catalogs;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Events;
@@ -17,6 +18,12 @@ public sealed partial class PlanetTurnSession
     /// Gets the dynamic per-tile weather grid for this planet.
     /// </summary>
     public WeatherGrid Weather { get; }
+
+    /// <summary>
+    /// Gets whether this planetary session currently has an atmosphere and supports weather simulation,
+    /// combining <see cref="BodyKind"/> defaults with any <see cref="PlanetArchetypeDefinition.HasAtmosphere"/> override.
+    /// </summary>
+    public bool HasAtmosphere => SupportsAtmosphereAndWeather();
 
     /// <summary>
     /// Gets whether deterministic weather simulation (seeding and per-turn spawns) is enabled on this session.
@@ -43,7 +50,7 @@ public sealed partial class PlanetTurnSession
     public void EnableWeather(WorldSeed? weatherSeed = null)
     {
         _weatherSeed = weatherSeed ?? WorldSeed;
-        if (!BodyKind.SupportsWeather())
+        if (!SupportsAtmosphereAndWeather())
         {
             IsWeatherEnabled = false;
             Weather.ClearAll();
@@ -57,6 +64,34 @@ public sealed partial class PlanetTurnSession
             _weatherSeed,
             TurnNumber,
             allowBlizzards: BodyKind.SupportsBlizzards());
+    }
+
+    private bool SupportsAtmosphereAndWeather()
+    {
+        if (!string.IsNullOrWhiteSpace(PlanetArchetypeId) &&
+            ContentCatalog.TryGetPlanetArchetype(PlanetArchetypeId, out PlanetArchetypeDefinition? explicitArchetype))
+        {
+            return explicitArchetype.HasAtmosphere;
+        }
+
+        if (!BodyKind.SupportsWeather())
+        {
+            return false;
+        }
+
+        PlanetKind fallbackKind = BodyKind switch
+        {
+            PlanetBodyKind.DesertWorld => PlanetKind.AridMars,
+            PlanetBodyKind.IceWorld => PlanetKind.IceWorld,
+            PlanetBodyKind.Volcanic => PlanetKind.VolcanicToxic,
+            _ => PlanetKind.EarthLike,
+        };
+        PlanetArchetypeDefinition? resolved = GameContentCatalog.ResolvePlanetArchetype(
+            ContentCatalog,
+            fallbackKind,
+            BodyKind,
+            PlanetArchetypeId);
+        return resolved?.HasAtmosphere ?? true;
     }
 
     /// <summary>
@@ -87,7 +122,8 @@ public sealed partial class PlanetTurnSession
             Settler.Position,
             worldSeed,
             rivalCount,
-            rivalStartingStockpile);
+            rivalStartingStockpile,
+            ContentCatalog);
     }
 
     /// <summary>
@@ -148,7 +184,7 @@ public sealed partial class PlanetTurnSession
         int previousTurn = TurnNumber;
         int nextTurn = checked(previousTurn + 1);
         ResourceYield turnYield = CalculateTurnYield();
-        Stockpile.AddYields(turnYield);
+        Stockpile.AddYieldsSaturating(turnYield);
         TurnNumber = nextTurn;
         if (Settler.IsAlive)
         {
@@ -169,9 +205,12 @@ public sealed partial class PlanetTurnSession
             int radius = stage != SettlementStage.None
                 ? 1
                 : (Sites.TryGetSiteAt(cityMap.PlanetCoord, out SpecializedSiteState? site)
-                    ? SpecializedSiteCatalog.GetSpec(site.Kind).WorkedTileRadius
+                    ? Sites.GetSiteSpec(site.Kind).WorkedTileRadius
                     : 1);
-            ResourceYield settlementSupply = AddWorkedTilesInRadius(tileIndex, radius, [], baseSupply);
+            var supplyAccumulator = new ResourceYieldAccumulator();
+            supplyAccumulator.Add(baseSupply);
+            AddWorkedTilesInRadius(tileIndex, radius, [], ref supplyAccumulator);
+            ResourceYield settlementSupply = supplyAccumulator.ToResourceYield();
             cityMap.AdvanceTurn(settlementSupply.Energy);
         }
 
@@ -195,7 +234,7 @@ public sealed partial class PlanetTurnSession
             ? Weather.GetActiveCells()
             : null;
 
-        if (!BodyKind.SupportsWeather())
+        if (!SupportsAtmosphereAndWeather())
         {
             IsWeatherEnabled = false;
             Weather.ClearAll();
@@ -321,8 +360,9 @@ public sealed partial class PlanetTurnSession
             BorderTileKind.BorderCrossing => 6,
             _ => 4,
         };
-        int damage = Math.Clamp(30 + ((attackerStrength - defense) * 5), 20, 100);
-        int counterDamage = Math.Clamp(16 - ((attackerStrength - defense) * 2), 4, 30);
+        long advantage = (long)attackerStrength - defense;
+        int damage = (int)Math.Clamp(30L + (advantage * 5L), 20L, 100L);
+        int counterDamage = (int)Math.Clamp(16L - (advantage * 2L), 4L, 30L);
         bool defeated = damage >= 40 || border.Kind == BorderTileKind.Fence;
         if (defeated)
         {

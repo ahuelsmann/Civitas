@@ -21,7 +21,9 @@ public sealed class EmbeddedJsonLocalizationService : ILocalizationService
     /// Initializes a new instance loading embedded <c>en-US</c> and <c>de-DE</c> JSON catalogs.
     /// If a non-English catalog is unavailable or invalid, it degrades safely to English fallback.
     /// </summary>
-    public EmbeddedJsonLocalizationService(CivitasLanguage initialLanguage = CivitasLanguage.English)
+    public EmbeddedJsonLocalizationService(
+        CivitasLanguage initialLanguage = CivitasLanguage.English,
+        IReadOnlyDictionary<CivitasLanguage, IReadOnlyDictionary<string, string>>? externalOverrides = null)
     {
         if (!Enum.IsDefined(initialLanguage))
         {
@@ -31,11 +33,35 @@ public sealed class EmbeddedJsonLocalizationService : ILocalizationService
         Assembly assembly = typeof(EmbeddedJsonLocalizationService).Assembly;
         _catalogs = new Dictionary<CivitasLanguage, FrozenDictionary<string, string>>
         {
-            [CivitasLanguage.English] = LoadRequiredCatalog(assembly, CivitasLanguage.English),
-            [CivitasLanguage.German] = TryLoadOptionalCatalog(assembly, CivitasLanguage.German),
+            [CivitasLanguage.English] = MergeCatalogOverrides(LoadRequiredCatalog(assembly, CivitasLanguage.English), externalOverrides, CivitasLanguage.English),
+            [CivitasLanguage.German] = MergeCatalogOverrides(TryLoadOptionalCatalog(assembly, CivitasLanguage.German), externalOverrides, CivitasLanguage.German),
         }.ToFrozenDictionary();
 
         _currentLanguage = (int)initialLanguage;
+    }
+
+    private static FrozenDictionary<string, string> MergeCatalogOverrides(
+        FrozenDictionary<string, string> embedded,
+        IReadOnlyDictionary<CivitasLanguage, IReadOnlyDictionary<string, string>>? externalOverrides,
+        CivitasLanguage language)
+    {
+        if (externalOverrides is null ||
+            !externalOverrides.TryGetValue(language, out IReadOnlyDictionary<string, string>? overrides) ||
+            overrides.Count == 0)
+        {
+            return embedded;
+        }
+
+        var merged = new Dictionary<string, string>(embedded, StringComparer.Ordinal);
+        foreach ((string key, string value) in overrides)
+        {
+            if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(value))
+            {
+                merged[key] = value;
+            }
+        }
+
+        return merged.ToFrozenDictionary(StringComparer.Ordinal);
     }
 
     internal EmbeddedJsonLocalizationService(

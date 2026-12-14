@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -35,10 +36,12 @@ public sealed class StarSystemTurnSession
         StarSystemMap map,
         HexMapDimensions? planetDimensions = null,
         ResourceStockpile? stockpile = null,
-        bool hasSpaceport = false)
+        bool hasSpaceport = false,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(map);
 
+        ContentCatalog = contentCatalog ?? GameContentCatalog.Default;
         Map = map;
         PlanetDimensions = planetDimensions ?? DefaultPlanetDimensions;
         Stockpile = stockpile ?? new ResourceStockpile();
@@ -49,6 +52,9 @@ public sealed class StarSystemTurnSession
         HasSpaceport = hasSpaceport;
         TurnNumber = 1;
     }
+
+    /// <summary>Gets the active data-driven game content catalog propagated to colonized planetary surfaces.</summary>
+    public IGameContentCatalog ContentCatalog { get; }
 
     /// <summary>Gets the underlying deterministic <see cref="StarSystemMap"/>.</summary>
     public StarSystemMap Map { get; }
@@ -179,12 +185,6 @@ public sealed class StarSystemTurnSession
             return false;
         }
 
-        if (!_roster.TryRemoveUnit(unitId, out _))
-        {
-            colonized = null;
-            return false;
-        }
-
         if (_planetSurfaces.TryGetValue(targetCoord, out ColonizedBody? existingSurface))
         {
             colonized = existingSurface;
@@ -193,6 +193,12 @@ public sealed class StarSystemTurnSession
         {
             colonized = CreatePlanetSurface(descriptor);
             _planetSurfaces[targetCoord] = colonized;
+        }
+
+        if (!_roster.TryRemoveUnit(unitId, out _))
+        {
+            colonized = null;
+            return false;
         }
 
         _colonizedPlanets[targetCoord] = colonized;
@@ -325,7 +331,7 @@ public sealed class StarSystemTurnSession
 
                 if (Map.GetResourceDeposit(col, row) is { } deposit)
                 {
-                    total = total.Add(deposit.ToYield());
+                    total = total.AddSaturating(deposit.ToYield());
                 }
             }
         }
@@ -343,7 +349,7 @@ public sealed class StarSystemTurnSession
         TurnNumber = checked(TurnNumber + 1);
         _roster.RestoreAllMovementPoints();
         _roster.StepAutoExploreUnits();
-        Stockpile.AddYields(CalculateSpaceDepositYield());
+        Stockpile.AddYieldsSaturating(CalculateSpaceDepositYield());
         RefreshActiveVision();
     }
 
@@ -371,15 +377,23 @@ public sealed class StarSystemTurnSession
     internal SpaceUnitState ReceiveTransferredUnit(SpaceUnitState sourceUnit, HexCoord arrivalCoord)
     {
         ArgumentNullException.ThrowIfNull(sourceUnit);
-        int mp = Math.Max(0, Math.Min(sourceUnit.MovementPoints, sourceUnit.MaxMovementPoints));
+        bool hasSystemDef = GameContentCatalog.TryResolveSpaceUnit(
+            ContentCatalog,
+            sourceUnit.Kind,
+            out UnitDefinition? systemDef,
+            sourceUnit.OwnerCivId,
+            targetLayer: MapScale.StarSystem);
+        int maxMp = hasSystemDef ? systemDef!.MovementPoints : sourceUnit.MaxMovementPoints;
+        int mp = GameContentCatalog.ScaleTransferMovementPoints(sourceUnit.MovementPoints, sourceUnit.MaxMovementPoints, maxMp);
+        int visionRadius = hasSystemDef ? systemDef!.SightRange : sourceUnit.VisionRadius;
         SpaceUnitState spawned = _roster.Spawn(
             sourceUnit.Kind,
             arrivalCoord,
             autoExplore: sourceUnit.AutoExplore,
             ownerCivId: sourceUnit.OwnerCivId,
             movementPoints: mp,
-            maxMovementPoints: sourceUnit.MaxMovementPoints,
-            visionRadius: sourceUnit.VisionRadius,
+            maxMovementPoints: maxMp,
+            visionRadius: visionRadius,
             revealFog: true);
         RefreshActiveVision();
         return spawned;
@@ -394,13 +408,19 @@ public sealed class StarSystemTurnSession
             return null;
         }
 
-        ResourceYield cost = kind.GetLaunchCost();
+        bool hasUnitDef = GameContentCatalog.TryResolveSpaceUnit(ContentCatalog, kind, out UnitDefinition? unitDef);
+        ResourceYield cost = hasUnitDef ? unitDef!.RecruitmentCost : kind.GetLaunchCost();
         if (!SpaceUnitCostsAndSpecs.TrySpendCost(stockpile, cost))
         {
             return null;
         }
 
-        SpaceUnitState spawned = _roster.Spawn(kind, Map.EarthCoord, autoExplore);
+        SpaceUnitState spawned = _roster.Spawn(
+            kind,
+            Map.EarthCoord,
+            autoExplore,
+            maxMovementPoints: hasUnitDef ? unitDef!.MovementPoints : null,
+            visionRadius: hasUnitDef ? unitDef!.SightRange : null);
         RefreshActiveVision();
         return spawned;
     }
@@ -459,7 +479,12 @@ public sealed class StarSystemTurnSession
                 Name: "Luna",
                 Kind: PlanetKind.AridMars,
                 SystemCoord: canonicalCoord,
-                PlanetSeed: Map.Seed.Derive(0x4D4F_4F4E_4C55_4E41UL));
+                PlanetSeed: Map.Seed.Derive(0x4D4F_4F4E_4C55_4E41UL),
+                BodyKind: PlanetBodyKind.Moon,
+                ArchetypeId: ContentCatalog.TryGetPlanetArchetype("planet.lunar_moon", out PlanetArchetypeDefinition? moonArch) &&
+                             moonArch.BodyKind == PlanetBodyKind.Moon
+                    ? "planet.lunar_moon"
+                    : null);
             return true;
         }
 
@@ -469,23 +494,44 @@ public sealed class StarSystemTurnSession
 
     private ColonizedBody CreatePlanetSurface(PlanetDescriptor descriptor)
     {
-        PlanetBodyKind bodyKind = Map.GetObject(descriptor.SystemCoord) == SpaceObjectKind.Moon
+        PlanetBodyKind legacyBodyKind = Map.GetObject(descriptor.SystemCoord) == SpaceObjectKind.Moon
             ? PlanetBodyKind.Moon
-            : UniverseBuilder.MapBodyKind(descriptor, isHomeworld: false);
-        PlanetMap planetMap = descriptor.GenerateMap(PlanetDimensions, includeSampleBorder: false, bodyKind: bodyKind);
+            : descriptor.BodyKind ?? UniverseBuilder.MapBodyKind(descriptor, isHomeworld: false);
+        PlanetBodyKind bodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(ContentCatalog, descriptor.Kind, legacyBodyKind, descriptor.ArchetypeId, out string? resolvedArchetypeId);
+        HexMapDimensions surfaceDimensions = GameContentCatalog.ResolveBodyPlanetDimensions(
+            ContentCatalog,
+            descriptor.Kind,
+            bodyKind,
+            resolvedArchetypeId,
+            PlanetDimensions);
+        PlanetMap planetMap = PlanetMapGenerator.GenerateForDescriptor(
+            surfaceDimensions,
+            descriptor.Kind,
+            descriptor.PlanetSeed,
+            includeSampleBorder: false,
+            bodyKind: bodyKind,
+            useEarthTemplate: descriptor.UseEarthTemplate,
+            contentCatalog: ContentCatalog,
+            planetArchetypeId: resolvedArchetypeId,
+            preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(descriptor.ArchetypeId));
         var starterStockpile = new ResourceStockpile(food: 12, materials: 10, energy: 6, credits: 16);
+        int startingSettlerMp = ContentCatalog.TryGetUnitVariant(Civitas.Core.Units.UnitKind.Settler, PlanetTurnSession.PlayerCivilizationId, out UnitDefinition? settlerDef)
+            ? settlerDef.MovementPoints
+            : SettlerUnit.DefaultMaxMovementPoints;
         var planetSession = new PlanetTurnSession(
-            PlanetDimensions,
+            surfaceDimensions,
             planetMap.ToTerrainArray(),
             planetMap.Borders,
             planetMap.StartingSettlerCoord,
-            SettlerUnit.DefaultMaxMovementPoints,
+            startingSettlerMp,
             resourceDeposits: planetMap.ToResourceDepositArray(),
             initialStockpile: starterStockpile,
             progressionGraph: null,
             worldSeed: descriptor.PlanetSeed,
             bodyKind: bodyKind,
-            riverTiles: planetMap.ToRiverArray());
+            riverTiles: planetMap.ToRiverArray(),
+            contentCatalog: ContentCatalog,
+            planetArchetypeId: planetMap.PlanetArchetypeId);
         planetSession.EnableWeather(descriptor.PlanetSeed);
         return new ColonizedBody(descriptor, planetMap, planetSession);
     }

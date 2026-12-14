@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Universe;
 using Civitas.Core.World;
 
@@ -15,13 +16,17 @@ public sealed record PlanetDescriptor(
     HexCoord SystemCoord,
     WorldSeed PlanetSeed,
     PlanetBodyKind? BodyKind = null,
-    bool UseEarthTemplate = false)
+    bool UseEarthTemplate = false,
+    string? ArchetypeId = null)
 {
     /// <summary>
     /// Lazily generates the full planetary hex map for this descriptor using <see cref="PlanetSeed"/>.
     /// </summary>
-    public PlanetMap GenerateMap(HexMapDimensions dimensions, bool includeSampleBorder = true) =>
-        PlanetMapGenerator.Generate(dimensions, Kind, PlanetSeed, includeSampleBorder, BodyKind, UseEarthTemplate);
+    public PlanetMap GenerateMap(HexMapDimensions dimensions, bool includeSampleBorder = true)
+    {
+        EnsureCatalogForCustomArchetype(contentCatalog: null);
+        return PlanetMapGenerator.Generate(dimensions, Kind, PlanetSeed, includeSampleBorder, BodyKind, UseEarthTemplate, planetArchetypeId: ArchetypeId);
+    }
 
     /// <summary>
     /// Lazily generates the full planetary hex map for this descriptor using <see cref="PlanetSeed"/>
@@ -31,12 +36,29 @@ public sealed record PlanetDescriptor(
         HexMapDimensions dimensions,
         bool includeSampleBorder,
         PlanetBodyKind? bodyKind,
-        bool? useEarthTemplate = null) =>
-        PlanetMapGenerator.Generate(
+        bool? useEarthTemplate = null,
+        IGameContentCatalog? contentCatalog = null)
+    {
+        EnsureCatalogForCustomArchetype(contentCatalog);
+        return PlanetMapGenerator.Generate(
             dimensions,
             Kind,
             PlanetSeed,
             includeSampleBorder,
             bodyKind,
-            useEarthTemplate ?? UseEarthTemplate);
+            useEarthTemplate ?? UseEarthTemplate,
+            contentCatalog,
+            ArchetypeId);
+    }
+
+    private void EnsureCatalogForCustomArchetype(IGameContentCatalog? contentCatalog)
+    {
+        if (contentCatalog is null &&
+            !string.IsNullOrWhiteSpace(ArchetypeId) &&
+            !GameContentCatalog.Default.TryGetPlanetArchetype(ArchetypeId, out _))
+        {
+            throw new InvalidOperationException(
+                $"Cannot generate planet '{Name}' for custom catalog archetype '{ArchetypeId}' without providing its IGameContentCatalog.");
+        }
+    }
 }
