@@ -6,6 +6,7 @@ using Civitas.Core.Simulation;
 using Civitas.Core.Space;
 using Civitas.Core.Units;
 using Civitas.Core.World;
+using Godot;
 
 namespace Civitas.Client;
 
@@ -83,8 +84,10 @@ public partial class Main
                     return;
                 }
 
+                SyncOverlayDockLayouts();
                 _developerTools.Toggle();
                 _hud.SetDeveloperToolsOpen(_developerTools.IsOpen);
+                SyncOverlayDockLayouts();
             });
     }
 
@@ -197,5 +200,41 @@ public partial class Main
         }
 
         RefreshOpenLedger(activeScale);
+    }
+
+    private void SyncOverlayDockLayouts()
+    {
+        float viewportWidth = GetViewport().GetVisibleRect().Size.X;
+        float topBarBottom = _hud.GetTopBarBottomEdge();
+
+        float spaceTopOffset = HudOverlayDockLayoutCalculator.ComputeBelowTopBarOffset(viewportWidth, topBarBottom);
+        _spaceHud.SetTopOffset(spaceTopOffset);
+
+#if DEBUG
+        Rect2? spaceRect = _spaceHud.GetVisiblePanelRect();
+        float toolboxTopObstacle = spaceRect is { } sr
+            ? MathF.Max(topBarBottom, sr.End.Y)
+            : topBarBottom;
+        float bottomHudTop = _hud.GetBottomRightHudTopEdge(FigureToolboxOverlay.PanelWidth);
+        _figureToolbox.SetDockBounds(toolboxTopObstacle, bottomHudTop);
+
+        float rightObstacleLeft = 0.0f;
+        float rightObstacleBottom = 0.0f;
+        if (spaceRect is { } sRect)
+        {
+            rightObstacleLeft = sRect.Position.X;
+            rightObstacleBottom = sRect.End.Y;
+        }
+
+        if (_figureToolbox.GetVisiblePanelRect() is { } tbRect)
+        {
+            rightObstacleLeft = rightObstacleBottom > 0.0f
+                ? MathF.Min(rightObstacleLeft, tbRect.Position.X)
+                : tbRect.Position.X;
+            rightObstacleBottom = MathF.Max(rightObstacleBottom, tbRect.End.Y);
+        }
+
+        _developerTools.SetDockBounds(topBarBottom, rightObstacleLeft, rightObstacleBottom);
+#endif
     }
 }

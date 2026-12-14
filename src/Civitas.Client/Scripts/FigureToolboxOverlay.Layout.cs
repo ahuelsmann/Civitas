@@ -17,9 +17,9 @@ public partial class FigureToolboxOverlay
             AnchorRight = 1.0f,
             AnchorTop = 0.0f,
             AnchorBottom = 0.0f,
-            OffsetLeft = -(PanelWidth + 14.0f),
-            OffsetRight = -14.0f,
-            OffsetTop = TopOffset,
+            OffsetLeft = -(PanelWidth + HudOverlayDockLayoutCalculator.PanelEdgeMargin),
+            OffsetRight = -HudOverlayDockLayoutCalculator.PanelEdgeMargin,
+            OffsetTop = HudOverlayDockLayoutCalculator.DefaultToolboxTopOffset,
             CustomMinimumSize = new Vector2(PanelWidth, 0.0f),
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
@@ -38,8 +38,8 @@ public partial class FigureToolboxOverlay
         var outerVBox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         outerVBox.AddThemeConstantOverride("separation", 6);
 
-        var headerRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        headerRow.AddThemeConstantOverride("separation", 6);
+        _headerRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _headerRow.AddThemeConstantOverride("separation", 6);
 
         var titleCol = new VBoxContainer
         {
@@ -82,9 +82,9 @@ public partial class FigureToolboxOverlay
         CivitasUiTheme.ApplyPillButtonTheme(_closeButton, isActive: false, brassAccent: true, padH: 6, padV: 3, fontSize: 11);
         _closeButton.Pressed += Close;
 
-        headerRow.AddChild(titleCol);
-        headerRow.AddChild(_closeButton);
-        outerVBox.AddChild(headerRow);
+        _headerRow.AddChild(titleCol);
+        _headerRow.AddChild(_closeButton);
+        outerVBox.AddChild(_headerRow);
 
         _scrollContainer = new ScrollContainer
         {
@@ -95,21 +95,21 @@ public partial class FigureToolboxOverlay
             MouseFilter = Control.MouseFilterEnum.Pass,
         };
 
-        var itemsVBox = new VBoxContainer
+        _itemsVBox = new VBoxContainer
         {
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        itemsVBox.AddThemeConstantOverride("separation", 5);
+        _itemsVBox.AddThemeConstantOverride("separation", 5);
 
         _unitsGroupLabel = CreateSectionHeader("UnitsHeader");
-        itemsVBox.AddChild(_unitsGroupLabel);
+        _itemsVBox.AddChild(_unitsGroupLabel);
         foreach (FigureToolboxEntry entry in FigureToolboxCatalog.StandardUnitEntries)
         {
-            itemsVBox.AddChild(CreateFigureCard(entry));
+            _itemsVBox.AddChild(CreateFigureCard(entry));
         }
 
-        itemsVBox.AddChild(new ColorRect
+        _itemsVBox.AddChild(new ColorRect
         {
             CustomMinimumSize = new Vector2(0.0f, 1.0f),
             Color = CivitasUiTheme.HairlineDivider,
@@ -117,13 +117,13 @@ public partial class FigureToolboxOverlay
         });
 
         _showcaseGroupLabel = CreateSectionHeader("ShowcaseHeader");
-        itemsVBox.AddChild(_showcaseGroupLabel);
+        _itemsVBox.AddChild(_showcaseGroupLabel);
         foreach (FigureToolboxEntry entry in FigureToolboxCatalog.ShowcaseEntries)
         {
-            itemsVBox.AddChild(CreateFigureCard(entry));
+            _itemsVBox.AddChild(CreateFigureCard(entry));
         }
 
-        _scrollContainer.AddChild(itemsVBox);
+        _scrollContainer.AddChild(_itemsVBox);
         outerVBox.AddChild(_scrollContainer);
         _toolboxPanel.AddChild(outerVBox);
     }

@@ -19,9 +19,7 @@ internal readonly record struct FigureToolboxCallbacks(
 /// </summary>
 public partial class FigureToolboxOverlay : CanvasLayer
 {
-    private const float PanelWidth = 248.0f;
-    private const float TopOffset = 84.0f;
-    private const float BottomReservedHeight = 148.0f;
+    internal const float PanelWidth = 248.0f;
 
     private FigureToolboxCallbacks? _callbacks;
     private ILocalizationService? _localization;
@@ -29,12 +27,14 @@ public partial class FigureToolboxOverlay : CanvasLayer
 
     private Control _overlayRoot = null!;
     private PanelContainer _toolboxPanel = null!;
+    private HBoxContainer _headerRow = null!;
     private Label _titleLabel = null!;
     private Label _subtitleLabel = null!;
     private Button _closeButton = null!;
     private Label _unitsGroupLabel = null!;
     private Label _showcaseGroupLabel = null!;
     private ScrollContainer _scrollContainer = null!;
+    private VBoxContainer _itemsVBox = null!;
 
     private PanelContainer _dragGhostPanel = null!;
     private ColorRect _dragGhostSwatch = null!;
@@ -52,6 +52,9 @@ public partial class FigureToolboxOverlay : CanvasLayer
     private bool _isAvailable = true;
     private FigureToolboxEntry? _draggingEntry;
     private Vector2 _lastViewportSize;
+    private float _topObstacleBottom;
+    private float _bottomObstacleTop;
+    private ToolboxVerticalLayout? _appliedLayout;
 
     private sealed class ToolboxItemBinding
     {
@@ -122,6 +125,7 @@ public partial class FigureToolboxOverlay : CanvasLayer
         {
             _toolboxPanel.Visible = true;
             RefreshEntryIcons();
+            _appliedLayout = null;
             UpdatePanelHeightLimit();
         }
     }
@@ -154,6 +158,29 @@ public partial class FigureToolboxOverlay : CanvasLayer
 
     public bool ContainsPoint(Vector2 screenPosition) =>
         IsOpen && _toolboxPanel.GetGlobalRect().HasPoint(screenPosition);
+
+    internal Rect2? GetVisiblePanelRect() =>
+        IsOpen && _toolboxPanel.Size.Y > 0.0f
+            ? _toolboxPanel.GetGlobalRect()
+            : null;
+
+    internal void SetDockBounds(float topObstacleBottom, float bottomObstacleTop)
+    {
+        float sanitizedTop = float.IsFinite(topObstacleBottom) && topObstacleBottom > 0.0f ? topObstacleBottom : 0.0f;
+        float sanitizedBottom = float.IsFinite(bottomObstacleTop) && bottomObstacleTop > 0.0f ? bottomObstacleTop : 0.0f;
+
+        bool boundsChanged =
+            _appliedLayout is null ||
+            MathF.Abs(sanitizedTop - _topObstacleBottom) >= 0.5f ||
+            MathF.Abs(sanitizedBottom - _bottomObstacleTop) >= 0.5f;
+
+        _topObstacleBottom = sanitizedTop;
+        _bottomObstacleTop = sanitizedBottom;
+        if (boundsChanged)
+        {
+            UpdatePanelHeightLimit();
+        }
+    }
 
     public void CancelDrag()
     {
@@ -242,6 +269,11 @@ public partial class FigureToolboxOverlay : CanvasLayer
         if (viewportSize != _lastViewportSize)
         {
             _lastViewportSize = viewportSize;
+            _appliedLayout = null;
+            UpdatePanelHeightLimit();
+        }
+        else if (IsOpen)
+        {
             UpdatePanelHeightLimit();
         }
 
@@ -351,10 +383,32 @@ public partial class FigureToolboxOverlay : CanvasLayer
             return;
         }
 
-        float maxPanelHeight = MathF.Max(220.0f, viewportSize.Y - TopOffset - BottomReservedHeight);
-        float scrollMaxHeight = MathF.Max(150.0f, maxPanelHeight - 62.0f);
-        _scrollContainer.CustomMinimumSize = new Vector2(0.0f, MathF.Min(450.0f, scrollMaxHeight));
-        _toolboxPanel.OffsetBottom = TopOffset + MathF.Min(520.0f, maxPanelHeight);
+        float chromeHeight = _headerRow is { Size.Y: > 0.0f }
+            ? 26.0f + _headerRow.Size.Y
+            : 76.0f;
+        float desiredContentHeight = _itemsVBox is not null
+            ? _itemsVBox.GetCombinedMinimumSize().Y
+            : HudOverlayDockLayoutCalculator.DefaultToolboxContentHeight;
+
+        ToolboxVerticalLayout layout = HudOverlayDockLayoutCalculator.ComputeFigureToolboxLayout(
+            viewportSize.Y,
+            _topObstacleBottom,
+            _bottomObstacleTop,
+            chromeHeight,
+            desiredContentHeight);
+
+        if (_appliedLayout is { } prev &&
+            MathF.Abs(layout.TopOffset - prev.TopOffset) < 0.5f &&
+            MathF.Abs(layout.BottomOffset - prev.BottomOffset) < 0.5f &&
+            MathF.Abs(layout.ScrollMinHeight - prev.ScrollMinHeight) < 0.5f)
+        {
+            return;
+        }
+
+        _appliedLayout = layout;
+        _scrollContainer.CustomMinimumSize = new Vector2(0.0f, layout.ScrollMinHeight);
+        _toolboxPanel.OffsetTop = layout.TopOffset;
+        _toolboxPanel.OffsetBottom = layout.BottomOffset;
     }
 
     private void RefreshEntryIcons()

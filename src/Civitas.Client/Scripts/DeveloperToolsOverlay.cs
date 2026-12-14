@@ -1,6 +1,7 @@
 #if DEBUG
 using System.Globalization;
 using Civitas.Application.Localization;
+using Civitas.Application.Presentation;
 using Civitas.Core.Generation;
 using Civitas.Core.World;
 using Godot;
@@ -19,10 +20,7 @@ internal readonly record struct DeveloperToolsCallbacks(
 public partial class DeveloperToolsOverlay : CanvasLayer
 {
     private const float PanelWidth = 296.0f;
-    private const float LeftOffset = 14.0f;
-    private const float TopOffset = 74.0f;
-    private const float CompactTopOffset = 134.0f;
-    private const float CompactHudWidthThreshold = 1180.0f;
+    private const float LeftOffset = HudOverlayDockLayoutCalculator.PanelEdgeMargin;
 
     private DeveloperToolsCallbacks? _callbacks;
     private ILocalizationService? _localization;
@@ -52,6 +50,10 @@ public partial class DeveloperToolsOverlay : CanvasLayer
     private MapScale? _renderedScale;
     private string? _renderedPlanetName;
     private int _renderedFps = -1;
+    private float _topBarBottomEdge;
+    private float _rightObstacleLeft;
+    private float _rightObstacleBottom;
+    private float _appliedTopOffset = HudOverlayDockLayoutCalculator.DefaultTopOffset;
 
     private ILocalizationService Loc => _localization ??= new EmbeddedJsonLocalizationService(CivitasLanguage.English);
 
@@ -134,6 +136,25 @@ public partial class DeveloperToolsOverlay : CanvasLayer
 
     public bool ContainsPoint(Vector2 screenPosition) =>
         IsOpen && _panel.GetGlobalRect().HasPoint(screenPosition);
+
+    internal void SetDockBounds(float topBarBottomEdge, float rightObstacleLeft, float rightObstacleBottom)
+    {
+        float sanitizedTop = float.IsFinite(topBarBottomEdge) && topBarBottomEdge > 0.0f ? topBarBottomEdge : 0.0f;
+        float sanitizedRightLeft = float.IsFinite(rightObstacleLeft) ? rightObstacleLeft : 0.0f;
+        float sanitizedRightBottom = float.IsFinite(rightObstacleBottom) && rightObstacleBottom > 0.0f ? rightObstacleBottom : 0.0f;
+
+        if (MathF.Abs(sanitizedTop - _topBarBottomEdge) < 0.5f &&
+            MathF.Abs(sanitizedRightLeft - _rightObstacleLeft) < 0.5f &&
+            MathF.Abs(sanitizedRightBottom - _rightObstacleBottom) < 0.5f)
+        {
+            return;
+        }
+
+        _topBarBottomEdge = sanitizedTop;
+        _rightObstacleLeft = sanitizedRightLeft;
+        _rightObstacleBottom = sanitizedRightBottom;
+        UpdatePanelTopOffset();
+    }
 
     internal void UpdateDiagnostics(
         WorldSeed activeSeed,
@@ -232,6 +253,11 @@ public partial class DeveloperToolsOverlay : CanvasLayer
 
     private void OnViewportResized()
     {
+        UpdatePanelTopOffset();
+    }
+
+    private void UpdatePanelTopOffset()
+    {
         if (_overlayRoot is null || _panel is null)
         {
             return;
@@ -243,8 +269,22 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             width = GetViewport().GetVisibleRect().Size.X;
         }
 
-        bool compact = width > 0.0f && width < CompactHudWidthThreshold;
-        _panel.OffsetTop = compact ? CompactTopOffset : TopOffset;
+        float topOffset = HudOverlayDockLayoutCalculator.ComputeDeveloperToolsTopOffset(
+            width,
+            _topBarBottomEdge,
+            _rightObstacleLeft,
+            _rightObstacleBottom,
+            LeftOffset,
+            PanelWidth);
+
+        if (MathF.Abs(topOffset - _appliedTopOffset) < 0.5f &&
+            MathF.Abs(_panel.OffsetTop - topOffset) < 0.5f)
+        {
+            return;
+        }
+
+        _appliedTopOffset = topOffset;
+        _panel.OffsetTop = topOffset;
     }
 
     private void BuildPanel()
@@ -259,7 +299,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             AnchorBottom = 0.0f,
             OffsetLeft = LeftOffset,
             OffsetRight = LeftOffset + PanelWidth,
-            OffsetTop = TopOffset,
+            OffsetTop = HudOverlayDockLayoutCalculator.DefaultTopOffset,
             CustomMinimumSize = new Vector2(PanelWidth, 0.0f),
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,

@@ -51,6 +51,32 @@ public partial class SpaceOperationsHud : CanvasLayer
     private Button _returnHomeSystemButton = null!;
 
     private string _renderedSignature = string.Empty;
+    private float _appliedTopOffset = 74.0f;
+
+    public bool ContainsPoint(Vector2 screenPosition) =>
+        _panel is { Visible: true } && _panel.GetGlobalRect().HasPoint(screenPosition);
+
+    internal Rect2? GetVisiblePanelRect() =>
+        _panel is { Visible: true } && _panel.Size.Y > 0.0f
+            ? _panel.GetGlobalRect()
+            : null;
+
+    internal void SetTopOffset(float topOffset)
+    {
+        if (_panel is null || !float.IsFinite(topOffset))
+        {
+            return;
+        }
+
+        if (MathF.Abs(topOffset - _appliedTopOffset) < 0.5f &&
+            MathF.Abs(_panel.OffsetTop - topOffset) < 0.5f)
+        {
+            return;
+        }
+
+        _appliedTopOffset = topOffset;
+        _panel.OffsetTop = topOffset;
+    }
 
     internal void SetLocalizationService(ILocalizationService localization)
     {

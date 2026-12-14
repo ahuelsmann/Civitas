@@ -345,6 +345,8 @@ public partial class Main : Node3D
             _selectedSpaceUnitId,
             _hud.IsLedgerOpen || _pauseMenu.IsOpen);
 
+        SyncOverlayDockLayouts();
+
         _hud.UpdateZoomProgress(_cameraRig.GlobalZoomProgress, activeScale);
 
         if (_capturePreviewPath is not null && --_capturePreviewFrameCountdown <= 0)

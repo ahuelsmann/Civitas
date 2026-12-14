@@ -23,7 +23,9 @@ public partial class Main
                     return;
                 }
 
+                SyncOverlayDockLayouts();
                 _figureToolbox.Toggle();
+                SyncOverlayDockLayouts();
             });
     }
 
@@ -149,6 +151,7 @@ public partial class Main
             _pauseMenu.IsOpen ||
             _figureToolbox.ContainsPoint(screenPosition) ||
             _developerTools.ContainsPoint(screenPosition) ||
+            _spaceHud.ContainsPoint(screenPosition) ||
             _hud.IsPointOverBlockingHud(screenPosition) ||
             !_sceneBuilder.TryPickPlanetHex(_cameraRig.Camera, screenPosition, out HexCoord pickedCoord))
         {

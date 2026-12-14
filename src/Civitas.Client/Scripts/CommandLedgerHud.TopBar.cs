@@ -8,6 +8,64 @@ namespace Civitas.Client;
 
 public partial class CommandLedgerHud
 {
+    internal float GetTopBarBottomEdge()
+    {
+        if (_topBarFlow is null || !_topBarFlow.Visible)
+        {
+            return 0.0f;
+        }
+
+        float maxBottom = 0.0f;
+        foreach (Node child in _topBarFlow.GetChildren())
+        {
+            if (child is PanelContainer panel && panel.Visible && panel.Size.Y > 0.0f)
+            {
+                maxBottom = MathF.Max(maxBottom, panel.GetGlobalRect().End.Y);
+            }
+        }
+
+        return maxBottom;
+    }
+
+    internal float GetBottomRightHudTopEdge(float rightColumnWidth)
+    {
+        if (_bottomRightHub is null || !_bottomRightHub.Visible)
+        {
+            return 0.0f;
+        }
+
+        float viewportWidth = _hudRoot is not null && _hudRoot.Size.X > 0.0f
+            ? _hudRoot.Size.X
+            : GetViewport().GetVisibleRect().Size.X;
+        float columnLeft = viewportWidth - rightColumnWidth - HudOverlayDockLayoutCalculator.PanelEdgeMargin;
+        float minTop = 0.0f;
+
+        foreach (Node rowNode in _bottomRightHub.GetChildren())
+        {
+            if (rowNode is not Control row || !row.Visible)
+            {
+                continue;
+            }
+
+            foreach (Node child in row.GetChildren())
+            {
+                if (child is (PanelContainer or Button) &&
+                    child is Control ctrl &&
+                    ctrl.Visible &&
+                    ctrl.Size.Y > 0.0f)
+                {
+                    Rect2 rect = ctrl.GetGlobalRect();
+                    if (rect.End.X >= columnLeft)
+                    {
+                        minTop = minTop <= 0.0f ? rect.Position.Y : MathF.Min(minTop, rect.Position.Y);
+                    }
+                }
+            }
+        }
+
+        return minTop;
+    }
+
 #if DEBUG
     internal void SetDeveloperToolsOpen(bool isOpen)
     {
