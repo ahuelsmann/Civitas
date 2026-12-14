@@ -12,6 +12,79 @@ namespace Civitas.Client;
 
 public partial class Main
 {
+    private int _lastUiScaleScreen = -1;
+    private Vector2I _lastUiScaleWindowSize;
+
+    private void InitializeResponsiveUiScale()
+    {
+        if (GetTree()?.Root is not Window root)
+        {
+            return;
+        }
+
+        root.Theme = CivitasUiTheme.SharedHudTheme;
+        root.SizeChanged += ApplyResponsiveUiScale;
+        ApplyResponsiveUiScale();
+    }
+
+    private void TeardownResponsiveUiScale()
+    {
+        if (GetTree()?.Root is Window root)
+        {
+            root.SizeChanged -= ApplyResponsiveUiScale;
+        }
+    }
+
+    private void SyncResponsiveUiScaleIfChanged()
+    {
+        if (string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        int screen = DisplayServer.WindowGetCurrentScreen();
+        Vector2I windowSize = DisplayServer.WindowGetSize();
+        if (screen != _lastUiScaleScreen || windowSize != _lastUiScaleWindowSize)
+        {
+            ApplyResponsiveUiScale();
+        }
+    }
+
+    private void ApplyResponsiveUiScale()
+    {
+        if (!IsInsideTree() || GetTree()?.Root is not Window root)
+        {
+            return;
+        }
+
+        if (string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase))
+        {
+            if (MathF.Abs(root.ContentScaleFactor - UiScaleCalculator.MinScale) > 0.01f)
+            {
+                root.ContentScaleFactor = UiScaleCalculator.MinScale;
+            }
+
+            return;
+        }
+
+        int screen = DisplayServer.WindowGetCurrentScreen();
+        float screenScale = DisplayServer.ScreenGetScale(screen);
+        int screenDpi = DisplayServer.ScreenGetDpi(screen);
+        Vector2I windowSize = DisplayServer.WindowGetSize();
+        _lastUiScaleScreen = screen;
+        _lastUiScaleWindowSize = windowSize;
+        float targetScale = UiScaleCalculator.CalculateContentScaleFactor(
+            screenScale,
+            screenDpi,
+            windowSize.X,
+            windowSize.Y);
+
+        if (MathF.Abs(root.ContentScaleFactor - targetScale) > 0.01f)
+        {
+            root.ContentScaleFactor = targetScale;
+        }
+    }
+
     private void RefreshHudAndWorld()
     {
         _cachedEconomy = _sceneBuilder.ComputeEconomy();

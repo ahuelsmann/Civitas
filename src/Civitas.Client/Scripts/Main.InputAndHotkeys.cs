@@ -72,6 +72,7 @@ public partial class Main
 
                     if (clickScale == activeScale && clickPos.DistanceTo(mouseButton.Position) <= 8.0f)
                     {
+                        GetViewport().GuiReleaseFocus();
                         if (activeScale == MapScale.City)
                         {
                             HandleCityLeftClick(clickPos);
@@ -229,6 +230,13 @@ public partial class Main
 
     private void HandleWorldKey(InputEventKey keyEvent)
     {
+        if (keyEvent.Unicode == '?')
+        {
+            _hud.ToggleInspectorHelp();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         switch (keyEvent.Keycode)
         {
             case Key.Tab:
@@ -238,6 +246,12 @@ public partial class Main
 
             case Key.G:
                 ToggleGridVisibility();
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case Key.H:
+            case Key.Question:
+                _hud.ToggleInspectorHelp();
                 GetViewport().SetInputAsHandled();
                 break;
 
@@ -379,8 +393,12 @@ public partial class Main
 
             case Key.Enter:
             case Key.KpEnter:
-                EndTurnFromAction();
-                GetViewport().SetInputAsHandled();
+                if (GetViewport().GuiGetFocusOwner() is null)
+                {
+                    EndTurnFromAction();
+                    GetViewport().SetInputAsHandled();
+                }
+
                 break;
 
 #if DEBUG
@@ -609,78 +627,40 @@ public partial class Main
 
     private static bool TryMapCityBuildToolKey(Key keyEventCode, out CityBuildTool tool)
     {
-        switch (keyEventCode)
+        CityBuildTool? mapped = keyEventCode switch
         {
-            case Key.V:
-                tool = CityBuildTool.Inspect;
-                return true;
-            case Key.Key4:
-                tool = CityBuildTool.Road;
-                return true;
-            case Key.Key5:
-                tool = CityBuildTool.Residential;
-                return true;
-            case Key.Key6:
-                tool = CityBuildTool.Commercial;
-                return true;
-            case Key.Key7:
-                tool = CityBuildTool.Industrial;
-                return true;
-            case Key.Key8:
-                tool = CityBuildTool.Granary;
-                return true;
-            case Key.M:
-                tool = CityBuildTool.Marketplace;
-                return true;
-            case Key.K:
-                tool = CityBuildTool.Barracks;
-                return true;
-            case Key.Y:
-                tool = CityBuildTool.University;
-                return true;
-            case Key.Key9:
-                tool = CityBuildTool.PowerPlant;
-                return true;
-            case Key.P:
-                tool = CityBuildTool.Spaceport;
-                return true;
-            case Key.X:
-                tool = CityBuildTool.Demolish;
-                return true;
-            default:
-                tool = default;
-                return false;
-        }
+            Key.V => CityBuildTool.Inspect,
+            Key.Key4 => CityBuildTool.Road,
+            Key.Key5 => CityBuildTool.Residential,
+            Key.Key6 => CityBuildTool.Commercial,
+            Key.Key7 => CityBuildTool.Industrial,
+            Key.Key8 => CityBuildTool.Granary,
+            Key.M => CityBuildTool.Marketplace,
+            Key.K => CityBuildTool.Barracks,
+            Key.Y => CityBuildTool.University,
+            Key.Key9 => CityBuildTool.PowerPlant,
+            Key.P => CityBuildTool.Spaceport,
+            Key.X => CityBuildTool.Demolish,
+            _ => null,
+        };
+        tool = mapped ?? default;
+        return mapped.HasValue;
     }
 
     private static bool TryMapLedgerTab(Key keycode, out LedgerTabKind tab)
     {
-        switch (keycode)
+        LedgerTabKind? mapped = keycode switch
         {
-            case Key.F1:
-                tab = LedgerTabKind.Overview;
-                return true;
-            case Key.F2:
-                tab = LedgerTabKind.Economy;
-                return true;
-            case Key.F3:
-                tab = LedgerTabKind.Sites;
-                return true;
-            case Key.F4:
-                tab = LedgerTabKind.Borders;
-                return true;
-            case Key.F5:
-                tab = LedgerTabKind.Diplomacy;
-                return true;
-            case Key.F6:
-                tab = LedgerTabKind.Trees;
-                return true;
-            case Key.F7:
-                tab = LedgerTabKind.Rankings;
-                return true;
-            default:
-                tab = default;
-                return false;
-        }
+            Key.F1 => LedgerTabKind.Overview,
+            Key.F2 => LedgerTabKind.Economy,
+            Key.F3 => LedgerTabKind.Sites,
+            Key.F4 => LedgerTabKind.Borders,
+            Key.F5 => LedgerTabKind.Diplomacy,
+            Key.F6 => LedgerTabKind.Trees,
+            Key.F7 => LedgerTabKind.Rankings,
+            _ => null,
+        };
+        tab = mapped ?? default;
+        return mapped.HasValue;
     }
 }

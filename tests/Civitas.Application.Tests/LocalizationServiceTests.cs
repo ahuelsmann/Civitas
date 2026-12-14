@@ -230,15 +230,17 @@ internal sealed partial class LocalizationServiceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(enSnap.UnitStats!.DisplayName, Is.EqualTo("Settler"));
-            Assert.That(enSnap.Properties.Any(p => p.Label == "Terrain"), Is.True);
-            Assert.That(enSnap.Properties.Any(p => p.Label == "Weather"), Is.True);
+            Assert.That(enSnap.Properties.Any(p => p.Label == "Terrain"), Is.False);
+            Assert.That(enSnap.HeaderTooltip, Does.Contain("Terrain:"));
+            Assert.That(enSnap.HeaderTooltip, Does.Contain("Weather:"));
+            Assert.That(enSnap.HeaderTooltip, Does.Contain("Territory:"));
 
             Assert.That(deSnap.UnitStats!.DisplayName, Is.EqualTo("Siedler"));
             Assert.That(deSnap.Title, Does.Contain("Siedler"));
             Assert.That(deSnap.Title, Does.Contain("Ausgewählt"));
-            Assert.That(deSnap.Properties.Any(p => p.Label == "Gelände"), Is.True);
-            Assert.That(deSnap.Properties.Any(p => p.Label == "Wetter"), Is.True);
-            Assert.That(deSnap.Properties.Any(p => p.Label == "Gebiet"), Is.True);
+            Assert.That(deSnap.HeaderTooltip, Does.Contain("Gelände:"));
+            Assert.That(deSnap.HeaderTooltip, Does.Contain("Wetter:"));
+            Assert.That(deSnap.HeaderTooltip, Does.Contain("Gebiet:"));
 
             Assert.That(deStarSnap.Properties.Any(p => p.Label == "Atmosphäre" && p.Value == "Luftleer / Kein Wetter"), Is.True);
         }

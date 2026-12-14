@@ -21,7 +21,8 @@ public enum InspectorPropertyTone
 public readonly record struct InspectorPropertyEntry(
     string Label,
     string Value,
-    InspectorPropertyTone Tone = InspectorPropertyTone.Neutral);
+    InspectorPropertyTone Tone = InspectorPropertyTone.Neutral,
+    string? Tooltip = null);
 
 /// <summary>
 /// Immutable telemetry snapshot for any player or visible rival unit occupying the inspected coordinate.
@@ -64,4 +65,6 @@ public sealed record SelectionInspectorSnapshot(
     IReadOnlyList<InspectorPropertyEntry> Properties,
     InspectorUnitStats? UnitStats,
     string ControlsHint,
-    string? StatusNotice = null);
+    string? StatusNotice = null,
+    string? HeaderTooltip = null,
+    bool CanRecruitUnits = false);

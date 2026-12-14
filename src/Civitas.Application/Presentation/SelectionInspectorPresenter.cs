@@ -145,7 +145,10 @@ public sealed partial class SelectionInspectorPresenter : ISelectionInspectorPre
     private static string FormatOffset(int col, int row) =>
         string.Create(CultureInfo.InvariantCulture, $"({col}, {row})");
 
-    private static string FormatStandardYield(ResourceYield yield, bool includeZero = false)
+    private static string FormatStandardYield(
+        ResourceYield yield,
+        bool includeZero = false,
+        string separator = " ")
     {
         if (includeZero)
         {
@@ -163,7 +166,7 @@ public sealed partial class SelectionInspectorPresenter : ISelectionInspectorPre
         if (yield.SpaceMetals > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{yield.SpaceMetals}SM"));
         if (yield.FusionFuel > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{yield.FusionFuel}FF"));
         if (yield.Exotics > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{yield.Exotics}Ex"));
-        return parts.Count > 0 ? string.Join(" ", parts) : "+0";
+        return parts.Count > 0 ? string.Join(separator, parts) : "+0";
     }
 
     private static string AppendSpaceResources(string core, ResourceYield yield)
@@ -177,7 +180,33 @@ public sealed partial class SelectionInspectorPresenter : ISelectionInspectorPre
             : core;
     }
 
+    private static string GetResourceShortCode(ResourceKind kind) =>
+        kind switch
+        {
+            ResourceKind.Food => "F",
+            ResourceKind.Materials => "M",
+            ResourceKind.Energy => "E",
+            ResourceKind.Credits => "C",
+            ResourceKind.SpaceMetals => "SM",
+            ResourceKind.FusionFuel => "FF",
+            ResourceKind.Exotics => "Ex",
+            _ => string.Empty,
+        };
+
     private string FormatDepositSummary(TileResourceDeposit deposit)
+    {
+        string secondary = deposit.SecondaryKind is { } secKind && deposit.SecondaryYieldPerTurn > 0
+            ? string.Create(CultureInfo.InvariantCulture, $" +{deposit.SecondaryYieldPerTurn}{GetResourceShortCode(secKind)}")
+            : string.Empty;
+        string spaceportTag = deposit.RequiresSpaceport || deposit.Kind.IsSpace()
+            ? _localization.Get("inspector.deposit.spaceport")
+            : string.Empty;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{_localization.GetDepositFlavorName(deposit.Flavor)} (+{deposit.YieldPerTurn}{GetResourceShortCode(deposit.Kind)}{secondary}{spaceportTag})");
+    }
+
+    private string FormatDepositTooltip(TileResourceDeposit deposit)
     {
         string secondary = deposit.SecondaryKind is { } secKind && deposit.SecondaryYieldPerTurn > 0
             ? string.Create(CultureInfo.InvariantCulture, $" +{deposit.SecondaryYieldPerTurn} {_localization.GetResourceName(secKind)}")

@@ -6,7 +6,7 @@ public partial class PauseGameMenuOverlay
 {
     private static void StyleOptionButton(OptionButton option)
     {
-        CivitasUiTheme.ApplyPillButtonTheme(option, isActive: false, brassAccent: false, padH: 10, padV: 4, fontSize: 13);
+        CivitasUiTheme.ApplyPillButtonTheme(option, isActive: false, brassAccent: false, padH: 11, padV: 5, fontSize: 15);
         EnableKeyboardFocus(option);
         PopupMenu popup = option.GetPopup();
         popup.AddThemeStyleboxOverride(
@@ -21,7 +21,7 @@ public partial class PauseGameMenuOverlay
                 shadowSize: 12));
         popup.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
         popup.AddThemeColorOverride("font_hover_color", CivitasUiTheme.CyanAccent);
-        popup.AddThemeFontSizeOverride("font_size", 13);
+        popup.AddThemeFontSizeOverride("font_size", 15);
     }
 
     private static void StyleSlider(HSlider slider)
@@ -80,6 +80,7 @@ public partial class PauseGameMenuOverlay
     private static void EnableKeyboardFocus(Control control)
     {
         control.FocusMode = Control.FocusModeEnum.All;
+        control.MouseForcePassScrollEvents = true;
         control.AddThemeStyleboxOverride(
             "focus",
             new StyleBoxFlat

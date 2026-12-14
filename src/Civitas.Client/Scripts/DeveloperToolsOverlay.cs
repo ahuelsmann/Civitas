@@ -19,7 +19,7 @@ internal readonly record struct DeveloperToolsCallbacks(
 /// </summary>
 public partial class DeveloperToolsOverlay : CanvasLayer
 {
-    private const float PanelWidth = 296.0f;
+    private const float PanelWidth = 340.0f;
     private const float LeftOffset = HudOverlayDockLayoutCalculator.PanelEdgeMargin;
 
     private DeveloperToolsCallbacks? _callbacks;
@@ -188,7 +188,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
         {
             _renderedFogEnabled = isFogEnabled;
             HudKeycapFactory.SetButtonLabel(_fogToggleButton, Loc.Get(isFogEnabled ? "hud.toolbar.fog_on" : "hud.toolbar.fog_off"));
-            CivitasUiTheme.ApplyPillButtonTheme(_fogToggleButton, isActive: isFogEnabled, brassAccent: false, padH: 9, padV: 5, fontSize: 12);
+            CivitasUiTheme.ApplyPillButtonTheme(_fogToggleButton, isActive: isFogEnabled, brassAccent: false, padH: 10, padV: 5, fontSize: 15);
         }
 
         bool canUseToolbox = activeScale == MapScale.Planet;
@@ -196,7 +196,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
         {
             _renderedToolboxOpen = isToolboxOpen;
             HudKeycapFactory.SetButtonDisabled(_toolboxToggleButton, !canUseToolbox);
-            CivitasUiTheme.ApplyPillButtonTheme(_toolboxToggleButton, isActive: canUseToolbox && isToolboxOpen, brassAccent: true, padH: 9, padV: 5, fontSize: 12);
+            CivitasUiTheme.ApplyPillButtonTheme(_toolboxToggleButton, isActive: canUseToolbox && isToolboxOpen, brassAccent: true, padH: 10, padV: 5, fontSize: 15);
             _toolboxToggleButton.TooltipText = canUseToolbox
                 ? Loc.Get("hud.toolbar.toolbox_tooltip")
                 : Loc.Get("devtools.toolbox_planet_only");
@@ -238,6 +238,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
         _overlayRoot = new Control
         {
             Name = "DeveloperToolsRoot",
+            Theme = CivitasUiTheme.SharedHudTheme,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         _overlayRoot.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -333,7 +334,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             Name = "DeveloperToolsTitle",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _titleLabel.AddThemeFontSizeOverride("font_size", 13);
+        _titleLabel.AddThemeFontSizeOverride("font_size", 17);
         _titleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
 
         _subtitleLabel = new Label
@@ -341,7 +342,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             Name = "DeveloperToolsSubtitle",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _subtitleLabel.AddThemeFontSizeOverride("font_size", 10);
+        _subtitleLabel.AddThemeFontSizeOverride("font_size", 13);
         _subtitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
 
         titleCol.AddChild(_titleLabel);
@@ -353,12 +354,12 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 6,
-            padV: 3,
-            fontSize: 11,
-            keycapFontSize: 10,
+            padH: 8,
+            padV: 4,
+            fontSize: 14,
+            keycapFontSize: 12,
             name: "DeveloperToolsCloseButton");
-        CivitasUiTheme.ApplyPillButtonTheme(_closeButton, isActive: false, brassAccent: false, padH: 6, padV: 3, fontSize: 11);
+        CivitasUiTheme.ApplyPillButtonTheme(_closeButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 14);
         _closeButton.Pressed += Close;
 
         headerRow.AddChild(titleCol);
@@ -382,13 +383,13 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 9,
+            padH: 10,
             padV: 5,
-            fontSize: 12,
-            keycapFontSize: 10,
+            fontSize: 15,
+            keycapFontSize: 12,
             name: "DevNewSeedButton");
         _newSeedButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_newSeedButton, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 12);
+        CivitasUiTheme.ApplyPillButtonTheme(_newSeedButton, isActive: false, brassAccent: false, padH: 10, padV: 5, fontSize: 15);
         _newSeedButton.Pressed += () => _callbacks?.RegenerateSeed();
 
         _fogToggleButton = HudKeycapFactory.CreateKeycapButton(
@@ -397,13 +398,13 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             KeycapAccent.Cyan,
             isActive: true,
             placement: KeycapPlacement.Trailing,
-            padH: 9,
+            padH: 10,
             padV: 5,
-            fontSize: 12,
-            keycapFontSize: 10,
+            fontSize: 15,
+            keycapFontSize: 12,
             name: "DevFogToggleButton");
         _fogToggleButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_fogToggleButton, isActive: true, brassAccent: false, padH: 9, padV: 5, fontSize: 12);
+        CivitasUiTheme.ApplyPillButtonTheme(_fogToggleButton, isActive: true, brassAccent: false, padH: 10, padV: 5, fontSize: 15);
         _fogToggleButton.Pressed += () => _callbacks?.ToggleFog();
 
         seedRow.AddChild(_newSeedButton);
@@ -416,12 +417,12 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             KeycapAccent.Amber,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 9,
+            padH: 10,
             padV: 5,
-            fontSize: 12,
-            keycapFontSize: 10,
+            fontSize: 15,
+            keycapFontSize: 12,
             name: "DevToolboxButton");
-        CivitasUiTheme.ApplyPillButtonTheme(_toolboxToggleButton, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 12);
+        CivitasUiTheme.ApplyPillButtonTheme(_toolboxToggleButton, isActive: false, brassAccent: true, padH: 10, padV: 5, fontSize: 15);
         _toolboxToggleButton.Pressed += () => _callbacks?.ToggleFigureToolbox();
         vbox.AddChild(_toolboxToggleButton);
 
@@ -452,7 +453,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        header.AddThemeFontSizeOverride("font_size", 11);
+        header.AddThemeFontSizeOverride("font_size", 13);
         header.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
 
         var value = new Label
@@ -463,7 +464,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        value.AddThemeFontSizeOverride("font_size", 12);
+        value.AddThemeFontSizeOverride("font_size", 15);
         value.AddThemeColorOverride("font_color", valueColor);
 
         row.AddChild(header);

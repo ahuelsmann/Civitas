@@ -53,7 +53,7 @@ public partial class FigureToolboxOverlay
             Name = "FigureToolboxTitle",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _titleLabel.AddThemeFontSizeOverride("font_size", 13);
+        _titleLabel.AddThemeFontSizeOverride("font_size", 17);
         _titleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
 
         _subtitleLabel = new Label
@@ -62,7 +62,7 @@ public partial class FigureToolboxOverlay
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _subtitleLabel.AddThemeFontSizeOverride("font_size", 11);
+        _subtitleLabel.AddThemeFontSizeOverride("font_size", 13);
         _subtitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
         titleCol.AddChild(_titleLabel);
@@ -74,12 +74,12 @@ public partial class FigureToolboxOverlay
             KeycapAccent.Amber,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 6,
-            padV: 3,
-            fontSize: 11,
-            keycapFontSize: 10,
+            padH: 8,
+            padV: 4,
+            fontSize: 14,
+            keycapFontSize: 12,
             name: "FigureToolboxCloseButton");
-        CivitasUiTheme.ApplyPillButtonTheme(_closeButton, isActive: false, brassAccent: true, padH: 6, padV: 3, fontSize: 11);
+        CivitasUiTheme.ApplyPillButtonTheme(_closeButton, isActive: false, brassAccent: true, padH: 8, padV: 4, fontSize: 14);
         _closeButton.Pressed += Close;
 
         _headerRow.AddChild(titleCol);
@@ -135,7 +135,7 @@ public partial class FigureToolboxOverlay
             Name = name,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        label.AddThemeFontSizeOverride("font_size", 11);
+        label.AddThemeFontSizeOverride("font_size", 13);
         label.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
         return label;
     }
@@ -156,7 +156,7 @@ public partial class FigureToolboxOverlay
 
         var swatch = new ColorRect
         {
-            CustomMinimumSize = new Vector2(4.0f, 30.0f),
+            CustomMinimumSize = new Vector2(4.0f, 34.0f),
             Color = swatchColor,
             MouseFilter = Control.MouseFilterEnum.Ignore,
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
@@ -164,7 +164,7 @@ public partial class FigureToolboxOverlay
 
         var iconRect = new TextureRect
         {
-            CustomMinimumSize = new Vector2(30.0f, 30.0f),
+            CustomMinimumSize = new Vector2(34.0f, 34.0f),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -182,14 +182,14 @@ public partial class FigureToolboxOverlay
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        nameLabel.AddThemeFontSizeOverride("font_size", 12);
+        nameLabel.AddThemeFontSizeOverride("font_size", 15);
         nameLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
         var roleLabel = new Label
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        roleLabel.AddThemeFontSizeOverride("font_size", 10);
+        roleLabel.AddThemeFontSizeOverride("font_size", 13);
         roleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
 
         textCol.AddChild(nameLabel);
@@ -201,7 +201,7 @@ public partial class FigureToolboxOverlay
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        gripLabel.AddThemeFontSizeOverride("font_size", 12);
+        gripLabel.AddThemeFontSizeOverride("font_size", 14);
         gripLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
 
         row.AddChild(swatch);
@@ -260,7 +260,7 @@ public partial class FigureToolboxOverlay
             Name = "FigureDragGhostBadge",
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Ignore,
-            CustomMinimumSize = new Vector2(188.0f, 0.0f),
+            CustomMinimumSize = new Vector2(216.0f, 0.0f),
         };
         _dragGhostPanel.AddThemeStyleboxOverride("panel", _ghostStyleDefault);
 
@@ -269,7 +269,7 @@ public partial class FigureToolboxOverlay
 
         _dragGhostSwatch = new ColorRect
         {
-            CustomMinimumSize = new Vector2(4.0f, 30.0f),
+            CustomMinimumSize = new Vector2(4.0f, 32.0f),
             Color = CivitasUiTheme.CyanAccent,
             MouseFilter = Control.MouseFilterEnum.Ignore,
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
@@ -277,7 +277,7 @@ public partial class FigureToolboxOverlay
 
         _dragGhostIcon = new TextureRect
         {
-            CustomMinimumSize = new Vector2(28.0f, 28.0f),
+            CustomMinimumSize = new Vector2(30.0f, 30.0f),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -288,11 +288,11 @@ public partial class FigureToolboxOverlay
         col.AddThemeConstantOverride("separation", 1);
 
         _dragGhostTitleLabel = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
-        _dragGhostTitleLabel.AddThemeFontSizeOverride("font_size", 12);
+        _dragGhostTitleLabel.AddThemeFontSizeOverride("font_size", 15);
         _dragGhostTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
         _dragGhostStatusLabel = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
-        _dragGhostStatusLabel.AddThemeFontSizeOverride("font_size", 11);
+        _dragGhostStatusLabel.AddThemeFontSizeOverride("font_size", 13);
         _dragGhostStatusLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
         col.AddChild(_dragGhostTitleLabel);

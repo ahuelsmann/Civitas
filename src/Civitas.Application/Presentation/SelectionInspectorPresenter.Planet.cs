@@ -37,18 +37,20 @@ public sealed partial class SelectionInspectorPresenter
         if (!resolvedCoord.HasValue ||
             !TryResolveCanonicalCoord(session.Dimensions, resolvedCoord.Value, out HexCoord canonicalCoord))
         {
+            string surveySummary = _localization.Get("inspector.planet.survey_summary");
             return new SelectionInspectorSnapshot(
                 Scale: MapScale.Planet,
                 Title: _localization.Get("inspector.planet.survey_title"),
                 Subtitle: planetName,
                 CoordBadge: "--",
-                SummaryLine: _localization.Get("inspector.planet.survey_summary"),
+                SummaryLine: surveySummary,
                 IsUnexplored: false,
                 SettlementSummary: settlementSummary,
                 Properties: [],
                 UnitStats: null,
                 ControlsHint: _localization.Get("inspector.planet.survey_hint"),
-                StatusNotice: statusNotice);
+                StatusNotice: statusNotice,
+                HeaderTooltip: surveySummary);
         }
 
         (int col, int row) = canonicalCoord.ToOffset();
@@ -57,24 +59,29 @@ public sealed partial class SelectionInspectorPresenter
 
         if (vis == VisibilityState.Unexplored)
         {
+            string unexploredSummary = _localization.Get("inspector.planet.unexplored_summary");
+            var unexploredProps = new List<InspectorPropertyEntry>(2)
+            {
+                new(PropLabel("Visibility"), _localization.Get("inspector.planet.unexplored_val"), InspectorPropertyTone.Muted),
+            };
+            if (!session.HasAtmosphere)
+            {
+                unexploredProps.Add(new(PropLabel("Weather"), _localization.Get("inspector.planet.airless"), InspectorPropertyTone.Muted));
+            }
+
             return new SelectionInspectorSnapshot(
                 Scale: MapScale.Planet,
                 Title: _localization.Get("inspector.planet.unexplored_title"),
                 Subtitle: _localization.Format("inspector.planet.unexplored_subtitle", planetName),
                 CoordBadge: coordBadge,
-                SummaryLine: _localization.Get("inspector.planet.unexplored_summary"),
+                SummaryLine: unexploredSummary,
                 IsUnexplored: true,
                 SettlementSummary: settlementSummary,
-                Properties:
-                [
-                    new(PropLabel("Visibility"), _localization.Get("inspector.planet.unexplored_val"), InspectorPropertyTone.Muted),
-                    new(PropLabel("Terrain"), _localization.Get("inspector.planet.unknown_val"), InspectorPropertyTone.Muted),
-                    new(PropLabel("Resources"), _localization.Get("inspector.planet.unscanned_val"), InspectorPropertyTone.Muted),
-                    new(PropLabel("Weather"), session.HasAtmosphere ? _localization.Get("inspector.planet.unknown_val") : _localization.Get("inspector.planet.airless"), InspectorPropertyTone.Muted),
-                ],
+                Properties: unexploredProps,
                 UnitStats: null,
                 ControlsHint: _localization.Get("inspector.planet.unexplored_hint"),
-                StatusNotice: statusNotice);
+                StatusNotice: statusNotice,
+                HeaderTooltip: unexploredSummary);
         }
 
         TerrainKind terrain = session.GetTerrain(col, row);
@@ -91,6 +98,7 @@ public sealed partial class SelectionInspectorPresenter
         SettlementStage settlementStage = session.GetSettlementStage(canonicalCoord);
         bool hasSettlementFreshWater = !hasRiver && settlementStage != SettlementStage.None && session.HasFreshWaterAccess(canonicalCoord);
         string passabilityText = FormatPassabilityAndDefense(session.ContentCatalog, terrain, hasRoad);
+        string compactAccessText = FormatCompactAccess(session.ContentCatalog, terrain, hasRoad);
 
         string climateText = ResolveClimateBiome(bodyKind, planetMap.Kind, terrain, row, session.Dimensions.Height);
         TileResourceDeposit? deposit = session.GetResourceDeposit(col, row);
@@ -126,22 +134,23 @@ public sealed partial class SelectionInspectorPresenter
             explicitUnit,
             isSettlerSelected);
 
-        bool isPassable = GameContentCatalog.IsTerrainPassable(session.ContentCatalog, terrain);
         bool hasPositiveYield =
             (long)tileYield.Food + tileYield.Materials + tileYield.Energy + tileYield.Credits +
             tileYield.SpaceMetals + tileYield.FusionFuel + tileYield.Exotics > 0L;
 
-        var properties = new List<InspectorPropertyEntry>(12)
+        string yieldValue = hasPositiveYield
+            ? FormatStandardYield(tileYield, includeZero: false, separator: " · ")
+            : _localization.Get("inspector.planet.yield_zero_short");
+        string yieldTooltip = FormatTileYieldTooltip(isWorked, yieldBreakdown);
+
+        var properties = new List<InspectorPropertyEntry>(8)
         {
-            new(PropLabel("Terrain"), terrainLabel, InspectorPropertyTone.AccentCyan),
-            new(PropLabel("Climate"), climateText, InspectorPropertyTone.Neutral),
-            new(PropLabel("Access"), passabilityText, isPassable ? InspectorPropertyTone.Positive : InspectorPropertyTone.Warning),
-            new(PropLabel("Yield"), FormatTileYieldProperty(tileYield, isWorked, yieldBreakdown), hasPositiveYield ? InspectorPropertyTone.Positive : InspectorPropertyTone.Muted),
+            new(PropLabel("Yield"), yieldValue, hasPositiveYield ? InspectorPropertyTone.Positive : InspectorPropertyTone.Muted, yieldTooltip),
         };
 
         if (deposit is { } activeDeposit)
         {
-            properties.Add(new(PropLabel("Deposit"), FormatDepositSummary(activeDeposit), InspectorPropertyTone.AccentBrass));
+            properties.Add(new(PropLabel("Deposit"), FormatDepositSummary(activeDeposit), InspectorPropertyTone.AccentBrass, FormatDepositTooltip(activeDeposit)));
             if (activeDeposit.Flavor is ResourceDepositFlavor.AncientRuins or ResourceDepositFlavor.AncientTreasure)
             {
                 string poiKey = activeDeposit.Flavor == ResourceDepositFlavor.AncientRuins
@@ -151,11 +160,15 @@ public sealed partial class SelectionInspectorPresenter
             }
         }
 
-        if (hasRiver && !terrain.IsWaterTerrain())
+        string? riverText = hasRiver && !terrain.IsWaterTerrain()
+            ? _localization.Get("inspector.planet.river_fresh_water")
+            : null;
+        if (riverText is not null)
         {
-            properties.Add(new(PropLabel("River"), _localization.Get("inspector.planet.river_fresh_water"), InspectorPropertyTone.AccentCyan));
+            properties.Add(new(PropLabel("River"), riverText, InspectorPropertyTone.AccentCyan));
         }
 
+        string? improvementText = null;
         if (improvement != TileImprovementKind.None)
         {
             TileResourceDeposit? effectiveImpDeposit =
@@ -163,28 +176,34 @@ public sealed partial class SelectionInspectorPresenter
                     ? null
                     : deposit;
             ResourceYield impBonus = TileImprovementCatalog.GetYieldBonus(improvement, terrain, effectiveImpDeposit, session.ContentCatalog);
-            string impText = string.Create(
+            improvementText = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{_localization.GetImprovementName(improvement)} ({FormatStandardYield(impBonus)})");
-            properties.Add(new(PropLabel("Improve"), impText, InspectorPropertyTone.Positive));
+                $"{_localization.GetImprovementName(improvement)} ({FormatStandardYield(impBonus, includeZero: false, separator: " · ")})");
+            properties.Add(new(PropLabel("Improve"), improvementText, InspectorPropertyTone.Positive));
         }
 
-        properties.Add(new(
-            PropLabel("Road"),
-            hasRoad ? _localization.Get("inspector.planet.road_paved") : _localization.Get("inspector.planet.road_none"),
-            hasRoad ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted));
+        if (hasRoad)
+        {
+            properties.Add(new(PropLabel("Road"), _localization.Get("inspector.planet.road_paved"), InspectorPropertyTone.AccentCyan));
+        }
 
-        (string weatherText, InspectorPropertyTone weatherTone) = FormatPlanetWeather(session, terrain, canonicalCoord, vis);
-        properties.Add(new(PropLabel("Weather"), weatherText, weatherTone));
+        (string weatherText, InspectorPropertyTone weatherTone, bool weatherNoteworthy) = FormatPlanetWeather(session, terrain, canonicalCoord, vis);
+        if (weatherNoteworthy)
+        {
+            properties.Add(new(PropLabel("Weather"), weatherText, weatherTone));
+        }
 
-        (string ownerText, InspectorPropertyTone ownerTone) = FormatTerritoryAndBorder(
+        (string ownerText, InspectorPropertyTone ownerTone, bool territoryNoteworthy) = FormatTerritoryAndBorder(
             session,
             canonicalCoord,
             borderState,
             visibleSite,
             settlementStage,
             rivalOwner);
-        properties.Add(new(PropLabel("Territory"), ownerText, ownerTone));
+        if (territoryNoteworthy)
+        {
+            properties.Add(new(PropLabel("Territory"), ownerText, ownerTone));
+        }
 
         AppendSiteOrSettlementProperties(
             session,
@@ -209,7 +228,8 @@ public sealed partial class SelectionInspectorPresenter
             planetName,
             session.ContentCatalog,
             terrainLabel,
-            passabilityText,
+            climateText,
+            compactAccessText,
             unitStats,
             visibleSite,
             settlementStage,
@@ -217,9 +237,27 @@ public sealed partial class SelectionInspectorPresenter
             borderState,
             statusNotice);
 
+        string headerTooltip = BuildPlanetHeaderTooltip(
+            terrainLabel,
+            climateText,
+            passabilityText,
+            weatherText,
+            ownerText,
+            hasRoad,
+            riverText,
+            improvementText);
+
         string controlsHint = displayUnit is { Kind: UnitKind.RoadBuilder, IsAlive: true } && unitStats?.IsPlayerOwned == true
             ? _localization.Get("inspector.planet.hint_engineer")
             : _localization.Get("inspector.planet.hint_default");
+
+        bool hasPlayerSettlementOrSite =
+            session.CountSettlements(SettlementStage.PioneerCamp) + session.CountSettlements(SettlementStage.City) > 0 ||
+            session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId).Count > 0;
+        bool canRecruitUnits = settlementStage != SettlementStage.None ||
+            (visibleSite is not null &&
+             string.Equals(visibleSite.OwnerCivId, PlanetTurnSession.PlayerCivilizationId, StringComparison.Ordinal)) ||
+            (!hasPlayerSettlementOrSite && displayUnit is { Kind: UnitKind.Settler, IsAlive: true } && unitStats?.IsPlayerOwned == true);
 
         return new SelectionInspectorSnapshot(
             Scale: MapScale.Planet,
@@ -232,6 +270,8 @@ public sealed partial class SelectionInspectorPresenter
             Properties: properties,
             UnitStats: unitStats,
             ControlsHint: controlsHint,
-            StatusNotice: statusNotice);
+            StatusNotice: statusNotice,
+            HeaderTooltip: headerTooltip,
+            CanRecruitUnits: canRecruitUnits);
     }
 }

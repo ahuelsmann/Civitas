@@ -20,7 +20,8 @@ config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/size/mode=2
-window/stretch/mode="canvas_items"
+window/dpi/allow_hidpi=true
+window/stretch/mode="disabled"
 window/stretch/aspect="expand"
 
 [dotnet]

@@ -1,0 +1,313 @@
+using System.Globalization;
+using Civitas.Application.Localization;
+using Civitas.Core.City;
+using Civitas.Core.Simulation;
+using Civitas.Core.Sites;
+using Civitas.Core.World;
+using Godot;
+
+namespace Civitas.Client;
+
+public partial class CommandLedgerHud
+{
+    private void BuildCityBuildToolbar(Control root)
+    {
+        _cityToolbarPanel = new PanelContainer
+        {
+            Name = "CityBuildToolbar",
+            AnchorLeft = 0.04f,
+            AnchorRight = 0.96f,
+            AnchorTop = 0.0f,
+            AnchorBottom = 0.0f,
+            OffsetTop = 84.0f,
+            Visible = false,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        _cityToolbarPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 10, marginV: 6));
+
+        var flow = new HFlowContainer
+        {
+            Alignment = FlowContainer.AlignmentMode.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        flow.AddThemeConstantOverride("h_separation", 6);
+        flow.AddThemeConstantOverride("v_separation", 5);
+
+        AddCityToolButton(flow, CityBuildTool.Inspect, Loc.Get("hud.city.inspect"), "V", Loc.Get("hud.city.inspect_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Road, Loc.Get("hud.city.road"), "4", Loc.Get("hud.city.road_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Residential, Loc.Get("hud.city.residential"), "5", Loc.Get("hud.city.residential_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Commercial, Loc.Get("hud.city.commercial"), "6", Loc.Get("hud.city.commercial_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Industrial, Loc.Get("hud.city.industrial"), "7", Loc.Get("hud.city.industrial_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Granary, Loc.Get("hud.city.granary"), "8", Loc.Get("hud.city.granary_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Marketplace, Loc.Get("hud.city.market"), "M", Loc.Get("hud.city.market_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Barracks, Loc.Get("hud.city.barracks"), "K", Loc.Get("hud.city.barracks_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.University, Loc.Get("hud.city.univ"), "Y", Loc.Get("hud.city.univ_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.PowerPlant, Loc.Get("hud.city.power_plant"), "9", Loc.Get("hud.city.power_plant_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Spaceport, Loc.Get("hud.city.spaceport"), "P", Loc.Get("hud.city.spaceport_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Demolish, Loc.Get("hud.city.clear"), "X", Loc.Get("hud.city.clear_tooltip"));
+
+        flow.AddChild(CivitasUiTheme.CreateVerticalDivider(22.0f));
+
+        _cityBackToPlanetButton = HudKeycapFactory.CreateKeycapButton(
+            Loc.Get("hud.city.back_to_planet"),
+            "1",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 10,
+            padV: 5,
+            fontSize: 15,
+            keycapFontSize: 13,
+            name: "CityBackToPlanetButton",
+            tooltipText: Loc.Get("hud.city.back_to_planet_tooltip"));
+        CivitasUiTheme.ApplyPillButtonTheme(_cityBackToPlanetButton, isActive: false, brassAccent: true, padH: 10, padV: 5, fontSize: 15);
+        _cityBackToPlanetButton.Pressed += () => _callbacks?.JumpToScale(MapScale.Planet);
+        flow.AddChild(_cityBackToPlanetButton);
+
+        _cityToolbarPanel.AddChild(flow);
+        root.AddChild(_cityToolbarPanel);
+    }
+
+    private void BuildPlanetSiteToolbar(Control root)
+    {
+        _planetSiteToolbarPanel = new PanelContainer
+        {
+            Name = "PlanetSiteBuildToolbar",
+            AnchorLeft = 0.04f,
+            AnchorRight = 0.96f,
+            AnchorTop = 0.0f,
+            AnchorBottom = 0.0f,
+            OffsetTop = 84.0f,
+            Visible = false,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        _planetSiteToolbarPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 10, marginV: 6));
+
+        var flow = new HFlowContainer
+        {
+            Alignment = FlowContainer.AlignmentMode.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        flow.AddThemeConstantOverride("h_separation", 6);
+        flow.AddThemeConstantOverride("v_separation", 5);
+
+        foreach (SpecializedSiteKind kind in SpecializedSiteKindExtensions.All)
+        {
+            SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(kind);
+            string shortLabel = Loc.Get(GetSiteShortLabelKey(kind));
+
+            var button = new Button
+            {
+                Name = string.Create(CultureInfo.InvariantCulture, $"PlanetSite_{kind}"),
+                Text = shortLabel,
+                TooltipText = FormatSiteBuildTooltip(spec, isUnlocked: true, canPlaceOnTile: true, canAfford: true),
+            };
+            SpecializedSiteKind capturedKind = kind;
+            button.Pressed += () => _callbacks?.EstablishSpecializedSite(capturedKind);
+            _planetSiteButtons[kind] = button;
+            flow.AddChild(button);
+        }
+
+        flow.AddChild(CivitasUiTheme.CreateVerticalDivider(22.0f));
+
+        _planetSiteCloseButton = HudKeycapFactory.CreateKeycapButton(
+            Loc.Get("hud.sites.hide"),
+            "Z",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 10,
+            padV: 5,
+            fontSize: 15,
+            keycapFontSize: 13,
+            name: "PlanetSiteCloseButton",
+            tooltipText: Loc.Get("hud.sites.hide_tooltip"));
+        CivitasUiTheme.ApplyPillButtonTheme(_planetSiteCloseButton, isActive: false, brassAccent: false, padH: 10, padV: 5, fontSize: 15);
+        _planetSiteCloseButton.Pressed += ToggleSitePalette;
+        flow.AddChild(_planetSiteCloseButton);
+
+        _planetSiteToolbarPanel.AddChild(flow);
+        root.AddChild(_planetSiteToolbarPanel);
+    }
+
+    private void UpdatePlanetSiteToolbar(MapScale scale, PlanetTurnSession session, HexCoord? selectedCoord)
+    {
+        if (_planetSiteToolbarPanel is null)
+        {
+            return;
+        }
+
+        _planetSiteToolbarPanel.Visible = scale == MapScale.Planet && _isSitePaletteOpen && !IsLedgerOpen;
+        if (!_planetSiteToolbarPanel.Visible)
+        {
+            return;
+        }
+
+        float topBarBottom = GetTopBarBottomEdge();
+        if (topBarBottom > 0.0f)
+        {
+            _planetSiteToolbarPanel.OffsetTop = MathF.Max(_isCompactViewport ? 142.0f : 84.0f, topBarBottom + 8.0f);
+        }
+
+        HexCoord targetCoord = selectedCoord ?? session.Settler.Position;
+        foreach ((SpecializedSiteKind kind, Button button) in _planetSiteButtons)
+        {
+            SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(kind);
+            if (session.ContentCatalog.TryGetSiteByKind(kind, out Civitas.Core.Catalogs.SiteDefinition? siteDef))
+            {
+                spec = new SpecializedSiteSpec(
+                    kind,
+                    spec.DisplayName,
+                    siteDef.BuildCost,
+                    siteDef.YieldBonus,
+                    siteDef.WorkedTileRadius,
+                    siteDef.VisionRadius,
+                    siteDef.DefenseBonus,
+                    siteDef.BorderTariffBonus,
+                    siteDef.IsConcealed,
+                    siteDef.IsRestrictedAccess,
+                    spec.UpgradeTarget,
+                    siteDef.MaintenanceCredits);
+            }
+
+            bool isUnlocked = session.IsSiteUnlocked(kind);
+            bool canPlaceOnTile = session.CanEstablishSpecializedSite(targetCoord, kind, checkCost: false);
+            bool canAfford = session.CanEstablishSpecializedSite(targetCoord, kind, checkCost: true);
+            button.Text = siteDef is not null && !string.Equals(siteDef.DisplayNameKey, $"enum.site.{kind}", StringComparison.Ordinal)
+                ? Loc.GetSiteName(session.ContentCatalog, kind)
+                : Loc.Get(GetSiteShortLabelKey(kind));
+            button.Disabled = !canAfford;
+            button.TooltipText = FormatSiteBuildTooltip(spec, isUnlocked, canPlaceOnTile, canAfford, session.ContentCatalog);
+            bool brass = kind is SpecializedSiteKind.SecretResearchFacility
+                or SpecializedSiteKind.LargeCity
+                or SpecializedSiteKind.MilitaryZone;
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: brass, padH: 10, padV: 5, fontSize: 15);
+        }
+    }
+
+    private string FormatSiteBuildTooltip(SpecializedSiteSpec spec, bool isUnlocked, bool canPlaceOnTile, bool canAfford, Civitas.Core.Catalogs.IGameContentCatalog? contentCatalog = null)
+    {
+        var costParts = new List<string>(7);
+        if (spec.BuildCost.Food > 0) costParts.Add(Loc.Format("hud.sites.cost_food", spec.BuildCost.Food));
+        if (spec.BuildCost.Materials > 0) costParts.Add(Loc.Format("hud.sites.cost_mat", spec.BuildCost.Materials));
+        if (spec.BuildCost.Energy > 0) costParts.Add(Loc.Format("hud.sites.cost_eng", spec.BuildCost.Energy));
+        if (spec.BuildCost.SpaceMetals > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.SpaceMetals} {Loc.GetResourceName(Civitas.Core.Economy.ResourceKind.SpaceMetals)}"));
+        if (spec.BuildCost.FusionFuel > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.FusionFuel} {Loc.GetResourceName(Civitas.Core.Economy.ResourceKind.FusionFuel)}"));
+        if (spec.BuildCost.Exotics > 0) costParts.Add(string.Create(CultureInfo.InvariantCulture, $"{spec.BuildCost.Exotics} {Loc.GetResourceName(Civitas.Core.Economy.ResourceKind.Exotics)}"));
+        if (spec.BuildCost.Credits > 0) costParts.Add(Loc.Format("hud.sites.cost_cr", spec.BuildCost.Credits));
+        string costText = string.Join(", ", costParts);
+
+        string statusNote = !isUnlocked
+            ? Loc.Get("hud.sites.status_tech_locked")
+            : !canPlaceOnTile
+                ? Loc.Get("hud.sites.status_unoccupied")
+                : !canAfford
+                    ? Loc.Get("hud.sites.status_insufficient")
+                    : Loc.Get("hud.sites.status_ready");
+        string extra = spec.IsConcealed
+            ? Loc.Get("hud.sites.extra_classified")
+            : spec.BorderTariffBonus > 0
+                ? Loc.Format("hud.sites.extra_tariff", spec.BorderTariffBonus)
+                : spec.GarrisonUpkeepCredits > 0
+                    ? Loc.Format("hud.sites.extra_upkeep", spec.GarrisonUpkeepCredits)
+                    : string.Empty;
+
+        return Loc.Format(
+            "hud.sites.tooltip_format",
+            Loc.GetSiteName(contentCatalog, spec.Kind),
+            costText,
+            spec.DefenseBonus,
+            spec.VisionRadius,
+            extra,
+            statusNote);
+    }
+
+    private void AddCityToolButton(HFlowContainer parent, CityBuildTool tool, string label, string keycapText, string tooltip)
+    {
+        Button button = HudKeycapFactory.CreateKeycapButton(
+            label,
+            keycapText,
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 10,
+            padV: 5,
+            fontSize: 15,
+            keycapFontSize: 13,
+            name: string.Create(CultureInfo.InvariantCulture, $"CityTool_{tool}"),
+            tooltipText: tooltip);
+        CityBuildTool captured = tool;
+        button.Pressed += () => _callbacks?.SelectCityTool(captured);
+        _cityToolButtons[tool] = button;
+        parent.AddChild(button);
+    }
+
+    private void UpdateCityToolbar(MapScale scale, CityMap? cityMap, CityBuildTool activeTool)
+    {
+        if (_cityToolbarPanel is null)
+        {
+            return;
+        }
+
+        _cityToolbarPanel.Visible = scale == MapScale.City && !IsLedgerOpen;
+        if (!_cityToolbarPanel.Visible)
+        {
+            return;
+        }
+
+        float topBarBottom = GetTopBarBottomEdge();
+        if (topBarBottom > 0.0f)
+        {
+            _cityToolbarPanel.OffsetTop = MathF.Max(_isCompactViewport ? 142.0f : 84.0f, topBarBottom + 8.0f);
+        }
+
+        foreach ((CityBuildTool tool, Button button) in _cityToolButtons)
+        {
+            bool builtLandmark = cityMap is not null && tool switch
+            {
+                CityBuildTool.Granary => cityMap.HasLandmark(CityLandmarkKind.Granary),
+                CityBuildTool.Marketplace => cityMap.HasLandmark(CityLandmarkKind.Marketplace),
+                CityBuildTool.Barracks => cityMap.HasLandmark(CityLandmarkKind.Barracks),
+                CityBuildTool.University => cityMap.HasLandmark(CityLandmarkKind.University),
+                CityBuildTool.PowerPlant => cityMap.HasLandmark(CityLandmarkKind.PowerPlant),
+                CityBuildTool.Spaceport => cityMap.HasLandmark(CityLandmarkKind.Spaceport),
+                _ => false,
+            };
+
+            HudKeycapFactory.SetButtonDisabled(button, builtLandmark);
+            bool brass = tool is CityBuildTool.Granary or CityBuildTool.Marketplace or CityBuildTool.Barracks
+                or CityBuildTool.University or CityBuildTool.PowerPlant or CityBuildTool.Spaceport;
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: tool == activeTool && !builtLandmark, brassAccent: brass, padH: 10, padV: 5, fontSize: 15);
+        }
+    }
+
+    private static int ComputeCityFingerprint(CityMap? cityMap)
+    {
+        if (cityMap is null)
+        {
+            return 0;
+        }
+
+        var hash = new HashCode();
+        hash.Add(cityMap.PlanetCoord);
+        hash.Add(cityMap.Population);
+        hash.Add(cityMap.HasSpaceport);
+        foreach (CityTileState tile in cityMap.Tiles)
+        {
+            if (!tile.IsEmpty)
+            {
+                hash.Add(tile.Coord);
+                hash.Add(tile.HasRoad);
+                hash.Add(tile.Zone);
+                hash.Add(tile.Landmark);
+                hash.Add(tile.DevelopmentLevel);
+            }
+        }
+
+        return hash.ToHashCode();
+    }
+}

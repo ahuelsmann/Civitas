@@ -92,7 +92,9 @@ internal sealed class SelectionInspectorPresenterCatalogTests
         Assert.That(snapshot.UnitStats, Is.Not.Null);
         Assert.That(snapshot.UnitStats!.MaxHealth, Is.EqualTo(175));
         Assert.That(snapshot.UnitStats.CombatStrength, Is.EqualTo(27));
-        Assert.That(snapshot.Properties.Any(static p => p.Label == "Access" && p.Value.Contains("5 MP", StringComparison.Ordinal)), Is.True);
+        Assert.That(snapshot.Properties.Any(static p => p.Label == "Access"), Is.False);
+        Assert.That(snapshot.SummaryLine, Does.Contain("5 MP"));
+        Assert.That(snapshot.HeaderTooltip, Does.Contain("5 MP"));
         Assert.That(snapshot.Properties.Any(static p => p.Label == "Yield" && p.Value.Contains("+7F", StringComparison.Ordinal)), Is.True);
         Assert.That(snapshot.Properties.Any(static p => p.Label == "Site" && p.Value.Contains("Frontier Bastion", StringComparison.Ordinal)), Is.True);
         Assert.That(snapshot.Properties.Any(static p => p.Label == "Site Stats" && p.Value.Contains("+13", StringComparison.Ordinal) && p.Value.Contains("Vis 6", StringComparison.Ordinal)), Is.True);
@@ -228,7 +230,8 @@ internal sealed class SelectionInspectorPresenterCatalogTests
 
         SelectionInspectorSnapshot uiBiomeSnap = presenter.Inspect(
             uiNameCampaign, MapScale.Planet, uiGrassTile, isFogEnabled: false, selectedPlanetUnitId: uiAltay!.Id);
-        Assert.That(uiBiomeSnap.Properties.Any(static p => p.Label == "Terrain" && p.Value.StartsWith("Emerald Basin", StringComparison.Ordinal)), Is.True);
+        Assert.That(uiBiomeSnap.SummaryLine, Does.Contain("Emerald Basin"));
+        Assert.That(uiBiomeSnap.HeaderTooltip, Does.Contain("Emerald Basin"));
 
         SelectionInspectorSnapshot uiMarsSnap = presenter.Inspect(
             uiNameCampaign, MapScale.StarSystem, uiNameCampaign.HomeStarSystemSession.Map.MarsCoord!.Value, isFogEnabled: false);

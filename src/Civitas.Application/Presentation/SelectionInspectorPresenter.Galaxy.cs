@@ -213,7 +213,8 @@ public sealed partial class SelectionInspectorPresenter
             Properties: properties,
             UnitStats: unitStats,
             ControlsHint: _localization.Format("inspector.galaxy.hint_main", activePlanetName),
-            StatusNotice: statusNotice);
+            StatusNotice: statusNotice,
+            HeaderTooltip: string.Create(CultureInfo.InvariantCulture, $"{subtitle}\n{summary}"));
     }
 
     private static SpaceUnitState? ResolveSpaceUnit(IReadOnlyList<SpaceUnitState> units, int? unitId)

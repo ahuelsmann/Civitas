@@ -80,6 +80,7 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         GetTree().AutoAcceptQuit = false;
+        InitializeResponsiveUiScale();
         UserSettings startupSettings = LoadStartupUserSettings();
         SubscribeToLanguageChanges();
 
@@ -262,6 +263,7 @@ public partial class Main : Node3D
 
     public override void _ExitTree()
     {
+        TeardownResponsiveUiScale();
         UnsubscribeFromLanguageChanges();
         UnsubscribeFromDomainEvents();
         CancelPendingBackgroundTasks();
@@ -301,6 +303,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        SyncResponsiveUiScaleIfChanged();
         _elapsedSeconds += delta;
         MapScale activeScale = _cameraRig.ActiveScale;
         var selectedPlanetUnit = ResolveSelectedPlanetUnit();

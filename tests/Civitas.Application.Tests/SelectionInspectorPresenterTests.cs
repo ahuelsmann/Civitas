@@ -71,12 +71,18 @@ internal sealed class SelectionInspectorPresenterTests
             Assert.That(snapshot.IsUnexplored, Is.False);
             Assert.That(snapshot.CoordBadge, Is.EqualTo($"({tCol}, {tRow})"));
             Assert.That(snapshot.UnitStats, Is.Null);
-            Assert.That(snapshot.Properties.Any(p => p.Label == "Terrain" && p.Value.StartsWith(expectedTerrain.GetDisplayName(), StringComparison.Ordinal)), Is.True);
-            Assert.That(snapshot.Properties.Any(p => p.Label == "Climate"), Is.True);
-            Assert.That(snapshot.Properties.Any(p => p.Label == "Access"), Is.True);
+            Assert.That(snapshot.Title, Does.StartWith(expectedTerrain.GetDisplayName()));
+            Assert.That(snapshot.Subtitle, Is.Not.Empty);
+            Assert.That(snapshot.HeaderTooltip, Does.Contain("Terrain:"));
+            Assert.That(snapshot.HeaderTooltip, Does.Contain("Climate:"));
+            Assert.That(snapshot.HeaderTooltip, Does.Contain("Access:"));
+            Assert.That(snapshot.HeaderTooltip, Does.Contain("Weather:"));
+            Assert.That(snapshot.HeaderTooltip, Does.Contain("Territory:"));
+            Assert.That(snapshot.Properties.Any(p => p.Label == "Terrain"), Is.False);
+            Assert.That(snapshot.Properties.Any(p => p.Label == "Climate"), Is.False);
+            Assert.That(snapshot.Properties.Any(p => p.Label == "Access"), Is.False);
             Assert.That(snapshot.Properties.Any(p => p.Label == "Yield"), Is.True);
-            Assert.That(snapshot.Properties.Any(p => p.Label == "Weather"), Is.True);
-            Assert.That(snapshot.Properties.Any(p => p.Label == "Territory"), Is.True);
+            Assert.That(snapshot.Properties.First(p => p.Label == "Yield").Tooltip, Is.Not.Null.And.Not.Empty);
         }
     }
 
@@ -162,6 +168,7 @@ internal sealed class SelectionInspectorPresenterTests
             Assert.That(unitSnap.UnitStats.ActionPoints, Is.EqualTo(1));
             Assert.That(unitSnap.UnitStats.Health, Is.EqualTo(100));
             Assert.That(unitSnap.UnitStats.IsSelected, Is.True);
+            Assert.That(unitSnap.CanRecruitUnits, Is.True);
         }
 
         // 2. Settle at Settler position and inspect settlement tile.
@@ -177,6 +184,7 @@ internal sealed class SelectionInspectorPresenterTests
             Assert.That(campSnap.Title, Is.EqualTo("Pioneer Camp"));
             Assert.That(campSnap.Properties.Any(p => p.Label == "Settlement" && p.Value.Contains("Pioneer Camp", StringComparison.Ordinal)), Is.True);
             Assert.That(campSnap.Properties.Any(p => p.Label == "City Yield"), Is.True);
+            Assert.That(campSnap.CanRecruitUnits, Is.True);
         }
 
         // 3. Recruit RoadBuilder on adjacent passable tile, build road + improvement + weather.
@@ -217,6 +225,7 @@ internal sealed class SelectionInspectorPresenterTests
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(engineeredSnap.CanRecruitUnits, Is.False);
             Assert.That(engineeredSnap.Properties.Any(p => p.Label == "Road" && p.Value.Contains("Paved Road", StringComparison.Ordinal)), Is.True);
             Assert.That(engineeredSnap.Properties.Any(p => p.Label == "Weather" && p.Value.Contains("Rain Cloud", StringComparison.Ordinal)), Is.True);
             if (availImp != TileImprovementKind.None)
@@ -254,6 +263,7 @@ internal sealed class SelectionInspectorPresenterTests
             Assert.That(siteSnap.Title, Does.Contain("[Classified]"));
             Assert.That(siteSnap.Properties.Any(p => p.Label == "Site"), Is.True);
             Assert.That(siteSnap.Properties.Any(p => p.Label == "Site Stats"), Is.True);
+            Assert.That(siteSnap.CanRecruitUnits, Is.True);
         }
     }
 
@@ -277,8 +287,9 @@ internal sealed class SelectionInspectorPresenterTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(moonSnap.Subtitle, Does.Contain("Luna"));
+            Assert.That(moonSnap.HeaderTooltip, Does.Contain("Lunar"));
             Assert.That(moonSnap.Properties.Any(p => p.Label == "Weather" && p.Value == "Airless / No Weather"), Is.True);
-            Assert.That(moonSnap.Properties.Any(p => p.Label == "Climate" && p.Value.Contains("Lunar", StringComparison.Ordinal)), Is.True);
+            Assert.That(moonSnap.Properties.Any(p => p.Label == "Climate"), Is.False);
         }
 
         // Enter Mars.
@@ -295,8 +306,8 @@ internal sealed class SelectionInspectorPresenterTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(marsSnap.Subtitle, Does.Contain("Mars"));
-            Assert.That(marsSnap.Properties.Any(p => p.Label == "Climate" && p.Value.Contains("Martian", StringComparison.Ordinal)), Is.True);
-            Assert.That(marsSnap.Properties.Any(p => p.Label == "Weather" && p.Value != "Airless / No Weather"), Is.True);
+            Assert.That(marsSnap.HeaderTooltip, Does.Contain("Martian"));
+            Assert.That(marsSnap.Properties.Any(p => p.Label == "Weather" && p.Value == "Airless / No Weather"), Is.False);
         }
     }
 
@@ -629,7 +640,7 @@ internal sealed class SelectionInspectorPresenterTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(riverSnap.Properties.Any(p => p.Label == "River" && p.Value.Contains("+1 Food", StringComparison.Ordinal)), Is.True);
-            Assert.That(riverSnap.Properties.Any(p => p.Label == "Yield" && p.Value.Contains("River", StringComparison.Ordinal)), Is.True);
+            Assert.That(riverSnap.Properties.Any(p => p.Label == "Yield" && p.Tooltip is not null && p.Tooltip.Contains("River", StringComparison.Ordinal)), Is.True);
             Assert.That(riverSnap.Properties.Any(p => p.Label == "Weather" && p.Value.Contains("Polar Blizzard", StringComparison.Ordinal) && p.Tone == InspectorPropertyTone.Warning), Is.True);
 
             if (treasureOrRuinsCoord is { } poiCoord)
@@ -677,6 +688,103 @@ internal sealed class SelectionInspectorPresenterTests
             Assert.That(preSpaceport.Properties.Any(p => p.Label == "Yield" && !p.Value.Contains("FF", StringComparison.Ordinal)), Is.True);
             Assert.That(postSpaceport.Properties.Any(p => p.Label == "Improve" && p.Value.Contains("+2FF", StringComparison.Ordinal)), Is.True);
             Assert.That(postSpaceport.Properties.Any(p => p.Label == "Yield" && p.Value.Contains("+4FF", StringComparison.Ordinal)), Is.True);
+        }
+    }
+
+    [Test]
+    public void InspectPlanetDeclutteredSnapshotOmitsDefaultsAndMovesBreakdownsToTooltips()
+    {
+        MultiScaleCampaignSession campaign = CreateCampaign(seed: 1024UL);
+        PlanetTurnSession session = campaign.ActivePlanetSession;
+        var presenter = new SelectionInspectorPresenter();
+
+        HexCoord? depositCoord = null;
+        for (int r = 0; r < session.Dimensions.Height && !depositCoord.HasValue; r++)
+        {
+            for (int c = 0; c < session.Dimensions.Width; c++)
+            {
+                HexCoord candidate = HexCoord.FromOffset(c, r);
+                if (session.GetResourceDeposit(c, r) is { } dep &&
+                    !dep.RequiresSpaceport &&
+                    !dep.Kind.IsSpace() &&
+                    !session.HasRiver(candidate) &&
+                    session.Units.All(u => u.Position != candidate) &&
+                    !session.BorderGrid.GetTile(c, r).IsBorderTile &&
+                    !session.IsRivalBorderTile(candidate))
+                {
+                    depositCoord = candidate;
+                    break;
+                }
+            }
+        }
+
+        Assert.That(depositCoord.HasValue, Is.True);
+        HexCoord target = depositCoord!.Value;
+        (int tCol, int tRow) = target.ToOffset();
+        TileResourceDeposit deposit = session.GetResourceDeposit(tCol, tRow)!.Value;
+
+        session.RestoreState(
+            turnNumber: 1,
+            new ResourceYield(),
+            terrainOverrides: [(target, TerrainKind.Hills)],
+            settlements: [],
+            sites: [],
+            units: [.. session.Units],
+            unlockedProgressionNodeIds: [],
+            improvements: [],
+            roadTiles: [],
+            weatherCells: []);
+        session.Fog.RevealRadius(target, 1);
+
+        // Plain wild Hills + deposit: no road, clear skies, unclaimed frontier.
+        SelectionInspectorSnapshot wildSnap = presenter.Inspect(campaign, MapScale.Planet, target, isFogEnabled: true);
+        SelectionInspectorSnapshot settlerSnap = presenter.Inspect(campaign, MapScale.Planet, session.Settler.Position, isFogEnabled: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(wildSnap.CanRecruitUnits, Is.False);
+            Assert.That(settlerSnap.CanRecruitUnits, Is.True);
+            Assert.That(wildSnap.Properties.Any(static p => p.Label is "Terrain" or "Climate" or "Access"), Is.False);
+            Assert.That(wildSnap.Properties.Any(static p => p.Label is "Road" or "Weather" or "Territory"), Is.False);
+
+            InspectorPropertyEntry yieldProp = wildSnap.Properties.Single(static p => p.Label == "Yield");
+            Assert.That(yieldProp.Value, Does.Contain("+1M"));
+            Assert.That(yieldProp.Value, Does.Not.Contain("+0F"));
+            Assert.That(yieldProp.Value, Does.Not.Contain("+0E"));
+            Assert.That(yieldProp.Tooltip, Does.Contain("Unworked"));
+            Assert.That(yieldProp.Tooltip, Does.Contain("Base +1M"));
+            Assert.That(yieldProp.Tooltip, Does.Contain("Dep +"));
+
+            InspectorPropertyEntry depositProp = wildSnap.Properties.Single(static p => p.Label == "Deposit");
+            Assert.That(depositProp.Value, Does.Contain($"+{deposit.YieldPerTurn}"));
+            Assert.That(depositProp.Tooltip, Does.Contain(deposit.Kind.GetDisplayName()));
+
+            Assert.That(wildSnap.HeaderTooltip, Does.Contain("Weather: Clear Skies"));
+            Assert.That(wildSnap.HeaderTooltip, Does.Contain("Territory: Unclaimed Frontier"));
+            Assert.That(wildSnap.HeaderTooltip, Does.Contain("+3 DEF"));
+        }
+
+        // Now add road, active weather, and player territory: conditional badges appear.
+        session.RestoreState(
+            turnNumber: 1,
+            new ResourceYield(),
+            terrainOverrides: [(target, TerrainKind.Hills)],
+            settlements: [],
+            sites: [],
+            units: [.. session.Units],
+            unlockedProgressionNodeIds: [],
+            improvements: [],
+            roadTiles: [target],
+            weatherCells: [new WeatherCell(target, WeatherKind.RainCloud, 2)]);
+        session.BorderGrid.SetTile(tCol, tRow, TileBorderState.ForStructure(BorderTileKind.Fence));
+        session.Fog.RevealRadius(target, 1);
+
+        SelectionInspectorSnapshot activeSnap = presenter.Inspect(campaign, MapScale.Planet, target, isFogEnabled: true);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(activeSnap.Properties.Any(static p => p.Label == "Road"), Is.True);
+            Assert.That(activeSnap.Properties.Any(static p => p.Label == "Weather" && p.Value.Contains("Rain Cloud", StringComparison.Ordinal)), Is.True);
+            Assert.That(activeSnap.Properties.Any(static p => p.Label == "Territory" && p.Value.Contains("Player", StringComparison.Ordinal)), Is.True);
         }
     }
 }

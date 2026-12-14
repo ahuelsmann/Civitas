@@ -195,7 +195,8 @@ public sealed partial class SelectionInspectorPresenter
             Properties: properties,
             UnitStats: null,
             ControlsHint: _localization.Format("inspector.city.hint", activePlanetName),
-            StatusNotice: statusNotice);
+            StatusNotice: statusNotice,
+            HeaderTooltip: string.Create(CultureInfo.InvariantCulture, $"{subtitle}\n{summary}"));
     }
 
     private string ResolveLandmarkPopJobsText(CityLandmarkKind landmark) =>

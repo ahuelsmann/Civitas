@@ -56,7 +56,8 @@ public partial class CommandLedgerHud : CanvasLayer
         (LedgerTabKind.Rankings, "F7", "rankings"),
     ];
 
-    private const float CompactHudWidthThreshold = 1180.0f;
+    private const float CompactHudWidthThreshold = 1460.0f;
+    private const float CompactDockWidthThreshold = 1640.0f;
     private const int MaxInspectorPropertyChips = 14;
 
     private sealed record InspectorPropertyChip(
@@ -123,6 +124,12 @@ public partial class CommandLedgerHud : CanvasLayer
     private bool _isSitePaletteOpen;
 
     private PanelContainer _contextCardPanel = null!;
+    private HBoxContainer _contextHeaderRow = null!;
+    private VBoxContainer _contextTitleCol = null!;
+    private PanelContainer _contextCoordBadge = null!;
+    private Button _contextHelpButton = null!;
+    private bool _showControlsInCard;
+    private bool? _renderedShowControlsInCard;
     private Label _contextTitleLabel = null!;
     private Label _contextSubtitleLabel = null!;
     private Label _contextCoordLabel = null!;
@@ -138,7 +145,7 @@ public partial class CommandLedgerHud : CanvasLayer
     private Label _unitHealthLabel = null!;
     private Label _unitStatsLineLabel = null!;
     private Label _settlementSummaryLabel = null!;
-    private Label _controlsHintLabel = null!;
+    private HBoxContainer _actionsRow = null!;
     private Button _settleButton = null!;
     private Button _upgradeButton = null!;
     private Button _buildSiteToggleButton = null!;
@@ -250,6 +257,8 @@ public partial class CommandLedgerHud : CanvasLayer
     private bool _hasRenderedSnapshot;
     private HudSnapshot _lastSnapshot;
     private bool _isCompactViewport;
+    private bool _isCompactDock;
+    private bool _isNarrowViewport;
     private MapScale? _renderedScale;
     private bool? _renderedGridVisible;
     private bool? _renderedOrbitsVisible;
@@ -281,6 +290,12 @@ public partial class CommandLedgerHud : CanvasLayer
     public void ToggleSitePalette()
     {
         _isSitePaletteOpen = !_isSitePaletteOpen;
+        _hasRenderedSnapshot = false;
+    }
+
+    public void ToggleInspectorHelp()
+    {
+        _showControlsInCard = !_showControlsInCard;
         _hasRenderedSnapshot = false;
     }
 
@@ -356,6 +371,7 @@ public partial class CommandLedgerHud : CanvasLayer
         _hudRoot = new Control
         {
             Name = "HudRoot",
+            Theme = CivitasUiTheme.SharedHudTheme,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         _hudRoot.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -535,60 +551,6 @@ public partial class CommandLedgerHud : CanvasLayer
     private string FormatCityBuildToolName(CityBuildTool tool) =>
         Loc.Get(GetCityToolLabelKey(tool));
 
-    private static SpaceUnitState? ResolveDisplaySpaceUnit(
-        MultiScaleCampaignSession campaign,
-        MapScale scale,
-        int? selectedSpaceUnitId)
-    {
-        if (!selectedSpaceUnitId.HasValue)
-        {
-            return null;
-        }
-
-        IReadOnlyList<SpaceUnitState> units = scale == MapScale.Galaxy
-            ? campaign.GalaxySession.Units
-            : campaign.ActiveStarSystemSession.Units;
-
-        foreach (SpaceUnitState unit in units)
-        {
-            if (unit.Id == selectedSpaceUnitId.Value)
-            {
-                return unit;
-            }
-        }
-
-        return null;
-    }
-
-    private static PlanetaryUnitState? ResolveDisplayUnit(
-        PlanetTurnSession session,
-        int? selectedPlanetUnitId,
-        HexCoord? selectedCoord)
-    {
-        if (selectedPlanetUnitId.HasValue &&
-            session.TryGetUnit(selectedPlanetUnitId.Value, out PlanetaryUnitState? explicitUnit) &&
-            explicitUnit.IsAlive &&
-            string.Equals(explicitUnit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
-        {
-            return explicitUnit;
-        }
-
-        if (selectedCoord.HasValue)
-        {
-            foreach (PlanetaryUnitState unit in session.Units)
-            {
-                if (unit.IsAlive &&
-                    unit.Position == selectedCoord.Value &&
-                    string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
-                {
-                    return unit;
-                }
-            }
-        }
-
-        return null;
-    }
-
     public override void _Input(InputEvent @event)
     {
         if (!IsLedgerOpen || @event is not InputEventKey keyEvent || !keyEvent.Pressed || keyEvent.Echo)
@@ -616,7 +578,34 @@ public partial class CommandLedgerHud : CanvasLayer
         }
 
         bool compact = width > 0.0f && width < CompactHudWidthThreshold;
+        bool compactDock = width > 0.0f && width < CompactDockWidthThreshold;
+        bool narrow = width > 0.0f && width < 640.0f;
+        bool narrowChanged = _isNarrowViewport != narrow;
         _isCompactViewport = compact;
+        _isCompactDock = compactDock;
+        _isNarrowViewport = narrow;
+        if (narrowChanged)
+        {
+            bool? prevYield = _renderedYieldOverlayActive;
+            MapScale? prevScale = _renderedYieldOverlayScale;
+            _undoRedoDirty = true;
+            _renderedGridVisible = null;
+            _renderedOrbitsVisible = null;
+            _renderedViewMode = null;
+            _renderedTimeMode = null;
+            _renderedYieldOverlayActive = null;
+            _renderedYieldOverlayScale = null;
+            SyncUndoRedoButtons();
+            if (_hasRenderedSnapshot)
+            {
+                SyncCameraToggleButtons(_lastSnapshot.GridVisible, _lastSnapshot.OrbitsVisible, _lastSnapshot.Scale, _lastSnapshot.ViewMode, _lastSnapshot.TimeMode);
+            }
+
+            if (prevYield.HasValue && prevScale.HasValue)
+            {
+                UpdateYieldOverlayButton(prevYield.Value, prevScale.Value);
+            }
+        }
 
         bool hideSpacers = compact;
         if (_topLeftSpacer is not null)
@@ -634,14 +623,15 @@ public partial class CommandLedgerHud : CanvasLayer
             _topBarFlow.Alignment = compact ? FlowContainer.AlignmentMode.Center : FlowContainer.AlignmentMode.Begin;
         }
 
+        float toolbarTop = MathF.Max(compact ? 142.0f : 84.0f, GetTopBarBottomEdge() > 0.0f ? GetTopBarBottomEdge() + 8.0f : 0.0f);
         if (_cityToolbarPanel is not null)
         {
-            _cityToolbarPanel.OffsetTop = compact ? 134.0f : 78.0f;
+            _cityToolbarPanel.OffsetTop = toolbarTop;
         }
 
         if (_planetSiteToolbarPanel is not null)
         {
-            _planetSiteToolbarPanel.OffsetTop = compact ? 134.0f : 78.0f;
+            _planetSiteToolbarPanel.OffsetTop = toolbarTop;
         }
 
         if (_foodNameLabel is not null)
@@ -657,18 +647,18 @@ public partial class CommandLedgerHud : CanvasLayer
 
         if (_contextCardPanel is not null)
         {
-            float cardWidth = compact ? MathF.Max(280.0f, MathF.Min(360.0f, width - 24.0f)) : 424.0f;
+            float cardWidth = compact ? MathF.Max(300.0f, MathF.Min(390.0f, width - 28.0f)) : 460.0f;
             _contextCardPanel.CustomMinimumSize = new Vector2(cardWidth, 0.0f);
             _contextCardPanel.OffsetRight = 14.0f + cardWidth;
 
-            float bottomOffset = width > 0.0f && width < 560.0f
-                ? -168.0f
-                : (width > 0.0f && width < 960.0f ? -120.0f : -14.0f);
+            float bottomOffset = width > 0.0f && width < 640.0f
+                ? -210.0f
+                : (width > 0.0f && width < 1380.0f ? -132.0f : -14.0f);
             _contextCardPanel.OffsetBottom = bottomOffset;
 
             if (_inspectorPropertiesGrid is not null)
             {
-                _inspectorPropertiesGrid.Columns = width > 0.0f && width < 380.0f ? 1 : 2;
+                _inspectorPropertiesGrid.Columns = width > 0.0f && width < 400.0f ? 1 : 2;
             }
         }
 
@@ -676,7 +666,7 @@ public partial class CommandLedgerHud : CanvasLayer
         {
             if (_dockTabButtons.TryGetValue(tab, out Button? dockButton))
             {
-                HudKeycapFactory.SetButtonLabel(dockButton, compact ? string.Empty : Loc.Get($"hud.tabs.{slug}_short"));
+                HudKeycapFactory.SetButtonLabel(dockButton, compactDock ? string.Empty : Loc.Get($"hud.tabs.{slug}_short"));
             }
         }
 

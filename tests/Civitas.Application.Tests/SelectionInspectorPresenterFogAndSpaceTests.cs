@@ -71,7 +71,7 @@ internal sealed class SelectionInspectorPresenterFogAndSpaceTests
         {
             Assert.That(snap.IsUnexplored, Is.False);
             Assert.That(snap.Properties.Any(p => p.Label == "Weather" && p.Value == "Out of Sight (Explored)"), Is.True);
-            Assert.That(snap.Properties.Any(p => p.Label == "Yield" && p.Value.Contains("Storm", StringComparison.Ordinal)), Is.False);
+            Assert.That(snap.Properties.Any(p => p.Label == "Yield" && (p.Value.Contains("Storm", StringComparison.Ordinal) || (p.Tooltip?.Contains("Storm", StringComparison.Ordinal) ?? false))), Is.False);
         }
     }
 
@@ -123,7 +123,7 @@ internal sealed class SelectionInspectorPresenterFogAndSpaceTests
                         earth.Fog.GetVisibility(adj) != VisibilityState.Unexplored)
                     {
                         SelectionInspectorSnapshot adjSnap = presenter.Inspect(campaign, MapScale.Planet, adj, isFogEnabled: true);
-                        Assert.That(adjSnap.Properties.Any(p => p.Label == "Yield" && p.Value.Contains("Ash +1F", StringComparison.Ordinal)), Is.False);
+                        Assert.That(adjSnap.Properties.Any(p => p.Label == "Yield" && (p.Value.Contains("Ash +1F", StringComparison.Ordinal) || (p.Tooltip?.Contains("Ash +1F", StringComparison.Ordinal) ?? false))), Is.False);
                     }
                 }
             }

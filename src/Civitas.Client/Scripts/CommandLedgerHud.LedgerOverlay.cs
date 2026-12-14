@@ -71,12 +71,12 @@ public partial class CommandLedgerHud
     {
         foreach ((LedgerTabKind tab, Button button) in _dockTabButtons)
         {
-            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: isOpen && tab == activeTab, brassAccent: true, padH: 9, padV: 5, fontSize: 14);
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: isOpen && tab == activeTab, brassAccent: true, padH: 7, padV: 6, fontSize: 16);
         }
 
         foreach ((LedgerTabKind tab, Button button) in _overlayTabButtons)
         {
-            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: isOpen && tab == activeTab, brassAccent: true, padH: 11, padV: 5, fontSize: 14);
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: isOpen && tab == activeTab, brassAccent: true, padH: 12, padV: 6, fontSize: 16);
         }
     }
 
@@ -283,7 +283,7 @@ public partial class CommandLedgerHud
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _ledgerTitleLabel.AddThemeFontSizeOverride("font_size", 19);
+        _ledgerTitleLabel.AddThemeFontSizeOverride("font_size", 21);
         _ledgerTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
 
         _ledgerCloseButton = HudKeycapFactory.CreateKeycapButton(
@@ -293,11 +293,12 @@ public partial class CommandLedgerHud
             isActive: false,
             placement: KeycapPlacement.Trailing,
             padH: 12,
-            padV: 5,
-            fontSize: 14,
+            padV: 6,
+            fontSize: 15,
+            keycapFontSize: 13,
             name: "LedgerCloseButton",
             tooltipText: Loc.Get("hud.ledger.close_tooltip"));
-        CivitasUiTheme.ApplyPillButtonTheme(_ledgerCloseButton, isActive: false, brassAccent: true, padH: 12, padV: 5, fontSize: 14);
+        CivitasUiTheme.ApplyPillButtonTheme(_ledgerCloseButton, isActive: false, brassAccent: true, padH: 12, padV: 6, fontSize: 15);
         _ledgerCloseButton.Pressed += () => _callbacks?.CloseLedger();
 
         headerRow.AddChild(_ledgerTitleLabel);
@@ -314,10 +315,10 @@ public partial class CommandLedgerHud
                 KeycapAccent.Amber,
                 isActive: false,
                 placement: KeycapPlacement.Leading,
-                padH: 11,
-                padV: 5,
-                fontSize: 14,
-                keycapFontSize: 11,
+                padH: 12,
+                padV: 6,
+                fontSize: 16,
+                keycapFontSize: 13,
                 name: string.Create(CultureInfo.InvariantCulture, $"OverlayTab_{tab}"),
                 tooltipText: Loc.Get($"hud.tabs.{slug}_full"));
             LedgerTabKind capturedTab = tab;
@@ -336,7 +337,7 @@ public partial class CommandLedgerHud
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _ledgerSubtitleLabel.AddThemeFontSizeOverride("font_size", 14);
+        _ledgerSubtitleLabel.AddThemeFontSizeOverride("font_size", 16);
         _ledgerSubtitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
         var ledgerKeyLegend = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };

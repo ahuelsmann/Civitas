@@ -136,7 +136,7 @@ public sealed partial class SelectionInspectorPresenter
                 properties.Add(new(PropLabel("Traversal"), _localization.Get("inspector.starsys.passable_1mp"), InspectorPropertyTone.Positive));
                 if (deposit is { } featureDeposit)
                 {
-                    properties.Add(new(PropLabel("Deposit"), FormatDepositSummary(featureDeposit), InspectorPropertyTone.AccentBrass));
+                    properties.Add(new(PropLabel("Deposit"), FormatDepositSummary(featureDeposit), InspectorPropertyTone.AccentBrass, FormatDepositTooltip(featureDeposit)));
                 }
 
                 break;
@@ -155,7 +155,7 @@ public sealed partial class SelectionInspectorPresenter
                     vis == VisibilityState.Visible ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted));
                 if (deposit is { } spaceDeposit)
                 {
-                    properties.Add(new(PropLabel("Deposit"), FormatDepositSummary(spaceDeposit), InspectorPropertyTone.AccentBrass));
+                    properties.Add(new(PropLabel("Deposit"), FormatDepositSummary(spaceDeposit), InspectorPropertyTone.AccentBrass, FormatDepositTooltip(spaceDeposit)));
                 }
 
                 break;
@@ -180,7 +180,8 @@ public sealed partial class SelectionInspectorPresenter
             Properties: properties,
             UnitStats: unitStats,
             ControlsHint: _localization.Format("inspector.starsys.hint_main", activePlanetName),
-            StatusNotice: statusNotice);
+            StatusNotice: statusNotice,
+            HeaderTooltip: string.Create(CultureInfo.InvariantCulture, $"{subtitle}\n{summary}"));
     }
 
     private void BuildStarSystemSunInfo(
@@ -365,7 +366,7 @@ public sealed partial class SelectionInspectorPresenter
         properties.Add(new(PropLabel("Potential"), potentialText, InspectorPropertyTone.AccentBrass));
         if (orbitDeposit is { } dep)
         {
-            properties.Add(new(PropLabel("OrbitYield"), FormatDepositSummary(dep), InspectorPropertyTone.AccentBrass));
+            properties.Add(new(PropLabel("OrbitYield"), FormatDepositSummary(dep), InspectorPropertyTone.AccentBrass, FormatDepositTooltip(dep)));
         }
 
         properties.Add(new(PropLabel("DrillDown"), drillDownText, isSimRevealed ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted));

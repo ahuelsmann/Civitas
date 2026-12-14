@@ -99,7 +99,7 @@ public partial class PauseGameMenuOverlay
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _settingsTitleLabel.AddThemeFontSizeOverride("font_size", 21);
+        _settingsTitleLabel.AddThemeFontSizeOverride("font_size", 23);
         _settingsTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
 
         _settingsSubtitleLabel = new Label
@@ -110,7 +110,7 @@ public partial class PauseGameMenuOverlay
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _settingsSubtitleLabel.AddThemeFontSizeOverride("font_size", 12);
+        _settingsSubtitleLabel.AddThemeFontSizeOverride("font_size", 14);
         _settingsSubtitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
         container.AddChild(_settingsTitleLabel);
@@ -230,11 +230,11 @@ public partial class PauseGameMenuOverlay
         {
             Name = "PauseSettingsResetButton",
             Text = Loc.Get("pause.settings.reset"),
-            CustomMinimumSize = new Vector2(0.0f, 38.0f),
+            CustomMinimumSize = new Vector2(0.0f, 44.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             TooltipText = Loc.Get("pause.settings.reset_tooltip"),
         };
-        CivitasUiTheme.ApplyPillButtonTheme(_resetSettingsButton, isActive: false, brassAccent: true, padH: 14, padV: 8, fontSize: 14);
+        CivitasUiTheme.ApplyPillButtonTheme(_resetSettingsButton, isActive: false, brassAccent: true, padH: 14, padV: 9, fontSize: 16);
         EnableKeyboardFocus(_resetSettingsButton);
         _resetSettingsButton.Pressed += () => _settingsCallbacks?.ResetSettings();
 
@@ -245,13 +245,13 @@ public partial class PauseGameMenuOverlay
             isActive: true,
             placement: KeycapPlacement.Trailing,
             padH: 14,
-            padV: 8,
-            fontSize: 14,
-            keycapFontSize: 11,
+            padV: 9,
+            fontSize: 16,
+            keycapFontSize: 13,
             name: "PauseSettingsBackButton",
             tooltipText: Loc.Get("pause.settings.back_tooltip"));
         _settingsBackButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_settingsBackButton, isActive: true, brassAccent: false, padH: 14, padV: 8, fontSize: 14);
+        CivitasUiTheme.ApplyPillButtonTheme(_settingsBackButton, isActive: true, brassAccent: false, padH: 14, padV: 9, fontSize: 16);
         EnableKeyboardFocus(_settingsBackButton);
         _settingsBackButton.Pressed += () => ShowMainMenuView();
 
@@ -412,7 +412,7 @@ public partial class PauseGameMenuOverlay
         var option = new OptionButton
         {
             Name = optionName,
-            CustomMinimumSize = new Vector2(0.0f, 32.0f),
+            CustomMinimumSize = new Vector2(0.0f, 38.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
         for (int i = 0; i < items.Length; i++)
@@ -462,6 +462,8 @@ public partial class PauseGameMenuOverlay
             MinValue = minValue,
             MaxValue = maxValue,
             Step = step,
+            Scrollable = false,
+            MouseForcePassScrollEvents = true,
             CustomMinimumSize = new Vector2(180.0f, 24.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
@@ -474,12 +476,12 @@ public partial class PauseGameMenuOverlay
         {
             Name = $"{sliderName}Value",
             Text = formatValue(minValue),
-            CustomMinimumSize = new Vector2(58.0f, 0.0f),
+            CustomMinimumSize = new Vector2(68.0f, 0.0f),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        valueLabel.AddThemeFontSizeOverride("font_size", 13);
+        valueLabel.AddThemeFontSizeOverride("font_size", 15);
         valueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
         bool isDragging = false;
@@ -546,11 +548,11 @@ public partial class PauseGameMenuOverlay
         var label = new Label
         {
             Text = text,
-            CustomMinimumSize = new Vector2(165.0f, 0.0f),
+            CustomMinimumSize = new Vector2(200.0f, 0.0f),
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        label.AddThemeFontSizeOverride("font_size", 14);
+        label.AddThemeFontSizeOverride("font_size", 16);
         label.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
         return label;
     }

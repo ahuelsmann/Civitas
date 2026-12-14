@@ -6,7 +6,9 @@ using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
+using Civitas.Core.Space;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -158,7 +160,8 @@ public partial class CommandLedgerHud
         MapScale scale,
         PlanetTurnSession session,
         PlanetaryUnitState? selectedUnit,
-        HexCoord? selectedCoord)
+        HexCoord? selectedCoord,
+        bool canRecruitUnits)
     {
         if (_unitActionRow is null || _recruitUnitRow is null)
         {
@@ -167,10 +170,11 @@ public partial class CommandLedgerHud
 
         bool isPlanet = scale == MapScale.Planet;
         _unitActionRow.Visible = isPlanet && selectedUnit is { IsAlive: true };
-        _recruitUnitRow.Visible = isPlanet;
+        bool showRecruit = isPlanet && canRecruitUnits;
+        _recruitUnitRow.Visible = showRecruit;
         if (_recruitUnitScroll is not null)
         {
-            _recruitUnitScroll.Visible = isPlanet;
+            _recruitUnitScroll.Visible = showRecruit;
         }
 
         if (_unitActionRow.Visible && selectedUnit is not null)
@@ -193,7 +197,7 @@ public partial class CommandLedgerHud
 
         UpdateEngineerActionRow(isPlanet, session, selectedUnit);
 
-        if (isPlanet)
+        if (showRecruit)
         {
             HexCoord spawnCoord = session.ResolveRecruitSpawnCoord(selectedCoord, selectedUnit);
             foreach ((UnitKind kind, Button button) in _recruitButtons)
@@ -265,7 +269,7 @@ public partial class CommandLedgerHud
                 {
                     Name = string.Create(CultureInfo.InvariantCulture, $"RecruitVariant_{def.Id}"),
                 };
-                CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: true, padH: 7, padV: 4, fontSize: 12);
+                CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 14);
                 button.MouseForcePassScrollEvents = true;
                 string capturedId = def.Id;
                 button.Pressed += () => _callbacks?.RecruitCatalogUnit(capturedId);
@@ -387,5 +391,59 @@ public partial class CommandLedgerHud
         }
 
         return false;
+    }
+
+    private static SpaceUnitState? ResolveDisplaySpaceUnit(
+        MultiScaleCampaignSession campaign,
+        MapScale scale,
+        int? selectedSpaceUnitId)
+    {
+        if (!selectedSpaceUnitId.HasValue)
+        {
+            return null;
+        }
+
+        IReadOnlyList<SpaceUnitState> units = scale == MapScale.Galaxy
+            ? campaign.GalaxySession.Units
+            : campaign.ActiveStarSystemSession.Units;
+
+        foreach (SpaceUnitState unit in units)
+        {
+            if (unit.Id == selectedSpaceUnitId.Value)
+            {
+                return unit;
+            }
+        }
+
+        return null;
+    }
+
+    private static PlanetaryUnitState? ResolveDisplayUnit(
+        PlanetTurnSession session,
+        int? selectedPlanetUnitId,
+        HexCoord? selectedCoord)
+    {
+        if (selectedPlanetUnitId.HasValue &&
+            session.TryGetUnit(selectedPlanetUnitId.Value, out PlanetaryUnitState? explicitUnit) &&
+            explicitUnit.IsAlive &&
+            string.Equals(explicitUnit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
+        {
+            return explicitUnit;
+        }
+
+        if (selectedCoord.HasValue)
+        {
+            foreach (PlanetaryUnitState unit in session.Units)
+            {
+                if (unit.IsAlive &&
+                    unit.Position == selectedCoord.Value &&
+                    string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
+                {
+                    return unit;
+                }
+            }
+        }
+
+        return null;
     }
 }

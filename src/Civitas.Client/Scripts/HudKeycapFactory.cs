@@ -68,7 +68,7 @@ internal static class HudKeycapFactory
         string keycapText,
         KeycapAccent accent,
         bool isActive = false,
-        int fontSize = 11,
+        int fontSize = 13,
         int? minWidthOverride = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(keycapText);
@@ -103,10 +103,10 @@ internal static class HudKeycapFactory
         KeycapAccent accent,
         bool isActive = false,
         KeycapPlacement placement = KeycapPlacement.Trailing,
-        int padH = 10,
-        int padV = 4,
-        int fontSize = 13,
-        int keycapFontSize = 11,
+        int padH = 11,
+        int padV = 5,
+        int fontSize = 15,
+        int keycapFontSize = 13,
         string? name = null,
         string? tooltipText = null)
     {
@@ -202,8 +202,8 @@ internal static class HudKeycapFactory
         string keycapText,
         string description,
         KeycapAccent accent,
-        int fontSize = 12,
-        int keycapFontSize = 10)
+        int fontSize = 14,
+        int keycapFontSize = 12)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(keycapText);
         ArgumentNullException.ThrowIfNull(description);
@@ -444,10 +444,10 @@ internal static class HudKeycapFactory
     private static int ResolveMinWidth(string keycapText) =>
         keycapText.Length switch
         {
-            <= 1 => 20,
-            2 => 24,
-            3 => 32,
-            _ => 44,
+            <= 1 => 22,
+            2 => 28,
+            3 => 36,
+            _ => 48,
         };
 
     private static void SyncMinimumSize(Button button, MarginContainer margin)

@@ -33,6 +33,7 @@ public partial class SpaceOperationsHud : CanvasLayer
 
     private ILocalizationService Loc => _localization ??= new EmbeddedJsonLocalizationService(CivitasLanguage.English);
 
+    private Control? _root;
     private PanelContainer _panel = null!;
     private Label _headerTitleLabel = null!;
     private Label _headerStatusLabel = null!;
@@ -44,7 +45,7 @@ public partial class SpaceOperationsHud : CanvasLayer
     private Button _buildSpaceportButton = null!;
     private Button _launchProbeButton = null!;
     private Button _launchColonyButton = null!;
-    private HBoxContainer _unitActionRow = null!;
+    private HFlowContainer _unitActionRow = null!;
     private Button _autoExploreButton = null!;
     private Button _landColonyButton = null!;
     private Button _jumpGateButton = null!;
@@ -53,6 +54,7 @@ public partial class SpaceOperationsHud : CanvasLayer
 
     private string _renderedSignature = string.Empty;
     private float _appliedTopOffset = 74.0f;
+    private bool _isUltraNarrow;
 
     public bool ContainsPoint(Vector2 screenPosition) =>
         _panel is { Visible: true } && _panel.GetGlobalRect().HasPoint(screenPosition);
@@ -166,14 +168,14 @@ public partial class SpaceOperationsHud : CanvasLayer
             return;
         }
 
-        HudKeycapFactory.SetButtonLabel(_buildSpaceportButton, Loc.Get("space.btn_spaceport"));
+        HudKeycapFactory.SetButtonLabel(_buildSpaceportButton, _isUltraNarrow ? string.Empty : Loc.Get("space.btn_spaceport"));
         _buildSpaceportButton.TooltipText = Loc.Get("space.btn_spaceport_tooltip");
-        HudKeycapFactory.SetButtonLabel(_launchProbeButton, Loc.Get("space.btn_probe"));
+        HudKeycapFactory.SetButtonLabel(_launchProbeButton, _isUltraNarrow ? string.Empty : Loc.Get("space.btn_probe"));
         _launchProbeButton.TooltipText = Loc.Get("space.btn_probe_tooltip");
-        HudKeycapFactory.SetButtonLabel(_launchColonyButton, Loc.Get("space.btn_colony"));
+        HudKeycapFactory.SetButtonLabel(_launchColonyButton, _isUltraNarrow ? string.Empty : Loc.Get("space.btn_colony"));
         _launchColonyButton.TooltipText = Loc.Get("space.btn_colony_tooltip");
         _autoExploreButton.TooltipText = Loc.Get("space.btn_auto_tooltip");
-        HudKeycapFactory.SetButtonLabel(_landColonyButton, Loc.Get("space.btn_land"));
+        HudKeycapFactory.SetButtonLabel(_landColonyButton, _isUltraNarrow ? string.Empty : Loc.Get("space.btn_land"));
         _landColonyButton.TooltipText = Loc.Get("space.btn_land_tooltip");
         _jumpGateButton.TooltipText = Loc.Get("space.btn_gate_tooltip");
         _returnHomeSystemButton.Text = Loc.Get("space.btn_sol_system");
@@ -185,9 +187,12 @@ public partial class SpaceOperationsHud : CanvasLayer
         var root = new Control
         {
             Name = "SpaceHudRoot",
+            Theme = CivitasUiTheme.SharedHudTheme,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _root = root;
+        root.Resized += UpdateResponsiveWidth;
         AddChild(root);
 
         _panel = new PanelContainer
@@ -197,27 +202,33 @@ public partial class SpaceOperationsHud : CanvasLayer
             AnchorRight = 1.0f,
             AnchorTop = 0.0f,
             AnchorBottom = 0.0f,
-            OffsetLeft = -396.0f,
+            OffsetLeft = -434.0f,
             OffsetRight = -14.0f,
-            OffsetTop = 74.0f,
+            OffsetTop = 84.0f,
             GrowHorizontal = Control.GrowDirection.Begin,
-            CustomMinimumSize = new Vector2(382.0f, 0.0f),
+            CustomMinimumSize = new Vector2(420.0f, 0.0f),
+            ClipContents = true,
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        _panel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 12, marginV: 9));
+        _panel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 14, marginV: 10));
 
-        var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        vbox.AddThemeConstantOverride("separation", 6);
+        var vbox = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        vbox.AddThemeConstantOverride("separation", 7);
 
         var headerRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _headerTitleLabel = new Label
         {
             Text = "Earth (Homeworld)",
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _headerTitleLabel.AddThemeFontSizeOverride("font_size", 14);
+        _headerTitleLabel.AddThemeFontSizeOverride("font_size", 17);
         _headerTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
         _headerStatusLabel = new Label
@@ -225,14 +236,15 @@ public partial class SpaceOperationsHud : CanvasLayer
             Text = "No Spaceport",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _headerStatusLabel.AddThemeFontSizeOverride("font_size", 12);
+        _headerStatusLabel.AddThemeFontSizeOverride("font_size", 15);
         _headerStatusLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
 
         headerRow.AddChild(_headerTitleLabel);
         headerRow.AddChild(_headerStatusLabel);
 
-        var resourceRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        resourceRow.AddThemeConstantOverride("separation", 10);
+        var resourceRow = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        resourceRow.AddThemeConstantOverride("h_separation", 10);
+        resourceRow.AddThemeConstantOverride("v_separation", 3);
         _spaceMetalsLabel = CreateResourceLabel(CivitasUiTheme.CyanAccent);
         _fusionFuelLabel = CreateResourceLabel(CivitasUiTheme.BrassAccent);
         _exoticsLabel = CreateResourceLabel(new Color(0.75f, 0.52f, 0.99f));
@@ -240,8 +252,9 @@ public partial class SpaceOperationsHud : CanvasLayer
         resourceRow.AddChild(_fusionFuelLabel);
         resourceRow.AddChild(_exoticsLabel);
 
-        var launchRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        launchRow.AddThemeConstantOverride("separation", 6);
+        var launchRow = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        launchRow.AddThemeConstantOverride("h_separation", 6);
+        launchRow.AddThemeConstantOverride("v_separation", 5);
 
         _buildSpaceportButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("space.btn_spaceport"),
@@ -249,13 +262,14 @@ public partial class SpaceOperationsHud : CanvasLayer
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 8,
-            padV: 4,
-            fontSize: 13,
+            padH: 9,
+            padV: 5,
+            fontSize: 15,
+            keycapFontSize: 13,
             name: "BuildSpaceportButton",
             tooltipText: Loc.Get("space.btn_spaceport_tooltip"));
         _buildSpaceportButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_buildSpaceportButton, isActive: false, brassAccent: true, padH: 8, padV: 4, fontSize: 13);
+        CivitasUiTheme.ApplyPillButtonTheme(_buildSpaceportButton, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 15);
         _buildSpaceportButton.Pressed += () => _callbacks?.BuildSpaceport();
 
         _launchProbeButton = HudKeycapFactory.CreateKeycapButton(
@@ -264,13 +278,14 @@ public partial class SpaceOperationsHud : CanvasLayer
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 8,
-            padV: 4,
-            fontSize: 13,
+            padH: 9,
+            padV: 5,
+            fontSize: 15,
+            keycapFontSize: 13,
             name: "LaunchProbeButton",
             tooltipText: Loc.Get("space.btn_probe_tooltip"));
         _launchProbeButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_launchProbeButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 13);
+        CivitasUiTheme.ApplyPillButtonTheme(_launchProbeButton, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 15);
         _launchProbeButton.Pressed += () => _callbacks?.LaunchProbe();
 
         _launchColonyButton = HudKeycapFactory.CreateKeycapButton(
@@ -279,13 +294,14 @@ public partial class SpaceOperationsHud : CanvasLayer
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 8,
-            padV: 4,
-            fontSize: 13,
+            padH: 9,
+            padV: 5,
+            fontSize: 15,
+            keycapFontSize: 13,
             name: "LaunchColonyButton",
             tooltipText: Loc.Get("space.btn_colony_tooltip"));
         _launchColonyButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_launchColonyButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 13);
+        CivitasUiTheme.ApplyPillButtonTheme(_launchColonyButton, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 15);
         _launchColonyButton.Pressed += () => _callbacks?.LaunchColonyShip();
 
         launchRow.AddChild(_buildSpaceportButton);
@@ -299,15 +315,16 @@ public partial class SpaceOperationsHud : CanvasLayer
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _unitStatusLabel.AddThemeFontSizeOverride("font_size", 12);
+        _unitStatusLabel.AddThemeFontSizeOverride("font_size", 15);
         _unitStatusLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
-        _unitActionRow = new HBoxContainer
+        _unitActionRow = new HFlowContainer
         {
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _unitActionRow.AddThemeConstantOverride("separation", 6);
+        _unitActionRow.AddThemeConstantOverride("h_separation", 6);
+        _unitActionRow.AddThemeConstantOverride("v_separation", 5);
 
         _autoExploreButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("space.btn_auto"),
@@ -315,9 +332,10 @@ public partial class SpaceOperationsHud : CanvasLayer
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 8,
-            padV: 4,
-            fontSize: 13,
+            padH: 9,
+            padV: 5,
+            fontSize: 15,
+            keycapFontSize: 13,
             name: "AutoExploreButton",
             tooltipText: Loc.Get("space.btn_auto_tooltip"));
         _autoExploreButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -329,13 +347,14 @@ public partial class SpaceOperationsHud : CanvasLayer
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 8,
-            padV: 4,
-            fontSize: 13,
+            padH: 9,
+            padV: 5,
+            fontSize: 15,
+            keycapFontSize: 13,
             name: "LandColonyButton",
             tooltipText: Loc.Get("space.btn_land_tooltip"));
         _landColonyButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_landColonyButton, isActive: false, brassAccent: true, padH: 8, padV: 4, fontSize: 13);
+        CivitasUiTheme.ApplyPillButtonTheme(_landColonyButton, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 15);
         _landColonyButton.Pressed += () => _callbacks?.LandColonyShip();
 
         _jumpGateButton = HudKeycapFactory.CreateKeycapButton(
@@ -344,13 +363,14 @@ public partial class SpaceOperationsHud : CanvasLayer
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 8,
-            padV: 4,
-            fontSize: 13,
+            padH: 9,
+            padV: 5,
+            fontSize: 15,
+            keycapFontSize: 13,
             name: "JumpGateButton",
             tooltipText: Loc.Get("space.btn_gate_tooltip"));
         _jumpGateButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_jumpGateButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 13);
+        CivitasUiTheme.ApplyPillButtonTheme(_jumpGateButton, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 15);
         _jumpGateButton.Pressed += () => _callbacks?.TransitJumpGate();
 
         _unitActionRow.AddChild(_autoExploreButton);
@@ -370,9 +390,11 @@ public partial class SpaceOperationsHud : CanvasLayer
             Name = "ReturnHomeSystemButton",
             Text = Loc.Get("space.btn_sol_system"),
             Visible = false,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             TooltipText = Loc.Get("space.btn_sol_system_tooltip"),
         };
-        CivitasUiTheme.ApplyPillButtonTheme(_returnHomeSystemButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 12);
+        CivitasUiTheme.ApplyPillButtonTheme(_returnHomeSystemButton, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 14);
         _returnHomeSystemButton.Pressed += () => _callbacks?.SwitchToHomeSystem();
 
         vbox.AddChild(headerRow);
@@ -383,8 +405,42 @@ public partial class SpaceOperationsHud : CanvasLayer
         vbox.AddChild(_planetSwitcherFlow);
         vbox.AddChild(_returnHomeSystemButton);
 
-        _panel.AddChild(vbox);
+        var scroll = new ScrollContainer
+        {
+            Name = "SpaceHudScroll",
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Pass,
+        };
+        scroll.AddChild(vbox);
+        _panel.AddChild(scroll);
         root.AddChild(_panel);
+        UpdateResponsiveWidth();
+    }
+
+    private void UpdateResponsiveWidth()
+    {
+        if (_panel is null)
+        {
+            return;
+        }
+
+        float viewportWidth = _root?.Size.X > 0.0f
+            ? _root.Size.X
+            : GetViewport().GetVisibleRect().Size.X;
+        float width = viewportWidth > 0.0f
+            ? MathF.Max(0.0f, MathF.Min(420.0f, viewportWidth - 28.0f))
+            : 420.0f;
+        bool ultraNarrow = viewportWidth > 0.0f && viewportWidth < 260.0f;
+        if (_isUltraNarrow != ultraNarrow)
+        {
+            _isUltraNarrow = ultraNarrow;
+            ApplyLocalization();
+        }
+
+        _panel.CustomMinimumSize = new Vector2(width, 0.0f);
+        _panel.OffsetLeft = -(width + 14.0f);
     }
 
     internal void UpdateState(
@@ -489,17 +545,17 @@ public partial class SpaceOperationsHud : CanvasLayer
             _unitActionRow.Visible = true;
 
             HudKeycapFactory.SetButtonDisabled(_autoExploreButton, false);
-            HudKeycapFactory.SetButtonLabel(_autoExploreButton, Loc.Get(selectedUnit.AutoExplore ? "space.btn_auto_on" : "space.btn_auto"));
+            HudKeycapFactory.SetButtonLabel(_autoExploreButton, _isUltraNarrow ? string.Empty : Loc.Get(selectedUnit.AutoExplore ? "space.btn_auto_on" : "space.btn_auto"));
             CivitasUiTheme.ApplyPillButtonTheme(
                 _autoExploreButton,
                 isActive: selectedUnit.AutoExplore,
                 brassAccent: false,
-                padH: 8,
-                padV: 4,
-                fontSize: 13);
+                padH: 9,
+                padV: 5,
+                fontSize: 15);
             HudKeycapFactory.SetButtonDisabled(_landColonyButton, !canLand);
             HudKeycapFactory.SetButtonDisabled(_jumpGateButton, !canJumpGate);
-            HudKeycapFactory.SetButtonLabel(_jumpGateButton, Loc.Get(activeScale == MapScale.Galaxy ? "space.btn_enter" : "space.btn_gate"));
+            HudKeycapFactory.SetButtonLabel(_jumpGateButton, _isUltraNarrow ? string.Empty : Loc.Get(activeScale == MapScale.Galaxy ? "space.btn_enter" : "space.btn_gate"));
         }
         else
         {
@@ -554,7 +610,7 @@ public partial class SpaceOperationsHud : CanvasLayer
                         planet.Descriptor.BodyKind ?? planet.Session.BodyKind,
                         planet.Descriptor.ArchetypeId ?? planet.Session.PlanetArchetypeId)),
             };
-            CivitasUiTheme.ApplyPillButtonTheme(btn, isActive: isSelected, brassAccent: !planet.IsHomeworld, padH: 8, padV: 3, fontSize: 12);
+            CivitasUiTheme.ApplyPillButtonTheme(btn, isActive: isSelected, brassAccent: !planet.IsHomeworld, padH: 9, padV: 4, fontSize: 14);
             HexCoord capturedCoord = planet.SystemCoord;
             btn.Pressed += () => _callbacks?.SwitchToPlanet(capturedCoord);
             _planetSwitcherFlow.AddChild(btn);
@@ -607,7 +663,7 @@ public partial class SpaceOperationsHud : CanvasLayer
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        label.AddThemeFontSizeOverride("font_size", 12);
+        label.AddThemeFontSizeOverride("font_size", 15);
         label.AddThemeColorOverride("font_color", color);
         return label;
     }

@@ -51,6 +51,28 @@ internal static class CivitasUiTheme
     public static readonly Color ShadowColor = new(0.012f, 0.020f, 0.039f, 0.55f);
     public static readonly Color HairlineDivider = new(0.624f, 0.690f, 0.765f, 0.22f);
 
+    private static Theme? _sharedHudTheme;
+
+    public static Theme SharedHudTheme => _sharedHudTheme ??= CreateHudTheme();
+
+    public static Theme CreateHudTheme()
+    {
+        var theme = new Theme();
+        StyleBoxFlat tooltipPanel = CreateGlassPanelStyle(
+            CyanBorderHover,
+            marginH: 12,
+            marginV: 8,
+            bgOverride: ObsidianOverlay,
+            cornerRadius: 5,
+            borderWidth: 1,
+            shadowSize: 12);
+        theme.SetStylebox("panel", "TooltipPanel", tooltipPanel);
+        theme.SetFontSize("font_size", "TooltipLabel", 14);
+        theme.SetColor("font_color", "TooltipLabel", TextPrimary);
+        theme.SetColor("font_outline_color", "TooltipLabel", new Color(0.02f, 0.03f, 0.06f, 0.9f));
+        return theme;
+    }
+
     public static StyleBoxFlat CreateGlassPanelStyle(
         Color borderColor,
         int marginH = 12,
@@ -115,7 +137,9 @@ internal static class CivitasUiTheme
         bool brassAccent,
         int padH = 10,
         int padV = 4,
-        int fontSize = 12)
+        int fontSize = 15,
+        bool preserveFocus = false,
+        bool passScrollEvents = false)
     {
         ArgumentNullException.ThrowIfNull(button);
 
@@ -132,16 +156,19 @@ internal static class CivitasUiTheme
         button.AddThemeStyleboxOverride("hover", CreateButtonBox(ObsidianButtonHover, hoverBorder, padH, padV));
         button.AddThemeStyleboxOverride("pressed", CreateButtonBox(ObsidianButtonPressed, hoverBorder, padH, padV));
         button.AddThemeStyleboxOverride("disabled", CreateButtonBox(ObsidianButtonDisabled, new Color(normalBorder.R, normalBorder.G, normalBorder.B, 0.16f), padH, padV));
-        button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        if (!preserveFocus)
+        {
+            button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+            button.FocusMode = Control.FocusModeEnum.None;
+        }
 
         button.AddThemeFontSizeOverride("font_size", fontSize);
         button.AddThemeColorOverride("font_color", textColor);
         button.AddThemeColorOverride("font_hover_color", TextPrimary);
         button.AddThemeColorOverride("font_pressed_color", TextPrimary);
         button.AddThemeColorOverride("font_disabled_color", TextMuted);
-        button.FocusMode = Control.FocusModeEnum.None;
         button.MouseFilter = Control.MouseFilterEnum.Stop;
-        button.MouseForcePassScrollEvents = false;
+        button.MouseForcePassScrollEvents = passScrollEvents;
         button.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
         HudKeycapFactory.SyncButtonVisualState(button, isActive, padH, padV, fontSize);
     }
@@ -253,14 +280,14 @@ internal static class CivitasUiTheme
         tree.AddThemeStyleboxOverride("selected", selectedRow);
         tree.AddThemeStyleboxOverride("selected_focus", selectedFocusRow);
 
-        tree.AddThemeFontSizeOverride("font_size", 15);
-        tree.AddThemeFontSizeOverride("title_button_font_size", 14);
+        tree.AddThemeFontSizeOverride("font_size", 17);
+        tree.AddThemeFontSizeOverride("title_button_font_size", 16);
         tree.AddThemeColorOverride("font_color", TextPrimary);
         tree.AddThemeColorOverride("font_selected_color", TextPrimary);
         tree.AddThemeColorOverride("title_button_color", BrassAccent);
         tree.AddThemeColorOverride("guide_color", new Color(0.624f, 0.690f, 0.765f, 0.12f));
-        tree.AddThemeConstantOverride("v_separation", 4);
-        tree.AddThemeConstantOverride("h_separation", 10);
+        tree.AddThemeConstantOverride("v_separation", 6);
+        tree.AddThemeConstantOverride("h_separation", 12);
     }
 
     public static Control CreateVectorIcon(ResourceIconKind kind, Color color, float size = 14.0f)
@@ -291,7 +318,7 @@ internal static class CivitasUiTheme
         var button = new Button
         {
             Name = "EndTurnButton",
-            CustomMinimumSize = new Vector2(190.0f, 48.0f),
+            CustomMinimumSize = new Vector2(210.0f, 52.0f),
             Flat = true,
             FocusMode = Control.FocusModeEnum.None,
             MouseFilter = Control.MouseFilterEnum.Stop,
@@ -331,7 +358,7 @@ internal static class CivitasUiTheme
         };
         row.AddThemeConstantOverride("separation", 7);
 
-        Control playIcon = CreateVectorIcon(ResourceIconKind.PlayArrow, CyanAccent, 14.0f);
+        Control playIcon = CreateVectorIcon(ResourceIconKind.PlayArrow, CyanAccent, 16.0f);
         playIcon.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 
         var turnLabel = new Label
@@ -341,15 +368,15 @@ internal static class CivitasUiTheme
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        turnLabel.AddThemeFontSizeOverride("font_size", 16);
+        turnLabel.AddThemeFontSizeOverride("font_size", 20);
         turnLabel.AddThemeColorOverride("font_color", TextPrimary);
 
         PanelContainer enterKeycap = HudKeycapFactory.CreateKeycapBadge(
             "Enter",
             KeycapAccent.Amber,
             isActive: true,
-            fontSize: 12,
-            minWidthOverride: 48);
+            fontSize: 13,
+            minWidthOverride: 54);
 
         row.AddChild(playIcon);
         row.AddChild(turnLabel);

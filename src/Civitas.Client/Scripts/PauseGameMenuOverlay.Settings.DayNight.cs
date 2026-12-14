@@ -90,7 +90,7 @@ public partial class PauseGameMenuOverlay
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _cycleTotalValueLabel.AddThemeFontSizeOverride("font_size", 13);
+        _cycleTotalValueLabel.AddThemeFontSizeOverride("font_size", 15);
         _cycleTotalValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
         totalRow.AddChild(_cycleTotalSettingLabel);
         totalRow.AddChild(_cycleTotalValueLabel);
@@ -127,14 +127,17 @@ public partial class PauseGameMenuOverlay
             UpdateOnTextChanged = false,
             AccessibilityName = labelText,
             TooltipText = labelText,
-            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
         StyleDurationSpinBox(spinBox);
+        spinBox.MouseForcePassScrollEvents = true;
+        spinBox.GuiInput += ev => ForwardWheelToModalScroll(spinBox, ev);
 
         LineEdit lineEdit = spinBox.GetLineEdit();
         lineEdit.AccessibilityName = labelText;
         lineEdit.TooltipText = labelText;
+        lineEdit.GuiInput += ev => ForwardWheelToModalScroll(lineEdit, ev);
         lineEdit.TextChanged += text =>
         {
             if (text.Contains(',', StringComparison.Ordinal))
@@ -241,7 +244,24 @@ public partial class PauseGameMenuOverlay
         lineEdit.AddThemeStyleboxOverride("read_only", CreateSliderRailStyle(CivitasUiTheme.HairlineDivider, borderWidth: 1));
         lineEdit.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
         lineEdit.AddThemeColorOverride("font_uneditable_color", CivitasUiTheme.TextSecondary);
-        lineEdit.AddThemeFontSizeOverride("font_size", 13);
+        lineEdit.MouseForcePassScrollEvents = true;
+        lineEdit.AddThemeFontSizeOverride("font_size", 15);
+    }
+
+    private void ForwardWheelToModalScroll(Control source, InputEvent ev)
+    {
+        if (ev is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
+        {
+            return;
+        }
+
+        source.AcceptEvent();
+        if (_modalScroll is not null)
+        {
+            float factor = wheel.Factor > 0.0f ? wheel.Factor : 1.0f;
+            int delta = Mathf.RoundToInt(42.0f * factor);
+            _modalScroll.ScrollVertical += wheel.ButtonIndex == MouseButton.WheelUp ? -delta : delta;
+        }
     }
 
     private string[] GetLocalizedDayNightLabels() =>

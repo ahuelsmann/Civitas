@@ -37,14 +37,14 @@ public partial class CommandLedgerHud
         _renderedYieldOverlayScale = activeScale;
         HudKeycapFactory.SetButtonLabel(
             _yieldToggleButton,
-            Loc.Get(isActive ? "hud.toolbar.yields_on" : "hud.toolbar.yields_off"));
+            _isNarrowViewport ? string.Empty : Loc.Get(isActive ? "hud.toolbar.yields_on" : "hud.toolbar.yields_off"));
         CivitasUiTheme.ApplyPillButtonTheme(
             _yieldToggleButton,
             isActive: isActive,
             brassAccent: isActive,
             padH: 10,
             padV: 5,
-            fontSize: 13);
+            fontSize: 15);
     }
 
     private void AttachYieldToggleButton(HBoxContainer cameraControls)
@@ -58,7 +58,7 @@ public partial class CommandLedgerHud
             placement: KeycapPlacement.Trailing,
             padH: 10,
             padV: 5,
-            fontSize: 13,
+            fontSize: 15,
             name: "YieldToggleButton",
             tooltipText: Loc.Get("hud.toolbar.yields_tooltip"));
         _yieldToggleButton.Pressed += () => _onToggleYieldOverlay?.Invoke();

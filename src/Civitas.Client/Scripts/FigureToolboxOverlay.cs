@@ -19,7 +19,7 @@ internal readonly record struct FigureToolboxCallbacks(
 /// </summary>
 public partial class FigureToolboxOverlay : CanvasLayer
 {
-    internal const float PanelWidth = 248.0f;
+    internal const float PanelWidth = 292.0f;
 
     private FigureToolboxCallbacks? _callbacks;
     private ILocalizationService? _localization;
@@ -247,6 +247,7 @@ public partial class FigureToolboxOverlay : CanvasLayer
         _overlayRoot = new Control
         {
             Name = "FigureToolboxRoot",
+            Theme = CivitasUiTheme.SharedHudTheme,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         _overlayRoot.SetAnchorsPreset(Control.LayoutPreset.FullRect);

@@ -36,7 +36,7 @@ public partial class CommandLedgerHud
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _progressionPreviewTitleLabel.AddThemeFontSizeOverride("font_size", 15);
+        _progressionPreviewTitleLabel.AddThemeFontSizeOverride("font_size", 17);
         _progressionPreviewTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
         _progressionPreviewBadgeLabel = new Label
@@ -45,7 +45,7 @@ public partial class CommandLedgerHud
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _progressionPreviewBadgeLabel.AddThemeFontSizeOverride("font_size", 13);
+        _progressionPreviewBadgeLabel.AddThemeFontSizeOverride("font_size", 15);
         _progressionPreviewBadgeLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
 
         _progressionUnlockButton = new Button
@@ -55,7 +55,7 @@ public partial class CommandLedgerHud
             Disabled = true,
             TooltipText = Loc.Get("hud.ledger.unlock_tooltip"),
         };
-        CivitasUiTheme.ApplyPillButtonTheme(_progressionUnlockButton, isActive: false, brassAccent: true, padH: 14, padV: 5, fontSize: 14);
+        CivitasUiTheme.ApplyPillButtonTheme(_progressionUnlockButton, isActive: false, brassAccent: true, padH: 14, padV: 6, fontSize: 15);
         _progressionUnlockButton.Pressed += OnUnlockProgressionNodePressed;
 
         headerRow.AddChild(_progressionPreviewTitleLabel);
@@ -68,7 +68,7 @@ public partial class CommandLedgerHud
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _progressionPreviewImpactLabel.AddThemeFontSizeOverride("font_size", 13);
+        _progressionPreviewImpactLabel.AddThemeFontSizeOverride("font_size", 15);
         _progressionPreviewImpactLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
         previewVbox.AddChild(headerRow);

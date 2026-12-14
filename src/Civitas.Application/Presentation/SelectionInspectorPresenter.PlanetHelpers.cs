@@ -37,6 +37,25 @@ public sealed partial class SelectionInspectorPresenter
             : _localization.Format("inspector.planet.passable", moveCost, defSuffix);
     }
 
+    private string FormatCompactAccess(IGameContentCatalog contentCatalog, TerrainKind terrain, bool hasRoad)
+    {
+        if (!GameContentCatalog.IsTerrainPassable(contentCatalog, terrain))
+        {
+            return terrain.IsWaterTerrain()
+                ? _localization.Get("inspector.planet.impassable_marine")
+                : _localization.Get("inspector.planet.impassable");
+        }
+
+        int defBonus = GetTerrainDefenseBonus(terrain);
+        string defSuffix = defBonus > 0
+            ? _localization.Format("inspector.planet.def_suffix", defBonus)
+            : string.Empty;
+        int moveCost = GameContentCatalog.GetTerrainMovementCost(contentCatalog, terrain);
+        return hasRoad
+            ? _localization.Format("inspector.planet.compact_access_road", moveCost, defSuffix)
+            : _localization.Format("inspector.planet.compact_access", moveCost, defSuffix);
+    }
+
     private static int GetTerrainDefenseBonus(TerrainKind terrain) =>
         terrain switch
         {
@@ -45,108 +64,6 @@ public sealed partial class SelectionInspectorPresenter
             TerrainKind.Marsh or TerrainKind.DesertDunes => 1,
             _ => 0,
         };
-
-    private ResourceYield CalculateFogSafeTileYield(
-        PlanetTurnSession session,
-        TerrainKind terrain,
-        TileResourceDeposit? deposit,
-        TileImprovementKind improvement,
-        HexCoord coord,
-        bool hasRiver,
-        bool hasVisibleVolcanicAsh,
-        bool includeLiveWeather,
-        out string breakdown)
-    {
-        ResourceYield baseYield = session.ContentCatalog.TryGetBiomeByTerrain(terrain, out BiomeDefinition? biome)
-            ? biome.BaseYield
-            : PlanetTurnSession.GetTerrainBaseYield(terrain);
-        long food = baseYield.Food;
-        long materials = baseYield.Materials;
-        long energy = baseYield.Energy;
-        long credits = baseYield.Credits;
-        long spaceMetals = baseYield.SpaceMetals;
-        long fusionFuel = baseYield.FusionFuel;
-        long exotics = baseYield.Exotics;
-        var sources = new List<string>(6);
-
-        void AddYield(ResourceYield yield)
-        {
-            food += yield.Food;
-            materials += yield.Materials;
-            energy += yield.Energy;
-            credits += yield.Credits;
-            spaceMetals += yield.SpaceMetals;
-            fusionFuel += yield.FusionFuel;
-            exotics += yield.Exotics;
-        }
-
-        if (baseYield != ResourceYield.Zero)
-        {
-            sources.Add(_localization.Format("inspector.planet.yield_base", FormatStandardYield(baseYield)));
-        }
-
-        if (deposit is { } dep)
-        {
-            bool needsSpaceport = dep.RequiresSpaceport || dep.Kind.IsSpace();
-            if (!needsSpaceport || session.HasSpaceport)
-            {
-                ResourceYield depYield = dep.ToYield();
-                AddYield(depYield);
-                sources.Add(_localization.Format("inspector.planet.yield_dep", FormatStandardYield(depYield)));
-            }
-        }
-
-        if (improvement != TileImprovementKind.None)
-        {
-            TileResourceDeposit? effectiveImpDeposit =
-                deposit is { } d && (d.RequiresSpaceport || d.Kind.IsSpace()) && !session.HasSpaceport
-                    ? null
-                    : deposit;
-            ResourceYield impBonus = TileImprovementCatalog.GetYieldBonus(improvement, terrain, effectiveImpDeposit, session.ContentCatalog);
-            AddYield(impBonus);
-            if (impBonus != ResourceYield.Zero)
-            {
-                sources.Add(string.Create(CultureInfo.InvariantCulture, $"{_localization.GetImprovementName(improvement)} {FormatStandardYield(impBonus)}"));
-            }
-        }
-
-        if (hasRiver && !terrain.IsWaterTerrain())
-        {
-            food += 1L;
-            sources.Add(_localization.Get("inspector.planet.yield_river"));
-        }
-
-        if (hasVisibleVolcanicAsh)
-        {
-            food += 1L;
-            sources.Add(_localization.Get("inspector.planet.yield_ash"));
-        }
-
-        if (includeLiveWeather && session.HasAtmosphere)
-        {
-            WeatherKind weather = session.GetWeatherAt(coord);
-            if (weather != WeatherKind.Clear && !(weather == WeatherKind.RainCloud && !GameContentCatalog.IsTerrainPassable(session.ContentCatalog, terrain)))
-            {
-                ResourceYield weatherBaseline = new(food: 10, materials: 10, energy: 10, credits: 10);
-                ResourceYield weatherAdjusted = WeatherSimulation.ApplyWeatherToTileYield(weatherBaseline, weather, session.HasSpaceEraUnlocked());
-                food = Math.Max(0L, food + (weatherAdjusted.Food - weatherBaseline.Food));
-                materials = Math.Max(0L, materials + (weatherAdjusted.Materials - weatherBaseline.Materials));
-                energy = Math.Max(0L, energy + (weatherAdjusted.Energy - weatherBaseline.Energy));
-                credits = Math.Max(0L, credits + (weatherAdjusted.Credits - weatherBaseline.Credits));
-                sources.Add(_localization.GetWeatherName(weather));
-            }
-        }
-
-        breakdown = sources.Count > 0 ? string.Join(", ", sources) : _localization.Get("inspector.planet.yield_none");
-        return new ResourceYield(
-            food: (int)Math.Clamp(food, 0L, int.MaxValue),
-            materials: (int)Math.Clamp(materials, 0L, int.MaxValue),
-            energy: (int)Math.Clamp(energy, 0L, int.MaxValue),
-            credits: (int)Math.Clamp(credits, 0L, int.MaxValue),
-            spaceMetals: (int)Math.Clamp(spaceMetals, 0L, int.MaxValue),
-            fusionFuel: (int)Math.Clamp(fusionFuel, 0L, int.MaxValue),
-            exotics: (int)Math.Clamp(exotics, 0L, int.MaxValue));
-    }
 
     private static PlanetaryUnitState? ResolveExplicitPlayerUnit(PlanetTurnSession session, int? selectedPlanetUnitId)
     {
@@ -344,7 +261,7 @@ public sealed partial class SelectionInspectorPresenter
         return null;
     }
 
-    private (string Text, InspectorPropertyTone Tone) FormatPlanetWeather(
+    private (string Text, InspectorPropertyTone Tone, bool IsNoteworthy) FormatPlanetWeather(
         PlanetTurnSession session,
         TerrainKind terrain,
         HexCoord coord,
@@ -352,18 +269,18 @@ public sealed partial class SelectionInspectorPresenter
     {
         if (!session.HasAtmosphere)
         {
-            return (_localization.Get("inspector.planet.airless"), InspectorPropertyTone.Muted);
+            return (_localization.Get("inspector.planet.airless"), InspectorPropertyTone.Muted, true);
         }
 
         if (vis != VisibilityState.Visible)
         {
-            return (_localization.Get("inspector.planet.weather_out_of_sight"), InspectorPropertyTone.Muted);
+            return (_localization.Get("inspector.planet.weather_out_of_sight"), InspectorPropertyTone.Muted, true);
         }
 
         WeatherCell cell = session.GetWeatherCellAt(coord);
         if (!cell.IsActive)
         {
-            return (_localization.Get("inspector.planet.weather_clear"), InspectorPropertyTone.Neutral);
+            return (_localization.Get("inspector.planet.weather_clear"), InspectorPropertyTone.Neutral, false);
         }
 
         string effect = cell.Kind == WeatherKind.RainCloud && !GameContentCatalog.IsTerrainPassable(session.ContentCatalog, terrain)
@@ -375,10 +292,10 @@ public sealed partial class SelectionInspectorPresenter
         InspectorPropertyTone tone = cell.Kind is WeatherKind.Tornado or WeatherKind.Blizzard
             ? InspectorPropertyTone.Warning
             : InspectorPropertyTone.AccentCyan;
-        return (text, tone);
+        return (text, tone, true);
     }
 
-    private (string Text, InspectorPropertyTone Tone) FormatTerritoryAndBorder(
+    private (string Text, InspectorPropertyTone Tone, bool IsNoteworthy) FormatTerritoryAndBorder(
         PlanetTurnSession session,
         HexCoord coord,
         TileBorderState borderState,
@@ -405,21 +322,21 @@ public sealed partial class SelectionInspectorPresenter
             string regime = borderState.CrossingRegime is { } crossingRegime
                 ? _localization.GetBorderCrossingRegimeName(crossingRegime)
                 : _localization.Get("enum.crossing_regime.Standard");
-            return (_localization.Format("inspector.planet.territory_crossing", displayOwner, regime), InspectorPropertyTone.AccentCyan);
+            return (_localization.Format("inspector.planet.territory_crossing", displayOwner, regime), InspectorPropertyTone.AccentCyan, true);
         }
 
         if (borderState.IsBorderTile)
         {
-            return (_localization.Format("inspector.planet.territory_border", displayOwner, _localization.GetBorderTileKindName(borderState.Kind)), InspectorPropertyTone.AccentCyan);
+            return (_localization.Format("inspector.planet.territory_border", displayOwner, _localization.GetBorderTileKindName(borderState.Kind)), InspectorPropertyTone.AccentCyan, true);
         }
 
         if (owner is not null)
         {
             bool isPlayerOwned = string.Equals(owner, playerLabel, StringComparison.Ordinal);
-            return (_localization.Format("inspector.planet.territory_owned", owner), isPlayerOwned ? InspectorPropertyTone.Positive : InspectorPropertyTone.Warning);
+            return (_localization.Format("inspector.planet.territory_owned", owner), isPlayerOwned ? InspectorPropertyTone.Positive : InspectorPropertyTone.Warning, true);
         }
 
-        return (_localization.Get("inspector.planet.territory_unclaimed_frontier"), InspectorPropertyTone.Muted);
+        return (_localization.Get("inspector.planet.territory_unclaimed_frontier"), InspectorPropertyTone.Muted, false);
     }
 
     private string ResolveRivalBorderOwnerName(PlanetTurnSession session, HexCoord coord)
@@ -490,7 +407,8 @@ public sealed partial class SelectionInspectorPresenter
         string planetName,
         IGameContentCatalog contentCatalog,
         string terrainLabel,
-        string passabilityText,
+        string climateText,
+        string compactAccessText,
         InspectorUnitStats? unitStats,
         SpecializedSiteState? visibleSite,
         SettlementStage settlementStage,
@@ -507,7 +425,7 @@ public sealed partial class SelectionInspectorPresenter
                 : string.Create(CultureInfo.InvariantCulture, $" [{unitStats.StatusSummary}]");
             string title = string.Create(CultureInfo.InvariantCulture, $"{unitStats.DisplayName}{selTag}{statusTag}");
             string subtitle = string.Create(CultureInfo.InvariantCulture, $"{planetName} · {unitStats.OwnerDisplay}");
-            string summary = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passabilityText} · {unitStats.PrimaryActionHint}");
+            string summary = string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {compactAccessText} · {unitStats.PrimaryActionHint}");
             if (!string.IsNullOrWhiteSpace(statusNotice))
             {
                 summary = string.Create(CultureInfo.InvariantCulture, $"{summary} · {statusNotice}");
@@ -522,7 +440,7 @@ public sealed partial class SelectionInspectorPresenter
             return (
                 string.Create(CultureInfo.InvariantCulture, $"{visibleSite.Name}{classified}"),
                 string.Create(CultureInfo.InvariantCulture, $"{planetName} · {_localization.GetSiteName(contentCatalog, visibleSite.Kind)}"),
-                string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passabilityText}"));
+                string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {climateText} · {compactAccessText}"));
         }
 
         if (settlementStage != SettlementStage.None)
@@ -536,7 +454,7 @@ public sealed partial class SelectionInspectorPresenter
             return (
                 stageTitle,
                 _localization.Format("inspector.planet.subtitle_player_settlement", planetName),
-                string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {action}"));
+                string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {compactAccessText} · {action}"));
         }
 
         if (!string.IsNullOrWhiteSpace(rivalStructureLabel))
@@ -544,7 +462,7 @@ public sealed partial class SelectionInspectorPresenter
             return (
                 rivalStructureLabel,
                 _localization.Format("inspector.planet.subtitle_rival", planetName),
-                string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passabilityText}"));
+                string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {climateText} · {compactAccessText}"));
         }
 
         if (borderState.IsCrossing)
@@ -552,102 +470,56 @@ public sealed partial class SelectionInspectorPresenter
             return (
                 _localization.Get("inspector.planet.border_crossing_title"),
                 _localization.Format("inspector.planet.border_crossing_subtitle", planetName),
-                string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {passabilityText}"));
+                string.Create(CultureInfo.InvariantCulture, $"{terrainLabel} · {climateText} · {compactAccessText}"));
         }
 
         return (
             terrainLabel,
-            _localization.Format("inspector.planet.hex_subtitle", planetName),
-            string.IsNullOrWhiteSpace(statusNotice) ? passabilityText : string.Create(CultureInfo.InvariantCulture, $"{passabilityText} · {statusNotice}"));
+            string.Create(CultureInfo.InvariantCulture, $"{planetName} · {climateText} · {compactAccessText}"),
+            statusNotice ?? string.Empty);
     }
 
-    private string FormatTileYieldProperty(ResourceYield tileYield, bool isWorked, string breakdown)
+    private string BuildPlanetHeaderTooltip(
+        string terrainLabel,
+        string climateText,
+        string passabilityText,
+        string weatherText,
+        string ownerText,
+        bool hasRoad,
+        string? riverText,
+        string? improvementText)
     {
-        string yieldText = FormatStandardYield(tileYield, includeZero: true);
+        string tooltip = _localization.Format(
+            "inspector.planet.header_tooltip_format",
+            terrainLabel,
+            climateText,
+            passabilityText,
+            weatherText,
+            ownerText);
+
+        if (hasRoad)
+        {
+            tooltip = string.Concat(tooltip, _localization.Format("inspector.planet.header_tooltip_road", _localization.Get("inspector.planet.road_paved")));
+        }
+
+        if (!string.IsNullOrWhiteSpace(riverText))
+        {
+            tooltip = string.Concat(tooltip, _localization.Format("inspector.planet.header_tooltip_river", riverText));
+        }
+
+        if (!string.IsNullOrWhiteSpace(improvementText))
+        {
+            tooltip = string.Concat(tooltip, _localization.Format("inspector.planet.header_tooltip_improve", improvementText));
+        }
+
+        return tooltip;
+    }
+
+    private string FormatTileYieldTooltip(bool isWorked, string breakdown)
+    {
         string workedTag = isWorked
             ? _localization.Get("inspector.planet.yield_worked")
             : _localization.Get("inspector.planet.yield_unworked");
-        return string.Create(CultureInfo.InvariantCulture, $"{yieldText} ({workedTag} · {breakdown})");
-    }
-
-    private static bool HasAdjacentVolcano(PlanetTurnSession session, HexCoord coord, bool isFogEnabled)
-    {
-        foreach (HexDirection dir in HexDirectionExtensions.All)
-        {
-            if (session.Dimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor) &&
-                (!isFogEnabled || session.Fog.GetVisibility(neighbor) != VisibilityState.Unexplored) &&
-                session.GetTerrain(neighbor) == TerrainKind.Volcano)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private string ResolveClimateBiome(
-        PlanetBodyKind bodyKind,
-        PlanetKind planetKind,
-        TerrainKind terrain,
-        int row,
-        int mapHeight)
-    {
-        if (bodyKind == PlanetBodyKind.Moon)
-        {
-            return terrain switch
-            {
-                TerrainKind.Mountain => _localization.Get("inspector.climate.lunar_highlands"),
-                TerrainKind.Hills => _localization.Get("inspector.climate.cratered_rim"),
-                TerrainKind.DesertDunes => _localization.Get("inspector.climate.regolith_drift"),
-                _ => _localization.Get("inspector.climate.lunar_mare"),
-            };
-        }
-
-        if (bodyKind == PlanetBodyKind.DesertWorld || planetKind is PlanetKind.Mars or PlanetKind.AridMars)
-        {
-            return terrain is TerrainKind.Snow or TerrainKind.Glacier
-                ? _localization.Get("inspector.climate.martian_polar")
-                : terrain == TerrainKind.Volcano
-                    ? _localization.Get("inspector.climate.volcanic_shield")
-                    : _localization.Get("inspector.climate.martian_arid");
-        }
-
-        if (bodyKind == PlanetBodyKind.IceWorld || planetKind == PlanetKind.IceWorld)
-        {
-            return _localization.Get("inspector.climate.cryo_ice");
-        }
-
-        if (bodyKind == PlanetBodyKind.Volcanic)
-        {
-            return _localization.Get("inspector.climate.volcanic_shield");
-        }
-
-        if (terrain.IsWaterTerrain())
-        {
-            return terrain == TerrainKind.CoralReef
-                ? _localization.Get("inspector.climate.tropical_reef")
-                : _localization.Get("inspector.climate.marine_basin");
-        }
-
-        double halfH = Math.Max(1.0, (mapHeight - 1) * 0.5);
-        double absLat = Math.Abs(row - halfH) / halfH;
-        if (terrain is TerrainKind.Snow or TerrainKind.Glacier || absLat >= 0.86)
-        {
-            return _localization.Get("inspector.climate.polar_glacial");
-        }
-
-        if (terrain == TerrainKind.Tundra || absLat >= 0.76)
-        {
-            return _localization.Get("inspector.climate.subpolar_boreal");
-        }
-
-        if (terrain is TerrainKind.Desert or TerrainKind.DesertDunes or TerrainKind.Oasis or TerrainKind.Jungle || absLat <= 0.35)
-        {
-            return terrain is TerrainKind.Jungle or TerrainKind.Oasis
-                ? _localization.Get("inspector.climate.tropical_equatorial")
-                : _localization.Get("inspector.climate.subtropical_arid");
-        }
-
-        return _localization.Get("inspector.climate.temperate");
+        return _localization.Format("inspector.planet.yield_tooltip_format", workedTag, breakdown);
     }
 }

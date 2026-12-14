@@ -192,7 +192,7 @@ public partial class CommandLedgerHud
 
             if (_dockTabButtons.TryGetValue(tab, out Button? dockButton))
             {
-                HudKeycapFactory.SetButtonLabel(dockButton, _isCompactViewport ? string.Empty : shortText);
+                HudKeycapFactory.SetButtonLabel(dockButton, _isCompactDock ? string.Empty : shortText);
                 dockButton.TooltipText = fullText;
             }
 
