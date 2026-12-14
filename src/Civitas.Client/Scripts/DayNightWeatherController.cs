@@ -16,6 +16,7 @@ internal enum TimeOfDayMode
     Day = 1,
     Dusk = 2,
     Night = 3,
+    Dawn = 4,
 }
 
 internal static class TimeOfDayModeExtensions
@@ -26,6 +27,7 @@ internal static class TimeOfDayModeExtensions
             TimeOfDayMode.AutoCycle => TimeOfDayMode.Day,
             TimeOfDayMode.Day => TimeOfDayMode.Dusk,
             TimeOfDayMode.Dusk => TimeOfDayMode.Night,
+            TimeOfDayMode.Night => TimeOfDayMode.Dawn,
             _ => TimeOfDayMode.AutoCycle,
         };
 
@@ -36,6 +38,7 @@ internal static class TimeOfDayModeExtensions
             TimeOfDayMode.Day => "Cycle: Day",
             TimeOfDayMode.Dusk => "Cycle: Dusk",
             TimeOfDayMode.Night => "Cycle: Night",
+            TimeOfDayMode.Dawn => "Cycle: Dawn",
             _ => "Cycle: Auto",
         };
 }
@@ -48,6 +51,7 @@ internal static class TimeOfDayModeExtensions
 internal sealed partial class DayNightWeatherController : IDisposable
 {
     private const float FullCycleSeconds = 64.0f;
+    private const float DawnPhase = 0.03f;
     private const float DayPhase = 0.25f;
     private const float DuskPhase = 0.54f;
     private const float NightPhase = 0.82f;
@@ -270,6 +274,22 @@ internal sealed partial class DayNightWeatherController : IDisposable
     public void CycleMode()
     {
         _mode = _mode.CycleNext();
+    }
+
+    public void SetMode(TimeOfDayMode mode, bool immediate = false)
+    {
+        _mode = mode;
+        if (immediate)
+        {
+            _cyclePhase = mode switch
+            {
+                TimeOfDayMode.Day => DayPhase,
+                TimeOfDayMode.Dusk => DuskPhase,
+                TimeOfDayMode.Night => NightPhase,
+                TimeOfDayMode.Dawn => DawnPhase,
+                _ => DayPhase,
+            };
+        }
     }
 
     public string GetActivePhaseLabel()

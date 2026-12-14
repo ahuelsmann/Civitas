@@ -2,8 +2,10 @@ using Civitas.Application.Events;
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Application.Services;
+using Civitas.Application.Settings;
 using Civitas.Application.UndoRedo;
 using Civitas.Core.Generation;
+using Godot;
 
 namespace Civitas.Client;
 
@@ -13,6 +15,8 @@ namespace Civitas.Client;
 /// </summary>
 internal sealed class CivitasClientCompositionRoot
 {
+    public const string UserSettingsResourcePath = "user://settings.json";
+
     public CivitasClientCompositionRoot(
         ICampaignGeneratorService? campaignGenerator = null,
         ICampaignSaveService? campaignSaveService = null,
@@ -23,9 +27,12 @@ internal sealed class CivitasClientCompositionRoot
         IDeveloperToolsPolicy? developerToolsPolicy = null,
         IUndoRedoService? undoRedoService = null,
         IDomainEventBus? domainEventBus = null,
-        ICampaignEventLogService? campaignEventLog = null)
+        ICampaignEventLogService? campaignEventLog = null,
+        IUserSettingsService? userSettingsService = null)
     {
-        LocalizationService = localizationService ?? new EmbeddedJsonLocalizationService(CivitasLanguage.English);
+        UserSettingsService = userSettingsService ?? new UserSettingsService(
+            new JsonFileUserSettingsStore(ProjectSettings.GlobalizePath(UserSettingsResourcePath)));
+        LocalizationService = localizationService ?? new EmbeddedJsonLocalizationService(UserSettingsService.Current.GetLanguage());
         CampaignGenerator = campaignGenerator ?? new AsyncCampaignGeneratorService();
         CampaignSaveService = campaignSaveService ?? new JsonCampaignSaveService();
         CampaignRestoreService = campaignRestoreService ?? new CampaignRestoreService();
@@ -50,6 +57,8 @@ internal sealed class CivitasClientCompositionRoot
         DeveloperToolsPolicy = developerToolsPolicy ?? new DeveloperToolsPolicy(isEnabled: false);
 #endif
     }
+
+    public IUserSettingsService UserSettingsService { get; }
 
     public ILocalizationService LocalizationService { get; }
 

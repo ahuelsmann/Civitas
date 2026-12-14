@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Civitas.Application.Presentation;
+using Civitas.Application.Settings;
 #if DEBUG
 using Civitas.Application.Services;
 #endif
@@ -78,7 +79,8 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
-        LoadSavedLanguagePreference();
+        GetTree().AutoAcceptQuit = false;
+        UserSettings startupSettings = LoadStartupUserSettings();
         SubscribeToLanguageChanges();
 
         SetupLightingAndEnvironment();
@@ -133,14 +135,20 @@ public partial class Main : Node3D
 #endif
 
         _pauseMenu = _compositionRoot.CreatePauseGameMenuOverlay();
-        _pauseMenu.Initialize(new PauseMenuCallbacks(
-            Resume: ClosePauseMenuAndUnlockCamera,
-            QuickSave: QuickSaveFromPauseMenu,
-            QuickLoad: QuickLoadFromPauseMenu,
-            LoadSample: LoadSampleFromPauseMenu,
-            NewGame: NewGameFromPauseMenu,
-            ToggleLanguage: ToggleLanguageFromPauseMenu,
-            Quit: QuitFromPauseMenu));
+        _pauseMenu.Initialize(
+            new PauseMenuCallbacks(
+                Resume: ClosePauseMenuAndUnlockCamera,
+                QuickSave: QuickSaveFromPauseMenu,
+                QuickLoad: QuickLoadFromPauseMenu,
+                LoadSample: LoadSampleFromPauseMenu,
+                NewGame: NewGameFromPauseMenu,
+                ToggleLanguage: ToggleLanguageFromPauseMenu,
+                Quit: QuitFromPauseMenu),
+            new PauseSettingsCallbacks(
+                GetCurrentSettings: GetCurrentSettingsSnapshot,
+                PreviewSettings: PreviewUserSettingsFromPauseMenu,
+                UpdateSettings: updater => UpdateUserSettingsFromPauseMenu(updater, showSavedStatus: true),
+                ResetSettings: ResetUserSettingsFromPauseMenu));
         AddChild(_pauseMenu);
 
         _spaceHud = _compositionRoot.CreateSpaceOperationsHud();
@@ -176,6 +184,8 @@ public partial class Main : Node3D
 #else
             static () => false);
 #endif
+
+        ApplyStartupSceneAndCameraSettings(startupSettings);
 
         string[] userArgs = OS.GetCmdlineUserArgs();
 #if DEBUG
@@ -235,13 +245,27 @@ public partial class Main : Node3D
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
     }
 
+    public override void _Notification(int what)
+    {
+        if ((long)what == NotificationWMCloseRequest)
+        {
+            QuitFromPauseMenu();
+        }
+    }
+
     public override void _ExitTree()
     {
         UnsubscribeFromLanguageChanges();
         UnsubscribeFromDomainEvents();
         CancelPendingBackgroundTasks();
+        bool settingsFlushed = WaitForPendingSettingsSaveBeforeDispose();
 
         (_compositionRoot.CampaignEventLog as IDisposable)?.Dispose();
+        if (settingsFlushed)
+        {
+            (_compositionRoot.UserSettingsService as IDisposable)?.Dispose();
+        }
+
         _sceneBuilder?.Dispose();
     }
 

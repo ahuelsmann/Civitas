@@ -49,6 +49,7 @@ internal sealed partial class DayNightWeatherController
         {
             TimeOfDayMode.Day => DayPhase,
             TimeOfDayMode.Dusk => DuskPhase,
+            TimeOfDayMode.Dawn => DawnPhase,
             _ => NightPhase,
         };
 

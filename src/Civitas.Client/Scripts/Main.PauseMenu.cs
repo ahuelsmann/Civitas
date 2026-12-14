@@ -10,19 +10,11 @@ namespace Civitas.Client;
 public partial class Main
 {
     private const string QuickSaveUserPath = "user://saves/quicksave.json";
-    private const string LanguagePreferenceUserPath = "user://language.txt";
 
-    private readonly SemaphoreSlim _languagePreferenceWriteLock = new(1, 1);
-    private readonly object _languageSaveStateLock = new();
-    private Task _pendingLanguageSaveTask = Task.CompletedTask;
-    private bool _isQuittingLanguageSaves;
     private bool _isLanguageSubscribed;
 
     private static string ResolveQuickSavePath() =>
         ProjectSettings.GlobalizePath(QuickSaveUserPath);
-
-    private static string ResolveLanguagePreferencePath() =>
-        ProjectSettings.GlobalizePath(LanguagePreferenceUserPath);
 
     private static bool HasQuickSaveFile() =>
         File.Exists(ResolveQuickSavePath());
@@ -49,28 +41,6 @@ public partial class Main
         _isLanguageSubscribed = false;
     }
 
-    private void LoadSavedLanguagePreference()
-    {
-        try
-        {
-            string path = ResolveLanguagePreferencePath();
-            if (!File.Exists(path))
-            {
-                return;
-            }
-
-            string raw = File.ReadAllText(path);
-            if (CivitasLanguageExtensions.TryParseCultureCode(raw, out CivitasLanguage saved))
-            {
-                _compositionRoot.LocalizationService.SetLanguage(saved);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            GD.PushWarning($"Unable to read language preference: {ex.Message}");
-        }
-    }
-
     private void ToggleLanguageFromPauseMenu()
     {
         if (_pauseMenu.IsBusy)
@@ -78,20 +48,16 @@ public partial class Main
             return;
         }
 
-        ILocalizationService localization = _compositionRoot.LocalizationService;
-        localization.SetLanguage(localization.CurrentLanguage.ToggleNext());
+        UpdateUserSettingsFromPauseMenu(
+            static settings => settings with
+            {
+                LanguageCode = settings.GetLanguage().ToggleNext().ToCultureCode(),
+            },
+            showSavedStatus: false);
     }
 
     private void OnLanguageChanged(object? sender, CivitasLanguage language)
     {
-        lock (_languageSaveStateLock)
-        {
-            if (!_isQuittingLanguageSaves)
-            {
-                _pendingLanguageSaveTask = SaveLatestLanguagePreferenceAsync();
-            }
-        }
-
         if (!IsInsideTree())
         {
             return;
@@ -113,62 +79,6 @@ public partial class Main
         }
 
         Callable.From(RefreshOnMainThread).CallDeferred();
-    }
-
-    private async Task SaveLatestLanguagePreferenceAsync()
-    {
-        try
-        {
-            await _languagePreferenceWriteLock.WaitAsync().ConfigureAwait(false);
-        }
-        catch (ObjectDisposedException)
-        {
-            return;
-        }
-
-        string? tempPath = null;
-        try
-        {
-            CivitasLanguage latest = _compositionRoot.LocalizationService.CurrentLanguage;
-            string path = ResolveLanguagePreferencePath();
-            string? directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrWhiteSpace(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
-            await File.WriteAllTextAsync(tempPath, latest.ToCultureCode()).ConfigureAwait(false);
-            File.Move(tempPath, path, overwrite: true);
-            tempPath = null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            GD.PushWarning($"Unable to persist language preference: {ex.Message}");
-        }
-        finally
-        {
-            if (tempPath is not null)
-            {
-                try
-                {
-                    if (File.Exists(tempPath))
-                    {
-                        File.Delete(tempPath);
-                    }
-                }
-                catch (IOException)
-                {
-                    // Best-effort temp file cleanup.
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    // Best-effort temp file cleanup.
-                }
-            }
-
-            _languagePreferenceWriteLock.Release();
-        }
     }
 
     private static string? ResolveSampleUniversePath()
@@ -231,6 +141,16 @@ public partial class Main
             return;
         }
 
+        if (_pauseMenu.IsSettingsOpen)
+        {
+            if (keycode == Key.Escape)
+            {
+                _pauseMenu.ShowMainMenuView();
+            }
+
+            return;
+        }
+
         switch (keycode)
         {
             case Key.Escape:
@@ -284,12 +204,7 @@ public partial class Main
     private void QuitFromPauseMenu()
     {
         CancelPendingBackgroundTasks();
-        Task pendingSave;
-        lock (_languageSaveStateLock)
-        {
-            _isQuittingLanguageSaves = true;
-            pendingSave = _pendingLanguageSaveTask;
-        }
+        Task pendingSave = BeginQuittingSettingsSaves();
 
         UnsubscribeFromLanguageChanges();
         if (pendingSave.IsCompleted)
@@ -299,16 +214,16 @@ public partial class Main
         }
 
         _pauseMenu.SetBusy(true);
-        _ = QuitAfterPendingLanguageSaveAsync(pendingSave);
+        _ = QuitAfterPendingSettingsSaveAsync(pendingSave);
     }
 
-    private async Task QuitAfterPendingLanguageSaveAsync(Task pendingSave)
+    private async Task QuitAfterPendingSettingsSaveAsync(Task pendingSave)
     {
         try
         {
             await pendingSave.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(true);
         }
-        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or OperationCanceledException)
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or OperationCanceledException or InvalidOperationException)
         {
             // Best-effort flush before exiting.
         }

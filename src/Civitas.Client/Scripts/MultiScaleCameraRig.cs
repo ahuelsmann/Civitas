@@ -20,7 +20,6 @@ public partial class MultiScaleCameraRig : Node3D
     private const float MouseRotateSensitivity = 0.28f;
     private const float BlendSpeed = 10.0f;
     private const float ZoomInFactor = 0.88f;
-    private const float ZoomOutFactor = 1.0f / ZoomInFactor;
     private const float RayNormalEpsilon = 1e-4f;
 
     private const float CityMinOrthoSize = 2.2f;
@@ -91,12 +90,16 @@ public partial class MultiScaleCameraRig : Node3D
     private bool _isChordPanning;
     private bool _suppressOrbitUntilRightRelease;
     private bool _isNavigationLocked;
+    private float _zoomSpeedMultiplier = 1.0f;
+    private float _panSpeedMultiplier = 1.0f;
 
     public MapScale ActiveScale => _activeScale;
     public CameraViewMode ViewMode => _viewMode;
     public float YawDegrees => NormalizeDegrees(_currentYawDegrees);
     public float PitchDegrees => _currentPitchDegrees;
     public float OrthoSize => _currentOrthoSize;
+    public float ZoomSpeedMultiplier => _zoomSpeedMultiplier;
+    public float PanSpeedMultiplier => _panSpeedMultiplier;
     public float GlobalZoomProgress => ComputeGlobalZoomProgress();
     internal Camera3D Camera => _camera;
 
@@ -257,6 +260,12 @@ public partial class MultiScaleCameraRig : Node3D
                 : IsometricPitchDegrees;
             ApplyCameraTransform();
         }
+    }
+
+    public void SetNavigationSpeeds(float zoomSpeed, float panSpeed)
+    {
+        _zoomSpeedMultiplier = float.IsFinite(zoomSpeed) ? Math.Clamp(zoomSpeed, 0.5f, 2.5f) : 1.0f;
+        _panSpeedMultiplier = float.IsFinite(panSpeed) ? Math.Clamp(panSpeed, 0.5f, 2.5f) : 1.0f;
     }
 
     public void ResetView()

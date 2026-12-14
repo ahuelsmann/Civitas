@@ -61,11 +61,13 @@ public partial class MultiScaleCameraRig
 
         if (mouseButton.ButtonIndex == MouseButton.WheelUp)
         {
-            ZoomTowardsCursor(mouseButton.Position, ZoomInFactor);
+            float zoomInFactor = MathF.Pow(ZoomInFactor, _zoomSpeedMultiplier);
+            ZoomTowardsCursor(mouseButton.Position, zoomInFactor);
         }
         else if (mouseButton.ButtonIndex == MouseButton.WheelDown)
         {
-            ZoomTowardsCursor(mouseButton.Position, ZoomOutFactor);
+            float zoomInFactor = MathF.Pow(ZoomInFactor, _zoomSpeedMultiplier);
+            ZoomTowardsCursor(mouseButton.Position, 1.0f / zoomInFactor);
         }
     }
 
@@ -110,7 +112,7 @@ public partial class MultiScaleCameraRig
     private void PanByScreenDelta(Vector2 relativeDelta)
     {
         float viewportHeight = MathF.Max(1.0f, GetViewport().GetVisibleRect().Size.Y);
-        float worldPerPixel = _currentOrthoSize / viewportHeight;
+        float worldPerPixel = (_currentOrthoSize / viewportHeight) * _panSpeedMultiplier;
         (Vector3 rightXZ, Vector3 forwardXZ) = GetCameraGroundAxes();
         _targetPosition += ((-rightXZ * relativeDelta.X) + (forwardXZ * relativeDelta.Y)) * worldPerPixel;
         ClampTargetsToPanBounds();
@@ -143,7 +145,7 @@ public partial class MultiScaleCameraRig
         {
             pan = pan.Normalized();
             (Vector3 rightXZ, Vector3 forwardXZ) = GetCameraGroundAxes();
-            float speed = PanUnitsPerSecond * _currentOrthoSize * dt;
+            float speed = PanUnitsPerSecond * _panSpeedMultiplier * _currentOrthoSize * dt;
             _targetPosition += ((rightXZ * pan.X) + (forwardXZ * pan.Y)) * speed;
             ClampTargetsToPanBounds();
             ClearPendingZoomTarget();

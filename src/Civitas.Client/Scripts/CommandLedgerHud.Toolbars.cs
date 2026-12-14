@@ -154,6 +154,7 @@ public partial class CommandLedgerHud
             TimeOfDayMode.Day => "hud.toolbar.cycle_day",
             TimeOfDayMode.Dusk => "hud.toolbar.cycle_dusk",
             TimeOfDayMode.Night => "hud.toolbar.cycle_night",
+            TimeOfDayMode.Dawn => "hud.toolbar.cycle_dawn",
             _ => "hud.toolbar.cycle_auto",
         };
 

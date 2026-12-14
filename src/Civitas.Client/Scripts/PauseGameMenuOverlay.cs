@@ -1,4 +1,5 @@
 using Civitas.Application.Localization;
+using Civitas.Application.Settings;
 using Civitas.Core.Generation;
 using Civitas.Core.World;
 using Godot;
@@ -14,16 +15,28 @@ internal readonly record struct PauseMenuCallbacks(
     Action ToggleLanguage,
     Action Quit);
 
+internal readonly record struct PauseSettingsCallbacks(
+    Func<UserSettings> GetCurrentSettings,
+    Action<UserSettings> PreviewSettings,
+    Action<Func<UserSettings, UserSettings>> UpdateSettings,
+    Action ResetSettings);
+
 /// <summary>
 /// Obsidian-Slate, Brass, and Cyan centered modal Pause / Game Menu overlay toggled by <c>[Esc]</c>.
 /// </summary>
 public partial class PauseGameMenuOverlay : CanvasLayer
 {
+    private const float MainMenuMinWidth = 440.0f;
+    private const float SettingsMinWidth = 540.0f;
+
     private PauseMenuCallbacks? _callbacks;
+    private PauseSettingsCallbacks? _settingsCallbacks;
     private ILocalizationService? _localization;
     private ILocalizationService? _subscribedLocalization;
 
     private Control _overlayRoot = null!;
+    private PanelContainer _modalPanel = null!;
+    private VBoxContainer _mainMenuContainer = null!;
     private Label _titleLabel = null!;
     private Label _contextLabel = null!;
     private Label _statusLabel = null!;
@@ -32,6 +45,7 @@ public partial class PauseGameMenuOverlay : CanvasLayer
     private Button _quickLoadButton = null!;
     private Button _loadSampleButton = null!;
     private Button _newGameButton = null!;
+    private Button _settingsButton = null!;
     private Button _languageButton = null!;
     private Button _quitButton = null!;
 
@@ -50,6 +64,8 @@ public partial class PauseGameMenuOverlay : CanvasLayer
     private ILocalizationService Loc => _localization ??= new EmbeddedJsonLocalizationService(CivitasLanguage.English);
 
     public bool IsOpen => _overlayRoot is not null && _overlayRoot.Visible;
+
+    public bool IsSettingsOpen => IsOpen && _settingsContainer is not null && _settingsContainer.Visible;
 
     public bool IsBusy => _isBusy;
 
@@ -70,9 +86,10 @@ public partial class PauseGameMenuOverlay : CanvasLayer
         }
     }
 
-    internal void Initialize(PauseMenuCallbacks callbacks)
+    internal void Initialize(PauseMenuCallbacks callbacks, PauseSettingsCallbacks? settingsCallbacks = null)
     {
         _callbacks = callbacks;
+        _settingsCallbacks = settingsCallbacks;
     }
 
     public override void _EnterTree()
@@ -136,14 +153,14 @@ public partial class PauseGameMenuOverlay : CanvasLayer
         };
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 
-        var modalPanel = new PanelContainer
+        _modalPanel = new PanelContainer
         {
             Name = "PauseMenuPanel",
-            CustomMinimumSize = new Vector2(440.0f, 0.0f),
+            CustomMinimumSize = new Vector2(MainMenuMinWidth, 0.0f),
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        modalPanel.AddThemeStyleboxOverride(
+        _modalPanel.AddThemeStyleboxOverride(
             "panel",
             CivitasUiTheme.CreateGlassPanelStyle(
                 CivitasUiTheme.BrassBorderStrong,
@@ -154,8 +171,15 @@ public partial class PauseGameMenuOverlay : CanvasLayer
                 borderWidth: 1,
                 shadowSize: 20));
 
-        var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        vbox.AddThemeConstantOverride("separation", 10);
+        var rootVBox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        rootVBox.AddThemeConstantOverride("separation", 10);
+
+        _mainMenuContainer = new VBoxContainer
+        {
+            Name = "PauseMainMenuContainer",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _mainMenuContainer.AddThemeConstantOverride("separation", 10);
 
         _titleLabel = new Label
         {
@@ -191,6 +215,7 @@ public partial class PauseGameMenuOverlay : CanvasLayer
             tooltipText: Loc.Get("pause.resume_tooltip"));
         CivitasUiTheme.ApplyPillButtonTheme(_resumeButton, isActive: true, brassAccent: false, padH: 14, padV: 9, fontSize: 15);
         _resumeButton.Pressed += () => _callbacks?.Resume();
+        EnableKeyboardFocus(_resumeButton);
 
         _quickSaveButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("pause.quick_save"),
@@ -206,6 +231,7 @@ public partial class PauseGameMenuOverlay : CanvasLayer
             tooltipText: Loc.Get("pause.quick_save_tooltip"));
         CivitasUiTheme.ApplyPillButtonTheme(_quickSaveButton, isActive: false, brassAccent: false, padH: 14, padV: 9, fontSize: 15);
         _quickSaveButton.Pressed += () => _callbacks?.QuickSave();
+        EnableKeyboardFocus(_quickSaveButton);
 
         _quickLoadButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("pause.quick_load"),
@@ -221,6 +247,7 @@ public partial class PauseGameMenuOverlay : CanvasLayer
             tooltipText: Loc.Get("pause.quick_load_tooltip"));
         CivitasUiTheme.ApplyPillButtonTheme(_quickLoadButton, isActive: false, brassAccent: true, padH: 14, padV: 9, fontSize: 15);
         _quickLoadButton.Pressed += () => _callbacks?.QuickLoad();
+        EnableKeyboardFocus(_quickLoadButton);
 
         _loadSampleButton = new Button
         {
@@ -231,6 +258,7 @@ public partial class PauseGameMenuOverlay : CanvasLayer
         };
         CivitasUiTheme.ApplyPillButtonTheme(_loadSampleButton, isActive: false, brassAccent: false, padH: 14, padV: 8, fontSize: 14);
         _loadSampleButton.Pressed += () => _callbacks?.LoadSample();
+        EnableKeyboardFocus(_loadSampleButton);
 
         _newGameButton = new Button
         {
@@ -241,6 +269,18 @@ public partial class PauseGameMenuOverlay : CanvasLayer
         };
         CivitasUiTheme.ApplyPillButtonTheme(_newGameButton, isActive: false, brassAccent: false, padH: 14, padV: 9, fontSize: 15);
         _newGameButton.Pressed += () => _callbacks?.NewGame();
+        EnableKeyboardFocus(_newGameButton);
+
+        _settingsButton = new Button
+        {
+            Name = "PauseSettingsButton",
+            Text = Loc.Get("pause.settings"),
+            CustomMinimumSize = new Vector2(0.0f, 38.0f),
+            TooltipText = Loc.Get("pause.settings_tooltip"),
+        };
+        CivitasUiTheme.ApplyPillButtonTheme(_settingsButton, isActive: false, brassAccent: false, padH: 14, padV: 8, fontSize: 14);
+        EnableKeyboardFocus(_settingsButton);
+        _settingsButton.Pressed += ShowSettingsView;
 
         _languageButton = new Button
         {
@@ -251,6 +291,7 @@ public partial class PauseGameMenuOverlay : CanvasLayer
         };
         CivitasUiTheme.ApplyPillButtonTheme(_languageButton, isActive: false, brassAccent: false, padH: 14, padV: 8, fontSize: 14);
         _languageButton.Pressed += () => _callbacks?.ToggleLanguage();
+        EnableKeyboardFocus(_languageButton);
 
         _quitButton = new Button
         {
@@ -261,6 +302,7 @@ public partial class PauseGameMenuOverlay : CanvasLayer
         };
         CivitasUiTheme.ApplyPillButtonTheme(_quitButton, isActive: false, brassAccent: true, padH: 14, padV: 9, fontSize: 15);
         _quitButton.Pressed += () => _callbacks?.Quit();
+        EnableKeyboardFocus(_quitButton);
 
         _statusLabel = new Label
         {
@@ -274,21 +316,27 @@ public partial class PauseGameMenuOverlay : CanvasLayer
         _statusLabel.AddThemeFontSizeOverride("font_size", 13);
         _statusLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
-        vbox.AddChild(_titleLabel);
-        vbox.AddChild(_contextLabel);
-        vbox.AddChild(CreateHorizontalDivider());
-        vbox.AddChild(_resumeButton);
-        vbox.AddChild(_quickSaveButton);
-        vbox.AddChild(_quickLoadButton);
-        vbox.AddChild(_loadSampleButton);
-        vbox.AddChild(_newGameButton);
-        vbox.AddChild(_languageButton);
-        vbox.AddChild(_quitButton);
-        vbox.AddChild(CreateHorizontalDivider());
-        vbox.AddChild(_statusLabel);
+        _mainMenuContainer.AddChild(_titleLabel);
+        _mainMenuContainer.AddChild(_contextLabel);
+        _mainMenuContainer.AddChild(CreateHorizontalDivider());
+        _mainMenuContainer.AddChild(_resumeButton);
+        _mainMenuContainer.AddChild(_quickSaveButton);
+        _mainMenuContainer.AddChild(_quickLoadButton);
+        _mainMenuContainer.AddChild(_loadSampleButton);
+        _mainMenuContainer.AddChild(_newGameButton);
+        _mainMenuContainer.AddChild(_settingsButton);
+        _mainMenuContainer.AddChild(_languageButton);
+        _mainMenuContainer.AddChild(_quitButton);
 
-        modalPanel.AddChild(vbox);
-        center.AddChild(modalPanel);
+        _settingsContainer = BuildSettingsView();
+
+        rootVBox.AddChild(_mainMenuContainer);
+        rootVBox.AddChild(_settingsContainer);
+        rootVBox.AddChild(CreateHorizontalDivider());
+        rootVBox.AddChild(_statusLabel);
+
+        _modalPanel.AddChild(rootVBox);
+        center.AddChild(_modalPanel);
         _overlayRoot.AddChild(backdrop);
         _overlayRoot.AddChild(center);
         AddChild(_overlayRoot);
@@ -303,6 +351,7 @@ public partial class PauseGameMenuOverlay : CanvasLayer
         bool hasSampleUniverse,
         string? statusMessage = null)
     {
+        ShowMainMenuView(resetStatus: false);
         UpdateContext(turnNumber, seed, activePlanetName, activeScale, hasQuickSave, hasSampleUniverse);
         if (!string.IsNullOrWhiteSpace(statusMessage))
         {
@@ -314,6 +363,51 @@ public partial class PauseGameMenuOverlay : CanvasLayer
         }
 
         _overlayRoot.Visible = true;
+        if (IsInsideTree())
+        {
+            _resumeButton.GrabFocus();
+        }
+    }
+
+    internal void ShowMainMenuView(bool resetStatus = true)
+    {
+        if (_mainMenuContainer is null || _settingsContainer is null || _modalPanel is null)
+        {
+            return;
+        }
+
+        bool returningFromSettings = _settingsContainer.Visible;
+        _activeDraggingSlider = null;
+        _settingsContainer.Visible = false;
+        _mainMenuContainer.Visible = true;
+        _modalPanel.CustomMinimumSize = new Vector2(MainMenuMinWidth, 0.0f);
+        if (resetStatus && !_isBusy)
+        {
+            SetLocalizedStatus("pause.status_default", isError: false, isSuccess: false);
+        }
+
+        if (returningFromSettings && _overlayRoot.Visible && IsInsideTree())
+        {
+            _settingsButton.GrabFocus();
+        }
+    }
+
+    internal void ShowSettingsView()
+    {
+        if (_isBusy || _mainMenuContainer is null || _settingsContainer is null || _modalPanel is null)
+        {
+            return;
+        }
+
+        _mainMenuContainer.Visible = false;
+        _settingsContainer.Visible = true;
+        _modalPanel.CustomMinimumSize = new Vector2(SettingsMinWidth, 0.0f);
+        SyncSettingsValues(_settingsCallbacks?.GetCurrentSettings() ?? UserSettings.Default);
+        SetLocalizedStatus("pause.settings.status_ready", isError: false, isSuccess: false);
+        if (IsInsideTree())
+        {
+            _languageOption.GrabFocus();
+        }
     }
 
     internal void UpdateContext(
@@ -336,6 +430,7 @@ public partial class PauseGameMenuOverlay : CanvasLayer
 
     public void Close()
     {
+        ShowMainMenuView(resetStatus: false);
         if (_overlayRoot is not null)
         {
             _overlayRoot.Visible = false;
@@ -470,11 +565,16 @@ public partial class PauseGameMenuOverlay : CanvasLayer
         _newGameButton.Text = Loc.Get("pause.new_game");
         _newGameButton.TooltipText = Loc.Get("pause.new_game_tooltip");
 
+        _settingsButton.Text = Loc.Get("pause.settings");
+        _settingsButton.TooltipText = Loc.Get("pause.settings_tooltip");
+
         _languageButton.Text = Loc.Get("pause.language_button");
         _languageButton.TooltipText = Loc.Get("pause.language_tooltip");
 
         _quitButton.Text = Loc.Get("pause.quit");
         _quitButton.TooltipText = Loc.Get("pause.quit_tooltip");
+
+        ApplySettingsLocalization();
 
         if (_statusFormatter is not null)
         {
@@ -512,8 +612,10 @@ public partial class PauseGameMenuOverlay : CanvasLayer
             : Loc.Get("pause.quick_load_empty_tooltip");
         _loadSampleButton.Disabled = _isBusy || !_hasSampleUniverse;
         _newGameButton.Disabled = _isBusy;
+        _settingsButton.Disabled = _isBusy;
         _languageButton.Disabled = _isBusy;
         _quitButton.Disabled = false;
+        SyncSettingsDisabledState();
     }
 
     private static ColorRect CreateHorizontalDivider()
