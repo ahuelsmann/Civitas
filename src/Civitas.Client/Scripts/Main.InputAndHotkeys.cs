@@ -1,4 +1,5 @@
 using Civitas.Application.Presentation;
+using Civitas.Application.UndoRedo;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
@@ -188,6 +189,12 @@ public partial class Main
         if (_pauseMenu.IsOpen)
         {
             HandlePauseMenuKey(keyEvent.Keycode);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (TryHandleUndoRedoShortcut(keyEvent))
+        {
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -467,19 +474,23 @@ public partial class Main
         {
             int attackerId = _pendingAttackUnitId.Value;
             _pendingAttackUnitId = null;
-            if (_sceneBuilder.Session.TryExecuteUnitAction(attackerId, UnitActionKind.Attack, clickedCoord))
+            bool attacked = ExecuteUndoableCommand(
+                new PlanetUnitActionCommand(_sceneBuilder.Session, attackerId, UnitActionKind.Attack, clickedCoord),
+                () =>
+                {
+                    _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary;
+                    if (ResolveSelectedPlanetUnit() is { } attacker)
+                    {
+                        _selectedCoord = attacker.Position;
+                    }
+                    else
+                    {
+                        _selectedPlanetUnitId = null;
+                        _isSettlerSelected = false;
+                    }
+                });
+            if (attacked)
             {
-                _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary;
-                if (ResolveSelectedPlanetUnit() is { } attacker)
-                {
-                    _selectedCoord = attacker.Position;
-                }
-                else
-                {
-                    _selectedPlanetUnitId = null;
-                    _isSettlerSelected = false;
-                }
-
                 _sceneBuilder.RefreshPlanetBorders();
                 RefreshHudAndWorld();
                 return;
@@ -549,10 +560,34 @@ public partial class Main
         }
 
         _citySelectedCoord = clickedCoord;
-        bool applied = _sceneBuilder.TryApplyCityTool(_activeCityTool, clickedCoord, out _cityStatusMessage);
-        if (applied && IsUniqueLandmarkTool(_activeCityTool))
+        if (_activeCityTool == CityBuildTool.Inspect)
         {
-            _activeCityTool = CityBuildTool.Inspect;
+            _ = _sceneBuilder.TryApplyCityTool(CityBuildTool.Inspect, clickedCoord, out _cityStatusMessage);
+        }
+        else if (_sceneBuilder.TryCreateCityEditCommand(
+                     _activeCityTool,
+                     clickedCoord,
+                     out CityEditCommand? cityCommand,
+                     out string successMessage,
+                     out string failureMessage) &&
+                 cityCommand is not null)
+        {
+            bool applied = ExecuteUndoableCommand(cityCommand, () =>
+            {
+                _cityStatusMessage = successMessage;
+                if (IsUniqueLandmarkTool(_activeCityTool))
+                {
+                    _activeCityTool = CityBuildTool.Inspect;
+                }
+            });
+            if (!applied)
+            {
+                _cityStatusMessage = failureMessage;
+            }
+        }
+        else
+        {
+            _ = _sceneBuilder.TryApplyCityTool(_activeCityTool, clickedCoord, out _cityStatusMessage);
         }
 
         _cachedEconomy = _sceneBuilder.ComputeEconomy();

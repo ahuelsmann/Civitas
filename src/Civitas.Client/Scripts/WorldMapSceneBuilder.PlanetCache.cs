@@ -81,6 +81,11 @@ internal sealed partial class WorldMapSceneBuilder
         return layer;
     }
 
+    /// <summary>Returns whether the active cached planet layer is stale relative to terrain/border state.</summary>
+    public bool IsActivePlanetStaticLayerDirty() =>
+        _activePlanetLayerEntry is null ||
+        _activePlanetLayerEntry.StaticSignature != ComputePlanetStaticSignature();
+
     /// <summary>Frees every cached planet layer (new campaign, load, or shutdown).</summary>
     public void ClearPlanetLayerCache()
     {

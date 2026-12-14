@@ -1,5 +1,6 @@
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
+using Civitas.Application.UndoRedo;
 using Civitas.Core.City;
 using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
@@ -19,6 +20,8 @@ internal readonly record struct HudCallbacks(
     Action<MapScale> JumpToScale,
     Action Settle,
     Action UpgradeCamp,
+    Action Undo,
+    Action Redo,
     Action ToggleGrid,
     Action ToggleOrbits,
     Action ToggleViewMode,
@@ -67,6 +70,9 @@ public partial class CommandLedgerHud : CanvasLayer
     private ISelectionInspectorPresenter? _inspectorPresenter;
     private ILocalizationService? _localization;
     private ILocalizationService? _subscribedLocalization;
+    private IUndoRedoService? _undoRedoService;
+    private IUndoRedoService? _subscribedUndoRedo;
+    private bool _undoRedoDirty = true;
 
     private ILocalizationService Loc => _localization ??= new EmbeddedJsonLocalizationService(CivitasLanguage.English);
 
@@ -145,6 +151,8 @@ public partial class CommandLedgerHud : CanvasLayer
     private readonly Dictionary<UnitKind, Button> _recruitButtons = [];
 
     private HBoxContainer _dockRow = null!;
+    private Button _undoButton = null!;
+    private Button _redoButton = null!;
     private Button _gridToggleButton = null!;
     private Button _orbitToggleButton = null!;
     private Control _orbitToggleDivider = null!;
@@ -306,12 +314,14 @@ public partial class CommandLedgerHud : CanvasLayer
     public override void _EnterTree()
     {
         SubscribeToLocalization();
+        SubscribeToUndoRedo();
         ApplyLocalization();
     }
 
     public override void _ExitTree()
     {
         UnsubscribeFromLocalization();
+        UnsubscribeFromUndoRedo();
     }
 
     private void SubscribeToLocalization()
@@ -358,6 +368,7 @@ public partial class CommandLedgerHud : CanvasLayer
         BuildLedgerOverlay(_hudRoot);
 
         SyncScaleButtons(MapScale.Planet);
+        SyncUndoRedoButtons();
         SyncCameraToggleButtons(isGridVisible: true, isOrbitsVisible: true, MapScale.Planet, CameraViewMode.Isometric25D, TimeOfDayMode.AutoCycle);
         SyncLedgerTabButtons(isOpen: false, _activeLedgerTab);
         OnHudViewportResized();
@@ -475,6 +486,11 @@ public partial class CommandLedgerHud : CanvasLayer
             activeCityMap?.Population ?? 0,
             cityFingerprint,
             selectedShowcaseFigure);
+
+        if (_undoRedoDirty)
+        {
+            SyncUndoRedoButtons();
+        }
 
         if (_hasRenderedSnapshot && current == _lastSnapshot)
         {

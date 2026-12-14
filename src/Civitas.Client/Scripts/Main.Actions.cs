@@ -2,8 +2,10 @@ using System.Globalization;
 #if DEBUG
 using Civitas.Application.Services;
 #endif
+using Civitas.Application.UndoRedo;
 using Civitas.Core.City;
 using Civitas.Core.Generation;
+using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Space;
@@ -91,6 +93,7 @@ public partial class Main
 #endif
         _activeSeed = nextSeed;
         _sceneBuilder.ApplyCampaign(nextSeed, generated);
+        _compositionRoot.UndoRedoService.Clear("new_seed");
 
         RemoveChild(_cityLayer);
         _cityLayer.QueueFree();
@@ -183,33 +186,41 @@ public partial class Main
 
         if (ResolveSelectedPlanetUnit() is { Kind: UnitKind.Settler } selectedSettler)
         {
-            if (_sceneBuilder.Session.TryExecuteUnitAction(selectedSettler.Id, UnitActionKind.FoundSettlement))
-            {
-                _isSettlerSelected = false;
-                _selectedPlanetUnitId = null;
-                _pendingAttackUnitId = null;
-                CancelMovePathDrag();
-                _selectedCoord = selectedSettler.Position;
-                _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary;
-                RefreshHudAndWorld();
-            }
-            else
+            HexCoord settleCoord = selectedSettler.Position;
+            bool settled = ExecuteUndoableCommand(
+                new SettleCommand(_sceneBuilder.Session, selectedSettler.Id),
+                () =>
+                {
+                    _isSettlerSelected = false;
+                    _selectedPlanetUnitId = null;
+                    _pendingAttackUnitId = null;
+                    CancelMovePathDrag();
+                    _selectedCoord = settleCoord;
+                    _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary;
+                });
+
+            if (!settled)
             {
                 _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary ?? "Cannot found settlement here.";
-                RefreshHudAndWorld();
             }
 
+            RefreshHudAndWorld();
             return;
         }
 
-        if (_sceneBuilder.Session.TrySettle())
+        HexCoord fallbackSettleCoord = _sceneBuilder.Session.Settler.Position;
+        if (ExecuteUndoableCommand(
+                new SettleCommand(_sceneBuilder.Session),
+                () =>
+                {
+                    _isSettlerSelected = false;
+                    _selectedPlanetUnitId = null;
+                    _pendingAttackUnitId = null;
+                    CancelMovePathDrag();
+                    _selectedCoord = fallbackSettleCoord;
+                    _unitActionStatusMessage = "Founded Pioneer Camp.";
+                }))
         {
-            _isSettlerSelected = false;
-            _selectedPlanetUnitId = null;
-            _pendingAttackUnitId = null;
-            CancelMovePathDrag();
-            _selectedCoord = _sceneBuilder.Session.Settler.Position;
-            _unitActionStatusMessage = "Founded Pioneer Camp.";
             RefreshHudAndWorld();
         }
     }
@@ -228,6 +239,7 @@ public partial class Main
         }
 
         HexCoord? targetCoord = null;
+        TileImprovementKind? improvementKind = null;
         if (actionKind == UnitActionKind.Attack)
         {
             targetCoord = FindAdjacentHostileTarget(unit.Position);
@@ -240,15 +252,30 @@ public partial class Main
             }
         }
         else if (actionKind == UnitActionKind.BuildImprovement &&
-                 _sceneBuilder.ResolveBuildImprovementTarget(unit, out HexCoord improvementCoord, out _))
+                 _sceneBuilder.ResolveBuildImprovementTarget(unit, out HexCoord improvementCoord, out TileImprovementKind resolvedKind))
         {
             targetCoord = improvementCoord;
+            improvementKind = resolvedKind;
         }
 
         _pendingAttackUnitId = null;
-        bool executed = _sceneBuilder.Session.TryExecuteUnitAction(unit.Id, actionKind, targetCoord);
-        _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary;
-        if (executed && actionKind is UnitActionKind.PatrolBorder or UnitActionKind.Attack)
+        bool executed = ExecuteUndoableCommand(
+            new PlanetUnitActionCommand(_sceneBuilder.Session, unit.Id, actionKind, targetCoord, improvementKind),
+            () =>
+            {
+                _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary;
+                if (!unit.IsAlive)
+                {
+                    _selectedPlanetUnitId = null;
+                    _isSettlerSelected = false;
+                }
+            });
+
+        if (!executed)
+        {
+            _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary;
+        }
+        else if (actionKind is UnitActionKind.PatrolBorder or UnitActionKind.Attack)
         {
             _sceneBuilder.RefreshPlanetBorders();
         }
@@ -256,12 +283,6 @@ public partial class Main
         if (executed && actionKind == UnitActionKind.Terraform)
         {
             RebuildActivePlanetLayer();
-        }
-
-        if (!unit.IsAlive)
-        {
-            _selectedPlanetUnitId = null;
-            _isSettlerSelected = false;
         }
 
         RefreshHudAndWorld();
@@ -275,15 +296,23 @@ public partial class Main
         }
 
         HexCoord spawnCoord = ResolveRecruitSpawnCoord();
-        if (_sceneBuilder.Session.RecruitUnit(kind, spawnCoord) is { } recruited)
+        var command = new RecruitUnitCommand(_sceneBuilder.Session, kind, spawnCoord);
+        if (ExecuteUndoableCommand(
+                command,
+                () =>
+                {
+                    if (command.RecruitedUnit is { } recruited)
+                    {
+                        _selectedPlanetUnitId = recruited.Id;
+                        _isSettlerSelected = recruited.Kind == UnitKind.Settler;
+                        _selectedCoord = recruited.Position;
+                        _pendingAttackUnitId = null;
+                        _unitActionStatusMessage = string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"Recruited {recruited.Spec.DisplayName} at ({recruited.Position.ToOffset().Column}, {recruited.Position.ToOffset().Row}).");
+                    }
+                }))
         {
-            _selectedPlanetUnitId = recruited.Id;
-            _isSettlerSelected = recruited.Kind == UnitKind.Settler;
-            _selectedCoord = recruited.Position;
-            _pendingAttackUnitId = null;
-            _unitActionStatusMessage = string.Create(
-                CultureInfo.InvariantCulture,
-                $"Recruited {recruited.Spec.DisplayName} at ({recruited.Position.ToOffset().Column}, {recruited.Position.ToOffset().Row}).");
             RefreshHudAndWorld();
         }
         else
@@ -357,9 +386,11 @@ public partial class Main
     private void TryUpgradeFromAction()
     {
         if (_cameraRig.ActiveScale == MapScale.Planet &&
-            _sceneBuilder.TryUpgradeSelectedOrActiveCamp(_selectedCoord, out HexCoord upgradedCoord))
+            _sceneBuilder.TryResolveUpgradeTarget(_selectedCoord, out HexCoord upgradedCoord, out bool isSpecializedSite) &&
+            ExecuteUndoableCommand(
+                new UpgradeSettlementCommand(_sceneBuilder.Session, upgradedCoord, isSpecializedSite),
+                () => _selectedCoord = upgradedCoord))
         {
-            _selectedCoord = upgradedCoord;
             RefreshHudAndWorld();
         }
     }
@@ -372,18 +403,23 @@ public partial class Main
         }
 
         HexCoord targetCoord = _selectedCoord ?? _sceneBuilder.Session.Settler.Position;
-        if (_sceneBuilder.Session.TryEstablishSpecializedSite(targetCoord, kind))
+        if (ExecuteUndoableCommand(
+                new EstablishSpecializedSiteCommand(_sceneBuilder.Session, targetCoord, kind),
+                () =>
+                {
+                    _selectedCoord = targetCoord;
+                    _isSettlerSelected = false;
+                    CancelMovePathDrag();
+                }))
         {
-            _selectedCoord = targetCoord;
-            _isSettlerSelected = false;
-            CancelMovePathDrag();
             RefreshHudAndWorld();
         }
     }
 
     private void TryUnlockProgressionNodeFromAction(string nodeId)
     {
-        if (_sceneBuilder.Session.TryUnlockProgressionNode(nodeId))
+        string nodeTitle = _sceneBuilder.Session.Progression.Graph.GetNode(nodeId).Name;
+        if (ExecuteUndoableCommand(new UnlockProgressionNodeCommand(_sceneBuilder.Session, nodeId, nodeTitle)))
         {
             RefreshHudAndWorld();
         }
@@ -391,7 +427,7 @@ public partial class Main
 
     private void TryBuildSpaceportFromAction()
     {
-        if (_sceneBuilder.Campaign.TryBuildSpaceport())
+        if (ExecuteUndoableCommand(new BuildSpaceportCommand(_sceneBuilder.Campaign)))
         {
             RefreshHudAndWorld();
         }
@@ -401,6 +437,7 @@ public partial class Main
     {
         if (_sceneBuilder.Campaign.LaunchSpaceProbe() is { } probe)
         {
+            _compositionRoot.UndoRedoService.Clear("space_action");
             _selectedSpaceUnitId = probe.Id;
             _starSystemSelectedCoord = probe.Position;
             if (_cameraRig.ActiveScale == MapScale.Planet)
@@ -416,6 +453,7 @@ public partial class Main
     {
         if (_sceneBuilder.Campaign.LaunchColonyShip() is { } ship)
         {
+            _compositionRoot.UndoRedoService.Clear("space_action");
             _selectedSpaceUnitId = ship.Id;
             _starSystemSelectedCoord = ship.Position;
             if (_cameraRig.ActiveScale == MapScale.Planet)
@@ -444,6 +482,7 @@ public partial class Main
 
         if (toggled)
         {
+            _compositionRoot.UndoRedoService.Clear("space_action");
             RefreshHudAndWorld();
         }
     }
@@ -458,6 +497,7 @@ public partial class Main
         if (_sceneBuilder.Campaign.TryLandColonyShip(_selectedSpaceUnitId.Value, out ColonizedBody? colony) &&
             colony is not null)
         {
+            _compositionRoot.UndoRedoService.Clear("space_action");
             _selectedSpaceUnitId = null;
             SwitchToPlanetFromAction(colony.Descriptor.SystemCoord);
         }
@@ -475,6 +515,7 @@ public partial class Main
             _sceneBuilder.Campaign.TryTransitJumpGateToGalaxy(_selectedSpaceUnitId.Value, out SpaceUnitState? galUnit) &&
             galUnit is not null)
         {
+            _compositionRoot.UndoRedoService.Clear("space_action");
             _selectedSpaceUnitId = galUnit.Id;
             _galaxySelectedCoord = galUnit.Position;
             _cameraRig.JumpToScale(MapScale.Galaxy);
@@ -484,6 +525,7 @@ public partial class Main
                  _sceneBuilder.Campaign.TryEnterStarSystemFromGalaxy(_selectedSpaceUnitId.Value, out SpaceUnitState? sysUnit) &&
                  sysUnit is not null)
         {
+            _compositionRoot.UndoRedoService.Clear("space_action");
             _selectedSpaceUnitId = sysUnit.Id;
             _starSystemSelectedCoord = sysUnit.Position;
             RebuildActivePlanetLayer();
@@ -499,6 +541,7 @@ public partial class Main
             return;
         }
 
+        _compositionRoot.UndoRedoService.Clear("switch_planet");
         _cameraRig.JumpToScale(MapScale.Planet);
         RefreshHudAndWorld();
     }
@@ -509,6 +552,8 @@ public partial class Main
         {
             return;
         }
+
+        _compositionRoot.UndoRedoService.Clear("switch_planet");
 
         CancelMovePathDrag();
         _sceneBuilder.ClearActiveCitySelection();
@@ -526,6 +571,7 @@ public partial class Main
 
     private void EndTurnFromAction()
     {
+        _compositionRoot.UndoRedoService.Clear("end_turn");
         _sceneBuilder.AdvanceTurn();
 
         MapScale activeScale = _cameraRig.ActiveScale;

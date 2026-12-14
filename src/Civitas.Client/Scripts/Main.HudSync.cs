@@ -103,6 +103,7 @@ public partial class Main
                     _selectedPlanetUnitId,
                     _starSystemSelectedCoord,
                     _galaxySelectedCoord);
+                _compositionRoot.UndoRedoService.ClearOnFogReveal = _sceneBuilder.IsFogEnabled;
                 RefreshOpenLedger(_cameraRig.ActiveScale);
             });
     }

@@ -113,6 +113,9 @@ public partial class CommandLedgerHud
             _timeCycleToggleButton.TooltipText = Loc.Get("hud.toolbar.cycle_tooltip");
         }
 
+        _undoRedoDirty = true;
+        SyncUndoRedoButtons();
+
         if (_endTurnButton is not null)
         {
             CivitasUiTheme.UpdateChamferedEndTurnButton(

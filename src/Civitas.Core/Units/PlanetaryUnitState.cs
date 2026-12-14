@@ -286,6 +286,30 @@ public sealed class PlanetaryUnitState
         }
     }
 
+    internal PlanetaryUnitState CloneForUndoSnapshot()
+    {
+        var copy = new PlanetaryUnitState(
+            Id,
+            Kind,
+            Position,
+            OwnerCivId,
+            MovementPoints,
+            MaxMovementPoints,
+            ActionPoints,
+            MaxActionPoints,
+            Health,
+            IsFortified,
+            IsStealthed);
+        copy.RestoreTransientState(HasRoadStrideBonus, BorderDefenseBonus);
+        return copy;
+    }
+
+    internal void RestoreTransientState(bool hasRoadStrideBonus, int borderDefenseBonus)
+    {
+        HasRoadStrideBonus = hasRoadStrideBonus;
+        BorderDefenseBonus = borderDefenseBonus;
+    }
+
     internal void ConsumeForSettlement()
     {
         Health = 0;

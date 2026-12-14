@@ -1,6 +1,7 @@
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Application.Services;
+using Civitas.Application.UndoRedo;
 using Civitas.Core.Generation;
 
 namespace Civitas.Client;
@@ -18,7 +19,8 @@ internal sealed class CivitasClientCompositionRoot
         ICampaignLedgerPresenter? ledgerPresenter = null,
         ISelectionInspectorPresenter? selectionInspectorPresenter = null,
         ILocalizationService? localizationService = null,
-        IDeveloperToolsPolicy? developerToolsPolicy = null)
+        IDeveloperToolsPolicy? developerToolsPolicy = null,
+        IUndoRedoService? undoRedoService = null)
     {
         LocalizationService = localizationService ?? new EmbeddedJsonLocalizationService(CivitasLanguage.English);
         CampaignGenerator = campaignGenerator ?? new AsyncCampaignGeneratorService();
@@ -26,6 +28,7 @@ internal sealed class CivitasClientCompositionRoot
         CampaignRestoreService = campaignRestoreService ?? new CampaignRestoreService();
         LedgerPresenter = ledgerPresenter ?? new CampaignLedgerPresenter();
         SelectionInspectorPresenter = selectionInspectorPresenter ?? new SelectionInspectorPresenter(LocalizationService);
+        UndoRedoService = undoRedoService ?? new UndoRedoService(LocalizationService);
 #if DEBUG
         DeveloperToolsPolicy = developerToolsPolicy ?? new DeveloperToolsPolicy(isEnabled: true);
 #else
@@ -47,6 +50,8 @@ internal sealed class CivitasClientCompositionRoot
 
     public IDeveloperToolsPolicy DeveloperToolsPolicy { get; }
 
+    public IUndoRedoService UndoRedoService { get; }
+
     public WorldMapSceneBuilder CreateWorldMapSceneBuilder(WorldSeed? initialSeed = null) =>
         new(initialSeed, LedgerPresenter, CampaignGenerator, LocalizationService);
 
@@ -55,6 +60,7 @@ internal sealed class CivitasClientCompositionRoot
         var hud = new CommandLedgerHud { Name = "CommandLedgerHud" };
         hud.SetLocalizationService(LocalizationService);
         hud.SetSelectionInspectorPresenter(SelectionInspectorPresenter);
+        hud.SetUndoRedoService(UndoRedoService);
         return hud;
     }
 

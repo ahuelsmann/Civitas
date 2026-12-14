@@ -91,6 +91,8 @@ public partial class Main : Node3D
             JumpToScale: scale => _cameraRig.JumpToScale(scale),
             Settle: TrySettleFromAction,
             UpgradeCamp: TryUpgradeFromAction,
+            Undo: TryUndoFromAction,
+            Redo: TryRedoFromAction,
             ToggleGrid: ToggleGridVisibility,
             ToggleOrbits: ToggleOrbitsVisibility,
             ToggleViewMode: () => _cameraRig.ToggleViewMode(),
@@ -210,6 +212,8 @@ public partial class Main : Node3D
             _sceneBuilder.SetFogEnabled(false, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _selectedPlanetUnitId, _starSystemSelectedCoord, _galaxySelectedCoord);
         }
 #endif
+
+        ConfigureUndoRedoService();
 
         if (TryResolveCliScale(userArgs, out MapScale requestedScale) &&
             (requestedScale != MapScale.City || _sceneBuilder.HasAnySettlement))

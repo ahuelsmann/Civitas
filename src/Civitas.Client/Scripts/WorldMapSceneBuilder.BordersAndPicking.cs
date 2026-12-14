@@ -78,19 +78,19 @@ internal sealed partial class WorldMapSceneBuilder
         _planetBorder2DMesh.Mesh = border2DSurface.Commit();
     }
 
-    public bool TryUpgradeSelectedOrActiveCamp(HexCoord? selectedCoord, out HexCoord upgradedCoord)
+    public bool TryResolveUpgradeTarget(HexCoord? selectedCoord, out HexCoord targetCoord, out bool isSpecializedSite)
     {
-        if (selectedCoord.HasValue && Session.TryUpgradeSpecializedSite(selectedCoord.Value))
+        if (selectedCoord.HasValue && CanUpgradeSpecializedSite(selectedCoord.Value))
         {
-            upgradedCoord = selectedCoord.Value;
+            targetCoord = selectedCoord.Value;
+            isSpecializedSite = true;
             return true;
         }
 
-        if (selectedCoord.HasValue &&
-            Session.GetSettlementStage(selectedCoord.Value) == SettlementStage.PioneerCamp &&
-            Session.TryUpgradeCampToCity(selectedCoord.Value))
+        if (selectedCoord.HasValue && Session.GetSettlementStage(selectedCoord.Value) == SettlementStage.PioneerCamp)
         {
-            upgradedCoord = selectedCoord.Value;
+            targetCoord = selectedCoord.Value;
+            isSpecializedSite = false;
             return true;
         }
 
@@ -101,27 +101,52 @@ internal sealed partial class WorldMapSceneBuilder
                 continue;
             }
 
-            HexCoord campCoord = HexCoord.FromOffset(
+            targetCoord = HexCoord.FromOffset(
                 tileIndex % PlanetDimensions.Width,
                 tileIndex / PlanetDimensions.Width);
-            if (Session.TryUpgradeCampToCity(campCoord))
-            {
-                upgradedCoord = campCoord;
-                return true;
-            }
+            isSpecializedSite = false;
+            return true;
         }
 
         foreach (SpecializedSiteState site in Session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId))
         {
-            if (Session.TryUpgradeSpecializedSite(site.Position))
+            if (CanUpgradeSpecializedSite(site.Position))
             {
-                upgradedCoord = site.Position;
+                targetCoord = site.Position;
+                isSpecializedSite = true;
                 return true;
             }
         }
 
-        upgradedCoord = default;
+        targetCoord = default;
+        isSpecializedSite = false;
         return false;
+    }
+
+    private bool CanUpgradeSpecializedSite(HexCoord coord)
+    {
+        if (!Session.Sites.TryGetSiteAt(coord, out SpecializedSiteState? site) ||
+            !string.Equals(site.OwnerCivId, PlanetTurnSession.PlayerCivilizationId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        SpecializedSiteSpec spec = SpecializedSiteCatalog.GetSpec(site.Kind);
+        if (spec.UpgradeTarget is null ||
+            !SpecializedSiteCatalog.TryGetUpgradeCost(site.Kind, out Civitas.Core.Economy.ResourceYield upgradeCost))
+        {
+            return false;
+        }
+
+        foreach (var resourceKind in Civitas.Core.Economy.ResourceKindExtensions.All)
+        {
+            if (Session.Stockpile.Get(resourceKind) < upgradeCost.Get(resourceKind))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private Vector3 GetTileTopPosition(HexCoord coord) =>

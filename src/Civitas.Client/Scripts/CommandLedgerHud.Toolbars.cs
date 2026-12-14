@@ -1,6 +1,7 @@
 using System.Globalization;
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
+using Civitas.Application.UndoRedo;
 using Civitas.Core.City;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
@@ -12,6 +13,98 @@ namespace Civitas.Client;
 public partial class CommandLedgerHud
 {
     private VBoxContainer? _bottomRightHub;
+
+    internal void SetUndoRedoService(IUndoRedoService undoRedoService)
+    {
+        ArgumentNullException.ThrowIfNull(undoRedoService);
+        if (ReferenceEquals(_undoRedoService, undoRedoService) && _subscribedUndoRedo is not null)
+        {
+            return;
+        }
+
+        UnsubscribeFromUndoRedo();
+        _undoRedoService = undoRedoService;
+        _undoRedoDirty = true;
+        if (IsInsideTree())
+        {
+            SubscribeToUndoRedo();
+            SyncUndoRedoButtons();
+        }
+    }
+
+    private void SubscribeToUndoRedo()
+    {
+        if (_undoRedoService is null || ReferenceEquals(_subscribedUndoRedo, _undoRedoService))
+        {
+            return;
+        }
+
+        UnsubscribeFromUndoRedo();
+        _subscribedUndoRedo = _undoRedoService;
+        _subscribedUndoRedo.HistoryChanged += OnUndoRedoHistoryChanged;
+    }
+
+    private void UnsubscribeFromUndoRedo()
+    {
+        if (_subscribedUndoRedo is not null)
+        {
+            _subscribedUndoRedo.HistoryChanged -= OnUndoRedoHistoryChanged;
+            _subscribedUndoRedo = null;
+        }
+    }
+
+    private void OnUndoRedoHistoryChanged(object? sender, EventArgs e)
+    {
+        _undoRedoDirty = true;
+        if (!IsInsideTree())
+        {
+            return;
+        }
+
+        if (OS.GetThreadCallerId() == OS.GetMainThreadId())
+        {
+            SyncUndoRedoButtons();
+            return;
+        }
+
+        Callable.From(SyncUndoRedoButtonsIfInsideTree).CallDeferred();
+    }
+
+    private void SyncUndoRedoButtonsIfInsideTree()
+    {
+        if (IsInsideTree() && !IsQueuedForDeletion())
+        {
+            SyncUndoRedoButtons();
+        }
+    }
+
+    private void SyncUndoRedoButtons()
+    {
+        if (_undoButton is null || _redoButton is null)
+        {
+            return;
+        }
+
+        _undoRedoDirty = false;
+        bool canUndo = _undoRedoService?.CanUndo ?? false;
+        bool canRedo = _undoRedoService?.CanRedo ?? false;
+
+        HudKeycapFactory.SetButtonLabel(_undoButton, Loc.Get("hud.toolbar.undo"));
+        HudKeycapFactory.SetKeycapText(_undoButton, Loc.Get("hud.toolbar.undo_keycap"));
+        HudKeycapFactory.SetButtonDisabled(_undoButton, !canUndo);
+        CivitasUiTheme.ApplyPillButtonTheme(_undoButton, isActive: false, brassAccent: canUndo, padH: 9, padV: 5, fontSize: 13);
+        _undoButton.TooltipText = canUndo && _undoRedoService?.NextUndoLabel is { } undoLabel
+            ? Loc.Format("hud.toolbar.undo_tooltip", undoLabel)
+            : Loc.Get("hud.toolbar.undo_empty_tooltip");
+
+        HudKeycapFactory.SetButtonLabel(_redoButton, Loc.Get("hud.toolbar.redo"));
+        HudKeycapFactory.SetKeycapText(_redoButton, Loc.Get("hud.toolbar.redo_keycap"));
+        HudKeycapFactory.SetButtonDisabled(_redoButton, !canRedo);
+        CivitasUiTheme.ApplyPillButtonTheme(_redoButton, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 13);
+        _redoButton.TooltipText = canRedo && _undoRedoService?.NextRedoLabel is { } redoLabel
+            ? Loc.Format("hud.toolbar.redo_tooltip", redoLabel)
+            : Loc.Get("hud.toolbar.redo_empty_tooltip");
+    }
 
     private void SyncCameraToggleButtons(
         bool isGridVisible,
@@ -347,6 +440,50 @@ public partial class CommandLedgerHud
             Alignment = BoxContainer.AlignmentMode.End,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
+        cameraRow.AddThemeConstantOverride("separation", 8);
+
+        var undoRedoPanel = new PanelContainer
+        {
+            Name = "UndoRedoPill",
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false,
+        };
+        undoRedoPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 8, marginV: 5));
+
+        var undoRedoControls = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        undoRedoControls.AddThemeConstantOverride("separation", 6);
+
+        _undoButton = HudKeycapFactory.CreateKeycapButton(
+            Loc.Get("hud.toolbar.undo"),
+            "Ctrl+Z",
+            KeycapAccent.Amber,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 9,
+            padV: 5,
+            fontSize: 13,
+            name: "UndoButton",
+            tooltipText: Loc.Get("hud.toolbar.undo_empty_tooltip"));
+        _undoButton.Pressed += () => _callbacks?.Undo();
+
+        _redoButton = HudKeycapFactory.CreateKeycapButton(
+            Loc.Get("hud.toolbar.redo"),
+            "Ctrl+Y",
+            KeycapAccent.Cyan,
+            isActive: false,
+            placement: KeycapPlacement.Trailing,
+            padH: 9,
+            padV: 5,
+            fontSize: 13,
+            name: "RedoButton",
+            tooltipText: Loc.Get("hud.toolbar.redo_empty_tooltip"));
+        _redoButton.Pressed += () => _callbacks?.Redo();
+
+        undoRedoControls.AddChild(_undoButton);
+        undoRedoControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+        undoRedoControls.AddChild(_redoButton);
+        undoRedoPanel.AddChild(undoRedoControls);
+        cameraRow.AddChild(undoRedoPanel);
 
         var cameraPanel = new PanelContainer
         {

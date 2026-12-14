@@ -65,6 +65,7 @@ public partial class Main
                     _starSystemSelectedCoord = _sceneBuilder.StarSystemMap.EarthCoord;
                     if (!ReferenceEquals(previousSession, _sceneBuilder.Session))
                     {
+                        _compositionRoot.UndoRedoService.Clear("switch_planet");
                         _sceneBuilder.ClearActiveCitySelection();
                         _citySelectedCoord = null;
                         _cityStatusMessage = null;
@@ -98,9 +99,15 @@ public partial class Main
     private bool TryPrepareSwitchToPlanet(HexCoord systemPlanetCoord)
     {
         var profiler = new ScaleTransitionProfiler("SwitchToPlanet " + systemPlanetCoord.ToString());
+        var previousSession = _sceneBuilder.Session;
         if (!_sceneBuilder.Campaign.TrySelectPlanet(systemPlanetCoord))
         {
             return false;
+        }
+
+        if (!ReferenceEquals(previousSession, _sceneBuilder.Session))
+        {
+            _compositionRoot.UndoRedoService.Clear("switch_planet");
         }
 
         profiler.Mark("selectOrGeneratePlanet");

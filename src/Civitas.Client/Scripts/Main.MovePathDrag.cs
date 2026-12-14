@@ -1,4 +1,5 @@
 using Civitas.Application.Presentation;
+using Civitas.Application.UndoRedo;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
@@ -121,11 +122,16 @@ public partial class Main
                     remainingMp -= stepCost;
                 }
 
-                if (passablePrefix.Count > 0 && _sceneBuilder.Session.TryMoveUnitAlongPath(selectedUnit.Id, passablePrefix))
+                if (passablePrefix.Count > 0)
                 {
-                    _selectedCoord = selectedUnit.Position;
-                    _isSettlerSelected = selectedUnit.Kind == UnitKind.Settler && selectedUnit.IsAlive;
-                    _unitActionStatusMessage = null;
+                    _ = ExecuteUndoableCommand(
+                        new MoveUnitCommand(_sceneBuilder.Session, selectedUnit.Id, passablePrefix),
+                        () =>
+                        {
+                            _selectedCoord = selectedUnit.Position;
+                            _isSettlerSelected = selectedUnit.Kind == UnitKind.Settler && selectedUnit.IsAlive;
+                            _unitActionStatusMessage = null;
+                        });
                 }
             }
             else if (ResolveSelectedSpaceUnit(activeScale) is { } spaceUnit)
@@ -162,6 +168,7 @@ public partial class Main
 
                 if (moved && ResolveSelectedSpaceUnit(activeScale) is { } updated)
                 {
+                    _compositionRoot.UndoRedoService.Clear("space_action");
                     if (activeScale == MapScale.StarSystem)
                     {
                         _starSystemSelectedCoord = updated.Position;

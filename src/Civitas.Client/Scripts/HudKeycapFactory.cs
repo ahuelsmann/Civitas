@@ -263,6 +263,28 @@ internal static class HudKeycapFactory
         SyncMinimumSize(button, binding.Margin);
     }
 
+    public static void SetKeycapText(Button button, string keycapText)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+        ArgumentException.ThrowIfNullOrWhiteSpace(keycapText);
+
+        if (!ButtonBindings.TryGetValue(button, out KeycapButtonBinding? binding))
+        {
+            return;
+        }
+
+        if (string.Equals(binding.LastKeycapText, keycapText, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        binding.LastKeycapText = keycapText;
+        binding.KeycapLabel.Text = keycapText;
+        binding.KeycapBadge.CustomMinimumSize = new Vector2(ResolveMinWidth(keycapText), 0.0f);
+        RefreshButtonBinding(button, binding);
+        SyncMinimumSize(button, binding.Margin);
+    }
+
     public static void SetButtonDisabled(Button button, bool disabled)
     {
         ArgumentNullException.ThrowIfNull(button);

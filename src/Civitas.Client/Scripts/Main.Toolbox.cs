@@ -2,6 +2,7 @@
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Application.Services;
+using Civitas.Application.UndoRedo;
 using Civitas.Core.Simulation;
 using Civitas.Core.Units;
 using Civitas.Core.World;
@@ -64,21 +65,37 @@ public partial class Main
             return;
         }
 
-        _ = _sceneBuilder.TryDescribeOccupyingFigureAt(targetCoord, out string? replacedLabel);
+        bool willReplace = _sceneBuilder.TryDescribeOccupyingFigureAt(targetCoord, out string? replacedLabel);
         ILocalizationService loc = _compositionRoot.LocalizationService;
         string figureName = loc.Get(entry.LocalizationNameKey);
         (int col, int row) = targetCoord.ToOffset();
+        string actionKey = willReplace ? "undo.action.toolbox_replace" : "undo.action.toolbox_place";
 
         if (entry.UnitKind is { } unitKind)
         {
-            if (_sceneBuilder.PlaceOrReplaceToolboxUnit(targetCoord, unitKind, out PlanetaryUnitState? placedUnit, out _, out _) &&
-                placedUnit is not null)
+            PlanetaryUnitState? placedUnit = null;
+            var command = new ToolboxPlanetActionCommand(
+                _sceneBuilder.Session,
+                () => _sceneBuilder.PlaceOrReplaceToolboxUnit(targetCoord, unitKind, out placedUnit, out _, out _),
+                _sceneBuilder.CaptureShowcaseFiguresForActiveSession,
+                entries => _sceneBuilder.RestoreShowcaseFiguresForActiveSession(entries),
+                actionKey,
+                unitKind);
+
+            if (ExecuteUndoableCommand(
+                    command,
+                    () =>
+                    {
+                        if (placedUnit is not null)
+                        {
+                            _selectedCoord = placedUnit.Position;
+                            _selectedPlanetUnitId = placedUnit.Id;
+                            _isSettlerSelected = placedUnit.Kind == UnitKind.Settler;
+                            _pendingAttackUnitId = null;
+                            _unitActionStatusMessage = FormatToolboxPlacementMessage(loc, figureName, replacedLabel, col, row);
+                        }
+                    }))
             {
-                _selectedCoord = placedUnit.Position;
-                _selectedPlanetUnitId = placedUnit.Id;
-                _isSettlerSelected = placedUnit.Kind == UnitKind.Settler;
-                _pendingAttackUnitId = null;
-                _unitActionStatusMessage = FormatToolboxPlacementMessage(loc, figureName, replacedLabel, col, row);
                 RefreshHudAndWorld();
             }
 
@@ -86,15 +103,29 @@ public partial class Main
         }
 
         if (entry.ShowcaseKind is { } showcaseKind &&
-            _sceneBuilder.TryResolvePlanetCoord(targetCoord, out HexCoord canonicalCoord) &&
-            _sceneBuilder.PlaceOrReplaceShowcaseFigure(canonicalCoord, showcaseKind, out _, out _))
+            _sceneBuilder.TryResolvePlanetCoord(targetCoord, out HexCoord canonicalCoord))
         {
-            _selectedCoord = canonicalCoord;
-            _selectedPlanetUnitId = null;
-            _isSettlerSelected = false;
-            _pendingAttackUnitId = null;
-            _unitActionStatusMessage = FormatToolboxPlacementMessage(loc, figureName, replacedLabel, col, row);
-            RefreshHudAndWorld();
+            var command = new ToolboxPlanetActionCommand(
+                _sceneBuilder.Session,
+                () => _sceneBuilder.PlaceOrReplaceShowcaseFigure(canonicalCoord, showcaseKind, out _, out _),
+                _sceneBuilder.CaptureShowcaseFiguresForActiveSession,
+                entries => _sceneBuilder.RestoreShowcaseFiguresForActiveSession(entries),
+                actionKey,
+                new LocalizedKeyArg(FigureToolboxCatalog.GetShowcaseNameKey(showcaseKind)));
+
+            if (ExecuteUndoableCommand(
+                    command,
+                    () =>
+                    {
+                        _selectedCoord = canonicalCoord;
+                        _selectedPlanetUnitId = null;
+                        _isSettlerSelected = false;
+                        _pendingAttackUnitId = null;
+                        _unitActionStatusMessage = FormatToolboxPlacementMessage(loc, figureName, replacedLabel, col, row);
+                    }))
+            {
+                RefreshHudAndWorld();
+            }
         }
     }
 

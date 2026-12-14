@@ -76,6 +76,16 @@ public sealed class BorderGrid
     /// </summary>
     public void Clear() => Array.Clear(_tiles);
 
+    internal void RestoreTiles(ReadOnlySpan<TileBorderState> tiles)
+    {
+        if (tiles.Length != _tiles.Length)
+        {
+            throw new ArgumentException($"Expected {_tiles.Length} border tiles, got {tiles.Length}.", nameof(tiles));
+        }
+
+        tiles.CopyTo(_tiles);
+    }
+
     /// <summary>
     /// Computes the 6-bit <see cref="HexEdgeMask"/> indicating which neighboring hex directions connect
     /// from canonical offset coordinates <c>(col, row)</c> to adjacent border or crossing tiles.

@@ -205,6 +205,12 @@ public sealed class RivalNationState
         return true;
     }
 
+    internal void RestoreSettlerState(SettlerUnit settler, ReadOnlySpan<VisibilityState> fogStates)
+    {
+        Settler = settler;
+        FogGrid.RestoreStates(fogStates);
+    }
+
     /// <summary>
     /// Atomically validates the entire <paramref name="steps"/> path before moving the living Settler,
     /// deducting terrain movement cost and revealing Fog radius 2 at every traversed step.

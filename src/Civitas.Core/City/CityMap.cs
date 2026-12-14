@@ -422,6 +422,28 @@ public sealed class CityMap
     }
 
     /// <summary>
+    /// Captures an immutable in-memory snapshot of this city's tile layout, population, and spaceport state.
+    /// </summary>
+    public CityMapSnapshot CaptureSnapshot() =>
+        new(PlanetCoord, CitySeed, (CityTileState[])_tiles.Clone(), Population, HasSpaceport);
+
+    /// <summary>
+    /// Restores this city's tile layout, population, and spaceport state from <paramref name="snapshot"/>.
+    /// </summary>
+    public void RestoreSnapshot(CityMapSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.PlanetCoord != PlanetCoord || snapshot.CitySeed != CitySeed || snapshot.Tiles.Length != _tiles.Length)
+        {
+            throw new ArgumentException("Snapshot belongs to a different CityMap instance.", nameof(snapshot));
+        }
+
+        Array.Copy(snapshot.Tiles, _tiles, _tiles.Length);
+        Population = snapshot.Population;
+        HasSpaceport = snapshot.HasSpaceport;
+    }
+
+    /// <summary>
     /// Advances the city by one turn: deterministically grows road-connected zones within Energy thresholds
     /// (<c>0 -&gt; 1</c> free, <c>1 -&gt; 2</c> requires Energy &gt;= 2, <c>2 -&gt; 3</c> requires Energy &gt;= 4)
     /// and recalculates <see cref="Population"/>.

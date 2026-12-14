@@ -129,6 +129,16 @@ public sealed class FogGrid
         }
     }
 
+    internal void RestoreStates(ReadOnlySpan<VisibilityState> states)
+    {
+        if (states.Length != _states.Length)
+        {
+            throw new ArgumentException($"Expected {_states.Length} visibility states, got {states.Length}.", nameof(states));
+        }
+
+        states.CopyTo(_states);
+    }
+
     /// <summary>
     /// Counts how many tiles currently have visibility <paramref name="state"/>.
     /// </summary>
