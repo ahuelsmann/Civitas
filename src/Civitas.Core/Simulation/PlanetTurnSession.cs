@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Civitas.Core.AI;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
+using Civitas.Core.Events;
 using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
 using Civitas.Core.Progression;
@@ -56,6 +57,7 @@ public sealed partial class PlanetTurnSession
     private AiSimulationCoordinator? _aiCoordinator;
     private WorldSeed _weatherSeed;
     private bool _hasManualSpaceport;
+    private DomainEventCollector _events = new();
 
     /// <summary>
     /// Initializes a new planetary turn session at Turn 1 with the active Settler revealed in Fog of War.
@@ -298,11 +300,52 @@ public sealed partial class PlanetTurnSession
     public bool HasPlayerCounterIntelligence => Sites.HasCounterIntelligence(PlayerCivilizationId);
 
     /// <summary>
+    /// Gets the deterministic domain event collector recording actions and turn transitions for this session.
+    /// </summary>
+    public DomainEventCollector Events => _events;
+
+    /// <summary>
+    /// Gets the optional celestial body name stamped onto planetary domain events for multi-planet attribution.
+    /// </summary>
+    public string? PlanetName { get; private set; }
+
+    internal void AttachEventCollector(DomainEventCollector collector, string? planetName = null)
+    {
+        ArgumentNullException.ThrowIfNull(collector);
+        _events = collector;
+        if (!string.IsNullOrWhiteSpace(planetName))
+        {
+            PlanetName = planetName;
+        }
+    }
+
+    internal void SyncTurnNumber(int turnNumber)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(turnNumber, 1);
+        TurnNumber = turnNumber;
+    }
+
+    /// <summary>
     /// Attempts to unlock progression node <paramref name="nodeId"/> using <see cref="Stockpile"/> credits
     /// and enforcing all prerequisite, exclusive-fork, and cross-tree constraints.
     /// </summary>
-    public bool TryUnlockProgressionNode(string nodeId) =>
-        Progression.TryUnlock(nodeId);
+    public bool TryUnlockProgressionNode(string nodeId)
+    {
+        if (!Progression.TryUnlock(nodeId))
+        {
+            return false;
+        }
+
+        ProgressionNode unlocked = Progression.Graph.GetNode(nodeId);
+        _events.Record(new TechUnlockedEvent(
+            TurnNumber,
+            unlocked.Id,
+            unlocked.Name,
+            unlocked.Tree,
+            unlocked.Era,
+            unlocked.CreditCost));
+        return true;
+    }
 
     /// <summary>
     /// Gets the current Settler unit state.

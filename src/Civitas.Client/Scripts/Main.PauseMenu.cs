@@ -552,6 +552,8 @@ public partial class Main
         _sceneBuilder.ApplyCampaign(restored.WorldSeed, restored);
         _sceneBuilder.RestoreShowcaseFiguresForActiveSession(showcaseFigures);
         _compositionRoot.UndoRedoService.Clear("load_campaign");
+        _compositionRoot.CampaignEventLog.Clear();
+        restored.Events.Clear();
 
         MapScale targetScale = restored.ActiveScale;
         if (targetScale == MapScale.City)

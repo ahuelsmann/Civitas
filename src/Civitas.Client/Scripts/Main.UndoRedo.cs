@@ -1,5 +1,7 @@
+using Civitas.Application.Events;
 using Civitas.Application.UndoRedo;
 using Civitas.Core.AI;
+using Civitas.Core.Events;
 using Civitas.Core.Simulation;
 using Civitas.Core.Units;
 using Civitas.Core.World;
@@ -24,20 +26,31 @@ public partial class Main
         private readonly Func<ClientSelectionMemento> _captureSelection;
         private readonly Action<ClientSelectionMemento> _applySelection;
         private readonly Action? _onAfterFirstExecute;
+        private readonly Func<IReadOnlyList<IDomainEvent>> _drainEmittedEvents;
+        private readonly Action<IReadOnlyList<IDomainEvent>> _republishRedoEvents;
+        private readonly Action<IReadOnlyList<long>> _revertUndoEvents;
 
         private bool _hasExecutedOnce;
         private ClientSelectionMemento _beforeSelection;
         private ClientSelectionMemento _afterSelection;
+        private IReadOnlyList<IDomainEvent> _emittedEvents = [];
+        private long[] _emittedSequenceNumbers = [];
 
         public ClientUndoCommand(
             IGameCommand inner,
             Func<ClientSelectionMemento> captureSelection,
             Action<ClientSelectionMemento> applySelection,
+            Func<IReadOnlyList<IDomainEvent>> drainEmittedEvents,
+            Action<IReadOnlyList<IDomainEvent>> republishRedoEvents,
+            Action<IReadOnlyList<long>> revertUndoEvents,
             Action? onAfterFirstExecute = null)
         {
             _inner = inner;
             _captureSelection = captureSelection;
             _applySelection = applySelection;
+            _drainEmittedEvents = drainEmittedEvents;
+            _republishRedoEvents = republishRedoEvents;
+            _revertUndoEvents = revertUndoEvents;
             _onAfterFirstExecute = onAfterFirstExecute;
         }
 
@@ -55,6 +68,7 @@ public partial class Main
                 }
 
                 _applySelection(_afterSelection);
+                _republishRedoEvents(_emittedEvents);
                 return true;
             }
 
@@ -67,6 +81,10 @@ public partial class Main
             _onAfterFirstExecute?.Invoke();
             _beforeSelection = before;
             _afterSelection = _captureSelection();
+            _emittedEvents = _drainEmittedEvents();
+            _emittedSequenceNumbers = _emittedEvents.Count == 0
+                ? []
+                : _emittedEvents.Select(static e => e.SequenceNumber).ToArray();
             _hasExecutedOnce = true;
             return true;
         }
@@ -75,6 +93,10 @@ public partial class Main
         {
             _inner.Undo();
             _applySelection(_beforeSelection);
+            if (_emittedSequenceNumbers.Length > 0)
+            {
+                _revertUndoEvents(_emittedSequenceNumbers);
+            }
         }
     }
 
@@ -188,6 +210,46 @@ public partial class Main
             innerCommand,
             CaptureSelectionMemento,
             ApplySelectionMemento,
+            () =>
+            {
+                try
+                {
+                    IReadOnlyList<CampaignEventLogEntry> logged = _compositionRoot.CampaignEventLog.DrainAndPublish(_sceneBuilder.Campaign);
+                    return logged.Count == 0
+                        ? Array.Empty<IDomainEvent>()
+                        : logged.Select(static entry => entry.DomainEvent).ToArray();
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    GD.PushError($"Failed to drain/publish domain events: {ex.Message}");
+                    return Array.Empty<IDomainEvent>();
+                }
+            },
+            redoEvents =>
+            {
+                try
+                {
+                    foreach (IDomainEvent evt in redoEvents)
+                    {
+                        _ = _compositionRoot.CampaignEventLog.RecordAndPublish(evt);
+                    }
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    GD.PushError($"Failed to republish redo domain events: {ex.Message}");
+                }
+            },
+            sequenceNumbers =>
+            {
+                try
+                {
+                    _ = _compositionRoot.CampaignEventLog.RemoveEntriesBySequence(sequenceNumbers);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    GD.PushError($"Failed to revert undo chronicle entries: {ex.Message}");
+                }
+            },
             onAfterFirstExecute);
         return _compositionRoot.UndoRedoService.Execute(wrapped);
     }

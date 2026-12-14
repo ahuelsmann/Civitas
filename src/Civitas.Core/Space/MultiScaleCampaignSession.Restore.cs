@@ -1,3 +1,5 @@
+using Civitas.Core.Economy;
+using Civitas.Core.Events;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
@@ -7,6 +9,50 @@ namespace Civitas.Core.Space;
 public sealed partial class MultiScaleCampaignSession
 {
     /// <summary>
+    /// Advances Planet, Star System, and Galaxy simulations together on a single synchronized turn cadence.
+    /// </summary>
+    public void EndTurn()
+    {
+        int previousTurn = TurnNumber;
+        ResourceYield beforeEmpire = EmpireStockpile.ToYield();
+
+        TurnNumber = checked(previousTurn + 1);
+        HomePlanetSession.EndTurn(emitTurnAdvancedEvent: false);
+
+        foreach (StarSystemTurnSession system in GalaxySession.VisitedStarSystems.Values)
+        {
+            SyncSpaceportStatus(system);
+            foreach (ColonizedBody colony in system.ColonizedPlanets.Values)
+            {
+                colony.Session.AttachEventCollector(Events, colony.Descriptor.Name);
+                colony.Session.SyncTurnNumber(previousTurn);
+                colony.Session.EndTurn(emitTurnAdvancedEvent: false);
+            }
+
+            foreach (ColonizedBody surface in system.ExtraPlanetSurfaces)
+            {
+                surface.Session.AttachEventCollector(Events, surface.Descriptor.Name);
+                surface.Session.SyncTurnNumber(previousTurn);
+                surface.Session.EndTurn(emitTurnAdvancedEvent: false);
+            }
+
+            system.EndTurn();
+        }
+
+        GalaxySession.EndTurn();
+
+        ResourceYield afterEmpire = EmpireStockpile.ToYield();
+        var netDelta = new ResourceYield(
+            food: Math.Max(0, afterEmpire.Food - beforeEmpire.Food),
+            materials: Math.Max(0, afterEmpire.Materials - beforeEmpire.Materials),
+            energy: Math.Max(0, afterEmpire.Energy - beforeEmpire.Energy),
+            credits: Math.Max(0, afterEmpire.Credits - beforeEmpire.Credits),
+            spaceMetals: Math.Max(0, afterEmpire.SpaceMetals - beforeEmpire.SpaceMetals),
+            fusionFuel: Math.Max(0, afterEmpire.FusionFuel - beforeEmpire.FusionFuel),
+            exotics: Math.Max(0, afterEmpire.Exotics - beforeEmpire.Exotics));
+        Events.Record(new TurnAdvancedEvent(TurnNumber, previousTurn, netDelta));
+    }
+    /// <summary>
     /// Restores the synchronized turn counter across the campaign and active sessions.
     /// </summary>
     public void RestoreTurnNumber(int turnNumber)
@@ -14,6 +60,8 @@ public sealed partial class MultiScaleCampaignSession
         ArgumentOutOfRangeException.ThrowIfLessThan(turnNumber, 1);
 
         TurnNumber = turnNumber;
+        HomePlanetSession.SyncTurnNumber(turnNumber);
+        ActivePlanetSession.SyncTurnNumber(turnNumber);
         GalaxySession.RestoreTurnNumber(turnNumber);
         ActiveStarSystemSession.RestoreTurnNumber(turnNumber);
         if (!ReferenceEquals(ActiveStarSystemSession, HomeStarSystemSession))

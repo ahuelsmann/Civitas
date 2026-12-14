@@ -3,6 +3,7 @@ using Civitas.Application.Presentation;
 #if DEBUG
 using Civitas.Application.Services;
 #endif
+using Civitas.Core.Events;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Universe;
@@ -64,6 +65,7 @@ public partial class Main : Node3D
     private int _dragPreviewMovementPoints = -1;
     private HexCoord _dragPreviewStartCoord;
     private HexPathResult _dragPreviewPath = HexPathResult.Unreachable;
+    private readonly List<IDisposable> _eventBusSubscriptions = [];
     private double _elapsedSeconds;
     private CampaignEconomySnapshot _cachedEconomy;
     private string? _capturePreviewPath;
@@ -214,6 +216,7 @@ public partial class Main : Node3D
 #endif
 
         ConfigureUndoRedoService();
+        SubscribeToDomainEvents();
 
         if (TryResolveCliScale(userArgs, out MapScale requestedScale) &&
             (requestedScale != MapScale.City || _sceneBuilder.HasAnySettlement))
@@ -235,9 +238,34 @@ public partial class Main : Node3D
     public override void _ExitTree()
     {
         UnsubscribeFromLanguageChanges();
+        UnsubscribeFromDomainEvents();
         CancelPendingBackgroundTasks();
 
+        (_compositionRoot.CampaignEventLog as IDisposable)?.Dispose();
         _sceneBuilder?.Dispose();
+    }
+
+    private void SubscribeToDomainEvents()
+    {
+        UnsubscribeFromDomainEvents();
+        _eventBusSubscriptions.Add(_compositionRoot.DomainEventBus.Subscribe<TurnAdvancedEvent>(
+            evt => _unitActionStatusMessage = _compositionRoot.CampaignEventLog.FormatEvent(evt)));
+        _eventBusSubscriptions.Add(_compositionRoot.DomainEventBus.Subscribe<PlanetColonizedEvent>(
+            evt => _unitActionStatusMessage = _compositionRoot.CampaignEventLog.FormatEvent(evt)));
+        _eventBusSubscriptions.Add(_compositionRoot.DomainEventBus.Subscribe<TechUnlockedEvent>(
+            evt => _unitActionStatusMessage = _compositionRoot.CampaignEventLog.FormatEvent(evt)));
+        _eventBusSubscriptions.Add(_compositionRoot.DomainEventBus.Subscribe<SettlementFoundedEvent>(
+            evt => _unitActionStatusMessage = _compositionRoot.CampaignEventLog.FormatEvent(evt)));
+    }
+
+    private void UnsubscribeFromDomainEvents()
+    {
+        foreach (IDisposable subscription in _eventBusSubscriptions)
+        {
+            subscription.Dispose();
+        }
+
+        _eventBusSubscriptions.Clear();
     }
 
     public override void _Process(double delta)

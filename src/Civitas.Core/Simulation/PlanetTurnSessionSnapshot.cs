@@ -35,7 +35,8 @@ public sealed class PlanetTurnSessionSnapshot
         VisibilityState[] fogStates,
         bool hasManualSpaceport,
         UnitActionResult? lastUnitActionResult,
-        RivalSettlerEntry[] rivalSettlers)
+        RivalSettlerEntry[] rivalSettlers,
+        long lastRecordedSequenceNumber = 0L)
     {
         OwnerSession = ownerSession;
         TurnNumber = turnNumber;
@@ -56,6 +57,7 @@ public sealed class PlanetTurnSessionSnapshot
         HasManualSpaceport = hasManualSpaceport;
         LastUnitActionResult = lastUnitActionResult;
         RivalSettlers = rivalSettlers;
+        LastRecordedSequenceNumber = lastRecordedSequenceNumber;
     }
 
     internal PlanetTurnSession OwnerSession { get; }
@@ -95,4 +97,6 @@ public sealed class PlanetTurnSessionSnapshot
     internal UnitActionResult? LastUnitActionResult { get; }
 
     internal RivalSettlerEntry[] RivalSettlers { get; }
+
+    internal long LastRecordedSequenceNumber { get; }
 }

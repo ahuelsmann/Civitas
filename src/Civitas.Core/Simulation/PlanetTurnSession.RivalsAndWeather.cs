@@ -1,6 +1,7 @@
 using Civitas.Core.AI;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
+using Civitas.Core.Events;
 using Civitas.Core.Generation;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
@@ -139,10 +140,15 @@ public sealed partial class PlanetTurnSession
     /// Advances the turn counter, applies <see cref="CalculateTurnYield"/> to <see cref="Stockpile"/>,
     /// restores movement points for a living Settler, and maintains active settlement and unit vision in the Fog grid.
     /// </summary>
-    public void EndTurn()
+    public void EndTurn() =>
+        EndTurn(emitTurnAdvancedEvent: true);
+
+    internal void EndTurn(bool emitTurnAdvancedEvent)
     {
-        int nextTurn = checked(TurnNumber + 1);
-        Stockpile.AddYields(CalculateTurnYield());
+        int previousTurn = TurnNumber;
+        int nextTurn = checked(previousTurn + 1);
+        ResourceYield turnYield = CalculateTurnYield();
+        Stockpile.AddYields(turnYield);
         TurnNumber = nextTurn;
         if (Settler.IsAlive)
         {
@@ -185,6 +191,10 @@ public sealed partial class PlanetTurnSession
                 _riverTiles);
         }
 
+        IReadOnlyList<WeatherCell>? weatherBefore = IsWeatherEnabled || Weather.CountTotalActive() > 0
+            ? Weather.GetActiveCells()
+            : null;
+
         if (!BodyKind.SupportsWeather())
         {
             IsWeatherEnabled = false;
@@ -211,7 +221,59 @@ public sealed partial class PlanetTurnSession
                 allowBlizzards: BodyKind.SupportsBlizzards());
         }
 
+        if (weatherBefore is not null || Weather.CountTotalActive() > 0)
+        {
+            RecordWeatherChanges(nextTurn, weatherBefore ?? []);
+        }
+
         RefreshActiveVision();
+        if (emitTurnAdvancedEvent)
+        {
+            _events.Record(new TurnAdvancedEvent(nextTurn, previousTurn, turnYield));
+        }
+    }
+
+    private void RecordWeatherChanges(int turnNumber, IReadOnlyList<WeatherCell> beforeCells)
+    {
+        IReadOnlyList<WeatherCell> afterCells = Weather.GetActiveCells();
+        var beforeByCoord = new Dictionary<HexCoord, WeatherKind>(beforeCells.Count);
+        for (int i = 0; i < beforeCells.Count; i++)
+        {
+            beforeByCoord[beforeCells[i].Coord] = beforeCells[i].Kind;
+        }
+
+        var afterCoords = new HashSet<HexCoord>(afterCells.Count);
+        for (int i = 0; i < afterCells.Count; i++)
+        {
+            WeatherCell cell = afterCells[i];
+            afterCoords.Add(cell.Coord);
+            WeatherKind previousKind = beforeByCoord.GetValueOrDefault(cell.Coord, WeatherKind.Clear);
+            if (previousKind != cell.Kind)
+            {
+                _events.Record(new WeatherChangedEvent(
+                    turnNumber,
+                    cell.Coord,
+                    previousKind,
+                    cell.Kind,
+                    cell.RemainingTurns,
+                    PlanetName: PlanetName));
+            }
+        }
+
+        for (int i = 0; i < beforeCells.Count; i++)
+        {
+            WeatherCell oldCell = beforeCells[i];
+            if (!afterCoords.Contains(oldCell.Coord))
+            {
+                _events.Record(new WeatherChangedEvent(
+                    turnNumber,
+                    oldCell.Coord,
+                    oldCell.Kind,
+                    WeatherKind.Clear,
+                    RemainingTurns: 0,
+                    PlanetName: PlanetName));
+            }
+        }
     }
 
     private BorderCrossingRegime ResolvePrimaryPlayerCrossingRegime()

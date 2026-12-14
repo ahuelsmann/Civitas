@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Civitas.Core.Events;
 using Civitas.Core.Units;
 using Civitas.Core.World;
 
@@ -318,6 +319,7 @@ public sealed partial class PlanetTurnSession
             return false;
         }
 
+        HexCoord previousPosition = unit.Position;
         bool isPlayerUnit = string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal);
         if (!unit.MoveAlongPath(Dimensions, _terrain, steps, _roadTiles, isPlayerUnit ? Fog : null))
         {
@@ -334,6 +336,15 @@ public sealed partial class PlanetTurnSession
         }
 
         RefreshActiveVision();
+        _events.Record(new UnitMovedEvent(
+            TurnNumber,
+            unit.Id,
+            unit.Kind,
+            unit.OwnerCivId,
+            previousPosition,
+            unit.Position,
+            unit.MovementPoints,
+            PlanetName: PlanetName));
         return true;
     }
 
@@ -394,6 +405,34 @@ public sealed partial class PlanetTurnSession
         if (actionKind == UnitActionKind.FoundSettlement || primaryKilledOrConsumed || !unit.IsAlive || result.TargetDefeated)
         {
             RefreshActiveVision();
+        }
+
+        if (result.RoadBuilt)
+        {
+            _events.Record(new RoadBuiltEvent(
+                TurnNumber,
+                result.TargetCoord,
+                unit.Id,
+                unit.OwnerCivId,
+                PlanetName: PlanetName));
+        }
+        else if (result.ImprovementBuilt)
+        {
+            _events.Record(new ImprovementBuiltEvent(
+                TurnNumber,
+                result.TargetCoord,
+                result.BuiltImprovementKind,
+                unit.OwnerCivId,
+                PlanetName: PlanetName));
+        }
+        else if (result.SettlementFounded)
+        {
+            _events.Record(new SettlementFoundedEvent(
+                TurnNumber,
+                result.TargetCoord,
+                SettlementStage.PioneerCamp,
+                unit.OwnerCivId,
+                PlanetName: PlanetName));
         }
 
         return true;

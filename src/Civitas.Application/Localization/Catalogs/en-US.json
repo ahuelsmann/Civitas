@@ -926,5 +926,14 @@
   "undo.action.city_road": "City Road",
   "undo.action.city_zone": "Zone {0}",
   "undo.action.city_landmark": "Build {0}",
-  "undo.action.city_clear": "Clear City Tile"
+  "undo.action.city_clear": "Clear City Tile",
+
+  "chronicle.event.unit_moved": "{0} moved from ({1}, {2}) to ({3}, {4}).",
+  "chronicle.event.settlement_founded": "{0} founded at ({1}, {2}).",
+  "chronicle.event.road_built": "Road built at ({0}, {1}).",
+  "chronicle.event.improvement_built": "{0} built at ({1}, {2}).",
+  "chronicle.event.tech_unlocked": "Unlocked {0} ({1} Credits).",
+  "chronicle.event.planet_colonized": "{0} ({1}) colonized.",
+  "chronicle.event.weather_changed": "Weather shifted from {0} to {1} at ({2}, {3}).",
+  "chronicle.event.turn_advanced": "Turn {0} began (Food {1:+0;-0;0}, Materials {2:+0;-0;0}, Energy {3:+0;-0;0}, Credits {4:+0;-0;0})."
 }

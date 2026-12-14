@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Civitas.Core.City;
+using Civitas.Core.Events;
 using Civitas.Core.Improvements;
 using Civitas.Core.Progression;
 using Civitas.Core.Sites;
@@ -214,13 +215,19 @@ public sealed partial class PlanetTurnSession
             return false;
         }
 
-        int tileIndex = Dimensions.ResolveAxialIndex(coord, out _);
+        int tileIndex = Dimensions.ResolveAxialIndex(coord, out HexCoord canonicalCoord);
         if (!Stockpile.TrySpend(TileImprovementCatalog.GetBuildCost(kind)))
         {
             return false;
         }
 
         _tileImprovements[tileIndex] = kind;
+        _events.Record(new ImprovementBuiltEvent(
+            TurnNumber,
+            canonicalCoord,
+            kind,
+            PlayerCivilizationId,
+            PlanetName: PlanetName));
         return true;
     }
 
@@ -295,6 +302,12 @@ public sealed partial class PlanetTurnSession
         }
 
         RefreshActiveVision();
+        _events.Record(new SettlementFoundedEvent(
+            TurnNumber,
+            canonicalPos,
+            SettlementStage.PioneerCamp,
+            PlayerCivilizationId,
+            PlanetName: PlanetName));
         return true;
     }
 
@@ -336,6 +349,21 @@ public sealed partial class PlanetTurnSession
 
         _tileImprovements[tileIndex] = TileImprovementKind.None;
         RefreshActiveVision();
+        if (kind is SpecializedSiteKind.Outpost or SpecializedSiteKind.SmallCity or SpecializedSiteKind.LargeCity)
+        {
+            SettlementStage stage = kind == SpecializedSiteKind.Outpost
+                ? SettlementStage.PioneerCamp
+                : SettlementStage.City;
+            _events.Record(new SettlementFoundedEvent(
+                TurnNumber,
+                canonicalCoord,
+                stage,
+                PlayerCivilizationId,
+                SiteKind: kind,
+                SiteName: name,
+                PlanetName: PlanetName));
+        }
+
         return true;
     }
 

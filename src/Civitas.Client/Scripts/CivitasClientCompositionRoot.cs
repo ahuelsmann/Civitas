@@ -1,3 +1,4 @@
+using Civitas.Application.Events;
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Application.Services;
@@ -20,7 +21,9 @@ internal sealed class CivitasClientCompositionRoot
         ISelectionInspectorPresenter? selectionInspectorPresenter = null,
         ILocalizationService? localizationService = null,
         IDeveloperToolsPolicy? developerToolsPolicy = null,
-        IUndoRedoService? undoRedoService = null)
+        IUndoRedoService? undoRedoService = null,
+        IDomainEventBus? domainEventBus = null,
+        ICampaignEventLogService? campaignEventLog = null)
     {
         LocalizationService = localizationService ?? new EmbeddedJsonLocalizationService(CivitasLanguage.English);
         CampaignGenerator = campaignGenerator ?? new AsyncCampaignGeneratorService();
@@ -29,6 +32,18 @@ internal sealed class CivitasClientCompositionRoot
         LedgerPresenter = ledgerPresenter ?? new CampaignLedgerPresenter();
         SelectionInspectorPresenter = selectionInspectorPresenter ?? new SelectionInspectorPresenter(LocalizationService);
         UndoRedoService = undoRedoService ?? new UndoRedoService(LocalizationService);
+        if (domainEventBus is not null &&
+            campaignEventLog is not null &&
+            !ReferenceEquals(domainEventBus, campaignEventLog.EventBus))
+        {
+            throw new ArgumentException(
+                "Provided campaignEventLog must use the same IDomainEventBus instance as domainEventBus.",
+                nameof(campaignEventLog));
+        }
+
+        IDomainEventBus resolvedBus = domainEventBus ?? campaignEventLog?.EventBus ?? new DomainEventBus();
+        DomainEventBus = resolvedBus;
+        CampaignEventLog = campaignEventLog ?? new CampaignEventLogService(LocalizationService, resolvedBus);
 #if DEBUG
         DeveloperToolsPolicy = developerToolsPolicy ?? new DeveloperToolsPolicy(isEnabled: true);
 #else
@@ -51,6 +66,10 @@ internal sealed class CivitasClientCompositionRoot
     public IDeveloperToolsPolicy DeveloperToolsPolicy { get; }
 
     public IUndoRedoService UndoRedoService { get; }
+
+    public IDomainEventBus DomainEventBus { get; }
+
+    public ICampaignEventLogService CampaignEventLog { get; }
 
     public WorldMapSceneBuilder CreateWorldMapSceneBuilder(WorldSeed? initialSeed = null) =>
         new(initialSeed, LedgerPresenter, CampaignGenerator, LocalizationService);

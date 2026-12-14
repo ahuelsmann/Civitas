@@ -68,7 +68,8 @@ public sealed partial class PlanetTurnSession
             Fog.States.ToArray(),
             _hasManualSpaceport,
             LastUnitActionResult,
-            rivalSettlers);
+            rivalSettlers,
+            _events.LastAssignedSequenceNumber);
     }
 
     /// <summary>
@@ -157,6 +158,11 @@ public sealed partial class PlanetTurnSession
                 PlanetTurnSessionSnapshot.RivalSettlerEntry rivalEntry = snapshot.RivalSettlers[i];
                 _aiCoordinator.Rivals[i].RestoreSettlerState(rivalEntry.Settler, rivalEntry.FogStates);
             }
+        }
+
+        if (preserveLastUnitActionResult)
+        {
+            _events.RemovePendingAfterSequence(snapshot.LastRecordedSequenceNumber);
         }
     }
 }

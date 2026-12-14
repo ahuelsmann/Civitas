@@ -1,4 +1,5 @@
 using Civitas.Core.Economy;
+using Civitas.Core.Events;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Universe;
@@ -65,6 +66,7 @@ public sealed partial class MultiScaleCampaignSession
             worldSeed: worldSeed,
             bodyKind: PlanetBodyKind.Terrestrial,
             riverTiles: HomePlanetMap.ToRiverArray());
+        HomePlanetSession.AttachEventCollector(Events, HomePlanetDescriptor.Name);
         HomePlanetSession.EnableWeather(worldSeed);
 
         if (rivalCount > 0)
@@ -92,6 +94,7 @@ public sealed partial class MultiScaleCampaignSession
             HomeStarSystemSession.TryGetOrCreatePlanetSurface(marsCoord, out ColonizedBody? marsSurface) &&
             marsSurface is not null)
         {
+            marsSurface.Session.AttachEventCollector(Events, marsSurface.Descriptor.Name);
             Universe.HomeStarSystem.FindPlanetAt(marsCoord)?.AttachMaterializedMap(marsSurface.Map);
         }
 
@@ -137,6 +140,9 @@ public sealed partial class MultiScaleCampaignSession
 
     /// <summary>Gets the central empire stockpile shared across homeworld and space theaters.</summary>
     public ResourceStockpile EmpireStockpile => HomePlanetSession.Stockpile;
+
+    /// <summary>Gets the campaign-wide deterministic domain event collector.</summary>
+    public DomainEventCollector Events { get; } = new();
 
     /// <summary>Gets the currently viewed spatial scale.</summary>
     public MapScale ActiveScale { get; private set; }
@@ -245,11 +251,19 @@ public sealed partial class MultiScaleCampaignSession
             return false;
         }
 
+        colonized.Session.AttachEventCollector(Events, colonized.Descriptor.Name);
+        colonized.Session.SyncTurnNumber(TurnNumber);
         if (Universe.FindStarSystem(ActiveStarSystemCoord) is { } starSystem)
         {
             starSystem.AttachSpatialMap(ActiveStarSystemSession.Map);
             starSystem.FindPlanetAt(colonized.Descriptor.SystemCoord)?.AttachMaterializedMap(colonized.Map);
         }
+
+        Events.Record(new PlanetColonizedEvent(
+            TurnNumber,
+            colonized.Descriptor.SystemCoord,
+            colonized.Descriptor.Name,
+            colonized.Session.BodyKind));
 
         return true;
     }
@@ -293,6 +307,8 @@ public sealed partial class MultiScaleCampaignSession
             return false;
         }
 
+        surface.Session.AttachEventCollector(Events, surface.Descriptor.Name);
+        surface.Session.SyncTurnNumber(TurnNumber);
         Universe.FindStarSystem(ActiveStarSystemCoord)
             ?.FindPlanetAt(surface.Descriptor.SystemCoord)
             ?.AttachMaterializedMap(surface.Map);
@@ -489,33 +505,6 @@ public sealed partial class MultiScaleCampaignSession
         }
 
         return total;
-    }
-
-    /// <summary>
-    /// Advances Planet, Star System, and Galaxy simulations together on a single synchronized turn cadence.
-    /// </summary>
-    public void EndTurn()
-    {
-        TurnNumber = checked(TurnNumber + 1);
-        HomePlanetSession.EndTurn();
-
-        foreach (StarSystemTurnSession system in GalaxySession.VisitedStarSystems.Values)
-        {
-            SyncSpaceportStatus(system);
-            foreach (ColonizedBody colony in system.ColonizedPlanets.Values)
-            {
-                colony.Session.EndTurn();
-            }
-
-            foreach (ColonizedBody surface in system.ExtraPlanetSurfaces)
-            {
-                surface.Session.EndTurn();
-            }
-
-            system.EndTurn();
-        }
-
-        GalaxySession.EndTurn();
     }
 
     private void SyncSpaceportForActivePlanet()

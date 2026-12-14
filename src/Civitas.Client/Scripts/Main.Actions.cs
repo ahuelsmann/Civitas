@@ -94,6 +94,8 @@ public partial class Main
         _activeSeed = nextSeed;
         _sceneBuilder.ApplyCampaign(nextSeed, generated);
         _compositionRoot.UndoRedoService.Clear("new_seed");
+        _compositionRoot.CampaignEventLog.Clear();
+        generated.Events.Clear();
 
         RemoveChild(_cityLayer);
         _cityLayer.QueueFree();
@@ -500,6 +502,7 @@ public partial class Main
             _compositionRoot.UndoRedoService.Clear("space_action");
             _selectedSpaceUnitId = null;
             SwitchToPlanetFromAction(colony.Descriptor.SystemCoord);
+            _ = _compositionRoot.CampaignEventLog.DrainAndPublish(_sceneBuilder.Campaign);
         }
     }
 
@@ -573,6 +576,7 @@ public partial class Main
     {
         _compositionRoot.UndoRedoService.Clear("end_turn");
         _sceneBuilder.AdvanceTurn();
+        _ = _compositionRoot.CampaignEventLog.DrainAndPublish(_sceneBuilder.Campaign);
 
         MapScale activeScale = _cameraRig.ActiveScale;
         if (_selectedSpaceUnitId.HasValue && ResolveSelectedSpaceUnit(activeScale) is { } updatedSpaceUnit)

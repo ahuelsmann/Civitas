@@ -926,5 +926,14 @@
   "undo.action.city_road": "Stadtstraße bauen",
   "undo.action.city_zone": "Zone {0} ausweisen",
   "undo.action.city_landmark": "{0} errichten",
-  "undo.action.city_clear": "Stadtfeld räumen"
+  "undo.action.city_clear": "Stadtfeld räumen",
+
+  "chronicle.event.unit_moved": "{0} zog von ({1}, {2}) nach ({3}, {4}).",
+  "chronicle.event.settlement_founded": "{0} gegründet bei ({1}, {2}).",
+  "chronicle.event.road_built": "Straße errichtet bei ({0}, {1}).",
+  "chronicle.event.improvement_built": "{0} errichtet bei ({1}, {2}).",
+  "chronicle.event.tech_unlocked": "{0} freigeschaltet ({1} Credits).",
+  "chronicle.event.planet_colonized": "{0} ({1}) kolonisiert.",
+  "chronicle.event.weather_changed": "Wetter wechselte bei ({2}, {3}) von {0} auf {1}.",
+  "chronicle.event.turn_advanced": "Zug {0} begonnen (Nahrung {1:+0;-0;0}, Material {2:+0;-0;0}, Energie {3:+0;-0;0}, Credits {4:+0;-0;0})."
 }
