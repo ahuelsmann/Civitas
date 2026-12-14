@@ -27,7 +27,7 @@ internal readonly record struct PauseSettingsCallbacks(
 public partial class PauseGameMenuOverlay : CanvasLayer
 {
     private const float MainMenuMinWidth = 440.0f;
-    private const float SettingsMinWidth = 540.0f;
+    private const float SettingsMinWidth = 560.0f;
 
     private PauseMenuCallbacks? _callbacks;
     private PauseSettingsCallbacks? _settingsCallbacks;

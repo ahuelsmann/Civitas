@@ -1,4 +1,5 @@
 using Civitas.Application.Localization;
+using Civitas.Application.Presentation;
 using Civitas.Core.Simulation;
 
 namespace Civitas.Application.Settings;
@@ -24,6 +25,22 @@ public sealed record UserSettings
     public const string DayNightDusk = "Dusk";
     public const string DayNightNight = "Night";
     public const string DayNightDawn = "Dawn";
+
+    public const float MinDayDurationSeconds = 5.0f;
+    public const float MaxDayDurationSeconds = 600.0f;
+    public const float DefaultDayDurationSeconds = 60.0f;
+
+    public const float MinDuskDurationSeconds = 1.0f;
+    public const float MaxDuskDurationSeconds = 120.0f;
+    public const float DefaultDuskDurationSeconds = 5.0f;
+
+    public const float MinNightDurationSeconds = 5.0f;
+    public const float MaxNightDurationSeconds = 600.0f;
+    public const float DefaultNightDurationSeconds = 15.0f;
+
+    public const float MinDawnDurationSeconds = 1.0f;
+    public const float MaxDawnDurationSeconds = 120.0f;
+    public const float DefaultDawnDurationSeconds = 5.0f;
 
     public const float MinVolume = 0.0f;
     public const float MaxVolume = 1.0f;
@@ -69,6 +86,18 @@ public sealed record UserSettings
     /// <summary>Gets the day/night lighting mode (<c>Auto</c>, <c>Day</c>, <c>Dusk</c>, <c>Night</c>, or <c>Dawn</c>).</summary>
     public string DayNightCycleMode { get; init; } = DayNightAuto;
 
+    /// <summary>Gets the Day phase duration in seconds within [5, 600] (default 60s).</summary>
+    public float DayDurationSeconds { get; init; } = DefaultDayDurationSeconds;
+
+    /// <summary>Gets the Dusk phase duration in seconds within [1, 120] (default 5s).</summary>
+    public float DuskDurationSeconds { get; init; } = DefaultDuskDurationSeconds;
+
+    /// <summary>Gets the Night phase duration in seconds within [5, 600] (default 15s).</summary>
+    public float NightDurationSeconds { get; init; } = DefaultNightDurationSeconds;
+
+    /// <summary>Gets the Dawn phase duration in seconds within [1, 120] (default 5s).</summary>
+    public float DawnDurationSeconds { get; init; } = DefaultDawnDurationSeconds;
+
     /// <summary>Gets the master audio bus linear volume in [0.0, 1.0].</summary>
     public float MasterVolume { get; init; } = DefaultMasterVolume;
 
@@ -92,6 +121,10 @@ public sealed record UserSettings
         float normalizedZoom = ClampSpeed(ZoomSpeed, DefaultZoomSpeed);
         float normalizedPan = ClampSpeed(PanSpeed, DefaultPanSpeed);
         string normalizedDayNight = NormalizeDayNightCycleMode(DayNightCycleMode);
+        float normalizedDaySeconds = ClampDayDurationSeconds(DayDurationSeconds);
+        float normalizedDuskSeconds = ClampDuskDurationSeconds(DuskDurationSeconds);
+        float normalizedNightSeconds = ClampNightDurationSeconds(NightDurationSeconds);
+        float normalizedDawnSeconds = ClampDawnDurationSeconds(DawnDurationSeconds);
         float normalizedMaster = ClampVolume(MasterVolume, DefaultMasterVolume);
         float normalizedMusic = ClampVolume(MusicVolume, DefaultMusicVolume);
         float normalizedSfx = ClampVolume(SfxVolume, DefaultSfxVolume);
@@ -102,6 +135,10 @@ public sealed record UserSettings
             ZoomSpeed.Equals(normalizedZoom) &&
             PanSpeed.Equals(normalizedPan) &&
             string.Equals(DayNightCycleMode, normalizedDayNight, StringComparison.Ordinal) &&
+            DayDurationSeconds.Equals(normalizedDaySeconds) &&
+            DuskDurationSeconds.Equals(normalizedDuskSeconds) &&
+            NightDurationSeconds.Equals(normalizedNightSeconds) &&
+            DawnDurationSeconds.Equals(normalizedDawnSeconds) &&
             MasterVolume.Equals(normalizedMaster) &&
             MusicVolume.Equals(normalizedMusic) &&
             SfxVolume.Equals(normalizedSfx) &&
@@ -117,6 +154,10 @@ public sealed record UserSettings
             ZoomSpeed = normalizedZoom,
             PanSpeed = normalizedPan,
             DayNightCycleMode = normalizedDayNight,
+            DayDurationSeconds = normalizedDaySeconds,
+            DuskDurationSeconds = normalizedDuskSeconds,
+            NightDurationSeconds = normalizedNightSeconds,
+            DawnDurationSeconds = normalizedDawnSeconds,
             MasterVolume = normalizedMaster,
             MusicVolume = normalizedMusic,
             SfxVolume = normalizedSfx,
@@ -135,6 +176,14 @@ public sealed record UserSettings
         string.Equals(NormalizeViewMode(DefaultViewMode), ViewMode2D, StringComparison.Ordinal)
             ? CameraViewMode.TopDown2D
             : CameraViewMode.Isometric25D;
+
+    /// <summary>Resolves the normalized 4-phase Day/Night durations snapshot.</summary>
+    public DayNightCycleDurations GetDayNightCycleDurations() =>
+        new DayNightCycleDurations(
+            DayDurationSeconds,
+            DuskDurationSeconds,
+            NightDurationSeconds,
+            DawnDurationSeconds).Normalize();
 
     /// <summary>Normalizes a language tag or name into <c>de-DE</c> or <c>en-US</c>.</summary>
     public static string NormalizeLanguageCode(string? value) =>
@@ -241,5 +290,26 @@ public sealed record UserSettings
     public static float ClampVolume(float value, float fallback = DefaultMasterVolume) =>
         float.IsFinite(value)
             ? Math.Clamp(value, MinVolume, MaxVolume)
+            : fallback;
+
+    /// <summary>Clamps Day duration seconds into [<see cref="MinDayDurationSeconds"/>, <see cref="MaxDayDurationSeconds"/>], falling back on non-finite values.</summary>
+    public static float ClampDayDurationSeconds(float value) =>
+        ClampDurationSeconds(value, MinDayDurationSeconds, MaxDayDurationSeconds, DefaultDayDurationSeconds);
+
+    /// <summary>Clamps Dusk duration seconds into [<see cref="MinDuskDurationSeconds"/>, <see cref="MaxDuskDurationSeconds"/>], falling back on non-finite values.</summary>
+    public static float ClampDuskDurationSeconds(float value) =>
+        ClampDurationSeconds(value, MinDuskDurationSeconds, MaxDuskDurationSeconds, DefaultDuskDurationSeconds);
+
+    /// <summary>Clamps Night duration seconds into [<see cref="MinNightDurationSeconds"/>, <see cref="MaxNightDurationSeconds"/>], falling back on non-finite values.</summary>
+    public static float ClampNightDurationSeconds(float value) =>
+        ClampDurationSeconds(value, MinNightDurationSeconds, MaxNightDurationSeconds, DefaultNightDurationSeconds);
+
+    /// <summary>Clamps Dawn duration seconds into [<see cref="MinDawnDurationSeconds"/>, <see cref="MaxDawnDurationSeconds"/>], falling back on non-finite values.</summary>
+    public static float ClampDawnDurationSeconds(float value) =>
+        ClampDurationSeconds(value, MinDawnDurationSeconds, MaxDawnDurationSeconds, DefaultDawnDurationSeconds);
+
+    private static float ClampDurationSeconds(float value, float min, float max, float fallback) =>
+        float.IsFinite(value)
+            ? Math.Clamp(value, min, max)
             : fallback;
 }

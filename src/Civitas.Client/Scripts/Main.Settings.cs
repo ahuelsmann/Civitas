@@ -79,6 +79,7 @@ public partial class Main
     {
         _cameraRig.SetViewMode(settings.GetCameraViewMode(), immediate: true);
         _cameraRig.SetNavigationSpeeds(settings.ZoomSpeed, settings.PanSpeed);
+        _sceneBuilder.SetDayNightDurations(settings.GetDayNightCycleDurations());
         _sceneBuilder.SetDayNightMode(ResolveTimeOfDayMode(settings.DayNightCycleMode), immediate: true);
         _sceneBuilder.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment);
         _desiredSettings = settings;
@@ -92,6 +93,15 @@ public partial class Main
     {
         ApplyAudioSettings(preview);
         _cameraRig?.SetNavigationSpeeds(preview.ZoomSpeed, preview.PanSpeed);
+        if (_sceneBuilder is not null && _cameraRig is not null)
+        {
+            var previewDurations = preview.GetDayNightCycleDurations();
+            if (!_sceneBuilder.DayNightWeather.Durations.Equals(previewDurations))
+            {
+                _sceneBuilder.SetDayNightDurations(previewDurations);
+                _sceneBuilder.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment);
+            }
+        }
     }
 
     private void UpdateUserSettingsFromPauseMenu(
@@ -234,9 +244,24 @@ public partial class Main
 
             _cameraRig.SetNavigationSpeeds(settings.ZoomSpeed, settings.PanSpeed);
 
-            if (forceAll || !string.Equals(_lastAppliedSettings?.DayNightCycleMode, settings.DayNightCycleMode, StringComparison.Ordinal))
+            bool dayNightModeChanged = forceAll ||
+                !string.Equals(_lastAppliedSettings?.DayNightCycleMode, settings.DayNightCycleMode, StringComparison.Ordinal);
+            bool dayNightDurationsChanged = forceAll ||
+                _lastAppliedSettings is null ||
+                !_lastAppliedSettings.GetDayNightCycleDurations().Equals(settings.GetDayNightCycleDurations());
+
+            if (dayNightDurationsChanged)
             {
-                _sceneBuilder?.SetDayNightMode(ResolveTimeOfDayMode(settings.DayNightCycleMode), immediate: true);
+                _sceneBuilder?.SetDayNightDurations(settings.GetDayNightCycleDurations());
+            }
+
+            if (dayNightModeChanged)
+            {
+                _sceneBuilder?.SetDayNightMode(ResolveTimeOfDayMode(settings.DayNightCycleMode), immediate: false);
+            }
+
+            if (dayNightModeChanged || dayNightDurationsChanged)
+            {
                 _sceneBuilder?.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment);
             }
         }

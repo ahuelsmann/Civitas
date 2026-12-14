@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Presentation;
 using Civitas.Core.City;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
@@ -50,11 +51,6 @@ internal static class TimeOfDayModeExtensions
 /// </summary>
 internal sealed partial class DayNightWeatherController : IDisposable
 {
-    private const float FullCycleSeconds = 64.0f;
-    private const float DawnPhase = 0.03f;
-    private const float DayPhase = 0.25f;
-    private const float DuskPhase = 0.54f;
-    private const float NightPhase = 0.82f;
     private const int MaxPlanetOmniLights = 14;
     private const int MaxCityOmniLights = 12;
     private const int MaxStormFlashLights = 4;
@@ -129,7 +125,9 @@ internal sealed partial class DayNightWeatherController : IDisposable
     }
 
     private TimeOfDayMode _mode = TimeOfDayMode.AutoCycle;
-    private float _cyclePhase = DayPhase;
+    private DayNightCycleDurations _durations = DayNightCycleDurations.Default;
+    private double _cycleElapsedSeconds;
+    private DayNightCycleState _cycleState = DayNightCyclePhaseCalculator.Evaluate(0.0, DayNightCycleDurations.Default);
     private float _nightLightFactor;
     private float _rainbowSunFactor = 1.0f;
     private double _elapsedSeconds;
@@ -267,7 +265,11 @@ internal sealed partial class DayNightWeatherController : IDisposable
 
     public TimeOfDayMode Mode => _mode;
 
-    public float CyclePhase => _cyclePhase;
+    public DayNightCycleDurations Durations => _durations;
+
+    public DayNightCycleState CurrentCycleState => _cycleState;
+
+    public float CyclePhase => _cycleState.CycleProgress;
 
     public float NightLightFactor => _nightLightFactor;
 
@@ -276,32 +278,49 @@ internal sealed partial class DayNightWeatherController : IDisposable
         _mode = _mode.CycleNext();
     }
 
+    public void SetDurations(DayNightCycleDurations durations)
+    {
+        DayNightCycleDurations normalized = durations.Normalize();
+        if (normalized.Equals(_durations))
+        {
+            return;
+        }
+
+        _cycleElapsedSeconds = DayNightCyclePhaseCalculator.RemapElapsedSeconds(
+            _cycleElapsedSeconds,
+            _durations,
+            normalized);
+        _durations = normalized;
+        _cycleState = DayNightCyclePhaseCalculator.Evaluate(_cycleElapsedSeconds, _durations);
+        _nightLightFactor = _cycleState.NightIntensity;
+    }
+
     public void SetMode(TimeOfDayMode mode, bool immediate = false)
     {
         _mode = mode;
-        if (immediate)
+        if (!immediate)
         {
-            _cyclePhase = mode switch
-            {
-                TimeOfDayMode.Day => DayPhase,
-                TimeOfDayMode.Dusk => DuskPhase,
-                TimeOfDayMode.Night => NightPhase,
-                TimeOfDayMode.Dawn => DawnPhase,
-                _ => DayPhase,
-            };
+            return;
         }
+
+        _cycleElapsedSeconds = mode == TimeOfDayMode.AutoCycle
+            ? 0.0
+            : DayNightCyclePhaseCalculator.GetElapsedSecondsForPhase(_durations, ResolveTargetPhase(mode), 0.5f);
+        _cycleState = DayNightCyclePhaseCalculator.Evaluate(_cycleElapsedSeconds, _durations);
+        _nightLightFactor = _cycleState.NightIntensity;
     }
 
-    public string GetActivePhaseLabel()
-    {
-        return _cyclePhase switch
+    public string GetActivePhaseLabel() => _cycleState.ActivePhase.ToString();
+
+    private static DayNightPhase ResolveTargetPhase(TimeOfDayMode mode) =>
+        mode switch
         {
-            >= 0.10f and < 0.44f => "Day",
-            >= 0.44f and < 0.64f => "Dusk",
-            >= 0.64f and < 0.94f => "Night",
-            _ => "Dawn",
+            TimeOfDayMode.Day => DayNightPhase.Day,
+            TimeOfDayMode.Dusk => DayNightPhase.Dusk,
+            TimeOfDayMode.Night => DayNightPhase.Night,
+            TimeOfDayMode.Dawn => DayNightPhase.Dawn,
+            _ => DayNightPhase.Day,
         };
-    }
 
     internal readonly record struct PlanetAtmosphereRoots(
         Node3D? NightLights3DRoot,
@@ -417,10 +436,11 @@ internal sealed partial class DayNightWeatherController : IDisposable
         ArgumentNullException.ThrowIfNull(skin);
         ArgumentNullException.ThrowIfNull(cityRenderer);
 
+        double cycleDeltaSeconds = double.IsFinite(deltaSeconds) && deltaSeconds > 0.0 ? deltaSeconds : 0.0;
         float dt = (float)Math.Clamp(deltaSeconds, 0.0, 0.1);
         _elapsedSeconds += dt;
 
-        UpdateCyclePhase(dt);
+        UpdateCyclePhase(cycleDeltaSeconds);
         bool isSpaceScale = activeScale is MapScale.StarSystem or MapScale.Galaxy;
         ApplyLightingAndEnvironment(isSpaceScale, skin, sunLight, fillLight, worldEnvironment);
 

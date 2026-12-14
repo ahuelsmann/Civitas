@@ -21,6 +21,11 @@ internal sealed class UserSettingsServiceTests
             Assert.That(defaults.ZoomSpeed, Is.EqualTo(1.0f));
             Assert.That(defaults.PanSpeed, Is.EqualTo(1.0f));
             Assert.That(defaults.DayNightCycleMode, Is.EqualTo("Auto"));
+            Assert.That(defaults.DayDurationSeconds, Is.EqualTo(60.0f));
+            Assert.That(defaults.DuskDurationSeconds, Is.EqualTo(5.0f));
+            Assert.That(defaults.NightDurationSeconds, Is.EqualTo(15.0f));
+            Assert.That(defaults.DawnDurationSeconds, Is.EqualTo(5.0f));
+            Assert.That(defaults.GetDayNightCycleDurations().TotalSeconds, Is.EqualTo(85.0f));
             Assert.That(defaults.MasterVolume, Is.EqualTo(0.8f));
             Assert.That(defaults.MusicVolume, Is.EqualTo(0.6f));
             Assert.That(defaults.SfxVolume, Is.EqualTo(0.8f));
@@ -41,6 +46,10 @@ internal sealed class UserSettingsServiceTests
             ZoomSpeed = 99.0f,
             PanSpeed = -4.0f,
             DayNightCycleMode = "  dAwN ",
+            DayDurationSeconds = 1200.0f,
+            DuskDurationSeconds = -3.0f,
+            NightDurationSeconds = float.NaN,
+            DawnDurationSeconds = float.PositiveInfinity,
             MasterVolume = float.NaN,
             MusicVolume = float.PositiveInfinity,
             SfxVolume = -0.5f,
@@ -56,6 +65,10 @@ internal sealed class UserSettingsServiceTests
             Assert.That(normalized.ZoomSpeed, Is.EqualTo(UserSettings.MaxSpeed));
             Assert.That(normalized.PanSpeed, Is.EqualTo(UserSettings.MinSpeed));
             Assert.That(normalized.DayNightCycleMode, Is.EqualTo("Dawn"));
+            Assert.That(normalized.DayDurationSeconds, Is.EqualTo(UserSettings.MaxDayDurationSeconds));
+            Assert.That(normalized.DuskDurationSeconds, Is.EqualTo(UserSettings.MinDuskDurationSeconds));
+            Assert.That(normalized.NightDurationSeconds, Is.EqualTo(UserSettings.DefaultNightDurationSeconds));
+            Assert.That(normalized.DawnDurationSeconds, Is.EqualTo(UserSettings.DefaultDawnDurationSeconds));
             Assert.That(normalized.MasterVolume, Is.EqualTo(UserSettings.DefaultMasterVolume));
             Assert.That(normalized.MusicVolume, Is.EqualTo(UserSettings.DefaultMusicVolume));
             Assert.That(normalized.SfxVolume, Is.EqualTo(UserSettings.MinVolume));
@@ -71,6 +84,10 @@ internal sealed class UserSettingsServiceTests
             ZoomSpeed = float.NegativeInfinity,
             PanSpeed = float.NaN,
             DayNightCycleMode = "Midnight",
+            DayDurationSeconds = 1.0f,
+            DuskDurationSeconds = 999.0f,
+            NightDurationSeconds = float.NegativeInfinity,
+            DawnDurationSeconds = float.NaN,
             MasterVolume = 5.0f,
             MusicVolume = 0.25f,
             SfxVolume = float.NegativeInfinity,
@@ -85,6 +102,10 @@ internal sealed class UserSettingsServiceTests
             Assert.That(fallback.ZoomSpeed, Is.EqualTo(UserSettings.DefaultZoomSpeed));
             Assert.That(fallback.PanSpeed, Is.EqualTo(UserSettings.DefaultPanSpeed));
             Assert.That(fallback.DayNightCycleMode, Is.EqualTo("Auto"));
+            Assert.That(fallback.DayDurationSeconds, Is.EqualTo(UserSettings.MinDayDurationSeconds));
+            Assert.That(fallback.DuskDurationSeconds, Is.EqualTo(UserSettings.MaxDuskDurationSeconds));
+            Assert.That(fallback.NightDurationSeconds, Is.EqualTo(UserSettings.DefaultNightDurationSeconds));
+            Assert.That(fallback.DawnDurationSeconds, Is.EqualTo(UserSettings.DefaultDawnDurationSeconds));
             Assert.That(fallback.MasterVolume, Is.EqualTo(UserSettings.MaxVolume));
             Assert.That(fallback.MusicVolume, Is.EqualTo(0.25f));
             Assert.That(fallback.SfxVolume, Is.EqualTo(UserSettings.DefaultSfxVolume));
@@ -113,6 +134,10 @@ internal sealed class UserSettingsServiceTests
                 ZoomSpeed = 1.75f,
                 PanSpeed = 0.85f,
                 DayNightCycleMode = "Night",
+                DayDurationSeconds = 90.0f,
+                DuskDurationSeconds = 12.0f,
+                NightDurationSeconds = 30.0f,
+                DawnDurationSeconds = 8.0f,
                 MasterVolume = 0.45f,
                 MusicVolume = 0.20f,
                 SfxVolume = 0.95f,
@@ -156,6 +181,7 @@ internal sealed class UserSettingsServiceTests
     [TestCase("{ not valid json }")]
     [TestCase("[1, 2, 3]")]
     [TestCase("{\"zoomSpeed\": \"not-a-float\"}")]
+    [TestCase("{\"dayDurationSeconds\": \"not-a-float\"}")]
     public async Task JsonFileUserSettingsStoreFallsBackToDefaultsOnCorruptOrNullJson(string content)
     {
         string tempDir = Path.Combine(Path.GetTempPath(), "CivitasSettingsTests", Guid.NewGuid().ToString("N"));
@@ -194,6 +220,9 @@ internal sealed class UserSettingsServiceTests
               "zoomSpeed": 12.5,
               "panSpeed": 0.1,
               "dayNightCycleMode": "dusk",
+              "dayDurationSeconds": 9999.0,
+              "duskDurationSeconds": -5.0,
+              "nightDurationSeconds": 25.0,
               "masterVolume": 2.0,
               "windowStartMode": "windowed",
             }
@@ -213,6 +242,10 @@ internal sealed class UserSettingsServiceTests
                 Assert.That(loaded.ZoomSpeed, Is.EqualTo(UserSettings.MaxSpeed));
                 Assert.That(loaded.PanSpeed, Is.EqualTo(UserSettings.MinSpeed));
                 Assert.That(loaded.DayNightCycleMode, Is.EqualTo("Dusk"));
+                Assert.That(loaded.DayDurationSeconds, Is.EqualTo(UserSettings.MaxDayDurationSeconds));
+                Assert.That(loaded.DuskDurationSeconds, Is.EqualTo(UserSettings.MinDuskDurationSeconds));
+                Assert.That(loaded.NightDurationSeconds, Is.EqualTo(25.0f));
+                Assert.That(loaded.DawnDurationSeconds, Is.EqualTo(UserSettings.DefaultDawnDurationSeconds));
                 Assert.That(loaded.MasterVolume, Is.EqualTo(UserSettings.MaxVolume));
                 Assert.That(loaded.MusicVolume, Is.EqualTo(UserSettings.DefaultMusicVolume));
                 Assert.That(loaded.SfxVolume, Is.EqualTo(UserSettings.DefaultSfxVolume));

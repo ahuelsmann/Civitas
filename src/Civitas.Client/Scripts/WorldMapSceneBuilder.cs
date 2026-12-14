@@ -234,6 +234,11 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         _dayNightWeather.CycleMode();
     }
 
+    public void SetDayNightDurations(DayNightCycleDurations durations)
+    {
+        _dayNightWeather.SetDurations(durations);
+    }
+
     public void SetDayNightMode(TimeOfDayMode mode, bool immediate = false)
     {
         _dayNightWeather.SetMode(mode, immediate);

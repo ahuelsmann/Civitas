@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Presentation;
 using Civitas.Core.City;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
@@ -37,28 +38,35 @@ internal sealed partial class DayNightWeatherController
     private static readonly Color CloudDuskHaze = Color.FromHtml("#6B587E");
     private static readonly Color CloudNightHaze = Color.FromHtml("#1B2B4B");
 
-    private void UpdateCyclePhase(float dt)
+    private void UpdateCyclePhase(double deltaSeconds)
     {
+        double total = _durations.TotalSeconds;
         if (_mode == TimeOfDayMode.AutoCycle)
         {
-            _cyclePhase = (_cyclePhase + (dt / FullCycleSeconds)) % 1.0f;
-            return;
+            _cycleElapsedSeconds = DayNightCyclePhaseCalculator.WrapElapsedSeconds(_cycleElapsedSeconds + deltaSeconds, total);
+        }
+        else
+        {
+            // Interpolate in uniform 4-phase space [0, 4) so asymmetric phase durations never skip twilight phases.
+            double currentCoord = DayNightCyclePhaseCalculator.GetPhaseCoordinate(_cycleElapsedSeconds, _durations);
+            double targetCoord = (int)ResolveTargetPhase(_mode) + 0.5;
+            double diff = targetCoord - currentCoord;
+            if (diff > 2.0)
+            {
+                diff -= 4.0;
+            }
+            else if (diff <= -2.0)
+            {
+                diff += 4.0;
+            }
+
+            float clampedDt = (float)Math.Clamp(deltaSeconds, 0.0, 1.0);
+            float blend = 1.0f - MathF.Exp(-4.5f * clampedDt);
+            _cycleElapsedSeconds = DayNightCyclePhaseCalculator.FromPhaseCoordinate(currentCoord + (diff * blend), _durations);
         }
 
-        float target = _mode switch
-        {
-            TimeOfDayMode.Day => DayPhase,
-            TimeOfDayMode.Dusk => DuskPhase,
-            TimeOfDayMode.Dawn => DawnPhase,
-            _ => NightPhase,
-        };
-
-        float diff = target - _cyclePhase;
-        if (diff > 0.5f) diff -= 1.0f;
-        if (diff < -0.5f) diff += 1.0f;
-
-        float blend = 1.0f - MathF.Exp(-4.5f * dt);
-        _cyclePhase = (_cyclePhase + (diff * blend) + 1.0f) % 1.0f;
+        _cycleState = DayNightCyclePhaseCalculator.Evaluate(_cycleElapsedSeconds, _durations);
+        _nightLightFactor = _cycleState.NightIntensity;
     }
 
     private void ApplyLightingAndEnvironment(
@@ -106,18 +114,13 @@ internal sealed partial class DayNightWeatherController
             return;
         }
 
-        // Compute smooth Dawn -> Day -> Dusk -> Night weights across _cyclePhase [0, 1).
-        float duskWeight = EvaluatePhaseBell(_cyclePhase, center: 0.54f, halfWidth: 0.13f);
-        float nightWeight = EvaluatePhaseBell(_cyclePhase, center: 0.80f, halfWidth: 0.17f);
-        float dawnWeight = EvaluatePhaseBell(_cyclePhase, center: 0.03f, halfWidth: 0.10f);
-        float dayWeight = Math.Max(0.0f, 1.0f - Math.Min(1.0f, duskWeight + nightWeight + dawnWeight));
-        float total = dayWeight + duskWeight + nightWeight + dawnWeight;
-        dayWeight /= total;
-        duskWeight /= total;
-        nightWeight /= total;
-        dawnWeight /= total;
+        DayNightCycleState state = _cycleState;
+        float dayWeight = state.DayWeight;
+        float duskWeight = state.DuskWeight;
+        float nightWeight = state.NightWeight;
+        float dawnWeight = state.DawnWeight;
 
-        _nightLightFactor = Mathf.Clamp((duskWeight * 0.55f) + nightWeight + (dawnWeight * 0.25f), 0.0f, 1.0f);
+        _nightLightFactor = state.NightIntensity;
 
         Color sunCol = (skin.SunLightColor * dayWeight)
             + (DuskSunColor * duskWeight)
@@ -232,8 +235,7 @@ internal sealed partial class DayNightWeatherController
         WeatherCloudShaderFactory.ApplySunTint(_stormCloudMaterial, cloudSunTint, cloudRimTint, sunDir3D, _nightLightFactor, shaderTime);
         WeatherCloudShaderFactory.ApplySunTint(_blizzardCloudMaterial, cloudSunTint, cloudRimTint, sunDir3D, _nightLightFactor * 0.72f, shaderTime);
 
-        float sunLitWeight = dayWeight + (dawnWeight * 0.85f) + (duskWeight * 0.85f);
-        _rainbowSunFactor = Mathf.Clamp((sunLitWeight - 0.08f) / 0.92f, 0.0f, 1.0f);
+        _rainbowSunFactor = Mathf.Clamp((_cycleState.CloudSunTintFactor - 0.08f) / 0.92f, 0.0f, 1.0f);
         Vector3 rainbowWarmTint =
             (Vector3.One * dayWeight) +
             (new Vector3(1.05f, 0.92f, 0.84f) * dawnWeight) +
@@ -315,23 +317,6 @@ internal sealed partial class DayNightWeatherController
                 : 1.0f;
             entry.Light.LightEnergy = entry.BaseEnergy * nightFactor * flicker;
         }
-    }
-
-    private static float EvaluatePhaseBell(float phase, float center, float halfWidth)
-    {
-        float dist = MathF.Abs(phase - center);
-        if (dist > 0.5f)
-        {
-            dist = 1.0f - dist;
-        }
-
-        if (dist >= halfWidth)
-        {
-            return 0.0f;
-        }
-
-        float t = 1.0f - (dist / halfWidth);
-        return t * t * (3.0f - (2.0f * t));
     }
 
     private static uint ComputeCoordHash(int q, int r) =>
