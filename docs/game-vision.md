@@ -101,3 +101,25 @@ High-density, sortable, filterable PC tables keep large multi-scale empires tran
   - **`90°` Top-Down 2D (`CameraViewMode.TopDown2D`):** Pure planimetric hex grid with maximum tactical legibility, crisp tile-owned border lines, distinct `BorderCrossing` gatehouse markings, and clean blueprint overlays (*Civ I* spirit).
   - **`30°–35°` Isometric 2.5D (`CameraViewMode.Isometric25D`):** Tilted orthographic diorama (`32°` default pitch) giving physical relief to walls, fortified bastions, border crossing pylons, terrain elevation, and cities (*Civ II* spirit) without perspective foreshortening distortion.
 - Pressing **`Tab`** interpolates smoothly between both camera modes against the exact same world coordinates, chunk meshes, and shared art assets—zero duplicate rendering pipelines.
+
+---
+
+## 6. Reference Inspirations & Golden Visual Design Rules
+
+Every visual, UI, audio, and gameplay slice in **Civitas** aligns with this curated North Star:
+
+### Reference Games Matrix (What We Adopt vs. Explicitly Avoid)
+
+| Inspiration | What We Adopt | What We Explicitly Avoid |
+| --- | --- | --- |
+| **Firaxis *Civilization* (I/II through VI)** | Tactile "one more turn" pull, unmistakable map legibility, hand-built roads & borders, warm stylized tabletop charm | Late-game urban sprawl covering the whole planet in sprawling multi-tile districts that destroy strategic clarity and natural beauty |
+| ***Humankind*** | Opulent, vertical 3D landscapes with elevation drama, recognizable landmarks, and cultural depth | Cluttered, restless special-case mechanics |
+| ***Master of Orion* (I & II)** | Iconic, immediately approachable Star System & Galaxy 4X sense of scale and discovery | Dated, cramped menus |
+| ***Stellaris*** | Galactic epic scope, exotic worlds, anomalies, and wonder of exploration | **Overloaded, dense, tiny-font UI panels** |
+| ***SimCity 2000*** | Lightweight, tactile dedicated City Layer (`#50`) for granaries, districts, and buildings | Full traffic/utility micro-simulation |
+| ***Anno 1800*** *(Living Diorama Spirit)* | Close-up living micro-details that reward zooming in (scurrying desert spiders/scorpions, jungle monkeys/snakes, swaying fields, regional soundscapes) | Complex multi-tier goods chains |
+
+### Golden Visual & UX Rules
+1. **Compact Single-Hex Cities on the World Map (Anti-Sprawl Guarantee):** Cities remain crisp, iconic single-hex landmarks on the planetary map so the surrounding living world (forests, rivers, pastures, deserts, borders, roads) stays unobstructed and legible even in the late game. City construction lives cleanly on the dedicated **City Layer** (`#50`).
+2. **Preserve the Crisp Stylized World Look — Offer Alternatives:** The clean, vibrant, readable stylized planetary look is a core identity asset. Alternative visual/texture styles (such as richer PBR surfaces) are offered as switchable options rather than replacing or muddying core readability.
+3. **Vertical 3D Object Variety & Living Close-Up Details:** Biomes and exotic worlds must rise vertically with rich, varied silhouettes (varied tree species, mesas, rock arches, ruins, crystal cathedrals, volcanic calderas, giant bioluminescent alien mushrooms, glacial arches) plus zoom-LOD-culled living wildlife and region-aware ambient soundscapes (`#48`, `#72`).
