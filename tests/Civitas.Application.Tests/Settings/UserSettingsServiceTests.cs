@@ -32,6 +32,7 @@ internal sealed class UserSettingsServiceTests
             Assert.That(defaults.WindowStartMode, Is.EqualTo("Maximized"));
             Assert.That(defaults.UiThemeId, Is.EqualTo("TacticalNeon"));
             Assert.That(defaults.UiScalePercent, Is.EqualTo(100));
+            Assert.That(defaults.TerrainSurfaceStyle, Is.EqualTo("Stylized"));
             Assert.That(defaults.GetLanguage(), Is.EqualTo(CivitasLanguage.German));
             Assert.That(defaults.GetCameraViewMode(), Is.EqualTo(CameraViewMode.Isometric25D));
             Assert.That(defaults.Normalize(), Is.SameAs(defaults));
@@ -58,6 +59,7 @@ internal sealed class UserSettingsServiceTests
             WindowStartMode = "fullscreen",
             UiThemeId = "  imperial brass ",
             UiScalePercent = 78,
+            TerrainSurfaceStyle = "  pbr textured ",
         };
 
         UserSettings normalized = raw.Normalize();
@@ -79,6 +81,7 @@ internal sealed class UserSettingsServiceTests
             Assert.That(normalized.WindowStartMode, Is.EqualTo("Fullscreen"));
             Assert.That(normalized.UiThemeId, Is.EqualTo("ImperialBrass"));
             Assert.That(normalized.UiScalePercent, Is.EqualTo(80));
+            Assert.That(normalized.TerrainSurfaceStyle, Is.EqualTo("PbrTextured"));
             Assert.That(normalized.GetLanguage(), Is.EqualTo(CivitasLanguage.English));
             Assert.That(normalized.GetCameraViewMode(), Is.EqualTo(CameraViewMode.TopDown2D));
         }
@@ -100,6 +103,7 @@ internal sealed class UserSettingsServiceTests
             WindowStartMode = "Minimized",
             UiThemeId = "Cyberpunk",
             UiScalePercent = 250,
+            TerrainSurfaceStyle = "Voxel",
         };
 
         UserSettings fallback = invalidStrings.Normalize();
@@ -120,6 +124,7 @@ internal sealed class UserSettingsServiceTests
             Assert.That(fallback.WindowStartMode, Is.EqualTo("Maximized"));
             Assert.That(fallback.UiThemeId, Is.EqualTo("TacticalNeon"));
             Assert.That(fallback.UiScalePercent, Is.EqualTo(UserSettings.MaxUiScalePercent));
+            Assert.That(fallback.TerrainSurfaceStyle, Is.EqualTo("Stylized"));
         }
     }
 
@@ -154,6 +159,7 @@ internal sealed class UserSettingsServiceTests
                 WindowStartMode = "Windowed",
                 UiThemeId = "DeepSpaceEmerald",
                 UiScalePercent = 85,
+                TerrainSurfaceStyle = "PbrTextured",
             };
 
             await store.SaveAsync(custom).ConfigureAwait(false);
@@ -239,6 +245,7 @@ internal sealed class UserSettingsServiceTests
               "windowStartMode": "windowed",
               "uiThemeId": "deep space emerald",
               "uiScalePercent": 20,
+              "terrainSurfaceStyle": "pbr",
             }
             """;
 
@@ -266,6 +273,7 @@ internal sealed class UserSettingsServiceTests
                 Assert.That(loaded.WindowStartMode, Is.EqualTo("Windowed"));
                 Assert.That(loaded.UiThemeId, Is.EqualTo("DeepSpaceEmerald"));
                 Assert.That(loaded.UiScalePercent, Is.EqualTo(UserSettings.MinUiScalePercent));
+                Assert.That(loaded.TerrainSurfaceStyle, Is.EqualTo("PbrTextured"));
             }
         }
         finally

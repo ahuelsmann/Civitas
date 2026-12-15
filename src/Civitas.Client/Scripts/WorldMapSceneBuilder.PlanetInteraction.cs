@@ -244,7 +244,11 @@ internal sealed partial class WorldMapSceneBuilder
         (int col, int row) = coord.ToOffset();
         if (GetVisualVisibility(Session.Fog, col, row) == VisibilityState.Unexplored)
         {
-            return HexGridLayout.GetHexCenter(coord, PlanetHexRadius, 1.98f);
+            float baseH = _planetTerrainField is not null
+                ? _planetTerrainField.SampleTilePeakHeight(col, row)
+                : GetTerrainStyle(Session.GetTerrain(col, row)).Height;
+            float fogY = HexMeshBuilder.ComputeUnexploredFogSurfaceY(baseH) + 0.03f;
+            return HexGridLayout.GetHexCenter(coord, PlanetHexRadius, fogY);
         }
 
         return GetTileTopPosition(coord) + new Vector3(0.0f, revealedOffset, 0.0f);
@@ -436,14 +440,15 @@ internal sealed partial class WorldMapSceneBuilder
         string nodeName,
         Vector3 position,
         float yawRadians = 0.0f,
-        float scale = 1.0f)
+        float scale = 1.0f,
+        bool isRivalFaction = false)
     {
         if (_planetDynamicModels is null)
         {
             return false;
         }
 
-        Node3D? model = _models.Instantiate(kind, nodeName, position, yawRadians, scale);
+        Node3D? model = _models.Instantiate(kind, nodeName, position, yawRadians, scale, isRivalFaction);
         if (model is null)
         {
             return false;
@@ -553,14 +558,15 @@ internal sealed partial class WorldMapSceneBuilder
         float phaseOffset,
         float shadowRadius = 0.36f,
         float yawRadians = 0.0f,
-        float scale = 1.0f)
+        float scale = 1.0f,
+        bool isRivalFaction = false)
     {
         if (_planetDynamicModels is null)
         {
             return false;
         }
 
-        Node3D? model = _models.Instantiate(kind, $"{nodeName}_Body", Vector3.Zero, yawRadians, scale);
+        Node3D? model = _models.Instantiate(kind, $"{nodeName}_Body", Vector3.Zero, yawRadians, scale, isRivalFaction);
         if (model is null)
         {
             return false;

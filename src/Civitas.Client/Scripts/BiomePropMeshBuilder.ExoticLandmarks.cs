@@ -85,66 +85,68 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddMagmaVentLandmark(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, uint h, float flip, bool leaveCenterClear)
     {
-        float offset = leaveCenterClear ? 0.44f : 0.16f;
-        Vector3 p = tileTop + new Vector3(offset * flip, 0.0f, (h & 2u) == 0u ? 0.14f : -0.14f);
+        float offset = leaveCenterClear ? 0.44f : 0.14f;
+        Vector3 p = tileTop + new Vector3(offset * flip, 0.0f, (h & 2u) == 0u ? 0.12f : -0.12f);
         Color obsidian = Color.FromHtml("#261D20");
         Color basalt = Color.FromHtml("#472C28");
         Color magma = Color.FromHtml("#FF6B1A");
         Color magmaBright = Color.FromHtml("#FFC336");
 
-        HexMeshBuilder.AddTaperedFrustum(shaded, p, 0.18f, 0.09f, 0.14f, 6, obsidian, basalt);
-        HexMeshBuilder.AddFlatDisc(emissive, p, 0.08f, p.Y + 0.142f, 6, magmaBright);
-        HexMeshBuilder.AddRibbonSegment(emissive, p + new Vector3(0.0f, 0.04f, 0.0f), p + new Vector3(-0.24f * flip, 0.02f, 0.18f), 0.036f, 0.015f, magma, magmaBright);
+        HexMeshBuilder.AddTaperedFrustum(shaded, p, 0.34f, 0.16f, 0.42f, 6, obsidian, basalt);
+        HexMeshBuilder.AddTaperedFrustum(shaded, p + new Vector3(0.24f * flip, 0.0f, 0.18f), 0.14f, 0.11f, 0.34f, 6, basalt, obsidian);
+        HexMeshBuilder.AddFlatDisc(emissive, p, 0.15f, p.Y + 0.424f, 6, magmaBright);
+        HexMeshBuilder.AddRibbonSegment(emissive, p + new Vector3(0.0f, 0.14f, 0.0f), p + new Vector3(-0.34f * flip, 0.02f, 0.24f), 0.055f, 0.024f, magma, magmaBright);
     }
 
     private static void AddCrystalSpireCluster(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, uint h, float flip, bool leaveCenterClear)
     {
-        float ox = leaveCenterClear ? 0.42f : 0.10f;
-        Vector3 p = tileTop + new Vector3(ox * flip, 0.0f, -0.06f);
+        float ox = leaveCenterClear ? 0.42f : 0.08f;
+        Vector3 p = tileTop + new Vector3(ox * flip, 0.0f, -0.04f);
         Color amethyst = Color.FromHtml("#8B46D4");
         Color amethystDark = Color.FromHtml("#4E247A");
         Color amber = Color.FromHtml("#E69A28");
-        Color glowViolet = Color.FromHtml("#D882FF");
+        Color glowViolet = Color.FromHtml("#E090FF");
 
-        HexMeshBuilder.AddCone(shaded, p, 0.11f, 0.36f, 5, amethyst);
-        HexMeshBuilder.AddCone(shaded, p + new Vector3(0.14f * flip, 0.0f, 0.12f), 0.08f, 0.24f, 5, amber);
-        HexMeshBuilder.AddCone(shaded, p + new Vector3(-0.12f * flip, 0.0f, 0.14f), 0.07f, 0.21f, 4, amethystDark);
-        HexMeshBuilder.AddFlatRing(emissive, p, 0.08f, 0.16f, p.Y + 0.018f, 6, glowViolet with { A = 0.65f });
-        if ((h & 4u) == 0u)
-        {
-            HexMeshBuilder.AddBox(emissive, p + new Vector3(0.0f, 0.32f, 0.0f), new Vector3(0.035f, 0.09f, 0.035f), glowViolet, glowViolet);
-        }
+        HexMeshBuilder.AddCone(shaded, p, 0.19f, 0.86f, 6, amethyst);
+        HexMeshBuilder.AddCone(shaded, p + new Vector3(0.22f * flip, 0.0f, 0.16f), 0.14f, 0.56f, 5, amber);
+        HexMeshBuilder.AddCone(shaded, p + new Vector3(-0.18f * flip, 0.0f, 0.18f), 0.13f, 0.48f, 5, amethystDark);
+        HexMeshBuilder.AddCone(shaded, p + new Vector3(0.06f * flip, 0.0f, -0.20f), 0.11f, 0.42f, 5, amethyst);
+        HexMeshBuilder.AddFlatRing(emissive, p, 0.16f, 0.30f, p.Y + 0.024f, 6, glowViolet with { A = 0.78f });
+        HexMeshBuilder.AddBox(emissive, p + new Vector3(0.0f, 0.78f, 0.0f), new Vector3(0.07f, 0.18f, 0.07f), glowViolet, glowViolet);
     }
 
     private static void AddCryoGeyserLandmark(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, uint h, float flip, bool leaveCenterClear)
     {
-        float ox = leaveCenterClear ? 0.44f : 0.14f;
-        Vector3 p = tileTop + new Vector3(ox * flip, 0.0f, 0.08f);
-        Color iceCone = Color.FromHtml("#7DD3FC");
+        float ox = leaveCenterClear ? 0.42f : 0.10f;
+        Vector3 p = tileTop + new Vector3(ox * flip, 0.0f, 0.06f);
+        Color iceCone = Color.FromHtml("#8CE0FF");
         Color iceBase = Color.FromHtml("#3B82B8");
         Color cryoGlow = Color.FromHtml("#BAE6FD");
 
-        HexMeshBuilder.AddTaperedFrustum(shaded, p, 0.16f, 0.07f, 0.18f, 6, iceBase, iceCone);
-        HexMeshBuilder.AddCone(shaded, p + new Vector3(-0.14f * flip, 0.0f, -0.10f), 0.08f, 0.26f, 4, iceCone);
-        HexMeshBuilder.AddFlatDisc(emissive, p, 0.06f, p.Y + 0.182f, 6, cryoGlow);
+        HexMeshBuilder.AddTaperedFrustum(shaded, p, 0.28f, 0.13f, 0.44f, 6, iceBase, iceCone);
+        HexMeshBuilder.AddCone(shaded, p + new Vector3(-0.22f * flip, 0.0f, -0.14f), 0.14f, 0.68f, 5, iceCone);
+        HexMeshBuilder.AddCone(shaded, p + new Vector3(0.20f * flip, 0.0f, 0.12f), 0.11f, 0.48f, 4, iceBase);
+        HexMeshBuilder.AddFlatDisc(emissive, p, 0.12f, p.Y + 0.444f, 6, cryoGlow);
         if ((h & 2u) == 0u)
         {
-            HexMeshBuilder.AddFacetedCloudSphere(shaded, p + new Vector3(0.02f * flip, 0.28f, 0.0f), new Vector3(0.065f, 0.09f, 0.065f), 1, cryoGlow, iceCone);
+            HexMeshBuilder.AddFacetedCloudSphere(shaded, p + new Vector3(0.02f * flip, 0.64f, 0.0f), new Vector3(0.11f, 0.15f, 0.11f), 1, cryoGlow, iceCone);
         }
     }
 
     private static void AddBioluminescentFloraLandmark(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, uint h, float flip, bool leaveCenterClear)
     {
-        float ox = leaveCenterClear ? 0.44f : 0.12f;
-        Vector3 p = tileTop + new Vector3(ox * flip, 0.0f, (h & 2u) == 0u ? -0.10f : 0.12f);
-        Color stem = Color.FromHtml("#1A5952");
-        Color cap = Color.FromHtml("#149E82");
-        Color sporeGlow = Color.FromHtml("#38F8C6");
+        float ox = leaveCenterClear ? 0.42f : 0.10f;
+        Vector3 p = tileTop + new Vector3(ox * flip, 0.0f, (h & 2u) == 0u ? -0.08f : 0.10f);
+        Color stem = Color.FromHtml("#1A6B62");
+        Color cap = Color.FromHtml("#16B898");
+        Color sporeGlow = Color.FromHtml("#40FFD0");
 
-        HexMeshBuilder.AddTaperedFrustum(shaded, p, 0.055f, 0.032f, 0.22f, 6, stem, stem);
-        HexMeshBuilder.AddCone(shaded, p + new Vector3(0.0f, 0.20f, 0.0f), 0.20f, 0.10f, 7, cap);
-        HexMeshBuilder.AddFlatRing(emissive, p, 0.14f, 0.21f, p.Y + 0.195f, 7, sporeGlow with { A = 0.80f });
-        HexMeshBuilder.AddBox(emissive, p + new Vector3(0.16f * flip, 0.08f, 0.12f), new Vector3(0.045f, 0.065f, 0.045f), sporeGlow, sporeGlow);
+        HexMeshBuilder.AddTaperedFrustum(shaded, p, 0.09f, 0.055f, 0.52f, 6, stem, stem);
+        HexMeshBuilder.AddCone(shaded, p + new Vector3(0.0f, 0.48f, 0.0f), 0.32f, 0.18f, 7, cap);
+        HexMeshBuilder.AddFlatRing(emissive, p, 0.22f, 0.33f, p.Y + 0.475f, 7, sporeGlow with { A = 0.85f });
+        HexMeshBuilder.AddTaperedFrustum(shaded, p + new Vector3(0.24f * flip, 0.0f, 0.16f), 0.06f, 0.036f, 0.32f, 6, stem, stem);
+        HexMeshBuilder.AddCone(shaded, p + new Vector3(0.24f * flip, 0.29f, 0.16f), 0.20f, 0.11f, 6, cap);
+        HexMeshBuilder.AddBox(emissive, p + new Vector3(-0.18f * flip, 0.26f, 0.14f), new Vector3(0.07f, 0.09f, 0.07f), sporeGlow, sporeGlow);
     }
 
     private static void AddStormVortexSpire(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, uint h, float flip, bool leaveCenterClear)
@@ -155,20 +157,20 @@ internal static partial class BiomePropMeshBuilder
         Color cloudGold = Color.FromHtml("#E8B064");
         Color stormGlow = Color.FromHtml("#FFA640");
 
-        HexMeshBuilder.AddTaperedFrustum(shaded, p, 0.22f, 0.09f, 0.26f, 7, cloudAmber, cloudGold);
-        HexMeshBuilder.AddFacetedCloudSphere(shaded, p + new Vector3(0.0f, 0.26f, 0.0f), new Vector3(0.18f, 0.07f, 0.18f), 1, cloudGold, cloudAmber);
+        HexMeshBuilder.AddTaperedFrustum(shaded, p, 0.34f, 0.14f, 0.58f, 7, cloudAmber, cloudGold);
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, p + new Vector3(0.0f, 0.56f, 0.0f), new Vector3(0.32f, 0.12f, 0.32f), 1, cloudGold, cloudAmber);
         if ((h & 1u) == 0u)
         {
-            HexMeshBuilder.AddFlatRing(emissive, p, 0.10f, 0.16f, p.Y + 0.25f, 8, stormGlow with { A = 0.72f });
+            HexMeshBuilder.AddFlatRing(emissive, p, 0.18f, 0.28f, p.Y + 0.54f, 8, stormGlow with { A = 0.80f });
         }
     }
 
     private static void AddExoticMoonMonolith(SurfaceTool shaded, Vector3 tileTop, uint h, float flip, bool leaveCenterClear, bool isRust)
     {
-        float ox = leaveCenterClear ? 0.44f : 0.14f;
-        Vector3 p = tileTop + new Vector3(ox * flip, 0.0f, (h & 2u) == 0u ? -0.14f : 0.14f);
+        float ox = leaveCenterClear ? 0.42f : 0.10f;
+        Vector3 p = tileTop + new Vector3(ox * flip, 0.0f, (h & 2u) == 0u ? -0.10f : 0.10f);
         Color mainCol = isRust ? Color.FromHtml("#9E5429") : Color.FromHtml("#333D4D");
         Color shadeCol = isRust ? Color.FromHtml("#663418") : Color.FromHtml("#1B222C");
-        HexMeshBuilder.AddTaperedFrustum(shaded, p, 0.13f, 0.06f, 0.28f, 5, mainCol, shadeCol);
+        HexMeshBuilder.AddTaperedFrustum(shaded, p, 0.22f, 0.10f, 0.58f, 5, mainCol, shadeCol);
     }
 }

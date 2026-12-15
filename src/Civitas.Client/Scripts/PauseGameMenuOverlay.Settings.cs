@@ -23,6 +23,9 @@ public partial class PauseGameMenuOverlay
     private Label _viewModeSettingLabel = null!;
     private OptionButton _viewModeOption = null!;
 
+    private Label _terrainStyleSettingLabel = null!;
+    private OptionButton _terrainStyleOption = null!;
+
     private Label _zoomSpeedSettingLabel = null!;
     private HSlider _zoomSpeedSlider = null!;
     private Label _zoomSpeedValueLabel = null!;
@@ -185,6 +188,17 @@ public partial class PauseGameMenuOverlay
                 CommitSettingsUpdate(s => s with { DefaultViewMode = mode });
             });
 
+        (_terrainStyleSettingLabel, _terrainStyleOption) = AddOptionRow(
+            rows,
+            "SettingsTerrainStyleOption",
+            Loc.Get("pause.settings.terrain_style"),
+            GetLocalizedTerrainStyleLabels(),
+            index =>
+            {
+                string style = index == 1 ? UserSettings.TerrainSurfacePbrTextured : UserSettings.TerrainSurfaceStylized;
+                CommitSettingsUpdate(s => s with { TerrainSurfaceStyle = style });
+            });
+
         (_zoomSpeedSettingLabel, _zoomSpeedSlider, _zoomSpeedValueLabel) = AddSliderRow(
             rows,
             "SettingsZoomSpeedSlider",
@@ -325,6 +339,9 @@ public partial class PauseGameMenuOverlay
             _viewModeOption.Selected = string.Equals(normalized.DefaultViewMode, UserSettings.ViewMode2D, StringComparison.Ordinal)
                 ? 1
                 : 0;
+            _terrainStyleOption.Selected = string.Equals(normalized.TerrainSurfaceStyle, UserSettings.TerrainSurfacePbrTextured, StringComparison.Ordinal)
+                ? 1
+                : 0;
 
             if (!preserveActiveSlider || !ReferenceEquals(_activeDraggingSlider, _zoomSpeedSlider))
             {
@@ -385,6 +402,7 @@ public partial class PauseGameMenuOverlay
         _uiScaleSettingLabel.TooltipText = Loc.Get("pause.settings.ui_scale_tooltip");
         _uiScaleSlider.TooltipText = Loc.Get("pause.settings.ui_scale_tooltip");
         _viewModeSettingLabel.Text = Loc.Get("pause.settings.view_mode");
+        _terrainStyleSettingLabel.Text = Loc.Get("pause.settings.terrain_style");
         _zoomSpeedSettingLabel.Text = Loc.Get("pause.settings.zoom_speed");
         _panSpeedSettingLabel.Text = Loc.Get("pause.settings.pan_speed");
         _masterVolumeSettingLabel.Text = Loc.Get("pause.settings.master_volume");
@@ -394,6 +412,7 @@ public partial class PauseGameMenuOverlay
 
         UpdateOptionItems(_uiThemeOption, GetLocalizedUiThemeLabels());
         UpdateOptionItems(_viewModeOption, [Loc.Get("pause.settings.view_3d"), Loc.Get("pause.settings.view_2d")]);
+        UpdateOptionItems(_terrainStyleOption, GetLocalizedTerrainStyleLabels());
         UpdateOptionItems(_windowModeOption, GetLocalizedWindowModeLabels());
         ApplyDayNightSettingsLocalization();
 
@@ -421,6 +440,7 @@ public partial class PauseGameMenuOverlay
         _uiThemeOption.Disabled = _isBusy;
         _uiScaleSlider.Editable = !_isBusy;
         _viewModeOption.Disabled = _isBusy;
+        _terrainStyleOption.Disabled = _isBusy;
         _zoomSpeedSlider.Editable = !_isBusy;
         _panSpeedSlider.Editable = !_isBusy;
         SyncDayNightSettingsDisabledState();
@@ -589,6 +609,12 @@ public partial class PauseGameMenuOverlay
         Loc.Get("pause.settings.ui_theme_imperial_brass"),
         Loc.Get("pause.settings.ui_theme_deep_space_emerald"),
         Loc.Get("pause.settings.ui_theme_high_contrast"),
+    ];
+
+    private string[] GetLocalizedTerrainStyleLabels() =>
+    [
+        Loc.Get("pause.settings.terrain_style_stylized"),
+        Loc.Get("pause.settings.terrain_style_pbr"),
     ];
 
     private string[] GetLocalizedWindowModeLabels() =>

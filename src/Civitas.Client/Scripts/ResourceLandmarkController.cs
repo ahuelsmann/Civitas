@@ -200,8 +200,11 @@ internal sealed partial class ResourceLandmarkController : IDisposable
                 maxBounds = new Vector3(MathF.Max(maxBounds.X, origin.X), MathF.Max(maxBounds.Y, origin.Y), MathF.Max(maxBounds.Z, origin.Z));
             }
 
-            var aabbPos = minBounds - new Vector3(0.75f, 0.75f, 0.75f);
-            var aabbSize = (maxBounds - minBounds) + new Vector3(1.5f, 1.5f, 1.5f);
+            const float padXZ = 0.90f;
+            const float padBottom = 0.75f;
+            const float padTop = 1.35f;
+            var aabbPos = minBounds - new Vector3(padXZ, padBottom, padXZ);
+            var aabbSize = (maxBounds - minBounds) + new Vector3(padXZ * 2.0f, padBottom + padTop, padXZ * 2.0f);
             Material mat = ResolveMaterial(kind);
 
             var node = new MultiMeshInstance3D

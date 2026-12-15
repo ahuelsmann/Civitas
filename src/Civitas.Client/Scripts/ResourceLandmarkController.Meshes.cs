@@ -76,9 +76,9 @@ internal sealed partial class ResourceLandmarkController
         Color frondDeep = Color.FromHtml("#4A6E3C");
         Color coconut = Color.FromHtml("#5A3E28");
 
-        const float height = 0.44f;
-        const float leanX = 0.09f;
-        const float leanZ = 0.05f;
+        const float height = 0.62f;
+        const float leanX = 0.12f;
+        const float leanZ = 0.07f;
         const int segments = 4;
         Vector3 prev = Vector3.Zero;
         for (int s = 1; s <= segments; s++)

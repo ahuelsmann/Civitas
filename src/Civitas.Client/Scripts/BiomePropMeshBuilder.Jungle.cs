@@ -7,6 +7,7 @@ internal static partial class BiomePropMeshBuilder
 {
     private static void CollectJungleTileFlora(
         List<TreePlacement> jungleCanopyTarget,
+        List<TreePlacement> jungleEmergentTarget,
         List<TreePlacement> junglePalmTarget,
         List<TreePlacement> jungleFernTarget,
         ContinuousTerrainField field,
@@ -55,13 +56,14 @@ internal static partial class BiomePropMeshBuilder
                 continue;
             }
 
-            float scaleH = 0.88f + (((rng >> 16) & 0x3F) / 63.0f * 0.54f);
-            float scaleW = 0.96f + (((rng >> 22) & 0x3F) / 63.0f * 0.42f);
+            float scaleH = 0.88f + (((rng >> 16) & 0x3F) / 63.0f * 0.68f);
+            float scaleW = 0.94f + (((rng >> 22) & 0x3F) / 63.0f * 0.44f);
             float yaw = ((rng >> 10) & 0xFF) / 255.0f * MathF.Tau;
             var basis = Basis.Identity.Rotated(Vector3.Up, yaw).Scaled(new Vector3(scaleW, scaleH, scaleW));
             var xform = new Transform3D(basis, new Vector3(wx, wy - 0.018f, wz));
 
-            bool isPalm = ((i + variant.Index) % 4 == 0) || ((rng & 7) == 0);
+            bool isEmergentKapok = ((i + variant.Index) % 7 == 0) && ((rng & 3u) != 0u);
+            bool isPalm = !isEmergentKapok && (((i + variant.Index) % 4 == 0) || ((rng & 7u) == 0u));
             var placement = new TreePlacement
             {
                 Transform = xform,
@@ -69,7 +71,11 @@ internal static partial class BiomePropMeshBuilder
                 TrunkColor = ResolveTrunkTint(rng),
             };
 
-            if (isPalm)
+            if (isEmergentKapok)
+            {
+                jungleEmergentTarget.Add(placement);
+            }
+            else if (isPalm)
             {
                 junglePalmTarget.Add(placement);
             }
@@ -114,106 +120,6 @@ internal static partial class BiomePropMeshBuilder
                 TrunkColor = Color.FromHtml("#2E5C27"),
             });
         }
-    }
-
-    private static ArrayMesh BuildJungleUmbrellaCanopyPrototype()
-    {
-        using var surface = new SurfaceTool();
-        surface.Begin(Mesh.PrimitiveType.Triangles);
-
-        Color deepBase = new(0.68f, 0.72f, 0.68f);
-        Color midLeaf = new(0.88f, 0.92f, 0.86f);
-        Color brightCrown = new(1.00f, 1.00f, 0.96f);
-
-        // Multi-layered wide equatorial umbrella canopy + emergent secondary crown
-        HexMeshBuilder.AddFacetedCloudSphere(surface, new Vector3(0.0f, 0.24f, 0.0f), new Vector3(0.195f, 0.095f, 0.195f), subdivisions: 1, midLeaf, deepBase);
-        HexMeshBuilder.AddFacetedCloudSphere(surface, new Vector3(-0.04f, 0.33f, 0.03f), new Vector3(0.165f, 0.088f, 0.165f), subdivisions: 1, brightCrown, midLeaf);
-        HexMeshBuilder.AddFacetedCloudSphere(surface, new Vector3(0.05f, 0.40f, -0.02f), new Vector3(0.105f, 0.068f, 0.105f), subdivisions: 1, brightCrown, midLeaf);
-        return surface.Commit();
-    }
-
-    private static ArrayMesh BuildJunglePalmCanopyPrototype()
-    {
-        using var surface = new SurfaceTool();
-        surface.Begin(Mesh.PrimitiveType.Triangles);
-
-        Vector3 crownBase = new(0.06f, 0.39f, 0.02f);
-        Color frondBright = new(1.00f, 1.00f, 0.94f);
-        Color frondDeep = new(0.74f, 0.80f, 0.72f);
-
-        for (int f = 0; f < 6; f++)
-        {
-            float a = f * (MathF.Tau / 6.0f);
-            float dx = MathF.Cos(a);
-            float dz = MathF.Sin(a);
-            float rx = -dz;
-            float rz = dx;
-
-            Vector3 arch = crownBase + new Vector3(dx * 0.11f, 0.055f, dz * 0.11f);
-            Vector3 tip = crownBase + new Vector3(dx * 0.22f, -0.055f, dz * 0.22f);
-            Vector3 sideL = arch + new Vector3(rx * 0.052f, -0.008f, rz * 0.052f);
-            Vector3 sideR = arch - new Vector3(rx * 0.052f, 0.008f, rz * 0.052f);
-
-            Color col = (f & 1) == 0 ? frondBright : frondDeep;
-            HexMeshBuilder.AddFlatTriangle(surface, crownBase, tip, sideL, col);
-            HexMeshBuilder.AddFlatTriangle(surface, crownBase, sideR, tip, col);
-        }
-
-        return surface.Commit();
-    }
-
-    private static ArrayMesh BuildJunglePalmTrunkPrototype()
-    {
-        using var surface = new SurfaceTool();
-        surface.Begin(Mesh.PrimitiveType.Triangles);
-
-        Color trunkLight = new(1.00f, 0.96f, 0.90f);
-        Color trunkDark = new(0.76f, 0.72f, 0.68f);
-
-        Vector3 prev = Vector3.Zero;
-        const int segs = 4;
-        for (int s = 1; s <= segs; s++)
-        {
-            float t = s / (float)segs;
-            float curve = t * t;
-            Vector3 next = new(0.06f * curve, 0.39f * t, 0.02f * curve);
-            Vector3 mid = (prev + next) * 0.5f;
-            float thick = MathF.Max(0.020f, 0.036f * (1.0f - (t * 0.40f)));
-            HexMeshBuilder.AddBox(surface, mid, new Vector3(thick, (0.39f / segs) * 1.12f, thick), trunkLight, trunkDark);
-            prev = next;
-        }
-
-        return surface.Commit();
-    }
-
-    private static ArrayMesh BuildJungleFernPrototype()
-    {
-        using var surface = new SurfaceTool();
-        surface.Begin(Mesh.PrimitiveType.Triangles);
-
-        Color frondBright = new(1.00f, 1.00f, 0.94f);
-        Color frondDeep = new(0.72f, 0.78f, 0.70f);
-        Vector3 root = new(0.0f, 0.025f, 0.0f);
-
-        for (int f = 0; f < 5; f++)
-        {
-            float a = f * (MathF.Tau / 5.0f);
-            float dx = MathF.Cos(a);
-            float dz = MathF.Sin(a);
-            float rx = -dz;
-            float rz = dx;
-
-            Vector3 mid = root + new Vector3(dx * 0.07f, 0.055f, dz * 0.07f);
-            Vector3 tip = root + new Vector3(dx * 0.14f, 0.015f, dz * 0.14f);
-            Vector3 sideL = mid + new Vector3(rx * 0.036f, 0.0f, rz * 0.036f);
-            Vector3 sideR = mid - new Vector3(rx * 0.036f, 0.0f, rz * 0.036f);
-
-            Color col = (f & 1) == 0 ? frondBright : frondDeep;
-            HexMeshBuilder.AddFlatTriangle(surface, root, tip, sideL, col);
-            HexMeshBuilder.AddFlatTriangle(surface, root, sideR, tip, col);
-        }
-
-        return surface.Commit();
     }
 
     private static Color ResolveJungleCanopyTint(uint rng) =>

@@ -1,6 +1,7 @@
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
 using Civitas.Application.Services;
+using Civitas.Application.Settings;
 using Civitas.Core.Catalogs;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
@@ -56,6 +57,10 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private bool _isOrbitsVisible = true;
     private bool _isSymbolic2DMode;
     private VisualSkin3DProfile _visualSkin = CivitasVisualSkinCatalog.OrganicAtlas;
+    private string _terrainSurfaceStyle = UserSettings.TerrainSurfaceStylized;
+    private ShaderMaterial? _planetTerrainMaterial;
+    private PlanetBodyKind _activePlanetBodyKind = PlanetBodyKind.Terrestrial;
+    private PlanetVisualTheme? _activePlanetVisualTheme;
     private ContinuousTerrainField? _planetTerrainField;
     private HexCoord? _planetMarsFlagCoord;
 
@@ -259,16 +264,30 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         _dayNightWeather.Update(deltaSeconds, activeScale, _visualSkin, sunLight, fillLight, worldEnvironment, _cityRenderer);
     }
 
-    public void UpdateSpaceVisuals(double deltaSeconds, double elapsedSeconds, MapScale activeScale)
+    public void UpdateSpaceVisuals(double deltaSeconds, double elapsedSeconds, MapScale activeScale, float orthoSize = 13.0f)
     {
         _spaceAnimator.Update(deltaSeconds, elapsedSeconds, activeScale);
         _unitIdleAnimator.Update(elapsedSeconds, activeScale);
+        _wildlifeController.UpdateZoomLod(activeScale, orthoSize, _isSymbolic2DMode);
     }
 
     public void SetVisualSkin(VisualSkin3DId skinId)
     {
         _visualSkin = CivitasVisualSkinCatalog.GetProfile(skinId);
         _cityRenderer.SetVisualSkin(_visualSkin);
+    }
+
+    public void SetTerrainSurfaceStyle(string terrainSurfaceStyle)
+    {
+        _terrainSurfaceStyle = UserSettings.NormalizeTerrainSurfaceStyle(terrainSurfaceStyle);
+        if (_planetTerrainMaterial is not null && GodotObject.IsInstanceValid(_planetTerrainMaterial))
+        {
+            TerrainDetailShaderFactory.ApplyTerrainSurfaceStyle(
+                _planetTerrainMaterial,
+                _terrainSurfaceStyle,
+                _activePlanetBodyKind,
+                _activePlanetVisualTheme);
+        }
     }
 
     public CampaignGenerationRequest CreateGenerationRequest(WorldSeed seed) =>

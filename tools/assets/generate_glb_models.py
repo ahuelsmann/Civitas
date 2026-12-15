@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import struct
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 import numpy as np
@@ -18,6 +20,113 @@ import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_DIR = REPO_ROOT / "src" / "Civitas.Client" / "assets" / "models"
+UNIT_PBR_CACHE_DIR = Path(os.environ.get("TEMP", "/tmp")) / "civitas_cc0_cache" / "unit_pbr"
+
+
+def _validate_png_bytes(label: str, raw: bytes) -> None:
+    """Verifies PNG signature, chunk bounds/CRC32, IHDR dimensions, IDAT zlib scanlines, and IEND."""
+    if len(raw) < 33 or raw[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError(f"{label}: invalid or truncated PNG signature")
+    offset = 8
+    seen_ihdr = False
+    seen_iend = False
+    width = 0
+    height = 0
+    bit_depth = 0
+    color_type = 0
+    compression_method = -1
+    filter_method = -1
+    interlace = -1
+    idat_chunks: list[bytes] = []
+    while offset < len(raw):
+        if offset + 12 > len(raw):
+            raise ValueError(f"{label}: truncated PNG chunk header")
+        length, ctype = struct.unpack_from(">I4s", raw, offset)
+        data_start = offset + 8
+        data_end = data_start + length
+        if data_end + 4 > len(raw):
+            raise ValueError(f"{label}: truncated PNG chunk payload ({ctype!r})")
+        chunk_data = raw[data_start:data_end]
+        (crc_stored,) = struct.unpack_from(">I", raw, data_end)
+        if (zlib.crc32(ctype + chunk_data) & 0xFFFFFFFF) != crc_stored:
+            raise ValueError(f"{label}: corrupted PNG chunk CRC ({ctype!r})")
+        if ctype == b"IHDR":
+            if length != 13:
+                raise ValueError(f"{label}: invalid IHDR length {length}")
+            width, height, bit_depth, color_type, compression_method, filter_method, interlace = struct.unpack_from(">IIBBBBB", chunk_data, 0)
+            if width <= 0 or height <= 0:
+                raise ValueError(f"{label}: invalid PNG dimensions {width}x{height}")
+            if compression_method != 0 or filter_method != 0:
+                raise ValueError(f"{label}: unsupported PNG compression/filter ({compression_method}/{filter_method})")
+            if interlace not in (0, 1):
+                raise ValueError(f"{label}: unsupported PNG interlace method {interlace}")
+            seen_ihdr = True
+        elif ctype == b"IDAT":
+            idat_chunks.append(chunk_data)
+        elif ctype == b"IEND":
+            seen_iend = True
+            offset = data_end + 4
+            break
+        offset = data_end + 4
+
+    if not seen_ihdr or not seen_iend or not idat_chunks:
+        raise ValueError(f"{label}: missing required PNG IHDR/IDAT/IEND chunks")
+
+    channels_by_type = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+    allowed_depths = {
+        0: {1, 2, 4, 8, 16},
+        2: {8, 16},
+        3: {1, 2, 4, 8},
+        4: {8, 16},
+        6: {8, 16},
+    }
+    channels = channels_by_type.get(color_type)
+    if channels is None or bit_depth not in allowed_depths[color_type]:
+        raise ValueError(f"{label}: unsupported PNG format (bit_depth={bit_depth}, color_type={color_type})")
+    if interlace == 0:
+        row_bytes = 1 + ((width * channels * bit_depth + 7) // 8)
+        expected_len = height * row_bytes
+        scanline_passes: list[tuple[int, int]] = [(row_bytes, height)]
+    else:
+        adam7 = (
+            (0, 0, 8, 8),
+            (4, 0, 8, 8),
+            (0, 4, 4, 8),
+            (2, 0, 4, 4),
+            (0, 2, 2, 4),
+            (1, 0, 2, 2),
+            (0, 1, 1, 2),
+        )
+        expected_len = 0
+        scanline_passes = []
+        for x0, y0, dx, dy in adam7:
+            pw = (width - x0 + dx - 1) // dx if width > x0 else 0
+            ph = (height - y0 + dy - 1) // dy if height > y0 else 0
+            if pw > 0 and ph > 0:
+                row_bytes = 1 + ((pw * channels * bit_depth + 7) // 8)
+                expected_len += ph * row_bytes
+                scanline_passes.append((row_bytes, ph))
+
+    max_png_raw_bytes = 64 * 1024 * 1024
+    if expected_len > max_png_raw_bytes:
+        raise ValueError(f"{label}: PNG uncompressed pixel stream {expected_len} exceeds limit {max_png_raw_bytes}")
+
+    try:
+        decomp = zlib.decompressobj()
+        raw_pixels = decomp.decompress(b"".join(idat_chunks), expected_len + 1)
+    except zlib.error as exc:
+        raise ValueError(f"{label}: corrupt PNG IDAT stream: {exc}") from exc
+
+    if not decomp.eof or decomp.unconsumed_tail:
+        raise ValueError(f"{label}: PNG pixel stream exceeds expected {expected_len} bytes")
+    if len(raw_pixels) != expected_len:
+        raise ValueError(f"{label}: PNG pixel stream length {len(raw_pixels)} != expected {expected_len}")
+    scan_pos = 0
+    for row_bytes, row_count in scanline_passes:
+        for _ in range(row_count):
+            if raw_pixels[scan_pos] > 4:
+                raise ValueError(f"{label}: invalid PNG scanline filter byte {raw_pixels[scan_pos]}")
+            scan_pos += row_bytes
 
 
 def srgb_channel_to_linear(c: float) -> float:
@@ -46,6 +155,9 @@ class PbrMaterialSpec:
     emissive_strength: float = 1.0
     double_sided: bool = False
     alpha: float = 1.0
+    texture_key: str | None = None
+    uv_scale: float = 2.4
+    normal_scale: float = 0.85
 
 
 def rotation_matrix_euler(rx: float = 0.0, ry: float = 0.0, rz: float = 0.0) -> np.ndarray:
@@ -71,13 +183,15 @@ def orthonormal_basis(axis: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndar
 
 
 class GlbMeshBuilder:
-    """Accumulates flat-shaded CCW low-poly geometry grouped by PBR material."""
+    """Accumulates flat-shaded CCW low-poly geometry with triplanar UVs & tangents grouped by PBR material."""
 
     def __init__(self, name: str) -> None:
         self.name = name
         self._materials: dict[str, PbrMaterialSpec] = {}
         self._positions: dict[str, list[list[float]]] = {}
         self._normals: dict[str, list[list[float]]] = {}
+        self._uvs: dict[str, list[list[float]]] = {}
+        self._tangents: dict[str, list[list[float]]] = {}
         self._indices: dict[str, list[int]] = {}
 
     def register_material(self, spec: PbrMaterialSpec) -> None:
@@ -85,7 +199,82 @@ class GlbMeshBuilder:
             self._materials[spec.name] = spec
             self._positions[spec.name] = []
             self._normals[spec.name] = []
+            self._uvs[spec.name] = []
+            self._tangents[spec.name] = []
             self._indices[spec.name] = []
+
+    @staticmethod
+    def _box_uv_and_tangent(p: np.ndarray, n: np.ndarray, uv_scale: float) -> tuple[list[float], list[float]]:
+        ax, ay, az = abs(float(n[0])), abs(float(n[1])), abs(float(n[2]))
+        if ay >= ax and ay >= az:
+            u, v = float(p[0]) * uv_scale, float(p[2]) * uv_scale
+            t_raw = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+            b_raw = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+        elif ax >= ay and ax >= az:
+            u, v = float(p[2]) * uv_scale, float(p[1]) * uv_scale
+            t_raw = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+            b_raw = np.array([0.0, 1.0, 0.0], dtype=np.float64)
+        else:
+            u, v = float(p[0]) * uv_scale, float(p[1]) * uv_scale
+            t_raw = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+            b_raw = np.array([0.0, 1.0, 0.0], dtype=np.float64)
+
+        t_ortho = t_raw - (n * float(np.dot(n, t_raw)))
+        t_len = float(np.linalg.norm(t_ortho))
+        if t_len < 1e-6:
+            t_ortho = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+        else:
+            t_ortho = t_ortho / t_len
+
+        b_ortho = b_raw - (n * float(np.dot(n, b_raw))) - (t_ortho * float(np.dot(t_ortho, b_raw)))
+        b_len = float(np.linalg.norm(b_ortho))
+        if b_len < 1e-6:
+            w = 1.0
+        else:
+            b_ortho = b_ortho / b_len
+            # glTF 2.0 spec: bitangent = cross(normal, tangent.xyz) * tangent.w
+            w = 1.0 if float(np.dot(np.cross(n, t_ortho), b_ortho)) >= 0.0 else -1.0
+        return [u, v], [float(t_ortho[0]), float(t_ortho[1]), float(t_ortho[2]), w]
+
+    @classmethod
+    def _compute_poly_uvs_and_tangents(
+        cls,
+        pts: tuple[np.ndarray, ...],
+        n: np.ndarray,
+        uv_scale: float,
+    ) -> tuple[list[list[float]], list[list[float]]]:
+        uvs: list[list[float]] = []
+        fallback_tans: list[list[float]] = []
+        for pt in pts:
+            uv, fallback_tan = cls._box_uv_and_tangent(pt, n, uv_scale)
+            uvs.append(uv)
+            fallback_tans.append(fallback_tan)
+
+        exact_tan: list[float] | None = None
+        tri_candidates = ((0, 1, 2),) if len(pts) == 3 else ((0, 1, 2), (0, 2, 3))
+        for i0, i1, i2 in tri_candidates:
+            e1 = pts[i1] - pts[i0]
+            e2 = pts[i2] - pts[i0]
+            du1 = uvs[i1][0] - uvs[i0][0]
+            dv1 = uvs[i1][1] - uvs[i0][1]
+            du2 = uvs[i2][0] - uvs[i0][0]
+            dv2 = uvs[i2][1] - uvs[i0][1]
+            det = (du1 * dv2) - (du2 * dv1)
+            if abs(det) <= 1e-12:
+                continue
+            inv_det = 1.0 / det
+            t_dir = ((e1 * dv2) - (e2 * dv1)) * inv_det
+            b_dir = ((e2 * du1) - (e1 * du2)) * inv_det
+            t_ortho = t_dir - (n * float(np.dot(n, t_dir)))
+            t_len = float(np.linalg.norm(t_ortho))
+            if t_len > 1e-9:
+                t_ortho = t_ortho / t_len
+                w = 1.0 if float(np.dot(np.cross(n, t_ortho), b_dir)) >= 0.0 else -1.0
+                exact_tan = [float(t_ortho[0]), float(t_ortho[1]), float(t_ortho[2]), w]
+                break
+
+        tans = [exact_tan] * len(pts) if exact_tan is not None else fallback_tans
+        return uvs, tans
 
     def add_tri(self, mat_name: str, v0: np.ndarray, v1: np.ndarray, v2: np.ndarray) -> None:
         if mat_name not in self._materials:
@@ -99,18 +288,22 @@ class GlbMeshBuilder:
             return
         n = n / norm_len
 
+        uv_scale = self._materials[mat_name].uv_scale
         pos_list = self._positions[mat_name]
         norm_list = self._normals[mat_name]
+        uv_list = self._uvs[mat_name]
+        tan_list = self._tangents[mat_name]
         idx_list = self._indices[mat_name]
         base = len(pos_list)
 
         n_list = [float(n[0]), float(n[1]), float(n[2])]
-        pos_list.extend([
-            [float(p0[0]), float(p0[1]), float(p0[2])],
-            [float(p1[0]), float(p1[1]), float(p1[2])],
-            [float(p2[0]), float(p2[1]), float(p2[2])],
-        ])
-        norm_list.extend([n_list, n_list, n_list])
+        pts = (p0, p1, p2)
+        uvs, tans = self._compute_poly_uvs_and_tangents(pts, n, uv_scale)
+        for idx, pt in enumerate(pts):
+            pos_list.append([float(pt[0]), float(pt[1]), float(pt[2])])
+            norm_list.append(n_list)
+            uv_list.append(uvs[idx])
+            tan_list.append(tans[idx])
         idx_list.extend([base, base + 1, base + 2])
 
     def add_quad(
@@ -129,27 +322,37 @@ class GlbMeshBuilder:
         p2 = np.asarray(v2, dtype=np.float64)
         p3 = np.asarray(v3, dtype=np.float64)
 
-        n = np.cross(p1 - p0, p2 - p0)
-        norm_len = float(np.linalg.norm(n))
-        if norm_len < 1e-9:
-            n = np.cross(p2 - p0, p3 - p0)
-            norm_len = float(np.linalg.norm(n))
-            if norm_len < 1e-9:
+        n0 = np.cross(p1 - p0, p2 - p0)
+        n0_len = float(np.linalg.norm(n0))
+        n1 = np.cross(p2 - p0, p3 - p0)
+        n1_len = float(np.linalg.norm(n1))
+        if n0_len >= 1e-9 and n1_len >= 1e-9:
+            if float(np.dot(n0 / n0_len, n1 / n1_len)) < 0.999999:
+                self.add_tri_quad(mat_name, p0, p1, p2, p3)
                 return
-        n = n / norm_len
+            n = n0 / n0_len
+        elif n0_len >= 1e-9:
+            n = n0 / n0_len
+        elif n1_len >= 1e-9:
+            n = n1 / n1_len
+        else:
+            return
 
+        uv_scale = self._materials[mat_name].uv_scale
         pos_list = self._positions[mat_name]
         norm_list = self._normals[mat_name]
+        uv_list = self._uvs[mat_name]
+        tan_list = self._tangents[mat_name]
         idx_list = self._indices[mat_name]
         base = len(pos_list)
         n_list = [float(n[0]), float(n[1]), float(n[2])]
-        pos_list.extend([
-            [float(p0[0]), float(p0[1]), float(p0[2])],
-            [float(p1[0]), float(p1[1]), float(p1[2])],
-            [float(p2[0]), float(p2[1]), float(p2[2])],
-            [float(p3[0]), float(p3[1]), float(p3[2])],
-        ])
-        norm_list.extend([n_list, n_list, n_list, n_list])
+        pts = (p0, p1, p2, p3)
+        uvs, tans = self._compute_poly_uvs_and_tangents(pts, n, uv_scale)
+        for idx, pt in enumerate(pts):
+            pos_list.append([float(pt[0]), float(pt[1]), float(pt[2])])
+            norm_list.append(n_list)
+            uv_list.append(uvs[idx])
+            tan_list.append(tans[idx])
         idx_list.extend([base, base + 1, base + 2, base, base + 2, base + 3])
 
     def add_tri_quad(
@@ -421,7 +624,7 @@ class GlbMeshBuilder:
                 j2 = (j + 1) % lon_seg
                 self.add_tri(mat_name, base_center, eq[j2], eq[j])
 
-    def build_glb_bytes(self) -> bytes:
+    def build_glb_bytes(self, allow_missing_textures: bool = False) -> bytes:
         used_materials = [m for m in self._materials if len(self._indices[m]) > 0]
         if not used_materials:
             raise ValueError(f"Model {self.name!r} has no triangles.")
@@ -431,32 +634,76 @@ class GlbMeshBuilder:
         accessors: list[dict[str, object]] = []
         primitives: list[dict[str, object]] = []
         gltf_materials: list[dict[str, object]] = []
+        gltf_images: list[dict[str, object]] = []
+        gltf_textures: list[dict[str, object]] = []
+        embedded_texture_cache: dict[str, tuple[int, int, int]] = {}
         uses_emissive_strength = False
         byte_offset = 0
 
-        def append_buffer_data(raw: bytes, target: int) -> int:
+        def append_buffer_data(raw: bytes, target: int | None) -> int:
             nonlocal byte_offset
             pad = (-len(raw)) % 4
             padded = raw + (b"\x00" * pad)
             bv_index = len(buffer_views)
-            buffer_views.append({
+            bv: dict[str, int] = {
                 "buffer": 0,
                 "byteOffset": byte_offset,
                 "byteLength": len(raw),
-                "target": target,
-            })
+            }
+            if target is not None:
+                bv["target"] = target
+            buffer_views.append(bv)
             bin_chunks.append(padded)
             byte_offset += len(padded)
             return bv_index
+
+        def ensure_embedded_pbr_textures(texture_key: str) -> tuple[int, int, int] | None:
+            if texture_key in embedded_texture_cache:
+                return embedded_texture_cache[texture_key]
+            albedo_p = UNIT_PBR_CACHE_DIR / f"{texture_key}_albedo.png"
+            normal_p = UNIT_PBR_CACHE_DIR / f"{texture_key}_normal.png"
+            orm_p = UNIT_PBR_CACHE_DIR / f"{texture_key}_orm.png"
+            if not (albedo_p.exists() and normal_p.exists() and orm_p.exists()):
+                if allow_missing_textures:
+                    return None
+                raise FileNotFoundError(
+                    f"Missing cached CC0 unit PBR textures for '{texture_key}' in {UNIT_PBR_CACHE_DIR}. "
+                    "Run 'python tools/assets/fetch_cc0_pbr_textures.py' first (or pass --allow-missing-textures for debug)."
+                )
+
+            tex_indices: list[int] = []
+            for suffix, path in (("albedo", albedo_p), ("normal", normal_p), ("orm", orm_p)):
+                png_bytes = path.read_bytes()
+                _validate_png_bytes(f"{texture_key}_{suffix}", png_bytes)
+                bv_img = append_buffer_data(png_bytes, None)
+                img_idx = len(gltf_images)
+                gltf_images.append({
+                    "name": f"{texture_key}_{suffix}",
+                    "bufferView": bv_img,
+                    "mimeType": "image/png",
+                })
+                tex_idx = len(gltf_textures)
+                gltf_textures.append({
+                    "sampler": 0,
+                    "source": img_idx,
+                })
+                tex_indices.append(tex_idx)
+
+            triple = (tex_indices[0], tex_indices[1], tex_indices[2])
+            embedded_texture_cache[texture_key] = triple
+            return triple
 
         for mat_idx, mat_name in enumerate(used_materials):
             spec = self._materials[mat_name]
             pos_arr = np.array(self._positions[mat_name], dtype="<f4")
             norm_arr = np.array(self._normals[mat_name], dtype="<f4")
+            uv_arr = np.array(self._uvs[mat_name], dtype="<f4")
+            tan_arr = np.array(self._tangents[mat_name], dtype="<f4")
             idx_list = self._indices[mat_name]
             v_count = pos_arr.shape[0]
 
-            if not np.all(np.isfinite(pos_arr)) or not np.all(np.isfinite(norm_arr)):
+            if not (np.all(np.isfinite(pos_arr)) and np.all(np.isfinite(norm_arr)) and
+                    np.all(np.isfinite(uv_arr)) and np.all(np.isfinite(tan_arr))):
                 raise ValueError(f"Non-finite vertex data in {self.name}:{mat_name}")
 
             if v_count <= 65535:
@@ -471,6 +718,8 @@ class GlbMeshBuilder:
 
             bv_pos = append_buffer_data(pos_arr.tobytes(), 34962)
             bv_norm = append_buffer_data(norm_arr.tobytes(), 34962)
+            bv_uv = append_buffer_data(uv_arr.tobytes(), 34962)
+            bv_tan = append_buffer_data(tan_arr.tobytes(), 34962)
             bv_idx = append_buffer_data(idx_arr.tobytes(), 34963)
 
             acc_pos = len(accessors)
@@ -493,6 +742,24 @@ class GlbMeshBuilder:
                 "type": "VEC3",
             })
 
+            acc_uv = len(accessors)
+            accessors.append({
+                "bufferView": bv_uv,
+                "byteOffset": 0,
+                "componentType": 5126,
+                "count": v_count,
+                "type": "VEC2",
+            })
+
+            acc_tan = len(accessors)
+            accessors.append({
+                "bufferView": bv_tan,
+                "byteOffset": 0,
+                "componentType": 5126,
+                "count": v_count,
+                "type": "VEC4",
+            })
+
             acc_idx = len(accessors)
             accessors.append({
                 "bufferView": bv_idx,
@@ -503,14 +770,25 @@ class GlbMeshBuilder:
             })
 
             r, g, b = hex_to_linear_rgb(spec.hex_color)
+            pbr_mr: dict[str, object] = {
+                "baseColorFactor": [r, g, b, spec.alpha],
+                "metallicFactor": round(spec.metallic, 4),
+                "roughnessFactor": round(spec.roughness, 4),
+            }
             mat_dict: dict[str, object] = {
                 "name": spec.name,
-                "pbrMetallicRoughness": {
-                    "baseColorFactor": [r, g, b, spec.alpha],
-                    "metallicFactor": round(spec.metallic, 4),
-                    "roughnessFactor": round(spec.roughness, 4),
-                },
+                "pbrMetallicRoughness": pbr_mr,
             }
+
+            if spec.texture_key is not None and spec.emissive_hex is None:
+                triple = ensure_embedded_pbr_textures(spec.texture_key)
+                if triple is not None:
+                    a_tex, n_tex, orm_tex = triple
+                    pbr_mr["baseColorTexture"] = {"index": a_tex}
+                    pbr_mr["metallicRoughnessTexture"] = {"index": orm_tex}
+                    mat_dict["normalTexture"] = {"index": n_tex, "scale": round(spec.normal_scale, 3)}
+                    mat_dict["occlusionTexture"] = {"index": orm_tex, "strength": 0.65}
+
             if spec.alpha < 1.0:
                 mat_dict["alphaMode"] = "BLEND"
             if spec.double_sided:
@@ -531,6 +809,8 @@ class GlbMeshBuilder:
                 "attributes": {
                     "POSITION": acc_pos,
                     "NORMAL": acc_norm,
+                    "TEXCOORD_0": acc_uv,
+                    "TANGENT": acc_tan,
                 },
                 "indices": acc_idx,
                 "material": mat_idx,
@@ -541,7 +821,7 @@ class GlbMeshBuilder:
         gltf_doc: dict[str, object] = {
             "asset": {
                 "version": "2.0",
-                "generator": "Civitas High-Craft PBR GLB Generator (#21)",
+                "generator": "Civitas Hybrid CC0 PBR GLB Generator (#72)",
             },
             "scene": 0,
             "scenes": [{"name": self.name, "nodes": [0]}],
@@ -552,6 +832,15 @@ class GlbMeshBuilder:
             "bufferViews": buffer_views,
             "buffers": [{"byteLength": len(bin_bytes)}],
         }
+        if gltf_textures:
+            gltf_doc["samplers"] = [{
+                "magFilter": 9729,
+                "minFilter": 9987,
+                "wrapS": 10497,
+                "wrapT": 10497,
+            }]
+            gltf_doc["images"] = gltf_images
+            gltf_doc["textures"] = gltf_textures
         if uses_emissive_strength:
             gltf_doc["extensionsUsed"] = ["KHR_materials_emissive_strength"]
 
@@ -571,24 +860,24 @@ class GlbMeshBuilder:
 
 def register_common_faction_materials(b: GlbMeshBuilder) -> None:
     b.register_material(PbrMaterialSpec("cyan_glow", "#22E8FF", metallic=0.10, roughness=0.22, emissive_hex="#1FE6FF", emissive_strength=1.95))
-    b.register_material(PbrMaterialSpec("cyan_rim", "#0F5B70", metallic=0.35, roughness=0.45))
-    b.register_material(PbrMaterialSpec("wood_warm", "#965B30", metallic=0.0, roughness=0.78))
-    b.register_material(PbrMaterialSpec("wood_dark", "#5B3419", metallic=0.0, roughness=0.84))
-    b.register_material(PbrMaterialSpec("wood_cut", "#D4AE7A", metallic=0.0, roughness=0.80))
-    b.register_material(PbrMaterialSpec("cream_light", "#F5EEDB", metallic=0.0, roughness=0.84))
-    b.register_material(PbrMaterialSpec("cream_shade", "#DFD4BC", metallic=0.0, roughness=0.88))
-    b.register_material(PbrMaterialSpec("iron_dark", "#30363F", metallic=0.78, roughness=0.42))
+    b.register_material(PbrMaterialSpec("cyan_rim", "#0F5B70", metallic=0.35, roughness=0.45, texture_key="metal", uv_scale=3.2))
+    b.register_material(PbrMaterialSpec("wood_warm", "#965B30", metallic=0.0, roughness=0.78, texture_key="wood", uv_scale=2.6))
+    b.register_material(PbrMaterialSpec("wood_dark", "#5B3419", metallic=0.0, roughness=0.84, texture_key="wood", uv_scale=2.8))
+    b.register_material(PbrMaterialSpec("wood_cut", "#D4AE7A", metallic=0.0, roughness=0.80, texture_key="wood", uv_scale=3.2))
+    b.register_material(PbrMaterialSpec("cream_light", "#F5EEDB", metallic=0.0, roughness=0.84, texture_key="fabric", uv_scale=3.5))
+    b.register_material(PbrMaterialSpec("cream_shade", "#DFD4BC", metallic=0.0, roughness=0.88, texture_key="fabric", uv_scale=3.5))
+    b.register_material(PbrMaterialSpec("iron_dark", "#30363F", metallic=0.78, roughness=0.42, texture_key="metal", uv_scale=3.2))
 
 
 def build_settler_wagon() -> GlbMeshBuilder:
     b = GlbMeshBuilder("settler_wagon")
     register_common_faction_materials(b)
-    b.register_material(PbrMaterialSpec("ox_hide", "#92522D", metallic=0.0, roughness=0.76))
-    b.register_material(PbrMaterialSpec("ox_dark", "#4F2712", metallic=0.0, roughness=0.84))
-    b.register_material(PbrMaterialSpec("ox_muzzle", "#E2C8A8", metallic=0.0, roughness=0.78))
-    b.register_material(PbrMaterialSpec("ox_horn", "#F5ECD4", metallic=0.0, roughness=0.45))
-    b.register_material(PbrMaterialSpec("wagon_dark", "#251910", metallic=0.0, roughness=0.92))
-    b.register_material(PbrMaterialSpec("crate_wood", "#C48A4D", metallic=0.0, roughness=0.80))
+    b.register_material(PbrMaterialSpec("ox_hide", "#92522D", metallic=0.0, roughness=0.76, texture_key="fabric", uv_scale=4.0))
+    b.register_material(PbrMaterialSpec("ox_dark", "#4F2712", metallic=0.0, roughness=0.84, texture_key="fabric", uv_scale=4.0))
+    b.register_material(PbrMaterialSpec("ox_muzzle", "#E2C8A8", metallic=0.0, roughness=0.78, texture_key="fabric", uv_scale=4.0))
+    b.register_material(PbrMaterialSpec("ox_horn", "#F5ECD4", metallic=0.0, roughness=0.45, texture_key="brass", uv_scale=3.5))
+    b.register_material(PbrMaterialSpec("wagon_dark", "#251910", metallic=0.0, roughness=0.92, texture_key="wood", uv_scale=3.0))
+    b.register_material(PbrMaterialSpec("crate_wood", "#C48A4D", metallic=0.0, roughness=0.80, texture_key="wood", uv_scale=3.2))
 
     def add_braced_crate(center: tuple[float, float, float], size: tuple[float, float, float], yaw: float = 0.0) -> None:
         b.add_chamfered_box("crate_wood", center, size, bevel=0.006, rot_euler=(0.0, yaw, 0.0))
@@ -733,10 +1022,10 @@ def build_settler_wagon() -> GlbMeshBuilder:
 def build_pioneer_camp() -> GlbMeshBuilder:
     b = GlbMeshBuilder("pioneer_camp")
     register_common_faction_materials(b)
-    b.register_material(PbrMaterialSpec("tent_interior", "#1E1612", metallic=0.0, roughness=0.95))
-    b.register_material(PbrMaterialSpec("stone_hearth", "#6F7883", metallic=0.0, roughness=0.88))
+    b.register_material(PbrMaterialSpec("tent_interior", "#1E1612", metallic=0.0, roughness=0.95, texture_key="fabric", uv_scale=3.0))
+    b.register_material(PbrMaterialSpec("stone_hearth", "#6F7883", metallic=0.0, roughness=0.88, texture_key="stone", uv_scale=3.2))
     b.register_material(PbrMaterialSpec("ember_glow", "#FF7F1F", metallic=0.0, roughness=0.40, emissive_hex="#FF6A14", emissive_strength=1.80))
-    b.register_material(PbrMaterialSpec("gold_trim", "#E6B43A", metallic=0.75, roughness=0.35))
+    b.register_material(PbrMaterialSpec("gold_trim", "#E6B43A", metallic=0.75, roughness=0.35, texture_key="brass", uv_scale=3.4))
 
     # Glowing cyan camp perimeter ring
     b.add_flat_beveled_ring("cyan_glow", "cyan_rim", (0.0, 0.0, 0.0), 0.39, 0.48, 0.008, 0.028, segments=28, rim_width=0.018)
@@ -842,15 +1131,15 @@ def build_pioneer_camp() -> GlbMeshBuilder:
 def build_ancient_city() -> GlbMeshBuilder:
     b = GlbMeshBuilder("ancient_city")
     register_common_faction_materials(b)
-    b.register_material(PbrMaterialSpec("stone_light", "#C5CBD4", metallic=0.0, roughness=0.82))
-    b.register_material(PbrMaterialSpec("stone_mid", "#9EA6B2", metallic=0.0, roughness=0.86))
-    b.register_material(PbrMaterialSpec("stone_dark", "#6E7682", metallic=0.0, roughness=0.88))
-    b.register_material(PbrMaterialSpec("plaza_sand", "#D9C7A3", metallic=0.0, roughness=0.90))
-    b.register_material(PbrMaterialSpec("roof_terra", "#CC4A30", metallic=0.0, roughness=0.72))
-    b.register_material(PbrMaterialSpec("roof_orange", "#E06D2B", metallic=0.0, roughness=0.72))
-    b.register_material(PbrMaterialSpec("roof_ochre", "#DFA02A", metallic=0.0, roughness=0.72))
-    b.register_material(PbrMaterialSpec("roof_plum", "#804A6E", metallic=0.0, roughness=0.74))
-    b.register_material(PbrMaterialSpec("foliage_green", "#368E32", metallic=0.0, roughness=0.82))
+    b.register_material(PbrMaterialSpec("stone_light", "#C5CBD4", metallic=0.0, roughness=0.82, texture_key="stone", uv_scale=2.8))
+    b.register_material(PbrMaterialSpec("stone_mid", "#9EA6B2", metallic=0.0, roughness=0.86, texture_key="stone", uv_scale=2.8))
+    b.register_material(PbrMaterialSpec("stone_dark", "#6E7682", metallic=0.0, roughness=0.88, texture_key="stone", uv_scale=2.8))
+    b.register_material(PbrMaterialSpec("plaza_sand", "#D9C7A3", metallic=0.0, roughness=0.90, texture_key="stone", uv_scale=3.2))
+    b.register_material(PbrMaterialSpec("roof_terra", "#CC4A30", metallic=0.0, roughness=0.72, texture_key="roof", uv_scale=4.2))
+    b.register_material(PbrMaterialSpec("roof_orange", "#E06D2B", metallic=0.0, roughness=0.72, texture_key="roof", uv_scale=4.2))
+    b.register_material(PbrMaterialSpec("roof_ochre", "#DFA02A", metallic=0.0, roughness=0.72, texture_key="roof", uv_scale=4.2))
+    b.register_material(PbrMaterialSpec("roof_plum", "#804A6E", metallic=0.0, roughness=0.74, texture_key="roof", uv_scale=4.2))
+    b.register_material(PbrMaterialSpec("foliage_green", "#368E32", metallic=0.0, roughness=0.82, texture_key="moss", uv_scale=3.6))
     b.register_material(PbrMaterialSpec("window_warm", "#FFE28A", metallic=0.05, roughness=0.25, emissive_hex="#FFD166", emissive_strength=1.55))
 
     # Glowing cyan city ring
@@ -949,11 +1238,11 @@ def build_ancient_city() -> GlbMeshBuilder:
 def build_border_crossing() -> GlbMeshBuilder:
     b = GlbMeshBuilder("border_crossing")
     register_common_faction_materials(b)
-    b.register_material(PbrMaterialSpec("stone_pier", "#939DA8", metallic=0.0, roughness=0.82))
-    b.register_material(PbrMaterialSpec("steel_slate", "#2E3C4F", metallic=0.68, roughness=0.38))
-    b.register_material(PbrMaterialSpec("road_cobble", "#8D826E", metallic=0.0, roughness=0.88))
-    b.register_material(PbrMaterialSpec("barrier_red", "#DB3B30", metallic=0.10, roughness=0.45))
-    b.register_material(PbrMaterialSpec("barrier_white", "#F4EFE6", metallic=0.05, roughness=0.50))
+    b.register_material(PbrMaterialSpec("stone_pier", "#939DA8", metallic=0.0, roughness=0.82, texture_key="stone", uv_scale=2.8))
+    b.register_material(PbrMaterialSpec("steel_slate", "#2E3C4F", metallic=0.68, roughness=0.38, texture_key="metal", uv_scale=3.0))
+    b.register_material(PbrMaterialSpec("road_cobble", "#8D826E", metallic=0.0, roughness=0.88, texture_key="stone", uv_scale=3.6))
+    b.register_material(PbrMaterialSpec("barrier_red", "#DB3B30", metallic=0.10, roughness=0.45, texture_key="metal", uv_scale=3.6))
+    b.register_material(PbrMaterialSpec("barrier_white", "#F4EFE6", metallic=0.05, roughness=0.50, texture_key="metal", uv_scale=3.6))
     b.register_material(PbrMaterialSpec("beacon_teal", "#26F7D0", metallic=0.10, roughness=0.18, emissive_hex="#22F5CD", emissive_strength=2.55))
 
     # Cobbled road pad spanning X (-0.48..+0.48)
@@ -1008,11 +1297,11 @@ def build_border_crossing() -> GlbMeshBuilder:
 
 def build_pine_cluster() -> GlbMeshBuilder:
     b = GlbMeshBuilder("pine_cluster")
-    b.register_material(PbrMaterialSpec("trunk_brown", "#5C3A21", metallic=0.0, roughness=0.88))
-    b.register_material(PbrMaterialSpec("pine_deep", "#1B5E20", metallic=0.0, roughness=0.80))
-    b.register_material(PbrMaterialSpec("pine_mid", "#257029", metallic=0.0, roughness=0.78))
-    b.register_material(PbrMaterialSpec("pine_bright", "#2E8533", metallic=0.0, roughness=0.75))
-    b.register_material(PbrMaterialSpec("moss_stone", "#6A757E", metallic=0.0, roughness=0.86))
+    b.register_material(PbrMaterialSpec("trunk_brown", "#5C3A21", metallic=0.0, roughness=0.88, texture_key="bark", uv_scale=3.2))
+    b.register_material(PbrMaterialSpec("pine_deep", "#1B5E20", metallic=0.0, roughness=0.80, texture_key="moss", uv_scale=3.0))
+    b.register_material(PbrMaterialSpec("pine_mid", "#257029", metallic=0.0, roughness=0.78, texture_key="moss", uv_scale=3.0))
+    b.register_material(PbrMaterialSpec("pine_bright", "#2E8533", metallic=0.0, roughness=0.75, texture_key="moss", uv_scale=3.0))
+    b.register_material(PbrMaterialSpec("moss_stone", "#6A757E", metallic=0.0, roughness=0.86, texture_key="stone", uv_scale=2.4))
 
     # 4 varied multi-tiered faceted pine trees (3 stacked rotated cones per tree)
     trees = [
@@ -1041,9 +1330,9 @@ def build_pine_cluster() -> GlbMeshBuilder:
 
 def build_mountain_peak() -> GlbMeshBuilder:
     b = GlbMeshBuilder("mountain_peak")
-    b.register_material(PbrMaterialSpec("slate_dark", "#4C5663", metallic=0.02, roughness=0.88))
-    b.register_material(PbrMaterialSpec("slate_mid", "#616D7D", metallic=0.02, roughness=0.84))
-    b.register_material(PbrMaterialSpec("snow_cap", "#E4ECF5", metallic=0.0, roughness=0.68))
+    b.register_material(PbrMaterialSpec("slate_dark", "#4C5663", metallic=0.02, roughness=0.88, texture_key="stone", uv_scale=1.8))
+    b.register_material(PbrMaterialSpec("slate_mid", "#616D7D", metallic=0.02, roughness=0.84, texture_key="stone", uv_scale=1.8))
+    b.register_material(PbrMaterialSpec("snow_cap", "#E4ECF5", metallic=0.0, roughness=0.68, texture_key="fabric", uv_scale=2.2, normal_scale=0.35))
 
     def build_sculpted_peak(
         cx: float,
@@ -1103,12 +1392,12 @@ def build_mountain_peak() -> GlbMeshBuilder:
 def build_spaceport() -> GlbMeshBuilder:
     b = GlbMeshBuilder("spaceport")
     register_common_faction_materials(b)
-    b.register_material(PbrMaterialSpec("concrete_light", "#AAB4C0", metallic=0.05, roughness=0.78))
-    b.register_material(PbrMaterialSpec("concrete_dark", "#5B6674", metallic=0.10, roughness=0.82))
-    b.register_material(PbrMaterialSpec("steel_truss", "#738192", metallic=0.68, roughness=0.40))
-    b.register_material(PbrMaterialSpec("shuttle_white", "#F0F4F8", metallic=0.12, roughness=0.36))
-    b.register_material(PbrMaterialSpec("tank_orange", "#DF6B24", metallic=0.10, roughness=0.52))
-    b.register_material(PbrMaterialSpec("heatshield_dark", "#252D38", metallic=0.20, roughness=0.60))
+    b.register_material(PbrMaterialSpec("concrete_light", "#AAB4C0", metallic=0.05, roughness=0.78, texture_key="stone", uv_scale=2.8))
+    b.register_material(PbrMaterialSpec("concrete_dark", "#5B6674", metallic=0.10, roughness=0.82, texture_key="stone", uv_scale=2.8))
+    b.register_material(PbrMaterialSpec("steel_truss", "#738192", metallic=0.68, roughness=0.40, texture_key="metal", uv_scale=3.4))
+    b.register_material(PbrMaterialSpec("shuttle_white", "#F0F4F8", metallic=0.12, roughness=0.36, texture_key="metal", uv_scale=3.2))
+    b.register_material(PbrMaterialSpec("tank_orange", "#DF6B24", metallic=0.10, roughness=0.52, texture_key="metal", uv_scale=3.2))
+    b.register_material(PbrMaterialSpec("heatshield_dark", "#252D38", metallic=0.20, roughness=0.60, texture_key="metal", uv_scale=3.2))
 
     # Glowing cyan launchpad perimeter ring
     b.add_flat_beveled_ring("cyan_glow", "cyan_rim", (0.0, 0.0, 0.0), 0.47, 0.56, 0.008, 0.026, segments=30, rim_width=0.016)
@@ -1171,11 +1460,11 @@ def build_spaceport() -> GlbMeshBuilder:
 
 def build_space_probe() -> GlbMeshBuilder:
     b = GlbMeshBuilder("space_probe")
-    b.register_material(PbrMaterialSpec("gold_foil", "#E8AE28", metallic=0.86, roughness=0.28))
-    b.register_material(PbrMaterialSpec("gold_dark", "#B87E14", metallic=0.82, roughness=0.38))
-    b.register_material(PbrMaterialSpec("silver_strut", "#C2CCD6", metallic=0.76, roughness=0.34))
-    b.register_material(PbrMaterialSpec("solar_blue", "#1B4E9E", metallic=0.32, roughness=0.22))
-    b.register_material(PbrMaterialSpec("dish_white", "#EBF0F5", metallic=0.12, roughness=0.40))
+    b.register_material(PbrMaterialSpec("gold_foil", "#E8AE28", metallic=0.86, roughness=0.28, texture_key="brass", uv_scale=3.4))
+    b.register_material(PbrMaterialSpec("gold_dark", "#B87E14", metallic=0.82, roughness=0.38, texture_key="brass", uv_scale=3.4))
+    b.register_material(PbrMaterialSpec("silver_strut", "#C2CCD6", metallic=0.76, roughness=0.34, texture_key="metal", uv_scale=3.4))
+    b.register_material(PbrMaterialSpec("solar_blue", "#1B4E9E", metallic=0.32, roughness=0.22, texture_key="metal", uv_scale=4.0))
+    b.register_material(PbrMaterialSpec("dish_white", "#EBF0F5", metallic=0.12, roughness=0.40, texture_key="metal", uv_scale=3.0))
     b.register_material(PbrMaterialSpec("cyan_receiver", "#28ECFF", metallic=0.10, roughness=0.16, emissive_hex="#1FE8FF", emissive_strength=2.30))
 
     # Faceted golden-foil octagonal spacecraft bus centered at y=0.24
@@ -1239,9 +1528,9 @@ def build_space_probe() -> GlbMeshBuilder:
 
 def build_colony_ship() -> GlbMeshBuilder:
     b = GlbMeshBuilder("colony_ship")
-    b.register_material(PbrMaterialSpec("hull_white", "#EEF3F8", metallic=0.18, roughness=0.36))
-    b.register_material(PbrMaterialSpec("hull_slate", "#3A4759", metallic=0.45, roughness=0.44))
-    b.register_material(PbrMaterialSpec("hull_mid", "#7E8C9E", metallic=0.38, roughness=0.40))
+    b.register_material(PbrMaterialSpec("hull_white", "#EEF3F8", metallic=0.18, roughness=0.36, texture_key="metal", uv_scale=3.0))
+    b.register_material(PbrMaterialSpec("hull_slate", "#3A4759", metallic=0.45, roughness=0.44, texture_key="metal", uv_scale=3.0))
+    b.register_material(PbrMaterialSpec("hull_mid", "#7E8C9E", metallic=0.38, roughness=0.40, texture_key="metal", uv_scale=3.0))
     b.register_material(PbrMaterialSpec("plasma_cyan", "#2CF0FF", metallic=0.05, roughness=0.15, emissive_hex="#20E6FF", emissive_strength=2.55))
     b.register_material(PbrMaterialSpec("plasma_blue", "#3399FF", metallic=0.05, roughness=0.20, emissive_hex="#2685FF", emissive_strength=2.10))
 
@@ -1294,41 +1583,45 @@ def build_colony_ship() -> GlbMeshBuilder:
     return b
 
 
-def validate_glb(path: Path) -> tuple[int, int]:
+def validate_glb(path: Path, require_embedded_images: bool = True) -> tuple[int, int]:
     """Validates GLB header, chunks, accessor bounds, unit normals, and material ranges."""
-    data = path.read_bytes()
+    return validate_glb_bytes(path.name, path.read_bytes(), require_embedded_images=require_embedded_images)
+
+
+def validate_glb_bytes(name: str, data: bytes, require_embedded_images: bool = True) -> tuple[int, int]:
+    """Validates in-memory GLB bytes before writing to disk."""
     if len(data) < 28:
-        raise ValueError(f"{path.name}: file too short ({len(data)} bytes)")
+        raise ValueError(f"{name}: file too short ({len(data)} bytes)")
     magic, version, total_len = struct.unpack_from("<4sII", data, 0)
     if magic != b"glTF":
-        raise ValueError(f"{path.name}: bad magic {magic!r}")
+        raise ValueError(f"{name}: bad magic {magic!r}")
     if version != 2:
-        raise ValueError(f"{path.name}: bad glTF version {version}")
+        raise ValueError(f"{name}: bad glTF version {version}")
     if total_len != len(data):
-        raise ValueError(f"{path.name}: length mismatch ({total_len} != {len(data)})")
+        raise ValueError(f"{name}: length mismatch ({total_len} != {len(data)})")
 
     j_len, j_type = struct.unpack_from("<II", data, 12)
     if j_type != 0x4E4F534A:
-        raise ValueError(f"{path.name}: expected JSON chunk")
+        raise ValueError(f"{name}: expected JSON chunk")
     json_raw = data[20 : 20 + j_len]
     doc = json.loads(json_raw.decode("utf-8"))
 
     b_offset = 20 + j_len
     b_len, b_type = struct.unpack_from("<II", data, b_offset)
     if b_type != 0x004E4942:
-        raise ValueError(f"{path.name}: expected BIN chunk")
+        raise ValueError(f"{name}: expected BIN chunk")
     if b_offset + 8 + b_len != total_len:
-        raise ValueError(f"{path.name}: BIN chunk length mismatch")
+        raise ValueError(f"{name}: BIN chunk length mismatch")
 
     bin_data = data[b_offset + 8 : b_offset + 8 + b_len]
     for mat in doc.get("materials", []):
         pbr = mat.get("pbrMetallicRoughness", {})
         for c in pbr.get("baseColorFactor", []):
             if not (0.0 <= c <= 1.0):
-                raise ValueError(f"{path.name}: baseColorFactor out of [0,1]: {c}")
+                raise ValueError(f"{name}: baseColorFactor out of [0,1]: {c}")
         for c in mat.get("emissiveFactor", []):
             if not (0.0 <= c <= 1.0):
-                raise ValueError(f"{path.name}: emissiveFactor out of [0,1]: {c}")
+                raise ValueError(f"{name}: emissiveFactor out of [0,1]: {c}")
 
     total_tris = 0
     buffer_views = doc["bufferViews"]
@@ -1337,36 +1630,70 @@ def validate_glb(path: Path) -> tuple[int, int]:
         for prim in mesh["primitives"]:
             pos_acc = accessors[prim["attributes"]["POSITION"]]
             norm_acc = accessors[prim["attributes"]["NORMAL"]]
+            uv_acc = accessors[prim["attributes"]["TEXCOORD_0"]]
+            tan_acc = accessors[prim["attributes"]["TANGENT"]]
             idx_acc = accessors[prim["indices"]]
 
             pos_bv = buffer_views[pos_acc["bufferView"]]
             norm_bv = buffer_views[norm_acc["bufferView"]]
+            uv_bv = buffer_views[uv_acc["bufferView"]]
+            tan_bv = buffer_views[tan_acc["bufferView"]]
             idx_bv = buffer_views[idx_acc["bufferView"]]
-            for bv in (pos_bv, norm_bv, idx_bv):
+            for bv in (pos_bv, norm_bv, uv_bv, tan_bv, idx_bv):
                 if bv["byteOffset"] % 4 != 0 or bv["byteOffset"] + bv["byteLength"] > len(bin_data):
-                    raise ValueError(f"{path.name}: invalid bufferView bounds {bv}")
+                    raise ValueError(f"{name}: invalid bufferView bounds {bv}")
 
             pos_arr = np.frombuffer(bin_data, dtype="<f4", count=pos_acc["count"] * 3, offset=pos_bv["byteOffset"]).reshape(-1, 3)
             norm_arr = np.frombuffer(bin_data, dtype="<f4", count=norm_acc["count"] * 3, offset=norm_bv["byteOffset"]).reshape(-1, 3)
+            uv_arr = np.frombuffer(bin_data, dtype="<f4", count=uv_acc["count"] * 2, offset=uv_bv["byteOffset"]).reshape(-1, 2)
+            tan_arr = np.frombuffer(bin_data, dtype="<f4", count=tan_acc["count"] * 4, offset=tan_bv["byteOffset"]).reshape(-1, 4)
             idx_dtype = "<u2" if idx_acc["componentType"] == 5123 else "<u4"
             idx_arr = np.frombuffer(bin_data, dtype=idx_dtype, count=idx_acc["count"], offset=idx_bv["byteOffset"])
 
-            if not np.all(np.isfinite(pos_arr)) or not np.all(np.isfinite(norm_arr)):
-                raise ValueError(f"{path.name}: non-finite positions or normals")
+            if not (np.all(np.isfinite(pos_arr)) and np.all(np.isfinite(norm_arr)) and
+                    np.all(np.isfinite(uv_arr)) and np.all(np.isfinite(tan_arr))):
+                raise ValueError(f"{name}: non-finite positions, normals, uvs, or tangents")
             norm_lens = np.linalg.norm(norm_arr, axis=1)
             if not np.allclose(norm_lens, 1.0, atol=1e-4):
-                raise ValueError(f"{path.name}: non-unit normals detected")
+                raise ValueError(f"{name}: non-unit normals detected")
+            if not np.all(np.isin(tan_arr[:, 3], (-1.0, 1.0))):
+                raise ValueError(f"{name}: invalid tangent handedness values")
             if idx_arr.size == 0 or int(idx_arr.max()) >= pos_acc["count"]:
-                raise ValueError(f"{path.name}: index out of bounds")
+                raise ValueError(f"{name}: index out of bounds")
 
             total_tris += idx_acc["count"] // 3
+    images = doc.get("images", [])
+    if require_embedded_images and not images:
+        raise ValueError(f"{name}: expected embedded CC0 PBR PNG textures")
+    for img_idx, img in enumerate(images):
+        bv = buffer_views[img["bufferView"]]
+        start = bv["byteOffset"]
+        end = start + bv["byteLength"]
+        if end > len(bin_data):
+            raise ValueError(f"{name}: image {img_idx} bufferView out of bounds")
+        _validate_png_bytes(f"{name}:{img.get('name', img_idx)}", bin_data[start:end])
     return len(data), total_tris
 
 
 def main() -> None:
+    import sys
+    from glb_unit_figures import (
+        build_border_guard,
+        build_road_builder,
+        build_secret_agent,
+        build_secret_police,
+        build_warrior,
+    )
+
+    allow_missing_textures = "--allow-missing-textures" in sys.argv[1:]
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     builders = [
         ("settler_wagon.glb", build_settler_wagon),
+        ("warrior.glb", build_warrior),
+        ("secret_agent.glb", build_secret_agent),
+        ("secret_police.glb", build_secret_police),
+        ("border_guard.glb", build_border_guard),
+        ("road_builder.glb", build_road_builder),
         ("pioneer_camp.glb", build_pioneer_camp),
         ("ancient_city.glb", build_ancient_city),
         ("border_crossing.glb", build_border_crossing),
@@ -1377,13 +1704,23 @@ def main() -> None:
         ("colony_ship.glb", build_colony_ship),
     ]
 
+    staged: list[tuple[str, Path, bytes, int, int]] = []
     for filename, fn in builders:
         builder = fn()
-        glb_bytes = builder.build_glb_bytes()
-        out_path = OUTPUT_DIR / filename
+        glb_bytes = builder.build_glb_bytes(allow_missing_textures=allow_missing_textures)
+        size_bytes, tris = validate_glb_bytes(
+            filename,
+            glb_bytes,
+            require_embedded_images=not allow_missing_textures,
+        )
+        staged.append((filename, OUTPUT_DIR / filename, glb_bytes, size_bytes, tris))
+
+    total_bytes = 0
+    for filename, out_path, glb_bytes, size_bytes, tris in staged:
         out_path.write_bytes(glb_bytes)
-        size_bytes, tris = validate_glb(out_path)
+        total_bytes += size_bytes
         print(f"Generated {filename:20s} | {size_bytes:7d} bytes | {tris:4d} tris | valid glTF 2.0")
+    print(f"Total GLB footprint: {total_bytes / (1024 * 1024):.2f} MB across {len(builders)} models")
 
 
 if __name__ == "__main__":

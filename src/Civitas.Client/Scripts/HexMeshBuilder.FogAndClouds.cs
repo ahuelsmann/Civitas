@@ -7,6 +7,12 @@ namespace Civitas.Client;
 
 internal static partial class HexMeshBuilder
 {
+    internal const float UnexploredFogDeckY = 3.10f;
+    internal const float Symbolic2DFogDeckY = 0.85f;
+
+    internal static float ComputeUnexploredFogSurfaceY(float baseTerrainHeight) =>
+        MathF.Max(UnexploredFogDeckY, baseTerrainHeight + 1.65f);
+
     /// <summary>
     /// Builds a continuous, seam-free vertex-masked mist mesh covering Unexplored and Explored tiles
     /// across wrap margins and polar aprons for the world-space FBM mist shader.
@@ -51,13 +57,13 @@ internal static partial class HexMeshBuilder
         {
             if (isFlat2D)
             {
-                return 0.85f;
+                return Symbolic2DFogDeckY;
             }
 
             (int rawCol, int rawRow) = coord.ToOffset();
             if (rawRow < 0 || rawRow >= dimensions.Height)
             {
-                return 1.52f;
+                return UnexploredFogDeckY;
             }
 
             int canonCol = dimensions.WrapsEastWest
@@ -68,7 +74,7 @@ internal static partial class HexMeshBuilder
                 : 0.25f;
 
             return vis == VisibilityState.Unexplored
-                ? MathF.Max(1.52f, baseH + 0.55f)
+                ? ComputeUnexploredFogSurfaceY(baseH)
                 : baseH + 0.22f;
         }
 
@@ -134,9 +140,8 @@ internal static partial class HexMeshBuilder
                         ? sampleWorldHeight(cornerX, cornerZ) + 0.24f
                         : (selfH + hPrev + hNext) / 3.0f;
                     float maxUnexpH = MathF.Max(selfH, MathF.Max(hPrev, hNext));
-                    float unexpFrac = unexpCount / 3.0f;
                     float cornerY = unexpCount > 0
-                        ? Mathf.Lerp(avgCornerH, maxUnexpH, unexpFrac)
+                        ? MathF.Max(avgCornerH, maxUnexpH)
                         : avgCornerH;
                     cornerPositions[k] = new Vector3(cornerX, cornerY, cornerZ);
                 }

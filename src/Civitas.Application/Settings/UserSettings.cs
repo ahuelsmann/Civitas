@@ -57,6 +57,9 @@ public sealed record UserSettings
     public const string UiThemeDeepSpaceEmerald = "DeepSpaceEmerald";
     public const string UiThemeHighContrast = "HighContrast";
 
+    public const string TerrainSurfaceStylized = "Stylized";
+    public const string TerrainSurfacePbrTextured = "PbrTextured";
+
     public const int MinUiScalePercent = 75;
     public const int MaxUiScalePercent = 125;
     public const int DefaultUiScalePercent = 100;
@@ -84,6 +87,10 @@ public sealed record UserSettings
     /// <summary>Gets the supported live-switchable HUD themes.</summary>
     public static IReadOnlyList<string> SupportedUiThemes { get; } =
         [UiThemeTacticalNeon, UiThemeImperialBrass, UiThemeDeepSpaceEmerald, UiThemeHighContrast];
+
+    /// <summary>Gets the supported planetary terrain surface styles (<c>Stylized</c> vs. <c>PbrTextured</c>).</summary>
+    public static IReadOnlyList<string> SupportedTerrainSurfaceStyles { get; } =
+        [TerrainSurfaceStylized, TerrainSurfacePbrTextured];
 
     /// <summary>Gets the preferred BCP-47 UI language code (<c>de-DE</c> or <c>en-US</c>).</summary>
     public string LanguageCode { get; init; } = DefaultLanguageCode;
@@ -130,6 +137,9 @@ public sealed record UserSettings
     /// <summary>Gets the user UI scale percentage multiplier in [75, 125] (step 5%, default 100).</summary>
     public int UiScalePercent { get; init; } = DefaultUiScalePercent;
 
+    /// <summary>Gets the planetary terrain surface style (<c>Stylized</c> or <c>PbrTextured</c>).</summary>
+    public string TerrainSurfaceStyle { get; init; } = TerrainSurfaceStylized;
+
     /// <summary>
     /// Returns a normalized copy with every enum-like string canonicalized and all numeric values clamped
     /// to safe, finite ranges (protecting against hand-edited JSON anomalies).
@@ -151,6 +161,7 @@ public sealed record UserSettings
         string normalizedWindow = NormalizeWindowStartMode(WindowStartMode);
         string normalizedUiTheme = NormalizeUiThemeId(UiThemeId);
         int normalizedUiScalePercent = NormalizeUiScalePercent(UiScalePercent);
+        string normalizedTerrainStyle = NormalizeTerrainSurfaceStyle(TerrainSurfaceStyle);
 
         if (string.Equals(LanguageCode, normalizedLanguage, StringComparison.Ordinal) &&
             string.Equals(DefaultViewMode, normalizedViewMode, StringComparison.Ordinal) &&
@@ -166,7 +177,8 @@ public sealed record UserSettings
             SfxVolume.Equals(normalizedSfx) &&
             string.Equals(WindowStartMode, normalizedWindow, StringComparison.Ordinal) &&
             string.Equals(UiThemeId, normalizedUiTheme, StringComparison.Ordinal) &&
-            UiScalePercent == normalizedUiScalePercent)
+            UiScalePercent == normalizedUiScalePercent &&
+            string.Equals(TerrainSurfaceStyle, normalizedTerrainStyle, StringComparison.Ordinal))
         {
             return this;
         }
@@ -188,6 +200,7 @@ public sealed record UserSettings
             WindowStartMode = normalizedWindow,
             UiThemeId = normalizedUiTheme,
             UiScalePercent = normalizedUiScalePercent,
+            TerrainSurfaceStyle = normalizedTerrainStyle,
         };
     }
 
@@ -377,6 +390,26 @@ public sealed record UserSettings
         int offset = clamped - MinUiScalePercent;
         int snappedOffset = ((offset + (UiScaleStepPercent / 2)) / UiScaleStepPercent) * UiScaleStepPercent;
         return Math.Clamp(MinUiScalePercent + snappedOffset, MinUiScalePercent, MaxUiScalePercent);
+    }
+
+    /// <summary>Normalizes a terrain surface style into <c>Stylized</c> or <c>PbrTextured</c>.</summary>
+    public static string NormalizeTerrainSurfaceStyle(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return TerrainSurfaceStylized;
+        }
+
+        string trimmed = value.Trim();
+        if (string.Equals(trimmed, TerrainSurfacePbrTextured, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "PBR", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "PBR Textured", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "PBR Texturiert", StringComparison.OrdinalIgnoreCase))
+        {
+            return TerrainSurfacePbrTextured;
+        }
+
+        return TerrainSurfaceStylized;
     }
 
     private static float ClampDurationSeconds(float value, float min, float max, float fallback) =>

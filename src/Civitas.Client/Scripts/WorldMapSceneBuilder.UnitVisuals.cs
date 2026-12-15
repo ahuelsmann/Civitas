@@ -128,4 +128,83 @@ internal sealed partial class WorldMapSceneBuilder
         uint hash = unchecked((uint)((unitId * 73856093) ^ (coord.Q * 19349663) ^ (coord.R * 83492791)));
         return (hash & 0xFFu) / 255.0f * MathF.Tau;
     }
+
+    private bool TryAddPlanetUnitGlbModel(
+        PlanetaryUnitState unit,
+        HexCoord visualPos,
+        Vector3 unit3DPos,
+        bool isPlayerUnit)
+    {
+        string? modelKey = unit.Kind switch
+        {
+            UnitKind.Settler => "settler_wagon",
+            UnitKind.Warrior => "warrior",
+            UnitKind.SecretAgent => "secret_agent",
+            UnitKind.SecretPolice => "secret_police",
+            UnitKind.BorderGuard => "border_guard",
+            UnitKind.RoadBuilder => "road_builder",
+            _ => null,
+        };
+        if (!TryResolveGlbSpec(modelKey, out (CivitasModelKind ModelKind, UnitIdleMotionKind Motion, float ShadowRadius, float Yaw) glbSpec))
+        {
+            return false;
+        }
+
+        return TryAddAnimatedUnitModel(
+            glbSpec.ModelKind,
+            string.Create(CultureInfo.InvariantCulture, $"UnitGlb_{unit.Kind}_{unit.Id}_{visualPos.Q}_{visualPos.R}"),
+            unit3DPos,
+            glbSpec.Motion,
+            ComputeUnitPhaseOffset(unit.Id, unit.Position),
+            shadowRadius: glbSpec.ShadowRadius,
+            yawRadians: glbSpec.Yaw,
+            isRivalFaction: !isPlayerUnit);
+    }
+
+    private bool TryAddCatalogUnitGlbModel(
+        string? modelKey,
+        PlanetaryUnitState unit,
+        HexCoord visualCoord,
+        Vector3 worldPos)
+    {
+        if (!TryResolveGlbSpec(modelKey, out (CivitasModelKind Kind, UnitIdleMotionKind Motion, float Shadow, float Yaw) glbSpec))
+        {
+            return false;
+        }
+
+        bool isPlayerUnit = string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal);
+        return TryAddAnimatedUnitModel(
+            glbSpec.Kind,
+            $"CatalogUnit_{unit.Id}_{visualCoord.Q}_{visualCoord.R}",
+            worldPos,
+            glbSpec.Motion,
+            ComputeUnitPhaseOffset(unit.Id, unit.Position),
+            shadowRadius: glbSpec.Shadow,
+            yawRadians: glbSpec.Yaw,
+            isRivalFaction: !isPlayerUnit);
+    }
+
+    private static bool TryResolveGlbSpec(
+        string? modelKey,
+        out (CivitasModelKind Kind, UnitIdleMotionKind Motion, float Shadow, float Yaw) spec)
+    {
+        (CivitasModelKind Kind, UnitIdleMotionKind Motion, float Shadow, float Yaw)? found = modelKey switch
+        {
+            "settler_wagon" => (CivitasModelKind.SettlerWagon, UnitIdleMotionKind.WagonIdle, 0.38f, -0.22f),
+            "warrior" => (CivitasModelKind.Warrior, UnitIdleMotionKind.InfantryBreathe, 0.32f, -0.25f),
+            "secret_agent" => (CivitasModelKind.SecretAgent, UnitIdleMotionKind.InfantryBreathe, 0.30f, 0.30f),
+            "secret_police" => (CivitasModelKind.SecretPolice, UnitIdleMotionKind.InfantryBreathe, 0.30f, -0.18f),
+            "border_guard" => (CivitasModelKind.BorderGuard, UnitIdleMotionKind.InfantryBreathe, 0.32f, 0.12f),
+            "road_builder" => (CivitasModelKind.RoadBuilder, UnitIdleMotionKind.WagonIdle, 0.34f, -0.35f),
+            _ => null,
+        };
+        if (found is { } value)
+        {
+            spec = value;
+            return true;
+        }
+
+        spec = default;
+        return false;
+    }
 }

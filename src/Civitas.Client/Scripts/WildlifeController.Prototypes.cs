@@ -50,6 +50,12 @@ internal sealed partial class WildlifeController
             case WildlifeSpecies.Reindeer:
                 BuildHoofedAnimalMesh(surf, coatHex: "#7A5B44", darkHex: "#D8CEBA", hasAntlers: true);
                 break;
+            case WildlifeSpecies.JungleMonkey:
+                BuildJungleMonkeyMesh(surf);
+                break;
+            case WildlifeSpecies.JungleSnake:
+                BuildJungleSnakeMesh(surf);
+                break;
         }
 
         return surf.Commit();
@@ -311,5 +317,58 @@ internal sealed partial class WildlifeController
         HexMeshBuilder.AddBox(surf, new Vector3(0.0f, 0.098f, 0.004f), new Vector3(0.038f, 0.030f, 0.044f), coat, shade);
         HexMeshBuilder.AddBox(surf, new Vector3(0.0f, 0.090f, -0.052f), new Vector3(0.022f, 0.042f, 0.022f), coat, shade);
         HexMeshBuilder.AddBox(surf, new Vector3(0.0f, 0.112f, -0.066f), new Vector3(0.028f, 0.022f, 0.036f), coat, shade);
+    }
+
+    private static void BuildJungleMonkeyMesh(SurfaceTool surf)
+    {
+        Color furMain = Color.FromHtml("#8B532B");
+        Color furDark = Color.FromHtml("#5B3318");
+        Color faceTan = Color.FromHtml("#DFB98A");
+
+        // Legs & arms + nimble torso + curled tail
+        HexMeshBuilder.AddBox(surf, new Vector3(-0.015f, 0.024f, 0.012f), new Vector3(0.014f, 0.046f, 0.014f), furMain, furDark);
+        HexMeshBuilder.AddBox(surf, new Vector3(0.015f, 0.024f, 0.012f), new Vector3(0.014f, 0.046f, 0.014f), furMain, furDark);
+        HexMeshBuilder.AddBox(surf, new Vector3(-0.020f, 0.052f, -0.018f), new Vector3(0.013f, 0.042f, 0.013f), furMain, furDark);
+        HexMeshBuilder.AddBox(surf, new Vector3(0.020f, 0.052f, -0.018f), new Vector3(0.013f, 0.042f, 0.013f), furMain, furDark);
+
+        HexMeshBuilder.AddBox(surf, new Vector3(0.0f, 0.058f, 0.0f), new Vector3(0.036f, 0.048f, 0.034f), furMain, furDark);
+        HexMeshBuilder.AddBox(surf, new Vector3(0.0f, 0.058f, -0.015f), new Vector3(0.024f, 0.034f, 0.010f), faceTan, faceTan);
+        HexMeshBuilder.AddBox(surf, new Vector3(0.0f, 0.094f, -0.008f), new Vector3(0.032f, 0.030f, 0.030f), furMain, furDark);
+        HexMeshBuilder.AddBox(surf, new Vector3(0.0f, 0.092f, -0.022f), new Vector3(0.024f, 0.020f, 0.010f), faceTan, faceTan);
+        HexMeshBuilder.AddBox(surf, new Vector3(-0.020f, 0.096f, -0.006f), new Vector3(0.012f, 0.014f, 0.010f), faceTan, furDark);
+        HexMeshBuilder.AddBox(surf, new Vector3(0.020f, 0.096f, -0.006f), new Vector3(0.012f, 0.014f, 0.010f), faceTan, furDark);
+
+        // High arched tail
+        HexMeshBuilder.AddBox(surf, new Vector3(0.0f, 0.068f, 0.032f), new Vector3(0.010f, 0.010f, 0.038f), furDark, furDark);
+        HexMeshBuilder.AddBox(surf, new Vector3(0.0f, 0.096f, 0.048f), new Vector3(0.010f, 0.048f, 0.010f), furDark, furDark);
+        HexMeshBuilder.AddBox(surf, new Vector3(0.0f, 0.118f, 0.038f), new Vector3(0.010f, 0.010f, 0.022f), furMain, furDark);
+    }
+
+    private static void BuildJungleSnakeMesh(SurfaceTool surf)
+    {
+        Color scaleEmerald = Color.FromHtml("#3AA84E");
+        Color scaleGold = Color.FromHtml("#D8B838");
+        Color tongueRed = Color.FromHtml("#DF3838");
+
+        // Articulated S-curved jungle serpent resting along ground (+Z to -Z head)
+        ReadOnlySpan<(float X, float Z, float W, bool Gold)> segments =
+        [
+            (0.000f, -0.092f, 0.026f, false),
+            (0.016f, -0.060f, 0.022f, true),
+            (0.022f, -0.024f, 0.022f, false),
+            (0.000f, 0.012f, 0.021f, true),
+            (-0.020f, 0.048f, 0.018f, false),
+            (-0.014f, 0.082f, 0.014f, true),
+            (0.004f, 0.112f, 0.010f, false),
+        ];
+        foreach ((float x, float z, float w, bool gold) in segments)
+        {
+            Color segColor = gold ? scaleGold : scaleEmerald;
+            HexMeshBuilder.AddBox(surf, new Vector3(x, 0.014f, z), new Vector3(w, 0.018f, 0.038f), segColor, scaleEmerald * 0.72f);
+        }
+
+        // Raised serpent head + flicking red tongue at -Z
+        HexMeshBuilder.AddBox(surf, new Vector3(0.0f, 0.024f, -0.106f), new Vector3(0.028f, 0.020f, 0.026f), scaleEmerald, scaleEmerald * 0.75f);
+        HexMeshBuilder.AddBox(surf, new Vector3(0.0f, 0.022f, -0.126f), new Vector3(0.008f, 0.006f, 0.018f), tongueRed, tongueRed);
     }
 }

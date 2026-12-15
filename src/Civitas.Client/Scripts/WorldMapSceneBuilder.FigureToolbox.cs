@@ -455,19 +455,9 @@ internal sealed partial class WorldMapSceneBuilder
             }
         }
 
-        if (string.Equals(modelKey, "settler_wagon", StringComparison.Ordinal))
+        if (TryAddCatalogUnitGlbModel(modelKey, unit, visualCoord, worldPos))
         {
-            if (TryAddAnimatedUnitModel(
-                CivitasModelKind.SettlerWagon,
-                $"CatalogUnit_{unit.Id}_{visualCoord.Q}_{visualCoord.R}",
-                worldPos,
-                UnitIdleMotionKind.WagonIdle,
-                ComputeUnitPhaseOffset(unit.Id, unit.Position),
-                shadowRadius: 0.38f,
-                yawRadians: -0.22f))
-            {
-                return true;
-            }
+            return true;
         }
 
         if (!string.IsNullOrWhiteSpace(modelKey) &&

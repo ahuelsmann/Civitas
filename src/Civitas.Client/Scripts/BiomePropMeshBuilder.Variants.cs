@@ -25,40 +25,40 @@ internal static partial class BiomePropMeshBuilder
         switch (variant.Index & 3)
         {
             case 1:
-                // Rolling pasture with meadow wildflowers
-                for (int i = 0; i < (leaveCenterClear ? 2 : 4); i++)
+                // Rolling pasture with meadow wildflowers & lush shrub tufts
+                for (int i = 0; i < (leaveCenterClear ? 3 : 5); i++)
                 {
                     uint s = NextHash(h ^ ((uint)i * 2654435761u));
                     float angle = ((s & 0xFF) / 255.0f) * MathF.Tau;
-                    float dist = leaveCenterClear ? 0.48f : 0.22f + (((s >> 8) & 0x1F) / 31.0f * 0.34f);
+                    float dist = leaveCenterClear ? 0.48f : 0.18f + (((s >> 8) & 0x1F) / 31.0f * 0.42f);
                     Vector3 p = tileTop + new Vector3(MathF.Cos(angle) * dist, 0.0f, MathF.Sin(angle) * dist);
-                    HexMeshBuilder.AddCone(shaded, p, 0.035f, 0.055f, 5, grassDeep);
+                    HexMeshBuilder.AddCone(shaded, p, 0.068f, 0.11f, 5, grassDeep);
                     Color blossom = (i & 1) == 0 ? buttercup : daisy;
-                    HexMeshBuilder.AddBox(shaded, p + new Vector3(0.0f, 0.058f, 0.0f), new Vector3(0.042f, 0.022f, 0.042f), blossom, blossom);
+                    HexMeshBuilder.AddBox(shaded, p + new Vector3(0.0f, 0.105f, 0.0f), new Vector3(0.068f, 0.036f, 0.068f), blossom, blossom);
                 }
                 break;
 
             case 2:
-                // Clover glade with mossy boulder & bush cluster
+                // Clover glade with mossy boulder & lush bush cluster
                 Vector3 rockPos = tileTop + new Vector3((leaveCenterClear ? 0.46f : -0.26f) * flip, 0.0f, 0.24f);
-                HexMeshBuilder.AddPrism(shaded, rockPos, 0.085f, 0.055f, 5, stone, grassDeep);
-                HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3((leaveCenterClear ? -0.44f : 0.24f) * flip, 0.03f, -0.22f), new Vector3(0.11f, 0.07f, 0.11f), 1, clover, grassDeep);
+                HexMeshBuilder.AddPrism(shaded, rockPos, 0.14f, 0.10f, 5, stone, grassDeep);
+                HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3((leaveCenterClear ? -0.44f : 0.24f) * flip, 0.06f, -0.22f), new Vector3(0.18f, 0.12f, 0.18f), 1, clover, grassDeep);
                 break;
 
             case 3:
                 // Sunlit turf with scattered shrubs & daisies
-                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.36f * flip, 0.0f, -0.20f), 0.08f, 0.09f, 5, grassBright);
-                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.38f * flip, 0.0f, 0.18f), 0.07f, 0.08f, 5, grassDeep);
+                HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(-0.36f * flip, 0.05f, -0.20f), new Vector3(0.14f, 0.10f, 0.14f), 1, grassBright, grassDeep);
+                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.38f * flip, 0.0f, 0.18f), 0.10f, 0.13f, 5, grassDeep);
                 if (!leaveCenterClear)
                 {
-                    HexMeshBuilder.AddBox(shaded, tileTop + new Vector3(-0.14f * flip, 0.045f, 0.22f), new Vector3(0.045f, 0.022f, 0.045f), daisy, daisy);
+                    HexMeshBuilder.AddBox(shaded, tileTop + new Vector3(-0.14f * flip, 0.075f, 0.22f), new Vector3(0.070f, 0.036f, 0.070f), daisy, daisy);
                 }
                 break;
 
             default:
-                // Standard: subtle dual grass tufts
-                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.28f * flip, 0.0f, 0.20f), 0.06f, 0.07f, 5, grassBright);
-                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.30f * flip, 0.0f, -0.18f), 0.05f, 0.06f, 5, grassDeep);
+                // Standard: lush meadow shrubs & grass tufts
+                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.28f * flip, 0.0f, 0.20f), 0.095f, 0.12f, 5, grassBright);
+                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.30f * flip, 0.0f, -0.18f), 0.085f, 0.105f, 5, grassDeep);
                 break;
         }
     }
@@ -71,14 +71,14 @@ internal static partial class BiomePropMeshBuilder
 
         if (variantSlot == 3)
         {
-            // Amber savanna with flat-topped acacia shrub & dry grass tufts
+            // Amber savanna with iconic flat-topped acacia tree & dry grass tufts
             Color bark = Color.FromHtml("#6B4B32");
             Color savannaLeaf = Color.FromHtml("#6D8247");
             Color dryGrass = Color.FromHtml("#B89E5C");
             Vector3 shrubPos = tileTop + new Vector3((leaveCenterClear ? 0.44f : -0.14f) * flip, 0.0f, -0.12f);
-            HexMeshBuilder.AddTaperedFrustum(shaded, shrubPos, 0.030f, 0.018f, 0.14f, 5, bark, bark);
-            HexMeshBuilder.AddTaperedFrustum(shaded, shrubPos + new Vector3(0.0f, 0.14f, 0.0f), 0.18f, 0.15f, 0.045f, 7, savannaLeaf, Color.FromHtml("#586C39"));
-            HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.34f * flip, 0.0f, 0.24f), 0.065f, 0.09f, 5, dryGrass);
+            HexMeshBuilder.AddTaperedFrustum(shaded, shrubPos, 0.048f, 0.028f, 0.28f, 5, bark, bark);
+            HexMeshBuilder.AddTaperedFrustum(shaded, shrubPos + new Vector3(0.0f, 0.28f, 0.0f), 0.30f, 0.24f, 0.075f, 7, savannaLeaf, Color.FromHtml("#586C39"));
+            HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.34f * flip, 0.0f, 0.24f), 0.10f, 0.14f, 5, dryGrass);
             return;
         }
 
@@ -101,8 +101,8 @@ internal static partial class BiomePropMeshBuilder
             Vector3 p = tileTop + new Vector3(MathF.Cos(angle) * dist, 0.0f, MathF.Sin(angle) * dist);
             Color blossom = petalColors[(s >> 16) % (uint)petalColors.Length];
 
-            HexMeshBuilder.AddCone(shaded, p, 0.045f, 0.065f, 5, stemGreen);
-            HexMeshBuilder.AddBox(shaded, p + new Vector3(0.0f, 0.072f, 0.0f), new Vector3(0.055f, 0.030f, 0.055f), blossom, blossom);
+            HexMeshBuilder.AddCone(shaded, p, 0.068f, 0.105f, 5, stemGreen);
+            HexMeshBuilder.AddBox(shaded, p + new Vector3(0.0f, 0.11f, 0.0f), new Vector3(0.075f, 0.042f, 0.075f), blossom, blossom);
         }
     }
 

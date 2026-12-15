@@ -15,6 +15,9 @@ public enum BiomePbrLayer
     MarsRegolith = 6,
     LunarRegolith = 7,
     LunarMare = 8,
+    VolcanicLava = 9,
+    CrystalTerrain = 10,
+    BioAlienFloor = 11,
 }
 
 /// <summary>
@@ -72,7 +75,7 @@ public static partial class BiomePbrTextureSynthesizer
     public const int DefaultTextureSize = 256;
     public const int MinimumTextureSize = 8;
     public const int MaximumTextureSize = 4096;
-    public const int LayerCount = 9;
+    public const int LayerCount = 12;
 
     private readonly record struct BiomeSample(
         float Height,

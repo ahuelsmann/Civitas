@@ -82,6 +82,65 @@ internal static class WildlifeShaderFactory
         }
         """;
 
+    private const string MicroCritterShaderSource = """
+        shader_type spatial;
+        render_mode cull_back, specular_schlick_ggx;
+
+        uniform float zoom_scale = 1.0;
+        varying vec4 v_color;
+
+        void vertex()
+        {
+            float phase = INSTANCE_CUSTOM.x;
+            float speed = max(INSTANCE_CUSTOM.y, 1.5);
+            float amp = INSTANCE_CUSTOM.z;
+            float mode = INSTANCE_CUSTOM.w;
+            float t = mod(TIME, 3600.0);
+
+            vec3 p = VERTEX * zoom_scale;
+            if (mode < 0.25)
+            {
+                // Desert spiders & scorpions: brisk scurrying patrol loop + rapid leg scuttle.
+                float scurry_x = cos(t * (speed * 0.55) + phase) * 0.16;
+                float scurry_z = sin(t * (speed * 1.10) + phase * 1.7) * 0.12;
+                float leg_mask = smoothstep(0.025, 0.06, abs(VERTEX.x)) * (1.0 - smoothstep(0.025, 0.055, VERTEX.y));
+                float leg_wiggle = sin(t * 14.0 + sign(VERTEX.x) * 3.14159 + VERTEX.z * 32.0 + phase) * 0.008 * leg_mask;
+                p.x += scurry_x;
+                p.z += scurry_z;
+                p.y += (leg_wiggle + abs(sin(t * 7.5 + phase)) * (amp * 0.35)) * zoom_scale;
+            }
+            else if (mode < 0.75)
+            {
+                // Jungle monkeys: lively hopping & climbing bounce near tree trunks/branches.
+                float hop = abs(sin(t * (speed * 1.25) + phase));
+                float sway_x = sin(t * (speed * 0.65) + phase * 1.3) * 0.08;
+                float sway_z = cos(t * (speed * 0.52) + phase) * 0.06;
+                p.y += (hop * 0.085 + sin(t * 5.0 + phase) * (amp * 0.5)) * zoom_scale;
+                p.x += sway_x;
+                p.z += sway_z;
+            }
+            else
+            {
+                // Jungle snakes: sinusoidal slithering wave along body spine + subtle glide.
+                float slither = sin(t * (speed * 1.9) + phase + VERTEX.z * 28.0) * 0.024 * zoom_scale;
+                float glide_z = sin(t * (speed * 0.45) + phase) * 0.12;
+                p.x += slither;
+                p.z += glide_z;
+            }
+
+            VERTEX = p;
+            v_color = COLOR;
+        }
+
+        void fragment()
+        {
+            vec3 base_lin = pow(max(v_color.rgb, vec3(0.0)), vec3(2.2));
+            ALBEDO = base_lin;
+            ROUGHNESS = 0.76;
+            SPECULAR = 0.18;
+        }
+        """;
+
     public static ShaderMaterial CreateSoaringBirdMaterial()
     {
         return new ShaderMaterial
@@ -95,6 +154,14 @@ internal static class WildlifeShaderFactory
         return new ShaderMaterial
         {
             Shader = new Shader { Code = WildlifeIdleShaderSource },
+        };
+    }
+
+    public static ShaderMaterial CreateMicroCritterMaterial()
+    {
+        return new ShaderMaterial
+        {
+            Shader = new Shader { Code = MicroCritterShaderSource },
         };
     }
 }

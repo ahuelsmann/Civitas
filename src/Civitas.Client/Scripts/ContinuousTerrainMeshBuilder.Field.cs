@@ -403,7 +403,7 @@ internal sealed partial class ContinuousTerrainField
                     colorSumR += w * tile.LandColor.R;
                     colorSumG += w * tile.LandColor.G;
                     colorSumB += w * tile.LandColor.B;
-                    biomeWeights.AddTileWeight(tile.Kind, _bodyKind, tile.IsRiverFloodplain, w);
+                    biomeWeights.AddTileWeight(tile.Kind, _bodyKind, tile.IsRiverFloodplain, w, _visualTheme.Archetype);
                 }
 
                 if (tile.Kind == TerrainKind.Mountain)

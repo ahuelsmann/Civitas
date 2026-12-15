@@ -313,7 +313,7 @@ public partial class Main : Node3D
         }
 
         _sceneBuilder.UpdateSelectionVisualPulse(_elapsedSeconds, anyUnitSelected);
-        _sceneBuilder.UpdateSpaceVisuals(delta, _elapsedSeconds, activeScale);
+        _sceneBuilder.UpdateSpaceVisuals(delta, _elapsedSeconds, activeScale, _cameraRig.OrthoSize);
         _sceneBuilder.UpdateDayNightAndWeather(delta, activeScale, _sunLight, _fillLight, _worldEnvironment);
 
         MouseButtonMask heldButtons = Input.GetMouseButtonMask();

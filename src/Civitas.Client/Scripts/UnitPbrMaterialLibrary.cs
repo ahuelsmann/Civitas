@@ -180,9 +180,16 @@ internal static class UnitPbrMaterialLibrary
         }
 
         var clone = (BaseMaterial3D)baseMat.Duplicate(false);
+        clone.ResourceName = baseMat.ResourceName;
         if (applyPainterlyGrading)
         {
-            clone.AlbedoColor = GradePbrAlbedo(clone.AlbedoColor);
+            clone.AlbedoColor = clone.AlbedoTexture is not null
+                ? new Color(
+                    Math.Clamp(clone.AlbedoColor.R, 0.08f, 0.90f),
+                    Math.Clamp(clone.AlbedoColor.G, 0.08f, 0.90f),
+                    Math.Clamp(clone.AlbedoColor.B, 0.08f, 0.90f),
+                    clone.AlbedoColor.A)
+                : GradePbrAlbedo(clone.AlbedoColor);
         }
 
         if (clone.EmissionEnabled)

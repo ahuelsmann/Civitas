@@ -23,6 +23,8 @@ internal enum WildlifeSpecies
     Elephant = 10,
     Camel = 11,
     Reindeer = 12,
+    JungleMonkey = 13,
+    JungleSnake = 14,
 }
 
 /// <summary>
@@ -35,8 +37,13 @@ internal sealed partial class WildlifeController : IDisposable
 {
     private readonly ShaderMaterial _birdMaterial;
     private readonly ShaderMaterial _wildlifeMaterial;
+    private readonly ShaderMaterial _microCritterMaterial;
     private readonly Dictionary<WildlifeSpecies, ArrayMesh> _speciesMeshes = [];
     private readonly Dictionary<Node3D, string> _rootCacheKeys = new(ReferenceEqualityComparer.Instance);
+    private Node3D? _activeWildlifeRoot;
+    private Node3D? _lastLodRoot;
+    private bool? _lastMicroVisible;
+    private float _lastMicroZoomScale = -1.0f;
     private string? _lastPopulationKey;
     private bool _disposed;
 
@@ -44,6 +51,7 @@ internal sealed partial class WildlifeController : IDisposable
     {
         _birdMaterial = WildlifeShaderFactory.CreateSoaringBirdMaterial();
         _wildlifeMaterial = WildlifeShaderFactory.CreateWildlifeMaterial();
+        _microCritterMaterial = WildlifeShaderFactory.CreateMicroCritterMaterial();
 
         foreach (WildlifeSpecies species in Enum.GetValues<WildlifeSpecies>())
         {
@@ -75,6 +83,7 @@ internal sealed partial class WildlifeController : IDisposable
         // Strictly terrestrial living planets only; never Moon, Mars, or barren worlds.
         if (_disposed || bodyKind != PlanetBodyKind.Terrestrial)
         {
+            _activeWildlifeRoot = null;
             _lastPopulationKey = null;
             _rootCacheKeys.Remove(root);
             if (root.GetChildCount() > 0)
@@ -84,6 +93,7 @@ internal sealed partial class WildlifeController : IDisposable
             return;
         }
 
+        _activeWildlifeRoot = root;
         if (isSymbolic2DMode)
         {
             return;
@@ -176,6 +186,7 @@ internal sealed partial class WildlifeController : IDisposable
             }
 
             bool isBird = species == WildlifeSpecies.SoaringBird;
+            bool isMicroCritter = IsMicroCritterSpecies(species);
             var mm = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -195,7 +206,7 @@ internal sealed partial class WildlifeController : IDisposable
                 maxBounds = new Vector3(MathF.Max(maxBounds.X, origin.X), MathF.Max(maxBounds.Y, origin.Y), MathF.Max(maxBounds.Z, origin.Z));
             }
 
-            float padXZ = isBird ? 0.85f : 0.35f;
+            float padXZ = isBird ? 0.85f : (isMicroCritter ? 0.55f : 0.35f);
             float padY = isBird ? 0.55f : 0.35f;
             var aabbPos = minBounds - new Vector3(padXZ, padY, padXZ);
             var aabbSize = (maxBounds - minBounds) + new Vector3(padXZ * 2.0f, padY * 2.0f, padXZ * 2.0f);
@@ -204,19 +215,75 @@ internal sealed partial class WildlifeController : IDisposable
             {
                 Name = string.Create(CultureInfo.InvariantCulture, $"Wildlife_{species}"),
                 Multimesh = mm,
-                MaterialOverride = isBird ? _birdMaterial : _wildlifeMaterial,
+                MaterialOverride = isBird
+                    ? _birdMaterial
+                    : isMicroCritter
+                        ? _microCritterMaterial
+                        : _wildlifeMaterial,
                 CustomAabb = new Aabb(aabbPos, aabbSize),
                 CastShadow = isBird
                     ? GeometryInstance3D.ShadowCastingSetting.On
                     : GeometryInstance3D.ShadowCastingSetting.Off,
+                Visible = !isMicroCritter || (_lastMicroVisible ?? true),
             };
             root.AddChild(node);
+        }
+
+        _lastLodRoot = null;
+    }
+
+    /// <summary>
+    /// Smoothly fades and culls tiny animated micro-critters (desert scorpions/spiders, jungle monkeys/snakes)
+    /// when zoomed out beyond close/medium tactical view so strategic altitude incurs zero overhead.
+    /// </summary>
+    public void UpdateZoomLod(MapScale activeScale, float orthoSize, bool isSymbolic2DMode)
+    {
+        if (_disposed || _activeWildlifeRoot is null || !GodotObject.IsInstanceValid(_activeWildlifeRoot))
+        {
+            return;
+        }
+
+        const float fullVisibleOrtho = 17.0f;
+        const float cullOrtho = 22.5f;
+        bool shouldShow = activeScale == MapScale.Planet && !isSymbolic2DMode && orthoSize < cullOrtho;
+        float targetScale = shouldShow
+            ? Math.Clamp((cullOrtho - orthoSize) / (cullOrtho - fullVisibleOrtho), 0.0f, 1.0f)
+            : 0.0f;
+
+        bool becameVisible = shouldShow && (_lastMicroVisible != true);
+        bool hitEndpoint =
+            (targetScale <= 0.0f && _lastMicroZoomScale > 0.0f) ||
+            (targetScale >= 1.0f && _lastMicroZoomScale < 1.0f);
+        if (becameVisible || _lastMicroZoomScale < 0.0f || hitEndpoint || MathF.Abs(targetScale - _lastMicroZoomScale) > 0.01f)
+        {
+            _lastMicroZoomScale = targetScale;
+            _microCritterMaterial.SetShaderParameter("zoom_scale", targetScale);
+        }
+
+        if (_lastMicroVisible == shouldShow && ReferenceEquals(_lastLodRoot, _activeWildlifeRoot))
+        {
+            return;
+        }
+
+        _lastMicroVisible = shouldShow;
+        _lastLodRoot = _activeWildlifeRoot;
+        foreach (Node child in _activeWildlifeRoot.GetChildren())
+        {
+            if (child is MultiMeshInstance3D mm &&
+                (mm.Name == "Wildlife_Scorpion" ||
+                 mm.Name == "Wildlife_DesertSpider" ||
+                 mm.Name == "Wildlife_JungleMonkey" ||
+                 mm.Name == "Wildlife_JungleSnake"))
+            {
+                mm.Visible = shouldShow;
+            }
         }
     }
 
     public void InvalidateCache()
     {
         _lastPopulationKey = null;
+        _lastLodRoot = null;
         _rootCacheKeys.Clear();
     }
 
@@ -225,6 +292,11 @@ internal sealed partial class WildlifeController : IDisposable
         if (root is not null)
         {
             _rootCacheKeys.Remove(root);
+            if (ReferenceEquals(_activeWildlifeRoot, root))
+            {
+                _activeWildlifeRoot = null;
+                _lastLodRoot = null;
+            }
         }
     }
 
@@ -326,6 +398,7 @@ internal sealed partial class WildlifeController : IDisposable
         _speciesMeshes.Clear();
         _birdMaterial.Dispose();
         _wildlifeMaterial.Dispose();
+        _microCritterMaterial.Dispose();
     }
 
     private static void AddSoaringBirdFlock(
@@ -427,17 +500,28 @@ internal sealed partial class WildlifeController : IDisposable
 
             case TerrainKind.Desert:
             case TerrainKind.DesertDunes:
-                if (roll < 9U)
+                if (roll < 15U)
                 {
-                    AddAnimalGroup(instancesBySpecies[WildlifeSpecies.Scorpion], center, terrain, terrainField, fallbackHeightResolver, hash, count: 1, spread: 0.18f, minScale: 0.95f, maxScale: 1.15f, speed: 2.2f, amp: 0.010f);
+                    AddAnimalGroup(instancesBySpecies[WildlifeSpecies.Scorpion], center, terrain, terrainField, fallbackHeightResolver, hash, count: 2, spread: 0.24f, minScale: 0.92f, maxScale: 1.18f, speed: 2.3f, amp: 0.012f, customMode: 0.0f);
                 }
-                else if (roll >= 9U && roll < 17U)
+                else if (roll >= 15U && roll < 30U)
                 {
-                    AddAnimalGroup(instancesBySpecies[WildlifeSpecies.DesertSpider], center, terrain, terrainField, fallbackHeightResolver, hash, count: 1, spread: 0.20f, minScale: 0.95f, maxScale: 1.15f, speed: 2.6f, amp: 0.010f);
+                    AddAnimalGroup(instancesBySpecies[WildlifeSpecies.DesertSpider], center, terrain, terrainField, fallbackHeightResolver, hash, count: 2, spread: 0.26f, minScale: 0.92f, maxScale: 1.20f, speed: 2.8f, amp: 0.012f, customMode: 0.0f);
                 }
-                else if (hasNearbyOasis && roll >= 17U && roll < 26U && absLat <= 0.48f)
+                else if (hasNearbyOasis && roll >= 30U && roll < 40U && absLat <= 0.48f)
                 {
                     AddAnimalGroup(instancesBySpecies[WildlifeSpecies.Camel], center, terrain, terrainField, fallbackHeightResolver, hash, count: 2, spread: 0.24f, minScale: 0.90f, maxScale: 1.06f, speed: 1.4f, amp: 0.013f);
+                }
+                break;
+
+            case TerrainKind.Jungle:
+                if (roll < 16U)
+                {
+                    AddAnimalGroup(instancesBySpecies[WildlifeSpecies.JungleMonkey], center, terrain, terrainField, fallbackHeightResolver, hash, count: 2, spread: 0.25f, minScale: 0.94f, maxScale: 1.18f, speed: 2.4f, amp: 0.014f, customMode: 0.5f, verticalOffset: 0.14f);
+                }
+                else if (roll >= 16U && roll < 32U)
+                {
+                    AddAnimalGroup(instancesBySpecies[WildlifeSpecies.JungleSnake], center, terrain, terrainField, fallbackHeightResolver, hash, count: 2, spread: 0.26f, minScale: 0.96f, maxScale: 1.24f, speed: 2.2f, amp: 0.010f, customMode: 1.0f);
                 }
                 break;
 
@@ -489,7 +573,9 @@ internal sealed partial class WildlifeController : IDisposable
         float minScale,
         float maxScale,
         float speed,
-        float amp)
+        float amp,
+        float customMode = 1.0f,
+        float verticalOffset = 0.0f)
     {
         for (int i = 0; i < count; i++)
         {
@@ -498,18 +584,24 @@ internal sealed partial class WildlifeController : IDisposable
             float dist = count == 1 ? 0.14f : spread * (0.45f + (((subHash >> 8) & 0x1F) / 31.0f * 0.55f));
             float px = tileCenter.X + (MathF.Cos(angle) * dist);
             float pz = tileCenter.Z + (MathF.Sin(angle) * dist);
-            float py = terrainField is not null
+            float py = (terrainField is not null
                 ? terrainField.SampleSurfaceHeight(px, pz)
-                : fallbackHeightResolver(terrain);
+                : fallbackHeightResolver(terrain)) + verticalOffset;
 
             float yaw = ((subHash >> 13) & 0xFF) / 256.0f * MathF.Tau;
             float scale = minScale + (((subHash >> 21) & 0x1F) / 31.0f * (maxScale - minScale));
             Basis basis = Basis.FromEuler(new Vector3(0.0f, yaw, 0.0f)).Scaled(Vector3.One * scale);
 
             float phase = ((subHash & 0x7F) / 128.0f) * MathF.Tau;
-            list.Add((new Transform3D(basis, new Vector3(px, py, pz)), new Color(phase, speed, amp, 1.0f)));
+            list.Add((new Transform3D(basis, new Vector3(px, py, pz)), new Color(phase, speed, amp, customMode)));
         }
     }
+
+    private static bool IsMicroCritterSpecies(WildlifeSpecies species) =>
+        species is WildlifeSpecies.Scorpion or
+            WildlifeSpecies.DesertSpider or
+            WildlifeSpecies.JungleMonkey or
+            WildlifeSpecies.JungleSnake;
 
     private static bool HasCoastalWaterNeighbor(PlanetTurnSession session, HexMapDimensions dims, HexCoord coord)
     {

@@ -29,7 +29,8 @@ internal static partial class BiomePropMeshBuilder
         ArgumentNullException.ThrowIfNull(shadedSurface);
         ArgumentNullException.ThrowIfNull(emissiveSurface);
 
-        if (TryAddExoticArchetypeProps(
+        if ((!isOrganicContinuous || string.Equals(planetArchetypeId, "planet.gas_giant", StringComparison.Ordinal)) &&
+            TryAddExoticArchetypeProps(
                 shadedSurface,
                 emissiveSurface,
                 planetArchetypeId,
@@ -38,6 +39,14 @@ internal static partial class BiomePropMeshBuilder
                 seed,
                 leaveCenterClear,
                 variant))
+        {
+            return;
+        }
+
+        if (isOrganicContinuous && !string.IsNullOrWhiteSpace(planetArchetypeId) &&
+            planetArchetypeId is "planet.lava_world" or "planet.volcanic_moon" or "planet.crystal_world" or
+                "planet.ice_moon" or "planet.cryo_world" or "planet.ringed_ice_giant" or
+                "planet.bio_alien_world" or "planet.basalt_moon" or "planet.desert_moon")
         {
             return;
         }

@@ -253,11 +253,25 @@ internal sealed partial class ContinuousTerrainField
         }
 
         var weights = default(BiomeWeightAccumulator);
-        BiomePbrLayer layer = _visualTheme.Archetype is PlanetVisualArchetype.IceMoon or PlanetVisualArchetype.RingedIceGiant
-            ? BiomePbrLayer.SnowIce
-            : BiomePbrLayer.Desert;
-        weights.BlendTowards(layer, 0.65f);
-        weights.BlendTowards(BiomePbrLayer.Rocky, Math.Clamp(hillsN + mountainN, 0.0f, 0.85f));
+        if (_visualTheme.Archetype == PlanetVisualArchetype.CrystalWorld)
+        {
+            weights.BlendTowards(BiomePbrLayer.Desert, 0.42f);
+            weights.BlendTowards(BiomePbrLayer.CrystalTerrain, Math.Clamp(0.46f + (hillsN * 0.45f) + (mountainN * 0.65f), 0.46f, 0.92f));
+            weights.BlendTowards(BiomePbrLayer.Rocky, Math.Clamp(hillsN * 0.25f + mountainN * 0.35f, 0.0f, 0.35f));
+        }
+        else if (_visualTheme.Archetype is PlanetVisualArchetype.IceMoon or PlanetVisualArchetype.RingedIceGiant)
+        {
+            weights.BlendTowards(BiomePbrLayer.SnowIce, 0.82f);
+            weights.BlendTowards(BiomePbrLayer.CrystalTerrain, 0.12f);
+            weights.BlendTowards(BiomePbrLayer.Rocky, Math.Clamp((hillsN + mountainN) * 0.55f, 0.0f, 0.55f));
+        }
+        else
+        {
+            weights.BlendTowards(BiomePbrLayer.Desert, 0.52f);
+            weights.BlendTowards(BiomePbrLayer.MarsRegolith, 0.26f);
+            weights.BlendTowards(BiomePbrLayer.Rocky, Math.Clamp(hillsN + mountainN, 0.0f, 0.85f));
+        }
+
         (Color bw0, Color bw1, Color bw2) = weights.ToNormalizedColors();
         return (MathF.Max(0.05f, bedY), finalColor, bw0, bw1, bw2);
     }

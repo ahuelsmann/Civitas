@@ -27,7 +27,8 @@ internal sealed partial class WorldMapSceneBuilder
         BiomePropMeshBuilder.WoodlandPlacementBatch? WoodlandPlacements,
         VisualSkin3DId SkinId,
         TerrainKind[]? TerrainSnapshot = null,
-        bool[]? BorderSnapshot = null);
+        bool[]? BorderSnapshot = null,
+        BiomePropMeshBuilder.ExoticClusterPlacementBatch? ExoticClusterPlacements = null);
 
     private sealed class WarmPreparedEntry(PreparedPlanetSceneData data, long stamp)
     {
@@ -160,7 +161,8 @@ internal sealed partial class WorldMapSceneBuilder
                 skin,
                 wrapMarginCols,
                 contentCatalog,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken,
+                prewarmTextures: false).ConfigureAwait(false);
 
             StoreWarmPreparedData(prepared);
         }
@@ -174,7 +176,7 @@ internal sealed partial class WorldMapSceneBuilder
         }
     }
 
-    private static bool IsWarmSnapshotStillValid(
+    internal static bool IsWarmSnapshotStillValid(
         PreparedPlanetSceneData warm,
         PlanetMap? existingMap,
         TerrainKind[]? terrainSnapshot,
@@ -209,13 +211,16 @@ internal sealed partial class WorldMapSceneBuilder
         VisualSkin3DProfile skin,
         int wrapMarginCols,
         IGameContentCatalog? contentCatalog,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool prewarmTextures = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        Task textureWarmTask = Task.WhenAll(
-            PbrTerrainTextureFactory.PrewarmTextureBuffersAsync(cancellationToken),
-            UnitPbrMaterialLibrary.PrewarmTextureBuffersAsync(cancellationToken));
+        Task textureWarmTask = prewarmTextures
+            ? Task.WhenAll(
+                PbrTerrainTextureFactory.PrewarmTextureBuffersAsync(cancellationToken),
+                UnitPbrMaterialLibrary.PrewarmTextureBuffersAsync(cancellationToken))
+            : Task.CompletedTask;
 
         PreparedPlanetSceneData cpuResult = await Task.Run(() =>
         {
@@ -267,6 +272,16 @@ internal sealed partial class WorldMapSceneBuilder
                     wrapMarginCols,
                     cancellationToken);
 
+            BiomePropMeshBuilder.ExoticClusterPlacementBatch? exoticClusters =
+                BiomePropMeshBuilder.CollectContinuousExoticAndTerrainClusterPlacements(
+                    resolvedTerrain,
+                    map,
+                    field,
+                    resolvedBorders,
+                    spec.BodyKind,
+                    wrapMarginCols,
+                    cancellationToken);
+
             return new PreparedPlanetSceneData(
                 campaignGeneration,
                 spec,
@@ -276,7 +291,8 @@ internal sealed partial class WorldMapSceneBuilder
                 woodland,
                 skin.Id,
                 resolvedTerrain,
-                resolvedBorders);
+                resolvedBorders,
+                exoticClusters);
         }, cancellationToken).ConfigureAwait(false);
 
         await textureWarmTask.ConfigureAwait(false);

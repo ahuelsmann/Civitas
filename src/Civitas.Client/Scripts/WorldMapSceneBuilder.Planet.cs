@@ -54,7 +54,12 @@ internal sealed partial class WorldMapSceneBuilder
             activeBodyKind);
         bool hasMatchingPrepared = prepared is not null &&
             prepared.SkinId == _visualSkin.Id &&
-            Equals(prepared.Map.Dimensions, PlanetDimensions);
+            Equals(prepared.Map.Dimensions, PlanetDimensions) &&
+            IsWarmSnapshotStillValid(
+                prepared,
+                PlanetMap,
+                ContinuousTerrainField.SnapshotTerrain(Session),
+                BiomePropMeshBuilder.SnapshotBorderTiles(PlanetBorderGrid));
         _planetTerrainField = _visualSkin.UseOrganicPlanetTerrain
             ? (hasMatchingPrepared && prepared!.TerrainField is not null
                 ? prepared.TerrainField
@@ -62,9 +67,14 @@ internal sealed partial class WorldMapSceneBuilder
             : null;
         profiler.Mark("terrainField");
 
-        Material terrainMaterial = _visualSkin.UseOrganicPlanetTerrain
-            ? TerrainDetailShaderFactory.CreatePlanetTerrainMaterial(activeBodyKind, wrapPeriodX, visualTheme)
-            : HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f);
+        _activePlanetBodyKind = activeBodyKind;
+        _activePlanetVisualTheme = visualTheme;
+        ShaderMaterial? shaderTerrainMaterial = _visualSkin.UseOrganicPlanetTerrain
+            ? TerrainDetailShaderFactory.CreatePlanetTerrainMaterial(activeBodyKind, wrapPeriodX, visualTheme, _terrainSurfaceStyle)
+            : null;
+        _planetTerrainMaterial = shaderTerrainMaterial;
+        Material terrainMaterial = (Material?)shaderTerrainMaterial
+            ?? HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f);
         Material waterMaterial = WaterShaderFactory.CreatePlanetWaterMaterial(_visualSkin, wrapPeriodX, visualTheme);
 
         _planetTerrain3DRoot = new Node3D { Name = "PlanetTerrain" };
@@ -291,13 +301,23 @@ internal sealed partial class WorldMapSceneBuilder
         profiler.Mark("tileLoop");
         if (_planetTerrainField is not null)
         {
-            if (hasMatchingPrepared && prepared!.WoodlandPlacements is not null)
+            if (hasMatchingPrepared)
             {
-                BiomePropMeshBuilder.AttachContinuousWoodlandMultiMeshes(propModels, prepared.WoodlandPlacements);
+                BiomePropMeshBuilder.AttachContinuousWoodlandMultiMeshes(propModels, prepared!.WoodlandPlacements);
+                BiomePropMeshBuilder.AttachContinuousExoticAndTerrainClusterMultiMeshes(propModels, prepared.ExoticClusterPlacements);
             }
             else
             {
                 BiomePropMeshBuilder.AddContinuousWoodlandMultiMeshes(
+                    propModels,
+                    Session,
+                    PlanetMap,
+                    _planetTerrainField,
+                    PlanetBorderGrid,
+                    activeBodyKind,
+                    wrapMarginCols);
+
+                BiomePropMeshBuilder.AddContinuousExoticAndTerrainClusterMultiMeshes(
                     propModels,
                     Session,
                     PlanetMap,
@@ -473,6 +493,7 @@ internal sealed partial class WorldMapSceneBuilder
         layer.AddChild(_planetSelectionRingMesh);
 
         _pathPreviewMaterial = HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.65f);
+        _pathPreviewMaterial.RenderPriority = 3;
         _pathPreviewMesh = new ArrayMesh();
         _planetPathPreviewMesh = CreateMeshNode(
             "PlanetPathPreview",

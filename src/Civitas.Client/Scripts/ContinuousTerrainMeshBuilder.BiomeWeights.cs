@@ -20,32 +20,117 @@ internal sealed partial class ContinuousTerrainField
         public float MarsRegolith;
         public float LunarRegolith;
         public float LunarMare;
+        public float VolcanicLava;
+        public float CrystalTerrain;
+        public float BioAlienFloor;
 
         public void AddTileWeight(
             TerrainKind kind,
             PlanetBodyKind bodyKind,
             bool isRiverFloodplain,
-            float weight)
+            float weight,
+            PlanetVisualArchetype archetype = PlanetVisualArchetype.Earth)
         {
             if (weight <= 0.0f)
             {
                 return;
             }
 
-            if (bodyKind == PlanetBodyKind.Volcanic)
+            if (archetype is PlanetVisualArchetype.LavaWorld or PlanetVisualArchetype.VolcanicMoon ||
+                bodyKind == PlanetBodyKind.Volcanic)
             {
                 if (kind is TerrainKind.Snow or TerrainKind.Glacier)
                 {
                     SnowIce += weight;
                 }
+                else if (kind == TerrainKind.Volcano)
+                {
+                    VolcanicLava += weight * 0.78f;
+                    LunarMare += weight * 0.22f;
+                }
+                else if (kind is TerrainKind.Hills or TerrainKind.Mountain)
+                {
+                    LunarMare += weight * 0.55f;
+                    Rocky += weight * 0.30f;
+                    VolcanicLava += weight * 0.15f;
+                }
                 else if (kind is TerrainKind.Desert or TerrainKind.DesertDunes)
                 {
-                    Rocky += weight * 0.55f;
-                    MarsRegolith += weight * 0.45f;
+                    if (archetype == PlanetVisualArchetype.VolcanicMoon)
+                    {
+                        Desert += weight * 0.50f;
+                        VolcanicLava += weight * 0.28f;
+                        LunarMare += weight * 0.22f;
+                    }
+                    else
+                    {
+                        LunarMare += weight * 0.52f;
+                        VolcanicLava += weight * 0.28f;
+                        Rocky += weight * 0.20f;
+                    }
                 }
                 else
                 {
-                    Rocky += weight;
+                    LunarMare += weight * 0.65f;
+                    Rocky += weight * 0.35f;
+                }
+
+                return;
+            }
+
+            if (archetype == PlanetVisualArchetype.BioAlienWorld)
+            {
+                if (kind is TerrainKind.Mountain or TerrainKind.Hills)
+                {
+                    Rocky += weight * 0.52f;
+                    BioAlienFloor += weight * 0.48f;
+                }
+                else if (kind is TerrainKind.Jungle or TerrainKind.Forest or TerrainKind.Marsh or TerrainKind.Oasis)
+                {
+                    BioAlienFloor += weight * 0.74f;
+                    JungleFloor += weight * 0.26f;
+                }
+                else
+                {
+                    BioAlienFloor += weight * 0.58f;
+                    Grassland += weight * 0.42f;
+                }
+
+                return;
+            }
+
+            if (archetype == PlanetVisualArchetype.BasaltMoon)
+            {
+                LunarMare += weight * 0.68f;
+                LunarRegolith += weight * 0.20f;
+                Rocky += weight * 0.12f;
+                return;
+            }
+
+            if (archetype == PlanetVisualArchetype.DesertMoon)
+            {
+                MarsRegolith += weight * 0.58f;
+                Desert += weight * 0.30f;
+                Rocky += weight * 0.12f;
+                return;
+            }
+
+            if (archetype is PlanetVisualArchetype.CryoWorld or PlanetVisualArchetype.IceWorld)
+            {
+                if (kind is TerrainKind.Hills or TerrainKind.Mountain)
+                {
+                    SnowIce += weight * 0.58f;
+                    Rocky += weight * 0.42f;
+                }
+                else if (kind == TerrainKind.Tundra)
+                {
+                    SnowIce += weight * 0.74f;
+                    Rocky += weight * 0.26f;
+                }
+                else
+                {
+                    SnowIce += weight * 0.90f;
+                    CrystalTerrain += weight * 0.10f;
                 }
 
                 return;
@@ -156,6 +241,9 @@ internal sealed partial class ContinuousTerrainField
             MarsRegolith *= keep;
             LunarRegolith *= keep;
             LunarMare *= keep;
+            VolcanicLava *= keep;
+            CrystalTerrain *= keep;
+            BioAlienFloor *= keep;
 
             float add = baseTotal * t;
             switch (target)
@@ -169,6 +257,9 @@ internal sealed partial class ContinuousTerrainField
                 case BiomePbrLayer.MarsRegolith: MarsRegolith += add; break;
                 case BiomePbrLayer.LunarRegolith: LunarRegolith += add; break;
                 case BiomePbrLayer.LunarMare: LunarMare += add; break;
+                case BiomePbrLayer.VolcanicLava: VolcanicLava += add; break;
+                case BiomePbrLayer.CrystalTerrain: CrystalTerrain += add; break;
+                case BiomePbrLayer.BioAlienFloor: BioAlienFloor += add; break;
             }
         }
 
@@ -187,20 +278,50 @@ internal sealed partial class ContinuousTerrainField
             return (
                 new Color(Grassland * inv, Plains * inv, Desert * inv, JungleFloor * inv),
                 new Color(SnowIce * inv, Rocky * inv, MarsRegolith * inv, LunarRegolith * inv),
-                new Color(LunarMare * inv, 0.0f, 0.0f, 0.0f));
+                new Color(LunarMare * inv, VolcanicLava * inv, CrystalTerrain * inv, BioAlienFloor * inv));
         }
 
         private readonly float Total() =>
-            Grassland + Plains + Desert + JungleFloor + SnowIce + Rocky + MarsRegolith + LunarRegolith + LunarMare;
+            Grassland + Plains + Desert + JungleFloor + SnowIce + Rocky + MarsRegolith + LunarRegolith +
+            LunarMare + VolcanicLava + CrystalTerrain + BioAlienFloor;
     }
 
     private static (Color Weights0, Color Weights1, Color Weights2) BuildLunarBiomeWeights(
+        PlanetVisualArchetype archetype,
         float hillsN,
         float mareMask,
         float craterTint)
     {
-        var acc = new BiomeWeightAccumulator { LunarRegolith = 1.0f };
         float craterRimMask = Math.Clamp(craterTint * 12.0f, 0.0f, 1.0f);
+        if (archetype == PlanetVisualArchetype.DesertMoon)
+        {
+            var desertAcc = new BiomeWeightAccumulator
+            {
+                MarsRegolith = 0.62f,
+                Desert = 0.38f,
+            };
+            desertAcc.BlendTowards(BiomePbrLayer.Desert, Math.Clamp(mareMask * 0.72f, 0.0f, 0.72f));
+            float desertRockBlend = Math.Clamp((hillsN * 0.50f) + (craterRimMask * 0.32f), 0.0f, 0.62f);
+            desertAcc.BlendTowards(BiomePbrLayer.Rocky, desertRockBlend);
+            return desertAcc.ToNormalizedColors();
+        }
+
+        if (archetype == PlanetVisualArchetype.BasaltMoon)
+        {
+            var basaltAcc = new BiomeWeightAccumulator
+            {
+                LunarMare = 0.74f,
+                LunarRegolith = 0.26f,
+            };
+            basaltAcc.BlendTowards(BiomePbrLayer.LunarMare, Math.Clamp(mareMask * 0.85f, 0.0f, 0.88f));
+            float basaltFissureBlend = Math.Clamp((craterRimMask * 0.22f) + (hillsN * 0.14f), 0.0f, 0.28f);
+            basaltAcc.BlendTowards(BiomePbrLayer.VolcanicLava, basaltFissureBlend);
+            float basaltRockBlend = Math.Clamp((hillsN * 0.48f) + (craterRimMask * 0.30f), 0.0f, 0.58f);
+            basaltAcc.BlendTowards(BiomePbrLayer.Rocky, basaltRockBlend);
+            return basaltAcc.ToNormalizedColors();
+        }
+
+        var acc = new BiomeWeightAccumulator { LunarRegolith = 1.0f };
         float mareBasaltBlend = Math.Clamp(mareMask * 0.88f, 0.0f, 0.88f);
         acc.BlendTowards(BiomePbrLayer.LunarMare, mareBasaltBlend);
 

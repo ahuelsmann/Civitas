@@ -80,6 +80,7 @@ public partial class Main
     {
         _cameraRig.SetViewMode(settings.GetCameraViewMode(), immediate: true);
         _cameraRig.SetNavigationSpeeds(settings.ZoomSpeed, settings.PanSpeed);
+        _sceneBuilder.SetTerrainSurfaceStyle(settings.TerrainSurfaceStyle);
         _sceneBuilder.SetDayNightDurations(settings.GetDayNightCycleDurations());
         _sceneBuilder.SetDayNightMode(ResolveTimeOfDayMode(settings.DayNightCycleMode), immediate: true);
         _sceneBuilder.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment);
@@ -251,6 +252,11 @@ public partial class Main
             }
 
             _cameraRig.SetNavigationSpeeds(settings.ZoomSpeed, settings.PanSpeed);
+
+            if (forceAll || !string.Equals(_lastAppliedSettings?.TerrainSurfaceStyle, settings.TerrainSurfaceStyle, StringComparison.Ordinal))
+            {
+                _sceneBuilder?.SetTerrainSurfaceStyle(settings.TerrainSurfaceStyle);
+            }
 
             bool dayNightModeChanged = forceAll ||
                 !string.Equals(_lastAppliedSettings?.DayNightCycleMode, settings.DayNightCycleMode, StringComparison.Ordinal);

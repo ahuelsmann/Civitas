@@ -14,6 +14,9 @@ public static partial class BiomePbrTextureSynthesizer
             BiomePbrLayer.MarsRegolith => 3.9f,
             BiomePbrLayer.LunarRegolith => 4.4f,
             BiomePbrLayer.LunarMare => 2.6f,
+            BiomePbrLayer.VolcanicLava => 4.2f,
+            BiomePbrLayer.CrystalTerrain => 4.4f,
+            BiomePbrLayer.BioAlienFloor => 4.0f,
             _ => 3.4f,
         };
 
@@ -35,6 +38,9 @@ public static partial class BiomePbrTextureSynthesizer
             BiomePbrLayer.MarsRegolith => SampleMarsRegolith(u, v),
             BiomePbrLayer.LunarRegolith => SampleLunarRegolith(u, v),
             BiomePbrLayer.LunarMare => SampleLunarMare(u, v),
+            BiomePbrLayer.VolcanicLava => SampleVolcanicLava(u, v),
+            BiomePbrLayer.CrystalTerrain => SampleCrystalTerrain(u, v, px, py, size),
+            BiomePbrLayer.BioAlienFloor => SampleBioAlienFloor(u, v),
             _ => SampleGrassland(u, v),
         };
 
@@ -270,5 +276,69 @@ public static partial class BiomePbrTextureSynthesizer
         float roughness = Math.Clamp(0.84f - (wrinkleRidge * 0.10f) - (basaltGrain * 0.04f), 0.70f, 0.88f);
         float microAo = Math.Clamp(0.80f + (height * 0.22f), 0.78f, 1.0f);
         return new BiomeSample(height, r, g, b, roughness, 0.0f, microAo);
+    }
+
+    private static BiomeSample SampleVolcanicLava(float u, float v)
+    {
+        float crustWarp = SamplePeriodicFbm(u, v, 4, 4, 3, 1009u);
+        CellularSample plates = SamplePeriodicCellular(u, v, 10, 10, 1021u);
+        float grit = SamplePeriodicNoise(u, v, 64, 64, 1033u);
+
+        float fissureMask = 1.0f - SmoothStep(0.03f, 0.18f, plates.EdgeDist);
+        float height = Math.Clamp(0.45f + (crustWarp * 0.28f) + (grit * 0.10f) - (fissureMask * 0.26f), 0.0f, 1.0f);
+
+        float luma = 0.40f + ((height - 0.45f) * 0.35f);
+        float r = Math.Clamp(luma + (fissureMask * 0.45f), 0.20f, 0.92f);
+        float g = Math.Clamp(luma + (fissureMask * 0.14f), 0.18f, 0.65f);
+        float b = Math.Clamp(luma - (fissureMask * 0.08f), 0.16f, 0.55f);
+
+        float roughness = Math.Clamp(0.88f - (fissureMask * 0.46f) - (crustWarp * 0.12f), 0.38f, 0.92f);
+        float microAo = Math.Clamp(0.62f + (height * 0.38f), 0.58f, 1.0f);
+        return new BiomeSample(height, r, g, b, roughness, fissureMask, microAo);
+    }
+
+    private static BiomeSample SampleCrystalTerrain(float u, float v, int px, int py, int size)
+    {
+        CellularSample facets = SamplePeriodicCellular(u, v, 10, 10, 1103u);
+        float veins = SamplePeriodicRidged(u, v, 8, 8, 2, 1117u);
+        float micro = SamplePeriodicNoise(u, v, 64, 64, 1129u);
+
+        float facetPlane = SmoothStep(0.04f, 0.38f, facets.EdgeDist);
+        float height = Math.Clamp((facetPlane * 0.42f) + (veins * 0.44f) + (micro * 0.10f), 0.0f, 1.0f);
+
+        uint glintHash = Hash2Raw(px % size, py % size, 1151u);
+        float glintRoll = (glintHash & 0xFFFFu) / 65535.0f;
+        float ridgeGlint = SmoothStep(0.62f, 0.95f, veins);
+        float sparkle = Math.Clamp(MathF.Max(ridgeGlint, glintRoll > 0.95f ? 0.85f : 0.0f), 0.0f, 1.0f);
+
+        float baseLuma = 0.52f + ((height - 0.50f) * 0.42f);
+        float tint = (facets.CellHash - 0.5f) * 0.12f;
+        float r = Math.Clamp(baseLuma + tint, 0.28f, 0.86f);
+        float g = Math.Clamp(baseLuma - (tint * 0.3f), 0.28f, 0.84f);
+        float b = Math.Clamp(baseLuma + (tint * 0.8f) + 0.04f, 0.32f, 0.90f);
+
+        float roughness = Math.Clamp(0.46f - (sparkle * 0.26f), 0.16f, 0.52f);
+        float microAo = Math.Clamp(0.68f + (height * 0.32f), 0.65f, 1.0f);
+        return new BiomeSample(height, r, g, b, roughness, sparkle, microAo);
+    }
+
+    private static BiomeSample SampleBioAlienFloor(float u, float v)
+    {
+        float sponge = SamplePeriodicFbm(u, v, 7, 7, 3, 1201u);
+        CellularSample polyps = SamplePeriodicCellular(u, v, 14, 14, 1213u);
+        float veins = SamplePeriodicRidged(u, v, 6, 6, 2, 1229u);
+
+        float poreRing = SmoothStep(0.18f, 0.44f, polyps.F1) * (1.0f - SmoothStep(0.44f, 0.65f, polyps.F1));
+        float height = Math.Clamp((sponge * 0.38f) + (poreRing * 0.36f) + (veins * 0.26f), 0.0f, 1.0f);
+
+        float bioGlow = Math.Clamp((poreRing * 0.75f) + (SmoothStep(0.65f, 0.92f, veins) * 0.55f), 0.0f, 1.0f);
+        float baseLuma = 0.50f + ((height - 0.50f) * 0.40f);
+        float r = Math.Clamp(baseLuma - 0.04f, 0.24f, 0.72f);
+        float g = Math.Clamp(baseLuma + (bioGlow * 0.10f) + 0.04f, 0.32f, 0.86f);
+        float b = Math.Clamp(baseLuma + (bioGlow * 0.08f), 0.28f, 0.82f);
+
+        float roughness = Math.Clamp(0.66f - (bioGlow * 0.28f) - (sponge * 0.08f), 0.32f, 0.72f);
+        float microAo = Math.Clamp(0.64f + (height * 0.36f), 0.64f, 1.0f);
+        return new BiomeSample(height, r, g, b, roughness, bioGlow, microAo);
     }
 }

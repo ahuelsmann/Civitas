@@ -32,7 +32,8 @@ internal sealed partial class WorldMapSceneBuilder
                         UnitIdleMotionKind.WagonIdle,
                         ComputeUnitPhaseOffset(safeTag.GetHashCode(StringComparison.Ordinal), settlerCoord),
                         shadowRadius: 0.38f,
-                        yawRadians: 0.35f))
+                        yawRadians: 0.35f,
+                        isRivalFaction: true))
                     {
                         HexMeshBuilder.AddSettlerWagon(entityShaded, entityEmissive, pos3D);
                     }
@@ -145,7 +146,7 @@ internal sealed partial class WorldMapSceneBuilder
             foreach (HexCoord visualPos in EnumerateWrappedPlanetCoords(siteCoord))
             {
                 Vector3 siteTop = GetTileTopPosition3D(visualPos);
-                if (!TryAddDynamicModel(modelKind, $"{modelPrefix}_{visualPos.Q}_{visualPos.R}", siteTop))
+                if (!TryAddDynamicModel(modelKind, $"{modelPrefix}_{visualPos.Q}_{visualPos.R}", siteTop, isRivalFaction: true))
                 {
                     if (isCity)
                     {

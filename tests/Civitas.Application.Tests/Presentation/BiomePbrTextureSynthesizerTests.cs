@@ -7,7 +7,7 @@ namespace Civitas.Application.Tests.Presentation;
 internal sealed class BiomePbrTextureSynthesizerTests
 {
     [Test]
-    public void GenerateAllLayersProducesAllNineDistinctBiomesDeterministically()
+    public void GenerateAllLayersProducesAllTwelveDistinctBiomesDeterministically()
     {
         IReadOnlyList<BiomePbrTextureData> first = BiomePbrTextureSynthesizer.GenerateAllLayers(size: 64);
         IReadOnlyList<BiomePbrTextureData> second = BiomePbrTextureSynthesizer.GenerateAllLayers(size: 64);
@@ -151,6 +151,9 @@ internal sealed class BiomePbrTextureSynthesizerTests
         BiomePbrTextureData plains = layers[(int)BiomePbrLayer.Plains];
         BiomePbrTextureData lunar = layers[(int)BiomePbrLayer.LunarRegolith];
         BiomePbrTextureData mare = layers[(int)BiomePbrLayer.LunarMare];
+        BiomePbrTextureData lava = layers[(int)BiomePbrLayer.VolcanicLava];
+        BiomePbrTextureData crystal = layers[(int)BiomePbrLayer.CrystalTerrain];
+        BiomePbrTextureData bio = layers[(int)BiomePbrLayer.BioAlienFloor];
 
         using (Assert.EnterMultipleScope())
         {
@@ -158,15 +161,20 @@ internal sealed class BiomePbrTextureSynthesizerTests
             Assert.That(CountSparkleTexels(snow.SurfacePropsRgb.Span), Is.GreaterThan(30), "Snow/Ice should include icy specular sparkle texels.");
             Assert.That(CountSparkleTexels(lunar.SurfacePropsRgb.Span), Is.EqualTo(0), "Lunar regolith should stay powdery matte without crystal glints.");
             Assert.That(CountSparkleTexels(mare.SurfacePropsRgb.Span), Is.EqualTo(0), "Lunar mare basalt should stay non-sparkling.");
+            Assert.That(CountSparkleTexels(lava.SurfacePropsRgb.Span), Is.GreaterThan(40), "VolcanicLava should expose glowing magma fissure texels.");
+            Assert.That(CountSparkleTexels(crystal.SurfacePropsRgb.Span), Is.GreaterThan(150), "CrystalTerrain should exhibit high crystal facet sparkle.");
+            Assert.That(CountSparkleTexels(bio.SurfacePropsRgb.Span), Is.GreaterThan(100), "BioAlienFloor should carry bioluminescent pore highlights.");
 
             double jungleRough = ComputeMeanChannel(jungle.SurfacePropsRgb.Span, channel: 0);
             double plainsRough = ComputeMeanChannel(plains.SurfacePropsRgb.Span, channel: 0);
             double lunarRough = ComputeMeanChannel(lunar.SurfacePropsRgb.Span, channel: 0);
             double mareRough = ComputeMeanChannel(mare.SurfacePropsRgb.Span, channel: 0);
+            double crystalRough = ComputeMeanChannel(crystal.SurfacePropsRgb.Span, channel: 0);
 
             Assert.That(jungleRough, Is.LessThan(plainsRough), "Damp jungle floor should have a richer sheen (lower roughness) than dry plains.");
             Assert.That(lunarRough, Is.GreaterThan(210.0), "Lunar regolith should maintain high matte roughness.");
             Assert.That(mareRough, Is.LessThan(lunarRough), "Flood-basalt lunar maria should be smoother than powdery highland regolith.");
+            Assert.That(crystalRough, Is.LessThan(plainsRough), "CrystalTerrain should be noticeably glossier than dry plains.");
         }
     }
 

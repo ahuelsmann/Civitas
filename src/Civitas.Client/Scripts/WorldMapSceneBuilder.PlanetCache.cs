@@ -1,4 +1,5 @@
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -376,6 +377,9 @@ internal sealed partial class WorldMapSceneBuilder
     private PlanetLayerState CapturePlanetLayerState() => new()
     {
         TerrainField = _planetTerrainField,
+        TerrainMaterial = _planetTerrainMaterial,
+        ActiveBodyKind = _activePlanetBodyKind,
+        ActiveVisualTheme = _activePlanetVisualTheme,
         Terrain3DRoot = _planetTerrain3DRoot,
         Water3DRoot = _planetWater3DRoot,
         River3DMesh = _planetRiver3DMesh,
@@ -421,6 +425,18 @@ internal sealed partial class WorldMapSceneBuilder
     private void RestorePlanetLayerState(PlanetLayerState state)
     {
         _planetTerrainField = state.TerrainField;
+        _planetTerrainMaterial = state.TerrainMaterial;
+        _activePlanetBodyKind = state.ActiveBodyKind;
+        _activePlanetVisualTheme = state.ActiveVisualTheme;
+        if (_planetTerrainMaterial is not null && GodotObject.IsInstanceValid(_planetTerrainMaterial))
+        {
+            TerrainDetailShaderFactory.ApplyTerrainSurfaceStyle(
+                _planetTerrainMaterial,
+                _terrainSurfaceStyle,
+                _activePlanetBodyKind,
+                _activePlanetVisualTheme);
+        }
+
         _planetTerrain3DRoot = state.Terrain3DRoot;
         _planetWater3DRoot = state.Water3DRoot;
         _planetRiver3DMesh = state.River3DMesh;
@@ -476,6 +492,9 @@ internal sealed partial class WorldMapSceneBuilder
     private sealed class PlanetLayerState
     {
         public ContinuousTerrainField? TerrainField { get; init; }
+        public ShaderMaterial? TerrainMaterial { get; init; }
+        public PlanetBodyKind ActiveBodyKind { get; init; }
+        public PlanetVisualTheme? ActiveVisualTheme { get; init; }
         public Node3D? Terrain3DRoot { get; init; }
         public Node3D? Water3DRoot { get; init; }
         public MeshInstance3D? River3DMesh { get; init; }

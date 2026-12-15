@@ -142,7 +142,8 @@ internal static class PlanetFogShaderFactory
 
             // Feathered organic frontier erosion with puffy cloud fingers + dense billowing deck inside Unexplored.
             float frontier_erode = unexp_mask * 1.40 - (1.0 - billow_height) * 0.86;
-            float frontier_alpha = smoothstep(0.06, 0.56, frontier_erode) * smoothstep(0.005, 0.14, unexp_mask);
+            float frontier_edge = unexp_mask > 0.20 ? mix(0.025, 1.0, smoothstep(0.20, 0.34, unexp_mask)) : 0.0;
+            float frontier_alpha = max(smoothstep(0.06, 0.56, frontier_erode), mix(0.22, 0.46, billow_height)) * frontier_edge;
             float deep_cover = smoothstep(0.70, 0.98, unexp_mask);
             float cloud_opacity = mix(0.90, 0.99, clamp(deck * 0.60 + cumulus * 0.40, 0.0, 1.0));
             float unexp_alpha = max(frontier_alpha * cloud_opacity, deep_cover * cloud_opacity);
@@ -282,15 +283,18 @@ internal static class PlanetFogShaderFactory
             float detail = clamp((raw_detail - 0.25) / 0.50, 0.0, 1.0);
             float organic = clamp(mist * 0.68 + detail * 0.32, 0.0, 1.0);
 
-            // Soft feathered erosion for Unexplored borders, silky slightly translucent ~0.68-0.76 mist veil.
+            // Soft feathered erosion for Unexplored borders with opaque 0.90-0.99 cloud cover inside Unexplored tiles.
             float unexp_feathered = smoothstep(0.03, 0.96, unexp_mask * 1.06 - (1.0 - organic) * 0.36);
-            float unexp_alpha = unexp_feathered * mix(0.66, 0.76, mist) * smoothstep(0.01, 0.16, unexp_mask);
+            float deep_cover = smoothstep(0.68, 0.96, unexp_mask);
+            float cloud_opacity = mix(0.90, 0.99, mist);
+            float unexp_edge = unexp_mask > 0.20 ? mix(0.025, 1.0, smoothstep(0.20, 0.34, unexp_mask)) : 0.0;
+            float unexp_alpha = max(max(unexp_feathered * mix(0.76, 0.92, mist), mix(0.26, 0.52, mist)), deep_cover * cloud_opacity) * unexp_edge;
 
             // Delicate atmospheric haze (~0.23-0.31) for Explored tiles so landmarks remain crisp and readable.
             float exp_feathered = smoothstep(0.03, 0.90, exp_mask * 1.02 - (1.0 - mist) * 0.24);
             float exp_alpha = exp_feathered * mix(0.23, 0.31, organic) * smoothstep(0.01, 0.18, exp_mask);
 
-            float alpha = clamp(max(unexp_alpha, exp_alpha), 0.0, 0.78);
+            float alpha = clamp(max(unexp_alpha, exp_alpha), 0.0, 0.99);
             if (alpha <= 0.003)
             {
                 discard;

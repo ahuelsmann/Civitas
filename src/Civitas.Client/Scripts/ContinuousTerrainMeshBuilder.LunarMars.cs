@@ -54,7 +54,7 @@ internal sealed partial class ContinuousTerrainField
             Math.Clamp(blendedColor.B + (shift * 1.03f), 0.07f, 0.92f),
             1.0f);
 
-        (Color w0, Color w1, Color w2) = BuildLunarBiomeWeights(hillsN, mareMask, craterTint);
+        (Color w0, Color w1, Color w2) = BuildLunarBiomeWeights(_visualTheme.Archetype, hillsN, mareMask, craterTint);
         return (bedY, finalColor, w0, w1, w2);
     }
 

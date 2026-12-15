@@ -110,6 +110,7 @@ public partial class PauseGameMenuOverlay
             StyleOptionButton(_languageOption);
             StyleOptionButton(_uiThemeOption);
             StyleOptionButton(_viewModeOption);
+            StyleOptionButton(_terrainStyleOption);
             StyleOptionButton(_dayNightOption);
             StyleOptionButton(_windowModeOption);
             StyleSlider(_uiScaleSlider);
@@ -147,6 +148,7 @@ public partial class PauseGameMenuOverlay
             _uiThemeSettingLabel,
             _uiScaleSettingLabel,
             _viewModeSettingLabel,
+            _terrainStyleSettingLabel,
             _zoomSpeedSettingLabel,
             _panSpeedSettingLabel,
             _dayNightSettingLabel,

@@ -13,6 +13,11 @@ internal enum CivitasModelKind
     Spaceport = 6,
     SpaceProbe = 7,
     ColonyShip = 8,
+    Warrior = 9,
+    SecretAgent = 10,
+    SecretPolice = 11,
+    BorderGuard = 12,
+    RoadBuilder = 13,
 }
 
 /// <summary>
@@ -25,6 +30,11 @@ internal sealed class CivitasModelLibrary : IDisposable
     private static readonly (CivitasModelKind Kind, string ResourcePath)[] ModelManifest =
     [
         (CivitasModelKind.SettlerWagon, "res://assets/models/settler_wagon.glb"),
+        (CivitasModelKind.Warrior, "res://assets/models/warrior.glb"),
+        (CivitasModelKind.SecretAgent, "res://assets/models/secret_agent.glb"),
+        (CivitasModelKind.SecretPolice, "res://assets/models/secret_police.glb"),
+        (CivitasModelKind.BorderGuard, "res://assets/models/border_guard.glb"),
+        (CivitasModelKind.RoadBuilder, "res://assets/models/road_builder.glb"),
         (CivitasModelKind.PioneerCamp, "res://assets/models/pioneer_camp.glb"),
         (CivitasModelKind.AncientCity, "res://assets/models/ancient_city.glb"),
         (CivitasModelKind.BorderCrossing, "res://assets/models/border_crossing.glb"),
@@ -38,6 +48,9 @@ internal sealed class CivitasModelLibrary : IDisposable
     private readonly Dictionary<CivitasModelKind, Node3D> _prototypes = new();
     private readonly HashSet<CivitasModelKind> _enhancedKinds = [];
     private readonly List<Mesh> _duplicatedMeshes = [];
+    private readonly Dictionary<ulong, StandardMaterial3D> _rivalRimClones = new();
+    private StandardMaterial3D? _rivalGlowMaterial;
+    private StandardMaterial3D? _rivalRimMaterial;
     private bool _disposed;
 
     public CivitasModelLibrary()
@@ -68,7 +81,8 @@ internal sealed class CivitasModelLibrary : IDisposable
         string nodeName,
         Vector3 position,
         float yawRadians = 0.0f,
-        float scale = 1.0f)
+        float scale = 1.0f,
+        bool isRivalFaction = false)
     {
         if (_disposed)
         {
@@ -88,6 +102,11 @@ internal sealed class CivitasModelLibrary : IDisposable
         if (prototype.Duplicate(0) is not Node3D instance)
         {
             return null;
+        }
+
+        if (isRivalFaction)
+        {
+            ApplyRivalFactionTint(instance);
         }
 
         instance.Name = nodeName;
@@ -122,6 +141,15 @@ internal sealed class CivitasModelLibrary : IDisposable
         }
 
         _duplicatedMeshes.Clear();
+        _rivalGlowMaterial?.Dispose();
+        _rivalGlowMaterial = null;
+        _rivalRimMaterial?.Dispose();
+        _rivalRimMaterial = null;
+        foreach (StandardMaterial3D rimClone in _rivalRimClones.Values)
+        {
+            rimClone.Dispose();
+        }
+        _rivalRimClones.Clear();
     }
 
     private void PreloadAll()
@@ -240,11 +268,72 @@ internal sealed class CivitasModelLibrary : IDisposable
 
     private static bool IsPlanetaryModel(CivitasModelKind kind) => kind is
         CivitasModelKind.SettlerWagon or
+        CivitasModelKind.Warrior or
+        CivitasModelKind.SecretAgent or
+        CivitasModelKind.SecretPolice or
+        CivitasModelKind.BorderGuard or
+        CivitasModelKind.RoadBuilder or
         CivitasModelKind.PioneerCamp or
         CivitasModelKind.AncientCity or
         CivitasModelKind.BorderCrossing or
         CivitasModelKind.PineCluster or
         CivitasModelKind.MountainPeak;
+
+    private void ApplyRivalFactionTint(Node node)
+    {
+        if (node is MeshInstance3D meshInstance && meshInstance.Mesh is not null)
+        {
+            int surfaceCount = meshInstance.Mesh.GetSurfaceCount();
+            for (int i = 0; i < surfaceCount; i++)
+            {
+                Material? mat = meshInstance.GetSurfaceOverrideMaterial(i) ?? meshInstance.Mesh.SurfaceGetMaterial(i);
+                string matName = mat?.ResourceName ?? string.Empty;
+                if (matName.Contains("cyan_glow", StringComparison.OrdinalIgnoreCase))
+                {
+                    _rivalGlowMaterial ??= new StandardMaterial3D
+                    {
+                        AlbedoColor = Color.FromHtml("#C8463B"),
+                        Roughness = 0.24f,
+                        Metallic = 0.10f,
+                        EmissionEnabled = true,
+                        Emission = Color.FromHtml("#B83228"),
+                        EmissionEnergyMultiplier = 1.40f,
+                    };
+                    meshInstance.SetSurfaceOverrideMaterial(i, _rivalGlowMaterial);
+                }
+                else if (matName.Contains("cyan_rim", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (mat is StandardMaterial3D stdRim)
+                    {
+                        ulong key = stdRim.GetInstanceId();
+                        if (!_rivalRimClones.TryGetValue(key, out StandardMaterial3D? tintedRim) || !GodotObject.IsInstanceValid(tintedRim))
+                        {
+                            tintedRim = (StandardMaterial3D)stdRim.Duplicate(false);
+                            tintedRim.AlbedoColor = Color.FromHtml("#66231D");
+                            _rivalRimClones[key] = tintedRim;
+                        }
+
+                        meshInstance.SetSurfaceOverrideMaterial(i, tintedRim);
+                    }
+                    else
+                    {
+                        _rivalRimMaterial ??= new StandardMaterial3D
+                        {
+                            AlbedoColor = Color.FromHtml("#66231D"),
+                            Roughness = 0.45f,
+                            Metallic = 0.35f,
+                        };
+                        meshInstance.SetSurfaceOverrideMaterial(i, _rivalRimMaterial);
+                    }
+                }
+            }
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            ApplyRivalFactionTint(child);
+        }
+    }
 
     private static void ApplyPbrMaterialsAndGrading(
         Node node,

@@ -12,7 +12,24 @@ namespace Civitas.Client;
 /// </summary>
 internal static class PbrTerrainTextureFactory
 {
-    public const int TextureSize = BiomePbrTextureSynthesizer.DefaultTextureSize;
+    public const int TextureSize = 512;
+    private const int WaterTextureSize = BiomePbrTextureSynthesizer.DefaultTextureSize;
+
+    private static readonly string[] LayerFileSlugs =
+    [
+        "grassland",
+        "plains",
+        "desert",
+        "jungle_floor",
+        "snow_ice",
+        "rocky",
+        "mars_regolith",
+        "lunar_regolith",
+        "lunar_mare",
+        "volcanic_lava",
+        "crystal_terrain",
+        "bio_alien_floor",
+    ];
 
     internal sealed record BiomePbrTextureSet(
         Texture2DArray Albedo,
@@ -27,13 +44,14 @@ internal static class PbrTerrainTextureFactory
     private static ImageTexture? _waterNormalTexture;
 
     /// <summary>
-    /// Precomputes pure-C# procedural biome PBR and water texture byte buffers off-thread so
-    /// subsequent main-thread GPU texture creation performs zero CPU noise synthesis.
+    /// Precomputes pure-C# fallback buffers (only for layers lacking available WebP assets) and
+    /// water normal bytes off-thread so main-thread GPU upload stays fast.
     /// </summary>
     public static Task PrewarmTextureBuffersAsync(CancellationToken cancellationToken = default)
     {
-        if (Volatile.Read(ref _biomeBuffers) is not null &&
-            Volatile.Read(ref _waterNormalBytes) is not null)
+        bool allBiomeAssetsExist = AllBiomeWebpAssetsExist();
+        if (Volatile.Read(ref _waterNormalBytes) is not null &&
+            (allBiomeAssetsExist || Volatile.Read(ref _biomeBuffers) is not null))
         {
             return Task.CompletedTask;
         }
@@ -41,7 +59,11 @@ internal static class PbrTerrainTextureFactory
         cancellationToken.ThrowIfCancellationRequested();
         return Task.Run(() =>
         {
-            _ = EnsureBiomeTextureBuffers(cancellationToken);
+            if (!allBiomeAssetsExist)
+            {
+                _ = EnsureBiomeTextureBuffers(cancellationToken);
+            }
+
             _ = EnsureWaterNormalBytes(cancellationToken);
         }, cancellationToken);
     }
@@ -55,15 +77,12 @@ internal static class PbrTerrainTextureFactory
                 return _biomeTextureSet;
             }
 
-            IReadOnlyList<BiomePbrTextureData> layers = EnsureBiomeTextureBuffers(CancellationToken.None);
             Texture2DArray? albedo = null;
             Texture2DArray? normal = null;
             Texture2DArray? props = null;
             try
             {
-                albedo = CreateMipmappedTextureArray(TextureSize, layers, static l => l.AlbedoRgb);
-                normal = CreateMipmappedTextureArray(TextureSize, layers, static l => l.NormalRgb);
-                props = CreateMipmappedTextureArray(TextureSize, layers, static l => l.SurfacePropsRgb);
+                (albedo, normal, props) = CreateHybridBiomeTextureArrays();
                 _biomeTextureSet = new BiomePbrTextureSet(albedo, normal, props);
                 return _biomeTextureSet;
             }
@@ -87,7 +106,7 @@ internal static class PbrTerrainTextureFactory
             }
 
             byte[] normalBytes = EnsureWaterNormalBytes(CancellationToken.None);
-            _waterNormalTexture = CreateMipmappedTexture(TextureSize, Image.Format.Rgb8, normalBytes);
+            _waterNormalTexture = CreateMipmappedTexture(WaterTextureSize, Image.Format.Rgb8, normalBytes);
             return _waterNormalTexture;
         }
     }
@@ -150,7 +169,7 @@ internal static class PbrTerrainTextureFactory
                 return _waterNormalBytes;
             }
 
-            const int size = TextureSize;
+            const int size = WaterTextureSize;
             var heightField = new float[size * size];
             var normalBytes = new byte[size * size * 3];
 
@@ -182,49 +201,229 @@ internal static class PbrTerrainTextureFactory
         }
     }
 
-    private static Texture2DArray CreateMipmappedTextureArray(
-        int size,
-        IReadOnlyList<BiomePbrTextureData> layers,
-        Func<BiomePbrTextureData, ReadOnlyMemory<byte>> bufferSelector)
+    private static bool AllBiomeWebpAssetsExist()
     {
-        var images = new Godot.Collections.Array<Image>();
-        var transientImages = new List<Image>(layers.Count);
-        Texture2DArray? arrayTexture = null;
+        for (int i = 0; i < LayerFileSlugs.Length; i++)
+        {
+            string slug = LayerFileSlugs[i];
+            if (!ResourceAssetExists($"res://assets/textures/biomes/{slug}_albedo.webp") ||
+                !ResourceAssetExists($"res://assets/textures/biomes/{slug}_normal.webp") ||
+                !ResourceAssetExists($"res://assets/textures/biomes/{slug}_props.webp"))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static (Texture2DArray Albedo, Texture2DArray Normal, Texture2DArray Props) CreateHybridBiomeTextureArrays()
+    {
+        var albedoImages = new Godot.Collections.Array<Image>();
+        var normalImages = new Godot.Collections.Array<Image>();
+        var propsImages = new Godot.Collections.Array<Image>();
+        var transientImages = new List<Image>(LayerFileSlugs.Length * 3);
+        Texture2DArray? albedoArr = null;
+        Texture2DArray? normalArr = null;
+        Texture2DArray? propsArr = null;
+        IReadOnlyList<BiomePbrTextureData>? prewarmedBuffers = Volatile.Read(ref _biomeBuffers);
+        int loadedCc0Count = 0;
+
         try
         {
-            foreach (BiomePbrTextureData layer in layers)
+            for (int i = 0; i < LayerFileSlugs.Length; i++)
             {
-                Image image = Image.CreateFromData(
-                    size,
-                    size,
-                    useMipmaps: false,
-                    Image.Format.Rgb8,
-                    bufferSelector(layer).Span);
-                transientImages.Add(image);
-                image.GenerateMipmaps();
-                images.Add(image);
+                string slug = LayerFileSlugs[i];
+                if (TryLoadBiomeLayerWebpImages(slug, out Image? aImg, out Image? nImg, out Image? pImg) &&
+                    aImg is not null && nImg is not null && pImg is not null)
+                {
+                    transientImages.Add(aImg);
+                    transientImages.Add(nImg);
+                    transientImages.Add(pImg);
+                    albedoImages.Add(aImg);
+                    normalImages.Add(nImg);
+                    propsImages.Add(pImg);
+                    loadedCc0Count++;
+                }
+                else
+                {
+                    BiomePbrTextureData fallback = prewarmedBuffers is not null && i < prewarmedBuffers.Count && prewarmedBuffers[i].Size == TextureSize
+                        ? prewarmedBuffers[i]
+                        : BiomePbrTextureSynthesizer.GenerateLayer((BiomePbrLayer)i, TextureSize);
+                    Image fa = CreateRgb8MipmappedImage(TextureSize, fallback.AlbedoRgb.Span);
+                    Image fn = CreateRgb8MipmappedImage(TextureSize, fallback.NormalRgb.Span);
+                    Image fp = CreateRgb8MipmappedImage(TextureSize, fallback.SurfacePropsRgb.Span);
+                    transientImages.Add(fa);
+                    transientImages.Add(fn);
+                    transientImages.Add(fp);
+                    albedoImages.Add(fa);
+                    normalImages.Add(fn);
+                    propsImages.Add(fp);
+                }
             }
 
-            arrayTexture = new Texture2DArray();
-            Error err = arrayTexture.CreateFromImages(images);
-            if (err != Error.Ok)
-            {
-                throw new InvalidOperationException($"Failed to build biome Texture2DArray ({err}).");
-            }
+            albedoArr = BuildTextureArray(albedoImages);
+            normalArr = BuildTextureArray(normalImages);
+            propsArr = BuildTextureArray(propsImages);
+            GD.Print($"PbrTerrainTextureFactory: Loaded {loadedCc0Count}/{LayerFileSlugs.Length} CC0 PBR biome texture sets ({TextureSize}x{TextureSize}).");
 
-            Texture2DArray completed = arrayTexture;
-            arrayTexture = null;
-            return completed;
+            Texture2DArray doneAlbedo = albedoArr;
+            Texture2DArray doneNormal = normalArr;
+            Texture2DArray doneProps = propsArr;
+            albedoArr = null;
+            normalArr = null;
+            propsArr = null;
+            return (doneAlbedo, doneNormal, doneProps);
         }
         finally
         {
-            arrayTexture?.Dispose();
-            images.Clear();
+            propsArr?.Dispose();
+            normalArr?.Dispose();
+            albedoArr?.Dispose();
+            albedoImages.Clear();
+            normalImages.Clear();
+            propsImages.Clear();
             foreach (Image image in transientImages)
             {
                 image.Dispose();
             }
         }
+    }
+
+    private static bool TryLoadBiomeLayerWebpImages(
+        string slug,
+        out Image? albedo,
+        out Image? normal,
+        out Image? props)
+    {
+        albedo = TryLoadWebpImage($"res://assets/textures/biomes/{slug}_albedo.webp");
+        normal = albedo is not null ? TryLoadWebpImage($"res://assets/textures/biomes/{slug}_normal.webp") : null;
+        props = normal is not null ? TryLoadWebpImage($"res://assets/textures/biomes/{slug}_props.webp") : null;
+
+        if (albedo is not null && normal is not null && props is not null)
+        {
+            return true;
+        }
+
+        albedo?.Dispose();
+        normal?.Dispose();
+        props?.Dispose();
+        albedo = null;
+        normal = null;
+        props = null;
+        return false;
+    }
+
+    private static Image? TryLoadWebpImage(string resPath)
+    {
+        Image? img = null;
+        if (TryReadResourceBytes(resPath, out byte[] bytes))
+        {
+            var rawImg = new Image();
+            if (rawImg.LoadWebpFromBuffer(bytes) == Error.Ok)
+            {
+                img = rawImg;
+            }
+            else
+            {
+                rawImg.Dispose();
+            }
+        }
+
+        if (img is null && OS.GetThreadCallerId() == OS.GetMainThreadId() && ResourceLoader.Exists(resPath))
+        {
+            Texture2D? importedTex = ResourceLoader.Load<Texture2D>(resPath);
+            img = importedTex?.GetImage();
+            if (img is not null && img.IsCompressed())
+            {
+                if (img.Decompress() != Error.Ok)
+                {
+                    img.Dispose();
+                    img = null;
+                }
+            }
+        }
+
+        if (img is null)
+        {
+            return null;
+        }
+
+        if (img.GetWidth() != TextureSize || img.GetHeight() != TextureSize)
+        {
+            img.Resize(TextureSize, TextureSize, Image.Interpolation.Lanczos);
+        }
+
+        if (img.GetFormat() != Image.Format.Rgb8)
+        {
+            img.Convert(Image.Format.Rgb8);
+        }
+
+        img.GenerateMipmaps();
+        return img;
+    }
+
+    private static bool ResourceAssetExists(string resPath)
+    {
+        if (OS.GetThreadCallerId() == OS.GetMainThreadId() && ResourceLoader.Exists(resPath))
+        {
+            return true;
+        }
+
+        string globalPath = ProjectSettings.GlobalizePath(resPath);
+        return File.Exists(globalPath) || Godot.FileAccess.FileExists(resPath);
+    }
+
+    private static bool TryReadResourceBytes(string resPath, out byte[] bytes)
+    {
+        string globalPath = ProjectSettings.GlobalizePath(resPath);
+        if (File.Exists(globalPath))
+        {
+            try
+            {
+                bytes = File.ReadAllBytes(globalPath);
+                if (bytes.Length > 0)
+                {
+                    return true;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Fall through cleanly to Godot ResourceLoader/FileAccess fallback.
+            }
+        }
+
+        if (Godot.FileAccess.FileExists(resPath))
+        {
+            bytes = Godot.FileAccess.GetFileAsBytes(resPath);
+            if (bytes.Length > 0)
+            {
+                return true;
+            }
+        }
+
+        bytes = [];
+        return false;
+    }
+
+    private static Image CreateRgb8MipmappedImage(int size, ReadOnlySpan<byte> data)
+    {
+        Image image = Image.CreateFromData(size, size, useMipmaps: false, Image.Format.Rgb8, data);
+        image.GenerateMipmaps();
+        return image;
+    }
+
+    private static Texture2DArray BuildTextureArray(Godot.Collections.Array<Image> images)
+    {
+        var arrayTexture = new Texture2DArray();
+        Error err = arrayTexture.CreateFromImages(images);
+        if (err != Error.Ok)
+        {
+            arrayTexture.Dispose();
+            throw new InvalidOperationException($"Failed to build biome Texture2DArray ({err}).");
+        }
+
+        return arrayTexture;
     }
 
     private static void BakeNormalMapBytes(

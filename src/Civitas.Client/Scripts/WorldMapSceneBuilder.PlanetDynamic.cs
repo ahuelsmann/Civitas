@@ -163,21 +163,7 @@ internal sealed partial class WorldMapSceneBuilder
                 else
                 {
                     unitBadgeKind = variantBadge ?? unitBadgeKind;
-                    if (isPlayerUnit && unit.Kind == UnitKind.Settler)
-                    {
-                        if (!TryAddAnimatedUnitModel(
-                            CivitasModelKind.SettlerWagon,
-                            $"SettlerWagon_{unit.Id}_{visualPos.Q}_{visualPos.R}",
-                            unit3DPos,
-                            UnitIdleMotionKind.WagonIdle,
-                            ComputeUnitPhaseOffset(unit.Id, unit.Position),
-                            shadowRadius: 0.38f,
-                            yawRadians: -0.22f))
-                        {
-                            AddAnimatedPbrUnitFigure(unit, visualPos, unit3DPos, isPlayerUnit);
-                        }
-                    }
-                    else
+                    if (!TryAddPlanetUnitGlbModel(unit, visualPos, unit3DPos, isPlayerUnit))
                     {
                         AddAnimatedPbrUnitFigure(unit, visualPos, unit3DPos, isPlayerUnit);
                     }
