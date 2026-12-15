@@ -8,5 +8,6 @@ Reserve the next four-digit ADR number and record each material architectural de
 | [ADR-0002: Tile-Owned Borders, Border Crossings, and Unified Multi-Scale Hex Maps](0002-tile-owned-borders-and-unified-multiscale-maps.md) | Accepted |
 | [ADR-0003: Godot 4.7.2 (.NET / C#) Client Engine and A+B Hybrid 3D Hex Cartography](0003-godot4-dotnet-client-engine.md) | Accepted |
 | [ADR-0004: Layered Solution Architecture (`Civitas.Core` -> `Civitas.Application` -> `Civitas.Client`), Pure DI, Async Services & File-Size Gates](ADR-0004-layered-solution-architecture.md) | Accepted |
+| [ADR-0005: Local AI First — Hybrid Game AI, World Storytelling & `Nucleora.AI.Abstractions` Boundary](0005-local-ai-first-hybrid-game-ai.md) | Accepted |
 
 See [AGENTS.md](../../AGENTS.md) for engineering governance and [docs/game-vision.md](../game-vision.md) for the full gameplay and technical specification.
