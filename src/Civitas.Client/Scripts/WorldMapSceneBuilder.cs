@@ -146,7 +146,9 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     public DayNightWeatherController DayNightWeather => _dayNightWeather;
 
-    public HexMapDimensions PlanetDimensions => Campaign?.ActivePlanetSession.Dimensions ?? DefaultPlanetDimensions;
+    public HexMapDimensions HomePlanetDimensions => Campaign?.HomePlanetMap.Dimensions ?? Campaign?.PlanetDimensions ?? DefaultPlanetDimensions;
+
+    public HexMapDimensions PlanetDimensions => Campaign?.ActivePlanetMap?.Dimensions ?? Campaign?.ActivePlanetSession.Dimensions ?? DefaultPlanetDimensions;
 
     public HexMapDimensions StarSystemDimensions => Campaign?.StarSystemDimensions ?? DefaultStarSystemDimensions;
 
@@ -292,6 +294,8 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     public void ApplyCampaign(WorldSeed seed, MultiScaleCampaignSession campaign)
     {
         ArgumentNullException.ThrowIfNull(campaign);
+        Interlocked.Increment(ref _campaignGeneration);
+        ClearWarmPreparedCache();
         ClearPlanetLayerCache();
         _showcaseFiguresBySession.Clear();
         ActiveSeed = seed;
@@ -401,7 +405,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
             case MapScale.Planet:
                 {
                     (float x, float z) = ScaleFocusCalculator.GetWorldSpaceCoordCenterXZ(
-                        PlanetDimensions,
+                        HomePlanetDimensions,
                         PlanetHexRadius,
                         StarSystemDimensions,
                         SpaceHexRadius,
@@ -421,7 +425,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
             case MapScale.StarSystem:
                 {
                     (float x, float z) = ScaleFocusCalculator.GetWorldSpaceCoordCenterXZ(
-                        PlanetDimensions,
+                        HomePlanetDimensions,
                         PlanetHexRadius,
                         GalaxyDimensions,
                         SpaceHexRadius,
@@ -470,7 +474,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
             case MapScale.StarSystem:
                 {
                     (float x, float z) = ScaleFocusCalculator.GetLayerOffsetXZ(
-                        PlanetDimensions,
+                        HomePlanetDimensions,
                         PlanetHexRadius,
                         StarSystemDimensions,
                         SpaceHexRadius,
@@ -481,7 +485,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
             case MapScale.Galaxy:
                 {
                     (float x, float z) = ScaleFocusCalculator.GetLayerOffsetXZ(
-                        PlanetDimensions,
+                        HomePlanetDimensions,
                         PlanetHexRadius,
                         GalaxyDimensions,
                         SpaceHexRadius,

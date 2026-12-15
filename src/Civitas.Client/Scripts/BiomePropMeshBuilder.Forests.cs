@@ -8,34 +8,65 @@ namespace Civitas.Client;
 
 internal static partial class BiomePropMeshBuilder
 {
-    private readonly struct TreePlacement
+    internal readonly struct TreePlacement
     {
         public required Transform3D Transform { get; init; }
         public required Color FoliageColor { get; init; }
         public required Color TrunkColor { get; init; }
     }
 
-    public static void AddContinuousWoodlandMultiMeshes(
-        Node3D propModelsRoot,
-        PlanetTurnSession session,
+    internal sealed record WoodlandPlacementBatch(
+        Dictionary<(int Col, int Row), List<TreePlacement>> ConiferChunks,
+        Dictionary<(int Col, int Row), List<TreePlacement>> BroadleafChunks,
+        Dictionary<(int Col, int Row), List<TreePlacement>> JungleCanopyChunks,
+        Dictionary<(int Col, int Row), List<TreePlacement>> JunglePalmChunks,
+        Dictionary<(int Col, int Row), List<TreePlacement>> JungleFernChunks);
+
+    /// <summary>
+    /// Captures an immutable row-major border-tile mask on the caller thread so background woodland
+    /// preparation never reads mutable <see cref="BorderGrid"/> state.
+    /// </summary>
+    public static bool[] SnapshotBorderTiles(BorderGrid borderGrid)
+    {
+        ArgumentNullException.ThrowIfNull(borderGrid);
+        HexMapDimensions dims = borderGrid.Dimensions;
+        var mask = new bool[dims.TotalTiles];
+        for (int row = 0; row < dims.Height; row++)
+        {
+            for (int col = 0; col < dims.Width; col++)
+            {
+                mask[(row * dims.Width) + col] = borderGrid.GetTile(col, row).IsBorderTile;
+            }
+        }
+
+        return mask;
+    }
+
+    /// <summary>
+    /// Computes all woodland <see cref="TreePlacement"/> instances purely in C# without touching Godot nodes,
+    /// safe for background <see cref="Task"/> offloading.
+    /// </summary>
+    public static WoodlandPlacementBatch? CollectContinuousWoodlandPlacements(
+        TerrainKind[] terrainSnapshot,
         PlanetMap planetMap,
         ContinuousTerrainField field,
-        BorderGrid borderGrid,
+        bool[] borderTileSnapshot,
         PlanetBodyKind bodyKind,
-        int wrapMarginCols)
+        int wrapMarginCols,
+        CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(propModelsRoot);
-        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(terrainSnapshot);
         ArgumentNullException.ThrowIfNull(planetMap);
         ArgumentNullException.ThrowIfNull(field);
-        ArgumentNullException.ThrowIfNull(borderGrid);
+        ArgumentNullException.ThrowIfNull(borderTileSnapshot);
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (bodyKind is PlanetBodyKind.Moon or PlanetBodyKind.DesertWorld or PlanetBodyKind.Barren or PlanetBodyKind.Volcanic)
         {
-            return;
+            return null;
         }
 
-        HexMapDimensions dims = session.Dimensions;
+        HexMapDimensions dims = planetMap.Dimensions;
         float hexRadius = field.HexRadius;
         int marginCols = dims.WrapsEastWest ? Math.Min(wrapMarginCols, dims.Width) : 0;
         const int ChunkCols = 16;
@@ -50,6 +81,7 @@ internal static partial class BiomePropMeshBuilder
 
         for (int row = 0; row < dims.Height; row++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (int col = -marginCols; col < dims.Width + marginCols; col++)
             {
                 int canonicalCol = dims.WrapsEastWest ? dims.WrapOffsetColumn(col) : col;
@@ -58,7 +90,7 @@ internal static partial class BiomePropMeshBuilder
                     continue;
                 }
 
-                TerrainKind terrain = session.GetTerrain(canonicalCol, row);
+                TerrainKind terrain = terrainSnapshot[(row * dims.Width) + canonicalCol];
                 if (terrain is not (TerrainKind.Forest or TerrainKind.Jungle))
                 {
                     continue;
@@ -67,7 +99,7 @@ internal static partial class BiomePropMeshBuilder
                 HexCoord visualCoord = HexCoord.FromOffset(col, row);
                 HexCoord canonicalCoord = HexCoord.FromOffset(canonicalCol, row);
                 Vector3 hexCenter = HexGridLayout.GetHexCenter(visualCoord, hexRadius);
-                bool leaveCenterClear = borderGrid.GetTile(canonicalCol, row).IsBorderTile;
+                bool leaveCenterClear = borderTileSnapshot[(row * dims.Width) + canonicalCol];
 
                 bool hasWoodlandNeighbor = false;
                 for (int d = 0; d < 6; d++)
@@ -76,7 +108,7 @@ internal static partial class BiomePropMeshBuilder
                     if (dims.TryResolveNeighbor(canonicalCoord, (HexDirection)d, out HexCoord nCoord))
                     {
                         (int nCol, int nRow) = nCoord.ToOffset();
-                        TerrainKind nKind = session.GetTerrain(nCol, nRow);
+                        TerrainKind nKind = terrainSnapshot[(nRow * dims.Width) + nCol];
                         isWoodland = nKind is TerrainKind.Forest or TerrainKind.Jungle;
                     }
 
@@ -153,6 +185,28 @@ internal static partial class BiomePropMeshBuilder
             }
         }
 
+        return new WoodlandPlacementBatch(
+            coniferChunks,
+            broadleafChunks,
+            jungleCanopyChunks,
+            junglePalmChunks,
+            jungleFernChunks);
+    }
+
+    /// <summary>
+    /// Attaches precomputed <see cref="WoodlandPlacementBatch"/> instances to <see cref="MultiMeshInstance3D"/>
+    /// nodes strictly on the Godot main thread.
+    /// </summary>
+    public static void AttachContinuousWoodlandMultiMeshes(
+        Node3D propModelsRoot,
+        WoodlandPlacementBatch? batch)
+    {
+        ArgumentNullException.ThrowIfNull(propModelsRoot);
+        if (batch is null)
+        {
+            return;
+        }
+
         StandardMaterial3D? sharedMaterial = null;
         ArrayMesh? sharedTrunkMesh = null;
         ArrayMesh? sharedConiferMesh = null;
@@ -162,7 +216,7 @@ internal static partial class BiomePropMeshBuilder
         ArrayMesh? sharedJunglePalmTrunkMesh = null;
         ArrayMesh? sharedJungleFernMesh = null;
 
-        foreach (((int cx, int cz), List<TreePlacement> chunkConifers) in coniferChunks)
+        foreach (((int cx, int cz), List<TreePlacement> chunkConifers) in batch.ConiferChunks)
         {
             if (chunkConifers.Count == 0)
             {
@@ -182,7 +236,7 @@ internal static partial class BiomePropMeshBuilder
                 chunkConifers);
         }
 
-        foreach (((int cx, int cz), List<TreePlacement> chunkBroadleaf) in broadleafChunks)
+        foreach (((int cx, int cz), List<TreePlacement> chunkBroadleaf) in batch.BroadleafChunks)
         {
             if (chunkBroadleaf.Count == 0)
             {
@@ -202,7 +256,7 @@ internal static partial class BiomePropMeshBuilder
                 chunkBroadleaf);
         }
 
-        foreach (((int cx, int cz), List<TreePlacement> chunkCanopies) in jungleCanopyChunks)
+        foreach (((int cx, int cz), List<TreePlacement> chunkCanopies) in batch.JungleCanopyChunks)
         {
             if (chunkCanopies.Count == 0)
             {
@@ -222,7 +276,7 @@ internal static partial class BiomePropMeshBuilder
                 chunkCanopies);
         }
 
-        foreach (((int cx, int cz), List<TreePlacement> chunkPalms) in junglePalmChunks)
+        foreach (((int cx, int cz), List<TreePlacement> chunkPalms) in batch.JunglePalmChunks)
         {
             if (chunkPalms.Count == 0)
             {
@@ -242,7 +296,7 @@ internal static partial class BiomePropMeshBuilder
                 chunkPalms);
         }
 
-        foreach (((int cx, int cz), List<TreePlacement> chunkFerns) in jungleFernChunks)
+        foreach (((int cx, int cz), List<TreePlacement> chunkFerns) in batch.JungleFernChunks)
         {
             if (chunkFerns.Count == 0)
             {
@@ -258,6 +312,31 @@ internal static partial class BiomePropMeshBuilder
                 sharedMaterial,
                 chunkFerns);
         }
+    }
+
+    public static void AddContinuousWoodlandMultiMeshes(
+        Node3D propModelsRoot,
+        PlanetTurnSession session,
+        PlanetMap planetMap,
+        ContinuousTerrainField field,
+        BorderGrid borderGrid,
+        PlanetBodyKind bodyKind,
+        int wrapMarginCols)
+    {
+        ArgumentNullException.ThrowIfNull(propModelsRoot);
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(planetMap);
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(borderGrid);
+
+        WoodlandPlacementBatch? batch = CollectContinuousWoodlandPlacements(
+            ContinuousTerrainField.SnapshotTerrain(session),
+            planetMap,
+            field,
+            SnapshotBorderTiles(borderGrid),
+            bodyKind,
+            wrapMarginCols);
+        AttachContinuousWoodlandMultiMeshes(propModelsRoot, batch);
     }
 
     private static StandardMaterial3D CreateTreeMaterial()

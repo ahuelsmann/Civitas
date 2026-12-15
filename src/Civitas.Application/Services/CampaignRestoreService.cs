@@ -87,7 +87,8 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
             generationOverrides?.InitialStockpile?.Clone(),
             rivalCount,
             revealStartingSlice,
-            generationOverrides?.ContentCatalog ?? _defaultContentCatalog);
+            generationOverrides?.ContentCatalog ?? _defaultContentCatalog,
+            snapshot.OuterPlanetDimensions?.ToDimensions());
 
         MultiScaleCampaignSession campaign = AsyncCampaignGeneratorService.GenerateSynchronously(request);
 

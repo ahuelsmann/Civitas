@@ -241,6 +241,18 @@ public partial class Main
 
     private void OnScaleChanged(MapScale activeScale)
     {
+        if (activeScale == MapScale.Galaxy)
+        {
+            CancelPlanetAndPrewarmTasks();
+        }
+        else
+        {
+            lock (_asyncNavLock)
+            {
+                _navigationVersion++;
+            }
+        }
+
         CancelMovePathDrag();
 #if DEBUG
         _figureToolbox?.SetAvailable(
@@ -250,7 +262,11 @@ public partial class Main
             !_pauseMenu.IsOpen);
 #endif
 
-        if (activeScale == MapScale.City && _sceneBuilder.TrySelectActiveCity(_selectedCoord))
+        if (activeScale == MapScale.Planet)
+        {
+            EnsureActivePlanetLayerSynchronized();
+        }
+        else if (activeScale == MapScale.City && _sceneBuilder.TrySelectActiveCity(_selectedCoord))
         {
             _citySelectedCoord ??= _sceneBuilder.ActiveCityMap?.TownHallCoord;
             _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);

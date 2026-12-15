@@ -6,16 +6,46 @@ namespace Civitas.Client;
 /// Generates deterministic, seamlessly tileable, mipmapped PBR surface textures
 /// (terrain detail albedo, tangent-space normal map, roughness map, and water ripple normal map)
 /// once per session using periodic toroidal lattice noise with zero external binary assets.
+/// CPU byte synthesis runs off-thread via <see cref="Parallel"/> and <see cref="PrewarmTextureBuffersAsync"/>,
+/// while Godot <see cref="ImageTexture"/> uploads remain strictly on the Godot main thread.
 /// </summary>
 internal static class PbrTerrainTextureFactory
 {
     public const int TextureSize = 256;
 
-    private static readonly object CacheLock = new();
+    private sealed record TerrainTextureBuffers(
+        byte[] AlbedoRgb8,
+        byte[] NormalRgb8,
+        byte[] RoughnessL8);
+
+    private static readonly object BufferLock = new();
+    private static readonly object TextureLock = new();
+    private static TerrainTextureBuffers? _terrainBuffers;
+    private static byte[]? _waterNormalBytes;
     private static ImageTexture? _terrainAlbedoTexture;
     private static ImageTexture? _terrainNormalTexture;
     private static ImageTexture? _terrainRoughnessTexture;
     private static ImageTexture? _waterNormalTexture;
+
+    /// <summary>
+    /// Precomputes pure-C# procedural texture byte buffers off-thread so subsequent main-thread
+    /// <see cref="ImageTexture"/> creation performs zero CPU noise synthesis.
+    /// </summary>
+    public static Task PrewarmTextureBuffersAsync(CancellationToken cancellationToken = default)
+    {
+        if (Volatile.Read(ref _terrainBuffers) is not null &&
+            Volatile.Read(ref _waterNormalBytes) is not null)
+        {
+            return Task.CompletedTask;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.Run(() =>
+        {
+            _ = EnsureTerrainTextureBuffers(cancellationToken);
+            _ = EnsureWaterNormalBytes(cancellationToken);
+        }, cancellationToken);
+    }
 
     public static ImageTexture GetTerrainDetailAlbedoTexture()
     {
@@ -43,7 +73,7 @@ internal static class PbrTerrainTextureFactory
 
     private static void EnsureTerrainTextures()
     {
-        lock (CacheLock)
+        lock (TextureLock)
         {
             if (_terrainAlbedoTexture is not null &&
                 _terrainNormalTexture is not null &&
@@ -52,13 +82,49 @@ internal static class PbrTerrainTextureFactory
                 return;
             }
 
+            TerrainTextureBuffers buffers = EnsureTerrainTextureBuffers(CancellationToken.None);
+            _terrainAlbedoTexture = CreateMipmappedTexture(TextureSize, Image.Format.Rgb8, buffers.AlbedoRgb8);
+            _terrainNormalTexture = CreateMipmappedTexture(TextureSize, Image.Format.Rgb8, buffers.NormalRgb8);
+            _terrainRoughnessTexture = CreateMipmappedTexture(TextureSize, Image.Format.L8, buffers.RoughnessL8);
+        }
+    }
+
+    private static void EnsureWaterTexture()
+    {
+        lock (TextureLock)
+        {
+            if (_waterNormalTexture is not null)
+            {
+                return;
+            }
+
+            byte[] normalBytes = EnsureWaterNormalBytes(CancellationToken.None);
+            _waterNormalTexture = CreateMipmappedTexture(TextureSize, Image.Format.Rgb8, normalBytes);
+        }
+    }
+
+    private static TerrainTextureBuffers EnsureTerrainTextureBuffers(CancellationToken cancellationToken)
+    {
+        TerrainTextureBuffers? existing = Volatile.Read(ref _terrainBuffers);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        lock (BufferLock)
+        {
+            if (_terrainBuffers is not null)
+            {
+                return _terrainBuffers;
+            }
+
             const int size = TextureSize;
             var heightField = new float[size * size];
             var albedoBytes = new byte[size * size * 3];
             var normalBytes = new byte[size * size * 3];
             var roughnessBytes = new byte[size * size];
 
-            for (int y = 0; y < size; y++)
+            Parallel.For(0, size, new ParallelOptions { CancellationToken = cancellationToken }, y =>
             {
                 float v = y / (float)size;
                 for (int x = 0; x < size; x++)
@@ -79,7 +145,6 @@ internal static class PbrTerrainTextureFactory
                         + (grit * 0.05f);
                     heightField[(y * size) + x] = h;
 
-                    // Neutral-centered micro-albedo grain (~0.36..0.64) preserving underlying biome palette.
                     float baseLuma = 0.50f + ((h - 0.50f) * 0.42f);
                     float warmShift = (strata - 0.50f) * 0.06f;
                     int rgbIdx = ((y * size) + x) * 3;
@@ -87,34 +152,38 @@ internal static class PbrTerrainTextureFactory
                     albedoBytes[rgbIdx + 1] = ToByte(baseLuma + (warmShift * 0.4f));
                     albedoBytes[rgbIdx + 2] = ToByte(baseLuma - (warmShift * 0.8f));
 
-                    // Roughness variation [0.76..0.94]: mineral ridges slightly crisper, soil crevices velvety matte.
                     float rough = 0.88f - ((h - 0.50f) * 0.22f) + ((grit - 0.50f) * 0.05f);
                     roughnessBytes[(y * size) + x] = ToByte(Math.Clamp(rough, 0.76f, 0.94f));
                 }
-            }
+            });
 
-            BakeNormalMapBytes(heightField, size, normalStrength: 3.4f, normalBytes);
-
-            _terrainAlbedoTexture = CreateMipmappedTexture(size, Image.Format.Rgb8, albedoBytes);
-            _terrainNormalTexture = CreateMipmappedTexture(size, Image.Format.Rgb8, normalBytes);
-            _terrainRoughnessTexture = CreateMipmappedTexture(size, Image.Format.L8, roughnessBytes);
+            BakeNormalMapBytes(heightField, size, normalStrength: 3.4f, normalBytes, cancellationToken);
+            var created = new TerrainTextureBuffers(albedoBytes, normalBytes, roughnessBytes);
+            Volatile.Write(ref _terrainBuffers, created);
+            return created;
         }
     }
 
-    private static void EnsureWaterTexture()
+    private static byte[] EnsureWaterNormalBytes(CancellationToken cancellationToken)
     {
-        lock (CacheLock)
+        byte[]? existing = Volatile.Read(ref _waterNormalBytes);
+        if (existing is not null)
         {
-            if (_waterNormalTexture is not null)
+            return existing;
+        }
+
+        lock (BufferLock)
+        {
+            if (_waterNormalBytes is not null)
             {
-                return;
+                return _waterNormalBytes;
             }
 
             const int size = TextureSize;
             var heightField = new float[size * size];
             var normalBytes = new byte[size * size * 3];
 
-            for (int y = 0; y < size; y++)
+            Parallel.For(0, size, new ParallelOptions { CancellationToken = cancellationToken }, y =>
             {
                 float v = y / (float)size;
                 for (int x = 0; x < size; x++)
@@ -133,16 +202,22 @@ internal static class PbrTerrainTextureFactory
                         (ridgeB * 0.16f) +
                         (capillary * 0.10f);
                 }
-            }
+            });
 
-            BakeNormalMapBytes(heightField, size, normalStrength: 4.2f, normalBytes);
-            _waterNormalTexture = CreateMipmappedTexture(size, Image.Format.Rgb8, normalBytes);
+            BakeNormalMapBytes(heightField, size, normalStrength: 4.2f, normalBytes, cancellationToken);
+            Volatile.Write(ref _waterNormalBytes, normalBytes);
+            return normalBytes;
         }
     }
 
-    private static void BakeNormalMapBytes(float[] heightField, int size, float normalStrength, byte[] outputRgb)
+    private static void BakeNormalMapBytes(
+        float[] heightField,
+        int size,
+        float normalStrength,
+        byte[] outputRgb,
+        CancellationToken cancellationToken)
     {
-        for (int y = 0; y < size; y++)
+        Parallel.For(0, size, new ParallelOptions { CancellationToken = cancellationToken }, y =>
         {
             int ym = (y - 1 + size) % size;
             int yp = (y + 1) % size;
@@ -160,7 +235,7 @@ internal static class PbrTerrainTextureFactory
                 outputRgb[idx + 1] = ToByte((n.Y * 0.5f) + 0.5f);
                 outputRgb[idx + 2] = ToByte((n.Z * 0.5f) + 0.5f);
             }
-        }
+        });
     }
 
     private static ImageTexture CreateMipmappedTexture(int size, Image.Format format, byte[] data)

@@ -181,30 +181,35 @@ public sealed class Planet
     /// Gets the strongly-typed <see cref="PlanetWorldMap"/> for this planet, lazily generating it
     /// deterministically from <see cref="PlanetSeed"/> on first access when not pre-injected.
     /// </summary>
-    public PlanetWorldMap Map
-    {
-        get
-        {
-            PlanetWorldMap? existing = Volatile.Read(ref _map);
-            if (existing is not null)
-            {
-                return existing;
-            }
+    public PlanetWorldMap Map => MaterializeMap(useParallel: false, CancellationToken.None);
 
-            PlanetMap generated = PlanetMapGenerator.GenerateForDescriptor(
-                MapDimensions,
-                GenerationKind,
-                PlanetSeed,
-                includeSampleBorder: IsHomeworld,
-                bodyKind: BodyKind,
-                useEarthTemplate: IsHomeworld,
-                contentCatalog: _contentCatalog,
-                planetArchetypeId: _planetArchetypeId,
-                preserveLegacyKindWhenImplicit: _preserveLegacyKindWhenImplicit);
-            var wrapped = new PlanetWorldMap(generated);
-            PlanetWorldMap? prior = Interlocked.CompareExchange(ref _map, wrapped, null);
-            return prior ?? wrapped;
+    /// <summary>
+    /// Returns the cached <see cref="PlanetWorldMap"/> or materializes it deterministically
+    /// with optional row-level <see cref="Parallel"/> acceleration.
+    /// </summary>
+    public PlanetWorldMap MaterializeMap(bool useParallel, CancellationToken cancellationToken = default)
+    {
+        PlanetWorldMap? existing = Volatile.Read(ref _map);
+        if (existing is not null)
+        {
+            return existing;
         }
+
+        PlanetMap generated = PlanetMapGenerator.GenerateForDescriptor(
+            MapDimensions,
+            GenerationKind,
+            PlanetSeed,
+            includeSampleBorder: IsHomeworld,
+            bodyKind: BodyKind,
+            useEarthTemplate: IsHomeworld,
+            contentCatalog: _contentCatalog,
+            planetArchetypeId: _planetArchetypeId,
+            preserveLegacyKindWhenImplicit: _preserveLegacyKindWhenImplicit,
+            useParallel: useParallel,
+            cancellationToken: cancellationToken);
+        var wrapped = new PlanetWorldMap(generated);
+        PlanetWorldMap? prior = Interlocked.CompareExchange(ref _map, wrapped, null);
+        return prior ?? wrapped;
     }
 
     internal void AttachMaterializedMap(PlanetMap planetMap)

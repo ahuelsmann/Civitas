@@ -29,7 +29,11 @@ internal sealed partial class WorldMapSceneBuilder
     /// unchanged and building (and caching) a fresh one otherwise. The caller owns tree attachment only; cached
     /// layers are freed by this builder.
     /// </summary>
-    public Node3D AcquirePlanetLayer(HexCoord? selectedCoord = null, bool isSettlerSelected = false, int? selectedUnitId = null)
+    public Node3D AcquirePlanetLayer(
+        HexCoord? selectedCoord = null,
+        bool isSettlerSelected = false,
+        int? selectedUnitId = null,
+        PreparedPlanetSceneData? prepared = null)
     {
         var profiler = new ScaleTransitionProfiler("AcquirePlanetLayer " + PlanetMap.Kind.ToString());
         StashActivePlanetLayerState();
@@ -68,7 +72,7 @@ internal sealed partial class WorldMapSceneBuilder
             FreePlanetLayer(cached.Layer);
         }
 
-        Node3D layer = BuildPlanetLayer(selectedCoord, isSettlerSelected, selectedUnitId);
+        Node3D layer = BuildPlanetLayer(selectedCoord, isSettlerSelected, selectedUnitId, prepared);
         var entry = new PlanetLayerCacheEntry(layer, signature)
         {
             LastUsedStamp = ++_planetLayerUseStamp,
@@ -90,6 +94,7 @@ internal sealed partial class WorldMapSceneBuilder
     /// <summary>Frees every cached planet layer (new campaign, load, or shutdown).</summary>
     public void ClearPlanetLayerCache()
     {
+        ClearWarmPreparedCache();
         foreach (PlanetLayerCacheEntry entry in _planetLayerCache.Values)
         {
             _wildlifeController.InvalidateRoot(entry.State.WildlifeRoot);

@@ -81,6 +81,7 @@ public partial class Main
 
     private void ApplyGeneratedSeed(WorldSeed nextSeed, MultiScaleCampaignSession generated)
     {
+        CancelPlanetAndPrewarmTasks();
         _isSettlerSelected = false;
         _selectedPlanetUnitId = null;
         _pendingAttackUnitId = null;
@@ -195,6 +196,7 @@ public partial class Main
                 new SettleCommand(_sceneBuilder.Session, selectedSettler.Id),
                 () =>
                 {
+                    CancelPlanetAndPrewarmTasks();
                     _isSettlerSelected = false;
                     _selectedPlanetUnitId = null;
                     _pendingAttackUnitId = null;
@@ -217,6 +219,7 @@ public partial class Main
                 new SettleCommand(_sceneBuilder.Session),
                 () =>
                 {
+                    CancelPlanetAndPrewarmTasks();
                     _isSettlerSelected = false;
                     _selectedPlanetUnitId = null;
                     _pendingAttackUnitId = null;
@@ -271,6 +274,7 @@ public partial class Main
                 if (!unit.IsAlive)
                 {
                     _selectedPlanetUnitId = null;
+                    CancelPlanetAndPrewarmTasks();
                     _isSettlerSelected = false;
                 }
             });
@@ -428,6 +432,7 @@ public partial class Main
                 () =>
                 {
                     _selectedCoord = targetCoord;
+                    CancelPlanetAndPrewarmTasks();
                     _isSettlerSelected = false;
                     CancelMovePathDrag();
                 }))
@@ -520,7 +525,7 @@ public partial class Main
         {
             _compositionRoot.UndoRedoService.Clear("space_action");
             _selectedSpaceUnitId = null;
-            SwitchToPlanetFromAction(colony.Descriptor.SystemCoord);
+            _ = SwitchToPlanetAsync(colony.Descriptor.SystemCoord, jumpToPlanetScale: true, clearUndoOnSwitch: false);
             _ = _compositionRoot.CampaignEventLog.DrainAndPublish(_sceneBuilder.Campaign);
         }
     }
@@ -556,17 +561,8 @@ public partial class Main
         }
     }
 
-    private void SwitchToPlanetFromAction(HexCoord systemPlanetCoord)
-    {
-        if (!TryPrepareSwitchToPlanet(systemPlanetCoord))
-        {
-            return;
-        }
-
-        _compositionRoot.UndoRedoService.Clear("switch_planet");
-        _cameraRig.JumpToScale(MapScale.Planet);
-        RefreshHudAndWorld();
-    }
+    private void SwitchToPlanetFromAction(HexCoord systemPlanetCoord) =>
+        _ = SwitchToPlanetAsync(systemPlanetCoord, jumpToPlanetScale: true, clearUndoOnSwitch: true);
 
     private void SwitchToHomeSystemFromAction()
     {
@@ -583,6 +579,7 @@ public partial class Main
         _cityStatusMessage = null;
         _selectedSpaceUnitId = null;
         _selectedPlanetUnitId = null;
+        CancelPlanetAndPrewarmTasks();
         _isSettlerSelected = false;
         _selectedCoord = _sceneBuilder.Session.Settler.Position;
         _starSystemSelectedCoord = _sceneBuilder.StarSystemMap.EarthCoord;
@@ -613,6 +610,7 @@ public partial class Main
         if (_selectedPlanetUnitId.HasValue && ResolveSelectedPlanetUnit() is null)
         {
             _selectedPlanetUnitId = null;
+            CancelPlanetAndPrewarmTasks();
             _isSettlerSelected = false;
         }
 

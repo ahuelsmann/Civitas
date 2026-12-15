@@ -219,47 +219,75 @@ public static partial class PlanetMapGenerator
         bool[] isLand,
         long[] warmth,
         WorldSeed climateSeed,
-        TerrainKind[] terrain)
+        TerrainKind[] terrain,
+        bool runRowParallel,
+        CancellationToken cancellationToken)
     {
         bool enforcePolarWater = dimensions.Height >= 4;
         long coralWarmthFloor = PctQ30(38);
 
+        if (runRowParallel)
+        {
+            Parallel.For(
+                0,
+                dimensions.Height,
+                new ParallelOptions { CancellationToken = cancellationToken },
+                row => ClassifyWaterTileRow(dimensions, kind, profile, isLand, warmth, climateSeed, terrain, enforcePolarWater, coralWarmthFloor, row));
+            return;
+        }
+
         for (int row = 0; row < dimensions.Height; row++)
         {
-            bool isPolarRow = enforcePolarWater && (row == 0 || row == dimensions.Height - 1);
-            for (int col = 0; col < dimensions.Width; col++)
+            cancellationToken.ThrowIfCancellationRequested();
+            ClassifyWaterTileRow(dimensions, kind, profile, isLand, warmth, climateSeed, terrain, enforcePolarWater, coralWarmthFloor, row);
+        }
+    }
+
+    private static void ClassifyWaterTileRow(
+        HexMapDimensions dimensions,
+        PlanetKind kind,
+        BiomeProfile profile,
+        bool[] isLand,
+        long[] warmth,
+        WorldSeed climateSeed,
+        TerrainKind[] terrain,
+        bool enforcePolarWater,
+        long coralWarmthFloor,
+        int row)
+    {
+        bool isPolarRow = enforcePolarWater && (row == 0 || row == dimensions.Height - 1);
+        for (int col = 0; col < dimensions.Width; col++)
+        {
+            int index = (row * dimensions.Width) + col;
+            if (isLand[index])
             {
-                int index = (row * dimensions.Width) + col;
-                if (isLand[index])
-                {
-                    continue;
-                }
-
-                HexCoord coord = HexCoord.FromOffset(col, row);
-                bool touchesLand = false;
-                foreach (HexDirection dir in HexDirectionExtensions.All)
-                {
-                    if (dimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor) &&
-                        isLand[dimensions.ResolveAxialIndex(neighbor, out _)])
-                    {
-                        touchesLand = true;
-                        break;
-                    }
-                }
-
-                if (!touchesLand)
-                {
-                    terrain[index] = TerrainKind.Ocean;
-                    continue;
-                }
-
-                int reefRoll = (int)(((climateSeed.NextUInt64((ulong)index + 9000UL) >> 32) * 100UL) >> 32);
-                bool allowReef = !isPolarRow &&
-                                 kind != PlanetKind.IceWorld &&
-                                 warmth[index] >= coralWarmthFloor &&
-                                 reefRoll < profile.CoralReefPercent;
-                terrain[index] = allowReef ? TerrainKind.CoralReef : TerrainKind.Coast;
+                continue;
             }
+
+            HexCoord coord = HexCoord.FromOffset(col, row);
+            bool touchesLand = false;
+            foreach (HexDirection dir in HexDirectionExtensions.All)
+            {
+                if (dimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor) &&
+                    isLand[dimensions.ResolveAxialIndex(neighbor, out _)])
+                {
+                    touchesLand = true;
+                    break;
+                }
+            }
+
+            if (!touchesLand)
+            {
+                terrain[index] = TerrainKind.Ocean;
+                continue;
+            }
+
+            int reefRoll = (int)(((climateSeed.NextUInt64((ulong)index + 9000UL) >> 32) * 100UL) >> 32);
+            bool allowReef = !isPolarRow &&
+                             kind != PlanetKind.IceWorld &&
+                             warmth[index] >= coralWarmthFloor &&
+                             reefRoll < profile.CoralReefPercent;
+            terrain[index] = allowReef ? TerrainKind.CoralReef : TerrainKind.Coast;
         }
     }
 

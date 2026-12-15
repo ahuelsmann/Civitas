@@ -36,23 +36,30 @@ public sealed partial class MultiScaleCampaignSession
         HexMapDimensions? galaxyDimensions = null,
         ResourceStockpile? initialStockpile = null,
         int rivalCount = 2,
-        IGameContentCatalog? contentCatalog = null)
+        IGameContentCatalog? contentCatalog = null,
+        HexMapDimensions? outerPlanetDimensions = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(rivalCount);
 
         ContentCatalog = contentCatalog ?? GameContentCatalog.Default;
         WorldSeed = worldSeed;
         PlanetDimensions = planetDimensions ?? GameContentCatalog.ResolveEarthPlanetDimensions(ContentCatalog, StarSystemTurnSession.DefaultPlanetDimensions, overrideOnlyWhenCustom: true);
+        OuterPlanetDimensions = outerPlanetDimensions ?? ResolveDefaultOuterPlanetDimensions(PlanetDimensions);
         StarSystemDimensions = starSystemDimensions ?? GalaxyTurnSession.DefaultStarSystemDimensions;
         GalaxyDimensions = galaxyDimensions ?? new HexMapDimensions(15, 11, wrapsEastWest: false);
 
         StarSystemMap homeSystemMap = StarSystemGenerator.GenerateHomeSystem(StarSystemDimensions, worldSeed, ContentCatalog);
         HomePlanetDescriptor = homeSystemMap.Planets[0];
         PlanetBodyKind homeBodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(ContentCatalog, HomePlanetDescriptor.Kind, PlanetBodyKind.Terrestrial, HomePlanetDescriptor.ArchetypeId, out string? homeArchetypeId);
-        HomePlanetMap = PlanetMapGenerator.Generate(
-            PlanetDimensions, HomePlanetDescriptor.Kind, HomePlanetDescriptor.PlanetSeed,
-            includeSampleBorder: true, bodyKind: homeBodyKind, useEarthTemplate: HomePlanetDescriptor.UseEarthTemplate,
-            contentCatalog: ContentCatalog, planetArchetypeId: homeArchetypeId);
+        HomePlanetMap = PlanetMapGenerator.GenerateParallel(
+            PlanetDimensions,
+            HomePlanetDescriptor.Kind,
+            HomePlanetDescriptor.PlanetSeed,
+            includeSampleBorder: true,
+            bodyKind: homeBodyKind,
+            useEarthTemplate: HomePlanetDescriptor.UseEarthTemplate,
+            contentCatalog: ContentCatalog,
+            planetArchetypeId: homeArchetypeId);
 
         ResourceStockpile startingStockpile = initialStockpile?.Clone()
             ?? new ResourceStockpile(food: 24, materials: 18, energy: 10, credits: 40);
@@ -97,9 +104,16 @@ public sealed partial class MultiScaleCampaignSession
             PlanetDimensions,
             HomePlanetSession.Stockpile,
             HomeStarSystemSession,
-            contentCatalog: ContentCatalog);
+            contentCatalog: ContentCatalog,
+            outerPlanetDimensions: OuterPlanetDimensions);
 
-        Universe = UniverseBuilder.Build(worldSeed, galaxyMap, homeSystemMap, HomePlanetMap, contentCatalog: ContentCatalog);
+        Universe = UniverseBuilder.Build(
+            worldSeed,
+            galaxyMap,
+            homeSystemMap,
+            HomePlanetMap,
+            contentCatalog: ContentCatalog,
+            outerPlanetDimensions: OuterPlanetDimensions);
 
         if (homeSystemMap.MarsCoord is { } marsCoord &&
             HomeStarSystemSession.TryGetOrCreatePlanetSurface(marsCoord, out ColonizedBody? marsSurface) &&
@@ -125,8 +139,11 @@ public sealed partial class MultiScaleCampaignSession
     /// <summary>Gets the root deterministic world seed for this campaign.</summary>
     public WorldSeed WorldSeed { get; }
 
-    /// <summary>Gets the shared planetary hex map dimensions.</summary>
+    /// <summary>Gets the shared planetary hex map dimensions for Sol worlds.</summary>
     public HexMapDimensions PlanetDimensions { get; }
+
+    /// <summary>Gets the planetary hex map dimensions used for non-Sol outer star system worlds.</summary>
+    public HexMapDimensions OuterPlanetDimensions { get; }
 
     /// <summary>Gets the shared star-system hex map dimensions.</summary>
     public HexMapDimensions StarSystemDimensions { get; }
@@ -319,54 +336,6 @@ public sealed partial class MultiScaleCampaignSession
     }
 
     /// <summary>
-    /// Selects and enters any revealed celestial body (Earth, Mars, Luna, or any revealed outer planet)
-    /// at <paramref name="celestialCoord"/> inside <see cref="ActiveStarSystemSession"/>,
-    /// initializing a playable <see cref="PlanetTurnSession"/> with a Settler on first visit.
-    /// </summary>
-    public bool TrySelectPlanet(HexCoord celestialCoord)
-    {
-        if (TryActivateHomeEarth(celestialCoord))
-        {
-            return true;
-        }
-
-        if (!ActiveStarSystemSession.TryGetOrCreatePlanetSurface(celestialCoord, out ColonizedBody? surface) ||
-            surface is null)
-        {
-            return false;
-        }
-
-        surface.Session.AttachEventCollector(Events, surface.Descriptor.Name);
-        surface.Session.SyncTurnNumber(TurnNumber);
-        Universe.FindStarSystem(ActiveStarSystemCoord)
-            ?.FindPlanetAt(surface.Descriptor.SystemCoord)
-            ?.AttachMaterializedMap(surface.Map);
-
-        ActivatePlanet(surface);
-        return true;
-    }
-
-    /// <summary>
-    /// Enters any revealed star system at <paramref name="galaxyCoord"/> from the Galaxy view,
-    /// lazily materializing its <see cref="StarSystemTurnSession"/> (including 1 to 3 suns) if not yet visited.
-    /// </summary>
-    public bool TrySelectStarSystem(HexCoord galaxyCoord)
-    {
-        if (!GalaxySession.TryGetOrMaterializeStarSystem(galaxyCoord, out StarSystemTurnSession? system) ||
-            system is null)
-        {
-            return false;
-        }
-
-        _ = GalaxySession.Map.Dimensions.TryResolveAxialIndex(galaxyCoord, out _, out HexCoord canonical);
-        ActiveStarSystemCoord = canonical;
-        ActiveStarSystemSession = system;
-        Universe.FindStarSystem(canonical)?.AttachSpatialMap(system.Map);
-        SelectDefaultPlanetForSystem(canonical, system);
-        return true;
-    }
-
-    /// <summary>
     /// Switches back to Earth in the home star system.
     /// </summary>
     public void SwitchToHomePlanet()
@@ -393,6 +362,11 @@ public sealed partial class MultiScaleCampaignSession
         if (!GalaxySession.VisitedStarSystems.TryGetValue(canonical, out StarSystemTurnSession? system))
         {
             return false;
+        }
+
+        if (IsDemoGalaxyRevealed)
+        {
+            RevealAllBodiesInSystem(system);
         }
 
         ActiveStarSystemCoord = canonical;
@@ -455,6 +429,11 @@ public sealed partial class MultiScaleCampaignSession
         {
             systemUnit = null;
             return false;
+        }
+
+        if (IsDemoGalaxyRevealed)
+        {
+            RevealAllBodiesInSystem(targetSystem);
         }
 
         HexCoord entryCoord = targetSystem.FindJumpGateCoord() ?? targetSystem.Map.EarthCoord;

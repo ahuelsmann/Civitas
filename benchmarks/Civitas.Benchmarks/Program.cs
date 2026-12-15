@@ -2,6 +2,13 @@ using BenchmarkDotNet.Reports;
 using BenchmarkDotNet.Running;
 using Civitas.Benchmarks;
 
+if (args.Length >= 1 &&
+    (args[0].Equals("--galaxy-report", StringComparison.OrdinalIgnoreCase) ||
+     args[0].Equals("--galaxy-benchmark", StringComparison.OrdinalIgnoreCase)))
+{
+    return GalaxyPreloadVsOnDemandBenchmark.RunAndPrintReport();
+}
+
 Summary[] summaries = [.. BenchmarkSwitcher.FromAssembly(typeof(HexWorldBenchmarks).Assembly).Run(args)];
 
 bool isInfoInvocation =

@@ -154,6 +154,9 @@ public sealed record CampaignSaveSnapshot(
     /// <summary>Optional planetary map dimensions used for this campaign.</summary>
     public MapDimensionsSaveEntry? PlanetDimensions { get; init; }
 
+    /// <summary>Optional outer-system planetary map dimensions used for this campaign.</summary>
+    public MapDimensionsSaveEntry? OuterPlanetDimensions { get; init; }
+
     /// <summary>Optional star-system map dimensions used for this campaign.</summary>
     public MapDimensionsSaveEntry? StarSystemDimensions { get; init; }
 
@@ -299,6 +302,7 @@ public sealed record CampaignSaveSnapshot(
             ActivePlanetStockpile = campaign.IsOnHomePlanet ? null : StockpileSnapshot.FromStockpile(session.Stockpile),
             TerraformedTiles = terraformed,
             PlanetDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.PlanetDimensions),
+            OuterPlanetDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.OuterPlanetDimensions),
             StarSystemDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.StarSystemDimensions),
             GalaxyDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.GalaxyDimensions),
             RivalCount = campaign.HomePlanetSession.RivalNations.Count,

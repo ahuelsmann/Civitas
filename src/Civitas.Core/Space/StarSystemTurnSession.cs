@@ -16,12 +16,17 @@ namespace Civitas.Core.Space;
 /// space resource collection, and lazy planetary landing into <see cref="ColonizedPlanets"/>.
 /// </summary>
 [CLSCompliant(false)]
-public sealed class StarSystemTurnSession
+public sealed partial class StarSystemTurnSession
 {
     /// <summary>
     /// Default planetary dimensions used when lazily materializing a colonized planet or moon.
     /// </summary>
     public static HexMapDimensions DefaultPlanetDimensions { get; } = new(22, 14, wrapsEastWest: true);
+
+    /// <summary>
+    /// Compact deterministic planetary dimensions used for non-Sol outer star system demo worlds.
+    /// </summary>
+    public static HexMapDimensions DefaultDemoPlanetDimensions { get; } = new(48, 32, wrapsEastWest: true);
 
     private readonly SpaceObjectKind[] _objects;
     private readonly SpaceUnitRoster _roster;
@@ -203,43 +208,6 @@ public sealed class StarSystemTurnSession
 
         _colonizedPlanets[targetCoord] = colonized;
         RefreshActiveVision();
-        return true;
-    }
-
-    /// <summary>
-    /// Retrieves or lazily materializes the playable <see cref="ColonizedBody"/> surface theater
-    /// (including <see cref="PlanetMap"/> and <see cref="PlanetTurnSession"/> with a starting Settler)
-    /// for any revealed planet or moon at <paramref name="coord"/>.
-    /// </summary>
-    public bool TryGetOrCreatePlanetSurface(HexCoord coord, out ColonizedBody? surface)
-    {
-        if (!Map.Dimensions.TryResolveAxialIndex(coord, out _, out HexCoord canonical))
-        {
-            surface = null;
-            return false;
-        }
-
-        if (_colonizedPlanets.TryGetValue(canonical, out surface) ||
-            _planetSurfaces.TryGetValue(canonical, out surface))
-        {
-            return true;
-        }
-
-        if (Fog.GetVisibility(canonical) == VisibilityState.Unexplored ||
-            (Map.MarsCoord.HasValue && Map.GetObject(canonical) == SpaceObjectKind.Earth))
-        {
-            surface = null;
-            return false;
-        }
-
-        if (!TryResolveBodyDescriptor(canonical, out PlanetDescriptor? descriptor) || descriptor is null)
-        {
-            surface = null;
-            return false;
-        }
-
-        surface = CreatePlanetSurface(descriptor);
-        _planetSurfaces[canonical] = surface;
         return true;
     }
 
@@ -492,19 +460,57 @@ public sealed class StarSystemTurnSession
         return false;
     }
 
-    private ColonizedBody CreatePlanetSurface(PlanetDescriptor descriptor)
+    private void ResolveCatalogSurfaceMetadata(
+        PlanetDescriptor descriptor,
+        out PlanetBodyKind bodyKind,
+        out string? resolvedArchetypeId,
+        out HexMapDimensions surfaceDimensions,
+        out bool preserveLegacyKindWhenImplicit)
     {
         PlanetBodyKind legacyBodyKind = Map.GetObject(descriptor.SystemCoord) == SpaceObjectKind.Moon
             ? PlanetBodyKind.Moon
             : descriptor.BodyKind ?? UniverseBuilder.MapBodyKind(descriptor, isHomeworld: false);
-        PlanetBodyKind bodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(ContentCatalog, descriptor.Kind, legacyBodyKind, descriptor.ArchetypeId, out string? resolvedArchetypeId);
-        HexMapDimensions surfaceDimensions = GameContentCatalog.ResolveBodyPlanetDimensions(
+        bodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(
+            ContentCatalog,
+            descriptor.Kind,
+            legacyBodyKind,
+            descriptor.ArchetypeId,
+            out resolvedArchetypeId);
+        surfaceDimensions = GameContentCatalog.ResolveBodyPlanetDimensions(
             ContentCatalog,
             descriptor.Kind,
             bodyKind,
             resolvedArchetypeId,
             PlanetDimensions);
-        PlanetMap planetMap = PlanetMapGenerator.GenerateForDescriptor(
+        preserveLegacyKindWhenImplicit = string.IsNullOrWhiteSpace(descriptor.ArchetypeId);
+    }
+
+    private ColonizedBody CreatePlanetSurface(PlanetDescriptor descriptor)
+    {
+        ResolveCatalogSurfaceMetadata(
+            descriptor,
+            out PlanetBodyKind bodyKind,
+            out string? resolvedArchetypeId,
+            out HexMapDimensions surfaceDimensions,
+            out bool preserveLegacyKindWhenImplicit);
+        return CreatePlanetSurface(
+            descriptor,
+            bodyKind,
+            resolvedArchetypeId,
+            surfaceDimensions,
+            preserveLegacyKindWhenImplicit,
+            prebuiltMap: null);
+    }
+
+    private ColonizedBody CreatePlanetSurface(
+        PlanetDescriptor descriptor,
+        PlanetBodyKind bodyKind,
+        string? resolvedArchetypeId,
+        HexMapDimensions surfaceDimensions,
+        bool preserveLegacyKindWhenImplicit,
+        PlanetMap? prebuiltMap)
+    {
+        PlanetMap planetMap = prebuiltMap ?? PlanetMapGenerator.GenerateForDescriptor(
             surfaceDimensions,
             descriptor.Kind,
             descriptor.PlanetSeed,
@@ -513,7 +519,8 @@ public sealed class StarSystemTurnSession
             useEarthTemplate: descriptor.UseEarthTemplate,
             contentCatalog: ContentCatalog,
             planetArchetypeId: resolvedArchetypeId,
-            preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(descriptor.ArchetypeId));
+            preserveLegacyKindWhenImplicit: preserveLegacyKindWhenImplicit,
+            useParallel: true);
         var starterStockpile = new ResourceStockpile(food: 12, materials: 10, energy: 6, credits: 16);
         int startingSettlerMp = ContentCatalog.TryGetUnitVariant(Civitas.Core.Units.UnitKind.Settler, PlanetTurnSession.PlayerCivilizationId, out UnitDefinition? settlerDef)
             ? settlerDef.MovementPoints

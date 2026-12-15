@@ -39,7 +39,7 @@ This specification captures the finalized product vision and technical architect
 
 ### Deterministic Core & `<500 ms` Turn Budget
 - `Civitas.Core` is 100% deterministic: simulation rules use integer / fixed-point arithmetic and explicit seeded PRNG streams—never `float`/`double` randomness or wall-clock state.
-- **Hierarchical Pathfinding (`HPA*`):** Inter-chunk portals aligned along `32x32` chunk boundaries accelerate long-range road routing, supply validation, and operational planning. End-of-turn resolution across epic maps targets **`<500 ms`** (`p95`) on desktop hardware.
+- **Hierarchical Pathfinding (`HPA*`):** Inter-chunk portals aligned along `32x32` chunk boundaries accelerate long-range road routing, supply validation, and operational planning. End-of-turn resolution across epic maps targets **`<500 ms`** (`p95`) on desktop hardware. See also the [Galaxy Preload vs. On-Demand Benchmark Report](benchmarks/galaxy-preload-vs-ondemand.md).
 
 ### Streamlined Resource System (`~7` Resources, No Complex Chains)
 - Both planetary and space theaters operate on **~7 clear, legible resources** rather than convoluted multi-tier crafting chains.

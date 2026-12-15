@@ -1,3 +1,4 @@
+using Civitas.Application.Presentation;
 using Civitas.Application.Services;
 using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
@@ -92,6 +93,7 @@ internal sealed class AsyncCampaignGeneratorServiceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(campaign.PlanetDimensions, Is.EqualTo(new HexMapDimensions(160, 128, wrapsEastWest: true)));
+            Assert.That(campaign.OuterPlanetDimensions, Is.EqualTo(new HexMapDimensions(48, 32, wrapsEastWest: true)));
             Assert.That(campaign.StarSystemDimensions, Is.EqualTo(new HexMapDimensions(28, 28, wrapsEastWest: false)));
             Assert.That(campaign.GalaxyDimensions, Is.EqualTo(new HexMapDimensions(32, 24, wrapsEastWest: false)));
             Assert.That(campaign.HomePlanetMap.RiverPaths.Count, Is.GreaterThanOrEqualTo(8));
@@ -147,5 +149,74 @@ internal sealed class AsyncCampaignGeneratorServiceTests
         (int startCol, int startRow) = start.ToOffset();
         HexCoord sixAway = HexCoord.FromOffset((startCol + 6) % 20, startRow);
         Assert.That(campaign.HomePlanetSession.Fog.GetVisibility(sixAway), Is.EqualTo(VisibilityState.Visible));
+    }
+
+    [Test]
+    public async Task CompactOuterPlanetWorldsPresentAccurateLedgerDimensions()
+    {
+        var service = new AsyncCampaignGeneratorService();
+        MultiScaleCampaignSession campaign = await service
+            .GenerateCampaignAsync(new CampaignGenerationRequest(
+                WorldSeed.Default,
+                OuterPlanetDimensions: new HexMapDimensions(48, 32, wrapsEastWest: true),
+                RivalCount: 0))
+            .ConfigureAwait(false);
+
+        campaign.RevealAllSystemsAndBodiesForDemo();
+        var outerSystem = campaign.Universe.StarSystems.First(static s => !s.IsHomeSystem);
+        Assert.That(campaign.TrySelectStarSystem(outerSystem.Coord, allowUnexplored: false), Is.True);
+        MultiScaleCampaignSession.RevealAllBodiesInSystem(campaign.ActiveStarSystemSession);
+        Assert.That(campaign.TrySelectPlanet(outerSystem.Planets[0].Coord, allowUnexplored: false), Is.True);
+
+        var presenter = new CampaignLedgerPresenter();
+        IReadOnlyList<LedgerRowViewModel> overview = presenter.BuildLedgerRows(
+            campaign,
+            LedgerTabKind.Overview,
+            MapScale.Planet,
+            isGridVisible: false,
+            isFogEnabled: true,
+            selectedCoord: null);
+        IReadOnlyList<LedgerRowViewModel> rankings = presenter.BuildLedgerRows(
+            campaign,
+            LedgerTabKind.Rankings,
+            MapScale.Planet,
+            isGridVisible: false,
+            isFogEnabled: true,
+            selectedCoord: null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(campaign.ActivePlanetMap.Dimensions, Is.EqualTo(new HexMapDimensions(48, 32, wrapsEastWest: true)));
+            Assert.That(overview.Any(static r => r.Status.Contains("48x32", StringComparison.Ordinal)), Is.True);
+            Assert.That(rankings.Any(static r => r.Location.Contains("/1536 Hexes", StringComparison.Ordinal)), Is.True);
+        }
+    }
+
+    [Test]
+    public async Task SaveAndRestorePreservesExplicitOuterPlanetDimensionsOnOuterWorld()
+    {
+        var explicitOuterDims = new HexMapDimensions(160, 128, wrapsEastWest: true);
+        var service = new AsyncCampaignGeneratorService();
+        MultiScaleCampaignSession campaign = await service
+            .GenerateCampaignAsync(new CampaignGenerationRequest(
+                WorldSeed.Default,
+                OuterPlanetDimensions: explicitOuterDims,
+                RivalCount: 0))
+            .ConfigureAwait(false);
+
+        campaign.RevealAllSystemsAndBodiesForDemo();
+        var outerSystem = campaign.Universe.StarSystems.First(static s => !s.IsHomeSystem);
+        Assert.That(campaign.TrySelectStarSystem(outerSystem.Coord, allowUnexplored: false), Is.True);
+        Assert.That(campaign.TrySelectPlanet(outerSystem.Planets[0].Coord, allowUnexplored: false), Is.True);
+
+        CampaignSaveSnapshot snapshot = CampaignSaveSnapshot.FromCampaign(campaign);
+        var restoreService = new CampaignRestoreService();
+        MultiScaleCampaignSession restored = restoreService.RestoreSession(snapshot);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(restored.OuterPlanetDimensions, Is.EqualTo(explicitOuterDims));
+            Assert.That(restored.ActivePlanetMap.Dimensions, Is.EqualTo(explicitOuterDims));
+        }
     }
 }

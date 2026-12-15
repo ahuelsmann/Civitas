@@ -66,7 +66,8 @@ public sealed class AsyncCampaignGeneratorService : ICampaignGeneratorService
             request.GalaxyDimensions ?? DefaultGalaxyDimensions,
             initialStockpile,
             request.RivalCount,
-            request.ContentCatalog);
+            request.ContentCatalog,
+            request.OuterPlanetDimensions);
 
         cancellationToken.ThrowIfCancellationRequested();
 

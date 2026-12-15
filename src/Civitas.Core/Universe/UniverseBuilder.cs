@@ -56,7 +56,8 @@ public static class UniverseBuilder
         StarSystemMap homeStarSystemMap,
         PlanetMap homePlanetMap,
         string? universeName = null,
-        IGameContentCatalog? contentCatalog = null)
+        IGameContentCatalog? contentCatalog = null,
+        HexMapDimensions? outerPlanetDimensions = null)
     {
         ArgumentNullException.ThrowIfNull(galaxyMap);
         ArgumentNullException.ThrowIfNull(homeStarSystemMap);
@@ -68,6 +69,7 @@ public static class UniverseBuilder
 
         HexMapDimensions systemDimensions = homeStarSystemMap.Dimensions;
         HexMapDimensions planetDimensions = homePlanetMap.Dimensions;
+        HexMapDimensions resolvedOuterPlanetDimensions = outerPlanetDimensions ?? planetDimensions;
 
         var starSystems = new List<StarSystem>();
         StarSystem? homeStarSystem = null;
@@ -113,7 +115,7 @@ public static class UniverseBuilder
                         systemCoord,
                         quadrant,
                         systemDimensions,
-                        planetDimensions,
+                        resolvedOuterPlanetDimensions,
                         contentCatalog);
                     starSystems.Add(outerSystem);
                 }
@@ -133,7 +135,8 @@ public static class UniverseBuilder
             galaxyMap,
             starSystems,
             homeStarSystem,
-            homePlanet);
+            homePlanet,
+            contentCatalog);
     }
 
     private static (StarSystem HomeSystem, Planet HomePlanet) BuildHomeStarSystem(

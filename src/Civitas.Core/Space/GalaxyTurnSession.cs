@@ -37,7 +37,8 @@ public sealed class GalaxyTurnSession
         HexMapDimensions? planetDimensions = null,
         ResourceStockpile? stockpile = null,
         StarSystemTurnSession? homeStarSystem = null,
-        IGameContentCatalog? contentCatalog = null)
+        IGameContentCatalog? contentCatalog = null,
+        HexMapDimensions? outerPlanetDimensions = null)
     {
         ArgumentNullException.ThrowIfNull(map);
 
@@ -45,6 +46,7 @@ public sealed class GalaxyTurnSession
         Map = map;
         StarSystemDimensions = starSystemDimensions ?? DefaultStarSystemDimensions;
         PlanetDimensions = planetDimensions ?? StarSystemTurnSession.DefaultPlanetDimensions;
+        OuterPlanetDimensions = outerPlanetDimensions ?? PlanetDimensions;
         Stockpile = stockpile ?? new ResourceStockpile();
         BorderGrid = new BorderGrid(map.Dimensions);
         _objects = map.ToObjectArray();
@@ -70,8 +72,11 @@ public sealed class GalaxyTurnSession
     /// <summary>Gets the dimensions used when lazily generating visited star systems.</summary>
     public HexMapDimensions StarSystemDimensions { get; }
 
-    /// <summary>Gets the dimensions used when colonizing planets inside visited star systems.</summary>
+    /// <summary>Gets the dimensions used when colonizing planets inside the home star system.</summary>
     public HexMapDimensions PlanetDimensions { get; }
+
+    /// <summary>Gets the dimensions used when materializing planets inside outer star systems.</summary>
+    public HexMapDimensions OuterPlanetDimensions { get; }
 
     /// <summary>Gets the Fog-of-War visibility grid for this galactic sector.</summary>
     public FogGrid Fog => Map.Fog;
@@ -184,7 +189,18 @@ public sealed class GalaxyTurnSession
     /// Lazily materializes (or retrieves if already visited) the deterministic <see cref="StarSystemTurnSession"/>
     /// at revealed <paramref name="systemCoord"/> when it holds a <see cref="SpaceObjectKind.StarSystem"/>.
     /// </summary>
-    public bool TryGetOrMaterializeStarSystem(HexCoord systemCoord, out StarSystemTurnSession? systemSession)
+    public bool TryGetOrMaterializeStarSystem(HexCoord systemCoord, out StarSystemTurnSession? systemSession) =>
+        TryGetOrMaterializeStarSystem(systemCoord, out systemSession, allowUnexplored: false);
+
+    /// <summary>
+    /// Lazily materializes (or retrieves if already visited) the deterministic <see cref="StarSystemTurnSession"/>
+    /// at <paramref name="systemCoord"/>, optionally bypassing Fog-of-War checks when
+    /// <paramref name="allowUnexplored"/> is <see langword="true"/>.
+    /// </summary>
+    public bool TryGetOrMaterializeStarSystem(
+        HexCoord systemCoord,
+        out StarSystemTurnSession? systemSession,
+        bool allowUnexplored)
     {
         if (!Map.Dimensions.TryResolveAxialIndex(systemCoord, out _, out HexCoord canonical))
         {
@@ -197,7 +213,7 @@ public sealed class GalaxyTurnSession
             return true;
         }
 
-        if (Fog.GetVisibility(canonical) == VisibilityState.Unexplored ||
+        if ((!allowUnexplored && Fog.GetVisibility(canonical) == VisibilityState.Unexplored) ||
             Map.GetObject(canonical) != SpaceObjectKind.StarSystem)
         {
             systemSession = null;
@@ -207,7 +223,10 @@ public sealed class GalaxyTurnSession
         WorldSeed systemSeed = Map.DeriveSystemSeed(canonical);
         HexCoord[] sunCoords = UniverseBuilder.BuildOuterSunCoords(systemSeed, StarSystemDimensions);
         StarSystemMap generatedMap = StarSystemGenerator.GenerateOuterSystem(StarSystemDimensions, systemSeed, sunCoords, ContentCatalog);
-        systemSession = new StarSystemTurnSession(generatedMap, PlanetDimensions, Stockpile, contentCatalog: ContentCatalog);
+        HexMapDimensions systemPlanetDimensions = canonical == Map.HomeSystemCoord
+            ? PlanetDimensions
+            : OuterPlanetDimensions;
+        systemSession = new StarSystemTurnSession(generatedMap, systemPlanetDimensions, Stockpile, contentCatalog: ContentCatalog);
         _visitedStarSystems[canonical] = systemSession;
         return true;
     }

@@ -50,7 +50,8 @@ internal sealed partial class WorldMapSceneBuilder
                     return obj == SpaceObjectKind.StarSystem ? 0.38f : -1.0f;
                 },
                 pickRadiusLocal: 0.78f,
-                out HexCoord sphereHit))
+                out HexCoord sphereHit,
+                ignoreFog: !_isFogEnabled))
         {
             targetCoord = sphereHit;
             return true;
@@ -81,7 +82,7 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         HexCoord canonical = HexCoord.FromOffset(col, row);
-        if (GalaxyMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored ||
+        if ((_isFogEnabled && GalaxyMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored) ||
             GalaxyMap.GetObject(col, row) != SpaceObjectKind.StarSystem)
         {
             return false;
@@ -117,7 +118,8 @@ internal sealed partial class WorldMapSceneBuilder
                     _ => -1.0f,
                 },
                 pickRadiusLocal: 0.68f,
-                out HexCoord sphereHit))
+                out HexCoord sphereHit,
+                ignoreFog: !_isFogEnabled))
         {
             targetCoord = sphereHit;
             return true;
@@ -147,7 +149,7 @@ internal sealed partial class WorldMapSceneBuilder
             return false;
         }
 
-        if (StarSystemMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
+        if (_isFogEnabled && StarSystemMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
         {
             return false;
         }

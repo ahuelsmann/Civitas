@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Generation;
 using Civitas.Core.World;
 
@@ -27,7 +28,8 @@ public sealed class Universe
         GalaxyMap galaxyMap,
         IReadOnlyList<StarSystem> starSystems,
         StarSystem homeStarSystem,
-        Planet homePlanet)
+        Planet homePlanet,
+        IGameContentCatalog? contentCatalog = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(galaxyMap);
@@ -93,6 +95,7 @@ public sealed class Universe
         GalaxyMap = galaxyMap;
         HomeStarSystem = homeStarSystem;
         HomePlanet = homePlanet;
+        ContentCatalog = contentCatalog;
     }
 
     /// <summary>Gets the sector/universe name.</summary>
@@ -112,6 +115,9 @@ public sealed class Universe
 
     /// <summary>Gets the player's starting home planet (Earth).</summary>
     public Planet HomePlanet { get; }
+
+    /// <summary>Gets the optional data-driven content catalog used when generating outer systems in this universe.</summary>
+    public IGameContentCatalog? ContentCatalog { get; }
 
     /// <summary>
     /// Finds the <see cref="StarSystem"/> located at galactic coordinate <paramref name="galaxyCoord"/>, if any.

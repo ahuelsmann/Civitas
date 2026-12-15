@@ -69,6 +69,7 @@ public partial class MultiScaleCameraRig : Node3D
     private Func<MapScale, CameraPanBounds>? _panBoundsResolver;
     private Func<MapScale, Vector3>? _parentScaleFocusResolver;
     private Func<bool>? _isExternalDragActiveResolver;
+    private Func<MapScale, bool>? _isPendingTransitionResolver;
     private Action<MapScale>? _onScaleChanged;
 
     private CameraViewMode _viewMode = CameraViewMode.Isometric25D;
@@ -117,7 +118,8 @@ public partial class MultiScaleCameraRig : Node3D
         Func<Vector3>? galaxyFocusResolver = null,
         Func<MapScale, CameraPanBounds>? panBoundsResolver = null,
         Func<MapScale, Vector3>? parentScaleFocusResolver = null,
-        Func<bool>? isExternalDragActiveResolver = null)
+        Func<bool>? isExternalDragActiveResolver = null,
+        Func<MapScale, bool>? isPendingTransitionResolver = null)
     {
         _worldCenterResolver = worldCenterResolver;
         _planetFocusResolver = planetFocusResolver;
@@ -132,6 +134,7 @@ public partial class MultiScaleCameraRig : Node3D
         _panBoundsResolver = panBoundsResolver;
         _parentScaleFocusResolver = parentScaleFocusResolver;
         _isExternalDragActiveResolver = isExternalDragActiveResolver;
+        _isPendingTransitionResolver = isPendingTransitionResolver;
         _onScaleChanged = onScaleChanged;
         TransitionToScale(MapScale.Planet, GetDefaultOrthoSize(MapScale.Planet));
     }
@@ -459,11 +462,7 @@ public partial class MultiScaleCameraRig : Node3D
                 else if (_currentOrthoSize > PlanetMaxOrthoSize)
                 {
                     Vector3? parentFocus = _parentScaleFocusResolver?.Invoke(MapScale.Planet);
-                    TransitionToScale(
-                        MapScale.StarSystem,
-                        PlanetToStarSystemLandingOrthoSize,
-                        parentFocus,
-                        parentFocus);
+                    TransitionToScale(MapScale.StarSystem, PlanetToStarSystemLandingOrthoSize, parentFocus, parentFocus);
                 }
 
                 break;
@@ -471,23 +470,23 @@ public partial class MultiScaleCameraRig : Node3D
             case MapScale.StarSystem:
                 if (_currentOrthoSize <= StarSystemEnterPlanetThresholdOrthoSize)
                 {
-                    if (TryExecuteContextualDrillDown(MapScale.StarSystem))
+                    bool accepted = TryExecuteContextualDrillDown(MapScale.StarSystem);
+                    if (_activeScale == MapScale.StarSystem)
                     {
-                        TransitionToScale(MapScale.Planet, StarSystemToPlanetLandingOrthoSize);
-                    }
-                    else
-                    {
-                        ClampToMinFloor(StarSystemMinOrthoSize);
+                        if (accepted && !(_isPendingTransitionResolver?.Invoke(MapScale.StarSystem) ?? false))
+                        {
+                            TransitionToScale(MapScale.Planet, StarSystemToPlanetLandingOrthoSize);
+                        }
+                        else
+                        {
+                            ClampToMinFloor(StarSystemMinOrthoSize);
+                        }
                     }
                 }
                 else if (_currentOrthoSize > StarSystemMaxOrthoSize)
                 {
                     Vector3? parentFocus = _parentScaleFocusResolver?.Invoke(MapScale.StarSystem);
-                    TransitionToScale(
-                        MapScale.Galaxy,
-                        StarSystemToGalaxyLandingOrthoSize,
-                        parentFocus,
-                        parentFocus);
+                    TransitionToScale(MapScale.Galaxy, StarSystemToGalaxyLandingOrthoSize, parentFocus, parentFocus);
                 }
 
                 break;

@@ -65,13 +65,39 @@ internal sealed partial class ContinuousTerrainField
         PlanetMap planetMap,
         PlanetBodyKind bodyKind,
         VisualSkin3DProfile skin,
-        float hexRadius)
+        float hexRadius,
+        CancellationToken cancellationToken = default)
+        : this(
+            SnapshotTerrain(session),
+            planetMap,
+            bodyKind,
+            skin,
+            hexRadius,
+            cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(session);
+    }
+
+    public ContinuousTerrainField(
+        TerrainKind[] terrainSnapshot,
+        PlanetMap planetMap,
+        PlanetBodyKind bodyKind,
+        VisualSkin3DProfile skin,
+        float hexRadius,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(terrainSnapshot);
         ArgumentNullException.ThrowIfNull(planetMap);
         ArgumentNullException.ThrowIfNull(skin);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        _dimensions = session.Dimensions;
+        _dimensions = planetMap.Dimensions;
+        if (terrainSnapshot.Length != _dimensions.TotalTiles)
+        {
+            throw new ArgumentException(
+                $"Expected {_dimensions.TotalTiles} terrain tiles, got {terrainSnapshot.Length}.",
+                nameof(terrainSnapshot));
+        }
+
         _planetKind = planetMap.Kind;
         _bodyKind = bodyKind;
         _skin = skin;
@@ -97,7 +123,8 @@ internal sealed partial class ContinuousTerrainField
         {
             for (int col = 0; col < _dimensions.Width; col++)
             {
-                TerrainKind kind = session.GetTerrain(col, row);
+                int idx = (row * _dimensions.Width) + col;
+                TerrainKind kind = terrainSnapshot[idx];
                 TerrainVariant variant = TerrainVariantCatalog.ResolveEffectiveVariant(
                     bodyKind,
                     kind,
@@ -113,7 +140,7 @@ internal sealed partial class ContinuousTerrainField
                 };
                 Color biomeCol = ResolveSunnyBiomeColor(kind, variant, bodyKind, skin, col, row);
 
-                _tiles[(row * _dimensions.Width) + col] = new TileSample
+                _tiles[idx] = new TileSample
                 {
                     Kind = kind,
                     IsWater = isWater,
@@ -135,7 +162,23 @@ internal sealed partial class ContinuousTerrainField
         _nz = (totalDetailRows * SubDivisionsPerHex) + 1;
         _grid = new GridVertex[_nx * _nz];
 
-        BuildGridCache();
+        BuildGridCache(cancellationToken);
+    }
+
+    internal static TerrainKind[] SnapshotTerrain(PlanetTurnSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        HexMapDimensions dims = session.Dimensions;
+        var snapshot = new TerrainKind[dims.TotalTiles];
+        for (int row = 0; row < dims.Height; row++)
+        {
+            for (int col = 0; col < dims.Width; col++)
+            {
+                snapshot[(row * dims.Width) + col] = session.GetTerrain(col, row);
+            }
+        }
+
+        return snapshot;
     }
 
     public HexMapDimensions Dimensions => _dimensions;
@@ -208,9 +251,11 @@ internal sealed partial class ContinuousTerrainField
         return maxY;
     }
 
-    private void BuildGridCache()
+    private void BuildGridCache(CancellationToken cancellationToken)
     {
-        Parallel.For(0, _nz, iz =>
+        var parallelOptions = new ParallelOptions { CancellationToken = cancellationToken };
+
+        Parallel.For(0, _nz, parallelOptions, iz =>
         {
             float baseZ = _minZ + (iz * _stepZ);
             for (int ix = 0; ix < _nx; ix++)
@@ -231,9 +276,11 @@ internal sealed partial class ContinuousTerrainField
             }
         });
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         // Compute smooth continuous terrain normals into a separate array (zero data race) using actual jittered vertex positions.
         var computedNormals = new Vector3[_nx * _nz];
-        Parallel.For(0, _nz, iz =>
+        Parallel.For(0, _nz, parallelOptions, iz =>
         {
             int izM = Math.Max(0, iz - 1);
             int izP = Math.Min(_nz - 1, iz + 1);

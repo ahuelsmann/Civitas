@@ -182,29 +182,21 @@ public partial class Main : Node3D
             _sceneBuilder.GetPanBounds,
             _sceneBuilder.GetParentScaleFocusCenter,
 #if DEBUG
-            () => _figureToolbox.IsDragging);
+            () => _figureToolbox.IsDragging,
 #else
-            static () => false);
+            static () => false,
 #endif
+            IsPendingScaleTransition);
 
         ApplyStartupSceneAndCameraSettings(startupSettings);
         InitializeYieldOverlay();
 
         string[] userArgs = OS.GetCmdlineUserArgs();
 #if DEBUG
-        if (Array.Exists(userArgs, static arg => string.Equals(arg, "--profile-transitions", StringComparison.OrdinalIgnoreCase)))
-        {
-            ScaleTransitionProfiler.IsEnabled = true;
-            RunTransitionProfileSequence();
-        }
+        ApplyProfileTransitionsCliFlagsIfRequested(userArgs);
 #endif
 
-        if (Array.Exists(userArgs, static arg => string.Equals(arg, "--planet=mars", StringComparison.OrdinalIgnoreCase)) &&
-            _sceneBuilder.Campaign.HomeStarSystemSession.Map.MarsCoord is { } marsCoord)
-        {
-            TryPrepareSwitchToPlanet(marsCoord);
-            _cameraRig.JumpToScale(MapScale.Planet);
-        }
+        ApplyPlanetMarsCliFlagIfRequested(userArgs);
 
         if (TryResolveCliViewMode(userArgs, out CameraViewMode requestedViewMode))
         {
@@ -239,10 +231,16 @@ public partial class Main : Node3D
 
         _hud.UpdateZoomProgress(_cameraRig.GlobalZoomProgress, _cameraRig.ActiveScale);
 
+        ApplyRevealGalaxyCliFlagIfRequested(userArgs);
+
         if (TryResolveCliCapturePath(userArgs, out string? capturePath))
         {
             _capturePreviewPath = capturePath;
             _capturePreviewFrameCountdown = 8;
+        }
+        else
+        {
+            ScheduleNeighborPlanetPrewarm(_sceneBuilder.Campaign.ActivePlanetCoord);
         }
 
         if (!string.IsNullOrWhiteSpace(_compositionRoot.CatalogLoadErrorMessage))
@@ -435,6 +433,7 @@ public partial class Main : Node3D
     {
         _cityLayer = _sceneBuilder.BuildCityLayer(_citySelectedCoord);
         _planetLayer = _sceneBuilder.AcquirePlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
+        _renderedPlanetMap = _sceneBuilder.PlanetMap;
         _starSystemLayer = _sceneBuilder.BuildStarSystemLayer(_starSystemSelectedCoord, _selectedSpaceUnitId);
         _galaxyLayer = _sceneBuilder.BuildGalaxyLayer(_galaxySelectedCoord, _selectedSpaceUnitId);
         _sceneBuilder.SetGridVisible(_isGridVisible);
@@ -460,9 +459,10 @@ public partial class Main : Node3D
         MarkYieldOverlayDirty();
     }
 
-    private void RebuildActivePlanetLayer()
+    private void RebuildActivePlanetLayer(WorldMapSceneBuilder.PreparedPlanetSceneData? prepared = null)
     {
-        Node3D nextLayer = _sceneBuilder.AcquirePlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
+        Node3D nextLayer = _sceneBuilder.AcquirePlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId, prepared);
+        _renderedPlanetMap = _sceneBuilder.PlanetMap;
         if (!ReferenceEquals(nextLayer, _planetLayer))
         {
             if (GodotObject.IsInstanceValid(_planetLayer))

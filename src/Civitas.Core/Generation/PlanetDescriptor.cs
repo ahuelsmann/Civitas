@@ -51,6 +51,31 @@ public sealed record PlanetDescriptor(
             ArchetypeId);
     }
 
+    /// <summary>
+    /// Generates the full planetary hex map for this descriptor using <see cref="Parallel"/>
+    /// acceleration while remaining bit-for-bit identical to <see cref="GenerateMap(HexMapDimensions, bool, PlanetBodyKind?, bool?, IGameContentCatalog?)"/>.
+    /// </summary>
+    public PlanetMap GenerateMapParallel(
+        HexMapDimensions dimensions,
+        bool includeSampleBorder = true,
+        PlanetBodyKind? bodyKind = null,
+        bool? useEarthTemplate = null,
+        IGameContentCatalog? contentCatalog = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCatalogForCustomArchetype(contentCatalog);
+        return PlanetMapGenerator.GenerateParallel(
+            dimensions,
+            Kind,
+            PlanetSeed,
+            includeSampleBorder,
+            bodyKind ?? BodyKind,
+            useEarthTemplate ?? UseEarthTemplate,
+            contentCatalog,
+            ArchetypeId,
+            cancellationToken);
+    }
+
     private void EnsureCatalogForCustomArchetype(IGameContentCatalog? contentCatalog)
     {
         if (contentCatalog is null &&

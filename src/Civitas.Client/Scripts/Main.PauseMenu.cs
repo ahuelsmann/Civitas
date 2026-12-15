@@ -236,6 +236,8 @@ public partial class Main
 
     private void CancelPendingBackgroundTasks()
     {
+        CancelPlanetAndPrewarmTasks();
+
         CancellationTokenSource? activeRegen = _regenerationCts;
         _regenerationCts = null;
         activeRegen?.Cancel();
@@ -450,6 +452,7 @@ public partial class Main
         MultiScaleCampaignSession restored,
         IReadOnlyList<ShowcaseFigureSaveEntry>? showcaseFigures = null)
     {
+        CancelPlanetAndPrewarmTasks();
         _isSettlerSelected = false;
         _selectedPlanetUnitId = null;
         _pendingAttackUnitId = null;

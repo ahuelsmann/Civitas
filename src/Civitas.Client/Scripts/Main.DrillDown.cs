@@ -30,21 +30,35 @@ public partial class Main
             return false;
         }
 
-        if (!ExecuteResolvedDrillDown(activeScale, targetCoord))
+        switch (activeScale)
         {
-            return false;
-        }
+            case MapScale.Galaxy:
+                if (!TrySelectStarSystemCore(targetCoord))
+                {
+                    return false;
+                }
 
-        MapScale nextScale = activeScale switch
-        {
-            MapScale.Galaxy => MapScale.StarSystem,
-            MapScale.StarSystem => MapScale.Planet,
-            MapScale.Planet => MapScale.City,
-            _ => activeScale,
-        };
-        _cameraRig.JumpToScale(nextScale);
-        RefreshHudAndWorld();
-        return true;
+                _cameraRig.JumpToScale(MapScale.StarSystem);
+                RefreshHudAndWorld();
+                return true;
+
+            case MapScale.StarSystem:
+                _ = SwitchToPlanetAsync(targetCoord, jumpToPlanetScale: true);
+                return true;
+
+            case MapScale.Planet:
+                if (!ExecuteResolvedDrillDown(activeScale, targetCoord))
+                {
+                    return false;
+                }
+
+                _cameraRig.JumpToScale(MapScale.City);
+                RefreshHudAndWorld();
+                return true;
+
+            default:
+                return false;
+        }
     }
 
     private bool ExecuteResolvedDrillDown(MapScale currentScale, HexCoord targetCoord)
@@ -52,32 +66,11 @@ public partial class Main
         switch (currentScale)
         {
             case MapScale.Galaxy:
-                {
-                    var previousSession = _sceneBuilder.Session;
-                    if (!_sceneBuilder.Campaign.TrySelectStarSystem(targetCoord))
-                    {
-                        return false;
-                    }
-
-                    CancelMovePathDrag();
-                    _selectedSpaceUnitId = null;
-                    _galaxySelectedCoord = targetCoord;
-                    _starSystemSelectedCoord = _sceneBuilder.StarSystemMap.EarthCoord;
-                    if (!ReferenceEquals(previousSession, _sceneBuilder.Session))
-                    {
-                        _compositionRoot.UndoRedoService.Clear("switch_planet");
-                        _sceneBuilder.ClearActiveCitySelection();
-                        _citySelectedCoord = null;
-                        _cityStatusMessage = null;
-                        SyncActivePlanetSelection();
-                        RebuildActivePlanetLayer();
-                    }
-
-                    return true;
-                }
+                return TrySelectStarSystemCore(targetCoord);
 
             case MapScale.StarSystem:
-                return TryPrepareSwitchToPlanet(targetCoord);
+                _ = SwitchToPlanetAsync(targetCoord, jumpToPlanetScale: true);
+                return true;
 
             case MapScale.Planet:
                 if (!_sceneBuilder.TrySelectActiveCity(targetCoord))
@@ -100,7 +93,8 @@ public partial class Main
     {
         var profiler = new ScaleTransitionProfiler("SwitchToPlanet " + systemPlanetCoord.ToString());
         var previousSession = _sceneBuilder.Session;
-        if (!_sceneBuilder.Campaign.TrySelectPlanet(systemPlanetCoord))
+        bool allowUnexplored = !_sceneBuilder.IsFogEnabled;
+        if (!_sceneBuilder.Campaign.TrySelectPlanet(systemPlanetCoord, allowUnexplored))
         {
             return false;
         }

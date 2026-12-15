@@ -50,7 +50,36 @@ public static partial class PlanetMapGenerator
             useEarthTemplate,
             contentCatalog,
             planetArchetypeId,
-            preserveLegacyKindWhenImplicit: false);
+            preserveLegacyKindWhenImplicit: false,
+            useParallel: false,
+            CancellationToken.None);
+
+    /// <summary>
+    /// Generates a deterministic <see cref="PlanetMap"/> using optional row-level <see cref="Parallel"/>
+    /// acceleration while remaining bit-for-bit identical to sequential generation.
+    /// </summary>
+    public static PlanetMap GenerateParallel(
+        HexMapDimensions dimensions,
+        PlanetKind kind,
+        WorldSeed seed,
+        bool includeSampleBorder = true,
+        PlanetBodyKind? bodyKind = null,
+        bool useEarthTemplate = false,
+        IGameContentCatalog? contentCatalog = null,
+        string? planetArchetypeId = null,
+        CancellationToken cancellationToken = default) =>
+        GenerateInternal(
+            dimensions,
+            kind,
+            seed,
+            includeSampleBorder,
+            bodyKind,
+            useEarthTemplate,
+            contentCatalog,
+            planetArchetypeId,
+            preserveLegacyKindWhenImplicit: false,
+            useParallel: true,
+            cancellationToken);
 
     internal static PlanetMap GenerateForDescriptor(
         HexMapDimensions dimensions,
@@ -61,7 +90,9 @@ public static partial class PlanetMapGenerator
         bool useEarthTemplate,
         IGameContentCatalog? contentCatalog,
         string? planetArchetypeId,
-        bool preserveLegacyKindWhenImplicit) =>
+        bool preserveLegacyKindWhenImplicit,
+        bool useParallel = false,
+        CancellationToken cancellationToken = default) =>
         GenerateInternal(
             dimensions,
             kind,
@@ -71,7 +102,40 @@ public static partial class PlanetMapGenerator
             useEarthTemplate,
             contentCatalog,
             planetArchetypeId,
-            preserveLegacyKindWhenImplicit);
+            preserveLegacyKindWhenImplicit,
+            useParallel,
+            cancellationToken);
+
+    private readonly record struct TileFieldGenerationContext(
+        HexMapDimensions Dimensions,
+        BiomeProfile Profile,
+        WorldSeed ElevationSeed,
+        WorldSeed ArchipelagoSeed,
+        WorldSeed RidgeSeed,
+        WorldSeed MoistureSeed,
+        WorldSeed ClimateSeed,
+        bool UseLargeWorldShaping,
+        bool IsAirlessLandWorld,
+        bool EnforcePolarWater,
+        long HeightSpan,
+        long CylinderRadiusQ30,
+        long VerticalScaleQ30,
+        long Phase5Q30,
+        long Phase4Q30,
+        long ArchipelagoRadiusQ30,
+        long ArchipelagoVerticalQ30,
+        long RidgeRadiusQ30,
+        long RidgeVerticalQ30,
+        long MoistRadiusQ30,
+        long MoistVerticalQ30,
+        long ClimateRadiusQ30,
+        long ClimateVerticalQ30,
+        TileElevationShaping Shaping,
+        long[] Elevation,
+        long[] Ridge,
+        long[] Moisture,
+        long[] Warmth,
+        bool[] IsLand);
 
     private static PlanetMap GenerateInternal(
         HexMapDimensions dimensions,
@@ -82,9 +146,12 @@ public static partial class PlanetMapGenerator
         bool useEarthTemplate,
         IGameContentCatalog? contentCatalog,
         string? planetArchetypeId,
-        bool preserveLegacyKindWhenImplicit)
+        bool preserveLegacyKindWhenImplicit,
+        bool useParallel,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
+        cancellationToken.ThrowIfCancellationRequested();
 
         PlanetArchetypeDefinition? resolvedArchetype = null;
         bool explicitArchetypeRequested = !string.IsNullOrWhiteSpace(planetArchetypeId);
@@ -192,125 +259,77 @@ public static partial class PlanetMapGenerator
             isMoonSurface,
             marsLandmarks);
 
-        for (int row = 0; row < dimensions.Height; row++)
+        var fieldContext = new TileFieldGenerationContext(
+            dimensions,
+            profile,
+            elevationSeed,
+            archipelagoSeed,
+            ridgeSeed,
+            moistureSeed,
+            climateSeed,
+            useLargeWorldShaping,
+            isAirlessLandWorld,
+            enforcePolarWater,
+            heightSpan,
+            cylinderRadiusQ30,
+            verticalScaleQ30,
+            phase5Q30,
+            phase4Q30,
+            archipelagoRadiusQ30,
+            archipelagoVerticalQ30,
+            ridgeRadiusQ30,
+            ridgeVerticalQ30,
+            moistRadiusQ30,
+            moistVerticalQ30,
+            climateRadiusQ30,
+            climateVerticalQ30,
+            shaping,
+            elevation,
+            ridge,
+            moisture,
+            warmth,
+            isLand);
+
+        bool runRowParallel = useParallel && dimensions.Height >= 2 && total >= 512;
+        if (runRowParallel)
         {
-            long latNormQ30 = (((2L * row) - heightSpan) * One) / heightSpan;
-            long absLatQ30 = Math.Abs(latNormQ30);
-            long polarPenaltyQ30 = DeterministicNoise.MulQ30(
-                profile.PolarFalloffQ30,
-                DeterministicNoise.MulQ30(latNormQ30, latNormQ30));
-
-            for (int col = 0; col < dimensions.Width; col++)
+            Parallel.For(
+                0,
+                dimensions.Height,
+                new ParallelOptions { CancellationToken = cancellationToken },
+                row => GenerateTileFieldRow(in fieldContext, row));
+        }
+        else
+        {
+            for (int row = 0; row < dimensions.Height; row++)
             {
-                int index = (row * dimensions.Width) + col;
-                long angleQ30 = (long)(((Int128)DeterministicNoise.TwoPiQ30 * ((2L * col) + (row & 1))) / (2L * dimensions.Width));
-
-                long elev = DeterministicNoise.SampleCylinderFbmQ30(
-                    elevationSeed,
-                    angleQ30,
-                    latNormQ30,
-                    cylinderRadiusQ30,
-                    verticalScaleQ30,
-                    octaves: 3);
-                long archElev = useLargeWorldShaping
-                    ? DeterministicNoise.SampleCylinderFbmQ30(
-                        archipelagoSeed,
-                        angleQ30,
-                        latNormQ30,
-                        archipelagoRadiusQ30,
-                        archipelagoVerticalQ30,
-                        octaves: 2)
-                    : elev;
-                long continentHarmonic = 0L;
-                if (useLargeWorldShaping)
-                {
-                    long wave5 = DeterministicNoise.CosQ30((angleQ30 * 5L) + phase5Q30);
-                    long wave3 = DeterministicNoise.CosQ30((angleQ30 * 3L) + phase4Q30);
-                    long latEnvelopeQ30 = Math.Max(0L, One - DeterministicNoise.MulQ30(latNormQ30, latNormQ30));
-                    long combinedWave = ((wave5 * 74L) + (wave3 * 26L)) / 100L;
-                    continentHarmonic = DeterministicNoise.MulQ30((combinedWave * 105L) / 1000L, latEnvelopeQ30);
-                }
-
-                long combinedElev = useLargeWorldShaping
-                    ? (((elev * 68L) + (archElev * 32L)) / 100L) + continentHarmonic
-                    : elev;
-                long ridgeSample = DeterministicNoise.SampleCylinderFbmQ30(
-                    ridgeSeed,
-                    angleQ30,
-                    latNormQ30,
-                    ridgeRadiusQ30,
-                    ridgeVerticalQ30,
-                    octaves: 3);
-                long moist = DeterministicNoise.SampleCylinderFbmQ30(
-                    moistureSeed,
-                    angleQ30,
-                    latNormQ30,
-                    moistRadiusQ30,
-                    moistVerticalQ30,
-                    octaves: 3);
-                long tempNoise = DeterministicNoise.SampleCylinderFbmQ30(
-                    climateSeed,
-                    angleQ30,
-                    latNormQ30,
-                    climateRadiusQ30,
-                    climateVerticalQ30,
-                    octaves: 3);
-
-                long ridged = One - Math.Abs((2L * ridgeSample) - One);
-                long adjustedElev = EvaluateTileElevationQ30(
-                    shaping,
-                    col,
-                    row,
-                    elev,
-                    archElev,
-                    combinedElev,
-                    angleQ30,
-                    latNormQ30,
-                    polarPenaltyQ30,
-                    ref ridged,
-                    ref moist,
-                    out long warmthBiasQ30);
-
-                long latWarmth = One - absLatQ30;
-                long tempJitter = ((tempNoise - (One / 2L)) * 12L) / 100L;
-                long tileWarmth = Math.Clamp(latWarmth + tempJitter + profile.TemperatureBiasQ30 + warmthBiasQ30, 0L, One);
-
-                elevation[index] = adjustedElev;
-                ridge[index] = ridged;
-                moisture[index] = moist;
-                warmth[index] = tileWarmth;
-
-                if (isAirlessLandWorld)
-                {
-                    isLand[index] = true;
-                }
-                else if (enforcePolarWater && (row == 0 || row == dimensions.Height - 1))
-                {
-                    isLand[index] = false;
-                }
-                else
-                {
-                    isLand[index] = adjustedElev >= profile.SeaLevelQ30;
-                }
+                cancellationToken.ThrowIfCancellationRequested();
+                GenerateTileFieldRow(in fieldContext, row);
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (!isAirlessLandWorld)
         {
-            SmoothLandWaterMask(dimensions, isLand, enforcePolarWater, passes: 2);
+            SmoothLandWaterMask(dimensions, isLand, enforcePolarWater, passes: 2, runRowParallel, cancellationToken);
             if (!useEarthContinents && useLargeWorldShaping && kind == PlanetKind.EarthLike)
             {
                 EnsureLargeContinentCount(dimensions, isLand, elevation, enforcePolarWater, minContinentTiles: 30, minContinents: 4, maxContinents: 6);
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         var terrain = new TerrainKind[total];
         ClassifyLandTiles(dimensions, kind, bodyKind, profile, elevation, ridge, moisture, warmth, isLand, climateSeed, terrain);
         AddMountainFoothills(dimensions, kind, terrain, climateSeed, useLargeWorldShaping);
         EnsureAtLeastOneValidSettlerSpot(dimensions, kind, bodyKind, isLand, terrain, placementSeed);
-        ClassifyWaterTiles(dimensions, kind, profile, isLand, warmth, climateSeed, terrain);
+        ClassifyWaterTiles(dimensions, kind, profile, isLand, warmth, climateSeed, terrain, runRowParallel, cancellationToken);
         EnsureEarthLikeBiomeDiversity(dimensions, kind, bodyKind, isLand, terrain, climateSeed);
         EnsureMarsLandmarks(dimensions, kind, bodyKind, isLand, terrain, climateSeed, marsLandmarks);
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         IGameContentCatalog? scopedCatalog = contentCatalog is not null
             ? GameContentCatalog.ScopeToPlanet(contentCatalog, resolvedArchetype?.Id)
@@ -350,7 +369,7 @@ public static partial class PlanetMapGenerator
             depositSeed,
             bodyKind,
             scopedCatalog);
-        TerrainVariant[] variants = PopulateTerrainVariants(dimensions, kind, bodyKind, terrain, seed);
+        TerrainVariant[] variants = PopulateTerrainVariants(dimensions, kind, bodyKind, terrain, seed, runRowParallel, cancellationToken);
 
         return new PlanetMap(
             dimensions,
@@ -395,26 +414,52 @@ public static partial class PlanetMapGenerator
         PlanetKind kind,
         PlanetBodyKind? bodyKind,
         TerrainKind[] terrain,
-        WorldSeed seed)
+        WorldSeed seed,
+        bool runRowParallel,
+        CancellationToken cancellationToken)
     {
         WorldSeed variantSeed = seed.Derive(0x5641_5249_414E_5401UL);
         var variants = new TerrainVariant[dimensions.TotalTiles];
-        for (int row = 0; row < dimensions.Height; row++)
+        if (runRowParallel)
         {
-            for (int col = 0; col < dimensions.Width; col++)
+            Parallel.For(
+                0,
+                dimensions.Height,
+                new ParallelOptions { CancellationToken = cancellationToken },
+                row => PopulateTerrainVariantsRow(dimensions, kind, bodyKind, terrain, variantSeed, variants, row));
+        }
+        else
+        {
+            for (int row = 0; row < dimensions.Height; row++)
             {
-                int index = (row * dimensions.Width) + col;
-                int variantCount = bodyKind.HasValue
-                    ? TerrainVariantCatalog.GetVariantCount(bodyKind.Value, terrain[index])
-                    : TerrainVariantCatalog.GetVariantCount(kind, terrain[index]);
-                variants[index] = ComputeTerrainVariantFromDerivedSeed(
-                    variantSeed,
-                    HexCoord.FromOffset(col, row),
-                    variantCount);
+                cancellationToken.ThrowIfCancellationRequested();
+                PopulateTerrainVariantsRow(dimensions, kind, bodyKind, terrain, variantSeed, variants, row);
             }
         }
 
         return variants;
+    }
+
+    private static void PopulateTerrainVariantsRow(
+        HexMapDimensions dimensions,
+        PlanetKind kind,
+        PlanetBodyKind? bodyKind,
+        TerrainKind[] terrain,
+        WorldSeed variantSeed,
+        TerrainVariant[] variants,
+        int row)
+    {
+        for (int col = 0; col < dimensions.Width; col++)
+        {
+            int index = (row * dimensions.Width) + col;
+            int variantCount = bodyKind.HasValue
+                ? TerrainVariantCatalog.GetVariantCount(bodyKind.Value, terrain[index])
+                : TerrainVariantCatalog.GetVariantCount(kind, terrain[index]);
+            variants[index] = ComputeTerrainVariantFromDerivedSeed(
+                variantSeed,
+                HexCoord.FromOffset(col, row),
+                variantCount);
+        }
     }
 
     private static long PctQ30(int percent) => (percent * One) / 100L;
@@ -484,55 +529,79 @@ public static partial class PlanetMapGenerator
         HexMapDimensions dimensions,
         bool[] isLand,
         bool enforcePolarWater,
-        int passes)
+        int passes,
+        bool runRowParallel,
+        CancellationToken cancellationToken)
     {
         var next = new bool[isLand.Length];
         for (int pass = 0; pass < passes; pass++)
         {
             Array.Copy(isLand, next, isLand.Length);
-            for (int row = 0; row < dimensions.Height; row++)
+            if (runRowParallel)
             {
-                if (enforcePolarWater && (row == 0 || row == dimensions.Height - 1))
+                Parallel.For(
+                    0,
+                    dimensions.Height,
+                    new ParallelOptions { CancellationToken = cancellationToken },
+                    row => SmoothLandWaterMaskRow(dimensions, isLand, next, enforcePolarWater, row));
+            }
+            else
+            {
+                for (int row = 0; row < dimensions.Height; row++)
                 {
-                    continue;
-                }
-
-                for (int col = 0; col < dimensions.Width; col++)
-                {
-                    int index = (row * dimensions.Width) + col;
-                    HexCoord coord = HexCoord.FromOffset(col, row);
-                    int landNeighbors = 0;
-                    int waterNeighbors = 0;
-                    foreach (HexDirection dir in HexDirectionExtensions.All)
-                    {
-                        if (!dimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor))
-                        {
-                            continue;
-                        }
-
-                        int nIdx = dimensions.ResolveAxialIndex(neighbor, out _);
-                        if (isLand[nIdx])
-                        {
-                            landNeighbors++;
-                        }
-                        else
-                        {
-                            waterNeighbors++;
-                        }
-                    }
-
-                    if (!isLand[index] && landNeighbors >= 4)
-                    {
-                        next[index] = true;
-                    }
-                    else if (isLand[index] && waterNeighbors >= 5)
-                    {
-                        next[index] = false;
-                    }
+                    cancellationToken.ThrowIfCancellationRequested();
+                    SmoothLandWaterMaskRow(dimensions, isLand, next, enforcePolarWater, row);
                 }
             }
 
             Array.Copy(next, isLand, isLand.Length);
+        }
+    }
+
+    private static void SmoothLandWaterMaskRow(
+        HexMapDimensions dimensions,
+        bool[] isLand,
+        bool[] next,
+        bool enforcePolarWater,
+        int row)
+    {
+        if (enforcePolarWater && (row == 0 || row == dimensions.Height - 1))
+        {
+            return;
+        }
+
+        for (int col = 0; col < dimensions.Width; col++)
+        {
+            int index = (row * dimensions.Width) + col;
+            HexCoord coord = HexCoord.FromOffset(col, row);
+            int landNeighbors = 0;
+            int waterNeighbors = 0;
+            foreach (HexDirection dir in HexDirectionExtensions.All)
+            {
+                if (!dimensions.TryResolveNeighbor(coord, dir, out HexCoord neighbor))
+                {
+                    continue;
+                }
+
+                int nIdx = dimensions.ResolveAxialIndex(neighbor, out _);
+                if (isLand[nIdx])
+                {
+                    landNeighbors++;
+                }
+                else
+                {
+                    waterNeighbors++;
+                }
+            }
+
+            if (!isLand[index] && landNeighbors >= 4)
+            {
+                next[index] = true;
+            }
+            else if (isLand[index] && waterNeighbors >= 5)
+            {
+                next[index] = false;
+            }
         }
     }
 

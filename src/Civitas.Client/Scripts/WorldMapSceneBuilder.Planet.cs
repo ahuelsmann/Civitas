@@ -8,7 +8,11 @@ namespace Civitas.Client;
 
 internal sealed partial class WorldMapSceneBuilder
 {
-    public Node3D BuildPlanetLayer(HexCoord? selectedCoord = null, bool isSettlerSelected = false, int? selectedUnitId = null)
+    public Node3D BuildPlanetLayer(
+        HexCoord? selectedCoord = null,
+        bool isSettlerSelected = false,
+        int? selectedUnitId = null,
+        PreparedPlanetSceneData? prepared = null)
     {
         var profiler = new ScaleTransitionProfiler("BuildPlanetLayer " + PlanetMap.Kind.ToString());
         var layer = new Node3D { Name = "PlanetLayer" };
@@ -44,8 +48,13 @@ internal sealed partial class WorldMapSceneBuilder
 
         int wrapMarginCols = GetEffectiveWrapMarginCols();
         PlanetBodyKind activeBodyKind = GetActivePlanetBodyKind();
+        bool hasMatchingPrepared = prepared is not null &&
+            prepared.SkinId == _visualSkin.Id &&
+            Equals(prepared.Map.Dimensions, PlanetDimensions);
         _planetTerrainField = _visualSkin.UseOrganicPlanetTerrain
-            ? new ContinuousTerrainField(Session, PlanetMap, activeBodyKind, _visualSkin, PlanetHexRadius)
+            ? (hasMatchingPrepared && prepared!.TerrainField is not null
+                ? prepared.TerrainField
+                : new ContinuousTerrainField(Session, PlanetMap, activeBodyKind, _visualSkin, PlanetHexRadius))
             : null;
         profiler.Mark("terrainField");
 
@@ -59,14 +68,26 @@ internal sealed partial class WorldMapSceneBuilder
 
         if (_planetTerrainField is not null)
         {
-            ContinuousTerrainMeshBuilder.BuildPlanetChunkedSurfaces(
-                _planetTerrainField,
-                _visualSkin,
-                wrapMarginCols,
-                _planetTerrain3DRoot,
-                _planetWater3DRoot,
-                terrainMaterial,
-                waterMaterial);
+            if (hasMatchingPrepared && prepared!.ChunkBuffers is not null)
+            {
+                ContinuousTerrainMeshBuilder.AttachChunkedSurfacesFromBuffers(
+                    prepared.ChunkBuffers,
+                    _planetTerrain3DRoot,
+                    _planetWater3DRoot,
+                    terrainMaterial,
+                    waterMaterial);
+            }
+            else
+            {
+                ContinuousTerrainMeshBuilder.BuildPlanetChunkedSurfaces(
+                    _planetTerrainField,
+                    _visualSkin,
+                    wrapMarginCols,
+                    _planetTerrain3DRoot,
+                    _planetWater3DRoot,
+                    terrainMaterial,
+                    waterMaterial);
+            }
         }
 
         profiler.Mark("terrainChunks");
@@ -252,14 +273,21 @@ internal sealed partial class WorldMapSceneBuilder
         profiler.Mark("tileLoop");
         if (_planetTerrainField is not null)
         {
-            BiomePropMeshBuilder.AddContinuousWoodlandMultiMeshes(
-                propModels,
-                Session,
-                PlanetMap,
-                _planetTerrainField,
-                PlanetBorderGrid,
-                activeBodyKind,
-                wrapMarginCols);
+            if (hasMatchingPrepared && prepared!.WoodlandPlacements is not null)
+            {
+                BiomePropMeshBuilder.AttachContinuousWoodlandMultiMeshes(propModels, prepared.WoodlandPlacements);
+            }
+            else
+            {
+                BiomePropMeshBuilder.AddContinuousWoodlandMultiMeshes(
+                    propModels,
+                    Session,
+                    PlanetMap,
+                    _planetTerrainField,
+                    PlanetBorderGrid,
+                    activeBodyKind,
+                    wrapMarginCols);
+            }
         }
 
         if (_planetTerrainField is not null)
