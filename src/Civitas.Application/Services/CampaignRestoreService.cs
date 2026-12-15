@@ -165,46 +165,9 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
                 s.IsConcealed,
                 s.IsRevealedToRivals));
 
-        IEnumerable<PlanetaryUnitState> units = snapshot.Units
-            .Select(u =>
-            {
-                IGameContentCatalog catalog = campaign.ActivePlanetSession.ContentCatalog;
-                Civitas.Core.Catalogs.UnitDefinition? unitDef = null;
-                bool hasCatalogUnit;
-                if (!string.IsNullOrWhiteSpace(u.CatalogUnitId))
-                {
-                    if (!catalog.TryGetUnit(u.CatalogUnitId, out unitDef) ||
-                        unitDef.Layer != MapScale.Planet ||
-                        unitDef.Domain != UnitDomain.Land ||
-                        unitDef.UnitType != u.Kind)
-                    {
-                        throw new InvalidDataException(
-                            $"Saved unit {u.Id} references unknown or incompatible CatalogUnitId '{u.CatalogUnitId}' for unit kind '{u.Kind}'.");
-                    }
-
-                    hasCatalogUnit = true;
-                }
-                else
-                {
-                    hasCatalogUnit = catalog.TryGetUnitVariant(u.Kind, u.OwnerCivId, out unitDef);
-                }
-
-                return new PlanetaryUnitState(
-                    u.Id,
-                    u.Kind,
-                    new HexCoord(u.Q, u.R),
-                    u.OwnerCivId,
-                    u.MovementPoints,
-                    u.MaxMovementPoints,
-                    u.ActionPoints,
-                    u.MaxActionPoints,
-                    u.Health,
-                    u.IsFortified,
-                    u.IsStealthed,
-                    u.VisionRadius ?? (hasCatalogUnit ? unitDef!.SightRange : null),
-                    u.MaxHealth ?? (hasCatalogUnit ? Math.Max(u.Health, unitDef!.MaxHealth) : null),
-                    u.CatalogUnitId ?? (hasCatalogUnit ? unitDef!.Id : null));
-            });
+        IEnumerable<PlanetaryUnitState> units = MaterializePlanetaryUnits(
+            snapshot.Units,
+            campaign.ActivePlanetSession.ContentCatalog);
 
         IEnumerable<(HexCoord Coord, TileImprovementKind Kind)> improvements = snapshot.Improvements
             .Select(static i => (new HexCoord(i.Q, i.R), i.Kind));
@@ -233,6 +196,152 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
             campaign.ActiveStarSystemSession.HasSpaceport = true;
         }
 
+        if (snapshot.HomeStarSystemUnits is not null)
+        {
+            campaign.HomeStarSystemSession.RestoreUnits(ToSpaceUnitStates(snapshot.HomeStarSystemUnits, MapScale.StarSystem));
+        }
+
+        if (snapshot.GalaxyUnits is not null)
+        {
+            campaign.GalaxySession.RestoreUnits(ToSpaceUnitStates(snapshot.GalaxyUnits, MapScale.Galaxy));
+        }
+
+        if (!campaign.IsOnHomePlanet && snapshot.HomePlanetUnits is not null)
+        {
+            campaign.HomePlanetSession.RestoreUnits(
+                MaterializePlanetaryUnits(snapshot.HomePlanetUnits, campaign.HomePlanetSession.ContentCatalog));
+        }
+
+        if (snapshot.HomeRivalDiplomacy is not null)
+        {
+            foreach (RivalDiplomacySaveEntry entry in snapshot.HomeRivalDiplomacy)
+            {
+                if (!Enum.IsDefined(entry.Stance))
+                {
+                    throw new InvalidDataException($"Saved diplomatic stance '{entry.Stance}' is invalid.");
+                }
+
+                foreach (Civitas.Core.AI.RivalNationState rival in campaign.HomePlanetSession.RivalNations)
+                {
+                    if (string.Equals(rival.CivilizationId, entry.RivalCivilizationId, StringComparison.Ordinal))
+                    {
+                        rival.SetRelation(new Civitas.Core.AI.DiplomaticRelation(
+                            entry.TargetCivilizationId,
+                            entry.RelationScore,
+                            entry.Stance,
+                            entry.LastUpdatedTurn));
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (snapshot.OuterStarSystemUnits is not null)
+        {
+            foreach (VisitedStarSystemSpaceUnitsSaveEntry systemEntry in snapshot.OuterStarSystemUnits)
+            {
+                var sysCoord = new HexCoord(systemEntry.SystemQ, systemEntry.SystemR);
+                if (!campaign.GalaxySession.TryGetOrMaterializeStarSystem(sysCoord, out StarSystemTurnSession? targetSystem, allowUnexplored: true) ||
+                    targetSystem is null)
+                {
+                    throw new InvalidDataException(
+                        $"Saved outer star system coordinate ({systemEntry.SystemQ}, {systemEntry.SystemR}) is invalid.");
+                }
+
+                campaign.GalaxySession.Map.Fog.RevealRadius(sysCoord, 0);
+                targetSystem.RestoreUnits(ToSpaceUnitStates(systemEntry.Units, MapScale.StarSystem));
+            }
+        }
+
+        if (snapshot.OtherPlanetUnits is not null)
+        {
+            foreach (ColonizedPlanetUnitsSaveEntry bodyEntry in snapshot.OtherPlanetUnits)
+            {
+                var sysCoord = new HexCoord(bodyEntry.SystemQ, bodyEntry.SystemR);
+                if (!campaign.GalaxySession.TryGetOrMaterializeStarSystem(sysCoord, out StarSystemTurnSession? targetSystem, allowUnexplored: true) ||
+                    targetSystem is null)
+                {
+                    throw new InvalidDataException(
+                        $"Saved planet star system coordinate ({bodyEntry.SystemQ}, {bodyEntry.SystemR}) is invalid.");
+                }
+
+                campaign.GalaxySession.Map.Fog.RevealRadius(sysCoord, 0);
+
+                var planetCoord = new HexCoord(bodyEntry.PlanetQ, bodyEntry.PlanetR);
+                if (!targetSystem.TryGetOrCreatePlanetSurface(planetCoord, out ColonizedBody? body, allowUnexplored: true) || body is null)
+                {
+                    throw new InvalidDataException(
+                        $"Saved off-world planet coordinate ({bodyEntry.PlanetQ}, {bodyEntry.PlanetR}) in system ({bodyEntry.SystemQ}, {bodyEntry.SystemR}) is invalid.");
+                }
+
+                targetSystem.Fog.RevealRadius(planetCoord, 0);
+                if (bodyEntry.IsColonized)
+                {
+                    _ = targetSystem.TryMarkPlanetColonized(planetCoord);
+                }
+
+                body.Session.RestoreUnits(
+                    MaterializePlanetaryUnits(bodyEntry.Units, body.Session.ContentCatalog));
+            }
+        }
+
         return campaign;
     }
+
+    private static IEnumerable<PlanetaryUnitState> MaterializePlanetaryUnits(
+        IReadOnlyList<PlanetaryUnitSaveEntry> savedUnits,
+        IGameContentCatalog catalog) =>
+        savedUnits.Select(u =>
+        {
+            Civitas.Core.Catalogs.UnitDefinition? unitDef = null;
+            bool hasCatalogUnit;
+            if (!string.IsNullOrWhiteSpace(u.CatalogUnitId))
+            {
+                if (!catalog.TryGetUnit(u.CatalogUnitId, out unitDef) ||
+                    unitDef.Layer != MapScale.Planet ||
+                    unitDef.Domain != u.Kind.GetDomain() ||
+                    unitDef.UnitType != u.Kind)
+                {
+                    throw new InvalidDataException(
+                        $"Saved unit {u.Id} references unknown or incompatible CatalogUnitId '{u.CatalogUnitId}' for unit kind '{u.Kind}'.");
+                }
+
+                hasCatalogUnit = true;
+            }
+            else
+            {
+                hasCatalogUnit = catalog.TryGetUnitVariant(u.Kind, u.OwnerCivId, out unitDef);
+            }
+
+            return new PlanetaryUnitState(
+                u.Id,
+                u.Kind,
+                new HexCoord(u.Q, u.R),
+                u.OwnerCivId,
+                u.MovementPoints,
+                u.MaxMovementPoints,
+                u.ActionPoints,
+                u.MaxActionPoints,
+                u.Health,
+                u.IsFortified,
+                u.IsStealthed,
+                u.VisionRadius ?? (hasCatalogUnit ? unitDef!.SightRange : null),
+                u.MaxHealth ?? (hasCatalogUnit ? Math.Max(u.Health, unitDef!.MaxHealth) : null),
+                u.CatalogUnitId ?? (hasCatalogUnit ? unitDef!.Id : null));
+        });
+
+    private static IEnumerable<SpaceUnitState> ToSpaceUnitStates(
+        IReadOnlyList<SpaceUnitSaveEntry> entries,
+        MapScale scale) =>
+        entries.Select(e => new SpaceUnitState(
+            e.Id,
+            e.Kind,
+            e.OwnerCivId,
+            new HexCoord(e.Q, e.R),
+            e.MovementPoints,
+            e.MaxMovementPoints,
+            e.VisionRadius,
+            scale,
+            e.AutoExplore,
+            e.IsDeployed));
 }

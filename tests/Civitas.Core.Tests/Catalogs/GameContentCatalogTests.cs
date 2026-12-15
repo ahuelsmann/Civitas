@@ -120,7 +120,7 @@ internal sealed partial class GameContentCatalogTests
         {
             Assert.That(turkeyUnits, Has.Count.EqualTo(4));
             Assert.That(turkeyUnitsCaseInsensitive, Has.Count.EqualTo(4));
-            Assert.That(universalUnits, Has.Count.EqualTo(9));
+            Assert.That(universalUnits, Has.Count.EqualTo(15));
             Assert.That(unknownCivUnits, Is.Empty);
 
             Assert.That(defaults.TryGetUnitVariant(UnitKind.Warrior, "turkey", out UnitDefinition? altay), Is.True);

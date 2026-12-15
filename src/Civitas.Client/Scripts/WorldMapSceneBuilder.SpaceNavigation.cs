@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Presentation;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
@@ -281,20 +282,35 @@ internal sealed partial class WorldMapSceneBuilder
             Vector3 unitPos3D = hexCenter + unitOffset;
             Vector3 badgePos2D = hexCenter + new Vector3(MathF.Cos(angle) * 0.56f, 0.30f, MathF.Sin(angle) * 0.56f);
 
-            CivitasModelKind modelKind = unit.Kind == SpaceUnitKind.SpaceProbe
-                ? CivitasModelKind.SpaceProbe
-                : CivitasModelKind.ColonyShip;
-            SymbolicBadgeKind badgeKind = unit.Kind == SpaceUnitKind.SpaceProbe
-                ? SymbolicBadgeKind.SpaceProbe
-                : SymbolicBadgeKind.ColonyShip;
-            float modelScale = unit.Kind == SpaceUnitKind.Freighter ? 0.36f : 0.46f;
+            SymbolicBadgeKind badgeKind = Symbolic2DBadgeLibrary.ToSpaceUnitBadgeKind(unit.Kind);
+            bool usesProceduralPbr = unit.Kind is SpaceUnitKind.SensorBuoy or SpaceUnitKind.MiningVessel;
 
-            Node3D? model = _models.Instantiate(
-                modelKind,
-                string.Create(CultureInfo.InvariantCulture, $"SpaceUnitBody_{unit.Id}_{unit.Kind}"),
-                Vector3.Zero,
-                yawRadians: 0.65f,
-                scale: modelScale);
+            Node3D? model = null;
+            if (usesProceduralPbr)
+            {
+                model = new MeshInstance3D
+                {
+                    Name = string.Create(CultureInfo.InvariantCulture, $"SpaceUnitBody_{unit.Id}_{unit.Kind}"),
+                    Mesh = UnitFigureMeshBuilder.GetSpaceUnitMesh(unit.Kind, unit.IsDeployed),
+                    Rotation = new Vector3(0.0f, unit.Kind == SpaceUnitKind.MiningVessel ? 0.55f : 0.25f, 0.0f),
+                    Scale = Vector3.One * (unit.Kind == SpaceUnitKind.SensorBuoy ? 0.88f : 0.96f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+                };
+            }
+            else
+            {
+                CivitasModelKind modelKind = unit.Kind == SpaceUnitKind.SpaceProbe
+                    ? CivitasModelKind.SpaceProbe
+                    : CivitasModelKind.ColonyShip;
+                float modelScale = unit.Kind == SpaceUnitKind.Freighter ? 0.36f : 0.46f;
+                model = _models.Instantiate(
+                    modelKind,
+                    string.Create(CultureInfo.InvariantCulture, $"SpaceUnitBody_{unit.Id}_{unit.Kind}"),
+                    Vector3.Zero,
+                    yawRadians: 0.65f,
+                    scale: modelScale);
+            }
+
             if (model is not null)
             {
                 var unitRoot = new Node3D
@@ -316,9 +332,13 @@ internal sealed partial class WorldMapSceneBuilder
                 {
                     SpaceUnitKind.SpaceProbe => new Color(0.24f, 0.92f, 0.96f, 0.55f),
                     SpaceUnitKind.Freighter => new Color(0.95f, 0.72f, 0.28f, 0.58f),
+                    SpaceUnitKind.SensorBuoy when unit.IsDeployed => new Color(0.20f, 0.92f, 0.62f, 0.78f),
+                    SpaceUnitKind.SensorBuoy => new Color(0.22f, 0.85f, 0.98f, 0.65f),
+                    SpaceUnitKind.MiningVessel => new Color(0.98f, 0.58f, 0.22f, 0.68f),
                     _ => new Color(0.42f, 0.86f, 0.98f, 0.55f),
                 };
-                HexMeshBuilder.AddFlatRing(anchorRingSurface, new Vector3(unitPos3D.X, 0.06f, unitPos3D.Z), 0.16f, 0.22f, 0.06f, 16, anchorColor);
+                float outerAnchor = unit.IsDeployed ? 0.34f : 0.22f;
+                HexMeshBuilder.AddFlatRing(anchorRingSurface, new Vector3(unitPos3D.X, 0.06f, unitPos3D.Z), 0.16f, outerAnchor, 0.06f, 16, anchorColor);
                 hasAnchorRings = true;
             }
             else
@@ -433,5 +453,111 @@ internal sealed partial class WorldMapSceneBuilder
 
         Vector3 destPos = HexGridLayout.GetHexCenter(steps[^1], SpaceHexRadius, 0.08f);
         HexMeshBuilder.AddHexHighlightRing(surface, destPos, SpaceHexRadius * 0.94f, SpaceHexRadius * 0.84f, destPos.Y, targetRingColor);
+    }
+
+    public bool IsValidSpaceToolboxDropTarget(
+        FigureToolboxEntry entry,
+        MapScale scale,
+        HexCoord coord,
+        out bool willReplaceExisting,
+        out string? existingFigureLabel)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        willReplaceExisting = false;
+        existingFigureLabel = null;
+        if (entry.SpaceUnitKind is null || scale is not (MapScale.StarSystem or MapScale.Galaxy))
+        {
+            return false;
+        }
+
+        HexMapDimensions dims = scale == MapScale.StarSystem ? StarSystemDimensions : GalaxyDimensions;
+        (int col, int row) = coord.ToOffset();
+        if (!dims.IsOffsetInBounds(col, row))
+        {
+            return false;
+        }
+
+        HexCoord canonical = HexCoord.FromOffset(col, row);
+
+        SpaceObjectKind obj = scale == MapScale.StarSystem
+            ? StarSystemMap.GetObject(canonical)
+            : GalaxyMap.GetObject(canonical);
+        if (!entry.CanPlaceOnSpaceObject(obj))
+        {
+            return false;
+        }
+
+        if (TryPickSpaceUnitAt(scale, canonical, currentSelectedUnitId: null, out SpaceUnitState? existing) &&
+            existing is not null)
+        {
+            willReplaceExisting = true;
+            existingFigureLabel = _localization.Get($"enum.space_unit.{existing.Kind}");
+        }
+
+        return true;
+    }
+
+    public bool PlaceOrReplaceToolboxSpaceUnit(
+        MapScale scale,
+        HexCoord coord,
+        SpaceUnitKind kind,
+        out SpaceUnitState? placedUnit)
+    {
+        placedUnit = null;
+        if (scale == MapScale.StarSystem)
+        {
+            return StarSystemSession.TryPlaceOrReplaceToolboxUnit(kind, coord, out placedUnit);
+        }
+
+        if (scale == MapScale.Galaxy)
+        {
+            return GalaxySession.TryPlaceOrReplaceToolboxUnit(kind, coord, out placedUnit);
+        }
+
+        return false;
+    }
+
+    public void UpdateSpaceToolboxDropPreview(MapScale scale, HexCoord? hoveredCoord, ToolboxDropHighlightState state)
+    {
+        if (scale is not (MapScale.StarSystem or MapScale.Galaxy) ||
+            !hoveredCoord.HasValue ||
+            state == ToolboxDropHighlightState.None)
+        {
+            ClearSpacePathPreview();
+            return;
+        }
+
+        MeshInstance3D? meshNode = scale == MapScale.StarSystem ? _starSystemPathPreviewMesh : _galaxyPathPreviewMesh;
+        ArrayMesh? arrayMesh = scale == MapScale.StarSystem ? _starSystemPathMesh : _galaxyPathMesh;
+        if (meshNode is null || arrayMesh is null || _spacePathPreviewMaterial is null)
+        {
+            return;
+        }
+
+        HexMapDimensions dims = scale == MapScale.StarSystem ? StarSystemDimensions : GalaxyDimensions;
+        (int col, int row) = hoveredCoord.Value.ToOffset();
+        if (!dims.IsOffsetInBounds(col, row))
+        {
+            ClearSpacePathPreview();
+            return;
+        }
+
+        (Color ringColor, Color emissionColor, float emissionEnergy) = state switch
+        {
+            ToolboxDropHighlightState.ValidEmpty => (new Color(0.20f, 0.90f, 0.56f, 0.94f), new Color(0.18f, 0.92f, 0.54f), 1.75f),
+            ToolboxDropHighlightState.ValidReplace => (new Color(0.98f, 0.72f, 0.18f, 0.96f), new Color(0.98f, 0.68f, 0.14f), 1.90f),
+            _ => (new Color(0.96f, 0.30f, 0.24f, 0.90f), new Color(0.96f, 0.26f, 0.20f), 1.55f),
+        };
+
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        Vector3 center = HexGridLayout.GetHexCenter(hoveredCoord.Value, SpaceHexRadius, 0.14f);
+        HexMeshBuilder.AddHexHighlightRing(surface, center, SpaceHexRadius * 0.94f, SpaceHexRadius * 0.83f, center.Y, ringColor);
+
+        _spacePathPreviewMaterial.Emission = emissionColor;
+        _spacePathPreviewMaterial.EmissionEnergyMultiplier = emissionEnergy;
+        arrayMesh.ClearSurfaces();
+        surface.Commit(arrayMesh);
+        meshNode.Visible = true;
     }
 }

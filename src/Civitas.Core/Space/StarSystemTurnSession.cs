@@ -88,6 +88,9 @@ public sealed partial class StarSystemTurnSession
     /// <summary>Gets all lazily colonized planets and moons keyed by canonical star-system coordinate.</summary>
     public IReadOnlyDictionary<HexCoord, ColonizedBody> ColonizedPlanets => _readOnlyColonizedPlanets;
 
+    /// <summary>Enumerates all materialized planetary surfaces (colonized or inspected) in this star system.</summary>
+    public IEnumerable<ColonizedBody> EnumerateMaterializedPlanetSurfaces() => _planetSurfaces.Values;
+
     /// <summary>
     /// Launches a <see cref="SpaceUnitKind.SpaceProbe"/> into Earth's orbital hex if <see cref="HasSpaceport"/>
     /// is <see langword="true"/> and <paramref name="stockpile"/> covers <see cref="SpaceUnitCostsAndSpecs.SpaceProbeLaunchCost"/>.
@@ -108,6 +111,71 @@ public sealed partial class StarSystemTurnSession
     /// </summary>
     public SpaceUnitState? LaunchFreighter(ResourceStockpile stockpile) =>
         TryLaunchUnit(SpaceUnitKind.Freighter, stockpile, autoExplore: false);
+
+    /// <summary>
+    /// Launches a <see cref="SpaceUnitKind.SensorBuoy"/> into Earth's orbital hex if <see cref="HasSpaceport"/>
+    /// is <see langword="true"/> and <paramref name="stockpile"/> covers <see cref="SpaceUnitCostsAndSpecs.SensorBuoyLaunchCost"/>.
+    /// </summary>
+    public SpaceUnitState? LaunchSensorBuoy(ResourceStockpile stockpile) =>
+        TryLaunchUnit(SpaceUnitKind.SensorBuoy, stockpile, autoExplore: false);
+
+    /// <summary>
+    /// Launches a <see cref="SpaceUnitKind.MiningVessel"/> into Earth's orbital hex if <see cref="HasSpaceport"/>
+    /// is <see langword="true"/> and <paramref name="stockpile"/> covers <see cref="SpaceUnitCostsAndSpecs.MiningVesselLaunchCost"/>.
+    /// </summary>
+    public SpaceUnitState? LaunchMiningVessel(ResourceStockpile stockpile) =>
+        TryLaunchUnit(SpaceUnitKind.MiningVessel, stockpile, autoExplore: false);
+
+    /// <summary>
+    /// Returns whether <paramref name="unitId"/> is an undeployed <see cref="SpaceUnitKind.SensorBuoy"/>.
+    /// </summary>
+    public bool CanDeploySensorBuoy(int unitId) =>
+        _roster.CanDeploySensorBuoy(unitId);
+
+    /// <summary>
+    /// Deploys <see cref="SpaceUnitKind.SensorBuoy"/> <paramref name="unitId"/> into a stationary orbital sensor beacon
+    /// with expanded Fog-of-War radius (<c>max(VisionRadius + 2, 6)</c>).
+    /// </summary>
+    public bool TryDeploySensorBuoy(int unitId)
+    {
+        if (!_roster.TryDeploySensorBuoy(unitId))
+        {
+            return false;
+        }
+
+        RefreshActiveVision();
+        return true;
+    }
+
+    /// <summary>
+    /// Atomically removes any existing spacecraft at <paramref name="coord"/> and places a newly spawned
+    /// unit of <paramref name="kind"/> at <paramref name="coord"/> from the runtime toolbox.
+    /// </summary>
+    public bool TryPlaceOrReplaceToolboxUnit(SpaceUnitKind kind, HexCoord coord, out SpaceUnitState? placedUnit)
+    {
+        bool hasUnitDef = GameContentCatalog.TryResolveSpaceUnit(ContentCatalog, kind, out UnitDefinition? unitDef);
+        if (!_roster.TryPlaceOrReplaceUnit(
+                kind,
+                coord,
+                out placedUnit,
+                maxMovementPoints: hasUnitDef ? unitDef!.MovementPoints : null,
+                visionRadius: hasUnitDef ? unitDef!.SightRange : null))
+        {
+            return false;
+        }
+
+        RefreshActiveVision();
+        return true;
+    }
+
+    /// <summary>
+    /// Restores saved spacecraft onto this star system session and refreshes active vision.
+    /// </summary>
+    public void RestoreUnits(IEnumerable<SpaceUnitState> units)
+    {
+        _roster.RestoreUnits(units);
+        RefreshActiveVision();
+    }
 
     /// <summary>
     /// Attempts to retrieve an active spacecraft by <paramref name="unitId"/>.
@@ -277,17 +345,45 @@ public sealed partial class StarSystemTurnSession
     }
 
     /// <summary>
-    /// Calculates the per-turn space <see cref="ResourceYield"/> from all revealed deposits in this star system
-    /// when <see cref="HasSpaceport"/> is <see langword="true"/>.
+    /// Calculates active extraction yields contributed by stationed <see cref="SpaceUnitKind.MiningVessel"/> units
+    /// over asteroid belts and space resource deposits.
+    /// </summary>
+    public ResourceYield CalculateMiningVesselYield()
+    {
+        ResourceYield total = ResourceYield.Zero;
+        foreach (SpaceUnitState unit in _roster.Units)
+        {
+            if (unit.Kind != SpaceUnitKind.MiningVessel)
+            {
+                continue;
+            }
+
+            SpaceObjectKind obj = Map.GetObject(unit.Position);
+            if (obj == SpaceObjectKind.AsteroidBelt)
+            {
+                total = total.AddSaturating(new ResourceYield(materials: 1, spaceMetals: 2, exotics: 1));
+            }
+            else if (Map.GetResourceDeposit(unit.Position) is not null)
+            {
+                total = total.AddSaturating(new ResourceYield(materials: 1, spaceMetals: 1));
+            }
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// Calculates the per-turn space <see cref="ResourceYield"/> from all revealed deposits (when
+    /// <see cref="HasSpaceport"/> is <see langword="true"/>) plus active <see cref="SpaceUnitKind.MiningVessel"/> extraction.
     /// </summary>
     public ResourceYield CalculateSpaceDepositYield()
     {
+        ResourceYield total = CalculateMiningVesselYield();
         if (!HasSpaceport)
         {
-            return ResourceYield.Zero;
+            return total;
         }
 
-        ResourceYield total = ResourceYield.Zero;
         for (int row = 0; row < Map.Dimensions.Height; row++)
         {
             for (int col = 0; col < Map.Dimensions.Width; col++)
@@ -321,7 +417,8 @@ public sealed partial class StarSystemTurnSession
         RefreshActiveVision();
     }
 
-    internal bool TryMarkPlanetColonized(HexCoord coord)
+    /// <summary>Marks the planet or moon at <paramref name="coord"/> as colonized, materializing its surface if needed.</summary>
+    public bool TryMarkPlanetColonized(HexCoord coord)
     {
         if (!TryGetOrCreatePlanetSurface(coord, out ColonizedBody? surface) || surface is null)
         {
@@ -345,6 +442,10 @@ public sealed partial class StarSystemTurnSession
     internal SpaceUnitState ReceiveTransferredUnit(SpaceUnitState sourceUnit, HexCoord arrivalCoord)
     {
         ArgumentNullException.ThrowIfNull(sourceUnit);
+        if (sourceUnit.IsDeployed)
+        {
+            throw new ArgumentException("Deployed stationary units cannot transfer between star systems.", nameof(sourceUnit));
+        }
         bool hasSystemDef = GameContentCatalog.TryResolveSpaceUnit(
             ContentCatalog,
             sourceUnit.Kind,

@@ -10,6 +10,7 @@ internal enum UnitIdleMotionKind
     NavalHeave = 2,
     VehicleIdle = 3,
     SpaceFloat = 4,
+    AirHover = 5,
 }
 
 /// <summary>
@@ -155,6 +156,16 @@ internal sealed class UnitIdleAnimator
                     float yaw = MathF.Cos((t * 0.85f) + p);
                     entry.VisualNode.Position = entry.BasePosition + new Vector3(0.0f, bob * 0.022f, 0.0f);
                     entry.VisualNode.Rotation = entry.BaseRotation + new Vector3(roll * 0.032f, yaw * 0.045f, roll * 0.048f);
+                    break;
+                }
+
+            case UnitIdleMotionKind.AirHover:
+                {
+                    float bob = MathF.Sin((t * 1.85f) + p);
+                    float bank = MathF.Sin((t * 1.10f) + (p * 1.25f));
+                    float pitch = MathF.Cos((t * 0.95f) + (p * 0.7f));
+                    entry.VisualNode.Position = entry.BasePosition + new Vector3(0.0f, bob * 0.028f, 0.0f);
+                    entry.VisualNode.Rotation = entry.BaseRotation + new Vector3(pitch * 0.035f, bank * 0.024f, bank * 0.052f);
                     break;
                 }
         }

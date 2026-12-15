@@ -41,7 +41,9 @@ internal sealed partial class WorldMapSceneBuilder
         ArgumentNullException.ThrowIfNull(entry);
         SymbolicBadgeKind badgeKind = entry.UnitKind is { } unitKind
             ? Symbolic2DBadgeLibrary.ToUnitBadgeKind(unitKind)
-            : Symbolic2DBadgeLibrary.ToShowcaseBadgeKind(entry.ShowcaseKind ?? ShowcaseFigureKind.AltayMbt);
+            : entry.SpaceUnitKind is { } spaceKind
+                ? Symbolic2DBadgeLibrary.ToSpaceUnitBadgeKind(spaceKind)
+                : Symbolic2DBadgeLibrary.ToShowcaseBadgeKind(entry.ShowcaseKind ?? ShowcaseFigureKind.AltayMbt);
         return _badges2D.GetTexture(badgeKind);
     }
 
@@ -434,6 +436,10 @@ internal sealed partial class WorldMapSceneBuilder
             "POL" => SymbolicBadgeKind.UnitSecretPolice,
             "GRD" => SymbolicBadgeKind.UnitBorderGuard,
             "ENG" => SymbolicBadgeKind.UnitRoadBuilder,
+            "SCT" => SymbolicBadgeKind.UnitScout,
+            "EXP" => SymbolicBadgeKind.UnitExplorerShip,
+            "ENV" => SymbolicBadgeKind.UnitEnvoy,
+            "AIR" => SymbolicBadgeKind.UnitReconAirship,
             _ => null,
         };
 
@@ -495,7 +501,7 @@ internal sealed partial class WorldMapSceneBuilder
             return;
         }
 
-        bool isDefaultEmblem = unitDef.EmblemKey is "LHD" or "MBT" or "KAA" or "TB3" or "SET" or "WAR" or "AGT" or "POL" or "GRD" or "ENG";
+        bool isDefaultEmblem = unitDef.EmblemKey is "LHD" or "MBT" or "KAA" or "TB3" or "SET" or "WAR" or "AGT" or "POL" or "GRD" or "ENG" or "SCT" or "EXP" or "ENV" or "AIR";
         if (isDefaultEmblem)
         {
             return;

@@ -106,6 +106,10 @@ public sealed class GalaxyTurnSession
         HexCoord? entryCoord = null)
     {
         ArgumentNullException.ThrowIfNull(sourceUnit);
+        if (sourceUnit.IsDeployed)
+        {
+            throw new ArgumentException("Deployed stationary units cannot transit jump gates.", nameof(sourceUnit));
+        }
         HexCoord spawn = entryCoord ?? Map.HomeSystemCoord;
         bool hasGalaxyOverride = GameContentCatalog.TryResolveSpaceUnit(
             ContentCatalog,
@@ -142,6 +146,57 @@ public sealed class GalaxyTurnSession
     /// </summary>
     public bool TrySetAutoExplore(int unitId, bool enabled) =>
         _roster.TrySetAutoExplore(unitId, enabled);
+
+    /// <summary>
+    /// Returns whether <paramref name="unitId"/> is an undeployed <see cref="SpaceUnitKind.SensorBuoy"/>.
+    /// </summary>
+    public bool CanDeploySensorBuoy(int unitId) =>
+        _roster.CanDeploySensorBuoy(unitId);
+
+    /// <summary>
+    /// Deploys <see cref="SpaceUnitKind.SensorBuoy"/> <paramref name="unitId"/> as a stationary deep-space sensor beacon.
+    /// </summary>
+    public bool TryDeploySensorBuoy(int unitId)
+    {
+        if (!_roster.TryDeploySensorBuoy(unitId))
+        {
+            return false;
+        }
+
+        RefreshActiveVision();
+        return true;
+    }
+
+    /// <summary>
+    /// Atomically removes any existing spacecraft at <paramref name="coord"/> and places a newly spawned
+    /// unit of <paramref name="kind"/> at <paramref name="coord"/> from the runtime toolbox.
+    /// </summary>
+    public bool TryPlaceOrReplaceToolboxUnit(SpaceUnitKind kind, HexCoord coord, out SpaceUnitState? placedUnit)
+    {
+        bool hasUnitDef = GameContentCatalog.TryResolveSpaceUnit(ContentCatalog, kind, out UnitDefinition? unitDef, targetLayer: MapScale.Galaxy);
+        if (!_roster.TryPlaceOrReplaceUnit(
+                kind,
+                coord,
+                out placedUnit,
+                maxMovementPoints: hasUnitDef ? unitDef!.MovementPoints : null,
+                visionRadius: hasUnitDef ? unitDef!.SightRange : null))
+        {
+            return false;
+        }
+
+        OnStepEntered(placedUnit!.Position);
+        RefreshActiveVision();
+        return true;
+    }
+
+    /// <summary>
+    /// Restores saved spacecraft onto this galaxy session and refreshes active vision.
+    /// </summary>
+    public void RestoreUnits(IEnumerable<SpaceUnitState> units)
+    {
+        _roster.RestoreUnits(units);
+        RefreshActiveVision();
+    }
 
     /// <summary>
     /// Returns all adjacent passable coordinates for galactic spacecraft <paramref name="unitId"/>.

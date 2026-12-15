@@ -419,6 +419,32 @@ public sealed partial class GameContentCatalog : IGameContentCatalog
             : terrain.GetMovementCost();
 
     /// <summary>
+    /// Resolves whether <paramref name="terrain"/> is passable by a planetary unit operating in <paramref name="domain"/>
+    /// according to <paramref name="catalog"/>.
+    /// </summary>
+    public static bool IsTerrainPassableForUnit(IGameContentCatalog? catalog, UnitDomain domain, TerrainKind terrain) =>
+        domain switch
+        {
+            UnitDomain.Naval => terrain.IsWaterTerrain(),
+            UnitDomain.Air => true,
+            _ => IsTerrainPassable(catalog, terrain),
+        };
+
+    /// <summary>
+    /// Resolves the movement point cost of entering <paramref name="terrain"/> for a planetary unit in <paramref name="domain"/>
+    /// according to <paramref name="catalog"/>.
+    /// </summary>
+    public static int GetTerrainMovementCostForUnit(IGameContentCatalog? catalog, UnitDomain domain, TerrainKind terrain) =>
+        domain switch
+        {
+            UnitDomain.Naval => catalog is not null && catalog.TryGetBiomeByTerrain(terrain, out BiomeDefinition? biome)
+                ? Math.Max(1, biome.MovementCost)
+                : terrain == TerrainKind.CoralReef ? 2 : 1,
+            UnitDomain.Air => 1,
+            _ => GetTerrainMovementCost(catalog, terrain),
+        };
+
+    /// <summary>
     /// Resolves the <see cref="UnitDefinition"/> matching <paramref name="spaceUnitKind"/> in <paramref name="catalog"/>,
     /// preferring a civilization-specific entry before a universal entry.
     /// </summary>
@@ -471,7 +497,7 @@ public sealed partial class GameContentCatalog : IGameContentCatalog
         if (!string.IsNullOrWhiteSpace(unit.CatalogUnitId) &&
             catalog.TryGetUnit(unit.CatalogUnitId, out unitDef) &&
             unitDef.Layer == World.MapScale.Planet &&
-            unitDef.Domain == UnitDomain.Land &&
+            unitDef.Domain == unit.Kind.GetDomain() &&
             unitDef.UnitType == unit.Kind)
         {
             return true;

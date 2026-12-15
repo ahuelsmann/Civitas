@@ -503,16 +503,21 @@ public static partial class PlanetaryUnitActionResolver
         }
 
         TileImprovementSpec spec = TileImprovementCatalog.GetSpec(improvementKind);
+        if (unit.Kind == UnitKind.ExplorerShip && (!terrain.IsWaterTerrain() || !spec.AllowsWaterDeposit))
+        {
+            return UnitActionResult.Failure(UnitActionKind.BuildImprovement, unit.Id, canonicalTarget, "Explorer Ship can only deploy marine improvements on water resource deposits.");
+        }
+
         if (terrain.IsWaterTerrain() && spec.AllowsWaterDeposit)
         {
             if (GetWrappedDistance(context.Dimensions, unit.Position, canonicalTarget) > unit.VisionRadius)
             {
-                return UnitActionResult.Failure(UnitActionKind.BuildImprovement, unit.Id, canonicalTarget, "Road Builder must be within vision range to deploy marine improvements.");
+                return UnitActionResult.Failure(UnitActionKind.BuildImprovement, unit.Id, canonicalTarget, string.Create(CultureInfo.InvariantCulture, $"{unit.Spec.DisplayName} must be within vision range to deploy marine improvements."));
             }
         }
         else if (canonicalTarget != unit.Position)
         {
-            return UnitActionResult.Failure(UnitActionKind.BuildImprovement, unit.Id, canonicalTarget, "Road Builder must stand on the target tile.");
+            return UnitActionResult.Failure(UnitActionKind.BuildImprovement, unit.Id, canonicalTarget, string.Create(CultureInfo.InvariantCulture, $"{unit.Spec.DisplayName} must stand on the target tile."));
         }
 
         if (context.Stockpile is not null && !context.Stockpile.TrySpend(spec.BuildCost))
@@ -539,6 +544,90 @@ public static partial class PlanetaryUnitActionResolver
             summary: string.Create(CultureInfo.InvariantCulture, $"Built {spec.DisplayName} at {FormatCoord(canonicalTarget)}."),
             improvementBuilt: true,
             builtImprovementKind: improvementKind);
+    }
+
+    private static UnitActionResult ExecuteExtendedReconReveal(
+        PlanetaryUnitState unit,
+        UnitActionKind actionKind,
+        HexCoord canonicalTarget,
+        int cost,
+        int bonusRadius,
+        string actionVerb,
+        PlanetaryUnitActionContext context)
+    {
+        int distanceToTarget = GetWrappedDistance(context.Dimensions, unit.Position, canonicalTarget);
+        if (distanceToTarget > unit.VisionRadius)
+        {
+            return UnitActionResult.Failure(
+                actionKind,
+                unit.Id,
+                canonicalTarget,
+                string.Create(CultureInfo.InvariantCulture, $"{actionKind.GetDisplayName()} target must be within {unit.VisionRadius} hexes."));
+        }
+
+        _ = unit.TryConsumeActionPoint(cost);
+        int extendedRadius = (int)Math.Min((long)unit.VisionRadius + bonusRadius, int.MaxValue);
+        int visibleBefore = context.Fog.CountStates(VisibilityState.Visible);
+        context.Fog.RevealRadius(canonicalTarget, extendedRadius);
+        int visibleAfter = context.Fog.CountStates(VisibilityState.Visible);
+        int newlyVisible = Math.Max(0, visibleAfter - visibleBefore);
+
+        return new UnitActionResult(
+            succeeded: true,
+            actionKind: actionKind,
+            unitId: unit.Id,
+            targetCoord: canonicalTarget,
+            actionPointsSpent: cost,
+            summary: string.Create(CultureInfo.InvariantCulture, $"{actionVerb} revealed radius {extendedRadius} (+{newlyVisible} visible)."),
+            revealedTileCount: newlyVisible,
+            revealedRadius: extendedRadius);
+    }
+
+    private static UnitActionResult ExecuteDiplomaticMission(
+        PlanetaryUnitState unit,
+        HexCoord canonicalTarget,
+        int cost,
+        PlanetaryUnitActionContext context)
+    {
+        if (GetWrappedDistance(context.Dimensions, unit.Position, canonicalTarget) > unit.VisionRadius)
+        {
+            return UnitActionResult.Failure(
+                UnitActionKind.DiplomaticMission,
+                unit.Id,
+                canonicalTarget,
+                string.Create(CultureInfo.InvariantCulture, $"Diplomatic target must be within {unit.VisionRadius} hexes."));
+        }
+
+        if (context.TryConductDiplomaticMission?.Invoke(canonicalTarget, unit.VisionRadius) is not { } outcome)
+        {
+            return UnitActionResult.Failure(
+                UnitActionKind.DiplomaticMission,
+                unit.Id,
+                canonicalTarget,
+                "No rival nation or border checkpoint within diplomatic mission range.");
+        }
+
+        _ = unit.TryConsumeActionPoint(cost);
+        int visibleBefore = context.Fog.CountStates(VisibilityState.Visible);
+        context.Fog.RevealRadius(canonicalTarget, 2);
+        int visibleAfter = context.Fog.CountStates(VisibilityState.Visible);
+        int newlyVisible = Math.Max(0, visibleAfter - visibleBefore);
+
+        return new UnitActionResult(
+            succeeded: true,
+            actionKind: UnitActionKind.DiplomaticMission,
+            unitId: unit.Id,
+            targetCoord: canonicalTarget,
+            actionPointsSpent: cost,
+            summary: string.Create(
+                CultureInfo.InvariantCulture,
+                $"Envoy mission with {outcome.RivalName}: +{outcome.RelationDelta} relation ({outcome.NewStanceLabel}), +{outcome.CreditsGained} Credits."),
+            revealedTileCount: newlyVisible,
+            diplomaticMissionCompleted: true,
+            diplomaticCreditsGained: outcome.CreditsGained,
+            diplomaticRivalName: outcome.RivalName,
+            diplomaticRelationDelta: outcome.RelationDelta,
+            diplomaticNewStance: outcome.NewStance);
     }
 
     private static PlanetaryUnitState? FindStrongestHostileUnitAt(

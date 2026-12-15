@@ -143,7 +143,8 @@ public sealed class PlanetaryUnitState
         IReadOnlyList<HexCoord> steps,
         IReadOnlySet<HexCoord>? roadTiles = null,
         FogGrid? fog = null,
-        IGameContentCatalog? contentCatalog = null)
+        IGameContentCatalog? contentCatalog = null,
+        Func<HexCoord, bool>? canEnterTile = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(steps);
@@ -162,8 +163,9 @@ public sealed class PlanetaryUnitState
 
         var resolvedSteps = new (HexCoord Coord, int Cost, bool NextStrideReady)[steps.Count];
         HexCoord previous = Position;
+        UnitDomain domain = Spec.Domain;
         int totalCost = 0;
-        bool strideReady = HasRoadStrideBonus;
+        bool strideReady = domain == UnitDomain.Land && HasRoadStrideBonus;
 
         for (int i = 0; i < steps.Count; i++)
         {
@@ -178,13 +180,14 @@ public sealed class PlanetaryUnitState
             }
 
             TerrainKind stepTerrain = terrain[stepIndex];
-            if (!GameContentCatalog.IsTerrainPassable(contentCatalog, stepTerrain))
+            if (!GameContentCatalog.IsTerrainPassableForUnit(contentCatalog, domain, stepTerrain) ||
+                (canEnterTile is not null && !canEnterTile(canonicalStep)))
             {
                 return false;
             }
 
-            bool isRoad = roadTiles is not null && roadTiles.Contains(canonicalStep);
-            int rawCost = GameContentCatalog.GetTerrainMovementCost(contentCatalog, stepTerrain);
+            bool isRoad = domain == UnitDomain.Land && roadTiles is not null && roadTiles.Contains(canonicalStep);
+            int rawCost = GameContentCatalog.GetTerrainMovementCostForUnit(contentCatalog, domain, stepTerrain);
             int stepCost;
             if (isRoad && strideReady)
             {

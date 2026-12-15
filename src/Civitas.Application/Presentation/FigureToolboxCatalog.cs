@@ -1,6 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using Civitas.Core.Catalogs;
+using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
+using Civitas.Core.Space;
 using Civitas.Core.Units;
 
 namespace Civitas.Application.Presentation;
@@ -12,16 +14,18 @@ public enum FigureToolboxCategory
 {
     StandardUnits = 0,
     ModernShowcase = 1,
+    SpaceUnits = 2,
 }
 
 /// <summary>
-/// Terrain eligibility rules enforced when dragging a toolbox figure onto planetary hexes.
+/// Terrain eligibility rules enforced when dragging a toolbox figure onto planetary or space hexes.
 /// </summary>
 public enum FigureTerrainRule
 {
     LandPassable = 0,
     Water = 1,
     AnyInBounds = 2,
+    SpacePassable = 3,
 }
 
 /// <summary>
@@ -47,13 +51,20 @@ public sealed record FigureToolboxEntry(
     string LocalizationNameKey,
     string LocalizationRoleKey,
     string AccentColorHex,
-    string BadgeCode)
+    string BadgeCode,
+    SpaceUnitKind? SpaceUnitKind = null)
 {
     /// <summary>
     /// Returns whether this figure may be placed onto <paramref name="terrain"/>.
     /// </summary>
     public bool CanPlaceOnTerrain(TerrainKind terrain, IGameContentCatalog? contentCatalog = null) =>
         FigureToolboxCatalog.CanPlaceOnTerrain(this, terrain, contentCatalog);
+
+    /// <summary>
+    /// Returns whether this figure may be placed onto <paramref name="spaceObject"/> in Star System or Galaxy view.
+    /// </summary>
+    public bool CanPlaceOnSpaceObject(SpaceObjectKind spaceObject) =>
+        FigureToolboxCatalog.CanPlaceOnSpaceObject(this, spaceObject);
 }
 
 /// <summary>
@@ -124,6 +135,105 @@ public static class FigureToolboxCatalog
             LocalizationRoleKey: "toolbox.role.BorderGuard",
             AccentColorHex: "#58C440",
             BadgeCode: "GRD"),
+        new(
+            Id: "unit.Scout",
+            Category: FigureToolboxCategory.StandardUnits,
+            TerrainRule: FigureTerrainRule.LandPassable,
+            UnitKind: UnitKind.Scout,
+            ShowcaseKind: null,
+            LocalizationNameKey: "enum.unit.Scout",
+            LocalizationRoleKey: "toolbox.role.Scout",
+            AccentColorHex: "#22C55E",
+            BadgeCode: "SCT"),
+        new(
+            Id: "unit.ExplorerShip",
+            Category: FigureToolboxCategory.StandardUnits,
+            TerrainRule: FigureTerrainRule.Water,
+            UnitKind: UnitKind.ExplorerShip,
+            ShowcaseKind: null,
+            LocalizationNameKey: "enum.unit.ExplorerShip",
+            LocalizationRoleKey: "toolbox.role.ExplorerShip",
+            AccentColorHex: "#0EA5E9",
+            BadgeCode: "EXP"),
+        new(
+            Id: "unit.Envoy",
+            Category: FigureToolboxCategory.StandardUnits,
+            TerrainRule: FigureTerrainRule.LandPassable,
+            UnitKind: UnitKind.Envoy,
+            ShowcaseKind: null,
+            LocalizationNameKey: "enum.unit.Envoy",
+            LocalizationRoleKey: "toolbox.role.Envoy",
+            AccentColorHex: "#F59E0B",
+            BadgeCode: "ENV"),
+        new(
+            Id: "unit.ReconAirship",
+            Category: FigureToolboxCategory.StandardUnits,
+            TerrainRule: FigureTerrainRule.AnyInBounds,
+            UnitKind: UnitKind.ReconAirship,
+            ShowcaseKind: null,
+            LocalizationNameKey: "enum.unit.ReconAirship",
+            LocalizationRoleKey: "toolbox.role.ReconAirship",
+            AccentColorHex: "#38BDF8",
+            BadgeCode: "AIR"),
+    ];
+
+    private static readonly FigureToolboxEntry[] SpaceUnits =
+    [
+        new(
+            Id: "space.SpaceProbe",
+            Category: FigureToolboxCategory.SpaceUnits,
+            TerrainRule: FigureTerrainRule.SpacePassable,
+            UnitKind: null,
+            ShowcaseKind: null,
+            LocalizationNameKey: "enum.space_unit.SpaceProbe",
+            LocalizationRoleKey: "toolbox.role.SpaceProbe",
+            AccentColorHex: "#38BDF8",
+            BadgeCode: "PRB",
+            SpaceUnitKind: SpaceUnitKind.SpaceProbe),
+        new(
+            Id: "space.ColonyShip",
+            Category: FigureToolboxCategory.SpaceUnits,
+            TerrainRule: FigureTerrainRule.SpacePassable,
+            UnitKind: null,
+            ShowcaseKind: null,
+            LocalizationNameKey: "enum.space_unit.ColonyShip",
+            LocalizationRoleKey: "toolbox.role.ColonyShip",
+            AccentColorHex: "#34D399",
+            BadgeCode: "COL",
+            SpaceUnitKind: SpaceUnitKind.ColonyShip),
+        new(
+            Id: "space.Freighter",
+            Category: FigureToolboxCategory.SpaceUnits,
+            TerrainRule: FigureTerrainRule.SpacePassable,
+            UnitKind: null,
+            ShowcaseKind: null,
+            LocalizationNameKey: "enum.space_unit.Freighter",
+            LocalizationRoleKey: "toolbox.role.Freighter",
+            AccentColorHex: "#F59E0B",
+            BadgeCode: "FRT",
+            SpaceUnitKind: SpaceUnitKind.Freighter),
+        new(
+            Id: "space.SensorBuoy",
+            Category: FigureToolboxCategory.SpaceUnits,
+            TerrainRule: FigureTerrainRule.SpacePassable,
+            UnitKind: null,
+            ShowcaseKind: null,
+            LocalizationNameKey: "enum.space_unit.SensorBuoy",
+            LocalizationRoleKey: "toolbox.role.SensorBuoy",
+            AccentColorHex: "#22D3EE",
+            BadgeCode: "BUY",
+            SpaceUnitKind: SpaceUnitKind.SensorBuoy),
+        new(
+            Id: "space.MiningVessel",
+            Category: FigureToolboxCategory.SpaceUnits,
+            TerrainRule: FigureTerrainRule.SpacePassable,
+            UnitKind: null,
+            ShowcaseKind: null,
+            LocalizationNameKey: "enum.space_unit.MiningVessel",
+            LocalizationRoleKey: "toolbox.role.MiningVessel",
+            AccentColorHex: "#FB923C",
+            BadgeCode: "MIN",
+            SpaceUnitKind: SpaceUnitKind.MiningVessel),
     ];
 
     private static readonly FigureToolboxEntry[] ShowcaseFigures =
@@ -170,7 +280,7 @@ public static class FigureToolboxCatalog
             BadgeCode: "TB3"),
     ];
 
-    private static readonly FigureToolboxEntry[] All = [.. StandardUnits, .. ShowcaseFigures];
+    private static readonly FigureToolboxEntry[] All = [.. StandardUnits, .. ShowcaseFigures, .. SpaceUnits];
 
     /// <summary>Gets all placeable toolbox figures in canonical order.</summary>
     public static IReadOnlyList<FigureToolboxEntry> AllEntries { get; } = Array.AsReadOnly(All);
@@ -180,6 +290,9 @@ public static class FigureToolboxCatalog
 
     /// <summary>Gets all modern Made-in-Turkey showcase miniature entries.</summary>
     public static IReadOnlyList<FigureToolboxEntry> ShowcaseEntries { get; } = Array.AsReadOnly(ShowcaseFigures);
+
+    /// <summary>Gets all spaceborne orbital and deep-space unit entries.</summary>
+    public static IReadOnlyList<FigureToolboxEntry> SpaceUnitEntries { get; } = Array.AsReadOnly(SpaceUnits);
 
     /// <summary>Attempts to resolve a catalog entry by its stable identifier.</summary>
     public static bool TryGetById(string? id, [NotNullWhen(true)] out FigureToolboxEntry? entry)
@@ -232,6 +345,22 @@ public static class FigureToolboxCatalog
         return false;
     }
 
+    /// <summary>Attempts to resolve the catalog entry for space unit <paramref name="kind"/>.</summary>
+    public static bool TryGetBySpaceUnitKind(SpaceUnitKind kind, [NotNullWhen(true)] out FigureToolboxEntry? entry)
+    {
+        foreach (FigureToolboxEntry candidate in SpaceUnits)
+        {
+            if (candidate.SpaceUnitKind == kind)
+            {
+                entry = candidate;
+                return true;
+            }
+        }
+
+        entry = null;
+        return false;
+    }
+
     /// <summary>
     /// Evaluates whether <paramref name="entry"/> may be placed on <paramref name="terrain"/>.
     /// </summary>
@@ -251,8 +380,23 @@ public static class FigureToolboxCatalog
             FigureTerrainRule.LandPassable => GameContentCatalog.IsTerrainPassable(contentCatalog, terrain),
             FigureTerrainRule.Water => terrain.IsWaterTerrain(),
             FigureTerrainRule.AnyInBounds => true,
+            FigureTerrainRule.SpacePassable => false,
             _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.TerrainRule, "FigureTerrainRule must be a defined enum value."),
         };
+    }
+
+    /// <summary>
+    /// Evaluates whether <paramref name="entry"/> may be placed on <paramref name="spaceObject"/>.
+    /// </summary>
+    public static bool CanPlaceOnSpaceObject(FigureToolboxEntry entry, SpaceObjectKind spaceObject)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (!Enum.IsDefined(spaceObject))
+        {
+            throw new ArgumentOutOfRangeException(nameof(spaceObject), spaceObject, "SpaceObjectKind must be a defined enum value.");
+        }
+
+        return entry.TerrainRule == FigureTerrainRule.SpacePassable && spaceObject.IsPassableBySpaceUnit();
     }
 
     /// <summary>Gets the localization key for <paramref name="kind"/>.</summary>

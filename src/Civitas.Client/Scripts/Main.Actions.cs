@@ -270,7 +270,7 @@ public partial class Main
             new PlanetUnitActionCommand(_sceneBuilder.Session, unit.Id, actionKind, targetCoord, improvementKind),
             () =>
             {
-                _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary;
+                _unitActionStatusMessage = _compositionRoot.LocalizationService.FormatUnitActionStatus(_sceneBuilder.Session.LastUnitActionResult);
                 if (!unit.IsAlive)
                 {
                     _selectedPlanetUnitId = null;
@@ -281,7 +281,7 @@ public partial class Main
 
         if (!executed)
         {
-            _unitActionStatusMessage = _sceneBuilder.Session.LastUnitActionResult?.Summary;
+            _unitActionStatusMessage = _compositionRoot.LocalizationService.FormatUnitActionStatus(_sceneBuilder.Session.LastUnitActionResult);
         }
         else if (actionKind is UnitActionKind.PatrolBorder or UnitActionKind.Attack)
         {
@@ -318,7 +318,7 @@ public partial class Main
             return;
         }
 
-        HexCoord spawnCoord = ResolveRecruitSpawnCoord();
+        HexCoord spawnCoord = ResolveRecruitSpawnCoord(kind);
         var command = new RecruitUnitCommand(_sceneBuilder.Session, kind, spawnCoord, catalogUnitId);
         if (ExecuteUndoableCommand(
                 command,
@@ -374,8 +374,8 @@ public partial class Main
         return _compositionRoot.LocalizationService.GetUnitName(kind);
     }
 
-    private HexCoord ResolveRecruitSpawnCoord() =>
-        _sceneBuilder.Session.ResolveRecruitSpawnCoord(_selectedCoord, ResolveSelectedPlanetUnit());
+    private HexCoord ResolveRecruitSpawnCoord(UnitKind kind) =>
+        _sceneBuilder.Session.ResolveRecruitSpawnCoordForUnit(kind, _selectedCoord, ResolveSelectedPlanetUnit());
 
     private HexCoord? FindAdjacentHostileTarget(HexCoord origin)
     {
@@ -463,15 +463,7 @@ public partial class Main
     {
         if (_sceneBuilder.Campaign.LaunchSpaceProbe() is { } probe)
         {
-            _compositionRoot.UndoRedoService.Clear("space_action");
-            _selectedSpaceUnitId = probe.Id;
-            _starSystemSelectedCoord = probe.Position;
-            if (_cameraRig.ActiveScale == MapScale.Planet)
-            {
-                _cameraRig.JumpToScale(MapScale.StarSystem);
-            }
-
-            RefreshHudAndWorld();
+            FocusLaunchedSpacecraftInSol(probe);
         }
     }
 
@@ -479,14 +471,83 @@ public partial class Main
     {
         if (_sceneBuilder.Campaign.LaunchColonyShip() is { } ship)
         {
-            _compositionRoot.UndoRedoService.Clear("space_action");
-            _selectedSpaceUnitId = ship.Id;
-            _starSystemSelectedCoord = ship.Position;
-            if (_cameraRig.ActiveScale == MapScale.Planet)
-            {
-                _cameraRig.JumpToScale(MapScale.StarSystem);
-            }
+            FocusLaunchedSpacecraftInSol(ship);
+        }
+    }
 
+    private void InitializeSpaceHudCallbacks()
+    {
+        _spaceHud.Initialize(new SpaceHudCallbacks(
+            BuildSpaceport: TryBuildSpaceportFromAction,
+            LaunchProbe: TryLaunchProbeFromAction,
+            LaunchColonyShip: TryLaunchColonyShipFromAction,
+            ToggleAutoExplore: TryToggleAutoExploreFromAction,
+            LandColonyShip: TryLandColonyShipFromAction,
+            TransitJumpGate: TryTransitJumpGateFromAction,
+            SwitchToPlanet: SwitchToPlanetFromAction,
+            SwitchToHomeSystem: SwitchToHomeSystemFromAction,
+            LaunchSensorBuoy: TryLaunchSensorBuoyFromAction,
+            LaunchMiningVessel: TryLaunchMiningVesselFromAction,
+            DeploySensorBuoy: TryDeploySensorBuoyFromAction));
+    }
+
+    private void TryLaunchSensorBuoyFromAction()
+    {
+        if (_sceneBuilder.Campaign.LaunchSensorBuoy() is { } buoy)
+        {
+            FocusLaunchedSpacecraftInSol(buoy);
+        }
+    }
+
+    private void TryLaunchMiningVesselFromAction()
+    {
+        if (_sceneBuilder.Campaign.LaunchMiningVessel() is { } miner)
+        {
+            FocusLaunchedSpacecraftInSol(miner);
+        }
+    }
+
+    private void FocusLaunchedSpacecraftInSol(SpaceUnitState craft)
+    {
+        _compositionRoot.UndoRedoService.Clear("space_action");
+        HexCoord homeSystemCoord = _sceneBuilder.Campaign.GalaxySession.Map.HomeSystemCoord;
+        if (_sceneBuilder.Campaign.ActiveStarSystemCoord != homeSystemCoord &&
+            _sceneBuilder.Campaign.TrySwitchStarSystem(homeSystemCoord))
+        {
+            _selectedPlanetUnitId = null;
+            _isSettlerSelected = false;
+            _selectedCoord = _sceneBuilder.Session.Settler.Position;
+            _unitActionStatusMessage = null;
+        }
+
+        _selectedSpaceUnitId = craft.Id;
+        _starSystemSelectedCoord = craft.Position;
+        if (_cameraRig.ActiveScale != MapScale.StarSystem)
+        {
+            _cameraRig.JumpToScale(MapScale.StarSystem);
+        }
+
+        RefreshHudAndWorld();
+    }
+
+    private void TryDeploySensorBuoyFromAction()
+    {
+        MapScale activeScale = _cameraRig.ActiveScale;
+        if (ResolveSelectedSpaceUnit(activeScale) is not { Kind: SpaceUnitKind.SensorBuoy } buoy)
+        {
+            return;
+        }
+
+        bool deployed = activeScale switch
+        {
+            MapScale.StarSystem => _sceneBuilder.StarSystemSession.TryDeploySensorBuoy(buoy.Id),
+            MapScale.Galaxy => _sceneBuilder.GalaxySession.TryDeploySensorBuoy(buoy.Id),
+            _ => false,
+        };
+
+        if (deployed)
+        {
+            _compositionRoot.UndoRedoService.Clear("space_action");
             RefreshHudAndWorld();
         }
     }

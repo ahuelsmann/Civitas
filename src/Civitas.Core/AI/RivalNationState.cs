@@ -226,10 +226,21 @@ public sealed class RivalNationState
         return true;
     }
 
-    internal void RestoreSettlerState(SettlerUnit settler, ReadOnlySpan<VisibilityState> fogStates)
+    internal void RestoreSettlerState(
+        SettlerUnit settler,
+        ReadOnlySpan<VisibilityState> fogStates,
+        IReadOnlyList<DiplomaticRelation>? diplomacyRelations = null)
     {
         Settler = settler;
         FogGrid.RestoreStates(fogStates);
+        if (diplomacyRelations is not null)
+        {
+            _diplomacy.Clear();
+            foreach (DiplomaticRelation relation in diplomacyRelations)
+            {
+                _diplomacy[relation.TargetCivilizationId] = relation;
+            }
+        }
     }
 
     /// <summary>

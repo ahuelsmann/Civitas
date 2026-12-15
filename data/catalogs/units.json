@@ -176,6 +176,126 @@
     ]
   },
   {
+    "id": "unit.scout",
+    "unitType": "Scout",
+    "archetypeId": "scout",
+    "modelKey": "scout",
+    "emblemKey": "SCT",
+    "displayNameKey": "enum.unit.Scout",
+    "maxHealth": 100,
+    "movementPoints": 6,
+    "actionPoints": 2,
+    "sightRange": 4,
+    "attackStrength": 3,
+    "defenseStrength": 3,
+    "domain": "Land",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 2,
+      "materials": 3,
+      "energy": 0,
+      "credits": 6,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "recon",
+      "scout",
+      "land"
+    ]
+  },
+  {
+    "id": "unit.explorer_ship",
+    "unitType": "ExplorerShip",
+    "archetypeId": "explorer_ship",
+    "modelKey": "explorer_ship",
+    "emblemKey": "EXP",
+    "displayNameKey": "enum.unit.ExplorerShip",
+    "maxHealth": 100,
+    "movementPoints": 6,
+    "actionPoints": 2,
+    "sightRange": 3,
+    "attackStrength": 5,
+    "defenseStrength": 5,
+    "domain": "Naval",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 2,
+      "materials": 8,
+      "energy": 0,
+      "credits": 10,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "naval",
+      "recon",
+      "maritime"
+    ]
+  },
+  {
+    "id": "unit.envoy",
+    "unitType": "Envoy",
+    "archetypeId": "envoy",
+    "modelKey": "envoy",
+    "emblemKey": "ENV",
+    "displayNameKey": "enum.unit.Envoy",
+    "maxHealth": 100,
+    "movementPoints": 5,
+    "actionPoints": 2,
+    "sightRange": 3,
+    "attackStrength": 2,
+    "defenseStrength": 2,
+    "domain": "Land",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 4,
+      "materials": 2,
+      "energy": 0,
+      "credits": 14,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "civilian",
+      "diplomacy",
+      "trade"
+    ]
+  },
+  {
+    "id": "unit.recon_airship",
+    "unitType": "ReconAirship",
+    "archetypeId": "recon_airship",
+    "modelKey": "recon_airship",
+    "emblemKey": "AIR",
+    "displayNameKey": "enum.unit.ReconAirship",
+    "maxHealth": 100,
+    "movementPoints": 7,
+    "actionPoints": 2,
+    "sightRange": 5,
+    "attackStrength": 4,
+    "defenseStrength": 4,
+    "domain": "Air",
+    "layer": "Planet",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 8,
+      "energy": 4,
+      "credits": 14,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "air",
+      "recon",
+      "overflight"
+    ]
+  },
+  {
     "id": "unit.turkey.tcg_anadolu",
     "civilizationId": "turkey",
     "variantId": "tcg_anadolu",
@@ -393,6 +513,66 @@
     "tags": [
       "space",
       "logistics"
+    ]
+  },
+  {
+    "id": "unit.sensor_buoy",
+    "spaceUnitType": "SensorBuoy",
+    "archetypeId": "sensor_buoy",
+    "modelKey": "sensor_buoy",
+    "emblemKey": "BUY",
+    "displayNameKey": "enum.space_unit.SensorBuoy",
+    "maxHealth": 100,
+    "movementPoints": 2,
+    "actionPoints": 1,
+    "sightRange": 4,
+    "attackStrength": 0,
+    "defenseStrength": 3,
+    "domain": "Space",
+    "layer": "StarSystem",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 5,
+      "energy": 4,
+      "credits": 8,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "tags": [
+      "space",
+      "sensor",
+      "recon"
+    ]
+  },
+  {
+    "id": "unit.mining_vessel",
+    "spaceUnitType": "MiningVessel",
+    "archetypeId": "mining_vessel",
+    "modelKey": "mining_vessel",
+    "emblemKey": "MIN",
+    "displayNameKey": "enum.space_unit.MiningVessel",
+    "maxHealth": 100,
+    "movementPoints": 4,
+    "actionPoints": 1,
+    "sightRange": 2,
+    "attackStrength": 0,
+    "defenseStrength": 4,
+    "domain": "Space",
+    "layer": "StarSystem",
+    "recruitmentCost": {
+      "food": 0,
+      "materials": 10,
+      "energy": 4,
+      "credits": 12,
+      "spaceMetals": 0,
+      "fusionFuel": 1,
+      "exotics": 0
+    },
+    "tags": [
+      "space",
+      "mining",
+      "industry"
     ]
   }
 ]

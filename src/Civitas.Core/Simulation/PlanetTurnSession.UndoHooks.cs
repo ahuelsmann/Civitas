@@ -45,7 +45,8 @@ public sealed partial class PlanetTurnSession
                 RivalNationState rival = _aiCoordinator.Rivals[i];
                 rivalSettlers[i] = new PlanetTurnSessionSnapshot.RivalSettlerEntry(
                     rival.Settler,
-                    rival.FogGrid.States.ToArray());
+                    rival.FogGrid.States.ToArray(),
+                    [.. rival.Diplomacy.Values]);
             }
         }
 
@@ -157,7 +158,10 @@ public sealed partial class PlanetTurnSession
             for (int i = 0; i < _aiCoordinator.Rivals.Count; i++)
             {
                 PlanetTurnSessionSnapshot.RivalSettlerEntry rivalEntry = snapshot.RivalSettlers[i];
-                _aiCoordinator.Rivals[i].RestoreSettlerState(rivalEntry.Settler, rivalEntry.FogStates);
+                _aiCoordinator.Rivals[i].RestoreSettlerState(
+                    rivalEntry.Settler,
+                    rivalEntry.FogStates,
+                    rivalEntry.DiplomacyRelations);
             }
         }
 

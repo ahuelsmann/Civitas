@@ -21,8 +21,8 @@ internal sealed class UnitCatalogAndStateTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(UnitCatalog.AllKinds, Has.Count.EqualTo(6));
-            Assert.That(UnitCatalog.AllSpecs, Has.Count.EqualTo(6));
+            Assert.That(UnitCatalog.AllKinds, Has.Count.EqualTo(10));
+            Assert.That(UnitCatalog.AllSpecs, Has.Count.EqualTo(10));
 
             Assert.That(UnitKind.Settler.GetPrimaryAction(), Is.EqualTo(UnitActionKind.FoundSettlement));
             Assert.That(UnitKind.Warrior.GetPrimaryAction(), Is.EqualTo(UnitActionKind.Attack));

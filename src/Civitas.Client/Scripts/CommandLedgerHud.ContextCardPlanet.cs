@@ -199,9 +199,12 @@ public partial class CommandLedgerHud
 
         if (showRecruit)
         {
-            HexCoord spawnCoord = session.ResolveRecruitSpawnCoord(selectedCoord, selectedUnit);
+            HexCoord landSpawnCoord = session.ResolveRecruitSpawnCoord(selectedCoord, selectedUnit);
             foreach ((UnitKind kind, Button button) in _recruitButtons)
             {
+                HexCoord unitSpawnCoord = kind.GetDomain() == UnitDomain.Naval
+                    ? session.ResolveRecruitSpawnCoordForUnit(kind, selectedCoord, selectedUnit)
+                    : landSpawnCoord;
                 bool hasUnitDef = session.ContentCatalog.TryGetUnitVariant(
                     kind,
                     PlanetTurnSession.PlayerCivilizationId,
@@ -213,10 +216,10 @@ public partial class CommandLedgerHud
                     : null;
                 button.Text = customName ?? Loc.Get($"hud.context.recruit.{kind}");
                 button.TooltipText = FormatRecruitButtonTooltip(kind, cost, customName);
-                button.Disabled = !session.CanRecruitUnit(kind, spawnCoord);
+                button.Disabled = !session.CanRecruitUnit(kind, unitSpawnCoord);
             }
 
-            SyncCatalogVariantRecruitButtons(session, spawnCoord);
+            SyncCatalogVariantRecruitButtons(session, selectedCoord, selectedUnit, landSpawnCoord);
         }
 
         UpdateRecruitScrollHeight();
@@ -249,14 +252,18 @@ public partial class CommandLedgerHud
         }
     }
 
-    private void SyncCatalogVariantRecruitButtons(PlanetTurnSession session, HexCoord spawnCoord)
+    private void SyncCatalogVariantRecruitButtons(
+        PlanetTurnSession session,
+        HexCoord? selectedCoord,
+        PlanetaryUnitState? selectedUnit,
+        HexCoord landSpawnCoord)
     {
         var activeVariantIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (UnitDefinition def in session.ContentCatalog.Units)
         {
             if (def.Layer != MapScale.Planet ||
-                def.Domain != UnitDomain.Land ||
                 !def.UnitType.HasValue ||
+                def.Domain != def.UnitType.Value.GetDomain() ||
                 string.IsNullOrWhiteSpace(def.VariantId))
             {
                 continue;
@@ -277,10 +284,13 @@ public partial class CommandLedgerHud
                 _recruitUnitRow.AddChild(button);
             }
 
+            HexCoord variantSpawnCoord = def.UnitType.Value.GetDomain() == UnitDomain.Naval
+                ? session.ResolveRecruitSpawnCoordForUnit(def.UnitType.Value, selectedCoord, selectedUnit)
+                : landSpawnCoord;
             string displayName = Loc.TryGet(def.DisplayNameKey, out string localized) ? localized : def.Id;
             button.Text = string.Create(CultureInfo.InvariantCulture, $"+ {displayName}");
             button.TooltipText = FormatRecruitButtonTooltip(def.UnitType.Value, def.RecruitmentCost, displayName);
-            button.Disabled = !session.CanRecruitUnitByCatalogId(def.Id, spawnCoord);
+            button.Disabled = !session.CanRecruitUnitByCatalogId(def.Id, variantSpawnCoord);
             button.Visible = true;
             _catalogRecruitMetadata[def.Id] = (def.UnitType.Value, def.DisplayNameKey, def.RecruitmentCost);
         }
@@ -307,7 +317,7 @@ public partial class CommandLedgerHud
             return;
         }
 
-        if (!isPlanet || selectedUnit is not { IsAlive: true, Kind: UnitKind.RoadBuilder })
+        if (!isPlanet || selectedUnit is not { IsAlive: true, Kind: UnitKind.RoadBuilder or UnitKind.ExplorerShip })
         {
             _engineerActionRow.Visible = false;
             return;
@@ -315,7 +325,9 @@ public partial class CommandLedgerHud
 
         _ = WorldMapSceneBuilder.ResolveBuildImprovementTarget(session, selectedUnit, out HexCoord impCoord, out TileImprovementKind impKind);
         TerrainKind currentTerrain = session.GetTerrain(selectedUnit.Position);
-        bool hasTransformRule = TerrainTransformationCatalog.TryGetRule(currentTerrain, out TerrainTransformationRule? transformRule);
+        TerrainTransformationRule? transformRule = null;
+        bool hasTransformRule = selectedUnit.Kind == UnitKind.RoadBuilder &&
+                                TerrainTransformationCatalog.TryGetRule(currentTerrain, out transformRule);
 
         _engineerActionRow.Visible = impKind != TileImprovementKind.None || hasTransformRule;
         if (!_engineerActionRow.Visible)

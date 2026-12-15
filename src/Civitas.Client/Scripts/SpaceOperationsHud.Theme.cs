@@ -70,6 +70,20 @@ public partial class SpaceOperationsHud
         CivitasUiTheme.ApplyPillButtonTheme(_landColonyButton, isActive: false, brassAccent: true, padH: 7, padV: 3, fontSize: 12);
         CivitasUiTheme.ApplyPillButtonTheme(_jumpGateButton, isActive: false, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
         CivitasUiTheme.ApplyPillButtonTheme(_returnHomeSystemButton, isActive: false, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
+        if (_launchBuoyButton is not null)
+        {
+            CivitasUiTheme.ApplyPillButtonTheme(_launchBuoyButton, isActive: false, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
+        }
+
+        if (_launchMinerButton is not null)
+        {
+            CivitasUiTheme.ApplyPillButtonTheme(_launchMinerButton, isActive: false, brassAccent: true, padH: 7, padV: 3, fontSize: 12);
+        }
+
+        if (_deployBuoyButton is not null)
+        {
+            CivitasUiTheme.ApplyPillButtonTheme(_deployBuoyButton, isActive: false, brassAccent: true, padH: 7, padV: 3, fontSize: 12);
+        }
 
         _renderedSignature = string.Empty;
     }

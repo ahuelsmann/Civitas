@@ -65,6 +65,12 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
         SymbolicBadgeKind.ShowcaseAltay => true,
         SymbolicBadgeKind.ShowcaseKaan => true,
         SymbolicBadgeKind.ShowcaseBayraktar => true,
+        SymbolicBadgeKind.UnitScout => true,
+        SymbolicBadgeKind.UnitExplorerShip => true,
+        SymbolicBadgeKind.UnitEnvoy => true,
+        SymbolicBadgeKind.UnitReconAirship => true,
+        SymbolicBadgeKind.SpaceSensorBuoy => true,
+        SymbolicBadgeKind.SpaceMiningVessel => true,
         _ => false,
     };
 
@@ -136,6 +142,12 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
         SymbolicBadgeKind.ShowcaseAltay => Color.FromHtml("#E30A17"),
         SymbolicBadgeKind.ShowcaseKaan => Color.FromHtml("#E30A17"),
         SymbolicBadgeKind.ShowcaseBayraktar => Color.FromHtml("#D6A84E"),
+        SymbolicBadgeKind.UnitScout => Color.FromHtml("#22C55E"),
+        SymbolicBadgeKind.UnitExplorerShip => Color.FromHtml("#0EA5E9"),
+        SymbolicBadgeKind.UnitEnvoy => Color.FromHtml("#F59E0B"),
+        SymbolicBadgeKind.UnitReconAirship => Color.FromHtml("#38BDF8"),
+        SymbolicBadgeKind.SpaceSensorBuoy => Color.FromHtml("#22D3EE"),
+        SymbolicBadgeKind.SpaceMiningVessel => Color.FromHtml("#FB923C"),
         _ => DefaultCyanRing,
     };
 
@@ -263,6 +275,24 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
                 break;
             case SymbolicBadgeKind.ShowcaseBayraktar:
                 DrawShowcaseBayraktar(c, ringColor);
+                break;
+            case SymbolicBadgeKind.UnitScout:
+                DrawUnitScout(c, ringColor);
+                break;
+            case SymbolicBadgeKind.UnitExplorerShip:
+                DrawUnitExplorerShip(c, ringColor);
+                break;
+            case SymbolicBadgeKind.UnitEnvoy:
+                DrawUnitEnvoy(c, ringColor);
+                break;
+            case SymbolicBadgeKind.UnitReconAirship:
+                DrawUnitReconAirship(c, ringColor);
+                break;
+            case SymbolicBadgeKind.SpaceSensorBuoy:
+                DrawSpaceSensorBuoy(c, ringColor);
+                break;
+            case SymbolicBadgeKind.SpaceMiningVessel:
+                DrawSpaceMiningVessel(c, ringColor);
                 break;
         }
     }

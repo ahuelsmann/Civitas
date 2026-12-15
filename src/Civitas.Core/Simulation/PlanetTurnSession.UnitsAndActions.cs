@@ -23,7 +23,8 @@ public sealed partial class PlanetTurnSession
         }
 
         TerrainKind targetTerrain = _terrain[targetIndex];
-        if (!GameContentCatalog.IsTerrainPassable(ContentCatalog, targetTerrain))
+        if (!GameContentCatalog.IsTerrainPassable(ContentCatalog, targetTerrain) ||
+            !CanUnitCrossBorder(primarySettler, canonicalTarget))
         {
             return false;
         }
@@ -116,7 +117,7 @@ public sealed partial class PlanetTurnSession
         }
 
         return Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out _) &&
-            GameContentCatalog.IsTerrainPassable(ContentCatalog, _terrain[tileIndex]) &&
+            GameContentCatalog.IsTerrainPassableForUnit(ContentCatalog, kind.GetDomain(), _terrain[tileIndex]) &&
             (!checkCost || Space.SpaceUnitCostsAndSpecs.CanAfford(Stockpile, UnitCatalog.GetSpec(kind).RecruitmentCost));
     }
 
@@ -132,10 +133,11 @@ public sealed partial class PlanetTurnSession
 
     private bool CanRecruitUnitDef(UnitDefinition unitDef, HexCoord coord, bool checkCost) =>
         unitDef.Layer == MapScale.Planet &&
-        unitDef.Domain == UnitDomain.Land &&
+        unitDef.UnitType.HasValue &&
+        unitDef.Domain == unitDef.UnitType.Value.GetDomain() &&
         GameContentCatalog.IsUnitUnlocked(ContentCatalog, unitDef.Id, Progression) &&
         Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out _) &&
-        GameContentCatalog.IsTerrainPassable(ContentCatalog, _terrain[tileIndex]) &&
+        GameContentCatalog.IsTerrainPassableForUnit(ContentCatalog, unitDef.Domain, _terrain[tileIndex]) &&
         (!checkCost || Space.SpaceUnitCostsAndSpecs.CanAfford(Stockpile, unitDef.RecruitmentCost));
 
     /// <summary>
@@ -180,10 +182,11 @@ public sealed partial class PlanetTurnSession
     public PlanetaryUnitState? RecruitUnit(UnitKind kind, HexCoord coord)
     {
         UnitSpec spec = UnitCatalog.GetSpec(kind);
+        UnitDomain domain = spec.Domain;
         bool hasCatalogUnit = ContentCatalog.TryGetUnitVariant(kind, PlanetaryUnitState.DefaultPlayerCivId, out UnitDefinition? unitDef);
         if (hasCatalogUnit &&
             (unitDef!.Layer != MapScale.Planet ||
-             unitDef.Domain != UnitDomain.Land ||
+             unitDef.Domain != domain ||
              !GameContentCatalog.IsUnitUnlocked(ContentCatalog, unitDef.Id, Progression)))
         {
             return null;
@@ -194,7 +197,7 @@ public sealed partial class PlanetTurnSession
             : spec.RecruitmentCost;
 
         if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
-            !GameContentCatalog.IsTerrainPassable(ContentCatalog, _terrain[tileIndex]))
+            !GameContentCatalog.IsTerrainPassableForUnit(ContentCatalog, domain, _terrain[tileIndex]))
         {
             return null;
         }
@@ -220,15 +223,15 @@ public sealed partial class PlanetTurnSession
 
         if (!ContentCatalog.TryGetUnit(catalogUnitId, out UnitDefinition? unitDef) ||
             unitDef.Layer != MapScale.Planet ||
-            unitDef.Domain != UnitDomain.Land ||
             unitDef.UnitType is not { } unitKind ||
+            unitDef.Domain != unitKind.GetDomain() ||
             !GameContentCatalog.IsUnitUnlocked(ContentCatalog, unitDef.Id, Progression))
         {
             return null;
         }
 
         if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
-            !GameContentCatalog.IsTerrainPassable(ContentCatalog, _terrain[tileIndex]))
+            !GameContentCatalog.IsTerrainPassableForUnit(ContentCatalog, unitDef.Domain, _terrain[tileIndex]))
         {
             return null;
         }
@@ -250,7 +253,7 @@ public sealed partial class PlanetTurnSession
     /// </summary>
     public PlanetaryUnitState? SpawnHostileUnit(UnitKind kind, HexCoord coord, string ownerCivId)
     {
-        _ = UnitCatalog.GetSpec(kind);
+        UnitSpec spec = UnitCatalog.GetSpec(kind);
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerCivId);
         if (string.Equals(ownerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
         {
@@ -258,7 +261,7 @@ public sealed partial class PlanetTurnSession
         }
 
         if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
-            !GameContentCatalog.IsTerrainPassable(ContentCatalog, _terrain[tileIndex]))
+            !GameContentCatalog.IsTerrainPassableForUnit(ContentCatalog, spec.Domain, _terrain[tileIndex]))
         {
             return null;
         }
@@ -280,11 +283,11 @@ public sealed partial class PlanetTurnSession
         string ownerCivId = PlanetaryUnitState.DefaultPlayerCivId,
         bool allowWaterTerrain = false)
     {
-        _ = UnitCatalog.GetSpec(kind);
+        UnitSpec spec = UnitCatalog.GetSpec(kind);
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerCivId);
 
         if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
-            !IsTerrainValidForToolboxUnit(_terrain[tileIndex], allowWaterTerrain))
+            !IsTerrainValidForToolboxUnit(spec.Domain, _terrain[tileIndex], allowWaterTerrain))
         {
             placedUnit = null;
             replacedUnitIds = [];
@@ -355,6 +358,7 @@ public sealed partial class PlanetTurnSession
             return [];
         }
 
+        UnitDomain domain = unit.Spec.Domain;
         var targets = new List<HexCoord>(6);
         foreach (HexDirection dir in HexDirectionExtensions.All)
         {
@@ -370,13 +374,14 @@ public sealed partial class PlanetTurnSession
             }
 
             TerrainKind terrain = _terrain[index];
-            if (!GameContentCatalog.IsTerrainPassable(ContentCatalog, terrain))
+            if (!GameContentCatalog.IsTerrainPassableForUnit(ContentCatalog, domain, terrain) ||
+                !CanUnitCrossBorder(unit, canonicalNeighbor))
             {
                 continue;
             }
 
-            bool isRoad = _roadTiles.Contains(canonicalNeighbor);
-            int stepCost = isRoad && unit.HasRoadStrideBonus ? 0 : GameContentCatalog.GetTerrainMovementCost(ContentCatalog, terrain);
+            bool isRoad = domain == UnitDomain.Land && _roadTiles.Contains(canonicalNeighbor);
+            int stepCost = isRoad && unit.HasRoadStrideBonus ? 0 : GameContentCatalog.GetTerrainMovementCostForUnit(ContentCatalog, domain, terrain);
             if (unit.MovementPoints >= stepCost)
             {
                 targets.Add(canonicalNeighbor);
@@ -403,7 +408,8 @@ public sealed partial class PlanetTurnSession
             targetCoord,
             _roadTiles,
             maskUnexplored ? Fog : null,
-            ContentCatalog);
+            ContentCatalog,
+            coord => CanUnitCrossBorder(unit, coord));
     }
 
     /// <summary>
@@ -416,7 +422,14 @@ public sealed partial class PlanetTurnSession
             return false;
         }
 
-        HexPathResult path = UnitPathfinder.FindPath(Dimensions, _terrain, unit, targetCoord, _roadTiles, contentCatalog: ContentCatalog);
+        HexPathResult path = UnitPathfinder.FindPath(
+            Dimensions,
+            _terrain,
+            unit,
+            targetCoord,
+            _roadTiles,
+            contentCatalog: ContentCatalog,
+            canEnterTile: coord => CanUnitCrossBorder(unit, coord));
         if (!path.IsReachable || path.Steps.Count == 0)
         {
             return false;
@@ -439,7 +452,14 @@ public sealed partial class PlanetTurnSession
 
         HexCoord previousPosition = unit.Position;
         bool isPlayerUnit = string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal);
-        if (!unit.MoveAlongPath(Dimensions, _terrain, steps, _roadTiles, isPlayerUnit ? Fog : null, ContentCatalog))
+        if (!unit.MoveAlongPath(
+                Dimensions,
+                _terrain,
+                steps,
+                _roadTiles,
+                isPlayerUnit ? Fog : null,
+                ContentCatalog,
+                coord => CanUnitCrossBorder(unit, coord)))
         {
             return false;
         }
@@ -508,7 +528,8 @@ public sealed partial class PlanetTurnSession
             Stockpile,
             coord => Sites.TryGetSiteAt(coord, out _),
             IsRivalSettlementTile,
-            ContentCatalog);
+            ContentCatalog,
+            TryConductDiplomaticMission);
 
         UnitActionResult result = PlanetaryUnitActionResolver.Execute(unit, actionKind, targetCoord, context);
         LastUnitActionResult = result;
@@ -663,6 +684,6 @@ public sealed partial class PlanetTurnSession
         return false;
     }
 
-    private bool IsTerrainValidForToolboxUnit(TerrainKind terrain, bool allowWaterTerrain) =>
-        GameContentCatalog.IsTerrainPassable(ContentCatalog, terrain) || (allowWaterTerrain && terrain.IsWaterTerrain());
+    private bool IsTerrainValidForToolboxUnit(UnitDomain domain, TerrainKind terrain, bool allowWaterTerrain) =>
+        GameContentCatalog.IsTerrainPassableForUnit(ContentCatalog, domain, terrain) || (allowWaterTerrain && terrain.IsWaterTerrain());
 }

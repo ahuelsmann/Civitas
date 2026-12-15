@@ -153,11 +153,18 @@ public sealed partial class SelectionInspectorPresenter
         string primaryHint = isPlayer
             ? _localization.Format("inspector.planet.unit_primary_hint", _localization.GetUnitActionName(spec.PrimaryActionKind))
             : _localization.Get("inspector.planet.unit_rival_hint");
-        string? secondaryHint = isPlayer && unit.Kind == UnitKind.RoadBuilder
-            ? _localization.Get("inspector.planet.unit_roadbuilder_hint")
-            : isPlayer && unit.Kind == UnitKind.Settler
-                ? _localization.Get("inspector.planet.unit_settler_hint")
-                : null;
+        string? secondaryHint = !isPlayer
+            ? null
+            : unit.Kind switch
+            {
+                UnitKind.RoadBuilder => _localization.Get("inspector.planet.unit_roadbuilder_hint"),
+                UnitKind.Settler => _localization.Get("inspector.planet.unit_settler_hint"),
+                UnitKind.Scout => _localization.Get("inspector.planet.unit_scout_hint"),
+                UnitKind.ExplorerShip => _localization.Get("inspector.planet.unit_explorer_hint"),
+                UnitKind.Envoy => _localization.Get("inspector.planet.unit_envoy_hint"),
+                UnitKind.ReconAirship => _localization.Get("inspector.planet.unit_airship_hint"),
+                _ => null,
+            };
 
         bool hasCatalogUnit = GameContentCatalog.TryResolveUnit(session.ContentCatalog, unit, out UnitDefinition? unitDef);
         int combatStrength = hasCatalogUnit

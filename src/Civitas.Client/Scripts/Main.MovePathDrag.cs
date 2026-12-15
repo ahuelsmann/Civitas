@@ -85,18 +85,20 @@ public partial class Main
             if (activeScale == MapScale.Planet && ResolveSelectedPlanetUnit() is { } selectedUnit)
             {
                 var passablePrefix = new List<HexCoord>(_dragPreviewPath.Steps.Count);
+                UnitDomain domain = selectedUnit.Spec.Domain;
                 int remainingMp = selectedUnit.MovementPoints;
-                bool strideReady = selectedUnit.HasRoadStrideBonus;
+                bool strideReady = domain == UnitDomain.Land && selectedUnit.HasRoadStrideBonus;
                 foreach (HexCoord step in _dragPreviewPath.Steps)
                 {
                     TerrainKind stepTerrain = _sceneBuilder.Session.GetTerrain(step);
-                    if (!GameContentCatalog.IsTerrainPassable(_sceneBuilder.Session.ContentCatalog, stepTerrain))
+                    if (!GameContentCatalog.IsTerrainPassableForUnit(_sceneBuilder.Session.ContentCatalog, domain, stepTerrain) ||
+                        !_sceneBuilder.Session.CanUnitCrossBorder(selectedUnit, step))
                     {
                         break;
                     }
 
-                    bool isRoad = _sceneBuilder.Session.RoadTiles.Contains(step);
-                    int rawCost = GameContentCatalog.GetTerrainMovementCost(_sceneBuilder.Session.ContentCatalog, stepTerrain);
+                    bool isRoad = domain == UnitDomain.Land && _sceneBuilder.Session.RoadTiles.Contains(step);
+                    int rawCost = GameContentCatalog.GetTerrainMovementCostForUnit(_sceneBuilder.Session.ContentCatalog, domain, stepTerrain);
                     int stepCost;
                     if (isRoad && strideReady)
                     {

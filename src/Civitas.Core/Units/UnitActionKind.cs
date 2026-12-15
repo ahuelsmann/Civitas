@@ -31,4 +31,16 @@ public enum UnitActionKind
 
     /// <summary>Constructs a planetary tile improvement (Mine, Farm, Plantation, Oil Well, or Fishing Boats).</summary>
     BuildImprovement = 8,
+
+    /// <summary>Conducts wide-radius overland frontier reconnaissance without stealth.</summary>
+    SurveyArea = 9,
+
+    /// <summary>Charts distant coastal and ocean waters, revealing extended maritime Fog-of-War.</summary>
+    ChartWaters = 10,
+
+    /// <summary>Conducts a peaceful diplomatic and trade mission with an adjacent or nearby rival polity.</summary>
+    DiplomaticMission = 11,
+
+    /// <summary>Sweeps high-altitude airspace across all terrain types to reveal extended Fog-of-War.</summary>
+    AerialRecon = 12,
 }

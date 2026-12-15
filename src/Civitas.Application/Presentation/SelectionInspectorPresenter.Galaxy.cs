@@ -283,16 +283,22 @@ public sealed partial class SelectionInspectorPresenter
         bool isPlayer = string.Equals(unit.OwnerCivId, SpaceUnitState.DefaultPlayerCivId, StringComparison.Ordinal);
         string ownerDisplay = isPlayer ? _localization.Get("inspector.space_unit.player_fleet") : unit.OwnerCivId;
         bool isSelected = explicitUnit is not null && explicitUnit.Id == unit.Id;
-        string status = unit.AutoExplore
-            ? _localization.Get("inspector.space_unit.auto_on")
-            : _localization.Get("inspector.space_unit.manual");
+        string status = unit.IsDeployed
+            ? _localization.Get("inspector.space_unit.deployed")
+            : unit.AutoExplore
+                ? _localization.Get("inspector.space_unit.auto_on")
+                : _localization.Get("inspector.space_unit.manual");
         string primaryHint = !isPlayer
             ? _localization.Get("inspector.space_unit.foreign")
-            : canLand
-                ? _localization.Get("inspector.space_unit.land")
-                : isAtJumpGate
-                    ? _localization.Get("inspector.space_unit.transit")
-                    : _localization.Get("inspector.space_unit.auto");
+            : unit.Kind == SpaceUnitKind.SensorBuoy && !unit.IsDeployed
+                ? _localization.Get("inspector.space_unit.deploy")
+                : unit.Kind == SpaceUnitKind.MiningVessel
+                    ? _localization.Get("inspector.space_unit.mine")
+                    : canLand
+                        ? _localization.Get("inspector.space_unit.land")
+                        : isAtJumpGate
+                            ? _localization.Get("inspector.space_unit.transit")
+                            : _localization.Get("inspector.space_unit.auto");
 
         return new InspectorUnitStats(
             UnitId: unit.Id,

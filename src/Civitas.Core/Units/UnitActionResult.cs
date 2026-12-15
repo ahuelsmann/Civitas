@@ -1,3 +1,4 @@
+using Civitas.Core.AI;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
@@ -30,7 +31,13 @@ public sealed record UnitActionResult
         bool terrainTransformed = false,
         bool improvementBuilt = false,
         TerrainKind? resultingTerrain = null,
-        TileImprovementKind builtImprovementKind = TileImprovementKind.None)
+        TileImprovementKind builtImprovementKind = TileImprovementKind.None,
+        bool diplomaticMissionCompleted = false,
+        int diplomaticCreditsGained = 0,
+        int revealedRadius = 0,
+        string? diplomaticRivalName = null,
+        int diplomaticRelationDelta = 0,
+        DiplomaticStance? diplomaticNewStance = null)
     {
         if (!Enum.IsDefined(actionKind))
         {
@@ -54,6 +61,13 @@ public sealed record UnitActionResult
         ArgumentOutOfRangeException.ThrowIfNegative(counterDamageTaken);
         ArgumentOutOfRangeException.ThrowIfNegative(exposedUnitCount);
         ArgumentOutOfRangeException.ThrowIfNegative(revealedTileCount);
+        if (diplomaticNewStance.HasValue && !Enum.IsDefined(diplomaticNewStance.Value))
+        {
+            throw new ArgumentOutOfRangeException(nameof(diplomaticNewStance), diplomaticNewStance, "DiplomaticStance must be a defined enum value.");
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(revealedRadius);
+        ArgumentOutOfRangeException.ThrowIfNegative(diplomaticCreditsGained);
 
         Succeeded = succeeded;
         ActionKind = actionKind;
@@ -73,6 +87,12 @@ public sealed record UnitActionResult
         ImprovementBuilt = improvementBuilt;
         ResultingTerrain = resultingTerrain;
         BuiltImprovementKind = builtImprovementKind;
+        DiplomaticMissionCompleted = diplomaticMissionCompleted;
+        DiplomaticCreditsGained = diplomaticCreditsGained;
+        RevealedRadius = revealedRadius;
+        DiplomaticRivalName = diplomaticRivalName;
+        DiplomaticRelationDelta = diplomaticRelationDelta;
+        DiplomaticNewStance = diplomaticNewStance;
     }
 
     /// <summary>Gets whether the action met all preconditions and executed.</summary>
@@ -128,6 +148,24 @@ public sealed record UnitActionResult
 
     /// <summary>Gets the constructed <see cref="TileImprovementKind"/> after a successful build-improvement action, or <see cref="TileImprovementKind.None"/>.</summary>
     public TileImprovementKind BuiltImprovementKind { get; }
+
+    /// <summary>Gets whether a peaceful diplomatic mission was completed.</summary>
+    public bool DiplomaticMissionCompleted { get; }
+
+    /// <summary>Gets Credits earned from a diplomatic trade mission.</summary>
+    public int DiplomaticCreditsGained { get; }
+
+    /// <summary>Gets the reveal radius used by reconnaissance actions, or 0 when not applicable.</summary>
+    public int RevealedRadius { get; }
+
+    /// <summary>Gets the rival polity name contacted by a diplomatic mission, if any.</summary>
+    public string? DiplomaticRivalName { get; }
+
+    /// <summary>Gets the bilateral relation delta applied by a diplomatic mission.</summary>
+    public int DiplomaticRelationDelta { get; }
+
+    /// <summary>Gets the resulting diplomatic stance after a diplomatic mission, if any.</summary>
+    public DiplomaticStance? DiplomaticNewStance { get; }
 
     /// <summary>Creates a failed <see cref="UnitActionResult"/> spending zero action points.</summary>
     public static UnitActionResult Failure(UnitActionKind actionKind, int unitId, HexCoord targetCoord, string summary) =>

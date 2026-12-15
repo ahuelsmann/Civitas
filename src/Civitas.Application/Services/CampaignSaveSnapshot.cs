@@ -91,6 +91,43 @@ public sealed record TerraformedTileSaveEntry(int Q, int R, TerrainKind Terrain)
 /// <summary>Serializable modern showcase miniature placement captured in <see cref="CampaignSaveSnapshot"/>.</summary>
 public sealed record ShowcaseFigureSaveEntry(int Q, int R, ShowcaseFigureKind Kind);
 
+/// <summary>Serializable space unit entry captured in <see cref="CampaignSaveSnapshot"/>.</summary>
+public sealed record SpaceUnitSaveEntry(
+    int Id,
+    SpaceUnitKind Kind,
+    string OwnerCivId,
+    int Q,
+    int R,
+    int MovementPoints,
+    int MaxMovementPoints,
+    int VisionRadius,
+    MapScale Scale,
+    bool AutoExplore,
+    bool IsDeployed = false);
+
+/// <summary>Serializable bilateral rival diplomatic relation entry captured in <see cref="CampaignSaveSnapshot"/>.</summary>
+public sealed record RivalDiplomacySaveEntry(
+    string RivalCivilizationId,
+    string TargetCivilizationId,
+    int RelationScore,
+    Civitas.Core.AI.DiplomaticStance Stance,
+    int LastUpdatedTurn);
+
+/// <summary>Serializable space unit roster entry for a visited non-home star system.</summary>
+public sealed record VisitedStarSystemSpaceUnitsSaveEntry(
+    int SystemQ,
+    int SystemR,
+    IReadOnlyList<SpaceUnitSaveEntry> Units);
+
+/// <summary>Serializable planetary unit roster entry for a non-active planet or colony.</summary>
+public sealed record ColonizedPlanetUnitsSaveEntry(
+    int SystemQ,
+    int SystemR,
+    int PlanetQ,
+    int PlanetR,
+    IReadOnlyList<PlanetaryUnitSaveEntry> Units,
+    bool IsColonized = false);
+
 /// <summary>Serializable hex map dimensions captured in <see cref="CampaignSaveSnapshot"/>.</summary>
 public sealed record MapDimensionsSaveEntry(int Width, int Height, bool WrapsEastWest)
 {
@@ -182,6 +219,24 @@ public sealed record CampaignSaveSnapshot(
     [CLSCompliant(false)]
     public ulong? ActivePlanetBaseTerrainHash { get; init; }
 
+    /// <summary>Optional active-system spacecraft captured for the home star system.</summary>
+    public IReadOnlyList<SpaceUnitSaveEntry>? HomeStarSystemUnits { get; init; }
+
+    /// <summary>Optional active-system spacecraft captured for the galactic sector.</summary>
+    public IReadOnlyList<SpaceUnitSaveEntry>? GalaxyUnits { get; init; }
+
+    /// <summary>Optional homeworld planetary units captured when saving while viewing an off-world body.</summary>
+    public IReadOnlyList<PlanetaryUnitSaveEntry>? HomePlanetUnits { get; init; }
+
+    /// <summary>Optional bilateral rival diplomatic relations captured for the homeworld.</summary>
+    public IReadOnlyList<RivalDiplomacySaveEntry>? HomeRivalDiplomacy { get; init; }
+
+    /// <summary>Optional space unit rosters captured for visited outer star systems.</summary>
+    public IReadOnlyList<VisitedStarSystemSpaceUnitsSaveEntry>? OuterStarSystemUnits { get; init; }
+
+    /// <summary>Optional planetary unit rosters captured for colonized or materialized off-world bodies.</summary>
+    public IReadOnlyList<ColonizedPlanetUnitsSaveEntry>? OtherPlanetUnits { get; init; }
+
     /// <summary>
     /// Captures a deterministic <see cref="CampaignSaveSnapshot"/> from a live <see cref="MultiScaleCampaignSession"/>.
     /// </summary>
@@ -216,26 +271,7 @@ public sealed record CampaignSaveSnapshot(
                 site.IsRevealedToRivals));
         }
 
-        var units = new List<PlanetaryUnitSaveEntry>(session.Units.Count);
-        foreach (PlanetaryUnitState unit in session.Units)
-        {
-            units.Add(new PlanetaryUnitSaveEntry(
-                unit.Id,
-                unit.Kind,
-                unit.OwnerCivId,
-                unit.Position.Q,
-                unit.Position.R,
-                unit.MovementPoints,
-                unit.MaxMovementPoints,
-                unit.ActionPoints,
-                unit.MaxActionPoints,
-                unit.Health,
-                unit.IsFortified,
-                unit.IsStealthed,
-                unit.VisionRadius,
-                unit.MaxUnitHealth,
-                unit.CatalogUnitId));
-        }
+        var units = CapturePlanetaryUnits(session.Units);
 
         var improvements = new List<TileImprovementSaveEntry>();
         ReadOnlySpan<TileImprovementKind> improvementSpan = session.TileImprovements;
@@ -310,7 +346,126 @@ public sealed record CampaignSaveSnapshot(
             ActivePlanetKind = campaign.ActivePlanetDescriptor.Kind,
             ActivePlanetBodyKind = campaign.ActivePlanetSession.BodyKind,
             ActivePlanetBaseTerrainHash = ComputePlanetMapSignature(campaign.ActivePlanetMap),
+            HomeStarSystemUnits = CaptureSpaceUnits(campaign.HomeStarSystemSession.Units),
+            GalaxyUnits = CaptureSpaceUnits(campaign.GalaxySession.Units),
+            HomePlanetUnits = campaign.IsOnHomePlanet ? null : CapturePlanetaryUnits(campaign.HomePlanetSession.Units),
+            HomeRivalDiplomacy = CaptureRivalDiplomacy(campaign.HomePlanetSession.RivalNations),
+            OuterStarSystemUnits = CaptureOuterStarSystemUnits(campaign),
+            OtherPlanetUnits = CaptureOtherPlanetUnits(campaign),
         };
+    }
+
+    private static List<PlanetaryUnitSaveEntry> CapturePlanetaryUnits(IReadOnlyList<PlanetaryUnitState> sourceUnits)
+    {
+        var entries = new List<PlanetaryUnitSaveEntry>(sourceUnits.Count);
+        foreach (PlanetaryUnitState unit in sourceUnits)
+        {
+            entries.Add(new PlanetaryUnitSaveEntry(
+                unit.Id,
+                unit.Kind,
+                unit.OwnerCivId,
+                unit.Position.Q,
+                unit.Position.R,
+                unit.MovementPoints,
+                unit.MaxMovementPoints,
+                unit.ActionPoints,
+                unit.MaxActionPoints,
+                unit.Health,
+                unit.IsFortified,
+                unit.IsStealthed,
+                unit.VisionRadius,
+                unit.MaxUnitHealth,
+                unit.CatalogUnitId));
+        }
+
+        return entries;
+    }
+
+    private static List<RivalDiplomacySaveEntry> CaptureRivalDiplomacy(IReadOnlyList<Civitas.Core.AI.RivalNationState> rivals)
+    {
+        var entries = new List<RivalDiplomacySaveEntry>();
+        foreach (Civitas.Core.AI.RivalNationState rival in rivals)
+        {
+            foreach (Civitas.Core.AI.DiplomaticRelation rel in rival.Diplomacy.Values)
+            {
+                entries.Add(new RivalDiplomacySaveEntry(
+                    rival.CivilizationId,
+                    rel.TargetCivilizationId,
+                    rel.RelationScore,
+                    rel.Stance,
+                    rel.LastUpdatedTurn));
+            }
+        }
+
+        return entries;
+    }
+
+    private static List<VisitedStarSystemSpaceUnitsSaveEntry> CaptureOuterStarSystemUnits(MultiScaleCampaignSession campaign)
+    {
+        var entries = new List<VisitedStarSystemSpaceUnitsSaveEntry>();
+        foreach ((HexCoord systemCoord, StarSystemTurnSession system) in campaign.GalaxySession.VisitedStarSystems)
+        {
+            if (systemCoord == campaign.GalaxySession.Map.HomeSystemCoord || system.Units.Count == 0)
+            {
+                continue;
+            }
+
+            entries.Add(new VisitedStarSystemSpaceUnitsSaveEntry(
+                systemCoord.Q,
+                systemCoord.R,
+                CaptureSpaceUnits(system.Units)));
+        }
+
+        return entries;
+    }
+
+    private static List<ColonizedPlanetUnitsSaveEntry> CaptureOtherPlanetUnits(MultiScaleCampaignSession campaign)
+    {
+        var entries = new List<ColonizedPlanetUnitsSaveEntry>();
+        foreach ((HexCoord systemCoord, StarSystemTurnSession system) in campaign.GalaxySession.VisitedStarSystems)
+        {
+            foreach (ColonizedBody body in system.EnumerateMaterializedPlanetSurfaces())
+            {
+                if (ReferenceEquals(body.Session, campaign.ActivePlanetSession) ||
+                    ReferenceEquals(body.Session, campaign.HomePlanetSession) ||
+                    body.Session.Units.Count == 0)
+                {
+                    continue;
+                }
+
+                entries.Add(new ColonizedPlanetUnitsSaveEntry(
+                    systemCoord.Q,
+                    systemCoord.R,
+                    body.Descriptor.SystemCoord.Q,
+                    body.Descriptor.SystemCoord.R,
+                    CapturePlanetaryUnits(body.Session.Units),
+                    system.ColonizedPlanets.ContainsKey(body.Descriptor.SystemCoord)));
+            }
+        }
+
+        return entries;
+    }
+
+    private static List<SpaceUnitSaveEntry> CaptureSpaceUnits(IReadOnlyList<SpaceUnitState> units)
+    {
+        var entries = new List<SpaceUnitSaveEntry>(units.Count);
+        foreach (SpaceUnitState unit in units)
+        {
+            entries.Add(new SpaceUnitSaveEntry(
+                unit.Id,
+                unit.Kind,
+                unit.OwnerCivId,
+                unit.Position.Q,
+                unit.Position.R,
+                unit.MovementPoints,
+                unit.MaxMovementPoints,
+                unit.VisionRadius,
+                unit.Scale,
+                unit.AutoExplore,
+                unit.IsDeployed));
+        }
+
+        return entries;
     }
 
     internal static ulong ComputePlanetMapSignature(PlanetMap map)

@@ -292,6 +292,11 @@ public partial class Main
                     TryExecuteUnitActionFromAction(primaryUnit.Spec.PrimaryActionKind);
                     GetViewport().SetInputAsHandled();
                 }
+                else if (_cameraRig.ActiveScale is MapScale.StarSystem or MapScale.Galaxy)
+                {
+                    TryDeploySensorBuoyFromAction();
+                    GetViewport().SetInputAsHandled();
+                }
 
                 break;
 
@@ -306,7 +311,7 @@ public partial class Main
 
             case Key.I:
                 if (_cameraRig.ActiveScale == MapScale.Planet &&
-                    ResolveSelectedPlanetUnit() is { Kind: UnitKind.RoadBuilder })
+                    ResolveSelectedPlanetUnit() is { Kind: UnitKind.RoadBuilder or UnitKind.ExplorerShip })
                 {
                     TryExecuteUnitActionFromAction(UnitActionKind.BuildImprovement);
                     GetViewport().SetInputAsHandled();
@@ -430,6 +435,16 @@ public partial class Main
 
             case Key.Key3:
                 _cameraRig.JumpToScale(MapScale.Galaxy);
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case Key.Key4:
+                TryLaunchSensorBuoyFromAction();
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case Key.Key5:
+                TryLaunchMiningVesselFromAction();
                 GetViewport().SetInputAsHandled();
                 break;
 

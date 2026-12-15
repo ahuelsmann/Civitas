@@ -1,5 +1,6 @@
 using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
+using Civitas.Core.Units;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Catalogs;
@@ -183,9 +184,15 @@ public static partial class GameContentCatalogValidator
                 errors.Add($"Unit '{unit.Id}' with Domain 'Land' and Layer 'Planet' must specify UnitType.");
             }
 
-            if (unit.UnitType.HasValue && (unit.Layer != MapScale.Planet || unit.Domain != UnitDomain.Land))
+            if (unit.UnitType.HasValue)
             {
-                errors.Add($"Unit '{unit.Id}' with planetary UnitType '{unit.UnitType.Value}' must use Domain 'Land' and Layer 'Planet'.");
+                UnitDomain expectedDomain = Enum.IsDefined(unit.UnitType.Value)
+                    ? unit.UnitType.Value.GetDomain()
+                    : UnitDomain.Land;
+                if (unit.Layer != MapScale.Planet || unit.Domain != expectedDomain)
+                {
+                    errors.Add($"Unit '{unit.Id}' with planetary UnitType '{unit.UnitType.Value}' must use Domain '{expectedDomain}' and Layer 'Planet'.");
+                }
             }
 
             if (unit.SpaceUnitType.HasValue && (!isSpaceLayer || unit.Domain != UnitDomain.Space))
@@ -256,6 +263,8 @@ public static partial class GameContentCatalogValidator
             "unit.space_probe" => Space.SpaceUnitKind.SpaceProbe,
             "unit.colony_ship" => Space.SpaceUnitKind.ColonyShip,
             "unit.freighter" => Space.SpaceUnitKind.Freighter,
+            "unit.sensor_buoy" => Space.SpaceUnitKind.SensorBuoy,
+            "unit.mining_vessel" => Space.SpaceUnitKind.MiningVessel,
             _ => null,
         };
 

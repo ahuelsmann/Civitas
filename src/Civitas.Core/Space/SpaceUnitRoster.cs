@@ -54,7 +54,8 @@ internal sealed class SpaceUnitRoster
         int? movementPoints = null,
         int? maxMovementPoints = null,
         int? visionRadius = null,
-        bool revealFog = true)
+        bool revealFog = true,
+        bool isDeployed = false)
     {
         int index = _dimensions.ResolveAxialIndex(position, out HexCoord canonical);
         if (!_objects[index].IsPassableBySpaceUnit())
@@ -65,7 +66,7 @@ internal sealed class SpaceUnitRoster
         }
 
         int resolvedMaxMp = maxMovementPoints ?? kind.GetDefaultMaxMovementPoints();
-        int resolvedMp = movementPoints ?? resolvedMaxMp;
+        int resolvedMp = isDeployed ? 0 : (movementPoints ?? resolvedMaxMp);
         int resolvedVision = visionRadius ?? kind.GetDefaultVisionRadius();
 
         var unit = new SpaceUnitState(
@@ -77,7 +78,8 @@ internal sealed class SpaceUnitRoster
             resolvedMaxMp,
             resolvedVision,
             _scale,
-            autoExplore);
+            autoExplore,
+            isDeployed);
 
         _units.Add(unit);
         if (revealFog)
@@ -86,6 +88,103 @@ internal sealed class SpaceUnitRoster
         }
 
         return unit;
+    }
+
+    public bool TryPlaceOrReplaceUnit(
+        SpaceUnitKind kind,
+        HexCoord coord,
+        out SpaceUnitState? placedUnit,
+        int? maxMovementPoints = null,
+        int? visionRadius = null)
+    {
+        if (!_dimensions.TryResolveAxialIndex(coord, out int index, out HexCoord canonical) ||
+            !_objects[index].IsPassableBySpaceUnit())
+        {
+            placedUnit = null;
+            return false;
+        }
+
+        for (int i = 0; i < _units.Count; i++)
+        {
+            if (_units[i].Position == canonical)
+            {
+                _units.RemoveAt(i);
+                break;
+            }
+        }
+
+        placedUnit = Spawn(
+            kind,
+            canonical,
+            autoExplore: false,
+            maxMovementPoints: maxMovementPoints,
+            visionRadius: visionRadius,
+            revealFog: true);
+        return true;
+    }
+
+    public bool CanDeploySensorBuoy(int unitId) =>
+        TryGetUnit(unitId, out SpaceUnitState? unit) &&
+        unit is not null &&
+        unit.Kind == SpaceUnitKind.SensorBuoy &&
+        !unit.IsDeployed;
+
+    public bool TryDeploySensorBuoy(int unitId)
+    {
+        int idx = FindUnitIndex(unitId);
+        if (idx < 0)
+        {
+            return false;
+        }
+
+        SpaceUnitState unit = _units[idx];
+        if (unit.Kind != SpaceUnitKind.SensorBuoy || unit.IsDeployed)
+        {
+            return false;
+        }
+
+        SpaceUnitState deployed = unit.WithDeployed();
+        _units[idx] = deployed;
+        _fog.RevealRadius(deployed.Position, deployed.VisionRadius);
+        return true;
+    }
+
+    public void RestoreUnits(IEnumerable<SpaceUnitState> units)
+    {
+        ArgumentNullException.ThrowIfNull(units);
+        var restored = new List<SpaceUnitState>();
+        var seenIds = new HashSet<int>();
+        int maxId = 0;
+
+        foreach (SpaceUnitState unit in units)
+        {
+            ArgumentNullException.ThrowIfNull(unit);
+            if (!seenIds.Add(unit.Id))
+            {
+                throw new ArgumentException($"Duplicate space unit ID {unit.Id} in restore payload.", nameof(units));
+            }
+
+            _ = _dimensions.ResolveAxialIndex(unit.Position, out HexCoord canonical);
+            restored.Add(new SpaceUnitState(
+                unit.Id,
+                unit.Kind,
+                unit.OwnerCivId,
+                canonical,
+                unit.MovementPoints,
+                unit.MaxMovementPoints,
+                unit.VisionRadius,
+                _scale,
+                unit.AutoExplore,
+                unit.IsDeployed));
+            if (unit.Id > maxId)
+            {
+                maxId = unit.Id;
+            }
+        }
+
+        _units.Clear();
+        _units.AddRange(restored);
+        _nextUnitId = maxId + 1;
     }
 
     public bool TryRemoveUnit(int unitId, out SpaceUnitState? removed)
@@ -110,6 +209,11 @@ internal sealed class SpaceUnitRoster
         {
             if (_units[i].Id == unitId)
             {
+                if (_units[i].IsDeployed && enabled)
+                {
+                    return false;
+                }
+
                 _units[i] = _units[i].WithAutoExplore(enabled);
                 return true;
             }
@@ -120,7 +224,7 @@ internal sealed class SpaceUnitRoster
 
     public IReadOnlyList<HexCoord> GetValidMoveTargets(int unitId)
     {
-        if (!TryGetUnit(unitId, out SpaceUnitState? unit) || unit is null || unit.MovementPoints <= 0)
+        if (!TryGetUnit(unitId, out SpaceUnitState? unit) || unit is null || unit.IsDeployed || unit.MovementPoints <= 0)
         {
             return [];
         }
@@ -166,7 +270,7 @@ internal sealed class SpaceUnitRoster
 
     public bool TryMoveUnit(int unitId, HexCoord targetCoord, Action<HexCoord>? onStepEntered = null)
     {
-        if (!TryGetUnit(unitId, out SpaceUnitState? unit) || unit is null || unit.MovementPoints <= 0)
+        if (!TryGetUnit(unitId, out SpaceUnitState? unit) || unit is null || unit.IsDeployed || unit.MovementPoints <= 0)
         {
             return false;
         }
@@ -224,7 +328,7 @@ internal sealed class SpaceUnitRoster
         }
 
         SpaceUnitState unit = _units[unitIndex];
-        if (steps.Count > unit.MovementPoints)
+        if (unit.IsDeployed || steps.Count > unit.MovementPoints)
         {
             return false;
         }
@@ -276,7 +380,7 @@ internal sealed class SpaceUnitRoster
         for (int i = 0; i < _units.Count; i++)
         {
             SpaceUnitState unit = _units[i];
-            if (!unit.AutoExplore)
+            if (!unit.AutoExplore || unit.IsDeployed)
             {
                 continue;
             }

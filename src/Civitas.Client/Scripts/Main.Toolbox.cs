@@ -4,6 +4,7 @@ using Civitas.Application.Presentation;
 using Civitas.Application.Services;
 using Civitas.Application.UndoRedo;
 using Civitas.Core.Simulation;
+using Civitas.Core.Space;
 using Civitas.Core.Units;
 using Civitas.Core.World;
 using Godot;
@@ -18,11 +19,12 @@ public partial class Main
             DeveloperToolAction.ToggleFigureToolbox,
             () =>
             {
-                if (_cameraRig.ActiveScale != MapScale.Planet || _hud.IsLedgerOpen || _pauseMenu.IsOpen)
+                if (_cameraRig.ActiveScale == MapScale.City || _hud.IsLedgerOpen || _pauseMenu.IsOpen)
                 {
                     return;
                 }
 
+                _figureToolbox.SetAvailable(true, _cameraRig.ActiveScale);
                 SyncOverlayDockLayouts();
                 _figureToolbox.Toggle();
                 SyncOverlayDockLayouts();
@@ -48,7 +50,15 @@ public partial class Main
             out string feedbackText);
 
         _ = valid;
-        _sceneBuilder.UpdateToolboxDropPreview(hoveredCoord, highlightState);
+        if (_cameraRig.ActiveScale is MapScale.StarSystem or MapScale.Galaxy)
+        {
+            _sceneBuilder.UpdateSpaceToolboxDropPreview(_cameraRig.ActiveScale, hoveredCoord, highlightState);
+        }
+        else
+        {
+            _sceneBuilder.UpdateToolboxDropPreview(hoveredCoord, highlightState);
+        }
+
         _figureToolbox.UpdateDragGhostFeedback(screenPosition, highlightState, feedbackText);
     }
 
@@ -62,15 +72,40 @@ public partial class Main
             out _);
 
         _sceneBuilder.ClearToolboxDropPreview();
+        _sceneBuilder.ClearSpacePathPreview();
         if (!valid || hoveredCoord is not { } targetCoord)
         {
             return;
         }
 
-        bool willReplace = _sceneBuilder.TryDescribeOccupyingFigureAt(targetCoord, out string? replacedLabel);
         ILocalizationService loc = _compositionRoot.LocalizationService;
         string figureName = loc.Get(entry.LocalizationNameKey);
         (int col, int row) = targetCoord.ToOffset();
+
+        if (entry.SpaceUnitKind is { } spaceKind &&
+            _cameraRig.ActiveScale is MapScale.StarSystem or MapScale.Galaxy)
+        {
+            if (_sceneBuilder.PlaceOrReplaceToolboxSpaceUnit(_cameraRig.ActiveScale, targetCoord, spaceKind, out SpaceUnitState? placedSpaceUnit) &&
+                placedSpaceUnit is not null)
+            {
+                _compositionRoot.UndoRedoService.Clear("space_toolbox");
+                _selectedSpaceUnitId = placedSpaceUnit.Id;
+                if (_cameraRig.ActiveScale == MapScale.StarSystem)
+                {
+                    _starSystemSelectedCoord = placedSpaceUnit.Position;
+                }
+                else
+                {
+                    _galaxySelectedCoord = placedSpaceUnit.Position;
+                }
+
+                RefreshHudAndWorld();
+            }
+
+            return;
+        }
+
+        bool willReplace = _sceneBuilder.TryDescribeOccupyingFigureAt(targetCoord, out string? replacedLabel);
         string actionKey = willReplace ? "undo.action.toolbox_replace" : "undo.action.toolbox_place";
 
         if (entry.UnitKind is { } unitKind)
@@ -134,6 +169,7 @@ public partial class Main
     private void OnToolboxDragCancelled()
     {
         _sceneBuilder.ClearToolboxDropPreview();
+        _sceneBuilder.ClearSpacePathPreview();
     }
 
     private bool EvaluateToolboxDropTarget(
@@ -146,14 +182,50 @@ public partial class Main
         ILocalizationService loc = _compositionRoot.LocalizationService;
         hoveredCoord = null;
 
-        if (_cameraRig.ActiveScale != MapScale.Planet ||
+        if (_cameraRig.ActiveScale == MapScale.City ||
             _hud.IsLedgerOpen ||
             _pauseMenu.IsOpen ||
             _figureToolbox.ContainsPoint(screenPosition) ||
             _developerTools.ContainsPoint(screenPosition) ||
             _spaceHud.ContainsPoint(screenPosition) ||
-            _hud.IsPointOverBlockingHud(screenPosition) ||
-            !_sceneBuilder.TryPickPlanetHex(_cameraRig.Camera, screenPosition, out HexCoord pickedCoord))
+            _hud.IsPointOverBlockingHud(screenPosition))
+        {
+            highlightState = ToolboxDropHighlightState.None;
+            feedbackText = loc.Get("toolbox.drag.cancel");
+            return false;
+        }
+
+        if (_cameraRig.ActiveScale is MapScale.StarSystem or MapScale.Galaxy)
+        {
+            if (!_sceneBuilder.TryPickSpaceHex(_cameraRig.ActiveScale, _cameraRig.Camera, screenPosition, out HexCoord spacePicked))
+            {
+                highlightState = ToolboxDropHighlightState.None;
+                feedbackText = loc.Get("toolbox.drag.cancel");
+                return false;
+            }
+
+            hoveredCoord = spacePicked;
+            if (!_sceneBuilder.IsValidSpaceToolboxDropTarget(entry, _cameraRig.ActiveScale, spacePicked, out bool spaceReplace, out string? spaceExisting))
+            {
+                highlightState = ToolboxDropHighlightState.Invalid;
+                feedbackText = loc.Format("toolbox.drag.invalid_terrain", loc.Get($"scale.{_cameraRig.ActiveScale}"));
+                return false;
+            }
+
+            if (spaceReplace)
+            {
+                highlightState = ToolboxDropHighlightState.ValidReplace;
+                feedbackText = loc.Format("toolbox.drag.replace", spaceExisting ?? string.Empty);
+                return true;
+            }
+
+            (int sCol, int sRow) = spacePicked.ToOffset();
+            highlightState = ToolboxDropHighlightState.ValidEmpty;
+            feedbackText = loc.Format("toolbox.drag.place", sCol, sRow);
+            return true;
+        }
+
+        if (!_sceneBuilder.TryPickPlanetHex(_cameraRig.Camera, screenPosition, out HexCoord pickedCoord))
         {
             highlightState = ToolboxDropHighlightState.None;
             feedbackText = loc.Get("toolbox.drag.cancel");

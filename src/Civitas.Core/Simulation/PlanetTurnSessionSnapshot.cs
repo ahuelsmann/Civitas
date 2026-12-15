@@ -1,3 +1,4 @@
+using Civitas.Core.AI;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
@@ -14,7 +15,10 @@ public sealed class PlanetTurnSessionSnapshot
 {
     internal sealed record CityMapEntry(int TileIndex, CityMap Map, CityMapSnapshot Snapshot);
 
-    internal sealed record RivalSettlerEntry(SettlerUnit Settler, VisibilityState[] FogStates);
+    internal sealed record RivalSettlerEntry(
+        SettlerUnit Settler,
+        VisibilityState[] FogStates,
+        DiplomaticRelation[]? DiplomacyRelations = null);
 
     internal PlanetTurnSessionSnapshot(
         PlanetTurnSession ownerSession,

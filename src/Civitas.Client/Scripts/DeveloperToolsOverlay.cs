@@ -195,7 +195,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             CivitasUiTheme.ApplyPillButtonTheme(_fogToggleButton, isActive: isFogEnabled, brassAccent: false, padH: 8, padV: 3, fontSize: 12);
         }
 
-        bool canUseToolbox = activeScale == MapScale.Planet;
+        bool canUseToolbox = activeScale != MapScale.City;
         if (_renderedToolboxOpen != isToolboxOpen || _renderedScale != activeScale)
         {
             _renderedToolboxOpen = isToolboxOpen;
@@ -203,7 +203,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             CivitasUiTheme.ApplyPillButtonTheme(_toolboxToggleButton, isActive: canUseToolbox && isToolboxOpen, brassAccent: true, padH: 8, padV: 3, fontSize: 12);
             _toolboxToggleButton.TooltipText = canUseToolbox
                 ? Loc.Get("hud.toolbar.toolbox_tooltip")
-                : Loc.Get("devtools.toolbox_planet_only");
+                : Loc.Get("devtools.toolbox_space_unsupported");
         }
 
         if (_renderedFps != roundedFps ||

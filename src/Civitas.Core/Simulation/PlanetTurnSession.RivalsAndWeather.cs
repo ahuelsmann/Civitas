@@ -371,4 +371,188 @@ public sealed partial class PlanetTurnSession
 
         return new OutpostCombatOutcome(damage, counterDamage, defeated);
     }
+
+    /// <summary>
+    /// Resolves a coastal/water spawn coordinate adjacent to <paramref name="selectedCoord"/> (or active settlement/unit)
+    /// when recruiting naval units, or returns the resolved land anchor directly for land/air units.
+    /// </summary>
+    public HexCoord ResolveRecruitSpawnCoordForUnit(UnitKind kind, HexCoord? selectedCoord = null, PlanetaryUnitState? selectedUnit = null)
+    {
+        HexCoord anchor = ResolveRecruitSpawnCoord(selectedCoord, selectedUnit);
+        UnitDomain domain = kind.GetDomain();
+        if (domain != UnitDomain.Naval)
+        {
+            return anchor;
+        }
+
+        if (Dimensions.TryResolveAxialIndex(anchor, out int anchorIdx, out HexCoord canonicalAnchor) &&
+            GameContentCatalog.IsTerrainPassableForUnit(ContentCatalog, UnitDomain.Naval, _terrain[anchorIdx]))
+        {
+            return canonicalAnchor;
+        }
+
+        foreach (HexDirection dir in HexDirectionExtensions.All)
+        {
+            if (Dimensions.TryResolveNeighbor(canonicalAnchor, dir, out HexCoord neighbor))
+            {
+                int idx = Dimensions.ResolveAxialIndex(neighbor, out HexCoord canonicalNeighbor);
+                if (GameContentCatalog.IsTerrainPassableForUnit(ContentCatalog, UnitDomain.Naval, _terrain[idx]))
+                {
+                    return canonicalNeighbor;
+                }
+            }
+        }
+
+        return canonicalAnchor;
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="unit"/> is permitted to enter <paramref name="coord"/> under foreign border
+    /// checkpoint rules (<see cref="UnitKindExtensions.CanCrossForeignBorders"/>).
+    /// </summary>
+    public bool CanUnitCrossBorder(PlanetaryUnitState unit, HexCoord coord)
+    {
+        ArgumentNullException.ThrowIfNull(unit);
+        if (!Dimensions.TryResolveAxialIndex(coord, out _, out HexCoord canonicalCoord))
+        {
+            return false;
+        }
+
+        if (!string.Equals(unit.OwnerCivId, PlayerCivilizationId, StringComparison.Ordinal) ||
+            _aiCoordinator is null ||
+            !_aiCoordinator.IsRivalBorderTile(canonicalCoord))
+        {
+            return true;
+        }
+
+        TileBorderState border = BorderGrid.GetTile(canonicalCoord);
+        if (border.IsCrossing && border.CrossingRegime is { } regime)
+        {
+            return unit.Kind.CanCrossForeignBorders(regime);
+        }
+
+        if (border.IsBorderTile)
+        {
+            return unit.Spec.Domain == UnitDomain.Air;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Restores the planetary unit roster from saved <paramref name="units"/> without resetting map or progression state.
+    /// </summary>
+    public void RestoreUnits(IEnumerable<PlanetaryUnitState> units)
+    {
+        ArgumentNullException.ThrowIfNull(units);
+        var restored = new List<PlanetaryUnitState>();
+        var seenIds = new HashSet<int>();
+        int maxId = 0;
+
+        foreach (PlanetaryUnitState unit in units)
+        {
+            ArgumentNullException.ThrowIfNull(unit);
+            if (!seenIds.Add(unit.Id))
+            {
+                throw new ArgumentException($"Duplicate unit ID {unit.Id} in restore payload.", nameof(units));
+            }
+
+            _ = Dimensions.ResolveAxialIndex(unit.Position, out HexCoord canonical);
+            restored.Add(new PlanetaryUnitState(
+                unit.Id,
+                unit.Kind,
+                canonical,
+                unit.OwnerCivId,
+                unit.MovementPoints,
+                unit.MaxMovementPoints,
+                unit.ActionPoints,
+                unit.MaxActionPoints,
+                unit.Health,
+                unit.IsFortified,
+                unit.IsStealthed,
+                unit.VisionRadius,
+                unit.MaxUnitHealth,
+                unit.CatalogUnitId));
+            if (unit.Id > maxId)
+            {
+                maxId = unit.Id;
+            }
+        }
+
+        _units.Clear();
+        _units.AddRange(restored);
+        _nextUnitId = maxId + 1;
+        _primarySettlerUnitId = null;
+        SyncPrimarySettlerState();
+        RefreshActiveVision();
+    }
+
+    private DiplomaticMissionOutcome? TryConductDiplomaticMission(HexCoord targetCoord, int missionRange)
+    {
+        if (_aiCoordinator is null)
+        {
+            return null;
+        }
+
+        int effectiveRange = Math.Max(2, missionRange);
+        RivalNationState? nearestRival = null;
+        int nearestDist = int.MaxValue;
+        foreach (RivalNationState rival in _aiCoordinator.Rivals)
+        {
+            int dist = FindClosestRivalAssetDistance(rival, targetCoord);
+            if (dist <= effectiveRange && dist < nearestDist)
+            {
+                nearestRival = rival;
+                nearestDist = dist;
+            }
+        }
+
+        if (nearestRival is null)
+        {
+            return null;
+        }
+
+        DiplomaticRelation current = nearestRival.Diplomacy.TryGetValue(PlayerCivilizationId, out DiplomaticRelation existing)
+            ? existing
+            : new DiplomaticRelation(PlayerCivilizationId, relationScore: 0, DiplomaticStance.Neutral, TurnNumber);
+
+        DiplomaticRelation updated = current.WithAdjustedScore(20, TurnNumber, nearestRival.Strategy);
+        nearestRival.SetRelation(updated);
+
+        int creditsGained = updated.Stance is DiplomaticStance.OpenTrade or DiplomaticStance.Alliance ? 12 : 8;
+        Stockpile.AddYieldsSaturating(new ResourceYield(credits: creditsGained));
+
+        return new DiplomaticMissionOutcome(
+            nearestRival.Name,
+            updated.RelationScore - current.RelationScore,
+            creditsGained,
+            updated.Stance.ToString(),
+            updated.Stance);
+    }
+
+    private int FindClosestRivalAssetDistance(RivalNationState rival, HexCoord origin)
+    {
+        int best = int.MaxValue;
+        if (rival.SettlerPosition is { } settlerPos)
+        {
+            best = Math.Min(best, PlanetaryUnitActionResolver.GetWrappedDistance(Dimensions, origin, settlerPos));
+        }
+
+        foreach (HexCoord camp in rival.CampPositions)
+        {
+            best = Math.Min(best, PlanetaryUnitActionResolver.GetWrappedDistance(Dimensions, origin, camp));
+        }
+
+        foreach (HexCoord city in rival.CityPositions)
+        {
+            best = Math.Min(best, PlanetaryUnitActionResolver.GetWrappedDistance(Dimensions, origin, city));
+        }
+
+        foreach (HexCoord border in rival.OwnedBorderCoords)
+        {
+            best = Math.Min(best, PlanetaryUnitActionResolver.GetWrappedDistance(Dimensions, origin, border));
+        }
+
+        return best;
+    }
 }

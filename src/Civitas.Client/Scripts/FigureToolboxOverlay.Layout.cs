@@ -101,11 +101,18 @@ public partial class FigureToolboxOverlay
         };
         _itemsVBox.AddThemeConstantOverride("separation", 5);
 
+        _planetSectionsBox = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _planetSectionsBox.AddThemeConstantOverride("separation", 5);
+
         _unitsGroupLabel = CreateSectionHeader("UnitsHeader");
-        _itemsVBox.AddChild(_unitsGroupLabel);
+        _planetSectionsBox.AddChild(_unitsGroupLabel);
         foreach (FigureToolboxEntry entry in FigureToolboxCatalog.StandardUnitEntries)
         {
-            _itemsVBox.AddChild(CreateFigureCard(entry));
+            _planetSectionsBox.AddChild(CreateFigureCard(entry));
         }
 
         _sectionDivider = new ColorRect
@@ -114,14 +121,32 @@ public partial class FigureToolboxOverlay
             Color = CivitasUiTheme.HairlineDivider,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _itemsVBox.AddChild(_sectionDivider);
+        _planetSectionsBox.AddChild(_sectionDivider);
 
         _showcaseGroupLabel = CreateSectionHeader("ShowcaseHeader");
-        _itemsVBox.AddChild(_showcaseGroupLabel);
+        _planetSectionsBox.AddChild(_showcaseGroupLabel);
         foreach (FigureToolboxEntry entry in FigureToolboxCatalog.ShowcaseEntries)
         {
-            _itemsVBox.AddChild(CreateFigureCard(entry));
+            _planetSectionsBox.AddChild(CreateFigureCard(entry));
         }
+
+        _spaceSectionBox = new VBoxContainer
+        {
+            Visible = false,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _spaceSectionBox.AddThemeConstantOverride("separation", 5);
+
+        _spaceGroupLabel = CreateSectionHeader("SpaceHeader");
+        _spaceSectionBox.AddChild(_spaceGroupLabel);
+        foreach (FigureToolboxEntry entry in FigureToolboxCatalog.SpaceUnitEntries)
+        {
+            _spaceSectionBox.AddChild(CreateFigureCard(entry));
+        }
+
+        _itemsVBox.AddChild(_planetSectionsBox);
+        _itemsVBox.AddChild(_spaceSectionBox);
 
         _scrollContainer.AddChild(_itemsVBox);
         outerVBox.AddChild(_scrollContainer);
@@ -327,6 +352,7 @@ public partial class FigureToolboxOverlay
         _closeButton.TooltipText = Loc.Get("toolbox.close_tooltip");
         _unitsGroupLabel.Text = Loc.Get("toolbox.group.units");
         _showcaseGroupLabel.Text = Loc.Get("toolbox.group.showcase");
+        _spaceGroupLabel.Text = Loc.Get("toolbox.group.space");
 
         foreach (ToolboxItemBinding binding in _itemBindings)
         {

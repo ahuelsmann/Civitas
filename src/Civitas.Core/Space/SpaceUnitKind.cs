@@ -15,6 +15,12 @@ public enum SpaceUnitKind
 
     /// <summary>Logistics vessel supporting interplanetary resource freighter operations.</summary>
     Freighter = 2,
+
+    /// <summary>Deployable stationary orbital/deep-space sensor beacon expanding Fog-of-War early warning coverage.</summary>
+    SensorBuoy = 3,
+
+    /// <summary>Asteroid and deep-space extraction vessel harvesting Space Metals and Exotics.</summary>
+    MiningVessel = 4,
 }
 
 /// <summary>
@@ -43,6 +49,16 @@ public static class SpaceUnitCostsAndSpecs
     public static ResourceYield FreighterLaunchCost { get; } = new(materials: 8, energy: 3, credits: 10, fusionFuel: 1);
 
     /// <summary>
+    /// Resource cost required to launch a <see cref="SpaceUnitKind.SensorBuoy"/> from an operational Spaceport.
+    /// </summary>
+    public static ResourceYield SensorBuoyLaunchCost { get; } = new(materials: 5, energy: 4, credits: 8);
+
+    /// <summary>
+    /// Resource cost required to launch a <see cref="SpaceUnitKind.MiningVessel"/> from an operational Spaceport.
+    /// </summary>
+    public static ResourceYield MiningVesselLaunchCost { get; } = new(materials: 10, energy: 4, credits: 12, fusionFuel: 1);
+
+    /// <summary>
     /// Gets the default per-turn movement point allowance for <paramref name="kind"/>.
     /// </summary>
     public static int GetDefaultMaxMovementPoints(this SpaceUnitKind kind) =>
@@ -51,6 +67,8 @@ public static class SpaceUnitCostsAndSpecs
             SpaceUnitKind.SpaceProbe => 6,
             SpaceUnitKind.ColonyShip => 4,
             SpaceUnitKind.Freighter => 5,
+            SpaceUnitKind.SensorBuoy => 2,
+            SpaceUnitKind.MiningVessel => 4,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "SpaceUnitKind must be a defined enum value."),
         };
 
@@ -63,6 +81,8 @@ public static class SpaceUnitCostsAndSpecs
             SpaceUnitKind.SpaceProbe => 2,
             SpaceUnitKind.ColonyShip => 1,
             SpaceUnitKind.Freighter => 1,
+            SpaceUnitKind.SensorBuoy => 4,
+            SpaceUnitKind.MiningVessel => 2,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "SpaceUnitKind must be a defined enum value."),
         };
 
@@ -75,6 +95,8 @@ public static class SpaceUnitCostsAndSpecs
             SpaceUnitKind.SpaceProbe => SpaceProbeLaunchCost,
             SpaceUnitKind.ColonyShip => ColonyShipLaunchCost,
             SpaceUnitKind.Freighter => FreighterLaunchCost,
+            SpaceUnitKind.SensorBuoy => SensorBuoyLaunchCost,
+            SpaceUnitKind.MiningVessel => MiningVesselLaunchCost,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "SpaceUnitKind must be a defined enum value."),
         };
 
@@ -87,6 +109,8 @@ public static class SpaceUnitCostsAndSpecs
             SpaceUnitKind.SpaceProbe => "Space Probe",
             SpaceUnitKind.ColonyShip => "Colony Ship",
             SpaceUnitKind.Freighter => "Freighter",
+            SpaceUnitKind.SensorBuoy => "Sensor Buoy",
+            SpaceUnitKind.MiningVessel => "Mining Vessel",
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "SpaceUnitKind must be a defined enum value."),
         };
 

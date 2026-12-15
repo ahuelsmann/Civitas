@@ -13,6 +13,16 @@ namespace Civitas.Core.Units;
 public readonly record struct OutpostCombatOutcome(int DamageDealt, int CounterDamageTaken, bool Defeated);
 
 /// <summary>
+/// Outcome returned by an optional diplomatic mission callback when an <see cref="UnitKind.Envoy"/> contacts or trades with a rival polity.
+/// </summary>
+public readonly record struct DiplomaticMissionOutcome(
+    string RivalName,
+    int RelationDelta,
+    int CreditsGained,
+    string NewStanceLabel,
+    AI.DiplomaticStance? NewStance = null);
+
+/// <summary>
 /// Dependencies supplied to <see cref="PlanetaryUnitActionResolver"/> for deterministic action resolution.
 /// </summary>
 public sealed class PlanetaryUnitActionContext
@@ -37,7 +47,8 @@ public sealed class PlanetaryUnitActionContext
         ResourceStockpile? stockpile = null,
         Func<HexCoord, bool>? hasSpecializedSite = null,
         Func<HexCoord, bool>? isRivalSettlementTile = null,
-        IGameContentCatalog? contentCatalog = null)
+        IGameContentCatalog? contentCatalog = null,
+        Func<HexCoord, int, DiplomaticMissionOutcome?>? tryConductDiplomaticMission = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -93,6 +104,7 @@ public sealed class PlanetaryUnitActionContext
         HasSpecializedSite = hasSpecializedSite;
         IsRivalSettlementTile = isRivalSettlementTile;
         ContentCatalog = contentCatalog ?? GameContentCatalog.Default;
+        TryConductDiplomaticMission = tryConductDiplomaticMission;
     }
 
     /// <summary>Gets the map dimensions.</summary>
@@ -139,6 +151,9 @@ public sealed class PlanetaryUnitActionContext
 
     /// <summary>Gets the active data-driven game content catalog for combat strength resolution.</summary>
     public IGameContentCatalog ContentCatalog { get; }
+
+    /// <summary>Gets an optional callback resolving an <see cref="UnitKind.Envoy"/> diplomatic and trade mission.</summary>
+    public Func<HexCoord, int, DiplomaticMissionOutcome?>? TryConductDiplomaticMission { get; }
 }
 
 /// <summary>
@@ -184,6 +199,15 @@ public static partial class PlanetaryUnitActionResolver
             (UnitKind.RoadBuilder, UnitActionKind.BuildRoad) => true,
             (UnitKind.RoadBuilder, UnitActionKind.Terraform) => true,
             (UnitKind.RoadBuilder, UnitActionKind.BuildImprovement) => true,
+            (UnitKind.Scout, UnitActionKind.SurveyArea) => true,
+            (UnitKind.Scout, UnitActionKind.Fortify) => true,
+            (UnitKind.ExplorerShip, UnitActionKind.ChartWaters) => true,
+            (UnitKind.ExplorerShip, UnitActionKind.BuildImprovement) => true,
+            (UnitKind.ExplorerShip, UnitActionKind.Fortify) => true,
+            (UnitKind.Envoy, UnitActionKind.DiplomaticMission) => true,
+            (UnitKind.Envoy, UnitActionKind.Fortify) => true,
+            (UnitKind.ReconAirship, UnitActionKind.AerialRecon) => true,
+            (UnitKind.ReconAirship, UnitActionKind.Fortify) => true,
             _ => false,
         };
     }
@@ -279,6 +303,10 @@ public static partial class PlanetaryUnitActionResolver
             UnitActionKind.FoundSettlement => ExecuteFoundSettlement(unit, canonicalTarget, targetIndex, cost, context),
             UnitActionKind.Terraform => ExecuteTerraform(unit, canonicalTarget, targetIndex, cost, context),
             UnitActionKind.BuildImprovement => ExecuteBuildImprovement(unit, canonicalTarget, targetIndex, cost, context),
+            UnitActionKind.SurveyArea => ExecuteExtendedReconReveal(unit, UnitActionKind.SurveyArea, canonicalTarget, cost, bonusRadius: 2, "Overland scout survey", context),
+            UnitActionKind.ChartWaters => ExecuteExtendedReconReveal(unit, UnitActionKind.ChartWaters, canonicalTarget, cost, bonusRadius: 3, "Maritime charting", context),
+            UnitActionKind.DiplomaticMission => ExecuteDiplomaticMission(unit, canonicalTarget, cost, context),
+            UnitActionKind.AerialRecon => ExecuteExtendedReconReveal(unit, UnitActionKind.AerialRecon, canonicalTarget, cost, bonusRadius: 3, "High-altitude aerial recon", context),
             _ => throw new ArgumentOutOfRangeException(nameof(actionKind), actionKind, "UnitActionKind must be a defined enum value."),
         };
     }

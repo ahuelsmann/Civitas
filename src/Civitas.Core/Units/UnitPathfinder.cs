@@ -22,7 +22,8 @@ public static class UnitPathfinder
         HexCoord goal,
         IReadOnlySet<HexCoord>? roadTiles = null,
         FogGrid? fog = null,
-        IGameContentCatalog? contentCatalog = null)
+        IGameContentCatalog? contentCatalog = null,
+        Func<HexCoord, bool>? canEnterTile = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(unit);
@@ -35,13 +36,15 @@ public static class UnitPathfinder
         }
 
         if (!unit.IsAlive ||
-            !dimensions.TryResolveAxialIndex(unit.Position, out int startIndex, out _) ||
-            !dimensions.TryResolveAxialIndex(goal, out int goalIndex, out _))
+            !dimensions.TryResolveAxialIndex(unit.Position, out int startIndex, out HexCoord canonicalStart) ||
+            !dimensions.TryResolveAxialIndex(goal, out int goalIndex, out HexCoord canonicalGoal))
         {
             return HexPathResult.Unreachable;
         }
 
-        if (!IsPassable(terrain, fog, startIndex, contentCatalog) || !IsPassable(terrain, fog, goalIndex, contentCatalog))
+        UnitDomain domain = unit.Spec.Domain;
+        if (!IsPassable(terrain, fog, startIndex, canonicalStart, domain, contentCatalog, canEnterTile: null) ||
+            !IsPassable(terrain, fog, goalIndex, canonicalGoal, domain, contentCatalog, canEnterTile))
         {
             return HexPathResult.Unreachable;
         }
@@ -52,14 +55,15 @@ public static class UnitPathfinder
         }
 
         int width = dimensions.Width;
+        bool initialStride = domain == UnitDomain.Land && unit.HasRoadStrideBonus;
         var bestCost = new Dictionary<(int Index, bool StrideReady), (int Cost, int Steps)>
         {
-            [(startIndex, unit.HasRoadStrideBonus)] = (0, 0),
+            [(startIndex, initialStride)] = (0, 0),
         };
         var parentByState = new Dictionary<(int Index, bool StrideReady), (int PrevIndex, bool PrevStrideReady)>();
         var queue = new PriorityQueue<(int Index, bool StrideReady, int Cost, int Steps), (int Cost, int Steps, int Order)>();
         int order = 0;
-        queue.Enqueue((startIndex, unit.HasRoadStrideBonus, 0, 0), (0, 0, order++));
+        queue.Enqueue((startIndex, initialStride, 0, 0), (0, 0, order++));
 
         while (queue.Count > 0)
         {
@@ -72,7 +76,7 @@ public static class UnitPathfinder
 
             if (currentIndex == goalIndex)
             {
-                return ReconstructPath(width, parentByState, startIndex, unit.HasRoadStrideBonus, currentIndex, currentStride, currentCost, currentSteps);
+                return ReconstructPath(width, parentByState, startIndex, initialStride, currentIndex, currentStride, currentCost, currentSteps);
             }
 
             HexCoord currentCoord = HexCoord.FromOffset(currentIndex % width, currentIndex / width);
@@ -84,15 +88,15 @@ public static class UnitPathfinder
                 }
 
                 int neighborIndex = dimensions.ResolveAxialIndex(neighbor, out HexCoord canonicalNeighbor);
-                if (!IsPassable(terrain, fog, neighborIndex, contentCatalog))
+                if (!IsPassable(terrain, fog, neighborIndex, canonicalNeighbor, domain, contentCatalog, canEnterTile))
                 {
                     continue;
                 }
 
                 int rawCost = fog is not null && fog.States[neighborIndex] == VisibilityState.Unexplored
                     ? 1
-                    : GameContentCatalog.GetTerrainMovementCost(contentCatalog, terrain[neighborIndex]);
-                bool isRoad = roadTiles is not null && roadTiles.Contains(canonicalNeighbor);
+                    : GameContentCatalog.GetTerrainMovementCostForUnit(contentCatalog, domain, terrain[neighborIndex]);
+                bool isRoad = domain == UnitDomain.Land && roadTiles is not null && roadTiles.Contains(canonicalNeighbor);
 
                 int stepCost;
                 bool nextStride;
@@ -136,14 +140,22 @@ public static class UnitPathfinder
         return HexPathResult.Unreachable;
     }
 
-    private static bool IsPassable(ReadOnlySpan<TerrainKind> terrain, FogGrid? fog, int index, IGameContentCatalog? contentCatalog)
+    private static bool IsPassable(
+        ReadOnlySpan<TerrainKind> terrain,
+        FogGrid? fog,
+        int index,
+        HexCoord canonicalCoord,
+        UnitDomain domain,
+        IGameContentCatalog? contentCatalog,
+        Func<HexCoord, bool>? canEnterTile)
     {
         if (fog is not null && fog.States[index] == VisibilityState.Unexplored)
         {
             return true;
         }
 
-        return GameContentCatalog.IsTerrainPassable(contentCatalog, terrain[index]);
+        return GameContentCatalog.IsTerrainPassableForUnit(contentCatalog, domain, terrain[index]) &&
+               (canEnterTile is null || canEnterTile(canonicalCoord));
     }
 
     private static HexPathResult ReconstructPath(

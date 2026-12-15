@@ -1,4 +1,5 @@
 using Civitas.Application.Presentation;
+using Civitas.Core.Space;
 using Civitas.Core.Units;
 using Godot;
 
@@ -6,13 +7,14 @@ namespace Civitas.Client;
 
 /// <summary>
 /// Builds and caches multi-surface PBR <see cref="ArrayMesh"/> prototypes for all procedural
-/// planetary unit figures (<see cref="UnitKind"/>), assigning distinct <see cref="UnitMaterialClass"/>
-/// textures and materials per equipment surface plus emissive accents.
+/// planetary unit figures (<see cref="UnitKind"/>) and orbital spacecraft (<see cref="SpaceUnitKind"/>),
+/// assigning distinct <see cref="UnitMaterialClass"/> textures and materials per equipment surface plus emissive accents.
 /// </summary>
-internal static class UnitFigureMeshBuilder
+internal static partial class UnitFigureMeshBuilder
 {
     private static readonly object CacheLock = new();
     private static readonly Dictionary<(UnitKind Kind, bool IsPlayer), ArrayMesh> MeshCache = new();
+    private static readonly Dictionary<(SpaceUnitKind Kind, bool IsDeployed), ArrayMesh> SpaceMeshCache = new();
 
     private static readonly Color CyanFaction = Color.FromHtml("#3D8E9B");
     private static readonly Color CyanDarkRim = Color.FromHtml("#265963");
@@ -112,6 +114,13 @@ internal static class UnitFigureMeshBuilder
             }
 
             MeshCache.Clear();
+
+            foreach (ArrayMesh mesh in SpaceMeshCache.Values)
+            {
+                mesh.Dispose();
+            }
+
+            SpaceMeshCache.Clear();
         }
     }
 
@@ -122,9 +131,16 @@ internal static class UnitFigureMeshBuilder
         Color factionAccent = isPlayerUnit ? CyanFaction : RivalFaction;
         Color factionDark = isPlayerUnit ? CyanDarkRim : RivalDarkRim;
 
-        // Grounded faction ring base
-        HexMeshBuilder.AddFlatRing(builder.Emissive, Vector3.Zero, 0.28f, 0.37f, 0.022f, 20, factionAccent);
-        HexMeshBuilder.AddFlatRing(builder.GetSurface(UnitMaterialClass.CarvedStone), Vector3.Zero, 0.24f, 0.28f, 0.022f, 20, factionDark);
+        // Grounded faction ring base (skip mid-air ring on hovering airship; ExplorerShip uses water wake ring)
+        if (kind == UnitKind.ExplorerShip)
+        {
+            HexMeshBuilder.AddFlatRing(builder.Emissive, Vector3.Zero, 0.30f, 0.38f, 0.012f, 20, factionAccent);
+        }
+        else if (kind != UnitKind.ReconAirship)
+        {
+            HexMeshBuilder.AddFlatRing(builder.Emissive, Vector3.Zero, 0.28f, 0.37f, 0.022f, 20, factionAccent);
+            HexMeshBuilder.AddFlatRing(builder.GetSurface(UnitMaterialClass.CarvedStone), Vector3.Zero, 0.24f, 0.28f, 0.022f, 20, factionDark);
+        }
 
         switch (kind)
         {
@@ -142,6 +158,18 @@ internal static class UnitFigureMeshBuilder
                 break;
             case UnitKind.RoadBuilder:
                 BuildRoadBuilderFigure(builder);
+                break;
+            case UnitKind.Scout:
+                BuildScoutFigure(builder, factionAccent);
+                break;
+            case UnitKind.ExplorerShip:
+                BuildExplorerShipFigure(builder, isPlayerUnit, factionAccent);
+                break;
+            case UnitKind.Envoy:
+                BuildEnvoyFigure(builder, isPlayerUnit, factionAccent);
+                break;
+            case UnitKind.ReconAirship:
+                BuildReconAirshipFigure(builder, factionAccent);
                 break;
             default:
                 BuildSettlerFallbackWagon(builder, factionAccent);

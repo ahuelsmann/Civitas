@@ -18,7 +18,10 @@ internal readonly record struct SpaceHudCallbacks(
     Action LandColonyShip,
     Action TransitJumpGate,
     Action<HexCoord> SwitchToPlanet,
-    Action SwitchToHomeSystem);
+    Action SwitchToHomeSystem,
+    Action? LaunchSensorBuoy = null,
+    Action? LaunchMiningVessel = null,
+    Action? DeploySensorBuoy = null);
 
 /// <summary>
 /// Compact Obsidian-Slate, Warm-Brass, and Cyan space operations panel anchored below the scale switcher,
@@ -183,6 +186,7 @@ public partial class SpaceOperationsHud : CanvasLayer
         _jumpGateButton.TooltipText = Loc.Get("space.btn_gate_tooltip");
         _returnHomeSystemButton.Text = Loc.Get("space.btn_sol_system");
         _returnHomeSystemButton.TooltipText = Loc.Get("space.btn_sol_system_tooltip");
+        ApplyExpandedLocalization();
     }
 
     public override void _Ready()
@@ -310,6 +314,7 @@ public partial class SpaceOperationsHud : CanvasLayer
         launchRow.AddChild(_buildSpaceportButton);
         launchRow.AddChild(_launchProbeButton);
         launchRow.AddChild(_launchColonyButton);
+        BuildExpandedLaunchButtons(launchRow);
 
         _unitStatusLabel = new Label
         {
@@ -379,6 +384,7 @@ public partial class SpaceOperationsHud : CanvasLayer
         _unitActionRow.AddChild(_autoExploreButton);
         _unitActionRow.AddChild(_landColonyButton);
         _unitActionRow.AddChild(_jumpGateButton);
+        BuildExpandedUnitActionButtons(_unitActionRow);
 
         _planetSwitcherFlow = new HFlowContainer
         {
@@ -483,18 +489,24 @@ public partial class SpaceOperationsHud : CanvasLayer
             : SpaceUnitCostsAndSpecs.ColonyShipLaunchCost;
         bool canLaunchProbe = campaign.CanLaunchSpaceUnit(SpaceUnitKind.SpaceProbe);
         bool canLaunchColony = campaign.CanLaunchSpaceUnit(SpaceUnitKind.ColonyShip);
+        bool canLaunchBuoy = campaign.CanLaunchSpaceUnit(SpaceUnitKind.SensorBuoy);
+        bool canLaunchMiner = campaign.CanLaunchSpaceUnit(SpaceUnitKind.MiningVessel);
 
         SpaceUnitState? selectedUnit = ResolveSelectedUnit(campaign, activeScale, selectedSpaceUnitId);
         bool canLand = activeScale == MapScale.StarSystem &&
                        selectedUnit is not null &&
                        campaign.ActiveStarSystemSession.CanLandColonyShip(selectedUnit.Id);
+        bool canDeploy = selectedUnit is not null &&
+                         (activeScale == MapScale.StarSystem
+                             ? campaign.ActiveStarSystemSession.CanDeploySensorBuoy(selectedUnit.Id)
+                             : activeScale == MapScale.Galaxy && campaign.GalaxySession.CanDeploySensorBuoy(selectedUnit.Id));
         bool canJumpGate = CanUseJumpGate(campaign, activeScale, selectedUnit);
         IReadOnlyList<AvailablePlanetSummary> planets = campaign.GetAvailablePlanets();
         bool isOuterSystem = campaign.ActiveStarSystemCoord != campaign.GalaxySession.Map.HomeSystemCoord;
 
         string signature = string.Create(
             CultureInfo.InvariantCulture,
-            $"{activeScale}|{campaign.ActivePlanetDescriptor.Name}|{campaign.IsOnHomePlanet}|{campaign.ActivePlanetSession.HasSpaceport}|{homeHasSpaceport}|{stock.SpaceMetals}/{yield.SpaceMetals}|{stock.FusionFuel}/{yield.FusionFuel}|{stock.Exotics}/{yield.Exotics}|{canBuildSpaceport}|{canLaunchProbe}|{canLaunchColony}|{probeCost.Materials}/{probeCost.Energy}/{probeCost.Credits}/{probeCost.FusionFuel}/{probeCost.SpaceMetals}/{probeCost.Exotics}|{colonyCost.Materials}/{colonyCost.Energy}/{colonyCost.Credits}/{colonyCost.FusionFuel}/{colonyCost.SpaceMetals}/{colonyCost.Exotics}|{selectedUnit?.Id ?? -1}|{selectedUnit?.Position.Q ?? 0},{selectedUnit?.Position.R ?? 0}|{selectedUnit?.MovementPoints ?? -1}|{selectedUnit?.AutoExplore ?? false}|{canLand}|{canJumpGate}|{planets.Count}|{campaign.ActivePlanetCoord.Q},{campaign.ActivePlanetCoord.R}|{isOuterSystem}");
+            $"{activeScale}|{campaign.ActivePlanetDescriptor.Name}|{campaign.IsOnHomePlanet}|{campaign.ActivePlanetSession.HasSpaceport}|{homeHasSpaceport}|{stock.SpaceMetals}/{yield.SpaceMetals}|{stock.FusionFuel}/{yield.FusionFuel}|{stock.Exotics}/{yield.Exotics}|{canBuildSpaceport}|{canLaunchProbe}|{canLaunchColony}|{canLaunchBuoy}|{canLaunchMiner}|{probeCost.Materials}/{probeCost.Energy}/{probeCost.Credits}/{probeCost.FusionFuel}/{probeCost.SpaceMetals}/{probeCost.Exotics}|{colonyCost.Materials}/{colonyCost.Energy}/{colonyCost.Credits}/{colonyCost.FusionFuel}/{colonyCost.SpaceMetals}/{colonyCost.Exotics}|{selectedUnit?.Id ?? -1}|{selectedUnit?.Position.Q ?? 0},{selectedUnit?.Position.R ?? 0}|{selectedUnit?.MovementPoints ?? -1}|{selectedUnit?.AutoExplore ?? false}|{selectedUnit?.IsDeployed ?? false}|{canLand}|{canDeploy}|{canJumpGate}|{planets.Count}|{campaign.ActivePlanetCoord.Q},{campaign.ActivePlanetCoord.R}|{isOuterSystem}");
 
         if (string.Equals(signature, _renderedSignature, StringComparison.Ordinal))
         {
@@ -528,6 +540,7 @@ public partial class SpaceOperationsHud : CanvasLayer
         HudKeycapFactory.SetButtonDisabled(_buildSpaceportButton, !canBuildSpaceport);
         HudKeycapFactory.SetButtonDisabled(_launchProbeButton, !canLaunchProbe);
         HudKeycapFactory.SetButtonDisabled(_launchColonyButton, !canLaunchColony);
+        UpdateExpandedSpaceButtons(spaceCatalog, canLaunchBuoy, canLaunchMiner, selectedUnit, canDeploy);
         _launchProbeButton.TooltipText = probeCost == SpaceUnitCostsAndSpecs.SpaceProbeLaunchCost
             ? Loc.Get("space.btn_probe_tooltip")
             : FormatSpaceLaunchTooltip(Loc.Get("space.btn_probe"), "P", probeCost);
@@ -548,7 +561,7 @@ public partial class SpaceOperationsHud : CanvasLayer
                 selectedUnit.MaxMovementPoints);
             _unitActionRow.Visible = true;
 
-            HudKeycapFactory.SetButtonDisabled(_autoExploreButton, false);
+            HudKeycapFactory.SetButtonDisabled(_autoExploreButton, selectedUnit.IsDeployed);
             HudKeycapFactory.SetButtonLabel(_autoExploreButton, _isUltraNarrow ? string.Empty : Loc.Get(selectedUnit.AutoExplore ? "space.btn_auto_on" : "space.btn_auto"));
             CivitasUiTheme.ApplyPillButtonTheme(
                 _autoExploreButton,
@@ -641,7 +654,7 @@ public partial class SpaceOperationsHud : CanvasLayer
 
     private static bool CanUseJumpGate(MultiScaleCampaignSession campaign, MapScale activeScale, SpaceUnitState? unit)
     {
-        if (unit is null)
+        if (unit is null || unit.IsDeployed)
         {
             return false;
         }
@@ -659,30 +672,5 @@ public partial class SpaceOperationsHud : CanvasLayer
         }
 
         return false;
-    }
-
-    private static Label CreateResourceLabel(Color color)
-    {
-        var label = new Label
-        {
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        label.AddThemeFontSizeOverride("font_size", 12);
-        label.AddThemeColorOverride("font_color", color);
-        return label;
-    }
-
-    private string FormatSpaceLaunchTooltip(string label, string keycap, ResourceYield cost)
-    {
-        var parts = new List<string>(7);
-        if (cost.Food > 0) parts.Add(Loc.Format("hud.sites.cost_food", cost.Food));
-        if (cost.Materials > 0) parts.Add(Loc.Format("hud.sites.cost_mat", cost.Materials));
-        if (cost.Energy > 0) parts.Add(Loc.Format("hud.sites.cost_eng", cost.Energy));
-        if (cost.SpaceMetals > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.SpaceMetals} {Loc.GetResourceName(Civitas.Core.Economy.ResourceKind.SpaceMetals)}"));
-        if (cost.FusionFuel > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.FusionFuel} {Loc.GetResourceName(Civitas.Core.Economy.ResourceKind.FusionFuel)}"));
-        if (cost.Exotics > 0) parts.Add(string.Create(CultureInfo.InvariantCulture, $"{cost.Exotics} {Loc.GetResourceName(Civitas.Core.Economy.ResourceKind.Exotics)}"));
-        if (cost.Credits > 0) parts.Add(Loc.Format("hud.sites.cost_cr", cost.Credits));
-        string costText = parts.Count > 0 ? string.Join(", ", parts) : "0";
-        return Loc.Format("space.btn_launch_tooltip_format", label, costText, keycap);
     }
 }

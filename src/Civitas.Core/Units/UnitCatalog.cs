@@ -1,11 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
+using Civitas.Core.World;
 
 namespace Civitas.Core.Units;
 
 /// <summary>
-/// Deterministic catalog of specifications for all six planetary <see cref="UnitKind"/> archetypes.
+/// Deterministic catalog of specifications for all ten planetary <see cref="UnitKind"/> archetypes.
 /// </summary>
 public static class UnitCatalog
 {
@@ -81,6 +83,58 @@ public static class UnitCatalog
         recruitmentCost: new ResourceYield(materials: 5, credits: 6),
         primaryActionKind: UnitActionKind.BuildRoad);
 
+    private static readonly UnitSpec ScoutSpec = new(
+        kind: UnitKind.Scout,
+        displayName: "Scout",
+        maxMovementPoints: 6,
+        maxActionPoints: 2,
+        visionRadius: 4,
+        combatStrength: 3,
+        stealthLevel: 0,
+        detectionLevel: 2,
+        recruitmentCost: new ResourceYield(food: 2, materials: 3, credits: 6),
+        primaryActionKind: UnitActionKind.SurveyArea,
+        domain: UnitDomain.Land);
+
+    private static readonly UnitSpec ExplorerShipSpec = new(
+        kind: UnitKind.ExplorerShip,
+        displayName: "Explorer Ship",
+        maxMovementPoints: 6,
+        maxActionPoints: 2,
+        visionRadius: 3,
+        combatStrength: 5,
+        stealthLevel: 0,
+        detectionLevel: 1,
+        recruitmentCost: new ResourceYield(food: 2, materials: 8, credits: 10),
+        primaryActionKind: UnitActionKind.ChartWaters,
+        domain: UnitDomain.Naval);
+
+    private static readonly UnitSpec EnvoySpec = new(
+        kind: UnitKind.Envoy,
+        displayName: "Envoy",
+        maxMovementPoints: 5,
+        maxActionPoints: 2,
+        visionRadius: 3,
+        combatStrength: 2,
+        stealthLevel: 0,
+        detectionLevel: 1,
+        recruitmentCost: new ResourceYield(food: 4, materials: 2, credits: 14),
+        primaryActionKind: UnitActionKind.DiplomaticMission,
+        domain: UnitDomain.Land);
+
+    private static readonly UnitSpec ReconAirshipSpec = new(
+        kind: UnitKind.ReconAirship,
+        displayName: "Recon Airship",
+        maxMovementPoints: 7,
+        maxActionPoints: 2,
+        visionRadius: 5,
+        combatStrength: 4,
+        stealthLevel: 0,
+        detectionLevel: 2,
+        recruitmentCost: new ResourceYield(materials: 8, energy: 4, credits: 14),
+        primaryActionKind: UnitActionKind.AerialRecon,
+        domain: UnitDomain.Air);
+
     private static readonly UnitSpec[] SpecsByKind =
     [
         SettlerSpec,
@@ -89,6 +143,10 @@ public static class UnitCatalog
         SecretPoliceSpec,
         BorderGuardSpec,
         RoadBuilderSpec,
+        ScoutSpec,
+        ExplorerShipSpec,
+        EnvoySpec,
+        ReconAirshipSpec,
     ];
 
     private static readonly UnitKind[] OrderedKinds =
@@ -99,6 +157,10 @@ public static class UnitCatalog
         UnitKind.SecretPolice,
         UnitKind.BorderGuard,
         UnitKind.RoadBuilder,
+        UnitKind.Scout,
+        UnitKind.ExplorerShip,
+        UnitKind.Envoy,
+        UnitKind.ReconAirship,
     ];
 
     /// <summary>Gets all planetary <see cref="UnitKind"/> values in canonical order.</summary>
@@ -154,6 +216,32 @@ public static class UnitKindExtensions
     /// <summary>Gets the strategic resource recruitment cost for <paramref name="kind"/>.</summary>
     public static ResourceYield GetRecruitmentCost(this UnitKind kind) => UnitCatalog.GetSpec(kind).RecruitmentCost;
 
+    /// <summary>Gets the operational <see cref="UnitDomain"/> for <paramref name="kind"/>.</summary>
+    public static UnitDomain GetDomain(this UnitKind kind) => UnitCatalog.GetSpec(kind).Domain;
+
+    /// <summary>
+    /// Returns whether <paramref name="kind"/> is permitted to traverse foreign borders under <paramref name="regime"/>.
+    /// </summary>
+    public static bool CanCrossForeignBorders(this UnitKind kind, BorderCrossingRegime regime)
+    {
+        if (!Enum.IsDefined(kind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "UnitKind must be a defined enum value.");
+        }
+
+        if (!Enum.IsDefined(regime))
+        {
+            throw new ArgumentOutOfRangeException(nameof(regime), regime, "BorderCrossingRegime must be a defined enum value.");
+        }
+
+        return kind switch
+        {
+            UnitKind.Envoy => regime is BorderCrossingRegime.Open or BorderCrossingRegime.Customs,
+            UnitKind.ReconAirship => regime == BorderCrossingRegime.Open,
+            _ => regime == BorderCrossingRegime.Open,
+        };
+    }
+
     /// <summary>Gets a human-readable label for <paramref name="actionKind"/>.</summary>
     public static string GetDisplayName(this UnitActionKind actionKind) =>
         actionKind switch
@@ -167,6 +255,10 @@ public static class UnitKindExtensions
             UnitActionKind.BuildRoad => "Build Road",
             UnitActionKind.Terraform => "Terraform",
             UnitActionKind.BuildImprovement => "Build Improvement",
+            UnitActionKind.SurveyArea => "Scout Survey",
+            UnitActionKind.ChartWaters => "Chart Waters",
+            UnitActionKind.DiplomaticMission => "Diplomatic Mission",
+            UnitActionKind.AerialRecon => "Aerial Recon",
             _ => throw new ArgumentOutOfRangeException(nameof(actionKind), actionKind, "UnitActionKind must be a defined enum value."),
         };
 }

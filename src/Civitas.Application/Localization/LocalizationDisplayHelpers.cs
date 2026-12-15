@@ -369,4 +369,83 @@ public static class LocalizationDisplayHelpers
         ArgumentNullException.ThrowIfNull(node);
         return localization.TryGet(node.Summary, out string localized) ? localized : node.Summary;
     }
+
+    public static string GetDiplomaticStanceName(this ILocalizationService localization, DiplomaticStance stance)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        return localization.Get($"enum.diplomatic_stance.{stance}");
+    }
+
+    public static string FormatUnitActionStatus(this ILocalizationService localization, UnitActionResult? result)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (result is null)
+        {
+            return string.Empty;
+        }
+
+        if (result.Succeeded)
+        {
+            if (result.ActionKind is UnitActionKind.SurveyArea or UnitActionKind.ChartWaters or UnitActionKind.AerialRecon &&
+                result.RevealedRadius > 0)
+            {
+                return localization.Format(
+                    "hud.unit_action.recon_revealed",
+                    localization.GetUnitActionName(result.ActionKind),
+                    result.RevealedRadius,
+                    result.RevealedTileCount);
+            }
+
+            if (result.ActionKind == UnitActionKind.DiplomaticMission &&
+                result.DiplomaticMissionCompleted &&
+                !string.IsNullOrWhiteSpace(result.DiplomaticRivalName) &&
+                result.DiplomaticNewStance is { } stance)
+            {
+                return localization.Format(
+                    "hud.unit_action.diplomatic_mission",
+                    result.DiplomaticRivalName,
+                    result.DiplomaticRelationDelta,
+                    localization.GetDiplomaticStanceName(stance),
+                    result.DiplomaticCreditsGained);
+            }
+
+            if (result.ActionKind == UnitActionKind.BuildImprovement &&
+                result.ImprovementBuilt &&
+                result.BuiltImprovementKind != TileImprovementKind.None)
+            {
+                (int col, int row) = result.TargetCoord.ToOffset();
+                return localization.Format(
+                    "hud.unit_action.improvement_built",
+                    localization.GetImprovementName(result.BuiltImprovementKind),
+                    col,
+                    row);
+            }
+        }
+        else if (result.ActionKind is UnitActionKind.SurveyArea or UnitActionKind.ChartWaters or UnitActionKind.AerialRecon or UnitActionKind.DiplomaticMission or UnitActionKind.BuildImprovement)
+        {
+            string actionName = localization.GetUnitActionName(result.ActionKind);
+            if (result.Summary.Contains("requires", StringComparison.Ordinal))
+            {
+                return localization.Format("hud.unit_action.no_ap", actionName);
+            }
+
+            if (result.Summary.Contains("within", StringComparison.Ordinal))
+            {
+                return localization.Format("hud.unit_action.out_of_range", actionName);
+            }
+
+            if (result.ActionKind == UnitActionKind.DiplomaticMission &&
+                result.Summary.Contains("No rival", StringComparison.Ordinal))
+            {
+                return localization.Get("hud.unit_action.no_diplomatic_target");
+            }
+
+            if (result.ActionKind != UnitActionKind.BuildImprovement)
+            {
+                return localization.Format("hud.unit_action.failed", actionName);
+            }
+        }
+
+        return result.Summary;
+    }
 }

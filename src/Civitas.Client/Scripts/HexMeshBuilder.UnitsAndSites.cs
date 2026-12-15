@@ -43,6 +43,18 @@ internal static partial class HexMeshBuilder
             case UnitKind.RoadBuilder:
                 AddRoadBuilderFigure(shadedSurface, emissiveSurface, basePos);
                 break;
+            case UnitKind.Scout:
+                AddSecretAgentFigure(shadedSurface, emissiveSurface, basePos);
+                break;
+            case UnitKind.ExplorerShip:
+                AddRoadBuilderFigure(shadedSurface, emissiveSurface, basePos);
+                break;
+            case UnitKind.Envoy:
+                AddSecretPoliceFigure(shadedSurface, emissiveSurface, basePos);
+                break;
+            case UnitKind.ReconAirship:
+                AddBorderGuardFigure(shadedSurface, emissiveSurface, basePos, ringColor);
+                break;
             default:
                 AddSettlerWagon(shadedSurface, emissiveSurface, basePos);
                 break;

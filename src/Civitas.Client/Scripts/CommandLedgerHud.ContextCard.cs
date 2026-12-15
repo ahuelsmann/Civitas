@@ -508,6 +508,10 @@ public partial class CommandLedgerHud
         AddRecruitUnitButton(_recruitUnitRow, UnitKind.BorderGuard);
         AddRecruitUnitButton(_recruitUnitRow, UnitKind.RoadBuilder);
         AddRecruitUnitButton(_recruitUnitRow, UnitKind.Settler);
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.Scout);
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.ExplorerShip);
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.Envoy);
+        AddRecruitUnitButton(_recruitUnitRow, UnitKind.ReconAirship);
         _recruitUnitScroll.AddChild(_recruitUnitRow);
 
         _actionsRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };

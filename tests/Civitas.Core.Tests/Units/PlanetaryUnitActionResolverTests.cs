@@ -83,6 +83,10 @@ internal sealed class PlanetaryUnitActionResolverTests
                         (UnitKind.SecretPolice, UnitActionKind.CounterIntelligence or UnitActionKind.Fortify) => true,
                         (UnitKind.BorderGuard, UnitActionKind.PatrolBorder or UnitActionKind.Fortify) => true,
                         (UnitKind.RoadBuilder, UnitActionKind.BuildRoad or UnitActionKind.Terraform or UnitActionKind.BuildImprovement) => true,
+                        (UnitKind.Scout, UnitActionKind.SurveyArea or UnitActionKind.Fortify) => true,
+                        (UnitKind.ExplorerShip, UnitActionKind.ChartWaters or UnitActionKind.BuildImprovement or UnitActionKind.Fortify) => true,
+                        (UnitKind.Envoy, UnitActionKind.DiplomaticMission or UnitActionKind.Fortify) => true,
+                        (UnitKind.ReconAirship, UnitActionKind.AerialRecon or UnitActionKind.Fortify) => true,
                         _ => false,
                     };
                     Assert.That(PlanetaryUnitActionResolver.CanPerformAction(uk, ak), Is.EqualTo(expected));

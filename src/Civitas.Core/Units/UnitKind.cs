@@ -22,4 +22,16 @@ public enum UnitKind
 
     /// <summary>Civil engineering unit capable of constructing planetary roads to accelerate travel.</summary>
     RoadBuilder = 5,
+
+    /// <summary>Fast light reconnaissance unit with high movement and extended sight range for early exploration.</summary>
+    Scout = 6,
+
+    /// <summary>Maritime exploration vessel crossing coastal and deep ocean waters to reveal distant continents and harvest marine deposits.</summary>
+    ExplorerShip = 7,
+
+    /// <summary>Diplomatic specialist capable of crossing open/customs borders peacefully and conducting trade missions.</summary>
+    Envoy = 8,
+
+    /// <summary>High-altitude atmospheric recon airship capable of flying over mountains, glaciers, and oceans with wide sight radius.</summary>
+    ReconAirship = 9,
 }

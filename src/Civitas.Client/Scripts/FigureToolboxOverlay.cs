@@ -1,6 +1,7 @@
 #if DEBUG
 using Civitas.Application.Localization;
 using Civitas.Application.Presentation;
+using Civitas.Core.World;
 using Godot;
 
 namespace Civitas.Client;
@@ -35,6 +36,10 @@ public partial class FigureToolboxOverlay : CanvasLayer
     private Button _closeButton = null!;
     private Label _unitsGroupLabel = null!;
     private Label _showcaseGroupLabel = null!;
+    private Label _spaceGroupLabel = null!;
+    private VBoxContainer _planetSectionsBox = null!;
+    private VBoxContainer _spaceSectionBox = null!;
+    private MapScale _activeScale = MapScale.Planet;
     private ScrollContainer _scrollContainer = null!;
     private VBoxContainer _itemsVBox = null!;
 
@@ -145,12 +150,26 @@ public partial class FigureToolboxOverlay : CanvasLayer
         _callbacks?.Closed();
     }
 
-    public void SetAvailable(bool available)
+    public void SetAvailable(bool available, MapScale activeScale = MapScale.Planet)
     {
+        bool scaleChanged = _activeScale != activeScale;
+        _activeScale = activeScale;
         _isAvailable = available;
         if (!available)
         {
             CancelDrag();
+        }
+
+        if (_planetSectionsBox is not null && _spaceSectionBox is not null)
+        {
+            bool isSpace = activeScale is MapScale.StarSystem or MapScale.Galaxy;
+            _planetSectionsBox.Visible = !isSpace;
+            _spaceSectionBox.Visible = isSpace;
+            if (scaleChanged)
+            {
+                _appliedLayout = null;
+                UpdatePanelHeightLimit();
+            }
         }
 
         if (_toolboxPanel is not null)
@@ -266,6 +285,7 @@ public partial class FigureToolboxOverlay : CanvasLayer
 
         RefreshEntryIcons();
         ApplyLocalization();
+        SetAvailable(_isAvailable, _activeScale);
         UpdatePanelHeightLimit();
     }
 

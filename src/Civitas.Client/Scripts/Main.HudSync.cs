@@ -275,9 +275,10 @@ public partial class Main
 #if DEBUG
         _figureToolbox?.SetAvailable(
             _compositionRoot.DeveloperToolsPolicy.IsEnabled &&
-            activeScale == MapScale.Planet &&
+            activeScale != MapScale.City &&
             !_hud.IsLedgerOpen &&
-            !_pauseMenu.IsOpen);
+            !_pauseMenu.IsOpen,
+            activeScale);
 #endif
 
         if (activeScale == MapScale.Planet)

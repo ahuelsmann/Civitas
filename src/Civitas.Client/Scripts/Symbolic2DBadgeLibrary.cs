@@ -102,6 +102,12 @@ internal enum SymbolicBadgeKind
     ShowcaseAltay = 90,
     ShowcaseKaan = 91,
     ShowcaseBayraktar = 92,
+    UnitScout = 93,
+    UnitExplorerShip = 94,
+    UnitEnvoy = 95,
+    UnitReconAirship = 96,
+    SpaceSensorBuoy = 97,
+    SpaceMiningVessel = 98,
 }
 
 /// <summary>
@@ -320,7 +326,19 @@ internal sealed partial class Symbolic2DBadgeLibrary : IDisposable
         UnitKind.SecretPolice => SymbolicBadgeKind.UnitSecretPolice,
         UnitKind.BorderGuard => SymbolicBadgeKind.UnitBorderGuard,
         UnitKind.RoadBuilder => SymbolicBadgeKind.UnitRoadBuilder,
+        UnitKind.Scout => SymbolicBadgeKind.UnitScout,
+        UnitKind.ExplorerShip => SymbolicBadgeKind.UnitExplorerShip,
+        UnitKind.Envoy => SymbolicBadgeKind.UnitEnvoy,
+        UnitKind.ReconAirship => SymbolicBadgeKind.UnitReconAirship,
         _ => SymbolicBadgeKind.SettlerWagon,
+    };
+
+    public static SymbolicBadgeKind ToSpaceUnitBadgeKind(Civitas.Core.Space.SpaceUnitKind kind) => kind switch
+    {
+        Civitas.Core.Space.SpaceUnitKind.SpaceProbe => SymbolicBadgeKind.SpaceProbe,
+        Civitas.Core.Space.SpaceUnitKind.SensorBuoy => SymbolicBadgeKind.SpaceSensorBuoy,
+        Civitas.Core.Space.SpaceUnitKind.MiningVessel => SymbolicBadgeKind.SpaceMiningVessel,
+        _ => SymbolicBadgeKind.ColonyShip,
     };
 
     public static SymbolicBadgeKind ToShowcaseBadgeKind(ShowcaseFigureKind kind) => kind switch

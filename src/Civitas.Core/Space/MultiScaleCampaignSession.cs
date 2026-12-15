@@ -287,6 +287,34 @@ public sealed partial class MultiScaleCampaignSession
     }
 
     /// <summary>
+    /// Launches a <see cref="SpaceUnitKind.SensorBuoy"/> from Earth orbit in <see cref="HomeStarSystemSession"/>.
+    /// </summary>
+    public SpaceUnitState? LaunchSensorBuoy()
+    {
+        if (!GameContentCatalog.IsSpaceUnitUnlocked(ContentCatalog, SpaceUnitKind.SensorBuoy, HomePlanetSession.Progression))
+        {
+            return null;
+        }
+
+        SyncSpaceportStatus(HomeStarSystemSession);
+        return HomeStarSystemSession.LaunchSensorBuoy(EmpireStockpile);
+    }
+
+    /// <summary>
+    /// Launches a <see cref="SpaceUnitKind.MiningVessel"/> from Earth orbit in <see cref="HomeStarSystemSession"/>.
+    /// </summary>
+    public SpaceUnitState? LaunchMiningVessel()
+    {
+        if (!GameContentCatalog.IsSpaceUnitUnlocked(ContentCatalog, SpaceUnitKind.MiningVessel, HomePlanetSession.Progression))
+        {
+            return null;
+        }
+
+        SyncSpaceportStatus(HomeStarSystemSession);
+        return HomeStarSystemSession.LaunchMiningVessel(EmpireStockpile);
+    }
+
+    /// <summary>
     /// Lands Colony Ship <paramref name="unitId"/> in <see cref="ActiveStarSystemSession"/>, lazily materializing
     /// the target celestial body's deterministic <see cref="PlanetMap"/> and <see cref="PlanetTurnSession"/>.
     /// </summary>
@@ -382,7 +410,7 @@ public sealed partial class MultiScaleCampaignSession
     /// </summary>
     public bool TryTransitJumpGateToGalaxy(int starSystemUnitId, out SpaceUnitState? galaxyUnit)
     {
-        if (!ActiveStarSystemSession.TryGetUnit(starSystemUnitId, out SpaceUnitState? unit) || unit is null)
+        if (!ActiveStarSystemSession.TryGetUnit(starSystemUnitId, out SpaceUnitState? unit) || unit is null || unit.IsDeployed)
         {
             galaxyUnit = null;
             return false;
@@ -412,7 +440,7 @@ public sealed partial class MultiScaleCampaignSession
     /// </summary>
     public bool TryEnterStarSystemFromGalaxy(int galaxyUnitId, out SpaceUnitState? systemUnit)
     {
-        if (!GalaxySession.TryGetUnit(galaxyUnitId, out SpaceUnitState? unit) || unit is null)
+        if (!GalaxySession.TryGetUnit(galaxyUnitId, out SpaceUnitState? unit) || unit is null || unit.IsDeployed)
         {
             systemUnit = null;
             return false;

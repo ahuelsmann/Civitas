@@ -164,6 +164,8 @@ public sealed partial class MultiScaleCampaignSession
                 SpaceUnitKind.SpaceProbe => SpaceUnitCostsAndSpecs.SpaceProbeLaunchCost,
                 SpaceUnitKind.ColonyShip => SpaceUnitCostsAndSpecs.ColonyShipLaunchCost,
                 SpaceUnitKind.Freighter => SpaceUnitCostsAndSpecs.FreighterLaunchCost,
+                SpaceUnitKind.SensorBuoy => SpaceUnitCostsAndSpecs.SensorBuoyLaunchCost,
+                SpaceUnitKind.MiningVessel => SpaceUnitCostsAndSpecs.MiningVesselLaunchCost,
                 _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported space unit kind."),
             };
         return SpaceUnitCostsAndSpecs.CanAfford(EmpireStockpile, cost);

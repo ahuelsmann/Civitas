@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 
 namespace Civitas.Core.Units;
@@ -20,11 +21,17 @@ public sealed record UnitSpec
         int stealthLevel,
         int detectionLevel,
         ResourceYield recruitmentCost,
-        UnitActionKind primaryActionKind)
+        UnitActionKind primaryActionKind,
+        UnitDomain domain = UnitDomain.Land)
     {
         if (!Enum.IsDefined(kind))
         {
             throw new ArgumentOutOfRangeException(nameof(kind), kind, "UnitKind must be a defined enum value.");
+        }
+
+        if (!Enum.IsDefined(domain))
+        {
+            throw new ArgumentOutOfRangeException(nameof(domain), domain, "UnitDomain must be a defined enum value.");
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
@@ -53,6 +60,7 @@ public sealed record UnitSpec
         DetectionLevel = detectionLevel;
         RecruitmentCost = recruitmentCost;
         PrimaryActionKind = primaryActionKind;
+        Domain = domain;
     }
 
     /// <summary>Gets the unit archetype.</summary>
@@ -61,7 +69,7 @@ public sealed record UnitSpec
     /// <summary>Gets the human-readable display name.</summary>
     public string DisplayName { get; }
 
-    /// <summary>Gets the maximum land movement points restored each turn.</summary>
+    /// <summary>Gets the maximum movement points restored each turn.</summary>
     public int MaxMovementPoints { get; }
 
     /// <summary>Gets the maximum action points restored each turn.</summary>
@@ -84,4 +92,7 @@ public sealed record UnitSpec
 
     /// <summary>Gets the primary specialized action associated with this unit archetype.</summary>
     public UnitActionKind PrimaryActionKind { get; }
+
+    /// <summary>Gets the operational movement domain for this unit archetype.</summary>
+    public UnitDomain Domain { get; }
 }

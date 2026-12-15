@@ -154,15 +154,7 @@ public partial class Main : Node3D
         AddChild(_pauseMenu);
 
         _spaceHud = _compositionRoot.CreateSpaceOperationsHud();
-        _spaceHud.Initialize(new SpaceHudCallbacks(
-            BuildSpaceport: TryBuildSpaceportFromAction,
-            LaunchProbe: TryLaunchProbeFromAction,
-            LaunchColonyShip: TryLaunchColonyShipFromAction,
-            ToggleAutoExplore: TryToggleAutoExploreFromAction,
-            LandColonyShip: TryLandColonyShipFromAction,
-            TransitJumpGate: TryTransitJumpGateFromAction,
-            SwitchToPlanet: SwitchToPlanetFromAction,
-            SwitchToHomeSystem: SwitchToHomeSystemFromAction));
+        InitializeSpaceHudCallbacks();
         AddChild(_spaceHud);
 
         _cameraRig = CivitasClientCompositionRoot.CreateCameraRig();
@@ -358,7 +350,7 @@ public partial class Main : Node3D
 
 #if DEBUG
         bool devEnabled = _compositionRoot.DeveloperToolsPolicy.IsEnabled;
-        _figureToolbox.SetAvailable(devEnabled && activeScale == MapScale.Planet && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen);
+        _figureToolbox.SetAvailable(devEnabled && activeScale != MapScale.City && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen, activeScale);
         _developerTools.SetAvailable(devEnabled && !_hud.IsLedgerOpen && !_pauseMenu.IsOpen);
         _developerTools.UpdateDiagnostics(
             _activeSeed,

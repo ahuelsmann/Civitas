@@ -17,8 +17,9 @@ internal sealed class FigureToolboxCatalogTests
         {
             Assert.That(FigureToolboxCatalog.StandardUnitEntries, Has.Count.EqualTo(Enum.GetValues<UnitKind>().Length));
             Assert.That(FigureToolboxCatalog.ShowcaseEntries, Has.Count.EqualTo(Enum.GetValues<ShowcaseFigureKind>().Length));
-            Assert.That(FigureToolboxCatalog.AllEntries, Has.Count.EqualTo(10));
-            Assert.That(FigureToolboxCatalog.AllEntries.Select(static e => e.Id).Distinct(StringComparer.Ordinal).Count(), Is.EqualTo(10));
+            Assert.That(FigureToolboxCatalog.SpaceUnitEntries, Has.Count.EqualTo(Enum.GetValues<Civitas.Core.Space.SpaceUnitKind>().Length));
+            Assert.That(FigureToolboxCatalog.AllEntries, Has.Count.EqualTo(19));
+            Assert.That(FigureToolboxCatalog.AllEntries.Select(static e => e.Id).Distinct(StringComparer.Ordinal).Count(), Is.EqualTo(19));
         }
 
         foreach (UnitKind unitKind in Enum.GetValues<UnitKind>())
