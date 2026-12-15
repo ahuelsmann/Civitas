@@ -186,7 +186,7 @@ public partial class Main : Node3D
 #else
             static () => false,
 #endif
-            IsPendingScaleTransition);
+            IsPendingScaleTransition, _sceneBuilder.GetPlanetWrapMaxOrthoSize);
 
         ApplyStartupSceneAndCameraSettings(startupSettings);
         InitializeYieldOverlay();

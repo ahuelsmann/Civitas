@@ -1,4 +1,6 @@
+using Civitas.Application.Presentation;
 using Civitas.Core.Simulation;
+using Civitas.Core.World;
 using Godot;
 
 namespace Civitas.Client;
@@ -184,5 +186,179 @@ public partial class MultiScaleCameraRig
             _targetPosition.Z = Math.Clamp(_targetPosition.Z, bounds.MinZ, bounds.MaxZ);
             _smoothedTargetPosition.Z = Math.Clamp(_smoothedTargetPosition.Z, bounds.MinZ, bounds.MaxZ);
         }
+    }
+
+    private void UpdatePlanetOrthoBoundsAndExitIntent()
+    {
+        if (_activeScale != MapScale.Planet)
+        {
+            _pendingPlanetScaleExit = false;
+            return;
+        }
+
+        float effectiveMaxOrtho = GetEffectivePlanetMaxOrthoSize();
+        if (_pendingPlanetScaleExit)
+        {
+            if (_targetOrthoSize > effectiveMaxOrtho)
+            {
+                return;
+            }
+
+            _pendingPlanetScaleExit = false;
+        }
+
+        if (_targetOrthoSize > effectiveMaxOrtho)
+        {
+            _targetOrthoSize = effectiveMaxOrtho;
+        }
+
+        if (_currentOrthoSize > effectiveMaxOrtho)
+        {
+            _currentOrthoSize = effectiveMaxOrtho;
+        }
+    }
+
+    private float GetEffectivePlanetMaxOrthoSize()
+    {
+        if (_planetMaxOrthoSizeResolver is null)
+        {
+            return PlanetMaxOrthoSize;
+        }
+
+        float aspectRatio = GetViewportAspectRatio();
+        float worstCasePitchRad = Mathf.DegToRad(IsometricPitchDegrees);
+        float resolved = _planetMaxOrthoSizeResolver(aspectRatio, worstCasePitchRad, PlanetMaxOrthoSize, PlanetMinOrthoSize);
+        return float.IsFinite(resolved)
+            ? Math.Clamp(resolved, PlanetMinOrthoSize, PlanetMaxOrthoSize)
+            : PlanetMaxOrthoSize;
+    }
+
+    private float GetEffectivePlanetExitMaxOrthoSize() =>
+        PlanetWrapCoverageCalculator.ComputePlanetToStarSystemExitOrthoSize(
+            GetEffectivePlanetMaxOrthoSize(),
+            PlanetMaxOrthoSize,
+            PlanetExitToStarSystemTargetMaxOrthoSize);
+
+    private float GetEffectivePlanetLandingOrthoSize() =>
+        PlanetWrapCoverageCalculator.ComputeStarSystemToPlanetLandingOrthoSize(
+            GetEffectivePlanetMaxOrthoSize(),
+            PlanetMaxOrthoSize,
+            StarSystemToPlanetLandingOrthoSize,
+            PlanetMinOrthoSize);
+
+    private float GetViewportAspectRatio()
+    {
+        Viewport? viewport = GetViewport();
+        if (viewport is null)
+        {
+            return 16.0f / 9.0f;
+        }
+
+        Vector2 size = viewport.GetVisibleRect().Size;
+        if (!float.IsFinite(size.X) || !float.IsFinite(size.Y) || size.X <= 0.0f || size.Y <= 0.0f)
+        {
+            return 16.0f / 9.0f;
+        }
+
+        return size.X / size.Y;
+    }
+
+    private (float MinOrtho, float MaxOrtho) GetComfortableOrthoBounds(MapScale scale) => scale switch
+    {
+        MapScale.City => (CityMinOrthoSize, CityMaxOrthoSize),
+        MapScale.Planet => (PlanetMinOrthoSize, GetEffectivePlanetMaxOrthoSize()),
+        MapScale.StarSystem => (StarSystemMinOrthoSize, StarSystemMaxOrthoSize),
+        MapScale.Galaxy => (GalaxyMinOrthoSize, GalaxyMaxOrthoSize),
+        _ => (PlanetMinOrthoSize, GetEffectivePlanetMaxOrthoSize()),
+    };
+
+    private static float? GetDrillDownBreakTargetOrthoSize(MapScale scale) => scale switch
+    {
+        MapScale.Planet => PlanetEnterCityTargetMinOrthoSize,
+        MapScale.StarSystem => StarSystemEnterPlanetTargetMinOrthoSize,
+        MapScale.Galaxy => GalaxyEnterStarSystemTargetMinOrthoSize,
+        _ => null,
+    };
+
+    private float? GetExitUpBreakTargetOrthoSize(MapScale scale) => scale switch
+    {
+        MapScale.City => CityExitToPlanetTargetMaxOrthoSize,
+        MapScale.Planet => GetEffectivePlanetExitMaxOrthoSize(),
+        MapScale.StarSystem => StarSystemExitToGalaxyTargetMaxOrthoSize,
+        _ => null,
+    };
+
+    private (float MinOrtho, float MaxOrtho) GetProgressBounds(MapScale scale) => scale switch
+    {
+        MapScale.City => (CityMinOrthoSize, CityMaxOrthoSize),
+        MapScale.Planet => (PlanetEnterCityThresholdOrthoSize, GetEffectivePlanetMaxOrthoSize()),
+        MapScale.StarSystem => (StarSystemEnterPlanetThresholdOrthoSize, StarSystemMaxOrthoSize),
+        MapScale.Galaxy => (GalaxyEnterStarSystemThresholdOrthoSize, GalaxyMaxOrthoSize),
+        _ => (PlanetEnterCityThresholdOrthoSize, GetEffectivePlanetMaxOrthoSize()),
+    };
+
+    private Vector3 GetWrappedRenderTargetPosition()
+    {
+        if (_activeScale != MapScale.Planet || _planetWrapPeriodXResolver is null)
+        {
+            return _smoothedTargetPosition;
+        }
+
+        float periodX = _planetWrapPeriodXResolver();
+        if (periodX <= 0.0f)
+        {
+            return _smoothedTargetPosition;
+        }
+
+        float centerX = _worldCenterResolver().X;
+        float minX = centerX - (periodX * 0.5f);
+        float wrappedX = WrapPeriodicCoordinate(_smoothedTargetPosition.X, minX, periodX);
+        return new Vector3(wrappedX, _smoothedTargetPosition.Y, _smoothedTargetPosition.Z);
+    }
+
+    private bool WrapPlanetTargetX()
+    {
+        if (_activeScale != MapScale.Planet || _planetWrapPeriodXResolver is null)
+        {
+            return false;
+        }
+
+        float periodX = _planetWrapPeriodXResolver();
+        if (periodX <= 0.0f)
+        {
+            return false;
+        }
+
+        float centerX = _worldCenterResolver().X;
+        float minX = centerX - (periodX * 0.5f);
+        float maxX = centerX + (periodX * 0.5f);
+
+        if (_targetPosition.X >= minX && _targetPosition.X < maxX)
+        {
+            return false;
+        }
+
+        float wrappedX = WrapPeriodicCoordinate(_targetPosition.X, minX, periodX);
+        float shift = wrappedX - _targetPosition.X;
+        if (shift != 0.0f)
+        {
+            _targetPosition.X = wrappedX;
+            _smoothedTargetPosition.X += shift;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static float WrapPeriodicCoordinate(float value, float minValue, float period)
+    {
+        float offset = (value - minValue) % period;
+        if (offset < 0.0f)
+        {
+            offset += period;
+        }
+
+        float wrapped = minValue + offset;
+        return wrapped >= minValue + period ? minValue : wrapped;
     }
 }

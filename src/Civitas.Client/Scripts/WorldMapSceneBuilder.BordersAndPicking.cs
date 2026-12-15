@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Presentation;
 using Civitas.Core.Catalogs;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
@@ -461,13 +462,25 @@ internal sealed partial class WorldMapSceneBuilder
     }
 
     // One shared wrap margin for terrain, fog, overlays and picking so zoomed-out seam copies never reveal
-    // unexplored terrain; scales with map width (160 cols -> 154-col margin, ~267 units) so even a 45°-yawed 16:9 max zoom-out (192 ortho, ~249 units) stays covered.
+    // unexplored terrain across the full East-West period (0..Width columns on each side).
     private int GetEffectiveWrapMarginCols() => GetEffectiveWrapMarginCols(PlanetDimensions);
 
     private static int GetEffectiveWrapMarginCols(HexMapDimensions dimensions) =>
-        dimensions.WrapsEastWest
-            ? Math.Min(dimensions.Width, Math.Max(PlanetWrapMarginCols, ((dimensions.Width * 15) / 16) + 4))
-            : 0;
+        PlanetWrapCoverageCalculator.ComputeEffectiveWrapMarginCols(dimensions);
+
+    internal float GetPlanetWrapMaxOrthoSize(
+        float aspectRatio,
+        float worstCasePitchRadians,
+        float requestedMaxOrthoSize,
+        float minOrthoSize) =>
+        PlanetWrapCoverageCalculator.ComputeMaxSafePlanetOrthoSize(
+            PlanetDimensions,
+            PlanetHexRadius,
+            GetEffectiveWrapMarginCols(),
+            aspectRatio,
+            worstCasePitchRadians,
+            requestedMaxOrthoSize,
+            minOrthoSize);
 
     private void AddConformingRoadRibbon(
         SurfaceTool surface,

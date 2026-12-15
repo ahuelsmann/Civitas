@@ -26,7 +26,6 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 {
     public const float PlanetHexRadius = 1.0f;
     public const float SpaceHexRadius = 1.15f;
-    private const int PlanetWrapMarginCols = 30;
     private const int PlanetPolarApronRows = 8;
     private const int SpaceNebulaApronMargin = 5;
     private const float StarSystemScaleFactor = 2.2f;
