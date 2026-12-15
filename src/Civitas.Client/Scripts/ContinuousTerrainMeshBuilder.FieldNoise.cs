@@ -6,6 +6,28 @@ namespace Civitas.Client;
 
 internal sealed partial class ContinuousTerrainField
 {
+    private (float Jx, float Jz) EvaluateVertexJitter(int ix, int iz)
+    {
+        if (iz == 0 || iz == _nz - 1)
+        {
+            return (0.0f, 0.0f);
+        }
+
+        if (!_dimensions.WrapsEastWest && (ix == 0 || ix == _nx - 1))
+        {
+            return (0.0f, 0.0f);
+        }
+
+        int canonIx = _dimensions.WrapsEastWest ? Mod(ix, _nx) : ix;
+        uint hash = unchecked((uint)((canonIx * 73856093) ^ (iz * 19349663) ^ 0x51A7));
+        hash ^= hash >> 16;
+        hash *= 0x7FEB352Du;
+        hash ^= hash >> 15;
+        float ux = ((hash & 0xFFFF) / 65535.0f) - 0.5f;
+        float uz = (((hash >> 16) & 0xFFFF) / 65535.0f) - 0.5f;
+        return (ux * _stepX * 0.28f, uz * _stepZ * 0.28f);
+    }
+
     private (float Wx, float Wz) EvaluatePeriodicWarp(float wx, float wz, float amp)
     {
         float nx = (PeriodicFbm(wx, wz, scale: 0.44f, octaves: 2, seedOff: 2.3f) - 0.5f) * 2.0f;

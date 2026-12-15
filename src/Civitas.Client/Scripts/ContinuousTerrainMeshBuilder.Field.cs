@@ -1,3 +1,4 @@
+using Civitas.Application.Presentation;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Universe;
@@ -26,6 +27,7 @@ internal sealed partial class ContinuousTerrainField
         public required float BaseHeight { get; init; }
         public required float ShallowTarget { get; init; }
         public required Color LandColor { get; init; }
+        public required bool IsRiverFloodplain { get; init; }
     }
 
     internal readonly struct GridVertex
@@ -34,6 +36,9 @@ internal sealed partial class ContinuousTerrainField
         public required Vector3 Normal { get; init; }
         public required Color LandColor { get; init; }
         public required float Shallow { get; init; }
+        public required Color BiomeWeights0 { get; init; }
+        public required Color BiomeWeights1 { get; init; }
+        public required Color BiomeWeights2 { get; init; }
     }
 
     private readonly HexMapDimensions _dimensions;
@@ -118,6 +123,8 @@ internal sealed partial class ContinuousTerrainField
         _wrapPeriodX = _dimensions.WrapsEastWest ? _dimensions.Width * _colSpacing : 0.0f;
         _hasLiquidOcean = bodyKind is PlanetBodyKind.Terrestrial or PlanetBodyKind.IceWorld;
 
+        HashSet<HexCoord>? riverFloodplainTiles = BuildRiverFloodplainTileSet(planetMap, bodyKind);
+
         _tiles = new TileSample[_dimensions.Width * _dimensions.Height];
         for (int row = 0; row < _dimensions.Height; row++)
         {
@@ -139,6 +146,8 @@ internal sealed partial class ContinuousTerrainField
                     _ => 1.0f,
                 };
                 Color biomeCol = ResolveSunnyBiomeColor(kind, variant, bodyKind, skin, col, row);
+                bool isRiverFloodplain = riverFloodplainTiles is not null &&
+                    riverFloodplainTiles.Contains(HexCoord.FromOffset(col, row));
 
                 _tiles[idx] = new TileSample
                 {
@@ -147,6 +156,7 @@ internal sealed partial class ContinuousTerrainField
                     BaseHeight = baseH,
                     ShallowTarget = shallow,
                     LandColor = biomeCol,
+                    IsRiverFloodplain = isRiverFloodplain,
                 };
             }
         }
@@ -272,6 +282,9 @@ internal sealed partial class ContinuousTerrainField
                     Normal = Vector3.Up,
                     LandColor = sample.LandColor,
                     Shallow = sample.Shallow,
+                    BiomeWeights0 = sample.BiomeWeights0,
+                    BiomeWeights1 = sample.BiomeWeights1,
+                    BiomeWeights2 = sample.BiomeWeights2,
                 };
             }
         });
@@ -317,33 +330,20 @@ internal sealed partial class ContinuousTerrainField
                 Normal = computedNormals[i],
                 LandColor = cur.LandColor,
                 Shallow = cur.Shallow,
+                BiomeWeights0 = cur.BiomeWeights0,
+                BiomeWeights1 = cur.BiomeWeights1,
+                BiomeWeights2 = cur.BiomeWeights2,
             };
         }
     }
 
-    private (float Jx, float Jz) EvaluateVertexJitter(int ix, int iz)
-    {
-        if (iz == 0 || iz == _nz - 1)
-        {
-            return (0.0f, 0.0f);
-        }
-
-        if (!_dimensions.WrapsEastWest && (ix == 0 || ix == _nx - 1))
-        {
-            return (0.0f, 0.0f);
-        }
-
-        int canonIx = _dimensions.WrapsEastWest ? Mod(ix, _nx) : ix;
-        uint hash = unchecked((uint)((canonIx * 73856093) ^ (iz * 19349663) ^ 0x51A7));
-        hash ^= hash >> 16;
-        hash *= 0x7FEB352Du;
-        hash ^= hash >> 15;
-        float ux = ((hash & 0xFFFF) / 65535.0f) - 0.5f;
-        float uz = (((hash >> 16) & 0xFFFF) / 65535.0f) - 0.5f;
-        return (ux * _stepX * 0.28f, uz * _stepZ * 0.28f);
-    }
-
-    private readonly record struct FieldSample(float TerrainBedY, Color LandColor, float Shallow);
+    private readonly record struct FieldSample(
+        float TerrainBedY,
+        Color LandColor,
+        float Shallow,
+        Color BiomeWeights0,
+        Color BiomeWeights1,
+        Color BiomeWeights2);
 
     private FieldSample EvaluateFieldPoint(float worldX, float worldZ)
     {
@@ -370,6 +370,7 @@ internal sealed partial class ContinuousTerrainField
         float tundraW = 0.0f;
         float dunesW = 0.0f;
         float marshW = 0.0f;
+        BiomeWeightAccumulator biomeWeights = default;
 
         float nearestMtnDistSq = float.MaxValue;
         float nearestVolcDistSq = float.MaxValue;
@@ -407,6 +408,7 @@ internal sealed partial class ContinuousTerrainField
                     colorSumR += w * tile.LandColor.R;
                     colorSumG += w * tile.LandColor.G;
                     colorSumB += w * tile.LandColor.B;
+                    biomeWeights.AddTileWeight(tile.Kind, _bodyKind, tile.IsRiverFloodplain, w);
                 }
 
                 if (tile.Kind == TerrainKind.Mountain)
@@ -474,7 +476,7 @@ internal sealed partial class ContinuousTerrainField
 
         if (_bodyKind == PlanetBodyKind.Moon)
         {
-            (float moonY, Color moonCol) = EvaluateLunarField(
+            (float moonY, Color moonCol, Color moonW0, Color moonW1, Color moonW2) = EvaluateLunarField(
                 wx,
                 worldZ,
                 baseLandY,
@@ -482,12 +484,12 @@ internal sealed partial class ContinuousTerrainField
                 rollingNoise,
                 hillsN,
                 dunesN);
-            return new FieldSample(moonY, moonCol, 0.0f);
+            return new FieldSample(moonY, moonCol, 0.0f, moonW0, moonW1, moonW2);
         }
 
         if (_bodyKind == PlanetBodyKind.DesertWorld && _planetKind == PlanetKind.Mars)
         {
-            (float marsY, Color marsCol) = EvaluateMarsField(
+            (float marsY, Color marsCol, Color marsW0, Color marsW1, Color marsW2) = EvaluateMarsField(
                 wx,
                 worldZ,
                 baseLandY,
@@ -500,7 +502,7 @@ internal sealed partial class ContinuousTerrainField
                 snowN,
                 dunesN,
                 nearestVolcDistSq);
-            return new FieldSample(marsY, marsCol, 0.0f);
+            return new FieldSample(marsY, marsCol, 0.0f, marsW0, marsW1, marsW2);
         }
 
         // Elevation sculpting: rolling hills, grand merged mountain massifs, and seamless volcano calderas.
@@ -550,7 +552,14 @@ internal sealed partial class ContinuousTerrainField
                     : _skin.BeachSandTopColor;
             Color wetSand = shoreSand.Darkened(0.10f);
             Color blendedShore = wetSand.Lerp(shoreSand, SmoothStep(0.42f, 0.56f, landWeight));
-            finalColor = finalColor.Lerp(blendedShore, Math.Clamp(beachBand, 0.0f, 1.0f));
+            float clampedBeach = Math.Clamp(beachBand, 0.0f, 1.0f);
+            finalColor = finalColor.Lerp(blendedShore, clampedBeach);
+            BiomePbrLayer shoreLayer = snowN > 0.42f
+                ? BiomePbrLayer.SnowIce
+                : tundraN > 0.48f
+                    ? BiomePbrLayer.Rocky
+                    : BiomePbrLayer.Desert;
+            biomeWeights.BlendTowards(shoreLayer, clampedBeach);
         }
 
         float elevAbovePlains = bedY - 0.26f;
@@ -562,19 +571,24 @@ internal sealed partial class ContinuousTerrainField
             Color graniteWarm = Color.FromHtml("#87796C");
             Color graniteCool = Color.FromHtml("#6E645B");
             Color rockCol = graniteCool.Lerp(graniteWarm, Math.Clamp(0.45f + (ridgeNoise * 0.5f), 0.0f, 1.0f));
-            finalColor = finalColor.Lerp(rockCol, Math.Clamp(rockMask, 0.0f, 1.0f));
+            float clampedRock = Math.Clamp(rockMask, 0.0f, 1.0f);
+            finalColor = finalColor.Lerp(rockCol, clampedRock);
+            biomeWeights.BlendTowards(BiomePbrLayer.Rocky, clampedRock);
 
             float volcanoSuppress = 1.0f - Math.Clamp((volcanoN * 2.5f) + (volcanoLift * 1.5f), 0.0f, 1.0f);
             float snowElevation = elevAbovePlains + (rockNoise * 0.85f) + ((ridgeNoise - 0.5f) * 0.14f);
             float snowMask = SmoothStep(1.16f, 1.50f, snowElevation) * Math.Clamp(mtnEnvelope * 1.40f, 0.0f, 1.0f) * volcanoSuppress;
             Color snowCap = Color.FromHtml("#F2F6FA");
-            finalColor = finalColor.Lerp(snowCap, Math.Clamp(snowMask, 0.0f, 1.0f));
+            float clampedSnow = Math.Clamp(snowMask, 0.0f, 1.0f);
+            finalColor = finalColor.Lerp(snowCap, clampedSnow);
+            biomeWeights.BlendTowards(BiomePbrLayer.SnowIce, clampedSnow);
 
             if (volcanoN > 0.15f || volcanoLift > 0.10f)
             {
                 float volcBlend = Math.Clamp(MathF.Max(volcanoN * 1.25f, volcanoLift * 1.35f), 0.0f, 1.0f);
                 Color basalt = Color.FromHtml("#4A3F3B");
                 finalColor = finalColor.Lerp(basalt, volcBlend);
+                biomeWeights.BlendTowards(BiomePbrLayer.Rocky, volcBlend);
             }
         }
 
@@ -587,7 +601,8 @@ internal sealed partial class ContinuousTerrainField
             1.0f);
 
         float shallow = ComputeWaterShallowness(wx, worldZ, landWeight, shallowSum * invSumW);
-        return new FieldSample(bedY, finalColor, shallow);
+        (Color w0, Color w1, Color w2) = biomeWeights.ToNormalizedColors();
+        return new FieldSample(bedY, finalColor, shallow, w0, w1, w2);
     }
 
     private float ComputeWaterShallowness(float wx, float wz, float landWeight, float baseShallow)
@@ -624,6 +639,7 @@ internal sealed partial class ContinuousTerrainField
                     BaseHeight = WaterLevel,
                     ShallowTarget = 0.0f,
                     LandColor = _skin.BeachSandTopColor,
+                    IsRiverFloodplain = false,
                 };
             }
 

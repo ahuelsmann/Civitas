@@ -6,7 +6,7 @@ namespace Civitas.Client;
 
 internal sealed partial class ContinuousTerrainField
 {
-    private (float BedY, Color Color) EvaluateLunarField(
+    private (float BedY, Color Color, Color Weights0, Color Weights1, Color Weights2) EvaluateLunarField(
         float wx,
         float wz,
         float baseLandY,
@@ -44,7 +44,8 @@ internal sealed partial class ContinuousTerrainField
             Math.Clamp(blendedColor.B + (shift * 1.03f), 0.07f, 0.92f),
             1.0f);
 
-        return (bedY, finalColor);
+        (Color w0, Color w1, Color w2) = BuildLunarBiomeWeights(hillsN, mareMask, craterTint);
+        return (bedY, finalColor, w0, w1, w2);
     }
 
     private void SampleLunarCraterLayer(
@@ -149,7 +150,7 @@ internal sealed partial class ContinuousTerrainField
         return Math.Clamp(mareWeight / 4.0f, 0.0f, 1.0f);
     }
 
-    private (float BedY, Color Color) EvaluateMarsField(
+    private (float BedY, Color Color, Color Weights0, Color Weights1, Color Weights2) EvaluateMarsField(
         float wx,
         float wz,
         float baseLandY,
@@ -221,7 +222,8 @@ internal sealed partial class ContinuousTerrainField
             Math.Clamp(finalColor.B + (grain * 0.55f), 0.04f, 0.90f),
             1.0f);
 
-        return (bedY, finalColor);
+        (Color w0, Color w1, Color w2) = BuildMarsBiomeWeights(dunesN, mesaMask, canyonWallMask, volcanoN, shieldLift, snowN);
+        return (bedY, finalColor, w0, w1, w2);
     }
 
     private float EvaluateOlympusMonsShieldDome(float wx, float wz)

@@ -1,39 +1,38 @@
+using Civitas.Application.Presentation;
 using Godot;
 
 namespace Civitas.Client;
 
 /// <summary>
-/// Generates deterministic, seamlessly tileable, mipmapped PBR surface textures
-/// (terrain detail albedo, tangent-space normal map, roughness map, and water ripple normal map)
-/// once per session using periodic toroidal lattice noise with zero external binary assets.
+/// Generates and caches deterministic, seamlessly tileable, mipmapped per-biome PBR
+/// <see cref="Texture2DArray"/> layers (albedo grain, tangent-space normal map, and packed
+/// roughness/sparkle/AO properties) plus the shared water ripple normal map once per session.
 /// CPU byte synthesis runs off-thread via <see cref="Parallel"/> and <see cref="PrewarmTextureBuffersAsync"/>,
-/// while Godot <see cref="ImageTexture"/> uploads remain strictly on the Godot main thread.
+/// while Godot <see cref="Texture2DArray"/> and <see cref="ImageTexture"/> uploads run on the main thread.
 /// </summary>
 internal static class PbrTerrainTextureFactory
 {
-    public const int TextureSize = 256;
+    public const int TextureSize = BiomePbrTextureSynthesizer.DefaultTextureSize;
 
-    private sealed record TerrainTextureBuffers(
-        byte[] AlbedoRgb8,
-        byte[] NormalRgb8,
-        byte[] RoughnessL8);
+    internal sealed record BiomePbrTextureSet(
+        Texture2DArray Albedo,
+        Texture2DArray Normal,
+        Texture2DArray Props);
 
     private static readonly object BufferLock = new();
     private static readonly object TextureLock = new();
-    private static TerrainTextureBuffers? _terrainBuffers;
+    private static IReadOnlyList<BiomePbrTextureData>? _biomeBuffers;
     private static byte[]? _waterNormalBytes;
-    private static ImageTexture? _terrainAlbedoTexture;
-    private static ImageTexture? _terrainNormalTexture;
-    private static ImageTexture? _terrainRoughnessTexture;
+    private static BiomePbrTextureSet? _biomeTextureSet;
     private static ImageTexture? _waterNormalTexture;
 
     /// <summary>
-    /// Precomputes pure-C# procedural texture byte buffers off-thread so subsequent main-thread
-    /// <see cref="ImageTexture"/> creation performs zero CPU noise synthesis.
+    /// Precomputes pure-C# procedural biome PBR and water texture byte buffers off-thread so
+    /// subsequent main-thread GPU texture creation performs zero CPU noise synthesis.
     /// </summary>
     public static Task PrewarmTextureBuffersAsync(CancellationToken cancellationToken = default)
     {
-        if (Volatile.Read(ref _terrainBuffers) is not null &&
+        if (Volatile.Read(ref _biomeBuffers) is not null &&
             Volatile.Read(ref _waterNormalBytes) is not null)
         {
             return Task.CompletedTask;
@@ -42,124 +41,96 @@ internal static class PbrTerrainTextureFactory
         cancellationToken.ThrowIfCancellationRequested();
         return Task.Run(() =>
         {
-            _ = EnsureTerrainTextureBuffers(cancellationToken);
+            _ = EnsureBiomeTextureBuffers(cancellationToken);
             _ = EnsureWaterNormalBytes(cancellationToken);
         }, cancellationToken);
     }
 
-    public static ImageTexture GetTerrainDetailAlbedoTexture()
-    {
-        EnsureTerrainTextures();
-        return _terrainAlbedoTexture!;
-    }
-
-    public static ImageTexture GetTerrainDetailNormalTexture()
-    {
-        EnsureTerrainTextures();
-        return _terrainNormalTexture!;
-    }
-
-    public static ImageTexture GetTerrainDetailRoughnessTexture()
-    {
-        EnsureTerrainTextures();
-        return _terrainRoughnessTexture!;
-    }
-
-    public static ImageTexture GetWaterNormalTexture()
-    {
-        EnsureWaterTexture();
-        return _waterNormalTexture!;
-    }
-
-    private static void EnsureTerrainTextures()
+    public static BiomePbrTextureSet GetBiomeTextureSet()
     {
         lock (TextureLock)
         {
-            if (_terrainAlbedoTexture is not null &&
-                _terrainNormalTexture is not null &&
-                _terrainRoughnessTexture is not null)
+            if (_biomeTextureSet is not null)
             {
-                return;
+                return _biomeTextureSet;
             }
 
-            TerrainTextureBuffers buffers = EnsureTerrainTextureBuffers(CancellationToken.None);
-            _terrainAlbedoTexture = CreateMipmappedTexture(TextureSize, Image.Format.Rgb8, buffers.AlbedoRgb8);
-            _terrainNormalTexture = CreateMipmappedTexture(TextureSize, Image.Format.Rgb8, buffers.NormalRgb8);
-            _terrainRoughnessTexture = CreateMipmappedTexture(TextureSize, Image.Format.L8, buffers.RoughnessL8);
+            IReadOnlyList<BiomePbrTextureData> layers = EnsureBiomeTextureBuffers(CancellationToken.None);
+            Texture2DArray? albedo = null;
+            Texture2DArray? normal = null;
+            Texture2DArray? props = null;
+            try
+            {
+                albedo = CreateMipmappedTextureArray(TextureSize, layers, static l => l.AlbedoRgb);
+                normal = CreateMipmappedTextureArray(TextureSize, layers, static l => l.NormalRgb);
+                props = CreateMipmappedTextureArray(TextureSize, layers, static l => l.SurfacePropsRgb);
+                _biomeTextureSet = new BiomePbrTextureSet(albedo, normal, props);
+                return _biomeTextureSet;
+            }
+            catch
+            {
+                props?.Dispose();
+                normal?.Dispose();
+                albedo?.Dispose();
+                throw;
+            }
         }
     }
 
-    private static void EnsureWaterTexture()
+    public static ImageTexture GetWaterNormalTexture()
     {
         lock (TextureLock)
         {
             if (_waterNormalTexture is not null)
             {
-                return;
+                return _waterNormalTexture;
             }
 
             byte[] normalBytes = EnsureWaterNormalBytes(CancellationToken.None);
             _waterNormalTexture = CreateMipmappedTexture(TextureSize, Image.Format.Rgb8, normalBytes);
+            return _waterNormalTexture;
         }
     }
 
-    private static TerrainTextureBuffers EnsureTerrainTextureBuffers(CancellationToken cancellationToken)
+    /// <summary>
+    /// Releases all cached GPU texture arrays and water textures on shutdown.
+    /// </summary>
+    public static void DisposeAll()
     {
-        TerrainTextureBuffers? existing = Volatile.Read(ref _terrainBuffers);
+        lock (TextureLock)
+        {
+            if (_biomeTextureSet is { } set)
+            {
+                set.Albedo.Dispose();
+                set.Normal.Dispose();
+                set.Props.Dispose();
+                _biomeTextureSet = null;
+            }
+
+            _waterNormalTexture?.Dispose();
+            _waterNormalTexture = null;
+        }
+    }
+
+    private static IReadOnlyList<BiomePbrTextureData> EnsureBiomeTextureBuffers(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<BiomePbrTextureData>? existing = Volatile.Read(ref _biomeBuffers);
         if (existing is not null)
         {
             return existing;
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         lock (BufferLock)
         {
-            if (_terrainBuffers is not null)
+            if (_biomeBuffers is not null)
             {
-                return _terrainBuffers;
+                return _biomeBuffers;
             }
 
-            const int size = TextureSize;
-            var heightField = new float[size * size];
-            var albedoBytes = new byte[size * size * 3];
-            var normalBytes = new byte[size * size * 3];
-            var roughnessBytes = new byte[size * size];
-
-            Parallel.For(0, size, new ParallelOptions { CancellationToken = cancellationToken }, y =>
-            {
-                float v = y / (float)size;
-                for (int x = 0; x < size; x++)
-                {
-                    float u = x / (float)size;
-                    float macro = SamplePeriodicNoise(u, v, 8, 8, 101u);
-                    float mid = SamplePeriodicNoise(u, v, 16, 16, 202u);
-                    float strata = SamplePeriodicNoise(u, v, 8, 24, 303u);
-                    float fine = SamplePeriodicNoise(u, v, 32, 32, 404u);
-                    float micro = SamplePeriodicNoise(u, v, 64, 64, 505u);
-                    float grit = SamplePeriodicNoise(u, v, 128, 128, 606u);
-
-                    float h = (macro * 0.34f)
-                        + (mid * 0.24f)
-                        + (strata * 0.14f)
-                        + (fine * 0.14f)
-                        + (micro * 0.09f)
-                        + (grit * 0.05f);
-                    heightField[(y * size) + x] = h;
-
-                    float baseLuma = 0.50f + ((h - 0.50f) * 0.42f);
-                    float warmShift = (strata - 0.50f) * 0.06f;
-                    int rgbIdx = ((y * size) + x) * 3;
-                    albedoBytes[rgbIdx] = ToByte(baseLuma + warmShift);
-                    albedoBytes[rgbIdx + 1] = ToByte(baseLuma + (warmShift * 0.4f));
-                    albedoBytes[rgbIdx + 2] = ToByte(baseLuma - (warmShift * 0.8f));
-
-                    float rough = 0.88f - ((h - 0.50f) * 0.22f) + ((grit - 0.50f) * 0.05f);
-                    roughnessBytes[(y * size) + x] = ToByte(Math.Clamp(rough, 0.76f, 0.94f));
-                }
-            });
-
-            BakeNormalMapBytes(heightField, size, normalStrength: 3.4f, normalBytes, cancellationToken);
-            var created = new TerrainTextureBuffers(albedoBytes, normalBytes, roughnessBytes);
-            Volatile.Write(ref _terrainBuffers, created);
+            cancellationToken.ThrowIfCancellationRequested();
+            IReadOnlyList<BiomePbrTextureData> created = BiomePbrTextureSynthesizer.GenerateAllLayers(TextureSize);
+            Volatile.Write(ref _biomeBuffers, created);
             return created;
         }
     }
@@ -186,6 +157,7 @@ internal static class PbrTerrainTextureFactory
             Parallel.For(0, size, new ParallelOptions { CancellationToken = cancellationToken }, y =>
             {
                 float v = y / (float)size;
+                int rowOffset = y * size;
                 for (int x = 0; x < size; x++)
                 {
                     float u = x / (float)size;
@@ -195,7 +167,7 @@ internal static class PbrTerrainTextureFactory
                     float ridgeB = 1.0f - MathF.Abs((SamplePeriodicNoise(u, v, 28, 18, 1004u) * 2.0f) - 1.0f);
                     float capillary = SamplePeriodicNoise(u, v, 48, 48, 1105u);
 
-                    heightField[(y * size) + x] =
+                    heightField[rowOffset + x] =
                         (swellA * 0.30f) +
                         (swellB * 0.26f) +
                         (ridgeA * 0.18f) +
@@ -207,6 +179,51 @@ internal static class PbrTerrainTextureFactory
             BakeNormalMapBytes(heightField, size, normalStrength: 4.2f, normalBytes, cancellationToken);
             Volatile.Write(ref _waterNormalBytes, normalBytes);
             return normalBytes;
+        }
+    }
+
+    private static Texture2DArray CreateMipmappedTextureArray(
+        int size,
+        IReadOnlyList<BiomePbrTextureData> layers,
+        Func<BiomePbrTextureData, ReadOnlyMemory<byte>> bufferSelector)
+    {
+        var images = new Godot.Collections.Array<Image>();
+        var transientImages = new List<Image>(layers.Count);
+        Texture2DArray? arrayTexture = null;
+        try
+        {
+            foreach (BiomePbrTextureData layer in layers)
+            {
+                Image image = Image.CreateFromData(
+                    size,
+                    size,
+                    useMipmaps: false,
+                    Image.Format.Rgb8,
+                    bufferSelector(layer).Span);
+                transientImages.Add(image);
+                image.GenerateMipmaps();
+                images.Add(image);
+            }
+
+            arrayTexture = new Texture2DArray();
+            Error err = arrayTexture.CreateFromImages(images);
+            if (err != Error.Ok)
+            {
+                throw new InvalidOperationException($"Failed to build biome Texture2DArray ({err}).");
+            }
+
+            Texture2DArray completed = arrayTexture;
+            arrayTexture = null;
+            return completed;
+        }
+        finally
+        {
+            arrayTexture?.Dispose();
+            images.Clear();
+            foreach (Image image in transientImages)
+            {
+                image.Dispose();
+            }
         }
     }
 

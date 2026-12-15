@@ -8,18 +8,24 @@ internal static partial class ContinuousTerrainMeshBuilder
         string Name,
         Vector3[] Vertices,
         Vector3[] Normals,
-        Color[] Colors);
+        Color[] Colors,
+        byte[]? Custom0Bytes = null,
+        byte[]? Custom1Bytes = null,
+        byte[]? Custom2Bytes = null);
 
     internal sealed record PlanetTerrainChunkBuffers(
         IReadOnlyList<ChunkMeshBuffers> LandChunks,
         IReadOnlyList<ChunkMeshBuffers> WaterChunks,
         ChunkMeshBuffers? OuterOceanApron);
 
-    private sealed class MeshBufferAccumulator(int initialVertexCapacity)
+    private sealed class MeshBufferAccumulator(int initialVertexCapacity, bool trackCustomChannels = false)
     {
         public List<Vector3> Vertices { get; } = new(initialVertexCapacity);
         public List<Vector3> Normals { get; } = new(initialVertexCapacity);
         public List<Color> Colors { get; } = new(initialVertexCapacity);
+        private readonly List<byte>? _custom0 = trackCustomChannels ? new(initialVertexCapacity * 4) : null;
+        private readonly List<byte>? _custom1 = trackCustomChannels ? new(initialVertexCapacity * 4) : null;
+        private readonly List<byte>? _custom2 = trackCustomChannels ? new(initialVertexCapacity * 4) : null;
 
         public void AddTriangle(
             in Vector3 aPos,
@@ -45,8 +51,52 @@ internal static partial class ContinuousTerrainMeshBuilder
             Colors.Add(cCol);
         }
 
+        public void AddLandTriangle(
+            in ContinuousTerrainField.GridVertex a,
+            in ContinuousTerrainField.GridVertex b,
+            in ContinuousTerrainField.GridVertex c)
+        {
+            AddTriangle(
+                a.Position, b.Position, c.Position,
+                a.Normal, b.Normal, c.Normal,
+                a.LandColor, b.LandColor, c.LandColor);
+
+            if (_custom0 is not null && _custom1 is not null && _custom2 is not null)
+            {
+                AppendRgba8Unorm(_custom0, a.BiomeWeights0);
+                AppendRgba8Unorm(_custom0, b.BiomeWeights0);
+                AppendRgba8Unorm(_custom0, c.BiomeWeights0);
+
+                AppendRgba8Unorm(_custom1, a.BiomeWeights1);
+                AppendRgba8Unorm(_custom1, b.BiomeWeights1);
+                AppendRgba8Unorm(_custom1, c.BiomeWeights1);
+
+                AppendRgba8Unorm(_custom2, a.BiomeWeights2);
+                AppendRgba8Unorm(_custom2, b.BiomeWeights2);
+                AppendRgba8Unorm(_custom2, c.BiomeWeights2);
+            }
+        }
+
         public ChunkMeshBuffers ToBuffers(string name) =>
-            new(name, [.. Vertices], [.. Normals], [.. Colors]);
+            new(
+                name,
+                [.. Vertices],
+                [.. Normals],
+                [.. Colors],
+                _custom0 is null ? null : [.. _custom0],
+                _custom1 is null ? null : [.. _custom1],
+                _custom2 is null ? null : [.. _custom2]);
+
+        private static void AppendRgba8Unorm(List<byte> target, in Color c)
+        {
+            target.Add(ToUnormByte(c.R));
+            target.Add(ToUnormByte(c.G));
+            target.Add(ToUnormByte(c.B));
+            target.Add(ToUnormByte(c.A));
+        }
+
+        private static byte ToUnormByte(float value) =>
+            (byte)Math.Clamp((int)MathF.Round(value * 255.0f), 0, 255);
     }
 
     /// <summary>
@@ -116,7 +166,7 @@ internal static partial class ContinuousTerrainMeshBuilder
             {
                 (int cx, int cz, int cIxStart, int cIxEnd, int cIzStart, int cIzEnd) = chunkSpecs[i];
                 int estimatedVerts = Math.Max(64, (cIxEnd - cIxStart) * (cIzEnd - cIzStart) * 6);
-                var landAcc = new MeshBufferAccumulator(estimatedVerts);
+                var landAcc = new MeshBufferAccumulator(estimatedVerts, trackCustomChannels: true);
                 var waterAcc = field.HasLiquidOcean ? new MeshBufferAccumulator(estimatedVerts / 2) : null;
 
                 for (int iz = cIzStart; iz < cIzEnd; iz++)
@@ -252,7 +302,24 @@ internal static partial class ContinuousTerrainMeshBuilder
         arrays[(int)Mesh.ArrayType.Vertex] = chunk.Vertices;
         arrays[(int)Mesh.ArrayType.Normal] = chunk.Normals;
         arrays[(int)Mesh.ArrayType.Color] = chunk.Colors;
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+
+        Mesh.ArrayFormat flags = default;
+        if (chunk.Custom0Bytes is not null &&
+            chunk.Custom1Bytes is not null &&
+            chunk.Custom2Bytes is not null)
+        {
+            arrays[(int)Mesh.ArrayType.Custom0] = chunk.Custom0Bytes;
+            arrays[(int)Mesh.ArrayType.Custom1] = chunk.Custom1Bytes;
+            arrays[(int)Mesh.ArrayType.Custom2] = chunk.Custom2Bytes;
+
+            const long rg8 = (long)Mesh.ArrayCustomFormat.Rgba8Unorm;
+            flags = (Mesh.ArrayFormat)(
+                (rg8 << (int)Mesh.ArrayFormat.FormatCustom0Shift) |
+                (rg8 << (int)Mesh.ArrayFormat.FormatCustom1Shift) |
+                (rg8 << (int)Mesh.ArrayFormat.FormatCustom2Shift));
+        }
+
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: flags);
         return mesh;
     }
 
@@ -274,10 +341,7 @@ internal static partial class ContinuousTerrainMeshBuilder
             }
         }
 
-        acc.AddTriangle(
-            a.Position, b.Position, c.Position,
-            a.Normal, b.Normal, c.Normal,
-            a.LandColor, b.LandColor, c.LandColor);
+        acc.AddLandTriangle(a, b, c);
     }
 
     private static void EmitWaterTriangleToBuffer(
