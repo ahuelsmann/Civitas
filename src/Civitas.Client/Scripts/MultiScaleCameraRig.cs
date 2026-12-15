@@ -104,6 +104,8 @@ public partial class MultiScaleCameraRig : Node3D
     public float ZoomSpeedMultiplier => _zoomSpeedMultiplier;
     public float PanSpeedMultiplier => _panSpeedMultiplier;
     public float GlobalZoomProgress => ComputeGlobalZoomProgress();
+    public float NormalizedScaleZoomProgress => ComputeNormalizedScaleZoomProgress();
+    public Vector3 TargetPosition => _smoothedTargetPosition;
     internal Camera3D Camera => _camera;
 
     internal void Initialize(
@@ -621,6 +623,12 @@ public partial class MultiScaleCameraRig : Node3D
     {
         (float minOrtho, float maxOrtho) = GetProgressBounds(_activeScale);
         return ZoomProgressCalculator.ComputeGlobalZoomProgress(_activeScale, _currentOrthoSize, minOrtho, maxOrtho);
+    }
+
+    private float ComputeNormalizedScaleZoomProgress()
+    {
+        (float minOrtho, float maxOrtho) = GetProgressBounds(_activeScale);
+        return ZoomProgressCalculator.ComputeNormalizedScaleProgress(_currentOrthoSize, minOrtho, maxOrtho);
     }
 
     private static float GetDefaultOrthoSize(MapScale scale) => scale switch

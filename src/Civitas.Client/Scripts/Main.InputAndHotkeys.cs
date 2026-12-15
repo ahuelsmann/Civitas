@@ -551,6 +551,7 @@ public partial class Main
             _isSettlerSelected = pickedUnit.Kind == UnitKind.Settler;
             _selectedCoord = pickedUnit.Position;
             _unitActionStatusMessage = null;
+            PlayUnitSelectCue();
         }
         else
         {
@@ -578,6 +579,7 @@ public partial class Main
         {
             _selectedSpaceUnitId = pickedUnit.Id;
             targetCoord = pickedUnit.Position;
+            PlayUnitSelectCue();
         }
         else
         {

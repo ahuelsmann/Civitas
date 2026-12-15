@@ -1,3 +1,4 @@
+using Civitas.Application.Audio;
 using Civitas.Application.Catalogs;
 using Civitas.Application.Events;
 using Civitas.Application.Localization;
@@ -31,7 +32,8 @@ internal sealed class CivitasClientCompositionRoot
         IDomainEventBus? domainEventBus = null,
         ICampaignEventLogService? campaignEventLog = null,
         IUserSettingsService? userSettingsService = null,
-        IGameContentCatalog? contentCatalog = null)
+        IGameContentCatalog? contentCatalog = null,
+        IAudioService? audioService = null)
     {
         UserSettingsService = userSettingsService ?? new UserSettingsService(
             new JsonFileUserSettingsStore(ProjectSettings.GlobalizePath(UserSettingsResourcePath)));
@@ -62,6 +64,8 @@ internal sealed class CivitasClientCompositionRoot
         IDomainEventBus resolvedBus = domainEventBus ?? campaignEventLog?.EventBus ?? new DomainEventBus();
         DomainEventBus = resolvedBus;
         CampaignEventLog = campaignEventLog ?? new CampaignEventLogService(LocalizationService, resolvedBus);
+        AudioService = audioService ?? new GodotAudioService { Name = "GodotAudioService" };
+        AudioCueDispatcher = new AudioCueDispatcher(resolvedBus, AudioService);
 #if DEBUG
         DeveloperToolsPolicy = developerToolsPolicy ?? new DeveloperToolsPolicy(isEnabled: true);
 #else
@@ -94,6 +98,10 @@ internal sealed class CivitasClientCompositionRoot
     public IDomainEventBus DomainEventBus { get; }
 
     public ICampaignEventLogService CampaignEventLog { get; }
+
+    public IAudioService AudioService { get; }
+
+    public IAudioCueDispatcher AudioCueDispatcher { get; }
 
     public WorldMapSceneBuilder CreateWorldMapSceneBuilder(WorldSeed? initialSeed = null) =>
         new(initialSeed, LedgerPresenter, CampaignGenerator, LocalizationService, ContentCatalog);

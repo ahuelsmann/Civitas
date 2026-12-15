@@ -297,6 +297,8 @@ public partial class Main
         _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
 
         ApplySkinEnvironmentAndLighting(activeScale);
+        PlayScaleTransitionCue();
+        UpdateAmbienceFromCamera(force: true);
 
         if (activeScale == MapScale.StarSystem)
         {

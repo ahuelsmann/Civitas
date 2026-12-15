@@ -90,7 +90,6 @@ public partial class Main : Node3D
         _sceneBuilder.SetVisualSkin(_activeVisualSkin);
         BuildAndAttachWorldLayers();
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
-
         _hud = _compositionRoot.CreateCommandLedgerHud();
         _hud.Initialize(new HudCallbacks(
             JumpToScale: scale => _cameraRig.JumpToScale(scale),
@@ -222,9 +221,7 @@ public partial class Main : Node3D
         }
 
         _hud.UpdateZoomProgress(_cameraRig.GlobalZoomProgress, _cameraRig.ActiveScale);
-
         ApplyRevealGalaxyCliFlagIfRequested(userArgs);
-
         if (TryResolveCliCapturePath(userArgs, out string? capturePath))
         {
             _capturePreviewPath = capturePath;
@@ -240,6 +237,7 @@ public partial class Main : Node3D
             _unitActionStatusMessage = _compositionRoot.CatalogLoadErrorMessage;
         }
 
+        InitializeAudio(userArgs);
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
     }
 
@@ -256,6 +254,7 @@ public partial class Main : Node3D
         TeardownResponsiveUiScale();
         UnsubscribeFromLanguageChanges();
         UnsubscribeFromDomainEvents();
+        TeardownAudio();
         CancelPendingBackgroundTasks();
         bool settingsFlushed = WaitForPendingSettingsSaveBeforeDispose();
         (_compositionRoot.CampaignEventLog as IDisposable)?.Dispose();
@@ -268,7 +267,6 @@ public partial class Main : Node3D
         PbrTerrainTextureFactory.DisposeAll();
         UnitPbrMaterialLibrary.DisposeAll();
     }
-
     private void SubscribeToDomainEvents()
     {
         UnsubscribeFromDomainEvents();
@@ -402,6 +400,7 @@ public partial class Main : Node3D
         UpdateYieldOverlayState(activeScale, settlerSelectedAlive);
 
         _hud.UpdateZoomProgress(_cameraRig.GlobalZoomProgress, activeScale);
+        ProcessAudio(delta);
 
         if (_capturePreviewPath is not null && --_capturePreviewFrameCountdown <= 0)
         {

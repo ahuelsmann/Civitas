@@ -17,8 +17,7 @@ public partial class Main
 
     private UserSettings LoadStartupUserSettings()
     {
-        EnsureAudioBus("Music");
-        EnsureAudioBus("SFX");
+        GodotAudioService.EnsureAudioBuses();
 
         UserSettings loaded;
         try
@@ -285,42 +284,8 @@ public partial class Main
         _lastAppliedSettings = settings;
     }
 
-    private static void EnsureAudioBus(string busName)
-    {
-        if (AudioServer.GetBusIndex(busName) >= 0)
-        {
-            return;
-        }
-
-        int busIndex = AudioServer.BusCount;
-        AudioServer.AddBus(busIndex);
-        AudioServer.SetBusName(busIndex, busName);
-        AudioServer.SetBusSend(busIndex, "Master");
-    }
-
-    private static void ApplyAudioSettings(UserSettings settings)
-    {
-        ApplyAudioBusVolume("Master", settings.MasterVolume);
-        ApplyAudioBusVolume("Music", settings.MusicVolume);
-        ApplyAudioBusVolume("SFX", settings.SfxVolume);
-    }
-
-    private static void ApplyAudioBusVolume(string busName, float linearVolume)
-    {
-        int busIndex = AudioServer.GetBusIndex(busName);
-        if (busIndex < 0)
-        {
-            return;
-        }
-
-        float clamped = Math.Clamp(linearVolume, UserSettings.MinVolume, UserSettings.MaxVolume);
-        bool muted = clamped <= 0.0001f;
-        AudioServer.SetBusMute(busIndex, muted);
-        if (!muted)
-        {
-            AudioServer.SetBusVolumeDb(busIndex, Mathf.LinearToDb(clamped));
-        }
-    }
+    private void ApplyAudioSettings(UserSettings settings) =>
+        _compositionRoot.AudioService.ApplySettings(settings);
 
     private static void ApplyWindowStartMode(string windowStartMode)
     {

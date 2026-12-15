@@ -646,6 +646,7 @@ public partial class Main
         _starSystemSelectedCoord = _sceneBuilder.StarSystemMap.EarthCoord;
         _galaxySelectedCoord = _sceneBuilder.GalaxyMap.HomeSystemCoord;
         RebuildActivePlanetLayer();
+        UpdateAmbienceFromCamera(force: true);
         RefreshHudAndWorld();
     }
 

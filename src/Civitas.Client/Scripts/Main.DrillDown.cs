@@ -112,6 +112,7 @@ public partial class Main
         _selectedSpaceUnitId = null;
         SyncActivePlanetSelection();
         RebuildActivePlanetLayer();
+        UpdateAmbienceFromCamera(force: true);
         profiler.Mark("planetLayer");
         profiler.Report();
         return true;

@@ -171,6 +171,7 @@ public partial class Main
 
                 if (moved && ResolveSelectedSpaceUnit(activeScale) is { } updated)
                 {
+                    PlayUnitMoveCue();
                     _compositionRoot.UndoRedoService.Clear("space_action");
                     if (activeScale == MapScale.StarSystem)
                     {
