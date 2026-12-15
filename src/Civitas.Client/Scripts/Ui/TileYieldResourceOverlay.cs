@@ -9,7 +9,7 @@ using Godot;
 namespace Civitas.Client;
 
 /// <summary>
-/// Lightweight, viewport-culled 2D HUD overlay ([Y] + auto-active when a Settler is selected)
+/// Lightweight, viewport-culled 2D HUD overlay (off by default; toggled via [Y] or HUD button)
 /// displaying resource icon pills, compact yield pips (Food/Materials/Energy/Credits),
 /// and top-ranked Settler city-founding site rings and badges on the planetary map.
 /// </summary>
