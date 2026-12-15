@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Presentation;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
@@ -16,14 +17,27 @@ internal static partial class TurkeyEasterEggBuilder
         uniform float hover_amp = 0.032;
         uniform float bank_amp = 0.075;
         uniform float phase_offset = 0.0;
+        uniform float uv_scale = 3.4;
+        uniform float normal_strength = 0.62;
+        uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D orm_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 
         varying vec4 v_color;
+        varying vec3 v_local_pos;
+        varying vec3 v_local_normal;
+        varying float v_roll;
 
         void vertex()
         {
+            v_color = COLOR;
+            v_local_pos = VERTEX;
+            v_local_normal = NORMAL;
+
             float t = mod(TIME, 3600.0);
             float bob = sin(t * hover_speed + phase_offset) * hover_amp;
             float roll = sin(t * (hover_speed * 0.72) + phase_offset * 1.3) * bank_amp;
+            v_roll = roll;
             float c = cos(roll);
             float s = sin(roll);
 
@@ -36,17 +50,80 @@ internal static partial class TurkeyEasterEggBuilder
             float nz = NORMAL.z * c - NORMAL.y * s;
             float ny = NORMAL.z * s + NORMAL.y * c;
             NORMAL = normalize(vec3(NORMAL.x, ny, nz));
+        }
 
-            v_color = COLOR;
+        vec3 unpack_normal(vec2 uv)
+        {
+            vec3 n = texture(normal_tex, uv).xyz * 2.0 - 1.0;
+            n.xy *= normal_strength;
+            return normalize(n);
         }
 
         void fragment()
         {
+            vec3 blend = abs(normalize(v_local_normal));
+            blend = pow(blend, vec3(4.0));
+            blend /= max(blend.x + blend.y + blend.z, 1e-4);
+
+            vec2 uv_x = v_local_pos.zy * uv_scale;
+            vec2 uv_y = v_local_pos.xz * uv_scale;
+            vec2 uv_z = v_local_pos.xy * uv_scale;
+
+            vec3 tex_albedo =
+                texture(albedo_tex, uv_x).rgb * blend.x +
+                texture(albedo_tex, uv_y).rgb * blend.y +
+                texture(albedo_tex, uv_z).rgb * blend.z;
+            vec3 tex_orm =
+                texture(orm_tex, uv_x).rgb * blend.x +
+                texture(orm_tex, uv_y).rgb * blend.y +
+                texture(orm_tex, uv_z).rgb * blend.z;
+
+            vec3 nx = unpack_normal(uv_x);
+            vec3 ny = unpack_normal(uv_y);
+            vec3 nz = unpack_normal(uv_z);
+            vec3 n_geom = normalize(v_local_normal);
+            vec3 world_triplanar =
+                vec3(n_geom.x, nx.y + n_geom.y, nx.x + n_geom.z) * blend.x +
+                vec3(ny.x + n_geom.x, n_geom.y, ny.y + n_geom.z) * blend.y +
+                vec3(nz.x + n_geom.x, nz.y + n_geom.y, n_geom.z) * blend.z;
+            vec3 perturbed_rest = normalize(mix(n_geom, normalize(world_triplanar), 0.72));
+            float rc = cos(v_roll);
+            float rs = sin(v_roll);
+            vec3 perturbed_local = vec3(
+                perturbed_rest.x,
+                perturbed_rest.z * rs + perturbed_rest.y * rc,
+                perturbed_rest.z * rc - perturbed_rest.y * rs);
+            NORMAL = normalize((VIEW_MATRIX * (MODEL_MATRIX * vec4(perturbed_local, 0.0))).xyz);
+
             vec3 base_lin = pow(max(v_color.rgb, vec3(0.0)), vec3(2.2));
-            ALBEDO = base_lin;
-            ROUGHNESS = 0.56;
-            METALLIC = 0.24;
-            SPECULAR = 0.28;
+            bool is_burner = v_color.r > 0.78 && v_color.g > 0.44 && v_color.b < 0.36;
+            bool is_canopy = v_color.b > v_color.r + 0.14 && v_color.g > v_color.r + 0.06;
+
+            if (is_burner)
+            {
+                float t = mod(TIME, 3600.0);
+                float pulse = 1.45 + 0.38 * sin(t * 11.0 + phase_offset);
+                ALBEDO = base_lin;
+                ROUGHNESS = 0.25;
+                METALLIC = 0.10;
+                EMISSION = base_lin * pulse;
+            }
+            else if (is_canopy)
+            {
+                ALBEDO = base_lin;
+                ROUGHNESS = 0.16;
+                METALLIC = 0.64;
+                SPECULAR = 0.74;
+                AO = 0.92;
+            }
+            else
+            {
+                ALBEDO = base_lin * mix(vec3(1.0), tex_albedo, 0.78);
+                AO = mix(1.0, tex_orm.r, 0.55);
+                ROUGHNESS = clamp(tex_orm.g, 0.34, 0.84);
+                METALLIC = clamp(tex_orm.b, 0.14, 0.55);
+                SPECULAR = 0.32;
+            }
         }
         """;
 
@@ -113,6 +190,7 @@ internal static partial class TurkeyEasterEggBuilder
 
     internal static ShaderMaterial CreateAirHoverMaterial(Shader shader, float hoverSpeed, float hoverAmp, float bankAmp, float phaseOffset)
     {
+        UnitPbrMaterialLibrary.UnitGpuTextureSet stealthTex = UnitPbrMaterialLibrary.GetTextureSet(UnitMaterialClass.StealthComposite);
         var material = new ShaderMaterial
         {
             Shader = shader,
@@ -121,6 +199,11 @@ internal static partial class TurkeyEasterEggBuilder
         material.SetShaderParameter("hover_amp", hoverAmp);
         material.SetShaderParameter("bank_amp", bankAmp);
         material.SetShaderParameter("phase_offset", phaseOffset);
+        material.SetShaderParameter("uv_scale", 3.4f);
+        material.SetShaderParameter("normal_strength", 0.62f);
+        material.SetShaderParameter("albedo_tex", stealthTex.Albedo);
+        material.SetShaderParameter("normal_tex", stealthTex.Normal);
+        material.SetShaderParameter("orm_tex", stealthTex.Orm);
         return material;
     }
 
@@ -341,8 +424,12 @@ internal static partial class TurkeyEasterEggBuilder
 
     internal static ArrayMesh BuildAnadoluCarrierMesh()
     {
-        using var surface = new SurfaceTool();
-        surface.Begin(Mesh.PrimitiveType.Triangles);
+        using var b = new UnitFigureMeshBuilder.MultiSurfacePbrMesh();
+        SurfaceTool armor = b.GetSurface(UnitMaterialClass.ArmoredHull);
+        SurfaceTool steel = b.GetSurface(UnitMaterialClass.ForgedSteel);
+        SurfaceTool brass = b.GetSurface(UnitMaterialClass.BrushedBrass);
+        SurfaceTool stealth = b.GetSurface(UnitMaterialClass.StealthComposite);
+        SurfaceTool wake = b.GetSurface(UnitMaterialClass.UniformCloth);
 
         Color wakeFoam = Color.FromHtml("#CFE5EC");
         Color hullLower = Color.FromHtml("#3C444F");
@@ -351,89 +438,119 @@ internal static partial class TurkeyEasterEggBuilder
         Color deckLine = Color.FromHtml("#E6E8ED");
         Color islandLight = Color.FromHtml("#737E8E");
         Color mastMetal = Color.FromHtml("#BAC4D0");
+        Color brassTrim = Color.FromHtml("#B8914E");
+        Color radarDark = Color.FromHtml("#2F3640");
+        Color windowGlow = Color.FromHtml("#7AD9F5");
         Color turkishRed = TurkishFlagCrimson;
         Color turkishWhite = Color.FromHtml("#F5F6F8");
 
-        // Cute naval wake ring & dark waterline plinth.
-        HexMeshBuilder.AddFlatRing(surface, Vector3.Zero, 0.31f, 0.37f, 0.024f, 18, wakeFoam);
-        HexMeshBuilder.AddTaperedFrustum(surface, new Vector3(0.0f, 0.012f, 0.0f), 0.30f, 0.28f, 0.026f, 12, hullLower, hullLower);
+        // Wake collar & lower waterline plinth.
+        HexMeshBuilder.AddFlatRing(wake, Vector3.Zero, 0.31f, 0.38f, 0.024f, 20, wakeFoam);
+        HexMeshBuilder.AddTaperedFrustum(steel, new Vector3(0.0f, 0.012f, 0.0f), 0.30f, 0.28f, 0.026f, 14, hullLower, hullLower);
 
-        // Lower & upper carrier hull (+X is bow).
-        HexMeshBuilder.AddBox(surface, new Vector3(-0.02f, 0.065f, 0.0f), new Vector3(0.68f, 0.06f, 0.22f), hullUpper, hullLower);
-        AddWedge(surface, new Vector3(0.32f, 0.035f, 0.0f), lengthX: 0.14f, widthZ: 0.20f, heightBack: 0.06f, heightFront: 0.055f, hullUpper, hullLower);
+        // Lower & upper carrier hull (+X bow) + port/starboard sponsons.
+        HexMeshBuilder.AddBox(armor, new Vector3(-0.02f, 0.065f, 0.0f), new Vector3(0.68f, 0.06f, 0.22f), hullUpper, hullLower);
+        AddWedge(armor, new Vector3(0.32f, 0.035f, 0.0f), lengthX: 0.14f, widthZ: 0.20f, heightBack: 0.06f, heightFront: 0.055f, hullUpper, hullLower);
+        HexMeshBuilder.AddBox(steel, new Vector3(-0.18f, 0.088f, -0.125f), new Vector3(0.18f, 0.026f, 0.045f), hullUpper, hullLower);
+        HexMeshBuilder.AddBox(steel, new Vector3(0.16f, 0.088f, 0.125f), new Vector3(0.12f, 0.026f, 0.045f), hullUpper, hullLower);
 
-        // Overhanging flat flight deck + white centerline markings.
-        HexMeshBuilder.AddBox(surface, new Vector3(-0.02f, 0.108f, 0.0f), new Vector3(0.70f, 0.024f, 0.27f), deckAsphalt, hullUpper);
-        HexMeshBuilder.AddBox(surface, new Vector3(0.0f, 0.122f, 0.0f), new Vector3(0.62f, 0.004f, 0.018f), deckLine, deckLine);
-
-        // Signature 12-degree upward bow ski-jump ramp at +X.
-        AddWedge(surface, new Vector3(0.33f, 0.105f, 0.0f), lengthX: 0.16f, widthZ: 0.25f, heightBack: 0.018f, heightFront: 0.075f, deckAsphalt, hullUpper);
-
-        // Starboard (+Z) island superstructure, bridge windows, radar mast, and Turkish flag accent.
-        HexMeshBuilder.AddBox(surface, new Vector3(-0.04f, 0.165f, 0.088f), new Vector3(0.22f, 0.09f, 0.075f), islandLight, hullUpper);
-        HexMeshBuilder.AddBox(surface, new Vector3(-0.03f, 0.230f, 0.088f), new Vector3(0.14f, 0.05f, 0.065f), islandLight, hullUpper);
-        HexMeshBuilder.AddTaperedFrustum(surface, new Vector3(-0.04f, 0.255f, 0.088f), 0.014f, 0.008f, 0.09f, 6, mastMetal, mastMetal);
-        AddOctaSphere(surface, new Vector3(-0.04f, 0.35f, 0.088f), 0.022f, 4, 6, deckLine);
-
-        // Tiny Turkish flag banner atop island mast.
-        HexMeshBuilder.AddBox(surface, new Vector3(-0.09f, 0.315f, 0.088f), new Vector3(0.075f, 0.045f, 0.008f), turkishRed, turkishRed);
-        HexMeshBuilder.AddBox(surface, new Vector3(-0.078f, 0.315f, 0.088f), new Vector3(0.022f, 0.022f, 0.010f), turkishWhite, turkishWhite);
-
-        // Two cute parked micro-TB3 drones on the aft deck.
-        for (int i = 0; i < 2; i++)
+        // Overhanging flight deck + centerline & helipad spot markings + 12-degree bow ski-jump.
+        HexMeshBuilder.AddBox(armor, new Vector3(-0.02f, 0.108f, 0.0f), new Vector3(0.70f, 0.024f, 0.27f), deckAsphalt, hullUpper);
+        HexMeshBuilder.AddBox(b.Emissive, new Vector3(0.0f, 0.122f, 0.0f), new Vector3(0.62f, 0.004f, 0.016f), deckLine, deckLine);
+        HexMeshBuilder.AddBox(armor, new Vector3(-0.02f, 0.122f, -0.095f), new Vector3(0.56f, 0.004f, 0.008f), deckLine, deckLine);
+        for (int spot = 0; spot < 3; spot++)
         {
-            float dx = -0.24f + (i * 0.12f);
-            float dz = i == 0 ? -0.055f : -0.025f;
-            HexMeshBuilder.AddBox(surface, new Vector3(dx, 0.132f, dz), new Vector3(0.065f, 0.014f, 0.020f), mastMetal, hullUpper);
-            HexMeshBuilder.AddBox(surface, new Vector3(dx + 0.005f, 0.135f, dz), new Vector3(0.020f, 0.008f, 0.095f), mastMetal, hullUpper);
+            float sx = -0.22f + (spot * 0.17f);
+            HexMeshBuilder.AddFlatRing(armor, new Vector3(sx, 0.0f, -0.045f), 0.024f, 0.032f, 0.122f, 10, deckLine);
         }
 
-        return surface.Commit();
+        AddWedge(armor, new Vector3(0.33f, 0.105f, 0.0f), lengthX: 0.16f, widthZ: 0.25f, heightBack: 0.018f, heightFront: 0.075f, deckAsphalt, hullUpper);
+
+        // Starboard (+Z) island superstructure, bridge windows, phased-array radar & CIWS turrets.
+        HexMeshBuilder.AddBox(armor, new Vector3(-0.04f, 0.165f, 0.088f), new Vector3(0.22f, 0.09f, 0.075f), islandLight, hullUpper);
+        HexMeshBuilder.AddBox(armor, new Vector3(-0.03f, 0.230f, 0.088f), new Vector3(0.14f, 0.05f, 0.065f), islandLight, hullUpper);
+        HexMeshBuilder.AddBox(b.Emissive, new Vector3(-0.02f, 0.228f, 0.088f), new Vector3(0.144f, 0.014f, 0.068f), windowGlow, windowGlow);
+        HexMeshBuilder.AddBox(stealth, new Vector3(-0.03f, 0.190f, 0.126f), new Vector3(0.065f, 0.032f, 0.008f), radarDark, radarDark);
+        HexMeshBuilder.AddTaperedFrustum(steel, new Vector3(-0.04f, 0.255f, 0.088f), 0.015f, 0.008f, 0.095f, 6, mastMetal, mastMetal);
+        AddOctaSphere(stealth, new Vector3(-0.04f, 0.355f, 0.088f), 0.022f, 4, 6, deckLine);
+        HexMeshBuilder.AddTaperedFrustum(steel, new Vector3(0.22f, 0.120f, 0.105f), 0.018f, 0.014f, 0.035f, 6, mastMetal, hullLower);
+        HexMeshBuilder.AddTaperedFrustum(steel, new Vector3(-0.33f, 0.120f, -0.105f), 0.018f, 0.014f, 0.035f, 6, mastMetal, hullLower);
+
+        // Turkish flag atop island mast with brass finial.
+        HexMeshBuilder.AddBox(brass, new Vector3(-0.04f, 0.338f, 0.088f), new Vector3(0.016f, 0.016f, 0.016f), brassTrim, brassTrim);
+        HexMeshBuilder.AddBox(wake, new Vector3(-0.09f, 0.315f, 0.088f), new Vector3(0.075f, 0.045f, 0.008f), turkishRed, turkishRed);
+        HexMeshBuilder.AddBox(wake, new Vector3(-0.078f, 0.315f, 0.088f), new Vector3(0.022f, 0.022f, 0.010f), turkishWhite, turkishWhite);
+
+        // Parked folding-wing TB3 UCAVs on aft deck.
+        for (int i = 0; i < 2; i++)
+        {
+            float dx = -0.25f + (i * 0.12f);
+            float dz = i == 0 ? -0.055f : -0.025f;
+            HexMeshBuilder.AddBox(stealth, new Vector3(dx, 0.132f, dz), new Vector3(0.068f, 0.014f, 0.020f), mastMetal, hullUpper);
+            HexMeshBuilder.AddBox(stealth, new Vector3(dx + 0.005f, 0.135f, dz), new Vector3(0.020f, 0.008f, 0.095f), mastMetal, hullUpper);
+        }
+
+        return b.Commit(uvScale: 2.8f, emissiveEnergy: 1.25f);
     }
 
     internal static ArrayMesh BuildAltayTankMesh()
     {
-        using var surface = new SurfaceTool();
-        surface.Begin(Mesh.PrimitiveType.Triangles);
+        using var b = new UnitFigureMeshBuilder.MultiSurfacePbrMesh();
+        SurfaceTool stone = b.GetSurface(UnitMaterialClass.CarvedStone);
+        SurfaceTool brass = b.GetSurface(UnitMaterialClass.BrushedBrass);
+        SurfaceTool armor = b.GetSurface(UnitMaterialClass.ArmoredHull);
+        SurfaceTool steel = b.GetSurface(UnitMaterialClass.ForgedSteel);
+        SurfaceTool stealth = b.GetSurface(UnitMaterialClass.StealthComposite);
 
         Color plinthStone = Color.FromHtml("#57524A");
         Color plinthBrass = Color.FromHtml("#B89548");
         Color trackDark = Color.FromHtml("#33363A");
         Color armorTop = Color.FromHtml("#767A5B");
         Color armorSide = Color.FromHtml("#595D44");
+        Color eraLight = Color.FromHtml("#838866");
         Color barrelMetal = Color.FromHtml("#646953");
         Color opticDark = Color.FromHtml("#2B3036");
         Color turkishRed = TurkishFlagCrimson;
         Color turkishWhite = Color.FromHtml("#F5F6F8");
 
-        // Cute tabletop miniature plinth with crimson & brass accent ring (clears Earth overlay +0.035f).
-        HexMeshBuilder.AddTaperedFrustum(surface, new Vector3(0.0f, 0.0f, 0.0f), 0.33f, 0.30f, 0.056f, 16, plinthStone, plinthStone);
-        HexMeshBuilder.AddFlatRing(surface, Vector3.Zero, 0.27f, 0.30f, 0.058f, 16, turkishRed);
-        HexMeshBuilder.AddFlatRing(surface, Vector3.Zero, 0.24f, 0.27f, 0.058f, 16, plinthBrass);
+        // Tabletop miniature plinth with crimson & brass accent rings.
+        HexMeshBuilder.AddTaperedFrustum(stone, new Vector3(0.0f, 0.0f, 0.0f), 0.33f, 0.30f, 0.056f, 16, plinthStone, plinthStone);
+        HexMeshBuilder.AddFlatRing(armor, Vector3.Zero, 0.27f, 0.30f, 0.058f, 16, turkishRed);
+        HexMeshBuilder.AddFlatRing(brass, Vector3.Zero, 0.24f, 0.27f, 0.058f, 16, plinthBrass);
 
-        // Left & right armored track pods.
-        HexMeshBuilder.AddBox(surface, new Vector3(0.0f, 0.095f, -0.135f), new Vector3(0.48f, 0.085f, 0.082f), trackDark, trackDark);
-        HexMeshBuilder.AddBox(surface, new Vector3(0.0f, 0.095f, 0.135f), new Vector3(0.48f, 0.085f, 0.082f), trackDark, trackDark);
+        // Armored track pods + ERA side-skirt armor plates.
+        HexMeshBuilder.AddBox(stealth, new Vector3(0.0f, 0.095f, -0.135f), new Vector3(0.48f, 0.085f, 0.082f), trackDark, trackDark);
+        HexMeshBuilder.AddBox(stealth, new Vector3(0.0f, 0.095f, 0.135f), new Vector3(0.48f, 0.085f, 0.082f), trackDark, trackDark);
+        for (int skirt = -1; skirt <= 1; skirt++)
+        {
+            float sx = skirt * 0.135f;
+            HexMeshBuilder.AddBox(armor, new Vector3(sx, 0.115f, -0.178f), new Vector3(0.115f, 0.056f, 0.016f), eraLight, armorSide);
+            HexMeshBuilder.AddBox(armor, new Vector3(sx, 0.115f, 0.178f), new Vector3(0.115f, 0.056f, 0.016f), eraLight, armorSide);
+        }
 
-        // Composite armored hull (+X forward).
-        HexMeshBuilder.AddBox(surface, new Vector3(-0.01f, 0.120f, 0.0f), new Vector3(0.44f, 0.085f, 0.22f), armorTop, armorSide);
-        AddWedge(surface, new Vector3(0.21f, 0.080f, 0.0f), lengthX: 0.09f, widthZ: 0.21f, heightBack: 0.080f, heightFront: 0.025f, armorTop, armorSide);
+        // Composite armored hull (+X forward) & sloped glacis.
+        HexMeshBuilder.AddBox(armor, new Vector3(-0.01f, 0.120f, 0.0f), new Vector3(0.44f, 0.085f, 0.22f), armorTop, armorSide);
+        AddWedge(armor, new Vector3(0.21f, 0.080f, 0.0f), lengthX: 0.09f, widthZ: 0.21f, heightBack: 0.080f, heightFront: 0.025f, armorTop, armorSide);
 
-        // Angular modern Altay turret + commander cupola + optics.
-        HexMeshBuilder.AddBox(surface, new Vector3(-0.03f, 0.200f, 0.0f), new Vector3(0.26f, 0.085f, 0.21f), armorTop, armorSide);
-        AddWedge(surface, new Vector3(0.10f, 0.160f, 0.0f), lengthX: 0.09f, widthZ: 0.19f, heightBack: 0.082f, heightFront: 0.028f, armorTop, armorSide);
-        HexMeshBuilder.AddTaperedFrustum(surface, new Vector3(-0.06f, 0.243f, 0.055f), 0.045f, 0.038f, 0.032f, 8, armorTop, opticDark);
-        HexMeshBuilder.AddBox(surface, new Vector3(0.04f, 0.253f, -0.055f), new Vector3(0.045f, 0.032f, 0.045f), opticDark, armorSide);
+        // Angular Altay turret, cheek ERA armor, bustle rack, commander panoramic sight & RCWS.
+        HexMeshBuilder.AddBox(armor, new Vector3(-0.03f, 0.200f, 0.0f), new Vector3(0.26f, 0.085f, 0.21f), armorTop, armorSide);
+        AddWedge(armor, new Vector3(0.10f, 0.160f, 0.0f), lengthX: 0.09f, widthZ: 0.19f, heightBack: 0.082f, heightFront: 0.028f, eraLight, armorSide);
+        HexMeshBuilder.AddBox(steel, new Vector3(-0.18f, 0.202f, 0.0f), new Vector3(0.055f, 0.062f, 0.18f), armorSide, trackDark);
+        HexMeshBuilder.AddTaperedFrustum(brass, new Vector3(-0.06f, 0.243f, 0.055f), 0.044f, 0.038f, 0.024f, 8, armorTop, opticDark);
+        HexMeshBuilder.AddBox(stealth, new Vector3(-0.06f, 0.275f, 0.055f), new Vector3(0.038f, 0.026f, 0.038f), opticDark, opticDark);
+        HexMeshBuilder.AddBox(stealth, new Vector3(0.04f, 0.253f, -0.055f), new Vector3(0.046f, 0.032f, 0.046f), opticDark, armorSide);
+        HexMeshBuilder.AddBox(steel, new Vector3(-0.04f, 0.258f, -0.065f), new Vector3(0.08f, 0.016f, 0.016f), trackDark, trackDark);
 
-        // 120mm smoothbore gun barrel + bore evacuator bulge.
-        HexMeshBuilder.AddBox(surface, new Vector3(0.28f, 0.200f, 0.0f), new Vector3(0.32f, 0.028f, 0.028f), barrelMetal, trackDark);
-        HexMeshBuilder.AddBox(surface, new Vector3(0.24f, 0.200f, 0.0f), new Vector3(0.065f, 0.044f, 0.044f), armorSide, trackDark);
+        // 120mm L/55 smoothbore gun barrel, bore evacuator & muzzle reference collar.
+        HexMeshBuilder.AddBox(steel, new Vector3(0.29f, 0.200f, 0.0f), new Vector3(0.34f, 0.028f, 0.028f), barrelMetal, trackDark);
+        HexMeshBuilder.AddBox(steel, new Vector3(0.24f, 0.200f, 0.0f), new Vector3(0.065f, 0.044f, 0.044f), armorSide, trackDark);
+        HexMeshBuilder.AddBox(steel, new Vector3(0.455f, 0.200f, 0.0f), new Vector3(0.022f, 0.036f, 0.036f), trackDark, trackDark);
 
-        // Tiny Turkish red-white identification patch on turret flanks.
-        HexMeshBuilder.AddBox(surface, new Vector3(-0.04f, 0.205f, 0.108f), new Vector3(0.060f, 0.038f, 0.008f), turkishRed, turkishRed);
-        HexMeshBuilder.AddBox(surface, new Vector3(-0.04f, 0.205f, 0.112f), new Vector3(0.020f, 0.020f, 0.005f), turkishWhite, turkishWhite);
+        // Turkish identification patch on turret flanks.
+        HexMeshBuilder.AddBox(armor, new Vector3(-0.04f, 0.205f, 0.108f), new Vector3(0.060f, 0.038f, 0.008f), turkishRed, turkishRed);
+        HexMeshBuilder.AddBox(armor, new Vector3(-0.04f, 0.205f, 0.112f), new Vector3(0.020f, 0.020f, 0.005f), turkishWhite, turkishWhite);
 
-        return surface.Commit();
+        return b.Commit(uvScale: 3.0f, emissiveEnergy: 1.25f);
     }
 
     internal static ArrayMesh BuildKaanFighterMesh()
@@ -444,30 +561,30 @@ internal static partial class TurkeyEasterEggBuilder
         Color airframeTop = Color.FromHtml("#838D9C");
         Color airframeBottom = Color.FromHtml("#56606E");
         Color noseRadome = Color.FromHtml("#4B5360");
+        Color intakeDark = Color.FromHtml("#39404A");
         Color canopyGlass = Color.FromHtml("#3C7294");
         Color nozzleDark = Color.FromHtml("#343942");
         Color burnerGlow = Color.FromHtml("#E69648");
         Color turkishRed = TurkishFlagCrimson;
         Color turkishWhite = Color.FromHtml("#F5F6F8");
 
-        // Chined stealth fuselage (+X nose).
+        // Chined stealth fuselage (+X nose) + DSI side intakes + dorsal spine.
         HexMeshBuilder.AddBox(surface, new Vector3(0.0f, 0.0f, 0.0f), new Vector3(0.46f, 0.068f, 0.15f), airframeTop, airframeBottom);
+        HexMeshBuilder.AddBox(surface, new Vector3(-0.04f, 0.036f, 0.0f), new Vector3(0.26f, 0.022f, 0.065f), airframeTop, airframeBottom);
+        HexMeshBuilder.AddBox(surface, new Vector3(0.08f, -0.006f, 0.090f), new Vector3(0.14f, 0.042f, 0.038f), intakeDark, airframeBottom);
+        HexMeshBuilder.AddBox(surface, new Vector3(0.08f, -0.006f, -0.090f), new Vector3(0.14f, 0.042f, 0.038f), intakeDark, airframeBottom);
         AddWedge(surface, new Vector3(0.23f, -0.022f, 0.0f), lengthX: 0.24f, widthZ: 0.10f, heightBack: 0.056f, heightFront: 0.010f, noseRadome, airframeBottom);
 
         // Tinted stealth bubble canopy.
         HexMeshBuilder.AddBox(surface, new Vector3(0.11f, 0.045f, 0.0f), new Vector3(0.16f, 0.042f, 0.065f), canopyGlass, airframeTop);
 
-        // Swept diamond stealth main wings (left & right).
+        // Swept diamond stealth main wings + horizontal stabilators + twin canted tail fins.
         AddSweptWing(surface, rootX: 0.06f, tipX: -0.14f, rootChord: 0.24f, tipChord: 0.08f, spanZ: 0.30f, y: 0.004f, thickness: 0.016f, airframeTop, airframeBottom);
-
-        // Rear horizontal stabilizers.
         AddSweptWing(surface, rootX: -0.19f, tipX: -0.27f, rootChord: 0.10f, tipChord: 0.045f, spanZ: 0.16f, y: 0.002f, thickness: 0.012f, airframeTop, airframeBottom);
-
-        // Twin outward-canted vertical tail fins.
         AddCantedTailFin(surface, baseX: -0.18f, baseZ: 0.055f, cantSign: 1.0f, airframeTop, airframeBottom);
         AddCantedTailFin(surface, baseX: -0.18f, baseZ: -0.055f, cantSign: -1.0f, airframeTop, airframeBottom);
 
-        // Twin rear exhaust nozzles + subtle amber jet core.
+        // Twin rear exhaust nozzles + glowing amber jet cores.
         for (int s = -1; s <= 1; s += 2)
         {
             float nz = s * 0.042f;
@@ -475,7 +592,7 @@ internal static partial class TurkeyEasterEggBuilder
             HexMeshBuilder.AddBox(surface, new Vector3(-0.278f, 0.0f, nz), new Vector3(0.014f, 0.028f, 0.028f), burnerGlow, burnerGlow);
         }
 
-        // Cute Turkish red-white wing markings (elevated cleanly above wing top y=0.020).
+        // Wing markings + wingtip nav strips.
         HexMeshBuilder.AddBox(surface, new Vector3(-0.04f, 0.023f, 0.17f), new Vector3(0.045f, 0.005f, 0.045f), turkishRed, turkishRed);
         HexMeshBuilder.AddBox(surface, new Vector3(-0.04f, 0.027f, 0.17f), new Vector3(0.020f, 0.004f, 0.020f), turkishWhite, turkishWhite);
         HexMeshBuilder.AddBox(surface, new Vector3(-0.04f, 0.023f, -0.17f), new Vector3(0.045f, 0.005f, 0.045f), turkishRed, turkishRed);
@@ -495,26 +612,29 @@ internal static partial class TurkeyEasterEggBuilder
         Color turkishRed = TurkishFlagCrimson;
         Color propDark = Color.FromHtml("#3C424A");
 
-        // Slender Bayraktar fuselage (+X nose) + bulbous under-nose EO/IR sensor gimbal ball.
+        // Slender Bayraktar fuselage (+X nose), dorsal SATCOM dome & under-nose EO/IR sensor gimbal.
         HexMeshBuilder.AddBox(surface, new Vector3(0.04f, 0.010f, 0.0f), new Vector3(0.30f, 0.048f, 0.062f), bodyLight, bodyShade);
+        HexMeshBuilder.AddBox(surface, new Vector3(0.11f, 0.036f, 0.0f), new Vector3(0.11f, 0.018f, 0.040f), bodyLight, bodyShade);
         AddWedge(surface, new Vector3(0.19f, -0.010f, 0.0f), lengthX: 0.09f, widthZ: 0.050f, heightBack: 0.042f, heightFront: 0.014f, bodyLight, bodyShade);
         AddOctaSphere(surface, new Vector3(0.15f, -0.028f, 0.0f), 0.026f, 4, 6, sensorDark);
 
-        // Long high-aspect-ratio glider wings with subtle TB3 outer wingfold accent stripes.
+        // Long high-aspect-ratio wings + TB3 crimson wingfold stripes + underwing MAM-L pylons.
         HexMeshBuilder.AddBox(surface, new Vector3(0.03f, 0.014f, 0.0f), new Vector3(0.088f, 0.014f, 0.74f), bodyLight, bodyShade);
         HexMeshBuilder.AddBox(surface, new Vector3(0.03f, 0.022f, 0.25f), new Vector3(0.055f, 0.005f, 0.045f), turkishRed, turkishRed);
         HexMeshBuilder.AddBox(surface, new Vector3(0.03f, 0.022f, -0.25f), new Vector3(0.055f, 0.005f, 0.045f), turkishRed, turkishRed);
+        for (int s = -1; s <= 1; s += 2)
+        {
+            HexMeshBuilder.AddBox(surface, new Vector3(0.03f, -0.004f, s * 0.16f), new Vector3(0.075f, 0.014f, 0.016f), propDark, sensorDark);
+            HexMeshBuilder.AddBox(surface, new Vector3(0.03f, -0.004f, s * 0.24f), new Vector3(0.065f, 0.012f, 0.014f), propDark, sensorDark);
+        }
 
-        // Twin tail booms extending aft to signature inverted-V tail.
+        // Twin tail booms + signature inverted-V tail + rear 3-blade pusher propeller.
         HexMeshBuilder.AddBox(surface, new Vector3(-0.12f, 0.010f, 0.085f), new Vector3(0.28f, 0.016f, 0.016f), bodyShade, bodyShade);
         HexMeshBuilder.AddBox(surface, new Vector3(-0.12f, 0.010f, -0.085f), new Vector3(0.28f, 0.016f, 0.016f), bodyShade, bodyShade);
-
-        // Unmistakable Bayraktar inverted-V tail (/\) spanning between the twin booms.
         AddInvertedVTail(surface, tailX: -0.24f, chordX: 0.065f, halfSpanZ: 0.088f, apexY: 0.095f, baseY: 0.012f, bodyLight, bodyShade);
-
-        // Rear pusher propeller blades.
         HexMeshBuilder.AddBox(surface, new Vector3(-0.125f, 0.010f, 0.0f), new Vector3(0.025f, 0.024f, 0.024f), propDark, propDark);
         HexMeshBuilder.AddBox(surface, new Vector3(-0.140f, 0.010f, 0.0f), new Vector3(0.010f, 0.130f, 0.016f), propDark, sensorDark);
+        HexMeshBuilder.AddBox(surface, new Vector3(-0.140f, 0.010f, 0.0f), new Vector3(0.010f, 0.016f, 0.110f), propDark, sensorDark);
 
         return surface.Commit();
     }

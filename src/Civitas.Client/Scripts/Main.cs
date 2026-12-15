@@ -266,7 +266,6 @@ public partial class Main : Node3D
         UnsubscribeFromDomainEvents();
         CancelPendingBackgroundTasks();
         bool settingsFlushed = WaitForPendingSettingsSaveBeforeDispose();
-
         (_compositionRoot.CampaignEventLog as IDisposable)?.Dispose();
         if (settingsFlushed)
         {
@@ -275,6 +274,7 @@ public partial class Main : Node3D
 
         _sceneBuilder?.Dispose();
         PbrTerrainTextureFactory.DisposeAll();
+        UnitPbrMaterialLibrary.DisposeAll();
     }
 
     private void SubscribeToDomainEvents()

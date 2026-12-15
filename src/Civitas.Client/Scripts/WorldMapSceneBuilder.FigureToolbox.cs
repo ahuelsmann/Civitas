@@ -24,7 +24,6 @@ internal sealed partial class WorldMapSceneBuilder
     private readonly Dictionary<PlanetTurnSession, Dictionary<HexCoord, ShowcaseFigureKind>> _showcaseFiguresBySession =
         new(ReferenceEqualityComparer.Instance);
 
-    private StandardMaterial3D? _showcaseSurfaceMaterial;
     private StandardMaterial3D? _showcaseShadowRingMaterial;
     private Shader? _showcaseAirShader;
     private ShaderMaterial? _showcaseKaanMaterial;
@@ -380,7 +379,7 @@ internal sealed partial class WorldMapSceneBuilder
             occupiedCenterCoords.Add(canonicalCoord);
 
             (string namePrefix, float yawRadians, ArrayMesh? mesh, Material? material, float hoverOffsetY, bool isAirUnit) = ResolveShowcaseVisualSpec(kind);
-            if (mesh is null || material is null)
+            if (mesh is null)
             {
                 continue;
             }
@@ -388,7 +387,7 @@ internal sealed partial class WorldMapSceneBuilder
             foreach (HexCoord visualCoord in EnumerateWrappedPlanetCoords(canonicalCoord))
             {
                 Vector3 topPos = GetTileTopPosition3D(visualCoord);
-                TryAddShowcaseModelNode(namePrefix, visualCoord, topPos, yawRadians, mesh, material, hoverOffsetY, isAirUnit);
+                TryAddShowcaseModelNode(namePrefix, kind, canonicalCoord, visualCoord, topPos, yawRadians, mesh, material, hoverOffsetY, isAirUnit);
 
                 if (isVisibleUnderFog)
                 {
@@ -442,17 +441,24 @@ internal sealed partial class WorldMapSceneBuilder
         {
             EnsureShowcaseRenderResources();
             (string namePrefix, float yawRadians, ArrayMesh? mesh, Material? material, float hoverOffsetY, bool isAirUnit) = ResolveShowcaseVisualSpec(showcaseKind);
-            if (mesh is not null && material is not null)
+            if (mesh is not null)
             {
                 overrideBadgeKind ??= Symbolic2DBadgeLibrary.ToShowcaseBadgeKind(showcaseKind);
-                TryAddShowcaseModelNode($"{namePrefix}_Unit_{unit.Id}", visualCoord, worldPos, yawRadians, mesh, material, hoverOffsetY, isAirUnit);
+                TryAddShowcaseModelNode($"{namePrefix}_Unit_{unit.Id}", showcaseKind, unit.Position, visualCoord, worldPos, yawRadians, mesh, material, hoverOffsetY, isAirUnit);
                 return true;
             }
         }
 
         if (string.Equals(modelKey, "settler_wagon", StringComparison.Ordinal))
         {
-            if (TryAddDynamicModel(CivitasModelKind.SettlerWagon, $"CatalogUnit_{unit.Id}_{visualCoord.Q}_{visualCoord.R}", worldPos, yawRadians: -0.22f))
+            if (TryAddAnimatedUnitModel(
+                CivitasModelKind.SettlerWagon,
+                $"CatalogUnit_{unit.Id}_{visualCoord.Q}_{visualCoord.R}",
+                worldPos,
+                UnitIdleMotionKind.WagonIdle,
+                ComputeUnitPhaseOffset(unit.Id, unit.Position),
+                shadowRadius: 0.38f,
+                yawRadians: -0.22f))
             {
                 return true;
             }
@@ -511,20 +517,22 @@ internal sealed partial class WorldMapSceneBuilder
     private (string NamePrefix, float YawRadians, ArrayMesh? Mesh, Material? Material, float HoverOffsetY, bool IsAirUnit) ResolveShowcaseVisualSpec(ShowcaseFigureKind kind) =>
         kind switch
         {
-            ShowcaseFigureKind.TcgAnadolu => ("TcgAnadoluCarrier", 0.35f, _showcaseAnadoluMesh, (Material?)_showcaseSurfaceMaterial, 0.0f, false),
-            ShowcaseFigureKind.AltayMbt => ("AltayMbt", -0.45f, _showcaseAltayMesh, (Material?)_showcaseSurfaceMaterial, 0.0f, false),
+            ShowcaseFigureKind.TcgAnadolu => ("TcgAnadoluCarrier", 0.35f, _showcaseAnadoluMesh, null, 0.0f, false),
+            ShowcaseFigureKind.AltayMbt => ("AltayMbt", -0.45f, _showcaseAltayMesh, null, 0.0f, false),
             ShowcaseFigureKind.TaiKaan => ("TaiKaanFighter", 0.62f, _showcaseKaanMesh, (Material?)_showcaseKaanMaterial, 0.58f, true),
             ShowcaseFigureKind.BayraktarUcav => ("BayraktarUcav", -0.32f, _showcaseBayraktarMesh, (Material?)_showcaseBayraktarMaterial, 0.48f, true),
-            _ => ("AltayMbt", 0.0f, _showcaseAltayMesh, (Material?)_showcaseSurfaceMaterial, 0.0f, false),
+            _ => ("AltayMbt", 0.0f, _showcaseAltayMesh, null, 0.0f, false),
         };
 
     private void TryAddShowcaseModelNode(
         string namePrefix,
+        ShowcaseFigureKind kind,
+        HexCoord canonicalCoord,
         HexCoord visualCoord,
         Vector3 topPos,
         float yawRadians,
         ArrayMesh mesh,
-        Material material,
+        Material? material,
         float hoverOffsetY,
         bool isAirUnit)
     {
@@ -539,7 +547,18 @@ internal sealed partial class WorldMapSceneBuilder
             Position = topPos,
         };
 
-        root.AddChild(new MeshInstance3D
+        float shadowRadius = kind == ShowcaseFigureKind.TcgAnadolu ? 0.36f : (isAirUnit ? 0.28f : 0.35f);
+        (float shadowY, Vector3? shadowNormal) = kind == ShowcaseFigureKind.TcgAnadolu
+            ? (0.010f, (Vector3?)null)
+            : ComputeTerrainShadowPlacement(topPos, shadowRadius);
+        if (isAirUnit)
+        {
+            shadowY += 0.016f;
+        }
+
+        root.AddChild(UnitPbrMaterialLibrary.CreateContactShadowNode($"{namePrefix}Shadow", shadowRadius, shadowY, shadowNormal));
+
+        var body = new MeshInstance3D
         {
             Name = $"{namePrefix}Body",
             Mesh = mesh,
@@ -548,16 +567,37 @@ internal sealed partial class WorldMapSceneBuilder
             Rotation = new Vector3(0.0f, yawRadians, 0.0f),
             ExtraCullMargin = hoverOffsetY > 0.0f ? 0.25f : 0.0f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-        });
+        };
+        root.AddChild(body);
+
+        if (!isAirUnit)
+        {
+            UnitIdleMotionKind motion = kind == ShowcaseFigureKind.TcgAnadolu
+                ? UnitIdleMotionKind.NavalHeave
+                : UnitIdleMotionKind.VehicleIdle;
+            _unitIdleAnimator.RegisterUnit(body, MapScale.Planet, motion, ComputeUnitPhaseOffset((int)kind + 901, canonicalCoord));
+        }
 
         if (isAirUnit && _showcaseAirShadowMesh is not null && _showcaseShadowRingMaterial is not null)
         {
+            Basis ringBasis = Basis.Identity;
+            if (shadowNormal is { } n && n.LengthSquared() > 1e-6f)
+            {
+                Vector3 up = n.Normalized();
+                if (up.Y < 0.9995f)
+                {
+                    Vector3 right = up.Cross(Vector3.Back).Normalized();
+                    Vector3 forward = right.Cross(up).Normalized();
+                    ringBasis = new Basis(right, up, forward);
+                }
+            }
+
             root.AddChild(new MeshInstance3D
             {
                 Name = $"{namePrefix}GroundRing",
                 Mesh = _showcaseAirShadowMesh,
                 MaterialOverride = _showcaseShadowRingMaterial,
-                Position = new Vector3(0.0f, 0.042f, 0.0f),
+                Transform = new Transform3D(ringBasis, new Vector3(0.0f, shadowY + 0.006f, 0.0f)),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
         }
@@ -604,14 +644,10 @@ internal sealed partial class WorldMapSceneBuilder
 
     private void EnsureShowcaseRenderResources()
     {
-        if (_showcaseSurfaceMaterial is not null)
+        if (_showcaseShadowRingMaterial is not null)
         {
             return;
         }
-
-        _showcaseSurfaceMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.62f);
-        _showcaseSurfaceMaterial.Metallic = 0.18f;
-        _showcaseSurfaceMaterial.MetallicSpecular = 0.26f;
 
         _showcaseShadowRingMaterial = HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true);
         _showcaseShadowRingMaterial.DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled;
@@ -640,8 +676,6 @@ internal sealed partial class WorldMapSceneBuilder
         _showcaseBayraktarMesh = null;
         _showcaseAirShadowMesh?.Dispose();
         _showcaseAirShadowMesh = null;
-        _showcaseSurfaceMaterial?.Dispose();
-        _showcaseSurfaceMaterial = null;
         _showcaseShadowRingMaterial?.Dispose();
         _showcaseShadowRingMaterial = null;
         _showcaseKaanMaterial?.Dispose();

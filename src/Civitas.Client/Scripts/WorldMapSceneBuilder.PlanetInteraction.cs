@@ -1,3 +1,4 @@
+using System.Globalization;
 using Civitas.Core.AI;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
@@ -544,11 +545,116 @@ internal sealed partial class WorldMapSceneBuilder
         }
     }
 
-    private static void AddSpecializedUnitMarker3D(
-        SurfaceTool shadedSurface,
-        SurfaceTool emissiveSurface,
+    private bool TryAddAnimatedUnitModel(
+        CivitasModelKind kind,
+        string nodeName,
+        Vector3 position,
+        UnitIdleMotionKind motion,
+        float phaseOffset,
+        float shadowRadius = 0.36f,
+        float yawRadians = 0.0f,
+        float scale = 1.0f)
+    {
+        if (_planetDynamicModels is null)
+        {
+            return false;
+        }
+
+        Node3D? model = _models.Instantiate(kind, $"{nodeName}_Body", Vector3.Zero, yawRadians, scale);
+        if (model is null)
+        {
+            return false;
+        }
+
+        var root = new Node3D
+        {
+            Name = nodeName,
+            Position = position,
+        };
+        (float shadowYOffset, Vector3? shadowNormal) = ComputeTerrainShadowPlacement(position, shadowRadius);
+        root.AddChild(UnitPbrMaterialLibrary.CreateContactShadowNode($"{nodeName}_Shadow", shadowRadius, shadowYOffset, shadowNormal));
+        root.AddChild(model);
+        _planetDynamicModels.AddChild(root);
+        _unitIdleAnimator.RegisterUnit(model, MapScale.Planet, motion, phaseOffset);
+        return true;
+    }
+
+    private void AddAnimatedPbrUnitFigure(
         PlanetaryUnitState unit,
-        Vector3 basePos,
-        bool isPlayerUnit) =>
-        HexMeshBuilder.AddSpecializedUnitMarker(shadedSurface, emissiveSurface, unit, basePos, isPlayerUnit);
+        HexCoord visualPos,
+        Vector3 unit3DPos,
+        bool isPlayerUnit)
+    {
+        if (_planetDynamicModels is null)
+        {
+            return;
+        }
+
+        string nodeName = string.Create(CultureInfo.InvariantCulture, $"Unit_{unit.Kind}_{unit.Id}_{visualPos.Q}_{visualPos.R}");
+        var root = new Node3D
+        {
+            Name = nodeName,
+            Position = unit3DPos,
+        };
+
+        float shadowRadius = unit.Kind == UnitKind.Settler ? 0.38f : 0.30f;
+        (float shadowYOffset, Vector3? shadowNormal) = ComputeTerrainShadowPlacement(unit3DPos, shadowRadius);
+        root.AddChild(UnitPbrMaterialLibrary.CreateContactShadowNode($"{nodeName}_Shadow", shadowRadius, shadowYOffset, shadowNormal));
+
+        float yaw = unit.Kind switch
+        {
+            UnitKind.Warrior => -0.25f,
+            UnitKind.SecretAgent => 0.30f,
+            UnitKind.SecretPolice => -0.18f,
+            UnitKind.BorderGuard => 0.12f,
+            UnitKind.RoadBuilder => -0.35f,
+            _ => -0.22f,
+        };
+
+        var body = new MeshInstance3D
+        {
+            Name = $"{nodeName}_Body",
+            Mesh = UnitFigureMeshBuilder.GetUnitMesh(unit.Kind, isPlayerUnit),
+            Rotation = new Vector3(0.0f, yaw, 0.0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        };
+        root.AddChild(body);
+        _planetDynamicModels.AddChild(root);
+
+        UnitIdleMotionKind motion = unit.Kind == UnitKind.Settler
+            ? UnitIdleMotionKind.WagonIdle
+            : UnitIdleMotionKind.InfantryBreathe;
+        _unitIdleAnimator.RegisterUnit(body, MapScale.Planet, motion, ComputeUnitPhaseOffset(unit.Id, unit.Position));
+    }
+
+    private (float YOffset, Vector3? Normal) ComputeTerrainShadowPlacement(Vector3 worldPos, float radius)
+    {
+        if (_planetTerrainField is null || _isSymbolic2DMode)
+        {
+            return (0.012f, null);
+        }
+
+        float r = MathF.Max(0.08f, radius * 0.72f);
+        float hL = _planetTerrainField.SampleSurfaceHeight(worldPos.X - r, worldPos.Z);
+        float hR = _planetTerrainField.SampleSurfaceHeight(worldPos.X + r, worldPos.Z);
+        float hD = _planetTerrainField.SampleSurfaceHeight(worldPos.X, worldPos.Z - r);
+        float hU = _planetTerrainField.SampleSurfaceHeight(worldPos.X, worldPos.Z + r);
+
+        float slopeX = (hR - hL) / (2.0f * r);
+        float slopeZ = (hU - hD) / (2.0f * r);
+        var normal = new Vector3(-slopeX, 1.0f, -slopeZ).Normalized();
+
+        float overL = hL - (worldPos.Y - (slopeX * r));
+        float overR = hR - (worldPos.Y + (slopeX * r));
+        float overD = hD - (worldPos.Y - (slopeZ * r));
+        float overU = hU - (worldPos.Y + (slopeZ * r));
+        float maxOver = MathF.Max(0.0f, MathF.Max(MathF.Max(overL, overR), MathF.Max(overD, overU)));
+        return (0.016f + Math.Clamp(maxOver, 0.0f, 0.06f), normal);
+    }
+
+    private static float ComputeUnitPhaseOffset(int unitId, HexCoord coord)
+    {
+        uint hash = unchecked((uint)((unitId * 73856093) ^ (coord.Q * 19349663) ^ (coord.R * 83492791)));
+        return (hash & 0xFFu) / 255.0f * MathF.Tau;
+    }
 }

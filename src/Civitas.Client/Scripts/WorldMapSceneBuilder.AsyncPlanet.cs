@@ -136,7 +136,9 @@ internal sealed partial class WorldMapSceneBuilder
             return;
         }
 
-        await PbrTerrainTextureFactory.PrewarmTextureBuffersAsync(cancellationToken).ConfigureAwait(false);
+        await Task.WhenAll(
+            PbrTerrainTextureFactory.PrewarmTextureBuffersAsync(cancellationToken),
+            UnitPbrMaterialLibrary.PrewarmTextureBuffersAsync(cancellationToken)).ConfigureAwait(false);
 
         foreach ((PlanetSurfacePreparationSpec spec, PlanetMap? existingMap, TerrainKind[]? terrainSnapshot, bool[]? borderSnapshot) in pendingJobs)
         {
@@ -211,7 +213,9 @@ internal sealed partial class WorldMapSceneBuilder
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        Task textureWarmTask = PbrTerrainTextureFactory.PrewarmTextureBuffersAsync(cancellationToken);
+        Task textureWarmTask = Task.WhenAll(
+            PbrTerrainTextureFactory.PrewarmTextureBuffersAsync(cancellationToken),
+            UnitPbrMaterialLibrary.PrewarmTextureBuffersAsync(cancellationToken));
 
         PreparedPlanetSceneData cpuResult = await Task.Run(() =>
         {

@@ -107,6 +107,7 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         _spaceAnimator.ClearStarSystem();
+        _unitIdleAnimator.ClearStarSystem();
         ClearNodeChildren(_starSystemCelestialBodies);
         ClearNodeChildren(_starSystem3DModels);
         ClearNodeChildren(_starSystem2DBadges);
@@ -500,6 +501,7 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         RenderSpaceUnitsAndSelection(
+            MapScale.StarSystem,
             StarSystemSession.Units,
             StarSystemDimensions,
             selectedCoord,

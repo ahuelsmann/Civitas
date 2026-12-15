@@ -122,6 +122,7 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         _spaceAnimator.ClearGalaxy();
+        _unitIdleAnimator.ClearGalaxy();
         ClearNodeChildren(_galaxyCelestialBodies);
         ClearNodeChildren(_galaxy3DModels);
         ClearNodeChildren(_galaxy2DBadges);
@@ -283,6 +284,7 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         RenderSpaceUnitsAndSelection(
+            MapScale.Galaxy,
             GalaxySession.Units,
             GalaxyDimensions,
             selectedCoord,

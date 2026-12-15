@@ -253,6 +253,7 @@ internal sealed partial class WorldMapSceneBuilder
     }
 
     private void RenderSpaceUnitsAndSelection(
+        MapScale scale,
         IReadOnlyList<SpaceUnitState> units,
         HexMapDimensions dimensions,
         HexCoord? selectedCoord,
@@ -265,6 +266,9 @@ internal sealed partial class WorldMapSceneBuilder
     {
         var countAtCoord = new Dictionary<HexCoord, int>();
         SpaceUnitState? selectedUnit = null;
+        using var anchorRingSurface = new SurfaceTool();
+        anchorRingSurface.Begin(Mesh.PrimitiveType.Triangles);
+        bool hasAnchorRings = false;
 
         foreach (SpaceUnitState unit in units)
         {
@@ -287,17 +291,40 @@ internal sealed partial class WorldMapSceneBuilder
 
             Node3D? model = _models.Instantiate(
                 modelKind,
-                string.Create(CultureInfo.InvariantCulture, $"SpaceUnit_{unit.Id}_{unit.Kind}"),
-                unitPos3D,
+                string.Create(CultureInfo.InvariantCulture, $"SpaceUnitBody_{unit.Id}_{unit.Kind}"),
+                Vector3.Zero,
                 yawRadians: 0.65f,
                 scale: modelScale);
             if (model is not null)
             {
-                models3D.AddChild(model);
+                var unitRoot = new Node3D
+                {
+                    Name = string.Create(CultureInfo.InvariantCulture, $"SpaceUnit_{unit.Id}_{unit.Kind}"),
+                    Position = unitPos3D,
+                };
+                unitRoot.AddChild(UnitPbrMaterialLibrary.CreateContactShadowNode($"SpaceUnitShadow_{unit.Id}", radius: 0.24f, yOffset: 0.062f - unitPos3D.Y));
+                unitRoot.AddChild(model);
+                models3D.AddChild(unitRoot);
+
+                _unitIdleAnimator.RegisterUnit(
+                    model,
+                    scale,
+                    UnitIdleMotionKind.SpaceFloat,
+                    ComputeUnitPhaseOffset(unit.Id, unit.Position));
+
+                Color anchorColor = unit.Kind switch
+                {
+                    SpaceUnitKind.SpaceProbe => new Color(0.24f, 0.92f, 0.96f, 0.55f),
+                    SpaceUnitKind.Freighter => new Color(0.95f, 0.72f, 0.28f, 0.58f),
+                    _ => new Color(0.42f, 0.86f, 0.98f, 0.55f),
+                };
+                HexMeshBuilder.AddFlatRing(anchorRingSurface, new Vector3(unitPos3D.X, 0.06f, unitPos3D.Z), 0.16f, 0.22f, 0.06f, 16, anchorColor);
+                hasAnchorRings = true;
             }
             else
             {
-                HexMeshBuilder.AddFlatRing(markerSurface, new Vector3(unitPos3D.X, 0.08f, unitPos3D.Z), 0.14f, 0.26f, 0.08f, 16, new Color(0.24f, 0.96f, 0.90f));
+                HexMeshBuilder.AddFlatRing(anchorRingSurface, new Vector3(unitPos3D.X, 0.08f, unitPos3D.Z), 0.14f, 0.26f, 0.08f, 16, new Color(0.24f, 0.96f, 0.90f));
+                hasAnchorRings = true;
             }
 
             Sprite3D? badge = _badges2D.CreateMedallionSprite(
@@ -315,6 +342,18 @@ internal sealed partial class WorldMapSceneBuilder
             {
                 selectedUnit = unit;
             }
+        }
+
+        if (hasAnchorRings)
+        {
+            _spaceAnchorRingMaterial ??= HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true);
+            models3D.AddChild(new MeshInstance3D
+            {
+                Name = "SpaceUnitAnchorRings",
+                Mesh = anchorRingSurface.Commit(),
+                MaterialOverride = _spaceAnchorRingMaterial,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
         }
 
         if (selectedUnit is not null)

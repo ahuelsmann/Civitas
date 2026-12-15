@@ -67,6 +67,7 @@ internal sealed partial class WorldMapSceneBuilder
         _planetFog3DMistMesh.Visible = _isFogEnabled && !_isSymbolic2DMode;
         _planetFog2DMistMesh.Visible = _isFogEnabled && _isSymbolic2DMode;
 
+        _unitIdleAnimator.ClearPlanet();
         ClearNodeChildren(_planetDynamicModels);
         ClearNodeChildren(_planet2DDynamicBadges);
 
@@ -164,14 +165,21 @@ internal sealed partial class WorldMapSceneBuilder
                     unitBadgeKind = variantBadge ?? unitBadgeKind;
                     if (isPlayerUnit && unit.Kind == UnitKind.Settler)
                     {
-                        if (!TryAddDynamicModel(CivitasModelKind.SettlerWagon, $"SettlerWagon_{unit.Id}_{visualPos.Q}_{visualPos.R}", unit3DPos, yawRadians: -0.22f))
+                        if (!TryAddAnimatedUnitModel(
+                            CivitasModelKind.SettlerWagon,
+                            $"SettlerWagon_{unit.Id}_{visualPos.Q}_{visualPos.R}",
+                            unit3DPos,
+                            UnitIdleMotionKind.WagonIdle,
+                            ComputeUnitPhaseOffset(unit.Id, unit.Position),
+                            shadowRadius: 0.38f,
+                            yawRadians: -0.22f))
                         {
-                            HexMeshBuilder.AddSettlerWagon(entityShaded, entityEmissive, unit3DPos);
+                            AddAnimatedPbrUnitFigure(unit, visualPos, unit3DPos, isPlayerUnit);
                         }
                     }
                     else
                     {
-                        AddSpecializedUnitMarker3D(entityShaded, entityEmissive, unit, unit3DPos, isPlayerUnit);
+                        AddAnimatedPbrUnitFigure(unit, visualPos, unit3DPos, isPlayerUnit);
                     }
                 }
 

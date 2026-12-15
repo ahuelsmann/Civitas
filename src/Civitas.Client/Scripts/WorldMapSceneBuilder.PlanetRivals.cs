@@ -25,7 +25,14 @@ internal sealed partial class WorldMapSceneBuilder
                 foreach (HexCoord visualPos in EnumerateWrappedPlanetCoords(settlerCoord))
                 {
                     Vector3 pos3D = GetTileTopPosition3D(visualPos);
-                    if (!TryAddDynamicModel(CivitasModelKind.SettlerWagon, $"RivalSettler_{safeTag}_{visualPos.Q}_{visualPos.R}", pos3D, yawRadians: 0.35f))
+                    if (!TryAddAnimatedUnitModel(
+                        CivitasModelKind.SettlerWagon,
+                        $"RivalSettler_{safeTag}_{visualPos.Q}_{visualPos.R}",
+                        pos3D,
+                        UnitIdleMotionKind.WagonIdle,
+                        ComputeUnitPhaseOffset(safeTag.GetHashCode(StringComparison.Ordinal), settlerCoord),
+                        shadowRadius: 0.38f,
+                        yawRadians: 0.35f))
                     {
                         HexMeshBuilder.AddSettlerWagon(entityShaded, entityEmissive, pos3D);
                     }

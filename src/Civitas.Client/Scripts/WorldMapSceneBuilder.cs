@@ -46,6 +46,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private readonly CityMapSceneRenderer _cityRenderer = new();
     private readonly DayNightWeatherController _dayNightWeather = new();
     private readonly SpaceVisualsAnimator _spaceAnimator = new();
+    private readonly UnitIdleAnimator _unitIdleAnimator = new();
     private readonly WildlifeController _wildlifeController = new();
     private readonly ResourceLandmarkController _resourceLandmarkController = new();
     private HexCoord? _activeCityPlanetCoord;
@@ -115,6 +116,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private ArrayMesh? _selectionRingMesh;
     private StandardMaterial3D? _selectionRingMaterial;
     private StandardMaterial3D? _spaceSelectionRingMaterial;
+    private StandardMaterial3D? _spaceAnchorRingMaterial;
     private MeshInstance3D? _planetPathPreviewMesh;
     private ArrayMesh? _pathPreviewMesh;
     private StandardMaterial3D? _pathPreviewMaterial;
@@ -260,6 +262,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     public void UpdateSpaceVisuals(double deltaSeconds, double elapsedSeconds, MapScale activeScale)
     {
         _spaceAnimator.Update(deltaSeconds, elapsedSeconds, activeScale);
+        _unitIdleAnimator.Update(elapsedSeconds, activeScale);
     }
 
     public void SetVisualSkin(VisualSkin3DId skinId)
@@ -508,6 +511,10 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     {
         DisposePlanetLayerCache();
         DisposeShowcaseRenderResources();
+        _unitIdleAnimator.ClearAll();
+        UnitFigureMeshBuilder.DisposeAll();
+        _spaceAnchorRingMaterial?.Dispose();
+        _spaceAnchorRingMaterial = null;
         _wildlifeController.Dispose();
         _resourceLandmarkController.Dispose();
         _dayNightWeather.Dispose();

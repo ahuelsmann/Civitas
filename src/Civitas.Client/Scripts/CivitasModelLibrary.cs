@@ -36,10 +36,13 @@ internal sealed class CivitasModelLibrary : IDisposable
     ];
 
     private readonly Dictionary<CivitasModelKind, Node3D> _prototypes = new();
+    private readonly HashSet<CivitasModelKind> _enhancedKinds = [];
+    private readonly List<Mesh> _duplicatedMeshes = [];
     private bool _disposed;
 
     public CivitasModelLibrary()
     {
+        _ = UnitPbrMaterialLibrary.PrewarmTextureBuffersAsync();
         PreloadAll();
     }
 
@@ -77,6 +80,11 @@ internal sealed class CivitasModelLibrary : IDisposable
             return null;
         }
 
+        if (_enhancedKinds.Add(kind))
+        {
+            ApplyPbrMaterialsAndGrading(prototype, kind, applyPainterlyGrading: IsPlanetaryModel(kind), _duplicatedMeshes);
+        }
+
         if (prototype.Duplicate(0) is not Node3D instance)
         {
             return null;
@@ -106,6 +114,14 @@ internal sealed class CivitasModelLibrary : IDisposable
         }
 
         _prototypes.Clear();
+        _enhancedKinds.Clear();
+
+        foreach (Mesh mesh in _duplicatedMeshes)
+        {
+            mesh.Dispose();
+        }
+
+        _duplicatedMeshes.Clear();
     }
 
     private void PreloadAll()
@@ -115,11 +131,6 @@ internal sealed class CivitasModelLibrary : IDisposable
             Node3D? prototype = LoadGlbPrototype(resourcePath);
             if (prototype is not null)
             {
-                if (IsPlanetaryModel(kind))
-                {
-                    ApplyPainterlyColorGrading(prototype);
-                }
-
                 _prototypes[kind] = prototype;
             }
         }
@@ -235,86 +246,79 @@ internal sealed class CivitasModelLibrary : IDisposable
         CivitasModelKind.PineCluster or
         CivitasModelKind.MountainPeak;
 
-    private static void ApplyPainterlyColorGrading(Node node)
+    private static void ApplyPbrMaterialsAndGrading(
+        Node node,
+        CivitasModelKind kind,
+        bool applyPainterlyGrading,
+        List<Mesh> duplicatedMeshes)
     {
-        if (node is MeshInstance3D meshInstance)
+        if (node is MeshInstance3D meshInstance && meshInstance.Mesh is not null)
         {
-            if (meshInstance.MaterialOverride is not null &&
-                TryGradeMaterial(meshInstance.MaterialOverride, out Material? gradedOverride))
-            {
-                meshInstance.MaterialOverride = gradedOverride;
-            }
+            Mesh duplicatedMesh = (Mesh)meshInstance.Mesh.Duplicate(false);
+            duplicatedMeshes.Add(duplicatedMesh);
+            Material? meshWideOverride = meshInstance.MaterialOverride;
+            int surfaceCount = duplicatedMesh.GetSurfaceCount();
+            bool migratedAllOverrides = meshWideOverride is not null;
 
-            if (meshInstance.Mesh is not null)
+            for (int i = 0; i < surfaceCount; i++)
             {
-                Mesh duplicatedMesh = (Mesh)meshInstance.Mesh.Duplicate(false);
-                int surfaceCount = duplicatedMesh.GetSurfaceCount();
-                for (int i = 0; i < surfaceCount; i++)
+                bool hasUvAndTangents = SurfaceHasUvAndTangents(duplicatedMesh, i);
+                Material? effectiveOverride = meshWideOverride ?? meshInstance.GetSurfaceOverrideMaterial(i);
+                if (effectiveOverride is not null)
                 {
-                    Material? surfaceOverride = meshInstance.GetSurfaceOverrideMaterial(i);
-                    if (surfaceOverride is not null &&
-                        TryGradeMaterial(surfaceOverride, out Material? gradedSurfaceOverride))
+                    if (UnitPbrMaterialLibrary.TryEnhanceGlbMaterial(
+                        effectiveOverride,
+                        kind,
+                        hasUvAndTangents,
+                        applyPainterlyGrading,
+                        out Material? enhancedOverride))
                     {
-                        meshInstance.SetSurfaceOverrideMaterial(i, gradedSurfaceOverride);
+                        meshInstance.SetSurfaceOverrideMaterial(i, enhancedOverride);
                     }
-
-                    Material? mat = duplicatedMesh.SurfaceGetMaterial(i);
-                    if (mat is not null && TryGradeMaterial(mat, out Material? gradedSurface))
+                    else if (meshWideOverride is not null)
                     {
-                        duplicatedMesh.SurfaceSetMaterial(i, gradedSurface);
+                        migratedAllOverrides = false;
                     }
                 }
 
-                meshInstance.Mesh = duplicatedMesh;
+                Material? mat = duplicatedMesh.SurfaceGetMaterial(i);
+                if (mat is not null &&
+                    UnitPbrMaterialLibrary.TryEnhanceGlbMaterial(
+                        mat,
+                        kind,
+                        hasUvAndTangents,
+                        applyPainterlyGrading,
+                        out Material? enhancedSurface))
+                {
+                    duplicatedMesh.SurfaceSetMaterial(i, enhancedSurface);
+                }
             }
+
+            if (meshWideOverride is not null && migratedAllOverrides)
+            {
+                meshInstance.MaterialOverride = null;
+            }
+
+            meshInstance.Mesh = duplicatedMesh;
         }
 
         foreach (Node child in node.GetChildren())
         {
-            ApplyPainterlyColorGrading(child);
+            ApplyPbrMaterialsAndGrading(child, kind, applyPainterlyGrading, duplicatedMeshes);
         }
     }
 
-    private static bool TryGradeMaterial(Material source, out Material? graded)
+    private static bool SurfaceHasUvAndTangents(Mesh mesh, int surfaceIndex)
     {
-        if (source is BaseMaterial3D baseMat)
+        if (mesh is ArrayMesh arrayMesh)
         {
-            var clone = (BaseMaterial3D)baseMat.Duplicate(false);
-            clone.AlbedoColor = GradePbrAlbedo(clone.AlbedoColor);
-            if (clone is StandardMaterial3D std)
-            {
-                std.Roughness = std.Metallic > 0.35f
-                    ? MathF.Max(std.Roughness, 0.48f)
-                    : MathF.Max(std.Roughness, 0.82f);
-            }
-
-            clone.MetallicSpecular = MathF.Min(clone.MetallicSpecular, 0.14f);
-            if (clone.EmissionEnabled)
-            {
-                clone.Emission = GradePbrAlbedo(clone.Emission);
-                clone.EmissionEnergyMultiplier = MathF.Min(clone.EmissionEnergyMultiplier, 1.45f);
-            }
-
-            graded = clone;
-            return true;
+            const Mesh.ArrayFormat required = Mesh.ArrayFormat.FormatTexUV | Mesh.ArrayFormat.FormatTangent;
+            return (arrayMesh.SurfaceGetFormat(surfaceIndex) & required) == required;
         }
 
-        graded = null;
-        return false;
-    }
-
-    private static Color GradePbrAlbedo(Color c)
-    {
-        // Keep diffuse albedo within physically grounded PBR luminance (<= 0.78 sRGB)
-        // and gently desaturate toward warm painterly harmony.
-        float avg = (c.R + c.G + c.B) / 3.0f;
-        float r = Mathf.Lerp(avg, c.R, 0.86f);
-        float g = Mathf.Lerp(avg, c.G, 0.86f);
-        float b = Mathf.Lerp(avg, c.B, 0.86f);
-        return new Color(
-            Math.Clamp(r * 0.94f, 0.06f, 0.78f),
-            Math.Clamp(g * 0.93f, 0.06f, 0.78f),
-            Math.Clamp(b * 0.90f, 0.06f, 0.78f),
-            c.A);
+        Godot.Collections.Array arrays = mesh.SurfaceGetArrays(surfaceIndex);
+        return arrays.Count > (int)Mesh.ArrayType.Tangent &&
+               arrays[(int)Mesh.ArrayType.TexUV].VariantType != Variant.Type.Nil &&
+               arrays[(int)Mesh.ArrayType.Tangent].VariantType != Variant.Type.Nil;
     }
 }
