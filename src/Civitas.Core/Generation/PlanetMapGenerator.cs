@@ -186,7 +186,8 @@ public static partial class PlanetMapGenerator
             }
         }
 
-        BiomeProfile profile = GetBiomeProfile(kind);
+        ExoticSurfaceProfile exotic = ResolveExoticSurfaceProfile(resolvedArchetype?.Id);
+        BiomeProfile profile = GetExoticBiomeProfile(kind, exotic);
         WorldSeed elevationSeed = seed.Derive(0xA1B2_C3D4_E5F6_0101UL);
         WorldSeed archipelagoSeed = seed.Derive(0xA7C9_1133_5577_0909UL);
         WorldSeed ridgeSeed = seed.Derive(0xB2C3_D4E5_F601_0202UL);
@@ -244,8 +245,11 @@ public static partial class PlanetMapGenerator
              resolvedArchetype.PlanetType != defaultArchetype.PlanetType ||
              resolvedArchetype.BodyKind != defaultArchetype.BodyKind);
         bool suppressOceansFromCatalog = resolvedArchetype is { HasOcean: false };
-        bool isAirlessLandWorld = ((isMarsSurface || isMoonSurface) && !hasCustomOceanOverride) || suppressOceansFromCatalog;
-        bool enforcePolarWater = !isAirlessLandWorld && dimensions.Height >= 4;
+        bool isWetExoticMoon = exotic == ExoticSurfaceProfile.VolcanicMoon && resolvedArchetype is { HasOcean: true };
+        bool isAirlessLandWorld = ((isMarsSurface || isMoonSurface) && !hasCustomOceanOverride && !isWetExoticMoon) || suppressOceansFromCatalog;
+        bool enforcePolarWater = !isAirlessLandWorld &&
+            dimensions.Height >= 4 &&
+            exotic is not (ExoticSurfaceProfile.LavaWorld or ExoticSurfaceProfile.VolcanicMoon);
         long heightSpan = Math.Max(1, dimensions.Height - 1);
         MarsLandmarkLayoutQ30 marsLandmarks = isMarsSurface
             ? ComputeMarsLandmarkLayout(seed)
@@ -257,7 +261,8 @@ public static partial class PlanetMapGenerator
             useEarthContinents,
             isMarsSurface,
             isMoonSurface,
-            marsLandmarks);
+            marsLandmarks,
+            exotic);
 
         var fieldContext = new TileFieldGenerationContext(
             dimensions,
@@ -313,7 +318,10 @@ public static partial class PlanetMapGenerator
         if (!isAirlessLandWorld)
         {
             SmoothLandWaterMask(dimensions, isLand, enforcePolarWater, passes: 2, runRowParallel, cancellationToken);
-            if (!useEarthContinents && useLargeWorldShaping && kind == PlanetKind.EarthLike)
+            if (!useEarthContinents &&
+                useLargeWorldShaping &&
+                kind == PlanetKind.EarthLike &&
+                exotic != ExoticSurfaceProfile.OceanWorld)
             {
                 EnsureLargeContinentCount(dimensions, isLand, elevation, enforcePolarWater, minContinentTiles: 30, minContinents: 4, maxContinents: 6);
             }
@@ -322,11 +330,14 @@ public static partial class PlanetMapGenerator
         cancellationToken.ThrowIfCancellationRequested();
 
         var terrain = new TerrainKind[total];
-        ClassifyLandTiles(dimensions, kind, bodyKind, profile, elevation, ridge, moisture, warmth, isLand, climateSeed, terrain);
+        ClassifyLandTiles(dimensions, kind, bodyKind, profile, elevation, ridge, moisture, warmth, isLand, climateSeed, terrain, exotic);
         AddMountainFoothills(dimensions, kind, terrain, climateSeed, useLargeWorldShaping);
-        EnsureAtLeastOneValidSettlerSpot(dimensions, kind, bodyKind, isLand, terrain, placementSeed);
+        EnsureAtLeastOneValidSettlerSpot(dimensions, kind, bodyKind, isLand, terrain, placementSeed, exotic);
         ClassifyWaterTiles(dimensions, kind, profile, isLand, warmth, climateSeed, terrain, runRowParallel, cancellationToken);
-        EnsureEarthLikeBiomeDiversity(dimensions, kind, bodyKind, isLand, terrain, climateSeed);
+        if (exotic == ExoticSurfaceProfile.None)
+        {
+            EnsureEarthLikeBiomeDiversity(dimensions, kind, bodyKind, isLand, terrain, climateSeed);
+        }
         EnsureMarsLandmarks(dimensions, kind, bodyKind, isLand, terrain, climateSeed, marsLandmarks);
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -340,7 +351,7 @@ public static partial class PlanetMapGenerator
             EnsureAtLeastOnePassableTileForUnscopedCatalog(dimensions, isLand, terrain, scopedCatalog);
         }
 
-        HexCoord startingSettlerCoord = PickStartingSettlerCoord(dimensions, kind, bodyKind, terrain, placementSeed, scopedCatalog);
+        HexCoord startingSettlerCoord = PickStartingSettlerCoord(dimensions, kind, bodyKind, terrain, placementSeed, scopedCatalog, exotic);
         TerrainKind startTile = terrain[dimensions.ResolveAxialIndex(startingSettlerCoord, out _)];
         if (scopedCatalog is not null &&
             (!GameContentCatalog.IsTerrainPassable(scopedCatalog, startTile) ||
@@ -368,7 +379,8 @@ public static partial class PlanetMapGenerator
             startingSettlerCoord,
             depositSeed,
             bodyKind,
-            scopedCatalog);
+            scopedCatalog,
+            exotic);
         TerrainVariant[] variants = PopulateTerrainVariants(dimensions, kind, bodyKind, terrain, seed, runRowParallel, cancellationToken);
 
         return new PlanetMap(

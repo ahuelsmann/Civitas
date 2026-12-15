@@ -99,6 +99,7 @@ internal sealed partial class DayNightWeatherController : IDisposable
     private Node3D? _planetNightLights3DRoot;
     private Node3D? _cityNightLights3DRoot;
     private PlanetBodyKind _activeBodyKind = PlanetBodyKind.Terrestrial;
+    private PlanetVisualTheme? _activePlanetTheme;
     private ShaderMaterial? _activeFog3DMaterial;
     private ShaderMaterial? _activeFog2DMaterial;
     private Node3D? _lastWeatherRoot;
@@ -328,10 +329,11 @@ internal sealed partial class DayNightWeatherController : IDisposable
         Node3D? Weather2DRoot,
         PlanetBodyKind BodyKind,
         ShaderMaterial? Fog3DMaterial,
-        ShaderMaterial? Fog2DMaterial);
+        ShaderMaterial? Fog2DMaterial,
+        PlanetVisualTheme? VisualTheme = null);
 
     public PlanetAtmosphereRoots CapturePlanetRoots() =>
-        new(_planetNightLights3DRoot, _planetWeather3DRoot, _planetWeather2DRoot, _activeBodyKind, _activeFog3DMaterial, _activeFog2DMaterial);
+        new(_planetNightLights3DRoot, _planetWeather3DRoot, _planetWeather2DRoot, _activeBodyKind, _activeFog3DMaterial, _activeFog2DMaterial, _activePlanetTheme);
 
     public void RestorePlanetRoots(PlanetAtmosphereRoots roots, float wrapPeriodX = TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX)
     {
@@ -344,6 +346,7 @@ internal sealed partial class DayNightWeatherController : IDisposable
         _planetWeather3DRoot = roots.Weather3DRoot;
         _planetWeather2DRoot = roots.Weather2DRoot;
         _activeBodyKind = roots.BodyKind;
+        _activePlanetTheme = roots.VisualTheme;
         _activeFog3DMaterial = roots.Fog3DMaterial;
         _activeFog2DMaterial = roots.Fog2DMaterial;
     }
@@ -353,7 +356,8 @@ internal sealed partial class DayNightWeatherController : IDisposable
         float wrapPeriodX = TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX,
         PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial,
         ShaderMaterial? fog3DMaterial = null,
-        ShaderMaterial? fog2DMaterial = null)
+        ShaderMaterial? fog2DMaterial = null,
+        PlanetVisualTheme? visualTheme = null)
     {
         ArgumentNullException.ThrowIfNull(planetLayer);
 
@@ -366,6 +370,7 @@ internal sealed partial class DayNightWeatherController : IDisposable
         _planetWeather3DRoot = new Node3D { Name = "PlanetWeather3D" };
         _planetWeather2DRoot = new Node3D { Name = "PlanetWeather2D" };
         _activeBodyKind = bodyKind;
+        _activePlanetTheme = visualTheme;
         _activeFog3DMaterial = fog3DMaterial;
         _activeFog2DMaterial = fog2DMaterial;
 

@@ -1009,5 +1009,28 @@
   "hud.yield_overlay.enabled": "Feld-Erträge & Siedlungsplätze: AN [Y]",
   "hud.yield_overlay.disabled": "Feld-Erträge & Siedlungsplätze: AUS [Y]",
   "hud.yield_overlay.settler_spot": "Top-Siedlungsplatz",
-  "hud.yield_overlay.fresh_water": "Fluss-Siedlungsplatz"
+  "hud.yield_overlay.fresh_water": "Fluss-Siedlungsplatz",
+
+  "enum.planet_archetype.lava_world": "Lavawelt",
+  "enum.planet_archetype.ocean_world": "Ozean-Archipel",
+  "enum.planet_archetype.crystal_world": "Kristall-Schwefelwelt",
+  "enum.planet_archetype.bio_alien_world": "Biolumineszente Bio-Welt",
+  "enum.planet_archetype.gas_giant": "Bänder-Gasriese",
+  "enum.planet_archetype.ringed_ice_giant": "Beringter Eisriese",
+  "enum.planet_archetype.ice_moon": "Kryo-Eismond",
+  "enum.planet_archetype.volcanic_moon": "Vulkan-Mond (Io-Typ)",
+  "enum.planet_archetype.basalt_moon": "Basalt-Kratermond",
+  "enum.planet_archetype.desert_moon": "Rostiger Wüstenmond",
+  "enum.planet_archetype.cryo_world": "Kryo-Eiswelt",
+
+  "inspector.climate.lava_magma": "Geschmolzenes Magma & Obsidian",
+  "inspector.climate.ocean_archipelago": "Tropischer Archipel",
+  "inspector.climate.crystal_sulfur": "Kristalline Schwefelwüste",
+  "inspector.climate.bio_alien": "Biolumineszente Xenosphäre",
+  "inspector.climate.gas_giant_bands": "Gebänderte Sturmdecke",
+  "inspector.climate.ice_giant_bands": "Kryogene Methan-Wolkendecke",
+  "inspector.climate.ice_moon_rifts": "Europa-Kryospalten",
+  "inspector.climate.volcanic_moon_io": "Io-Magmakrater",
+  "inspector.climate.basalt_moon_mare": "Dunkles Basalt-Mare",
+  "inspector.climate.desert_moon_rust": "Rostige Regolith-Dünen"
 }

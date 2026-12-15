@@ -399,6 +399,79 @@ internal static partial class HexMeshBuilder
         return root;
     }
 
+    public static Node3D CreateExoticPlanetNode(
+        string name,
+        Vector3 position,
+        float radius,
+        PlanetVisualTheme theme,
+        int seed,
+        bool? hasRingsOverride = null)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        var root = new Node3D
+        {
+            Name = name,
+            Position = position,
+            RotationDegrees = new Vector3(0.0f, 0.0f, theme.TiltDeg),
+        };
+
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "PlanetBody",
+            Mesh = new SphereMesh { Radius = radius, Height = radius * 2.0f, Rings = 20, RadialSegments = 28 },
+            MaterialOverride = ExoticPlanetSphereShaderFactory.CreatePlanetSphereMaterial(theme, seed),
+        });
+
+        if (theme.HasClouds)
+        {
+            ShaderMaterial cloudMat = SpaceNebulaShaderFactory.CreateEarthCloudShellMaterial();
+            cloudMat.SetShaderParameter("cloud_lit_color", theme.CloudColor);
+            cloudMat.SetShaderParameter("cloud_shadow_color", theme.CloudColor.Darkened(0.32f));
+            root.AddChild(new MeshInstance3D
+            {
+                Name = "PlanetClouds",
+                Mesh = new SphereMesh { Radius = radius * 1.045f, Height = radius * 2.09f, Rings = 14, RadialSegments = 22 },
+                MaterialOverride = cloudMat,
+            });
+        }
+
+        if (theme.AtmosphereIntensity > 0.02f)
+        {
+            ShaderMaterial rimMat = SpaceNebulaShaderFactory.CreateEarthAtmosphereMaterial();
+            rimMat.SetShaderParameter("rim_color", theme.AtmosphereRimColor);
+            rimMat.SetShaderParameter("rim_intensity", theme.AtmosphereIntensity);
+            root.AddChild(new MeshInstance3D
+            {
+                Name = "PlanetAtmosphere",
+                Mesh = new SphereMesh { Radius = radius * 1.11f, Height = radius * 2.22f, Rings = 14, RadialSegments = 20 },
+                MaterialOverride = rimMat,
+            });
+        }
+
+        bool hasRings = hasRingsOverride ?? theme.HasRings;
+        if (hasRings)
+        {
+            float innerR = radius * 1.24f;
+            float outerR = radius * 2.28f;
+            using var ringSurf = new SurfaceTool();
+            ringSurf.Begin(Mesh.PrimitiveType.Triangles);
+            AddFlatRing(ringSurf, Vector3.Zero, innerR, outerR, 0.0f, 48, Colors.White);
+            root.AddChild(new MeshInstance3D
+            {
+                Name = "PlanetaryRings",
+                Mesh = ringSurf.Commit(),
+                MaterialOverride = ExoticPlanetSphereShaderFactory.CreatePlanetaryRingMaterial(
+                    theme.RingColorA,
+                    theme.RingColorB,
+                    innerR,
+                    outerR),
+                RotationDegrees = new Vector3(theme.RingTiltDeg, 0.0f, -12.0f),
+            });
+        }
+
+        return root;
+    }
+
     public static Node3D CreateSpaceJumpGateNode(string name, Vector3 position, float radius)
     {
         var root = new Node3D

@@ -223,23 +223,28 @@ internal static class TerrainDetailShaderFactory
         }
         """;
 
-    public static ShaderMaterial CreatePlanetTerrainMaterial(PlanetBodyKind bodyKind, float wrapPeriodX)
+    public static ShaderMaterial CreatePlanetTerrainMaterial(
+        PlanetBodyKind bodyKind,
+        float wrapPeriodX,
+        PlanetVisualTheme? visualTheme = null)
     {
-        Color rockTint = bodyKind switch
+        Color rockTint = visualTheme?.RockTint ?? (bodyKind switch
         {
             PlanetBodyKind.DesertWorld => Color.FromHtml("#733F2E"),
             PlanetBodyKind.Volcanic => Color.FromHtml("#5C3524"),
             PlanetBodyKind.Moon => Color.FromHtml("#646C78"),
             _ => Color.FromHtml("#7A7269"),
-        };
+        });
 
-        float slopeRockStrength = bodyKind switch
+        float slopeRockStrength = visualTheme?.SlopeRockStrength ?? (bodyKind switch
         {
             PlanetBodyKind.Moon => 0.24f,
             PlanetBodyKind.DesertWorld => 0.30f,
             PlanetBodyKind.Volcanic => 0.32f,
             _ => 0.24f,
-        };
+        });
+
+        float baseRoughness = visualTheme?.BaseRoughness ?? 0.85f;
 
         float texNormalStrength = bodyKind switch
         {
@@ -257,7 +262,7 @@ internal static class TerrainDetailShaderFactory
         material.SetShaderParameter("tex_normal_strength", texNormalStrength);
         material.SetShaderParameter("tex_albedo_strength", 0.28f);
         material.SetShaderParameter("texture_tile_scale", 0.28f);
-        material.SetShaderParameter("base_roughness", 0.85f);
+        material.SetShaderParameter("base_roughness", baseRoughness);
         material.SetShaderParameter("rock_tint", rockTint);
         PbrTerrainTextureFactory.BiomePbrTextureSet biomeTextures = PbrTerrainTextureFactory.GetBiomeTextureSet();
         material.SetShaderParameter("biome_albedo_arr", biomeTextures.Albedo);

@@ -251,7 +251,8 @@ public sealed partial class SelectionInspectorPresenter
         out string summary)
     {
         Planet? domainPlanet = domainSystem?.FindPlanetAt(coord);
-        PlanetDescriptor? descriptor = sysMap.FindPlanetAt(coord);
+        PlanetDescriptor? descriptor = sysMap.FindPlanetAt(coord)
+            ?? (obj == SpaceObjectKind.Moon ? sysMap.MoonDescriptor : null);
         bool isHomeEarth = isHomeSystem && obj == SpaceObjectKind.Earth;
 
         PlanetBodyKind legacyBodyKind = descriptor?.BodyKind ?? domainPlanet?.BodyKind ?? obj switch
@@ -286,7 +287,8 @@ public sealed partial class SelectionInspectorPresenter
                 PlanetBodyKind.Volcanic => PlanetKind.VolcanicToxic,
                 _ => PlanetKind.EarthLike,
             };
-        string? requestedArchetypeId = descriptor?.ArchetypeId
+        string? requestedArchetypeId = domainPlanet?.PlanetArchetypeId
+            ?? descriptor?.ArchetypeId
             ?? (obj == SpaceObjectKind.Moon &&
                 sysSession.ContentCatalog.TryGetPlanetArchetype("planet.lunar_moon", out PlanetArchetypeDefinition? moonArch) &&
                 moonArch.BodyKind == PlanetBodyKind.Moon

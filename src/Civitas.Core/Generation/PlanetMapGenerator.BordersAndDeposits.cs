@@ -267,7 +267,8 @@ public static partial class PlanetMapGenerator
         HexCoord startingSettlerCoord,
         WorldSeed depositSeed,
         PlanetBodyKind? bodyKind = null,
-        IGameContentCatalog? contentCatalog = null)
+        IGameContentCatalog? contentCatalog = null,
+        ExoticSurfaceProfile exotic = ExoticSurfaceProfile.None)
     {
         var deposits = new TileResourceDeposit?[dimensions.TotalTiles];
         ReadOnlySpan<TileBorderState> borderTiles = borderGrid.Tiles;
@@ -282,7 +283,7 @@ public static partial class PlanetMapGenerator
 
             int roll = (int)(((depositSeed.NextUInt64((ulong)i + 3000UL) >> 32) * 1000UL) >> 32);
             bool adjVolcano = terrain[i] == TerrainKind.Hills && HasAdjacentTerrain(dimensions, terrain, i, TerrainKind.Volcano);
-            TileResourceDeposit? candidate = ResolveBiomeDeposit(terrain[i], roll, adjVolcano, kind, bodyKind);
+            TileResourceDeposit? candidate = ResolveBiomeDeposit(terrain[i], roll, adjVolcano, kind, bodyKind, exotic);
             if (candidate.HasValue && IsSpacedSeaLifeFlavor(candidate.Value.Flavor))
             {
                 HexCoord coord = HexCoord.FromOffset(i % dimensions.Width, i / dimensions.Width);
@@ -320,8 +321,24 @@ public static partial class PlanetMapGenerator
         int roll,
         bool adjacentToVolcano,
         PlanetKind kind,
-        PlanetBodyKind? bodyKind = null)
+        PlanetBodyKind? bodyKind = null,
+        ExoticSurfaceProfile exotic = ExoticSurfaceProfile.None)
     {
+        if (exotic != ExoticSurfaceProfile.None)
+        {
+            if (adjacentToVolcano && roll < 280)
+            {
+                return new TileResourceDeposit(ResourceKind.Energy, 3, flavor: ResourceDepositFlavor.GeothermalVent);
+            }
+
+            if (exotic is ExoticSurfaceProfile.OceanWorld or ExoticSurfaceProfile.BioAlienWorld)
+            {
+                return MatchDepositFromTable(TerrestrialDepositTable, terrain, roll);
+            }
+
+            return ResolveExoticDeposit(exotic, terrain, roll);
+        }
+
         if (bodyKind == PlanetBodyKind.Moon)
         {
             return MatchDepositFromTable(MoonDepositTable, terrain, roll);

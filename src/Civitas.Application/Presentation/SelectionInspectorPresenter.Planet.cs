@@ -89,7 +89,7 @@ public sealed partial class SelectionInspectorPresenter
             ? planetMap.GetTerrainVariant(col, row)
             : TerrainVariant.Standard;
         TerrainVariant effectiveVariant = TerrainVariantCatalog.ResolveEffectiveVariant(bodyKind, terrain, rawVariant);
-        string variantName = _localization.GetTerrainVariantName(terrain, effectiveVariant, bodyKind);
+        string variantName = _localization.GetTerrainVariantName(terrain, effectiveVariant, bodyKind, session.PlanetArchetypeId);
         string biomeName = _localization.GetBiomeName(session.ContentCatalog, terrain, session.PlanetArchetypeId);
         string terrainLabel = string.Create(CultureInfo.InvariantCulture, $"{biomeName} · {variantName}");
 
@@ -100,7 +100,7 @@ public sealed partial class SelectionInspectorPresenter
         string passabilityText = FormatPassabilityAndDefense(session.ContentCatalog, terrain, hasRoad);
         string compactAccessText = FormatCompactAccess(session.ContentCatalog, terrain, hasRoad);
 
-        string climateText = ResolveClimateBiome(bodyKind, planetMap.Kind, terrain, row, session.Dimensions.Height);
+        string climateText = ResolveClimateBiome(bodyKind, planetMap.Kind, terrain, row, session.Dimensions.Height, session.PlanetArchetypeId);
         TileResourceDeposit? deposit = session.GetResourceDeposit(col, row);
         TileImprovementKind improvement = session.GetTileImprovement(col, row);
         bool isWorked = session.IsTileWorked(canonicalCoord);

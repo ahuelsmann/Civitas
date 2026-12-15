@@ -442,17 +442,20 @@ public sealed partial class StarSystemTurnSession
 
         if (occupant == SpaceObjectKind.Moon)
         {
+            PlanetDescriptor? mapMoon = Map.MoonDescriptor;
+            string requestedMoonArchId = mapMoon?.ArchetypeId ?? "planet.lunar_moon";
+            string? resolvedMoonArchId = ContentCatalog.TryGetPlanetArchetype(requestedMoonArchId, out PlanetArchetypeDefinition? moonArch) &&
+                moonArch.BodyKind == PlanetBodyKind.Moon
+                    ? requestedMoonArchId
+                    : null;
             descriptor = new PlanetDescriptor(
                 Id: Map.Planets.Count,
-                Name: "Luna",
-                Kind: PlanetKind.AridMars,
+                Name: mapMoon?.Name ?? "Luna",
+                Kind: mapMoon?.Kind ?? PlanetKind.AridMars,
                 SystemCoord: canonicalCoord,
-                PlanetSeed: Map.Seed.Derive(0x4D4F_4F4E_4C55_4E41UL),
+                PlanetSeed: mapMoon?.PlanetSeed ?? Map.Seed.Derive(0x4D4F_4F4E_4C55_4E41UL),
                 BodyKind: PlanetBodyKind.Moon,
-                ArchetypeId: ContentCatalog.TryGetPlanetArchetype("planet.lunar_moon", out PlanetArchetypeDefinition? moonArch) &&
-                             moonArch.BodyKind == PlanetBodyKind.Moon
-                    ? "planet.lunar_moon"
-                    : null);
+                ArchetypeId: resolvedMoonArchId);
             return true;
         }
 

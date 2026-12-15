@@ -35,7 +35,8 @@ internal sealed class SpaceVisualsAnimator
 
     private sealed class MoonVisualState
     {
-        public required Node3D MoonNode { get; init; }
+        public required Node3D RootNode { get; init; }
+        public required Node3D SpinNode { get; init; }
         public required Vector3 BasePosition { get; init; }
         public required float SpinSpeed { get; init; }
         public required float OrbitWobbleRadius { get; init; }
@@ -139,11 +140,14 @@ internal sealed class SpaceVisualsAnimator
     {
         ArgumentNullException.ThrowIfNull(moonRoot);
 
-        Node3D? meshNode = moonRoot.GetNodeOrNull<Node3D>("MoonMesh") ?? moonRoot;
+        Node3D? spinNode = moonRoot.GetNodeOrNull<Node3D>("MoonMesh")
+            ?? moonRoot.GetNodeOrNull<Node3D>("PlanetBody")
+            ?? moonRoot;
         _starSystemMoons.Add(new MoonVisualState
         {
-            MoonNode = meshNode,
-            BasePosition = meshNode.Position,
+            RootNode = moonRoot,
+            SpinNode = spinNode,
+            BasePosition = moonRoot.Position,
             SpinSpeed = 0.18f,
             OrbitWobbleRadius = 0.085f,
             OrbitSpeed = 0.55f,
@@ -156,20 +160,30 @@ internal sealed class SpaceVisualsAnimator
         ArgumentNullException.ThrowIfNull(planetRoot);
 
         Node3D? body = planetRoot.GetNodeOrNull<Node3D>("PlanetBody");
+        float bodySpeed = (Math.Abs(variant) % 6) switch
+        {
+            0 => 0.18f,
+            1 => 0.14f,
+            3 => 0.09f,
+            4 => 0.11f,
+            _ => 0.22f,
+        };
         if (body is not null)
         {
-            float speed = (Math.Abs(variant) % 6) switch
-            {
-                0 => 0.18f,
-                1 => 0.14f,
-                3 => 0.09f,
-                4 => 0.11f,
-                _ => 0.22f,
-            };
             _starSystemTumblers.Add(new TumbleVisualState
             {
                 TargetNode = body,
-                AngularVelocity = new Vector3(0.0f, speed, 0.0f),
+                AngularVelocity = new Vector3(0.0f, bodySpeed, 0.0f),
+            });
+        }
+
+        Node3D? clouds = planetRoot.GetNodeOrNull<Node3D>("PlanetClouds");
+        if (clouds is not null)
+        {
+            _starSystemTumblers.Add(new TumbleVisualState
+            {
+                TargetNode = clouds,
+                AngularVelocity = new Vector3(0.0f, bodySpeed * 1.45f, 0.0f),
             });
         }
 
@@ -314,14 +328,18 @@ internal sealed class SpaceVisualsAnimator
         for (int i = 0; i < _starSystemMoons.Count; i++)
         {
             MoonVisualState moon = _starSystemMoons[i];
-            if (!GodotObject.IsInstanceValid(moon.MoonNode))
+            if (!GodotObject.IsInstanceValid(moon.RootNode))
             {
                 continue;
             }
 
-            moon.MoonNode.RotateY(moon.SpinSpeed * dt);
+            if (GodotObject.IsInstanceValid(moon.SpinNode))
+            {
+                moon.SpinNode.RotateY(moon.SpinSpeed * dt);
+            }
+
             float angle = (elapsedSeconds * moon.OrbitSpeed) + moon.PhaseOffset;
-            moon.MoonNode.Position = moon.BasePosition + new Vector3(
+            moon.RootNode.Position = moon.BasePosition + new Vector3(
                 MathF.Cos(angle) * moon.OrbitWobbleRadius,
                 MathF.Sin(angle * 0.7f) * 0.025f,
                 MathF.Sin(angle) * moon.OrbitWobbleRadius);

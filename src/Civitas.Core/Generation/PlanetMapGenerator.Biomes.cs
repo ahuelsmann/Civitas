@@ -18,7 +18,8 @@ public static partial class PlanetMapGenerator
         long[] warmth,
         bool[] isLand,
         WorldSeed climateSeed,
-        TerrainKind[] terrain)
+        TerrainKind[] terrain,
+        ExoticSurfaceProfile exotic = ExoticSurfaceProfile.None)
     {
         bool isMoonSurface = bodyKind == PlanetBodyKind.Moon;
         bool useLargeWorldBiomes = dimensions.TotalTiles > 1200;
@@ -38,6 +39,14 @@ public static partial class PlanetMapGenerator
         int maxVolcanoes = kind == PlanetKind.VolcanicToxic
             ? Math.Max(2, landCount / 22)
             : (dimensions.TotalTiles >= 400 ? 2 : 1);
+        if (exotic == ExoticSurfaceProfile.OceanWorld)
+        {
+            maxVolcanoes = Math.Max(2, landCount / 65);
+        }
+        else if (exotic is ExoticSurfaceProfile.CrystalWorld or ExoticSurfaceProfile.GasGiant)
+        {
+            maxVolcanoes = Math.Max(1, landCount / 140);
+        }
         var volcanoCandidates = new List<(int Index, long Score)>();
         var mountainCandidates = new List<(int Index, long Score)>();
 
@@ -55,6 +64,21 @@ public static partial class PlanetMapGenerator
             long m = moisture[i];
             long w = warmth[i];
             int roll = (int)(((climateSeed.NextUInt64((ulong)i + 5000UL) >> 32) * 100UL) >> 32);
+
+            if (exotic != ExoticSurfaceProfile.None)
+            {
+                terrain[i] = ClassifyExoticLandTile(
+                    exotic,
+                    profile,
+                    elev,
+                    r,
+                    m,
+                    absLat,
+                    roll,
+                    i,
+                    volcanoCandidates);
+                continue;
+            }
 
             if (isMoonSurface)
             {
@@ -124,7 +148,10 @@ public static partial class PlanetMapGenerator
             terrain[i] = ClassifyTemperateOrEquatorialTile(kind, profile, elev, r, m, absLat, roll, useLargeWorldBiomes);
         }
 
-        ApplyMountainBudget(kind, isMoonSurface, landCount, mountainCandidates, terrain);
+        if (exotic == ExoticSurfaceProfile.None)
+        {
+            ApplyMountainBudget(kind, isMoonSurface, landCount, mountainCandidates, terrain);
+        }
 
         // Place rare spaced Volcanoes (capped at 1-2 on normal planets, never adjacent to each other).
         if (volcanoCandidates.Count > 0 && maxVolcanoes > 0)
@@ -170,11 +197,10 @@ public static partial class PlanetMapGenerator
         PlanetBodyKind? bodyKind,
         bool[] isLand,
         TerrainKind[] terrain,
-        WorldSeed seed)
+        WorldSeed seed,
+        ExoticSurfaceProfile exotic = ExoticSurfaceProfile.None)
     {
-        TerrainKind startTerrain = kind == PlanetKind.Mars || bodyKind == PlanetBodyKind.Moon
-            ? TerrainKind.Desert
-            : TerrainKind.Grassland;
+        TerrainKind startTerrain = ResolveExoticStartTerrain(exotic, kind, bodyKind);
         if (HasValidStartingSettlerSpot(dimensions, isLand, terrain, startTerrain))
         {
             return;
@@ -462,11 +488,10 @@ public static partial class PlanetMapGenerator
         PlanetBodyKind? bodyKind,
         TerrainKind[] terrain,
         WorldSeed seed,
-        IGameContentCatalog? contentCatalog = null)
+        IGameContentCatalog? contentCatalog = null,
+        ExoticSurfaceProfile exotic = ExoticSurfaceProfile.None)
     {
-        TerrainKind startTerrain = kind == PlanetKind.Mars || bodyKind == PlanetBodyKind.Moon
-            ? TerrainKind.Desert
-            : TerrainKind.Grassland;
+        TerrainKind startTerrain = ResolveExoticStartTerrain(exotic, kind, bodyKind);
         HexCoord bestCoord = default;
         int bestScore = int.MinValue;
         ulong bestTieBreaker = ulong.MaxValue;

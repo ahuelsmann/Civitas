@@ -123,8 +123,31 @@ internal sealed partial class WorldMapSceneBuilder
         };
     }
 
-    private static Color GetTerrain2DColor(TerrainKind kind, PlanetBodyKind bodyKind)
+    private static Color GetTerrain2DColor(TerrainKind kind, PlanetBodyKind bodyKind, string? planetArchetypeId = null)
     {
+        if (!string.IsNullOrWhiteSpace(planetArchetypeId))
+        {
+            Color? exotic2D = planetArchetypeId switch
+            {
+                "planet.lava_world" => kind.IsWaterTerrain() ? Color.FromHtml("#B8330C") : Color.FromHtml("#332224"),
+                "planet.volcanic_moon" => kind.IsWaterTerrain() ? Color.FromHtml("#C4420E") : Color.FromHtml("#8F671B"),
+                "planet.ocean_world" => kind.IsWaterTerrain() ? Color.FromHtml("#0D5F8A") : Color.FromHtml("#2E7D54"),
+                "planet.crystal_world" => kind is TerrainKind.Hills or TerrainKind.Mountain or TerrainKind.Volcano ? Color.FromHtml("#6E3A94") : Color.FromHtml("#9E6822"),
+                "planet.bio_alien_world" => kind.IsWaterTerrain() ? Color.FromHtml("#0F575E") : Color.FromHtml("#1B7D66"),
+                "planet.gas_giant" => Color.FromHtml("#A66024"),
+                "planet.ringed_ice_giant" => Color.FromHtml("#2B78A6"),
+                "planet.ice_moon" => kind == TerrainKind.Tundra ? Color.FromHtml("#2F709E") : Color.FromHtml("#7EA8C4"),
+                "planet.cryo_world" => kind.IsWaterTerrain() ? Color.FromHtml("#154E73") : Color.FromHtml("#7DB0CF"),
+                "planet.basalt_moon" => Color.FromHtml("#2D3542"),
+                "planet.desert_moon" => Color.FromHtml("#7F4925"),
+                _ => null,
+            };
+            if (exotic2D is { } c)
+            {
+                return c;
+            }
+        }
+
         if (bodyKind == PlanetBodyKind.Moon)
         {
             return kind switch

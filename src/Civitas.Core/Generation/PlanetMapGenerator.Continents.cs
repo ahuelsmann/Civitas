@@ -10,7 +10,8 @@ public static partial class PlanetMapGenerator
         bool UseEarthContinents,
         bool IsMarsSurface,
         bool IsMoonSurface,
-        MarsLandmarkLayoutQ30 MarsLandmarks);
+        MarsLandmarkLayoutQ30 MarsLandmarks,
+        ExoticSurfaceProfile Exotic = ExoticSurfaceProfile.None);
 
     private static long EvaluateTileElevationQ30(
         in TileElevationShaping shaping,
@@ -41,6 +42,19 @@ public static partial class PlanetMapGenerator
                 ref ridged,
                 ref moist,
                 out warmthBiasQ30);
+        }
+
+        if (shaping.Exotic != ExoticSurfaceProfile.None)
+        {
+            return EvaluateExoticElevationQ30(
+                shaping.Exotic,
+                elev,
+                archElev,
+                combinedElev,
+                angleQ30,
+                latNormQ30,
+                polarPenaltyQ30,
+                ridged);
         }
 
         if (shaping.IsMoonSurface)

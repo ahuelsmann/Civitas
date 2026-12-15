@@ -173,5 +173,280 @@
       "airless",
       "barren"
     ]
+  },
+  {
+    "id": "planet.lava_world",
+    "planetType": "VolcanicToxic",
+    "bodyKind": "Volcanic",
+    "displayNameKey": "enum.planet_archetype.lava_world",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": true,
+    "hasOcean": true,
+    "allowedBiomeIds": [
+      "biome.ocean",
+      "biome.coast",
+      "biome.volcano",
+      "biome.mountain",
+      "biome.hills",
+      "biome.desert",
+      "biome.desert_dunes"
+    ],
+    "tags": [
+      "volcanic",
+      "lava",
+      "exotic",
+      "hazardous"
+    ]
+  },
+  {
+    "id": "planet.ocean_world",
+    "planetType": "EarthLike",
+    "bodyKind": "Terrestrial",
+    "displayNameKey": "enum.planet_archetype.ocean_world",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": true,
+    "hasOcean": true,
+    "allowedBiomeIds": [
+      "biome.ocean",
+      "biome.coast",
+      "biome.coral_reef",
+      "biome.grassland",
+      "biome.jungle",
+      "biome.forest",
+      "biome.hills",
+      "biome.mountain",
+      "biome.volcano",
+      "biome.marsh",
+      "biome.snow",
+      "biome.glacier"
+    ],
+    "tags": [
+      "oceanic",
+      "archipelago",
+      "exotic",
+      "biosphere"
+    ]
+  },
+  {
+    "id": "planet.crystal_world",
+    "planetType": "AridMars",
+    "bodyKind": "DesertWorld",
+    "displayNameKey": "enum.planet_archetype.crystal_world",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": true,
+    "hasOcean": false,
+    "allowedBiomeIds": [
+      "biome.desert",
+      "biome.desert_dunes",
+      "biome.hills",
+      "biome.mountain",
+      "biome.oasis",
+      "biome.volcano",
+      "biome.tundra"
+    ],
+    "tags": [
+      "arid",
+      "crystal",
+      "sulfur",
+      "exotic"
+    ]
+  },
+  {
+    "id": "planet.bio_alien_world",
+    "planetType": "EarthLike",
+    "bodyKind": "Terrestrial",
+    "displayNameKey": "enum.planet_archetype.bio_alien_world",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": true,
+    "hasOcean": true,
+    "allowedBiomeIds": [
+      "biome.ocean",
+      "biome.coast",
+      "biome.coral_reef",
+      "biome.jungle",
+      "biome.marsh",
+      "biome.forest",
+      "biome.grassland",
+      "biome.hills",
+      "biome.mountain",
+      "biome.oasis"
+    ],
+    "tags": [
+      "biosphere",
+      "bioluminescent",
+      "alien",
+      "exotic"
+    ]
+  },
+  {
+    "id": "planet.gas_giant",
+    "planetType": "AridMars",
+    "bodyKind": "GasGiant",
+    "displayNameKey": "enum.planet_archetype.gas_giant",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": true,
+    "hasOcean": false,
+    "allowedBiomeIds": [
+      "biome.desert",
+      "biome.desert_dunes",
+      "biome.hills",
+      "biome.mountain",
+      "biome.volcano",
+      "biome.plains"
+    ],
+    "tags": [
+      "gas_giant",
+      "banded",
+      "storm",
+      "exotic"
+    ]
+  },
+  {
+    "id": "planet.ringed_ice_giant",
+    "planetType": "IceWorld",
+    "bodyKind": "GasGiant",
+    "displayNameKey": "enum.planet_archetype.ringed_ice_giant",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": true,
+    "hasOcean": false,
+    "allowedBiomeIds": [
+      "biome.snow",
+      "biome.glacier",
+      "biome.tundra",
+      "biome.hills",
+      "biome.mountain",
+      "biome.plains"
+    ],
+    "tags": [
+      "ice_giant",
+      "ringed",
+      "cryogenic",
+      "exotic"
+    ]
+  },
+  {
+    "id": "planet.ice_moon",
+    "planetType": "IceWorld",
+    "bodyKind": "Moon",
+    "displayNameKey": "enum.planet_archetype.ice_moon",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": false,
+    "hasOcean": false,
+    "allowedBiomeIds": [
+      "biome.snow",
+      "biome.glacier",
+      "biome.tundra",
+      "biome.hills"
+    ],
+    "tags": [
+      "airless",
+      "moon",
+      "cryogenic",
+      "europa",
+      "exotic"
+    ]
+  },
+  {
+    "id": "planet.volcanic_moon",
+    "planetType": "VolcanicToxic",
+    "bodyKind": "Moon",
+    "displayNameKey": "enum.planet_archetype.volcanic_moon",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": false,
+    "hasOcean": true,
+    "allowedBiomeIds": [
+      "biome.ocean",
+      "biome.coast",
+      "biome.volcano",
+      "biome.mountain",
+      "biome.hills",
+      "biome.desert",
+      "biome.desert_dunes"
+    ],
+    "tags": [
+      "airless",
+      "moon",
+      "volcanic",
+      "io",
+      "exotic"
+    ]
+  },
+  {
+    "id": "planet.basalt_moon",
+    "planetType": "AridMars",
+    "bodyKind": "Moon",
+    "displayNameKey": "enum.planet_archetype.basalt_moon",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": false,
+    "hasOcean": false,
+    "allowedBiomeIds": [
+      "biome.desert",
+      "biome.desert_dunes",
+      "biome.hills",
+      "biome.mountain"
+    ],
+    "tags": [
+      "airless",
+      "moon",
+      "basalt",
+      "crater",
+      "exotic"
+    ]
+  },
+  {
+    "id": "planet.desert_moon",
+    "planetType": "AridMars",
+    "bodyKind": "Moon",
+    "displayNameKey": "enum.planet_archetype.desert_moon",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": false,
+    "hasOcean": false,
+    "allowedBiomeIds": [
+      "biome.desert",
+      "biome.desert_dunes",
+      "biome.hills",
+      "biome.oasis"
+    ],
+    "tags": [
+      "airless",
+      "moon",
+      "arid",
+      "rust",
+      "exotic"
+    ]
+  },
+  {
+    "id": "planet.cryo_world",
+    "planetType": "IceWorld",
+    "bodyKind": "IceWorld",
+    "displayNameKey": "enum.planet_archetype.cryo_world",
+    "defaultWidth": 160,
+    "defaultHeight": 128,
+    "hasAtmosphere": true,
+    "hasOcean": true,
+    "allowedBiomeIds": [
+      "biome.snow",
+      "biome.glacier",
+      "biome.tundra",
+      "biome.hills",
+      "biome.mountain",
+      "biome.ocean",
+      "biome.coast"
+    ],
+    "tags": [
+      "cryogenic",
+      "polar",
+      "exotic"
+    ]
   }
 ]

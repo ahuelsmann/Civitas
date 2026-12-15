@@ -24,6 +24,7 @@ internal static class WaterShaderFactory
         uniform vec3 deep_tint : source_color = vec3(0.071, 0.282, 0.522);
         uniform vec3 foam_tint : source_color = vec3(0.95, 0.98, 1.00);
         uniform float shallow_glow_energy = 0.12;
+        uniform float fluid_mode = 0.0;
         uniform sampler2D water_normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 
         varying vec3 v_world_pos;
@@ -175,11 +176,46 @@ internal static class WaterShaderFactory
             float shore_lip = smoothstep(0.945, 0.985, surf_pos) * 0.88;
             float foam = clamp(max(max(outer_ribbon, inner_ribbon), shore_lip), 0.0, 0.88);
 
-            ALBEDO = clamp(mix(water_col, foam_tint, foam), vec3(0.02), vec3(0.88));
-            ROUGHNESS = mix(0.24, 0.78, foam);
-            METALLIC = 0.0;
-            SPECULAR = mix(0.36, 0.06, foam);
-            EMISSION = shallow_tint * lagoon_band * shallow_glow_energy * 0.42;
+            if (fluid_mode > 0.5 && fluid_mode < 1.5)
+            {
+                // Molten magma ocean: incandescent lava rivers, cooled obsidian crust rims, animated heat convection.
+                float convect = fbm2(p0 * 0.85 + vec3(t * 0.06, 0.0, -t * 0.04));
+                float vein_n = 1.0 - abs(noise3d(p0 * 1.95 - drift_b * 0.32) * 2.0 - 1.0);
+                float hot_vein = smoothstep(0.55, 0.92, vein_n * 0.72 + convect * 0.35);
+                float shore_crust = smoothstep(0.76, 0.98, shallow + (convect - 0.5) * 0.12);
+                vec3 magma_col = mix(deep_tint, mid_azure_tint, smoothstep(0.22, 0.74, convect));
+                magma_col = mix(magma_col, shallow_tint, hot_vein);
+                magma_col = mix(magma_col, foam_tint, shore_crust * 0.72);
+                float pulse = 0.84 + 0.16 * sin(t * 1.9 + convect * 6.0);
+                ALBEDO = clamp(magma_col, vec3(0.02), vec3(0.95));
+                ROUGHNESS = mix(0.32, 0.88, shore_crust);
+                METALLIC = 0.0;
+                SPECULAR = 0.22;
+                EMISSION = mix(mid_azure_tint * 0.48, shallow_tint * 1.35, hot_vein) * (1.0 - shore_crust * 0.55) * shallow_glow_energy * pulse;
+            }
+            else if (fluid_mode >= 1.5 && fluid_mode < 2.5)
+            {
+                // Frozen cryo-ice sea with translucent glacier shelves & sapphire fracture seams.
+                float plate_n = fbm2(p0 * 1.25);
+                float crack_n = 1.0 - abs(noise3d(p0 * 2.6) * 2.0 - 1.0);
+                float rift = smoothstep(0.66, 0.94, crack_n);
+                vec3 ice_col = mix(deep_tint, mid_azure_tint, smoothstep(0.15, 0.75, shallow * 0.6 + plate_n * 0.4));
+                ice_col = mix(ice_col, shallow_tint, rift * 0.75 + smoothstep(0.65, 0.95, shallow) * 0.45);
+                ALBEDO = clamp(mix(ice_col, foam_tint, smoothstep(0.88, 0.98, shallow) * 0.65), vec3(0.04), vec3(0.92));
+                ROUGHNESS = mix(0.22, 0.48, rift);
+                METALLIC = 0.0;
+                SPECULAR = 0.68;
+                EMISSION = shallow_tint * rift * shallow_glow_energy * 0.55;
+            }
+            else
+            {
+                ALBEDO = clamp(mix(water_col, foam_tint, foam), vec3(0.02), vec3(0.88));
+                ROUGHNESS = mix(0.24, 0.78, foam);
+                METALLIC = 0.0;
+                SPECULAR = mix(0.36, 0.06, foam);
+                float bio_boost = fluid_mode >= 2.5 ? caustics * 0.65 : 0.0;
+                EMISSION = shallow_tint * (lagoon_band * 0.42 + bio_boost) * shallow_glow_energy;
+            }
         }
         """;
 
@@ -242,24 +278,30 @@ internal static class WaterShaderFactory
         return mat;
     }
 
-    public static ShaderMaterial CreatePlanetWaterMaterial(VisualSkin3DProfile skin, float wrapPeriodX)
+    public static ShaderMaterial CreatePlanetWaterMaterial(
+        VisualSkin3DProfile skin,
+        float wrapPeriodX,
+        PlanetVisualTheme? visualTheme = null)
     {
         ArgumentNullException.ThrowIfNull(skin);
 
         Color deepOcean = skin.GetTerrainStyle(Civitas.Core.Simulation.TerrainKind.Ocean).Top;
+        bool hasTheme = visualTheme is not null;
+        float fluidMode = hasTheme ? (float)visualTheme!.FluidMode : 0.0f;
         var shader = new Shader { Code = PlanetWaterShaderSource };
         var mat = new ShaderMaterial { Shader = shader };
         mat.SetShaderParameter("wrap_period_x", wrapPeriodX > 0.5f ? wrapPeriodX : TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX);
-        mat.SetShaderParameter("wave_amplitude", skin.UseOrganicPlanetTerrain ? 0.004f : 0.002f);
-        mat.SetShaderParameter("open_swell_amplitude", skin.UseOrganicPlanetTerrain ? 0.011f : 0.005f);
-        mat.SetShaderParameter("ripple_strength", skin.UseOrganicPlanetTerrain ? 0.28f : 0.18f);
+        mat.SetShaderParameter("wave_amplitude", hasTheme && visualTheme!.FluidMode == SurfaceFluidMode.MoltenLava ? 0.002f : (skin.UseOrganicPlanetTerrain ? 0.004f : 0.002f));
+        mat.SetShaderParameter("open_swell_amplitude", hasTheme && visualTheme!.FluidMode is SurfaceFluidMode.MoltenLava or SurfaceFluidMode.FrozenIce ? 0.003f : (skin.UseOrganicPlanetTerrain ? 0.011f : 0.005f));
+        mat.SetShaderParameter("ripple_strength", hasTheme && visualTheme!.FluidMode == SurfaceFluidMode.FrozenIce ? 0.14f : (skin.UseOrganicPlanetTerrain ? 0.28f : 0.18f));
         mat.SetShaderParameter("water_uv_scale", 0.16f);
         mat.SetShaderParameter("water_normal_map", PbrTerrainTextureFactory.GetWaterNormalTexture());
-        mat.SetShaderParameter("shallow_tint", skin.CoastGlowInnerColor with { A = 1.0f });
-        mat.SetShaderParameter("mid_azure_tint", Color.FromHtml("#1D78B8"));
-        mat.SetShaderParameter("deep_tint", Color.FromHtml("#124885").Lerp(deepOcean with { A = 1.0f }, 0.30f));
-        mat.SetShaderParameter("foam_tint", skin.CoastFoamColor with { A = 1.0f });
-        mat.SetShaderParameter("shallow_glow_energy", skin.CoastGlowEmissionEnergy);
+        mat.SetShaderParameter("fluid_mode", fluidMode);
+        mat.SetShaderParameter("shallow_tint", hasTheme ? visualTheme!.ShallowFluidColor : skin.CoastGlowInnerColor with { A = 1.0f });
+        mat.SetShaderParameter("mid_azure_tint", hasTheme ? visualTheme!.MidFluidColor : Color.FromHtml("#1D78B8"));
+        mat.SetShaderParameter("deep_tint", hasTheme ? visualTheme!.DeepFluidColor : Color.FromHtml("#124885").Lerp(deepOcean with { A = 1.0f }, 0.30f));
+        mat.SetShaderParameter("foam_tint", hasTheme ? visualTheme!.FoamColor : skin.CoastFoamColor with { A = 1.0f });
+        mat.SetShaderParameter("shallow_glow_energy", hasTheme ? MathF.Max(visualTheme!.FluidGlowEnergy, skin.CoastGlowEmissionEnergy) : skin.CoastGlowEmissionEnergy);
         return mat;
     }
 
@@ -322,15 +364,15 @@ internal static class WaterShaderFactory
         }
         """;
 
-    public static ShaderMaterial CreatePlanetRiverMaterial(VisualSkin3DProfile skin)
+    public static ShaderMaterial CreatePlanetRiverMaterial(VisualSkin3DProfile skin, PlanetVisualTheme? visualTheme = null)
     {
         ArgumentNullException.ThrowIfNull(skin);
 
         var shader = new Shader { Code = PlanetRiverShaderSource };
         var mat = new ShaderMaterial { Shader = shader, RenderPriority = 1 };
-        mat.SetShaderParameter("shallow_tint", skin.CoastGlowInnerColor with { A = 1.0f });
-        mat.SetShaderParameter("mid_azure_tint", Color.FromHtml("#164C78"));
-        mat.SetShaderParameter("foam_tint", skin.CoastFoamColor with { A = 1.0f });
+        mat.SetShaderParameter("shallow_tint", visualTheme?.ShallowFluidColor ?? (skin.CoastGlowInnerColor with { A = 1.0f }));
+        mat.SetShaderParameter("mid_azure_tint", visualTheme?.MidFluidColor ?? Color.FromHtml("#164C78"));
+        mat.SetShaderParameter("foam_tint", visualTheme?.FoamColor ?? (skin.CoastFoamColor with { A = 1.0f }));
         return mat;
     }
 

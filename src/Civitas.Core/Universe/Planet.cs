@@ -168,6 +168,9 @@ public sealed class Planet
     /// <summary>Gets the procedural terrain archetype used when materializing the surface map.</summary>
     public PlanetKind GenerationKind { get; }
 
+    /// <summary>Gets the optional catalog planet archetype identifier assigned to this body.</summary>
+    public string? PlanetArchetypeId => _planetArchetypeId;
+
     /// <summary>Gets the dimensions used when materializing <see cref="Map"/>.</summary>
     public HexMapDimensions MapDimensions { get; }
 

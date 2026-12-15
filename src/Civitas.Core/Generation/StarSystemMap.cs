@@ -26,7 +26,7 @@ public sealed class StarSystemMap
         HexCoord earthCoord,
         HexCoord moonCoord,
         PlanetDescriptor[] planets)
-        : this(dimensions, seed, objects, deposits, fog, sunCoord, earthCoord, moonCoord, planets, marsCoord: null, sunCoords: [sunCoord])
+        : this(dimensions, seed, objects, deposits, fog, sunCoord, earthCoord, moonCoord, planets, marsCoord: null, sunCoords: [sunCoord], moonDescriptor: null)
     {
     }
 
@@ -41,7 +41,8 @@ public sealed class StarSystemMap
         HexCoord moonCoord,
         PlanetDescriptor[] planets,
         HexCoord? marsCoord,
-        HexCoord[] sunCoords)
+        HexCoord[] sunCoords,
+        PlanetDescriptor? moonDescriptor = null)
     {
         Dimensions = dimensions;
         Seed = seed;
@@ -54,6 +55,7 @@ public sealed class StarSystemMap
         _planets = planets;
         MarsCoord = marsCoord;
         _sunCoords = sunCoords;
+        MoonDescriptor = moonDescriptor;
     }
 
     /// <summary>
@@ -100,6 +102,11 @@ public sealed class StarSystemMap
     /// Gets the hex coordinate of Earth's orbiting moon (<see cref="SpaceObjectKind.Moon"/>).
     /// </summary>
     public HexCoord MoonCoord { get; }
+
+    /// <summary>
+    /// Gets the optional explicit <see cref="PlanetDescriptor"/> for the system's moon.
+    /// </summary>
+    public PlanetDescriptor? MoonDescriptor { get; }
 
     /// <summary>
     /// Gets all planet descriptors (Earth and outer unexplored planets) for lazy map generation.

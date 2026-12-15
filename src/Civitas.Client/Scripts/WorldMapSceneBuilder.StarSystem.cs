@@ -198,20 +198,19 @@ internal sealed partial class WorldMapSceneBuilder
                         {
                             Vector3 earthPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.36f);
                             revealedEarthPos = earthPos;
-                            string bodyName = isHomeSystem ? "Earth" : "InnerWorld";
-                            if (_visualSkin.UseDetailedCelestialBodies)
-                            {
-                                Node3D earthNode = HexMeshBuilder.CreateDetailedEarthNode(bodyName, earthPos, 0.44f, unchecked((int)ActiveSeed.Value) ^ (col * 31 + row));
-                                _starSystemCelestialBodies.AddChild(earthNode);
-                                _spaceAnimator.RegisterEarth(earthNode);
-                            }
-                            else
-                            {
-                                _starSystemCelestialBodies.AddChild(CreateCelestialBody(bodyName, earthPos, 0.40f, new Color(0.18f, 0.64f, 0.94f), emissiveStrength: 0.38f));
-                            }
-
                             if (isHomeSystem)
                             {
+                                if (_visualSkin.UseDetailedCelestialBodies)
+                                {
+                                    Node3D earthNode = HexMeshBuilder.CreateDetailedEarthNode("Earth", earthPos, 0.44f, unchecked((int)ActiveSeed.Value) ^ (col * 31 + row));
+                                    _starSystemCelestialBodies.AddChild(earthNode);
+                                    _spaceAnimator.RegisterEarth(earthNode);
+                                }
+                                else
+                                {
+                                    _starSystemCelestialBodies.AddChild(CreateCelestialBody("Earth", earthPos, 0.40f, new Color(0.18f, 0.64f, 0.94f), emissiveStrength: 0.38f));
+                                }
+
                                 Sprite3D? earthBadge = _badges2D.CreateMedallionSprite(
                                     SymbolicBadgeKind.PlanetEarth,
                                     string.Create(CultureInfo.InvariantCulture, $"StarEarth2D_{col}_{row}"),
@@ -223,6 +222,32 @@ internal sealed partial class WorldMapSceneBuilder
                                     _starSystem2DBadges.AddChild(earthBadge);
                                 }
                             }
+                            else
+                            {
+                                Planet? innerDomainPlanet = domainSystem?.FindPlanetAt(coord);
+                                PlanetDescriptor? innerDesc = sysMap.FindPlanetAt(coord);
+                                PlanetVisualTheme innerTheme = PlanetVisualArchetypeCatalog.Resolve(
+                                    innerDomainPlanet?.PlanetArchetypeId ?? innerDesc?.ArchetypeId,
+                                    innerDomainPlanet?.GenerationKind ?? innerDesc?.Kind ?? PlanetKind.EarthLike,
+                                    innerDomainPlanet?.BodyKind ?? innerDesc?.BodyKind ?? PlanetBodyKind.Terrestrial,
+                                    planetName: "InnerWorld",
+                                    isHomeSystem: false);
+                                if (_visualSkin.UseDetailedCelestialBodies)
+                                {
+                                    Node3D innerNode = HexMeshBuilder.CreateExoticPlanetNode(
+                                        "InnerWorld",
+                                        earthPos,
+                                        MathF.Max(innerTheme.DefaultRadius, 0.38f),
+                                        innerTheme,
+                                        unchecked((int)ActiveSeed.Value) ^ (col * 31 + row));
+                                    _starSystemCelestialBodies.AddChild(innerNode);
+                                    _spaceAnimator.RegisterOuterPlanet(innerNode, (int)innerTheme.Archetype);
+                                }
+                                else
+                                {
+                                    _starSystemCelestialBodies.AddChild(CreateCelestialBody("InnerWorld", earthPos, 0.38f, innerTheme.SpherePrimary, emissiveStrength: 0.38f));
+                                }
+                            }
 
                             break;
                         }
@@ -230,15 +255,45 @@ internal sealed partial class WorldMapSceneBuilder
                         {
                             Vector3 moonPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.26f);
                             revealedMoonPos = moonPos;
-                            if (_visualSkin.UseDetailedCelestialBodies)
+                            if (isHomeSystem)
                             {
-                                Node3D moonNode = HexMeshBuilder.CreateDetailedMoonNode("Moon", moonPos, 0.22f, unchecked((int)ActiveSeed.Value));
-                                _starSystemCelestialBodies.AddChild(moonNode);
-                                _spaceAnimator.RegisterMoon(moonNode);
+                                if (_visualSkin.UseDetailedCelestialBodies)
+                                {
+                                    Node3D moonNode = HexMeshBuilder.CreateDetailedMoonNode("Moon", moonPos, 0.22f, unchecked((int)ActiveSeed.Value));
+                                    _starSystemCelestialBodies.AddChild(moonNode);
+                                    _spaceAnimator.RegisterMoon(moonNode);
+                                }
+                                else
+                                {
+                                    _starSystemCelestialBodies.AddChild(CreateCelestialBody("Moon", moonPos, 0.20f, new Color(0.82f, 0.85f, 0.90f), emissiveStrength: 0.15f));
+                                }
                             }
                             else
                             {
-                                _starSystemCelestialBodies.AddChild(CreateCelestialBody("Moon", moonPos, 0.20f, new Color(0.82f, 0.85f, 0.90f), emissiveStrength: 0.15f));
+                                Planet? domainMoon = domainSystem?.FindPlanetAt(coord);
+                                string? moonArchId = domainMoon?.PlanetArchetypeId ?? sysMap.MoonDescriptor?.ArchetypeId;
+                                PlanetKind moonKind = domainMoon?.GenerationKind ?? sysMap.MoonDescriptor?.Kind ?? PlanetKind.AridMars;
+                                PlanetVisualTheme moonTheme = PlanetVisualArchetypeCatalog.Resolve(
+                                    moonArchId,
+                                    moonKind,
+                                    PlanetBodyKind.Moon,
+                                    planetName: "Moon",
+                                    isHomeSystem: false);
+                                if (_visualSkin.UseDetailedCelestialBodies)
+                                {
+                                    Node3D moonNode = HexMeshBuilder.CreateExoticPlanetNode(
+                                        "Moon",
+                                        moonPos,
+                                        moonTheme.DefaultRadius,
+                                        moonTheme,
+                                        unchecked((int)ActiveSeed.Value) ^ (col * 31 + row));
+                                    _starSystemCelestialBodies.AddChild(moonNode);
+                                    _spaceAnimator.RegisterMoon(moonNode);
+                                }
+                                else
+                                {
+                                    _starSystemCelestialBodies.AddChild(CreateCelestialBody("Moon", moonPos, 0.20f, moonTheme.SpherePrimary, emissiveStrength: 0.18f));
+                                }
                             }
 
                             break;
@@ -266,7 +321,31 @@ internal sealed partial class WorldMapSceneBuilder
                                 : string.Create(CultureInfo.InvariantCulture, $"OuterPlanet_{col}_{row}");
                             if (_visualSkin.UseDetailedCelestialBodies)
                             {
-                                Node3D outerNode = HexMeshBuilder.CreateDetailedOuterPlanetNode(planetNodeName, planetPos, planetRadius, archetype, hasRings);
+                                Node3D outerNode;
+                                if (isHomeSystem)
+                                {
+                                    outerNode = HexMeshBuilder.CreateDetailedOuterPlanetNode(planetNodeName, planetPos, planetRadius, archetype, hasRings);
+                                }
+                                else
+                                {
+                                    PlanetVisualTheme theme = PlanetVisualArchetypeCatalog.Resolve(
+                                        domainPlanet?.PlanetArchetypeId ?? descriptor?.ArchetypeId,
+                                        domainPlanet?.GenerationKind ?? descriptor?.Kind ?? PlanetKind.AridMars,
+                                        domainPlanet?.BodyKind ?? descriptor?.BodyKind ?? PlanetBodyKind.DesertWorld,
+                                        planetDisplayKey,
+                                        isHomeSystem: false);
+                                    bool? exoticRingsOverride = theme.Archetype == PlanetVisualArchetype.GasGiant
+                                        ? hasRings
+                                        : null;
+                                    outerNode = HexMeshBuilder.CreateExoticPlanetNode(
+                                        planetNodeName,
+                                        planetPos,
+                                        theme.DefaultRadius,
+                                        theme,
+                                        unchecked((int)ActiveSeed.Value) ^ (col * 31 + row),
+                                        exoticRingsOverride);
+                                }
+
                                 _starSystemCelestialBodies.AddChild(outerNode);
                                 _spaceAnimator.RegisterOuterPlanet(outerNode, archetype);
                             }

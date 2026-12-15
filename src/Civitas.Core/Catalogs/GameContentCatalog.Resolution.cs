@@ -9,6 +9,19 @@ namespace Civitas.Core.Catalogs;
 
 public sealed partial class GameContentCatalog
 {
+    private static bool IsExoticOnlyBuiltInArchetypeId(string id) =>
+        id is "planet.lava_world" or
+            "planet.ocean_world" or
+            "planet.crystal_world" or
+            "planet.bio_alien_world" or
+            "planet.gas_giant" or
+            "planet.ringed_ice_giant" or
+            "planet.ice_moon" or
+            "planet.volcanic_moon" or
+            "planet.basalt_moon" or
+            "planet.desert_moon" or
+            "planet.cryo_world";
+
     /// <summary>
     /// Resolves the <see cref="PlanetArchetypeDefinition"/> in <paramref name="catalog"/> matching
     /// <paramref name="archetypeId"/>, <paramref name="bodyKind"/>, or <paramref name="kind"/>.
@@ -40,12 +53,28 @@ public sealed partial class GameContentCatalog
 
         if (bodyKind.HasValue)
         {
+            PlanetArchetypeDefinition? builtInExact = null;
             foreach (PlanetArchetypeDefinition candidate in catalog.PlanetArchetypes)
             {
+                if (IsExoticOnlyBuiltInArchetypeId(candidate.Id))
+                {
+                    continue;
+                }
+
                 if (candidate.PlanetType == kind && candidate.BodyKind == bodyKind.Value)
                 {
-                    return candidate;
+                    if (!Default.TryGetPlanetArchetype(candidate.Id, out _))
+                    {
+                        return candidate;
+                    }
+
+                    builtInExact ??= candidate;
                 }
+            }
+
+            if (builtInExact is not null)
+            {
+                return builtInExact;
             }
 
             if (canonical is not null &&
@@ -78,10 +107,18 @@ public sealed partial class GameContentCatalog
             return FindFirstArchetypeByBodyKind(catalog, PlanetBodyKind.GasGiant);
         }
 
-        return !bodyKind.HasValue &&
-               catalog.TryGetPlanetArchetypeByKind(kind, out PlanetArchetypeDefinition? byKind)
-            ? byKind
-            : null;
+        if (!bodyKind.HasValue)
+        {
+            foreach (PlanetArchetypeDefinition candidate in catalog.PlanetArchetypes)
+            {
+                if (!IsExoticOnlyBuiltInArchetypeId(candidate.Id) && candidate.PlanetType == kind)
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        return null;
     }
 
     internal static string? GetCanonicalPlanetArchetypeId(PlanetKind kind) => kind switch
@@ -130,6 +167,11 @@ public sealed partial class GameContentCatalog
 
         foreach (PlanetArchetypeDefinition candidate in planets)
         {
+            if (IsExoticOnlyBuiltInArchetypeId(candidate.Id))
+            {
+                continue;
+            }
+
             if (candidate.PlanetType == kind && candidate.BodyKind == bodyKind)
             {
                 return true;
@@ -147,7 +189,7 @@ public sealed partial class GameContentCatalog
         {
             foreach (PlanetArchetypeDefinition candidate in planets)
             {
-                if (candidate.BodyKind == bodyKind)
+                if (!IsExoticOnlyBuiltInArchetypeId(candidate.Id) && candidate.BodyKind == bodyKind)
                 {
                     return true;
                 }
@@ -163,7 +205,7 @@ public sealed partial class GameContentCatalog
     {
         foreach (PlanetArchetypeDefinition candidate in catalog.PlanetArchetypes)
         {
-            if (candidate.BodyKind == bodyKind)
+            if (!IsExoticOnlyBuiltInArchetypeId(candidate.Id) && candidate.BodyKind == bodyKind)
             {
                 return candidate;
             }

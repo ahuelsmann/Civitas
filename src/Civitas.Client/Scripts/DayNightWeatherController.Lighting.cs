@@ -122,7 +122,10 @@ internal sealed partial class DayNightWeatherController
 
         _nightLightFactor = state.NightIntensity;
 
-        Color sunCol = (skin.SunLightColor * dayWeight)
+        Color daySunCol = _activePlanetTheme is { Archetype: not PlanetVisualArchetype.Earth } exoThemeSun
+            ? skin.SunLightColor.Lerp(exoThemeSun.SunDayTint, 0.55f)
+            : skin.SunLightColor;
+        Color sunCol = (daySunCol * dayWeight)
             + (DuskSunColor * duskWeight)
             + (NightMoonColor * nightWeight)
             + (DawnSunColor * dawnWeight);
@@ -157,11 +160,17 @@ internal sealed partial class DayNightWeatherController
 
         if (worldEnvironment is not null)
         {
-            worldEnvironment.BackgroundColor = (skin.PlanetBackgroundColor * dayWeight)
+            Color dayBg = _activePlanetTheme is { Archetype: not PlanetVisualArchetype.Earth } exoThemeBg
+                ? exoThemeBg.SkyDayBgColor
+                : skin.PlanetBackgroundColor;
+            Color dayAmbient = _activePlanetTheme is { Archetype: not PlanetVisualArchetype.Earth } exoThemeAmb
+                ? skin.AmbientColorPlanet.Lerp(exoThemeAmb.AmbientDayColor, 0.65f)
+                : skin.AmbientColorPlanet;
+            worldEnvironment.BackgroundColor = (dayBg * dayWeight)
                 + (DuskBackgroundColor * duskWeight)
                 + (NightBackgroundColor * nightWeight)
                 + (Color.FromHtml("#192140") * dawnWeight);
-            worldEnvironment.AmbientLightColor = (skin.AmbientColorPlanet * dayWeight)
+            worldEnvironment.AmbientLightColor = (dayAmbient * dayWeight)
                 + (DuskAmbientColor * duskWeight)
                 + (NightAmbientColor * nightWeight)
                 + (Color.FromHtml("#3A3852") * dawnWeight);
@@ -186,6 +195,17 @@ internal sealed partial class DayNightWeatherController
         ApplyAtmosphericCloudTinting(dayWeight, duskWeight, nightWeight, dawnWeight, sunRot);
     }
 
+    private bool SupportsExoticWeatherTintTheme() =>
+        _activePlanetTheme?.Archetype is PlanetVisualArchetype.BioAlienWorld or
+            PlanetVisualArchetype.OceanWorld or
+            PlanetVisualArchetype.LavaWorld or
+            PlanetVisualArchetype.VolcanicMoon or
+            PlanetVisualArchetype.CrystalWorld or
+            PlanetVisualArchetype.CryoWorld or
+            PlanetVisualArchetype.IceWorld or
+            PlanetVisualArchetype.GasGiant or
+            PlanetVisualArchetype.RingedIceGiant;
+
     private void ApplyAtmosphericCloudTinting(
         float dayWeight,
         float duskWeight,
@@ -208,6 +228,14 @@ internal sealed partial class DayNightWeatherController
             Color shadowCol = (CloudDayShadow * dayWeight) + (CloudDawnShadow * dawnWeight) + (CloudDuskShadow * duskWeight) + (CloudNightShadow * nightWeight);
             Color rimCol = (CloudDayRim * dayWeight) + (CloudDawnRim * dawnWeight) + (CloudDuskRim * duskWeight) + (CloudNightRim * nightWeight);
             Color hazeCol = (CloudDayHaze * dayWeight) + (CloudDawnHaze * dawnWeight) + (CloudDuskHaze * duskWeight) + (CloudNightHaze * nightWeight);
+            if (_activePlanetTheme?.Archetype is PlanetVisualArchetype.BioAlienWorld or PlanetVisualArchetype.OceanWorld)
+            {
+                litCol = litCol.Lerp(_activePlanetTheme.MistHighlightColor, 0.55f);
+                midCol = midCol.Lerp(_activePlanetTheme.MistBaseColor, 0.65f);
+                shadowCol = shadowCol.Lerp(_activePlanetTheme.MistShadowColor, 0.65f);
+                rimCol = rimCol.Lerp(_activePlanetTheme.MistHighlightColor, 0.55f);
+                hazeCol = hazeCol.Lerp(_activePlanetTheme.MistHazeColor, 0.70f);
+            }
 
             if (_activeFog3DMaterial is not null && GodotObject.IsInstanceValid(_activeFog3DMaterial))
             {
@@ -230,6 +258,13 @@ internal sealed partial class DayNightWeatherController
             (new Vector3(1.10f, 0.74f, 0.56f) * dawnWeight) +
             (new Vector3(1.12f, 0.64f, 0.46f) * duskWeight) +
             (new Vector3(0.74f, 0.84f, 1.00f) * nightWeight);
+        if (SupportsExoticWeatherTintTheme())
+        {
+            Color tc = _activePlanetTheme!.MistHighlightColor;
+            Color tr = _activePlanetTheme.AtmosphereRimColor;
+            cloudSunTint = cloudSunTint.Lerp(new Vector3(tc.R, tc.G, tc.B), 0.35f);
+            cloudRimTint = cloudRimTint.Lerp(new Vector3(tr.R, tr.G, tr.B), 0.40f);
+        }
 
         WeatherCloudShaderFactory.ApplySunTint(_rainCloudMaterial, cloudSunTint, cloudRimTint, sunDir3D, _nightLightFactor, shaderTime);
         WeatherCloudShaderFactory.ApplySunTint(_stormCloudMaterial, cloudSunTint, cloudRimTint, sunDir3D, _nightLightFactor, shaderTime);

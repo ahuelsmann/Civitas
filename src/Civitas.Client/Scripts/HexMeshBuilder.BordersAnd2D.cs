@@ -12,7 +12,8 @@ internal static partial class HexMeshBuilder
         float radius,
         float y,
         TerrainKind terrain,
-        ReadOnlySpan<TerrainKind> neighborTerrains)
+        ReadOnlySpan<TerrainKind> neighborTerrains,
+        string? planetArchetypeId = null)
     {
         ArgumentNullException.ThrowIfNull(overlaySurface);
 
@@ -21,12 +22,24 @@ internal static partial class HexMeshBuilder
             return;
         }
 
-        Color shoreRimColor = terrain == TerrainKind.CoralReef
-            ? new Color(0.36f, 0.94f, 0.92f, 0.88f)
-            : new Color(0.40f, 0.91f, 0.98f, 0.85f);
-        Color shallowBathymetryColor = new(0.18f, 0.72f, 0.88f, 0.56f);
-        Color midBathymetryColor = new(0.12f, 0.48f, 0.68f, 0.44f);
-        Color shelfBathymetryColor = new(0.11f, 0.39f, 0.58f, 0.50f);
+        bool isLava = planetArchetypeId is "planet.lava_world" or "planet.volcanic_moon";
+        bool isIce = planetArchetypeId is "planet.cryo_world";
+        Color shoreRimColor = isLava
+            ? new Color(0.18f, 0.11f, 0.12f, 0.94f)
+            : isIce
+                ? new Color(0.75f, 0.94f, 1.00f, 0.85f)
+                : terrain == TerrainKind.CoralReef
+                    ? new Color(0.36f, 0.94f, 0.92f, 0.88f)
+                    : new Color(0.40f, 0.91f, 0.98f, 0.85f);
+        Color shallowBathymetryColor = isLava
+            ? new Color(0.98f, 0.44f, 0.10f, 0.78f)
+            : new Color(0.18f, 0.72f, 0.88f, 0.56f);
+        Color midBathymetryColor = isLava
+            ? new Color(0.65f, 0.16f, 0.04f, 0.48f)
+            : new Color(0.12f, 0.48f, 0.68f, 0.44f);
+        Color shelfBathymetryColor = isLava
+            ? new Color(0.55f, 0.14f, 0.04f, 0.50f)
+            : new Color(0.11f, 0.39f, 0.58f, 0.50f);
 
         for (int d = 0; d < 6; d++)
         {

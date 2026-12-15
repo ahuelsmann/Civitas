@@ -23,10 +23,24 @@ internal static partial class BiomePropMeshBuilder
         TerrainVariant variant = default,
         PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial,
         bool isOrganicContinuous = false,
-        bool omitOasisPalms = false)
+        bool omitOasisPalms = false,
+        string? planetArchetypeId = null)
     {
         ArgumentNullException.ThrowIfNull(shadedSurface);
         ArgumentNullException.ThrowIfNull(emissiveSurface);
+
+        if (TryAddExoticArchetypeProps(
+                shadedSurface,
+                emissiveSurface,
+                planetArchetypeId,
+                terrain,
+                tileTop,
+                seed,
+                leaveCenterClear,
+                variant))
+        {
+            return;
+        }
 
         switch (terrain)
         {

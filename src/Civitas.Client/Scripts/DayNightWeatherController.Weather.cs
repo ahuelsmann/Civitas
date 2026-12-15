@@ -133,9 +133,11 @@ internal sealed partial class DayNightWeatherController
         _lastWeatherSignature = weatherSig;
 
         bool isEarth = session.BodyKind == PlanetBodyKind.Terrestrial;
+        bool supportsRainAndStormVisuals = isEarth ||
+            (SupportsExoticWeatherTintTheme() && _activePlanetTheme?.Archetype is not (PlanetVisualArchetype.VolcanicMoon or PlanetVisualArchetype.IceWorld));
         IReadOnlyList<WeatherCell> activeCells = session.Weather.GetActiveCells();
 
-        if (activeCells.Count > 0 && isEarth)
+        if (activeCells.Count > 0 && supportsRainAndStormVisuals)
         {
             for (int i = 0; i < MaxStormFlashLights; i++)
             {
@@ -162,7 +164,7 @@ internal sealed partial class DayNightWeatherController
                 continue;
             }
 
-            if ((cell.Kind is WeatherKind.RainCloud or WeatherKind.StormCloud) && !isEarth)
+            if ((cell.Kind is WeatherKind.RainCloud or WeatherKind.StormCloud) && !supportsRainAndStormVisuals)
             {
                 continue;
             }

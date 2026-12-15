@@ -125,8 +125,8 @@ internal static partial class ContinuousTerrainMeshBuilder
             : field.GridWidth - 1;
         int izEnd = field.GridHeight - 1;
 
-        Color deepOcean = skin.GetTerrainStyle(Civitas.Core.Simulation.TerrainKind.Ocean).Top;
-        Color shallowTurquoise = skin.CoastGlowInnerColor with { A = 1.0f };
+        Color deepOcean = field.VisualTheme.DeepFluidColor;
+        Color shallowTurquoise = field.VisualTheme.ShallowFluidColor;
 
         int minChunkX = (int)MathF.Floor(ixStart / (float)chunkSpan);
         int maxChunkX = (int)MathF.Floor((ixEnd - 1) / (float)chunkSpan);

@@ -243,9 +243,25 @@ public static class LocalizationDisplayHelpers
         this ILocalizationService localization,
         TerrainKind terrain,
         TerrainVariant variant,
-        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial,
+        string? planetArchetypeId = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
+
+        if (!string.IsNullOrWhiteSpace(planetArchetypeId))
+        {
+            string archKey = string.Create(CultureInfo.InvariantCulture, $"enum.variant.{planetArchetypeId}.{terrain}.{variant.Index}");
+            string archResolved = localization.Get(archKey);
+            if (!archResolved.StartsWith('['))
+            {
+                return archResolved;
+            }
+
+            if (TerrainVariantCatalog.HasExoticArchetypeVariantName(planetArchetypeId, terrain, variant.Index))
+            {
+                return TerrainVariantCatalog.GetVariantDisplayName(terrain, variant, bodyKind, planetArchetypeId);
+            }
+        }
 
         string specializedKey = string.Create(CultureInfo.InvariantCulture, $"enum.variant.{bodyKind}.{terrain}.{variant.Index}");
         string specialized = localization.Get(specializedKey);
@@ -261,7 +277,7 @@ public static class LocalizationDisplayHelpers
             return standard;
         }
 
-        return TerrainVariantCatalog.GetVariantDisplayName(terrain, variant, bodyKind);
+        return TerrainVariantCatalog.GetVariantDisplayName(terrain, variant, bodyKind, planetArchetypeId);
     }
 
     public static string GetProgressionNodeName(this ILocalizationService localization, ProgressionNode node)
@@ -335,7 +351,8 @@ public static class LocalizationDisplayHelpers
     {
         ArgumentNullException.ThrowIfNull(localization);
         if (planetArch is not null &&
-            (!GameContentCatalog.Default.TryGetPlanetArchetype(planetArch.Id, out PlanetArchetypeDefinition? defaultArch) ||
+            (planetArch.DisplayNameKey.StartsWith("enum.planet_archetype.", StringComparison.Ordinal) ||
+             !GameContentCatalog.Default.TryGetPlanetArchetype(planetArch.Id, out PlanetArchetypeDefinition? defaultArch) ||
              !string.Equals(planetArch.DisplayNameKey, defaultArch.DisplayNameKey, StringComparison.Ordinal)))
         {
             return localization.TryGet(planetArch.DisplayNameKey, out string localized)

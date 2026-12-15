@@ -44,6 +44,7 @@ internal sealed partial class ContinuousTerrainField
     private readonly HexMapDimensions _dimensions;
     private readonly PlanetKind _planetKind;
     private readonly PlanetBodyKind _bodyKind;
+    private readonly PlanetVisualTheme _visualTheme;
     private readonly VisualSkin3DProfile _skin;
     private readonly ulong _planetSeed;
     private readonly float _marsRiftCenterAngle;
@@ -105,23 +106,16 @@ internal sealed partial class ContinuousTerrainField
 
         _planetKind = planetMap.Kind;
         _bodyKind = bodyKind;
+        _visualTheme = PlanetVisualArchetypeCatalog.Resolve(planetMap.PlanetArchetypeId, planetMap.Kind, bodyKind);
         _skin = skin;
         _planetSeed = planetMap.Seed.Value;
-        if (bodyKind == PlanetBodyKind.DesertWorld && planetMap.Kind == PlanetKind.Mars)
-        {
-            MarsLandmarkLayoutQ30 marsLayout = PlanetMapGenerator.ComputeMarsLandmarkLayout(planetMap.Seed);
-            const double twoPiQ30 = MarsLandmarkLayoutQ30.AngularPeriodQ30;
-            const double oneQ30 = MarsLandmarkLayoutQ30.UnitScaleQ30;
-            _marsRiftCenterAngle = (float)((marsLayout.RiftCenterAngleQ30 / twoPiQ30) * Math.Tau);
-            _marsRiftLatNorm = (float)(marsLayout.RiftLatNormQ30 / oneQ30);
-            _marsOlympusAngle = (float)((marsLayout.OlympusAngleQ30 / twoPiQ30) * Math.Tau);
-            _marsOlympusLatNorm = (float)(marsLayout.OlympusLatNormQ30 / oneQ30);
-        }
+        (_marsRiftCenterAngle, _marsRiftLatNorm, _marsOlympusAngle, _marsOlympusLatNorm) =
+            ComputeMarsLandmarkFields(planetMap, bodyKind);
         _hexRadius = hexRadius;
         _colSpacing = Sqrt3 * hexRadius;
         _rowSpacing = 1.5f * hexRadius;
         _wrapPeriodX = _dimensions.WrapsEastWest ? _dimensions.Width * _colSpacing : 0.0f;
-        _hasLiquidOcean = bodyKind is PlanetBodyKind.Terrestrial or PlanetBodyKind.IceWorld;
+        _hasLiquidOcean = _visualTheme.HasLiquidOcean;
 
         HashSet<HexCoord>? riverFloodplainTiles = BuildRiverFloodplainTileSet(planetMap, bodyKind);
 
@@ -193,6 +187,7 @@ internal sealed partial class ContinuousTerrainField
 
     public HexMapDimensions Dimensions => _dimensions;
     public PlanetBodyKind BodyKind => _bodyKind;
+    public PlanetVisualTheme VisualTheme => _visualTheme;
     public bool HasLiquidOcean => _hasLiquidOcean;
     public float HexRadius => _hexRadius;
     public float ColSpacing => _colSpacing;
@@ -474,35 +469,12 @@ internal sealed partial class ContinuousTerrainField
         float rollingNoise = PeriodicFbm(wx, worldZ, scale: 0.56f, octaves: 2, seedOff: 11.4f);
         float ridgeNoise = PeriodicRidgedFbm(wx, worldZ, scale: 0.58f, seedOff: 21.7f);
 
-        if (_bodyKind == PlanetBodyKind.Moon)
+        if (TryEvaluateSpecializedPlanetField(
+                wx, worldZ, baseLandY, baseLandCol, rollingNoise, ridgeNoise,
+                hillsN, mountainN, volcanoN, snowN, dunesN, tundraN, nearestVolcDistSq,
+                out FieldSample specializedSample))
         {
-            (float moonY, Color moonCol, Color moonW0, Color moonW1, Color moonW2) = EvaluateLunarField(
-                wx,
-                worldZ,
-                baseLandY,
-                baseLandCol,
-                rollingNoise,
-                hillsN,
-                dunesN);
-            return new FieldSample(moonY, moonCol, 0.0f, moonW0, moonW1, moonW2);
-        }
-
-        if (_bodyKind == PlanetBodyKind.DesertWorld && _planetKind == PlanetKind.Mars)
-        {
-            (float marsY, Color marsCol, Color marsW0, Color marsW1, Color marsW2) = EvaluateMarsField(
-                wx,
-                worldZ,
-                baseLandY,
-                baseLandCol,
-                rollingNoise,
-                ridgeNoise,
-                hillsN,
-                mountainN,
-                volcanoN,
-                snowN,
-                dunesN,
-                nearestVolcDistSq);
-            return new FieldSample(marsY, marsCol, 0.0f, marsW0, marsW1, marsW2);
+            return specializedSample;
         }
 
         // Elevation sculpting: rolling hills, grand merged mountain massifs, and seamless volcano calderas.
@@ -545,11 +517,15 @@ internal sealed partial class ContinuousTerrainField
         if (_hasLiquidOcean)
         {
             float beachBand = SmoothStep(0.74f, 0.53f, landWeight) * (1.0f - Math.Clamp(mountainN * 1.4f, 0.0f, 0.85f)) * (1.0f - Math.Clamp(marshN, 0.0f, 0.8f));
-            Color shoreSand = snowN > 0.42f
-                ? Color.FromHtml("#BAC4CE")
-                : tundraN > 0.48f
-                    ? Color.FromHtml("#8B978C")
-                    : _skin.BeachSandTopColor;
+            Color shoreSand = _visualTheme.FluidMode == SurfaceFluidMode.MoltenLava
+                ? Color.FromHtml("#292023")
+                : _visualTheme.Archetype == PlanetVisualArchetype.BioAlienWorld
+                    ? Color.FromHtml("#5CC4B8")
+                    : snowN > 0.42f
+                        ? Color.FromHtml("#BAC4CE")
+                        : tundraN > 0.48f
+                            ? Color.FromHtml("#8B978C")
+                            : _skin.BeachSandTopColor;
             Color wetSand = shoreSand.Darkened(0.10f);
             Color blendedShore = wetSand.Lerp(shoreSand, SmoothStep(0.42f, 0.56f, landWeight));
             float clampedBeach = Math.Clamp(beachBand, 0.0f, 1.0f);

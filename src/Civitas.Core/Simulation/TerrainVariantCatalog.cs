@@ -79,12 +79,14 @@ public static class TerrainVariantCatalog
 
     /// <summary>
     /// Returns the descriptive display name for <paramref name="terrain"/> and <paramref name="variant"/>,
-    /// tailored to <paramref name="bodyKind"/> (and gracefully formatting extended indices).
+    /// tailored to <paramref name="bodyKind"/> and optional <paramref name="planetArchetypeId"/>
+    /// (gracefully formatting extended indices).
     /// </summary>
     public static string GetVariantDisplayName(
         TerrainKind terrain,
         TerrainVariant variant,
-        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial,
+        string? planetArchetypeId = null)
     {
         if (!Enum.IsDefined(terrain))
         {
@@ -94,6 +96,12 @@ public static class TerrainVariantCatalog
         if (!Enum.IsDefined(bodyKind))
         {
             throw new ArgumentOutOfRangeException(nameof(bodyKind), bodyKind, "PlanetBodyKind must be a defined enum value.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(planetArchetypeId) &&
+            TryGetExoticArchetypeVariantName(planetArchetypeId, terrain, variant.Index, out string? exoticName))
+        {
+            return exoticName;
         }
 
         if (TryGetSpecializedBodyVariantName(bodyKind, terrain, variant.Index, out string? specialized))
@@ -110,6 +118,124 @@ public static class TerrainVariantCatalog
         return string.Create(
             CultureInfo.InvariantCulture,
             $"{terrain.GetDisplayName()} Variant #{variant.Index + 1}");
+    }
+
+    private static readonly Dictionary<(string ArchetypeId, TerrainKind Terrain), string[]> ExoticArchetypeVariantNames = new()
+    {
+        [("planet.lava_world", TerrainKind.Ocean)] = ["Deep Magma Sea", "Molten Rift", "Pyroclastic Trench", "Caldera Surge"],
+        [("planet.volcanic_moon", TerrainKind.Ocean)] = ["Deep Magma Sea", "Molten Rift", "Pyroclastic Trench", "Caldera Surge"],
+        [("planet.lava_world", TerrainKind.Coast)] = ["Cooling Magma Crust", "Glowing Shore Rim", "Basalt Lava Shelf", "Ember Tidepool"],
+        [("planet.volcanic_moon", TerrainKind.Coast)] = ["Cooling Magma Crust", "Glowing Shore Rim", "Basalt Lava Shelf", "Ember Tidepool"],
+        [("planet.lava_world", TerrainKind.Desert)] = ["Obsidian Basalt Flat", "Volcanic Ash Plain", "Charred Scoria Sheet", "Sulfur Fissure"],
+        [("planet.lava_world", TerrainKind.DesertDunes)] = ["Obsidian Dune Ridge", "Charred Scoria Drift", "Black Glass Erg", "Cinder Ripples"],
+        [("planet.volcanic_moon", TerrainKind.Desert)] = ["Sulfur Caldera Flat", "Obsidian Basalt Crust", "Io Ash Plain", "Pyroclastic Flow", "Volcanic Trench"],
+        [("planet.volcanic_moon", TerrainKind.DesertDunes)] = ["Sulfur Scoria Drift", "Volcanic Ash Erg", "Magma Crust Ridge", "Cinder Dunes", "Pumice Crest"],
+        [("planet.lava_world", TerrainKind.Hills)] = ["Sulfur Ash Ridge", "Basalt Vent Hills", "Scoria Terraces", "Obsidian Escarpment"],
+        [("planet.lava_world", TerrainKind.Mountain)] = ["Sulfur Ash Caldera", "Obsidian Peak", "Basalt Ridge", "Fumarole Spire"],
+        [("planet.lava_world", TerrainKind.Volcano)] = ["Magma Caldera", "Twin Magma Vent", "Obsidian Shield", "Pyroclastic Cone"],
+        [("planet.volcanic_moon", TerrainKind.Hills)] = ["Sulfur Shield Slope", "Volcanic Crag", "Fumarole Mound", "Basalt Ridge", "Scoria Crater Rim"],
+        [("planet.volcanic_moon", TerrainKind.Mountain)] = ["Io Caldera Peak", "Sulfur Spire", "Magma Shield", "Obsidian Massif", "Io Central Peak"],
+        [("planet.volcanic_moon", TerrainKind.Volcano)] = ["Active Sulfur Caldera", "Io Magma Vent", "Superheated Shield", "Fissure Cone"],
+
+        [("planet.ocean_world", TerrainKind.Ocean)] = ["Cerulean Abyss", "Pelagic Trench", "Turquoise Swell", "Archipelago Current"],
+        [("planet.ocean_world", TerrainKind.Coast)] = ["Coral Shoals", "Archipelago Bay", "Atoll Sandbar", "Tidal Lagoon"],
+        [("planet.ocean_world", TerrainKind.CoralReef)] = ["Living Atoll Reef", "Azure Staghorn", "Sunlit Sea Garden", "Emerald Lagoon"],
+        [("planet.ocean_world", TerrainKind.Grassland)] = ["Coastal Atoll Meadow", "Sea-Spray Turf", "Island Pasture", "Lagoon Terrace"],
+        [("planet.ocean_world", TerrainKind.Jungle)] = ["Monsoon Island Canopy", "Archipelago Rainforest", "Tropical Palm Grove", "Misty Atoll Jungle"],
+        [("planet.ocean_world", TerrainKind.Forest)] = ["Maritime Cypress Grove", "Windward Pine Stand", "Coastal Woodland", "Island Canopy"],
+        [("planet.ocean_world", TerrainKind.Hills)] = ["Volcanic Island Slope", "Basalt Headland", "Sea-Cliff Ridge", "Archipelago Knolls"],
+        [("planet.ocean_world", TerrainKind.Mountain)] = ["Pelagic Island Peak", "Submerged Seamount Crest", "Basalt Crag", "Cloud-Capped Summit"],
+        [("planet.ocean_world", TerrainKind.Volcano)] = ["Island Caldera", "Pelagic Shield Cone", "Venting Seamount", "Basalt Archipelago Peak"],
+        [("planet.ocean_world", TerrainKind.Marsh)] = ["Tidal Mangrove Mire", "Estuary Fen", "Saltmarsh Lagoon", "Reed Atoll"],
+        [("planet.ocean_world", TerrainKind.Snow)] = ["Polar Sea-Ice Sheet", "Frozen Archipelago", "Subpolar Drift", "Rime Island"],
+        [("planet.ocean_world", TerrainKind.Glacier)] = ["Polar Ice Shelf", "Blue Sea-Glacier", "Tidal Ice Cliff", "Cryo-Flank"],
+
+        [("planet.cryo_world", TerrainKind.Ocean)] = ["Subglacial Sea", "Cryo-Brine Basin", "Frozen Trench", "Abyssal Ice Shelf"],
+        [("planet.cryo_world", TerrainKind.Coast)] = ["Pack Ice Shoals", "Frost Shelf", "Brine Cove", "Glacial Shore"],
+        [("planet.cryo_world", TerrainKind.Snow)] = ["Nitrogen Frost Plain", "Rime Drift", "Cryo-Snowfield", "Polar Ice Sheet", "Methane Rime Crust"],
+        [("planet.cryo_world", TerrainKind.Glacier)] = ["Sapphire Glacier", "Cryo-Geyser Ridge", "Blue Serac Wall", "Fracture Shelf", "Cryo-Fissure Spire"],
+        [("planet.cryo_world", TerrainKind.Tundra)] = ["Permafrost Heath", "Frost Barrens", "Subzero Lichen", "Rime Terrace"],
+        [("planet.cryo_world", TerrainKind.Hills)] = ["Frozen Escarpment", "Rime Uplands", "Cryo-Moraine Ridge", "Frost Knolls"],
+        [("planet.cryo_world", TerrainKind.Mountain)] = ["Cryogenic Massif", "Rime-Armored Peak", "Glacial Divide", "Subzero Summit"],
+
+        [("planet.crystal_world", TerrainKind.Desert)] = ["Amber Crystal Basin", "Sulfur Salt Flat", "Quartz Silica Plain", "Ochre Mineral Floor", "Crystal Fault Floor"],
+        [("planet.crystal_world", TerrainKind.DesertDunes)] = ["Sulfur Crystal Drift", "Amber Glass Dunes", "Ochre Mineral Erg", "Resonant Sand Ridge", "Quartz Dune Crest"],
+        [("planet.crystal_world", TerrainKind.Hills)] = ["Amethyst Crystal Spire", "Violet Quartz Ridge", "Mineral Mesa", "Crystalline Escarpment"],
+        [("planet.crystal_world", TerrainKind.Mountain)] = ["Towering Amethyst Peak", "Prismatic Massif", "Sulfur Crystal Spire", "Quartz Summit", "Geode Crown Peak"],
+        [("planet.crystal_world", TerrainKind.Oasis)] = ["Mineral Brine Pool", "Emerald Geode Spring", "Luminous Salt Pool", "Crystalline Well"],
+        [("planet.crystal_world", TerrainKind.Volcano)] = ["Sulfur Geode Vent", "Molten Quartz Caldera", "Amber Magma Spire", "Crystalline Cone"],
+        [("planet.crystal_world", TerrainKind.Tundra)] = ["Frosted Sulfur Flat", "Rime-Dusted Saltpan", "Cold Quartz Shelf", "Polar Mineral Steppe"],
+
+        [("planet.bio_alien_world", TerrainKind.Ocean)] = ["Bioluminescent Deep", "Cyan Plankton Sea", "Luminous Abyss", "Teal Drift Current"],
+        [("planet.bio_alien_world", TerrainKind.Coast)] = ["Luminous Tide Reef", "Spore-Lit Shallows", "Jade Tidal Cove", "Glowing Lagoon"],
+        [("planet.bio_alien_world", TerrainKind.CoralReef)] = ["Glowing Xenoreef", "Cyan Spore Atoll", "Jade Coral Garden", "Luminescent Shoals"],
+        [("planet.bio_alien_world", TerrainKind.Jungle)] = ["Bioluminescent Canopy", "Emerald Spore Thicket", "Teal Tendril Tropics", "Luminous Rainforest"],
+        [("planet.bio_alien_world", TerrainKind.Forest)] = ["Glowing Xeno-Grove", "Jade Canopy", "Spore-Lit Woods", "Teal Fungal Forest"],
+        [("planet.bio_alien_world", TerrainKind.Marsh)] = ["Glowing Spore Mire", "Luminous Bog", "Bioluminescent Fen", "Cyan Mire Basin"],
+        [("planet.bio_alien_world", TerrainKind.Oasis)] = ["Spore-Lit Spring", "Luminous Lagoon", "Jade Oasis", "Cyan Grotto"],
+        [("planet.bio_alien_world", TerrainKind.Grassland)] = ["Spore-Lichen Meadow", "Teal Xeno-Turf", "Bioluminescent Glade", "Emerald Moss Plain"],
+        [("planet.bio_alien_world", TerrainKind.Hills)] = ["Fungal Terrace", "Xenomoss Ridge", "Glowing Tendril Slope", "Jade Uplands"],
+        [("planet.bio_alien_world", TerrainKind.Mountain)] = ["Spore-Veiled Massif", "Teal Basalt Peak", "Xenosphere Spire", "Luminous Crag"],
+
+        [("planet.ice_moon", TerrainKind.Snow)] = ["Cryo-Fracture Sheet", "Europa Frost Plain", "Smooth Ice Plate", "Nitrogen Rime"],
+        [("planet.ice_moon", TerrainKind.Glacier)] = ["Sapphire Ice Ridge", "Upthrust Ice Block", "Cryo-Serac", "Fractured Ice Shelf"],
+        [("planet.ice_moon", TerrainKind.Tundra)] = ["Sapphire Ice Rift", "Cryo-Trench", "Reddish Lineae Band", "Subsurface Brine Crack"],
+        [("planet.ice_moon", TerrainKind.Hills)] = ["Cryo-Dome Hills", "Ice Chaos Terrain", "Frost Escarpment", "Europa Ridge", "Cryo-Crater Rim"],
+
+        [("planet.ringed_ice_giant", TerrainKind.Snow)] = ["Cryo-Fracture Sheet", "Methane Ice Shelf", "Frozen Cloud Deck", "Pale Frost Band"],
+        [("planet.ringed_ice_giant", TerrainKind.Glacier)] = ["Sapphire Methane Ridge", "Diamond Ice Shelf", "Cryogenic Serac", "Blue Haze Cliff"],
+        [("planet.ringed_ice_giant", TerrainKind.Tundra)] = ["Deep Cyan Methane Band", "Cryo-Storm Trough", "Sapphire Jetstream", "Polar Vortex Rim"],
+        [("planet.ringed_ice_giant", TerrainKind.Hills)] = ["Methane Anvil Ridge", "Cryo-Cloud Swell", "Cyan Turbulence Bank", "Diamond Hail Bank"],
+        [("planet.ringed_ice_giant", TerrainKind.Mountain)] = ["Stratospheric Ice Tower", "Polar Hexagon Crest", "Cryo-Updraft Peak", "Deep Cyan Anvil"],
+        [("planet.ringed_ice_giant", TerrainKind.Plains)] = ["Pale Ammonia Shelf", "High Methane Deck", "Laminar Blue Zone", "Stratospheric Belt"],
+
+        [("planet.gas_giant", TerrainKind.Desert)] = ["Zonal Storm Cloud Deck", "Amber Ammonia Band", "Ochre Jetstream", "Warm Belt Floor"],
+        [("planet.gas_giant", TerrainKind.Plains)] = ["Cream Cloud Shelf", "Golden Zonal Deck", "High Troposphere Band", "Turbulent Zone"],
+        [("planet.gas_giant", TerrainKind.DesertDunes)] = ["Banded Storm Ripples", "Ammonia Shear Wave", "Terracotta Cloud Drift", "Eddy Crest"],
+        [("planet.gas_giant", TerrainKind.Hills)] = ["Turbulent Jet Bank", "Ochre Cloud Swell", "Ammonia Wave Crest", "Banded Shear Mound"],
+        [("planet.gas_giant", TerrainKind.Mountain)] = ["Anticyclone Updraft", "Towering Storm Anvil", "Supercell Peak", "Great Vortex Rim"],
+        [("planet.gas_giant", TerrainKind.Volcano)] = ["Great Red Spot Eye", "Deep Thermal Plume", "Anticyclonic Core", "Storm Upwelling"],
+
+        [("planet.basalt_moon", TerrainKind.Desert)] = ["Dark Basalt Mare", "Obsidian Regolith", "Ancient Impact Floor", "Charcoal Plain", "Basalt Rille Trench"],
+        [("planet.basalt_moon", TerrainKind.DesertDunes)] = ["Basalt Ash Drift", "Dark Mare Ripples", "Scoria Ejecta", "Crater Floor Drift", "Regolith Ash Crest"],
+        [("planet.basalt_moon", TerrainKind.Hills)] = ["Silver Ejecta Rim", "Basalt Terraces", "Crater Wall", "Highland Escarpment", "Basalt Crater Rim"],
+        [("planet.basalt_moon", TerrainKind.Mountain)] = ["Central Impact Peak", "Jagged Basalt Massif", "Silver Rim Summit", "Crater Spire", "Ejecta Central Peak"],
+
+        [("planet.desert_moon", TerrainKind.Desert)] = ["Rusty Regolith Erg", "Ochre Dust Plain", "Bronze Impact Floor", "Iron Oxide Basin", "Rust Rille Trench"],
+        [("planet.desert_moon", TerrainKind.DesertDunes)] = ["Amber Dust Dunes", "Wind-Scoured Rust Erg", "Bronze Slipface", "Crimson Regolith Drift", "Rust Regolith Crest"],
+        [("planet.desert_moon", TerrainKind.Hills)] = ["Rusty Crater Rim", "Sandstone Escarpment", "Bronze Mesa", "Eroded Uplands", "Iron Crater Rim"],
+        [("planet.desert_moon", TerrainKind.Oasis)] = ["Brine Seep Crater", "Mineral Frost Well", "Subsurface Ice Hollow", "Shaded Canyon Well"],
+    };
+
+    /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="planetArchetypeId"/> defines a bespoke
+    /// variant display name for <paramref name="terrain"/> and <paramref name="index"/>.
+    /// </summary>
+    public static bool HasExoticArchetypeVariantName(
+        string? planetArchetypeId,
+        TerrainKind terrain,
+        int index) =>
+        !string.IsNullOrWhiteSpace(planetArchetypeId) &&
+        index >= 0 &&
+        ExoticArchetypeVariantNames.TryGetValue((planetArchetypeId, terrain), out string[]? names) &&
+        index < names.Length;
+
+    private static bool TryGetExoticArchetypeVariantName(
+        string planetArchetypeId,
+        TerrainKind terrain,
+        int index,
+        out string specialized)
+    {
+        if (index >= 0 &&
+            ExoticArchetypeVariantNames.TryGetValue((planetArchetypeId, terrain), out string[]? names) &&
+            index < names.Length)
+        {
+            specialized = names[index];
+            return true;
+        }
+
+        specialized = string.Empty;
+        return false;
     }
 
     private static bool TryGetSpecializedBodyVariantName(

@@ -1009,5 +1009,28 @@
   "hud.yield_overlay.enabled": "Tile Yields & Settler Sites: ON [Y]",
   "hud.yield_overlay.disabled": "Tile Yields & Settler Sites: OFF [Y]",
   "hud.yield_overlay.settler_spot": "Prime City Site",
-  "hud.yield_overlay.fresh_water": "River City Site"
+  "hud.yield_overlay.fresh_water": "River City Site",
+
+  "enum.planet_archetype.lava_world": "Lava World",
+  "enum.planet_archetype.ocean_world": "Ocean Archipelago",
+  "enum.planet_archetype.crystal_world": "Crystal Sulfur World",
+  "enum.planet_archetype.bio_alien_world": "Bioluminescent Bio-World",
+  "enum.planet_archetype.gas_giant": "Banded Gas Giant",
+  "enum.planet_archetype.ringed_ice_giant": "Ringed Ice Giant",
+  "enum.planet_archetype.ice_moon": "Cryo Ice Moon",
+  "enum.planet_archetype.volcanic_moon": "Volcanic Io Moon",
+  "enum.planet_archetype.basalt_moon": "Basalt Crater Moon",
+  "enum.planet_archetype.desert_moon": "Rusty Desert Moon",
+  "enum.planet_archetype.cryo_world": "Cryo Ice World",
+
+  "inspector.climate.lava_magma": "Molten Magma & Obsidian",
+  "inspector.climate.ocean_archipelago": "Tropical Archipelago",
+  "inspector.climate.crystal_sulfur": "Crystalline Sulfur Desert",
+  "inspector.climate.bio_alien": "Bioluminescent Xenosphere",
+  "inspector.climate.gas_giant_bands": "Banded Storm Deck",
+  "inspector.climate.ice_giant_bands": "Cryogenic Methane Deck",
+  "inspector.climate.ice_moon_rifts": "Europa Cryo-Rifts",
+  "inspector.climate.volcanic_moon_io": "Io Magma Caldera",
+  "inspector.climate.basalt_moon_mare": "Dark Basalt Maria",
+  "inspector.climate.desert_moon_rust": "Rusty Regolith Dunes"
 }

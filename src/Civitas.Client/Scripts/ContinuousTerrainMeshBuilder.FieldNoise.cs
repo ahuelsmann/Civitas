@@ -141,7 +141,7 @@ internal sealed partial class ContinuousTerrainField
             _ => WaterLevel,
         };
 
-    private static Color ResolveSunnyBiomeColor(
+    private Color ResolveSunnyBiomeColor(
         TerrainKind kind,
         TerrainVariant variant,
         PlanetBodyKind bodyKind,
@@ -149,6 +149,11 @@ internal sealed partial class ContinuousTerrainField
         int col,
         int row)
     {
+        if (TryResolveExoticBiomeColor(kind, variant, col, row, out Color exoticColor))
+        {
+            return exoticColor;
+        }
+
         if (bodyKind == PlanetBodyKind.Moon)
         {
             return kind switch

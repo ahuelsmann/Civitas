@@ -48,6 +48,10 @@ internal sealed partial class WorldMapSceneBuilder
 
         int wrapMarginCols = GetEffectiveWrapMarginCols();
         PlanetBodyKind activeBodyKind = GetActivePlanetBodyKind();
+        PlanetVisualTheme visualTheme = PlanetVisualArchetypeCatalog.Resolve(
+            PlanetMap.PlanetArchetypeId,
+            PlanetMap.Kind,
+            activeBodyKind);
         bool hasMatchingPrepared = prepared is not null &&
             prepared.SkinId == _visualSkin.Id &&
             Equals(prepared.Map.Dimensions, PlanetDimensions);
@@ -59,9 +63,9 @@ internal sealed partial class WorldMapSceneBuilder
         profiler.Mark("terrainField");
 
         Material terrainMaterial = _visualSkin.UseOrganicPlanetTerrain
-            ? TerrainDetailShaderFactory.CreatePlanetTerrainMaterial(activeBodyKind, wrapPeriodX)
+            ? TerrainDetailShaderFactory.CreatePlanetTerrainMaterial(activeBodyKind, wrapPeriodX, visualTheme)
             : HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f);
-        Material waterMaterial = WaterShaderFactory.CreatePlanetWaterMaterial(_visualSkin, wrapPeriodX);
+        Material waterMaterial = WaterShaderFactory.CreatePlanetWaterMaterial(_visualSkin, wrapPeriodX, visualTheme);
 
         _planetTerrain3DRoot = new Node3D { Name = "PlanetTerrain" };
         _planetWater3DRoot = new Node3D { Name = "PlanetWater" };
@@ -99,9 +103,20 @@ internal sealed partial class WorldMapSceneBuilder
                 TerrainKind terrain = Session.GetTerrain(canonicalCol, row);
                 TileBorderState borderState = PlanetBorderGrid.GetTile(canonicalCol, row);
 
+                bool allowExoticHillsForestProps = visualTheme.Archetype is PlanetVisualArchetype.LavaWorld or
+                    PlanetVisualArchetype.VolcanicMoon or
+                    PlanetVisualArchetype.CrystalWorld or
+                    PlanetVisualArchetype.BioAlienWorld or
+                    PlanetVisualArchetype.GasGiant or
+                    PlanetVisualArchetype.RingedIceGiant or
+                    PlanetVisualArchetype.CryoWorld or
+                    PlanetVisualArchetype.IceMoon or
+                    PlanetVisualArchetype.BasaltMoon or
+                    PlanetVisualArchetype.DesertMoon;
                 if (_planetTerrainField is not null &&
                     !borderState.IsBorderTile &&
-                    (terrain is TerrainKind.Ocean or TerrainKind.Coast or TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Hills or TerrainKind.Mountain))
+                    (terrain is TerrainKind.Ocean or TerrainKind.Coast ||
+                     (!allowExoticHillsForestProps && terrain is TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Hills or TerrainKind.Mountain)))
                 {
                     continue;
                 }
@@ -190,9 +205,10 @@ internal sealed partial class WorldMapSceneBuilder
                             _planetTerrainField,
                             center,
                             seed,
-                            isDormant: activeBodyKind == PlanetBodyKind.DesertWorld);
+                            isDormant: visualTheme.Archetype == PlanetVisualArchetype.Mars);
                     }
-                    else if (terrain is not (TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Hills or TerrainKind.Mountain))
+                    else if (terrain is not (TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Hills or TerrainKind.Mountain) ||
+                             visualTheme.Archetype is PlanetVisualArchetype.CrystalWorld or PlanetVisualArchetype.LavaWorld or PlanetVisualArchetype.VolcanicMoon or PlanetVisualArchetype.CryoWorld or PlanetVisualArchetype.IceMoon or PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.RingedIceGiant or PlanetVisualArchetype.BioAlienWorld or PlanetVisualArchetype.BasaltMoon or PlanetVisualArchetype.DesertMoon)
                     {
                         BiomePropMeshBuilder.AddBiomeProps(
                             terrain3DSurface,
@@ -204,7 +220,8 @@ internal sealed partial class WorldMapSceneBuilder
                             variant: variant,
                             bodyKind: activeBodyKind,
                             isOrganicContinuous: true,
-                            omitOasisPalms: activeBodyKind == PlanetBodyKind.Terrestrial);
+                            omitOasisPalms: activeBodyKind == PlanetBodyKind.Terrestrial && visualTheme.Archetype == PlanetVisualArchetype.Earth,
+                            planetArchetypeId: PlanetMap.PlanetArchetypeId);
                     }
                 }
                 else if (terrain == TerrainKind.Forest)
@@ -233,7 +250,8 @@ internal sealed partial class WorldMapSceneBuilder
                         leaveCenterClear: borderState.IsBorderTile,
                         variant: variant,
                         bodyKind: activeBodyKind,
-                        omitOasisPalms: activeBodyKind == PlanetBodyKind.Terrestrial);
+                        omitOasisPalms: activeBodyKind == PlanetBodyKind.Terrestrial && visualTheme.Archetype == PlanetVisualArchetype.Earth,
+                        planetArchetypeId: PlanetMap.PlanetArchetypeId);
                 }
 
                 if (borderState.IsBorderTile)
@@ -313,7 +331,7 @@ internal sealed partial class WorldMapSceneBuilder
         _planetRiver3DMesh = CreateMeshNode(
             "PlanetRivers3D",
             new ArrayMesh(),
-            WaterShaderFactory.CreatePlanetRiverMaterial(_visualSkin));
+            WaterShaderFactory.CreatePlanetRiverMaterial(_visualSkin, visualTheme));
         _planetRiver3DMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         layer.AddChild(_planetRiver3DMesh);
 
@@ -472,21 +490,21 @@ internal sealed partial class WorldMapSceneBuilder
         _planetToolboxDropHighlightMesh.Visible = false;
         layer.AddChild(_planetToolboxDropHighlightMesh);
 
-        ShaderMaterial fog3DMaterial = PlanetFogShaderFactory.CreatePlanetMistMaterial(activeBodyKind, wrapPeriodX);
+        ShaderMaterial fog3DMaterial = PlanetFogShaderFactory.CreatePlanetMistMaterial(activeBodyKind, wrapPeriodX, visualTheme);
         _planetFog3DMistMesh = CreateMeshNode(
             "PlanetFogMist",
             new ArrayMesh(),
             fog3DMaterial);
         layer.AddChild(_planetFog3DMistMesh);
 
-        ShaderMaterial fog2DMaterial = PlanetFogShaderFactory.CreatePlanetMistMaterial(activeBodyKind, wrapPeriodX);
+        ShaderMaterial fog2DMaterial = PlanetFogShaderFactory.CreatePlanetMistMaterial(activeBodyKind, wrapPeriodX, visualTheme);
         _planetFog2DMistMesh = CreateMeshNode(
             "PlanetFog2DMist",
             new ArrayMesh(),
             fog2DMaterial);
         layer.AddChild(_planetFog2DMistMesh);
 
-        _dayNightWeather.AttachPlanetRoots(layer, wrapPeriodX, activeBodyKind, fog3DMaterial, fog2DMaterial);
+        _dayNightWeather.AttachPlanetRoots(layer, wrapPeriodX, activeBodyKind, fog3DMaterial, fog2DMaterial, visualTheme);
         profiler.Mark("woodlandAndNodes");
 
         if (_isSymbolic2DMode)

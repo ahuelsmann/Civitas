@@ -385,30 +385,33 @@ public static class UniverseBuilder
                 preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(descriptor.ArchetypeId));
         }
 
-        string? requestedOuterMoonArchetypeId = contentCatalog is null ||
-            (contentCatalog.TryGetPlanetArchetype("planet.lunar_moon", out PlanetArchetypeDefinition? outerMoonArch) &&
-             outerMoonArch.BodyKind == PlanetBodyKind.Moon)
-            ? "planet.lunar_moon"
-            : null;
+        PlanetDescriptor? previewMoon = previewMap.MoonDescriptor;
+        string? requestedOuterMoonArchetypeId = previewMoon?.ArchetypeId ??
+            (contentCatalog is null ||
+             (contentCatalog.TryGetPlanetArchetype("planet.lunar_moon", out PlanetArchetypeDefinition? outerMoonArch) &&
+              outerMoonArch.BodyKind == PlanetBodyKind.Moon)
+                ? "planet.lunar_moon"
+                : null);
+        PlanetKind moonGenKind = previewMoon?.Kind ?? PlanetKind.AridMars;
         PlanetBodyKind outerMoonBodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(
             contentCatalog,
-            PlanetKind.AridMars,
-            PlanetBodyKind.Moon,
+            moonGenKind,
+            previewMoon?.BodyKind ?? PlanetBodyKind.Moon,
             requestedOuterMoonArchetypeId,
             out string? outerMoonArchetypeId);
         HexMapDimensions moonDims = GameContentCatalog.ResolveBodyPlanetDimensions(
             contentCatalog,
-            PlanetKind.AridMars,
+            moonGenKind,
             outerMoonBodyKind,
             outerMoonArchetypeId,
             planetDimensions);
         planets[previewMap.Planets.Count] = new Planet(
             id: previewMap.Planets.Count,
-            name: "Luna",
-            planetSeed: previewMap.Seed.Derive(0x4D4F_4F4E_4C55_4E41UL),
+            name: previewMoon?.Name ?? "Luna",
+            planetSeed: previewMoon?.PlanetSeed ?? previewMap.Seed.Derive(0x4D4F_4F4E_4C55_4E41UL),
             coord: previewMap.MoonCoord,
             bodyKind: outerMoonBodyKind,
-            generationKind: PlanetKind.AridMars,
+            generationKind: moonGenKind,
             mapDimensions: moonDims,
             isHomeworld: false,
             existingMap: null,

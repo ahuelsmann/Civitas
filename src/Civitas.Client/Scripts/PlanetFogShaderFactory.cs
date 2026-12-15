@@ -310,10 +310,14 @@ internal static class PlanetFogShaderFactory
     private static readonly Shader EarthCloudDeckShader = new() { Code = EarthCloudDeckFogShaderSource };
     private static readonly Shader PlanetMistShader = new() { Code = PlanetMistFogShaderSource };
 
-    public static ShaderMaterial CreatePlanetMistMaterial(PlanetBodyKind bodyKind, float wrapPeriodX)
+    public static ShaderMaterial CreatePlanetMistMaterial(
+        PlanetBodyKind bodyKind,
+        float wrapPeriodX,
+        PlanetVisualTheme? visualTheme = null)
     {
         float effectivePeriod = wrapPeriodX > 0.5f ? wrapPeriodX : TerrainDetailShaderFactory.DefaultPlanetWrapPeriodX;
-        if (bodyKind == PlanetBodyKind.Terrestrial)
+        bool useCloudDeck = bodyKind == PlanetBodyKind.Terrestrial;
+        if (useCloudDeck)
         {
             var cloudMat = new ShaderMaterial
             {
@@ -324,18 +328,22 @@ internal static class PlanetFogShaderFactory
             cloudMat.SetShaderParameter("noise_scale", 0.145f);
             cloudMat.SetShaderParameter("wind_speed_x", 0.24f);
             cloudMat.SetShaderParameter("shader_time", 0.0f);
+            bool isBioAlien = visualTheme?.Archetype == PlanetVisualArchetype.BioAlienWorld;
+            bool isOcean = visualTheme?.Archetype == PlanetVisualArchetype.OceanWorld;
             ApplyEarthCloudTint(
                 cloudMat,
-                litColor: Color.FromHtml("#F5F9FF"),
-                midColor: Color.FromHtml("#D4E3F3"),
-                shadowColor: Color.FromHtml("#738CAB"),
-                rimColor: Color.FromHtml("#FFFDF8"),
-                hazeColor: Color.FromHtml("#7FA2C9"),
+                litColor: isBioAlien ? Color.FromHtml("#C8FAEB") : (isOcean ? Color.FromHtml("#F0FCFF") : Color.FromHtml("#F5F9FF")),
+                midColor: isBioAlien ? Color.FromHtml("#8CE0CB") : (isOcean ? Color.FromHtml("#CBEFF7") : Color.FromHtml("#D4E3F3")),
+                shadowColor: isBioAlien ? Color.FromHtml("#3D7A72") : (isOcean ? Color.FromHtml("#7CB8CC") : Color.FromHtml("#738CAB")),
+                rimColor: isBioAlien ? Color.FromHtml("#E0FFF5") : Color.FromHtml("#FFFDF8"),
+                hazeColor: isBioAlien ? Color.FromHtml("#4EA89B") : (isOcean ? Color.FromHtml("#66B8CC") : Color.FromHtml("#7FA2C9")),
                 sunDirXz: new Vector2(0.72f, 0.45f));
             return cloudMat;
         }
 
-        (Color baseCol, Color highlightCol, Color shadowCol, Color hazeTint) = GetMistPalette(bodyKind);
+        (Color baseCol, Color highlightCol, Color shadowCol, Color hazeTint) = visualTheme is not null
+            ? (visualTheme.MistBaseColor, visualTheme.MistHighlightColor, visualTheme.MistShadowColor, visualTheme.MistHazeColor)
+            : GetMistPalette(bodyKind);
         var material = new ShaderMaterial
         {
             Shader = PlanetMistShader,

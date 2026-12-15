@@ -31,8 +31,18 @@ internal sealed partial class ContinuousTerrainField
 
         float bedY = MathF.Max(0.06f, baseLandY + highlandRolling - mareBasinDip + uplandLift + craterDeltaY);
 
-        Color mareColor = Color.FromHtml("#3C4452");
-        Color highlandColor = Color.FromHtml("#A5ADB9");
+        Color mareColor = _visualTheme.Archetype switch
+        {
+            PlanetVisualArchetype.DesertMoon => Color.FromHtml("#9E5B2E"),
+            PlanetVisualArchetype.BasaltMoon => Color.FromHtml("#1E2430"),
+            _ => Color.FromHtml("#3C4452"),
+        };
+        Color highlandColor = _visualTheme.Archetype switch
+        {
+            PlanetVisualArchetype.DesertMoon => Color.FromHtml("#D49556"),
+            PlanetVisualArchetype.BasaltMoon => Color.FromHtml("#828E9E"),
+            _ => Color.FromHtml("#A5ADB9"),
+        };
         Color blendedColor = baseLandCol.Lerp(mareColor, mareMask * 0.65f);
         blendedColor = blendedColor.Lerp(highlandColor, SmoothStep(0.25f, 0.80f, hillsN) * 0.40f);
 

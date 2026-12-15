@@ -708,7 +708,8 @@ internal sealed partial class GameContentCatalogTests
         for (int i = 0; i < restrictedGasPlanets.Count; i++)
         {
             PlanetArchetypeDefinition p = restrictedGasPlanets[i];
-            if (p.Id is "planet.arid_mars" or "planet.mars" or "planet.lunar_moon" or "planet.barren_rock")
+            if (p.Id is "planet.arid_mars" or "planet.mars" or "planet.lunar_moon" or "planet.barren_rock"
+                or "planet.lava_world" or "planet.volcanic_moon" or "planet.basalt_moon" or "planet.desert_moon")
             {
                 restrictedGasPlanets[i] = new PlanetArchetypeDefinition(
                     p.Id, p.PlanetType, p.DisplayNameKey, p.DefaultWidth, p.DefaultHeight,
@@ -754,7 +755,9 @@ internal sealed partial class GameContentCatalogTests
         for (int i = 0; i < oceanJunglePlanets.Count; i++)
         {
             PlanetArchetypeDefinition p = oceanJunglePlanets[i];
-            if (p.Id is "planet.arid_mars" or "planet.mars" or "planet.lunar_moon" or "planet.barren_rock" or "planet.ice_world" or "planet.volcanic_toxic")
+            if (p.Id is "planet.arid_mars" or "planet.mars" or "planet.lunar_moon" or "planet.barren_rock" or "planet.ice_world" or "planet.volcanic_toxic"
+                or "planet.lava_world" or "planet.crystal_world" or "planet.cryo_world" or "planet.gas_giant" or "planet.ringed_ice_giant"
+                or "planet.ice_moon" or "planet.volcanic_moon" or "planet.basalt_moon" or "planet.desert_moon")
             {
                 oceanJunglePlanets[i] = new PlanetArchetypeDefinition(
                     p.Id, p.PlanetType, p.DisplayNameKey, p.DefaultWidth, p.DefaultHeight,

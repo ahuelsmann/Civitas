@@ -135,8 +135,31 @@ public sealed partial class SelectionInspectorPresenter
         PlanetKind planetKind,
         TerrainKind terrain,
         int row,
-        int mapHeight)
+        int mapHeight,
+        string? planetArchetypeId = null)
     {
+        if (!string.IsNullOrWhiteSpace(planetArchetypeId))
+        {
+            string? exoticClimateKey = planetArchetypeId switch
+            {
+                "planet.lava_world" => "inspector.climate.lava_magma",
+                "planet.ocean_world" => "inspector.climate.ocean_archipelago",
+                "planet.crystal_world" => "inspector.climate.crystal_sulfur",
+                "planet.bio_alien_world" => "inspector.climate.bio_alien",
+                "planet.gas_giant" => "inspector.climate.gas_giant_bands",
+                "planet.ringed_ice_giant" => "inspector.climate.ice_giant_bands",
+                "planet.ice_moon" => "inspector.climate.ice_moon_rifts",
+                "planet.volcanic_moon" => "inspector.climate.volcanic_moon_io",
+                "planet.basalt_moon" => "inspector.climate.basalt_moon_mare",
+                "planet.desert_moon" => "inspector.climate.desert_moon_rust",
+                _ => null,
+            };
+            if (exoticClimateKey is not null)
+            {
+                return _localization.Get(exoticClimateKey);
+            }
+        }
+
         if (bodyKind == PlanetBodyKind.Moon)
         {
             return terrain switch

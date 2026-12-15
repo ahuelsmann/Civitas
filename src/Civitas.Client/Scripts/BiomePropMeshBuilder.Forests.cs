@@ -61,7 +61,8 @@ internal static partial class BiomePropMeshBuilder
         ArgumentNullException.ThrowIfNull(borderTileSnapshot);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (bodyKind is PlanetBodyKind.Moon or PlanetBodyKind.DesertWorld or PlanetBodyKind.Barren or PlanetBodyKind.Volcanic)
+        if (bodyKind is PlanetBodyKind.Moon or PlanetBodyKind.DesertWorld or PlanetBodyKind.Barren or PlanetBodyKind.Volcanic ||
+            string.Equals(planetMap.PlanetArchetypeId, "planet.bio_alien_world", StringComparison.Ordinal))
         {
             return null;
         }

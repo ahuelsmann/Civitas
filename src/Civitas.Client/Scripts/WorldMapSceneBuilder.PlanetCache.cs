@@ -322,7 +322,7 @@ internal sealed partial class WorldMapSceneBuilder
                     center,
                     PlanetHexRadius,
                     y: 0.04f,
-                    GetTerrain2DColor(terrain, activeBodyKind),
+                    GetTerrain2DColor(terrain, activeBodyKind, PlanetMap.PlanetArchetypeId),
                     seed);
 
                 if (terrain.IsWaterTerrain())
@@ -347,7 +347,8 @@ internal sealed partial class WorldMapSceneBuilder
                         PlanetHexRadius,
                         y: 0.045f,
                         terrain,
-                        neighborTerrains);
+                        neighborTerrains,
+                        PlanetMap.PlanetArchetypeId);
                 }
 
                 if (Symbolic2DBadgeLibrary.ToTerrainDecalBadgeKind(terrain) is { } decalKind)

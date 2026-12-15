@@ -23,11 +23,39 @@ public static partial class StarSystemGenerator
         "Kronos VIII",
     ];
 
+    private static readonly string[] OuterInnerWorldArchetypeIds =
+    [
+        "planet.ocean_world",
+        "planet.bio_alien_world",
+        "planet.crystal_world",
+        "planet.lava_world",
+        "planet.earth_like",
+    ];
+
+    private static readonly string[] OuterExoticPlanetArchetypeIds =
+    [
+        "planet.lava_world",
+        "planet.ocean_world",
+        "planet.cryo_world",
+        "planet.crystal_world",
+        "planet.bio_alien_world",
+        "planet.gas_giant",
+        "planet.ringed_ice_giant",
+    ];
+
+    private static readonly (string ArchetypeId, string Name)[] OuterMoonSpecs =
+    [
+        ("planet.ice_moon", "Cryo Moon"),
+        ("planet.volcanic_moon", "Volcanic Moon"),
+        ("planet.basalt_moon", "Basalt Moon"),
+        ("planet.desert_moon", "Desert Moon"),
+    ];
+
     /// <summary>
     /// Generates a deterministic <see cref="StarSystemMap"/> for <paramref name="dimensions"/> and <paramref name="seed"/>.
     /// </summary>
     public static StarSystemMap Generate(HexMapDimensions dimensions, WorldSeed seed, IGameContentCatalog? contentCatalog = null) =>
-        GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: null, contentCatalog);
+        GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: null, isOuterSystem: false, contentCatalog);
 
     /// <summary>
     /// Generates the deterministic Sol home <see cref="StarSystemMap"/> containing Sun, Earth, Moon,
@@ -44,7 +72,7 @@ public static partial class StarSystemGenerator
             return GenerateRealSolSystem(dimensions, seed);
         }
 
-        return GenerateCore(dimensions, seed, includeMars: true, explicitSunCoords: null, contentCatalog);
+        return GenerateCore(dimensions, seed, includeMars: true, explicitSunCoords: null, isOuterSystem: false, contentCatalog);
     }
 
     /// <summary>
@@ -58,7 +86,7 @@ public static partial class StarSystemGenerator
         IGameContentCatalog? contentCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(sunCoords);
-        return GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: sunCoords, contentCatalog);
+        return GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: sunCoords, isOuterSystem: true, contentCatalog);
     }
 
     private static StarSystemMap GenerateCore(
@@ -66,6 +94,7 @@ public static partial class StarSystemGenerator
         WorldSeed seed,
         bool includeMars,
         IReadOnlyList<HexCoord>? explicitSunCoords,
+        bool isOuterSystem,
         IGameContentCatalog? contentCatalog)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
@@ -112,16 +141,9 @@ public static partial class StarSystemGenerator
         fog.RevealRadius(earthCoord, 0);
         fog.RevealRadius(moonCoord, 0);
 
-        string innerWorldName = explicitSunCoords is { Count: > 0 } ? "Inner World" : "Earth";
-        var planets = new List<PlanetDescriptor>
-        {
-            new(
-                Id: 0,
-                Name: innerWorldName,
-                Kind: PlanetKind.EarthLike,
-                SystemCoord: earthCoord,
-                PlanetSeed: seed.Derive(0x4541_5254_4800_0001UL)),
-        };
+        string innerWorldName = isOuterSystem ? "Inner World" : "Earth";
+        PlanetDescriptor innerDescriptor = BuildInnerPlanetDescriptor(earthCoord, innerWorldName, seed, systemSeed, isOuterSystem, contentCatalog);
+        var planets = new List<PlanetDescriptor> { innerDescriptor };
 
         HexCoord? marsCoord = null;
         if (includeMars)
@@ -140,7 +162,8 @@ public static partial class StarSystemGenerator
             }
         }
 
-        PopulateUnexploredSystemObjects(dimensions, systemSeed, sunCoord, objects, planets, contentCatalog);
+        PopulateUnexploredSystemObjects(dimensions, systemSeed, sunCoord, objects, planets, isOuterSystem, contentCatalog);
+        PlanetDescriptor? moonDescriptor = BuildSystemMoonDescriptor(planets.Count, moonCoord, seed, systemSeed, isOuterSystem, contentCatalog);
         TileResourceDeposit?[] deposits = PopulateResourceDeposits(objects);
 
         return new StarSystemMap(
@@ -154,7 +177,8 @@ public static partial class StarSystemGenerator
             moonCoord,
             [.. planets],
             marsCoord,
-            [.. resolvedSuns]);
+            [.. resolvedSuns],
+            moonDescriptor);
     }
 
     private static HexCoord PickEarthCoord(
@@ -293,6 +317,7 @@ public static partial class StarSystemGenerator
         HexCoord sunCoord,
         SpaceObjectKind[] objects,
         List<PlanetDescriptor> planets,
+        bool isOuterSystem,
         IGameContentCatalog? contentCatalog = null)
     {
         // Collect candidate empty tiles ordered by deterministic hash so placement scales cleanly for any dimensions.
@@ -325,6 +350,10 @@ public static partial class StarSystemGenerator
         int customOffset = customPlanets is { Count: > 0 }
             ? systemSeed.NextInt(173UL, customPlanets.Count)
             : 0;
+        int exoticStart = systemSeed.NextInt(181UL, OuterExoticPlanetArchetypeIds.Length);
+        int exoticStride = 1 + systemSeed.NextInt(183UL, OuterExoticPlanetArchetypeIds.Length - 1);
+        IGameContentCatalog catalog = contentCatalog ?? GameContentCatalog.Default;
+
         emptyCoords.Sort(static (a, b) => a.Hash.CompareTo(b.Hash));
         int placedPlanets = 0;
         int nextId = planets.Count;
@@ -350,6 +379,16 @@ public static partial class StarSystemGenerator
                 kind = customArch.PlanetType;
                 bodyKind = customArch.BodyKind;
                 archetypeId = customArch.Id;
+            }
+            else if (isOuterSystem)
+            {
+                string exoticId = OuterExoticPlanetArchetypeIds[(exoticStart + (placedPlanets * exoticStride)) % OuterExoticPlanetArchetypeIds.Length];
+                if (catalog.TryGetPlanetArchetype(exoticId, out PlanetArchetypeDefinition? exoticArch))
+                {
+                    kind = exoticArch.PlanetType;
+                    bodyKind = exoticArch.BodyKind;
+                    archetypeId = exoticArch.Id;
+                }
             }
 
             string name = OuterPlanetNames[placedPlanets];
@@ -409,6 +448,69 @@ public static partial class StarSystemGenerator
                 objects[idx] = SpaceObjectKind.Nebula;
             }
         }
+    }
+
+    private static PlanetDescriptor BuildInnerPlanetDescriptor(
+        HexCoord earthCoord,
+        string innerWorldName,
+        WorldSeed seed,
+        WorldSeed systemSeed,
+        bool isOuterSystem,
+        IGameContentCatalog? contentCatalog)
+    {
+        WorldSeed planetSeed = seed.Derive(0x4541_5254_4800_0001UL);
+        if (!isOuterSystem)
+        {
+            return new PlanetDescriptor(0, innerWorldName, PlanetKind.EarthLike, earthCoord, planetSeed);
+        }
+
+        IGameContentCatalog catalog = contentCatalog ?? GameContentCatalog.Default;
+        string candidateId = OuterInnerWorldArchetypeIds[systemSeed.NextInt(179UL, OuterInnerWorldArchetypeIds.Length)];
+        if (catalog.TryGetPlanetArchetype(candidateId, out PlanetArchetypeDefinition? innerArch))
+        {
+            return new PlanetDescriptor(
+                0,
+                innerWorldName,
+                innerArch.PlanetType,
+                earthCoord,
+                planetSeed,
+                innerArch.BodyKind,
+                ArchetypeId: innerArch.Id);
+        }
+
+        return new PlanetDescriptor(0, innerWorldName, PlanetKind.EarthLike, earthCoord, planetSeed);
+    }
+
+    private static PlanetDescriptor? BuildSystemMoonDescriptor(
+        int moonId,
+        HexCoord moonCoord,
+        WorldSeed seed,
+        WorldSeed systemSeed,
+        bool isOuterSystem,
+        IGameContentCatalog? contentCatalog)
+    {
+        if (!isOuterSystem)
+        {
+            return null;
+        }
+
+        WorldSeed moonSeed = seed.Derive(0x4D4F_4F4E_4C55_4E41UL);
+        IGameContentCatalog catalog = contentCatalog ?? GameContentCatalog.Default;
+        (string archetypeId, string moonName) = OuterMoonSpecs[systemSeed.NextInt(191UL, OuterMoonSpecs.Length)];
+        if (catalog.TryGetPlanetArchetype(archetypeId, out PlanetArchetypeDefinition? moonArch) &&
+            moonArch.BodyKind == PlanetBodyKind.Moon)
+        {
+            return new PlanetDescriptor(
+                moonId,
+                moonName,
+                moonArch.PlanetType,
+                moonCoord,
+                moonSeed,
+                PlanetBodyKind.Moon,
+                ArchetypeId: moonArch.Id);
+        }
+
+        return null;
     }
 
     private static List<PlanetArchetypeDefinition>? CollectCustomPlanetArchetypes(IGameContentCatalog? contentCatalog)
