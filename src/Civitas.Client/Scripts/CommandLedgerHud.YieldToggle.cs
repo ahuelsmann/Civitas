@@ -42,23 +42,24 @@ public partial class CommandLedgerHud
             _yieldToggleButton,
             isActive: isActive,
             brassAccent: isActive,
-            padH: 10,
-            padV: 5,
-            fontSize: 15);
+            padH: 7,
+            padV: 3,
+            fontSize: 12);
     }
 
     private void AttachYieldToggleButton(HBoxContainer cameraControls)
     {
-        _yieldToggleDivider = CivitasUiTheme.CreateVerticalDivider(20.0f);
+        _yieldToggleDivider = TrackBottomHubDivider(16.0f);
         _yieldToggleButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("hud.toolbar.yields_off"),
             "Y",
             KeycapAccent.Amber,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
+            padH: 7,
+            padV: 3,
+            fontSize: 12,
+            keycapFontSize: 11,
             name: "YieldToggleButton",
             tooltipText: Loc.Get("hud.toolbar.yields_tooltip"));
         _yieldToggleButton.Pressed += () => _onToggleYieldOverlay?.Invoke();

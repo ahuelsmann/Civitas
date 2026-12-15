@@ -13,6 +13,13 @@ public partial class PauseGameMenuOverlay
     private Label _languageSettingLabel = null!;
     private OptionButton _languageOption = null!;
 
+    private Label _uiThemeSettingLabel = null!;
+    private OptionButton _uiThemeOption = null!;
+
+    private Label _uiScaleSettingLabel = null!;
+    private HSlider _uiScaleSlider = null!;
+    private Label _uiScaleValueLabel = null!;
+
     private Label _viewModeSettingLabel = null!;
     private OptionButton _viewModeOption = null!;
 
@@ -54,6 +61,11 @@ public partial class PauseGameMenuOverlay
             return baseline;
         }
 
+        if (ReferenceEquals(_activeDraggingSlider, _uiScaleSlider))
+        {
+            return (baseline with { UiScalePercent = (int)Math.Round(_uiScaleSlider.Value) }).Normalize();
+        }
+
         if (ReferenceEquals(_activeDraggingSlider, _zoomSpeedSlider))
         {
             return (baseline with { ZoomSpeed = (float)_zoomSpeedSlider.Value }).Normalize();
@@ -90,7 +102,7 @@ public partial class PauseGameMenuOverlay
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        container.AddThemeConstantOverride("separation", 8);
+        container.AddThemeConstantOverride("separation", 6);
 
         _settingsTitleLabel = new Label
         {
@@ -99,7 +111,7 @@ public partial class PauseGameMenuOverlay
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _settingsTitleLabel.AddThemeFontSizeOverride("font_size", 23);
+        _settingsTitleLabel.AddThemeFontSizeOverride("font_size", 17);
         _settingsTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
 
         _settingsSubtitleLabel = new Label
@@ -110,7 +122,7 @@ public partial class PauseGameMenuOverlay
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _settingsSubtitleLabel.AddThemeFontSizeOverride("font_size", 14);
+        _settingsSubtitleLabel.AddThemeFontSizeOverride("font_size", 12);
         _settingsSubtitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
         container.AddChild(_settingsTitleLabel);
@@ -122,7 +134,7 @@ public partial class PauseGameMenuOverlay
             Name = "PauseSettingsRows",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        rows.AddThemeConstantOverride("separation", 6);
+        rows.AddThemeConstantOverride("separation", 5);
 
         (_languageSettingLabel, _languageOption) = AddOptionRow(
             rows,
@@ -134,6 +146,33 @@ public partial class PauseGameMenuOverlay
                 string code = index == 1 ? UserSettings.EnglishLanguageCode : UserSettings.DefaultLanguageCode;
                 CommitSettingsUpdate(s => s with { LanguageCode = code });
             });
+
+        (_uiThemeSettingLabel, _uiThemeOption) = AddOptionRow(
+            rows,
+            "SettingsUiThemeOption",
+            Loc.Get("pause.settings.ui_theme"),
+            GetLocalizedUiThemeLabels(),
+            index =>
+            {
+                string themeId = index >= 0 && index < UserSettings.SupportedUiThemes.Count
+                    ? UserSettings.SupportedUiThemes[index]
+                    : UserSettings.UiThemeTacticalNeon;
+                CommitSettingsUpdate(s => s with { UiThemeId = themeId });
+            });
+
+        (_uiScaleSettingLabel, _uiScaleSlider, _uiScaleValueLabel) = AddSliderRow(
+            rows,
+            "SettingsUiScaleSlider",
+            Loc.Get("pause.settings.ui_scale"),
+            UserSettings.MinUiScalePercent,
+            UserSettings.MaxUiScalePercent,
+            step: UserSettings.UiScaleStepPercent,
+            value => Loc.Format("pause.settings.percent_format", (int)Math.Round(value)),
+            value => PreviewSettingsUpdate(s => s with { UiScalePercent = (int)Math.Round(value) }),
+            value => CommitSettingsUpdate(s => s with { UiScalePercent = (int)Math.Round(value) }));
+        _uiScaleSlider.TooltipText = Loc.Get("pause.settings.ui_scale_tooltip");
+        _uiScaleSettingLabel.TooltipText = Loc.Get("pause.settings.ui_scale_tooltip");
+        _uiScaleSettingLabel.MouseFilter = Control.MouseFilterEnum.Pass;
 
         (_viewModeSettingLabel, _viewModeOption) = AddOptionRow(
             rows,
@@ -224,17 +263,17 @@ public partial class PauseGameMenuOverlay
             Name = "PauseSettingsFooter",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        footer.AddThemeConstantOverride("separation", 10);
+        footer.AddThemeConstantOverride("separation", 8);
 
         _resetSettingsButton = new Button
         {
             Name = "PauseSettingsResetButton",
             Text = Loc.Get("pause.settings.reset"),
-            CustomMinimumSize = new Vector2(0.0f, 44.0f),
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             TooltipText = Loc.Get("pause.settings.reset_tooltip"),
         };
-        CivitasUiTheme.ApplyPillButtonTheme(_resetSettingsButton, isActive: false, brassAccent: true, padH: 14, padV: 9, fontSize: 16);
+        CivitasUiTheme.ApplyPillButtonTheme(_resetSettingsButton, isActive: false, brassAccent: true, padH: 12, padV: 6, fontSize: 14);
         EnableKeyboardFocus(_resetSettingsButton);
         _resetSettingsButton.Pressed += () => _settingsCallbacks?.ResetSettings();
 
@@ -244,14 +283,14 @@ public partial class PauseGameMenuOverlay
             KeycapAccent.Cyan,
             isActive: true,
             placement: KeycapPlacement.Trailing,
-            padH: 14,
-            padV: 9,
-            fontSize: 16,
-            keycapFontSize: 13,
+            padH: 12,
+            padV: 6,
+            fontSize: 14,
+            keycapFontSize: 12,
             name: "PauseSettingsBackButton",
             tooltipText: Loc.Get("pause.settings.back_tooltip"));
         _settingsBackButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_settingsBackButton, isActive: true, brassAccent: false, padH: 14, padV: 9, fontSize: 16);
+        CivitasUiTheme.ApplyPillButtonTheme(_settingsBackButton, isActive: true, brassAccent: false, padH: 12, padV: 6, fontSize: 14);
         EnableKeyboardFocus(_settingsBackButton);
         _settingsBackButton.Pressed += () => ShowMainMenuView();
 
@@ -276,6 +315,13 @@ public partial class PauseGameMenuOverlay
             _languageOption.Selected = string.Equals(normalized.LanguageCode, UserSettings.EnglishLanguageCode, StringComparison.Ordinal)
                 ? 1
                 : 0;
+            _uiThemeOption.Selected = FindOptionIndex(UserSettings.SupportedUiThemes, normalized.UiThemeId);
+            if (!preserveActiveSlider || !ReferenceEquals(_activeDraggingSlider, _uiScaleSlider))
+            {
+                _uiScaleSlider.Value = normalized.UiScalePercent;
+                _uiScaleValueLabel.Text = Loc.Format("pause.settings.percent_format", normalized.UiScalePercent);
+            }
+
             _viewModeOption.Selected = string.Equals(normalized.DefaultViewMode, UserSettings.ViewMode2D, StringComparison.Ordinal)
                 ? 1
                 : 0;
@@ -334,6 +380,10 @@ public partial class PauseGameMenuOverlay
         _settingsSubtitleLabel.Text = Loc.Get("pause.settings.subtitle");
 
         _languageSettingLabel.Text = Loc.Get("pause.settings.language");
+        _uiThemeSettingLabel.Text = Loc.Get("pause.settings.ui_theme");
+        _uiScaleSettingLabel.Text = Loc.Get("pause.settings.ui_scale");
+        _uiScaleSettingLabel.TooltipText = Loc.Get("pause.settings.ui_scale_tooltip");
+        _uiScaleSlider.TooltipText = Loc.Get("pause.settings.ui_scale_tooltip");
         _viewModeSettingLabel.Text = Loc.Get("pause.settings.view_mode");
         _zoomSpeedSettingLabel.Text = Loc.Get("pause.settings.zoom_speed");
         _panSpeedSettingLabel.Text = Loc.Get("pause.settings.pan_speed");
@@ -342,10 +392,12 @@ public partial class PauseGameMenuOverlay
         _sfxVolumeSettingLabel.Text = Loc.Get("pause.settings.sfx_volume");
         _windowModeSettingLabel.Text = Loc.Get("pause.settings.window_mode");
 
+        UpdateOptionItems(_uiThemeOption, GetLocalizedUiThemeLabels());
         UpdateOptionItems(_viewModeOption, [Loc.Get("pause.settings.view_3d"), Loc.Get("pause.settings.view_2d")]);
         UpdateOptionItems(_windowModeOption, GetLocalizedWindowModeLabels());
         ApplyDayNightSettingsLocalization();
 
+        _uiScaleValueLabel.Text = Loc.Format("pause.settings.percent_format", (int)Math.Round(_uiScaleSlider.Value));
         _zoomSpeedValueLabel.Text = Loc.Format("pause.settings.speed_format", _zoomSpeedSlider.Value);
         _panSpeedValueLabel.Text = Loc.Format("pause.settings.speed_format", _panSpeedSlider.Value);
         _masterVolumeValueLabel.Text = Loc.Format("pause.settings.percent_format", (int)Math.Round(_masterVolumeSlider.Value));
@@ -366,6 +418,8 @@ public partial class PauseGameMenuOverlay
         }
 
         _languageOption.Disabled = _isBusy;
+        _uiThemeOption.Disabled = _isBusy;
+        _uiScaleSlider.Editable = !_isBusy;
         _viewModeOption.Disabled = _isBusy;
         _zoomSpeedSlider.Editable = !_isBusy;
         _panSpeedSlider.Editable = !_isBusy;
@@ -412,7 +466,7 @@ public partial class PauseGameMenuOverlay
         var option = new OptionButton
         {
             Name = optionName,
-            CustomMinimumSize = new Vector2(0.0f, 38.0f),
+            CustomMinimumSize = new Vector2(0.0f, 32.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
         for (int i = 0; i < items.Length; i++)
@@ -464,7 +518,7 @@ public partial class PauseGameMenuOverlay
             Step = step,
             Scrollable = false,
             MouseForcePassScrollEvents = true,
-            CustomMinimumSize = new Vector2(180.0f, 24.0f),
+            CustomMinimumSize = new Vector2(150.0f, 20.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
             FocusMode = Control.FocusModeEnum.All,
@@ -476,12 +530,12 @@ public partial class PauseGameMenuOverlay
         {
             Name = $"{sliderName}Value",
             Text = formatValue(minValue),
-            CustomMinimumSize = new Vector2(68.0f, 0.0f),
+            CustomMinimumSize = new Vector2(54.0f, 0.0f),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        valueLabel.AddThemeFontSizeOverride("font_size", 15);
+        valueLabel.AddThemeFontSizeOverride("font_size", 13);
         valueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
         bool isDragging = false;
@@ -529,6 +583,14 @@ public partial class PauseGameMenuOverlay
         return (label, slider, valueLabel);
     }
 
+    private string[] GetLocalizedUiThemeLabels() =>
+    [
+        Loc.Get("pause.settings.ui_theme_tactical_neon"),
+        Loc.Get("pause.settings.ui_theme_imperial_brass"),
+        Loc.Get("pause.settings.ui_theme_deep_space_emerald"),
+        Loc.Get("pause.settings.ui_theme_high_contrast"),
+    ];
+
     private string[] GetLocalizedWindowModeLabels() =>
     [
         Loc.Get("pause.settings.window_maximized"),
@@ -539,7 +601,7 @@ public partial class PauseGameMenuOverlay
     private static HBoxContainer CreateSettingsRow()
     {
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", 12);
+        row.AddThemeConstantOverride("separation", 10);
         return row;
     }
 
@@ -548,11 +610,11 @@ public partial class PauseGameMenuOverlay
         var label = new Label
         {
             Text = text,
-            CustomMinimumSize = new Vector2(200.0f, 0.0f),
+            CustomMinimumSize = new Vector2(165.0f, 0.0f),
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        label.AddThemeFontSizeOverride("font_size", 16);
+        label.AddThemeFontSizeOverride("font_size", 13);
         label.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
         return label;
     }

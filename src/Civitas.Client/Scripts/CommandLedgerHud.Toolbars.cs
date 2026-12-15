@@ -13,6 +13,10 @@ namespace Civitas.Client;
 public partial class CommandLedgerHud
 {
     private VBoxContainer? _bottomRightHub;
+    private PanelContainer _undoRedoPanel = null!;
+    private PanelContainer _cameraPanel = null!;
+    private PanelContainer _dockPanel = null!;
+    private readonly List<Control> _bottomHubDividers = [];
 
     internal void SetUndoRedoService(IUndoRedoService undoRedoService)
     {
@@ -92,7 +96,7 @@ public partial class CommandLedgerHud
         HudKeycapFactory.SetButtonLabel(_undoButton, _isNarrowViewport ? string.Empty : Loc.Get("hud.toolbar.undo"));
         HudKeycapFactory.SetKeycapText(_undoButton, Loc.Get("hud.toolbar.undo_keycap"));
         HudKeycapFactory.SetButtonDisabled(_undoButton, !canUndo);
-        CivitasUiTheme.ApplyPillButtonTheme(_undoButton, isActive: false, brassAccent: canUndo, padH: 10, padV: 5, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_undoButton, isActive: false, brassAccent: canUndo, padH: 7, padV: 3, fontSize: 12);
         _undoButton.TooltipText = canUndo && _undoRedoService?.NextUndoLabel is { } undoLabel
             ? Loc.Format("hud.toolbar.undo_tooltip", undoLabel)
             : Loc.Get("hud.toolbar.undo_empty_tooltip");
@@ -100,7 +104,7 @@ public partial class CommandLedgerHud
         HudKeycapFactory.SetButtonLabel(_redoButton, _isNarrowViewport ? string.Empty : Loc.Get("hud.toolbar.redo"));
         HudKeycapFactory.SetKeycapText(_redoButton, Loc.Get("hud.toolbar.redo_keycap"));
         HudKeycapFactory.SetButtonDisabled(_redoButton, !canRedo);
-        CivitasUiTheme.ApplyPillButtonTheme(_redoButton, isActive: false, brassAccent: false, padH: 10, padV: 5, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_redoButton, isActive: false, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
         _redoButton.TooltipText = canRedo && _undoRedoService?.NextRedoLabel is { } redoLabel
             ? Loc.Format("hud.toolbar.redo_tooltip", redoLabel)
             : Loc.Get("hud.toolbar.redo_empty_tooltip");
@@ -117,7 +121,7 @@ public partial class CommandLedgerHud
         {
             _renderedGridVisible = isGridVisible;
             HudKeycapFactory.SetButtonLabel(_gridToggleButton, _isNarrowViewport ? string.Empty : Loc.Get(isGridVisible ? "hud.toolbar.grid_on" : "hud.toolbar.grid_off"));
-            CivitasUiTheme.ApplyPillButtonTheme(_gridToggleButton, isActive: isGridVisible, brassAccent: false, padH: 10, padV: 5, fontSize: 15);
+            CivitasUiTheme.ApplyPillButtonTheme(_gridToggleButton, isActive: isGridVisible, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
         }
 
         bool showOrbitsToggle = activeScale == MapScale.StarSystem;
@@ -129,7 +133,7 @@ public partial class CommandLedgerHud
             {
                 _renderedOrbitsVisible = isOrbitsVisible;
                 HudKeycapFactory.SetButtonLabel(_orbitToggleButton, _isNarrowViewport ? string.Empty : Loc.Get(isOrbitsVisible ? "hud.toolbar.orbits_on" : "hud.toolbar.orbits_off"));
-                CivitasUiTheme.ApplyPillButtonTheme(_orbitToggleButton, isActive: isOrbitsVisible, brassAccent: false, padH: 10, padV: 5, fontSize: 15);
+                CivitasUiTheme.ApplyPillButtonTheme(_orbitToggleButton, isActive: isOrbitsVisible, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
             }
         }
 
@@ -137,14 +141,14 @@ public partial class CommandLedgerHud
         {
             _renderedViewMode = viewMode;
             HudKeycapFactory.SetButtonLabel(_viewModeToggleButton, _isNarrowViewport ? string.Empty : Loc.Get(viewMode == CameraViewMode.TopDown2D ? "hud.toolbar.view_2d" : "hud.toolbar.view_3d"));
-            CivitasUiTheme.ApplyPillButtonTheme(_viewModeToggleButton, isActive: viewMode == CameraViewMode.TopDown2D, brassAccent: false, padH: 10, padV: 5, fontSize: 15);
+            CivitasUiTheme.ApplyPillButtonTheme(_viewModeToggleButton, isActive: viewMode == CameraViewMode.TopDown2D, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
         }
 
         if (_renderedTimeMode != timeMode)
         {
             _renderedTimeMode = timeMode;
             HudKeycapFactory.SetButtonLabel(_timeCycleToggleButton, _isNarrowViewport ? string.Empty : Loc.Get(GetTimeOfDayLabelKey(timeMode)));
-            CivitasUiTheme.ApplyPillButtonTheme(_timeCycleToggleButton, isActive: timeMode != TimeOfDayMode.Day, brassAccent: true, padH: 10, padV: 5, fontSize: 15);
+            CivitasUiTheme.ApplyPillButtonTheme(_timeCycleToggleButton, isActive: timeMode != TimeOfDayMode.Day, brassAccent: true, padH: 7, padV: 3, fontSize: 12);
         }
     }
 
@@ -167,14 +171,14 @@ public partial class CommandLedgerHud
             AnchorRight = 1.0f,
             AnchorTop = 1.0f,
             AnchorBottom = 1.0f,
-            OffsetLeft = 14.0f,
-            OffsetRight = -14.0f,
-            OffsetBottom = -14.0f,
+            OffsetLeft = 10.0f,
+            OffsetRight = -10.0f,
+            OffsetBottom = -10.0f,
             GrowVertical = Control.GrowDirection.Begin,
             Alignment = BoxContainer.AlignmentMode.End,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        hub.AddThemeConstantOverride("separation", 8);
+        hub.AddThemeConstantOverride("separation", 5);
 
         var cameraRow = new HFlowContainer
         {
@@ -182,19 +186,19 @@ public partial class CommandLedgerHud
             LastWrapAlignment = FlowContainer.LastWrapAlignmentMode.End,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        cameraRow.AddThemeConstantOverride("h_separation", 8);
-        cameraRow.AddThemeConstantOverride("v_separation", 6);
+        cameraRow.AddThemeConstantOverride("h_separation", 6);
+        cameraRow.AddThemeConstantOverride("v_separation", 4);
 
-        var undoRedoPanel = new PanelContainer
+        _undoRedoPanel = new PanelContainer
         {
             Name = "UndoRedoPill",
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        undoRedoPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 8, marginV: 5));
+        _undoRedoPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 6, marginV: 4));
 
         var undoRedoControls = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        undoRedoControls.AddThemeConstantOverride("separation", 6);
+        undoRedoControls.AddThemeConstantOverride("separation", 4);
 
         _undoButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("hud.toolbar.undo"),
@@ -202,10 +206,10 @@ public partial class CommandLedgerHud
             KeycapAccent.Amber,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 7,
+            padV: 3,
+            fontSize: 12,
+            keycapFontSize: 11,
             name: "UndoButton",
             tooltipText: Loc.Get("hud.toolbar.undo_empty_tooltip"));
         _undoButton.Pressed += () => _callbacks?.Undo();
@@ -216,30 +220,30 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 7,
+            padV: 3,
+            fontSize: 12,
+            keycapFontSize: 11,
             name: "RedoButton",
             tooltipText: Loc.Get("hud.toolbar.redo_empty_tooltip"));
         _redoButton.Pressed += () => _callbacks?.Redo();
 
         undoRedoControls.AddChild(_undoButton);
-        undoRedoControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+        undoRedoControls.AddChild(TrackBottomHubDivider(16.0f));
         undoRedoControls.AddChild(_redoButton);
-        undoRedoPanel.AddChild(undoRedoControls);
-        cameraRow.AddChild(undoRedoPanel);
+        _undoRedoPanel.AddChild(undoRedoControls);
+        cameraRow.AddChild(_undoRedoPanel);
 
-        var cameraPanel = new PanelContainer
+        _cameraPanel = new PanelContainer
         {
             Name = "CameraTogglePill",
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        cameraPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 8, marginV: 5));
+        _cameraPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 6, marginV: 4));
 
         var cameraControls = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        cameraControls.AddThemeConstantOverride("separation", 6);
+        cameraControls.AddThemeConstantOverride("separation", 4);
 
         _gridToggleButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("hud.toolbar.grid_on"),
@@ -247,10 +251,10 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: true,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 7,
+            padV: 3,
+            fontSize: 12,
+            keycapFontSize: 11,
             name: "GridToggleButton",
             tooltipText: Loc.Get("hud.toolbar.grid_tooltip"));
         _gridToggleButton.Pressed += () => _callbacks?.ToggleGrid();
@@ -261,14 +265,14 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: true,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 7,
+            padV: 3,
+            fontSize: 12,
+            keycapFontSize: 11,
             name: "OrbitToggleButton",
             tooltipText: Loc.Get("hud.toolbar.orbits_tooltip"));
         _orbitToggleButton.Pressed += () => _callbacks?.ToggleOrbits();
-        _orbitToggleDivider = CivitasUiTheme.CreateVerticalDivider(22.0f);
+        _orbitToggleDivider = TrackBottomHubDivider(16.0f);
 
         _viewModeToggleButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("hud.toolbar.view_3d"),
@@ -276,10 +280,10 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 7,
+            padV: 3,
+            fontSize: 12,
+            keycapFontSize: 11,
             name: "ViewModeToggleButton",
             tooltipText: Loc.Get("hud.toolbar.view_tooltip"));
         _viewModeToggleButton.Pressed += () => _callbacks?.ToggleViewMode();
@@ -290,10 +294,10 @@ public partial class CommandLedgerHud
             KeycapAccent.Amber,
             isActive: true,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 7,
+            padV: 3,
+            fontSize: 12,
+            keycapFontSize: 11,
             name: "TimeCycleToggleButton",
             tooltipText: Loc.Get("hud.toolbar.cycle_tooltip"));
         _timeCycleToggleButton.Pressed += () => _callbacks?.CycleTimeOfDay();
@@ -302,37 +306,37 @@ public partial class CommandLedgerHud
         AttachYieldToggleButton(cameraControls);
         cameraControls.AddChild(_orbitToggleDivider);
         cameraControls.AddChild(_orbitToggleButton);
-        cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+        cameraControls.AddChild(TrackBottomHubDivider(16.0f));
         cameraControls.AddChild(_viewModeToggleButton);
-        cameraControls.AddChild(CivitasUiTheme.CreateVerticalDivider(20.0f));
+        cameraControls.AddChild(TrackBottomHubDivider(16.0f));
         cameraControls.AddChild(_timeCycleToggleButton);
-        cameraPanel.AddChild(cameraControls);
-        cameraRow.AddChild(cameraPanel);
+        _cameraPanel.AddChild(cameraControls);
+        cameraRow.AddChild(_cameraPanel);
         var bottomRow = new HFlowContainer
         {
             Alignment = FlowContainer.AlignmentMode.End,
             LastWrapAlignment = FlowContainer.LastWrapAlignmentMode.End,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        bottomRow.AddThemeConstantOverride("h_separation", 10);
-        bottomRow.AddThemeConstantOverride("v_separation", 6);
+        bottomRow.AddThemeConstantOverride("h_separation", 8);
+        bottomRow.AddThemeConstantOverride("v_separation", 4);
 
-        var dockPanel = new PanelContainer
+        _dockPanel = new PanelContainer
         {
             Name = "LedgerDockPanel",
-            CustomMinimumSize = new Vector2(0.0f, 52.0f),
+            CustomMinimumSize = new Vector2(0.0f, 38.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd,
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        dockPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 8, marginV: 6));
+        _dockPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 6, marginV: 4));
 
         _dockRow = new HBoxContainer
         {
             Alignment = BoxContainer.AlignmentMode.End,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _dockRow.AddThemeConstantOverride("separation", 4);
+        _dockRow.AddThemeConstantOverride("separation", 3);
 
         foreach (var (tab, keyText, slug) in LedgerTabDefinitions)
         {
@@ -342,10 +346,10 @@ public partial class CommandLedgerHud
                 KeycapAccent.Amber,
                 isActive: false,
                 placement: KeycapPlacement.Leading,
-                padH: 7,
-                padV: 6,
-                fontSize: 16,
-                keycapFontSize: 13,
+                padH: 6,
+                padV: 3,
+                fontSize: 12,
+                keycapFontSize: 11,
                 name: string.Create(CultureInfo.InvariantCulture, $"DockTab_{tab}"),
                 tooltipText: Loc.Get($"hud.tabs.{slug}_full"));
             LedgerTabKind capturedTab = tab;
@@ -354,19 +358,26 @@ public partial class CommandLedgerHud
             _dockRow.AddChild(tabButton);
         }
 
-        dockPanel.AddChild(_dockRow);
+        _dockPanel.AddChild(_dockRow);
 
         _endTurnButton = CivitasUiTheme.CreateChamferedEndTurnButton();
         CivitasUiTheme.UpdateChamferedEndTurnButton(_endTurnButton, Loc.Get("hud.toolbar.turn"), Loc.Get("hud.toolbar.turn_tooltip"));
         _endTurnButton.Pressed += () => _callbacks?.EndTurn();
 
-        bottomRow.AddChild(dockPanel);
+        bottomRow.AddChild(_dockPanel);
         bottomRow.AddChild(_endTurnButton);
 
         hub.AddChild(cameraRow);
         hub.AddChild(bottomRow);
         _bottomRightHub = hub;
         root.AddChild(hub);
+    }
+
+    private Control TrackBottomHubDivider(float height)
+    {
+        Control divider = CivitasUiTheme.CreateVerticalDivider(height);
+        _bottomHubDividers.Add(divider);
+        return divider;
     }
 
     internal bool IsPointOverBlockingHud(Vector2 screenPosition)

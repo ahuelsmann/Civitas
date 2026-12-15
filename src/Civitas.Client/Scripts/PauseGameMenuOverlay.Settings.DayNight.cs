@@ -90,7 +90,7 @@ public partial class PauseGameMenuOverlay
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _cycleTotalValueLabel.AddThemeFontSizeOverride("font_size", 15);
+        _cycleTotalValueLabel.AddThemeFontSizeOverride("font_size", 13);
         _cycleTotalValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
         totalRow.AddChild(_cycleTotalSettingLabel);
         totalRow.AddChild(_cycleTotalValueLabel);
@@ -127,7 +127,7 @@ public partial class PauseGameMenuOverlay
             UpdateOnTextChanged = false,
             AccessibilityName = labelText,
             TooltipText = labelText,
-            CustomMinimumSize = new Vector2(0.0f, 36.0f),
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
         StyleDurationSpinBox(spinBox);
@@ -245,7 +245,7 @@ public partial class PauseGameMenuOverlay
         lineEdit.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
         lineEdit.AddThemeColorOverride("font_uneditable_color", CivitasUiTheme.TextSecondary);
         lineEdit.MouseForcePassScrollEvents = true;
-        lineEdit.AddThemeFontSizeOverride("font_size", 15);
+        lineEdit.AddThemeFontSizeOverride("font_size", 13);
     }
 
     private void ForwardWheelToModalScroll(Control source, InputEvent ev)

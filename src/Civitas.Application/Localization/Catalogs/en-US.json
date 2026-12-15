@@ -15,7 +15,7 @@
   "pause.language_button": "Language: English",
   "pause.language_tooltip": "Switch interface language between English and Deutsch",
   "pause.settings": "Settings",
-  "pause.settings_tooltip": "Configure language, camera, day/night lighting, audio, and window mode",
+  "pause.settings_tooltip": "Configure language, UI theme & scale, camera, day/night lighting, audio, and window mode",
   "pause.quit": "Quit",
   "pause.quit_tooltip": "Cancel background tasks and exit Civitas",
   "pause.status_default": "Press [Esc] to resume or choose an action.",
@@ -954,6 +954,13 @@
   "pause.settings.title": "SETTINGS",
   "pause.settings.subtitle": "Changes apply live and save to user://settings.json",
   "pause.settings.language": "Language",
+  "pause.settings.ui_theme": "UI Theme",
+  "pause.settings.ui_theme_tactical_neon": "Tactical Neon",
+  "pause.settings.ui_theme_imperial_brass": "Imperial Brass",
+  "pause.settings.ui_theme_deep_space_emerald": "Deep Space Emerald",
+  "pause.settings.ui_theme_high_contrast": "High Contrast",
+  "pause.settings.ui_scale": "UI Scale",
+  "pause.settings.ui_scale_tooltip": "Adjust HUD and menu scale (75%–125%) on top of display DPI",
   "pause.settings.view_mode": "Default View",
   "pause.settings.view_3d": "32° 3D",
   "pause.settings.view_2d": "90° 2D",
@@ -1032,5 +1039,6 @@
   "inspector.climate.ice_moon_rifts": "Europa Cryo-Rifts",
   "inspector.climate.volcanic_moon_io": "Io Magma Caldera",
   "inspector.climate.basalt_moon_mare": "Dark Basalt Maria",
-  "inspector.climate.desert_moon_rust": "Rusty Regolith Dunes"
+  "inspector.climate.desert_moon_rust": "Rusty Regolith Dunes",
+  "inspector.galaxy.planets_short": "{0} Worlds"
 }

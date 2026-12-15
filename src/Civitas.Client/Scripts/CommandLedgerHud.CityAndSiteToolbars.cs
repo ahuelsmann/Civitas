@@ -10,6 +10,9 @@ namespace Civitas.Client;
 
 public partial class CommandLedgerHud
 {
+    private Control _cityToolbarDivider = null!;
+    private Control _planetSiteToolbarDivider = null!;
+
     private void BuildCityBuildToolbar(Control root)
     {
         _cityToolbarPanel = new PanelContainer
@@ -19,21 +22,21 @@ public partial class CommandLedgerHud
             AnchorRight = 0.96f,
             AnchorTop = 0.0f,
             AnchorBottom = 0.0f,
-            OffsetTop = 84.0f,
+            OffsetTop = 60.0f,
             Visible = false,
             SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        _cityToolbarPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 10, marginV: 6));
+        _cityToolbarPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 8, marginV: 4));
 
         var flow = new HFlowContainer
         {
             Alignment = FlowContainer.AlignmentMode.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        flow.AddThemeConstantOverride("h_separation", 6);
-        flow.AddThemeConstantOverride("v_separation", 5);
+        flow.AddThemeConstantOverride("h_separation", 5);
+        flow.AddThemeConstantOverride("v_separation", 4);
 
         AddCityToolButton(flow, CityBuildTool.Inspect, Loc.Get("hud.city.inspect"), "V", Loc.Get("hud.city.inspect_tooltip"));
         AddCityToolButton(flow, CityBuildTool.Road, Loc.Get("hud.city.road"), "4", Loc.Get("hud.city.road_tooltip"));
@@ -48,7 +51,8 @@ public partial class CommandLedgerHud
         AddCityToolButton(flow, CityBuildTool.Spaceport, Loc.Get("hud.city.spaceport"), "P", Loc.Get("hud.city.spaceport_tooltip"));
         AddCityToolButton(flow, CityBuildTool.Demolish, Loc.Get("hud.city.clear"), "X", Loc.Get("hud.city.clear_tooltip"));
 
-        flow.AddChild(CivitasUiTheme.CreateVerticalDivider(22.0f));
+        _cityToolbarDivider = CivitasUiTheme.CreateVerticalDivider(18.0f);
+        flow.AddChild(_cityToolbarDivider);
 
         _cityBackToPlanetButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("hud.city.back_to_planet"),
@@ -56,13 +60,13 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 8,
+            padV: 3,
+            fontSize: 13,
+            keycapFontSize: 11,
             name: "CityBackToPlanetButton",
             tooltipText: Loc.Get("hud.city.back_to_planet_tooltip"));
-        CivitasUiTheme.ApplyPillButtonTheme(_cityBackToPlanetButton, isActive: false, brassAccent: true, padH: 10, padV: 5, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_cityBackToPlanetButton, isActive: false, brassAccent: true, padH: 8, padV: 3, fontSize: 13);
         _cityBackToPlanetButton.Pressed += () => _callbacks?.JumpToScale(MapScale.Planet);
         flow.AddChild(_cityBackToPlanetButton);
 
@@ -79,21 +83,21 @@ public partial class CommandLedgerHud
             AnchorRight = 0.96f,
             AnchorTop = 0.0f,
             AnchorBottom = 0.0f,
-            OffsetTop = 84.0f,
+            OffsetTop = 60.0f,
             Visible = false,
             SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        _planetSiteToolbarPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 10, marginV: 6));
+        _planetSiteToolbarPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 8, marginV: 4));
 
         var flow = new HFlowContainer
         {
             Alignment = FlowContainer.AlignmentMode.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        flow.AddThemeConstantOverride("h_separation", 6);
-        flow.AddThemeConstantOverride("v_separation", 5);
+        flow.AddThemeConstantOverride("h_separation", 5);
+        flow.AddThemeConstantOverride("v_separation", 4);
 
         foreach (SpecializedSiteKind kind in SpecializedSiteKindExtensions.All)
         {
@@ -112,7 +116,8 @@ public partial class CommandLedgerHud
             flow.AddChild(button);
         }
 
-        flow.AddChild(CivitasUiTheme.CreateVerticalDivider(22.0f));
+        _planetSiteToolbarDivider = CivitasUiTheme.CreateVerticalDivider(18.0f);
+        flow.AddChild(_planetSiteToolbarDivider);
 
         _planetSiteCloseButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("hud.sites.hide"),
@@ -120,13 +125,13 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 8,
+            padV: 3,
+            fontSize: 13,
+            keycapFontSize: 11,
             name: "PlanetSiteCloseButton",
             tooltipText: Loc.Get("hud.sites.hide_tooltip"));
-        CivitasUiTheme.ApplyPillButtonTheme(_planetSiteCloseButton, isActive: false, brassAccent: false, padH: 10, padV: 5, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_planetSiteCloseButton, isActive: false, brassAccent: false, padH: 8, padV: 3, fontSize: 13);
         _planetSiteCloseButton.Pressed += ToggleSitePalette;
         flow.AddChild(_planetSiteCloseButton);
 
@@ -150,7 +155,7 @@ public partial class CommandLedgerHud
         float topBarBottom = GetTopBarBottomEdge();
         if (topBarBottom > 0.0f)
         {
-            _planetSiteToolbarPanel.OffsetTop = MathF.Max(_isCompactViewport ? 142.0f : 84.0f, topBarBottom + 8.0f);
+            _planetSiteToolbarPanel.OffsetTop = MathF.Max(_isCompactViewport ? 104.0f : 60.0f, topBarBottom + 6.0f);
         }
 
         HexCoord targetCoord = selectedCoord ?? session.Settler.Position;
@@ -185,7 +190,7 @@ public partial class CommandLedgerHud
             bool brass = kind is SpecializedSiteKind.SecretResearchFacility
                 or SpecializedSiteKind.LargeCity
                 or SpecializedSiteKind.MilitaryZone;
-            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: brass, padH: 10, padV: 5, fontSize: 15);
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: brass, padH: 8, padV: 3, fontSize: 12);
         }
     }
 
@@ -234,10 +239,10 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 8,
+            padV: 3,
+            fontSize: 13,
+            keycapFontSize: 11,
             name: string.Create(CultureInfo.InvariantCulture, $"CityTool_{tool}"),
             tooltipText: tooltip);
         CityBuildTool captured = tool;
@@ -262,7 +267,7 @@ public partial class CommandLedgerHud
         float topBarBottom = GetTopBarBottomEdge();
         if (topBarBottom > 0.0f)
         {
-            _cityToolbarPanel.OffsetTop = MathF.Max(_isCompactViewport ? 142.0f : 84.0f, topBarBottom + 8.0f);
+            _cityToolbarPanel.OffsetTop = MathF.Max(_isCompactViewport ? 104.0f : 60.0f, topBarBottom + 6.0f);
         }
 
         foreach ((CityBuildTool tool, Button button) in _cityToolButtons)
@@ -281,7 +286,7 @@ public partial class CommandLedgerHud
             HudKeycapFactory.SetButtonDisabled(button, builtLandmark);
             bool brass = tool is CityBuildTool.Granary or CityBuildTool.Marketplace or CityBuildTool.Barracks
                 or CityBuildTool.University or CityBuildTool.PowerPlant or CityBuildTool.Spaceport;
-            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: tool == activeTool && !builtLandmark, brassAccent: brass, padH: 10, padV: 5, fontSize: 15);
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: tool == activeTool && !builtLandmark, brassAccent: brass, padH: 8, padV: 3, fontSize: 13);
         }
     }
 

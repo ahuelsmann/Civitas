@@ -19,7 +19,7 @@ internal readonly record struct DeveloperToolsCallbacks(
 /// </summary>
 public partial class DeveloperToolsOverlay : CanvasLayer
 {
-    private const float PanelWidth = 340.0f;
+    private const float PanelWidth = 290.0f;
     private const float LeftOffset = HudOverlayDockLayoutCalculator.PanelEdgeMargin;
 
     private DeveloperToolsCallbacks? _callbacks;
@@ -36,6 +36,10 @@ public partial class DeveloperToolsOverlay : CanvasLayer
     private Label _seedValueLabel = null!;
     private Label _diagHeaderLabel = null!;
     private Label _diagValueLabel = null!;
+    private PanelContainer _seedCard = null!;
+    private PanelContainer _diagCard = null!;
+    private ColorRect _topDivider = null!;
+    private bool _isThemeSubscribed;
 
     private Button _newSeedButton = null!;
     private Button _fogToggleButton = null!;
@@ -188,7 +192,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
         {
             _renderedFogEnabled = isFogEnabled;
             HudKeycapFactory.SetButtonLabel(_fogToggleButton, Loc.Get(isFogEnabled ? "hud.toolbar.fog_on" : "hud.toolbar.fog_off"));
-            CivitasUiTheme.ApplyPillButtonTheme(_fogToggleButton, isActive: isFogEnabled, brassAccent: false, padH: 10, padV: 5, fontSize: 15);
+            CivitasUiTheme.ApplyPillButtonTheme(_fogToggleButton, isActive: isFogEnabled, brassAccent: false, padH: 8, padV: 3, fontSize: 12);
         }
 
         bool canUseToolbox = activeScale == MapScale.Planet;
@@ -196,7 +200,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
         {
             _renderedToolboxOpen = isToolboxOpen;
             HudKeycapFactory.SetButtonDisabled(_toolboxToggleButton, !canUseToolbox);
-            CivitasUiTheme.ApplyPillButtonTheme(_toolboxToggleButton, isActive: canUseToolbox && isToolboxOpen, brassAccent: true, padH: 10, padV: 5, fontSize: 15);
+            CivitasUiTheme.ApplyPillButtonTheme(_toolboxToggleButton, isActive: canUseToolbox && isToolboxOpen, brassAccent: true, padH: 8, padV: 3, fontSize: 12);
             _toolboxToggleButton.TooltipText = canUseToolbox
                 ? Loc.Get("hud.toolbar.toolbox_tooltip")
                 : Loc.Get("devtools.toolbox_planet_only");
@@ -223,12 +227,14 @@ public partial class DeveloperToolsOverlay : CanvasLayer
     public override void _EnterTree()
     {
         SubscribeToLocalization();
+        SubscribeToThemeChanges();
         ApplyLocalization();
     }
 
     public override void _ExitTree()
     {
         UnsubscribeFromLocalization();
+        UnsubscribeFromThemeChanges();
     }
 
     public override void _Ready()
@@ -309,18 +315,17 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             "panel",
             CivitasUiTheme.CreateGlassPanelStyle(
                 CivitasUiTheme.CyanBorder,
-                marginH: 12,
-                marginV: 10,
+                marginH: 10,
+                marginV: 8,
                 bgOverride: CivitasUiTheme.ObsidianOverlay,
                 cornerRadius: 6,
-                borderWidth: 1,
-                shadowSize: 14));
+                shadowSize: 12));
 
         var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        vbox.AddThemeConstantOverride("separation", 7);
+        vbox.AddThemeConstantOverride("separation", 5);
 
         var headerRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        headerRow.AddThemeConstantOverride("separation", 8);
+        headerRow.AddThemeConstantOverride("separation", 6);
 
         var titleCol = new VBoxContainer
         {
@@ -334,7 +339,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             Name = "DeveloperToolsTitle",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _titleLabel.AddThemeFontSizeOverride("font_size", 17);
+        _titleLabel.AddThemeFontSizeOverride("font_size", 14);
         _titleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
 
         _subtitleLabel = new Label
@@ -342,7 +347,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             Name = "DeveloperToolsSubtitle",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _subtitleLabel.AddThemeFontSizeOverride("font_size", 13);
+        _subtitleLabel.AddThemeFontSizeOverride("font_size", 11);
         _subtitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
 
         titleCol.AddChild(_titleLabel);
@@ -354,28 +359,29 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 8,
-            padV: 4,
-            fontSize: 14,
-            keycapFontSize: 12,
+            padH: 7,
+            padV: 3,
+            fontSize: 12,
+            keycapFontSize: 11,
             name: "DeveloperToolsCloseButton");
-        CivitasUiTheme.ApplyPillButtonTheme(_closeButton, isActive: false, brassAccent: false, padH: 8, padV: 4, fontSize: 14);
+        CivitasUiTheme.ApplyPillButtonTheme(_closeButton, isActive: false, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
         _closeButton.Pressed += Close;
 
         headerRow.AddChild(titleCol);
         headerRow.AddChild(_closeButton);
         vbox.AddChild(headerRow);
 
-        vbox.AddChild(CreateDivider());
+        _topDivider = CreateDivider();
+        vbox.AddChild(_topDivider);
 
-        (_seedHeaderLabel, _seedValueLabel, PanelContainer seedCard) = CreateReadoutRow("SeedReadoutCard", CivitasUiTheme.BrassAccent);
-        vbox.AddChild(seedCard);
+        (_seedHeaderLabel, _seedValueLabel, _seedCard) = CreateReadoutRow("SeedReadoutCard", CivitasUiTheme.BrassAccent);
+        vbox.AddChild(_seedCard);
 
-        (_diagHeaderLabel, _diagValueLabel, PanelContainer diagCard) = CreateReadoutRow("TelemetryReadoutCard", CivitasUiTheme.CyanAccent);
-        vbox.AddChild(diagCard);
+        (_diagHeaderLabel, _diagValueLabel, _diagCard) = CreateReadoutRow("TelemetryReadoutCard", CivitasUiTheme.CyanAccent);
+        vbox.AddChild(_diagCard);
 
         var seedRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        seedRow.AddThemeConstantOverride("separation", 6);
+        seedRow.AddThemeConstantOverride("separation", 5);
 
         _newSeedButton = HudKeycapFactory.CreateKeycapButton(
             string.Empty,
@@ -383,13 +389,13 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
-            keycapFontSize: 12,
+            padH: 8,
+            padV: 3,
+            fontSize: 12,
+            keycapFontSize: 11,
             name: "DevNewSeedButton");
         _newSeedButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_newSeedButton, isActive: false, brassAccent: false, padH: 10, padV: 5, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_newSeedButton, isActive: false, brassAccent: false, padH: 8, padV: 3, fontSize: 12);
         _newSeedButton.Pressed += () => _callbacks?.RegenerateSeed();
 
         _fogToggleButton = HudKeycapFactory.CreateKeycapButton(
@@ -398,13 +404,13 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             KeycapAccent.Cyan,
             isActive: true,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
-            keycapFontSize: 12,
+            padH: 8,
+            padV: 3,
+            fontSize: 12,
+            keycapFontSize: 11,
             name: "DevFogToggleButton");
         _fogToggleButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_fogToggleButton, isActive: true, brassAccent: false, padH: 10, padV: 5, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_fogToggleButton, isActive: true, brassAccent: false, padH: 8, padV: 3, fontSize: 12);
         _fogToggleButton.Pressed += () => _callbacks?.ToggleFog();
 
         seedRow.AddChild(_newSeedButton);
@@ -417,12 +423,12 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             KeycapAccent.Amber,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 5,
-            fontSize: 15,
-            keycapFontSize: 12,
+            padH: 8,
+            padV: 3,
+            fontSize: 12,
+            keycapFontSize: 11,
             name: "DevToolboxButton");
-        CivitasUiTheme.ApplyPillButtonTheme(_toolboxToggleButton, isActive: false, brassAccent: true, padH: 10, padV: 5, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_toolboxToggleButton, isActive: false, brassAccent: true, padH: 8, padV: 3, fontSize: 12);
         _toolboxToggleButton.Pressed += () => _callbacks?.ToggleFigureToolbox();
         vbox.AddChild(_toolboxToggleButton);
 
@@ -439,21 +445,21 @@ public partial class DeveloperToolsOverlay : CanvasLayer
         card.AddThemeStyleboxOverride(
             "panel",
             CivitasUiTheme.CreateButtonBox(
-                new Color(0.043f, 0.071f, 0.114f, 0.88f),
+                CivitasUiTheme.InsetCardBg,
                 CivitasUiTheme.CyanBorder with { A = 0.24f },
-                padH: 8,
-                padV: 4,
+                padH: 7,
+                padV: 3,
                 cornerRadius: 4));
 
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", 8);
+        row.AddThemeConstantOverride("separation", 6);
 
         var header = new Label
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        header.AddThemeFontSizeOverride("font_size", 13);
+        header.AddThemeFontSizeOverride("font_size", 11);
         header.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
 
         var value = new Label
@@ -464,7 +470,7 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        value.AddThemeFontSizeOverride("font_size", 15);
+        value.AddThemeFontSizeOverride("font_size", 12);
         value.AddThemeColorOverride("font_color", valueColor);
 
         row.AddChild(header);
@@ -480,6 +486,48 @@ public partial class DeveloperToolsOverlay : CanvasLayer
             Color = CivitasUiTheme.HairlineDivider,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
+
+    private void SubscribeToThemeChanges()
+    {
+        if (_isThemeSubscribed) return;
+        CivitasUiTheme.ThemeChanged += OnThemeChanged;
+        _isThemeSubscribed = true;
+    }
+
+    private void UnsubscribeFromThemeChanges()
+    {
+        if (!_isThemeSubscribed) return;
+        CivitasUiTheme.ThemeChanged -= OnThemeChanged;
+        _isThemeSubscribed = false;
+    }
+
+    private void OnThemeChanged()
+    {
+        if (IsInsideTree() && !IsQueuedForDeletion())
+        {
+            Callable.From(ApplyActiveTheme).CallDeferred();
+        }
+    }
+
+    private void ApplyActiveTheme()
+    {
+        if (_panel is null || !IsInsideTree() || IsQueuedForDeletion()) return;
+        _panel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 10, marginV: 8, bgOverride: CivitasUiTheme.ObsidianOverlay, cornerRadius: 6, shadowSize: 12));
+        _titleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
+        _subtitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
+        _topDivider.Color = CivitasUiTheme.HairlineDivider;
+        _seedHeaderLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
+        _seedValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
+        _diagHeaderLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
+        _diagValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
+        var cardStyle = CivitasUiTheme.CreateButtonBox(CivitasUiTheme.InsetCardBg, CivitasUiTheme.CyanBorder with { A = 0.24f }, padH: 7, padV: 3, cornerRadius: 4);
+        _seedCard.AddThemeStyleboxOverride("panel", cardStyle);
+        _diagCard.AddThemeStyleboxOverride("panel", cardStyle);
+        CivitasUiTheme.ApplyPillButtonTheme(_closeButton, isActive: false, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
+        CivitasUiTheme.ApplyPillButtonTheme(_newSeedButton, isActive: false, brassAccent: false, padH: 8, padV: 3, fontSize: 12);
+        _renderedFogEnabled = null;
+        _renderedToolboxOpen = null;
+    }
 
     private void SubscribeToLocalization()
     {

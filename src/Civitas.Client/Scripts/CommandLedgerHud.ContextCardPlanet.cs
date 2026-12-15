@@ -71,7 +71,7 @@ public partial class CommandLedgerHud
         {
             var pip = new Panel
             {
-                CustomMinimumSize = new Vector2(10.0f, 8.0f),
+                CustomMinimumSize = new Vector2(8.0f, 6.0f),
                 SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
@@ -269,7 +269,7 @@ public partial class CommandLedgerHud
                 {
                     Name = string.Create(CultureInfo.InvariantCulture, $"RecruitVariant_{def.Id}"),
                 };
-                CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: true, padH: 9, padV: 5, fontSize: 14);
+                CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: true, padH: 7, padV: 3, fontSize: 12);
                 button.MouseForcePassScrollEvents = true;
                 string capturedId = def.Id;
                 button.Pressed += () => _callbacks?.RecruitCatalogUnit(capturedId);

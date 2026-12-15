@@ -104,8 +104,8 @@ internal sealed class HudOverlayDockLayoutCalculatorTests
                 HudOverlayDockLayoutCalculator.ComputeBelowTopBarOffset(1024.0f, 126.0f),
                 Is.EqualTo(134.0f));
             Assert.That(
-                HudOverlayDockLayoutCalculator.ComputeBelowTopBarOffset(1920.0f, 68.0f),
-                Is.EqualTo(76.0f));
+                HudOverlayDockLayoutCalculator.ComputeBelowTopBarOffset(1920.0f, 52.0f),
+                Is.EqualTo(60.0f));
         }
     }
 

@@ -15,7 +15,7 @@
   "pause.language_button": "Sprache: Deutsch",
   "pause.language_tooltip": "Oberflächensprache zwischen Deutsch und English umschalten",
   "pause.settings": "Einstellungen",
-  "pause.settings_tooltip": "Sprache, Kamera, Tag/Nacht-Beleuchtung, Audio und Fenstermodus anpassen",
+  "pause.settings_tooltip": "Sprache, UI-Design & Skalierung, Kamera, Tag/Nacht-Beleuchtung, Audio und Fenstermodus anpassen",
   "pause.quit": "Beenden",
   "pause.quit_tooltip": "Hintergrundaufgaben abbrechen und Civitas beenden",
   "pause.status_default": "Drücke [Esc] zum Fortsetzen oder wähle eine Aktion.",
@@ -954,6 +954,13 @@
   "pause.settings.title": "EINSTELLUNGEN",
   "pause.settings.subtitle": "Änderungen werden sofort übernommen und in user://settings.json gespeichert",
   "pause.settings.language": "Sprache",
+  "pause.settings.ui_theme": "UI-Design",
+  "pause.settings.ui_theme_tactical_neon": "Tactical Neon",
+  "pause.settings.ui_theme_imperial_brass": "Imperial Brass",
+  "pause.settings.ui_theme_deep_space_emerald": "Deep Space Emerald",
+  "pause.settings.ui_theme_high_contrast": "Hoher Kontrast",
+  "pause.settings.ui_scale": "UI-Skalierung",
+  "pause.settings.ui_scale_tooltip": "HUD- und Menügröße (75 % – 125 %) zusätzlich zur Display-DPI skalieren",
   "pause.settings.view_mode": "Standard-Ansicht",
   "pause.settings.view_3d": "32° 3D",
   "pause.settings.view_2d": "90° 2D",
@@ -1032,5 +1039,6 @@
   "inspector.climate.ice_moon_rifts": "Europa-Kryospalten",
   "inspector.climate.volcanic_moon_io": "Io-Magmakrater",
   "inspector.climate.basalt_moon_mare": "Dunkles Basalt-Mare",
-  "inspector.climate.desert_moon_rust": "Rostige Regolith-Dünen"
+  "inspector.climate.desert_moon_rust": "Rostige Regolith-Dünen",
+  "inspector.galaxy.planets_short": "{0} Welten"
 }

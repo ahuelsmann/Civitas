@@ -19,11 +19,13 @@ internal readonly record struct FigureToolboxCallbacks(
 /// </summary>
 public partial class FigureToolboxOverlay : CanvasLayer
 {
-    internal const float PanelWidth = 292.0f;
+    internal const float PanelWidth = 256.0f;
 
     private FigureToolboxCallbacks? _callbacks;
     private ILocalizationService? _localization;
     private ILocalizationService? _subscribedLocalization;
+    private ColorRect _sectionDivider = null!;
+    private bool _isThemeSubscribed;
 
     private Control _overlayRoot = null!;
     private PanelContainer _toolboxPanel = null!;
@@ -64,6 +66,7 @@ public partial class FigureToolboxOverlay : CanvasLayer
         public required TextureRect IconRect { get; init; }
         public required Label NameLabel { get; init; }
         public required Label RoleLabel { get; init; }
+        public required Label GripLabel { get; init; }
         public bool IsHovered { get; set; }
     }
 
@@ -231,6 +234,7 @@ public partial class FigureToolboxOverlay : CanvasLayer
     public override void _EnterTree()
     {
         SubscribeToLocalization();
+        SubscribeToThemeChanges();
         ApplyLocalization();
     }
 
@@ -238,6 +242,7 @@ public partial class FigureToolboxOverlay : CanvasLayer
     {
         CancelDrag();
         UnsubscribeFromLocalization();
+        UnsubscribeFromThemeChanges();
     }
 
     public override void _Ready()
@@ -423,6 +428,55 @@ public partial class FigureToolboxOverlay : CanvasLayer
         {
             binding.IconRect.Texture = _callbacks.Value.ResolveEntryTexture(binding.Entry);
         }
+    }
+
+    private void SubscribeToThemeChanges()
+    {
+        if (_isThemeSubscribed) return;
+        CivitasUiTheme.ThemeChanged += OnThemeChanged;
+        _isThemeSubscribed = true;
+    }
+
+    private void UnsubscribeFromThemeChanges()
+    {
+        if (!_isThemeSubscribed) return;
+        CivitasUiTheme.ThemeChanged -= OnThemeChanged;
+        _isThemeSubscribed = false;
+    }
+
+    private void OnThemeChanged()
+    {
+        if (IsInsideTree() && !IsQueuedForDeletion())
+        {
+            Callable.From(ApplyActiveTheme).CallDeferred();
+        }
+    }
+
+    private void ApplyActiveTheme()
+    {
+        if (_toolboxPanel is null || !IsInsideTree() || IsQueuedForDeletion()) return;
+        _toolboxPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 8, marginV: 8, bgOverride: CivitasUiTheme.ObsidianOverlay, cornerRadius: 6, shadowSize: 12));
+        _titleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
+        _subtitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
+        _unitsGroupLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
+        _showcaseGroupLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
+        if (_sectionDivider is not null) _sectionDivider.Color = CivitasUiTheme.HairlineDivider;
+        CivitasUiTheme.ApplyPillButtonTheme(_closeButton, isActive: false, brassAccent: true, padH: 7, padV: 3, fontSize: 12);
+        foreach (ToolboxItemBinding binding in _itemBindings)
+        {
+            binding.NameLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
+            binding.RoleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
+            binding.GripLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
+            ApplyItemCardStyle(binding, binding.IsHovered);
+        }
+
+        _dragGhostTitleLabel?.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
+        _dragGhostStatusLabel?.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
+        _ghostStyleDefault = CreateGhostPanelStyle(CivitasUiTheme.CyanBorder);
+        _ghostStyleValid = CreateGhostPanelStyle(new Color(0.20f, 0.90f, 0.56f, 0.92f));
+        _ghostStyleReplace = CreateGhostPanelStyle(CivitasUiTheme.BrassBorderStrong);
+        _ghostStyleInvalid = CreateGhostPanelStyle(new Color(0.96f, 0.34f, 0.28f, 0.92f));
+        _lastGhostHighlightState = null;
     }
 
     private void SubscribeToLocalization()

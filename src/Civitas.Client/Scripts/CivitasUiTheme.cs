@@ -12,84 +12,122 @@ internal enum ResourceIconKind
 }
 
 /// <summary>
-/// Centralized Obsidian-Slate, Warm-Brass, and Cyan visual theme helpers using native Godot <see cref="StyleBoxFlat"/>.
+/// Centralized, live-switchable visual theme helpers using native Godot <see cref="StyleBoxFlat"/>
+/// backed by the active <see cref="UiThemePalette"/>.
 /// </summary>
 internal static class CivitasUiTheme
 {
-    public static readonly Color ObsidianGlass = new(0.055f, 0.086f, 0.133f, 0.90f);       // #0E1622
-    public static readonly Color ObsidianOverlay = new(0.047f, 0.075f, 0.118f, 0.95f);     // Deep ledger glass
-    public static readonly Color ObsidianBackdrop = new(0.020f, 0.031f, 0.055f, 0.50f);
-    public static readonly Color ObsidianButton = new(0.078f, 0.118f, 0.180f, 0.92f);
-    public static readonly Color ObsidianButtonHover = new(0.114f, 0.173f, 0.255f, 0.96f);
-    public static readonly Color ObsidianButtonPressed = new(0.043f, 0.067f, 0.106f, 0.96f);
-    public static readonly Color ObsidianButtonDisabled = new(0.047f, 0.071f, 0.110f, 0.56f);
-
-    public static readonly Color CyanBorder = new(0.180f, 0.827f, 0.973f, 0.42f);          // #2ED3F8 ~42%
-    public static readonly Color CyanBorderHover = new(0.180f, 0.827f, 0.973f, 0.78f);
-    public static readonly Color CyanBorderActive = new(0.180f, 0.827f, 0.973f, 0.92f);
-    public static readonly Color CyanActiveFill = new(0.086f, 0.247f, 0.329f, 0.92f);
-    public static readonly Color CyanAccent = new(0.180f, 0.827f, 0.973f, 1.0f);           // #2ED3F8
-    public static readonly Color CyanPipDepleted = new(0.110f, 0.165f, 0.235f, 0.85f);
-
-    public static readonly Color BrassBorder = new(0.839f, 0.659f, 0.306f, 0.56f);         // #D6A84E ~56%
-    public static readonly Color BrassBorderStrong = new(0.839f, 0.659f, 0.306f, 0.88f);
-    public static readonly Color BrassActiveFill = new(0.204f, 0.161f, 0.086f, 0.94f);
-    public static readonly Color BrassAccent = new(0.839f, 0.659f, 0.306f, 1.0f);          // #D6A84E
-    public static readonly Color BrassTurnFill = new(0.125f, 0.118f, 0.086f, 0.95f);
-    public static readonly Color BrassTurnHover = new(0.196f, 0.173f, 0.110f, 0.98f);
-    public static readonly Color BrassTurnPressed = new(0.086f, 0.078f, 0.055f, 0.98f);
-
-    public static readonly Color TextPrimary = new(0.949f, 0.965f, 0.980f, 1.0f);          // #F2F6FA
-    public static readonly Color TextSecondary = new(0.624f, 0.690f, 0.765f, 1.0f);        // #9FB0C3
-    public static readonly Color TextMuted = new(0.427f, 0.502f, 0.588f, 1.0f);
-
-    public static readonly Color FoodAccent = new(0.345f, 0.769f, 0.251f, 1.0f);           // #58C440
-    public static readonly Color MaterialsAccent = new(0.878f, 0.541f, 0.235f, 1.0f);      // #E08A3C
-    public static readonly Color EnergyAccent = CyanAccent;
-    public static readonly Color CreditsAccent = BrassAccent;
-
-    public static readonly Color ShadowColor = new(0.012f, 0.020f, 0.039f, 0.55f);
-    public static readonly Color HairlineDivider = new(0.624f, 0.690f, 0.765f, 0.22f);
-
+    private static UiThemePalette _activePalette = CivitasUiThemePalettes.TacticalNeon;
     private static Theme? _sharedHudTheme;
 
+    public static UiThemePalette ActivePalette => _activePalette;
+    public static string ActiveThemeId => _activePalette.Id;
+
+    public static event Action? ThemeChanged;
+
+    public static Color ObsidianGlass => _activePalette.GlassPanel;
+    public static Color ObsidianOverlay => _activePalette.GlassOverlay;
+    public static Color InsetCardBg => _activePalette.InsetCard;
+    public static Color ObsidianBackdrop => _activePalette.Backdrop;
+    public static Color ObsidianButton => _activePalette.ButtonNormal;
+    public static Color ObsidianButtonHover => _activePalette.ButtonHover;
+    public static Color ObsidianButtonPressed => _activePalette.ButtonPressed;
+    public static Color ObsidianButtonDisabled => _activePalette.ButtonDisabled;
+
+    public static Color CyanBorder => _activePalette.PrimaryBorder;
+    public static Color CyanBorderHover => _activePalette.PrimaryBorderHover;
+    public static Color CyanBorderActive => _activePalette.PrimaryBorderActive;
+    public static Color CyanActiveFill => _activePalette.PrimaryActiveFill;
+    public static Color CyanAccent => _activePalette.PrimaryAccent;
+    public static Color CyanPipDepleted => _activePalette.PipDepleted;
+
+    public static Color BrassBorder => _activePalette.SecondaryBorder;
+    public static Color BrassBorderStrong => _activePalette.SecondaryBorderStrong;
+    public static Color BrassActiveFill => _activePalette.SecondaryActiveFill;
+    public static Color BrassAccent => _activePalette.SecondaryAccent;
+    public static Color BrassTurnFill => _activePalette.TurnFill;
+    public static Color BrassTurnHover => _activePalette.TurnHover;
+    public static Color BrassTurnPressed => _activePalette.TurnPressed;
+
+    public static Color TextPrimary => _activePalette.TextPrimary;
+    public static Color TextSecondary => _activePalette.TextSecondary;
+    public static Color TextMuted => _activePalette.TextMuted;
+
+    public static Color FoodAccent => _activePalette.FoodAccent;
+    public static Color MaterialsAccent => _activePalette.MaterialsAccent;
+    public static Color EnergyAccent => _activePalette.PrimaryAccent;
+    public static Color CreditsAccent => _activePalette.SecondaryAccent;
+    public static Color ExoticsAccent => _activePalette.ExoticsAccent;
+    public static Color WarningAccent => _activePalette.WarningAccent;
+    public static Color DangerAccent => _activePalette.DangerAccent;
+
+    public static Color ShadowColor => _activePalette.ShadowColor;
+    public static Color HairlineDivider => _activePalette.HairlineDivider;
+    public static int DefaultPanelBorderWidth => _activePalette.PanelBorderWidth;
+    public static int DefaultPanelShadowSize => _activePalette.PanelShadowSize;
+
     public static Theme SharedHudTheme => _sharedHudTheme ??= CreateHudTheme();
+
+    public static void SetActiveTheme(string? themeId)
+    {
+        UiThemePalette next = CivitasUiThemePalettes.Resolve(themeId);
+        if (string.Equals(_activePalette.Id, next.Id, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _activePalette = next;
+        if (_sharedHudTheme is not null)
+        {
+            ApplyHudTheme(_sharedHudTheme);
+        }
+
+        HudKeycapFactory.RefreshAllForActiveTheme();
+        ThemeChanged?.Invoke();
+    }
 
     public static Theme CreateHudTheme()
     {
         var theme = new Theme();
+        ApplyHudTheme(theme);
+        return theme;
+    }
+
+    private static void ApplyHudTheme(Theme theme)
+    {
         StyleBoxFlat tooltipPanel = CreateGlassPanelStyle(
             CyanBorderHover,
-            marginH: 12,
-            marginV: 8,
+            marginH: 10,
+            marginV: 6,
             bgOverride: ObsidianOverlay,
             cornerRadius: 5,
-            borderWidth: 1,
-            shadowSize: 12);
+            borderWidth: DefaultPanelBorderWidth,
+            shadowSize: 8);
         theme.SetStylebox("panel", "TooltipPanel", tooltipPanel);
-        theme.SetFontSize("font_size", "TooltipLabel", 14);
+        theme.SetFontSize("font_size", "TooltipLabel", 13);
         theme.SetColor("font_color", "TooltipLabel", TextPrimary);
-        theme.SetColor("font_outline_color", "TooltipLabel", new Color(0.02f, 0.03f, 0.06f, 0.9f));
-        return theme;
+        theme.SetColor("font_outline_color", "TooltipLabel", _activePalette.TooltipOutline);
     }
 
     public static StyleBoxFlat CreateGlassPanelStyle(
         Color borderColor,
-        int marginH = 12,
-        int marginV = 8,
+        int marginH = 10,
+        int marginV = 6,
         Color? bgOverride = null,
         int cornerRadius = 5,
-        int borderWidth = 1,
-        int shadowSize = 8)
+        int? borderWidth = null,
+        int? shadowSize = null)
     {
+        int resolvedBorderWidth = borderWidth ?? DefaultPanelBorderWidth;
+        int resolvedShadowSize = shadowSize ?? DefaultPanelShadowSize;
         return new StyleBoxFlat
         {
             BgColor = bgOverride ?? ObsidianGlass,
             BorderColor = borderColor,
-            BorderWidthLeft = borderWidth,
-            BorderWidthTop = borderWidth,
-            BorderWidthRight = borderWidth,
-            BorderWidthBottom = borderWidth,
+            BorderWidthLeft = resolvedBorderWidth,
+            BorderWidthTop = resolvedBorderWidth,
+            BorderWidthRight = resolvedBorderWidth,
+            BorderWidthBottom = resolvedBorderWidth,
             CornerRadiusTopLeft = cornerRadius,
             CornerRadiusTopRight = cornerRadius,
             CornerRadiusBottomLeft = cornerRadius,
@@ -99,7 +137,7 @@ internal static class CivitasUiTheme
             ContentMarginTop = marginV,
             ContentMarginBottom = marginV,
             ShadowColor = ShadowColor,
-            ShadowSize = shadowSize,
+            ShadowSize = resolvedShadowSize,
             ShadowOffset = new Vector2(0.0f, 2.0f),
         };
     }
@@ -107,9 +145,9 @@ internal static class CivitasUiTheme
     public static StyleBoxFlat CreateButtonBox(
         Color bgColor,
         Color borderColor,
-        int padH = 10,
-        int padV = 4,
-        int cornerRadius = 5,
+        int padH = 8,
+        int padV = 3,
+        int cornerRadius = 4,
         int borderWidth = 1)
     {
         return new StyleBoxFlat
@@ -135,9 +173,9 @@ internal static class CivitasUiTheme
         Button button,
         bool isActive,
         bool brassAccent,
-        int padH = 10,
-        int padV = 4,
-        int fontSize = 15,
+        int padH = 8,
+        int padV = 3,
+        int fontSize = 13,
         bool preserveFocus = false,
         bool passScrollEvents = false)
     {
@@ -155,7 +193,7 @@ internal static class CivitasUiTheme
         button.AddThemeStyleboxOverride("normal", CreateButtonBox(normalBg, normalBorder, padH, padV));
         button.AddThemeStyleboxOverride("hover", CreateButtonBox(ObsidianButtonHover, hoverBorder, padH, padV));
         button.AddThemeStyleboxOverride("pressed", CreateButtonBox(ObsidianButtonPressed, hoverBorder, padH, padV));
-        button.AddThemeStyleboxOverride("disabled", CreateButtonBox(ObsidianButtonDisabled, new Color(normalBorder.R, normalBorder.G, normalBorder.B, 0.16f), padH, padV));
+        button.AddThemeStyleboxOverride("disabled", CreateButtonBox(ObsidianButtonDisabled, new Color(normalBorder.R, normalBorder.G, normalBorder.B, 0.20f), padH, padV));
         if (!preserveFocus)
         {
             button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
@@ -183,12 +221,12 @@ internal static class CivitasUiTheme
             BorderWidthTop = 1,
             BorderWidthRight = 1,
             BorderWidthBottom = 1,
-            CornerRadiusTopLeft = 3,
-            CornerRadiusTopRight = 3,
-            CornerRadiusBottomLeft = 3,
-            CornerRadiusBottomRight = 3,
-            ShadowColor = filled ? CyanAccent with { A = 0.35f } : Colors.Transparent,
-            ShadowSize = filled ? 3 : 0,
+            CornerRadiusTopLeft = 2,
+            CornerRadiusTopRight = 2,
+            CornerRadiusBottomLeft = 2,
+            CornerRadiusBottomRight = 2,
+            ShadowColor = filled ? CyanAccent with { A = 0.30f } : Colors.Transparent,
+            ShadowSize = filled ? 2 : 0,
         };
     }
 
@@ -198,8 +236,8 @@ internal static class CivitasUiTheme
 
         var treePanel = new StyleBoxFlat
         {
-            BgColor = new Color(0.035f, 0.055f, 0.090f, 0.85f),
-            BorderColor = BrassBorder with { A = 0.38f },
+            BgColor = _activePalette.TreePanelBg,
+            BorderColor = BrassBorder with { A = 0.42f },
             BorderWidthLeft = 1,
             BorderWidthTop = 1,
             BorderWidthRight = 1,
@@ -208,32 +246,32 @@ internal static class CivitasUiTheme
             CornerRadiusTopRight = 5,
             CornerRadiusBottomLeft = 5,
             CornerRadiusBottomRight = 5,
-            ContentMarginLeft = 6,
-            ContentMarginRight = 6,
+            ContentMarginLeft = 5,
+            ContentMarginRight = 5,
             ContentMarginTop = 4,
             ContentMarginBottom = 4,
         };
 
         var titleButton = new StyleBoxFlat
         {
-            BgColor = new Color(0.075f, 0.114f, 0.173f, 0.96f),
-            BorderColor = BrassBorder with { A = 0.45f },
+            BgColor = _activePalette.TreeHeaderBg,
+            BorderColor = BrassBorder with { A = 0.48f },
             BorderWidthBottom = 1,
-            ContentMarginLeft = 8,
-            ContentMarginRight = 8,
-            ContentMarginTop = 5,
-            ContentMarginBottom = 5,
+            ContentMarginLeft = 7,
+            ContentMarginRight = 7,
+            ContentMarginTop = 4,
+            ContentMarginBottom = 4,
         };
 
         var titleButtonHover = new StyleBoxFlat
         {
-            BgColor = new Color(0.110f, 0.165f, 0.245f, 0.98f),
+            BgColor = _activePalette.TreeHeaderHoverBg,
             BorderColor = CyanBorderHover,
             BorderWidthBottom = 1,
-            ContentMarginLeft = 8,
-            ContentMarginRight = 8,
-            ContentMarginTop = 5,
-            ContentMarginBottom = 5,
+            ContentMarginLeft = 7,
+            ContentMarginRight = 7,
+            ContentMarginTop = 4,
+            ContentMarginBottom = 4,
         };
 
         var treeFocus = new StyleBoxFlat
@@ -252,7 +290,7 @@ internal static class CivitasUiTheme
 
         var selectedRow = new StyleBoxFlat
         {
-            BgColor = new Color(0.086f, 0.212f, 0.290f, 0.52f),
+            BgColor = _activePalette.TreeSelectedBg,
             BorderColor = CyanBorder,
             BorderWidthLeft = 2,
             CornerRadiusTopLeft = 3,
@@ -263,7 +301,7 @@ internal static class CivitasUiTheme
 
         var selectedFocusRow = new StyleBoxFlat
         {
-            BgColor = new Color(0.102f, 0.267f, 0.357f, 0.72f),
+            BgColor = _activePalette.TreeSelectedFocusBg,
             BorderColor = CyanBorderActive,
             BorderWidthLeft = 3,
             CornerRadiusTopLeft = 3,
@@ -280,29 +318,33 @@ internal static class CivitasUiTheme
         tree.AddThemeStyleboxOverride("selected", selectedRow);
         tree.AddThemeStyleboxOverride("selected_focus", selectedFocusRow);
 
-        tree.AddThemeFontSizeOverride("font_size", 17);
-        tree.AddThemeFontSizeOverride("title_button_font_size", 16);
+        tree.AddThemeFontSizeOverride("font_size", 14);
+        tree.AddThemeFontSizeOverride("title_button_font_size", 13);
         tree.AddThemeColorOverride("font_color", TextPrimary);
         tree.AddThemeColorOverride("font_selected_color", TextPrimary);
         tree.AddThemeColorOverride("title_button_color", BrassAccent);
-        tree.AddThemeColorOverride("guide_color", new Color(0.624f, 0.690f, 0.765f, 0.12f));
-        tree.AddThemeConstantOverride("v_separation", 6);
-        tree.AddThemeConstantOverride("h_separation", 12);
+        tree.AddThemeColorOverride("guide_color", _activePalette.TreeGuideColor);
+        tree.AddThemeConstantOverride("v_separation", 4);
+        tree.AddThemeConstantOverride("h_separation", 10);
     }
 
-    public static Control CreateVectorIcon(ResourceIconKind kind, Color color, float size = 14.0f)
+    public static Control CreateVectorIcon(ResourceIconKind kind, Color color, float size = 14.0f) =>
+        CreateVectorIcon(kind, () => color, size);
+
+    public static Control CreateVectorIcon(ResourceIconKind kind, Func<Color> colorSelector, float size = 14.0f)
     {
+        ArgumentNullException.ThrowIfNull(colorSelector);
         var icon = new Control
         {
             CustomMinimumSize = new Vector2(size, size),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
 
-        icon.Draw += () => DrawVectorIcon(icon, kind, color);
+        icon.Draw += () => DrawVectorIcon(icon, kind, colorSelector());
         return icon;
     }
 
-    public static Control CreateVerticalDivider(float height = 22.0f)
+    public static Control CreateVerticalDivider(float height = 18.0f)
     {
         return new ColorRect
         {
@@ -318,7 +360,7 @@ internal static class CivitasUiTheme
         var button = new Button
         {
             Name = "EndTurnButton",
-            CustomMinimumSize = new Vector2(210.0f, 52.0f),
+            CustomMinimumSize = new Vector2(148.0f, 38.0f),
             Flat = true,
             FocusMode = Control.FocusModeEnum.None,
             MouseFilter = Control.MouseFilterEnum.Stop,
@@ -336,6 +378,7 @@ internal static class CivitasUiTheme
 
         var backdrop = new Control
         {
+            Name = "EndTurnBackdrop",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -356,9 +399,10 @@ internal static class CivitasUiTheme
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        row.AddThemeConstantOverride("separation", 7);
+        row.AddThemeConstantOverride("separation", 6);
 
-        Control playIcon = CreateVectorIcon(ResourceIconKind.PlayArrow, CyanAccent, 16.0f);
+        Control playIcon = CreateVectorIcon(ResourceIconKind.PlayArrow, () => CyanAccent, 13.0f);
+        playIcon.Name = "EndTurnPlayIcon";
         playIcon.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 
         var turnLabel = new Label
@@ -368,15 +412,15 @@ internal static class CivitasUiTheme
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        turnLabel.AddThemeFontSizeOverride("font_size", 20);
+        turnLabel.AddThemeFontSizeOverride("font_size", 15);
         turnLabel.AddThemeColorOverride("font_color", TextPrimary);
 
         PanelContainer enterKeycap = HudKeycapFactory.CreateKeycapBadge(
             "Enter",
             KeycapAccent.Amber,
             isActive: true,
-            fontSize: 13,
-            minWidthOverride: 54);
+            fontSize: 11,
+            minWidthOverride: 42);
 
         row.AddChild(playIcon);
         row.AddChild(turnLabel);
@@ -401,6 +445,25 @@ internal static class CivitasUiTheme
         }
     }
 
+    public static void RefreshChamferedEndTurnTheme(Button button)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+        if (button.FindChild("EndTurnBackdrop", recursive: true, owned: false) is Control backdrop)
+        {
+            backdrop.QueueRedraw();
+        }
+
+        if (button.FindChild("EndTurnPlayIcon", recursive: true, owned: false) is Control playIcon)
+        {
+            playIcon.QueueRedraw();
+        }
+
+        if (button.FindChild("EndTurnTextLabel", recursive: true, owned: false) is Label turnLabel)
+        {
+            turnLabel.AddThemeColorOverride("font_color", TextPrimary);
+        }
+    }
+
     private static void DrawChamferedTurnFrame(Control canvas, Button owner)
     {
         Vector2 size = canvas.Size;
@@ -409,7 +472,7 @@ internal static class CivitasUiTheme
             return;
         }
 
-        const float chamfer = 9.0f;
+        const float chamfer = 7.0f;
         float w = size.X;
         float h = size.Y;
 
@@ -436,9 +499,8 @@ internal static class CivitasUiTheme
         canvas.DrawColoredPolygon(outerPoly, fillColor);
 
         Vector2[] closedOutline = [.. outerPoly, outerPoly[0]];
-        canvas.DrawPolyline(closedOutline, borderColor, 1.5f, antialiased: true);
+        canvas.DrawPolyline(closedOutline, borderColor, DefaultPanelBorderWidth > 1 ? 2.0f : 1.5f, antialiased: true);
 
-        // Subtle cyan inner accent brackets along left and right chamfers
         Color cyanHighlight = hovered ? CyanAccent : CyanBorderHover;
         canvas.DrawLine(new Vector2(4.0f, chamfer + 2.0f), new Vector2(4.0f, h - chamfer - 2.0f), cyanHighlight, 1.5f, antialiased: true);
         canvas.DrawLine(new Vector2(w - 4.0f, chamfer + 2.0f), new Vector2(w - 4.0f, h - chamfer - 2.0f), cyanHighlight, 1.5f, antialiased: true);
@@ -454,7 +516,6 @@ internal static class CivitasUiTheme
         {
             case ResourceIconKind.Food:
                 {
-                    // Leaf / organic diamond
                     Vector2[] pts =
                     [
                         new(c.X, c.Y - r),
@@ -468,7 +529,6 @@ internal static class CivitasUiTheme
                 }
             case ResourceIconKind.Materials:
                 {
-                    // Hexagonal ingot / stone block
                     var pts = new Vector2[6];
                     for (int i = 0; i < 6; i++)
                     {
@@ -481,7 +541,6 @@ internal static class CivitasUiTheme
                 }
             case ResourceIconKind.Energy:
                 {
-                    // Crisp stylized lightning bolt
                     Vector2[] bolt =
                     [
                         new(c.X + (r * 0.15f), c.Y - r),
@@ -496,7 +555,6 @@ internal static class CivitasUiTheme
                 }
             case ResourceIconKind.Credits:
                 {
-                    // Octagonal brass coin with dark inner core
                     canvas.DrawCircle(c, r * 0.92f, color);
                     canvas.DrawCircle(c, r * 0.42f, ObsidianGlass);
                     break;

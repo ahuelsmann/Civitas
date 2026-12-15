@@ -52,6 +52,7 @@ public sealed partial class SelectionInspectorPresenter
 
         if (vis == VisibilityState.Unexplored)
         {
+            string sectorNote = _localization.Format("inspector.starsys.outer_orbit", systemName);
             return new SelectionInspectorSnapshot(
                 Scale: MapScale.StarSystem,
                 Title: _localization.Get("inspector.starsys.unexplored_title"),
@@ -62,13 +63,13 @@ public sealed partial class SelectionInspectorPresenter
                 SettlementSummary: settlementSummary,
                 Properties:
                 [
-                    new(PropLabel("Visibility"), _localization.Get("inspector.planet.unexplored_val"), InspectorPropertyTone.Muted),
-                    new(PropLabel("Sector"), _localization.Format("inspector.starsys.outer_orbit", systemName), InspectorPropertyTone.Muted),
-                    new(PropLabel("Telemetry"), _localization.Get("inspector.starsys.no_sensor_lock"), InspectorPropertyTone.Muted),
+                    new(PropLabel("Visibility"), _localization.Get("inspector.planet.unexplored_val"), InspectorPropertyTone.Muted, sectorNote),
+                    new(PropLabel("Telemetry"), _localization.Get("inspector.starsys.no_sensor_lock"), InspectorPropertyTone.Muted, sectorNote),
                 ],
                 UnitStats: null,
                 ControlsHint: _localization.Format("inspector.starsys.unexplored_hint", activePlanetName),
-                StatusNotice: statusNotice);
+                StatusNotice: statusNotice,
+                HeaderTooltip: sectorNote);
         }
 
         SpaceObjectKind obj = sysMap.GetObject(col, row);
@@ -81,15 +82,16 @@ public sealed partial class SelectionInspectorPresenter
             canLand: unitAtCoord is not null && sysSession.CanLandColonyShip(unitAtCoord.Id),
             isAtJumpGate: obj == SpaceObjectKind.JumpGate);
 
-        var properties = new List<InspectorPropertyEntry>(8);
+        var properties = new List<InspectorPropertyEntry>(6);
         string title;
         string subtitle;
         string summary;
+        string? headerDetail = null;
 
         switch (obj)
         {
             case SpaceObjectKind.Sun:
-                BuildStarSystemSunInfo(domainSystem, sysMap, canonicalCoord, isHomeSystem, systemName, properties, out title, out subtitle, out summary);
+                BuildStarSystemSunInfo(domainSystem, sysMap, canonicalCoord, isHomeSystem, systemName, properties, out title, out subtitle, out summary, out headerDetail);
                 break;
 
             case SpaceObjectKind.Earth:
@@ -114,17 +116,19 @@ public sealed partial class SelectionInspectorPresenter
                 break;
 
             case SpaceObjectKind.JumpGate:
+                string gateRole = _localization.Get("inspector.starsys.jump_gate_role");
+                string gateTraversal = _localization.Get("inspector.starsys.passable_1mp");
                 title = _localization.Get("inspector.starsys.jump_gate");
                 subtitle = _localization.Format("inspector.starsys.jump_gate_sub", systemName);
                 summary = _localization.Get("inspector.starsys.jump_gate_sum");
-                properties.Add(new(PropLabel("Role"), _localization.Get("inspector.starsys.jump_gate_role"), InspectorPropertyTone.AccentCyan));
-                properties.Add(new(PropLabel("Destination"), _localization.Format("inspector.starsys.jump_gate_dest", systemName), InspectorPropertyTone.AccentBrass));
-                properties.Add(new(PropLabel("Transit"), _localization.Get("inspector.starsys.jump_gate_transit"), InspectorPropertyTone.Neutral));
-                properties.Add(new(PropLabel("Traversal"), _localization.Get("inspector.starsys.passable_1mp"), InspectorPropertyTone.Positive));
+                headerDetail = string.Create(CultureInfo.InvariantCulture, $"{gateRole} · {gateTraversal}");
+                properties.Add(new(PropLabel("Transit"), _localization.Get("inspector.starsys.jump_gate_transit"), InspectorPropertyTone.AccentCyan, headerDetail));
+                properties.Add(new(PropLabel("Destination"), _localization.Format("inspector.starsys.jump_gate_dest", systemName), InspectorPropertyTone.AccentBrass, gateTraversal));
                 break;
 
             case SpaceObjectKind.AsteroidBelt:
             case SpaceObjectKind.Nebula:
+                string featureSector = _localization.Format("inspector.starsys.system_label", systemName);
                 title = obj == SpaceObjectKind.AsteroidBelt
                     ? _localization.Get("inspector.starsys.asteroid_belt")
                     : _localization.Get("inspector.starsys.system_nebula");
@@ -132,8 +136,8 @@ public sealed partial class SelectionInspectorPresenter
                 summary = obj == SpaceObjectKind.AsteroidBelt
                     ? _localization.Get("inspector.starsys.asteroid_sum")
                     : _localization.Get("inspector.starsys.nebula_sum");
-                properties.Add(new(PropLabel("Sector"), _localization.Format("inspector.starsys.system_label", systemName), InspectorPropertyTone.Neutral));
-                properties.Add(new(PropLabel("Traversal"), _localization.Get("inspector.starsys.passable_1mp"), InspectorPropertyTone.Positive));
+                headerDetail = featureSector;
+                properties.Add(new(PropLabel("Traversal"), _localization.Get("inspector.starsys.passable_1mp"), InspectorPropertyTone.Positive, featureSector));
                 if (deposit is { } featureDeposit)
                 {
                     properties.Add(new(PropLabel("Deposit"), FormatDepositSummary(featureDeposit), InspectorPropertyTone.AccentBrass, FormatDepositTooltip(featureDeposit)));
@@ -142,17 +146,19 @@ public sealed partial class SelectionInspectorPresenter
                 break;
 
             default:
+                string spaceSector = _localization.Format("inspector.starsys.orbit_label", systemName);
+                string openVacuum = _localization.Get("inspector.starsys.open_vacuum");
                 title = _localization.Get("inspector.starsys.deep_space");
                 subtitle = _localization.Format("inspector.starsys.title", systemName);
                 summary = _localization.Format("inspector.starsys.deep_space_sum", coordBadge, systemName);
-                properties.Add(new(PropLabel("Sector"), _localization.Format("inspector.starsys.orbit_label", systemName), InspectorPropertyTone.Neutral));
-                properties.Add(new(PropLabel("Navigation"), _localization.Get("inspector.starsys.open_vacuum"), InspectorPropertyTone.Positive));
+                headerDetail = string.Create(CultureInfo.InvariantCulture, $"{spaceSector} · {openVacuum}");
                 properties.Add(new(
                     PropLabel("Visibility"),
                     vis == VisibilityState.Visible
                         ? _localization.Get("inspector.starsys.vis_active")
                         : _localization.Get("inspector.starsys.vis_surveyed"),
-                    vis == VisibilityState.Visible ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted));
+                    vis == VisibilityState.Visible ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted,
+                    headerDetail));
                 if (deposit is { } spaceDeposit)
                 {
                     properties.Add(new(PropLabel("Deposit"), FormatDepositSummary(spaceDeposit), InspectorPropertyTone.AccentBrass, FormatDepositTooltip(spaceDeposit)));
@@ -169,6 +175,10 @@ public sealed partial class SelectionInspectorPresenter
                 unitStats.IsPlayerOwned ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Warning));
         }
 
+        string headerTooltip = string.IsNullOrWhiteSpace(headerDetail)
+            ? string.Create(CultureInfo.InvariantCulture, $"{subtitle}\n{summary}")
+            : string.Create(CultureInfo.InvariantCulture, $"{subtitle}\n{headerDetail}\n{summary}");
+
         return new SelectionInspectorSnapshot(
             Scale: MapScale.StarSystem,
             Title: title,
@@ -181,7 +191,7 @@ public sealed partial class SelectionInspectorPresenter
             UnitStats: unitStats,
             ControlsHint: _localization.Format("inspector.starsys.hint_main", activePlanetName),
             StatusNotice: statusNotice,
-            HeaderTooltip: string.Create(CultureInfo.InvariantCulture, $"{subtitle}\n{summary}"));
+            HeaderTooltip: headerTooltip);
     }
 
     private void BuildStarSystemSunInfo(
@@ -193,7 +203,8 @@ public sealed partial class SelectionInspectorPresenter
         List<InspectorPropertyEntry> properties,
         out string title,
         out string subtitle,
-        out string summary)
+        out string summary,
+        out string headerDetail)
     {
         Sun? sun = FindSunAt(domainSystem, coord);
         int totalSuns = domainSystem?.Suns.Count ?? sysMap.SunCoords.Count;
@@ -211,6 +222,8 @@ public sealed partial class SelectionInspectorPresenter
         string spectralText = _localization.GetSpectralClassName(spectral);
         string colorText = _localization.GetStarColorName(color);
         string sizeText = _localization.GetStarSizeName(size);
+        string outputText = string.Create(_localization.CurrentLanguage.GetCultureInfo(), $"{luminosity:0.00} L☉ · {radiusScale:0.00} R☉");
+        headerDetail = string.Create(CultureInfo.InvariantCulture, $"{spectralText} · {outputText}");
 
         title = sunName;
         subtitle = isPrimary
@@ -218,19 +231,26 @@ public sealed partial class SelectionInspectorPresenter
             : _localization.Get("inspector.starsys.companion_sun");
         summary = _localization.Format("inspector.starsys.sun_summary", spectralText, colorText, sizeText, systemName);
 
-        properties.Add(new(PropLabel("Spectral"), spectralText, InspectorPropertyTone.AccentBrass));
-        properties.Add(new(PropLabel("Class"), string.Create(CultureInfo.InvariantCulture, $"{colorText} · {sizeText}"), InspectorPropertyTone.AccentCyan));
         properties.Add(new(
             PropLabel("Primary"),
             isPrimary ? _localization.Get("inspector.starsys.primary_sun") : _localization.Get("inspector.starsys.companion_star"),
-            isPrimary ? InspectorPropertyTone.AccentBrass : InspectorPropertyTone.Neutral));
+            isPrimary ? InspectorPropertyTone.AccentBrass : InspectorPropertyTone.Neutral,
+            headerDetail));
+        properties.Add(new(
+            PropLabel("Class"),
+            string.Create(CultureInfo.InvariantCulture, $"{colorText} · {sizeText}"),
+            InspectorPropertyTone.AccentCyan,
+            headerDetail));
         string starGroupLabel = totalSuns == 1
             ? _localization.Get("inspector.starsys.star_single")
             : totalSuns == 2
                 ? _localization.Get("inspector.starsys.star_binary")
                 : _localization.Get("inspector.starsys.star_trinary");
-        properties.Add(new(PropLabel("SystemSuns"), string.Create(CultureInfo.InvariantCulture, $"{totalSuns} {starGroupLabel}"), InspectorPropertyTone.Neutral));
-        properties.Add(new(PropLabel("Output"), string.Create(_localization.CurrentLanguage.GetCultureInfo(), $"{luminosity:0.00} L☉ · {radiusScale:0.00} R☉"), InspectorPropertyTone.Neutral));
+        properties.Add(new(
+            PropLabel("SystemSuns"),
+            string.Create(CultureInfo.InvariantCulture, $"{totalSuns} {starGroupLabel}"),
+            InspectorPropertyTone.Neutral,
+            outputText));
     }
 
     private void BuildStarSystemBodyInfo(
@@ -362,16 +382,16 @@ public sealed partial class SelectionInspectorPresenter
             ? _localization.Format("inspector.starsys.body_sum_ready", bodyName, bodyKindText, atmosphereText)
             : _localization.Format("inspector.starsys.body_sum_locked", bodyName, bodyKindText, atmosphereText));
 
-        properties.Add(new(PropLabel("BodyKind"), bodyKindText, InspectorPropertyTone.AccentCyan));
-        properties.Add(new(PropLabel("Atmosphere"), atmosphereText, supportsWeather ? InspectorPropertyTone.Positive : InspectorPropertyTone.Muted));
-        properties.Add(new(PropLabel("Colony"), colonizationText, colonyTone));
-        properties.Add(new(PropLabel("Potential"), potentialText, InspectorPropertyTone.AccentBrass));
+        properties.Add(new(PropLabel("BodyKind"), bodyKindText, InspectorPropertyTone.AccentCyan, subtitle));
+        properties.Add(new(PropLabel("Atmosphere"), atmosphereText, supportsWeather ? InspectorPropertyTone.Positive : InspectorPropertyTone.Muted, summary));
+        properties.Add(new(PropLabel("Colony"), colonizationText, colonyTone, locationTag));
+        properties.Add(new(PropLabel("Potential"), potentialText, InspectorPropertyTone.AccentBrass, orbitDeposit is { } d ? FormatDepositTooltip(d) : bodyKindText));
         if (orbitDeposit is { } dep)
         {
             properties.Add(new(PropLabel("OrbitYield"), FormatDepositSummary(dep), InspectorPropertyTone.AccentBrass, FormatDepositTooltip(dep)));
         }
 
-        properties.Add(new(PropLabel("DrillDown"), drillDownText, isSimRevealed ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted));
+        properties.Add(new(PropLabel("DrillDown"), drillDownText, isSimRevealed ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted, summary));
     }
 
     private static Sun? FindSunAt(StarSystem? system, HexCoord coord)

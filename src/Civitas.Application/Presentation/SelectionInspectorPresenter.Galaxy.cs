@@ -52,6 +52,8 @@ public sealed partial class SelectionInspectorPresenter
 
         if (vis == VisibilityState.Unexplored)
         {
+            string sectorNote = _localization.Get("inspector.galaxy.deep_fog");
+            string telemetryNote = _localization.Get("inspector.galaxy.no_hyperlane");
             return new SelectionInspectorSnapshot(
                 Scale: MapScale.Galaxy,
                 Title: _localization.Get("inspector.galaxy.unexplored_title"),
@@ -62,14 +64,13 @@ public sealed partial class SelectionInspectorPresenter
                 SettlementSummary: settlementSummary,
                 Properties:
                 [
-                    new(PropLabel("Visibility"), _localization.Get("inspector.planet.unexplored_val"), InspectorPropertyTone.Muted),
-                    new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan),
-                    new(PropLabel("Sector"), _localization.Get("inspector.galaxy.deep_fog"), InspectorPropertyTone.Muted),
-                    new(PropLabel("Telemetry"), _localization.Get("inspector.galaxy.no_hyperlane"), InspectorPropertyTone.Muted),
+                    new(PropLabel("Visibility"), _localization.Get("inspector.planet.unexplored_val"), InspectorPropertyTone.Muted, telemetryNote),
+                    new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan, sectorNote),
                 ],
                 UnitStats: null,
                 ControlsHint: _localization.Format("inspector.galaxy.hint_empty", activePlanetName),
-                StatusNotice: statusNotice);
+                StatusNotice: statusNotice,
+                HeaderTooltip: string.Create(CultureInfo.InvariantCulture, $"{sectorNote} · {telemetryNote}"));
         }
 
         SpaceObjectKind obj = galMap.GetObject(col, row);
@@ -81,10 +82,11 @@ public sealed partial class SelectionInspectorPresenter
             canLand: false,
             isAtJumpGate: obj == SpaceObjectKind.StarSystem);
 
-        var properties = new List<InspectorPropertyEntry>(8);
+        var properties = new List<InspectorPropertyEntry>(6);
         string title;
         string subtitle;
         string summary;
+        string? headerDetail = null;
 
         if (obj == SpaceObjectKind.StarSystem)
         {
@@ -98,9 +100,12 @@ public sealed partial class SelectionInspectorPresenter
             Sun? primarySun = system?.PrimarySun;
             int planetCount = system?.Planets.Count ?? 0;
 
+            string spectralName = primarySun is not null
+                ? _localization.GetSpectralClassName(primarySun.SpectralClass)
+                : _localization.GetSpectralClassName(SunSpectralClass.ClassG);
             string primarySunText = primarySun is not null
-                ? string.Create(CultureInfo.InvariantCulture, $"{_localization.GetSpectralClassName(primarySun.SpectralClass)} ({_localization.GetStarColorName(primarySun.Color)} · {_localization.GetStarSizeName(primarySun.Size)})")
-                : string.Create(CultureInfo.InvariantCulture, $"{_localization.GetSpectralClassName(SunSpectralClass.ClassG)} ({_localization.GetStarColorName(StarColor.Yellow)} · {_localization.GetStarSizeName(StarSize.Small)})");
+                ? string.Create(CultureInfo.InvariantCulture, $"{spectralName} ({_localization.GetStarColorName(primarySun.Color)} · {_localization.GetStarSizeName(primarySun.Size)})")
+                : string.Create(CultureInfo.InvariantCulture, $"{spectralName} ({_localization.GetStarColorName(StarColor.Yellow)} · {_localization.GetStarSizeName(StarSize.Small)})");
 
             string hyperlaneText = ResolveVisibleHyperlaneSummary(campaign, galMap, canonicalCoord, isFogEnabled);
             string statusText;
@@ -138,60 +143,63 @@ public sealed partial class SelectionInspectorPresenter
             string sunWord = sunCount == 1
                 ? _localization.Get("inspector.galaxy.sun_singular")
                 : _localization.Get("inspector.galaxy.sun_plural");
+            string designationText = isHome
+                ? _localization.Get("inspector.galaxy.home_beacon")
+                : _localization.Get("inspector.galaxy.foreign_system");
 
             title = sysName;
             subtitle = isHome
                 ? _localization.Get("inspector.galaxy.home_subtitle")
-                : _localization.Get("inspector.galaxy.system_subtitle");
+                : string.Create(CultureInfo.InvariantCulture, $"{designationText} · {statusText}");
             summary = isSimRevealed
                 ? _localization.Format("inspector.galaxy.summary_ready", sysName, sunCount, sunWord, planetCount)
                 : _localization.Format("inspector.galaxy.summary_locked", sysName, sunCount, sunWord, planetCount);
+            headerDetail = string.Create(CultureInfo.InvariantCulture, $"{designationText}\n{statusText}");
 
-            properties.Add(new(
-                PropLabel("Designation"),
-                isHome ? _localization.Get("inspector.galaxy.home_beacon") : _localization.Get("inspector.galaxy.foreign_system"),
-                isHome ? InspectorPropertyTone.AccentBrass : InspectorPropertyTone.Neutral));
-            properties.Add(new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan));
-            properties.Add(new(PropLabel("Suns"), string.Create(CultureInfo.InvariantCulture, $"{sunCount} · {primarySunText}"), InspectorPropertyTone.AccentBrass));
-            properties.Add(new(PropLabel("Planets"), _localization.Format("inspector.galaxy.planets_moons", planetCount), InspectorPropertyTone.AccentCyan));
-            properties.Add(new(PropLabel("Hyperlanes"), hyperlaneText, InspectorPropertyTone.AccentCyan));
-            properties.Add(new(PropLabel("Status"), statusText, statusTone));
-            properties.Add(new(PropLabel("DrillDown"), drillDownText, isSimRevealed ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted));
+            properties.Add(new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan, designationText));
+            properties.Add(new(PropLabel("Suns"), string.Create(CultureInfo.InvariantCulture, $"{sunCount} · {spectralName}"), InspectorPropertyTone.AccentBrass, string.Create(CultureInfo.InvariantCulture, $"{sunCount} {sunWord} · {primarySunText}")));
+            properties.Add(new(PropLabel("Planets"), _localization.Format("inspector.galaxy.planets_short", planetCount), statusTone, string.Create(CultureInfo.InvariantCulture, $"{_localization.Format("inspector.galaxy.planets_moons", planetCount)} — {statusText}")));
+            properties.Add(new(PropLabel("Hyperlanes"), hyperlaneText, InspectorPropertyTone.AccentCyan, statusText));
+            properties.Add(new(PropLabel("DrillDown"), drillDownText, isSimRevealed ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted, statusText));
         }
         else if (obj == SpaceObjectKind.JumpGate)
         {
             string hyperlaneText = ResolveVisibleHyperlaneSummary(campaign, galMap, canonicalCoord, isFogEnabled);
+            string roleText = _localization.Get("inspector.galaxy.jump_gate_role");
             title = _localization.Get("inspector.galaxy.jump_gate_title");
             subtitle = _localization.Format("inspector.galaxy.jump_gate_sub", campaign.Universe.Name);
             summary = _localization.Get("inspector.galaxy.jump_gate_sum");
-            properties.Add(new(PropLabel("Role"), _localization.Get("inspector.galaxy.jump_gate_role"), InspectorPropertyTone.AccentCyan));
-            properties.Add(new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan));
-            properties.Add(new(PropLabel("Hyperlanes"), hyperlaneText, InspectorPropertyTone.AccentCyan));
+            headerDetail = roleText;
+            properties.Add(new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan, roleText));
+            properties.Add(new(PropLabel("Hyperlanes"), hyperlaneText, InspectorPropertyTone.AccentCyan, roleText));
             properties.Add(new(PropLabel("Traversal"), _localization.Get("inspector.starsys.passable_1mp"), InspectorPropertyTone.Positive));
         }
         else if (obj == SpaceObjectKind.Nebula)
         {
+            string sectorNote = _localization.Format("inspector.galaxy.nebula_sector", coordBadge);
             title = _localization.Get("inspector.galaxy.nebula_title");
             subtitle = _localization.Format("inspector.galaxy.nebula_sub", campaign.Universe.Name);
             summary = _localization.Get("inspector.galaxy.nebula_sum");
-            properties.Add(new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan));
-            properties.Add(new(PropLabel("Sector"), _localization.Format("inspector.galaxy.nebula_sector", coordBadge), InspectorPropertyTone.Neutral));
-            properties.Add(new(PropLabel("Traversal"), _localization.Get("inspector.starsys.passable_1mp"), InspectorPropertyTone.Positive));
+            headerDetail = sectorNote;
+            properties.Add(new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan, sectorNote));
+            properties.Add(new(PropLabel("Traversal"), _localization.Get("inspector.starsys.passable_1mp"), InspectorPropertyTone.Positive, sectorNote));
         }
         else
         {
+            string sectorNote = _localization.Format("inspector.galaxy.void_sector", coordBadge);
+            string traversalNote = _localization.Get("inspector.starsys.passable_1mp");
             title = _localization.Get("inspector.galaxy.title");
             subtitle = _localization.Format("inspector.galaxy.void_sub", campaign.Universe.Name);
             summary = _localization.Format("inspector.galaxy.void_sum", coordBadge);
-            properties.Add(new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan));
-            properties.Add(new(PropLabel("Sector"), _localization.Format("inspector.galaxy.void_sector", coordBadge), InspectorPropertyTone.Neutral));
-            properties.Add(new(PropLabel("Traversal"), _localization.Get("inspector.starsys.passable_1mp"), InspectorPropertyTone.Positive));
+            headerDetail = string.Create(CultureInfo.InvariantCulture, $"{sectorNote} · {traversalNote}");
+            properties.Add(new(PropLabel("Quadrant"), quadrantLabel, InspectorPropertyTone.AccentCyan, sectorNote));
             properties.Add(new(
                 PropLabel("Visibility"),
                 vis == VisibilityState.Visible
                     ? _localization.Get("inspector.starsys.vis_active")
                     : _localization.Get("inspector.galaxy.vis_surveyed"),
-                vis == VisibilityState.Visible ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted));
+                vis == VisibilityState.Visible ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted,
+                traversalNote));
         }
 
         if (unitStats is not null)
@@ -201,6 +209,10 @@ public sealed partial class SelectionInspectorPresenter
                 string.Create(CultureInfo.InvariantCulture, $"{unitStats.OwnerDisplay} · {unitStats.DisplayName} ({unitStats.StatusSummary}) · {_localization.Format("hud.context.vis_format", unitStats.VisionRadius)}"),
                 unitStats.IsPlayerOwned ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Warning));
         }
+
+        string headerTooltip = string.IsNullOrWhiteSpace(headerDetail)
+            ? string.Create(CultureInfo.InvariantCulture, $"{subtitle}\n{summary}")
+            : string.Create(CultureInfo.InvariantCulture, $"{subtitle}\n{headerDetail}\n{summary}");
 
         return new SelectionInspectorSnapshot(
             Scale: MapScale.Galaxy,
@@ -214,7 +226,7 @@ public sealed partial class SelectionInspectorPresenter
             UnitStats: unitStats,
             ControlsHint: _localization.Format("inspector.galaxy.hint_main", activePlanetName),
             StatusNotice: statusNotice,
-            HeaderTooltip: string.Create(CultureInfo.InvariantCulture, $"{subtitle}\n{summary}"));
+            HeaderTooltip: headerTooltip);
     }
 
     private static SpaceUnitState? ResolveSpaceUnit(IReadOnlyList<SpaceUnitState> units, int? unitId)

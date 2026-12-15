@@ -56,8 +56,8 @@ public partial class CommandLedgerHud : CanvasLayer
         (LedgerTabKind.Rankings, "F7", "rankings"),
     ];
 
-    private const float CompactHudWidthThreshold = 1460.0f;
-    private const float CompactDockWidthThreshold = 1640.0f;
+    private const float CompactHudWidthThreshold = 1180.0f;
+    private const float CompactDockWidthThreshold = 1360.0f;
     private const int MaxInspectorPropertyChips = 14;
 
     private sealed record InspectorPropertyChip(
@@ -332,6 +332,7 @@ public partial class CommandLedgerHud : CanvasLayer
     {
         SubscribeToLocalization();
         SubscribeToUndoRedo();
+        SubscribeToThemeChanges();
         ApplyLocalization();
     }
 
@@ -339,6 +340,7 @@ public partial class CommandLedgerHud : CanvasLayer
     {
         UnsubscribeFromLocalization();
         UnsubscribeFromUndoRedo();
+        UnsubscribeFromThemeChanges();
     }
 
     private void SubscribeToLocalization()
@@ -623,7 +625,7 @@ public partial class CommandLedgerHud : CanvasLayer
             _topBarFlow.Alignment = compact ? FlowContainer.AlignmentMode.Center : FlowContainer.AlignmentMode.Begin;
         }
 
-        float toolbarTop = MathF.Max(compact ? 142.0f : 84.0f, GetTopBarBottomEdge() > 0.0f ? GetTopBarBottomEdge() + 8.0f : 0.0f);
+        float toolbarTop = MathF.Max(compact ? 104.0f : 60.0f, GetTopBarBottomEdge() > 0.0f ? GetTopBarBottomEdge() + 6.0f : 0.0f);
         if (_cityToolbarPanel is not null)
         {
             _cityToolbarPanel.OffsetTop = toolbarTop;
@@ -647,13 +649,13 @@ public partial class CommandLedgerHud : CanvasLayer
 
         if (_contextCardPanel is not null)
         {
-            float cardWidth = compact ? MathF.Max(300.0f, MathF.Min(390.0f, width - 28.0f)) : 460.0f;
+            float cardWidth = compact ? MathF.Max(260.0f, MathF.Min(310.0f, width - 20.0f)) : 350.0f;
             _contextCardPanel.CustomMinimumSize = new Vector2(cardWidth, 0.0f);
-            _contextCardPanel.OffsetRight = 14.0f + cardWidth;
+            _contextCardPanel.OffsetRight = 10.0f + cardWidth;
 
             float bottomOffset = width > 0.0f && width < 640.0f
-                ? -210.0f
-                : (width > 0.0f && width < 1380.0f ? -132.0f : -14.0f);
+                ? -156.0f
+                : (width > 0.0f && width < 1180.0f ? -96.0f : -10.0f);
             _contextCardPanel.OffsetBottom = bottomOffset;
 
             if (_inspectorPropertiesGrid is not null)

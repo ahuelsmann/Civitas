@@ -20,13 +20,13 @@ public partial class CommandLedgerHud
         };
         _progressionPreviewPanel.AddThemeStyleboxOverride(
             "panel",
-            CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 14, marginV: 10));
+            CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 11, marginV: 8));
 
         var previewVbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        previewVbox.AddThemeConstantOverride("separation", 6);
+        previewVbox.AddThemeConstantOverride("separation", 5);
 
         var headerRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        headerRow.AddThemeConstantOverride("separation", 10);
+        headerRow.AddThemeConstantOverride("separation", 8);
 
         _progressionPreviewTitleLabel = new Label
         {
@@ -36,7 +36,7 @@ public partial class CommandLedgerHud
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _progressionPreviewTitleLabel.AddThemeFontSizeOverride("font_size", 17);
+        _progressionPreviewTitleLabel.AddThemeFontSizeOverride("font_size", 14);
         _progressionPreviewTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
         _progressionPreviewBadgeLabel = new Label
@@ -45,7 +45,7 @@ public partial class CommandLedgerHud
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _progressionPreviewBadgeLabel.AddThemeFontSizeOverride("font_size", 15);
+        _progressionPreviewBadgeLabel.AddThemeFontSizeOverride("font_size", 13);
         _progressionPreviewBadgeLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
 
         _progressionUnlockButton = new Button
@@ -55,7 +55,7 @@ public partial class CommandLedgerHud
             Disabled = true,
             TooltipText = Loc.Get("hud.ledger.unlock_tooltip"),
         };
-        CivitasUiTheme.ApplyPillButtonTheme(_progressionUnlockButton, isActive: false, brassAccent: true, padH: 14, padV: 6, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_progressionUnlockButton, isActive: false, brassAccent: true, padH: 10, padV: 4, fontSize: 13);
         _progressionUnlockButton.Pressed += OnUnlockProgressionNodePressed;
 
         headerRow.AddChild(_progressionPreviewTitleLabel);
@@ -68,7 +68,7 @@ public partial class CommandLedgerHud
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _progressionPreviewImpactLabel.AddThemeFontSizeOverride("font_size", 15);
+        _progressionPreviewImpactLabel.AddThemeFontSizeOverride("font_size", 13);
         _progressionPreviewImpactLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
         previewVbox.AddChild(headerRow);
@@ -275,7 +275,7 @@ public partial class CommandLedgerHud
             ProgressionNodeStatus.Available => CivitasUiTheme.CyanAccent,
             ProgressionNodeStatus.InsufficientCredits => CivitasUiTheme.BrassAccent,
             ProgressionNodeStatus.ForbiddenByExclusiveBranch or ProgressionNodeStatus.ForbiddenByCrossTreeConstraint =>
-                new Color(0.95f, 0.42f, 0.36f, 1.0f),
+                CivitasUiTheme.DangerAccent,
             _ => CivitasUiTheme.TextSecondary,
         };
 }

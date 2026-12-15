@@ -8,6 +8,13 @@ namespace Civitas.Client;
 
 public partial class CommandLedgerHud
 {
+    private PanelContainer _resourcePanel = null!;
+    private PanelContainer _scalePanel = null!;
+    private readonly List<Control> _topBarDividers = [];
+    private readonly List<Control> _topBarIcons = [];
+    private readonly List<ColorRect> _zoomThresholdTicks = [];
+    private StyleBoxFlat _zoomSegmentStyle = null!;
+
     internal float GetTopBarBottomEdge()
     {
         if (_topBarFlow is null || !_topBarFlow.Visible)
@@ -75,7 +82,7 @@ public partial class CommandLedgerHud
         }
 
         _renderedDevToolsOpen = isOpen;
-        CivitasUiTheme.ApplyPillButtonTheme(_devToolsButton, isActive: isOpen, brassAccent: false, padH: 9, padV: 5, fontSize: 14);
+        CivitasUiTheme.ApplyPillButtonTheme(_devToolsButton, isActive: isOpen, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
     }
 #endif
 
@@ -162,7 +169,7 @@ public partial class CommandLedgerHud
         _renderedScale = activeScale;
         foreach ((MapScale scale, Button button) in _scaleButtons)
         {
-            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: scale == activeScale, brassAccent: false, padH: 11, padV: 6, fontSize: 16);
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: scale == activeScale, brassAccent: false, padH: 8, padV: 3, fontSize: 13);
         }
     }
 
@@ -175,40 +182,40 @@ public partial class CommandLedgerHud
             AnchorRight = 1.0f,
             AnchorTop = 0.0f,
             AnchorBottom = 0.0f,
-            OffsetLeft = 14.0f,
-            OffsetRight = -14.0f,
-            OffsetTop = 14.0f,
-            OffsetBottom = 148.0f,
+            OffsetLeft = 10.0f,
+            OffsetRight = -10.0f,
+            OffsetTop = 10.0f,
+            OffsetBottom = 104.0f,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _topBarFlow.AddThemeConstantOverride("h_separation", 12);
-        _topBarFlow.AddThemeConstantOverride("v_separation", 8);
+        _topBarFlow.AddThemeConstantOverride("h_separation", 8);
+        _topBarFlow.AddThemeConstantOverride("v_separation", 6);
 
-        var resourcePanel = new PanelContainer
+        _resourcePanel = new PanelContainer
         {
             Name = "ResourceStripPanel",
-            CustomMinimumSize = new Vector2(0.0f, 52.0f),
+            CustomMinimumSize = new Vector2(0.0f, 38.0f),
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        resourcePanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 16, marginV: 8));
+        _resourcePanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 11, marginV: 5));
 
         var resourceRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        resourceRow.AddThemeConstantOverride("separation", 10);
+        resourceRow.AddThemeConstantOverride("separation", 7);
 
-        (_foodBox, _foodNameLabel, _foodValueLabel, _foodRateLabel) = CreateResourceChip("Food", Loc.Get("hud.top.food"), ResourceIconKind.Food, CivitasUiTheme.FoodAccent);
-        (_materialsBox, _materialsNameLabel, _materialsValueLabel, _materialsRateLabel) = CreateResourceChip("Materials", Loc.Get("hud.top.materials"), ResourceIconKind.Materials, CivitasUiTheme.MaterialsAccent);
-        (_energyBox, _energyNameLabel, _energyValueLabel, _energyRateLabel) = CreateResourceChip("Energy", Loc.Get("hud.top.energy"), ResourceIconKind.Energy, CivitasUiTheme.EnergyAccent);
-        (_creditsBox, _creditsNameLabel, _creditsValueLabel, _creditsRateLabel) = CreateResourceChip("Credits", Loc.Get("hud.top.credits"), ResourceIconKind.Credits, CivitasUiTheme.CreditsAccent);
+        (_foodBox, _foodNameLabel, _foodValueLabel, _foodRateLabel) = CreateResourceChip("Food", Loc.Get("hud.top.food"), ResourceIconKind.Food, () => CivitasUiTheme.FoodAccent);
+        (_materialsBox, _materialsNameLabel, _materialsValueLabel, _materialsRateLabel) = CreateResourceChip("Materials", Loc.Get("hud.top.materials"), ResourceIconKind.Materials, () => CivitasUiTheme.MaterialsAccent);
+        (_energyBox, _energyNameLabel, _energyValueLabel, _energyRateLabel) = CreateResourceChip("Energy", Loc.Get("hud.top.energy"), ResourceIconKind.Energy, () => CivitasUiTheme.EnergyAccent);
+        (_creditsBox, _creditsNameLabel, _creditsValueLabel, _creditsRateLabel) = CreateResourceChip("Credits", Loc.Get("hud.top.credits"), ResourceIconKind.Credits, () => CivitasUiTheme.CreditsAccent);
 
         resourceRow.AddChild(_foodBox);
-        resourceRow.AddChild(CivitasUiTheme.CreateVerticalDivider(22.0f));
+        resourceRow.AddChild(TrackTopBarDivider(16.0f));
         resourceRow.AddChild(_materialsBox);
-        resourceRow.AddChild(CivitasUiTheme.CreateVerticalDivider(22.0f));
+        resourceRow.AddChild(TrackTopBarDivider(16.0f));
         resourceRow.AddChild(_energyBox);
-        resourceRow.AddChild(CivitasUiTheme.CreateVerticalDivider(22.0f));
+        resourceRow.AddChild(TrackTopBarDivider(16.0f));
         resourceRow.AddChild(_creditsBox);
-        resourcePanel.AddChild(resourceRow);
+        _resourcePanel.AddChild(resourceRow);
 
         _topLeftSpacer = new Control
         {
@@ -219,14 +226,14 @@ public partial class CommandLedgerHud
         _eraPanel = new PanelContainer
         {
             Name = "EraTurnPlaque",
-            CustomMinimumSize = new Vector2(0.0f, 52.0f),
+            CustomMinimumSize = new Vector2(0.0f, 38.0f),
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        _eraPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 16, marginV: 8));
+        _eraPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 11, marginV: 5));
 
         var eraRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        eraRow.AddThemeConstantOverride("separation", 12);
+        eraRow.AddThemeConstantOverride("separation", 8);
 
         _eraLabel = new Label
         {
@@ -234,7 +241,7 @@ public partial class CommandLedgerHud
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _eraLabel.AddThemeFontSizeOverride("font_size", 16);
+        _eraLabel.AddThemeFontSizeOverride("font_size", 12);
         _eraLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
 
         _turnLabel = new Label
@@ -243,11 +250,11 @@ public partial class CommandLedgerHud
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _turnLabel.AddThemeFontSizeOverride("font_size", 19);
+        _turnLabel.AddThemeFontSizeOverride("font_size", 14);
         _turnLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
         eraRow.AddChild(_eraLabel);
-        eraRow.AddChild(CivitasUiTheme.CreateVerticalDivider(22.0f));
+        eraRow.AddChild(TrackTopBarDivider(16.0f));
         eraRow.AddChild(_turnLabel);
         _eraPanel.AddChild(eraRow);
 
@@ -257,14 +264,14 @@ public partial class CommandLedgerHud
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
 
-        var scalePanel = new PanelContainer
+        _scalePanel = new PanelContainer
         {
             Name = "ScaleSwitcherPanel",
-            CustomMinimumSize = new Vector2(0.0f, 58.0f),
+            CustomMinimumSize = new Vector2(0.0f, 42.0f),
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        scalePanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 10, marginV: 6));
+        _scalePanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 8, marginV: 4));
 
         var scaleRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         scaleRow.AddThemeConstantOverride("separation", 6);
@@ -274,14 +281,14 @@ public partial class CommandLedgerHud
             Name = "ScaleButtonsAndZoomBarColumn",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        scaleButtonsColumn.AddThemeConstantOverride("separation", 4);
+        scaleButtonsColumn.AddThemeConstantOverride("separation", 3);
 
         var scaleButtonsRow = new HBoxContainer
         {
             Name = "ScaleButtonsRow",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        scaleButtonsRow.AddThemeConstantOverride("separation", 5);
+        scaleButtonsRow.AddThemeConstantOverride("separation", 4);
 
         AddScaleButton(scaleButtonsRow, MapScale.City, Loc.Get("hud.top.scale_city"), "0", Loc.Get("hud.top.scale_city_tooltip"));
         AddScaleButton(scaleButtonsRow, MapScale.Planet, "Earth", "1", Loc.Format("hud.top.scale_planet_tooltip", "Earth"));
@@ -293,7 +300,7 @@ public partial class CommandLedgerHud
 
         scaleRow.AddChild(scaleButtonsColumn);
 
-        Control menuDivider = CivitasUiTheme.CreateVerticalDivider(30.0f);
+        Control menuDivider = TrackTopBarDivider(22.0f);
         menuDivider.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         scaleRow.AddChild(menuDivider);
 
@@ -303,18 +310,18 @@ public partial class CommandLedgerHud
             KeycapAccent.Amber,
             isActive: false,
             placement: KeycapPlacement.Leading,
-            padH: 10,
-            padV: 6,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 8,
+            padV: 3,
+            fontSize: 13,
+            keycapFontSize: 11,
             name: "TopBarMenuButton",
             tooltipText: Loc.Get("hud.top.menu_tooltip"));
         _menuButton.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        CivitasUiTheme.ApplyPillButtonTheme(_menuButton, isActive: false, brassAccent: true, padH: 10, padV: 6, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_menuButton, isActive: false, brassAccent: true, padH: 8, padV: 3, fontSize: 13);
         _menuButton.Pressed += () => _callbacks?.OpenPauseMenu();
         scaleRow.AddChild(_menuButton);
 #if DEBUG
-        Control devDivider = CivitasUiTheme.CreateVerticalDivider(30.0f);
+        Control devDivider = TrackTopBarDivider(22.0f);
         devDivider.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         scaleRow.AddChild(devDivider);
 
@@ -324,26 +331,33 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Leading,
-            padH: 9,
-            padV: 5,
-            fontSize: 14,
-            keycapFontSize: 12,
+            padH: 7,
+            padV: 3,
+            fontSize: 12,
+            keycapFontSize: 11,
             name: "TopBarDevToolsButton",
             tooltipText: Loc.Get("devtools.pill_tooltip"));
         _devToolsButton.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        CivitasUiTheme.ApplyPillButtonTheme(_devToolsButton, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 14);
+        CivitasUiTheme.ApplyPillButtonTheme(_devToolsButton, isActive: false, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
         _devToolsButton.Pressed += () => _callbacks?.ToggleDeveloperTools();
         scaleRow.AddChild(_devToolsButton);
 #endif
-        scalePanel.AddChild(scaleRow);
+        _scalePanel.AddChild(scaleRow);
 
-        _topBarFlow.AddChild(resourcePanel);
+        _topBarFlow.AddChild(_resourcePanel);
         _topBarFlow.AddChild(_topLeftSpacer);
         _topBarFlow.AddChild(_eraPanel);
         _topBarFlow.AddChild(_topRightSpacer);
-        _topBarFlow.AddChild(scalePanel);
+        _topBarFlow.AddChild(_scalePanel);
 
         root.AddChild(_topBarFlow);
+    }
+
+    private Control TrackTopBarDivider(float height)
+    {
+        Control divider = CivitasUiTheme.CreateVerticalDivider(height);
+        _topBarDividers.Add(divider);
+        return divider;
     }
 
     private Panel BuildZoomProgressBar()
@@ -351,25 +365,12 @@ public partial class CommandLedgerHud
         _zoomProgressTrack = new Panel
         {
             Name = "ZoomProgressTrack",
-            CustomMinimumSize = new Vector2(0.0f, 8.0f),
+            CustomMinimumSize = new Vector2(0.0f, 5.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _zoomProgressTrack.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(0.027f, 0.047f, 0.082f, 0.94f),
-            BorderColor = CivitasUiTheme.CyanBorder with { A = 0.30f },
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-            CornerRadiusTopLeft = 3,
-            CornerRadiusTopRight = 3,
-            CornerRadiusBottomLeft = 3,
-            CornerRadiusBottomRight = 3,
-        });
 
-        var segmentStyle = new StyleBoxFlat
+        _zoomSegmentStyle = new StyleBoxFlat
         {
             BgColor = CivitasUiTheme.CyanAccent with { A = 0.16f },
             CornerRadiusTopLeft = 2,
@@ -396,7 +397,7 @@ public partial class CommandLedgerHud
                 Visible = false,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
-            highlight.AddThemeStyleboxOverride("panel", segmentStyle);
+            highlight.AddThemeStyleboxOverride("panel", _zoomSegmentStyle);
             _zoomSegmentHighlights[i] = highlight;
             _zoomProgressTrack.AddChild(highlight);
         }
@@ -415,16 +416,6 @@ public partial class CommandLedgerHud
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _zoomProgressFill.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = CivitasUiTheme.CyanAccent with { A = 0.78f },
-            CornerRadiusTopLeft = 2,
-            CornerRadiusBottomLeft = 2,
-            CornerRadiusTopRight = 1,
-            CornerRadiusBottomRight = 1,
-            ShadowColor = CivitasUiTheme.CyanAccent with { A = 0.45f },
-            ShadowSize = 2,
-        });
         _zoomProgressTrack.AddChild(_zoomProgressFill);
 
         for (int i = 1; i < ZoomProgressCalculator.ScaleCount; i++)
@@ -444,6 +435,7 @@ public partial class CommandLedgerHud
                 Color = CivitasUiTheme.TextPrimary with { A = 0.45f },
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
+            _zoomThresholdTicks.Add(tick);
             _zoomProgressTrack.AddChild(tick);
         }
 
@@ -460,6 +452,51 @@ public partial class CommandLedgerHud
             OffsetBottom = 1.0f,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
+        _zoomProgressTrack.AddChild(_zoomProgressMarker);
+        ApplyZoomProgressBarTheme();
+
+        return _zoomProgressTrack;
+    }
+
+    private void ApplyZoomProgressBarTheme()
+    {
+        if (_zoomProgressTrack is null)
+        {
+            return;
+        }
+
+        _zoomProgressTrack.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = CivitasUiTheme.ActivePalette.ZoomTrackBg,
+            BorderColor = CivitasUiTheme.CyanBorder with { A = 0.34f },
+            BorderWidthLeft = 1,
+            BorderWidthTop = 1,
+            BorderWidthRight = 1,
+            BorderWidthBottom = 1,
+            CornerRadiusTopLeft = 3,
+            CornerRadiusTopRight = 3,
+            CornerRadiusBottomLeft = 3,
+            CornerRadiusBottomRight = 3,
+        });
+
+        _zoomSegmentStyle.BgColor = CivitasUiTheme.CyanAccent with { A = 0.16f };
+
+        _zoomProgressFill.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = CivitasUiTheme.CyanAccent with { A = 0.80f },
+            CornerRadiusTopLeft = 2,
+            CornerRadiusBottomLeft = 2,
+            CornerRadiusTopRight = 1,
+            CornerRadiusBottomRight = 1,
+            ShadowColor = CivitasUiTheme.CyanAccent with { A = 0.40f },
+            ShadowSize = 2,
+        });
+
+        foreach (ColorRect tick in _zoomThresholdTicks)
+        {
+            tick.Color = CivitasUiTheme.TextPrimary with { A = 0.45f };
+        }
+
         _zoomProgressMarker.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
             BgColor = CivitasUiTheme.TextPrimary,
@@ -472,12 +509,9 @@ public partial class CommandLedgerHud
             CornerRadiusTopRight = 2,
             CornerRadiusBottomLeft = 2,
             CornerRadiusBottomRight = 2,
-            ShadowColor = CivitasUiTheme.CyanAccent with { A = 0.85f },
-            ShadowSize = 3,
+            ShadowColor = CivitasUiTheme.CyanAccent with { A = 0.80f },
+            ShadowSize = 2,
         });
-        _zoomProgressTrack.AddChild(_zoomProgressMarker);
-
-        return _zoomProgressTrack;
     }
 
     private void AddScaleButton(HBoxContainer parent, MapScale scale, string label, string keycapText, string tooltip)
@@ -488,10 +522,10 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Leading,
-            padH: 11,
-            padV: 6,
-            fontSize: 16,
-            keycapFontSize: 13,
+            padH: 8,
+            padV: 3,
+            fontSize: 13,
+            keycapFontSize: 11,
             name: string.Create(CultureInfo.InvariantCulture, $"ScaleButton_{scale}"),
             tooltipText: tooltip);
         button.Pressed += () => _callbacks?.JumpToScale(scale);
@@ -499,11 +533,11 @@ public partial class CommandLedgerHud
         parent.AddChild(button);
     }
 
-    private static (Control Container, Label NameLabel, Label ValueLabel, Label RateLabel) CreateResourceChip(
+    private (Control Container, Label NameLabel, Label ValueLabel, Label RateLabel) CreateResourceChip(
         string chipKey,
         string displayName,
         ResourceIconKind iconKind,
-        Color accentColor)
+        Func<Color> accentSelector)
     {
         var chip = new HBoxContainer
         {
@@ -511,10 +545,11 @@ public partial class CommandLedgerHud
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        chip.AddThemeConstantOverride("separation", 6);
+        chip.AddThemeConstantOverride("separation", 4);
 
-        Control icon = CivitasUiTheme.CreateVectorIcon(iconKind, accentColor, 18.0f);
+        Control icon = CivitasUiTheme.CreateVectorIcon(iconKind, accentSelector, 14.0f);
         icon.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        _topBarIcons.Add(icon);
 
         var nameLabel = new Label
         {
@@ -522,7 +557,7 @@ public partial class CommandLedgerHud
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        nameLabel.AddThemeFontSizeOverride("font_size", 16);
+        nameLabel.AddThemeFontSizeOverride("font_size", 12);
         nameLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
         var valueLabel = new Label
@@ -531,7 +566,7 @@ public partial class CommandLedgerHud
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        valueLabel.AddThemeFontSizeOverride("font_size", 18);
+        valueLabel.AddThemeFontSizeOverride("font_size", 14);
         valueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
         var rateLabel = new Label
@@ -540,8 +575,8 @@ public partial class CommandLedgerHud
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        rateLabel.AddThemeFontSizeOverride("font_size", 16);
-        rateLabel.AddThemeColorOverride("font_color", accentColor);
+        rateLabel.AddThemeFontSizeOverride("font_size", 12);
+        rateLabel.AddThemeColorOverride("font_color", accentSelector());
 
         chip.AddChild(icon);
         chip.AddChild(nameLabel);

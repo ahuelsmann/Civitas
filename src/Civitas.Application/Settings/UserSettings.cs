@@ -52,6 +52,16 @@ public sealed record UserSettings
     public const string WindowWindowed = "Windowed";
     public const string WindowFullscreen = "Fullscreen";
 
+    public const string UiThemeTacticalNeon = "TacticalNeon";
+    public const string UiThemeImperialBrass = "ImperialBrass";
+    public const string UiThemeDeepSpaceEmerald = "DeepSpaceEmerald";
+    public const string UiThemeHighContrast = "HighContrast";
+
+    public const int MinUiScalePercent = 75;
+    public const int MaxUiScalePercent = 125;
+    public const int DefaultUiScalePercent = 100;
+    public const int UiScaleStepPercent = 5;
+
     /// <summary>Gets the canonical default settings snapshot.</summary>
     public static UserSettings Default { get; } = new();
 
@@ -70,6 +80,10 @@ public sealed record UserSettings
     /// <summary>Gets the supported window start modes.</summary>
     public static IReadOnlyList<string> SupportedWindowStartModes { get; } =
         [WindowMaximized, WindowWindowed, WindowFullscreen];
+
+    /// <summary>Gets the supported live-switchable HUD themes.</summary>
+    public static IReadOnlyList<string> SupportedUiThemes { get; } =
+        [UiThemeTacticalNeon, UiThemeImperialBrass, UiThemeDeepSpaceEmerald, UiThemeHighContrast];
 
     /// <summary>Gets the preferred BCP-47 UI language code (<c>de-DE</c> or <c>en-US</c>).</summary>
     public string LanguageCode { get; init; } = DefaultLanguageCode;
@@ -110,6 +124,12 @@ public sealed record UserSettings
     /// <summary>Gets the startup window mode (<c>Maximized</c>, <c>Windowed</c>, or <c>Fullscreen</c>).</summary>
     public string WindowStartMode { get; init; } = WindowMaximized;
 
+    /// <summary>Gets the active UI visual theme identifier (<c>TacticalNeon</c>, <c>ImperialBrass</c>, <c>DeepSpaceEmerald</c>, or <c>HighContrast</c>).</summary>
+    public string UiThemeId { get; init; } = UiThemeTacticalNeon;
+
+    /// <summary>Gets the user UI scale percentage multiplier in [75, 125] (step 5%, default 100).</summary>
+    public int UiScalePercent { get; init; } = DefaultUiScalePercent;
+
     /// <summary>
     /// Returns a normalized copy with every enum-like string canonicalized and all numeric values clamped
     /// to safe, finite ranges (protecting against hand-edited JSON anomalies).
@@ -129,6 +149,8 @@ public sealed record UserSettings
         float normalizedMusic = ClampVolume(MusicVolume, DefaultMusicVolume);
         float normalizedSfx = ClampVolume(SfxVolume, DefaultSfxVolume);
         string normalizedWindow = NormalizeWindowStartMode(WindowStartMode);
+        string normalizedUiTheme = NormalizeUiThemeId(UiThemeId);
+        int normalizedUiScalePercent = NormalizeUiScalePercent(UiScalePercent);
 
         if (string.Equals(LanguageCode, normalizedLanguage, StringComparison.Ordinal) &&
             string.Equals(DefaultViewMode, normalizedViewMode, StringComparison.Ordinal) &&
@@ -142,7 +164,9 @@ public sealed record UserSettings
             MasterVolume.Equals(normalizedMaster) &&
             MusicVolume.Equals(normalizedMusic) &&
             SfxVolume.Equals(normalizedSfx) &&
-            string.Equals(WindowStartMode, normalizedWindow, StringComparison.Ordinal))
+            string.Equals(WindowStartMode, normalizedWindow, StringComparison.Ordinal) &&
+            string.Equals(UiThemeId, normalizedUiTheme, StringComparison.Ordinal) &&
+            UiScalePercent == normalizedUiScalePercent)
         {
             return this;
         }
@@ -162,6 +186,8 @@ public sealed record UserSettings
             MusicVolume = normalizedMusic,
             SfxVolume = normalizedSfx,
             WindowStartMode = normalizedWindow,
+            UiThemeId = normalizedUiTheme,
+            UiScalePercent = normalizedUiScalePercent,
         };
     }
 
@@ -307,6 +333,51 @@ public sealed record UserSettings
     /// <summary>Clamps Dawn duration seconds into [<see cref="MinDawnDurationSeconds"/>, <see cref="MaxDawnDurationSeconds"/>], falling back on non-finite values.</summary>
     public static float ClampDawnDurationSeconds(float value) =>
         ClampDurationSeconds(value, MinDawnDurationSeconds, MaxDawnDurationSeconds, DefaultDawnDurationSeconds);
+
+    /// <summary>Normalizes a UI theme identifier into one of the four canonical theme IDs.</summary>
+    public static string NormalizeUiThemeId(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return UiThemeTacticalNeon;
+        }
+
+        string trimmed = value.Trim();
+        if (string.Equals(trimmed, UiThemeTacticalNeon, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "Tactical Neon", StringComparison.OrdinalIgnoreCase))
+        {
+            return UiThemeTacticalNeon;
+        }
+
+        if (string.Equals(trimmed, UiThemeImperialBrass, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "Imperial Brass", StringComparison.OrdinalIgnoreCase))
+        {
+            return UiThemeImperialBrass;
+        }
+
+        if (string.Equals(trimmed, UiThemeDeepSpaceEmerald, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "Deep Space Emerald", StringComparison.OrdinalIgnoreCase))
+        {
+            return UiThemeDeepSpaceEmerald;
+        }
+
+        if (string.Equals(trimmed, UiThemeHighContrast, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "High Contrast", StringComparison.OrdinalIgnoreCase))
+        {
+            return UiThemeHighContrast;
+        }
+
+        return UiThemeTacticalNeon;
+    }
+
+    /// <summary>Clamps and snaps the UI scale percentage into [<see cref="MinUiScalePercent"/>, <see cref="MaxUiScalePercent"/>] in 5% steps.</summary>
+    public static int NormalizeUiScalePercent(int value)
+    {
+        int clamped = Math.Clamp(value, MinUiScalePercent, MaxUiScalePercent);
+        int offset = clamped - MinUiScalePercent;
+        int snappedOffset = ((offset + (UiScaleStepPercent / 2)) / UiScaleStepPercent) * UiScaleStepPercent;
+        return Math.Clamp(MinUiScalePercent + snappedOffset, MinUiScalePercent, MaxUiScalePercent);
+    }
 
     private static float ClampDurationSeconds(float value, float min, float max, float fallback) =>
         float.IsFinite(value)

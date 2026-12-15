@@ -464,7 +464,8 @@ internal sealed class SelectionInspectorPresenterTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(solSnap.Title, Is.EqualTo("Sol"));
-            Assert.That(solSnap.Properties.Any(p => p.Label == "Designation" && p.Value.Contains("Home", StringComparison.Ordinal)), Is.True);
+            Assert.That(solSnap.Properties, Has.Count.LessThanOrEqualTo(5));
+            Assert.That(solSnap.HeaderTooltip, Does.Contain("Home"));
             Assert.That(solSnap.Properties.Any(p => p.Label == "Suns"), Is.True);
             Assert.That(solSnap.Properties.Any(p => p.Label == "Planets"), Is.True);
             Assert.That(solSnap.Properties.Any(p => p.Label == "Hyperlanes"), Is.True);
@@ -482,7 +483,9 @@ internal sealed class SelectionInspectorPresenterTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(foreignSnap.Title, Is.EqualTo(foreign.Name));
-            Assert.That(foreignSnap.Properties.Any(p => p.Label == "Designation" && p.Value == "Foreign Star System"), Is.True);
+            Assert.That(foreignSnap.Properties, Has.Count.LessThanOrEqualTo(5));
+            Assert.That(foreignSnap.Subtitle, Does.Contain("Foreign Star System"));
+            Assert.That(foreignSnap.HeaderTooltip, Does.Contain("Foreign Star System"));
             Assert.That(foreignSnap.Properties.Any(p => p.Label == "Suns" && p.Value.Contains(foreign.PrimarySun.SpectralClass.GetDisplayName(), StringComparison.Ordinal)), Is.True);
         }
 

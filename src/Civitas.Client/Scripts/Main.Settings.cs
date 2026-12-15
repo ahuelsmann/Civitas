@@ -35,6 +35,8 @@ public partial class Main
 
         _desiredSettings = loaded;
         _compositionRoot.LocalizationService.SetLanguage(loaded.GetLanguage());
+        CivitasUiTheme.SetActiveTheme(loaded.UiThemeId);
+        ApplyResponsiveUiScale(loaded.UiScalePercent);
         ApplyAudioSettings(loaded);
         ApplyWindowStartMode(loaded.WindowStartMode);
         return loaded;
@@ -91,6 +93,8 @@ public partial class Main
 
     private void PreviewUserSettingsFromPauseMenu(UserSettings preview)
     {
+        CivitasUiTheme.SetActiveTheme(preview.UiThemeId);
+        ApplyResponsiveUiScale(preview.UiScalePercent);
         ApplyAudioSettings(preview);
         _cameraRig?.SetNavigationSpeeds(preview.ZoomSpeed, preview.PanSpeed);
         if (_sceneBuilder is not null && _cameraRig is not null)
@@ -234,6 +238,11 @@ public partial class Main
     private void ApplyLiveUserSettings(UserSettings settings, bool forceAll)
     {
         _compositionRoot.LocalizationService.SetLanguage(settings.GetLanguage());
+        CivitasUiTheme.SetActiveTheme(settings.UiThemeId);
+        if (forceAll || _lastAppliedSettings?.UiScalePercent != settings.UiScalePercent)
+        {
+            ApplyResponsiveUiScale(settings.UiScalePercent);
+        }
 
         if (_cameraRig is not null)
         {

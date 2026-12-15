@@ -22,34 +22,23 @@ internal enum KeycapPlacement
 /// </summary>
 internal static class HudKeycapFactory
 {
-    // Cyan Glow Palette (#38BDF8 border, #E0F9FF text, #092238 fill, #22D3EE soft glow)
-    private static readonly Color CyanFill = Color.FromHtml("#092238") with { A = 0.96f };
-    private static readonly Color CyanFillActive = Color.FromHtml("#103D63") with { A = 0.98f };
-    private static readonly Color CyanFillDisabled = Color.FromHtml("#061523") with { A = 0.68f };
-    private static readonly Color CyanBorder = Color.FromHtml("#38BDF8");
-    private static readonly Color CyanBorderActive = Color.FromHtml("#7DD3FC");
-    private static readonly Color CyanBorderDisabled = Color.FromHtml("#38BDF8") with { A = 0.24f };
-    private static readonly Color CyanText = Color.FromHtml("#E0F9FF");
-    private static readonly Color CyanTextActive = Color.FromHtml("#F4FCFF");
-    private static readonly Color CyanOutline = Color.FromHtml("#04101C");
-    private static readonly Color CyanGlow = Color.FromHtml("#22D3EE") with { A = 0.48f };
-    private static readonly Color CyanGlowActive = Color.FromHtml("#22D3EE") with { A = 0.84f };
-
-    // Amber / Brass Glow Palette (#FBBF24 border, #FEF3C7 text, #2A1D08 fill, #F59E0B soft glow)
-    private static readonly Color AmberFill = Color.FromHtml("#2A1D08") with { A = 0.96f };
-    private static readonly Color AmberFillActive = Color.FromHtml("#4A310B") with { A = 0.98f };
-    private static readonly Color AmberFillDisabled = Color.FromHtml("#191205") with { A = 0.68f };
-    private static readonly Color AmberBorder = Color.FromHtml("#FBBF24");
-    private static readonly Color AmberBorderActive = Color.FromHtml("#FDE68A");
-    private static readonly Color AmberBorderDisabled = Color.FromHtml("#FBBF24") with { A = 0.24f };
-    private static readonly Color AmberText = Color.FromHtml("#FEF3C7");
-    private static readonly Color AmberTextActive = Color.FromHtml("#FFFBEB");
-    private static readonly Color AmberOutline = Color.FromHtml("#170E02");
-    private static readonly Color AmberGlow = Color.FromHtml("#F59E0B") with { A = 0.50f };
-    private static readonly Color AmberGlowActive = Color.FromHtml("#F59E0B") with { A = 0.85f };
-
-    private static readonly Dictionary<(KeycapAccent Accent, bool IsActive, bool IsDisabled, int PadH, int PadV), StyleBoxFlat> StyleCache = [];
+    private static readonly Dictionary<(string ThemeId, KeycapAccent Accent, bool IsActive, bool IsDisabled, int PadH, int PadV), StyleBoxFlat> StyleCache = [];
     private static readonly ConditionalWeakTable<Button, KeycapButtonBinding> ButtonBindings = [];
+    private static readonly ConditionalWeakTable<PanelContainer, KeycapBadgeBinding> BadgeBindings = [];
+    private static readonly ConditionalWeakTable<Label, HintLabelBinding> HintLabelBindings = [];
+
+    private sealed class KeycapBadgeBinding
+    {
+        public required Label KeycapLabel { get; init; }
+        public required KeycapAccent Accent { get; init; }
+        public required bool IsActive { get; init; }
+        public required string KeycapText { get; init; }
+    }
+
+    private sealed class HintLabelBinding
+    {
+        public required Label DescLabel { get; init; }
+    }
 
     private sealed class KeycapButtonBinding
     {
@@ -68,8 +57,17 @@ internal static class HudKeycapFactory
         string keycapText,
         KeycapAccent accent,
         bool isActive = false,
-        int fontSize = 13,
-        int? minWidthOverride = null)
+        int fontSize = 11,
+        int? minWidthOverride = null) =>
+        CreateKeycapBadgeInternal(keycapText, accent, isActive, fontSize, minWidthOverride, registerStandaloneBadge: true);
+
+    private static PanelContainer CreateKeycapBadgeInternal(
+        string keycapText,
+        KeycapAccent accent,
+        bool isActive,
+        int fontSize,
+        int? minWidthOverride,
+        bool registerStandaloneBadge)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(keycapText);
 
@@ -94,6 +92,17 @@ internal static class HudKeycapFactory
 
         pill.AddChild(label);
         ApplyKeycapBadgeStyle(pill, label, accent, isActive, isDisabled: false, keycapText);
+        if (registerStandaloneBadge)
+        {
+            BadgeBindings.Add(pill, new KeycapBadgeBinding
+            {
+                KeycapLabel = label,
+                Accent = accent,
+                IsActive = isActive,
+                KeycapText = keycapText,
+            });
+        }
+
         return pill;
     }
 
@@ -103,10 +112,10 @@ internal static class HudKeycapFactory
         KeycapAccent accent,
         bool isActive = false,
         KeycapPlacement placement = KeycapPlacement.Trailing,
-        int padH = 11,
-        int padV = 5,
-        int fontSize = 15,
-        int keycapFontSize = 13,
+        int padH = 8,
+        int padV = 3,
+        int fontSize = 13,
+        int keycapFontSize = 11,
         string? name = null,
         string? tooltipText = null)
     {
@@ -156,7 +165,7 @@ internal static class HudKeycapFactory
         };
         actionLabel.AddThemeFontSizeOverride("font_size", fontSize);
 
-        PanelContainer keycapBadge = CreateKeycapBadge(keycapText, accent, isActive, keycapFontSize);
+        PanelContainer keycapBadge = CreateKeycapBadgeInternal(keycapText, accent, isActive, keycapFontSize, minWidthOverride: null, registerStandaloneBadge: false);
         var keycapLabel = keycapBadge.GetNode<Label>("KeycapText");
 
         if (placement == KeycapPlacement.Leading)
@@ -202,8 +211,8 @@ internal static class HudKeycapFactory
         string keycapText,
         string description,
         KeycapAccent accent,
-        int fontSize = 14,
-        int keycapFontSize = 12)
+        int fontSize = 12,
+        int keycapFontSize = 11)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(keycapText);
         ArgumentNullException.ThrowIfNull(description);
@@ -224,10 +233,41 @@ internal static class HudKeycapFactory
         };
         descLabel.AddThemeFontSizeOverride("font_size", fontSize);
         descLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
+        HintLabelBindings.Add(descLabel, new HintLabelBinding { DescLabel = descLabel });
 
         row.AddChild(badge);
         row.AddChild(descLabel);
         return row;
+    }
+
+    public static void RefreshAllForActiveTheme()
+    {
+        StyleCache.Clear();
+
+        foreach ((Button button, KeycapButtonBinding binding) in ButtonBindings)
+        {
+            if (GodotObject.IsInstanceValid(button) && !button.IsQueuedForDeletion())
+            {
+                RefreshButtonBinding(button, binding);
+            }
+        }
+
+        foreach ((PanelContainer pill, KeycapBadgeBinding badge) in BadgeBindings)
+        {
+            if (GodotObject.IsInstanceValid(pill) && !pill.IsQueuedForDeletion() &&
+                GodotObject.IsInstanceValid(badge.KeycapLabel))
+            {
+                ApplyKeycapBadgeStyle(pill, badge.KeycapLabel, badge.Accent, badge.IsActive, isDisabled: false, badge.KeycapText);
+            }
+        }
+
+        foreach ((Label descLabel, HintLabelBinding _) in HintLabelBindings)
+        {
+            if (GodotObject.IsInstanceValid(descLabel) && !descLabel.IsQueuedForDeletion())
+            {
+                descLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
+            }
+        }
     }
 
     public static void SetKeycapHintText(HBoxContainer hintRow, string description)
@@ -372,16 +412,19 @@ internal static class HudKeycapFactory
         StyleBoxFlat style = GetOrCreateKeycapStyle(accent, isActive, isDisabled, padH, padV);
         pill.AddThemeStyleboxOverride("panel", style);
 
+        KeycapPaletteColors colors = ResolveKeycapColors(accent);
         Color textColor = isDisabled
             ? CivitasUiTheme.TextMuted
-            : accent == KeycapAccent.Amber
-                ? (isActive ? AmberTextActive : AmberText)
-                : (isActive ? CyanTextActive : CyanText);
-        Color outlineColor = accent == KeycapAccent.Amber ? AmberOutline : CyanOutline;
+            : (isActive ? colors.TextActive : colors.Text);
 
         keyLabel.AddThemeColorOverride("font_color", textColor);
-        keyLabel.AddThemeColorOverride("font_outline_color", outlineColor);
+        keyLabel.AddThemeColorOverride("font_outline_color", colors.Outline);
     }
+
+    private static KeycapPaletteColors ResolveKeycapColors(KeycapAccent accent) =>
+        accent == KeycapAccent.Amber
+            ? CivitasUiTheme.ActivePalette.SecondaryKeycap
+            : CivitasUiTheme.ActivePalette.PrimaryKeycap;
 
     private static StyleBoxFlat GetOrCreateKeycapStyle(
         KeycapAccent accent,
@@ -390,31 +433,18 @@ internal static class HudKeycapFactory
         int padH,
         int padV)
     {
-        var key = (accent, isActive, isDisabled, padH, padV);
+        string themeId = CivitasUiTheme.ActiveThemeId;
+        var key = (themeId, accent, isActive, isDisabled, padH, padV);
         if (StyleCache.TryGetValue(key, out StyleBoxFlat? cached))
         {
             return cached;
         }
 
-        Color bg;
-        Color border;
-        Color glow;
-        int shadowSize;
-
-        if (accent == KeycapAccent.Amber)
-        {
-            bg = isDisabled ? AmberFillDisabled : (isActive ? AmberFillActive : AmberFill);
-            border = isDisabled ? AmberBorderDisabled : (isActive ? AmberBorderActive : AmberBorder);
-            glow = isDisabled ? Colors.Transparent : (isActive ? AmberGlowActive : AmberGlow);
-            shadowSize = isDisabled ? 0 : (isActive ? 6 : 4);
-        }
-        else
-        {
-            bg = isDisabled ? CyanFillDisabled : (isActive ? CyanFillActive : CyanFill);
-            border = isDisabled ? CyanBorderDisabled : (isActive ? CyanBorderActive : CyanBorder);
-            glow = isDisabled ? Colors.Transparent : (isActive ? CyanGlowActive : CyanGlow);
-            shadowSize = isDisabled ? 0 : (isActive ? 6 : 4);
-        }
+        KeycapPaletteColors colors = ResolveKeycapColors(accent);
+        Color bg = isDisabled ? colors.FillDisabled : (isActive ? colors.FillActive : colors.Fill);
+        Color border = isDisabled ? colors.BorderDisabled : (isActive ? colors.BorderActive : colors.Border);
+        Color glow = isDisabled ? Colors.Transparent : (isActive ? colors.GlowActive : colors.Glow);
+        int shadowSize = isDisabled || glow.A <= 0.01f ? 0 : (isActive ? 5 : 3);
 
         var style = new StyleBoxFlat
         {
@@ -424,10 +454,10 @@ internal static class HudKeycapFactory
             BorderWidthTop = 1,
             BorderWidthRight = 1,
             BorderWidthBottom = 1,
-            CornerRadiusTopLeft = 4,
-            CornerRadiusTopRight = 4,
-            CornerRadiusBottomLeft = 4,
-            CornerRadiusBottomRight = 4,
+            CornerRadiusTopLeft = 3,
+            CornerRadiusTopRight = 3,
+            CornerRadiusBottomLeft = 3,
+            CornerRadiusBottomRight = 3,
             ContentMarginLeft = padH,
             ContentMarginRight = padH,
             ContentMarginTop = padV,
@@ -444,10 +474,10 @@ internal static class HudKeycapFactory
     private static int ResolveMinWidth(string keycapText) =>
         keycapText.Length switch
         {
-            <= 1 => 22,
-            2 => 28,
-            3 => 36,
-            _ => 48,
+            <= 1 => 18,
+            2 => 24,
+            3 => 30,
+            _ => 40,
         };
 
     private static void SyncMinimumSize(Button button, MarginContainer margin)

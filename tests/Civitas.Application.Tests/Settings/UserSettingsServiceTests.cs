@@ -30,6 +30,8 @@ internal sealed class UserSettingsServiceTests
             Assert.That(defaults.MusicVolume, Is.EqualTo(0.6f));
             Assert.That(defaults.SfxVolume, Is.EqualTo(0.8f));
             Assert.That(defaults.WindowStartMode, Is.EqualTo("Maximized"));
+            Assert.That(defaults.UiThemeId, Is.EqualTo("TacticalNeon"));
+            Assert.That(defaults.UiScalePercent, Is.EqualTo(100));
             Assert.That(defaults.GetLanguage(), Is.EqualTo(CivitasLanguage.German));
             Assert.That(defaults.GetCameraViewMode(), Is.EqualTo(CameraViewMode.Isometric25D));
             Assert.That(defaults.Normalize(), Is.SameAs(defaults));
@@ -54,6 +56,8 @@ internal sealed class UserSettingsServiceTests
             MusicVolume = float.PositiveInfinity,
             SfxVolume = -0.5f,
             WindowStartMode = "fullscreen",
+            UiThemeId = "  imperial brass ",
+            UiScalePercent = 78,
         };
 
         UserSettings normalized = raw.Normalize();
@@ -73,6 +77,8 @@ internal sealed class UserSettingsServiceTests
             Assert.That(normalized.MusicVolume, Is.EqualTo(UserSettings.DefaultMusicVolume));
             Assert.That(normalized.SfxVolume, Is.EqualTo(UserSettings.MinVolume));
             Assert.That(normalized.WindowStartMode, Is.EqualTo("Fullscreen"));
+            Assert.That(normalized.UiThemeId, Is.EqualTo("ImperialBrass"));
+            Assert.That(normalized.UiScalePercent, Is.EqualTo(80));
             Assert.That(normalized.GetLanguage(), Is.EqualTo(CivitasLanguage.English));
             Assert.That(normalized.GetCameraViewMode(), Is.EqualTo(CameraViewMode.TopDown2D));
         }
@@ -92,6 +98,8 @@ internal sealed class UserSettingsServiceTests
             MusicVolume = 0.25f,
             SfxVolume = float.NegativeInfinity,
             WindowStartMode = "Minimized",
+            UiThemeId = "Cyberpunk",
+            UiScalePercent = 250,
         };
 
         UserSettings fallback = invalidStrings.Normalize();
@@ -110,6 +118,8 @@ internal sealed class UserSettingsServiceTests
             Assert.That(fallback.MusicVolume, Is.EqualTo(0.25f));
             Assert.That(fallback.SfxVolume, Is.EqualTo(UserSettings.DefaultSfxVolume));
             Assert.That(fallback.WindowStartMode, Is.EqualTo("Maximized"));
+            Assert.That(fallback.UiThemeId, Is.EqualTo("TacticalNeon"));
+            Assert.That(fallback.UiScalePercent, Is.EqualTo(UserSettings.MaxUiScalePercent));
         }
     }
 
@@ -142,6 +152,8 @@ internal sealed class UserSettingsServiceTests
                 MusicVolume = 0.20f,
                 SfxVolume = 0.95f,
                 WindowStartMode = "Windowed",
+                UiThemeId = "DeepSpaceEmerald",
+                UiScalePercent = 85,
             };
 
             await store.SaveAsync(custom).ConfigureAwait(false);
@@ -155,7 +167,7 @@ internal sealed class UserSettingsServiceTests
                 Assert.That(loaded, Is.EqualTo(custom));
             }
 
-            UserSettings updated = custom with { DayNightCycleMode = "Dusk", MasterVolume = 1.0f };
+            UserSettings updated = custom with { DayNightCycleMode = "Dusk", MasterVolume = 1.0f, UiThemeId = "HighContrast", UiScalePercent = 115 };
             await store.SaveAsync(updated).ConfigureAwait(false);
             UserSettings reloaded = await store.LoadAsync().ConfigureAwait(false);
 
@@ -225,6 +237,8 @@ internal sealed class UserSettingsServiceTests
               "nightDurationSeconds": 25.0,
               "masterVolume": 2.0,
               "windowStartMode": "windowed",
+              "uiThemeId": "deep space emerald",
+              "uiScalePercent": 20,
             }
             """;
 
@@ -250,6 +264,8 @@ internal sealed class UserSettingsServiceTests
                 Assert.That(loaded.MusicVolume, Is.EqualTo(UserSettings.DefaultMusicVolume));
                 Assert.That(loaded.SfxVolume, Is.EqualTo(UserSettings.DefaultSfxVolume));
                 Assert.That(loaded.WindowStartMode, Is.EqualTo("Windowed"));
+                Assert.That(loaded.UiThemeId, Is.EqualTo("DeepSpaceEmerald"));
+                Assert.That(loaded.UiScalePercent, Is.EqualTo(UserSettings.MinUiScalePercent));
             }
         }
         finally

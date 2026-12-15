@@ -14,12 +14,12 @@ public readonly record struct ToolboxVerticalLayout(
 public static class HudOverlayDockLayoutCalculator
 {
     public const float CompactHudWidthThreshold = 1180.0f;
-    public const float PanelEdgeMargin = 14.0f;
+    public const float PanelEdgeMargin = 10.0f;
     public const float PanelGap = 12.0f;
     public const float TopBarGap = 8.0f;
-    public const float DefaultTopOffset = 74.0f;
-    public const float CompactTopOffset = 134.0f;
-    public const float DefaultToolboxTopOffset = 84.0f;
+    public const float DefaultTopOffset = 58.0f;
+    public const float CompactTopOffset = 104.0f;
+    public const float DefaultToolboxTopOffset = 62.0f;
     public const float DefaultBottomReservedHeight = 148.0f;
     public const float DefaultToolboxMaxHeight = 580.0f;
     public const float DefaultToolboxContentHeight = 488.0f;

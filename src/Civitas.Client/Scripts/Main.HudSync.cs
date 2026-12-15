@@ -1,4 +1,5 @@
 using Civitas.Application.Presentation;
+using Civitas.Application.Settings;
 #if DEBUG
 using Civitas.Application.Services;
 #endif
@@ -14,6 +15,7 @@ public partial class Main
 {
     private int _lastUiScaleScreen = -1;
     private Vector2I _lastUiScaleWindowSize;
+    private int _lastAppliedUiScalePercent = UserSettings.DefaultUiScalePercent;
 
     private void InitializeResponsiveUiScale()
     {
@@ -44,13 +46,26 @@ public partial class Main
 
         int screen = DisplayServer.WindowGetCurrentScreen();
         Vector2I windowSize = DisplayServer.WindowGetSize();
-        if (screen != _lastUiScaleScreen || windowSize != _lastUiScaleWindowSize)
+        int uiScalePercent = GetEffectiveUiScalePercent();
+        if (screen != _lastUiScaleScreen || windowSize != _lastUiScaleWindowSize || uiScalePercent != _lastAppliedUiScalePercent)
         {
-            ApplyResponsiveUiScale();
+            ApplyResponsiveUiScale(uiScalePercent);
         }
     }
 
-    private void ApplyResponsiveUiScale()
+    private int GetEffectiveUiScalePercent()
+    {
+        UserSettings baseline = GetCurrentSettingsSnapshot();
+        UserSettings effective = _pauseMenu is not null
+            ? _pauseMenu.ApplyActiveSliderValue(baseline)
+            : baseline;
+        return effective.UiScalePercent;
+    }
+
+    private void ApplyResponsiveUiScale() =>
+        ApplyResponsiveUiScale(GetEffectiveUiScalePercent());
+
+    private void ApplyResponsiveUiScale(int uiScalePercent)
     {
         if (!IsInsideTree() || GetTree()?.Root is not Window root)
         {
@@ -59,9 +74,9 @@ public partial class Main
 
         if (string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase))
         {
-            if (MathF.Abs(root.ContentScaleFactor - UiScaleCalculator.MinScale) > 0.01f)
+            if (MathF.Abs(root.ContentScaleFactor - UiScaleCalculator.DefaultScale) > 0.01f)
             {
-                root.ContentScaleFactor = UiScaleCalculator.MinScale;
+                root.ContentScaleFactor = UiScaleCalculator.DefaultScale;
             }
 
             return;
@@ -71,13 +86,16 @@ public partial class Main
         float screenScale = DisplayServer.ScreenGetScale(screen);
         int screenDpi = DisplayServer.ScreenGetDpi(screen);
         Vector2I windowSize = DisplayServer.WindowGetSize();
+        int normalizedPercent = UserSettings.NormalizeUiScalePercent(uiScalePercent);
         _lastUiScaleScreen = screen;
         _lastUiScaleWindowSize = windowSize;
+        _lastAppliedUiScalePercent = normalizedPercent;
         float targetScale = UiScaleCalculator.CalculateContentScaleFactor(
             screenScale,
             screenDpi,
             windowSize.X,
-            windowSize.Y);
+            windowSize.Y,
+            normalizedPercent);
 
         if (MathF.Abs(root.ContentScaleFactor - targetScale) > 0.01f)
         {

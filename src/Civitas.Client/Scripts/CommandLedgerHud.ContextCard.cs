@@ -11,9 +11,10 @@ namespace Civitas.Client;
 
 public partial class CommandLedgerHud
 {
-    private const float MaxRecruitScrollHeight = 120.0f;
-    private const float FallbackRecruitRowHeight = 36.0f;
+    private const float MaxRecruitScrollHeight = 96.0f;
+    private const float FallbackRecruitRowHeight = 28.0f;
     private ScrollContainer _recruitUnitScroll = null!;
+    private PanelContainer _mpPillPanel = null!;
 
     private void UpdateContextCard(
         SelectionInspectorSnapshot snapshot,
@@ -81,7 +82,7 @@ public partial class CommandLedgerHud
         if (_renderedShowControlsInCard != _showControlsInCard)
         {
             _renderedShowControlsInCard = _showControlsInCard;
-            CivitasUiTheme.ApplyPillButtonTheme(_contextHelpButton, isActive: _showControlsInCard, brassAccent: false, padH: 8, padV: 2, fontSize: 15, preserveFocus: true);
+            CivitasUiTheme.ApplyPillButtonTheme(_contextHelpButton, isActive: _showControlsInCard, brassAccent: false, padH: 6, padV: 1, fontSize: 12, preserveFocus: true);
         }
 
         UpdateInspectorPropertiesGrid(snapshot.Properties);
@@ -99,9 +100,9 @@ public partial class CommandLedgerHud
             _buildSiteToggleButton,
             isActive: isPlanet && _isSitePaletteOpen,
             brassAccent: true,
-            padH: 10,
-            padV: 6,
-            fontSize: 15);
+            padH: 8,
+            padV: 3,
+            fontSize: 13);
 
         if (_renderedCanSettle != canSettle)
         {
@@ -159,20 +160,21 @@ public partial class CommandLedgerHud
             InspectorPropertyTone.AccentCyan => (CivitasUiTheme.CyanAccent, CivitasUiTheme.CyanBorder with { A = 0.44f }),
             InspectorPropertyTone.AccentBrass => (CivitasUiTheme.BrassAccent, CivitasUiTheme.BrassBorder with { A = 0.50f }),
             InspectorPropertyTone.Positive => (CivitasUiTheme.FoodAccent, CivitasUiTheme.FoodAccent with { A = 0.36f }),
-            InspectorPropertyTone.Warning => (new Color(0.98f, 0.56f, 0.32f, 1.0f), new Color(0.96f, 0.44f, 0.26f, 0.48f)),
+            InspectorPropertyTone.Warning => (CivitasUiTheme.WarningAccent, CivitasUiTheme.WarningAccent with { A = 0.48f }),
             InspectorPropertyTone.Muted => (CivitasUiTheme.TextMuted, CivitasUiTheme.HairlineDivider),
-            _ => (CivitasUiTheme.TextPrimary, CivitasUiTheme.CyanBorder with { A = 0.22f }),
+            _ => (CivitasUiTheme.TextPrimary, CivitasUiTheme.CyanBorder with { A = 0.24f }),
         };
 
+        chip.KeyLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
         chip.ValueLabel.AddThemeColorOverride("font_color", valueColor);
         chip.Panel.AddThemeStyleboxOverride(
             "panel",
             CivitasUiTheme.CreateButtonBox(
-                new Color(0.043f, 0.071f, 0.114f, 0.88f),
+                CivitasUiTheme.InsetCardBg,
                 borderColor,
-                padH: 9,
-                padV: 5,
-                cornerRadius: 5));
+                padH: 7,
+                padV: 3,
+                cornerRadius: 4));
     }
 
     private void BuildBottomLeftContextCard(Control root)
@@ -184,28 +186,28 @@ public partial class CommandLedgerHud
             AnchorRight = 0.0f,
             AnchorTop = 1.0f,
             AnchorBottom = 1.0f,
-            OffsetLeft = 14.0f,
-            OffsetRight = 474.0f,
-            OffsetBottom = -14.0f,
+            OffsetLeft = 10.0f,
+            OffsetRight = 360.0f,
+            OffsetBottom = -10.0f,
             GrowVertical = Control.GrowDirection.Begin,
-            CustomMinimumSize = new Vector2(460.0f, 0.0f),
+            CustomMinimumSize = new Vector2(350.0f, 0.0f),
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        _contextCardPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 15, marginV: 12));
+        _contextCardPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.CyanBorder, marginH: 11, marginV: 8));
 
         var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        vbox.AddThemeConstantOverride("separation", 7);
+        vbox.AddThemeConstantOverride("separation", 5);
 
         _contextHeaderRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Pass };
-        _contextHeaderRow.AddThemeConstantOverride("separation", 8);
+        _contextHeaderRow.AddThemeConstantOverride("separation", 6);
 
         _contextTitleCol = new VBoxContainer
         {
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseFilter = Control.MouseFilterEnum.Pass,
         };
-        _contextTitleCol.AddThemeConstantOverride("separation", 2);
+        _contextTitleCol.AddThemeConstantOverride("separation", 1);
 
         _contextTitleLabel = new Label
         {
@@ -213,7 +215,7 @@ public partial class CommandLedgerHud
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = Control.MouseFilterEnum.Pass,
         };
-        _contextTitleLabel.AddThemeFontSizeOverride("font_size", 20);
+        _contextTitleLabel.AddThemeFontSizeOverride("font_size", 16);
         _contextTitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
         _contextSubtitleLabel = new Label
@@ -222,7 +224,7 @@ public partial class CommandLedgerHud
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = Control.MouseFilterEnum.Pass,
         };
-        _contextSubtitleLabel.AddThemeFontSizeOverride("font_size", 15);
+        _contextSubtitleLabel.AddThemeFontSizeOverride("font_size", 12);
         _contextSubtitleLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
 
         _contextTitleCol.AddChild(_contextTitleLabel);
@@ -233,14 +235,14 @@ public partial class CommandLedgerHud
             MouseFilter = Control.MouseFilterEnum.Pass,
             SizeFlagsVertical = Control.SizeFlags.ShrinkBegin,
         };
-        _contextCoordBadge.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateButtonBox(CivitasUiTheme.BrassActiveFill, CivitasUiTheme.BrassBorder, padH: 8, padV: 3, cornerRadius: 4));
+        _contextCoordBadge.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateButtonBox(CivitasUiTheme.BrassActiveFill, CivitasUiTheme.BrassBorder, padH: 6, padV: 2, cornerRadius: 4));
 
         _contextCoordLabel = new Label
         {
             Text = "(0, 0)",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _contextCoordLabel.AddThemeFontSizeOverride("font_size", 15);
+        _contextCoordLabel.AddThemeFontSizeOverride("font_size", 12);
         _contextCoordLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
         _contextCoordBadge.AddChild(_contextCoordLabel);
 
@@ -250,11 +252,11 @@ public partial class CommandLedgerHud
             Text = "?",
             MouseDefaultCursorShape = Control.CursorShape.Help,
             SizeFlagsVertical = Control.SizeFlags.ShrinkBegin,
-            CustomMinimumSize = new Vector2(28.0f, 0.0f),
+            CustomMinimumSize = new Vector2(22.0f, 0.0f),
         };
-        CivitasUiTheme.ApplyPillButtonTheme(_contextHelpButton, isActive: false, brassAccent: false, padH: 8, padV: 2, fontSize: 15, preserveFocus: true);
+        CivitasUiTheme.ApplyPillButtonTheme(_contextHelpButton, isActive: false, brassAccent: false, padH: 6, padV: 1, fontSize: 12, preserveFocus: true);
         _contextHelpButton.FocusMode = Control.FocusModeEnum.All;
-        _contextHelpButton.AddThemeStyleboxOverride("focus", CivitasUiTheme.CreateButtonBox(CivitasUiTheme.ObsidianButtonHover, CivitasUiTheme.CyanBorderActive, padH: 8, padV: 2, cornerRadius: 4, borderWidth: 2));
+        _contextHelpButton.AddThemeStyleboxOverride("focus", CivitasUiTheme.CreateButtonBox(CivitasUiTheme.ObsidianButtonHover, CivitasUiTheme.CyanBorderActive, padH: 6, padV: 1, cornerRadius: 4, borderWidth: 2));
         _contextHelpButton.Pressed += ToggleInspectorHelp;
 
         _contextHeaderRow.AddChild(_contextTitleCol);
@@ -268,7 +270,7 @@ public partial class CommandLedgerHud
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = Control.MouseFilterEnum.Pass,
         };
-        _contextDetailLabel.AddThemeFontSizeOverride("font_size", 15);
+        _contextDetailLabel.AddThemeFontSizeOverride("font_size", 12);
         _contextDetailLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
         _inspectorPropertiesGrid = new GridContainer
@@ -277,8 +279,8 @@ public partial class CommandLedgerHud
             Columns = 2,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _inspectorPropertiesGrid.AddThemeConstantOverride("h_separation", 8);
-        _inspectorPropertiesGrid.AddThemeConstantOverride("v_separation", 5);
+        _inspectorPropertiesGrid.AddThemeConstantOverride("h_separation", 5);
+        _inspectorPropertiesGrid.AddThemeConstantOverride("v_separation", 4);
 
         for (int i = 0; i < MaxInspectorPropertyChips; i++)
         {
@@ -289,13 +291,13 @@ public partial class CommandLedgerHud
                 MouseFilter = Control.MouseFilterEnum.Pass,
             };
             var chipBox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-            chipBox.AddThemeConstantOverride("separation", 1);
+            chipBox.AddThemeConstantOverride("separation", 0);
 
             var keyLabel = new Label
             {
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
-            keyLabel.AddThemeFontSizeOverride("font_size", 13);
+            keyLabel.AddThemeFontSizeOverride("font_size", 10);
             keyLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextMuted);
 
             var valueLabel = new Label
@@ -303,7 +305,7 @@ public partial class CommandLedgerHud
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
-            valueLabel.AddThemeFontSizeOverride("font_size", 15);
+            valueLabel.AddThemeFontSizeOverride("font_size", 12);
             valueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
             chipBox.AddChild(keyLabel);
@@ -317,17 +319,17 @@ public partial class CommandLedgerHud
         }
 
         var mpRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        mpRow.AddThemeConstantOverride("separation", 6);
+        mpRow.AddThemeConstantOverride("separation", 5);
 
         _unitStatsGroup = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        _unitStatsGroup.AddThemeConstantOverride("separation", 6);
+        _unitStatsGroup.AddThemeConstantOverride("separation", 5);
 
-        var mpPill = new PanelContainer
+        _mpPillPanel = new PanelContainer
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
         };
-        mpPill.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateButtonBox(CivitasUiTheme.CyanActiveFill, CivitasUiTheme.CyanBorder, padH: 9, padV: 3, cornerRadius: 4));
+        _mpPillPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateButtonBox(CivitasUiTheme.CyanActiveFill, CivitasUiTheme.CyanBorder, padH: 7, padV: 2, cornerRadius: 4));
 
         _mpValueLabel = new Label
         {
@@ -335,16 +337,16 @@ public partial class CommandLedgerHud
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _mpValueLabel.AddThemeFontSizeOverride("font_size", 15);
+        _mpValueLabel.AddThemeFontSizeOverride("font_size", 12);
         _mpValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
-        mpPill.AddChild(_mpValueLabel);
+        _mpPillPanel.AddChild(_mpValueLabel);
 
         _apPillPanel = new PanelContainer
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
         };
-        _apPillPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateButtonBox(CivitasUiTheme.BrassActiveFill, CivitasUiTheme.BrassBorder, padH: 9, padV: 3, cornerRadius: 4));
+        _apPillPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateButtonBox(CivitasUiTheme.BrassActiveFill, CivitasUiTheme.BrassBorder, padH: 7, padV: 2, cornerRadius: 4));
 
         _apValueLabel = new Label
         {
@@ -352,12 +354,12 @@ public partial class CommandLedgerHud
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _apValueLabel.AddThemeFontSizeOverride("font_size", 15);
+        _apValueLabel.AddThemeFontSizeOverride("font_size", 12);
         _apValueLabel.AddThemeColorOverride("font_color", CivitasUiTheme.BrassAccent);
         _apPillPanel.AddChild(_apValueLabel);
 
         _mpPipsContainer = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        _mpPipsContainer.AddThemeConstantOverride("separation", 3);
+        _mpPipsContainer.AddThemeConstantOverride("separation", 2);
 
         _unitHealthLabel = new Label
         {
@@ -365,10 +367,10 @@ public partial class CommandLedgerHud
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _unitHealthLabel.AddThemeFontSizeOverride("font_size", 15);
+        _unitHealthLabel.AddThemeFontSizeOverride("font_size", 12);
         _unitHealthLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
 
-        _unitStatsGroup.AddChild(mpPill);
+        _unitStatsGroup.AddChild(_mpPillPanel);
         _unitStatsGroup.AddChild(_apPillPanel);
         _unitStatsGroup.AddChild(_mpPipsContainer);
         _unitStatsGroup.AddChild(_unitHealthLabel);
@@ -385,7 +387,7 @@ public partial class CommandLedgerHud
             MouseFilter = Control.MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _settlementSummaryLabel.AddThemeFontSizeOverride("font_size", 15);
+        _settlementSummaryLabel.AddThemeFontSizeOverride("font_size", 12);
         _settlementSummaryLabel.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
         mpRow.AddChild(_unitStatsGroup);
@@ -398,11 +400,11 @@ public partial class CommandLedgerHud
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _unitStatsLineLabel.AddThemeFontSizeOverride("font_size", 14);
+        _unitStatsLineLabel.AddThemeFontSizeOverride("font_size", 12);
         _unitStatsLineLabel.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
 
         _unitActionRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        _unitActionRow.AddThemeConstantOverride("separation", 6);
+        _unitActionRow.AddThemeConstantOverride("separation", 5);
 
         _primaryUnitActionButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("hud.context.action"),
@@ -410,14 +412,14 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 6,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 8,
+            padV: 3,
+            fontSize: 13,
+            keycapFontSize: 11,
             name: "PrimaryUnitActionButton",
             tooltipText: Loc.Get("hud.context.action_tooltip"));
         _primaryUnitActionButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_primaryUnitActionButton, isActive: false, brassAccent: true, padH: 10, padV: 6, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_primaryUnitActionButton, isActive: false, brassAccent: true, padH: 8, padV: 3, fontSize: 13);
         _primaryUnitActionButton.Pressed += () => _callbacks?.ExecuteUnitAction(_activePrimaryUnitAction);
 
         _fortifyUnitButton = HudKeycapFactory.CreateKeycapButton(
@@ -426,13 +428,13 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 6,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 8,
+            padV: 3,
+            fontSize: 13,
+            keycapFontSize: 11,
             name: "FortifyUnitButton",
             tooltipText: Loc.Get("hud.context.fortify_tooltip"));
-        CivitasUiTheme.ApplyPillButtonTheme(_fortifyUnitButton, isActive: false, brassAccent: false, padH: 10, padV: 6, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_fortifyUnitButton, isActive: false, brassAccent: false, padH: 8, padV: 3, fontSize: 13);
         _fortifyUnitButton.Pressed += () => _callbacks?.ExecuteUnitAction(UnitActionKind.Fortify);
 
         _unitActionRow.AddChild(_primaryUnitActionButton);
@@ -443,8 +445,8 @@ public partial class CommandLedgerHud
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _engineerActionRow.AddThemeConstantOverride("h_separation", 6);
-        _engineerActionRow.AddThemeConstantOverride("v_separation", 5);
+        _engineerActionRow.AddThemeConstantOverride("h_separation", 5);
+        _engineerActionRow.AddThemeConstantOverride("v_separation", 4);
 
         _improveTileButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("hud.context.improve"),
@@ -452,14 +454,14 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 6,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 8,
+            padV: 3,
+            fontSize: 13,
+            keycapFontSize: 11,
             name: "ImproveTileButton",
             tooltipText: Loc.Get("hud.context.improve_tooltip"));
         _improveTileButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_improveTileButton, isActive: false, brassAccent: true, padH: 10, padV: 6, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_improveTileButton, isActive: false, brassAccent: true, padH: 8, padV: 3, fontSize: 13);
         _improveTileButton.Pressed += () => _callbacks?.ExecuteUnitAction(UnitActionKind.BuildImprovement);
 
         _terraformTileButton = HudKeycapFactory.CreateKeycapButton(
@@ -468,14 +470,14 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 6,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 8,
+            padV: 3,
+            fontSize: 13,
+            keycapFontSize: 11,
             name: "TerraformTileButton",
             tooltipText: Loc.Get("hud.context.terraform_tooltip"));
         _terraformTileButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_terraformTileButton, isActive: false, brassAccent: false, padH: 10, padV: 6, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_terraformTileButton, isActive: false, brassAccent: false, padH: 8, padV: 3, fontSize: 13);
         _terraformTileButton.Pressed += () => _callbacks?.ExecuteUnitAction(UnitActionKind.Terraform);
 
         _engineerActionRow.AddChild(_improveTileButton);
@@ -496,8 +498,8 @@ public partial class CommandLedgerHud
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _recruitUnitRow.AddThemeConstantOverride("h_separation", 5);
-        _recruitUnitRow.AddThemeConstantOverride("v_separation", 5);
+        _recruitUnitRow.AddThemeConstantOverride("h_separation", 4);
+        _recruitUnitRow.AddThemeConstantOverride("v_separation", 4);
         _recruitUnitRow.MinimumSizeChanged += UpdateRecruitScrollHeight;
 
         AddRecruitUnitButton(_recruitUnitRow, UnitKind.Warrior);
@@ -509,7 +511,7 @@ public partial class CommandLedgerHud
         _recruitUnitScroll.AddChild(_recruitUnitRow);
 
         _actionsRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        _actionsRow.AddThemeConstantOverride("separation", 6);
+        _actionsRow.AddThemeConstantOverride("separation", 5);
 
         _settleButton = HudKeycapFactory.CreateKeycapButton(
             Loc.Get("hud.context.settle"),
@@ -517,14 +519,14 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 6,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 8,
+            padV: 3,
+            fontSize: 13,
+            keycapFontSize: 11,
             name: "SettleButton",
             tooltipText: Loc.Get("hud.context.settle_tooltip"));
         _settleButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_settleButton, isActive: false, brassAccent: true, padH: 10, padV: 6, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_settleButton, isActive: false, brassAccent: true, padH: 8, padV: 3, fontSize: 13);
         _settleButton.Pressed += () => _callbacks?.Settle();
 
         _upgradeButton = HudKeycapFactory.CreateKeycapButton(
@@ -533,14 +535,14 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 6,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 8,
+            padV: 3,
+            fontSize: 13,
+            keycapFontSize: 11,
             name: "UpgradeButton",
             tooltipText: Loc.Get("hud.context.upgrade_tooltip"));
         _upgradeButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_upgradeButton, isActive: false, brassAccent: false, padH: 10, padV: 6, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_upgradeButton, isActive: false, brassAccent: false, padH: 8, padV: 3, fontSize: 13);
         _upgradeButton.Pressed += () => _callbacks?.UpgradeCamp();
 
         _buildSiteToggleButton = HudKeycapFactory.CreateKeycapButton(
@@ -549,14 +551,14 @@ public partial class CommandLedgerHud
             KeycapAccent.Cyan,
             isActive: false,
             placement: KeycapPlacement.Trailing,
-            padH: 10,
-            padV: 6,
-            fontSize: 15,
-            keycapFontSize: 13,
+            padH: 8,
+            padV: 3,
+            fontSize: 13,
+            keycapFontSize: 11,
             name: "BuildSiteToggleButton",
             tooltipText: Loc.Get("hud.context.sites_tooltip"));
         _buildSiteToggleButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        CivitasUiTheme.ApplyPillButtonTheme(_buildSiteToggleButton, isActive: false, brassAccent: true, padH: 10, padV: 6, fontSize: 15);
+        CivitasUiTheme.ApplyPillButtonTheme(_buildSiteToggleButton, isActive: false, brassAccent: true, padH: 8, padV: 3, fontSize: 13);
         _buildSiteToggleButton.Pressed += ToggleSitePalette;
 
         _actionsRow.AddChild(_settleButton);
@@ -585,7 +587,7 @@ public partial class CommandLedgerHud
             Text = Loc.Get($"hud.context.recruit.{kind}"),
             TooltipText = FormatRecruitButtonTooltip(kind),
         };
-        CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: false, padH: 9, padV: 5, fontSize: 14);
+        CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
         button.MouseForcePassScrollEvents = true;
         UnitKind captured = kind;
         button.Pressed += () => _callbacks?.RecruitUnit(captured);
