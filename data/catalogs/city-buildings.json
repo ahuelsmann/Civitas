@@ -1,0 +1,272 @@
+[
+  {
+    "id": "city.granary",
+    "landmarkKind": "Granary",
+    "displayNameKey": "enum.city_landmark.Granary",
+    "buildCost": {
+      "food": 0,
+      "materials": 4,
+      "energy": 0,
+      "credits": 8,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildTurns": 2,
+    "yieldBonus": {
+      "food": 3,
+      "materials": 0,
+      "energy": 0,
+      "credits": 0,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "populationBonus": 100,
+    "defenseBonus": 0,
+    "tags": [
+      "food",
+      "growth"
+    ]
+  },
+  {
+    "id": "city.marketplace",
+    "landmarkKind": "Marketplace",
+    "displayNameKey": "enum.city_landmark.Marketplace",
+    "buildCost": {
+      "food": 0,
+      "materials": 4,
+      "energy": 0,
+      "credits": 10,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildTurns": 2,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 0,
+      "energy": 0,
+      "credits": 4,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "populationBonus": 0,
+    "defenseBonus": 0,
+    "tags": [
+      "commerce",
+      "credits"
+    ]
+  },
+  {
+    "id": "city.workshop",
+    "landmarkKind": "Workshop",
+    "displayNameKey": "enum.city_landmark.Workshop",
+    "buildCost": {
+      "food": 0,
+      "materials": 5,
+      "energy": 0,
+      "credits": 8,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildTurns": 2,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 3,
+      "energy": 0,
+      "credits": 0,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "populationBonus": 0,
+    "defenseBonus": 0,
+    "tags": [
+      "industry",
+      "production"
+    ]
+  },
+  {
+    "id": "city.library",
+    "landmarkKind": "Library",
+    "displayNameKey": "enum.city_landmark.Library",
+    "buildCost": {
+      "food": 0,
+      "materials": 4,
+      "energy": 0,
+      "credits": 12,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildTurns": 2,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 0,
+      "energy": 0,
+      "credits": 3,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "populationBonus": 0,
+    "defenseBonus": 0,
+    "tags": [
+      "science",
+      "culture"
+    ]
+  },
+  {
+    "id": "city.barracks",
+    "landmarkKind": "Barracks",
+    "displayNameKey": "enum.city_landmark.Barracks",
+    "buildCost": {
+      "food": 0,
+      "materials": 6,
+      "energy": 0,
+      "credits": 12,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildTurns": 3,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 2,
+      "energy": 0,
+      "credits": 1,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "populationBonus": 0,
+    "defenseBonus": 3,
+    "tags": [
+      "military",
+      "garrison"
+    ]
+  },
+  {
+    "id": "city.city_wall",
+    "landmarkKind": "CityWall",
+    "displayNameKey": "enum.city_landmark.CityWall",
+    "buildCost": {
+      "food": 0,
+      "materials": 8,
+      "energy": 0,
+      "credits": 10,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildTurns": 3,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 1,
+      "energy": 0,
+      "credits": 1,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "populationBonus": 0,
+    "defenseBonus": 5,
+    "tags": [
+      "defense",
+      "fortification"
+    ]
+  },
+  {
+    "id": "city.university",
+    "landmarkKind": "University",
+    "displayNameKey": "enum.city_landmark.University",
+    "buildCost": {
+      "food": 0,
+      "materials": 6,
+      "energy": 2,
+      "credits": 16,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildTurns": 4,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 0,
+      "energy": 0,
+      "credits": 5,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "populationBonus": 0,
+    "defenseBonus": 0,
+    "tags": [
+      "science",
+      "education"
+    ]
+  },
+  {
+    "id": "city.power_plant",
+    "landmarkKind": "PowerPlant",
+    "displayNameKey": "enum.city_landmark.PowerPlant",
+    "buildCost": {
+      "food": 0,
+      "materials": 8,
+      "energy": 0,
+      "credits": 14,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildTurns": 4,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 0,
+      "energy": 4,
+      "credits": 0,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "populationBonus": 0,
+    "defenseBonus": 0,
+    "tags": [
+      "energy",
+      "industry"
+    ]
+  },
+  {
+    "id": "city.spaceport",
+    "landmarkKind": "Spaceport",
+    "displayNameKey": "enum.city_landmark.Spaceport",
+    "buildCost": {
+      "food": 0,
+      "materials": 12,
+      "energy": 6,
+      "credits": 24,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "buildTurns": 5,
+    "yieldBonus": {
+      "food": 0,
+      "materials": 0,
+      "energy": 2,
+      "credits": 3,
+      "spaceMetals": 0,
+      "fusionFuel": 0,
+      "exotics": 0
+    },
+    "populationBonus": 0,
+    "defenseBonus": 0,
+    "tags": [
+      "space",
+      "orbital"
+    ]
+  }
+]

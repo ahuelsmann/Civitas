@@ -44,6 +44,11 @@ public sealed partial class PlanetTurnSession
     }
 
     /// <summary>
+    /// Gets whether the planet's spaceport state was activated manually (distinct from city-built Spaceport landmarks).
+    /// </summary>
+    public bool HasManualSpaceport => _hasManualSpaceport;
+
+    /// <summary>
     /// Gets or sets whether this planet has an operational spaceport unlocking spaceport-gated deposits.
     /// Automatically returns <see langword="true"/> when any city has constructed a <see cref="CityLandmarkKind.Spaceport"/>.
     /// </summary>
@@ -100,6 +105,128 @@ public sealed partial class PlanetTurnSession
         var cityMap = new CityMap(WorldSeed, canonicalCoord);
         _cityMaps[tileIndex] = cityMap;
         return cityMap;
+    }
+
+    /// <summary>
+    /// Enqueues a city landmark construction project at <paramref name="cityTileCoord"/> inside the settlement
+    /// at <paramref name="settlementCoord"/>, recording a <see cref="CityBuildingQueuedEvent"/> upon success.
+    /// </summary>
+    public bool TryEnqueueCityBuilding(
+        HexCoord settlementCoord,
+        HexCoord cityTileCoord,
+        CityLandmarkKind landmark)
+    {
+        if (!IsCityBuildingUnlocked(landmark))
+        {
+            return false;
+        }
+
+        CityMap cityMap = GetOrCreateCityMap(settlementCoord);
+        if (!cityMap.TryEnqueueBuilding(cityTileCoord, landmark, Stockpile, ContentCatalog))
+        {
+            return false;
+        }
+
+        int buildTurns = CityMap.GetLandmarkBuildTurns(landmark, ContentCatalog);
+        _events.Record(new CityBuildingQueuedEvent(
+            TurnNumber,
+            cityMap.PlanetCoord,
+            cityTileCoord,
+            landmark,
+            buildTurns,
+            PlanetName: PlanetName));
+        return true;
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="landmark"/> satisfies any configured technology unlock requirement
+    /// in <see cref="ContentCatalog"/>.
+    /// </summary>
+    public bool IsCityBuildingUnlocked(CityLandmarkKind landmark) =>
+        !ContentCatalog.TryGetCityBuildingByLandmark(landmark, out Catalogs.CityBuildingDefinition? def) ||
+        string.IsNullOrWhiteSpace(def.UnlockTechId) ||
+        Progression.IsUnlocked(def.UnlockTechId);
+
+    /// <summary>
+    /// Cancels the queued city building at <paramref name="queueIndex"/> inside the settlement at
+    /// <paramref name="settlementCoord"/> and refunds its paid cost into <see cref="Stockpile"/>.
+    /// </summary>
+    public bool TryCancelQueuedCityBuilding(HexCoord settlementCoord, int queueIndex)
+    {
+        CityMap cityMap = GetOrCreateCityMap(settlementCoord);
+        return cityMap.TryCancelQueuedBuilding(queueIndex, Stockpile);
+    }
+
+    /// <summary>
+    /// Cancels the queued city building at <paramref name="queueIndex"/> only if it still matches
+    /// <paramref name="expectedLandmark"/> at <paramref name="expectedTargetCoord"/>, preventing stale index races.
+    /// </summary>
+    public bool TryCancelQueuedCityBuilding(
+        HexCoord settlementCoord,
+        int queueIndex,
+        CityLandmarkKind expectedLandmark,
+        HexCoord expectedTargetCoord)
+    {
+        CityMap cityMap = GetOrCreateCityMap(settlementCoord);
+        if (queueIndex < 0 || queueIndex >= cityMap.BuildQueue.Count)
+        {
+            return false;
+        }
+
+        CityBuildQueueItem current = cityMap.BuildQueue[queueIndex];
+        if (current.Landmark != expectedLandmark || current.TargetCoord != expectedTargetCoord)
+        {
+            return false;
+        }
+
+        return cityMap.TryCancelQueuedBuilding(queueIndex, Stockpile);
+    }
+
+    /// <summary>
+    /// Reorders a queued city building inside the settlement at <paramref name="settlementCoord"/>.
+    /// </summary>
+    public bool TryMoveQueuedCityBuilding(HexCoord settlementCoord, int fromIndex, int toIndex)
+    {
+        CityMap cityMap = GetOrCreateCityMap(settlementCoord);
+        return cityMap.TryMoveQueuedBuilding(fromIndex, toIndex);
+    }
+
+    /// <summary>
+    /// Reorders a queued city building only if <paramref name="fromIndex"/> still holds
+    /// <paramref name="expectedLandmark"/> targeting <paramref name="expectedTargetCoord"/>.
+    /// </summary>
+    public bool TryMoveQueuedCityBuilding(
+        HexCoord settlementCoord,
+        int fromIndex,
+        int toIndex,
+        CityLandmarkKind expectedLandmark,
+        HexCoord expectedTargetCoord)
+    {
+        CityMap cityMap = GetOrCreateCityMap(settlementCoord);
+        if (fromIndex < 0 || fromIndex >= cityMap.BuildQueue.Count)
+        {
+            return false;
+        }
+
+        CityBuildQueueItem current = cityMap.BuildQueue[fromIndex];
+        if (current.Landmark != expectedLandmark || current.TargetCoord != expectedTargetCoord)
+        {
+            return false;
+        }
+
+        return cityMap.TryMoveQueuedBuilding(fromIndex, toIndex);
+    }
+
+    internal int ResolveCityGarrisonDefenseBonus(HexCoord coord, string ownerCivId)
+    {
+        if (!string.Equals(ownerCivId, PlayerCivilizationId, StringComparison.Ordinal))
+        {
+            return 0;
+        }
+
+        return TryGetCityMap(coord, out CityMap? cityMap)
+            ? cityMap.CalculateDefenseBonus(ContentCatalog)
+            : 0;
     }
 
     /// <summary>

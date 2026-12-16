@@ -35,6 +35,8 @@ internal readonly record struct HudCallbacks(
     Action<UnitActionKind> ExecuteUnitAction,
     Action<UnitKind> RecruitUnit,
     Action<string> RecruitCatalogUnit,
+    Action<int, CityLandmarkKind, HexCoord> CancelCityQueueItem,
+    Action<int, int, CityLandmarkKind, HexCoord> MoveCityQueueItem,
 #if DEBUG
     Action ToggleDeveloperTools,
 #endif
@@ -382,6 +384,7 @@ public partial class CommandLedgerHud : CanvasLayer
 
         BuildTopFloatingBar(_hudRoot);
         BuildCityBuildToolbar(_hudRoot);
+        BuildCityBuildQueuePanel(_hudRoot);
         BuildPlanetSiteToolbar(_hudRoot);
         BuildBottomLeftContextCard(_hudRoot);
         BuildBottomRightCommandHub(_hudRoot);
@@ -544,7 +547,8 @@ public partial class CommandLedgerHud : CanvasLayer
             statusNotice);
 
         UpdateTopBar(scale, session.TurnNumber, economy, hasAnyUrbanSettlement, isSpaceEra, current.ActivePlanetName);
-        UpdateCityToolbar(scale, activeCityMap, activeCityTool);
+        UpdateCityToolbar(scale, activeCityMap, activeCityTool, session);
+        UpdateCityBuildQueuePanel(scale, activeCityMap, session.ContentCatalog);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
         UpdateContextCard(inspectorSnapshot, scale, session, canUpgradeCamp, selectedUnit, selectedShowcaseFigure, current.ActivePlanetName, selectedCoord);
         SyncCameraToggleButtons(isGridVisible, isOrbitsVisible, scale, viewMode, timeMode);

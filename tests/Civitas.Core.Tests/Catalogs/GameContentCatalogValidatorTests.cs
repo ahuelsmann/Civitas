@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Civitas.Core.Catalogs;
+using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Progression;
@@ -515,6 +516,7 @@ internal sealed class GameContentCatalogValidatorTests
         public IReadOnlyList<SiteDefinition> Sites { get; } = sites;
         public IReadOnlyList<TechDefinition> Techs { get; } = techs;
         public IReadOnlyList<PlanetArchetypeDefinition> PlanetArchetypes { get; } = planets;
+        public IReadOnlyList<CityBuildingDefinition> CityBuildings { get; } = GameContentCatalog.CreateDefaultCityBuildings();
 
         public bool TryGetBiome(string id, [NotNullWhen(true)] out BiomeDefinition? biome) { biome = null; return false; }
         public bool TryGetBiomeByTerrain(TerrainKind terrainType, [NotNullWhen(true)] out BiomeDefinition? biome) { biome = null; return false; }
@@ -528,5 +530,7 @@ internal sealed class GameContentCatalogValidatorTests
         public bool TryGetTech(string id, [NotNullWhen(true)] out TechDefinition? tech) { tech = null; return false; }
         public bool TryGetPlanetArchetype(string id, [NotNullWhen(true)] out PlanetArchetypeDefinition? planet) { planet = null; return false; }
         public bool TryGetPlanetArchetypeByKind(PlanetKind planetType, [NotNullWhen(true)] out PlanetArchetypeDefinition? planet) { planet = null; return false; }
+        public bool TryGetCityBuilding(string id, [NotNullWhen(true)] out CityBuildingDefinition? building) { building = null; return false; }
+        public bool TryGetCityBuildingByLandmark(CityLandmarkKind landmarkKind, [NotNullWhen(true)] out CityBuildingDefinition? building) { building = null; return false; }
     }
 }

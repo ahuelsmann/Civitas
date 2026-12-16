@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Civitas.Core.Catalogs;
+using Civitas.Core.City;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
@@ -16,9 +17,10 @@ public sealed partial class JsonGameContentCatalogLoader
         IReadOnlyList<SiteDefinition> sites,
         IReadOnlyList<TechDefinition> techs,
         IReadOnlyList<PlanetArchetypeDefinition> planets,
+        IReadOnlyList<CityBuildingDefinition> cityBuildings,
         List<string> parseErrors)
     {
-        var candidate = new UnvalidatedCatalogView(biomes, units, sites, techs, planets);
+        var candidate = new UnvalidatedCatalogView(biomes, units, sites, techs, planets, cityBuildings);
         IReadOnlyList<string> validationErrors = GameContentCatalogValidator.Validate(candidate);
         if (parseErrors.Count > 0 || validationErrors.Count > 0)
         {
@@ -28,7 +30,7 @@ public sealed partial class JsonGameContentCatalogLoader
             throw new GameContentCatalogValidationException(combined);
         }
 
-        return new GameContentCatalog(biomes, units, sites, techs, planets);
+        return new GameContentCatalog(biomes, units, sites, techs, planets, cityBuildings);
     }
 
     private static List<T> MergeEntries<T>(
@@ -256,18 +258,37 @@ public sealed partial class JsonGameContentCatalogLoader
             }),
         ];
 
+    private static List<CityBuildingCatalogDto> MapCityBuildingsToDtos(IReadOnlyList<CityBuildingDefinition> buildings) =>
+        [
+            .. buildings.Select(static b => new CityBuildingCatalogDto
+            {
+                Id = b.Id,
+                LandmarkKind = b.LandmarkKind.ToString(),
+                DisplayNameKey = b.DisplayNameKey,
+                BuildCost = ResourceYieldDto.FromYield(b.BuildCost),
+                BuildTurns = b.BuildTurns,
+                YieldBonus = ResourceYieldDto.FromYield(b.YieldBonus),
+                PopulationBonus = b.PopulationBonus,
+                DefenseBonus = b.DefenseBonus,
+                UnlockTechId = b.UnlockTechId,
+                Tags = [.. b.Tags],
+            }),
+        ];
+
     private sealed class UnvalidatedCatalogView(
         IReadOnlyList<BiomeDefinition> biomes,
         IReadOnlyList<UnitDefinition> units,
         IReadOnlyList<SiteDefinition> sites,
         IReadOnlyList<TechDefinition> techs,
-        IReadOnlyList<PlanetArchetypeDefinition> planetArchetypes) : IGameContentCatalog
+        IReadOnlyList<PlanetArchetypeDefinition> planetArchetypes,
+        IReadOnlyList<CityBuildingDefinition> cityBuildings) : IGameContentCatalog
     {
         public IReadOnlyList<BiomeDefinition> Biomes { get; } = biomes;
         public IReadOnlyList<UnitDefinition> Units { get; } = units;
         public IReadOnlyList<SiteDefinition> Sites { get; } = sites;
         public IReadOnlyList<TechDefinition> Techs { get; } = techs;
         public IReadOnlyList<PlanetArchetypeDefinition> PlanetArchetypes { get; } = planetArchetypes;
+        public IReadOnlyList<CityBuildingDefinition> CityBuildings { get; } = cityBuildings;
 
         public bool TryGetBiome(string id, [NotNullWhen(true)] out BiomeDefinition? biome) { biome = null; return false; }
         public bool TryGetBiomeByTerrain(TerrainKind terrainType, [NotNullWhen(true)] out BiomeDefinition? biome) { biome = null; return false; }
@@ -281,5 +302,7 @@ public sealed partial class JsonGameContentCatalogLoader
         public bool TryGetTech(string id, [NotNullWhen(true)] out TechDefinition? tech) { tech = null; return false; }
         public bool TryGetPlanetArchetype(string id, [NotNullWhen(true)] out PlanetArchetypeDefinition? planet) { planet = null; return false; }
         public bool TryGetPlanetArchetypeByKind(PlanetKind planetType, [NotNullWhen(true)] out PlanetArchetypeDefinition? planet) { planet = null; return false; }
+        public bool TryGetCityBuilding(string id, [NotNullWhen(true)] out CityBuildingDefinition? building) { building = null; return false; }
+        public bool TryGetCityBuildingByLandmark(CityLandmarkKind landmarkKind, [NotNullWhen(true)] out CityBuildingDefinition? building) { building = null; return false; }
     }
 }

@@ -65,6 +65,7 @@ public partial class CommandLedgerHud
 
         ApplyTopBarTheme();
         ApplyToolbarsTheme();
+        ApplyCityBuildQueueTheme();
         ApplyContextCardTheme();
         ApplyLedgerOverlayTheme();
 

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Civitas.Core.City;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
@@ -25,6 +26,9 @@ public interface IGameContentCatalog
 
     /// <summary>Gets all cataloged planet archetypes in canonical order.</summary>
     IReadOnlyList<PlanetArchetypeDefinition> PlanetArchetypes { get; }
+
+    /// <summary>Gets all cataloged city buildings and landmarks in canonical order.</summary>
+    IReadOnlyList<CityBuildingDefinition> CityBuildings { get; }
 
     /// <summary>Attempts to retrieve a <see cref="BiomeDefinition"/> by its unique <paramref name="id"/>.</summary>
     bool TryGetBiome(string id, [NotNullWhen(true)] out BiomeDefinition? biome);
@@ -67,4 +71,10 @@ public interface IGameContentCatalog
 
     /// <summary>Attempts to retrieve the primary <see cref="PlanetArchetypeDefinition"/> for <paramref name="planetType"/>.</summary>
     bool TryGetPlanetArchetypeByKind(PlanetKind planetType, [NotNullWhen(true)] out PlanetArchetypeDefinition? planet);
+
+    /// <summary>Attempts to retrieve a <see cref="CityBuildingDefinition"/> by its unique <paramref name="id"/>.</summary>
+    bool TryGetCityBuilding(string id, [NotNullWhen(true)] out CityBuildingDefinition? building);
+
+    /// <summary>Attempts to retrieve the primary <see cref="CityBuildingDefinition"/> for <paramref name="landmarkKind"/>.</summary>
+    bool TryGetCityBuildingByLandmark(CityLandmarkKind landmarkKind, [NotNullWhen(true)] out CityBuildingDefinition? building);
 }

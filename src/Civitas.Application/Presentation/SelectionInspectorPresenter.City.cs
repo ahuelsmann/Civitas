@@ -48,7 +48,7 @@ public sealed partial class SelectionInspectorPresenter
                 : _localization.Get("inspector.city.urban_settlement"),
         };
         (int pCol, int pRow) = activeCityMap.PlanetCoord.ToOffset();
-        ResourceYield cityYield = activeCityMap.CalculateTurnYield();
+        ResourceYield cityYield = activeCityMap.CalculateTurnYield(session.ContentCatalog);
 
         HexCoord targetCoord = selectedCoord ?? activeCityMap.TownHallCoord;
         if (!activeCityMap.TryGetTile(targetCoord, out CityTileState tile))
@@ -76,7 +76,7 @@ public sealed partial class SelectionInspectorPresenter
 
         if (tile.Landmark != CityLandmarkKind.None)
         {
-            ResourceYield landmarkBonus = CityMap.GetLandmarkBonusYield(tile.Landmark);
+            ResourceYield landmarkBonus = CityMap.GetLandmarkBonusYield(tile.Landmark, session.ContentCatalog);
             title = _localization.GetCityLandmarkName(tile.Landmark);
             zoneLabel = _localization.Get("inspector.city.civic_landmark");
             zoneTone = InspectorPropertyTone.AccentBrass;
@@ -88,7 +88,7 @@ public sealed partial class SelectionInspectorPresenter
                 : connected
                     ? _localization.Get("inspector.city.connected")
                     : _localization.Get("inspector.city.no_road");
-            popJobsLabel = ResolveLandmarkPopJobsText(tile.Landmark);
+            popJobsLabel = ResolveLandmarkPopJobsText(tile.Landmark, session.ContentCatalog);
             parcelYieldLabel = tile.Landmark == CityLandmarkKind.TownHall
                 ? _localization.Get("inspector.city.townhall_yield")
                 : FormatStandardYield(landmarkBonus);
@@ -146,6 +146,39 @@ public sealed partial class SelectionInspectorPresenter
                 };
             yieldTone = connected && tile.DevelopmentLevel > 0 ? InspectorPropertyTone.Positive : InspectorPropertyTone.Muted;
         }
+        else if (activeCityMap.TryGetQueuedItemAt(tile.Coord, out CityBuildQueueItem? queuedItem))
+        {
+            IReadOnlyList<CityBuildQueueEntryPresentation> queueEntries =
+                CityBuildQueuePresenter.BuildEntries(activeCityMap, session.ContentCatalog, _localization);
+            CityBuildQueueEntryPresentation? matched = null;
+            foreach (CityBuildQueueEntryPresentation entry in queueEntries)
+            {
+                if (entry.TargetCoord == tile.Coord && entry.Landmark == queuedItem.Landmark)
+                {
+                    matched = entry;
+                    break;
+                }
+            }
+
+            string paidCostText = matched?.CostText ?? CityBuildQueuePresenter.FormatCostVector(queuedItem.PaidCost, _localization);
+            string effectsText = matched?.EffectsText ?? FormatStandardYield(CityMap.GetLandmarkBonusYield(queuedItem.Landmark, session.ContentCatalog));
+            title = _localization.GetCityLandmarkName(queuedItem.Landmark);
+            zoneLabel = _localization.Get("inspector.city.queued_site");
+            zoneTone = InspectorPropertyTone.AccentBrass;
+            buildingLabel = _localization.Format(
+                "inspector.city.queued_detail_turns",
+                queuedItem.CompletedTurns,
+                queuedItem.TotalTurns,
+                queuedItem.RemainingTurns,
+                paidCostText);
+            roadStatusLabel = connected
+                ? _localization.Get("inspector.city.connected")
+                : _localization.Get("inspector.city.no_road");
+            popJobsLabel = ResolveLandmarkPopJobsText(queuedItem.Landmark, session.ContentCatalog);
+            parcelYieldLabel = effectsText;
+            landValueLabel = _localization.Get("inspector.city.lv_construction");
+            yieldTone = InspectorPropertyTone.AccentBrass;
+        }
         else
         {
             title = _localization.Get("inspector.city.unzoned_title");
@@ -173,7 +206,18 @@ public sealed partial class SelectionInspectorPresenter
             ? _localization.Get("inspector.summary.spaceport")
             : _localization.Get("inspector.summary.urban");
 
-        var properties = new List<InspectorPropertyEntry>(7)
+        IReadOnlyList<CityBuildQueueEntryPresentation> presentedQueue =
+            CityBuildQueuePresenter.BuildEntries(activeCityMap, session.ContentCatalog, _localization);
+
+        string queueLabel = presentedQueue.Count > 0
+            ? string.Join(
+                " | ",
+                presentedQueue.Select(static e => string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"#{e.Index + 1} {e.DisplayName} ({e.RemainingTurns}/{e.TotalTurns}t · {e.CostText} -> {e.EffectsText})")))
+            : _localization.Get("inspector.city.queue_idle");
+
+        var properties = new List<InspectorPropertyEntry>(9)
         {
             new(PropLabel("Zone"), zoneLabel, zoneTone),
             new(PropLabel("Structure"), buildingLabel, InspectorPropertyTone.AccentBrass),
@@ -182,7 +226,24 @@ public sealed partial class SelectionInspectorPresenter
             new(PropLabel("ParcelYield"), parcelYieldLabel, yieldTone),
             new(PropLabel("LandValue"), landValueLabel, connected ? InspectorPropertyTone.AccentCyan : InspectorPropertyTone.Muted),
             new(PropLabel("CityTotal"), _localization.Format("inspector.city.total_format", FormatStandardYield(cityYield, includeZero: true), cityTotalStatus), InspectorPropertyTone.AccentBrass),
+            new(PropLabel("BuildQueue"), queueLabel, activeCityMap.BuildQueue.Count > 0 ? InspectorPropertyTone.AccentBrass : InspectorPropertyTone.Muted),
         };
+
+        if (activeCityMap.TryGetQueuedItemAt(tile.Coord, out CityBuildQueueItem? selectedQueued))
+        {
+            properties.Insert(
+                5,
+                new(
+                    PropLabel("PaidCost"),
+                    CityBuildQueuePresenter.FormatCostVector(selectedQueued.PaidCost, _localization),
+                    InspectorPropertyTone.AccentBrass));
+        }
+
+        string queueTooltip = presentedQueue.Count > 0
+            ? string.Join("\n", presentedQueue.Select(static e => string.Create(
+                CultureInfo.InvariantCulture,
+                $"#{e.Index + 1} {e.DisplayName} ({e.RemainingTurns}/{e.TotalTurns}t · {e.CostText} -> {e.EffectsText})")))
+            : queueLabel;
 
         return new SelectionInspectorSnapshot(
             Scale: MapScale.City,
@@ -196,21 +257,40 @@ public sealed partial class SelectionInspectorPresenter
             UnitStats: null,
             ControlsHint: _localization.Format("inspector.city.hint", activePlanetName),
             StatusNotice: statusNotice,
-            HeaderTooltip: string.Create(CultureInfo.InvariantCulture, $"{subtitle}\n{summary}"));
+            HeaderTooltip: string.Create(CultureInfo.InvariantCulture, $"{subtitle}\n{summary}\n{queueTooltip}"));
     }
 
-    private string ResolveLandmarkPopJobsText(CityLandmarkKind landmark) =>
-        landmark switch
+    private string ResolveLandmarkPopJobsText(
+        CityLandmarkKind landmark,
+        Civitas.Core.Catalogs.IGameContentCatalog? contentCatalog)
+    {
+        if (landmark == CityLandmarkKind.TownHall)
         {
-            CityLandmarkKind.TownHall => _localization.Get("inspector.city.lm_townhall"),
+            return _localization.Get("inspector.city.lm_townhall");
+        }
+
+        string role = landmark switch
+        {
             CityLandmarkKind.Granary => _localization.Get("inspector.city.lm_granary"),
             CityLandmarkKind.Marketplace => _localization.Get("inspector.city.lm_market"),
             CityLandmarkKind.Barracks => _localization.Get("inspector.city.lm_barracks"),
             CityLandmarkKind.University => _localization.Get("inspector.city.lm_university"),
             CityLandmarkKind.PowerPlant => _localization.Get("inspector.city.lm_powerplant"),
             CityLandmarkKind.Spaceport => _localization.Get("inspector.city.lm_spaceport"),
+            CityLandmarkKind.Library => _localization.Get("inspector.city.lm_library"),
+            CityLandmarkKind.Workshop => _localization.Get("inspector.city.lm_workshop"),
+            CityLandmarkKind.CityWall => _localization.Get("inspector.city.lm_city_wall"),
             _ => _localization.Get("inspector.city.lm_staff"),
         };
+
+        string effects = CityBuildQueuePresenter.FormatEffects(
+            CityMap.GetLandmarkBonusYield(landmark, contentCatalog),
+            CityMap.GetLandmarkDefenseBonus(landmark, contentCatalog),
+            CityMap.GetLandmarkPopulationBonus(landmark, contentCatalog),
+            grantsSpaceport: landmark == CityLandmarkKind.Spaceport,
+            _localization);
+        return string.Create(CultureInfo.InvariantCulture, $"{role} ({effects})");
+    }
 
     private string ResolveZonePopJobsText(
         CityMap cityMap,
@@ -272,8 +352,8 @@ public sealed partial class SelectionInspectorPresenter
         return zone switch
         {
             CityZoneKind.Residential => new ResourceYield(food: level + (cityMap.HasLandmark(CityLandmarkKind.Granary) ? 1 : 0)),
-            CityZoneKind.Commercial => new ResourceYield(credits: level + (cityMap.HasLandmark(CityLandmarkKind.Marketplace) ? 1 : 0)),
-            CityZoneKind.Industrial => new ResourceYield(materials: level + (cityMap.HasLandmark(CityLandmarkKind.PowerPlant) ? 1 : 0)),
+            CityZoneKind.Commercial => new ResourceYield(credits: level + (cityMap.HasLandmark(CityLandmarkKind.Marketplace) ? 1 : 0) + (cityMap.HasLandmark(CityLandmarkKind.Library) ? 1 : 0)),
+            CityZoneKind.Industrial => new ResourceYield(materials: level + (cityMap.HasLandmark(CityLandmarkKind.PowerPlant) ? 1 : 0) + (cityMap.HasLandmark(CityLandmarkKind.Workshop) ? 1 : 0)),
             _ => ResourceYield.Zero,
         };
     }

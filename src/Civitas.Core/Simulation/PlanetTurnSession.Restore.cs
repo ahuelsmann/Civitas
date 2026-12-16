@@ -1,3 +1,4 @@
+using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Sites;
@@ -242,5 +243,21 @@ public sealed partial class PlanetTurnSession
         _hasManualSpaceport = hasSpaceport;
         LastUnitActionResult = null;
         RefreshActiveVision();
+    }
+
+    /// <summary>
+    /// Restores a persisted <see cref="CityMap"/> layout and build queue for an existing settlement
+    /// or specialized urban site at <paramref name="settlementCoord"/>.
+    /// </summary>
+    public CityMap RestoreCityMap(
+        HexCoord settlementCoord,
+        IEnumerable<CityTileState> nonEmptyTiles,
+        int population,
+        bool hasSpaceport,
+        IEnumerable<CityBuildQueueItem> buildQueue)
+    {
+        CityMap cityMap = GetOrCreateCityMap(settlementCoord);
+        cityMap.RestorePersistedState(nonEmptyTiles, population, hasSpaceport, buildQueue, ContentCatalog);
+        return cityMap;
     }
 }

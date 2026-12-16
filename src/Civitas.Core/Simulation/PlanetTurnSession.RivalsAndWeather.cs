@@ -196,22 +196,37 @@ public sealed partial class PlanetTurnSession
             unit.ResetTurnPoints();
         }
 
-        foreach ((int tileIndex, CityMap cityMap) in _cityMaps)
+        if (_cityMaps.Count > 0)
         {
-            SettlementStage stage = _settlements.GetValueOrDefault(tileIndex, SettlementStage.None);
-            ResourceYield baseSupply = stage != SettlementStage.None
-                ? CalculateSettlementBaseYield(stage)
-                : Sites.CalculateSiteBonusYield(cityMap.PlanetCoord);
-            int radius = stage != SettlementStage.None
-                ? 1
-                : (Sites.TryGetSiteAt(cityMap.PlanetCoord, out SpecializedSiteState? site)
-                    ? Sites.GetSiteSpec(site.Kind).WorkedTileRadius
-                    : 1);
-            var supplyAccumulator = new ResourceYieldAccumulator();
-            supplyAccumulator.Add(baseSupply);
-            AddWorkedTilesInRadius(tileIndex, radius, [], ref supplyAccumulator);
-            ResourceYield settlementSupply = supplyAccumulator.ToResourceYield();
-            cityMap.AdvanceTurn(settlementSupply.Energy);
+            int[] sortedCityTileIndices = [.. _cityMaps.Keys];
+            Array.Sort(sortedCityTileIndices);
+            foreach (int tileIndex in sortedCityTileIndices)
+            {
+                CityMap cityMap = _cityMaps[tileIndex];
+                SettlementStage stage = _settlements.GetValueOrDefault(tileIndex, SettlementStage.None);
+                ResourceYield baseSupply = stage != SettlementStage.None
+                    ? CalculateSettlementBaseYield(stage)
+                    : Sites.CalculateSiteBonusYield(cityMap.PlanetCoord);
+                int radius = stage != SettlementStage.None
+                    ? 1
+                    : (Sites.TryGetSiteAt(cityMap.PlanetCoord, out SpecializedSiteState? site)
+                        ? Sites.GetSiteSpec(site.Kind).WorkedTileRadius
+                        : 1);
+                var supplyAccumulator = new ResourceYieldAccumulator();
+                supplyAccumulator.Add(baseSupply);
+                AddWorkedTilesInRadius(tileIndex, radius, [], ref supplyAccumulator);
+                ResourceYield settlementSupply = supplyAccumulator.ToResourceYield();
+                CityBuildQueueItem? completedBuilding = cityMap.AdvanceTurnAndCollectCompleted(settlementSupply.Energy, ContentCatalog);
+                if (completedBuilding is not null)
+                {
+                    _events.Record(new CityBuildingCompletedEvent(
+                        nextTurn,
+                        cityMap.PlanetCoord,
+                        completedBuilding.TargetCoord,
+                        completedBuilding.Landmark,
+                        PlanetName: PlanetName));
+                }
+            }
         }
 
         if (_aiCoordinator is not null)

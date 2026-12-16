@@ -33,6 +33,8 @@ public sealed partial class StarSystemTurnSession
     private readonly Dictionary<HexCoord, ColonizedBody> _colonizedPlanets = [];
     private readonly Dictionary<HexCoord, ColonizedBody> _planetSurfaces = [];
     private readonly ReadOnlyDictionary<HexCoord, ColonizedBody> _readOnlyColonizedPlanets;
+    private bool _hasManualSpaceport;
+    private bool _hasPlanetDerivedSpaceport;
 
     /// <summary>
     /// Initializes a new <see cref="StarSystemTurnSession"/> from <paramref name="map"/>.
@@ -77,7 +79,13 @@ public sealed partial class StarSystemTurnSession
     public ResourceStockpile Stockpile { get; }
 
     /// <summary>Gets or sets whether an operational Spaceport exists to launch spacecraft and harvest space deposits.</summary>
-    public bool HasSpaceport { get; set; }
+    public bool HasSpaceport
+    {
+        get => _hasManualSpaceport || _hasPlanetDerivedSpaceport;
+        set => _hasManualSpaceport = value;
+    }
+
+    internal void SetPlanetDerivedSpaceport(bool active) => _hasPlanetDerivedSpaceport = active;
 
     /// <summary>Gets the current 1-based turn counter.</summary>
     public int TurnNumber { get; private set; }

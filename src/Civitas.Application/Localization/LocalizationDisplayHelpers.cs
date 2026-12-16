@@ -287,6 +287,28 @@ public static class LocalizationDisplayHelpers
         return localization.TryGet(node.Name, out string localized) ? localized : node.Name;
     }
 
+    public static string GetTechName(
+        this ILocalizationService localization,
+        IGameContentCatalog? contentCatalog,
+        string techId)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (string.IsNullOrWhiteSpace(techId))
+        {
+            return string.Empty;
+        }
+
+        if (contentCatalog is not null &&
+            contentCatalog.TryGetTech(techId, out TechDefinition? tech))
+        {
+            return localization.TryGet(tech.DisplayNameKey, out string localized)
+                ? localized
+                : tech.DisplayNameKey;
+        }
+
+        return localization.TryGet(techId, out string fallback) ? fallback : techId;
+    }
+
     public static string GetSiteName(
         this ILocalizationService localization,
         IGameContentCatalog? contentCatalog,

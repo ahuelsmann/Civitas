@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Civitas.Core.City;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
@@ -23,6 +24,8 @@ public sealed partial class GameContentCatalog : IGameContentCatalog
     private readonly Dictionary<string, TechDefinition> _techsById;
     private readonly Dictionary<string, PlanetArchetypeDefinition> _planetsById;
     private readonly Dictionary<PlanetKind, PlanetArchetypeDefinition> _planetsByKind;
+    private readonly Dictionary<string, CityBuildingDefinition> _cityBuildingsById;
+    private readonly Dictionary<CityLandmarkKind, CityBuildingDefinition> _cityBuildingsByLandmark;
 
     /// <summary>
     /// Initializes and strictly validates a <see cref="GameContentCatalog"/>.
@@ -33,18 +36,34 @@ public sealed partial class GameContentCatalog : IGameContentCatalog
         IEnumerable<SiteDefinition> sites,
         IEnumerable<TechDefinition> techs,
         IEnumerable<PlanetArchetypeDefinition> planetArchetypes)
+        : this(biomes, units, sites, techs, planetArchetypes, CreateDefaultCityBuildings())
+    {
+    }
+
+    /// <summary>
+    /// Initializes and strictly validates a <see cref="GameContentCatalog"/> including explicit city building definitions.
+    /// </summary>
+    public GameContentCatalog(
+        IEnumerable<BiomeDefinition> biomes,
+        IEnumerable<UnitDefinition> units,
+        IEnumerable<SiteDefinition> sites,
+        IEnumerable<TechDefinition> techs,
+        IEnumerable<PlanetArchetypeDefinition> planetArchetypes,
+        IEnumerable<CityBuildingDefinition> cityBuildings)
     {
         ArgumentNullException.ThrowIfNull(biomes);
         ArgumentNullException.ThrowIfNull(units);
         ArgumentNullException.ThrowIfNull(sites);
         ArgumentNullException.ThrowIfNull(techs);
         ArgumentNullException.ThrowIfNull(planetArchetypes);
+        ArgumentNullException.ThrowIfNull(cityBuildings);
 
         Biomes = Array.AsReadOnly([.. biomes]);
         Units = Array.AsReadOnly([.. units]);
         Sites = Array.AsReadOnly([.. sites]);
         Techs = Array.AsReadOnly([.. techs]);
         PlanetArchetypes = Array.AsReadOnly([.. planetArchetypes]);
+        CityBuildings = Array.AsReadOnly([.. cityBuildings]);
 
         GameContentCatalogValidator.ValidateAndThrow(this);
 
@@ -124,6 +143,14 @@ public sealed partial class GameContentCatalog : IGameContentCatalog
             _planetsById.Add(planet.Id, planet);
             _planetsByKind.TryAdd(planet.PlanetType, planet);
         }
+
+        _cityBuildingsById = new Dictionary<string, CityBuildingDefinition>(CityBuildings.Count, StringComparer.Ordinal);
+        _cityBuildingsByLandmark = new Dictionary<CityLandmarkKind, CityBuildingDefinition>();
+        foreach (CityBuildingDefinition building in CityBuildings)
+        {
+            _cityBuildingsById.Add(building.Id, building);
+            _cityBuildingsByLandmark.TryAdd(building.LandmarkKind, building);
+        }
     }
 
     /// <summary>Gets the cached immutable built-in default <see cref="GameContentCatalog"/>.</summary>
@@ -143,6 +170,9 @@ public sealed partial class GameContentCatalog : IGameContentCatalog
 
     /// <inheritdoc />
     public IReadOnlyList<PlanetArchetypeDefinition> PlanetArchetypes { get; }
+
+    /// <inheritdoc />
+    public IReadOnlyList<CityBuildingDefinition> CityBuildings { get; }
 
     /// <inheritdoc />
     public bool TryGetBiome(string id, [NotNullWhen(true)] out BiomeDefinition? biome)
@@ -305,6 +335,22 @@ public sealed partial class GameContentCatalog : IGameContentCatalog
     /// <inheritdoc />
     public bool TryGetPlanetArchetypeByKind(PlanetKind planetType, [NotNullWhen(true)] out PlanetArchetypeDefinition? planet) =>
         _planetsByKind.TryGetValue(planetType, out planet);
+
+    /// <inheritdoc />
+    public bool TryGetCityBuilding(string id, [NotNullWhen(true)] out CityBuildingDefinition? building)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            building = null;
+            return false;
+        }
+
+        return _cityBuildingsById.TryGetValue(id, out building);
+    }
+
+    /// <inheritdoc />
+    public bool TryGetCityBuildingByLandmark(CityLandmarkKind landmarkKind, [NotNullWhen(true)] out CityBuildingDefinition? building) =>
+        _cityBuildingsByLandmark.TryGetValue(landmarkKind, out building);
 
     /// <summary>
     /// Resolves Earth-like planetary dimensions from <paramref name="catalog"/>, falling back to

@@ -48,7 +48,8 @@ public sealed class PlanetaryUnitActionContext
         Func<HexCoord, bool>? hasSpecializedSite = null,
         Func<HexCoord, bool>? isRivalSettlementTile = null,
         IGameContentCatalog? contentCatalog = null,
-        Func<HexCoord, int, DiplomaticMissionOutcome?>? tryConductDiplomaticMission = null)
+        Func<HexCoord, int, DiplomaticMissionOutcome?>? tryConductDiplomaticMission = null,
+        Func<HexCoord, string, int>? resolveGarrisonDefenseBonus = null)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         ArgumentNullException.ThrowIfNull(terrain);
@@ -105,6 +106,7 @@ public sealed class PlanetaryUnitActionContext
         IsRivalSettlementTile = isRivalSettlementTile;
         ContentCatalog = contentCatalog ?? GameContentCatalog.Default;
         TryConductDiplomaticMission = tryConductDiplomaticMission;
+        ResolveGarrisonDefenseBonus = resolveGarrisonDefenseBonus;
     }
 
     /// <summary>Gets the map dimensions.</summary>
@@ -154,6 +156,9 @@ public sealed class PlanetaryUnitActionContext
 
     /// <summary>Gets an optional callback resolving an <see cref="UnitKind.Envoy"/> diplomatic and trade mission.</summary>
     public Func<HexCoord, int, DiplomaticMissionOutcome?>? TryConductDiplomaticMission { get; }
+
+    /// <summary>Gets an optional callback resolving settlement garrison fortification bonuses (e.g. City Wall, Barracks).</summary>
+    public Func<HexCoord, string, int>? ResolveGarrisonDefenseBonus { get; }
 }
 
 /// <summary>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Presentation;
 using Civitas.Core.City;
 using Civitas.Core.World;
 using Godot;
@@ -19,6 +20,9 @@ internal enum CityBuildTool
     PowerPlant = 9,
     Spaceport = 10,
     Demolish = 11,
+    Workshop = 12,
+    Library = 13,
+    CityWall = 14,
 }
 
 /// <summary>
@@ -92,7 +96,10 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
         _terrain2DMesh = CreateMeshNode("CityTerrain2D", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true));
         _grid3DLines = CreateMeshNode("CityGrid3DLines", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
         _grid2DLines = CreateMeshNode("CityGrid2DLines", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
-        _structures3DMesh = CreateMeshNode("CityStructures3D", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.70f));
+        _structures3DMesh = CreateMeshNode(
+            "CityStructures3D",
+            new ArrayMesh(),
+            UnitPbrMaterialLibrary.GetSurfaceMaterial(UnitMaterialClass.CarvedStone, uvScale: 1.8f));
         _structures2DMesh = CreateMeshNode("CityStructures2D", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true));
         _emissive3DMaterial = HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, emissionEnergy: _visualSkin.CityWindowEmissionEnergy);
         _emissive3DMesh = CreateMeshNode(
@@ -272,6 +279,7 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
                     !tile.HasRoad &&
                     tile.Zone == CityZoneKind.None &&
                     tile.Landmark == CityLandmarkKind.None &&
+                    !cityMap.HasQueuedItemAt(coord) &&
                     ((seed & 3) != 0))
                 {
                     AddCityParkTrees3D(struct3D, top3D, seed);
@@ -314,6 +322,29 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
                         _badges2D);
                 }
             }
+        }
+
+        for (int qIdx = 0; qIdx < cityMap.BuildQueue.Count; qIdx++)
+        {
+            CityBuildQueueItem queued = cityMap.BuildQueue[qIdx];
+            (int qCol, int qRow) = queued.TargetCoord.ToOffset();
+            Vector3 qCenter = HexGridLayout.GetHexCenter(queued.TargetCoord, CityHexRadius);
+            Vector3 qTop3D = new(qCenter.X, GroundElevation3D, qCenter.Z);
+            Vector3 qTop2D = new(qCenter.X, GroundElevation2D, qCenter.Z);
+            bool isActiveProject = qIdx == 0;
+            AddQueuedConstructionSite(
+                struct3D,
+                emissive3D,
+                struct2D,
+                highlights,
+                qTop3D,
+                qTop2D,
+                qCol,
+                qRow,
+                isActiveProject,
+                isSymbolic2DMode,
+                badges2D,
+                _badges2D);
         }
 
         if (selectedCoord.HasValue && cityMap.TryGetTile(selectedCoord.Value, out _))

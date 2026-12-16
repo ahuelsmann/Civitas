@@ -652,33 +652,6 @@ public sealed partial class MultiScaleCampaignSession
         ActivePlanetSession = session;
     }
 
-    private void SyncSpaceportStatus(StarSystemTurnSession system)
-    {
-        if (system == HomeStarSystemSession && HomePlanetSession.HasSpaceport)
-        {
-            system.HasSpaceport = true;
-            return;
-        }
-
-        foreach (ColonizedBody colony in system.ColonizedPlanets.Values)
-        {
-            if (colony.Session.HasSpaceport)
-            {
-                system.HasSpaceport = true;
-                return;
-            }
-        }
-
-        foreach (ColonizedBody surface in system.ExtraPlanetSurfaces)
-        {
-            if (surface.Session.HasSpaceport)
-            {
-                system.HasSpaceport = true;
-                return;
-            }
-        }
-    }
-
     private ResourceStockpile? ResolvePlanetStockpile(HexCoord systemPlanetCoord)
     {
         if (ActiveStarSystemCoord == GalaxySession.Map.HomeSystemCoord &&

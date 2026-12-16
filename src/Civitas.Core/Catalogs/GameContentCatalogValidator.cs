@@ -1,3 +1,4 @@
+using Civitas.Core.City;
 using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.Units;
@@ -62,6 +63,7 @@ public static partial class GameContentCatalogValidator
         }
 
         ValidatePlanets(catalog.PlanetArchetypes, catalog.Biomes, biomeIds, biomesById, errors);
+        ValidateCityBuildings(catalog.CityBuildings, techIds, errors);
 
         return errors.Count == 0 ? Array.Empty<string>() : errors.AsReadOnly();
     }
@@ -370,6 +372,58 @@ public static partial class GameContentCatalogValidator
             {
                 errors.Add($"Site '{site.Id}' references unknown UnlockTechId '{site.UnlockTechId}'.");
             }
+        }
+    }
+
+    private static void ValidateCityBuildings(
+        IReadOnlyList<CityBuildingDefinition> buildings,
+        HashSet<string> techIds,
+        List<string> errors)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var landmarks = new HashSet<CityLandmarkKind>();
+        if (buildings is null)
+        {
+            errors.Add("Catalog CityBuildings collection must not be null.");
+            return;
+        }
+
+        for (int i = 0; i < buildings.Count; i++)
+        {
+            CityBuildingDefinition? building = buildings[i];
+            if (building is null)
+            {
+                errors.Add($"CityBuilding entry at index {i} must not be null.");
+                continue;
+            }
+
+            RegisterEntryId("CityBuilding", i, building.Id, building.DisplayNameKey, ids, errors);
+            if (!Enum.IsDefined(building.LandmarkKind) ||
+                building.LandmarkKind is CityLandmarkKind.None or CityLandmarkKind.TownHall)
+            {
+                errors.Add($"CityBuilding '{building.Id}' has invalid LandmarkKind '{building.LandmarkKind}'.");
+            }
+            else if (!landmarks.Add(building.LandmarkKind))
+            {
+                errors.Add($"Duplicate LandmarkKind '{building.LandmarkKind}' on city building '{building.Id}'.");
+            }
+
+            ValidatePositive("CityBuilding", building.Id, nameof(building.BuildTurns), building.BuildTurns, errors);
+            ValidateNonNegative("CityBuilding", building.Id, nameof(building.PopulationBonus), building.PopulationBonus, errors);
+            ValidateNonNegative("CityBuilding", building.Id, nameof(building.DefenseBonus), building.DefenseBonus, errors);
+            if (building.UnlockTechId is not null)
+            {
+                if (string.IsNullOrWhiteSpace(building.UnlockTechId))
+                {
+                    errors.Add($"CityBuilding '{building.Id}' UnlockTechId must be null or a non-whitespace technology ID.");
+                }
+                else if (!techIds.Contains(building.UnlockTechId))
+                {
+                    errors.Add($"CityBuilding '{building.Id}' references unknown UnlockTechId '{building.UnlockTechId}'.");
+                }
+            }
+
+            ValidateTags("CityBuilding", building.Id, building.Tags, errors);
         }
     }
 

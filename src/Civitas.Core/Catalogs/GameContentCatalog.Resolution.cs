@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Civitas.Core.City;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
@@ -321,6 +322,7 @@ public sealed partial class GameContentCatalog
         public IReadOnlyList<SiteDefinition> Sites => inner.Sites;
         public IReadOnlyList<TechDefinition> Techs => inner.Techs;
         public IReadOnlyList<PlanetArchetypeDefinition> PlanetArchetypes => inner.PlanetArchetypes;
+        public IReadOnlyList<CityBuildingDefinition> CityBuildings => inner.CityBuildings;
 
         public bool TryGetBiome(string id, [NotNullWhen(true)] out BiomeDefinition? biome) =>
             inner.TryGetBiome(id, out biome);
@@ -339,5 +341,7 @@ public sealed partial class GameContentCatalog
         public bool TryGetTech(string id, [NotNullWhen(true)] out TechDefinition? tech) => inner.TryGetTech(id, out tech);
         public bool TryGetPlanetArchetype(string id, [NotNullWhen(true)] out PlanetArchetypeDefinition? planet) => inner.TryGetPlanetArchetype(id, out planet);
         public bool TryGetPlanetArchetypeByKind(PlanetKind planetType, [NotNullWhen(true)] out PlanetArchetypeDefinition? planet) => inner.TryGetPlanetArchetypeByKind(planetType, out planet);
+        public bool TryGetCityBuilding(string id, [NotNullWhen(true)] out CityBuildingDefinition? building) => inner.TryGetCityBuilding(id, out building);
+        public bool TryGetCityBuildingByLandmark(CityLandmarkKind landmarkKind, [NotNullWhen(true)] out CityBuildingDefinition? building) => inner.TryGetCityBuildingByLandmark(landmarkKind, out building);
     }
 }

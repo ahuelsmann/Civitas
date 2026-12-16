@@ -305,8 +305,25 @@ internal sealed partial class CityMapSceneRenderer
         switch (landmark)
         {
             case CityLandmarkKind.TownHall:
-                // Center parcel stays clean/road-only until lightweight Civ-style city buildings (#50).
-                break;
+                {
+                    Color marble = Color.FromHtml("#F8FAFC");
+                    Color stone = Color.FromHtml("#94A3B8");
+                    Color domeGold = Color.FromHtml("#EAB308");
+                    Color roofSlate = Color.FromHtml("#334155");
+                    Color windowGlow = Color.FromHtml("#FFE89E");
+
+                    HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.0f, 0.05f, 0.0f), new Vector3(0.76f, 0.10f, 0.72f), stone, roofSlate);
+                    HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.0f, 0.22f, 0.0f), new Vector3(0.56f, 0.24f, 0.50f), marble, stone);
+                    HexMeshBuilder.AddPrism(shaded3D, top3D + new Vector3(0.0f, 0.34f, 0.0f), 0.22f, 0.18f, 10, domeGold, stone);
+                    HexMeshBuilder.AddCone(shaded3D, top3D + new Vector3(0.0f, 0.52f, 0.0f), 0.20f, 0.22f, 10, domeGold);
+                    HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.0f, 0.78f, 0.0f), new Vector3(0.03f, 0.22f, 0.03f), domeGold, stone);
+                    if (richDetails)
+                    {
+                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.0f, 0.22f, 0.0f), new Vector3(0.58f, 0.06f, 0.34f), windowGlow, windowGlow);
+                    }
+
+                    break;
+                }
             case CityLandmarkKind.Granary:
                 {
                     Color siloWall = Color.FromHtml("#F1E7D2");
@@ -411,6 +428,56 @@ internal sealed partial class CityMapSceneRenderer
 
                     break;
                 }
+            case CityLandmarkKind.Library:
+                {
+                    Color marble = Color.FromHtml("#F1F5F9");
+                    Color stone = Color.FromHtml("#94A3B8");
+                    Color teal = Color.FromHtml("#0D9488");
+                    Color gold = Color.FromHtml("#FDE68A");
+
+                    HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.0f, 0.04f, 0.0f), new Vector3(0.72f, 0.08f, 0.64f), stone, AsphaltSide);
+                    HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.0f, 0.20f, 0.0f), new Vector3(0.58f, 0.24f, 0.48f), marble, stone);
+                    HexMeshBuilder.AddCone(shaded3D, top3D + new Vector3(0.0f, 0.32f, 0.0f), 0.36f, 0.22f, 4, teal);
+                    if (richDetails)
+                    {
+                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.0f, 0.20f, 0.0f), new Vector3(0.60f, 0.06f, 0.30f), gold, gold);
+                    }
+
+                    break;
+                }
+            case CityLandmarkKind.Workshop:
+                {
+                    Color brick = Color.FromHtml("#B45309");
+                    Color timber = Color.FromHtml("#78350F");
+                    Color slate = Color.FromHtml("#475569");
+                    Color ember = Color.FromHtml("#FB923C");
+
+                    HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(-0.06f, 0.14f, 0.04f), new Vector3(0.48f, 0.28f, 0.44f), brick, timber);
+                    HexMeshBuilder.AddCone(shaded3D, top3D + new Vector3(-0.06f, 0.28f, 0.04f), 0.32f, 0.20f, 4, slate);
+                    HexMeshBuilder.AddPrism(shaded3D, top3D + new Vector3(0.24f, 0.0f, -0.18f), 0.07f, 0.48f, 6, slate, timber);
+                    HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.24f, 0.10f, 0.20f), new Vector3(0.20f, 0.20f, 0.20f), timber, brick);
+                    HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(-0.06f, 0.12f, 0.27f), new Vector3(0.16f, 0.10f, 0.03f), ember, ember);
+                    break;
+                }
+            case CityLandmarkKind.CityWall:
+                {
+                    Color wallLight = Color.FromHtml("#CBD5E1");
+                    Color wallDark = Color.FromHtml("#475569");
+                    Color wood = Color.FromHtml("#92400E");
+                    Color torch = Color.FromHtml("#FBBF24");
+
+                    HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.0f, 0.18f, 0.0f), new Vector3(0.76f, 0.36f, 0.28f), wallLight, wallDark);
+                    HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(-0.32f, 0.26f, 0.0f), new Vector3(0.18f, 0.52f, 0.34f), wallLight, wallDark);
+                    HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.32f, 0.26f, 0.0f), new Vector3(0.18f, 0.52f, 0.34f), wallLight, wallDark);
+                    HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.0f, 0.12f, 0.13f), new Vector3(0.18f, 0.24f, 0.06f), wood, wallDark);
+                    if (richDetails)
+                    {
+                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(-0.32f, 0.55f, 0.0f), new Vector3(0.07f, 0.07f, 0.07f), torch, torch);
+                        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.32f, 0.55f, 0.0f), new Vector3(0.07f, 0.07f, 0.07f), torch, torch);
+                    }
+
+                    break;
+                }
         }
 
         // 2D flat pad + symbolic badge medallion
@@ -428,6 +495,9 @@ internal sealed partial class CityMapSceneRenderer
             CityLandmarkKind.University => SymbolicBadgeKind.CityUniversity,
             CityLandmarkKind.PowerPlant => SymbolicBadgeKind.CityPowerPlant,
             CityLandmarkKind.Spaceport => SymbolicBadgeKind.Spaceport,
+            CityLandmarkKind.Library => SymbolicBadgeKind.CityLibrary,
+            CityLandmarkKind.Workshop => SymbolicBadgeKind.CityWorkshop,
+            CityLandmarkKind.CityWall => SymbolicBadgeKind.CityWall,
             _ => SymbolicBadgeKind.AncientCity,
         };
 
@@ -443,4 +513,57 @@ internal sealed partial class CityMapSceneRenderer
         }
     }
 
+    private static void AddQueuedConstructionSite(
+        SurfaceTool shaded3D,
+        SurfaceTool emissive3D,
+        SurfaceTool flat2D,
+        SurfaceTool highlights,
+        Vector3 top3D,
+        Vector3 top2D,
+        int col,
+        int row,
+        bool isActiveProject,
+        bool isSymbolic2DMode,
+        Symbolic2DBadgeLibrary badges2D,
+        Node3D badgesParent)
+    {
+        Color padColor = Color.FromHtml("#475569");
+        Color padSide = Color.FromHtml("#1E293B");
+        Color timber = Color.FromHtml("#D97706");
+        Color timberDark = Color.FromHtml("#78350F");
+        Color lantern = isActiveProject ? Color.FromHtml("#22D3EE") : Color.FromHtml("#FBBF24");
+
+        HexMeshBuilder.AddHexCap(shaded3D, top3D, CityHexRadius * 0.72f, top3D.Y, top3D.Y + 0.03f, padColor, padSide);
+        ReadOnlySpan<(float Dx, float Dz)> posts = [(-0.26f, -0.22f), (0.26f, -0.22f), (-0.26f, 0.22f), (0.26f, 0.22f)];
+        foreach ((float dx, float dz) in posts)
+        {
+            HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(dx, 0.18f, dz), new Vector3(0.05f, 0.34f, 0.05f), timber, timberDark);
+        }
+
+        HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.0f, 0.34f, -0.22f), new Vector3(0.58f, 0.045f, 0.05f), timber, timberDark);
+        HexMeshBuilder.AddBox(shaded3D, top3D + new Vector3(0.0f, 0.34f, 0.22f), new Vector3(0.58f, 0.045f, 0.05f), timber, timberDark);
+        HexMeshBuilder.AddBox(emissive3D, top3D + new Vector3(0.0f, 0.39f, 0.0f), new Vector3(0.10f, 0.08f, 0.10f), lantern, lantern);
+
+        float ringY = isSymbolic2DMode ? top2D.Y + 0.026f : top3D.Y + 0.031f;
+        Color ringColor = isActiveProject ? new Color(0.18f, 0.90f, 1.0f, 0.92f) : new Color(0.98f, 0.72f, 0.20f, 0.86f);
+        HexMeshBuilder.AddHexHighlightRing(
+            highlights,
+            new Vector3(top3D.X, ringY, top3D.Z),
+            CityHexRadius * 0.89f,
+            CityHexRadius * 0.79f,
+            ringY,
+            ringColor);
+
+        HexMeshBuilder.AddFlat2DHexTile(flat2D, top2D, CityHexRadius * 0.70f, top2D.Y + 0.015f, Color.FromHtml("#45341A"), (col * 41) ^ row);
+        Sprite3D? badge = badges2D.CreateMedallionSprite(
+            SymbolicBadgeKind.CityConstruction,
+            string.Create(CultureInfo.InvariantCulture, $"CityQueued_{col}_{row}"),
+            new Vector3(top2D.X, top2D.Y + 0.28f, top2D.Z),
+            pixelSize: 0.0058f,
+            renderPriority: 9);
+        if (badge is not null)
+        {
+            badgesParent.AddChild(badge);
+        }
+    }
 }

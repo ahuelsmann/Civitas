@@ -200,3 +200,26 @@ internal sealed class PlanetArchetypeCatalogDto
 
     public string[]? Tags { get; set; }
 }
+
+internal sealed class CityBuildingCatalogDto
+{
+    public string? Id { get; set; }
+
+    public string? LandmarkKind { get; set; }
+
+    public string? DisplayNameKey { get; set; }
+
+    public ResourceYieldDto? BuildCost { get; set; }
+
+    public int? BuildTurns { get; set; }
+
+    public ResourceYieldDto? YieldBonus { get; set; }
+
+    public int? PopulationBonus { get; set; }
+
+    public int? DefenseBonus { get; set; }
+
+    public string? UnlockTechId { get; set; }
+
+    public string[]? Tags { get; set; }
+}

@@ -92,7 +92,7 @@ public partial class Main : Node3D
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
         _hud = _compositionRoot.CreateCommandLedgerHud();
         _hud.Initialize(new HudCallbacks(
-            JumpToScale: scale => _cameraRig.JumpToScale(scale),
+            JumpToScale: JumpToScaleFromAction,
             Settle: TrySettleFromAction,
             UpgradeCamp: TryUpgradeFromAction,
             Undo: TryUndoFromAction,
@@ -110,6 +110,8 @@ public partial class Main : Node3D
             ExecuteUnitAction: TryExecuteUnitActionFromAction,
             RecruitUnit: TryRecruitUnitFromAction,
             RecruitCatalogUnit: TryRecruitCatalogUnitFromAction,
+            CancelCityQueueItem: CancelCityQueueItemFromAction,
+            MoveCityQueueItem: MoveCityQueueItemFromAction,
 #if DEBUG
             ToggleDeveloperTools: ToggleDeveloperToolsFromAction,
 #endif
@@ -278,6 +280,10 @@ public partial class Main : Node3D
             evt => _unitActionStatusMessage = _compositionRoot.CampaignEventLog.FormatEvent(evt)));
         _eventBusSubscriptions.Add(_compositionRoot.DomainEventBus.Subscribe<SettlementFoundedEvent>(
             evt => _unitActionStatusMessage = _compositionRoot.CampaignEventLog.FormatEvent(evt)));
+        _eventBusSubscriptions.Add(_compositionRoot.DomainEventBus.Subscribe<CityBuildingQueuedEvent>(
+            evt => _cityStatusMessage = _compositionRoot.CampaignEventLog.FormatEvent(evt)));
+        _eventBusSubscriptions.Add(_compositionRoot.DomainEventBus.Subscribe<CityBuildingCompletedEvent>(
+            evt => _cityStatusMessage = _compositionRoot.CampaignEventLog.FormatEvent(evt)));
     }
 
     private void UnsubscribeFromDomainEvents()

@@ -28,6 +28,15 @@ public enum CityLandmarkKind
 
     /// <summary>Orbital launch complex enabling planet-wide Spaceport status and space resource extraction.</summary>
     Spaceport = 7,
+
+    /// <summary>Civic archive and scholar hall boosting Credits and Commercial district output.</summary>
+    Library = 8,
+
+    /// <summary>Artisan forge and workshop boosting Materials and Industrial district output.</summary>
+    Workshop = 9,
+
+    /// <summary>Fortified stone perimeter wall and gatehouse boosting city defense and Materials output.</summary>
+    CityWall = 10,
 }
 
 /// <summary>
@@ -49,6 +58,9 @@ public static class CityLandmarkKindExtensions
             CityLandmarkKind.University => "University",
             CityLandmarkKind.PowerPlant => "Power Plant",
             CityLandmarkKind.Spaceport => "Spaceport",
+            CityLandmarkKind.Library => "Library",
+            CityLandmarkKind.Workshop => "Workshop",
+            CityLandmarkKind.CityWall => "City Wall",
             _ => throw new ArgumentOutOfRangeException(nameof(landmark), landmark, "CityLandmarkKind must be a defined enum value."),
         };
 }

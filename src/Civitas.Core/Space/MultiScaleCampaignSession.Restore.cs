@@ -147,6 +147,7 @@ public sealed partial class MultiScaleCampaignSession
     /// </summary>
     public bool CanLaunchSpaceUnit(SpaceUnitKind kind)
     {
+        SyncSpaceportStatus(HomeStarSystemSession);
         if (!HomePlanetSession.HasSpaceport && !HomeStarSystemSession.HasSpaceport)
         {
             return false;
@@ -169,5 +170,52 @@ public sealed partial class MultiScaleCampaignSession
                 _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported space unit kind."),
             };
         return SpaceUnitCostsAndSpecs.CanAfford(EmpireStockpile, cost);
+    }
+
+    /// <summary>
+    /// Synchronizes star-system spaceport availability across the home system and all visited systems
+    /// from their underlying planetary and city states.
+    /// </summary>
+    public void RefreshSpaceportStatus()
+    {
+        SyncSpaceportStatus(HomeStarSystemSession);
+        foreach (StarSystemTurnSession system in GalaxySession.VisitedStarSystems.Values)
+        {
+            if (!ReferenceEquals(system, HomeStarSystemSession))
+            {
+                SyncSpaceportStatus(system);
+            }
+        }
+    }
+
+    private void SyncSpaceportStatus(StarSystemTurnSession system)
+    {
+        bool anyPlanetHasSpaceport = system == HomeStarSystemSession && HomePlanetSession.HasSpaceport;
+
+        if (!anyPlanetHasSpaceport)
+        {
+            foreach (ColonizedBody colony in system.ColonizedPlanets.Values)
+            {
+                if (colony.Session.HasSpaceport)
+                {
+                    anyPlanetHasSpaceport = true;
+                    break;
+                }
+            }
+        }
+
+        if (!anyPlanetHasSpaceport)
+        {
+            foreach (ColonizedBody surface in system.ExtraPlanetSurfaces)
+            {
+                if (surface.Session.HasSpaceport)
+                {
+                    anyPlanetHasSpaceport = true;
+                    break;
+                }
+            }
+        }
+
+        system.SetPlanetDerivedSpaceport(anyPlanetHasSpaceport);
     }
 }

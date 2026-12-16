@@ -1,5 +1,7 @@
 using System.Globalization;
 using Civitas.Application.Localization;
+using Civitas.Core.Catalogs;
+using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
@@ -131,7 +133,24 @@ public partial class CommandLedgerHud
         foreach ((CityBuildTool tool, Button button) in _cityToolButtons)
         {
             HudKeycapFactory.SetButtonLabel(button, Loc.Get(GetCityToolLabelKey(tool)));
-            button.TooltipText = Loc.Get(GetCityToolTooltipKey(tool));
+            if (TryMapToolToLandmark(tool, out CityLandmarkKind landmark, out string keycap))
+            {
+                IGameContentCatalog catalog = _lastCityContentCatalog ?? GameContentCatalog.Default;
+                button.TooltipText = Civitas.Application.Presentation.CityBuildQueuePresenter.FormatLandmarkToolTooltip(
+                    landmark,
+                    keycap,
+                    catalog,
+                    Loc);
+            }
+            else
+            {
+                button.TooltipText = Loc.Get(GetCityToolTooltipKey(tool));
+            }
+        }
+
+        if (_hasRenderedSnapshot && _currentScale == MapScale.City)
+        {
+            UpdateCityBuildQueuePanel(_currentScale, _lastCityQueueMap, _lastCityContentCatalog);
         }
 
         if (_cityBackToPlanetButton is not null)
@@ -255,7 +274,10 @@ public partial class CommandLedgerHud
             CityBuildTool.Industrial => "hud.city.industrial",
             CityBuildTool.Granary => "hud.city.granary",
             CityBuildTool.Marketplace => "hud.city.market",
+            CityBuildTool.Workshop => "hud.city.workshop",
+            CityBuildTool.Library => "hud.city.library",
             CityBuildTool.Barracks => "hud.city.barracks",
+            CityBuildTool.CityWall => "hud.city.city_wall",
             CityBuildTool.University => "hud.city.univ",
             CityBuildTool.PowerPlant => "hud.city.power_plant",
             CityBuildTool.Spaceport => "hud.city.spaceport",
@@ -273,7 +295,10 @@ public partial class CommandLedgerHud
             CityBuildTool.Industrial => "hud.city.industrial_tooltip",
             CityBuildTool.Granary => "hud.city.granary_tooltip",
             CityBuildTool.Marketplace => "hud.city.market_tooltip",
+            CityBuildTool.Workshop => "hud.city.workshop_tooltip",
+            CityBuildTool.Library => "hud.city.library_tooltip",
             CityBuildTool.Barracks => "hud.city.barracks_tooltip",
+            CityBuildTool.CityWall => "hud.city.city_wall_tooltip",
             CityBuildTool.University => "hud.city.univ_tooltip",
             CityBuildTool.PowerPlant => "hud.city.power_plant_tooltip",
             CityBuildTool.Spaceport => "hud.city.spaceport_tooltip",

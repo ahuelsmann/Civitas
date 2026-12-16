@@ -89,7 +89,8 @@ public static partial class PlanetaryUnitActionResolver
             };
             int defenderFortifyBonus = defender.IsFortified ? FortifyDefenseBonus : 0;
             int defenderBaseStrength = ResolveDefenseStrength(defender, context.ContentCatalog);
-            long defenderStrengthLong = (long)defenderBaseStrength + defenderTerrainBonus + defenderFortifyBonus + defender.BorderDefenseBonus;
+            int defenderGarrisonBonus = context.ResolveGarrisonDefenseBonus?.Invoke(canonicalTarget, defender.OwnerCivId) ?? 0;
+            long defenderStrengthLong = (long)defenderBaseStrength + defenderTerrainBonus + defenderFortifyBonus + defender.BorderDefenseBonus + defenderGarrisonBonus;
 
             long advantage = attackerStrengthLong - defenderStrengthLong;
             int damageDealt = (int)Math.Clamp(30L + (advantage * 5L), 10L, 100L);

@@ -1,3 +1,4 @@
+using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
@@ -199,6 +200,55 @@ public sealed record TurnAdvancedEvent(
 
     /// <summary>Default localization template key.</summary>
     public const string DefaultLocalizationKey = "chronicle.event.turn_advanced";
+
+    /// <inheritdoc />
+    public override string EventType => TypeName;
+
+    /// <inheritdoc />
+    public override string LocalizationKey => DefaultLocalizationKey;
+}
+
+/// <summary>
+/// Emitted when a city building project is added to a city's build queue.
+/// </summary>
+public sealed record CityBuildingQueuedEvent(
+    int TurnNumber,
+    HexCoord PlanetCoord,
+    HexCoord CityTileCoord,
+    CityLandmarkKind LandmarkKind,
+    int BuildTurns,
+    long SequenceNumber = 0,
+    string? PlanetName = null) : DomainEventBase(SequenceNumber, TurnNumber)
+{
+    /// <summary>Stable event type identifier.</summary>
+    public const string TypeName = "city.building_queued";
+
+    /// <summary>Default localization template key.</summary>
+    public const string DefaultLocalizationKey = "chronicle.event.city_building_queued";
+
+    /// <inheritdoc />
+    public override string EventType => TypeName;
+
+    /// <inheritdoc />
+    public override string LocalizationKey => DefaultLocalizationKey;
+}
+
+/// <summary>
+/// Emitted when a queued city building project finishes construction at the end of a turn.
+/// </summary>
+public sealed record CityBuildingCompletedEvent(
+    int TurnNumber,
+    HexCoord PlanetCoord,
+    HexCoord CityTileCoord,
+    CityLandmarkKind LandmarkKind,
+    long SequenceNumber = 0,
+    string? PlanetName = null) : DomainEventBase(SequenceNumber, TurnNumber)
+{
+    /// <summary>Stable event type identifier.</summary>
+    public const string TypeName = "city.building_completed";
+
+    /// <summary>Default localization template key.</summary>
+    public const string DefaultLocalizationKey = "chronicle.event.city_building_completed";
 
     /// <inheritdoc />
     public override string EventType => TypeName;

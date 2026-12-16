@@ -1,4 +1,5 @@
 using Civitas.Application.Presentation;
+using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
@@ -142,12 +143,39 @@ public sealed record MapDimensionsSaveEntry(int Width, int Height, bool WrapsEas
     public HexMapDimensions ToDimensions() => new(Width, Height, WrapsEastWest);
 }
 
+/// <summary>Serializable non-empty tile inside a persisted <see cref="CityMap"/>.</summary>
+public sealed record CityTileSaveEntry(
+    int Q,
+    int R,
+    bool HasRoad,
+    CityZoneKind Zone,
+    CityLandmarkKind Landmark,
+    int DevelopmentLevel);
+
+/// <summary>Serializable build-queue item inside a persisted <see cref="CityMap"/>.</summary>
+public sealed record CityBuildQueueSaveEntry(
+    CityLandmarkKind Landmark,
+    int TargetQ,
+    int TargetR,
+    int TotalTurns,
+    int RemainingTurns,
+    StockpileSnapshot PaidCost);
+
+/// <summary>Serializable <see cref="CityMap"/> interior layout and build queue.</summary>
+public sealed record CityMapSaveEntry(
+    int PlanetQ,
+    int PlanetR,
+    int Population,
+    bool HasSpaceport,
+    IReadOnlyList<CityTileSaveEntry> Tiles,
+    IReadOnlyList<CityBuildQueueSaveEntry> BuildQueue);
+
 /// <summary>
 /// Versioned, JSON-serializable snapshot of a multi-scale campaign state covering seed, turn, active scale,
 /// resource stockpile, settlements, specialized sites, units, progression unlocks, tile improvements, roads, and weather.
 /// </summary>
 [CLSCompliant(false)]
-public sealed record CampaignSaveSnapshot(
+public sealed partial record CampaignSaveSnapshot(
     int FormatVersion,
     ulong SeedValue,
     int TurnNumber,
@@ -237,6 +265,12 @@ public sealed record CampaignSaveSnapshot(
     /// <summary>Optional planetary unit rosters captured for colonized or materialized off-world bodies.</summary>
     public IReadOnlyList<ColonizedPlanetUnitsSaveEntry>? OtherPlanetUnits { get; init; }
 
+    /// <summary>Optional persisted city interior maps and build queues for the active planet.</summary>
+    public IReadOnlyList<CityMapSaveEntry>? CityMaps { get; init; }
+
+    /// <summary>Optional persisted city interior maps and build queues for the homeworld when saving off-world.</summary>
+    public IReadOnlyList<CityMapSaveEntry>? HomeCityMaps { get; init; }
+
     /// <summary>
     /// Captures a deterministic <see cref="CampaignSaveSnapshot"/> from a live <see cref="MultiScaleCampaignSession"/>.
     /// </summary>
@@ -245,75 +279,13 @@ public sealed record CampaignSaveSnapshot(
         ArgumentNullException.ThrowIfNull(campaign);
 
         PlanetTurnSession session = campaign.ActivePlanetSession;
-        HexMapDimensions dimensions = session.Dimensions;
-
-        var settlements = new List<SettlementSaveEntry>(session.Settlements.Count);
-        foreach ((int tileIndex, SettlementStage stage) in session.Settlements)
-        {
-            int col = tileIndex % dimensions.Width;
-            int row = tileIndex / dimensions.Width;
-            HexCoord coord = HexCoord.FromOffset(col, row);
-            settlements.Add(new SettlementSaveEntry(coord.Q, coord.R, stage));
-        }
-
-        var sites = new List<SpecializedSiteSaveEntry>(session.Sites.AllSites.Count);
-        foreach (SpecializedSiteState site in session.Sites.AllSites)
-        {
-            sites.Add(new SpecializedSiteSaveEntry(
-                site.Id,
-                site.Kind,
-                site.OwnerCivId,
-                site.Position.Q,
-                site.Position.R,
-                site.Name,
-                site.FoundedTurn,
-                site.IsConcealed,
-                site.IsRevealedToRivals));
-        }
-
-        var units = CapturePlanetaryUnits(session.Units);
-
-        var improvements = new List<TileImprovementSaveEntry>();
-        ReadOnlySpan<TileImprovementKind> improvementSpan = session.TileImprovements;
-        for (int index = 0; index < improvementSpan.Length; index++)
-        {
-            TileImprovementKind kind = improvementSpan[index];
-            if (kind == TileImprovementKind.None)
-            {
-                continue;
-            }
-
-            int col = index % dimensions.Width;
-            int row = index / dimensions.Width;
-            HexCoord coord = HexCoord.FromOffset(col, row);
-            improvements.Add(new TileImprovementSaveEntry(coord.Q, coord.R, kind));
-        }
-
-        var terraformed = new List<TerraformedTileSaveEntry>();
-        ReadOnlySpan<TerrainKind> terrainSpan = session.TerrainTiles;
-        for (int index = 0; index < terrainSpan.Length; index++)
-        {
-            int col = index % dimensions.Width;
-            int row = index / dimensions.Width;
-            if (terrainSpan[index] != campaign.ActivePlanetMap.GetTerrain(col, row))
-            {
-                HexCoord coord = HexCoord.FromOffset(col, row);
-                terraformed.Add(new TerraformedTileSaveEntry(coord.Q, coord.R, terrainSpan[index]));
-            }
-        }
-
-        var roads = new List<HexCoordSaveEntry>(session.RoadTiles.Count);
-        foreach (HexCoord roadCoord in session.RoadTiles)
-        {
-            roads.Add(new HexCoordSaveEntry(roadCoord.Q, roadCoord.R));
-        }
-
-        IReadOnlyList<WeatherCell> activeWeatherCells = session.Weather.GetActiveCells();
-        var weather = new List<WeatherCellSaveEntry>(activeWeatherCells.Count);
-        foreach (WeatherCell cell in activeWeatherCells)
-        {
-            weather.Add(new WeatherCellSaveEntry(cell.Coord.Q, cell.Coord.R, cell.Kind, cell.RemainingTurns));
-        }
+        IReadOnlyList<SettlementSaveEntry> settlements = CaptureSettlements(session);
+        IReadOnlyList<SpecializedSiteSaveEntry> sites = CaptureSpecializedSites(session);
+        List<PlanetaryUnitSaveEntry> units = CapturePlanetaryUnits(session.Units);
+        IReadOnlyList<TileImprovementSaveEntry> improvements = CaptureImprovements(session);
+        IReadOnlyList<TerraformedTileSaveEntry> terraformed = CaptureTerraformedTiles(session, campaign.ActivePlanetMap);
+        IReadOnlyList<HexCoordSaveEntry> roads = CaptureRoads(session);
+        IReadOnlyList<WeatherCellSaveEntry> weather = CaptureWeather(session);
 
         return new CampaignSaveSnapshot(
             CurrentFormatVersion,
@@ -323,8 +295,8 @@ public sealed record CampaignSaveSnapshot(
             StockpileSnapshot.FromStockpile(campaign.EmpireStockpile),
             settlements,
             sites,
-            units,
-            [.. session.Progression.UnlockedNodeIds],
+            units.AsReadOnly(),
+            Array.AsReadOnly([.. session.Progression.UnlockedNodeIds]),
             improvements,
             roads,
             weather)
@@ -332,9 +304,9 @@ public sealed record CampaignSaveSnapshot(
             ActiveStarSystemCoord = new HexCoordSaveEntry(campaign.ActiveStarSystemCoord.Q, campaign.ActiveStarSystemCoord.R),
             ActivePlanetCoord = new HexCoordSaveEntry(campaign.ActivePlanetCoord.Q, campaign.ActivePlanetCoord.R),
             IsActivePlanetColonized = campaign.ActiveStarSystemSession.ColonizedPlanets.ContainsKey(campaign.ActivePlanetCoord),
-            HasSpaceport = session.HasSpaceport,
-            HomeHasSpaceport = campaign.HomePlanetSession.HasSpaceport,
-            HomeUnlockedProgressionNodeIds = campaign.IsOnHomePlanet ? null : [.. campaign.HomePlanetSession.Progression.UnlockedNodeIds],
+            HasSpaceport = session.HasManualSpaceport,
+            HomeHasSpaceport = campaign.HomePlanetSession.HasManualSpaceport,
+            HomeUnlockedProgressionNodeIds = campaign.IsOnHomePlanet ? null : Array.AsReadOnly([.. campaign.HomePlanetSession.Progression.UnlockedNodeIds]),
             ActivePlanetStockpile = campaign.IsOnHomePlanet ? null : StockpileSnapshot.FromStockpile(session.Stockpile),
             TerraformedTiles = terraformed,
             PlanetDimensions = MapDimensionsSaveEntry.FromDimensions(campaign.PlanetDimensions),
@@ -346,12 +318,15 @@ public sealed record CampaignSaveSnapshot(
             ActivePlanetKind = campaign.ActivePlanetDescriptor.Kind,
             ActivePlanetBodyKind = campaign.ActivePlanetSession.BodyKind,
             ActivePlanetBaseTerrainHash = ComputePlanetMapSignature(campaign.ActivePlanetMap),
-            HomeStarSystemUnits = CaptureSpaceUnits(campaign.HomeStarSystemSession.Units),
-            GalaxyUnits = CaptureSpaceUnits(campaign.GalaxySession.Units),
-            HomePlanetUnits = campaign.IsOnHomePlanet ? null : CapturePlanetaryUnits(campaign.HomePlanetSession.Units),
-            HomeRivalDiplomacy = CaptureRivalDiplomacy(campaign.HomePlanetSession.RivalNations),
-            OuterStarSystemUnits = CaptureOuterStarSystemUnits(campaign),
-            OtherPlanetUnits = CaptureOtherPlanetUnits(campaign),
+            HomeStarSystemUnits = CaptureSpaceUnits(campaign.HomeStarSystemSession.Units).AsReadOnly(),
+            GalaxyUnits = CaptureSpaceUnits(campaign.GalaxySession.Units).AsReadOnly(),
+            HomePlanetUnits = campaign.IsOnHomePlanet ? null : CapturePlanetaryUnits(campaign.HomePlanetSession.Units).AsReadOnly(),
+            HomeRivalDiplomacy = CaptureRivalDiplomacy(campaign.HomePlanetSession.RivalNations).AsReadOnly(),
+            OuterStarSystemUnits = CaptureOuterStarSystemUnits(campaign).AsReadOnly(),
+            OtherPlanetUnits = CaptureOtherPlanetUnits(campaign).AsReadOnly(),
+            CityMaps = CaptureCityMaps(session),
+            HomeCityMaps = campaign.IsOnHomePlanet ? null : CaptureCityMaps(campaign.HomePlanetSession),
+            NonActivePlanetSurfaces = CaptureNonActivePlanetSurfaces(campaign),
         };
     }
 

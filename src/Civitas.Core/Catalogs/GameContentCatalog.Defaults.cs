@@ -1,3 +1,4 @@
+using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Progression;
@@ -23,7 +24,8 @@ public sealed partial class GameContentCatalog
             CreateDefaultUnits(),
             CreateDefaultSites(),
             CreateDefaultTechs(),
-            CreateDefaultPlanetArchetypes());
+            CreateDefaultPlanetArchetypes(),
+            CreateDefaultCityBuildings());
 
     private static BiomeDefinition[] CreateDefaultBiomes() =>
     [
@@ -314,5 +316,18 @@ public sealed partial class GameContentCatalog
             ["biome.snow", "biome.glacier", "biome.tundra", "biome.hills", "biome.mountain", "biome.ocean", "biome.coast"],
             ["cryogenic", "polar", "exotic"],
             PlanetBodyKind.IceWorld),
+    ];
+
+    internal static CityBuildingDefinition[] CreateDefaultCityBuildings() =>
+    [
+        new("city.granary", CityLandmarkKind.Granary, "enum.city_landmark.Granary", new ResourceYield(materials: 4, credits: 8), buildTurns: 2, new ResourceYield(food: 3), populationBonus: 100, defenseBonus: 0, tags: ["food", "growth"]),
+        new("city.marketplace", CityLandmarkKind.Marketplace, "enum.city_landmark.Marketplace", new ResourceYield(materials: 4, credits: 10), buildTurns: 2, new ResourceYield(credits: 4), populationBonus: 0, defenseBonus: 0, tags: ["commerce", "credits"]),
+        new("city.workshop", CityLandmarkKind.Workshop, "enum.city_landmark.Workshop", new ResourceYield(materials: 5, credits: 8), buildTurns: 2, new ResourceYield(materials: 3), populationBonus: 0, defenseBonus: 0, tags: ["industry", "production"]),
+        new("city.library", CityLandmarkKind.Library, "enum.city_landmark.Library", new ResourceYield(materials: 4, credits: 12), buildTurns: 2, new ResourceYield(credits: 3), populationBonus: 0, defenseBonus: 0, tags: ["science", "culture"]),
+        new("city.barracks", CityLandmarkKind.Barracks, "enum.city_landmark.Barracks", new ResourceYield(materials: 6, credits: 12), buildTurns: 3, new ResourceYield(materials: 2, credits: 1), populationBonus: 0, defenseBonus: 3, tags: ["military", "garrison"]),
+        new("city.city_wall", CityLandmarkKind.CityWall, "enum.city_landmark.CityWall", new ResourceYield(materials: 8, credits: 10), buildTurns: 3, new ResourceYield(materials: 1, credits: 1), populationBonus: 0, defenseBonus: 5, tags: ["defense", "fortification"]),
+        new("city.university", CityLandmarkKind.University, "enum.city_landmark.University", new ResourceYield(materials: 6, energy: 2, credits: 16), buildTurns: 4, new ResourceYield(credits: 5), populationBonus: 0, defenseBonus: 0, tags: ["science", "education"]),
+        new("city.power_plant", CityLandmarkKind.PowerPlant, "enum.city_landmark.PowerPlant", new ResourceYield(materials: 8, credits: 14), buildTurns: 4, new ResourceYield(energy: 4), populationBonus: 0, defenseBonus: 0, tags: ["energy", "industry"]),
+        new("city.spaceport", CityLandmarkKind.Spaceport, "enum.city_landmark.Spaceport", new ResourceYield(materials: 12, energy: 6, credits: 24), buildTurns: 5, new ResourceYield(energy: 2, credits: 3), populationBonus: 0, defenseBonus: 0, tags: ["space", "orbital"]),
     ];
 }

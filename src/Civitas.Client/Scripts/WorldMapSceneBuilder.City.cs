@@ -1,4 +1,6 @@
 using System.Globalization;
+using Civitas.Application.Localization;
+using Civitas.Application.Presentation;
 using Civitas.Application.UndoRedo;
 using Civitas.Core.City;
 using Civitas.Core.Economy;
@@ -102,31 +104,86 @@ internal sealed partial class WorldMapSceneBuilder
 
         if (!TrySelectActiveCity() || ActiveCityMap is not { } cityMap)
         {
-            failureMessage = "Found a settlement first to build inside the City Map.";
+            failureMessage = _localization.Get("hud.city.msg_need_settlement");
             return false;
         }
 
         if (!cityMap.TryGetTile(coord, out CityTileState existing))
         {
-            failureMessage = "Target hex is outside city boundaries.";
+            failureMessage = _localization.Get("hud.city.msg_outside_bounds");
             return false;
         }
 
         if (tool == CityBuildTool.Inspect)
         {
-            failureMessage = FormatCityTileDescription(cityMap, existing);
+            failureMessage = FormatCityTileDescription(cityMap, existing, Session.ContentCatalog, _localization);
             return false;
         }
 
         command = BuildCityEditCommand(tool, cityMap, coord);
         if (command is null)
         {
-            failureMessage = "Unknown build tool.";
+            failureMessage = _localization.Get("hud.city.msg_unknown_tool");
             return false;
         }
 
-        successMessage = FormatCityToolResultMessage(tool, cityMap, existing, succeeded: true);
-        failureMessage = FormatCityToolResultMessage(tool, cityMap, existing, succeeded: false);
+        successMessage = FormatCityToolResultMessage(tool, cityMap, existing, succeeded: true, Session, _localization);
+        failureMessage = FormatCityToolResultMessage(tool, cityMap, existing, succeeded: false, Session, _localization);
+        return true;
+    }
+
+    public bool TryCreateCancelQueuedBuildingCommand(
+        int queueIndex,
+        CityLandmarkKind expectedLandmark,
+        HexCoord expectedTargetCoord,
+        out CityEditCommand? command,
+        out string successMessage)
+    {
+        command = null;
+        successMessage = string.Empty;
+        if (!TrySelectActiveCity() || ActiveCityMap is not { } cityMap ||
+            queueIndex < 0 || queueIndex >= cityMap.BuildQueue.Count)
+        {
+            return false;
+        }
+
+        CityBuildQueueItem item = cityMap.BuildQueue[queueIndex];
+        if (item.Landmark != expectedLandmark || item.TargetCoord != expectedTargetCoord)
+        {
+            return false;
+        }
+
+        command = CityEditCommand.CancelQueuedBuilding(Session, cityMap.PlanetCoord, queueIndex, item.Landmark, item.TargetCoord);
+        successMessage = _localization.Format("hud.city.queue_status_cancelled", _localization.GetCityLandmarkName(item.Landmark));
+        return true;
+    }
+
+    public bool TryCreateMoveQueuedBuildingCommand(
+        int fromIndex,
+        int toIndex,
+        CityLandmarkKind expectedLandmark,
+        HexCoord expectedTargetCoord,
+        out CityEditCommand? command,
+        out string successMessage)
+    {
+        command = null;
+        successMessage = string.Empty;
+        if (!TrySelectActiveCity() || ActiveCityMap is not { } cityMap ||
+            fromIndex < 0 || fromIndex >= cityMap.BuildQueue.Count ||
+            toIndex < 0 || toIndex >= cityMap.BuildQueue.Count ||
+            fromIndex == toIndex)
+        {
+            return false;
+        }
+
+        CityBuildQueueItem item = cityMap.BuildQueue[fromIndex];
+        if (item.Landmark != expectedLandmark || item.TargetCoord != expectedTargetCoord)
+        {
+            return false;
+        }
+
+        command = CityEditCommand.MoveQueuedBuilding(Session, cityMap.PlanetCoord, fromIndex, toIndex, item.Landmark, item.TargetCoord);
+        successMessage = _localization.Format("hud.city.queue_status_moved", _localization.GetCityLandmarkName(item.Landmark));
         return true;
     }
 
@@ -134,31 +191,31 @@ internal sealed partial class WorldMapSceneBuilder
     {
         if (!TrySelectActiveCity() || ActiveCityMap is not { } cityMap)
         {
-            statusMessage = "Found a settlement first to build inside the City Map.";
+            statusMessage = _localization.Get("hud.city.msg_need_settlement");
             return false;
         }
 
         if (!cityMap.TryGetTile(coord, out CityTileState existing))
         {
-            statusMessage = "Target hex is outside city boundaries.";
+            statusMessage = _localization.Get("hud.city.msg_outside_bounds");
             return false;
         }
 
         if (tool == CityBuildTool.Inspect)
         {
-            statusMessage = FormatCityTileDescription(cityMap, existing);
+            statusMessage = FormatCityTileDescription(cityMap, existing, Session.ContentCatalog, _localization);
             return true;
         }
 
         CityEditCommand? command = BuildCityEditCommand(tool, cityMap, coord);
         if (command is null)
         {
-            statusMessage = "Unknown build tool.";
+            statusMessage = _localization.Get("hud.city.msg_unknown_tool");
             return false;
         }
 
         bool succeeded = command.Execute();
-        statusMessage = FormatCityToolResultMessage(tool, cityMap, existing, succeeded);
+        statusMessage = FormatCityToolResultMessage(tool, cityMap, existing, succeeded, Session, _localization);
         return succeeded;
     }
 
@@ -169,12 +226,15 @@ internal sealed partial class WorldMapSceneBuilder
             CityBuildTool.Residential => CityEditCommand.AssignZone(Session, cityMap.PlanetCoord, coord, CityZoneKind.Residential),
             CityBuildTool.Commercial => CityEditCommand.AssignZone(Session, cityMap.PlanetCoord, coord, CityZoneKind.Commercial),
             CityBuildTool.Industrial => CityEditCommand.AssignZone(Session, cityMap.PlanetCoord, coord, CityZoneKind.Industrial),
-            CityBuildTool.Granary => CityEditCommand.BuildLandmark(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.Granary),
-            CityBuildTool.Marketplace => CityEditCommand.BuildLandmark(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.Marketplace),
-            CityBuildTool.Barracks => CityEditCommand.BuildLandmark(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.Barracks),
-            CityBuildTool.University => CityEditCommand.BuildLandmark(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.University),
-            CityBuildTool.PowerPlant => CityEditCommand.BuildLandmark(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.PowerPlant),
-            CityBuildTool.Spaceport => CityEditCommand.BuildLandmark(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.Spaceport),
+            CityBuildTool.Granary => CityEditCommand.EnqueueBuilding(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.Granary),
+            CityBuildTool.Marketplace => CityEditCommand.EnqueueBuilding(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.Marketplace),
+            CityBuildTool.Workshop => CityEditCommand.EnqueueBuilding(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.Workshop),
+            CityBuildTool.Library => CityEditCommand.EnqueueBuilding(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.Library),
+            CityBuildTool.Barracks => CityEditCommand.EnqueueBuilding(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.Barracks),
+            CityBuildTool.CityWall => CityEditCommand.EnqueueBuilding(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.CityWall),
+            CityBuildTool.University => CityEditCommand.EnqueueBuilding(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.University),
+            CityBuildTool.PowerPlant => CityEditCommand.EnqueueBuilding(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.PowerPlant),
+            CityBuildTool.Spaceport => CityEditCommand.EnqueueBuilding(Session, cityMap.PlanetCoord, coord, CityLandmarkKind.Spaceport),
             CityBuildTool.Demolish => CityEditCommand.Demolish(Session, cityMap.PlanetCoord, coord),
             _ => null,
         };
@@ -183,16 +243,18 @@ internal sealed partial class WorldMapSceneBuilder
         CityBuildTool tool,
         CityMap cityMap,
         CityTileState existing,
-        bool succeeded)
+        bool succeeded,
+        PlanetTurnSession session,
+        ILocalizationService localization)
     {
         switch (tool)
         {
             case CityBuildTool.Road:
                 return succeeded
-                    ? "Paved Road (-1 Mat, -2 Cr)."
-                    : (existing.IsEmpty
-                        ? "Insufficient resources for Road (need 1 Mat, 2 Cr)."
-                        : "Tile is already occupied.");
+                    ? localization.Get("hud.city.msg_road_built")
+                    : (existing.IsEmpty && !cityMap.HasQueuedItemAt(existing.Coord)
+                        ? localization.Get("hud.city.msg_road_insufficient")
+                        : localization.Get("hud.city.msg_tile_occupied"));
 
             case CityBuildTool.Residential:
             case CityBuildTool.Commercial:
@@ -204,16 +266,20 @@ internal sealed partial class WorldMapSceneBuilder
                         CityBuildTool.Commercial => CityZoneKind.Commercial,
                         _ => CityZoneKind.Industrial,
                     };
+                    string zoneName = localization.GetCityZoneName(zone);
                     return succeeded
-                        ? string.Create(CultureInfo.InvariantCulture, $"Zoned {zone.GetDisplayName()} (-4 Cr).")
-                        : (existing.IsEmpty
-                            ? string.Create(CultureInfo.InvariantCulture, $"Insufficient Credits for {zone.GetDisplayName()} zone (need 4 Cr).")
-                            : "Clear road/landmark/zone before zoning.");
+                        ? localization.Format("hud.city.msg_zoned", zoneName)
+                        : (existing.IsEmpty && !cityMap.HasQueuedItemAt(existing.Coord)
+                            ? localization.Format("hud.city.msg_zone_insufficient", zoneName)
+                            : localization.Get("hud.city.msg_zone_occupied"));
                 }
 
             case CityBuildTool.Granary:
             case CityBuildTool.Marketplace:
+            case CityBuildTool.Workshop:
+            case CityBuildTool.Library:
             case CityBuildTool.Barracks:
+            case CityBuildTool.CityWall:
             case CityBuildTool.University:
             case CityBuildTool.PowerPlant:
             case CityBuildTool.Spaceport:
@@ -222,73 +288,116 @@ internal sealed partial class WorldMapSceneBuilder
                     {
                         CityBuildTool.Granary => CityLandmarkKind.Granary,
                         CityBuildTool.Marketplace => CityLandmarkKind.Marketplace,
+                        CityBuildTool.Workshop => CityLandmarkKind.Workshop,
+                        CityBuildTool.Library => CityLandmarkKind.Library,
                         CityBuildTool.Barracks => CityLandmarkKind.Barracks,
+                        CityBuildTool.CityWall => CityLandmarkKind.CityWall,
                         CityBuildTool.University => CityLandmarkKind.University,
                         CityBuildTool.PowerPlant => CityLandmarkKind.PowerPlant,
                         _ => CityLandmarkKind.Spaceport,
                     };
+                    string landmarkName = localization.GetCityLandmarkName(landmark);
+                    int turns = CityMap.GetLandmarkBuildTurns(landmark, session.ContentCatalog);
                     if (succeeded)
                     {
-                        return landmark == CityLandmarkKind.Spaceport
-                            ? "Built Spaceport! Orbital & space extraction unlocked."
-                            : string.Create(CultureInfo.InvariantCulture, $"Constructed {landmark.GetDisplayName()}.");
+                        return localization.Format("hud.city.queue_status_queued", landmarkName, turns);
+                    }
+
+                    if (!session.IsCityBuildingUnlocked(landmark) &&
+                        session.ContentCatalog.TryGetCityBuildingByLandmark(landmark, out Civitas.Core.Catalogs.CityBuildingDefinition? def) &&
+                        !string.IsNullOrWhiteSpace(def.UnlockTechId))
+                    {
+                        return localization.Format(
+                            "hud.city.tool_tech_locked",
+                            landmarkName,
+                            localization.GetTechName(session.ContentCatalog, def.UnlockTechId));
                     }
 
                     if (cityMap.HasLandmark(landmark))
                     {
-                        return string.Create(CultureInfo.InvariantCulture, $"{landmark.GetDisplayName()} already built in this city.");
+                        return localization.Format("hud.city.tool_already_built", landmarkName);
                     }
 
-                    if (!existing.IsEmpty)
+                    if (cityMap.IsLandmarkQueued(landmark))
                     {
-                        return "Landmark requires an open empty hex.";
+                        return localization.Format("hud.city.tool_already_queued", landmarkName);
                     }
 
-                    ResourceYield cost = CityMap.GetLandmarkCost(landmark);
-                    return string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"Need {cost.Materials} Mat, {cost.Energy} Eng, {cost.Credits} Cr for {landmark.GetDisplayName()}.");
+                    if (!existing.IsEmpty || cityMap.HasQueuedItemAt(existing.Coord))
+                    {
+                        return localization.Get("hud.city.msg_requires_open_hex");
+                    }
+
+                    ResourceYield cost = CityMap.GetLandmarkCost(landmark, session.ContentCatalog);
+                    return localization.Format(
+                        "hud.city.msg_insufficient_cost",
+                        CityBuildQueuePresenter.FormatCostVector(cost, localization),
+                        landmarkName);
                 }
 
             case CityBuildTool.Demolish:
                 return succeeded
-                    ? "Cleared city tile."
+                    ? localization.Get("hud.city.msg_cleared")
                     : (existing.Landmark == CityLandmarkKind.TownHall
-                        ? "Town Hall is immutable."
-                        : "Nothing to clear on this tile.");
+                        ? localization.Get("hud.city.msg_townhall_immutable")
+                        : localization.Get("hud.city.msg_nothing_to_clear"));
 
             default:
-                return "Unknown build tool.";
+                return localization.Get("hud.city.msg_unknown_tool");
         }
     }
 
-    public static string FormatCityTileDescription(CityMap cityMap, CityTileState tile)
+    public static string FormatCityTileDescription(
+        CityMap cityMap,
+        CityTileState tile,
+        Civitas.Core.Catalogs.IGameContentCatalog? contentCatalog,
+        ILocalizationService localization)
     {
         ArgumentNullException.ThrowIfNull(cityMap);
+        ArgumentNullException.ThrowIfNull(localization);
         bool connected = cityMap.IsConnectedToTownHall(tile.Coord);
-        string connLabel = connected ? "Connected" : "No Road Link";
+        string connLabel = localization.Get(connected ? "hud.city.desc_conn_linked" : "hud.city.desc_conn_unlinked");
 
         if (tile.Landmark != CityLandmarkKind.None)
         {
-            ResourceYield bonus = CityMap.GetLandmarkBonusYield(tile.Landmark);
-            string bonusText = tile.Landmark == CityLandmarkKind.TownHall
-                ? "Central Hub"
-                : string.Create(CultureInfo.InvariantCulture, $"+{bonus.Food}F +{bonus.Materials}M +{bonus.Energy}E +{bonus.Credits}C");
-            return string.Create(CultureInfo.InvariantCulture, $"{tile.Landmark.GetDisplayName()} · {bonusText} · {connLabel}");
+            string landmarkName = localization.GetCityLandmarkName(tile.Landmark);
+            string effectText = tile.Landmark == CityLandmarkKind.TownHall
+                ? localization.Get("hud.city.desc_central_hub")
+                : CityBuildQueuePresenter.FormatEffects(
+                    CityMap.GetLandmarkBonusYield(tile.Landmark, contentCatalog),
+                    CityMap.GetLandmarkDefenseBonus(tile.Landmark, contentCatalog),
+                    CityMap.GetLandmarkPopulationBonus(tile.Landmark, contentCatalog),
+                    grantsSpaceport: tile.Landmark == CityLandmarkKind.Spaceport,
+                    localization);
+            return localization.Format("hud.city.desc_landmark", landmarkName, effectText, connLabel);
+        }
+
+        if (cityMap.TryGetQueuedItemAt(tile.Coord, out CityBuildQueueItem? queued))
+        {
+            return localization.Format(
+                "hud.city.desc_queued",
+                localization.GetCityLandmarkName(queued.Landmark),
+                queued.RemainingTurns,
+                queued.TotalTurns,
+                CityBuildQueuePresenter.FormatCostVector(queued.PaidCost, localization),
+                connLabel);
         }
 
         if (tile.HasRoad)
         {
-            return string.Create(CultureInfo.InvariantCulture, $"Asphalt Road · {connLabel} to Town Hall");
+            return localization.Format("hud.city.desc_road", connLabel);
         }
 
         if (tile.Zone != CityZoneKind.None)
         {
-            return string.Create(
-                CultureInfo.InvariantCulture,
-                $"{tile.Zone.GetDisplayName()} Zone (Lv {tile.DevelopmentLevel}/{CityTileState.MaxDevelopmentLevel}) · {connLabel}");
+            return localization.Format(
+                "hud.city.desc_zone",
+                localization.GetCityZoneName(tile.Zone),
+                tile.DevelopmentLevel,
+                CityTileState.MaxDevelopmentLevel,
+                connLabel);
         }
 
-        return string.Create(CultureInfo.InvariantCulture, $"Open Urban Lot · {connLabel}");
+        return localization.Format("hud.city.desc_open_lot", connLabel);
     }
 }

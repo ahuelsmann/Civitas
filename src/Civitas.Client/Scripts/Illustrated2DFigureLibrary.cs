@@ -71,6 +71,10 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
         SymbolicBadgeKind.UnitReconAirship => true,
         SymbolicBadgeKind.SpaceSensorBuoy => true,
         SymbolicBadgeKind.SpaceMiningVessel => true,
+        SymbolicBadgeKind.CityLibrary => true,
+        SymbolicBadgeKind.CityWorkshop => true,
+        SymbolicBadgeKind.CityWall => true,
+        SymbolicBadgeKind.CityConstruction => true,
         _ => false,
     };
 
@@ -148,6 +152,10 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
         SymbolicBadgeKind.UnitReconAirship => Color.FromHtml("#38BDF8"),
         SymbolicBadgeKind.SpaceSensorBuoy => Color.FromHtml("#22D3EE"),
         SymbolicBadgeKind.SpaceMiningVessel => Color.FromHtml("#FB923C"),
+        SymbolicBadgeKind.CityLibrary => Color.FromHtml("#2DD4BF"),
+        SymbolicBadgeKind.CityWorkshop => Color.FromHtml("#F59E0B"),
+        SymbolicBadgeKind.CityWall => Color.FromHtml("#94A3B8"),
+        SymbolicBadgeKind.CityConstruction => Color.FromHtml("#FBBF24"),
         _ => DefaultCyanRing,
     };
 
@@ -242,6 +250,18 @@ internal sealed partial class Illustrated2DFigureLibrary : IDisposable
                 break;
             case SymbolicBadgeKind.CityPowerPlant:
                 DrawCityPowerPlant(c, ringColor);
+                break;
+            case SymbolicBadgeKind.CityLibrary:
+                DrawCityLibrary(c, ringColor);
+                break;
+            case SymbolicBadgeKind.CityWorkshop:
+                DrawCityWorkshop(c, ringColor);
+                break;
+            case SymbolicBadgeKind.CityWall:
+                DrawCityWall(c, ringColor);
+                break;
+            case SymbolicBadgeKind.CityConstruction:
+                DrawCityConstruction(c, ringColor);
                 break;
             case SymbolicBadgeKind.ImprovementMine:
                 DrawImprovementMine(c, ringColor);

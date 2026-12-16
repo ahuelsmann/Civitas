@@ -1,3 +1,6 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.World;
@@ -6,10 +9,10 @@ namespace Civitas.Core.City;
 
 /// <summary>
 /// Non-wrapping Pointy-Top hex city interior map (<c>15x15</c>) inspired by SimCity 2000,
-/// supporting road networks, Green/Blue/Yellow R/C/I zones, unique landmarks, deterministic zone growth,
-/// and planetary resource/Spaceport integration.
+/// supporting road networks, Green/Blue/Yellow R/C/I zones, unique landmarks, a classic build queue,
+/// deterministic zone growth, and planetary resource/Spaceport integration.
 /// </summary>
-public sealed class CityMap
+public sealed partial class CityMap
 {
     /// <summary>Default city grid width in hexes.</summary>
     public const int DefaultWidth = 15;
@@ -24,6 +27,8 @@ public sealed class CityMap
     private static readonly ResourceYield ZoneCostValue = new(credits: 4);
 
     private readonly CityTileState[] _tiles;
+    private readonly List<CityBuildQueueItem> _buildQueue = [];
+    private readonly ReadOnlyCollection<CityBuildQueueItem> _readOnlyBuildQueue;
 
     /// <summary>
     /// Initializes a deterministic <see cref="CityMap"/> seeded from (<paramref name="worldSeed"/>, <paramref name="planetCoord"/>)
@@ -59,6 +64,7 @@ public sealed class CityMap
         PlaceStarterRoadStub(primaryDir);
         PlaceStarterRoadStub(primaryDir.Opposite());
 
+        _readOnlyBuildQueue = _buildQueue.AsReadOnly();
         Population = BasePopulation;
     }
 
@@ -103,12 +109,30 @@ public sealed class CityMap
         return ZoneCostValue;
     }
 
-    /// <summary>Returns the resource cost required to construct <paramref name="landmark"/>.</summary>
-    public static ResourceYield GetLandmarkCost(CityLandmarkKind landmark)
+    /// <summary>Gets the resource cost required to construct <paramref name="landmark"/>.</summary>
+    public static ResourceYield GetLandmarkCost(CityLandmarkKind landmark) =>
+        GetLandmarkCost(landmark, contentCatalog: null);
+
+    /// <summary>
+    /// Returns the resource cost required to construct <paramref name="landmark"/>,
+    /// consulting <paramref name="contentCatalog"/> when supplied.
+    /// </summary>
+    public static ResourceYield GetLandmarkCost(CityLandmarkKind landmark, IGameContentCatalog? contentCatalog)
     {
         if (!Enum.IsDefined(landmark))
         {
             throw new ArgumentOutOfRangeException(nameof(landmark), landmark, "CityLandmarkKind must be a defined enum value.");
+        }
+
+        if (landmark is CityLandmarkKind.None or CityLandmarkKind.TownHall)
+        {
+            throw new ArgumentException($"Landmark '{landmark}' cannot be constructed.", nameof(landmark));
+        }
+
+        if (contentCatalog is not null &&
+            contentCatalog.TryGetCityBuildingByLandmark(landmark, out CityBuildingDefinition? def))
+        {
+            return def.BuildCost;
         }
 
         return landmark switch
@@ -119,16 +143,32 @@ public sealed class CityMap
             CityLandmarkKind.University => new ResourceYield(materials: 6, energy: 2, credits: 16),
             CityLandmarkKind.PowerPlant => new ResourceYield(materials: 8, credits: 14),
             CityLandmarkKind.Spaceport => new ResourceYield(materials: 12, energy: 6, credits: 24),
+            CityLandmarkKind.Library => new ResourceYield(materials: 4, credits: 12),
+            CityLandmarkKind.Workshop => new ResourceYield(materials: 5, credits: 8),
+            CityLandmarkKind.CityWall => new ResourceYield(materials: 8, credits: 10),
             _ => throw new ArgumentException($"Landmark '{landmark}' cannot be constructed.", nameof(landmark)),
         };
     }
 
     /// <summary>Gets the flat per-turn resource bonus granted by <paramref name="landmark"/>.</summary>
-    public static ResourceYield GetLandmarkBonusYield(CityLandmarkKind landmark)
+    public static ResourceYield GetLandmarkBonusYield(CityLandmarkKind landmark) =>
+        GetLandmarkBonusYield(landmark, contentCatalog: null);
+
+    /// <summary>
+    /// Gets the flat per-turn resource bonus granted by <paramref name="landmark"/>,
+    /// consulting <paramref name="contentCatalog"/> when supplied.
+    /// </summary>
+    public static ResourceYield GetLandmarkBonusYield(CityLandmarkKind landmark, IGameContentCatalog? contentCatalog)
     {
         if (!Enum.IsDefined(landmark))
         {
             throw new ArgumentOutOfRangeException(nameof(landmark), landmark, "CityLandmarkKind must be a defined enum value.");
+        }
+
+        if (contentCatalog is not null &&
+            contentCatalog.TryGetCityBuildingByLandmark(landmark, out CityBuildingDefinition? def))
+        {
+            return def.YieldBonus;
         }
 
         return landmark switch
@@ -139,6 +179,9 @@ public sealed class CityMap
             CityLandmarkKind.University => new ResourceYield(credits: 5),
             CityLandmarkKind.PowerPlant => new ResourceYield(energy: 4),
             CityLandmarkKind.Spaceport => new ResourceYield(energy: 2, credits: 3),
+            CityLandmarkKind.Library => new ResourceYield(credits: 3),
+            CityLandmarkKind.Workshop => new ResourceYield(materials: 3),
+            CityLandmarkKind.CityWall => new ResourceYield(materials: 1, credits: 1),
             _ => ResourceYield.Zero,
         };
     }
@@ -202,7 +245,7 @@ public sealed class CityMap
         }
 
         CityTileState existing = _tiles[index];
-        if (!existing.IsEmpty)
+        if (!existing.IsEmpty || HasQueuedItemAt(canonical))
         {
             return false;
         }
@@ -240,7 +283,7 @@ public sealed class CityMap
             return false;
         }
 
-        if (!_tiles[index].IsEmpty)
+        if (!_tiles[index].IsEmpty || HasQueuedItemAt(canonical))
         {
             return false;
         }
@@ -263,7 +306,18 @@ public sealed class CityMap
     /// Attempts to build a unique <paramref name="landmark"/> at an open hex <paramref name="coord"/> using <paramref name="stockpile"/>.
     /// Building <see cref="CityLandmarkKind.Spaceport"/> sets <see cref="HasSpaceport"/> to <see langword="true"/>.
     /// </summary>
-    public bool TryBuildLandmark(HexCoord coord, CityLandmarkKind landmark, ResourceStockpile stockpile)
+    public bool TryBuildLandmark(HexCoord coord, CityLandmarkKind landmark, ResourceStockpile stockpile) =>
+        TryBuildLandmark(coord, landmark, stockpile, contentCatalog: null);
+
+    /// <summary>
+    /// Attempts to build a unique <paramref name="landmark"/> at an open hex <paramref name="coord"/> using <paramref name="stockpile"/>
+    /// and optional <paramref name="contentCatalog"/> costs.
+    /// </summary>
+    public bool TryBuildLandmark(
+        HexCoord coord,
+        CityLandmarkKind landmark,
+        ResourceStockpile stockpile,
+        IGameContentCatalog? contentCatalog)
     {
         ArgumentNullException.ThrowIfNull(stockpile);
 
@@ -282,27 +336,18 @@ public sealed class CityMap
             return false;
         }
 
-        if (!_tiles[index].IsEmpty || HasLandmark(landmark))
+        if (!_tiles[index].IsEmpty || HasLandmark(landmark) || IsLandmarkQueued(landmark) || HasQueuedItemAt(canonical))
         {
             return false;
         }
 
-        ResourceYield cost = GetLandmarkCost(landmark);
+        ResourceYield cost = GetLandmarkCost(landmark, contentCatalog);
         if (!stockpile.TrySpend(cost))
         {
             return false;
         }
 
-        _tiles[index] = new CityTileState(canonical, landmark: landmark);
-        if (landmark == CityLandmarkKind.Spaceport)
-        {
-            HasSpaceport = true;
-        }
-        else if (landmark == CityLandmarkKind.Granary)
-        {
-            RecalculatePopulation(ComputeConnectivity());
-        }
-
+        PlaceLandmarkDirect(index, canonical, landmark, contentCatalog);
         return true;
     }
 
@@ -310,7 +355,7 @@ public sealed class CityMap
     /// Clears a player-built road, zone, or non-TownHall landmark at <paramref name="coord"/>.
     /// Never removes <see cref="CityLandmarkKind.TownHall"/>.
     /// </summary>
-    public bool TryClearTile(HexCoord coord)
+    public bool TryClearTile(HexCoord coord, IGameContentCatalog? contentCatalog = null)
     {
         if (!Dimensions.TryResolveAxialIndex(coord, out int index, out HexCoord canonical))
         {
@@ -331,9 +376,9 @@ public sealed class CityMap
 
         if (existing.HasRoad ||
             existing.Zone == CityZoneKind.Residential ||
-            existing.Landmark == CityLandmarkKind.Granary)
+            (existing.Landmark != CityLandmarkKind.None && GetLandmarkPopulationBonus(existing.Landmark, contentCatalog) > 0))
         {
-            RecalculatePopulation(ComputeConnectivity());
+            RecalculatePopulation(ComputeConnectivity(), contentCatalog);
         }
 
         return true;
@@ -383,21 +428,43 @@ public sealed class CityMap
     /// Calculates the deterministic per-turn <see cref="ResourceYield"/> from all road-connected developed zones
     /// and built landmarks.
     /// </summary>
-    public ResourceYield CalculateTurnYield()
+    public ResourceYield CalculateTurnYield() =>
+        CalculateTurnYield(contentCatalog: null);
+
+    /// <summary>
+    /// Calculates the deterministic per-turn <see cref="ResourceYield"/> from all road-connected developed zones
+    /// and built landmarks, consulting <paramref name="contentCatalog"/> when supplied.
+    /// </summary>
+    public ResourceYield CalculateTurnYield(IGameContentCatalog? contentCatalog)
     {
         bool[] connected = ComputeConnectivity();
         bool hasGranary = HasLandmark(CityLandmarkKind.Granary);
         bool hasMarketplace = HasLandmark(CityLandmarkKind.Marketplace);
+        bool hasLibrary = HasLandmark(CityLandmarkKind.Library);
         bool hasPowerPlant = HasLandmark(CityLandmarkKind.PowerPlant);
+        bool hasWorkshop = HasLandmark(CityLandmarkKind.Workshop);
 
-        ResourceYield total = ResourceYield.Zero;
+        long food = 0;
+        long materials = 0;
+        long energy = 0;
+        long credits = 0;
+        long spaceMetals = 0;
+        long fusionFuel = 0;
+        long exotics = 0;
 
         for (int i = 0; i < _tiles.Length; i++)
         {
             CityTileState tile = _tiles[i];
             if (tile.Landmark != CityLandmarkKind.None)
             {
-                total = total.Add(GetLandmarkBonusYield(tile.Landmark));
+                ResourceYield landmarkYield = GetLandmarkBonusYield(tile.Landmark, contentCatalog);
+                food += landmarkYield.Food;
+                materials += landmarkYield.Materials;
+                energy += landmarkYield.Energy;
+                credits += landmarkYield.Credits;
+                spaceMetals += landmarkYield.SpaceMetals;
+                fusionFuel += landmarkYield.FusionFuel;
+                exotics += landmarkYield.Exotics;
                 continue;
             }
 
@@ -407,53 +474,78 @@ public sealed class CityMap
             }
 
             int level = tile.DevelopmentLevel;
-            ResourceYield zoneYield = tile.Zone switch
+            switch (tile.Zone)
             {
-                CityZoneKind.Residential => new ResourceYield(food: checked(level + (hasGranary ? 1 : 0))),
-                CityZoneKind.Commercial => new ResourceYield(credits: checked(level + (hasMarketplace ? 1 : 0))),
-                CityZoneKind.Industrial => new ResourceYield(materials: checked(level + (hasPowerPlant ? 1 : 0))),
-                _ => ResourceYield.Zero,
-            };
-
-            total = total.Add(zoneYield);
+                case CityZoneKind.Residential:
+                    food += level + (hasGranary ? 1 : 0);
+                    break;
+                case CityZoneKind.Commercial:
+                    credits += level + (hasMarketplace ? 1 : 0) + (hasLibrary ? 1 : 0);
+                    break;
+                case CityZoneKind.Industrial:
+                    materials += level + (hasPowerPlant ? 1 : 0) + (hasWorkshop ? 1 : 0);
+                    break;
+            }
         }
 
-        return total;
+        return new ResourceYield(
+            ClampYieldComponent(food),
+            ClampYieldComponent(materials),
+            ClampYieldComponent(energy),
+            ClampYieldComponent(credits),
+            ClampYieldComponent(spaceMetals),
+            ClampYieldComponent(fusionFuel),
+            ClampYieldComponent(exotics));
     }
 
-    /// <summary>
-    /// Captures an immutable in-memory snapshot of this city's tile layout, population, and spaceport state.
-    /// </summary>
-    public CityMapSnapshot CaptureSnapshot() =>
-        new(PlanetCoord, CitySeed, (CityTileState[])_tiles.Clone(), Population, HasSpaceport);
+    private static int ClampYieldComponent(long value) =>
+        (int)Math.Clamp(value, 0L, int.MaxValue);
 
     /// <summary>
-    /// Restores this city's tile layout, population, and spaceport state from <paramref name="snapshot"/>.
+    /// Captures an immutable in-memory snapshot of this city's tile layout, population, spaceport state, and build queue.
+    /// </summary>
+    public CityMapSnapshot CaptureSnapshot() =>
+        new(PlanetCoord, CitySeed, _tiles, Population, HasSpaceport, [.. _buildQueue]);
+
+    /// <summary>
+    /// Restores this city's tile layout, population, spaceport state, and build queue from <paramref name="snapshot"/>.
     /// </summary>
     public void RestoreSnapshot(CityMapSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (snapshot.PlanetCoord != PlanetCoord || snapshot.CitySeed != CitySeed || snapshot.Tiles.Length != _tiles.Length)
+        if (snapshot.PlanetCoord != PlanetCoord || snapshot.CitySeed != CitySeed || snapshot.Tiles.Count != _tiles.Length)
         {
             throw new ArgumentException("Snapshot belongs to a different CityMap instance.", nameof(snapshot));
         }
 
-        Array.Copy(snapshot.Tiles, _tiles, _tiles.Length);
+        for (int i = 0; i < _tiles.Length; i++)
+        {
+            _tiles[i] = snapshot.Tiles[i];
+        }
+
         Population = snapshot.Population;
         HasSpaceport = snapshot.HasSpaceport;
+        _buildQueue.Clear();
+        _buildQueue.AddRange(snapshot.BuildQueue);
     }
 
     /// <summary>
     /// Advances the city by one turn: deterministically grows road-connected zones within Energy thresholds
-    /// (<c>0 -&gt; 1</c> free, <c>1 -&gt; 2</c> requires Energy &gt;= 2, <c>2 -&gt; 3</c> requires Energy &gt;= 4)
-    /// and recalculates <see cref="Population"/>.
+    /// (<c>0 -&gt; 1</c> free, <c>1 -&gt; 2</c> requires Energy &gt;= 2, <c>2 -&gt; 3</c> requires Energy &gt;= 4),
+    /// progresses the active build queue item by 1 turn, and recalculates <see cref="Population"/>.
     /// </summary>
-    public void AdvanceTurn(int externalEnergy = 0)
+    public void AdvanceTurn(int externalEnergy = 0, IGameContentCatalog? contentCatalog = null) =>
+        _ = AdvanceTurnAndCollectCompleted(externalEnergy, contentCatalog);
+
+    /// <summary>
+    /// Advances the city by one turn and returns any <see cref="CityBuildQueueItem"/> completed on this turn.
+    /// </summary>
+    public CityBuildQueueItem? AdvanceTurnAndCollectCompleted(int externalEnergy = 0, IGameContentCatalog? contentCatalog = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(externalEnergy);
 
         bool[] connected = ComputeConnectivity();
-        long totalEnergy = (long)CalculateTurnYield().Energy + externalEnergy;
+        long totalEnergy = (long)CalculateTurnYield(contentCatalog).Energy + externalEnergy;
 
         for (int i = 0; i < _tiles.Length; i++)
         {
@@ -477,7 +569,9 @@ public sealed class CityMap
             }
         }
 
-        RecalculatePopulation(connected);
+        CityBuildQueueItem? completed = AdvanceBuildQueueOneTurn(contentCatalog);
+        RecalculatePopulation(connected, contentCatalog);
+        return completed;
     }
 
     private void PlaceStarterRoadStub(HexDirection direction)
@@ -551,14 +645,19 @@ public sealed class CityMap
         return connected;
     }
 
-    private void RecalculatePopulation(bool[] connected)
+    private void RecalculatePopulation(bool[] connected, IGameContentCatalog? contentCatalog = null)
     {
         bool hasGranary = HasLandmark(CityLandmarkKind.Granary);
-        int population = BasePopulation + (hasGranary ? 100 : 0);
+        long population = BasePopulation;
 
         for (int i = 0; i < _tiles.Length; i++)
         {
             CityTileState tile = _tiles[i];
+            if (tile.Landmark != CityLandmarkKind.None)
+            {
+                population += GetLandmarkPopulationBonus(tile.Landmark, contentCatalog);
+            }
+
             if (tile.Zone != CityZoneKind.Residential || !connected[i])
             {
                 continue;
@@ -575,12 +674,12 @@ public sealed class CityMap
 
             if (hasGranary && tile.DevelopmentLevel > 0)
             {
-                districtPopulation = checked(districtPopulation + 50);
+                districtPopulation += 50;
             }
 
-            population = checked(population + districtPopulation);
+            population += districtPopulation;
         }
 
-        Population = population;
+        Population = (int)Math.Clamp(population, 0L, int.MaxValue);
     }
 }

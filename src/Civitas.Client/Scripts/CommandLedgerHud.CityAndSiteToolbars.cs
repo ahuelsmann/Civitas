@@ -45,7 +45,10 @@ public partial class CommandLedgerHud
         AddCityToolButton(flow, CityBuildTool.Industrial, Loc.Get("hud.city.industrial"), "7", Loc.Get("hud.city.industrial_tooltip"));
         AddCityToolButton(flow, CityBuildTool.Granary, Loc.Get("hud.city.granary"), "8", Loc.Get("hud.city.granary_tooltip"));
         AddCityToolButton(flow, CityBuildTool.Marketplace, Loc.Get("hud.city.market"), "M", Loc.Get("hud.city.market_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Workshop, Loc.Get("hud.city.workshop"), "F", Loc.Get("hud.city.workshop_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.Library, Loc.Get("hud.city.library"), "L", Loc.Get("hud.city.library_tooltip"));
         AddCityToolButton(flow, CityBuildTool.Barracks, Loc.Get("hud.city.barracks"), "K", Loc.Get("hud.city.barracks_tooltip"));
+        AddCityToolButton(flow, CityBuildTool.CityWall, Loc.Get("hud.city.city_wall"), "C", Loc.Get("hud.city.city_wall_tooltip"));
         AddCityToolButton(flow, CityBuildTool.University, Loc.Get("hud.city.univ"), "Y", Loc.Get("hud.city.univ_tooltip"));
         AddCityToolButton(flow, CityBuildTool.PowerPlant, Loc.Get("hud.city.power_plant"), "9", Loc.Get("hud.city.power_plant_tooltip"));
         AddCityToolButton(flow, CityBuildTool.Spaceport, Loc.Get("hud.city.spaceport"), "P", Loc.Get("hud.city.spaceport_tooltip"));
@@ -251,7 +254,7 @@ public partial class CommandLedgerHud
         parent.AddChild(button);
     }
 
-    private void UpdateCityToolbar(MapScale scale, CityMap? cityMap, CityBuildTool activeTool)
+    private void UpdateCityToolbar(MapScale scale, CityMap? cityMap, CityBuildTool activeTool, PlanetTurnSession? session = null)
     {
         if (_cityToolbarPanel is null)
         {
@@ -272,21 +275,79 @@ public partial class CommandLedgerHud
 
         foreach ((CityBuildTool tool, Button button) in _cityToolButtons)
         {
-            bool builtLandmark = cityMap is not null && tool switch
-            {
-                CityBuildTool.Granary => cityMap.HasLandmark(CityLandmarkKind.Granary),
-                CityBuildTool.Marketplace => cityMap.HasLandmark(CityLandmarkKind.Marketplace),
-                CityBuildTool.Barracks => cityMap.HasLandmark(CityLandmarkKind.Barracks),
-                CityBuildTool.University => cityMap.HasLandmark(CityLandmarkKind.University),
-                CityBuildTool.PowerPlant => cityMap.HasLandmark(CityLandmarkKind.PowerPlant),
-                CityBuildTool.Spaceport => cityMap.HasLandmark(CityLandmarkKind.Spaceport),
-                _ => false,
-            };
+            bool isLandmarkTool = TryMapToolToLandmark(tool, out CityLandmarkKind landmark, out string keycap);
+            bool alreadyBuiltOrQueued = cityMap is not null && isLandmarkTool &&
+                (cityMap.HasLandmark(landmark) || cityMap.IsLandmarkQueued(landmark));
+            bool techLocked = session is not null && isLandmarkTool && !session.IsCityBuildingUnlocked(landmark);
+            bool unavailableLandmark = alreadyBuiltOrQueued || techLocked;
 
-            HudKeycapFactory.SetButtonDisabled(button, builtLandmark);
-            bool brass = tool is CityBuildTool.Granary or CityBuildTool.Marketplace or CityBuildTool.Barracks
-                or CityBuildTool.University or CityBuildTool.PowerPlant or CityBuildTool.Spaceport;
-            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: tool == activeTool && !builtLandmark, brassAccent: brass, padH: 8, padV: 3, fontSize: 13);
+            if (isLandmarkTool && session is not null)
+            {
+                string? lockedTechName = null;
+                if (techLocked &&
+                    session.ContentCatalog.TryGetCityBuildingByLandmark(landmark, out Civitas.Core.Catalogs.CityBuildingDefinition? def) &&
+                    !string.IsNullOrWhiteSpace(def.UnlockTechId))
+                {
+                    lockedTechName = Loc.GetTechName(session.ContentCatalog, def.UnlockTechId);
+                }
+
+                button.TooltipText = Civitas.Application.Presentation.CityBuildQueuePresenter.FormatLandmarkToolTooltip(
+                    landmark,
+                    keycap,
+                    session.ContentCatalog,
+                    Loc,
+                    lockedTechName);
+            }
+
+            HudKeycapFactory.SetButtonDisabled(button, unavailableLandmark);
+            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: tool == activeTool && !unavailableLandmark, brassAccent: isLandmarkTool, padH: 8, padV: 3, fontSize: 13);
+        }
+    }
+
+    private static bool TryMapToolToLandmark(CityBuildTool tool, out CityLandmarkKind landmark, out string keycap)
+    {
+        switch (tool)
+        {
+            case CityBuildTool.Granary:
+                landmark = CityLandmarkKind.Granary;
+                keycap = "8";
+                return true;
+            case CityBuildTool.Marketplace:
+                landmark = CityLandmarkKind.Marketplace;
+                keycap = "M";
+                return true;
+            case CityBuildTool.Workshop:
+                landmark = CityLandmarkKind.Workshop;
+                keycap = "F";
+                return true;
+            case CityBuildTool.Library:
+                landmark = CityLandmarkKind.Library;
+                keycap = "L";
+                return true;
+            case CityBuildTool.Barracks:
+                landmark = CityLandmarkKind.Barracks;
+                keycap = "K";
+                return true;
+            case CityBuildTool.CityWall:
+                landmark = CityLandmarkKind.CityWall;
+                keycap = "C";
+                return true;
+            case CityBuildTool.University:
+                landmark = CityLandmarkKind.University;
+                keycap = "Y";
+                return true;
+            case CityBuildTool.PowerPlant:
+                landmark = CityLandmarkKind.PowerPlant;
+                keycap = "9";
+                return true;
+            case CityBuildTool.Spaceport:
+                landmark = CityLandmarkKind.Spaceport;
+                keycap = "P";
+                return true;
+            default:
+                landmark = CityLandmarkKind.None;
+                keycap = string.Empty;
+                return false;
         }
     }
 
@@ -311,6 +372,14 @@ public partial class CommandLedgerHud
                 hash.Add(tile.Landmark);
                 hash.Add(tile.DevelopmentLevel);
             }
+        }
+
+        hash.Add(cityMap.BuildQueue.Count);
+        foreach (CityBuildQueueItem item in cityMap.BuildQueue)
+        {
+            hash.Add(item.Landmark);
+            hash.Add(item.TargetCoord);
+            hash.Add(item.RemainingTurns);
         }
 
         return hash.ToHashCode();

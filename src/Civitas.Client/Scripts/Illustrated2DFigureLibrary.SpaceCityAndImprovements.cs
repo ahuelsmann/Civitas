@@ -403,4 +403,70 @@ internal sealed partial class Illustrated2DFigureLibrary
         c.FillRoundBox(0.40f, 0.21f, 0.058f, 0.095f, 0.018f, 0.0f, buoyRed, white, DarkInk, 0.010f);
         c.FillCircle(0.40f, 0.08f, 0.038f, Color.FromHtml("#FDE047"), Color.FromHtml("#F59E0B"), DarkInk, 0.008f);
     }
+
+    private static void DrawCityLibrary(FigureCanvas c, Color ringColor)
+    {
+        c.FillBoardgameCircleToken(ringColor);
+        Color marble = Color.FromHtml("#F8FAFC");
+        Color stone = Color.FromHtml("#94A3B8");
+        Color tealRoof = Color.FromHtml("#14B8A6");
+        Color tealDark = Color.FromHtml("#0F766E");
+
+        c.FillRoundBox(0.0f, 0.29f, 0.42f, 0.045f, 0.01f, 0.0f, marble, stone, DarkInk, 0.012f);
+        c.FillRoundBox(0.0f, 0.11f, 0.34f, 0.16f, 0.02f, 0.0f, marble, stone, DarkInk, 0.014f);
+        ReadOnlySpan<Vector2> pediment = [new(-0.41f, -0.04f), new(0.0f, -0.32f), new(0.41f, -0.04f)];
+        c.FillPolygon(pediment, tealRoof, tealDark, DarkInk, 0.015f);
+        for (float px = -0.24f; px <= 0.24f; px += 0.16f)
+        {
+            c.FillCapsule(px, -0.02f, px, 0.24f, 0.022f, marble, DarkInk, 0.007f);
+        }
+
+        c.FillCircle(0.0f, -0.15f, 0.058f, Color.FromHtml("#FEF08A"), Color.FromHtml("#F59E0B"), DarkInk, 0.008f);
+    }
+
+    private static void DrawCityWorkshop(FigureCanvas c, Color ringColor)
+    {
+        c.FillBoardgameCircleToken(ringColor);
+        Color brick = Color.FromHtml("#B45309");
+        Color brickDark = Color.FromHtml("#78350F");
+        Color slate = Color.FromHtml("#475569");
+        Color ember = Color.FromHtml("#FB923C");
+
+        c.FillRoundBox(-0.04f, 0.13f, 0.30f, 0.17f, 0.02f, 0.0f, brick, brickDark, DarkInk, 0.014f);
+        ReadOnlySpan<Vector2> roof = [new(-0.37f, -0.02f), new(-0.04f, -0.26f), new(0.29f, -0.02f)];
+        c.FillPolygon(roof, slate, Color.FromHtml("#1E293B"), DarkInk, 0.014f);
+        c.FillRoundBox(0.22f, -0.14f, 0.055f, 0.22f, 0.01f, 0.0f, Color.FromHtml("#64748B"), slate, DarkInk, 0.012f);
+        c.FillCircle(-0.04f, 0.17f, 0.085f, Color.FromHtml("#FDE047"), ember, DarkInk, 0.010f);
+    }
+
+    private static void DrawCityWall(FigureCanvas c, Color ringColor)
+    {
+        c.FillBoardgameShieldToken(ringColor);
+        Color stoneLight = Color.FromHtml("#CBD5E1");
+        Color stoneDark = Color.FromHtml("#475569");
+        Color woodGate = Color.FromHtml("#92400E");
+
+        c.FillRoundBox(0.0f, 0.10f, 0.36f, 0.18f, 0.02f, 0.0f, stoneLight, stoneDark, DarkInk, 0.015f);
+        for (float mx = -0.30f; mx <= 0.30f; mx += 0.15f)
+        {
+            c.FillRoundBox(mx, -0.10f, 0.055f, 0.065f, 0.01f, 0.0f, stoneLight, stoneDark, DarkInk, 0.010f);
+        }
+
+        c.FillRoundBox(0.0f, 0.15f, 0.11f, 0.13f, 0.03f, 0.0f, woodGate, Color.FromHtml("#451A03"), DarkInk, 0.012f);
+    }
+
+    private static void DrawCityConstruction(FigureCanvas c, Color ringColor)
+    {
+        c.FillBoardgameCircleToken(ringColor);
+        Color timber = Color.FromHtml("#D97706");
+        Color timberDark = Color.FromHtml("#78350F");
+        Color steel = Color.FromHtml("#94A3B8");
+
+        c.FillRoundBox(0.0f, 0.27f, 0.34f, 0.055f, 0.01f, 0.0f, steel, Color.FromHtml("#334155"), DarkInk, 0.012f);
+        c.FillCapsule(-0.22f, 0.24f, -0.22f, -0.28f, 0.024f, timber, DarkInk, 0.008f);
+        c.FillCapsule(0.22f, 0.24f, 0.22f, -0.28f, 0.024f, timber, DarkInk, 0.008f);
+        c.FillCapsule(-0.30f, -0.22f, 0.32f, -0.22f, 0.024f, timberDark, DarkInk, 0.008f);
+        c.FillCapsule(-0.22f, -0.02f, 0.22f, -0.22f, 0.018f, timber, null, 0.0f);
+        c.FillCircle(0.20f, 0.02f, 0.075f, Color.FromHtml("#FDE047"), timber, DarkInk, 0.010f);
+    }
 }

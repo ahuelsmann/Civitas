@@ -414,17 +414,12 @@ public partial class Main
 #endif
 
             case Key.Key0:
-                if (_sceneBuilder.TrySelectActiveCity(_selectedCoord))
-                {
-                    _cityStatusMessage = null;
-                    _cameraRig.JumpToScale(MapScale.City);
-                }
-
+                JumpToScaleFromAction(MapScale.City);
                 GetViewport().SetInputAsHandled();
                 break;
 
             case Key.Key1:
-                _cameraRig.JumpToScale(MapScale.Planet);
+                JumpToScaleFromAction(MapScale.Planet);
                 GetViewport().SetInputAsHandled();
                 break;
 
@@ -451,7 +446,7 @@ public partial class Main
             case Key.Backspace:
                 if (_cameraRig.ActiveScale == MapScale.City)
                 {
-                    _cameraRig.JumpToScale(MapScale.Planet);
+                    JumpToScaleFromAction(MapScale.Planet);
                     GetViewport().SetInputAsHandled();
                 }
 
@@ -613,71 +608,6 @@ public partial class Main
         }
 
         RefreshHudAndWorld();
-    }
-
-    private void HandleCityLeftClick(Vector2 screenPosition)
-    {
-        if (!_sceneBuilder.TryPickCityHex(_cameraRig.Camera, screenPosition, out HexCoord clickedCoord))
-        {
-            return;
-        }
-
-        _citySelectedCoord = clickedCoord;
-        if (_activeCityTool == CityBuildTool.Inspect)
-        {
-            _ = _sceneBuilder.TryApplyCityTool(CityBuildTool.Inspect, clickedCoord, out _cityStatusMessage);
-        }
-        else if (_sceneBuilder.TryCreateCityEditCommand(
-                     _activeCityTool,
-                     clickedCoord,
-                     out CityEditCommand? cityCommand,
-                     out string successMessage,
-                     out string failureMessage) &&
-                 cityCommand is not null)
-        {
-            bool applied = ExecuteUndoableCommand(cityCommand, () =>
-            {
-                _cityStatusMessage = successMessage;
-                if (IsUniqueLandmarkTool(_activeCityTool))
-                {
-                    _activeCityTool = CityBuildTool.Inspect;
-                }
-            });
-            if (!applied)
-            {
-                _cityStatusMessage = failureMessage;
-            }
-        }
-        else
-        {
-            _ = _sceneBuilder.TryApplyCityTool(_activeCityTool, clickedCoord, out _cityStatusMessage);
-        }
-
-        _cachedEconomy = _sceneBuilder.ComputeEconomy();
-        _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
-        RefreshOpenLedger(_cameraRig.ActiveScale);
-    }
-
-    private static bool TryMapCityBuildToolKey(Key keyEventCode, out CityBuildTool tool)
-    {
-        CityBuildTool? mapped = keyEventCode switch
-        {
-            Key.V => CityBuildTool.Inspect,
-            Key.Key4 => CityBuildTool.Road,
-            Key.Key5 => CityBuildTool.Residential,
-            Key.Key6 => CityBuildTool.Commercial,
-            Key.Key7 => CityBuildTool.Industrial,
-            Key.Key8 => CityBuildTool.Granary,
-            Key.M => CityBuildTool.Marketplace,
-            Key.K => CityBuildTool.Barracks,
-            Key.Y => CityBuildTool.University,
-            Key.Key9 => CityBuildTool.PowerPlant,
-            Key.P => CityBuildTool.Spaceport,
-            Key.X => CityBuildTool.Demolish,
-            _ => null,
-        };
-        tool = mapped ?? default;
-        return mapped.HasValue;
     }
 
     private static bool TryMapLedgerTab(Key keycode, out LedgerTabKind tab)

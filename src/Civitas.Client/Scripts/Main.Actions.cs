@@ -130,58 +130,6 @@ public partial class Main
         RefreshOpenLedger(activeScale);
     }
 
-    private void SelectCityToolFromAction(CityBuildTool tool)
-    {
-        if (TryGetLandmarkForTool(tool, out CityLandmarkKind landmark) &&
-            _sceneBuilder.ActiveCityMap is { } cityMap &&
-            cityMap.HasLandmark(landmark))
-        {
-            _cityStatusMessage = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{landmark.GetDisplayName()} is already built in this city.");
-            return;
-        }
-
-        _activeCityTool = tool;
-        _cityStatusMessage = tool switch
-        {
-            CityBuildTool.Inspect => "Inspect mode: click any city hex.",
-            CityBuildTool.Demolish => "Selected Clear tool — click a road, zone, or landmark to clear.",
-            _ => string.Create(CultureInfo.InvariantCulture, $"Selected {tool} tool — click an open hex."),
-        };
-    }
-
-    private static bool IsUniqueLandmarkTool(CityBuildTool tool) =>
-        TryGetLandmarkForTool(tool, out _);
-
-    private static bool TryGetLandmarkForTool(CityBuildTool tool, out CityLandmarkKind landmark)
-    {
-        switch (tool)
-        {
-            case CityBuildTool.Granary:
-                landmark = CityLandmarkKind.Granary;
-                return true;
-            case CityBuildTool.Marketplace:
-                landmark = CityLandmarkKind.Marketplace;
-                return true;
-            case CityBuildTool.Barracks:
-                landmark = CityLandmarkKind.Barracks;
-                return true;
-            case CityBuildTool.University:
-                landmark = CityLandmarkKind.University;
-                return true;
-            case CityBuildTool.PowerPlant:
-                landmark = CityLandmarkKind.PowerPlant;
-                return true;
-            case CityBuildTool.Spaceport:
-                landmark = CityLandmarkKind.Spaceport;
-                return true;
-            default:
-                landmark = CityLandmarkKind.None;
-                return false;
-        }
-    }
-
     private void TrySettleFromAction()
     {
         if (_cameraRig.ActiveScale != MapScale.Planet)

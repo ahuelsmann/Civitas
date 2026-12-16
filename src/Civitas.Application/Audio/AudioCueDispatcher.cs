@@ -30,6 +30,8 @@ public sealed class AudioCueDispatcher : IAudioCueDispatcher
         _subscriptions.Add(eventBus.Subscribe<TechUnlockedEvent>(_ => _audioService.PlayCue(AudioCue.TechUnlock)));
         _subscriptions.Add(eventBus.Subscribe<PlanetColonizedEvent>(_ => _audioService.PlayCue(AudioCue.Settle)));
         _subscriptions.Add(eventBus.Subscribe<TurnAdvancedEvent>(_ => _audioService.PlayCue(AudioCue.EndTurn)));
+        _subscriptions.Add(eventBus.Subscribe<CityBuildingQueuedEvent>(_ => _audioService.PlayCue(AudioCue.Build)));
+        _subscriptions.Add(eventBus.Subscribe<CityBuildingCompletedEvent>(_ => _audioService.PlayCue(AudioCue.Build)));
     }
 
     /// <inheritdoc />

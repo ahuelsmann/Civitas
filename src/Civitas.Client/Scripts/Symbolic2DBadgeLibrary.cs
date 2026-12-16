@@ -108,6 +108,10 @@ internal enum SymbolicBadgeKind
     UnitReconAirship = 96,
     SpaceSensorBuoy = 97,
     SpaceMiningVessel = 98,
+    CityLibrary = 99,
+    CityWorkshop = 100,
+    CityWall = 101,
+    CityConstruction = 102,
 }
 
 /// <summary>

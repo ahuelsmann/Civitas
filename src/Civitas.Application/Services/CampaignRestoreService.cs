@@ -1,4 +1,5 @@
 using Civitas.Core.Catalogs;
+using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
@@ -16,7 +17,7 @@ namespace Civitas.Application.Services;
 /// <see cref="CampaignSaveSnapshot"/> payloads and hydrating saved turn state.
 /// </summary>
 [CLSCompliant(false)]
-public sealed class CampaignRestoreService : ICampaignRestoreService
+public sealed partial class CampaignRestoreService : ICampaignRestoreService
 {
     private readonly IGameContentCatalog? _defaultContentCatalog;
 
@@ -130,13 +131,13 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
         }
 
         campaign.EmpireStockpile.SetBalances(empireStockpile.ToYield());
-        if (snapshot.HomeHasSpaceport)
+        if (snapshot.NonActivePlanetSurfaces is null && snapshot.HomeHasSpaceport)
         {
             campaign.HomePlanetSession.HasSpaceport = true;
             campaign.HomeStarSystemSession.HasSpaceport = true;
         }
 
-        if (validatedHomeProgressionIds is not null)
+        if (snapshot.NonActivePlanetSurfaces is null && validatedHomeProgressionIds is not null)
         {
             campaign.HomePlanetSession.Progression.RestoreUnlockedNodes(validatedHomeProgressionIds);
         }
@@ -148,53 +149,40 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
             ? empireStockpile.ToYield()
             : (snapshot.ActivePlanetStockpile ?? snapshot.Stockpile).ToStockpile().ToYield();
 
-        IEnumerable<(HexCoord Coord, TerrainKind Terrain)>? terrainOverrides = snapshot.TerraformedTiles?
-            .Select(static t => (new HexCoord(t.Q, t.R), t.Terrain));
-
-        IEnumerable<(HexCoord Coord, SettlementStage Stage)> settlements = snapshot.Settlements
-            .Select(static s => (new HexCoord(s.Q, s.R), s.Stage));
-
-        IEnumerable<SpecializedSiteState> sites = snapshot.SpecializedSites
-            .Select(static s => new SpecializedSiteState(
-                s.Id,
-                s.Kind,
-                s.OwnerCivId,
-                new HexCoord(s.Q, s.R),
-                s.Name,
-                s.FoundedTurn,
-                s.IsConcealed,
-                s.IsRevealedToRivals));
-
-        IEnumerable<PlanetaryUnitState> units = MaterializePlanetaryUnits(
-            snapshot.Units,
-            campaign.ActivePlanetSession.ContentCatalog);
-
-        IEnumerable<(HexCoord Coord, TileImprovementKind Kind)> improvements = snapshot.Improvements
-            .Select(static i => (new HexCoord(i.Q, i.R), i.Kind));
-
-        IEnumerable<HexCoord> roadTiles = snapshot.RoadTiles
-            .Select(static r => new HexCoord(r.Q, r.R));
-
-        IEnumerable<WeatherCell> weatherCells = snapshot.ActiveWeather
-            .Select(static w => new WeatherCell(new HexCoord(w.Q, w.R), w.Kind, w.RemainingTurns));
-
-        campaign.ActivePlanetSession.RestoreState(
+        RestorePlanetSurfaceState(
+            campaign.ActivePlanetSession,
             snapshot.TurnNumber,
             activeStockpileBalances,
-            terrainOverrides,
-            settlements,
-            sites,
-            units,
+            snapshot.TerraformedTiles,
+            snapshot.Settlements,
+            snapshot.SpecializedSites,
+            snapshot.Units,
             snapshot.UnlockedProgressionNodeIds,
-            improvements,
-            roadTiles,
-            weatherCells,
-            snapshot.HasSpaceport);
+            snapshot.Improvements,
+            snapshot.RoadTiles,
+            snapshot.ActiveWeather,
+            snapshot.HasSpaceport,
+            snapshot.CityMaps);
 
-        if (snapshot.HasSpaceport)
+        if (snapshot.NonActivePlanetSurfaces is not null)
         {
-            campaign.ActiveStarSystemSession.HasSpaceport = true;
+            RestoreNonActivePlanetSurfaces(campaign, snapshot.TurnNumber, snapshot.NonActivePlanetSurfaces);
         }
+        else
+        {
+            if (!campaign.IsOnHomePlanet && snapshot.HomeCityMaps is not null)
+            {
+                RestoreCityMaps(campaign.HomePlanetSession, snapshot.HomeCityMaps);
+            }
+
+            if (!campaign.IsOnHomePlanet && snapshot.HomePlanetUnits is not null)
+            {
+                campaign.HomePlanetSession.RestoreUnits(
+                    MaterializePlanetaryUnits(snapshot.HomePlanetUnits, campaign.HomePlanetSession.ContentCatalog));
+            }
+        }
+
+        campaign.RefreshSpaceportStatus();
 
         if (snapshot.HomeStarSystemUnits is not null)
         {
@@ -204,12 +192,6 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
         if (snapshot.GalaxyUnits is not null)
         {
             campaign.GalaxySession.RestoreUnits(ToSpaceUnitStates(snapshot.GalaxyUnits, MapScale.Galaxy));
-        }
-
-        if (!campaign.IsOnHomePlanet && snapshot.HomePlanetUnits is not null)
-        {
-            campaign.HomePlanetSession.RestoreUnits(
-                MaterializePlanetaryUnits(snapshot.HomePlanetUnits, campaign.HomePlanetSession.ContentCatalog));
         }
 
         if (snapshot.HomeRivalDiplomacy is not null)
@@ -253,7 +235,7 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
             }
         }
 
-        if (snapshot.OtherPlanetUnits is not null)
+        if (snapshot.NonActivePlanetSurfaces is null && snapshot.OtherPlanetUnits is not null)
         {
             foreach (ColonizedPlanetUnitsSaveEntry bodyEntry in snapshot.OtherPlanetUnits)
             {
@@ -293,6 +275,10 @@ public sealed class CampaignRestoreService : ICampaignRestoreService
         IGameContentCatalog catalog) =>
         savedUnits.Select(u =>
         {
+            if (u is null)
+            {
+                throw new InvalidDataException("Saved planetary unit entry must not be null.");
+            }
             Civitas.Core.Catalogs.UnitDefinition? unitDef = null;
             bool hasCatalogUnit;
             if (!string.IsNullOrWhiteSpace(u.CatalogUnitId))

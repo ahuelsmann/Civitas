@@ -118,7 +118,7 @@ public sealed partial class PlanetTurnSession
         total.AddCredits(spec.BorderTariffBonus);
         if (_cityMaps.TryGetValue(centerIndex, out CityMap? cityMap))
         {
-            total.Add(cityMap.CalculateTurnYield());
+            total.Add(cityMap.CalculateTurnYield(ContentCatalog));
         }
 
         if (spec.WorkedTileRadius > 0)
@@ -150,7 +150,7 @@ public sealed partial class PlanetTurnSession
         total.Add(CalculateSettlementBaseYield(stage));
         if (_cityMaps.TryGetValue(centerIndex, out CityMap? cityMap))
         {
-            total.Add(cityMap.CalculateTurnYield());
+            total.Add(cityMap.CalculateTurnYield(ContentCatalog));
         }
 
         AddWorkedTilesInRadius(centerIndex, radius: 1, [], ref total);
@@ -210,7 +210,7 @@ public sealed partial class PlanetTurnSession
             total.Add(CalculateSettlementBaseYield(stage));
             if (_cityMaps.TryGetValue(tileIndex, out CityMap? cityMap))
             {
-                total.Add(cityMap.CalculateTurnYield());
+                total.Add(cityMap.CalculateTurnYield(ContentCatalog));
             }
 
             AddWorkedTilesInRadius(tileIndex, radius: 1, workedIndices, ref total);
@@ -223,7 +223,7 @@ public sealed partial class PlanetTurnSession
             int siteTileIndex = Dimensions.ResolveAxialIndex(site.Position, out _);
             if (_cityMaps.TryGetValue(siteTileIndex, out CityMap? cityMap))
             {
-                total.Add(cityMap.CalculateTurnYield());
+                total.Add(cityMap.CalculateTurnYield(ContentCatalog));
             }
 
             if (spec.WorkedTileRadius > 0)

@@ -396,6 +396,41 @@ public sealed class CampaignEventLogService : ICampaignEventLogService, IDisposa
                     turnAdvanced.NetYieldDelta.Energy,
                     turnAdvanced.NetYieldDelta.Credits);
 
+            case CityBuildingQueuedEvent queued:
+                {
+                    (int pCol, int pRow) = queued.PlanetCoord.ToOffset();
+                    (int cCol, int cRow) = queued.CityTileCoord.ToOffset();
+                    string planetName = string.IsNullOrWhiteSpace(queued.PlanetName)
+                        ? _localization.Get("chronicle.planet_fallback")
+                        : _localization.GetCelestialBodyName(queued.PlanetName);
+                    return _localization.Format(
+                        queued.LocalizationKey,
+                        _localization.GetCityLandmarkName(queued.LandmarkKind),
+                        pCol,
+                        pRow,
+                        cCol,
+                        cRow,
+                        planetName,
+                        queued.BuildTurns);
+                }
+
+            case CityBuildingCompletedEvent completed:
+                {
+                    (int pCol, int pRow) = completed.PlanetCoord.ToOffset();
+                    (int cCol, int cRow) = completed.CityTileCoord.ToOffset();
+                    string planetName = string.IsNullOrWhiteSpace(completed.PlanetName)
+                        ? _localization.Get("chronicle.planet_fallback")
+                        : _localization.GetCelestialBodyName(completed.PlanetName);
+                    return _localization.Format(
+                        completed.LocalizationKey,
+                        _localization.GetCityLandmarkName(completed.LandmarkKind),
+                        pCol,
+                        pRow,
+                        cCol,
+                        cRow,
+                        planetName);
+                }
+
             default:
                 return _localization.TryGet(domainEvent.LocalizationKey, out string resolved)
                     ? resolved

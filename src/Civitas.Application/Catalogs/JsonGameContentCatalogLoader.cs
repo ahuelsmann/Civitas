@@ -18,6 +18,7 @@ public sealed partial class JsonGameContentCatalogLoader
     public const string SitesFileName = "sites.json";
     public const string TechsFileName = "techs.json";
     public const string PlanetsFileName = "planets.json";
+    public const string CityBuildingsFileName = "city-buildings.json";
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
@@ -157,7 +158,7 @@ public sealed partial class JsonGameContentCatalogLoader
             ValidateResolvedCatalogDirectory(fullDirectory, nameof(catalogDirectory), _allowedRootDirectory);
             Directory.CreateDirectory(fullDirectory);
 
-            (string TempPath, string DestPath)[] staged = new (string, string)[5];
+            (string TempPath, string DestPath)[] staged = new (string, string)[6];
             (string Path, FileAttributes OriginalAttributes)?[] backups = new (string, FileAttributes)?[staged.Length];
             int committedCount = 0;
             bool succeeded = false;
@@ -168,6 +169,7 @@ public sealed partial class JsonGameContentCatalogLoader
                 staged[2] = StageJsonArray(ResolveSafeFilePath(fullDirectory, SitesFileName), MapSitesToDtos(catalog.Sites));
                 staged[3] = StageJsonArray(ResolveSafeFilePath(fullDirectory, TechsFileName), MapTechsToDtos(catalog.Techs));
                 staged[4] = StageJsonArray(ResolveSafeFilePath(fullDirectory, PlanetsFileName), MapPlanetsToDtos(catalog.PlanetArchetypes));
+                staged[5] = StageJsonArray(ResolveSafeFilePath(fullDirectory, CityBuildingsFileName), MapCityBuildingsToDtos(catalog.CityBuildings));
 
                 for (int i = 0; i < staged.Length; i++)
                 {
@@ -401,7 +403,14 @@ public sealed partial class JsonGameContentCatalogLoader
             (json, existingById) => ParseArray<PlanetArchetypeCatalogDto, PlanetArchetypeDefinition>(json, PlanetsFileName, "PlanetArchetype", existingById, d => d.Id, MapPlanetDto, errors),
             errors);
 
-        return FinalizeAndValidate(biomes, units, sites, techs, planets, errors);
+        IReadOnlyList<CityBuildingDefinition> cityBuildings = LoadCategory(
+            fullDirectory, CityBuildingsFileName, mode, "CityBuilding",
+            mode == CatalogLoadMode.MergeWithDefaults ? GameContentCatalog.Default.CityBuildings : [],
+            b => b.Id,
+            (json, existingById) => ParseArray<CityBuildingCatalogDto, CityBuildingDefinition>(json, CityBuildingsFileName, "CityBuilding", existingById, d => d.Id, MapCityBuildingDto, errors),
+            errors);
+
+        return FinalizeAndValidate(biomes, units, sites, techs, planets, cityBuildings, errors);
     }
 
     private async Task<GameContentCatalog> LoadCoreAsync(
@@ -466,7 +475,15 @@ public sealed partial class JsonGameContentCatalogLoader
             errors,
             cancellationToken).ConfigureAwait(false);
 
-        return FinalizeAndValidate(biomes, units, sites, techs, planets, errors);
+        IReadOnlyList<CityBuildingDefinition> cityBuildings = await LoadCategoryAsync(
+            fullDirectory, CityBuildingsFileName, mode, "CityBuilding",
+            mode == CatalogLoadMode.MergeWithDefaults ? GameContentCatalog.Default.CityBuildings : [],
+            b => b.Id,
+            (json, existingById) => ParseArray<CityBuildingCatalogDto, CityBuildingDefinition>(json, CityBuildingsFileName, "CityBuilding", existingById, d => d.Id, MapCityBuildingDto, errors),
+            errors,
+            cancellationToken).ConfigureAwait(false);
+
+        return FinalizeAndValidate(biomes, units, sites, techs, planets, cityBuildings, errors);
     }
 
     private IReadOnlyList<T> LoadCategory<T>(

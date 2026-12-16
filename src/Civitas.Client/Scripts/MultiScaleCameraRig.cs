@@ -295,8 +295,20 @@ public partial class MultiScaleCameraRig : Node3D
             return;
         }
 
+        MapScale previousScale = _activeScale;
         Vector3? focusOverride = ResolveZoomOutParentFocus(_activeScale, scale);
         TransitionToScale(scale, GetDefaultOrthoSize(scale), focusOverride, focusOverride);
+
+        if (previousScale == MapScale.Planet && scale == MapScale.City)
+        {
+            _currentOrthoSize = PlanetToCityLandingOrthoSize;
+            ApplyCameraTransform();
+        }
+        else if (previousScale == MapScale.City && scale == MapScale.Planet)
+        {
+            _currentOrthoSize = CityToPlanetLandingOrthoSize;
+            ApplyCameraTransform();
+        }
     }
 
     private Vector3? ResolveZoomOutParentFocus(MapScale fromScale, MapScale toScale)

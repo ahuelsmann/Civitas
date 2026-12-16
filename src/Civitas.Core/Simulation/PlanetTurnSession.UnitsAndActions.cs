@@ -529,7 +529,8 @@ public sealed partial class PlanetTurnSession
             coord => Sites.TryGetSiteAt(coord, out _),
             IsRivalSettlementTile,
             ContentCatalog,
-            TryConductDiplomaticMission);
+            TryConductDiplomaticMission,
+            ResolveCityGarrisonDefenseBonus);
 
         UnitActionResult result = PlanetaryUnitActionResolver.Execute(unit, actionKind, targetCoord, context);
         LastUnitActionResult = result;

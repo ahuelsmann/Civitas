@@ -43,6 +43,7 @@ internal sealed partial class JsonGameContentCatalogLoaderTests
             .. catalog.Sites.Select(static s => s.DisplayNameKey),
             .. catalog.Techs.Select(static t => t.DisplayNameKey),
             .. catalog.PlanetArchetypes.Select(static p => p.DisplayNameKey),
+            .. catalog.CityBuildings.Select(static c => c.DisplayNameKey),
         ];
 
         using (Assert.EnterMultipleScope())
@@ -539,6 +540,7 @@ internal sealed partial class JsonGameContentCatalogLoaderTests
             Assert.That(actual.Sites.Select(static s => s.Id), Is.EqualTo(expected.Sites.Select(static s => s.Id)));
             Assert.That(actual.Techs.Select(static t => t.Id), Is.EqualTo(expected.Techs.Select(static t => t.Id)));
             Assert.That(actual.PlanetArchetypes.Select(static p => p.Id), Is.EqualTo(expected.PlanetArchetypes.Select(static p => p.Id)));
+            Assert.That(actual.CityBuildings.Select(static c => c.Id), Is.EqualTo(expected.CityBuildings.Select(static c => c.Id)));
 
             for (int i = 0; i < expected.Biomes.Count; i++)
             {
@@ -612,6 +614,19 @@ internal sealed partial class JsonGameContentCatalogLoaderTests
                 Assert.That(actual.PlanetArchetypes[i].HasOcean, Is.EqualTo(expected.PlanetArchetypes[i].HasOcean));
                 Assert.That(actual.PlanetArchetypes[i].AllowedBiomeIds, Is.EqualTo(expected.PlanetArchetypes[i].AllowedBiomeIds));
                 Assert.That(actual.PlanetArchetypes[i].Tags, Is.EqualTo(expected.PlanetArchetypes[i].Tags));
+            }
+
+            for (int i = 0; i < expected.CityBuildings.Count; i++)
+            {
+                Assert.That(actual.CityBuildings[i].LandmarkKind, Is.EqualTo(expected.CityBuildings[i].LandmarkKind));
+                Assert.That(actual.CityBuildings[i].DisplayNameKey, Is.EqualTo(expected.CityBuildings[i].DisplayNameKey));
+                Assert.That(actual.CityBuildings[i].BuildCost, Is.EqualTo(expected.CityBuildings[i].BuildCost));
+                Assert.That(actual.CityBuildings[i].BuildTurns, Is.EqualTo(expected.CityBuildings[i].BuildTurns));
+                Assert.That(actual.CityBuildings[i].YieldBonus, Is.EqualTo(expected.CityBuildings[i].YieldBonus));
+                Assert.That(actual.CityBuildings[i].PopulationBonus, Is.EqualTo(expected.CityBuildings[i].PopulationBonus));
+                Assert.That(actual.CityBuildings[i].DefenseBonus, Is.EqualTo(expected.CityBuildings[i].DefenseBonus));
+                Assert.That(actual.CityBuildings[i].UnlockTechId, Is.EqualTo(expected.CityBuildings[i].UnlockTechId));
+                Assert.That(actual.CityBuildings[i].Tags, Is.EqualTo(expected.CityBuildings[i].Tags));
             }
         }
     }

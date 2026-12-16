@@ -105,6 +105,7 @@ public partial class Main
 
     private void RefreshHudAndWorld()
     {
+        _sceneBuilder.Campaign.RefreshSpaceportStatus();
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
         _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord, _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive, _selectedPlanetUnitId);
         _sceneBuilder.RefreshStarSystemDynamicVisuals(_starSystemSelectedCoord, _cameraRig.ActiveScale == MapScale.StarSystem ? _selectedSpaceUnitId : null);
