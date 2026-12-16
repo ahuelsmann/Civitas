@@ -29,12 +29,12 @@ public static class GalaxyGenerator
         // Turn-1 invariant: only the Home Star System is visible at campaign start.
         fog.RevealRadius(homeSystemCoord, 0);
 
-        PopulateGalacticSector(dimensions, galaxySeed, homeSystemCoord, objects);
+        Dictionary<HexCoord, HexCoord[]> footprints = PopulateGalacticSector(dimensions, galaxySeed, homeSystemCoord, objects);
 
-        return new GalaxyMap(dimensions, seed, objects, fog, homeSystemCoord);
+        return new GalaxyMap(dimensions, seed, objects, fog, homeSystemCoord, footprints);
     }
 
-    private static void PopulateGalacticSector(
+    private static Dictionary<HexCoord, HexCoord[]> PopulateGalacticSector(
         HexMapDimensions dimensions,
         WorldSeed galaxySeed,
         HexCoord homeSystemCoord,
@@ -68,10 +68,54 @@ public static class GalaxyGenerator
         });
 
         var starSystems = new List<HexCoord> { homeSystemCoord };
-        int targetSystems = dimensions.TotalTiles >= 500
-            ? Math.Min(22, dimensions.TotalTiles / 32)
-            : Math.Min(12, dimensions.TotalTiles / 16);
-        int minSpacing = dimensions.Width >= 9 && dimensions.Height >= 7 ? 3 : 2;
+        var occupiedSystemTiles = new List<HexCoord> { homeSystemCoord };
+        var supergiantTiles = new List<HexCoord>();
+        var footprints = new Dictionary<HexCoord, HexCoord[]>();
+
+        int targetSystems = ResolveTargetSystemCount(dimensions);
+        int minSpacing = ResolveMinSystemSpacing(dimensions);
+        int targetSupergiants = dimensions.Width >= 20 && dimensions.Height >= 16
+            ? Math.Clamp(targetSystems / 8, 1, 6)
+            : 0;
+        int supergiantSpacing = dimensions.Width >= 40 ? minSpacing + 4 : minSpacing;
+        int supergiantMargin = dimensions.Width >= 24 && dimensions.Height >= 18 ? 1 : 0;
+
+        if (targetSupergiants > 0)
+        {
+            int placedSupergiants = 0;
+            foreach ((HexCoord anchor, _, _, _) in candidates)
+            {
+                if (placedSupergiants >= targetSupergiants)
+                {
+                    break;
+                }
+
+                if (!TryBuildSupergiantFootprint(
+                        dimensions,
+                        anchor,
+                        supergiantMargin,
+                        objects,
+                        occupiedSystemTiles,
+                        supergiantTiles,
+                        minSpacing,
+                        supergiantSpacing,
+                        out HexCoord[] footprint))
+                {
+                    continue;
+                }
+
+                foreach (HexCoord tile in footprint)
+                {
+                    objects[dimensions.ResolveAxialIndex(tile, out _)] = SpaceObjectKind.StarSystem;
+                    occupiedSystemTiles.Add(tile);
+                    supergiantTiles.Add(tile);
+                }
+
+                starSystems.Add(anchor);
+                footprints[anchor] = footprint;
+                placedSupergiants++;
+            }
+        }
 
         foreach ((HexCoord coord, int index, _, _) in candidates)
         {
@@ -80,14 +124,17 @@ public static class GalaxyGenerator
                 break;
             }
 
-            if (IsFarEnoughFromAll(coord, starSystems, minSpacing))
+            if (objects[index] == SpaceObjectKind.Empty &&
+                IsFarEnoughFromAll(coord, occupiedSystemTiles, minSpacing))
             {
                 objects[index] = SpaceObjectKind.StarSystem;
+                occupiedSystemTiles.Add(coord);
                 starSystems.Add(coord);
             }
         }
 
         // Place JumpGate corridor nodes midway toward neighboring star systems.
+        int maxGates = dimensions.TotalTiles >= 2000 ? 8 : 4;
         int gatesPlaced = 0;
         foreach (HexCoord system in starSystems)
         {
@@ -105,7 +152,7 @@ public static class GalaxyGenerator
             {
                 objects[midIdx] = SpaceObjectKind.JumpGate;
                 gatesPlaced++;
-                if (gatesPlaced >= 4)
+                if (gatesPlaced >= maxGates)
                 {
                     break;
                 }
@@ -126,6 +173,75 @@ public static class GalaxyGenerator
                 objects[index] = SpaceObjectKind.Nebula;
             }
         }
+
+        return footprints;
+    }
+
+    private static int ResolveTargetSystemCount(HexMapDimensions dimensions)
+    {
+        if (dimensions.TotalTiles >= 2000)
+        {
+            return Math.Min(64, Math.Max(48, dimensions.TotalTiles / 48));
+        }
+
+        return dimensions.TotalTiles >= 500
+            ? Math.Min(22, dimensions.TotalTiles / 32)
+            : Math.Min(12, dimensions.TotalTiles / 16);
+    }
+
+    private static int ResolveMinSystemSpacing(HexMapDimensions dimensions)
+    {
+        if (dimensions.TotalTiles >= 2000)
+        {
+            return 4;
+        }
+
+        return dimensions.Width >= 9 && dimensions.Height >= 7 ? 3 : 2;
+    }
+
+    private static bool TryBuildSupergiantFootprint(
+        HexMapDimensions dimensions,
+        HexCoord anchor,
+        int margin,
+        SpaceObjectKind[] objects,
+        List<HexCoord> occupiedSystemTiles,
+        List<HexCoord> supergiantTiles,
+        int minSpacing,
+        int supergiantSpacing,
+        out HexCoord[] footprint)
+    {
+        (int col, int row) = anchor.ToOffset();
+        if (col < margin ||
+            row < margin ||
+            col + 1 > dimensions.Width - 1 - margin ||
+            row + 1 > dimensions.Height - 1 - margin)
+        {
+            footprint = [];
+            return false;
+        }
+
+        HexCoord[] tiles =
+        [
+            anchor,
+            HexCoord.FromOffset(col + 1, row),
+            HexCoord.FromOffset(col, row + 1),
+            HexCoord.FromOffset(col + 1, row + 1),
+        ];
+
+        foreach (HexCoord tile in tiles)
+        {
+            int idx = dimensions.ResolveAxialIndex(tile, out _);
+            if (objects[idx] != SpaceObjectKind.Empty ||
+                !IsFarEnoughFromAll(tile, occupiedSystemTiles, minSpacing) ||
+                !IsFarEnoughFromAll(tile, supergiantTiles, supergiantSpacing))
+            {
+                footprint = [];
+                return false;
+            }
+        }
+
+        footprint = tiles;
+        return true;
     }
 
     private static long ComputeSpiralArmPlacementScore(HexMapDimensions dimensions, int col, int row, ulong hash)

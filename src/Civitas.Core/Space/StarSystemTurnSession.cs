@@ -24,9 +24,9 @@ public sealed partial class StarSystemTurnSession
     public static HexMapDimensions DefaultPlanetDimensions { get; } = new(22, 14, wrapsEastWest: true);
 
     /// <summary>
-    /// Compact deterministic planetary dimensions used for non-Sol outer star system demo worlds.
+    /// Expanded deterministic planetary dimensions used for non-Sol outer star system demo worlds.
     /// </summary>
-    public static HexMapDimensions DefaultDemoPlanetDimensions { get; } = new(48, 32, wrapsEastWest: true);
+    public static HexMapDimensions DefaultDemoPlanetDimensions { get; } = new(64, 48, wrapsEastWest: true);
 
     private readonly SpaceObjectKind[] _objects;
     private readonly SpaceUnitRoster _roster;

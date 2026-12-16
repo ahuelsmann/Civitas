@@ -113,7 +113,12 @@ public static class GalaxyPreloadVsOnDemandBenchmark
         long coldMapMemBefore = MeasureSettledMemoryBytes();
         var coldMapSw = Stopwatch.StartNew();
         HexCoord[] outerSunCoords = [.. firstOuterSystem.Suns.Select(static s => s.Coord)];
-        StarSystemMap coldOuterMap = StarSystemGenerator.GenerateOuterSystem(StarSystemDimensions, firstOuterSystem.SystemSeed, outerSunCoords, lazyCampaign.Universe.ContentCatalog);
+        StarSystemMap coldOuterMap = StarSystemGenerator.GenerateOuterSystem(
+            StarSystemDimensions,
+            firstOuterSystem.SystemSeed,
+            outerSunCoords,
+            lazyCampaign.Universe.ContentCatalog,
+            firstOuterSystem.FootprintSize > 1 ? 4 : 2);
         PlanetMap coldOuterPlanetMap = firstOuterSystem.Planets[0].MaterializeMap(useParallel: true).UnderlyingMap;
         coldMapSw.Stop();
         long coldMapMemAfter = MeasureSettledMemoryBytes();
@@ -179,7 +184,8 @@ public static class GalaxyPreloadVsOnDemandBenchmark
                     StarSystemDimensions,
                     sys.SystemSeed,
                     sunCoords,
-                    mapTraversalCampaign.Universe.ContentCatalog);
+                    mapTraversalCampaign.Universe.ContentCatalog,
+                    sys.FootprintSize > 1 ? 4 : 2);
                 retainedSystemMaps.Add(sysMap);
             }
             else
@@ -239,14 +245,14 @@ public static class GalaxyPreloadVsOnDemandBenchmark
 
         PrintHeader("--- Full Galaxy Preload (Sequential vs. Parallel.For) ---");
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Startup Baseline (On-Demand): {startupSw.Elapsed.TotalMilliseconds:F2} ms | RAM delta: {ToMb(startupRamDeltaBytes):F2} MB"));
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Full Preload Sequential (Compact 48x32): {seqSw.Elapsed.TotalMilliseconds:F2} ms | Systems: {seqReport.StarSystemCount} | Bodies: {seqReport.PlanetCount} | Tiles: {seqReport.TotalTiles:N0} | RAM delta: {ToMb(seqRamDeltaBytes):F2} MB"));
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Full Preload Parallel   (Compact 48x32): {parSw.Elapsed.TotalMilliseconds:F2} ms | Speedup: {speedup:F2}x | Systems: {parReport.StarSystemCount} | Bodies: {parReport.PlanetCount} | Tiles: {parReport.TotalTiles:N0} | RAM delta: {ToMb(parRamDeltaBytes):F2} MB"));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Full Preload Sequential (Outer {OuterPlanetDimensions.Width}x{OuterPlanetDimensions.Height}): {seqSw.Elapsed.TotalMilliseconds:F2} ms | Systems: {seqReport.StarSystemCount} | Bodies: {seqReport.PlanetCount} | Tiles: {seqReport.TotalTiles:N0} | RAM delta: {ToMb(seqRamDeltaBytes):F2} MB"));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Full Preload Parallel   (Outer {OuterPlanetDimensions.Width}x{OuterPlanetDimensions.Height}): {parSw.Elapsed.TotalMilliseconds:F2} ms | Speedup: {speedup:F2}x | Systems: {parReport.StarSystemCount} | Bodies: {parReport.PlanetCount} | Tiles: {parReport.TotalTiles:N0} | RAM delta: {ToMb(parRamDeltaBytes):F2} MB"));
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Full Preload Parallel   (Uniform 160x128): {uniformSw.Elapsed.TotalMilliseconds:F2} ms | Systems: {uniformReport.StarSystemCount} | Bodies: {uniformReport.PlanetCount} | Tiles: {uniformReport.TotalTiles:N0} | RAM delta: {ToMb(uniformRamDeltaBytes):F2} MB"));
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Bit-for-Bit Identical (Seq vs Parallel): {bitIdentical}"));
         Console.WriteLine();
         PrintHeader("--- On-Demand Lazy Load + Warm Cache ---");
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Cold Outer Map Materialization (1 Sys + 1 48x32 Map): {coldMapSw.Elapsed.TotalMilliseconds:F2} ms | RAM delta: {ToMb(coldMapRamDelta):F2} MB"));
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Cold Outer Playable Session (1 Sys + 1 48x32 Body): {coldOuterSw.Elapsed.TotalMilliseconds:F2} ms (entered={enteredOuter && enteredOuterPlanet}) | RAM delta: {ToMb(coldOuterRamDelta):F2} MB"));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Cold Outer Map Materialization (1 Sys + 1 {OuterPlanetDimensions.Width}x{OuterPlanetDimensions.Height} Map): {coldMapSw.Elapsed.TotalMilliseconds:F2} ms | RAM delta: {ToMb(coldMapRamDelta):F2} MB"));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Cold Outer Playable Session (1 Sys + 1 {OuterPlanetDimensions.Width}x{OuterPlanetDimensions.Height} Body): {coldOuterSw.Elapsed.TotalMilliseconds:F2} ms (entered={enteredOuter && enteredOuterPlanet}) | RAM delta: {ToMb(coldOuterRamDelta):F2} MB"));
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Cold Sol Luna (160x128 Parallel): {coldLunaSw.Elapsed.TotalMilliseconds:F2} ms (entered={enteredSolLuna}) | RAM delta: {ToMb(coldLunaRamDelta):F2} MB"));
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Warm Cached Scale/Planet Switch (avg): {warmAvgMs:F4} ms | RAM delta: {ToMb(warmRamDelta):F3} MB"));
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Full On-Demand Map Materialization ({mapSystems} systems, {mapBodies} bodies): {mapTraversalSw.Elapsed.TotalMilliseconds:F2} ms | RAM delta: {ToMb(mapTraversalRamDelta):F2} MB"));

@@ -19,8 +19,10 @@ public sealed class StarSystem
 
     private readonly Sun[] _suns;
     private readonly Planet[] _planets;
+    private readonly HexCoord[] _footprintTiles;
     private readonly IReadOnlyList<Sun> _readOnlySuns;
     private readonly IReadOnlyList<Planet> _readOnlyPlanets;
+    private readonly IReadOnlyList<HexCoord> _readOnlyFootprintTiles;
     private StarSystemMap? _spatialMap;
 
     /// <summary>
@@ -35,7 +37,8 @@ public sealed class StarSystem
         IReadOnlyList<Planet> planets,
         StarSystemMap? spatialMap = null,
         bool isHomeSystem = false,
-        GalacticQuadrant quadrant = GalacticQuadrant.Alpha)
+        GalacticQuadrant quadrant = GalacticQuadrant.Alpha,
+        IReadOnlyList<HexCoord>? footprintTiles = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -74,6 +77,9 @@ public sealed class StarSystem
             }
         }
 
+        PrimarySun = SelectPrimarySun(_suns);
+        _footprintTiles = ResolveValidatedFootprintTiles(coord, footprintTiles, PrimarySun.FootprintSize);
+
         _planets = [.. planets];
         var usedPlanetIds = new HashSet<int>(_planets.Length);
         var usedPlanetCoords = new HashSet<HexCoord>(_planets.Length);
@@ -97,13 +103,13 @@ public sealed class StarSystem
 
         _readOnlySuns = Array.AsReadOnly(_suns);
         _readOnlyPlanets = Array.AsReadOnly(_planets);
+        _readOnlyFootprintTiles = Array.AsReadOnly(_footprintTiles);
         _spatialMap = spatialMap;
 
         Id = id;
         Name = name;
         SystemSeed = systemSeed;
         Coord = coord;
-        PrimarySun = SelectPrimarySun(_suns);
         IsHomeSystem = isHomeSystem;
         Quadrant = quadrant;
     }
@@ -119,6 +125,15 @@ public sealed class StarSystem
 
     /// <summary>Gets the galactic hex coordinate of this star system.</summary>
     public HexCoord Coord { get; }
+
+    /// <summary>Gets all galactic hex coordinates occupied by this star system (<c>4</c> tiles for a Red Supergiant, <c>1</c> otherwise).</summary>
+    public IReadOnlyList<HexCoord> FootprintTiles => _readOnlyFootprintTiles;
+
+    /// <summary>Gets the number of galactic hex tiles occupied by this star system.</summary>
+    public int FootprintSize => _footprintTiles.Length;
+
+    /// <summary>Gets whether this star system occupies multiple galactic hex tiles (a 4-tile Red Supergiant).</summary>
+    public bool IsMultiTile => _footprintTiles.Length > 1;
 
     /// <summary>Gets the <see cref="GalacticQuadrant"/> in which this star system resides.</summary>
     public GalacticQuadrant Quadrant { get; }
@@ -140,6 +155,22 @@ public sealed class StarSystem
 
     /// <summary>Gets whether this system is the player's starting home star system.</summary>
     public bool IsHomeSystem { get; }
+
+    /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="galaxyCoord"/> is part of this star system's footprint.
+    /// </summary>
+    public bool ContainsGalaxyCoord(HexCoord galaxyCoord)
+    {
+        foreach (HexCoord tile in _footprintTiles)
+        {
+            if (tile == galaxyCoord)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Finds the <see cref="Planet"/> at star-system coordinate <paramref name="systemCoord"/>, if any.
@@ -231,5 +262,71 @@ public sealed class StarSystem
         }
 
         return current.Id.CompareTo(candidate.Id);
+    }
+
+    private static HexCoord[] ResolveValidatedFootprintTiles(HexCoord anchorCoord, IReadOnlyList<HexCoord>? footprintTiles, int expectedFootprintSize)
+    {
+        if (footprintTiles is null)
+        {
+            return expectedFootprintSize == 1
+                ? [anchorCoord]
+                : throw new ArgumentException(
+                    $"FootprintTiles must supply {expectedFootprintSize} connected coordinates for this primary star.",
+                    nameof(footprintTiles));
+        }
+
+        if (footprintTiles.Count != expectedFootprintSize)
+        {
+            throw new ArgumentException(
+                $"FootprintTiles must contain {expectedFootprintSize} coordinates (got {footprintTiles.Count}).",
+                nameof(footprintTiles));
+        }
+
+        HexCoord[] copy = [.. footprintTiles];
+        var seen = new HashSet<HexCoord>(copy.Length);
+        bool containsAnchor = false;
+        foreach (HexCoord tile in copy)
+        {
+            if (!seen.Add(tile))
+            {
+                throw new ArgumentException($"FootprintTiles must not contain duplicate coordinates ({tile}).", nameof(footprintTiles));
+            }
+
+            if (tile == anchorCoord)
+            {
+                containsAnchor = true;
+            }
+        }
+
+        if (!containsAnchor)
+        {
+            throw new ArgumentException($"FootprintTiles must contain anchor coordinate {anchorCoord}.", nameof(footprintTiles));
+        }
+
+        if (copy.Length > 1)
+        {
+            var visited = new HashSet<HexCoord> { anchorCoord };
+            var queue = new Queue<HexCoord>();
+            queue.Enqueue(anchorCoord);
+            while (queue.Count > 0)
+            {
+                HexCoord current = queue.Dequeue();
+                foreach (HexCoord candidate in copy)
+                {
+                    if (!visited.Contains(candidate) && current.DistanceTo(candidate) == 1)
+                    {
+                        visited.Add(candidate);
+                        queue.Enqueue(candidate);
+                    }
+                }
+            }
+
+            if (visited.Count != copy.Length)
+            {
+                throw new ArgumentException("FootprintTiles must form a connected cluster containing anchor coordinate.", nameof(footprintTiles));
+            }
+        }
+
+        return copy;
     }
 }

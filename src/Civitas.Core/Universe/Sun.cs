@@ -15,6 +15,11 @@ public enum SunSpectralClass
     ClassK = 5,
     ClassM = 6,
     Pulsar = 7,
+    RedSupergiant = 8,
+    BlueHypergiant = 9,
+    OrangeDwarf = 10,
+    WhiteDwarf = 11,
+    NeutronStar = 12,
 }
 
 /// <summary>
@@ -25,6 +30,9 @@ public enum StarColor
     Blue = 0,
     Yellow = 1,
     Red = 2,
+    Orange = 3,
+    White = 4,
+    Cyan = 5,
 }
 
 /// <summary>
@@ -34,6 +42,7 @@ public enum StarSize
 {
     Small = 0,
     Large = 1,
+    Supergiant = 2,
 }
 
 /// <summary>
@@ -47,7 +56,7 @@ public static class SunSpectralClassExtensions
     public static string GetDisplayName(this SunSpectralClass spectralClass) =>
         spectralClass switch
         {
-            SunSpectralClass.ClassO => "Class O Blue Supergiant",
+            SunSpectralClass.ClassO => "Class O Blue Giant",
             SunSpectralClass.ClassB => "Class B Blue-White Star",
             SunSpectralClass.ClassA => "Class A White Star",
             SunSpectralClass.ClassF => "Class F Yellow-White Star",
@@ -55,6 +64,11 @@ public static class SunSpectralClassExtensions
             SunSpectralClass.ClassK => "Class K Orange Giant",
             SunSpectralClass.ClassM => "Class M Red Dwarf",
             SunSpectralClass.Pulsar => "Millisecond Pulsar",
+            SunSpectralClass.RedSupergiant => "Class M Red Supergiant",
+            SunSpectralClass.BlueHypergiant => "Class O Blue Hypergiant",
+            SunSpectralClass.OrangeDwarf => "Class K Orange Dwarf",
+            SunSpectralClass.WhiteDwarf => "White Dwarf",
+            SunSpectralClass.NeutronStar => "Neutron Star",
             _ => throw new ArgumentOutOfRangeException(
                 nameof(spectralClass),
                 spectralClass,
@@ -67,9 +81,12 @@ public static class SunSpectralClassExtensions
     public static StarColor GetStarColor(this SunSpectralClass spectralClass) =>
         spectralClass switch
         {
-            SunSpectralClass.ClassO or SunSpectralClass.ClassB or SunSpectralClass.Pulsar => StarColor.Blue,
-            SunSpectralClass.ClassA or SunSpectralClass.ClassF or SunSpectralClass.ClassG => StarColor.Yellow,
-            SunSpectralClass.ClassK or SunSpectralClass.ClassM => StarColor.Red,
+            SunSpectralClass.ClassO or SunSpectralClass.ClassB or SunSpectralClass.BlueHypergiant => StarColor.Blue,
+            SunSpectralClass.ClassA or SunSpectralClass.WhiteDwarf => StarColor.White,
+            SunSpectralClass.ClassF or SunSpectralClass.ClassG => StarColor.Yellow,
+            SunSpectralClass.ClassK or SunSpectralClass.OrangeDwarf => StarColor.Orange,
+            SunSpectralClass.ClassM or SunSpectralClass.RedSupergiant => StarColor.Red,
+            SunSpectralClass.Pulsar or SunSpectralClass.NeutronStar => StarColor.Cyan,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(spectralClass),
                 spectralClass,
@@ -82,19 +99,41 @@ public static class SunSpectralClassExtensions
     public static StarSize GetStarSize(this SunSpectralClass spectralClass) =>
         spectralClass switch
         {
+            SunSpectralClass.RedSupergiant => StarSize.Supergiant,
+            SunSpectralClass.BlueHypergiant or
             SunSpectralClass.ClassO or
             SunSpectralClass.ClassB or
             SunSpectralClass.ClassA or
             SunSpectralClass.ClassF or
             SunSpectralClass.ClassK => StarSize.Large,
             SunSpectralClass.ClassG or
+            SunSpectralClass.OrangeDwarf or
             SunSpectralClass.ClassM or
-            SunSpectralClass.Pulsar => StarSize.Small,
+            SunSpectralClass.WhiteDwarf or
+            SunSpectralClass.Pulsar or
+            SunSpectralClass.NeutronStar => StarSize.Small,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(spectralClass),
                 spectralClass,
                 "SunSpectralClass must be a defined enum value."),
         };
+
+    /// <summary>
+    /// Returns the number of galaxy hex tiles occupied by a primary star of <paramref name="spectralClass"/>
+    /// (<c>4</c> for a 2x2 <see cref="SunSpectralClass.RedSupergiant"/>, <c>1</c> otherwise).
+    /// </summary>
+    public static int GetGalaxyFootprintSize(this SunSpectralClass spectralClass)
+    {
+        if (!Enum.IsDefined(spectralClass))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(spectralClass),
+                spectralClass,
+                "SunSpectralClass must be a defined enum value.");
+        }
+
+        return spectralClass == SunSpectralClass.RedSupergiant ? 4 : 1;
+    }
 
     /// <summary>
     /// Returns the baseline <c>(RadiusScale, Luminosity)</c> relative to Sol (<c>1.0, 1.0</c>).
@@ -110,6 +149,11 @@ public static class SunSpectralClassExtensions
             SunSpectralClass.ClassK => (1.28, 0.85),
             SunSpectralClass.ClassM => (0.62, 0.25),
             SunSpectralClass.Pulsar => (0.40, 3.80),
+            SunSpectralClass.RedSupergiant => (3.40, 8.50),
+            SunSpectralClass.BlueHypergiant => (2.65, 6.40),
+            SunSpectralClass.OrangeDwarf => (0.82, 0.55),
+            SunSpectralClass.WhiteDwarf => (0.45, 0.65),
+            SunSpectralClass.NeutronStar => (0.36, 4.20),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(spectralClass),
                 spectralClass,
@@ -199,11 +243,14 @@ public sealed class Sun
     /// <summary>Gets the strongly-typed stellar spectral classification.</summary>
     public SunSpectralClass SpectralClass { get; }
 
-    /// <summary>Gets the strongly-typed visual star color (<see cref="StarColor.Blue"/>, <see cref="StarColor.Yellow"/>, or <see cref="StarColor.Red"/>).</summary>
+    /// <summary>Gets the strongly-typed visual star color (blue, yellow, red, orange, white, or cyan).</summary>
     public StarColor Color { get; }
 
-    /// <summary>Gets the strongly-typed visual star size (<see cref="StarSize.Small"/> or <see cref="StarSize.Large"/>).</summary>
+    /// <summary>Gets the strongly-typed visual star size (<see cref="StarSize.Small"/>, <see cref="StarSize.Large"/>, or <see cref="StarSize.Supergiant"/>).</summary>
     public StarSize Size { get; }
+
+    /// <summary>Gets the number of galaxy hex tiles occupied by this star when it is the primary star (<c>4</c> for a 2x2 Red Supergiant, <c>1</c> otherwise).</summary>
+    public int FootprintSize => SpectralClass.GetGalaxyFootprintSize();
 
     /// <summary>Gets the unique star-system hex coordinate occupied by this star.</summary>
     public HexCoord Coord { get; }

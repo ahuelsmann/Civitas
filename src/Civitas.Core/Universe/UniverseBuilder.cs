@@ -13,6 +13,16 @@ namespace Civitas.Core.Universe;
 [CLSCompliant(false)]
 public static class UniverseBuilder
 {
+    private static readonly string[] SupergiantSystemNames =
+    [
+        "Betelgeuse",
+        "Antares",
+        "Mu Cephei",
+        "VY Canis Majoris",
+        "UY Scuti",
+        "Aldebaran",
+    ];
+
     private static readonly string[] OuterSystemNames =
     [
         "Alpha Centauri",
@@ -22,15 +32,63 @@ public static class UniverseBuilder
         "Procyon",
         "Arcturus",
         "Rigel",
-        "Betelgeuse",
-        "Aldebaran",
         "Capella",
         "Spica",
         "Polaris",
-        "Antares",
         "Deneb",
         "Cygnus",
         "Kepler",
+        "Fomalhaut",
+        "Regulus",
+        "Castor",
+        "Pollux",
+        "Bellatrix",
+        "Alnilam",
+        "Alnitak",
+        "Mintaka",
+        "Achernar",
+        "Canopus",
+        "Hadar",
+        "Mimosa",
+        "Shaula",
+        "Sargas",
+        "Kaus Australis",
+        "Nunki",
+        "Alpheratz",
+        "Mirach",
+        "Almach",
+        "Hamal",
+        "Algol",
+        "Mirfak",
+        "Menkar",
+        "Elnath",
+        "Alhena",
+        "Wezen",
+        "Adhara",
+        "Aludra",
+        "Suhail",
+        "Avior",
+        "Aspidiske",
+        "Miaplacidus",
+        "Atria",
+        "Peacock",
+        "Alnair",
+        "Ankaa",
+        "Diphda",
+        "Rasalhague",
+        "Etamin",
+        "Eltanin",
+        "Sadr",
+        "Albireo",
+        "Tarazed",
+        "Enif",
+        "Markab",
+        "Scheat",
+        "Matar",
+        "Sadalsuud",
+        "Sadalmelik",
+        "Caph",
+        "Schedar",
     ];
 
     private static readonly string[] SectorPrefixes =
@@ -75,21 +133,25 @@ public static class UniverseBuilder
         StarSystem? homeStarSystem = null;
         Planet? homePlanet = null;
 
+        var visitedAnchors = new HashSet<HexCoord>();
         int nextSystemId = 0;
         int outerNameCursor = 0;
+        int supergiantNameCursor = 0;
 
         for (int row = 0; row < galaxyMap.Dimensions.Height; row++)
         {
             for (int col = 0; col < galaxyMap.Dimensions.Width; col++)
             {
-                if (galaxyMap.GetObject(col, row) != SpaceObjectKind.StarSystem)
+                HexCoord tileCoord = HexCoord.FromOffset(col, row);
+                if (!galaxyMap.TryResolveStarSystemAnchor(tileCoord, out HexCoord systemCoord) ||
+                    !visitedAnchors.Add(systemCoord))
                 {
                     continue;
                 }
 
-                HexCoord systemCoord = HexCoord.FromOffset(col, row);
                 GalacticQuadrant quadrant = galaxyMap.GetQuadrant(systemCoord);
                 int systemId = nextSystemId++;
+                IReadOnlyList<HexCoord> footprint = galaxyMap.GetStarSystemFootprint(systemCoord);
 
                 if (systemCoord == galaxyMap.HomeSystemCoord)
                 {
@@ -99,15 +161,19 @@ public static class UniverseBuilder
                         quadrant,
                         homeStarSystemMap,
                         homePlanetMap,
-                        contentCatalog);
+                        contentCatalog,
+                        footprint);
                     starSystems.Add(builtHome);
                     homeStarSystem = builtHome;
                     homePlanet = builtEarth;
                 }
                 else
                 {
+                    bool isSupergiant = footprint.Count > 1;
                     WorldSeed outerSeed = galaxyMap.DeriveSystemSeed(systemCoord);
-                    string systemName = ResolveOuterSystemName(outerSeed, outerNameCursor++);
+                    string systemName = isSupergiant
+                        ? ResolveIndexedSystemName(outerSeed, supergiantNameCursor++, SupergiantSystemNames, "Hyperion", 317UL)
+                        : ResolveIndexedSystemName(outerSeed, outerNameCursor++, OuterSystemNames, "Sector", 311UL);
                     StarSystem outerSystem = BuildOuterStarSystem(
                         systemId,
                         systemName,
@@ -116,7 +182,9 @@ public static class UniverseBuilder
                         quadrant,
                         systemDimensions,
                         resolvedOuterPlanetDimensions,
-                        contentCatalog);
+                        contentCatalog,
+                        footprint,
+                        isSupergiant);
                     starSystems.Add(outerSystem);
                 }
             }
@@ -145,7 +213,8 @@ public static class UniverseBuilder
         GalacticQuadrant quadrant,
         StarSystemMap homeStarSystemMap,
         PlanetMap homePlanetMap,
-        IGameContentCatalog? contentCatalog)
+        IGameContentCatalog? contentCatalog,
+        IReadOnlyList<HexCoord> footprint)
     {
         (double radiusScale, double luminosity) = SunSpectralClass.ClassG.GetBaselineProfile();
         var sol = new Sun(
@@ -245,7 +314,8 @@ public static class UniverseBuilder
             planets,
             spatialMap: homeStarSystemMap,
             isHomeSystem: true,
-            quadrant: quadrant);
+            quadrant: quadrant,
+            footprintTiles: footprint);
 
         return (system, earth);
     }
@@ -258,16 +328,19 @@ public static class UniverseBuilder
         GalacticQuadrant quadrant,
         HexMapDimensions systemDimensions,
         HexMapDimensions planetDimensions,
-        IGameContentCatalog? contentCatalog)
+        IGameContentCatalog? contentCatalog,
+        IReadOnlyList<HexCoord> footprint,
+        bool isSupergiant)
     {
-        Sun[] suns = BuildOuterSuns(systemName, outerSeed, systemDimensions);
+        Sun[] suns = BuildOuterSuns(systemName, outerSeed, systemDimensions, isSupergiant);
         HexCoord[] sunCoords = new HexCoord[suns.Length];
         for (int i = 0; i < suns.Length; i++)
         {
             sunCoords[i] = suns[i].Coord;
         }
 
-        Planet[] planets = BuildOuterLazyPlanets(outerSeed, systemDimensions, planetDimensions, sunCoords, contentCatalog);
+        int minOrbitDistance = isSupergiant ? 4 : 2;
+        Planet[] planets = BuildOuterLazyPlanets(outerSeed, systemDimensions, planetDimensions, sunCoords, contentCatalog, minOrbitDistance);
 
         return new StarSystem(
             systemId,
@@ -278,12 +351,14 @@ public static class UniverseBuilder
             planets,
             spatialMap: null,
             isHomeSystem: false,
-            quadrant: quadrant);
+            quadrant: quadrant,
+            footprintTiles: footprint);
     }
 
     internal static HexCoord[] BuildOuterSunCoords(
         WorldSeed outerSeed,
-        HexMapDimensions systemDimensions)
+        HexMapDimensions systemDimensions,
+        bool isSupergiant = false)
     {
         ArgumentNullException.ThrowIfNull(systemDimensions);
         HexCoord primaryCoord = HexCoord.FromOffset(systemDimensions.Width / 2, systemDimensions.Height / 2);
@@ -296,6 +371,7 @@ public static class UniverseBuilder
         };
 
         var sunCoords = new List<HexCoord>(targetStarCount) { primaryCoord };
+        bool useWideSeparation = isSupergiant && systemDimensions.Width >= 15 && systemDimensions.Height >= 15;
         foreach (HexDirection dir in HexDirectionExtensions.All)
         {
             if (sunCoords.Count >= targetStarCount)
@@ -303,10 +379,19 @@ public static class UniverseBuilder
                 break;
             }
 
-            if (systemDimensions.TryResolveNeighbor(primaryCoord, dir, out HexCoord neighbor) &&
-                !sunCoords.Contains(neighbor))
+            if (systemDimensions.TryResolveNeighbor(primaryCoord, dir, out HexCoord step1))
             {
-                sunCoords.Add(neighbor);
+                HexCoord candidate = step1;
+                if (useWideSeparation &&
+                    systemDimensions.TryResolveNeighbor(step1, dir, out HexCoord step2))
+                {
+                    candidate = step2;
+                }
+
+                if (!sunCoords.Contains(candidate))
+                {
+                    sunCoords.Add(candidate);
+                }
             }
         }
 
@@ -316,16 +401,19 @@ public static class UniverseBuilder
     private static Sun[] BuildOuterSuns(
         string systemName,
         WorldSeed outerSeed,
-        HexMapDimensions systemDimensions)
+        HexMapDimensions systemDimensions,
+        bool isSupergiant)
     {
-        HexCoord[] sunCoords = BuildOuterSunCoords(outerSeed, systemDimensions);
+        HexCoord[] sunCoords = BuildOuterSunCoords(outerSeed, systemDimensions, isSupergiant);
 
         var suns = new Sun[sunCoords.Length];
         string[] componentSuffix = ["A", "B", "C"];
 
         for (int i = 0; i < sunCoords.Length; i++)
         {
-            SunSpectralClass spectralClass = PickSpectralClass(outerSeed, i);
+            SunSpectralClass spectralClass = isSupergiant && i == 0
+                ? SunSpectralClass.RedSupergiant
+                : PickSpectralClass(outerSeed, i);
             (double baseRadius, double baseLuminosity) = spectralClass.GetBaselineProfile();
             double jitter = 0.90 + (outerSeed.NextUnitDouble(150UL + (ulong)i) * 0.20);
             string starName = sunCoords.Length == 1
@@ -349,10 +437,11 @@ public static class UniverseBuilder
         HexMapDimensions systemDimensions,
         HexMapDimensions planetDimensions,
         HexCoord[] sunCoords,
-        IGameContentCatalog? contentCatalog)
+        IGameContentCatalog? contentCatalog,
+        int minOrbitDistance)
     {
         // Derive lightweight outer planet metadata deterministically without retaining a StarSystemMap.
-        StarSystemMap previewMap = StarSystemGenerator.GenerateOuterSystem(systemDimensions, outerSeed, sunCoords, contentCatalog);
+        StarSystemMap previewMap = StarSystemGenerator.GenerateOuterSystem(systemDimensions, outerSeed, sunCoords, contentCatalog, minOrbitDistance);
         var planets = new Planet[previewMap.Planets.Count + 1];
 
         for (int i = 0; i < previewMap.Planets.Count; i++)
@@ -427,13 +516,17 @@ public static class UniverseBuilder
         int roll = seed.NextInt(200UL + (ulong)starIndex, 100);
         return roll switch
         {
-            < 6 => SunSpectralClass.ClassO,
-            < 16 => SunSpectralClass.ClassB,
-            < 28 => SunSpectralClass.ClassA,
-            < 44 => SunSpectralClass.ClassF,
-            < 66 => SunSpectralClass.ClassG,
-            < 82 => SunSpectralClass.ClassK,
-            < 95 => SunSpectralClass.ClassM,
+            < 5 => SunSpectralClass.BlueHypergiant,
+            < 11 => SunSpectralClass.ClassO,
+            < 20 => SunSpectralClass.ClassB,
+            < 30 => SunSpectralClass.ClassA,
+            < 42 => SunSpectralClass.ClassF,
+            < 56 => SunSpectralClass.ClassG,
+            < 68 => SunSpectralClass.ClassK,
+            < 79 => SunSpectralClass.OrangeDwarf,
+            < 88 => SunSpectralClass.ClassM,
+            < 93 => SunSpectralClass.WhiteDwarf,
+            < 97 => SunSpectralClass.NeutronStar,
             _ => SunSpectralClass.Pulsar,
         };
     }
@@ -460,15 +553,20 @@ public static class UniverseBuilder
         };
     }
 
-    private static string ResolveOuterSystemName(WorldSeed outerSeed, int index)
+    private static string ResolveIndexedSystemName(
+        WorldSeed outerSeed,
+        int index,
+        string[] names,
+        string fallbackPrefix,
+        ulong salt)
     {
-        if (index < OuterSystemNames.Length)
+        if (index < names.Length)
         {
-            return OuterSystemNames[index];
+            return names[index];
         }
 
-        int code = 100 + outerSeed.NextInt(311UL, 900);
-        return string.Create(CultureInfo.InvariantCulture, $"Sector-{code}");
+        int code = 100 + outerSeed.NextInt(salt, 900);
+        return string.Create(CultureInfo.InvariantCulture, $"{fallbackPrefix}-{code}");
     }
 
     private static string DeriveUniverseName(WorldSeed seed)

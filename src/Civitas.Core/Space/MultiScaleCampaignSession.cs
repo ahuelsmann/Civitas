@@ -382,7 +382,7 @@ public sealed partial class MultiScaleCampaignSession
     /// </summary>
     public bool TrySwitchStarSystem(HexCoord galaxySystemCoord)
     {
-        if (!GalaxySession.Map.Dimensions.TryResolveAxialIndex(galaxySystemCoord, out _, out HexCoord canonical))
+        if (!GalaxySession.Map.TryResolveStarSystemAnchor(galaxySystemCoord, out HexCoord canonical))
         {
             return false;
         }
@@ -453,6 +453,8 @@ public sealed partial class MultiScaleCampaignSession
             return false;
         }
 
+        _ = GalaxySession.Map.TryResolveStarSystemAnchor(unit.Position, out HexCoord canonicalSystemCoord);
+
         if (!GalaxySession.TryRemoveUnit(galaxyUnitId, out SpaceUnitState? removed) || removed is null)
         {
             systemUnit = null;
@@ -466,10 +468,10 @@ public sealed partial class MultiScaleCampaignSession
 
         HexCoord entryCoord = targetSystem.FindJumpGateCoord() ?? targetSystem.Map.EarthCoord;
         systemUnit = targetSystem.ReceiveTransferredUnit(removed, entryCoord);
-        Universe.FindStarSystem(unit.Position)?.AttachSpatialMap(targetSystem.Map);
-        ActiveStarSystemCoord = unit.Position;
+        Universe.FindStarSystem(canonicalSystemCoord)?.AttachSpatialMap(targetSystem.Map);
+        ActiveStarSystemCoord = canonicalSystemCoord;
         ActiveStarSystemSession = targetSystem;
-        SelectDefaultPlanetForSystem(unit.Position, targetSystem);
+        SelectDefaultPlanetForSystem(canonicalSystemCoord, targetSystem);
         return true;
     }
 

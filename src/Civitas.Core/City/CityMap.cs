@@ -5,17 +5,17 @@ using Civitas.Core.World;
 namespace Civitas.Core.City;
 
 /// <summary>
-/// Compact non-wrapping Pointy-Top hex city interior map (<c>11x11</c>) inspired by SimCity 2000,
+/// Non-wrapping Pointy-Top hex city interior map (<c>15x15</c>) inspired by SimCity 2000,
 /// supporting road networks, Green/Blue/Yellow R/C/I zones, unique landmarks, deterministic zone growth,
 /// and planetary resource/Spaceport integration.
 /// </summary>
 public sealed class CityMap
 {
     /// <summary>Default city grid width in hexes.</summary>
-    public const int DefaultWidth = 11;
+    public const int DefaultWidth = 15;
 
     /// <summary>Default city grid height in hexes.</summary>
-    public const int DefaultHeight = 11;
+    public const int DefaultHeight = 15;
 
     /// <summary>Base population sustained by the central Town Hall.</summary>
     public const int BasePopulation = 100;
@@ -62,7 +62,7 @@ public sealed class CityMap
         Population = BasePopulation;
     }
 
-    /// <summary>Gets the non-wrapping local hex dimensions (<c>11x11</c>).</summary>
+    /// <summary>Gets the non-wrapping local hex dimensions (<c>15x15</c>).</summary>
     public HexMapDimensions Dimensions { get; }
 
     /// <summary>Gets the planetary hex coordinate where this city is located.</summary>

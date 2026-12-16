@@ -146,7 +146,9 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     public static HexMapDimensions DefaultPlanetDimensions { get; } = new(160, 128, wrapsEastWest: true);
 
-    public static HexMapDimensions DefaultStarSystemDimensions { get; } = new(28, 28, wrapsEastWest: false);
+    public static HexMapDimensions DefaultStarSystemDimensions { get; } = new(48, 48, wrapsEastWest: false);
+
+    public static HexMapDimensions DefaultGalaxyDimensions { get; } = new(64, 48, wrapsEastWest: false);
 
     public VisualSkin3DId ActiveVisualSkin => _visualSkin.Id;
 
@@ -158,7 +160,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
     public HexMapDimensions StarSystemDimensions => Campaign?.StarSystemDimensions ?? DefaultStarSystemDimensions;
 
-    public HexMapDimensions GalaxyDimensions { get; } = new(32, 24, wrapsEastWest: false);
+    public HexMapDimensions GalaxyDimensions => Campaign?.GalaxyDimensions ?? DefaultGalaxyDimensions;
 
     public bool IsFogEnabled => _isFogEnabled;
 
@@ -295,7 +297,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
             seed,
             GameContentCatalog.ResolveEarthPlanetDimensions(_contentCatalog, DefaultPlanetDimensions),
             DefaultStarSystemDimensions,
-            GalaxyDimensions,
+            DefaultGalaxyDimensions,
             new ResourceStockpile(food: 24, materials: 18, energy: 10, credits: 40),
             RivalCount: 2,
             RevealStartingSlice: true,
@@ -445,14 +447,16 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
 
             case MapScale.StarSystem:
                 {
-                    (float x, float z) = ScaleFocusCalculator.GetWorldSpaceCoordCenterXZ(
+                    HexCoord systemCoord = Campaign.ActiveStarSystemCoord;
+                    (float x, float z) = ScaleFocusCalculator.GetWorldSpaceFootprintCenterXZ(
                         HomePlanetDimensions,
                         PlanetHexRadius,
                         GalaxyDimensions,
                         SpaceHexRadius,
                         GalaxyScaleFactor,
-                        Campaign.ActiveStarSystemCoord);
-                    return new Vector3(x, 0.38f * GalaxyScaleFactor, z);
+                        GalaxyMap.GetStarSystemFootprint(systemCoord));
+                    float localY = GalaxyMap.IsMultiTileStarSystem(systemCoord) ? 0.56f : 0.38f;
+                    return new Vector3(x, localY * GalaxyScaleFactor, z);
                 }
 
             default:

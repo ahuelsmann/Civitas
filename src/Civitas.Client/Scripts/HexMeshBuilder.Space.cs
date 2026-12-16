@@ -445,10 +445,11 @@ internal static partial class HexMeshBuilder
             Color.FromHtml("#A78BFA"),
         ];
 
+        float minOrbit = MathF.Max(0.46f, radius + 0.26f);
         for (int p = 0; p < planetCount; p++)
         {
-            float orbitRadius = p == 0 ? 0.46f : 0.66f;
-            float dotRadius = p == 0 ? 0.068f : 0.052f;
+            float orbitRadius = p == 0 ? minOrbit : minOrbit + 0.22f;
+            float dotRadius = radius >= 0.80f ? (p == 0 ? 0.088f : 0.068f) : (p == 0 ? 0.068f : 0.052f);
             float startAngle = (((h >> (p * 8)) & 0xFF) / 255.0f) * MathF.Tau;
             Color pColor = planetPalette[(int)((h >> (p * 4 + 2)) % (uint)planetPalette.Length)];
 

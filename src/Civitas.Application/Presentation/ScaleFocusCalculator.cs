@@ -17,6 +17,30 @@ public static class ScaleFocusCalculator
         (hexRadius * Sqrt3 * (coord.Q + (0.5f * coord.R)), hexRadius * 1.5f * coord.R);
 
     /// <summary>
+    /// Computes the local XZ centroid across all hexes in <paramref name="footprint"/> (for example a 4-tile Red Supergiant).
+    /// </summary>
+    public static (float X, float Z) GetFootprintCenterXZ(IReadOnlyList<HexCoord> footprint, float hexRadius)
+    {
+        ArgumentNullException.ThrowIfNull(footprint);
+        if (footprint.Count == 0)
+        {
+            return (0.0f, 0.0f);
+        }
+
+        float sumX = 0.0f;
+        float sumZ = 0.0f;
+        foreach (HexCoord tile in footprint)
+        {
+            (float x, float z) = GetHexCenterXZ(tile, hexRadius);
+            sumX += x;
+            sumZ += z;
+        }
+
+        float inv = 1.0f / footprint.Count;
+        return (sumX * inv, sumZ * inv);
+    }
+
+    /// <summary>
     /// Computes the local XZ geometric center of a map with <paramref name="dimensions"/>.
     /// </summary>
     public static (float X, float Z) GetMapCenterXZ(HexMapDimensions dimensions, float hexRadius)
@@ -60,6 +84,27 @@ public static class ScaleFocusCalculator
             layerHexRadius,
             layerScaleFactor);
         (float localX, float localZ) = GetHexCenterXZ(coordInLayer, layerHexRadius);
+        return (offX + (localX * layerScaleFactor), offZ + (localZ * layerScaleFactor));
+    }
+
+    /// <summary>
+    /// Computes the exact world-space XZ centroid of <paramref name="footprintInLayer"/> inside a scaled space layer.
+    /// </summary>
+    public static (float X, float Z) GetWorldSpaceFootprintCenterXZ(
+        HexMapDimensions planetDimensions,
+        float planetHexRadius,
+        HexMapDimensions layerDimensions,
+        float layerHexRadius,
+        float layerScaleFactor,
+        IReadOnlyList<HexCoord> footprintInLayer)
+    {
+        (float offX, float offZ) = GetLayerOffsetXZ(
+            planetDimensions,
+            planetHexRadius,
+            layerDimensions,
+            layerHexRadius,
+            layerScaleFactor);
+        (float localX, float localZ) = GetFootprintCenterXZ(footprintInLayer, layerHexRadius);
         return (offX + (localX * layerScaleFactor), offZ + (localZ * layerScaleFactor));
     }
 

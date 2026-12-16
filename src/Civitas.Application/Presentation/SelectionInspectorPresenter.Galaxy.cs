@@ -11,7 +11,7 @@ namespace Civitas.Application.Presentation;
 public sealed partial class SelectionInspectorPresenter
 {
     private const double SpaceHexRadius = 1.15;
-    private const double HyperlaneMaxDistanceSquared = 58.0;
+    private const double HyperlaneMaxDistanceSquared = 120.0;
 
     private SelectionInspectorSnapshot InspectGalaxy(
         MultiScaleCampaignSession campaign,
@@ -48,7 +48,11 @@ public sealed partial class SelectionInspectorPresenter
         string coordBadge = FormatOffset(col, row);
         GalacticQuadrant quadrant = galMap.GetQuadrant(canonicalCoord);
         string quadrantLabel = _localization.GetQuadrantName(quadrant);
-        VisibilityState vis = isFogEnabled ? galMap.Fog.GetVisibility(col, row) : VisibilityState.Visible;
+        VisibilityState vis = isFogEnabled
+            ? (galMap.TryResolveStarSystemAnchor(canonicalCoord, out HexCoord visAnchor)
+                ? ResolveFootprintBestVisibility(galMap, visAnchor)
+                : galMap.Fog.GetVisibility(col, row))
+            : VisibilityState.Visible;
 
         if (vis == VisibilityState.Unexplored)
         {
@@ -90,12 +94,28 @@ public sealed partial class SelectionInspectorPresenter
 
         if (obj == SpaceObjectKind.StarSystem)
         {
-            StarSystem? system = campaign.Universe.FindStarSystem(canonicalCoord);
-            bool isHome = canonicalCoord == galMap.HomeSystemCoord;
-            bool isVisited = galSession.VisitedStarSystems.TryGetValue(canonicalCoord, out StarSystemTurnSession? visitedSys);
-            bool isSimRevealed = galMap.Fog.GetVisibility(col, row) != VisibilityState.Unexplored;
+            HexCoord systemAnchor = galMap.TryResolveStarSystemAnchor(canonicalCoord, out HexCoord resolvedAnchor)
+                ? resolvedAnchor
+                : canonicalCoord;
+            StarSystem? system = campaign.Universe.FindStarSystem(systemAnchor);
+            bool isMultiTile = system?.IsMultiTile ?? galMap.IsMultiTileStarSystem(systemAnchor);
+            if (unitAtCoord is null && isMultiTile)
+            {
+                unitAtCoord = ResolveSpaceUnitOnFootprint(galSession.Units, galMap.GetStarSystemFootprint(systemAnchor), explicitUnit);
+                unitStats = BuildSpaceUnitStats(
+                    galSession.ContentCatalog,
+                    unitAtCoord,
+                    explicitUnit,
+                    canLand: false,
+                    isAtJumpGate: true);
+            }
 
-            string sysName = system?.Name ?? (isHome ? "Sol" : _localization.Format("inspector.galaxy.sector_name", col, row));
+            bool isHome = systemAnchor == galMap.HomeSystemCoord;
+            bool isVisited = galSession.VisitedStarSystems.TryGetValue(systemAnchor, out StarSystemTurnSession? visitedSys);
+            bool isSimRevealed = IsFootprintRevealed(galMap, systemAnchor);
+
+            (int anchorCol, int anchorRow) = systemAnchor.ToOffset();
+            string sysName = system?.Name ?? (isHome ? "Sol" : _localization.Format("inspector.galaxy.sector_name", anchorCol, anchorRow));
             int sunCount = system?.Suns.Count ?? 1;
             Sun? primarySun = system?.PrimarySun;
             int planetCount = system?.Planets.Count ?? 0;
@@ -107,7 +127,7 @@ public sealed partial class SelectionInspectorPresenter
                 ? string.Create(CultureInfo.InvariantCulture, $"{spectralName} ({_localization.GetStarColorName(primarySun.Color)} · {_localization.GetStarSizeName(primarySun.Size)})")
                 : string.Create(CultureInfo.InvariantCulture, $"{spectralName} ({_localization.GetStarColorName(StarColor.Yellow)} · {_localization.GetStarSizeName(StarSize.Small)})");
 
-            string hyperlaneText = ResolveVisibleHyperlaneSummary(campaign, galMap, canonicalCoord, isFogEnabled);
+            string hyperlaneText = ResolveVisibleHyperlaneSummary(campaign, galMap, systemAnchor, isFogEnabled);
             string statusText;
             InspectorPropertyTone statusTone;
             if (isHome)
@@ -145,12 +165,16 @@ public sealed partial class SelectionInspectorPresenter
                 : _localization.Get("inspector.galaxy.sun_plural");
             string designationText = isHome
                 ? _localization.Get("inspector.galaxy.home_beacon")
-                : _localization.Get("inspector.galaxy.foreign_system");
+                : isMultiTile
+                    ? _localization.Get("inspector.galaxy.supergiant_beacon")
+                    : _localization.Get("inspector.galaxy.foreign_system");
 
             title = sysName;
             subtitle = isHome
                 ? _localization.Get("inspector.galaxy.home_subtitle")
-                : string.Create(CultureInfo.InvariantCulture, $"{designationText} · {statusText}");
+                : isMultiTile
+                    ? _localization.Get("inspector.galaxy.supergiant_subtitle")
+                    : string.Create(CultureInfo.InvariantCulture, $"{designationText} · {statusText}");
             summary = isSimRevealed
                 ? _localization.Format("inspector.galaxy.summary_ready", sysName, sunCount, sunWord, planetCount)
                 : _localization.Format("inspector.galaxy.summary_locked", sysName, sunCount, sunWord, planetCount);
@@ -268,6 +292,59 @@ public sealed partial class SelectionInspectorPresenter
         return null;
     }
 
+    private static SpaceUnitState? ResolveSpaceUnitOnFootprint(
+        IReadOnlyList<SpaceUnitState> units,
+        IReadOnlyList<HexCoord> footprint,
+        SpaceUnitState? explicitUnit)
+    {
+        if (explicitUnit is not null)
+        {
+            foreach (HexCoord tile in footprint)
+            {
+                if (explicitUnit.Position == tile)
+                {
+                    return explicitUnit;
+                }
+            }
+        }
+
+        foreach (HexCoord tile in footprint)
+        {
+            foreach (SpaceUnitState unit in units)
+            {
+                if (unit.Position == tile)
+                {
+                    return unit;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsFootprintRevealed(GalaxyMap galMap, HexCoord anchorCoord) =>
+        ResolveFootprintBestVisibility(galMap, anchorCoord) != VisibilityState.Unexplored;
+
+    private static VisibilityState ResolveFootprintBestVisibility(GalaxyMap galMap, HexCoord anchorCoord)
+    {
+        var best = VisibilityState.Unexplored;
+        foreach (HexCoord tile in galMap.GetStarSystemFootprint(anchorCoord))
+        {
+            VisibilityState state = galMap.Fog.GetVisibility(tile);
+            if (state == VisibilityState.Visible)
+            {
+                return VisibilityState.Visible;
+            }
+
+            if (state == VisibilityState.Explored)
+            {
+                best = VisibilityState.Explored;
+            }
+        }
+
+        return best;
+    }
+
     private InspectorUnitStats? BuildSpaceUnitStats(
         Civitas.Core.Catalogs.IGameContentCatalog? contentCatalog,
         SpaceUnitState? unit,
@@ -330,7 +407,11 @@ public sealed partial class SelectionInspectorPresenter
         HexCoord sourceCoord,
         bool isFogEnabled)
     {
+        HexCoord sourceAnchor = galMap.TryResolveStarSystemAnchor(sourceCoord, out HexCoord resolvedSource)
+            ? resolvedSource
+            : sourceCoord;
         var revealedNodes = new List<(HexCoord Coord, string Label, double X, double Z)>();
+        var seenAnchors = new HashSet<HexCoord>();
         int sourceIndex = -1;
 
         for (int r = 0; r < galMap.Dimensions.Height; r++)
@@ -349,19 +430,40 @@ public sealed partial class SelectionInspectorPresenter
                 }
 
                 HexCoord coord = HexCoord.FromOffset(c, r);
-                string label = obj == SpaceObjectKind.StarSystem
-                    ? (campaign.Universe.FindStarSystem(coord)?.Name ?? _localization.Format("inspector.galaxy.sys_short", c, r))
-                    : _localization.Format("inspector.galaxy.gate_short", c, r);
+                HexCoord nodeCoord = coord;
+                double x;
+                double z;
+                string label;
+                if (obj == SpaceObjectKind.StarSystem)
+                {
+                    nodeCoord = galMap.TryResolveStarSystemAnchor(coord, out HexCoord sysAnchor) ? sysAnchor : coord;
+                    if (!seenAnchors.Add(nodeCoord))
+                    {
+                        continue;
+                    }
 
-                double x = Math.Sqrt(3.0) * (c + ((r & 1) != 0 ? 0.5 : 0.0)) * SpaceHexRadius;
-                double z = 1.5 * r * SpaceHexRadius;
+                    (int ac, int ar) = nodeCoord.ToOffset();
+                    label = campaign.Universe.FindStarSystem(nodeCoord)?.Name
+                        ?? _localization.Format("inspector.galaxy.sys_short", ac, ar);
+                    (float cx, float cz) = ScaleFocusCalculator.GetFootprintCenterXZ(
+                        galMap.GetStarSystemFootprint(nodeCoord),
+                        (float)SpaceHexRadius);
+                    x = cx;
+                    z = cz;
+                }
+                else
+                {
+                    label = _localization.Format("inspector.galaxy.gate_short", c, r);
+                    x = Math.Sqrt(3.0) * (c + ((r & 1) != 0 ? 0.5 : 0.0)) * SpaceHexRadius;
+                    z = 1.5 * r * SpaceHexRadius;
+                }
 
-                if (coord == sourceCoord)
+                if (nodeCoord == sourceAnchor)
                 {
                     sourceIndex = revealedNodes.Count;
                 }
 
-                revealedNodes.Add((coord, label, x, z));
+                revealedNodes.Add((nodeCoord, label, x, z));
             }
         }
 

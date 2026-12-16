@@ -93,9 +93,9 @@ internal sealed class AsyncCampaignGeneratorServiceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(campaign.PlanetDimensions, Is.EqualTo(new HexMapDimensions(160, 128, wrapsEastWest: true)));
-            Assert.That(campaign.OuterPlanetDimensions, Is.EqualTo(new HexMapDimensions(48, 32, wrapsEastWest: true)));
-            Assert.That(campaign.StarSystemDimensions, Is.EqualTo(new HexMapDimensions(28, 28, wrapsEastWest: false)));
-            Assert.That(campaign.GalaxyDimensions, Is.EqualTo(new HexMapDimensions(32, 24, wrapsEastWest: false)));
+            Assert.That(campaign.OuterPlanetDimensions, Is.EqualTo(new HexMapDimensions(64, 48, wrapsEastWest: true)));
+            Assert.That(campaign.StarSystemDimensions, Is.EqualTo(new HexMapDimensions(48, 48, wrapsEastWest: false)));
+            Assert.That(campaign.GalaxyDimensions, Is.EqualTo(new HexMapDimensions(64, 48, wrapsEastWest: false)));
             Assert.That(campaign.HomePlanetMap.RiverPaths.Count, Is.GreaterThanOrEqualTo(8));
             Assert.That(
                 campaign.HomePlanetSession.HasRiver(campaign.HomePlanetMap.RiverPaths[0].LandTiles[0]),

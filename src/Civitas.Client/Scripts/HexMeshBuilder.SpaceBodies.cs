@@ -13,44 +13,28 @@ internal static partial class HexMeshBuilder
         float radius,
         int seed,
         StarColor starColor = StarColor.Yellow,
-        string nodeName = "Sun")
+        string nodeName = "Sun",
+        SunSpectralClass spectralClass = SunSpectralClass.ClassG)
     {
         var root = new Node3D { Name = nodeName, Position = position };
 
         using var coreSurface = new SurfaceTool();
         coreSurface.Begin(Mesh.PrimitiveType.Triangles);
-        (Color sunBright, Color sunMid, Color sunWarm, Color coronaInnerColor, Color coronaOuterColor, Color omniColor) = starColor switch
-        {
-            StarColor.Blue => (
-                Color.FromHtml("#E0F2FE"),
-                Color.FromHtml("#38BDF8"),
-                Color.FromHtml("#0284C7"),
-                Color.FromHtml("#7DD3FC"),
-                Color.FromHtml("#3B82F6"),
-                Color.FromHtml("#BAE6FD")),
-            StarColor.Red => (
-                Color.FromHtml("#FED7AA"),
-                Color.FromHtml("#F97316"),
-                Color.FromHtml("#DC2626"),
-                Color.FromHtml("#FB923C"),
-                Color.FromHtml("#EF4444"),
-                Color.FromHtml("#FDBA74")),
-            _ => (
-                Color.FromHtml("#FEF08A"),
-                Color.FromHtml("#FACC15"),
-                Color.FromHtml("#F59E0B"),
-                Color.FromHtml("#FDE047"),
-                Color.FromHtml("#FB923C"),
-                Color.FromHtml("#FFE7A8")),
-        };
+        (Color sunBright, Color sunMid, Color sunWarm, Color coronaInnerColor, Color coronaOuterColor, Color omniColor) =
+            ResolveSunPalette(spectralClass, starColor);
+
+        bool isSupergiant = spectralClass == SunSpectralClass.RedSupergiant;
+        bool isHypergiant = spectralClass is SunSpectralClass.BlueHypergiant or SunSpectralClass.ClassO;
+        float reliefMin = isSupergiant ? 0.92f : 0.96f;
+        float reliefSpan = isSupergiant ? 0.17f : 0.08f;
 
         int idx = 0;
-        foreach ((Vector3 a, Vector3 b, Vector3 c) in BuildIcosphereTriangles(2))
+        foreach ((Vector3 a, Vector3 b, Vector3 c) in BuildIcosphereTriangles(isSupergiant ? 3 : 2))
         {
             uint h = NextHash(unchecked((uint)(seed ^ (idx * 2654435761u))));
-            float s0 = 0.96f + ((h & 0x0F) / 15.0f * 0.08f);
-            float s1 = 0.96f + (((h >> 4) & 0x0F) / 15.0f * 0.08f);
-            float s2 = 0.96f + (((h >> 8) & 0x0F) / 15.0f * 0.08f);
+            float s0 = reliefMin + ((h & 0x0F) / 15.0f * reliefSpan);
+            float s1 = reliefMin + (((h >> 4) & 0x0F) / 15.0f * reliefSpan);
+            float s2 = reliefMin + (((h >> 8) & 0x0F) / 15.0f * reliefSpan);
             float mix = ((h >> 12) & 0xFF) / 255.0f;
             Color col = mix < 0.35f ? sunWarm.Lerp(sunMid, mix / 0.35f) : sunMid.Lerp(sunBright, (mix - 0.35f) / 0.65f);
             AddFlatTriangle(coreSurface, a * (radius * s0), c * (radius * s2), b * (radius * s1), col);
@@ -64,16 +48,27 @@ internal static partial class HexMeshBuilder
             Roughness = 0.30f,
             EmissionEnabled = true,
             Emission = sunMid,
-            EmissionEnergyMultiplier = 2.40f,
+            EmissionEnergyMultiplier = isSupergiant ? 2.65f : (isHypergiant ? 2.85f : 2.40f),
         };
         root.AddChild(new MeshInstance3D { Name = "SunCore", Mesh = coreSurface.Commit(), MaterialOverride = coreMat });
 
-        // Multi-shell translucent solar corona for radiant glow matching 1a
-        ReadOnlySpan<(string NodeName, float Scale, Color Tint, float Alpha)> coronas =
-        [
-            ("SunCoronaInner", 1.20f, coronaInnerColor, 0.28f),
-            ("SunCoronaOuter", 1.42f, coronaOuterColor, 0.12f),
-        ];
+        // Multi-shell translucent solar corona for radiant glow
+        (string NodeName, float Scale, Color Tint, float Alpha)[] coronas = isSupergiant
+            ? [
+                ("SunCoronaInner", 1.24f, coronaInnerColor, 0.34f),
+                ("SunCoronaOuter", 1.50f, coronaOuterColor, 0.16f),
+                ("SunCoronaHalo", 1.78f, sunWarm, 0.08f),
+            ]
+            : isHypergiant
+                ? [
+                    ("SunCoronaInner", 1.26f, coronaInnerColor, 0.32f),
+                    ("SunCoronaOuter", 1.54f, coronaOuterColor, 0.15f),
+                ]
+                : [
+                    ("SunCoronaInner", 1.20f, coronaInnerColor, 0.28f),
+                    ("SunCoronaOuter", 1.42f, coronaOuterColor, 0.12f),
+                ];
+
         foreach ((string coronaName, float cScale, Color cTint, float cAlpha) in coronas)
         {
             var coronaMat = new StandardMaterial3D
@@ -84,7 +79,7 @@ internal static partial class HexMeshBuilder
                 BlendMode = BaseMaterial3D.BlendModeEnum.Add,
                 EmissionEnabled = true,
                 Emission = cTint,
-                EmissionEnergyMultiplier = 1.65f,
+                EmissionEnergyMultiplier = isSupergiant ? 1.95f : 1.65f,
             };
             root.AddChild(new MeshInstance3D
             {
@@ -98,14 +93,101 @@ internal static partial class HexMeshBuilder
         {
             Name = "SolarOmniLight",
             LightColor = omniColor,
-            LightEnergy = 2.35f,
-            OmniRange = 20.0f,
+            LightEnergy = isSupergiant ? 3.20f : (isHypergiant ? 2.90f : 2.35f),
+            OmniRange = isSupergiant ? 32.0f : 20.0f,
             OmniAttenuation = 0.85f,
         };
         root.AddChild(omni);
 
         return root;
     }
+
+    private static (Color Bright, Color Mid, Color Warm, Color CoronaInner, Color CoronaOuter, Color Omni) ResolveSunPalette(
+        SunSpectralClass spectralClass,
+        StarColor starColor) =>
+        spectralClass switch
+        {
+            SunSpectralClass.RedSupergiant => (
+                Color.FromHtml("#FEF08A"),
+                Color.FromHtml("#EA580C"),
+                Color.FromHtml("#991B1B"),
+                Color.FromHtml("#FB923C"),
+                Color.FromHtml("#DC2626"),
+                Color.FromHtml("#FDBA74")),
+            SunSpectralClass.BlueHypergiant or SunSpectralClass.ClassO => (
+                Color.FromHtml("#F0F9FF"),
+                Color.FromHtml("#38BDF8"),
+                Color.FromHtml("#1D4ED8"),
+                Color.FromHtml("#BAE6FD"),
+                Color.FromHtml("#3B82F6"),
+                Color.FromHtml("#E0F2FE")),
+            SunSpectralClass.NeutronStar or SunSpectralClass.Pulsar => (
+                Color.FromHtml("#ECFEFF"),
+                Color.FromHtml("#22D3EE"),
+                Color.FromHtml("#0E7490"),
+                Color.FromHtml("#67E8F9"),
+                Color.FromHtml("#06B6D4"),
+                Color.FromHtml("#A5F3FC")),
+            SunSpectralClass.WhiteDwarf or SunSpectralClass.ClassA => (
+                Color.FromHtml("#FFFFFF"),
+                Color.FromHtml("#E2E8F0"),
+                Color.FromHtml("#94A3B8"),
+                Color.FromHtml("#F8FAFC"),
+                Color.FromHtml("#CBD5E1"),
+                Color.FromHtml("#F1F5F9")),
+            SunSpectralClass.OrangeDwarf or SunSpectralClass.ClassK => (
+                Color.FromHtml("#FFEDD5"),
+                Color.FromHtml("#F97316"),
+                Color.FromHtml("#C2410C"),
+                Color.FromHtml("#FDBA74"),
+                Color.FromHtml("#EA580C"),
+                Color.FromHtml("#FED7AA")),
+            _ => starColor switch
+            {
+                StarColor.Blue => (
+                    Color.FromHtml("#E0F2FE"),
+                    Color.FromHtml("#38BDF8"),
+                    Color.FromHtml("#0284C7"),
+                    Color.FromHtml("#7DD3FC"),
+                    Color.FromHtml("#3B82F6"),
+                    Color.FromHtml("#BAE6FD")),
+                StarColor.Red => (
+                    Color.FromHtml("#FECACA"),
+                    Color.FromHtml("#EF4444"),
+                    Color.FromHtml("#991B1B"),
+                    Color.FromHtml("#F87171"),
+                    Color.FromHtml("#DC2626"),
+                    Color.FromHtml("#FCA5A5")),
+                StarColor.Orange => (
+                    Color.FromHtml("#FFEDD5"),
+                    Color.FromHtml("#F97316"),
+                    Color.FromHtml("#C2410C"),
+                    Color.FromHtml("#FDBA74"),
+                    Color.FromHtml("#EA580C"),
+                    Color.FromHtml("#FED7AA")),
+                StarColor.White => (
+                    Color.FromHtml("#FFFFFF"),
+                    Color.FromHtml("#E2E8F0"),
+                    Color.FromHtml("#94A3B8"),
+                    Color.FromHtml("#F8FAFC"),
+                    Color.FromHtml("#CBD5E1"),
+                    Color.FromHtml("#F1F5F9")),
+                StarColor.Cyan => (
+                    Color.FromHtml("#ECFEFF"),
+                    Color.FromHtml("#22D3EE"),
+                    Color.FromHtml("#0E7490"),
+                    Color.FromHtml("#67E8F9"),
+                    Color.FromHtml("#06B6D4"),
+                    Color.FromHtml("#A5F3FC")),
+                _ => (
+                    Color.FromHtml("#FEF08A"),
+                    Color.FromHtml("#FACC15"),
+                    Color.FromHtml("#F59E0B"),
+                    Color.FromHtml("#FDE047"),
+                    Color.FromHtml("#FB923C"),
+                    Color.FromHtml("#FFE7A8")),
+            },
+        };
 
     public static Node3D CreateDetailedEarthNode(string name, Vector3 position, float radius, int seed)
     {

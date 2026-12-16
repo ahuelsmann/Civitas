@@ -18,6 +18,7 @@ public sealed class Universe
 {
     private readonly StarSystem[] _starSystems;
     private readonly IReadOnlyList<StarSystem> _readOnlyStarSystems;
+    private readonly Dictionary<HexCoord, StarSystem> _starSystemsByCoord;
 
     /// <summary>
     /// Initializes a validated <see cref="Universe"/> root aggregate.
@@ -44,7 +45,7 @@ public sealed class Universe
 
         _starSystems = [.. starSystems];
         var usedSystemIds = new HashSet<int>(_starSystems.Length);
-        var usedSystemCoords = new HashSet<HexCoord>(_starSystems.Length);
+        var starSystemsByCoord = new Dictionary<HexCoord, StarSystem>(_starSystems.Length);
         bool containsHomeSystem = false;
         foreach (StarSystem system in _starSystems)
         {
@@ -56,11 +57,32 @@ public sealed class Universe
                     nameof(starSystems));
             }
 
-            if (!usedSystemCoords.Add(system.Coord))
+            IReadOnlyList<HexCoord> mapFootprint = galaxyMap.GetStarSystemFootprint(system.Coord);
+            if (!galaxyMap.TryResolveStarSystemAnchor(system.Coord, out HexCoord mapAnchor) ||
+                mapAnchor != system.Coord ||
+                mapFootprint.Count != system.FootprintTiles.Count)
             {
                 throw new ArgumentException(
-                    $"Each StarSystem in a Universe must occupy a distinct HexCoord (duplicate {system.Coord}).",
+                    $"StarSystem '{system.Name}' at {system.Coord} does not match a valid GalaxyMap star-system footprint.",
                     nameof(starSystems));
+            }
+
+            foreach (HexCoord tileCoord in system.FootprintTiles)
+            {
+                if (!galaxyMap.TryResolveStarSystemAnchor(tileCoord, out HexCoord tileAnchor) ||
+                    tileAnchor != system.Coord)
+                {
+                    throw new ArgumentException(
+                        $"StarSystem '{system.Name}' footprint tile {tileCoord} does not belong to anchor {system.Coord} on GalaxyMap.",
+                        nameof(starSystems));
+                }
+
+                if (!starSystemsByCoord.TryAdd(tileCoord, system))
+                {
+                    throw new ArgumentException(
+                        $"Each StarSystem in a Universe must occupy a distinct HexCoord (duplicate {tileCoord}).",
+                        nameof(starSystems));
+                }
             }
 
             if (ReferenceEquals(system, homeStarSystem))
@@ -90,6 +112,7 @@ public sealed class Universe
         }
 
         _readOnlyStarSystems = Array.AsReadOnly(_starSystems);
+        _starSystemsByCoord = starSystemsByCoord;
         Name = name;
         Seed = seed;
         GalaxyMap = galaxyMap;
@@ -120,7 +143,8 @@ public sealed class Universe
     public IGameContentCatalog? ContentCatalog { get; }
 
     /// <summary>
-    /// Finds the <see cref="StarSystem"/> located at galactic coordinate <paramref name="galaxyCoord"/>, if any.
+    /// Finds the <see cref="StarSystem"/> located at galactic coordinate <paramref name="galaxyCoord"/>
+    /// (matching any tile of a multi-tile Red Supergiant), if any.
     /// </summary>
     public StarSystem? FindStarSystem(HexCoord galaxyCoord)
     {
@@ -129,15 +153,7 @@ public sealed class Universe
             return null;
         }
 
-        foreach (StarSystem system in _starSystems)
-        {
-            if (system.Coord == canonical)
-            {
-                return system;
-            }
-        }
-
-        return null;
+        return _starSystemsByCoord.GetValueOrDefault(canonical);
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Civitas.Application.Localization;
+using Civitas.Application.Presentation;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Universe;
@@ -142,6 +143,8 @@ internal sealed partial class WorldMapSceneBuilder
         using var selectionSurface = new SurfaceTool();
         selectionSurface.Begin(Mesh.PrimitiveType.Triangles);
 
+        var renderedSystemAnchors = new HashSet<HexCoord>();
+
         for (int row = 0; row < GalaxyDimensions.Height; row++)
         {
             for (int col = 0; col < GalaxyDimensions.Width; col++)
@@ -163,17 +166,37 @@ internal sealed partial class WorldMapSceneBuilder
                 SpaceObjectKind obj = GalaxyMap.GetObject(col, row);
                 if (obj == SpaceObjectKind.StarSystem)
                 {
-                    bool isHome = coord == GalaxyMap.HomeSystemCoord;
-                    bool isVisited = GalaxySession.VisitedStarSystems.ContainsKey(coord);
-                    Vector3 sysPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.38f);
-                    int sysSeed = unchecked((int)ActiveSeed.Value) ^ (col * 131 + row * 977);
-                    float twinklePhase = (Math.Abs(col * 37 + row * 73) % 100) / 100.0f;
+                    HexCoord systemAnchor = GalaxyMap.TryResolveStarSystemAnchor(coord, out HexCoord resolvedAnchor)
+                        ? resolvedAnchor
+                        : coord;
+                    if (!renderedSystemAnchors.Add(systemAnchor))
+                    {
+                        continue;
+                    }
+
+                    (int anchorCol, int anchorRow) = systemAnchor.ToOffset();
+                    IReadOnlyList<HexCoord> footprint = GalaxyMap.GetStarSystemFootprint(systemAnchor);
+                    bool isMultiTile = footprint.Count > 1;
+                    bool isHome = systemAnchor == GalaxyMap.HomeSystemCoord;
+                    (float sysX, float sysZ) = ScaleFocusCalculator.GetFootprintCenterXZ(footprint, SpaceHexRadius);
+                    float sysY = isMultiTile ? 0.56f : 0.38f;
+                    Vector3 sysPos = new(sysX, sysY, sysZ);
+                    int sysSeed = unchecked((int)ActiveSeed.Value) ^ ((anchorCol * 131) + (anchorRow * 977));
+                    float twinklePhase = (Math.Abs((anchorCol * 37) + (anchorRow * 73)) % 100) / 100.0f;
+                    Sun? primarySun = Campaign.Universe.FindStarSystem(systemAnchor)?.PrimarySun;
+                    SunSpectralClass spectralClass = primarySun?.SpectralClass ?? SunSpectralClass.ClassG;
 
                     if (_visualSkin.UseDetailedCelestialBodies)
                     {
                         if (isHome)
                         {
-                            Node3D homeSun = HexMeshBuilder.CreateDetailedSunNode(sysPos, 0.38f, unchecked((int)ActiveSeed.Value));
+                            Node3D homeSun = HexMeshBuilder.CreateDetailedSunNode(
+                                sysPos,
+                                0.38f,
+                                unchecked((int)ActiveSeed.Value),
+                                StarColor.Yellow,
+                                "HomeStarSystem",
+                                SunSpectralClass.ClassG);
                             _galaxyCelestialBodies.AddChild(homeSun);
                             _spaceAnimator.RegisterSun(homeSun, MapScale.Galaxy, twinklePhase);
 
@@ -198,18 +221,46 @@ internal sealed partial class WorldMapSceneBuilder
                                 0.92f,
                                 new Color(1.0f, 0.84f, 0.34f, twinklePhase));
                         }
+                        else if (isMultiTile || spectralClass == SunSpectralClass.RedSupergiant)
+                        {
+                            const float supergiantRadius = 1.08f;
+                            Node3D supergiantSun = HexMeshBuilder.CreateDetailedSunNode(
+                                sysPos,
+                                supergiantRadius,
+                                sysSeed,
+                                StarColor.Red,
+                                string.Create(CultureInfo.InvariantCulture, $"StarSystem_{anchorCol}_{anchorRow}"),
+                                SunSpectralClass.RedSupergiant);
+                            _galaxyCelestialBodies.AddChild(supergiantSun);
+                            _spaceAnimator.RegisterSun(supergiantSun, MapScale.Galaxy, twinklePhase);
+
+                            Node3D miniOrbits = HexMeshBuilder.CreateGalaxyStarSystemNode(
+                                string.Create(CultureInfo.InvariantCulture, $"SupergiantOrbits_{anchorCol}_{anchorRow}"),
+                                sysPos,
+                                Color.FromHtml("#FB923C"),
+                                starEmissive: 0.0f,
+                                radius: supergiantRadius,
+                                seed: sysSeed);
+                            if (miniOrbits.GetNodeOrNull<Node3D>("StarCore") is { } hiddenCore)
+                            {
+                                hiddenCore.Visible = false;
+                            }
+
+                            _galaxyCelestialBodies.AddChild(miniOrbits);
+                            RegisterGalaxyNodeOrbits(miniOrbits);
+
+                            HexMeshBuilder.AddStarGlowQuad(
+                                starHaloSurface,
+                                new Vector3(sysPos.X, 0.055f, sysPos.Z),
+                                2.65f,
+                                new Color(1.00f, 0.38f, 0.16f, twinklePhase));
+                        }
                         else
                         {
-                            Sun? primarySun = Campaign.Universe.FindStarSystem(coord)?.PrimarySun;
-                            (Color starAlbedo, float starEmissive) = primarySun?.Color switch
-                            {
-                                StarColor.Blue => (new Color(0.50f, 0.84f, 1.00f), 0.85f),
-                                StarColor.Red => (new Color(0.98f, 0.34f, 0.24f), 0.82f),
-                                _ => (new Color(1.00f, 0.84f, 0.26f), 0.78f),
-                            };
-                            float starRadius = primarySun?.Size == StarSize.Large ? 0.34f : 0.24f;
+                            (Color starAlbedo, float starEmissive, float starRadius, float haloSize) =
+                                ResolveGalaxyStarVisuals(spectralClass, primarySun?.Color ?? StarColor.Yellow);
                             Node3D starNode = HexMeshBuilder.CreateGalaxyStarSystemNode(
-                                string.Create(CultureInfo.InvariantCulture, $"StarSystem_{col}_{row}"),
+                                string.Create(CultureInfo.InvariantCulture, $"StarSystem_{anchorCol}_{anchorRow}"),
                                 sysPos,
                                 starAlbedo,
                                 starEmissive,
@@ -221,25 +272,24 @@ internal sealed partial class WorldMapSceneBuilder
                             HexMeshBuilder.AddStarGlowQuad(
                                 starHaloSurface,
                                 new Vector3(sysPos.X, 0.055f, sysPos.Z),
-                                primarySun?.Size == StarSize.Large ? 0.88f : 0.68f,
+                                haloSize,
                                 starAlbedo with { A = twinklePhase });
                         }
                     }
                     else
                     {
-                        Sun? primarySun = Campaign.Universe.FindStarSystem(coord)?.PrimarySun;
                         Color starAlbedo = isHome
                             ? new Color(1.0f, 0.88f, 0.44f)
                             : GetStarColorAlbedo(primarySun?.Color ?? StarColor.Yellow);
                         float starRadius = isHome
                             ? 0.42f
-                            : (primarySun?.Size == StarSize.Large ? 0.38f : 0.26f);
+                            : (isMultiTile ? 1.12f : ResolveGalaxyStarVisuals(spectralClass, primarySun?.Color ?? StarColor.Yellow).Radius * 1.10f);
                         _galaxyCelestialBodies.AddChild(CreateCelestialBody(
-                            isHome ? "HomeStarSystem" : string.Create(CultureInfo.InvariantCulture, $"StarSystem_{col}_{row}"),
+                            isHome ? "HomeStarSystem" : string.Create(CultureInfo.InvariantCulture, $"StarSystem_{anchorCol}_{anchorRow}"),
                             sysPos,
                             starRadius,
                             starAlbedo,
-                            emissiveStrength: isHome ? 2.10f : 1.55f));
+                            emissiveStrength: isHome ? 2.10f : (isMultiTile ? 2.40f : 1.55f)));
                     }
                 }
                 else if (obj == SpaceObjectKind.JumpGate)
@@ -334,5 +384,26 @@ internal sealed partial class WorldMapSceneBuilder
         {
             _spaceAnimator.RegisterGalaxyOrbitPivot(p1, -0.44f);
         }
+    }
+
+    private static (Color Albedo, float Emissive, float Radius, float HaloSize) ResolveGalaxyStarVisuals(
+        SunSpectralClass spectralClass,
+        StarColor fallbackColor)
+    {
+        Color albedo = GetStarColorAlbedo(fallbackColor);
+        return spectralClass switch
+        {
+            SunSpectralClass.BlueHypergiant => (new Color(0.62f, 0.90f, 1.00f), 1.15f, 0.44f, 1.22f),
+            SunSpectralClass.ClassO => (new Color(0.50f, 0.84f, 1.00f), 0.95f, 0.38f, 1.04f),
+            SunSpectralClass.ClassB => (new Color(0.68f, 0.88f, 1.00f), 0.88f, 0.33f, 0.90f),
+            SunSpectralClass.ClassA => (new Color(0.95f, 0.98f, 1.00f), 0.84f, 0.30f, 0.78f),
+            SunSpectralClass.ClassF => (new Color(1.00f, 0.94f, 0.76f), 0.80f, 0.28f, 0.74f),
+            SunSpectralClass.ClassK => (new Color(1.00f, 0.62f, 0.22f), 0.82f, 0.32f, 0.86f),
+            SunSpectralClass.OrangeDwarf => (new Color(0.98f, 0.56f, 0.18f), 0.76f, 0.22f, 0.62f),
+            SunSpectralClass.ClassM => (new Color(0.96f, 0.30f, 0.22f), 0.78f, 0.21f, 0.60f),
+            SunSpectralClass.WhiteDwarf => (new Color(0.96f, 0.98f, 1.00f), 0.92f, 0.17f, 0.54f),
+            SunSpectralClass.NeutronStar or SunSpectralClass.Pulsar => (new Color(0.28f, 0.94f, 1.00f), 1.10f, 0.17f, 0.58f),
+            _ => (albedo, 0.80f, 0.26f, 0.70f),
+        };
     }
 }

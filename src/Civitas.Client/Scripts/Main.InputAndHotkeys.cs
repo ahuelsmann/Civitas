@@ -566,16 +566,32 @@ public partial class Main
 
     private void HandleSpaceLeftClick(MapScale activeScale, Vector2 screenPosition)
     {
-        if (!_sceneBuilder.TryPickSpaceHex(activeScale, _cameraRig.Camera, screenPosition, out HexCoord clickedCoord, preferBodySpheres: true))
-        {
-            return;
-        }
-
         CancelMovePathDrag();
 
         HexCoord targetCoord;
-        if (_sceneBuilder.TryPickSpaceUnitAt(activeScale, clickedCoord, _selectedSpaceUnitId, out SpaceUnitState? pickedUnit) &&
-            pickedUnit is not null)
+        if (_sceneBuilder.TryPickSpaceUnit3DSphere(activeScale, _cameraRig.Camera, screenPosition, _selectedSpaceUnitId, out SpaceUnitState? directSphereUnit) &&
+            directSphereUnit is not null)
+        {
+            _selectedSpaceUnitId = directSphereUnit.Id;
+            targetCoord = directSphereUnit.Position;
+            PlayUnitSelectCue();
+        }
+        else if (!_sceneBuilder.IsSpaceClickOccludedByBody(activeScale, _cameraRig.Camera, screenPosition) &&
+                 _sceneBuilder.TryPickSpaceHex(activeScale, _cameraRig.Camera, screenPosition, out HexCoord physicalCoord, preferBodySpheres: false) &&
+                 _sceneBuilder.TryPickSpaceUnitAt(activeScale, physicalCoord, _selectedSpaceUnitId, out SpaceUnitState? directUnit, allowFootprintFallback: false) &&
+                 directUnit is not null)
+        {
+            _selectedSpaceUnitId = directUnit.Id;
+            targetCoord = directUnit.Position;
+            PlayUnitSelectCue();
+        }
+        else if (!_sceneBuilder.TryPickSpaceHex(activeScale, _cameraRig.Camera, screenPosition, out HexCoord clickedCoord, preferBodySpheres: true))
+        {
+            return;
+        }
+        else if (!_sceneBuilder.IsSpaceClickOccludedByBody(activeScale, _cameraRig.Camera, screenPosition) &&
+                 _sceneBuilder.TryPickSpaceUnitAt(activeScale, clickedCoord, _selectedSpaceUnitId, out SpaceUnitState? pickedUnit) &&
+                 pickedUnit is not null)
         {
             _selectedSpaceUnitId = pickedUnit.Id;
             targetCoord = pickedUnit.Position;

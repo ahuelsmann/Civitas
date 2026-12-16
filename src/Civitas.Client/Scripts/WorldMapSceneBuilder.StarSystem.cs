@@ -160,8 +160,10 @@ internal sealed partial class WorldMapSceneBuilder
                 {
                     case SpaceObjectKind.Sun:
                         {
-                            Vector3 sunPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.48f);
                             Sun? domainSun = FindSunAt(domainSystem, coord);
+                            SunSpectralClass spectralClass = domainSun?.SpectralClass ?? SunSpectralClass.ClassG;
+                            float sunElev = spectralClass == SunSpectralClass.RedSupergiant ? 0.68f : 0.48f;
+                            Vector3 sunPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, sunElev);
                             bool isPrimarySun = domainSystem is null
                                 ? coord == sysMap.SunCoord
                                 : domainSystem.PrimarySun.Coord == coord;
@@ -172,7 +174,7 @@ internal sealed partial class WorldMapSceneBuilder
 
                             StarColor starColor = domainSun?.Color ?? StarColor.Yellow;
                             float sunRadius = domainSun is not null
-                                ? (domainSun.Size == StarSize.Large ? 0.78f : (isHomeSystem ? 0.68f : 0.54f))
+                                ? ResolveStarSystemSunRadius(spectralClass, isHomeSystem)
                                 : 0.72f;
                             string sunNodeName = domainSun?.Name ?? string.Create(CultureInfo.InvariantCulture, $"Sun_{col}_{row}");
 
@@ -183,7 +185,8 @@ internal sealed partial class WorldMapSceneBuilder
                                     sunRadius,
                                     unchecked((int)ActiveSeed.Value) ^ (col * 31 + row),
                                     starColor,
-                                    sunNodeName);
+                                    sunNodeName,
+                                    spectralClass);
                                 _starSystemCelestialBodies.AddChild(sunNode);
                                 _spaceAnimator.RegisterSun(sunNode, MapScale.StarSystem, phaseOffset: (col * 0.37f) + (row * 0.53f));
                             }
@@ -238,7 +241,7 @@ internal sealed partial class WorldMapSceneBuilder
                                     Node3D innerNode = HexMeshBuilder.CreateExoticPlanetNode(
                                         "InnerWorld",
                                         earthPos,
-                                        MathF.Max(innerTheme.DefaultRadius, 0.38f),
+                                        MathF.Max(innerTheme.DefaultRadius, 0.42f),
                                         innerTheme,
                                         unchecked((int)ActiveSeed.Value) ^ (col * 31 + row));
                                     _starSystemCelestialBodies.AddChild(innerNode);
@@ -551,39 +554,39 @@ internal sealed partial class WorldMapSceneBuilder
     {
         if (isMars)
         {
-            return (1, 0.33f, false, new Color(0.86f, 0.38f, 0.22f));
+            return (1, 0.31f, false, new Color(0.86f, 0.38f, 0.22f));
         }
 
         if (isHomeSystem)
         {
             if (string.Equals(planetName, "Mercury", StringComparison.Ordinal))
             {
-                return (3, 0.24f, false, new Color(0.56f, 0.60f, 0.67f));
+                return (3, 0.21f, false, new Color(0.56f, 0.60f, 0.67f));
             }
 
             if (string.Equals(planetName, "Venus", StringComparison.Ordinal))
             {
-                return (4, 0.34f, false, new Color(0.95f, 0.68f, 0.22f));
+                return (4, 0.38f, false, new Color(0.95f, 0.68f, 0.22f));
             }
 
             if (string.Equals(planetName, "Jupiter", StringComparison.Ordinal))
             {
-                return (0, 0.56f, false, new Color(0.88f, 0.64f, 0.34f));
+                return (0, 0.68f, false, new Color(0.88f, 0.64f, 0.34f));
             }
 
             if (string.Equals(planetName, "Saturn", StringComparison.Ordinal))
             {
-                return (0, 0.46f, true, new Color(0.92f, 0.78f, 0.44f));
+                return (0, 0.60f, true, new Color(0.92f, 0.78f, 0.44f));
             }
 
             if (string.Equals(planetName, "Uranus", StringComparison.Ordinal))
             {
-                return (2, 0.38f, false, new Color(0.45f, 0.88f, 0.94f));
+                return (2, 0.52f, false, new Color(0.45f, 0.88f, 0.94f));
             }
 
             if (string.Equals(planetName, "Neptune", StringComparison.Ordinal))
             {
-                return (5, 0.38f, false, new Color(0.24f, 0.46f, 0.92f));
+                return (5, 0.50f, false, new Color(0.24f, 0.46f, 0.92f));
             }
         }
 
@@ -597,14 +600,28 @@ internal sealed partial class WorldMapSceneBuilder
 
         return bodyKind switch
         {
-            PlanetBodyKind.GasGiant => (0, 0.46f, (domainPlanet?.Id ?? descriptor?.Id ?? outerPlanetIndex++) % 2 == 1, new Color(0.88f, 0.64f, 0.34f)),
-            PlanetBodyKind.DesertWorld => (1, 0.33f, false, new Color(0.86f, 0.38f, 0.22f)),
-            PlanetBodyKind.IceWorld => (outerPlanetIndex++ % 2 == 0 ? 2 : 5, 0.36f, false, new Color(0.42f, 0.82f, 0.96f)),
-            PlanetBodyKind.Volcanic => (4, 0.34f, false, new Color(0.94f, 0.62f, 0.20f)),
-            PlanetBodyKind.Barren => (3, 0.28f, false, new Color(0.58f, 0.62f, 0.68f)),
-            _ => (outerPlanetIndex++ % 6, 0.34f, false, new Color(0.42f, 0.78f, 0.64f)),
+            PlanetBodyKind.GasGiant => (0, 0.62f, (domainPlanet?.Id ?? descriptor?.Id ?? outerPlanetIndex++) % 2 == 1, new Color(0.88f, 0.64f, 0.34f)),
+            PlanetBodyKind.DesertWorld => (1, 0.31f, false, new Color(0.86f, 0.38f, 0.22f)),
+            PlanetBodyKind.IceWorld => (outerPlanetIndex++ % 2 == 0 ? 2 : 5, 0.46f, false, new Color(0.42f, 0.82f, 0.96f)),
+            PlanetBodyKind.Volcanic => (4, 0.38f, false, new Color(0.94f, 0.62f, 0.20f)),
+            PlanetBodyKind.Barren => (3, 0.22f, false, new Color(0.58f, 0.62f, 0.68f)),
+            _ => (outerPlanetIndex++ % 6, 0.42f, false, new Color(0.42f, 0.78f, 0.64f)),
         };
     }
+
+    private static float ResolveStarSystemSunRadius(SunSpectralClass spectralClass, bool isHomeSystem) =>
+        spectralClass switch
+        {
+            SunSpectralClass.RedSupergiant => 1.65f,
+            SunSpectralClass.BlueHypergiant => 0.94f,
+            SunSpectralClass.ClassO => 0.86f,
+            SunSpectralClass.ClassB or SunSpectralClass.ClassK => 0.80f,
+            SunSpectralClass.ClassA or SunSpectralClass.ClassF => 0.74f,
+            SunSpectralClass.ClassG => isHomeSystem ? 0.68f : 0.64f,
+            SunSpectralClass.OrangeDwarf or SunSpectralClass.ClassM => 0.48f,
+            SunSpectralClass.WhiteDwarf or SunSpectralClass.NeutronStar or SunSpectralClass.Pulsar => 0.34f,
+            _ => 0.68f,
+        };
 
     private static Sun? FindSunAt(StarSystem? system, HexCoord coord)
     {
@@ -628,6 +645,9 @@ internal sealed partial class WorldMapSceneBuilder
     {
         StarColor.Blue => new Color(0.50f, 0.84f, 1.00f),
         StarColor.Red => new Color(0.98f, 0.34f, 0.24f),
+        StarColor.Orange => new Color(1.00f, 0.62f, 0.22f),
+        StarColor.White => new Color(0.96f, 0.98f, 1.00f),
+        StarColor.Cyan => new Color(0.28f, 0.94f, 1.00f),
         _ => new Color(1.00f, 0.84f, 0.26f),
     };
 }

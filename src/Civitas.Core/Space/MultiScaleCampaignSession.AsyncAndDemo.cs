@@ -88,7 +88,7 @@ public sealed partial class MultiScaleCampaignSession
             return false;
         }
 
-        _ = GalaxySession.Map.Dimensions.TryResolveAxialIndex(galaxyCoord, out _, out HexCoord canonical);
+        _ = GalaxySession.Map.TryResolveStarSystemAnchor(galaxyCoord, out HexCoord canonical);
         if (IsDemoGalaxyRevealed)
         {
             RevealAllBodiesInSystem(system);

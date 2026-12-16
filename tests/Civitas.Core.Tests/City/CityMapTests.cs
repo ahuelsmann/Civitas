@@ -98,22 +98,22 @@ internal sealed class CityMapTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(mapA.Dimensions, Is.EqualTo(new HexMapDimensions(11, 11, wrapsEastWest: false)));
+            Assert.That(mapA.Dimensions, Is.EqualTo(new HexMapDimensions(15, 15, wrapsEastWest: false)));
             Assert.That(mapA.PlanetCoord, Is.EqualTo(planetCoord));
-            Assert.That(mapA.TownHallCoord, Is.EqualTo(HexCoord.FromOffset(5, 5)));
+            Assert.That(mapA.TownHallCoord, Is.EqualTo(HexCoord.FromOffset(7, 7)));
             Assert.That(mapA.Population, Is.EqualTo(CityMap.BasePopulation));
             Assert.That(mapA.HasSpaceport, Is.False);
-            Assert.That(mapA.Tiles.Length, Is.EqualTo(121));
+            Assert.That(mapA.Tiles.Length, Is.EqualTo(225));
 
-            CityTileState center = mapA.GetTile(5, 5);
+            CityTileState center = mapA.GetTile(7, 7);
             Assert.That(center.Landmark, Is.EqualTo(CityLandmarkKind.TownHall));
             Assert.That(center.HasRoad, Is.True);
             Assert.That(mapA.GetTile(mapA.TownHallCoord), Is.EqualTo(center));
             Assert.That(mapA.TryGetTile(mapA.TownHallCoord, out CityTileState tryTile), Is.True);
             Assert.That(tryTile, Is.EqualTo(center));
-            Assert.That(mapA.TryGetTile(HexCoord.FromOffset(-1, 5), out _), Is.False);
-            Assert.That(mapA.TryGetTile(HexCoord.FromOffset(11, 5), out _), Is.False);
-            Assert.That(mapA.IsConnectedToTownHall(HexCoord.FromOffset(-1, 5)), Is.False);
+            Assert.That(mapA.TryGetTile(HexCoord.FromOffset(-1, 7), out _), Is.False);
+            Assert.That(mapA.TryGetTile(HexCoord.FromOffset(15, 7), out _), Is.False);
+            Assert.That(mapA.IsConnectedToTownHall(HexCoord.FromOffset(-1, 7)), Is.False);
 
             // Identical seed + coord produces identical layout and starter road stubs.
             for (int i = 0; i < mapA.Tiles.Length; i++)
@@ -264,13 +264,14 @@ internal sealed class CityMapTests
             Assert.That(cityMap.Population, Is.EqualTo(CityMap.BasePopulation + 100 + 25));
 
             // Disconnected residential zone contributes 0 until linked by road to TownHall.
-            HexCoord farRes = HexCoord.FromOffset(9, 5);
+            (int thCol, int thRow) = cityMap.TownHallCoord.ToOffset();
+            HexCoord farRes = HexCoord.FromOffset(thCol + 4, thRow);
             Assert.That(cityMap.TryAssignZone(farRes, CityZoneKind.Residential, rich), Is.True);
             int popBeforeRoadLink = cityMap.Population;
-            HexCoord bridge = HexCoord.FromOffset(8, 5);
-            for (int c = 6; c <= 8; c++)
+            HexCoord bridge = HexCoord.FromOffset(thCol + 3, thRow);
+            for (int c = thCol + 1; c <= thCol + 3; c++)
             {
-                HexCoord roadStep = HexCoord.FromOffset(c, 5);
+                HexCoord roadStep = HexCoord.FromOffset(c, thRow);
                 if (cityMap.GetTile(roadStep).IsEmpty)
                 {
                     Assert.That(cityMap.TryBuildRoad(roadStep, rich), Is.True);
@@ -374,22 +375,20 @@ internal sealed class CityMapTests
         var cityMap = new CityMap(WorldSeed.Default, HexCoord.FromOffset(2, 2));
         var rich = new ResourceStockpile(materials: 100, credits: 200);
 
-        // Extend a 3-hex road path from a TownHall-connected tile toward (9, 5).
-        HexCoord current = cityMap.TownHallCoord;
-        while (current != HexCoord.FromOffset(9, 5))
+        // Extend a road path from TownHall along its row toward +4 columns.
+        (int thCol, int thRow) = cityMap.TownHallCoord.ToOffset();
+        HexCoord roadEnd = HexCoord.FromOffset(thCol + 4, thRow);
+        for (int c = thCol + 1; c <= thCol + 4; c++)
         {
-            (int c, int r) = current.ToOffset();
-            HexCoord next = c < 9 ? HexCoord.FromOffset(c + 1, r) : HexCoord.FromOffset(c, r);
-            if (cityMap.GetTile(next).IsEmpty)
+            HexCoord step = HexCoord.FromOffset(c, thRow);
+            if (cityMap.GetTile(step).IsEmpty)
             {
-                Assert.That(cityMap.TryBuildRoad(next, rich), Is.True);
+                Assert.That(cityMap.TryBuildRoad(step, rich), Is.True);
             }
-
-            current = next;
         }
 
-        // Tile at (10, 5) is adjacent to road at (9, 5) -> connected to TownHall via BFS!
-        var distantTarget = HexCoord.FromOffset(10, 5);
+        // Tile adjacent to roadEnd -> connected to TownHall via BFS!
+        var distantTarget = HexCoord.FromOffset(thCol + 5, thRow);
         Assert.That(cityMap.IsConnectedToTownHall(distantTarget), Is.True);
         Assert.That(cityMap.TryAssignZone(distantTarget, CityZoneKind.Residential, rich), Is.True);
 
@@ -397,7 +396,7 @@ internal sealed class CityMapTests
         // Note: AdvanceTurn grows 0 -> 1 immediately; test level 0 population via disconnected check vs connected check:
         cityMap.AdvanceTurn();
         Assert.That(cityMap.GetTile(distantTarget).DevelopmentLevel, Is.EqualTo(1));
-        Assert.That(cityMap.GetRoadConnectionMask(HexCoord.FromOffset(9, 5)).EdgeCount, Is.GreaterThanOrEqualTo(1));
+        Assert.That(cityMap.GetRoadConnectionMask(roadEnd).EdgeCount, Is.GreaterThanOrEqualTo(1));
     }
 
     [Test]

@@ -92,12 +92,12 @@ internal sealed class ParallelAndGalaxyDemoTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(seqCampaign.OuterPlanetDimensions, Is.EqualTo(StarSystemTurnSession.DefaultDemoPlanetDimensions));
-            Assert.That(parCampaign.OuterPlanetDimensions, Is.EqualTo(new HexMapDimensions(48, 32, wrapsEastWest: true)));
+            Assert.That(parCampaign.OuterPlanetDimensions, Is.EqualTo(new HexMapDimensions(64, 48, wrapsEastWest: true)));
             Assert.That(parReport, Is.EqualTo(seqReport));
             Assert.That(repeatPar, Is.EqualTo(parReport));
             Assert.That(parReport.StarSystemCount, Is.EqualTo(23));
             Assert.That(parReport.PlanetCount, Is.GreaterThanOrEqualTo(180));
-            Assert.That(parReport.TotalTiles, Is.EqualTo((9L * 20_480L) + ((parReport.PlanetCount - 9L) * 1_536L)));
+            Assert.That(parReport.TotalTiles, Is.EqualTo((9L * 20_480L) + ((parReport.PlanetCount - 9L) * 3_072L)));
 
             for (int s = 0; s < seqCampaign.Universe.StarSystems.Count; s++)
             {

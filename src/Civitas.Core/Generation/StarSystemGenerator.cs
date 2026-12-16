@@ -21,6 +21,9 @@ public static partial class StarSystemGenerator
         "Hyperion VI",
         "Vespera VII",
         "Kronos VIII",
+        "Nyx IX",
+        "Thule X",
+        "Oberon XI",
     ];
 
     private static readonly string[] OuterInnerWorldArchetypeIds =
@@ -55,7 +58,7 @@ public static partial class StarSystemGenerator
     /// Generates a deterministic <see cref="StarSystemMap"/> for <paramref name="dimensions"/> and <paramref name="seed"/>.
     /// </summary>
     public static StarSystemMap Generate(HexMapDimensions dimensions, WorldSeed seed, IGameContentCatalog? contentCatalog = null) =>
-        GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: null, isOuterSystem: false, contentCatalog);
+        GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: null, isOuterSystem: false, contentCatalog, minPlanetOrbitDistance: 2);
 
     /// <summary>
     /// Generates the deterministic Sol home <see cref="StarSystemMap"/> containing Sun, Earth, Moon,
@@ -72,7 +75,7 @@ public static partial class StarSystemGenerator
             return GenerateRealSolSystem(dimensions, seed);
         }
 
-        return GenerateCore(dimensions, seed, includeMars: true, explicitSunCoords: null, isOuterSystem: false, contentCatalog);
+        return GenerateCore(dimensions, seed, includeMars: true, explicitSunCoords: null, isOuterSystem: false, contentCatalog, minPlanetOrbitDistance: 2);
     }
 
     /// <summary>
@@ -83,10 +86,12 @@ public static partial class StarSystemGenerator
         HexMapDimensions dimensions,
         WorldSeed seed,
         IReadOnlyList<HexCoord> sunCoords,
-        IGameContentCatalog? contentCatalog = null)
+        IGameContentCatalog? contentCatalog = null,
+        int minPlanetOrbitDistance = 2)
     {
         ArgumentNullException.ThrowIfNull(sunCoords);
-        return GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: sunCoords, isOuterSystem: true, contentCatalog);
+        ArgumentOutOfRangeException.ThrowIfLessThan(minPlanetOrbitDistance, 1);
+        return GenerateCore(dimensions, seed, includeMars: false, explicitSunCoords: sunCoords, isOuterSystem: true, contentCatalog, minPlanetOrbitDistance);
     }
 
     private static StarSystemMap GenerateCore(
@@ -95,7 +100,8 @@ public static partial class StarSystemGenerator
         bool includeMars,
         IReadOnlyList<HexCoord>? explicitSunCoords,
         bool isOuterSystem,
-        IGameContentCatalog? contentCatalog)
+        IGameContentCatalog? contentCatalog,
+        int minPlanetOrbitDistance)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
 
@@ -127,7 +133,7 @@ public static partial class StarSystemGenerator
         HexCoord sunCoord = resolvedSuns[0];
         var sunSet = new HashSet<HexCoord>(resolvedSuns);
 
-        HexCoord earthCoord = PickEarthCoord(dimensions, sunCoord, sunSet, systemSeed);
+        HexCoord earthCoord = PickEarthCoord(dimensions, sunCoord, sunSet, systemSeed, minPlanetOrbitDistance);
         objects[dimensions.ResolveAxialIndex(earthCoord, out _)] = SpaceObjectKind.Earth;
 
         HexCoord moonCoord = PickMoonCoord(dimensions, sunSet, earthCoord, systemSeed);
@@ -162,7 +168,7 @@ public static partial class StarSystemGenerator
             }
         }
 
-        PopulateUnexploredSystemObjects(dimensions, systemSeed, sunCoord, objects, planets, isOuterSystem, contentCatalog);
+        PopulateUnexploredSystemObjects(dimensions, systemSeed, sunCoord, objects, planets, isOuterSystem, contentCatalog, minPlanetOrbitDistance);
         PlanetDescriptor? moonDescriptor = BuildSystemMoonDescriptor(planets.Count, moonCoord, seed, systemSeed, isOuterSystem, contentCatalog);
         TileResourceDeposit?[] deposits = PopulateResourceDeposits(objects);
 
@@ -185,9 +191,13 @@ public static partial class StarSystemGenerator
         HexMapDimensions dimensions,
         HexCoord sunCoord,
         HashSet<HexCoord> sunSet,
-        WorldSeed seed)
+        WorldSeed seed,
+        int minPlanetOrbitDistance)
     {
-        int preferredMinDist = dimensions.Width >= 7 && dimensions.Height >= 7 ? 2 : 1;
+        int baseMinDist = dimensions.Width >= 7 && dimensions.Height >= 7 ? 2 : 1;
+        int preferredMinDist = dimensions.Width >= 9 && dimensions.Height >= 9
+            ? Math.Max(baseMinDist, minPlanetOrbitDistance)
+            : baseMinDist;
         int preferredMaxDist = Math.Max(preferredMinDist, Math.Min(dimensions.Width, dimensions.Height) / 3);
 
         var candidates = new List<HexCoord>();
@@ -318,7 +328,8 @@ public static partial class StarSystemGenerator
         SpaceObjectKind[] objects,
         List<PlanetDescriptor> planets,
         bool isOuterSystem,
-        IGameContentCatalog? contentCatalog = null)
+        IGameContentCatalog? contentCatalog = null,
+        int minPlanetOrbitDistance = 2)
     {
         // Collect candidate empty tiles ordered by deterministic hash so placement scales cleanly for any dimensions.
         var emptyCoords = new List<(HexCoord Coord, int Dist, ulong Hash)>();
@@ -340,7 +351,10 @@ public static partial class StarSystemGenerator
         }
 
         // Place outer unexplored planets across distinct orbital distances.
-        int maxAdditionalPlanets = Math.Min(OuterPlanetNames.Length, Math.Max(0, emptyCoords.Count / 14));
+        int planetNameCap = dimensions.TotalTiles >= 1600
+            ? OuterPlanetNames.Length
+            : Math.Min(6, OuterPlanetNames.Length);
+        int maxAdditionalPlanets = Math.Min(planetNameCap, Math.Max(0, emptyCoords.Count / 14));
         if (emptyCoords.Count >= 6 && maxAdditionalPlanets == 0)
         {
             maxAdditionalPlanets = 1;
@@ -355,6 +369,7 @@ public static partial class StarSystemGenerator
         IGameContentCatalog catalog = contentCatalog ?? GameContentCatalog.Default;
 
         emptyCoords.Sort(static (a, b) => a.Hash.CompareTo(b.Hash));
+        int minOrbitDist = dimensions.TotalTiles > 9 ? minPlanetOrbitDistance : 1;
         int placedPlanets = 0;
         int nextId = planets.Count;
         foreach ((HexCoord coord, int dist, _) in emptyCoords)
@@ -364,7 +379,7 @@ public static partial class StarSystemGenerator
                 break;
             }
 
-            if (dist < 2 && dimensions.TotalTiles > 9)
+            if (dist < minOrbitDist)
             {
                 continue;
             }
@@ -430,6 +445,10 @@ public static partial class StarSystemGenerator
         }
 
         // Fill subtle AsteroidBelt and Nebula pockets in remaining empty space.
+        int minBeltDist = Math.Max(3, minPlanetOrbitDistance + 1);
+        int maxBeltDist = dimensions.TotalTiles >= 1600
+            ? Math.Max(6, minBeltDist + 2)
+            : Math.Max(4, minBeltDist + 1);
         foreach ((HexCoord coord, int dist, ulong hash) in emptyCoords)
         {
             int idx = dimensions.ResolveAxialIndex(coord, out _);
@@ -439,11 +458,11 @@ public static partial class StarSystemGenerator
             }
 
             int rollPermille = (int)(((hash >> 32) * 1000UL) >> 32);
-            if (dist >= 3 && dist <= 4 && rollPermille < 160)
+            if (dist >= minBeltDist && dist <= maxBeltDist && rollPermille < 160)
             {
                 objects[idx] = SpaceObjectKind.AsteroidBelt;
             }
-            else if (dist >= 4 && rollPermille >= 860)
+            else if (dist >= maxBeltDist && rollPermille >= 860)
             {
                 objects[idx] = SpaceObjectKind.Nebula;
             }

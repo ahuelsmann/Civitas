@@ -1,3 +1,4 @@
+using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Universe;
 using Godot;
@@ -156,7 +157,7 @@ internal sealed partial class ContinuousTerrainField
 
         if (bodyKind == PlanetBodyKind.Moon)
         {
-            return kind switch
+            Color moonColor = kind switch
             {
                 TerrainKind.DesertDunes => Color.FromHtml("#3C4452"),
                 TerrainKind.Hills => Color.FromHtml("#B4BCC7"),
@@ -164,11 +165,12 @@ internal sealed partial class ContinuousTerrainField
                 TerrainKind.Desert when (variant.Index & 1) == 1 => Color.FromHtml("#8C94A2"),
                 _ => Color.FromHtml("#A4ACB8"),
             };
+            return ApplyPlanetBiomeNuance(moonColor, variant, col, row, isHomeEarth: false);
         }
 
         if (bodyKind == PlanetBodyKind.DesertWorld)
         {
-            return kind switch
+            Color desertColor = kind switch
             {
                 TerrainKind.Desert => Color.FromHtml("#BA6440"),
                 TerrainKind.DesertDunes => Color.FromHtml("#CA754B"),
@@ -181,6 +183,7 @@ internal sealed partial class ContinuousTerrainField
                 TerrainKind.Tundra => Color.FromHtml("#A3634B"),
                 _ => Color.FromHtml("#B46945"),
             };
+            return ApplyPlanetBiomeNuance(desertColor, variant, col, row, isHomeEarth: false);
         }
 
         Color baseColor = kind switch
@@ -202,13 +205,38 @@ internal sealed partial class ContinuousTerrainField
             _ => skin.GetTerrainStyle(kind).Top,
         };
 
+        bool isHomeEarth = _planetKind == PlanetKind.EarthLike && _bodyKind == PlanetBodyKind.Terrestrial && _dimensions.Width >= 120;
+        return ApplyPlanetBiomeNuance(baseColor, variant, col, row, isHomeEarth);
+    }
+
+    private Color ApplyPlanetBiomeNuance(Color baseColor, TerrainVariant variant, int col, int row, bool isHomeEarth)
+    {
+        (float vR, float vG, float vB) = variant.Index switch
+        {
+            1 => (0.024f, 0.014f, -0.016f),
+            2 => (-0.018f, 0.012f, 0.022f),
+            3 => (0.016f, -0.014f, 0.020f),
+            _ => (0.0f, 0.0f, 0.0f),
+        };
+
+        float seedShiftR = 0.0f;
+        float seedShiftG = 0.0f;
+        float seedShiftB = 0.0f;
+        if (!isHomeEarth)
+        {
+            uint ph = unchecked((uint)(_planetSeed ^ (_planetSeed >> 32)));
+            seedShiftR = (((ph & 0x1F) / 31.0f) - 0.5f) * 0.06f;
+            seedShiftG = ((((ph >> 5) & 0x1F) / 31.0f) - 0.5f) * 0.05f;
+            seedShiftB = ((((ph >> 10) & 0x1F) / 31.0f) - 0.5f) * 0.06f;
+        }
+
         // Subtle deterministic tile-to-tile warmth variation without creating hex borders.
         uint h = unchecked((uint)((col * 73856093) ^ (row * 19349663) ^ (variant.Index * 7919)));
         float shift = (((h & 0x1F) / 31.0f) - 0.5f) * 0.045f;
         return new Color(
-            Math.Clamp(baseColor.R + shift, 0.04f, 0.94f),
-            Math.Clamp(baseColor.G + shift, 0.04f, 0.94f),
-            Math.Clamp(baseColor.B + (shift * 0.6f), 0.04f, 0.94f),
+            Math.Clamp(baseColor.R + shift + vR + seedShiftR, 0.04f, 0.94f),
+            Math.Clamp(baseColor.G + shift + vG + seedShiftG, 0.04f, 0.94f),
+            Math.Clamp(baseColor.B + (shift * 0.6f) + vB + seedShiftB, 0.04f, 0.94f),
             1.0f);
     }
 

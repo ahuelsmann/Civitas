@@ -37,23 +37,23 @@ public partial class MultiScaleCameraRig : Node3D
     private const float PlanetExitToStarSystemTargetMaxOrthoSize = 208.0f;
     private const float PlanetToStarSystemLandingOrthoSize = 5.75f;
 
-    // StarSystem comfortable range: 5.5..114.0; zooming <= 5.2 (target clamp 4.8) transitions to Planet.
+    // StarSystem comfortable range: 5.5..188.0; zooming <= 5.2 (target clamp 4.8) transitions to Planet.
     private const float StarSystemMinOrthoSize = 5.5f;
-    private const float StarSystemDefaultOrthoSize = 42.0f;
-    private const float StarSystemMaxOrthoSize = 114.0f;
+    private const float StarSystemDefaultOrthoSize = 64.0f;
+    private const float StarSystemMaxOrthoSize = 188.0f;
     private const float StarSystemEnterPlanetTargetMinOrthoSize = 4.8f;
     private const float StarSystemEnterPlanetThresholdOrthoSize = 5.2f;
     private const float StarSystemToPlanetLandingOrthoSize = 172.0f;
-    private const float StarSystemExitToGalaxyTargetMaxOrthoSize = 126.0f;
+    private const float StarSystemExitToGalaxyTargetMaxOrthoSize = 204.0f;
     private const float StarSystemToGalaxyLandingOrthoSize = 9.95f;
 
-    // Galaxy comfortable range: 9.5..260.0; zooming <= 9.0 (target clamp 8.2) transitions to StarSystem.
+    // Galaxy comfortable range: 9.5..420.0; zooming <= 9.0 (target clamp 8.2) transitions to StarSystem.
     private const float GalaxyMinOrthoSize = 9.5f;
-    private const float GalaxyDefaultOrthoSize = 112.0f;
-    private const float GalaxyMaxOrthoSize = 260.0f;
+    private const float GalaxyDefaultOrthoSize = 158.0f;
+    private const float GalaxyMaxOrthoSize = 420.0f;
     private const float GalaxyEnterStarSystemTargetMinOrthoSize = 8.2f;
     private const float GalaxyEnterStarSystemThresholdOrthoSize = 9.0f;
-    private const float GalaxyToStarSystemLandingOrthoSize = 104.0f;
+    private const float GalaxyToStarSystemLandingOrthoSize = 162.0f;
 
     private Camera3D _camera = null!;
     private Func<Vector3> _worldCenterResolver = static () => Vector3.Zero;

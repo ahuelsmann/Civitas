@@ -3,6 +3,7 @@ using Civitas.Application.Presentation;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -14,7 +15,8 @@ internal sealed partial class WorldMapSceneBuilder
         MapScale scale,
         HexCoord coord,
         int? currentSelectedUnitId,
-        out SpaceUnitState? pickedUnit)
+        out SpaceUnitState? pickedUnit,
+        bool allowFootprintFallback = true)
     {
         IReadOnlyList<SpaceUnitState> units = scale switch
         {
@@ -29,6 +31,20 @@ internal sealed partial class WorldMapSceneBuilder
             if (unit.Position == coord)
             {
                 matches.Add(unit);
+            }
+        }
+
+        if (matches.Count == 0 && allowFootprintFallback && scale == MapScale.Galaxy && GalaxyMap.IsMultiTileStarSystem(coord))
+        {
+            foreach (HexCoord tile in GalaxyMap.GetStarSystemFootprint(coord))
+            {
+                foreach (SpaceUnitState unit in units)
+                {
+                    if (unit.Position == tile)
+                    {
+                        matches.Add(unit);
+                    }
+                }
             }
         }
 
@@ -53,6 +69,85 @@ internal sealed partial class WorldMapSceneBuilder
         pickedUnit = matches[0];
         return true;
     }
+
+    public bool TryPickSpaceUnit3DSphere(
+        MapScale scale,
+        Camera3D camera,
+        Vector2 screenPosition,
+        int? currentSelectedUnitId,
+        out SpaceUnitState? pickedUnit)
+    {
+        ArgumentNullException.ThrowIfNull(camera);
+        pickedUnit = null;
+        if (_isSymbolic2DMode || scale is not (MapScale.StarSystem or MapScale.Galaxy))
+        {
+            return false;
+        }
+
+        IReadOnlyList<SpaceUnitState> units = scale == MapScale.StarSystem ? StarSystemSession.Units : GalaxySession.Units;
+        if (units.Count == 0)
+        {
+            return false;
+        }
+
+        Vector3 rayOriginLocal = (camera.ProjectRayOrigin(screenPosition) - GetLayerOffset(scale)) / GetLayerScaleFactor(scale);
+        Vector3 rayDir = camera.ProjectRayNormal(screenPosition);
+        if (rayDir.LengthSquared() < 1e-6f)
+        {
+            return false;
+        }
+
+        rayDir = rayDir.Normalized();
+        const float radiusSq = 0.48f * 0.48f;
+        var countAtCoord = new Dictionary<HexCoord, int>();
+        var hits = new List<(SpaceUnitState Unit, float Proj)>();
+
+        foreach (SpaceUnitState unit in units)
+        {
+            int stackIndex = countAtCoord.GetValueOrDefault(unit.Position);
+            countAtCoord[unit.Position] = stackIndex + 1;
+            Vector3 hexCenter = HexGridLayout.GetHexCenter(unit.Position, SpaceHexRadius, 0.28f);
+            float angle = 0.65f + (stackIndex * 1.45f);
+            Vector3 unitPosLocal = hexCenter + new Vector3(MathF.Cos(angle) * 0.44f, 0.14f, MathF.Sin(angle) * 0.44f);
+            Vector3 toCenter = unitPosLocal - rayOriginLocal;
+            float proj = toCenter.Dot(rayDir);
+            if (proj >= 0.0f && (rayOriginLocal + (rayDir * proj)).DistanceSquaredTo(unitPosLocal) <= radiusSq)
+            {
+                hits.Add((unit, proj));
+            }
+        }
+
+        if (hits.Count == 0)
+        {
+            return false;
+        }
+
+        hits.Sort(static (a, b) => a.Proj.CompareTo(b.Proj));
+        float occluderFrontT = ResolveClosestSpaceBodyFrontT(scale, camera, screenPosition);
+        hits.RemoveAll(hit => occluderFrontT < hit.Proj - 0.05f);
+        if (hits.Count == 0)
+        {
+            return false;
+        }
+
+        if (currentSelectedUnitId.HasValue)
+        {
+            for (int i = 0; i < hits.Count; i++)
+            {
+                if (hits[i].Unit.Id == currentSelectedUnitId.Value)
+                {
+                    pickedUnit = hits[(i + 1) % hits.Count].Unit;
+                    return true;
+                }
+            }
+        }
+
+        pickedUnit = hits[0].Unit;
+        return true;
+    }
+
+    public bool IsSpaceClickOccludedByBody(MapScale scale, Camera3D camera, Vector2 screenPosition) =>
+        !_isSymbolic2DMode && ResolveClosestSpaceBodyFrontT(scale, camera, screenPosition) < float.MaxValue;
 
     public bool TryPickSpaceHex(
         MapScale scale,
@@ -81,16 +176,7 @@ internal sealed partial class WorldMapSceneBuilder
                     layerScale,
                     StarSystemDimensions,
                     StarSystemMap.Fog,
-                    colRow => StarSystemMap.GetObject(colRow.Col, colRow.Row) switch
-                    {
-                        SpaceObjectKind.Sun => 0.48f,
-                        SpaceObjectKind.Earth => 0.36f,
-                        SpaceObjectKind.Planet => 0.30f,
-                        SpaceObjectKind.Moon => 0.26f,
-                        SpaceObjectKind.JumpGate => 0.24f,
-                        _ => -1.0f,
-                    },
-                    pickRadiusLocal: 0.72f,
+                    ResolveStarSystemPickSpec,
                     out HexCoord starBodyHit,
                     ignoreFog: !_isFogEnabled))
             {
@@ -99,20 +185,12 @@ internal sealed partial class WorldMapSceneBuilder
             }
 
             if (scale == MapScale.Galaxy &&
-                TryPickSpaceBodySphere(
+                TryPickGalaxyBodySphere(
                     camera,
                     mousePosition,
                     layerOffset,
                     layerScale,
-                    GalaxyDimensions,
-                    GalaxyMap.Fog,
-                    colRow => GalaxyMap.GetObject(colRow.Col, colRow.Row) switch
-                    {
-                        SpaceObjectKind.StarSystem => 0.38f,
-                        SpaceObjectKind.JumpGate => 0.22f,
-                        _ => -1.0f,
-                    },
-                    pickRadiusLocal: 0.78f,
+                    includeJumpGates: true,
                     out HexCoord galaxyBodyHit,
                     ignoreFog: !_isFogEnabled))
             {
@@ -142,6 +220,15 @@ internal sealed partial class WorldMapSceneBuilder
         if (!dims.IsOffsetInBounds(col, row))
         {
             return false;
+        }
+
+        if (preferBodySpheres &&
+            scale == MapScale.Galaxy &&
+            GalaxyMap.TryResolveStarSystemAnchor(candidate, out HexCoord anchorCoord) &&
+            (!_isFogEnabled || IsGalaxyFootprintRevealed(anchorCoord)))
+        {
+            pickedCoord = anchorCoord;
+            return true;
         }
 
         pickedCoord = candidate;
@@ -393,11 +480,25 @@ internal sealed partial class WorldMapSceneBuilder
         }
         else if (selectedCoord.HasValue)
         {
-            (int sCol, int sRow) = selectedCoord.Value.ToOffset();
-            if (dimensions.IsOffsetInBounds(sCol, sRow))
+            if (scale == MapScale.Galaxy &&
+                GalaxyMap.IsMultiTileStarSystem(selectedCoord.Value) &&
+                (!_isFogEnabled || IsGalaxyFootprintRevealed(selectedCoord.Value)))
             {
-                Vector3 selCenter = HexGridLayout.GetHexCenter(selectedCoord.Value, SpaceHexRadius, 0.07f);
-                HexMeshBuilder.AddHexHighlightRing(selectionSurface, selCenter, SpaceHexRadius * 0.96f, SpaceHexRadius * 0.90f, selCenter.Y, new Color(0.60f, 0.92f, 0.98f, 0.52f));
+                var ringColor = new Color(1.00f, 0.72f, 0.34f, 0.68f);
+                foreach (HexCoord tile in GalaxyMap.GetStarSystemFootprint(selectedCoord.Value))
+                {
+                    Vector3 selCenter = HexGridLayout.GetHexCenter(tile, SpaceHexRadius, 0.07f);
+                    HexMeshBuilder.AddHexHighlightRing(selectionSurface, selCenter, SpaceHexRadius * 0.96f, SpaceHexRadius * 0.90f, selCenter.Y, ringColor);
+                }
+            }
+            else
+            {
+                (int sCol, int sRow) = selectedCoord.Value.ToOffset();
+                if (dimensions.IsOffsetInBounds(sCol, sRow))
+                {
+                    Vector3 selCenter = HexGridLayout.GetHexCenter(selectedCoord.Value, SpaceHexRadius, 0.07f);
+                    HexMeshBuilder.AddHexHighlightRing(selectionSurface, selCenter, SpaceHexRadius * 0.96f, SpaceHexRadius * 0.90f, selCenter.Y, new Color(0.60f, 0.92f, 0.98f, 0.52f));
+                }
             }
         }
     }
@@ -487,7 +588,7 @@ internal sealed partial class WorldMapSceneBuilder
             return false;
         }
 
-        if (TryPickSpaceUnitAt(scale, canonical, currentSelectedUnitId: null, out SpaceUnitState? existing) &&
+        if (TryPickSpaceUnitAt(scale, canonical, currentSelectedUnitId: null, out SpaceUnitState? existing, allowFootprintFallback: false) &&
             existing is not null)
         {
             willReplaceExisting = true;
@@ -559,5 +660,27 @@ internal sealed partial class WorldMapSceneBuilder
         arrayMesh.ClearSurfaces();
         surface.Commit(arrayMesh);
         meshNode.Visible = true;
+    }
+
+    private (float BodyY, float PickRadius) ResolveStarSystemPickSpec((int Col, int Row) colRow)
+    {
+        switch (StarSystemMap.GetObject(colRow.Col, colRow.Row))
+        {
+            case SpaceObjectKind.Sun:
+                {
+                    HexCoord coord = HexCoord.FromOffset(colRow.Col, colRow.Row);
+                    StarSystem? domainSystem = Campaign.Universe.FindStarSystem(Campaign.ActiveStarSystemCoord);
+                    Sun? sun = FindSunAt(domainSystem, coord);
+                    SunSpectralClass spectral = sun?.SpectralClass ?? SunSpectralClass.ClassG;
+                    float bodyY = spectral == SunSpectralClass.RedSupergiant ? 0.68f : 0.48f;
+                    float radius = ResolveStarSystemSunRadius(spectral, Campaign.ActiveStarSystemCoord == GalaxyMap.HomeSystemCoord);
+                    return (bodyY, MathF.Max(0.42f, radius * 1.05f));
+                }
+            case SpaceObjectKind.Earth: return (0.36f, 0.72f);
+            case SpaceObjectKind.Planet: return (0.30f, 0.72f);
+            case SpaceObjectKind.Moon: return (0.26f, 0.72f);
+            case SpaceObjectKind.JumpGate: return (0.24f, 0.72f);
+            default: return (-1.0f, 0.0f);
+        }
     }
 }

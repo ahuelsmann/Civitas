@@ -257,7 +257,7 @@ public sealed class GalaxyTurnSession
         out StarSystemTurnSession? systemSession,
         bool allowUnexplored)
     {
-        if (!Map.Dimensions.TryResolveAxialIndex(systemCoord, out _, out HexCoord canonical))
+        if (!Map.TryResolveStarSystemAnchor(systemCoord, out HexCoord canonical))
         {
             systemSession = null;
             return false;
@@ -268,21 +268,27 @@ public sealed class GalaxyTurnSession
             return true;
         }
 
-        if ((!allowUnexplored && Fog.GetVisibility(canonical) == VisibilityState.Unexplored) ||
-            Map.GetObject(canonical) != SpaceObjectKind.StarSystem)
+        if (!allowUnexplored && !IsAnyFootprintTileRevealed(canonical))
         {
             systemSession = null;
             return false;
         }
 
+        bool isMultiTile = Map.IsMultiTileStarSystem(canonical);
         WorldSeed systemSeed = Map.DeriveSystemSeed(canonical);
-        HexCoord[] sunCoords = UniverseBuilder.BuildOuterSunCoords(systemSeed, StarSystemDimensions);
-        StarSystemMap generatedMap = StarSystemGenerator.GenerateOuterSystem(StarSystemDimensions, systemSeed, sunCoords, ContentCatalog);
+        HexCoord[] sunCoords = UniverseBuilder.BuildOuterSunCoords(systemSeed, StarSystemDimensions, isMultiTile);
+        int minOrbitDistance = isMultiTile ? 4 : 2;
+        StarSystemMap generatedMap = StarSystemGenerator.GenerateOuterSystem(StarSystemDimensions, systemSeed, sunCoords, ContentCatalog, minOrbitDistance);
         HexMapDimensions systemPlanetDimensions = canonical == Map.HomeSystemCoord
             ? PlanetDimensions
             : OuterPlanetDimensions;
         systemSession = new StarSystemTurnSession(generatedMap, systemPlanetDimensions, Stockpile, contentCatalog: ContentCatalog);
         _visitedStarSystems[canonical] = systemSession;
+        foreach (HexCoord tile in Map.GetStarSystemFootprint(canonical))
+        {
+            Fog.RevealRadius(tile, 0);
+        }
+
         return true;
     }
 
@@ -316,6 +322,19 @@ public sealed class GalaxyTurnSession
         }
     }
 
+    private bool IsAnyFootprintTileRevealed(HexCoord anchor)
+    {
+        foreach (HexCoord tile in Map.GetStarSystemFootprint(anchor))
+        {
+            if (Fog.GetVisibility(tile) != VisibilityState.Unexplored)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void RefreshActiveVision()
     {
         Fog.DimVisibleToExplored();
@@ -323,7 +342,10 @@ public sealed class GalaxyTurnSession
 
         foreach (HexCoord systemCoord in _visitedStarSystems.Keys)
         {
-            Fog.RevealRadius(systemCoord, 0);
+            foreach (HexCoord tile in Map.GetStarSystemFootprint(systemCoord))
+            {
+                Fog.RevealRadius(tile, 0);
+            }
         }
 
         _roster.RevealActiveUnitVision();

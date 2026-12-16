@@ -1,3 +1,4 @@
+using Civitas.Application.Presentation;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
@@ -37,19 +38,12 @@ internal sealed partial class WorldMapSceneBuilder
         float layerScale = GetLayerScaleFactor(MapScale.Galaxy);
 
         if (screenPosition.HasValue &&
-            TryPickSpaceBodySphere(
+            TryPickGalaxyBodySphere(
                 camera,
                 screenPosition.Value,
                 layerOffset,
                 layerScale,
-                GalaxyDimensions,
-                GalaxyMap.Fog,
-                colRow =>
-                {
-                    SpaceObjectKind obj = GalaxyMap.GetObject(colRow.Col, colRow.Row);
-                    return obj == SpaceObjectKind.StarSystem ? 0.38f : -1.0f;
-                },
-                pickRadiusLocal: 0.78f,
+                includeJumpGates: false,
                 out HexCoord sphereHit,
                 ignoreFog: !_isFogEnabled))
         {
@@ -75,21 +69,164 @@ internal sealed partial class WorldMapSceneBuilder
             return false;
         }
 
-        (int col, int row) = candidate.ToOffset();
-        if (!GalaxyDimensions.IsOffsetInBounds(col, row))
+        if (!GalaxyMap.TryResolveStarSystemAnchor(candidate, out HexCoord anchor))
         {
             return false;
         }
 
-        HexCoord canonical = HexCoord.FromOffset(col, row);
-        if ((_isFogEnabled && GalaxyMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored) ||
-            GalaxyMap.GetObject(col, row) != SpaceObjectKind.StarSystem)
+        if (_isFogEnabled && !IsGalaxyFootprintRevealed(anchor))
         {
             return false;
         }
 
-        targetCoord = canonical;
+        targetCoord = anchor;
         return true;
+    }
+
+    private bool IsGalaxyFootprintRevealed(HexCoord anchor)
+    {
+        foreach (HexCoord tile in GalaxyMap.GetStarSystemFootprint(anchor))
+        {
+            if (GalaxyMap.Fog.GetVisibility(tile) != VisibilityState.Unexplored)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private float ResolveClosestSpaceBodyFrontT(MapScale scale, Camera3D camera, Vector2 screenPosition)
+    {
+        Vector3 layerOffset = GetLayerOffset(scale);
+        float layerScale = GetLayerScaleFactor(scale);
+        if (scale == MapScale.Galaxy &&
+            TryPickGalaxyBodySphere(camera, screenPosition, layerOffset, layerScale, includeJumpGates: false, out _, out float gProj, out float gRadius, ignoreFog: !_isFogEnabled, useCoreRadii: true))
+        {
+            return gProj - gRadius;
+        }
+
+        if (scale == MapScale.StarSystem &&
+            TryPickSpaceBodySphere(camera, screenPosition, layerOffset, layerScale, StarSystemDimensions, StarSystemMap.Fog, ResolveStarSystemPickSpec, out _, out float sProj, out float sRadius, ignoreFog: !_isFogEnabled))
+        {
+            return sProj - sRadius;
+        }
+
+        return float.MaxValue;
+    }
+
+    private bool TryPickGalaxyBodySphere(
+        Camera3D camera,
+        Vector2 screenPosition,
+        Vector3 layerOffset,
+        float layerScale,
+        bool includeJumpGates,
+        out HexCoord pickedCoord,
+        bool ignoreFog = false) =>
+        TryPickGalaxyBodySphere(camera, screenPosition, layerOffset, layerScale, includeJumpGates, out pickedCoord, out _, out _, ignoreFog, useCoreRadii: false);
+
+    private bool TryPickGalaxyBodySphere(
+        Camera3D camera,
+        Vector2 screenPosition,
+        Vector3 layerOffset,
+        float layerScale,
+        bool includeJumpGates,
+        out HexCoord pickedCoord,
+        out float bestProj,
+        out float bestRadius,
+        bool ignoreFog = false,
+        bool useCoreRadii = false)
+    {
+        pickedCoord = default;
+        bestProj = float.MaxValue;
+        bestRadius = 0.0f;
+        Vector3 rayOriginLocal = (camera.ProjectRayOrigin(screenPosition) - layerOffset) / layerScale;
+        Vector3 rayDir = camera.ProjectRayNormal(screenPosition);
+        if (rayDir.LengthSquared() < 1e-6f)
+        {
+            return false;
+        }
+
+        rayDir = rayDir.Normalized();
+        float standardRadius = useCoreRadii ? 0.42f : 0.78f;
+        float supergiantRadius = useCoreRadii ? 1.08f : 1.35f;
+        float bestT = float.MaxValue;
+        bool matched = false;
+        var seenAnchors = new HashSet<HexCoord>();
+
+        for (int row = 0; row < GalaxyDimensions.Height; row++)
+        {
+            for (int col = 0; col < GalaxyDimensions.Width; col++)
+            {
+                SpaceObjectKind obj = GalaxyMap.GetObject(col, row);
+                if (obj == SpaceObjectKind.StarSystem)
+                {
+                    HexCoord coord = HexCoord.FromOffset(col, row);
+                    HexCoord anchor = GalaxyMap.TryResolveStarSystemAnchor(coord, out HexCoord resolvedAnchor)
+                        ? resolvedAnchor
+                        : coord;
+                    if (!seenAnchors.Add(anchor))
+                    {
+                        continue;
+                    }
+
+                    if (!ignoreFog && !IsGalaxyFootprintRevealed(anchor))
+                    {
+                        continue;
+                    }
+
+                    IReadOnlyList<HexCoord> footprint = GalaxyMap.GetStarSystemFootprint(anchor);
+                    bool isMultiTile = footprint.Count > 1;
+                    (float cx, float cz) = ScaleFocusCalculator.GetFootprintCenterXZ(footprint, SpaceHexRadius);
+                    Vector3 centerLocal = new(cx, isMultiTile ? 0.56f : 0.38f, cz);
+                    float hitRadius = isMultiTile ? supergiantRadius : standardRadius;
+
+                    Vector3 toCenter = centerLocal - rayOriginLocal;
+                    float proj = toCenter.Dot(rayDir);
+                    if (proj < 0.0f)
+                    {
+                        continue;
+                    }
+
+                    Vector3 closest = rayOriginLocal + (rayDir * proj);
+                    if (closest.DistanceSquaredTo(centerLocal) <= hitRadius * hitRadius && proj < bestT)
+                    {
+                        bestT = proj;
+                        bestProj = proj;
+                        bestRadius = hitRadius;
+                        pickedCoord = anchor;
+                        matched = true;
+                    }
+                }
+                else if (includeJumpGates && obj == SpaceObjectKind.JumpGate)
+                {
+                    if (!ignoreFog && GalaxyMap.Fog.GetVisibility(col, row) == VisibilityState.Unexplored)
+                    {
+                        continue;
+                    }
+
+                    Vector3 centerLocal = HexGridLayout.GetHexCenter(col, row, SpaceHexRadius, 0.22f);
+                    Vector3 toCenter = centerLocal - rayOriginLocal;
+                    float proj = toCenter.Dot(rayDir);
+                    if (proj < 0.0f)
+                    {
+                        continue;
+                    }
+
+                    Vector3 closest = rayOriginLocal + (rayDir * proj);
+                    if (closest.DistanceSquaredTo(centerLocal) <= standardRadius * standardRadius && proj < bestT)
+                    {
+                        bestT = proj;
+                        bestProj = proj;
+                        bestRadius = standardRadius;
+                        pickedCoord = HexCoord.FromOffset(col, row);
+                        matched = true;
+                    }
+                }
+            }
+        }
+
+        return matched;
     }
 
     private bool TryResolveStarSystemDrillDownTarget(
@@ -112,12 +249,11 @@ internal sealed partial class WorldMapSceneBuilder
                 StarSystemMap.Fog,
                 colRow => StarSystemMap.GetObject(colRow.Col, colRow.Row) switch
                 {
-                    SpaceObjectKind.Earth => 0.36f,
-                    SpaceObjectKind.Planet => 0.30f,
-                    SpaceObjectKind.Moon => 0.26f,
-                    _ => -1.0f,
+                    SpaceObjectKind.Earth => (0.36f, 0.68f),
+                    SpaceObjectKind.Planet => (0.30f, 0.68f),
+                    SpaceObjectKind.Moon => (0.26f, 0.68f),
+                    _ => (-1.0f, 0.0f),
                 },
-                pickRadiusLocal: 0.68f,
                 out HexCoord sphereHit,
                 ignoreFog: !_isFogEnabled))
         {
@@ -208,12 +344,27 @@ internal sealed partial class WorldMapSceneBuilder
         float layerScale,
         HexMapDimensions dimensions,
         FogGrid fog,
-        Func<(int Col, int Row), float> bodyHeightResolver,
-        float pickRadiusLocal,
+        Func<(int Col, int Row), (float BodyY, float PickRadius)> bodySpecResolver,
         out HexCoord pickedCoord,
+        bool ignoreFog = false) =>
+        TryPickSpaceBodySphere(camera, screenPosition, layerOffset, layerScale, dimensions, fog, bodySpecResolver, out pickedCoord, out _, out _, ignoreFog);
+
+    private static bool TryPickSpaceBodySphere(
+        Camera3D camera,
+        Vector2 screenPosition,
+        Vector3 layerOffset,
+        float layerScale,
+        HexMapDimensions dimensions,
+        FogGrid fog,
+        Func<(int Col, int Row), (float BodyY, float PickRadius)> bodySpecResolver,
+        out HexCoord pickedCoord,
+        out float bestProj,
+        out float bestRadius,
         bool ignoreFog = false)
     {
         pickedCoord = default;
+        bestProj = float.MaxValue;
+        bestRadius = 0.0f;
         Vector3 rayOriginLocal = (camera.ProjectRayOrigin(screenPosition) - layerOffset) / layerScale;
         Vector3 rayDir = camera.ProjectRayNormal(screenPosition);
         if (rayDir.LengthSquared() < 1e-6f)
@@ -222,7 +373,6 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         rayDir = rayDir.Normalized();
-        float radiusSq = pickRadiusLocal * pickRadiusLocal;
         float bestT = float.MaxValue;
         bool matched = false;
 
@@ -235,8 +385,8 @@ internal sealed partial class WorldMapSceneBuilder
                     continue;
                 }
 
-                float bodyY = bodyHeightResolver((col, row));
-                if (bodyY < 0.0f)
+                (float bodyY, float pickRadiusLocal) = bodySpecResolver((col, row));
+                if (bodyY < 0.0f || pickRadiusLocal <= 0.0f)
                 {
                     continue;
                 }
@@ -251,9 +401,11 @@ internal sealed partial class WorldMapSceneBuilder
 
                 Vector3 closest = rayOriginLocal + (rayDir * proj);
                 float distSq = closest.DistanceSquaredTo(centerLocal);
-                if (distSq <= radiusSq && proj < bestT)
+                if (distSq <= pickRadiusLocal * pickRadiusLocal && proj < bestT)
                 {
                     bestT = proj;
+                    bestProj = proj;
+                    bestRadius = pickRadiusLocal;
                     pickedCoord = HexCoord.FromOffset(col, row);
                     matched = true;
                 }

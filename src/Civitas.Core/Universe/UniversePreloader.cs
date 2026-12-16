@@ -32,7 +32,7 @@ public static class UniversePreloader
         cancellationToken.ThrowIfCancellationRequested();
 
         HexMapDimensions systemDimensions = universe.HomeStarSystem.SpatialMap?.Dimensions
-            ?? new HexMapDimensions(28, 28, wrapsEastWest: false);
+            ?? new HexMapDimensions(48, 48, wrapsEastWest: false);
 
         var allPlanets = new List<Planet>(universe.StarSystems.Count * 8);
         foreach (StarSystem system in universe.StarSystems)
@@ -111,7 +111,8 @@ public static class UniversePreloader
             sunCoords[s] = system.Suns[s].Coord;
         }
 
-        StarSystemMap generated = StarSystemGenerator.GenerateOuterSystem(systemDimensions, system.SystemSeed, sunCoords, contentCatalog);
+        int minOrbitDistance = system.FootprintSize > 1 ? 4 : 2;
+        StarSystemMap generated = StarSystemGenerator.GenerateOuterSystem(systemDimensions, system.SystemSeed, sunCoords, contentCatalog, minOrbitDistance);
         system.AttachSpatialMap(generated);
     }
 }
