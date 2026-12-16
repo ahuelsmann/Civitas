@@ -77,6 +77,9 @@ internal sealed partial class WorldMapSceneBuilder
         using var entityEmissive = new SurfaceTool();
         entityEmissive.Begin(Mesh.PrimitiveType.Triangles);
 
+        using var resourceShaded = new SurfaceTool();
+        resourceShaded.Begin(Mesh.PrimitiveType.Triangles);
+
         using var resourceEmissive = new SurfaceTool();
         resourceEmissive.Begin(Mesh.PrimitiveType.Triangles);
 
@@ -383,12 +386,14 @@ internal sealed partial class WorldMapSceneBuilder
                         int depositSeed = (canonicalCol * 73856093) ^ (row * 19349663) ^ ((int)activeDeposit.Flavor * 83492791);
                         Vector3 tileTop3D = GetTileTopPosition3D(visualCoord);
                         BiomePropMeshBuilder.AddResourceDepositProps(
+                            resourceShaded,
                             entityShaded,
                             resourceEmissive,
                             activeDeposit,
                             tileTop3D,
                             depositSeed,
-                            offsetFromCenter: hasCenterOccupant || improvement != TileImprovementKind.None || borderState.IsBorderTile || terrain is TerrainKind.Mountain or TerrainKind.Volcano or TerrainKind.Glacier or TerrainKind.Oasis or TerrainKind.Forest or TerrainKind.Jungle);
+                            offsetFromCenter: hasCenterOccupant || improvement != TileImprovementKind.None || borderState.IsBorderTile || terrain is TerrainKind.Mountain or TerrainKind.Volcano or TerrainKind.Glacier or TerrainKind.Oasis or TerrainKind.Forest or TerrainKind.Jungle,
+                            sampleSurfaceHeight: _planetTerrainField is not null ? _planetTerrainField.SampleSurfaceHeight : null);
                     }
 
                     Vector3 offset = hasCenterOccupant || improvement != TileImprovementKind.None
@@ -483,6 +488,10 @@ internal sealed partial class WorldMapSceneBuilder
 
         _planetEntitiesMesh.Mesh = entityShaded.Commit();
         _planetHighlightsMesh.Mesh = entityEmissive.Commit();
+        if (_planetResourcePropsMesh is not null)
+        {
+            _planetResourcePropsMesh.Mesh = resourceShaded.Commit();
+        }
         if (_planetResourceEmissiveMesh is not null)
         {
             _planetResourceEmissiveMesh.Mesh = resourceEmissive.Commit();

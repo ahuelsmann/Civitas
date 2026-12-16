@@ -4,6 +4,32 @@ namespace Civitas.Client;
 
 internal sealed partial class ResourceLandmarkController
 {
+    private static bool TryGetSculptedLandmarkMesh(ResourceLandmarkKind kind, out ArrayMesh mesh)
+    {
+        string? variantName = kind switch
+        {
+            ResourceLandmarkKind.PastureCow => "landmark_cow",
+            ResourceLandmarkKind.PastureSheep => "landmark_sheep",
+            ResourceLandmarkKind.PastureHorse => "landmark_horse",
+            ResourceLandmarkKind.ResourceDeer => "landmark_deer",
+            ResourceLandmarkKind.CoastalFish => "landmark_fish",
+            ResourceLandmarkKind.CoastalShark => "landmark_shark",
+            ResourceLandmarkKind.BreachingWhale => "landmark_whale",
+            _ => null,
+        };
+
+        if (variantName is not null &&
+            PropGlbMeshLibrary.TryGetVariant(variantName, out PropGlbMeshLibrary.PropMeshPair pair) &&
+            pair.ShadedMesh.GetSurfaceCount() > 0)
+        {
+            mesh = pair.ShadedMesh;
+            return true;
+        }
+
+        mesh = null!;
+        return false;
+    }
+
     private static ArrayMesh BuildLandmarkMesh(ResourceLandmarkKind kind)
     {
         using var surf = new SurfaceTool();
@@ -62,9 +88,9 @@ internal sealed partial class ResourceLandmarkController
 
         foreach ((float ox, float oz, float h) in stalks)
         {
-            HexMeshBuilder.AddBox(surf, new Vector3(ox, h * 0.38f, oz), new Vector3(0.018f, h * 0.76f, 0.018f), stemWarm, stemWarm);
-            HexMeshBuilder.AddCone(surf, new Vector3(ox, h * 0.68f, oz), 0.042f, h * 0.42f, 5, wheatGold);
-            HexMeshBuilder.AddBox(surf, new Vector3(ox, h * 0.94f, oz), new Vector3(0.032f, 0.06f, 0.032f), wheatBright, wheatGold);
+            HexMeshBuilder.AddTaperedFrustum(surf, new Vector3(ox, 0.0f, oz), 0.011f, 0.007f, h * 0.78f, 5, stemWarm, stemWarm);
+            HexMeshBuilder.AddCone(surf, new Vector3(ox, h * 0.68f, oz), 0.042f, h * 0.42f, 6, wheatGold);
+            HexMeshBuilder.AddCone(surf, new Vector3(ox, h * 0.90f, oz), 0.024f, 0.06f, 5, wheatBright);
         }
     }
 
@@ -79,38 +105,48 @@ internal sealed partial class ResourceLandmarkController
         const float height = 0.62f;
         const float leanX = 0.12f;
         const float leanZ = 0.07f;
-        const int segments = 4;
+        const int segments = 5;
         Vector3 prev = Vector3.Zero;
+        float prevR = 0.036f;
         for (int s = 1; s <= segments; s++)
         {
             float t = s / (float)segments;
             float curve = t * t;
             Vector3 next = new(leanX * curve, height * t, leanZ * curve);
-            Vector3 mid = (prev + next) * 0.5f;
-            float thick = MathF.Max(0.024f, 0.048f * (1.0f - (t * 0.45f)));
-            HexMeshBuilder.AddBox(surf, mid, new Vector3(thick, (height / segments) * 1.12f, thick), trunkLight, trunkDark);
+            float nextR = 0.036f * (1.0f - (t * 0.48f));
+            HexMeshBuilder.AddTaperedFrustum(surf, prev, prevR, nextR, (next - prev).Length(), 7, trunkLight, trunkDark);
             prev = next;
+            prevR = nextR;
         }
 
-        HexMeshBuilder.AddBox(surf, prev + new Vector3(0.028f, -0.026f, 0.016f), new Vector3(0.044f, 0.044f, 0.044f), coconut, coconut);
-        HexMeshBuilder.AddBox(surf, prev + new Vector3(-0.024f, -0.030f, -0.016f), new Vector3(0.040f, 0.040f, 0.040f), coconut, coconut);
+        HexMeshBuilder.AddFacetedCloudSphere(surf, prev + new Vector3(0.024f, -0.022f, 0.014f), new Vector3(0.024f, 0.022f, 0.024f), 1, coconut, trunkDark);
+        HexMeshBuilder.AddFacetedCloudSphere(surf, prev + new Vector3(-0.022f, -0.026f, -0.014f), new Vector3(0.022f, 0.020f, 0.022f), 1, coconut, trunkDark);
 
-        for (int f = 0; f < 5; f++)
+        for (int f = 0; f < 7; f++)
         {
-            float a = f * (MathF.Tau / 5.0f);
+            float a = f * (MathF.Tau / 7.0f);
             float dx = MathF.Cos(a);
             float dz = MathF.Sin(a);
             float rx = -dz;
             float rz = dx;
 
-            Vector3 tip = prev + new Vector3(dx * 0.27f, -0.04f, dz * 0.27f);
-            Vector3 arch = prev + new Vector3(dx * 0.14f, 0.08f, dz * 0.14f);
-            Vector3 sideL = arch + new Vector3(rx * 0.072f, -0.01f, rz * 0.072f);
-            Vector3 sideR = arch - new Vector3(rx * 0.072f, 0.01f, rz * 0.072f);
+            Vector3 mid1 = prev + new Vector3(dx * 0.10f, 0.07f, dz * 0.10f);
+            Vector3 mid2 = prev + new Vector3(dx * 0.21f, 0.02f, dz * 0.21f);
+            Vector3 tip = prev + new Vector3(dx * 0.29f, -0.07f, dz * 0.29f);
+            Vector3 s1L = mid1 + new Vector3(rx * 0.054f, -0.008f, rz * 0.054f);
+            Vector3 s1R = mid1 - new Vector3(rx * 0.054f, 0.008f, rz * 0.054f);
+            Vector3 s2L = mid2 + new Vector3(rx * 0.036f, -0.014f, rz * 0.036f);
+            Vector3 s2R = mid2 - new Vector3(rx * 0.036f, 0.014f, rz * 0.036f);
 
             Color frondColor = (f & 1) == 0 ? frondBright : frondDeep;
-            AddFlatTriangle(surf, prev, tip, sideL, frondColor);
-            AddFlatTriangle(surf, prev, sideR, tip, frondColor);
+            AddFlatTriangle(surf, prev, mid1, s1L, frondColor);
+            AddFlatTriangle(surf, prev, s1R, mid1, frondColor);
+            AddFlatTriangle(surf, mid1, mid2, s2L, frondColor);
+            AddFlatTriangle(surf, mid1, s2L, s1L, frondColor);
+            AddFlatTriangle(surf, mid1, s1R, s2R, frondColor);
+            AddFlatTriangle(surf, mid1, s2R, mid2, frondColor);
+            AddFlatTriangle(surf, mid2, tip, s2L, frondColor);
+            AddFlatTriangle(surf, mid2, s2R, tip, frondColor);
         }
     }
 

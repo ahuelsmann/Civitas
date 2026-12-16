@@ -39,6 +39,7 @@ internal sealed partial class WildlifeController : IDisposable
     private readonly ShaderMaterial _wildlifeMaterial;
     private readonly ShaderMaterial _microCritterMaterial;
     private readonly Dictionary<WildlifeSpecies, ArrayMesh> _speciesMeshes = [];
+    private readonly HashSet<WildlifeSpecies> _libraryOwnedSpecies = [];
     private readonly Dictionary<Node3D, string> _rootCacheKeys = new(ReferenceEqualityComparer.Instance);
     private Node3D? _activeWildlifeRoot;
     private Node3D? _lastLodRoot;
@@ -55,7 +56,15 @@ internal sealed partial class WildlifeController : IDisposable
 
         foreach (WildlifeSpecies species in Enum.GetValues<WildlifeSpecies>())
         {
-            _speciesMeshes[species] = BuildSpeciesMesh(species);
+            if (TryGetSculptedWildlifeMesh(species, out ArrayMesh glbMesh))
+            {
+                _speciesMeshes[species] = glbMesh;
+                _libraryOwnedSpecies.Add(species);
+            }
+            else
+            {
+                _speciesMeshes[species] = BuildSpeciesMesh(species);
+            }
         }
     }
 
@@ -390,12 +399,16 @@ internal sealed partial class WildlifeController : IDisposable
         }
 
         _disposed = true;
-        foreach (ArrayMesh mesh in _speciesMeshes.Values)
+        foreach ((WildlifeSpecies species, ArrayMesh mesh) in _speciesMeshes)
         {
-            mesh.Dispose();
+            if (!_libraryOwnedSpecies.Contains(species))
+            {
+                mesh.Dispose();
+            }
         }
 
         _speciesMeshes.Clear();
+        _libraryOwnedSpecies.Clear();
         _birdMaterial.Dispose();
         _wildlifeMaterial.Dispose();
         _microCritterMaterial.Dispose();

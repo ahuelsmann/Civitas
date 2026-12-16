@@ -54,16 +54,28 @@ internal static partial class BiomePropMeshBuilder
         switch (terrain)
         {
             case TerrainKind.Grassland:
-                AddGrasslandVariantProps(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                if (!isOrganicContinuous || bodyKind is not (PlanetBodyKind.Terrestrial or PlanetBodyKind.DesertWorld))
+                {
+                    AddGrasslandVariantProps(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                }
                 break;
             case TerrainKind.Plains:
-                AddPlainsVariantWildflowers(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                if (!isOrganicContinuous || bodyKind is not (PlanetBodyKind.Terrestrial or PlanetBodyKind.DesertWorld))
+                {
+                    AddPlainsVariantWildflowers(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                }
                 break;
             case TerrainKind.Desert:
-                AddDesertVariantAccents(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
+                if (!isOrganicContinuous || bodyKind != PlanetBodyKind.Terrestrial)
+                {
+                    AddDesertVariantAccents(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
+                }
                 break;
             case TerrainKind.DesertDunes:
-                AddDesertDunesVariant(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
+                if (!isOrganicContinuous || bodyKind != PlanetBodyKind.Terrestrial)
+                {
+                    AddDesertDunesVariant(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
+                }
                 break;
             case TerrainKind.Oasis:
                 AddOasisVariantPalms(shadedSurface, emissiveSurface, tileTop, seed, leaveCenterClear, variant, omitOasisPalms);
@@ -75,13 +87,19 @@ internal static partial class BiomePropMeshBuilder
                 }
                 break;
             case TerrainKind.Marsh:
-                AddMarshVariantWetlands(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                AddMarshVariantWetlands(shadedSurface, tileTop, seed, leaveCenterClear, variant, omitReedsAndMounds: isOrganicContinuous);
                 break;
             case TerrainKind.Tundra:
-                AddTundraVariantFrostPines(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                if (!isOrganicContinuous || bodyKind != PlanetBodyKind.Terrestrial)
+                {
+                    AddTundraVariantFrostPines(shadedSurface, tileTop, seed, leaveCenterClear, variant);
+                }
                 break;
             case TerrainKind.Snow:
-                AddSnowVariantDrifts(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
+                if (!isOrganicContinuous || bodyKind != PlanetBodyKind.Terrestrial)
+                {
+                    AddSnowVariantDrifts(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
+                }
                 break;
             case TerrainKind.Glacier:
                 AddGlacierVariantSpires(shadedSurface, emissiveSurface, tileTop, seed, variant, omitBaseSlab: isOrganicContinuous);
@@ -281,7 +299,7 @@ internal static partial class BiomePropMeshBuilder
         }
     }
 
-    private static void AddMarshWetlands(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear)
+    private static void AddMarshWetlands(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear, bool omitReedsAndMounds = false)
     {
         uint h = unchecked((uint)seed);
         Color bogWater = Color.FromHtml("#2F5C61");
@@ -295,6 +313,11 @@ internal static partial class BiomePropMeshBuilder
         if (!leaveCenterClear)
         {
             HexMeshBuilder.AddFlatDisc(shaded, tileTop + new Vector3(0.20f * flip, 0.0f, 0.18f), 0.20f, tileTop.Y + 0.012f, 9, bogWater);
+        }
+
+        if (omitReedsAndMounds)
+        {
+            return;
         }
 
         HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.28f * flip, 0.0f, -0.20f), 0.16f, 0.07f, 6, mossLight);

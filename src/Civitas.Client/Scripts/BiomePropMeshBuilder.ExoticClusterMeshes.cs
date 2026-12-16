@@ -27,6 +27,37 @@ internal enum BiomeClusterKind
     CoastalSeaStack = 20,
     CoastalLighthouse = 21,
     CoralReefAtoll = 22,
+    DesertSandstoneTwinSpire = 23,
+    DesertSandstoneHogback = 24,
+    DesertRuinsColumns = 25,
+    DesertCactusClump = 26,
+    DesertScrubScatter = 27,
+    OasisReedsScatter = 28,
+    GrasslandOakBroad1 = 29,
+    GrasslandOakBroad2 = 30,
+    GrasslandBirchOlive = 31,
+    GrasslandCypress = 32,
+    SavannaAcacia = 33,
+    StoneAgeCampfire = 34,
+    StoneAgeHut = 35,
+    StoneAgeTent = 36,
+    AntiqueTempleRuins = 37,
+    AntiqueBrokenColumns = 38,
+    GrasslandBushScatter1 = 39,
+    GrasslandBushScatter2 = 40,
+    GrassTuftScatter = 41,
+    WildflowerPatchScatter = 42,
+    FallenLogScatter = 43,
+    MountainTwinPeak = 44,
+    MountainHornSpire = 45,
+    MountainCliffRidge = 46,
+    TerrestrialBoulderSlab = 47,
+    TerrestrialBoulderErratic = 48,
+    StoneAgeStoneCircle = 49,
+    StoneAgeDolmen = 50,
+    AlpinePine = 51,
+    ScreePebbleScatter = 52,
+    ForestFernScatter = 53,
 }
 
 internal static partial class BiomePropMeshBuilder
@@ -35,6 +66,16 @@ internal static partial class BiomePropMeshBuilder
 
     private static ClusterPrototypePair BuildClusterPrototype(BiomeClusterKind kind)
     {
+        if (TryGetFoliageCardPrototype(kind, out ClusterPrototypePair cardPair))
+        {
+            return cardPair;
+        }
+
+        if (TryGetGlbClusterPrototype(kind, out ClusterPrototypePair glbPair))
+        {
+            return glbPair;
+        }
+
         using var shaded = new SurfaceTool();
         shaded.Begin(Mesh.PrimitiveType.Triangles);
 
@@ -77,9 +118,17 @@ internal static partial class BiomePropMeshBuilder
                 hasEmissive = true;
                 break;
             case BiomeClusterKind.TerrestrialBoulderOutcrop:
+            case BiomeClusterKind.TerrestrialBoulderSlab:
+            case BiomeClusterKind.TerrestrialBoulderErratic:
+            case BiomeClusterKind.ScreePebbleScatter:
                 BuildTerrestrialBoulderOutcropPrototype(shaded);
                 break;
             case BiomeClusterKind.AncientStoneMonolith:
+            case BiomeClusterKind.StoneAgeStoneCircle:
+            case BiomeClusterKind.StoneAgeDolmen:
+            case BiomeClusterKind.AntiqueTempleRuins:
+            case BiomeClusterKind.AntiqueBrokenColumns:
+            case BiomeClusterKind.DesertRuinsColumns:
                 BuildAncientStoneMonolithPrototype(shaded, emissive);
                 hasEmissive = true;
                 break;
@@ -87,9 +136,25 @@ internal static partial class BiomePropMeshBuilder
                 BuildWoodenWindmillPrototype(shaded);
                 break;
             case BiomeClusterKind.GrasslandFloweringGrove:
+            case BiomeClusterKind.GrasslandOakBroad1:
+            case BiomeClusterKind.GrasslandOakBroad2:
+            case BiomeClusterKind.GrasslandBirchOlive:
+            case BiomeClusterKind.GrasslandCypress:
+            case BiomeClusterKind.SavannaAcacia:
+            case BiomeClusterKind.GrasslandBushScatter1:
+            case BiomeClusterKind.GrasslandBushScatter2:
+            case BiomeClusterKind.GrassTuftScatter:
+            case BiomeClusterKind.WildflowerPatchScatter:
+            case BiomeClusterKind.FallenLogScatter:
+            case BiomeClusterKind.ForestFernScatter:
+            case BiomeClusterKind.StoneAgeHut:
+            case BiomeClusterKind.StoneAgeTent:
+            case BiomeClusterKind.StoneAgeCampfire:
                 BuildGrasslandFloweringGrovePrototype(shaded);
                 break;
             case BiomeClusterKind.DesertSandstoneMesa:
+            case BiomeClusterKind.DesertSandstoneTwinSpire:
+            case BiomeClusterKind.DesertSandstoneHogback:
                 BuildDesertSandstoneMesaPrototype(shaded);
                 break;
             case BiomeClusterKind.DesertRockArch:
@@ -100,6 +165,9 @@ internal static partial class BiomePropMeshBuilder
                 hasEmissive = true;
                 break;
             case BiomeClusterKind.DesertCactusCluster:
+            case BiomeClusterKind.DesertCactusClump:
+            case BiomeClusterKind.DesertScrubScatter:
+            case BiomeClusterKind.OasisReedsScatter:
                 BuildDesertCactusClusterPrototype(shaded);
                 break;
             case BiomeClusterKind.OasisPalmGrove:
@@ -107,6 +175,9 @@ internal static partial class BiomePropMeshBuilder
                 hasEmissive = true;
                 break;
             case BiomeClusterKind.MountainJaggedPeakCluster:
+            case BiomeClusterKind.MountainTwinPeak:
+            case BiomeClusterKind.MountainHornSpire:
+            case BiomeClusterKind.MountainCliffRidge:
                 BuildMountainJaggedPeakClusterPrototype(shaded);
                 break;
             case BiomeClusterKind.MountainWaterfall:
@@ -114,6 +185,7 @@ internal static partial class BiomePropMeshBuilder
                 hasEmissive = true;
                 break;
             case BiomeClusterKind.TundraBorealPines:
+            case BiomeClusterKind.AlpinePine:
                 BuildTundraBorealPinesPrototype(shaded);
                 break;
             case BiomeClusterKind.CoastalSeaStack:
@@ -357,12 +429,13 @@ internal static partial class BiomePropMeshBuilder
         Color stoneDark = new(0.68f, 0.64f, 0.58f);
         Color runeGlow = new(0.55f, 0.95f, 1.00f);
 
-        HexMeshBuilder.AddTaperedFrustum(shaded, new Vector3(0.0f, -0.02f, 0.0f), 0.36f, 0.30f, 0.08f, 6, stoneLight, stoneDark);
-        HexMeshBuilder.AddBox(shaded, new Vector3(-0.16f, 0.34f, 0.0f), new Vector3(0.115f, 0.62f, 0.125f), stoneLight, stoneDark);
-        HexMeshBuilder.AddBox(shaded, new Vector3(0.16f, 0.34f, 0.0f), new Vector3(0.115f, 0.62f, 0.125f), stoneLight, stoneDark);
-        HexMeshBuilder.AddBox(shaded, new Vector3(0.0f, 0.68f, 0.0f), new Vector3(0.48f, 0.10f, 0.16f), stoneLight, stoneDark);
-        HexMeshBuilder.AddTaperedFrustum(shaded, new Vector3(-0.30f, 0.04f, 0.16f), 0.08f, 0.07f, 0.24f, 6, stoneLight, stoneDark);
-        HexMeshBuilder.AddBox(emissive, new Vector3(0.0f, 0.35f, 0.06f), new Vector3(0.085f, 0.24f, 0.04f), runeGlow, runeGlow);
+        // Organically grounded megalithic trilithon (no flat hex pedestal slab underneath).
+        HexMeshBuilder.AddBox(shaded, new Vector3(-0.16f, 0.30f, 0.0f), new Vector3(0.115f, 0.64f, 0.125f), stoneLight, stoneDark);
+        HexMeshBuilder.AddBox(shaded, new Vector3(0.16f, 0.30f, 0.0f), new Vector3(0.115f, 0.64f, 0.125f), stoneLight, stoneDark);
+        HexMeshBuilder.AddBox(shaded, new Vector3(0.0f, 0.64f, 0.0f), new Vector3(0.48f, 0.10f, 0.16f), stoneLight, stoneDark);
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, new Vector3(-0.28f, 0.05f, 0.14f), new Vector3(0.10f, 0.07f, 0.09f), 1, stoneLight, stoneDark);
+        HexMeshBuilder.AddFacetedCloudSphere(shaded, new Vector3(0.26f, 0.04f, -0.12f), new Vector3(0.08f, 0.06f, 0.08f), 1, stoneDark, stoneDark);
+        HexMeshBuilder.AddBox(emissive, new Vector3(0.0f, 0.32f, 0.06f), new Vector3(0.085f, 0.24f, 0.04f), runeGlow, runeGlow);
     }
 
     private static void AddFacetedCrystalSpire(

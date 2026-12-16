@@ -35,6 +35,7 @@ internal sealed partial class ResourceLandmarkController : IDisposable
     private readonly ShaderMaterial _marineLifeMaterial;
     private readonly ShaderMaterial _discoveryMoteMaterial;
     private readonly Dictionary<ResourceLandmarkKind, ArrayMesh> _meshes = [];
+    private readonly HashSet<ResourceLandmarkKind> _libraryOwnedKinds = [];
     private readonly Dictionary<Node3D, string> _rootCacheKeys = new(ReferenceEqualityComparer.Instance);
     private bool _disposed;
 
@@ -47,7 +48,15 @@ internal sealed partial class ResourceLandmarkController : IDisposable
 
         foreach (ResourceLandmarkKind kind in Enum.GetValues<ResourceLandmarkKind>())
         {
-            _meshes[kind] = BuildLandmarkMesh(kind);
+            if (TryGetSculptedLandmarkMesh(kind, out ArrayMesh glbMesh))
+            {
+                _meshes[kind] = glbMesh;
+                _libraryOwnedKinds.Add(kind);
+            }
+            else
+            {
+                _meshes[kind] = BuildLandmarkMesh(kind);
+            }
         }
     }
 
@@ -239,12 +248,16 @@ internal sealed partial class ResourceLandmarkController : IDisposable
         }
 
         _disposed = true;
-        foreach (ArrayMesh mesh in _meshes.Values)
+        foreach ((ResourceLandmarkKind kind, ArrayMesh mesh) in _meshes)
         {
-            mesh.Dispose();
+            if (!_libraryOwnedKinds.Contains(kind))
+            {
+                mesh.Dispose();
+            }
         }
 
         _meshes.Clear();
+        _libraryOwnedKinds.Clear();
         _cropWindMaterial.Dispose();
         _herdGrazingMaterial.Dispose();
         _marineLifeMaterial.Dispose();

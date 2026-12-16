@@ -50,6 +50,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private readonly UnitIdleAnimator _unitIdleAnimator = new();
     private readonly WildlifeController _wildlifeController = new();
     private readonly ResourceLandmarkController _resourceLandmarkController = new();
+    private readonly PropLodController _propLodController = new();
     private HexCoord? _activeCityPlanetCoord;
 
     private bool _isGridVisible;
@@ -77,6 +78,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private MeshInstance3D? _planetGrid3DLines;
     private MeshInstance3D? _planetFog3DMistMesh;
     private MeshInstance3D? _planetEntitiesMesh;
+    private MeshInstance3D? _planetResourcePropsMesh;
     private MeshInstance3D? _planetResourceEmissiveMesh;
     private Node3D? _planetDynamicModels;
 
@@ -271,6 +273,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         _spaceAnimator.Update(deltaSeconds, elapsedSeconds, activeScale);
         _unitIdleAnimator.Update(elapsedSeconds, activeScale);
         _wildlifeController.UpdateZoomLod(activeScale, orthoSize, _isSymbolic2DMode);
+        _propLodController.UpdateZoomLod(_planetPropModels, activeScale, orthoSize, _isSymbolic2DMode);
     }
 
     public void SetVisualSkin(VisualSkin3DId skinId)
@@ -282,6 +285,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     public void SetTerrainSurfaceStyle(string terrainSurfaceStyle)
     {
         _terrainSurfaceStyle = UserSettings.NormalizeTerrainSurfaceStyle(terrainSurfaceStyle);
+        _propLodController.SetTerrainSurfaceStyle(_terrainSurfaceStyle);
         if (_planetTerrainMaterial is not null && GodotObject.IsInstanceValid(_planetTerrainMaterial))
         {
             TerrainDetailShaderFactory.ApplyTerrainSurfaceStyle(
@@ -540,6 +544,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         _spaceAnchorRingMaterial = null;
         _wildlifeController.Dispose();
         _resourceLandmarkController.Dispose();
+        _propLodController.Dispose();
         _dayNightWeather.Dispose();
         _cityRenderer.Dispose();
         _models.Dispose();
@@ -563,6 +568,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         if (_planetCrossingBeaconsMesh is not null) _planetCrossingBeaconsMesh.Visible = is3D;
         if (_planetFog3DMistMesh is not null) _planetFog3DMistMesh.Visible = is3D && _isFogEnabled;
         if (_planetEntitiesMesh is not null) _planetEntitiesMesh.Visible = is3D;
+        if (_planetResourcePropsMesh is not null) _planetResourcePropsMesh.Visible = is3D;
         if (_planetResourceEmissiveMesh is not null) _planetResourceEmissiveMesh.Visible = is3D;
         if (_planetDynamicModels is not null) _planetDynamicModels.Visible = is3D;
         if (_planetGrid3DLines is not null) _planetGrid3DLines.Visible = is3D && _isGridVisible;
