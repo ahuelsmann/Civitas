@@ -4,6 +4,40 @@ namespace Civitas.Client;
 
 internal sealed partial class WildlifeController
 {
+    private static bool TryGetSculptedWildlifeMesh(WildlifeSpecies species, out ArrayMesh mesh)
+    {
+        string? variantName = species switch
+        {
+            WildlifeSpecies.SoaringBird => "wildlife_soaring_bird",
+            WildlifeSpecies.Mammoth => "wildlife_mammoth",
+            WildlifeSpecies.SabertoothTiger => "wildlife_sabertooth_tiger",
+            WildlifeSpecies.Lion => "wildlife_lion",
+            WildlifeSpecies.Gazelle => "wildlife_gazelle",
+            WildlifeSpecies.Deer => "wildlife_deer",
+            WildlifeSpecies.Scorpion => "wildlife_scorpion",
+            WildlifeSpecies.DesertSpider => "wildlife_desert_spider",
+            WildlifeSpecies.Penguin => "wildlife_penguin",
+            WildlifeSpecies.PolarBear => "wildlife_polar_bear",
+            WildlifeSpecies.Elephant => "wildlife_elephant",
+            WildlifeSpecies.Camel => "wildlife_camel",
+            WildlifeSpecies.Reindeer => "wildlife_reindeer",
+            WildlifeSpecies.JungleMonkey => "wildlife_jungle_monkey",
+            WildlifeSpecies.JungleSnake => "wildlife_jungle_snake",
+            _ => null,
+        };
+
+        if (variantName is not null &&
+            PropGlbMeshLibrary.TryGetVariant(variantName, out PropGlbMeshLibrary.PropMeshPair pair) &&
+            pair.ShadedMesh.GetSurfaceCount() > 0)
+        {
+            mesh = pair.ShadedMesh;
+            return true;
+        }
+
+        mesh = null!;
+        return false;
+    }
+
     private static ArrayMesh BuildSpeciesMesh(WildlifeSpecies species)
     {
         using var surf = new SurfaceTool();

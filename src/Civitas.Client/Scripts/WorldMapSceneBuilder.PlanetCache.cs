@@ -68,6 +68,7 @@ internal sealed partial class WorldMapSceneBuilder
             }
 
             _planetLayerCache.Remove(session);
+            _propLodController.InvalidateRoot(cached.State.PropModels);
             _wildlifeController.InvalidateRoot(cached.State.WildlifeRoot);
             _resourceLandmarkController.InvalidateRoot(cached.State.LivingResourcesRoot);
             FreePlanetLayer(cached.Layer);
@@ -98,6 +99,7 @@ internal sealed partial class WorldMapSceneBuilder
         ClearWarmPreparedCache();
         foreach (PlanetLayerCacheEntry entry in _planetLayerCache.Values)
         {
+            _propLodController.InvalidateRoot(entry.State.PropModels);
             _wildlifeController.InvalidateRoot(entry.State.WildlifeRoot);
             _resourceLandmarkController.InvalidateRoot(entry.State.LivingResourcesRoot);
             FreePlanetLayer(entry.Layer);
@@ -111,6 +113,7 @@ internal sealed partial class WorldMapSceneBuilder
     {
         foreach (PlanetLayerCacheEntry entry in _planetLayerCache.Values)
         {
+            _propLodController.InvalidateRoot(entry.State.PropModels);
             _wildlifeController.InvalidateRoot(entry.State.WildlifeRoot);
             _resourceLandmarkController.InvalidateRoot(entry.State.LivingResourcesRoot);
             if (GodotObject.IsInstanceValid(entry.Layer) && !entry.Layer.IsInsideTree())
@@ -156,6 +159,7 @@ internal sealed partial class WorldMapSceneBuilder
             }
 
             PlanetLayerCacheEntry evicted = _planetLayerCache[oldestKey];
+            _propLodController.InvalidateRoot(evicted.State.PropModels);
             _wildlifeController.InvalidateRoot(evicted.State.WildlifeRoot);
             _resourceLandmarkController.InvalidateRoot(evicted.State.LivingResourcesRoot);
             FreePlanetLayer(evicted.Layer);
@@ -393,6 +397,7 @@ internal sealed partial class WorldMapSceneBuilder
         Grid3DLines = _planetGrid3DLines,
         Fog3DMistMesh = _planetFog3DMistMesh,
         EntitiesMesh = _planetEntitiesMesh,
+        ResourcePropsMesh = _planetResourcePropsMesh,
         ResourceEmissiveMesh = _planetResourceEmissiveMesh,
         DynamicModels = _planetDynamicModels,
         Terrain2DMesh = _planetTerrain2DMesh,
@@ -443,6 +448,7 @@ internal sealed partial class WorldMapSceneBuilder
         _planetCoastGlowMesh = state.CoastGlowMesh;
         _planetBiomeEmissiveMesh = state.BiomeEmissiveMesh;
         _planetPropModels = state.PropModels;
+        _propLodController.InvalidateRoot(_planetPropModels);
         _planetWildlifeRoot = state.WildlifeRoot;
         _planetLivingResourcesRoot = state.LivingResourcesRoot;
         _planetBorder3DMesh = state.Border3DMesh;
@@ -450,6 +456,7 @@ internal sealed partial class WorldMapSceneBuilder
         _planetGrid3DLines = state.Grid3DLines;
         _planetFog3DMistMesh = state.Fog3DMistMesh;
         _planetEntitiesMesh = state.EntitiesMesh;
+        _planetResourcePropsMesh = state.ResourcePropsMesh;
         _planetResourceEmissiveMesh = state.ResourceEmissiveMesh;
         _planetDynamicModels = state.DynamicModels;
         _planetTerrain2DMesh = state.Terrain2DMesh;
@@ -508,6 +515,7 @@ internal sealed partial class WorldMapSceneBuilder
         public MeshInstance3D? Grid3DLines { get; init; }
         public MeshInstance3D? Fog3DMistMesh { get; init; }
         public MeshInstance3D? EntitiesMesh { get; init; }
+        public MeshInstance3D? ResourcePropsMesh { get; init; }
         public MeshInstance3D? ResourceEmissiveMesh { get; init; }
         public Node3D? DynamicModels { get; init; }
         public MeshInstance3D? Terrain2DMesh { get; init; }

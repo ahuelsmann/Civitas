@@ -301,10 +301,28 @@ internal sealed partial class WorldMapSceneBuilder
         profiler.Mark("tileLoop");
         if (_planetTerrainField is not null)
         {
+            ShaderMaterial propMat = _propLodController.GetPropMaterial();
+            ShaderMaterial microMat = _propLodController.GetMicroScatterMaterial();
+            ShaderMaterial foliageCardMat = _propLodController.GetFoliageCardMaterial();
+            ShaderMaterial jungleFoliageMat = _propLodController.GetJungleFoliageMaterial();
+            ShaderMaterial jungleBarkMat = _propLodController.GetJungleBarkMaterial();
+
             if (hasMatchingPrepared)
             {
-                BiomePropMeshBuilder.AttachContinuousWoodlandMultiMeshes(propModels, prepared!.WoodlandPlacements);
-                BiomePropMeshBuilder.AttachContinuousExoticAndTerrainClusterMultiMeshes(propModels, prepared.ExoticClusterPlacements);
+                BiomePropMeshBuilder.AttachContinuousWoodlandMultiMeshes(
+                    propModels,
+                    prepared!.WoodlandPlacements,
+                    propMat,
+                    microMat,
+                    jungleFoliageMat,
+                    jungleBarkMat,
+                    foliageCardMat);
+                BiomePropMeshBuilder.AttachContinuousExoticAndTerrainClusterMultiMeshes(
+                    propModels,
+                    prepared.ExoticClusterPlacements,
+                    propMat,
+                    microMat,
+                    foliageCardMat);
             }
             else
             {
@@ -315,7 +333,12 @@ internal sealed partial class WorldMapSceneBuilder
                     _planetTerrainField,
                     PlanetBorderGrid,
                     activeBodyKind,
-                    wrapMarginCols);
+                    wrapMarginCols,
+                    propMat,
+                    microMat,
+                    jungleFoliageMat,
+                    jungleBarkMat,
+                    foliageCardMat);
 
                 BiomePropMeshBuilder.AddContinuousExoticAndTerrainClusterMultiMeshes(
                     propModels,
@@ -324,7 +347,10 @@ internal sealed partial class WorldMapSceneBuilder
                     _planetTerrainField,
                     PlanetBorderGrid,
                     activeBodyKind,
-                    wrapMarginCols);
+                    wrapMarginCols,
+                    propMat,
+                    microMat,
+                    foliageCardMat);
             }
         }
 
@@ -368,6 +394,7 @@ internal sealed partial class WorldMapSceneBuilder
         layer.AddChild(_planetBiomeEmissiveMesh);
 
         _planetPropModels = propModels;
+        _propLodController.InvalidateRoot(_planetPropModels);
         layer.AddChild(_planetPropModels);
 
         _planetMarsFlagCoord = TurkeyEasterEggBuilder.AttachPlanet3DEasterEggs(
@@ -459,6 +486,12 @@ internal sealed partial class WorldMapSceneBuilder
             new ArrayMesh(),
             entityMaterial);
         layer.AddChild(_planetEntitiesMesh);
+
+        _planetResourcePropsMesh = CreateMeshNode(
+            "PlanetResourceProps",
+            new ArrayMesh(),
+            _propLodController.GetPropMaterial());
+        layer.AddChild(_planetResourcePropsMesh);
 
         _planetResourceEmissiveMesh = CreateMeshNode(
             "PlanetResourceEmissives",

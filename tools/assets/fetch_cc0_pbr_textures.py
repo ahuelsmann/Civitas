@@ -27,9 +27,11 @@ from PIL import Image
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BIOME_OUT_DIR = REPO_ROOT / "src" / "Civitas.Client" / "assets" / "textures" / "biomes"
+PROP_OUT_DIR = REPO_ROOT / "src" / "Civitas.Client" / "assets" / "textures" / "props"
 CACHE_DIR = Path(os.environ.get("TEMP", "/tmp")) / "civitas_cc0_cache"
 UNIT_CACHE_DIR = CACHE_DIR / "unit_pbr"
 TARGET_SIZE = 512
+PROP_TEX_SIZE = 512
 UNIT_TEX_SIZE = 256
 UA_HEADERS = {"User-Agent": "CivitasAssetPipeline/1.0 (+https://github.com/ahuelsmann/Civitas)"}
 
@@ -72,6 +74,32 @@ UNIT_ACG_SPECS: dict[str, str] = {
     "bark": "Bark012",
     "moss": "Moss002",
 }
+
+
+@dataclass(frozen=True)
+class PropAssetSpec:
+    layer_name: str
+    source_kind: str  # "acg" | "ph"
+    asset_id: str
+    rough_range: tuple[float, float]
+    albedo_mean_target: float = 0.72
+    albedo_contrast: float = 1.32
+    normal_boost: float = 1.45
+    desaturate: float = 0.0  # 0.0 = keep full color, 0.65 = preserve micro-variation while letting vertex/tint color lead
+
+
+# 9 Stone Age & Antiquity 3D prop PBR material layers (order matches PropPbrLayer enum in C#).
+PROP_SPECS: list[PropAssetSpec] = [
+    PropAssetSpec("granite_rock", "acg", "Rock051", rough_range=(0.58, 0.92), albedo_mean_target=0.72, albedo_contrast=1.38, normal_boost=1.55, desaturate=0.35),
+    PropAssetSpec("red_sandstone", "ph", "rock_boulder_cracked", rough_range=(0.64, 0.94), albedo_mean_target=0.72, albedo_contrast=1.40, normal_boost=1.60, desaturate=0.10),
+    PropAssetSpec("tree_bark", "acg", "Bark012", rough_range=(0.72, 0.96), albedo_mean_target=0.70, albedo_contrast=1.35, normal_boost=1.55, desaturate=0.20),
+    PropAssetSpec("lush_foliage", "acg", "Moss002", rough_range=(0.56, 0.88), albedo_mean_target=0.74, albedo_contrast=1.34, normal_boost=1.40, desaturate=0.55),
+    PropAssetSpec("thatch_straw", "acg", "ThatchedRoof001A", rough_range=(0.72, 0.96), albedo_mean_target=0.72, albedo_contrast=1.36, normal_boost=1.50, desaturate=0.15),
+    PropAssetSpec("weathered_wood", "acg", "Wood099", rough_range=(0.62, 0.92), albedo_mean_target=0.72, albedo_contrast=1.32, normal_boost=1.45, desaturate=0.20),
+    PropAssetSpec("antique_limestone", "ph", "medieval_blocks_02", rough_range=(0.60, 0.92), albedo_mean_target=0.74, albedo_contrast=1.36, normal_boost=1.55, desaturate=0.25),
+    PropAssetSpec("mossy_boulder", "ph", "mossy_rock", rough_range=(0.56, 0.92), albedo_mean_target=0.72, albedo_contrast=1.38, normal_boost=1.55, desaturate=0.15),
+    PropAssetSpec("fertile_soil", "acg", "Ground054", rough_range=(0.74, 0.95), albedo_mean_target=0.70, albedo_contrast=1.32, normal_boost=1.45, desaturate=0.20),
+]
 
 
 def _validate_image_file(path: Path) -> bool:
@@ -440,6 +468,71 @@ def process_biome(spec: BiomeAssetSpec) -> None:
     print(f"Processed biome {spec.layer_name:16s} from {spec.source_kind}:{spec.asset_id}")
 
 
+def process_prop(spec: PropAssetSpec) -> None:
+    if spec.source_kind == "acg":
+        folder = ensure_acg_extracted(spec.asset_id)
+        color_p = find_acg_map(folder, "Color")
+        normal_p = find_acg_map(folder, "NormalGL")
+        rough_p = find_acg_map(folder, "Roughness")
+        ao_p = find_acg_map(folder, "AmbientOcclusion")
+    else:
+        maps = ensure_ph_maps(spec.asset_id)
+        color_p = maps["Diffuse"]
+        normal_p = maps["nor_gl"]
+        rough_p = maps.get("Rough")
+        ao_p = maps.get("AO")
+
+    assert color_p is not None and normal_p is not None
+    albedo = normalize_and_contrast_albedo(
+        load_resized_rgb(color_p, PROP_TEX_SIZE),
+        spec.albedo_mean_target,
+        spec.albedo_contrast,
+    )
+    if spec.desaturate > 0.0:
+        luma = (0.299 * albedo[..., 0] + 0.587 * albedo[..., 1] + 0.114 * albedo[..., 2])[..., None]
+        albedo = np.clip(albedo * (1.0 - spec.desaturate) + luma * spec.desaturate, 0.04, 0.96)
+
+    normal = boost_and_renormalize_normal(load_resized_rgb(normal_p, PROP_TEX_SIZE), spec.normal_boost)
+
+    if rough_p is not None:
+        rough_raw = load_resized_gray(rough_p, PROP_TEX_SIZE)
+        r_min, r_max = float(np.percentile(rough_raw, 5)), float(np.percentile(rough_raw, 95))
+        span = max(r_max - r_min, 0.05)
+        rough_norm = np.clip((rough_raw - r_min) / span, 0.0, 1.0)
+        rough = spec.rough_range[0] + rough_norm * (spec.rough_range[1] - spec.rough_range[0])
+    else:
+        rough = np.full((PROP_TEX_SIZE, PROP_TEX_SIZE), sum(spec.rough_range) * 0.5, dtype=np.float32)
+
+    if ao_p is not None:
+        ao = np.clip(load_resized_gray(ao_p, PROP_TEX_SIZE), 0.30, 1.0)
+    else:
+        luma = 0.299 * albedo[..., 0] + 0.587 * albedo[..., 1] + 0.114 * albedo[..., 2]
+        ao = np.clip(0.55 + luma * 0.65, 0.35, 1.0)
+
+    spec_hint = np.clip((1.0 - rough) * 0.45, 0.05, 0.45)
+    props = np.stack([rough, spec_hint, ao], axis=-1)
+
+    save_webp(albedo, PROP_OUT_DIR / f"{spec.layer_name}_albedo.webp", lossless=False, quality=88)
+    save_webp(normal, PROP_OUT_DIR / f"{spec.layer_name}_normal.webp", lossless=False, quality=92)
+    save_webp(props, PROP_OUT_DIR / f"{spec.layer_name}_props.webp", lossless=False, quality=88)
+
+    # Also cache 128x128 PNGs for compact GLB embedding.
+    glb_cache = UNIT_CACHE_DIR / "props_128"
+    glb_cache.mkdir(parents=True, exist_ok=True)
+    for suffix, arr in [
+        ("albedo", np.asarray(Image.fromarray(np.clip(np.rint(albedo * 255.0), 0, 255).astype(np.uint8)).resize((128, 128), Image.Resampling.LANCZOS), dtype=np.uint8)),
+        ("normal", np.asarray(Image.fromarray(np.clip(np.rint(normal * 255.0), 0, 255).astype(np.uint8)).resize((128, 128), Image.Resampling.LANCZOS), dtype=np.uint8)),
+        ("orm", np.asarray(Image.fromarray(np.clip(np.rint(np.stack([ao, rough, np.zeros_like(rough)], axis=-1) * 255.0), 0, 255).astype(np.uint8)).resize((128, 128), Image.Resampling.LANCZOS), dtype=np.uint8)),
+    ]:
+        _save_image_atomically(
+            Image.fromarray(arr, "RGB"),
+            glb_cache / f"{spec.layer_name}_{suffix}.png",
+            format="PNG",
+            optimize=True,
+        )
+    print(f"Processed prop   {spec.layer_name:18s} from {spec.source_kind}:{spec.asset_id}")
+
+
 def process_unit_textures() -> None:
     UNIT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     for key, asset_id in UNIT_ACG_SPECS.items():
@@ -481,11 +574,16 @@ def process_unit_textures() -> None:
 
 def main() -> None:
     BIOME_OUT_DIR.mkdir(parents=True, exist_ok=True)
+    PROP_OUT_DIR.mkdir(parents=True, exist_ok=True)
     for spec in BIOME_SPECS:
         process_biome(spec)
+    for prop_spec in PROP_SPECS:
+        process_prop(prop_spec)
     process_unit_textures()
-    total_bytes = sum(p.stat().st_size for p in BIOME_OUT_DIR.glob("*.webp"))
-    print(f"Total biome texture footprint: {total_bytes / (1024 * 1024):.2f} MB across {len(list(BIOME_OUT_DIR.glob('*.webp')))} files")
+    total_biome_bytes = sum(p.stat().st_size for p in BIOME_OUT_DIR.glob("*.webp"))
+    total_prop_bytes = sum(p.stat().st_size for p in PROP_OUT_DIR.glob("*.webp"))
+    print(f"Total biome texture footprint: {total_biome_bytes / (1024 * 1024):.2f} MB across {len(list(BIOME_OUT_DIR.glob('*.webp')))} files")
+    print(f"Total prop texture footprint:  {total_prop_bytes / (1024 * 1024):.2f} MB across {len(list(PROP_OUT_DIR.glob('*.webp')))} files")
 
 
 if __name__ == "__main__":

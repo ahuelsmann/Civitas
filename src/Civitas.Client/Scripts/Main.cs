@@ -267,6 +267,7 @@ public partial class Main : Node3D
 
         _sceneBuilder?.Dispose();
         PbrTerrainTextureFactory.DisposeAll();
+        PropLodController.DisposeStaticCaches();
         UnitPbrMaterialLibrary.DisposeAll();
     }
     private void SubscribeToDomainEvents()

@@ -25,40 +25,39 @@ internal static partial class BiomePropMeshBuilder
         switch (variant.Index & 3)
         {
             case 1:
-                // Rolling pasture with meadow wildflowers & lush shrub tufts
+                // Rolling pasture with lush foliage clumps
                 for (int i = 0; i < (leaveCenterClear ? 3 : 5); i++)
                 {
                     uint s = NextHash(h ^ ((uint)i * 2654435761u));
                     float angle = ((s & 0xFF) / 255.0f) * MathF.Tau;
                     float dist = leaveCenterClear ? 0.48f : 0.18f + (((s >> 8) & 0x1F) / 31.0f * 0.42f);
                     Vector3 p = tileTop + new Vector3(MathF.Cos(angle) * dist, 0.0f, MathF.Sin(angle) * dist);
-                    HexMeshBuilder.AddCone(shaded, p, 0.068f, 0.11f, 5, grassDeep);
                     Color blossom = (i & 1) == 0 ? buttercup : daisy;
-                    HexMeshBuilder.AddBox(shaded, p + new Vector3(0.0f, 0.105f, 0.0f), new Vector3(0.068f, 0.036f, 0.068f), blossom, blossom);
+                    HexMeshBuilder.AddFacetedCloudSphere(shaded, p + new Vector3(0.0f, 0.035f, 0.0f), new Vector3(0.068f, 0.045f, 0.068f), 1, blossom, grassDeep);
                 }
                 break;
 
             case 2:
-                // Clover glade with mossy boulder & lush bush cluster
-                Vector3 rockPos = tileTop + new Vector3((leaveCenterClear ? 0.46f : -0.26f) * flip, 0.0f, 0.24f);
-                HexMeshBuilder.AddPrism(shaded, rockPos, 0.14f, 0.10f, 5, stone, grassDeep);
+                // Clover glade with rounded boulder & lush bush cluster
+                Vector3 rockPos = tileTop + new Vector3((leaveCenterClear ? 0.46f : -0.26f) * flip, 0.04f, 0.24f);
+                HexMeshBuilder.AddFacetedCloudSphere(shaded, rockPos, new Vector3(0.13f, 0.08f, 0.11f), 1, stone, grassDeep);
                 HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3((leaveCenterClear ? -0.44f : 0.24f) * flip, 0.06f, -0.22f), new Vector3(0.18f, 0.12f, 0.18f), 1, clover, grassDeep);
                 break;
 
             case 3:
-                // Sunlit turf with scattered shrubs & daisies
+                // Sunlit turf with scattered shrubs & meadow clusters
                 HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(-0.36f * flip, 0.05f, -0.20f), new Vector3(0.14f, 0.10f, 0.14f), 1, grassBright, grassDeep);
-                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.38f * flip, 0.0f, 0.18f), 0.10f, 0.13f, 5, grassDeep);
+                HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(0.38f * flip, 0.045f, 0.18f), new Vector3(0.10f, 0.07f, 0.10f), 1, grassBright, grassDeep);
                 if (!leaveCenterClear)
                 {
-                    HexMeshBuilder.AddBox(shaded, tileTop + new Vector3(-0.14f * flip, 0.075f, 0.22f), new Vector3(0.070f, 0.036f, 0.070f), daisy, daisy);
+                    HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(-0.14f * flip, 0.04f, 0.22f), new Vector3(0.065f, 0.04f, 0.065f), 1, daisy, grassDeep);
                 }
                 break;
 
             default:
-                // Standard: lush meadow shrubs & grass tufts
-                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.28f * flip, 0.0f, 0.20f), 0.095f, 0.12f, 5, grassBright);
-                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.30f * flip, 0.0f, -0.18f), 0.085f, 0.105f, 5, grassDeep);
+                // Standard: lush meadow shrubs & grass clumps
+                HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(-0.28f * flip, 0.045f, 0.20f), new Vector3(0.095f, 0.065f, 0.095f), 1, grassBright, grassDeep);
+                HexMeshBuilder.AddFacetedCloudSphere(shaded, tileTop + new Vector3(0.30f * flip, 0.040f, -0.18f), new Vector3(0.085f, 0.060f, 0.085f), 1, grassBright, grassDeep);
                 break;
         }
     }
@@ -101,8 +100,7 @@ internal static partial class BiomePropMeshBuilder
             Vector3 p = tileTop + new Vector3(MathF.Cos(angle) * dist, 0.0f, MathF.Sin(angle) * dist);
             Color blossom = petalColors[(s >> 16) % (uint)petalColors.Length];
 
-            HexMeshBuilder.AddCone(shaded, p, 0.068f, 0.105f, 5, stemGreen);
-            HexMeshBuilder.AddBox(shaded, p + new Vector3(0.0f, 0.11f, 0.0f), new Vector3(0.075f, 0.042f, 0.075f), blossom, blossom);
+            HexMeshBuilder.AddFacetedCloudSphere(shaded, p + new Vector3(0.0f, 0.045f, 0.0f), new Vector3(0.072f, 0.048f, 0.072f), 1, blossom, stemGreen);
         }
     }
 
@@ -253,20 +251,13 @@ internal static partial class BiomePropMeshBuilder
         Color stoneRim = Color.FromHtml("#9D8E70");
 
         Vector3 poolCenter = leaveCenterClear ? tileTop + new Vector3(-0.32f, 0.0f, 0.24f) : tileTop + new Vector3(-0.04f, 0.0f, 0.04f);
-        float poolRadius = leaveCenterClear ? 0.24f : (variantSlot == 2 ? 0.42f : 0.34f);
-        HexMeshBuilder.AddFlatDisc(shaded, poolCenter, poolRadius * 1.28f, tileTop.Y + 0.012f, 10, rimGrass);
-        HexMeshBuilder.AddFlatDisc(shaded, poolCenter, poolRadius, tileTop.Y + 0.018f, 10, poolDeep);
-        HexMeshBuilder.AddFlatRing(emissive, poolCenter, poolRadius * 0.66f, poolRadius * 0.94f, tileTop.Y + 0.021f, 12, poolGlow with { A = 0.48f });
-        HexMeshBuilder.AddBox(shaded, poolCenter + new Vector3(poolRadius * 0.95f, 0.03f, -poolRadius * 0.35f), new Vector3(0.11f, 0.07f, 0.10f), stoneRim, stoneRim);
+        float poolRadius = leaveCenterClear ? 0.24f : (variantSlot == 2 ? 0.40f : 0.32f);
+        HexMeshBuilder.AddFlatDisc(shaded, poolCenter, poolRadius * 1.24f, tileTop.Y + 0.010f, 10, rimGrass);
+        HexMeshBuilder.AddFlatDisc(shaded, poolCenter, poolRadius, tileTop.Y + 0.016f, 10, poolDeep);
+        HexMeshBuilder.AddFlatRing(emissive, poolCenter, poolRadius * 0.66f, poolRadius * 0.94f, tileTop.Y + 0.019f, 12, poolGlow with { A = 0.48f });
 
         if (omitPalms)
         {
-            if (variantSlot == 3)
-            {
-                float cFlip = (h & 1) == 0 ? 1.0f : -1.0f;
-                HexMeshBuilder.AddPrism(shaded, poolCenter + new Vector3(-poolRadius * 0.90f * cFlip, 0.0f, -poolRadius * 0.40f), 0.12f, 0.14f, 5, Color.FromHtml("#C48F45"), stoneRim);
-            }
-
             return;
         }
 
@@ -335,10 +326,13 @@ internal static partial class BiomePropMeshBuilder
                 break;
 
             case 3:
-                // Broad stepped glacial shelf
-                HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(0.0f, 0.04f, 0.0f), 0.50f, 0.18f, 6, iceLight, iceMid);
-                HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(-0.08f * flip, 0.22f, -0.06f), 0.30f, 0.16f, 5, iceShelf, iceDeep);
-                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.18f * flip, 0.20f, 0.12f), 0.20f, 0.28f, 4, iceLight);
+                // Broad glacial shelf (respects omitBaseSlab on continuous terrain)
+                if (!omitBaseSlab)
+                {
+                    HexMeshBuilder.AddPrism(shaded, tileTop + new Vector3(0.0f, 0.04f, 0.0f), 0.50f, 0.18f, 6, iceLight, iceMid);
+                }
+                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(-0.08f * flip, omitBaseSlab ? 0.04f : 0.22f, -0.06f), 0.28f, 0.34f, 5, iceShelf);
+                HexMeshBuilder.AddCone(shaded, tileTop + new Vector3(0.18f * flip, omitBaseSlab ? 0.04f : 0.20f, 0.12f), 0.20f, 0.28f, 4, iceLight);
                 break;
 
             default:
@@ -420,11 +414,11 @@ internal static partial class BiomePropMeshBuilder
         HexMeshBuilder.AddFlatDisc(emissive, center, rimR * 0.52f, rimY + 0.005f, sides, lavaBright);
     }
 
-    private static void AddMarshVariantWetlands(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear, TerrainVariant variant)
+    private static void AddMarshVariantWetlands(SurfaceTool shaded, Vector3 tileTop, int seed, bool leaveCenterClear, TerrainVariant variant, bool omitReedsAndMounds = false)
     {
         int variantSlot = variant.Index & 3;
-        AddMarshWetlands(shaded, tileTop, seed + (variant.Index * 97), leaveCenterClear);
-        if (variantSlot == 2 && !leaveCenterClear)
+        AddMarshWetlands(shaded, tileTop, seed + (variant.Index * 97), leaveCenterClear, omitReedsAndMounds);
+        if (!omitReedsAndMounds && variantSlot == 2 && !leaveCenterClear)
         {
             // Sunken bog: mossy fallen log
             Color logWood = Color.FromHtml("#614632");

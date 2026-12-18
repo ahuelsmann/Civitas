@@ -24,7 +24,9 @@ internal static partial class BiomePropMeshBuilder
         Dictionary<(int Col, int Row), List<TreePlacement>>? TallCypressChunks = null,
         Dictionary<(int Col, int Row), List<TreePlacement>>? BroadOakChunks = null,
         Dictionary<(int Col, int Row), List<TreePlacement>>? FloweringBlossomChunks = null,
-        Dictionary<(int Col, int Row), List<TreePlacement>>? JungleEmergentChunks = null);
+        Dictionary<(int Col, int Row), List<TreePlacement>>? JungleEmergentChunks = null,
+        Dictionary<(int Col, int Row), List<TreePlacement>>? PineAltChunks = null,
+        ForestUndergrowthBatch? ForestUndergrowth = null);
 
     /// <summary>
     /// Captures an immutable row-major border-tile mask on the caller thread so background woodland
@@ -78,6 +80,7 @@ internal static partial class BiomePropMeshBuilder
         const int ChunkRows = 16;
 
         var coniferChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
+        var pineAltChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
         var tallCypressChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
         var broadleafChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
         var broadOakChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
@@ -86,6 +89,11 @@ internal static partial class BiomePropMeshBuilder
         var jungleEmergentChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
         var junglePalmChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
         var jungleFernChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
+        var forestUndergrowth = new ForestUndergrowthBatch(
+            new Dictionary<(int Col, int Row), List<TreePlacement>>(),
+            new Dictionary<(int Col, int Row), List<TreePlacement>>(),
+            new Dictionary<(int Col, int Row), List<TreePlacement>>(),
+            new Dictionary<(int Col, int Row), List<TreePlacement>>());
         Span<bool> neighborIsWoodland = stackalloc bool[6];
 
         for (int row = 0; row < dims.Height; row++)
@@ -135,6 +143,7 @@ internal static partial class BiomePropMeshBuilder
                 if (terrain == TerrainKind.Forest)
                 {
                     List<TreePlacement> chunkConifers = GetOrCreateTreeChunk(coniferChunks, chunkKey, 192);
+                    List<TreePlacement> chunkPineAlt = GetOrCreateTreeChunk(pineAltChunks, chunkKey, 96);
                     List<TreePlacement> chunkCypress = GetOrCreateTreeChunk(tallCypressChunks, chunkKey, 96);
                     List<TreePlacement> chunkBroadleaf = GetOrCreateTreeChunk(broadleafChunks, chunkKey, 128);
                     List<TreePlacement> chunkBroadOak = GetOrCreateTreeChunk(broadOakChunks, chunkKey, 96);
@@ -142,6 +151,7 @@ internal static partial class BiomePropMeshBuilder
 
                     CollectForestTileTrees(
                         chunkConifers,
+                        chunkPineAlt,
                         chunkCypress,
                         chunkBroadleaf,
                         chunkBroadOak,
@@ -154,6 +164,15 @@ internal static partial class BiomePropMeshBuilder
                         neighborIsWoodland,
                         hasWoodlandNeighbor,
                         variant);
+
+                    CollectForestUndergrowth(
+                        forestUndergrowth,
+                        chunkKey,
+                        field,
+                        hexCenter,
+                        hexRadius,
+                        seed,
+                        leaveCenterClear);
                 }
                 else
                 {
@@ -188,7 +207,9 @@ internal static partial class BiomePropMeshBuilder
             tallCypressChunks,
             broadOakChunks,
             floweringBlossomChunks,
-            jungleEmergentChunks);
+            jungleEmergentChunks,
+            pineAltChunks,
+            forestUndergrowth);
     }
 
     /// <summary>
@@ -197,7 +218,12 @@ internal static partial class BiomePropMeshBuilder
     /// </summary>
     public static void AttachContinuousWoodlandMultiMeshes(
         Node3D propModelsRoot,
-        WoodlandPlacementBatch? batch)
+        WoodlandPlacementBatch? batch,
+        ShaderMaterial? sharedPropMaterial = null,
+        ShaderMaterial? sharedMicroScatterMaterial = null,
+        ShaderMaterial? sharedJungleFoliageMaterial = null,
+        ShaderMaterial? sharedJungleBarkMaterial = null,
+        ShaderMaterial? sharedFoliageCardMaterial = null)
     {
         ArgumentNullException.ThrowIfNull(propModelsRoot);
         if (batch is null)
@@ -205,7 +231,12 @@ internal static partial class BiomePropMeshBuilder
             return;
         }
 
-        StandardMaterial3D? sharedMaterial = null;
+        ShaderMaterial propMat = sharedPropMaterial ?? PropPbrShaderFactory.CreatePropPbrMaterial(defaultLayer: PropPbrLayer.LushFoliage, defaultUvScale: 2.2f);
+        ShaderMaterial microMat = sharedMicroScatterMaterial ?? PropPbrShaderFactory.CreatePropPbrMaterial(defaultLayer: PropPbrLayer.MossyBoulder, defaultUvScale: 2.2f);
+        ShaderMaterial foliageMat = sharedJungleFoliageMaterial ?? PropPbrShaderFactory.CreatePropPbrMaterial(defaultLayer: PropPbrLayer.LushFoliage, defaultUvScale: 2.2f);
+        ShaderMaterial barkMat = sharedJungleBarkMaterial ?? PropPbrShaderFactory.CreatePropPbrMaterial(defaultLayer: PropPbrLayer.TreeBark, defaultUvScale: 2.4f);
+        ShaderMaterial cardMat = sharedFoliageCardMaterial ?? FoliageCardFactory.CreateMaterial();
+
         ArrayMesh? sharedTrunkMesh = null;
         ArrayMesh? sharedConiferMesh = null;
         ArrayMesh? sharedTallCypressMesh = null;
@@ -219,78 +250,97 @@ internal static partial class BiomePropMeshBuilder
         ArrayMesh? sharedJunglePalmTrunkMesh = null;
         ArrayMesh? sharedJungleFernMesh = null;
 
-        AttachWoodlandChunkPairs(
-            propModelsRoot,
-            batch.ConiferChunks,
-            "ForestConifer",
-            () => sharedMaterial ??= CreateTreeMaterial(),
-            () => sharedConiferMesh ??= BuildConiferCanopyPrototype(),
-            () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
-        AttachWoodlandChunkPairs(
-            propModelsRoot,
-            batch.TallCypressChunks,
-            "ForestTallCypress",
-            () => sharedMaterial ??= CreateTreeMaterial(),
-            () => sharedTallCypressMesh ??= BuildTallCypressCanopyPrototype(),
-            () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
-        AttachWoodlandChunkPairs(
-            propModelsRoot,
-            batch.BroadleafChunks,
-            "WoodlandBroadleaf",
-            () => sharedMaterial ??= CreateTreeMaterial(),
-            () => sharedBroadleafMesh ??= BuildBroadleafCanopyPrototype(),
-            () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
-        AttachWoodlandChunkPairs(
-            propModelsRoot,
-            batch.BroadOakChunks,
-            "WoodlandBroadOak",
-            () => sharedMaterial ??= CreateTreeMaterial(),
-            () => sharedBroadOakMesh ??= BuildBroadAncientOakCanopyPrototype(),
-            () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
-        AttachWoodlandChunkPairs(
-            propModelsRoot,
-            batch.FloweringBlossomChunks,
-            "WoodlandFloweringBlossom",
-            () => sharedMaterial ??= CreateTreeMaterial(),
-            () => sharedFloweringBlossomMesh ??= BuildFloweringBlossomCanopyPrototype(),
-            () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
-        AttachWoodlandChunkPairs(
-            propModelsRoot,
-            batch.JungleUmbrellaChunksProxy(),
-            "JungleUmbrella",
-            () => sharedMaterial ??= CreateTreeMaterial(),
-            () => sharedJungleUmbrellaMesh ??= BuildJungleUmbrellaCanopyPrototype(),
-            () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
-        AttachWoodlandChunkPairs(
-            propModelsRoot,
-            batch.JungleEmergentChunks,
-            "JungleEmergentKapok",
-            () => sharedMaterial ??= CreateTreeMaterial(),
-            () => sharedJungleEmergentMesh ??= BuildJungleEmergentKapokCanopyPrototype(),
-            () => sharedJungleEmergentTrunkMesh ??= BuildJungleEmergentTrunkPrototype());
-        AttachWoodlandChunkPairs(
-            propModelsRoot,
-            batch.JunglePalmChunks,
-            "JunglePalm",
-            () => sharedMaterial ??= CreateTreeMaterial(),
-            () => sharedJunglePalmCanopyMesh ??= BuildJunglePalmCanopyPrototype(),
-            () => sharedJunglePalmTrunkMesh ??= BuildJunglePalmTrunkPrototype());
-
-        foreach (((int cx, int cz), List<TreePlacement> chunkFerns) in batch.JungleFernChunks)
+        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.ConiferChunks, "pine_tall_v1", "ForestPineV1", propMat, tintAsNeutralMultiplier: true))
         {
-            if (chunkFerns.Count == 0)
-            {
-                continue;
-            }
+            AttachWoodlandChunkPairs(propModelsRoot, batch.ConiferChunks, "ForestConifer", () => foliageMat, () => barkMat, () => sharedConiferMesh ??= BuildConiferCanopyPrototype(), () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
+        }
 
-            sharedMaterial ??= CreateTreeMaterial();
-            sharedJungleFernMesh ??= BuildJungleFernPrototype();
-            AddSingleMultiMesh(
+        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.PineAltChunks, "pine_tall_v2", "ForestPineV2", propMat, tintAsNeutralMultiplier: true))
+        {
+            AttachWoodlandChunkPairs(propModelsRoot, batch.PineAltChunks, "ForestPineAlt", () => foliageMat, () => barkMat, () => sharedConiferMesh ??= BuildConiferCanopyPrototype(), () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
+        }
+
+        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.TallCypressChunks, "cypress_slender_v1", "ForestCypress", propMat, tintAsNeutralMultiplier: true))
+        {
+            AttachWoodlandChunkPairs(propModelsRoot, batch.TallCypressChunks, "ForestTallCypress", () => foliageMat, () => barkMat, () => sharedTallCypressMesh ??= BuildTallCypressCanopyPrototype(), () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
+        }
+
+        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.BroadleafChunks, "birch_olive_v1", "ForestBirchOlive", propMat, tintAsNeutralMultiplier: true))
+        {
+            AttachWoodlandChunkPairs(propModelsRoot, batch.BroadleafChunks, "WoodlandBroadleaf", () => foliageMat, () => barkMat, () => sharedBroadleafMesh ??= BuildBroadleafCanopyPrototype(), () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
+        }
+
+        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.BroadOakChunks, "oak_broad_v1", "ForestOakV1", propMat, tintAsNeutralMultiplier: true))
+        {
+            AttachWoodlandChunkPairs(propModelsRoot, batch.BroadOakChunks, "WoodlandBroadOak", () => foliageMat, () => barkMat, () => sharedBroadOakMesh ??= BuildBroadAncientOakCanopyPrototype(), () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
+        }
+
+        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.FloweringBlossomChunks, "oak_broad_v2", "ForestOakV2", propMat, tintAsNeutralMultiplier: true))
+        {
+            AttachWoodlandChunkPairs(propModelsRoot, batch.FloweringBlossomChunks, "WoodlandFloweringBlossom", () => foliageMat, () => barkMat, () => sharedFloweringBlossomMesh ??= BuildFloweringBlossomCanopyPrototype(), () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
+        }
+
+        if (batch.ForestUndergrowth is { } undergrowth)
+        {
+            _ = TryAttachFoliageCardChunks(propModelsRoot, undergrowth.FernChunks, FoliageCardFactory.FernFrondLayer, 0.28f, 0.24f, "MicroScatter_ForestFerns", cardMat);
+            _ = TryAttachGlbTreeChunks(propModelsRoot, undergrowth.BushChunks, "bush_cluster_v1", "MicroScatter_ForestBushes", microMat, tintAsNeutralMultiplier: false);
+            _ = TryAttachGlbTreeChunks(propModelsRoot, undergrowth.LogChunks, "fallen_log_v1", "MicroScatter_ForestLogs", microMat, tintAsNeutralMultiplier: false);
+            _ = TryAttachGlbTreeChunks(propModelsRoot, undergrowth.BoulderChunks, "boulder_outcrop_v1", "MicroScatter_ForestBoulders", microMat, tintAsNeutralMultiplier: false);
+        }
+
+        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.JungleCanopyChunks, "jungle_umbrella_v1", "JungleUmbrella", propMat, tintAsNeutralMultiplier: true))
+        {
+            AttachWoodlandChunkPairs(
                 propModelsRoot,
-                $"JungleUndergrowthFerns_{cx}_{cz}",
-                sharedJungleFernMesh,
-                sharedMaterial,
-                chunkFerns);
+                batch.JungleUmbrellaChunksProxy(),
+                "JungleUmbrella",
+                () => foliageMat,
+                () => barkMat,
+                () => sharedJungleUmbrellaMesh ??= BuildJungleUmbrellaCanopyPrototype(),
+                () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
+        }
+
+        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.JungleEmergentChunks, "jungle_kapok_v1", "JungleEmergentKapok", propMat, tintAsNeutralMultiplier: true))
+        {
+            AttachWoodlandChunkPairs(
+                propModelsRoot,
+                batch.JungleEmergentChunks,
+                "JungleEmergentKapok",
+                () => foliageMat,
+                () => barkMat,
+                () => sharedJungleEmergentMesh ??= BuildJungleEmergentKapokCanopyPrototype(),
+                () => sharedJungleEmergentTrunkMesh ??= BuildJungleEmergentTrunkPrototype());
+        }
+
+        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.JunglePalmChunks, "jungle_palm_v1", "JunglePalm", propMat, tintAsNeutralMultiplier: true))
+        {
+            AttachWoodlandChunkPairs(
+                propModelsRoot,
+                batch.JunglePalmChunks,
+                "JunglePalm",
+                () => foliageMat,
+                () => barkMat,
+                () => sharedJunglePalmCanopyMesh ??= BuildJunglePalmCanopyPrototype(),
+                () => sharedJunglePalmTrunkMesh ??= BuildJunglePalmTrunkPrototype());
+        }
+
+        if (!TryAttachFoliageCardChunks(propModelsRoot, batch.JungleFernChunks, FoliageCardFactory.FernFrondLayer, 0.30f, 0.26f, "MicroScatter_JungleFerns", cardMat))
+        {
+            foreach (((int cx, int cz), List<TreePlacement> chunkFerns) in batch.JungleFernChunks)
+            {
+                if (chunkFerns.Count == 0)
+                {
+                    continue;
+                }
+
+                sharedJungleFernMesh ??= BuildJungleFernPrototype();
+                AddSingleMultiMesh(
+                    propModelsRoot,
+                    $"JungleUndergrowthFerns_{cx}_{cz}",
+                    sharedJungleFernMesh,
+                    foliageMat,
+                    chunkFerns);
+            }
         }
     }
 
@@ -315,7 +365,8 @@ internal static partial class BiomePropMeshBuilder
         Node3D propModelsRoot,
         Dictionary<(int Col, int Row), List<TreePlacement>>? chunks,
         string namePrefix,
-        Func<StandardMaterial3D> getMaterial,
+        Func<Material> getCanopyMaterial,
+        Func<Material> getTrunkMaterial,
         Func<ArrayMesh> getCanopy,
         Func<ArrayMesh> getTrunk)
     {
@@ -324,7 +375,8 @@ internal static partial class BiomePropMeshBuilder
             return;
         }
 
-        StandardMaterial3D mat = getMaterial();
+        Material canopyMat = getCanopyMaterial();
+        Material trunkMat = getTrunkMaterial();
         ArrayMesh canopy = getCanopy();
         ArrayMesh trunk = getTrunk();
         foreach (((int cx, int cz), List<TreePlacement> list) in chunks)
@@ -340,7 +392,8 @@ internal static partial class BiomePropMeshBuilder
                 $"{namePrefix}Trunks_{cx}_{cz}",
                 canopy,
                 trunk,
-                mat,
+                canopyMat,
+                trunkMat,
                 list);
         }
     }
@@ -352,7 +405,12 @@ internal static partial class BiomePropMeshBuilder
         ContinuousTerrainField field,
         BorderGrid borderGrid,
         PlanetBodyKind bodyKind,
-        int wrapMarginCols)
+        int wrapMarginCols,
+        ShaderMaterial? sharedPropMaterial = null,
+        ShaderMaterial? sharedMicroScatterMaterial = null,
+        ShaderMaterial? sharedJungleFoliageMaterial = null,
+        ShaderMaterial? sharedJungleBarkMaterial = null,
+        ShaderMaterial? sharedFoliageCardMaterial = null)
     {
         ArgumentNullException.ThrowIfNull(propModelsRoot);
         ArgumentNullException.ThrowIfNull(session);
@@ -367,18 +425,19 @@ internal static partial class BiomePropMeshBuilder
             SnapshotBorderTiles(borderGrid),
             bodyKind,
             wrapMarginCols);
-        AttachContinuousWoodlandMultiMeshes(propModelsRoot, batch);
-    }
-
-    private static StandardMaterial3D CreateTreeMaterial()
-    {
-        StandardMaterial3D treeMaterial = HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.84f);
-        treeMaterial.MetallicSpecular = 0.08f;
-        return treeMaterial;
+        AttachContinuousWoodlandMultiMeshes(
+            propModelsRoot,
+            batch,
+            sharedPropMaterial,
+            sharedMicroScatterMaterial,
+            sharedJungleFoliageMaterial,
+            sharedJungleBarkMaterial,
+            sharedFoliageCardMaterial);
     }
 
     private static void CollectForestTileTrees(
         List<TreePlacement> coniferTarget,
+        List<TreePlacement> pineAltTarget,
         List<TreePlacement> tallCypressTarget,
         List<TreePlacement> broadleafTarget,
         List<TreePlacement> broadOakTarget,
@@ -393,7 +452,7 @@ internal static partial class BiomePropMeshBuilder
         TerrainVariant variant)
     {
         uint rng = unchecked((uint)seed) | 1u;
-        int candidateCount = leaveCenterClear ? 22 : (hasWoodlandNeighbor ? 28 : 22);
+        int candidateCount = leaveCenterClear ? 20 : (hasWoodlandNeighbor ? 26 : 20);
         float maxR = hasWoodlandNeighbor ? hexRadius * 1.04f : hexRadius * 0.74f;
         float baseAngle = ((rng & 0xFF) / 255.0f) * MathF.Tau;
         bool hasBirchMix = (variant.Index & 3) is 1 or 2;
@@ -444,7 +503,7 @@ internal static partial class BiomePropMeshBuilder
 
             uint speciesRoll = (rng >> 3) % 100u;
             bool isBirch = hasBirchMix && ((rng & 3u) == 0u);
-            if (speciesRoll < 10u)
+            if (speciesRoll < 14u)
             {
                 blossomTarget.Add(new TreePlacement
                 {
@@ -453,7 +512,7 @@ internal static partial class BiomePropMeshBuilder
                     TrunkColor = ResolveTrunkTint(rng),
                 });
             }
-            else if (speciesRoll < 28u)
+            else if (speciesRoll < 34u)
             {
                 broadOakTarget.Add(new TreePlacement
                 {
@@ -462,7 +521,7 @@ internal static partial class BiomePropMeshBuilder
                     TrunkColor = ResolveTrunkTint(rng),
                 });
             }
-            else if (isBirch || speciesRoll < 44u)
+            else if (isBirch || speciesRoll < 50u)
             {
                 broadleafTarget.Add(new TreePlacement
                 {
@@ -471,9 +530,18 @@ internal static partial class BiomePropMeshBuilder
                     TrunkColor = isBirch ? Color.FromHtml("#D2CCB8") : ResolveTrunkTint(rng),
                 });
             }
-            else if (speciesRoll < 68u)
+            else if (speciesRoll < 65u)
             {
                 tallCypressTarget.Add(new TreePlacement
+                {
+                    Transform = xform,
+                    FoliageColor = ResolveConiferTint(rng),
+                    TrunkColor = ResolveTrunkTint(rng),
+                });
+            }
+            else if (speciesRoll < 82u)
+            {
+                pineAltTarget.Add(new TreePlacement
                 {
                     Transform = xform,
                     FoliageColor = ResolveConiferTint(rng),
@@ -514,7 +582,7 @@ internal static partial class BiomePropMeshBuilder
         Node3D parent,
         string nodeName,
         ArrayMesh mesh,
-        StandardMaterial3D treeMaterial,
+        Material treeMaterial,
         List<TreePlacement> placements)
     {
         var multiMesh = new MultiMesh
@@ -547,7 +615,8 @@ internal static partial class BiomePropMeshBuilder
         string trunkName,
         ArrayMesh canopyMesh,
         ArrayMesh trunkMesh,
-        StandardMaterial3D treeMaterial,
+        Material canopyMaterial,
+        Material trunkMaterial,
         List<TreePlacement> placements)
     {
         var canopyMultiMesh = new MultiMesh
@@ -580,7 +649,7 @@ internal static partial class BiomePropMeshBuilder
         {
             Name = canopyName,
             Multimesh = canopyMultiMesh,
-            MaterialOverride = treeMaterial,
+            MaterialOverride = canopyMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         });
 
@@ -588,46 +657,8 @@ internal static partial class BiomePropMeshBuilder
         {
             Name = trunkName,
             Multimesh = trunkMultiMesh,
-            MaterialOverride = treeMaterial,
+            MaterialOverride = trunkMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         });
     }
-
-    private static Color ResolveConiferTint(uint rng) =>
-        (rng & 3) switch
-        {
-            0 => Color.FromHtml("#3C7E20"),
-            1 => Color.FromHtml("#4B8F27"),
-            2 => Color.FromHtml("#2F691A"),
-            _ => Color.FromHtml("#54972C"),
-        };
-
-    private static Color ResolveBroadleafTint(uint rng, bool isJungle) =>
-        isJungle
-            ? (rng & 3) switch
-            {
-                0 => Color.FromHtml("#3B802E"),
-                1 => Color.FromHtml("#4B9336"),
-                2 => Color.FromHtml("#2F6D2A"),
-                _ => Color.FromHtml("#5CA03B"),
-            }
-            : (rng & 3) switch
-            {
-                0 => Color.FromHtml("#649934"),
-                1 => Color.FromHtml("#74A63B"),
-                2 => Color.FromHtml("#50822B"),
-                _ => Color.FromHtml("#988E3F"),
-            };
-
-    private static Color ResolveBlossomTint(uint rng) =>
-        (rng & 3) switch
-        {
-            0 => Color.FromHtml("#F0A6B8"),
-            1 => Color.FromHtml("#F5C878"),
-            2 => Color.FromHtml("#E690AC"),
-            _ => Color.FromHtml("#F6DEC4"),
-        };
-
-    private static Color ResolveTrunkTint(uint rng) =>
-        (rng & 1) == 0 ? Color.FromHtml("#6B4B32") : Color.FromHtml("#573C27");
 }

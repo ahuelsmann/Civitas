@@ -97,7 +97,10 @@ internal static partial class BiomePropMeshBuilder
 
     public static void AttachContinuousExoticAndTerrainClusterMultiMeshes(
         Node3D propModelsRoot,
-        ExoticClusterPlacementBatch? batch)
+        ExoticClusterPlacementBatch? batch,
+        ShaderMaterial? sharedPropMaterial = null,
+        ShaderMaterial? sharedMicroScatterMaterial = null,
+        ShaderMaterial? sharedFoliageCardMaterial = null)
     {
         ArgumentNullException.ThrowIfNull(propModelsRoot);
         if (batch is null || batch.Chunks.Count == 0)
@@ -106,8 +109,10 @@ internal static partial class BiomePropMeshBuilder
         }
 
         StandardMaterial3D? stoneMaterial = null;
-        StandardMaterial3D? crispMaterial = null;
         StandardMaterial3D? glossyMaterial = null;
+        ShaderMaterial? propPbrMat = sharedPropMaterial;
+        ShaderMaterial? microScatterMat = sharedMicroScatterMaterial;
+        ShaderMaterial? foliageCardMat = sharedFoliageCardMaterial;
         ShaderMaterial? emissiveMaterial = null;
         var prototypes = new Dictionary<BiomeClusterKind, ClusterPrototypePair>();
 
@@ -124,36 +129,39 @@ internal static partial class BiomePropMeshBuilder
                 prototypes[kind] = proto;
             }
 
+            bool isMicroScatter = IsMicroScatterClusterKind(kind);
             bool isGlossyCrystalOrIce = kind is
                 BiomeClusterKind.CrystalCathedral or
                 BiomeClusterKind.CrystalOutcrop or
                 BiomeClusterKind.CryoIceArch or
                 BiomeClusterKind.CryoIceSpireCluster;
-            bool isCrispStylizedProp = kind is
-                BiomeClusterKind.WoodenWindmill or
-                BiomeClusterKind.GrasslandFloweringGrove or
-                BiomeClusterKind.DesertCactusCluster or
-                BiomeClusterKind.OasisPalmGrove or
-                BiomeClusterKind.MountainWaterfall or
-                BiomeClusterKind.TundraBorealPines or
-                BiomeClusterKind.CoastalLighthouse or
-                BiomeClusterKind.CoralReefAtoll;
+            bool isTexturedStoneAgeProp = IsStoneAgePropPbrClusterKind(kind) || kind is
+                BiomeClusterKind.WoodenWindmill or BiomeClusterKind.GrasslandFloweringGrove or
+                BiomeClusterKind.MountainWaterfall or BiomeClusterKind.CoastalLighthouse or BiomeClusterKind.CoralReefAtoll;
 
-            StandardMaterial3D shadedMat = isGlossyCrystalOrIce
+            Material shadedMat = isGlossyCrystalOrIce
                 ? (glossyMaterial ??= CreateClusterMaterial(roughness: 0.28f, specular: 0.68f))
-                : isCrispStylizedProp
-                    ? (crispMaterial ??= CreateCrispStylizedPropMaterial())
-                    : (stoneMaterial ??= CreateClusterMaterial(roughness: 0.72f, specular: 0.22f));
+                : IsFoliageCardClusterKind(kind)
+                    ? (foliageCardMat ??= FoliageCardFactory.CreateMaterial())
+                    : isMicroScatter
+                        ? (microScatterMat ??= PropPbrShaderFactory.CreatePropPbrMaterial(defaultLayer: PropPbrLayer.MossyBoulder, defaultUvScale: 2.2f))
+                        : isTexturedStoneAgeProp
+                            ? (propPbrMat ??= PropPbrShaderFactory.CreatePropPbrMaterial(defaultLayer: PropPbrLayer.GraniteRock, defaultUvScale: 1.8f))
+                            : (stoneMaterial ??= CreateClusterMaterial(roughness: 0.72f, specular: 0.22f));
 
-            AddClusterMultiMesh(
-                propModelsRoot,
-                $"ExoticCluster_{kind}_{cx}_{cz}_Shaded",
-                proto.ShadedMesh,
-                shadedMat,
-                placements,
-                useEmissiveColor: false);
+            if (proto.ShadedMesh.GetSurfaceCount() > 0)
+            {
+                string nodePrefix = isMicroScatter ? "MicroScatter_" : "ExoticCluster_";
+                AddClusterMultiMesh(
+                    propModelsRoot,
+                    $"{nodePrefix}{kind}_{cx}_{cz}_Shaded",
+                    proto.ShadedMesh,
+                    shadedMat,
+                    placements,
+                    useEmissiveColor: false);
+            }
 
-            if (proto.EmissiveMesh is { } emMesh)
+            if (proto.EmissiveMesh is { } emMesh && emMesh.GetSurfaceCount() > 0)
             {
                 emissiveMaterial ??= UnitPbrMaterialLibrary.GetEmissiveMaterial(1.55f);
                 AddClusterMultiMesh(
@@ -174,7 +182,10 @@ internal static partial class BiomePropMeshBuilder
         ContinuousTerrainField field,
         BorderGrid borderGrid,
         PlanetBodyKind bodyKind,
-        int wrapMarginCols)
+        int wrapMarginCols,
+        ShaderMaterial? sharedPropMaterial = null,
+        ShaderMaterial? sharedMicroScatterMaterial = null,
+        ShaderMaterial? sharedFoliageCardMaterial = null)
     {
         ArgumentNullException.ThrowIfNull(propModelsRoot);
         ArgumentNullException.ThrowIfNull(session);
@@ -189,7 +200,7 @@ internal static partial class BiomePropMeshBuilder
             SnapshotBorderTiles(borderGrid),
             bodyKind,
             wrapMarginCols);
-        AttachContinuousExoticAndTerrainClusterMultiMeshes(propModelsRoot, batch);
+        AttachContinuousExoticAndTerrainClusterMultiMeshes(propModelsRoot, batch, sharedPropMaterial, sharedMicroScatterMaterial, sharedFoliageCardMaterial);
     }
 
     private static StandardMaterial3D CreateClusterMaterial(float roughness, float specular)
@@ -210,15 +221,6 @@ internal static partial class BiomePropMeshBuilder
             Uv1TriplanarSharpness = 5.0f,
         };
     }
-
-    private static StandardMaterial3D CreateCrispStylizedPropMaterial() =>
-        new()
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            Roughness = 0.78f,
-            MetallicSpecular = 0.14f,
-        };
 
     private static void AddClusterMultiMesh(
         Node3D parent,
