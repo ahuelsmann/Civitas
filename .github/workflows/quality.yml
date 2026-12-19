@@ -82,7 +82,9 @@ jobs:
   mutation-shard:
     name: Mutation Testing (Civitas.Core / ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    # Run 50470975641 spent 21-32 min on per-test coverage alone.
+    # Measure complete shard runtimes while retaining the <20 min target (#91).
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
