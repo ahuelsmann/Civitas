@@ -76,6 +76,7 @@ internal sealed class ParallelAndGalaxyDemoTests
     }
 
     [Test]
+    [Category("GalaxyWide")]
     public async Task GalaxyWidePreloadSequentialAndParallelAreBitForBitIdenticalAndCoverAllSystems()
     {
         var homeDims = new HexMapDimensions(160, 128, wrapsEastWest: true);
@@ -122,6 +123,7 @@ internal sealed class ParallelAndGalaxyDemoTests
     }
 
     [Test]
+    [Category("GalaxyWide")]
     public void GalaxyWideDemoTraversalCanZoomIntoEveryStarSystemAndEveryPlanetSurface()
     {
         var homeDims = new HexMapDimensions(160, 128, wrapsEastWest: true);

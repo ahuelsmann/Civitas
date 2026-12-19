@@ -5,6 +5,7 @@
     "configuration": "Release",
     "mutation-level": "Standard",
     "coverage-analysis": "perTest",
+    "test-case-filter": "TestCategory!=GalaxyWide",
     "reporters": [
       "progress",
       "cleartext",
