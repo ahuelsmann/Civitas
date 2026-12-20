@@ -99,7 +99,7 @@ public partial class Main : Node3D
             Redo: TryRedoFromAction,
             ToggleGrid: ToggleGridVisibility,
             ToggleOrbits: ToggleOrbitsVisibility,
-            ToggleViewMode: () => _cameraRig.ToggleViewMode(),
+            ToggleViewMode: ToggleViewModeFromAction,
             CycleTimeOfDay: CycleTimeOfDayFromAction,
             EndTurn: EndTurnFromAction,
             OpenOrSwitchLedger: tab => HandleLedgerTabAction(tab, toggleIfSame: false),
@@ -174,11 +174,7 @@ public partial class Main : Node3D
             _sceneBuilder.GetGalaxyFocusCenter,
             _sceneBuilder.GetPanBounds,
             _sceneBuilder.GetParentScaleFocusCenter,
-#if DEBUG
-            () => _figureToolbox.IsDragging,
-#else
-            static () => false,
-#endif
+            IsExternalCameraDragActive,
             IsPendingScaleTransition, _sceneBuilder.GetPlanetWrapMaxOrthoSize);
 
         ApplyStartupSceneAndCameraSettings(startupSettings);
@@ -406,7 +402,7 @@ public partial class Main : Node3D
         SyncOverlayDockLayouts();
         UpdateYieldOverlayState(activeScale, settlerSelectedAlive);
 
-        _hud.UpdateZoomProgress(_cameraRig.GlobalZoomProgress, activeScale);
+        SyncCameraHudState(activeScale);
         ProcessAudio(delta);
 
         if (_capturePreviewPath is not null && --_capturePreviewFrameCountdown <= 0)

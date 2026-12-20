@@ -9,6 +9,9 @@ public partial class MultiScaleCameraRig
 {
     private const MouseButtonMask ChordPanMask = MouseButtonMask.Left | MouseButtonMask.Right;
 
+    internal void SuppressYawKeyEUntilRelease() =>
+        _suppressedYawKeyE = true;
+
     private void HandleMouseButton(InputEventMouseButton mouseButton)
     {
         MouseButtonMask pressedButtons = Input.GetMouseButtonMask() | mouseButton.ButtonMask;
@@ -22,7 +25,9 @@ public partial class MultiScaleCameraRig
             if (touchesChord)
             {
                 _isChordPanning = true;
+                _isMiddleDragging = false;
                 _isRightDragging = false;
+                _isAltRightOrbiting = false;
                 _suppressOrbitUntilRightRelease = true;
                 return;
             }
@@ -33,6 +38,7 @@ public partial class MultiScaleCameraRig
             if (mouseButton.ButtonIndex == MouseButton.Right)
             {
                 _isRightDragging = false;
+                _isAltRightOrbiting = false;
                 _suppressOrbitUntilRightRelease = false;
                 return;
             }
@@ -46,13 +52,16 @@ public partial class MultiScaleCameraRig
 
         if (mouseButton.ButtonIndex == MouseButton.Right)
         {
-            if (mouseButton.Pressed && (_suppressRightDragOrbitResolver?.Invoke() ?? false))
+            bool altOrbit = mouseButton.Pressed && (mouseButton.AltPressed || Input.IsKeyPressed(Key.Alt));
+            if (mouseButton.Pressed && !altOrbit && (_suppressRightDragOrbitResolver?.Invoke() ?? false))
             {
                 _isRightDragging = false;
+                _isAltRightOrbiting = false;
                 return;
             }
 
             _isRightDragging = mouseButton.Pressed;
+            _isAltRightOrbiting = altOrbit;
             return;
         }
 
@@ -79,7 +88,9 @@ public partial class MultiScaleCameraRig
         if (chordHeld)
         {
             _isChordPanning = true;
+            _isMiddleDragging = false;
             _isRightDragging = false;
+            _isAltRightOrbiting = false;
             _suppressOrbitUntilRightRelease = true;
         }
         else
@@ -90,6 +101,7 @@ public partial class MultiScaleCameraRig
         if ((mouseMotion.ButtonMask & MouseButtonMask.Right) == 0)
         {
             _isRightDragging = false;
+            _isAltRightOrbiting = false;
             _suppressOrbitUntilRightRelease = false;
         }
 
@@ -98,16 +110,29 @@ public partial class MultiScaleCameraRig
             _isMiddleDragging = false;
         }
 
-        if (_isRightDragging && !_isChordPanning && !_suppressOrbitUntilRightRelease)
-        {
-            _targetYawDegrees -= mouseMotion.Relative.X * MouseRotateSensitivity;
-            ClearPendingZoomTarget();
-        }
-
-        if (_isMiddleDragging || _isChordPanning)
+        bool isOrbitDrag =
+            _isMiddleDragging ||
+            (_isRightDragging && !_isChordPanning && (!_suppressOrbitUntilRightRelease || _isAltRightOrbiting));
+        if (_isChordPanning)
         {
             PanByScreenDelta(mouseMotion.Relative);
             ClearPendingZoomTarget();
+        }
+        else if (isOrbitDrag)
+        {
+            OrbitByScreenDelta(mouseMotion.Relative);
+            ClearPendingZoomTarget();
+        }
+    }
+
+    private void OrbitByScreenDelta(Vector2 relativeDelta)
+    {
+        _targetYawDegrees -= relativeDelta.X * MouseRotateSensitivity;
+        if (_viewMode == CameraViewMode.Isometric25D)
+        {
+            _targetPitchDegrees = CameraOrientationMath.ClampPitchDegrees(
+                _activeScale,
+                _targetPitchDegrees + (relativeDelta.Y * MousePitchSensitivity));
         }
     }
 
@@ -159,10 +184,32 @@ public partial class MultiScaleCameraRig
             ClearPendingZoomTarget();
         }
 
-        if (Input.IsKeyPressed(Key.E))
+        if (Input.IsKeyPressed(Key.E) && !_suppressedYawKeyE)
         {
             _targetYawDegrees -= YawDegreesPerSecond * dt;
             ClearPendingZoomTarget();
+        }
+
+        if (_viewMode == CameraViewMode.Isometric25D)
+        {
+            float pitchDirection = 0.0f;
+            if (Input.IsKeyPressed(Key.Pageup))
+            {
+                pitchDirection += 1.0f;
+            }
+
+            if (Input.IsKeyPressed(Key.Pagedown))
+            {
+                pitchDirection -= 1.0f;
+            }
+
+            if (pitchDirection != 0.0f)
+            {
+                _targetPitchDegrees = CameraOrientationMath.ClampPitchDegrees(
+                    _activeScale,
+                    _targetPitchDegrees + (pitchDirection * PitchDegreesPerSecond * dt));
+                ClearPendingZoomTarget();
+            }
         }
     }
 
@@ -226,7 +273,14 @@ public partial class MultiScaleCameraRig
         }
 
         float aspectRatio = GetViewportAspectRatio();
-        float worstCasePitchRad = Mathf.DegToRad(IsometricPitchDegrees);
+        float renderedPitch = float.IsFinite(_currentPitchDegrees)
+            ? Math.Clamp(
+                _currentPitchDegrees,
+                CameraOrientationMath.GetPitchBounds(MapScale.Planet).MinPitchDegrees,
+                TopDownPitchDegrees)
+            : IsometricPitchDegrees;
+        float pitchDegreesForWrap = MathF.Min(IsometricPitchDegrees, renderedPitch);
+        float worstCasePitchRad = Mathf.DegToRad(pitchDegreesForWrap);
         float resolved = _planetMaxOrthoSizeResolver(aspectRatio, worstCasePitchRad, PlanetMaxOrthoSize, PlanetMinOrthoSize);
         return float.IsFinite(resolved)
             ? Math.Clamp(resolved, PlanetMinOrthoSize, PlanetMaxOrthoSize)

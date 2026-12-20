@@ -113,7 +113,8 @@ public partial class Main
 
             if (mouseButton.ButtonIndex == MouseButton.Right)
             {
-                if (mouseButton.Pressed && CanStartMovePathDrag(activeScale))
+                bool altPressed = mouseButton.AltPressed || Input.IsKeyPressed(Key.Alt);
+                if (mouseButton.Pressed && !altPressed && CanStartMovePathDrag(activeScale))
                 {
                     _isDraggingMovePath = true;
                     UpdateMovePathDragPreview(mouseButton.Position);
@@ -240,8 +241,12 @@ public partial class Main
         switch (keyEvent.Keycode)
         {
             case Key.Tab:
-                _cameraRig.ToggleViewMode();
-                GetViewport().SetInputAsHandled();
+                if (!IsExternalCameraDragActive())
+                {
+                    _cameraRig.ToggleViewMode();
+                    GetViewport().SetInputAsHandled();
+                }
+
                 break;
 
             case Key.G:
@@ -289,11 +294,14 @@ public partial class Main
             case Key.E:
                 if (_cameraRig.ActiveScale == MapScale.Planet && ResolveSelectedPlanetUnit() is { } primaryUnit)
                 {
+                    _cameraRig.SuppressYawKeyEUntilRelease();
                     TryExecuteUnitActionFromAction(primaryUnit.Spec.PrimaryActionKind);
                     GetViewport().SetInputAsHandled();
                 }
-                else if (_cameraRig.ActiveScale is MapScale.StarSystem or MapScale.Galaxy)
+                else if (_cameraRig.ActiveScale is MapScale.StarSystem or MapScale.Galaxy &&
+                         ResolveSelectedSpaceUnit(_cameraRig.ActiveScale) is { Kind: SpaceUnitKind.SensorBuoy })
                 {
+                    _cameraRig.SuppressYawKeyEUntilRelease();
                     TryDeploySensorBuoyFromAction();
                     GetViewport().SetInputAsHandled();
                 }
@@ -453,8 +461,24 @@ public partial class Main
                 break;
 
             case Key.R:
-                _cameraRig.ResetView();
-                GetViewport().SetInputAsHandled();
+                if (!IsExternalCameraDragActive())
+                {
+                    _cameraRig.ResetView();
+                    GetViewport().SetInputAsHandled();
+                }
+
+                break;
+
+            case Key.Home:
+                if (!IsExternalCameraDragActive() &&
+                    !keyEvent.CtrlPressed &&
+                    !keyEvent.AltPressed &&
+                    !keyEvent.MetaPressed)
+                {
+                    _cameraRig.AlignToNorth();
+                    GetViewport().SetInputAsHandled();
+                }
+
                 break;
 
             case Key.Escape:
@@ -489,6 +513,13 @@ public partial class Main
                 break;
         }
     }
+
+    private bool IsExternalCameraDragActive() =>
+#if DEBUG
+        _isDraggingMovePath || _figureToolbox.IsDragging;
+#else
+        _isDraggingMovePath;
+#endif
 
     private bool ShouldSuppressRightOrbit() =>
         CanStartMovePathDrag(_cameraRig.ActiveScale);
@@ -608,6 +639,22 @@ public partial class Main
         }
 
         RefreshHudAndWorld();
+    }
+
+    private void ToggleViewModeFromAction()
+    {
+        if (!IsExternalCameraDragActive())
+        {
+            _cameraRig.ToggleViewMode();
+        }
+    }
+
+    private void AlignToNorthFromAction()
+    {
+        if (!IsExternalCameraDragActive())
+        {
+            _cameraRig.AlignToNorth();
+        }
     }
 
     private static bool TryMapLedgerTab(Key keycode, out LedgerTabKind tab)

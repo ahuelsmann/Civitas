@@ -350,4 +350,10 @@ public partial class Main
         _developerTools.SetDockBounds(topBarBottom, rightObstacleLeft, rightObstacleBottom);
 #endif
     }
+
+    private void SyncCameraHudState(MapScale activeScale)
+    {
+        _hud.UpdateZoomProgress(_cameraRig.GlobalZoomProgress, activeScale);
+        _hud.UpdateCameraOrientation(_cameraRig.YawDegrees, _cameraRig.PitchDegrees, _cameraRig.ViewMode);
+    }
 }

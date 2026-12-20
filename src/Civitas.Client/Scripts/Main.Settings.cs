@@ -78,6 +78,7 @@ public partial class Main
 
     private void ApplyStartupSceneAndCameraSettings(UserSettings settings)
     {
+        _hud.SetCompassAlignNorthCallback(AlignToNorthFromAction);
         _cameraRig.SetViewMode(settings.GetCameraViewMode(), immediate: true);
         _cameraRig.SetNavigationSpeeds(settings.ZoomSpeed, settings.PanSpeed);
         _sceneBuilder.SetTerrainSurfaceStyle(settings.TerrainSurfaceStyle);

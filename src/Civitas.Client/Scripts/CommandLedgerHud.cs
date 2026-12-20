@@ -658,8 +658,8 @@ public partial class CommandLedgerHud : CanvasLayer
             _contextCardPanel.OffsetRight = 10.0f + cardWidth;
 
             float bottomOffset = width > 0.0f && width < 640.0f
-                ? -156.0f
-                : (width > 0.0f && width < 1180.0f ? -96.0f : -10.0f);
+                ? -172.0f
+                : (width > 0.0f && width < 1180.0f ? -116.0f : -10.0f);
             _contextCardPanel.OffsetBottom = bottomOffset;
 
             if (_inspectorPropertiesGrid is not null)
