@@ -80,6 +80,27 @@ class MutationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing source"):
             self.check()
 
+    def test_split_preserves_exact_union_and_matrix(self):
+        files = {folders[0] + "/Example.cs" for folders in mutation.SHARDS.values()}
+        for _, paths in mutation.SPLITS.values():
+            files.update(paths)
+        groups = mutation.roster(files)
+        self.assertEqual(set().union(*groups.values()), files)
+        self.assertEqual(sum(map(len, groups.values())), len(files))
+        matrix = next(line for line in Path(".github/workflows/quality.yml").read_text(
+            encoding="utf-8").splitlines() if line.strip().startswith("shard: ["))
+        self.assertCountEqual(matrix.strip()[8:-1].split(", "), groups.keys())
+
+    def test_stale_or_overlapping_split_fails(self):
+        with patch.object(mutation, "SHARDS", {"a": ("A",)}):
+            split = ("a", {"A/file.cs"})
+            with patch.object(mutation, "SPLITS", {"b": split, "c": split}):
+                with self.assertRaisesRegex(ValueError, "split: b"):
+                    mutation.roster(["A/other.cs"])
+                with self.assertRaisesRegex(ValueError, "split: c"):
+                    mutation.roster(["A/file.cs", "A/other.cs"])
+
+    @patch.object(mutation, "SPLITS", {})
     def test_roster_rejects_unknown_folder_overlap_and_empty_shard(self):
         with patch.object(mutation, "SHARDS", {"a": ("A", "B"), "b": ("B", "C")}):
             for paths in (["D/file.cs"], ["B/file.cs"], ["A/file.cs"]):

@@ -9,9 +9,37 @@ CORE = "src/Civitas.Core/"
 CONFIG = Path("stryker-config.json")
 SHARDS = {
     "terrain": ("Generation", "World", "Weather"),
-    "simulation": ("Simulation", "AI", "Events"),
+    "simulation": ("Simulation",),
+    "agents": ("AI", "Events"),
     "settlements": ("Catalogs", "City", "Economy", "Sites"),
     "space": ("Space", "Units", "Universe", "Progression", "Improvements"),
+}
+# Split the two timeout-prone groups by whole source files. New files stay
+# with their folder owner unless explicitly moved to a smaller shard.
+SPLITS = {
+    "biomes": ("terrain", {
+        "Generation/PlanetMapGenerator.BiomeBands.cs",
+        "Generation/PlanetMapGenerator.Biomes.cs",
+        "Generation/PlanetMapGenerator.CatalogBiomes.cs",
+        "Generation/PlanetMapGenerator.ExoticArchetypes.cs",
+        "Generation/PlanetMapGenerator.EarthTemplateV4.cs",
+        "Generation/PlanetMapGenerator.MarsV4.cs",
+    }),
+    "planets": ("terrain", {
+        "Generation/PlanetMapGenerator.cs",
+        "Generation/PlanetMapGenerator.BordersAndDeposits.cs",
+        "Generation/PlanetMapGenerator.Continents.cs",
+        "Generation/PlanetMapGenerator.DepositTables.cs",
+        "Generation/PlanetMapGenerator.Foothills.cs",
+        "Generation/PlanetMapGenerator.Parallel.cs",
+        "Generation/PlanetMapGenerator.Rivers.cs",
+    }),
+    "actions": ("simulation", {
+        "Simulation/PlanetTurnSession.RivalsAndWeather.cs",
+        "Simulation/PlanetTurnSession.SitesAndCities.cs",
+        "Simulation/PlanetTurnSession.UnitsAndActions.cs",
+        "Simulation/PlanetTurnSession.Yields.cs",
+    }),
 }
 DETECTED = {"Killed", "Timeout"}
 VALID = DETECTED | {"Survived", "NoCoverage"}
@@ -30,6 +58,11 @@ def roster(files):
                   if path.startswith(tuple(folder + "/" for folder in folders))]
         require(len(owners) == 1, f"{path} must have exactly one owner, got {owners}")
         groups[owners[0]].add(path)
+    for target, (source, paths) in SPLITS.items():
+        require(target not in groups and source in SHARDS and paths <= groups[source],
+                f"Invalid, overlapping or stale split: {target}")
+        groups[source] -= paths
+        groups[target] = paths.copy()
     require(all(groups.values()), "Empty Core mutation shard")
     return groups
 

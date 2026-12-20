@@ -94,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [terrain, simulation, settlements, space]
+        shard: [terrain, biomes, planets, simulation, actions, agents, settlements, space]
 
     steps:
       - name: Checkout repository
