@@ -436,7 +436,8 @@ internal sealed partial class DayNightWeatherController : IDisposable
         DirectionalLight3D? sunLight,
         DirectionalLight3D? fillLight,
         Godot.Environment? worldEnvironment,
-        CityMapSceneRenderer cityRenderer)
+        CityMapSceneRenderer cityRenderer,
+        bool isSymbolic2DMode = false)
     {
         ArgumentNullException.ThrowIfNull(skin);
         ArgumentNullException.ThrowIfNull(cityRenderer);
@@ -447,7 +448,7 @@ internal sealed partial class DayNightWeatherController : IDisposable
 
         UpdateCyclePhase(cycleDeltaSeconds);
         bool isSpaceScale = activeScale is MapScale.StarSystem or MapScale.Galaxy;
-        ApplyLightingAndEnvironment(isSpaceScale, skin, sunLight, fillLight, worldEnvironment);
+        ApplyLightingAndEnvironment(activeScale, isSpaceScale, isSymbolic2DMode, skin, sunLight, fillLight, worldEnvironment);
 
         float nightFactor = isSpaceScale ? 0.0f : _nightLightFactor;
         cityRenderer.UpdateNightLighting(nightFactor);

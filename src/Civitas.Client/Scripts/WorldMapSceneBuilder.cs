@@ -51,6 +51,8 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private readonly WildlifeController _wildlifeController = new();
     private readonly ResourceLandmarkController _resourceLandmarkController = new();
     private readonly PropLodController _propLodController = new();
+    private readonly AlienPlanetAtmosphereController _alienAtmosphere = new();
+    private readonly AlienWonderAnimator _alienWonderAnimator = new();
     private HexCoord? _activeCityPlanetCoord;
 
     private bool _isGridVisible;
@@ -73,6 +75,8 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private Node3D? _planetPropModels;
     private Node3D? _planetWildlifeRoot;
     private Node3D? _planetLivingResourcesRoot;
+    private Node3D? _planetWondersRoot;
+    private Node3D? _planetAlienAtmosphereRoot;
     private MeshInstance3D? _planetBorder3DMesh;
     private MeshInstance3D? _planetCrossingBeaconsMesh;
     private MeshInstance3D? _planetGrid3DLines;
@@ -265,15 +269,22 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         DirectionalLight3D? fillLight,
         Godot.Environment? worldEnvironment)
     {
-        _dayNightWeather.Update(deltaSeconds, activeScale, _visualSkin, sunLight, fillLight, worldEnvironment, _cityRenderer);
+        _dayNightWeather.Update(deltaSeconds, activeScale, _visualSkin, sunLight, fillLight, worldEnvironment, _cityRenderer, _isSymbolic2DMode);
     }
 
-    public void UpdateSpaceVisuals(double deltaSeconds, double elapsedSeconds, MapScale activeScale, float orthoSize = 13.0f)
+    public void UpdateSpaceVisuals(
+        double deltaSeconds,
+        double elapsedSeconds,
+        MapScale activeScale,
+        float orthoSize = 13.0f,
+        Vector3? cameraTargetPos = null)
     {
         _spaceAnimator.Update(deltaSeconds, elapsedSeconds, activeScale);
         _unitIdleAnimator.Update(elapsedSeconds, activeScale);
         _wildlifeController.UpdateZoomLod(activeScale, orthoSize, _isSymbolic2DMode);
         _propLodController.UpdateZoomLod(_planetPropModels, activeScale, orthoSize, _isSymbolic2DMode);
+        _alienWonderAnimator.Update(elapsedSeconds, activeScale, _isSymbolic2DMode);
+        _alienAtmosphere.Update(activeScale, _isSymbolic2DMode, cameraTargetPos, orthoSize);
     }
 
     public void SetVisualSkin(VisualSkin3DId skinId)
@@ -545,6 +556,8 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         _wildlifeController.Dispose();
         _resourceLandmarkController.Dispose();
         _propLodController.Dispose();
+        _alienAtmosphere.Dispose();
+        _alienWonderAnimator.Dispose();
         _dayNightWeather.Dispose();
         _cityRenderer.Dispose();
         _models.Dispose();
@@ -564,6 +577,8 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         if (_planetPropModels is not null) _planetPropModels.Visible = is3D;
         if (_planetWildlifeRoot is not null) _planetWildlifeRoot.Visible = is3D;
         if (_planetLivingResourcesRoot is not null) _planetLivingResourcesRoot.Visible = is3D;
+        if (_planetWondersRoot is not null) _planetWondersRoot.Visible = is3D;
+        if (_planetAlienAtmosphereRoot is not null) _planetAlienAtmosphereRoot.Visible = is3D;
         if (_planetBorder3DMesh is not null) _planetBorder3DMesh.Visible = is3D;
         if (_planetCrossingBeaconsMesh is not null) _planetCrossingBeaconsMesh.Visible = is3D;
         if (_planetFog3DMistMesh is not null) _planetFog3DMistMesh.Visible = is3D && _isFogEnabled;

@@ -1,3 +1,4 @@
+using Civitas.Application.Presentation;
 using Civitas.Core.Generation;
 using Civitas.Core.Universe;
 using Godot;
@@ -86,7 +87,16 @@ internal sealed record PlanetVisualTheme(
     Color MistBaseColor,
     Color MistHighlightColor,
     Color MistShadowColor,
-    Color MistHazeColor);
+    Color MistHazeColor)
+{
+    public AlienPlanetVisualProfile? ApplicationProfile { get; init; }
+}
+
+internal static class RgbColorExtensions
+{
+    public static Color ToGodotColor(this RgbColor color, float alpha = 1.0f) =>
+        new(color.R, color.G, color.B, alpha);
+}
 
 internal static class PlanetVisualArchetypeCatalog
 {
@@ -325,6 +335,23 @@ internal static class PlanetVisualArchetypeCatalog
         string? planetName = null,
         bool isHomeSystem = false)
     {
+        AlienPlanetVisualProfile appProfile = AlienPlanetVisualProfileCatalog.Resolve(
+            planetArchetypeId,
+            planetKind,
+            bodyKind,
+            planetName,
+            isHomeSystem);
+        PlanetVisualTheme theme = ResolveThemeCore(planetArchetypeId, planetKind, bodyKind, planetName, isHomeSystem);
+        return theme with { ApplicationProfile = appProfile };
+    }
+
+    private static PlanetVisualTheme ResolveThemeCore(
+        string? planetArchetypeId,
+        PlanetKind planetKind,
+        PlanetBodyKind bodyKind,
+        string? planetName,
+        bool isHomeSystem)
+    {
         if (isHomeSystem && !string.IsNullOrWhiteSpace(planetName))
         {
             switch (planetName)
@@ -374,6 +401,8 @@ internal static class PlanetVisualArchetypeCatalog
                     return VenusTheme;
                 case "planet.mars":
                     return MarsTheme;
+                case "planet.arid_mars":
+                    return MarsTheme with { Archetype = PlanetVisualArchetype.AridFrontier };
                 case "planet.lunar_moon":
                     return LunaTheme;
                 case "planet.earth_like":

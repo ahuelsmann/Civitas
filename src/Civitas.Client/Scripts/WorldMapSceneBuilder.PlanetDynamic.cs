@@ -554,5 +554,10 @@ internal sealed partial class WorldMapSceneBuilder
                 occupiedCenterCoords,
                 _isSymbolic2DMode);
         }
+
+        AlienWonderBuilder.UpdateFogVisibility(
+            _planetWondersRoot,
+            _isFogEnabled,
+            (col, row) => GetVisualVisibility(Session.Fog, col, row));
     }
 }

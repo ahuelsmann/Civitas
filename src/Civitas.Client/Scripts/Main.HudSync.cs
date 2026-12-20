@@ -298,6 +298,7 @@ public partial class Main
         _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
 
         ApplySkinEnvironmentAndLighting(activeScale);
+        _sceneBuilder.UpdateSpaceVisuals(0.0, _elapsedSeconds, activeScale, _cameraRig.OrthoSize, _cameraRig.TargetPosition);
         PlayScaleTransitionCue();
         UpdateAmbienceFromCamera(force: true);
 

@@ -252,6 +252,38 @@ internal sealed partial class ContinuousTerrainField
             finalColor = finalColor.Lerp(bandAccent, bandWave * 0.42f);
         }
 
+        if (_visualTheme.ApplicationProfile is { MacroTerrain: { } macro } &&
+            (macro.EnableCanyons || macro.EnableImpactCraters || macro.EnableTerracedPlateaus || macro.EnableHighContrastBasins))
+        {
+            float lonNorm = _wrapPeriodX > 0.01f
+                ? WrapWorldX(wx) / _wrapPeriodX
+                : Math.Clamp(wx / MathF.Max(1.0f, _dimensions.Width * _colSpacing), 0.0f, 0.9999f);
+            AlienMacroGeographySample geo = AlienMacroGeographyCalculator.Evaluate(
+                _planetSeed,
+                macro,
+                lonNorm,
+                latNorm,
+                rollingNoise,
+                ridgeNoise,
+                hillsN,
+                mountainN);
+            bedY += geo.ElevationDelta;
+            if (geo.BasinContrastMask > 0.01f)
+            {
+                finalColor = finalColor.Lerp(macro.BasinContrastColor.ToGodotColor(), geo.BasinContrastMask * 0.58f);
+            }
+
+            if (geo.RimContrastMask > 0.01f)
+            {
+                finalColor = finalColor.Lerp(macro.RidgeContrastColor.ToGodotColor(), geo.RimContrastMask * 0.52f);
+            }
+
+            if (geo.AnomalyGlowMask > 0.01f)
+            {
+                finalColor = finalColor.Lerp(macro.AnomalyAccentColor.ToGodotColor(), geo.AnomalyGlowMask * 0.42f);
+            }
+        }
+
         var weights = default(BiomeWeightAccumulator);
         if (_visualTheme.Archetype == PlanetVisualArchetype.CrystalWorld)
         {
@@ -274,5 +306,69 @@ internal sealed partial class ContinuousTerrainField
 
         (Color bw0, Color bw1, Color bw2) = weights.ToNormalizedColors();
         return (MathF.Max(0.05f, bedY), finalColor, bw0, bw1, bw2);
+    }
+
+    private void ApplyAlienMacroGeographyToWetPlanet(
+        float wx,
+        float wz,
+        float rollingNoise,
+        float ridgeNoise,
+        float hillsN,
+        float mountainN,
+        float interiorMask,
+        ref float fullLandY,
+        ref Color finalColor,
+        ref BiomeWeightAccumulator biomeWeights)
+    {
+        if (_visualTheme.Archetype == PlanetVisualArchetype.Earth ||
+            _visualTheme.ApplicationProfile is not { MacroTerrain: { } macro } ||
+            (!macro.EnableCanyons && !macro.EnableImpactCraters && !macro.EnableTerracedPlateaus && !macro.EnableHighContrastBasins))
+        {
+            return;
+        }
+
+        float heightWorld = MathF.Max(1.0f, (_dimensions.Height - 1) * _rowSpacing);
+        float latNorm = ((2.0f * wz) / heightWorld) - 1.0f;
+        float lonNorm = _wrapPeriodX > 0.01f
+            ? WrapWorldX(wx) / _wrapPeriodX
+            : Math.Clamp(wx / MathF.Max(1.0f, _dimensions.Width * _colSpacing), 0.0f, 0.9999f);
+
+        AlienMacroGeographySample geo = AlienMacroGeographyCalculator.Evaluate(
+            _planetSeed,
+            macro,
+            lonNorm,
+            latNorm,
+            rollingNoise,
+            ridgeNoise,
+            hillsN,
+            mountainN);
+
+        fullLandY = MathF.Max(0.08f, fullLandY + (geo.ElevationDelta * interiorMask));
+        if (interiorMask > 0.08f)
+        {
+            if (geo.BasinContrastMask > 0.01f)
+            {
+                finalColor = finalColor.Lerp(macro.BasinContrastColor.ToGodotColor(), geo.BasinContrastMask * interiorMask * 0.62f);
+                if (_visualTheme.Archetype == PlanetVisualArchetype.LavaWorld)
+                {
+                    biomeWeights.BlendTowards(BiomePbrLayer.LunarMare, geo.BasinContrastMask * 0.45f);
+                }
+                else if (_visualTheme.Archetype == PlanetVisualArchetype.BioAlienWorld)
+                {
+                    biomeWeights.BlendTowards(BiomePbrLayer.BioAlienFloor, geo.BasinContrastMask * 0.45f);
+                }
+            }
+
+            if (geo.RimContrastMask > 0.01f)
+            {
+                finalColor = finalColor.Lerp(macro.RidgeContrastColor.ToGodotColor(), geo.RimContrastMask * interiorMask * 0.50f);
+                biomeWeights.BlendTowards(BiomePbrLayer.Rocky, geo.RimContrastMask * 0.35f);
+            }
+
+            if (geo.AnomalyGlowMask > 0.01f)
+            {
+                finalColor = finalColor.Lerp(macro.AnomalyAccentColor.ToGodotColor(), geo.AnomalyGlowMask * interiorMask * 0.38f);
+            }
+        }
     }
 }

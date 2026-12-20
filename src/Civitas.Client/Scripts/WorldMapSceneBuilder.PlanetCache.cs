@@ -50,6 +50,8 @@ internal sealed partial class WorldMapSceneBuilder
                 cached.LastUsedStamp = ++_planetLayerUseStamp;
                 RestorePlanetLayerState(cached.State);
                 _dayNightWeather.RestorePlanetRoots(cached.State.AtmosphereRoots, PlanetWrapPeriodX);
+                _alienWonderAnimator.RestoreFromRoot(_planetWondersRoot);
+                _alienAtmosphere.RestoreAtmosphereRoot(_planetAlienAtmosphereRoot, _activePlanetVisualTheme);
                 if (_isSymbolic2DMode)
                 {
                     EnsurePlanet2DLayerBuilt();
@@ -97,6 +99,8 @@ internal sealed partial class WorldMapSceneBuilder
     public void ClearPlanetLayerCache()
     {
         ClearWarmPreparedCache();
+        _alienWonderAnimator.Clear();
+        _alienAtmosphere.RestoreAtmosphereRoot(null, null);
         foreach (PlanetLayerCacheEntry entry in _planetLayerCache.Values)
         {
             _propLodController.InvalidateRoot(entry.State.PropModels);
@@ -392,6 +396,8 @@ internal sealed partial class WorldMapSceneBuilder
         PropModels = _planetPropModels,
         WildlifeRoot = _planetWildlifeRoot,
         LivingResourcesRoot = _planetLivingResourcesRoot,
+        WondersRoot = _planetWondersRoot,
+        AlienAtmosphereRoot = _planetAlienAtmosphereRoot,
         Border3DMesh = _planetBorder3DMesh,
         CrossingBeaconsMesh = _planetCrossingBeaconsMesh,
         Grid3DLines = _planetGrid3DLines,
@@ -451,6 +457,8 @@ internal sealed partial class WorldMapSceneBuilder
         _propLodController.InvalidateRoot(_planetPropModels);
         _planetWildlifeRoot = state.WildlifeRoot;
         _planetLivingResourcesRoot = state.LivingResourcesRoot;
+        _planetWondersRoot = state.WondersRoot;
+        _planetAlienAtmosphereRoot = state.AlienAtmosphereRoot;
         _planetBorder3DMesh = state.Border3DMesh;
         _planetCrossingBeaconsMesh = state.CrossingBeaconsMesh;
         _planetGrid3DLines = state.Grid3DLines;
@@ -510,6 +518,8 @@ internal sealed partial class WorldMapSceneBuilder
         public Node3D? PropModels { get; init; }
         public Node3D? WildlifeRoot { get; init; }
         public Node3D? LivingResourcesRoot { get; init; }
+        public Node3D? WondersRoot { get; init; }
+        public Node3D? AlienAtmosphereRoot { get; init; }
         public MeshInstance3D? Border3DMesh { get; init; }
         public MeshInstance3D? CrossingBeaconsMesh { get; init; }
         public MeshInstance3D? Grid3DLines { get; init; }

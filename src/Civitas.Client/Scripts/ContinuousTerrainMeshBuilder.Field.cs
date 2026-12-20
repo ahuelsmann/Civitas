@@ -508,12 +508,24 @@ internal sealed partial class ContinuousTerrainField
         float marshDip = marshN * 0.055f;
 
         float fullLandY = baseLandY + ((meadowRelief + hillsLift + mtnLift + volcanoLift + dunesLift - marshDip) * interiorMask);
+        Color macroColorBoost = baseLandCol;
+        ApplyAlienMacroGeographyToWetPlanet(
+            wx,
+            worldZ,
+            rollingNoise,
+            ridgeNoise,
+            hillsN,
+            mountainN,
+            interiorMask,
+            ref fullLandY,
+            ref macroColorBoost,
+            ref biomeWeights);
         float bedY = _hasLiquidOcean
             ? Mathf.Lerp(-0.11f, fullLandY, shoreRamp)
             : fullLandY;
 
         // Biome -> Golden Beach -> Granite Slope -> Snow Cap color blending.
-        Color finalColor = baseLandCol;
+        Color finalColor = macroColorBoost;
         if (_hasLiquidOcean)
         {
             float beachBand = SmoothStep(0.74f, 0.53f, landWeight) * (1.0f - Math.Clamp(mountainN * 1.4f, 0.0f, 0.85f)) * (1.0f - Math.Clamp(marshN, 0.0f, 0.8f));

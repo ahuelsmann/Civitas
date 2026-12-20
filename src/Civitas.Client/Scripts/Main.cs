@@ -320,7 +320,7 @@ public partial class Main : Node3D
         }
 
         _sceneBuilder.UpdateSelectionVisualPulse(_elapsedSeconds, anyUnitSelected);
-        _sceneBuilder.UpdateSpaceVisuals(delta, _elapsedSeconds, activeScale, _cameraRig.OrthoSize);
+        _sceneBuilder.UpdateSpaceVisuals(delta, _elapsedSeconds, activeScale, _cameraRig.OrthoSize, _cameraRig.TargetPosition);
         _sceneBuilder.UpdateDayNightAndWeather(delta, activeScale, _sunLight, _fillLight, _worldEnvironment);
 
         MouseButtonMask heldButtons = Input.GetMouseButtonMask();
@@ -685,6 +685,8 @@ public partial class Main : Node3D
             _worldEnvironment.TonemapAgxWhite = skin.TonemapWhite;
             _worldEnvironment.TonemapAgxContrast = skin.TonemapAgxContrast;
             _worldEnvironment.SsaoEnabled = !isSpace;
+            _worldEnvironment.FogEnabled = false;
+            _worldEnvironment.FogDensity = 0.0f;
             _worldEnvironment.AdjustmentBrightness = skin.AdjustmentBrightness;
             _worldEnvironment.AdjustmentContrast = skin.AdjustmentContrast;
             _worldEnvironment.AdjustmentSaturation = skin.AdjustmentSaturation;

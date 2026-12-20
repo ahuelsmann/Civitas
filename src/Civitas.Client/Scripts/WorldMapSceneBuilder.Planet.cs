@@ -52,13 +52,14 @@ internal sealed partial class WorldMapSceneBuilder
             PlanetMap.PlanetArchetypeId,
             PlanetMap.Kind,
             activeBodyKind);
+        TerrainKind[] liveTerrainSnapshot = ContinuousTerrainField.SnapshotTerrain(Session);
         bool hasMatchingPrepared = prepared is not null &&
             prepared.SkinId == _visualSkin.Id &&
             Equals(prepared.Map.Dimensions, PlanetDimensions) &&
             IsWarmSnapshotStillValid(
                 prepared,
                 PlanetMap,
-                ContinuousTerrainField.SnapshotTerrain(Session),
+                liveTerrainSnapshot,
                 BiomePropMeshBuilder.SnapshotBorderTiles(PlanetBorderGrid));
         _planetTerrainField = _visualSkin.UseOrganicPlanetTerrain
             ? (hasMatchingPrepared && prepared!.TerrainField is not null
@@ -507,6 +508,26 @@ internal sealed partial class WorldMapSceneBuilder
 
         _planetLivingResourcesRoot = new Node3D { Name = "PlanetLivingResources3D" };
         layer.AddChild(_planetLivingResourcesRoot);
+
+        _planetWondersRoot = AlienWonderBuilder.AttachPlanetWonders(
+            PlanetMap,
+            activeBodyKind,
+            visualTheme,
+            _planetTerrainField,
+            terrain => GetTerrainStyle(terrain).Height,
+            wrapMarginCols,
+            PlanetHexRadius,
+            _alienWonderAnimator,
+            hasMatchingPrepared ? prepared!.AlienWonders : null,
+            liveTerrainSnapshot);
+        layer.AddChild(_planetWondersRoot);
+
+        _planetAlienAtmosphereRoot = _alienAtmosphere.BuildPlanetAtmosphereRoot(
+            visualTheme,
+            PlanetDimensions,
+            PlanetHexRadius,
+            wrapPeriodX);
+        layer.AddChild(_planetAlienAtmosphereRoot);
 
         _planet2DDynamicBadges = new Node3D { Name = "Planet2DDynamicBadges" };
         layer.AddChild(_planet2DDynamicBadges);

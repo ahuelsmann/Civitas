@@ -70,7 +70,9 @@ internal sealed partial class DayNightWeatherController
     }
 
     private void ApplyLightingAndEnvironment(
+        MapScale activeScale,
         bool isSpaceScale,
+        bool isSymbolic2DMode,
         VisualSkin3DProfile skin,
         DirectionalLight3D? sunLight,
         DirectionalLight3D? fillLight,
@@ -103,6 +105,10 @@ internal sealed partial class DayNightWeatherController
                 worldEnvironment.TonemapAgxWhite = skin.TonemapWhite;
                 worldEnvironment.TonemapAgxContrast = skin.TonemapAgxContrast;
                 worldEnvironment.SsaoEnabled = false;
+                worldEnvironment.FogEnabled = false;
+                worldEnvironment.FogDensity = 0.0f;
+                worldEnvironment.FogAerialPerspective = 0.0f;
+                worldEnvironment.FogSkyAffect = 0.0f;
                 worldEnvironment.AdjustmentBrightness = skin.AdjustmentBrightness;
                 worldEnvironment.AdjustmentContrast = skin.AdjustmentContrast;
                 worldEnvironment.AdjustmentSaturation = skin.AdjustmentSaturation;
@@ -122,14 +128,32 @@ internal sealed partial class DayNightWeatherController
 
         _nightLightFactor = state.NightIntensity;
 
-        Color daySunCol = _activePlanetTheme is { Archetype: not PlanetVisualArchetype.Earth } exoThemeSun
-            ? skin.SunLightColor.Lerp(exoThemeSun.SunDayTint, 0.55f)
-            : skin.SunLightColor;
+        bool isCityScale = activeScale == MapScale.City;
+        AlienAtmosphereMoodProfile? mood = _activePlanetTheme?.ApplicationProfile?.Atmosphere;
+        bool allowExoticPlanetMood = !isCityScale && _activePlanetTheme?.Archetype != PlanetVisualArchetype.Earth;
+        bool useExoticMood = allowExoticPlanetMood && mood is { IsExoticAtmosphere: true };
+
+        Color daySunCol = useExoticMood
+            ? skin.SunLightColor.Lerp(mood!.SunDayColor.ToGodotColor(), mood.DaySunTintBlend)
+            : (allowExoticPlanetMood && _activePlanetTheme is { Archetype: not PlanetVisualArchetype.Earth } exoThemeSun
+                ? skin.SunLightColor.Lerp(exoThemeSun.SunDayTint, 0.55f)
+                : skin.SunLightColor);
+        Color duskSunCol = useExoticMood
+            ? DuskSunColor.Lerp(mood!.SunDuskColor.ToGodotColor(), 0.78f)
+            : DuskSunColor;
+        Color nightSunCol = useExoticMood
+            ? NightMoonColor.Lerp(mood!.SunNightColor.ToGodotColor(), 0.82f)
+            : NightMoonColor;
+        Color dawnSunCol = useExoticMood
+            ? DawnSunColor.Lerp(mood!.SunDawnColor.ToGodotColor(), 0.78f)
+            : DawnSunColor;
+
         Color sunCol = (daySunCol * dayWeight)
-            + (DuskSunColor * duskWeight)
-            + (NightMoonColor * nightWeight)
-            + (DawnSunColor * dawnWeight);
-        float sunEnergy = (skin.SunLightEnergy * dayWeight)
+            + (duskSunCol * duskWeight)
+            + (nightSunCol * nightWeight)
+            + (dawnSunCol * dawnWeight);
+        float baseSunDayEnergy = useExoticMood ? mood!.SunDayEnergy : skin.SunLightEnergy;
+        float sunEnergy = (baseSunDayEnergy * dayWeight)
             + (0.82f * duskWeight)
             + (0.34f * nightWeight)
             + (0.76f * dawnWeight);
@@ -148,11 +172,17 @@ internal sealed partial class DayNightWeatherController
 
         if (fillLight is not null)
         {
-            fillLight.LightColor = (skin.FillLightColor * dayWeight)
+            Color dayFillCol = useExoticMood
+                ? skin.FillLightColor.Lerp(mood!.FillDayColor.ToGodotColor(), 0.62f)
+                : skin.FillLightColor;
+            float dayFillEnergy = useExoticMood
+                ? mood!.FillDayEnergy
+                : skin.FillLightEnergy;
+            fillLight.LightColor = (dayFillCol * dayWeight)
                 + (Color.FromHtml("#7B60A8") * duskWeight)
                 + (Color.FromHtml("#1D3366") * nightWeight)
                 + (Color.FromHtml("#7CA2DC") * dawnWeight);
-            fillLight.LightEnergy = (skin.FillLightEnergy * dayWeight)
+            fillLight.LightEnergy = (dayFillEnergy * dayWeight)
                 + (0.22f * duskWeight)
                 + (0.16f * nightWeight)
                 + (0.22f * dawnWeight);
@@ -160,23 +190,54 @@ internal sealed partial class DayNightWeatherController
 
         if (worldEnvironment is not null)
         {
-            Color dayBg = _activePlanetTheme is { Archetype: not PlanetVisualArchetype.Earth } exoThemeBg
-                ? exoThemeBg.SkyDayBgColor
-                : skin.PlanetBackgroundColor;
-            Color dayAmbient = _activePlanetTheme is { Archetype: not PlanetVisualArchetype.Earth } exoThemeAmb
-                ? skin.AmbientColorPlanet.Lerp(exoThemeAmb.AmbientDayColor, 0.65f)
-                : skin.AmbientColorPlanet;
+            Color dayBg = useExoticMood
+                ? mood!.SkyDayColor.ToGodotColor()
+                : (allowExoticPlanetMood && _activePlanetTheme is { Archetype: not PlanetVisualArchetype.Earth } exoThemeBg
+                    ? exoThemeBg.SkyDayBgColor
+                    : skin.PlanetBackgroundColor);
+            Color duskBg = useExoticMood
+                ? DuskBackgroundColor.Lerp(mood!.SkyDuskColor.ToGodotColor(), 0.85f)
+                : DuskBackgroundColor;
+            Color nightBg = useExoticMood
+                ? NightBackgroundColor.Lerp(mood!.SkyNightColor.ToGodotColor(), 0.88f)
+                : NightBackgroundColor;
+            Color dawnBg = useExoticMood
+                ? Color.FromHtml("#192140").Lerp(mood!.SkyDawnColor.ToGodotColor(), 0.85f)
+                : Color.FromHtml("#192140");
+
+            Color dayAmbient = useExoticMood
+                ? skin.AmbientColorPlanet.Lerp(mood!.AmbientDayColor.ToGodotColor(), mood.DayAmbientBlend)
+                : (allowExoticPlanetMood && _activePlanetTheme is { Archetype: not PlanetVisualArchetype.Earth } exoThemeAmb
+                    ? skin.AmbientColorPlanet.Lerp(exoThemeAmb.AmbientDayColor, 0.65f)
+                    : skin.AmbientColorPlanet);
+            Color duskAmbient = useExoticMood
+                ? DuskAmbientColor.Lerp(mood!.AmbientDuskColor.ToGodotColor(), 0.78f)
+                : DuskAmbientColor;
+            Color nightAmbient = useExoticMood
+                ? NightAmbientColor.Lerp(mood!.AmbientNightColor.ToGodotColor(), 0.85f)
+                : NightAmbientColor;
+            Color dawnAmbient = useExoticMood
+                ? Color.FromHtml("#3A3852").Lerp(mood!.AmbientDawnColor.ToGodotColor(), 0.78f)
+                : Color.FromHtml("#3A3852");
+
+            float dayAmbEnergy = useExoticMood
+                ? mood!.DayAmbientEnergy
+                : skin.AmbientEnergyPlanet;
+            float nightAmbEnergy = useExoticMood
+                ? mood!.NightAmbientEnergy
+                : 0.24f;
+
             worldEnvironment.BackgroundColor = (dayBg * dayWeight)
-                + (DuskBackgroundColor * duskWeight)
-                + (NightBackgroundColor * nightWeight)
-                + (Color.FromHtml("#192140") * dawnWeight);
+                + (duskBg * duskWeight)
+                + (nightBg * nightWeight)
+                + (dawnBg * dawnWeight);
             worldEnvironment.AmbientLightColor = (dayAmbient * dayWeight)
-                + (DuskAmbientColor * duskWeight)
-                + (NightAmbientColor * nightWeight)
-                + (Color.FromHtml("#3A3852") * dawnWeight);
-            worldEnvironment.AmbientLightEnergy = (skin.AmbientEnergyPlanet * dayWeight)
+                + (duskAmbient * duskWeight)
+                + (nightAmbient * nightWeight)
+                + (dawnAmbient * dawnWeight);
+            worldEnvironment.AmbientLightEnergy = (dayAmbEnergy * dayWeight)
                 + (0.30f * duskWeight)
-                + (0.24f * nightWeight)
+                + (nightAmbEnergy * nightWeight)
                 + (0.32f * dawnWeight);
             worldEnvironment.TonemapMode = Godot.Environment.ToneMapper.Agx;
             worldEnvironment.TonemapExposure = skin.TonemapExposure;
@@ -184,12 +245,43 @@ internal sealed partial class DayNightWeatherController
             worldEnvironment.TonemapAgxWhite = skin.TonemapWhite;
             worldEnvironment.TonemapAgxContrast = skin.TonemapAgxContrast;
             worldEnvironment.SsaoEnabled = true;
+
+            bool enablePlanetFog = !isCityScale && !isSymbolic2DMode && useExoticMood && mood!.FogEnabled;
+            if (enablePlanetFog)
+            {
+                Color baseFog = mood!.FogLightColor.ToGodotColor();
+                Color nightFog = baseFog.Lerp(nightBg, 0.45f);
+                worldEnvironment.FogEnabled = true;
+                worldEnvironment.FogMode = Godot.Environment.FogModeEnum.Exponential;
+                worldEnvironment.FogLightColor = (baseFog * dayWeight)
+                    + (baseFog.Lerp(duskBg, 0.30f) * duskWeight)
+                    + (nightFog * nightWeight)
+                    + (baseFog.Lerp(dawnBg, 0.25f) * dawnWeight);
+                worldEnvironment.FogDensity = mood.FogDensity;
+                // BGMode.Color has no Sky background resource, so FogAerialPerspective has no visual effect.
+                worldEnvironment.FogAerialPerspective = 0.0f;
+                worldEnvironment.FogSkyAffect = mood.FogSkyAffect;
+            }
+            else
+            {
+                worldEnvironment.FogEnabled = false;
+                worldEnvironment.FogDensity = 0.0f;
+                worldEnvironment.FogAerialPerspective = 0.0f;
+                worldEnvironment.FogSkyAffect = 0.0f;
+            }
+
+            float satBoost = useExoticMood ? mood!.SaturationBoost : 0.0f;
+            float contrastBoost = useExoticMood ? mood!.ContrastBoost : 0.0f;
+            float glowBoost = useExoticMood ? mood!.GlowIntensityBoost : 0.0f;
+            float bloomBoost = useExoticMood ? mood!.GlowBloomBoost : 0.0f;
+            float hdrDelta = useExoticMood ? mood!.GlowHdrThresholdDelta : 0.0f;
+
             worldEnvironment.AdjustmentBrightness = skin.AdjustmentBrightness;
-            worldEnvironment.AdjustmentContrast = skin.AdjustmentContrast;
-            worldEnvironment.AdjustmentSaturation = skin.AdjustmentSaturation + (nightWeight * 0.06f);
-            worldEnvironment.GlowIntensity = skin.GlowIntensity + (_nightLightFactor * 0.14f);
-            worldEnvironment.GlowBloom = skin.GlowBloom + (_nightLightFactor * 0.03f);
-            worldEnvironment.GlowHdrThreshold = MathF.Max(1.08f, skin.GlowHdrThreshold - (_nightLightFactor * 0.10f));
+            worldEnvironment.AdjustmentContrast = skin.AdjustmentContrast + contrastBoost;
+            worldEnvironment.AdjustmentSaturation = skin.AdjustmentSaturation + satBoost + (nightWeight * 0.06f);
+            worldEnvironment.GlowIntensity = skin.GlowIntensity + glowBoost + (_nightLightFactor * 0.14f);
+            worldEnvironment.GlowBloom = skin.GlowBloom + bloomBoost + (_nightLightFactor * 0.03f);
+            worldEnvironment.GlowHdrThreshold = MathF.Max(0.95f, skin.GlowHdrThreshold + hdrDelta - (_nightLightFactor * 0.10f));
         }
 
         ApplyAtmosphericCloudTinting(dayWeight, duskWeight, nightWeight, dawnWeight, sunRot);

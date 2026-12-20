@@ -1,3 +1,4 @@
+using Civitas.Application.Presentation;
 using Civitas.Core.Catalogs;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
@@ -28,7 +29,8 @@ internal sealed partial class WorldMapSceneBuilder
         VisualSkin3DId SkinId,
         TerrainKind[]? TerrainSnapshot = null,
         bool[]? BorderSnapshot = null,
-        BiomePropMeshBuilder.ExoticClusterPlacementBatch? ExoticClusterPlacements = null);
+        BiomePropMeshBuilder.ExoticClusterPlacementBatch? ExoticClusterPlacements = null,
+        IReadOnlyList<AlienWonderPlacement>? AlienWonders = null);
 
     private sealed class WarmPreparedEntry(PreparedPlanetSceneData data, long stamp)
     {
@@ -282,6 +284,9 @@ internal sealed partial class WorldMapSceneBuilder
                     wrapMarginCols,
                     cancellationToken);
 
+            IReadOnlyList<AlienWonderPlacement> alienWonders =
+                AlienWonderPlacementPlanner.PlanWonders(map, spec.BodyKind, terrainSnapshot: resolvedTerrain);
+
             return new PreparedPlanetSceneData(
                 campaignGeneration,
                 spec,
@@ -292,7 +297,8 @@ internal sealed partial class WorldMapSceneBuilder
                 skin.Id,
                 resolvedTerrain,
                 resolvedBorders,
-                exoticClusters);
+                exoticClusters,
+                alienWonders);
         }, cancellationToken).ConfigureAwait(false);
 
         await textureWarmTask.ConfigureAwait(false);

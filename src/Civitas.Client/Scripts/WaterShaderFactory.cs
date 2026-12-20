@@ -312,6 +312,7 @@ internal static class WaterShaderFactory
         uniform vec3 shallow_tint : source_color = vec3(0.20, 0.82, 0.86);
         uniform vec3 mid_azure_tint : source_color = vec3(0.086, 0.298, 0.471);
         uniform vec3 foam_tint : source_color = vec3(0.95, 0.97, 0.98);
+        uniform float river_glow_energy = 0.0;
 
         varying vec2 v_uv;
         varying vec4 v_color;
@@ -360,6 +361,8 @@ internal static class WaterShaderFactory
             ROUGHNESS = mix(0.56, 0.78, foam);
             METALLIC = 0.01;
             SPECULAR = mix(0.09, 0.05, foam);
+            float flow_pulse = 0.78 + 0.22 * sin(t * 2.1 + v_uv.y * 8.0);
+            EMISSION = shallow_tint * (0.45 + 0.55 * center_band) * river_glow_energy * flow_pulse;
             ALPHA = clamp(bank * v_color.a * 0.94, 0.0, 0.94);
         }
         """;
@@ -373,6 +376,7 @@ internal static class WaterShaderFactory
         mat.SetShaderParameter("shallow_tint", visualTheme?.ShallowFluidColor ?? (skin.CoastGlowInnerColor with { A = 1.0f }));
         mat.SetShaderParameter("mid_azure_tint", visualTheme?.MidFluidColor ?? Color.FromHtml("#164C78"));
         mat.SetShaderParameter("foam_tint", visualTheme?.FoamColor ?? (skin.CoastFoamColor with { A = 1.0f }));
+        mat.SetShaderParameter("river_glow_energy", visualTheme?.ApplicationProfile?.Atmosphere.RiverGlowEnergy ?? 0.0f);
         return mat;
     }
 
