@@ -92,6 +92,7 @@ public sealed class Planet
     private readonly IGameContentCatalog? _contentCatalog;
     private readonly string? _planetArchetypeId;
     private readonly bool _preserveLegacyKindWhenImplicit;
+    private readonly bool _allowImplicitCatalogArchetype;
 
     /// <summary>
     /// Initializes a <see cref="Planet"/> with lazy deterministic map generation from <paramref name="planetSeed"/>
@@ -109,10 +110,17 @@ public sealed class Planet
         PlanetMap? existingMap = null,
         IGameContentCatalog? contentCatalog = null,
         string? planetArchetypeId = null,
-        bool preserveLegacyKindWhenImplicit = false)
+        bool preserveLegacyKindWhenImplicit = false,
+        bool hasRings = false,
+        int? parentPlanetId = null,
+        bool allowImplicitCatalogArchetype = true)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (parentPlanetId.HasValue)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(parentPlanetId.Value);
+        }
         if (!Enum.IsDefined(bodyKind))
         {
             throw new ArgumentOutOfRangeException(nameof(bodyKind), bodyKind, "PlanetBodyKind must be a defined enum value.");
@@ -145,9 +153,12 @@ public sealed class Planet
         GenerationKind = generationKind;
         MapDimensions = mapDimensions;
         IsHomeworld = isHomeworld;
+        HasRings = hasRings;
+        ParentPlanetId = parentPlanetId;
         _contentCatalog = contentCatalog;
         _planetArchetypeId = planetArchetypeId;
         _preserveLegacyKindWhenImplicit = preserveLegacyKindWhenImplicit;
+        _allowImplicitCatalogArchetype = allowImplicitCatalogArchetype;
     }
 
     /// <summary>Gets the planet identifier within its <see cref="StarSystem"/>.</summary>
@@ -176,6 +187,12 @@ public sealed class Planet
 
     /// <summary>Gets whether this planet is the player's starting homeworld.</summary>
     public bool IsHomeworld { get; }
+
+    /// <summary>Gets whether this celestial body has a planetary ring system.</summary>
+    public bool HasRings { get; }
+
+    /// <summary>Gets the optional parent planet <see cref="Id"/> when this body is an orbiting moon.</summary>
+    public int? ParentPlanetId { get; }
 
     /// <summary>Gets whether <see cref="Map"/> has already been materialized in memory.</summary>
     public bool IsMapMaterialized => Volatile.Read(ref _map) is not null;
@@ -209,7 +226,8 @@ public sealed class Planet
             planetArchetypeId: _planetArchetypeId,
             preserveLegacyKindWhenImplicit: _preserveLegacyKindWhenImplicit,
             useParallel: useParallel,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            allowImplicitCatalogArchetype: _allowImplicitCatalogArchetype);
         var wrapped = new PlanetWorldMap(generated);
         PlanetWorldMap? prior = Interlocked.CompareExchange(ref _map, wrapped, null);
         return prior ?? wrapped;

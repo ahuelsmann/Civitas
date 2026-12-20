@@ -220,6 +220,23 @@ public sealed class StarSystem
         return null;
     }
 
+    /// <summary>
+    /// Returns all moons orbiting the planet with identifier <paramref name="planetId"/>.
+    /// </summary>
+    public IReadOnlyList<Planet> GetMoonsOf(int planetId)
+    {
+        var moons = new List<Planet>();
+        foreach (Planet body in _planets)
+        {
+            if (body.ParentPlanetId == planetId)
+            {
+                moons.Add(body);
+            }
+        }
+
+        return moons;
+    }
+
     internal void AttachSpatialMap(StarSystemMap spatialMap)
     {
         ArgumentNullException.ThrowIfNull(spatialMap);

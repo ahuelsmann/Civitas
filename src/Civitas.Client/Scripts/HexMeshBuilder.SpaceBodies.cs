@@ -533,8 +533,8 @@ internal static partial class HexMeshBuilder
         bool hasRings = hasRingsOverride ?? theme.HasRings;
         if (hasRings)
         {
-            float innerR = radius * 1.24f;
-            float outerR = radius * 2.28f;
+            float innerR = radius * theme.RingInnerScale;
+            float outerR = radius * theme.RingOuterScale;
             using var ringSurf = new SurfaceTool();
             ringSurf.Begin(Mesh.PrimitiveType.Triangles);
             AddFlatRing(ringSurf, Vector3.Zero, innerR, outerR, 0.0f, 48, Colors.White);
@@ -546,7 +546,8 @@ internal static partial class HexMeshBuilder
                     theme.RingColorA,
                     theme.RingColorB,
                     innerR,
-                    outerR),
+                    outerR,
+                    theme.RingOpacity),
                 RotationDegrees = new Vector3(theme.RingTiltDeg, 0.0f, -12.0f),
             });
         }

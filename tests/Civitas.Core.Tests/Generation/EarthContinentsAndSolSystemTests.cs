@@ -368,7 +368,7 @@ internal sealed class EarthContinentsAndSolSystemTests
             Assert.That(sol.Planets.Single(p => p.Name == "Uranus").SystemCoord, Is.EqualTo(new HexCoord(5, 6)));
             Assert.That(sol.Planets.Single(p => p.Name == "Neptune").SystemCoord, Is.EqualTo(new HexCoord(-4, 23)));
             Assert.That(gateCoord, Is.EqualTo(new HexCoord(0, 0)));
-            Assert.That(objectCounts[SpaceObjectKind.AsteroidBelt], Is.EqualTo(13));
+            Assert.That(objectCounts[SpaceObjectKind.AsteroidBelt], Is.EqualTo(12));
             Assert.That(objectCounts[SpaceObjectKind.Nebula], Is.EqualTo(44));
 
             // Compact 15x11 (height-constrained) and tall 15x22 (width-constrained) golden coordinates + 14x11 / 15x10 fallback boundary.
@@ -490,7 +490,7 @@ internal sealed class EarthContinentsAndSolSystemTests
                 StarSystem sol = universe.HomeStarSystem;
 
                 Assert.That(sol.Name, Is.EqualTo("Sol"));
-                Assert.That(sol.Planets, Has.Count.EqualTo(9)); // 8 planets + Luna
+                Assert.That(sol.Planets, Has.Count.EqualTo(15)); // 8 planets + 7 iconic moons
                 Assert.That(sol.Planets.Single(p => p.Name == "Mercury").BodyKind, Is.EqualTo(PlanetBodyKind.Barren));
                 Assert.That(sol.Planets.Single(p => p.Name == "Venus").BodyKind, Is.EqualTo(PlanetBodyKind.Volcanic));
                 Assert.That(sol.Planets.Single(p => p.Name == "Earth").BodyKind, Is.EqualTo(PlanetBodyKind.Terrestrial));
@@ -498,8 +498,8 @@ internal sealed class EarthContinentsAndSolSystemTests
                 Assert.That(sol.Planets.Single(p => p.Name == "Mars").BodyKind, Is.EqualTo(PlanetBodyKind.DesertWorld));
                 Assert.That(sol.Planets.Single(p => p.Name == "Jupiter").BodyKind, Is.EqualTo(PlanetBodyKind.GasGiant));
                 Assert.That(sol.Planets.Single(p => p.Name == "Saturn").BodyKind, Is.EqualTo(PlanetBodyKind.GasGiant));
-                Assert.That(sol.Planets.Single(p => p.Name == "Uranus").BodyKind, Is.EqualTo(PlanetBodyKind.IceWorld));
-                Assert.That(sol.Planets.Single(p => p.Name == "Neptune").BodyKind, Is.EqualTo(PlanetBodyKind.IceWorld));
+                Assert.That(sol.Planets.Single(p => p.Name == "Uranus").BodyKind, Is.EqualTo(PlanetBodyKind.GasGiant));
+                Assert.That(sol.Planets.Single(p => p.Name == "Neptune").BodyKind, Is.EqualTo(PlanetBodyKind.GasGiant));
             }
 
             Assert.That(PlanetBodyKind.Volcanic.SupportsWeather(), Is.True);

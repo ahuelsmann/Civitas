@@ -141,16 +141,70 @@ public sealed partial class CampaignLedgerPresenter
 
         if (activeScale == MapScale.StarSystem)
         {
+            string celestialCategory = _localization.Get("ledger.starsys.category_celestial");
             (int sunC, int sunR) = starSystemMap.SunCoord.ToOffset();
             (int eC, int eR) = starSystemMap.EarthCoord.ToOffset();
             (int mC, int mR) = starSystemMap.MoonCoord.ToOffset();
-            entries.Add(new LedgerRowViewModel("Celestial", isHomeSystem ? "Sol (Star)" : "Central Star", FormatOffset(sunC, sunR), isHomeSystem ? "Visible — Home Star" : "Visible — System Star"));
-            entries.Add(new LedgerRowViewModel("Celestial", isHomeSystem ? "Earth (Planet)" : "Inner World", FormatOffset(eC, eR), isHomeSystem ? "Visible — Homeworld" : "Visible — Surveyed World"));
-            entries.Add(new LedgerRowViewModel("Celestial", isHomeSystem ? "Luna (Moon)" : "Satellite Moon", FormatOffset(mC, mR), "Visible — Orbiting Satellite"));
+            entries.Add(new LedgerRowViewModel(
+                celestialCategory,
+                isHomeSystem ? _localization.Format("ledger.starsys.star_entry", "Sol") : _localization.Get("ledger.starsys.central_star"),
+                FormatOffset(sunC, sunR),
+                _localization.Get(isHomeSystem ? "ledger.starsys.visible_home_star" : "ledger.starsys.visible_system_star")));
+            entries.Add(new LedgerRowViewModel(
+                celestialCategory,
+                isHomeSystem
+                    ? _localization.Format("ledger.starsys.planet_entry", _localization.GetCelestialBodyName("Earth"))
+                    : _localization.Get("ledger.starsys.inner_world"),
+                FormatOffset(eC, eR),
+                _localization.Get(isHomeSystem ? "ledger.starsys.visible_homeworld" : "ledger.starsys.visible_surveyed_world")));
+            entries.Add(new LedgerRowViewModel(
+                celestialCategory,
+                isHomeSystem
+                    ? _localization.Format("ledger.starsys.moon_entry", _localization.GetCelestialBodyName("Luna"))
+                    : _localization.Get("ledger.starsys.satellite_moon"),
+                FormatOffset(mC, mR),
+                _localization.Get("ledger.starsys.visible_satellite")));
             if (starSystemMap.MarsCoord is { } marsC)
             {
                 (int marsCol, int marsRow) = marsC.ToOffset();
-                entries.Add(new LedgerRowViewModel("Celestial", "Mars (Planet)", FormatOffset(marsCol, marsRow), "Visible — Martian Neighbor"));
+                entries.Add(new LedgerRowViewModel(
+                    celestialCategory,
+                    _localization.Format("ledger.starsys.planet_entry", _localization.GetCelestialBodyName("Mars")),
+                    FormatOffset(marsCol, marsRow),
+                    _localization.Get("ledger.starsys.visible_mars")));
+            }
+
+            foreach (PlanetDescriptor planet in starSystemMap.Planets)
+            {
+                if (planet.SystemCoord == starSystemMap.EarthCoord || planet.SystemCoord == starSystemMap.MarsCoord)
+                {
+                    continue;
+                }
+
+                (int pCol, int pRow) = planet.SystemCoord.ToOffset();
+                if (GetVisualVisibility(starSystemMap.Fog, pCol, pRow, isFogEnabled) != VisibilityState.Unexplored)
+                {
+                    string localizedName = _localization.GetCelestialBodyName(planet.Name);
+                    string itemLabel = _localization.Format("ledger.starsys.planet_entry", localizedName);
+                    string statusText = _localization.Get(planet.HasRings ? "ledger.starsys.surveyed_ringed" : "ledger.starsys.surveyed_planet");
+                    entries.Add(new LedgerRowViewModel(celestialCategory, itemLabel, FormatOffset(pCol, pRow), statusText));
+                }
+            }
+
+            foreach (PlanetDescriptor moon in starSystemMap.Moons)
+            {
+                if (moon.SystemCoord == starSystemMap.MoonCoord)
+                {
+                    continue;
+                }
+
+                (int mCol, int mRow) = moon.SystemCoord.ToOffset();
+                if (GetVisualVisibility(starSystemMap.Fog, mCol, mRow, isFogEnabled) != VisibilityState.Unexplored)
+                {
+                    string localizedName = _localization.GetCelestialBodyName(moon.Name);
+                    string itemLabel = _localization.Format("ledger.starsys.moon_entry", localizedName);
+                    entries.Add(new LedgerRowViewModel(celestialCategory, itemLabel, FormatOffset(mCol, mRow), _localization.Get("ledger.starsys.surveyed_moon")));
+                }
             }
             foreach (SpaceUnitState unit in starSystemSession.Units)
             {

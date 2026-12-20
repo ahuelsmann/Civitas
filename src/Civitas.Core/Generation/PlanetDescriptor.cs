@@ -17,7 +17,10 @@ public sealed record PlanetDescriptor(
     WorldSeed PlanetSeed,
     PlanetBodyKind? BodyKind = null,
     bool UseEarthTemplate = false,
-    string? ArchetypeId = null)
+    string? ArchetypeId = null,
+    bool HasRings = false,
+    int? ParentPlanetId = null,
+    bool AllowImplicitCatalogArchetype = true)
 {
     /// <summary>
     /// Lazily generates the full planetary hex map for this descriptor using <see cref="PlanetSeed"/>.
@@ -25,7 +28,7 @@ public sealed record PlanetDescriptor(
     public PlanetMap GenerateMap(HexMapDimensions dimensions, bool includeSampleBorder = true)
     {
         EnsureCatalogForCustomArchetype(contentCatalog: null);
-        return PlanetMapGenerator.Generate(dimensions, Kind, PlanetSeed, includeSampleBorder, BodyKind, UseEarthTemplate, planetArchetypeId: ArchetypeId);
+        return PlanetMapGenerator.GenerateForDescriptor(dimensions, Kind, PlanetSeed, includeSampleBorder, BodyKind, UseEarthTemplate, contentCatalog: null, planetArchetypeId: ArchetypeId, preserveLegacyKindWhenImplicit: false, useParallel: false, allowImplicitCatalogArchetype: AllowImplicitCatalogArchetype);
     }
 
     /// <summary>
@@ -40,7 +43,7 @@ public sealed record PlanetDescriptor(
         IGameContentCatalog? contentCatalog = null)
     {
         EnsureCatalogForCustomArchetype(contentCatalog);
-        return PlanetMapGenerator.Generate(
+        return PlanetMapGenerator.GenerateForDescriptor(
             dimensions,
             Kind,
             PlanetSeed,
@@ -48,7 +51,10 @@ public sealed record PlanetDescriptor(
             bodyKind,
             useEarthTemplate ?? UseEarthTemplate,
             contentCatalog,
-            ArchetypeId);
+            ArchetypeId,
+            preserveLegacyKindWhenImplicit: false,
+            useParallel: false,
+            allowImplicitCatalogArchetype: AllowImplicitCatalogArchetype);
     }
 
     /// <summary>
@@ -64,7 +70,7 @@ public sealed record PlanetDescriptor(
         CancellationToken cancellationToken = default)
     {
         EnsureCatalogForCustomArchetype(contentCatalog);
-        return PlanetMapGenerator.GenerateParallel(
+        return PlanetMapGenerator.GenerateForDescriptor(
             dimensions,
             Kind,
             PlanetSeed,
@@ -73,7 +79,10 @@ public sealed record PlanetDescriptor(
             useEarthTemplate ?? UseEarthTemplate,
             contentCatalog,
             ArchetypeId,
-            cancellationToken);
+            preserveLegacyKindWhenImplicit: false,
+            useParallel: true,
+            allowImplicitCatalogArchetype: AllowImplicitCatalogArchetype,
+            cancellationToken: cancellationToken);
     }
 
     private void EnsureCatalogForCustomArchetype(IGameContentCatalog? contentCatalog)

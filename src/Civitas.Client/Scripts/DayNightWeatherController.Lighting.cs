@@ -204,7 +204,11 @@ internal sealed partial class DayNightWeatherController
             PlanetVisualArchetype.CryoWorld or
             PlanetVisualArchetype.IceWorld or
             PlanetVisualArchetype.GasGiant or
-            PlanetVisualArchetype.RingedIceGiant;
+            PlanetVisualArchetype.Jupiter or
+            PlanetVisualArchetype.Saturn or
+            PlanetVisualArchetype.RingedIceGiant or
+            PlanetVisualArchetype.Uranus or
+            PlanetVisualArchetype.Neptune;
 
     private void ApplyAtmosphericCloudTinting(
         float dayWeight,

@@ -111,5 +111,66 @@ internal sealed class ScalePresentationTests
             Assert.That(localization.TryGet("inspector.starsys.sol_summary.NonExistent", out _), Is.False);
             Assert.That(localization.TryGet(string.Empty, out _), Is.False);
         }
+
+        // Verify ALL 8 Sol planets and ALL 7 iconic moons localize cleanly in English & German
+        // and appear in StarSystem Overview ledger only when revealed.
+        localization.SetLanguage(CivitasLanguage.English);
+        var ledger = new CampaignLedgerPresenter(localization);
+        IReadOnlyList<LedgerRowViewModel> turn1Rows = ledger.BuildLedgerRows(
+            campaign,
+            LedgerTabKind.Overview,
+            MapScale.StarSystem,
+            isGridVisible: false,
+            isFogEnabled: true,
+            selectedCoord: null);
+        Assert.That(turn1Rows.Any(static r => r.Item.Contains("Titan", StringComparison.Ordinal)), Is.False);
+
+        MultiScaleCampaignSession.RevealAllBodiesInSystem(campaign.HomeStarSystemSession);
+        IReadOnlyList<LedgerRowViewModel> revealedRowsEn = ledger.BuildLedgerRows(
+            campaign,
+            LedgerTabKind.Overview,
+            MapScale.StarSystem,
+            isGridVisible: false,
+            isFogEnabled: true,
+            selectedCoord: null);
+        Assert.That(revealedRowsEn.Any(static r => r.Item == "Saturn (Planet)" && r.Status.Contains("Ringed", StringComparison.Ordinal)), Is.True);
+        Assert.That(revealedRowsEn.Any(static r => r.Item == "Uranus (Planet)" && r.Status.Contains("Ringed", StringComparison.Ordinal)), Is.True);
+        Assert.That(revealedRowsEn.Any(static r => r.Item == "Titan (Moon)"), Is.True);
+        Assert.That(revealedRowsEn.Any(static r => r.Item == "Europa (Moon)"), Is.True);
+
+        localization.SetLanguage(CivitasLanguage.German);
+        IReadOnlyList<LedgerRowViewModel> revealedRowsDe = ledger.BuildLedgerRows(
+            campaign,
+            LedgerTabKind.Overview,
+            MapScale.StarSystem,
+            isGridVisible: false,
+            isFogEnabled: true,
+            selectedCoord: null);
+        Assert.That(revealedRowsDe.Any(static r => r.Category == "Himmelskörper" && r.Item == "Erde (Planet)" && r.Status == "Sichtbar — Heimatwelt"), Is.True);
+        Assert.That(revealedRowsDe.Any(static r => r.Category == "Himmelskörper" && r.Item == "Merkur (Planet)" && r.Status == "Erkundet"), Is.True);
+        Assert.That(revealedRowsDe.Any(static r => r.Category == "Himmelskörper" && r.Item == "Saturn (Planet)" && r.Status.Contains("Beringt", StringComparison.Ordinal)), Is.True);
+        Assert.That(revealedRowsDe.Any(static r => r.Category == "Himmelskörper" && r.Item == "Ganymed (Mond)" && r.Status.Contains("Begleitmond", StringComparison.Ordinal)), Is.True);
+
+        string[] allSolBodies =
+        [
+            "Mercury", "Venus", "Earth", "Luna", "Mars",
+            "Jupiter", "Io", "Europa", "Ganymede",
+            "Saturn", "Titan", "Enceladus",
+            "Uranus", "Neptune", "Triton",
+        ];
+
+        foreach (CivitasLanguage lang in new[] { CivitasLanguage.English, CivitasLanguage.German })
+        {
+            localization.SetLanguage(lang);
+            foreach (string bodyName in allSolBodies)
+            {
+                Planet body = sol.Planets.Single(p => p.Name == bodyName);
+                SelectionInspectorSnapshot snap = presenter.Inspect(campaign, MapScale.StarSystem, body.Coord, isFogEnabled: true);
+                Assert.That(snap.SummaryLine, Is.Not.Empty, $"Empty summary for {bodyName} ({lang}).");
+                Assert.That(snap.SummaryLine, Does.Not.StartWith("["), $"Missing summary localization for {bodyName} ({lang}).");
+                Assert.That(localization.TryGet($"enum.celestial_body.{bodyName}", out string localizedName) && !string.IsNullOrWhiteSpace(localizedName), Is.True);
+                Assert.That(snap.Title, Is.EqualTo(localizedName));
+            }
+        }
     }
 }

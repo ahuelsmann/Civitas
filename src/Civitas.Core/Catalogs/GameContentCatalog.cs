@@ -391,10 +391,11 @@ public sealed partial class GameContentCatalog : IGameContentCatalog
         PlanetKind kind,
         PlanetBodyKind? bodyKind,
         string? archetypeId,
-        World.HexMapDimensions fallback)
+        World.HexMapDimensions fallback,
+        bool allowImplicitCatalogArchetype = true)
     {
         ArgumentNullException.ThrowIfNull(fallback);
-        if (catalog is null)
+        if (catalog is null || (!allowImplicitCatalogArchetype && string.IsNullOrWhiteSpace(archetypeId)))
         {
             return fallback;
         }

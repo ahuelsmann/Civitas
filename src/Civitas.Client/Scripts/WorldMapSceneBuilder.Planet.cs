@@ -48,10 +48,13 @@ internal sealed partial class WorldMapSceneBuilder
 
         int wrapMarginCols = GetEffectiveWrapMarginCols();
         PlanetBodyKind activeBodyKind = GetActivePlanetBodyKind();
+        bool isHomeSystem = ReferenceEquals(Campaign.ActiveStarSystemSession, Campaign.HomeStarSystemSession);
         PlanetVisualTheme visualTheme = PlanetVisualArchetypeCatalog.Resolve(
             PlanetMap.PlanetArchetypeId,
             PlanetMap.Kind,
-            activeBodyKind);
+            activeBodyKind,
+            planetName: Campaign.ActivePlanetDescriptor.Name,
+            isHomeSystem: isHomeSystem);
         bool hasMatchingPrepared = prepared is not null &&
             prepared.SkinId == _visualSkin.Id &&
             Equals(prepared.Map.Dimensions, PlanetDimensions) &&
@@ -63,7 +66,7 @@ internal sealed partial class WorldMapSceneBuilder
         _planetTerrainField = _visualSkin.UseOrganicPlanetTerrain
             ? (hasMatchingPrepared && prepared!.TerrainField is not null
                 ? prepared.TerrainField
-                : new ContinuousTerrainField(Session, PlanetMap, activeBodyKind, _visualSkin, PlanetHexRadius))
+                : new ContinuousTerrainField(Session, PlanetMap, activeBodyKind, _visualSkin, PlanetHexRadius, visualTheme))
             : null;
         profiler.Mark("terrainField");
 
@@ -118,7 +121,11 @@ internal sealed partial class WorldMapSceneBuilder
                     PlanetVisualArchetype.CrystalWorld or
                     PlanetVisualArchetype.BioAlienWorld or
                     PlanetVisualArchetype.GasGiant or
+                    PlanetVisualArchetype.Jupiter or
+                    PlanetVisualArchetype.Saturn or
                     PlanetVisualArchetype.RingedIceGiant or
+                    PlanetVisualArchetype.Uranus or
+                    PlanetVisualArchetype.Neptune or
                     PlanetVisualArchetype.CryoWorld or
                     PlanetVisualArchetype.IceMoon or
                     PlanetVisualArchetype.BasaltMoon or
@@ -218,7 +225,7 @@ internal sealed partial class WorldMapSceneBuilder
                             isDormant: visualTheme.Archetype == PlanetVisualArchetype.Mars);
                     }
                     else if (terrain is not (TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Hills or TerrainKind.Mountain) ||
-                             visualTheme.Archetype is PlanetVisualArchetype.CrystalWorld or PlanetVisualArchetype.LavaWorld or PlanetVisualArchetype.VolcanicMoon or PlanetVisualArchetype.CryoWorld or PlanetVisualArchetype.IceMoon or PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.RingedIceGiant or PlanetVisualArchetype.BioAlienWorld or PlanetVisualArchetype.BasaltMoon or PlanetVisualArchetype.DesertMoon)
+                             visualTheme.Archetype is PlanetVisualArchetype.CrystalWorld or PlanetVisualArchetype.LavaWorld or PlanetVisualArchetype.VolcanicMoon or PlanetVisualArchetype.CryoWorld or PlanetVisualArchetype.IceMoon or PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.Jupiter or PlanetVisualArchetype.Saturn or PlanetVisualArchetype.RingedIceGiant or PlanetVisualArchetype.Uranus or PlanetVisualArchetype.Neptune or PlanetVisualArchetype.BioAlienWorld or PlanetVisualArchetype.BasaltMoon or PlanetVisualArchetype.DesertMoon)
                     {
                         BiomePropMeshBuilder.AddBiomeProps(
                             terrain3DSurface,

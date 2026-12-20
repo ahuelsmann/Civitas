@@ -272,7 +272,7 @@ public sealed partial class SelectionInspectorPresenter
     {
         Planet? domainPlanet = domainSystem?.FindPlanetAt(coord);
         PlanetDescriptor? descriptor = sysMap.FindPlanetAt(coord)
-            ?? (obj == SpaceObjectKind.Moon ? sysMap.MoonDescriptor : null);
+            ?? (obj == SpaceObjectKind.Moon ? sysMap.FindMoonAt(coord) ?? sysMap.MoonDescriptor : null);
         bool isHomeEarth = isHomeSystem && obj == SpaceObjectKind.Earth;
 
         PlanetBodyKind legacyBodyKind = descriptor?.BodyKind ?? domainPlanet?.BodyKind ?? obj switch
@@ -308,23 +308,28 @@ public sealed partial class SelectionInspectorPresenter
                 _ => PlanetKind.EarthLike,
             };
         string? requestedArchetypeId = domainPlanet?.PlanetArchetypeId
-            ?? descriptor?.ArchetypeId
-            ?? (obj == SpaceObjectKind.Moon &&
-                sysSession.ContentCatalog.TryGetPlanetArchetype("planet.lunar_moon", out PlanetArchetypeDefinition? moonArch) &&
-                moonArch.BodyKind == PlanetBodyKind.Moon
-                ? "planet.lunar_moon"
-                : null);
-        PlanetBodyKind bodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(
+            ?? (descriptor is not null
+                ? descriptor.ArchetypeId
+                : obj == SpaceObjectKind.Moon &&
+                  sysSession.ContentCatalog.TryGetPlanetArchetype("planet.lunar_moon", out PlanetArchetypeDefinition? moonArch) &&
+                  moonArch.BodyKind == PlanetBodyKind.Moon
+                    ? "planet.lunar_moon"
+                    : null);
+        bool allowImplicit = descriptor?.AllowImplicitCatalogArchetype ?? true;
+        PlanetBodyKind bodyKind = Civitas.Core.Universe.UniverseBuilder.ResolveBodyArchetypeOrFallback(
             sysSession.ContentCatalog,
             resolvedKind,
             legacyBodyKind,
             requestedArchetypeId,
+            allowImplicit,
             out string? resolvedArchetypeId);
-        PlanetArchetypeDefinition? planetArch = GameContentCatalog.ResolvePlanetArchetype(
-            sysSession.ContentCatalog,
-            resolvedKind,
-            bodyKind,
-            resolvedArchetypeId);
+        PlanetArchetypeDefinition? planetArch = allowImplicit || resolvedArchetypeId is not null
+            ? GameContentCatalog.ResolvePlanetArchetype(
+                sysSession.ContentCatalog,
+                resolvedKind,
+                bodyKind,
+                resolvedArchetypeId)
+            : null;
         bool supportsWeather = planetArch?.HasAtmosphere ?? bodyKind.SupportsWeather();
         string atmosphereText = supportsWeather
             ? _localization.Get("inspector.starsys.atmosphere_active")

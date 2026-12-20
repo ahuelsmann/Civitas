@@ -86,7 +86,11 @@ internal sealed record PlanetVisualTheme(
     Color MistBaseColor,
     Color MistHighlightColor,
     Color MistShadowColor,
-    Color MistHazeColor);
+    Color MistHazeColor,
+    float RingInnerScale = 1.24f,
+    float RingOuterScale = 2.28f,
+    float RingOpacity = 1.0f,
+    float StormSpotStrength = 0.72f);
 
 internal static class PlanetVisualArchetypeCatalog
 {
@@ -289,13 +293,16 @@ internal static class PlanetVisualArchetypeCatalog
         RingColorB = Color.FromHtml("#D97706"),
         RingTiltDeg = 22.0f,
         DefaultRadius = 0.60f,
+        StormSpotStrength = 0.0f,
     };
 
     private static readonly PlanetVisualTheme JupiterTheme = GasGiantTheme with
     {
         Archetype = PlanetVisualArchetype.Jupiter,
+        SphereGlow = Color.FromHtml("#EA580C"),
         HasRings = false,
         DefaultRadius = 0.68f,
+        StormSpotStrength = 0.86f,
     };
 
     private static readonly PlanetVisualTheme UranusTheme = RingedIceGiantTheme with
@@ -304,8 +311,15 @@ internal static class PlanetVisualArchetypeCatalog
         SpherePrimary = Color.FromHtml("#CFFAFE"),
         SphereSecondary = Color.FromHtml("#67E8F9"),
         SphereAccent = Color.FromHtml("#0891B2"),
-        HasRings = false,
+        HasRings = true,
+        RingColorA = Color.FromHtml("#CFFAFE"),
+        RingColorB = Color.FromHtml("#67E8F9"),
+        RingTiltDeg = 72.0f,
+        RingInnerScale = 1.34f,
+        RingOuterScale = 1.66f,
+        RingOpacity = 0.48f,
         DefaultRadius = 0.52f,
+        StormSpotStrength = 0.0f,
     };
 
     private static readonly PlanetVisualTheme NeptuneTheme = RingedIceGiantTheme with
@@ -316,6 +330,32 @@ internal static class PlanetVisualArchetypeCatalog
         SphereAccent = Color.FromHtml("#1E3A8A"),
         HasRings = false,
         DefaultRadius = 0.50f,
+        StormSpotStrength = 0.38f,
+    };
+
+    private static readonly PlanetVisualTheme TitanTheme = DesertMoonTheme with
+    {
+        AtmosphereRimColor = Color.FromHtml("#F59E0B"),
+        AtmosphereIntensity = 0.72f,
+        DefaultRadius = 0.21f,
+    };
+
+    private static readonly PlanetVisualTheme GanymedeTheme = BasaltMoonTheme with
+    {
+        DefaultRadius = 0.22f,
+    };
+
+    private static readonly PlanetVisualTheme EnceladusTheme = IceMoonTheme with
+    {
+        DefaultRadius = 0.17f,
+    };
+
+    private static readonly PlanetVisualTheme TritonTheme = IceMoonTheme with
+    {
+        SpherePrimary = Color.FromHtml("#E0E7FF"),
+        SphereSecondary = Color.FromHtml("#93C5FD"),
+        SphereAccent = Color.FromHtml("#4338CA"),
+        DefaultRadius = 0.18f,
     };
 
     public static PlanetVisualTheme Resolve(
@@ -339,6 +379,12 @@ internal static class PlanetVisualArchetypeCatalog
                 case "Saturn": return SaturnTheme;
                 case "Uranus": return UranusTheme;
                 case "Neptune": return NeptuneTheme;
+                case "Io": return VolcanicMoonTheme;
+                case "Europa": return IceMoonTheme;
+                case "Ganymede": return GanymedeTheme;
+                case "Titan": return TitanTheme;
+                case "Enceladus": return EnceladusTheme;
+                case "Triton": return TritonTheme;
             }
         }
 

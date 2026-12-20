@@ -97,7 +97,7 @@ internal sealed class ParallelAndGalaxyDemoTests
             Assert.That(repeatPar, Is.EqualTo(parReport));
             Assert.That(parReport.StarSystemCount, Is.EqualTo(23));
             Assert.That(parReport.PlanetCount, Is.GreaterThanOrEqualTo(180));
-            Assert.That(parReport.TotalTiles, Is.EqualTo((9L * 20_480L) + ((parReport.PlanetCount - 9L) * 3_072L)));
+            Assert.That(parReport.TotalTiles, Is.EqualTo((15L * 20_480L) + ((parReport.PlanetCount - 15L) * 3_072L)));
 
             for (int s = 0; s < seqCampaign.Universe.StarSystems.Count; s++)
             {
@@ -170,8 +170,8 @@ internal sealed class ParallelAndGalaxyDemoTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(visitedSystems, Is.EqualTo(23));
-            Assert.That(expectedTotalBodies, Is.EqualTo(185));
-            Assert.That(visitedSurfaces, Is.EqualTo(185));
+            Assert.That(expectedTotalBodies, Is.EqualTo(191));
+            Assert.That(visitedSurfaces, Is.EqualTo(191));
         }
     }
 

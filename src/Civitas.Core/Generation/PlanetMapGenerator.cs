@@ -52,6 +52,7 @@ public static partial class PlanetMapGenerator
             planetArchetypeId,
             preserveLegacyKindWhenImplicit: false,
             useParallel: false,
+            allowImplicitCatalogArchetype: true,
             CancellationToken.None);
 
     /// <summary>
@@ -79,6 +80,7 @@ public static partial class PlanetMapGenerator
             planetArchetypeId,
             preserveLegacyKindWhenImplicit: false,
             useParallel: true,
+            allowImplicitCatalogArchetype: true,
             cancellationToken);
 
     internal static PlanetMap GenerateForDescriptor(
@@ -92,6 +94,7 @@ public static partial class PlanetMapGenerator
         string? planetArchetypeId,
         bool preserveLegacyKindWhenImplicit,
         bool useParallel = false,
+        bool allowImplicitCatalogArchetype = true,
         CancellationToken cancellationToken = default) =>
         GenerateInternal(
             dimensions,
@@ -104,6 +107,7 @@ public static partial class PlanetMapGenerator
             planetArchetypeId,
             preserveLegacyKindWhenImplicit,
             useParallel,
+            allowImplicitCatalogArchetype,
             cancellationToken);
 
     private readonly record struct TileFieldGenerationContext(
@@ -148,6 +152,7 @@ public static partial class PlanetMapGenerator
         string? planetArchetypeId,
         bool preserveLegacyKindWhenImplicit,
         bool useParallel,
+        bool allowImplicitCatalogArchetype,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
@@ -167,7 +172,7 @@ public static partial class PlanetMapGenerator
                         nameof(planetArchetypeId));
                 }
             }
-            else
+            else if (allowImplicitCatalogArchetype)
             {
                 resolvedArchetype = GameContentCatalog.ResolvePlanetArchetype(lookupCatalog, kind, bodyKind, null);
             }
@@ -245,8 +250,9 @@ public static partial class PlanetMapGenerator
              resolvedArchetype.PlanetType != defaultArchetype.PlanetType ||
              resolvedArchetype.BodyKind != defaultArchetype.BodyKind);
         bool suppressOceansFromCatalog = resolvedArchetype is { HasOcean: false };
+        bool isGasGiantWithoutOceanOverride = bodyKind == PlanetBodyKind.GasGiant && !hasCustomOceanOverride;
         bool isWetExoticMoon = exotic == ExoticSurfaceProfile.VolcanicMoon && resolvedArchetype is { HasOcean: true };
-        bool isAirlessLandWorld = ((isMarsSurface || isMoonSurface) && !hasCustomOceanOverride && !isWetExoticMoon) || suppressOceansFromCatalog;
+        bool isAirlessLandWorld = ((isMarsSurface || isMoonSurface || isGasGiantWithoutOceanOverride) && !hasCustomOceanOverride && !isWetExoticMoon) || suppressOceansFromCatalog;
         bool enforcePolarWater = !isAirlessLandWorld &&
             dimensions.Height >= 4 &&
             exotic is not (ExoticSurfaceProfile.LavaWorld or ExoticSurfaceProfile.VolcanicMoon);

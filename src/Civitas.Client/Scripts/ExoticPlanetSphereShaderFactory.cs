@@ -20,6 +20,7 @@ internal static class ExoticPlanetSphereShaderFactory
         uniform vec3 accent_color : source_color = vec3(0.95, 0.98, 1.00);
         uniform vec3 glow_color : source_color = vec3(0.20, 0.85, 0.98);
         uniform vec3 sun_direction = vec3(0.65, 0.52, 0.55);
+        uniform float storm_spot_strength = 0.72;
 
         varying vec3 v_local_pos;
         varying vec3 v_world_normal;
@@ -111,7 +112,7 @@ internal static class ExoticPlanetSphereShaderFactory
                 vec3 spot_dir = normalize(vec3(0.76, -0.24, 0.60));
                 float spot_d = distance(n, spot_dir);
                 float spot = 1.0 - smoothstep(0.08, 0.28, spot_d);
-                albedo = mix(albedo, glow_color, spot * 0.72);
+                albedo = mix(albedo, glow_color, spot * storm_spot_strength);
                 rough = 0.54;
             }
             else if (planet_mode == 1)
@@ -223,6 +224,7 @@ internal static class ExoticPlanetSphereShaderFactory
         uniform vec3 ring_color_b : source_color = vec3(0.70, 0.45, 0.22);
         uniform float inner_radius = 1.24;
         uniform float outer_radius = 2.26;
+        uniform float ring_opacity = 1.0;
 
         varying vec3 v_local_pos;
 
@@ -239,7 +241,7 @@ internal static class ExoticPlanetSphereShaderFactory
             float subgap = smoothstep(0.015, 0.05, abs(t - 0.28));
             float bands = 0.5 + 0.5 * sin(t * 36.0) * 0.65 + 0.35 * cos(t * 74.0);
             float edge_fade = smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.86, 1.0, t));
-            float alpha = clamp((0.28 + 0.58 * bands) * cassini * subgap * edge_fade, 0.0, 0.86);
+            float alpha = clamp((0.28 + 0.58 * bands) * cassini * subgap * edge_fade * ring_opacity, 0.0, 0.86);
             if (alpha <= 0.01)
             {
                 discard;
@@ -263,6 +265,7 @@ internal static class ExoticPlanetSphereShaderFactory
         mat.SetShaderParameter("secondary_color", theme.SphereSecondary);
         mat.SetShaderParameter("accent_color", theme.SphereAccent);
         mat.SetShaderParameter("glow_color", theme.SphereGlow);
+        mat.SetShaderParameter("storm_spot_strength", theme.StormSpotStrength);
         return mat;
     }
 
@@ -270,13 +273,15 @@ internal static class ExoticPlanetSphereShaderFactory
         Color ringColorA,
         Color ringColorB,
         float innerRadius,
-        float outerRadius)
+        float outerRadius,
+        float ringOpacity = 1.0f)
     {
         var mat = new ShaderMaterial { Shader = PlanetaryRingShader, RenderPriority = 1 };
         mat.SetShaderParameter("ring_color_a", ringColorA);
         mat.SetShaderParameter("ring_color_b", ringColorB);
         mat.SetShaderParameter("inner_radius", innerRadius);
         mat.SetShaderParameter("outer_radius", outerRadius);
+        mat.SetShaderParameter("ring_opacity", ringOpacity);
         return mat;
     }
 }

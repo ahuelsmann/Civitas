@@ -46,7 +46,11 @@ internal sealed partial class ContinuousTerrainField
         if (_visualTheme.Archetype is PlanetVisualArchetype.IceMoon or
             PlanetVisualArchetype.CrystalWorld or
             PlanetVisualArchetype.GasGiant or
-            PlanetVisualArchetype.RingedIceGiant)
+            PlanetVisualArchetype.Jupiter or
+            PlanetVisualArchetype.Saturn or
+            PlanetVisualArchetype.RingedIceGiant or
+            PlanetVisualArchetype.Uranus or
+            PlanetVisualArchetype.Neptune)
         {
             (float exoY, Color exoCol, Color exoW0, Color exoW1, Color exoW2) = EvaluateExoticDryOrCryoField(
                 wx, worldZ, baseLandY, baseLandCol, rollingNoise, ridgeNoise, hillsN, mountainN, dunesN, tundraN);
@@ -137,7 +141,7 @@ internal sealed partial class ContinuousTerrainField
                 TerrainKind.Glacier => Color.FromHtml("#8CD0E4"),
                 _ => Color.FromHtml("#4AC468"),
             },
-            PlanetVisualArchetype.GasGiant => kind switch
+            PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.Jupiter or PlanetVisualArchetype.Saturn => kind switch
             {
                 TerrainKind.Plains => Color.FromHtml("#E6BA6E"),
                 TerrainKind.Desert => Color.FromHtml("#D48A42"),
@@ -147,7 +151,7 @@ internal sealed partial class ContinuousTerrainField
                 TerrainKind.Volcano => Color.FromHtml("#E87228"),
                 _ => Color.FromHtml("#D48A42"),
             },
-            PlanetVisualArchetype.RingedIceGiant => kind switch
+            PlanetVisualArchetype.RingedIceGiant or PlanetVisualArchetype.Uranus or PlanetVisualArchetype.Neptune => kind switch
             {
                 TerrainKind.Snow => Color.FromHtml("#C6EEFC"),
                 TerrainKind.Glacier => Color.FromHtml("#50B2DE"),
@@ -241,12 +245,17 @@ internal sealed partial class ContinuousTerrainField
             float crystalGlow = SmoothStep(0.45f, 0.85f, hillsN + (mountainN * 1.4f));
             finalColor = finalColor.Lerp(Color.FromHtml("#9854D4"), crystalGlow * 0.55f);
         }
-        else if (_visualTheme.Archetype is PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.RingedIceGiant)
+        else if (_visualTheme.Archetype is PlanetVisualArchetype.GasGiant or
+                 PlanetVisualArchetype.Jupiter or
+                 PlanetVisualArchetype.Saturn or
+                 PlanetVisualArchetype.RingedIceGiant or
+                 PlanetVisualArchetype.Uranus or
+                 PlanetVisualArchetype.Neptune)
         {
             // Sweeping zonal atmospheric deck bands across latitude.
             float bandWave = 0.5f + (0.5f * MathF.Sin((latNorm * 14.0f) + ((rollingNoise - 0.5f) * 2.2f)));
             bedY = baseLandY + (bandWave * 0.11f) + (hillsN * 0.16f) + (mountainN * 0.26f);
-            Color bandAccent = _visualTheme.Archetype == PlanetVisualArchetype.GasGiant
+            Color bandAccent = _visualTheme.Archetype is PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.Jupiter or PlanetVisualArchetype.Saturn
                 ? Color.FromHtml("#E6AC58")
                 : Color.FromHtml("#64C6EA");
             finalColor = finalColor.Lerp(bandAccent, bandWave * 0.42f);
@@ -259,7 +268,7 @@ internal sealed partial class ContinuousTerrainField
             weights.BlendTowards(BiomePbrLayer.CrystalTerrain, Math.Clamp(0.46f + (hillsN * 0.45f) + (mountainN * 0.65f), 0.46f, 0.92f));
             weights.BlendTowards(BiomePbrLayer.Rocky, Math.Clamp(hillsN * 0.25f + mountainN * 0.35f, 0.0f, 0.35f));
         }
-        else if (_visualTheme.Archetype is PlanetVisualArchetype.IceMoon or PlanetVisualArchetype.RingedIceGiant)
+        else if (_visualTheme.Archetype is PlanetVisualArchetype.IceMoon or PlanetVisualArchetype.RingedIceGiant or PlanetVisualArchetype.Uranus or PlanetVisualArchetype.Neptune)
         {
             weights.BlendTowards(BiomePbrLayer.SnowIce, 0.82f);
             weights.BlendTowards(BiomePbrLayer.CrystalTerrain, 0.12f);

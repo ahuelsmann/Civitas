@@ -324,7 +324,7 @@ internal sealed class LargeMapRiversAndPoisTests
                 planetDimensions: new HexMapDimensions(40, 28, wrapsEastWest: true),
                 starSystemDimensions: new HexMapDimensions(24, 24, wrapsEastWest: false),
                 galaxyDimensions: new HexMapDimensions(32, 24, wrapsEastWest: false));
-            Planet luna = smallCampaign.Universe.HomeStarSystem.Planets[^1];
+            Planet luna = smallCampaign.Universe.HomeStarSystem.Planets.Single(static p => p.Name == "Luna");
             Assert.That(luna.Map.UnderlyingMap.ResourceDeposits.ToArray().Count(d => d is { Flavor: ResourceDepositFlavor.Helium3Craters }), Is.GreaterThan(0));
             var sysDims = new HexMapDimensions(24, 24, wrapsEastWest: false);
             WorldSeed? multiStarSeed = null;
