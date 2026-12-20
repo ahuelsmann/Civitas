@@ -81,9 +81,7 @@ class MutationTests(unittest.TestCase):
             self.check()
 
     def test_split_preserves_exact_union_and_matrix(self):
-        files = {folders[0] + "/Example.cs" for folders in mutation.SHARDS.values()}
-        for _, paths in mutation.SPLITS.values():
-            files.update(paths)
+        files = mutation.tracked_sources()
         groups = mutation.roster(files)
         self.assertEqual(set().union(*groups.values()), files)
         self.assertEqual(sum(map(len, groups.values())), len(files))

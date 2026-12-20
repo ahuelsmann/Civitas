@@ -14,14 +14,31 @@ SHARDS = {
     "settlements": ("Catalogs", "City", "Economy", "Sites"),
     "space": ("Space", "Units", "Universe", "Progression", "Improvements"),
 }
-# Split the two timeout-prone groups by whole source files. New files stay
+# Split timeout-prone groups by whole source files. New files stay
 # with their folder owner unless explicitly moved to a smaller shard.
 SPLITS = {
+    "galaxies": ("terrain", {
+        "Generation/DeterministicNoise.cs",
+        "Generation/GalaxyGenerator.cs",
+        "Generation/GalaxyMap.cs",
+        "Generation/PlanetDescriptor.cs",
+        "Generation/PlanetMap.cs",
+        "Generation/WorldSeed.cs",
+    }),
+    "solar-weather": ("terrain", {
+        "Generation/StarSystemGenerator.RealSol.cs",
+        "Weather/WeatherCell.cs",
+        "Weather/WeatherGrid.cs",
+        "Weather/WeatherKind.cs",
+        "Weather/WeatherSimulation.cs",
+    }),
     "biomes": ("terrain", {
-        "Generation/PlanetMapGenerator.BiomeBands.cs",
         "Generation/PlanetMapGenerator.Biomes.cs",
-        "Generation/PlanetMapGenerator.CatalogBiomes.cs",
         "Generation/PlanetMapGenerator.ExoticArchetypes.cs",
+    }),
+    "templates": ("terrain", {
+        "Generation/PlanetMapGenerator.BiomeBands.cs",
+        "Generation/PlanetMapGenerator.CatalogBiomes.cs",
         "Generation/PlanetMapGenerator.EarthTemplateV4.cs",
         "Generation/PlanetMapGenerator.MarsV4.cs",
     }),
@@ -33,6 +50,9 @@ SPLITS = {
         "Generation/PlanetMapGenerator.Foothills.cs",
         "Generation/PlanetMapGenerator.Parallel.cs",
         "Generation/PlanetMapGenerator.Rivers.cs",
+    }),
+    "variants": ("simulation", {
+        "Simulation/TerrainVariantCatalog.cs",
     }),
     "actions": ("simulation", {
         "Simulation/PlanetTurnSession.RivalsAndWeather.cs",
@@ -132,9 +152,13 @@ def verdict(directory, groups, result):
     require(100 * detected >= threshold * valid, "Core mutation score below threshold")
 
 
-if __name__ == "__main__":
+def tracked_sources():
     tracked = subprocess.check_output(["git", "ls-files", "-z", "--", CORE + "*.cs"]).decode()
-    groups = roster(path.removeprefix(CORE) for path in tracked.split("\0") if path)
+    return {path.removeprefix(CORE) for path in tracked.split("\0") if path}
+
+
+if __name__ == "__main__":
+    groups = roster(tracked_sources())
     if sys.argv[1] == "configure":
         configure(sys.argv[2], groups[sys.argv[2]])
     elif sys.argv[1] == "verdict":
