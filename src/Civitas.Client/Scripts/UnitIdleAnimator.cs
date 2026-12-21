@@ -20,7 +20,7 @@ internal enum UnitIdleMotionKind
 /// </summary>
 internal sealed class UnitIdleAnimator
 {
-    private readonly record struct AnimatedUnitEntry(
+    internal readonly record struct AnimatedUnitEntry(
         Node3D VisualNode,
         Vector3 BasePosition,
         Vector3 BaseRotation,
@@ -32,7 +32,28 @@ internal sealed class UnitIdleAnimator
     private readonly List<AnimatedUnitEntry> _starSystemUnits = [];
     private readonly List<AnimatedUnitEntry> _galaxyUnits = [];
 
+    internal sealed class PlanetUnitSnapshot
+    {
+        internal List<AnimatedUnitEntry> Entries { get; } = [];
+    }
+
     public void ClearPlanet() => _planetUnits.Clear();
+
+    public PlanetUnitSnapshot CapturePlanetUnits()
+    {
+        var snapshot = new PlanetUnitSnapshot();
+        snapshot.Entries.AddRange(_planetUnits);
+        return snapshot;
+    }
+
+    public void RestorePlanetUnits(PlanetUnitSnapshot? snapshot)
+    {
+        _planetUnits.Clear();
+        if (snapshot is not null)
+        {
+            _planetUnits.AddRange(snapshot.Entries);
+        }
+    }
 
     public void ClearStarSystem() => _starSystemUnits.Clear();
 
@@ -77,15 +98,15 @@ internal sealed class UnitIdleAnimator
 
     public void Update(double elapsedSeconds, MapScale activeScale)
     {
-        List<AnimatedUnitEntry> entries = activeScale switch
+        List<AnimatedUnitEntry>? entries = activeScale switch
         {
             MapScale.Planet => _planetUnits,
             MapScale.StarSystem => _starSystemUnits,
             MapScale.Galaxy => _galaxyUnits,
-            _ => _planetUnits,
+            _ => null,
         };
 
-        if (entries.Count == 0)
+        if (entries is null || entries.Count == 0)
         {
             return;
         }

@@ -296,6 +296,11 @@ internal sealed partial class WildlifeController : IDisposable
         _rootCacheKeys.Clear();
     }
 
+    public void SetActiveRoot(Node3D? root)
+    {
+        _activeWildlifeRoot = root;
+    }
+
     public void InvalidateRoot(Node3D? root)
     {
         if (root is not null)

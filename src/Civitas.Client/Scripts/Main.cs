@@ -36,6 +36,7 @@ public partial class Main : Node3D
     private CancellationTokenSource? _regenerationCts;
     private CancellationTokenSource? _saveLoadCts;
 
+    private Node3D _planetLayersContainer = null!;
     private Node3D _planetLayer = null!;
     private Node3D _starSystemLayer = null!;
     private Node3D _galaxyLayer = null!;
@@ -321,6 +322,7 @@ public partial class Main : Node3D
 
         _sceneBuilder.UpdateSelectionVisualPulse(_elapsedSeconds, anyUnitSelected);
         _sceneBuilder.UpdateSpaceVisuals(delta, _elapsedSeconds, activeScale, _cameraRig.OrthoSize);
+        TrackActiveZoomForPrewarm(_cameraRig.OrthoSize);
         _sceneBuilder.UpdateDayNightAndWeather(delta, activeScale, _sunLight, _fillLight, _worldEnvironment);
 
         MouseButtonMask heldButtons = Input.GetMouseButtonMask();
@@ -430,6 +432,7 @@ public partial class Main : Node3D
 
     private void RebuildWorldLayerNodes()
     {
+        EnsurePlanetLayersContainer();
         _cityLayer = _sceneBuilder.BuildCityLayer(_citySelectedCoord);
         _planetLayer = _sceneBuilder.AcquirePlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
         _renderedPlanetMap = _sceneBuilder.PlanetMap;
@@ -442,41 +445,30 @@ public partial class Main : Node3D
         _galaxyLayer.Position = _sceneBuilder.GetLayerOffset(MapScale.Galaxy);
         _galaxyLayer.Scale = Vector3.One * WorldMapSceneBuilder.GetLayerScaleFactor(MapScale.Galaxy);
 
-        MapScale currentScale = _cameraRig?.ActiveScale ?? MapScale.Planet;
-        _cityLayer.Visible = currentScale == MapScale.City;
-        _planetLayer.Visible = currentScale == MapScale.Planet;
-        _starSystemLayer.Visible = currentScale == MapScale.StarSystem;
-        _galaxyLayer.Visible = currentScale == MapScale.Galaxy;
-
         AddChild(_cityLayer);
-        if (_planetLayer.GetParent() is null)
-        {
-            AddChild(_planetLayer);
-        }
+        AttachPlanetLayerToContainer(_planetLayer);
         AddChild(_starSystemLayer);
         AddChild(_galaxyLayer);
+        SyncScaleLayerVisibility(_cameraRig?.ActiveScale ?? MapScale.Planet);
         MarkYieldOverlayDirty();
     }
 
-    private void RebuildActivePlanetLayer(WorldMapSceneBuilder.PreparedPlanetSceneData? prepared = null)
+    private void RebuildActivePlanetLayer(
+        WorldMapSceneBuilder.PreparedPlanetSceneData? prepared = null,
+        bool trustCachedStaticEntry = false)
     {
-        Node3D nextLayer = _sceneBuilder.AcquirePlanetLayer(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId, prepared);
+        EnsurePlanetLayersContainer();
+        Node3D nextLayer = _sceneBuilder.AcquirePlanetLayer(
+            _selectedCoord,
+            _isSettlerSelected,
+            _selectedPlanetUnitId,
+            prepared,
+            trustCachedStaticEntry);
         _renderedPlanetMap = _sceneBuilder.PlanetMap;
-        if (!ReferenceEquals(nextLayer, _planetLayer))
-        {
-            if (GodotObject.IsInstanceValid(_planetLayer))
-            {
-                _planetLayer.Visible = false;
-            }
-
-            _planetLayer = nextLayer;
-            if (_planetLayer.GetParent() is null)
-            {
-                AddChild(_planetLayer);
-            }
-        }
-
-        _planetLayer.Visible = _cameraRig.ActiveScale == MapScale.Planet;
+        _planetVisualsDirtyWhileOffPlanet = false;
+        _planetLayer = nextLayer;
+        AttachPlanetLayerToContainer(_planetLayer);
+        SyncPlanetLayerContainerState(_cameraRig.ActiveScale);
         _sceneBuilder.SetGridVisible(_isGridVisible);
         MarkYieldOverlayDirty();
     }

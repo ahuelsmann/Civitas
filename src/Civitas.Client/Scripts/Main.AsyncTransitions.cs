@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Civitas.Application.Presentation;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
@@ -49,7 +51,11 @@ public partial class Main
     private ManagedCts? _planetTransitionCts;
     private (HexCoord SystemCoord, HexCoord PlanetCoord)? _pendingPlanetTransitionTarget;
     private ManagedCts? _neighborPrewarmCts;
+    private bool _isNeighborPrewarmInDelayPhase;
+    private (HexCoord SystemCoord, HexCoord CenterPlanetCoord)? _lastPrewarmTarget;
     private int _navigationVersion;
+    private long _lastScaleTransitionTimestamp;
+    private bool _suppressNextPlanetRefreshInOnScaleChanged;
     private PlanetMap? _renderedPlanetMap;
 
     private bool IsPendingScaleTransition(MapScale scale)
@@ -64,73 +70,6 @@ public partial class Main
             return _planetTransitionCts is not null && !_planetTransitionCts.IsCancellationRequested;
         }
     }
-
-    private void EnsureActivePlanetLayerSynchronized()
-    {
-        if (!ReferenceEquals(_renderedPlanetMap, _sceneBuilder.PlanetMap))
-        {
-            RebuildActivePlanetLayer();
-        }
-    }
-
-#if DEBUG
-    private void ApplyProfileTransitionsCliFlagsIfRequested(string[] userArgs)
-    {
-        if (Array.Exists(userArgs, static arg => string.Equals(arg, "--profile-transitions", StringComparison.OrdinalIgnoreCase)))
-        {
-            ScaleTransitionProfiler.IsEnabled = true;
-            RunTransitionProfileSequence();
-        }
-
-        if (Array.Exists(userArgs, static arg => string.Equals(arg, "--profile-async-transitions", StringComparison.OrdinalIgnoreCase)))
-        {
-            ScaleTransitionProfiler.IsEnabled = true;
-            _ = RunAsyncTransitionProfileAsync();
-        }
-    }
-
-    private async Task RunAsyncTransitionProfileAsync()
-    {
-        try
-        {
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-
-            _sceneBuilder.Campaign.RevealAllSystemsAndBodiesForDemo();
-            var solMap = _sceneBuilder.Campaign.HomeStarSystemSession.Map;
-            if (solMap.MarsCoord is { } marsCoord)
-            {
-                _ = await SwitchToPlanetAsync(marsCoord, jumpToPlanetScale: true).ConfigureAwait(true);
-            }
-
-            _ = await SwitchToPlanetAsync(solMap.MoonCoord, jumpToPlanetScale: true).ConfigureAwait(true);
-
-            StarSystem outer = _sceneBuilder.Campaign.Universe.StarSystems.First(static s => !s.IsHomeSystem);
-            if (TrySelectStarSystemCore(outer.Coord))
-            {
-                _cameraRig.JumpToScale(MapScale.StarSystem);
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                _ = await SwitchToPlanetAsync(outer.Planets[0].Coord, jumpToPlanetScale: true).ConfigureAwait(true);
-            }
-
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            double fps = Performance.GetMonitor(Performance.Monitor.TimeFps);
-            double frameTimeMs = Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000.0;
-            double vramMb = Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / (1024.0 * 1024.0);
-            double staticMemMb = Performance.GetMonitor(Performance.Monitor.MemoryStatic) / (1024.0 * 1024.0);
-            GD.Print(string.Create(
-                System.Globalization.CultureInfo.InvariantCulture,
-                $"[perf] ClientTelemetry: FPS={fps:F1}, ProcessFrame={frameTimeMs:F2} ms, VideoMem={vramMb:F2} MB, StaticMem={staticMemMb:F2} MB"));
-        }
-        finally
-        {
-            if (IsInsideTree())
-            {
-                GetTree().Quit(0);
-            }
-        }
-    }
-#endif
 
     private void ApplyPlanetMarsCliFlagIfRequested(string[] userArgs)
     {
@@ -154,6 +93,78 @@ public partial class Main
         }
     }
 
+    private void RecordScaleTransitionTimestamp()
+    {
+        Interlocked.Exchange(ref _lastScaleTransitionTimestamp, Stopwatch.GetTimestamp());
+    }
+
+    private bool HasPendingForegroundTransition()
+    {
+        lock (_asyncNavLock)
+        {
+            return _planetTransitionCts is not null && !_planetTransitionCts.IsCancellationRequested;
+        }
+    }
+
+    private bool CancelActiveNeighborPrewarm()
+    {
+        ManagedCts? activePrewarm;
+        lock (_asyncNavLock)
+        {
+            activePrewarm = _neighborPrewarmCts;
+            _neighborPrewarmCts = null;
+            _isNeighborPrewarmInDelayPhase = false;
+        }
+
+        if (activePrewarm is null)
+        {
+            return false;
+        }
+
+        activePrewarm.Cancel();
+        return true;
+    }
+
+    private void DeferOrRestartNeighborPrewarm(MapScale activeScale)
+    {
+        RecordScaleTransitionTimestamp();
+        bool shouldRestart = false;
+        lock (_asyncNavLock)
+        {
+            if (_neighborPrewarmCts is null || _neighborPrewarmCts.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (_isNeighborPrewarmInDelayPhase)
+            {
+                return;
+            }
+
+            shouldRestart = true;
+        }
+
+        if (shouldRestart && CancelActiveNeighborPrewarm())
+        {
+            ScheduleDeferredNeighborPrewarmIfReady(activeScale);
+        }
+    }
+
+    private void ScheduleDeferredNeighborPrewarmIfReady(MapScale activeScale)
+    {
+        if (!PlanetTransitionCachePolicy.CanStartPrewarm(activeScale, HasPendingForegroundTransition()) ||
+            !ReferenceEquals(_renderedPlanetMap, _sceneBuilder.PlanetMap))
+        {
+            return;
+        }
+
+        HexCoord currentSystemCoord = _sceneBuilder.Campaign.ActiveStarSystemCoord;
+        HexCoord centerCoord = _lastPrewarmTarget is { } lastTarget && lastTarget.SystemCoord == currentSystemCoord
+            ? lastTarget.CenterPlanetCoord
+            : _sceneBuilder.Campaign.ActivePlanetCoord;
+        ScheduleNeighborPlanetPrewarm(centerCoord);
+    }
+
     private void CancelPlanetAndPrewarmTasks()
     {
         ManagedCts? activeTransition;
@@ -166,6 +177,8 @@ public partial class Main
             _pendingPlanetTransitionTarget = null;
             activePrewarm = _neighborPrewarmCts;
             _neighborPrewarmCts = null;
+            _isNeighborPrewarmInDelayPhase = false;
+            _lastPrewarmTarget = null;
         }
 
         activeTransition?.Cancel();
@@ -198,6 +211,7 @@ public partial class Main
             _pendingPlanetTransitionTarget = targetKey;
             previousPrewarm = _neighborPrewarmCts;
             _neighborPrewarmCts = null;
+            _isNeighborPrewarmInDelayPhase = false;
             startNavVersion = _navigationVersion;
         }
 
@@ -215,44 +229,121 @@ public partial class Main
         var profiler = new ScaleTransitionProfiler("SwitchToPlanetAsync " + systemPlanetCoord.ToString());
         bool allowUnexplored = !_sceneBuilder.IsFogEnabled;
 
-        if (!_sceneBuilder.Campaign.TryCreatePlanetPreparationSpec(
-                systemPlanetCoord,
-                allowUnexplored,
-                out PlanetSurfacePreparationSpec spec))
-        {
-            ReleaseTransitionCts(nextCts);
-            return false;
-        }
-
-        PlanetMap? existingMap = null;
-        TerrainKind[]? terrainSnapshot = null;
-        bool[]? borderSnapshot = null;
-        if (spec.IsAlreadyMaterialized)
-        {
-            if (spec.PlanetCoord == _sceneBuilder.Campaign.HomeStarSystemSession.Map.EarthCoord &&
-                spec.StarSystemCoord == _sceneBuilder.Campaign.GalaxySession.Map.HomeSystemCoord)
-            {
-                existingMap = _sceneBuilder.Campaign.HomePlanetMap;
-                terrainSnapshot = ContinuousTerrainField.SnapshotTerrain(_sceneBuilder.Campaign.HomePlanetSession);
-                borderSnapshot = BiomePropMeshBuilder.SnapshotBorderTiles(_sceneBuilder.Campaign.HomePlanetSession.BorderGrid);
-            }
-            else if (_sceneBuilder.Campaign.ActiveStarSystemSession.TryGetOrCreatePlanetSurface(
-                         spec.PlanetCoord,
-                         out ColonizedBody? existingBody,
-                         allowUnexplored) &&
-                     existingBody is not null)
-            {
-                existingMap = existingBody.Map;
-                terrainSnapshot = ContinuousTerrainField.SnapshotTerrain(existingBody.Session);
-                borderSnapshot = BiomePropMeshBuilder.SnapshotBorderTiles(existingBody.Session.BorderGrid);
-            }
-        }
-
         try
         {
-            WorldMapSceneBuilder.PreparedPlanetSceneData prepared = await _sceneBuilder
-                .PreparePlanetSceneDataAsync(spec, existingMap, terrainSnapshot, borderSnapshot, nextCts.Token)
-                .ConfigureAwait(true);
+            if (!_sceneBuilder.Campaign.TryCreatePlanetPreparationSpec(
+                    systemPlanetCoord,
+                    allowUnexplored,
+                    out PlanetSurfacePreparationSpec spec))
+            {
+                return false;
+            }
+
+            PlanetMap? existingMap = null;
+            TerrainKind[]? terrainSnapshot = null;
+            bool[]? borderSnapshot = null;
+            bool bypassOffThreadPrepare = false;
+            if (spec.IsAlreadyMaterialized)
+            {
+                if (spec.PlanetCoord == _sceneBuilder.Campaign.HomeStarSystemSession.Map.EarthCoord &&
+                    spec.StarSystemCoord == _sceneBuilder.Campaign.GalaxySession.Map.HomeSystemCoord)
+                {
+                    existingMap = _sceneBuilder.Campaign.HomePlanetMap;
+                }
+                else if (_sceneBuilder.Campaign.ActiveStarSystemSession.TryGetOrCreatePlanetSurface(
+                             spec.PlanetCoord,
+                             out ColonizedBody? existingBody,
+                             allowUnexplored) &&
+                         existingBody is not null)
+                {
+                    existingMap = existingBody.Map;
+                }
+            }
+
+            if (spec.IsAlreadyMaterialized &&
+                existingMap is not null &&
+                ReferenceEquals(existingMap, _renderedPlanetMap) &&
+                ReferenceEquals(existingMap, _sceneBuilder.PlanetMap) &&
+                !_planetVisualsDirtyWhileOffPlanet &&
+                _sceneBuilder.IsActivePlanetLayerReadyForFastReentry())
+            {
+                bool prevSettler = _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive;
+                (HexCoord?, bool, int?) prevSelection = (_selectedCoord, prevSettler, _selectedPlanetUnitId);
+
+                CancelMovePathDrag();
+                _sceneBuilder.ClearActiveCitySelection();
+                _citySelectedCoord = null;
+                _cityStatusMessage = null;
+                _selectedSpaceUnitId = null;
+                SyncActivePlanetSelection();
+
+                bool nextSettler = _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive;
+                if (prevSelection != (_selectedCoord, nextSettler, _selectedPlanetUnitId))
+                {
+                    _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord, nextSettler, _selectedPlanetUnitId);
+                }
+
+                profiler.Mark("offThreadPrepare");
+                if (jumpToPlanetScale)
+                {
+                    _suppressNextPlanetRefreshInOnScaleChanged = true;
+                    try
+                    {
+                        _cameraRig.JumpToScale(MapScale.Planet);
+                    }
+                    finally
+                    {
+                        _suppressNextPlanetRefreshInOnScaleChanged = false;
+                    }
+                }
+
+                RefreshHudAndWorld(refreshPlanetVisuals: false);
+                profiler.Mark("mainThreadAttach");
+                profiler.Report();
+
+                RecordScaleTransitionTimestamp();
+                ScheduleNeighborPlanetPrewarm(spec.PlanetCoord);
+                return true;
+            }
+
+            if (spec.IsAlreadyMaterialized && existingMap is not null)
+            {
+                bypassOffThreadPrepare = PlanetTransitionCachePolicy.CanBypassOffThreadPreparation(
+                    spec.IsAlreadyMaterialized,
+                    _sceneBuilder.HasValidCachedPlanetLayer(spec, existingMap));
+                if (!bypassOffThreadPrepare)
+                {
+                    PlanetTurnSession? existingSession =
+                        spec.PlanetCoord == _sceneBuilder.Campaign.HomeStarSystemSession.Map.EarthCoord &&
+                        spec.StarSystemCoord == _sceneBuilder.Campaign.GalaxySession.Map.HomeSystemCoord
+                            ? _sceneBuilder.Campaign.HomePlanetSession
+                            : _sceneBuilder.Campaign.ActiveStarSystemSession.TryGetOrCreatePlanetSurface(
+                                  spec.PlanetCoord,
+                                  out ColonizedBody? bodyForSnapshot,
+                                  allowUnexplored)
+                                ? bodyForSnapshot?.Session
+                                : null;
+                    if (existingSession is not null)
+                    {
+                        terrainSnapshot = ContinuousTerrainField.SnapshotTerrain(existingSession);
+                        borderSnapshot = BiomePropMeshBuilder.SnapshotBorderTiles(existingSession.BorderGrid);
+                    }
+                }
+            }
+
+            WorldMapSceneBuilder.PreparedPlanetSceneData? prepared = null;
+            PlanetMap targetPlanetMap;
+            if (bypassOffThreadPrepare && existingMap is not null)
+            {
+                targetPlanetMap = existingMap;
+            }
+            else
+            {
+                prepared = await _sceneBuilder
+                    .PreparePlanetSceneDataAsync(spec, existingMap, terrainSnapshot, borderSnapshot, nextCts.Token)
+                    .ConfigureAwait(true);
+                targetPlanetMap = prepared.Map;
+            }
 
             if (!IsTransitionStillCurrent(nextCts, startCampaignGen, startSystemCoord, startNavVersion, jumpToPlanetScale))
             {
@@ -262,7 +353,7 @@ public partial class Main
             profiler.Mark("offThreadPrepare");
 
             var previousSession = _sceneBuilder.Session;
-            if (!_sceneBuilder.Campaign.TrySelectPreparedPlanet(spec, prepared.Map, allowUnexplored))
+            if (!_sceneBuilder.Campaign.TrySelectPreparedPlanet(spec, targetPlanetMap, allowUnexplored))
             {
                 return false;
             }
@@ -279,17 +370,26 @@ public partial class Main
             _cityStatusMessage = null;
             _selectedSpaceUnitId = null;
             SyncActivePlanetSelection();
-            RebuildActivePlanetLayer(prepared);
+            RebuildActivePlanetLayer(prepared, trustCachedStaticEntry: bypassOffThreadPrepare);
 
             if (jumpToPlanetScale || (_cameraRig.ActiveScale == MapScale.Planet && sessionChanged))
             {
-                _cameraRig.JumpToScale(MapScale.Planet);
+                _suppressNextPlanetRefreshInOnScaleChanged = true;
+                try
+                {
+                    _cameraRig.JumpToScale(MapScale.Planet);
+                }
+                finally
+                {
+                    _suppressNextPlanetRefreshInOnScaleChanged = false;
+                }
             }
 
-            RefreshHudAndWorld();
+            RefreshHudAndWorld(refreshPlanetVisuals: false);
             profiler.Mark("mainThreadAttach");
             profiler.Report();
 
+            RecordScaleTransitionTimestamp();
             ScheduleNeighborPlanetPrewarm(spec.PlanetCoord);
             return true;
         }
@@ -372,7 +472,8 @@ public partial class Main
             }
 
             RebuildActivePlanetLayer(prepared);
-            RefreshHudAndWorld();
+            RefreshHudAndWorld(refreshPlanetVisuals: false);
+            RecordScaleTransitionTimestamp();
             ScheduleNeighborPlanetPrewarm(_sceneBuilder.Campaign.ActivePlanetCoord);
         }
         catch (OperationCanceledException)
@@ -422,16 +523,22 @@ public partial class Main
 
     private void ReleaseTransitionCts(ManagedCts cts)
     {
+        bool clearedActiveAndNoPrewarm = false;
         lock (_asyncNavLock)
         {
             if (ReferenceEquals(_planetTransitionCts, cts))
             {
                 _planetTransitionCts = null;
                 _pendingPlanetTransitionTarget = null;
+                clearedActiveAndNoPrewarm = _neighborPrewarmCts is null;
             }
         }
 
         cts.Dispose();
+        if (clearedActiveAndNoPrewarm && IsInsideTree() && !IsQueuedForDeletion() && _cameraRig is not null)
+        {
+            ScheduleDeferredNeighborPrewarmIfReady(_cameraRig.ActiveScale);
+        }
     }
 
     private bool TrySelectStarSystemCore(HexCoord targetCoord)
@@ -454,10 +561,22 @@ public partial class Main
             _citySelectedCoord = null;
             _cityStatusMessage = null;
             SyncActivePlanetSelection();
+            if (EnsureActivePlanetLayerSynchronizedIfCached())
+            {
+                if (_cameraRig.ActiveScale != MapScale.Galaxy)
+                {
+                    RecordScaleTransitionTimestamp();
+                    ScheduleNeighborPlanetPrewarm(_sceneBuilder.Campaign.ActivePlanetCoord);
+                }
+
+                return true;
+            }
+
             _ = PrepareAndAttachCurrentActivePlanetAsync();
             return true;
         }
 
+        RecordScaleTransitionTimestamp();
         ScheduleNeighborPlanetPrewarm(_sceneBuilder.StarSystemMap.EarthCoord);
         return true;
     }
@@ -471,10 +590,13 @@ public partial class Main
 
         var nextCts = new ManagedCts();
         ManagedCts? previous;
+        HexCoord systemCoord = _sceneBuilder.Campaign.ActiveStarSystemCoord;
         lock (_asyncNavLock)
         {
             previous = _neighborPrewarmCts;
             _neighborPrewarmCts = nextCts;
+            _isNeighborPrewarmInDelayPhase = true;
+            _lastPrewarmTarget = (systemCoord, centerPlanetCoord);
         }
 
         previous?.Cancel();
@@ -485,6 +607,50 @@ public partial class Main
     {
         try
         {
+            var settleDelay = TimeSpan.FromMilliseconds(PlanetTransitionCachePolicy.DefaultPrewarmSettleDelayMs);
+            while (true)
+            {
+                while (PlanetTransitionCachePolicy.ShouldDeferPrewarm(
+                           Interlocked.Read(ref _lastScaleTransitionTimestamp),
+                           Stopwatch.GetTimestamp(),
+                           Stopwatch.Frequency,
+                           settleDelay,
+                           out TimeSpan remainingDelay))
+                {
+                    await Task.Delay(remainingDelay, cts.Token).ConfigureAwait(true);
+                }
+
+                if (!IsInsideTree() || IsQueuedForDeletion() || cts.IsCancellationRequested || _cameraRig is null)
+                {
+                    return;
+                }
+
+                float currentOrtho = _cameraRig.OrthoSize;
+                if (!IsZoomSettled(_lastObservedOrthoSize, currentOrtho))
+                {
+                    _lastObservedOrthoSize = currentOrtho;
+                    RecordScaleTransitionTimestamp();
+                    continue;
+                }
+
+                break;
+            }
+
+            if (!PlanetTransitionCachePolicy.CanStartPrewarm(_cameraRig.ActiveScale, HasPendingForegroundTransition()))
+            {
+                return;
+            }
+
+            lock (_asyncNavLock)
+            {
+                if (!ReferenceEquals(_neighborPrewarmCts, cts) || cts.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                _isNeighborPrewarmInDelayPhase = false;
+            }
+
             bool allowUnexplored = !_sceneBuilder.IsFogEnabled;
             await _sceneBuilder
                 .PrewarmNeighboringPlanetsAsync(centerPlanetCoord, allowUnexplored, maxNeighbors: 3, cts.Token)
@@ -501,6 +667,7 @@ public partial class Main
                 if (ReferenceEquals(_neighborPrewarmCts, cts))
                 {
                     _neighborPrewarmCts = null;
+                    _isNeighborPrewarmInDelayPhase = false;
                 }
             }
 

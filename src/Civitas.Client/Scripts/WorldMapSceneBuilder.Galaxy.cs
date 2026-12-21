@@ -103,6 +103,7 @@ internal sealed partial class WorldMapSceneBuilder
         _galaxyPathPreviewMesh.Visible = false;
         layer.AddChild(_galaxyPathPreviewMesh);
 
+        _galaxyDynamicVisualsSignature = null;
         RefreshGalaxyDynamicVisuals(selectedCoord, selectedUnitId);
         ApplyPresentationVisibility();
         return layer;
@@ -118,6 +119,12 @@ internal sealed partial class WorldMapSceneBuilder
             _galaxyNebulaMesh is null ||
             _galaxyExploredMistMesh is null ||
             _galaxySelectionMesh is null)
+        {
+            return;
+        }
+
+        long dynamicSig = ComputeGalaxyDynamicSignature(selectedCoord, selectedUnitId);
+        if (PlanetTransitionCachePolicy.CanReuseDynamicVisuals(_galaxyDynamicVisualsSignature, dynamicSig))
         {
             return;
         }
@@ -371,6 +378,7 @@ internal sealed partial class WorldMapSceneBuilder
         _galaxyMarkersMesh.Mesh = markerSurface.Commit();
         _galaxySelectionMesh.ClearSurfaces();
         selectionSurface.Commit(_galaxySelectionMesh);
+        _galaxyDynamicVisualsSignature = dynamicSig;
     }
 
     private void RegisterGalaxyNodeOrbits(Node3D starNode)

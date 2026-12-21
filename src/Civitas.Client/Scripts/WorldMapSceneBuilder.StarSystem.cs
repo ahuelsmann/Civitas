@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Presentation;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
@@ -87,6 +88,7 @@ internal sealed partial class WorldMapSceneBuilder
         _starSystemPathPreviewMesh.Visible = false;
         layer.AddChild(_starSystemPathPreviewMesh);
 
+        _starSystemDynamicVisualsSignature = null;
         RefreshStarSystemDynamicVisuals(selectedCoord, selectedUnitId);
         ApplyPresentationVisibility();
         return layer;
@@ -103,6 +105,13 @@ internal sealed partial class WorldMapSceneBuilder
             _starSystemExploredMistMesh is null ||
             _starSystemSelectionMesh is null)
         {
+            return;
+        }
+
+        long dynamicSig = ComputeStarSystemDynamicSignature(selectedCoord, selectedUnitId);
+        if (PlanetTransitionCachePolicy.CanReuseDynamicVisuals(_starSystemDynamicVisualsSignature, dynamicSig))
+        {
+            _starSystemOrbitRingsMesh.Visible = _isOrbitsVisible;
             return;
         }
 
@@ -542,6 +551,7 @@ internal sealed partial class WorldMapSceneBuilder
         _starSystemMarkersMesh.Mesh = ringSurface.Commit();
         _starSystemSelectionMesh.ClearSurfaces();
         selectionSurface.Commit(_starSystemSelectionMesh);
+        _starSystemDynamicVisualsSignature = dynamicSig;
     }
 
     private static (int Archetype, float Radius, bool HasRings, Color FallbackColor) ResolvePlanetVisualProfile(

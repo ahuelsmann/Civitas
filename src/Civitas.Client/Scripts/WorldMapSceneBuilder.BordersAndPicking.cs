@@ -78,6 +78,8 @@ internal sealed partial class WorldMapSceneBuilder
 
         _planetBorder3DMesh.Mesh = border3DSurface.Commit();
         _planetBorder2DMesh.Mesh = border2DSurface.Commit();
+        _planetDynamicVisualsSignature = null;
+        _isActivePlanetStaticDirty = true;
     }
 
     public bool TryResolveUpgradeTarget(HexCoord? selectedCoord, out HexCoord targetCoord, out bool isSpecializedSite)

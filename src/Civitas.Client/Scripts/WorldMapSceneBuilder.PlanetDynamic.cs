@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Application.Presentation;
 using Civitas.Core.AI;
 using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
@@ -24,7 +25,14 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         int wrapMarginCols = GetEffectiveWrapMarginCols();
-        ulong mistSig = ComputePlanetMistSignature();
+        (ulong mistSig, long dynamicSig) = ComputePlanetDynamicAndMistSignatures(selectedCoord, isSettlerSelected, selectedUnitId);
+        if (PlanetTransitionCachePolicy.CanReuseDynamicVisuals(_planetDynamicVisualsSignature, dynamicSig))
+        {
+            _planetFog3DMistMesh.Visible = _isFogEnabled && !_isSymbolic2DMode;
+            _planetFog2DMistMesh.Visible = _isFogEnabled && _isSymbolic2DMode;
+            return;
+        }
+
         if (_isFogEnabled)
         {
             if (!_isSymbolic2DMode && _planetMist3DSignature != mistSig)
@@ -554,5 +562,7 @@ internal sealed partial class WorldMapSceneBuilder
                 occupiedCenterCoords,
                 _isSymbolic2DMode);
         }
+
+        _planetDynamicVisualsSignature = dynamicSig;
     }
 }

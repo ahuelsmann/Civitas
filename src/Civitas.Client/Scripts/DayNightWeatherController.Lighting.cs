@@ -300,7 +300,7 @@ internal sealed partial class DayNightWeatherController
         _snowfallCurtainMaterial.SetShaderParameter("shader_time", shaderTime);
     }
 
-    private void UpdateEraNightLights(float nightFactor)
+    private void UpdateEraNightLights(float nightFactor, MapScale activeScale)
     {
         float t = (float)_elapsedSeconds;
         float globalFlicker = 0.92f + (0.08f * MathF.Sin(t * 9.3f)) + (0.05f * MathF.Cos(t * 17.1f));
@@ -309,14 +309,24 @@ internal sealed partial class DayNightWeatherController
         _streetLightGlowMaterial.EmissionEnergyMultiplier = 0.06f + (nightFactor * 2.15f);
         _modernSkylineGlowMaterial.EmissionEnergyMultiplier = 0.12f + (nightFactor * 2.05f);
 
-        if (nightFactor > 0.02f)
+        if (activeScale == MapScale.Planet)
         {
-            UpdateFlameList(_planetFlameVisuals, t);
-            UpdateFlameList(_cityFlameVisuals, t);
-        }
+            if (nightFactor > 0.02f)
+            {
+                UpdateFlameList(_planetFlameVisuals, t);
+            }
 
-        UpdateOmniList(_planetOmniLights, nightFactor, t);
-        UpdateOmniList(_cityOmniLights, nightFactor, t);
+            UpdateOmniList(_planetOmniLights, nightFactor, t);
+        }
+        else if (activeScale == MapScale.City)
+        {
+            if (nightFactor > 0.02f)
+            {
+                UpdateFlameList(_cityFlameVisuals, t);
+            }
+
+            UpdateOmniList(_cityOmniLights, nightFactor, t);
+        }
     }
 
     private static void UpdateFlameList(List<FlameVisual> flames, float t)
@@ -339,6 +349,11 @@ internal sealed partial class DayNightWeatherController
         for (int i = 0; i < entries.Count; i++)
         {
             OmniLightEntry entry = entries[i];
+            if (!GodotObject.IsInstanceValid(entry.Light))
+            {
+                continue;
+            }
+
             if (nightFactor <= 0.01f)
             {
                 entry.Light.LightEnergy = 0.0f;

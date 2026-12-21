@@ -32,7 +32,7 @@ internal sealed partial class WorldMapSceneBuilder
 
     public void ClearPathPreview()
     {
-        if (_planetPathPreviewMesh is not null)
+        if (_planetPathPreviewMesh is not null && GodotObject.IsInstanceValid(_planetPathPreviewMesh))
         {
             _planetPathPreviewMesh.Visible = false;
         }

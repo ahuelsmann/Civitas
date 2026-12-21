@@ -571,6 +571,7 @@ internal sealed partial class WorldMapSceneBuilder
             EnsurePlanetGridLinesBuilt();
         }
 
+        _planetDynamicVisualsSignature = null;
         RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedUnitId);
         ApplyPresentationVisibility();
         profiler.Mark("dynamicVisuals");
