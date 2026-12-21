@@ -76,6 +76,7 @@ internal sealed class ParallelAndGalaxyDemoTests
     }
 
     [Test]
+    [Category("GalaxyWide")]
     public async Task GalaxyWidePreloadSequentialAndParallelAreBitForBitIdenticalAndCoverAllSystems()
     {
         var homeDims = new HexMapDimensions(160, 128, wrapsEastWest: true);
@@ -122,6 +123,7 @@ internal sealed class ParallelAndGalaxyDemoTests
     }
 
     [Test]
+    [Category("GalaxyWide")]
     public void GalaxyWideDemoTraversalCanZoomIntoEveryStarSystemAndEveryPlanetSurface()
     {
         var homeDims = new HexMapDimensions(160, 128, wrapsEastWest: true);
@@ -319,7 +321,14 @@ internal sealed class ParallelAndGalaxyDemoTests
     }
 
     [Test]
-    public void SynchronousPreloadAllCompletesAndSupportsCancellation()
+    public async Task SynchronousPreloadAllCompletesAndSupportsCancellation()
+    {
+        var (universe, expected) = VerifySynchronousPreload();
+        UniversePreloadReport report = await UniversePreloader.PreloadAllAsync(universe, useParallel: true).ConfigureAwait(false);
+        Assert.That(report, Is.EqualTo(expected));
+    }
+
+    private static (UniverseModel Universe, UniversePreloadReport Report) VerifySynchronousPreload()
     {
         using var syncCts = new CancellationTokenSource();
         var smallDims = new HexMapDimensions(16, 12, true);
@@ -338,6 +347,8 @@ internal sealed class ParallelAndGalaxyDemoTests
         syncCts.Cancel();
         Assert.Catch<OperationCanceledException>(() =>
             UniversePreloader.PreloadAll(syncCampaignSeq.Universe, useParallel: true, syncCts.Token));
+
+        return (syncCampaignPar.Universe, parReport);
     }
 
     private static void AssertBitForBitIdenticalPlanetMaps(PlanetMap expected, PlanetMap actual)
