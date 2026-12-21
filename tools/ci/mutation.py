@@ -44,12 +44,14 @@ SPLITS = {
     }),
     "planets": ("terrain", {
         "Generation/PlanetMapGenerator.cs",
-        "Generation/PlanetMapGenerator.BordersAndDeposits.cs",
-        "Generation/PlanetMapGenerator.Continents.cs",
         "Generation/PlanetMapGenerator.DepositTables.cs",
-        "Generation/PlanetMapGenerator.Foothills.cs",
         "Generation/PlanetMapGenerator.Parallel.cs",
         "Generation/PlanetMapGenerator.Rivers.cs",
+    }),
+    "planet-geography": ("terrain", {
+        "Generation/PlanetMapGenerator.BordersAndDeposits.cs",
+        "Generation/PlanetMapGenerator.Continents.cs",
+        "Generation/PlanetMapGenerator.Foothills.cs",
     }),
     "variants": ("simulation", {
         "Simulation/TerrainVariantCatalog.cs",
