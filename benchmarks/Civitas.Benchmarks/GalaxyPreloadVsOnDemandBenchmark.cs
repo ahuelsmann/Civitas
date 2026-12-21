@@ -14,7 +14,7 @@ namespace Civitas.Benchmarks;
 /// </summary>
 public static class GalaxyPreloadVsOnDemandBenchmark
 {
-    private static readonly HexMapDimensions HomePlanetDimensions = new(160, 128, wrapsEastWest: true);
+    private static readonly HexMapDimensions HomePlanetDimensions = HexMapDimensions.Earth;
     private static readonly HexMapDimensions OuterPlanetDimensions = StarSystemTurnSession.DefaultDemoPlanetDimensions;
     private static readonly HexMapDimensions StarSystemDimensions = new(28, 28, wrapsEastWest: false);
     private static readonly HexMapDimensions GalaxyDimensions = new(32, 24, wrapsEastWest: false);
@@ -32,7 +32,7 @@ public static class GalaxyPreloadVsOnDemandBenchmark
             $"Dimensions: Sol={HomePlanetDimensions.Width}x{HomePlanetDimensions.Height} ({HomePlanetDimensions.TotalTiles} tiles), Outer={OuterPlanetDimensions.Width}x{OuterPlanetDimensions.Height} ({OuterPlanetDimensions.TotalTiles} tiles), System={StarSystemDimensions.Width}x{StarSystemDimensions.Height}, Galaxy={GalaxyDimensions.Width}x{GalaxyDimensions.Height}"));
         Console.WriteLine();
 
-        // 1. Baseline Campaign Startup (On-Demand: Sol Earth 160x128 + Mars 160x128 + Galaxy + Sol System).
+        // 1. Baseline Campaign Startup (On-Demand: Sol Earth 256x128 + Mars 256x128 + Galaxy + Sol System).
         long baseMemBefore = MeasureSettledMemoryBytes();
         var startupSw = Stopwatch.StartNew();
         var startupCampaign = new MultiScaleCampaignSession(
@@ -81,7 +81,7 @@ public static class GalaxyPreloadVsOnDemandBenchmark
         GC.KeepAlive(seqCampaign);
         GC.KeepAlive(parCampaign);
 
-        // 4. Full Galaxy Preload - Parallel.For with Uniform 160x128 Outer Worlds (Scalability Comparison).
+        // 4. Full Galaxy Preload - Parallel.For with Uniform 256x128 Outer Worlds (Scalability Comparison).
         var uniformCampaign = new MultiScaleCampaignSession(
             WorldSeed.Default,
             HomePlanetDimensions,

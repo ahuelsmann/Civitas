@@ -273,6 +273,8 @@ internal sealed class HexTopologyTests
             Assert.That(HexMapDimensions.TilesPerChunk, Is.EqualTo(1024));
 
             Assert.That((HexMapDimensions.Compact.ChunkColumns, HexMapDimensions.Compact.ChunkRows), Is.EqualTo((2, 1)));
+            Assert.That((HexMapDimensions.Earth.ChunkColumns, HexMapDimensions.Earth.ChunkRows), Is.EqualTo((8, 4)));
+            Assert.That((HexMapDimensions.EarthLarge.ChunkColumns, HexMapDimensions.EarthLarge.ChunkRows), Is.EqualTo((10, 5)));
             Assert.That((HexMapDimensions.Epic.ChunkColumns, HexMapDimensions.Epic.ChunkRows), Is.EqualTo((8, 5)));
             Assert.That((HexMapDimensions.Gigantic.ChunkColumns, HexMapDimensions.Gigantic.ChunkRows), Is.EqualTo((12, 8)));
             Assert.That(HexMapDimensions.Gigantic.TotalTiles, Is.EqualTo(98_304));

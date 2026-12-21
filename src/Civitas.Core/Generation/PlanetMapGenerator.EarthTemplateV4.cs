@@ -5,8 +5,19 @@ namespace Civitas.Core.Generation;
 
 public static partial class PlanetMapGenerator
 {
-    private const int EarthTemplateWidth = 80;
-    private const int EarthTemplateHeight = 48;
+    private const int EarthPreviewTemplateWidth = 160;
+    private const int EarthPreviewTemplateHeight = 80;
+    private const long Sqrt3Over2Q30 = 929_887_637L;
+    private const int EarthCoreNorthLatTenths = 700;
+    private const int EarthCoreSouthLatTenths = -600;
+    private const int EarthCoreLatSpanTenths = 1300;
+
+    private static readonly Lazy<string[]> CachedEarthPreviewRows = new(BuildEarthPreviewTemplateRows);
+
+    private readonly record struct EarthLatitudeProjection(
+        bool UsesPolarCompression,
+        long VNorthEndQ30,
+        long VSouthStartQ30);
 
     private readonly record struct TemplateSampleQ30(
         long LandMaskQ30,
@@ -15,62 +26,56 @@ public static partial class PlanetMapGenerator
         long MoistBiasQ30,
         long WarmthBiasQ30);
 
-    // 80x48 equirectangular geographic Earth template (cols: -180..+180 deg, rows: +90N..-90S).
-    // Legend: .=ocean, ~=shelf/inland sea, g=grassland, p=plains, f=forest/taiga,
-    // j=jungle, d=desert, h=hills/highlands, m=mountains, t=tundra, s=snow/ice.
-    private static readonly string[] EarthTemplateRows =
-    [
-        "................................................................................", // 00
-        ".................ttt.....sssss..................................................", // 01
-        "...............tttttt...sssssss...........tt..........ttt.......................", // 02
-        "..............ttttttt...sssssss..........ttt.........tttttttt...................", // 03
-        "....tttt.....tttttttt...ssssss..ss.......tttt.......ttttttttttttt....tttt.......", // 04
-        "..ttttttt..tttttttttt~...sssss..tt......ttfftt....tttttttttttttttttttttttttt....", // 05
-        "..ttmhfftttttttttttt~~~..sstst...tt....tfffhftt..tfffffffffffffffffffffffftttt..", // 06
-        ".tffmmffffffffffttt~~~~~~.ttt.....tt...tfffhfffftmfffffffffffffffffffffffffhft..", // 07
-        "....mmmmfffffffff~~fffff...............tfffhfffffmffffffffffffffffffffffffhhft..", // 08
-        ".....mmhfffffffffggffffff............gg~gffhhfffmfffffffffffffffffffffffffhft...", // 09
-        "......mmhhffppppggggggggff...........gg~fmmhggggffppppffffffffffffffffffhhft....", // 10
-        "......dmhhppppppgggggggff...........g.gffmmgggggppppppppffffffffffffffffhff.....", // 11
-        ".......dmhhpppppggggggff............gggmmmmgggggpppppppppphffffffffffffhff......", // 12
-        "........dhhhppppggggggf.............phh~mhhggggpppddddppphhhmggggggffg.hh.......", // 13
-        ".........ddhhppgggggg~..............~~~h~mhh~~ppddddddddmmmmmgggggggf..hf.......", // 14
-        "..........dddhgg~~~~~~...............~~~~~~~~dddddddddmmmmmmmgggggggg..g........", // 15
-        "...........ddhj~~~jj~...............dddddddd~~dddddddmmmhmmmmgggggjjg...........", // 16
-        "............dhj~~~~~~...............dddddddddd~dddddddhhgppjjjjjjjjj............", // 17
-        ".............hhjj~~j................ddddddddddd~dddddhhggggppjjjjjj.............", // 18
-        "...............hhj...................pppddddddd~~ddd.ggggppjjjj~jj..............", // 19
-        "................jj...................jjjjpppppdd~dd..ggppp~jjj~~j...............", // 20
-        ".................jjmmjj..............jjjjjppppphhmd...ggp~~jj~~~................", // 21
-        "...................jmjjjjjj..............jjjjjmmhhd....~jj~~jj~.................", // 22
-        "...................jmjjjjjjjj............jjjjjmmh........jj~jjj~~~~.............", // 23
-        "....................jmjjjjjjjjj..........jjjjjhhp........~j~~jj~jjjj............", // 24
-        "....................mmjjjjjjjjpp.........ppppphhp..j..........~~~~~.............", // 25
-        "....................mmppjjjjpppp.........ppppphhp..j............pppppp..........", // 26
-        "....................mhppppppppp..........dddpppp...h...........dppppppp.........", // 27
-        ".....................mhppppggg...........dddppph...p..........dddddppppg........", // 28
-        ".....................mhpppggg............ddppph...............ddddddpppg........", // 29
-        "......................mhhggg..............ppph................dddppppgg.........", // 30
-        "......................mhggg................hh..................pppgggg..........", // 31
-        "......................mhpg.......................................g..g.......g...", // 32
-        "......................mpg...........................................g......gh...", // 33
-        "......................mg...................................................h....", // 34
-        "......................t.........................................................", // 35
-        "................................................................................", // 36
-        "................................................................................", // 37
-        ".......................ts.......................................................", // 38
-        "......................sst.......................................................", // 39
-        "......................sss..............ttssssst.................................", // 40
-        ".....................sssss~~~....ttttsssssssssssssstt..tttsssssssssssstt........", // 41
-        ".............ttssssssssss~~~~...ssssssssssssssssssssssssssssssssssssssssst......", // 42
-        "..........tssssssssssssss~~~..sssssssssssssssssssssssssssssssssssssssssssssst...", // 43
-        "ss.....sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss", // 44
-        "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss", // 45
-        "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss", // 46
-        "................................................................................", // 47
-    ];
+    internal static IReadOnlyList<string> GetEarthTemplateRows() => CachedEarthPreviewRows.Value;
 
-    internal static IReadOnlyList<string> GetEarthTemplateRows() => EarthTemplateRows;
+    /// <summary>
+    /// Projects real-world geographic coordinates (<paramref name="lonDeg"/> in <c>[-180, 180)</c>,
+    /// <paramref name="latDeg"/> in <c>[-90, 90]</c>) onto continuous Pointy-Top hex-grid <c>(Col, Row)</c>
+    /// coordinates using the hex-aspect-ratio compensated 2:1 Earth projection (exact 1:1 world XZ scale
+    /// across <c>[-60 deg, +70 deg]</c> with smooth polar latitude framing to <c>[-90 deg, +90 deg]</c>).
+    /// </summary>
+    public static (double Col, double Row) ProjectEarthLonLatToOffset(
+        double lonDeg,
+        double latDeg,
+        HexMapDimensions dimensions)
+    {
+        ArgumentNullException.ThrowIfNull(dimensions);
+
+        double u = ((lonDeg + 180.0) / 360.0) % 1.0;
+        if (u < 0.0)
+        {
+            u += 1.0;
+        }
+
+        EarthLatitudeProjection proj = ComputeEarthLatitudeProjection(dimensions);
+        double lat = Math.Clamp(latDeg, -90.0, 90.0);
+        double v;
+        if (!proj.UsesPolarCompression)
+        {
+            v = (90.0 - lat) / 180.0;
+        }
+        else
+        {
+            double vNorthEnd = proj.VNorthEndQ30 / (double)One;
+            double vSouthStart = proj.VSouthStartQ30 / (double)One;
+            if (lat >= 70.0)
+            {
+                v = ((90.0 - lat) / 20.0) * vNorthEnd;
+            }
+            else if (lat >= -60.0)
+            {
+                v = vNorthEnd + (((70.0 - lat) / 130.0) * (vSouthStart - vNorthEnd));
+            }
+            else
+            {
+                v = vSouthStart + (((-60.0 - lat) / 30.0) * (1.0 - vSouthStart));
+            }
+        }
+
+        double col = u * dimensions.Width;
+        double row = Math.Clamp(v, 0.0, 1.0) * Math.Max(1, dimensions.Height - 1);
+        return (col, row);
+    }
 
     private static bool ShouldUseEarthContinentShaping(
         HexMapDimensions dimensions,
@@ -81,6 +86,54 @@ public static partial class PlanetMapGenerator
         kind == PlanetKind.EarthLike &&
         bodyKind != PlanetBodyKind.Moon &&
         dimensions.TotalTiles > 1200;
+
+    private static EarthLatitudeProjection ComputeEarthLatitudeProjection(HexMapDimensions dimensions)
+    {
+        long heightSpan = Math.Max(1, dimensions.Height - 1);
+        long unwarpedLatSpanTenths = (3600L * heightSpan * Sqrt3Over2Q30) / (dimensions.Width * One);
+        if (unwarpedLatSpanTenths >= 1800L)
+        {
+            return new EarthLatitudeProjection(false, 0L, One);
+        }
+
+        long vCoreSpanQ30 = Math.Min(PctQ30(88), (EarthCoreLatSpanTenths * One) / Math.Max(1L, unwarpedLatSpanTenths));
+        long vPolarTotalQ30 = One - vCoreSpanQ30;
+        long vNorthEndQ30 = (vPolarTotalQ30 * 2L) / 5L;
+        long vSouthStartQ30 = vNorthEndQ30 + vCoreSpanQ30;
+        return new EarthLatitudeProjection(true, vNorthEndQ30, vSouthStartQ30);
+    }
+
+    private static int MapEarthNormalizedVToLatTenths(long vQ30, in EarthLatitudeProjection proj)
+    {
+        long clampedVQ30 = Math.Clamp(vQ30, 0L, One);
+        if (!proj.UsesPolarCompression)
+        {
+            return 900 - (int)((clampedVQ30 * 1800L) / One);
+        }
+
+        if (clampedVQ30 <= proj.VNorthEndQ30)
+        {
+            return 900 - (int)((clampedVQ30 * 200L) / Math.Max(1L, proj.VNorthEndQ30));
+        }
+
+        if (clampedVQ30 <= proj.VSouthStartQ30)
+        {
+            return EarthCoreNorthLatTenths -
+                (int)(((clampedVQ30 - proj.VNorthEndQ30) * EarthCoreLatSpanTenths) / Math.Max(1L, proj.VSouthStartQ30 - proj.VNorthEndQ30));
+        }
+
+        return EarthCoreSouthLatTenths -
+            (int)(((clampedVQ30 - proj.VSouthStartQ30) * 300L) / Math.Max(1L, One - proj.VSouthStartQ30));
+    }
+
+    private static long ComputeEarthAbsLatitudeQ30(HexMapDimensions dimensions, int row)
+    {
+        EarthLatitudeProjection proj = ComputeEarthLatitudeProjection(dimensions);
+        long heightSpan = Math.Max(1, dimensions.Height - 1);
+        long vQ30 = (row * One) / heightSpan;
+        int latTenths = MapEarthNormalizedVToLatTenths(vQ30, in proj);
+        return Math.Clamp((Math.Abs(latTenths) * One) / 900L, 0L, One);
+    }
 
     private static long EvaluateEarthTemplateV4Q30(
         int col,
@@ -95,8 +148,8 @@ public static partial class PlanetMapGenerator
         ref long moistureQ30,
         out long warmthBiasQ30)
     {
-        // Gentle seed-driven domain warp keeps coastlines fresh across seeds while preserving true Earth geometry.
-        long warpRadiusQ30 = (22L * One) / 10L;
+        // Gentle seed-driven cylindrical domain warp keeps coastlines organic across seeds without bridging real straits.
+        long warpRadiusQ30 = (26L * One) / 10L;
         long warpSampleLon = DeterministicNoise.SampleCylinderFbmQ30(
             elevationSeed.Derive(0x4541_5254_4857_0303UL),
             angleQ30,
@@ -115,18 +168,21 @@ public static partial class PlanetMapGenerator
         long uQ30 = ((2L * col + (row & 1)) * One) / (2L * dimensions.Width);
         long vQ30 = (row * One) / Math.Max(1, dimensions.Height - 1);
 
-        long wLonQ30 = ((warpSampleLon - (One / 2L)) * 18L) / 1000L; // +-0.9% map width (~3.2 deg)
-        long wLatQ30 = ((warpSampleLat - (One / 2L)) * 22L) / 1000L; // +-1.1% map height (~2.0 deg)
+        long wLonQ30 = ((warpSampleLon - (One / 2L)) * 10L) / 1000L; // +-0.5% map width (~1.8 deg)
+        long wLatQ30 = ((warpSampleLat - (One / 2L)) * 10L) / 1000L; // +-0.5% map height (~0.8 deg)
 
         long warpedUQ30 = WrapUnitQ30(uQ30 + wLonQ30);
         long warpedVQ30 = Math.Clamp(vQ30 + wLatQ30, 0L, One);
 
-        TemplateSampleQ30 sample = SampleEarthTemplateBilinearQ30(warpedUQ30, warpedVQ30);
+        EarthLatitudeProjection proj = ComputeEarthLatitudeProjection(dimensions);
+        int latTenths = MapEarthNormalizedVToLatTenths(warpedVQ30, in proj);
 
-        // Concentrate organic fractal detail along coastal transitions while keeping continent interiors cohesive.
+        TemplateSampleQ30 sample = SampleEarthGeographyBilinearQ30(warpedUQ30, latTenths);
+
+        // Concentrate fractal coastal detail along shoreline transitions while keeping continent interiors cohesive.
         long oneMinusLandQ30 = One - sample.LandMaskQ30;
         long coastFactorQ30 = Math.Clamp(4L * DeterministicNoise.MulQ30(sample.LandMaskQ30, oneMinusLandQ30), 0L, One);
-        long jitterAmpQ30 = PctQ30(25) + ((coastFactorQ30 * 75L) / 100L);
+        long jitterAmpQ30 = PctQ30(20) + ((coastFactorQ30 * 80L) / 100L);
 
         long rawReliefQ30 = rawElevQ30 - (One / 2L);
         long archReliefQ30 = archElevQ30 - (One / 2L);
@@ -137,70 +193,86 @@ public static partial class PlanetMapGenerator
 
         if (sample.RidgeBiasQ30 > PctQ30(40))
         {
-            ridgeQ30 = Math.Clamp(((sample.RidgeBiasQ30 * 72L) + (ridgeQ30 * 28L)) / 100L, 0L, One);
+            ridgeQ30 = Math.Clamp(((sample.RidgeBiasQ30 * 88L) + (ridgeQ30 * 12L)) / 100L, 0L, One);
         }
         else
         {
-            ridgeQ30 = Math.Clamp((ridgeQ30 * 65L) / 100L, 0L, One);
+            ridgeQ30 = Math.Clamp((ridgeQ30 * 82L) / 100L, 0L, One);
         }
 
-        moistureQ30 = Math.Clamp(((sample.MoistBiasQ30 * 68L) + (moistureQ30 * 32L)) / 100L, 0L, One);
+        moistureQ30 = Math.Clamp(((sample.MoistBiasQ30 * 72L) + (moistureQ30 * 28L)) / 100L, 0L, One);
         warmthBiasQ30 = sample.WarmthBiasQ30;
         return shapedElevQ30;
     }
 
-    private static TemplateSampleQ30 SampleEarthTemplateBilinearQ30(long uQ30, long vQ30)
+    private static string[] BuildEarthPreviewTemplateRows()
     {
-        long fxQ30 = uQ30 * EarthTemplateWidth;
-        int x0 = (int)(fxQ30 >> 30);
-        long txQ30 = fxQ30 - ((long)x0 << 30);
-        x0 %= EarthTemplateWidth;
-        if (x0 < 0)
+        var rows = new string[EarthPreviewTemplateHeight];
+        Span<char> line = stackalloc char[EarthPreviewTemplateWidth];
+        var previewDims = new HexMapDimensions(EarthPreviewTemplateWidth, EarthPreviewTemplateHeight, wrapsEastWest: true);
+        EarthLatitudeProjection proj = ComputeEarthLatitudeProjection(previewDims);
+
+        for (int r = 0; r < EarthPreviewTemplateHeight; r++)
         {
-            x0 += EarthTemplateWidth;
+            long vQ30 = (r * One) / (EarthPreviewTemplateHeight - 1);
+            int latTenths = MapEarthNormalizedVToLatTenths(vQ30, in proj);
+            for (int c = 0; c < EarthPreviewTemplateWidth; c++)
+            {
+                long uQ30 = (c * One) / EarthPreviewTemplateWidth;
+                TemplateSampleQ30 s = SampleEarthGeographyBilinearQ30(uQ30, latTenths);
+                line[c] = ClassifyPreviewChar(s, latTenths);
+            }
+
+            rows[r] = new string(line);
         }
 
-        int x1 = (x0 + 1) % EarthTemplateWidth;
-
-        long fyQ30 = vQ30 * (EarthTemplateHeight - 1);
-        int y0 = Math.Clamp((int)(fyQ30 >> 30), 0, EarthTemplateHeight - 1);
-        int y1 = Math.Min(y0 + 1, EarthTemplateHeight - 1);
-        long tyQ30 = y0 == y1 ? 0L : fyQ30 - ((long)y0 << 30);
-
-        TemplateSampleQ30 s00 = DecodeTemplateCell(EarthTemplateRows[y0][x0]);
-        TemplateSampleQ30 s10 = DecodeTemplateCell(EarthTemplateRows[y0][x1]);
-        TemplateSampleQ30 s01 = DecodeTemplateCell(EarthTemplateRows[y1][x0]);
-        TemplateSampleQ30 s11 = DecodeTemplateCell(EarthTemplateRows[y1][x1]);
-
-        return new TemplateSampleQ30(
-            LandMaskQ30: BilerpQ30(s00.LandMaskQ30, s10.LandMaskQ30, s01.LandMaskQ30, s11.LandMaskQ30, txQ30, tyQ30),
-            BaseElevQ30: BilerpQ30(s00.BaseElevQ30, s10.BaseElevQ30, s01.BaseElevQ30, s11.BaseElevQ30, txQ30, tyQ30),
-            RidgeBiasQ30: BilerpQ30(s00.RidgeBiasQ30, s10.RidgeBiasQ30, s01.RidgeBiasQ30, s11.RidgeBiasQ30, txQ30, tyQ30),
-            MoistBiasQ30: BilerpQ30(s00.MoistBiasQ30, s10.MoistBiasQ30, s01.MoistBiasQ30, s11.MoistBiasQ30, txQ30, tyQ30),
-            WarmthBiasQ30: BilerpQ30(s00.WarmthBiasQ30, s10.WarmthBiasQ30, s01.WarmthBiasQ30, s11.WarmthBiasQ30, txQ30, tyQ30));
+        return rows;
     }
 
-    private static TemplateSampleQ30 DecodeTemplateCell(char code) =>
-        code switch
-        {
-            '~' => new(PctQ30(12), PctQ30(32), PctQ30(15), PctQ30(52), 0L),
-            'g' => new(One, PctQ30(56), PctQ30(22), PctQ30(60), 0L),
-            'p' => new(One, PctQ30(56), PctQ30(20), PctQ30(40), 0L),
-            'f' => new(One, PctQ30(59), PctQ30(26), PctQ30(68), 0L),
-            'j' => new(One, PctQ30(55), PctQ30(18), PctQ30(92), PctQ30(8)),
-            'd' => new(One, PctQ30(56), PctQ30(24), PctQ30(14), PctQ30(10)),
-            'h' => new(One, PctQ30(76), PctQ30(52), PctQ30(46), -PctQ30(4)),
-            'm' => new(One, PctQ30(88), PctQ30(94), PctQ30(48), -PctQ30(12)),
-            't' => new(One, PctQ30(57), PctQ30(26), PctQ30(52), -PctQ30(26)),
-            's' => new(One, PctQ30(70), PctQ30(60), PctQ30(56), -PctQ30(48)),
-            _ => new(0L, PctQ30(14), PctQ30(15), PctQ30(50), 0L),
-        };
-
-    private static long BilerpQ30(long v00, long v10, long v01, long v11, long txQ30, long tyQ30)
+    private static char ClassifyPreviewChar(TemplateSampleQ30 s, int latTenths)
     {
-        long top = v00 + DeterministicNoise.MulQ30(v10 - v00, txQ30);
-        long bot = v01 + DeterministicNoise.MulQ30(v11 - v01, txQ30);
-        return top + DeterministicNoise.MulQ30(bot - top, tyQ30);
+        if (s.LandMaskQ30 < PctQ30(50))
+        {
+            return s.BaseElevQ30 >= PctQ30(28) ? '~' : '.';
+        }
+
+        int absLat = Math.Abs(latTenths);
+        if (s.WarmthBiasQ30 <= -PctQ30(40) || absLat >= 740)
+        {
+            return 's';
+        }
+
+        if (absLat >= 620 && s.WarmthBiasQ30 <= PctQ30(8))
+        {
+            return 't';
+        }
+
+        if (s.RidgeBiasQ30 >= PctQ30(75) && s.BaseElevQ30 >= PctQ30(72))
+        {
+            return 'm';
+        }
+
+        if (s.BaseElevQ30 >= PctQ30(68) || s.RidgeBiasQ30 >= PctQ30(55))
+        {
+            return 'h';
+        }
+
+        if (s.MoistBiasQ30 <= PctQ30(26))
+        {
+            return 'd';
+        }
+
+        if (absLat <= 200 && s.MoistBiasQ30 >= PctQ30(68))
+        {
+            return 'j';
+        }
+
+        if (s.MoistBiasQ30 >= PctQ30(62))
+        {
+            return 'f';
+        }
+
+        return s.MoistBiasQ30 < PctQ30(46) ? 'p' : 'g';
     }
 
     private static long WrapUnitQ30(long uQ30)

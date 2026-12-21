@@ -30,7 +30,7 @@ internal sealed class SupergiantPresentationTests
         (float x2, float z2) = ScaleFocusCalculator.GetHexCenterXZ(fourTiles[2], 1.15f);
         (float x3, float z3) = ScaleFocusCalculator.GetHexCenterXZ(fourTiles[3], 1.15f);
 
-        var planetDims = new HexMapDimensions(160, 128, wrapsEastWest: true);
+        HexMapDimensions planetDims = HexMapDimensions.Earth;
         var galDims = new HexMapDimensions(64, 48, wrapsEastWest: false);
         (float offX, float offZ) = ScaleFocusCalculator.GetLayerOffsetXZ(planetDims, 1.0f, galDims, 1.15f, 4.8f);
         (float wx, float wz) = ScaleFocusCalculator.GetWorldSpaceFootprintCenterXZ(planetDims, 1.0f, galDims, 1.15f, 4.8f, fourTiles);

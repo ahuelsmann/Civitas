@@ -106,7 +106,7 @@ public sealed partial class GameContentCatalog
             "planet.earth_like",
             PlanetKind.EarthLike,
             "enum.planet_kind.EarthLike",
-            160,
+            256,
             128,
             true,
             true,

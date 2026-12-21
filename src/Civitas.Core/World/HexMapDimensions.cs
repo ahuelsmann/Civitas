@@ -72,6 +72,16 @@ public sealed record HexMapDimensions
     public static HexMapDimensions Epic { get; } = new(256, 160, wrapsEastWest: true);
 
     /// <summary>
+    /// Standard true-2:1 Earth campaign preset (<c>256x128</c>, <c>32,768</c> hexes, <c>8x4</c> chunks).
+    /// </summary>
+    public static HexMapDimensions Earth { get; } = new(256, 128, wrapsEastWest: true);
+
+    /// <summary>
+    /// Expanded true-2:1 Earth grand-campaign preset (<c>320x160</c>, <c>51,200</c> hexes, <c>10x5</c> chunks).
+    /// </summary>
+    public static HexMapDimensions EarthLarge { get; } = new(320, 160, wrapsEastWest: true);
+
+    /// <summary>
     /// Maximum Gigantic grand-campaign preset (<c>384x256</c>, <c>98,304</c> hexes, <c>12x8</c> chunks).
     /// </summary>
     public static HexMapDimensions Gigantic { get; } = new(384, 256, wrapsEastWest: true);

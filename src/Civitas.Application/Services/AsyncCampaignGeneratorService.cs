@@ -14,7 +14,7 @@ namespace Civitas.Application.Services;
 [CLSCompliant(false)]
 public sealed class AsyncCampaignGeneratorService : ICampaignGeneratorService
 {
-    private static readonly HexMapDimensions DefaultPlanetDimensions = new(160, 128, wrapsEastWest: true);
+    private static readonly HexMapDimensions DefaultPlanetDimensions = HexMapDimensions.Earth;
     private static readonly HexMapDimensions DefaultStarSystemDimensions = new(48, 48, wrapsEastWest: false);
     private static readonly HexMapDimensions DefaultGalaxyDimensions = new(64, 48, wrapsEastWest: false);
     private readonly IGameContentCatalog? _defaultContentCatalog;

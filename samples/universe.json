@@ -4,18 +4,18 @@
   "turnNumber": 3,
   "activeScale": "planet",
   "stockpile": {
-    "food": 70,
-    "materials": 49,
-    "energy": 24,
-    "credits": 69,
+    "food": 34,
+    "materials": 15,
+    "energy": 10,
+    "credits": 19,
     "spaceMetals": 0,
     "fusionFuel": 0,
     "exotics": 0
   },
   "settlements": [
     {
-      "q": 84,
-      "r": 50,
+      "q": 128,
+      "r": 57,
       "stage": "pioneerCamp"
     }
   ],
@@ -23,31 +23,37 @@
   "units": [
     {
       "id": 2,
-      "kind": "settler",
-      "ownerCivId": "player-terran-pioneers",
-      "q": 84,
-      "r": 50,
-      "movementPoints": 24,
-      "maxMovementPoints": 24,
-      "actionPoints": 1,
-      "maxActionPoints": 1,
-      "health": 100,
-      "isFortified": false,
-      "isStealthed": false
-    },
-    {
-      "id": 3,
       "kind": "roadBuilder",
       "ownerCivId": "player-terran-pioneers",
-      "q": 85,
-      "r": 49,
+      "q": 129,
+      "r": 56,
       "movementPoints": 4,
       "maxMovementPoints": 4,
       "actionPoints": 2,
       "maxActionPoints": 2,
       "health": 100,
       "isFortified": false,
-      "isStealthed": false
+      "isStealthed": false,
+      "visionRadius": 2,
+      "maxHealth": 100,
+      "catalogUnitId": "unit.road_builder"
+    },
+    {
+      "id": 3,
+      "kind": "settler",
+      "ownerCivId": "player-terran-pioneers",
+      "q": 128,
+      "r": 57,
+      "movementPoints": 24,
+      "maxMovementPoints": 24,
+      "actionPoints": 1,
+      "maxActionPoints": 1,
+      "health": 100,
+      "isFortified": false,
+      "isStealthed": false,
+      "visionRadius": 2,
+      "maxHealth": 100,
+      "catalogUnitId": "unit.settler"
     }
   ],
   "unlockedProgressionNodeIds": [
@@ -55,57 +61,57 @@
   ],
   "improvements": [
     {
-      "q": 83,
-      "r": 51,
+      "q": 129,
+      "r": 56,
       "kind": "farm"
     }
   ],
   "roadTiles": [
     {
-      "q": 85,
-      "r": 49
+      "q": 129,
+      "r": 56
     }
   ],
   "activeWeather": [
     {
-      "q": 151,
+      "q": 255,
       "r": 0,
       "kind": "stormCloud",
       "remainingTurns": 2
     },
     {
-      "q": 77,
-      "r": 20,
+      "q": 170,
+      "r": 18,
       "kind": "blizzard",
       "remainingTurns": 3
     },
     {
-      "q": 74,
-      "r": 35,
-      "kind": "rainCloud",
-      "remainingTurns": 3
-    },
-    {
-      "q": 112,
-      "r": 35,
+      "q": 162,
+      "r": 31,
       "kind": "rainCloud",
       "remainingTurns": 2
     },
     {
-      "q": 61,
-      "r": 52,
+      "q": 171,
+      "r": 34,
+      "kind": "rainCloud",
+      "remainingTurns": 3
+    },
+    {
+      "q": 176,
+      "r": 47,
       "kind": "tornado",
       "remainingTurns": 3
     },
     {
-      "q": 76,
-      "r": 101,
+      "q": 104,
+      "r": 105,
       "kind": "stormCloud",
       "remainingTurns": 2
     },
     {
-      "q": -19,
-      "r": 122,
+      "q": -12,
+      "r": 123,
       "kind": "blizzard",
       "remainingTurns": 3
     }
@@ -121,11 +127,17 @@
   "isActivePlanetColonized": false,
   "hasSpaceport": false,
   "homeHasSpaceport": false,
+  "homeUnlockedProgressionNodeIds": null,
   "activePlanetStockpile": null,
   "terraformedTiles": [],
   "planetDimensions": {
-    "width": 160,
+    "width": 256,
     "height": 128,
+    "wrapsEastWest": true
+  },
+  "outerPlanetDimensions": {
+    "width": 64,
+    "height": 48,
     "wrapsEastWest": true
   },
   "starSystemDimensions": {
@@ -138,5 +150,122 @@
     "height": 24,
     "wrapsEastWest": false
   },
-  "rivalCount": 2
+  "rivalCount": 2,
+  "showcaseFigures": null,
+  "activePlanetArchetypeId": "planet.earth_like",
+  "activePlanetKind": "earthLike",
+  "activePlanetBodyKind": "terrestrial",
+  "activePlanetBaseTerrainHash": 7355131507916673518,
+  "homeStarSystemUnits": [],
+  "galaxyUnits": [],
+  "homePlanetUnits": null,
+  "homeRivalDiplomacy": [],
+  "outerStarSystemUnits": [],
+  "otherPlanetUnits": [
+    {
+      "systemQ": 16,
+      "systemR": 5,
+      "planetQ": 11,
+      "planetR": 16,
+      "units": [
+        {
+          "id": 1,
+          "kind": "settler",
+          "ownerCivId": "player-terran-pioneers",
+          "q": 69,
+          "r": 62,
+          "movementPoints": 24,
+          "maxMovementPoints": 24,
+          "actionPoints": 1,
+          "maxActionPoints": 1,
+          "health": 100,
+          "isFortified": false,
+          "isStealthed": false,
+          "visionRadius": 2,
+          "maxHealth": 100,
+          "catalogUnitId": "unit.settler"
+        }
+      ],
+      "isColonized": false
+    }
+  ],
+  "cityMaps": [],
+  "homeCityMaps": null,
+  "nonActivePlanetSurfaces": [
+    {
+      "systemQ": 16,
+      "systemR": 5,
+      "planetQ": 11,
+      "planetR": 16,
+      "isColonized": false,
+      "hasManualSpaceport": false,
+      "stockpile": {
+        "food": 12,
+        "materials": 10,
+        "energy": 6,
+        "credits": 16,
+        "spaceMetals": 0,
+        "fusionFuel": 0,
+        "exotics": 0
+      },
+      "settlements": [],
+      "specializedSites": [],
+      "units": [
+        {
+          "id": 1,
+          "kind": "settler",
+          "ownerCivId": "player-terran-pioneers",
+          "q": 69,
+          "r": 62,
+          "movementPoints": 24,
+          "maxMovementPoints": 24,
+          "actionPoints": 1,
+          "maxActionPoints": 1,
+          "health": 100,
+          "isFortified": false,
+          "isStealthed": false,
+          "visionRadius": 2,
+          "maxHealth": 100,
+          "catalogUnitId": "unit.settler"
+        }
+      ],
+      "unlockedProgressionNodeIds": [],
+      "improvements": [],
+      "roadTiles": [],
+      "activeWeather": [
+        {
+          "q": 160,
+          "r": 6,
+          "kind": "rainCloud",
+          "remainingTurns": 1
+        },
+        {
+          "q": 91,
+          "r": 42,
+          "kind": "rainCloud",
+          "remainingTurns": 1
+        },
+        {
+          "q": -23,
+          "r": 64,
+          "kind": "stormCloud",
+          "remainingTurns": 4
+        },
+        {
+          "q": 134,
+          "r": 78,
+          "kind": "stormCloud",
+          "remainingTurns": 1
+        },
+        {
+          "q": -14,
+          "r": 105,
+          "kind": "tornado",
+          "remainingTurns": 1
+        }
+      ],
+      "terraformedTiles": [],
+      "cityMaps": []
+    }
+  ]
 }

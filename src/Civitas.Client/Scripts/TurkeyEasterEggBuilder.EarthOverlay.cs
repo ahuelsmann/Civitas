@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 using Godot;
@@ -7,13 +8,13 @@ namespace Civitas.Client;
 
 internal static partial class TurkeyEasterEggBuilder
 {
-    private const float TurkeyPolygonMinCol = 91.3f;
-    private const float TurkeyPolygonMaxCol = 100.2f;
-    private const float TurkeyPolygonMinRow = 33.7f;
-    private const float TurkeyPolygonMaxRow = 38.5f;
+    private const double TurkeyMinLonDeg = 26.2;
+    private const double TurkeyMaxLonDeg = 44.8;
+    private const double TurkeyMinLatDeg = 35.9;
+    private const double TurkeyMaxLatDeg = 42.0;
 
-    private const float TurkeyEmblemCenterCol = 94.45f;
-    private const float TurkeyEmblemCenterRow = 36.10f;
+    private const double TurkeyEmblemLonDeg = 33.8;
+    private const double TurkeyEmblemLatDeg = 39.1;
     private const float TurkeyOverlayLiftY = 0.035f;
 
     private const int EarthOverlayGridCols = 96;
@@ -21,24 +22,24 @@ internal static partial class TurkeyEasterEggBuilder
     private const int EarthTextureWidth = 512;
     private const int EarthTextureHeight = 256;
 
-    // Modern Turkey polygon in 160x128 EarthTemplateV4 (col, row) coordinates (26E..44.8E, 35.8N..42.1N).
-    private static readonly Vector2[] TurkeyOutlineColRow =
+    // Modern Turkey polygon in real-world geographic (lon, lat) coordinates (26.2E..44.8E, 35.9N..42.0N).
+    private static readonly (double LonDeg, double LatDeg)[] TurkeyOutlineLonLat =
     [
-        new(91.3f, 34.1f), // NW Eastern Thrace (Edirne)
-        new(92.9f, 34.4f), // Istanbul / Bosporus
-        new(95.6f, 33.8f), // Sinop (Black Sea cape)
-        new(97.8f, 34.4f), // Trabzon / Rize
-        new(99.4f, 34.4f), // Ardahan (NE border)
-        new(100.1f, 35.5f), // Mount Ararat / Igdir (E tip)
-        new(99.8f, 37.2f), // Hakkari (SE border)
-        new(97.8f, 37.4f), // Mardin / Sanliurfa
-        new(96.5f, 37.6f), // Gaziantep
-        new(96.0f, 38.4f), // Hatay (S tip)
-        new(95.3f, 38.0f), // Adana / Mersin
-        new(93.6f, 38.1f), // Antalya Gulf / Anamur
-        new(91.8f, 37.9f), // Mugla / SW Aegean
-        new(91.6f, 36.2f), // Izmir / Aegean coast
-        new(91.4f, 35.1f), // Canakkale / Gallipoli
+        (26.2, 41.7), // NW Eastern Thrace (Edirne)
+        (29.1, 41.2), // Istanbul / Bosporus
+        (35.1, 42.0), // Sinop (Black Sea cape)
+        (40.5, 41.1), // Trabzon / Rize
+        (43.4, 41.5), // Ardahan (NE border)
+        (44.8, 39.7), // Mount Ararat / Igdir (E tip)
+        (44.3, 37.2), // Hakkari (SE border)
+        (39.8, 36.8), // Mardin / Sanliurfa
+        (37.4, 36.8), // Gaziantep
+        (36.1, 35.9), // Hatay (S tip)
+        (34.6, 36.6), // Adana / Mersin
+        (30.8, 36.4), // Antalya Gulf / Anamur
+        (27.4, 36.8), // Mugla / SW Aegean
+        (26.8, 38.5), // Izmir / Aegean coast
+        (26.3, 40.3), // Canakkale / Gallipoli
     ];
 
     private static void AttachEarthTurkey3DOverlay(
@@ -84,9 +85,10 @@ internal static partial class TurkeyEasterEggBuilder
 
         float colSpacing = MathF.Sqrt(3.0f) * hexRadius;
         float wrapPeriodX = dims.WrapsEastWest ? dims.Width * colSpacing : 0.0f;
-        float scaleCol = dims.Width / (float)EarthTemplateReferenceCols;
+        (double minPolyCol, _) = PlanetMapGenerator.ProjectEarthLonLatToOffset(TurkeyMinLonDeg, TurkeyMaxLatDeg, dims);
+        (double maxPolyCol, _) = PlanetMapGenerator.ProjectEarthLonLatToOffset(TurkeyMaxLonDeg, TurkeyMinLatDeg, dims);
 
-        foreach (int wrapShift in EnumerateWrapShifts(dims, TurkeyPolygonMinCol * scaleCol, TurkeyPolygonMaxCol * scaleCol, wrapMarginCols))
+        foreach (int wrapShift in EnumerateWrapShifts(dims, (float)minPolyCol, (float)maxPolyCol, wrapMarginCols))
         {
             terrain3DRoot.AddChild(new MeshInstance3D
             {
@@ -138,9 +140,10 @@ internal static partial class TurkeyEasterEggBuilder
 
         float colSpacing = MathF.Sqrt(3.0f) * hexRadius;
         float wrapPeriodX = dims.WrapsEastWest ? dims.Width * colSpacing : 0.0f;
-        float scaleCol = dims.Width / (float)EarthTemplateReferenceCols;
+        (double minPolyCol, _) = PlanetMapGenerator.ProjectEarthLonLatToOffset(TurkeyMinLonDeg, TurkeyMaxLatDeg, dims);
+        (double maxPolyCol, _) = PlanetMapGenerator.ProjectEarthLonLatToOffset(TurkeyMaxLonDeg, TurkeyMinLatDeg, dims);
 
-        foreach (int wrapShift in EnumerateWrapShifts(dims, TurkeyPolygonMinCol * scaleCol, TurkeyPolygonMaxCol * scaleCol, wrapMarginCols))
+        foreach (int wrapShift in EnumerateWrapShifts(dims, (float)minPolyCol, (float)maxPolyCol, wrapMarginCols))
         {
             decals2DRoot.AddChild(new MeshInstance3D
             {
@@ -157,23 +160,23 @@ internal static partial class TurkeyEasterEggBuilder
         HexMapDimensions dims,
         float hexRadius)
     {
-        float scaleCol = dims.Width / (float)EarthTemplateReferenceCols;
-        float scaleRow = Math.Max(1, dims.Height - 1) / (float)(EarthTemplateReferenceRows - 1);
         float colSpacing = MathF.Sqrt(3.0f) * hexRadius;
         float rowSpacing = 1.5f * hexRadius;
 
-        var worldPoly = new Vector2[TurkeyOutlineColRow.Length];
+        var worldPoly = new Vector2[TurkeyOutlineLonLat.Length];
         float minX = float.MaxValue;
         float maxX = float.MinValue;
         float minZ = float.MaxValue;
         float maxZ = float.MinValue;
 
-        for (int i = 0; i < TurkeyOutlineColRow.Length; i++)
+        for (int i = 0; i < TurkeyOutlineLonLat.Length; i++)
         {
-            float col = TurkeyOutlineColRow[i].X * scaleCol;
-            float row = TurkeyOutlineColRow[i].Y * scaleRow;
-            float wx = (col + 0.25f) * colSpacing;
-            float wz = row * rowSpacing;
+            (double col, double row) = PlanetMapGenerator.ProjectEarthLonLatToOffset(
+                TurkeyOutlineLonLat[i].LonDeg,
+                TurkeyOutlineLonLat[i].LatDeg,
+                dims);
+            float wx = (float)col * colSpacing;
+            float wz = (float)row * rowSpacing;
             worldPoly[i] = new Vector2(wx, wz);
 
             minX = MathF.Min(minX, wx);
@@ -323,15 +326,18 @@ internal static partial class TurkeyEasterEggBuilder
         byte[] rgba = new byte[width * height * 4];
 
         HexMapDimensions dims = session.Dimensions;
-        float scaleCol = dims.Width / (float)EarthTemplateReferenceCols;
-        float scaleRow = Math.Max(1, dims.Height - 1) / (float)(EarthTemplateReferenceRows - 1);
         float spanX = maxX - minX;
         float spanZ = maxZ - minZ;
-        float emblemRatioX = (TurkeyEmblemCenterCol - TurkeyPolygonMinCol) / (TurkeyPolygonMaxCol - TurkeyPolygonMinCol);
-        float emblemRatioZ = (TurkeyEmblemCenterRow - TurkeyPolygonMinRow) / (TurkeyPolygonMaxRow - TurkeyPolygonMinRow);
-        float emblemCenterX = minX + 0.65f + (emblemRatioX * (spanX - 1.30f));
-        float emblemCenterZ = minZ + 0.65f + (emblemRatioZ * (spanZ - 1.30f));
-        float emblemScaleG = 4.65f * ((scaleCol + scaleRow) * 0.5f);
+        float colSpacing = MathF.Sqrt(3.0f) * hexRadius;
+        float rowSpacing = 1.5f * hexRadius;
+        (double emblemCol, double emblemRow) = PlanetMapGenerator.ProjectEarthLonLatToOffset(
+            TurkeyEmblemLonDeg,
+            TurkeyEmblemLatDeg,
+            dims);
+        float emblemCenterX = (float)emblemCol * colSpacing;
+        float emblemCenterZ = (float)emblemRow * rowSpacing;
+        float polySpanX = MathF.Max(1.0f, spanX - 1.30f);
+        float emblemScaleG = polySpanX * 0.29f;
 
         for (int py = 0; py < height; py++)
         {

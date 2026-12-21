@@ -317,7 +317,11 @@ public static partial class PlanetMapGenerator
 
         if (!isAirlessLandWorld)
         {
-            SmoothLandWaterMask(dimensions, isLand, enforcePolarWater, passes: 2, runRowParallel, cancellationToken);
+            if (!useEarthContinents)
+            {
+                SmoothLandWaterMask(dimensions, isLand, enforcePolarWater, passes: 2, runRowParallel, cancellationToken);
+            }
+
             if (!useEarthContinents &&
                 useLargeWorldShaping &&
                 kind == PlanetKind.EarthLike &&
@@ -330,7 +334,7 @@ public static partial class PlanetMapGenerator
         cancellationToken.ThrowIfCancellationRequested();
 
         var terrain = new TerrainKind[total];
-        ClassifyLandTiles(dimensions, kind, bodyKind, profile, elevation, ridge, moisture, warmth, isLand, climateSeed, terrain, exotic);
+        ClassifyLandTiles(dimensions, kind, bodyKind, profile, elevation, ridge, moisture, warmth, isLand, climateSeed, terrain, exotic, useEarthContinents);
         AddMountainFoothills(dimensions, kind, terrain, climateSeed, useLargeWorldShaping);
         EnsureAtLeastOneValidSettlerSpot(dimensions, kind, bodyKind, isLand, terrain, placementSeed, exotic);
         ClassifyWaterTiles(dimensions, kind, profile, isLand, warmth, climateSeed, terrain, runRowParallel, cancellationToken);

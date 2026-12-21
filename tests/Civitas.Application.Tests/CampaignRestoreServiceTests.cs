@@ -249,7 +249,7 @@ internal sealed class CampaignRestoreServiceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(restored.WorldSeed.Value, Is.EqualTo(2026120938UL));
-            Assert.That(restored.PlanetDimensions, Is.EqualTo(new HexMapDimensions(160, 128, wrapsEastWest: true)));
+            Assert.That(restored.PlanetDimensions, Is.EqualTo(new HexMapDimensions(256, 128, wrapsEastWest: true)));
             Assert.That(restored.StarSystemDimensions, Is.EqualTo(new HexMapDimensions(28, 28, wrapsEastWest: false)));
             Assert.That(restored.GalaxyDimensions, Is.EqualTo(new HexMapDimensions(32, 24, wrapsEastWest: false)));
             Assert.That(restored.HomePlanetMap.RiverPaths, Is.Not.Empty);
@@ -273,7 +273,7 @@ internal sealed class CampaignRestoreServiceTests
         Assert.That(restored.TurnNumber, Is.EqualTo(4));
         CampaignSaveSnapshot resavedSample = CampaignSaveSnapshot.FromCampaign(restored);
         MultiScaleCampaignSession reloadedSample = restoreService.RestoreSession(resavedSample);
-        Assert.That(reloadedSample.PlanetDimensions, Is.EqualTo(new HexMapDimensions(160, 128, wrapsEastWest: true)));
+        Assert.That(reloadedSample.PlanetDimensions, Is.EqualTo(new HexMapDimensions(256, 128, wrapsEastWest: true)));
         Assert.That(reloadedSample.HomePlanetMap.RiverPaths, Has.Count.EqualTo(restored.HomePlanetMap.RiverPaths.Count));
         Assert.That(reloadedSample.HomePlanetMap.ToRiverArray(), Is.EqualTo(restored.HomePlanetMap.ToRiverArray()));
         Assert.That(reloadedSample.Universe.StarSystems, Has.Count.EqualTo(restored.Universe.StarSystems.Count));

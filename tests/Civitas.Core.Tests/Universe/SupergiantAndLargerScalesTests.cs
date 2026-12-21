@@ -81,7 +81,7 @@ internal sealed class SupergiantAndLargerScalesTests
     {
         var galDims = new HexMapDimensions(64, 48, wrapsEastWest: false);
         var sysDims = new HexMapDimensions(48, 48, wrapsEastWest: false);
-        var planetDims = new HexMapDimensions(160, 128, wrapsEastWest: true);
+        HexMapDimensions planetDims = HexMapDimensions.Earth;
 
         var campaign = new MultiScaleCampaignSession(
             WorldSeed.Default,

@@ -83,7 +83,7 @@ internal sealed class AsyncCampaignGeneratorServiceTests
     }
 
     [Test]
-    public async Task GenerateCampaignAsyncDefaultsToGiant160x128PlanetWithRiversAndPois()
+    public async Task GenerateCampaignAsyncDefaultsToEarth256x128PlanetWithRiversAndPois()
     {
         var service = new AsyncCampaignGeneratorService();
         MultiScaleCampaignSession campaign = await service
@@ -92,7 +92,7 @@ internal sealed class AsyncCampaignGeneratorServiceTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(campaign.PlanetDimensions, Is.EqualTo(new HexMapDimensions(160, 128, wrapsEastWest: true)));
+            Assert.That(campaign.PlanetDimensions, Is.EqualTo(new HexMapDimensions(256, 128, wrapsEastWest: true)));
             Assert.That(campaign.OuterPlanetDimensions, Is.EqualTo(new HexMapDimensions(64, 48, wrapsEastWest: true)));
             Assert.That(campaign.StarSystemDimensions, Is.EqualTo(new HexMapDimensions(48, 48, wrapsEastWest: false)));
             Assert.That(campaign.GalaxyDimensions, Is.EqualTo(new HexMapDimensions(64, 48, wrapsEastWest: false)));

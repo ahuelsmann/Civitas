@@ -4,7 +4,7 @@
     "planetType": "EarthLike",
     "bodyKind": "Terrestrial",
     "displayNameKey": "enum.planet_kind.EarthLike",
-    "defaultWidth": 160,
+    "defaultWidth": 256,
     "defaultHeight": 128,
     "hasAtmosphere": true,
     "hasOcean": true,

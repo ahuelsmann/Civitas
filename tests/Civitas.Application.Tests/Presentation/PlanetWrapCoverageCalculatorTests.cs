@@ -76,11 +76,13 @@ internal sealed class PlanetWrapCoverageCalculatorTests
     [Test]
     public void EffectiveWrapMarginColsAnd16By9EarthMaxOrthoPreserveFull192Overview()
     {
+        var earth256x128 = new HexMapDimensions(256, 128, wrapsEastWest: true);
         var earth160x128 = new HexMapDimensions(160, 128, wrapsEastWest: true);
         var earth160x96 = new HexMapDimensions(160, 96, wrapsEastWest: true);
         var compact48x32 = new HexMapDimensions(48, 32, wrapsEastWest: true);
         var flatCity = new HexMapDimensions(32, 24, wrapsEastWest: false);
 
+        int margin256 = PlanetWrapCoverageCalculator.ComputeEffectiveWrapMarginCols(earth256x128);
         int margin160 = PlanetWrapCoverageCalculator.ComputeEffectiveWrapMarginCols(earth160x128);
         int margin96 = PlanetWrapCoverageCalculator.ComputeEffectiveWrapMarginCols(earth160x96);
         int margin48 = PlanetWrapCoverageCalculator.ComputeEffectiveWrapMarginCols(compact48x32);
@@ -88,9 +90,9 @@ internal sealed class PlanetWrapCoverageCalculatorTests
 
         float pitchRad = DegreesToRadians(IsometricPitchDegrees);
         float maxOrtho16By9 = PlanetWrapCoverageCalculator.ComputeMaxSafePlanetOrthoSize(
-            earth160x128,
+            earth256x128,
             PlanetHexRadius,
-            margin160,
+            margin256,
             16.0f / 9.0f,
             pitchRad,
             PlanetBaseMaxOrtho,
@@ -108,6 +110,7 @@ internal sealed class PlanetWrapCoverageCalculatorTests
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(margin256, Is.EqualTo(256));
             Assert.That(margin160, Is.EqualTo(160));
             Assert.That(margin96, Is.EqualTo(160));
             Assert.That(margin48, Is.EqualTo(48));
@@ -129,6 +132,8 @@ internal sealed class PlanetWrapCoverageCalculatorTests
             new(96, 48, wrapsEastWest: true),
             new(160, 96, wrapsEastWest: true),
             new(160, 128, wrapsEastWest: true),
+            new(256, 128, wrapsEastWest: true),
+            new(320, 160, wrapsEastWest: true),
         ];
 
         float[] aspectRatios =

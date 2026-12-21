@@ -14,9 +14,6 @@ namespace Civitas.Client;
 /// </summary>
 internal static partial class TurkeyEasterEggBuilder
 {
-    private const int EarthTemplateReferenceCols = 160;
-    private const int EarthTemplateReferenceRows = 128;
-
     private static readonly Color TurkishFlagCrimson = Color.FromHtml("#E30A17");
     private static readonly Color TurkishFlagBorderCrimson = Color.FromHtml("#A80610");
 

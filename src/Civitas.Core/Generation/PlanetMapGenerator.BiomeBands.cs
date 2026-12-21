@@ -16,14 +16,15 @@ public static partial class PlanetMapGenerator
         long moisture,
         long absLat,
         int roll,
-        bool useLargeWorldBiomes)
+        bool useLargeWorldBiomes,
+        bool useEarthContinents = false)
     {
         bool isEquatorialBelt = kind == PlanetKind.AridMars
             ? absLat <= PctQ30(68)
             : absLat <= (useLargeWorldBiomes ? PctQ30(40) : PctQ30(35));
         if (!isEquatorialBelt)
         {
-            return ClassifyTemperateTile(kind, profile, elev, moisture);
+            return ClassifyTemperateTile(kind, profile, elev, ridge, moisture, roll, useEarthContinents);
         }
 
         return useLargeWorldBiomes
@@ -32,7 +33,14 @@ public static partial class PlanetMapGenerator
     }
 
     // Temperate mid-latitudes: cohesive Grassland, Plains, Forest groves, occasional Hills, rare Marsh.
-    private static TerrainKind ClassifyTemperateTile(PlanetKind kind, BiomeProfile profile, long elev, long moisture)
+    private static TerrainKind ClassifyTemperateTile(
+        PlanetKind kind,
+        BiomeProfile profile,
+        long elev,
+        long ridge,
+        long moisture,
+        int roll,
+        bool useEarthContinents)
     {
         if (elev >= profile.HillThresholdQ30)
         {
@@ -45,6 +53,10 @@ public static partial class PlanetMapGenerator
         }
 
         bool isArid = kind == PlanetKind.AridMars;
+        if (useEarthContinents && !isArid && moisture < PctQ30(20))
+        {
+            return ClassifyAridTile(ridge, moisture, roll, PctQ30(60), PctQ30(24));
+        }
         if (!isArid && moisture >= profile.ForestMoistureThresholdQ30 && elev <= profile.ForestElevationCeilingQ30)
         {
             return TerrainKind.Forest;
