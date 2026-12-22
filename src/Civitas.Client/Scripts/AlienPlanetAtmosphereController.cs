@@ -81,6 +81,7 @@ internal sealed class AlienPlanetAtmosphereController : IDisposable
     private Node3D? _activeAtmosphereRoot;
     private GpuParticles3D? _activeParticles;
     private AlienParticleSystemProfile? _activeParticleProfile;
+    private float? _lastEmitterX;
     private bool _disposed;
 
     public AlienPlanetAtmosphereController()
@@ -142,6 +143,7 @@ internal sealed class AlienPlanetAtmosphereController : IDisposable
         _activeAtmosphereRoot = root;
         _activeParticles = particles;
         _activeParticleProfile = profile.Particles;
+        _lastEmitterX = null;
         return root;
     }
 
@@ -157,9 +159,16 @@ internal sealed class AlienPlanetAtmosphereController : IDisposable
         _activeParticles = root is not null && GodotObject.IsInstanceValid(root)
             ? root.GetNodeOrNull<GpuParticles3D>("AlienAmbientParticles")
             : null;
+        _lastEmitterX = null;
     }
 
-    public void Update(MapScale activeScale, bool isSymbolic2DMode, Vector3? cameraTargetPos, float orthoSize)
+    public void Update(
+        MapScale activeScale,
+        bool isSymbolic2DMode,
+        Vector3? cameraTargetPos,
+        float orthoSize,
+        float worldCenterX = 0.0f,
+        float wrapPeriodX = 0.0f)
     {
         if (_disposed || _activeAtmosphereRoot is null || !GodotObject.IsInstanceValid(_activeAtmosphereRoot))
         {
@@ -171,16 +180,42 @@ internal sealed class AlienPlanetAtmosphereController : IDisposable
 
         if (_activeParticles is not null && GodotObject.IsInstanceValid(_activeParticles))
         {
+            bool wasEmitting = _activeParticles.Emitting;
             bool shouldEmit = show && _activeParticleProfile is { Kind: not AlienParticleKind.None };
-            if (_activeParticles.Emitting != shouldEmit)
-            {
-                _activeParticles.Emitting = shouldEmit;
-            }
 
             if (shouldEmit && cameraTargetPos is { } target)
             {
-                float zoomLift = Math.Clamp((orthoSize - 13.0f) * 0.08f, 0.0f, 5.0f);
-                _activeParticles.Position = new Vector3(target.X, 4.2f + zoomLift, target.Z);
+                AtmosphereEmitterPlacement placement = AlienPlanetAtmosphereWrapCalculator.ComputeEmitterPlacement(
+                    target.X,
+                    target.Z,
+                    worldCenterX,
+                    wrapPeriodX,
+                    orthoSize,
+                    wasEmitting ? _lastEmitterX : null);
+                _activeParticles.Position = new Vector3(placement.X, placement.Y, placement.Z);
+                if (!wasEmitting)
+                {
+                    _activeParticles.Emitting = true;
+                    _activeParticles.Restart();
+                }
+                else if (placement.ShouldRestartEmitter)
+                {
+                    _activeParticles.Restart();
+                }
+
+                _lastEmitterX = placement.X;
+            }
+            else
+            {
+                if (wasEmitting != shouldEmit)
+                {
+                    _activeParticles.Emitting = shouldEmit;
+                }
+
+                if (!shouldEmit)
+                {
+                    _lastEmitterX = null;
+                }
             }
         }
     }

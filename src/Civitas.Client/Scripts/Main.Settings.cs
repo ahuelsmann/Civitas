@@ -84,7 +84,7 @@ public partial class Main
         _sceneBuilder.SetTerrainSurfaceStyle(settings.TerrainSurfaceStyle);
         _sceneBuilder.SetDayNightDurations(settings.GetDayNightCycleDurations());
         _sceneBuilder.SetDayNightMode(ResolveTimeOfDayMode(settings.DayNightCycleMode), immediate: true);
-        _sceneBuilder.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment);
+        _sceneBuilder.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment, _cameraRig.OrthoSize);
         _desiredSettings = settings;
         _lastAppliedSettings = settings;
     }
@@ -104,7 +104,7 @@ public partial class Main
             if (!_sceneBuilder.DayNightWeather.Durations.Equals(previewDurations))
             {
                 _sceneBuilder.SetDayNightDurations(previewDurations);
-                _sceneBuilder.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment);
+                _sceneBuilder.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment, _cameraRig.OrthoSize);
             }
         }
     }
@@ -277,7 +277,7 @@ public partial class Main
 
             if (dayNightModeChanged || dayNightDurationsChanged)
             {
-                _sceneBuilder?.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment);
+                _sceneBuilder?.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment, _cameraRig.OrthoSize);
             }
         }
 

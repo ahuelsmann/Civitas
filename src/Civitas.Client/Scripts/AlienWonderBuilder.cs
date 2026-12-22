@@ -104,6 +104,7 @@ internal static partial class AlienWonderBuilder
                 };
                 wonderRoot.SetMeta("canon_col", canonCol);
                 wonderRoot.SetMeta("canon_row", row);
+                wonderRoot.SetMeta("is_sky_borne", w.IsSkyBorne);
 
                 bool isGlossy = IsCrystalOrIceWonder(w.Kind);
                 if (pair.ShadedMesh is { } shaded && shaded.GetSurfaceCount() > 0)
@@ -170,7 +171,8 @@ internal static partial class AlienWonderBuilder
     public static void UpdateFogVisibility(
         Node3D? wondersRoot,
         bool isFogEnabled,
-        Func<int, int, Civitas.Core.Simulation.VisibilityState> getVisibility)
+        Func<int, int, Civitas.Core.Simulation.VisibilityState> getVisibility,
+        IReadOnlySet<HexCoord>? occupiedCoords = null)
     {
         if (wondersRoot is null || !GodotObject.IsInstanceValid(wondersRoot))
         {
@@ -185,17 +187,18 @@ internal static partial class AlienWonderBuilder
                 continue;
             }
 
-            if (!isFogEnabled)
-            {
-                wonderNode.Visible = true;
-                continue;
-            }
-
             if (wonderNode.HasMeta("canon_col") && wonderNode.HasMeta("canon_row"))
             {
                 int col = wonderNode.GetMeta("canon_col").AsInt32();
                 int row = wonderNode.GetMeta("canon_row").AsInt32();
-                wonderNode.Visible = getVisibility(col, row) != Civitas.Core.Simulation.VisibilityState.Unexplored;
+                bool visibleByFog = !isFogEnabled || getVisibility(col, row) != Civitas.Core.Simulation.VisibilityState.Unexplored;
+                bool isSkyBorne = wonderNode.HasMeta("is_sky_borne") && wonderNode.GetMeta("is_sky_borne").AsBool();
+                bool isTileOccupied = occupiedCoords is not null && occupiedCoords.Contains(HexCoord.FromOffset(col, row));
+                wonderNode.Visible = AlienWonderOccupancyPolicy.ShouldRenderWonder(visibleByFog, isSkyBorne, isTileOccupied);
+            }
+            else if (!isFogEnabled)
+            {
+                wonderNode.Visible = true;
             }
         }
     }

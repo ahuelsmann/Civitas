@@ -316,8 +316,8 @@ public partial class Main : Node3D
         }
 
         _sceneBuilder.UpdateSelectionVisualPulse(_elapsedSeconds, anyUnitSelected);
-        _sceneBuilder.UpdateSpaceVisuals(delta, _elapsedSeconds, activeScale, _cameraRig.OrthoSize, _cameraRig.TargetPosition);
-        _sceneBuilder.UpdateDayNightAndWeather(delta, activeScale, _sunLight, _fillLight, _worldEnvironment);
+        _sceneBuilder.UpdateSpaceVisuals(delta, _elapsedSeconds, activeScale, _cameraRig.OrthoSize, _cameraRig.WrappedRenderTargetPosition);
+        _sceneBuilder.UpdateDayNightAndWeather(delta, activeScale, _sunLight, _fillLight, _worldEnvironment, _cameraRig.OrthoSize);
 
         MouseButtonMask heldButtons = Input.GetMouseButtonMask();
         if ((heldButtons & (MouseButtonMask.Left | MouseButtonMask.Right)) == 0)
@@ -691,6 +691,6 @@ public partial class Main : Node3D
             _worldEnvironment.GlowHdrThreshold = skin.GlowHdrThreshold;
         }
 
-        _sceneBuilder?.UpdateDayNightAndWeather(0.0, activeScale, _sunLight, _fillLight, _worldEnvironment);
+        _sceneBuilder?.UpdateDayNightAndWeather(0.0, activeScale, _sunLight, _fillLight, _worldEnvironment, _cameraRig?.OrthoSize ?? AlienPlanetFogCalculator.DefaultPlanetOrthoSize);
     }
 }

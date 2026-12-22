@@ -76,7 +76,8 @@ internal sealed partial class DayNightWeatherController
         VisualSkin3DProfile skin,
         DirectionalLight3D? sunLight,
         DirectionalLight3D? fillLight,
-        Godot.Environment? worldEnvironment)
+        Godot.Environment? worldEnvironment,
+        float orthoSize)
     {
         if (isSpaceScale)
         {
@@ -257,7 +258,7 @@ internal sealed partial class DayNightWeatherController
                     + (baseFog.Lerp(duskBg, 0.30f) * duskWeight)
                     + (nightFog * nightWeight)
                     + (baseFog.Lerp(dawnBg, 0.25f) * dawnWeight);
-                worldEnvironment.FogDensity = mood.FogDensity;
+                worldEnvironment.FogDensity = AlienPlanetFogCalculator.ComputeZoomScaledFogDensity(mood.FogDensity, orthoSize);
                 // BGMode.Color has no Sky background resource, so FogAerialPerspective has no visual effect.
                 worldEnvironment.FogAerialPerspective = 0.0f;
                 worldEnvironment.FogSkyAffect = mood.FogSkyAffect;

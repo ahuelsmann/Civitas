@@ -27,26 +27,52 @@ internal sealed class AlienWonderAnimator : IDisposable
         float PhaseOffset,
         float DriftRadius);
 
+    private const string TranslucentVertexEmissiveShaderSource = """
+        shader_type spatial;
+        render_mode cull_disabled, blend_mix, specular_schlick_ggx;
+
+        uniform float emission_energy = 1.25;
+
+        varying vec4 v_color;
+
+        void vertex()
+        {
+            v_color = COLOR;
+        }
+
+        void fragment()
+        {
+            vec3 col = pow(max(v_color.rgb, vec3(0.0)), vec3(2.2));
+            ALBEDO = col;
+            ROUGHNESS = 0.22;
+            SPECULAR = 0.72;
+            EMISSION = col * emission_energy;
+            ALPHA = clamp(v_color.a, 0.0, 1.0);
+        }
+        """;
+
     private readonly List<AnimatedWonderEntry> _activeWonders = [];
-    private StandardMaterial3D? _translucentGlowMaterial;
+    private Shader? _translucentGlowShader;
+    private ShaderMaterial? _translucentGlowMaterial;
     private StandardMaterial3D? _crystalGlossMaterial;
     private bool _disposed;
 
-    public StandardMaterial3D GetTranslucentGlowMaterial()
+    public Material GetTranslucentGlowMaterial()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return _translucentGlowMaterial ??= new StandardMaterial3D
+        if (_translucentGlowMaterial is not null)
         {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            Roughness = 0.22f,
-            MetallicSpecular = 0.72f,
-            EmissionEnabled = true,
-            Emission = Colors.White,
-            EmissionEnergyMultiplier = 1.25f,
+            return _translucentGlowMaterial;
+        }
+
+        _translucentGlowShader ??= new Shader { Code = TranslucentVertexEmissiveShaderSource };
+        var material = new ShaderMaterial
+        {
+            Shader = _translucentGlowShader,
         };
+        material.SetShaderParameter("emission_energy", 1.25f);
+        _translucentGlowMaterial = material;
+        return material;
     }
 
     public StandardMaterial3D GetCrystalGlossMaterial()
@@ -237,6 +263,8 @@ internal sealed class AlienWonderAnimator : IDisposable
         _activeWonders.Clear();
         _translucentGlowMaterial?.Dispose();
         _translucentGlowMaterial = null;
+        _translucentGlowShader?.Dispose();
+        _translucentGlowShader = null;
         _crystalGlossMaterial?.Dispose();
         _crystalGlossMaterial = null;
     }

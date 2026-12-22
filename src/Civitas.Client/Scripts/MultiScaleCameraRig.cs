@@ -14,7 +14,7 @@ public partial class MultiScaleCameraRig : Node3D
 {
     private const float TopDownPitchDegrees = CameraOrientationMath.TopDownPitchDegrees;
     private const float IsometricPitchDegrees = CameraOrientationMath.DefaultIsometricPitchDegrees;
-    private const float CameraDistance = 60.0f;
+    private const float CameraDistance = AlienPlanetFogCalculator.DefaultCameraDistance;
     private const float PanUnitsPerSecond = 1.15f;
     private const float YawDegreesPerSecond = 95.0f;
     private const float PitchDegreesPerSecond = 55.0f;
@@ -109,6 +109,7 @@ public partial class MultiScaleCameraRig : Node3D
     public float GlobalZoomProgress => ComputeGlobalZoomProgress();
     public float NormalizedScaleZoomProgress => ComputeNormalizedScaleZoomProgress();
     public Vector3 TargetPosition => _smoothedTargetPosition;
+    public Vector3 WrappedRenderTargetPosition => GetWrappedRenderTargetPosition();
     internal Camera3D Camera => _camera;
 
     internal void Initialize(
@@ -628,7 +629,7 @@ public partial class MultiScaleCameraRig : Node3D
         float sinPitch = MathF.Sin(pitchRad);
         float cosPitch = MathF.Cos(pitchRad);
         bool isSpaceScale = _activeScale is MapScale.StarSystem or MapScale.Galaxy;
-        float armDistance = MathF.Max(CameraDistance, _currentOrthoSize * 2.5f);
+        float armDistance = AlienPlanetFogCalculator.ComputeCameraArmDistance(_currentOrthoSize, CameraDistance);
 
         var localOffset = new Vector3(0.0f, armDistance * sinPitch, armDistance * cosPitch);
         var localUp = new Vector3(0.0f, cosPitch, -sinPitch);

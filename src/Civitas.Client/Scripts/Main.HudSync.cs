@@ -214,7 +214,7 @@ public partial class Main
     private void CycleTimeOfDayFromAction()
     {
         _sceneBuilder.CycleTimeOfDay();
-        _sceneBuilder.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment);
+        _sceneBuilder.UpdateDayNightAndWeather(0.0, _cameraRig.ActiveScale, _sunLight, _fillLight, _worldEnvironment, _cameraRig.OrthoSize);
     }
 
     private void HandleLedgerTabAction(LedgerTabKind tab, bool toggleIfSame)
@@ -298,7 +298,7 @@ public partial class Main
         _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
 
         ApplySkinEnvironmentAndLighting(activeScale);
-        _sceneBuilder.UpdateSpaceVisuals(0.0, _elapsedSeconds, activeScale, _cameraRig.OrthoSize, _cameraRig.TargetPosition);
+        _sceneBuilder.UpdateSpaceVisuals(0.0, _elapsedSeconds, activeScale, _cameraRig.OrthoSize, _cameraRig.WrappedRenderTargetPosition);
         PlayScaleTransitionCue();
         UpdateAmbienceFromCamera(force: true);
 

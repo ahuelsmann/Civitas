@@ -397,15 +397,6 @@ public partial class MultiScaleCameraRig
         return false;
     }
 
-    private static float WrapPeriodicCoordinate(float value, float minValue, float period)
-    {
-        float offset = (value - minValue) % period;
-        if (offset < 0.0f)
-        {
-            offset += period;
-        }
-
-        float wrapped = minValue + offset;
-        return wrapped >= minValue + period ? minValue : wrapped;
-    }
+    private static float WrapPeriodicCoordinate(float value, float minValue, float period) =>
+        AlienPlanetAtmosphereWrapCalculator.WrapPeriodicCoordinate(value, minValue, period);
 }

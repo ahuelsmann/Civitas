@@ -23,7 +23,8 @@ public static class AlienWonderPlacementPlanner
         AlienPlanetVisualProfile? profile = null,
         int maxGroundWonders = 5,
         int maxSkyOrWaterWonders = 6,
-        IReadOnlyList<TerrainKind>? terrainSnapshot = null)
+        IReadOnlyList<TerrainKind>? terrainSnapshot = null,
+        IReadOnlySet<HexCoord>? occupiedCoords = null)
     {
         ArgumentNullException.ThrowIfNull(map);
 
@@ -51,6 +52,7 @@ public static class AlienWonderPlacementPlanner
                 maxGroundWonders,
                 minSpacing,
                 isSkyOrWater: false,
+                occupiedCoords,
                 placed,
                 occupied);
         }
@@ -64,6 +66,7 @@ public static class AlienWonderPlacementPlanner
                 maxSkyOrWaterWonders,
                 Math.Max(4, minSpacing - 1),
                 isSkyOrWater: true,
+                occupiedCoords,
                 placed,
                 occupied);
         }
@@ -78,6 +81,7 @@ public static class AlienWonderPlacementPlanner
         int targetCount,
         int minSpacing,
         bool isSkyOrWater,
+        IReadOnlySet<HexCoord>? occupiedCoords,
         List<AlienWonderPlacement> placed,
         List<HexCoord> occupied)
     {
@@ -102,6 +106,11 @@ public static class AlienWonderPlacementPlanner
 
                 AlienWonderKind kind = SelectKindForTile(kinds, terrain, col, row, map.Seed.Value, isSkyOrWater);
                 if (kind == AlienWonderKind.None || !IsTerrainSuitable(map, terrainSnapshot, coord, terrain, kind))
+                {
+                    continue;
+                }
+
+                if (!IsSkyWonder(kind) && occupiedCoords is not null && occupiedCoords.Contains(coord))
                 {
                     continue;
                 }

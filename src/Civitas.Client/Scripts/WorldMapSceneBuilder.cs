@@ -267,9 +267,10 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         MapScale activeScale,
         DirectionalLight3D? sunLight,
         DirectionalLight3D? fillLight,
-        Godot.Environment? worldEnvironment)
+        Godot.Environment? worldEnvironment,
+        float orthoSize = AlienPlanetFogCalculator.DefaultPlanetOrthoSize)
     {
-        _dayNightWeather.Update(deltaSeconds, activeScale, _visualSkin, sunLight, fillLight, worldEnvironment, _cityRenderer, _isSymbolic2DMode);
+        _dayNightWeather.Update(deltaSeconds, activeScale, _visualSkin, sunLight, fillLight, worldEnvironment, _cityRenderer, _isSymbolic2DMode, orthoSize);
     }
 
     public void UpdateSpaceVisuals(
@@ -284,7 +285,13 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         _wildlifeController.UpdateZoomLod(activeScale, orthoSize, _isSymbolic2DMode);
         _propLodController.UpdateZoomLod(_planetPropModels, activeScale, orthoSize, _isSymbolic2DMode);
         _alienWonderAnimator.Update(elapsedSeconds, activeScale, _isSymbolic2DMode);
-        _alienAtmosphere.Update(activeScale, _isSymbolic2DMode, cameraTargetPos, orthoSize);
+        _alienAtmosphere.Update(
+            activeScale,
+            _isSymbolic2DMode,
+            cameraTargetPos,
+            orthoSize,
+            GetWorldCenter().X,
+            PlanetWrapPeriodX);
     }
 
     public void SetVisualSkin(VisualSkin3DId skinId)

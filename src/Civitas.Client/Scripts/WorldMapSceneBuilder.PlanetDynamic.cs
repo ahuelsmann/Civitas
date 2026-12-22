@@ -558,6 +558,7 @@ internal sealed partial class WorldMapSceneBuilder
         AlienWonderBuilder.UpdateFogVisibility(
             _planetWondersRoot,
             _isFogEnabled,
-            (col, row) => GetVisualVisibility(Session.Fog, col, row));
+            (col, row) => GetVisualVisibility(Session.Fog, col, row),
+            occupiedCenterCoords);
     }
 }
