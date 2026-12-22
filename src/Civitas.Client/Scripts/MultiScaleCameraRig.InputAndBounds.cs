@@ -128,12 +128,7 @@ public partial class MultiScaleCameraRig
     private void OrbitByScreenDelta(Vector2 relativeDelta)
     {
         _targetYawDegrees -= relativeDelta.X * MouseRotateSensitivity;
-        if (_viewMode == CameraViewMode.Isometric25D)
-        {
-            _targetPitchDegrees = CameraOrientationMath.ClampPitchDegrees(
-                _activeScale,
-                _targetPitchDegrees + (relativeDelta.Y * MousePitchSensitivity));
-        }
+        _pitchState = _pitchState.AdjustTargetPitch(_activeScale, relativeDelta.Y * MousePitchSensitivity);
     }
 
     private void PanByScreenDelta(Vector2 relativeDelta)
@@ -190,7 +185,7 @@ public partial class MultiScaleCameraRig
             ClearPendingZoomTarget();
         }
 
-        if (_viewMode == CameraViewMode.Isometric25D)
+        if (_pitchState.ViewMode == CameraViewMode.Isometric25D)
         {
             float pitchDirection = 0.0f;
             if (Input.IsKeyPressed(Key.Pageup))
@@ -205,9 +200,7 @@ public partial class MultiScaleCameraRig
 
             if (pitchDirection != 0.0f)
             {
-                _targetPitchDegrees = CameraOrientationMath.ClampPitchDegrees(
-                    _activeScale,
-                    _targetPitchDegrees + (pitchDirection * PitchDegreesPerSecond * dt));
+                _pitchState = _pitchState.AdjustTargetPitch(_activeScale, pitchDirection * PitchDegreesPerSecond * dt);
                 ClearPendingZoomTarget();
             }
         }
@@ -273,9 +266,9 @@ public partial class MultiScaleCameraRig
         }
 
         float aspectRatio = GetViewportAspectRatio();
-        float renderedPitch = float.IsFinite(_currentPitchDegrees)
+        float renderedPitch = float.IsFinite(_pitchState.CurrentPitchDegrees)
             ? Math.Clamp(
-                _currentPitchDegrees,
+                _pitchState.CurrentPitchDegrees,
                 CameraOrientationMath.GetPitchBounds(MapScale.Planet).MinPitchDegrees,
                 TopDownPitchDegrees)
             : IsometricPitchDegrees;

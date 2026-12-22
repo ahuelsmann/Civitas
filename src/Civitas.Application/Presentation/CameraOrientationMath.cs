@@ -1,3 +1,4 @@
+using Civitas.Core.Simulation;
 using Civitas.Core.World;
 
 namespace Civitas.Application.Presentation;
@@ -9,6 +10,86 @@ public readonly record struct CameraPitchBounds(
     float MinPitchDegrees,
     float DefaultPitchDegrees,
     float MaxPitchDegrees);
+
+/// <summary>
+/// Pure pitch state pairing the active <see cref="ViewMode"/>, stored 3D tilt angle,
+/// current damped pitch angle, and navigation lock state.
+/// </summary>
+public readonly record struct CameraPitchState(
+    CameraViewMode ViewMode,
+    float Target3DPitchDegrees,
+    float CurrentPitchDegrees,
+    bool IsNavigationLocked)
+{
+    public static CameraPitchState Default => new(
+        CameraViewMode.Isometric25D,
+        CameraOrientationMath.DefaultIsometricPitchDegrees,
+        CameraOrientationMath.DefaultIsometricPitchDegrees,
+        false);
+
+    public CameraPitchState WithNavigationLocked(bool locked) =>
+        this with { IsNavigationLocked = locked };
+
+    public CameraPitchState ToggleViewMode() =>
+        this with
+        {
+            ViewMode = ViewMode == CameraViewMode.TopDown2D
+                ? CameraViewMode.Isometric25D
+                : CameraViewMode.TopDown2D,
+        };
+
+    public CameraPitchState WithViewMode(CameraViewMode mode, MapScale scale, bool immediate) =>
+        immediate
+            ? this with
+            {
+                ViewMode = mode,
+                CurrentPitchDegrees = CameraOrientationMath.ResolveTargetPitchDegrees(mode, scale, Target3DPitchDegrees),
+            }
+            : this with { ViewMode = mode };
+
+    public CameraPitchState AdjustTargetPitch(MapScale scale, float deltaDegrees)
+    {
+        if (IsNavigationLocked || ViewMode != CameraViewMode.Isometric25D || !float.IsFinite(deltaDegrees))
+        {
+            return this;
+        }
+
+        return this with
+        {
+            Target3DPitchDegrees = CameraOrientationMath.ClampPitchDegrees(scale, Target3DPitchDegrees + deltaDegrees),
+        };
+    }
+
+    public CameraPitchState WithDefaultTargetPitch(MapScale scale) =>
+        this with
+        {
+            Target3DPitchDegrees = CameraOrientationMath.GetPitchBounds(scale).DefaultPitchDegrees,
+        };
+
+    public CameraPitchState ClampForScale(MapScale scale)
+    {
+        float clampedTarget = CameraOrientationMath.ClampPitchDegrees(scale, Target3DPitchDegrees);
+        float nextCurrent = ViewMode == CameraViewMode.Isometric25D
+            ? CameraOrientationMath.ClampPitchDegrees(scale, CurrentPitchDegrees)
+            : CurrentPitchDegrees;
+        return this with
+        {
+            Target3DPitchDegrees = clampedTarget,
+            CurrentPitchDegrees = nextCurrent,
+        };
+    }
+
+    public CameraPitchState Step(MapScale scale, float dampingRate, float deltaSeconds)
+    {
+        float targetPitch = CameraOrientationMath.ResolveTargetPitchDegrees(ViewMode, scale, Target3DPitchDegrees);
+        float nextCurrent = CameraOrientationMath.StepExponentialDamped(
+            CurrentPitchDegrees,
+            targetPitch,
+            dampingRate,
+            deltaSeconds);
+        return this with { CurrentPitchDegrees = nextCurrent };
+    }
+}
 
 /// <summary>
 /// Pure, engine-free camera orientation math covering per-scale pitch clamping,
@@ -53,6 +134,17 @@ public static class CameraOrientationMath
 
         return Math.Clamp(pitchDegrees, bounds.MinPitchDegrees, bounds.MaxPitchDegrees);
     }
+
+    /// <summary>
+    /// Resolves the effective pitch target in degrees for <paramref name="viewMode"/> and <paramref name="scale"/>,
+    /// returning <see cref="TopDownPitchDegrees"/> in 2D and clamping <paramref name="target3DPitchDegrees"/> in 3D.
+    /// </summary>
+    public static float ResolveTargetPitchDegrees(
+        CameraViewMode viewMode,
+        MapScale scale,
+        float target3DPitchDegrees) => viewMode == CameraViewMode.TopDown2D
+        ? TopDownPitchDegrees
+        : ClampPitchDegrees(scale, target3DPitchDegrees);
 
     /// <summary>
     /// Normalizes an angle in degrees to <c>[0, 360)</c>, returning <c>0</c> for non-finite inputs.

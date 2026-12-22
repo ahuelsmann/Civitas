@@ -1,4 +1,5 @@
 using Civitas.Application.Presentation;
+using Civitas.Core.Simulation;
 using Civitas.Core.World;
 using NUnit.Framework;
 
@@ -194,6 +195,91 @@ internal sealed class CameraOrientationMathTests
             Assert.That(CameraOrientationMath.RoundPitchDegrees(95.0f), Is.EqualTo(90));
             Assert.That(CameraOrientationMath.RoundPitchDegrees(-5.0f), Is.Zero);
             Assert.That(CameraOrientationMath.RoundPitchDegrees(float.NaN), Is.EqualTo(32));
+        }
+    }
+
+    [Test]
+    public void SwitchingFrom2DTo3DWhileNavigationIsLockedPreservesIntendedTargetPitch()
+    {
+        const float blendSpeed = 10.0f;
+        const float dt = 1.0f / 60.0f;
+
+        // Start in 3D with a non-default tilt, then switch to 2D top-down (90°).
+        CameraPitchState state = CameraPitchState.Default
+            .AdjustTargetPitch(MapScale.Planet, 10.0f)
+            .WithViewMode(CameraViewMode.TopDown2D, MapScale.Planet, immediate: true);
+
+        Assert.That(state.Target3DPitchDegrees, Is.EqualTo(42.0f));
+        Assert.That(state.CurrentPitchDegrees, Is.EqualTo(CameraOrientationMath.TopDownPitchDegrees));
+
+        // Open pause menu (locks navigation), then change setting from 2D -> 3D (immediate: false).
+        state = state.WithNavigationLocked(true)
+            .WithViewMode(CameraViewMode.Isometric25D, MapScale.Planet, immediate: false);
+
+        for (int i = 0; i < 10; i++)
+        {
+            state = state.Step(MapScale.Planet, blendSpeed, dt);
+        }
+
+        // Stored target pitch must NOT be overwritten by the near-top-down pitch while locked.
+        Assert.That(state.Target3DPitchDegrees, Is.EqualTo(42.0f));
+        Assert.That(state.CurrentPitchDegrees, Is.LessThan(CameraOrientationMath.GetPitchBounds(MapScale.Planet).MaxPitchDegrees));
+
+        // Unlock navigation and let the transition settle to the intended 3D pitch.
+        state = state.WithNavigationLocked(false);
+        for (int i = 0; i < 120; i++)
+        {
+            state = state.Step(MapScale.Planet, blendSpeed, dt);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(state.Target3DPitchDegrees, Is.EqualTo(42.0f));
+            Assert.That(state.CurrentPitchDegrees, Is.EqualTo(42.0f).Within(0.05f));
+        }
+    }
+
+    [Test]
+    public void LockingNavigationDuringInProgress2DTo3DTransitionDoesNotFreezePitchMidway()
+    {
+        const float blendSpeed = 10.0f;
+        const float dt = 1.0f / 60.0f;
+
+        CameraPitchState state = CameraPitchState.Default
+            .WithViewMode(CameraViewMode.TopDown2D, MapScale.Planet, immediate: true)
+            .ToggleViewMode();
+
+        // Advance only partially through the 90° -> 32° transition.
+        for (int i = 0; i < 3; i++)
+        {
+            state = state.Step(MapScale.Planet, blendSpeed, dt);
+        }
+
+        float midTransitionPitch = state.CurrentPitchDegrees;
+        Assert.That(midTransitionPitch, Is.InRange(45.0f, 85.0f));
+
+        // Enter navigation lock mid-transition (e.g. opening ledger or pause menu) and ignore locked tilt input.
+        state = state.WithNavigationLocked(true)
+            .AdjustTargetPitch(MapScale.Planet, 25.0f);
+
+        for (int i = 0; i < 15; i++)
+        {
+            state = state.Step(MapScale.Planet, blendSpeed, dt);
+        }
+
+        Assert.That(state.Target3DPitchDegrees, Is.EqualTo(CameraOrientationMath.DefaultIsometricPitchDegrees));
+        Assert.That(state.CurrentPitchDegrees, Is.LessThan(midTransitionPitch));
+
+        state = state.WithNavigationLocked(false);
+        for (int i = 0; i < 120; i++)
+        {
+            state = state.Step(MapScale.Planet, blendSpeed, dt);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(state.Target3DPitchDegrees, Is.EqualTo(CameraOrientationMath.DefaultIsometricPitchDegrees));
+            Assert.That(state.CurrentPitchDegrees, Is.EqualTo(CameraOrientationMath.DefaultIsometricPitchDegrees).Within(0.05f));
         }
     }
 }
