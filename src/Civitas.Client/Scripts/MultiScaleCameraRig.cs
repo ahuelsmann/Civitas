@@ -6,18 +6,20 @@ using Godot;
 namespace Civitas.Client;
 
 /// <summary>
-/// Dual orthographic camera rig supporting free 360° yaw rotation, 90° 2D ↔ 32° 3D pitch toggle,
-/// WASD/Arrow/MMB panning, cursor-centered Zoom-to-Mouse, and per-scale semantic zoom with hysteresis
-/// across City, Planet, StarSystem, and Galaxy.
+/// Dual orthographic camera rig supporting free 360° yaw rotation, continuous clamped 3D pitch tilt,
+/// 90° 2D ↔ 3D toggle, auto-north alignment, WASD/Arrow/Chord panning, cursor-centered Zoom-to-Mouse,
+/// and per-scale semantic zoom with hysteresis across City, Planet, StarSystem, and Galaxy.
 /// </summary>
 public partial class MultiScaleCameraRig : Node3D
 {
-    private const float TopDownPitchDegrees = 90.0f;
-    private const float IsometricPitchDegrees = 32.0f;
+    private const float TopDownPitchDegrees = CameraOrientationMath.TopDownPitchDegrees;
+    private const float IsometricPitchDegrees = CameraOrientationMath.DefaultIsometricPitchDegrees;
     private const float CameraDistance = 60.0f;
     private const float PanUnitsPerSecond = 1.15f;
     private const float YawDegreesPerSecond = 95.0f;
+    private const float PitchDegreesPerSecond = 55.0f;
     private const float MouseRotateSensitivity = 0.28f;
+    private const float MousePitchSensitivity = 0.22f;
     private const float BlendSpeed = 10.0f;
     private const float ZoomInFactor = 0.88f;
     private const float RayNormalEpsilon = 1e-4f;
@@ -73,7 +75,7 @@ public partial class MultiScaleCameraRig : Node3D
     private Func<float, float, float, float, float>? _planetMaxOrthoSizeResolver;
     private Action<MapScale>? _onScaleChanged;
 
-    private CameraViewMode _viewMode = CameraViewMode.Isometric25D;
+    private CameraPitchState _pitchState = CameraPitchState.Default;
     private MapScale _activeScale = MapScale.Planet;
 
     private Vector3 _targetPosition;
@@ -83,23 +85,24 @@ public partial class MultiScaleCameraRig : Node3D
     private Vector3? _recentZoomOutTargetPosition;
     private float _targetYawDegrees;
     private float _currentYawDegrees;
-    private float _currentPitchDegrees = IsometricPitchDegrees;
     private float _targetOrthoSize = PlanetDefaultOrthoSize;
     private float _currentOrthoSize = PlanetDefaultOrthoSize;
 
     private bool _isMiddleDragging;
     private bool _isRightDragging;
+    private bool _isAltRightOrbiting;
     private bool _isChordPanning;
     private bool _suppressOrbitUntilRightRelease;
+    private bool _suppressedYawKeyE;
     private bool _isNavigationLocked;
     private bool _pendingPlanetScaleExit;
     private float _zoomSpeedMultiplier = 1.0f;
     private float _panSpeedMultiplier = 1.0f;
 
     public MapScale ActiveScale => _activeScale;
-    public CameraViewMode ViewMode => _viewMode;
-    public float YawDegrees => NormalizeDegrees(_currentYawDegrees);
-    public float PitchDegrees => _currentPitchDegrees;
+    public CameraViewMode ViewMode => _pitchState.ViewMode;
+    public float YawDegrees => CameraOrientationMath.NormalizeDegrees(_currentYawDegrees);
+    public float PitchDegrees => _pitchState.CurrentPitchDegrees;
     public float OrthoSize => _currentOrthoSize;
     public float ZoomSpeedMultiplier => _zoomSpeedMultiplier;
     public float PanSpeedMultiplier => _panSpeedMultiplier;
@@ -165,6 +168,7 @@ public partial class MultiScaleCameraRig : Node3D
         {
             _isMiddleDragging = false;
             _isRightDragging = false;
+            _isAltRightOrbiting = false;
             _isChordPanning = false;
             _suppressOrbitUntilRightRelease = false;
             return;
@@ -192,12 +196,18 @@ public partial class MultiScaleCameraRig : Node3D
         if ((buttons & MouseButtonMask.Right) == 0)
         {
             _isRightDragging = false;
+            _isAltRightOrbiting = false;
             _suppressOrbitUntilRightRelease = false;
         }
 
         if ((buttons & MouseButtonMask.Middle) == 0)
         {
             _isMiddleDragging = false;
+        }
+
+        if (!Input.IsKeyPressed(Key.E))
+        {
+            _suppressedYawKeyE = false;
         }
 
         bool blockNavigation = _isNavigationLocked || (_isExternalDragActiveResolver?.Invoke() ?? false);
@@ -216,12 +226,8 @@ public partial class MultiScaleCameraRig : Node3D
         }
 
         float blend = 1.0f - MathF.Exp(-BlendSpeed * dt);
-        float targetPitch = _viewMode == CameraViewMode.TopDown2D
-            ? TopDownPitchDegrees
-            : IsometricPitchDegrees;
-
-        _currentPitchDegrees = Mathf.Lerp(_currentPitchDegrees, targetPitch, blend);
-        _currentYawDegrees = Mathf.Lerp(_currentYawDegrees, _targetYawDegrees, blend);
+        _pitchState = _pitchState.Step(_activeScale, BlendSpeed, dt);
+        _currentYawDegrees = CameraOrientationMath.StepExponentialDamped(_currentYawDegrees, _targetYawDegrees, BlendSpeed, dt);
         float currentLog = MathF.Log(MathF.Max(0.01f, _currentOrthoSize));
         float targetLog = MathF.Log(MathF.Max(0.01f, _targetOrthoSize));
         float nextOrthoSize = MathF.Exp(Mathf.Lerp(currentLog, targetLog, blend));
@@ -243,33 +249,29 @@ public partial class MultiScaleCameraRig : Node3D
     public void SetNavigationLocked(bool locked)
     {
         _isNavigationLocked = locked;
+        _pitchState = _pitchState.WithNavigationLocked(locked);
         if (locked)
         {
             _isMiddleDragging = false;
             _isRightDragging = false;
+            _isAltRightOrbiting = false;
             _isChordPanning = false;
             _suppressOrbitUntilRightRelease = false;
             _pendingPlanetScaleExit = false;
             _targetOrthoSize = _currentOrthoSize;
             _targetPosition = _smoothedTargetPosition;
+            _targetYawDegrees = _currentYawDegrees;
         }
     }
 
-    public void ToggleViewMode()
-    {
-        _viewMode = _viewMode == CameraViewMode.TopDown2D
-            ? CameraViewMode.Isometric25D
-            : CameraViewMode.TopDown2D;
-    }
+    public void ToggleViewMode() =>
+        _pitchState = _pitchState.ToggleViewMode();
 
     public void SetViewMode(CameraViewMode mode, bool immediate = false)
     {
-        _viewMode = mode;
+        _pitchState = _pitchState.WithViewMode(mode, _activeScale, immediate);
         if (immediate)
         {
-            _currentPitchDegrees = mode == CameraViewMode.TopDown2D
-                ? TopDownPitchDegrees
-                : IsometricPitchDegrees;
             ApplyCameraTransform();
         }
     }
@@ -280,11 +282,20 @@ public partial class MultiScaleCameraRig : Node3D
         _panSpeedMultiplier = float.IsFinite(panSpeed) ? Math.Clamp(panSpeed, 0.5f, 2.5f) : 1.0f;
     }
 
+    public void AlignToNorth(bool resetPitchToDefault = true)
+    {
+        // Wrap current yaw to [-180, 180) so auto-north always takes the shortest arc back to 0°.
+        _currentYawDegrees = CameraOrientationMath.NormalizeSignedDegrees(_currentYawDegrees);
+        _targetYawDegrees = 0.0f;
+        if (resetPitchToDefault)
+        {
+            _pitchState = _pitchState.WithDefaultTargetPitch(_activeScale);
+        }
+    }
+
     public void ResetView()
     {
-        // Wrap current yaw to [-180, 180) so Reset always takes the shortest arc back to 0°.
-        _currentYawDegrees = NormalizeSignedDegrees(_currentYawDegrees);
-        _targetYawDegrees = 0.0f;
+        AlignToNorth(resetPitchToDefault: true);
         JumpToScale(_activeScale);
     }
 
@@ -333,6 +344,8 @@ public partial class MultiScaleCameraRig : Node3D
         _pendingPlanetScaleExit = false;
         _lastZoomScreenPosition = null;
         _lastZoomWorldPosition = null;
+        _pitchState = _pitchState.ClampForScale(scale);
+
         _targetPosition = focusOverride ?? ResolveFocusPosition(scale);
         _recentZoomOutTargetPosition = zoomOutReturnTarget;
         _smoothedTargetPosition = _targetPosition;
@@ -610,7 +623,7 @@ public partial class MultiScaleCameraRig : Node3D
             return;
         }
 
-        float pitchRad = Mathf.DegToRad(_currentPitchDegrees);
+        float pitchRad = Mathf.DegToRad(_pitchState.CurrentPitchDegrees);
         float yawRad = Mathf.DegToRad(_currentYawDegrees);
         float sinPitch = MathF.Sin(pitchRad);
         float cosPitch = MathF.Cos(pitchRad);
@@ -651,16 +664,4 @@ public partial class MultiScaleCameraRig : Node3D
         MapScale.Galaxy => GalaxyDefaultOrthoSize,
         _ => PlanetDefaultOrthoSize,
     };
-
-    private static float NormalizeDegrees(float degrees)
-    {
-        float wrapped = degrees % 360.0f;
-        return wrapped < 0.0f ? wrapped + 360.0f : wrapped;
-    }
-
-    private static float NormalizeSignedDegrees(float degrees)
-    {
-        float wrapped = NormalizeDegrees(degrees);
-        return wrapped >= 180.0f ? wrapped - 360.0f : wrapped;
-    }
 }

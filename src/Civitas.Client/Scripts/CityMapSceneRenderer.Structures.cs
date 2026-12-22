@@ -94,13 +94,7 @@ internal sealed partial class CityMapSceneRenderer
 
         if (level == 0)
         {
-            Color stake = Color.FromHtml("#E2E8F0");
-            ReadOnlySpan<(float Dx, float Dz)> stakes = [(-0.42f, -0.32f), (0.42f, -0.32f), (-0.42f, 0.32f), (0.42f, 0.32f)];
-            foreach ((float sx, float sz) in stakes)
-            {
-                HexMeshBuilder.AddBox(shaded, basePos + new Vector3(sx, 0.045f, sz), new Vector3(0.05f, 0.09f, 0.05f), stake, stake);
-            }
-
+            AddPlannedDistrict(shaded, basePos, zone, heightScale: 1.0f);
             return;
         }
 
@@ -115,6 +109,46 @@ internal sealed partial class CityMapSceneRenderer
         else
         {
             AddIndustrialBuildings3D(shaded, emissive, basePos, level, seed);
+        }
+    }
+
+    private static void AddPlannedDistrict(SurfaceTool surface, Vector3 position, CityZoneKind zone, float heightScale)
+    {
+        Color timber = Color.FromHtml("#64442F");
+        Color plaster = Color.FromHtml("#E6C597");
+        Color roof = Color.FromHtml("#BC5837");
+        Color cloth = Color.FromHtml("#E9B849");
+        Color clay = Color.FromHtml("#AB6950");
+
+        switch (zone)
+        {
+            case CityZoneKind.Residential:
+                foreach (float x in new[] { -0.22f, 0.22f })
+                {
+                    Vector3 home = position + new Vector3(x, 0.0f, 0.0f);
+                    HexMeshBuilder.AddBox(surface, home + new Vector3(0.0f, 0.06f * heightScale, 0.0f),
+                        new Vector3(0.26f, 0.12f * heightScale, 0.24f), plaster, plaster);
+                    HexMeshBuilder.AddCone(surface, home + new Vector3(0.0f, 0.12f * heightScale, 0.0f),
+                        0.18f, 0.10f * heightScale, 4, roof);
+                }
+
+                break;
+            case CityZoneKind.Commercial:
+                HexMeshBuilder.AddBox(surface, position + new Vector3(0.0f, 0.06f * heightScale, 0.0f),
+                    new Vector3(0.38f, 0.12f * heightScale, 0.24f), timber, timber);
+                HexMeshBuilder.AddBox(surface, position + new Vector3(0.0f, 0.14f * heightScale, 0.0f),
+                    new Vector3(0.53f, 0.035f * heightScale, 0.36f), cloth, roof);
+                HexMeshBuilder.AddBox(surface, position + new Vector3(0.0f, 0.166f * heightScale, 0.0f),
+                    new Vector3(0.13f, 0.015f * heightScale, 0.36f), plaster, plaster);
+                break;
+            case CityZoneKind.Industrial:
+                HexMeshBuilder.AddBox(surface, position + new Vector3(-0.15f, 0.045f * heightScale, 0.06f),
+                    new Vector3(0.31f, 0.09f * heightScale, 0.25f), timber, timber);
+                HexMeshBuilder.AddPrism(surface, position + new Vector3(0.18f, 0.0f, -0.10f),
+                    0.14f, 0.19f * heightScale, 8, clay, clay);
+                HexMeshBuilder.AddFlatRing(surface, position + new Vector3(0.18f, 0.0f, -0.10f),
+                    0.052f, 0.10f, position.Y + (0.193f * heightScale), 8, timber);
+                break;
         }
     }
 
@@ -238,6 +272,7 @@ internal sealed partial class CityMapSceneRenderer
     {
         if (level == 0)
         {
+            AddPlannedDistrict(surface, tileTop with { Y = tileTop.Y + 0.018f }, zone, heightScale: 0.12f);
             return;
         }
 

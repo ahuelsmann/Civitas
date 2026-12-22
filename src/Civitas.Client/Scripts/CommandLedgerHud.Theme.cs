@@ -197,6 +197,7 @@ public partial class CommandLedgerHud
             CivitasUiTheme.RefreshChamferedEndTurnTheme(_endTurnButton);
         }
 
+        ApplyCompassButtonTheme();
         SyncLedgerTabButtons(IsLedgerOpen, _activeLedgerTab);
     }
 

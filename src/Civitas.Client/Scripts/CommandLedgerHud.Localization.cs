@@ -118,6 +118,7 @@ public partial class CommandLedgerHud
         }
 
         ApplyYieldToggleLocalization();
+        ApplyCompassLocalization();
 
         _undoRedoDirty = true;
         SyncUndoRedoButtons();

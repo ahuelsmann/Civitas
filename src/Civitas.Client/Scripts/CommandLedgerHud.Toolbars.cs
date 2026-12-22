@@ -140,7 +140,8 @@ public partial class CommandLedgerHud
         if (_renderedViewMode != viewMode)
         {
             _renderedViewMode = viewMode;
-            HudKeycapFactory.SetButtonLabel(_viewModeToggleButton, _isNarrowViewport ? string.Empty : Loc.Get(viewMode == CameraViewMode.TopDown2D ? "hud.toolbar.view_2d" : "hud.toolbar.view_3d"));
+            _renderedViewPitchDegrees = CameraOrientationMath.RoundPitchDegrees(_compassPitchDegrees);
+            HudKeycapFactory.SetButtonLabel(_viewModeToggleButton, FormatViewModeLabel(viewMode, _compassPitchDegrees));
             CivitasUiTheme.ApplyPillButtonTheme(_viewModeToggleButton, isActive: viewMode == CameraViewMode.TopDown2D, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
         }
 
@@ -312,6 +313,7 @@ public partial class CommandLedgerHud
         cameraControls.AddChild(_timeCycleToggleButton);
         _cameraPanel.AddChild(cameraControls);
         cameraRow.AddChild(_cameraPanel);
+        cameraRow.AddChild(BuildCompassRoseButton());
         var bottomRow = new HFlowContainer
         {
             Alignment = FlowContainer.AlignmentMode.End,

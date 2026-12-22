@@ -68,12 +68,14 @@ dotnet test Civitas.slnx -c Release --no-build
   ```powershell
   godot --path src/Civitas.Client
   ```
-  - **`WASD` / Arrow Keys / Middle-Mouse-Drag:** Pan across the map
-  - **`Q` / `E` / Right-Mouse-Drag:** Free `360°` yaw rotation
-  - **`Tab`:** Smoothly toggle between **`32°` Isometric 3D** and **`90°` Top-Down 2D** orthographic projection
-  - **Mouse Wheel (or `1` / `2` / `3`):** Continuous multi-scale semantic zoom across **Earth** (`Planet`) ↔ **Star System** ↔ **Galaxy**
-  - **`F1`:** Toggle the **PC Command Ledger** overlay
-  - **`R`:** Reset camera orientation and framing (`Escape` closes ledger or exits)
+  - **`WASD` / Arrow Keys / `Left+Right` Mouse Chord:** Pan across the map
+  - **`Q` / `E` / Middle-Mouse-Drag / (`Alt` +) Right-Mouse-Drag:** Smooth `360°` yaw rotation and clamped `3D` pitch tilt
+  - **`PageUp` / `PageDown`:** Smoothly tilt `3D` camera pitch between flat diorama and steep top-down overview
+  - **Compass Click / `Home`:** Smoothly align camera North (`0°`) and reset `3D` tilt (`32°`)
+  - **`Tab`:** Smoothly toggle between `3D` diorama and **`90°` Top-Down 2D** orthographic projection
+  - **Mouse Wheel (or `0` / `1` / `2` / `3`):** Continuous multi-scale semantic zoom across **City** ↔ **Earth** (`Planet`) ↔ **Star System** ↔ **Galaxy**
+  - **`F1`–`F7`:** Toggle the **PC Command Ledger** overlay
+  - **`R`:** Reset camera orientation and framing (`Escape` opens pause menu or closes ledger)
 - **Headless Engine Verification:**
   ```powershell
   godot_console --headless --path src/Civitas.Client --quit
