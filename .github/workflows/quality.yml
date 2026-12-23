@@ -88,13 +88,13 @@ jobs:
   mutation-shard:
     name: Mutation Testing (Civitas.Core / ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    # Run 50470975641 spent 21-32 min on per-test coverage alone.
-    # Measure complete shard runtimes while retaining the <20 min target (#91).
+    # The combined space shard took 61m 11s on run 51093911586.
+    # Keep the existing timeout to measure the four replacement groups (#95).
     timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
-        shard: [terrain, galaxies, solar-weather, biomes, templates, planets, planet-geography, simulation, variants, actions, agents, settlements, space]
+        shard: [terrain, galaxies, solar-weather, biomes, templates, planets, planet-geography, simulation, variants, actions, agents, settlements, space, universe, units-progression, universe-builder]
 
     steps:
       - name: Checkout repository
