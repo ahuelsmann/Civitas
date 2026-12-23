@@ -7,7 +7,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from mutation_scope import append_output, check_core_graph, client_only_paths, gate_mode, preflight, write_preflight
+from mutation_scope import (
+    append_output, check_core_graph, check_isolated_checkout, eligible_paths, gate_mode,
+    preflight, SKIP_CANDIDATE_DIRS, write_preflight,
+)
 
 
 CLIENT = b"src/Civitas.Client/Camera.cs"
@@ -19,15 +22,44 @@ def entry(path, status=b"M", old_mode=b"100644", new_mode=b"100644"):
 
 class MutationScopeTests(unittest.TestCase):
     def test_client_edit_with_optional_root_changelog(self):
-        self.assertEqual(client_only_paths(entry(CLIENT)), [CLIENT.decode()])
+        self.assertEqual(eligible_paths(entry(CLIENT)), [CLIENT.decode()])
         self.assertEqual(
-            client_only_paths(entry(CLIENT) + entry(b"CHANGELOG.md")),
+            eligible_paths(entry(CLIENT) + entry(b"CHANGELOG.md")),
             [CLIENT.decode(), "CHANGELOG.md"],
         )
 
+    def test_application_changes_may_skip_alone_or_with_client_changes(self):
+        app = b"src/Civitas.Application/Presentation/ViewModel.cs"
+        tests = b"tests/Civitas.Application.Tests/Presentation/ViewModelTests.cs"
+        for files in ([app], [tests], [app, tests, CLIENT, b"CHANGELOG.md"]):
+            with self.subTest(files=files):
+                self.assertEqual(eligible_paths(b"".join(entry(file) for file in files)),
+                                 [file.decode() for file in files])
+
+    def test_isolation_requires_each_excluded_directory_to_be_absent(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            check_isolated_checkout(root)
+            for relative in SKIP_CANDIDATE_DIRS:
+                directory = root / relative
+                directory.mkdir(parents=True)
+                with self.subTest(relative=relative), self.assertRaisesRegex(ValueError, relative):
+                    check_isolated_checkout(root)
+                directory.rmdir()
+
+    def test_workflow_sparse_checkout_matches_scope_and_guards_isolation(self):
+        workflow = Path(".github/workflows/quality.yml").read_text(encoding="utf-8")
+        patterns = workflow.split("          sparse-checkout: |\n", 1)[1].split("\n\n", 1)[0].splitlines()
+        self.assertEqual([line.strip() for line in patterns],
+                         ["/*", *[f"!/{folder}/" for folder in SKIP_CANDIDATE_DIRS]])
+        isolated = workflow.split("      - name: Run Core tests without", 1)[1].split(
+            "      - name: Record verified mutation scope", 1)[0]
+        self.assertGreaterEqual(isolated.count("mutation_scope.py check-isolated"), 2)
+        self.assertIn("ISOLATED_CORE_OUTCOME", workflow)
+
     def test_empty_and_changelog_only_diffs_require_full_mutation(self):
-        self.assertEqual(client_only_paths(b""), [])
-        self.assertEqual(client_only_paths(entry(b"CHANGELOG.md")), [])
+        self.assertEqual(eligible_paths(b""), [])
+        self.assertEqual(eligible_paths(entry(b"CHANGELOG.md")), [])
 
     def test_core_shared_and_filter_edits_require_full_mutation(self):
         for path in (
@@ -41,15 +73,18 @@ class MutationScopeTests(unittest.TestCase):
             b".github/workflows/quality.yml",
             b"src/Civitas.Client/Directory.Build.targets",
             b"src/Civitas.Client/Civitas.Client.csproj",
+            b"src/Civitas.Application/Civitas.Application.csproj",
+            b"tests/Civitas.Application.Tests/Civitas.Application.Tests.csproj",
+            b"src/Civitas.Application/Directory.Build.props",
         ):
             with self.subTest(path=path):
-                self.assertEqual(client_only_paths(entry(CLIENT) + entry(path)), [])
+                self.assertEqual(eligible_paths(entry(CLIENT) + entry(path)), [])
 
     def test_move_from_core_into_client_still_requires_full_mutation(self):
         deleted = entry(b"src/Civitas.Core/Grid.cs", b"D", new_mode=b"000000")
         added = entry(CLIENT, b"A", old_mode=b"000000")
-        self.assertEqual(client_only_paths(deleted + added), [])
-        self.assertEqual(client_only_paths(added), [CLIENT.decode()])
+        self.assertEqual(eligible_paths(deleted + added), [])
+        self.assertEqual(eligible_paths(added), [CLIENT.decode()])
 
     def test_unknown_changes_require_full_mutation(self):
         for raw_diff in (
@@ -61,16 +96,16 @@ class MutationScopeTests(unittest.TestCase):
             entry(b"src/Civitas.ClientSibling/Camera.cs"),
         ):
             with self.subTest(raw_diff=raw_diff):
-                self.assertEqual(client_only_paths(raw_diff), [])
+                self.assertEqual(eligible_paths(raw_diff), [])
 
 
     def test_github_output_uses_one_real_line_per_record(self):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "action-output"
             with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
-                append_output("scope=verified-client-only")
+                append_output("scope=verified-non-core")
                 append_output("mode=full")
-            self.assertEqual(output.read_bytes(), b"scope=verified-client-only\nmode=full\n")
+            self.assertEqual(output.read_bytes(), b"scope=verified-non-core\nmode=full\n")
 
     def test_preflight_summary_lists_base_head_and_separate_escaped_paths(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -86,7 +121,7 @@ class MutationScopeTests(unittest.TestCase):
             self.assertIn("&quot;src/one&amp;two&quot;\n&quot;src/other&quot;", summary.read_text())
 
     def test_only_explicit_verified_preflight_can_replace_skipped_matrix(self):
-        decision = "verified-client-only"
+        decision = "verified-non-core"
         self.assertEqual(gate_mode("success", decision, "skipped"), "skip")
         for preflight_result, scope in (
             ("skipped", ""), ("failure", decision), ("success", ""), ("success", "full")
@@ -113,25 +148,26 @@ class MutationScopeTests(unittest.TestCase):
 
     def test_client_diff_requires_verified_core_graph(self):
         head, base = "a" * 40, "b" * 40
-        for error, expected in ((None, "verified-client-only"), (ValueError("Unknown graph"), "full")):
+        for error, expected in ((None, "verified-non-core"), (ValueError("Unknown graph"), "full")):
             with self.subTest(error=error), patch("mutation_scope.git_oid", side_effect=[head, base]), patch(
                 "mutation_scope.command", side_effect=[b"", entry(CLIENT)]
             ), patch("mutation_scope.check_core_graph", side_effect=error):
                 self.assertEqual(preflight(head)[:4], (expected, base, head, [CLIENT.decode()]))
 
     def test_mutation_graph_rejects_references_or_links_into_client(self):
-        client = str(Path.cwd() / "src/Civitas.Client/Camera.cs")
         core = str(Path.cwd() / "src/Civitas.Core/Civitas.Core.csproj")
+        excluded_paths = [str(Path.cwd() / folder / "Linked.cs") for folder in SKIP_CANDIDATE_DIRS]
         items = {name: [] for name in ("ProjectReference", "Compile", "EmbeddedResource", "Content",
                                        "AdditionalFiles", "Analyzer", "None")}
-        for source_item, project in (("ProjectReference", client), ("Compile", core)):
-            graph = {**items, "ProjectReference": [{"FullPath": project}]}
-            if source_item == "Compile":
-                graph[source_item] = [{"FullPath": client}]
-            with self.subTest(source_item=source_item), patch(
-                "mutation_scope.command", return_value=json.dumps({"Items": graph}).encode()
-            ), self.assertRaisesRegex(ValueError, "project references|depends on client"):
-                check_core_graph()
+        for path in excluded_paths:
+            for source_item, project in (("ProjectReference", path), ("Compile", core)):
+                graph = {**items, "ProjectReference": [{"FullPath": project}]}
+                if source_item == "Compile":
+                    graph[source_item] = [{"FullPath": path}]
+                with self.subTest(source_item=source_item, path=path), patch(
+                    "mutation_scope.command", return_value=json.dumps({"Items": graph}).encode()
+                ), self.assertRaisesRegex(ValueError, "project references|depends on an excluded directory"):
+                    check_core_graph()
 
 
 if __name__ == "__main__":

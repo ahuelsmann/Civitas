@@ -111,6 +111,8 @@ jobs:
           sparse-checkout: |
             /*
             !/src/Civitas.Client/
+            !/src/Civitas.Application/
+            !/tests/Civitas.Application.Tests/
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -123,18 +125,20 @@ jobs:
           DOTNET_NOLOGO: 'true'
         run: python3 -B tools/ci/mutation_scope.py preflight
 
-      - name: Run Core tests without client files
-        if: steps.scope.outputs.scope == 'verified-client-only'
+      - name: Run Core tests without client and Application files
+        if: steps.scope.outputs.scope == 'verified-non-core'
         id: isolated-core
         continue-on-error: true
         shell: pwsh
         run: |
-          if (Test-Path -LiteralPath 'src/Civitas.Client') {
-            throw 'Cannot prove Core runtime independence with the client directory present.'
-          }
+          python3 -B tools/ci/mutation_scope.py check-isolated
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet test tests/Civitas.Core.Tests/Civitas.Core.Tests.csproj -c Release --logger trx --results-directory artifacts/mutation-preflight-results
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/Test-TestRunResults.ps1 -Path artifacts/mutation-preflight-results -MinimumPassed 25 -MinimumFiles 1 -RequiredAssemblies Civitas.Core.Tests.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python3 -B tools/ci/mutation_scope.py check-isolated
+          exit $LASTEXITCODE
 
       - name: Record verified mutation scope
         id: result
@@ -142,8 +146,8 @@ jobs:
           CANDIDATE_SCOPE: ${{ steps.scope.outputs.scope }}
           ISOLATED_CORE_OUTCOME: ${{ steps.isolated-core.outcome }}
         run: |
-          if [[ "$CANDIDATE_SCOPE" == verified-client-only && "$ISOLATED_CORE_OUTCOME" == success ]]; then
-            echo 'scope=verified-client-only' >> "$GITHUB_OUTPUT"
+          if [[ "$CANDIDATE_SCOPE" == verified-non-core && "$ISOLATED_CORE_OUTCOME" == success ]]; then
+            echo 'scope=verified-non-core' >> "$GITHUB_OUTPUT"
           else
             echo 'scope=full' >> "$GITHUB_OUTPUT"
             echo 'Full Core mutation testing required.' >> "$GITHUB_STEP_SUMMARY"
@@ -152,7 +156,7 @@ jobs:
   mutation-shard:
     name: Mutation Testing (Civitas.Core / ${{ matrix.shard }})
     needs: mutation-preflight
-    if: ${{ always() && !cancelled() && !(needs.mutation-preflight.result == 'success' && needs.mutation-preflight.outputs.scope == 'verified-client-only') }}
+    if: ${{ always() && !cancelled() && !(needs.mutation-preflight.result == 'success' && needs.mutation-preflight.outputs.scope == 'verified-non-core') }}
     runs-on: ubuntu-latest
     # The combined space shard took 61m 11s on run 51093911586.
     # Keep the existing timeout to measure the four replacement groups (#95).
@@ -221,7 +225,7 @@ jobs:
           MATRIX_RESULT: ${{ needs.mutation-shard.result }}
         run: python3 -B tools/ci/mutation_scope.py gate "$PREFLIGHT_RESULT" "$PREFLIGHT_SCOPE" "$MATRIX_RESULT"
 
-      - name: Record verified client-only run
+      - name: Record verified non-Core run
         if: steps.gate.outputs.mode == 'skip'
         run: |
           echo 'No Core-relevant changes; Core mutation testing skipped.' | tee -a "$GITHUB_STEP_SUMMARY"
@@ -238,3 +242,8 @@ jobs:
         env:
           MATRIX_RESULT: ${{ needs.mutation-shard.result }}
         run: python3 tools/ci/mutation.py verdict "$MATRIX_RESULT"
+
+      - name: Explain an incomplete mutation check
+        if: failure()
+        run: |
+          echo 'Core mutation verification failed. See the matrix and verdict logs for the cause.' >> "$GITHUB_STEP_SUMMARY"
