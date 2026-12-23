@@ -16,6 +16,26 @@ public partial class Main
     private int _lastUiScaleScreen = -1;
     private Vector2I _lastUiScaleWindowSize;
     private int _lastAppliedUiScalePercent = UserSettings.DefaultUiScalePercent;
+    private float _lastObservedOrthoSize = float.NaN;
+    private bool _planetVisualsDirtyWhileOffPlanet;
+
+    private static bool IsZoomSettled(float previousOrthoSize, float currentOrthoSize, float tolerance = 1e-3f) =>
+        float.IsNaN(previousOrthoSize) || MathF.Abs(currentOrthoSize - previousOrthoSize) <= tolerance;
+
+    private void TrackActiveZoomForPrewarm(float currentOrthoSize)
+    {
+        if (float.IsNaN(_lastObservedOrthoSize))
+        {
+            _lastObservedOrthoSize = currentOrthoSize;
+            return;
+        }
+
+        if (!IsZoomSettled(_lastObservedOrthoSize, currentOrthoSize))
+        {
+            _lastObservedOrthoSize = currentOrthoSize;
+            DeferOrRestartNeighborPrewarm(_cameraRig.ActiveScale);
+        }
+    }
 
     private void InitializeResponsiveUiScale()
     {
@@ -103,11 +123,23 @@ public partial class Main
         }
     }
 
-    private void RefreshHudAndWorld()
+    private void RefreshHudAndWorld(bool refreshPlanetVisuals = true)
     {
         _sceneBuilder.Campaign.RefreshSpaceportStatus();
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
-        _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord, _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive, _selectedPlanetUnitId);
+        if (refreshPlanetVisuals)
+        {
+            if (_cameraRig.ActiveScale is MapScale.Planet or MapScale.City)
+            {
+                _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord, _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive, _selectedPlanetUnitId);
+                _planetVisualsDirtyWhileOffPlanet = false;
+            }
+            else
+            {
+                _planetVisualsDirtyWhileOffPlanet = true;
+            }
+        }
+
         _sceneBuilder.RefreshStarSystemDynamicVisuals(_starSystemSelectedCoord, _cameraRig.ActiveScale == MapScale.StarSystem ? _selectedSpaceUnitId : null);
         _sceneBuilder.RefreshGalaxyDynamicVisuals(_galaxySelectedCoord, _cameraRig.ActiveScale == MapScale.Galaxy ? _selectedSpaceUnitId : null);
         _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
@@ -260,6 +292,7 @@ public partial class Main
 
     private void OnScaleChanged(MapScale activeScale)
     {
+        RecordScaleTransitionTimestamp();
         if (activeScale == MapScale.Galaxy)
         {
             CancelPlanetAndPrewarmTasks();
@@ -270,6 +303,8 @@ public partial class Main
             {
                 _navigationVersion++;
             }
+
+            CancelActiveNeighborPrewarm();
         }
 
         CancelMovePathDrag();
@@ -284,7 +319,21 @@ public partial class Main
 
         if (activeScale == MapScale.Planet)
         {
-            EnsureActivePlanetLayerSynchronized();
+            bool rebuilt = EnsureActivePlanetLayerSynchronized();
+            if (!rebuilt && !_suppressNextPlanetRefreshInOnScaleChanged && _planetVisualsDirtyWhileOffPlanet)
+            {
+                _sceneBuilder.RefreshPlanetDynamicVisuals(
+                    _selectedCoord,
+                    _isSettlerSelected && _sceneBuilder.Session.Settler.IsAlive,
+                    _selectedPlanetUnitId);
+                _planetVisualsDirtyWhileOffPlanet = false;
+            }
+        }
+        else if (activeScale == MapScale.StarSystem &&
+                 !ReferenceEquals(_renderedPlanetMap, _sceneBuilder.PlanetMap) &&
+                 !HasPendingForegroundTransition())
+        {
+            EnsureActivePlanetLayerSynchronizedIfCached();
         }
         else if (activeScale == MapScale.City && _sceneBuilder.TrySelectActiveCity(_selectedCoord))
         {
@@ -292,10 +341,7 @@ public partial class Main
             _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
         }
 
-        _cityLayer.Visible = activeScale == MapScale.City;
-        _planetLayer.Visible = activeScale == MapScale.Planet;
-        _starSystemLayer.Visible = activeScale == MapScale.StarSystem;
-        _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
+        SyncScaleLayerVisibility(activeScale);
 
         ApplySkinEnvironmentAndLighting(activeScale);
         _sceneBuilder.UpdateSpaceVisuals(0.0, _elapsedSeconds, activeScale, _cameraRig.OrthoSize, _cameraRig.WrappedRenderTargetPosition);
@@ -314,6 +360,158 @@ public partial class Main
         }
 
         RefreshOpenLedger(activeScale);
+        if (activeScale != MapScale.Galaxy)
+        {
+            ScheduleDeferredNeighborPrewarmIfReady(activeScale);
+        }
+    }
+
+    private bool EnsureActivePlanetLayerSynchronized()
+    {
+        if (!ReferenceEquals(_renderedPlanetMap, _sceneBuilder.PlanetMap) ||
+            _sceneBuilder.NeedsStaticLayerRebuildForActivePlanet())
+        {
+            RebuildActivePlanetLayer();
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool EnsureActivePlanetLayerSynchronizedIfCached()
+    {
+        if (ReferenceEquals(_renderedPlanetMap, _sceneBuilder.PlanetMap))
+        {
+            return true;
+        }
+
+        if (_sceneBuilder.TryAcquireCachedPlanetLayer(
+                out Node3D? cachedLayer,
+                _selectedCoord,
+                _isSettlerSelected,
+                _selectedPlanetUnitId) &&
+            cachedLayer is not null)
+        {
+            EnsurePlanetLayersContainer();
+            _renderedPlanetMap = _sceneBuilder.PlanetMap;
+            _planetVisualsDirtyWhileOffPlanet = false;
+            _planetLayer = cachedLayer;
+            AttachPlanetLayerToContainer(_planetLayer);
+            SyncPlanetLayerContainerState(_cameraRig.ActiveScale);
+            _sceneBuilder.SetGridVisible(_isGridVisible);
+            MarkYieldOverlayDirty();
+            return true;
+        }
+
+        return false;
+    }
+
+    private void EnsurePlanetLayersContainer()
+    {
+        if (GodotObject.IsInstanceValid(_planetLayersContainer))
+        {
+            return;
+        }
+
+        _planetLayersContainer = new Node3D { Name = "PlanetLayers" };
+        AddChild(_planetLayersContainer);
+    }
+
+    private void AttachPlanetLayerToContainer(Node3D layer)
+    {
+        EnsurePlanetLayersContainer();
+        Node? currentParent = layer.GetParent();
+        if (currentParent is null)
+        {
+            _planetLayersContainer.AddChild(layer);
+        }
+        else if (!ReferenceEquals(currentParent, _planetLayersContainer))
+        {
+            currentParent.RemoveChild(layer);
+            _planetLayersContainer.AddChild(layer);
+        }
+    }
+
+    private void SyncScaleLayerVisibility(MapScale activeScale)
+    {
+        SetScaleLayerActive(_cityLayer, activeScale == MapScale.City);
+        SyncPlanetLayerContainerState(activeScale);
+        SetScaleLayerActive(_starSystemLayer, activeScale == MapScale.StarSystem);
+        SetScaleLayerActive(_galaxyLayer, activeScale == MapScale.Galaxy);
+    }
+
+    private void SyncPlanetLayerContainerState(MapScale activeScale)
+    {
+        bool isPlanetScale = activeScale == MapScale.Planet;
+        if (GodotObject.IsInstanceValid(_planetLayersContainer))
+        {
+            foreach (Node child in _planetLayersContainer.GetChildren())
+            {
+                if (child is Node3D layerNode)
+                {
+                    bool isActiveLayer = ReferenceEquals(layerNode, _planetLayer);
+                    SetScaleLayerActive(layerNode, isPlanetScale && isActiveLayer);
+                }
+            }
+        }
+        else
+        {
+            SetScaleLayerActive(_planetLayer, isPlanetScale);
+        }
+    }
+
+    private static void SetScaleLayerActive(Node3D? layer, bool isActive)
+    {
+        if (layer is null || !GodotObject.IsInstanceValid(layer))
+        {
+            return;
+        }
+
+        ProcessModeEnum targetMode = isActive ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+        if (layer.Visible != isActive)
+        {
+            layer.Visible = isActive;
+        }
+
+        if (layer.ProcessMode != targetMode)
+        {
+            layer.ProcessMode = targetMode;
+        }
+    }
+
+    private void RemoveAndFreeWorldLayers()
+    {
+        RemoveAndFreeLayer(_cityLayer);
+        RemoveAndFreeLayer(_planetLayer);
+        if (GodotObject.IsInstanceValid(_planetLayersContainer))
+        {
+            for (int i = _planetLayersContainer.GetChildCount() - 1; i >= 0; i--)
+            {
+                if (_planetLayersContainer.GetChild(i) is Node3D childLayer)
+                {
+                    RemoveAndFreeLayer(childLayer);
+                }
+            }
+        }
+
+        RemoveAndFreeLayer(_starSystemLayer);
+        RemoveAndFreeLayer(_galaxyLayer);
+    }
+
+    private static void RemoveAndFreeLayer(Node3D? layer)
+    {
+        if (layer is null || !GodotObject.IsInstanceValid(layer))
+        {
+            return;
+        }
+
+        layer.Visible = false;
+        layer.ProcessMode = ProcessModeEnum.Disabled;
+        layer.GetParent()?.RemoveChild(layer);
+        if (!layer.IsQueuedForDeletion())
+        {
+            layer.QueueFree();
+        }
     }
 
     private void SyncOverlayDockLayouts()

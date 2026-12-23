@@ -11,6 +11,33 @@ namespace Civitas.Client;
 
 public partial class Main
 {
+    public override void _Input(InputEvent @event)
+    {
+        if (_hud.IsLedgerOpen || _pauseMenu.IsOpen || _cameraRig is null)
+        {
+            return;
+        }
+
+        if (IsZoomInputEvent(@event, _cameraRig.ActiveScale))
+        {
+            DeferOrRestartNeighborPrewarm(_cameraRig.ActiveScale);
+        }
+    }
+
+    private static bool IsZoomInputEvent(InputEvent @event, MapScale activeScale) => @event switch
+    {
+        InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } => true,
+        InputEventMagnifyGesture => true,
+        InputEventKey
+        {
+            Pressed: true,
+            Echo: false,
+            Keycode: Key.Equal or Key.Plus or Key.KpAdd or Key.Minus or Key.KpSubtract or Key.Key0 or Key.Key1 or Key.Key2 or Key.Key3
+        } => true,
+        InputEventKey { Pressed: true, Echo: false, Keycode: Key.Backspace } when activeScale == MapScale.City => true,
+        _ => false,
+    };
+
     public override void _UnhandledInput(InputEvent @event)
     {
 #if DEBUG
@@ -638,7 +665,7 @@ public partial class Main
             _galaxySelectedCoord = targetCoord;
         }
 
-        RefreshHudAndWorld();
+        RefreshHudAndWorld(refreshPlanetVisuals: false);
     }
 
     private void ToggleViewModeFromAction()

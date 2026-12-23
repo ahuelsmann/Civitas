@@ -486,20 +486,7 @@ public partial class Main
             }
         }
 
-        RemoveChild(_cityLayer);
-        _cityLayer.QueueFree();
-        if (GodotObject.IsInstanceValid(_planetLayer))
-        {
-            _planetLayer.GetParent()?.RemoveChild(_planetLayer);
-            if (!_planetLayer.IsQueuedForDeletion())
-            {
-                _planetLayer.QueueFree();
-            }
-        }
-        RemoveChild(_starSystemLayer);
-        _starSystemLayer.QueueFree();
-        RemoveChild(_galaxyLayer);
-        _galaxyLayer.QueueFree();
+        RemoveAndFreeWorldLayers();
 
         _selectedPlanetUnitId = _sceneBuilder.Session.Units.Count > 0 ? _sceneBuilder.Session.Units[0].Id : null;
         _isSettlerSelected = _selectedPlanetUnitId.HasValue && _sceneBuilder.Session.Settler.IsAlive;
@@ -524,10 +511,7 @@ public partial class Main
         RebuildWorldLayerNodes();
 
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
-        _cityLayer.Visible = targetScale == MapScale.City;
-        _planetLayer.Visible = targetScale == MapScale.Planet;
-        _starSystemLayer.Visible = targetScale == MapScale.StarSystem;
-        _galaxyLayer.Visible = targetScale == MapScale.Galaxy;
+        SyncScaleLayerVisibility(targetScale);
         _cameraRig.JumpToScale(targetScale);
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
         _sceneBuilder.SetSymbolic2DMode(

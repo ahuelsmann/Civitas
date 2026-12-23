@@ -1,4 +1,7 @@
+using Civitas.Application.Presentation;
+using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
+using Civitas.Core.Space;
 using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
@@ -6,15 +9,12 @@ using Godot;
 namespace Civitas.Client;
 
 /// <summary>
-/// Per-planet scene cache (#58): keeps the expensive static planet layer (continuous terrain chunks, props, 2D map,
-/// borders) alive per <see cref="PlanetTurnSession"/> and only rebuilds it when the map is dirty (terrain, variants,
-/// borders or visual skin changed). Re-entering a cached planet re-attaches the layer and refreshes dynamic overlays.
+/// Per-planet scene cache (#58/#94): keeps the expensive static planet layer (continuous terrain chunks, props,
+/// 2D map, borders) parked as disabled/hidden nodes per <see cref="PlanetTurnSession"/> and only rebuilds when dirty.
 /// </summary>
 internal sealed partial class WorldMapSceneBuilder
 {
-    private const int MaxCachedPlanetLayers = 3;
-    private const ulong FnvOffsetBasis = 14695981039346656037UL;
-    private const ulong FnvPrime = 1099511628211UL;
+    private const int MaxCachedPlanetLayers = PlanetTransitionCachePolicy.DefaultMaxCachedPlanetLayers;
 
     private readonly Dictionary<PlanetTurnSession, PlanetLayerCacheEntry> _planetLayerCache = new(ReferenceEqualityComparer.Instance);
     private PlanetLayerCacheEntry? _activePlanetLayerEntry;
@@ -24,6 +24,7 @@ internal sealed partial class WorldMapSceneBuilder
     private ulong? _planetMist3DSignature;
     private ulong? _planetMist2DSignature;
     private ulong? _planetRiversSignature;
+    private bool _isActivePlanetStaticDirty;
 
     /// <summary>
     /// Returns the planet layer for the active planet session, reusing the cached scene when its static content is
@@ -34,66 +35,217 @@ internal sealed partial class WorldMapSceneBuilder
         HexCoord? selectedCoord = null,
         bool isSettlerSelected = false,
         int? selectedUnitId = null,
-        PreparedPlanetSceneData? prepared = null)
+        PreparedPlanetSceneData? prepared = null,
+        bool trustCachedStaticEntry = false)
     {
         var profiler = new ScaleTransitionProfiler("AcquirePlanetLayer " + PlanetMap.Kind.ToString());
         StashActivePlanetLayerState();
+        PlanetLayerCacheEntry? previousActiveEntry = _activePlanetLayerEntry;
 
         PlanetTurnSession session = Session;
-        ulong signature = ComputePlanetStaticSignature();
+        PlanetMap map = PlanetMap;
+        if (trustCachedStaticEntry &&
+            !_isActivePlanetStaticDirty &&
+            _planetLayerCache.TryGetValue(session, out PlanetLayerCacheEntry? trustedCached) &&
+            trustedCached.SkinId == _visualSkin.Id &&
+            ReferenceEquals(trustedCached.Map, map) &&
+            GodotObject.IsInstanceValid(trustedCached.Layer))
+        {
+            profiler.Mark("dirtySignature");
+            Node3D trustedLayer = ActivateCachedPlanetLayer(
+                trustedCached,
+                previousActiveEntry,
+                selectedCoord,
+                isSettlerSelected,
+                selectedUnitId);
+            profiler.Mark("reuseCachedLayer");
+            profiler.Report();
+            return trustedLayer;
+        }
+
+        ulong signature = ComputePlanetStaticSignature(session, map, _visualSkin.Id);
         profiler.Mark("dirtySignature");
         if (_planetLayerCache.TryGetValue(session, out PlanetLayerCacheEntry? cached))
         {
-            if (cached.StaticSignature == signature && GodotObject.IsInstanceValid(cached.Layer))
+            if (cached.StaticSignature == signature &&
+                cached.SkinId == _visualSkin.Id &&
+                ReferenceEquals(cached.Map, map) &&
+                GodotObject.IsInstanceValid(cached.Layer))
             {
-                _activePlanetLayerEntry = cached;
-                cached.LastUsedStamp = ++_planetLayerUseStamp;
-                RestorePlanetLayerState(cached.State);
-                _dayNightWeather.RestorePlanetRoots(cached.State.AtmosphereRoots, PlanetWrapPeriodX);
-                _alienWonderAnimator.RestoreFromRoot(_planetWondersRoot);
-                _alienAtmosphere.RestoreAtmosphereRoot(_planetAlienAtmosphereRoot, _activePlanetVisualTheme);
-                if (_isSymbolic2DMode)
-                {
-                    EnsurePlanet2DLayerBuilt();
-                }
-
-                if (_isGridVisible)
-                {
-                    EnsurePlanetGridLinesBuilt();
-                }
-
-                RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedUnitId);
-                ApplyPresentationVisibility();
+                _isActivePlanetStaticDirty = false;
+                Node3D cachedLayer = ActivateCachedPlanetLayer(
+                    cached,
+                    previousActiveEntry,
+                    selectedCoord,
+                    isSettlerSelected,
+                    selectedUnitId);
                 profiler.Mark("reuseCachedLayer");
                 profiler.Report();
-                return cached.Layer;
+                return cachedLayer;
             }
 
             _planetLayerCache.Remove(session);
-            _propLodController.InvalidateRoot(cached.State.PropModels);
-            _wildlifeController.InvalidateRoot(cached.State.WildlifeRoot);
-            _resourceLandmarkController.InvalidateRoot(cached.State.LivingResourcesRoot);
+            InvalidateEntryControllers(cached);
             FreePlanetLayer(cached.Layer);
         }
 
+        if (previousActiveEntry is not null &&
+            !ReferenceEquals(previousActiveEntry, cached) &&
+            GodotObject.IsInstanceValid(previousActiveEntry.Layer))
+        {
+            previousActiveEntry.Layer.Visible = false;
+            previousActiveEntry.Layer.ProcessMode = Node.ProcessModeEnum.Disabled;
+        }
+
+        _planetDynamicVisualsSignature = null;
+        _unitIdleAnimator.ClearPlanet();
         Node3D layer = BuildPlanetLayer(selectedCoord, isSettlerSelected, selectedUnitId, prepared);
-        var entry = new PlanetLayerCacheEntry(layer, signature)
+        var entry = new PlanetLayerCacheEntry(layer, map, _visualSkin.Id, signature)
         {
             LastUsedStamp = ++_planetLayerUseStamp,
             State = CapturePlanetLayerState(),
         };
         _planetLayerCache[session] = entry;
         _activePlanetLayerEntry = entry;
+        _isActivePlanetStaticDirty = false;
         EvictStalePlanetLayers();
         profiler.Mark("buildFreshLayer");
         profiler.Report();
         return layer;
     }
 
+    public bool TryAcquireCachedPlanetLayer(
+        out Node3D? cachedLayer,
+        HexCoord? selectedCoord = null,
+        bool isSettlerSelected = false,
+        int? selectedUnitId = null)
+    {
+        if (!_planetLayerCache.TryGetValue(Session, out PlanetLayerCacheEntry? entry) ||
+            entry.SkinId != _visualSkin.Id ||
+            !ReferenceEquals(entry.Map, PlanetMap) ||
+            !GodotObject.IsInstanceValid(entry.Layer))
+        {
+            cachedLayer = null;
+            return false;
+        }
+
+        ulong signature = ComputePlanetStaticSignature(Session, PlanetMap, _visualSkin.Id);
+        if (entry.StaticSignature != signature)
+        {
+            cachedLayer = null;
+            return false;
+        }
+
+        StashActivePlanetLayerState();
+        cachedLayer = ActivateCachedPlanetLayer(
+            entry,
+            _activePlanetLayerEntry,
+            selectedCoord,
+            isSettlerSelected,
+            selectedUnitId);
+        return true;
+    }
+
+    private Node3D ActivateCachedPlanetLayer(
+        PlanetLayerCacheEntry cached,
+        PlanetLayerCacheEntry? previousActiveEntry,
+        HexCoord? selectedCoord,
+        bool isSettlerSelected,
+        int? selectedUnitId)
+    {
+        if (previousActiveEntry is not null &&
+            !ReferenceEquals(previousActiveEntry, cached) &&
+            GodotObject.IsInstanceValid(previousActiveEntry.Layer))
+        {
+            previousActiveEntry.Layer.Visible = false;
+            previousActiveEntry.Layer.ProcessMode = Node.ProcessModeEnum.Disabled;
+        }
+
+        _activePlanetLayerEntry = cached;
+        cached.LastUsedStamp = ++_planetLayerUseStamp;
+        RestorePlanetLayerState(cached.State);
+        _dayNightWeather.RestorePlanetRoots(cached.State.AtmosphereRoots, PlanetWrapPeriodX);
+        _alienWonderAnimator.RestoreFromRoot(_planetWondersRoot);
+        _alienAtmosphere.RestoreAtmosphereRoot(_planetAlienAtmosphereRoot, _activePlanetVisualTheme);
+        _wildlifeController.SetActiveRoot(_planetWildlifeRoot);
+        _unitIdleAnimator.RestorePlanetUnits(cached.State.PlanetUnitSnapshot);
+        if (_isSymbolic2DMode)
+        {
+            EnsurePlanet2DLayerBuilt();
+        }
+
+        if (_isGridVisible)
+        {
+            EnsurePlanetGridLinesBuilt();
+        }
+
+        RefreshPlanetDynamicVisuals(selectedCoord, isSettlerSelected, selectedUnitId);
+        ApplyPresentationVisibility();
+        return cached.Layer;
+    }
+
+    public bool IsActivePlanetLayerReadyForFastReentry() =>
+        !_isActivePlanetStaticDirty &&
+        _activePlanetLayerEntry is not null &&
+        _activePlanetLayerEntry.SkinId == _visualSkin.Id &&
+        ReferenceEquals(_activePlanetLayerEntry.Map, PlanetMap) &&
+        GodotObject.IsInstanceValid(_activePlanetLayerEntry.Layer) &&
+        _planetDynamicVisualsSignature.HasValue;
+
+    public bool HasValidCachedPlanetLayerForActiveSession() =>
+        _planetLayerCache.TryGetValue(Session, out PlanetLayerCacheEntry? entry) &&
+        entry.SkinId == _visualSkin.Id &&
+        ReferenceEquals(entry.Map, PlanetMap) &&
+        GodotObject.IsInstanceValid(entry.Layer) &&
+        entry.StaticSignature == ComputePlanetStaticSignature(Session, PlanetMap, _visualSkin.Id);
+
+    public bool HasValidCachedPlanetLayer(PlanetSurfacePreparationSpec spec, PlanetMap? existingMap)
+    {
+        if (!spec.IsAlreadyMaterialized || existingMap is null)
+        {
+            return false;
+        }
+
+        foreach ((PlanetTurnSession cachedSession, PlanetLayerCacheEntry entry) in _planetLayerCache)
+        {
+            if (ReferenceEquals(entry.Map, existingMap) &&
+                entry.SkinId == _visualSkin.Id &&
+                GodotObject.IsInstanceValid(entry.Layer) &&
+                entry.StaticSignature == ComputePlanetStaticSignature(cachedSession, entry.Map, _visualSkin.Id))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Checks whether the active planet static layer needs a rebuild, performing a static signature check only
+    /// when a prior mutation (such as End Turn or border patrol) marked the active static state potentially dirty.
+    /// </summary>
+    public bool NeedsStaticLayerRebuildForActivePlanet()
+    {
+        if (!_isActivePlanetStaticDirty)
+        {
+            return false;
+        }
+
+        bool dirty = IsActivePlanetStaticLayerDirty();
+        if (!dirty)
+        {
+            _isActivePlanetStaticDirty = false;
+        }
+
+        return dirty;
+    }
+
     /// <summary>Returns whether the active cached planet layer is stale relative to terrain/border state.</summary>
     public bool IsActivePlanetStaticLayerDirty() =>
         _activePlanetLayerEntry is null ||
-        _activePlanetLayerEntry.StaticSignature != ComputePlanetStaticSignature();
+        _activePlanetLayerEntry.SkinId != _visualSkin.Id ||
+        !ReferenceEquals(_activePlanetLayerEntry.Map, PlanetMap) ||
+        _activePlanetLayerEntry.StaticSignature != ComputePlanetStaticSignature(Session, PlanetMap, _visualSkin.Id);
 
     /// <summary>Frees every cached planet layer (new campaign, load, or shutdown).</summary>
     public void ClearPlanetLayerCache()
@@ -103,37 +255,61 @@ internal sealed partial class WorldMapSceneBuilder
         _alienAtmosphere.RestoreAtmosphereRoot(null, null);
         foreach (PlanetLayerCacheEntry entry in _planetLayerCache.Values)
         {
-            _propLodController.InvalidateRoot(entry.State.PropModels);
-            _wildlifeController.InvalidateRoot(entry.State.WildlifeRoot);
-            _resourceLandmarkController.InvalidateRoot(entry.State.LivingResourcesRoot);
+            InvalidateEntryControllers(entry);
             FreePlanetLayer(entry.Layer);
         }
 
         _planetLayerCache.Clear();
         _activePlanetLayerEntry = null;
+        _planetDynamicVisualsSignature = null;
+        _isActivePlanetStaticDirty = false;
+        _unitIdleAnimator.ClearPlanet();
+        _dayNightWeather.ClearPlanetSessionHistory();
     }
 
     private void DisposePlanetLayerCache()
     {
         foreach (PlanetLayerCacheEntry entry in _planetLayerCache.Values)
         {
-            _propLodController.InvalidateRoot(entry.State.PropModels);
-            _wildlifeController.InvalidateRoot(entry.State.WildlifeRoot);
-            _resourceLandmarkController.InvalidateRoot(entry.State.LivingResourcesRoot);
-            if (GodotObject.IsInstanceValid(entry.Layer) && !entry.Layer.IsInsideTree())
+            InvalidateEntryControllers(entry);
+            if (GodotObject.IsInstanceValid(entry.Layer))
             {
-                entry.Layer.Free();
+                entry.Layer.Visible = false;
+                entry.Layer.ProcessMode = Node.ProcessModeEnum.Disabled;
+                entry.Layer.GetParent()?.RemoveChild(entry.Layer);
+                if (!entry.Layer.IsQueuedForDeletion())
+                {
+                    entry.Layer.Free();
+                }
             }
         }
 
         _planetLayerCache.Clear();
         _activePlanetLayerEntry = null;
+        _planetDynamicVisualsSignature = null;
+        _isActivePlanetStaticDirty = false;
+        _unitIdleAnimator.ClearPlanet();
+        _dayNightWeather.ClearPlanetSessionHistory();
+    }
+
+    private void InvalidateEntryControllers(PlanetLayerCacheEntry entry)
+    {
+        _propLodController.InvalidateRoot(entry.State.PropModels);
+        _wildlifeController.InvalidateRoot(entry.State.WildlifeRoot);
+        _resourceLandmarkController.InvalidateRoot(entry.State.LivingResourcesRoot);
+        _dayNightWeather.InvalidatePlanetRoots(entry.State.AtmosphereRoots);
+        if (ReferenceEquals(entry, _activePlanetLayerEntry))
+        {
+            _unitIdleAnimator.ClearPlanet();
+        }
     }
 
     private static void FreePlanetLayer(Node3D layer)
     {
         if (GodotObject.IsInstanceValid(layer))
         {
+            layer.Visible = false;
+            layer.ProcessMode = Node.ProcessModeEnum.Disabled;
             layer.GetParent()?.RemoveChild(layer);
             if (!layer.IsQueuedForDeletion())
             {
@@ -144,28 +320,18 @@ internal sealed partial class WorldMapSceneBuilder
 
     private void EvictStalePlanetLayers()
     {
-        while (_planetLayerCache.Count > MaxCachedPlanetLayers)
+        while (PlanetTransitionCachePolicy.TrySelectEvictionCandidate(
+                   _planetLayerCache.Select(pair => (
+                       Key: pair.Key,
+                       pair.Value.LastUsedStamp,
+                       IsActive: ReferenceEquals(pair.Value, _activePlanetLayerEntry))),
+                   _planetLayerCache.Count,
+                   MaxCachedPlanetLayers,
+                   out PlanetTurnSession? oldestKey) &&
+               oldestKey is not null)
         {
-            PlanetTurnSession? oldestKey = null;
-            long oldestStamp = long.MaxValue;
-            foreach ((PlanetTurnSession key, PlanetLayerCacheEntry value) in _planetLayerCache)
-            {
-                if (!ReferenceEquals(value, _activePlanetLayerEntry) && value.LastUsedStamp < oldestStamp)
-                {
-                    oldestStamp = value.LastUsedStamp;
-                    oldestKey = key;
-                }
-            }
-
-            if (oldestKey is null)
-            {
-                return;
-            }
-
             PlanetLayerCacheEntry evicted = _planetLayerCache[oldestKey];
-            _propLodController.InvalidateRoot(evicted.State.PropModels);
-            _wildlifeController.InvalidateRoot(evicted.State.WildlifeRoot);
-            _resourceLandmarkController.InvalidateRoot(evicted.State.LivingResourcesRoot);
+            InvalidateEntryControllers(evicted);
             FreePlanetLayer(evicted.Layer);
             _planetLayerCache.Remove(oldestKey);
         }
@@ -178,59 +344,6 @@ internal sealed partial class WorldMapSceneBuilder
             _activePlanetLayerEntry.State = CapturePlanetLayerState();
         }
     }
-
-    private ulong ComputePlanetStaticSignature()
-    {
-        HexMapDimensions dims = PlanetDimensions;
-        ulong hash = FnvOffsetBasis;
-        hash = MixSignature(hash, (ulong)_visualSkin.Id);
-        hash = MixSignature(hash, (ulong)dims.Width);
-        hash = MixSignature(hash, (ulong)dims.Height);
-        for (int row = 0; row < dims.Height; row++)
-        {
-            for (int col = 0; col < dims.Width; col++)
-            {
-                hash = MixSignature(hash, (ulong)Session.GetTerrain(col, row));
-                hash = MixSignature(hash, (ulong)PlanetMap.GetTerrainVariant(col, row).Index);
-                TileBorderState border = PlanetBorderGrid.GetTile(col, row);
-                if (border.IsBorderTile)
-                {
-                    hash = MixSignature(hash, 1UL + (ulong)border.Kind + (border.IsCrossing ? 0x100UL : 0UL));
-                    hash = MixSignature(hash, (ulong)PlanetBorderGrid.GetConnectionMask(HexCoord.FromOffset(col, row)).Bits);
-                }
-                else
-                {
-                    hash = MixSignature(hash, 0UL);
-                    hash = MixSignature(hash, 0UL);
-                }
-            }
-        }
-
-        return hash;
-    }
-
-    private ulong ComputePlanetMistSignature()
-    {
-        HexMapDimensions dims = PlanetDimensions;
-        ulong hash = MixSignature(FnvOffsetBasis, _isFogEnabled ? 1UL : 0UL);
-        hash = MixSignature(hash, (ulong)(_planetTerrainField?.GetHashCode() ?? 0));
-        if (!_isFogEnabled)
-        {
-            return hash;
-        }
-
-        for (int row = 0; row < dims.Height; row++)
-        {
-            for (int col = 0; col < dims.Width; col++)
-            {
-                hash = MixSignature(hash, (ulong)GetVisualVisibility(Session.Fog, col, row));
-            }
-        }
-
-        return hash;
-    }
-
-    private static ulong MixSignature(ulong hash, ulong value) => unchecked((hash ^ value) * FnvPrime);
 
     private void EnsurePlanetGridLinesBuilt()
     {
@@ -425,11 +538,13 @@ internal sealed partial class WorldMapSceneBuilder
         ToolboxDropHighlightMesh = _toolboxDropHighlightMesh,
         ToolboxDropHighlightMaterial = _toolboxDropHighlightMaterial,
         AtmosphereRoots = _dayNightWeather.CapturePlanetRoots(),
+        PlanetUnitSnapshot = _unitIdleAnimator.CapturePlanetUnits(),
         GridLinesBuilt = _planetGridLinesBuilt,
         Terrain2DBuilt = _planet2DTerrainBuilt,
         Mist3DSignature = _planetMist3DSignature,
         Mist2DSignature = _planetMist2DSignature,
         RiversSignature = _planetRiversSignature,
+        DynamicVisualsSignature = _planetDynamicVisualsSignature,
         MarsFlagCoord = _planetMarsFlagCoord,
     };
 
@@ -490,12 +605,17 @@ internal sealed partial class WorldMapSceneBuilder
         _planetMist3DSignature = state.Mist3DSignature;
         _planetMist2DSignature = state.Mist2DSignature;
         _planetRiversSignature = state.RiversSignature;
+        _planetDynamicVisualsSignature = state.DynamicVisualsSignature;
         _planetMarsFlagCoord = state.MarsFlagCoord;
     }
 
-    private sealed class PlanetLayerCacheEntry(Node3D layer, ulong staticSignature)
+    private sealed class PlanetLayerCacheEntry(Node3D layer, PlanetMap map, VisualSkin3DId skinId, ulong staticSignature)
     {
         public Node3D Layer { get; } = layer;
+
+        public PlanetMap Map { get; } = map;
+
+        public VisualSkin3DId SkinId { get; } = skinId;
 
         public ulong StaticSignature { get; } = staticSignature;
 
@@ -547,11 +667,13 @@ internal sealed partial class WorldMapSceneBuilder
         public ArrayMesh? ToolboxDropHighlightMesh { get; init; }
         public StandardMaterial3D? ToolboxDropHighlightMaterial { get; init; }
         public DayNightWeatherController.PlanetAtmosphereRoots AtmosphereRoots { get; init; }
+        public UnitIdleAnimator.PlanetUnitSnapshot? PlanetUnitSnapshot { get; init; }
         public bool GridLinesBuilt { get; init; }
         public bool Terrain2DBuilt { get; init; }
         public ulong? Mist3DSignature { get; init; }
         public ulong? Mist2DSignature { get; init; }
         public ulong? RiversSignature { get; init; }
+        public long? DynamicVisualsSignature { get; init; }
         public HexCoord? MarsFlagCoord { get; init; }
     }
 }

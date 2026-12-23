@@ -298,6 +298,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     {
         _visualSkin = CivitasVisualSkinCatalog.GetProfile(skinId);
         _cityRenderer.SetVisualSkin(_visualSkin);
+        InvalidateAllDynamicVisualSignatures();
     }
 
     public void SetTerrainSurfaceStyle(string terrainSurfaceStyle)
@@ -342,6 +343,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         Interlocked.Increment(ref _campaignGeneration);
         ClearWarmPreparedCache();
         ClearPlanetLayerCache();
+        InvalidateAllDynamicVisualSignatures();
         _showcaseFiguresBySession.Clear();
         ActiveSeed = seed;
         _activeCityPlanetCoord = null;
@@ -392,6 +394,11 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     public void AdvanceTurn()
     {
         Campaign.EndTurn();
+        _isActivePlanetStaticDirty = true;
+        foreach (PlanetTurnSession cachedSession in _planetLayerCache.Keys)
+        {
+            _dayNightWeather.RecordPlanetTurnWeatherHistory(cachedSession);
+        }
     }
 
     public Vector3 GetWorldCenter() =>

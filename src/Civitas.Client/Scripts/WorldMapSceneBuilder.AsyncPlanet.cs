@@ -119,6 +119,11 @@ internal sealed partial class WorldMapSceneBuilder
                     spec.PlanetCoord == Campaign.HomeStarSystemSession.Map.EarthCoord)
                 {
                     existingMap = Campaign.HomePlanetMap;
+                    if (HasValidCachedPlanetLayer(spec, existingMap))
+                    {
+                        continue;
+                    }
+
                     terrainSnapshot = ContinuousTerrainField.SnapshotTerrain(Campaign.HomePlanetSession);
                     borderSnapshot = BiomePropMeshBuilder.SnapshotBorderTiles(Campaign.HomePlanetSession.BorderGrid);
                 }
@@ -126,6 +131,11 @@ internal sealed partial class WorldMapSceneBuilder
                          existingBody is not null)
                 {
                     existingMap = existingBody.Map;
+                    if (HasValidCachedPlanetLayer(spec, existingMap))
+                    {
+                        continue;
+                    }
+
                     terrainSnapshot = ContinuousTerrainField.SnapshotTerrain(existingBody.Session);
                     borderSnapshot = BiomePropMeshBuilder.SnapshotBorderTiles(existingBody.Session.BorderGrid);
                 }
@@ -143,14 +153,20 @@ internal sealed partial class WorldMapSceneBuilder
             PbrTerrainTextureFactory.PrewarmTextureBuffersAsync(cancellationToken),
             UnitPbrMaterialLibrary.PrewarmTextureBuffersAsync(cancellationToken)).ConfigureAwait(false);
 
-        foreach ((PlanetSurfacePreparationSpec spec, PlanetMap? existingMap, TerrainKind[]? terrainSnapshot, bool[]? borderSnapshot) in pendingJobs)
+        for (int i = 0; i < pendingJobs.Count; i++)
         {
+            (PlanetSurfacePreparationSpec spec, PlanetMap? existingMap, TerrainKind[]? terrainSnapshot, bool[]? borderSnapshot) = pendingJobs[i];
             cancellationToken.ThrowIfCancellationRequested();
 
             if (campaignGen != CampaignGeneration ||
                 HasWarmPreparedData(campaignGen, spec.StarSystemCoord, spec.PlanetCoord, skin.Id))
             {
                 continue;
+            }
+
+            if (i > 0)
+            {
+                await Task.Delay(PlanetTransitionCachePolicy.DefaultInterNeighborYieldMs, cancellationToken).ConfigureAwait(false);
             }
 
             int wrapMarginCols = GetEffectiveWrapMarginCols(spec.Dimensions);
@@ -166,6 +182,7 @@ internal sealed partial class WorldMapSceneBuilder
                 cancellationToken,
                 prewarmTextures: false).ConfigureAwait(false);
 
+            cancellationToken.ThrowIfCancellationRequested();
             StoreWarmPreparedData(prepared);
         }
     }

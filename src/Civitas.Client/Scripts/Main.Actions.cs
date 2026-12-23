@@ -100,29 +100,13 @@ public partial class Main
         _compositionRoot.CampaignEventLog.Clear();
         generated.Events.Clear();
 
-        RemoveChild(_cityLayer);
-        _cityLayer.QueueFree();
-        if (GodotObject.IsInstanceValid(_planetLayer))
-        {
-            _planetLayer.GetParent()?.RemoveChild(_planetLayer);
-            if (!_planetLayer.IsQueuedForDeletion())
-            {
-                _planetLayer.QueueFree();
-            }
-        }
-        RemoveChild(_starSystemLayer);
-        _starSystemLayer.QueueFree();
-        RemoveChild(_galaxyLayer);
-        _galaxyLayer.QueueFree();
+        RemoveAndFreeWorldLayers();
 
         BuildAndAttachWorldLayers();
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
 
         MapScale activeScale = _cameraRig.ActiveScale == MapScale.City ? MapScale.Planet : _cameraRig.ActiveScale;
-        _cityLayer.Visible = false;
-        _planetLayer.Visible = activeScale == MapScale.Planet;
-        _starSystemLayer.Visible = activeScale == MapScale.StarSystem;
-        _galaxyLayer.Visible = activeScale == MapScale.Galaxy;
+        SyncScaleLayerVisibility(activeScale);
         _cameraRig.JumpToScale(activeScale);
         _isSymbolic2DMode = ShouldUseSymbolic2DMode();
         _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId, _starSystemSelectedCoord, _galaxySelectedCoord);
