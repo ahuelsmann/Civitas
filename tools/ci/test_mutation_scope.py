@@ -1,11 +1,13 @@
 """Regression cases for deciding whether a raw diff touches Core inputs."""
 import json
+import os
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
-from mutation_scope import check_core_graph, client_only_paths, gate_mode, preflight
+from mutation_scope import append_output, check_core_graph, client_only_paths, gate_mode, preflight, write_preflight
 
 
 CLIENT = b"src/Civitas.Client/Camera.cs"
@@ -61,6 +63,27 @@ class MutationScopeTests(unittest.TestCase):
             with self.subTest(raw_diff=raw_diff):
                 self.assertEqual(client_only_paths(raw_diff), [])
 
+
+    def test_github_output_uses_one_real_line_per_record(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "action-output"
+            with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+                append_output("scope=verified-client-only")
+                append_output("mode=full")
+            self.assertEqual(output.read_bytes(), b"scope=verified-client-only\nmode=full\n")
+
+    def test_preflight_summary_lists_base_head_and_separate_escaped_paths(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "action-output"
+            summary = Path(temporary) / "summary"
+            env = {"GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary), "GITHUB_SHA": "head"}
+            result = ("full", "base", "head", ["src/one&two", "src/other"], "Core change")
+            with patch.dict(os.environ, env), patch("mutation_scope.preflight", return_value=result):
+                write_preflight()
+            self.assertEqual(output.read_bytes(), b"scope=full\n")
+            self.assertIn("Base: " + chr(96) + "base" + chr(96), summary.read_text())
+            self.assertIn("Head: " + chr(96) + "head" + chr(96), summary.read_text())
+            self.assertIn("&quot;src/one&amp;two&quot;\n&quot;src/other&quot;", summary.read_text())
 
     def test_only_explicit_verified_preflight_can_replace_skipped_matrix(self):
         decision = "verified-client-only"

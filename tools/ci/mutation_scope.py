@@ -65,8 +65,8 @@ CORE_REFERENCES = {CORE_TEST_PROJECT: {CORE_PROJECT}, CORE_PROJECT: set()}
 SOURCE_ITEMS = ("Compile", "EmbeddedResource", "Content", "AdditionalFiles", "Analyzer", "None")
 
 
-def command(*args: str) -> bytes:
-    return subprocess.check_output(args, stderr=subprocess.PIPE, timeout=30)
+def command(*args: str, timeout: int = 30) -> bytes:
+    return subprocess.check_output(args, stderr=subprocess.PIPE, timeout=timeout)
 
 
 def check_core_graph() -> None:
@@ -76,7 +76,7 @@ def check_core_graph() -> None:
     for project, expected in CORE_REFERENCES.items():
         data = json.loads(command(
             "dotnet", "msbuild", str(project), "-nologo", "-p:Configuration=Release",
-            "-p:TargetFramework=net10.0", "-getItem:" + ",".join(("ProjectReference", *SOURCE_ITEMS)),
+            "-p:TargetFramework=net10.0", "-getItem:" + ",".join(("ProjectReference", *SOURCE_ITEMS)), timeout=75,
         ))
         items = data["Items"]
         references = {Path(item["FullPath"]).resolve() for item in items["ProjectReference"]}
@@ -111,7 +111,7 @@ def preflight(expected_head: str) -> tuple[str, str, str, list[str], str]:
         check_core_graph()
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         return FULL, base, head, paths, "Comparison or Core project graph could not be verified"
-    return VERIFIED_CLIENT_ONLY, base, head, paths, "No Core-relevant changes"
+    return VERIFIED_CLIENT_ONLY, base, head, paths, "Client-only paths and Core build graph verified"
 
 
 def gate_mode(preflight_result: str, scope: str, matrix_result: str) -> str:
@@ -124,8 +124,8 @@ def gate_mode(preflight_result: str, scope: str, matrix_result: str) -> str:
 
 
 def append_output(content: str) -> None:
-    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-        output.write(content + "`n")
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8", newline="\n") as output:
+        output.write(content + "\n")
 
 
 def write_preflight() -> None:
@@ -134,7 +134,7 @@ def write_preflight() -> None:
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
         summary.write(f"### Core mutation scope\n\n{reason}.\n\nBase: `{base}`  \nHead: `{head}`\n")
         if paths:
-            listed = "`n".join(html.escape(json.dumps(path, ensure_ascii=True)) for path in paths)
+            listed = "\n".join(html.escape(json.dumps(path, ensure_ascii=True)) for path in paths)
             summary.write(f"\nChanged paths:\n\n<pre>{listed}</pre>\n")
 
 

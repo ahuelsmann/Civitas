@@ -97,9 +97,9 @@ jobs:
     name: Determine Core mutation scope
     if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main' && vars.CIVITAS_FORCE_FULL_CORE_MUTATION != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     outputs:
-      scope: ${{ steps.scope.outputs.scope }}
+      scope: ${{ steps.result.outputs.scope }}
 
     steps:
       - name: Checkout run head and canonical main
@@ -107,6 +107,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/src/Civitas.Client/
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -118,6 +122,32 @@ jobs:
         env:
           DOTNET_NOLOGO: 'true'
         run: python3 -B tools/ci/mutation_scope.py preflight
+
+      - name: Run Core tests without client files
+        if: steps.scope.outputs.scope == 'verified-client-only'
+        id: isolated-core
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath 'src/Civitas.Client') {
+            throw 'Cannot prove Core runtime independence with the client directory present.'
+          }
+          dotnet test tests/Civitas.Core.Tests/Civitas.Core.Tests.csproj -c Release --logger trx --results-directory artifacts/mutation-preflight-results
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/Test-TestRunResults.ps1 -Path artifacts/mutation-preflight-results -MinimumPassed 25 -MinimumFiles 1 -RequiredAssemblies Civitas.Core.Tests.dll
+
+      - name: Record verified mutation scope
+        id: result
+        env:
+          CANDIDATE_SCOPE: ${{ steps.scope.outputs.scope }}
+          ISOLATED_CORE_OUTCOME: ${{ steps.isolated-core.outcome }}
+        run: |
+          if [[ "$CANDIDATE_SCOPE" == verified-client-only && "$ISOLATED_CORE_OUTCOME" == success ]]; then
+            echo 'scope=verified-client-only' >> "$GITHUB_OUTPUT"
+          else
+            echo 'scope=full' >> "$GITHUB_OUTPUT"
+            echo 'Full Core mutation testing required.' >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   mutation-shard:
     name: Mutation Testing (Civitas.Core / ${{ matrix.shard }})
@@ -197,14 +227,14 @@ jobs:
           echo 'No Core-relevant changes; Core mutation testing skipped.' | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Collect Core mutation reports
-        if: steps.gate.outputs.mode == 'full'
+        if: steps.gate.outputs.mode != 'skip'
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           pattern: stryker-core-*
           path: artifacts/reports
 
       - name: Enforce complete Core mutation score
-        if: steps.gate.outputs.mode == 'full'
+        if: steps.gate.outputs.mode != 'skip'
         env:
           MATRIX_RESULT: ${{ needs.mutation-shard.result }}
         run: python3 tools/ci/mutation.py verdict "$MATRIX_RESULT"
