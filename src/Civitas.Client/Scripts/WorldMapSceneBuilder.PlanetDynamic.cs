@@ -559,6 +559,8 @@ internal sealed partial class WorldMapSceneBuilder
             _planetWondersRoot,
             _isFogEnabled,
             (col, row) => GetVisualVisibility(Session.Fog, col, row),
-            occupiedCenterCoords);
+            occupiedCenterCoords,
+            PlanetDimensions,
+            PlanetHexRadius);
     }
 }

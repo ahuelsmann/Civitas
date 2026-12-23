@@ -217,14 +217,14 @@ internal sealed class AlienWonderAnimator : IDisposable
                     float dx = MathF.Sin((t * 0.24f) + p) * entry.DriftRadius;
                     float dz = MathF.Cos((t * 0.19f) + (p * 1.3f)) * (entry.DriftRadius * 0.78f);
                     float pulse = MathF.Sin((t * 1.35f) + p);
-                    float dy = MathF.Sin((t * 0.65f) + p) * 0.28f;
+                    float dy = MathF.Sin((t * 0.65f) + p) * AlienWonderExtentCatalog.JellyfishVerticalBobAmplitude;
                     entry.TargetNode.Position = entry.BasePosition + new Vector3(dx, dy, dz);
                     entry.TargetNode.Rotation = entry.BaseRotation + new Vector3(
                         MathF.Sin((t * 0.55f) + p) * 0.06f,
                         t * 0.12f,
                         MathF.Cos((t * 0.48f) + p) * 0.06f);
                     float bellSq = 1.0f + (pulse * 0.08f);
-                    float bellY = 1.0f - (pulse * 0.05f);
+                    float bellY = 1.0f - (pulse * (AlienWonderExtentCatalog.JellyfishVerticalStretchMax - 1.0f));
                     entry.TargetNode.Scale = new Vector3(
                         entry.BaseScale.X * bellSq,
                         entry.BaseScale.Y * bellY,
@@ -234,7 +234,7 @@ internal sealed class AlienWonderAnimator : IDisposable
 
             case AlienWonderMotionKind.FloatingIslandHover:
                 {
-                    float bob = MathF.Sin((t * 0.78f) + p) * 0.18f;
+                    float bob = MathF.Sin((t * 0.78f) + p) * AlienWonderExtentCatalog.FloatingIslandVerticalBobAmplitude;
                     float swayX = MathF.Sin((t * 0.32f) + p) * 0.028f;
                     float swayZ = MathF.Cos((t * 0.29f) + p) * 0.028f;
                     entry.TargetNode.Position = entry.BasePosition + new Vector3(0.0f, bob, 0.0f);

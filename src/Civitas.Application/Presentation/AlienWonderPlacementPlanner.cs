@@ -110,12 +110,13 @@ public static class AlienWonderPlacementPlanner
                     continue;
                 }
 
-                if (!IsSkyWonder(kind) && occupiedCoords is not null && occupiedCoords.Contains(coord))
+                ulong score = MixHash(map.Seed.Value, col, row, (int)kind);
+                float scale = ComputePlacementScale(score, IsSkyWonder(kind));
+                if (AlienWonderOccupancyPolicy.IsFootprintBlockedByOccupancy(dims, coord, kind, scale, occupiedCoords))
                 {
                     continue;
                 }
 
-                ulong score = MixHash(map.Seed.Value, col, row, (int)kind);
                 candidates.Add((coord, score, kind));
             }
         }
@@ -133,15 +134,13 @@ public static class AlienWonderPlacementPlanner
 
             bool isSky = IsSkyWonder(kind);
             bool isWater = IsWaterWonder(kind);
+            float scale = ComputePlacementScale(score, isSky);
             float altitude = isSky
-                ? 2.35f + (((score >> 8) & 0x3FUL) / 63.0f * 1.45f)
+                ? AlienWonderExtentCatalog.ComputeMinimumSkyBaseAltitude(kind, scale) + (((score >> 8) & 0x3FUL) / 63.0f * 0.90f)
                 : isWater
                     ? -0.04f
                     : 0.0f;
             float yaw = ((score >> 16) & 0xFFUL) / 255.0f * MathF.Tau;
-            float scale = isSky
-                ? 1.15f + (((score >> 24) & 0x3FUL) / 63.0f * 0.45f)
-                : 1.25f + (((score >> 24) & 0x3FUL) / 63.0f * 0.40f);
 
             placed.Add(new AlienWonderPlacement(
                 kind,
@@ -231,15 +230,16 @@ public static class AlienWonderPlacementPlanner
         };
     }
 
+    private static float ComputePlacementScale(ulong score, bool isSky) =>
+        isSky
+            ? AlienWonderExtentCatalog.SkyMinScale + (((score >> 24) & 0x3FUL) / 63.0f * AlienWonderExtentCatalog.SkyScaleSpan)
+            : AlienWonderExtentCatalog.GroundMinScale + (((score >> 24) & 0x3FUL) / 63.0f * AlienWonderExtentCatalog.GroundScaleSpan);
+
     private static bool IsSkyWonder(AlienWonderKind kind) =>
-        kind is AlienWonderKind.BioSkySporeJellyfish
-            or AlienWonderKind.CrystalFloatingIsland
-            or AlienWonderKind.LavaFloatingEmberMonolith
-            or AlienWonderKind.GasStormCitadelIsland;
+        AlienWonderExtentCatalog.IsSkyBorne(kind);
 
     private static bool IsWaterWonder(AlienWonderKind kind) =>
-        kind is AlienWonderKind.BioSunkenAlienRing
-            or AlienWonderKind.OceanSunkenMegastructure;
+        AlienWonderExtentCatalog.IsWaterBorne(kind);
 
     private static bool IsProtectedCoord(PlanetMap map, HexCoord coord)
     {

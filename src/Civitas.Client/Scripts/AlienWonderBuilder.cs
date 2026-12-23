@@ -83,10 +83,28 @@ internal static partial class AlienWonderBuilder
                 TerrainKind canonTerrain = terrainSnapshot is not null && (uint)((row * dims.Width) + canonCol) < (uint)terrainSnapshot.Count
                     ? terrainSnapshot[(row * dims.Width) + canonCol]
                     : planetMap.GetTerrain(canonCol, row);
+                AlienWonderExtentSpec extentSpec = AlienWonderExtentCatalog.GetSpec(w.Kind);
                 float groundY = terrainField is not null
                     ? terrainField.SampleSurfaceHeight(center.X, center.Z)
                     : fallbackHeightResolver(canonTerrain);
-                if (w.IsWaterBorne && terrainField is not null)
+                if (w.IsSkyBorne && terrainField is not null)
+                {
+                    groundY = MathF.Max(groundY, terrainField.SampleTilePeakHeight(canonCol, row));
+                    if (extentSpec.HorizontalDriftRadius > 0.40f)
+                    {
+                        float driftReach = extentSpec.HorizontalDriftRadius + (extentSpec.LocalHorizontalRadius * w.Scale * 0.5f);
+                        for (int dir = 0; dir < 6; dir++)
+                        {
+                            float ang = MathF.Tau * dir / 6.0f;
+                            groundY = MathF.Max(
+                                groundY,
+                                terrainField.SampleSurfaceHeight(
+                                    center.X + (MathF.Cos(ang) * driftReach),
+                                    center.Z + (MathF.Sin(ang) * driftReach)));
+                        }
+                    }
+                }
+                else if (w.IsWaterBorne && terrainField is not null)
                 {
                     groundY = MathF.Max(ContinuousTerrainField.WaterLevel - 0.08f, groundY - 0.06f);
                 }
@@ -105,6 +123,8 @@ internal static partial class AlienWonderBuilder
                 wonderRoot.SetMeta("canon_col", canonCol);
                 wonderRoot.SetMeta("canon_row", row);
                 wonderRoot.SetMeta("is_sky_borne", w.IsSkyBorne);
+                wonderRoot.SetMeta("wonder_kind", (int)w.Kind);
+                wonderRoot.SetMeta("wonder_scale", w.Scale);
 
                 bool isGlossy = IsCrystalOrIceWonder(w.Kind);
                 if (pair.ShadedMesh is { } shaded && shaded.GetSurfaceCount() > 0)
@@ -160,7 +180,7 @@ internal static partial class AlienWonderBuilder
                 AlienWonderMotionKind rootMotion = ResolveRootMotionKind(w.Kind);
                 if (rootMotion != AlienWonderMotionKind.StaticGround)
                 {
-                    animator.Register(wonderRoot, rootMotion, phase, w.Kind == AlienWonderKind.BioSkySporeJellyfish ? 1.55f : 0.35f);
+                    animator.Register(wonderRoot, rootMotion, phase, extentSpec.HorizontalDriftRadius);
                 }
             }
         }
@@ -172,7 +192,9 @@ internal static partial class AlienWonderBuilder
         Node3D? wondersRoot,
         bool isFogEnabled,
         Func<int, int, Civitas.Core.Simulation.VisibilityState> getVisibility,
-        IReadOnlySet<HexCoord>? occupiedCoords = null)
+        IReadOnlySet<HexCoord>? occupiedCoords = null,
+        HexMapDimensions? dimensions = null,
+        float hexRadius = AlienWonderExtentCatalog.DefaultPlanetHexRadius)
     {
         if (wondersRoot is null || !GodotObject.IsInstanceValid(wondersRoot))
         {
@@ -191,10 +213,34 @@ internal static partial class AlienWonderBuilder
             {
                 int col = wonderNode.GetMeta("canon_col").AsInt32();
                 int row = wonderNode.GetMeta("canon_row").AsInt32();
+                HexCoord coord = HexCoord.FromOffset(col, row);
                 bool visibleByFog = !isFogEnabled || getVisibility(col, row) != Civitas.Core.Simulation.VisibilityState.Unexplored;
                 bool isSkyBorne = wonderNode.HasMeta("is_sky_borne") && wonderNode.GetMeta("is_sky_borne").AsBool();
-                bool isTileOccupied = occupiedCoords is not null && occupiedCoords.Contains(HexCoord.FromOffset(col, row));
-                wonderNode.Visible = AlienWonderOccupancyPolicy.ShouldRenderWonder(visibleByFog, isSkyBorne, isTileOccupied);
+                bool isTileOccupied = occupiedCoords is not null && occupiedCoords.Contains(coord);
+                bool hasOccupiedNeighborInReach = false;
+                if (dimensions is not null &&
+                    !isSkyBorne &&
+                    occupiedCoords is not null &&
+                    occupiedCoords.Count > 0 &&
+                    wonderNode.HasMeta("wonder_kind") &&
+                    wonderNode.HasMeta("wonder_scale"))
+                {
+                    var kind = (AlienWonderKind)wonderNode.GetMeta("wonder_kind").AsInt32();
+                    float scale = (float)wonderNode.GetMeta("wonder_scale").AsDouble();
+                    hasOccupiedNeighborInReach = AlienWonderOccupancyPolicy.HasOccupiedNeighborInReach(
+                        dimensions,
+                        coord,
+                        kind,
+                        scale,
+                        occupiedCoords,
+                        hexRadius);
+                }
+
+                wonderNode.Visible = AlienWonderOccupancyPolicy.ShouldRenderWonder(
+                    visibleByFog,
+                    isSkyBorne,
+                    isTileOccupied,
+                    hasOccupiedNeighborInReach);
             }
             else if (!isFogEnabled)
             {
