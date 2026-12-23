@@ -10,106 +10,165 @@ using UniverseModel = Civitas.Core.Universe.Universe;
 namespace Civitas.Core.Tests.Generation;
 
 [TestFixture]
-internal sealed class EarthContinentsAndSolSystemTests
+internal sealed partial class EarthContinentsAndSolSystemTests
 {
     private const double Sqrt3 = 1.7320508075688772;
     private static readonly int[] ExpectedOuterStarCounts = [1, 2, 3];
 
     [Test]
-    public void GiantEarth160x128ProducesTrueProportionContinentsFoothillsMarsCanyonsAndMoonCraters()
+    public void Earth256x128And320x160ProduceUnstretched2To1ContinentsAndPreserveMarsAndMoon()
     {
-        var giantDims = new HexMapDimensions(160, 128, wrapsEastWest: true);
+        HexMapDimensions earthDims = HexMapDimensions.Earth;
+        HexMapDimensions earthLargeDims = HexMapDimensions.EarthLarge;
+        var legacyDims = new HexMapDimensions(160, 128, wrapsEastWest: true);
         var sysDims = new HexMapDimensions(28, 28, wrapsEastWest: false);
         var galDims = new HexMapDimensions(32, 24, wrapsEastWest: false);
 
         IReadOnlyList<string> templateRows = PlanetMapGenerator.GetEarthTemplateRows();
-        Assert.That(templateRows, Has.Count.EqualTo(48));
+        Assert.That(templateRows, Has.Count.EqualTo(80));
         foreach (string row in templateRows)
         {
-            Assert.That(row.Length, Is.EqualTo(80));
+            Assert.That(row.Length, Is.EqualTo(160));
         }
 
-        var defaultCampaign = new MultiScaleCampaignSession(WorldSeed.Default, giantDims, sysDims, galDims, rivalCount: 0);
-        PlanetMap seed42Earth = PlanetMapGenerator.Generate(giantDims, PlanetKind.EarthLike, new WorldSeed(42UL), useEarthTemplate: true);
+        // Verify hex-grid aspect ratio compensation: equal 10-degree spans across [-60..+70] map to equal world XZ units,
+        // and full [-90..+90] poles remain unclipped.
+        foreach (HexMapDimensions dims in new[] { earthDims, earthLargeDims })
+        {
+            (double lon0Col, double lat0Row) = PlanetMapGenerator.ProjectEarthLonLatToOffset(0.0, 0.0, dims);
+            (double lon10Col, double lat10Row) = PlanetMapGenerator.ProjectEarthLonLatToOffset(10.0, 10.0, dims);
+            double worldDx = Math.Abs(lon10Col - lon0Col) * Sqrt3;
+            double worldDz = Math.Abs(lat10Row - lat0Row) * 1.5;
+            Assert.That(worldDx / worldDz, Is.EqualTo(1.0).Within(0.015), $"Hex aspect compensation failed on {dims.Width}x{dims.Height}.");
+
+            (_, double northPoleRow) = PlanetMapGenerator.ProjectEarthLonLatToOffset(0.0, 90.0, dims);
+            (_, double northGreenlandRow) = PlanetMapGenerator.ProjectEarthLonLatToOffset(-35.0, 81.5, dims);
+            (_, double southPoleRow) = PlanetMapGenerator.ProjectEarthLonLatToOffset(0.0, -90.0, dims);
+            Assert.That(northPoleRow, Is.EqualTo(0.0).Within(1e-6));
+            Assert.That(northGreenlandRow, Is.InRange(1.5, 6.5));
+            Assert.That(southPoleRow, Is.EqualTo(dims.Height - 1.0).Within(1e-6));
+        }
+
+        // Legacy squarer 160x128 dimensions also project cleanly without clipping poles.
+        (_, double legacyNorthRow) = PlanetMapGenerator.ProjectEarthLonLatToOffset(0.0, 90.0, legacyDims);
+        (_, double legacySouthRow) = PlanetMapGenerator.ProjectEarthLonLatToOffset(0.0, -90.0, legacyDims);
+        Assert.That(legacyNorthRow, Is.EqualTo(0.0).Within(1e-6));
+        Assert.That(legacySouthRow, Is.EqualTo(legacyDims.Height - 1.0).Within(1e-6));
+
+        Assert.Throws<ArgumentNullException>(() => PlanetMapGenerator.ProjectEarthLonLatToOffset(0.0, 0.0, null!));
+        (double negLonCol, double negLonRow) = PlanetMapGenerator.ProjectEarthLonLatToOffset(-190.0, 0.0, earthDims);
+        (double wrappedLonCol, double wrappedLonRow) = PlanetMapGenerator.ProjectEarthLonLatToOffset(170.0, 0.0, earthDims);
+        Assert.That(negLonCol, Is.EqualTo(wrappedLonCol).Within(1e-9));
+        Assert.That(negLonRow, Is.EqualTo(wrappedLonRow).Within(1e-9));
+
+        var defaultCampaign = new MultiScaleCampaignSession(WorldSeed.Default, earthDims, sysDims, galDims, rivalCount: 0);
+        PlanetMap seed42Earth = PlanetMapGenerator.Generate(earthDims, PlanetKind.EarthLike, new WorldSeed(42UL), useEarthTemplate: true);
+        PlanetMap largeEarth320 = PlanetMapGenerator.GenerateParallel(earthLargeDims, PlanetKind.EarthLike, WorldSeed.Default, useEarthTemplate: true);
 
         using (Assert.EnterMultipleScope())
         {
-            PlanetMap[] earthMaps = [defaultCampaign.HomePlanetMap, seed42Earth];
+            Assert.That(earthDims, Is.EqualTo(new HexMapDimensions(256, 128, wrapsEastWest: true)));
+            Assert.That((earthDims.ChunkColumns, earthDims.ChunkRows), Is.EqualTo((8, 4)));
+            Assert.That(earthLargeDims, Is.EqualTo(new HexMapDimensions(320, 160, wrapsEastWest: true)));
+            Assert.That((earthLargeDims.ChunkColumns, earthLargeDims.ChunkRows), Is.EqualTo((10, 5)));
+
+            PlanetMap[] earthMaps = [defaultCampaign.HomePlanetMap, seed42Earth, largeEarth320];
             foreach (PlanetMap map in earthMaps)
             {
-                int americasLand = CountLandInWindow(map, giantDims, colStart: 12, colEnd: 62, rowStart: 13, rowEnd: 99);
-                int africaLand = CountLandInWindow(map, giantDims, colStart: 70, colEnd: 104, rowStart: 37, rowEnd: 88);
-                int eurasiaLand = CountLandInWindow(map, giantDims, colStart: 72, colEnd: 154, rowStart: 11, rowEnd: 67);
-                int australiaLand = CountLandInWindow(map, giantDims, colStart: 128, colEnd: 150, rowStart: 67, rowEnd: 91);
-                int greenlandLand = CountLandInWindow(map, giantDims, colStart: 48, colEnd: 64, rowStart: 5, rowEnd: 24);
-                int antarcticaLand = CountLandInWindow(map, giantDims, colStart: 0, colEnd: 159, rowStart: 106, rowEnd: 126);
-                int atlanticOcean = CountOceanInWindow(map, giantDims, colStart: 58, colEnd: 70, rowStart: 32, rowEnd: 88);
+                HexMapDimensions dims = map.Dimensions;
+                int northAmerica = CountLandInLonLatWindow(map, dims, -135, -60, 22, 65);
+                int southAmerica = CountLandInLonLatWindow(map, dims, -78, -36, -52, 8);
+                int europe = CountLandInLonLatWindow(map, dims, -9, 32, 37, 68);
+                int africa = CountLandInLonLatWindow(map, dims, -16, 48, -33, 35);
+                int asia = CountLandInLonLatWindow(map, dims, 45, 145, 8, 72);
+                int australia = CountLandInLonLatWindow(map, dims, 114, 153, -38, -12);
+                int greenland = CountLandInLonLatWindow(map, dims, -54, -20, 61, 83);
+                int northernGreenland = CountLandInLonLatWindow(map, dims, -48, -20, 79.5, 83);
+                int greatBritain = CountLandInLonLatWindow(map, dims, -5.5, 1.5, 51, 58);
+                int japan = CountLandInLonLatWindow(map, dims, 130, 145, 32, 45);
+                int madagascar = CountLandInLonLatWindow(map, dims, 44, 50, -25, -13);
+                int antarctica = CountLandInLonLatWindow(map, dims, -180, 180, -89, -64);
 
-                Assert.That(americasLand, Is.GreaterThanOrEqualTo(800));
-                Assert.That(africaLand, Is.GreaterThanOrEqualTo(420));
-                Assert.That(eurasiaLand, Is.GreaterThanOrEqualTo(1450));
-                Assert.That(australiaLand, Is.GreaterThanOrEqualTo(90));
-                Assert.That(greenlandLand, Is.GreaterThanOrEqualTo(60));
-                Assert.That(antarcticaLand, Is.GreaterThanOrEqualTo(450));
-                Assert.That(atlanticOcean, Is.GreaterThanOrEqualTo(290));
-                Assert.That(map.RiverPaths.Count, Is.GreaterThanOrEqualTo(10));
+                int englishChannelWater = CountOceanInLonLatWindow(map, dims, -4, 1.5, 48.8, 50.6);
+                int gibraltarWater = CountOceanInLonLatWindow(map, dims, -7, -4.5, 35.4, 36.6);
+                int mediterraneanWater = CountOceanInLonLatWindow(map, dims, 4, 32, 32.5, 39);
+                int mozambiqueChannel = CountOceanInLonLatWindow(map, dims, 39.5, 43.5, -22, -14);
+                int atlanticOcean = CountOceanInLonLatWindow(map, dims, -45, -18, 5, 45);
+                int pacificOcean = CountOceanInLonLatWindow(map, dims, -170, -120, -30, 30);
 
-                // Irregular Antarctic coastline check: row 111 has both land peninsulas and ocean embayments.
-                int row111Land = CountLandInWindow(map, giantDims, colStart: 0, colEnd: 159, rowStart: 111, rowEnd: 111);
-                Assert.That(row111Land, Is.InRange(15, 145));
+                double scaleFactor = dims.TotalTiles / (double)earthDims.TotalTiles;
+                Assert.That(northAmerica, Is.GreaterThanOrEqualTo((int)(850 * scaleFactor)));
+                Assert.That(southAmerica, Is.GreaterThanOrEqualTo((int)(620 * scaleFactor)));
+                Assert.That(europe, Is.GreaterThanOrEqualTo((int)(380 * scaleFactor)));
+                Assert.That(africa, Is.GreaterThanOrEqualTo((int)(1100 * scaleFactor)));
+                Assert.That(asia, Is.GreaterThanOrEqualTo((int)(2000 * scaleFactor)));
+                Assert.That(australia, Is.GreaterThanOrEqualTo((int)(280 * scaleFactor)));
+                Assert.That(greenland, Is.GreaterThanOrEqualTo((int)(160 * scaleFactor)));
+                Assert.That(northernGreenland, Is.GreaterThanOrEqualTo((int)(8 * scaleFactor)));
+                Assert.That(greatBritain, Is.GreaterThanOrEqualTo((int)(12 * scaleFactor)));
+                Assert.That(japan, Is.GreaterThanOrEqualTo((int)(15 * scaleFactor)));
+                Assert.That(madagascar, Is.GreaterThanOrEqualTo((int)(15 * scaleFactor)));
+                Assert.That(antarctica, Is.GreaterThanOrEqualTo((int)(1800 * scaleFactor)));
 
-                // East Antarctica (~55E..160E, ~75S..85S) must be continuous ice-sheet land, not open ocean.
-                int eastAntarcticaLand = CountLandInWindow(map, giantDims, colStart: 104, colEnd: 150, rowStart: 117, rowEnd: 123);
-                Assert.That(eastAntarcticaLand, Is.GreaterThanOrEqualTo(260));
+                Assert.That(englishChannelWater, Is.GreaterThanOrEqualTo((int)(4 * scaleFactor)));
+                Assert.That(gibraltarWater, Is.GreaterThanOrEqualTo((int)(2 * scaleFactor)));
+                Assert.That(mediterraneanWater, Is.GreaterThanOrEqualTo((int)(85 * scaleFactor)));
+                Assert.That(mozambiqueChannel, Is.GreaterThanOrEqualTo((int)(12 * scaleFactor)));
+                Assert.That(atlanticOcean, Is.GreaterThanOrEqualTo((int)(550 * scaleFactor)));
+                Assert.That(pacificOcean, Is.GreaterThanOrEqualTo((int)(1400 * scaleFactor)));
+                Assert.That(map.RiverPaths.Count, Is.GreaterThanOrEqualTo(12));
+
+                // Arctic Ocean at row 0 remains water while Antarctica reaches the south pole naturally as Snow/Glacier.
+                Assert.That(CountOceanInWindow(map, dims, 0, dims.Width - 1, 0, 0), Is.EqualTo(dims.Width));
+                Assert.That(map.GetTerrain(0, dims.Height - 1), Is.AnyOf(TerrainKind.Snow, TerrainKind.Glacier));
+
+                // True 6-neighbor connectivity: Panama links Americas; geographically bounded ocean straits; islands exist & stay separated.
+                Assert.That(
+                    ProbeSixNeighborPath(map, dims, (-100, 38), (-60, -14), static t => !t.IsWaterTerrain()),
+                    Is.EqualTo((true, true, true)),
+                    "Panama land bridge broken.");
+                Assert.That(
+                    ProbeSixNeighborPath(map, dims, (-9.5, 36.0), (2.0, 37.0), static t => t.IsWaterTerrain(), (-11.0, 5.0, 34.0, 38.0)),
+                    Is.EqualTo((true, true, true)),
+                    "Gibraltar strait blocked.");
+                Assert.That(
+                    ProbeSixNeighborPath(map, dims, (-6.0, 49.5), (3.5, 53.0), static t => t.IsWaterTerrain(), (-7.0, 5.0, 48.0, 54.0)),
+                    Is.EqualTo((true, true, true)),
+                    "English Channel blocked.");
+                Assert.That(
+                    ProbeSixNeighborPath(map, dims, (41.0, -25.0), (43.0, -12.0), static t => t.IsWaterTerrain(), (38.0, 46.0, -26.0, -11.0)),
+                    Is.EqualTo((true, true, true)),
+                    "Mozambique Channel blocked.");
+
+                Assert.That(ProbeSixNeighborPath(map, dims, (-2.0, 53.5), (10.0, 50.0), static t => !t.IsWaterTerrain()), Is.EqualTo((true, true, false)), "Great Britain missing or fused to Europe.");
+                Assert.That(ProbeSixNeighborPath(map, dims, (46.5, -19.0), (22.0, 5.0), static t => !t.IsWaterTerrain()), Is.EqualTo((true, true, false)), "Madagascar missing or fused to Africa.");
+                Assert.That(ProbeSixNeighborPath(map, dims, (138.0, 36.5), (116.0, 36.0), static t => !t.IsWaterTerrain()), Is.EqualTo((true, true, false)), "Japan missing or fused to Asia.");
+                Assert.That(ProbeSixNeighborPath(map, dims, (-42.0, 72.0), (-100.0, 50.0), static t => !t.IsWaterTerrain()), Is.EqualTo((true, true, false)), "Greenland missing or fused to North America.");
+                Assert.That(ProbeSixNeighborPath(map, dims, (134.0, -25.0), (102.0, 16.0), static t => !t.IsWaterTerrain()), Is.EqualTo((true, true, false)), "Australia missing or fused to Asia.");
+
+                // East-West antimeridian 6-neighbor wrap continuity for both Antarctica and Chukotka.
+                Assert.That(HasSixNeighborAntimeridianLandLink(map, dims, dims.Height - 10, dims.Height - 1), Is.True, "Antarctica antimeridian wrap broken.");
+                Assert.That(HasSixNeighborAntimeridianLandLink(map, dims, 6, 22), Is.True, "Chukotka antimeridian wrap broken.");
+
+                // Playable starting tile has passable neighbors and is on land.
+                TerrainKind startTerrain = map.GetTerrain(map.StartingSettlerCoord);
+                Assert.That(startTerrain.IsPassableByLandUnit(), Is.True);
+
+                // Iconic mountain ranges (Andes, Rockies, Alps, Himalayas) produce Mountain or Hills elevation.
+                Assert.That(CountMatchingInLonLatWindow(map, dims, 75, 95, 27, 36, static t => t is TerrainKind.Mountain or TerrainKind.Hills), Is.GreaterThan(0));
+                Assert.That(CountMatchingInLonLatWindow(map, dims, -76, -67, -45, 5, static t => t is TerrainKind.Mountain or TerrainKind.Hills), Is.GreaterThan(0));
+                Assert.That(CountMatchingInLonLatWindow(map, dims, -128, -105, 33, 60, static t => t is TerrainKind.Mountain or TerrainKind.Hills), Is.GreaterThan(0));
+                Assert.That(CountMatchingInLonLatWindow(map, dims, 6, 16, 44.5, 47.5, static t => t is TerrainKind.Mountain or TerrainKind.Hills), Is.GreaterThan(0));
+
+                // Iconic biomes: Sahara desert, Amazon jungle, Congo jungle, Greenland/Antarctica ice.
+                Assert.That(CountMatchingInLonLatWindow(map, dims, -12, 30, 16, 30, static t => t is TerrainKind.Desert or TerrainKind.DesertDunes or TerrainKind.Oasis), Is.GreaterThan(50));
+                Assert.That(CountMatchingInLonLatWindow(map, dims, -70, -50, -12, 4, static t => t == TerrainKind.Jungle), Is.GreaterThan(50));
+                Assert.That(CountMatchingInLonLatWindow(map, dims, 13, 27, -5, 4, static t => t == TerrainKind.Jungle), Is.GreaterThan(20));
 
                 // Mountain foothills (#58): mountains on EarthLike V4 that border flat-candidate biomes are ringed by Hills foothills (~75%).
-                int boundaryMountains = 0;
-                int boundaryMountainsWithHills = 0;
-                int totalMountains = 0;
-                for (int r = 0; r < giantDims.Height; r++)
-                {
-                    for (int c = 0; c < giantDims.Width; c++)
-                    {
-                        if (map.GetTerrain(c, r) != TerrainKind.Mountain)
-                        {
-                            continue;
-                        }
+                (int boundaryMountains, int boundaryMountainsWithHills, int totalMountains) = MeasureEarthBoundaryMountains(dims, map);
 
-                        totalMountains++;
-                        HexCoord coord = HexCoord.FromOffset(c, r);
-                        bool hasHillsNeighbor = false;
-                        bool hasNonMountainNeighbor = false;
-                        foreach (HexDirection dir in HexDirectionExtensions.All)
-                        {
-                            if (!giantDims.TryResolveNeighbor(coord, dir, out HexCoord nb))
-                            {
-                                continue;
-                            }
-
-                            TerrainKind nbTerrain = map.GetTerrain(nb);
-                            if (nbTerrain == TerrainKind.Hills)
-                            {
-                                hasHillsNeighbor = true;
-                            }
-
-                            if (nbTerrain != TerrainKind.Mountain)
-                            {
-                                hasNonMountainNeighbor = true;
-                            }
-                        }
-
-                        if (hasNonMountainNeighbor)
-                        {
-                            boundaryMountains++;
-                            if (hasHillsNeighbor)
-                            {
-                                boundaryMountainsWithHills++;
-                            }
-                        }
-                    }
-                }
-
-                Assert.That(totalMountains, Is.GreaterThan(0));
+                Assert.That(totalMountains, Is.GreaterThan(25));
                 Assert.That(boundaryMountains, Is.GreaterThan(0));
                 Assert.That(boundaryMountainsWithHills, Is.GreaterThanOrEqualTo((boundaryMountains * 75) / 100));
 
@@ -118,34 +177,40 @@ internal sealed class EarthContinentsAndSolSystemTests
                 Assert.That(allTerrain, Does.Contain(TerrainKind.Snow));
                 Assert.That(allTerrain, Does.Contain(TerrainKind.Jungle));
                 Assert.That(allTerrain, Does.Contain(TerrainKind.Desert));
+                Assert.That(allTerrain, Does.Contain(TerrainKind.DesertDunes));
                 Assert.That(allTerrain, Does.Contain(TerrainKind.Mountain));
                 Assert.That(allTerrain, Does.Contain(TerrainKind.Tundra));
+                Assert.That(allTerrain, Does.Contain(TerrainKind.Marsh));
             }
 
-            // Golden terrain & biome diversity guard for V4 160x128 Giant Earth (seed 42).
-            var earth42Counts = new Dictionary<TerrainKind, int>();
-            foreach (TerrainKind t in seed42Earth.ToTerrainArray())
+            // Additional seeds at both 256x128 and 320x160 preserve Panama land bridge, Chukotka wrap, and separated islands.
+            foreach (HexMapDimensions dims in new[] { earthDims, earthLargeDims })
             {
-                earth42Counts[t] = earth42Counts.GetValueOrDefault(t) + 1;
+                foreach (ulong seedVal in new ulong[] { 1UL, 6UL, 8UL, 9UL, 11UL, 12UL, 15UL, 23UL, 128UL, 131UL, 244UL, 314UL, 333UL, 399UL, 405UL })
+                {
+                    PlanetMap seededEarth = PlanetMapGenerator.GenerateParallel(dims, PlanetKind.EarthLike, new WorldSeed(seedVal), useEarthTemplate: true);
+                    Assert.That(
+                        ProbeSixNeighborPath(seededEarth, dims, (-100, 38), (-60, -14), static t => !t.IsWaterTerrain()),
+                        Is.EqualTo((true, true, true)),
+                        $"Panama land bridge broke on {dims.Width}x{dims.Height} for seed {seedVal}.");
+                    Assert.That(
+                        HasSixNeighborAntimeridianLandLink(seededEarth, dims, 6, 22),
+                        Is.True,
+                        $"Chukotka antimeridian wrap broke on {dims.Width}x{dims.Height} for seed {seedVal}.");
+                    Assert.That(
+                        ProbeSixNeighborPath(seededEarth, dims, (138.0, 36.5), (116.0, 36.0), static t => !t.IsWaterTerrain()),
+                        Is.EqualTo((true, true, false)),
+                        $"Japan island check failed on {dims.Width}x{dims.Height} for seed {seedVal}.");
+                    Assert.That(
+                        ProbeSixNeighborPath(seededEarth, dims, (-2.0, 53.5), (10.0, 50.0), static t => !t.IsWaterTerrain()),
+                        Is.EqualTo((true, true, false)),
+                        $"Great Britain island check failed on {dims.Width}x{dims.Height} for seed {seedVal}.");
+                }
             }
-
-            Assert.That(earth42Counts[TerrainKind.Ocean], Is.EqualTo(11654));
-            Assert.That(earth42Counts[TerrainKind.Coast], Is.EqualTo(1307));
-            Assert.That(earth42Counts[TerrainKind.Forest], Is.EqualTo(939));
-            Assert.That(earth42Counts[TerrainKind.Grassland], Is.EqualTo(836));
-            Assert.That(earth42Counts[TerrainKind.Plains], Is.EqualTo(645));
-            Assert.That(earth42Counts[TerrainKind.Jungle], Is.EqualTo(577));
-            Assert.That(earth42Counts[TerrainKind.Hills], Is.EqualTo(470));
-            Assert.That(earth42Counts[TerrainKind.Mountain], Is.EqualTo(119));
-            Assert.That(earth42Counts[TerrainKind.Desert], Is.EqualTo(164));
-            Assert.That(earth42Counts[TerrainKind.DesertDunes], Is.EqualTo(202));
-            Assert.That(earth42Counts[TerrainKind.Glacier], Is.EqualTo(220));
-            Assert.That(earth42Counts[TerrainKind.Snow], Is.EqualTo(2365));
-            Assert.That(earth42Counts[TerrainKind.Tundra], Is.EqualTo(886));
 
             // Mars: dramatically lower mountain density (<= 10%), vast rust plains/dunes (>= 65%), volcano & polar ice caps.
             PlanetMap marsMap = PlanetMapGenerator.Generate(
-                giantDims,
+                legacyDims,
                 PlanetKind.Mars,
                 new WorldSeed(0x4D41_5253UL),
                 includeSampleBorder: false,
@@ -160,8 +225,8 @@ internal sealed class EarthContinentsAndSolSystemTests
             int marsMountains = marsCounts.GetValueOrDefault(TerrainKind.Mountain);
             int marsPlainsAndDunes = marsCounts.GetValueOrDefault(TerrainKind.Desert) + marsCounts.GetValueOrDefault(TerrainKind.DesertDunes);
             Assert.That(marsTiles.Count(static t => t.IsWaterTerrain()), Is.Zero);
-            Assert.That(marsMountains, Is.InRange(10, (giantDims.TotalTiles * 10) / 100));
-            Assert.That(marsPlainsAndDunes, Is.GreaterThanOrEqualTo((giantDims.TotalTiles * 65) / 100));
+            Assert.That(marsMountains, Is.InRange(10, (legacyDims.TotalTiles * 10) / 100));
+            Assert.That(marsPlainsAndDunes, Is.GreaterThanOrEqualTo((legacyDims.TotalTiles * 65) / 100));
             Assert.That(marsCounts[TerrainKind.Desert], Is.EqualTo(4760));
             Assert.That(marsCounts[TerrainKind.DesertDunes], Is.EqualTo(11303));
             Assert.That(marsCounts[TerrainKind.Hills], Is.EqualTo(863));
@@ -186,16 +251,16 @@ internal sealed class EarthContinentsAndSolSystemTests
 
             // Moon: ZERO spiky mountains, ~45% Maria (DesertDunes), ~45% Regolith (Desert), ~10% uplands (Hills).
             PlanetMap moonMap = PlanetMapGenerator.Generate(
-                giantDims,
+                legacyDims,
                 PlanetKind.AridMars,
                 new WorldSeed(7001UL),
                 includeSampleBorder: false,
                 bodyKind: PlanetBodyKind.Moon);
             TerrainKind[] moonTiles = moonMap.ToTerrainArray();
             Assert.That(moonTiles.Count(static t => t == TerrainKind.Mountain), Is.Zero);
-            Assert.That(moonTiles.Count(static t => t == TerrainKind.DesertDunes), Is.GreaterThanOrEqualTo((giantDims.TotalTiles * 25) / 100));
-            Assert.That(moonTiles.Count(static t => t == TerrainKind.Desert), Is.GreaterThanOrEqualTo((giantDims.TotalTiles * 25) / 100));
-            Assert.That(moonTiles.Count(static t => t == TerrainKind.Hills), Is.GreaterThanOrEqualTo((giantDims.TotalTiles * 4) / 100));
+            Assert.That(moonTiles.Count(static t => t == TerrainKind.DesertDunes), Is.GreaterThanOrEqualTo((legacyDims.TotalTiles * 25) / 100));
+            Assert.That(moonTiles.Count(static t => t == TerrainKind.Desert), Is.GreaterThanOrEqualTo((legacyDims.TotalTiles * 25) / 100));
+            Assert.That(moonTiles.Count(static t => t == TerrainKind.Hills), Is.GreaterThanOrEqualTo((legacyDims.TotalTiles * 4) / 100));
             Assert.That(moonTiles.Count(static t => t.IsWaterTerrain()), Is.Zero);
         }
     }
@@ -232,487 +297,4 @@ internal sealed class EarthContinentsAndSolSystemTests
             Assert.That(iceTotalHills, Is.LessThan(largeTotalHills));
         }
     }
-
-    private static (int BoundaryMountains, int BoundaryMountainsWithHills, int TotalHills, int ProtectedNeighbors) MeasureMountainFoothills(
-        HexMapDimensions dims,
-        PlanetMap map)
-    {
-        int boundaryMountains = 0;
-        int boundaryMountainsWithHills = 0;
-        int totalHills = 0;
-        int protectedNeighbors = 0;
-        for (int r = 0; r < dims.Height; r++)
-        {
-            for (int c = 0; c < dims.Width; c++)
-            {
-                TerrainKind t = map.GetTerrain(c, r);
-                if (t == TerrainKind.Hills)
-                {
-                    totalHills++;
-                    continue;
-                }
-
-                if (t != TerrainKind.Mountain)
-                {
-                    continue;
-                }
-
-                HexCoord coord = HexCoord.FromOffset(c, r);
-                bool hasHillsNeighbor = false;
-                bool hasNonMountainNeighbor = false;
-                foreach (HexDirection dir in HexDirectionExtensions.All)
-                {
-                    if (!dims.TryResolveNeighbor(coord, dir, out HexCoord nb))
-                    {
-                        continue;
-                    }
-
-                    TerrainKind nbTerrain = map.GetTerrain(nb);
-                    if (nbTerrain == TerrainKind.Hills)
-                    {
-                        hasHillsNeighbor = true;
-                    }
-
-                    if (nbTerrain is TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Marsh or TerrainKind.Coast or TerrainKind.Ocean or TerrainKind.Snow or TerrainKind.Glacier)
-                    {
-                        protectedNeighbors++;
-                    }
-
-                    if (nbTerrain != TerrainKind.Mountain)
-                    {
-                        hasNonMountainNeighbor = true;
-                    }
-                }
-
-                if (hasNonMountainNeighbor)
-                {
-                    boundaryMountains++;
-                    if (hasHillsNeighbor)
-                    {
-                        boundaryMountainsWithHills++;
-                    }
-                }
-            }
-        }
-
-        return (boundaryMountains, boundaryMountainsWithHills, totalHills, protectedNeighbors);
-    }
-
-    private static bool HasFlatNonHillsMountainNeighbor(HexMapDimensions dims, PlanetMap map)
-    {
-        for (int r = 0; r < dims.Height; r++)
-        {
-            for (int c = 0; c < dims.Width; c++)
-            {
-                if (map.GetTerrain(c, r) != TerrainKind.Mountain)
-                {
-                    continue;
-                }
-
-                HexCoord coord = HexCoord.FromOffset(c, r);
-                foreach (HexDirection dir in HexDirectionExtensions.All)
-                {
-                    if (dims.TryResolveNeighbor(coord, dir, out HexCoord nb) &&
-                        map.GetTerrain(nb) is TerrainKind.Grassland or TerrainKind.Plains or TerrainKind.Desert or TerrainKind.Tundra)
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
-    }
-
-    [Test]
-    public void DeterministicIntegerSqrtAndSolGoldenLayoutRemainExact()
-    {
-        var sysDims = new HexMapDimensions(28, 28, wrapsEastWest: false);
-        StarSystemMap sol = StarSystemGenerator.GenerateHomeSystem(sysDims, WorldSeed.Default);
-
-        var objectCounts = new Dictionary<SpaceObjectKind, int>();
-        HexCoord? gateCoord = null;
-        for (int r = 0; r < sysDims.Height; r++)
-        {
-            for (int c = 0; c < sysDims.Width; c++)
-            {
-                SpaceObjectKind kind = sol.GetObject(c, r);
-                objectCounts[kind] = objectCounts.GetValueOrDefault(kind) + 1;
-                if (kind == SpaceObjectKind.JumpGate)
-                {
-                    gateCoord = HexCoord.FromOffset(c, r);
-                }
-            }
-        }
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(DeterministicNoise.IntegerSqrt(-5L), Is.Zero);
-            Assert.That(DeterministicNoise.IntegerSqrt(0L), Is.Zero);
-            Assert.That(DeterministicNoise.IntegerSqrt(1L), Is.EqualTo(1L));
-            Assert.That(DeterministicNoise.IntegerSqrt(3L), Is.EqualTo(1L));
-            Assert.That(DeterministicNoise.IntegerSqrt(15L), Is.EqualTo(3L));
-            Assert.That(DeterministicNoise.IntegerSqrt(16L), Is.EqualTo(4L));
-            Assert.That(DeterministicNoise.IntegerSqrt(1_000_000L), Is.EqualTo(1_000L));
-            Assert.That(DeterministicNoise.IntegerSqrt(90_000_000_000L), Is.EqualTo(300_000L));
-            Assert.That(DeterministicNoise.IntegerSqrt((1L << 32) - 1L), Is.EqualTo(65_535L));
-
-            Assert.That(sol.SunCoord, Is.EqualTo(new HexCoord(7, 14)));
-            Assert.That(sol.EarthCoord, Is.EqualTo(new HexCoord(11, 10)));
-            Assert.That(sol.MoonCoord, Is.EqualTo(new HexCoord(11, 9)));
-            Assert.That(sol.MarsCoord, Is.EqualTo(new HexCoord(11, 8)));
-            Assert.That(sol.Planets.Single(p => p.Name == "Mercury").SystemCoord, Is.EqualTo(new HexCoord(9, 13)));
-            Assert.That(sol.Planets.Single(p => p.Name == "Venus").SystemCoord, Is.EqualTo(new HexCoord(7, 17)));
-            Assert.That(sol.Planets.Single(p => p.Name == "Jupiter").SystemCoord, Is.EqualTo(new HexCoord(0, 15)));
-            Assert.That(sol.Planets.Single(p => p.Name == "Saturn").SystemCoord, Is.EqualTo(new HexCoord(13, 17)));
-            Assert.That(sol.Planets.Single(p => p.Name == "Uranus").SystemCoord, Is.EqualTo(new HexCoord(5, 6)));
-            Assert.That(sol.Planets.Single(p => p.Name == "Neptune").SystemCoord, Is.EqualTo(new HexCoord(-4, 23)));
-            Assert.That(gateCoord, Is.EqualTo(new HexCoord(0, 0)));
-            Assert.That(objectCounts[SpaceObjectKind.AsteroidBelt], Is.EqualTo(12));
-            Assert.That(objectCounts[SpaceObjectKind.Nebula], Is.EqualTo(44));
-
-            // Compact 15x11 (height-constrained) and tall 15x22 (width-constrained) golden coordinates + 14x11 / 15x10 fallback boundary.
-            StarSystemMap compactSol = StarSystemGenerator.GenerateHomeSystem(new HexMapDimensions(15, 11, wrapsEastWest: false), WorldSeed.Default);
-            Assert.That(compactSol.SunCoord, Is.EqualTo(new HexCoord(5, 5)));
-            Assert.That(compactSol.EarthCoord, Is.EqualTo(new HexCoord(7, 3)));
-            Assert.That(compactSol.MoonCoord, Is.EqualTo(new HexCoord(7, 2)));
-            Assert.That(compactSol.MarsCoord, Is.EqualTo(new HexCoord(6, 2)));
-            Assert.That(compactSol.Planets.Single(p => p.Name == "Mercury").SystemCoord, Is.EqualTo(new HexCoord(6, 4)));
-            Assert.That(compactSol.Planets.Single(p => p.Name == "Venus").SystemCoord, Is.EqualTo(new HexCoord(4, 7)));
-            Assert.That(compactSol.Planets.Single(p => p.Name == "Jupiter").SystemCoord, Is.EqualTo(new HexCoord(2, 5)));
-            Assert.That(compactSol.Planets.Single(p => p.Name == "Saturn").SystemCoord, Is.EqualTo(new HexCoord(7, 7)));
-            Assert.That(compactSol.Planets.Single(p => p.Name == "Uranus").SystemCoord, Is.EqualTo(new HexCoord(5, 1)));
-            Assert.That(compactSol.Planets.Single(p => p.Name == "Neptune").SystemCoord, Is.EqualTo(new HexCoord(0, 8)));
-
-            StarSystemMap tallSol = StarSystemGenerator.GenerateHomeSystem(new HexMapDimensions(15, 22, wrapsEastWest: false), WorldSeed.Default);
-            Assert.That(tallSol.SunCoord, Is.EqualTo(new HexCoord(2, 11)));
-            Assert.That(tallSol.EarthCoord, Is.EqualTo(new HexCoord(4, 8)));
-            Assert.That(tallSol.MoonCoord, Is.EqualTo(new HexCoord(4, 7)));
-            Assert.That(tallSol.MarsCoord, Is.EqualTo(new HexCoord(2, 8)));
-            Assert.That(tallSol.Planets.Single(p => p.Name == "Mercury").SystemCoord, Is.EqualTo(new HexCoord(3, 10)));
-            Assert.That(tallSol.Planets.Single(p => p.Name == "Venus").SystemCoord, Is.EqualTo(new HexCoord(1, 13)));
-            Assert.That(tallSol.Planets.Single(p => p.Name == "Jupiter").SystemCoord, Is.EqualTo(new HexCoord(-2, 11)));
-            Assert.That(tallSol.Planets.Single(p => p.Name == "Saturn").SystemCoord, Is.EqualTo(new HexCoord(6, 12)));
-            Assert.That(tallSol.Planets.Single(p => p.Name == "Uranus").SystemCoord, Is.EqualTo(new HexCoord(0, 7)));
-            Assert.That(tallSol.Planets.Single(p => p.Name == "Neptune").SystemCoord, Is.EqualTo(new HexCoord(-4, 17)));
-
-            StarSystemMap tooNarrow = StarSystemGenerator.GenerateHomeSystem(new HexMapDimensions(14, 11, wrapsEastWest: false), WorldSeed.Default);
-            StarSystemMap tooShort = StarSystemGenerator.GenerateHomeSystem(new HexMapDimensions(15, 10, wrapsEastWest: false), WorldSeed.Default);
-            Assert.That(tooNarrow.Planets.Select(p => p.Name), Does.Not.Contain("Neptune"));
-            Assert.That(tooShort.Planets.Select(p => p.Name), Does.Not.Contain("Neptune"));
-        }
-    }
-
-    [Test]
-    public void JupiterAndProceduralEarthLikePlanetsDoNotCopyHomeEarthTemplate()
-    {
-        var planetDims = new HexMapDimensions(96, 48, wrapsEastWest: true);
-        var sysDims = new HexMapDimensions(28, 28, wrapsEastWest: false);
-        var galaxyDims = new HexMapDimensions(32, 24, wrapsEastWest: false);
-        var campaign = new MultiScaleCampaignSession(WorldSeed.Default, planetDims, sysDims, galaxyDims, rivalCount: 0);
-
-        Planet jupiter = campaign.Universe.HomeStarSystem.Planets.Single(p => p.Name == "Jupiter");
-        PlanetMap jupiterMap = jupiter.Map.UnderlyingMap;
-        PlanetMap proceduralEarthLike = PlanetMapGenerator.Generate(
-            planetDims,
-            PlanetKind.EarthLike,
-            new WorldSeed(WorldSeed.Default.Value),
-            useEarthTemplate: false);
-        PlanetMap homeEarth = campaign.HomePlanetMap;
-
-        Assert.That(jupiter.GenerationKind, Is.Not.EqualTo(PlanetKind.EarthLike));
-        Assert.That(jupiter.BodyKind, Is.EqualTo(PlanetBodyKind.GasGiant));
-
-        int oceanMatchesAgainstAtlantic = CountOceanInWindow(proceduralEarthLike, planetDims, colStart: 36, colEnd: 44, rowStart: 12, rowEnd: 36);
-        int differingTiles = 0;
-        for (int row = 0; row < planetDims.Height; row++)
-        {
-            for (int col = 0; col < planetDims.Width; col++)
-            {
-                if (proceduralEarthLike.GetTerrain(col, row) != homeEarth.GetTerrain(col, row))
-                {
-                    differingTiles++;
-                }
-
-                if (jupiterMap.GetTerrain(col, row) != homeEarth.GetTerrain(col, row))
-                {
-                    differingTiles++;
-                }
-            }
-        }
-
-        Assert.That(differingTiles, Is.GreaterThan(planetDims.TotalTiles / 2));
-        Assert.That(oceanMatchesAgainstAtlantic, Is.GreaterThan(0));
-    }
-
-    [TestCase(15, 11)]
-    [TestCase(24, 24)]
-    [TestCase(28, 28)]
-    public void HomeSolSystemHasAllEightRealPlanetsInStrictOrbitalOrderAcrossSizesAndSeeds(int width, int height)
-    {
-        var sysDims = new HexMapDimensions(width, height, wrapsEastWest: false);
-        var planetDims = new HexMapDimensions(24, 16, wrapsEastWest: true);
-        var galDims = new HexMapDimensions(32, 24, wrapsEastWest: false);
-        ulong[] seeds = [WorldSeed.Default.Value, 2026120938UL, 42UL];
-        string[] expectedOrderedNames = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"];
-
-        using (Assert.EnterMultipleScope())
-        {
-            foreach (ulong seedValue in seeds)
-            {
-                var seed = new WorldSeed(seedValue);
-                StarSystemMap solMap = StarSystemGenerator.GenerateHomeSystem(sysDims, seed);
-
-                Assert.That(solMap.Planets, Has.Count.EqualTo(8));
-                Assert.That(solMap.Fog.CountStates(VisibilityState.Visible), Is.EqualTo(4));
-                Assert.That(solMap.EarthCoord.DistanceTo(solMap.MarsCoord!.Value), Is.InRange(1, 3));
-                Assert.That(solMap.EarthCoord.DistanceTo(solMap.MoonCoord), Is.EqualTo(1));
-
-                (double SunX, double SunZ) = ToWorldPlane(solMap.SunCoord);
-                double previousRadius = 0.0;
-                foreach (string expectedName in expectedOrderedNames)
-                {
-                    PlanetDescriptor? p = solMap.Planets.FirstOrDefault(x => x.Name == expectedName);
-                    Assert.That(p, Is.Not.Null, $"Missing Sol planet {expectedName} for {width}x{height} seed {seedValue}");
-                    (double px, double pz) = ToWorldPlane(p!.SystemCoord);
-                    double r = Math.Sqrt(((px - SunX) * (px - SunX)) + ((pz - SunZ) * (pz - SunZ)));
-                    Assert.That(r, Is.GreaterThan(previousRadius), $"Expected {expectedName} orbit radius ({r:F3}) > previous ({previousRadius:F3}) for {width}x{height} seed {seedValue}");
-                    previousRadius = r;
-                }
-            }
-
-            if (width == 28 && height == 28)
-            {
-                GalaxyMap galaxy = GalaxyGenerator.Generate(galDims, WorldSeed.Default);
-                StarSystemMap solMap = StarSystemGenerator.GenerateHomeSystem(sysDims, WorldSeed.Default);
-                PlanetMap earthMap = solMap.Planets[0].GenerateMap(planetDims, includeSampleBorder: true);
-                UniverseModel universe = UniverseBuilder.Build(WorldSeed.Default, galaxy, solMap, earthMap);
-                StarSystem sol = universe.HomeStarSystem;
-
-                Assert.That(sol.Name, Is.EqualTo("Sol"));
-                Assert.That(sol.Planets, Has.Count.EqualTo(15)); // 8 planets + 7 iconic moons
-                Assert.That(sol.Planets.Single(p => p.Name == "Mercury").BodyKind, Is.EqualTo(PlanetBodyKind.Barren));
-                Assert.That(sol.Planets.Single(p => p.Name == "Venus").BodyKind, Is.EqualTo(PlanetBodyKind.Volcanic));
-                Assert.That(sol.Planets.Single(p => p.Name == "Earth").BodyKind, Is.EqualTo(PlanetBodyKind.Terrestrial));
-                Assert.That(sol.Planets.Single(p => p.Name == "Luna").BodyKind, Is.EqualTo(PlanetBodyKind.Moon));
-                Assert.That(sol.Planets.Single(p => p.Name == "Mars").BodyKind, Is.EqualTo(PlanetBodyKind.DesertWorld));
-                Assert.That(sol.Planets.Single(p => p.Name == "Jupiter").BodyKind, Is.EqualTo(PlanetBodyKind.GasGiant));
-                Assert.That(sol.Planets.Single(p => p.Name == "Saturn").BodyKind, Is.EqualTo(PlanetBodyKind.GasGiant));
-                Assert.That(sol.Planets.Single(p => p.Name == "Uranus").BodyKind, Is.EqualTo(PlanetBodyKind.GasGiant));
-                Assert.That(sol.Planets.Single(p => p.Name == "Neptune").BodyKind, Is.EqualTo(PlanetBodyKind.GasGiant));
-            }
-
-            Assert.That(PlanetBodyKind.Volcanic.SupportsWeather(), Is.True);
-            Assert.That(PlanetBodyKind.Volcanic.SupportsBlizzards(), Is.False);
-            Assert.That(PlanetBodyKind.Volcanic.SupportsRivers(PlanetKind.VolcanicToxic), Is.False);
-            Assert.That(PlanetBodyKind.Volcanic.SupportsLivingDeposits(PlanetKind.VolcanicToxic), Is.False);
-            Assert.Throws<ArgumentOutOfRangeException>(() => ((PlanetBodyKind)99).SupportsWeather());
-        }
-    }
-
-    [Test]
-    public void EnsureLargeContinentCountSplitsSupercontinentsAndTrimsExcessContinents()
-    {
-        var dims = new HexMapDimensions(24, 16, wrapsEastWest: true);
-        var isLand = new bool[dims.TotalTiles];
-        var elev = new long[dims.TotalTiles];
-
-        // Build one huge N-S supercontinent across rows 2..13, cols 4..19 -> splits along N-S lowest-elevation channel.
-        int superLandBefore = 0;
-        for (int r = 2; r <= 13; r++)
-        {
-            for (int c = 4; c <= 19; c++)
-            {
-                int idx = (r * dims.Width) + c;
-                isLand[idx] = true;
-                elev[idx] = c == 11 ? 100L : 1000L;
-                superLandBefore++;
-            }
-        }
-
-        PlanetMapGenerator.EnsureLargeContinentCount(dims, isLand, elev, enforcePolarWater: true, minContinentTiles: 20, minContinents: 2, maxContinents: 4);
-        int superLandAfter = isLand.Count(static x => x);
-
-        // Build a full E-W equatorial ring spanning all columns -> N-S split fails so latitudinal carve runs.
-        var fullBandLand = new bool[dims.TotalTiles];
-        var fullBandElev = new long[dims.TotalTiles];
-        int bandLandBefore = 0;
-        for (int r = 3; r <= 12; r++)
-        {
-            for (int c = 0; c < dims.Width; c++)
-            {
-                int idx = (r * dims.Width) + c;
-                fullBandLand[idx] = true;
-                fullBandElev[idx] = r == 8 ? 10L : 900L;
-                bandLandBefore++;
-            }
-        }
-
-        PlanetMapGenerator.EnsureLargeContinentCount(dims, fullBandLand, fullBandElev, enforcePolarWater: true, minContinentTiles: 20, minContinents: 2, maxContinents: 4);
-        int bandLandAfter = fullBandLand.Count(static x => x);
-
-        // Also exercise trimming when largeCount > maxContinents (7 separate islands >= 10 tiles).
-        var manyLand = new bool[dims.TotalTiles];
-        var manyElev = new long[dims.TotalTiles];
-        for (int island = 0; island < 7; island++)
-        {
-            int startCol = island * 3;
-            for (int r = 2; r <= 6; r++)
-            {
-                for (int c = startCol; c <= startCol + 1; c++)
-                {
-                    int idx = (r * dims.Width) + c;
-                    manyLand[idx] = true;
-                    manyElev[idx] = (r * 10L) + c;
-                }
-            }
-        }
-
-        PlanetMapGenerator.EnsureLargeContinentCount(dims, manyLand, manyElev, enforcePolarWater: true, minContinentTiles: 10, minContinents: 2, maxContinents: 5);
-
-        Assert.That(superLandAfter, Is.LessThan(superLandBefore));
-        Assert.That(bandLandAfter, Is.LessThan(bandLandBefore));
-        Assert.That(manyLand.Count(static x => x), Is.LessThan(70));
-    }
-
-    [Test]
-    public void DescriptorTemplateOverridesAndOuterSunCountsBehaveExactly()
-    {
-        var dims = new HexMapDimensions(48, 28, wrapsEastWest: true);
-        var descriptor = new PlanetDescriptor(
-            Id: 0,
-            Name: "Earth",
-            Kind: PlanetKind.EarthLike,
-            SystemCoord: new HexCoord(0, 0),
-            PlanetSeed: WorldSeed.Default,
-            BodyKind: PlanetBodyKind.Terrestrial,
-            UseEarthTemplate: true);
-
-        PlanetMap inherited = descriptor.GenerateMap(dims, includeSampleBorder: false, PlanetBodyKind.Terrestrial, useEarthTemplate: null);
-        PlanetMap overridden = descriptor.GenerateMap(dims, includeSampleBorder: false, PlanetBodyKind.Terrestrial, useEarthTemplate: false);
-        Assert.That(CountTerrainDifferences(inherited, overridden, dims), Is.GreaterThan(300));
-
-        // Boundary check: TotalTiles == 1200 stays procedural (identical regardless of useEarthTemplate), 1230 > 1200 activates Earth template.
-        var at1200 = new HexMapDimensions(40, 30, wrapsEastWest: true);
-        var over1200 = new HexMapDimensions(41, 30, wrapsEastWest: true);
-        PlanetMap mapAt1200 = PlanetMapGenerator.Generate(at1200, PlanetKind.EarthLike, WorldSeed.Default, useEarthTemplate: true);
-        PlanetMap mapAt1200False = PlanetMapGenerator.Generate(at1200, PlanetKind.EarthLike, WorldSeed.Default, useEarthTemplate: false);
-        PlanetMap mapOver1200 = PlanetMapGenerator.Generate(over1200, PlanetKind.EarthLike, WorldSeed.Default, useEarthTemplate: true);
-        PlanetMap mapOver1200False = PlanetMapGenerator.Generate(over1200, PlanetKind.EarthLike, WorldSeed.Default, useEarthTemplate: false);
-        Assert.That(CountTerrainDifferences(mapAt1200, mapAt1200False, at1200), Is.Zero);
-        Assert.That(CountTerrainDifferences(mapOver1200, mapOver1200False, over1200), Is.GreaterThan(200));
-
-        var homeEarth = new Planet(0, "Earth", WorldSeed.Default, new HexCoord(0, 0), PlanetBodyKind.Terrestrial, PlanetKind.EarthLike, dims, isHomeworld: true);
-        var outerEarth = new Planet(1, "OuterEarth", WorldSeed.Default, new HexCoord(0, 0), PlanetBodyKind.Terrestrial, PlanetKind.EarthLike, dims, isHomeworld: false);
-
-        Assert.That(CountTerrainDifferences(homeEarth.Map.UnderlyingMap, outerEarth.Map.UnderlyingMap, dims), Is.GreaterThan(300));
-        Assert.That(WeatherSimulation.ComputeTargetCounts(1600, allowBlizzards: true), Is.EqualTo((2, 2, 1, 2)));
-
-        var sysDims = new HexMapDimensions(24, 24, wrapsEastWest: false);
-        var seenStarCounts = new HashSet<int>();
-        for (ulong s = 1; s <= 40; s++)
-        {
-            HexCoord[] suns = UniverseBuilder.BuildOuterSunCoords(new WorldSeed(s), sysDims);
-            seenStarCounts.Add(suns.Length);
-        }
-
-        Assert.That(seenStarCounts, Is.EquivalentTo(ExpectedOuterStarCounts));
-    }
-
-    private static List<int> MeasureLandComponentSizes(PlanetMap map, HexMapDimensions dims)
-    {
-        var sizes = new List<int>();
-        var visited = new HashSet<HexCoord>();
-        for (int row = 0; row < dims.Height; row++)
-        {
-            for (int col = 0; col < dims.Width; col++)
-            {
-                HexCoord start = HexCoord.FromOffset(col, row);
-                if (map.GetTerrain(col, row).IsWaterTerrain() || !visited.Add(start))
-                {
-                    continue;
-                }
-
-                int count = 0;
-                var queue = new Queue<HexCoord>();
-                queue.Enqueue(start);
-                while (queue.TryDequeue(out HexCoord cur))
-                {
-                    count++;
-                    foreach (HexDirection dir in HexDirectionExtensions.All)
-                    {
-                        if (!dims.TryResolveNeighbor(cur, dir, out HexCoord next))
-                        {
-                            continue;
-                        }
-
-                        (int nc, int nr) = next.ToOffset();
-                        if (!map.GetTerrain(nc, nr).IsWaterTerrain() && visited.Add(next))
-                        {
-                            queue.Enqueue(next);
-                        }
-                    }
-                }
-
-                sizes.Add(count);
-            }
-        }
-
-        sizes.Sort((a, b) => b.CompareTo(a));
-        return sizes;
-    }
-
-    private static int CountLandInWindow(PlanetMap map, HexMapDimensions dims, int colStart, int colEnd, int rowStart, int rowEnd)
-    {
-        int count = 0;
-        for (int row = Math.Max(0, rowStart); row <= Math.Min(dims.Height - 1, rowEnd); row++)
-        {
-            for (int col = Math.Max(0, colStart); col <= Math.Min(dims.Width - 1, colEnd); col++)
-            {
-                if (!map.GetTerrain(col, row).IsWaterTerrain())
-                {
-                    count++;
-                }
-            }
-        }
-
-        return count;
-    }
-
-    private static int CountOceanInWindow(PlanetMap map, HexMapDimensions dims, int colStart, int colEnd, int rowStart, int rowEnd)
-    {
-        int count = 0;
-        for (int row = Math.Max(0, rowStart); row <= Math.Min(dims.Height - 1, rowEnd); row++)
-        {
-            for (int col = Math.Max(0, colStart); col <= Math.Min(dims.Width - 1, colEnd); col++)
-            {
-                if (map.GetTerrain(col, row).IsWaterTerrain())
-                {
-                    count++;
-                }
-            }
-        }
-
-        return count;
-    }
-
-    private static int CountTerrainDifferences(PlanetMap a, PlanetMap b, HexMapDimensions dims)
-    {
-        int diffs = 0;
-        for (int row = 0; row < dims.Height; row++)
-        {
-            for (int col = 0; col < dims.Width; col++)
-            {
-                if (a.GetTerrain(col, row) != b.GetTerrain(col, row))
-                {
-                    diffs++;
-                }
-            }
-        }
-
-        return diffs;
-    }
-
-    private static (double X, double Z) ToWorldPlane(HexCoord coord) =>
-        (Sqrt3 * (coord.Q + (0.5 * coord.R)), 1.5 * coord.R);
 }

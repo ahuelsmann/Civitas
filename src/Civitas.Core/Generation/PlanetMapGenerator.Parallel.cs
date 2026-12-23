@@ -96,7 +96,8 @@ public static partial class PlanetMapGenerator
             {
                 ctx.IsLand[index] = true;
             }
-            else if (ctx.EnforcePolarWater && (row == 0 || row == ctx.Dimensions.Height - 1))
+            else if (ctx.EnforcePolarWater &&
+                (row == 0 || (!ctx.Shaping.UseEarthContinents && row == ctx.Dimensions.Height - 1)))
             {
                 ctx.IsLand[index] = false;
             }

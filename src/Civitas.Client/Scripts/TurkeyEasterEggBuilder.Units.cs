@@ -163,28 +163,25 @@ internal static partial class TurkeyEasterEggBuilder
             }
         }
 
-        float scaleCol = dims.Width / (float)EarthTemplateReferenceCols;
-        float scaleRow = Math.Max(1, dims.Height - 1) / (float)(EarthTemplateReferenceRows - 1);
-
-        HexCoord? anadolu = PickAnadoluWaterCoord(session, occupied, scaleCol, scaleRow);
+        HexCoord? anadolu = PickAnadoluWaterCoord(session, occupied);
         if (anadolu.HasValue)
         {
             occupied.Add(anadolu.Value);
         }
 
-        HexCoord? altay = PickAnatoliaLandCoord(session, occupied, scaleCol, scaleRow, targetCol: 95, targetRow: 36, allowHills: true);
+        HexCoord? altay = PickAnatoliaLandCoord(session, occupied, targetLonDeg: 33.0, targetLatDeg: 39.2, allowHills: true);
         if (altay.HasValue)
         {
             occupied.Add(altay.Value);
         }
 
-        HexCoord? kaan = PickAnatoliaLandCoord(session, occupied, scaleCol, scaleRow, targetCol: 97, targetRow: 35, allowHills: true);
+        HexCoord? kaan = PickAnatoliaLandCoord(session, occupied, targetLonDeg: 37.2, targetLatDeg: 39.5, allowHills: true);
         if (kaan.HasValue)
         {
             occupied.Add(kaan.Value);
         }
 
-        HexCoord? bayraktar = PickBayraktarCoordNearCarrier(session, occupied, anadolu, scaleCol, scaleRow);
+        HexCoord? bayraktar = PickBayraktarCoordNearCarrier(session, occupied, anadolu);
         return new TurkishVehicleCoords(anadolu, altay, kaan, bayraktar);
     }
 
@@ -209,15 +206,16 @@ internal static partial class TurkeyEasterEggBuilder
 
     private static HexCoord? PickAnadoluWaterCoord(
         PlanetTurnSession session,
-        HashSet<HexCoord> occupied,
-        float scaleCol,
-        float scaleRow)
+        HashSet<HexCoord> occupied)
     {
         HexMapDimensions dims = session.Dimensions;
-        int minCol = (int)MathF.Floor(87.0f * scaleCol);
-        int maxCol = (int)MathF.Ceiling(97.0f * scaleCol);
-        int minRow = (int)MathF.Floor(37.0f * scaleRow);
-        int maxRow = (int)MathF.Ceiling(42.0f * scaleRow);
+        (double minColD, double minRowD) = PlanetMapGenerator.ProjectEarthLonLatToOffset(23.5, 37.5, dims);
+        (double maxColD, double maxRowD) = PlanetMapGenerator.ProjectEarthLonLatToOffset(32.5, 33.0, dims);
+        (int targetCol, int targetRow) = ProjectLonLatToHexOffset(26.5, 35.8, dims);
+        int minCol = (int)Math.Floor(minColD - 0.5);
+        int maxCol = (int)Math.Ceiling(maxColD);
+        int minRow = (int)Math.Floor(minRowD);
+        int maxRow = (int)Math.Ceiling(maxRowD);
 
         HexCoord? bestCoord = null;
         int bestScore = int.MinValue;
@@ -250,9 +248,9 @@ internal static partial class TurkeyEasterEggBuilder
                 }
 
                 int score = (terrain == TerrainKind.Coast ? 40 : 10) + (touchesLand ? 50 : 0);
-                // Prefer classic Aegean/Eastern Med waters right south-west of Turkey (~col 91, row 39).
-                score -= Math.Abs(cCol - (int)MathF.Round(91.0f * scaleCol)) * 2;
-                score -= Math.Abs(row - (int)MathF.Round(39.0f * scaleRow)) * 3;
+                // Prefer classic Aegean/Eastern Med waters right south-west of Turkey.
+                score -= Math.Abs(cCol - targetCol) * 2;
+                score -= Math.Abs(row - targetRow) * 3;
 
                 if (score > bestScore)
                 {
@@ -270,8 +268,8 @@ internal static partial class TurkeyEasterEggBuilder
         return PickNearestMatchingCoord(
             session,
             occupied,
-            (int)MathF.Round(91.0f * scaleCol),
-            (int)MathF.Round(39.0f * scaleRow),
+            targetCol,
+            targetRow,
             maxRadius: 12,
             static t => t.IsWaterTerrain());
     }
@@ -279,20 +277,18 @@ internal static partial class TurkeyEasterEggBuilder
     private static HexCoord? PickAnatoliaLandCoord(
         PlanetTurnSession session,
         HashSet<HexCoord> occupied,
-        float scaleCol,
-        float scaleRow,
-        int targetCol,
-        int targetRow,
+        double targetLonDeg,
+        double targetLatDeg,
         bool allowHills)
     {
         HexMapDimensions dims = session.Dimensions;
-        int minCol = (int)MathF.Floor(91.0f * scaleCol);
-        int maxCol = (int)MathF.Ceiling(99.5f * scaleCol);
-        int minRow = (int)MathF.Floor(34.0f * scaleRow);
-        int maxRow = (int)MathF.Ceiling(38.0f * scaleRow);
-
-        int scaledTargetCol = (int)MathF.Round(targetCol * scaleCol);
-        int scaledTargetRow = (int)MathF.Round(targetRow * scaleRow);
+        (double minColD, double minRowD) = PlanetMapGenerator.ProjectEarthLonLatToOffset(26.5, 41.6, dims);
+        (double maxColD, double maxRowD) = PlanetMapGenerator.ProjectEarthLonLatToOffset(44.2, 36.2, dims);
+        (int scaledTargetCol, int scaledTargetRow) = ProjectLonLatToHexOffset(targetLonDeg, targetLatDeg, dims);
+        int minCol = (int)Math.Floor(minColD - 0.5);
+        int maxCol = (int)Math.Ceiling(maxColD);
+        int minRow = (int)Math.Floor(minRowD);
+        int maxRow = (int)Math.Ceiling(maxRowD);
 
         HexCoord? bestCoord = null;
         int bestScore = int.MinValue;
@@ -346,9 +342,7 @@ internal static partial class TurkeyEasterEggBuilder
     private static HexCoord? PickBayraktarCoordNearCarrier(
         PlanetTurnSession session,
         HashSet<HexCoord> occupied,
-        HexCoord? carrierCoordOrNull,
-        float scaleCol,
-        float scaleRow)
+        HexCoord? carrierCoordOrNull)
     {
         HexMapDimensions dims = session.Dimensions;
         HexCoord? bestCoord = null;
@@ -383,7 +377,17 @@ internal static partial class TurkeyEasterEggBuilder
             return bestCoord.Value;
         }
 
-        return PickAnatoliaLandCoord(session, occupied, scaleCol, scaleRow, targetCol: 93, targetRow: 37, allowHills: true);
+        return PickAnatoliaLandCoord(session, occupied, targetLonDeg: 29.0, targetLatDeg: 38.0, allowHills: true);
+    }
+
+    private static (int Col, int Row) ProjectLonLatToHexOffset(double lonDeg, double latDeg, HexMapDimensions dims)
+    {
+        (double colD, double rowD) = PlanetMapGenerator.ProjectEarthLonLatToOffset(lonDeg, latDeg, dims);
+        var worldPos = new Vector3((float)colD * MathF.Sqrt(3.0f), 0.0f, (float)rowD * 1.5f);
+        (int hexCol, int hexRow) = HexGridLayout.WorldToHex(worldPos).ToOffset();
+        int clampedRow = Math.Clamp(hexRow, 0, dims.Height - 1);
+        int wrappedCol = dims.WrapsEastWest ? dims.WrapOffsetColumn(hexCol) : Math.Clamp(hexCol, 0, dims.Width - 1);
+        return (wrappedCol, clampedRow);
     }
 
     private static HexCoord? PickNearestMatchingCoord(

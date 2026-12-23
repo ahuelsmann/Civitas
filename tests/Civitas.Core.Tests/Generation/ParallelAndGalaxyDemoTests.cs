@@ -37,19 +37,19 @@ internal sealed class ParallelAndGalaxyDemoTests
     }
 
     [Test]
-    public void ParallelEarth160x128AndMars160x128MatchSequentialBitForBit()
+    public void ParallelEarth256x128AndMars256x128MatchSequentialBitForBit()
     {
-        var giantDims = new HexMapDimensions(160, 128, wrapsEastWest: true);
+        HexMapDimensions earthDims = HexMapDimensions.Earth;
 
         PlanetMap earthSeq = PlanetMapGenerator.Generate(
-            giantDims,
+            earthDims,
             PlanetKind.EarthLike,
             WorldSeed.Default,
             includeSampleBorder: true,
             bodyKind: PlanetBodyKind.Terrestrial,
             useEarthTemplate: true);
         PlanetMap earthPar = PlanetMapGenerator.GenerateParallel(
-            giantDims,
+            earthDims,
             PlanetKind.EarthLike,
             WorldSeed.Default,
             includeSampleBorder: true,
@@ -57,14 +57,14 @@ internal sealed class ParallelAndGalaxyDemoTests
             useEarthTemplate: true);
 
         PlanetMap marsSeq = PlanetMapGenerator.Generate(
-            giantDims,
+            earthDims,
             PlanetKind.Mars,
             new WorldSeed(42UL),
             includeSampleBorder: false,
             bodyKind: PlanetBodyKind.DesertWorld,
             useEarthTemplate: false);
         PlanetMap marsPar = PlanetMapGenerator.GenerateParallel(
-            giantDims,
+            earthDims,
             PlanetKind.Mars,
             new WorldSeed(42UL),
             includeSampleBorder: false,
@@ -79,7 +79,7 @@ internal sealed class ParallelAndGalaxyDemoTests
     [Category("GalaxyWide")]
     public async Task GalaxyWidePreloadSequentialAndParallelAreBitForBitIdenticalAndCoverAllSystems()
     {
-        var homeDims = new HexMapDimensions(160, 128, wrapsEastWest: true);
+        HexMapDimensions homeDims = HexMapDimensions.Earth;
         var sysDims = new HexMapDimensions(28, 28, wrapsEastWest: false);
         var galDims = new HexMapDimensions(32, 24, wrapsEastWest: false);
 
@@ -98,7 +98,7 @@ internal sealed class ParallelAndGalaxyDemoTests
             Assert.That(repeatPar, Is.EqualTo(parReport));
             Assert.That(parReport.StarSystemCount, Is.EqualTo(23));
             Assert.That(parReport.PlanetCount, Is.GreaterThanOrEqualTo(180));
-            Assert.That(parReport.TotalTiles, Is.EqualTo((15L * 20_480L) + ((parReport.PlanetCount - 15L) * 3_072L)));
+            Assert.That(parReport.TotalTiles, Is.EqualTo((15L * 32_768L) + ((parReport.PlanetCount - 15L) * 3_072L)));
 
             for (int s = 0; s < seqCampaign.Universe.StarSystems.Count; s++)
             {
@@ -126,7 +126,7 @@ internal sealed class ParallelAndGalaxyDemoTests
     [Category("GalaxyWide")]
     public void GalaxyWideDemoTraversalCanZoomIntoEveryStarSystemAndEveryPlanetSurface()
     {
-        var homeDims = new HexMapDimensions(160, 128, wrapsEastWest: true);
+        HexMapDimensions homeDims = HexMapDimensions.Earth;
         var sysDims = new HexMapDimensions(28, 28, wrapsEastWest: false);
         var galDims = new HexMapDimensions(32, 24, wrapsEastWest: false);
         var campaign = new MultiScaleCampaignSession(WorldSeed.Default, homeDims, sysDims, galDims, rivalCount: 0);
@@ -362,6 +362,12 @@ internal sealed class ParallelAndGalaxyDemoTests
         Assert.That(actual.ToTerrainVariantArray(), Is.EqualTo(expected.ToTerrainVariantArray()));
         Assert.That(actual.ToRiverArray(), Is.EqualTo(expected.ToRiverArray()));
         Assert.That(actual.RiverPaths.Count, Is.EqualTo(expected.RiverPaths.Count));
+        int sharedRiverCount = Math.Min(actual.RiverPaths.Count, expected.RiverPaths.Count);
+        for (int i = 0; i < sharedRiverCount; i++)
+        {
+            Assert.That(actual.RiverPaths[i].MouthWaterCoord, Is.EqualTo(expected.RiverPaths[i].MouthWaterCoord));
+            Assert.That(actual.RiverPaths[i].LandTiles, Is.EqualTo(expected.RiverPaths[i].LandTiles));
+        }
         Assert.That(actual.ToResourceDepositArray(), Is.EqualTo(expected.ToResourceDepositArray()));
         Assert.That(actual.Borders.Tiles.ToArray(), Is.EqualTo(expected.Borders.Tiles.ToArray()));
     }

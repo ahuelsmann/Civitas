@@ -19,7 +19,8 @@ public static partial class PlanetMapGenerator
         bool[] isLand,
         WorldSeed climateSeed,
         TerrainKind[] terrain,
-        ExoticSurfaceProfile exotic = ExoticSurfaceProfile.None)
+        ExoticSurfaceProfile exotic = ExoticSurfaceProfile.None,
+        bool useEarthContinents = false)
     {
         bool isMoonSurface = bodyKind == PlanetBodyKind.Moon;
         bool useLargeWorldBiomes = dimensions.TotalTiles > 1200;
@@ -58,7 +59,9 @@ public static partial class PlanetMapGenerator
             }
 
             int row = i / dimensions.Width;
-            long absLat = ComputeAbsLatitudeQ30(row, dimensions.Height);
+            long absLat = useEarthContinents
+                ? ComputeEarthAbsLatitudeQ30(dimensions, row)
+                : ComputeAbsLatitudeQ30(row, dimensions.Height);
             long elev = elevation[i];
             long r = ridge[i];
             long m = moisture[i];
@@ -91,7 +94,7 @@ public static partial class PlanetMapGenerator
                 PlanetKind.IceWorld => absLat >= PctQ30(38) || w <= PctQ30(28),
                 PlanetKind.Mars => (dimensions.Height >= 4 && (row == 0 || row == dimensions.Height - 1)) || absLat >= PctQ30(84),
                 _ => useLargeWorldBiomes
-                    ? absLat >= PctQ30(82) || (absLat >= PctQ30(76) && w <= PctQ30(22))
+                    ? absLat >= PctQ30(82) || (absLat >= PctQ30(useEarthContinents ? 68 : 76) && w <= PctQ30(useEarthContinents ? 16 : 22))
                     : absLat >= polarLatFloor,
             };
             bool isTundraBand = !isPolarSnowBand && kind != PlanetKind.Mars && (kind == PlanetKind.IceWorld
@@ -145,7 +148,7 @@ public static partial class PlanetMapGenerator
                 continue;
             }
 
-            terrain[i] = ClassifyTemperateOrEquatorialTile(kind, profile, elev, r, m, absLat, roll, useLargeWorldBiomes);
+            terrain[i] = ClassifyTemperateOrEquatorialTile(kind, profile, elev, r, m, absLat, roll, useLargeWorldBiomes, useEarthContinents);
         }
 
         if (exotic == ExoticSurfaceProfile.None)

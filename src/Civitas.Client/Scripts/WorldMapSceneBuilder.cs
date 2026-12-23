@@ -150,7 +150,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         Regenerate(initialSeed ?? WorldSeed.Default);
     }
 
-    public static HexMapDimensions DefaultPlanetDimensions { get; } = new(160, 128, wrapsEastWest: true);
+    public static HexMapDimensions DefaultPlanetDimensions { get; } = HexMapDimensions.Earth;
 
     public static HexMapDimensions DefaultStarSystemDimensions { get; } = new(48, 48, wrapsEastWest: false);
 
