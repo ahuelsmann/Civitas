@@ -14,6 +14,7 @@ public sealed class StarSystemMap
     private readonly SpaceObjectKind[] _objects;
     private readonly TileResourceDeposit?[] _deposits;
     private readonly PlanetDescriptor[] _planets;
+    private readonly PlanetDescriptor[] _moons;
     private readonly HexCoord[] _sunCoords;
 
     internal StarSystemMap(
@@ -26,7 +27,7 @@ public sealed class StarSystemMap
         HexCoord earthCoord,
         HexCoord moonCoord,
         PlanetDescriptor[] planets)
-        : this(dimensions, seed, objects, deposits, fog, sunCoord, earthCoord, moonCoord, planets, marsCoord: null, sunCoords: [sunCoord], moonDescriptor: null)
+        : this(dimensions, seed, objects, deposits, fog, sunCoord, earthCoord, moonCoord, planets, marsCoord: null, sunCoords: [sunCoord], moonDescriptor: null, moons: null)
     {
     }
 
@@ -42,7 +43,8 @@ public sealed class StarSystemMap
         PlanetDescriptor[] planets,
         HexCoord? marsCoord,
         HexCoord[] sunCoords,
-        PlanetDescriptor? moonDescriptor = null)
+        PlanetDescriptor? moonDescriptor = null,
+        PlanetDescriptor[]? moons = null)
     {
         Dimensions = dimensions;
         Seed = seed;
@@ -53,6 +55,7 @@ public sealed class StarSystemMap
         EarthCoord = earthCoord;
         MoonCoord = moonCoord;
         _planets = planets;
+        _moons = moons ?? (moonDescriptor is not null ? [moonDescriptor] : []);
         MarsCoord = marsCoord;
         _sunCoords = sunCoords;
         MoonDescriptor = moonDescriptor;
@@ -112,6 +115,12 @@ public sealed class StarSystemMap
     /// Gets all planet descriptors (Earth and outer unexplored planets) for lazy map generation.
     /// </summary>
     public IReadOnlyList<PlanetDescriptor> Planets => _planets;
+
+    /// <summary>
+    /// Gets all explicit moon descriptors (such as Luna, Io, Europa, Ganymede, Titan, Enceladus, and Triton)
+    /// placed inside this star system.
+    /// </summary>
+    public IReadOnlyList<PlanetDescriptor> Moons => _moons;
 
     /// <summary>
     /// Gets a read-only span over all <see cref="TileResourceDeposit"/> slots in row-major odd-r offset order.
@@ -189,6 +198,27 @@ public sealed class StarSystemMap
             if (planet.SystemCoord == canonical)
             {
                 return planet;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Finds the moon <see cref="PlanetDescriptor"/> at <paramref name="systemCoord"/>, if any.
+    /// </summary>
+    public PlanetDescriptor? FindMoonAt(HexCoord systemCoord)
+    {
+        if (!Dimensions.TryResolveAxialIndex(systemCoord, out _, out HexCoord canonical))
+        {
+            return null;
+        }
+
+        foreach (PlanetDescriptor moon in _moons)
+        {
+            if (moon.SystemCoord == canonical)
+            {
+                return moon;
             }
         }
 

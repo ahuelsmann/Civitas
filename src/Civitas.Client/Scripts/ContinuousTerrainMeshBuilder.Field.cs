@@ -79,6 +79,26 @@ internal sealed partial class ContinuousTerrainField
             bodyKind,
             skin,
             hexRadius,
+            visualThemeOverride: null,
+            cancellationToken)
+    {
+    }
+
+    public ContinuousTerrainField(
+        PlanetTurnSession session,
+        PlanetMap planetMap,
+        PlanetBodyKind bodyKind,
+        VisualSkin3DProfile skin,
+        float hexRadius,
+        PlanetVisualTheme? visualThemeOverride,
+        CancellationToken cancellationToken = default)
+        : this(
+            SnapshotTerrain(session),
+            planetMap,
+            bodyKind,
+            skin,
+            hexRadius,
+            visualThemeOverride,
             cancellationToken)
     {
     }
@@ -89,6 +109,25 @@ internal sealed partial class ContinuousTerrainField
         PlanetBodyKind bodyKind,
         VisualSkin3DProfile skin,
         float hexRadius,
+        CancellationToken cancellationToken = default)
+        : this(
+            terrainSnapshot,
+            planetMap,
+            bodyKind,
+            skin,
+            hexRadius,
+            visualThemeOverride: null,
+            cancellationToken)
+    {
+    }
+
+    public ContinuousTerrainField(
+        TerrainKind[] terrainSnapshot,
+        PlanetMap planetMap,
+        PlanetBodyKind bodyKind,
+        VisualSkin3DProfile skin,
+        float hexRadius,
+        PlanetVisualTheme? visualThemeOverride,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(terrainSnapshot);
@@ -106,7 +145,8 @@ internal sealed partial class ContinuousTerrainField
 
         _planetKind = planetMap.Kind;
         _bodyKind = bodyKind;
-        _visualTheme = PlanetVisualArchetypeCatalog.Resolve(planetMap.PlanetArchetypeId, planetMap.Kind, bodyKind);
+        _visualTheme = visualThemeOverride
+            ?? PlanetVisualArchetypeCatalog.Resolve(planetMap.PlanetArchetypeId, planetMap.Kind, bodyKind);
         _skin = skin;
         _planetSeed = planetMap.Seed.Value;
         (_marsRiftCenterAngle, _marsRiftLatNorm, _marsOlympusAngle, _marsOlympusLatNorm) =

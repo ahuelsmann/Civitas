@@ -72,7 +72,7 @@ public static partial class StarSystemGenerator
         ArgumentNullException.ThrowIfNull(dimensions);
         if (dimensions.Width >= 15 && dimensions.Height >= 11)
         {
-            return GenerateRealSolSystem(dimensions, seed);
+            return GenerateRealSolSystem(dimensions, seed, contentCatalog);
         }
 
         return GenerateCore(dimensions, seed, includeMars: true, explicitSunCoords: null, isOuterSystem: false, contentCatalog, minPlanetOrbitDistance: 2);
@@ -170,6 +170,7 @@ public static partial class StarSystemGenerator
 
         PopulateUnexploredSystemObjects(dimensions, systemSeed, sunCoord, objects, planets, isOuterSystem, contentCatalog, minPlanetOrbitDistance);
         PlanetDescriptor? moonDescriptor = BuildSystemMoonDescriptor(planets.Count, moonCoord, seed, systemSeed, isOuterSystem, contentCatalog);
+        PlanetDescriptor primaryMoonEntry = moonDescriptor ?? BuildFallbackSystemMoonDescriptor(planets.Count, moonCoord, seed, systemSeed, isOuterSystem);
         TileResourceDeposit?[] deposits = PopulateResourceDeposits(objects);
 
         return new StarSystemMap(
@@ -184,7 +185,8 @@ public static partial class StarSystemGenerator
             [.. planets],
             marsCoord,
             [.. resolvedSuns],
-            moonDescriptor);
+            moonDescriptor,
+            [primaryMoonEntry]);
     }
 
     private static HexCoord PickEarthCoord(
@@ -406,18 +408,24 @@ public static partial class StarSystemGenerator
                 }
             }
 
+            int planetId = nextId++;
             string name = OuterPlanetNames[placedPlanets];
             WorldSeed planetSeed = systemSeed.Derive((ulong)(placedPlanets + 1) * 0x4F55_5445_5201UL);
+            bool hasRings = bodyKind == PlanetBodyKind.GasGiant &&
+                (kind == PlanetKind.IceWorld ||
+                 string.Equals(archetypeId, "planet.ringed_ice_giant", StringComparison.Ordinal) ||
+                 (planetId & 1) == 1);
 
             objects[idx] = SpaceObjectKind.Planet;
             planets.Add(new PlanetDescriptor(
-                Id: nextId++,
+                Id: planetId,
                 Name: name,
                 Kind: kind,
                 SystemCoord: coord,
                 PlanetSeed: planetSeed,
                 BodyKind: bodyKind,
-                ArchetypeId: archetypeId));
+                ArchetypeId: archetypeId,
+                HasRings: hasRings));
             placedPlanets++;
         }
 
@@ -526,10 +534,51 @@ public static partial class StarSystemGenerator
                 moonCoord,
                 moonSeed,
                 PlanetBodyKind.Moon,
-                ArchetypeId: moonArch.Id);
+                ArchetypeId: moonArch.Id,
+                ParentPlanetId: 0);
         }
 
         return null;
+    }
+
+    private static PlanetDescriptor BuildFallbackSystemMoonDescriptor(
+        int moonId,
+        HexCoord moonCoord,
+        WorldSeed seed,
+        WorldSeed systemSeed,
+        bool isOuterSystem)
+    {
+        WorldSeed moonSeed = seed.Derive(0x4D4F_4F4E_4C55_4E41UL);
+        if (!isOuterSystem)
+        {
+            return new PlanetDescriptor(
+                moonId,
+                "Luna",
+                PlanetKind.AridMars,
+                moonCoord,
+                moonSeed,
+                PlanetBodyKind.Moon,
+                ArchetypeId: null,
+                ParentPlanetId: 0);
+        }
+
+        (string archetypeId, string moonName) = OuterMoonSpecs[systemSeed.NextInt(191UL, OuterMoonSpecs.Length)];
+        PlanetKind fallbackKind = archetypeId switch
+        {
+            "planet.volcanic_moon" => PlanetKind.VolcanicToxic,
+            "planet.ice_moon" => PlanetKind.IceWorld,
+            _ => PlanetKind.AridMars,
+        };
+        return new PlanetDescriptor(
+            moonId,
+            moonName,
+            fallbackKind,
+            moonCoord,
+            moonSeed,
+            PlanetBodyKind.Moon,
+            ArchetypeId: null,
+            ParentPlanetId: 0,
+            AllowImplicitCatalogArchetype: false);
     }
 
     private static List<PlanetArchetypeDefinition>? CollectCustomPlanetArchetypes(IGameContentCatalog? contentCatalog)

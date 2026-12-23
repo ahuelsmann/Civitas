@@ -129,8 +129,9 @@ internal sealed partial class WorldMapSceneBuilder
 
         Vector3? revealedSunPos = null;
         Vector3? revealedEarthPos = null;
-        Vector3? revealedMoonPos = null;
         Vector3? revealedMarsPos = null;
+        var revealedBodyById = new Dictionary<int, (HexCoord Coord, Vector3 Pos)>();
+        var revealedMoons = new List<(HexCoord Coord, Vector3 Pos, int? ParentPlanetId)>();
         var discoveredPlanetOrbits = new List<(Vector3 Pos, int Archetype)>();
         int outerPlanetIndex = 0;
 
@@ -202,6 +203,7 @@ internal sealed partial class WorldMapSceneBuilder
                         {
                             Vector3 earthPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.36f);
                             revealedEarthPos = earthPos;
+                            revealedBodyById[0] = (coord, earthPos);
                             if (isHomeSystem)
                             {
                                 if (_visualSkin.UseDetailedCelestialBodies)
@@ -258,45 +260,49 @@ internal sealed partial class WorldMapSceneBuilder
                     case SpaceObjectKind.Moon:
                         {
                             Vector3 moonPos = HexGridLayout.GetHexCenter(coord, SpaceHexRadius, 0.26f);
-                            revealedMoonPos = moonPos;
-                            if (isHomeSystem)
+                            Planet? domainMoon = domainSystem?.FindPlanetAt(coord);
+                            PlanetDescriptor? moonDesc = sysMap.FindMoonAt(coord) ?? (coord == sysMap.MoonCoord ? sysMap.MoonDescriptor : null);
+                            string moonName = domainMoon?.Name ?? moonDesc?.Name ?? (isHomeSystem && coord == sysMap.MoonCoord ? "Luna" : "Moon");
+                            int? parentPlanetId = domainMoon?.ParentPlanetId ?? moonDesc?.ParentPlanetId ?? (coord == sysMap.MoonCoord ? 0 : null);
+                            revealedMoons.Add((coord, moonPos, parentPlanetId));
+
+                            if (isHomeSystem && coord == sysMap.MoonCoord)
                             {
                                 if (_visualSkin.UseDetailedCelestialBodies)
                                 {
-                                    Node3D moonNode = HexMeshBuilder.CreateDetailedMoonNode("Moon", moonPos, 0.22f, unchecked((int)ActiveSeed.Value));
+                                    Node3D moonNode = HexMeshBuilder.CreateDetailedMoonNode("Luna", moonPos, 0.22f, unchecked((int)ActiveSeed.Value));
                                     _starSystemCelestialBodies.AddChild(moonNode);
                                     _spaceAnimator.RegisterMoon(moonNode);
                                 }
                                 else
                                 {
-                                    _starSystemCelestialBodies.AddChild(CreateCelestialBody("Moon", moonPos, 0.20f, new Color(0.82f, 0.85f, 0.90f), emissiveStrength: 0.15f));
+                                    _starSystemCelestialBodies.AddChild(CreateCelestialBody("Luna", moonPos, 0.20f, new Color(0.82f, 0.85f, 0.90f), emissiveStrength: 0.15f));
                                 }
                             }
                             else
                             {
-                                Planet? domainMoon = domainSystem?.FindPlanetAt(coord);
-                                string? moonArchId = domainMoon?.PlanetArchetypeId ?? sysMap.MoonDescriptor?.ArchetypeId;
-                                PlanetKind moonKind = domainMoon?.GenerationKind ?? sysMap.MoonDescriptor?.Kind ?? PlanetKind.AridMars;
+                                string? moonArchId = domainMoon?.PlanetArchetypeId ?? moonDesc?.ArchetypeId;
+                                PlanetKind moonKind = domainMoon?.GenerationKind ?? moonDesc?.Kind ?? PlanetKind.AridMars;
                                 PlanetVisualTheme moonTheme = PlanetVisualArchetypeCatalog.Resolve(
                                     moonArchId,
                                     moonKind,
                                     PlanetBodyKind.Moon,
-                                    planetName: "Moon",
-                                    isHomeSystem: false);
+                                    planetName: moonName,
+                                    isHomeSystem: isHomeSystem);
                                 if (_visualSkin.UseDetailedCelestialBodies)
                                 {
                                     Node3D moonNode = HexMeshBuilder.CreateExoticPlanetNode(
-                                        "Moon",
+                                        moonName,
                                         moonPos,
                                         moonTheme.DefaultRadius,
                                         moonTheme,
                                         unchecked((int)ActiveSeed.Value) ^ (col * 31 + row));
                                     _starSystemCelestialBodies.AddChild(moonNode);
-                                    _spaceAnimator.RegisterMoon(moonNode);
+                                    _spaceAnimator.RegisterMoon(moonNode, phaseOffset: 0.7f + (((col * 17) + row) % 7) * 0.45f);
                                 }
                                 else
                                 {
-                                    _starSystemCelestialBodies.AddChild(CreateCelestialBody("Moon", moonPos, 0.20f, moonTheme.SpherePrimary, emissiveStrength: 0.18f));
+                                    _starSystemCelestialBodies.AddChild(CreateCelestialBody(moonName, moonPos, moonTheme.DefaultRadius, moonTheme.SpherePrimary, emissiveStrength: 0.18f));
                                 }
                             }
 
@@ -309,6 +315,11 @@ internal sealed partial class WorldMapSceneBuilder
                             PlanetDescriptor? descriptor = sysMap.FindPlanetAt(coord);
                             bool isMars = isHomeSystem && sysMap.MarsCoord == coord;
                             string planetDisplayKey = domainPlanet?.Name ?? descriptor?.Name ?? string.Empty;
+                            if ((domainPlanet?.Id ?? descriptor?.Id) is int bodyId)
+                            {
+                                revealedBodyById[bodyId] = (coord, planetPos);
+                            }
+
                             (int archetype, float planetRadius, bool hasRings, Color fallbackColor) =
                                 ResolvePlanetVisualProfile(domainPlanet, descriptor, planetDisplayKey, isHomeSystem, isMars, ref outerPlanetIndex);
                             if (isMars)
@@ -325,30 +336,23 @@ internal sealed partial class WorldMapSceneBuilder
                                 : string.Create(CultureInfo.InvariantCulture, $"OuterPlanet_{col}_{row}");
                             if (_visualSkin.UseDetailedCelestialBodies)
                             {
-                                Node3D outerNode;
-                                if (isHomeSystem)
-                                {
-                                    outerNode = HexMeshBuilder.CreateDetailedOuterPlanetNode(planetNodeName, planetPos, planetRadius, archetype, hasRings);
-                                }
-                                else
-                                {
-                                    PlanetVisualTheme theme = PlanetVisualArchetypeCatalog.Resolve(
-                                        domainPlanet?.PlanetArchetypeId ?? descriptor?.ArchetypeId,
-                                        domainPlanet?.GenerationKind ?? descriptor?.Kind ?? PlanetKind.AridMars,
-                                        domainPlanet?.BodyKind ?? descriptor?.BodyKind ?? PlanetBodyKind.DesertWorld,
-                                        planetDisplayKey,
-                                        isHomeSystem: false);
-                                    bool? exoticRingsOverride = theme.Archetype == PlanetVisualArchetype.GasGiant
-                                        ? hasRings
-                                        : null;
-                                    outerNode = HexMeshBuilder.CreateExoticPlanetNode(
-                                        planetNodeName,
-                                        planetPos,
-                                        theme.DefaultRadius,
-                                        theme,
-                                        unchecked((int)ActiveSeed.Value) ^ (col * 31 + row),
-                                        exoticRingsOverride);
-                                }
+                                PlanetVisualTheme theme = PlanetVisualArchetypeCatalog.Resolve(
+                                    domainPlanet?.PlanetArchetypeId ?? descriptor?.ArchetypeId,
+                                    domainPlanet?.GenerationKind ?? descriptor?.Kind ?? PlanetKind.AridMars,
+                                    domainPlanet?.BodyKind ?? descriptor?.BodyKind ?? PlanetBodyKind.DesertWorld,
+                                    planetDisplayKey,
+                                    isHomeSystem: isHomeSystem);
+                                bool? ringsOverride = (domainPlanet is not null || descriptor is not null)
+                                    ? (domainPlanet?.HasRings ?? descriptor!.HasRings)
+                                    : hasRings;
+                                float nodeRadius = isHomeSystem ? MathF.Max(planetRadius, theme.DefaultRadius) : theme.DefaultRadius;
+                                Node3D outerNode = HexMeshBuilder.CreateExoticPlanetNode(
+                                    planetNodeName,
+                                    planetPos,
+                                    nodeRadius,
+                                    theme,
+                                    unchecked((int)ActiveSeed.Value) ^ (col * 31 + row),
+                                    ringsOverride);
 
                                 _starSystemCelestialBodies.AddChild(outerNode);
                                 _spaceAnimator.RegisterOuterPlanet(outerNode, archetype);
@@ -446,17 +450,42 @@ internal sealed partial class WorldMapSceneBuilder
                         96,
                         planetOrbitColor);
                 }
+            }
 
-                if (revealedMoonPos is { } moonCenter)
+            var drawnMoonOrbits = new HashSet<(HexCoord ParentCoord, int OrbitMilli)>();
+            foreach ((HexCoord mCoord, Vector3 moonCenter, int? parentPlanetId) in revealedMoons)
+            {
+                (HexCoord ParentCoord, Vector3 ParentPos)? parent = null;
+                if (parentPlanetId.HasValue)
+                {
+                    if (revealedBodyById.TryGetValue(parentPlanetId.Value, out (HexCoord Coord, Vector3 Pos) byId))
+                    {
+                        parent = byId;
+                    }
+                }
+                else
+                {
+                    foreach ((HexCoord Coord, Vector3 Pos) body in revealedBodyById.Values)
+                    {
+                        if (body.Coord.DistanceTo(mCoord) == 1)
+                        {
+                            parent = body;
+                            break;
+                        }
+                    }
+                }
+
+                if (parent is { } p)
                 {
                     float moonOrbitR = MathF.Sqrt(
-                        MathF.Pow(moonCenter.X - earthCenter.X, 2.0f) +
-                        MathF.Pow(moonCenter.Z - earthCenter.Z, 2.0f));
-                    if (moonOrbitR > 0.7f)
+                        MathF.Pow(moonCenter.X - p.ParentPos.X, 2.0f) +
+                        MathF.Pow(moonCenter.Z - p.ParentPos.Z, 2.0f));
+                    int orbitMilli = (int)MathF.Round(moonOrbitR * 100.0f);
+                    if (moonOrbitR > 0.7f && drawnMoonOrbits.Add((p.ParentCoord, orbitMilli)))
                     {
                         HexMeshBuilder.AddFlatRing(
                             orbitRingSurface,
-                            new Vector3(earthCenter.X, 0.028f, earthCenter.Z),
+                            new Vector3(p.ParentPos.X, 0.028f, p.ParentPos.Z),
                             moonOrbitR - moonOrbitHalfWidth,
                             moonOrbitR + moonOrbitHalfWidth,
                             0.028f,
@@ -581,7 +610,7 @@ internal sealed partial class WorldMapSceneBuilder
 
             if (string.Equals(planetName, "Uranus", StringComparison.Ordinal))
             {
-                return (2, 0.52f, false, new Color(0.45f, 0.88f, 0.94f));
+                return (2, 0.52f, true, new Color(0.45f, 0.88f, 0.94f));
             }
 
             if (string.Equals(planetName, "Neptune", StringComparison.Ordinal))
@@ -598,14 +627,15 @@ internal sealed partial class WorldMapSceneBuilder
             _ => PlanetBodyKind.Barren,
         };
 
+        bool? modelHasRings = domainPlanet?.HasRings ?? descriptor?.HasRings;
         return bodyKind switch
         {
-            PlanetBodyKind.GasGiant => (0, 0.62f, (domainPlanet?.Id ?? descriptor?.Id ?? outerPlanetIndex++) % 2 == 1, new Color(0.88f, 0.64f, 0.34f)),
-            PlanetBodyKind.DesertWorld => (1, 0.31f, false, new Color(0.86f, 0.38f, 0.22f)),
-            PlanetBodyKind.IceWorld => (outerPlanetIndex++ % 2 == 0 ? 2 : 5, 0.46f, false, new Color(0.42f, 0.82f, 0.96f)),
-            PlanetBodyKind.Volcanic => (4, 0.38f, false, new Color(0.94f, 0.62f, 0.20f)),
-            PlanetBodyKind.Barren => (3, 0.22f, false, new Color(0.58f, 0.62f, 0.68f)),
-            _ => (outerPlanetIndex++ % 6, 0.42f, false, new Color(0.42f, 0.78f, 0.64f)),
+            PlanetBodyKind.GasGiant => (0, 0.62f, modelHasRings ?? ((domainPlanet?.Id ?? descriptor?.Id ?? outerPlanetIndex++) % 2 == 1), new Color(0.88f, 0.64f, 0.34f)),
+            PlanetBodyKind.DesertWorld => (1, 0.31f, modelHasRings ?? false, new Color(0.86f, 0.38f, 0.22f)),
+            PlanetBodyKind.IceWorld => (outerPlanetIndex++ % 2 == 0 ? 2 : 5, 0.46f, modelHasRings ?? false, new Color(0.42f, 0.82f, 0.96f)),
+            PlanetBodyKind.Volcanic => (4, 0.38f, modelHasRings ?? false, new Color(0.94f, 0.62f, 0.20f)),
+            PlanetBodyKind.Barren => (3, 0.22f, modelHasRings ?? false, new Color(0.58f, 0.62f, 0.68f)),
+            _ => (outerPlanetIndex++ % 6, 0.42f, modelHasRings ?? false, new Color(0.42f, 0.78f, 0.64f)),
         };
     }
 

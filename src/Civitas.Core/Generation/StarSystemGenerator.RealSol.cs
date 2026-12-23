@@ -1,3 +1,4 @@
+using Civitas.Core.Catalogs;
 using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 using Civitas.Core.Universe;
@@ -14,17 +15,19 @@ public static partial class StarSystemGenerator
         PlanetBodyKind BodyKind,
         int OrbitPercent,
         long BaseAngleOffsetQ30,
-        ulong SeedSalt);
+        ulong SeedSalt,
+        bool HasRings = false,
+        string? ArchetypeId = null);
 
     private static readonly SolPlanetSpec[] SolOuterGasIceSpecs =
     [
-        new(Id: 4, Name: "Jupiter", Kind: PlanetKind.AridMars, BodyKind: PlanetBodyKind.GasGiant, OrbitPercent: 63, BaseAngleOffsetQ30: DegToQ30(235), SeedSalt: 0x4A55_5049_5445_5205UL),
-        new(Id: 5, Name: "Saturn", Kind: PlanetKind.AridMars, BodyKind: PlanetBodyKind.GasGiant, OrbitPercent: 75, BaseAngleOffsetQ30: DegToQ30(83), SeedSalt: 0x5341_5455_524E_0006UL),
-        new(Id: 6, Name: "Uranus", Kind: PlanetKind.IceWorld, BodyKind: PlanetBodyKind.IceWorld, OrbitPercent: 86, BaseAngleOffsetQ30: DegToQ30(301), SeedSalt: 0x5552_414E_5553_0007UL),
-        new(Id: 7, Name: "Neptune", Kind: PlanetKind.IceWorld, BodyKind: PlanetBodyKind.IceWorld, OrbitPercent: 96, BaseAngleOffsetQ30: DegToQ30(180), SeedSalt: 0x4E45_5054_554E_4508UL),
+        new(Id: 4, Name: "Jupiter", Kind: PlanetKind.AridMars, BodyKind: PlanetBodyKind.GasGiant, OrbitPercent: 63, BaseAngleOffsetQ30: DegToQ30(235), SeedSalt: 0x4A55_5049_5445_5205UL, HasRings: false, ArchetypeId: "planet.gas_giant"),
+        new(Id: 5, Name: "Saturn", Kind: PlanetKind.AridMars, BodyKind: PlanetBodyKind.GasGiant, OrbitPercent: 75, BaseAngleOffsetQ30: DegToQ30(83), SeedSalt: 0x5341_5455_524E_0006UL, HasRings: true, ArchetypeId: "planet.gas_giant"),
+        new(Id: 6, Name: "Uranus", Kind: PlanetKind.IceWorld, BodyKind: PlanetBodyKind.GasGiant, OrbitPercent: 86, BaseAngleOffsetQ30: DegToQ30(301), SeedSalt: 0x5552_414E_5553_0007UL, HasRings: true, ArchetypeId: "planet.ringed_ice_giant"),
+        new(Id: 7, Name: "Neptune", Kind: PlanetKind.IceWorld, BodyKind: PlanetBodyKind.GasGiant, OrbitPercent: 96, BaseAngleOffsetQ30: DegToQ30(180), SeedSalt: 0x4E45_5054_554E_4508UL, HasRings: false, ArchetypeId: "planet.ringed_ice_giant"),
     ];
 
-    private static StarSystemMap GenerateRealSolSystem(HexMapDimensions dimensions, WorldSeed seed)
+    private static StarSystemMap GenerateRealSolSystem(HexMapDimensions dimensions, WorldSeed seed, IGameContentCatalog? contentCatalog)
     {
         WorldSeed systemSeed = seed.Derive(0x5354_4152_5359_5301UL);
         var objects = new SpaceObjectKind[dimensions.TotalTiles];
@@ -181,7 +184,8 @@ public static partial class StarSystemGenerator
                 requiredSmallerTiers: 0,
                 requiredLargerTiers: remainingOuter,
                 requireEarthNeighborPreserved: null,
-                objects);
+                objects,
+                requireBeltGapAboveMin: i == 0 && (dimensions.Width > 15 || dimensions.Height > 11));
 
             objects[dimensions.ResolveAxialIndex(planetCoord, out _)] = SpaceObjectKind.Planet;
             prevOuterNorm2 = ComputeHexNorm2(sunCoord, planetCoord);
@@ -190,14 +194,32 @@ public static partial class StarSystemGenerator
                 jupiterNorm2 = prevOuterNorm2;
             }
 
+            string? resolvedPlanetArchetypeId = spec.ArchetypeId is not null &&
+                (contentCatalog is null ||
+                 (contentCatalog.TryGetPlanetArchetype(spec.ArchetypeId, out PlanetArchetypeDefinition? planetArch) &&
+                  planetArch.BodyKind == spec.BodyKind))
+                ? spec.ArchetypeId
+                : null;
             planets.Add(new PlanetDescriptor(
                 Id: spec.Id,
                 Name: spec.Name,
                 Kind: spec.Kind,
                 SystemCoord: planetCoord,
                 PlanetSeed: seed.Derive(spec.SeedSalt),
-                BodyKind: spec.BodyKind));
+                BodyKind: spec.BodyKind,
+                ArchetypeId: resolvedPlanetArchetypeId,
+                HasRings: spec.HasRings));
         }
+
+        // 6. Place iconic Sol moons (Luna + Io, Europa, Ganymede, Titan, Enceladus, Triton) around parent planets.
+        List<PlanetDescriptor> moons = BuildAndPlaceSolMoons(
+            dimensions,
+            systemSeed,
+            seed,
+            objects,
+            moonCoord,
+            planets,
+            contentCatalog);
 
         fog.RevealRadius(sunCoord, 0);
         fog.RevealRadius(earthCoord, 0);
@@ -219,7 +241,9 @@ public static partial class StarSystemGenerator
             moonCoord,
             [.. planets],
             marsCoord,
-            [sunCoord]);
+            [sunCoord],
+            moonDescriptor: moons[0],
+            moons: [.. moons]);
     }
 
     private static HexCoord PickSolMarsCoord(
@@ -309,7 +333,8 @@ public static partial class StarSystemGenerator
         HexCoord? requireEarthNeighborPreserved,
         SpaceObjectKind[] objects,
         long requiredLargerInnerTiersBelow = 0L,
-        int minLargerInnerTiers = 0)
+        int minLargerInnerTiers = 0,
+        bool requireBeltGapAboveMin = false)
     {
         long targetCosQ30 = DeterministicNoise.CosQ30(targetAngleQ30);
         long targetSinQ30 = DeterministicNoise.SinQ30(targetAngleQ30);
@@ -350,6 +375,12 @@ public static partial class StarSystemGenerator
 
                 if (minLargerInnerTiers > 0 &&
                     CountDistinctEmptyTiersBetween(dimensions, sunCoord, objects, norm2, requiredLargerInnerTiersBelow, candidate) < minLargerInnerTiers)
+                {
+                    continue;
+                }
+
+                if (requireBeltGapAboveMin &&
+                    CountDistinctEmptyTiersBetween(dimensions, sunCoord, objects, minNorm2Exclusive, norm2, candidate) < 1)
                 {
                     continue;
                 }
@@ -425,9 +456,31 @@ public static partial class StarSystemGenerator
             objects[dimensions.ResolveAxialIndex(jumpGateCoord.Value, out _)] = SpaceObjectKind.JumpGate;
         }
 
-        // Main Asteroid Belt between Mars and Jupiter, plus subtle outer Nebula pockets.
-        long beltMinMilli = marsMilli + 350L;
-        long beltMaxMilli = Math.Max(beltMinMilli + 600L, jupiterMilli - 350L);
+        // Main Asteroid Belt between Mars and Jupiter (strictly between whenever intermediate hex tiers exist),
+        // plus subtle outer Nebula pockets.
+        long marsToJupiterMilli = jupiterMilli - marsMilli;
+        long beltMinMilli = marsToJupiterMilli > 700L ? marsMilli + 350L : marsMilli + 1L;
+        long beltMaxMilli = marsToJupiterMilli > 700L ? jupiterMilli - 350L : Math.Max(beltMinMilli, jupiterMilli - 1L);
+        bool hasStrictBeltTier = false;
+        foreach ((_, _, long rMilli, _) in emptyCoords)
+        {
+            if (rMilli >= beltMinMilli && rMilli <= beltMaxMilli)
+            {
+                hasStrictBeltTier = true;
+                break;
+            }
+        }
+
+        if (!hasStrictBeltTier && dimensions.Width <= 15 && dimensions.Height <= 11)
+        {
+            // On the minimum 15x11 golden layout Mars (norm2=21) and Jupiter (norm2=27) occupy consecutive
+            // Eisenstein hex norm2 rings (no integer 3*(a^2+ab+b^2) exists between 21 and 27); match
+            // baseline 15x11 behavior at Jupiter's tightest radial tier while larger grids stay strictly between.
+            beltMaxMilli = Math.Max(beltMinMilli, jupiterMilli);
+        }
+
+        bool placedAnyBeltTile = false;
+        (HexCoord Coord, ulong Hash)? fallbackBeltCandidate = null;
         foreach ((HexCoord coord, int dist, long rMilli, ulong hash) in emptyCoords)
         {
             int idx = dimensions.ResolveAxialIndex(coord, out _);
@@ -437,14 +490,25 @@ public static partial class StarSystemGenerator
             }
 
             int rollPermille = (int)(((hash >> 32) * 1000UL) >> 32);
-            if (rMilli >= beltMinMilli && rMilli <= beltMaxMilli && rollPermille < 260)
+            bool inBeltBand = rMilli >= beltMinMilli && rMilli <= beltMaxMilli;
+            if (inBeltBand && rollPermille < 260)
             {
                 objects[idx] = SpaceObjectKind.AsteroidBelt;
+                placedAnyBeltTile = true;
             }
             else if (dist >= 6 && rollPermille >= 925)
             {
                 objects[idx] = SpaceObjectKind.Nebula;
             }
+            else if (inBeltBand && (fallbackBeltCandidate is null || hash < fallbackBeltCandidate.Value.Hash))
+            {
+                fallbackBeltCandidate = (coord, hash);
+            }
+        }
+
+        if (!placedAnyBeltTile && fallbackBeltCandidate.HasValue)
+        {
+            objects[dimensions.ResolveAxialIndex(fallbackBeltCandidate.Value.Coord, out _)] = SpaceObjectKind.AsteroidBelt;
         }
     }
 

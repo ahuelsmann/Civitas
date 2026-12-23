@@ -551,20 +551,25 @@ public sealed partial class StarSystemTurnSession
 
         if (occupant == SpaceObjectKind.Moon)
         {
-            PlanetDescriptor? mapMoon = Map.MoonDescriptor;
-            string requestedMoonArchId = mapMoon?.ArchetypeId ?? "planet.lunar_moon";
-            string? resolvedMoonArchId = ContentCatalog.TryGetPlanetArchetype(requestedMoonArchId, out PlanetArchetypeDefinition? moonArch) &&
+            PlanetDescriptor? mapMoon = Map.FindMoonAt(canonicalCoord)
+                ?? (canonicalCoord == Map.MoonCoord ? Map.MoonDescriptor : null);
+            string? requestedMoonArchId = mapMoon is not null ? mapMoon.ArchetypeId : "planet.lunar_moon";
+            string? resolvedMoonArchId = requestedMoonArchId is not null &&
+                ContentCatalog.TryGetPlanetArchetype(requestedMoonArchId, out PlanetArchetypeDefinition? moonArch) &&
                 moonArch.BodyKind == PlanetBodyKind.Moon
                     ? requestedMoonArchId
                     : null;
             descriptor = new PlanetDescriptor(
-                Id: Map.Planets.Count,
+                Id: mapMoon?.Id ?? Map.Planets.Count,
                 Name: mapMoon?.Name ?? "Luna",
                 Kind: mapMoon?.Kind ?? PlanetKind.AridMars,
                 SystemCoord: canonicalCoord,
                 PlanetSeed: mapMoon?.PlanetSeed ?? Map.Seed.Derive(0x4D4F_4F4E_4C55_4E41UL),
                 BodyKind: PlanetBodyKind.Moon,
-                ArchetypeId: resolvedMoonArchId);
+                ArchetypeId: resolvedMoonArchId,
+                HasRings: mapMoon?.HasRings ?? false,
+                ParentPlanetId: mapMoon?.ParentPlanetId,
+                AllowImplicitCatalogArchetype: mapMoon?.AllowImplicitCatalogArchetype ?? true);
             return true;
         }
 
@@ -582,18 +587,20 @@ public sealed partial class StarSystemTurnSession
         PlanetBodyKind legacyBodyKind = Map.GetObject(descriptor.SystemCoord) == SpaceObjectKind.Moon
             ? PlanetBodyKind.Moon
             : descriptor.BodyKind ?? UniverseBuilder.MapBodyKind(descriptor, isHomeworld: false);
-        bodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(
+        bodyKind = UniverseBuilder.ResolveBodyArchetypeOrFallback(
             ContentCatalog,
             descriptor.Kind,
             legacyBodyKind,
             descriptor.ArchetypeId,
+            descriptor.AllowImplicitCatalogArchetype,
             out resolvedArchetypeId);
         surfaceDimensions = GameContentCatalog.ResolveBodyPlanetDimensions(
             ContentCatalog,
             descriptor.Kind,
             bodyKind,
             resolvedArchetypeId,
-            PlanetDimensions);
+            PlanetDimensions,
+            descriptor.AllowImplicitCatalogArchetype);
         preserveLegacyKindWhenImplicit = string.IsNullOrWhiteSpace(descriptor.ArchetypeId);
     }
 
@@ -632,7 +639,8 @@ public sealed partial class StarSystemTurnSession
             contentCatalog: ContentCatalog,
             planetArchetypeId: resolvedArchetypeId,
             preserveLegacyKindWhenImplicit: preserveLegacyKindWhenImplicit,
-            useParallel: true);
+            useParallel: true,
+            allowImplicitCatalogArchetype: descriptor.AllowImplicitCatalogArchetype);
         var starterStockpile = new ResourceStockpile(food: 12, materials: 10, energy: 6, credits: 16);
         int startingSettlerMp = ContentCatalog.TryGetUnitVariant(Civitas.Core.Units.UnitKind.Settler, PlanetTurnSession.PlayerCivilizationId, out UnitDefinition? settlerDef)
             ? settlerDef.MovementPoints

@@ -189,6 +189,11 @@ public partial class Main
             return null;
         }
 
+        if (map.FindMoonAt(canonical) is { } explicitMoon)
+        {
+            return explicitMoon;
+        }
+
         if (canonical == map.MoonCoord && map.MoonDescriptor is not null)
         {
             return map.MoonDescriptor;

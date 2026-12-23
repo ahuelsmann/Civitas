@@ -258,7 +258,9 @@ public static class UniverseBuilder
                 existingMap: isHomeworld ? homePlanetMap : null,
                 contentCatalog: contentCatalog,
                 planetArchetypeId: isHomeworld ? homePlanetMap.PlanetArchetypeId : resolvedArchetypeId,
-                preserveLegacyKindWhenImplicit: !isHomeworld && string.IsNullOrWhiteSpace(descriptor.ArchetypeId));
+                preserveLegacyKindWhenImplicit: !isHomeworld && string.IsNullOrWhiteSpace(descriptor.ArchetypeId),
+                hasRings: descriptor.HasRings,
+                parentPlanetId: descriptor.ParentPlanetId);
 
             planets.Add(planet);
             if (isHomeworld)
@@ -267,11 +269,14 @@ public static class UniverseBuilder
             }
         }
 
-        string? requestedHomeMoonArchetypeId = contentCatalog is null ||
-            (contentCatalog.TryGetPlanetArchetype("planet.lunar_moon", out PlanetArchetypeDefinition? homeMoonArch) &&
-             homeMoonArch.BodyKind == PlanetBodyKind.Moon)
-            ? "planet.lunar_moon"
-            : null;
+        if (earth is null)
+        {
+            throw new ArgumentException(
+                "Home StarSystemMap must include homeworld PlanetDescriptor with Id 0.",
+                nameof(homeStarSystemMap));
+        }
+
+        string? requestedHomeMoonArchetypeId = ResolveMoonArchetypeId(contentCatalog, "planet.lunar_moon");
         PlanetBodyKind homeMoonBodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(
             contentCatalog,
             PlanetKind.AridMars,
@@ -296,13 +301,48 @@ public static class UniverseBuilder
             existingMap: null,
             contentCatalog: contentCatalog,
             planetArchetypeId: homeMoonArchetypeId,
-            preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(requestedHomeMoonArchetypeId)));
+            preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(requestedHomeMoonArchetypeId),
+            hasRings: false,
+            parentPlanetId: earth.Id));
 
-        if (earth is null)
+        foreach (PlanetDescriptor moonDesc in homeStarSystemMap.Moons)
         {
-            throw new ArgumentException(
-                "Home StarSystemMap must include homeworld PlanetDescriptor with Id 0.",
-                nameof(homeStarSystemMap));
+            if (moonDesc.SystemCoord == homeStarSystemMap.MoonCoord)
+            {
+                continue;
+            }
+
+            string? requestedMoonArchId = ResolveMoonArchetypeId(contentCatalog, moonDesc.ArchetypeId);
+            PlanetBodyKind moonBodyKind = ResolveBodyArchetypeOrFallback(
+                contentCatalog,
+                moonDesc.Kind,
+                moonDesc.BodyKind ?? PlanetBodyKind.Moon,
+                requestedMoonArchId,
+                moonDesc.AllowImplicitCatalogArchetype,
+                out string? resolvedMoonArchId);
+            HexMapDimensions extraMoonDims = GameContentCatalog.ResolveBodyPlanetDimensions(
+                contentCatalog,
+                moonDesc.Kind,
+                moonBodyKind,
+                resolvedMoonArchId,
+                homePlanetMap.Dimensions,
+                moonDesc.AllowImplicitCatalogArchetype);
+            planets.Add(new Planet(
+                id: planets.Count,
+                name: moonDesc.Name,
+                planetSeed: moonDesc.PlanetSeed,
+                coord: moonDesc.SystemCoord,
+                bodyKind: moonBodyKind,
+                generationKind: moonDesc.Kind,
+                mapDimensions: extraMoonDims,
+                isHomeworld: false,
+                existingMap: null,
+                contentCatalog: contentCatalog,
+                planetArchetypeId: resolvedMoonArchId,
+                preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(requestedMoonArchId),
+                hasRings: moonDesc.HasRings,
+                parentPlanetId: moonDesc.ParentPlanetId,
+                allowImplicitCatalogArchetype: moonDesc.AllowImplicitCatalogArchetype));
         }
 
         var system = new StarSystem(
@@ -318,6 +358,46 @@ public static class UniverseBuilder
             footprintTiles: footprint);
 
         return (system, earth);
+    }
+
+    /// <summary>
+    /// Resolves catalog archetype and body kind, or preserves <paramref name="legacyBodyKind"/>
+    /// when implicit catalog resolution is disabled and no explicit archetype is provided.
+    /// </summary>
+    public static PlanetBodyKind ResolveBodyArchetypeOrFallback(
+        IGameContentCatalog? contentCatalog,
+        PlanetKind kind,
+        PlanetBodyKind legacyBodyKind,
+        string? requestedArchetypeId,
+        bool allowImplicitCatalogArchetype,
+        out string? resolvedArchetypeId)
+    {
+        if (!allowImplicitCatalogArchetype && requestedArchetypeId is null)
+        {
+            resolvedArchetypeId = null;
+            return legacyBodyKind;
+        }
+
+        return GameContentCatalog.ResolveArchetypeAndBodyKind(
+            contentCatalog,
+            kind,
+            legacyBodyKind,
+            requestedArchetypeId,
+            out resolvedArchetypeId);
+    }
+
+    private static string? ResolveMoonArchetypeId(IGameContentCatalog? contentCatalog, string? requestedArchetypeId)
+    {
+        if (string.IsNullOrWhiteSpace(requestedArchetypeId))
+        {
+            return null;
+        }
+
+        return contentCatalog is null ||
+            (contentCatalog.TryGetPlanetArchetype(requestedArchetypeId, out PlanetArchetypeDefinition? moonArch) &&
+             moonArch.BodyKind == PlanetBodyKind.Moon)
+            ? requestedArchetypeId
+            : null;
     }
 
     private static StarSystem BuildOuterStarSystem(
@@ -471,33 +551,31 @@ public static class UniverseBuilder
                 existingMap: null,
                 contentCatalog: contentCatalog,
                 planetArchetypeId: resolvedArchetypeId,
-                preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(descriptor.ArchetypeId));
+                preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(descriptor.ArchetypeId),
+                hasRings: descriptor.HasRings);
         }
 
-        PlanetDescriptor? previewMoon = previewMap.MoonDescriptor;
-        string? requestedOuterMoonArchetypeId = previewMoon?.ArchetypeId ??
-            (contentCatalog is null ||
-             (contentCatalog.TryGetPlanetArchetype("planet.lunar_moon", out PlanetArchetypeDefinition? outerMoonArch) &&
-              outerMoonArch.BodyKind == PlanetBodyKind.Moon)
-                ? "planet.lunar_moon"
-                : null);
-        PlanetKind moonGenKind = previewMoon?.Kind ?? PlanetKind.AridMars;
-        PlanetBodyKind outerMoonBodyKind = GameContentCatalog.ResolveArchetypeAndBodyKind(
+        PlanetDescriptor previewMoon = previewMap.MoonDescriptor ?? previewMap.FindMoonAt(previewMap.MoonCoord)!;
+        string? requestedOuterMoonArchetypeId = previewMoon.ArchetypeId;
+        PlanetKind moonGenKind = previewMoon.Kind;
+        PlanetBodyKind outerMoonBodyKind = ResolveBodyArchetypeOrFallback(
             contentCatalog,
             moonGenKind,
-            previewMoon?.BodyKind ?? PlanetBodyKind.Moon,
+            previewMoon.BodyKind ?? PlanetBodyKind.Moon,
             requestedOuterMoonArchetypeId,
+            previewMoon.AllowImplicitCatalogArchetype,
             out string? outerMoonArchetypeId);
         HexMapDimensions moonDims = GameContentCatalog.ResolveBodyPlanetDimensions(
             contentCatalog,
             moonGenKind,
             outerMoonBodyKind,
             outerMoonArchetypeId,
-            planetDimensions);
+            planetDimensions,
+            previewMoon.AllowImplicitCatalogArchetype);
         planets[previewMap.Planets.Count] = new Planet(
             id: previewMap.Planets.Count,
-            name: previewMoon?.Name ?? "Luna",
-            planetSeed: previewMoon?.PlanetSeed ?? previewMap.Seed.Derive(0x4D4F_4F4E_4C55_4E41UL),
+            name: previewMoon.Name,
+            planetSeed: previewMoon.PlanetSeed,
             coord: previewMap.MoonCoord,
             bodyKind: outerMoonBodyKind,
             generationKind: moonGenKind,
@@ -506,7 +584,9 @@ public static class UniverseBuilder
             existingMap: null,
             contentCatalog: contentCatalog,
             planetArchetypeId: outerMoonArchetypeId,
-            preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(requestedOuterMoonArchetypeId));
+            preserveLegacyKindWhenImplicit: string.IsNullOrWhiteSpace(requestedOuterMoonArchetypeId),
+            parentPlanetId: previewMoon.ParentPlanetId,
+            allowImplicitCatalogArchetype: previewMoon.AllowImplicitCatalogArchetype);
 
         return planets;
     }

@@ -249,12 +249,19 @@ internal sealed partial class WorldMapSceneBuilder
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            PlanetVisualTheme resolvedTheme = PlanetVisualArchetypeCatalog.Resolve(
+                map.PlanetArchetypeId,
+                map.Kind,
+                spec.BodyKind,
+                spec.Descriptor.Name,
+                spec.IsHomeSystem);
             var field = new ContinuousTerrainField(
                 resolvedTerrain,
                 map,
                 spec.BodyKind,
                 skin,
                 PlanetHexRadius,
+                resolvedTheme,
                 cancellationToken);
 
             ContinuousTerrainMeshBuilder.PlanetTerrainChunkBuffers chunkBuffers =

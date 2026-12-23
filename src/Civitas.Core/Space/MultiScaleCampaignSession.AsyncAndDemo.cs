@@ -19,7 +19,8 @@ public readonly record struct PlanetSurfacePreparationSpec(
     HexMapDimensions Dimensions,
     bool IsAlreadyMaterialized,
     string? PlanetArchetypeId = null,
-    bool PreserveLegacyKindWhenImplicit = true);
+    bool PreserveLegacyKindWhenImplicit = true,
+    bool IsHomeSystem = false);
 
 public sealed partial class MultiScaleCampaignSession
 {
@@ -120,7 +121,8 @@ public sealed partial class MultiScaleCampaignSession
                 PlanetDimensions,
                 IsAlreadyMaterialized: true,
                 PlanetArchetypeId: HomePlanetMap.PlanetArchetypeId,
-                PreserveLegacyKindWhenImplicit: false);
+                PreserveLegacyKindWhenImplicit: false,
+                IsHomeSystem: true);
             return true;
         }
 
@@ -147,7 +149,8 @@ public sealed partial class MultiScaleCampaignSession
             surfaceDimensions,
             alreadyMaterialized,
             planetArchetypeId,
-            preserveLegacyKindWhenImplicit);
+            preserveLegacyKindWhenImplicit,
+            IsHomeSystem: ReferenceEquals(ActiveStarSystemSession, HomeStarSystemSession));
         return true;
     }
 
@@ -170,7 +173,8 @@ public sealed partial class MultiScaleCampaignSession
             planetArchetypeId: spec.PlanetArchetypeId ?? spec.Descriptor.ArchetypeId,
             preserveLegacyKindWhenImplicit: spec.PreserveLegacyKindWhenImplicit,
             useParallel: true,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            allowImplicitCatalogArchetype: spec.Descriptor.AllowImplicitCatalogArchetype);
 
     /// <summary>
     /// Attaches a background-generated <paramref name="prebuiltMap"/> to <see cref="ActiveStarSystemSession"/>
@@ -228,10 +232,11 @@ public sealed partial class MultiScaleCampaignSession
 
         StarSystemMap sysMap = ActiveStarSystemSession.Map;
         var candidates = new List<(HexCoord Coord, int Dist, int Priority)>();
+        var seenCoords = new HashSet<HexCoord>();
 
         void Consider(HexCoord coord, int priority)
         {
-            if (coord == centerPlanetCoord)
+            if (coord == centerPlanetCoord || !seenCoords.Add(coord))
             {
                 return;
             }
@@ -249,7 +254,12 @@ public sealed partial class MultiScaleCampaignSession
             Consider(planet.SystemCoord, planet.Id);
         }
 
-        Consider(sysMap.MoonCoord, sysMap.Planets.Count);
+        foreach (PlanetDescriptor moon in sysMap.Moons)
+        {
+            Consider(moon.SystemCoord, moon.Id);
+        }
+
+        Consider(sysMap.MoonCoord, sysMap.Planets.Count + sysMap.Moons.Count);
 
         candidates.Sort(static (a, b) =>
         {
@@ -302,6 +312,11 @@ public sealed partial class MultiScaleCampaignSession
         foreach (PlanetDescriptor planet in sysMap.Planets)
         {
             sysSession.Fog.RevealRadius(planet.SystemCoord, 0);
+        }
+
+        foreach (PlanetDescriptor moon in sysMap.Moons)
+        {
+            sysSession.Fog.RevealRadius(moon.SystemCoord, 0);
         }
 
         sysSession.Fog.RevealRadius(sysMap.MoonCoord, 0);

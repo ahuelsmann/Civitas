@@ -329,6 +329,8 @@ internal static partial class BiomePropMeshBuilder
             case PlanetVisualArchetype.CryoWorld:
             case PlanetVisualArchetype.IceMoon:
             case PlanetVisualArchetype.RingedIceGiant:
+            case PlanetVisualArchetype.Uranus:
+            case PlanetVisualArchetype.Neptune:
                 CollectCryoWorldClusters(chunks, terrain, field, hexCenter, hexRadius, tileBaseAngle, rng, leaveCenterClear, tileOccupied, ref tileOccupiedCount, chunkX, chunkZ);
                 break;
 
