@@ -667,37 +667,4 @@ public partial class Main
 
         RefreshHudAndWorld(refreshPlanetVisuals: false);
     }
-
-    private void ToggleViewModeFromAction()
-    {
-        if (!IsExternalCameraDragActive())
-        {
-            _cameraRig.ToggleViewMode();
-        }
-    }
-
-    private void AlignToNorthFromAction()
-    {
-        if (!IsExternalCameraDragActive())
-        {
-            _cameraRig.AlignToNorth();
-        }
-    }
-
-    private static bool TryMapLedgerTab(Key keycode, out LedgerTabKind tab)
-    {
-        LedgerTabKind? mapped = keycode switch
-        {
-            Key.F1 => LedgerTabKind.Overview,
-            Key.F2 => LedgerTabKind.Economy,
-            Key.F3 => LedgerTabKind.Sites,
-            Key.F4 => LedgerTabKind.Borders,
-            Key.F5 => LedgerTabKind.Diplomacy,
-            Key.F6 => LedgerTabKind.Trees,
-            Key.F7 => LedgerTabKind.Rankings,
-            _ => null,
-        };
-        tab = mapped ?? default;
-        return mapped.HasValue;
-    }
 }
