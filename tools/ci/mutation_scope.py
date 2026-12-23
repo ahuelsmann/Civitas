@@ -1,6 +1,11 @@
 """Classify a Git raw diff for the Civitas Core mutation gate."""
-from pathlib import PurePosixPath
+import html
+import json
+import os
+from pathlib import Path, PurePosixPath
 import re
+import subprocess
+import sys
 
 CLIENT_PREFIX = "src/Civitas.Client/"
 CHANGELOG = "CHANGELOG.md"
@@ -33,7 +38,11 @@ def client_only_paths(raw_diff: bytes) -> list[str]:
             path = raw_path.decode("utf-8")
         except UnicodeDecodeError:
             return []
-        if "\\" in path or any(part in {"", ".", ".."} for part in path.split("/")):
+        if (
+            "\\" in path
+            or any(ord(char) < 32 or ord(char) == 127 for char in path)
+            or any(part in {"", ".", ".."} for part in path.split("/"))
+        ):
             return []
         if path != CHANGELOG:
             if not path.startswith(CLIENT_PREFIX):
@@ -46,3 +55,96 @@ def client_only_paths(raw_diff: bytes) -> list[str]:
     if not any(path.startswith(CLIENT_PREFIX) for path in changed_paths):
         return []
     return changed_paths
+
+
+FULL = "full"
+VERIFIED_CLIENT_ONLY = "verified-client-only"
+CORE_PROJECT = Path("src/Civitas.Core/Civitas.Core.csproj")
+CORE_TEST_PROJECT = Path("tests/Civitas.Core.Tests/Civitas.Core.Tests.csproj")
+CORE_REFERENCES = {CORE_TEST_PROJECT: {CORE_PROJECT}, CORE_PROJECT: set()}
+SOURCE_ITEMS = ("Compile", "EmbeddedResource", "Content", "AdditionalFiles", "Analyzer", "None")
+
+
+def command(*args: str) -> bytes:
+    return subprocess.check_output(args, stderr=subprocess.PIPE, timeout=30)
+
+
+def check_core_graph() -> None:
+    """Fail closed if the evaluated mutation projects gain unapproved inputs."""
+    root = Path.cwd()
+    client = (root / CLIENT_PREFIX).resolve()
+    for project, expected in CORE_REFERENCES.items():
+        data = json.loads(command(
+            "dotnet", "msbuild", str(project), "-nologo", "-p:Configuration=Release",
+            "-p:TargetFramework=net10.0", "-getItem:" + ",".join(("ProjectReference", *SOURCE_ITEMS)),
+        ))
+        items = data["Items"]
+        references = {Path(item["FullPath"]).resolve() for item in items["ProjectReference"]}
+        if references != {(root / path).resolve() for path in expected}:
+            raise ValueError(f"{project}: unexpected Core mutation project references")
+        for item_type in SOURCE_ITEMS:
+            if any(Path(item["FullPath"]).resolve().is_relative_to(client) for item in items[item_type]):
+                raise ValueError(f"{project}: {item_type} item depends on client files")
+
+
+def git_oid(ref: str) -> str:
+    value = command("git", "rev-parse", "--verify", ref + "^{commit}").decode("ascii").strip()
+    if not re.fullmatch(r"[a-f0-9]{40}", value):
+        raise ValueError("Invalid commit ID")
+    return value
+
+
+def preflight(expected_head: str) -> tuple[str, str, str, list[str], str]:
+    """Use only the canonical main fetched by checkout and the promised run HEAD."""
+    base = head = "unknown"
+    paths = []
+    try:
+        head = git_oid("HEAD")
+        base = git_oid("refs/remotes/origin/main")
+        if head != expected_head:
+            return FULL, base, head, paths, "Checked-out commit differs from run head"
+        command("git", "merge-base", "--is-ancestor", base, head)
+        raw_diff = command("git", "diff", "--raw", "-z", "--no-renames", "--no-ext-diff", base, head, "--")
+        paths = [os.fsdecode(path) for path in raw_diff.split(b"\0")[1:-1:2]]
+        if not client_only_paths(raw_diff):
+            return FULL, base, head, paths, "Comparison is empty or contains unapproved changes"
+        check_core_graph()
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        return FULL, base, head, paths, "Comparison or Core project graph could not be verified"
+    return VERIFIED_CLIENT_ONLY, base, head, paths, "No Core-relevant changes"
+
+
+def gate_mode(preflight_result: str, scope: str, matrix_result: str) -> str:
+    verified_skip = preflight_result == "success" and scope == VERIFIED_CLIENT_ONLY
+    if verified_skip and matrix_result == "skipped":
+        return "skip"
+    if matrix_result == "success":
+        return FULL
+    raise ValueError(f"Core mutation matrix did not succeed: {matrix_result}")
+
+
+def append_output(content: str) -> None:
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+        output.write(content + "`n")
+
+
+def write_preflight() -> None:
+    scope, base, head, paths, reason = preflight(os.environ["GITHUB_SHA"])
+    append_output(f"scope={scope}")
+    with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
+        summary.write(f"### Core mutation scope\n\n{reason}.\n\nBase: `{base}`  \nHead: `{head}`\n")
+        if paths:
+            listed = "`n".join(html.escape(json.dumps(path, ensure_ascii=True)) for path in paths)
+            summary.write(f"\nChanged paths:\n\n<pre>{listed}</pre>\n")
+
+
+if __name__ == "__main__":
+    match sys.argv[1:]:
+        case ["preflight"]:
+            write_preflight()
+        case ["check-graph"]:
+            check_core_graph()
+        case ["gate", decision, scope, matrix]:
+            append_output(f"mode={gate_mode(decision, scope, matrix)}")
+        case _:
+            sys.exit("Expected preflight, check-graph, or gate <preflight-result> <scope> <matrix-result>")

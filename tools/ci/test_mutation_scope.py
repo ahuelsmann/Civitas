@@ -1,7 +1,11 @@
 """Regression cases for deciding whether a raw diff touches Core inputs."""
+import json
+from pathlib import Path
+import subprocess
 import unittest
+from unittest.mock import patch
 
-from mutation_scope import client_only_paths
+from mutation_scope import check_core_graph, client_only_paths, gate_mode, preflight
 
 
 CLIENT = b"src/Civitas.Client/Camera.cs"
@@ -56,6 +60,55 @@ class MutationScopeTests(unittest.TestCase):
         ):
             with self.subTest(raw_diff=raw_diff):
                 self.assertEqual(client_only_paths(raw_diff), [])
+
+
+    def test_only_explicit_verified_preflight_can_replace_skipped_matrix(self):
+        decision = "verified-client-only"
+        self.assertEqual(gate_mode("success", decision, "skipped"), "skip")
+        for preflight_result, scope in (
+            ("skipped", ""), ("failure", decision), ("success", ""), ("success", "full")
+        ):
+            with self.subTest(preflight_result=preflight_result, scope=scope):
+                self.assertEqual(gate_mode(preflight_result, scope, "success"), "full")
+                with self.assertRaisesRegex(ValueError, "matrix did not succeed"):
+                    gate_mode(preflight_result, scope, "skipped")
+        for matrix_result in ("failure", "cancelled", ""):
+            with self.assertRaisesRegex(ValueError, "matrix did not succeed"):
+                gate_mode("success", decision, matrix_result)
+
+    def test_stale_base_or_unexpected_head_cannot_skip(self):
+        head, base = "a" * 40, "b" * 40
+        rejected_ancestry = subprocess.CalledProcessError(1, ["git", "merge-base"])
+        with patch("mutation_scope.git_oid", side_effect=[head, base]), patch(
+            "mutation_scope.command", side_effect=rejected_ancestry
+        ) as git:
+            self.assertEqual(preflight(head)[:3], ("full", base, head))
+            git.assert_called_once_with("git", "merge-base", "--is-ancestor", base, head)
+        with patch("mutation_scope.git_oid", side_effect=[head, base]), patch("mutation_scope.command") as git:
+            self.assertEqual(preflight("c" * 40)[:3], ("full", base, head))
+            git.assert_not_called()
+
+    def test_client_diff_requires_verified_core_graph(self):
+        head, base = "a" * 40, "b" * 40
+        for error, expected in ((None, "verified-client-only"), (ValueError("Unknown graph"), "full")):
+            with self.subTest(error=error), patch("mutation_scope.git_oid", side_effect=[head, base]), patch(
+                "mutation_scope.command", side_effect=[b"", entry(CLIENT)]
+            ), patch("mutation_scope.check_core_graph", side_effect=error):
+                self.assertEqual(preflight(head)[:4], (expected, base, head, [CLIENT.decode()]))
+
+    def test_mutation_graph_rejects_references_or_links_into_client(self):
+        client = str(Path.cwd() / "src/Civitas.Client/Camera.cs")
+        core = str(Path.cwd() / "src/Civitas.Core/Civitas.Core.csproj")
+        items = {name: [] for name in ("ProjectReference", "Compile", "EmbeddedResource", "Content",
+                                       "AdditionalFiles", "Analyzer", "None")}
+        for source_item, project in (("ProjectReference", client), ("Compile", core)):
+            graph = {**items, "ProjectReference": [{"FullPath": project}]}
+            if source_item == "Compile":
+                graph[source_item] = [{"FullPath": client}]
+            with self.subTest(source_item=source_item), patch(
+                "mutation_scope.command", return_value=json.dumps({"Items": graph}).encode()
+            ), self.assertRaisesRegex(ValueError, "project references|depends on client"):
+                check_core_graph()
 
 
 if __name__ == "__main__":
