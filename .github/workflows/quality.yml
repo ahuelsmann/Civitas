@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      run_full_mutation:
+        description: 'Run full 16-shard Civitas.Core mutation matrix (60+ min)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -52,7 +58,9 @@ jobs:
         env:
           DOTNET_NOLOGO: 'true'
         run: |
+          python3 -B tools/ci/test_mutation.py
           python3 -B tools/ci/test_mutation_scope.py
+          python3 -B tools/ci/test_mutation_diff.py
           python3 -B tools/ci/mutation_scope.py check-graph
 
       - name: Verify C# whitespace formatting
@@ -93,9 +101,55 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  mutation-diff:
+    name: Diff Mutation Testing (Stryker.NET)
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.run_full_mutation }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify changed C# source files
+        id: diff
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: python3 -B tools/ci/mutation_diff.py inspect
+
+      - name: Setup .NET SDK
+        if: steps.diff.outputs.has_changes == 'true'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Run Diff-Stryker on changed source files
+        if: steps.diff.outputs.has_changes == 'true'
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: python3 -B tools/ci/mutation_diff.py run
+
+      - name: Archive Diff-Stryker reports
+        if: always() && steps.diff.outputs.has_changes == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stryker-diff-${{ github.run_number }}
+          path: artifacts/stryker-diff/**
+          if-no-files-found: ignore
+          retention-days: 30
+
   mutation-preflight:
     name: Determine Core mutation scope
-    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main' && vars.CIVITAS_FORCE_FULL_CORE_MUTATION != 'true'
+    if: github.event_name == 'workflow_dispatch' && inputs.run_full_mutation && startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main' && vars.CIVITAS_FORCE_FULL_CORE_MUTATION != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     outputs:
@@ -156,7 +210,7 @@ jobs:
   mutation-shard:
     name: Mutation Testing (Civitas.Core / ${{ matrix.shard }})
     needs: mutation-preflight
-    if: ${{ always() && !cancelled() && !(needs.mutation-preflight.result == 'success' && needs.mutation-preflight.outputs.scope == 'verified-non-core') }}
+    if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && inputs.run_full_mutation && !(needs.mutation-preflight.result == 'success' && needs.mutation-preflight.outputs.scope == 'verified-non-core') }}
     runs-on: ubuntu-latest
     # The combined space shard took 61m 11s on run 51093911586.
     # Keep the existing timeout to measure the four replacement groups (#95).
@@ -204,7 +258,7 @@ jobs:
   mutation-core:
     name: Mutation Testing (Civitas.Core)
     needs: [mutation-preflight, mutation-shard]
-    if: always()
+    if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && inputs.run_full_mutation }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

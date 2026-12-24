@@ -43,6 +43,15 @@ Substantive product, gameplay mechanics, UI/UX, and architecture questions defau
 - **Deterministic Simulation:** Simulation state transitions in `Civitas.Core` must use deterministic integer arithmetic and explicit seeded RNG—never `DateTime.Now`, unseeded `Random.Shared`, or platform-dependent floating-point side effects.
 - **Zero-Warning Quality Bar:** `Release` builds enforce `AnalysisMode=All`, `EnforceCodeStyleInBuild=true`, `TreatWarningsAsErrors=true`, and `NuGetAuditMode=all`. Write clean, idiomatic C# rather than suppressing analyzer rules.
 
+## Visual-Gate (Binding for Visual, 3D, UI, Planet & Star-System Changes)
+
+Every visual, 3D, UI, planet, or star-system change must pass this mandatory Visual-Gate before moving to `In Review`:
+
+- **Real Rendered Godot In-Game Screenshots Required:** No visual/3D/UI issue may move to `In Review` without **real rendered Godot in-game screenshots** (both **close-up** and **overview**) inspected with critical player-eye vision and shared with the Maintainer.
+- **Green Tests & Headless Exit 0 Are Not Enough:** Passing unit/architecture tests and `godot_console --headless ... --quit` (`Exit 0`) verify compilation and scene bootstrap only—they are **never** sufficient proof of visual quality, framing, lighting, materials, or UI legibility.
+- **No Untextured C# Primitive Placeholders ("Chess-Pawn" Ban):** Visible 3D props, units, wonders, structures, and orbital planet/moon spheres must use textured meshes and PBR assets (`GLB`/textured materials) rather than bare untextured C# primitive stacks (`CylinderMesh`/`SphereMesh`/`BoxMesh`).
+- **Gameplay Plausibility Check:** Visuals and spawned content must match world/biome physics and game rules (e.g., gas giants must not spawn terrestrial ox-cart settlers; orbital/surface props must match their host body and terrain).
+
 ## Build & validation gates
 
 Run all checks from the repository/worktree root before handoff:
@@ -53,6 +62,7 @@ dotnet test Civitas.slnx -c Debug --no-build
 dotnet build Civitas.slnx -c Release
 dotnet test Civitas.slnx -c Release --no-build
 dotnet run --project src/Civitas.Client/Civitas.Client.csproj -c Release --no-build -- --headless-check
+./scripts/test-mutation-diff.ps1
 git diff --check
 ```
 
