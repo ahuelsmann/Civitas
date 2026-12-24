@@ -112,7 +112,10 @@ internal static partial class ContinuousTerrainMeshBuilder
     {
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(skin);
-        cancellationToken.ThrowIfCancellationRequested();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return new PlanetTerrainChunkBuffers([], [], null);
+        }
 
         int sub = ContinuousTerrainField.SubDivisionsPerHex;
         int chunkSpan = ChunkHexSize * sub;
@@ -161,9 +164,14 @@ internal static partial class ContinuousTerrainMeshBuilder
         Parallel.For(
             0,
             chunkSpecs.Count,
-            new ParallelOptions { CancellationToken = cancellationToken },
-            i =>
+            (i, loopState) =>
             {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    loopState.Stop();
+                    return;
+                }
+
                 (int cx, int cz, int cIxStart, int cIxEnd, int cIzStart, int cIzEnd) = chunkSpecs[i];
                 int estimatedVerts = Math.Max(64, (cIxEnd - cIxStart) * (cIzEnd - cIzStart) * 6);
                 var landAcc = new MeshBufferAccumulator(estimatedVerts, trackCustomChannels: true);
@@ -215,7 +223,10 @@ internal static partial class ContinuousTerrainMeshBuilder
                 }
             });
 
-        cancellationToken.ThrowIfCancellationRequested();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return new PlanetTerrainChunkBuffers([], [], null);
+        }
 
         var landChunks = new List<ChunkMeshBuffers>(chunkSpecs.Count);
         var waterChunks = new List<ChunkMeshBuffers>(chunkSpecs.Count);
