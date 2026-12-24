@@ -47,7 +47,14 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The pinned Stryker tool could not be restored.' }
 
     foreach ($mode in @('since', 'whole')) {
-        $scope = @(if ($mode -eq 'since') { "--since:${baseCommit}" } else { @('--mutate', ($patterns -join ',')) })
+        $scope = @(if ($mode -eq 'since') {
+            "--since:${baseCommit}"
+        } else {
+            foreach ($pattern in $patterns) {
+                '--mutate'
+                $pattern
+            }
+        })
         $output = Join-Path $artifacts $mode
         $log = Join-Path $artifacts "$mode.log"
         $timer = [Diagnostics.Stopwatch]::StartNew()
