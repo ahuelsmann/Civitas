@@ -47,6 +47,14 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Verify Core mutation scope guards
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          DOTNET_NOLOGO: 'true'
+        run: |
+          python3 -B tools/ci/test_mutation_scope.py
+          python3 -B tools/ci/mutation_scope.py check-graph
+
       - name: Verify C# whitespace formatting
         run: dotnet format whitespace --folder . --verify-no-changes
 
@@ -85,16 +93,78 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  mutation-preflight:
+    name: Determine Core mutation scope
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main' && vars.CIVITAS_FORCE_FULL_CORE_MUTATION != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      scope: ${{ steps.result.outputs.scope }}
+
+    steps:
+      - name: Checkout run head and canonical main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/src/Civitas.Client/
+            !/src/Civitas.Application/
+            !/tests/Civitas.Application.Tests/
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Verify comparison and Core test graph
+        id: scope
+        env:
+          DOTNET_NOLOGO: 'true'
+        run: python3 -B tools/ci/mutation_scope.py preflight
+
+      - name: Run Core tests without client and Application files
+        if: steps.scope.outputs.scope == 'verified-non-core'
+        id: isolated-core
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          python3 -B tools/ci/mutation_scope.py check-isolated
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test tests/Civitas.Core.Tests/Civitas.Core.Tests.csproj -c Release --logger trx --results-directory artifacts/mutation-preflight-results
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/Test-TestRunResults.ps1 -Path artifacts/mutation-preflight-results -MinimumPassed 25 -MinimumFiles 1 -RequiredAssemblies Civitas.Core.Tests.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python3 -B tools/ci/mutation_scope.py check-isolated
+          exit $LASTEXITCODE
+
+      - name: Record verified mutation scope
+        id: result
+        env:
+          CANDIDATE_SCOPE: ${{ steps.scope.outputs.scope }}
+          ISOLATED_CORE_OUTCOME: ${{ steps.isolated-core.outcome }}
+        run: |
+          if [[ "$CANDIDATE_SCOPE" == verified-non-core && "$ISOLATED_CORE_OUTCOME" == success ]]; then
+            echo 'scope=verified-non-core' >> "$GITHUB_OUTPUT"
+          else
+            echo 'scope=full' >> "$GITHUB_OUTPUT"
+            echo 'Full Core mutation testing required.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   mutation-shard:
     name: Mutation Testing (Civitas.Core / ${{ matrix.shard }})
+    needs: mutation-preflight
+    if: ${{ always() && !cancelled() && !(needs.mutation-preflight.result == 'success' && needs.mutation-preflight.outputs.scope == 'verified-non-core') }}
     runs-on: ubuntu-latest
-    # Run 50470975641 spent 21-32 min on per-test coverage alone.
-    # Measure complete shard runtimes while retaining the <20 min target (#91).
+    # The combined space shard took 61m 11s on run 51093911586.
+    # Keep the existing timeout to measure the four replacement groups (#95).
     timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
-        shard: [terrain, galaxies, solar-weather, biomes, templates, planets, planet-geography, simulation, variants, actions, agents, settlements, space]
+        shard: [terrain, galaxies, solar-weather, biomes, templates, planets, planet-geography, simulation, variants, actions, agents, settlements, space, universe, units-progression, universe-builder]
 
     steps:
       - name: Checkout repository
@@ -133,7 +203,7 @@ jobs:
 
   mutation-core:
     name: Mutation Testing (Civitas.Core)
-    needs: mutation-shard
+    needs: [mutation-preflight, mutation-shard]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -147,13 +217,33 @@ jobs:
       - name: Test mutation verdict guard
         run: python3 -B tools/ci/test_mutation.py
 
+      - name: Validate mutation execution evidence
+        id: gate
+        env:
+          PREFLIGHT_RESULT: ${{ needs.mutation-preflight.result }}
+          PREFLIGHT_SCOPE: ${{ needs.mutation-preflight.outputs.scope }}
+          MATRIX_RESULT: ${{ needs.mutation-shard.result }}
+        run: python3 -B tools/ci/mutation_scope.py gate "$PREFLIGHT_RESULT" "$PREFLIGHT_SCOPE" "$MATRIX_RESULT"
+
+      - name: Record verified non-Core run
+        if: steps.gate.outputs.mode == 'skip'
+        run: |
+          echo 'No Core-relevant changes; Core mutation testing skipped.' | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Collect Core mutation reports
+        if: steps.gate.outputs.mode != 'skip'
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           pattern: stryker-core-*
           path: artifacts/reports
 
       - name: Enforce complete Core mutation score
+        if: steps.gate.outputs.mode != 'skip'
         env:
           MATRIX_RESULT: ${{ needs.mutation-shard.result }}
         run: python3 tools/ci/mutation.py verdict "$MATRIX_RESULT"
+
+      - name: Explain an incomplete mutation check
+        if: failure()
+        run: |
+          echo 'Core mutation verification failed. See the matrix and verdict logs for the cause.' >> "$GITHUB_STEP_SUMMARY"

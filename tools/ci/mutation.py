@@ -12,11 +12,16 @@ SHARDS = {
     "simulation": ("Simulation",),
     "agents": ("AI", "Events"),
     "settlements": ("Catalogs", "City", "Economy", "Sites"),
-    "space": ("Space", "Units", "Universe", "Progression", "Improvements"),
+    "space": ("Space",),
+    "universe": ("Universe", "Improvements"),
+    "units-progression": ("Units", "Progression"),
 }
 # Split timeout-prone groups by whole source files. New files stay
 # with their folder owner unless explicitly moved to a smaller shard.
 SPLITS = {
+    "universe-builder": ("universe", {
+        "Universe/UniverseBuilder.cs",
+    }),
     "galaxies": ("terrain", {
         "Generation/DeterministicNoise.cs",
         "Generation/GalaxyGenerator.cs",
