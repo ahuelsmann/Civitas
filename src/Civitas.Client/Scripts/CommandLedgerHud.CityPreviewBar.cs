@@ -111,7 +111,7 @@ public partial class CommandLedgerHud
         }
 
         string summaryText = FormatCityPreviewSummary(batchSession);
-        bool canConfirm = batchSession.CanConfirm;
+        bool canConfirm = batchSession.IsStaged && batchSession.CanConfirm;
         CivitasLanguage currentLanguage = Loc.CurrentLanguage;
         if (string.Equals(summaryText, _lastPreviewSummary, StringComparison.Ordinal) &&
             _lastPreviewCanConfirm == canConfirm &&

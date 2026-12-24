@@ -383,6 +383,25 @@ public partial class Main
             return;
         }
 
+        if (_isDraggingCityBatch)
+        {
+            MouseButtonMask buttons = Input.GetMouseButtonMask();
+            if ((buttons & MouseButtonMask.Right) != 0 ||
+                (buttons & MouseButtonMask.Left) == 0 ||
+                _hud.IsLedgerOpen ||
+                _pauseMenu.IsOpen ||
+                !IsCityBatchTool(_activeCityTool))
+            {
+                if ((buttons & MouseButtonMask.Right) != 0)
+                {
+                    _chordPanJustUsed = true;
+                }
+
+                CancelCityBatchPreview();
+                return;
+            }
+        }
+
         if (!_isDraggingCityBatch &&
             !_cityBatchSession.IsStaged &&
             _cityBatchSession.HasPreview &&
