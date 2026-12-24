@@ -48,8 +48,10 @@ Substantive product, gameplay mechanics, UI/UX, and architecture questions defau
 Before a graphics, UI, or 3D slice enters **In review**, attach real rendered Godot screenshots to the issue.
 Include a near view and a far view of the affected scene. Record the exact build commit, scene or seed,
 zoom or camera settings, and what the reviewer inspected. Show both scales for any material visual change.
-The reviewer identifies visible defects and checks readability, contrast, scale, and asset quality. Untextured
-primitive placeholders in player-visible output block visual acceptance.
+The reviewer checks readability, contrast, scale, asset quality, and whether visible and spawned content
+fits the body, biome, and gameplay rules. For example, terrestrial settlers do not spawn on gas giants.
+Bare, untextured primitive meshes used as stand-ins for visible props, units, buildings, or orbital
+bodies block visual acceptance. Use finished meshes or materials appropriate to the scene.
 
 Code review, unit tests, and headless checks are separate evidence. The maintainer owns visual acceptance.
 Mark missing or rejected visual evidence explicitly and keep the affected slice out of integration.
