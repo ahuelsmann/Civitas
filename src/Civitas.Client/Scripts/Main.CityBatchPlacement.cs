@@ -58,12 +58,19 @@ public partial class Main
                 {
                     _pendingCityRightCancelPos = mouseButton.Position;
                 }
+                else
+                {
+                    _pendingCityRightCancelPos = null;
+                }
             }
             else if (_pendingCityRightCancelPos.HasValue)
             {
                 Vector2 pressPos = _pendingCityRightCancelPos.Value;
                 _pendingCityRightCancelPos = null;
-                if (!_chordPanJustUsed && pressPos.DistanceTo(mouseButton.Position) <= 8.0f)
+                if (!mouseButton.AltPressed &&
+                    !Input.IsKeyPressed(Key.Alt) &&
+                    !_chordPanJustUsed &&
+                    pressPos.DistanceTo(mouseButton.Position) <= 8.0f)
                 {
                     CancelCityBatchPreview(showStatusNotice: true);
                 }
@@ -178,6 +185,12 @@ public partial class Main
             _pendingCityRightCancelPos = null;
         }
 
+        if (_pendingCityRightCancelPos.HasValue &&
+            (Input.GetMouseButtonMask() & MouseButtonMask.Right) == 0)
+        {
+            _pendingCityRightCancelPos = null;
+        }
+
         if (_isDraggingCityBatch)
         {
             if ((mouseMotion.ButtonMask & MouseButtonMask.Right) != 0)
@@ -244,6 +257,12 @@ public partial class Main
         if (_cameraRig.ActiveScale != MapScale.City)
         {
             return false;
+        }
+
+        if (_pendingCityRightCancelPos.HasValue &&
+            (Input.GetMouseButtonMask() & MouseButtonMask.Right) == 0)
+        {
+            _pendingCityRightCancelPos = null;
         }
 
         if (_isDraggingCityBatch)
@@ -381,6 +400,12 @@ public partial class Main
             _sceneBuilder.RefreshCityBatchPreview(null, null);
             _hud.UpdateCityPreviewBar(_cameraRig.ActiveScale, _cityBatchSession);
             return;
+        }
+
+        if (_pendingCityRightCancelPos.HasValue &&
+            (Input.GetMouseButtonMask() & MouseButtonMask.Right) == 0)
+        {
+            _pendingCityRightCancelPos = null;
         }
 
         if (_isDraggingCityBatch)

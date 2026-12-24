@@ -97,6 +97,7 @@ public partial class CommandLedgerHud
             !IsLedgerOpen;
 
         _cityPreviewPanel.Visible = show;
+        SyncCityBuildQueueTopOffset();
         if (!show)
         {
             return;
@@ -108,6 +109,7 @@ public partial class CommandLedgerHud
         if (toolbarBottom > 0.0f)
         {
             _cityPreviewPanel.OffsetTop = MathF.Max(_isCompactViewport ? 148.0f : 104.0f, toolbarBottom + 6.0f);
+            SyncCityBuildQueueTopOffset();
         }
 
         string summaryText = FormatCityPreviewSummary(batchSession);

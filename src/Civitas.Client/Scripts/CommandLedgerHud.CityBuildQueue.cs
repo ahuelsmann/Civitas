@@ -126,13 +126,7 @@ public partial class CommandLedgerHud
             return;
         }
 
-        float toolbarBottom = _cityToolbarPanel is { Visible: true }
-            ? _cityToolbarPanel.OffsetTop + MathF.Max(36.0f, _cityToolbarPanel.Size.Y)
-            : GetTopBarBottomEdge();
-        if (toolbarBottom > 0.0f)
-        {
-            _cityBuildQueuePanel.OffsetTop = MathF.Max(104.0f, toolbarBottom + 8.0f);
-        }
+        SyncCityBuildQueueTopOffset();
 
         float availableViewportHeight = _hudRoot is not null && _hudRoot.Size.Y > 0.0f
             ? _hudRoot.Size.Y
@@ -269,6 +263,29 @@ public partial class CommandLedgerHud
             rowPanel.AddChild(hbox);
             _cityQueueRowsContainer.AddChild(rowPanel);
             _cityQueueRowControls.Add(rowPanel);
+        }
+    }
+
+    private void SyncCityBuildQueueTopOffset()
+    {
+        if (_cityBuildQueuePanel is null || !_cityBuildQueuePanel.Visible)
+        {
+            return;
+        }
+
+        float obstacleBottom = _cityToolbarPanel is { Visible: true }
+            ? _cityToolbarPanel.OffsetTop + MathF.Max(36.0f, _cityToolbarPanel.Size.Y)
+            : GetTopBarBottomEdge();
+        if (_cityPreviewPanel is { Visible: true })
+        {
+            obstacleBottom = MathF.Max(
+                obstacleBottom,
+                _cityPreviewPanel.OffsetTop + MathF.Max(34.0f, _cityPreviewPanel.Size.Y));
+        }
+
+        if (obstacleBottom > 0.0f)
+        {
+            _cityBuildQueuePanel.OffsetTop = MathF.Max(104.0f, obstacleBottom + 8.0f);
         }
     }
 
