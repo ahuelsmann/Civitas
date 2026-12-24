@@ -25,7 +25,8 @@ applyTo: 'AGENTS.md,.github/instructions/**,specs/**'
    - `dotnet build Civitas.slnx -c Release` (`0` warnings, `0` errors)
    - `dotnet test Civitas.slnx -c Release --no-build --logger trx --results-directory artifacts/test-results`
    - `./scripts/Test-TestRunResults.ps1 -Path artifacts/test-results -MinimumPassed 25 -MinimumFiles 2`
-3. **Review:** Route changes through independent cross-family review (`P1` Anthropic, `P2` OpenAI/Codex, `P3` Google/Antigravity) according to slice risk class (`H`, `M`, `L`) in [AGENTS.md](../../AGENTS.md), honoring the `Max-Round-Breaker (N = 3)`.
+3. **Review:** Before moving a graphics, UI, or 3D slice to **In review**, record the rendered near and far images
+   required by the [visual review gate](../../AGENTS.md#visual-review-gate). Route changes through independent cross-family review (`P1` Anthropic, `P2` OpenAI/Codex, `P3` Google/Antigravity) according to slice risk class (`H`, `M`, `L`) in [AGENTS.md](../../AGENTS.md), honoring the `Max-Round-Breaker (N = 3)`.
 4. **Audit:** Run the cold-eye `system-auditor` gate on `main` whenever a mandatory trigger fires.
 
 ## System Audit (`system-auditor`, Cold-Eye / Zero-Diff)

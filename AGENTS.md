@@ -43,6 +43,18 @@ Substantive product, gameplay mechanics, UI/UX, and architecture questions defau
 - **Deterministic Simulation:** Simulation state transitions in `Civitas.Core` must use deterministic integer arithmetic and explicit seeded RNG—never `DateTime.Now`, unseeded `Random.Shared`, or platform-dependent floating-point side effects.
 - **Zero-Warning Quality Bar:** `Release` builds enforce `AnalysisMode=All`, `EnforceCodeStyleInBuild=true`, `TreatWarningsAsErrors=true`, and `NuGetAuditMode=all`. Write clean, idiomatic C# rather than suppressing analyzer rules.
 
+## Visual review gate
+
+Before a graphics, UI, or 3D slice enters **In review**, attach real rendered Godot screenshots to the issue.
+Include a near view and a far view of the affected scene. Record the exact build commit, scene or seed,
+zoom or camera settings, and what the reviewer inspected. Show both scales for any material visual change.
+The reviewer identifies visible defects and checks readability, contrast, scale, and asset quality. Untextured
+primitive placeholders in player-visible output block visual acceptance.
+
+Code review, unit tests, and headless checks are separate evidence. The maintainer owns visual acceptance.
+Mark missing or rejected visual evidence explicitly and keep the affected slice out of integration.
+Use existing or no-cost assets with a verified license and record any required attribution.
+
 ## Build & validation gates
 
 Run all checks from the repository/worktree root before handoff:
