@@ -1,6 +1,10 @@
+import json
+from pathlib import Path
+import tempfile
 import unittest
 
 from diff_mutation import changed_ranges, counts
+from span_mutation import character_patterns, parse_scope, read_source, verify_report
 
 
 class DiffMutationTests(unittest.TestCase):
@@ -57,3 +61,55 @@ diff --git a/tests/Test.cs b/tests/Test.cs
         report = {"files": {"First.cs": {"mutants": []}, "Second.cs": {"mutants": []}}}
         with self.assertRaisesRegex(ValueError, "unexpected=.*Second"):
             counts(report, {}, {first, second}, {first})
+
+
+class SpanMutationTests(unittest.TestCase):
+    def test_offsets_match_roslyn_on_bom_crlf_and_lf(self):
+        path = "src/Civitas.Core/Example.cs"
+        self.assertEqual(character_patterns(path, "a\U0001f600\r\nbc\r\n", [(2, 2)]), ["**/Example.cs{5..8}"])
+        self.assertEqual(character_patterns(path, "a\U0001f600\nbc", [(2, 2)]), ["**/Example.cs{4..5}"])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / path).parent.mkdir(parents=True)
+            (root / path).write_bytes("a\U0001f600\r\nbc\r\n".encode("utf-8-sig"))
+            self.assertEqual(character_patterns(path, read_source(root, path), [(2, 2)]), ["**/Example.cs{5..8}"])
+
+    def test_mixed_and_untracked_source_changes(self):
+        core = "src/Civitas.Core/Example.cs"
+        test = "tests/Civitas.Core.Tests/ExampleTests.cs"
+        raw = f":100644 100644 a b M\0{core}\0:100644 100644 a b M\0{test}\0".encode()
+        self.assertEqual(parse_scope(raw), ({core: False}, [test]))
+        self.assertEqual(parse_scope(b'', [core, test]), ({core: True}, [test]))
+        with self.assertRaisesRegex(ValueError, "No changed Core source"):
+            parse_scope(b'', [test])
+
+    def test_deletion_unknown_build_config_and_symlinks_require_full(self):
+        core = b":100644 100644 a b M\0src/Civitas.Core/Example.cs\0"
+        cases = [
+            b":100644 000000 a b D\0src/Civitas.Core/Removed.cs\0",
+            b":100644 000000 a b D\0tests/Civitas.Core.Tests/Removed.cs\0",
+            b":100644 100644 a b M\0stryker-config.json\0",
+            b":100644 100644 a b M\0src/Civitas.Application/Civitas.Application.csproj\0",
+            b":100644 120000 a b M\0src/Civitas.Core/Linked.cs\0",
+        ]
+        for change in cases:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                parse_scope(core + change)
+
+    def test_unscored_or_outside_report_fails_and_spanning_mutant_counts(self):
+        path = "src/Civitas.Core/Example.cs"
+        mutant = {"id": "1", "status": "Timeout",
+                  "location": {"start": {"line": 2}, "end": {"line": 7, "column": 4}}}
+        report = {"files": {"Example.cs": {"language": "cs", "mutants": [mutant]}}}
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / "mutation-report.json"
+            file.write_text(json.dumps(report), encoding="utf-8")
+            score = verify_report(file, {path: [(4, 4)]})
+            self.assertTrue(score["meets_70_percent"])
+            self.assertFalse(score["kills_alone_meet_70_percent"])
+            with self.assertRaisesRegex(ValueError, "outside"):
+                verify_report(file, {path: [(9, 9)]})
+            mutant["status"] = "Ignored"
+            file.write_text(json.dumps(report), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "No scored mutants"):
+                verify_report(file, {path: [(4, 4)]})
