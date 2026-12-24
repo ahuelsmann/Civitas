@@ -342,6 +342,11 @@ public partial class Main
                 prepared = await _sceneBuilder
                     .PreparePlanetSceneDataAsync(spec, existingMap, terrainSnapshot, borderSnapshot, nextCts.Token)
                     .ConfigureAwait(true);
+                if (prepared is null)
+                {
+                    return false;
+                }
+
                 targetPlanetMap = prepared.Map;
             }
 
@@ -449,11 +454,12 @@ public partial class Main
 
         try
         {
-            WorldMapSceneBuilder.PreparedPlanetSceneData prepared = await _sceneBuilder
+            WorldMapSceneBuilder.PreparedPlanetSceneData? prepared = await _sceneBuilder
                 .PreparePlanetSceneDataAsync(spec, targetMap, terrainSnapshot, borderSnapshot, nextCts.Token)
                 .ConfigureAwait(true);
 
-            if (!IsInsideTree() ||
+            if (prepared is null ||
+                !IsInsideTree() ||
                 IsQueuedForDeletion() ||
                 nextCts.IsCancellationRequested ||
                 _sceneBuilder.CampaignGeneration != startCampaignGen ||

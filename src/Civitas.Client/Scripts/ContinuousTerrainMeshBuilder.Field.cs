@@ -298,10 +298,19 @@ internal sealed partial class ContinuousTerrainField
 
     private void BuildGridCache(CancellationToken cancellationToken)
     {
-        var parallelOptions = new ParallelOptions { CancellationToken = cancellationToken };
-
-        Parallel.For(0, _nz, parallelOptions, iz =>
+        if (cancellationToken.IsCancellationRequested)
         {
+            return;
+        }
+
+        Parallel.For(0, _nz, (iz, loopState) =>
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                loopState.Stop();
+                return;
+            }
+
             float baseZ = _minZ + (iz * _stepZ);
             for (int ix = 0; ix < _nx; ix++)
             {
@@ -324,12 +333,21 @@ internal sealed partial class ContinuousTerrainField
             }
         });
 
-        cancellationToken.ThrowIfCancellationRequested();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
 
         // Compute smooth continuous terrain normals into a separate array (zero data race) using actual jittered vertex positions.
         var computedNormals = new Vector3[_nx * _nz];
-        Parallel.For(0, _nz, parallelOptions, iz =>
+        Parallel.For(0, _nz, (iz, loopState) =>
         {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                loopState.Stop();
+                return;
+            }
+
             int izM = Math.Max(0, iz - 1);
             int izP = Math.Min(_nz - 1, iz + 1);
 

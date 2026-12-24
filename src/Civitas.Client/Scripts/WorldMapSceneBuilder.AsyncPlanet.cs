@@ -43,7 +43,7 @@ internal sealed partial class WorldMapSceneBuilder
     /// chunked terrain/water vertex buffers, woodland placements, and PBR texture buffers completely off-thread.
     /// Zero Godot <see cref="Godot.Node"/> or GPU resources are touched here.
     /// </summary>
-    public Task<PreparedPlanetSceneData> PreparePlanetSceneDataAsync(
+    public Task<PreparedPlanetSceneData?> PreparePlanetSceneDataAsync(
         PlanetSurfacePreparationSpec spec,
         PlanetMap? existingMap,
         TerrainKind[]? terrainSnapshot,
@@ -55,7 +55,7 @@ internal sealed partial class WorldMapSceneBuilder
             warm is not null &&
             IsWarmSnapshotStillValid(warm, existingMap, terrainSnapshot, borderTileSnapshot))
         {
-            return Task.FromResult(warm);
+            return Task.FromResult<PreparedPlanetSceneData?>(warm);
         }
 
         VisualSkin3DProfile skin = _visualSkin;
@@ -156,7 +156,10 @@ internal sealed partial class WorldMapSceneBuilder
         for (int i = 0; i < pendingJobs.Count; i++)
         {
             (PlanetSurfacePreparationSpec spec, PlanetMap? existingMap, TerrainKind[]? terrainSnapshot, bool[]? borderSnapshot) = pendingJobs[i];
-            cancellationToken.ThrowIfCancellationRequested();
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
 
             if (campaignGen != CampaignGeneration ||
                 HasWarmPreparedData(campaignGen, spec.StarSystemCoord, spec.PlanetCoord, skin.Id))
@@ -166,11 +169,18 @@ internal sealed partial class WorldMapSceneBuilder
 
             if (i > 0)
             {
-                await Task.Delay(PlanetTransitionCachePolicy.DefaultInterNeighborYieldMs, cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await Task.Delay(PlanetTransitionCachePolicy.DefaultInterNeighborYieldMs, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
             }
 
             int wrapMarginCols = GetEffectiveWrapMarginCols(spec.Dimensions);
-            PreparedPlanetSceneData prepared = await PreparePlanetSceneDataCoreAsync(
+            PreparedPlanetSceneData? prepared = await PreparePlanetSceneDataCoreAsync(
                 campaignGen,
                 spec,
                 existingMap,
@@ -182,7 +192,11 @@ internal sealed partial class WorldMapSceneBuilder
                 cancellationToken,
                 prewarmTextures: false).ConfigureAwait(false);
 
-            cancellationToken.ThrowIfCancellationRequested();
+            if (prepared is null || cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
             StoreWarmPreparedData(prepared);
         }
     }
@@ -221,7 +235,7 @@ internal sealed partial class WorldMapSceneBuilder
         return true;
     }
 
-    private static async Task<PreparedPlanetSceneData> PreparePlanetSceneDataCoreAsync(
+    private static async Task<PreparedPlanetSceneData?> PreparePlanetSceneDataCoreAsync(
         long campaignGeneration,
         PlanetSurfacePreparationSpec spec,
         PlanetMap? existingMap,
@@ -233,7 +247,10 @@ internal sealed partial class WorldMapSceneBuilder
         CancellationToken cancellationToken,
         bool prewarmTextures = true)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
 
         Task textureWarmTask = prewarmTextures
             ? Task.WhenAll(
@@ -241,92 +258,135 @@ internal sealed partial class WorldMapSceneBuilder
                 UnitPbrMaterialLibrary.PrewarmTextureBuffersAsync(cancellationToken))
             : Task.CompletedTask;
 
-        PreparedPlanetSceneData cpuResult = await Task.Run(() =>
+        PreparedPlanetSceneData? cpuResult = await Task.Run<PreparedPlanetSceneData?>(() =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            PlanetMap map = existingMap ?? MultiScaleCampaignSession.GeneratePreparedPlanetMap(
-                in spec,
-                contentCatalog,
-                cancellationToken);
-
-            TerrainKind[] resolvedTerrain = terrainSnapshot ?? map.ToTerrainArray();
-            bool[] resolvedBorders = borderTileSnapshot ?? BiomePropMeshBuilder.SnapshotBorderTiles(map.Borders);
-            if (!skin.UseOrganicPlanetTerrain)
+            try
             {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return null;
+                }
+
+                PlanetMap map = existingMap ?? MultiScaleCampaignSession.GeneratePreparedPlanetMap(
+                    in spec,
+                    contentCatalog,
+                    cancellationToken);
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return null;
+                }
+
+                TerrainKind[] resolvedTerrain = terrainSnapshot ?? map.ToTerrainArray();
+                bool[] resolvedBorders = borderTileSnapshot ?? BiomePropMeshBuilder.SnapshotBorderTiles(map.Borders);
+                if (!skin.UseOrganicPlanetTerrain)
+                {
+                    return new PreparedPlanetSceneData(
+                        campaignGeneration,
+                        spec,
+                        map,
+                        null,
+                        null,
+                        null,
+                        skin.Id,
+                        resolvedTerrain,
+                        resolvedBorders);
+                }
+
+                PlanetVisualTheme resolvedTheme = PlanetVisualArchetypeCatalog.Resolve(
+                    map.PlanetArchetypeId,
+                    map.Kind,
+                    spec.BodyKind,
+                    spec.Descriptor.Name,
+                    spec.IsHomeSystem);
+                var field = new ContinuousTerrainField(
+                    resolvedTerrain,
+                    map,
+                    spec.BodyKind,
+                    skin,
+                    PlanetHexRadius,
+                    resolvedTheme,
+                    cancellationToken);
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return null;
+                }
+
+                ContinuousTerrainMeshBuilder.PlanetTerrainChunkBuffers chunkBuffers =
+                    ContinuousTerrainMeshBuilder.BuildChunkedBuffers(
+                        field,
+                        skin,
+                        wrapMarginCols,
+                        cancellationToken);
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return null;
+                }
+
+                BiomePropMeshBuilder.WoodlandPlacementBatch? woodland =
+                    BiomePropMeshBuilder.CollectContinuousWoodlandPlacements(
+                        resolvedTerrain,
+                        map,
+                        field,
+                        resolvedBorders,
+                        spec.BodyKind,
+                        wrapMarginCols,
+                        cancellationToken);
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return null;
+                }
+
+                BiomePropMeshBuilder.ExoticClusterPlacementBatch? exoticClusters =
+                    BiomePropMeshBuilder.CollectContinuousExoticAndTerrainClusterPlacements(
+                        resolvedTerrain,
+                        map,
+                        field,
+                        resolvedBorders,
+                        spec.BodyKind,
+                        wrapMarginCols,
+                        cancellationToken);
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return null;
+                }
+
+                IReadOnlyList<AlienWonderPlacement> alienWonders =
+                    AlienWonderPlacementPlanner.PlanWonders(map, spec.BodyKind, terrainSnapshot: resolvedTerrain);
+
                 return new PreparedPlanetSceneData(
                     campaignGeneration,
                     spec,
                     map,
-                    null,
-                    null,
-                    null,
+                    field,
+                    chunkBuffers,
+                    woodland,
                     skin.Id,
                     resolvedTerrain,
-                    resolvedBorders);
+                    resolvedBorders,
+                    exoticClusters,
+                    alienWonders);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return null;
+            }
+        }).ConfigureAwait(false);
 
-            cancellationToken.ThrowIfCancellationRequested();
-            PlanetVisualTheme resolvedTheme = PlanetVisualArchetypeCatalog.Resolve(
-                map.PlanetArchetypeId,
-                map.Kind,
-                spec.BodyKind,
-                spec.Descriptor.Name,
-                spec.IsHomeSystem);
-            var field = new ContinuousTerrainField(
-                resolvedTerrain,
-                map,
-                spec.BodyKind,
-                skin,
-                PlanetHexRadius,
-                resolvedTheme,
-                cancellationToken);
+        try
+        {
+            await textureWarmTask.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
 
-            ContinuousTerrainMeshBuilder.PlanetTerrainChunkBuffers chunkBuffers =
-                ContinuousTerrainMeshBuilder.BuildChunkedBuffers(
-                    field,
-                    skin,
-                    wrapMarginCols,
-                    cancellationToken);
-
-            BiomePropMeshBuilder.WoodlandPlacementBatch? woodland =
-                BiomePropMeshBuilder.CollectContinuousWoodlandPlacements(
-                    resolvedTerrain,
-                    map,
-                    field,
-                    resolvedBorders,
-                    spec.BodyKind,
-                    wrapMarginCols,
-                    cancellationToken);
-
-            BiomePropMeshBuilder.ExoticClusterPlacementBatch? exoticClusters =
-                BiomePropMeshBuilder.CollectContinuousExoticAndTerrainClusterPlacements(
-                    resolvedTerrain,
-                    map,
-                    field,
-                    resolvedBorders,
-                    spec.BodyKind,
-                    wrapMarginCols,
-                    cancellationToken);
-
-            IReadOnlyList<AlienWonderPlacement> alienWonders =
-                AlienWonderPlacementPlanner.PlanWonders(map, spec.BodyKind, terrainSnapshot: resolvedTerrain);
-
-            return new PreparedPlanetSceneData(
-                campaignGeneration,
-                spec,
-                map,
-                field,
-                chunkBuffers,
-                woodland,
-                skin.Id,
-                resolvedTerrain,
-                resolvedBorders,
-                exoticClusters,
-                alienWonders);
-        }, cancellationToken).ConfigureAwait(false);
-
-        await textureWarmTask.ConfigureAwait(false);
-        return cpuResult;
+        return cancellationToken.IsCancellationRequested ? null : cpuResult;
     }
 
     private bool TryTakeWarmPreparedData(
