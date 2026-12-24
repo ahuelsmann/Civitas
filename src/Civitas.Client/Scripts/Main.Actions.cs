@@ -87,11 +87,11 @@ public partial class Main
         _pendingAttackUnitId = null;
         _unitActionStatusMessage = null;
         _selectedSpaceUnitId = null;
+        CancelMovePathDrag();
+        CancelCityBatchPreview();
         _activeCityTool = CityBuildTool.Inspect;
         _citySelectedCoord = null;
         _cityStatusMessage = null;
-        CancelMovePathDrag();
-        CancelCityBatchPreview();
 #if DEBUG
         _figureToolbox?.CancelDrag();
 #endif

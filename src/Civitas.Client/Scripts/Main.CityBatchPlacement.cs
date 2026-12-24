@@ -103,7 +103,6 @@ public partial class Main
 
             _isDraggingCityBatch = true;
             _cityBatchPressPos = mouseButton.Position;
-            _citySelectedCoord = anchorCoord;
             _cityBatchSession.BeginDrag(cityMap, anchorCoord, _sceneBuilder.Session.Stockpile);
             RefreshCityBatchVisualsAndHud();
             GetViewport().SetInputAsHandled();
@@ -135,15 +134,15 @@ public partial class Main
         _reclickConfirmCandidate = null;
         if (_sceneBuilder.ActiveCityMap is { } activeCity)
         {
-            if (!overHud && _sceneBuilder.TryPickCityHex(_cameraRig.Camera, mouseButton.Position, out HexCoord endCoord))
+            HexCoord? candidateEnd =
+                !overHud && _sceneBuilder.TryPickCityHex(_cameraRig.Camera, mouseButton.Position, out HexCoord endCoord)
+                    ? endCoord
+                    : _cityBatchSession.CursorCoord;
+
+            if (candidateEnd is { } finalCoord &&
+                _cityBatchSession.EndDrag(activeCity, finalCoord, _sceneBuilder.Session.Stockpile))
             {
-                _citySelectedCoord = endCoord;
-                _cityBatchSession.EndDrag(activeCity, endCoord, _sceneBuilder.Session.Stockpile);
-            }
-            else if (_cityBatchSession.CursorCoord is { } lastValidEnd)
-            {
-                _citySelectedCoord = lastValidEnd;
-                _cityBatchSession.EndDrag(activeCity, lastValidEnd, _sceneBuilder.Session.Stockpile);
+                _citySelectedCoord = finalCoord;
             }
             else
             {
@@ -211,7 +210,6 @@ public partial class Main
                     _reclickConfirmCandidate = null;
                 }
 
-                _citySelectedCoord = hoveredCoord;
                 _cityBatchSession.UpdateDrag(cityMap, hoveredCoord, _sceneBuilder.Session.Stockpile);
                 RefreshCityBatchVisualsAndHud();
             }
