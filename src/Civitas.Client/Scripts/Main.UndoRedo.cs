@@ -202,6 +202,8 @@ public partial class Main
         {
             _sceneBuilder.ClearActiveCitySelection();
         }
+
+        SyncCityBatchToolMode();
     }
 
     private bool ExecuteUndoableCommand(IGameCommand innerCommand, Action? onAfterFirstExecute = null)
@@ -288,6 +290,7 @@ public partial class Main
     {
         if (_pauseMenu.IsOpen ||
             _isDraggingMovePath ||
+            _isDraggingCityBatch ||
             _saveLoadCts is not null ||
             _regenerationCts is not null)
         {
@@ -311,6 +314,7 @@ public partial class Main
             return;
         }
 
+        CancelCityBatchPreview();
         string? label = _compositionRoot.UndoRedoService.NextUndoLabel;
         if (!_compositionRoot.UndoRedoService.Undo())
         {
@@ -329,6 +333,7 @@ public partial class Main
             return;
         }
 
+        CancelCityBatchPreview();
         string? label = _compositionRoot.UndoRedoService.NextRedoLabel;
         if (!_compositionRoot.UndoRedoService.Redo())
         {

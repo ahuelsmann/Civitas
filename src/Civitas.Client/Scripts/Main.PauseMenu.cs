@@ -113,6 +113,7 @@ public partial class Main
         }
 
         CancelMovePathDrag();
+        CancelCityBatchPreview();
         _pauseMenu.Open(
             _sceneBuilder.Campaign.TurnNumber,
             _activeSeed,

@@ -60,6 +60,44 @@ public sealed class CityEditCommand : IGameCommand
     public static CityEditCommand BuildRoad(PlanetTurnSession session, HexCoord settlementCoord, HexCoord tileCoord) =>
         new(session, settlementCoord, (map, stock) => map.TryBuildRoad(tileCoord, stock), "undo.action.city_road");
 
+    /// <summary>
+    /// Creates a reversible command paving a connected asphalt road segment along <paramref name="roadCoords"/>
+    /// as a single undoable action. When <paramref name="expectedPlannedCoords"/> is supplied, confirmation
+    /// succeeds only if the newly paved hexes match the exact previewed set.
+    /// </summary>
+    public static CityEditCommand BuildRoadSegment(
+        PlanetTurnSession session,
+        HexCoord settlementCoord,
+        IReadOnlyList<HexCoord> roadCoords,
+        IReadOnlyList<HexCoord>? expectedPlannedCoords = null)
+    {
+        ArgumentNullException.ThrowIfNull(roadCoords);
+        HexCoord[] captured = [.. roadCoords];
+        HexCoord[]? capturedPlanned = expectedPlannedCoords is null ? null : [.. expectedPlannedCoords];
+        int labelCount = capturedPlanned?.Length ?? captured.Length;
+        return labelCount == 1
+            ? new(session, settlementCoord, (map, stock) => ExecuteRoadSegment(map, stock, captured, capturedPlanned), "undo.action.city_road")
+            : new(session, settlementCoord, (map, stock) => ExecuteRoadSegment(map, stock, captured, capturedPlanned), "undo.action.city_road_segment", labelCount);
+    }
+
+    private static bool ExecuteRoadSegment(
+        CityMap map,
+        ResourceStockpile stock,
+        HexCoord[] roadCoords,
+        HexCoord[]? expectedPlannedCoords)
+    {
+        if (expectedPlannedCoords is not null)
+        {
+            CityRoadPreview check = map.PreviewRoadSelection(roadCoords, stock);
+            if (!check.CanConfirm || !check.PlannedCoords.SequenceEqual(expectedPlannedCoords))
+            {
+                return false;
+            }
+        }
+
+        return map.TryBuildRoadSegment(roadCoords, stock);
+    }
+
     /// <summary>Creates a reversible command assigning <paramref name="zone"/> at <paramref name="tileCoord"/>.</summary>
     public static CityEditCommand AssignZone(
         PlanetTurnSession session,
@@ -67,6 +105,28 @@ public sealed class CityEditCommand : IGameCommand
         HexCoord tileCoord,
         CityZoneKind zone) =>
         new(session, settlementCoord, (map, stock) => map.TryAssignZone(tileCoord, zone, stock), "undo.action.city_zone", zone);
+
+    /// <summary>
+    /// Creates a reversible command assigning <paramref name="zone"/> across a contiguous parcel
+    /// <paramref name="parcelCoords"/> as a single undoable action.
+    /// </summary>
+    public static CityEditCommand AssignZoneParcel(
+        PlanetTurnSession session,
+        HexCoord settlementCoord,
+        IReadOnlyList<HexCoord> parcelCoords,
+        CityZoneKind zone)
+    {
+        ArgumentNullException.ThrowIfNull(parcelCoords);
+        if (!Enum.IsDefined(zone))
+        {
+            throw new ArgumentOutOfRangeException(nameof(zone), zone, "CityZoneKind must be a defined enum value.");
+        }
+
+        HexCoord[] captured = [.. parcelCoords];
+        return captured.Length == 1
+            ? new(session, settlementCoord, (map, stock) => map.TryAssignZoneParcel(captured, zone, stock), "undo.action.city_zone", zone)
+            : new(session, settlementCoord, (map, stock) => map.TryAssignZoneParcel(captured, zone, stock), "undo.action.city_zone_parcel", zone, captured.Length);
+    }
 
     /// <summary>Creates a reversible command constructing <paramref name="landmark"/> at <paramref name="tileCoord"/>.</summary>
     public static CityEditCommand BuildLandmark(

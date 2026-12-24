@@ -111,6 +111,7 @@ public partial class Main
         _sceneBuilder.RefreshStarSystemDynamicVisuals(_starSystemSelectedCoord, _cameraRig.ActiveScale == MapScale.StarSystem ? _selectedSpaceUnitId : null);
         _sceneBuilder.RefreshGalaxyDynamicVisuals(_galaxySelectedCoord, _cameraRig.ActiveScale == MapScale.Galaxy ? _selectedSpaceUnitId : null);
         _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
+        RefreshCityBatchVisualsAndHud();
         RefreshOpenLedger(_cameraRig.ActiveScale);
         MarkYieldOverlayDirty();
     }
@@ -220,6 +221,7 @@ public partial class Main
     private void HandleLedgerTabAction(LedgerTabKind tab, bool toggleIfSame)
     {
         CancelMovePathDrag();
+        CancelCityBatchPreview();
 #if DEBUG
         _figureToolbox?.CancelDrag();
 #endif
@@ -273,6 +275,7 @@ public partial class Main
         }
 
         CancelMovePathDrag();
+        CancelCityBatchPreview();
 #if DEBUG
         _figureToolbox?.SetAvailable(
             _compositionRoot.DeveloperToolsPolicy.IsEnabled &&
@@ -290,6 +293,7 @@ public partial class Main
         {
             _citySelectedCoord ??= _sceneBuilder.ActiveCityMap?.TownHallCoord;
             _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
+            SyncCityBatchToolMode();
         }
 
         _cityLayer.Visible = activeScale == MapScale.City;
@@ -355,5 +359,6 @@ public partial class Main
     {
         _hud.UpdateZoomProgress(_cameraRig.GlobalZoomProgress, activeScale);
         _hud.UpdateCameraOrientation(_cameraRig.YawDegrees, _cameraRig.PitchDegrees, _cameraRig.ViewMode);
+        RefreshCityBatchVisualsAndHud();
     }
 }

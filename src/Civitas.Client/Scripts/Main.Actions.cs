@@ -91,6 +91,7 @@ public partial class Main
         _citySelectedCoord = null;
         _cityStatusMessage = null;
         CancelMovePathDrag();
+        CancelCityBatchPreview();
 #if DEBUG
         _figureToolbox?.CancelDrag();
 #endif
@@ -583,6 +584,7 @@ public partial class Main
         _compositionRoot.UndoRedoService.Clear("switch_planet");
 
         CancelMovePathDrag();
+        CancelCityBatchPreview();
         _sceneBuilder.ClearActiveCitySelection();
         _citySelectedCoord = null;
         _cityStatusMessage = null;
@@ -600,6 +602,7 @@ public partial class Main
 
     private void EndTurnFromAction()
     {
+        CancelCityBatchPreview();
         _compositionRoot.UndoRedoService.Clear("end_turn");
         _sceneBuilder.AdvanceTurn();
         _ = _compositionRoot.CampaignEventLog.DrainAndPublish(_sceneBuilder.Campaign);

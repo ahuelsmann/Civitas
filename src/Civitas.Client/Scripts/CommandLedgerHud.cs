@@ -37,6 +37,8 @@ internal readonly record struct HudCallbacks(
     Action<string> RecruitCatalogUnit,
     Action<int, CityLandmarkKind, HexCoord> CancelCityQueueItem,
     Action<int, int, CityLandmarkKind, HexCoord> MoveCityQueueItem,
+    Action ConfirmCityBatchPreview,
+    Action CancelCityBatchPreview,
 #if DEBUG
     Action ToggleDeveloperTools,
 #endif
@@ -384,6 +386,7 @@ public partial class CommandLedgerHud : CanvasLayer
 
         BuildTopFloatingBar(_hudRoot);
         BuildCityBuildToolbar(_hudRoot);
+        BuildCityPreviewBar(_hudRoot);
         BuildCityBuildQueuePanel(_hudRoot);
         BuildPlanetSiteToolbar(_hudRoot);
         BuildBottomLeftContextCard(_hudRoot);

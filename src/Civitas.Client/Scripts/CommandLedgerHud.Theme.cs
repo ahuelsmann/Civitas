@@ -181,6 +181,8 @@ public partial class CommandLedgerHud
             CivitasUiTheme.ApplyPillButtonTheme(_cityBackToPlanetButton, isActive: false, brassAccent: true, padH: 8, padV: 3, fontSize: 13);
         }
 
+        ApplyCityPreviewBarTheme();
+
         if (_planetSiteToolbarPanel is not null)
         {
             _planetSiteToolbarPanel.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateGlassPanelStyle(CivitasUiTheme.BrassBorder, marginH: 8, marginV: 4));

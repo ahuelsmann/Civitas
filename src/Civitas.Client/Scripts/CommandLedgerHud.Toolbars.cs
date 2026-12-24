@@ -399,6 +399,16 @@ public partial class CommandLedgerHud
             return true;
         }
 
+        if (_cityPreviewPanel is { Visible: true } && _cityPreviewPanel.GetGlobalRect().HasPoint(screenPosition))
+        {
+            return true;
+        }
+
+        if (_cityBuildQueuePanel is { Visible: true } && _cityBuildQueuePanel.GetGlobalRect().HasPoint(screenPosition))
+        {
+            return true;
+        }
+
         if (_planetSiteToolbarPanel is { Visible: true } && _planetSiteToolbarPanel.GetGlobalRect().HasPoint(screenPosition))
         {
             return true;

@@ -32,6 +32,11 @@ internal sealed partial class WorldMapSceneBuilder
         _dayNightWeather.RefreshCityNightLights(Session, ActiveCityMap, _isSymbolic2DMode);
     }
 
+    public void RefreshCityBatchPreview(CityRoadPreview? roadPreview, CityZonePreview? zonePreview)
+    {
+        _cityRenderer.RefreshCityBatchPreview(ActiveCityMap, roadPreview, zonePreview, _isSymbolic2DMode);
+    }
+
     public bool TryPickCityHex(Camera3D camera, Vector2 mousePosition, out HexCoord pickedCoord) =>
         CityMapSceneRenderer.TryPickCityHex(camera, mousePosition, ActiveCityMap, _isSymbolic2DMode, out pickedCoord);
 

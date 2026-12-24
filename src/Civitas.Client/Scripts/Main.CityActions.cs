@@ -21,9 +21,11 @@ public partial class Main
             }
 
             _cityStatusMessage = null;
+            SyncCityBatchToolMode();
         }
         else if (scale == MapScale.Planet && _cameraRig.ActiveScale == MapScale.City)
         {
+            CancelCityBatchPreview();
             if (_sceneBuilder.ActiveCityMap is { } activeCity)
             {
                 _selectedCoord = activeCity.PlanetCoord;
@@ -66,10 +68,12 @@ public partial class Main
         }
 
         _activeCityTool = tool;
+        SyncCityBatchToolMode();
         _cityStatusMessage = tool switch
         {
             CityBuildTool.Inspect => loc.Get("hud.city.tool_inspect_selected"),
             CityBuildTool.Demolish => loc.Get("hud.city.tool_clear_selected"),
+            _ when IsCityBatchTool(tool) => loc.Format("hud.city.tool_drag_selected", ResolveCityToolDisplayName(tool, loc)),
             _ => loc.Format("hud.city.tool_build_selected", ResolveCityToolDisplayName(tool, loc)),
         };
     }
@@ -88,6 +92,7 @@ public partial class Main
             return;
         }
 
+        CancelCityBatchPreview();
         if (ExecuteUndoableCommand(command, () => _cityStatusMessage = successMessage))
         {
             RefreshHudAndWorld();
@@ -109,6 +114,7 @@ public partial class Main
             return;
         }
 
+        CancelCityBatchPreview();
         if (ExecuteUndoableCommand(command, () => _cityStatusMessage = successMessage))
         {
             RefreshHudAndWorld();
@@ -129,6 +135,11 @@ public partial class Main
 
     private void HandleCityLeftClick(Vector2 screenPosition)
     {
+        if (IsCityBatchTool(_activeCityTool))
+        {
+            return;
+        }
+
         if (!_sceneBuilder.TryPickCityHex(_cameraRig.Camera, screenPosition, out HexCoord clickedCoord))
         {
             return;

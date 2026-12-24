@@ -112,6 +112,8 @@ public partial class Main : Node3D
             RecruitCatalogUnit: TryRecruitCatalogUnitFromAction,
             CancelCityQueueItem: CancelCityQueueItemFromAction,
             MoveCityQueueItem: MoveCityQueueItemFromAction,
+            ConfirmCityBatchPreview: ConfirmCityBatchPreview,
+            CancelCityBatchPreview: () => CancelCityBatchPreview(showStatusNotice: true),
 #if DEBUG
             ToggleDeveloperTools: ToggleDeveloperToolsFromAction,
 #endif

@@ -37,6 +37,7 @@ public partial class Main
                     _hasPendingLeftClick = false;
                     _pendingLeftDoubleClick = false;
                     CancelMovePathDrag();
+                    CancelCityBatchPreview();
                     GetViewport().SetInputAsHandled();
                     return;
                 }
@@ -53,6 +54,7 @@ public partial class Main
                     _hasPendingLeftClick = false;
                     _pendingLeftDoubleClick = false;
                     CancelMovePathDrag();
+                    CancelCityBatchPreview();
                     if ((remainingButtons & (MouseButtonMask.Left | MouseButtonMask.Right)) == 0)
                     {
                         _chordPanJustUsed = false;
@@ -96,6 +98,11 @@ public partial class Main
                 }
             }
 
+            if (activeScale == MapScale.City && TryHandleCityBatchMouseButton(mouseButton))
+            {
+                return;
+            }
+
             if (mouseButton.Pressed && mouseButton.ButtonIndex == MouseButton.Left)
             {
                 _hasPendingLeftClick = true;
@@ -133,6 +140,11 @@ public partial class Main
 
         if (@event is InputEventMouseMotion mouseMotion)
         {
+            if (activeScale == MapScale.City && TryHandleCityBatchMouseMotion(mouseMotion))
+            {
+                return;
+            }
+
             if (_hasPendingLeftClick)
             {
                 if ((mouseMotion.ButtonMask & MouseButtonMask.Right) != 0)
@@ -184,6 +196,12 @@ public partial class Main
         if (_isDraggingMovePath && keyEvent.Keycode == Key.Escape)
         {
             CancelMovePathDrag();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (TryHandleCityBatchKey(keyEvent))
+        {
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -516,9 +534,9 @@ public partial class Main
 
     private bool IsExternalCameraDragActive() =>
 #if DEBUG
-        _isDraggingMovePath || _figureToolbox.IsDragging;
+        _isDraggingMovePath || _isDraggingCityBatch || _figureToolbox.IsDragging;
 #else
-        _isDraggingMovePath;
+        _isDraggingMovePath || _isDraggingCityBatch;
 #endif
 
     private bool ShouldSuppressRightOrbit() =>

@@ -66,6 +66,11 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
     private MeshInstance3D? _emissive3DMesh;
     private StandardMaterial3D? _emissive3DMaterial;
     private MeshInstance3D? _highlightsMesh;
+    private MeshInstance3D? _batchPreviewMesh;
+    private CityMap? _lastPreviewCityMap;
+    private CityRoadPreview? _lastPreviewRoad;
+    private CityZonePreview? _lastPreviewZone;
+    private bool _lastPreviewSymbolic2D;
     private Node3D? _models3D;
     private Node3D? _badges2D;
     private VisualSkin3DProfile _visualSkin = CivitasVisualSkinCatalog.OrganicAtlas;
@@ -110,6 +115,11 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
             "CityHighlights",
             new ArrayMesh(),
             HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.45f));
+        _batchPreviewMesh = CreateMeshNode(
+            "CityBatchPreview",
+            new ArrayMesh(),
+            HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.45f));
+        _batchPreviewMesh.Visible = false;
         _models3D = new Node3D { Name = "CityModels3D" };
         _badges2D = new Node3D { Name = "CityBadges2D" };
 
@@ -121,6 +131,7 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
         layer.AddChild(_structures2DMesh);
         layer.AddChild(_emissive3DMesh);
         layer.AddChild(_highlightsMesh);
+        layer.AddChild(_batchPreviewMesh);
         layer.AddChild(_models3D);
         layer.AddChild(_badges2D);
 
@@ -450,6 +461,10 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
         _emissive3DMesh = null;
         _emissive3DMaterial = null;
         _highlightsMesh = null;
+        _batchPreviewMesh = null;
+        _lastPreviewCityMap = null;
+        _lastPreviewRoad = null;
+        _lastPreviewZone = null;
         _models3D = null;
         _badges2D = null;
     }
