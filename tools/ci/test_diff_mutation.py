@@ -43,3 +43,17 @@ diff --git a/tests/Test.cs b/tests/Test.cs
     def test_unknown_report_path_is_not_counted_as_unchanged(self):
         with self.assertRaisesRegex(ValueError, "Unknown Core source path"):
             counts({"files": {"unknown.cs": {"mutants": []}}}, {}, set())
+
+    def test_whole_report_requires_every_changed_file(self):
+        first = "src/Civitas.Core/First.cs"
+        second = "src/Civitas.Core/Second.cs"
+        report = {"files": {"First.cs": {"mutants": []}, "Second.cs": {"language": "none", "mutants": []}}}
+        with self.assertRaisesRegex(ValueError, "missing=.*Second"):
+            counts(report, {}, {first, second}, {first, second})
+
+    def test_whole_report_rejects_an_unexpected_file(self):
+        first = "src/Civitas.Core/First.cs"
+        second = "src/Civitas.Core/Second.cs"
+        report = {"files": {"First.cs": {"mutants": []}, "Second.cs": {"mutants": []}}}
+        with self.assertRaisesRegex(ValueError, "unexpected=.*Second"):
+            counts(report, {}, {first, second}, {first})

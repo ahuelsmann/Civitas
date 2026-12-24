@@ -45,7 +45,7 @@ def report_path(name, paths):
     return matches[0] if matches else None
 
 
-def counts(report, ranges, core_paths):
+def counts(report, ranges, core_paths, expected_paths=None):
     all_statuses = collections.Counter()
     changed = collections.Counter()
     unchanged = collections.Counter()
@@ -73,6 +73,10 @@ def counts(report, ranges, core_paths):
                 start <= last and last_line >= first for first, last in ranges.get(path, ())
             ) else unchanged
             target[status] += 1
+    if expected_paths is not None and seen_paths != expected_paths:
+        missing = sorted(expected_paths - seen_paths)
+        unexpected = sorted(seen_paths - expected_paths)
+        raise ValueError(f"Whole-file report scope mismatch: missing={missing}, unexpected={unexpected}")
     return {
         "reported_statuses": dict(sorted(all_statuses.items())),
         "scored_overlapping_changed_source": score(changed),
@@ -113,17 +117,22 @@ def main():
     }
     paths = git("diff", "--name-only", "-z", base, head, "--", CORE, TESTS).split("\0")
     ranges = changed_ranges(git("diff", "--no-ext-diff", "--no-renames", "--unified=0", base, head, "--", CORE))
-    def analyze(path):
+    def analyze(path, expected_paths=None):
         report = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys)
-        return counts(report, ranges, core_paths)
+        return counts(report, ranges, core_paths, expected_paths)
+
+    changed_sources = [path for path in paths if path.startswith(CORE)]
+    expected_whole = set(changed_sources)
+    if not expected_whole or not expected_whole <= core_paths:
+        raise ValueError("Whole-file comparison requires existing changed Core source files")
 
     comparison = {
         "diagnostic_only": True,
         "base": base,
         "head": head,
-        "core_source_changes": [path for path in paths if path.startswith(CORE)],
+        "core_source_changes": changed_sources,
         "core_test_changes": [path for path in paths if path.startswith(TESTS)],
-        "whole_file": analyze(args.whole),
+        "whole_file": analyze(args.whole, expected_whole),
         "since": analyze(args.since),
     }
     print(json.dumps(comparison, indent=2))

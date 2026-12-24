@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)] [string] $SampleCheckout,
-    [Parameter(Mandatory)] [string] $Base
+    [Parameter(Mandatory)] [string] $Base,
+    [ValidateSet('since', 'whole')] [string] $First = 'since'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -46,7 +47,9 @@ try {
     & dotnet tool restore
     if ($LASTEXITCODE -ne 0) { throw 'The pinned Stryker tool could not be restored.' }
 
-    foreach ($mode in @('since', 'whole')) {
+    $second = if ($First -eq 'since') { 'whole' } else { 'since' }
+    Write-Host "Run order: $First, $second. Compare both orders when measuring a shared checkout."
+    foreach ($mode in @($First, $second)) {
         $scope = @(if ($mode -eq 'since') {
             "--since:${baseCommit}"
         } else {
