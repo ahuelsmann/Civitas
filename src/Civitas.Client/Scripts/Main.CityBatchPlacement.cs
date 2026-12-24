@@ -15,6 +15,7 @@ public partial class Main
     private bool _isDraggingCityBatch;
     private Vector2 _cityBatchPressPos;
     private HexCoord? _reclickConfirmCandidate;
+    private HexCoord? _citySelectionBeforeBatch;
     private Vector2? _pendingCityRightCancelPos;
 
     private static bool IsCityBatchTool(CityBuildTool tool) =>
@@ -35,9 +36,7 @@ public partial class Main
 
     private void SyncCityBatchToolMode()
     {
-        _isDraggingCityBatch = false;
-        _reclickConfirmCandidate = null;
-        _pendingCityRightCancelPos = null;
+        CancelCityBatchPreview();
         _cityBatchSession.SetMode(MapToolToBatchMode(_activeCityTool));
         RefreshCityBatchVisualsAndHud();
     }
@@ -97,6 +96,11 @@ public partial class Main
                     ? anchorCoord
                     : null;
 
+            if (!_cityBatchSession.IsStaged && !_isDraggingCityBatch)
+            {
+                _citySelectionBeforeBatch = _citySelectedCoord;
+            }
+
             _isDraggingCityBatch = true;
             _cityBatchPressPos = mouseButton.Position;
             _citySelectedCoord = anchorCoord;
@@ -143,11 +147,17 @@ public partial class Main
             }
             else
             {
+                _citySelectedCoord = _citySelectionBeforeBatch;
+                _citySelectionBeforeBatch = null;
                 _cityBatchSession.Cancel();
             }
+
+            _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
         }
         else
         {
+            _citySelectedCoord = _citySelectionBeforeBatch;
+            _citySelectionBeforeBatch = null;
             _cityBatchSession.Cancel();
         }
 
@@ -303,6 +313,7 @@ public partial class Main
         bool applied = ExecuteUndoableCommand(cmd, () =>
         {
             _cityStatusMessage = successMessage;
+            _citySelectionBeforeBatch = null;
             _cityBatchSession.Cancel();
         });
 
@@ -328,12 +339,23 @@ public partial class Main
     private void CancelCityBatchPreview(bool showStatusNotice = false)
     {
         bool hadStaged = _cityBatchSession.IsStaged;
+        bool hadActiveSelection = hadStaged || _isDraggingCityBatch;
         _isDraggingCityBatch = false;
         _reclickConfirmCandidate = null;
         _pendingCityRightCancelPos = null;
         _cityBatchSession.Cancel();
 
-        if (showStatusNotice && hadStaged && _cameraRig.ActiveScale == MapScale.City)
+        if (hadActiveSelection)
+        {
+            _citySelectedCoord = _citySelectionBeforeBatch;
+            _citySelectionBeforeBatch = null;
+            if (_cameraRig is not null && _cameraRig.ActiveScale == MapScale.City && _sceneBuilder is not null)
+            {
+                _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
+            }
+        }
+
+        if (showStatusNotice && hadStaged && _cameraRig is not null && _cameraRig.ActiveScale == MapScale.City)
         {
             _cityStatusMessage = _compositionRoot.LocalizationService.Get("hud.city.msg_preview_cancelled");
         }
