@@ -116,12 +116,15 @@ internal sealed class SolSolarSystemTests
             Assert.That(solMap.FindMoonAt(HexCoord.FromOffset(-1, -1)), Is.Null);
             Assert.That(solMap.FindMoonAt(solMap.SunCoord), Is.Null);
 
-            // Every planet and iconic moon in Sol can be entered and generates a playable surface with a live Settler.
+            // Every planet and iconic moon in Sol can be entered; terrestrial worlds/moons get a live Settler, gas giants do not (#99).
             foreach (Planet body in sol.Planets)
             {
                 Assert.That(campaign.TrySelectPlanet(body.Coord, allowUnexplored: true), Is.True, $"Failed to enter {body.Name}.");
                 Assert.That(campaign.ActivePlanetDescriptor.Name, Is.EqualTo(body.Name));
-                Assert.That(campaign.ActivePlanetSession.Settler.IsAlive, Is.True);
+                Assert.That(
+                    campaign.ActivePlanetSession.Settler.IsAlive,
+                    Is.EqualTo(body.BodyKind.SupportsTerrestrialSettler()),
+                    $"Unexpected Settler.IsAlive state for {body.Name} ({body.BodyKind}).");
             }
 
             // Background preparation spec propagates IsHomeSystem = true for Sol worlds,
