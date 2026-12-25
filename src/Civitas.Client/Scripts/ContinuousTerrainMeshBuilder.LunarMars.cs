@@ -249,36 +249,23 @@ internal sealed partial class ContinuousTerrainField
         // Clean, well-defined Valles Marineris canyon / rift valley (no noisy dark mud fractures).
         (float canyonCut, float canyonRimLift, float canyonWallMask) = EvaluateVallesMarinerisRift(wx, wz);
 
-        // Gentle sunlit sand-dune ripples matching Earth's clean desert waves.
-        float duneZone = Math.Clamp((ochreDuneZone * 0.78f) + (dunesN * 0.92f), 0.0f, 1.0f) *
+        // Broad, organic Martian dust & sand basins (isotropic undulation — zero periodic diagonal stripes).
+        float duneZone = Math.Clamp((ochreDuneZone * 0.72f) + (dunesN * 0.85f), 0.0f, 1.0f) *
             (1.0f - Math.Clamp((canyonCut * 1.6f) + (mesaMask * 0.72f) + (mtnEnvelope * 0.95f), 0.0f, 0.95f));
-        float period = _wrapPeriodX > 0.01f ? _wrapPeriodX : 277.128f;
-        float kxCycles = MathF.Max(1.0f, MathF.Round((period * 1.38f) / MathF.Tau));
-        float kx = (kxCycles * MathF.Tau) / period;
-        float duneWarp = (PeriodicFbm(wx, wz, scale: 0.16f, octaves: 2, seedOff: 83.1f) - 0.5f) * 5.2f;
-        float dunePhase = (kx * wx) + (1.04f * wz) + duneWarp;
-        float duneU = (dunePhase / MathF.Tau) - MathF.Floor(dunePhase / MathF.Tau);
-        float duneWave = duneU < 0.74f ? SmoothStep(0.0f, 0.74f, duneU) : 1.0f - SmoothStep(0.74f, 1.0f, duneU);
-        float dunesLift = duneZone * (0.05f + (0.36f * MathF.Pow(duneWave, 0.78f)));
+        float softSandSwirl = StretchFbm01(PeriodicFbm(wx, wz, scale: 0.14f, octaves: 3, seedOff: 83.1f));
+        float dunesLift = duneZone * (0.04f + (0.14f * softSandSwirl));
 
         float polarIceLift = snowN * 0.18f;
         float bedY = MathF.Max(
             0.08f,
             baseLandY + 0.64f + plainUndulation + dunesLift + mesaLift + mtnLift + shieldLift + canyonRimLift - (canyonCut * 0.88f) + polarIceLift);
 
-        // Harmonious, clean Mars color synthesis (warm terracotta-rust plains, ochre-peach dunes/plateaus, clean red-ochre rock).
+        // Harmonious, clean Mars color synthesis (warm terracotta-rust plains, soft ochre-peach basins/plateaus, clean red-ochre rock).
         Color terracottaPlain = Color.FromHtml("#C96D45").Lerp(Color.FromHtml("#D88355"), rollingNoise);
         Color finalColor = baseLandCol.Lerp(terracottaPlain, 0.72f);
 
-        Color ochrePlateau = Color.FromHtml("#DC9462").Lerp(Color.FromHtml("#E6AB78"), 0.55f + (0.45f * mesaStepA));
-        finalColor = finalColor.Lerp(ochrePlateau, ochreDuneZone * 0.62f);
-
-        if (duneZone > 0.04f)
-        {
-            Color duneTrough = Color.FromHtml("#B85F39");
-            Color duneCrest = Color.FromHtml("#F0BE8A");
-            finalColor = finalColor.Lerp(duneTrough.Lerp(duneCrest, SmoothStep(0.14f, 0.92f, duneWave)), duneZone * 0.84f);
-        }
+        Color ochrePlateau = Color.FromHtml("#DC9462").Lerp(Color.FromHtml("#E6AB78"), 0.45f + (0.55f * softSandSwirl));
+        finalColor = finalColor.Lerp(ochrePlateau, Math.Clamp((ochreDuneZone * 0.56f) + (duneZone * 0.34f), 0.0f, 0.72f));
 
         if (mesaMask > 0.02f)
         {
