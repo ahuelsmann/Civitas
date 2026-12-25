@@ -149,11 +149,17 @@ public partial class Main
             return;
         }
 
-        if (requestedPlanet == "MARS" &&
-            _sceneBuilder.Campaign.HomeStarSystemSession.Map.MarsCoord is { } marsCoord)
+        if (requestedPlanet == "MARS")
         {
-            TryPrepareSwitchToPlanet(marsCoord);
-            _cameraRig.JumpToScale(MapScale.Planet);
+            if (_sceneBuilder.Campaign.HomeStarSystemSession.Map.MarsCoord is { } marsCoord &&
+                TryPrepareSwitchToPlanet(marsCoord))
+            {
+                _cameraRig.JumpToScale(MapScale.Planet);
+            }
+            else
+            {
+                GD.PushWarning("Failed to switch to requested planet 'MARS'.");
+            }
             return;
         }
 
@@ -169,6 +175,7 @@ public partial class Main
         };
         if (targetArchetype is null)
         {
+            GD.PushWarning($"Unknown --planet argument '{requestedPlanet}'.");
             return;
         }
 
@@ -179,15 +186,21 @@ public partial class Main
             {
                 if (string.Equals(p.PlanetArchetypeId, targetArchetype, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (_sceneBuilder.Campaign.TrySelectStarSystem(sys.Coord, allowUnexplored: true))
+                    if (_sceneBuilder.Campaign.TrySelectStarSystem(sys.Coord, allowUnexplored: true) &&
+                        TryPrepareSwitchToPlanet(p.Coord))
                     {
-                        _ = TryPrepareSwitchToPlanet(p.Coord);
                         _cameraRig.JumpToScale(MapScale.Planet);
+                    }
+                    else
+                    {
+                        GD.PushWarning($"Failed to switch to requested planet '{requestedPlanet}' ({p.Coord}).");
                     }
                     return;
                 }
             }
         }
+
+        GD.PushWarning($"Requested planet archetype '{targetArchetype}' not found in generated universe.");
     }
 
     private void ApplyCaptureCameraCliFlagsIfRequested(string[] userArgs)

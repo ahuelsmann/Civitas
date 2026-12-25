@@ -596,12 +596,14 @@ public partial class Main : Node3D
             LightEnergy = skin.SunLightEnergy,
             ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
-            DirectionalShadowMaxDistance = 180.0f,
-            ShadowBias = 0.025f,
-            ShadowOpacity = 0.45f,
-            ShadowBlur = 1.8f,
+            DirectionalShadowMaxDistance = 520.0f,
+            ShadowBias = 0.008f,
+            ShadowNormalBias = 0.35f,
+            ShadowOpacity = 0.82f,
+            ShadowBlur = 1.15f,
             RotationDegrees = skin.SunRotationDegrees,
         };
+        DayNightWeatherController.ConfigureDirectionalShadowQuality(_sunLight);
         AddChild(_sunLight);
 
         _fillLight = new DirectionalLight3D
@@ -610,7 +612,7 @@ public partial class Main : Node3D
             LightColor = skin.FillLightColor,
             LightEnergy = skin.FillLightEnergy,
             ShadowEnabled = false,
-            RotationDegrees = new Vector3(-35.0f, -145.0f, 0.0f),
+            RotationDegrees = new Vector3(-34.0f, -136.0f, 0.0f),
         };
         AddChild(_fillLight);
 
@@ -627,13 +629,13 @@ public partial class Main : Node3D
             TonemapAgxWhite = skin.TonemapWhite,
             TonemapAgxContrast = skin.TonemapAgxContrast,
             SsaoEnabled = true,
-            SsaoRadius = 0.72f,
-            SsaoIntensity = 1.25f,
+            SsaoRadius = 0.88f,
+            SsaoIntensity = 1.65f,
             SsaoPower = 1.50f,
-            SsaoDetail = 0.45f,
-            SsaoHorizon = 0.08f,
-            SsaoSharpness = 0.90f,
-            SsaoLightAffect = 0.25f,
+            SsaoDetail = 0.55f,
+            SsaoHorizon = 0.06f,
+            SsaoSharpness = 0.92f,
+            SsaoLightAffect = 0.35f,
             AdjustmentEnabled = true,
             AdjustmentBrightness = skin.AdjustmentBrightness,
             AdjustmentContrast = skin.AdjustmentContrast,

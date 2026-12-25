@@ -481,30 +481,30 @@ internal sealed partial class ContinuousTerrainField
         float shoreRamp = _hasLiquidOcean ? SmoothStep(0.36f, 0.64f, landWeight) : 1.0f;
         float interiorMask = _hasLiquidOcean ? SmoothStep(0.48f, 0.72f, landWeight) : 1.0f;
 
-        float meadowRelief = (rollingNoise - 0.44f) * 0.14f;
-        float hillsLift = hillsN * (0.14f + (0.34f * ridgeNoise));
+        float meadowRelief = (rollingNoise - 0.44f) * 0.16f;
+        float hillsLift = hillsN * (0.30f + (0.62f * ridgeNoise));
 
         float mtnEnvelope = MathF.Pow(Math.Clamp(mountainN * 1.24f, 0.0f, 1.0f), 0.74f);
         float localPeak = 0.0f;
         if (nearestMtnDistSq < 1.15f * _hexRadius * _hexRadius)
         {
             float normD = MathF.Sqrt(nearestMtnDistSq) / (1.06f * _hexRadius);
-            localPeak = normD < 1.0f ? MathF.Pow(1.0f - normD, 1.25f) * 0.82f : 0.0f;
+            localPeak = normD < 1.0f ? MathF.Pow(1.0f - normD, 1.15f) * 1.38f : 0.0f;
         }
 
-        float mtnLift = (mtnEnvelope * (0.36f + (0.64f * ridgeNoise))) + (MathF.Sqrt(mtnEnvelope) * localPeak);
+        float mtnLift = (mtnEnvelope * (0.72f + (1.24f * ridgeNoise))) + (MathF.Sqrt(mtnEnvelope) * localPeak);
 
         float volcanoLift = 0.0f;
         if (nearestVolcDistSq < 1.65f * _hexRadius * _hexRadius)
         {
             float vr = MathF.Sqrt(nearestVolcDistSq) / _hexRadius;
-            float cone = SmoothStep(1.18f, 0.34f, vr) * 0.88f;
-            float crater = SmoothStep(0.32f, 0.04f, vr) * 0.26f;
+            float cone = SmoothStep(1.18f, 0.34f, vr) * 1.32f;
+            float crater = SmoothStep(0.32f, 0.04f, vr) * 0.38f;
             volcanoLift = MathF.Max(0.0f, cone - crater);
         }
 
         float duneRidge = PeriodicRidgedFbm(wx, worldZ, scale: 1.08f, seedOff: 43.2f);
-        float dunesLift = dunesN * (0.04f + (0.16f * duneRidge));
+        float dunesLift = dunesN * (0.06f + (0.24f * duneRidge));
         float marshDip = marshN * 0.055f;
 
         float fullLandY = baseLandY + ((meadowRelief + hillsLift + mtnLift + volcanoLift + dunesLift - marshDip) * interiorMask);
@@ -553,20 +553,20 @@ internal sealed partial class ContinuousTerrainField
         float elevAbovePlains = bedY - 0.26f;
         if (_bodyKind == PlanetBodyKind.Terrestrial)
         {
-            float rockNoise = (PeriodicFbm(wx, worldZ, scale: 1.35f, octaves: 2, seedOff: 7.9f) - 0.5f) * 0.14f;
-            float rockCoverage = Math.Clamp((mtnEnvelope * 1.65f) + (hillsN * 0.35f), 0.0f, 1.0f);
-            float rockMask = SmoothStep(0.16f, 0.42f, elevAbovePlains + rockNoise) * rockCoverage;
-            Color graniteWarm = Color.FromHtml("#87796C");
-            Color graniteCool = Color.FromHtml("#6E645B");
+            float rockNoise = (PeriodicFbm(wx, worldZ, scale: 1.35f, octaves: 2, seedOff: 7.9f) - 0.5f) * 0.18f;
+            float rockCoverage = Math.Clamp((mtnEnvelope * 1.65f) + (hillsN * 0.40f), 0.0f, 1.0f);
+            float rockMask = SmoothStep(0.32f, 0.72f, elevAbovePlains + rockNoise) * rockCoverage;
+            Color graniteWarm = Color.FromHtml("#887B6E");
+            Color graniteCool = Color.FromHtml("#625C58");
             Color rockCol = graniteCool.Lerp(graniteWarm, Math.Clamp(0.45f + (ridgeNoise * 0.5f), 0.0f, 1.0f));
             float clampedRock = Math.Clamp(rockMask, 0.0f, 1.0f);
             finalColor = finalColor.Lerp(rockCol, clampedRock);
             biomeWeights.BlendTowards(BiomePbrLayer.Rocky, clampedRock);
 
-            float volcanoSuppress = 1.0f - Math.Clamp((volcanoN * 2.5f) + (volcanoLift * 1.5f), 0.0f, 1.0f);
-            float snowElevation = elevAbovePlains + (rockNoise * 0.85f) + ((ridgeNoise - 0.5f) * 0.14f);
-            float snowMask = SmoothStep(1.16f, 1.50f, snowElevation) * Math.Clamp(mtnEnvelope * 1.40f, 0.0f, 1.0f) * volcanoSuppress;
-            Color snowCap = Color.FromHtml("#F2F6FA");
+            float volcanoSuppress = 1.0f - Math.Clamp((volcanoN * 2.5f) + (volcanoLift * 1.2f), 0.0f, 1.0f);
+            float snowElevation = elevAbovePlains + (rockNoise * 0.85f) + ((ridgeNoise - 0.5f) * 0.18f);
+            float snowMask = SmoothStep(1.48f, 2.08f, snowElevation) * Math.Clamp(mtnEnvelope * 1.40f, 0.0f, 1.0f) * volcanoSuppress;
+            Color snowCap = Color.FromHtml("#F4F8FC");
             float clampedSnow = Math.Clamp(snowMask, 0.0f, 1.0f);
             finalColor = finalColor.Lerp(snowCap, clampedSnow);
             biomeWeights.BlendTowards(BiomePbrLayer.SnowIce, clampedSnow);

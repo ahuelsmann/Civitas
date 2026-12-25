@@ -656,8 +656,21 @@ public partial class MultiScaleCameraRig : Node3D
         Vector3 rotatedUp = localUp.Rotated(Vector3.Up, yawRad).Normalized();
 
         Vector3 renderTarget = GetWrappedRenderTargetPosition();
-        _camera.Near = 0.25f;
-        _camera.Far = MathF.Max(isSpaceScale ? 1600.0f : 320.0f, armDistance * 4.0f);
+        if (isSpaceScale)
+        {
+            _camera.Near = 0.25f;
+            _camera.Far = MathF.Max(1600.0f, armDistance * 4.0f);
+        }
+        else
+        {
+            // Godot 4 orthographic cameras derive directional shadow cascade depth from [Near, Far];
+            // bracket the pitched terrain frustum analytically across all supported pitches (22°..90°).
+            float safeSin = MathF.Max(0.25f, sinPitch);
+            float halfVerticalSpan = (_currentOrthoSize * 0.5f * cosPitch) / safeSin;
+            float maxHeightMargin = 6.0f / safeSin;
+            _camera.Near = MathF.Max(0.25f, armDistance - halfVerticalSpan - maxHeightMargin - 12.0f);
+            _camera.Far = armDistance + halfVerticalSpan + maxHeightMargin + 18.0f;
+        }
         _camera.Size = _currentOrthoSize;
         _camera.Position = renderTarget + rotatedOffset;
         _camera.LookAt(renderTarget, rotatedUp);

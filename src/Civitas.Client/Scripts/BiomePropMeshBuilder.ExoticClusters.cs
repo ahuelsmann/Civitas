@@ -305,7 +305,6 @@ internal static partial class BiomePropMeshBuilder
 
             case PlanetVisualArchetype.CryoWorld:
             case PlanetVisualArchetype.IceMoon:
-            case PlanetVisualArchetype.RingedIceGiant:
                 CollectCryoWorldClusters(chunks, terrain, field, hexCenter, hexRadius, tileBaseAngle, rng, leaveCenterClear, tileOccupied, ref tileOccupiedCount, chunkX, chunkZ);
                 break;
 
@@ -315,7 +314,8 @@ internal static partial class BiomePropMeshBuilder
                 break;
 
             case PlanetVisualArchetype.GasGiant:
-                CollectGasGiantClusters(chunks, terrain, field, hexCenter, hexRadius, tileBaseAngle, rng, leaveCenterClear, tileOccupied, ref tileOccupiedCount, chunkX, chunkZ);
+            case PlanetVisualArchetype.RingedIceGiant:
+                // Gas and ice giants have continuous atmospheric cloud bands without solid surface props.
                 break;
 
             default:

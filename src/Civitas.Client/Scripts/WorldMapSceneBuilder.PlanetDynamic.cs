@@ -377,7 +377,10 @@ internal sealed partial class WorldMapSceneBuilder
 
                 if (deposit is { } activeDeposit)
                 {
+                    bool isGasGiantPlanet = _activePlanetVisualTheme?.Archetype is
+                        PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.RingedIceGiant;
                     bool skipRawDepositProp =
+                        isGasGiantPlanet ||
                         (improvement == TileImprovementKind.OilWell && activeDeposit.Flavor == ResourceDepositFlavor.Oil) ||
                         (improvement == TileImprovementKind.Plantation && activeDeposit.Flavor == ResourceDepositFlavor.Grapes);
 

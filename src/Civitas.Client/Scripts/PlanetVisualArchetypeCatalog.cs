@@ -106,8 +106,8 @@ internal static class PlanetVisualArchetypeCatalog
         Color.FromHtml("#38BDF8"), 1.35f, true, Color.FromHtml("#F8FAFC"),
         false, Colors.White, Colors.White, 0.0f, 0.44f, 12.0f,
         true, SurfaceFluidMode.Ocean,
-        Color.FromHtml("#124885"), Color.FromHtml("#3DE6EC"), Color.FromHtml("#1D78B8"), Color.FromHtml("#F2FAFF"), 0.12f,
-        Color.FromHtml("#7A7269"), 0.24f, 0.85f,
+        Color.FromHtml("#0B3B72"), Color.FromHtml("#2CE8EA"), Color.FromHtml("#1574BC"), Color.FromHtml("#F2FAFF"), 0.14f,
+        Color.FromHtml("#736C65"), 0.42f, 0.85f,
         Color.FromHtml("#2B4870"), Color.FromHtml("#8FB2DB"), Color.FromHtml("#FFF7E8"),
         Color.FromHtml("#DAE5F2"), Color.FromHtml("#F1F6FC"), Color.FromHtml("#A4B8D0"), Color.FromHtml("#7FA2C9"));
 
@@ -118,7 +118,7 @@ internal static class PlanetVisualArchetypeCatalog
         false, Colors.White, Colors.White, 0.0f, 0.31f, 14.0f,
         false, SurfaceFluidMode.Ocean,
         Color.FromHtml("#733F2E"), Color.FromHtml("#965038"), Color.FromHtml("#733F2E"), Color.FromHtml("#E6C0A8"), 0.0f,
-        Color.FromHtml("#3E2119"), 0.68f, 0.90f,
+        Color.FromHtml("#3B201B"), 0.82f, 0.90f,
         Color.FromHtml("#3D2420"), Color.FromHtml("#B8836B"), Color.FromHtml("#FFE0C4"),
         Color.FromHtml("#D6A989"), Color.FromHtml("#ECC8AD"), Color.FromHtml("#9E7358"), Color.FromHtml("#B88464"));
 

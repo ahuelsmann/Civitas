@@ -268,6 +268,7 @@ internal static partial class ContinuousTerrainMeshBuilder
                 Name = land.Name,
                 Mesh = BuildArrayMeshFromBuffers(land),
                 MaterialOverride = terrainMaterial,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
             });
         }
 

@@ -125,24 +125,26 @@ internal static partial class BiomePropMeshBuilder
                     tileOccupied[tileOccupiedCount++] = new Vector3(wx, wz, 0.36f * s);
                 }
             }
-            else if ((rng % 100u) < 48u)
+            else if ((rng % 100u) < 34u)
             {
                 (float wx, float wz) = SamplePlacementCoords(hexCenter, hexRadius, tileBaseAngle, rng, 0, 1, leaveCenterClear);
-                if (field.IsDryLand(wx, wz))
+                float s = bodyKind == PlanetBodyKind.DesertWorld
+                    ? 1.02f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.42f)
+                    : 0.84f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.30f);
+                float yaw = ((rng >> 8) & 0xFFu) / 255.0f * MathF.Tau;
+                if (field.IsDryLand(wx, wz) &&
+                    TryResolveGroundedElevation(field, wx, wz, 0.72f * s, yaw, 0.48f, out float wy))
                 {
-                    float wy = field.SampleSurfaceHeight(wx, wz);
-                    float s = 0.86f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.36f);
-                    float yaw = ((rng >> 8) & 0xFFu) / 255.0f * MathF.Tau;
                     BiomeClusterKind cragKind = ((rng >> 4) & 3u) switch
                     {
                         0u => BiomeClusterKind.MountainJaggedPeakCluster,
                         1u => BiomeClusterKind.MountainTwinPeak,
-                        2u => BiomeClusterKind.MountainHornSpire,
+                        2u => BiomeClusterKind.MountainCliffRidge,
                         _ => BiomeClusterKind.MountainCliffRidge,
                     };
-                    Color tint = bodyKind == PlanetBodyKind.DesertWorld ? Color.FromHtml("#D88E6E") : Colors.White;
-                    AddClusterEntry(chunks, cragKind, chunkX, chunkZ, wx, wy - 0.04f, wz, yaw, s, tint, Colors.White);
-                    tileOccupied[tileOccupiedCount++] = new Vector3(wx, wz, 0.40f * s);
+                    Color tint = bodyKind == PlanetBodyKind.DesertWorld ? Color.FromHtml("#C8A894") : Colors.White;
+                    AddClusterEntry(chunks, cragKind, chunkX, chunkZ, wx, wy - 0.05f, wz, yaw, s, tint, Colors.White);
+                    tileOccupied[tileOccupiedCount++] = new Vector3(wx, wz, 0.42f * s);
                 }
             }
 
@@ -157,24 +159,25 @@ internal static partial class BiomePropMeshBuilder
                 uint roll = rng % 100u;
                 BiomeClusterKind kind = roll switch
                 {
-                    < 22u => BiomeClusterKind.DesertSandstoneMesa,
-                    < 40u => BiomeClusterKind.DesertSandstoneTwinSpire,
-                    < 56u => BiomeClusterKind.DesertSandstoneHogback,
-                    < 70u => BiomeClusterKind.DesertRockArch,
-                    < 86u => BiomeClusterKind.TerrestrialBoulderSlab,
+                    < 24u => BiomeClusterKind.DesertSandstoneMesa,
+                    < 44u => BiomeClusterKind.DesertSandstoneTwinSpire,
+                    < 62u => BiomeClusterKind.DesertSandstoneHogback,
+                    < 76u => BiomeClusterKind.DesertRockArch,
+                    < 90u => BiomeClusterKind.TerrestrialBoulderSlab,
                     _ => BiomeClusterKind.TerrestrialBoulderOutcrop,
                 };
                 (float wx, float wz) = SamplePlacementCoords(hexCenter, hexRadius, tileBaseAngle, rng, 0, 1, leaveCenterClear);
-                if (field.IsDryLand(wx, wz))
+                float s = 0.96f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.46f);
+                float yaw = ((rng >> 8) & 0xFFu) / 255.0f * MathF.Tau;
+                (float probeR, float slopeLimit, float inset) = ResolveClusterGroundingSpec(kind, s);
+                if (field.IsDryLand(wx, wz) &&
+                    TryResolveGroundedElevation(field, wx, wz, probeR, yaw, slopeLimit, out float wy))
                 {
-                    float wy = field.SampleSurfaceHeight(wx, wz);
-                    float s = 0.84f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.42f);
-                    float yaw = ((rng >> 8) & 0xFFu) / 255.0f * MathF.Tau;
                     Color tint = kind is BiomeClusterKind.TerrestrialBoulderSlab or BiomeClusterKind.TerrestrialBoulderOutcrop
-                        ? Color.FromHtml("#FFD8B8")
-                        : Color.FromHtml("#F5C8A4");
-                    AddClusterEntry(chunks, kind, chunkX, chunkZ, wx, wy - 0.02f, wz, yaw, s, tint, Colors.White);
-                    tileOccupied[tileOccupiedCount++] = new Vector3(wx, wz, 0.34f * s);
+                        ? Color.FromHtml("#B88F76")
+                        : Color.FromHtml("#D4B8A4");
+                    AddClusterEntry(chunks, kind, chunkX, chunkZ, wx, wy - inset, wz, yaw, s, tint, Colors.White);
+                    tileOccupied[tileOccupiedCount++] = new Vector3(wx, wz, 0.36f * s);
                 }
             }
             else if (hasRiver && (rng % 100u) < 34u)
@@ -198,9 +201,11 @@ internal static partial class BiomePropMeshBuilder
                     float s = leaveCenterClear
                         ? 0.72f + (((hHill >> 16) & 0x3Fu) / 63.0f * 0.20f)
                         : 0.90f + (((hHill >> 16) & 0x3Fu) / 63.0f * 0.36f);
+                    int prevOccupiedCount = tileOccupiedCount;
                     if (!TrySampleSpacedPlacementCoords(hexCenter, hexRadius, tileBaseAngle, hHill, i, count, leaveCenterClear, 0.26f * s, tileOccupied, ref tileOccupiedCount, out float wx, out float wz) ||
                         !field.IsDryLand(wx, wz))
                     {
+                        tileOccupiedCount = prevOccupiedCount;
                         continue;
                     }
 
@@ -214,9 +219,16 @@ internal static partial class BiomePropMeshBuilder
                         < 94u => BiomeClusterKind.StoneAgeStoneCircle,
                         _ => BiomeClusterKind.StoneAgeDolmen,
                     };
-                    float wy = field.SampleSurfaceHeight(wx, wz);
                     float yaw = ((hHill >> 8) & 0xFFu) / 255.0f * MathF.Tau;
-                    AddClusterEntry(chunks, hillKind, chunkX, chunkZ, wx, wy - 0.02f, wz, yaw, s, Colors.White, Colors.White);
+                    (float hillProbeR, float hillSlopeLimit, float hillInset) = ResolveClusterGroundingSpec(hillKind, s);
+                    if (TryResolveGroundedElevation(field, wx, wz, hillProbeR, yaw, maxSlopeDelta: hillSlopeLimit, out float wy))
+                    {
+                        AddClusterEntry(chunks, hillKind, chunkX, chunkZ, wx, wy - hillInset, wz, yaw, s, Colors.White, Colors.White);
+                    }
+                    else
+                    {
+                        tileOccupiedCount = prevOccupiedCount;
+                    }
                 }
             }
 
@@ -234,16 +246,14 @@ internal static partial class BiomePropMeshBuilder
                 BiomeClusterKind? kind;
                 if (isDesertWorld)
                 {
-                    // On alien desert planets (Mars / AridFrontier), keep wide dune seas sweeping and cluster rocky mesas/outcrops organically (no Earth obelisks/ruins).
-                    bool allowFormation = terrain == TerrainKind.Desert ? patch > 0.34f : patch > 0.56f;
+                    // On alien desert planets (Mars / AridFrontier), keep wide dune seas sweeping and group rocky mesas/outcrops into bold cohesive ridges.
+                    bool allowFormation = terrain == TerrainKind.Desert ? patch > 0.56f : patch > 0.72f;
                     kind = !allowFormation ? null : roll switch
                     {
-                        < 18u => BiomeClusterKind.DesertSandstoneMesa,
-                        < 32u => BiomeClusterKind.DesertSandstoneTwinSpire,
-                        < 46u => BiomeClusterKind.DesertSandstoneHogback,
-                        < 58u => BiomeClusterKind.DesertRockArch,
-                        < 72u => BiomeClusterKind.TerrestrialBoulderOutcrop,
-                        < 84u => BiomeClusterKind.TerrestrialBoulderSlab,
+                        < 32u => BiomeClusterKind.DesertSandstoneMesa,
+                        < 56u => BiomeClusterKind.DesertSandstoneTwinSpire,
+                        < 78u => BiomeClusterKind.DesertSandstoneHogback,
+                        < 94u => BiomeClusterKind.DesertRockArch,
                         _ => null,
                     };
                 }
@@ -265,11 +275,13 @@ internal static partial class BiomePropMeshBuilder
 
                 if (kind is { } desertKind)
                 {
-                    float s = 0.80f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.48f);
+                    float s = isDesertWorld
+                        ? 1.02f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.50f)
+                        : 0.80f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.48f);
                     Color tint = isDesertWorld
                         ? (desertKind is BiomeClusterKind.TerrestrialBoulderOutcrop or BiomeClusterKind.TerrestrialBoulderSlab
-                            ? Color.FromHtml("#FFD8B8")
-                            : Color.FromHtml("#F5C8A4"))
+                            ? Color.FromHtml("#B88F76")
+                            : Color.FromHtml("#D4B8A4"))
                         : Colors.White;
                     if (TryAddCenterClearedLandmark(chunks, desertKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, tint, Colors.White, out float lx, out float lz))
                     {
@@ -436,29 +448,99 @@ internal static partial class BiomePropMeshBuilder
             return false;
         }
 
-        float baseRadius = kind switch
-        {
-            BiomeClusterKind.DesertSandstoneMesa or BiomeClusterKind.DesertSandstoneTwinSpire or BiomeClusterKind.DesertSandstoneHogback => 0.46f,
-            BiomeClusterKind.DesertRockArch => 0.50f,
-            BiomeClusterKind.DesertObeliskRuins or BiomeClusterKind.DesertRuinsColumns => 0.34f,
-            BiomeClusterKind.DesertCactusCluster or BiomeClusterKind.DesertCactusClump => 0.32f,
-            BiomeClusterKind.OasisPalmGrove => 0.50f,
-            BiomeClusterKind.CryoIceSpireCluster => 0.44f,
-            BiomeClusterKind.TundraBorealPines or BiomeClusterKind.AlpinePine => 0.34f,
-            BiomeClusterKind.TerrestrialBoulderOutcrop or BiomeClusterKind.TerrestrialBoulderSlab or BiomeClusterKind.TerrestrialBoulderErratic => 0.36f,
-            BiomeClusterKind.AncientStoneMonolith or BiomeClusterKind.StoneAgeStoneCircle or BiomeClusterKind.StoneAgeDolmen or BiomeClusterKind.AntiqueTempleRuins or BiomeClusterKind.AntiqueBrokenColumns => 0.38f,
-            _ => 0.36f,
-        };
+        float baseRadius = ResolveClusterBaseRadius(kind);
         float safeScale = MathF.Min(rawScale, maxFootprint / baseRadius);
         if (safeScale < 0.30f)
         {
             return false;
         }
 
-        float wy = field.SampleSurfaceHeight(wx, wz);
         float yaw = ((rng >> 8) & 0xFFu) / 255.0f * MathF.Tau;
-        AddClusterEntry(chunks, kind, chunkX, chunkZ, wx, wy - 0.015f, wz, yaw, safeScale, shadedCol, glowCol);
+        (float footprintProbeR, float slopeLimit, float inset) = ResolveClusterGroundingSpec(kind, safeScale);
+        if (!TryResolveGroundedElevation(field, wx, wz, footprintProbeR, yaw, slopeLimit, out float groundedY))
+        {
+            return false;
+        }
+
+        AddClusterEntry(chunks, kind, chunkX, chunkZ, wx, groundedY - inset, wz, yaw, safeScale, shadedCol, glowCol);
         return true;
+    }
+
+    private static float ResolveClusterBaseRadius(BiomeClusterKind kind) => kind switch
+    {
+        BiomeClusterKind.DesertSandstoneMesa => 0.74f,
+        BiomeClusterKind.DesertSandstoneHogback => 0.61f,
+        BiomeClusterKind.DesertRockArch => 0.54f,
+        BiomeClusterKind.DesertSandstoneTwinSpire => 0.44f,
+        BiomeClusterKind.DesertObeliskRuins or BiomeClusterKind.DesertRuinsColumns => 0.36f,
+        BiomeClusterKind.DesertCactusCluster or BiomeClusterKind.DesertCactusClump => 0.34f,
+        BiomeClusterKind.OasisPalmGrove => 0.52f,
+        BiomeClusterKind.CryoIceSpireCluster => 0.46f,
+        BiomeClusterKind.TundraBorealPines or BiomeClusterKind.AlpinePine => 0.38f,
+        BiomeClusterKind.TerrestrialBoulderOutcrop or BiomeClusterKind.TerrestrialBoulderSlab or BiomeClusterKind.TerrestrialBoulderErratic => 0.38f,
+        BiomeClusterKind.StoneAgeStoneCircle or BiomeClusterKind.StoneAgeDolmen => 0.38f,
+        BiomeClusterKind.AncientStoneMonolith or BiomeClusterKind.AntiqueTempleRuins or BiomeClusterKind.AntiqueBrokenColumns => 0.42f,
+        _ => 0.42f,
+    };
+
+    private static (float ProbeRadius, float MaxSlopeDelta, float Inset) ResolveClusterGroundingSpec(
+        BiomeClusterKind kind,
+        float scale)
+    {
+        float baseRadius = ResolveClusterBaseRadius(kind);
+        return kind switch
+        {
+            BiomeClusterKind.StoneAgeStoneCircle or BiomeClusterKind.StoneAgeDolmen =>
+                (baseRadius * scale, 0.028f * scale, 0.015f * scale),
+            BiomeClusterKind.TerrestrialBoulderOutcrop or BiomeClusterKind.TerrestrialBoulderSlab or BiomeClusterKind.TerrestrialBoulderErratic or BiomeClusterKind.AlpinePine or BiomeClusterKind.TundraBorealPines =>
+                (baseRadius * scale, 0.065f * scale, 0.022f * scale),
+            _ => (baseRadius * scale, 0.32f * scale, 0.030f * scale),
+        };
+    }
+
+    private static bool TryResolveGroundedElevation(
+        ContinuousTerrainField field,
+        float wx,
+        float wz,
+        float probeRadius,
+        float yaw,
+        float maxSlopeDelta,
+        out float groundedY)
+    {
+        float minY = field.SampleSurfaceHeight(wx, wz);
+        float maxY = minY;
+        if (probeRadius > 0.02f)
+        {
+            // Match Godot Basis.Identity.Rotated(Vector3.Up, yaw) on XZ:
+            // rotated = (lx * cos + lz * sin, -lx * sin + lz * cos).
+            const int probeCount = 8;
+            for (int ring = 1; ring <= 2; ring++)
+            {
+                float r = probeRadius * (ring * 0.5f);
+                for (int i = 0; i < probeCount; i++)
+                {
+                    float localAngle = i * (MathF.Tau / probeCount);
+                    float lx = MathF.Cos(localAngle) * r;
+                    float lz = MathF.Sin(localAngle) * r;
+                    float cosY = MathF.Cos(yaw);
+                    float sinY = MathF.Sin(yaw);
+                    float px = wx + (lx * cosY) + (lz * sinY);
+                    float pz = wz - (lx * sinY) + (lz * cosY);
+                    if (!field.IsDryLand(px, pz))
+                    {
+                        groundedY = minY;
+                        return false;
+                    }
+
+                    float py = field.SampleSurfaceHeight(px, pz);
+                    if (py < minY) minY = py;
+                    if (py > maxY) maxY = py;
+                }
+            }
+        }
+
+        groundedY = minY;
+        return (maxY - minY) <= maxSlopeDelta;
     }
 
     private static bool IsRenderedWaterFootprintClear(ContinuousTerrainField field, float wx, float wz, float radius)

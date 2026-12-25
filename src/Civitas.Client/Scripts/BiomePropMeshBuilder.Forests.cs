@@ -488,7 +488,7 @@ internal static partial class BiomePropMeshBuilder
             }
 
             float wy = field.SampleSurfaceHeight(wx, wz);
-            if (wy > 0.92f)
+            if (wy > 1.18f)
             {
                 continue;
             }

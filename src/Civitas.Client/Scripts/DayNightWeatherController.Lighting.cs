@@ -69,6 +69,18 @@ internal sealed partial class DayNightWeatherController
         _nightLightFactor = _cycleState.NightIntensity;
     }
 
+    internal static void ConfigureDirectionalShadowQuality(DirectionalLight3D sunLight)
+    {
+        sunLight.DirectionalShadowSplit1 = 0.09f;
+        sunLight.DirectionalShadowSplit2 = 0.24f;
+        sunLight.DirectionalShadowSplit3 = 0.52f;
+        sunLight.DirectionalShadowBlendSplits = true;
+        sunLight.DirectionalShadowPancakeSize = 12.0f;
+        sunLight.ShadowBias = 0.008f;
+        sunLight.ShadowNormalBias = 0.35f;
+        sunLight.ShadowBlur = 1.15f;
+    }
+
     private void ApplyLightingAndEnvironment(
         MapScale activeScale,
         bool isSpaceScale,
@@ -87,6 +99,8 @@ internal sealed partial class DayNightWeatherController
                 sunLight.LightColor = skin.SunLightColor;
                 sunLight.LightEnergy = skin.SunLightEnergy;
                 sunLight.RotationDegrees = skin.SunRotationDegrees;
+                sunLight.DirectionalShadowMaxDistance = 520.0f;
+                sunLight.ShadowOpacity = 0.72f;
             }
 
             if (fillLight is not null)
@@ -153,11 +167,14 @@ internal sealed partial class DayNightWeatherController
             + (duskSunCol * duskWeight)
             + (nightSunCol * nightWeight)
             + (dawnSunCol * dawnWeight);
-        float baseSunDayEnergy = useExoticMood ? mood!.SunDayEnergy : skin.SunLightEnergy;
+        bool isMarsArchetype = _activePlanetTheme?.Archetype is PlanetVisualArchetype.Mars or PlanetVisualArchetype.AridFrontier;
+        float baseSunDayEnergy = useExoticMood
+            ? (isMarsArchetype ? MathF.Max(mood!.SunDayEnergy, 2.12f) : MathF.Max(mood!.SunDayEnergy, 1.88f))
+            : skin.SunLightEnergy;
         float sunEnergy = (baseSunDayEnergy * dayWeight)
-            + (0.82f * duskWeight)
-            + (0.34f * nightWeight)
-            + (0.76f * dawnWeight);
+            + (0.95f * duskWeight)
+            + (0.38f * nightWeight)
+            + (0.88f * dawnWeight);
 
         Vector3 sunRot = new(
             (skin.SunRotationDegrees.X * dayWeight) + (-20.0f * duskWeight) + (-52.0f * nightWeight) + (-22.0f * dawnWeight),
@@ -169,24 +186,35 @@ internal sealed partial class DayNightWeatherController
             sunLight.LightColor = sunCol;
             sunLight.LightEnergy = sunEnergy;
             sunLight.RotationDegrees = sunRot;
+            float armDistance = AlienPlanetFogCalculator.ComputeCameraArmDistance(MathF.Max(1.0f, orthoSize));
+            sunLight.DirectionalShadowMaxDistance = Math.Clamp(
+                armDistance + MathF.Max(130.0f, orthoSize * 2.2f),
+                200.0f,
+                760.0f);
+            sunLight.ShadowOpacity = (0.82f * dayWeight)
+                + (0.72f * duskWeight)
+                + (0.54f * nightWeight)
+                + (0.72f * dawnWeight);
         }
 
         if (fillLight is not null)
         {
             Color dayFillCol = useExoticMood
-                ? skin.FillLightColor.Lerp(mood!.FillDayColor.ToGodotColor(), 0.62f)
+                ? (isMarsArchetype
+                    ? Color.FromHtml("#6D7AA8")
+                    : skin.FillLightColor.Lerp(mood!.FillDayColor.ToGodotColor(), 0.42f))
                 : skin.FillLightColor;
             float dayFillEnergy = useExoticMood
-                ? mood!.FillDayEnergy
+                ? MathF.Min(mood!.FillDayEnergy, 0.25f)
                 : skin.FillLightEnergy;
             fillLight.LightColor = (dayFillCol * dayWeight)
                 + (Color.FromHtml("#7B60A8") * duskWeight)
                 + (Color.FromHtml("#1D3366") * nightWeight)
                 + (Color.FromHtml("#7CA2DC") * dawnWeight);
             fillLight.LightEnergy = (dayFillEnergy * dayWeight)
-                + (0.22f * duskWeight)
-                + (0.16f * nightWeight)
-                + (0.22f * dawnWeight);
+                + (0.18f * duskWeight)
+                + (0.14f * nightWeight)
+                + (0.18f * dawnWeight);
         }
 
         if (worldEnvironment is not null)
@@ -207,7 +235,9 @@ internal sealed partial class DayNightWeatherController
                 : Color.FromHtml("#192140");
 
             Color dayAmbient = useExoticMood
-                ? skin.AmbientColorPlanet.Lerp(mood!.AmbientDayColor.ToGodotColor(), mood.DayAmbientBlend)
+                ? (isMarsArchetype
+                    ? Color.FromHtml("#4B5170")
+                    : skin.AmbientColorPlanet.Lerp(mood!.AmbientDayColor.ToGodotColor(), mood.DayAmbientBlend * 0.65f))
                 : (allowExoticPlanetMood && _activePlanetTheme is { Archetype: not PlanetVisualArchetype.Earth } exoThemeAmb
                     ? skin.AmbientColorPlanet.Lerp(exoThemeAmb.AmbientDayColor, 0.65f)
                     : skin.AmbientColorPlanet);
@@ -222,11 +252,11 @@ internal sealed partial class DayNightWeatherController
                 : Color.FromHtml("#3A3852");
 
             float dayAmbEnergy = useExoticMood
-                ? mood!.DayAmbientEnergy
+                ? MathF.Min(mood!.DayAmbientEnergy, 0.28f)
                 : skin.AmbientEnergyPlanet;
             float nightAmbEnergy = useExoticMood
-                ? mood!.NightAmbientEnergy
-                : 0.24f;
+                ? MathF.Min(mood!.NightAmbientEnergy, 0.22f)
+                : 0.22f;
 
             worldEnvironment.BackgroundColor = (dayBg * dayWeight)
                 + (duskBg * duskWeight)
@@ -237,9 +267,9 @@ internal sealed partial class DayNightWeatherController
                 + (nightAmbient * nightWeight)
                 + (dawnAmbient * dawnWeight);
             worldEnvironment.AmbientLightEnergy = (dayAmbEnergy * dayWeight)
-                + (0.30f * duskWeight)
+                + (0.24f * duskWeight)
                 + (nightAmbEnergy * nightWeight)
-                + (0.32f * dawnWeight);
+                + (0.26f * dawnWeight);
             worldEnvironment.TonemapMode = Godot.Environment.ToneMapper.Agx;
             worldEnvironment.TonemapExposure = skin.TonemapExposure;
             worldEnvironment.TonemapWhite = skin.TonemapWhite;
@@ -258,7 +288,8 @@ internal sealed partial class DayNightWeatherController
                     + (baseFog.Lerp(duskBg, 0.30f) * duskWeight)
                     + (nightFog * nightWeight)
                     + (baseFog.Lerp(dawnBg, 0.25f) * dawnWeight);
-                worldEnvironment.FogDensity = AlienPlanetFogCalculator.ComputeZoomScaledFogDensity(mood.FogDensity, orthoSize);
+                float fogScale = isMarsArchetype ? 0.22f : 1.0f;
+                worldEnvironment.FogDensity = AlienPlanetFogCalculator.ComputeZoomScaledFogDensity(mood.FogDensity * fogScale, orthoSize);
                 // BGMode.Color has no Sky background resource, so FogAerialPerspective has no visual effect.
                 worldEnvironment.FogAerialPerspective = 0.0f;
                 worldEnvironment.FogSkyAffect = mood.FogSkyAffect;

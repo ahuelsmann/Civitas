@@ -289,9 +289,9 @@ internal static class TerrainDetailShaderFactory
             float d_dz = (n_z1 - n_0) / eps;
 
             float macro_eps = 0.28;
-            float m_0 = fbm3(to_cylindrical(v_world_pos, 0.72));
-            float m_x1 = fbm3(to_cylindrical(v_world_pos + vec3(macro_eps, 0.0, 0.0), 0.72));
-            float m_z1 = fbm3(to_cylindrical(v_world_pos + vec3(0.0, 0.0, macro_eps), 0.72));
+            float m_0 = noise3d(to_cylindrical(v_world_pos, 0.72));
+            float m_x1 = noise3d(to_cylindrical(v_world_pos + vec3(macro_eps, 0.0, 0.0), 0.72));
+            float m_z1 = noise3d(to_cylindrical(v_world_pos + vec3(0.0, 0.0, macro_eps), 0.72));
             float m_dx = (m_x1 - m_0) / macro_eps;
             float m_dz = (m_z1 - m_0) / macro_eps;
 

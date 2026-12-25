@@ -27,13 +27,13 @@ internal static partial class BiomePropMeshBuilder
         }
 
         if (bodyKind == PlanetBodyKind.DesertWorld &&
-            terrain is TerrainKind.Desert or TerrainKind.DesertDunes &&
-            EvaluateClusterPatchDensity(hexCenter, field.WrapPeriodX, 0x4D534354u) < 0.44f)
+            terrain is not (TerrainKind.Hills or TerrainKind.Mountain))
         {
             return;
         }
 
         int scatterCount = ResolveScatterCount(terrain, leaveCenterClear, rng);
+        float maxScatterY = bodyKind == PlanetBodyKind.DesertWorld ? 2.15f : 1.18f;
         for (int i = 0; i < scatterCount; i++)
         {
             uint s = NextHash(rng ^ ((uint)(i + 7) * 0x9E3779B9u));
@@ -56,7 +56,7 @@ internal static partial class BiomePropMeshBuilder
             }
 
             float wy = field.SampleSurfaceHeight(wx, wz);
-            if (wy > 0.92f)
+            if (wy > maxScatterY)
             {
                 continue;
             }

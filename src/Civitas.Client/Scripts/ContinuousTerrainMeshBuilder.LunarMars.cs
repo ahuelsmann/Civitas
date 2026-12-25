@@ -18,19 +18,19 @@ internal sealed partial class ContinuousTerrainField
     {
         // Smooth dark basalt Maria basins (~45%) vs undulating bright silver-grey Regolith highlands (~45%) & uplands (~10%).
         float mareMask = SmoothStep(0.28f, 0.78f, dunesN);
-        float highlandRolling = (rollingNoise - 0.48f) * (0.14f * (1.0f - (0.72f * mareMask)));
-        float mareBasinDip = mareMask * 0.085f;
-        float uplandLift = hillsN * 0.11f;
+        float highlandRolling = (rollingNoise - 0.48f) * (0.20f * (1.0f - (0.72f * mareMask)));
+        float mareBasinDip = mareMask * 0.16f;
+        float uplandLift = hillsN * 0.24f;
 
         float craterDeltaY = 0.0f;
         float craterTint = 0.0f;
 
         // Three periodic cellular crater layers: large basin craters, medium Copernicus-style craters, and small pockmarks.
-        SampleLunarCraterLayer(wx, wz, targetCellSize: 7.4f * _hexRadius, depthScale: 0.175f, rimScale: 0.088f, spawnChance: 0.62f, allowCentralPeak: true, layerSalt: 0x101u, ref craterDeltaY, ref craterTint);
-        SampleLunarCraterLayer(wx, wz, targetCellSize: 3.7f * _hexRadius, depthScale: 0.105f, rimScale: 0.056f, spawnChance: 0.64f, allowCentralPeak: true, layerSalt: 0x202u, ref craterDeltaY, ref craterTint);
-        SampleLunarCraterLayer(wx, wz, targetCellSize: 1.85f * _hexRadius, depthScale: 0.055f, rimScale: 0.030f, spawnChance: 0.50f, allowCentralPeak: false, layerSalt: 0x303u, ref craterDeltaY, ref craterTint);
+        SampleLunarCraterLayer(wx, wz, targetCellSize: 7.4f * _hexRadius, depthScale: 0.28f, rimScale: 0.15f, spawnChance: 0.62f, allowCentralPeak: true, layerSalt: 0x101u, ref craterDeltaY, ref craterTint);
+        SampleLunarCraterLayer(wx, wz, targetCellSize: 3.7f * _hexRadius, depthScale: 0.17f, rimScale: 0.095f, spawnChance: 0.64f, allowCentralPeak: true, layerSalt: 0x202u, ref craterDeltaY, ref craterTint);
+        SampleLunarCraterLayer(wx, wz, targetCellSize: 1.85f * _hexRadius, depthScale: 0.09f, rimScale: 0.050f, spawnChance: 0.50f, allowCentralPeak: false, layerSalt: 0x303u, ref craterDeltaY, ref craterTint);
 
-        float bedY = MathF.Max(0.06f, baseLandY + highlandRolling - mareBasinDip + uplandLift + craterDeltaY);
+        float bedY = MathF.Max(0.06f, baseLandY + 0.32f + highlandRolling - mareBasinDip + uplandLift + craterDeltaY);
 
         Color mareColor = _visualTheme.Archetype switch
         {
@@ -177,15 +177,15 @@ internal sealed partial class ContinuousTerrainField
     {
         // Broad sweeping Martian plains, pale wind-blown sand seas, and dark ironstone regolith basins.
         float macroSandSea = PeriodicFbm(wx, wz, scale: 0.22f, octaves: 2, seedOff: 61.3f);
-        float plainUndulation = (rollingNoise - 0.46f) * 0.14f;
-        float duneRidge = PeriodicRidgedFbm(wx, wz, scale: 0.96f, seedOff: 43.2f);
-        float dunesLift = dunesN * (0.045f + (0.145f * duneRidge));
+        float plainUndulation = (rollingNoise - 0.46f) * 0.22f;
+        float duneRidge = PeriodicRidgedFbm(wx, wz, scale: 0.88f, seedOff: 43.2f);
+        float dunesLift = dunesN * (0.08f + (0.28f * duneRidge));
 
         // Terraced mesas and rocky plateaus with crisp cliff steps.
-        float mesaMask = SmoothStep(0.14f, 0.56f, hillsN + (mountainN * 1.15f));
-        float mesaStepA = SmoothStep(0.28f, 0.50f, rollingNoise);
-        float mesaStepB = SmoothStep(0.56f, 0.78f, ridgeNoise);
-        float mesaLift = mesaMask * (0.18f + (0.18f * mesaStepA) + (0.16f * mesaStepB));
+        float mesaMask = SmoothStep(0.14f, 0.54f, hillsN + (mountainN * 1.22f));
+        float mesaStepA = SmoothStep(0.32f, 0.44f, rollingNoise);
+        float mesaStepB = SmoothStep(0.58f, 0.70f, ridgeNoise);
+        float mesaLift = mesaMask * (0.42f + (0.48f * mesaStepA) + (0.44f * mesaStepB));
 
         // Broad Olympus Mons shield dome & Valles Marineris rift apply strictly to Sol Mars
         // (procedural AridMars worlds use AlienMacroGeographyCalculator instead of hardcoded coordinates).
@@ -194,8 +194,8 @@ internal sealed partial class ContinuousTerrainField
         if (nearestVolcDistSq < 1.80f * 1.80f * _hexRadius * _hexRadius)
         {
             float vr = MathF.Sqrt(nearestVolcDistSq) / _hexRadius;
-            float secondaryDome = SmoothStep(1.75f, 0.40f, vr) * 0.38f;
-            float secondaryCaldera = SmoothStep(0.36f, 0.06f, vr) * 0.12f;
+            float secondaryDome = SmoothStep(1.75f, 0.40f, vr) * 0.95f;
+            float secondaryCaldera = SmoothStep(0.36f, 0.06f, vr) * 0.28f;
             shieldLift = MathF.Max(shieldLift, MathF.Max(0.0f, secondaryDome - secondaryCaldera));
         }
 
@@ -219,34 +219,35 @@ internal sealed partial class ContinuousTerrainField
             Civitas.Application.Presentation.AlienMacroGeographySample geo =
                 Civitas.Application.Presentation.AlienMacroGeographyCalculator.Evaluate(
                     _planetSeed, macro, lonNorm, latNorm, rollingNoise, ridgeNoise, hillsN, mountainN);
-            macroElevDelta = geo.ElevationDelta * 1.25f;
+            macroElevDelta = geo.ElevationDelta * 2.45f;
             macroBasinMask = geo.BasinContrastMask;
             macroRimMask = geo.RimContrastMask;
             macroAnomalyMask = geo.AnomalyGlowMask;
         }
 
-        float polarIceLift = snowN * 0.12f;
+        float polarIceLift = snowN * 0.20f;
         float bedY = MathF.Max(
             0.05f,
-            baseLandY + plainUndulation + dunesLift + mesaLift + shieldLift + canyonRimLift - canyonCut + macroElevDelta + polarIceLift);
+            baseLandY + 0.52f + plainUndulation + dunesLift + mesaLift + shieldLift + canyonRimLift - canyonCut + macroElevDelta + polarIceLift);
 
         Color finalColor = baseLandCol;
-        float sandPatch = SmoothStep(0.54f, 0.80f, macroSandSea) * (1.0f - Math.Clamp(mesaMask * 1.2f, 0.0f, 1.0f));
-        float darkRegolithPatch = SmoothStep(0.46f, 0.22f, macroSandSea) * (1.0f - Math.Clamp(dunesN, 0.0f, 1.0f));
-        finalColor = finalColor.Lerp(Color.FromHtml("#DFB07A"), sandPatch * 0.56f);
-        finalColor = finalColor.Lerp(Color.FromHtml("#6E3626"), darkRegolithPatch * 0.44f);
+        float sandPatch = SmoothStep(0.50f, 0.78f, macroSandSea) * (1.0f - Math.Clamp(mesaMask * 1.2f, 0.0f, 1.0f));
+        float darkRegolithPatch = SmoothStep(0.46f, 0.20f, macroSandSea) * (1.0f - Math.Clamp(dunesN, 0.0f, 1.0f));
+        finalColor = finalColor.Lerp(Color.FromHtml("#EBB880"), sandPatch * 0.64f);
+        finalColor = finalColor.Lerp(Color.FromHtml("#4A221B"), darkRegolithPatch * 0.66f);
 
-        float mesaRockMask = mesaMask * (0.42f + (0.58f * mesaStepA));
-        finalColor = finalColor.Lerp(Color.FromHtml("#57291E"), Math.Clamp(mesaRockMask * 0.78f, 0.0f, 0.84f));
+        float mesaRockMask = mesaMask * (0.46f + (0.54f * mesaStepA));
+        finalColor = finalColor.Lerp(Color.FromHtml("#441E18"), Math.Clamp(mesaRockMask * 0.84f, 0.0f, 0.88f));
 
         if (macroBasinMask > 0.01f)
         {
-            finalColor = finalColor.Lerp(Color.FromHtml("#E4C39A"), macroBasinMask * 0.54f);
+            // Deep dark basaltic impact/crater basins vs sunlit ochre rims
+            finalColor = finalColor.Lerp(Color.FromHtml("#341814"), macroBasinMask * 0.74f);
         }
 
         if (macroRimMask > 0.01f)
         {
-            finalColor = finalColor.Lerp(Color.FromHtml("#4A231B"), macroRimMask * 0.64f);
+            finalColor = finalColor.Lerp(Color.FromHtml("#E6AC74"), macroRimMask * 0.52f);
         }
 
         if (macroAnomalyMask > 0.01f)
@@ -256,24 +257,24 @@ internal sealed partial class ContinuousTerrainField
 
         if (canyonCut > 0.01f || canyonWallMask > 0.01f)
         {
-            Color canyonFloor = Color.FromHtml("#9E5438");
-            Color canyonWall = Color.FromHtml("#441E17");
-            finalColor = finalColor.Lerp(canyonFloor, Math.Clamp(canyonCut * 3.4f, 0.0f, 0.72f));
-            finalColor = finalColor.Lerp(canyonWall, Math.Clamp(canyonWallMask * 0.90f, 0.0f, 0.92f));
+            Color canyonFloor = Color.FromHtml("#381A17");
+            Color canyonWall = Color.FromHtml("#291311");
+            finalColor = finalColor.Lerp(canyonFloor, Math.Clamp(canyonCut * 1.8f, 0.0f, 0.82f));
+            finalColor = finalColor.Lerp(canyonWall, Math.Clamp(canyonWallMask * 0.92f, 0.0f, 0.94f));
         }
 
         if (volcanoN > 0.12f || shieldLift > 0.08f)
         {
-            float volcBlend = Math.Clamp(MathF.Max(volcanoN * 1.15f, shieldLift * 1.45f), 0.0f, 0.90f);
-            finalColor = finalColor.Lerp(Color.FromHtml("#44211A"), volcBlend);
+            float volcBlend = Math.Clamp(MathF.Max(volcanoN * 1.15f, shieldLift * 0.85f), 0.0f, 0.90f);
+            finalColor = finalColor.Lerp(Color.FromHtml("#361A15"), volcBlend);
         }
 
         if (snowN > 0.20f)
         {
-            finalColor = finalColor.Lerp(Color.FromHtml("#EDE8E3"), SmoothStep(0.20f, 0.72f, snowN));
+            finalColor = finalColor.Lerp(Color.FromHtml("#F0EBE6"), SmoothStep(0.20f, 0.72f, snowN));
         }
 
-        float grain = (rollingNoise - 0.5f) * 0.075f;
+        float grain = (rollingNoise - 0.5f) * 0.085f;
         finalColor = new Color(
             Math.Clamp(finalColor.R + grain, 0.04f, 0.92f),
             Math.Clamp(finalColor.G + (grain * 0.75f), 0.04f, 0.90f),
@@ -312,8 +313,8 @@ internal sealed partial class ContinuousTerrainField
             return 0.0f;
         }
 
-        float broadDome = SmoothStep(1.0f, 0.20f, dist) * 0.56f;
-        float caldera = SmoothStep(0.18f, 0.03f, dist) * 0.14f;
+        float broadDome = SmoothStep(1.0f, 0.20f, dist) * 1.35f;
+        float caldera = SmoothStep(0.18f, 0.03f, dist) * 0.36f;
         return MathF.Max(0.0f, broadDome - caldera);
     }
 
@@ -341,10 +342,10 @@ internal sealed partial class ContinuousTerrainField
         float canyonCenterLat = _marsRiftLatNorm + (MathF.Sin(dAngle * 3.0f) * 0.04f);
         float dLat = MathF.Abs(latNorm - canyonCenterLat);
 
-        float canyonCut = SmoothStep(0.095f, 0.032f, dLat) * 0.34f * lonTaper;
+        float canyonCut = SmoothStep(0.095f, 0.032f, dLat) * 0.82f * lonTaper;
         float wallBand = SmoothStep(0.024f, 0.068f, dLat) * SmoothStep(0.132f, 0.078f, dLat) * lonTaper;
         float rimBand = SmoothStep(0.068f, 0.105f, dLat) * SmoothStep(0.155f, 0.110f, dLat) * lonTaper;
-        return (canyonCut, rimBand * 0.18f, wallBand);
+        return (canyonCut, rimBand * 0.36f, wallBand);
     }
 
     private static float WrapAngleRad(float angle)

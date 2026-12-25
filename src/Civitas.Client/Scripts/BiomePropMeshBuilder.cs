@@ -108,7 +108,10 @@ internal static partial class BiomePropMeshBuilder
                 AddVolcanoVariantCrater(shadedSurface, emissiveSurface, tileTop, seed, variant);
                 break;
             case TerrainKind.CoralReef:
-                AddCoralReefVariantClusters(shadedSurface, emissiveSurface, tileTop, seed, variant, omitLagoonRing: isOrganicContinuous);
+                if (!isOrganicContinuous)
+                {
+                    AddCoralReefVariantClusters(shadedSurface, emissiveSurface, tileTop, seed, variant, omitLagoonRing: false);
+                }
                 break;
         }
     }

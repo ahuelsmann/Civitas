@@ -172,35 +172,35 @@ internal sealed partial class ContinuousTerrainField
         {
             Color desertColor = kind switch
             {
-                TerrainKind.Desert => Color.FromHtml("#B8623C"),
-                TerrainKind.DesertDunes => Color.FromHtml("#DFAA74"),
-                TerrainKind.Hills => Color.FromHtml("#7D3A28"),
-                TerrainKind.Mountain => Color.FromHtml("#4F261E"),
-                TerrainKind.Volcano => Color.FromHtml("#3A1D19"),
-                TerrainKind.Snow => Color.FromHtml("#ECE7E2"),
+                TerrainKind.Desert => Color.FromHtml("#DA8A54"),
+                TerrainKind.DesertDunes => Color.FromHtml("#EBA86E"),
+                TerrainKind.Hills => Color.FromHtml("#873E29"),
+                TerrainKind.Mountain => Color.FromHtml("#3D1F1A"),
+                TerrainKind.Volcano => Color.FromHtml("#2B1715"),
+                TerrainKind.Snow => Color.FromHtml("#EFEAE4"),
                 TerrainKind.Glacier => Color.FromHtml("#B4C8D8"),
-                TerrainKind.Oasis => Color.FromHtml("#8C8B52"),
-                TerrainKind.Tundra => Color.FromHtml("#B58468"),
-                _ => Color.FromHtml("#BA6C44"),
+                TerrainKind.Oasis => Color.FromHtml("#8D7E52"),
+                TerrainKind.Tundra => Color.FromHtml("#B8886A"),
+                _ => Color.FromHtml("#D68652"),
             };
             return ApplyPlanetBiomeNuance(desertColor, variant, col, row, isHomeEarth: false);
         }
 
         Color baseColor = kind switch
         {
-            TerrainKind.Grassland => Color.FromHtml("#7BC038"),
-            TerrainKind.Plains => Color.FromHtml("#90BF44"),
-            TerrainKind.Forest => Color.FromHtml("#4B8028"),
-            TerrainKind.Jungle => Color.FromHtml("#2B6D27"),
-            TerrainKind.Marsh => Color.FromHtml("#52804A"),
-            TerrainKind.Hills => Color.FromHtml("#6FAD34"),
-            TerrainKind.Mountain => Color.FromHtml("#6A9636"),
-            TerrainKind.Volcano => Color.FromHtml("#584D46"),
-            TerrainKind.Desert => Color.FromHtml("#D8C084"),
-            TerrainKind.DesertDunes => Color.FromHtml("#DFC78B"),
-            TerrainKind.Oasis => Color.FromHtml("#74AC42"),
-            TerrainKind.Tundra => Color.FromHtml("#839B84"),
-            TerrainKind.Snow => Color.FromHtml("#ECF1F6"),
+            TerrainKind.Grassland => Color.FromHtml("#68B830"),
+            TerrainKind.Plains => Color.FromHtml("#AEC446"),
+            TerrainKind.Forest => Color.FromHtml("#3B7324"),
+            TerrainKind.Jungle => Color.FromHtml("#1E6325"),
+            TerrainKind.Marsh => Color.FromHtml("#4A7846"),
+            TerrainKind.Hills => Color.FromHtml("#6E9E36"),
+            TerrainKind.Mountain => Color.FromHtml("#688E38"),
+            TerrainKind.Volcano => Color.FromHtml("#524741"),
+            TerrainKind.Desert => Color.FromHtml("#E0C27C"),
+            TerrainKind.DesertDunes => Color.FromHtml("#E6CA84"),
+            TerrainKind.Oasis => Color.FromHtml("#70AD3F"),
+            TerrainKind.Tundra => Color.FromHtml("#829982"),
+            TerrainKind.Snow => Color.FromHtml("#EEF3F8"),
             TerrainKind.Glacier => Color.FromHtml("#98C7DA"),
             _ => skin.GetTerrainStyle(kind).Top,
         };

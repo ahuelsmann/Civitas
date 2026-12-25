@@ -208,7 +208,11 @@ internal sealed partial class WorldMapSceneBuilder
                 Vector3 tileTop = new(center.X, continuousHeight, center.Z);
                 if (_planetTerrainField is not null)
                 {
-                    if (terrain == TerrainKind.Volcano)
+                    if (visualTheme.Archetype is PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.RingedIceGiant)
+                    {
+                        // Gas and ice giants have continuous atmospheric cloud bands without rocky volcanoes or solid surface props.
+                    }
+                    else if (terrain == TerrainKind.Volcano)
                     {
                         BiomePropMeshBuilder.AddOrganicVolcanoDetails(
                             terrain3DSurface,
@@ -219,7 +223,7 @@ internal sealed partial class WorldMapSceneBuilder
                             isDormant: visualTheme.Archetype == PlanetVisualArchetype.Mars);
                     }
                     else if (terrain is not (TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Hills or TerrainKind.Mountain) ||
-                             visualTheme.Archetype is PlanetVisualArchetype.CrystalWorld or PlanetVisualArchetype.LavaWorld or PlanetVisualArchetype.VolcanicMoon or PlanetVisualArchetype.CryoWorld or PlanetVisualArchetype.IceMoon or PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.RingedIceGiant or PlanetVisualArchetype.BioAlienWorld or PlanetVisualArchetype.BasaltMoon or PlanetVisualArchetype.DesertMoon)
+                             visualTheme.Archetype is PlanetVisualArchetype.CrystalWorld or PlanetVisualArchetype.LavaWorld or PlanetVisualArchetype.VolcanicMoon or PlanetVisualArchetype.CryoWorld or PlanetVisualArchetype.IceMoon or PlanetVisualArchetype.BioAlienWorld or PlanetVisualArchetype.BasaltMoon or PlanetVisualArchetype.DesertMoon)
                     {
                         BiomePropMeshBuilder.AddBiomeProps(
                             terrain3DSurface,
@@ -363,10 +367,12 @@ internal sealed partial class WorldMapSceneBuilder
             ArrayMesh propTerrainMesh = terrain3DSurface.Commit();
             if (propTerrainMesh.GetSurfaceCount() > 0)
             {
-                _planetTerrain3DRoot.AddChild(CreateMeshNode(
+                MeshInstance3D propTerrainNode = CreateMeshNode(
                     "PlanetTerrainProps",
                     propTerrainMesh,
-                    HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f)));
+                    HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.86f));
+                propTerrainNode.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+                _planetTerrain3DRoot.AddChild(propTerrainNode);
             }
         }
         else

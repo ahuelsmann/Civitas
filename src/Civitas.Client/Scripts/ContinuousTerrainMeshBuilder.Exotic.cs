@@ -220,7 +220,7 @@ internal sealed partial class ContinuousTerrainField
             return (moonY, moonCol, w0, w1, w2);
         }
 
-        float bedY = baseLandY + ((rollingNoise - 0.45f) * 0.12f) + (hillsN * (0.14f + (0.28f * ridgeNoise))) + (mountainN * (0.34f + (0.50f * ridgeNoise)));
+        float bedY = baseLandY + 0.28f + ((rollingNoise - 0.45f) * 0.18f) + (hillsN * (0.24f + (0.48f * ridgeNoise))) + (mountainN * (0.62f + (0.92f * ridgeNoise)));
         Color finalColor = baseLandCol;
 
         if (_visualTheme.Archetype == PlanetVisualArchetype.IceMoon)
@@ -230,14 +230,14 @@ internal sealed partial class ContinuousTerrainField
             float riftWave = MathF.Abs(MathF.Sin((angle * 2.0f) + (latNorm * 3.0f)));
             float riftMask = (1.0f - SmoothStep(0.06f, 0.24f, riftWave)) + (tundraN * 0.65f);
             float clampedRift = Math.Clamp(riftMask, 0.0f, 1.0f);
-            bedY = MathF.Max(0.05f, baseLandY + (hillsN * 0.16f) - (clampedRift * 0.10f));
+            bedY = MathF.Max(0.05f, baseLandY + 0.28f + (hillsN * 0.26f) - (clampedRift * 0.22f));
             finalColor = finalColor.Lerp(Color.FromHtml("#2E7CB8"), clampedRift * 0.72f);
         }
         else if (_visualTheme.Archetype == PlanetVisualArchetype.CrystalWorld)
         {
             // Sharp faceted amethyst crystal terraces rising from amber sulfur dunes.
             float facet = MathF.Floor(ridgeNoise * 5.0f) / 5.0f;
-            bedY += (hillsN + (mountainN * 1.3f)) * (0.12f + (0.28f * facet));
+            bedY += (hillsN + (mountainN * 1.3f)) * (0.22f + (0.44f * facet));
             float crystalGlow = SmoothStep(0.45f, 0.85f, hillsN + (mountainN * 1.4f));
             finalColor = finalColor.Lerp(Color.FromHtml("#9854D4"), crystalGlow * 0.55f);
         }
@@ -245,7 +245,7 @@ internal sealed partial class ContinuousTerrainField
         {
             // Sweeping zonal atmospheric deck bands across latitude.
             float bandWave = 0.5f + (0.5f * MathF.Sin((latNorm * 14.0f) + ((rollingNoise - 0.5f) * 2.2f)));
-            bedY = baseLandY + (bandWave * 0.18f) + (hillsN * 0.22f) + (mountainN * 0.34f);
+            bedY = baseLandY + (bandWave * 0.26f) + (hillsN * 0.34f) + (mountainN * 0.52f);
             Color bandAccent = _visualTheme.Archetype == PlanetVisualArchetype.GasGiant
                 ? Color.FromHtml("#F4D496")
                 : Color.FromHtml("#7CE0FA");
@@ -271,7 +271,7 @@ internal sealed partial class ContinuousTerrainField
                 ridgeNoise,
                 hillsN,
                 mountainN);
-            bedY += geo.ElevationDelta * 1.32f;
+            bedY = MathF.Max(0.05f, bedY + (geo.ElevationDelta * 1.75f));
             if (geo.BasinContrastMask > 0.01f)
             {
                 finalColor = finalColor.Lerp(macro.BasinContrastColor.ToGodotColor(), geo.BasinContrastMask * 0.72f);
