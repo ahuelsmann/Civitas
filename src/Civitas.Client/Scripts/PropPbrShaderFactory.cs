@@ -23,6 +23,7 @@ internal static class PropPbrShaderFactory
         uniform float zoom_scale = 1.0;
         uniform float default_layer = 0.0;
         uniform float default_uv_scale = 1.8;
+        uniform float crystal_mode = 0.0;
         uniform sampler2DArray prop_albedo_arr : filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2DArray prop_normal_arr : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2DArray prop_props_arr : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -110,20 +111,40 @@ internal static class PropPbrShaderFactory
             vec3 tex_lin = pow(max(tex_albedo, vec3(0.0)), vec3(2.2));
             vec3 tex_detail = clamp(tex_lin * 2.06, vec3(0.28), vec3(1.88));
 
-            // Natural horizontal sedimentary banding on layered red/ochre sandstone outcrops & mesas.
+            // Natural geological strata, bark fibers, and crystalline mineral veins.
             if (abs(layer - 1.0) < 0.25)
             {
-                float strata = 0.90 + 0.14 * sin(v_local_pos.y * 30.0 + tex_props.b * 4.5);
-                tex_detail *= vec3(strata * 1.02, strata * 0.99, strata * 0.95);
+                float strata = 0.86 + 0.18 * sin(v_local_pos.y * 32.0 + tex_props.b * 5.2);
+                tex_detail *= vec3(strata * 1.03, strata * 0.99, strata * 0.94);
+            }
+            else if (layer < 0.25)
+            {
+                float crevice = 0.88 + 0.14 * sin(v_local_pos.y * 24.0 + v_local_pos.x * 11.0 + tex_props.b * 4.0);
+                tex_detail *= vec3(crevice);
+            }
+            else if (abs(layer - 2.0) < 0.25)
+            {
+                float bark_grain = 0.90 + 0.12 * sin((v_local_pos.x + v_local_pos.z) * 38.0 + tex_props.r * 5.0);
+                tex_detail *= vec3(bark_grain, bark_grain * 0.98, bark_grain * 0.95);
             }
 
             vec3 albedo_lin = clamp(base_lin * mix(vec3(1.0), tex_detail, tex_albedo_strength), vec3(0.015), vec3(0.90));
+            if (crystal_mode > 0.5 && abs(layer - 6.0) < 0.25)
+            {
+                float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.4);
+                albedo_lin = clamp(albedo_lin + base_lin * (fresnel * 0.32), vec3(0.02), vec3(0.94));
+            }
             ALBEDO = OUTPUT_IS_SRGB ? pow(albedo_lin, vec3(1.0 / 2.2)) : albedo_lin;
-            ROUGHNESS = clamp(mix(0.84, tex_props.r, tex_rough_strength), 0.18, 0.96);
+            bool is_crystal_facet = crystal_mode > 0.5 && abs(layer - 6.0) < 0.25;
+            ROUGHNESS = is_crystal_facet
+                ? clamp(mix(0.24, tex_props.r * 0.42, tex_rough_strength), 0.12, 0.44)
+                : clamp(mix(0.84, tex_props.r, tex_rough_strength), 0.18, 0.96);
             METALLIC = 0.0;
-            SPECULAR = clamp(mix(0.14, tex_props.g, tex_rough_strength), 0.08, 0.52);
-            AO = clamp(mix(1.0, tex_props.b, tex_ao_strength), 0.30, 1.0);
-            AO_LIGHT_AFFECT = 0.36;
+            SPECULAR = is_crystal_facet
+                ? clamp(mix(0.62, tex_props.g + 0.35, tex_rough_strength), 0.42, 0.85)
+                : clamp(mix(0.14, tex_props.g, tex_rough_strength), 0.08, 0.52);
+            AO = clamp(mix(1.0, tex_props.b, tex_ao_strength), 0.26, 1.0);
+            AO_LIGHT_AFFECT = 0.42;
         }
         """;
 
@@ -150,7 +171,19 @@ internal static class PropPbrShaderFactory
         material.SetShaderParameter("default_layer", (float)(int)defaultLayer);
         material.SetShaderParameter("default_uv_scale", defaultUvScale);
         material.SetShaderParameter("zoom_scale", 1.0f);
+        material.SetShaderParameter("crystal_mode", 0.0f);
         ApplyPropSurfaceStyle(material, terrainSurfaceStyle);
+        return material;
+    }
+
+    public static ShaderMaterial CreateCrystalIcePbrMaterial(
+        string terrainSurfaceStyle = UserSettings.TerrainSurfaceStylized)
+    {
+        ShaderMaterial material = CreatePropPbrMaterial(
+            terrainSurfaceStyle,
+            PropPbrLayer.AntiqueLimestone,
+            defaultUvScale: 2.2f);
+        material.SetShaderParameter("crystal_mode", 1.0f);
         return material;
     }
 
@@ -164,17 +197,18 @@ internal static class PropPbrShaderFactory
 
         if (isPbrTextured)
         {
-            material.SetShaderParameter("tex_albedo_strength", 0.86f);
-            material.SetShaderParameter("tex_normal_strength", 1.05f);
-            material.SetShaderParameter("tex_rough_strength", 0.85f);
-            material.SetShaderParameter("tex_ao_strength", 0.78f);
+            material.SetShaderParameter("tex_albedo_strength", 0.90f);
+            material.SetShaderParameter("tex_normal_strength", 1.12f);
+            material.SetShaderParameter("tex_rough_strength", 0.88f);
+            material.SetShaderParameter("tex_ao_strength", 0.84f);
         }
         else
         {
-            material.SetShaderParameter("tex_albedo_strength", 0.28f);
-            material.SetShaderParameter("tex_normal_strength", 0.45f);
-            material.SetShaderParameter("tex_rough_strength", 0.40f);
-            material.SetShaderParameter("tex_ao_strength", 0.36f);
+            // Keep props genuinely PBR-textured (never untextured flat plastic) even in Stylized mode.
+            material.SetShaderParameter("tex_albedo_strength", 0.76f);
+            material.SetShaderParameter("tex_normal_strength", 0.96f);
+            material.SetShaderParameter("tex_rough_strength", 0.78f);
+            material.SetShaderParameter("tex_ao_strength", 0.72f);
         }
     }
 }

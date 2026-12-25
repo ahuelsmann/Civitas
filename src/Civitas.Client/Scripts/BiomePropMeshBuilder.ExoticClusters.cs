@@ -100,7 +100,8 @@ internal static partial class BiomePropMeshBuilder
         ExoticClusterPlacementBatch? batch,
         ShaderMaterial? sharedPropMaterial = null,
         ShaderMaterial? sharedMicroScatterMaterial = null,
-        ShaderMaterial? sharedFoliageCardMaterial = null)
+        ShaderMaterial? sharedFoliageCardMaterial = null,
+        ShaderMaterial? sharedCrystalIceMaterial = null)
     {
         ArgumentNullException.ThrowIfNull(propModelsRoot);
         if (batch is null || batch.Chunks.Count == 0)
@@ -108,11 +109,10 @@ internal static partial class BiomePropMeshBuilder
             return;
         }
 
-        StandardMaterial3D? stoneMaterial = null;
-        StandardMaterial3D? glossyMaterial = null;
         ShaderMaterial? propPbrMat = sharedPropMaterial;
         ShaderMaterial? microScatterMat = sharedMicroScatterMaterial;
         ShaderMaterial? foliageCardMat = sharedFoliageCardMaterial;
+        ShaderMaterial? crystalIceMat = sharedCrystalIceMaterial;
         ShaderMaterial? emissiveMaterial = null;
         var prototypes = new Dictionary<BiomeClusterKind, ClusterPrototypePair>();
 
@@ -135,19 +135,14 @@ internal static partial class BiomePropMeshBuilder
                 BiomeClusterKind.CrystalOutcrop or
                 BiomeClusterKind.CryoIceArch or
                 BiomeClusterKind.CryoIceSpireCluster;
-            bool isTexturedStoneAgeProp = IsStoneAgePropPbrClusterKind(kind) || kind is
-                BiomeClusterKind.WoodenWindmill or BiomeClusterKind.GrasslandFloweringGrove or
-                BiomeClusterKind.MountainWaterfall or BiomeClusterKind.CoastalLighthouse or BiomeClusterKind.CoralReefAtoll;
 
             Material shadedMat = isGlossyCrystalOrIce
-                ? (glossyMaterial ??= CreateClusterMaterial(roughness: 0.28f, specular: 0.68f))
+                ? (crystalIceMat ??= PropPbrShaderFactory.CreateCrystalIcePbrMaterial())
                 : IsFoliageCardClusterKind(kind)
                     ? (foliageCardMat ??= FoliageCardFactory.CreateMaterial())
                     : isMicroScatter
                         ? (microScatterMat ??= PropPbrShaderFactory.CreatePropPbrMaterial(defaultLayer: PropPbrLayer.MossyBoulder, defaultUvScale: 2.2f))
-                        : isTexturedStoneAgeProp
-                            ? (propPbrMat ??= PropPbrShaderFactory.CreatePropPbrMaterial(defaultLayer: PropPbrLayer.GraniteRock, defaultUvScale: 1.8f))
-                            : (stoneMaterial ??= CreateClusterMaterial(roughness: 0.72f, specular: 0.22f));
+                        : (propPbrMat ??= PropPbrShaderFactory.CreatePropPbrMaterial(defaultLayer: PropPbrLayer.GraniteRock, defaultUvScale: 1.8f));
 
             if (proto.ShadedMesh.GetSurfaceCount() > 0)
             {
@@ -185,7 +180,8 @@ internal static partial class BiomePropMeshBuilder
         int wrapMarginCols,
         ShaderMaterial? sharedPropMaterial = null,
         ShaderMaterial? sharedMicroScatterMaterial = null,
-        ShaderMaterial? sharedFoliageCardMaterial = null)
+        ShaderMaterial? sharedFoliageCardMaterial = null,
+        ShaderMaterial? sharedCrystalIceMaterial = null)
     {
         ArgumentNullException.ThrowIfNull(propModelsRoot);
         ArgumentNullException.ThrowIfNull(session);
@@ -200,26 +196,7 @@ internal static partial class BiomePropMeshBuilder
             SnapshotBorderTiles(borderGrid),
             bodyKind,
             wrapMarginCols);
-        AttachContinuousExoticAndTerrainClusterMultiMeshes(propModelsRoot, batch, sharedPropMaterial, sharedMicroScatterMaterial, sharedFoliageCardMaterial);
-    }
-
-    private static StandardMaterial3D CreateClusterMaterial(float roughness, float specular)
-    {
-        UnitPbrMaterialLibrary.UnitGpuTextureSet stoneTex = UnitPbrMaterialLibrary.GetTextureSet(UnitMaterialClass.CarvedStone);
-        return new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            NormalEnabled = true,
-            NormalTexture = stoneTex.Normal,
-            NormalScale = 0.55f,
-            Roughness = roughness,
-            MetallicSpecular = specular,
-            Uv1Triplanar = true,
-            Uv1WorldTriplanar = true,
-            Uv1Scale = Vector3.One * 1.4f,
-            Uv1TriplanarSharpness = 5.0f,
-        };
+        AttachContinuousExoticAndTerrainClusterMultiMeshes(propModelsRoot, batch, sharedPropMaterial, sharedMicroScatterMaterial, sharedFoliageCardMaterial, sharedCrystalIceMaterial);
     }
 
     private static void AddClusterMultiMesh(
@@ -337,6 +314,10 @@ internal static partial class BiomePropMeshBuilder
                 CollectExoticMoonClusters(chunks, archetype == PlanetVisualArchetype.DesertMoon, terrain, field, hexCenter, hexRadius, tileBaseAngle, rng, leaveCenterClear, chunkX, chunkZ);
                 break;
 
+            case PlanetVisualArchetype.GasGiant:
+                CollectGasGiantClusters(chunks, terrain, field, hexCenter, hexRadius, tileBaseAngle, rng, leaveCenterClear, tileOccupied, ref tileOccupiedCount, chunkX, chunkZ);
+                break;
+
             default:
                 CollectTerrestrialAndCoastalClusters(
                     chunks,
@@ -373,20 +354,21 @@ internal static partial class BiomePropMeshBuilder
         int chunkX,
         int chunkZ)
     {
+        float patch = EvaluateClusterPatchDensity(hexCenter, field.WrapPeriodX, 0x43525953u);
         bool isHeroTile = terrain is TerrainKind.Mountain or TerrainKind.Hills or TerrainKind.Oasis;
-        if (!isHeroTile && (rng % 100u) >= 68u)
+        if (!isHeroTile && (patch < 0.42f || (rng % 100u) >= 54u))
         {
             return;
         }
 
-        int count = isHeroTile ? (leaveCenterClear ? 2 : 3) : (leaveCenterClear ? 2 : 3);
+        int count = isHeroTile ? (leaveCenterClear ? 2 : 3) : (leaveCenterClear ? 1 : 2);
         for (int i = 0; i < count; i++)
         {
             rng = NextHash(rng ^ ((uint)i * 2654435761u));
             bool useCathedral = !leaveCenterClear && i == 0 && (isHeroTile || terrain == TerrainKind.Mountain);
             BiomeClusterKind kind = useCathedral ? BiomeClusterKind.CrystalCathedral : BiomeClusterKind.CrystalOutcrop;
-            float baseScale = useCathedral ? 0.90f : (leaveCenterClear ? 0.62f : 0.78f);
-            float s = baseScale * (0.82f + (((rng >> 16) & 0x3F) / 63.0f * 0.36f));
+            float baseScale = useCathedral ? 0.94f : (leaveCenterClear ? 0.60f : 0.78f);
+            float s = baseScale * (0.72f + (((rng >> 16) & 0x3F) / 63.0f * 0.48f));
             float footprintR = (useCathedral ? 0.44f : 0.34f) * s;
             if (!TrySampleSpacedPlacementCoords(hexCenter, hexRadius, tileBaseAngle, rng, i, count, leaveCenterClear, footprintR, tileOccupied, ref tileOccupiedCount, out float wx, out float wz))
             {
@@ -433,20 +415,21 @@ internal static partial class BiomePropMeshBuilder
             return;
         }
 
+        float patch = EvaluateClusterPatchDensity(hexCenter, field.WrapPeriodX, 0x4C415641u);
         bool isMountainOrHills = terrain is TerrainKind.Mountain or TerrainKind.Hills;
-        if (!isMountainOrHills && (rng % 100u) >= 65u)
+        if (!isMountainOrHills && (patch < 0.48f || (rng % 100u) >= 48u))
         {
             return;
         }
 
-        int count = isMountainOrHills ? 2 : (leaveCenterClear ? 1 : 2);
+        int count = isMountainOrHills ? (leaveCenterClear ? 1 : 2) : 1;
         for (int i = 0; i < count; i++)
         {
             rng = NextHash(rng ^ ((uint)i * 2246822519u));
             bool useCaldera = !leaveCenterClear && ((terrain == TerrainKind.Hills && i == 0 && (rng % 3u) == 0u) || (terrain == TerrainKind.DesertDunes && (rng % 4u) == 0u));
             BiomeClusterKind kind = useCaldera ? BiomeClusterKind.ObsidianCalderaVent : BiomeClusterKind.BasaltPillarCluster;
-            float baseScale = leaveCenterClear ? 0.64f : (useCaldera ? 0.85f : 0.92f);
-            float s = baseScale * (0.80f + (((rng >> 16) & 0x3F) / 63.0f * 0.36f));
+            float baseScale = leaveCenterClear ? 0.64f : (useCaldera ? 0.85f : 0.90f);
+            float s = baseScale * (0.76f + (((rng >> 16) & 0x3F) / 63.0f * 0.44f));
             float footprintR = (useCaldera ? 0.50f : 0.46f) * s;
             if (!TrySampleSpacedPlacementCoords(hexCenter, hexRadius, tileBaseAngle, rng, i, count, leaveCenterClear, footprintR, tileOccupied, ref tileOccupiedCount, out float wx, out float wz))
             {
@@ -461,8 +444,8 @@ internal static partial class BiomePropMeshBuilder
             float yaw = ((rng >> 8) & 0xFF) / 255.0f * MathF.Tau;
 
             Color shadedCol = archetype == PlanetVisualArchetype.VolcanicMoon
-                ? Color.FromHtml("#5A3E24")
-                : Color.FromHtml("#2F272B");
+                ? Color.FromHtml("#DEC0A0")
+                : Color.FromHtml("#CEC6CD");
             Color glowCol = (rng & 1u) == 0u ? Color.FromHtml("#FF6B1A") : Color.FromHtml("#FFB428");
 
             AddClusterEntry(chunks, kind, chunkX, chunkZ, wx, wy - 0.02f, wz, yaw, s, shadedCol, glowCol);
@@ -483,21 +466,22 @@ internal static partial class BiomePropMeshBuilder
         int chunkX,
         int chunkZ)
     {
+        float patch = EvaluateClusterPatchDensity(hexCenter, field.WrapPeriodX, 0x42494F41u);
         bool isDenseFlora = terrain is TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Marsh or TerrainKind.Oasis;
         bool isLightFlora = terrain is TerrainKind.Grassland or TerrainKind.Plains or TerrainKind.Hills or TerrainKind.Mountain;
-        if (!isDenseFlora && (!isLightFlora || (rng % 100u) >= 58u))
+        if (!isDenseFlora && (!isLightFlora || patch < 0.46f || (rng % 100u) >= 48u))
         {
             return;
         }
 
-        int count = isDenseFlora ? (leaveCenterClear ? 3 : 5) : (leaveCenterClear ? 1 : 2);
+        int count = isDenseFlora ? (leaveCenterClear ? 2 : 4) : (leaveCenterClear ? 1 : 2);
         for (int i = 0; i < count; i++)
         {
             rng = NextHash(rng ^ ((uint)i * 747796405u));
             bool useCoral = terrain is TerrainKind.Hills or TerrainKind.Mountain || (i % 3 == 2);
             BiomeClusterKind kind = useCoral ? BiomeClusterKind.BioCoralSpire : BiomeClusterKind.BioMushroomGrove;
-            float baseScale = leaveCenterClear ? 0.48f : (isDenseFlora ? 0.86f : 0.78f);
-            float s = baseScale * (0.76f + (((rng >> 16) & 0x3F) / 63.0f * 0.40f));
+            float baseScale = leaveCenterClear ? 0.50f : (isDenseFlora ? 0.88f : 0.78f);
+            float s = baseScale * (0.70f + (((rng >> 16) & 0x3F) / 63.0f * 0.48f));
             float footprintR = (useCoral ? 0.48f : 0.55f) * s;
             if (!TrySampleSpacedPlacementCoords(hexCenter, hexRadius, tileBaseAngle, rng, i, count, leaveCenterClear, footprintR, tileOccupied, ref tileOccupiedCount, out float wx, out float wz))
             {
@@ -591,13 +575,17 @@ internal static partial class BiomePropMeshBuilder
 
         (float wx, float wz) = SamplePlacementCoords(hexCenter, hexRadius, tileBaseAngle, rng, 0, 1, leaveCenterClear);
         float wy = field.SampleSurfaceHeight(wx, wz);
-        bool useMonolith = !leaveCenterClear && ((rng >> 4) % 4u) == 0u;
-        BiomeClusterKind kind = useMonolith ? BiomeClusterKind.AncientStoneMonolith : BiomeClusterKind.TerrestrialBoulderOutcrop;
+        BiomeClusterKind kind = ((rng >> 4) % 3u) switch
+        {
+            0u => BiomeClusterKind.TerrestrialBoulderOutcrop,
+            1u => BiomeClusterKind.TerrestrialBoulderSlab,
+            _ => BiomeClusterKind.TerrestrialBoulderErratic,
+        };
         float s = leaveCenterClear
-            ? 0.58f + (((rng >> 16) & 0x3F) / 63.0f * 0.16f)
-            : 0.85f + (((rng >> 16) & 0x3F) / 63.0f * 0.35f);
+            ? 0.58f + (((rng >> 16) & 0x3F) / 63.0f * 0.20f)
+            : 0.82f + (((rng >> 16) & 0x3F) / 63.0f * 0.44f);
         float yaw = ((rng >> 8) & 0xFF) / 255.0f * MathF.Tau;
-        Color col = isRust ? Color.FromHtml("#A85B38") : Color.FromHtml("#556275");
+        Color col = isRust ? Color.FromHtml("#D48E68") : Color.FromHtml("#8C96A8");
         Color glow = isRust ? Color.FromHtml("#FF9B42") : Color.FromHtml("#5AD8F0");
         AddClusterEntry(chunks, kind, chunkX, chunkZ, wx, wy - 0.02f, wz, yaw, s, col, glow);
     }

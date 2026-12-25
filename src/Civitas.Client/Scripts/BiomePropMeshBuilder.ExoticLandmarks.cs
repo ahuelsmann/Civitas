@@ -138,30 +138,42 @@ internal static partial class BiomePropMeshBuilder
         float ox = leaveCenterClear ? 0.42f : 0.10f;
         Vector3 p = tileTop + new Vector3(ox * flip, 0.0f, (h & 2u) == 0u ? -0.08f : 0.10f);
         Color stem = Color.FromHtml("#1A6B62");
+        Color stemDark = Color.FromHtml("#0E423D");
         Color cap = Color.FromHtml("#16B898");
+        Color capRim = Color.FromHtml("#128C78");
         Color sporeGlow = Color.FromHtml("#40FFD0");
 
-        HexMeshBuilder.AddTaperedFrustum(shaded, p, 0.09f, 0.055f, 0.52f, 6, stem, stem);
-        HexMeshBuilder.AddCone(shaded, p + new Vector3(0.0f, 0.48f, 0.0f), 0.32f, 0.18f, 7, cap);
-        HexMeshBuilder.AddFlatRing(emissive, p, 0.22f, 0.33f, p.Y + 0.475f, 7, sporeGlow with { A = 0.85f });
-        HexMeshBuilder.AddTaperedFrustum(shaded, p + new Vector3(0.24f * flip, 0.0f, 0.16f), 0.06f, 0.036f, 0.32f, 6, stem, stem);
-        HexMeshBuilder.AddCone(shaded, p + new Vector3(0.24f * flip, 0.29f, 0.16f), 0.20f, 0.11f, 6, cap);
-        HexMeshBuilder.AddBox(emissive, p + new Vector3(-0.18f * flip, 0.26f, 0.14f), new Vector3(0.07f, 0.09f, 0.07f), sporeGlow, sporeGlow);
+        AddOrganicFungalCanopyTree(
+            shaded,
+            emissive,
+            basePos: p,
+            lean: new Vector3(0.06f * flip, 0.0f, -0.04f),
+            height: 0.62f,
+            trunkRadius: 0.065f,
+            capRadius: 0.28f,
+            lobeCount: 6,
+            stem,
+            stemDark,
+            cap,
+            capRim,
+            stemDark,
+            sporeGlow,
+            emitPbrAttributes: false);
     }
 
     private static void AddStormVortexSpire(SurfaceTool shaded, SurfaceTool emissive, Vector3 tileTop, uint h, float flip, bool leaveCenterClear)
     {
         float ox = leaveCenterClear ? 0.42f : 0.0f;
         Vector3 p = tileTop + new Vector3(ox * flip, 0.0f, 0.0f);
-        Color cloudAmber = Color.FromHtml("#C47232");
-        Color cloudGold = Color.FromHtml("#E8B064");
+        Color sandLight = Color.FromHtml("#E8B064");
+        Color sandDark = Color.FromHtml("#A65B28");
         Color stormGlow = Color.FromHtml("#FFA640");
 
-        HexMeshBuilder.AddTaperedFrustum(shaded, p, 0.34f, 0.14f, 0.58f, 7, cloudAmber, cloudGold);
-        HexMeshBuilder.AddFacetedCloudSphere(shaded, p + new Vector3(0.0f, 0.56f, 0.0f), new Vector3(0.32f, 0.12f, 0.32f), 1, cloudGold, cloudAmber);
+        AddTexturedCrystalSpire(shaded, p, new Vector3(0.08f * flip, 1.0f, 0.04f).Normalized(), 0.22f, 0.82f, 6, sandLight, sandDark, PropPbrLayer.RedSandstone, emitPbrAttributes: false);
+        AddTexturedCrystalSpire(shaded, p + new Vector3(0.22f * flip, 0.0f, 0.14f), new Vector3(0.24f * flip, 1.0f, 0.12f).Normalized(), 0.14f, 0.54f, 5, sandLight, sandDark, PropPbrLayer.RedSandstone, emitPbrAttributes: false);
         if ((h & 1u) == 0u)
         {
-            HexMeshBuilder.AddFlatRing(emissive, p, 0.18f, 0.28f, p.Y + 0.54f, 8, stormGlow with { A = 0.80f });
+            HexMeshBuilder.AddFlatRing(emissive, p, 0.18f, 0.28f, p.Y + 0.04f, 7, stormGlow with { A = 0.80f });
         }
     }
 

@@ -168,11 +168,11 @@ internal static partial class BiomePropMeshBuilder
                 if (field.IsDryLand(wx, wz))
                 {
                     float wy = field.SampleSurfaceHeight(wx, wz);
-                    float s = 0.86f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.34f);
+                    float s = 0.84f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.42f);
                     float yaw = ((rng >> 8) & 0xFFu) / 255.0f * MathF.Tau;
                     Color tint = kind is BiomeClusterKind.TerrestrialBoulderSlab or BiomeClusterKind.TerrestrialBoulderOutcrop
-                        ? Color.FromHtml("#B86B4A")
-                        : Colors.White;
+                        ? Color.FromHtml("#FFD8B8")
+                        : Color.FromHtml("#F5C8A4");
                     AddClusterEntry(chunks, kind, chunkX, chunkZ, wx, wy - 0.02f, wz, yaw, s, tint, Colors.White);
                     tileOccupied[tileOccupiedCount++] = new Vector3(wx, wz, 0.34f * s);
                 }
@@ -228,24 +228,50 @@ internal static partial class BiomePropMeshBuilder
         {
             if (!leaveCenterClear)
             {
+                float patch = EvaluateClusterPatchDensity(hexCenter, field.WrapPeriodX, 0x44535254u);
+                bool isDesertWorld = bodyKind == PlanetBodyKind.DesertWorld;
                 uint roll = rng % 100u;
-                BiomeClusterKind? kind = roll switch
+                BiomeClusterKind? kind;
+                if (isDesertWorld)
                 {
-                    < 14u => BiomeClusterKind.DesertSandstoneMesa,
-                    < 26u => BiomeClusterKind.DesertSandstoneTwinSpire,
-                    < 37u => BiomeClusterKind.DesertSandstoneHogback,
-                    < 47u => BiomeClusterKind.DesertRockArch,
-                    < 53u => BiomeClusterKind.DesertObeliskRuins,
-                    < 58u => BiomeClusterKind.DesertRuinsColumns,
-                    < 70u when bodyKind == PlanetBodyKind.Terrestrial => BiomeClusterKind.DesertCactusCluster,
-                    < 80u when bodyKind == PlanetBodyKind.Terrestrial => BiomeClusterKind.DesertCactusClump,
-                    _ => null,
-                };
+                    // On alien desert planets (Mars / AridFrontier), keep wide dune seas sweeping and cluster rocky mesas/outcrops organically (no Earth obelisks/ruins).
+                    bool allowFormation = terrain == TerrainKind.Desert ? patch > 0.34f : patch > 0.56f;
+                    kind = !allowFormation ? null : roll switch
+                    {
+                        < 18u => BiomeClusterKind.DesertSandstoneMesa,
+                        < 32u => BiomeClusterKind.DesertSandstoneTwinSpire,
+                        < 46u => BiomeClusterKind.DesertSandstoneHogback,
+                        < 58u => BiomeClusterKind.DesertRockArch,
+                        < 72u => BiomeClusterKind.TerrestrialBoulderOutcrop,
+                        < 84u => BiomeClusterKind.TerrestrialBoulderSlab,
+                        _ => null,
+                    };
+                }
+                else
+                {
+                    kind = roll switch
+                    {
+                        < 14u => BiomeClusterKind.DesertSandstoneMesa,
+                        < 26u => BiomeClusterKind.DesertSandstoneTwinSpire,
+                        < 37u => BiomeClusterKind.DesertSandstoneHogback,
+                        < 47u => BiomeClusterKind.DesertRockArch,
+                        < 53u => BiomeClusterKind.DesertObeliskRuins,
+                        < 58u => BiomeClusterKind.DesertRuinsColumns,
+                        < 70u => BiomeClusterKind.DesertCactusCluster,
+                        < 80u => BiomeClusterKind.DesertCactusClump,
+                        _ => null,
+                    };
+                }
 
                 if (kind is { } desertKind)
                 {
-                    float s = 0.88f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.38f);
-                    if (TryAddCenterClearedLandmark(chunks, desertKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, Colors.White, Colors.White, out float lx, out float lz))
+                    float s = 0.80f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.48f);
+                    Color tint = isDesertWorld
+                        ? (desertKind is BiomeClusterKind.TerrestrialBoulderOutcrop or BiomeClusterKind.TerrestrialBoulderSlab
+                            ? Color.FromHtml("#FFD8B8")
+                            : Color.FromHtml("#F5C8A4"))
+                        : Colors.White;
+                    if (TryAddCenterClearedLandmark(chunks, desertKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, tint, Colors.White, out float lx, out float lz))
                     {
                         tileOccupied[tileOccupiedCount++] = new Vector3(lx, lz, 0.36f * s);
                     }
@@ -261,17 +287,25 @@ internal static partial class BiomePropMeshBuilder
             if (!leaveCenterClear)
             {
                 uint roll = rng % 100u;
-                BiomeClusterKind? kind = roll switch
-                {
-                    < 70u => BiomeClusterKind.OasisPalmGrove,
-                    < 84u => BiomeClusterKind.DesertObeliskRuins,
-                    < 92u => BiomeClusterKind.DesertRuinsColumns,
-                    _ => null,
-                };
+                BiomeClusterKind? kind = bodyKind == PlanetBodyKind.DesertWorld
+                    ? roll switch
+                    {
+                        < 48u => BiomeClusterKind.DesertRockArch,
+                        < 78u => BiomeClusterKind.TerrestrialBoulderOutcrop,
+                        _ => null,
+                    }
+                    : roll switch
+                    {
+                        < 70u => BiomeClusterKind.OasisPalmGrove,
+                        < 84u => BiomeClusterKind.DesertObeliskRuins,
+                        < 92u => BiomeClusterKind.DesertRuinsColumns,
+                        _ => null,
+                    };
                 if (kind is { } oasisKind)
                 {
                     float s = 0.88f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.34f);
-                    if (TryAddCenterClearedLandmark(chunks, oasisKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, Colors.White, Colors.White, out float lx, out float lz))
+                    Color tint = bodyKind == PlanetBodyKind.DesertWorld ? Color.FromHtml("#D89E78") : Colors.White;
+                    if (TryAddCenterClearedLandmark(chunks, oasisKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, tint, Colors.White, out float lx, out float lz))
                     {
                         tileOccupied[tileOccupiedCount++] = new Vector3(lx, lz, 0.36f * s);
                     }

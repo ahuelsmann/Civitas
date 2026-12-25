@@ -62,7 +62,7 @@ internal sealed partial class ContinuousTerrainField
             return true;
         }
 
-        if (_bodyKind == PlanetBodyKind.DesertWorld && _planetKind == PlanetKind.Mars)
+        if (_bodyKind == PlanetBodyKind.DesertWorld && _planetKind is PlanetKind.Mars or PlanetKind.AridMars)
         {
             (float marsY, Color marsCol, Color marsW0, Color marsW1, Color marsW2) = EvaluateMarsField(
                 wx, worldZ, baseLandY, baseLandCol, rollingNoise, ridgeNoise, hillsN, mountainN, volcanoN, snowN, dunesN, nearestVolcDistSq);
@@ -103,26 +103,26 @@ internal sealed partial class ContinuousTerrainField
             },
             PlanetVisualArchetype.CrystalWorld => kind switch
             {
-                TerrainKind.Desert => Color.FromHtml("#CC8B28"),
-                TerrainKind.DesertDunes => Color.FromHtml("#DF9F38"),
-                TerrainKind.Hills => Color.FromHtml("#7E45A6"),
-                TerrainKind.Mountain => Color.FromHtml("#9D5FD6"),
+                TerrainKind.Desert => Color.FromHtml("#D4963A"),
+                TerrainKind.DesertDunes => Color.FromHtml("#E8B85C"),
+                TerrainKind.Hills => Color.FromHtml("#5E2D86"),
+                TerrainKind.Mountain => Color.FromHtml("#8446C2"),
                 TerrainKind.Volcano => Color.FromHtml("#C452AD"),
-                TerrainKind.Oasis => Color.FromHtml("#26B8A8"),
-                TerrainKind.Tundra => Color.FromHtml("#9F82A6"),
-                _ => Color.FromHtml("#C4842B"),
+                TerrainKind.Oasis => Color.FromHtml("#28CBB8"),
+                TerrainKind.Tundra => Color.FromHtml("#B094B8"),
+                _ => Color.FromHtml("#CE8F34"),
             },
             PlanetVisualArchetype.BioAlienWorld => kind switch
             {
-                TerrainKind.Grassland => Color.FromHtml("#2BB884"),
-                TerrainKind.Plains => Color.FromHtml("#22A38C"),
-                TerrainKind.Forest => Color.FromHtml("#1D6E5E"),
-                TerrainKind.Jungle => Color.FromHtml("#1AA888"),
-                TerrainKind.Marsh => Color.FromHtml("#2AC9A8"),
-                TerrainKind.Hills => Color.FromHtml("#368B7E"),
-                TerrainKind.Mountain => Color.FromHtml("#2E5C62"),
-                TerrainKind.Oasis => Color.FromHtml("#4EF2C8"),
-                _ => Color.FromHtml("#269E82"),
+                TerrainKind.Grassland => Color.FromHtml("#2EC48A"),
+                TerrainKind.Plains => Color.FromHtml("#1E9E8C"),
+                TerrainKind.Forest => Color.FromHtml("#16544B"),
+                TerrainKind.Jungle => Color.FromHtml("#148C74"),
+                TerrainKind.Marsh => Color.FromHtml("#32D6B2"),
+                TerrainKind.Hills => Color.FromHtml("#266A68"),
+                TerrainKind.Mountain => Color.FromHtml("#1F404A"),
+                TerrainKind.Oasis => Color.FromHtml("#52FFD4"),
+                _ => Color.FromHtml("#249E82"),
             },
             PlanetVisualArchetype.OceanWorld => kind switch
             {
@@ -139,13 +139,13 @@ internal sealed partial class ContinuousTerrainField
             },
             PlanetVisualArchetype.GasGiant => kind switch
             {
-                TerrainKind.Plains => Color.FromHtml("#E6BA6E"),
-                TerrainKind.Desert => Color.FromHtml("#D48A42"),
-                TerrainKind.DesertDunes => Color.FromHtml("#B86228"),
-                TerrainKind.Hills => Color.FromHtml("#9E4B20"),
-                TerrainKind.Mountain => Color.FromHtml("#CF5B24"),
-                TerrainKind.Volcano => Color.FromHtml("#E87228"),
-                _ => Color.FromHtml("#D48A42"),
+                TerrainKind.Plains => Color.FromHtml("#F2D294"),
+                TerrainKind.Desert => Color.FromHtml("#CC7D3B"),
+                TerrainKind.DesertDunes => Color.FromHtml("#9C4E22"),
+                TerrainKind.Hills => Color.FromHtml("#7A381A"),
+                TerrainKind.Mountain => Color.FromHtml("#E89642"),
+                TerrainKind.Volcano => Color.FromHtml("#FF8832"),
+                _ => Color.FromHtml("#CC7D3B"),
             },
             PlanetVisualArchetype.RingedIceGiant => kind switch
             {
@@ -245,11 +245,15 @@ internal sealed partial class ContinuousTerrainField
         {
             // Sweeping zonal atmospheric deck bands across latitude.
             float bandWave = 0.5f + (0.5f * MathF.Sin((latNorm * 14.0f) + ((rollingNoise - 0.5f) * 2.2f)));
-            bedY = baseLandY + (bandWave * 0.11f) + (hillsN * 0.16f) + (mountainN * 0.26f);
+            bedY = baseLandY + (bandWave * 0.18f) + (hillsN * 0.22f) + (mountainN * 0.34f);
             Color bandAccent = _visualTheme.Archetype == PlanetVisualArchetype.GasGiant
-                ? Color.FromHtml("#E6AC58")
-                : Color.FromHtml("#64C6EA");
-            finalColor = finalColor.Lerp(bandAccent, bandWave * 0.42f);
+                ? Color.FromHtml("#F4D496")
+                : Color.FromHtml("#7CE0FA");
+            Color bandTrough = _visualTheme.Archetype == PlanetVisualArchetype.GasGiant
+                ? Color.FromHtml("#7A3818")
+                : Color.FromHtml("#1B5884");
+            finalColor = finalColor.Lerp(bandTrough, (1.0f - bandWave) * 0.52f);
+            finalColor = finalColor.Lerp(bandAccent, bandWave * 0.48f);
         }
 
         if (_visualTheme.ApplicationProfile is { MacroTerrain: { } macro } &&
@@ -267,20 +271,20 @@ internal sealed partial class ContinuousTerrainField
                 ridgeNoise,
                 hillsN,
                 mountainN);
-            bedY += geo.ElevationDelta;
+            bedY += geo.ElevationDelta * 1.32f;
             if (geo.BasinContrastMask > 0.01f)
             {
-                finalColor = finalColor.Lerp(macro.BasinContrastColor.ToGodotColor(), geo.BasinContrastMask * 0.58f);
+                finalColor = finalColor.Lerp(macro.BasinContrastColor.ToGodotColor(), geo.BasinContrastMask * 0.72f);
             }
 
             if (geo.RimContrastMask > 0.01f)
             {
-                finalColor = finalColor.Lerp(macro.RidgeContrastColor.ToGodotColor(), geo.RimContrastMask * 0.52f);
+                finalColor = finalColor.Lerp(macro.RidgeContrastColor.ToGodotColor(), geo.RimContrastMask * 0.68f);
             }
 
             if (geo.AnomalyGlowMask > 0.01f)
             {
-                finalColor = finalColor.Lerp(macro.AnomalyAccentColor.ToGodotColor(), geo.AnomalyGlowMask * 0.42f);
+                finalColor = finalColor.Lerp(macro.AnomalyAccentColor.ToGodotColor(), geo.AnomalyGlowMask * 0.48f);
             }
         }
 
@@ -343,12 +347,12 @@ internal sealed partial class ContinuousTerrainField
             hillsN,
             mountainN);
 
-        fullLandY = MathF.Max(0.08f, fullLandY + (geo.ElevationDelta * interiorMask));
+        fullLandY = MathF.Max(0.08f, fullLandY + (geo.ElevationDelta * interiorMask * 1.28f));
         if (interiorMask > 0.08f)
         {
             if (geo.BasinContrastMask > 0.01f)
             {
-                finalColor = finalColor.Lerp(macro.BasinContrastColor.ToGodotColor(), geo.BasinContrastMask * interiorMask * 0.62f);
+                finalColor = finalColor.Lerp(macro.BasinContrastColor.ToGodotColor(), geo.BasinContrastMask * interiorMask * 0.72f);
                 if (_visualTheme.Archetype == PlanetVisualArchetype.LavaWorld)
                 {
                     biomeWeights.BlendTowards(BiomePbrLayer.LunarMare, geo.BasinContrastMask * 0.45f);
@@ -361,8 +365,8 @@ internal sealed partial class ContinuousTerrainField
 
             if (geo.RimContrastMask > 0.01f)
             {
-                finalColor = finalColor.Lerp(macro.RidgeContrastColor.ToGodotColor(), geo.RimContrastMask * interiorMask * 0.50f);
-                biomeWeights.BlendTowards(BiomePbrLayer.Rocky, geo.RimContrastMask * 0.35f);
+                finalColor = finalColor.Lerp(macro.RidgeContrastColor.ToGodotColor(), geo.RimContrastMask * interiorMask * 0.64f);
+                biomeWeights.BlendTowards(BiomePbrLayer.Rocky, geo.RimContrastMask * 0.42f);
             }
 
             if (geo.AnomalyGlowMask > 0.01f)

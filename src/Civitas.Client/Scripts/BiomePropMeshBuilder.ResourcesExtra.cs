@@ -23,7 +23,7 @@ internal static partial class BiomePropMeshBuilder
                 AddDeerClearingGlade(glbShadedSurface, proceduralShadedSurface, pos, hash, scale);
                 return true;
             case ResourceDepositFlavor.Cacao:
-                AddCacaoGrove(proceduralShadedSurface, pos);
+                AddCacaoGrove(glbShadedSurface, proceduralShadedSurface, pos, hash);
                 return true;
             case ResourceDepositFlavor.Copper:
                 AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, Color.FromHtml("#9E8A78"), Color.FromHtml("#DC8348"), scale);
@@ -41,7 +41,7 @@ internal static partial class BiomePropMeshBuilder
                 AddFursTrapperCamp(proceduralShadedSurface, pos);
                 return true;
             case ResourceDepositFlavor.WaterIce:
-                AddWaterIceBlocks(proceduralShadedSurface, emissiveSurface, pos);
+                AddWaterIceBlocks(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash);
                 return true;
             case ResourceDepositFlavor.RareEarths:
                 AddCrystalCluster(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, Color.FromHtml("#68AEB8"), Color.FromHtml("#8AC47A"), scale);
@@ -50,10 +50,10 @@ internal static partial class BiomePropMeshBuilder
                 AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, Color.FromHtml("#A6604A"), Color.FromHtml("#DB6442"), scale);
                 return true;
             case ResourceDepositFlavor.IceCraters:
-                AddIceCrater(proceduralShadedSurface, emissiveSurface, pos, scale);
+                AddIceCrater(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, scale);
                 return true;
             case ResourceDepositFlavor.Helium3Craters:
-                AddHelium3Crater(proceduralShadedSurface, emissiveSurface, pos, scale);
+                AddHelium3Crater(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, scale);
                 return true;
             case ResourceDepositFlavor.TitaniumAsteroids:
                 AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, Color.FromHtml("#848E9B"), Color.FromHtml("#BBD3ED"), scale);
@@ -82,17 +82,22 @@ internal static partial class BiomePropMeshBuilder
         HexMeshBuilder.AddFacetedCloudSphere(procShaded, pos + new Vector3(0.24f * flip * scale, 0.04f * scale, -0.18f * scale), new Vector3(0.11f * scale, 0.08f * scale, 0.10f * scale), 1, stone, stone.Darkened(0.2f));
     }
 
-    private static void AddCacaoGrove(SurfaceTool shaded, Vector3 pos)
+    private static void AddCacaoGrove(SurfaceTool glbShaded, SurfaceTool procShaded, Vector3 pos, uint hash)
     {
-        Color bark = Color.FromHtml("#5B3D28");
-        Color canopy = Color.FromHtml("#418238");
-        Color canopyShade = Color.FromHtml("#2B5E27");
+        Color bark = Color.FromHtml("#6E4B32");
+        Color canopyTint = new(0.84f, 0.96f, 0.80f);
         Color podGold = Color.FromHtml("#CF8638");
+        float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
+        Vector3 topPos = pos + new Vector3(0.03f * MathF.Cos(yaw), 0.24f, 0.03f * MathF.Sin(yaw));
 
-        HexMeshBuilder.AddTaperedFrustum(shaded, pos, 0.050f, 0.028f, 0.24f, 5, bark, bark);
-        HexMeshBuilder.AddFacetedCloudSphere(shaded, pos + new Vector3(0.0f, 0.30f, 0.0f), new Vector3(0.20f, 0.14f, 0.20f), 1, canopy, canopyShade);
-        HexMeshBuilder.AddBox(shaded, pos + new Vector3(0.058f, 0.18f, 0.036f), new Vector3(0.052f, 0.078f, 0.052f), podGold, podGold);
-        HexMeshBuilder.AddBox(shaded, pos + new Vector3(-0.052f, 0.16f, -0.036f), new Vector3(0.046f, 0.068f, 0.046f), podGold, podGold);
+        AddTexturedColumn(glbShaded, pos + new Vector3(0.0f, -0.01f, 0.0f), topPos, 0.046f, 0.028f, 6, 0.0f, bark, bark.Darkened(0.2f), PropPbrLayer.TreeBark);
+        if (!PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "bush_cluster_v1", topPos + new Vector3(0.0f, -0.03f, 0.0f), yaw, 0.78f, canopyTint))
+        {
+            _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "fern_clump_v1", pos, yaw, 0.88f, canopyTint);
+        }
+
+        HexMeshBuilder.AddBox(procShaded, pos + new Vector3(0.052f, 0.15f, 0.034f), new Vector3(0.050f, 0.076f, 0.050f), podGold, podGold);
+        HexMeshBuilder.AddBox(procShaded, pos + new Vector3(-0.048f, 0.13f, -0.034f), new Vector3(0.046f, 0.068f, 0.046f), podGold, podGold);
     }
 
     private static void AddSaltFlats(SurfaceTool glbShaded, SurfaceTool procShaded, Vector3 pos, uint hash)
@@ -140,38 +145,54 @@ internal static partial class BiomePropMeshBuilder
         HexMeshBuilder.AddBox(shaded, pos + new Vector3(0.065f, 0.15f, 0.024f), new Vector3(0.095f, 0.14f, 0.028f), peltSilver, peltSilver);
     }
 
-    private static void AddWaterIceBlocks(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
+    private static void AddWaterIceBlocks(SurfaceTool glbShaded, SurfaceTool procShaded, SurfaceTool emissive, Vector3 pos, uint hash)
     {
+        _ = procShaded;
         Color iceBright = Color.FromHtml("#C4DAE4");
         Color iceDeep = Color.FromHtml("#73A8C0");
         Color sheen = Color.FromHtml("#78CAE0");
-
-        HexMeshBuilder.AddBox(shaded, pos + new Vector3(-0.08f, 0.085f, -0.05f), new Vector3(0.18f, 0.17f, 0.16f), iceBright, iceDeep);
-        HexMeshBuilder.AddBox(shaded, pos + new Vector3(0.11f, 0.065f, 0.08f), new Vector3(0.14f, 0.13f, 0.13f), iceDeep, iceBright);
-        HexMeshBuilder.AddCone(emissive, pos + new Vector3(0.0f, 0.13f, 0.02f), 0.068f, 0.21f, 5, sheen);
+        float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
+        _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "boulder_outcrop_v1", pos + new Vector3(-0.04f, -0.01f, 0.0f), yaw, 0.72f, iceDeep);
+        AddTexturedCrystalSpire(glbShaded, pos + new Vector3(-0.06f, 0.04f, -0.04f), new Vector3(-0.18f, 1.0f, 0.10f).Normalized(), 0.095f, 0.24f, 5, iceBright, iceDeep);
+        AddTexturedCrystalSpire(glbShaded, pos + new Vector3(0.10f, 0.03f, 0.07f), new Vector3(0.22f, 1.0f, 0.14f).Normalized(), 0.078f, 0.19f, 5, iceBright, iceDeep);
+        HexMeshBuilder.AddCone(emissive, pos + new Vector3(0.0f, 0.12f, 0.02f), 0.056f, 0.18f, 5, sheen);
     }
 
-    private static void AddIceCrater(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos, float scale)
+    private static void AddIceCrater(SurfaceTool glbShaded, SurfaceTool procShaded, SurfaceTool emissive, Vector3 pos, uint hash, float scale)
     {
-        Color rim = Color.FromHtml("#9B624E");
-        Color frost = Color.FromHtml("#C4D6E0");
-        Color iceCore = Color.FromHtml("#7EC4DE");
+        _ = procShaded;
+        Color rim = Color.FromHtml("#F0BEA0");
+        Color frost = Color.FromHtml("#8CC4DC");
+        Color iceCore = Color.FromHtml("#4B94B4");
+        float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
 
-        HexMeshBuilder.AddFlatRing(shaded, pos, 0.20f * scale, 0.32f * scale, pos.Y + 0.038f * scale, 12, rim);
-        HexMeshBuilder.AddFlatDisc(shaded, pos, 0.20f * scale, pos.Y + 0.020f * scale, 12, frost);
-        HexMeshBuilder.AddFlatDisc(emissive, pos, 0.12f * scale, pos.Y + 0.026f * scale, 10, iceCore);
+        if (!PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "boulder_outcrop_v2", pos + new Vector3(0.0f, -0.01f, 0.0f), yaw, 0.85f * scale, rim))
+        {
+            AddRockyMoundBase(glbShaded, pos, 0.28f * scale, 0.09f * scale, rim, rim.Darkened(0.25f), PropPbrLayer.RedSandstone, unchecked((int)hash));
+        }
+
+        _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "scree_pebbles_v1", pos + new Vector3(0.16f * scale, -0.01f, -0.10f * scale), yaw + 1.4f, 0.82f * scale, rim);
+        AddTexturedCrystalSpire(glbShaded, pos + new Vector3(-0.04f * scale, 0.04f * scale, 0.02f * scale), new Vector3(-0.18f, 1.0f, 0.12f).Normalized(), 0.072f * scale, 0.22f * scale, 5, frost, iceCore);
+        AddTexturedCrystalSpire(glbShaded, pos + new Vector3(0.08f * scale, 0.03f * scale, -0.06f * scale), new Vector3(0.24f, 1.0f, -0.14f).Normalized(), 0.056f * scale, 0.17f * scale, 5, frost, iceCore);
+        HexMeshBuilder.AddCone(emissive, pos + new Vector3(0.02f * scale, 0.06f * scale, 0.04f * scale), 0.042f * scale, 0.12f * scale, 5, iceCore);
     }
 
-    private static void AddHelium3Crater(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos, float scale)
+    private static void AddHelium3Crater(SurfaceTool glbShaded, SurfaceTool procShaded, SurfaceTool emissive, Vector3 pos, uint hash, float scale)
     {
+        _ = procShaded;
         Color rim = Color.FromHtml("#909AA8");
         Color basin = Color.FromHtml("#4B5563");
         Color he3Glow = Color.FromHtml("#5FD0F2");
+        float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
 
-        HexMeshBuilder.AddFlatRing(shaded, pos, 0.21f * scale, 0.34f * scale, pos.Y + 0.044f * scale, 12, rim);
-        HexMeshBuilder.AddFlatDisc(shaded, pos, 0.21f * scale, pos.Y + 0.018f * scale, 12, basin);
-        HexMeshBuilder.AddFlatDisc(emissive, pos, 0.13f * scale, pos.Y + 0.028f * scale, 10, he3Glow);
-        HexMeshBuilder.AddCone(emissive, pos + new Vector3(0.0f, 0.03f * scale, 0.0f), 0.055f * scale, 0.16f * scale, 5, he3Glow);
+        if (!PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "boulder_outcrop_v3", pos + new Vector3(0.0f, -0.01f, 0.0f), yaw, 0.88f * scale, rim))
+        {
+            AddRockyMoundBase(glbShaded, pos, 0.30f * scale, 0.10f * scale, rim, basin, PropPbrLayer.GraniteRock, unchecked((int)hash));
+        }
+
+        _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "scree_pebbles_v1", pos + new Vector3(-0.16f * scale, -0.01f, 0.12f * scale), yaw + 1.1f, 0.85f * scale, rim);
+        AddTexturedCrystalSpire(glbShaded, pos + new Vector3(0.03f * scale, 0.05f * scale, -0.02f * scale), new Vector3(0.16f, 1.0f, 0.10f).Normalized(), 0.075f * scale, 0.25f * scale, 5, he3Glow, basin);
+        HexMeshBuilder.AddCone(emissive, pos + new Vector3(0.0f, 0.06f * scale, 0.0f), 0.052f * scale, 0.18f * scale, 5, he3Glow);
     }
 
     private static void AddAncientTreasureChest(SurfaceTool glbShaded, SurfaceTool procShaded, SurfaceTool emissive, Vector3 pos, uint hash, float scale)

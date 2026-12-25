@@ -300,6 +300,24 @@ public partial class MultiScaleCameraRig : Node3D
         JumpToScale(_activeScale);
     }
 
+    internal void FocusAtImmediate(Vector3 targetPosition, float orthoSize)
+    {
+        float safeOrtho = _activeScale switch
+        {
+            MapScale.City => Math.Clamp(orthoSize, CityMinOrthoSize, CityMaxOrthoSize),
+            MapScale.Planet => Math.Clamp(orthoSize, PlanetMinOrthoSize, GetEffectivePlanetMaxOrthoSize()),
+            MapScale.StarSystem => Math.Clamp(orthoSize, StarSystemMinOrthoSize, StarSystemMaxOrthoSize),
+            MapScale.Galaxy => Math.Clamp(orthoSize, GalaxyMinOrthoSize, GalaxyMaxOrthoSize),
+            _ => Math.Clamp(orthoSize, PlanetMinOrthoSize, GetEffectivePlanetMaxOrthoSize()),
+        };
+        _targetPosition = targetPosition;
+        _smoothedTargetPosition = targetPosition;
+        _targetOrthoSize = safeOrtho;
+        _currentOrthoSize = safeOrtho;
+        ClampTargetsToPanBounds();
+        ApplyCameraTransform();
+    }
+
     public void JumpToScale(MapScale scale)
     {
         if (scale == MapScale.City && !(_canEnterCityResolver?.Invoke() ?? true))

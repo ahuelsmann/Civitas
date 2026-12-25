@@ -119,8 +119,8 @@ internal sealed partial class ResourceLandmarkController
             prevR = nextR;
         }
 
-        HexMeshBuilder.AddFacetedCloudSphere(surf, prev + new Vector3(0.024f, -0.022f, 0.014f), new Vector3(0.024f, 0.022f, 0.024f), 1, coconut, trunkDark);
-        HexMeshBuilder.AddFacetedCloudSphere(surf, prev + new Vector3(-0.022f, -0.026f, -0.014f), new Vector3(0.022f, 0.020f, 0.022f), 1, coconut, trunkDark);
+        HexMeshBuilder.AddBox(surf, prev + new Vector3(0.024f, -0.022f, 0.014f), new Vector3(0.038f, 0.038f, 0.038f), coconut, trunkDark);
+        HexMeshBuilder.AddBox(surf, prev + new Vector3(-0.022f, -0.026f, -0.014f), new Vector3(0.034f, 0.034f, 0.034f), coconut, trunkDark);
 
         for (int f = 0; f < 7; f++)
         {

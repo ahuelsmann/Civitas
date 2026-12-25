@@ -172,16 +172,16 @@ internal sealed partial class ContinuousTerrainField
         {
             Color desertColor = kind switch
             {
-                TerrainKind.Desert => Color.FromHtml("#BA6440"),
-                TerrainKind.DesertDunes => Color.FromHtml("#CA754B"),
-                TerrainKind.Hills => Color.FromHtml("#964B34"),
-                TerrainKind.Mountain => Color.FromHtml("#7B3B2B"),
-                TerrainKind.Volcano => Color.FromHtml("#5E2E24"),
-                TerrainKind.Snow => Color.FromHtml("#E6E1DD"),
-                TerrainKind.Glacier => Color.FromHtml("#BCC8D4"),
-                TerrainKind.Oasis => Color.FromHtml("#B8764D"),
-                TerrainKind.Tundra => Color.FromHtml("#A3634B"),
-                _ => Color.FromHtml("#B46945"),
+                TerrainKind.Desert => Color.FromHtml("#B8623C"),
+                TerrainKind.DesertDunes => Color.FromHtml("#DFAA74"),
+                TerrainKind.Hills => Color.FromHtml("#7D3A28"),
+                TerrainKind.Mountain => Color.FromHtml("#4F261E"),
+                TerrainKind.Volcano => Color.FromHtml("#3A1D19"),
+                TerrainKind.Snow => Color.FromHtml("#ECE7E2"),
+                TerrainKind.Glacier => Color.FromHtml("#B4C8D8"),
+                TerrainKind.Oasis => Color.FromHtml("#8C8B52"),
+                TerrainKind.Tundra => Color.FromHtml("#B58468"),
+                _ => Color.FromHtml("#BA6C44"),
             };
             return ApplyPlanetBiomeNuance(desertColor, variant, col, row, isHomeEarth: false);
         }

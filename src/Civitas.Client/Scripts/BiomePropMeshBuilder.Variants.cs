@@ -564,7 +564,7 @@ internal static partial class BiomePropMeshBuilder
         AddCoralReefClusters(shaded, emissive, tileTop, seed + (variant.Index * 89), omitLagoonRing);
         if ((variant.Index & 3) == 1)
         {
-            HexMeshBuilder.AddTaperedFrustum(shaded, tileTop + new Vector3(0.18f, 0.0f, -0.16f), 0.14f, 0.10f, 0.015f, 7, Color.FromHtml("#BAA884"), Color.FromHtml("#8C8575"));
+            HexMeshBuilder.AddBox(shaded, tileTop + new Vector3(0.18f, 0.008f, -0.16f), new Vector3(0.24f, 0.016f, 0.22f), Color.FromHtml("#BAA884"), Color.FromHtml("#8C8575"));
         }
     }
 }

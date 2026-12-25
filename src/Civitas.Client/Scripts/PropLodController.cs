@@ -20,6 +20,7 @@ internal sealed class PropLodController : IDisposable
     private ShaderMaterial? _foliageCardMaterial;
     private ShaderMaterial? _jungleFoliageMaterial;
     private ShaderMaterial? _jungleBarkMaterial;
+    private ShaderMaterial? _crystalIceMaterial;
     private string _terrainSurfaceStyle = UserSettings.TerrainSurfaceStylized;
     private Node3D? _lastLodRoot;
     private bool? _lastMicroVisible;
@@ -68,10 +69,16 @@ internal sealed class PropLodController : IDisposable
             defaultUvScale: 2.4f);
     }
 
+    public ShaderMaterial GetCrystalIceMaterial()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _crystalIceMaterial ??= PropPbrShaderFactory.CreateCrystalIcePbrMaterial(_terrainSurfaceStyle);
+    }
+
     public void SetTerrainSurfaceStyle(string terrainSurfaceStyle)
     {
         _terrainSurfaceStyle = UserSettings.NormalizeTerrainSurfaceStyle(terrainSurfaceStyle);
-        foreach (ShaderMaterial? mat in new[] { _propMaterial, _microScatterMaterial, _jungleFoliageMaterial, _jungleBarkMaterial })
+        foreach (ShaderMaterial? mat in new[] { _propMaterial, _microScatterMaterial, _jungleFoliageMaterial, _jungleBarkMaterial, _crystalIceMaterial })
         {
             if (mat is not null && GodotObject.IsInstanceValid(mat))
             {
@@ -156,6 +163,8 @@ internal sealed class PropLodController : IDisposable
         _jungleFoliageMaterial = null;
         _jungleBarkMaterial?.Dispose();
         _jungleBarkMaterial = null;
+        _crystalIceMaterial?.Dispose();
+        _crystalIceMaterial = null;
     }
 
     public static void DisposeStaticCaches()

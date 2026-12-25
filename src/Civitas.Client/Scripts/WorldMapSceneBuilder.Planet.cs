@@ -307,6 +307,7 @@ internal sealed partial class WorldMapSceneBuilder
             ShaderMaterial foliageCardMat = _propLodController.GetFoliageCardMaterial();
             ShaderMaterial jungleFoliageMat = _propLodController.GetJungleFoliageMaterial();
             ShaderMaterial jungleBarkMat = _propLodController.GetJungleBarkMaterial();
+            ShaderMaterial crystalIceMat = _propLodController.GetCrystalIceMaterial();
 
             if (hasMatchingPrepared)
             {
@@ -323,7 +324,8 @@ internal sealed partial class WorldMapSceneBuilder
                     prepared.ExoticClusterPlacements,
                     propMat,
                     microMat,
-                    foliageCardMat);
+                    foliageCardMat,
+                    crystalIceMat);
             }
             else
             {
@@ -351,7 +353,8 @@ internal sealed partial class WorldMapSceneBuilder
                     wrapMarginCols,
                     propMat,
                     microMat,
-                    foliageCardMat);
+                    foliageCardMat,
+                    crystalIceMat);
             }
         }
 

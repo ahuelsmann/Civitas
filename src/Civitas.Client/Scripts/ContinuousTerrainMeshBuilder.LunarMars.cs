@@ -1,3 +1,4 @@
+using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.World;
 using Godot;
@@ -174,65 +175,118 @@ internal sealed partial class ContinuousTerrainField
         float dunesN,
         float nearestVolcDistSq)
     {
-        // Broad sweeping Martian plains & wind-blown dunes instead of spiky egg-carton mountains.
-        float plainUndulation = (rollingNoise - 0.46f) * 0.095f;
-        float duneRidge = PeriodicRidgedFbm(wx, wz, scale: 1.02f, seedOff: 43.2f);
-        float dunesLift = dunesN * (0.025f + (0.095f * duneRidge));
+        // Broad sweeping Martian plains, pale wind-blown sand seas, and dark ironstone regolith basins.
+        float macroSandSea = PeriodicFbm(wx, wz, scale: 0.22f, octaves: 2, seedOff: 61.3f);
+        float plainUndulation = (rollingNoise - 0.46f) * 0.14f;
+        float duneRidge = PeriodicRidgedFbm(wx, wz, scale: 0.96f, seedOff: 43.2f);
+        float dunesLift = dunesN * (0.045f + (0.145f * duneRidge));
 
-        // Terraced mesas and rocky plateaus (no sharp Alpine cone spikes).
+        // Terraced mesas and rocky plateaus with crisp cliff steps.
         float mesaMask = SmoothStep(0.14f, 0.56f, hillsN + (mountainN * 1.15f));
-        float mesaStepA = SmoothStep(0.30f, 0.52f, rollingNoise);
-        float mesaStepB = SmoothStep(0.58f, 0.80f, ridgeNoise);
-        float mesaLift = mesaMask * (0.14f + (0.14f * mesaStepA) + (0.12f * mesaStepB));
+        float mesaStepA = SmoothStep(0.28f, 0.50f, rollingNoise);
+        float mesaStepB = SmoothStep(0.56f, 0.78f, ridgeNoise);
+        float mesaLift = mesaMask * (0.18f + (0.18f * mesaStepA) + (0.16f * mesaStepB));
 
-        // Broad Olympus Mons shield dome evaluated from shared Core landmark coordinates (never clipped by biome kernel)
-        // plus subtle secondary dome lift around any additional Volcano tiles.
-        float shieldLift = EvaluateOlympusMonsShieldDome(wx, wz);
+        // Broad Olympus Mons shield dome & Valles Marineris rift apply strictly to Sol Mars
+        // (procedural AridMars worlds use AlienMacroGeographyCalculator instead of hardcoded coordinates).
+        bool isSolMars = _planetKind == PlanetKind.Mars;
+        float shieldLift = isSolMars ? EvaluateOlympusMonsShieldDome(wx, wz) : 0.0f;
         if (nearestVolcDistSq < 1.80f * 1.80f * _hexRadius * _hexRadius)
         {
             float vr = MathF.Sqrt(nearestVolcDistSq) / _hexRadius;
-            float secondaryDome = SmoothStep(1.75f, 0.40f, vr) * 0.34f;
-            float secondaryCaldera = SmoothStep(0.36f, 0.06f, vr) * 0.10f;
+            float secondaryDome = SmoothStep(1.75f, 0.40f, vr) * 0.38f;
+            float secondaryCaldera = SmoothStep(0.36f, 0.06f, vr) * 0.12f;
             shieldLift = MathF.Max(shieldLift, MathF.Max(0.0f, secondaryDome - secondaryCaldera));
         }
 
         // Valles Marineris equatorial rift canyon matched to PlanetMapGenerator.MarsV4.
-        (float canyonCut, float canyonRimLift, float canyonWallMask) = EvaluateVallesMarinerisRift(wx, wz);
+        (float canyonCut, float canyonRimLift, float canyonWallMask) = isSolMars
+            ? EvaluateVallesMarinerisRift(wx, wz)
+            : (0.0f, 0.0f, 0.0f);
 
-        float polarIceLift = snowN * 0.10f;
-        float bedY = MathF.Max(0.05f, baseLandY + plainUndulation + dunesLift + mesaLift + shieldLift + canyonRimLift - canyonCut + polarIceLift);
+        float macroElevDelta = 0.0f;
+        float macroBasinMask = 0.0f;
+        float macroRimMask = 0.0f;
+        float macroAnomalyMask = 0.0f;
+        if (_visualTheme.ApplicationProfile is { MacroTerrain: { } macro } &&
+            (macro.EnableCanyons || macro.EnableImpactCraters || macro.EnableTerracedPlateaus || macro.EnableHighContrastBasins))
+        {
+            float heightWorld = MathF.Max(1.0f, (_dimensions.Height - 1) * _rowSpacing);
+            float latNorm = ((2.0f * wz) / heightWorld) - 1.0f;
+            float lonNorm = _wrapPeriodX > 0.01f
+                ? WrapWorldX(wx) / _wrapPeriodX
+                : Math.Clamp(wx / MathF.Max(1.0f, _dimensions.Width * _colSpacing), 0.0f, 0.9999f);
+            Civitas.Application.Presentation.AlienMacroGeographySample geo =
+                Civitas.Application.Presentation.AlienMacroGeographyCalculator.Evaluate(
+                    _planetSeed, macro, lonNorm, latNorm, rollingNoise, ridgeNoise, hillsN, mountainN);
+            macroElevDelta = geo.ElevationDelta * 1.25f;
+            macroBasinMask = geo.BasinContrastMask;
+            macroRimMask = geo.RimContrastMask;
+            macroAnomalyMask = geo.AnomalyGlowMask;
+        }
+
+        float polarIceLift = snowN * 0.12f;
+        float bedY = MathF.Max(
+            0.05f,
+            baseLandY + plainUndulation + dunesLift + mesaLift + shieldLift + canyonRimLift - canyonCut + macroElevDelta + polarIceLift);
 
         Color finalColor = baseLandCol;
-        float mesaRockMask = mesaMask * (0.35f + (0.55f * mesaStepA));
-        finalColor = finalColor.Lerp(Color.FromHtml("#7B3D2D"), Math.Clamp(mesaRockMask * 0.72f, 0.0f, 0.80f));
+        float sandPatch = SmoothStep(0.54f, 0.80f, macroSandSea) * (1.0f - Math.Clamp(mesaMask * 1.2f, 0.0f, 1.0f));
+        float darkRegolithPatch = SmoothStep(0.46f, 0.22f, macroSandSea) * (1.0f - Math.Clamp(dunesN, 0.0f, 1.0f));
+        finalColor = finalColor.Lerp(Color.FromHtml("#DFB07A"), sandPatch * 0.56f);
+        finalColor = finalColor.Lerp(Color.FromHtml("#6E3626"), darkRegolithPatch * 0.44f);
+
+        float mesaRockMask = mesaMask * (0.42f + (0.58f * mesaStepA));
+        finalColor = finalColor.Lerp(Color.FromHtml("#57291E"), Math.Clamp(mesaRockMask * 0.78f, 0.0f, 0.84f));
+
+        if (macroBasinMask > 0.01f)
+        {
+            finalColor = finalColor.Lerp(Color.FromHtml("#E4C39A"), macroBasinMask * 0.54f);
+        }
+
+        if (macroRimMask > 0.01f)
+        {
+            finalColor = finalColor.Lerp(Color.FromHtml("#4A231B"), macroRimMask * 0.64f);
+        }
+
+        if (macroAnomalyMask > 0.01f)
+        {
+            finalColor = finalColor.Lerp(Color.FromHtml("#4CA89E"), macroAnomalyMask * 0.28f);
+        }
 
         if (canyonCut > 0.01f || canyonWallMask > 0.01f)
         {
-            Color canyonFloor = Color.FromHtml("#8B432C");
-            Color canyonWall = Color.FromHtml("#5E2A1E");
-            finalColor = finalColor.Lerp(canyonFloor, Math.Clamp(canyonCut * 4.5f, 0.0f, 0.75f));
-            finalColor = finalColor.Lerp(canyonWall, Math.Clamp(canyonWallMask * 0.82f, 0.0f, 0.85f));
+            Color canyonFloor = Color.FromHtml("#9E5438");
+            Color canyonWall = Color.FromHtml("#441E17");
+            finalColor = finalColor.Lerp(canyonFloor, Math.Clamp(canyonCut * 3.4f, 0.0f, 0.72f));
+            finalColor = finalColor.Lerp(canyonWall, Math.Clamp(canyonWallMask * 0.90f, 0.0f, 0.92f));
         }
 
         if (volcanoN > 0.12f || shieldLift > 0.08f)
         {
-            float volcBlend = Math.Clamp(MathF.Max(volcanoN * 1.15f, shieldLift * 1.45f), 0.0f, 0.88f);
-            finalColor = finalColor.Lerp(Color.FromHtml("#5B2D23"), volcBlend);
+            float volcBlend = Math.Clamp(MathF.Max(volcanoN * 1.15f, shieldLift * 1.45f), 0.0f, 0.90f);
+            finalColor = finalColor.Lerp(Color.FromHtml("#44211A"), volcBlend);
         }
 
         if (snowN > 0.20f)
         {
-            finalColor = finalColor.Lerp(Color.FromHtml("#E6E1DD"), SmoothStep(0.20f, 0.72f, snowN));
+            finalColor = finalColor.Lerp(Color.FromHtml("#EDE8E3"), SmoothStep(0.20f, 0.72f, snowN));
         }
 
-        float grain = (rollingNoise - 0.5f) * 0.065f;
+        float grain = (rollingNoise - 0.5f) * 0.075f;
         finalColor = new Color(
             Math.Clamp(finalColor.R + grain, 0.04f, 0.92f),
             Math.Clamp(finalColor.G + (grain * 0.75f), 0.04f, 0.90f),
             Math.Clamp(finalColor.B + (grain * 0.55f), 0.04f, 0.90f),
             1.0f);
 
-        (Color w0, Color w1, Color w2) = BuildMarsBiomeWeights(dunesN, mesaMask, canyonWallMask, volcanoN, shieldLift, snowN);
+        (Color w0, Color w1, Color w2) = BuildMarsBiomeWeights(
+            MathF.Max(dunesN, sandPatch * 0.85f),
+            MathF.Max(mesaMask, macroRimMask * 0.75f),
+            canyonWallMask,
+            volcanoN,
+            shieldLift,
+            snowN);
         return (bedY, finalColor, w0, w1, w2);
     }
 
@@ -287,10 +341,10 @@ internal sealed partial class ContinuousTerrainField
         float canyonCenterLat = _marsRiftLatNorm + (MathF.Sin(dAngle * 3.0f) * 0.04f);
         float dLat = MathF.Abs(latNorm - canyonCenterLat);
 
-        float canyonCut = SmoothStep(0.088f, 0.032f, dLat) * 0.18f * lonTaper;
-        float wallBand = SmoothStep(0.025f, 0.065f, dLat) * SmoothStep(0.125f, 0.075f, dLat) * lonTaper;
-        float rimBand = SmoothStep(0.065f, 0.10f, dLat) * SmoothStep(0.145f, 0.105f, dLat) * lonTaper;
-        return (canyonCut, rimBand * 0.12f, wallBand);
+        float canyonCut = SmoothStep(0.095f, 0.032f, dLat) * 0.34f * lonTaper;
+        float wallBand = SmoothStep(0.024f, 0.068f, dLat) * SmoothStep(0.132f, 0.078f, dLat) * lonTaper;
+        float rimBand = SmoothStep(0.068f, 0.105f, dLat) * SmoothStep(0.155f, 0.110f, dLat) * lonTaper;
+        return (canyonCut, rimBand * 0.18f, wallBand);
     }
 
     private static float WrapAngleRad(float angle)

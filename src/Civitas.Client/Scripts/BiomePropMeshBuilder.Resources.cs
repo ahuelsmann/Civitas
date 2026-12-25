@@ -67,7 +67,7 @@ internal static partial class BiomePropMeshBuilder
                 AddDatesBasket(proceduralShadedSurface, pos);
                 break;
             case ResourceDepositFlavor.Grapes:
-                AddGrapeVineyard(proceduralShadedSurface, pos);
+                AddGrapeVineyard(glbShadedSurface, proceduralShadedSurface, pos, h);
                 break;
             case ResourceDepositFlavor.Gold:
                 AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, Color.FromHtml("#9E9384"), Color.FromHtml("#F0C246"), scale);
@@ -225,22 +225,32 @@ internal static partial class BiomePropMeshBuilder
         HexMeshBuilder.AddCone(shaded, pos + new Vector3(0.11f, 0.10f, -0.06f), 0.080f, 0.075f, 6, datesAmber);
     }
 
-    private static void AddGrapeVineyard(SurfaceTool shaded, Vector3 pos)
+    private static void AddGrapeVineyard(SurfaceTool glbShaded, SurfaceTool procShaded, Vector3 pos, uint hash)
     {
-        Color wood = Color.FromHtml("#7B5436");
-        Color leaf = Color.FromHtml("#5B8A45");
-        Color leafShade = Color.FromHtml("#416932");
+        Color wood = Color.FromHtml("#8B6242");
+        Color foliageTint = new(0.84f, 0.96f, 0.78f);
         Color grapePurple = Color.FromHtml("#814A8E");
+        float baseYaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
 
         for (int row = -1; row <= 1; row += 2)
         {
             float rz = row * 0.13f;
-            HexMeshBuilder.AddTaperedFrustum(shaded, pos + new Vector3(-0.18f, -0.01f, rz), 0.022f, 0.016f, 0.22f, 5, wood, wood);
-            HexMeshBuilder.AddTaperedFrustum(shaded, pos + new Vector3(0.18f, -0.01f, rz), 0.022f, 0.016f, 0.22f, 5, wood, wood);
-            HexMeshBuilder.AddFacetedCloudSphere(shaded, pos + new Vector3(-0.08f, 0.20f, rz), new Vector3(0.14f, 0.065f, 0.075f), 1, leaf, leafShade);
-            HexMeshBuilder.AddFacetedCloudSphere(shaded, pos + new Vector3(0.08f, 0.20f, rz), new Vector3(0.14f, 0.065f, 0.075f), 1, leaf, leafShade);
-            HexMeshBuilder.AddFacetedCloudSphere(shaded, pos + new Vector3(-0.08f, 0.12f, rz + 0.025f), new Vector3(0.040f, 0.052f, 0.038f), 1, grapePurple, grapePurple.Darkened(0.22f));
-            HexMeshBuilder.AddFacetedCloudSphere(shaded, pos + new Vector3(0.08f, 0.12f, rz - 0.025f), new Vector3(0.040f, 0.052f, 0.038f), 1, grapePurple, grapePurple.Darkened(0.22f));
+            AddTexturedColumn(glbShaded, pos + new Vector3(-0.18f, -0.01f, rz), pos + new Vector3(-0.18f, 0.21f, rz), 0.022f, 0.016f, 5, 0.0f, wood, wood.Darkened(0.2f), PropPbrLayer.WeatheredWood);
+            AddTexturedColumn(glbShaded, pos + new Vector3(0.18f, -0.01f, rz), pos + new Vector3(0.18f, 0.21f, rz), 0.022f, 0.016f, 5, 0.0f, wood, wood.Darkened(0.2f), PropPbrLayer.WeatheredWood);
+            AddTexturedColumn(glbShaded, pos + new Vector3(-0.20f, 0.19f, rz), pos + new Vector3(0.20f, 0.19f, rz), 0.016f, 0.016f, 5, 0.0f, wood, wood.Darkened(0.15f), PropPbrLayer.WeatheredWood);
+
+            if (!PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "fern_clump_v1", pos + new Vector3(-0.08f, 0.04f, rz), baseYaw + (row * 0.7f), 0.68f, foliageTint))
+            {
+                AddTexturedColumn(glbShaded, pos + new Vector3(-0.08f, 0.05f, rz), pos + new Vector3(-0.08f, 0.22f, rz), 0.085f, 0.045f, 6, 0.0f, foliageTint, foliageTint.Darkened(0.25f), PropPbrLayer.LushFoliage);
+            }
+
+            if (!PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "fern_clump_v1", pos + new Vector3(0.08f, 0.04f, rz), baseYaw + 1.5f + (row * 0.7f), 0.68f, foliageTint))
+            {
+                AddTexturedColumn(glbShaded, pos + new Vector3(0.08f, 0.05f, rz), pos + new Vector3(0.08f, 0.22f, rz), 0.085f, 0.045f, 6, 0.0f, foliageTint, foliageTint.Darkened(0.25f), PropPbrLayer.LushFoliage);
+            }
+
+            HexMeshBuilder.AddBox(procShaded, pos + new Vector3(-0.08f, 0.12f, rz + 0.025f), new Vector3(0.052f, 0.072f, 0.048f), grapePurple, grapePurple.Darkened(0.22f));
+            HexMeshBuilder.AddBox(procShaded, pos + new Vector3(0.08f, 0.12f, rz - 0.025f), new Vector3(0.052f, 0.072f, 0.048f), grapePurple, grapePurple.Darkened(0.22f));
         }
     }
 
@@ -382,16 +392,18 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddGeothermalGeyser(SurfaceTool glbShaded, SurfaceTool procShaded, SurfaceTool emissive, Vector3 pos)
     {
+        _ = procShaded;
         Color rim = Color.FromHtml("#9DA5AE");
-        Color cyanGlow = Color.FromHtml("#52B2C2");
-        Color steam = Color.FromHtml("#C6D0D6");
+        Color basalt = Color.FromHtml("#646D77");
+        Color cyanGlow = Color.FromHtml("#52D6E6");
 
         if (!PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "boulder_outcrop_v1", pos + new Vector3(0.0f, -0.02f, 0.0f), 0.5f, 1.05f, rim))
         {
-            HexMeshBuilder.AddFacetedCloudSphere(procShaded, pos + new Vector3(0.0f, 0.03f, 0.0f), new Vector3(0.22f, 0.08f, 0.20f), 1, rim, Color.FromHtml("#646D77"));
+            AddRockyMoundBase(glbShaded, pos, 0.24f, 0.11f, rim, basalt, PropPbrLayer.GraniteRock, 909);
         }
-        HexMeshBuilder.AddFlatDisc(emissive, pos, 0.14f, pos.Y + 0.068f, 8, cyanGlow);
-        HexMeshBuilder.AddFacetedCloudSphere(procShaded, pos + new Vector3(0.0f, 0.22f, 0.0f), new Vector3(0.13f, 0.11f, 0.13f), 1, steam, cyanGlow);
-        HexMeshBuilder.AddFacetedCloudSphere(procShaded, pos + new Vector3(0.06f, 0.38f, -0.03f), new Vector3(0.15f, 0.12f, 0.15f), 1, steam, rim);
+
+        AddTexturedCrystalSpire(glbShaded, pos + new Vector3(-0.06f, 0.04f, 0.02f), new Vector3(-0.18f, 1.0f, 0.10f).Normalized(), 0.068f, 0.24f, 5, cyanGlow, basalt);
+        AddTexturedCrystalSpire(glbShaded, pos + new Vector3(0.08f, 0.03f, -0.04f), new Vector3(0.22f, 1.0f, -0.14f).Normalized(), 0.056f, 0.19f, 5, cyanGlow, basalt);
+        HexMeshBuilder.AddFlatDisc(emissive, pos, 0.13f, pos.Y + 0.068f, 8, cyanGlow);
     }
 }

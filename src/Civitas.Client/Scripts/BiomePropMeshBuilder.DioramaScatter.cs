@@ -26,6 +26,13 @@ internal static partial class BiomePropMeshBuilder
             return;
         }
 
+        if (bodyKind == PlanetBodyKind.DesertWorld &&
+            terrain is TerrainKind.Desert or TerrainKind.DesertDunes &&
+            EvaluateClusterPatchDensity(hexCenter, field.WrapPeriodX, 0x4D534354u) < 0.44f)
+        {
+            return;
+        }
+
         int scatterCount = ResolveScatterCount(terrain, leaveCenterClear, rng);
         for (int i = 0; i < scatterCount; i++)
         {
@@ -102,7 +109,7 @@ internal static partial class BiomePropMeshBuilder
 
         if (bodyKind == PlanetBodyKind.DesertWorld)
         {
-            tint = new Color(0.95f * shade, 0.56f * shade, 0.42f * shade);
+            tint = new Color(1.00f * shade, 0.84f * shade, 0.70f * shade);
             baseScale = 0.88f;
             return terrain is TerrainKind.Desert or TerrainKind.DesertDunes or TerrainKind.Hills or TerrainKind.Mountain
                 ? BiomeClusterKind.ScreePebbleScatter

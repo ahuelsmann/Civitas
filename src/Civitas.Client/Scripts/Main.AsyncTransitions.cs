@@ -134,11 +134,84 @@ public partial class Main
 
     private void ApplyPlanetMarsCliFlagIfRequested(string[] userArgs)
     {
-        if (Array.Exists(userArgs, static arg => string.Equals(arg, "--planet=mars", StringComparison.OrdinalIgnoreCase)) &&
+        string? requestedPlanet = null;
+        foreach (string arg in userArgs)
+        {
+            if (arg.StartsWith("--planet=", StringComparison.OrdinalIgnoreCase))
+            {
+                requestedPlanet = arg["--planet=".Length..].Trim().ToUpperInvariant();
+                break;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(requestedPlanet))
+        {
+            return;
+        }
+
+        if (requestedPlanet == "MARS" &&
             _sceneBuilder.Campaign.HomeStarSystemSession.Map.MarsCoord is { } marsCoord)
         {
             TryPrepareSwitchToPlanet(marsCoord);
             _cameraRig.JumpToScale(MapScale.Planet);
+            return;
+        }
+
+        string? targetArchetype = requestedPlanet switch
+        {
+            "ARID" or "ARID_MARS" => "planet.arid_mars",
+            "BIO" or "BIO_ALIEN" => "planet.bio_alien_world",
+            "CRYSTAL" => "planet.crystal_world",
+            "LAVA" => "planet.lava_world",
+            "GAS" or "GAS_GIANT" => "planet.gas_giant",
+            "CRYO" => "planet.cryo_world",
+            _ => null,
+        };
+        if (targetArchetype is null)
+        {
+            return;
+        }
+
+        _sceneBuilder.Campaign.RevealAllSystemsAndBodiesForDemo();
+        foreach (StarSystem sys in _sceneBuilder.Campaign.Universe.StarSystems)
+        {
+            foreach (Planet p in sys.Planets)
+            {
+                if (string.Equals(p.PlanetArchetypeId, targetArchetype, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (_sceneBuilder.Campaign.TrySelectStarSystem(sys.Coord, allowUnexplored: true))
+                    {
+                        _ = TryPrepareSwitchToPlanet(p.Coord);
+                        _cameraRig.JumpToScale(MapScale.Planet);
+                    }
+                    return;
+                }
+            }
+        }
+    }
+
+    private void ApplyCaptureCameraCliFlagsIfRequested(string[] userArgs)
+    {
+        float? orthoOverride = null;
+        foreach (string arg in userArgs)
+        {
+            if (arg.StartsWith("--ortho=", StringComparison.OrdinalIgnoreCase) &&
+                float.TryParse(
+                    arg["--ortho=".Length..].Trim(),
+                    System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out float parsed) &&
+                float.IsFinite(parsed) &&
+                parsed > 0.0f)
+            {
+                orthoOverride = parsed;
+                break;
+            }
+        }
+
+        if (orthoOverride.HasValue)
+        {
+            _cameraRig.FocusAtImmediate(_cameraRig.TargetPosition, orthoOverride.Value);
         }
     }
 

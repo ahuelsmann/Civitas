@@ -29,7 +29,7 @@ internal static partial class BiomePropMeshBuilder
         ArgumentNullException.ThrowIfNull(shadedSurface);
         ArgumentNullException.ThrowIfNull(emissiveSurface);
 
-        if ((!isOrganicContinuous || string.Equals(planetArchetypeId, "planet.gas_giant", StringComparison.Ordinal)) &&
+        if (!isOrganicContinuous &&
             TryAddExoticArchetypeProps(
                 shadedSurface,
                 emissiveSurface,
@@ -54,25 +54,25 @@ internal static partial class BiomePropMeshBuilder
         switch (terrain)
         {
             case TerrainKind.Grassland:
-                if (!isOrganicContinuous || bodyKind is not (PlanetBodyKind.Terrestrial or PlanetBodyKind.DesertWorld))
+                if (!isOrganicContinuous)
                 {
                     AddGrasslandVariantProps(shadedSurface, tileTop, seed, leaveCenterClear, variant);
                 }
                 break;
             case TerrainKind.Plains:
-                if (!isOrganicContinuous || bodyKind is not (PlanetBodyKind.Terrestrial or PlanetBodyKind.DesertWorld))
+                if (!isOrganicContinuous)
                 {
                     AddPlainsVariantWildflowers(shadedSurface, tileTop, seed, leaveCenterClear, variant);
                 }
                 break;
             case TerrainKind.Desert:
-                if (!isOrganicContinuous || bodyKind != PlanetBodyKind.Terrestrial)
+                if (!isOrganicContinuous)
                 {
                     AddDesertVariantAccents(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
                 }
                 break;
             case TerrainKind.DesertDunes:
-                if (!isOrganicContinuous || bodyKind != PlanetBodyKind.Terrestrial)
+                if (!isOrganicContinuous)
                 {
                     AddDesertDunesVariant(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
                 }
@@ -90,13 +90,13 @@ internal static partial class BiomePropMeshBuilder
                 AddMarshVariantWetlands(shadedSurface, tileTop, seed, leaveCenterClear, variant, omitReedsAndMounds: isOrganicContinuous);
                 break;
             case TerrainKind.Tundra:
-                if (!isOrganicContinuous || bodyKind != PlanetBodyKind.Terrestrial)
+                if (!isOrganicContinuous)
                 {
                     AddTundraVariantFrostPines(shadedSurface, tileTop, seed, leaveCenterClear, variant);
                 }
                 break;
             case TerrainKind.Snow:
-                if (!isOrganicContinuous || bodyKind != PlanetBodyKind.Terrestrial)
+                if (!isOrganicContinuous)
                 {
                     AddSnowVariantDrifts(shadedSurface, tileTop, seed, leaveCenterClear, variant, bodyKind);
                 }
@@ -127,8 +127,6 @@ internal static partial class BiomePropMeshBuilder
 
         Color lavaCore = Color.FromHtml("#E05A1C");
         Color lavaBright = Color.FromHtml("#F0A42A");
-        Color steamTop = Color.FromHtml("#DCE3EB");
-        Color steamSoft = Color.FromHtml("#A6B2C2");
 
         float centerY = field.SampleSurfaceHeight(center.X, center.Z);
         float rimY = centerY;
@@ -169,10 +167,6 @@ internal static partial class BiomePropMeshBuilder
                 pPrev = pNext;
             }
         }
-
-        HexMeshBuilder.AddFacetedCloudSphere(shaded, new Vector3(center.X + (0.04f * drift), rimY + 0.16f, center.Z), new Vector3(0.09f, 0.06f, 0.09f), 1, steamTop, steamSoft);
-        HexMeshBuilder.AddFacetedCloudSphere(shaded, new Vector3(center.X + (0.13f * drift), rimY + 0.30f, center.Z - 0.04f), new Vector3(0.11f, 0.07f, 0.10f), 1, steamTop, steamSoft);
-        HexMeshBuilder.AddFacetedCloudSphere(shaded, new Vector3(center.X + (0.22f * drift), rimY + 0.44f, center.Z - 0.08f), new Vector3(0.075f, 0.05f, 0.075f), 1, steamTop, steamSoft);
     }
 
     private static void AddSandDuneRidge(
@@ -483,28 +477,28 @@ internal static partial class BiomePropMeshBuilder
         Color coralOchre = Color.FromHtml("#C48A5A");
         Color kelpOlive = Color.FromHtml("#5D7E48");
 
-        // Submerged organic limestone reef shelves (continuous turquoise shallows are painted by the water shader).
+        // Submerged organic limestone reef ledges (continuous turquoise shallows are painted by the water shader).
         if (!omitLagoonRing)
         {
             HexMeshBuilder.AddFlatRing(shaded, tileTop, 0.30f, 0.48f, tileTop.Y + 0.008f, 16, lagoonRing);
         }
-        HexMeshBuilder.AddTaperedFrustum(shaded, tileTop + new Vector3(-0.08f * flip, 0.0f, 0.04f), 0.36f, 0.28f, 0.022f, 7, shelfStone, shelfShade);
-        HexMeshBuilder.AddTaperedFrustum(shaded, tileTop + new Vector3(0.18f * flip, 0.0f, -0.10f), 0.24f, 0.17f, 0.018f, 6, reefSand, shelfShade);
+        HexMeshBuilder.AddBox(shaded, tileTop + new Vector3(-0.08f * flip, 0.010f, 0.04f), new Vector3(0.56f, 0.022f, 0.48f), shelfStone, shelfShade);
+        HexMeshBuilder.AddBox(shaded, tileTop + new Vector3(0.18f * flip, 0.008f, -0.10f), new Vector3(0.38f, 0.018f, 0.34f), reefSand, shelfShade);
 
-        ReadOnlySpan<(float Dx, float Dz, float Rx, float Ry, float Rz, Color Top, Color Base)> mounds =
+        ReadOnlySpan<(float Dx, float Dz, float R, float H, Color Top)> clusters =
         [
-            (-0.18f, -0.12f, 0.10f, 0.038f, 0.09f, coralMuted, shelfShade),
-            (0.16f, -0.12f, 0.09f, 0.034f, 0.08f, coralOchre, shelfShade),
-            (0.02f, 0.18f, 0.11f, 0.036f, 0.09f, kelpOlive, shelfStone),
-            (-0.22f, 0.16f, 0.08f, 0.030f, 0.07f, coralOchre, shelfShade),
-            (0.24f, 0.12f, 0.08f, 0.032f, 0.08f, coralMuted, shelfStone),
+            (-0.18f, -0.12f, 0.075f, 0.068f, coralMuted),
+            (0.16f, -0.12f, 0.068f, 0.062f, coralOchre),
+            (0.02f, 0.18f, 0.080f, 0.064f, kelpOlive),
+            (-0.22f, 0.16f, 0.058f, 0.054f, coralOchre),
+            (0.24f, 0.12f, 0.060f, 0.056f, coralMuted),
         ];
 
-        for (int i = 0; i < mounds.Length; i++)
+        for (int i = 0; i < clusters.Length; i++)
         {
-            (float dx, float dz, float rx, float ry, float rz, Color topCol, Color baseCol) = mounds[i];
-            Vector3 mp = tileTop + new Vector3(dx * flip, 0.016f, dz);
-            HexMeshBuilder.AddFacetedCloudSphere(shaded, mp, new Vector3(rx, ry, rz), 1, topCol, baseCol);
+            (float dx, float dz, float r, float height, Color topCol) = clusters[i];
+            Vector3 mp = tileTop + new Vector3(dx * flip, 0.014f, dz);
+            HexMeshBuilder.AddCone(shaded, mp, r, height, 5, topCol);
         }
     }
 
