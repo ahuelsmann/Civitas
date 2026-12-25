@@ -429,6 +429,14 @@ internal sealed partial class ContinuousTerrainField
         finalColor = finalColor.Lerp(Color.FromHtml("#E6A468").Lerp(Color.FromHtml("#F4C48C"), duneWave * duneZone), ochreHighlandMask * 0.88f);
         finalColor = finalColor.Lerp(Color.FromHtml("#261310").Lerp(Color.FromHtml("#3C1E18"), rollingNoise), basaltMariaMask * 0.92f);
         finalColor = finalColor.Lerp(Color.FromHtml("#9C3A22").Lerp(Color.FromHtml("#C05432"), mesaStepA), crimsonPlateauMask * 0.82f);
+
+        if (duneZone > 0.05f)
+        {
+            Color duneTrough = Color.FromHtml("#A64C2C");
+            Color duneCrest = Color.FromHtml("#F2BF86");
+            finalColor = finalColor.Lerp(duneTrough.Lerp(duneCrest, duneWave), duneZone * 0.58f);
+        }
+
         finalColor = finalColor.Lerp(Color.FromHtml("#4A211A"), Math.Clamp(mesaMask * (0.42f + (0.58f * mesaStepA)) * 0.58f, 0.0f, 0.64f));
 
         if (craterEjectaMask > 0.01f)

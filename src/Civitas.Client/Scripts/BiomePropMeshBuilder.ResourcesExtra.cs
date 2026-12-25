@@ -30,7 +30,7 @@ internal static partial class BiomePropMeshBuilder
             case ResourceDepositFlavor.Copper:
                 if (isSolMars)
                 {
-                    AddMarsCopperTerraceSlabs(proceduralShadedSurface, pos, hash, Color.FromHtml("#BA744E"), Color.FromHtml("#D28446"), Color.FromHtml("#6E9E8C"), scale);
+                    AddMarsCopperTerraceSlabs(glbShadedSurface, pos, hash, Color.FromHtml("#BA744E"), Color.FromHtml("#D28446"), Color.FromHtml("#6E9E8C"), scale);
                 }
                 else
                 {
@@ -43,7 +43,7 @@ internal static partial class BiomePropMeshBuilder
             case ResourceDepositFlavor.Quartz:
                 if (isSolMars)
                 {
-                    AddMarsMineralSpireCluster(proceduralShadedSurface, pos, hash, Color.FromHtml("#D69B78"), Color.FromHtml("#EAE2D6"), Color.FromHtml("#F6F0E8"), scale);
+                    AddMarsMineralSpireCluster(glbShadedSurface, pos, hash, Color.FromHtml("#D69B78"), Color.FromHtml("#EAE2D6"), Color.FromHtml("#F6F0E8"), scale);
                 }
                 else
                 {
@@ -62,7 +62,7 @@ internal static partial class BiomePropMeshBuilder
             case ResourceDepositFlavor.RareEarths:
                 if (isSolMars)
                 {
-                    AddMarsHexColumnCluster(proceduralShadedSurface, pos, hash, Color.FromHtml("#B8785B"), Color.FromHtml("#6CA294"), Color.FromHtml("#8BBDB0"), scale);
+                    AddMarsHexColumnCluster(glbShadedSurface, pos, hash, Color.FromHtml("#B8785B"), Color.FromHtml("#6CA294"), Color.FromHtml("#8BBDB0"), scale);
                 }
                 else
                 {
@@ -241,8 +241,15 @@ internal static partial class BiomePropMeshBuilder
         HexMeshBuilder.AddCone(emissive, pos + new Vector3(0.0f, 0.175f * scale, 0.055f * scale), 0.042f * scale, 0.082f * scale, 4, gemCyan);
     }
 
+    private static void ResetTriplanarPropAttributes(SurfaceTool glbShaded)
+    {
+        glbShaded.SetUV(Vector2.Zero);
+        glbShaded.SetUV2(Vector2.Zero);
+        glbShaded.SetTangent(new Plane(1.0f, 0.0f, 0.0f, 1.0f));
+    }
+
     private static void AddMarsMineralSpireCluster(
-        SurfaceTool procShaded,
+        SurfaceTool glbShaded,
         Vector3 pos,
         uint hash,
         Color rockBase,
@@ -250,6 +257,7 @@ internal static partial class BiomePropMeshBuilder
         Color tipColor,
         float scale)
     {
+        ResetTriplanarPropAttributes(glbShaded);
         float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
         float c = MathF.Cos(yaw);
         float s = MathF.Sin(yaw);
@@ -257,14 +265,14 @@ internal static partial class BiomePropMeshBuilder
             pos + new Vector3((lx * c) - (lz * s), ly, (lx * s) + (lz * c));
 
         // Quartz: three slender pointed spires on a low mineral mound.
-        HexMeshBuilder.AddFacetedCloudSphere(procShaded, pos + new Vector3(0.0f, 0.025f * scale, 0.0f), new Vector3(0.20f * scale, 0.075f * scale, 0.18f * scale), 1, rockBase, rockBase.Darkened(0.22f));
-        HexMeshBuilder.AddCone(procShaded, Rotate(-0.04f * scale, 0.03f * scale, -0.03f * scale), 0.068f * scale, 0.34f * scale, 5, spireColor);
-        HexMeshBuilder.AddCone(procShaded, Rotate(0.09f * scale, 0.02f * scale, 0.05f * scale), 0.054f * scale, 0.25f * scale, 5, tipColor);
-        HexMeshBuilder.AddCone(procShaded, Rotate(-0.02f * scale, 0.02f * scale, 0.10f * scale), 0.044f * scale, 0.19f * scale, 5, spireColor);
+        HexMeshBuilder.AddFacetedCloudSphere(glbShaded, pos + new Vector3(0.0f, 0.025f * scale, 0.0f), new Vector3(0.20f * scale, 0.075f * scale, 0.18f * scale), 1, rockBase, rockBase.Darkened(0.22f));
+        HexMeshBuilder.AddCone(glbShaded, Rotate(-0.04f * scale, 0.03f * scale, -0.03f * scale), 0.068f * scale, 0.34f * scale, 5, spireColor);
+        HexMeshBuilder.AddCone(glbShaded, Rotate(0.09f * scale, 0.02f * scale, 0.05f * scale), 0.054f * scale, 0.25f * scale, 5, tipColor);
+        HexMeshBuilder.AddCone(glbShaded, Rotate(-0.02f * scale, 0.02f * scale, 0.10f * scale), 0.044f * scale, 0.19f * scale, 5, spireColor);
     }
 
     private static void AddMarsHexColumnCluster(
-        SurfaceTool procShaded,
+        SurfaceTool glbShaded,
         Vector3 pos,
         uint hash,
         Color rockBase,
@@ -272,6 +280,7 @@ internal static partial class BiomePropMeshBuilder
         Color topColor,
         float scale)
     {
+        ResetTriplanarPropAttributes(glbShaded);
         float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
         float c = MathF.Cos(yaw);
         float s = MathF.Sin(yaw);
@@ -279,15 +288,15 @@ internal static partial class BiomePropMeshBuilder
             pos + new Vector3((lx * c) - (lz * s), ly, (lx * s) + (lz * c));
 
         // RareEarths: stepped flat-topped hexagonal basalt-mineral columns.
-        HexMeshBuilder.AddFacetedCloudSphere(procShaded, pos + new Vector3(0.0f, 0.020f * scale, 0.0f), new Vector3(0.22f * scale, 0.070f * scale, 0.20f * scale), 1, rockBase, rockBase.Darkened(0.22f));
-        HexMeshBuilder.AddPrism(procShaded, Rotate(0.0f, 0.02f * scale, 0.0f), 0.075f * scale, 0.24f * scale, 6, topColor, columnColor);
-        HexMeshBuilder.AddPrism(procShaded, Rotate(-0.10f * scale, 0.02f * scale, 0.06f * scale), 0.060f * scale, 0.16f * scale, 6, topColor, columnColor);
-        HexMeshBuilder.AddPrism(procShaded, Rotate(0.10f * scale, 0.02f * scale, -0.05f * scale), 0.055f * scale, 0.13f * scale, 6, topColor, columnColor);
-        HexMeshBuilder.AddPrism(procShaded, Rotate(0.03f * scale, 0.02f * scale, 0.11f * scale), 0.048f * scale, 0.10f * scale, 6, topColor, columnColor);
+        HexMeshBuilder.AddFacetedCloudSphere(glbShaded, pos + new Vector3(0.0f, 0.020f * scale, 0.0f), new Vector3(0.22f * scale, 0.070f * scale, 0.20f * scale), 1, rockBase, rockBase.Darkened(0.22f));
+        HexMeshBuilder.AddPrism(glbShaded, Rotate(0.0f, 0.02f * scale, 0.0f), 0.075f * scale, 0.24f * scale, 6, topColor, columnColor);
+        HexMeshBuilder.AddPrism(glbShaded, Rotate(-0.10f * scale, 0.02f * scale, 0.06f * scale), 0.060f * scale, 0.16f * scale, 6, topColor, columnColor);
+        HexMeshBuilder.AddPrism(glbShaded, Rotate(0.10f * scale, 0.02f * scale, -0.05f * scale), 0.055f * scale, 0.13f * scale, 6, topColor, columnColor);
+        HexMeshBuilder.AddPrism(glbShaded, Rotate(0.03f * scale, 0.02f * scale, 0.11f * scale), 0.048f * scale, 0.10f * scale, 6, topColor, columnColor);
     }
 
     private static void AddMarsUraniumRodCluster(
-        SurfaceTool procShaded,
+        SurfaceTool glbShaded,
         Vector3 pos,
         uint hash,
         Color rockBase,
@@ -295,6 +304,7 @@ internal static partial class BiomePropMeshBuilder
         Color tipColor,
         float scale)
     {
+        ResetTriplanarPropAttributes(glbShaded);
         float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
         float c = MathF.Cos(yaw);
         float s = MathF.Sin(yaw);
@@ -302,14 +312,14 @@ internal static partial class BiomePropMeshBuilder
             pos + new Vector3((lx * c) - (lz * s), ly, (lx * s) + (lz * c));
 
         // Uranium: asymmetric splayed mineral rods radiating from a cratered rock cradle.
-        HexMeshBuilder.AddTaperedFrustum(procShaded, pos, 0.21f * scale, 0.15f * scale, 0.07f * scale, 6, rockBase, rockBase.Darkened(0.25f));
-        AddOrientedTaperedPrism(procShaded, Rotate(0.0f, 0.05f * scale, 0.0f), Rotate(0.08f * scale, 0.30f * scale, 0.03f * scale), 0.046f * scale, 0.022f * scale, 5, tipColor, rodColor);
-        AddOrientedTaperedPrism(procShaded, Rotate(-0.04f * scale, 0.05f * scale, 0.04f * scale), Rotate(-0.14f * scale, 0.23f * scale, 0.09f * scale), 0.038f * scale, 0.018f * scale, 5, tipColor, rodColor);
-        AddOrientedTaperedPrism(procShaded, Rotate(0.03f * scale, 0.05f * scale, -0.05f * scale), Rotate(0.04f * scale, 0.21f * scale, -0.14f * scale), 0.036f * scale, 0.016f * scale, 5, tipColor, rodColor);
+        HexMeshBuilder.AddTaperedFrustum(glbShaded, pos, 0.21f * scale, 0.15f * scale, 0.07f * scale, 6, rockBase, rockBase.Darkened(0.25f));
+        AddOrientedTaperedPrism(glbShaded, Rotate(0.0f, 0.05f * scale, 0.0f), Rotate(0.08f * scale, 0.30f * scale, 0.03f * scale), 0.046f * scale, 0.022f * scale, 5, tipColor, rodColor);
+        AddOrientedTaperedPrism(glbShaded, Rotate(-0.04f * scale, 0.05f * scale, 0.04f * scale), Rotate(-0.14f * scale, 0.23f * scale, 0.09f * scale), 0.038f * scale, 0.018f * scale, 5, tipColor, rodColor);
+        AddOrientedTaperedPrism(glbShaded, Rotate(0.03f * scale, 0.05f * scale, -0.05f * scale), Rotate(0.04f * scale, 0.21f * scale, -0.14f * scale), 0.036f * scale, 0.016f * scale, 5, tipColor, rodColor);
     }
 
     private static void AddMarsGemFacetCluster(
-        SurfaceTool procShaded,
+        SurfaceTool glbShaded,
         Vector3 pos,
         uint hash,
         Color rockBase,
@@ -317,6 +327,7 @@ internal static partial class BiomePropMeshBuilder
         Color highlightColor,
         float scale)
     {
+        ResetTriplanarPropAttributes(glbShaded);
         float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
         float c = MathF.Cos(yaw);
         float s = MathF.Sin(yaw);
@@ -324,13 +335,13 @@ internal static partial class BiomePropMeshBuilder
             pos + new Vector3((lx * c) - (lz * s), ly, (lx * s) + (lz * c));
 
         // Gems: low faceted diamond-cut polyhedra nestled in sandstone.
-        HexMeshBuilder.AddFacetedCloudSphere(procShaded, pos + new Vector3(0.0f, 0.025f * scale, 0.0f), new Vector3(0.20f * scale, 0.075f * scale, 0.18f * scale), 1, rockBase, rockBase.Darkened(0.22f));
-        HexMeshBuilder.AddFacetedCloudSphere(procShaded, Rotate(-0.04f * scale, 0.11f * scale, 0.02f * scale), new Vector3(0.085f * scale, 0.095f * scale, 0.085f * scale), 0, highlightColor, gemColor);
-        HexMeshBuilder.AddFacetedCloudSphere(procShaded, Rotate(0.08f * scale, 0.09f * scale, -0.05f * scale), new Vector3(0.068f * scale, 0.075f * scale, 0.068f * scale), 0, gemColor, gemColor.Darkened(0.20f));
+        HexMeshBuilder.AddFacetedCloudSphere(glbShaded, pos + new Vector3(0.0f, 0.025f * scale, 0.0f), new Vector3(0.20f * scale, 0.075f * scale, 0.18f * scale), 1, rockBase, rockBase.Darkened(0.22f));
+        HexMeshBuilder.AddFacetedCloudSphere(glbShaded, Rotate(-0.04f * scale, 0.11f * scale, 0.02f * scale), new Vector3(0.085f * scale, 0.095f * scale, 0.085f * scale), 0, highlightColor, gemColor);
+        HexMeshBuilder.AddFacetedCloudSphere(glbShaded, Rotate(0.08f * scale, 0.09f * scale, -0.05f * scale), new Vector3(0.068f * scale, 0.075f * scale, 0.068f * scale), 0, gemColor, gemColor.Darkened(0.20f));
     }
 
     private static void AddMarsCopperTerraceSlabs(
-        SurfaceTool procShaded,
+        SurfaceTool glbShaded,
         Vector3 pos,
         uint hash,
         Color rockBase,
@@ -338,10 +349,11 @@ internal static partial class BiomePropMeshBuilder
         Color patinaColor,
         float scale)
     {
+        ResetTriplanarPropAttributes(glbShaded);
         // Copper: stepped flat-topped metallic strata slabs with subtle oxidized verdigris seam.
-        HexMeshBuilder.AddBox(procShaded, pos + new Vector3(0.0f, 0.045f * scale, 0.0f), new Vector3(0.32f * scale, 0.09f * scale, 0.24f * scale), rockBase, rockBase.Darkened(0.24f));
-        HexMeshBuilder.AddBox(procShaded, pos + new Vector3(-0.04f * scale, 0.115f * scale, 0.02f * scale), new Vector3(0.20f * scale, 0.07f * scale, 0.16f * scale), copperOre, rockBase);
-        HexMeshBuilder.AddBox(procShaded, pos + new Vector3(0.06f * scale, 0.105f * scale, -0.04f * scale), new Vector3(0.11f * scale, 0.05f * scale, 0.10f * scale), patinaColor, copperOre);
+        HexMeshBuilder.AddBox(glbShaded, pos + new Vector3(0.0f, 0.045f * scale, 0.0f), new Vector3(0.32f * scale, 0.09f * scale, 0.24f * scale), rockBase, rockBase.Darkened(0.24f));
+        HexMeshBuilder.AddBox(glbShaded, pos + new Vector3(-0.04f * scale, 0.115f * scale, 0.02f * scale), new Vector3(0.20f * scale, 0.07f * scale, 0.16f * scale), copperOre, rockBase);
+        HexMeshBuilder.AddBox(glbShaded, pos + new Vector3(0.06f * scale, 0.105f * scale, -0.04f * scale), new Vector3(0.11f * scale, 0.05f * scale, 0.10f * scale), patinaColor, copperOre);
         _ = hash;
     }
 }
