@@ -328,6 +328,14 @@ internal static class PlanetVisualArchetypeCatalog
         DefaultRadius = 0.50f,
     };
 
+    private static readonly PlanetVisualTheme AridFrontierTheme = MarsTheme with
+    {
+        Archetype = PlanetVisualArchetype.AridFrontier,
+        RockTint = Color.FromHtml("#3B201B"),
+        SlopeRockStrength = 0.82f,
+        BaseRoughness = 0.90f,
+    };
+
     public static PlanetVisualTheme Resolve(
         string? planetArchetypeId,
         PlanetKind planetKind,
@@ -400,15 +408,9 @@ internal static class PlanetVisualArchetypeCatalog
                 case "planet.volcanic_toxic":
                     return VenusTheme;
                 case "planet.mars":
-                    return MarsTheme;
+                    return planetKind == PlanetKind.AridMars ? AridFrontierTheme : MarsTheme;
                 case "planet.arid_mars":
-                    return MarsTheme with
-                    {
-                        Archetype = PlanetVisualArchetype.AridFrontier,
-                        RockTint = Color.FromHtml("#3B201B"),
-                        SlopeRockStrength = 0.82f,
-                        BaseRoughness = 0.90f,
-                    };
+                    return AridFrontierTheme;
                 case "planet.lunar_moon":
                     return LunaTheme;
                 case "planet.earth_like":
@@ -428,13 +430,7 @@ internal static class PlanetVisualArchetypeCatalog
             (PlanetBodyKind.DesertWorld, PlanetKind.Mars)
                 when string.IsNullOrWhiteSpace(planetArchetypeId) ||
                      string.Equals(planetArchetypeId, "planet.mars", StringComparison.OrdinalIgnoreCase) => MarsTheme,
-            (PlanetBodyKind.DesertWorld, _) => MarsTheme with
-            {
-                Archetype = PlanetVisualArchetype.AridFrontier,
-                RockTint = Color.FromHtml("#3B201B"),
-                SlopeRockStrength = 0.82f,
-                BaseRoughness = 0.90f,
-            },
+            (PlanetBodyKind.DesertWorld, _) => AridFrontierTheme,
             (PlanetBodyKind.Barren, _) => MercuryTheme with { Archetype = PlanetVisualArchetype.BarrenRock },
             _ => EarthTheme,
         };

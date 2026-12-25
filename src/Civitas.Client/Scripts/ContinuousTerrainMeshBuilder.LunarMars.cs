@@ -237,8 +237,7 @@ internal sealed partial class ContinuousTerrainField
         float mtnLift = (mtnEnvelope * (0.74f + (1.26f * ridgeNoise))) + (MathF.Sqrt(mtnEnvelope) * localPeak);
 
         // Broad Olympus Mons shield dome & secondary volcano cones.
-        bool isSolMars = _planetKind == PlanetKind.Mars;
-        float shieldLift = isSolMars ? EvaluateOlympusMonsShieldDome(wx, wz) : 0.0f;
+        float shieldLift = EvaluateOlympusMonsShieldDome(wx, wz);
         if (nearestVolcDistSq < 1.75f * 1.75f * _hexRadius * _hexRadius)
         {
             float vr = MathF.Sqrt(nearestVolcDistSq) / _hexRadius;
@@ -248,9 +247,7 @@ internal sealed partial class ContinuousTerrainField
         }
 
         // Clean, well-defined Valles Marineris canyon / rift valley (no noisy dark mud fractures).
-        (float canyonCut, float canyonRimLift, float canyonWallMask) = isSolMars
-            ? EvaluateVallesMarinerisRift(wx, wz)
-            : (0.0f, 0.0f, 0.0f);
+        (float canyonCut, float canyonRimLift, float canyonWallMask) = EvaluateVallesMarinerisRift(wx, wz);
 
         // Gentle sunlit sand-dune ripples matching Earth's clean desert waves.
         float duneZone = Math.Clamp((ochreDuneZone * 0.78f) + (dunesN * 0.92f), 0.0f, 1.0f) *
@@ -372,14 +369,21 @@ internal sealed partial class ContinuousTerrainField
         float mesaStepB = SmoothStep(0.58f, 0.70f, ridgeNoise);
         float mesaLift = mesaMask * (0.30f + (0.36f * mesaStepA) + (0.34f * mesaStepB));
 
-        float shieldLift = 0.0f;
+        bool applyMarsLandmarks = _planetKind == PlanetKind.Mars;
+        float shieldLift = applyMarsLandmarks ? EvaluateOlympusMonsShieldDome(wx, wz) : 0.0f;
         if (nearestVolcDistSq < 1.80f * 1.80f * _hexRadius * _hexRadius)
         {
             float vr = MathF.Sqrt(nearestVolcDistSq) / _hexRadius;
-            shieldLift = MathF.Max(0.0f, (SmoothStep(1.75f, 0.40f, vr) * 0.95f) - (SmoothStep(0.36f, 0.06f, vr) * 0.28f));
+            shieldLift = MathF.Max(shieldLift, MathF.Max(0.0f, (SmoothStep(1.75f, 0.40f, vr) * 0.95f) - (SmoothStep(0.36f, 0.06f, vr) * 0.28f)));
         }
 
-        (float canyonCut, float canyonRimLift, float canyonWallMask) = EvaluateMarsCanyonNetwork(wx, wz);
+        (float vallesCut, float vallesRim, float vallesWall) = applyMarsLandmarks
+            ? EvaluateVallesMarinerisRift(wx, wz)
+            : (0.0f, 0.0f, 0.0f);
+        (float netCut, float netRim, float netWall) = EvaluateMarsCanyonNetwork(wx, wz);
+        float canyonCut = MathF.Max(vallesCut, netCut);
+        float canyonRimLift = MathF.Max(vallesRim, netRim);
+        float canyonWallMask = MathF.Max(vallesWall, netWall);
 
         float craterDeltaY = 0.0f;
         float craterTint = 0.0f;

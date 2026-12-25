@@ -360,8 +360,8 @@ internal static partial class BiomePropMeshBuilder
             return;
         }
 
-        Color stoneTop = Color.FromHtml("#AEB5BF");
-        Color stoneSide = Color.FromHtml("#7B828C");
+        Color stoneTop = tintOverride ?? Color.FromHtml("#AEB5BF");
+        Color stoneSide = tintOverride is { } tint ? tint.Darkened(0.28f) : Color.FromHtml("#7B828C");
         Color timber = Color.FromHtml("#7D5636");
 
         HexMeshBuilder.AddBox(procShaded, pos + new Vector3(-0.10f * scale, 0.085f * scale, 0.0f), new Vector3(0.22f * scale, 0.18f * scale, 0.22f * scale), stoneTop, stoneSide);

@@ -550,6 +550,7 @@ internal sealed partial class WorldMapSceneBuilder
 
         bool isGasGiantSurface = _activePlanetVisualTheme?.Archetype is
             PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.RingedIceGiant;
+        bool isSolMars = _activePlanetVisualTheme?.Archetype == PlanetVisualArchetype.Mars;
         if (_planetLivingResourcesRoot is not null && !isGasGiantSurface)
         {
             _resourceLandmarkController.PopulateLivingResources(
@@ -563,7 +564,8 @@ internal sealed partial class WorldMapSceneBuilder
                 (col, row) => GetVisualVisibility(Session.Fog, col, row),
                 terrain => GetTerrainStyle(terrain).Height,
                 occupiedCenterCoords,
-                _isSymbolic2DMode);
+                _isSymbolic2DMode,
+                isSolMars);
         }
 
         AlienWonderBuilder.UpdateFogVisibility(

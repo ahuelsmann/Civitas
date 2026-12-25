@@ -71,7 +71,8 @@ internal sealed partial class ResourceLandmarkController : IDisposable
         Func<int, int, VisibilityState> visibilityResolver,
         Func<TerrainKind, float> fallbackHeightResolver,
         IReadOnlySet<HexCoord> occupiedCoords,
-        bool isSymbolic2DMode = false)
+        bool isSymbolic2DMode = false,
+        bool isSolMars = false)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(session);
@@ -86,7 +87,7 @@ internal sealed partial class ResourceLandmarkController : IDisposable
             return;
         }
 
-        ulong sig = ComputePopulationSignature(session, borderGrid, visibilityResolver, occupiedCoords, bodyKind, wrapMarginCols);
+        ulong sig = ComputePopulationSignature(session, borderGrid, visibilityResolver, occupiedCoords, bodyKind, wrapMarginCols, isSolMars);
         string cacheKey = string.Create(
             CultureInfo.InvariantCulture,
             $"{planetMap.Seed.Value}:{session.Dimensions.Width}x{session.Dimensions.Height}:{sig}");
@@ -106,9 +107,6 @@ internal sealed partial class ResourceLandmarkController : IDisposable
             batches[kind] = [];
         }
 
-        bool isSolMars = planetMap.Kind == PlanetKind.Mars &&
-            (string.IsNullOrWhiteSpace(planetMap.PlanetArchetypeId) ||
-             string.Equals(planetMap.PlanetArchetypeId, "planet.mars", StringComparison.OrdinalIgnoreCase));
         HexMapDimensions dims = session.Dimensions;
         for (int row = 0; row < dims.Height; row++)
         {
@@ -555,12 +553,14 @@ internal sealed partial class ResourceLandmarkController : IDisposable
         Func<int, int, VisibilityState> visibilityResolver,
         IReadOnlySet<HexCoord> occupiedCoords,
         PlanetBodyKind bodyKind,
-        int wrapMarginCols)
+        int wrapMarginCols,
+        bool isSolMars)
     {
         HexMapDimensions dims = session.Dimensions;
         ulong hash = 14695981039346656037UL;
         hash = Mix(hash, (ulong)bodyKind);
         hash = Mix(hash, (ulong)wrapMarginCols);
+        hash = Mix(hash, isSolMars ? 1UL : 0UL);
 
         for (int row = 0; row < dims.Height; row++)
         {
