@@ -6,6 +6,7 @@ using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -99,6 +100,12 @@ internal sealed partial class WorldMapSceneBuilder
                 continue;
             }
 
+            if (!_activePlanetBodyKind.SupportsTerrestrialSettler() &&
+                unit.Spec.Domain != UnitDomain.Air)
+            {
+                continue;
+            }
+
             bool isPlayerUnit = string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal);
             if (!isPlayerUnit &&
                 _isFogEnabled &&
@@ -118,6 +125,12 @@ internal sealed partial class WorldMapSceneBuilder
         foreach (PlanetaryUnitState unit in Session.Units)
         {
             if (!unit.IsAlive)
+            {
+                continue;
+            }
+
+            if (!_activePlanetBodyKind.SupportsTerrestrialSettler() &&
+                unit.Spec.Domain != UnitDomain.Air)
             {
                 continue;
             }
@@ -341,7 +354,9 @@ internal sealed partial class WorldMapSceneBuilder
                         renderPriority: 8);
                 }
 
-                TileImprovementKind improvement = Session.GetTileImprovement(canonicalCol, row);
+                TileImprovementKind improvement = _activePlanetBodyKind.SupportsTerrestrialSettler()
+                    ? Session.GetTileImprovement(canonicalCol, row)
+                    : TileImprovementKind.None;
                 TileResourceDeposit? deposit = Session.GetResourceDeposit(canonicalCol, row);
                 TerrainKind terrain = Session.GetTerrain(canonicalCol, row);
                 bool hasCenterOccupant = occupiedCenterCoords.Contains(canonicalCoord);

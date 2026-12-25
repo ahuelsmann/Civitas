@@ -220,6 +220,7 @@ public partial class Main : Node3D
 
         _hud.UpdateZoomProgress(_cameraRig.GlobalZoomProgress, _cameraRig.ActiveScale);
         ApplyRevealGalaxyCliFlagIfRequested(userArgs);
+        ApplyCaptureCameraCliFlagsIfRequested(userArgs);
         if (TryResolveCliCapturePath(userArgs, out string? capturePath))
         {
             _capturePreviewPath = capturePath;
@@ -263,6 +264,7 @@ public partial class Main : Node3D
 
         _sceneBuilder?.Dispose();
         PbrTerrainTextureFactory.DisposeAll();
+        CelestialBodyPbrTextureFactory.DisposeAll();
         PropLodController.DisposeStaticCaches();
         UnitPbrMaterialLibrary.DisposeAll();
     }

@@ -9,8 +9,8 @@ public sealed partial class StarSystemTurnSession
 {
     /// <summary>
     /// Retrieves or lazily materializes the playable <see cref="ColonizedBody"/> surface theater
-    /// (including <see cref="PlanetMap"/> and <see cref="PlanetTurnSession"/> with a starting Settler)
-    /// for any revealed planet or moon at <paramref name="coord"/>.
+    /// (including <see cref="PlanetMap"/> and <see cref="PlanetTurnSession"/> with a starting Settler
+    /// on terrestrial bodies) for any revealed planet or moon at <paramref name="coord"/>.
     /// </summary>
     public bool TryGetOrCreatePlanetSurface(HexCoord coord, out ColonizedBody? surface) =>
         TryGetOrCreatePlanetSurface(coord, out surface, allowUnexplored: false);
@@ -35,6 +35,65 @@ public sealed partial class StarSystemTurnSession
         surface = CreatePlanetSurface(descriptor!);
         _planetSurfaces[canonical] = surface;
         return true;
+    }
+
+    internal bool TryCreateUncommittedPlanetSurface(
+        HexCoord coord,
+        bool allowUnexplored,
+        out ColonizedBody? surface,
+        out bool alreadyMaterialized)
+    {
+        if (!TryResolvePlanetSurfaceTarget(coord, allowUnexplored, out _, out surface, out PlanetDescriptor? descriptor, out _))
+        {
+            alreadyMaterialized = false;
+            return false;
+        }
+
+        if (surface is not null)
+        {
+            alreadyMaterialized = true;
+            return true;
+        }
+
+        alreadyMaterialized = false;
+        surface = CreatePlanetSurface(descriptor!);
+        return true;
+    }
+
+    internal void CommitPreparedPlanetSurface(HexCoord coord, ColonizedBody surface)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+        if (Map.Dimensions.TryResolveAxialIndex(coord, out _, out HexCoord canonical))
+        {
+            _planetSurfaces.TryAdd(canonical, surface);
+        }
+    }
+
+    internal bool CanMarkPlanetColonized(HexCoord coord, bool allowUnexplored = false) =>
+        TryResolvePlanetGenerationSpec(coord, allowUnexplored, out _, out PlanetBodyKind bodyKind, out _, out _, out _, out _) &&
+        bodyKind.SupportsTerrestrialSettler();
+
+    /// <summary>Marks the planet or moon at <paramref name="coord"/> as colonized, materializing its surface if needed.</summary>
+    public bool TryMarkPlanetColonized(HexCoord coord)
+    {
+        if (!CanMarkPlanetColonized(coord) ||
+            !TryGetOrCreatePlanetSurface(coord, out ColonizedBody? surface) ||
+            surface is null)
+        {
+            return false;
+        }
+
+        _colonizedPlanets[surface.Descriptor.SystemCoord] = surface;
+        RefreshActiveVision();
+        return true;
+    }
+
+    internal void MarkPreparedPlanetColonized(ColonizedBody surface)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+        _planetSurfaces.TryAdd(surface.Descriptor.SystemCoord, surface);
+        _colonizedPlanets[surface.Descriptor.SystemCoord] = surface;
+        RefreshActiveVision();
     }
 
     internal bool TryResolvePlanetGenerationSpec(

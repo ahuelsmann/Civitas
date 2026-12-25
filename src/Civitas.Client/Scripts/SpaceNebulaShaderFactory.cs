@@ -174,17 +174,35 @@ internal static class SpaceNebulaShaderFactory
         render_mode unshaded, cull_back, blend_add, depth_draw_never;
 
         uniform vec4 rim_color : source_color = vec4(0.24, 0.78, 1.0, 1.0);
-        uniform float rim_power = 2.65;
-        uniform float rim_intensity = 1.45;
+        uniform float rim_power = 2.40;
+        uniform float rim_intensity = 1.05;
 
         void fragment()
         {
             float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
             float fresnel = pow(1.0 - ndotv, rim_power);
-            float outer_fade = smoothstep(0.0, 0.24, ndotv);
-            float glow = fresnel * mix(0.62, 1.0, outer_fade) * rim_intensity;
+            float outer_fade = smoothstep(0.0, 0.34, ndotv);
+            float glow = fresnel * mix(0.35, 1.0, outer_fade) * rim_intensity;
             ALBEDO = rim_color.rgb * glow;
-            ALPHA = clamp(glow * 0.72, 0.0, 1.0);
+            ALPHA = clamp(glow * 0.58, 0.0, 1.0);
+        }
+        """;
+
+    private const string SolarCoronaShaderSource = """
+        shader_type spatial;
+        render_mode unshaded, cull_back, blend_add, depth_draw_never;
+
+        uniform vec4 corona_color : source_color = vec4(1.0, 0.85, 0.3, 1.0);
+        uniform float base_alpha = 0.32;
+        uniform float emission_energy = 1.65;
+        uniform float falloff_power = 2.20;
+
+        void fragment()
+        {
+            float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+            float soft = pow(ndotv, falloff_power);
+            ALBEDO = corona_color.rgb * emission_energy;
+            ALPHA = clamp(soft * base_alpha, 0.0, 1.0);
         }
         """;
 
@@ -490,6 +508,7 @@ internal static class SpaceNebulaShaderFactory
     private static readonly Shader NebulaShader = new() { Code = NebulaShaderSource };
     private static readonly Shader StarfieldShader = new() { Code = StarfieldShaderSource };
     private static readonly Shader EarthAtmosphereShader = new() { Code = EarthAtmosphereShaderSource };
+    private static readonly Shader SolarCoronaShader = new() { Code = SolarCoronaShaderSource };
     private static readonly Shader EarthCloudShellShader = new() { Code = EarthCloudShellShaderSource };
     private static readonly Shader JumpGatePortalShader = new() { Code = JumpGatePortalShaderSource };
     private static readonly Shader SpiralGalaxyBackdropShader = new() { Code = SpiralGalaxyBackdropShaderSource };
@@ -525,6 +544,16 @@ internal static class SpaceNebulaShaderFactory
 
     public static ShaderMaterial CreateEarthAtmosphereMaterial() =>
         new() { Shader = EarthAtmosphereShader, RenderPriority = 2 };
+
+    public static ShaderMaterial CreateSolarCoronaMaterial(Color color, float baseAlpha, float emissionEnergy, float falloffPower = 2.20f)
+    {
+        var material = new ShaderMaterial { Shader = SolarCoronaShader, RenderPriority = 1 };
+        material.SetShaderParameter("corona_color", color);
+        material.SetShaderParameter("base_alpha", baseAlpha);
+        material.SetShaderParameter("emission_energy", emissionEnergy);
+        material.SetShaderParameter("falloff_power", falloffPower);
+        return material;
+    }
 
     public static ShaderMaterial CreateEarthCloudShellMaterial() =>
         new() { Shader = EarthCloudShellShader, RenderPriority = 1 };

@@ -7,6 +7,7 @@ using Civitas.Core.Improvements;
 using Civitas.Core.Progression;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 
 namespace Civitas.Core.Simulation;
@@ -295,7 +296,8 @@ public sealed partial class PlanetTurnSession
     /// </summary>
     public TileImprovementKind ResolveAvailableTileImprovement(HexCoord coord)
     {
-        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+        if (!BodyKind.SupportsTerrestrialSettler() ||
+            !Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
             _tileImprovements[tileIndex] != TileImprovementKind.None ||
             _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None ||
             Sites.TryGetSiteAt(canonicalCoord, out _) ||
@@ -319,6 +321,7 @@ public sealed partial class PlanetTurnSession
         }
 
         if (kind == TileImprovementKind.None ||
+            !BodyKind.SupportsTerrestrialSettler() ||
             !Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
             _tileImprovements[tileIndex] != TileImprovementKind.None ||
             _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None ||
@@ -408,7 +411,7 @@ public sealed partial class PlanetTurnSession
     /// </summary>
     public bool TrySettle()
     {
-        if (!Settler.IsAlive)
+        if (!BodyKind.SupportsTerrestrialSettler() || !Settler.IsAlive)
         {
             return false;
         }
@@ -456,7 +459,8 @@ public sealed partial class PlanetTurnSession
     /// </summary>
     public bool CanEstablishSpecializedSite(HexCoord coord, SpecializedSiteKind kind, bool checkCost = true)
     {
-        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+        if (!BodyKind.SupportsTerrestrialSettler() ||
+            !Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
             _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None ||
             _roadTiles.Contains(canonicalCoord) ||
             IsRivalSettlementTile(canonicalCoord) ||
@@ -474,7 +478,8 @@ public sealed partial class PlanetTurnSession
     /// </summary>
     public bool TryEstablishSpecializedSite(HexCoord coord, SpecializedSiteKind kind, string? name = null)
     {
-        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+        if (!BodyKind.SupportsTerrestrialSettler() ||
+            !Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
             _settlements.GetValueOrDefault(tileIndex, SettlementStage.None) != SettlementStage.None ||
             _roadTiles.Contains(canonicalCoord) ||
             IsRivalSettlementTile(canonicalCoord) ||

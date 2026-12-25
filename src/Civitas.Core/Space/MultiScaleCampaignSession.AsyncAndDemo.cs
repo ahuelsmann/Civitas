@@ -37,7 +37,7 @@ public sealed partial class MultiScaleCampaignSession
     /// <summary>
     /// Selects and enters any revealed celestial body (Earth, Mars, Luna, or any revealed outer planet)
     /// at <paramref name="celestialCoord"/> inside <see cref="ActiveStarSystemSession"/>,
-    /// initializing a playable <see cref="PlanetTurnSession"/> with a Settler on first visit.
+    /// initializing a playable <see cref="PlanetTurnSession"/> (with a Settler on terrestrial bodies) on first visit.
     /// </summary>
     public bool TrySelectPlanet(HexCoord celestialCoord) =>
         TrySelectPlanet(celestialCoord, allowUnexplored: false);

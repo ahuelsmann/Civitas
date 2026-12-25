@@ -16,9 +16,11 @@ internal sealed class SpaceVisualsAnimator
         public required Node3D? CoreNode { get; init; }
         public required MeshInstance3D? InnerCorona { get; init; }
         public required StandardMaterial3D? InnerCoronaMat { get; init; }
+        public required ShaderMaterial? InnerCoronaShaderMat { get; init; }
         public required float InnerBaseAlpha { get; init; }
         public required MeshInstance3D? OuterCorona { get; init; }
         public required StandardMaterial3D? OuterCoronaMat { get; init; }
+        public required ShaderMaterial? OuterCoronaShaderMat { get; init; }
         public required float OuterBaseAlpha { get; init; }
         public required OmniLight3D? SolarLight { get; init; }
         public required float BaseLightEnergy { get; init; }
@@ -90,17 +92,25 @@ internal sealed class SpaceVisualsAnimator
         OmniLight3D? solarLight = sunRoot.GetNodeOrNull<OmniLight3D>("SolarOmniLight");
 
         var innerMat = innerCorona?.MaterialOverride as StandardMaterial3D;
+        var innerShaderMat = innerCorona?.MaterialOverride as ShaderMaterial;
         var outerMat = outerCorona?.MaterialOverride as StandardMaterial3D;
+        var outerShaderMat = outerCorona?.MaterialOverride as ShaderMaterial;
+        float innerAlpha = innerMat?.AlbedoColor.A
+            ?? (innerShaderMat is not null ? innerShaderMat.GetShaderParameter("base_alpha").AsSingle() : 0.28f);
+        float outerAlpha = outerMat?.AlbedoColor.A
+            ?? (outerShaderMat is not null ? outerShaderMat.GetShaderParameter("base_alpha").AsSingle() : 0.12f);
 
         var entry = new SunVisualState
         {
             CoreNode = coreNode,
             InnerCorona = innerCorona,
             InnerCoronaMat = innerMat,
-            InnerBaseAlpha = innerMat?.AlbedoColor.A ?? 0.28f,
+            InnerCoronaShaderMat = innerShaderMat,
+            InnerBaseAlpha = innerAlpha,
             OuterCorona = outerCorona,
             OuterCoronaMat = outerMat,
-            OuterBaseAlpha = outerMat?.AlbedoColor.A ?? 0.12f,
+            OuterCoronaShaderMat = outerShaderMat,
+            OuterBaseAlpha = outerAlpha,
             SolarLight = solarLight,
             BaseLightEnergy = solarLight?.LightEnergy ?? 2.35f,
             PhaseOffset = phaseOffset,
@@ -279,11 +289,16 @@ internal sealed class SpaceVisualsAnimator
             {
                 float s1 = 1.0f + (0.036f * wave1);
                 sun.InnerCorona.Scale = new Vector3(s1, s1, s1);
+                float nextAlpha = Math.Clamp(sun.InnerBaseAlpha + (0.055f * wave1), 0.14f, 0.58f);
                 if (sun.InnerCoronaMat is not null)
                 {
                     Color c = sun.InnerCoronaMat.AlbedoColor;
-                    c.A = Math.Clamp(sun.InnerBaseAlpha + (0.055f * wave1), 0.14f, 0.45f);
+                    c.A = nextAlpha;
                     sun.InnerCoronaMat.AlbedoColor = c;
+                }
+                else
+                {
+                    sun.InnerCoronaShaderMat?.SetShaderParameter("base_alpha", nextAlpha);
                 }
             }
 
@@ -291,11 +306,16 @@ internal sealed class SpaceVisualsAnimator
             {
                 float s2 = 1.0f + (0.052f * wave2);
                 sun.OuterCorona.Scale = new Vector3(s2, s2, s2);
+                float nextAlpha = Math.Clamp(sun.OuterBaseAlpha + (0.032f * wave2), 0.05f, 0.34f);
                 if (sun.OuterCoronaMat is not null)
                 {
                     Color c = sun.OuterCoronaMat.AlbedoColor;
-                    c.A = Math.Clamp(sun.OuterBaseAlpha + (0.032f * wave2), 0.05f, 0.24f);
+                    c.A = nextAlpha;
                     sun.OuterCoronaMat.AlbedoColor = c;
+                }
+                else
+                {
+                    sun.OuterCoronaShaderMat?.SetShaderParameter("base_alpha", nextAlpha);
                 }
             }
 

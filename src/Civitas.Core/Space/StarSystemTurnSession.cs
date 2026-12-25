@@ -32,7 +32,7 @@ public sealed partial class StarSystemTurnSession
     private readonly SpaceUnitRoster _roster;
     private readonly Dictionary<HexCoord, ColonizedBody> _colonizedPlanets = [];
     private readonly Dictionary<HexCoord, ColonizedBody> _planetSurfaces = [];
-    private readonly ReadOnlyDictionary<HexCoord, ColonizedBody> _readOnlyColonizedPlanets;
+    private readonly ReadOnlyDictionaryView<HexCoord, ColonizedBody> _readOnlyColonizedPlanets;
     private bool _hasManualSpaceport;
     private bool _hasPlanetDerivedSpaceport;
 
@@ -55,7 +55,7 @@ public sealed partial class StarSystemTurnSession
         BorderGrid = new BorderGrid(map.Dimensions);
         _objects = map.ToObjectArray();
         _roster = new SpaceUnitRoster(MapScale.StarSystem, map.Dimensions, _objects, map.Fog);
-        _readOnlyColonizedPlanets = new ReadOnlyDictionary<HexCoord, ColonizedBody>(_colonizedPlanets);
+        _readOnlyColonizedPlanets = new ReadOnlyDictionaryView<HexCoord, ColonizedBody>(_colonizedPlanets);
         HasSpaceport = hasSpaceport;
         TurnNumber = 1;
     }
@@ -425,19 +425,6 @@ public sealed partial class StarSystemTurnSession
         RefreshActiveVision();
     }
 
-    /// <summary>Marks the planet or moon at <paramref name="coord"/> as colonized, materializing its surface if needed.</summary>
-    public bool TryMarkPlanetColonized(HexCoord coord)
-    {
-        if (!TryGetOrCreatePlanetSurface(coord, out ColonizedBody? surface) || surface is null)
-        {
-            return false;
-        }
-
-        _colonizedPlanets[surface.Descriptor.SystemCoord] = surface;
-        RefreshActiveVision();
-        return true;
-    }
-
     internal void RestoreTurnNumber(int turnNumber)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(turnNumber, 1);
@@ -537,7 +524,13 @@ public sealed partial class StarSystemTurnSession
             return false;
         }
 
-        return TryResolveBodyDescriptor(canonicalCoord, out descriptor);
+        if (!TryResolveBodyDescriptor(canonicalCoord, out descriptor) || descriptor is null)
+        {
+            return false;
+        }
+
+        ResolveCatalogSurfaceMetadata(descriptor, out PlanetBodyKind bodyKind, out _, out _, out _);
+        return bodyKind.SupportsTerrestrialSettler();
     }
 
     private bool TryResolveBodyDescriptor(HexCoord canonicalCoord, out PlanetDescriptor? descriptor)

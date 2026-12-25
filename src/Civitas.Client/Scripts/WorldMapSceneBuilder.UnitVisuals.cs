@@ -1,5 +1,6 @@
 using System.Globalization;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -167,7 +168,8 @@ internal sealed partial class WorldMapSceneBuilder
         HexCoord visualCoord,
         Vector3 worldPos)
     {
-        if (!TryResolveGlbSpec(modelKey, out (CivitasModelKind Kind, UnitIdleMotionKind Motion, float Shadow, float Yaw) glbSpec))
+        if (!Session.BodyKind.SupportsTerrestrialSettler() ||
+            !TryResolveGlbSpec(modelKey, out (CivitasModelKind Kind, UnitIdleMotionKind Motion, float Shadow, float Yaw) glbSpec))
         {
             return false;
         }

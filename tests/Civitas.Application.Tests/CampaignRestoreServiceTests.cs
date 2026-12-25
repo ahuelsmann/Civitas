@@ -453,5 +453,158 @@ internal sealed class CampaignRestoreServiceTests
         Assert.That(restoredOffworld.IsOnHomePlanet, Is.False);
         Assert.That(restoredOffworld.HomePlanetSession.Progression.IsUnlocked(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
         Assert.That(restoredOffworld.LaunchSpaceProbe(), Is.Not.Null);
+
+        // Saving/restoring a GasGiant active or non-active surface never spawns Settlers and rejects IsColonized=true.
+        MultiScaleCampaignSession gasCampaign = AsyncCampaignGeneratorService.GenerateSynchronously(
+            new CampaignGenerationRequest(
+                new WorldSeed(424242UL),
+                PlanetDimensions: new HexMapDimensions(16, 10, wrapsEastWest: true),
+                StarSystemDimensions: new HexMapDimensions(15, 11, wrapsEastWest: false),
+                GalaxyDimensions: new HexMapDimensions(12, 10, wrapsEastWest: false),
+                InitialStockpile: new ResourceStockpile(food: 60, materials: 60, energy: 40, credits: 120),
+                RivalCount: 0,
+                RevealStartingSlice: true));
+        HexCoord jupiterCoord = gasCampaign.HomeStarSystemSession.Map.Planets.Single(static p => p.Name == "Jupiter").SystemCoord;
+        gasCampaign.HomeStarSystemSession.Fog.RevealRadius(jupiterCoord, 0);
+        Assert.That(gasCampaign.TrySelectPlanet(jupiterCoord), Is.True);
+        HexCoord jupStart = gasCampaign.ActivePlanetMap.StartingSettlerCoord;
+        var dirtySettler = new PlanetaryUnitSaveEntry(
+            777,
+            UnitKind.Settler,
+            PlanetTurnSession.PlayerCivilizationId,
+            jupStart.Q,
+            jupStart.R,
+            24,
+            24,
+            1,
+            1,
+            100,
+            false,
+            false,
+            2);
+        var validAirship = new PlanetaryUnitSaveEntry(
+            778,
+            UnitKind.ReconAirship,
+            PlanetTurnSession.PlayerCivilizationId,
+            jupStart.Q,
+            jupStart.R,
+            4,
+            4,
+            1,
+            1,
+            100,
+            false,
+            false,
+            3);
+        var dirtyShip = new PlanetaryUnitSaveEntry(
+            779,
+            UnitKind.ExplorerShip,
+            PlanetTurnSession.PlayerCivilizationId,
+            jupStart.Q,
+            jupStart.R,
+            4,
+            4,
+            1,
+            1,
+            100,
+            false,
+            false,
+            2);
+        var dirtyWarrior = new PlanetaryUnitSaveEntry(
+            780,
+            UnitKind.Warrior,
+            PlanetTurnSession.PlayerCivilizationId,
+            jupStart.Q,
+            jupStart.R,
+            4,
+            4,
+            1,
+            1,
+            100,
+            false,
+            false,
+            2);
+        var legacyStaleCityMap = new CityMapSaveEntry(
+            jupStart.Q,
+            jupStart.R,
+            Population: 1,
+            HasSpaceport: false,
+            Tiles: [],
+            BuildQueue: []);
+
+        CampaignSaveSnapshot jupiterActiveSnap = CampaignSaveSnapshot.FromCampaign(gasCampaign) with
+        {
+            Units = [dirtySettler, dirtyWarrior, dirtyShip, validAirship],
+            Settlements = [new SettlementSaveEntry(jupStart.Q, jupStart.R, SettlementStage.PioneerCamp)],
+            Improvements = [new TileImprovementSaveEntry(jupStart.Q, jupStart.R, TileImprovementKind.Farm)],
+            RoadTiles = [new HexCoordSaveEntry(jupStart.Q, jupStart.R)],
+            CityMaps = [legacyStaleCityMap],
+        };
+        MultiScaleCampaignSession restoredJupiter = restoreService.RestoreSession(jupiterActiveSnap);
+        Assert.That(restoredJupiter.ActivePlanetSession.BodyKind, Is.EqualTo(PlanetBodyKind.GasGiant));
+        Assert.That(restoredJupiter.ActivePlanetSession.Settler.IsAlive, Is.False);
+        Assert.That(restoredJupiter.ActivePlanetSession.Settlements, Is.Empty);
+        Assert.That(restoredJupiter.ActivePlanetSession.GetTileImprovement(jupStart), Is.EqualTo(TileImprovementKind.None));
+        Assert.That(restoredJupiter.ActivePlanetSession.RoadTiles, Is.Empty);
+        Assert.That(restoredJupiter.ActivePlanetSession.CityMaps, Is.Empty);
+        Assert.That(restoredJupiter.ActivePlanetSession.Units.Select(static u => u.Kind), Is.EqualTo(new[] { UnitKind.ReconAirship }));
+
+        CampaignSaveSnapshot colonizedActiveGasSnap = jupiterActiveSnap with { IsActivePlanetColonized = true };
+        Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(colonizedActiveGasSnap));
+
+        gasCampaign.SwitchToHomePlanet();
+        CampaignSaveSnapshot jupiterNonActiveSnap = CampaignSaveSnapshot.FromCampaign(gasCampaign);
+        var dirtyNonActiveSurfaces = jupiterNonActiveSnap.NonActivePlanetSurfaces!
+            .Select(s => s.PlanetQ == jupiterCoord.Q && s.PlanetR == jupiterCoord.R
+                ? s with
+                {
+                    Units = [dirtySettler, dirtyWarrior, dirtyShip, validAirship],
+                    Settlements = [new SettlementSaveEntry(jupStart.Q, jupStart.R, SettlementStage.PioneerCamp)],
+                    Improvements = [new TileImprovementSaveEntry(jupStart.Q, jupStart.R, TileImprovementKind.Farm)],
+                    RoadTiles = [new HexCoordSaveEntry(jupStart.Q, jupStart.R)],
+                    CityMaps = [legacyStaleCityMap],
+                }
+                : s)
+            .ToArray();
+        MultiScaleCampaignSession restoredDirtyNonActive = restoreService.RestoreSession(
+            jupiterNonActiveSnap with { NonActivePlanetSurfaces = dirtyNonActiveSurfaces });
+        Assert.That(restoredDirtyNonActive.TrySelectPlanet(jupiterCoord, allowUnexplored: true), Is.True);
+        Assert.That(restoredDirtyNonActive.ActivePlanetSession.Settler.IsAlive, Is.False);
+        Assert.That(restoredDirtyNonActive.ActivePlanetSession.Settlements, Is.Empty);
+        Assert.That(restoredDirtyNonActive.ActivePlanetSession.GetTileImprovement(jupStart), Is.EqualTo(TileImprovementKind.None));
+        Assert.That(restoredDirtyNonActive.ActivePlanetSession.RoadTiles, Is.Empty);
+        Assert.That(restoredDirtyNonActive.ActivePlanetSession.CityMaps, Is.Empty);
+        Assert.That(restoredDirtyNonActive.ActivePlanetSession.Units.Select(static u => u.Kind), Is.EqualTo(new[] { UnitKind.ReconAirship }));
+
+        var updatedSurfaces = jupiterNonActiveSnap.NonActivePlanetSurfaces!
+            .Select(s => s.PlanetQ == jupiterCoord.Q && s.PlanetR == jupiterCoord.R ? s with { IsColonized = true } : s)
+            .ToArray();
+        CampaignSaveSnapshot invalidColonizedGasSnap = jupiterNonActiveSnap with { NonActivePlanetSurfaces = updatedSurfaces };
+        Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(invalidColonizedGasSnap));
+
+        // Legacy OtherPlanetUnits containing a Settler on Jupiter are stripped on restore while ReconAirship survives,
+        // and IsColonized=true on a gas giant throws InvalidDataException.
+        var legacyBodyUnits = new ColonizedPlanetUnitsSaveEntry(
+            gasCampaign.GalaxySession.Map.HomeSystemCoord.Q,
+            gasCampaign.GalaxySession.Map.HomeSystemCoord.R,
+            jupiterCoord.Q,
+            jupiterCoord.R,
+            [dirtySettler, dirtyWarrior, dirtyShip, validAirship],
+            IsColonized: false);
+        CampaignSaveSnapshot legacyOtherSnap = jupiterNonActiveSnap with
+        {
+            NonActivePlanetSurfaces = null,
+            OtherPlanetUnits = [legacyBodyUnits],
+        };
+        MultiScaleCampaignSession restoredLegacyOther = restoreService.RestoreSession(legacyOtherSnap);
+        Assert.That(restoredLegacyOther.TrySelectPlanet(jupiterCoord, allowUnexplored: true), Is.True);
+        Assert.That(restoredLegacyOther.ActivePlanetSession.Settler.IsAlive, Is.False);
+        Assert.That(restoredLegacyOther.ActivePlanetSession.Units.Select(static u => u.Kind), Is.EqualTo(new[] { UnitKind.ReconAirship }));
+
+        CampaignSaveSnapshot invalidLegacyColonizedGasSnap = legacyOtherSnap with
+        {
+            OtherPlanetUnits = [legacyBodyUnits with { IsColonized = true }],
+        };
+        Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(invalidLegacyColonizedGasSnap));
     }
 }

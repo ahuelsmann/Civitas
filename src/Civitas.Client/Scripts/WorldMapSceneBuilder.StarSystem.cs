@@ -328,7 +328,13 @@ internal sealed partial class WorldMapSceneBuilder
                                 Node3D outerNode;
                                 if (isHomeSystem)
                                 {
-                                    outerNode = HexMeshBuilder.CreateDetailedOuterPlanetNode(planetNodeName, planetPos, planetRadius, archetype, hasRings);
+                                    outerNode = HexMeshBuilder.CreateDetailedOuterPlanetNode(
+                                        planetNodeName,
+                                        planetPos,
+                                        planetRadius,
+                                        archetype,
+                                        hasRings,
+                                        unchecked((int)ActiveSeed.Value) ^ (col * 31 + row));
                                 }
                                 else
                                 {

@@ -46,11 +46,11 @@ public sealed partial class PlanetTurnSession
     private readonly TileImprovementKind[] _tileImprovements;
     private readonly bool[] _riverTiles;
     private readonly Dictionary<int, SettlementStage> _settlements = [];
-    private readonly ReadOnlyDictionary<int, SettlementStage> _readOnlySettlements;
+    private readonly ReadOnlyDictionaryView<int, SettlementStage> _readOnlySettlements;
     private readonly Dictionary<int, CityMap> _cityMaps = [];
-    private readonly ReadOnlyDictionary<int, CityMap> _readOnlyCityMaps;
+    private readonly ReadOnlyDictionaryView<int, CityMap> _readOnlyCityMaps;
     private readonly List<PlanetaryUnitState> _units = [];
-    private readonly ReadOnlyCollection<PlanetaryUnitState> _readOnlyUnits;
+    private readonly ReadOnlyListView<PlanetaryUnitState> _readOnlyUnits;
     private readonly HashSet<HexCoord> _roadTiles = [];
     private readonly ReadOnlySet<HexCoord> _readOnlyRoadTiles;
     private int _nextUnitId = 1;
@@ -200,30 +200,39 @@ public sealed partial class PlanetTurnSession
         _weatherSeed = worldSeed;
         Stockpile = initialStockpile is null ? new ResourceStockpile() : initialStockpile.Clone();
         Progression = new ProgressionState(progressionGraph ?? BuildProgressionGraph(ContentCatalog), Stockpile);
-        Sites = new SpecializedSiteRegistry(dimensions, _terrain, ContentCatalog);
-        _readOnlySettlements = new ReadOnlyDictionary<int, SettlementStage>(_settlements);
-        _readOnlyCityMaps = new ReadOnlyDictionary<int, CityMap>(_cityMaps);
-        _readOnlyUnits = _units.AsReadOnly();
+        Sites = new SpecializedSiteRegistry(dimensions, _terrain, ContentCatalog, bodyKind.SupportsTerrestrialSettler());
+        _readOnlySettlements = new ReadOnlyDictionaryView<int, SettlementStage>(_settlements);
+        _readOnlyCityMaps = new ReadOnlyDictionaryView<int, CityMap>(_cityMaps);
+        _readOnlyUnits = new ReadOnlyListView<PlanetaryUnitState>(_units);
         _readOnlyRoadTiles = new ReadOnlySet<HexCoord>(_roadTiles);
         TurnNumber = 1;
-        Settler = new SettlerUnit(canonicalStart, settlerMaxMovementPoints, settlerMaxMovementPoints, IsAlive: true);
-        UnitSpec settlerSpec = UnitCatalog.GetSpec(UnitKind.Settler);
-        bool hasCatalogSettler = ContentCatalog.TryGetUnitVariant(UnitKind.Settler, PlayerCivilizationId, out UnitDefinition? settlerDef);
-        var startingSettler = new PlanetaryUnitState(
-            _nextUnitId++,
-            UnitKind.Settler,
-            canonicalStart,
-            PlanetaryUnitState.DefaultPlayerCivId,
-            movementPoints: settlerMaxMovementPoints,
-            maxMovementPoints: settlerMaxMovementPoints,
-            maxActionPoints: hasCatalogSettler ? settlerDef!.ActionPoints : settlerSpec.MaxActionPoints,
-            visionRadius: hasCatalogSettler ? settlerDef!.SightRange : settlerSpec.VisionRadius,
-            maxHealth: hasCatalogSettler ? settlerDef!.MaxHealth : null,
-            catalogUnitId: hasCatalogSettler ? settlerDef!.Id : null);
-        _units.Add(startingSettler);
-        _primarySettlerUnitId = startingSettler.Id;
-
-        RefreshActiveVision();
+        if (bodyKind.SupportsTerrestrialSettler())
+        {
+            Settler = new SettlerUnit(canonicalStart, settlerMaxMovementPoints, settlerMaxMovementPoints, IsAlive: true);
+            UnitSpec settlerSpec = UnitCatalog.GetSpec(UnitKind.Settler);
+            bool hasCatalogSettler = ContentCatalog.TryGetUnitVariant(UnitKind.Settler, PlayerCivilizationId, out UnitDefinition? settlerDef);
+            var startingSettler = new PlanetaryUnitState(
+                _nextUnitId++,
+                UnitKind.Settler,
+                canonicalStart,
+                PlanetaryUnitState.DefaultPlayerCivId,
+                movementPoints: settlerMaxMovementPoints,
+                maxMovementPoints: settlerMaxMovementPoints,
+                maxActionPoints: hasCatalogSettler ? settlerDef!.ActionPoints : settlerSpec.MaxActionPoints,
+                visionRadius: hasCatalogSettler ? settlerDef!.SightRange : settlerSpec.VisionRadius,
+                maxHealth: hasCatalogSettler ? settlerDef!.MaxHealth : null,
+                catalogUnitId: hasCatalogSettler ? settlerDef!.Id : null);
+            _units.Add(startingSettler);
+            _primarySettlerUnitId = startingSettler.Id;
+            RefreshActiveVision();
+        }
+        else
+        {
+            Settler = new SettlerUnit(canonicalStart, 0, settlerMaxMovementPoints, IsAlive: false);
+            _primarySettlerUnitId = null;
+            RefreshActiveVision();
+            Fog.RevealRadius(canonicalStart, SettlerVisionRadius);
+        }
     }
 
     internal static ProgressionGraph BuildProgressionGraph(IGameContentCatalog contentCatalog)

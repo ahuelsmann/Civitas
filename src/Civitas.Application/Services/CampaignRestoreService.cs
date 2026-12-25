@@ -257,9 +257,10 @@ public sealed partial class CampaignRestoreService : ICampaignRestoreService
                 }
 
                 targetSystem.Fog.RevealRadius(planetCoord, 0);
-                if (bodyEntry.IsColonized)
+                if (bodyEntry.IsColonized && !targetSystem.TryMarkPlanetColonized(planetCoord))
                 {
-                    _ = targetSystem.TryMarkPlanetColonized(planetCoord);
+                    throw new InvalidDataException(
+                        $"Saved planet ({bodyEntry.PlanetQ}, {bodyEntry.PlanetR}) in system ({bodyEntry.SystemQ}, {bodyEntry.SystemR}) cannot be marked colonized.");
                 }
 
                 body.Session.RestoreUnits(

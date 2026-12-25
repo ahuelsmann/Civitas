@@ -16,9 +16,11 @@ public sealed class SpecializedSiteRegistry
 {
     private readonly TerrainKind[] _terrain;
     private readonly IGameContentCatalog _contentCatalog;
+    private readonly bool _allowsSites;
     private readonly Dictionary<int, SpecializedSiteState> _sitesByTileIndex = [];
     private readonly Dictionary<int, SpecializedSiteState> _sitesById = [];
     private readonly List<SpecializedSiteState> _orderedSites = [];
+    private readonly ReadOnlyListView<SpecializedSiteState> _readOnlySites;
     private int _nextSiteId = 1;
 
     /// <summary>
@@ -28,10 +30,13 @@ public sealed class SpecializedSiteRegistry
     public SpecializedSiteRegistry(
         HexMapDimensions dimensions,
         ReadOnlySpan<TerrainKind> terrain,
-        IGameContentCatalog? contentCatalog = null)
+        IGameContentCatalog? contentCatalog = null,
+        bool allowsSites = true)
     {
         ArgumentNullException.ThrowIfNull(dimensions);
         _contentCatalog = contentCatalog ?? GameContentCatalog.Default;
+        _allowsSites = allowsSites;
+        _readOnlySites = new ReadOnlyListView<SpecializedSiteState>(_orderedSites);
         if (terrain.Length != dimensions.TotalTiles)
         {
             throw new ArgumentException(
@@ -60,7 +65,7 @@ public sealed class SpecializedSiteRegistry
     public HexMapDimensions Dimensions { get; }
 
     /// <summary>Gets all established specialized sites in deterministic creation order.</summary>
-    public IReadOnlyList<SpecializedSiteState> AllSites => _orderedSites;
+    public IReadOnlyList<SpecializedSiteState> AllSites => _readOnlySites;
 
     /// <summary>Gets the total number of established specialized sites.</summary>
     public int Count => _orderedSites.Count;
@@ -118,7 +123,7 @@ public sealed class SpecializedSiteRegistry
         SpecializedSiteKind kind,
         ResourceStockpile? stockpile = null)
     {
-        if (!Enum.IsDefined(kind))
+        if (!_allowsSites || !Enum.IsDefined(kind))
         {
             return false;
         }
@@ -191,6 +196,11 @@ public sealed class SpecializedSiteRegistry
             }
         }
 
+        if (!_allowsSites && validated.Count > 0)
+        {
+            throw new InvalidOperationException("Specialized sites cannot be established or restored on non-terrestrial bodies.");
+        }
+
         _sitesByTileIndex.Clear();
         _sitesById.Clear();
         _orderedSites.Clear();
@@ -240,7 +250,7 @@ public sealed class SpecializedSiteRegistry
         }
 
         established = null;
-        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord))
+        if (!_allowsSites || !Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord))
         {
             return false;
         }
