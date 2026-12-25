@@ -152,7 +152,6 @@ internal static class TerrainDetailShaderFactory
             float up_dot = clamp(v_world_normal.y, 0.0, 1.0);
             float slope_mask = 1.0 - smoothstep(0.46, 0.84, up_dot);
             float rock_breakup = smoothstep(0.32, 0.72, mid_n);
-            float rock_blend = slope_mask * slope_rock_strength * mix(0.65, 1.0, rock_breakup);
 
             float w[12];
             w[0] = max(v_biome_w0.x, 0.0);
@@ -179,6 +178,8 @@ internal static class TerrainDetailShaderFactory
                 w_init_sum = 1.0;
             }
 
+            float desert_dom = clamp(w[2] / w_init_sum, 0.0, 1.0);
+            float rock_blend = slope_mask * slope_rock_strength * mix(0.65, 1.0, rock_breakup) * (1.0 - desert_dom * 0.68);
             float slope_rock_w = clamp(rock_blend * 1.45, 0.0, 0.85);
             for (int i = 0; i < 12; i++)
             {

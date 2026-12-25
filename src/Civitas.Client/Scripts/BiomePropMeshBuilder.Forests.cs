@@ -67,8 +67,8 @@ internal static partial class BiomePropMeshBuilder
         ArgumentNullException.ThrowIfNull(borderTileSnapshot);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (bodyKind is PlanetBodyKind.Moon or PlanetBodyKind.DesertWorld or PlanetBodyKind.Barren or PlanetBodyKind.Volcanic ||
-            string.Equals(planetMap.PlanetArchetypeId, "planet.bio_alien_world", StringComparison.Ordinal))
+        if (bodyKind is PlanetBodyKind.Moon or PlanetBodyKind.DesertWorld or PlanetBodyKind.Barren or PlanetBodyKind.Volcanic or PlanetBodyKind.GasGiant ||
+            planetMap.PlanetArchetypeId is "planet.bio_alien_world" or "planet.gas_giant" or "planet.ringed_ice_giant")
         {
             return null;
         }
@@ -172,7 +172,8 @@ internal static partial class BiomePropMeshBuilder
                         hexCenter,
                         hexRadius,
                         seed,
-                        leaveCenterClear);
+                        leaveCenterClear,
+                        hasWoodlandNeighbor);
                 }
                 else
                 {
@@ -488,60 +489,40 @@ internal static partial class BiomePropMeshBuilder
             }
 
             float wy = field.SampleSurfaceHeight(wx, wz);
-            if (wy > 1.18f)
+            if (wy > 1.24f)
             {
                 continue;
             }
 
-            // Wide vertical height range (0.76..1.48) creates a sculpted, varied forest skyline.
-            float scaleH = 0.76f + (((rng >> 16) & 0x3F) / 63.0f * 0.72f);
-            float scaleW = 0.80f + (((rng >> 22) & 0x3F) / 63.0f * 0.40f);
+            float worldHeight = MathF.Max(1.0f, (field.Dimensions.Height - 1) * field.RowSpacing);
+            ContinuousTerrainField.EarthWoodlandSample wInfo = ContinuousTerrainField.EvaluateEarthWoodlandInfo(
+                wx, wz, field.WrapPeriodX, worldHeight, wy);
+
+            // Carve organic sunlit glades and rocky hill breakthroughs inside large forest blocks.
+            float skipProb = hasWoodlandNeighbor ? MathF.Max(wInfo.ClearingMask * 0.94f, wInfo.RockBreakthroughMask * 0.78f) : 0.0f;
+            float keepRoll = ((rng >> 24) & 0xFFu) / 255.0f;
+            if (keepRoll < skipProb)
+            {
+                continue;
+            }
+
+            // Dramatic height & crown silhouette variation (0.62..1.68) for rich directional canopy shadows.
+            float gladeEdgeDamp = 1.0f - (wInfo.ClearingMask * 0.24f);
+            float scaleH = (0.62f + (((rng >> 16) & 0x3F) / 63.0f * 1.06f)) * gladeEdgeDamp;
+            float scaleW = 0.74f + (((rng >> 22) & 0x3F) / 63.0f * 0.54f);
             float yaw = ((rng >> 10) & 0xFF) / 255.0f * MathF.Tau;
 
             var basis = Basis.Identity.Rotated(Vector3.Up, yaw).Scaled(new Vector3(scaleW, scaleH, scaleW));
             var xform = new Transform3D(basis, new Vector3(wx, wy - 0.018f, wz));
 
             uint speciesRoll = (rng >> 3) % 100u;
+            uint coniferCutoff = (uint)Math.Clamp(34.0f + (wInfo.ConiferBias * 44.0f), 26.0f, 78.0f);
             bool isBirch = hasBirchMix && ((rng & 3u) == 0u);
-            if (speciesRoll < 14u)
+            if (speciesRoll < coniferCutoff)
             {
-                blossomTarget.Add(new TreePlacement
-                {
-                    Transform = xform,
-                    FoliageColor = ResolveBlossomTint(rng),
-                    TrunkColor = ResolveTrunkTint(rng),
-                });
-            }
-            else if (speciesRoll < 34u)
-            {
-                broadOakTarget.Add(new TreePlacement
-                {
-                    Transform = xform,
-                    FoliageColor = ResolveBroadleafTint(rng, isJungle: false),
-                    TrunkColor = ResolveTrunkTint(rng),
-                });
-            }
-            else if (isBirch || speciesRoll < 50u)
-            {
-                broadleafTarget.Add(new TreePlacement
-                {
-                    Transform = xform,
-                    FoliageColor = ResolveBroadleafTint(rng, isJungle: false),
-                    TrunkColor = isBirch ? Color.FromHtml("#D2CCB8") : ResolveTrunkTint(rng),
-                });
-            }
-            else if (speciesRoll < 65u)
-            {
-                tallCypressTarget.Add(new TreePlacement
-                {
-                    Transform = xform,
-                    FoliageColor = ResolveConiferTint(rng),
-                    TrunkColor = ResolveTrunkTint(rng),
-                });
-            }
-            else if (speciesRoll < 82u)
-            {
-                pineAltTarget.Add(new TreePlacement
+                uint sub = (rng >> 11) % 3u;
+                var coniferList = sub == 0u ? coniferTarget : sub == 1u ? pineAltTarget : tallCypressTarget;
+                coniferList.Add(new TreePlacement
                 {
                     Transform = xform,
                     FoliageColor = ResolveConiferTint(rng),
@@ -550,12 +531,34 @@ internal static partial class BiomePropMeshBuilder
             }
             else
             {
-                coniferTarget.Add(new TreePlacement
+                uint broadRoll = (rng >> 12) % 100u;
+                if (broadRoll < 16u)
                 {
-                    Transform = xform,
-                    FoliageColor = ResolveConiferTint(rng),
-                    TrunkColor = ResolveTrunkTint(rng),
-                });
+                    blossomTarget.Add(new TreePlacement
+                    {
+                        Transform = xform,
+                        FoliageColor = wInfo.AutumnBias > 0.25f ? ResolveBroadleafTint(rng, isJungle: false, wInfo.AutumnBias) : ResolveBlossomTint(rng),
+                        TrunkColor = ResolveTrunkTint(rng),
+                    });
+                }
+                else if (broadRoll < 52u && !isBirch)
+                {
+                    broadOakTarget.Add(new TreePlacement
+                    {
+                        Transform = xform,
+                        FoliageColor = ResolveBroadleafTint(rng, isJungle: false, wInfo.AutumnBias),
+                        TrunkColor = ResolveTrunkTint(rng),
+                    });
+                }
+                else
+                {
+                    broadleafTarget.Add(new TreePlacement
+                    {
+                        Transform = xform,
+                        FoliageColor = ResolveBroadleafTint(rng, isJungle: false, wInfo.AutumnBias),
+                        TrunkColor = isBirch ? Color.FromHtml("#D2CCB8") : ResolveTrunkTint(rng),
+                    });
+                }
             }
         }
     }

@@ -108,6 +108,13 @@ internal static class PropPbrShaderFactory
             }
 
             vec3 base_lin = pow(max(v_color.rgb, vec3(0.0)), vec3(2.2));
+            if (abs(layer - 2.0) < 0.25)
+            {
+                // Keep tree bark warm brown/grey even when canopy instance tint shifts toward autumn gold or deep pine.
+                float bark_lum = dot(base_lin, vec3(0.299, 0.587, 0.114));
+                vec3 natural_bark = vec3(bark_lum * 1.18, bark_lum * 0.88, bark_lum * 0.62);
+                base_lin = mix(base_lin, natural_bark, 0.82);
+            }
             vec3 tex_lin = pow(max(tex_albedo, vec3(0.0)), vec3(2.2));
             vec3 tex_detail = clamp(tex_lin * 2.06, vec3(0.28), vec3(1.88));
 

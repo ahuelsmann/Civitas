@@ -346,19 +346,24 @@ internal sealed partial class WorldMapSceneBuilder
                 TerrainKind terrain = Session.GetTerrain(canonicalCol, row);
                 bool hasCenterOccupant = occupiedCenterCoords.Contains(canonicalCoord);
                 bool hasTerrainIcon = Symbolic2DBadgeLibrary.ToTerrainDecalBadgeKind(terrain).HasValue;
+                bool isGasGiantPlanet = _activePlanetVisualTheme?.Archetype is
+                    PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.RingedIceGiant;
 
                 if (improvement != TileImprovementKind.None)
                 {
-                    int impSeed = (canonicalCol * 73856093) ^ (row * 19349663) ^ ((int)improvement * 49979687);
-                    Vector3 tileTop3D = GetTileTopPosition3D(visualCoord);
-                    BiomePropMeshBuilder.AddTileImprovementProps(
-                        entityShaded,
-                        resourceEmissive,
-                        improvement,
-                        deposit?.Flavor,
-                        tileTop3D,
-                        impSeed,
-                        offsetFromCenter: hasCenterOccupant || borderState.IsBorderTile || terrain is TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Oasis);
+                    if (!isGasGiantPlanet)
+                    {
+                        int impSeed = (canonicalCol * 73856093) ^ (row * 19349663) ^ ((int)improvement * 49979687);
+                        Vector3 tileTop3D = GetTileTopPosition3D(visualCoord);
+                        BiomePropMeshBuilder.AddTileImprovementProps(
+                            entityShaded,
+                            resourceEmissive,
+                            improvement,
+                            deposit?.Flavor,
+                            tileTop3D,
+                            impSeed,
+                            offsetFromCenter: hasCenterOccupant || borderState.IsBorderTile || terrain is TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Oasis);
+                    }
 
                     if (Symbolic2DBadgeLibrary.ToImprovementBadgeKind(improvement) is { } impBadgeKind)
                     {
@@ -377,8 +382,6 @@ internal sealed partial class WorldMapSceneBuilder
 
                 if (deposit is { } activeDeposit)
                 {
-                    bool isGasGiantPlanet = _activePlanetVisualTheme?.Archetype is
-                        PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.RingedIceGiant;
                     bool skipRawDepositProp =
                         isGasGiantPlanet ||
                         (improvement == TileImprovementKind.OilWell && activeDeposit.Flavor == ResourceDepositFlavor.Oil) ||
@@ -542,7 +545,9 @@ internal sealed partial class WorldMapSceneBuilder
                 _isSymbolic2DMode);
         }
 
-        if (_planetLivingResourcesRoot is not null)
+        bool isGasGiantSurface = _activePlanetVisualTheme?.Archetype is
+            PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.RingedIceGiant;
+        if (_planetLivingResourcesRoot is not null && !isGasGiantSurface)
         {
             _resourceLandmarkController.PopulateLivingResources(
                 _planetLivingResourcesRoot,

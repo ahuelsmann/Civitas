@@ -17,17 +17,23 @@ internal static partial class BiomePropMeshBuilder
         Vector3 hexCenter,
         float hexRadius,
         int seed,
-        bool leaveCenterClear)
+        bool leaveCenterClear,
+        bool hasWoodlandNeighbor)
     {
         uint rng = unchecked((uint)(seed ^ 0x57A11F03)) | 1u;
-        int count = leaveCenterClear ? 2 : 4;
+        float worldHeight = MathF.Max(1.0f, (field.Dimensions.Height - 1) * field.RowSpacing);
+        float centerY = field.SampleSurfaceHeight(hexCenter.X, hexCenter.Z);
+        ContinuousTerrainField.EarthWoodlandSample centerInfo = ContinuousTerrainField.EvaluateEarthWoodlandInfo(
+            hexCenter.X, hexCenter.Z, field.WrapPeriodX, worldHeight, centerY);
+        int extraRockBoost = centerInfo.RockBreakthroughMask > 0.25f ? 2 : 0;
+        int count = (leaveCenterClear ? 2 : 4) + extraRockBoost;
 
         for (int i = 0; i < count; i++)
         {
             rng = NextHash(rng ^ ((uint)(i + 5) * 2654435761u));
             float r = leaveCenterClear
                 ? hexRadius * (0.52f + (((rng >> 8) & 0x3Fu) / 63.0f * 0.24f))
-                : hexRadius * (0.16f + (((rng >> 8) & 0x3Fu) / 63.0f * 0.58f));
+                : hexRadius * (0.14f + (((rng >> 8) & 0x3Fu) / 63.0f * 0.62f));
             float angle = ((rng & 0xFFu) / 255.0f * MathF.Tau) + (i * 2.3999632f);
             float wx = hexCenter.X + (MathF.Cos(angle) * r);
             float wz = hexCenter.Z + (MathF.Sin(angle) * r);
@@ -42,10 +48,15 @@ internal static partial class BiomePropMeshBuilder
                 continue;
             }
 
-            float scale = 0.80f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.42f);
+            ContinuousTerrainField.EarthWoodlandSample localInfo = ContinuousTerrainField.EvaluateEarthWoodlandInfo(
+                wx, wz, field.WrapPeriodX, worldHeight, wy);
+            bool inClearing = hasWoodlandNeighbor && localInfo.ClearingMask > 0.35f;
+            bool inRockBreak = localInfo.RockBreakthroughMask > 0.25f;
+
+            float scale = (inRockBreak ? 1.05f : 0.80f) + (((rng >> 16) & 0x3Fu) / 63.0f * 0.48f);
             float yaw = ((rng >> 10) & 0xFFu) / 255.0f * MathF.Tau;
             var basis = Basis.Identity.Rotated(Vector3.Up, yaw).Scaled(new Vector3(scale, scale, scale));
-            float shade = 0.90f + (((rng >> 22) & 0x1Fu) / 31.0f * 0.16f);
+            float shade = 0.88f + (((rng >> 22) & 0x1Fu) / 31.0f * 0.20f);
             var placement = new TreePlacement
             {
                 Transform = new Transform3D(basis, new Vector3(wx, wy - 0.012f, wz)),
@@ -54,15 +65,23 @@ internal static partial class BiomePropMeshBuilder
             };
 
             uint roll = (rng >> 3) % 100u;
-            if (roll < 38u)
+            if (inRockBreak && roll < 65u)
             {
-                GetOrCreateTreeChunk(undergrowth.FernChunks, chunkKey, 64).Add(placement);
+                GetOrCreateTreeChunk(undergrowth.BoulderChunks, chunkKey, 32).Add(placement);
             }
-            else if (roll < 70u)
+            else if (inClearing && roll < 42u)
             {
                 GetOrCreateTreeChunk(undergrowth.BushChunks, chunkKey, 64).Add(placement);
             }
-            else if (roll < 86u)
+            else if (roll < 36u)
+            {
+                GetOrCreateTreeChunk(undergrowth.FernChunks, chunkKey, 64).Add(placement);
+            }
+            else if (roll < 68u)
+            {
+                GetOrCreateTreeChunk(undergrowth.BushChunks, chunkKey, 64).Add(placement);
+            }
+            else if (roll < 84u)
             {
                 GetOrCreateTreeChunk(undergrowth.LogChunks, chunkKey, 32).Add(placement);
             }
@@ -196,47 +215,90 @@ internal static partial class BiomePropMeshBuilder
 
     private static Color ResolveSubtleGlbTreeTint(Color sourceColor, string variantName)
     {
-        // GLB trees already carry rich bark + foliage colors in vertex COLOR; keep instance tint near white
-        // so bark stays brown/birch-pale while subtly shifting foliage hue per tree.
+        // GLB foliage vertex colors carry strong green (G >> R, B); amplify target R/B channel ratios
+        // so deep spruce, cool blue-pine, sunlit olive, and warm autumn gold/russet read vividly in overview.
+        // PropPbrShaderFactory keeps PropPbrLayer.TreeBark warm brown regardless of canopy tint.
+        float rBoost = sourceColor.R > sourceColor.G * 0.92f
+            ? 0.65f + (sourceColor.R * 1.55f)
+            : 0.20f + (sourceColor.R * 1.45f);
+        float gMult = 0.34f + (sourceColor.G * 1.15f);
+        float bMult = 0.18f + (sourceColor.B * 1.45f);
+
         if (string.Equals(variantName, "oak_broad_v2", StringComparison.Ordinal))
         {
-            return new Color(
-                Math.Clamp(0.85f + (sourceColor.R * 0.24f), 0.84f, 1.12f),
-                Math.Clamp(0.84f + (sourceColor.G * 0.20f), 0.82f, 1.08f),
-                Math.Clamp(0.80f + (sourceColor.B * 0.22f), 0.78f, 1.08f));
+            rBoost = MathF.Max(rBoost, 0.85f);
         }
 
         return new Color(
-            Math.Clamp(0.88f + (sourceColor.R * 0.20f), 0.86f, 1.08f),
-            Math.Clamp(0.88f + (sourceColor.G * 0.20f), 0.88f, 1.10f),
-            Math.Clamp(0.88f + (sourceColor.B * 0.18f), 0.84f, 1.06f));
+            Math.Clamp(rBoost, 0.26f, 1.95f),
+            Math.Clamp(gMult, 0.40f, 1.25f),
+            Math.Clamp(bMult, 0.20f, 1.28f));
     }
 
     private static Color ResolveConiferTint(uint rng) =>
-        (rng & 3) switch
+        (rng & 7) switch
         {
-            0 => Color.FromHtml("#3C7E20"),
-            1 => Color.FromHtml("#4B8F27"),
-            2 => Color.FromHtml("#2F691A"),
-            _ => Color.FromHtml("#54972C"),
+            0 => Color.FromHtml("#225224"),
+            1 => Color.FromHtml("#2B6330"),
+            2 => Color.FromHtml("#1B4426"),
+            3 => Color.FromHtml("#356E34"),
+            4 => Color.FromHtml("#275942"),
+            5 => Color.FromHtml("#3D7A2E"),
+            6 => Color.FromHtml("#214B22"),
+            _ => Color.FromHtml("#447F36"),
         };
 
-    private static Color ResolveBroadleafTint(uint rng, bool isJungle) =>
-        isJungle
-            ? (rng & 3) switch
+    private static Color ResolveBroadleafTint(uint rng, bool isJungle, float autumnBias = 0.0f)
+    {
+        if (isJungle)
+        {
+            if (autumnBias > 0.28f && ((rng >> 5) & 3u) < 2u)
             {
-                0 => Color.FromHtml("#3B802E"),
-                1 => Color.FromHtml("#4B9336"),
-                2 => Color.FromHtml("#2F6D2A"),
-                _ => Color.FromHtml("#5CA03B"),
+                return (rng & 3) switch
+                {
+                    0 => Color.FromHtml("#A2AE38"),
+                    1 => Color.FromHtml("#C4A036"),
+                    2 => Color.FromHtml("#7FA638"),
+                    _ => Color.FromHtml("#B88C32"),
+                };
             }
-            : (rng & 3) switch
+
+            return (rng & 7) switch
             {
-                0 => Color.FromHtml("#649934"),
-                1 => Color.FromHtml("#74A63B"),
-                2 => Color.FromHtml("#50822B"),
-                _ => Color.FromHtml("#988E3F"),
+                0 => Color.FromHtml("#154C2C"),
+                1 => Color.FromHtml("#2B7D2E"),
+                2 => Color.FromHtml("#123F28"),
+                3 => Color.FromHtml("#5DA638"),
+                4 => Color.FromHtml("#1E6444"),
+                5 => Color.FromHtml("#7DB03D"),
+                6 => Color.FromHtml("#1F5E24"),
+                _ => Color.FromHtml("#3C8D32"),
             };
+        }
+
+        if (autumnBias > 0.25f && ((rng >> 5) & 3u) < 2u)
+        {
+            return (rng & 3) switch
+            {
+                0 => Color.FromHtml("#C88E34"),
+                1 => Color.FromHtml("#B66E2B"),
+                2 => Color.FromHtml("#D4A842"),
+                _ => Color.FromHtml("#9E8D36"),
+            };
+        }
+
+        return (rng & 7) switch
+        {
+            0 => Color.FromHtml("#3E842D"),
+            1 => Color.FromHtml("#5B9834"),
+            2 => Color.FromHtml("#2E6D26"),
+            3 => Color.FromHtml("#7CA83A"),
+            4 => Color.FromHtml("#4C8E30"),
+            5 => Color.FromHtml("#8EB03F"),
+            6 => Color.FromHtml("#35782B"),
+            _ => Color.FromHtml("#A59C3C"),
+        };
+    }
 
     private static Color ResolveBlossomTint(uint rng) =>
         (rng & 3) switch

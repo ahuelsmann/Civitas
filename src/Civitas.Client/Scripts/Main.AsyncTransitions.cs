@@ -203,9 +203,29 @@ public partial class Main
         GD.PushWarning($"Requested planet archetype '{targetArchetype}' not found in generated universe.");
     }
 
+    private static WorldSeed ResolveStartupSeed(string[] userArgs)
+    {
+        foreach (string arg in userArgs)
+        {
+            if (arg.StartsWith("--seed=", StringComparison.OrdinalIgnoreCase) &&
+                ulong.TryParse(
+                    arg["--seed=".Length..].Trim(),
+                    System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out ulong parsed) &&
+                parsed != 0UL)
+            {
+                return new WorldSeed(parsed);
+            }
+        }
+
+        return CreateRandomStartupSeed();
+    }
+
     private void ApplyCaptureCameraCliFlagsIfRequested(string[] userArgs)
     {
         float? orthoOverride = null;
+        Vector3? focusPosOverride = null;
         foreach (string arg in userArgs)
         {
             if (arg.StartsWith("--ortho=", StringComparison.OrdinalIgnoreCase) &&
@@ -218,13 +238,27 @@ public partial class Main
                 parsed > 0.0f)
             {
                 orthoOverride = parsed;
-                break;
+            }
+            else if (arg.StartsWith("--focus-hex=", StringComparison.OrdinalIgnoreCase))
+            {
+                string[] parts = arg["--focus-hex=".Length..].Trim().Split(',');
+                if (parts.Length == 2 &&
+                    int.TryParse(parts[0], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int col) &&
+                    int.TryParse(parts[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int row))
+                {
+                    HexMapDimensions dims = _sceneBuilder.PlanetMap.Dimensions;
+                    int safeRow = Math.Clamp(row, 0, dims.Height - 1);
+                    int safeCol = dims.WrapsEastWest ? dims.WrapOffsetColumn(col) : Math.Clamp(col, 0, dims.Width - 1);
+                    focusPosOverride = HexGridLayout.GetHexCenter(HexCoord.FromOffset(safeCol, safeRow), WorldMapSceneBuilder.PlanetHexRadius);
+                }
             }
         }
 
-        if (orthoOverride.HasValue)
+        if (orthoOverride.HasValue || focusPosOverride.HasValue)
         {
-            _cameraRig.FocusAtImmediate(_cameraRig.TargetPosition, orthoOverride.Value);
+            _cameraRig.FocusAtImmediate(
+                focusPosOverride ?? _cameraRig.TargetPosition,
+                orthoOverride ?? _cameraRig.OrthoSize);
         }
     }
 

@@ -41,7 +41,7 @@ public partial class Main : Node3D
     private Node3D _galaxyLayer = null!;
     private Node3D _cityLayer = null!;
 
-    private WorldSeed _activeSeed = CreateRandomStartupSeed();
+    private WorldSeed _activeSeed = ResolveStartupSeed(OS.GetCmdlineUserArgs());
     private bool _isGridVisible;
     private bool _isSymbolic2DMode;
     private VisualSkin3DId _activeVisualSkin = VisualSkin3DId.OrganicAtlas;

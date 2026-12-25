@@ -256,7 +256,9 @@ internal static partial class BiomePropMeshBuilder
         int chunkX,
         int chunkZ)
     {
-        if (planetMap.GetResourceDeposit(canonicalCol, row).HasValue)
+        if (archetype is PlanetVisualArchetype.GasGiant or PlanetVisualArchetype.RingedIceGiant ||
+            bodyKind == PlanetBodyKind.GasGiant ||
+            planetMap.GetResourceDeposit(canonicalCol, row).HasValue)
         {
             return;
         }

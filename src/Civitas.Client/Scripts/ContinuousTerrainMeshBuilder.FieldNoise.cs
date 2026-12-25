@@ -1,6 +1,7 @@
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Universe;
+using Civitas.Core.World;
 using Godot;
 
 namespace Civitas.Client;
@@ -36,22 +37,8 @@ internal sealed partial class ContinuousTerrainField
         return (nx * amp, nz * amp);
     }
 
-    private float PeriodicFbm(float wx, float wz, float scale, int octaves, float seedOff)
-    {
-        Vector3 p = ToCylindricalPoint(wx, wz, scale, seedOff);
-        float sum = 0.0f;
-        float amp = 0.52f;
-        float norm = 0.0f;
-        for (int i = 0; i < octaves; i++)
-        {
-            sum += amp * ValueNoise3D(p);
-            norm += amp;
-            p = (p * 2.07f) + new Vector3(7.3f, 13.1f, 5.7f);
-            amp *= 0.48f;
-        }
-
-        return sum / MathF.Max(norm, 1e-4f);
-    }
+    private float PeriodicFbm(float wx, float wz, float scale, int octaves, float seedOff) =>
+        SamplePeriodicFbm(wx, wz, _wrapPeriodX, scale, octaves, seedOff);
 
     private float PeriodicRidgedFbm(float wx, float wz, float scale, float seedOff)
     {
@@ -63,20 +50,8 @@ internal sealed partial class ContinuousTerrainField
         return ridged * ridged;
     }
 
-    private Vector3 ToCylindricalPoint(float wx, float wz, float scale, float seedOff)
-    {
-        if (_wrapPeriodX > 0.01f)
-        {
-            float angle = wx * (MathF.Tau / _wrapPeriodX);
-            float cylR = (_wrapPeriodX * scale) / MathF.Tau;
-            return new Vector3(
-                (MathF.Cos(angle) * cylR) + seedOff,
-                (wz * scale) + (seedOff * 0.61f),
-                (MathF.Sin(angle) * cylR) - (seedOff * 0.37f));
-        }
-
-        return new Vector3((wx * scale) + seedOff, (wz * scale) + (seedOff * 0.61f), seedOff * 0.37f);
-    }
+    private Vector3 ToCylindricalPoint(float wx, float wz, float scale, float seedOff) =>
+        ToCylindricalPointStatic(wx, wz, _wrapPeriodX, scale, seedOff);
 
     private static float ValueNoise3D(Vector3 p)
     {
@@ -347,5 +322,77 @@ internal sealed partial class ContinuousTerrainField
 
         y = 0.0f;
         return false;
+    }
+
+    private float ComputeWaterShallowness(float wx, float wz, float landWeight, float baseShallow)
+    {
+        if (!_hasLiquidOcean)
+        {
+            return 0.0f;
+        }
+
+        if (landWeight >= 0.495f)
+        {
+            return 1.0f;
+        }
+
+        // Broad coastal lagoon halo radiating organically from the continuous land contour.
+        float halo = SmoothStep(0.10f, 0.495f, landWeight);
+        float reefBoost = Math.Clamp(baseShallow, 0.0f, 0.92f);
+        float combined = MathF.Max(halo * 0.96f, reefBoost);
+        float shimmer = (PeriodicFbm(wx, wz, scale: 0.85f, octaves: 2, seedOff: 31.1f) - 0.5f) * 0.06f;
+        return Math.Clamp(combined + shimmer, 0.0f, 0.99f);
+    }
+
+    private TileSample SampleHexTile(HexCoord coord)
+    {
+        (int rawCol, int rawRow) = coord.ToOffset();
+        if (rawRow < 0 || rawRow >= _dimensions.Height)
+        {
+            if (_hasLiquidOcean)
+            {
+                return new TileSample
+                {
+                    Kind = TerrainKind.Ocean,
+                    IsWater = true,
+                    BaseHeight = WaterLevel,
+                    ShallowTarget = 0.0f,
+                    LandColor = _skin.BeachSandTopColor,
+                    IsRiverFloodplain = false,
+                };
+            }
+
+            int clampedRow = Math.Clamp(rawRow, 0, _dimensions.Height - 1);
+            int clampedCol = _dimensions.WrapsEastWest ? _dimensions.WrapOffsetColumn(rawCol) : Math.Clamp(rawCol, 0, _dimensions.Width - 1);
+            return _tiles[(clampedRow * _dimensions.Width) + clampedCol];
+        }
+
+        int col = _dimensions.WrapsEastWest
+            ? _dimensions.WrapOffsetColumn(rawCol)
+            : Math.Clamp(rawCol, 0, _dimensions.Width - 1);
+        return _tiles[(rawRow * _dimensions.Width) + col];
+    }
+
+    private float DistanceSqWrapped(float ax, float az, float bx, float bz)
+    {
+        float dx = MathF.Abs(ax - bx);
+        if (_wrapPeriodX > 0.01f && dx > _wrapPeriodX * 0.5f)
+        {
+            dx = _wrapPeriodX - dx;
+        }
+
+        float dz = az - bz;
+        return (dx * dx) + (dz * dz);
+    }
+
+    private float WrapWorldX(float x)
+    {
+        if (_wrapPeriodX <= 0.01f)
+        {
+            return x;
+        }
+
+        float m = x % _wrapPeriodX;
+        return m < 0.0f ? m + _wrapPeriodX : m;
     }
 }

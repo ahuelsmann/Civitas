@@ -56,18 +56,33 @@ internal static partial class BiomePropMeshBuilder
                 continue;
             }
 
-            float scaleH = 0.88f + (((rng >> 16) & 0x3F) / 63.0f * 0.68f);
-            float scaleW = 0.94f + (((rng >> 22) & 0x3F) / 63.0f * 0.44f);
+            float worldHeight = MathF.Max(1.0f, (field.Dimensions.Height - 1) * field.RowSpacing);
+            ContinuousTerrainField.EarthWoodlandSample wInfo = ContinuousTerrainField.EvaluateEarthWoodlandInfo(
+                wx, wz, field.WrapPeriodX, worldHeight, wy);
+            if (hasWoodlandNeighbor && (((rng >> 24) & 0xFFu) / 255.0f) < (wInfo.ClearingMask * 0.94f))
+            {
+                continue;
+            }
+
+            bool isEmergentKapok = ((i + variant.Index) % 6 == 0) && ((rng & 3u) != 0u);
+            bool isPalm = !isEmergentKapok && (((i + variant.Index) % 4 == 0) || ((rng & 7u) == 0u));
+            float baseH = isEmergentKapok ? 1.22f : 0.70f;
+            const float spanH = 0.76f;
+            float scaleH = baseH + (((rng >> 16) & 0x3F) / 63.0f * spanH);
+            float scaleW = 0.82f + (((rng >> 22) & 0x3F) / 63.0f * 0.58f);
             float yaw = ((rng >> 10) & 0xFF) / 255.0f * MathF.Tau;
             var basis = Basis.Identity.Rotated(Vector3.Up, yaw).Scaled(new Vector3(scaleW, scaleH, scaleW));
             var xform = new Transform3D(basis, new Vector3(wx, wy - 0.018f, wz));
 
-            bool isEmergentKapok = ((i + variant.Index) % 7 == 0) && ((rng & 3u) != 0u);
-            bool isPalm = !isEmergentKapok && (((i + variant.Index) % 4 == 0) || ((rng & 7u) == 0u));
+            Color canopyColor = isEmergentKapok
+                ? ((rng & 1u) == 0u ? Color.FromHtml("#BFA33A") : Color.FromHtml("#8EAD3C"))
+                : isPalm
+                    ? ResolveJunglePalmTint(rng)
+                    : ResolveBroadleafTint(rng, isJungle: true, wInfo.AutumnBias);
             var placement = new TreePlacement
             {
                 Transform = xform,
-                FoliageColor = isPalm ? ResolveJunglePalmTint(rng) : ResolveJungleCanopyTint(rng),
+                FoliageColor = canopyColor,
                 TrunkColor = ResolveTrunkTint(rng),
             };
 
@@ -121,15 +136,6 @@ internal static partial class BiomePropMeshBuilder
             });
         }
     }
-
-    private static Color ResolveJungleCanopyTint(uint rng) =>
-        (rng & 3) switch
-        {
-            0 => Color.FromHtml("#28782B"),
-            1 => Color.FromHtml("#368C32"),
-            2 => Color.FromHtml("#1F6224"),
-            _ => Color.FromHtml("#4A9936"),
-        };
 
     private static Color ResolveJunglePalmTint(uint rng) =>
         (rng & 3) switch

@@ -364,6 +364,10 @@ internal sealed partial class ContinuousTerrainField
         float snowW = 0.0f;
         float tundraW = 0.0f;
         float dunesW = 0.0f;
+        float desertW = 0.0f;
+        float oasisW = 0.0f;
+        float forestW = 0.0f;
+        float jungleW = 0.0f;
         float marshW = 0.0f;
         BiomeWeightAccumulator biomeWeights = default;
 
@@ -431,6 +435,23 @@ internal sealed partial class ContinuousTerrainField
                 else if (tile.Kind == TerrainKind.DesertDunes)
                 {
                     dunesW += w;
+                    desertW += w;
+                }
+                else if (tile.Kind == TerrainKind.Desert)
+                {
+                    desertW += w;
+                }
+                else if (tile.Kind == TerrainKind.Oasis)
+                {
+                    oasisW += w;
+                }
+                else if (tile.Kind == TerrainKind.Forest)
+                {
+                    forestW += w;
+                }
+                else if (tile.Kind == TerrainKind.Jungle)
+                {
+                    jungleW += w;
                 }
                 else if (tile.Kind == TerrainKind.Marsh)
                 {
@@ -464,6 +485,10 @@ internal sealed partial class ContinuousTerrainField
         float snowN = snowW * invSumW;
         float tundraN = tundraW * invSumW;
         float dunesN = dunesW * invSumW;
+        float desertN = desertW * invSumW;
+        float oasisN = oasisW * invSumW;
+        float forestN = forestW * invSumW;
+        float jungleN = jungleW * invSumW;
         float marshN = marshW * invSumW;
 
         float rollingNoise = PeriodicFbm(wx, worldZ, scale: 0.56f, octaves: 2, seedOff: 11.4f);
@@ -509,6 +534,22 @@ internal sealed partial class ContinuousTerrainField
 
         float fullLandY = baseLandY + ((meadowRelief + hillsLift + mtnLift + volcanoLift + dunesLift - marshDip) * interiorMask);
         Color macroColorBoost = baseLandCol;
+        ApplyEarthDesertAndForestVariety(
+            wx,
+            worldZ,
+            rollingNoise,
+            ridgeNoise,
+            hillsN,
+            mountainN,
+            desertN,
+            dunesN,
+            oasisN,
+            forestN,
+            jungleN,
+            interiorMask,
+            ref fullLandY,
+            ref macroColorBoost,
+            ref biomeWeights);
         ApplyAlienMacroGeographyToWetPlanet(
             wx,
             worldZ,
@@ -591,77 +632,5 @@ internal sealed partial class ContinuousTerrainField
         float shallow = ComputeWaterShallowness(wx, worldZ, landWeight, shallowSum * invSumW);
         (Color w0, Color w1, Color w2) = biomeWeights.ToNormalizedColors();
         return new FieldSample(bedY, finalColor, shallow, w0, w1, w2);
-    }
-
-    private float ComputeWaterShallowness(float wx, float wz, float landWeight, float baseShallow)
-    {
-        if (!_hasLiquidOcean)
-        {
-            return 0.0f;
-        }
-
-        if (landWeight >= 0.495f)
-        {
-            return 1.0f;
-        }
-
-        // Broad coastal lagoon halo radiating organically from the continuous land contour.
-        float halo = SmoothStep(0.10f, 0.495f, landWeight);
-        float reefBoost = Math.Clamp(baseShallow, 0.0f, 0.92f);
-        float combined = MathF.Max(halo * 0.96f, reefBoost);
-        float shimmer = (PeriodicFbm(wx, wz, scale: 0.85f, octaves: 2, seedOff: 31.1f) - 0.5f) * 0.06f;
-        return Math.Clamp(combined + shimmer, 0.0f, 0.99f);
-    }
-
-    private TileSample SampleHexTile(HexCoord coord)
-    {
-        (int rawCol, int rawRow) = coord.ToOffset();
-        if (rawRow < 0 || rawRow >= _dimensions.Height)
-        {
-            if (_hasLiquidOcean)
-            {
-                return new TileSample
-                {
-                    Kind = TerrainKind.Ocean,
-                    IsWater = true,
-                    BaseHeight = WaterLevel,
-                    ShallowTarget = 0.0f,
-                    LandColor = _skin.BeachSandTopColor,
-                    IsRiverFloodplain = false,
-                };
-            }
-
-            int clampedRow = Math.Clamp(rawRow, 0, _dimensions.Height - 1);
-            int clampedCol = _dimensions.WrapsEastWest ? _dimensions.WrapOffsetColumn(rawCol) : Math.Clamp(rawCol, 0, _dimensions.Width - 1);
-            return _tiles[(clampedRow * _dimensions.Width) + clampedCol];
-        }
-
-        int col = _dimensions.WrapsEastWest
-            ? _dimensions.WrapOffsetColumn(rawCol)
-            : Math.Clamp(rawCol, 0, _dimensions.Width - 1);
-        return _tiles[(rawRow * _dimensions.Width) + col];
-    }
-
-    private float DistanceSqWrapped(float ax, float az, float bx, float bz)
-    {
-        float dx = MathF.Abs(ax - bx);
-        if (_wrapPeriodX > 0.01f && dx > _wrapPeriodX * 0.5f)
-        {
-            dx = _wrapPeriodX - dx;
-        }
-
-        float dz = az - bz;
-        return (dx * dx) + (dz * dz);
-    }
-
-    private float WrapWorldX(float x)
-    {
-        if (_wrapPeriodX <= 0.01f)
-        {
-            return x;
-        }
-
-        float m = x % _wrapPeriodX;
-        return m < 0.0f ? m + _wrapPeriodX : m;
     }
 }

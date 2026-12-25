@@ -259,30 +259,44 @@ internal static partial class BiomePropMeshBuilder
                 }
                 else
                 {
-                    kind = roll switch
+                    float hamada = ContinuousTerrainField.EvaluateEarthDesertPlateauFactor(hexCenter.X, hexCenter.Z, field.WrapPeriodX);
+                    if (hamada > 0.34f)
                     {
-                        < 14u => BiomeClusterKind.DesertSandstoneMesa,
-                        < 26u => BiomeClusterKind.DesertSandstoneTwinSpire,
-                        < 37u => BiomeClusterKind.DesertSandstoneHogback,
-                        < 47u => BiomeClusterKind.DesertRockArch,
-                        < 53u => BiomeClusterKind.DesertObeliskRuins,
-                        < 58u => BiomeClusterKind.DesertRuinsColumns,
-                        < 70u => BiomeClusterKind.DesertCactusCluster,
-                        < 80u => BiomeClusterKind.DesertCactusClump,
-                        _ => null,
-                    };
+                        kind = roll switch
+                        {
+                            < 26u => BiomeClusterKind.DesertSandstoneMesa,
+                            < 48u => BiomeClusterKind.DesertSandstoneTwinSpire,
+                            < 68u => BiomeClusterKind.DesertSandstoneHogback,
+                            < 82u => BiomeClusterKind.DesertRockArch,
+                            < 92u => BiomeClusterKind.TerrestrialBoulderOutcrop,
+                            _ => null,
+                        };
+                    }
+                    else
+                    {
+                        kind = roll switch
+                        {
+                            < 6u => BiomeClusterKind.DesertObeliskRuins,
+                            < 11u => BiomeClusterKind.DesertRuinsColumns,
+                            < 26u => BiomeClusterKind.DesertCactusCluster,
+                            < 38u => BiomeClusterKind.DesertCactusClump,
+                            _ => null,
+                        };
+                    }
                 }
 
                 if (kind is { } desertKind)
                 {
                     float s = isDesertWorld
                         ? 1.02f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.50f)
-                        : 0.80f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.48f);
+                        : 0.86f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.52f);
                     Color tint = isDesertWorld
                         ? (desertKind is BiomeClusterKind.TerrestrialBoulderOutcrop or BiomeClusterKind.TerrestrialBoulderSlab
                             ? Color.FromHtml("#B88F76")
                             : Color.FromHtml("#D4B8A4"))
-                        : Colors.White;
+                        : (desertKind is BiomeClusterKind.DesertSandstoneMesa or BiomeClusterKind.DesertSandstoneHogback or BiomeClusterKind.DesertSandstoneTwinSpire or BiomeClusterKind.DesertRockArch or BiomeClusterKind.TerrestrialBoulderOutcrop
+                            ? Color.FromHtml("#DB9E78")
+                            : Colors.White);
                     if (TryAddCenterClearedLandmark(chunks, desertKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, tint, Colors.White, out float lx, out float lz))
                     {
                         tileOccupied[tileOccupiedCount++] = new Vector3(lx, lz, 0.36f * s);
