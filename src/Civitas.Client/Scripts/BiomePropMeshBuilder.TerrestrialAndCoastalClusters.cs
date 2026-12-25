@@ -330,9 +330,7 @@ internal static partial class BiomePropMeshBuilder
                         ? 1.02f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.50f)
                         : 0.86f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.52f);
                     Color tint = isSolMars
-                        ? (desertKind is BiomeClusterKind.TerrestrialBoulderOutcrop or BiomeClusterKind.TerrestrialBoulderSlab
-                            ? Color.FromHtml("#E2BA9E")
-                            : Color.FromHtml("#EED0BA"))
+                        ? Color.FromHtml("#EED0BA")
                         : isDesertWorld
                             ? (desertKind is BiomeClusterKind.TerrestrialBoulderOutcrop or BiomeClusterKind.TerrestrialBoulderSlab
                                 ? Color.FromHtml("#B88F76")

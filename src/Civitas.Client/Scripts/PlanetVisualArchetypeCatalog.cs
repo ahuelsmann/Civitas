@@ -428,8 +428,7 @@ internal static class PlanetVisualArchetypeCatalog
             (PlanetBodyKind.IceWorld, _) => LegacyIceWorldTheme,
             (PlanetBodyKind.Volcanic, _) => LavaWorldTheme,
             (PlanetBodyKind.DesertWorld, PlanetKind.Mars)
-                when string.IsNullOrWhiteSpace(planetArchetypeId) ||
-                     string.Equals(planetArchetypeId, "planet.mars", StringComparison.OrdinalIgnoreCase) => MarsTheme,
+                when string.IsNullOrWhiteSpace(planetArchetypeId) => MarsTheme,
             (PlanetBodyKind.DesertWorld, _) => AridFrontierTheme,
             (PlanetBodyKind.Barren, _) => MercuryTheme with { Archetype = PlanetVisualArchetype.BarrenRock },
             _ => EarthTheme,
