@@ -220,7 +220,8 @@ internal sealed partial class WorldMapSceneBuilder
                             _planetTerrainField,
                             center,
                             seed,
-                            isDormant: visualTheme.Archetype == PlanetVisualArchetype.Mars);
+                            isDormant: visualTheme.Archetype == PlanetVisualArchetype.Mars ||
+                                (visualTheme.Archetype == PlanetVisualArchetype.AridFrontier && PlanetMap.Kind == Civitas.Core.Generation.PlanetKind.Mars));
                     }
                     else if (terrain is not (TerrainKind.Forest or TerrainKind.Jungle or TerrainKind.Hills or TerrainKind.Mountain) ||
                              visualTheme.Archetype is PlanetVisualArchetype.CrystalWorld or PlanetVisualArchetype.LavaWorld or PlanetVisualArchetype.VolcanicMoon or PlanetVisualArchetype.CryoWorld or PlanetVisualArchetype.IceMoon or PlanetVisualArchetype.BioAlienWorld or PlanetVisualArchetype.BasaltMoon or PlanetVisualArchetype.DesertMoon)
