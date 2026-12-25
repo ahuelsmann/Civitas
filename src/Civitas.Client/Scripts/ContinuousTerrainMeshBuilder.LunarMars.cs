@@ -378,7 +378,7 @@ internal sealed partial class ContinuousTerrainField
         }
 
         (float vallesCut, float vallesRim, float vallesWall) = applyMarsLandmarks
-            ? EvaluateVallesMarinerisRift(wx, wz)
+            ? EvaluateVallesMarinerisRift(wx, wz, isSolMars: false)
             : (0.0f, 0.0f, 0.0f);
         (float netCut, float netRim, float netWall) = EvaluateMarsCanyonNetwork(wx, wz);
         float canyonCut = MathF.Max(vallesCut, netCut);
@@ -552,7 +552,7 @@ internal sealed partial class ContinuousTerrainField
         return MathF.Max(0.0f, broadDome - caldera);
     }
 
-    private (float Cut, float RimLift, float WallMask) EvaluateVallesMarinerisRift(float wx, float wz)
+    private (float Cut, float RimLift, float WallMask) EvaluateVallesMarinerisRift(float wx, float wz, bool isSolMars = true)
     {
         if (_dimensions.Height < 8)
         {
@@ -576,10 +576,18 @@ internal sealed partial class ContinuousTerrainField
         float canyonCenterLat = _marsRiftLatNorm + (MathF.Sin(dAngle * 3.0f) * 0.04f);
         float dLat = MathF.Abs(latNorm - canyonCenterLat);
 
-        float canyonCut = SmoothStep(0.068f, 0.026f, dLat) * 1.08f * lonTaper;
-        float wallBand = SmoothStep(0.020f, 0.044f, dLat) * SmoothStep(0.082f, 0.050f, dLat) * lonTaper;
-        float rimBand = SmoothStep(0.055f, 0.078f, dLat) * SmoothStep(0.116f, 0.086f, dLat) * lonTaper;
-        return (canyonCut, rimBand * 0.34f, wallBand);
+        if (isSolMars)
+        {
+            float canyonCut = SmoothStep(0.068f, 0.026f, dLat) * 1.08f * lonTaper;
+            float wallBand = SmoothStep(0.020f, 0.044f, dLat) * SmoothStep(0.082f, 0.050f, dLat) * lonTaper;
+            float rimBand = SmoothStep(0.055f, 0.078f, dLat) * SmoothStep(0.116f, 0.086f, dLat) * lonTaper;
+            return (canyonCut, rimBand * 0.34f, wallBand);
+        }
+
+        float legacyCut = SmoothStep(0.095f, 0.032f, dLat) * 0.82f * lonTaper;
+        float legacyWall = SmoothStep(0.024f, 0.068f, dLat) * SmoothStep(0.132f, 0.078f, dLat) * lonTaper;
+        float legacyRim = SmoothStep(0.068f, 0.105f, dLat) * SmoothStep(0.155f, 0.110f, dLat) * lonTaper;
+        return (legacyCut, legacyRim * 0.36f, legacyWall);
     }
 
     private static float WrapAngleRad(float angle)
