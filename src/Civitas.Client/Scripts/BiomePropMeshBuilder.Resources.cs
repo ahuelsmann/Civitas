@@ -77,7 +77,7 @@ internal static partial class BiomePropMeshBuilder
             case ResourceDepositFlavor.Gems:
                 if (isSolMars)
                 {
-                    AddMarsMineralSpireCluster(proceduralShadedSurface, pos, h, Color.FromHtml("#C47E60"), Color.FromHtml("#B86868"), Color.FromHtml("#D28686"), scale);
+                    AddMarsGemFacetCluster(proceduralShadedSurface, pos, h, Color.FromHtml("#C47E60"), Color.FromHtml("#B86868"), Color.FromHtml("#D28686"), scale);
                 }
                 else
                 {
@@ -108,7 +108,7 @@ internal static partial class BiomePropMeshBuilder
             case ResourceDepositFlavor.Uranium:
                 if (isSolMars)
                 {
-                    AddMarsMineralSpireCluster(proceduralShadedSurface, pos, h, Color.FromHtml("#AD7052"), Color.FromHtml("#8FA858"), Color.FromHtml("#AEC478"), scale);
+                    AddMarsUraniumRodCluster(proceduralShadedSurface, pos, h, Color.FromHtml("#AD7052"), Color.FromHtml("#8FA858"), Color.FromHtml("#AEC478"), scale);
                 }
                 else
                 {

@@ -46,7 +46,7 @@ internal static partial class BiomePropMeshBuilder
         for (int i = 0; i < scatterCount; i++)
         {
             uint s = NextHash(rng ^ ((uint)(i + 7) * 0x9E3779B9u));
-            BiomeClusterKind? scatterKind = ResolveCompanionScatterKind(terrain, bodyKind, s, out Color tint, out float baseScale);
+            BiomeClusterKind? scatterKind = ResolveCompanionScatterKind(terrain, bodyKind, s, out Color tint, out float baseScale, archetype);
             if (scatterKind is not { } kind)
             {
                 continue;
@@ -109,18 +109,28 @@ internal static partial class BiomePropMeshBuilder
         PlanetBodyKind bodyKind,
         uint hash,
         out Color tint,
-        out float baseScale)
+        out float baseScale,
+        PlanetVisualArchetype archetype = PlanetVisualArchetype.Earth)
     {
         uint roll = hash % 100u;
         float shade = 0.90f + (((hash >> 12) & 0x1Fu) / 31.0f * 0.18f);
         tint = new Color(shade, shade * 1.02f, shade * 0.96f);
         baseScale = 0.95f;
 
-        if (bodyKind == PlanetBodyKind.DesertWorld)
+        if (archetype == PlanetVisualArchetype.Mars)
         {
             tint = new Color(0.76f * shade, 0.44f * shade, 0.32f * shade);
             baseScale = 0.82f;
             return terrain == TerrainKind.Hills
+                ? BiomeClusterKind.ScreePebbleScatter
+                : null;
+        }
+
+        if (bodyKind == PlanetBodyKind.DesertWorld)
+        {
+            tint = new Color(1.00f * shade, 0.84f * shade, 0.70f * shade);
+            baseScale = 0.88f;
+            return terrain is TerrainKind.Desert or TerrainKind.DesertDunes or TerrainKind.Hills or TerrainKind.Mountain
                 ? BiomeClusterKind.ScreePebbleScatter
                 : null;
         }

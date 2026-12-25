@@ -379,17 +379,20 @@ internal sealed partial class ContinuousTerrainField
             shieldLift = MathF.Max(0.0f, (SmoothStep(1.75f, 0.40f, vr) * 0.95f) - (SmoothStep(0.36f, 0.06f, vr) * 0.28f));
         }
 
+        (float canyonCut, float canyonRimLift, float canyonWallMask) = EvaluateMarsCanyonNetwork(wx, wz);
+
         float craterDeltaY = 0.0f;
         float craterTint = 0.0f;
         float craterFloorMask = 0.0f;
         float craterRimMask = 0.0f;
         float craterEjectaMask = 0.0f;
-        float craterDamp = 1.0f - Math.Clamp(basaltMariaMask * 0.72f, 0.0f, 0.88f);
+        float craterDamp = 1.0f - Math.Clamp((canyonCut * 1.5f) + (basaltMariaMask * 0.72f), 0.0f, 0.88f);
         SampleCellularCraterLayer(wx, wz, targetCellSize: 21.0f * _hexRadius, depthScale: 0.44f * craterDamp, rimScale: 0.36f * craterDamp, spawnChance: 0.54f, allowCentralPeak: true, mareSuppress: 0.68f, ejectaStrength: 0.16f, layerSalt: 0x401u, ref craterDeltaY, ref craterTint, ref craterFloorMask, ref craterRimMask, ref craterEjectaMask);
         SampleCellularCraterLayer(wx, wz, targetCellSize: 10.5f * _hexRadius, depthScale: 0.24f * craterDamp, rimScale: 0.18f * craterDamp, spawnChance: 0.36f, allowCentralPeak: true, mareSuppress: 0.72f, ejectaStrength: 0.08f, layerSalt: 0x502u, ref craterDeltaY, ref craterTint, ref craterFloorMask, ref craterRimMask, ref craterEjectaMask);
+        SampleCellularCraterLayer(wx, wz, targetCellSize: 4.5f * _hexRadius, depthScale: 0.10f * craterDamp, rimScale: 0.06f * craterDamp, spawnChance: 0.24f, allowCentralPeak: false, mareSuppress: 0.72f, ejectaStrength: 0.0f, layerSalt: 0x603u, ref craterDeltaY, ref craterTint, ref craterFloorMask, ref craterRimMask, ref craterEjectaMask);
 
         float duneZone = Math.Clamp((ochreHighlandMask * 0.88f) + (dunesN * 0.90f), 0.0f, 1.0f) *
-            (1.0f - Math.Clamp((mesaMask * 0.68f) + (basaltMariaMask * 0.65f), 0.0f, 0.94f));
+            (1.0f - Math.Clamp((canyonCut * 1.8f) + (mesaMask * 0.68f) + (basaltMariaMask * 0.65f), 0.0f, 0.94f));
         float period = _wrapPeriodX > 0.01f ? _wrapPeriodX : 277.128f;
         float kxCycles = MathF.Max(1.0f, MathF.Round((period * 1.40f) / MathF.Tau));
         float kx = (kxCycles * MathF.Tau) / period;
@@ -420,13 +423,18 @@ internal sealed partial class ContinuousTerrainField
 
         float bedY = MathF.Max(
             0.05f,
-            baseLandY + 0.56f + plainUndulation - (basaltMariaMask * 0.22f) + (ochreHighlandMask * 0.16f) + dunesLift + mesaLift + shieldLift + craterDeltaY + macroElevDelta + (snowN * 0.22f));
+            baseLandY + 0.56f + plainUndulation - (basaltMariaMask * 0.22f) + (ochreHighlandMask * 0.16f) + dunesLift + mesaLift + shieldLift + canyonRimLift - canyonCut + craterDeltaY + macroElevDelta + (snowN * 0.22f));
 
         Color finalColor = baseLandCol;
         finalColor = finalColor.Lerp(Color.FromHtml("#E6A468").Lerp(Color.FromHtml("#F4C48C"), duneWave * duneZone), ochreHighlandMask * 0.88f);
         finalColor = finalColor.Lerp(Color.FromHtml("#261310").Lerp(Color.FromHtml("#3C1E18"), rollingNoise), basaltMariaMask * 0.92f);
         finalColor = finalColor.Lerp(Color.FromHtml("#9C3A22").Lerp(Color.FromHtml("#C05432"), mesaStepA), crimsonPlateauMask * 0.82f);
         finalColor = finalColor.Lerp(Color.FromHtml("#4A211A"), Math.Clamp(mesaMask * (0.42f + (0.58f * mesaStepA)) * 0.58f, 0.0f, 0.64f));
+
+        if (craterEjectaMask > 0.01f)
+        {
+            finalColor = finalColor.Lerp(Color.FromHtml("#EEB880"), Math.Clamp(craterEjectaMask * 0.52f, 0.0f, 0.52f));
+        }
 
         if (craterFloorMask > 0.01f || macroBasinMask > 0.01f)
         {
@@ -443,12 +451,20 @@ internal sealed partial class ContinuousTerrainField
             finalColor = finalColor.Lerp(Color.FromHtml("#4CA89E"), macroAnomalyMask * 0.22f);
         }
 
+        if (canyonCut > 0.01f || canyonWallMask > 0.01f)
+        {
+            finalColor = finalColor.Lerp(Color.FromHtml("#29110E"), Math.Clamp(canyonCut * 1.55f, 0.0f, 0.90f));
+            finalColor = finalColor.Lerp(Color.FromHtml("#1F0C0A"), Math.Clamp(canyonWallMask * 0.94f, 0.0f, 0.95f));
+        }
+
         if (volcanoN > 0.12f || shieldLift > 0.08f)
         {
             finalColor = finalColor.Lerp(Color.FromHtml("#361A15"), Math.Clamp(MathF.Max(volcanoN * 1.10f, shieldLift * 0.72f), 0.0f, 0.86f));
         }
 
-        float frostMask = SmoothStep(0.22f, 0.74f, snowN);
+        float highPeakFrost = SmoothStep(2.25f, 2.85f, bedY) * SmoothStep(0.45f, 0.80f, ridgeNoise) * 0.58f;
+        float polarFrost = SmoothStep(0.78f, 0.96f, MathF.Abs(latNorm)) * SmoothStep(0.38f, 0.74f, rollingNoise) * 0.56f;
+        float frostMask = MathF.Max(SmoothStep(0.22f, 0.74f, snowN), MathF.Max(highPeakFrost, polarFrost));
         if (frostMask > 0.04f)
         {
             finalColor = finalColor.Lerp(Color.FromHtml("#ECE6E0"), Math.Clamp(frostMask, 0.0f, 0.84f));
@@ -464,12 +480,37 @@ internal sealed partial class ContinuousTerrainField
         (Color w0, Color w1, Color w2) = BuildMarsBiomeWeights(
             MathF.Max(dunesN, MathF.Max(ochreHighlandMask * 0.80f, craterEjectaMask)),
             MathF.Max(mesaMask, MathF.Max(craterRimMask * 0.70f, macroRimMask * 0.75f)),
-            0.0f,
+            canyonWallMask,
             volcanoN,
             shieldLift,
             MathF.Max(snowN, frostMask),
-            MathF.Max(basaltMariaMask, craterFloorMask * 0.90f));
+            MathF.Max(basaltMariaMask, craterFloorMask * 0.90f),
+            isSolMars: false);
         return (bedY, finalColor, w0, w1, w2);
+    }
+
+    private (float Cut, float RimLift, float WallMask) EvaluateMarsCanyonNetwork(float wx, float wz)
+    {
+        float warpX = (StretchFbm01(PeriodicFbm(wx, wz, scale: 0.064f, octaves: 2, seedOff: 311.2f)) - 0.5f) * 14.0f;
+        float warpZ = (StretchFbm01(PeriodicFbm(wx, wz, scale: 0.064f, octaves: 2, seedOff: 419.8f)) - 0.5f) * 14.0f;
+
+        float regionA = SmoothStep(0.32f, 0.58f, StretchFbm01(PeriodicFbm(wx, wz, scale: 0.032f, octaves: 2, seedOff: 277.4f)));
+        float chasmaA = StretchFbm01(PeriodicFbm(wx + warpX, wz + warpZ, scale: 0.044f, octaves: 2, seedOff: 503.1f));
+        float dA = MathF.Abs(chasmaA - 0.5f);
+
+        float regionB = SmoothStep(0.38f, 0.64f, StretchFbm01(PeriodicFbm(wx, wz, scale: 0.038f, octaves: 2, seedOff: 389.9f)));
+        float chasmaB = StretchFbm01(PeriodicFbm(wx - (warpZ * 0.75f), wz + (warpX * 0.75f), scale: 0.062f, octaves: 2, seedOff: 617.5f));
+        float dB = MathF.Abs(chasmaB - 0.5f);
+
+        float cutA = SmoothStep(0.085f, 0.020f, dA) * 0.72f * regionA;
+        float wallA = SmoothStep(0.016f, 0.056f, dA) * SmoothStep(0.115f, 0.064f, dA) * regionA;
+        float rimA = SmoothStep(0.060f, 0.092f, dA) * SmoothStep(0.145f, 0.100f, dA) * 0.24f * regionA;
+
+        float cutB = SmoothStep(0.068f, 0.016f, dB) * 0.52f * regionB;
+        float wallB = SmoothStep(0.014f, 0.046f, dB) * SmoothStep(0.095f, 0.052f, dB) * regionB;
+        float rimB = SmoothStep(0.050f, 0.078f, dB) * SmoothStep(0.122f, 0.084f, dB) * 0.18f * regionB;
+
+        return (MathF.Max(cutA, cutB), MathF.Max(rimA, rimB), MathF.Max(wallA, wallB));
     }
 
     private float EvaluateOlympusMonsShieldDome(float wx, float wz)
