@@ -80,9 +80,53 @@ public sealed partial class MultiScaleCampaignSession
         HexCoord planetCoord,
         bool markColonized = false)
     {
-        if (!GalaxySession.Map.Dimensions.TryResolveAxialIndex(starSystemCoord, out _, out HexCoord canonicalSystem))
+        if (!GalaxySession.Map.TryResolveStarSystemAnchor(starSystemCoord, out HexCoord canonicalSystem))
         {
             return false;
+        }
+
+        StarSystemTurnSession? targetSystem;
+        bool alreadyVisited = true;
+        if (canonicalSystem == GalaxySession.Map.HomeSystemCoord)
+        {
+            targetSystem = HomeStarSystemSession;
+        }
+        else if (!GalaxySession.TryPeekOrCreateStarSystem(canonicalSystem, out targetSystem, out _, out alreadyVisited) ||
+                 targetSystem is null)
+        {
+            return false;
+        }
+
+        if (!targetSystem.Map.Dimensions.TryResolveAxialIndex(planetCoord, out _, out HexCoord canonicalPlanet))
+        {
+            return false;
+        }
+
+        bool isHomeEarth = canonicalSystem == GalaxySession.Map.HomeSystemCoord &&
+                           canonicalPlanet == HomeStarSystemSession.Map.EarthCoord;
+        bool stayingOnSystemOverview = canonicalSystem != GalaxySession.Map.HomeSystemCoord &&
+                                       canonicalPlanet == HomeStarSystemSession.Map.EarthCoord &&
+                                       !markColonized &&
+                                       targetSystem.Map.GetObject(canonicalPlanet) is not (SpaceObjectKind.Planet or SpaceObjectKind.Earth or SpaceObjectKind.Moon);
+
+        ColonizedBody? stagedSurface = null;
+        bool surfaceAlreadyMaterialized = true;
+        if (!isHomeEarth && !stayingOnSystemOverview)
+        {
+            if (markColonized && !targetSystem.CanMarkPlanetColonized(canonicalPlanet, allowUnexplored: true))
+            {
+                return false;
+            }
+
+            if (!targetSystem.TryCreateUncommittedPlanetSurface(
+                    canonicalPlanet,
+                    allowUnexplored: true,
+                    out stagedSurface,
+                    out surfaceAlreadyMaterialized) ||
+                stagedSurface is null)
+            {
+                return false;
+            }
         }
 
         if (canonicalSystem == GalaxySession.Map.HomeSystemCoord)
@@ -92,6 +136,11 @@ public sealed partial class MultiScaleCampaignSession
         }
         else
         {
+            if (!alreadyVisited)
+            {
+                GalaxySession.CommitStarSystemSession(canonicalSystem, targetSystem);
+            }
+
             if (GalaxySession.Fog.GetVisibility(canonicalSystem) == VisibilityState.Unexplored)
             {
                 GalaxySession.Fog.RevealRadius(canonicalSystem, 0);
@@ -103,24 +152,20 @@ public sealed partial class MultiScaleCampaignSession
             }
         }
 
-        if (!ActiveStarSystemSession.Map.Dimensions.TryResolveAxialIndex(planetCoord, out _, out HexCoord canonicalPlanet))
-        {
-            return false;
-        }
-
-        if (canonicalSystem == GalaxySession.Map.HomeSystemCoord &&
-            canonicalPlanet == HomeStarSystemSession.Map.EarthCoord)
+        if (isHomeEarth)
         {
             SwitchToHomePlanet();
             return true;
         }
 
-        if (canonicalSystem != GalaxySession.Map.HomeSystemCoord &&
-            canonicalPlanet == HomeStarSystemSession.Map.EarthCoord &&
-            !markColonized &&
-            ActiveStarSystemSession.Map.GetObject(canonicalPlanet) is not (SpaceObjectKind.Planet or SpaceObjectKind.Earth or SpaceObjectKind.Moon))
+        if (stayingOnSystemOverview)
         {
             return true;
+        }
+
+        if (!surfaceAlreadyMaterialized && stagedSurface is not null)
+        {
+            ActiveStarSystemSession.CommitPreparedPlanetSurface(canonicalPlanet, stagedSurface);
         }
 
         if (ActiveStarSystemSession.Fog.GetVisibility(canonicalPlanet) == VisibilityState.Unexplored)
@@ -133,9 +178,9 @@ public sealed partial class MultiScaleCampaignSession
             return false;
         }
 
-        if (markColonized)
+        if (markColonized && stagedSurface is not null)
         {
-            _ = ActiveStarSystemSession.TryMarkPlanetColonized(canonicalPlanet);
+            ActiveStarSystemSession.MarkPreparedPlanetColonized(stagedSurface);
         }
 
         return true;

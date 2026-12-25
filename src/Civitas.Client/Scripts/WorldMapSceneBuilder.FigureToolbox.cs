@@ -6,6 +6,7 @@ using Civitas.Core.AI;
 using Civitas.Core.Catalogs;
 using Civitas.Core.Simulation;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -78,7 +79,7 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         TerrainKind terrain = Session.GetTerrain(canonicalCoord);
-        if (!entry.CanPlaceOnTerrain(terrain, Session.ContentCatalog))
+        if (!IsToolboxEntryAllowedOnBody(entry) || !entry.CanPlaceOnTerrain(terrain, Session.ContentCatalog))
         {
             return false;
         }
@@ -116,6 +117,7 @@ internal sealed partial class WorldMapSceneBuilder
         foreach (ShowcaseFigureSaveEntry entry in entries)
         {
             if (Enum.IsDefined(entry.Kind) &&
+                IsShowcaseAllowedOnBody(entry.Kind, Session.BodyKind) &&
                 TryResolveCanonicalCoord(new HexCoord(entry.Q, entry.R), out HexCoord canonicalCoord, out _, out _))
             {
                 restored[canonicalCoord] = entry.Kind;
@@ -205,6 +207,7 @@ internal sealed partial class WorldMapSceneBuilder
 
         if (!TryResolveCanonicalCoord(coord, out HexCoord canonicalCoord, out _, out _) ||
             !FigureToolboxCatalog.TryGetByUnitKind(kind, out FigureToolboxEntry? entry) ||
+            !IsToolboxEntryAllowedOnBody(entry) ||
             !entry.CanPlaceOnTerrain(Session.GetTerrain(canonicalCoord), Session.ContentCatalog))
         {
             return false;
@@ -235,6 +238,7 @@ internal sealed partial class WorldMapSceneBuilder
         replacedShowcaseKind = null;
 
         if (!TryResolveCanonicalCoord(coord, out HexCoord canonicalCoord, out _, out _) ||
+            !IsShowcaseAllowedOnBody(kind, Session.BodyKind) ||
             !FigureToolboxCatalog.TryGetByShowcaseKind(kind, out FigureToolboxEntry? entry) ||
             !entry.CanPlaceOnTerrain(Session.GetTerrain(canonicalCoord), Session.ContentCatalog))
         {
@@ -370,6 +374,11 @@ internal sealed partial class WorldMapSceneBuilder
 
         foreach ((HexCoord canonicalCoord, ShowcaseFigureKind kind) in showcaseMap)
         {
+            if (!IsShowcaseAllowedOnBody(kind, Session.BodyKind))
+            {
+                continue;
+            }
+
             bool isVisibleUnderFog = !_isFogEnabled ||
                                      (TryGetVisualVisibility(Session.Fog, canonicalCoord, out VisibilityState vis) &&
                                       vis != VisibilityState.Unexplored);
@@ -443,8 +452,20 @@ internal sealed partial class WorldMapSceneBuilder
             _ => null,
         };
 
+        if (!Session.BodyKind.SupportsTerrestrialSettler() &&
+            overrideBadgeKind is SymbolicBadgeKind.SettlerWagon or SymbolicBadgeKind.UnitWarrior or SymbolicBadgeKind.UnitSecretAgent or SymbolicBadgeKind.UnitSecretPolice or SymbolicBadgeKind.UnitBorderGuard or SymbolicBadgeKind.UnitRoadBuilder or SymbolicBadgeKind.UnitScout or SymbolicBadgeKind.UnitExplorerShip or SymbolicBadgeKind.UnitEnvoy or SymbolicBadgeKind.ShowcaseAltay or SymbolicBadgeKind.ShowcaseAnadolu)
+        {
+            overrideBadgeKind = null;
+        }
+
         if (mapped is { } showcaseKind)
         {
+            if (!IsShowcaseAllowedOnBody(showcaseKind, Session.BodyKind))
+            {
+                overrideBadgeKind = null;
+                return false;
+            }
+
             EnsureShowcaseRenderResources();
             (string namePrefix, float yawRadians, ArrayMesh? mesh, Material? material, float hoverOffsetY, bool isAirUnit) = ResolveShowcaseVisualSpec(showcaseKind);
             if (mesh is not null)
@@ -463,6 +484,7 @@ internal sealed partial class WorldMapSceneBuilder
         if (!string.IsNullOrWhiteSpace(modelKey) &&
             modelKey.StartsWith("res://assets/", StringComparison.Ordinal) &&
             !modelKey.Contains("..", StringComparison.Ordinal) &&
+            IsCustomScenePathAllowedOnBody(modelKey, Session.BodyKind) &&
             _planetDynamicModels is not null &&
             ResourceLoader.Exists(modelKey) &&
             ResourceLoader.Load(modelKey) is PackedScene packedScene)
@@ -638,47 +660,15 @@ internal sealed partial class WorldMapSceneBuilder
         return map;
     }
 
-    private void EnsureShowcaseRenderResources()
-    {
-        if (_showcaseShadowRingMaterial is not null)
-        {
-            return;
-        }
+    private static bool IsShowcaseAllowedOnBody(ShowcaseFigureKind kind, PlanetBodyKind bodyKind) =>
+        bodyKind.SupportsTerrestrialSettler() || kind is ShowcaseFigureKind.TaiKaan or ShowcaseFigureKind.BayraktarUcav;
 
-        _showcaseShadowRingMaterial = HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true);
-        _showcaseShadowRingMaterial.DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled;
+    private static bool IsCustomScenePathAllowedOnBody(string modelKey, PlanetBodyKind bodyKind) =>
+        bodyKind.SupportsTerrestrialSettler() ||
+        string.Equals(modelKey, "res://assets/models/colony_ship.glb", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(modelKey, "res://assets/models/space_probe.glb", StringComparison.OrdinalIgnoreCase);
 
-        _showcaseAirShader = new Shader { Code = TurkeyEasterEggBuilder.AirVehicleHoverShaderSource };
-        _showcaseKaanMaterial = TurkeyEasterEggBuilder.CreateAirHoverMaterial(_showcaseAirShader, hoverSpeed: 2.35f, hoverAmp: 0.036f, bankAmp: 0.095f, phaseOffset: 0.4f);
-        _showcaseBayraktarMaterial = TurkeyEasterEggBuilder.CreateAirHoverMaterial(_showcaseAirShader, hoverSpeed: 1.85f, hoverAmp: 0.028f, bankAmp: 0.065f, phaseOffset: 2.1f);
-
-        _showcaseAnadoluMesh = TurkeyEasterEggBuilder.BuildAnadoluCarrierMesh();
-        _showcaseAltayMesh = TurkeyEasterEggBuilder.BuildAltayTankMesh();
-        _showcaseKaanMesh = TurkeyEasterEggBuilder.BuildKaanFighterMesh();
-        _showcaseBayraktarMesh = TurkeyEasterEggBuilder.BuildBayraktarDroneMesh();
-        _showcaseAirShadowMesh = TurkeyEasterEggBuilder.BuildAirShadowMarkerMesh();
-    }
-
-    private void DisposeShowcaseRenderResources()
-    {
-        _showcaseFiguresBySession.Clear();
-        _showcaseAnadoluMesh?.Dispose();
-        _showcaseAnadoluMesh = null;
-        _showcaseAltayMesh?.Dispose();
-        _showcaseAltayMesh = null;
-        _showcaseKaanMesh?.Dispose();
-        _showcaseKaanMesh = null;
-        _showcaseBayraktarMesh?.Dispose();
-        _showcaseBayraktarMesh = null;
-        _showcaseAirShadowMesh?.Dispose();
-        _showcaseAirShadowMesh = null;
-        _showcaseShadowRingMaterial?.Dispose();
-        _showcaseShadowRingMaterial = null;
-        _showcaseKaanMaterial?.Dispose();
-        _showcaseKaanMaterial = null;
-        _showcaseBayraktarMaterial?.Dispose();
-        _showcaseBayraktarMaterial = null;
-        _showcaseAirShader?.Dispose();
-        _showcaseAirShader = null;
-    }
+    private bool IsToolboxEntryAllowedOnBody(FigureToolboxEntry entry) =>
+        (entry.UnitKind is not { } u || Session.BodyKind.SupportsTerrestrialSettler() || u.GetDomain() == UnitDomain.Air) &&
+        (entry.ShowcaseKind is not { } s || IsShowcaseAllowedOnBody(s, Session.BodyKind));
 }

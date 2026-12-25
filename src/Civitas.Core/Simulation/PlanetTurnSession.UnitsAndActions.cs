@@ -111,6 +111,11 @@ public sealed partial class PlanetTurnSession
     /// </summary>
     public bool CanRecruitUnit(UnitKind kind, HexCoord coord, bool checkCost = true)
     {
+        if (!IsUnitAllowedOnBody(kind.GetDomain()))
+        {
+            return false;
+        }
+
         if (ContentCatalog.TryGetUnitVariant(kind, PlanetaryUnitState.DefaultPlayerCivId, out UnitDefinition? unitDef))
         {
             return CanRecruitUnitDef(unitDef, coord, checkCost);
@@ -135,6 +140,7 @@ public sealed partial class PlanetTurnSession
         unitDef.Layer == MapScale.Planet &&
         unitDef.UnitType.HasValue &&
         unitDef.Domain == unitDef.UnitType.Value.GetDomain() &&
+        IsUnitAllowedOnBody(unitDef.Domain) &&
         GameContentCatalog.IsUnitUnlocked(ContentCatalog, unitDef.Id, Progression) &&
         Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out _) &&
         GameContentCatalog.IsTerrainPassableForUnit(ContentCatalog, unitDef.Domain, _terrain[tileIndex]) &&
@@ -183,6 +189,10 @@ public sealed partial class PlanetTurnSession
     {
         UnitSpec spec = UnitCatalog.GetSpec(kind);
         UnitDomain domain = spec.Domain;
+        if (!IsUnitAllowedOnBody(domain))
+        {
+            return null;
+        }
         bool hasCatalogUnit = ContentCatalog.TryGetUnitVariant(kind, PlanetaryUnitState.DefaultPlayerCivId, out UnitDefinition? unitDef);
         if (hasCatalogUnit &&
             (unitDef!.Layer != MapScale.Planet ||
@@ -225,6 +235,7 @@ public sealed partial class PlanetTurnSession
             unitDef.Layer != MapScale.Planet ||
             unitDef.UnitType is not { } unitKind ||
             unitDef.Domain != unitKind.GetDomain() ||
+            !IsUnitAllowedOnBody(unitDef.Domain) ||
             !GameContentCatalog.IsUnitUnlocked(ContentCatalog, unitDef.Id, Progression))
         {
             return null;
@@ -260,7 +271,8 @@ public sealed partial class PlanetTurnSession
             throw new ArgumentException("Hostile unit OwnerCivId must differ from the player civilization ID.", nameof(ownerCivId));
         }
 
-        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+        if (!IsUnitAllowedOnBody(spec.Domain) ||
+            !Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
             !GameContentCatalog.IsTerrainPassableForUnit(ContentCatalog, spec.Domain, _terrain[tileIndex]))
         {
             return null;
@@ -286,7 +298,8 @@ public sealed partial class PlanetTurnSession
         UnitSpec spec = UnitCatalog.GetSpec(kind);
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerCivId);
 
-        if (!Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
+        if (!IsUnitAllowedOnBody(spec.Domain) ||
+            !Dimensions.TryResolveAxialIndex(coord, out int tileIndex, out HexCoord canonicalCoord) ||
             !IsTerrainValidForToolboxUnit(spec.Domain, _terrain[tileIndex], allowWaterTerrain))
         {
             placedUnit = null;
@@ -583,108 +596,4 @@ public sealed partial class PlanetTurnSession
 
         return true;
     }
-
-    internal static bool AreAdjacent(HexMapDimensions dimensions, HexCoord origin, HexCoord canonicalTarget)
-    {
-        if (canonicalTarget == origin)
-        {
-            return false;
-        }
-
-        foreach (HexDirection dir in HexDirectionExtensions.All)
-        {
-            if (dimensions.TryResolveNeighbor(origin, dir, out HexCoord neighbor) &&
-                neighbor == canonicalTarget)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private PlanetaryUnitState CreateUnitState(
-        int id,
-        UnitKind kind,
-        HexCoord canonicalCoord,
-        string ownerCivId,
-        UnitDefinition? explicitDefinition = null)
-    {
-        UnitSpec spec = UnitCatalog.GetSpec(kind);
-        UnitDefinition? unitDef = explicitDefinition;
-        if (unitDef is null)
-        {
-            _ = ContentCatalog.TryGetUnitVariant(kind, ownerCivId, out unitDef);
-        }
-
-        bool hasCatalogUnit = unitDef is not null;
-        return new PlanetaryUnitState(
-            id,
-            kind,
-            canonicalCoord,
-            ownerCivId,
-            maxMovementPoints: hasCatalogUnit ? unitDef!.MovementPoints : spec.MaxMovementPoints,
-            maxActionPoints: hasCatalogUnit ? unitDef!.ActionPoints : spec.MaxActionPoints,
-            visionRadius: hasCatalogUnit ? unitDef!.SightRange : spec.VisionRadius,
-            maxHealth: hasCatalogUnit ? unitDef!.MaxHealth : null,
-            catalogUnitId: unitDef?.Id);
-    }
-
-    private void SyncPrimarySettlerState()
-    {
-        if (_primarySettlerUnitId.HasValue &&
-            TryGetUnit(_primarySettlerUnitId.Value, out PlanetaryUnitState? primarySettler) &&
-            primarySettler.IsAlive)
-        {
-            Settler = new SettlerUnit(
-                primarySettler.Position,
-                primarySettler.MovementPoints,
-                primarySettler.MaxMovementPoints,
-                IsAlive: true);
-            return;
-        }
-
-        foreach (PlanetaryUnitState candidate in _units)
-        {
-            if (candidate.Kind == UnitKind.Settler &&
-                candidate.IsAlive &&
-                string.Equals(candidate.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
-            {
-                _primarySettlerUnitId = candidate.Id;
-                Settler = new SettlerUnit(
-                    candidate.Position,
-                    candidate.MovementPoints,
-                    candidate.MaxMovementPoints,
-                    IsAlive: true);
-                return;
-            }
-        }
-
-        if (_primarySettlerUnitId.HasValue || Settler.IsAlive)
-        {
-            Settler = new SettlerUnit(Settler.Position, 0, Settler.MaxMovementPoints, IsAlive: false);
-        }
-
-        _primarySettlerUnitId = null;
-    }
-
-    private bool IsAdjacent(HexCoord origin, HexCoord canonicalTarget) =>
-        AreAdjacent(Dimensions, origin, canonicalTarget);
-
-    private bool TryGetPrimarySettlerUnit([NotNullWhen(true)] out PlanetaryUnitState? primarySettler)
-    {
-        if (_primarySettlerUnitId.HasValue &&
-            TryGetUnit(_primarySettlerUnitId.Value, out PlanetaryUnitState? candidate) &&
-            candidate.IsAlive)
-        {
-            primarySettler = candidate;
-            return true;
-        }
-
-        primarySettler = null;
-        return false;
-    }
-
-    private bool IsTerrainValidForToolboxUnit(UnitDomain domain, TerrainKind terrain, bool allowWaterTerrain) =>
-        GameContentCatalog.IsTerrainPassableForUnit(ContentCatalog, domain, terrain) || (allowWaterTerrain && terrain.IsWaterTerrain());
 }

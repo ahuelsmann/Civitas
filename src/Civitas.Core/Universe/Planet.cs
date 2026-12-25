@@ -79,6 +79,20 @@ public static class PlanetBodyKindExtensions
 
         return bodyKind == PlanetBodyKind.Terrestrial && kind is PlanetKind.EarthLike or PlanetKind.IceWorld or PlanetKind.AridMars;
     }
+
+    /// <summary>
+    /// Returns whether <paramref name="bodyKind"/> supports terrestrial surface colonization and
+    /// land-based Settler units (<see langword="false"/> for <see cref="PlanetBodyKind.GasGiant"/>).
+    /// </summary>
+    public static bool SupportsTerrestrialSettler(this PlanetBodyKind bodyKind)
+    {
+        if (!Enum.IsDefined(bodyKind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(bodyKind), bodyKind, "PlanetBodyKind must be a defined enum value.");
+        }
+
+        return bodyKind != PlanetBodyKind.GasGiant;
+    }
 }
 
 /// <summary>

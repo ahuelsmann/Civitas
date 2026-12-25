@@ -5,6 +5,7 @@ using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Space;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 
@@ -80,7 +81,7 @@ public sealed partial class CampaignRestoreService
             mappedWeather,
             hasManualSpaceport);
 
-        if (cityMaps is not null)
+        if (cityMaps is not null && session.BodyKind.SupportsTerrestrialSettler())
         {
             RestoreCityMaps(session, cityMaps);
         }
@@ -170,9 +171,10 @@ public sealed partial class CampaignRestoreService
             }
 
             targetSystem.Fog.RevealRadius(canonicalPlanetCoord, 0);
-            if (entry.IsColonized)
+            if (entry.IsColonized && !targetSystem.TryMarkPlanetColonized(canonicalPlanetCoord))
             {
-                _ = targetSystem.TryMarkPlanetColonized(canonicalPlanetCoord);
+                throw new InvalidDataException(
+                    $"Saved planet ({entry.PlanetQ}, {entry.PlanetR}) in system ({entry.SystemQ}, {entry.SystemR}) cannot be marked colonized.");
             }
 
             RestorePlanetSurfaceState(

@@ -274,6 +274,51 @@ public sealed class GalaxyTurnSession
             return false;
         }
 
+        systemSession = CreateStarSystemSession(canonical);
+        CommitStarSystemSession(canonical, systemSession);
+        return true;
+    }
+
+    internal bool TryPeekOrCreateStarSystem(
+        HexCoord systemCoord,
+        out StarSystemTurnSession? systemSession,
+        out HexCoord canonical,
+        out bool alreadyVisited)
+    {
+        if (!Map.TryResolveStarSystemAnchor(systemCoord, out canonical))
+        {
+            systemSession = null;
+            alreadyVisited = false;
+            return false;
+        }
+
+        if (_visitedStarSystems.TryGetValue(canonical, out systemSession))
+        {
+            alreadyVisited = true;
+            return true;
+        }
+
+        alreadyVisited = false;
+        systemSession = CreateStarSystemSession(canonical);
+        return true;
+    }
+
+    internal void CommitStarSystemSession(HexCoord canonical, StarSystemTurnSession systemSession)
+    {
+        if (_visitedStarSystems.ContainsKey(canonical))
+        {
+            return;
+        }
+
+        _visitedStarSystems[canonical] = systemSession;
+        foreach (HexCoord tile in Map.GetStarSystemFootprint(canonical))
+        {
+            Fog.RevealRadius(tile, 0);
+        }
+    }
+
+    private StarSystemTurnSession CreateStarSystemSession(HexCoord canonical)
+    {
         bool isMultiTile = Map.IsMultiTileStarSystem(canonical);
         WorldSeed systemSeed = Map.DeriveSystemSeed(canonical);
         HexCoord[] sunCoords = UniverseBuilder.BuildOuterSunCoords(systemSeed, StarSystemDimensions, isMultiTile);
@@ -282,14 +327,7 @@ public sealed class GalaxyTurnSession
         HexMapDimensions systemPlanetDimensions = canonical == Map.HomeSystemCoord
             ? PlanetDimensions
             : OuterPlanetDimensions;
-        systemSession = new StarSystemTurnSession(generatedMap, systemPlanetDimensions, Stockpile, contentCatalog: ContentCatalog);
-        _visitedStarSystems[canonical] = systemSession;
-        foreach (HexCoord tile in Map.GetStarSystemFootprint(canonical))
-        {
-            Fog.RevealRadius(tile, 0);
-        }
-
-        return true;
+        return new StarSystemTurnSession(generatedMap, systemPlanetDimensions, Stockpile, contentCatalog: ContentCatalog);
     }
 
     /// <summary>

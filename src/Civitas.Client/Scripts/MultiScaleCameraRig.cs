@@ -300,6 +300,18 @@ public partial class MultiScaleCameraRig : Node3D
         JumpToScale(_activeScale);
     }
 
+    public void FocusAtImmediate(Vector3 worldFocus, float orthoSize)
+    {
+        (float minOrtho, float maxOrtho) = GetComfortableOrthoBounds(_activeScale);
+        _targetPosition = worldFocus;
+        _smoothedTargetPosition = worldFocus;
+        ClampTargetsToPanBounds();
+        float clampedOrtho = Math.Clamp(orthoSize, minOrtho, maxOrtho);
+        _targetOrthoSize = clampedOrtho;
+        _currentOrthoSize = clampedOrtho;
+        ApplyCameraTransform();
+    }
+
     public void JumpToScale(MapScale scale)
     {
         if (scale == MapScale.City && !(_canEnterCityResolver?.Invoke() ?? true))

@@ -115,6 +115,11 @@ public sealed partial class PlanetTurnSession
         int rivalCount = 2,
         ResourceStockpile? rivalStartingStockpile = null)
     {
+        if (!BodyKind.SupportsTerrestrialSettler())
+        {
+            return;
+        }
+
         _aiCoordinator = AiSimulationCoordinator.CreateForPlanet(
             Dimensions,
             _terrain,
@@ -133,6 +138,11 @@ public sealed partial class PlanetTurnSession
     public void AttachAiCoordinator(AiSimulationCoordinator coordinator)
     {
         ArgumentNullException.ThrowIfNull(coordinator);
+        if (!BodyKind.SupportsTerrestrialSettler())
+        {
+            throw new InvalidOperationException("Cannot attach terrestrial rival AI coordinator to a gas giant body.");
+        }
+
         _aiCoordinator = coordinator;
     }
 
@@ -470,6 +480,11 @@ public sealed partial class PlanetTurnSession
             if (!seenIds.Add(unit.Id))
             {
                 throw new ArgumentException($"Duplicate unit ID {unit.Id} in restore payload.", nameof(units));
+            }
+
+            if (!IsUnitAllowedOnBody(unit.Kind.GetDomain()))
+            {
+                continue;
             }
 
             _ = Dimensions.ResolveAxialIndex(unit.Position, out HexCoord canonical);

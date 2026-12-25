@@ -141,7 +141,9 @@ internal sealed class ParallelAndGalaxyDemoTests
         Assert.That(campaign.TrySelectPlanet(outerUnexploredPlanet, allowUnexplored: false), Is.False);
         Assert.That(campaign.TrySelectPlanet(outerUnexploredPlanet, allowUnexplored: true), Is.True);
         Assert.That(campaign.ActivePlanetMap.Dimensions, Is.EqualTo(StarSystemTurnSession.DefaultDemoPlanetDimensions));
-        Assert.That(campaign.ActivePlanetSession.Settler.IsAlive, Is.True);
+        Assert.That(
+            campaign.ActivePlanetSession.Settler.IsAlive,
+            Is.EqualTo(campaign.ActivePlanetSession.BodyKind.SupportsTerrestrialSettler()));
 
         // Reveal entire galaxy and verify EVERY star system and EVERY planet/moon across the entire galaxy are reachable
         // without manual per-system reveal calls.
@@ -165,7 +167,9 @@ internal sealed class ParallelAndGalaxyDemoTests
                     : StarSystemTurnSession.DefaultDemoPlanetDimensions;
                 Assert.That(campaign.ActivePlanetMap.Dimensions, Is.EqualTo(expectedDims));
                 Assert.That(campaign.ActivePlanetSession.Dimensions, Is.EqualTo(expectedDims));
-                Assert.That(campaign.ActivePlanetSession.Settler.IsAlive, Is.True);
+                Assert.That(
+                    campaign.ActivePlanetSession.Settler.IsAlive,
+                    Is.EqualTo(body.BodyKind.SupportsTerrestrialSettler()));
             }
         }
 

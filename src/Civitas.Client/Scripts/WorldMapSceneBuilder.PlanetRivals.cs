@@ -1,5 +1,6 @@
 using Civitas.Core.AI;
 using Civitas.Core.Simulation;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -12,6 +13,11 @@ internal sealed partial class WorldMapSceneBuilder
         SurfaceTool entityEmissive,
         HashSet<HexCoord> occupiedCenterCoords)
     {
+        if (!Session.BodyKind.SupportsTerrestrialSettler())
+        {
+            return;
+        }
+
         foreach (RivalNationState rival in Session.RivalNations)
         {
             Color factionColor = Color.FromHtml(rival.PrimaryColorHex);

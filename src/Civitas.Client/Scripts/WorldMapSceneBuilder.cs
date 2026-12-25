@@ -439,6 +439,20 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         return (sunWorld + earthMoonCenter) * 0.5f;
     }
 
+    public Vector3 GetStarSystemInnerTrioFocusCenter()
+    {
+        Vector3 offset = GetLayerOffset(MapScale.StarSystem);
+        Vector3 earthWorld = offset + (HexGridLayout.GetHexCenter(EarthCoord, SpaceHexRadius, 0.36f) * StarSystemScaleFactor);
+        Vector3 moonWorld = offset + (HexGridLayout.GetHexCenter(MoonCoord, SpaceHexRadius, 0.26f) * StarSystemScaleFactor);
+        if (StarSystemMap.MarsCoord is { } marsCoord)
+        {
+            Vector3 marsWorld = offset + (HexGridLayout.GetHexCenter(marsCoord, SpaceHexRadius, 0.30f) * StarSystemScaleFactor);
+            return (earthWorld + moonWorld + marsWorld) / 3.0f;
+        }
+
+        return (earthWorld + moonWorld) * 0.5f;
+    }
+
     public Vector3 GetGalaxyFocusCenter()
     {
         Vector3 offset = GetLayerOffset(MapScale.Galaxy);

@@ -84,6 +84,11 @@ public sealed partial class PlanetTurnSession
                 throw new ArgumentException($"Duplicate unit ID {unit.Id} in restore payload.", nameof(units));
             }
 
+            if (!IsUnitAllowedOnBody(unit.Kind.GetDomain()))
+            {
+                continue;
+            }
+
             _ = Dimensions.ResolveAxialIndex(unit.Position, out HexCoord canonicalPos);
             var copy = new PlanetaryUnitState(
                 unit.Id,
@@ -107,6 +112,7 @@ public sealed partial class PlanetTurnSession
             }
 
             if (primarySettler is null &&
+                BodyKind.SupportsTerrestrialSettler() &&
                 copy.Kind == UnitKind.Settler &&
                 copy.IsAlive &&
                 string.Equals(copy.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
@@ -164,7 +170,7 @@ public sealed partial class PlanetTurnSession
             validatedProgressionIds.Add(nodeId);
         }
 
-        Sites.RestoreSites(sites);
+        Sites.RestoreSites(BodyKind.SupportsTerrestrialSettler() ? sites : []);
         Progression.RestoreUnlockedNodes(validatedProgressionIds);
 
         TurnNumber = turnNumber;
@@ -178,9 +184,12 @@ public sealed partial class PlanetTurnSession
 
         _settlements.Clear();
         _cityMaps.Clear();
-        foreach ((int index, SettlementStage stage) in validatedSettlements)
+        if (BodyKind.SupportsTerrestrialSettler())
         {
-            _settlements[index] = stage;
+            foreach ((int index, SettlementStage stage) in validatedSettlements)
+            {
+                _settlements[index] = stage;
+            }
         }
 
         _units.Clear();
@@ -202,23 +211,26 @@ public sealed partial class PlanetTurnSession
         }
 
         Array.Clear(_tileImprovements);
-        foreach ((int index, TileImprovementKind kind) in validatedImprovements)
-        {
-            _tileImprovements[index] = kind;
-        }
-
         _roadTiles.Clear();
-        foreach (HexCoord roadCoord in validatedRoads)
+        if (BodyKind.SupportsTerrestrialSettler())
         {
-            int roadIndex = Dimensions.ResolveAxialIndex(roadCoord, out HexCoord canonicalRoad);
-            if (_settlements.GetValueOrDefault(roadIndex, SettlementStage.None) != SettlementStage.None ||
-                Sites.TryGetSiteAt(canonicalRoad, out _) ||
-                IsRivalSettlementTile(canonicalRoad))
+            foreach ((int index, TileImprovementKind kind) in validatedImprovements)
             {
-                continue;
+                _tileImprovements[index] = kind;
             }
 
-            _roadTiles.Add(canonicalRoad);
+            foreach (HexCoord roadCoord in validatedRoads)
+            {
+                int roadIndex = Dimensions.ResolveAxialIndex(roadCoord, out HexCoord canonicalRoad);
+                if (_settlements.GetValueOrDefault(roadIndex, SettlementStage.None) != SettlementStage.None ||
+                    Sites.TryGetSiteAt(canonicalRoad, out _) ||
+                    IsRivalSettlementTile(canonicalRoad))
+                {
+                    continue;
+                }
+
+                _roadTiles.Add(canonicalRoad);
+            }
         }
 
         Weather.ClearAll();

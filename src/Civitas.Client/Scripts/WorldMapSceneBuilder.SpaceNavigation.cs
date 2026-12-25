@@ -333,8 +333,8 @@ internal sealed partial class WorldMapSceneBuilder
             {
                 Radius = radius,
                 Height = radius * 2.0f,
-                Rings = 16,
-                RadialSegments = 24,
+                Rings = 32,
+                RadialSegments = 64,
             },
             MaterialOverride = material,
         };
