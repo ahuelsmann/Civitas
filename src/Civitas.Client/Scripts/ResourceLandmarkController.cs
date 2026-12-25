@@ -106,7 +106,9 @@ internal sealed partial class ResourceLandmarkController : IDisposable
             batches[kind] = [];
         }
 
-        bool isSolMars = planetMap.Kind == PlanetKind.Mars;
+        bool isSolMars = planetMap.Kind == PlanetKind.Mars &&
+            (string.IsNullOrWhiteSpace(planetMap.PlanetArchetypeId) ||
+             string.Equals(planetMap.PlanetArchetypeId, "planet.mars", StringComparison.OrdinalIgnoreCase));
         HexMapDimensions dims = session.Dimensions;
         for (int row = 0; row < dims.Height; row++)
         {
