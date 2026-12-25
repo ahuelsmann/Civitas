@@ -454,7 +454,7 @@ internal sealed class CampaignRestoreServiceTests
         Assert.That(restoredOffworld.HomePlanetSession.Progression.IsUnlocked(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
         Assert.That(restoredOffworld.LaunchSpaceProbe(), Is.Not.Null);
 
-        // Saving/restoring a GasGiant active or non-active surface never spawns Settlers and rejects IsColonized=true.
+        // Saving/restoring a GasGiant active or non-active surface never spawns Settlers and strips legacy IsColonized=true (#99).
         MultiScaleCampaignSession gasCampaign = AsyncCampaignGeneratorService.GenerateSynchronously(
             new CampaignGenerationRequest(
                 new WorldSeed(424242UL),
@@ -550,7 +550,11 @@ internal sealed class CampaignRestoreServiceTests
         Assert.That(restoredJupiter.ActivePlanetSession.Units.Select(static u => u.Kind), Is.EqualTo(new[] { UnitKind.ReconAirship }));
 
         CampaignSaveSnapshot colonizedActiveGasSnap = jupiterActiveSnap with { IsActivePlanetColonized = true };
-        Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(colonizedActiveGasSnap));
+        MultiScaleCampaignSession restoredColonizedActiveGas = restoreService.RestoreSession(colonizedActiveGasSnap);
+        Assert.That(restoredColonizedActiveGas.ActivePlanetDescriptor.Name, Is.EqualTo("Jupiter"));
+        Assert.That(restoredColonizedActiveGas.ActiveStarSystemSession.ColonizedPlanets.ContainsKey(jupiterCoord), Is.False);
+        Assert.That(restoredColonizedActiveGas.ActivePlanetSession.Settler.IsAlive, Is.False);
+        Assert.That(restoredColonizedActiveGas.ActivePlanetSession.Units.Select(static u => u.Kind), Is.EqualTo(new[] { UnitKind.ReconAirship }));
 
         gasCampaign.SwitchToHomePlanet();
         CampaignSaveSnapshot jupiterNonActiveSnap = CampaignSaveSnapshot.FromCampaign(gasCampaign);
@@ -576,14 +580,24 @@ internal sealed class CampaignRestoreServiceTests
         Assert.That(restoredDirtyNonActive.ActivePlanetSession.CityMaps, Is.Empty);
         Assert.That(restoredDirtyNonActive.ActivePlanetSession.Units.Select(static u => u.Kind), Is.EqualTo(new[] { UnitKind.ReconAirship }));
 
+        // Legacy saves with IsActivePlanetColonized=true on a gas giant load cleanly and strip the colony flag (#99).
+        CampaignSaveSnapshot legacyActiveColonizedGasSnap = jupiterActiveSnap with { IsActivePlanetColonized = true };
+        MultiScaleCampaignSession restoredLegacyActiveGas = restoreService.RestoreSession(legacyActiveColonizedGasSnap);
+        Assert.That(restoredLegacyActiveGas.ActivePlanetDescriptor.Name, Is.EqualTo("Jupiter"));
+        Assert.That(restoredLegacyActiveGas.ActiveStarSystemSession.ColonizedPlanets.ContainsKey(jupiterCoord), Is.False);
+        Assert.That(restoredLegacyActiveGas.ActivePlanetSession.Settler.IsAlive, Is.False);
+
+        // Legacy saves with IsColonized=true on a non-active gas giant load cleanly and strip the colony flag (#99).
         var updatedSurfaces = jupiterNonActiveSnap.NonActivePlanetSurfaces!
             .Select(s => s.PlanetQ == jupiterCoord.Q && s.PlanetR == jupiterCoord.R ? s with { IsColonized = true } : s)
             .ToArray();
-        CampaignSaveSnapshot invalidColonizedGasSnap = jupiterNonActiveSnap with { NonActivePlanetSurfaces = updatedSurfaces };
-        Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(invalidColonizedGasSnap));
+        CampaignSaveSnapshot legacyColonizedGasSnap = jupiterNonActiveSnap with { NonActivePlanetSurfaces = updatedSurfaces };
+        MultiScaleCampaignSession restoredLegacyColonizedGas = restoreService.RestoreSession(legacyColonizedGasSnap);
+        Assert.That(restoredLegacyColonizedGas.HomeStarSystemSession.ColonizedPlanets.ContainsKey(jupiterCoord), Is.False);
+        Assert.That(restoredLegacyColonizedGas.TrySelectPlanet(jupiterCoord, allowUnexplored: true), Is.True);
+        Assert.That(restoredLegacyColonizedGas.ActivePlanetSession.Settler.IsAlive, Is.False);
 
-        // Legacy OtherPlanetUnits containing a Settler on Jupiter are stripped on restore while ReconAirship survives,
-        // and IsColonized=true on a gas giant throws InvalidDataException.
+        // Legacy OtherPlanetUnits containing a Settler and IsColonized=true on Jupiter strip both on restore while ReconAirship survives.
         var legacyBodyUnits = new ColonizedPlanetUnitsSaveEntry(
             gasCampaign.GalaxySession.Map.HomeSystemCoord.Q,
             gasCampaign.GalaxySession.Map.HomeSystemCoord.R,
@@ -601,10 +615,14 @@ internal sealed class CampaignRestoreServiceTests
         Assert.That(restoredLegacyOther.ActivePlanetSession.Settler.IsAlive, Is.False);
         Assert.That(restoredLegacyOther.ActivePlanetSession.Units.Select(static u => u.Kind), Is.EqualTo(new[] { UnitKind.ReconAirship }));
 
-        CampaignSaveSnapshot invalidLegacyColonizedGasSnap = legacyOtherSnap with
+        CampaignSaveSnapshot legacyColonizedOtherGasSnap = legacyOtherSnap with
         {
             OtherPlanetUnits = [legacyBodyUnits with { IsColonized = true }],
         };
-        Assert.Throws<InvalidDataException>(() => restoreService.RestoreSession(invalidLegacyColonizedGasSnap));
+        MultiScaleCampaignSession restoredLegacyColonizedOther = restoreService.RestoreSession(legacyColonizedOtherGasSnap);
+        Assert.That(restoredLegacyColonizedOther.HomeStarSystemSession.ColonizedPlanets.ContainsKey(jupiterCoord), Is.False);
+        Assert.That(restoredLegacyColonizedOther.TrySelectPlanet(jupiterCoord, allowUnexplored: true), Is.True);
+        Assert.That(restoredLegacyColonizedOther.ActivePlanetSession.Settler.IsAlive, Is.False);
+        Assert.That(restoredLegacyColonizedOther.ActivePlanetSession.Units.Select(static u => u.Kind), Is.EqualTo(new[] { UnitKind.ReconAirship }));
     }
 }

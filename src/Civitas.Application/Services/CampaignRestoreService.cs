@@ -7,6 +7,7 @@ using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Space;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.Weather;
 using Civitas.Core.World;
 
@@ -96,7 +97,15 @@ public sealed partial class CampaignRestoreService : ICampaignRestoreService
         var targetSystemCoord = new HexCoord(snapshot.ActiveStarSystemCoord.Q, snapshot.ActiveStarSystemCoord.R);
         var targetPlanetCoord = new HexCoord(snapshot.ActivePlanetCoord.Q, snapshot.ActivePlanetCoord.R);
 
-        if (!campaign.TryRestoreActiveLocation(targetSystemCoord, targetPlanetCoord, snapshot.IsActivePlanetColonized))
+        bool restoredLocation = campaign.TryRestoreActiveLocation(targetSystemCoord, targetPlanetCoord, snapshot.IsActivePlanetColonized);
+        if (!restoredLocation && snapshot.IsActivePlanetColonized)
+        {
+            // Legacy save compatibility (#99): strip legacy IsActivePlanetColonized on non-terrestrial bodies (e.g. Gas Giants) and keep loading.
+            restoredLocation = campaign.TryRestoreActiveLocation(targetSystemCoord, targetPlanetCoord, markColonized: false)
+                && !campaign.ActivePlanetSession.BodyKind.SupportsTerrestrialSettler();
+        }
+
+        if (!restoredLocation)
         {
             throw new InvalidDataException(
                 $"Saved campaign location System ({targetSystemCoord.Q}, {targetSystemCoord.R}) / Planet ({targetPlanetCoord.Q}, {targetPlanetCoord.R}) is invalid.");
@@ -257,7 +266,9 @@ public sealed partial class CampaignRestoreService : ICampaignRestoreService
                 }
 
                 targetSystem.Fog.RevealRadius(planetCoord, 0);
-                if (bodyEntry.IsColonized && !targetSystem.TryMarkPlanetColonized(planetCoord))
+                if (bodyEntry.IsColonized &&
+                    body.Session.BodyKind.SupportsTerrestrialSettler() &&
+                    !targetSystem.TryMarkPlanetColonized(planetCoord))
                 {
                     throw new InvalidDataException(
                         $"Saved planet ({bodyEntry.PlanetQ}, {bodyEntry.PlanetR}) in system ({bodyEntry.SystemQ}, {bodyEntry.SystemR}) cannot be marked colonized.");
