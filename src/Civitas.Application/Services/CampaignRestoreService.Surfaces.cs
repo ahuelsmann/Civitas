@@ -171,7 +171,9 @@ public sealed partial class CampaignRestoreService
             }
 
             targetSystem.Fog.RevealRadius(canonicalPlanetCoord, 0);
-            if (entry.IsColonized && !targetSystem.TryMarkPlanetColonized(canonicalPlanetCoord))
+            if (entry.IsColonized &&
+                body.Session.BodyKind.SupportsTerrestrialSettler() &&
+                !targetSystem.TryMarkPlanetColonized(canonicalPlanetCoord))
             {
                 throw new InvalidDataException(
                     $"Saved planet ({entry.PlanetQ}, {entry.PlanetR}) in system ({entry.SystemQ}, {entry.SystemR}) cannot be marked colonized.");
