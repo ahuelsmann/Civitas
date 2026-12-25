@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using Civitas.Core.Space;
 using Godot;
 
 namespace Civitas.Client;
