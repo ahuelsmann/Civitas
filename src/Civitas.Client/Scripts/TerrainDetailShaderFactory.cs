@@ -404,7 +404,7 @@ internal static class TerrainDetailShaderFactory
         else
         {
             bool isEarthLike = archetype is PlanetVisualArchetype.Earth or PlanetVisualArchetype.OceanWorld;
-            bool isCalmMars = archetype is PlanetVisualArchetype.Mars or PlanetVisualArchetype.AridFrontier;
+            bool isCalmMars = archetype == PlanetVisualArchetype.Mars;
             material.SetShaderParameter("detail_strength", isEarthLike ? 0.16f : (isCalmMars ? 0.15f : 0.24f));
             material.SetShaderParameter("micro_normal_strength", isEarthLike ? 0.022f : (isCalmMars ? 0.018f : 0.028f));
             material.SetShaderParameter("tex_normal_strength", isEarthLike ? 0.62f : (isCalmMars ? 0.58f : fullNormal * 0.94f));

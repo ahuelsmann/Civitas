@@ -167,9 +167,10 @@ internal sealed partial class DayNightWeatherController
             + (duskSunCol * duskWeight)
             + (nightSunCol * nightWeight)
             + (dawnSunCol * dawnWeight);
-        bool isMarsArchetype = _activePlanetTheme?.Archetype is PlanetVisualArchetype.Mars or PlanetVisualArchetype.AridFrontier;
+        bool isCalmMars = _activePlanetTheme?.Archetype == PlanetVisualArchetype.Mars;
+        bool isMarsLighting = _activePlanetTheme?.Archetype is PlanetVisualArchetype.Mars or PlanetVisualArchetype.AridFrontier;
         float baseSunDayEnergy = useExoticMood
-            ? (isMarsArchetype ? 1.66f : MathF.Max(mood!.SunDayEnergy, 1.88f))
+            ? (isCalmMars ? 1.66f : (isMarsLighting ? MathF.Max(mood!.SunDayEnergy, 2.12f) : MathF.Max(mood!.SunDayEnergy, 1.88f)))
             : skin.SunLightEnergy;
         float sunEnergy = (baseSunDayEnergy * dayWeight)
             + (0.95f * duskWeight)
@@ -200,12 +201,14 @@ internal sealed partial class DayNightWeatherController
         if (fillLight is not null)
         {
             Color dayFillCol = useExoticMood
-                ? (isMarsArchetype
+                ? (isCalmMars
                     ? Color.FromHtml("#A6B4CE")
-                    : skin.FillLightColor.Lerp(mood!.FillDayColor.ToGodotColor(), 0.42f))
+                    : (isMarsLighting
+                        ? Color.FromHtml("#6D7AA8")
+                        : skin.FillLightColor.Lerp(mood!.FillDayColor.ToGodotColor(), 0.42f)))
                 : skin.FillLightColor;
             float dayFillEnergy = useExoticMood
-                ? (isMarsArchetype ? 0.38f : MathF.Min(mood!.FillDayEnergy, 0.25f))
+                ? (isCalmMars ? 0.38f : MathF.Min(mood!.FillDayEnergy, 0.25f))
                 : skin.FillLightEnergy;
             fillLight.LightColor = (dayFillCol * dayWeight)
                 + (Color.FromHtml("#7B60A8") * duskWeight)
@@ -235,9 +238,11 @@ internal sealed partial class DayNightWeatherController
                 : Color.FromHtml("#192140");
 
             Color dayAmbient = useExoticMood
-                ? (isMarsArchetype
+                ? (isCalmMars
                     ? Color.FromHtml("#9E7E70")
-                    : skin.AmbientColorPlanet.Lerp(mood!.AmbientDayColor.ToGodotColor(), mood.DayAmbientBlend * 0.65f))
+                    : (isMarsLighting
+                        ? Color.FromHtml("#4B5170")
+                        : skin.AmbientColorPlanet.Lerp(mood!.AmbientDayColor.ToGodotColor(), mood.DayAmbientBlend * 0.65f)))
                 : (allowExoticPlanetMood && _activePlanetTheme is { Archetype: not PlanetVisualArchetype.Earth } exoThemeAmb
                     ? skin.AmbientColorPlanet.Lerp(exoThemeAmb.AmbientDayColor, 0.65f)
                     : skin.AmbientColorPlanet);
@@ -252,7 +257,7 @@ internal sealed partial class DayNightWeatherController
                 : Color.FromHtml("#3A3852");
 
             float dayAmbEnergy = useExoticMood
-                ? (isMarsArchetype ? 0.40f : MathF.Min(mood!.DayAmbientEnergy, 0.28f))
+                ? (isCalmMars ? 0.40f : MathF.Min(mood!.DayAmbientEnergy, 0.28f))
                 : skin.AmbientEnergyPlanet;
             float nightAmbEnergy = useExoticMood
                 ? MathF.Min(mood!.NightAmbientEnergy, 0.22f)
@@ -288,7 +293,7 @@ internal sealed partial class DayNightWeatherController
                     + (baseFog.Lerp(duskBg, 0.30f) * duskWeight)
                     + (nightFog * nightWeight)
                     + (baseFog.Lerp(dawnBg, 0.25f) * dawnWeight);
-                float fogScale = isMarsArchetype ? 0.22f : 1.0f;
+                float fogScale = isMarsLighting ? 0.22f : 1.0f;
                 worldEnvironment.FogDensity = AlienPlanetFogCalculator.ComputeZoomScaledFogDensity(mood.FogDensity * fogScale, orthoSize);
                 // BGMode.Color has no Sky background resource, so FogAerialPerspective has no visual effect.
                 worldEnvironment.FogAerialPerspective = 0.0f;
@@ -302,8 +307,8 @@ internal sealed partial class DayNightWeatherController
                 worldEnvironment.FogSkyAffect = 0.0f;
             }
 
-            float satBoost = useExoticMood ? (isMarsArchetype ? 0.0f : mood!.SaturationBoost) : 0.0f;
-            float contrastBoost = useExoticMood ? (isMarsArchetype ? 0.02f : mood!.ContrastBoost) : 0.0f;
+            float satBoost = useExoticMood ? (isCalmMars ? 0.0f : mood!.SaturationBoost) : 0.0f;
+            float contrastBoost = useExoticMood ? (isCalmMars ? 0.02f : mood!.ContrastBoost) : 0.0f;
             float glowBoost = useExoticMood ? mood!.GlowIntensityBoost : 0.0f;
             float bloomBoost = useExoticMood ? mood!.GlowBloomBoost : 0.0f;
             float hdrDelta = useExoticMood ? mood!.GlowHdrThresholdDelta : 0.0f;

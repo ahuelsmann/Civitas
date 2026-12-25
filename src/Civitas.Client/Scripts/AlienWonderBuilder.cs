@@ -69,15 +69,14 @@ internal static partial class AlienWonderBuilder
         for (int i = 0; i < wonders.Count; i++)
         {
             AlienWonderPlacement w = wonders[i];
-            if (visualTheme.Archetype == PlanetVisualArchetype.Mars &&
-                w.Kind == AlienWonderKind.DesertWhisperingMonolith)
+            AlienWonderKind effectiveKind = visualTheme.Archetype == PlanetVisualArchetype.Mars &&
+                w.Kind == AlienWonderKind.DesertWhisperingMonolith
+                ? AlienWonderKind.DesertSandstoneArch
+                : w.Kind;
+            if (!meshCache.TryGetValue(effectiveKind, out WonderMeshPair pair))
             {
-                continue;
-            }
-            if (!meshCache.TryGetValue(w.Kind, out WonderMeshPair pair))
-            {
-                pair = BuildWonderMeshes(w.Kind);
-                meshCache[w.Kind] = pair;
+                pair = BuildWonderMeshes(effectiveKind);
+                meshCache[effectiveKind] = pair;
             }
 
             (int canonCol, int row) = w.Coord.ToOffset();
@@ -88,7 +87,7 @@ internal static partial class AlienWonderBuilder
                 TerrainKind canonTerrain = terrainSnapshot is not null && (uint)((row * dims.Width) + canonCol) < (uint)terrainSnapshot.Count
                     ? terrainSnapshot[(row * dims.Width) + canonCol]
                     : planetMap.GetTerrain(canonCol, row);
-                AlienWonderExtentSpec extentSpec = AlienWonderExtentCatalog.GetSpec(w.Kind);
+                AlienWonderExtentSpec extentSpec = AlienWonderExtentCatalog.GetSpec(effectiveKind);
                 float groundY = terrainField is not null
                     ? terrainField.SampleSurfaceHeight(center.X, center.Z)
                     : fallbackHeightResolver(canonTerrain);
@@ -115,7 +114,7 @@ internal static partial class AlienWonderBuilder
                 }
 
                 Vector3 worldPos = new(center.X, groundY + w.AltitudeOffset, center.Z);
-                string nodePrefix = GetWonderNodePrefix(w.Kind);
+                string nodePrefix = GetWonderNodePrefix(effectiveKind);
                 string nodeName = string.Create(CultureInfo.InvariantCulture, $"{nodePrefix}{i}_{visualCoord.Q}_{visualCoord.R}");
 
                 var wonderRoot = new Node3D
@@ -128,10 +127,10 @@ internal static partial class AlienWonderBuilder
                 wonderRoot.SetMeta("canon_col", canonCol);
                 wonderRoot.SetMeta("canon_row", row);
                 wonderRoot.SetMeta("is_sky_borne", w.IsSkyBorne);
-                wonderRoot.SetMeta("wonder_kind", (int)w.Kind);
+                wonderRoot.SetMeta("wonder_kind", (int)effectiveKind);
                 wonderRoot.SetMeta("wonder_scale", w.Scale);
 
-                bool isGlossy = IsCrystalOrIceWonder(w.Kind);
+                bool isGlossy = IsCrystalOrIceWonder(effectiveKind);
                 if (pair.ShadedMesh is { } shaded && shaded.GetSurfaceCount() > 0)
                 {
                     wonderRoot.AddChild(new MeshInstance3D
@@ -146,7 +145,7 @@ internal static partial class AlienWonderBuilder
                 }
 
                 if (pair.EmissiveMesh is { } emissive && emissive.GetSurfaceCount() > 0 &&
-                    !(visualTheme.Archetype == PlanetVisualArchetype.Mars && w.Kind == AlienWonderKind.DesertSandstoneArch))
+                    !(visualTheme.Archetype == PlanetVisualArchetype.Mars && effectiveKind == AlienWonderKind.DesertSandstoneArch))
                 {
                     wonderRoot.AddChild(new MeshInstance3D
                     {
@@ -183,7 +182,7 @@ internal static partial class AlienWonderBuilder
                 }
 
                 root.AddChild(wonderRoot);
-                AlienWonderMotionKind rootMotion = ResolveRootMotionKind(w.Kind);
+                AlienWonderMotionKind rootMotion = ResolveRootMotionKind(effectiveKind);
                 if (rootMotion != AlienWonderMotionKind.StaticGround)
                 {
                     animator.Register(wonderRoot, rootMotion, phase, extentSpec.HorizontalDriftRadius);

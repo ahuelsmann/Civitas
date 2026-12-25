@@ -145,19 +145,33 @@ internal sealed partial class ContinuousTerrainField
 
         if (bodyKind == PlanetBodyKind.DesertWorld)
         {
-            Color desertColor = kind switch
-            {
-                TerrainKind.Desert => Color.FromHtml("#CE7349"),
-                TerrainKind.DesertDunes => Color.FromHtml("#E3A472"),
-                TerrainKind.Hills => Color.FromHtml("#A85334"),
-                TerrainKind.Mountain => Color.FromHtml("#8C4128"),
-                TerrainKind.Volcano => Color.FromHtml("#743422"),
-                TerrainKind.Snow => Color.FromHtml("#ECE7E1"),
-                TerrainKind.Glacier => Color.FromHtml("#C8D6E0"),
-                TerrainKind.Oasis => Color.FromHtml("#C27A50"),
-                TerrainKind.Tundra => Color.FromHtml("#C68864"),
-                _ => Color.FromHtml("#CE7349"),
-            };
+            Color desertColor = _visualTheme.Archetype == PlanetVisualArchetype.Mars
+                ? kind switch
+                {
+                    TerrainKind.Desert => Color.FromHtml("#CE7349"),
+                    TerrainKind.DesertDunes => Color.FromHtml("#E3A472"),
+                    TerrainKind.Hills => Color.FromHtml("#A85334"),
+                    TerrainKind.Mountain => Color.FromHtml("#8C4128"),
+                    TerrainKind.Volcano => Color.FromHtml("#743422"),
+                    TerrainKind.Snow => Color.FromHtml("#ECE7E1"),
+                    TerrainKind.Glacier => Color.FromHtml("#C8D6E0"),
+                    TerrainKind.Oasis => Color.FromHtml("#C27A50"),
+                    TerrainKind.Tundra => Color.FromHtml("#C68864"),
+                    _ => Color.FromHtml("#CE7349"),
+                }
+                : kind switch
+                {
+                    TerrainKind.Desert => Color.FromHtml("#DA8A54"),
+                    TerrainKind.DesertDunes => Color.FromHtml("#EBA86E"),
+                    TerrainKind.Hills => Color.FromHtml("#873E29"),
+                    TerrainKind.Mountain => Color.FromHtml("#3D1F1A"),
+                    TerrainKind.Volcano => Color.FromHtml("#2B1715"),
+                    TerrainKind.Snow => Color.FromHtml("#EFEAE4"),
+                    TerrainKind.Glacier => Color.FromHtml("#B4C8D8"),
+                    TerrainKind.Oasis => Color.FromHtml("#8D7E52"),
+                    TerrainKind.Tundra => Color.FromHtml("#B8886A"),
+                    _ => Color.FromHtml("#D68652"),
+                };
             return ApplyPlanetBiomeNuance(desertColor, variant, col, row, isHomeEarth: false);
         }
 

@@ -1,5 +1,4 @@
 using Civitas.Core.Economy;
-using Civitas.Core.Universe;
 using Godot;
 
 namespace Civitas.Client;
@@ -14,8 +13,9 @@ internal static partial class BiomePropMeshBuilder
         Vector3 pos,
         uint hash,
         float scale,
-        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
+        PlanetVisualArchetype archetype = PlanetVisualArchetype.Earth)
     {
+        bool isSolMars = archetype == PlanetVisualArchetype.Mars;
         switch (flavor)
         {
             case ResourceDepositFlavor.Horses:
@@ -29,18 +29,18 @@ internal static partial class BiomePropMeshBuilder
                 return true;
             case ResourceDepositFlavor.Copper:
                 AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash,
-                    bodyKind == PlanetBodyKind.DesertWorld ? new Color(1.62f, 1.16f, 0.88f) : Color.FromHtml("#9E8A78"),
-                    bodyKind == PlanetBodyKind.DesertWorld ? Color.FromHtml("#D48A4C") : Color.FromHtml("#DC8348"),
+                    isSolMars ? Color.FromHtml("#E6BC9E") : Color.FromHtml("#9E8A78"),
+                    isSolMars ? Color.FromHtml("#D28446") : Color.FromHtml("#DC8348"),
                     scale,
-                    includeScree: bodyKind != PlanetBodyKind.DesertWorld);
+                    includeScree: !isSolMars);
                 return true;
             case ResourceDepositFlavor.Salt:
                 AddSaltFlats(glbShadedSurface, proceduralShadedSurface, pos, hash);
                 return true;
             case ResourceDepositFlavor.Quartz:
-                if (bodyKind == PlanetBodyKind.DesertWorld)
+                if (isSolMars)
                 {
-                    AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, new Color(1.65f, 1.20f, 0.92f), Color.FromHtml("#EBE2D6"), scale, includeScree: false);
+                    AddMarsMineralSpireCluster(proceduralShadedSurface, pos, hash, Color.FromHtml("#D69B78"), Color.FromHtml("#EAE2D6"), Color.FromHtml("#F6F0E8"), scale);
                 }
                 else
                 {
@@ -57,9 +57,9 @@ internal static partial class BiomePropMeshBuilder
                 AddWaterIceBlocks(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash);
                 return true;
             case ResourceDepositFlavor.RareEarths:
-                if (bodyKind == PlanetBodyKind.DesertWorld)
+                if (isSolMars)
                 {
-                    AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, new Color(1.58f, 1.14f, 0.86f), Color.FromHtml("#7CA898"), scale, includeScree: false);
+                    AddMarsMineralSpireCluster(proceduralShadedSurface, pos, hash, Color.FromHtml("#B8785B"), Color.FromHtml("#6CA294"), Color.FromHtml("#8BBDB0"), scale);
                 }
                 else
                 {
@@ -68,10 +68,10 @@ internal static partial class BiomePropMeshBuilder
                 return true;
             case ResourceDepositFlavor.IronOxide:
                 AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash,
-                    bodyKind == PlanetBodyKind.DesertWorld ? new Color(1.62f, 1.14f, 0.86f) : Color.FromHtml("#8D4A35"),
-                    bodyKind == PlanetBodyKind.DesertWorld ? Color.FromHtml("#E07848") : Color.FromHtml("#DB6442"),
+                    isSolMars ? Color.FromHtml("#E6B698") : Color.FromHtml("#A6604A"),
+                    isSolMars ? Color.FromHtml("#D8643C") : Color.FromHtml("#DB6442"),
                     scale,
-                    includeScree: bodyKind != PlanetBodyKind.DesertWorld);
+                    includeScree: !isSolMars);
                 return true;
             case ResourceDepositFlavor.IceCraters:
                 AddIceCrater(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, scale);
@@ -236,5 +236,26 @@ internal static partial class BiomePropMeshBuilder
         HexMeshBuilder.AddBox(procShaded, pos + new Vector3(0.085f * scale, 0.095f * scale, 0.0f), new Vector3(0.032f * scale, 0.17f * scale, 0.198f * scale), brassTrim, brassTrim);
         HexMeshBuilder.AddBox(emissive, pos + new Vector3(0.0f, 0.145f * scale, 0.045f * scale), new Vector3(0.15f * scale, 0.058f * scale, 0.075f * scale), goldGlow, goldGlow);
         HexMeshBuilder.AddCone(emissive, pos + new Vector3(0.0f, 0.175f * scale, 0.055f * scale), 0.042f * scale, 0.082f * scale, 4, gemCyan);
+    }
+
+    private static void AddMarsMineralSpireCluster(
+        SurfaceTool procShaded,
+        Vector3 pos,
+        uint hash,
+        Color rockBase,
+        Color spireColor,
+        Color tipColor,
+        float scale)
+    {
+        float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
+        float c = MathF.Cos(yaw);
+        float s = MathF.Sin(yaw);
+        Vector3 Rotate(float lx, float ly, float lz) =>
+            pos + new Vector3((lx * c) - (lz * s), ly, (lx * s) + (lz * c));
+
+        HexMeshBuilder.AddFacetedCloudSphere(procShaded, pos + new Vector3(0.0f, 0.025f * scale, 0.0f), new Vector3(0.21f * scale, 0.085f * scale, 0.19f * scale), 1, rockBase, rockBase.Darkened(0.22f));
+        HexMeshBuilder.AddTaperedFrustum(procShaded, Rotate(-0.05f * scale, 0.03f * scale, -0.04f * scale), 0.075f * scale, 0.032f * scale, 0.28f * scale, 5, spireColor, tipColor);
+        HexMeshBuilder.AddTaperedFrustum(procShaded, Rotate(0.09f * scale, 0.02f * scale, 0.05f * scale), 0.062f * scale, 0.026f * scale, 0.22f * scale, 5, spireColor, tipColor);
+        HexMeshBuilder.AddTaperedFrustum(procShaded, Rotate(0.01f * scale, 0.02f * scale, 0.11f * scale), 0.050f * scale, 0.020f * scale, 0.17f * scale, 5, spireColor, tipColor);
     }
 }

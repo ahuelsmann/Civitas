@@ -63,11 +63,19 @@ internal sealed partial class ContinuousTerrainField
             return true;
         }
 
-        if (_bodyKind == PlanetBodyKind.DesertWorld && _planetKind is PlanetKind.Mars or PlanetKind.AridMars)
+        if (_bodyKind == PlanetBodyKind.DesertWorld && _planetKind == PlanetKind.Mars && _visualTheme.Archetype == PlanetVisualArchetype.Mars)
         {
             (float marsY, Color marsCol, Color marsW0, Color marsW1, Color marsW2) = EvaluateMarsField(
                 wx, worldZ, baseLandY, baseLandCol, rollingNoise, ridgeNoise, hillsN, mountainN, volcanoN, snowN, dunesN, nearestVolcDistSq, nearestMtnDistSq);
             sample = new FieldSample(marsY, marsCol, 0.0f, marsW0, marsW1, marsW2);
+            return true;
+        }
+
+        if (_bodyKind == PlanetBodyKind.DesertWorld && _planetKind is PlanetKind.Mars or PlanetKind.AridMars)
+        {
+            (float aridY, Color aridCol, Color aridW0, Color aridW1, Color aridW2) = EvaluateAridFrontierField(
+                wx, worldZ, baseLandY, baseLandCol, rollingNoise, ridgeNoise, hillsN, mountainN, volcanoN, snowN, dunesN, nearestVolcDistSq);
+            sample = new FieldSample(aridY, aridCol, 0.0f, aridW0, aridW1, aridW2);
             return true;
         }
 

@@ -1,7 +1,6 @@
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
-using Civitas.Core.Universe;
 using Godot;
 
 namespace Civitas.Client;
@@ -17,7 +16,7 @@ internal static partial class BiomePropMeshBuilder
         int seed,
         bool offsetFromCenter,
         Func<float, float, float>? sampleSurfaceHeight = null,
-        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
+        PlanetVisualArchetype archetype = PlanetVisualArchetype.Earth)
     {
         ArgumentNullException.ThrowIfNull(glbShadedSurface);
         ArgumentNullException.ThrowIfNull(proceduralShadedSurface);
@@ -38,6 +37,7 @@ internal static partial class BiomePropMeshBuilder
             pos = tileTop;
         }
         float scale = offsetFromCenter ? 0.72f : 1.0f;
+        bool isSolMars = archetype == PlanetVisualArchetype.Mars;
 
         switch (deposit.Flavor)
         {
@@ -75,9 +75,9 @@ internal static partial class BiomePropMeshBuilder
                 AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, Color.FromHtml("#9E9384"), Color.FromHtml("#F0C246"), scale);
                 break;
             case ResourceDepositFlavor.Gems:
-                if (bodyKind == PlanetBodyKind.DesertWorld)
+                if (isSolMars)
                 {
-                    AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, new Color(1.62f, 1.16f, 0.88f), Color.FromHtml("#C87878"), scale, includeScree: false);
+                    AddMarsMineralSpireCluster(proceduralShadedSurface, pos, h, Color.FromHtml("#C47E60"), Color.FromHtml("#B86868"), Color.FromHtml("#D28686"), scale);
                 }
                 else
                 {
@@ -94,7 +94,7 @@ internal static partial class BiomePropMeshBuilder
                 AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, Color.FromHtml("#8B95A1"), Color.FromHtml("#9DC2E6"), scale);
                 break;
             case ResourceDepositFlavor.Stone:
-                AddStoneQuarryBlocks(glbShadedSurface, proceduralShadedSurface, pos, h, scale, bodyKind == PlanetBodyKind.DesertWorld ? Color.FromHtml("#F0CCB4") : null);
+                AddStoneQuarryBlocks(glbShadedSurface, proceduralShadedSurface, pos, h, scale, isSolMars ? Color.FromHtml("#F0CCB4") : null);
                 break;
             case ResourceDepositFlavor.Hardwood:
                 AddHardwoodLogs(glbShadedSurface, proceduralShadedSurface, pos, h);
@@ -106,9 +106,9 @@ internal static partial class BiomePropMeshBuilder
                 AddOilDerrickAndPool(proceduralShadedSurface, pos, scale);
                 break;
             case ResourceDepositFlavor.Uranium:
-                if (bodyKind == PlanetBodyKind.DesertWorld)
+                if (isSolMars)
                 {
-                    AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, new Color(1.58f, 1.14f, 0.86f), Color.FromHtml("#9CB868"), scale, includeScree: false);
+                    AddMarsMineralSpireCluster(proceduralShadedSurface, pos, h, Color.FromHtml("#AD7052"), Color.FromHtml("#8FA858"), Color.FromHtml("#AEC478"), scale);
                 }
                 else
                 {
@@ -119,7 +119,7 @@ internal static partial class BiomePropMeshBuilder
                 AddGeothermalGeyser(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos);
                 break;
             default:
-                _ = TryAddExtraResourceDepositProps(glbShadedSurface, proceduralShadedSurface, emissiveSurface, deposit.Flavor, pos, h, scale, bodyKind);
+                _ = TryAddExtraResourceDepositProps(glbShadedSurface, proceduralShadedSurface, emissiveSurface, deposit.Flavor, pos, h, scale, archetype);
                 break;
         }
     }

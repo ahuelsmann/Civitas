@@ -336,10 +336,16 @@ internal sealed partial class ContinuousTerrainField
         float canyonWallMask,
         float volcanoN,
         float shieldLift,
-        float snowN)
+        float snowN,
+        float basaltMariaMask = 0.0f)
     {
         var acc = new BiomeWeightAccumulator { MarsRegolith = 1.0f };
         acc.BlendTowards(BiomePbrLayer.Desert, Math.Clamp(dunesN * 0.72f, 0.0f, 0.76f));
+
+        if (basaltMariaMask > 0.01f)
+        {
+            acc.BlendTowards(BiomePbrLayer.LunarMare, Math.Clamp(basaltMariaMask * 0.86f, 0.0f, 0.88f));
+        }
 
         float rockyBlend = Math.Clamp(
             (mesaMask * 0.44f) + (canyonWallMask * 0.65f) + MathF.Max(volcanoN * 0.58f, shieldLift * 0.64f),

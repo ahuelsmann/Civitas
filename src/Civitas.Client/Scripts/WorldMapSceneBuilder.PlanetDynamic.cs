@@ -315,6 +315,8 @@ internal sealed partial class WorldMapSceneBuilder
         RenderRevealedRivalEntities(entityShaded, entityEmissive, occupiedCenterCoords);
         RenderRuntimeShowcaseFigures(occupiedCenterCoords);
 
+        PlanetVisualArchetype activeArchetype = _activePlanetVisualTheme?.Archetype ?? PlanetVisualArchetype.Earth;
+
         for (int row = 0; row < PlanetDimensions.Height; row++)
         {
             for (int col = -wrapMarginCols; col < PlanetDimensions.Width + wrapMarginCols; col++)
@@ -400,7 +402,7 @@ internal sealed partial class WorldMapSceneBuilder
                             depositSeed,
                             offsetFromCenter: hasCenterOccupant || improvement != TileImprovementKind.None || borderState.IsBorderTile || terrain is TerrainKind.Mountain or TerrainKind.Volcano or TerrainKind.Glacier or TerrainKind.Oasis or TerrainKind.Forest or TerrainKind.Jungle,
                             sampleSurfaceHeight: _planetTerrainField is not null ? _planetTerrainField.SampleSurfaceHeight : null,
-                            bodyKind: GetActivePlanetBodyKind());
+                            archetype: activeArchetype);
                     }
 
                     Vector3 offset = hasCenterOccupant || improvement != TileImprovementKind.None

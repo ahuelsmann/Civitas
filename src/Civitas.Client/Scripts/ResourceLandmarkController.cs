@@ -106,6 +106,7 @@ internal sealed partial class ResourceLandmarkController : IDisposable
             batches[kind] = [];
         }
 
+        bool isSolMars = planetMap.Kind == PlanetKind.Mars;
         HexMapDimensions dims = session.Dimensions;
         for (int row = 0; row < dims.Height; row++)
         {
@@ -180,7 +181,7 @@ internal sealed partial class ResourceLandmarkController : IDisposable
                     h,
                     terrainField,
                     fallbackHeightResolver,
-                    bodyKind);
+                    isSolMars);
             }
         }
 
@@ -284,7 +285,7 @@ internal sealed partial class ResourceLandmarkController : IDisposable
         uint hash,
         ContinuousTerrainField? terrainField,
         Func<TerrainKind, float> fallbackHeightResolver,
-        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
+        bool isSolMars = false)
     {
         switch (flavor)
         {
@@ -328,7 +329,7 @@ internal sealed partial class ResourceLandmarkController : IDisposable
             case ResourceDepositFlavor.Gems:
             case ResourceDepositFlavor.Helium3Craters:
             case ResourceDepositFlavor.AnomalyCrystals:
-                if (bodyKind != PlanetBodyKind.DesertWorld)
+                if (!isSolMars)
                 {
                     AddDiscoveryMotes(batches[ResourceLandmarkKind.DiscoveryMote], depositCenter, hash, count: 4, terrain, terrainField, fallbackHeightResolver);
                 }

@@ -402,7 +402,13 @@ internal static class PlanetVisualArchetypeCatalog
                 case "planet.mars":
                     return MarsTheme;
                 case "planet.arid_mars":
-                    return MarsTheme with { Archetype = PlanetVisualArchetype.AridFrontier };
+                    return MarsTheme with
+                    {
+                        Archetype = PlanetVisualArchetype.AridFrontier,
+                        RockTint = Color.FromHtml("#3B201B"),
+                        SlopeRockStrength = 0.82f,
+                        BaseRoughness = 0.90f,
+                    };
                 case "planet.lunar_moon":
                     return LunaTheme;
                 case "planet.earth_like":
@@ -420,7 +426,13 @@ internal static class PlanetVisualArchetypeCatalog
             (PlanetBodyKind.IceWorld, _) => LegacyIceWorldTheme,
             (PlanetBodyKind.Volcanic, _) => LavaWorldTheme,
             (PlanetBodyKind.DesertWorld, PlanetKind.Mars) => MarsTheme,
-            (PlanetBodyKind.DesertWorld, _) => MarsTheme with { Archetype = PlanetVisualArchetype.AridFrontier },
+            (PlanetBodyKind.DesertWorld, _) => MarsTheme with
+            {
+                Archetype = PlanetVisualArchetype.AridFrontier,
+                RockTint = Color.FromHtml("#3B201B"),
+                SlopeRockStrength = 0.82f,
+                BaseRoughness = 0.90f,
+            },
             (PlanetBodyKind.Barren, _) => MercuryTheme with { Archetype = PlanetVisualArchetype.BarrenRock },
             _ => EarthTheme,
         };

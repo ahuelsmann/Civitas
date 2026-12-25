@@ -19,22 +19,29 @@ internal static partial class BiomePropMeshBuilder
         int chunkX,
         int chunkZ,
         Span<Vector3> occupied,
-        ref int occupiedCount)
+        ref int occupiedCount,
+        PlanetVisualArchetype archetype = PlanetVisualArchetype.Earth)
     {
         if (bodyKind is not (PlanetBodyKind.Terrestrial or PlanetBodyKind.DesertWorld))
         {
             return;
         }
 
-        if (bodyKind == PlanetBodyKind.DesertWorld)
+        bool isSolMars = archetype == PlanetVisualArchetype.Mars;
+        if (isSolMars)
         {
-            if (terrain != TerrainKind.Hills || (rng % 4u) != 0u)
+            if (terrain != TerrainKind.Hills || ((rng >> 2) % 4u) != 0u)
             {
                 return;
             }
         }
+        else if (bodyKind == PlanetBodyKind.DesertWorld &&
+            terrain is not (TerrainKind.Hills or TerrainKind.Mountain))
+        {
+            return;
+        }
 
-        int scatterCount = bodyKind == PlanetBodyKind.DesertWorld ? 1 : ResolveScatterCount(terrain, leaveCenterClear, rng);
+        int scatterCount = isSolMars ? 1 : ResolveScatterCount(terrain, leaveCenterClear, rng);
         float maxScatterY = bodyKind == PlanetBodyKind.DesertWorld ? 2.15f : 1.18f;
         for (int i = 0; i < scatterCount; i++)
         {
