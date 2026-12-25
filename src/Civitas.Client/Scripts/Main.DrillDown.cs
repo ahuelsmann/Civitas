@@ -115,6 +115,7 @@ public partial class Main
         UpdateAmbienceFromCamera(force: true);
         profiler.Mark("planetLayer");
         profiler.Report();
+        NotifyLiveTelemetryPlanetSwitched();
         return true;
     }
 

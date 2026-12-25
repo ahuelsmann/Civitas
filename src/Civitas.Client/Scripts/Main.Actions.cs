@@ -112,6 +112,9 @@ public partial class Main
         _sceneBuilder.SetSymbolic2DMode(_isSymbolic2DMode, _selectedCoord, _isSettlerSelected, _selectedSpaceUnitId, _citySelectedCoord, _selectedPlanetUnitId, _starSystemSelectedCoord, _galaxySelectedCoord);
 
         RefreshOpenLedger(activeScale);
+        _lastTelemetryPlanetKey = (_sceneBuilder.Campaign.ActiveStarSystemCoord, _sceneBuilder.Campaign.ActivePlanetCoord);
+        LogLiveTelemetryEvent("session_start", $"seed={nextSeed}");
+        WriteLiveTelemetryState();
     }
 
     private void TrySettleFromAction()
@@ -580,6 +583,7 @@ public partial class Main
         RebuildActivePlanetLayer();
         UpdateAmbienceFromCamera(force: true);
         RefreshHudAndWorld();
+        NotifyLiveTelemetryPlanetSwitched();
     }
 
     private void EndTurnFromAction()

@@ -208,6 +208,16 @@ public partial class Main
             return;
         }
 
+        if (keyEvent.Keycode == Key.F9 &&
+            !keyEvent.CtrlPressed &&
+            !keyEvent.AltPressed &&
+            !keyEvent.MetaPressed)
+        {
+            CaptureLiveTelemetrySnapshot();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (_isDraggingMovePath && keyEvent.Keycode == Key.Escape)
         {
             CancelMovePathDrag();

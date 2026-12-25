@@ -298,6 +298,7 @@ public partial class Main
                 }
 
                 RefreshHudAndWorld(refreshPlanetVisuals: false);
+                NotifyLiveTelemetryPlanetSwitched();
                 profiler.Mark("mainThreadAttach");
                 profiler.Report();
 
@@ -391,6 +392,7 @@ public partial class Main
             }
 
             RefreshHudAndWorld(refreshPlanetVisuals: false);
+            NotifyLiveTelemetryPlanetSwitched();
             profiler.Mark("mainThreadAttach");
             profiler.Report();
 
@@ -575,10 +577,12 @@ public partial class Main
                     ScheduleNeighborPlanetPrewarm(_sceneBuilder.Campaign.ActivePlanetCoord);
                 }
 
+                NotifyLiveTelemetryPlanetSwitched();
                 return true;
             }
 
             _ = PrepareAndAttachCurrentActivePlanetAsync();
+            NotifyLiveTelemetryPlanetSwitched();
             return true;
         }
 

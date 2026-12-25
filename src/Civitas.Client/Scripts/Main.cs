@@ -72,6 +72,9 @@ public partial class Main : Node3D
     private CampaignEconomySnapshot _cachedEconomy;
     private string? _capturePreviewPath;
     private int _capturePreviewFrameCountdown;
+    private readonly LiveCompanionTelemetry _liveTelemetry = new();
+    private bool _isLiveTelemetryInitialized;
+    private (HexCoord SystemCoord, HexCoord PlanetCoord) _lastTelemetryPlanetKey;
 
     public override void _EnterTree()
     {
@@ -238,6 +241,7 @@ public partial class Main : Node3D
         }
 
         InitializeAudio(userArgs);
+        InitializeLiveTelemetry();
         GD.Print($"Civitas Godot 4.7.2 client initialized (Seed: {_activeSeed}).");
     }
 
@@ -284,6 +288,7 @@ public partial class Main : Node3D
             evt => _cityStatusMessage = _compositionRoot.CampaignEventLog.FormatEvent(evt)));
         _eventBusSubscriptions.Add(_compositionRoot.DomainEventBus.Subscribe<CityBuildingCompletedEvent>(
             evt => _cityStatusMessage = _compositionRoot.CampaignEventLog.FormatEvent(evt)));
+        SubscribeTelemetryDomainEvents();
     }
 
     private void UnsubscribeFromDomainEvents()

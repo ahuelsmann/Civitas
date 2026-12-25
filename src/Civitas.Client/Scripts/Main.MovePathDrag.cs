@@ -173,6 +173,7 @@ public partial class Main
                 {
                     PlayUnitMoveCue();
                     _compositionRoot.UndoRedoService.Clear("space_action");
+                    LogLiveTelemetryEvent("unit_moved", $"{spaceUnit.Kind}#{spaceUnit.Id} -> ({updated.Position.Q},{updated.Position.R}) mp={updated.MovementPoints}");
                     if (activeScale == MapScale.StarSystem)
                     {
                         _starSystemSelectedCoord = updated.Position;

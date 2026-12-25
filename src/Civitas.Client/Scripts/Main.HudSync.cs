@@ -145,6 +145,7 @@ public partial class Main
         _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
         RefreshOpenLedger(_cameraRig.ActiveScale);
         MarkYieldOverlayDirty();
+        WriteLiveTelemetryState();
     }
 
     private HexCoord? ResolveSelectedCoordForScale(MapScale scale) => scale switch
@@ -363,6 +364,12 @@ public partial class Main
         if (activeScale != MapScale.Galaxy)
         {
             ScheduleDeferredNeighborPrewarmIfReady(activeScale);
+        }
+
+        if (_isLiveTelemetryInitialized)
+        {
+            LogLiveTelemetryEvent("scale_changed", activeScale.ToString());
+            WriteLiveTelemetryState();
         }
     }
 

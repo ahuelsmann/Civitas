@@ -525,5 +525,8 @@ public partial class Main
             _galaxySelectedCoord);
         ApplySkinEnvironmentAndLighting(targetScale);
         RefreshOpenLedger(targetScale);
+        _lastTelemetryPlanetKey = (_sceneBuilder.Campaign.ActiveStarSystemCoord, _sceneBuilder.Campaign.ActivePlanetCoord);
+        LogLiveTelemetryEvent("session_start", $"loaded seed={restored.WorldSeed} turn={restored.TurnNumber}");
+        WriteLiveTelemetryState();
     }
 }

@@ -178,6 +178,7 @@ public partial class Main
         _cachedEconomy = _sceneBuilder.ComputeEconomy();
         _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
         RefreshOpenLedger(_cameraRig.ActiveScale);
+        WriteLiveTelemetryState();
     }
 
     private static bool IsUniqueLandmarkTool(CityBuildTool tool) =>
