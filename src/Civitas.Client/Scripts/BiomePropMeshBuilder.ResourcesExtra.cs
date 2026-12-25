@@ -1,4 +1,5 @@
 using Civitas.Core.Economy;
+using Civitas.Core.Universe;
 using Godot;
 
 namespace Civitas.Client;
@@ -12,7 +13,8 @@ internal static partial class BiomePropMeshBuilder
         ResourceDepositFlavor flavor,
         Vector3 pos,
         uint hash,
-        float scale)
+        float scale,
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
     {
         switch (flavor)
         {
@@ -26,13 +28,24 @@ internal static partial class BiomePropMeshBuilder
                 AddCacaoGrove(glbShadedSurface, proceduralShadedSurface, pos, hash);
                 return true;
             case ResourceDepositFlavor.Copper:
-                AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, Color.FromHtml("#9E8A78"), Color.FromHtml("#DC8348"), scale);
+                AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash,
+                    bodyKind == PlanetBodyKind.DesertWorld ? new Color(1.62f, 1.16f, 0.88f) : Color.FromHtml("#9E8A78"),
+                    bodyKind == PlanetBodyKind.DesertWorld ? Color.FromHtml("#D48A4C") : Color.FromHtml("#DC8348"),
+                    scale,
+                    includeScree: bodyKind != PlanetBodyKind.DesertWorld);
                 return true;
             case ResourceDepositFlavor.Salt:
                 AddSaltFlats(glbShadedSurface, proceduralShadedSurface, pos, hash);
                 return true;
             case ResourceDepositFlavor.Quartz:
-                AddCrystalCluster(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, Color.FromHtml("#DFD6E8"), Color.FromHtml("#B3D0E8"), scale);
+                if (bodyKind == PlanetBodyKind.DesertWorld)
+                {
+                    AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, new Color(1.65f, 1.20f, 0.92f), Color.FromHtml("#EBE2D6"), scale, includeScree: false);
+                }
+                else
+                {
+                    AddCrystalCluster(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, Color.FromHtml("#DFD6E8"), Color.FromHtml("#B3D0E8"), scale);
+                }
                 return true;
             case ResourceDepositFlavor.Crabs:
                 AddCrabsShoreCluster(glbShadedSurface, proceduralShadedSurface, pos, hash);
@@ -44,10 +57,21 @@ internal static partial class BiomePropMeshBuilder
                 AddWaterIceBlocks(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash);
                 return true;
             case ResourceDepositFlavor.RareEarths:
-                AddCrystalCluster(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, Color.FromHtml("#68AEB8"), Color.FromHtml("#8AC47A"), scale);
+                if (bodyKind == PlanetBodyKind.DesertWorld)
+                {
+                    AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, new Color(1.58f, 1.14f, 0.86f), Color.FromHtml("#7CA898"), scale, includeScree: false);
+                }
+                else
+                {
+                    AddCrystalCluster(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, Color.FromHtml("#68AEB8"), Color.FromHtml("#8AC47A"), scale);
+                }
                 return true;
             case ResourceDepositFlavor.IronOxide:
-                AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, Color.FromHtml("#A6604A"), Color.FromHtml("#DB6442"), scale);
+                AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash,
+                    bodyKind == PlanetBodyKind.DesertWorld ? new Color(1.62f, 1.14f, 0.86f) : Color.FromHtml("#8D4A35"),
+                    bodyKind == PlanetBodyKind.DesertWorld ? Color.FromHtml("#E07848") : Color.FromHtml("#DB6442"),
+                    scale,
+                    includeScree: bodyKind != PlanetBodyKind.DesertWorld);
                 return true;
             case ResourceDepositFlavor.IceCraters:
                 AddIceCrater(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, hash, scale);

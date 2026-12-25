@@ -41,7 +41,8 @@ internal sealed partial class ContinuousTerrainField
         float dunesN,
         float tundraN,
         float nearestVolcDistSq,
-        out FieldSample sample)
+        out FieldSample sample,
+        float nearestMtnDistSq = float.MaxValue)
     {
         if (_visualTheme.Archetype is PlanetVisualArchetype.IceMoon or
             PlanetVisualArchetype.CrystalWorld or
@@ -65,7 +66,7 @@ internal sealed partial class ContinuousTerrainField
         if (_bodyKind == PlanetBodyKind.DesertWorld && _planetKind is PlanetKind.Mars or PlanetKind.AridMars)
         {
             (float marsY, Color marsCol, Color marsW0, Color marsW1, Color marsW2) = EvaluateMarsField(
-                wx, worldZ, baseLandY, baseLandCol, rollingNoise, ridgeNoise, hillsN, mountainN, volcanoN, snowN, dunesN, nearestVolcDistSq);
+                wx, worldZ, baseLandY, baseLandCol, rollingNoise, ridgeNoise, hillsN, mountainN, volcanoN, snowN, dunesN, nearestVolcDistSq, nearestMtnDistSq);
             sample = new FieldSample(marsY, marsCol, 0.0f, marsW0, marsW1, marsW2);
             return true;
         }

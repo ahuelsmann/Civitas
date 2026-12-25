@@ -69,6 +69,11 @@ internal static partial class AlienWonderBuilder
         for (int i = 0; i < wonders.Count; i++)
         {
             AlienWonderPlacement w = wonders[i];
+            if (visualTheme.Archetype == PlanetVisualArchetype.Mars &&
+                w.Kind == AlienWonderKind.DesertWhisperingMonolith)
+            {
+                continue;
+            }
             if (!meshCache.TryGetValue(w.Kind, out WonderMeshPair pair))
             {
                 pair = BuildWonderMeshes(w.Kind);
@@ -140,7 +145,8 @@ internal static partial class AlienWonderBuilder
                     });
                 }
 
-                if (pair.EmissiveMesh is { } emissive && emissive.GetSurfaceCount() > 0)
+                if (pair.EmissiveMesh is { } emissive && emissive.GetSurfaceCount() > 0 &&
+                    !(visualTheme.Archetype == PlanetVisualArchetype.Mars && w.Kind == AlienWonderKind.DesertSandstoneArch))
                 {
                     wonderRoot.AddChild(new MeshInstance3D
                     {

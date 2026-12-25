@@ -404,13 +404,14 @@ internal static class TerrainDetailShaderFactory
         else
         {
             bool isEarthLike = archetype is PlanetVisualArchetype.Earth or PlanetVisualArchetype.OceanWorld;
-            material.SetShaderParameter("detail_strength", isEarthLike ? 0.16f : 0.24f);
-            material.SetShaderParameter("micro_normal_strength", isEarthLike ? 0.022f : 0.028f);
-            material.SetShaderParameter("tex_normal_strength", isEarthLike ? 0.62f : fullNormal * 0.94f);
-            material.SetShaderParameter("tex_albedo_strength", isEarthLike ? 0.34f : 0.66f);
-            material.SetShaderParameter("tex_rough_strength", isEarthLike ? 0.52f : 0.78f);
-            material.SetShaderParameter("tex_ao_strength", isEarthLike ? 0.46f : 0.70f);
-            material.SetShaderParameter("texture_tile_scale", isEarthLike ? 0.48f : 0.56f);
+            bool isCalmMars = archetype is PlanetVisualArchetype.Mars or PlanetVisualArchetype.AridFrontier;
+            material.SetShaderParameter("detail_strength", isEarthLike ? 0.16f : (isCalmMars ? 0.15f : 0.24f));
+            material.SetShaderParameter("micro_normal_strength", isEarthLike ? 0.022f : (isCalmMars ? 0.018f : 0.028f));
+            material.SetShaderParameter("tex_normal_strength", isEarthLike ? 0.62f : (isCalmMars ? 0.58f : fullNormal * 0.94f));
+            material.SetShaderParameter("tex_albedo_strength", isEarthLike ? 0.34f : (isCalmMars ? 0.30f : 0.66f));
+            material.SetShaderParameter("tex_rough_strength", isEarthLike ? 0.52f : (isCalmMars ? 0.52f : 0.78f));
+            material.SetShaderParameter("tex_ao_strength", isEarthLike ? 0.46f : (isCalmMars ? 0.42f : 0.70f));
+            material.SetShaderParameter("texture_tile_scale", isEarthLike ? 0.48f : (isCalmMars ? 0.46f : 0.56f));
         }
     }
 }

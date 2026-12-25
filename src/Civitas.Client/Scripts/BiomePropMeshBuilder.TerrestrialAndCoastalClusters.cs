@@ -125,11 +125,11 @@ internal static partial class BiomePropMeshBuilder
                     tileOccupied[tileOccupiedCount++] = new Vector3(wx, wz, 0.36f * s);
                 }
             }
-            else if ((rng % 100u) < 34u)
+            else if ((rng % 100u) < (bodyKind == PlanetBodyKind.DesertWorld ? 22u : 34u))
             {
                 (float wx, float wz) = SamplePlacementCoords(hexCenter, hexRadius, tileBaseAngle, rng, 0, 1, leaveCenterClear);
                 float s = bodyKind == PlanetBodyKind.DesertWorld
-                    ? 1.02f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.42f)
+                    ? 0.96f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.34f)
                     : 0.84f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.30f);
                 float yaw = ((rng >> 8) & 0xFFu) / 255.0f * MathF.Tau;
                 if (field.IsDryLand(wx, wz) &&
@@ -142,7 +142,7 @@ internal static partial class BiomePropMeshBuilder
                         2u => BiomeClusterKind.MountainCliffRidge,
                         _ => BiomeClusterKind.MountainCliffRidge,
                     };
-                    Color tint = bodyKind == PlanetBodyKind.DesertWorld ? Color.FromHtml("#C8A894") : Colors.White;
+                    Color tint = bodyKind == PlanetBodyKind.DesertWorld ? Color.FromHtml("#C98C6B") : Colors.White;
                     AddClusterEntry(chunks, cragKind, chunkX, chunkZ, wx, wy - 0.05f, wz, yaw, s, tint, Colors.White);
                     tileOccupied[tileOccupiedCount++] = new Vector3(wx, wz, 0.42f * s);
                 }
@@ -157,27 +157,28 @@ internal static partial class BiomePropMeshBuilder
             if (bodyKind == PlanetBodyKind.DesertWorld)
             {
                 uint roll = rng % 100u;
-                BiomeClusterKind kind = roll switch
+                if (roll < 34u)
                 {
-                    < 24u => BiomeClusterKind.DesertSandstoneMesa,
-                    < 44u => BiomeClusterKind.DesertSandstoneTwinSpire,
-                    < 62u => BiomeClusterKind.DesertSandstoneHogback,
-                    < 76u => BiomeClusterKind.DesertRockArch,
-                    < 90u => BiomeClusterKind.TerrestrialBoulderSlab,
-                    _ => BiomeClusterKind.TerrestrialBoulderOutcrop,
-                };
-                (float wx, float wz) = SamplePlacementCoords(hexCenter, hexRadius, tileBaseAngle, rng, 0, 1, leaveCenterClear);
-                float s = 0.96f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.46f);
-                float yaw = ((rng >> 8) & 0xFFu) / 255.0f * MathF.Tau;
-                (float probeR, float slopeLimit, float inset) = ResolveClusterGroundingSpec(kind, s);
-                if (field.IsDryLand(wx, wz) &&
-                    TryResolveGroundedElevation(field, wx, wz, probeR, yaw, slopeLimit, out float wy))
-                {
-                    Color tint = kind is BiomeClusterKind.TerrestrialBoulderSlab or BiomeClusterKind.TerrestrialBoulderOutcrop
-                        ? Color.FromHtml("#B88F76")
-                        : Color.FromHtml("#D4B8A4");
-                    AddClusterEntry(chunks, kind, chunkX, chunkZ, wx, wy - inset, wz, yaw, s, tint, Colors.White);
-                    tileOccupied[tileOccupiedCount++] = new Vector3(wx, wz, 0.36f * s);
+                    BiomeClusterKind kind = roll switch
+                    {
+                        < 14u => BiomeClusterKind.DesertSandstoneMesa,
+                        < 23u => BiomeClusterKind.DesertRockArch,
+                        < 30u => BiomeClusterKind.TerrestrialBoulderSlab,
+                        _ => BiomeClusterKind.TerrestrialBoulderOutcrop,
+                    };
+                    (float wx, float wz) = SamplePlacementCoords(hexCenter, hexRadius, tileBaseAngle, rng, 0, 1, leaveCenterClear);
+                    float s = 0.94f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.36f);
+                    float yaw = ((rng >> 8) & 0xFFu) / 255.0f * MathF.Tau;
+                    (float probeR, float slopeLimit, float inset) = ResolveClusterGroundingSpec(kind, s);
+                    if (field.IsDryLand(wx, wz) &&
+                        TryResolveGroundedElevation(field, wx, wz, probeR, yaw, slopeLimit, out float wy))
+                    {
+                        Color tint = kind is BiomeClusterKind.TerrestrialBoulderSlab or BiomeClusterKind.TerrestrialBoulderOutcrop
+                            ? Color.FromHtml("#E2BA9E")
+                            : Color.FromHtml("#EED0BA");
+                        AddClusterEntry(chunks, kind, chunkX, chunkZ, wx, wy - inset, wz, yaw, s, tint, Colors.White);
+                        tileOccupied[tileOccupiedCount++] = new Vector3(wx, wz, 0.36f * s);
+                    }
                 }
             }
             else if (hasRiver && (rng % 100u) < 34u)
@@ -246,16 +247,9 @@ internal static partial class BiomePropMeshBuilder
                 BiomeClusterKind? kind;
                 if (isDesertWorld)
                 {
-                    // On alien desert planets (Mars / AridFrontier), keep wide dune seas sweeping and group rocky mesas/outcrops into bold cohesive ridges.
-                    bool allowFormation = terrain == TerrainKind.Desert ? patch > 0.56f : patch > 0.72f;
-                    kind = !allowFormation ? null : roll switch
-                    {
-                        < 32u => BiomeClusterKind.DesertSandstoneMesa,
-                        < 56u => BiomeClusterKind.DesertSandstoneTwinSpire,
-                        < 78u => BiomeClusterKind.DesertSandstoneHogback,
-                        < 94u => BiomeClusterKind.DesertRockArch,
-                        _ => null,
-                    };
+                    // Keep Mars dune seas & plains calm and breathable; place only sparse, well-spaced mesas/arches on rocky desert pockets.
+                    bool allowFormation = terrain == TerrainKind.Desert && patch > 0.80f && roll < 18u;
+                    kind = !allowFormation ? null : (roll < 11u ? BiomeClusterKind.DesertSandstoneMesa : BiomeClusterKind.DesertRockArch);
                 }
                 else
                 {
@@ -292,8 +286,8 @@ internal static partial class BiomePropMeshBuilder
                         : 0.86f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.52f);
                     Color tint = isDesertWorld
                         ? (desertKind is BiomeClusterKind.TerrestrialBoulderOutcrop or BiomeClusterKind.TerrestrialBoulderSlab
-                            ? Color.FromHtml("#B88F76")
-                            : Color.FromHtml("#D4B8A4"))
+                            ? Color.FromHtml("#E2BA9E")
+                            : Color.FromHtml("#EED0BA"))
                         : (desertKind is BiomeClusterKind.DesertSandstoneMesa or BiomeClusterKind.DesertSandstoneHogback or BiomeClusterKind.DesertSandstoneTwinSpire or BiomeClusterKind.DesertRockArch or BiomeClusterKind.TerrestrialBoulderOutcrop
                             ? Color.FromHtml("#DB9E78")
                             : Colors.White);
@@ -316,8 +310,8 @@ internal static partial class BiomePropMeshBuilder
                 BiomeClusterKind? kind = bodyKind == PlanetBodyKind.DesertWorld
                     ? roll switch
                     {
-                        < 48u => BiomeClusterKind.DesertRockArch,
-                        < 78u => BiomeClusterKind.TerrestrialBoulderOutcrop,
+                        < 22u => BiomeClusterKind.DesertRockArch,
+                        < 38u => BiomeClusterKind.TerrestrialBoulderOutcrop,
                         _ => null,
                     }
                     : roll switch
@@ -330,7 +324,7 @@ internal static partial class BiomePropMeshBuilder
                 if (kind is { } oasisKind)
                 {
                     float s = 0.88f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.34f);
-                    Color tint = bodyKind == PlanetBodyKind.DesertWorld ? Color.FromHtml("#D89E78") : Colors.White;
+                    Color tint = bodyKind == PlanetBodyKind.DesertWorld ? Color.FromHtml("#EED0BA") : Colors.White;
                     if (TryAddCenterClearedLandmark(chunks, oasisKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, tint, Colors.White, out float lx, out float lz))
                     {
                         tileOccupied[tileOccupiedCount++] = new Vector3(lx, lz, 0.36f * s);

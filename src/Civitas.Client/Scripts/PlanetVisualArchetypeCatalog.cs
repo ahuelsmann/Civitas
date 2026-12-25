@@ -118,7 +118,7 @@ internal static class PlanetVisualArchetypeCatalog
         false, Colors.White, Colors.White, 0.0f, 0.31f, 14.0f,
         false, SurfaceFluidMode.Ocean,
         Color.FromHtml("#733F2E"), Color.FromHtml("#965038"), Color.FromHtml("#733F2E"), Color.FromHtml("#E6C0A8"), 0.0f,
-        Color.FromHtml("#3B201B"), 0.82f, 0.90f,
+        Color.FromHtml("#8C422A"), 0.42f, 0.88f,
         Color.FromHtml("#3D2420"), Color.FromHtml("#B8836B"), Color.FromHtml("#FFE0C4"),
         Color.FromHtml("#D6A989"), Color.FromHtml("#ECC8AD"), Color.FromHtml("#9E7358"), Color.FromHtml("#B88464"));
 

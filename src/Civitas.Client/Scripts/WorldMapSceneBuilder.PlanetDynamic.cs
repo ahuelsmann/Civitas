@@ -399,7 +399,8 @@ internal sealed partial class WorldMapSceneBuilder
                             tileTop3D,
                             depositSeed,
                             offsetFromCenter: hasCenterOccupant || improvement != TileImprovementKind.None || borderState.IsBorderTile || terrain is TerrainKind.Mountain or TerrainKind.Volcano or TerrainKind.Glacier or TerrainKind.Oasis or TerrainKind.Forest or TerrainKind.Jungle,
-                            sampleSurfaceHeight: _planetTerrainField is not null ? _planetTerrainField.SampleSurfaceHeight : null);
+                            sampleSurfaceHeight: _planetTerrainField is not null ? _planetTerrainField.SampleSurfaceHeight : null,
+                            bodyKind: GetActivePlanetBodyKind());
                     }
 
                     Vector3 offset = hasCenterOccupant || improvement != TileImprovementKind.None

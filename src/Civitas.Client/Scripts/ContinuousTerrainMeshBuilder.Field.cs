@@ -497,7 +497,8 @@ internal sealed partial class ContinuousTerrainField
         if (TryEvaluateSpecializedPlanetField(
                 wx, worldZ, baseLandY, baseLandCol, rollingNoise, ridgeNoise,
                 hillsN, mountainN, volcanoN, snowN, dunesN, tundraN, nearestVolcDistSq,
-                out FieldSample specializedSample))
+                out FieldSample specializedSample,
+                nearestMtnDistSq))
         {
             return specializedSample;
         }

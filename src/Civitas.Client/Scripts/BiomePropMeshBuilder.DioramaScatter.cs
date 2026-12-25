@@ -26,13 +26,15 @@ internal static partial class BiomePropMeshBuilder
             return;
         }
 
-        if (bodyKind == PlanetBodyKind.DesertWorld &&
-            terrain is not (TerrainKind.Hills or TerrainKind.Mountain))
+        if (bodyKind == PlanetBodyKind.DesertWorld)
         {
-            return;
+            if (terrain != TerrainKind.Hills || (rng % 4u) != 0u)
+            {
+                return;
+            }
         }
 
-        int scatterCount = ResolveScatterCount(terrain, leaveCenterClear, rng);
+        int scatterCount = bodyKind == PlanetBodyKind.DesertWorld ? 1 : ResolveScatterCount(terrain, leaveCenterClear, rng);
         float maxScatterY = bodyKind == PlanetBodyKind.DesertWorld ? 2.15f : 1.18f;
         for (int i = 0; i < scatterCount; i++)
         {
@@ -109,9 +111,9 @@ internal static partial class BiomePropMeshBuilder
 
         if (bodyKind == PlanetBodyKind.DesertWorld)
         {
-            tint = new Color(1.00f * shade, 0.84f * shade, 0.70f * shade);
-            baseScale = 0.88f;
-            return terrain is TerrainKind.Desert or TerrainKind.DesertDunes or TerrainKind.Hills or TerrainKind.Mountain
+            tint = new Color(0.76f * shade, 0.44f * shade, 0.32f * shade);
+            baseScale = 0.82f;
+            return terrain == TerrainKind.Hills
                 ? BiomeClusterKind.ScreePebbleScatter
                 : null;
         }

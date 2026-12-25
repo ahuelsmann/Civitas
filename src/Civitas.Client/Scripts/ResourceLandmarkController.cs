@@ -179,7 +179,8 @@ internal sealed partial class ResourceLandmarkController : IDisposable
                     offsetFromCenter,
                     h,
                     terrainField,
-                    fallbackHeightResolver);
+                    fallbackHeightResolver,
+                    bodyKind);
             }
         }
 
@@ -282,7 +283,8 @@ internal sealed partial class ResourceLandmarkController : IDisposable
         bool offsetFromCenter,
         uint hash,
         ContinuousTerrainField? terrainField,
-        Func<TerrainKind, float> fallbackHeightResolver)
+        Func<TerrainKind, float> fallbackHeightResolver,
+        PlanetBodyKind bodyKind = PlanetBodyKind.Terrestrial)
     {
         switch (flavor)
         {
@@ -326,7 +328,10 @@ internal sealed partial class ResourceLandmarkController : IDisposable
             case ResourceDepositFlavor.Gems:
             case ResourceDepositFlavor.Helium3Craters:
             case ResourceDepositFlavor.AnomalyCrystals:
-                AddDiscoveryMotes(batches[ResourceLandmarkKind.DiscoveryMote], depositCenter, hash, count: 4, terrain, terrainField, fallbackHeightResolver);
+                if (bodyKind != PlanetBodyKind.DesertWorld)
+                {
+                    AddDiscoveryMotes(batches[ResourceLandmarkKind.DiscoveryMote], depositCenter, hash, count: 4, terrain, terrainField, fallbackHeightResolver);
+                }
                 break;
         }
     }
