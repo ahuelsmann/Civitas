@@ -382,23 +382,23 @@ internal static class TerrainDetailShaderFactory
         if (isPbrTextured)
         {
             material.SetShaderParameter("detail_strength", 0.20f);
-            material.SetShaderParameter("micro_normal_strength", 0.038f);
-            material.SetShaderParameter("tex_normal_strength", fullNormal * 1.18f);
-            material.SetShaderParameter("tex_albedo_strength", 0.76f);
-            material.SetShaderParameter("tex_rough_strength", 0.86f);
-            material.SetShaderParameter("tex_ao_strength", 0.78f);
-            material.SetShaderParameter("texture_tile_scale", 0.66f);
+            material.SetShaderParameter("micro_normal_strength", 0.036f);
+            material.SetShaderParameter("tex_normal_strength", fullNormal * 1.22f);
+            material.SetShaderParameter("tex_albedo_strength", 0.78f);
+            material.SetShaderParameter("tex_rough_strength", 0.88f);
+            material.SetShaderParameter("tex_ao_strength", 0.80f);
+            material.SetShaderParameter("texture_tile_scale", 0.60f);
         }
         else
         {
             bool isEarthLike = archetype is PlanetVisualArchetype.Earth or PlanetVisualArchetype.OceanWorld;
-            material.SetShaderParameter("detail_strength", 0.22f);
-            material.SetShaderParameter("micro_normal_strength", 0.042f);
-            material.SetShaderParameter("tex_normal_strength", isEarthLike ? 1.15f : fullNormal * 0.85f);
-            material.SetShaderParameter("tex_albedo_strength", isEarthLike ? 0.56f : 0.45f);
-            material.SetShaderParameter("tex_rough_strength", 0.72f);
-            material.SetShaderParameter("tex_ao_strength", 0.68f);
-            material.SetShaderParameter("texture_tile_scale", 0.62f);
+            material.SetShaderParameter("detail_strength", 0.20f);
+            material.SetShaderParameter("micro_normal_strength", 0.038f);
+            material.SetShaderParameter("tex_normal_strength", isEarthLike ? 1.18f : fullNormal * 1.05f);
+            material.SetShaderParameter("tex_albedo_strength", isEarthLike ? 0.62f : 0.58f);
+            material.SetShaderParameter("tex_rough_strength", 0.78f);
+            material.SetShaderParameter("tex_ao_strength", 0.74f);
+            material.SetShaderParameter("texture_tile_scale", 0.58f);
         }
     }
 }

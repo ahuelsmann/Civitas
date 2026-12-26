@@ -9,22 +9,22 @@ All external texture assets bundled or embedded in **Civitas** are **CC0 1.0 Uni
 
 ## 1. Planetary Biome PBR Terrain Texture Sets (`src/Civitas.Client/assets/textures/biomes/`)
 
-Generated and optimized (`512x512` seamless WebP: `_albedo.webp`, `_normal.webp`, `_props.webp`) by [`tools/assets/fetch_cc0_pbr_textures.py`](../tools/assets/fetch_cc0_pbr_textures.py).
+Upgraded across ALL worlds (Earth, Mars, Moon & Exoplanets) to crisp `1024x1024` seamless WebP photogrammetry PBR sets (`_albedo.webp`, `_normal.webp`, `_props.webp`) by [`tools/assets/fetch_all_worlds_pbr_textures.py`](../tools/assets/fetch_all_worlds_pbr_textures.py) (100% Poly Haven CC0 1.0 Public Domain, downloaded `2026-12-26`).
 
-| Biome Layer | Asset Name / ID | Provider | Source URL | License | Local Files |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `Grassland` (0) | `Grass004` | AmbientCG | <https://ambientcg.com/view?id=Grass004> | [CC0 1.0 Public Domain](https://docs.ambientcg.com/license/) | `src/Civitas.Client/assets/textures/biomes/grassland_*.webp` |
-| `Plains` (1) | `Ground054` | AmbientCG | <https://ambientcg.com/view?id=Ground054> | [CC0 1.0 Public Domain](https://docs.ambientcg.com/license/) | `src/Civitas.Client/assets/textures/biomes/plains_*.webp` |
-| `Desert` (2) | `aerial_sand` | Poly Haven | <https://polyhaven.com/a/aerial_sand> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | `src/Civitas.Client/assets/textures/biomes/desert_*.webp` |
-| `JungleFloor` (3) | `forrest_ground_01` | Poly Haven | <https://polyhaven.com/a/forrest_ground_01> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | `src/Civitas.Client/assets/textures/biomes/jungle_floor_*.webp` |
-| `SnowIce` (4) | `Ice003` | AmbientCG | <https://ambientcg.com/view?id=Ice003> | [CC0 1.0 Public Domain](https://docs.ambientcg.com/license/) | `src/Civitas.Client/assets/textures/biomes/snow_ice_*.webp` |
-| `Rocky` (5) | `Rock051` | AmbientCG | <https://ambientcg.com/view?id=Rock051> | [CC0 1.0 Public Domain](https://docs.ambientcg.com/license/) | `src/Civitas.Client/assets/textures/biomes/rocky_*.webp` |
-| `MarsRegolith` (6) | `Rock061` | AmbientCG | <https://ambientcg.com/view?id=Rock061> | [CC0 1.0 Public Domain](https://docs.ambientcg.com/license/) | `src/Civitas.Client/assets/textures/biomes/mars_regolith_*.webp` |
-| `LunarRegolith` (7) | `Gravel043` | AmbientCG | <https://ambientcg.com/view?id=Gravel043> | [CC0 1.0 Public Domain](https://docs.ambientcg.com/license/) | `src/Civitas.Client/assets/textures/biomes/lunar_regolith_*.webp` |
-| `LunarMare` (8) | `Rock035` | AmbientCG | <https://ambientcg.com/view?id=Rock035> | [CC0 1.0 Public Domain](https://docs.ambientcg.com/license/) | `src/Civitas.Client/assets/textures/biomes/lunar_mare_*.webp` |
-| `VolcanicLava` (9) | `Lava004` | AmbientCG | <https://ambientcg.com/view?id=Lava004> | [CC0 1.0 Public Domain](https://docs.ambientcg.com/license/) | `src/Civitas.Client/assets/textures/biomes/volcanic_lava_*.webp` |
-| `CrystalTerrain` (10) | `Onyx006` + `Ice002` | AmbientCG | <https://ambientcg.com/view?id=Onyx006>, <https://ambientcg.com/view?id=Ice002> | [CC0 1.0 Public Domain](https://docs.ambientcg.com/license/) | `src/Civitas.Client/assets/textures/biomes/crystal_terrain_*.webp` |
-| `BioAlienFloor` (11) | `coral_ground_02` | Poly Haven | <https://polyhaven.com/a/coral_ground_02> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | `src/Civitas.Client/assets/textures/biomes/bio_alien_floor_*.webp` |
+| Biome Layer | Poly Haven Asset ID | Author(s) | Resolution | Source URL | License | Download Date | Local Files |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: | :--- |
+| `Grassland` (0) | `forest_ground_04` | Rob Tuytel, Rico Cilliers | `1024x1024` | <https://polyhaven.com/a/forest_ground_04> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | 2026-12-26 | `src/Civitas.Client/assets/textures/biomes/grassland_*.webp` |
+| `Plains` (1) | `dirt_aerial_02` | Rob Tuytel | `1024x1024` | <https://polyhaven.com/a/dirt_aerial_02> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | 2026-12-26 | `src/Civitas.Client/assets/textures/biomes/plains_*.webp` |
+| `Desert` (2) | `aerial_sand` | Rob Tuytel | `1024x1024` | <https://polyhaven.com/a/aerial_sand> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | 2026-12-26 | `src/Civitas.Client/assets/textures/biomes/desert_*.webp` |
+| `JungleFloor` (3) | `brown_mud_leaves_01` | Rob Tuytel | `1024x1024` | <https://polyhaven.com/a/brown_mud_leaves_01> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | 2026-12-26 | `src/Civitas.Client/assets/textures/biomes/jungle_floor_*.webp` |
+| `SnowIce` (4) | `snow_02` | Rob Tuytel | `1024x1024` | <https://polyhaven.com/a/snow_02> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | 2026-12-26 | `src/Civitas.Client/assets/textures/biomes/snow_ice_*.webp` |
+| `Rocky` (5) | `rock_face_03` | Dario Barresi, Rico Cilliers | `1024x1024` | <https://polyhaven.com/a/rock_face_03> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | 2026-12-26 | `src/Civitas.Client/assets/textures/biomes/rocky_*.webp` |
+| `MarsRegolith` (6) | `red_laterite_soil_stones` | Amal Kumar | `1024x1024` | <https://polyhaven.com/a/red_laterite_soil_stones> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | 2026-12-26 | `src/Civitas.Client/assets/textures/biomes/mars_regolith_*.webp` |
+| `LunarRegolith` (7) | `gravel_floor_04` | Charlotte Baglioni | `1024x1024` | <https://polyhaven.com/a/gravel_floor_04> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | 2026-12-26 | `src/Civitas.Client/assets/textures/biomes/lunar_regolith_*.webp` |
+| `LunarMare` (8) | `dark_rock` | Amal Kumar | `1024x1024` | <https://polyhaven.com/a/dark_rock> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | 2026-12-26 | `src/Civitas.Client/assets/textures/biomes/lunar_mare_*.webp` |
+| `VolcanicLava` (9) | `dark_rock_02` | Amal Kumar | `1024x1024` | <https://polyhaven.com/a/dark_rock_02> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | 2026-12-26 | `src/Civitas.Client/assets/textures/biomes/volcanic_lava_*.webp` |
+| `CrystalTerrain` (10) | `marble_cliff_02` | Amal Kumar | `1024x1024` | <https://polyhaven.com/a/marble_cliff_02> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | 2026-12-26 | `src/Civitas.Client/assets/textures/biomes/crystal_terrain_*.webp` |
+| `BioAlienFloor` (11) | `coral_ground_02` | Rob Tuytel | `1024x1024` | <https://polyhaven.com/a/coral_ground_02> | [CC0 1.0 Public Domain](https://polyhaven.com/license) | 2026-12-26 | `src/Civitas.Client/assets/textures/biomes/bio_alien_floor_*.webp` |
 
 ## 2. Unit & Structure GLB Embedded PBR Material Textures (`src/Civitas.Client/assets/models/*.glb`)
 

@@ -12,7 +12,7 @@ namespace Civitas.Client;
 /// </summary>
 internal static class PbrTerrainTextureFactory
 {
-    public const int TextureSize = 512;
+    public const int TextureSize = 1024;
     private const int WaterTextureSize = BiomePbrTextureSynthesizer.DefaultTextureSize;
 
     private static readonly string[] LayerFileSlugs =
