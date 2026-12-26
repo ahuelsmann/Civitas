@@ -147,7 +147,7 @@ internal static partial class BiomePropMeshBuilder
         }
 
         float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
-        if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "wheat_sheaves_v1", pos, yaw, scale * 1.10f, Color.FromHtml("#8B7B54")))
+        if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "wheat_sheaves_v1", pos, yaw, scale * 1.10f, Color.FromHtml("#C4A658")))
         {
             return;
         }
@@ -373,10 +373,9 @@ internal static partial class BiomePropMeshBuilder
     private static void AddHardwoodLogs(SurfaceTool glbShaded, SurfaceTool procShaded, Vector3 pos, uint hash)
     {
         float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
-        Color nordicTimberTint = Color.FromHtml("#56664B");
-        if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "timber_camp_v1", pos + new Vector3(0.0f, -0.01f, 0.0f), yaw, 1.15f, nordicTimberTint))
+        if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "timber_camp_v1", pos + new Vector3(0.0f, -0.01f, 0.0f), yaw, 1.15f))
         {
-            _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "fern_clump_v1", pos + new Vector3(-0.20f * MathF.Cos(yaw), -0.01f, -0.20f * MathF.Sin(yaw)), yaw + 0.7f, 1.0f, nordicTimberTint);
+            _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "fern_clump_v1", pos + new Vector3(-0.20f * MathF.Cos(yaw), -0.01f, -0.20f * MathF.Sin(yaw)), yaw + 0.7f, 1.0f);
             return;
         }
 

@@ -13,27 +13,27 @@ namespace Civitas.Client;
 
 internal sealed partial class DayNightWeatherController
 {
-    private static readonly Color CloudDayLit = Color.FromHtml("#F6FAFF");
-    private static readonly Color CloudDawnLit = Color.FromHtml("#FFD0AC");
-    private static readonly Color CloudDuskLit = Color.FromHtml("#FFBD88");
-    private static readonly Color CloudNightLit = Color.FromHtml("#8AA6D4");
+    private static readonly Color CloudDayLit = Color.FromHtml("#8F9FAD");
+    private static readonly Color CloudDawnLit = Color.FromHtml("#B89888");
+    private static readonly Color CloudDuskLit = Color.FromHtml("#A88472");
+    private static readonly Color CloudNightLit = Color.FromHtml("#4C6082");
 
-    private static readonly Color CloudDayMid = Color.FromHtml("#D4E3F3");
-    private static readonly Color CloudDawnMid = Color.FromHtml("#CA92A4");
-    private static readonly Color CloudDuskMid = Color.FromHtml("#B6717C");
-    private static readonly Color CloudNightMid = Color.FromHtml("#34476D");
+    private static readonly Color CloudDayMid = Color.FromHtml("#697A8A");
+    private static readonly Color CloudDawnMid = Color.FromHtml("#866B7A");
+    private static readonly Color CloudDuskMid = Color.FromHtml("#745260");
+    private static readonly Color CloudNightMid = Color.FromHtml("#253452");
 
-    private static readonly Color CloudDayShadow = Color.FromHtml("#738CAB");
-    private static readonly Color CloudDawnShadow = Color.FromHtml("#4B5478");
-    private static readonly Color CloudDuskShadow = Color.FromHtml("#3C3558");
-    private static readonly Color CloudNightShadow = Color.FromHtml("#141F38");
+    private static readonly Color CloudDayShadow = Color.FromHtml("#3E4D5D");
+    private static readonly Color CloudDawnShadow = Color.FromHtml("#3A425E");
+    private static readonly Color CloudDuskShadow = Color.FromHtml("#2E2A45");
+    private static readonly Color CloudNightShadow = Color.FromHtml("#111A2E");
 
-    private static readonly Color CloudDayRim = Color.FromHtml("#FFFDF8");
-    private static readonly Color CloudDawnRim = Color.FromHtml("#FFA374");
-    private static readonly Color CloudDuskRim = Color.FromHtml("#FF835B");
-    private static readonly Color CloudNightRim = Color.FromHtml("#A6BFE8");
+    private static readonly Color CloudDayRim = Color.FromHtml("#AAB9C6");
+    private static readonly Color CloudDawnRim = Color.FromHtml("#C88A6A");
+    private static readonly Color CloudDuskRim = Color.FromHtml("#BD7256");
+    private static readonly Color CloudNightRim = Color.FromHtml("#6A84AE");
 
-    private static readonly Color CloudDayHaze = Color.FromHtml("#7FA2C9");
+    private static readonly Color CloudDayHaze = Color.FromHtml("#4E6275");
     private static readonly Color CloudDawnHaze = Color.FromHtml("#7B6F93");
     private static readonly Color CloudDuskHaze = Color.FromHtml("#6B587E");
     private static readonly Color CloudNightHaze = Color.FromHtml("#1B2B4B");

@@ -243,7 +243,7 @@ internal sealed partial class WorldMapSceneBuilder
         {
             bool tacticalNordic = _activePlanetBodyKind == PlanetBodyKind.Terrestrial && !Session.HasSpaceEraUnlocked();
             Color validMoveColor = tacticalNordic
-                ? new Color(0.46f, 0.48f, 0.42f, 0.17f)
+                ? new Color(0.28f, 0.78f, 0.90f, 0.56f)
                 : new Color(0.26f, 0.74f, 0.82f, 0.52f);
             float outerMoveScale = tacticalNordic ? 0.92f : 0.90f;
             float innerMoveScale = tacticalNordic ? 0.88f : 0.83f;

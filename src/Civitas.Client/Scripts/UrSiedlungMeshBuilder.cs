@@ -103,7 +103,7 @@ internal static class UrSiedlungMeshBuilder
             CommitSurfaceIfNonEmpty(MossyStone, mesh, _mossyStoneMaterial!);
             CommitSurfaceIfNonEmpty(Granite, mesh, _graniteMaterial!);
             CommitSurfaceIfNonEmpty(Hide, mesh, _matteHideMaterial!);
-            CommitSurfaceIfNonEmpty(Emissive, mesh, UnitPbrMaterialLibrary.GetEmissiveMaterial(1.48f));
+            CommitSurfaceIfNonEmpty(Emissive, mesh, UnitPbrMaterialLibrary.GetEmissiveMaterial(1.05f));
             CommitSurfaceIfNonEmpty(Smoke, mesh, _smokeMaterial!);
             return mesh;
         }

@@ -19,8 +19,8 @@ internal static class SettlerFamilyMeshBuilder
     private static ShaderMaterial? _barkWoodMaterial;
     private static ShaderMaterial? _flintStoneMaterial;
 
-    private static readonly Color PlayerRing = Color.FromHtml("#5C5444");
-    private static readonly Color PlayerRingDark = Color.FromHtml("#3A352C");
+    private static readonly Color PlayerRing = Color.FromHtml("#3C9CB0");
+    private static readonly Color PlayerRingDark = Color.FromHtml("#235D6B");
     private static readonly Color RivalFaction = Color.FromHtml("#7E3D36");
     private static readonly Color RivalDarkRim = Color.FromHtml("#4A231F");
 
