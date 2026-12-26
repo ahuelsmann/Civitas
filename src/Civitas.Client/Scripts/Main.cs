@@ -74,6 +74,7 @@ public partial class Main : Node3D
     private int _capturePreviewFrameCountdown;
     private readonly LiveCompanionTelemetry _liveTelemetry = new();
     private bool _isLiveTelemetryInitialized;
+    private bool _isShowcaseMode;
     private (HexCoord SystemCoord, HexCoord PlanetCoord) _lastTelemetryPlanetKey;
 
     public override void _EnterTree()
@@ -84,12 +85,11 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         GetTree().AutoAcceptQuit = false;
+        if (SuperGrafikShowcaseController.TryLaunchIfRequested(this)) { _isShowcaseMode = true; return; }
         InitializeResponsiveUiScale();
         UserSettings startupSettings = LoadStartupUserSettings();
         SubscribeToLanguageChanges();
-
         SetupLightingAndEnvironment();
-
         ApplyCliSeedOverrideIfRequested(OS.GetCmdlineUserArgs());
         _sceneBuilder = _compositionRoot.CreateWorldMapSceneBuilder(_activeSeed);
         _sceneBuilder.SetVisualSkin(_activeVisualSkin);
@@ -256,7 +256,7 @@ public partial class Main : Node3D
 
     public override void _ExitTree()
     {
-        TeardownResponsiveUiScale();
+        if (!_isShowcaseMode) TeardownResponsiveUiScale();
         UnsubscribeFromLanguageChanges();
         UnsubscribeFromDomainEvents();
         TeardownAudio();

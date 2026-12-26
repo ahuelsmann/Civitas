@@ -81,3 +81,34 @@ Self-contained glTF 2.0 (`.glb`) 3D props with embedded `512x512` PBR maps sourc
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/Civitas.Client/assets/models/props/cc0_style4_nordic_pine.glb` | `Pine_5` (*Ultimate Stylized Nature Pack* / Poly Pizza `igSu0cPoBz`) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/igSu0cPoBz> ([Pack](https://quaternius.com/packs/ultimatestylizednature.html)) | 2026-12-26 | 1,646 tris (488 bark + 1,158 boughs) | 139.8 KB | Untouched original game-ready geometry normalized to Civitas world scale (`h=0.94`, rooted at `y=-0.032`); FBX metallic artifact cleared (`metallicFactor=0.0`), needle boughs set to `alphaMode=MASK` (`alphaCutoff=0.45`, `doubleSided=true`); embedded `512x512` normal-mapped dark bark (JPEG) and Nordic boreal spruce needles (RGBA PNG). |
 | `src/Civitas.Client/assets/models/props/cc0_style4_mossy_boulder.glb` | `rock_moss_set_01` (`rock_moss_set_01_rock03`) | Kless Gyzen (Poly Haven) | [CC0 1.0 Universal](https://polyhaven.com/license) | <https://polyhaven.com/a/rock_moss_set_01> | 2026-12-26 | 5,000 tris (2,741 verts) | 229.0 KB | Untouched original Poly Haven photogrammetry mesh normalized to Civitas world scale; 1K textures packed at `512x512` JPEG Q85. |
+
+## 7. Super-Grafik Vertical-Slice Showcase Assets (`--showcase-supergrafik`, 100 % CC0 1.0)
+
+Fetched and packed reproducibly by [`tools/assets/fetch_supergrafik_showcase_assets.py`](../tools/assets/fetch_supergrafik_showcase_assets.py) under **CC0 1.0 Universal (Public Domain Dedication)**.
+
+### 7.1 Poly Haven 2K/1K Photogrammetry PBR Texture Sets (`src/Civitas.Client/assets/textures/showcase/`)
+
+| Local Prefix | Poly Haven Asset ID | Resolution | Source URL | License | Usage |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `nordic_moss_*` (`albedo`, `normal`, `arm`) | `forest_ground_04` | 2K | <https://polyhaven.com/a/forest_ground_04> | [CC0 1.0 Universal](https://polyhaven.com/license) | Damp Nordic mossy forest floor terrain layer & monolith moss cap |
+| `nordic_mud_*` (`albedo`, `normal`, `arm`) | `brown_mud_leaves_01` | 2K | <https://polyhaven.com/a/brown_mud_leaves_01> | [CC0 1.0 Universal](https://polyhaven.com/license) | Worn camp clearing damp mud & footpaths |
+| `nordic_cliff_*` (`albedo`, `normal`, `arm`) | `rock_face_03` | 2K | <https://polyhaven.com/a/rock_face_03> | [CC0 1.0 Universal](https://polyhaven.com/license) | Triplanar granite cliff faces & megalithic stone circle monoliths |
+| `nordic_hide_*` (`albedo`, `normal`, `arm`) | `brown_leather` | 1K | <https://polyhaven.com/a/brown_leather> | [CC0 1.0 Universal](https://polyhaven.com/license) | A-frame hide hut canopy, hide drying rack, and donkey/stag PBR micro-normal re-shading |
+| `nordic_wool_*` (`albedo`, `normal`, `arm`) | `rough_linen` | 1K | <https://polyhaven.com/a/rough_linen> | [CC0 1.0 Universal](https://polyhaven.com/license) | Settler-Family & sheep wool matte PBR micro-normal & roughness re-shading |
+
+### 7.2 Photogrammetry & Game-Ready 3D Hero Models (`src/Civitas.Client/assets/models/showcase/`)
+
+| Local File | Source Asset / Pack | Author(s) | License | Source URL | Download Date |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `ph_tree_stump_01.glb` | `tree_stump_01` (1K glTF packed to `.glb`) | Poly Haven | [CC0 1.0 Universal](https://polyhaven.com/license) | <https://polyhaven.com/a/tree_stump_01> | 2026-12-26 |
+| `ph_fern_02.glb` | `fern_02` (1K glTF packed to `.glb`) | Poly Haven | [CC0 1.0 Universal](https://polyhaven.com/license) | <https://polyhaven.com/a/fern_02> | 2026-12-26 |
+| `settler_man.glb` | `Man` (*Animated Men*, 1,216 tris, rigged) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/HMnuH5geEG> | 2026-12-26 |
+| `settler_hunter.glb` | `Hooded Adventurer` (*RPG Characters*, 3,412 tris, rigged) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/y9KWOVG21R> | 2026-12-26 |
+| `settler_woman.glb` | `Woman in Dress` (*Animated Women*, 1,786 tris, rigged) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/zMyPlQXBzq> | 2026-12-26 |
+| `animal_donkey.glb` | `Donkey` (*Ultimate Animated Animals*, 1,868 tris, rigged) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/qmX6nhnvp7> | 2026-12-26 |
+| `animal_sheep.glb` | `Sheep` (*Ultimate Animated Animals*, 2,528 tris, rigged) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/rgJXF570ZK> | 2026-12-26 |
+| `animal_husky.glb` | `Husky` (*Ultimate Animated Animals*, 1,822 tris, rigged) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/wcWiuEqwzq> | 2026-12-26 |
+| `wildlife_stag.glb` | `Stag` (*Ultimate Animated Animals*, 1,933 tris, rigged) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/tQdzbZ1Cmw> | 2026-12-26 |
+| `prop_tent.glb` | `Tent` (*Survival Pack*, 784 tris) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/5Q7qIrfDxA> | 2026-12-26 |
+| `prop_bonfire.glb` | `Bonfire A` (*Survival Pack*, 602 tris) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/Azj9hJwwwG> | 2026-12-26 |
+| `prop_logs_pile.glb` | `Logs Pile` (*Survival / Nature*, 940 tris) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/fei4I7FfrJ> | 2026-12-26 |
