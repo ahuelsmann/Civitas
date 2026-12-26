@@ -249,17 +249,20 @@ internal static partial class BiomePropMeshBuilder
         ArrayMesh? sharedJunglePalmTrunkMesh = null;
         ArrayMesh? sharedJungleFernMesh = null;
 
-        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.ConiferChunks, "pine_tall_v1", "ForestPineV1", propMat, tintAsNeutralMultiplier: true))
+        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.ConiferChunks, "cc0_style4_nordic_pine", "ForestPineV1", propMat, tintAsNeutralMultiplier: true) &&
+            !TryAttachGlbTreeChunks(propModelsRoot, batch.ConiferChunks, "pine_tall_v1", "ForestPineV1", propMat, tintAsNeutralMultiplier: true))
         {
             AttachWoodlandChunkPairs(propModelsRoot, batch.ConiferChunks, "ForestConifer", () => foliageMat, () => barkMat, () => sharedConiferMesh ??= BuildConiferCanopyPrototype(), () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
         }
 
-        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.PineAltChunks, "pine_tall_v2", "ForestPineV2", propMat, tintAsNeutralMultiplier: true))
+        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.PineAltChunks, "cc0_style4_nordic_pine", "ForestPineV2", propMat, tintAsNeutralMultiplier: true) &&
+            !TryAttachGlbTreeChunks(propModelsRoot, batch.PineAltChunks, "pine_tall_v2", "ForestPineV2", propMat, tintAsNeutralMultiplier: true))
         {
             AttachWoodlandChunkPairs(propModelsRoot, batch.PineAltChunks, "ForestPineAlt", () => foliageMat, () => barkMat, () => sharedConiferMesh ??= BuildConiferCanopyPrototype(), () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
         }
 
-        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.TallCypressChunks, "cypress_slender_v1", "ForestCypress", propMat, tintAsNeutralMultiplier: true))
+        if (!TryAttachGlbTreeChunks(propModelsRoot, batch.TallCypressChunks, "cc0_style4_nordic_pine", "ForestCypress", propMat, tintAsNeutralMultiplier: true) &&
+            !TryAttachGlbTreeChunks(propModelsRoot, batch.TallCypressChunks, "cypress_slender_v1", "ForestCypress", propMat, tintAsNeutralMultiplier: true))
         {
             AttachWoodlandChunkPairs(propModelsRoot, batch.TallCypressChunks, "ForestTallCypress", () => foliageMat, () => barkMat, () => sharedTallCypressMesh ??= BuildTallCypressCanopyPrototype(), () => sharedTrunkMesh ??= BuildTreeTrunkPrototype());
         }
@@ -284,7 +287,10 @@ internal static partial class BiomePropMeshBuilder
             _ = TryAttachFoliageCardChunks(propModelsRoot, undergrowth.FernChunks, FoliageCardFactory.FernFrondLayer, 0.28f, 0.24f, "MicroScatter_ForestFerns", cardMat);
             _ = TryAttachGlbTreeChunks(propModelsRoot, undergrowth.BushChunks, "bush_cluster_v1", "MicroScatter_ForestBushes", microMat, tintAsNeutralMultiplier: false);
             _ = TryAttachGlbTreeChunks(propModelsRoot, undergrowth.LogChunks, "fallen_log_v1", "MicroScatter_ForestLogs", microMat, tintAsNeutralMultiplier: false);
-            _ = TryAttachGlbTreeChunks(propModelsRoot, undergrowth.BoulderChunks, "boulder_outcrop_v1", "MicroScatter_ForestBoulders", microMat, tintAsNeutralMultiplier: false);
+            if (!TryAttachGlbTreeChunks(propModelsRoot, undergrowth.BoulderChunks, "cc0_style4_mossy_boulder", "MicroScatter_ForestBoulders", microMat, tintAsNeutralMultiplier: false))
+            {
+                _ = TryAttachGlbTreeChunks(propModelsRoot, undergrowth.BoulderChunks, "boulder_outcrop_v1", "MicroScatter_ForestBoulders", microMat, tintAsNeutralMultiplier: false);
+            }
         }
 
         if (!TryAttachGlbTreeChunks(propModelsRoot, batch.JungleCanopyChunks, "jungle_umbrella_v1", "JungleUmbrella", propMat, tintAsNeutralMultiplier: true))

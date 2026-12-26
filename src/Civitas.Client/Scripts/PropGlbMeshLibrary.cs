@@ -22,8 +22,15 @@ internal static class PropGlbMeshLibrary
         "res://assets/models/props/stoneage_wildlife.glb",
     ];
 
+    private static readonly string[] NativePbrPackPaths =
+    [
+        "res://assets/models/props/cc0_style4_nordic_pine.glb",
+        "res://assets/models/props/cc0_style4_mossy_boulder.glb",
+    ];
+
     private static readonly object LoadLock = new();
     private static readonly Dictionary<string, PropMeshPair> Variants = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, Mesh> NativePbrVariants = new(StringComparer.Ordinal);
     private static bool _loaded;
 
     public static int LoadedVariantCount
@@ -45,6 +52,22 @@ internal static class PropGlbMeshLibrary
         {
             return Variants.TryGetValue(variantName, out pair);
         }
+    }
+
+    public static bool TryGetNativePbrVariant(string variantName, out Mesh mesh)
+    {
+        EnsureLoaded();
+        lock (LoadLock)
+        {
+            if (NativePbrVariants.TryGetValue(variantName, out Mesh? found) && found is not null)
+            {
+                mesh = found;
+                return true;
+            }
+        }
+
+        mesh = null!;
+        return false;
     }
 
     public static bool AppendVariantToSurfaces(
@@ -156,10 +179,15 @@ internal static class PropGlbMeshLibrary
             _loaded = true;
             foreach (string path in PackPaths)
             {
-                LoadPack(path);
+                LoadPack(path, nativePbr: false);
             }
 
-            GD.Print($"PropGlbMeshLibrary: Loaded {Variants.Count} sculpted Stone Age & Antiquity prop variants from {PackPaths.Length} GLB packs.");
+            foreach (string path in NativePbrPackPaths)
+            {
+                LoadPack(path, nativePbr: true);
+            }
+
+            GD.Print($"PropGlbMeshLibrary: Loaded {Variants.Count} sculpted Stone Age & Antiquity prop variants from {PackPaths.Length} GLB packs and {NativePbrVariants.Count} native CC0 PBR GLB variants.");
         }
     }
 
@@ -173,12 +201,18 @@ internal static class PropGlbMeshLibrary
                 pair.EmissiveMesh?.Dispose();
             }
 
+            foreach (Mesh nativeMesh in NativePbrVariants.Values)
+            {
+                nativeMesh.Dispose();
+            }
+
             Variants.Clear();
+            NativePbrVariants.Clear();
             _loaded = false;
         }
     }
 
-    private static void LoadPack(string resourcePath)
+    private static void LoadPack(string resourcePath, bool nativePbr)
     {
         Node? root = null;
         try
@@ -224,11 +258,44 @@ internal static class PropGlbMeshLibrary
                 return;
             }
 
-            ExtractMeshVariants(root);
+            if (nativePbr)
+            {
+                ExtractNativePbrVariants(root);
+            }
+            else
+            {
+                ExtractMeshVariants(root);
+            }
         }
         finally
         {
             root?.Free();
+        }
+    }
+
+    private static void ExtractNativePbrVariants(Node node)
+    {
+        if (node is MeshInstance3D meshInstance &&
+            meshInstance.Mesh is not null &&
+            meshInstance.Mesh.GetSurfaceCount() > 0 &&
+            !string.IsNullOrWhiteSpace(meshInstance.Name))
+        {
+            string key = meshInstance.Name.ToString();
+            Mesh mesh = meshInstance.Mesh;
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                if (mesh.SurfaceGetMaterial(s) is BaseMaterial3D baseMat)
+                {
+                    baseMat.VertexColorUseAsAlbedo = true;
+                }
+            }
+
+            NativePbrVariants[key] = mesh;
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            ExtractNativePbrVariants(child);
         }
     }
 

@@ -119,7 +119,8 @@ internal static partial class BiomePropMeshBuilder
         foreach (((BiomeClusterKind kind, int cx, int cz), List<ClusterPlacement> placements) in batch.Chunks)
         {
             if (placements.Count == 0 ||
-                (kind == BiomeClusterKind.CoastalLighthouse && !allowCoastalLighthouses))
+                (kind == BiomeClusterKind.CoastalLighthouse && !allowCoastalLighthouses) ||
+                TryAttachNativePbrClusterMultiMesh(propModelsRoot, kind, cx, cz, placements))
             {
                 continue;
             }

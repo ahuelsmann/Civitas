@@ -86,6 +86,13 @@ internal static partial class BiomePropMeshBuilder
             return true;
         }
 
+        if (PropGlbMeshLibrary.TryGetNativePbrVariant(glbVariantName, out Mesh nativeMesh) &&
+            nativeMesh.GetSurfaceCount() > 0)
+        {
+            AttachNativePbrTreeChunks(propModelsRoot, chunks, nativeMesh, nodePrefix);
+            return true;
+        }
+
         if (!PropGlbMeshLibrary.TryGetVariant(glbVariantName, out PropGlbMeshLibrary.PropMeshPair pair) ||
             pair.ShadedMesh.GetSurfaceCount() == 0)
         {
@@ -135,6 +142,54 @@ internal static partial class BiomePropMeshBuilder
         }
 
         return true;
+    }
+
+    private static void AttachNativePbrTreeChunks(
+        Node3D propModelsRoot,
+        Dictionary<(int Col, int Row), List<TreePlacement>> chunks,
+        Mesh nativeMesh,
+        string nodePrefix)
+    {
+        foreach (((int cx, int cz), List<TreePlacement> list) in chunks)
+        {
+            if (list.Count == 0)
+            {
+                continue;
+            }
+
+            var multiMesh = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseColors = true,
+                Mesh = nativeMesh,
+                InstanceCount = list.Count,
+            };
+
+            var minB = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            var maxB = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                TreePlacement p = list[i];
+                multiMesh.SetInstanceTransform(i, p.Transform);
+                // Keep near-white multiplier so authentic PolyHaven CC0 PBR textures render at full fidelity
+                // with subtle natural per-instance variation.
+                float v = Math.Clamp(0.84f + (p.FoliageColor.G * 0.16f), 0.84f, 1.0f);
+                multiMesh.SetInstanceColor(i, new Color(v, Math.Min(1.0f, v * 1.02f), v * 0.98f));
+
+                Vector3 o = p.Transform.Origin;
+                minB = new Vector3(MathF.Min(minB.X, o.X), MathF.Min(minB.Y, o.Y), MathF.Min(minB.Z, o.Z));
+                maxB = new Vector3(MathF.Max(maxB.X, o.X), MathF.Max(maxB.Y, o.Y), MathF.Max(maxB.Z, o.Z));
+            }
+
+            propModelsRoot.AddChild(new MultiMeshInstance3D
+            {
+                Name = $"{nodePrefix}_{cx}_{cz}",
+                Multimesh = multiMesh,
+                CustomAabb = new Aabb(minB - new Vector3(1.5f, 1.5f, 1.5f), (maxB - minB) + new Vector3(3.0f, 3.8f, 3.0f)),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            });
+        }
     }
 
     private static bool TryAttachFoliageCardChunks(

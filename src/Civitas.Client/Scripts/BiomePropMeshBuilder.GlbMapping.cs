@@ -104,4 +104,59 @@ internal static partial class BiomePropMeshBuilder
 
     private static bool IsStoneAgePropPbrClusterKind(BiomeClusterKind kind) =>
         ResolveGlbVariantName(kind) is not null;
+
+    private static bool TryAttachNativePbrClusterMultiMesh(
+        Node3D propModelsRoot,
+        BiomeClusterKind kind,
+        int cx,
+        int cz,
+        List<ClusterPlacement> placements)
+    {
+        string? nativeKey = kind switch
+        {
+            BiomeClusterKind.TerrestrialBoulderOutcrop => "cc0_style4_mossy_boulder",
+            BiomeClusterKind.TundraBorealPines or BiomeClusterKind.AlpinePine or BiomeClusterKind.GrasslandCypress => "cc0_style4_nordic_pine",
+            _ => null,
+        };
+
+        if (nativeKey is null ||
+            !PropGlbMeshLibrary.TryGetNativePbrVariant(nativeKey, out Mesh nativeMesh) ||
+            nativeMesh.GetSurfaceCount() == 0)
+        {
+            return false;
+        }
+
+        var multiMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = nativeMesh,
+            InstanceCount = placements.Count,
+        };
+
+        var minB = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        var maxB = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+
+        for (int i = 0; i < placements.Count; i++)
+        {
+            ClusterPlacement p = placements[i];
+            multiMesh.SetInstanceTransform(i, p.Transform);
+            float v = Math.Clamp(0.86f + (p.ShadedColor.G * 0.14f), 0.86f, 1.0f);
+            multiMesh.SetInstanceColor(i, new Color(v, v, v));
+
+            Vector3 o = p.Transform.Origin;
+            minB = new Vector3(MathF.Min(minB.X, o.X), MathF.Min(minB.Y, o.Y), MathF.Min(minB.Z, o.Z));
+            maxB = new Vector3(MathF.Max(maxB.X, o.X), MathF.Max(maxB.Y, o.Y), MathF.Max(maxB.Z, o.Z));
+        }
+
+        propModelsRoot.AddChild(new MultiMeshInstance3D
+        {
+            Name = $"ExoticCluster_{kind}_{cx}_{cz}_NativePbr",
+            Multimesh = multiMesh,
+            CustomAabb = new Aabb(minB - new Vector3(1.5f, 1.5f, 1.5f), (maxB - minB) + new Vector3(3.0f, 3.8f, 3.0f)),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        });
+
+        return true;
+    }
 }
