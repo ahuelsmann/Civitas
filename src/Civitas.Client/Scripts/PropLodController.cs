@@ -15,6 +15,9 @@ internal sealed class PropLodController : IDisposable
     private const float FullVisibleOrtho = 18.0f;
     private const float CullOrtho = 24.5f;
 
+    private readonly PlanetSceneryMeshLod _treeMeshes = new();
+    private PlanetSceneryMeshLod.Detail _treeDetail;
+    private Node3D? _lastTreeRoot;
     private ShaderMaterial? _propMaterial;
     private ShaderMaterial? _microScatterMaterial;
     private ShaderMaterial? _foliageCardMaterial;
@@ -29,6 +32,8 @@ internal sealed class PropLodController : IDisposable
     public ShaderMaterial GetPropMaterial()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        // This is called by planet construction, before the first interactive zoom.
+        _treeMeshes.Prepare();
         return _propMaterial ??= PropPbrShaderFactory.CreatePropPbrMaterial(
             _terrainSurfaceStyle,
             PropPbrLayer.GraniteRock,
@@ -86,6 +91,11 @@ internal sealed class PropLodController : IDisposable
         {
             _lastLodRoot = null;
         }
+
+        if (ReferenceEquals(_lastTreeRoot, root))
+        {
+            _lastTreeRoot = null;
+        }
     }
 
     public void UpdateZoomLod(Node3D? propModelsRoot, MapScale activeScale, float orthoSize, bool isSymbolic2DMode)
@@ -95,7 +105,13 @@ internal sealed class PropLodController : IDisposable
             return;
         }
 
-        bool shouldShow = activeScale == MapScale.Planet && !isSymbolic2DMode && orthoSize < CullOrtho;
+        bool canShowDetail = activeScale == MapScale.Planet && !isSymbolic2DMode;
+        if (propModelsRoot is PlanetSceneryRoot sceneryRoot)
+        {
+            UpdateTreeDetail(sceneryRoot, canShowDetail, orthoSize);
+        }
+
+        bool shouldShow = canShowDetail && orthoSize < CullOrtho;
         float targetScale = shouldShow
             ? Math.Clamp((CullOrtho - orthoSize) / (CullOrtho - FullVisibleOrtho), 0.0f, 1.0f)
             : 0.0f;
@@ -141,6 +157,27 @@ internal sealed class PropLodController : IDisposable
         }
     }
 
+    private void UpdateTreeDetail(PlanetSceneryRoot root, bool canShowDetail, float orthoSize)
+    {
+        PlanetSceneryMeshLod.Detail detail = canShowDetail
+            ? PlanetSceneryMeshLod.Resolve(_treeDetail, orthoSize)
+            : PlanetSceneryMeshLod.Detail.Original;
+        if (_treeDetail == detail && ReferenceEquals(_lastTreeRoot, root))
+        {
+            return;
+        }
+
+        _treeDetail = detail;
+        _lastTreeRoot = root;
+        foreach (Node child in root.GetSceneryBatches())
+        {
+            if (child is MultiMeshInstance3D batch)
+            {
+                _treeMeshes.Apply(batch, detail);
+            }
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -149,6 +186,8 @@ internal sealed class PropLodController : IDisposable
         }
 
         _disposed = true;
+        _treeMeshes.Dispose();
+        _lastTreeRoot = null;
         _propMaterial?.Dispose();
         _propMaterial = null;
         _microScatterMaterial?.Dispose();
