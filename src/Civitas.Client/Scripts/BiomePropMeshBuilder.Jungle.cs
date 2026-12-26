@@ -10,6 +10,7 @@ internal static partial class BiomePropMeshBuilder
         List<TreePlacement> jungleEmergentTarget,
         List<TreePlacement> junglePalmTarget,
         List<TreePlacement> jungleFernTarget,
+        List<TreePlacement> nordicConiferTarget,
         ContinuousTerrainField field,
         Vector3 hexCenter,
         float hexRadius,
@@ -62,16 +63,24 @@ internal static partial class BiomePropMeshBuilder
             var basis = Basis.Identity.Rotated(Vector3.Up, yaw).Scaled(new Vector3(scaleW, scaleH, scaleW));
             var xform = new Transform3D(basis, new Vector3(wx, wy - 0.018f, wz));
 
-            bool isEmergentKapok = ((i + variant.Index) % 7 == 0) && ((rng & 3u) != 0u);
-            bool isPalm = !isEmergentKapok && (((i + variant.Index) % 4 == 0) || ((rng & 7u) == 0u));
+            uint mixedRoll = (rng >> 3) % 100u;
+            bool isNordicSpruce = mixedRoll < 42u;
+            bool isEmergentKapok = !isNordicSpruce && ((i + variant.Index) % 7 == 0) && ((rng & 3u) != 0u);
+            bool isPalm = !isNordicSpruce && !isEmergentKapok && (((i + variant.Index) % 4 == 0) || ((rng & 7u) == 0u));
             var placement = new TreePlacement
             {
                 Transform = xform,
-                FoliageColor = isPalm ? ResolveJunglePalmTint(rng) : ResolveJungleCanopyTint(rng),
+                FoliageColor = isNordicSpruce
+                    ? ResolveConiferTint(rng)
+                    : (isPalm ? ResolveJunglePalmTint(rng) : ResolveJungleCanopyTint(rng)),
                 TrunkColor = ResolveTrunkTint(rng),
             };
 
-            if (isEmergentKapok)
+            if (isNordicSpruce)
+            {
+                nordicConiferTarget.Add(placement);
+            }
+            else if (isEmergentKapok)
             {
                 jungleEmergentTarget.Add(placement);
             }

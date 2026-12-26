@@ -179,12 +179,14 @@ internal static partial class BiomePropMeshBuilder
                     List<TreePlacement> chunkEmergents = GetOrCreateTreeChunk(jungleEmergentChunks, chunkKey, 64);
                     List<TreePlacement> chunkPalms = GetOrCreateTreeChunk(junglePalmChunks, chunkKey, 128);
                     List<TreePlacement> chunkFerns = GetOrCreateTreeChunk(jungleFernChunks, chunkKey, 128);
+                    List<TreePlacement> chunkNordicConifers = GetOrCreateTreeChunk(coniferChunks, chunkKey, 192);
 
                     CollectJungleTileFlora(
                         chunkCanopies,
                         chunkEmergents,
                         chunkPalms,
                         chunkFerns,
+                        chunkNordicConifers,
                         field,
                         hexCenter,
                         hexRadius,
@@ -507,8 +509,8 @@ internal static partial class BiomePropMeshBuilder
             var xform = new Transform3D(basis, new Vector3(wx, wy - 0.018f, wz));
 
             uint speciesRoll = (rng >> 3) % 100u;
-            bool isBirch = hasBirchMix && ((rng & 3u) == 0u);
-            if (speciesRoll < 14u)
+            bool isBirch = hasBirchMix && ((rng & 7u) == 0u);
+            if (speciesRoll < 6u)
             {
                 blossomTarget.Add(new TreePlacement
                 {
@@ -517,7 +519,7 @@ internal static partial class BiomePropMeshBuilder
                     TrunkColor = ResolveTrunkTint(rng),
                 });
             }
-            else if (speciesRoll < 34u)
+            else if (speciesRoll < 24u)
             {
                 broadOakTarget.Add(new TreePlacement
                 {
@@ -526,7 +528,7 @@ internal static partial class BiomePropMeshBuilder
                     TrunkColor = ResolveTrunkTint(rng),
                 });
             }
-            else if (isBirch || speciesRoll < 50u)
+            else if (isBirch || speciesRoll < 35u)
             {
                 broadleafTarget.Add(new TreePlacement
                 {
@@ -535,7 +537,7 @@ internal static partial class BiomePropMeshBuilder
                     TrunkColor = isBirch ? Color.FromHtml("#D2CCB8") : ResolveTrunkTint(rng),
                 });
             }
-            else if (speciesRoll < 65u)
+            else if (speciesRoll < 53u)
             {
                 tallCypressTarget.Add(new TreePlacement
                 {
@@ -544,7 +546,7 @@ internal static partial class BiomePropMeshBuilder
                     TrunkColor = ResolveTrunkTint(rng),
                 });
             }
-            else if (speciesRoll < 82u)
+            else if (speciesRoll < 75u)
             {
                 pineAltTarget.Add(new TreePlacement
                 {

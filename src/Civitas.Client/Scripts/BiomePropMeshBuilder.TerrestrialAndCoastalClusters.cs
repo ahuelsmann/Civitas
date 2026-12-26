@@ -207,9 +207,9 @@ internal static partial class BiomePropMeshBuilder
                     uint hillRoll = (hHill >> 4) % 100u;
                     BiomeClusterKind hillKind = hillRoll switch
                     {
-                        < 30u => BiomeClusterKind.TerrestrialBoulderOutcrop,
-                        < 56u => BiomeClusterKind.TerrestrialBoulderSlab,
-                        < 76u => BiomeClusterKind.TerrestrialBoulderErratic,
+                        < 28u => BiomeClusterKind.TerrestrialBoulderOutcrop,
+                        < 48u => BiomeClusterKind.TerrestrialBoulderSlab,
+                        < 64u => BiomeClusterKind.TerrestrialBoulderErratic,
                         < 86u => BiomeClusterKind.AlpinePine,
                         < 94u => BiomeClusterKind.StoneAgeStoneCircle,
                         _ => BiomeClusterKind.StoneAgeDolmen,
@@ -300,6 +300,7 @@ internal static partial class BiomePropMeshBuilder
                         < 5u => BiomeClusterKind.StoneAgeHut,
                         < 7u => BiomeClusterKind.StoneAgeTent,
                         < 10u => BiomeClusterKind.AntiqueTempleRuins,
+                        < 28u => BiomeClusterKind.AlpinePine,
                         _ => null,
                     }
                     : roll switch
@@ -308,6 +309,7 @@ internal static partial class BiomePropMeshBuilder
                         < 5u => BiomeClusterKind.StoneAgeTent,
                         < 7u => BiomeClusterKind.StoneAgeHut,
                         < 10u => BiomeClusterKind.AntiqueBrokenColumns,
+                        < 24u => BiomeClusterKind.AlpinePine,
                         _ => null,
                     };
                 if (kind is { } grassKind)
@@ -315,6 +317,7 @@ internal static partial class BiomePropMeshBuilder
                     float s = 0.88f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.34f);
                     Color grassPropTint = grassKind switch
                     {
+                        BiomeClusterKind.AlpinePine => Color.FromHtml("#4A5C48"),
                         BiomeClusterKind.StoneAgeHut or BiomeClusterKind.StoneAgeTent or BiomeClusterKind.StoneAgeCampfire => Color.FromHtml("#5B634E"),
                         _ => Color.FromHtml("#787E74"),
                     };
