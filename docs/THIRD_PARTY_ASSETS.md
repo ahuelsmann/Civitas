@@ -112,3 +112,12 @@ Fetched and packed reproducibly by [`tools/assets/fetch_supergrafik_showcase_ass
 | `prop_tent.glb` | `Tent` (*Survival Pack*, 784 tris) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/5Q7qIrfDxA> | 2026-12-26 |
 | `prop_bonfire.glb` | `Bonfire A` (*Survival Pack*, 602 tris) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/Azj9hJwwwG> | 2026-12-26 |
 | `prop_logs_pile.glb` | `Logs Pile` (*Survival / Nature*, 940 tris) | Tomás Laulhé (Quaternius) | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) | <https://poly.pizza/m/fei4I7FfrJ> | 2026-12-26 |
+
+### 7.3 AI Image-to-3D Hero Models (`microsoft/TRELLIS-image-large`, MIT License)
+
+Generated on `2026-12-26` from project-owned Style 4 ("Rau-Prähistorisch Nordisch") concept art via `microsoft/TRELLIS-image-large` ([MIT License](https://huggingface.co/microsoft/TRELLIS-image-large)) with UV-mapped `1024x1024` baked PBR textures (`simplify=0.95`):
+
+| Local File | Generator Model | Source Concept | License | Generated Date | Triangle Count | File Size | Usage |
+| :--- | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
+| `src/Civitas.Client/assets/models/showcase/trellis_nordic_hut.glb` | `microsoft/TRELLIS-image-large` | Project-owned concept art (`hero_concept_nordic_hut_i23d`) | [MIT](https://huggingface.co/microsoft/TRELLIS-image-large) | 2026-12-26 | 34,001 tris (27,543 verts) | 2,295.3 KB | Hero Ur-Siedlung Nordic A-Frame Hut (native baked PBR textures + rising chimney smoke) |
+| `src/Civitas.Client/assets/models/showcase/trellis_nordic_father.glb` | `microsoft/TRELLIS-image-large` | Project-owned concept art (`hero_concept_nordic_father_i23d`) | [MIT](https://huggingface.co/microsoft/TRELLIS-image-large) | 2026-12-26 | 15,491 tris (11,834 verts) | 1,725.4 KB | Hero Settler Father beside the hearth campfire (native baked PBR textures) |

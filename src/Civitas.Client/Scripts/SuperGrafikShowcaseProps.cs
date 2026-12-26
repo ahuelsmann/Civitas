@@ -31,8 +31,8 @@ internal static partial class SuperGrafikShowcaseProps
         BuildMegalithicStoneCircle(root, mossyGraniteMat, new Vector3(5.6f, 0.0f, -4.6f));
         BuildSteppingStonePath(root, mossyGraniteMat, new Vector2(0.8f, -0.3f), new Vector2(4.9f, -3.9f));
 
-        // 2. Hero A-Frame Hide-and-Timber Hut (left-center facing campfire)
-        BuildHideAFrameHut(root, hideAlbedo, hideNormal, hideArm, new Vector3(-3.8f, 0.0f, -1.1f), 0.52f);
+        // 2. Hero Ur-Siedlung Nordic A-Frame Hut (Microsoft TRELLIS MIT PBR GLB, native baked textures!)
+        PlaceTrellisNordicHut(root, new Vector3(-3.8f, 0.0f, -1.1f), 0.52f);
 
         // 3. Hero Blazing Hearth Campfire (center)
         (OmniLight3D fireLight, Node3D flameRoot) = BuildCampfireHearth(root, mossyGraniteMat, flameMat, new Vector3(0.0f, 0.0f, 0.35f));
@@ -42,11 +42,11 @@ internal static partial class SuperGrafikShowcaseProps
             new Vector3(-5.5f, 0.0f, 0.45f), 0.35f, 0.72f, hideNormal, hideArm, new Color(0.55f, 0.44f, 0.34f));
         BuildCampDetails(root, hideAlbedo, hideNormal, hideArm);
 
-        // 5. Settler-Family & Livestock (Quaternius CC0 GLBs upgraded with PolyHaven wool/hide PBR!)
-        Node3D? father = PlaceGlbProp(root, "res://assets/models/showcase/settler_hunter.glb", "SettlerFather",
-            new Vector3(1.65f, 0.0f, -0.55f), -1.15f, 1.82f, woolNormal, woolArm, new Color(0.58f, 0.50f, 0.43f));
-        OmniLight3D torchLight = AttachSpearAndCampWarmth(root, new Vector3(1.22f, 0.0f, -0.35f));
-        if (father is not null) PlayIdleAnimationIfPresent(father, 0.35);
+        // 5. Settler-Family & Livestock (TRELLIS Hero Father + Quaternius CC0 family/animals!)
+        Node3D? father = PlaceGlbProp(root, "res://assets/models/showcase/trellis_nordic_father.glb", "SettlerFather",
+            new Vector3(1.65f, 0.0f, -0.55f), -1.15f, 1.85f, null, null, null);
+        OmniLight3D torchLight = CreateHutDoorwayWarmBounce(root);
+        if (father is not null) EnableShadowsRecursive(father);
 
         Node3D? mother = PlaceGlbProp(root, "res://assets/models/showcase/settler_woman.glb", "SettlerMother",
             new Vector3(2.35f, 0.0f, 0.95f), -1.95f, 1.66f, woolNormal, woolArm, new Color(0.54f, 0.46f, 0.39f));
@@ -220,102 +220,23 @@ internal static partial class SuperGrafikShowcaseProps
         }
     }
 
-    private static void BuildHideAFrameHut(
-        Node3D root,
-        Texture2D hideAlbedo,
-        Texture2D hideNormal,
-        Texture2D hideArm,
-        Vector3 pos,
-        float yaw)
+    private static void PlaceTrellisNordicHut(Node3D root, Vector3 pos, float yaw)
     {
-        float groundY = SuperGrafikShowcaseTerrain.EvaluateHeight(pos.X, pos.Z);
-        var hut = new Node3D
+        Node3D? hut = PlaceGlbProp(
+            root,
+            "res://assets/models/showcase/trellis_nordic_hut.glb",
+            "NordicHideAFrameHut",
+            pos,
+            yaw,
+            2.95f,
+            detailNormal: null,
+            detailArm: null,
+            nordicTint: null);
+        if (hut is not null)
         {
-            Name = "NordicHideAFrameHut",
-            Position = new Vector3(pos.X, groundY - 0.06f, pos.Z),
-            Rotation = new Vector3(0.0f, yaw, 0.0f),
-        };
-        root.AddChild(hut);
-
-        var hideMat = new StandardMaterial3D
-        {
-            AlbedoTexture = hideAlbedo,
-            AlbedoColor = new Color(0.54f, 0.45f, 0.37f),
-            NormalEnabled = true,
-            NormalTexture = hideNormal,
-            NormalScale = 1.45f,
-            RoughnessTexture = hideArm,
-            RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Green,
-            Roughness = 0.94f,
-            AOEnabled = true,
-            AOTexture = hideArm,
-            AOTextureChannel = BaseMaterial3D.TextureChannel.Red,
-            Metallic = 0.0f,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            Uv1Scale = new Vector3(2.2f, 2.2f, 1.0f),
-        };
-
-        var timberMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.24f, 0.18f, 0.13f),
-            NormalEnabled = true,
-            NormalTexture = hideNormal,
-            NormalScale = 1.2f,
-            Roughness = 0.95f,
-            Metallic = 0.0f,
-        };
-
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        const float halfW = 1.58f;
-        const float halfL = 1.92f;
-        const float ridgeH = 2.52f;
-
-        Vector3 fl = new(-halfW, 0.0f, halfL);
-        Vector3 fr = new(halfW, 0.0f, halfL);
-        Vector3 bl = new(-halfW, 0.0f, -halfL);
-        Vector3 br = new(halfW, 0.0f, -halfL);
-        Vector3 rf = new(0.0f, ridgeH, halfL * 0.92f);
-        Vector3 rb = new(0.0f, ridgeH, -halfL * 0.92f);
-
-        AddQuad(st, fl, bl, rb, rf);
-        AddQuad(st, br, fr, rf, rb);
-        st.SetUV(new Vector2(0, 1)); st.AddVertex(bl);
-        st.SetUV(new Vector2(1, 1)); st.AddVertex(br);
-        st.SetUV(new Vector2(0.5f, 0)); st.AddVertex(rb);
-
-        Vector3 doorL = new(-0.56f, 0.0f, halfL);
-        Vector3 doorLT = new(-0.46f, 1.52f, halfL * 0.96f);
-        Vector3 doorR = new(0.56f, 0.0f, halfL);
-        Vector3 doorRT = new(0.46f, 1.52f, halfL * 0.96f);
-        AddQuad(st, fl, doorL, doorLT, rf);
-        AddQuad(st, doorR, fr, rf, doorRT);
-        st.SetUV(new Vector2(0.3f, 0.4f)); st.AddVertex(doorLT);
-        st.SetUV(new Vector2(0.7f, 0.4f)); st.AddVertex(doorRT);
-        st.SetUV(new Vector2(0.5f, 0.0f)); st.AddVertex(rf);
-
-        st.GenerateNormals();
-        st.GenerateTangents();
-        hut.AddChild(new MeshInstance3D { Name = "HideCanopy", Mesh = st.Commit(), MaterialOverride = hideMat });
-
-        var darkMat = new StandardMaterial3D { AlbedoColor = new Color(0.04f, 0.03f, 0.025f), Roughness = 1.0f };
-        hut.AddChild(new MeshInstance3D
-        {
-            Name = "InteriorShadow",
-            Mesh = new BoxMesh { Size = new Vector3(1.15f, 1.45f, 0.15f) },
-            MaterialOverride = darkMat,
-            Position = new Vector3(0.0f, 0.72f, halfL - 0.55f),
-        });
-
-        float[] zOffsets = [-1.75f, -0.60f, 0.60f, 1.78f];
-        foreach (float zOff in zOffsets)
-        {
-            AddTimberPole(hut, timberMat, new Vector3(-halfW - 0.08f, 0.0f, zOff), new Vector3(0.28f, ridgeH + 0.42f, zOff), 0.065f);
-            AddTimberPole(hut, timberMat, new Vector3(halfW + 0.08f, 0.0f, zOff), new Vector3(-0.28f, ridgeH + 0.42f, zOff), 0.065f);
+            EnableShadowsRecursive(hut);
+            hut.AddChild(CreateSmokeParticles("HutChimneySmoke", new Vector3(0.0f, 2.80f, -0.20f), 0.42f, 22));
         }
-
-        AddTimberPole(hut, timberMat, new Vector3(0.0f, ridgeH + 0.05f, -halfL - 0.25f), new Vector3(0.0f, ridgeH + 0.05f, halfL + 0.25f), 0.075f);
-        hut.AddChild(CreateSmokeParticles("HutChimneySmoke", new Vector3(0.0f, ridgeH + 0.1f, -0.25f), 0.42f, 22));
     }
 
     private static (OmniLight3D FireLight, Node3D FlameRoot) BuildCampfireHearth(
@@ -394,23 +315,9 @@ internal static partial class SuperGrafikShowcaseProps
         return (fireLight, flameRoot);
     }
 
-    private static OmniLight3D AttachSpearAndCampWarmth(Node3D root, Vector3 pos)
+    private static OmniLight3D CreateHutDoorwayWarmBounce(Node3D root)
     {
-        float wy = SuperGrafikShowcaseTerrain.EvaluateHeight(pos.X, pos.Z);
-        var holder = new Node3D { Name = "NordicSpear", Position = new Vector3(pos.X, wy, pos.Z) };
-        root.AddChild(holder);
-
-        var woodMat = new StandardMaterial3D { AlbedoColor = new Color(0.26f, 0.18f, 0.11f), Roughness = 0.92f };
-        var flintMat = new StandardMaterial3D { AlbedoColor = new Color(0.45f, 0.48f, 0.52f), Roughness = 0.55f, Metallic = 0.15f };
-        AddTimberPole(holder, woodMat, Vector3.Zero, new Vector3(-0.08f, 2.20f, 0.05f), 0.024f);
-        holder.AddChild(new MeshInstance3D
-        {
-            Mesh = new PrismMesh { Size = new Vector3(0.09f, 0.28f, 0.03f) },
-            MaterialOverride = flintMat,
-            Position = new Vector3(-0.08f, 2.34f, 0.05f),
-        });
-
-        // Subtle warm ground bounce fill near the hut doorway (no floating streetlamp pole!)
+        // Subtle warm ground bounce fill near the hut doorway (TRELLIS SettlerFather carries his own sculpted spear!)
         var bounceLight = new OmniLight3D
         {
             Name = "HutDoorwayWarmBounce",

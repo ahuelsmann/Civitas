@@ -403,14 +403,17 @@ internal static partial class SuperGrafikShowcaseProps
         parent.AddChild(pole);
     }
 
-    private static void AddQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+    private static void EnableShadowsRecursive(Node node)
     {
-        st.SetUV(new Vector2(0, 1)); st.AddVertex(a);
-        st.SetUV(new Vector2(1, 1)); st.AddVertex(b);
-        st.SetUV(new Vector2(1, 0)); st.AddVertex(c);
-        st.SetUV(new Vector2(0, 1)); st.AddVertex(a);
-        st.SetUV(new Vector2(1, 0)); st.AddVertex(c);
-        st.SetUV(new Vector2(0, 0)); st.AddVertex(d);
+        if (node is MeshInstance3D mi)
+        {
+            mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            EnableShadowsRecursive(child);
+        }
     }
 
     private static GpuParticles3D CreateSmokeParticles(string name, Vector3 pos, float scale, int amount)
