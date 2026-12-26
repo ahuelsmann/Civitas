@@ -631,31 +631,6 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         var map = new Dictionary<HexCoord, ShowcaseFigureKind>();
-        if (ReferenceEquals(session, Session) &&
-            TurkeyEasterEggBuilder.IsEarthWithTemplate(GetActivePlanetBodyKind(), Campaign.ActivePlanetDescriptor))
-        {
-            TurkeyEasterEggBuilder.TurkishVehicleCoords coords = TurkeyEasterEggBuilder.FindTurkishVehicleCoords(session, PlanetMap);
-            if (coords.AnadoluCarrier is { } anadolu)
-            {
-                map[anadolu] = ShowcaseFigureKind.TcgAnadolu;
-            }
-
-            if (coords.AltayTank is { } altay)
-            {
-                map[altay] = ShowcaseFigureKind.AltayMbt;
-            }
-
-            if (coords.KaanFighter is { } kaan)
-            {
-                map[kaan] = ShowcaseFigureKind.TaiKaan;
-            }
-
-            if (coords.BayraktarDrone is { } bayraktar)
-            {
-                map[bayraktar] = ShowcaseFigureKind.BayraktarUcav;
-            }
-        }
-
         _showcaseFiguresBySession[session] = map;
         return map;
     }

@@ -319,17 +319,28 @@ public partial class TileYieldResourceOverlay : CanvasLayer
             }
         }
 
-        // Draw resource pills, yield pips, and settler site badges.
+        // Draw all regular tile resource/yield pills first so Top-Siedlungsplatz badges always render cleanly on top.
+        for (int i = 0; i < _renderEntries.Count; i++)
+        {
+            OverlayBadgeEntry entry = _renderEntries[i];
+            if (entry.SettlerRank <= 0 || entry.SettlerSite is not { } candidateSite)
+            {
+                DrawTileYieldPill(canvas, font, entry);
+            }
+            else if (HasTileYieldPillContent(entry))
+            {
+                (_, _, _, Rect2 badgeRect) = ComputeSettlerBadgeLayout(canvas, font, entry, candidateSite);
+                float pillY = MathF.Max(entry.ScreenPos.Y + 14.0f, badgeRect.End.Y + 14.0f);
+                DrawTileYieldPill(canvas, font, entry with { ScreenPos = new Vector2(entry.ScreenPos.X, pillY) });
+            }
+        }
+
         for (int i = 0; i < _renderEntries.Count; i++)
         {
             OverlayBadgeEntry entry = _renderEntries[i];
             if (entry.SettlerRank > 0 && entry.SettlerSite is { } site)
             {
                 DrawSettlerBadge(canvas, font, entry, site, pulse);
-            }
-            else
-            {
-                DrawTileYieldPill(canvas, font, entry);
             }
         }
     }
@@ -442,15 +453,29 @@ public partial class TileYieldResourceOverlay : CanvasLayer
         canvas.DrawPolyline(pts, glowColor, 2.2f, antialiased: true);
     }
 
-    private void DrawSettlerBadge(
+    private static bool HasTileYieldPillContent(in OverlayBadgeEntry entry) =>
+        entry.Deposit.HasValue ||
+        entry.Yield.Food > 0 ||
+        entry.Yield.Materials > 0 ||
+        entry.Yield.Energy > 0 ||
+        entry.Yield.Credits > 0 ||
+        entry.Yield.SpaceMetals > 0 ||
+        entry.Yield.FusionFuel > 0 ||
+        entry.Yield.Exotics > 0;
+
+    private (string HeaderText, string RingText, int FontSize, Rect2 Rect) ComputeSettlerBadgeLayout(
         Control canvas,
         Font font,
         in OverlayBadgeEntry entry,
-        in SettlerSiteCandidate site,
-        float pulse)
+        in SettlerSiteCandidate site)
     {
         string rankText = string.Create(CultureInfo.InvariantCulture, $"#{entry.SettlerRank}");
-        string ringText = site.FormattedYieldSummary;
+        string ringText = YieldDisplayFormatter.FormatYield(
+            site.RingYield,
+            _localization,
+            includeZero: false,
+            separator: ", ",
+            zeroFallback: "0");
         string headerText = site.HasFreshWater
             ? string.Create(CultureInfo.InvariantCulture, $"{rankText} · {_localization.Get("hud.yield_overlay.fresh_water")}")
             : string.Create(CultureInfo.InvariantCulture, $"{rankText} · {_localization.Get("hud.yield_overlay.settler_spot")}");
@@ -461,8 +486,24 @@ public partial class TileYieldResourceOverlay : CanvasLayer
         float pillW = MathF.Max(headerSize.X + 16.0f, yieldSize.X) + 20.0f;
         float pillH = 34.0f;
 
-        Vector2 topLeft = new(entry.ScreenPos.X - (pillW * 0.5f), entry.ScreenPos.Y - pillH - 12.0f);
-        var rect = new Rect2(topLeft, new Vector2(pillW, pillH));
+        Vector2 viewSize = canvas.GetViewportRect().Size;
+        float clampedX = viewSize.X > pillW + 16.0f
+            ? Math.Clamp(entry.ScreenPos.X - (pillW * 0.5f), 8.0f, viewSize.X - pillW - 8.0f)
+            : entry.ScreenPos.X - (pillW * 0.5f);
+        float clampedY = MathF.Max(66.0f, entry.ScreenPos.Y - pillH - 12.0f);
+        var rect = new Rect2(new Vector2(clampedX, clampedY), new Vector2(pillW, pillH));
+        return (headerText, ringText, fontSize, rect);
+    }
+
+    private void DrawSettlerBadge(
+        Control canvas,
+        Font font,
+        in OverlayBadgeEntry entry,
+        in SettlerSiteCandidate site,
+        float pulse)
+    {
+        (string headerText, string ringText, int fontSize, Rect2 rect) = ComputeSettlerBadgeLayout(canvas, font, entry, site);
+        Vector2 topLeft = rect.Position;
 
         Color bg = new(0.05f, 0.08f, 0.13f, 0.92f);
         Color border = CivitasUiTheme.BrassAccent with { A = 0.72f + (pulse * 0.28f) };
@@ -472,18 +513,6 @@ public partial class TileYieldResourceOverlay : CanvasLayer
         DrawVectorStar(canvas, new Vector2(topLeft.X + 12.0f, topLeft.Y + 9.5f), outerR: 5.0f, innerR: 2.2f, CivitasUiTheme.BrassAccent);
         canvas.DrawString(font, new Vector2(topLeft.X + 21.0f, topLeft.Y + 13.0f), headerText, HorizontalAlignment.Left, -1, fontSize, CivitasUiTheme.BrassAccent);
         canvas.DrawString(font, new Vector2(topLeft.X + 8.0f, topLeft.Y + 28.0f), ringText, HorizontalAlignment.Left, -1, fontSize, CivitasUiTheme.TextPrimary);
-
-        if (entry.Deposit.HasValue ||
-            entry.Yield.Food > 0 ||
-            entry.Yield.Materials > 0 ||
-            entry.Yield.Energy > 0 ||
-            entry.Yield.Credits > 0 ||
-            entry.Yield.SpaceMetals > 0 ||
-            entry.Yield.FusionFuel > 0 ||
-            entry.Yield.Exotics > 0)
-        {
-            DrawTileYieldPill(canvas, font, entry with { ScreenPos = new Vector2(entry.ScreenPos.X, entry.ScreenPos.Y + 14.0f) });
-        }
     }
 
     private static void DrawVectorStar(Control canvas, Vector2 center, float outerR, float innerR, Color color)

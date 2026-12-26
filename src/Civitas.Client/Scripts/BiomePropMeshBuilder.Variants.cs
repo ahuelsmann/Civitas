@@ -132,7 +132,6 @@ internal static partial class BiomePropMeshBuilder
 
         if (isMartian)
         {
-            AddMartianSparseBoulders(shaded, tileTop, seed, leaveCenterClear, variant, sparsePercent: 14);
             return;
         }
 
@@ -190,8 +189,6 @@ internal static partial class BiomePropMeshBuilder
 
         if (bodyKind == PlanetBodyKind.DesertWorld)
         {
-            // Mars dune plains rely on continuous wind-sculpted terrain; only sparse boulders break up flat stretches (#58).
-            AddMartianSparseBoulders(shaded, tileTop, seed, leaveCenterClear, variant, sparsePercent: 10);
             return;
         }
 
@@ -518,44 +515,6 @@ internal static partial class BiomePropMeshBuilder
                 Vector3 side = pos + new Vector3(MathF.Cos(angle + 1.9f) * (0.14f * sizeScale), 0.0f, MathF.Sin(angle + 1.9f) * (0.14f * sizeScale));
                 HexMeshBuilder.AddTaperedFrustum(shaded, side, r * 0.62f, r * 0.40f, bh * 0.72f, 6, rimLight, boulderDark);
             }
-        }
-    }
-
-    private static void AddMartianSparseBoulders(
-        SurfaceTool shaded,
-        Vector3 tileTop,
-        int seed,
-        bool leaveCenterClear,
-        TerrainVariant variant,
-        uint sparsePercent)
-    {
-        uint h = NextHash(unchecked((uint)(seed ^ (variant.Index * 7919) ^ 0x4D415253u)));
-        if ((h % 100u) >= sparsePercent)
-        {
-            return;
-        }
-
-        Color redRock = Color.FromHtml("#8A4530");
-        Color redRockDark = Color.FromHtml("#5C2D20");
-        Color sandStone = Color.FromHtml("#A65B3F");
-        Color basalt = Color.FromHtml("#4A261D");
-
-        int count = 1 + (int)((h >> 4) % 3u);
-        for (int i = 0; i < count; i++)
-        {
-            uint s = NextHash(h ^ ((uint)i * 0x85EBCA6Bu));
-            float angle = ((s & 0xFFu) / 255.0f) * MathF.Tau;
-            float dist = leaveCenterClear
-                ? 0.42f + (((s >> 8) & 0x3Fu) / 63.0f * 0.16f)
-                : 0.12f + (((s >> 8) & 0x3Fu) / 63.0f * 0.42f);
-            float scale = 0.68f + (((s >> 16) & 0x3Fu) / 63.0f * 0.68f);
-            float r = 0.095f * scale;
-            float bh = 0.052f * scale;
-            int sides = 5 + (int)((s >> 22) % 3u);
-            Color topCol = (i & 1) == 0 ? redRock : sandStone;
-            Color sideCol = (s & 1u) == 0u ? redRockDark : basalt;
-            Vector3 pos = tileTop + new Vector3(MathF.Cos(angle) * dist, 0.0f, MathF.Sin(angle) * dist);
-            HexMeshBuilder.AddTaperedFrustum(shaded, pos, r, r * 0.66f, bh, sides, topCol, sideCol);
         }
     }
 

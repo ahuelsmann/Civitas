@@ -138,6 +138,8 @@ public partial class CommandLedgerHud : CanvasLayer
     private Label _contextDetailLabel = null!;
     private GridContainer _inspectorPropertiesGrid = null!;
     private readonly List<InspectorPropertyChip> _propertyChips = [];
+    private Control _unitSectionDivider = null!;
+    private Label _unitSectionTitleLabel = null!;
     private HBoxContainer _unitStatsGroup = null!;
     private PanelContainer _apPillPanel = null!;
     private HBoxContainer _mpPipsContainer = null!;
@@ -147,19 +149,11 @@ public partial class CommandLedgerHud : CanvasLayer
     private Label _unitHealthLabel = null!;
     private Label _unitStatsLineLabel = null!;
     private Label _settlementSummaryLabel = null!;
-    private HBoxContainer _actionsRow = null!;
-    private Button _settleButton = null!;
     private Button _upgradeButton = null!;
-    private Button _buildSiteToggleButton = null!;
-    private HBoxContainer _unitActionRow = null!;
     private Button _primaryUnitActionButton = null!;
     private Button _fortifyUnitButton = null!;
-    private HFlowContainer _engineerActionRow = null!;
     private Button _improveTileButton = null!;
     private Button _terraformTileButton = null!;
-    private HFlowContainer _recruitUnitRow = null!;
-    private readonly Dictionary<UnitKind, Button> _recruitButtons = [];
-    private readonly Dictionary<string, Button> _catalogRecruitButtons = new(StringComparer.Ordinal);
 
     private HBoxContainer _dockRow = null!;
     private Button _undoButton = null!;
@@ -274,8 +268,6 @@ public partial class CommandLedgerHud : CanvasLayer
     private int _renderedMaxAp = -1;
     private int _renderedCurrentAp = -1;
     private int _renderedHealth = -1;
-    private bool? _renderedCanSettle;
-    private bool? _renderedCanUpgrade;
     private bool _hasRenderedUnitStats;
     private bool _renderedUnitHasStats;
     private bool? _renderedUnitHasAp;
@@ -550,7 +542,17 @@ public partial class CommandLedgerHud : CanvasLayer
         UpdateCityToolbar(scale, activeCityMap, activeCityTool, session);
         UpdateCityBuildQueuePanel(scale, activeCityMap, session.ContentCatalog);
         UpdatePlanetSiteToolbar(scale, session, selectedCoord);
-        UpdateContextCard(inspectorSnapshot, scale, session, canUpgradeCamp, selectedUnit, selectedShowcaseFigure, current.ActivePlanetName, selectedCoord);
+        UpdateContextCard(
+            inspectorSnapshot,
+            scale,
+            session,
+            activePlanetMap,
+            activeBodyKind,
+            canUpgradeCamp,
+            selectedUnit,
+            selectedShowcaseFigure,
+            current.ActivePlanetName,
+            selectedCoord);
         SyncCameraToggleButtons(isGridVisible, isOrbitsVisible, scale, viewMode, timeMode);
     }
 
@@ -651,22 +653,10 @@ public partial class CommandLedgerHud : CanvasLayer
                 : Loc.Get(compact ? "hud.top.era_ancient_short" : "hud.top.era_ancient");
         }
 
-        if (_contextCardPanel is not null)
-        {
-            float cardWidth = compact ? MathF.Max(260.0f, MathF.Min(310.0f, width - 20.0f)) : 350.0f;
-            _contextCardPanel.CustomMinimumSize = new Vector2(cardWidth, 0.0f);
-            _contextCardPanel.OffsetRight = 10.0f + cardWidth;
-
-            float bottomOffset = width > 0.0f && width < 640.0f
-                ? -172.0f
-                : (width > 0.0f && width < 1180.0f ? -116.0f : -10.0f);
-            _contextCardPanel.OffsetBottom = bottomOffset;
-
-            if (_inspectorPropertiesGrid is not null)
-            {
-                _inspectorPropertiesGrid.Columns = width > 0.0f && width < 400.0f ? 1 : 2;
-            }
-        }
+        float height = _hudRoot.Size.Y > 0.0f
+            ? _hudRoot.Size.Y
+            : GetViewport().GetVisibleRect().Size.Y;
+        ResizeBottomLeftContextDock(width, height, compact);
 
         foreach (var (tab, _, slug) in LedgerTabDefinitions)
         {

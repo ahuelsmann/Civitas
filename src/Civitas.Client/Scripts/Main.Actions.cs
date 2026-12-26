@@ -124,7 +124,8 @@ public partial class Main
             return;
         }
 
-        if (ResolveSelectedPlanetUnit() is { Kind: UnitKind.Settler } selectedSettler)
+        PlanetaryUnitState? activeUnit = ResolveActivePlanetUnit();
+        if (activeUnit is { Kind: UnitKind.Settler } selectedSettler)
         {
             HexCoord settleCoord = selectedSettler.Position;
             bool settled = ExecuteUndoableCommand(
@@ -149,6 +150,11 @@ public partial class Main
             return;
         }
 
+        if (activeUnit is not null || _selectedCoord.HasValue)
+        {
+            return;
+        }
+
         HexCoord fallbackSettleCoord = _sceneBuilder.Session.Settler.Position;
         if (ExecuteUndoableCommand(
                 new SettleCommand(_sceneBuilder.Session),
@@ -169,7 +175,7 @@ public partial class Main
 
     private void TryExecuteUnitActionFromAction(UnitActionKind actionKind)
     {
-        if (_cameraRig.ActiveScale != MapScale.Planet || ResolveSelectedPlanetUnit() is not { } unit)
+        if (_cameraRig.ActiveScale != MapScale.Planet)
         {
             return;
         }
@@ -177,6 +183,12 @@ public partial class Main
         if (actionKind == UnitActionKind.FoundSettlement)
         {
             TrySettleFromAction();
+            return;
+        }
+
+        PlanetaryUnitState? unit = ResolveActivePlanetUnit();
+        if (unit is null)
+        {
             return;
         }
 
@@ -344,11 +356,25 @@ public partial class Main
 
     private void TryUpgradeFromAction()
     {
-        if (_cameraRig.ActiveScale == MapScale.Planet &&
-            _sceneBuilder.TryResolveUpgradeTarget(_selectedCoord, out HexCoord upgradedCoord, out bool isSpecializedSite) &&
-            ExecuteUndoableCommand(
+        if (_cameraRig.ActiveScale != MapScale.Planet ||
+            !_sceneBuilder.TryResolveUpgradeTarget(_selectedCoord, out HexCoord upgradedCoord, out bool isSpecializedSite))
+        {
+            return;
+        }
+
+        HexCoord? previousCoord = _selectedCoord;
+        if (ExecuteUndoableCommand(
                 new UpgradeSettlementCommand(_sceneBuilder.Session, upgradedCoord, isSpecializedSite),
-                () => _selectedCoord = upgradedCoord))
+                () =>
+                {
+                    _selectedCoord = upgradedCoord;
+                    if (previousCoord != upgradedCoord)
+                    {
+                        _selectedPlanetUnitId = FindFirstPlayerUnitAt(upgradedCoord)?.Id;
+                        _isSettlerSelected = _sceneBuilder.Session.Settler.IsAlive &&
+                                             _sceneBuilder.Session.Settler.Position == upgradedCoord;
+                    }
+                }))
         {
             RefreshHudAndWorld();
         }
@@ -382,6 +408,11 @@ public partial class Main
         string nodeTitle = _compositionRoot.LocalizationService.GetProgressionNodeName(node);
         if (ExecuteUndoableCommand(new UnlockProgressionNodeCommand(_sceneBuilder.Session, nodeId, nodeTitle)))
         {
+            if (_sceneBuilder.IsActivePlanetStaticLayerDirty())
+            {
+                RebuildActivePlanetLayer();
+            }
+
             RefreshHudAndWorld();
         }
     }
@@ -390,6 +421,11 @@ public partial class Main
     {
         if (ExecuteUndoableCommand(new BuildSpaceportCommand(_sceneBuilder.Campaign)))
         {
+            if (_sceneBuilder.IsActivePlanetStaticLayerDirty())
+            {
+                RebuildActivePlanetLayer();
+            }
+
             RefreshHudAndWorld();
         }
     }

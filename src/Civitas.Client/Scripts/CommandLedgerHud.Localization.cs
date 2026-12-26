@@ -54,8 +54,7 @@ public partial class CommandLedgerHud
         _renderedOrbitsVisible = null;
         _renderedViewMode = null;
         _renderedTimeMode = null;
-        _renderedCanSettle = null;
-        _renderedCanUpgrade = null;
+        _renderedShowControlsInCard = null;
         _hasRenderedUnitStats = false;
 #if DEBUG
         _renderedDevToolsOpen = null;
@@ -174,32 +173,17 @@ public partial class CommandLedgerHud
 
     private void ApplyContextCardLocalization()
     {
-        if (_settleButton is not null)
+        if (_unitActionFrameHeaderLabel is not null)
         {
-            HudKeycapFactory.SetButtonLabel(_settleButton, Loc.Get("hud.context.settle"));
-            _settleButton.TooltipText = Loc.Get("hud.context.settle_tooltip");
+            _unitActionFrameHeaderLabel.Text = Loc.Get("hud.context.actions_header").ToUpperInvariant();
+        }
+
+        if (_upgradeButton is not null)
+        {
             HudKeycapFactory.SetButtonLabel(_upgradeButton, Loc.Get("hud.context.upgrade"));
             _upgradeButton.TooltipText = Loc.Get("hud.context.upgrade_tooltip");
-            HudKeycapFactory.SetButtonLabel(_buildSiteToggleButton, Loc.Get("hud.context.sites"));
-            _buildSiteToggleButton.TooltipText = Loc.Get("hud.context.sites_tooltip");
             HudKeycapFactory.SetButtonLabel(_fortifyUnitButton, Loc.Get("hud.context.fortify"));
             _fortifyUnitButton.TooltipText = Loc.Get("hud.context.fortify_tooltip");
-        }
-
-        foreach ((UnitKind kind, Button button) in _recruitButtons)
-        {
-            button.Text = Loc.Get($"hud.context.recruit.{kind}");
-            button.TooltipText = FormatRecruitButtonTooltip(kind);
-        }
-
-        foreach ((string id, Button button) in _catalogRecruitButtons)
-        {
-            if (_catalogRecruitMetadata.TryGetValue(id, out (UnitKind Kind, string DisplayNameKey, ResourceYield Cost) meta))
-            {
-                string displayName = Loc.TryGet(meta.DisplayNameKey, out string localized) ? localized : id;
-                button.Text = string.Create(CultureInfo.InvariantCulture, $"+ {displayName}");
-                button.TooltipText = FormatRecruitButtonTooltip(meta.Kind, meta.Cost, displayName);
-            }
         }
     }
 

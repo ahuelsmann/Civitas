@@ -290,30 +290,18 @@ internal static partial class BiomePropMeshBuilder
                 BiomeClusterKind? kind = terrain == TerrainKind.Grassland
                     ? roll switch
                     {
-                        < 10u => BiomeClusterKind.GrasslandOakBroad1,
-                        < 19u => BiomeClusterKind.GrasslandOakBroad2,
-                        < 27u => BiomeClusterKind.GrasslandBirchOlive,
-                        < 34u => BiomeClusterKind.GrasslandCypress,
-                        < 39u => BiomeClusterKind.StoneAgeCampfire,
-                        < 43u => BiomeClusterKind.StoneAgeHut,
-                        < 46u => BiomeClusterKind.StoneAgeTent,
-                        < 50u => BiomeClusterKind.AntiqueTempleRuins,
-                        < 53u => BiomeClusterKind.AntiqueBrokenColumns,
-                        < 56u => BiomeClusterKind.StoneAgeStoneCircle,
-                        < 60u => BiomeClusterKind.TerrestrialBoulderOutcrop,
+                        < 3u => BiomeClusterKind.StoneAgeCampfire,
+                        < 5u => BiomeClusterKind.StoneAgeHut,
+                        < 7u => BiomeClusterKind.StoneAgeTent,
+                        < 10u => BiomeClusterKind.AntiqueTempleRuins,
                         _ => null,
                     }
                     : roll switch
                     {
-                        < 14u => BiomeClusterKind.SavannaAcacia,
-                        < 22u => BiomeClusterKind.GrasslandBirchOlive,
-                        < 28u => BiomeClusterKind.GrasslandOakBroad2,
-                        < 33u => BiomeClusterKind.StoneAgeCampfire,
-                        < 37u => BiomeClusterKind.StoneAgeTent,
-                        < 41u => BiomeClusterKind.StoneAgeHut,
-                        < 45u => BiomeClusterKind.AntiqueBrokenColumns,
-                        < 48u => BiomeClusterKind.StoneAgeDolmen,
-                        < 54u => BiomeClusterKind.TerrestrialBoulderSlab,
+                        < 3u => BiomeClusterKind.StoneAgeCampfire,
+                        < 5u => BiomeClusterKind.StoneAgeTent,
+                        < 7u => BiomeClusterKind.StoneAgeHut,
+                        < 10u => BiomeClusterKind.AntiqueBrokenColumns,
                         _ => null,
                     };
                 if (kind is { } grassKind)
@@ -326,7 +314,6 @@ internal static partial class BiomePropMeshBuilder
                 }
             }
 
-            AddCompanionMicroScatter(chunks, field, hexCenter, hexRadius, tileBaseAngle, rng, leaveCenterClear, terrain, bodyKind, chunkX, chunkZ, tileOccupied, ref tileOccupiedCount);
             return;
         }
 
@@ -350,14 +337,11 @@ internal static partial class BiomePropMeshBuilder
                         < 66u => BiomeClusterKind.StoneAgeStoneCircle,
                         _ => null,
                     }
-                    : (roll < 20u ? BiomeClusterKind.CryoIceSpireCluster : roll < 34u ? BiomeClusterKind.AlpinePine : null);
+                    : (roll < 16u ? BiomeClusterKind.AlpinePine : null);
                 if (kind is { } coldKind)
                 {
                     float s = 0.84f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.36f);
-                    Color shadedCol = coldKind == BiomeClusterKind.CryoIceSpireCluster
-                        ? Color.FromHtml("#CBEFFF")
-                        : Colors.White;
-                    if (TryAddCenterClearedLandmark(chunks, coldKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, shadedCol, Color.FromHtml("#70E0FF"), out float lx, out float lz))
+                    if (TryAddCenterClearedLandmark(chunks, coldKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, Colors.White, Colors.White, out float lx, out float lz))
                     {
                         tileOccupied[tileOccupiedCount++] = new Vector3(lx, lz, 0.34f * s);
                     }

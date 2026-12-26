@@ -394,6 +394,11 @@ public partial class CommandLedgerHud
             return true;
         }
 
+        if (_unitActionFramePanel is { Visible: true } && _unitActionFramePanel.GetGlobalRect().HasPoint(screenPosition))
+        {
+            return true;
+        }
+
         if (_cityToolbarPanel is { Visible: true } && _cityToolbarPanel.GetGlobalRect().HasPoint(screenPosition))
         {
             return true;

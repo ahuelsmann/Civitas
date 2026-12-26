@@ -65,7 +65,6 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
     private PlanetBodyKind _activePlanetBodyKind = PlanetBodyKind.Terrestrial;
     private PlanetVisualTheme? _activePlanetVisualTheme;
     private ContinuousTerrainField? _planetTerrainField;
-    private HexCoord? _planetMarsFlagCoord;
 
     private Node3D? _planetTerrain3DRoot;
     private Node3D? _planetWater3DRoot;

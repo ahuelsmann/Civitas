@@ -36,5 +36,12 @@ public partial class Main
                 : _cameraRig.TargetPosition;
             _cameraRig.FocusAtImmediate(target, orthoOverride ?? _cameraRig.OrthoSize);
         }
+
+        if (_cameraRig.ActiveScale == MapScale.Planet &&
+            Array.Exists(userArgs, static arg => string.Equals(arg, "--yield-overlay", StringComparison.OrdinalIgnoreCase)))
+        {
+            _isYieldOverlayEnabled = true;
+            MarkYieldOverlayDirty();
+        }
     }
 }

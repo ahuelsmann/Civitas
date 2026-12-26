@@ -130,7 +130,11 @@ public partial class CommandLedgerHud
             row.SetText(0, entry.Category);
             row.SetText(1, entry.Item);
             row.SetText(2, entry.Location);
-            row.SetText(3, entry.Status);
+            string statusText = entry.ProgressionNodeId is null &&
+                                !entry.Status.Contains("Seed", StringComparison.OrdinalIgnoreCase)
+                ? YieldDisplayFormatter.ExpandCompactYieldTokens(entry.Status, Loc)
+                : entry.Status;
+            row.SetText(3, statusText);
 
             if (entry.NodeStatus.HasValue)
             {

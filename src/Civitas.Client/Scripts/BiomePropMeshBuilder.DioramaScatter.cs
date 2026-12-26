@@ -63,15 +63,11 @@ internal static partial class BiomePropMeshBuilder
     {
         int maxCount = terrain switch
         {
-            TerrainKind.Grassland => 4,
-            TerrainKind.Plains => 4,
-            TerrainKind.Oasis => 4,
-            TerrainKind.Hills => 3,
-            TerrainKind.Desert => 3,
-            TerrainKind.DesertDunes => 2,
-            TerrainKind.Mountain => 3,
-            TerrainKind.Tundra => 2,
-            TerrainKind.Marsh => 3,
+            TerrainKind.Oasis => 2,
+            TerrainKind.Desert => 2,
+            TerrainKind.DesertDunes => 1,
+            TerrainKind.Mountain => 2,
+            TerrainKind.Marsh => 2,
             _ => 0,
         };
 
@@ -85,7 +81,7 @@ internal static partial class BiomePropMeshBuilder
             return Math.Min(2, maxCount);
         }
 
-        return Math.Max(2, maxCount - (int)(rng % 2u));
+        return Math.Max(1, maxCount - (int)(rng % 2u));
     }
 
     private static BiomeClusterKind? ResolveCompanionScatterKind(
@@ -102,83 +98,28 @@ internal static partial class BiomePropMeshBuilder
 
         if (bodyKind == PlanetBodyKind.DesertWorld)
         {
-            tint = new Color(0.95f * shade, 0.56f * shade, 0.42f * shade);
-            baseScale = 0.88f;
-            return terrain is TerrainKind.Desert or TerrainKind.DesertDunes or TerrainKind.Hills or TerrainKind.Mountain
-                ? BiomeClusterKind.ScreePebbleScatter
-                : null;
+            return null;
         }
 
         switch (terrain)
         {
-            case TerrainKind.Grassland:
-                return roll switch
-                {
-                    < 36u => BiomeClusterKind.GrassTuftScatter,
-                    < 62u => BiomeClusterKind.WildflowerPatchScatter,
-                    < 80u => BiomeClusterKind.GrasslandBushScatter1,
-                    < 92u => BiomeClusterKind.GrasslandBushScatter2,
-                    _ => BiomeClusterKind.FallenLogScatter,
-                };
-
-            case TerrainKind.Plains:
-                tint = new Color(shade * 1.04f, shade * 0.98f, shade * 0.84f);
-                return roll switch
-                {
-                    < 44u => BiomeClusterKind.GrassTuftScatter,
-                    < 68u => BiomeClusterKind.WildflowerPatchScatter,
-                    < 86u => BiomeClusterKind.GrasslandBushScatter2,
-                    _ => BiomeClusterKind.ScreePebbleScatter,
-                };
-
             case TerrainKind.Desert:
             case TerrainKind.DesertDunes:
                 tint = new Color(shade * 1.04f, shade * 0.96f, shade * 0.88f);
                 baseScale = 0.92f;
-                return roll < 58u
-                    ? BiomeClusterKind.DesertScrubScatter
-                    : BiomeClusterKind.ScreePebbleScatter;
+                return roll < 50u ? BiomeClusterKind.DesertScrubScatter : null;
 
             case TerrainKind.Oasis:
                 baseScale = 1.05f;
-                return roll switch
-                {
-                    < 56u => BiomeClusterKind.OasisReedsScatter,
-                    < 80u => BiomeClusterKind.GrassTuftScatter,
-                    < 93u => BiomeClusterKind.ScreePebbleScatter,
-                    _ => BiomeClusterKind.TerrestrialBoulderOutcrop,
-                };
-
-            case TerrainKind.Hills:
-                baseScale = 0.96f;
-                return roll switch
-                {
-                    < 54u => BiomeClusterKind.ScreePebbleScatter,
-                    < 80u => BiomeClusterKind.GrasslandBushScatter2,
-                    _ => BiomeClusterKind.GrassTuftScatter,
-                };
+                return roll < 65u ? BiomeClusterKind.OasisReedsScatter : null;
 
             case TerrainKind.Mountain:
                 baseScale = 0.85f;
-                return roll < 38u
-                    ? BiomeClusterKind.AlpinePine
-                    : BiomeClusterKind.ScreePebbleScatter;
-
-            case TerrainKind.Tundra:
-                tint = new Color(shade * 0.88f, shade * 0.92f, shade * 0.98f);
-                baseScale = 0.90f;
-                return roll < 60u
-                    ? BiomeClusterKind.ScreePebbleScatter
-                    : BiomeClusterKind.GrasslandBushScatter2;
+                return roll < 38u ? BiomeClusterKind.AlpinePine : null;
 
             case TerrainKind.Marsh:
                 baseScale = 1.02f;
-                return roll switch
-                {
-                    < 50u => BiomeClusterKind.OasisReedsScatter,
-                    < 80u => BiomeClusterKind.ForestFernScatter,
-                    _ => BiomeClusterKind.FallenLogScatter,
-                };
+                return roll < 60u ? BiomeClusterKind.OasisReedsScatter : BiomeClusterKind.ForestFernScatter;
 
             default:
                 return null;

@@ -315,6 +315,7 @@ internal sealed partial class WorldMapSceneBuilder
             ShaderMaterial jungleFoliageMat = _propLodController.GetJungleFoliageMaterial();
             ShaderMaterial jungleBarkMat = _propLodController.GetJungleBarkMaterial();
 
+            bool allowCoastalLighthouses = IsCoastalLighthouseEraUnlocked(Session);
             if (hasMatchingPrepared)
             {
                 BiomePropMeshBuilder.AttachContinuousWoodlandMultiMeshes(
@@ -330,7 +331,8 @@ internal sealed partial class WorldMapSceneBuilder
                     prepared.ExoticClusterPlacements,
                     propMat,
                     microMat,
-                    foliageCardMat);
+                    foliageCardMat,
+                    allowCoastalLighthouses);
             }
             else
             {
@@ -358,7 +360,8 @@ internal sealed partial class WorldMapSceneBuilder
                     wrapMarginCols,
                     propMat,
                     microMat,
-                    foliageCardMat);
+                    foliageCardMat,
+                    allowCoastalLighthouses);
             }
         }
 
@@ -404,18 +407,6 @@ internal sealed partial class WorldMapSceneBuilder
         _planetPropModels = propModels;
         _propLodController.InvalidateRoot(_planetPropModels);
         layer.AddChild(_planetPropModels);
-
-        _planetMarsFlagCoord = TurkeyEasterEggBuilder.AttachPlanet3DEasterEggs(
-            _planetTerrain3DRoot,
-            _planetPropModels,
-            Session,
-            PlanetMap,
-            Campaign.ActivePlanetDescriptor,
-            activeBodyKind,
-            _planetTerrainField,
-            terrain => GetTerrainStyle(terrain).Height,
-            wrapMarginCols,
-            PlanetHexRadius);
 
         // Grid lines are hidden by default; they are built lazily on first reveal (see EnsurePlanetGridLinesBuilt).
         _planetGridLinesBuilt = false;

@@ -173,6 +173,27 @@ public partial class Main
         return null;
     }
 
+    private PlanetaryUnitState? ResolveActivePlanetUnit() =>
+        ResolveSelectedPlanetUnit() ?? ResolveFallbackPlayerUnitAtSelectedCoord();
+
+    private PlanetaryUnitState? ResolveFallbackPlayerUnitAtSelectedCoord() =>
+        _selectedCoord is { } coord ? FindFirstPlayerUnitAt(coord) : null;
+
+    private PlanetaryUnitState? FindFirstPlayerUnitAt(HexCoord coord)
+    {
+        foreach (PlanetaryUnitState unit in _sceneBuilder.Session.Units)
+        {
+            if (unit.IsAlive &&
+                unit.Position == coord &&
+                string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal))
+            {
+                return unit;
+            }
+        }
+
+        return null;
+    }
+
     private SpaceUnitState? ResolveSelectedSpaceUnit(MapScale activeScale)
     {
         if (!_selectedSpaceUnitId.HasValue)

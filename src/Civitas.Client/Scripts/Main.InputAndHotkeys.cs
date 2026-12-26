@@ -329,7 +329,7 @@ public partial class Main
                 break;
 
             case Key.E:
-                if (_cameraRig.ActiveScale == MapScale.Planet && ResolveSelectedPlanetUnit() is { } primaryUnit)
+                if (_cameraRig.ActiveScale == MapScale.Planet && ResolveActivePlanetUnit() is { } primaryUnit)
                 {
                     _cameraRig.SuppressYawKeyEUntilRelease();
                     TryExecuteUnitActionFromAction(primaryUnit.Spec.PrimaryActionKind);
@@ -356,7 +356,7 @@ public partial class Main
 
             case Key.I:
                 if (_cameraRig.ActiveScale == MapScale.Planet &&
-                    ResolveSelectedPlanetUnit() is { Kind: UnitKind.RoadBuilder or UnitKind.ExplorerShip })
+                    ResolveActivePlanetUnit() is { Kind: UnitKind.RoadBuilder or UnitKind.ExplorerShip })
                 {
                     TryExecuteUnitActionFromAction(UnitActionKind.BuildImprovement);
                     GetViewport().SetInputAsHandled();
@@ -366,7 +366,7 @@ public partial class Main
 
             case Key.M:
                 if (_cameraRig.ActiveScale == MapScale.Planet &&
-                    ResolveSelectedPlanetUnit() is { Kind: UnitKind.RoadBuilder })
+                    ResolveActivePlanetUnit() is { Kind: UnitKind.RoadBuilder })
                 {
                     TryExecuteUnitActionFromAction(UnitActionKind.Terraform);
                     GetViewport().SetInputAsHandled();

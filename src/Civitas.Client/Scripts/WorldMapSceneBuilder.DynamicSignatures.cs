@@ -22,6 +22,9 @@ internal sealed partial class WorldMapSceneBuilder
     private long? _starSystemDynamicVisualsSignature;
     private long? _galaxyDynamicVisualsSignature;
 
+    private static bool IsCoastalLighthouseEraUnlocked(PlanetTurnSession session) =>
+        session.HasSpaceEraUnlocked();
+
     private static ulong ComputePlanetStaticSignature(PlanetTurnSession session, PlanetMap map, VisualSkin3DId skinId)
     {
         HexMapDimensions dims = map.Dimensions;
@@ -30,6 +33,7 @@ internal sealed partial class WorldMapSceneBuilder
         hash = MixSignature(hash, (ulong)skinId);
         hash = MixSignature(hash, (ulong)dims.Width);
         hash = MixSignature(hash, (ulong)dims.Height);
+        hash = MixSignature(hash, IsCoastalLighthouseEraUnlocked(session) ? 1UL : 0UL);
         for (int row = 0; row < dims.Height; row++)
         {
             for (int col = 0; col < dims.Width; col++)

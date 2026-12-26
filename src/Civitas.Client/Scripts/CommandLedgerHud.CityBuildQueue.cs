@@ -143,14 +143,8 @@ public partial class CommandLedgerHud
         int defenseBonus = cityMap.CalculateDefenseBonus(contentCatalog);
         _cityQueueTitleLabel.Text = Loc.Get("hud.city.queue_title");
         _cityQueueCountLabel.Text = Loc.Format("hud.city.queue_count", cityMap.BuildQueue.Count);
-        _cityQueueStatsLabel.Text = Loc.Format(
-            "hud.city.queue_stats",
-            cityMap.Population,
-            defenseBonus,
-            cityYield.Food,
-            cityYield.Materials,
-            cityYield.Energy,
-            cityYield.Credits);
+        string cityYieldText = YieldDisplayFormatter.FormatYield(cityYield, Loc, includeZero: true, separator: ", ");
+        _cityQueueStatsLabel.Text = Loc.Format("hud.city.queue_stats", cityMap.Population, defenseBonus, cityYieldText);
 
         RebuildCityQueueRows(cityMap, contentCatalog, maxPanelHeight);
     }

@@ -78,8 +78,6 @@ public partial class CommandLedgerHud
         _renderedTimeMode = null;
         _renderedYieldOverlayActive = null;
         _renderedYieldOverlayScale = null;
-        _renderedCanSettle = null;
-        _renderedCanUpgrade = null;
         _renderedShowControlsInCard = null;
         _hasRenderedUnitStats = false;
         _undoRedoDirty = true;
@@ -221,32 +219,19 @@ public partial class CommandLedgerHud
             chip.RenderedTone = null;
         }
 
+        if (_unitSectionDivider is ColorRect unitDiv)
+        {
+            unitDiv.Color = CivitasUiTheme.HairlineDivider;
+        }
+
+        _unitSectionTitleLabel?.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
         _mpPillPanel?.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateButtonBox(CivitasUiTheme.CyanActiveFill, CivitasUiTheme.CyanBorder, padH: 7, padV: 2, cornerRadius: 4));
         _apPillPanel?.AddThemeStyleboxOverride("panel", CivitasUiTheme.CreateButtonBox(CivitasUiTheme.BrassActiveFill, CivitasUiTheme.BrassBorder, padH: 7, padV: 2, cornerRadius: 4));
         _unitHealthLabel?.AddThemeColorOverride("font_color", CivitasUiTheme.TextPrimary);
         _settlementSummaryLabel?.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
-        _unitStatsLineLabel?.AddThemeColorOverride("font_color", CivitasUiTheme.CyanAccent);
+        _unitStatsLineLabel?.AddThemeColorOverride("font_color", CivitasUiTheme.TextSecondary);
 
-        if (_primaryUnitActionButton is not null)
-        {
-            CivitasUiTheme.ApplyPillButtonTheme(_primaryUnitActionButton, isActive: false, brassAccent: true, padH: 8, padV: 3, fontSize: 13);
-            CivitasUiTheme.ApplyPillButtonTheme(_fortifyUnitButton, isActive: false, brassAccent: false, padH: 8, padV: 3, fontSize: 13);
-            CivitasUiTheme.ApplyPillButtonTheme(_improveTileButton, isActive: false, brassAccent: true, padH: 8, padV: 3, fontSize: 13);
-            CivitasUiTheme.ApplyPillButtonTheme(_terraformTileButton, isActive: false, brassAccent: false, padH: 8, padV: 3, fontSize: 13);
-            CivitasUiTheme.ApplyPillButtonTheme(_settleButton, isActive: false, brassAccent: true, padH: 8, padV: 3, fontSize: 13);
-            CivitasUiTheme.ApplyPillButtonTheme(_upgradeButton, isActive: false, brassAccent: false, padH: 8, padV: 3, fontSize: 13);
-            CivitasUiTheme.ApplyPillButtonTheme(_buildSiteToggleButton, isActive: _isSitePaletteOpen, brassAccent: true, padH: 8, padV: 3, fontSize: 13);
-        }
-
-        foreach (Button button in _recruitButtons.Values)
-        {
-            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: false, padH: 7, padV: 3, fontSize: 12);
-        }
-
-        foreach (Button button in _catalogRecruitButtons.Values)
-        {
-            CivitasUiTheme.ApplyPillButtonTheme(button, isActive: false, brassAccent: true, padH: 7, padV: 3, fontSize: 12);
-        }
+        ApplyUnitActionFrameTheme();
     }
 
     private void ApplyLedgerOverlayTheme()

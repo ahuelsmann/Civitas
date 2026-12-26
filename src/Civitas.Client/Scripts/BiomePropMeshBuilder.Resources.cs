@@ -15,7 +15,8 @@ internal static partial class BiomePropMeshBuilder
         Vector3 tileTop,
         int seed,
         bool offsetFromCenter,
-        Func<float, float, float>? sampleSurfaceHeight = null)
+        Func<float, float, float>? sampleSurfaceHeight = null,
+        bool allowGlowingCrystals = false)
     {
         ArgumentNullException.ThrowIfNull(glbShadedSurface);
         ArgumentNullException.ThrowIfNull(proceduralShadedSurface);
@@ -73,7 +74,14 @@ internal static partial class BiomePropMeshBuilder
                 AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, Color.FromHtml("#9E9384"), Color.FromHtml("#F0C246"), scale);
                 break;
             case ResourceDepositFlavor.Gems:
-                AddCrystalCluster(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, Color.FromHtml("#D66890"), Color.FromHtml("#9B72CF"), scale);
+                if (allowGlowingCrystals)
+                {
+                    AddCrystalCluster(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, Color.FromHtml("#D66890"), Color.FromHtml("#9B72CF"), scale);
+                }
+                else
+                {
+                    AddMineralRockOutcrop(glbShadedSurface, proceduralShadedSurface, pos, h, Color.FromHtml("#7A7F87"), scale);
+                }
                 break;
             case ResourceDepositFlavor.Spices:
                 AddSpicesStall(proceduralShadedSurface, pos);
@@ -97,13 +105,20 @@ internal static partial class BiomePropMeshBuilder
                 AddOilDerrickAndPool(proceduralShadedSurface, pos, scale);
                 break;
             case ResourceDepositFlavor.Uranium:
-                AddCrystalCluster(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, Color.FromHtml("#8CC449"), Color.FromHtml("#B5E06C"), scale);
+                if (allowGlowingCrystals)
+                {
+                    AddCrystalCluster(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, Color.FromHtml("#8CC449"), Color.FromHtml("#B5E06C"), scale);
+                }
+                else
+                {
+                    AddMineralRockOutcrop(glbShadedSurface, proceduralShadedSurface, pos, h, Color.FromHtml("#687466"), scale);
+                }
                 break;
             case ResourceDepositFlavor.GeothermalVent:
                 AddGeothermalGeyser(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos);
                 break;
             default:
-                _ = TryAddExtraResourceDepositProps(glbShadedSurface, proceduralShadedSurface, emissiveSurface, deposit.Flavor, pos, h, scale);
+                _ = TryAddExtraResourceDepositProps(glbShadedSurface, proceduralShadedSurface, emissiveSurface, deposit.Flavor, pos, h, scale, allowGlowingCrystals);
                 break;
         }
     }
@@ -191,8 +206,6 @@ internal static partial class BiomePropMeshBuilder
             HexMeshBuilder.AddBox(procShaded, troughPos, new Vector3(0.15f * scale, 0.055f * scale, 0.078f * scale), postWood, postWood);
             HexMeshBuilder.AddBox(procShaded, troughPos + new Vector3(0.0f, 0.024f * scale, 0.0f), new Vector3(0.12f * scale, 0.020f * scale, 0.052f * scale), troughWater, troughWater);
         }
-
-        _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "grass_tuft_v1", pos + new Vector3(0.20f * scale, 0.0f, 0.18f * scale), yawOffset, scale);
     }
 
     private static void AddPearlsFigure(SurfaceTool shaded, SurfaceTool emissive, Vector3 pos)
@@ -255,7 +268,6 @@ internal static partial class BiomePropMeshBuilder
         };
         if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, emissive, variant, pos + new Vector3(0.0f, -0.01f, 0.0f), yaw, scale * 1.18f, rock, vein))
         {
-            _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "scree_pebbles_v1", pos + new Vector3(0.22f * scale * MathF.Cos(yaw), -0.01f, 0.22f * scale * MathF.Sin(yaw)), yaw + 1.1f, scale * 0.95f, rock);
             return;
         }
 
@@ -269,13 +281,31 @@ internal static partial class BiomePropMeshBuilder
         HexMeshBuilder.AddBox(emissive, pos + new Vector3(-0.14f * scale, 0.08f * scale, -0.02f * scale), new Vector3(0.075f * scale, 0.11f * scale, 0.070f * scale), vein, vein);
     }
 
+    private static void AddMineralRockOutcrop(SurfaceTool glbShaded, SurfaceTool procShaded, Vector3 pos, uint hash, Color rock, float scale)
+    {
+        float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
+        string variant = (hash % 3u) switch
+        {
+            0u => "boulder_outcrop_v1",
+            1u => "boulder_outcrop_v2",
+            _ => "boulder_outcrop_v3",
+        };
+        if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, variant, pos + new Vector3(0.0f, -0.01f, 0.0f), yaw, scale * 1.10f, rock))
+        {
+            return;
+        }
+
+        Color rockShade = rock.Darkened(0.24f);
+        HexMeshBuilder.AddCone(procShaded, pos + new Vector3(-0.08f * scale, -0.01f, -0.06f * scale), 0.22f * scale, 0.30f * scale, 5, rock);
+        HexMeshBuilder.AddCone(procShaded, pos + new Vector3(0.14f * scale, -0.01f, 0.10f * scale), 0.16f * scale, 0.22f * scale, 5, rockShade);
+    }
+
     private static void AddCrystalCluster(SurfaceTool glbShaded, SurfaceTool procShaded, SurfaceTool emissive, Vector3 pos, uint hash, Color c1, Color c2, float scale)
     {
         float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
         string variant = (hash & 1u) == 0u ? "crystal_outcrop_v1" : "crystal_outcrop_v2";
         if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, emissive, variant, pos + new Vector3(0.0f, -0.01f, 0.0f), yaw, scale * 1.18f, Colors.White, c1))
         {
-            _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "scree_pebbles_v1", pos + new Vector3(-0.20f * scale * MathF.Cos(yaw), -0.01f, -0.20f * scale * MathF.Sin(yaw)), yaw + 2.2f, scale * 0.90f);
             return;
         }
 
@@ -311,7 +341,6 @@ internal static partial class BiomePropMeshBuilder
         string variant = (hash & 1u) == 0u ? "antique_temple_ruins_v1" : "antique_columns_v2";
         if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, emissive, variant, pos + new Vector3(0.0f, -0.01f, 0.0f), yaw, scale * 1.15f, Colors.White, runeGlow))
         {
-            _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "bush_cluster_v1", pos + new Vector3(0.24f * scale * MathF.Cos(yaw), -0.01f, 0.24f * scale * MathF.Sin(yaw)), yaw + 0.9f, scale * 0.85f);
             return;
         }
 
@@ -327,7 +356,6 @@ internal static partial class BiomePropMeshBuilder
         float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
         if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "quarry_blocks_v1", pos + new Vector3(0.0f, -0.01f, 0.0f), yaw, scale * 1.18f))
         {
-            _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "scree_pebbles_v1", pos + new Vector3(0.24f * scale * MathF.Cos(yaw), -0.01f, 0.24f * scale * MathF.Sin(yaw)), yaw + 1.4f, scale * 0.90f);
             return;
         }
 

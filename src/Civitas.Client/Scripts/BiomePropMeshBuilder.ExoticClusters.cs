@@ -100,7 +100,8 @@ internal static partial class BiomePropMeshBuilder
         ExoticClusterPlacementBatch? batch,
         ShaderMaterial? sharedPropMaterial = null,
         ShaderMaterial? sharedMicroScatterMaterial = null,
-        ShaderMaterial? sharedFoliageCardMaterial = null)
+        ShaderMaterial? sharedFoliageCardMaterial = null,
+        bool allowCoastalLighthouses = false)
     {
         ArgumentNullException.ThrowIfNull(propModelsRoot);
         if (batch is null || batch.Chunks.Count == 0)
@@ -118,7 +119,8 @@ internal static partial class BiomePropMeshBuilder
 
         foreach (((BiomeClusterKind kind, int cx, int cz), List<ClusterPlacement> placements) in batch.Chunks)
         {
-            if (placements.Count == 0)
+            if (placements.Count == 0 ||
+                (kind == BiomeClusterKind.CoastalLighthouse && !allowCoastalLighthouses))
             {
                 continue;
             }
@@ -185,7 +187,8 @@ internal static partial class BiomePropMeshBuilder
         int wrapMarginCols,
         ShaderMaterial? sharedPropMaterial = null,
         ShaderMaterial? sharedMicroScatterMaterial = null,
-        ShaderMaterial? sharedFoliageCardMaterial = null)
+        ShaderMaterial? sharedFoliageCardMaterial = null,
+        bool allowCoastalLighthouses = false)
     {
         ArgumentNullException.ThrowIfNull(propModelsRoot);
         ArgumentNullException.ThrowIfNull(session);
@@ -200,7 +203,8 @@ internal static partial class BiomePropMeshBuilder
             SnapshotBorderTiles(borderGrid),
             bodyKind,
             wrapMarginCols);
-        AttachContinuousExoticAndTerrainClusterMultiMeshes(propModelsRoot, batch, sharedPropMaterial, sharedMicroScatterMaterial, sharedFoliageCardMaterial);
+        AttachContinuousExoticAndTerrainClusterMultiMeshes(
+            propModelsRoot, batch, sharedPropMaterial, sharedMicroScatterMaterial, sharedFoliageCardMaterial, allowCoastalLighthouses);
     }
 
     private static StandardMaterial3D CreateClusterMaterial(float roughness, float specular)
@@ -669,16 +673,9 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddClusterEntry(
         Dictionary<(BiomeClusterKind Kind, int Cx, int Cz), List<ClusterPlacement>> chunks,
-        BiomeClusterKind kind,
-        int chunkX,
-        int chunkZ,
-        float wx,
-        float wy,
-        float wz,
-        float yaw,
-        float scale,
-        Color shadedColor,
-        Color emissiveColor)
+        BiomeClusterKind kind, int chunkX, int chunkZ,
+        float wx, float wy, float wz, float yaw, float scale,
+        Color shadedColor, Color emissiveColor)
     {
         var key = (kind, chunkX, chunkZ);
         if (!chunks.TryGetValue(key, out List<ClusterPlacement>? list))

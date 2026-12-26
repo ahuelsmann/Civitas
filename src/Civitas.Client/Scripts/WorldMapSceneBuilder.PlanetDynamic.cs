@@ -408,6 +408,7 @@ internal sealed partial class WorldMapSceneBuilder
                     {
                         int depositSeed = (canonicalCol * 73856093) ^ (row * 19349663) ^ ((int)activeDeposit.Flavor * 83492791);
                         Vector3 tileTop3D = GetTileTopPosition3D(visualCoord);
+                        bool allowGlowingCrystals = IsExoticCrystalPlanet(_activePlanetVisualTheme?.Archetype ?? PlanetVisualArchetype.Earth);
                         BiomePropMeshBuilder.AddResourceDepositProps(
                             resourceShaded,
                             entityShaded,
@@ -416,7 +417,8 @@ internal sealed partial class WorldMapSceneBuilder
                             tileTop3D,
                             depositSeed,
                             offsetFromCenter: hasCenterOccupant || improvement != TileImprovementKind.None || borderState.IsBorderTile || terrain is TerrainKind.Mountain or TerrainKind.Volcano or TerrainKind.Glacier or TerrainKind.Oasis or TerrainKind.Forest or TerrainKind.Jungle,
-                            sampleSurfaceHeight: _planetTerrainField is not null ? _planetTerrainField.SampleSurfaceHeight : null);
+                            sampleSurfaceHeight: _planetTerrainField is not null ? _planetTerrainField.SampleSurfaceHeight : null,
+                            allowGlowingCrystals: allowGlowingCrystals);
                     }
 
                     Vector3 offset = hasCenterOccupant || improvement != TileImprovementKind.None
@@ -587,4 +589,22 @@ internal sealed partial class WorldMapSceneBuilder
             PlanetHexRadius);
         _planetDynamicVisualsSignature = dynamicSig;
     }
+
+    private static bool IsExoticCrystalPlanet(PlanetVisualArchetype archetype) =>
+        archetype is PlanetVisualArchetype.CrystalWorld
+            or PlanetVisualArchetype.BioAlienWorld
+            or PlanetVisualArchetype.LavaWorld
+            or PlanetVisualArchetype.VolcanicMoon
+            or PlanetVisualArchetype.CryoWorld
+            or PlanetVisualArchetype.IceWorld
+            or PlanetVisualArchetype.IceMoon
+            or PlanetVisualArchetype.GasGiant
+            or PlanetVisualArchetype.Jupiter
+            or PlanetVisualArchetype.Saturn
+            or PlanetVisualArchetype.RingedIceGiant
+            or PlanetVisualArchetype.Uranus
+            or PlanetVisualArchetype.Neptune
+            or PlanetVisualArchetype.Venus
+            or PlanetVisualArchetype.BasaltMoon
+            or PlanetVisualArchetype.DesertMoon;
 }
