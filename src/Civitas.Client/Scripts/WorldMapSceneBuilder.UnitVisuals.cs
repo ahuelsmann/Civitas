@@ -65,11 +65,14 @@ internal sealed partial class WorldMapSceneBuilder
         Mesh unitMesh = isSettlerFamily
             ? SettlerFamilyMeshBuilder.GetMesh(Session.HasFireTechUnlocked, isPlayerUnit)
             : UnitFigureMeshBuilder.GetUnitMesh(unit.Kind, isPlayerUnit);
+        float slopeLift = isSettlerFamily && !isAirUnit && !isWaterUnit
+            ? MathF.Max(0.0f, shadowYOffset - 0.016f) * 0.72f
+            : 0.0f;
         var body = new MeshInstance3D
         {
             Name = $"{nodeName}_Body",
             Mesh = unitMesh,
-            Position = new Vector3(0.0f, hoverOffsetY, 0.0f),
+            Position = new Vector3(0.0f, hoverOffsetY + slopeLift, 0.0f),
             Rotation = new Vector3(0.0f, yaw, 0.0f),
             ExtraCullMargin = isAirUnit ? 0.25f : 0.0f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
@@ -79,9 +82,9 @@ internal sealed partial class WorldMapSceneBuilder
             body.AddChild(new OmniLight3D
             {
                 Name = $"{nodeName}_TorchGlow",
-                Position = new Vector3(-0.08f, 0.46f, 0.25f),
+                Position = new Vector3(0.0f, 0.44f, 0.16f),
                 LightColor = Color.FromHtml("#FF9436"),
-                LightEnergy = 0.28f,
+                LightEnergy = 0.34f,
                 OmniRange = 1.45f,
                 OmniAttenuation = 1.65f,
                 ShadowEnabled = false,
@@ -241,10 +244,12 @@ internal sealed partial class WorldMapSceneBuilder
         (float shadowYOffset, Vector3? shadowNormal) = ComputeTerrainShadowPlacement(siteTop, 0.44f);
         root.AddChild(UnitPbrMaterialLibrary.CreateContactShadowNode($"{nodeName}_Shadow", 0.44f, shadowYOffset, shadowNormal));
 
+        float slopeLift = MathF.Max(0.0f, shadowYOffset - 0.016f) * 0.72f;
         var campMesh = new MeshInstance3D
         {
             Name = $"{nodeName}_Mesh",
             Mesh = UrSiedlungMeshBuilder.GetMesh(Session.HasFireTechUnlocked),
+            Position = new Vector3(0.0f, slopeLift, 0.0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         };
         root.AddChild(campMesh);
@@ -254,11 +259,11 @@ internal sealed partial class WorldMapSceneBuilder
             root.AddChild(new OmniLight3D
             {
                 Name = $"{nodeName}_CampfireGlow",
-                Position = UrSiedlungMeshBuilder.CampfireLocalOffset + new Vector3(0.0f, 0.24f, 0.0f),
+                Position = UrSiedlungMeshBuilder.CampfireLocalOffset + new Vector3(0.0f, 0.24f + slopeLift, 0.0f),
                 LightColor = Color.FromHtml("#FF8C24"),
-                LightEnergy = 1.15f,
-                OmniRange = 2.4f,
-                OmniAttenuation = 1.50f,
+                LightEnergy = 0.72f,
+                OmniRange = 2.2f,
+                OmniAttenuation = 1.55f,
                 ShadowEnabled = false,
             });
         }

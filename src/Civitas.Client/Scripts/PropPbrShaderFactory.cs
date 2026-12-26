@@ -23,6 +23,8 @@ internal static class PropPbrShaderFactory
         uniform float zoom_scale = 1.0;
         uniform float default_layer = 0.0;
         uniform float default_uv_scale = 1.8;
+        uniform float min_roughness = 0.18;
+        uniform float max_specular = 0.52;
         uniform sampler2DArray prop_albedo_arr : filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2DArray prop_normal_arr : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2DArray prop_props_arr : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -119,9 +121,9 @@ internal static class PropPbrShaderFactory
 
             vec3 albedo_lin = clamp(base_lin * mix(vec3(1.0), tex_detail, tex_albedo_strength), vec3(0.015), vec3(0.90));
             ALBEDO = OUTPUT_IS_SRGB ? pow(albedo_lin, vec3(1.0 / 2.2)) : albedo_lin;
-            ROUGHNESS = clamp(mix(0.84, tex_props.r, tex_rough_strength), 0.18, 0.96);
+            ROUGHNESS = clamp(mix(0.84, tex_props.r, tex_rough_strength), min_roughness, 0.96);
             METALLIC = 0.0;
-            SPECULAR = clamp(mix(0.14, tex_props.g, tex_rough_strength), 0.08, 0.52);
+            SPECULAR = clamp(mix(0.14, tex_props.g, tex_rough_strength), 0.04, max_specular);
             AO = clamp(mix(1.0, tex_props.b, tex_ao_strength), 0.30, 1.0);
             AO_LIGHT_AFFECT = 0.36;
         }
@@ -138,7 +140,9 @@ internal static class PropPbrShaderFactory
     public static ShaderMaterial CreatePropPbrMaterial(
         string terrainSurfaceStyle = UserSettings.TerrainSurfaceStylized,
         PropPbrLayer defaultLayer = PropPbrLayer.GraniteRock,
-        float defaultUvScale = 1.8f)
+        float defaultUvScale = 1.8f,
+        float minRoughness = 0.18f,
+        float maxSpecular = 0.52f)
     {
         _sharedShader ??= new Shader { Code = PropPbrShaderSource };
         var material = new ShaderMaterial { Shader = _sharedShader };
@@ -149,6 +153,8 @@ internal static class PropPbrShaderFactory
         material.SetShaderParameter("prop_props_arr", textures.Props);
         material.SetShaderParameter("default_layer", (float)(int)defaultLayer);
         material.SetShaderParameter("default_uv_scale", defaultUvScale);
+        material.SetShaderParameter("min_roughness", minRoughness);
+        material.SetShaderParameter("max_specular", maxSpecular);
         material.SetShaderParameter("zoom_scale", 1.0f);
         ApplyPropSurfaceStyle(material, terrainSurfaceStyle);
         return material;
