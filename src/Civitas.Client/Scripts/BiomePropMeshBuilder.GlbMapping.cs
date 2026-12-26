@@ -116,6 +116,9 @@ internal static partial class BiomePropMeshBuilder
         {
             BiomeClusterKind.TerrestrialBoulderOutcrop => "cc0_style4_mossy_boulder",
             BiomeClusterKind.TundraBorealPines or BiomeClusterKind.AlpinePine or BiomeClusterKind.GrasslandCypress => "cc0_style4_nordic_pine",
+            BiomeClusterKind.NordicWildlifeStag => "trellis_nordic_stag",
+            BiomeClusterKind.NordicWildlifeWolf => "trellis_nordic_wolf",
+            BiomeClusterKind.NordicWildlifeBear => "trellis_nordic_bear",
             _ => null,
         };
 

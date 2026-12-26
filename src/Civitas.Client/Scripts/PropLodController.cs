@@ -98,7 +98,12 @@ internal sealed class PropLodController : IDisposable
         }
     }
 
-    public void UpdateZoomLod(Node3D? propModelsRoot, MapScale activeScale, float orthoSize, bool isSymbolic2DMode)
+    public void UpdateZoomLod(
+        Node3D? propModelsRoot,
+        MapScale activeScale,
+        float orthoSize,
+        bool isSymbolic2DMode,
+        Node3D? livingResourcesRoot = null)
     {
         if (_disposed || propModelsRoot is null || !GodotObject.IsInstanceValid(propModelsRoot))
         {
@@ -108,7 +113,7 @@ internal sealed class PropLodController : IDisposable
         bool canShowDetail = activeScale == MapScale.Planet && !isSymbolic2DMode;
         if (propModelsRoot is PlanetSceneryRoot sceneryRoot)
         {
-            UpdateTreeDetail(sceneryRoot, canShowDetail, orthoSize);
+            UpdateTreeDetail(sceneryRoot, livingResourcesRoot, canShowDetail, orthoSize);
         }
 
         bool shouldShow = canShowDetail && orthoSize < CullOrtho;
@@ -157,7 +162,24 @@ internal sealed class PropLodController : IDisposable
         }
     }
 
-    private void UpdateTreeDetail(PlanetSceneryRoot root, bool canShowDetail, float orthoSize)
+    public void ApplyMeshLodToRoot(Node3D? root)
+    {
+        if (_disposed || root is null || !GodotObject.IsInstanceValid(root))
+        {
+            return;
+        }
+
+        _treeMeshes.Prepare();
+        foreach (Node child in root.GetChildren())
+        {
+            if (child is MultiMeshInstance3D batch)
+            {
+                _treeMeshes.Apply(batch, _treeDetail);
+            }
+        }
+    }
+
+    private void UpdateTreeDetail(PlanetSceneryRoot root, Node3D? livingResourcesRoot, bool canShowDetail, float orthoSize)
     {
         PlanetSceneryMeshLod.Detail detail = canShowDetail
             ? PlanetSceneryMeshLod.Resolve(_treeDetail, orthoSize)
@@ -174,6 +196,17 @@ internal sealed class PropLodController : IDisposable
             if (child is MultiMeshInstance3D batch)
             {
                 _treeMeshes.Apply(batch, detail);
+            }
+        }
+
+        if (livingResourcesRoot is not null && GodotObject.IsInstanceValid(livingResourcesRoot))
+        {
+            foreach (Node child in livingResourcesRoot.GetChildren())
+            {
+                if (child is MultiMeshInstance3D batch)
+                {
+                    _treeMeshes.Apply(batch, detail);
+                }
             }
         }
     }

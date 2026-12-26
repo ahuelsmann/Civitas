@@ -28,6 +28,17 @@ internal static class PropGlbMeshLibrary
         "res://assets/models/props/cc0_style4_mossy_boulder.glb",
     ];
 
+    private static readonly (string Key, string ResourcePath, float TargetHeight)[] NativePbrSingleModels =
+    [
+        ("trellis_nordic_stag", "res://assets/models/showcase/trellis_nordic_stag.glb", 0.32f),
+        ("trellis_nordic_wolf", "res://assets/models/showcase/trellis_nordic_wolf.glb", 0.20f),
+        ("trellis_nordic_bear", "res://assets/models/showcase/trellis_nordic_bear.glb", 0.26f),
+        ("trellis_nordic_cattle", "res://assets/models/showcase/trellis_nordic_cattle.glb", 0.26f),
+        ("trellis_nordic_sheep", "res://assets/models/showcase/trellis_nordic_sheep.glb", 0.19f),
+        ("trellis_nordic_iron_ore", "res://assets/models/showcase/trellis_nordic_iron_ore.glb", 0.36f),
+        ("trellis_nordic_wheat", "res://assets/models/showcase/trellis_nordic_wheat.glb", 0.28f),
+    ];
+
     private static readonly object LoadLock = new();
     private static readonly Dictionary<string, PropMeshPair> Variants = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, Mesh> NativePbrVariants = new(StringComparer.Ordinal);
@@ -187,7 +198,12 @@ internal static class PropGlbMeshLibrary
                 LoadPack(path, nativePbr: true);
             }
 
-            GD.Print($"PropGlbMeshLibrary: Loaded {Variants.Count} sculpted Stone Age & Antiquity prop variants from {PackPaths.Length} GLB packs and {NativePbrVariants.Count} native CC0 PBR GLB variants.");
+            foreach ((string key, string path, float targetHeight) in NativePbrSingleModels)
+            {
+                LoadNormalizedNativePbrModel(key, path, targetHeight);
+            }
+
+            GD.Print($"PropGlbMeshLibrary: Loaded {Variants.Count} sculpted Stone Age & Antiquity prop variants from {PackPaths.Length} GLB packs and {NativePbrVariants.Count} native PBR GLB variants.");
         }
     }
 
@@ -296,6 +312,155 @@ internal static class PropGlbMeshLibrary
         foreach (Node child in node.GetChildren())
         {
             ExtractNativePbrVariants(child);
+        }
+    }
+
+    private static void LoadNormalizedNativePbrModel(string variantKey, string resourcePath, float targetHeight)
+    {
+        Node? root = null;
+        try
+        {
+            using var doc = new GltfDocument();
+            using var state = new GltfState();
+            string globalPath = ProjectSettings.GlobalizePath(resourcePath);
+            Error err;
+            if (File.Exists(globalPath))
+            {
+                err = doc.AppendFromFile(globalPath, state);
+            }
+            else if (Godot.FileAccess.FileExists(resourcePath))
+            {
+                byte[] bytes = Godot.FileAccess.GetFileAsBytes(resourcePath);
+                err = doc.AppendFromBuffer(bytes, string.Empty, state);
+            }
+            else
+            {
+                GD.PushWarning($"PropGlbMeshLibrary: Native PBR model not found at '{resourcePath}'.");
+                return;
+            }
+
+            if (err != Error.Ok)
+            {
+                GD.PushWarning($"PropGlbMeshLibrary: Failed to parse '{resourcePath}' ({err}).");
+                return;
+            }
+
+            root = doc.GenerateScene(state);
+            if (root is null)
+            {
+                return;
+            }
+
+            var parts = new List<(Mesh Mesh, Transform3D Transform)>();
+            bool hasBounds = false;
+            Aabb bounds = default;
+
+            void Collect(Node current, Transform3D parentXform)
+            {
+                Transform3D xform = current is Node3D n3 ? parentXform * n3.Transform : parentXform;
+                if (current is MeshInstance3D mi && mi.Mesh is not null && mi.Mesh.GetSurfaceCount() > 0)
+                {
+                    parts.Add((mi.Mesh, xform));
+                    Aabb local = mi.Mesh.GetAabb();
+                    for (int i = 0; i < 8; i++)
+                    {
+                        Vector3 corner = xform * local.GetEndpoint(i);
+                        bounds = hasBounds ? bounds.Expand(corner) : new Aabb(corner, Vector3.Zero);
+                        hasBounds = true;
+                    }
+                }
+
+                foreach (Node child in current.GetChildren())
+                {
+                    Collect(child, xform);
+                }
+            }
+
+            Collect(root, Transform3D.Identity);
+            if (parts.Count == 0 || !hasBounds)
+            {
+                return;
+            }
+
+            float rawHeight = MathF.Max(0.05f, bounds.Size.Y);
+            float scale = targetHeight / rawHeight;
+            var centerOffset = new Vector3(
+                -(bounds.Position.X + (bounds.Size.X * 0.5f)),
+                -bounds.Position.Y,
+                -(bounds.Position.Z + (bounds.Size.Z * 0.5f)));
+
+            var normalized = new ArrayMesh();
+            foreach ((Mesh srcMesh, Transform3D partXform) in parts)
+            {
+                Basis normBasis = partXform.Basis.Orthonormalized();
+                bool rotateNormals = !normBasis.IsEqualApprox(Basis.Identity);
+                for (int s = 0; s < srcMesh.GetSurfaceCount(); s++)
+                {
+                    Godot.Collections.Array arrays = srcMesh.SurfaceGetArrays(s);
+                    if (arrays.Count <= (int)Mesh.ArrayType.Vertex)
+                    {
+                        continue;
+                    }
+
+                    Vector3[] positions = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    if (positions.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    var scaledPositions = new Vector3[positions.Length];
+                    for (int i = 0; i < positions.Length; i++)
+                    {
+                        scaledPositions[i] = ((partXform * positions[i]) + centerOffset) * scale;
+                    }
+
+                    Godot.Collections.Array surfaceArrays = arrays.Duplicate();
+                    surfaceArrays[(int)Mesh.ArrayType.Vertex] = scaledPositions;
+
+                    if (rotateNormals && arrays.Count > (int)Mesh.ArrayType.Normal)
+                    {
+                        Vector3[] normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+                        if (normals.Length == positions.Length)
+                        {
+                            var rotatedNormals = new Vector3[normals.Length];
+                            for (int i = 0; i < normals.Length; i++)
+                            {
+                                rotatedNormals[i] = (normBasis * normals[i]).Normalized();
+                            }
+
+                            surfaceArrays[(int)Mesh.ArrayType.Normal] = rotatedNormals;
+                        }
+                    }
+
+                    int surfaceIdx = normalized.GetSurfaceCount();
+                    normalized.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, surfaceArrays);
+                    Material? mat = srcMesh.SurfaceGetMaterial(s);
+                    if (mat is BaseMaterial3D baseMat)
+                    {
+                        bool isOre = variantKey.Contains("iron_ore", StringComparison.OrdinalIgnoreCase);
+                        baseMat.Metallic = isOre ? 0.22f : 0.0f;
+                        baseMat.Roughness = isOre ? 0.72f : 0.88f;
+                    }
+
+                    if (mat is not null)
+                    {
+                        normalized.SurfaceSetMaterial(surfaceIdx, mat);
+                    }
+                }
+            }
+
+            if (normalized.GetSurfaceCount() > 0)
+            {
+                NativePbrVariants[variantKey] = normalized;
+            }
+            else
+            {
+                normalized.Dispose();
+            }
+        }
+        finally
+        {
+            root?.Free();
         }
     }
 

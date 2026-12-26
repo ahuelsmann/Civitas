@@ -56,10 +56,13 @@ internal static partial class BiomePropMeshBuilder
                 AddPearlsFigure(proceduralShadedSurface, emissiveSurface, pos);
                 break;
             case ResourceDepositFlavor.Wheat:
-                AddWheatFieldBase(glbShadedSurface, proceduralShadedSurface, pos, h, scale);
+                if (!PropGlbMeshLibrary.TryGetNativePbrVariant("trellis_nordic_wheat", out _))
+                {
+                    AddWheatFieldBase(glbShadedSurface, proceduralShadedSurface, pos, h, scale);
+                }
                 break;
             case ResourceDepositFlavor.Cattle:
-                AddPasturePaddockBase(glbShadedSurface, proceduralShadedSurface, pos, h, scale, includeWaterTrough: true);
+                // Free-roaming prehistoric cattle & sheep herds (no wooden pasture fence in Stone Age / Antiquity).
                 break;
             case ResourceDepositFlavor.Bananas:
                 AddBananaCluster(proceduralShadedSurface, pos);
@@ -90,7 +93,10 @@ internal static partial class BiomePropMeshBuilder
                 AddAncientRuins(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, scale);
                 break;
             case ResourceDepositFlavor.Iron:
-                AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, Color.FromHtml("#8B95A1"), Color.FromHtml("#9DC2E6"), scale);
+                if (!PropGlbMeshLibrary.TryGetNativePbrVariant("trellis_nordic_iron_ore", out _))
+                {
+                    AddOreOutcrop(glbShadedSurface, proceduralShadedSurface, emissiveSurface, pos, h, Color.FromHtml("#8B95A1"), Color.FromHtml("#9DC2E6"), scale);
+                }
                 break;
             case ResourceDepositFlavor.Stone:
                 AddStoneQuarryBlocks(glbShadedSurface, proceduralShadedSurface, pos, h, scale);

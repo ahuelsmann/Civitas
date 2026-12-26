@@ -224,6 +224,11 @@ internal static partial class BiomePropMeshBuilder
                     };
                     AddClusterEntry(chunks, hillKind, chunkX, chunkZ, wx, wy - 0.02f, wz, yaw, s, hillTint, Colors.White);
                 }
+
+                if (bodyKind == PlanetBodyKind.Terrestrial)
+                {
+                    TryAddNordicWildlifeCluster(chunks, field, hexCenter, hexRadius, tileBaseAngle, rng ^ 0x57415634u, leaveCenterClear, terrain, chunkX, chunkZ, tileOccupied, ref tileOccupiedCount);
+                }
             }
 
             AddCompanionMicroScatter(chunks, field, hexCenter, hexRadius, tileBaseAngle, rng, leaveCenterClear, terrain, bodyKind, chunkX, chunkZ, tileOccupied, ref tileOccupiedCount);
@@ -336,6 +341,13 @@ internal static partial class BiomePropMeshBuilder
                 }
             }
 
+            TryAddNordicWildlifeCluster(chunks, field, hexCenter, hexRadius, tileBaseAngle, rng ^ 0x57415634u, leaveCenterClear, terrain, chunkX, chunkZ, tileOccupied, ref tileOccupiedCount);
+            return;
+        }
+
+        if (bodyKind == PlanetBodyKind.Terrestrial && terrain == TerrainKind.Forest)
+        {
+            TryAddNordicWildlifeCluster(chunks, field, hexCenter, hexRadius, tileBaseAngle, rng ^ 0x57415634u, leaveCenterClear, terrain, chunkX, chunkZ, tileOccupied, ref tileOccupiedCount);
             return;
         }
 
@@ -374,6 +386,82 @@ internal static partial class BiomePropMeshBuilder
             }
 
             AddCompanionMicroScatter(chunks, field, hexCenter, hexRadius, tileBaseAngle, rng, leaveCenterClear, terrain, bodyKind, chunkX, chunkZ, tileOccupied, ref tileOccupiedCount);
+            if (terrain == TerrainKind.Tundra)
+            {
+                TryAddNordicWildlifeCluster(chunks, field, hexCenter, hexRadius, tileBaseAngle, rng ^ 0x57415634u, leaveCenterClear, terrain, chunkX, chunkZ, tileOccupied, ref tileOccupiedCount);
+            }
+        }
+    }
+
+    private static void TryAddNordicWildlifeCluster(
+        Dictionary<(BiomeClusterKind Kind, int Cx, int Cz), List<ClusterPlacement>> chunks,
+        ContinuousTerrainField field,
+        Vector3 hexCenter,
+        float hexRadius,
+        float tileBaseAngle,
+        uint rng,
+        bool leaveCenterClear,
+        TerrainKind terrain,
+        int chunkX,
+        int chunkZ,
+        Span<Vector3> tileOccupied,
+        ref int tileOccupiedCount)
+    {
+        if (leaveCenterClear)
+        {
+            return;
+        }
+
+        uint roll = (rng >> 5) % 100u;
+        (BiomeClusterKind Kind, int Count)? pick = terrain switch
+        {
+            TerrainKind.Forest => roll switch
+            {
+                < 11u => (BiomeClusterKind.NordicWildlifeStag, (rng & 1u) == 0u ? 2 : 1),
+                < 18u => (BiomeClusterKind.NordicWildlifeWolf, (rng & 1u) == 0u ? 2 : 1),
+                < 24u => (BiomeClusterKind.NordicWildlifeBear, 1),
+                _ => null,
+            },
+            TerrainKind.Hills => roll switch
+            {
+                < 8u => (BiomeClusterKind.NordicWildlifeBear, 1),
+                < 14u => (BiomeClusterKind.NordicWildlifeWolf, (rng & 1u) == 0u ? 2 : 1),
+                < 19u => (BiomeClusterKind.NordicWildlifeStag, 1),
+                _ => null,
+            },
+            TerrainKind.Grassland or TerrainKind.Plains => roll switch
+            {
+                < 7u => (BiomeClusterKind.NordicWildlifeStag, (rng & 1u) == 0u ? 2 : 1),
+                < 11u => (BiomeClusterKind.NordicWildlifeWolf, 1),
+                _ => null,
+            },
+            TerrainKind.Tundra => roll switch
+            {
+                < 9u => (BiomeClusterKind.NordicWildlifeWolf, (rng & 1u) == 0u ? 2 : 1),
+                < 15u => (BiomeClusterKind.NordicWildlifeBear, 1),
+                _ => null,
+            },
+            _ => null,
+        };
+
+        if (pick is not { } wildlife)
+        {
+            return;
+        }
+
+        for (int i = 0; i < wildlife.Count; i++)
+        {
+            uint h = NextHash(rng ^ ((uint)(i + 7) * 2654435761u));
+            float s = 0.90f + (((h >> 16) & 0x3Fu) / 63.0f * 0.22f);
+            if (!TrySampleSpacedPlacementCoords(hexCenter, hexRadius, tileBaseAngle, h, i, wildlife.Count, leaveCenterClear: false, 0.24f * s, tileOccupied, ref tileOccupiedCount, out float wx, out float wz) ||
+                !field.IsDryLand(wx, wz))
+            {
+                continue;
+            }
+
+            float wy = field.SampleSurfaceHeight(wx, wz);
+            float yaw = ((h >> 8) & 0xFFu) / 255.0f * MathF.Tau;
+            AddClusterEntry(chunks, wildlife.Kind, chunkX, chunkZ, wx, wy - 0.008f, wz, yaw, s, Colors.White, Colors.White);
         }
     }
 

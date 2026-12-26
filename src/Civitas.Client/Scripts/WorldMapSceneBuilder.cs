@@ -282,7 +282,7 @@ internal sealed partial class WorldMapSceneBuilder : IDisposable
         _spaceAnimator.Update(deltaSeconds, elapsedSeconds, activeScale);
         _unitIdleAnimator.Update(elapsedSeconds, activeScale);
         _wildlifeController.UpdateZoomLod(activeScale, orthoSize, _isSymbolic2DMode);
-        _propLodController.UpdateZoomLod(_planetPropModels, activeScale, orthoSize, _isSymbolic2DMode);
+        _propLodController.UpdateZoomLod(_planetPropModels, activeScale, orthoSize, _isSymbolic2DMode, _planetLivingResourcesRoot);
         _alienWonderAnimator.Update(elapsedSeconds, activeScale, _isSymbolic2DMode);
         _alienAtmosphere.Update(
             activeScale,

@@ -21,6 +21,7 @@ internal enum ResourceLandmarkKind
     CoastalShark = 7,
     BreachingWhale = 8,
     DiscoveryMote = 9,
+    IronOreSeam = 10,
 }
 
 /// <summary>
@@ -34,8 +35,9 @@ internal sealed partial class ResourceLandmarkController : IDisposable
     private readonly ShaderMaterial _herdGrazingMaterial;
     private readonly ShaderMaterial _marineLifeMaterial;
     private readonly ShaderMaterial _discoveryMoteMaterial;
-    private readonly Dictionary<ResourceLandmarkKind, ArrayMesh> _meshes = [];
+    private readonly Dictionary<ResourceLandmarkKind, Mesh> _meshes = [];
     private readonly HashSet<ResourceLandmarkKind> _libraryOwnedKinds = [];
+    private readonly HashSet<ResourceLandmarkKind> _nativePbrKinds = [];
     private readonly Dictionary<Node3D, string> _rootCacheKeys = new(ReferenceEqualityComparer.Instance);
     private bool _disposed;
 
@@ -48,7 +50,13 @@ internal sealed partial class ResourceLandmarkController : IDisposable
 
         foreach (ResourceLandmarkKind kind in Enum.GetValues<ResourceLandmarkKind>())
         {
-            if (TryGetSculptedLandmarkMesh(kind, out ArrayMesh glbMesh))
+            if (TryGetNativePbrLandmarkMesh(kind, out Mesh nativePbrMesh))
+            {
+                _meshes[kind] = nativePbrMesh;
+                _libraryOwnedKinds.Add(kind);
+                _nativePbrKinds.Add(kind);
+            }
+            else if (TryGetSculptedLandmarkMesh(kind, out ArrayMesh glbMesh))
             {
                 _meshes[kind] = glbMesh;
                 _libraryOwnedKinds.Add(kind);
@@ -179,21 +187,25 @@ internal sealed partial class ResourceLandmarkController : IDisposable
                     offsetFromCenter,
                     h,
                     terrainField,
-                    fallbackHeightResolver);
+                    fallbackHeightResolver,
+                    useNativeWheatCluster: _nativePbrKinds.Contains(ResourceLandmarkKind.WheatStalk),
+                    useNativeIronOre: _nativePbrKinds.Contains(ResourceLandmarkKind.IronOreSeam));
             }
         }
 
         foreach ((ResourceLandmarkKind kind, List<(Transform3D Transform, Color Custom)> entries) in batches)
         {
-            if (entries.Count == 0 || !_meshes.TryGetValue(kind, out ArrayMesh? mesh))
+            if (entries.Count == 0 || !_meshes.TryGetValue(kind, out Mesh? mesh))
             {
                 continue;
             }
 
+            bool isNativePbr = _nativePbrKinds.Contains(kind);
             var mm = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                UseCustomData = true,
+                UseColors = false,
+                UseCustomData = !isNativePbr,
                 Mesh = mesh,
                 InstanceCount = entries.Count,
             };
@@ -203,7 +215,11 @@ internal sealed partial class ResourceLandmarkController : IDisposable
             for (int i = 0; i < entries.Count; i++)
             {
                 mm.SetInstanceTransform(i, entries[i].Transform);
-                mm.SetInstanceCustomData(i, entries[i].Custom);
+                if (!isNativePbr)
+                {
+                    mm.SetInstanceCustomData(i, entries[i].Custom);
+                }
+
                 Vector3 origin = entries[i].Transform.Origin;
                 minBounds = new Vector3(MathF.Min(minBounds.X, origin.X), MathF.Min(minBounds.Y, origin.Y), MathF.Min(minBounds.Z, origin.Z));
                 maxBounds = new Vector3(MathF.Max(maxBounds.X, origin.X), MathF.Max(maxBounds.Y, origin.Y), MathF.Max(maxBounds.Z, origin.Z));
@@ -214,7 +230,7 @@ internal sealed partial class ResourceLandmarkController : IDisposable
             const float padTop = 1.35f;
             var aabbPos = minBounds - new Vector3(padXZ, padBottom, padXZ);
             var aabbSize = (maxBounds - minBounds) + new Vector3(padXZ * 2.0f, padBottom + padTop, padXZ * 2.0f);
-            Material mat = ResolveMaterial(kind);
+            Material? mat = isNativePbr ? null : ResolveMaterial(kind);
 
             var node = new MultiMeshInstance3D
             {
@@ -248,7 +264,7 @@ internal sealed partial class ResourceLandmarkController : IDisposable
         }
 
         _disposed = true;
-        foreach ((ResourceLandmarkKind kind, ArrayMesh mesh) in _meshes)
+        foreach ((ResourceLandmarkKind kind, Mesh mesh) in _meshes)
         {
             if (!_libraryOwnedKinds.Contains(kind))
             {
@@ -258,6 +274,7 @@ internal sealed partial class ResourceLandmarkController : IDisposable
 
         _meshes.Clear();
         _libraryOwnedKinds.Clear();
+        _nativePbrKinds.Clear();
         _cropWindMaterial.Dispose();
         _herdGrazingMaterial.Dispose();
         _marineLifeMaterial.Dispose();
@@ -282,12 +299,21 @@ internal sealed partial class ResourceLandmarkController : IDisposable
         bool offsetFromCenter,
         uint hash,
         ContinuousTerrainField? terrainField,
-        Func<TerrainKind, float> fallbackHeightResolver)
+        Func<TerrainKind, float> fallbackHeightResolver,
+        bool useNativeWheatCluster,
+        bool useNativeIronOre)
     {
         switch (flavor)
         {
             case ResourceDepositFlavor.Wheat:
-                AddWheatFieldStalks(batches[ResourceLandmarkKind.WheatStalk], depositCenter, offsetFromCenter, hash, terrain, terrainField, fallbackHeightResolver);
+                AddWheatFieldStalks(batches[ResourceLandmarkKind.WheatStalk], depositCenter, offsetFromCenter, hash, terrain, terrainField, fallbackHeightResolver, useNativeWheatCluster);
+                break;
+
+            case ResourceDepositFlavor.Iron:
+                if (useNativeIronOre)
+                {
+                    AddIronOreSeams(batches[ResourceLandmarkKind.IronOreSeam], depositCenter, offsetFromCenter, hash, terrain, terrainField, fallbackHeightResolver);
+                }
                 break;
 
             case ResourceDepositFlavor.Cattle:
@@ -396,25 +422,63 @@ internal sealed partial class ResourceLandmarkController : IDisposable
         uint hash,
         TerrainKind terrain,
         ContinuousTerrainField? terrainField,
-        Func<TerrainKind, float> fallbackHeightResolver)
+        Func<TerrainKind, float> fallbackHeightResolver,
+        bool useNativeWheatCluster)
     {
-        int count = offsetFromCenter ? 7 : 12;
-        float maxRadius = offsetFromCenter ? 0.24f : 0.46f;
+        int count = useNativeWheatCluster
+            ? (offsetFromCenter ? 3 : 5)
+            : (offsetFromCenter ? 7 : 12);
+        float maxRadius = offsetFromCenter ? 0.24f : 0.42f;
         for (int i = 0; i < count; i++)
         {
             uint s = NextHash(hash ^ ((uint)(i + 1) * 2654435761U));
-            float a = ((s & 0xFF) / 256.0f) * MathF.Tau;
-            float r = (0.22f + (((s >> 8) & 0x3F) / 63.0f * 0.78f)) * maxRadius;
+            float a = useNativeWheatCluster
+                ? ((hash & 0xFF) / 256.0f * MathF.Tau) + (i * (MathF.Tau / count))
+                : ((s & 0xFF) / 256.0f) * MathF.Tau;
+            float r = useNativeWheatCluster && i == 0 && !offsetFromCenter
+                ? 0.04f
+                : (0.26f + (((s >> 8) & 0x3F) / 63.0f * 0.68f)) * maxRadius;
             float px = center.X + (MathF.Cos(a) * r);
             float pz = center.Z + (MathF.Sin(a) * r);
-            float py = SampleHeight(px, pz, terrain, terrainField, fallbackHeightResolver);
+            float py = SampleHeight(px, pz, terrain, terrainField, fallbackHeightResolver) - (useNativeWheatCluster ? 0.01f : 0.0f);
 
             float yaw = ((s >> 14) & 0xFF) / 256.0f * MathF.Tau;
-            float scale = 0.88f + (((s >> 22) & 0x1F) / 31.0f * 0.34f);
+            float scale = useNativeWheatCluster
+                ? (offsetFromCenter ? 0.78f : 0.92f) + (((s >> 22) & 0x1F) / 31.0f * 0.26f)
+                : 0.88f + (((s >> 22) & 0x1F) / 31.0f * 0.34f);
             Basis basis = Basis.FromEuler(new Vector3(0.0f, yaw, 0.0f)).Scaled(new Vector3(scale, scale, scale));
             float phase = (s & 0x3F) / 64.0f * MathF.Tau;
             float tint = 0.94f + ((i & 1) * 0.12f);
             list.Add((new Transform3D(basis, new Vector3(px, py, pz)), new Color(phase, 2.25f, 0.048f, tint)));
+        }
+    }
+
+    private static void AddIronOreSeams(
+        List<(Transform3D Transform, Color Custom)> list,
+        Vector3 center,
+        bool offsetFromCenter,
+        uint hash,
+        TerrainKind terrain,
+        ContinuousTerrainField? terrainField,
+        Func<TerrainKind, float> fallbackHeightResolver)
+    {
+        float mainYaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
+        float mainScale = offsetFromCenter ? 0.80f : 1.05f;
+        float mainY = SampleHeight(center.X, center.Z, terrain, terrainField, fallbackHeightResolver) - 0.018f;
+        Basis mainBasis = Basis.FromEuler(new Vector3(0.0f, mainYaw, 0.0f)).Scaled(new Vector3(mainScale, mainScale, mainScale));
+        list.Add((new Transform3D(mainBasis, new Vector3(center.X, mainY, center.Z)), new Color(0.95f, 0.0f, 0.0f, 1.0f)));
+
+        if (!offsetFromCenter)
+        {
+            uint s = NextHash(hash ^ 0x49524F4Eu);
+            float a = ((s & 0xFFu) / 255.0f) * MathF.Tau;
+            float px = center.X + (MathF.Cos(a) * 0.28f);
+            float pz = center.Z + (MathF.Sin(a) * 0.28f);
+            float py = SampleHeight(px, pz, terrain, terrainField, fallbackHeightResolver) - 0.018f;
+            float subScale = 0.62f + (((s >> 16) & 0x1Fu) / 31.0f * 0.16f);
+            float subYaw = ((s >> 8) & 0xFFu) / 255.0f * MathF.Tau;
+            Basis subBasis = Basis.FromEuler(new Vector3(0.0f, subYaw, 0.0f)).Scaled(new Vector3(subScale, subScale, subScale));
+            list.Add((new Transform3D(subBasis, new Vector3(px, py, pz)), new Color(0.88f, 0.0f, 0.0f, 1.0f)));
         }
     }
 

@@ -64,10 +64,10 @@ internal static partial class SuperGrafikShowcaseProps
             new Vector3(-2.15f, 0.0f, 3.05f), 0.92f, 0.94f, null, null, null);
         if (sheep is not null) EnableShadowsRecursive(sheep);
 
-        // Majestic Stag standing at the distant misty treeline overlooking the boreal river
-        Node3D? stag = PlaceGlbProp(root, "res://assets/models/showcase/wildlife_stag.glb", "ForestEdgeStag",
-            new Vector3(6.6f, 0.0f, 3.9f), -1.65f, 2.02f, hideNormal, hideArm, new Color(0.66f, 0.54f, 0.42f));
-        if (stag is not null) PlayIdleAnimationIfPresent(stag, 0.55);
+        // Majestic Stag standing at the distant misty treeline overlooking the boreal river (TRELLIS MIT PBR GLB!)
+        Node3D? stag = PlaceGlbProp(root, "res://assets/models/showcase/trellis_nordic_stag.glb", "ForestEdgeStag",
+            new Vector3(6.6f, 0.0f, 3.9f), -1.65f, 2.05f, null, null, null);
+        if (stag is not null) EnableShadowsRecursive(stag);
 
         // 6-9. Photogrammetry Boulders, Stumps, Ferns & Dense Boreal Spruce Forest
         PopulateMossyBoulders(root, ref rng);

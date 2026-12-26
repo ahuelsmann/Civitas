@@ -25,6 +25,13 @@ internal sealed class PlanetSceneryMeshLod : IDisposable
     [
         ("cc0_style4_nordic_pine", 700, 300, 100),
         ("cc0_style4_mossy_boulder", 700, 300, 100),
+        ("trellis_nordic_stag", 1800, 600, 180),
+        ("trellis_nordic_wolf", 1600, 550, 160),
+        ("trellis_nordic_bear", 2000, 650, 180),
+        ("trellis_nordic_cattle", 1800, 600, 180),
+        ("trellis_nordic_sheep", 1800, 600, 180),
+        ("trellis_nordic_iron_ore", 2200, 750, 220),
+        ("trellis_nordic_wheat", 2200, 700, 200),
     ];
 
     private sealed record MeshLevels(Mesh Near, ArrayMesh Medium, ArrayMesh Far);
@@ -145,7 +152,8 @@ internal sealed class PlanetSceneryMeshLod : IDisposable
 
         using ArrayMesh indexedOwned = indexedMesh;
         using ImporterMesh importer = ImporterMesh.FromMesh(indexedOwned);
-        importer.GenerateLods(60.0f, 0.0f, new Godot.Collections.Array());
+        float normalMergeAngle = capNearToBudget && sourceTris > 20000 ? 180.0f : 60.0f;
+        importer.GenerateLods(normalMergeAngle, 0.0f, new Godot.Collections.Array());
 
         bool anyLods = false;
         for (int s = 0; s < surfaceCount; s++)

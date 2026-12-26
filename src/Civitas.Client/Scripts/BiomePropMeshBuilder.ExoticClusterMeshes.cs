@@ -58,6 +58,9 @@ internal enum BiomeClusterKind
     AlpinePine = 51,
     ScreePebbleScatter = 52,
     ForestFernScatter = 53,
+    NordicWildlifeStag = 54,
+    NordicWildlifeWolf = 55,
+    NordicWildlifeBear = 56,
 }
 
 internal static partial class BiomePropMeshBuilder

@@ -4,6 +4,30 @@ namespace Civitas.Client;
 
 internal sealed partial class ResourceLandmarkController
 {
+    private static bool TryGetNativePbrLandmarkMesh(ResourceLandmarkKind kind, out Mesh mesh)
+    {
+        string? nativeKey = kind switch
+        {
+            ResourceLandmarkKind.WheatStalk => "trellis_nordic_wheat",
+            ResourceLandmarkKind.PastureCow => "trellis_nordic_cattle",
+            ResourceLandmarkKind.PastureSheep => "trellis_nordic_sheep",
+            ResourceLandmarkKind.ResourceDeer => "trellis_nordic_stag",
+            ResourceLandmarkKind.IronOreSeam => "trellis_nordic_iron_ore",
+            _ => null,
+        };
+
+        if (nativeKey is not null &&
+            PropGlbMeshLibrary.TryGetNativePbrVariant(nativeKey, out Mesh nativeMesh) &&
+            nativeMesh.GetSurfaceCount() > 0)
+        {
+            mesh = nativeMesh;
+            return true;
+        }
+
+        mesh = null!;
+        return false;
+    }
+
     private static bool TryGetSculptedLandmarkMesh(ResourceLandmarkKind kind, out ArrayMesh mesh)
     {
         string? variantName = kind switch

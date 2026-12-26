@@ -473,6 +473,7 @@ internal sealed partial class WorldMapSceneBuilder
                 terrain => GetTerrainStyle(terrain).Height,
                 occupiedCenterCoords,
                 _isSymbolic2DMode);
+            _propLodController.ApplyMeshLodToRoot(_planetLivingResourcesRoot);
         }
 
         AlienWonderBuilder.UpdateFogVisibility(
