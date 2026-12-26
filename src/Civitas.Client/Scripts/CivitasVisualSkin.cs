@@ -256,12 +256,12 @@ internal static class CivitasVisualSkinCatalog
         GalaxyNebulaWisp = Color.FromHtml("#5B2A9E"),
 
         UseRichCityDetails = true,
-        CityMeadowTop = Color.FromHtml("#5E7F45"),
-        CityMeadowBevel = Color.FromHtml("#4C6838"),
-        CityMeadowSkirt = Color.FromHtml("#544633"),
-        CityApronTop = Color.FromHtml("#182636"),
-        CityApronBevel = Color.FromHtml("#111C28"),
-        CityApronSkirt = Color.FromHtml("#0E1721"),
+        CityMeadowTop = Color.FromHtml("#3E4E34"),
+        CityMeadowBevel = Color.FromHtml("#313F29"),
+        CityMeadowSkirt = Color.FromHtml("#362E24"),
+        CityApronTop = Color.FromHtml("#263122"),
+        CityApronBevel = Color.FromHtml("#1E271B"),
+        CityApronSkirt = Color.FromHtml("#191F16"),
         CityWindowEmissionEnergy = 1.65f,
     };
 

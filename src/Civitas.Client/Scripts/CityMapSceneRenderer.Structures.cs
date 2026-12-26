@@ -324,6 +324,7 @@ internal sealed partial class CityMapSceneRenderer
 
     private static void AddLandmarkVisuals(
         SurfaceTool shaded3D,
+        SurfaceTool dirtTrails3D,
         SurfaceTool emissive3D,
         SurfaceTool flat2D,
         Vector3 top3D,
@@ -332,6 +333,8 @@ internal sealed partial class CityMapSceneRenderer
         int row,
         CityLandmarkKind landmark,
         bool richDetails,
+        bool isPreIndustrialEra,
+        bool hasFireTech,
         CivitasModelLibrary models,
         Node3D modelsParent,
         Symbolic2DBadgeLibrary badges2D,
@@ -341,6 +344,20 @@ internal sealed partial class CityMapSceneRenderer
         {
             case CityLandmarkKind.TownHall:
                 {
+                    if (isPreIndustrialEra)
+                    {
+                        AddPreIndustrialClearingPad3D(dirtTrails3D, top3D);
+                        Node3D? trellisCenterpiece = TrellisHeroDioramaBuilder.TryBuildCityUrSiedlungCenterpiece(
+                            string.Create(CultureInfo.InvariantCulture, $"CityUrSiedlung_{col}_{row}"),
+                            hasFireTech);
+                        if (trellisCenterpiece is not null)
+                        {
+                            trellisCenterpiece.Position = top3D + new Vector3(0.0f, 0.022f, 0.0f);
+                            modelsParent.AddChild(trellisCenterpiece);
+                            break;
+                        }
+                    }
+
                     Color marble = Color.FromHtml("#F8FAFC");
                     Color stone = Color.FromHtml("#94A3B8");
                     Color domeGold = Color.FromHtml("#EAB308");

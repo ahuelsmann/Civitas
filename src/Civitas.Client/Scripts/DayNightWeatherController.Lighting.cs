@@ -248,8 +248,8 @@ internal sealed partial class DayNightWeatherController
             worldEnvironment.SsaoEnabled = true;
 
             bool enableExoticFog = !isCityScale && !isSymbolic2DMode && useExoticMood && mood!.FogEnabled;
-            bool enableEarthNordicMist = !isCityScale && !isSymbolic2DMode && !useExoticMood &&
-                _activePlanetTheme?.Archetype == PlanetVisualArchetype.Earth;
+            bool enableEarthNordicMist = !isSymbolic2DMode && !useExoticMood &&
+                (_activePlanetTheme is null || _activePlanetTheme.Archetype == PlanetVisualArchetype.Earth);
             if (enableExoticFog)
             {
                 Color baseFog = mood!.FogLightColor.ToGodotColor();
@@ -275,7 +275,8 @@ internal sealed partial class DayNightWeatherController
                     + (baseFog.Lerp(duskBg, 0.40f) * duskWeight)
                     + (nightFog * nightWeight)
                     + (baseFog.Lerp(dawnBg, 0.30f) * dawnWeight);
-                worldEnvironment.FogDensity = AlienPlanetFogCalculator.ComputeZoomScaledFogDensity(0.0018f, orthoSize);
+                float baseDensity = isCityScale ? 0.0014f : 0.0018f;
+                worldEnvironment.FogDensity = AlienPlanetFogCalculator.ComputeZoomScaledFogDensity(baseDensity, orthoSize);
                 worldEnvironment.FogAerialPerspective = 0.0f;
                 worldEnvironment.FogSkyAffect = 0.0f;
             }

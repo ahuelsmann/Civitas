@@ -39,8 +39,10 @@ public partial class Main
             userArgs,
             static arg => string.Equals(arg, "--capture-fire", StringComparison.OrdinalIgnoreCase));
 
+        bool wantsCityScale = TryResolveCliScale(userArgs, out MapScale cliScale) && cliScale == MapScale.City;
+
         Vector3? customTarget = null;
-        if (_cameraRig.ActiveScale == MapScale.Planet && (captureSettle || captureFire))
+        if ((_cameraRig.ActiveScale == MapScale.Planet || wantsCityScale) && (captureSettle || captureFire))
         {
             PlanetTurnSession session = _sceneBuilder.Session;
             HexCoord settleCoord = session.Settler.Position;
@@ -61,22 +63,33 @@ public partial class Main
                 }
             }
 
-            if (captureSettle)
+            if (wantsCityScale && _sceneBuilder.HasAnySettlement)
             {
-                HexCoord? escortCoord = FindAdjacentPassableTileForCapture(session, settleCoord);
-                if (escortCoord.HasValue &&
-                    session.TryPlaceOrReplaceUnit(escortCoord.Value, UnitKind.Settler, out PlanetaryUnitState? escort, out _))
-                {
-                    _selectedCoord = escort!.Position;
-                    _selectedPlanetUnitId = escort.Id;
-                    _isSettlerSelected = true;
-                    Vector3 campPos = _sceneBuilder.GetPlanetTileSurfacePosition(settleCoord);
-                    Vector3 familyPos = _sceneBuilder.GetPlanetTileSurfacePosition(escort.Position);
-                    customTarget = (campPos + familyPos) * 0.5f;
-                }
+                _ = _sceneBuilder.TrySelectActiveCity(settleCoord);
+                _cameraRig.JumpToScale(MapScale.City);
+                _sceneBuilder.RefreshCityVisuals(_citySelectedCoord);
+                _hud.UpdateZoomProgress(_cameraRig.GlobalZoomProgress, _cameraRig.ActiveScale);
+                customTarget = _sceneBuilder.GetCityFocusCenter();
             }
+            else
+            {
+                if (captureSettle)
+                {
+                    HexCoord? escortCoord = FindAdjacentPassableTileForCapture(session, settleCoord);
+                    if (escortCoord.HasValue &&
+                        session.TryPlaceOrReplaceUnit(escortCoord.Value, UnitKind.Settler, out PlanetaryUnitState? escort, out _))
+                    {
+                        _selectedCoord = escort!.Position;
+                        _selectedPlanetUnitId = escort.Id;
+                        _isSettlerSelected = true;
+                        Vector3 campPos = _sceneBuilder.GetPlanetTileSurfacePosition(settleCoord);
+                        Vector3 familyPos = _sceneBuilder.GetPlanetTileSurfacePosition(escort.Position);
+                        customTarget = (campPos + familyPos) * 0.5f;
+                    }
+                }
 
-            _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
+                _sceneBuilder.RefreshPlanetDynamicVisuals(_selectedCoord, _isSettlerSelected, _selectedPlanetUnitId);
+            }
         }
 
         bool focusInnerTrio = Array.Exists(

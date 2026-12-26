@@ -401,4 +401,29 @@ internal static class TerrainDetailShaderFactory
             material.SetShaderParameter("texture_tile_scale", 0.58f);
         }
     }
+
+    public static ShaderMaterial CreateCityTerrainMaterial()
+    {
+        var shader = new Shader { Code = PlanetTerrainShaderSource };
+        var material = new ShaderMaterial { Shader = shader };
+        material.SetShaderParameter("wrap_period_x", 128.0f);
+        material.SetShaderParameter("detail_strength", 0.20f);
+        material.SetShaderParameter("slope_rock_strength", 0.34f);
+        material.SetShaderParameter("micro_normal_strength", 0.032f);
+        material.SetShaderParameter("tex_normal_strength", 1.08f);
+        material.SetShaderParameter("tex_albedo_strength", 0.68f);
+        material.SetShaderParameter("tex_rough_strength", 0.82f);
+        material.SetShaderParameter("tex_ao_strength", 0.76f);
+        material.SetShaderParameter("texture_tile_scale", 0.44f);
+        material.SetShaderParameter("base_roughness", 0.88f);
+        material.SetShaderParameter("lava_glow_strength", 0.0f);
+        material.SetShaderParameter("crystal_glow_strength", 0.0f);
+        material.SetShaderParameter("bio_glow_strength", 0.0f);
+        material.SetShaderParameter("rock_tint", Color.FromHtml("#484E46"));
+        PbrTerrainTextureFactory.BiomePbrTextureSet biomeTextures = PbrTerrainTextureFactory.GetBiomeTextureSet();
+        material.SetShaderParameter("biome_albedo_arr", biomeTextures.Albedo);
+        material.SetShaderParameter("biome_normal_arr", biomeTextures.Normal);
+        material.SetShaderParameter("biome_props_arr", biomeTextures.Props);
+        return material;
+    }
 }

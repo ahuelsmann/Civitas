@@ -92,6 +92,61 @@ internal static class TrellisHeroDioramaBuilder
         return group;
     }
 
+    /// <summary>
+    /// Builds the larger, higher-detail Style-4 City-scale (<c>MapScale.City</c>) Ur-Siedlung centerpiece:
+    /// real baked-PBR Nordic A-frame Hut + Megalithic Stone Circle + glowing campfire hearth with rising smoke
+    /// and hut chimney smoke plume, sized for a <c>CityHexRadius = 1.0</c> village clearing.
+    /// </summary>
+    public static Node3D? TryBuildCityUrSiedlungCenterpiece(string nodeName, bool hasFireTech)
+    {
+        if (!AreAllAssetsPresent(HutPath, MegalithPath))
+        {
+            return null;
+        }
+
+        var group = new Node3D { Name = nodeName };
+
+        bool ok = true;
+        ok &= AddNormalizedTrellisModel(group, HutPath, "CityTrellisNordicHut", new Vector3(-0.74f, 0.0f, -0.02f), 0.56f, 1.18f);
+        ok &= AddNormalizedTrellisModel(group, MegalithPath, "CityTrellisMegalith", new Vector3(0.72f, 0.0f, -0.34f), -0.58f, 0.96f);
+
+        if (!ok)
+        {
+            group.QueueFree();
+            return null;
+        }
+
+        Node3D campfire = BuildCampfireNode($"{nodeName}_Campfire", new Vector3(-0.04f, 0.0f, 0.54f), hasFireTech, scale: 1.92f);
+        group.AddChild(campfire);
+
+        if (hasFireTech)
+        {
+            group.AddChild(BuildChimneySmokePlume($"{nodeName}_HutSmoke", new Vector3(-0.72f, 1.06f, -0.02f)));
+            group.AddChild(new OmniLight3D
+            {
+                Name = $"{nodeName}_HearthGlow",
+                Position = new Vector3(-0.04f, 0.46f, 0.54f),
+                LightColor = Color.FromHtml("#FF8C32"),
+                LightEnergy = 2.05f,
+                OmniRange = 4.20f,
+                OmniAttenuation = 1.25f,
+                ShadowEnabled = false,
+            });
+            group.AddChild(new OmniLight3D
+            {
+                Name = $"{nodeName}_HutDoorGlow",
+                Position = new Vector3(-0.56f, 0.32f, 0.20f),
+                LightColor = Color.FromHtml("#FF7A24"),
+                LightEnergy = 0.85f,
+                OmniRange = 1.85f,
+                OmniAttenuation = 1.40f,
+                ShadowEnabled = false,
+            });
+        }
+
+        return group;
+    }
+
     private static bool AreAllAssetsPresent(params string[] resPaths)
     {
         foreach (string resPath in resPaths)
@@ -275,9 +330,14 @@ internal static class TrellisHeroDioramaBuilder
         return torch;
     }
 
-    private static Node3D BuildCampfireNode(string name, Vector3 pos, bool hasFireTech)
+    private static Node3D BuildCampfireNode(string name, Vector3 pos, bool hasFireTech, float scale = 1.0f)
     {
-        var hearth = new Node3D { Name = name, Position = pos };
+        var hearth = new Node3D
+        {
+            Name = name,
+            Position = pos,
+            Scale = new Vector3(scale, scale, scale),
+        };
 
         var stoneMat = new StandardMaterial3D
         {
@@ -352,5 +412,31 @@ internal static class TrellisHeroDioramaBuilder
         }
 
         return hearth;
+    }
+
+    private static Node3D BuildChimneySmokePlume(string name, Vector3 pos)
+    {
+        var plume = new Node3D { Name = name, Position = pos };
+        var smokeMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.74f, 0.79f, 0.84f, 0.22f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
+        };
+        for (int i = 0; i < 5; i++)
+        {
+            float t = i / 4.0f;
+            float r = 0.065f + (t * 0.115f);
+            plume.AddChild(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = r, Height = r * 1.45f, RadialSegments = 8, Rings = 5 },
+                MaterialOverride = smokeMat,
+                Position = new Vector3(t * 0.22f, t * 0.72f, -t * 0.12f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        }
+
+        return plume;
     }
 }

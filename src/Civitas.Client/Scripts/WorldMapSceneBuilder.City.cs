@@ -20,7 +20,16 @@ internal sealed partial class WorldMapSceneBuilder
 
     public Node3D BuildCityLayer(HexCoord? citySelectedCoord = null)
     {
-        Node3D layer = _cityRenderer.BuildCityLayer(ActiveCityMap, citySelectedCoord, _isGridVisible, _isSymbolic2DMode, _models, _badges2D);
+        bool isPreIndustrial = IsActiveCityPreIndustrial();
+        Node3D layer = _cityRenderer.BuildCityLayer(
+            ActiveCityMap,
+            citySelectedCoord,
+            _isGridVisible,
+            _isSymbolic2DMode,
+            _models,
+            _badges2D,
+            isPreIndustrial,
+            Session.HasFireTechUnlocked);
         _dayNightWeather.AttachCityRoot(layer);
         _dayNightWeather.RefreshCityNightLights(Session, ActiveCityMap, _isSymbolic2DMode);
         return layer;
@@ -28,8 +37,33 @@ internal sealed partial class WorldMapSceneBuilder
 
     public void RefreshCityVisuals(HexCoord? citySelectedCoord = null)
     {
-        _cityRenderer.RefreshCityVisuals(ActiveCityMap, citySelectedCoord, _isGridVisible, _isSymbolic2DMode, _models, _badges2D);
+        bool isPreIndustrial = IsActiveCityPreIndustrial();
+        _cityRenderer.RefreshCityVisuals(
+            ActiveCityMap,
+            citySelectedCoord,
+            _isGridVisible,
+            _isSymbolic2DMode,
+            _models,
+            _badges2D,
+            isPreIndustrial,
+            Session.HasFireTechUnlocked);
         _dayNightWeather.RefreshCityNightLights(Session, ActiveCityMap, _isSymbolic2DMode);
+    }
+
+    private bool IsActiveCityPreIndustrial()
+    {
+        if (Session.HasSpaceEraUnlocked())
+        {
+            return false;
+        }
+
+        if (ActiveCityMap is { } cityMap &&
+            (cityMap.HasLandmark(CityLandmarkKind.PowerPlant) || cityMap.HasSpaceport))
+        {
+            return false;
+        }
+
+        return true;
     }
 
     public bool TryPickCityHex(Camera3D camera, Vector2 mousePosition, out HexCoord pickedCoord) =>

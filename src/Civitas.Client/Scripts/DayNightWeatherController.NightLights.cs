@@ -72,7 +72,7 @@ internal sealed partial class DayNightWeatherController
                 {
                     if (tile.Landmark == CityLandmarkKind.TownHall)
                     {
-                        AddAncientTorchCluster(propSurf, flameOrBulbSurf, _cityNightLights3DRoot, _cityFlameVisuals, center, count: 4, radius: 0.64f, phase);
+                        AddAncientTorchCluster(propSurf, flameOrBulbSurf, _cityNightLights3DRoot, _cityFlameVisuals, center, count: 4, radius: 0.90f, phase);
                         omniCandidates.Add((center + new Vector3(0.0f, 0.68f, 0.0f), 1.85f, phase, true));
                     }
                     else if (tile.Landmark != CityLandmarkKind.None)

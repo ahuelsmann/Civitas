@@ -62,11 +62,13 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
     private MeshInstance3D? _grid3DLines;
     private MeshInstance3D? _grid2DLines;
     private MeshInstance3D? _structures3DMesh;
+    private MeshInstance3D? _dirtTrails3DMesh;
     private MeshInstance3D? _structures2DMesh;
     private MeshInstance3D? _emissive3DMesh;
     private StandardMaterial3D? _emissive3DMaterial;
     private MeshInstance3D? _highlightsMesh;
     private Node3D? _models3D;
+    private Node3D? _natureMultiMeshes;
     private Node3D? _badges2D;
     private VisualSkin3DProfile _visualSkin = CivitasVisualSkinCatalog.OrganicAtlas;
 
@@ -88,11 +90,13 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
         bool isGridVisible,
         bool isSymbolic2DMode,
         CivitasModelLibrary models,
-        Symbolic2DBadgeLibrary badges2D)
+        Symbolic2DBadgeLibrary badges2D,
+        bool isPreIndustrialEra = true,
+        bool hasFireTech = false)
     {
         var layer = new Node3D { Name = "CityLayer" };
 
-        _terrain3DMesh = CreateMeshNode("CityTerrain3D", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.82f));
+        _terrain3DMesh = CreateMeshNode("CityTerrain3D", new ArrayMesh(), TerrainDetailShaderFactory.CreateCityTerrainMaterial());
         _terrain2DMesh = CreateMeshNode("CityTerrain2D", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true));
         _grid3DLines = CreateMeshNode("CityGrid3DLines", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
         _grid2DLines = CreateMeshNode("CityGrid2DLines", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true));
@@ -100,6 +104,10 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
             "CityStructures3D",
             new ArrayMesh(),
             UnitPbrMaterialLibrary.GetSurfaceMaterial(UnitMaterialClass.CarvedStone, uvScale: 1.8f));
+        _dirtTrails3DMesh = CreateMeshNode(
+            "CityDirtTrails3D",
+            new ArrayMesh(),
+            HexMeshBuilder.CreateVertexColorMaterial(roughness: 0.95f));
         _structures2DMesh = CreateMeshNode("CityStructures2D", new ArrayMesh(), HexMeshBuilder.CreateVertexColorMaterial(unshaded: true));
         _emissive3DMaterial = HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, emissionEnergy: _visualSkin.CityWindowEmissionEnergy);
         _emissive3DMesh = CreateMeshNode(
@@ -111,6 +119,7 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
             new ArrayMesh(),
             HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.45f));
         _models3D = new Node3D { Name = "CityModels3D" };
+        _natureMultiMeshes = new Node3D { Name = "CityNatureMultiMeshes" };
         _badges2D = new Node3D { Name = "CityBadges2D" };
 
         layer.AddChild(_terrain3DMesh);
@@ -118,13 +127,15 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
         layer.AddChild(_grid3DLines);
         layer.AddChild(_grid2DLines);
         layer.AddChild(_structures3DMesh);
+        layer.AddChild(_dirtTrails3DMesh);
         layer.AddChild(_structures2DMesh);
         layer.AddChild(_emissive3DMesh);
         layer.AddChild(_highlightsMesh);
         layer.AddChild(_models3D);
+        layer.AddChild(_natureMultiMeshes);
         layer.AddChild(_badges2D);
 
-        RefreshCityVisuals(cityMap, selectedCoord, isGridVisible, isSymbolic2DMode, models, badges2D);
+        RefreshCityVisuals(cityMap, selectedCoord, isGridVisible, isSymbolic2DMode, models, badges2D, isPreIndustrialEra, hasFireTech);
         return layer;
     }
 
@@ -134,7 +145,9 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
         bool isGridVisible,
         bool isSymbolic2DMode,
         CivitasModelLibrary models,
-        Symbolic2DBadgeLibrary badges2D)
+        Symbolic2DBadgeLibrary badges2D,
+        bool isPreIndustrialEra = true,
+        bool hasFireTech = false)
     {
         ArgumentNullException.ThrowIfNull(models);
         ArgumentNullException.ThrowIfNull(badges2D);
@@ -144,16 +157,19 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
             _grid3DLines is null ||
             _grid2DLines is null ||
             _structures3DMesh is null ||
+            _dirtTrails3DMesh is null ||
             _structures2DMesh is null ||
             _emissive3DMesh is null ||
             _highlightsMesh is null ||
             _models3D is null ||
+            _natureMultiMeshes is null ||
             _badges2D is null)
         {
             return;
         }
 
         ClearChildren(_models3D);
+        ClearChildren(_natureMultiMeshes);
         ClearChildren(_badges2D);
 
         if (cityMap is null)
@@ -163,6 +179,7 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
             _grid3DLines.Mesh = new ArrayMesh();
             _grid2DLines.Mesh = new ArrayMesh();
             _structures3DMesh.Mesh = new ArrayMesh();
+            _dirtTrails3DMesh.Mesh = new ArrayMesh();
             _structures2DMesh.Mesh = new ArrayMesh();
             _emissive3DMesh.Mesh = new ArrayMesh();
             _highlightsMesh.Mesh = new ArrayMesh();
@@ -185,6 +202,9 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
         using var struct3D = new SurfaceTool();
         struct3D.Begin(Mesh.PrimitiveType.Triangles);
 
+        using var dirtTrail3D = new SurfaceTool();
+        dirtTrail3D.Begin(Mesh.PrimitiveType.Triangles);
+
         using var struct2D = new SurfaceTool();
         struct2D.Begin(Mesh.PrimitiveType.Triangles);
 
@@ -194,13 +214,17 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
         using var highlights = new SurfaceTool();
         highlights.Begin(Mesh.PrimitiveType.Triangles);
 
+        bool hasNativeStyle4Spruces = PopulateStyle4NatureFraming(_natureMultiMeshes, cityMap);
+
         Span<float> neighborHeights = stackalloc float[6];
         int width = cityMap.Dimensions.Width;
         int height = cityMap.Dimensions.Height;
+        Vector3 townCenter = HexGridLayout.GetHexCenter(cityMap.TownHallCoord, CityHexRadius);
+        int terrainApronMargin = ApronMargin + 1;
 
-        for (int row = -ApronMargin; row < height + ApronMargin; row++)
+        for (int row = -terrainApronMargin; row < height + terrainApronMargin; row++)
         {
-            for (int col = -ApronMargin; col < width + ApronMargin; col++)
+            for (int col = -terrainApronMargin; col < width + terrainApronMargin; col++)
             {
                 HexCoord coord = HexCoord.FromOffset(col, row);
                 Vector3 center = HexGridLayout.GetHexCenter(coord, CityHexRadius);
@@ -232,14 +256,26 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
                         : 0.09f;
                 }
 
+                float distToTown = MathF.Sqrt(
+                    ((center.X - townCenter.X) * (center.X - townCenter.X)) +
+                    ((center.Z - townCenter.Z) * (center.Z - townCenter.Z)));
+                float edgeBlend = Math.Clamp((distToTown - 2.4f) / 6.5f, 0.0f, 1.0f);
+                Color meadowTop = _visualSkin.CityMeadowTop.Lerp(_visualSkin.CityApronTop, edgeBlend * 0.42f);
+                Color meadowBevel = _visualSkin.CityMeadowBevel.Lerp(_visualSkin.CityApronBevel, edgeBlend * 0.42f);
+                if (isPreIndustrialEra && (tile.HasRoad || tile.Landmark == CityLandmarkKind.TownHall))
+                {
+                    meadowTop = meadowTop.Lerp(Color.FromHtml("#4B4232"), 0.42f);
+                    meadowBevel = meadowBevel.Lerp(Color.FromHtml("#3A3327"), 0.42f);
+                }
+
                 HexMeshBuilder.AddSeamlessHexTile(
                     terrain3D,
                     center,
                     CityHexRadius * 1.005f,
                     GroundElevation3D,
                     neighborHeights,
-                    _visualSkin.CityMeadowTop,
-                    _visualSkin.CityMeadowBevel,
+                    meadowTop,
+                    meadowBevel,
                     _visualSkin.CityMeadowSkirt,
                     seed);
 
@@ -271,11 +307,20 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
                 if (tile.HasRoad)
                 {
                     HexEdgeMask roadMask = cityMap.GetRoadConnectionMask(coord);
-                    AddRoadGeometry(struct3D, top3D, roadMask, elevationOffset: 0.015f, thickness: 0.020f, withCurb: _visualSkin.UseRichCityDetails);
-                    AddRoadGeometry(struct2D, top2D, roadMask, elevationOffset: 0.012f, thickness: 0.004f, withCurb: false);
+                    if (isPreIndustrialEra)
+                    {
+                        AddPreIndustrialDirtTrailGeometry(dirtTrail3D, top3D, roadMask, seed, elevationOffset: 0.008f, thickness: 0.014f, is2D: false);
+                        AddPreIndustrialDirtTrailGeometry(struct2D, top2D, roadMask, seed, elevationOffset: 0.012f, thickness: 0.004f, is2D: true);
+                    }
+                    else
+                    {
+                        AddRoadGeometry(struct3D, top3D, roadMask, elevationOffset: 0.015f, thickness: 0.020f, withCurb: _visualSkin.UseRichCityDetails);
+                        AddRoadGeometry(struct2D, top2D, roadMask, elevationOffset: 0.012f, thickness: 0.004f, withCurb: false);
+                    }
                 }
 
-                if (_visualSkin.UseRichCityDetails &&
+                if (!hasNativeStyle4Spruces &&
+                    _visualSkin.UseRichCityDetails &&
                     !tile.HasRoad &&
                     tile.Zone == CityZoneKind.None &&
                     tile.Landmark == CityLandmarkKind.None &&
@@ -308,6 +353,7 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
                 {
                     AddLandmarkVisuals(
                         struct3D,
+                        dirtTrail3D,
                         emissive3D,
                         struct2D,
                         top3D,
@@ -316,6 +362,8 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
                         row,
                         tile.Landmark,
                         _visualSkin.UseRichCityDetails,
+                        isPreIndustrialEra,
+                        hasFireTech,
                         models,
                         _models3D,
                         badges2D,
@@ -365,6 +413,7 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
         _grid3DLines.Mesh = line3D.Commit();
         _grid2DLines.Mesh = line2D.Commit();
         _structures3DMesh.Mesh = struct3D.Commit();
+        _dirtTrails3DMesh.Mesh = dirtTrail3D.Commit();
         _structures2DMesh.Mesh = struct2D.Commit();
         _emissive3DMesh.Mesh = emissive3D.Commit();
         _highlightsMesh.Mesh = highlights.Commit();
@@ -388,8 +437,10 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
 
         if (_terrain3DMesh is not null) _terrain3DMesh.Visible = is3D;
         if (_structures3DMesh is not null) _structures3DMesh.Visible = is3D;
+        if (_dirtTrails3DMesh is not null) _dirtTrails3DMesh.Visible = is3D;
         if (_emissive3DMesh is not null) _emissive3DMesh.Visible = is3D;
         if (_models3D is not null) _models3D.Visible = is3D;
+        if (_natureMultiMeshes is not null) _natureMultiMeshes.Visible = is3D;
         if (_grid3DLines is not null) _grid3DLines.Visible = is3D && isGridVisible;
 
         if (_terrain2DMesh is not null) _terrain2DMesh.Visible = is2D;
@@ -446,11 +497,13 @@ internal sealed partial class CityMapSceneRenderer : IDisposable
         _grid3DLines = null;
         _grid2DLines = null;
         _structures3DMesh = null;
+        _dirtTrails3DMesh = null;
         _structures2DMesh = null;
         _emissive3DMesh = null;
         _emissive3DMaterial = null;
         _highlightsMesh = null;
         _models3D = null;
+        _natureMultiMeshes = null;
         _badges2D = null;
     }
 
