@@ -52,19 +52,12 @@ public partial class Main
                 _isSettlerSelected = false;
             }
 
-            if (captureFire && !session.HasFireTechUnlocked)
+            if (captureFire && !session.HasFireTechUnlocked && session.HasFoundedFirstSettlement)
             {
-                if (session.HasFoundedFirstSettlement)
+                int requiredTurns = session.GetFireRequiredTurns();
+                for (int i = 0; i < requiredTurns && !session.HasFireTechUnlocked; i++)
                 {
-                    for (int i = 0; i < PlanetTurnSession.FireResearchTurns; i++)
-                    {
-                        _sceneBuilder.Campaign.EndTurn();
-                    }
-                }
-                else
-                {
-                    session.Stockpile.Add(Civitas.Core.Economy.ResourceKind.Credits, 10);
-                    _ = session.TryUnlockProgressionNode(DefaultProgressionCatalog.FireNodeId);
+                    _sceneBuilder.Campaign.EndTurn();
                 }
             }
 
@@ -115,7 +108,7 @@ public partial class Main
             _cameraRig.FocusAtImmediate(
                 target,
                 orthoOverride ?? _cameraRig.OrthoSize,
-                allowCaptureCloseUp: orthoOverride.HasValue && _cameraRig.ActiveScale == MapScale.Planet);
+                allowCaptureCloseUp: isCaptureMode && orthoOverride.HasValue && _cameraRig.ActiveScale == MapScale.Planet);
         }
 
         if (_cameraRig.ActiveScale == MapScale.Planet &&

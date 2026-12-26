@@ -113,9 +113,12 @@ public sealed partial class CampaignLedgerPresenter
         {
             int col = tileIndex % planetDimensions.Width;
             int row = tileIndex / planetDimensions.Width;
-            string detail = stage == SettlementStage.City
-                ? "Upgraded City — Vision Radius 3"
-                : "Pioneer Camp — Vision Radius 2 (Press U to Upgrade)";
+            string detail = stage switch
+            {
+                SettlementStage.City => "Upgraded City — Vision Radius 3",
+                SettlementStage.Outpost => "Tent Outpost — Vision Radius 2 (Press U to Upgrade)",
+                _ => "Pioneer Camp — Vision Radius 2 (Press U to Upgrade)",
+            };
             entries.Add(new LedgerRowViewModel("Settlement", stage.ToString(), FormatOffset(col, row), detail));
         }
 
@@ -295,9 +298,12 @@ public sealed partial class CampaignLedgerPresenter
             int row = tileIndex / planetDimensions.Width;
             HexCoord coord = HexCoord.FromOffset(col, row);
             ResourceYield siteYield = session.CalculateSettlementYield(coord);
-            string detail = stage == SettlementStage.City
-                ? string.Create(CultureInfo.InvariantCulture, $"Ancient City  |  +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C  |  Def +4  |  Vision 3  |  Max Tier")
-                : string.Create(CultureInfo.InvariantCulture, $"Pioneer Camp  |  +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C  |  Def +2  |  Vision 2  |  Upgrade Ready [U]");
+            string detail = stage switch
+            {
+                SettlementStage.City => string.Create(CultureInfo.InvariantCulture, $"Ancient City  |  +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C  |  Def +4  |  Vision 3  |  Max Tier"),
+                SettlementStage.Outpost => string.Create(CultureInfo.InvariantCulture, $"Tent Outpost  |  +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C  |  Def +2  |  Vision 2  |  Upgrade Ready [U]"),
+                _ => string.Create(CultureInfo.InvariantCulture, $"Pioneer Camp  |  +{siteYield.Food}F +{siteYield.Materials}M +{siteYield.Energy}E +{siteYield.Credits}C  |  Def +2  |  Vision 2  |  Upgrade Ready [U]"),
+            };
             entries.Add(new LedgerRowViewModel("Settlement", stage.ToString(), FormatOffset(col, row), detail));
         }
 

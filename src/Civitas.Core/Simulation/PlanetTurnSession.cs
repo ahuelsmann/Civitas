@@ -388,7 +388,8 @@ public sealed partial class PlanetTurnSession
     /// <summary>Gets the number of turns progressed toward researching Fire (0 to <see cref="FireResearchTurns"/>).</summary>
     public int FireResearchProgressTurns { get; private set; }
 
-    internal int GetFireRequiredTurns() =>
+    /// <summary>Gets the number of turns required to research Fire (<see cref="DefaultProgressionCatalog.FireNodeId"/>).</summary>
+    public int GetFireRequiredTurns() =>
         Progression.Graph.TryGetNode(DefaultProgressionCatalog.FireNodeId, out ProgressionNode? fireNode) &&
         fireNode.ResearchTurns > 0
             ? fireNode.ResearchTurns

@@ -127,7 +127,7 @@ public sealed partial class CampaignLedgerPresenter
         int visible = session.Fog.CountStates(VisibilityState.Visible);
         int explored = session.Fog.CountStates(VisibilityState.Explored);
         int revealed = visible + explored;
-        int camps = session.CountSettlements(SettlementStage.PioneerCamp);
+        int camps = session.CountSettlements(SettlementStage.PioneerCamp) + session.CountSettlements(SettlementStage.Outpost);
         int cities = session.CountSettlements(SettlementStage.City);
         CampaignEconomySnapshot eco = ComputeEconomy(campaign);
         ResourceYield yield = eco.YieldPerTurn;

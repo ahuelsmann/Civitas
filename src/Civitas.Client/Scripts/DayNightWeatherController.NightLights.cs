@@ -68,7 +68,7 @@ internal sealed partial class DayNightWeatherController
                         AddCitySkylineBeacons(skylineSurf, center, tile.Zone, tile.DevelopmentLevel);
                     }
                 }
-                else
+                else if (session.HasFireTechUnlocked)
                 {
                     if (tile.Landmark == CityLandmarkKind.TownHall)
                     {
