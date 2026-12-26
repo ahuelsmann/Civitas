@@ -452,6 +452,7 @@
   "inspector.planet.action_city": "Stadtkarte [0]",
   "inspector.planet.action_camp": "Ausbauen [U] · Stadtkarte [0]",
   "inspector.planet.ancient_city": "Antike Stadt",
+  "inspector.planet.tent_outpost": "Zelt-Siedlung",
   "inspector.planet.pioneer_camp": "Pionierlager",
   "inspector.planet.combat_info": "Sicht {0} · Stärke {1}",
   "inspector.planet.stealth_info": "{0} · Tarn. {1}/Aufkl. {2}",
@@ -707,7 +708,7 @@
   "enum.terrain.Volcano": "Vulkan",
   "enum.terrain.CoralReef": "Korallenriff",
 
-  "enum.unit.Settler": "Siedler",
+  "enum.unit.Settler": "Siedler-Familie",
   "enum.unit.Warrior": "Krieger",
   "enum.unit.SecretAgent": "Geheimagent",
   "enum.unit.SecretPolice": "Geheimpolizei",
@@ -1157,6 +1158,7 @@
   "pause.settings.speed_format": "{0:0.00}×",
   "pause.settings.percent_format": "{0}%",
 
+  "tech.fire": "Das Feuer",
   "tech.agriculture": "Landwirtschaft",
   "tech.cartography": "Kartografie & Aufklärung",
   "tech.writing": "Schrift & Archive",

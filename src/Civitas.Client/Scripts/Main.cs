@@ -90,6 +90,7 @@ public partial class Main : Node3D
 
         SetupLightingAndEnvironment();
 
+        ApplyCliSeedOverrideIfRequested(OS.GetCmdlineUserArgs());
         _sceneBuilder = _compositionRoot.CreateWorldMapSceneBuilder(_activeSeed);
         _sceneBuilder.SetVisualSkin(_activeVisualSkin);
         BuildAndAttachWorldLayers();

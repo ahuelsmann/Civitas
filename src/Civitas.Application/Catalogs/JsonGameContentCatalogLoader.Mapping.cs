@@ -430,6 +430,12 @@ public sealed partial class JsonGameContentCatalogLoader
             valid &= RequireInt(dto.ResearchCost, context, "researchCost", errors, out researchCost);
         }
 
+        int researchTurns = existing?.ResearchTurns ?? 0;
+        if (presentFields.Contains("researchTurns"))
+        {
+            valid &= RequireInt(dto.ResearchTurns, context, "researchTurns", errors, out researchTurns);
+        }
+
         bool hasExplicitPrerequisiteTechIds = existing is not null || presentFields.Contains("prerequisiteTechIds");
         valid &= TryResolveArrayIfPresent(dto.PrerequisiteTechIds, existing?.PrerequisiteTechIds, context, "prerequisiteTechIds", presentFields, errors, out IReadOnlyList<string>? prerequisiteTechIds);
         valid &= TryResolveArrayIfPresent(dto.UnlocksUnitIds, existing?.UnlocksUnitIds, context, "unlocksUnitIds", presentFields, errors, out IReadOnlyList<string>? unlocksUnitIds);
@@ -450,7 +456,8 @@ public sealed partial class JsonGameContentCatalogLoader
             unlocksUnitIds,
             unlocksSiteIds,
             tags,
-            hasExplicitPrerequisiteTechIds);
+            hasExplicitPrerequisiteTechIds,
+            researchTurns);
     }
 
     private static PlanetArchetypeDefinition? MapPlanetDto(

@@ -453,7 +453,7 @@ public partial class CommandLedgerHud : CanvasLayer
             viewMode,
             session.TurnNumber,
             session.Settler,
-            session.CountSettlements(SettlementStage.PioneerCamp),
+            session.CountSettlements(SettlementStage.PioneerCamp) + session.CountSettlements(SettlementStage.Outpost),
             session.CountSettlements(SettlementStage.City),
             session.Sites.Count,
             _isSitePaletteOpen,

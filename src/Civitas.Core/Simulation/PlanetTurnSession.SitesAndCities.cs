@@ -571,8 +571,37 @@ public sealed partial class PlanetTurnSession
     }
 
     /// <summary>
-    /// Upgrades an existing <see cref="SettlementStage.PioneerCamp"/> at <paramref name="tile"/>
-    /// to a <see cref="SettlementStage.City"/> and expands its Fog vision radius to 3.
+    /// Upgrades an existing settlement one progression step (<see cref="SettlementStage.PioneerCamp"/>
+    /// -&gt; <see cref="SettlementStage.Outpost"/> -&gt; <see cref="SettlementStage.City"/>).
+    /// </summary>
+    public bool TryUpgradeSettlementStage(HexCoord tile)
+    {
+        if (!Dimensions.TryResolveAxialIndex(tile, out int index, out _))
+        {
+            return false;
+        }
+
+        SettlementStage current = _settlements.GetValueOrDefault(index, SettlementStage.None);
+        if (current == SettlementStage.PioneerCamp)
+        {
+            _settlements[index] = SettlementStage.Outpost;
+            RefreshActiveVision();
+            return true;
+        }
+
+        if (current == SettlementStage.Outpost)
+        {
+            _settlements[index] = SettlementStage.City;
+            RefreshActiveVision();
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Upgrades an existing <see cref="SettlementStage.PioneerCamp"/> or <see cref="SettlementStage.Outpost"/>
+    /// at <paramref name="tile"/> to a <see cref="SettlementStage.City"/> and expands its Fog vision radius to 3.
     /// </summary>
     public bool TryUpgradeCampToCity(HexCoord tile)
     {
@@ -581,7 +610,8 @@ public sealed partial class PlanetTurnSession
             return false;
         }
 
-        if (_settlements.GetValueOrDefault(index, SettlementStage.None) != SettlementStage.PioneerCamp)
+        SettlementStage current = _settlements.GetValueOrDefault(index, SettlementStage.None);
+        if (current is not (SettlementStage.PioneerCamp or SettlementStage.Outpost))
         {
             return false;
         }

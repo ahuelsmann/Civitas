@@ -228,6 +228,7 @@ public sealed partial class MultiScaleCampaignSession
         }
 
         int settlementCount = ActivePlanetSession.CountSettlements(SettlementStage.PioneerCamp) +
+                              ActivePlanetSession.CountSettlements(SettlementStage.Outpost) +
                               ActivePlanetSession.CountSettlements(SettlementStage.City);
         if (settlementCount == 0)
         {

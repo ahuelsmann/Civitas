@@ -3,6 +3,7 @@ using Civitas.Core.AI;
 using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Improvements;
+using Civitas.Core.Progression;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Space;
@@ -84,6 +85,8 @@ internal sealed partial class WorldMapSceneBuilder
         dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, dims.Width);
         dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, dims.Height);
         dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, Session.TurnNumber);
+        dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, Session.HasFireTechUnlocked ? 1L : 0L);
+        dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, Session.Progression.IsUnlocked(DefaultProgressionCatalog.BronzeWorkingNodeId) ? 1L : 0L);
         dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, Session.HasSpaceEraUnlocked() ? 1L : 0L);
         dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, Session.HasPlayerCounterIntelligence ? 1L : 0L);
         dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, Session.Settler.IsAlive ? 1L : 0L);

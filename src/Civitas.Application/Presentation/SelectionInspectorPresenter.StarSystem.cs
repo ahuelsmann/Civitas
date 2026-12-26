@@ -342,7 +342,7 @@ public sealed partial class SelectionInspectorPresenter
         if (isHomeEarth)
         {
             surveyedSession = campaign.HomePlanetSession;
-            int camps = surveyedSession.CountSettlements(SettlementStage.PioneerCamp);
+            int camps = surveyedSession.CountSettlements(SettlementStage.PioneerCamp) + surveyedSession.CountSettlements(SettlementStage.Outpost);
             int cities = surveyedSession.CountSettlements(SettlementStage.City);
             colonizationText = camps + cities > 0
                 ? _localization.Format("inspector.starsys.homeworld_counts", camps, cities)
@@ -352,7 +352,7 @@ public sealed partial class SelectionInspectorPresenter
         else if (sysSession.TryGetColonizedPlanet(coord, out ColonizedBody? colony) && colony is not null)
         {
             surveyedSession = colony.Session;
-            int camps = surveyedSession.CountSettlements(SettlementStage.PioneerCamp);
+            int camps = surveyedSession.CountSettlements(SettlementStage.PioneerCamp) + surveyedSession.CountSettlements(SettlementStage.Outpost);
             int cities = surveyedSession.CountSettlements(SettlementStage.City);
             colonizationText = _localization.Format("inspector.starsys.colonized_counts", camps, cities);
             colonyTone = InspectorPropertyTone.Positive;

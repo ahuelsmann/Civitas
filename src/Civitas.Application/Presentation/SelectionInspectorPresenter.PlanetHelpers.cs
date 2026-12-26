@@ -393,9 +393,12 @@ public sealed partial class SelectionInspectorPresenter
         if (settlementStage != SettlementStage.None)
         {
             ResourceYield setYield = session.CalculateSettlementYield(coord);
-            string stageName = settlementStage == SettlementStage.City
-                ? _localization.Get("inspector.planet.ancient_city")
-                : _localization.Get("inspector.planet.pioneer_camp");
+            string stageName = settlementStage switch
+            {
+                SettlementStage.City => _localization.Get("inspector.planet.ancient_city"),
+                SettlementStage.Outpost => _localization.Get("inspector.planet.tent_outpost"),
+                _ => _localization.Get("inspector.planet.pioneer_camp"),
+            };
             string popSuffix = session.TryGetCityMap(coord, out CityMap? cityMap)
                 ? _localization.Format("inspector.planet.pop_inline", cityMap.Population.ToString("N0", culture))
                 : _localization.Format("inspector.planet.vis_inline", settlementStage == SettlementStage.City ? 3 : 2);
@@ -452,9 +455,12 @@ public sealed partial class SelectionInspectorPresenter
 
         if (settlementStage != SettlementStage.None)
         {
-            string stageTitle = settlementStage == SettlementStage.City
-                ? _localization.Get("inspector.planet.ancient_city")
-                : _localization.Get("inspector.planet.pioneer_camp");
+            string stageTitle = settlementStage switch
+            {
+                SettlementStage.City => _localization.Get("inspector.planet.ancient_city"),
+                SettlementStage.Outpost => _localization.Get("inspector.planet.tent_outpost"),
+                _ => _localization.Get("inspector.planet.pioneer_camp"),
+            };
             string action = settlementStage == SettlementStage.City
                 ? _localization.Get("inspector.planet.action_city")
                 : _localization.Get("inspector.planet.action_camp");

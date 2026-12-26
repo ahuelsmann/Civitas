@@ -70,7 +70,8 @@ public sealed partial class PlanetTurnSession
             _hasManualSpaceport,
             LastUnitActionResult,
             rivalSettlers,
-            _events.LastAssignedSequenceNumber);
+            _events.LastAssignedSequenceNumber,
+            FireResearchProgressTurns);
     }
 
     /// <summary>
@@ -108,6 +109,7 @@ public sealed partial class PlanetTurnSession
 
         Sites.RestoreSites(snapshot.Sites);
         Progression.RestoreUnlockedNodes(snapshot.UnlockedProgressionNodeIds);
+        FireResearchProgressTurns = snapshot.FireResearchProgressTurns;
 
         TurnNumber = snapshot.TurnNumber;
         Stockpile.SetBalances(snapshot.StockpileBalances);

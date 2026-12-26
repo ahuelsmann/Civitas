@@ -96,6 +96,7 @@ public partial class MultiScaleCameraRig : Node3D
     private bool _suppressedYawKeyE;
     private bool _isNavigationLocked;
     private bool _pendingPlanetScaleExit;
+    private bool _isCaptureCloseUp;
     private float _zoomSpeedMultiplier = 1.0f;
     private float _panSpeedMultiplier = 1.0f;
 
@@ -235,11 +236,15 @@ public partial class MultiScaleCameraRig : Node3D
         _currentOrthoSize = MathF.Abs(nextOrthoSize - _targetOrthoSize) <= 1e-4f
             ? _targetOrthoSize
             : nextOrthoSize;
-        UpdatePlanetOrthoBoundsAndExitIntent();
+        if (!_isCaptureCloseUp)
+        {
+            UpdatePlanetOrthoBoundsAndExitIntent();
+        }
+
         _smoothedTargetPosition = _smoothedTargetPosition.Lerp(_targetPosition, blend);
         ClampTargetsToPanBounds();
 
-        if (!blockNavigation)
+        if (!blockNavigation && !_isCaptureCloseUp)
         {
             UpdateActiveScaleFromOrthoSize();
         }
@@ -300,13 +305,15 @@ public partial class MultiScaleCameraRig : Node3D
         JumpToScale(_activeScale);
     }
 
-    public void FocusAtImmediate(Vector3 worldFocus, float orthoSize)
+    public void FocusAtImmediate(Vector3 worldFocus, float orthoSize, bool allowCaptureCloseUp = false)
     {
         (float minOrtho, float maxOrtho) = GetComfortableOrthoBounds(_activeScale);
+        _isCaptureCloseUp = allowCaptureCloseUp;
         _targetPosition = worldFocus;
         _smoothedTargetPosition = worldFocus;
         ClampTargetsToPanBounds();
-        float clampedOrtho = Math.Clamp(orthoSize, minOrtho, maxOrtho);
+        float effectiveMin = allowCaptureCloseUp ? 0.5f : minOrtho;
+        float clampedOrtho = Math.Clamp(orthoSize, effectiveMin, maxOrtho);
         _targetOrthoSize = clampedOrtho;
         _currentOrthoSize = clampedOrtho;
         ApplyCameraTransform();

@@ -182,20 +182,25 @@ internal sealed class UndoRedoServiceTests
         Assert.That(service.Redo(), Is.True);
         Assert.That(session.Settler.Position, Is.EqualTo(moveTarget));
 
-        // 2. SettleCommand + 3. UpgradeSettlementCommand (Camp -> City)
+        // 2. SettleCommand + 3. UpgradeSettlementCommand (Ur-Siedlung -> Outpost -> City)
         Assert.That(service.Execute(new SettleCommand(session, settlerId)), Is.True);
         Assert.That(session.GetSettlementStage(moveTarget), Is.EqualTo(SettlementStage.PioneerCamp));
         Assert.That(session.Settler.IsAlive, Is.False);
 
         Assert.That(service.Execute(new UpgradeSettlementCommand(session, moveTarget, isSpecializedSite: false)), Is.True);
+        Assert.That(session.GetSettlementStage(moveTarget), Is.EqualTo(SettlementStage.Outpost));
+        Assert.That(service.Execute(new UpgradeSettlementCommand(session, moveTarget, isSpecializedSite: false)), Is.True);
         Assert.That(session.GetSettlementStage(moveTarget), Is.EqualTo(SettlementStage.City));
 
+        Assert.That(service.Undo(), Is.True);
+        Assert.That(session.GetSettlementStage(moveTarget), Is.EqualTo(SettlementStage.Outpost));
         Assert.That(service.Undo(), Is.True);
         Assert.That(session.GetSettlementStage(moveTarget), Is.EqualTo(SettlementStage.PioneerCamp));
         Assert.That(service.Undo(), Is.True);
         Assert.That(session.GetSettlementStage(moveTarget), Is.EqualTo(SettlementStage.None));
         Assert.That(session.Settler.IsAlive, Is.True);
 
+        Assert.That(service.Redo(), Is.True);
         Assert.That(service.Redo(), Is.True);
         Assert.That(service.Redo(), Is.True);
         Assert.That(session.GetSettlementStage(moveTarget), Is.EqualTo(SettlementStage.City));

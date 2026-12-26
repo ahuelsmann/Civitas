@@ -357,7 +357,7 @@ internal sealed class PlanetTurnSessionTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(session.Progression.Graph.Nodes, Has.Count.EqualTo(21));
+            Assert.That(session.Progression.Graph.Nodes, Has.Count.EqualTo(22));
             Assert.That(session.Progression.EvaluateNode(DefaultProgressionCatalog.AgricultureNodeId), Is.EqualTo(ProgressionNodeStatus.Available));
             Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
             Assert.That(session.Stockpile.Get(ResourceKind.Credits), Is.EqualTo(12));
@@ -384,6 +384,156 @@ internal sealed class PlanetTurnSessionTests
         Assert.That(customSession.Progression.Graph, Is.SameAs(customGraph));
         Assert.That(customSession.TryUnlockProgressionNode("custom_root"), Is.True);
         Assert.That(customSession.Stockpile.Get(ResourceKind.Credits), Is.EqualTo(5));
+    }
+
+    [Test]
+    public void FireTechResearchesOverFiveTurnsAfterFoundingFirstSettlementAndSupportsUndoAndRestore()
+    {
+        var dimensions = new HexMapDimensions(width: 8, height: 6, wrapsEastWest: true);
+        TerrainKind[] terrain = CreateGrasslandTerrain(dimensions);
+        var session = new PlanetTurnSession(dimensions, terrain, new BorderGrid(dimensions), HexCoord.FromOffset(3, 3));
+
+        // Before founding the first settlement, neither EndTurn nor TryUnlockProgressionNode(Fire) unlocks tech_fire.
+        Assert.That(session.HasFoundedFirstSettlement, Is.False);
+        Assert.That(session.HasFireTechUnlocked, Is.False);
+        session.Stockpile.Add(ResourceKind.Credits, 10);
+        Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.FireNodeId), Is.False);
+        session.EndTurn();
+        Assert.That(session.FireResearchProgressTurns, Is.Zero);
+        Assert.That(session.HasFireTechUnlocked, Is.False);
+
+        // Founding the first settlement enables the 5-turn Fire research countdown.
+        Assert.That(session.TrySettle(), Is.True);
+        Assert.That(session.HasFoundedFirstSettlement, Is.True);
+        PlanetTurnSessionSnapshot beforeTurnResearch = session.CaptureUndoSnapshot();
+
+        for (int i = 1; i <= 4; i++)
+        {
+            session.EndTurn();
+            Assert.That(session.FireResearchProgressTurns, Is.EqualTo(i));
+            Assert.That(session.HasFireTechUnlocked, Is.False);
+        }
+
+        // Undo snapshot restores FireResearchProgressTurns cleanly.
+        session.RestoreUndoSnapshot(beforeTurnResearch);
+        Assert.That(session.FireResearchProgressTurns, Is.Zero);
+        Assert.That(session.HasFireTechUnlocked, Is.False);
+
+        // 5 turns of EndTurn unlocks tech_fire without spending credits.
+        for (int i = 0; i < PlanetTurnSession.FireResearchTurns; i++)
+        {
+            session.EndTurn();
+        }
+
+        Assert.That(session.FireResearchProgressTurns, Is.EqualTo(PlanetTurnSession.FireResearchTurns));
+        Assert.That(session.HasFireTechUnlocked, Is.True);
+        Assert.That(session.Progression.TryUnlockByResearch("nonexistent"), Is.False);
+        Assert.That(session.Progression.TryUnlockByResearch(DefaultProgressionCatalog.FireNodeId), Is.False);
+
+        // Stage-by-stage settlement upgrade: PioneerCamp (Ur-Siedlung) -> Outpost (Zelt-Siedlung) -> City.
+        HexCoord siteCoord = HexCoord.FromOffset(3, 3);
+        Assert.That(session.GetSettlementStage(siteCoord), Is.EqualTo(SettlementStage.PioneerCamp));
+        Assert.That(session.TryUpgradeSettlementStage(HexCoord.FromOffset(3, -1)), Is.False);
+        Assert.That(session.TryUpgradeSettlementStage(siteCoord), Is.True);
+        Assert.That(session.GetSettlementStage(siteCoord), Is.EqualTo(SettlementStage.Outpost));
+        Assert.That(PlanetTurnSession.CalculateSettlementBaseYield(SettlementStage.Outpost), Is.EqualTo(new ResourceYield(food: 3, materials: 2, energy: 1, credits: 2)));
+        Assert.That(session.TryUpgradeSettlementStage(siteCoord), Is.True);
+        Assert.That(session.GetSettlementStage(siteCoord), Is.EqualTo(SettlementStage.City));
+        Assert.That(session.TryUpgradeSettlementStage(siteCoord), Is.False);
+
+        // Specialized settlement (Outpost) counts as founding the first settlement; BorderPost alone does not.
+        var outpostSession = new PlanetTurnSession(
+            dimensions,
+            terrain,
+            new BorderGrid(dimensions),
+            HexCoord.FromOffset(3, 3),
+            initialStockpile: new ResourceStockpile(food: 50, materials: 50, energy: 50, credits: 50));
+        Assert.That(outpostSession.TryEstablishSpecializedSite(HexCoord.FromOffset(1, 1), Civitas.Core.Sites.SpecializedSiteKind.BorderPost), Is.True);
+        Assert.That(outpostSession.HasFoundedFirstSettlement, Is.False);
+        Assert.That(outpostSession.TryEstablishSpecializedSite(HexCoord.FromOffset(5, 3), Civitas.Core.Sites.SpecializedSiteKind.Outpost), Is.True);
+        Assert.That(outpostSession.HasFoundedFirstSettlement, Is.True);
+
+        // Manual credit unlock of tech_fire completes FireResearchProgressTurns immediately, and RestoreState preserves custom researchTurns caps.
+        Assert.That(outpostSession.TryUnlockProgressionNode(DefaultProgressionCatalog.FireNodeId), Is.True);
+        Assert.That(outpostSession.FireResearchProgressTurns, Is.EqualTo(PlanetTurnSession.FireResearchTurns));
+        outpostSession.EndTurn();
+        outpostSession.RestoreState(
+            1,
+            ResourceYield.Zero,
+            null,
+            [],
+            [],
+            [],
+            [DefaultProgressionCatalog.FireNodeId],
+            [],
+            [],
+            []);
+        Assert.That(outpostSession.HasFireTechUnlocked, Is.True);
+        Assert.That(outpostSession.FireResearchProgressTurns, Is.EqualTo(PlanetTurnSession.FireResearchTurns));
+
+        // ProgressionState.TryUnlockByResearch supports InsufficientCredits and rejects missing prerequisites.
+        var customFireGraph = new ProgressionGraph(
+        [
+            new ProgressionNode("tech_prereq", "Prereq", ProgressionTreeKind.Technology, ProgressionEra.Ancient, 10, "Prereq"),
+            new ProgressionNode(DefaultProgressionCatalog.FireNodeId, "Fire", ProgressionTreeKind.Technology, ProgressionEra.Ancient, 50, "Fire", requiresNodeIds: ["tech_prereq"], researchTurns: 8),
+        ]);
+        var fireState = new ProgressionState(customFireGraph, new ResourceStockpile(credits: 0));
+        Assert.That(fireState.TryUnlockByResearch(DefaultProgressionCatalog.FireNodeId), Is.False);
+        Assert.That(fireState.TryUnlockByResearch("tech_prereq"), Is.True);
+        Assert.That(fireState.EvaluateNode(DefaultProgressionCatalog.FireNodeId), Is.EqualTo(ProgressionNodeStatus.InsufficientCredits));
+        Assert.That(fireState.TryUnlockByResearch(DefaultProgressionCatalog.FireNodeId), Is.True);
+
+        // Custom graph with 8-turn Fire preserves progress 6 across RestoreState; custom graph without tech_fire skips research safely.
+        var eightTurnSession = new PlanetTurnSession(
+            dimensions,
+            terrain,
+            new BorderGrid(dimensions),
+            HexCoord.FromOffset(3, 3),
+            initialStockpile: null,
+            progressionGraph: customFireGraph);
+        eightTurnSession.RestoreState(1, ResourceYield.Zero, null, [], [], [], [], [], [], [], fireResearchProgressTurns: 6);
+        Assert.That(eightTurnSession.FireResearchProgressTurns, Is.EqualTo(6));
+
+        // 0-turn Fire in custom graph falls back to FireResearchTurns (5), and blocked prerequisites skip unlock cleanly.
+        var zeroTurnFireGraph = new ProgressionGraph(
+        [
+            new ProgressionNode("tech_prereq", "Prereq", ProgressionTreeKind.Technology, ProgressionEra.Ancient, 10, "Prereq"),
+            new ProgressionNode(DefaultProgressionCatalog.FireNodeId, "Fire", ProgressionTreeKind.Technology, ProgressionEra.Ancient, 5, "Fire", requiresNodeIds: ["tech_prereq"], researchTurns: 0),
+        ]);
+        var zeroTurnSession = new PlanetTurnSession(
+            dimensions,
+            terrain,
+            new BorderGrid(dimensions),
+            HexCoord.FromOffset(3, 3),
+            initialStockpile: null,
+            progressionGraph: zeroTurnFireGraph);
+        Assert.That(zeroTurnSession.TrySettle(), Is.True);
+        for (int i = 0; i < PlanetTurnSession.FireResearchTurns; i++)
+        {
+            zeroTurnSession.EndTurn();
+        }
+        Assert.That(zeroTurnSession.FireResearchProgressTurns, Is.EqualTo(PlanetTurnSession.FireResearchTurns));
+        Assert.That(zeroTurnSession.HasFireTechUnlocked, Is.False);
+        zeroTurnSession.Stockpile.Add(ResourceKind.Credits, 20);
+        Assert.That(zeroTurnSession.TryUnlockProgressionNode("tech_prereq"), Is.True);
+        Assert.That(zeroTurnSession.TryUnlockProgressionNode(DefaultProgressionCatalog.FireNodeId), Is.True);
+
+        var noFireGraph = new ProgressionGraph(
+        [
+            new ProgressionNode("custom_root", "Custom Root", ProgressionTreeKind.Technology, ProgressionEra.Ancient, 5, "Custom node"),
+        ]);
+        var noFireSession = new PlanetTurnSession(
+            dimensions,
+            terrain,
+            new BorderGrid(dimensions),
+            HexCoord.FromOffset(3, 3),
+            initialStockpile: new ResourceStockpile(credits: 10),
+            progressionGraph: noFireGraph);
+        Assert.That(noFireSession.TrySettle(), Is.True);
+        noFireSession.EndTurn();
+        Assert.That(noFireSession.FireResearchProgressTurns, Is.Zero);
+        noFireSession.RestoreState(1, ResourceYield.Zero, null, [], [], [], [], [], [], [], fireResearchProgressTurns: 3);
+        Assert.That(noFireSession.FireResearchProgressTurns, Is.EqualTo(3));
     }
 
     [Test]

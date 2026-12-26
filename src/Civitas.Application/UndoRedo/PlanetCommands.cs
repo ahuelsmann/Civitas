@@ -158,7 +158,7 @@ public sealed class UpgradeSettlementCommand : SnapshotPlanetCommand
     protected override bool ExecuteCore() =>
         _isSpecializedSite
             ? Session.TryUpgradeSpecializedSite(_targetCoord)
-            : Session.TryUpgradeCampToCity(_targetCoord);
+            : Session.TryUpgradeSettlementStage(_targetCoord);
 }
 
 /// <summary>Reversible command executing a specialized <see cref="UnitActionKind"/> on a planetary unit.</summary>

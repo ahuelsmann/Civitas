@@ -20,7 +20,8 @@ public sealed class ProgressionNode
         string? exclusiveBranchGroupId = null,
         IEnumerable<string>? requiresNodeIds = null,
         IEnumerable<string>? excludesNodeIds = null,
-        IEnumerable<string>? forbiddenByNodeIds = null)
+        IEnumerable<string>? forbiddenByNodeIds = null,
+        int researchTurns = 0)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -35,6 +36,7 @@ public sealed class ProgressionNode
         }
 
         ArgumentOutOfRangeException.ThrowIfNegative(creditCost);
+        ArgumentOutOfRangeException.ThrowIfNegative(researchTurns);
         ArgumentException.ThrowIfNullOrWhiteSpace(summary);
 
         if (exclusiveBranchGroupId is not null && string.IsNullOrWhiteSpace(exclusiveBranchGroupId))
@@ -49,6 +51,7 @@ public sealed class ProgressionNode
         Tree = tree;
         Era = era;
         CreditCost = creditCost;
+        ResearchTurns = researchTurns;
         Summary = summary;
         ExclusiveBranchGroupId = exclusiveBranchGroupId;
         RequiresNodeIds = NormalizeNodeIds(requiresNodeIds, nameof(requiresNodeIds));
@@ -82,6 +85,9 @@ public sealed class ProgressionNode
 
     /// <summary>Gets the treasury credit cost required to unlock this node.</summary>
     public int CreditCost { get; }
+
+    /// <summary>Gets the optional turn-based research duration (0 if credit-only).</summary>
+    public int ResearchTurns { get; }
 
     /// <summary>Gets a concise strategic summary of this node's effects and trade-offs.</summary>
     public string Summary { get; }

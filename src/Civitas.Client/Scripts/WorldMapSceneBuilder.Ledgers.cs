@@ -94,7 +94,7 @@ internal sealed partial class WorldMapSceneBuilder
     {
         if (selectedCoord.HasValue)
         {
-            if (Session.GetSettlementStage(selectedCoord.Value) == SettlementStage.PioneerCamp)
+            if (Session.GetSettlementStage(selectedCoord.Value) is SettlementStage.PioneerCamp or SettlementStage.Outpost)
             {
                 return true;
             }
@@ -105,7 +105,8 @@ internal sealed partial class WorldMapSceneBuilder
             }
         }
 
-        if (Session.CountSettlements(SettlementStage.PioneerCamp) > 0)
+        if (Session.CountSettlements(SettlementStage.PioneerCamp) > 0 ||
+            Session.CountSettlements(SettlementStage.Outpost) > 0)
         {
             return true;
         }

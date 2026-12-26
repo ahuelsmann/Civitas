@@ -24,8 +24,8 @@ internal sealed class ProgressionStateAndCatalogTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(graph.Nodes, Has.Count.EqualTo(21));
-            Assert.That(techNodes, Has.Count.EqualTo(13));
+            Assert.That(graph.Nodes, Has.Count.EqualTo(22));
+            Assert.That(techNodes, Has.Count.EqualTo(14));
             Assert.That(cultureNodes, Has.Count.EqualTo(4));
             Assert.That(lawNodes, Has.Count.EqualTo(4));
 
@@ -51,12 +51,14 @@ internal sealed class ProgressionStateAndCatalogTests
                 graph.GetNodesInTree(ProgressionTreeKind.Technology, ProgressionEra.Ancient).Select(static n => n.Id),
                 Is.EquivalentTo(new[]
                 {
+                    DefaultProgressionCatalog.FireNodeId,
                     DefaultProgressionCatalog.AgricultureNodeId,
                     DefaultProgressionCatalog.CartographyNodeId,
                     DefaultProgressionCatalog.WritingNodeId,
                     DefaultProgressionCatalog.BronzeWorkingNodeId,
                     DefaultProgressionCatalog.AstronomyNodeId,
                 }));
+            Assert.That(graph.GetNode(DefaultProgressionCatalog.FireNodeId).ResearchTurns, Is.EqualTo(5));
         }
     }
 

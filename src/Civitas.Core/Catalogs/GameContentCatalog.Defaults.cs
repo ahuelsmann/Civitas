@@ -85,6 +85,7 @@ public sealed partial class GameContentCatalog
 
     private static TechDefinition[] CreateDefaultTechs() =>
     [
+        new(DefaultProgressionCatalog.FireNodeId, "tech.fire", ProgressionEra.Ancient, 5, [], [], [], ["ancient", "survival", "light"], researchTurns: 5),
         new(DefaultProgressionCatalog.AgricultureNodeId, "tech.agriculture", ProgressionEra.Ancient, 8, [], [], [], ["ancient", "economy"]),
         new(DefaultProgressionCatalog.CartographyNodeId, "tech.cartography", ProgressionEra.Ancient, 10, [], [], [], ["ancient", "exploration"]),
         new(DefaultProgressionCatalog.WritingNodeId, "tech.writing", ProgressionEra.Ancient, 12, [DefaultProgressionCatalog.AgricultureNodeId], [], [], ["ancient", "civic"]),

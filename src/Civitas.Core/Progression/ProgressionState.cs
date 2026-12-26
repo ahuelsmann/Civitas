@@ -236,6 +236,30 @@ public sealed class ProgressionState
         return true;
     }
 
+    /// <summary>
+    /// Unlocks <paramref name="nodeId"/> via completed turn-based research without debiting
+    /// <see cref="Stockpile"/> credits, provided prerequisites and constraints are satisfied.
+    /// </summary>
+    public bool TryUnlockByResearch(string nodeId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(nodeId);
+
+        if (!Graph.TryGetNode(nodeId, out ProgressionNode? node))
+        {
+            return false;
+        }
+
+        var memo = new Dictionary<string, ProgressionNodeStatus?>(StringComparer.Ordinal);
+        ProgressionNodeStatus status = EvaluateNodeStatus(node, _unlockedIds, Stockpile.Get(ResourceKind.Credits), memo);
+        if (status is not (ProgressionNodeStatus.Available or ProgressionNodeStatus.InsufficientCredits))
+        {
+            return false;
+        }
+
+        _unlockedIds.Add(node.Id);
+        return true;
+    }
+
     private ProgressionNodeStatus EvaluateNodeStatus(
         ProgressionNode node,
         HashSet<string> unlockedIds,

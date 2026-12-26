@@ -4,6 +4,7 @@ using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Events;
 using Civitas.Core.Generation;
+using Civitas.Core.Progression;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
 using Civitas.Core.Universe;
@@ -196,6 +197,7 @@ public sealed partial class PlanetTurnSession
         ResourceYield turnYield = CalculateTurnYield();
         Stockpile.AddYieldsSaturating(turnYield);
         TurnNumber = nextTurn;
+        AdvanceEarlyFireResearch(nextTurn);
         if (Settler.IsAlive)
         {
             Settler = Settler with { MovementPoints = Settler.MaxMovementPoints };
@@ -294,6 +296,30 @@ public sealed partial class PlanetTurnSession
         if (emitTurnAdvancedEvent)
         {
             _events.Record(new TurnAdvancedEvent(nextTurn, previousTurn, turnYield));
+        }
+    }
+
+    private void AdvanceEarlyFireResearch(int nextTurn)
+    {
+        if (HasFireTechUnlocked ||
+            !HasFoundedFirstSettlement ||
+            !Progression.Graph.TryGetNode(DefaultProgressionCatalog.FireNodeId, out ProgressionNode? fireNode))
+        {
+            return;
+        }
+
+        int requiredTurns = GetFireRequiredTurns();
+        FireResearchProgressTurns = Math.Min(requiredTurns, FireResearchProgressTurns + 1);
+        if (FireResearchProgressTurns >= requiredTurns &&
+            Progression.TryUnlockByResearch(DefaultProgressionCatalog.FireNodeId))
+        {
+            _events.Record(new TechUnlockedEvent(
+                nextTurn,
+                fireNode.Id,
+                fireNode.Name,
+                fireNode.Tree,
+                fireNode.Era,
+                CreditCost: 0));
         }
     }
 

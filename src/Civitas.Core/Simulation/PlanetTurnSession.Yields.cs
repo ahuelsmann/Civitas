@@ -20,6 +20,7 @@ public sealed partial class PlanetTurnSession
         {
             SettlementStage.None => ResourceYield.Zero,
             SettlementStage.PioneerCamp => new ResourceYield(food: 2, materials: 1, energy: 0, credits: 1),
+            SettlementStage.Outpost => new ResourceYield(food: 3, materials: 2, energy: 1, credits: 2),
             SettlementStage.City => new ResourceYield(food: 4, materials: 2, energy: 2, credits: 4),
             _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, "SettlementStage must be a defined enum value."),
         };

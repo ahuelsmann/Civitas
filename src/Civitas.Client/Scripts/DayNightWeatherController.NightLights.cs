@@ -191,12 +191,21 @@ internal sealed partial class DayNightWeatherController
                     AddPlanetModernCityLights(propSurf, flameOrBulbSurf, skylineSurf, top, isLarge: stage == SettlementStage.City);
                     omniCandidates.Add((top + new Vector3(0.0f, 0.56f, 0.0f), stage == SettlementStage.City ? 1.85f : 1.35f, phase, false));
                 }
-                else
+                else if (session.HasFireTechUnlocked)
                 {
-                    int torchCount = stage == SettlementStage.City ? 4 : 2;
-                    AddAncientCampfire(propSurf, flameOrBulbSurf, _planetNightLights3DRoot, _planetFlameVisuals, top + new Vector3(0.30f, 0.0f, 0.28f), scale: 0.52f, phase);
-                    AddAncientTorchCluster(propSurf, flameOrBulbSurf, _planetNightLights3DRoot, _planetFlameVisuals, top, torchCount, radius: 0.46f, phase, scale: 0.54f);
-                    omniCandidates.Add((top + new Vector3(0.0f, 0.45f, 0.0f), stage == SettlementStage.City ? 1.65f : 1.25f, phase, true));
+                    if (stage == SettlementStage.PioneerCamp)
+                    {
+                        Vector3 firePos = top + UrSiedlungMeshBuilder.CampfireLocalOffset;
+                        AddAncientCampfire(propSurf, flameOrBulbSurf, _planetNightLights3DRoot, _planetFlameVisuals, firePos, scale: 0.44f, phase);
+                        omniCandidates.Add((firePos + new Vector3(0.0f, 0.34f, 0.0f), 1.35f, phase, true));
+                    }
+                    else
+                    {
+                        int torchCount = stage == SettlementStage.City ? 4 : 2;
+                        AddAncientCampfire(propSurf, flameOrBulbSurf, _planetNightLights3DRoot, _planetFlameVisuals, top + new Vector3(0.30f, 0.0f, 0.28f), scale: 0.52f, phase);
+                        AddAncientTorchCluster(propSurf, flameOrBulbSurf, _planetNightLights3DRoot, _planetFlameVisuals, top, torchCount, radius: 0.46f, phase, scale: 0.54f);
+                        omniCandidates.Add((top + new Vector3(0.0f, 0.45f, 0.0f), stage == SettlementStage.City ? 1.65f : 1.25f, phase, true));
+                    }
                 }
             }
         }
@@ -219,7 +228,7 @@ internal sealed partial class DayNightWeatherController
                     AddPlanetModernCityLights(propSurf, flameOrBulbSurf, skylineSurf, top, isLarge: isCity);
                     omniCandidates.Add((top + new Vector3(0.0f, 0.52f, 0.0f), 1.45f, phase, false));
                 }
-                else
+                else if (session.HasFireTechUnlocked)
                 {
                     AddAncientCampfire(propSurf, flameOrBulbSurf, _planetNightLights3DRoot, _planetFlameVisuals, top + new Vector3(-0.28f, 0.0f, 0.24f), scale: 0.48f, phase);
                     omniCandidates.Add((top + new Vector3(0.0f, 0.42f, 0.0f), 1.15f, phase, true));
@@ -227,8 +236,8 @@ internal sealed partial class DayNightWeatherController
             }
         }
 
-        // 3. Settler campfires (Ancient Era)
-        if (!isModernEra)
+        // 3. Settler campfires (Ancient Era, only once Fire technology is unlocked)
+        if (!isModernEra && session.HasFireTechUnlocked)
         {
             foreach (PlanetaryUnitState unit in session.Units)
             {

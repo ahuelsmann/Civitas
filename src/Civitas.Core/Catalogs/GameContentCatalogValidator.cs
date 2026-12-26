@@ -341,6 +341,7 @@ public static partial class GameContentCatalogValidator
             }
 
             ValidateNonNegative("Tech", tech.Id, nameof(tech.ResearchCost), tech.ResearchCost, errors);
+            ValidateNonNegative("Tech", tech.Id, nameof(tech.ResearchTurns), tech.ResearchTurns, errors);
             ValidateTags("Tech", tech.Id, tech.Tags, errors);
         }
 

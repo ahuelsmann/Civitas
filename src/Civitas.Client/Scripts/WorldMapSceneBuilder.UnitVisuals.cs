@@ -1,4 +1,5 @@
 using System.Globalization;
+using Civitas.Core.Progression;
 using Civitas.Core.Units;
 using Civitas.Core.Universe;
 using Civitas.Core.World;
@@ -60,15 +61,33 @@ internal sealed partial class WorldMapSceneBuilder
         };
 
         float hoverOffsetY = isAirUnit ? 0.54f : 0.0f;
+        bool isSettlerFamily = ShouldUseSettlerFamilyVisual(unit, isPlayerUnit);
+        Mesh unitMesh = isSettlerFamily
+            ? SettlerFamilyMeshBuilder.GetMesh(Session.HasFireTechUnlocked, isPlayerUnit)
+            : UnitFigureMeshBuilder.GetUnitMesh(unit.Kind, isPlayerUnit);
         var body = new MeshInstance3D
         {
             Name = $"{nodeName}_Body",
-            Mesh = UnitFigureMeshBuilder.GetUnitMesh(unit.Kind, isPlayerUnit),
+            Mesh = unitMesh,
             Position = new Vector3(0.0f, hoverOffsetY, 0.0f),
             Rotation = new Vector3(0.0f, yaw, 0.0f),
             ExtraCullMargin = isAirUnit ? 0.25f : 0.0f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         };
+        if (isSettlerFamily && Session.HasFireTechUnlocked)
+        {
+            body.AddChild(new OmniLight3D
+            {
+                Name = $"{nodeName}_TorchGlow",
+                Position = new Vector3(-0.08f, 0.46f, 0.25f),
+                LightColor = Color.FromHtml("#FF9436"),
+                LightEnergy = 0.28f,
+                OmniRange = 1.45f,
+                OmniAttenuation = 1.65f,
+                ShadowEnabled = false,
+            });
+        }
+
         root.AddChild(body);
 
         if (isAirUnit)
@@ -91,7 +110,7 @@ internal sealed partial class WorldMapSceneBuilder
 
         UnitIdleMotionKind motion = unit.Kind switch
         {
-            UnitKind.Settler => UnitIdleMotionKind.WagonIdle,
+            UnitKind.Settler => isSettlerFamily ? UnitIdleMotionKind.InfantryBreathe : UnitIdleMotionKind.WagonIdle,
             UnitKind.ExplorerShip => UnitIdleMotionKind.NavalHeave,
             UnitKind.ReconAirship => UnitIdleMotionKind.AirHover,
             _ => UnitIdleMotionKind.InfantryBreathe,
@@ -136,6 +155,11 @@ internal sealed partial class WorldMapSceneBuilder
         Vector3 unit3DPos,
         bool isPlayerUnit)
     {
+        if (ShouldUseSettlerFamilyVisual(unit, isPlayerUnit))
+        {
+            return false;
+        }
+
         string? modelKey = unit.Kind switch
         {
             UnitKind.Settler => "settler_wagon",
@@ -175,6 +199,12 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         bool isPlayerUnit = string.Equals(unit.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal);
+        if (string.Equals(modelKey, "settler_wagon", StringComparison.Ordinal) &&
+            ShouldUseSettlerFamilyVisual(unit, isPlayerUnit))
+        {
+            return false;
+        }
+
         return TryAddAnimatedUnitModel(
             glbSpec.Kind,
             $"CatalogUnit_{unit.Id}_{visualCoord.Q}_{visualCoord.R}",
@@ -184,6 +214,97 @@ internal sealed partial class WorldMapSceneBuilder
             shadowRadius: glbSpec.Shadow,
             yawRadians: glbSpec.Yaw,
             isRivalFaction: !isPlayerUnit);
+    }
+
+    private bool ShouldUseSettlerFamilyVisual(PlanetaryUnitState unit, bool isPlayerUnit) =>
+        unit.Kind == UnitKind.Settler &&
+        isPlayerUnit &&
+        Session.BodyKind == PlanetBodyKind.Terrestrial &&
+        PlanetMap.Kind != Civitas.Core.Generation.PlanetKind.AridMars &&
+        !Session.HasSpaceEraUnlocked() &&
+        !Session.Progression.IsUnlocked(DefaultProgressionCatalog.BronzeWorkingNodeId);
+
+    private void AddUrSiedlungModel(HexCoord visualCoord, Vector3 siteTop)
+    {
+        if (_planetDynamicModels is null)
+        {
+            return;
+        }
+
+        string nodeName = string.Create(CultureInfo.InvariantCulture, $"UrSiedlung_{visualCoord.Q}_{visualCoord.R}");
+        var root = new Node3D
+        {
+            Name = nodeName,
+            Position = siteTop,
+        };
+
+        (float shadowYOffset, Vector3? shadowNormal) = ComputeTerrainShadowPlacement(siteTop, 0.44f);
+        root.AddChild(UnitPbrMaterialLibrary.CreateContactShadowNode($"{nodeName}_Shadow", 0.44f, shadowYOffset, shadowNormal));
+
+        var campMesh = new MeshInstance3D
+        {
+            Name = $"{nodeName}_Mesh",
+            Mesh = UrSiedlungMeshBuilder.GetMesh(Session.HasFireTechUnlocked),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        };
+        root.AddChild(campMesh);
+
+        if (Session.HasFireTechUnlocked)
+        {
+            root.AddChild(new OmniLight3D
+            {
+                Name = $"{nodeName}_CampfireGlow",
+                Position = UrSiedlungMeshBuilder.CampfireLocalOffset + new Vector3(0.0f, 0.24f, 0.0f),
+                LightColor = Color.FromHtml("#FF8C24"),
+                LightEnergy = 1.15f,
+                OmniRange = 2.4f,
+                OmniAttenuation = 1.50f,
+                ShadowEnabled = false,
+            });
+        }
+
+        _planetDynamicModels.AddChild(root);
+    }
+
+    private void AddTentCampOrFallback(SurfaceTool entityShaded, SurfaceTool entityEmissive, string nodeName, Vector3 siteTop)
+    {
+        if (TryAddDynamicModel(CivitasModelKind.PioneerCamp, nodeName, siteTop))
+        {
+            if (!Session.HasFireTechUnlocked && _planetDynamicModels?.GetNodeOrNull(nodeName) is Node3D instance)
+            {
+                SuppressWarmEmissiveIfUnlit(instance);
+            }
+
+            return;
+        }
+
+        HexMeshBuilder.AddPioneerCamp(entityShaded, entityEmissive, siteTop, Session.HasFireTechUnlocked);
+    }
+
+    private static void SuppressWarmEmissiveIfUnlit(Node node)
+    {
+        if (node is MeshInstance3D meshInstance && meshInstance.Mesh is not null)
+        {
+            int surfaceCount = meshInstance.Mesh.GetSurfaceCount();
+            for (int i = 0; i < surfaceCount; i++)
+            {
+                Material? mat = meshInstance.GetSurfaceOverrideMaterial(i) ?? meshInstance.Mesh.SurfaceGetMaterial(i);
+                if (mat is BaseMaterial3D baseMat &&
+                    baseMat.EmissionEnabled &&
+                    baseMat.Emission.R > baseMat.Emission.B)
+                {
+                    var cooled = (BaseMaterial3D)baseMat.Duplicate(false);
+                    cooled.EmissionEnabled = false;
+                    cooled.AlbedoColor = Color.FromHtml("#3A3632");
+                    meshInstance.SetSurfaceOverrideMaterial(i, cooled);
+                }
+            }
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            SuppressWarmEmissiveIfUnlit(child);
+        }
     }
 
     private static bool TryResolveGlbSpec(

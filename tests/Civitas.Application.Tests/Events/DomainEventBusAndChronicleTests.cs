@@ -198,7 +198,7 @@ internal sealed class DomainEventBusAndChronicleTests
             Assert.That(chronicle.Count, Is.EqualTo(8));
             Assert.That(busReceived, Has.Count.EqualTo(8));
             Assert.That(changeNotifications, Is.EqualTo(8));
-            Assert.That(chronicle.Entries[0].Message, Is.EqualTo("Settler moved from (1, 2) to (2, 2)."));
+            Assert.That(chronicle.Entries[0].Message, Is.EqualTo("Settler Family moved from (1, 2) to (2, 2)."));
             Assert.That(chronicle.Entries[1].Message, Is.EqualTo("Pioneer Camp founded at (2, 2)."));
             Assert.That(chronicle.Entries[2].Message, Is.EqualTo("Road built at (3, 2)."));
             Assert.That(chronicle.Entries[3].Message, Is.EqualTo("Mine built at (4, 2)."));
@@ -214,7 +214,7 @@ internal sealed class DomainEventBusAndChronicleTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(changeNotifications, Is.EqualTo(9));
-            Assert.That(chronicle.Entries[0].Message, Is.EqualTo("Siedler zog von (1, 2) nach (2, 2)."));
+            Assert.That(chronicle.Entries[0].Message, Is.EqualTo("Siedler-Familie zog von (1, 2) nach (2, 2)."));
             Assert.That(chronicle.Entries[1].Message, Is.EqualTo("Pionierlager gegründet bei (2, 2)."));
             Assert.That(chronicle.Entries[2].Message, Is.EqualTo("Straße errichtet bei (3, 2)."));
             Assert.That(chronicle.Entries[3].Message, Is.EqualTo("Mine errichtet bei (4, 2)."));

@@ -625,4 +625,39 @@ internal sealed class CampaignRestoreServiceTests
         Assert.That(restoredLegacyColonizedOther.ActivePlanetSession.Settler.IsAlive, Is.False);
         Assert.That(restoredLegacyColonizedOther.ActivePlanetSession.Units.Select(static u => u.Kind), Is.EqualTo(new[] { UnitKind.ReconAirship }));
     }
+
+    [Test]
+    public void FireResearchProgressTurnsRoundTripsAcrossSaveAndRestore()
+    {
+        MultiScaleCampaignSession campaign = AsyncCampaignGeneratorService.GenerateSynchronously(
+            new CampaignGenerationRequest(
+                new WorldSeed(101010UL),
+                PlanetDimensions: new HexMapDimensions(16, 10, wrapsEastWest: true),
+                StarSystemDimensions: new HexMapDimensions(12, 10, wrapsEastWest: false),
+                GalaxyDimensions: new HexMapDimensions(12, 10, wrapsEastWest: false),
+                RivalCount: 0,
+                RevealStartingSlice: true));
+
+        Assert.That(campaign.HomePlanetSession.TrySettle(), Is.True);
+        campaign.HomePlanetSession.EndTurn();
+        campaign.HomePlanetSession.EndTurn();
+        Assert.That(campaign.HomePlanetSession.FireResearchProgressTurns, Is.EqualTo(2));
+        Assert.That(campaign.HomePlanetSession.HasFireTechUnlocked, Is.False);
+
+        CampaignSaveSnapshot snapshot = CampaignSaveSnapshot.FromCampaign(campaign);
+        Assert.That(snapshot.FireResearchProgressTurns, Is.EqualTo(2));
+
+        var restoreService = new CampaignRestoreService();
+        MultiScaleCampaignSession restored = restoreService.RestoreSession(snapshot);
+        Assert.That(restored.HomePlanetSession.FireResearchProgressTurns, Is.EqualTo(2));
+        Assert.That(restored.HomePlanetSession.HasFireTechUnlocked, Is.False);
+
+        for (int i = 0; i < 3; i++)
+        {
+            restored.HomePlanetSession.EndTurn();
+        }
+
+        Assert.That(restored.HomePlanetSession.HasFireTechUnlocked, Is.True);
+        Assert.That(restored.HomePlanetSession.FireResearchProgressTurns, Is.EqualTo(PlanetTurnSession.FireResearchTurns));
+    }
 }

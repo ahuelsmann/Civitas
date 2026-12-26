@@ -40,7 +40,8 @@ public sealed class PlanetTurnSessionSnapshot
         bool hasManualSpaceport,
         UnitActionResult? lastUnitActionResult,
         RivalSettlerEntry[] rivalSettlers,
-        long lastRecordedSequenceNumber = 0L)
+        long lastRecordedSequenceNumber = 0L,
+        int fireResearchProgressTurns = 0)
     {
         OwnerSession = ownerSession;
         TurnNumber = turnNumber;
@@ -62,6 +63,7 @@ public sealed class PlanetTurnSessionSnapshot
         LastUnitActionResult = lastUnitActionResult;
         RivalSettlers = rivalSettlers;
         LastRecordedSequenceNumber = lastRecordedSequenceNumber;
+        FireResearchProgressTurns = fireResearchProgressTurns;
     }
 
     internal PlanetTurnSession OwnerSession { get; }
@@ -103,4 +105,6 @@ public sealed class PlanetTurnSessionSnapshot
     internal RivalSettlerEntry[] RivalSettlers { get; }
 
     internal long LastRecordedSequenceNumber { get; }
+
+    internal int FireResearchProgressTurns { get; }
 }

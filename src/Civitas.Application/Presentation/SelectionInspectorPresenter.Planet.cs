@@ -252,7 +252,9 @@ public sealed partial class SelectionInspectorPresenter
             : _localization.Get("inspector.planet.hint_default");
 
         bool hasPlayerSettlementOrSite =
-            session.CountSettlements(SettlementStage.PioneerCamp) + session.CountSettlements(SettlementStage.City) > 0 ||
+            session.CountSettlements(SettlementStage.PioneerCamp) +
+            session.CountSettlements(SettlementStage.Outpost) +
+            session.CountSettlements(SettlementStage.City) > 0 ||
             session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId).Count > 0;
         bool canRecruitUnits = settlementStage != SettlementStage.None ||
             (visibleSite is not null &&

@@ -169,6 +169,9 @@ internal sealed class TechCatalogDto
     public int? ResearchCost { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ResearchTurns { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string[]? PrerequisiteTechIds { get; set; }
 
     public string[]? UnlocksUnitIds { get; set; }

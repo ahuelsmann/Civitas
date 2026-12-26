@@ -41,6 +41,12 @@ public sealed partial class PlanetTurnSession
     /// </summary>
     public const int CityVisionRadius = 3;
 
+    /// <summary>
+    /// Number of turns required to research Fire (<see cref="DefaultProgressionCatalog.FireNodeId"/>)
+    /// once the player's first planetary settlement has been founded.
+    /// </summary>
+    public const int FireResearchTurns = 5;
+
     private readonly TerrainKind[] _terrain;
     private readonly TileResourceDeposit?[] _resourceDeposits;
     private readonly TileImprovementKind[] _tileImprovements;
@@ -266,7 +272,8 @@ public sealed partial class PlanetTurnSession
                     node.ExclusiveBranchGroupId,
                     mergedPrerequisites,
                     node.ExcludesNodeIds,
-                    node.ForbiddenByNodeIds));
+                    node.ForbiddenByNodeIds,
+                    techDef.ResearchTurns > 0 ? techDef.ResearchTurns : node.ResearchTurns));
             }
             else
             {
@@ -285,7 +292,8 @@ public sealed partial class PlanetTurnSession
                     tech.Era,
                     tech.ResearchCost,
                     tech.DisplayNameKey,
-                    requiresNodeIds: tech.PrerequisiteTechIds));
+                    requiresNodeIds: tech.PrerequisiteTechIds,
+                    researchTurns: tech.ResearchTurns));
             }
         }
 
@@ -374,6 +382,40 @@ public sealed partial class PlanetTurnSession
     /// </summary>
     public ProgressionState Progression { get; }
 
+    /// <summary>Gets whether the Fire technology (<see cref="DefaultProgressionCatalog.FireNodeId"/>) is unlocked.</summary>
+    public bool HasFireTechUnlocked => Progression.IsUnlocked(DefaultProgressionCatalog.FireNodeId);
+
+    /// <summary>Gets the number of turns progressed toward researching Fire (0 to <see cref="FireResearchTurns"/>).</summary>
+    public int FireResearchProgressTurns { get; private set; }
+
+    internal int GetFireRequiredTurns() =>
+        Progression.Graph.TryGetNode(DefaultProgressionCatalog.FireNodeId, out ProgressionNode? fireNode) &&
+        fireNode.ResearchTurns > 0
+            ? fireNode.ResearchTurns
+            : FireResearchTurns;
+
+    /// <summary>Gets whether the player has founded at least one settlement on this planet.</summary>
+    public bool HasFoundedFirstSettlement
+    {
+        get
+        {
+            if (_settlements.Count > 0)
+            {
+                return true;
+            }
+
+            foreach (SpecializedSiteState site in Sites.GetSitesByOwner(PlayerCivilizationId))
+            {
+                if (site.Kind is SpecializedSiteKind.Outpost or SpecializedSiteKind.SmallCity or SpecializedSiteKind.LargeCity)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>
     /// Gets the planetary <see cref="SpecializedSiteRegistry"/> managing outposts, cities, border posts,
     /// industrial districts, intelligence headquarters, military zones, and concealed research facilities.
@@ -418,12 +460,23 @@ public sealed partial class PlanetTurnSession
     /// </summary>
     public bool TryUnlockProgressionNode(string nodeId)
     {
+        if (string.Equals(nodeId, DefaultProgressionCatalog.FireNodeId, StringComparison.Ordinal) &&
+            !HasFoundedFirstSettlement)
+        {
+            return false;
+        }
+
         if (!Progression.TryUnlock(nodeId))
         {
             return false;
         }
 
         ProgressionNode unlocked = Progression.Graph.GetNode(nodeId);
+        if (string.Equals(unlocked.Id, DefaultProgressionCatalog.FireNodeId, StringComparison.Ordinal))
+        {
+            FireResearchProgressTurns = GetFireRequiredTurns();
+        }
+
         _events.Record(new TechUnlockedEvent(
             TurnNumber,
             unlocked.Id,

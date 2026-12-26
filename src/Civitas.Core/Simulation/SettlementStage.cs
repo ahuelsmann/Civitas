@@ -8,4 +8,5 @@ public enum SettlementStage
     None = 0,
     PioneerCamp = 1,
     City = 2,
+    Outpost = 3,
 }

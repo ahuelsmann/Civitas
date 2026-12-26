@@ -108,7 +108,7 @@ public sealed partial class SelectionInspectorPresenter : ISelectionInspectorPre
             return _localization.Format("inspector.summary.city", popText, kindTag);
         }
 
-        int camps = session.CountSettlements(SettlementStage.PioneerCamp);
+        int camps = session.CountSettlements(SettlementStage.PioneerCamp) + session.CountSettlements(SettlementStage.Outpost);
         int cities = session.CountSettlements(SettlementStage.City);
         int specializedCount = session.Sites.GetSitesByOwner(PlanetTurnSession.PlayerCivilizationId).Count;
 

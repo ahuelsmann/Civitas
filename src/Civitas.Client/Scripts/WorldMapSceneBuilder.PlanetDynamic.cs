@@ -286,13 +286,14 @@ internal sealed partial class WorldMapSceneBuilder
 
                 if (stage == SettlementStage.PioneerCamp)
                 {
-                    string nodeName = string.Create(CultureInfo.InvariantCulture, $"PioneerCamp_{visualCoord.Q}_{visualCoord.R}");
-                    if (!TryAddDynamicModel(CivitasModelKind.PioneerCamp, nodeName, siteTop))
-                    {
-                        HexMeshBuilder.AddPioneerCamp(entityShaded, entityEmissive, siteTop);
-                    }
-
+                    AddUrSiedlungModel(visualCoord, siteTop);
                     AddPlanet2DBadge(SymbolicBadgeKind.PioneerCamp, $"BadgeCamp_{visualCoord.Q}_{visualCoord.R}", badgePos, pixelSize: 0.0066f, renderPriority: 8);
+                }
+                else if (stage == SettlementStage.Outpost)
+                {
+                    string nodeName = string.Create(CultureInfo.InvariantCulture, $"TentCamp_{visualCoord.Q}_{visualCoord.R}");
+                    AddTentCampOrFallback(entityShaded, entityEmissive, nodeName, siteTop);
+                    AddPlanet2DBadge(SymbolicBadgeKind.PioneerCamp, $"BadgeOutpostCamp_{visualCoord.Q}_{visualCoord.R}", badgePos, pixelSize: 0.0068f, renderPriority: 8);
                 }
                 else if (stage == SettlementStage.City)
                 {
@@ -323,7 +324,16 @@ internal sealed partial class WorldMapSceneBuilder
             {
                 Vector3 siteTop = GetTileTopPosition3D(visualCoord);
                 Vector3 badgePos = HexGridLayout.GetHexCenter(visualCoord, PlanetHexRadius, 0.64f);
-                HexMeshBuilder.AddSpecializedSite(entityShaded, entityEmissive, siteTop, site.Kind);
+                if (site.Kind == SpecializedSiteKind.Outpost)
+                {
+                    string nodeName = string.Create(CultureInfo.InvariantCulture, $"OutpostTentCamp_{site.Id}_{visualCoord.Q}_{visualCoord.R}");
+                    AddTentCampOrFallback(entityShaded, entityEmissive, nodeName, siteTop);
+                }
+                else
+                {
+                    HexMeshBuilder.AddSpecializedSite(entityShaded, entityEmissive, siteTop, site.Kind);
+                }
+
                 AddPlanet2DBadge(
                     badgeKind,
                     string.Create(CultureInfo.InvariantCulture, $"BadgeSite_{site.Id}_{visualCoord.Q}_{visualCoord.R}"),

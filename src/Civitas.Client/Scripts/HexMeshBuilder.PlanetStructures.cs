@@ -158,7 +158,8 @@ internal static partial class HexMeshBuilder
     public static void AddPioneerCamp(
         SurfaceTool shadedSurface,
         SurfaceTool emissiveSurface,
-        Vector3 tileTopCenter)
+        Vector3 tileTopCenter,
+        bool hasFireTech = true)
     {
         ArgumentNullException.ThrowIfNull(shadedSurface);
         ArgumentNullException.ThrowIfNull(emissiveSurface);
@@ -195,10 +196,17 @@ internal static partial class HexMeshBuilder
         AddBox(shadedSurface, tentCenter + new Vector3(-0.22f, 0.17f, 0.0f), new Vector3(0.028f, 0.34f, 0.028f), WoodWarm, WoodDark);
         AddBox(shadedSurface, tentCenter + new Vector3(0.22f, 0.17f, 0.0f), new Vector3(0.028f, 0.34f, 0.028f), WoodWarm, WoodDark);
 
-        // Stone-ringed campfire hearth beside tent + warm ember glow
+        // Stone-ringed campfire hearth beside tent (cold ash before Fire tech; warm ember glow afterward)
         Vector3 firePos = tileTopCenter + new Vector3(0.02f, 0.0f, 0.22f);
         AddTaperedFrustum(shadedSurface, firePos, 0.085f, 0.068f, 0.032f, 7, stoneRing, WoodDark);
-        AddCone(emissiveSurface, firePos + new Vector3(0.0f, 0.028f, 0.0f), 0.042f, 0.065f, 5, emberGlow);
+        if (hasFireTech)
+        {
+            AddCone(emissiveSurface, firePos + new Vector3(0.0f, 0.028f, 0.0f), 0.042f, 0.065f, 5, emberGlow);
+        }
+        else
+        {
+            AddTaperedFrustum(shadedSurface, firePos + new Vector3(0.0f, 0.028f, 0.0f), 0.044f, 0.032f, 0.012f, 6, Color.FromHtml("#3A3632"), WoodDark);
+        }
 
         // Stacked timber logs + wooden palisade corner stakes
         Vector3 logBase = tileTopCenter + new Vector3(0.22f, 0.04f, 0.14f);

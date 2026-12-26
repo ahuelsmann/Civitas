@@ -19,12 +19,14 @@ public sealed record TechDefinition
         IReadOnlyList<string>? unlocksUnitIds = null,
         IReadOnlyList<string>? unlocksSiteIds = null,
         IReadOnlyList<string>? tags = null,
-        bool? hasExplicitPrerequisiteTechIds = null)
+        bool? hasExplicitPrerequisiteTechIds = null,
+        int researchTurns = 0)
     {
         Id = id;
         DisplayNameKey = displayNameKey;
         Era = era;
         ResearchCost = researchCost;
+        ResearchTurns = researchTurns;
         PrerequisiteTechIds = CatalogCollectionHelper.CopyReadOnly(prerequisiteTechIds);
         UnlocksUnitIds = CatalogCollectionHelper.CopyReadOnly(unlocksUnitIds);
         UnlocksSiteIds = CatalogCollectionHelper.CopyReadOnly(unlocksSiteIds);
@@ -45,6 +47,9 @@ public sealed record TechDefinition
 
     /// <summary>Gets the research/credit cost required to unlock this technology.</summary>
     public int ResearchCost { get; }
+
+    /// <summary>Gets the optional turn-based research duration for this technology (0 if credit-only).</summary>
+    public int ResearchTurns { get; }
 
     /// <summary>Gets the prerequisite technology IDs required prior to researching this technology.</summary>
     public IReadOnlyList<string> PrerequisiteTechIds { get; }

@@ -163,7 +163,7 @@ internal sealed class SelectionInspectorPresenterTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(unitSnap.UnitStats, Is.Not.Null);
-            Assert.That(unitSnap.UnitStats!.DisplayName, Is.EqualTo("Settler"));
+            Assert.That(unitSnap.UnitStats!.DisplayName, Is.EqualTo("Settler Family"));
             Assert.That(unitSnap.UnitStats.MovementPoints, Is.EqualTo(planet.Settler.MovementPoints));
             Assert.That(unitSnap.UnitStats.ActionPoints, Is.EqualTo(1));
             Assert.That(unitSnap.UnitStats.Health, Is.EqualTo(100));

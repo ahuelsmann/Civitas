@@ -452,6 +452,7 @@
   "inspector.planet.action_city": "City Map [0]",
   "inspector.planet.action_camp": "Upgrade [U] · City Map [0]",
   "inspector.planet.ancient_city": "Ancient City",
+  "inspector.planet.tent_outpost": "Tent Outpost",
   "inspector.planet.pioneer_camp": "Pioneer Camp",
   "inspector.planet.combat_info": "Vis {0} · Str {1}",
   "inspector.planet.stealth_info": "{0} · Stl {1}/Det {2}",
@@ -707,7 +708,7 @@
   "enum.terrain.Volcano": "Volcano",
   "enum.terrain.CoralReef": "Coral Reef",
 
-  "enum.unit.Settler": "Settler",
+  "enum.unit.Settler": "Settler Family",
   "enum.unit.Warrior": "Warrior",
   "enum.unit.SecretAgent": "Secret Agent",
   "enum.unit.SecretPolice": "Secret Police",
@@ -1157,6 +1158,7 @@
   "pause.settings.speed_format": "{0:0.00}×",
   "pause.settings.percent_format": "{0}%",
 
+  "tech.fire": "Fire",
   "tech.agriculture": "Agriculture",
   "tech.cartography": "Cartography & Scouting",
   "tech.writing": "Writing & Archives",

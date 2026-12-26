@@ -207,6 +207,9 @@ public sealed partial record CampaignSaveSnapshot(
     /// <summary>Whether the homeworld has an operational spaceport.</summary>
     public bool HomeHasSpaceport { get; init; }
 
+    /// <summary>Optional active-planet Fire research turn progress (0..5).</summary>
+    public int? FireResearchProgressTurns { get; init; }
+
     /// <summary>Optional unlocked progression node IDs on the homeworld when saving while viewing an off-world colony.</summary>
     public IReadOnlyList<string>? HomeUnlockedProgressionNodeIds { get; init; }
 
@@ -306,6 +309,7 @@ public sealed partial record CampaignSaveSnapshot(
             IsActivePlanetColonized = campaign.ActiveStarSystemSession.ColonizedPlanets.ContainsKey(campaign.ActivePlanetCoord),
             HasSpaceport = session.HasManualSpaceport,
             HomeHasSpaceport = campaign.HomePlanetSession.HasManualSpaceport,
+            FireResearchProgressTurns = session.FireResearchProgressTurns > 0 ? session.FireResearchProgressTurns : null,
             HomeUnlockedProgressionNodeIds = campaign.IsOnHomePlanet ? null : Array.AsReadOnly([.. campaign.HomePlanetSession.Progression.UnlockedNodeIds]),
             ActivePlanetStockpile = campaign.IsOnHomePlanet ? null : StockpileSnapshot.FromStockpile(session.Stockpile),
             TerraformedTiles = terraformed,

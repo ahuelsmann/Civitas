@@ -1,5 +1,20 @@
 [
   {
+    "id": "tech_fire",
+    "displayNameKey": "tech.fire",
+    "era": "Ancient",
+    "researchCost": 5,
+    "researchTurns": 5,
+    "prerequisiteTechIds": [],
+    "unlocksUnitIds": [],
+    "unlocksSiteIds": [],
+    "tags": [
+      "ancient",
+      "survival",
+      "light"
+    ]
+  },
+  {
     "id": "tech_agriculture",
     "displayNameKey": "tech.agriculture",
     "era": "Ancient",

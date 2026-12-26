@@ -31,7 +31,11 @@ public sealed record PlanetSurfaceSaveEntry(
     IReadOnlyList<HexCoordSaveEntry> RoadTiles,
     IReadOnlyList<WeatherCellSaveEntry> ActiveWeather,
     IReadOnlyList<TerraformedTileSaveEntry> TerraformedTiles,
-    IReadOnlyList<CityMapSaveEntry> CityMaps);
+    IReadOnlyList<CityMapSaveEntry> CityMaps)
+{
+    /// <summary>Optional Fire research turn progress (0..5) for this planetary surface.</summary>
+    public int? FireResearchProgressTurns { get; init; }
+}
 
 public sealed partial record CampaignSaveSnapshot
 {
@@ -270,7 +274,10 @@ public sealed partial record CampaignSaveSnapshot
             CaptureRoads(session),
             CaptureWeather(session),
             CaptureTerraformedTiles(session, baseMap),
-            CaptureCityMaps(session));
+            CaptureCityMaps(session))
+        {
+            FireResearchProgressTurns = session.FireResearchProgressTurns > 0 ? session.FireResearchProgressTurns : null,
+        };
 
     private static int CompareCoords(HexCoord a, HexCoord b)
     {

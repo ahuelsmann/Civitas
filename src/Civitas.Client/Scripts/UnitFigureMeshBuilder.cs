@@ -122,6 +122,9 @@ internal static partial class UnitFigureMeshBuilder
 
             SpaceMeshCache.Clear();
         }
+
+        SettlerFamilyMeshBuilder.DisposeAll();
+        UrSiedlungMeshBuilder.DisposeAll();
     }
 
     private static ArrayMesh BuildUnitMesh(UnitKind kind, bool isPlayerUnit)

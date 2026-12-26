@@ -1,6 +1,7 @@
 using Civitas.Core.City;
 using Civitas.Core.Economy;
 using Civitas.Core.Improvements;
+using Civitas.Core.Progression;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
 using Civitas.Core.Universe;
@@ -25,7 +26,8 @@ public sealed partial class PlanetTurnSession
         IEnumerable<(HexCoord Coord, TileImprovementKind Kind)> improvements,
         IEnumerable<HexCoord> roadTiles,
         IEnumerable<WeatherCell> weatherCells,
-        bool hasSpaceport = false)
+        bool hasSpaceport = false,
+        int fireResearchProgressTurns = 0)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(turnNumber, 1);
         ArgumentNullException.ThrowIfNull(settlements);
@@ -172,6 +174,10 @@ public sealed partial class PlanetTurnSession
 
         Sites.RestoreSites(BodyKind.SupportsTerrestrialSettler() ? sites : []);
         Progression.RestoreUnlockedNodes(validatedProgressionIds);
+        int requiredFireTurns = GetFireRequiredTurns();
+        FireResearchProgressTurns = HasFireTechUnlocked
+            ? requiredFireTurns
+            : Math.Clamp(fireResearchProgressTurns, 0, requiredFireTurns);
 
         TurnNumber = turnNumber;
         Stockpile.SetBalances(stockpileBalances);

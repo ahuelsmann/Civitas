@@ -18,6 +18,7 @@ public static class DefaultProgressionCatalog
     /// <summary>Exclusive branch group ID for the Space Era Laws governance fork.</summary>
     public const string SpaceLawsForkGroupId = "laws_space_governance";
 
+    public const string FireNodeId = "tech_fire";
     public const string AgricultureNodeId = "tech_agriculture";
     public const string CartographyNodeId = "tech_cartography";
     public const string WritingNodeId = "tech_writing";
@@ -51,6 +52,14 @@ public static class DefaultProgressionCatalog
         ProgressionNode[] nodes =
         [
             // Technology — Ancient Era (Open tree)
+            new(
+                id: FireNodeId,
+                name: "Fire",
+                tree: ProgressionTreeKind.Technology,
+                era: ProgressionEra.Ancient,
+                creditCost: 5,
+                summary: "Advantage: Light — ignites campfires in early settlements and equips Settler-Families with burning torches (5 turns after founding your first settlement).",
+                researchTurns: 5),
             new(
                 id: AgricultureNodeId,
                 name: "Agriculture",

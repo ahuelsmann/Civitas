@@ -232,6 +232,7 @@ public sealed partial class JsonGameContentCatalogLoader
                 DisplayNameKey = t.DisplayNameKey,
                 Era = t.Era.ToString(),
                 ResearchCost = t.ResearchCost,
+                ResearchTurns = t.ResearchTurns > 0 ? t.ResearchTurns : null,
                 PrerequisiteTechIds = t.HasExplicitPrerequisiteTechIds || t.PrerequisiteTechIds.Count > 0
                     ? [.. t.PrerequisiteTechIds]
                     : null,

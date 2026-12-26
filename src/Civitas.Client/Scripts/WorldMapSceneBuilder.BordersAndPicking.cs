@@ -91,7 +91,7 @@ internal sealed partial class WorldMapSceneBuilder
             return true;
         }
 
-        if (selectedCoord.HasValue && Session.GetSettlementStage(selectedCoord.Value) == SettlementStage.PioneerCamp)
+        if (selectedCoord.HasValue && Session.GetSettlementStage(selectedCoord.Value) is SettlementStage.PioneerCamp or SettlementStage.Outpost)
         {
             targetCoord = selectedCoord.Value;
             isSpecializedSite = false;
@@ -100,7 +100,7 @@ internal sealed partial class WorldMapSceneBuilder
 
         foreach ((int tileIndex, SettlementStage stage) in Session.Settlements)
         {
-            if (stage != SettlementStage.PioneerCamp)
+            if (stage is not (SettlementStage.PioneerCamp or SettlementStage.Outpost))
             {
                 continue;
             }

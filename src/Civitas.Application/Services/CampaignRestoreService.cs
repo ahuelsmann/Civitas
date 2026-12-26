@@ -171,7 +171,8 @@ public sealed partial class CampaignRestoreService : ICampaignRestoreService
             snapshot.RoadTiles,
             snapshot.ActiveWeather,
             snapshot.HasSpaceport,
-            snapshot.CityMaps);
+            snapshot.CityMaps,
+            snapshot.FireResearchProgressTurns ?? 0);
 
         if (snapshot.NonActivePlanetSurfaces is not null)
         {

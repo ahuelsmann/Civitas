@@ -270,7 +270,7 @@ public partial class CommandLedgerHud
         }
 
         bool unitOnUpgradableTile = selectedUnit is not null &&
-            (session.GetSettlementStage(selectedUnit.Position) == SettlementStage.PioneerCamp ||
+            (session.GetSettlementStage(selectedUnit.Position) is SettlementStage.PioneerCamp or SettlementStage.Outpost ||
              session.CanUpgradeSpecializedSite(selectedUnit.Position, checkCost: true));
         bool showUpgrade = isPlanet && canUpgradeCamp && (!hasUnit || unitOnUpgradableTile);
         if (showUpgrade)

@@ -42,6 +42,7 @@ public sealed partial class SelectionInspectorPresenter
         string stageName = stage switch
         {
             SettlementStage.City => _localization.Get("inspector.planet.ancient_city"),
+            SettlementStage.Outpost => _localization.Get("inspector.planet.tent_outpost"),
             SettlementStage.PioneerCamp => _localization.Get("inspector.planet.pioneer_camp"),
             _ => session.Sites.TryGetSiteAt(activeCityMap.PlanetCoord, out SpecializedSiteState? urbanSite)
                 ? string.Create(CultureInfo.InvariantCulture, $"{urbanSite.Name} ({_localization.GetSiteName(session.ContentCatalog, urbanSite.Kind)})")

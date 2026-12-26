@@ -26,7 +26,8 @@ public sealed partial class CampaignRestoreService
         IReadOnlyList<HexCoordSaveEntry> roadTiles,
         IReadOnlyList<WeatherCellSaveEntry> activeWeather,
         bool hasManualSpaceport,
-        IReadOnlyList<CityMapSaveEntry>? cityMaps)
+        IReadOnlyList<CityMapSaveEntry>? cityMaps,
+        int fireResearchProgressTurns = 0)
     {
         IEnumerable<(HexCoord Coord, TerrainKind Terrain)>? terrainOverrides = terraformedTiles?
             .Select(static t => t is null
@@ -79,7 +80,8 @@ public sealed partial class CampaignRestoreService
             mappedImprovements,
             mappedRoads,
             mappedWeather,
-            hasManualSpaceport);
+            hasManualSpaceport,
+            fireResearchProgressTurns);
 
         if (cityMaps is not null && session.BodyKind.SupportsTerrestrialSettler())
         {
@@ -151,7 +153,8 @@ public sealed partial class CampaignRestoreService
                     entry.RoadTiles,
                     entry.ActiveWeather,
                     entry.HasManualSpaceport,
-                    entry.CityMaps);
+                    entry.CityMaps,
+                    entry.FireResearchProgressTurns ?? 0);
 
                 continue;
             }
@@ -192,7 +195,8 @@ public sealed partial class CampaignRestoreService
                 entry.RoadTiles,
                 entry.ActiveWeather,
                 entry.HasManualSpaceport,
-                entry.CityMaps);
+                entry.CityMaps,
+                entry.FireResearchProgressTurns ?? 0);
         }
     }
 
