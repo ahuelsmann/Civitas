@@ -76,8 +76,7 @@ internal static partial class BiomePropMeshBuilder
         HexMapDimensions dims = planetMap.Dimensions;
         float hexRadius = field.HexRadius;
         int marginCols = dims.WrapsEastWest ? Math.Min(wrapMarginCols, dims.Width) : 0;
-        const int ChunkCols = 16;
-        const int ChunkRows = 16;
+        const int ChunkSize = PlanetSceneryRoot.ChunkSize;
 
         var coniferChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
         var pineAltChunks = new Dictionary<(int Col, int Row), List<TreePlacement>>();
@@ -139,7 +138,7 @@ internal static partial class BiomePropMeshBuilder
                     planetMap.GetTerrainVariant(canonicalCol, row));
                 int seed = (canonicalCol * 73856093) ^ (row * 19349663) ^ (variant.Index * 7919);
 
-                (int Col, int Row) chunkKey = ((int)MathF.Floor(col / (float)ChunkCols), row / ChunkRows);
+                (int Col, int Row) chunkKey = ((int)MathF.Floor(col / (float)ChunkSize), row / ChunkSize);
                 if (terrain == TerrainKind.Forest)
                 {
                     List<TreePlacement> chunkConifers = GetOrCreateTreeChunk(coniferChunks, chunkKey, 192);
@@ -335,7 +334,7 @@ internal static partial class BiomePropMeshBuilder
 
                 sharedJungleFernMesh ??= BuildJungleFernPrototype();
                 AddSingleMultiMesh(
-                    propModelsRoot,
+                    PlanetSceneryRoot.PlacementParent(propModelsRoot, cx, cz),
                     $"JungleUndergrowthFerns_{cx}_{cz}",
                     sharedJungleFernMesh,
                     foliageMat,
@@ -387,7 +386,7 @@ internal static partial class BiomePropMeshBuilder
             }
 
             AddTreeMultiMeshPair(
-                propModelsRoot,
+                PlanetSceneryRoot.PlacementParent(propModelsRoot, cx, cz),
                 $"{namePrefix}Canopies_{cx}_{cz}",
                 $"{namePrefix}Trunks_{cx}_{cz}",
                 canopy,

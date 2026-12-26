@@ -38,7 +38,7 @@ internal sealed partial class WorldMapSceneBuilder
         using var beaconSurface = new SurfaceTool();
         beaconSurface.Begin(Mesh.PrimitiveType.Triangles);
 
-        var propModels = new Node3D { Name = "PlanetPropModels" };
+        var propModels = new PlanetSceneryRoot { Name = "PlanetPropModels" };
         var terrain2DDecals = new Node3D { Name = "Planet2DTerrainDecals" };
 
         const float seamlessRadius = PlanetHexRadius * 1.006f;

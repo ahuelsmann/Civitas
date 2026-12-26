@@ -128,7 +128,10 @@ internal sealed class PropLodController : IDisposable
 
         _lastMicroVisible = shouldShow;
         _lastLodRoot = propModelsRoot;
-        foreach (Node child in propModelsRoot.GetChildren())
+        IEnumerable<Node> batches = propModelsRoot is PlanetSceneryRoot scenery
+            ? scenery.GetSceneryBatches()
+            : propModelsRoot.GetChildren();
+        foreach (Node child in batches)
         {
             if (child is MultiMeshInstance3D mm &&
                 mm.Name.ToString().StartsWith("MicroScatter_", StringComparison.Ordinal))

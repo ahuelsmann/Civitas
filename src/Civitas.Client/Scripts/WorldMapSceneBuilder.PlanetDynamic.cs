@@ -36,6 +36,11 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         int wrapMarginCols = GetEffectiveWrapMarginCols();
+        if (_planetPropModels is PlanetSceneryRoot scenery)
+        {
+            scenery.UpdateFog(_isFogEnabled, mistSig, PlanetDimensions, wrapMarginCols, GetPlanetTileVisualVisibility);
+        }
+
         if (_isFogEnabled)
         {
             if (!_isSymbolic2DMode && _planetMist3DSignature != mistSig)

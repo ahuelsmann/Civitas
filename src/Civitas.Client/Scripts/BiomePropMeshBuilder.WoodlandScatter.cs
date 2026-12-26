@@ -124,7 +124,7 @@ internal static partial class BiomePropMeshBuilder
                 maxB = new Vector3(MathF.Max(maxB.X, o.X), MathF.Max(maxB.Y, o.Y), MathF.Max(maxB.Z, o.Z));
             }
 
-            propModelsRoot.AddChild(new MultiMeshInstance3D
+            PlanetSceneryRoot.PlacementParent(propModelsRoot, cx, cz).AddChild(new MultiMeshInstance3D
             {
                 Name = $"{nodePrefix}_{cx}_{cz}",
                 Multimesh = multiMesh,
@@ -181,7 +181,7 @@ internal static partial class BiomePropMeshBuilder
                 maxB = new Vector3(MathF.Max(maxB.X, o.X), MathF.Max(maxB.Y, o.Y), MathF.Max(maxB.Z, o.Z));
             }
 
-            propModelsRoot.AddChild(new MultiMeshInstance3D
+            PlanetSceneryRoot.PlacementParent(propModelsRoot, cx, cz).AddChild(new MultiMeshInstance3D
             {
                 Name = $"{nodePrefix}_{cx}_{cz}",
                 Multimesh = multiMesh,

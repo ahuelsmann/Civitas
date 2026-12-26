@@ -50,8 +50,9 @@ internal sealed partial class WorldMapSceneBuilder
 
             if (westCluster is not null && eastCluster is not null)
             {
-                propModels.AddChild(westCluster);
-                propModels.AddChild(eastCluster);
+                Node3D chunk = PlanetSceneryRoot.PlacementParentForTile(propModels, col, row);
+                chunk.AddChild(westCluster);
+                chunk.AddChild(eastCluster);
                 return;
             }
 
@@ -75,8 +76,9 @@ internal sealed partial class WorldMapSceneBuilder
             baseScale * 0.78f);
         if (clusterA is not null && clusterB is not null)
         {
-            propModels.AddChild(clusterA);
-            propModels.AddChild(clusterB);
+            Node3D chunk = PlanetSceneryRoot.PlacementParentForTile(propModels, col, row);
+            chunk.AddChild(clusterA);
+            chunk.AddChild(clusterB);
             HexMeshBuilder.AddPineCluster(fallbackSurface, tileTop, seed, leaveCenterCorridorClear: false, variant);
             return;
         }
@@ -138,7 +140,7 @@ internal sealed partial class WorldMapSceneBuilder
             scale);
         if (mountain is not null)
         {
-            propModels.AddChild(mountain);
+            PlanetSceneryRoot.PlacementParentForTile(propModels, col, row).AddChild(mountain);
             return;
         }
 

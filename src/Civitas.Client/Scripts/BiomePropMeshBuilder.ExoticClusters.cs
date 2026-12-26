@@ -43,8 +43,7 @@ internal static partial class BiomePropMeshBuilder
         HexMapDimensions dims = planetMap.Dimensions;
         float hexRadius = field.HexRadius;
         int marginCols = dims.WrapsEastWest ? Math.Min(wrapMarginCols, dims.Width) : 0;
-        const int ChunkCols = 16;
-        const int ChunkRows = 16;
+        const int ChunkSize = PlanetSceneryRoot.ChunkSize;
 
         var chunks = new Dictionary<(BiomeClusterKind Kind, int Cx, int Cz), List<ClusterPlacement>>();
 
@@ -68,8 +67,8 @@ internal static partial class BiomePropMeshBuilder
                     terrain,
                     planetMap.GetTerrainVariant(canonicalCol, row));
                 int seed = (canonicalCol * 73856093) ^ (row * 19349663) ^ (variant.Index * 7919) ^ 0x45584F54;
-                int chunkX = (int)MathF.Floor(col / (float)ChunkCols);
-                int chunkZ = row / ChunkRows;
+                int chunkX = (int)MathF.Floor(col / (float)ChunkSize);
+                int chunkZ = row / ChunkSize;
 
                 CollectTileClustersForArchetype(
                     chunks,
@@ -155,7 +154,7 @@ internal static partial class BiomePropMeshBuilder
             {
                 string nodePrefix = isMicroScatter ? "MicroScatter_" : "ExoticCluster_";
                 AddClusterMultiMesh(
-                    propModelsRoot,
+                    PlanetSceneryRoot.PlacementParent(propModelsRoot, cx, cz),
                     $"{nodePrefix}{kind}_{cx}_{cz}_Shaded",
                     proto.ShadedMesh,
                     shadedMat,
@@ -167,7 +166,7 @@ internal static partial class BiomePropMeshBuilder
             {
                 emissiveMaterial ??= UnitPbrMaterialLibrary.GetEmissiveMaterial(1.55f);
                 AddClusterMultiMesh(
-                    propModelsRoot,
+                    PlanetSceneryRoot.PlacementParent(propModelsRoot, cx, cz),
                     $"ExoticCluster_{kind}_{cx}_{cz}_Glow",
                     emMesh,
                     emissiveMaterial,

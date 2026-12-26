@@ -291,7 +291,7 @@ internal sealed partial class WorldMapSceneBuilder
             new Vector3(center.X, elevation, center.Z));
         if (crossingModel is not null)
         {
-            propModels.AddChild(crossingModel);
+            PlanetSceneryRoot.PlacementParentForTile(propModels, visualCol, coord.R).AddChild(crossingModel);
             return;
         }
 
