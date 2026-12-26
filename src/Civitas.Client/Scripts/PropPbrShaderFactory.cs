@@ -120,6 +120,15 @@ internal static class PropPbrShaderFactory
             }
 
             vec3 albedo_lin = clamp(base_lin * mix(vec3(1.0), tex_detail, tex_albedo_strength), vec3(0.015), vec3(0.90));
+
+            // Harmonize lush foliage canopies toward deep Nordic moss/pine green so forests blend with muted terrain.
+            if (abs(layer - 3.0) < 0.25)
+            {
+                float lum = dot(albedo_lin, vec3(0.2126, 0.7152, 0.0722));
+                vec3 desaturated = mix(vec3(lum), albedo_lin, 0.62);
+                albedo_lin = clamp(desaturated * vec3(0.58, 0.54, 0.58), vec3(0.012), vec3(0.45));
+            }
+
             ALBEDO = OUTPUT_IS_SRGB ? pow(albedo_lin, vec3(1.0 / 2.2)) : albedo_lin;
             ROUGHNESS = clamp(mix(0.84, tex_props.r, tex_rough_strength), min_roughness, 0.96);
             METALLIC = 0.0;

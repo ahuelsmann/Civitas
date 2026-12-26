@@ -19,7 +19,9 @@
     "displayNameKey": "tech.agriculture",
     "era": "Ancient",
     "researchCost": 8,
-    "prerequisiteTechIds": [],
+    "prerequisiteTechIds": [
+      "tech_fire"
+    ],
     "unlocksUnitIds": [],
     "unlocksSiteIds": [],
     "tags": [
@@ -32,7 +34,9 @@
     "displayNameKey": "tech.cartography",
     "era": "Ancient",
     "researchCost": 10,
-    "prerequisiteTechIds": [],
+    "prerequisiteTechIds": [
+      "tech_fire"
+    ],
     "unlocksUnitIds": [],
     "unlocksSiteIds": [],
     "tags": [

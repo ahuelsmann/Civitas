@@ -653,11 +653,6 @@ public partial class CommandLedgerHud : CanvasLayer
                 : Loc.Get(compact ? "hud.top.era_ancient_short" : "hud.top.era_ancient");
         }
 
-        float height = _hudRoot.Size.Y > 0.0f
-            ? _hudRoot.Size.Y
-            : GetViewport().GetVisibleRect().Size.Y;
-        ResizeBottomLeftContextDock(width, height, compact);
-
         foreach (var (tab, _, slug) in LedgerTabDefinitions)
         {
             if (_dockTabButtons.TryGetValue(tab, out Button? dockButton))
@@ -665,6 +660,11 @@ public partial class CommandLedgerHud : CanvasLayer
                 HudKeycapFactory.SetButtonLabel(dockButton, compactDock ? string.Empty : Loc.Get($"hud.tabs.{slug}_short"));
             }
         }
+
+        float height = _hudRoot.Size.Y > 0.0f
+            ? _hudRoot.Size.Y
+            : GetViewport().GetVisibleRect().Size.Y;
+        ResizeBottomLeftContextDock(width, height, compact);
 
         if (_menuButton is not null)
         {

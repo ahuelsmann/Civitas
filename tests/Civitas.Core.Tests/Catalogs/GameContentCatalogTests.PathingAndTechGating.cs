@@ -371,6 +371,7 @@ internal sealed partial class GameContentCatalogTests
             Assert.That(GameContentCatalog.TryResolveSpaceUnit(gatedCatalog, SpaceUnitKind.SpaceProbe, out UnitDefinition? ciProbe, "PLAYER"), Is.True);
             Assert.That(ciProbe!.MovementPoints, Is.EqualTo(11));
 
+            Assert.That(gatedHome.TryUnlockProgressionNode(DefaultProgressionCatalog.FireNodeId), Is.True);
             Assert.That(gatedHome.TryUnlockProgressionNode(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
             Assert.That(gatedHome.IsUnitUnlocked(UnitKind.Warrior), Is.True);
             Assert.That(gatedHome.CanRecruitUnit(UnitKind.Warrior, settleTile), Is.True);
@@ -444,6 +445,7 @@ internal sealed partial class GameContentCatalogTests
         HexCoord outpostCoord = HexCoord.FromOffset(2, 2);
         Assert.That(upgradeSession.TryEstablishSpecializedSite(outpostCoord, SpecializedSiteKind.Outpost), Is.True);
         Assert.That(upgradeSession.TryUpgradeSpecializedSite(outpostCoord), Is.False);
+        Assert.That(upgradeSession.TryUnlockProgressionNode(DefaultProgressionCatalog.FireNodeId), Is.True);
         Assert.That(upgradeSession.TryUnlockProgressionNode(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
         Assert.That(upgradeSession.TryUpgradeSpecializedSite(outpostCoord), Is.True);
 

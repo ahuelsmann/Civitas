@@ -471,6 +471,7 @@ internal sealed class CityBuildQueueTests
 
         // Tech-gated Workshop is rejected until unlockTechId is unlocked.
         Assert.That(session.TryEnqueueCityBuilding(cityA, HexCoord.FromOffset(0, 0), CityLandmarkKind.Workshop), Is.False);
+        Assert.That(session.TryUnlockProgressionNode("tech_fire"), Is.True);
         Assert.That(session.TryUnlockProgressionNode("tech_agriculture"), Is.True);
         Assert.That(session.TryEnqueueCityBuilding(cityA, HexCoord.FromOffset(0, 0), CityLandmarkKind.Workshop), Is.True);
         Assert.That(session.TryEnqueueCityBuilding(cityA, HexCoord.FromOffset(0, 1), CityLandmarkKind.CityWall), Is.True);

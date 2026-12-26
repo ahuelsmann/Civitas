@@ -316,28 +316,58 @@ public partial class CommandLedgerHud
             return;
         }
 
-        bool stackVertical = width > 0.0f && width < 560.0f;
+        float cardWidth = compact
+            ? Math.Clamp(width > 0.0f ? width - 20.0f : 310.0f, 220.0f, 310.0f)
+            : 350.0f;
+
+        float dockWidth = _dockPanel is not null
+            ? MathF.Max(_dockPanel.Size.X, _dockPanel.GetCombinedMinimumSize().X)
+            : 0.0f;
+        float endTurnWidth = _endTurnButton is not null
+            ? MathF.Max(_endTurnButton.Size.X, _endTurnButton.GetCombinedMinimumSize().X)
+            : 0.0f;
+        float bottomRightRowWidth = dockWidth > 0.0f && endTurnWidth > 0.0f
+            ? dockWidth + 8.0f + endTurnWidth
+            : (_isCompactDock ? 720.0f : 980.0f);
+        float availableBottomRowWidth = width > 0.0f
+            ? width - bottomRightRowWidth - 28.0f
+            : float.PositiveInfinity;
+
+        const float actionPanelWidth = 196.0f;
+        bool stackVertical = width > 0.0f &&
+            (width < 560.0f || availableBottomRowWidth < cardWidth + 8.0f + actionPanelWidth);
         if (_bottomLeftDock is not null)
         {
             _bottomLeftDock.Vertical = stackVertical;
         }
 
-        float cardWidth = compact
-            ? Math.Clamp(width > 0.0f ? width - 20.0f : 310.0f, 220.0f, 310.0f)
-            : 350.0f;
         _contextCardPanel.CustomMinimumSize = new Vector2(cardWidth, 0.0f);
         if (_unitActionFramePanel is not null)
         {
-            float frameWidth = stackVertical ? cardWidth : 196.0f;
+            float frameWidth = stackVertical ? cardWidth : actionPanelWidth;
             _unitActionFramePanel.CustomMinimumSize = new Vector2(frameWidth, 0.0f);
             _unitActionFramePanel.SizeFlagsVertical = stackVertical
                 ? Control.SizeFlags.ShrinkBegin
                 : Control.SizeFlags.ShrinkEnd;
         }
 
-        float bottomOffset = width > 0.0f && width < 640.0f
-            ? -172.0f
-            : (width > 0.0f && width < 1180.0f ? -116.0f : -10.0f);
+        float bottomRightHubHeight = _bottomRightHub is not null
+            ? MathF.Max(_bottomRightHub.Size.Y, _bottomRightHub.GetCombinedMinimumSize().Y)
+            : 0.0f;
+        float bottomOffset;
+        if (width > 0.0f && width < 640.0f)
+        {
+            bottomOffset = -MathF.Max(172.0f, bottomRightHubHeight + 18.0f);
+        }
+        else if (width > 0.0f && (width < 1180.0f || availableBottomRowWidth < cardWidth))
+        {
+            bottomOffset = -MathF.Max(116.0f, bottomRightHubHeight + 18.0f);
+        }
+        else
+        {
+            bottomOffset = -10.0f;
+        }
+
         if (_bottomLeftDock is not null)
         {
             _bottomLeftDock.OffsetBottom = bottomOffset;

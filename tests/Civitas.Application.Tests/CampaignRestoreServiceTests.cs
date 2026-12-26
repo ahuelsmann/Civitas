@@ -444,6 +444,7 @@ internal sealed class CampaignRestoreServiceTests
                 ContentCatalog: gatedCatalog));
         Assert.That(offworldCampaign.HomePlanetSession.TrySettle(), Is.True);
         Assert.That(offworldCampaign.TryBuildSpaceport(), Is.True);
+        Assert.That(offworldCampaign.HomePlanetSession.TryUnlockProgressionNode(DefaultProgressionCatalog.FireNodeId), Is.True);
         Assert.That(offworldCampaign.HomePlanetSession.TryUnlockProgressionNode(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
         HexCoord marsCoord = offworldCampaign.HomeStarSystemSession.Map.MarsCoord!.Value;
         Assert.That(offworldCampaign.TrySelectPlanet(marsCoord), Is.True);

@@ -256,8 +256,9 @@ internal sealed partial class DayNightWeatherController
                 {
                     Vector3 top = tileTopResolver(visual);
                     float phase = ComputeCoordPhase(visual.Q, visual.R);
-                    AddAncientCampfire(propSurf, flameOrBulbSurf, _planetNightLights3DRoot, _planetFlameVisuals, top + new Vector3(0.32f, 0.0f, -0.24f), scale: 0.45f, phase);
-                    omniCandidates.Add((top + new Vector3(0.32f, 0.34f, -0.24f), 0.95f, phase, true));
+                    // Settler-Family already carries sculpted burning torches + TorchGlow light;
+                    // add only night-time warm fill without spawning a separate ground campfire cone.
+                    omniCandidates.Add((top + new Vector3(0.0f, 0.38f, 0.14f), 0.72f, phase, true));
                 }
             }
         }

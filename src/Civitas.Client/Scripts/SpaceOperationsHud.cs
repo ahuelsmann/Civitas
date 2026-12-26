@@ -472,13 +472,7 @@ public partial class SpaceOperationsHud : CanvasLayer
 
         ResourceYield stock = campaign.EmpireStockpile.ToYield();
         ResourceYield yield = campaign.CalculateCombinedTurnYield();
-        bool hasSettlementOnActive =
-            campaign.ActivePlanetSession.CountSettlements(SettlementStage.PioneerCamp) +
-            campaign.ActivePlanetSession.CountSettlements(SettlementStage.City) > 0;
-        bool canBuildSpaceport =
-            !campaign.ActivePlanetSession.HasSpaceport &&
-            hasSettlementOnActive &&
-            SpaceUnitCostsAndSpecs.CanAfford(campaign.EmpireStockpile, SpaceUnitCostsAndSpecs.SpaceportBuildCost);
+        bool canBuildSpaceport = campaign.CanBuildSpaceport();
         bool homeHasSpaceport = campaign.HomePlanetSession.HasSpaceport || campaign.HomeStarSystemSession.HasSpaceport;
         IGameContentCatalog spaceCatalog = campaign.HomeStarSystemSession.ContentCatalog;
         ResourceYield probeCost = GameContentCatalog.TryResolveSpaceUnit(spaceCatalog, SpaceUnitKind.SpaceProbe, out UnitDefinition? probeDef)

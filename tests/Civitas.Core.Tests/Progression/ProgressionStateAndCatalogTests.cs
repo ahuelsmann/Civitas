@@ -73,24 +73,36 @@ internal sealed class ProgressionStateAndCatalogTests
         var emptyStockState = new ProgressionState(graph);
         Assert.That(emptyStockState.UnlockedCount, Is.Zero);
         Assert.That(emptyStockState.UnlockedNodeIds, Is.Empty);
-        Assert.That(emptyStockState.EvaluateNode(DefaultProgressionCatalog.AgricultureNodeId), Is.EqualTo(ProgressionNodeStatus.InsufficientCredits));
+        Assert.That(emptyStockState.EvaluateNode(DefaultProgressionCatalog.FireNodeId), Is.EqualTo(ProgressionNodeStatus.InsufficientCredits));
+        Assert.That(emptyStockState.EvaluateNode(DefaultProgressionCatalog.AgricultureNodeId), Is.EqualTo(ProgressionNodeStatus.LockedMissingPrerequisites));
+        Assert.That(emptyStockState.EvaluateNode(DefaultProgressionCatalog.CartographyNodeId), Is.EqualTo(ProgressionNodeStatus.LockedMissingPrerequisites));
         Assert.That(emptyStockState.EvaluateNode(DefaultProgressionCatalog.WritingNodeId), Is.EqualTo(ProgressionNodeStatus.LockedMissingPrerequisites));
+        Assert.That(emptyStockState.TryUnlock(DefaultProgressionCatalog.FireNodeId), Is.False);
         Assert.That(emptyStockState.TryUnlock(DefaultProgressionCatalog.AgricultureNodeId), Is.False);
         Assert.That(emptyStockState.TryUnlock("nonexistent_node"), Is.False);
         Assert.Throws<ArgumentException>(() => emptyStockState.TryUnlock(" "));
         Assert.Throws<ArgumentException>(() => emptyStockState.IsUnlocked(" "));
 
-        var fundedStock = new ResourceStockpile(credits: 15);
+        var fundedStock = new ResourceStockpile(credits: 20);
         var state = new ProgressionState(graph, fundedStock);
 
         using (Assert.EnterMultipleScope())
         {
+            // Fire must be unlocked before Agriculture and Cartography.
+            Assert.That(state.EvaluateNode(DefaultProgressionCatalog.FireNodeId), Is.EqualTo(ProgressionNodeStatus.Available));
+            Assert.That(state.EvaluateNode(DefaultProgressionCatalog.AgricultureNodeId), Is.EqualTo(ProgressionNodeStatus.LockedMissingPrerequisites));
+            Assert.That(state.EvaluateNode(DefaultProgressionCatalog.CartographyNodeId), Is.EqualTo(ProgressionNodeStatus.LockedMissingPrerequisites));
+            Assert.That(state.TryUnlock(DefaultProgressionCatalog.AgricultureNodeId), Is.False);
+            Assert.That(state.TryUnlock(DefaultProgressionCatalog.CartographyNodeId), Is.False);
+            Assert.That(state.TryUnlock(DefaultProgressionCatalog.FireNodeId), Is.True);
+            Assert.That(fundedStock.Get(ResourceKind.Credits), Is.EqualTo(15));
+
             Assert.That(state.EvaluateNode(DefaultProgressionCatalog.AgricultureNodeId), Is.EqualTo(ProgressionNodeStatus.Available));
             Assert.That(state.TryUnlock(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
             Assert.That(fundedStock.Get(ResourceKind.Credits), Is.EqualTo(7));
             Assert.That(state.IsUnlocked(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
-            Assert.That(state.UnlockedCount, Is.EqualTo(1));
-            Assert.That(state.UnlockedNodeIds, Is.EqualTo(new[] { DefaultProgressionCatalog.AgricultureNodeId }));
+            Assert.That(state.UnlockedCount, Is.EqualTo(2));
+            Assert.That(state.UnlockedNodeIds, Is.EqualTo(new[] { DefaultProgressionCatalog.FireNodeId, DefaultProgressionCatalog.AgricultureNodeId }));
             Assert.That(state.EvaluateNode(DefaultProgressionCatalog.AgricultureNodeId), Is.EqualTo(ProgressionNodeStatus.Unlocked));
 
             // Re-unlocking an already unlocked node fails without spending credits.
@@ -133,6 +145,7 @@ internal sealed class ProgressionStateAndCatalogTests
         Assert.That(state.TryUnlock(DefaultProgressionCatalog.AuthoritarianOrderNodeId), Is.True);
 
         // Advance Tech to Orbital Mechanics + Spaceport Engineering.
+        Assert.That(state.TryUnlock(DefaultProgressionCatalog.FireNodeId), Is.True);
         Assert.That(state.TryUnlock(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
         Assert.That(state.TryUnlock(DefaultProgressionCatalog.CartographyNodeId), Is.True);
         Assert.That(state.TryUnlock(DefaultProgressionCatalog.WritingNodeId), Is.True);
@@ -196,6 +209,7 @@ internal sealed class ProgressionStateAndCatalogTests
         var state = new ProgressionState(graph, new ResourceStockpile(credits: 500));
 
         // Research Open Tech path first (without touching Culture yet).
+        Assert.That(state.TryUnlock(DefaultProgressionCatalog.FireNodeId), Is.True);
         Assert.That(state.TryUnlock(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
         Assert.That(state.TryUnlock(DefaultProgressionCatalog.CartographyNodeId), Is.True);
         Assert.That(state.TryUnlock(DefaultProgressionCatalog.WritingNodeId), Is.True);
@@ -234,6 +248,7 @@ internal sealed class ProgressionStateAndCatalogTests
         var state = new ProgressionState(graph, new ResourceStockpile(credits: 1000));
 
         // Unlock Ancient prerequisites up to Astronomy (Spaceport Engineering is NOT unlocked yet).
+        Assert.That(state.TryUnlock(DefaultProgressionCatalog.FireNodeId), Is.True);
         Assert.That(state.TryUnlock(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
         Assert.That(state.TryUnlock(DefaultProgressionCatalog.CartographyNodeId), Is.True);
         Assert.That(state.TryUnlock(DefaultProgressionCatalog.WritingNodeId), Is.True);

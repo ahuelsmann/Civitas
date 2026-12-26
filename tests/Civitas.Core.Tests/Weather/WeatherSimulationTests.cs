@@ -420,6 +420,8 @@ internal sealed class WeatherSimulationTests
                 new BorderGrid(dimensions),
                 start,
                 initialStockpile: new ResourceStockpile(credits: 500));
+            Assert.That(techSession.TrySettle(), Is.True);
+            Assert.That(techSession.TryUnlockProgressionNode(DefaultProgressionCatalog.FireNodeId), Is.True);
             Assert.That(techSession.TryUnlockProgressionNode(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
             Assert.That(techSession.TryUnlockProgressionNode(DefaultProgressionCatalog.CartographyNodeId), Is.True);
             Assert.That(techSession.TryUnlockProgressionNode(DefaultProgressionCatalog.WritingNodeId), Is.True);

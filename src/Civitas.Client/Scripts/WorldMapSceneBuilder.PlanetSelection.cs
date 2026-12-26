@@ -66,10 +66,10 @@ internal sealed partial class WorldMapSceneBuilder
         if (activeSelectedUnit is not null && activeSelectedUnit.MovementPoints > 0)
         {
             Color validMoveColor = tacticalNordic
-                ? new Color(0.28f, 0.78f, 0.90f, 0.56f)
+                ? new Color(0.26f, 0.74f, 0.86f, 0.44f)
                 : new Color(0.26f, 0.74f, 0.82f, 0.52f);
             float outerMoveScale = tacticalNordic ? 0.92f : 0.90f;
-            float innerMoveScale = tacticalNordic ? 0.88f : 0.83f;
+            float innerMoveScale = tacticalNordic ? 0.885f : 0.83f;
             foreach (HexCoord moveTarget in Session.GetValidMoveTargets(activeSelectedUnit.Id))
             {
                 foreach (HexCoord visualTarget in EnumerateWrappedPlanetCoords(moveTarget))
@@ -106,10 +106,10 @@ internal sealed partial class WorldMapSceneBuilder
         if (activeSelectedUnit is not null)
         {
             Color brightUnitRing = tacticalNordic
-                ? new Color(0.68f, 0.60f, 0.45f, 0.50f)
+                ? new Color(0.95f, 0.83f, 0.48f, 0.92f)
                 : new Color(0.32f, 0.84f, 0.82f, 0.95f);
-            float outerRingScale = tacticalNordic ? 0.96f : 0.98f;
-            float innerRingScale = tacticalNordic ? 0.91f : 0.87f;
+            float outerRingScale = tacticalNordic ? 0.97f : 0.98f;
+            float innerRingScale = tacticalNordic ? 0.89f : 0.87f;
 
             foreach (HexCoord visualSel in EnumerateWrappedPlanetCoords(activeSelectedUnit.Position))
             {
@@ -123,7 +123,7 @@ internal sealed partial class WorldMapSceneBuilder
                         PlanetHexRadius * innerRingScale,
                         brightUnitRing,
                         _planetTerrainField.SampleSurfaceHeight,
-                        yOffset: 0.032f);
+                        yOffset: 0.034f);
                 }
                 else
                 {
@@ -132,7 +132,7 @@ internal sealed partial class WorldMapSceneBuilder
                         selPos,
                         PlanetHexRadius * outerRingScale,
                         PlanetHexRadius * innerRingScale,
-                        selPos.Y + 0.032f,
+                        selPos.Y + 0.034f,
                         brightUnitRing);
                 }
 
@@ -156,8 +156,10 @@ internal sealed partial class WorldMapSceneBuilder
             if (PlanetDimensions.IsOffsetInBounds(sCol, sRow))
             {
                 Color selColor = tacticalNordic
-                    ? new Color(0.62f, 0.62f, 0.56f, 0.46f)
+                    ? new Color(0.90f, 0.84f, 0.66f, 0.78f)
                     : new Color(0.56f, 0.84f, 0.88f, 0.68f);
+                float outerSelScale = tacticalNordic ? 0.96f : 0.95f;
+                float innerSelScale = tacticalNordic ? 0.90f : 0.90f;
                 foreach (HexCoord visualSel in EnumerateWrappedPlanetCoords(selectedCoord.Value))
                 {
                     Vector3 selPos = GetActiveTileTopPosition(visualSel);
@@ -166,20 +168,20 @@ internal sealed partial class WorldMapSceneBuilder
                         ContinuousTerrainMeshBuilder.AddConformingHexHighlightRing(
                             selectionSurface,
                             selPos,
-                            PlanetHexRadius * 0.95f,
-                            PlanetHexRadius * 0.90f,
+                            PlanetHexRadius * outerSelScale,
+                            PlanetHexRadius * innerSelScale,
                             selColor,
                             _planetTerrainField.SampleSurfaceHeight,
-                            yOffset: 0.028f);
+                            yOffset: 0.030f);
                     }
                     else
                     {
                         HexMeshBuilder.AddHexHighlightRing(
                             selectionSurface,
                             selPos,
-                            PlanetHexRadius * 0.95f,
-                            PlanetHexRadius * 0.90f,
-                            selPos.Y + 0.028f,
+                            PlanetHexRadius * outerSelScale,
+                            PlanetHexRadius * innerSelScale,
+                            selPos.Y + 0.030f,
                             selColor);
                     }
                 }

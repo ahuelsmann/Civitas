@@ -217,6 +217,16 @@ public sealed partial class MultiScaleCampaignSession
     }
 
     /// <summary>
+    /// Returns whether an orbital Spaceport can currently be constructed on <see cref="ActivePlanetSession"/>.
+    /// </summary>
+    public bool CanBuildSpaceport() =>
+        !ActivePlanetSession.HasSpaceport &&
+        (ActivePlanetSession.CountSettlements(SettlementStage.PioneerCamp) +
+         ActivePlanetSession.CountSettlements(SettlementStage.Outpost) +
+         ActivePlanetSession.CountSettlements(SettlementStage.City)) > 0 &&
+        SpaceUnitCostsAndSpecs.CanAfford(EmpireStockpile, SpaceUnitCostsAndSpecs.SpaceportBuildCost);
+
+    /// <summary>
     /// Constructs an orbital Spaceport on <see cref="ActivePlanetSession"/> when at least one settlement
     /// exists on that planet and <see cref="EmpireStockpile"/> covers <see cref="SpaceUnitCostsAndSpecs.SpaceportBuildCost"/>.
     /// </summary>

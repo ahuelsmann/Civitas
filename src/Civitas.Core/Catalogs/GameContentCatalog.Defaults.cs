@@ -86,8 +86,8 @@ public sealed partial class GameContentCatalog
     private static TechDefinition[] CreateDefaultTechs() =>
     [
         new(DefaultProgressionCatalog.FireNodeId, "tech.fire", ProgressionEra.Ancient, 5, [], [], [], ["ancient", "survival", "light"], researchTurns: 5),
-        new(DefaultProgressionCatalog.AgricultureNodeId, "tech.agriculture", ProgressionEra.Ancient, 8, [], [], [], ["ancient", "economy"]),
-        new(DefaultProgressionCatalog.CartographyNodeId, "tech.cartography", ProgressionEra.Ancient, 10, [], [], [], ["ancient", "exploration"]),
+        new(DefaultProgressionCatalog.AgricultureNodeId, "tech.agriculture", ProgressionEra.Ancient, 8, [DefaultProgressionCatalog.FireNodeId], [], [], ["ancient", "economy"]),
+        new(DefaultProgressionCatalog.CartographyNodeId, "tech.cartography", ProgressionEra.Ancient, 10, [DefaultProgressionCatalog.FireNodeId], [], [], ["ancient", "exploration"]),
         new(DefaultProgressionCatalog.WritingNodeId, "tech.writing", ProgressionEra.Ancient, 12, [DefaultProgressionCatalog.AgricultureNodeId], [], [], ["ancient", "civic"]),
         new(DefaultProgressionCatalog.BronzeWorkingNodeId, "tech.bronze_working", ProgressionEra.Ancient, 14, [DefaultProgressionCatalog.AgricultureNodeId], [], [], ["ancient", "metallurgy"]),
         new(DefaultProgressionCatalog.AstronomyNodeId, "tech.astronomy", ProgressionEra.Ancient, 18, [DefaultProgressionCatalog.WritingNodeId, DefaultProgressionCatalog.CartographyNodeId], [], [], ["ancient", "science"]),

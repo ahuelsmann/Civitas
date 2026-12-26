@@ -25,14 +25,21 @@ internal sealed class MultiScaleCampaignSessionTests
             Assert.That(campaign.TurnNumber, Is.EqualTo(1));
 
             // Cannot build Spaceport before founding a settlement.
+            Assert.That(campaign.CanBuildSpaceport(), Is.False);
             Assert.That(campaign.TryBuildSpaceport(), Is.False);
             Assert.That(campaign.LaunchSpaceProbe(), Is.Null);
             Assert.That(campaign.LaunchColonyShip(), Is.Null);
 
-            // Settle Earth & upgrade to City -> build Spaceport -> launch SpaceProbe -> collect yields across turns.
+            // Settle Earth (PioneerCamp) -> upgrade to Outpost (tent stage) -> CanBuildSpaceport stays true -> upgrade to City -> build Spaceport.
             Assert.That(campaign.HomePlanetSession.TrySettle(), Is.True);
+            Assert.That(campaign.CanBuildSpaceport(), Is.True);
+            Assert.That(campaign.HomePlanetSession.TryUpgradeSettlementStage(campaign.HomePlanetSession.Settler.Position), Is.True);
+            Assert.That(campaign.HomePlanetSession.GetSettlementStage(campaign.HomePlanetSession.Settler.Position), Is.EqualTo(SettlementStage.Outpost));
+            Assert.That(campaign.CanBuildSpaceport(), Is.True);
             Assert.That(campaign.HomePlanetSession.TryUpgradeCampToCity(campaign.HomePlanetSession.Settler.Position), Is.True);
+            Assert.That(campaign.CanBuildSpaceport(), Is.True);
             Assert.That(campaign.TryBuildSpaceport(), Is.True);
+            Assert.That(campaign.CanBuildSpaceport(), Is.False);
             Assert.That(campaign.TryBuildSpaceport(), Is.False);
             Assert.That(campaign.HomePlanetSession.HasSpaceport, Is.True);
             Assert.That(campaign.HomeStarSystemSession.HasSpaceport, Is.True);

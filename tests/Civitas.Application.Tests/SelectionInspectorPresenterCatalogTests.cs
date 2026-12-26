@@ -179,9 +179,11 @@ internal sealed class SelectionInspectorPresenterCatalogTests
         using var eventLog = new Civitas.Application.Events.CampaignEventLogService(
             new Civitas.Application.Localization.EmbeddedJsonLocalizationService(Civitas.Application.Localization.CivitasLanguage.English),
             new Civitas.Application.Events.DomainEventBus());
-        maxSession.Stockpile.AddYields(new ResourceYield(credits: 20));
+        maxSession.Stockpile.AddYields(new ResourceYield(credits: 25));
+        Assert.That(maxSession.TrySettle(), Is.True);
+        Assert.That(maxSession.TryUnlockProgressionNode(Civitas.Core.Progression.DefaultProgressionCatalog.FireNodeId), Is.True);
         Assert.That(maxSession.TryUnlockProgressionNode(Civitas.Core.Progression.DefaultProgressionCatalog.AgricultureNodeId), Is.True);
-        var unlockEvt = maxSession.Events.PeekAll().OfType<Civitas.Core.Events.TechUnlockedEvent>().Single();
+        var unlockEvt = maxSession.Events.PeekAll().OfType<Civitas.Core.Events.TechUnlockedEvent>().Last();
         string formattedUnlock = eventLog.FormatEvent(unlockEvt);
         Assert.That(formattedUnlock, Does.Contain("Agriculture"));
         Assert.That(formattedUnlock, Does.Not.Contain("tech.agriculture"));

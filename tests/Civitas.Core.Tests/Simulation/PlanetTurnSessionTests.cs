@@ -347,7 +347,7 @@ internal sealed class PlanetTurnSessionTests
     {
         var dimensions = new HexMapDimensions(width: 8, height: 6, wrapsEastWest: true);
         TerrainKind[] terrain = CreateGrasslandTerrain(dimensions);
-        var stockpile = new ResourceStockpile(credits: 20);
+        var stockpile = new ResourceStockpile(credits: 25);
         var session = new PlanetTurnSession(
             dimensions,
             terrain,
@@ -358,6 +358,15 @@ internal sealed class PlanetTurnSessionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(session.Progression.Graph.Nodes, Has.Count.EqualTo(22));
+            // Before founding the first settlement, Fire, Agriculture, and Cartography cannot be unlocked.
+            Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.FireNodeId), Is.False);
+            Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.AgricultureNodeId), Is.False);
+            Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.CartographyNodeId), Is.False);
+
+            Assert.That(session.TrySettle(), Is.True);
+            Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.FireNodeId), Is.True);
+            Assert.That(session.Stockpile.Get(ResourceKind.Credits), Is.EqualTo(20));
+
             Assert.That(session.Progression.EvaluateNode(DefaultProgressionCatalog.AgricultureNodeId), Is.EqualTo(ProgressionNodeStatus.Available));
             Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.AgricultureNodeId), Is.True);
             Assert.That(session.Stockpile.Get(ResourceKind.Credits), Is.EqualTo(12));
@@ -393,11 +402,13 @@ internal sealed class PlanetTurnSessionTests
         TerrainKind[] terrain = CreateGrasslandTerrain(dimensions);
         var session = new PlanetTurnSession(dimensions, terrain, new BorderGrid(dimensions), HexCoord.FromOffset(3, 3));
 
-        // Before founding the first settlement, neither EndTurn nor TryUnlockProgressionNode(Fire) unlocks tech_fire.
+        // Before founding the first settlement, neither EndTurn nor TryUnlockProgressionNode unlocks Fire, Agriculture, or Cartography.
         Assert.That(session.HasFoundedFirstSettlement, Is.False);
         Assert.That(session.HasFireTechUnlocked, Is.False);
-        session.Stockpile.Add(ResourceKind.Credits, 10);
+        session.Stockpile.Add(ResourceKind.Credits, 25);
         Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.FireNodeId), Is.False);
+        Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.AgricultureNodeId), Is.False);
+        Assert.That(session.TryUnlockProgressionNode(DefaultProgressionCatalog.CartographyNodeId), Is.False);
         session.EndTurn();
         Assert.That(session.FireResearchProgressTurns, Is.Zero);
         Assert.That(session.HasFireTechUnlocked, Is.False);

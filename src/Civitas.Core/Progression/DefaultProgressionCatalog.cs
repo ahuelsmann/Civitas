@@ -66,14 +66,16 @@ public static class DefaultProgressionCatalog
                 tree: ProgressionTreeKind.Technology,
                 era: ProgressionEra.Ancient,
                 creditCost: 8,
-                summary: "Irrigated fields and granary planning supporting Pioneer Camps and early growth."),
+                summary: "Irrigated fields and granary planning supporting Pioneer Camps and early growth.",
+                requiresNodeIds: [FireNodeId]),
             new(
                 id: CartographyNodeId,
                 name: "Cartography & Scouting",
                 tree: ProgressionTreeKind.Technology,
                 era: ProgressionEra.Ancient,
                 creditCost: 10,
-                summary: "Surveyed hex bearings, frontier reconnaissance, and coastal navigation."),
+                summary: "Surveyed hex bearings, frontier reconnaissance, and coastal navigation.",
+                requiresNodeIds: [FireNodeId]),
             new(
                 id: WritingNodeId,
                 name: "Writing & Archives",
