@@ -25,15 +25,17 @@ internal sealed partial class WorldMapSceneBuilder
             return;
         }
 
-        int wrapMarginCols = GetEffectiveWrapMarginCols();
-        (ulong mistSig, long dynamicSig) = ComputePlanetDynamicAndMistSignatures(selectedCoord, isSettlerSelected, selectedUnitId);
+        var selection = new PlanetSelectionSignature(selectedCoord, isSettlerSelected, selectedUnitId);
+        (ulong mistSig, long dynamicSig) = ComputePlanetDynamicAndMistSignatures();
         if (PlanetTransitionCachePolicy.CanReuseDynamicVisuals(_planetDynamicVisualsSignature, dynamicSig))
         {
             _planetFog3DMistMesh.Visible = _isFogEnabled && !_isSymbolic2DMode;
             _planetFog2DMistMesh.Visible = _isFogEnabled && _isSymbolic2DMode;
+            RefreshPlanetSelectionVisuals(selection);
             return;
         }
 
+        int wrapMarginCols = GetEffectiveWrapMarginCols();
         if (_isFogEnabled)
         {
             if (!_isSymbolic2DMode && _planetMist3DSignature != mistSig)
@@ -92,9 +94,6 @@ internal sealed partial class WorldMapSceneBuilder
         using var resourceEmissive = new SurfaceTool();
         resourceEmissive.Begin(Mesh.PrimitiveType.Triangles);
 
-        using var selectionSurface = new SurfaceTool();
-        selectionSurface.Begin(Mesh.PrimitiveType.Triangles);
-
         var occupiedCenterCoords = new HashSet<HexCoord>();
 
         AddRoadCorridor(entityShaded);
@@ -128,7 +127,6 @@ internal sealed partial class WorldMapSceneBuilder
         }
 
         var unitStackCursor = new Dictionary<HexCoord, int>();
-        PlanetaryUnitState? activeSelectedUnit = null;
 
         foreach (PlanetaryUnitState unit in Session.Units)
         {
@@ -229,51 +227,6 @@ internal sealed partial class WorldMapSceneBuilder
                     factionColor: rivalColor,
                     isStealthed: unit.IsStealthed);
                 AddCatalogEmblemTagIfCustom(unitDef, unit, visualPos, badgePos);
-            }
-
-            if (isPlayerUnit &&
-                ((selectedUnitId.HasValue && unit.Id == selectedUnitId.Value) ||
-                 (!selectedUnitId.HasValue && isSettlerSelected && unit.Kind == UnitKind.Settler && unit.Position == Session.Settler.Position)))
-            {
-                activeSelectedUnit = unit;
-            }
-        }
-
-        if (activeSelectedUnit is not null && activeSelectedUnit.MovementPoints > 0)
-        {
-            bool tacticalNordic = _activePlanetBodyKind == PlanetBodyKind.Terrestrial && !Session.HasSpaceEraUnlocked();
-            Color validMoveColor = tacticalNordic
-                ? new Color(0.28f, 0.78f, 0.90f, 0.56f)
-                : new Color(0.26f, 0.74f, 0.82f, 0.52f);
-            float outerMoveScale = tacticalNordic ? 0.92f : 0.90f;
-            float innerMoveScale = tacticalNordic ? 0.88f : 0.83f;
-            foreach (HexCoord moveTarget in Session.GetValidMoveTargets(activeSelectedUnit.Id))
-            {
-                foreach (HexCoord visualTarget in EnumerateWrappedPlanetCoords(moveTarget))
-                {
-                    Vector3 targetPos = GetActiveTileTopPosition(visualTarget);
-                    if (!_isSymbolic2DMode && _planetTerrainField is not null)
-                    {
-                        ContinuousTerrainMeshBuilder.AddConformingHexHighlightRing(
-                            selectionSurface,
-                            targetPos,
-                            PlanetHexRadius * outerMoveScale,
-                            PlanetHexRadius * innerMoveScale,
-                            validMoveColor,
-                            _planetTerrainField.SampleSurfaceHeight,
-                            yOffset: 0.024f);
-                    }
-                    else
-                    {
-                        HexMeshBuilder.AddHexHighlightRing(
-                            selectionSurface,
-                            targetPos,
-                            PlanetHexRadius * outerMoveScale,
-                            PlanetHexRadius * innerMoveScale,
-                            targetPos.Y + 0.022f,
-                            validMoveColor);
-                    }
-                }
             }
         }
 
@@ -453,91 +406,6 @@ internal sealed partial class WorldMapSceneBuilder
             }
         }
 
-        if (activeSelectedUnit is not null)
-        {
-            bool tacticalNordic = _activePlanetBodyKind == PlanetBodyKind.Terrestrial && !Session.HasSpaceEraUnlocked();
-            Color brightUnitRing = tacticalNordic
-                ? new Color(0.68f, 0.60f, 0.45f, 0.50f)
-                : new Color(0.32f, 0.84f, 0.82f, 0.95f);
-            float outerRingScale = tacticalNordic ? 0.96f : 0.98f;
-            float innerRingScale = tacticalNordic ? 0.91f : 0.87f;
-
-            foreach (HexCoord visualSel in EnumerateWrappedPlanetCoords(activeSelectedUnit.Position))
-            {
-                Vector3 selPos = GetActiveTileTopPosition(visualSel);
-                if (!_isSymbolic2DMode && _planetTerrainField is not null)
-                {
-                    ContinuousTerrainMeshBuilder.AddConformingHexHighlightRing(
-                        selectionSurface,
-                        selPos,
-                        PlanetHexRadius * outerRingScale,
-                        PlanetHexRadius * innerRingScale,
-                        brightUnitRing,
-                        _planetTerrainField.SampleSurfaceHeight,
-                        yOffset: 0.032f);
-                }
-                else
-                {
-                    HexMeshBuilder.AddHexHighlightRing(
-                        selectionSurface,
-                        selPos,
-                        PlanetHexRadius * outerRingScale,
-                        PlanetHexRadius * innerRingScale,
-                        selPos.Y + 0.032f,
-                        brightUnitRing);
-                }
-
-                if (!tacticalNordic)
-                {
-                    var innerUnitRing = new Color(0.56f, 0.88f, 0.88f, 0.90f);
-                    HexMeshBuilder.AddFlatRing(
-                        selectionSurface,
-                        selPos,
-                        innerRadius: 0.45f,
-                        outerRadius: 0.56f,
-                        selPos.Y + 0.034f,
-                        segments: 24,
-                        innerUnitRing);
-                }
-            }
-        }
-        else if (selectedCoord.HasValue)
-        {
-            (int sCol, int sRow) = selectedCoord.Value.ToOffset();
-            if (PlanetDimensions.IsOffsetInBounds(sCol, sRow))
-            {
-                bool tacticalNordic = _activePlanetBodyKind == PlanetBodyKind.Terrestrial && !Session.HasSpaceEraUnlocked();
-                Color selColor = tacticalNordic
-                    ? new Color(0.62f, 0.62f, 0.56f, 0.46f)
-                    : new Color(0.56f, 0.84f, 0.88f, 0.68f);
-                foreach (HexCoord visualSel in EnumerateWrappedPlanetCoords(selectedCoord.Value))
-                {
-                    Vector3 selPos = GetActiveTileTopPosition(visualSel);
-                    if (!_isSymbolic2DMode && _planetTerrainField is not null)
-                    {
-                        ContinuousTerrainMeshBuilder.AddConformingHexHighlightRing(
-                            selectionSurface,
-                            selPos,
-                            PlanetHexRadius * 0.95f,
-                            PlanetHexRadius * 0.90f,
-                            selColor,
-                            _planetTerrainField.SampleSurfaceHeight,
-                            yOffset: 0.028f);
-                    }
-                    else
-                    {
-                        HexMeshBuilder.AddHexHighlightRing(
-                            selectionSurface,
-                            selPos,
-                            PlanetHexRadius * 0.95f,
-                            PlanetHexRadius * 0.90f,
-                            selPos.Y + 0.028f,
-                            selColor);
-                    }
-                }
-            }
-        }
-
         _planetEntitiesMesh.Mesh = entityShaded.Commit();
         _planetHighlightsMesh.Mesh = entityEmissive.Commit();
         if (_planetResourcePropsMesh is not null)
@@ -547,11 +415,6 @@ internal sealed partial class WorldMapSceneBuilder
         if (_planetResourceEmissiveMesh is not null)
         {
             _planetResourceEmissiveMesh.Mesh = resourceEmissive.Commit();
-        }
-        if (_selectionRingMesh is not null)
-        {
-            _selectionRingMesh.ClearSurfaces();
-            selectionSurface.Commit(_selectionRingMesh);
         }
 
         _dayNightWeather.RefreshPlanetAtmosphere(
@@ -614,6 +477,9 @@ internal sealed partial class WorldMapSceneBuilder
             occupiedCenterCoords,
             PlanetDimensions,
             PlanetHexRadius);
+        // World changes can alter reachable tiles even when the selection itself is unchanged.
+        _planetSelectionSignature = null;
+        RefreshPlanetSelectionVisuals(selection);
         _planetDynamicVisualsSignature = dynamicSig;
     }
 

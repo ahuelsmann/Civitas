@@ -535,6 +535,7 @@ internal sealed partial class WorldMapSceneBuilder
         Mist2DSignature = _planetMist2DSignature,
         RiversSignature = _planetRiversSignature,
         DynamicVisualsSignature = _planetDynamicVisualsSignature,
+        SelectionSignature = _planetSelectionSignature,
     };
 
     private void RestorePlanetLayerState(PlanetLayerState state)
@@ -595,6 +596,7 @@ internal sealed partial class WorldMapSceneBuilder
         _planetMist2DSignature = state.Mist2DSignature;
         _planetRiversSignature = state.RiversSignature;
         _planetDynamicVisualsSignature = state.DynamicVisualsSignature;
+        _planetSelectionSignature = state.SelectionSignature;
     }
 
     private sealed class PlanetLayerCacheEntry(Node3D layer, PlanetMap map, VisualSkin3DId skinId, ulong staticSignature)
@@ -662,5 +664,6 @@ internal sealed partial class WorldMapSceneBuilder
         public ulong? Mist2DSignature { get; init; }
         public ulong? RiversSignature { get; init; }
         public long? DynamicVisualsSignature { get; init; }
+        public PlanetSelectionSignature? SelectionSignature { get; init; }
     }
 }

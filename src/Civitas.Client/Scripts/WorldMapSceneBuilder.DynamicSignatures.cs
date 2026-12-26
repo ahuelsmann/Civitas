@@ -67,10 +67,7 @@ internal sealed partial class WorldMapSceneBuilder
         _galaxyDynamicVisualsSignature = null;
     }
 
-    private (ulong MistSignature, long DynamicSignature) ComputePlanetDynamicAndMistSignatures(
-        HexCoord? selectedCoord,
-        bool isSettlerSelected,
-        int? selectedUnitId)
+    private (ulong MistSignature, long DynamicSignature) ComputePlanetDynamicAndMistSignatures()
     {
         HexMapDimensions dims = PlanetDimensions;
         ulong mistHash = FnvOffsetBasis;
@@ -91,10 +88,6 @@ internal sealed partial class WorldMapSceneBuilder
         dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, Session.HasPlayerCounterIntelligence ? 1L : 0L);
         dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, Session.Settler.IsAlive ? 1L : 0L);
         dynHash = PlanetTransitionCachePolicy.MixCoord(dynHash, Session.Settler.Position);
-        dynHash = PlanetTransitionCachePolicy.MixNullableCoord(dynHash, selectedCoord);
-        dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, isSettlerSelected ? 1L : 0L);
-        dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, selectedUnitId.HasValue ? 1L : 0L);
-        dynHash = PlanetTransitionCachePolicy.MixSignature(dynHash, selectedUnitId ?? 0);
         dynHash = PlanetTransitionCachePolicy.MixNullableCoord(dynHash, CrossingCoord);
 
         for (int row = 0; row < dims.Height; row++)
