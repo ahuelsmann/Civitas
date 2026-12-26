@@ -62,21 +62,35 @@ internal sealed partial class WorldMapSceneBuilder
 
         float hoverOffsetY = isAirUnit ? 0.54f : 0.0f;
         bool isSettlerFamily = ShouldUseSettlerFamilyVisual(unit, isPlayerUnit);
-        Mesh unitMesh = isSettlerFamily
-            ? SettlerFamilyMeshBuilder.GetMesh(Session.HasFireTechUnlocked, isPlayerUnit)
-            : UnitFigureMeshBuilder.GetUnitMesh(unit.Kind, isPlayerUnit);
         float slopeLift = isSettlerFamily && !isAirUnit && !isWaterUnit
             ? MathF.Max(0.0f, shadowYOffset - 0.016f) * 0.72f
             : 0.0f;
-        var body = new MeshInstance3D
+
+        Node3D body;
+        Node3D? trellisFamily = isSettlerFamily
+            ? TrellisHeroDioramaBuilder.TryBuildSettlerFamilyDiorama($"{nodeName}_Body", Session.HasFireTechUnlocked, isPlayerUnit)
+            : null;
+        if (trellisFamily is not null)
         {
-            Name = $"{nodeName}_Body",
-            Mesh = unitMesh,
-            Position = new Vector3(0.0f, hoverOffsetY + slopeLift, 0.0f),
-            Rotation = new Vector3(0.0f, yaw, 0.0f),
-            ExtraCullMargin = isAirUnit ? 0.25f : 0.0f,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-        };
+            trellisFamily.Position = new Vector3(0.0f, hoverOffsetY + slopeLift, 0.0f);
+            trellisFamily.Rotation = new Vector3(0.0f, yaw, 0.0f);
+            body = trellisFamily;
+        }
+        else
+        {
+            Mesh unitMesh = isSettlerFamily
+                ? SettlerFamilyMeshBuilder.GetMesh(Session.HasFireTechUnlocked, isPlayerUnit)
+                : UnitFigureMeshBuilder.GetUnitMesh(unit.Kind, isPlayerUnit);
+            body = new MeshInstance3D
+            {
+                Name = $"{nodeName}_Body",
+                Mesh = unitMesh,
+                Position = new Vector3(0.0f, hoverOffsetY + slopeLift, 0.0f),
+                Rotation = new Vector3(0.0f, yaw, 0.0f),
+                ExtraCullMargin = isAirUnit ? 0.25f : 0.0f,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            };
+        }
         if (isSettlerFamily && Session.HasFireTechUnlocked)
         {
             body.AddChild(new OmniLight3D
@@ -245,14 +259,23 @@ internal sealed partial class WorldMapSceneBuilder
         root.AddChild(UnitPbrMaterialLibrary.CreateContactShadowNode($"{nodeName}_Shadow", 0.44f, shadowYOffset, shadowNormal));
 
         float slopeLift = MathF.Max(0.0f, shadowYOffset - 0.016f) * 0.72f;
-        var campMesh = new MeshInstance3D
+        Node3D? trellisCamp = TrellisHeroDioramaBuilder.TryBuildUrSiedlungDiorama($"{nodeName}_Trellis", Session.HasFireTechUnlocked);
+        if (trellisCamp is not null)
         {
-            Name = $"{nodeName}_Mesh",
-            Mesh = UrSiedlungMeshBuilder.GetMesh(Session.HasFireTechUnlocked),
-            Position = new Vector3(0.0f, slopeLift, 0.0f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-        };
-        root.AddChild(campMesh);
+            trellisCamp.Position = new Vector3(0.0f, slopeLift, 0.0f);
+            root.AddChild(trellisCamp);
+        }
+        else
+        {
+            var campMesh = new MeshInstance3D
+            {
+                Name = $"{nodeName}_Mesh",
+                Mesh = UrSiedlungMeshBuilder.GetMesh(Session.HasFireTechUnlocked),
+                Position = new Vector3(0.0f, slopeLift, 0.0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            };
+            root.AddChild(campMesh);
+        }
 
         if (Session.HasFireTechUnlocked)
         {

@@ -27,8 +27,8 @@ internal static partial class SuperGrafikShowcaseProps
     {
         uint rng = 47204U;
 
-        // 1. Hero Megalithic Mossy Stone Circle & Stepping Stone Path (upper-right knoll)
-        BuildMegalithicStoneCircle(root, mossyGraniteMat, new Vector3(5.6f, 0.0f, -4.6f));
+        // 1. Hero Megalithic Mossy Stone Circle & Stepping Stone Path (Microsoft TRELLIS MIT PBR GLB!)
+        PlaceTrellisMegalith(root, new Vector3(5.6f, 0.0f, -4.6f), -0.52f);
         BuildSteppingStonePath(root, mossyGraniteMat, new Vector2(0.8f, -0.3f), new Vector2(4.9f, -3.9f));
 
         // 2. Hero Ur-Siedlung Nordic A-Frame Hut (Microsoft TRELLIS MIT PBR GLB, native baked textures!)
@@ -42,30 +42,29 @@ internal static partial class SuperGrafikShowcaseProps
             new Vector3(-5.5f, 0.0f, 0.45f), 0.35f, 0.72f, hideNormal, hideArm, new Color(0.55f, 0.44f, 0.34f));
         BuildCampDetails(root, hideAlbedo, hideNormal, hideArm);
 
-        // 5. Settler-Family & Livestock (TRELLIS Hero Father + Quaternius CC0 family/animals!)
+        // 5. Settler-Family & Livestock — 100% Microsoft TRELLIS MIT PBR GLBs (native baked textures!)
         Node3D? father = PlaceGlbProp(root, "res://assets/models/showcase/trellis_nordic_father.glb", "SettlerFather",
             new Vector3(1.65f, 0.0f, -0.55f), -1.15f, 1.85f, null, null, null);
         OmniLight3D torchLight = CreateHutDoorwayWarmBounce(root);
         if (father is not null) EnableShadowsRecursive(father);
 
-        Node3D? mother = PlaceGlbProp(root, "res://assets/models/showcase/settler_woman.glb", "SettlerMother",
-            new Vector3(2.35f, 0.0f, 0.95f), -1.95f, 1.66f, woolNormal, woolArm, new Color(0.54f, 0.46f, 0.39f));
-        if (mother is not null) PlayIdleAnimationIfPresent(mother, 0.72);
+        Node3D? mother = PlaceGlbProp(root, "res://assets/models/showcase/trellis_nordic_mother.glb", "SettlerMother",
+            new Vector3(2.35f, 0.0f, 0.95f), -1.95f, 1.72f, null, null, null);
+        if (mother is not null) EnableShadowsRecursive(mother);
 
-        Node3D? child = PlaceGlbProp(root, "res://assets/models/showcase/settler_man.glb", "SettlerChild",
-            new Vector3(1.72f, 0.0f, 1.25f), -2.25f, 1.05f, woolNormal, woolArm, new Color(0.62f, 0.52f, 0.42f));
-        if (child is not null) PlayIdleAnimationIfPresent(child, 0.15);
+        Node3D? child = PlaceGlbProp(root, "res://assets/models/showcase/trellis_nordic_child.glb", "SettlerChild",
+            new Vector3(1.68f, 0.0f, 1.28f), -2.15f, 1.16f, null, null, null);
+        if (child is not null) EnableShadowsRecursive(child);
 
-        Node3D? donkey = PlaceGlbProp(root, "res://assets/models/showcase/animal_donkey.glb", "PackDonkey",
-            new Vector3(-3.95f, 0.0f, 2.25f), 0.78f, 1.32f, hideNormal, hideArm, new Color(0.58f, 0.52f, 0.47f));
-        if (donkey is not null) PlayIdleAnimationIfPresent(donkey, 0.45);
+        Node3D? donkey = PlaceGlbProp(root, "res://assets/models/showcase/trellis_nordic_donkey.glb", "PackDonkey",
+            new Vector3(-3.85f, 0.0f, 2.25f), 0.78f, 1.38f, null, null, null);
+        if (donkey is not null) EnableShadowsRecursive(donkey);
 
-        // Loyal Nordic Camp Hound (Quaternius CC0 Husky, organic rigged!)
-        Node3D? hound = PlaceGlbProp(root, "res://assets/models/showcase/animal_husky.glb", "NordicCampHound",
-            new Vector3(-2.35f, 0.0f, 3.25f), 0.92f, 0.84f, woolNormal, woolArm, new Color(0.68f, 0.64f, 0.58f));
-        if (hound is not null) PlayIdleAnimationIfPresent(hound, 0.25);
+        Node3D? sheep = PlaceGlbProp(root, "res://assets/models/showcase/trellis_nordic_sheep.glb", "NordicSheep",
+            new Vector3(-2.15f, 0.0f, 3.05f), 0.92f, 0.94f, null, null, null);
+        if (sheep is not null) EnableShadowsRecursive(sheep);
 
-        // Majestic Stag standing clearly visible at the misty treeline overlooking the boreal river!
+        // Majestic Stag standing at the distant misty treeline overlooking the boreal river
         Node3D? stag = PlaceGlbProp(root, "res://assets/models/showcase/wildlife_stag.glb", "ForestEdgeStag",
             new Vector3(6.6f, 0.0f, 3.9f), -1.65f, 2.02f, hideNormal, hideArm, new Color(0.66f, 0.54f, 0.42f));
         if (stag is not null) PlayIdleAnimationIfPresent(stag, 0.55);
@@ -79,115 +78,22 @@ internal static partial class SuperGrafikShowcaseProps
         return new ShowcaseHandles(fireLight, torchLight, flameRoot);
     }
 
-    private static void BuildMegalithicStoneCircle(Node3D root, ShaderMaterial stoneMat, Vector3 center)
+    private static void PlaceTrellisMegalith(Node3D root, Vector3 pos, float yaw)
     {
-        var group = new Node3D { Name = "MegalithicStoneCircle" };
-        root.AddChild(group);
-
-        (float angleDeg, float radius, float height, float width, float thickness, float tiltX)[] stones =
-        [
-            (-98f, 2.35f, 3.15f, 0.92f, 0.62f, 0.03f),
-            (-52f, 2.35f, 3.10f, 0.90f, 0.60f, -0.02f),
-            (-12f, 2.45f, 2.05f, 0.72f, 0.52f, 0.06f),
-            (32f, 2.55f, 2.55f, 0.82f, 0.56f, -0.05f),
-            (76f, 2.50f, 2.30f, 0.78f, 0.54f, 0.04f),
-            (132f, 2.40f, 2.45f, 0.80f, 0.58f, -0.04f),
-            (172f, 2.35f, 1.95f, 0.68f, 0.50f, 0.05f),
-        ];
-
-        var pillarTops = new Vector3[2];
-        for (int i = 0; i < stones.Length; i++)
+        Node3D? megalith = PlaceGlbProp(
+            root,
+            "res://assets/models/showcase/trellis_nordic_megalith.glb",
+            "MegalithicStoneCircle",
+            pos,
+            yaw,
+            3.45f,
+            detailNormal: null,
+            detailArm: null,
+            nordicTint: null);
+        if (megalith is not null)
         {
-            var s = stones[i];
-            float rad = Mathf.DegToRad(s.angleDeg);
-            float wx = center.X + MathF.Cos(rad) * s.radius;
-            float wz = center.Z + MathF.Sin(rad) * s.radius;
-            float wy = SuperGrafikShowcaseTerrain.EvaluateHeight(wx, wz) - 0.18f;
-
-            var mesh = BuildChiseledMonolithMesh(s.width, s.height, s.thickness, (uint)(i * 17 + 3));
-            var mi = new MeshInstance3D
-            {
-                Name = $"Monolith_{i}",
-                Mesh = mesh,
-                MaterialOverride = stoneMat,
-                Position = new Vector3(wx, wy, wz),
-                Rotation = new Vector3(s.tiltX, -rad + MathF.PI * 0.5f, i % 2 == 0 ? 0.03f : -0.03f),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-            };
-            group.AddChild(mi);
-
-            if (i < 2) pillarTops[i] = new Vector3(wx, wy + s.height - 0.08f, wz);
+            EnableShadowsRecursive(megalith);
         }
-
-        Vector3 midTop = (pillarTops[0] + pillarTops[1]) * 0.5f;
-        Vector3 span = pillarTops[1] - pillarTops[0];
-        float lintelLen = span.Length() + 0.95f;
-        float lintelYaw = MathF.Atan2(span.X, span.Z);
-
-        var lintel = new MeshInstance3D
-        {
-            Name = "TrilithonLintel",
-            Mesh = BuildChiseledMonolithMesh(0.82f, lintelLen, 0.62f, 99U),
-            MaterialOverride = stoneMat,
-            Position = midTop + new Vector3(0.0f, 0.28f, 0.0f),
-            Rotation = new Vector3(MathF.PI * 0.5f, lintelYaw, 0.0f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-        };
-        lintel.TranslateObjectLocal(new Vector3(0.0f, -lintelLen * 0.5f, 0.0f));
-        group.AddChild(lintel);
-    }
-
-    private static ArrayMesh BuildChiseledMonolithMesh(float width, float height, float depth, uint seed)
-    {
-        uint rng = seed ^ 0x9E3779B9U;
-        const int rings = 6;
-        const int sides = 8;
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-
-        var ringVerts = new Vector3[rings + 1][];
-        for (int r = 0; r <= rings; r++)
-        {
-            ringVerts[r] = new Vector3[sides];
-            float t = r / (float)rings;
-            float taper = 1.0f - t * 0.26f;
-            float y = t * height;
-            for (int s = 0; s < sides; s++)
-            {
-                float a = (s / (float)sides) * MathF.Tau;
-                float jitter = 0.88f + NextFloat(ref rng) * 0.24f;
-                ringVerts[r][s] = new Vector3(
-                    MathF.Cos(a) * width * 0.5f * taper * jitter,
-                    y,
-                    MathF.Sin(a) * depth * 0.5f * taper * jitter);
-            }
-        }
-
-        for (int r = 0; r < rings; r++)
-        {
-            for (int s = 0; s < sides; s++)
-            {
-                int next = (s + 1) % sides;
-                st.AddVertex(ringVerts[r][s]);
-                st.AddVertex(ringVerts[r + 1][next]);
-                st.AddVertex(ringVerts[r][next]);
-                st.AddVertex(ringVerts[r][s]);
-                st.AddVertex(ringVerts[r + 1][s]);
-                st.AddVertex(ringVerts[r + 1][next]);
-            }
-        }
-
-        var topCenter = new Vector3(0.0f, height + 0.06f, 0.0f);
-        for (int s = 0; s < sides; s++)
-        {
-            int next = (s + 1) % sides;
-            st.AddVertex(ringVerts[rings][s]);
-            st.AddVertex(topCenter);
-            st.AddVertex(ringVerts[rings][next]);
-        }
-
-        st.GenerateNormals();
-        return st.Commit();
     }
 
     private static void BuildSteppingStonePath(Node3D root, ShaderMaterial stoneMat, Vector2 start, Vector2 end)
@@ -304,9 +210,7 @@ internal static partial class SuperGrafikShowcaseProps
             LightVolumetricFogEnergy = 1.85f,
             OmniRange = 15.5f,
             OmniAttenuation = 1.55f,
-            ShadowEnabled = true,
-            ShadowBias = 0.03f,
-            ShadowBlur = 2.0f,
+            ShadowEnabled = false,
         };
         hearth.AddChild(fireLight);
 

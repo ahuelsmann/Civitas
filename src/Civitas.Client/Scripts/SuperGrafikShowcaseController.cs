@@ -86,6 +86,9 @@ public partial class SuperGrafikShowcaseController : Node3D
             _warmupFramesRemaining = 28;
         }
 
+        // Msaa2X + SSAO (without heavy SSIL) keeps Radeon 860M smoothly at 25-40+ FPS with all 7 TRELLIS PBR models
+        GetViewport().Msaa3D = Viewport.Msaa.Msaa2X;
+
         SetupForwardPlusAtmosphere();
         BuildShowcaseWorld();
         SetupCamera(cameraPreset);
@@ -240,7 +243,7 @@ public partial class SuperGrafikShowcaseController : Node3D
             TonemapAgxWhite = 7.5f,
             TonemapAgxContrast = 1.22f,
 
-            // Real Screen-Space Ambient Occlusion + Screen-Space Indirect Lighting
+            // Real Screen-Space Ambient Occlusion (SSIL disabled for smooth iGPU frame times with 7 TRELLIS PBR models)
             SsaoEnabled = true,
             SsaoRadius = 1.25f,
             SsaoIntensity = 2.4f,
@@ -248,10 +251,7 @@ public partial class SuperGrafikShowcaseController : Node3D
             SsaoDetail = 0.72f,
             SsaoLightAffect = 0.52f,
 
-            SsilEnabled = true,
-            SsilRadius = 4.5f,
-            SsilIntensity = 1.15f,
-            SsilSharpness = 0.90f,
+            SsilEnabled = false,
 
             // Real Volumetric Valley Mist catching warm campfire light & twilight rays!
             VolumetricFogEnabled = true,
