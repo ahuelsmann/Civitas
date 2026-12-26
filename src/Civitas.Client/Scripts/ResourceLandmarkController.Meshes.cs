@@ -74,9 +74,9 @@ internal sealed partial class ResourceLandmarkController
 
     private static void BuildWheatStalkClusterMesh(SurfaceTool surf)
     {
-        Color stemWarm = Color.FromHtml("#BA953C");
-        Color wheatGold = Color.FromHtml("#E7C04B");
-        Color wheatBright = Color.FromHtml("#F4D468");
+        Color stemWarm = Color.FromHtml("#7B6836");
+        Color wheatGold = Color.FromHtml("#9E8342");
+        Color wheatBright = Color.FromHtml("#B3974F");
 
         ReadOnlySpan<(float Ox, float Oz, float H)> stalks =
         [

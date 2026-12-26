@@ -45,11 +45,11 @@ internal static partial class BiomePropMeshBuilder
             float scale = 0.80f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.42f);
             float yaw = ((rng >> 10) & 0xFFu) / 255.0f * MathF.Tau;
             var basis = Basis.Identity.Rotated(Vector3.Up, yaw).Scaled(new Vector3(scale, scale, scale));
-            float shade = 0.90f + (((rng >> 22) & 0x1Fu) / 31.0f * 0.16f);
+            float shade = 0.62f + (((rng >> 22) & 0x1Fu) / 31.0f * 0.16f);
             var placement = new TreePlacement
             {
                 Transform = new Transform3D(basis, new Vector3(wx, wy - 0.012f, wz)),
-                FoliageColor = new Color(shade, shade * 1.02f, shade * 0.96f),
+                FoliageColor = new Color(shade * 0.82f, shade * 0.90f, shade * 0.84f),
                 TrunkColor = Colors.White,
             };
 
@@ -196,55 +196,74 @@ internal static partial class BiomePropMeshBuilder
 
     private static Color ResolveSubtleGlbTreeTint(Color sourceColor, string variantName)
     {
-        // GLB trees already carry rich bark + foliage colors in vertex COLOR; keep instance tint near white
-        // so bark stays brown/birch-pale while subtly shifting foliage hue per tree.
+        // Shift GLB tree vertex colors toward deep, weathered Nordic pine/spruce and muted highland bark.
+        if (string.Equals(variantName, "pine_tall_v1", StringComparison.Ordinal) ||
+            string.Equals(variantName, "pine_tall_v2", StringComparison.Ordinal) ||
+            string.Equals(variantName, "cypress_slender_v1", StringComparison.Ordinal))
+        {
+            return new Color(
+                Math.Clamp(0.36f + (sourceColor.R * 0.16f), 0.34f, 0.52f),
+                Math.Clamp(0.46f + (sourceColor.G * 0.18f), 0.44f, 0.64f),
+                Math.Clamp(0.40f + (sourceColor.B * 0.16f), 0.38f, 0.56f));
+        }
+
         if (string.Equals(variantName, "oak_broad_v2", StringComparison.Ordinal))
         {
             return new Color(
-                Math.Clamp(0.85f + (sourceColor.R * 0.24f), 0.84f, 1.12f),
-                Math.Clamp(0.84f + (sourceColor.G * 0.20f), 0.82f, 1.08f),
-                Math.Clamp(0.80f + (sourceColor.B * 0.22f), 0.78f, 1.08f));
+                Math.Clamp(0.46f + (sourceColor.R * 0.18f), 0.44f, 0.64f),
+                Math.Clamp(0.48f + (sourceColor.G * 0.16f), 0.46f, 0.64f),
+                Math.Clamp(0.40f + (sourceColor.B * 0.14f), 0.38f, 0.56f));
+        }
+
+        if (string.Equals(variantName, "jungle_umbrella_v1", StringComparison.Ordinal) ||
+            string.Equals(variantName, "jungle_kapok_v1", StringComparison.Ordinal) ||
+            string.Equals(variantName, "jungle_palm_v1", StringComparison.Ordinal))
+        {
+            return new Color(
+                Math.Clamp(0.68f + (sourceColor.R * 0.22f), 0.66f, 0.90f),
+                Math.Clamp(0.74f + (sourceColor.G * 0.20f), 0.72f, 0.94f),
+                Math.Clamp(0.66f + (sourceColor.B * 0.18f), 0.64f, 0.88f));
         }
 
         return new Color(
-            Math.Clamp(0.88f + (sourceColor.R * 0.20f), 0.86f, 1.08f),
-            Math.Clamp(0.88f + (sourceColor.G * 0.20f), 0.88f, 1.10f),
-            Math.Clamp(0.88f + (sourceColor.B * 0.18f), 0.84f, 1.06f));
+            Math.Clamp(0.44f + (sourceColor.R * 0.18f), 0.42f, 0.62f),
+            Math.Clamp(0.48f + (sourceColor.G * 0.18f), 0.46f, 0.66f),
+            Math.Clamp(0.40f + (sourceColor.B * 0.14f), 0.38f, 0.56f));
     }
 
     private static Color ResolveConiferTint(uint rng) =>
         (rng & 3) switch
         {
-            0 => Color.FromHtml("#3C7E20"),
-            1 => Color.FromHtml("#4B8F27"),
-            2 => Color.FromHtml("#2F691A"),
-            _ => Color.FromHtml("#54972C"),
+            0 => Color.FromHtml("#1F3322"),
+            1 => Color.FromHtml("#263D28"),
+            2 => Color.FromHtml("#1B2D1E"),
+            _ => Color.FromHtml("#2F472E"),
         };
 
     private static Color ResolveBroadleafTint(uint rng, bool isJungle) =>
         isJungle
             ? (rng & 3) switch
             {
-                0 => Color.FromHtml("#3B802E"),
-                1 => Color.FromHtml("#4B9336"),
-                2 => Color.FromHtml("#2F6D2A"),
-                _ => Color.FromHtml("#5CA03B"),
+                0 => Color.FromHtml("#2E6028"),
+                1 => Color.FromHtml("#3A7030"),
+                2 => Color.FromHtml("#245222"),
+                _ => Color.FromHtml("#447834"),
             }
             : (rng & 3) switch
             {
-                0 => Color.FromHtml("#649934"),
-                1 => Color.FromHtml("#74A63B"),
-                2 => Color.FromHtml("#50822B"),
-                _ => Color.FromHtml("#988E3F"),
+                0 => Color.FromHtml("#2E4228"),
+                1 => Color.FromHtml("#394D30"),
+                2 => Color.FromHtml("#243620"),
+                _ => Color.FromHtml("#4D4932"),
             };
 
     private static Color ResolveBlossomTint(uint rng) =>
         (rng & 3) switch
         {
-            0 => Color.FromHtml("#F0A6B8"),
-            1 => Color.FromHtml("#F5C878"),
-            2 => Color.FromHtml("#E690AC"),
-            _ => Color.FromHtml("#F6DEC4"),
+            0 => Color.FromHtml("#8C6A6E"),
+            1 => Color.FromHtml("#8E7A58"),
+            2 => Color.FromHtml("#7B5E66"),
+            _ => Color.FromHtml("#968878"),
         };
 
     private static Color ResolveTrunkTint(uint rng) =>

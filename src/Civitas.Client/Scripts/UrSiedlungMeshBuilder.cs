@@ -6,30 +6,34 @@ namespace Civitas.Client;
 
 /// <summary>
 /// Builds and caches the multi-surface PBR <see cref="ArrayMesh"/> for the Stage-1 Ur-Siedlung
-/// (irregular mossy fieldstone Steinkreis, hand-daubed mud and bundled-thatch/hide-draped
-/// prehistoric round hut with protruding roof poles and antler totem, plus stone-ringed hearth).
+/// in Style 4 (Rau-Prähistorisch Nordisch): a megalithic mossy stone circle with a towering stone
+/// trilithon archway, an A-frame dark-timber and animal-hide mud hut with ridge antlers, pottery,
+/// drying rack, and soft rising hearth smoke, plus a blazing stone-ringed campfire.
 /// </summary>
 internal static class UrSiedlungMeshBuilder
 {
     private static readonly object CacheLock = new();
     private static readonly Dictionary<bool, ArrayMesh> Cache = new();
 
-    private static ShaderMaterial? _thatchMaterial;
     private static ShaderMaterial? _daubMaterial;
     private static ShaderMaterial? _barkMaterial;
     private static ShaderMaterial? _mossyStoneMaterial;
     private static ShaderMaterial? _graniteMaterial;
     private static StandardMaterial3D? _matteHideMaterial;
+    private static StandardMaterial3D? _smokeMaterial;
 
-    private static readonly Color CyanFaction = Color.FromHtml("#3D8E9B");
-    private static readonly Color CyanDarkRim = Color.FromHtml("#265963");
-    private static readonly Color BarkWarm = Color.FromHtml("#6E4F35");
-    private static readonly Color BarkDark = Color.FromHtml("#412B1A");
+    private static readonly Color BronzeCurb = Color.FromHtml("#635B49");
+    private static readonly Color BronzeCurbShade = Color.FromHtml("#3D392F");
+    private static readonly Color TimberDark = Color.FromHtml("#3B2B1E");
+    private static readonly Color TimberDeep = Color.FromHtml("#221810");
     private static readonly Color EmberRed = Color.FromHtml("#B83512");
-    private static readonly Color FlameOrange = Color.FromHtml("#FF5E10");
-    private static readonly Color FlameGold = Color.FromHtml("#FFAF38");
+    private static readonly Color FlameOrange = Color.FromHtml("#FF4D08");
+    private static readonly Color FlameMid = Color.FromHtml("#FF7D16");
+    private static readonly Color FlameGold = Color.FromHtml("#FFC444");
 
-    public static readonly Vector3 CampfireLocalOffset = new(0.15f, 0.0f, 0.14f);
+    public static readonly Vector3 CampfireLocalOffset = new(0.11f, 0.0f, 0.14f);
+    public static readonly Vector3 HutCenterLocalOffset = new(-0.15f, 0.018f, -0.05f);
+    public static readonly Vector3 HutDoorLocalOffset = new(-0.04f, 0.018f, 0.06f);
 
     public static ArrayMesh GetMesh(bool hasFireTech)
     {
@@ -57,8 +61,6 @@ internal static class UrSiedlungMeshBuilder
 
             Cache.Clear();
 
-            _thatchMaterial?.Dispose();
-            _thatchMaterial = null;
             _daubMaterial?.Dispose();
             _daubMaterial = null;
             _barkMaterial?.Dispose();
@@ -69,18 +71,20 @@ internal static class UrSiedlungMeshBuilder
             _graniteMaterial = null;
             _matteHideMaterial?.Dispose();
             _matteHideMaterial = null;
+            _smokeMaterial?.Dispose();
+            _smokeMaterial = null;
         }
     }
 
     private sealed class CampMeshBatch : IDisposable
     {
-        public SurfaceTool Thatch { get; } = CreateTool();
         public SurfaceTool Daub { get; } = CreateTool();
         public SurfaceTool Wood { get; } = CreateTool();
         public SurfaceTool MossyStone { get; } = CreateTool();
         public SurfaceTool Granite { get; } = CreateTool();
         public SurfaceTool Hide { get; } = CreateTool();
         public SurfaceTool Emissive { get; } = CreateTool();
+        public SurfaceTool Smoke { get; } = CreateTool();
 
         private static SurfaceTool CreateTool()
         {
@@ -93,51 +97,41 @@ internal static class UrSiedlungMeshBuilder
         {
             EnsureMaterials();
             var mesh = new ArrayMesh();
-            int idx = 0;
 
-            Thatch.Commit(mesh);
-            mesh.SurfaceSetMaterial(idx++, _thatchMaterial!);
-
-            Daub.Commit(mesh);
-            mesh.SurfaceSetMaterial(idx++, _daubMaterial!);
-
-            Wood.Commit(mesh);
-            mesh.SurfaceSetMaterial(idx++, _barkMaterial!);
-
-            MossyStone.Commit(mesh);
-            mesh.SurfaceSetMaterial(idx++, _mossyStoneMaterial!);
-
-            Granite.Commit(mesh);
-            mesh.SurfaceSetMaterial(idx++, _graniteMaterial!);
-
-            Hide.Commit(mesh);
-            mesh.SurfaceSetMaterial(idx++, _matteHideMaterial!);
-
-            Emissive.Commit(mesh);
-            mesh.SurfaceSetMaterial(idx, UnitPbrMaterialLibrary.GetEmissiveMaterial(1.18f));
+            CommitSurfaceIfNonEmpty(Daub, mesh, _daubMaterial!);
+            CommitSurfaceIfNonEmpty(Wood, mesh, _barkMaterial!);
+            CommitSurfaceIfNonEmpty(MossyStone, mesh, _mossyStoneMaterial!);
+            CommitSurfaceIfNonEmpty(Granite, mesh, _graniteMaterial!);
+            CommitSurfaceIfNonEmpty(Hide, mesh, _matteHideMaterial!);
+            CommitSurfaceIfNonEmpty(Emissive, mesh, UnitPbrMaterialLibrary.GetEmissiveMaterial(1.48f));
+            CommitSurfaceIfNonEmpty(Smoke, mesh, _smokeMaterial!);
             return mesh;
+        }
+
+        private static void CommitSurfaceIfNonEmpty(SurfaceTool tool, ArrayMesh mesh, Material material)
+        {
+            int index = mesh.GetSurfaceCount();
+            tool.Commit(mesh);
+            if (mesh.GetSurfaceCount() > index)
+            {
+                mesh.SurfaceSetMaterial(index, material);
+            }
         }
 
         public void Dispose()
         {
-            Thatch.Dispose();
             Daub.Dispose();
             Wood.Dispose();
             MossyStone.Dispose();
             Granite.Dispose();
             Hide.Dispose();
             Emissive.Dispose();
+            Smoke.Dispose();
         }
     }
 
     private static void EnsureMaterials()
     {
-        _thatchMaterial ??= PropPbrShaderFactory.CreatePropPbrMaterial(
-            UserSettings.TerrainSurfacePbrTextured,
-            PropPbrLayer.ThatchStraw,
-            defaultUvScale: 9.0f,
-            minRoughness: 0.91f,
-            maxSpecular: 0.06f);
         _daubMaterial ??= PropPbrShaderFactory.CreatePropPbrMaterial(
             UserSettings.TerrainSurfacePbrTextured,
             PropPbrLayer.FertileSoil,
@@ -154,14 +148,14 @@ internal static class UrSiedlungMeshBuilder
             UserSettings.TerrainSurfacePbrTextured,
             PropPbrLayer.MossyBoulder,
             defaultUvScale: 4.5f,
-            minRoughness: 0.86f,
-            maxSpecular: 0.09f);
+            minRoughness: 0.88f,
+            maxSpecular: 0.08f);
         _graniteMaterial ??= PropPbrShaderFactory.CreatePropPbrMaterial(
             UserSettings.TerrainSurfacePbrTextured,
             PropPbrLayer.GraniteRock,
             defaultUvScale: 5.5f,
-            minRoughness: 0.86f,
-            maxSpecular: 0.09f);
+            minRoughness: 0.88f,
+            maxSpecular: 0.08f);
 
         if (_matteHideMaterial is null)
         {
@@ -172,8 +166,8 @@ internal static class UrSiedlungMeshBuilder
                 VertexColorIsSrgb = true,
                 NormalEnabled = true,
                 NormalTexture = grain.Normal,
-                NormalScale = 0.50f,
-                Roughness = 0.95f,
+                NormalScale = 0.54f,
+                Roughness = 0.96f,
                 Metallic = 0.0f,
                 MetallicSpecular = 0.03f,
                 DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Burley,
@@ -183,254 +177,347 @@ internal static class UrSiedlungMeshBuilder
                 Uv1TriplanarSharpness = 6.0f,
             };
         }
+
+        _smokeMaterial ??= new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            NoDepthTest = false,
+        };
     }
 
     private static ArrayMesh BuildUrSiedlungMesh(bool hasFireTech)
     {
         using var b = new CampMeshBatch();
 
-        HexMeshBuilder.AddFlatRing(b.Emissive, new Vector3(0.0f, 0.002f, 0.0f), 0.41f, 0.46f, 0.022f, 24, CyanFaction);
-        HexMeshBuilder.AddFlatRing(b.Granite, new Vector3(0.0f, 0.002f, 0.0f), 0.37f, 0.41f, 0.022f, 24, CyanDarkRim);
+        // Subtle weathered bronze/slate tactical perimeter curb (no neon cyan!)
+        HexMeshBuilder.AddFlatRing(b.Granite, new Vector3(0.0f, 0.004f, 0.0f), 0.425f, 0.448f, 0.018f, 24, BronzeCurb);
+        HexMeshBuilder.AddFlatRing(b.Granite, new Vector3(0.0f, 0.004f, 0.0f), 0.405f, 0.425f, 0.018f, 24, BronzeCurbShade);
 
+        // Damp dark earth & mossy clearing pads beneath hut, fire, and stone circle
         SettlerFamilyMeshBuilder.AddSmoothEllipsoid(
             b.Daub,
-            CampfireLocalOffset + new Vector3(0.0f, 0.008f, 0.0f),
-            new Vector3(0.155f, 0.012f, 0.145f),
-            Color.FromHtml("#554434"),
-            Color.FromHtml("#3C2F24"),
+            new Vector3(0.0f, 0.008f, 0.01f),
+            new Vector3(0.39f, 0.012f, 0.37f),
+            Color.FromHtml("#3C332B"),
+            Color.FromHtml("#29231D"),
             rings: 4,
-            slices: 12,
-            wobbleAmp: 0.014f,
+            slices: 16,
+            wobbleAmp: 0.018f,
             wobbleFreq: 5.0f,
-            mottleAmp: 0.12f);
+            mottleAmp: 0.16f);
 
-        AddSteinkreis(b.MossyStone, b.Granite);
-        AddPrehistoricHut(b, new Vector3(-0.12f, 0.018f, -0.10f));
-        AddTribalAntlerTotem(b, new Vector3(-0.30f, 0.018f, 0.06f));
+        AddMegalithicStoneCircle(b.MossyStone, b.Granite);
+        AddAFrameHideHut(b, HutCenterLocalOffset, hasFireTech);
+        AddDryingRackAndProps(b);
         AddLagerfeuer(b, CampfireLocalOffset + new Vector3(0.0f, 0.018f, 0.0f), hasFireTech);
 
         return b.Commit();
     }
 
-    private static void AddSteinkreis(SurfaceTool mossyStone, SurfaceTool granite)
+    private static void AddMegalithicStoneCircle(SurfaceTool mossyStone, SurfaceTool granite)
     {
-        Color mossTop = Color.FromHtml("#687852");
-        Color graniteTop = Color.FromHtml("#7D776D");
-        Color stoneDark = Color.FromHtml("#47433C");
+        Color mossDark = Color.FromHtml("#3C4C31");
+        Color graniteMid = Color.FromHtml("#64696D");
+        Color graniteDark = Color.FromHtml("#3D4144");
+        Color cobbleCol = Color.FromHtml("#585C5E");
 
-        ReadOnlySpan<(float Deg, float Rad, float Rx, float Ry, float Rz, float Tilt, bool Tall, bool Mossy)> stones =
+        // Iconic Style-4 Stone Trilithon Archway standing in back-right (2 tall monoliths + heavy lintel slab)
+        Vector3 archCenter = new(0.18f, 0.018f, -0.21f);
+        const float archYaw = -0.62f;
+        Vector3 archRight = new(MathF.Cos(archYaw), 0.0f, -MathF.Sin(archYaw));
+        Vector3 leftPillarPos = archCenter - (archRight * 0.068f);
+        Vector3 rightPillarPos = archCenter + (archRight * 0.068f);
+
+        AddMenhir(mossyStone, leftPillarPos, new Vector3(0.036f, 0.245f, 0.032f), archYaw + 0.12f, 0.04f, graniteMid, mossDark);
+        AddMenhir(mossyStone, rightPillarPos, new Vector3(0.038f, 0.250f, 0.033f), archYaw - 0.18f, -0.05f, graniteMid, mossDark);
+
+        Vector3 lintelCenter = archCenter + new Vector3(0.0f, 0.242f, 0.0f);
+        AddFacetedBoulder(mossyStone, lintelCenter, new Vector3(0.126f, 0.034f, 0.044f), archYaw, 0.02f, graniteMid, mossDark, tall: false);
+        AddFacetedBoulder(granite, lintelCenter + new Vector3(0.0f, 0.012f, 0.0f), new Vector3(0.095f, 0.018f, 0.030f), archYaw + 0.05f, 0.0f, graniteMid, graniteDark, tall: false);
+
+        // Tall standing menhirs & mossy fieldstones curving around the sacred clearing
+        ReadOnlySpan<(float X, float Z, float Rx, float Ry, float Rz, float Yaw, float Tilt, bool Tall, bool Mossy)> stones =
         [
-            (34.0f,  0.40f, 0.044f, 0.036f, 0.038f,  0.12f, false, true),
-            (68.0f,  0.41f, 0.042f, 0.088f, 0.036f, -0.16f, true,  true),
-            (104.0f, 0.38f, 0.052f, 0.040f, 0.046f,  0.08f, false, false),
-            (138.0f, 0.41f, 0.046f, 0.098f, 0.040f,  0.18f, true,  true),
-            (174.0f, 0.39f, 0.048f, 0.048f, 0.042f, -0.10f, false, false),
-            (210.0f, 0.41f, 0.044f, 0.082f, 0.038f,  0.14f, true,  true),
-            (246.0f, 0.39f, 0.056f, 0.042f, 0.048f, -0.06f, false, false),
-            (282.0f, 0.41f, 0.045f, 0.092f, 0.038f, -0.14f, true,  true),
-            (318.0f, 0.38f, 0.042f, 0.038f, 0.040f,  0.10f, false, true),
-            (348.0f, 0.40f, 0.048f, 0.046f, 0.042f, -0.08f, false, false),
+            (0.02f, -0.34f, 0.034f, 0.195f, 0.030f, 0.4f,  0.08f, true,  true),
+            (0.32f, -0.14f, 0.035f, 0.215f, 0.031f, 1.1f, -0.09f, true,  true),
+            (0.35f,  0.04f, 0.032f, 0.165f, 0.029f, 2.2f,  0.07f, true,  true),
+            (0.28f,  0.22f, 0.036f, 0.130f, 0.032f, 0.8f, -0.06f, true,  false),
+            (0.04f, -0.16f, 0.028f, 0.145f, 0.026f, 1.7f,  0.05f, true,  true),
+            (-0.34f, -0.22f, 0.038f, 0.115f, 0.032f, 0.3f,  0.08f, true,  true),
+            (-0.38f, -0.04f, 0.044f, 0.046f, 0.038f, 1.4f,  0.0f,  false, true),
+            (-0.30f,  0.26f, 0.042f, 0.042f, 0.036f, 2.5f,  0.0f,  false, false),
+            (0.14f,  0.34f, 0.038f, 0.036f, 0.034f, 0.9f,  0.0f,  false, true),
         ];
 
         for (int i = 0; i < stones.Length; i++)
         {
-            (float deg, float rad, float rx, float ry, float rz, float tilt, bool tall, bool mossy) = stones[i];
-            float a = deg * MathF.PI / 180.0f;
-            var pos = new Vector3(MathF.Cos(a) * rad, 0.016f + (ry * 0.46f), MathF.Sin(a) * rad);
-            AddFacetedBoulder(mossy ? mossyStone : granite, pos, new Vector3(rx, ry, rz), a + (i * 0.7f), tilt, mossy ? mossTop : graniteTop, stoneDark, tall);
-
-            if ((i % 3) == 0)
+            (float x, float z, float rx, float ry, float rz, float yaw, float tilt, bool tall, bool mossy) = stones[i];
+            if (tall)
             {
-                float pAng = a + 0.16f;
-                Vector3 pPos = new(MathF.Cos(pAng) * (rad - 0.048f), 0.024f, MathF.Sin(pAng) * (rad - 0.048f));
-                AddFacetedBoulder(granite, pPos, new Vector3(0.024f, 0.016f, 0.020f), pAng, 0.0f, graniteTop, stoneDark, false);
+                AddMenhir(mossy ? mossyStone : granite, new Vector3(x, 0.014f, z), new Vector3(rx, ry, rz), yaw, tilt, graniteMid, mossy ? mossDark : graniteDark);
+            }
+            else
+            {
+                AddFacetedBoulder(mossy ? mossyStone : granite, new Vector3(x, 0.014f + (ry * 0.45f), z), new Vector3(rx, ry, rz), yaw, tilt, mossy ? mossDark.Lerp(graniteMid, 0.55f) : graniteMid, graniteDark, tall: false);
             }
         }
+
+        // Stepping-stone cobble path leading from the trilithon toward the campfire
+        for (int c = 0; c < 5; c++)
+        {
+            float t = c / 4.0f;
+            Vector3 cp = archCenter.Lerp(CampfireLocalOffset + new Vector3(0.02f, 0.018f, -0.08f), t);
+            cp.X += 0.022f * MathF.Sin(c * 2.1f);
+            cp.Y = 0.016f;
+            AddFacetedBoulder(granite, cp, new Vector3(0.028f, 0.008f, 0.024f), c * 0.9f, 0.0f, cobbleCol, graniteDark, tall: false);
+        }
     }
 
-    private static void AddPrehistoricHut(CampMeshBatch b, Vector3 hutPos)
+    private static void AddAFrameHideHut(CampMeshBatch b, Vector3 hutPos, bool hasFireTech)
     {
-        Color earthDark = Color.FromHtml("#58422F");
-        Color daubWall = Color.FromHtml("#9B724A");
-        Color daubShade = Color.FromHtml("#6E4E33");
-        Color thatchLight = Color.FromHtml("#9E8C68");
-        Color thatchMid = Color.FromHtml("#78684B");
-        Color thatchDark = Color.FromHtml("#4E432E");
-        Color hidePelt = Color.FromHtml("#784F32");
-        Color hideRim = Color.FromHtml("#4A301D");
-        Color clayPot = Color.FromHtml("#944C30");
-
-        // Cobble-and-earth base + taller hand-daubed wattle-and-mud wall
-        SettlerFamilyMeshBuilder.AddSmoothEllipsoid(b.Daub, hutPos + new Vector3(0.0f, 0.012f, 0.0f), new Vector3(0.220f, 0.028f, 0.210f), earthDark, earthDark, 0.2f, 0.0f, 4, 14, wobbleAmp: 0.016f, wobbleFreq: 6.0f, mottleAmp: 0.14f);
-        AddWobbledWall(b.Daub, hutPos + new Vector3(0.0f, 0.020f, 0.0f), 0.200f, 0.172f, 0.152f, daubWall, daubShade);
-
-        // Stooping timber doorway + rolled hide flap clearly visible toward +X/+Z
-        const float doorAngle = 0.92f;
-        float dx = MathF.Cos(doorAngle);
-        float dz = MathF.Sin(doorAngle);
-        Vector3 doorCenter = hutPos + new Vector3(dx * 0.184f, 0.076f, dz * 0.184f);
-        Vector3 doorSide = new(-dz, 0.0f, dx);
-
-        HexMeshBuilder.AddBox(b.Granite, doorCenter, new Vector3(0.068f, 0.110f, 0.068f), Color.FromHtml("#1A130E"), Color.FromHtml("#1A130E"));
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, doorCenter - (doorSide * 0.044f) + new Vector3(0.0f, -0.058f, 0.0f), doorCenter - (doorSide * 0.036f) + new Vector3(0.0f, 0.068f, 0.0f), 0.012f, 0.010f, BarkWarm, BarkDark, 0.005f);
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, doorCenter + (doorSide * 0.044f) + new Vector3(0.0f, -0.058f, 0.0f), doorCenter + (doorSide * 0.036f) + new Vector3(0.0f, 0.068f, 0.0f), 0.012f, 0.010f, BarkWarm, BarkDark, -0.005f);
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, doorCenter - (doorSide * 0.058f) + new Vector3(0.0f, 0.064f, 0.0f), doorCenter + (doorSide * 0.058f) + new Vector3(0.0f, 0.066f, 0.0f), 0.013f, 0.011f, BarkWarm, BarkDark, 0.004f);
-
-        SettlerFamilyMeshBuilder.AddSmoothTaperedSegment(b.Hide, doorCenter - (doorSide * 0.022f) + new Vector3(dx * 0.024f, 0.054f, dz * 0.024f), doorCenter - (doorSide * 0.032f) + new Vector3(dx * 0.032f, -0.044f, dz * 0.032f), 0.026f, 0.030f, hidePelt, hideRim, 7, 0.35f);
-
-        // Hand-coiled clay pot + stacked firewood
-        Vector3 potPos = hutPos + new Vector3(dx * 0.22f, 0.0f, dz * 0.22f) + (doorSide * 0.098f);
-        SettlerFamilyMeshBuilder.AddSmoothEllipsoid(b.Hide, potPos + new Vector3(0.0f, 0.028f, 0.0f), new Vector3(0.028f, 0.032f, 0.028f), clayPot, daubShade, 0.0f, 0.0f, 6, 10, wobbleAmp: 0.002f);
-        Vector3 woodPile = hutPos + new Vector3(dx * 0.21f, 0.014f, dz * 0.21f) - (doorSide * 0.112f);
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, woodPile - (doorSide * 0.044f), woodPile + (doorSide * 0.044f), 0.011f, 0.010f, BarkWarm, BarkDark, 0.003f);
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, woodPile - (doorSide * 0.038f) + new Vector3(0.016f, 0.012f, 0.01f), woodPile + (doorSide * 0.040f) + new Vector3(0.016f, 0.012f, 0.01f), 0.010f, 0.009f, BarkWarm, BarkDark, -0.003f);
-
-        // Layered rough-bundled thatch dome with radial reed ridges (faceted per-bundle, NOT a smooth lamp cone!)
-        Vector3 roofBase = hutPos + new Vector3(0.0f, 0.160f, 0.0f);
-        AddOrganicThatchTier(b.Thatch, roofBase, 0.246f, 0.175f, 0.088f, 0.022f, thatchMid, thatchDark, 14, phase: 0.2f);
-        AddOrganicThatchTier(b.Thatch, roofBase + new Vector3(0.005f, 0.068f, -0.004f), 0.190f, 0.105f, 0.082f, 0.016f, thatchLight, thatchMid, 12, phase: 1.4f);
-        AddOrganicThatchTier(b.Thatch, roofBase + new Vector3(-0.004f, 0.130f, 0.004f), 0.118f, 0.034f, 0.060f, 0.010f, thatchLight, thatchMid, 10, phase: 2.3f);
-
-        // Radial bundled reed ribs sitting visibly atop dome + crooked roof poles poking out of smoke vent
-        Vector3 apex = roofBase + new Vector3(0.0f, 0.180f, 0.0f);
-        for (int r = 0; r < 12; r++)
+        const float hutYaw = 0.72f; // Front gable faces (+X, +Z) directly toward the campfire
+        Vector3 P(float lx, float ly, float lz)
         {
-            float ra = (MathF.Tau * r / 12.0f) + 0.15f;
-            Vector3 rBot = roofBase + new Vector3(MathF.Cos(ra) * 0.248f, -0.006f, MathF.Sin(ra) * 0.248f);
-            Vector3 rTop = apex + new Vector3(MathF.Cos(ra) * 0.036f, -0.006f, MathF.Sin(ra) * 0.036f);
-            SettlerFamilyMeshBuilder.AddSmoothTaperedSegment(b.Thatch, rBot, rTop, 0.020f, 0.010f, thatchDark, thatchLight, sides: 6);
+            float c = MathF.Cos(hutYaw);
+            float s = MathF.Sin(hutYaw);
+            return hutPos + new Vector3((lx * c) + (lz * s), ly, (-lx * s) + (lz * c));
         }
 
-        for (int p = 0; p < 5; p++)
+        Color daubWall = Color.FromHtml("#6E5C4A");
+        Color daubShade = Color.FromHtml("#4A3D31");
+        Color hideMid = Color.FromHtml("#4F4236");
+        Color hideDark = Color.FromHtml("#332B23");
+        Color hideLight = Color.FromHtml("#68594A");
+        Color clayPot = Color.FromHtml("#7D4932");
+        Color boneCol = Color.FromHtml("#C8BCA2");
+        Color boneDark = Color.FromHtml("#7D725D");
+
+        const float halfW = 0.135f;
+        const float halfL = 0.155f;
+        const float ridgeH = 0.255f;
+
+        // Low daubed mud side-curbs and rear/front mud gable walls
+        HexMeshBuilder.AddFlatQuad(b.Daub, P(-halfW, 0.0f, -halfL), P(halfW, 0.0f, -halfL), P(0.0f, ridgeH - 0.015f, -halfL), P(0.0f, ridgeH - 0.015f, -halfL), daubWall);
+        HexMeshBuilder.AddFlatQuad(b.Daub, P(-halfW, 0.0f, halfL), P(-0.042f, 0.0f, halfL), P(-0.036f, 0.125f, halfL), P(-halfW, 0.02f, halfL), daubWall);
+        HexMeshBuilder.AddFlatQuad(b.Daub, P(0.042f, 0.0f, halfL), P(halfW, 0.0f, halfL), P(halfW, 0.02f, halfL), P(0.036f, 0.125f, halfL), daubWall);
+        HexMeshBuilder.AddFlatTriangle(b.Daub, P(-0.046f, 0.118f, halfL), P(0.046f, 0.118f, halfL), P(0.0f, ridgeH - 0.012f, halfL), daubShade);
+
+        // Dark doorway interior & subtle warm interior hearth glow
+        Color interiorDark = Color.FromHtml("#120C08");
+        HexMeshBuilder.AddFlatQuad(b.Granite, P(-0.040f, 0.0f, halfL - 0.010f), P(0.040f, 0.0f, halfL - 0.010f), P(0.034f, 0.116f, halfL - 0.010f), P(-0.034f, 0.116f, halfL - 0.010f), interiorDark);
+        if (hasFireTech)
         {
-            float pa = (MathF.Tau * p / 5.0f) + 0.35f;
-            Vector3 pStart = apex + new Vector3(-MathF.Cos(pa) * 0.035f, -0.045f, -MathF.Sin(pa) * 0.035f);
-            Vector3 pEnd = apex + new Vector3(MathF.Cos(pa) * 0.052f, 0.072f + ((p % 2) * 0.018f), MathF.Sin(pa) * 0.052f);
-            SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, pStart, pEnd, 0.008f, 0.005f, BarkWarm, BarkDark, 0.004f);
+            Color doorwayGlow = Color.FromHtml("#C85A18");
+            HexMeshBuilder.AddFlatQuad(b.Emissive, P(-0.026f, 0.008f, halfL - 0.026f), P(0.026f, 0.008f, halfL - 0.026f), P(0.022f, 0.068f, halfL - 0.026f), P(-0.022f, 0.068f, halfL - 0.026f), doorwayGlow);
         }
 
-        // Solid 3D tanned animal hides draped visibly over the roof slopes
-        SettlerFamilyMeshBuilder.AddSmoothTaperedSegment(b.Hide, roofBase + new Vector3(-0.082f, 0.082f, 0.062f), roofBase + new Vector3(-0.188f, 0.002f, 0.132f), 0.038f, 0.052f, hidePelt, hideRim, 8, 0.28f);
-        SettlerFamilyMeshBuilder.AddSmoothTaperedSegment(b.Hide, roofBase + new Vector3(0.062f, 0.118f, -0.042f), roofBase + new Vector3(0.168f, 0.032f, -0.092f), 0.034f, 0.048f, Color.FromHtml("#8B6542"), hidePelt, 8, 0.28f);
+        // Solid A-frame hide-draped roof slopes (left & right slopes)
+        AddHideSlope(b.Hide, P(-halfW, 0.0f, -halfL), P(-halfW, 0.0f, halfL), P(0.0f, ridgeH, halfL), P(0.0f, ridgeH, -halfL), hideMid, hideDark, -1.0f);
+        AddHideSlope(b.Hide, P(halfW, 0.0f, halfL), P(halfW, 0.0f, -halfL), P(0.0f, ridgeH, -halfL), P(0.0f, ridgeH, halfL), hideLight, hideDark, 1.0f);
+
+        // Layered irregular mottled pelt patches draped over the A-frame slopes
+        SettlerFamilyMeshBuilder.AddSmoothTaperedSegment(b.Hide, P(-0.012f, ridgeH - 0.01f, 0.02f), P(-0.118f, 0.045f, 0.04f), 0.036f, 0.056f, hideLight, hideDark, 7, 0.24f);
+        SettlerFamilyMeshBuilder.AddSmoothTaperedSegment(b.Hide, P(0.010f, ridgeH - 0.01f, -0.03f), P(0.116f, 0.042f, -0.01f), 0.034f, 0.054f, hideMid, hideDark, 7, 0.24f);
+        SettlerFamilyMeshBuilder.AddSmoothTaperedSegment(b.Hide, P(0.008f, ridgeH - 0.02f, 0.08f), P(0.110f, 0.048f, 0.09f), 0.030f, 0.046f, hideDark, hideMid, 7, 0.24f);
+
+        // Steeply pitched dark-timber A-frame rafters crossing visibly at the ridge + ridge pole
+        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, P(0.0f, ridgeH - 0.004f, -halfL - 0.025f), P(0.0f, ridgeH - 0.004f, halfL + 0.025f), 0.012f, 0.011f, TimberDark, TimberDeep, 0.003f);
+        for (int i = 0; i < 4; i++)
+        {
+            float rz = Mathf.Lerp(-halfL + 0.006f, halfL - 0.006f, i / 3.0f);
+            SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, P(-halfW - 0.016f, -0.004f, rz), P(0.032f, ridgeH + 0.048f, rz), 0.010f, 0.007f, TimberDark, TimberDeep, 0.004f);
+            SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, P(halfW + 0.016f, -0.004f, rz), P(-0.032f, ridgeH + 0.048f, rz), 0.010f, 0.007f, TimberDark, TimberDeep, -0.004f);
+        }
+
+        // Front doorway timber lintel & side posts
+        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, P(-0.044f, 0.0f, halfL + 0.004f), P(-0.038f, 0.122f, halfL + 0.004f), 0.009f, 0.008f, TimberDark, TimberDeep, 0.002f);
+        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, P(0.044f, 0.0f, halfL + 0.004f), P(0.038f, 0.122f, halfL + 0.004f), 0.009f, 0.008f, TimberDark, TimberDeep, -0.002f);
+        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, P(-0.050f, 0.120f, halfL + 0.006f), P(0.050f, 0.120f, halfL + 0.006f), 0.010f, 0.009f, TimberDark, TimberDeep, 0.002f);
+
+        // Antler ornaments mounted at front gable apex and mid-ridge (signature Style-4 silhouette!)
+        AddRidgeAntlers(b.Hide, P(0.0f, ridgeH + 0.018f, halfL - 0.008f), hutYaw, boneCol, boneDark);
+        AddRidgeAntlers(b.Hide, P(0.0f, ridgeH + 0.016f, -0.01f), hutYaw + 0.25f, boneCol, boneDark, scale: 0.82f);
+
+        // Hand-coiled clay pots & basket beside the doorway
+        SettlerFamilyMeshBuilder.AddSmoothEllipsoid(b.Hide, P(0.072f, 0.024f, halfL + 0.026f), new Vector3(0.022f, 0.026f, 0.022f), clayPot, daubShade, 0.0f, 0.0f, 5, 8);
+        SettlerFamilyMeshBuilder.AddSmoothEllipsoid(b.Hide, P(0.106f, 0.018f, halfL + 0.012f), new Vector3(0.017f, 0.020f, 0.017f), clayPot.Darkened(0.12f), daubShade, 0.0f, 0.0f, 5, 8);
+
+        // Soft rising white-grey hearth smoke from the rear ridge vent
+        if (hasFireTech)
+        {
+            Vector3 ventPos = P(0.0f, ridgeH + 0.024f, -0.065f);
+            AddRisingSmokeWisps(b.Smoke, ventPos);
+        }
     }
 
-    private static void AddTribalAntlerTotem(CampMeshBatch b, Vector3 poleBase)
+    private static void AddDryingRackAndProps(CampMeshBatch b)
     {
-        Color boneCol = Color.FromHtml("#DCD2BA");
-        Color boneDark = Color.FromHtml("#988A71");
-        Color dyedHide = CyanFaction.Lerp(Color.FromHtml("#6E543B"), 0.28f);
+        // Wooden A-frame hide drying rack on front-left of clearing (just like Style 4!)
+        Vector3 rackCenter = new(-0.20f, 0.018f, 0.16f);
+        const float yaw = 0.45f;
+        Vector3 R(float lx, float ly, float lz)
+        {
+            float c = MathF.Cos(yaw);
+            float s = MathF.Sin(yaw);
+            return rackCenter + new Vector3((lx * c) + (lz * s), ly, (-lx * s) + (lz * c));
+        }
 
-        Vector3 poleTop = poleBase + new Vector3(0.012f, 0.34f, -0.008f);
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, poleBase, poleTop, 0.014f, 0.009f, BarkWarm, BarkDark, 0.010f);
+        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, R(-0.055f, 0.0f, -0.028f), R(-0.050f, 0.105f, 0.0f), 0.006f, 0.004f, TimberDark, TimberDeep, 0.002f);
+        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, R(-0.055f, 0.0f, 0.028f), R(-0.050f, 0.105f, 0.0f), 0.006f, 0.004f, TimberDark, TimberDeep, -0.002f);
+        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, R(0.055f, 0.0f, -0.028f), R(0.050f, 0.105f, 0.0f), 0.006f, 0.004f, TimberDark, TimberDeep, 0.002f);
+        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, R(0.055f, 0.0f, 0.028f), R(0.050f, 0.105f, 0.0f), 0.006f, 0.004f, TimberDark, TimberDeep, -0.002f);
+        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, R(-0.068f, 0.100f, 0.0f), R(0.068f, 0.100f, 0.0f), 0.006f, 0.005f, TimberDark, TimberDeep, 0.002f);
+        SettlerFamilyMeshBuilder.AddSmoothTaperedSegment(b.Hide, R(0.0f, 0.098f, 0.0f), R(0.002f, 0.026f, 0.008f), 0.028f, 0.034f, Color.FromHtml("#73624D"), Color.FromHtml("#4A3D2F"), 6, 0.18f);
 
-        // Branching deer antlers
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Hide, poleTop + new Vector3(0.0f, -0.018f, 0.0f), poleTop + new Vector3(-0.052f, 0.052f, 0.018f), 0.007f, 0.003f, boneCol, boneDark, 0.008f);
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Hide, poleTop + new Vector3(-0.024f, 0.016f, 0.008f), poleTop + new Vector3(-0.018f, 0.062f, 0.022f), 0.005f, 0.002f, boneCol, boneDark, 0.003f);
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Hide, poleTop + new Vector3(0.0f, -0.018f, 0.0f), poleTop + new Vector3(0.052f, 0.052f, -0.016f), 0.007f, 0.003f, boneCol, boneDark, -0.008f);
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Hide, poleTop + new Vector3(0.024f, 0.016f, -0.006f), poleTop + new Vector3(0.020f, 0.062f, -0.018f), 0.005f, 0.002f, boneCol, boneDark, -0.003f);
-
-        // Matte weathered tribal hide-shield disk (NO glowing neon!) + ragged rawhide streamers
-        SettlerFamilyMeshBuilder.AddSmoothEllipsoid(b.Hide, poleTop + new Vector3(0.0f, -0.032f, 0.0f), new Vector3(0.022f, 0.022f, 0.010f), dyedHide, CyanDarkRim, 0.3f, 0.0f, 4, 8);
-        SettlerFamilyMeshBuilder.AddSmoothTaperedSegment(b.Hide, poleTop + new Vector3(0.006f, -0.048f, 0.004f), poleTop + new Vector3(0.036f, -0.150f, 0.018f), 0.015f, 0.004f, dyedHide, BarkDark, 6, 0.35f);
-        SettlerFamilyMeshBuilder.AddSmoothTaperedSegment(b.Hide, poleTop + new Vector3(-0.006f, -0.052f, -0.004f), poleTop + new Vector3(0.018f, -0.130f, -0.016f), 0.012f, 0.003f, Color.FromHtml("#965536"), BarkDark, 6, 0.35f);
+        // Woven basket + ceramic pot near front-right edge
+        SettlerFamilyMeshBuilder.AddSmoothEllipsoid(b.Hide, new Vector3(0.24f, 0.034f, 0.19f), new Vector3(0.024f, 0.022f, 0.024f), Color.FromHtml("#6E593F"), Color.FromHtml("#473826"), 0.0f, 0.0f, 5, 8);
+        SettlerFamilyMeshBuilder.AddSmoothEllipsoid(b.Hide, new Vector3(0.28f, 0.030f, 0.15f), new Vector3(0.018f, 0.022f, 0.018f), Color.FromHtml("#7D4932"), Color.FromHtml("#4F2E1E"), 0.0f, 0.0f, 5, 8);
     }
 
     private static void AddLagerfeuer(CampMeshBatch b, Vector3 firePos, bool hasFireTech)
     {
-        Color hearthTop = Color.FromHtml("#746E65");
-        Color hearthDark = Color.FromHtml("#45413B");
-        Color coldAsh = Color.FromHtml("#302D2A");
+        Color hearthTop = Color.FromHtml("#5D6164");
+        Color hearthDark = Color.FromHtml("#333638");
+        Color coldAsh = Color.FromHtml("#262422");
 
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < 10; i++)
         {
-            float a = MathF.Tau * i / 9;
-            float r = 0.090f + (0.008f * MathF.Sin(i * 2.3f));
-            Vector3 sp = firePos + new Vector3(MathF.Cos(a) * r, 0.014f, MathF.Sin(a) * r);
-            AddFacetedBoulder(b.Granite, sp, new Vector3(0.026f, 0.018f, 0.022f), a, 0.1f, hearthTop, hearthDark, false);
+            float a = MathF.Tau * i / 10;
+            float r = 0.088f + (0.008f * MathF.Sin(i * 2.3f));
+            Vector3 sp = firePos + new Vector3(MathF.Cos(a) * r, 0.012f, MathF.Sin(a) * r);
+            AddFacetedBoulder(b.Granite, sp, new Vector3(0.025f, 0.017f, 0.022f), a, 0.1f, hearthTop, hearthDark, tall: false);
         }
 
         if (hasFireTech)
         {
-            SettlerFamilyMeshBuilder.AddSmoothEllipsoid(b.Emissive, firePos + new Vector3(0.0f, 0.006f, 0.0f), new Vector3(0.062f, 0.014f, 0.062f), FlameOrange, EmberRed, 0.0f, 0.0f, 4, 10, wobbleAmp: 0.005f);
+            SettlerFamilyMeshBuilder.AddSmoothEllipsoid(b.Emissive, firePos + new Vector3(0.0f, 0.008f, 0.0f), new Vector3(0.064f, 0.015f, 0.064f), FlameOrange, EmberRed, 0.0f, 0.0f, 4, 10, wobbleAmp: 0.005f);
         }
         else
         {
             SettlerFamilyMeshBuilder.AddSmoothEllipsoid(b.Granite, firePos + new Vector3(0.0f, 0.006f, 0.0f), new Vector3(0.064f, 0.012f, 0.064f), coldAsh, coldAsh, 0.0f, 0.0f, 4, 10, wobbleAmp: 0.004f);
         }
 
-        Color logCol = hasFireTech ? Color.FromHtml("#381F11") : BarkWarm;
-        Color logEnd = hasFireTech ? Color.FromHtml("#1E1008") : BarkDark;
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, firePos + new Vector3(-0.070f, 0.012f, -0.045f), firePos + new Vector3(0.068f, 0.044f, 0.042f), 0.014f, 0.011f, logCol, logEnd, 0.005f);
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, firePos + new Vector3(0.068f, 0.012f, -0.045f), firePos + new Vector3(-0.068f, 0.046f, 0.042f), 0.014f, 0.011f, logCol, logEnd, -0.005f);
-        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, firePos + new Vector3(0.002f, 0.012f, -0.075f), firePos + new Vector3(-0.004f, 0.052f, 0.066f), 0.013f, 0.010f, logCol, logEnd, 0.004f);
-
-        // Slim asymmetric cooking tripod straddling hearth
-        Vector3 tripodApex = firePos + new Vector3(-0.008f, 0.195f, -0.006f);
-        for (int t = 0; t < 3; t++)
-        {
-            float ta = (MathF.Tau * t / 3.0f) + 0.55f;
-            Vector3 foot = firePos + new Vector3(MathF.Cos(ta) * 0.118f, 0.004f, MathF.Sin(ta) * 0.118f);
-            Vector3 tip = tripodApex + new Vector3(-MathF.Cos(ta) * 0.018f, 0.026f, -MathF.Sin(ta) * 0.018f);
-            SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, foot, tip, 0.007f, 0.004f, BarkWarm, BarkDark, 0.005f);
-        }
+        Color logCol = hasFireTech ? Color.FromHtml("#2E1A0E") : TimberDark;
+        Color logEnd = hasFireTech ? Color.FromHtml("#180D06") : TimberDeep;
+        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, firePos + new Vector3(-0.072f, 0.012f, -0.045f), firePos + new Vector3(0.070f, 0.048f, 0.042f), 0.014f, 0.011f, logCol, logEnd, 0.005f);
+        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, firePos + new Vector3(0.070f, 0.012f, -0.045f), firePos + new Vector3(-0.070f, 0.050f, 0.042f), 0.014f, 0.011f, logCol, logEnd, -0.005f);
+        SettlerFamilyMeshBuilder.AddGnarledBranch(b.Wood, firePos + new Vector3(0.002f, 0.012f, -0.076f), firePos + new Vector3(-0.004f, 0.056f, 0.068f), 0.013f, 0.010f, logCol, logEnd, 0.004f);
 
         if (!hasFireTech)
         {
             return;
         }
 
-        SettlerFamilyMeshBuilder.AddFlameTongue(b.Emissive, firePos + new Vector3(0.0f, 0.020f, 0.0f), 0.042f, 0.125f, new Vector3(0.012f, 0.0f, -0.008f), FlameOrange);
-        SettlerFamilyMeshBuilder.AddFlameTongue(b.Emissive, firePos + new Vector3(-0.020f, 0.022f, 0.014f), 0.026f, 0.090f, new Vector3(-0.014f, 0.0f, 0.010f), FlameOrange);
-        SettlerFamilyMeshBuilder.AddFlameTongue(b.Emissive, firePos + new Vector3(0.020f, 0.022f, -0.014f), 0.025f, 0.085f, new Vector3(0.010f, 0.0f, 0.012f), FlameOrange);
-        SettlerFamilyMeshBuilder.AddFlameTongue(b.Emissive, firePos + new Vector3(0.004f, 0.026f, 0.004f), 0.024f, 0.092f, new Vector3(-0.006f, 0.0f, -0.006f), FlameGold);
+        // Vivid multi-layered flames + rising sparks
+        SettlerFamilyMeshBuilder.AddFlameTongue(b.Emissive, firePos + new Vector3(0.0f, 0.020f, 0.0f), 0.046f, 0.145f, new Vector3(0.012f, 0.0f, -0.008f), FlameOrange);
+        SettlerFamilyMeshBuilder.AddFlameTongue(b.Emissive, firePos + new Vector3(-0.022f, 0.022f, 0.014f), 0.028f, 0.105f, new Vector3(-0.014f, 0.0f, 0.010f), FlameOrange);
+        SettlerFamilyMeshBuilder.AddFlameTongue(b.Emissive, firePos + new Vector3(0.022f, 0.022f, -0.014f), 0.027f, 0.098f, new Vector3(0.010f, 0.0f, 0.012f), FlameMid);
+        SettlerFamilyMeshBuilder.AddFlameTongue(b.Emissive, firePos + new Vector3(0.002f, 0.026f, 0.004f), 0.025f, 0.108f, new Vector3(-0.006f, 0.0f, -0.006f), FlameGold);
+
+        ReadOnlySpan<Vector3> sparks =
+        [
+            new(-0.016f, 0.165f, 0.012f),
+            new(0.022f, 0.190f, -0.014f),
+            new(0.004f, 0.220f, 0.006f),
+            new(-0.028f, 0.205f, -0.008f),
+        ];
+        for (int s = 0; s < sparks.Length; s++)
+        {
+            HexMeshBuilder.AddBox(b.Emissive, firePos + sparks[s], new Vector3(0.007f, 0.009f, 0.007f), FlameGold, FlameOrange);
+        }
     }
 
-    private static void AddWobbledWall(
-        SurfaceTool surf, Vector3 bottom, float botRad, float topRad, float height, Color topCol, Color botCol)
+    private static void AddHideSlope(
+        SurfaceTool hide, Vector3 b0, Vector3 b1, Vector3 t1, Vector3 t0, Color lightCol, Color darkCol, float sideSign)
     {
-        const int slices = 14, rings = 3;
-        Vector3 RingPt(int r, int s)
+        Color cMid = darkCol.Lerp(lightCol, 0.65f);
+        HexMeshBuilder.AddFlatTriangle(hide, b0, b1, t1, cMid);
+        HexMeshBuilder.AddFlatTriangle(hide, b0, t1, t0, darkCol.Lerp(lightCol, 0.45f));
+        // Inside backface so open gable angles stay solid
+        HexMeshBuilder.AddFlatTriangle(hide, b1, b0, t1, darkCol);
+        HexMeshBuilder.AddFlatTriangle(hide, t1, b0, t0, darkCol);
+        _ = sideSign;
+    }
+
+    private static void AddRidgeAntlers(
+        SurfaceTool surf, Vector3 origin, float yaw, Color lightCol, Color darkCol, float scale = 1.0f)
+    {
+        Vector3 R(float lx, float ly, float lz)
+        {
+            float c = MathF.Cos(yaw);
+            float s = MathF.Sin(yaw);
+            return origin + (new Vector3((lx * c) + (lz * s), ly, (-lx * s) + (lz * c)) * scale);
+        }
+
+        SettlerFamilyMeshBuilder.AddGnarledBranch(surf, R(0.0f, -0.010f, 0.0f), R(-0.056f, 0.042f, 0.012f), 0.006f * scale, 0.002f * scale, lightCol, darkCol, 0.006f * scale);
+        SettlerFamilyMeshBuilder.AddGnarledBranch(surf, R(-0.026f, 0.016f, 0.006f), R(-0.024f, 0.052f, 0.018f), 0.004f * scale, 0.002f * scale, lightCol, darkCol, 0.002f * scale);
+        SettlerFamilyMeshBuilder.AddGnarledBranch(surf, R(0.0f, -0.010f, 0.0f), R(0.056f, 0.042f, -0.012f), 0.006f * scale, 0.002f * scale, lightCol, darkCol, -0.006f * scale);
+        SettlerFamilyMeshBuilder.AddGnarledBranch(surf, R(0.026f, 0.016f, -0.006f), R(0.024f, 0.052f, -0.018f), 0.004f * scale, 0.002f * scale, lightCol, darkCol, -0.002f * scale);
+    }
+
+    private static void AddRisingSmokeWisps(SurfaceTool smoke, Vector3 ventPos)
+    {
+        ReadOnlySpan<(Vector3 Offset, Vector3 Radii, float Alpha)> puffs =
+        [
+            (new(0.000f, 0.022f, 0.000f), new(0.022f, 0.015f, 0.020f), 0.16f),
+            (new(0.014f, 0.052f, -0.008f), new(0.030f, 0.020f, 0.026f), 0.13f),
+            (new(-0.006f, 0.068f, -0.012f), new(0.024f, 0.018f, 0.024f), 0.11f),
+            (new(0.028f, 0.095f, -0.020f), new(0.038f, 0.024f, 0.034f), 0.08f),
+            (new(0.048f, 0.138f, -0.032f), new(0.048f, 0.028f, 0.042f), 0.05f),
+        ];
+
+        for (int i = 0; i < puffs.Length; i++)
+        {
+            (Vector3 off, Vector3 rad, float alpha) = puffs[i];
+            Color topCol = new(0.76f, 0.81f, 0.86f, alpha * 0.65f);
+            Color botCol = new(0.64f, 0.70f, 0.76f, alpha);
+            SettlerFamilyMeshBuilder.AddSmoothEllipsoid(smoke, ventPos + off, rad, topCol, botCol, i * 1.1f, 0.25f, 5, 8, wobbleAmp: 0.007f);
+        }
+    }
+
+    private static void AddMenhir(
+        SurfaceTool surf, Vector3 basePos, Vector3 size, float yaw, float tilt, Color stoneCol, Color mossCol)
+    {
+        float cy = MathF.Cos(yaw), sy = MathF.Sin(yaw), ct = MathF.Cos(tilt), st = MathF.Sin(tilt);
+        const int rings = 5, slices = 7;
+
+        Vector3 Pt(int r, int s)
         {
             float t = (float)r / rings;
             float a = MathF.Tau * (s % slices) / slices;
-            float rad = Mathf.Lerp(botRad, topRad, t) + (0.012f * MathF.Sin((a * 5.0f) + (t * 3.0f)));
-            return bottom + new Vector3(MathF.Cos(a) * rad, height * t, MathF.Sin(a) * rad);
+            float taper = 1.0f - (0.32f * MathF.Pow(t, 1.35f));
+            float jag = 1.0f + (0.16f * MathF.Sin((a * 3.0f) + yaw)) + (0.10f * MathF.Cos((t * 5.0f) - a));
+            float rx = size.X * taper * jag;
+            float rz = size.Z * taper * jag;
+            var local = new Vector3(MathF.Cos(a) * rx, t * size.Y, MathF.Sin(a) * rz);
+            return basePos + new Vector3(
+                (local.X * cy) + (((local.Y * st) + (local.Z * ct)) * sy),
+                (local.Y * ct) - (local.Z * st),
+                (-local.X * sy) + (((local.Y * st) + (local.Z * ct)) * cy));
         }
 
         for (int r = 0; r < rings; r++)
         {
-            Color c0 = botCol.Lerp(topCol, (float)r / rings);
-            Color c1 = botCol.Lerp(topCol, (float)(r + 1) / rings);
+            float tMid = (r + 0.5f) / rings;
+            Color col = mossCol.Lerp(stoneCol, Math.Clamp((tMid - 0.12f) * 1.45f, 0.0f, 1.0f));
             for (int s = 0; s < slices; s++)
             {
-                Vector3 p00 = RingPt(r, s), p10 = RingPt(r, s + 1), p01 = RingPt(r + 1, s), p11 = RingPt(r + 1, s + 1);
-                HexMeshBuilder.AddFlatTriangle(surf, p11, p01, p00, c1);
-                HexMeshBuilder.AddFlatTriangle(surf, p11, p00, p10, c0);
+                Vector3 p00 = Pt(r, s), p10 = Pt(r, s + 1), p01 = Pt(r + 1, s), p11 = Pt(r + 1, s + 1);
+                HexMeshBuilder.AddFlatTriangle(surf, p11, p01, p00, col);
+                HexMeshBuilder.AddFlatTriangle(surf, p11, p00, p10, col);
             }
         }
-    }
 
-    private static void AddOrganicThatchTier(
-        SurfaceTool surf, Vector3 bottom, float botRad, float topRad, float height, float jagAmp,
-        Color topCol, Color botCol, int slices, float phase)
-    {
+        Vector3 topCap = basePos + new Vector3((size.Y * st * sy), size.Y * ct, (size.Y * st * cy));
+        Color capCol = stoneCol.Lerp(mossCol, 0.35f);
         for (int s = 0; s < slices; s++)
         {
-            float a0 = MathF.Tau * s / slices, a1 = MathF.Tau * ((s + 1) % slices) / slices;
-            float j0 = (MathF.Sin((a0 * 6.0f) + phase) * 0.6f) + (MathF.Cos((a0 * 3.0f) - phase) * 0.4f);
-            float j1 = (MathF.Sin((a1 * 6.0f) + phase) * 0.6f) + (MathF.Cos((a1 * 3.0f) - phase) * 0.4f);
-            float rB0 = botRad * (1.0f + (0.07f * j0)), rB1 = botRad * (1.0f + (0.07f * j1));
-            float rT0 = topRad * (1.0f + (0.05f * MathF.Cos((a0 * 4.0f) + phase)));
-            float rT1 = topRad * (1.0f + (0.05f * MathF.Cos((a1 * 4.0f) + phase)));
-
-            Vector3 b0 = bottom + new Vector3(MathF.Cos(a0) * rB0, jagAmp * j0 * 0.55f, MathF.Sin(a0) * rB0);
-            Vector3 b1 = bottom + new Vector3(MathF.Cos(a1) * rB1, jagAmp * j1 * 0.55f, MathF.Sin(a1) * rB1);
-            Vector3 t0 = bottom + new Vector3(MathF.Cos(a0) * rT0, height, MathF.Sin(a0) * rT0);
-            Vector3 t1 = bottom + new Vector3(MathF.Cos(a1) * rT1, height, MathF.Sin(a1) * rT1);
-
-            Color c = (s & 1) == 0 ? botCol.Lerp(topCol, 0.55f) : botCol.Lerp(topCol, 0.38f);
-            HexMeshBuilder.AddFlatTriangle(surf, t1, t0, b0, c);
-            HexMeshBuilder.AddFlatTriangle(surf, t1, b0, b1, c);
+            HexMeshBuilder.AddFlatTriangle(surf, topCap, Pt(rings, s), Pt(rings, s + 1), capCol);
         }
     }
 
@@ -441,10 +528,13 @@ internal static class UrSiedlungMeshBuilder
         Vector3 Pt(float phi, float theta)
         {
             float cp = MathF.Cos(phi), sp = MathF.Sin(phi);
-            float jag = 1.0f + (0.22f * MathF.Sin((theta * 3.0f) + yaw)) + (0.14f * MathF.Cos((phi * 4.0f) - theta));
+            float jag = 1.0f + (0.20f * MathF.Sin((theta * 3.0f) + yaw)) + (0.12f * MathF.Cos((phi * 4.0f) - theta));
             float taper = tall ? (1.0f - (0.30f * MathF.Max(0.0f, sp))) : 1.0f;
             var local = new Vector3(cp * MathF.Cos(theta) * radii.X * taper, sp * radii.Y, cp * MathF.Sin(theta) * radii.Z * taper) * jag;
-            return center + new Vector3((local.X * cy) + (((local.Y * st) + (local.Z * ct)) * sy), (local.Y * ct) - (local.Z * st), (-local.X * sy) + (((local.Y * st) + (local.Z * ct)) * cy));
+            return center + new Vector3(
+                (local.X * cy) + (((local.Y * st) + (local.Z * ct)) * sy),
+                (local.Y * ct) - (local.Z * st),
+                (-local.X * sy) + (((local.Y * st) + (local.Z * ct)) * cy));
         }
 
         const int rings = 4, slices = 6;

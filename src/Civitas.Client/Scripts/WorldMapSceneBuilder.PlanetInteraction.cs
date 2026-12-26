@@ -4,6 +4,7 @@ using Civitas.Core.Improvements;
 using Civitas.Core.Simulation;
 using Civitas.Core.Sites;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -14,8 +15,14 @@ internal sealed partial class WorldMapSceneBuilder
     public void UpdateSelectionVisualPulse(double elapsedSeconds, bool isUnitSelected)
     {
         float wave = 0.5f + (0.5f * MathF.Sin((float)elapsedSeconds * 4.5f));
-        Color emission = isUnitSelected ? new Color(0.24f, 0.98f, 0.92f) : new Color(0.16f, 0.88f, 0.98f);
-        float energy = isUnitSelected ? 1.45f + (wave * 0.95f) : 0.85f;
+        bool useTacticalNordicRing = _activePlanetBodyKind == PlanetBodyKind.Terrestrial &&
+            (Session is null || !Session.HasSpaceEraUnlocked());
+        Color emission = useTacticalNordicRing
+            ? (isUnitSelected ? Color.FromHtml("#7B6B4F") : Color.FromHtml("#5E6669"))
+            : (isUnitSelected ? new Color(0.24f, 0.98f, 0.92f) : new Color(0.16f, 0.88f, 0.98f));
+        float energy = useTacticalNordicRing
+            ? (isUnitSelected ? 0.14f + (wave * 0.08f) : 0.10f)
+            : (isUnitSelected ? 1.45f + (wave * 0.95f) : 0.85f);
 
         if (_selectionRingMaterial is not null)
         {
@@ -25,8 +32,9 @@ internal sealed partial class WorldMapSceneBuilder
 
         if (_spaceSelectionRingMaterial is not null)
         {
-            _spaceSelectionRingMaterial.Emission = emission;
-            _spaceSelectionRingMaterial.EmissionEnergyMultiplier = energy;
+            Color spaceEmission = isUnitSelected ? new Color(0.24f, 0.98f, 0.92f) : new Color(0.16f, 0.88f, 0.98f);
+            _spaceSelectionRingMaterial.Emission = spaceEmission;
+            _spaceSelectionRingMaterial.EmissionEnergyMultiplier = isUnitSelected ? 1.45f + (wave * 0.95f) : 0.85f;
         }
     }
 

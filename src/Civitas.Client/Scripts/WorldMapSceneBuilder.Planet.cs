@@ -536,7 +536,7 @@ internal sealed partial class WorldMapSceneBuilder
             HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.50f));
         layer.AddChild(_planetHighlightsMesh);
 
-        _selectionRingMaterial = HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 1.85f);
+        _selectionRingMaterial = HexMeshBuilder.CreateVertexColorMaterial(unshaded: true, transparent: true, emissionEnergy: 0.28f);
         _selectionRingMesh = new ArrayMesh();
         _planetSelectionRingMesh = CreateMeshNode(
             "PlanetSelectionRing",

@@ -82,11 +82,11 @@ internal sealed partial class WorldMapSceneBuilder
             body.AddChild(new OmniLight3D
             {
                 Name = $"{nodeName}_TorchGlow",
-                Position = new Vector3(0.0f, 0.44f, 0.16f),
-                LightColor = Color.FromHtml("#FF9436"),
-                LightEnergy = 0.34f,
-                OmniRange = 1.45f,
-                OmniAttenuation = 1.65f,
+                Position = new Vector3(0.0f, 0.40f, 0.16f),
+                LightColor = Color.FromHtml("#FF8C32"),
+                LightEnergy = 1.55f,
+                OmniRange = 2.35f,
+                OmniAttenuation = 1.25f,
                 ShadowEnabled = false,
             });
         }
@@ -260,10 +260,20 @@ internal sealed partial class WorldMapSceneBuilder
             {
                 Name = $"{nodeName}_CampfireGlow",
                 Position = UrSiedlungMeshBuilder.CampfireLocalOffset + new Vector3(0.0f, 0.24f + slopeLift, 0.0f),
-                LightColor = Color.FromHtml("#FF8C24"),
-                LightEnergy = 0.72f,
-                OmniRange = 2.2f,
-                OmniAttenuation = 1.55f,
+                LightColor = Color.FromHtml("#FF8C32"),
+                LightEnergy = 2.75f,
+                OmniRange = 3.15f,
+                OmniAttenuation = 1.20f,
+                ShadowEnabled = false,
+            });
+            root.AddChild(new OmniLight3D
+            {
+                Name = $"{nodeName}_HutHearthGlow",
+                Position = UrSiedlungMeshBuilder.HutDoorLocalOffset + new Vector3(0.0f, 0.14f + slopeLift, 0.0f),
+                LightColor = Color.FromHtml("#FF7A24"),
+                LightEnergy = 0.90f,
+                OmniRange = 1.05f,
+                OmniAttenuation = 1.45f,
                 ShadowEnabled = false,
             });
         }

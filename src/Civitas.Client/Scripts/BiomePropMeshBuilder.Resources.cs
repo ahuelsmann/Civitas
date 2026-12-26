@@ -131,11 +131,11 @@ internal static partial class BiomePropMeshBuilder
 
     private static void AddWheatFieldBase(SurfaceTool glbShaded, SurfaceTool procShaded, Vector3 pos, uint hash, float scale)
     {
-        Color soilDark = Color.FromHtml("#7D5A2E");
-        Color furrowWarm = Color.FromHtml("#9E773B");
-        Color wheatGold = Color.FromHtml("#DFB442");
-        Color wheatStem = Color.FromHtml("#B88E38");
-        Color tieBand = Color.FromHtml("#7A5229");
+        Color soilDark = Color.FromHtml("#4A3A24");
+        Color furrowWarm = Color.FromHtml("#634E31");
+        Color wheatGold = Color.FromHtml("#9E8342");
+        Color wheatStem = Color.FromHtml("#7B6836");
+        Color tieBand = Color.FromHtml("#543B20");
 
         float fieldR = 0.44f * scale;
         // Organic tilled crop furrows growing straight out of the terrain (no flat disc base).
@@ -147,7 +147,7 @@ internal static partial class BiomePropMeshBuilder
         }
 
         float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
-        if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "wheat_sheaves_v1", pos, yaw, scale * 1.10f))
+        if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "wheat_sheaves_v1", pos, yaw, scale * 1.10f, Color.FromHtml("#8B7B54")))
         {
             return;
         }
@@ -373,9 +373,10 @@ internal static partial class BiomePropMeshBuilder
     private static void AddHardwoodLogs(SurfaceTool glbShaded, SurfaceTool procShaded, Vector3 pos, uint hash)
     {
         float yaw = ((hash >> 6) & 0xFFu) / 255.0f * MathF.Tau;
-        if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "timber_camp_v1", pos + new Vector3(0.0f, -0.01f, 0.0f), yaw, 1.15f))
+        Color nordicTimberTint = Color.FromHtml("#56664B");
+        if (PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "timber_camp_v1", pos + new Vector3(0.0f, -0.01f, 0.0f), yaw, 1.15f, nordicTimberTint))
         {
-            _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "fern_clump_v1", pos + new Vector3(-0.20f * MathF.Cos(yaw), -0.01f, -0.20f * MathF.Sin(yaw)), yaw + 0.7f, 1.0f);
+            _ = PropGlbMeshLibrary.AppendVariantToSurfaces(glbShaded, null, "fern_clump_v1", pos + new Vector3(-0.20f * MathF.Cos(yaw), -0.01f, -0.20f * MathF.Sin(yaw)), yaw + 0.7f, 1.0f, nordicTimberTint);
             return;
         }
 

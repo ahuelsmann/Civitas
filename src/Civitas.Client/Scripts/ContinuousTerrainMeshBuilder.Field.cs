@@ -614,8 +614,8 @@ internal sealed partial class ContinuousTerrainField
             float rockNoise = (PeriodicFbm(wx, worldZ, scale: 1.35f, octaves: 2, seedOff: 7.9f) - 0.5f) * 0.14f;
             float rockCoverage = Math.Clamp((mtnEnvelope * 1.65f) + (hillsN * 0.35f), 0.0f, 1.0f);
             float rockMask = SmoothStep(0.16f, 0.42f, elevAbovePlains + rockNoise) * rockCoverage;
-            Color graniteWarm = Color.FromHtml("#87796C");
-            Color graniteCool = Color.FromHtml("#6E645B");
+            Color graniteWarm = Color.FromHtml("#5B6063");
+            Color graniteCool = Color.FromHtml("#44494D");
             Color rockCol = graniteCool.Lerp(graniteWarm, Math.Clamp(0.45f + (ridgeNoise * 0.5f), 0.0f, 1.0f));
             float clampedRock = Math.Clamp(rockMask, 0.0f, 1.0f);
             finalColor = finalColor.Lerp(rockCol, clampedRock);
@@ -624,7 +624,7 @@ internal sealed partial class ContinuousTerrainField
             float volcanoSuppress = 1.0f - Math.Clamp((volcanoN * 2.5f) + (volcanoLift * 1.5f), 0.0f, 1.0f);
             float snowElevation = elevAbovePlains + (rockNoise * 0.85f) + ((ridgeNoise - 0.5f) * 0.14f);
             float snowMask = SmoothStep(1.16f, 1.50f, snowElevation) * Math.Clamp(mtnEnvelope * 1.40f, 0.0f, 1.0f) * volcanoSuppress;
-            Color snowCap = Color.FromHtml("#F2F6FA");
+            Color snowCap = Color.FromHtml("#CED6DE");
             float clampedSnow = Math.Clamp(snowMask, 0.0f, 1.0f);
             finalColor = finalColor.Lerp(snowCap, clampedSnow);
             biomeWeights.BlendTowards(BiomePbrLayer.SnowIce, clampedSnow);

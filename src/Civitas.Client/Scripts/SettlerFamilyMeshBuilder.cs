@@ -19,18 +19,18 @@ internal static class SettlerFamilyMeshBuilder
     private static ShaderMaterial? _barkWoodMaterial;
     private static ShaderMaterial? _flintStoneMaterial;
 
-    private static readonly Color CyanFaction = Color.FromHtml("#3D8E9B");
-    private static readonly Color CyanDarkRim = Color.FromHtml("#265963");
-    private static readonly Color RivalFaction = Color.FromHtml("#A64C44");
-    private static readonly Color RivalDarkRim = Color.FromHtml("#662D28");
+    private static readonly Color PlayerRing = Color.FromHtml("#5C5444");
+    private static readonly Color PlayerRingDark = Color.FromHtml("#3A352C");
+    private static readonly Color RivalFaction = Color.FromHtml("#7E3D36");
+    private static readonly Color RivalDarkRim = Color.FromHtml("#4A231F");
 
-    private static readonly Color SkinSun = Color.FromHtml("#CA9069");
-    private static readonly Color SkinShade = Color.FromHtml("#9E6B4B");
-    private static readonly Color BarkWarm = Color.FromHtml("#735137");
-    private static readonly Color BarkDark = Color.FromHtml("#442D1C");
-    private static readonly Color TorchFlameOuter = Color.FromHtml("#FF5E12");
-    private static readonly Color TorchFlameMid = Color.FromHtml("#FF9622");
-    private static readonly Color TorchFlameCore = Color.FromHtml("#FFD468");
+    private static readonly Color SkinSun = Color.FromHtml("#B88664");
+    private static readonly Color SkinShade = Color.FromHtml("#8A5E42");
+    private static readonly Color BarkWarm = Color.FromHtml("#4F3B2B");
+    private static readonly Color BarkDark = Color.FromHtml("#2E2016");
+    private static readonly Color TorchFlameOuter = Color.FromHtml("#FF4D08");
+    private static readonly Color TorchFlameMid = Color.FromHtml("#FF7D16");
+    private static readonly Color TorchFlameCore = Color.FromHtml("#FFC444");
 
     public static ArrayMesh GetMesh(bool hasFireTech, bool isPlayerUnit)
     {
@@ -88,23 +88,23 @@ internal static class SettlerFamilyMeshBuilder
         {
             EnsureMaterials();
             var mesh = new ArrayMesh();
-            int idx = 0;
 
-            Skin.Commit(mesh);
-            mesh.SurfaceSetMaterial(idx++, _matteSkinMaterial!);
-
-            Fur.Commit(mesh);
-            mesh.SurfaceSetMaterial(idx++, _matteFurMaterial!);
-
-            Wood.Commit(mesh);
-            mesh.SurfaceSetMaterial(idx++, _barkWoodMaterial!);
-
-            Stone.Commit(mesh);
-            mesh.SurfaceSetMaterial(idx++, _flintStoneMaterial!);
-
-            Emissive.Commit(mesh);
-            mesh.SurfaceSetMaterial(idx, UnitPbrMaterialLibrary.GetEmissiveMaterial(1.36f));
+            CommitSurfaceIfNonEmpty(Skin, mesh, _matteSkinMaterial!);
+            CommitSurfaceIfNonEmpty(Fur, mesh, _matteFurMaterial!);
+            CommitSurfaceIfNonEmpty(Wood, mesh, _barkWoodMaterial!);
+            CommitSurfaceIfNonEmpty(Stone, mesh, _flintStoneMaterial!);
+            CommitSurfaceIfNonEmpty(Emissive, mesh, UnitPbrMaterialLibrary.GetEmissiveMaterial(1.50f));
             return mesh;
+        }
+
+        private static void CommitSurfaceIfNonEmpty(SurfaceTool tool, ArrayMesh mesh, Material material)
+        {
+            int index = mesh.GetSurfaceCount();
+            tool.Commit(mesh);
+            if (mesh.GetSurfaceCount() > index)
+            {
+                mesh.SurfaceSetMaterial(index, material);
+            }
         }
 
         public void Dispose()
@@ -169,11 +169,11 @@ internal static class SettlerFamilyMeshBuilder
     {
         using var b = new WildlingMeshBatch();
 
-        Color factionAccent = isPlayerUnit ? CyanFaction : RivalFaction;
-        Color factionDark = isPlayerUnit ? CyanDarkRim : RivalDarkRim;
+        Color factionAccent = isPlayerUnit ? PlayerRing : RivalFaction;
+        Color factionDark = isPlayerUnit ? PlayerRingDark : RivalDarkRim;
 
-        HexMeshBuilder.AddFlatRing(b.Emissive, new Vector3(0.0f, 0.008f, 0.0f), 0.39f, 0.44f, 0.020f, 24, factionAccent);
-        HexMeshBuilder.AddFlatRing(b.Stone, new Vector3(0.0f, 0.008f, 0.0f), 0.35f, 0.39f, 0.020f, 24, factionDark);
+        HexMeshBuilder.AddFlatRing(b.Stone, new Vector3(0.0f, 0.008f, 0.0f), 0.39f, 0.42f, 0.018f, 24, factionAccent);
+        HexMeshBuilder.AddFlatRing(b.Stone, new Vector3(0.0f, 0.008f, 0.0f), 0.365f, 0.39f, 0.018f, 24, factionDark);
 
         BuildFather(b, new Vector3(-0.09f, 0.020f, 0.13f), hasFireTech, factionAccent);
         BuildMother(b, new Vector3(0.10f, 0.020f, 0.06f), hasFireTech, factionAccent);
@@ -189,14 +189,14 @@ internal static class SettlerFamilyMeshBuilder
         const float yaw = 0.28f;
         Vector3 Local(float lx, float ly, float lz) => RotateYaw(origin, yaw, lx, ly, lz);
 
-        Color rawhide = Color.FromHtml("#784B2D");
-        Color rawhideDark = Color.FromHtml("#472B19");
-        Color wolfFur = Color.FromHtml("#3E3026");
-        Color wolfTips = Color.FromHtml("#75685B");
-        Color legWrap = Color.FromHtml("#8B6E50");
-        Color leather = Color.FromHtml("#3E2414");
-        Color hair = Color.FromHtml("#331F14");
-        Color dyedHide = factionAccent.Lerp(rawhide, 0.30f);
+        Color rawhide = Color.FromHtml("#4A3D31");
+        Color rawhideDark = Color.FromHtml("#2B231C");
+        Color wolfFur = Color.FromHtml("#2D2926");
+        Color wolfTips = Color.FromHtml("#686159");
+        Color legWrap = Color.FromHtml("#594E43");
+        Color leather = Color.FromHtml("#271F18");
+        Color hair = Color.FromHtml("#211914");
+        Color dyedHide = factionAccent.Lerp(rawhide, 0.45f);
 
         // Striding legs with fur-rimmed rawhide leg wraps & moccasins
         AddArticulatedLimb(b.Skin, Local(-0.028f, 0.155f, 0.006f), Local(-0.032f, 0.082f, 0.034f), Local(-0.030f, 0.004f, 0.024f), 0.020f, 0.016f, 0.013f, SkinShade, legWrap, leather);
@@ -239,13 +239,13 @@ internal static class SettlerFamilyMeshBuilder
         const float yaw = -0.24f;
         Vector3 Local(float lx, float ly, float lz) => RotateYaw(origin, yaw, lx, ly, lz);
 
-        Color deerskin = Color.FromHtml("#7D4B2C");
-        Color deerskinDark = Color.FromHtml("#4F2F1C");
-        Color foxMantle = Color.FromHtml("#5B3C2B");
-        Color foxTips = Color.FromHtml("#9E8D76");
-        Color hair = Color.FromHtml("#2F1D14");
-        Color leather = Color.FromHtml("#432917");
-        Color dyedSash = factionAccent.Lerp(deerskinDark, 0.28f);
+        Color deerskin = Color.FromHtml("#504337");
+        Color deerskinDark = Color.FromHtml("#312922");
+        Color foxMantle = Color.FromHtml("#3C332B");
+        Color foxTips = Color.FromHtml("#786D61");
+        Color hair = Color.FromHtml("#201814");
+        Color leather = Color.FromHtml("#292019");
+        Color dyedSash = factionAccent.Lerp(deerskinDark, 0.45f);
 
         AddArticulatedLimb(b.Skin, Local(-0.020f, 0.135f, 0.006f), Local(-0.022f, 0.068f, 0.026f), Local(-0.020f, 0.004f, 0.020f), 0.015f, 0.012f, 0.010f, SkinShade, deerskinDark, leather);
         AddArticulatedLimb(b.Skin, Local(0.020f, 0.135f, -0.006f), Local(0.022f, 0.068f, -0.014f), Local(0.020f, 0.004f, -0.032f), 0.015f, 0.012f, 0.010f, SkinShade, deerskinDark, leather);
@@ -283,10 +283,10 @@ internal static class SettlerFamilyMeshBuilder
         const float yaw = -0.38f;
         Vector3 Local(float lx, float ly, float lz) => RotateYaw(origin, yaw, lx, ly, lz);
 
-        Color fawnPelt = Color.FromHtml("#8C5B36");
-        Color fawnDark = Color.FromHtml("#5B3920");
-        Color hair = Color.FromHtml("#664127");
-        Color dyedCord = factionAccent.Lerp(fawnPelt, 0.35f);
+        Color fawnPelt = Color.FromHtml("#584A3C");
+        Color fawnDark = Color.FromHtml("#362D24");
+        Color hair = Color.FromHtml("#3A2C21");
+        Color dyedCord = factionAccent.Lerp(fawnPelt, 0.45f);
 
         AddArticulatedLimb(b.Skin, Local(-0.015f, 0.088f, 0.0f), Local(-0.016f, 0.052f, 0.024f), Local(-0.015f, 0.012f, 0.016f), 0.012f, 0.009f, 0.008f, SkinSun, SkinShade, SkinShade);
         AddArticulatedLimb(b.Skin, Local(0.015f, 0.088f, 0.0f), Local(0.016f, 0.048f, -0.010f), Local(0.015f, 0.004f, -0.028f), 0.012f, 0.009f, 0.008f, SkinSun, SkinShade, SkinShade);
@@ -307,13 +307,13 @@ internal static class SettlerFamilyMeshBuilder
         const float yaw = -2.02f;
         Vector3 Local(float lx, float ly, float lz) => RotateYaw(origin, yaw, lx, ly, lz);
 
-        Color coatTop = Color.FromHtml("#797066");
-        Color coatDark = Color.FromHtml("#4F4840");
-        Color belly = Color.FromHtml("#A69B8A");
-        Color hoof = Color.FromHtml("#2E2924");
-        Color hideBlanket = Color.FromHtml("#7C5336");
-        Color furBundle = Color.FromHtml("#594435");
-        Color dyedStrap = factionAccent.Lerp(hideBlanket, 0.35f);
+        Color coatTop = Color.FromHtml("#57524C");
+        Color coatDark = Color.FromHtml("#35312C");
+        Color belly = Color.FromHtml("#7A7368");
+        Color hoof = Color.FromHtml("#221F1B");
+        Color hideBlanket = Color.FromHtml("#4A3B2E");
+        Color furBundle = Color.FromHtml("#3A322A");
+        Color dyedStrap = factionAccent.Lerp(hideBlanket, 0.45f);
 
         AddArticulatedLimb(b.Fur, Local(0.068f, 0.130f, -0.028f), Local(0.078f, 0.072f, -0.028f), Local(0.092f, 0.008f, -0.028f), 0.018f, 0.012f, 0.010f, coatTop, coatDark, coatDark);
         AddArticulatedLimb(b.Fur, Local(0.068f, 0.130f, 0.028f), Local(0.062f, 0.072f, 0.028f), Local(0.056f, 0.008f, 0.028f), 0.018f, 0.012f, 0.010f, coatTop, coatDark, coatDark);
@@ -356,11 +356,11 @@ internal static class SettlerFamilyMeshBuilder
         const float yaw = -0.82f;
         Vector3 Local(float lx, float ly, float lz) => RotateYaw(origin, yaw, lx, ly, lz);
 
-        Color woolLight = Color.FromHtml("#DDD2BC");
-        Color woolMid = Color.FromHtml("#B5A78D");
-        Color woolDark = Color.FromHtml("#7F7059");
-        Color faceDark = Color.FromHtml("#3A2F27");
-        Color hornCol = Color.FromHtml("#7B664A");
+        Color woolLight = Color.FromHtml("#B2ACA0");
+        Color woolMid = Color.FromHtml("#8A8377");
+        Color woolDark = Color.FromHtml("#59534A");
+        Color faceDark = Color.FromHtml("#29241F");
+        Color hornCol = Color.FromHtml("#665743");
 
         ReadOnlySpan<(float Lx, float Lz, float Stride)> legs =
         [

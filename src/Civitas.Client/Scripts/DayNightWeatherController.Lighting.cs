@@ -247,8 +247,10 @@ internal sealed partial class DayNightWeatherController
             worldEnvironment.TonemapAgxContrast = skin.TonemapAgxContrast;
             worldEnvironment.SsaoEnabled = true;
 
-            bool enablePlanetFog = !isCityScale && !isSymbolic2DMode && useExoticMood && mood!.FogEnabled;
-            if (enablePlanetFog)
+            bool enableExoticFog = !isCityScale && !isSymbolic2DMode && useExoticMood && mood!.FogEnabled;
+            bool enableEarthNordicMist = !isCityScale && !isSymbolic2DMode && !useExoticMood &&
+                _activePlanetTheme?.Archetype == PlanetVisualArchetype.Earth;
+            if (enableExoticFog)
             {
                 Color baseFog = mood!.FogLightColor.ToGodotColor();
                 Color nightFog = baseFog.Lerp(nightBg, 0.45f);
@@ -262,6 +264,20 @@ internal sealed partial class DayNightWeatherController
                 // BGMode.Color has no Sky background resource, so FogAerialPerspective has no visual effect.
                 worldEnvironment.FogAerialPerspective = 0.0f;
                 worldEnvironment.FogSkyAffect = mood.FogSkyAffect;
+            }
+            else if (enableEarthNordicMist)
+            {
+                Color baseFog = Color.FromHtml("#44566A");
+                Color nightFog = baseFog.Lerp(nightBg, 0.55f);
+                worldEnvironment.FogEnabled = true;
+                worldEnvironment.FogMode = Godot.Environment.FogModeEnum.Exponential;
+                worldEnvironment.FogLightColor = (baseFog * dayWeight)
+                    + (baseFog.Lerp(duskBg, 0.35f) * duskWeight)
+                    + (nightFog * nightWeight)
+                    + (baseFog.Lerp(dawnBg, 0.30f) * dawnWeight);
+                worldEnvironment.FogDensity = AlienPlanetFogCalculator.ComputeZoomScaledFogDensity(0.0020f, orthoSize);
+                worldEnvironment.FogAerialPerspective = 0.0f;
+                worldEnvironment.FogSkyAffect = 0.0f;
             }
             else
             {
@@ -402,7 +418,7 @@ internal sealed partial class DayNightWeatherController
         float t = (float)_elapsedSeconds;
         float globalFlicker = 0.92f + (0.08f * MathF.Sin(t * 9.3f)) + (0.05f * MathF.Cos(t * 17.1f));
 
-        _ancientFlameMaterial.EmissionEnergyMultiplier = (0.18f + (nightFactor * 2.25f)) * globalFlicker;
+        _ancientFlameMaterial.EmissionEnergyMultiplier = (1.55f + (nightFactor * 1.45f)) * globalFlicker;
         _streetLightGlowMaterial.EmissionEnergyMultiplier = 0.06f + (nightFactor * 2.15f);
         _modernSkylineGlowMaterial.EmissionEnergyMultiplier = 0.12f + (nightFactor * 2.05f);
 

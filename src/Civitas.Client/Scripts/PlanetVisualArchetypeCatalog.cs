@@ -106,14 +106,14 @@ internal static class PlanetVisualArchetypeCatalog
 {
     private static readonly PlanetVisualTheme EarthTheme = new(
         PlanetVisualArchetype.Earth, SphereShaderMode.OceanArchipelago,
-        Color.FromHtml("#1D4ED8"), Color.FromHtml("#22C55E"), Color.FromHtml("#F8FAFC"), Color.FromHtml("#06B6D4"),
-        Color.FromHtml("#38BDF8"), 1.35f, true, Color.FromHtml("#F8FAFC"),
+        Color.FromHtml("#1B436E"), Color.FromHtml("#3D4E35"), Color.FromHtml("#D8E2EA"), Color.FromHtml("#4E6278"),
+        Color.FromHtml("#6B8CA8"), 1.15f, true, Color.FromHtml("#C8D4E0"),
         false, Colors.White, Colors.White, 0.0f, 0.44f, 12.0f,
         true, SurfaceFluidMode.Ocean,
-        Color.FromHtml("#124885"), Color.FromHtml("#3DE6EC"), Color.FromHtml("#1D78B8"), Color.FromHtml("#F2FAFF"), 0.12f,
-        Color.FromHtml("#7A7269"), 0.24f, 0.85f,
-        Color.FromHtml("#2B4870"), Color.FromHtml("#8FB2DB"), Color.FromHtml("#FFF7E8"),
-        Color.FromHtml("#DAE5F2"), Color.FromHtml("#F1F6FC"), Color.FromHtml("#A4B8D0"), Color.FromHtml("#7FA2C9"));
+        Color.FromHtml("#0E2A42"), Color.FromHtml("#286B78"), Color.FromHtml("#174B63"), Color.FromHtml("#C8D4DE"), 0.06f,
+        Color.FromHtml("#565B5E"), 0.34f, 0.88f,
+        Color.FromHtml("#182433"), Color.FromHtml("#4E6278"), Color.FromHtml("#B8CBE0"),
+        Color.FromHtml("#98AAB8"), Color.FromHtml("#C2D0DC"), Color.FromHtml("#5E6F82"), Color.FromHtml("#4E6278"));
 
     private static readonly PlanetVisualTheme MarsTheme = new(
         PlanetVisualArchetype.Mars, SphereShaderMode.DesertMars,

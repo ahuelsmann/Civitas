@@ -216,7 +216,13 @@ internal static partial class BiomePropMeshBuilder
                     };
                     float wy = field.SampleSurfaceHeight(wx, wz);
                     float yaw = ((hHill >> 8) & 0xFFu) / 255.0f * MathF.Tau;
-                    AddClusterEntry(chunks, hillKind, chunkX, chunkZ, wx, wy - 0.02f, wz, yaw, s, Colors.White, Colors.White);
+                    Color hillTint = hillKind switch
+                    {
+                        BiomeClusterKind.AlpinePine => Color.FromHtml("#4A5C48"),
+                        BiomeClusterKind.StoneAgeStoneCircle or BiomeClusterKind.StoneAgeDolmen => Color.FromHtml("#6E746C"),
+                        _ => Color.FromHtml("#7B827C"),
+                    };
+                    AddClusterEntry(chunks, hillKind, chunkX, chunkZ, wx, wy - 0.02f, wz, yaw, s, hillTint, Colors.White);
                 }
             }
 
@@ -307,7 +313,12 @@ internal static partial class BiomePropMeshBuilder
                 if (kind is { } grassKind)
                 {
                     float s = 0.88f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.34f);
-                    if (TryAddCenterClearedLandmark(chunks, grassKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, Colors.White, Colors.White, out float lx, out float lz))
+                    Color grassPropTint = grassKind switch
+                    {
+                        BiomeClusterKind.StoneAgeHut or BiomeClusterKind.StoneAgeTent or BiomeClusterKind.StoneAgeCampfire => Color.FromHtml("#5B634E"),
+                        _ => Color.FromHtml("#787E74"),
+                    };
+                    if (TryAddCenterClearedLandmark(chunks, grassKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, grassPropTint, Colors.White, out float lx, out float lz))
                     {
                         tileOccupied[tileOccupiedCount++] = new Vector3(lx, lz, 0.34f * s);
                     }
@@ -341,7 +352,10 @@ internal static partial class BiomePropMeshBuilder
                 if (kind is { } coldKind)
                 {
                     float s = 0.84f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.36f);
-                    if (TryAddCenterClearedLandmark(chunks, coldKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, Colors.White, Colors.White, out float lx, out float lz))
+                    Color coldTint = coldKind is BiomeClusterKind.TundraBorealPines or BiomeClusterKind.AlpinePine
+                        ? Color.FromHtml("#4A5C48")
+                        : Color.FromHtml("#78807D");
+                    if (TryAddCenterClearedLandmark(chunks, coldKind, field, hexCenter, hexRadius, tileBaseAngle, rng, chunkX, chunkZ, s, coldTint, Colors.White, out float lx, out float lz))
                     {
                         tileOccupied[tileOccupiedCount++] = new Vector3(lx, lz, 0.34f * s);
                     }
