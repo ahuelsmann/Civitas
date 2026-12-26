@@ -245,7 +245,7 @@ internal sealed partial class DayNightWeatherController
             worldEnvironment.TonemapWhite = skin.TonemapWhite;
             worldEnvironment.TonemapAgxWhite = skin.TonemapWhite;
             worldEnvironment.TonemapAgxContrast = skin.TonemapAgxContrast;
-            worldEnvironment.SsaoEnabled = true;
+            worldEnvironment.SsaoEnabled = activeScale != MapScale.Planet || isSymbolic2DMode;
 
             bool enableExoticFog = !isCityScale && !isSymbolic2DMode && useExoticMood && mood!.FogEnabled;
             bool enableEarthNordicMist = !isCityScale && !isSymbolic2DMode && !useExoticMood &&

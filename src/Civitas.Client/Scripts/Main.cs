@@ -324,6 +324,7 @@ public partial class Main : Node3D
             }
         }
 
+        ApplyPlanetGraphicsPreset(activeScale == MapScale.Planet && !_isSymbolic2DMode);
         _sceneBuilder.UpdateSelectionVisualPulse(_elapsedSeconds, anyUnitSelected);
         _sceneBuilder.UpdateSpaceVisuals(delta, _elapsedSeconds, activeScale, _cameraRig.OrthoSize, _cameraRig.WrappedRenderTargetPosition);
         TrackActiveZoomForPrewarm(_cameraRig.OrthoSize);
@@ -680,7 +681,7 @@ public partial class Main : Node3D
             _worldEnvironment.TonemapWhite = skin.TonemapWhite;
             _worldEnvironment.TonemapAgxWhite = skin.TonemapWhite;
             _worldEnvironment.TonemapAgxContrast = skin.TonemapAgxContrast;
-            _worldEnvironment.SsaoEnabled = !isSpace;
+            _worldEnvironment.SsaoEnabled = !isSpace && (activeScale != MapScale.Planet || _isSymbolic2DMode);
             _worldEnvironment.FogEnabled = false;
             _worldEnvironment.FogDensity = 0.0f;
             _worldEnvironment.AdjustmentBrightness = skin.AdjustmentBrightness;

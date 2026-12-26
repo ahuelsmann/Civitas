@@ -6,6 +6,42 @@ namespace Civitas.Client;
 
 public partial class Main
 {
+    private (Viewport.Msaa Msaa, Viewport.Scaling3DModeEnum ScalingMode, float Scale,
+        DirectionalLight3D.ShadowMode ShadowMode, float ShadowDistance)? _graphicsBeforePlanetPreset;
+
+    private void ApplyPlanetGraphicsPreset(bool usePreset)
+    {
+        if (usePreset == _graphicsBeforePlanetPreset.HasValue)
+        {
+            return;
+        }
+
+        Viewport viewport = GetViewport();
+        if (usePreset)
+        {
+            _graphicsBeforePlanetPreset = (viewport.Msaa3D, viewport.Scaling3DMode, viewport.Scaling3DScale,
+                _sunLight.DirectionalShadowMode, _sunLight.DirectionalShadowMaxDistance);
+            viewport.Msaa3D = Viewport.Msaa.Msaa2X;
+            if (RenderingServer.GetCurrentRenderingMethod() == "forward_plus")
+            {
+                viewport.Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr;
+            }
+
+            viewport.Scaling3DScale = 0.75f;
+            _sunLight.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
+            _sunLight.DirectionalShadowMaxDistance = 90f;
+        }
+        else if (_graphicsBeforePlanetPreset is { } previous)
+        {
+            viewport.Msaa3D = previous.Msaa;
+            viewport.Scaling3DMode = previous.ScalingMode;
+            viewport.Scaling3DScale = previous.Scale;
+            _sunLight.DirectionalShadowMode = previous.ShadowMode;
+            _sunLight.DirectionalShadowMaxDistance = previous.ShadowDistance;
+            _graphicsBeforePlanetPreset = null;
+        }
+    }
+
     private const string LegacyLanguagePreferenceUserPath = "user://language.txt";
 
     private readonly object _settingsSaveStateLock = new();
