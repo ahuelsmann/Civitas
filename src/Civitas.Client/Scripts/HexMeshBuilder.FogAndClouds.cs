@@ -75,7 +75,7 @@ internal static partial class HexMeshBuilder
 
             return vis == VisibilityState.Unexplored
                 ? ComputeUnexploredFogSurfaceY(baseH)
-                : baseH + 0.22f;
+                : MathF.Max(baseH + 0.55f, 1.15f);
         }
 
         Span<Color> cornerColors = stackalloc Color[6];
@@ -92,6 +92,7 @@ internal static partial class HexMeshBuilder
                 VisibilityState selfVis = SampleVisibility(coord);
 
                 bool touchesNonVisible = selfVis != VisibilityState.Visible;
+                bool touchesUnexplored = selfVis == VisibilityState.Unexplored;
                 for (int d = 0; d < 6; d++)
                 {
                     HexCoord nCoord = coord.Neighbor((HexDirection)d);
@@ -102,6 +103,11 @@ internal static partial class HexMeshBuilder
                     {
                         touchesNonVisible = true;
                     }
+
+                    if (nVis == VisibilityState.Unexplored)
+                    {
+                        touchesUnexplored = true;
+                    }
                 }
 
                 if (!touchesNonVisible)
@@ -109,7 +115,11 @@ internal static partial class HexMeshBuilder
                     continue;
                 }
 
-                float selfH = SampleSurfaceHeight(coord, selfVis);
+                // Keep unexplored frontier tiles on the same smooth horizontal cloud-deck plane so the
+                // camera never sees a steep 3D geometric triangle cliff along the fog-of-war edge.
+                float selfH = touchesUnexplored && !isFlat2D
+                    ? ComputeUnexploredFogSurfaceY(SampleSurfaceHeight(coord, VisibilityState.Visible) - 0.55f)
+                    : SampleSurfaceHeight(coord, selfVis);
                 float centerUnexp = selfVis == VisibilityState.Unexplored ? 1.0f : 0.0f;
                 float centerExp = selfVis == VisibilityState.Explored ? 1.0f : 0.0f;
 
@@ -140,7 +150,7 @@ internal static partial class HexMeshBuilder
                         ? sampleWorldHeight(cornerX, cornerZ) + 0.24f
                         : (selfH + hPrev + hNext) / 3.0f;
                     float maxUnexpH = MathF.Max(selfH, MathF.Max(hPrev, hNext));
-                    float cornerY = unexpCount > 0
+                    float cornerY = (unexpCount > 0 || touchesUnexplored) && !isFlat2D
                         ? MathF.Max(avgCornerH, maxUnexpH)
                         : avgCornerH;
                     cornerPositions[k] = new Vector3(cornerX, cornerY, cornerZ);

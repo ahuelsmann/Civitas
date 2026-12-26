@@ -150,9 +150,9 @@ internal static class TerrainDetailShaderFactory
             float fine_n = noise3d(to_cylindrical(v_world_pos, 5.40));
 
             float up_dot = clamp(v_world_normal.y, 0.0, 1.0);
-            float slope_mask = 1.0 - smoothstep(0.46, 0.84, up_dot);
-            float rock_breakup = smoothstep(0.32, 0.72, mid_n);
-            float rock_blend = slope_mask * slope_rock_strength * mix(0.65, 1.0, rock_breakup);
+            float slope_mask = 1.0 - smoothstep(0.54, 0.88, up_dot);
+            float rock_breakup = smoothstep(0.28, 0.72, mid_n);
+            float rock_blend = slope_mask * slope_rock_strength * mix(0.68, 1.0, rock_breakup);
 
             float w[12];
             w[0] = max(v_biome_w0.x, 0.0);
@@ -268,14 +268,16 @@ internal static class TerrainDetailShaderFactory
             float tex_ao = tex_props.b;
 
             float grain = (macro_n - 0.5) * 0.55 + (mid_n - 0.5) * 0.30 + (fine_n - 0.5) * 0.15;
+            float damp_patch = smoothstep(0.32, 0.68, macro_n * 0.65 + mid_n * 0.35);
             vec3 warm_shift = vec3(
-                1.0 + grain * detail_strength * 1.15,
-                1.0 + grain * detail_strength,
-                1.0 + grain * detail_strength * 0.85);
+                1.0 + grain * detail_strength * 1.10,
+                1.0 + grain * detail_strength * 1.05,
+                1.0 + grain * detail_strength * 0.88);
             vec3 tex_lin = pow(max(tex_albedo, vec3(0.0)), vec3(2.2));
-            vec3 detail_factor = clamp(tex_lin * 3.85, vec3(0.26), vec3(1.92));
+            vec3 detail_factor = clamp(tex_lin * 3.85, vec3(0.24), vec3(1.95));
             vec3 albedo = base_lin * warm_shift * mix(vec3(1.0), detail_factor, tex_albedo_strength);
-            albedo = mix(albedo, rock_tint * (0.85 + 0.30 * tex_lin.r) * (0.90 + 0.22 * macro_n), rock_blend);
+            albedo *= mix(0.84, 1.06, damp_patch);
+            albedo = mix(albedo, rock_tint * (0.78 + 0.38 * tex_lin.r) * (0.84 + 0.28 * macro_n), rock_blend);
 
             float eps = 0.06;
             float n_0 = noise3d(to_cylindrical(v_world_pos, 3.4));
@@ -291,11 +293,11 @@ internal static class TerrainDetailShaderFactory
 
             // Preserve crisp sunlit greens, golden sand, clean alpine snow, and rich exotic contrast within AgX headroom.
             ALBEDO = clamp(albedo, vec3(0.015), vec3(0.88));
-            ROUGHNESS = clamp(mix(base_roughness, tex_rough, tex_rough_strength) + (mid_n - 0.5) * 0.04, 0.14, 0.96);
+            ROUGHNESS = clamp(mix(base_roughness, tex_rough, tex_rough_strength) + (damp_patch - 0.5) * 0.14 + (mid_n - 0.5) * 0.06, 0.14, 0.96);
             METALLIC = 0.0;
-            SPECULAR = clamp(0.18 + (tex_sparkle * 0.64), 0.18, 0.85);
-            AO = clamp(mix(1.0, tex_ao, tex_ao_strength), 0.30, 1.0);
-            AO_LIGHT_AFFECT = 0.34;
+            SPECULAR = clamp(0.18 + (tex_sparkle * 0.64) + (1.0 - damp_patch) * 0.08, 0.18, 0.85);
+            AO = clamp(mix(1.0, tex_ao, tex_ao_strength), 0.24, 1.0);
+            AO_LIGHT_AFFECT = 0.52;
 
             float pulse = 0.82 + 0.18 * sin(mod(TIME, 3600.0) * 1.85 + macro_n * 6.0);
             vec3 lava_em = vec3(1.0, 0.32, 0.04) * (lava_em_mask * norm_used) * lava_glow_strength * pulse;
@@ -316,7 +318,7 @@ internal static class TerrainDetailShaderFactory
             PlanetBodyKind.DesertWorld => Color.FromHtml("#733F2E"),
             PlanetBodyKind.Volcanic => Color.FromHtml("#5C3524"),
             PlanetBodyKind.Moon => Color.FromHtml("#646C78"),
-            _ => Color.FromHtml("#7A7269"),
+            _ => Color.FromHtml("#525A60"),
         });
 
         float slopeRockStrength = visualTheme?.SlopeRockStrength ?? (bodyKind switch
@@ -324,7 +326,7 @@ internal static class TerrainDetailShaderFactory
             PlanetBodyKind.Moon => 0.28f,
             PlanetBodyKind.DesertWorld => 0.34f,
             PlanetBodyKind.Volcanic => 0.38f,
-            _ => 0.30f,
+            _ => 0.52f,
         });
 
         float baseRoughness = visualTheme?.BaseRoughness ?? 0.85f;
@@ -379,24 +381,24 @@ internal static class TerrainDetailShaderFactory
 
         if (isPbrTextured)
         {
-            material.SetShaderParameter("detail_strength", 0.14f);
-            material.SetShaderParameter("micro_normal_strength", 0.024f);
-            material.SetShaderParameter("tex_normal_strength", fullNormal);
-            material.SetShaderParameter("tex_albedo_strength", 0.72f);
-            material.SetShaderParameter("tex_rough_strength", 0.84f);
-            material.SetShaderParameter("tex_ao_strength", 0.72f);
-            material.SetShaderParameter("texture_tile_scale", 0.64f);
+            material.SetShaderParameter("detail_strength", 0.20f);
+            material.SetShaderParameter("micro_normal_strength", 0.038f);
+            material.SetShaderParameter("tex_normal_strength", fullNormal * 1.18f);
+            material.SetShaderParameter("tex_albedo_strength", 0.76f);
+            material.SetShaderParameter("tex_rough_strength", 0.86f);
+            material.SetShaderParameter("tex_ao_strength", 0.78f);
+            material.SetShaderParameter("texture_tile_scale", 0.66f);
         }
         else
         {
             bool isEarthLike = archetype is PlanetVisualArchetype.Earth or PlanetVisualArchetype.OceanWorld;
-            material.SetShaderParameter("detail_strength", 0.12f);
-            material.SetShaderParameter("micro_normal_strength", 0.020f);
-            material.SetShaderParameter("tex_normal_strength", isEarthLike ? 0.44f : fullNormal * 0.56f);
-            material.SetShaderParameter("tex_albedo_strength", isEarthLike ? 0.18f : 0.28f);
-            material.SetShaderParameter("tex_rough_strength", 0.38f);
-            material.SetShaderParameter("tex_ao_strength", 0.34f);
-            material.SetShaderParameter("texture_tile_scale", 0.44f);
+            material.SetShaderParameter("detail_strength", 0.22f);
+            material.SetShaderParameter("micro_normal_strength", 0.042f);
+            material.SetShaderParameter("tex_normal_strength", isEarthLike ? 1.15f : fullNormal * 0.85f);
+            material.SetShaderParameter("tex_albedo_strength", isEarthLike ? 0.56f : 0.45f);
+            material.SetShaderParameter("tex_rough_strength", 0.72f);
+            material.SetShaderParameter("tex_ao_strength", 0.68f);
+            material.SetShaderParameter("texture_tile_scale", 0.62f);
         }
     }
 }

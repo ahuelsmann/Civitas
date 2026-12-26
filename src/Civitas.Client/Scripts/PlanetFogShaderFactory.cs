@@ -140,18 +140,18 @@ internal static class PlanetFogShaderFactory
             float wisp = clamp((raw_wisp - 0.25) / 0.50, 0.0, 1.0);
             float billow_height = clamp(deck * 0.48 + cumulus * 0.38 + wisp * 0.14, 0.0, 1.0);
 
-            // Feathered organic frontier erosion with puffy cloud fingers + dense billowing deck inside Unexplored.
-            float frontier_erode = unexp_mask * 1.40 - (1.0 - billow_height) * 0.86;
-            float frontier_edge = unexp_mask > 0.20 ? mix(0.025, 1.0, smoothstep(0.20, 0.34, unexp_mask)) : 0.0;
-            float frontier_alpha = max(smoothstep(0.06, 0.56, frontier_erode), mix(0.22, 0.46, billow_height)) * frontier_edge;
-            float deep_cover = smoothstep(0.70, 0.98, unexp_mask);
-            float cloud_opacity = mix(0.90, 0.99, clamp(deck * 0.60 + cumulus * 0.40, 0.0, 1.0));
+            // Soft, atmospheric frontier erosion so unexplored edges drift like rolling Nordic mist (no hard sawtooth wall).
+            float edge_fade = smoothstep(0.03, 0.48, unexp_mask);
+            float frontier_erode = unexp_mask * 1.42 - (1.0 - billow_height) * 0.78;
+            float frontier_alpha = smoothstep(-0.04, 0.62, frontier_erode) * edge_fade;
+            float deep_cover = smoothstep(0.52, 0.86, unexp_mask);
+            float cloud_opacity = mix(0.92, 0.99, clamp(deck * 0.60 + cumulus * 0.40, 0.0, 1.0));
             float unexp_alpha = max(frontier_alpha * cloud_opacity, deep_cover * cloud_opacity);
 
             // Delicate atmospheric haze on Explored tiles so terrain, rivers, and landmarks remain crisp.
-            float exp_erode = exp_mask * 1.04 - (1.0 - cumulus) * 0.22;
-            float exp_feathered = smoothstep(0.04, 0.88, exp_erode) * smoothstep(0.01, 0.16, exp_mask);
-            float exp_alpha = exp_feathered * mix(0.14, 0.22, deck * 0.60 + wisp * 0.40);
+            float exp_erode = exp_mask * 1.04 - (1.0 - cumulus) * 0.24;
+            float exp_feathered = smoothstep(0.04, 0.90, exp_erode) * smoothstep(0.01, 0.20, exp_mask);
+            float exp_alpha = exp_feathered * mix(0.11, 0.19, deck * 0.60 + wisp * 0.40);
 
             float alpha = clamp(max(unexp_alpha, exp_alpha), 0.0, 0.99);
             if (alpha <= 0.003)
@@ -283,12 +283,12 @@ internal static class PlanetFogShaderFactory
             float detail = clamp((raw_detail - 0.25) / 0.50, 0.0, 1.0);
             float organic = clamp(mist * 0.68 + detail * 0.32, 0.0, 1.0);
 
-            // Soft feathered erosion for Unexplored borders with opaque 0.90-0.99 cloud cover inside Unexplored tiles.
-            float unexp_feathered = smoothstep(0.03, 0.96, unexp_mask * 1.06 - (1.0 - organic) * 0.36);
-            float deep_cover = smoothstep(0.68, 0.96, unexp_mask);
-            float cloud_opacity = mix(0.90, 0.99, mist);
-            float unexp_edge = unexp_mask > 0.20 ? mix(0.025, 1.0, smoothstep(0.20, 0.34, unexp_mask)) : 0.0;
-            float unexp_alpha = max(max(unexp_feathered * mix(0.76, 0.92, mist), mix(0.26, 0.52, mist)), deep_cover * cloud_opacity) * unexp_edge;
+            // Soft feathered erosion for Unexplored borders with smooth atmospheric roll-off (no hard polygon edge).
+            float unexp_edge = smoothstep(0.02, 0.56, unexp_mask);
+            float unexp_feathered = smoothstep(-0.04, 0.86, unexp_mask * 1.18 - (1.0 - organic) * 0.46);
+            float deep_cover = smoothstep(0.60, 0.96, unexp_mask);
+            float cloud_opacity = mix(0.88, 0.98, mist);
+            float unexp_alpha = max(unexp_feathered * mix(0.74, 0.92, mist) * unexp_edge, deep_cover * cloud_opacity);
 
             // Delicate atmospheric haze (~0.23-0.31) for Explored tiles so landmarks remain crisp and readable.
             float exp_feathered = smoothstep(0.03, 0.90, exp_mask * 1.02 - (1.0 - mist) * 0.24);
@@ -329,7 +329,7 @@ internal static class PlanetFogShaderFactory
                 RenderPriority = 2,
             };
             cloudMat.SetShaderParameter("wrap_period_x", effectivePeriod);
-            cloudMat.SetShaderParameter("noise_scale", 0.145f);
+            cloudMat.SetShaderParameter("noise_scale", 0.22f);
             cloudMat.SetShaderParameter("wind_speed_x", 0.24f);
             cloudMat.SetShaderParameter("shader_time", 0.0f);
             bool isBioAlien = visualTheme?.Archetype == PlanetVisualArchetype.BioAlienWorld;

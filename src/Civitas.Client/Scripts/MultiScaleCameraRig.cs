@@ -20,8 +20,8 @@ public partial class MultiScaleCameraRig : Node3D
     private const float PitchDegreesPerSecond = 55.0f;
     private const float MouseRotateSensitivity = 0.28f;
     private const float MousePitchSensitivity = 0.22f;
-    private const float BlendSpeed = 10.0f;
-    private const float ZoomInFactor = 0.88f;
+    private const float BlendSpeed = 12.5f;
+    private const float ZoomInFactor = 0.73f;
     private const float RayNormalEpsilon = 1e-4f;
 
     private const float CityMinOrthoSize = 2.2f;

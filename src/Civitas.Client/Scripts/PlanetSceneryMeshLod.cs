@@ -2,7 +2,7 @@ using Godot;
 
 namespace Civitas.Client;
 
-/// <summary>Owns reduced meshes for the five shared woodland models. The mesh library owns the originals.</summary>
+/// <summary>Owns reduced meshes for shared woodland and native CC0 PBR scenery models. The mesh library owns the originals.</summary>
 internal sealed class PlanetSceneryMeshLod : IDisposable
 {
     internal enum Detail
@@ -21,7 +21,13 @@ internal sealed class PlanetSceneryMeshLod : IDisposable
         "birch_olive_v1",
     ];
 
-    private sealed record MeshLevels(ArrayMesh Original, ArrayMesh Medium, ArrayMesh Far);
+    private static readonly (string Name, int NearMaxTris, int MediumTargetTris, int FarMaxTris)[] NativePbrModels =
+    [
+        ("cc0_style4_nordic_pine", 700, 300, 100),
+        ("cc0_style4_mossy_boulder", 700, 300, 100),
+    ];
+
+    private sealed record MeshLevels(Mesh Near, ArrayMesh Medium, ArrayMesh Far);
 
     private readonly Dictionary<ulong, MeshLevels> _levelsByMeshId = [];
     private readonly List<ArrayMesh> _ownedVariants = [];
@@ -48,7 +54,15 @@ internal sealed class PlanetSceneryMeshLod : IDisposable
         {
             if (PropGlbMeshLibrary.TryGetVariant(model, out PropGlbMeshLibrary.PropMeshPair pair))
             {
-                PrepareModel(pair.ShadedMesh);
+                PrepareModel(model, pair.ShadedMesh, capNearToBudget: false, nearMaxTris: 0, mediumTargetTris: 0, farMaxTris: 0);
+            }
+        }
+
+        foreach ((string model, int nearMax, int mediumTarget, int farMax) in NativePbrModels)
+        {
+            if (PropGlbMeshLibrary.TryGetNativePbrVariant(model, out Mesh nativeMesh))
+            {
+                PrepareModel(model, nativeMesh, capNearToBudget: true, nearMax, mediumTarget, farMax);
             }
         }
     }
@@ -61,11 +75,11 @@ internal sealed class PlanetSceneryMeshLod : IDisposable
             return;
         }
 
-        ArrayMesh target = detail switch
+        Mesh target = detail switch
         {
             Detail.Medium => levels.Medium,
             Detail.Far => levels.Far,
-            _ => levels.Original,
+            _ => levels.Near,
         };
 
         if (!ReferenceEquals(current, target))
@@ -85,49 +99,206 @@ internal sealed class PlanetSceneryMeshLod : IDisposable
         _levelsByMeshId.Clear();
     }
 
-    private void PrepareModel(ArrayMesh original)
+    private void PrepareModel(
+        string modelName,
+        Mesh original,
+        bool capNearToBudget,
+        int nearMaxTris,
+        int mediumTargetTris,
+        int farMaxTris)
     {
-        // The known shaded variants have one triangle surface. Leave other layouts untouched.
-        if (original.GetSurfaceCount() != 1 ||
-            original.SurfaceGetPrimitiveType(0) != Mesh.PrimitiveType.Triangles ||
-            _levelsByMeshId.ContainsKey(original.GetInstanceId()))
+        int surfaceCount = original.GetSurfaceCount();
+        if (surfaceCount <= 0 || _levelsByMeshId.ContainsKey(original.GetInstanceId()))
         {
             return;
         }
 
-        using var tool = new SurfaceTool();
-        tool.CreateFrom(original, 0);
-        tool.Index();
-        using ArrayMesh indexed = tool.Commit();
-        using ImporterMesh importer = ImporterMesh.FromMesh(indexed);
+        if (original is ArrayMesh originalArrayMesh)
+        {
+            for (int s = 0; s < surfaceCount; s++)
+            {
+                if (originalArrayMesh.SurfaceGetPrimitiveType(s) != Mesh.PrimitiveType.Triangles)
+                {
+                    return;
+                }
+            }
+        }
+
+        var indexedMesh = new ArrayMesh();
+        int sourceTris = 0;
+        var surfaceMaterials = new Material?[surfaceCount];
+        for (int s = 0; s < surfaceCount; s++)
+        {
+            surfaceMaterials[s] = original.SurfaceGetMaterial(s);
+            using var tool = new SurfaceTool();
+            tool.CreateFrom(original, s);
+            tool.Index();
+            Godot.Collections.Array arrays = tool.CommitToArrays();
+            int[] idx = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            sourceTris += idx.Length / 3;
+            indexedMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            if (surfaceMaterials[s] is { } mat)
+            {
+                indexedMesh.SurfaceSetMaterial(s, mat);
+            }
+        }
+
+        using ArrayMesh indexedOwned = indexedMesh;
+        using ImporterMesh importer = ImporterMesh.FromMesh(indexedOwned);
         importer.GenerateLods(60.0f, 0.0f, new Godot.Collections.Array());
 
-        int levelCount = importer.GetSurfaceLodCount(0);
-        if (levelCount == 0)
+        bool anyLods = false;
+        for (int s = 0; s < surfaceCount; s++)
+        {
+            if (importer.GetSurfaceLodCount(s) > 0)
+            {
+                anyLods = true;
+                break;
+            }
+        }
+
+        if (!anyLods)
         {
             return;
         }
 
-        Godot.Collections.Array arrays = importer.GetSurfaceArrays(0);
-        Material? material = original.SurfaceGetMaterial(0);
-        ArrayMesh medium = CreateVariant(arrays, importer.GetSurfaceLodIndices(0, 0), material);
-        ArrayMesh far = levelCount == 1
-            ? medium
-            : CreateVariant(arrays, importer.GetSurfaceLodIndices(0, levelCount - 1), material);
-        var levels = new MeshLevels(original, medium, far);
+        Mesh nearMesh = original;
+        int nearTris = sourceTris;
+        if (capNearToBudget && sourceTris > nearMaxTris)
+        {
+            nearMesh = BuildMultiSurfaceLodVariant(importer, surfaceMaterials, nearMaxTris, preferUnderBudget: true, out nearTris);
+        }
+
+        ArrayMesh mediumMesh = capNearToBudget
+            ? BuildMultiSurfaceLodVariant(importer, surfaceMaterials, mediumTargetTris, preferUnderBudget: false, out int medTris)
+            : BuildIndexedLodVariant(importer, surfaceMaterials, useCoarsest: false, out medTris);
+
+        ArrayMesh farMesh = capNearToBudget
+            ? BuildMultiSurfaceLodVariant(importer, surfaceMaterials, farMaxTris, preferUnderBudget: true, out int farTris)
+            : BuildIndexedLodVariant(importer, surfaceMaterials, useCoarsest: true, out farTris);
+
+        var levels = new MeshLevels(nearMesh, mediumMesh, farMesh);
         _levelsByMeshId[original.GetInstanceId()] = levels;
-        _levelsByMeshId[medium.GetInstanceId()] = levels;
-        _levelsByMeshId[far.GetInstanceId()] = levels;
+        _levelsByMeshId[nearMesh.GetInstanceId()] = levels;
+        _levelsByMeshId[mediumMesh.GetInstanceId()] = levels;
+        _levelsByMeshId[farMesh.GetInstanceId()] = levels;
+
+        if (capNearToBudget)
+        {
+            GD.Print($"PlanetSceneryMeshLod: {modelName} LODs prepared (source={sourceTris} -> near={nearTris}, medium={medTris}, far={farTris} tris).");
+        }
     }
 
-    private ArrayMesh CreateVariant(Godot.Collections.Array arrays, int[] indices, Material? material)
+    private ArrayMesh BuildIndexedLodVariant(
+        ImporterMesh importer,
+        Material?[] materials,
+        bool useCoarsest,
+        out int totalTris)
+    {
+        var variant = new ArrayMesh();
+        totalTris = 0;
+        for (int s = 0; s < materials.Length; s++)
+        {
+            Godot.Collections.Array arrays = importer.GetSurfaceArrays(s);
+            int lodCount = importer.GetSurfaceLodCount(s);
+            int[] indices = lodCount > 0
+                ? importer.GetSurfaceLodIndices(s, useCoarsest ? lodCount - 1 : 0)
+                : arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            totalTris += indices.Length / 3;
+            AddSurfaceVariant(variant, arrays, indices, materials[s]);
+        }
+
+        _ownedVariants.Add(variant);
+        return variant;
+    }
+
+    private ArrayMesh BuildMultiSurfaceLodVariant(
+        ImporterMesh importer,
+        Material?[] materials,
+        int targetTotalTris,
+        bool preferUnderBudget,
+        out int totalTris)
+    {
+        int surfaceCount = materials.Length;
+        var sourceCounts = new int[surfaceCount];
+        int totalSource = 0;
+        for (int s = 0; s < surfaceCount; s++)
+        {
+            Godot.Collections.Array baseArrays = importer.GetSurfaceArrays(s);
+            sourceCounts[s] = baseArrays[(int)Mesh.ArrayType.Index].AsInt32Array().Length / 3;
+            totalSource += sourceCounts[s];
+        }
+
+        var variant = new ArrayMesh();
+        totalTris = 0;
+        for (int s = 0; s < surfaceCount; s++)
+        {
+            Godot.Collections.Array arrays = importer.GetSurfaceArrays(s);
+            int lodCount = importer.GetSurfaceLodCount(s);
+            int surfaceBudget = Math.Max(12, (int)MathF.Round(targetTotalTris * (sourceCounts[s] / (float)Math.Max(1, totalSource))));
+            int[] bestIndices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            int bestTris = bestIndices.Length / 3;
+
+            if (lodCount > 0)
+            {
+                int bestDiff = int.MaxValue;
+                bool foundUnder = false;
+                for (int l = 0; l < lodCount; l++)
+                {
+                    int[] cand = importer.GetSurfaceLodIndices(s, l);
+                    int candTris = cand.Length / 3;
+                    if (candTris <= 0)
+                    {
+                        continue;
+                    }
+
+                    if (preferUnderBudget)
+                    {
+                        if (candTris <= surfaceBudget)
+                        {
+                            if (!foundUnder || candTris > bestTris)
+                            {
+                                foundUnder = true;
+                                bestIndices = cand;
+                                bestTris = candTris;
+                            }
+                        }
+                        else if (!foundUnder && candTris < bestTris)
+                        {
+                            bestIndices = cand;
+                            bestTris = candTris;
+                        }
+                    }
+                    else
+                    {
+                        int diff = Math.Abs(candTris - surfaceBudget);
+                        if (diff < bestDiff)
+                        {
+                            bestDiff = diff;
+                            bestIndices = cand;
+                            bestTris = candTris;
+                        }
+                    }
+                }
+            }
+
+            totalTris += bestTris;
+            AddSurfaceVariant(variant, arrays, bestIndices, materials[s]);
+        }
+
+        _ownedVariants.Add(variant);
+        return variant;
+    }
+
+    private static void AddSurfaceVariant(ArrayMesh variant, Godot.Collections.Array arrays, int[] indices, Material? material)
     {
         Godot.Collections.Array variantArrays = arrays.Duplicate();
         variantArrays[(int)Mesh.ArrayType.Index] = indices;
-        var variant = new ArrayMesh();
+        int surfaceIdx = variant.GetSurfaceCount();
         variant.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, variantArrays);
-        variant.SurfaceSetMaterial(0, material);
-        _ownedVariants.Add(variant);
-        return variant;
+        if (material is not null)
+        {
+            variant.SurfaceSetMaterial(surfaceIdx, material);
+        }
     }
 }

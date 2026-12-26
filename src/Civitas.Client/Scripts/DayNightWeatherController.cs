@@ -60,13 +60,13 @@ internal sealed partial class DayNightWeatherController : IDisposable
     private static readonly Color StreetlightBulbColor = Color.FromHtml("#FDE68A");
     private static readonly Color SkylineWindowWarm = Color.FromHtml("#FEF08A");
     private static readonly Color SkylineWindowCyan = Color.FromHtml("#38BDF8");
-    private static readonly Color DuskSunColor = Color.FromHtml("#FF9E5E");
+    private static readonly Color DuskSunColor = Color.FromHtml("#E88B4F");
     private static readonly Color NightMoonColor = Color.FromHtml("#4E74B8");
-    private static readonly Color DawnSunColor = Color.FromHtml("#FFB68A");
-    private static readonly Color NightAmbientColor = Color.FromHtml("#0F1A34");
-    private static readonly Color DuskAmbientColor = Color.FromHtml("#3A2B48");
+    private static readonly Color DawnSunColor = Color.FromHtml("#E8A47A");
+    private static readonly Color NightAmbientColor = Color.FromHtml("#0E1A32");
+    private static readonly Color DuskAmbientColor = Color.FromHtml("#25334C");
     private static readonly Color NightBackgroundColor = Color.FromHtml("#050A18");
-    private static readonly Color DuskBackgroundColor = Color.FromHtml("#1D1938");
+    private static readonly Color DuskBackgroundColor = Color.FromHtml("#141C2E");
     private static readonly Color LightningFlashColor = Color.FromHtml("#BFDBFE");
 
     private readonly StandardMaterial3D _ancientFlameMaterial;

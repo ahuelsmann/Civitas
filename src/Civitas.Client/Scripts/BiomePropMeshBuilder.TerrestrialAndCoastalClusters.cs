@@ -50,7 +50,7 @@ internal static partial class BiomePropMeshBuilder
                         AddClusterEntry(chunks, BiomeClusterKind.CoralReefAtoll, chunkX, chunkZ, wx, ContinuousTerrainField.WaterLevel, wz, yaw, s, Colors.White, Colors.White);
                     }
                 }
-                else if (roll < 58u)
+                else if (roll < 58u && bodyKind != PlanetBodyKind.Terrestrial)
                 {
                     float s = 0.72f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.32f);
                     float yaw = ((rng >> 8) & 0xFFu) / 255.0f * MathF.Tau;
@@ -75,7 +75,7 @@ internal static partial class BiomePropMeshBuilder
                         AddClusterEntry(chunks, BiomeClusterKind.CoastalLighthouse, chunkX, chunkZ, wx, ContinuousTerrainField.WaterLevel, wz, yaw, s, Colors.White, Colors.White);
                     }
                 }
-                else if (roll < 24u)
+                else if (roll < 24u && bodyKind != PlanetBodyKind.Terrestrial)
                 {
                     float s = 0.78f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.38f);
                     float yaw = ((rng >> 8) & 0xFFu) / 255.0f * MathF.Tau;
@@ -86,7 +86,7 @@ internal static partial class BiomePropMeshBuilder
                     }
                 }
             }
-            else if (terrain == TerrainKind.Ocean && (rng % 100u) < 3u)
+            else if (terrain == TerrainKind.Ocean && bodyKind != PlanetBodyKind.Terrestrial && (rng % 100u) < 3u)
             {
                 float s = 0.84f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.40f);
                 float yaw = ((rng >> 8) & 0xFFu) / 255.0f * MathF.Tau;
@@ -235,18 +235,24 @@ internal static partial class BiomePropMeshBuilder
             if (!leaveCenterClear)
             {
                 uint roll = rng % 100u;
-                BiomeClusterKind? kind = roll switch
-                {
-                    < 14u => BiomeClusterKind.DesertSandstoneMesa,
-                    < 26u => BiomeClusterKind.DesertSandstoneTwinSpire,
-                    < 37u => BiomeClusterKind.DesertSandstoneHogback,
-                    < 47u => BiomeClusterKind.DesertRockArch,
-                    < 53u => BiomeClusterKind.DesertObeliskRuins,
-                    < 58u => BiomeClusterKind.DesertRuinsColumns,
-                    < 70u when bodyKind == PlanetBodyKind.Terrestrial => BiomeClusterKind.DesertCactusCluster,
-                    < 80u when bodyKind == PlanetBodyKind.Terrestrial => BiomeClusterKind.DesertCactusClump,
-                    _ => null,
-                };
+                BiomeClusterKind? kind = bodyKind == PlanetBodyKind.Terrestrial
+                    ? roll switch
+                    {
+                        < 10u => BiomeClusterKind.DesertSandstoneMesa,
+                        < 16u => BiomeClusterKind.DesertRockArch,
+                        < 28u => BiomeClusterKind.TerrestrialBoulderOutcrop,
+                        _ => null,
+                    }
+                    : roll switch
+                    {
+                        < 14u => BiomeClusterKind.DesertSandstoneMesa,
+                        < 26u => BiomeClusterKind.DesertSandstoneTwinSpire,
+                        < 37u => BiomeClusterKind.DesertSandstoneHogback,
+                        < 47u => BiomeClusterKind.DesertRockArch,
+                        < 53u => BiomeClusterKind.DesertObeliskRuins,
+                        < 58u => BiomeClusterKind.DesertRuinsColumns,
+                        _ => null,
+                    };
 
                 if (kind is { } desertKind)
                 {
@@ -267,13 +273,15 @@ internal static partial class BiomePropMeshBuilder
             if (!leaveCenterClear)
             {
                 uint roll = rng % 100u;
-                BiomeClusterKind? kind = roll switch
-                {
-                    < 70u => BiomeClusterKind.OasisPalmGrove,
-                    < 84u => BiomeClusterKind.DesertObeliskRuins,
-                    < 92u => BiomeClusterKind.DesertRuinsColumns,
-                    _ => null,
-                };
+                BiomeClusterKind? kind = bodyKind == PlanetBodyKind.Terrestrial
+                    ? (roll < 72u ? BiomeClusterKind.OasisPalmGrove : null)
+                    : roll switch
+                    {
+                        < 70u => BiomeClusterKind.OasisPalmGrove,
+                        < 84u => BiomeClusterKind.DesertObeliskRuins,
+                        < 92u => BiomeClusterKind.DesertRuinsColumns,
+                        _ => null,
+                    };
                 if (kind is { } oasisKind)
                 {
                     float s = 0.88f + (((rng >> 16) & 0x3Fu) / 63.0f * 0.34f);
@@ -299,8 +307,8 @@ internal static partial class BiomePropMeshBuilder
                         < 3u => BiomeClusterKind.StoneAgeCampfire,
                         < 5u => BiomeClusterKind.StoneAgeHut,
                         < 7u => BiomeClusterKind.StoneAgeTent,
-                        < 10u => BiomeClusterKind.AntiqueTempleRuins,
-                        < 28u => BiomeClusterKind.AlpinePine,
+                        < 14u => BiomeClusterKind.TerrestrialBoulderOutcrop,
+                        < 30u => BiomeClusterKind.AlpinePine,
                         _ => null,
                     }
                     : roll switch
@@ -308,8 +316,8 @@ internal static partial class BiomePropMeshBuilder
                         < 3u => BiomeClusterKind.StoneAgeCampfire,
                         < 5u => BiomeClusterKind.StoneAgeTent,
                         < 7u => BiomeClusterKind.StoneAgeHut,
-                        < 10u => BiomeClusterKind.AntiqueBrokenColumns,
-                        < 24u => BiomeClusterKind.AlpinePine,
+                        < 14u => BiomeClusterKind.TerrestrialBoulderOutcrop,
+                        < 26u => BiomeClusterKind.AlpinePine,
                         _ => null,
                     };
                 if (kind is { } grassKind)

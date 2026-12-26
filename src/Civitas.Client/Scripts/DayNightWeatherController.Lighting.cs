@@ -155,7 +155,7 @@ internal sealed partial class DayNightWeatherController
             + (dawnSunCol * dawnWeight);
         float baseSunDayEnergy = useExoticMood ? mood!.SunDayEnergy : skin.SunLightEnergy;
         float sunEnergy = (baseSunDayEnergy * dayWeight)
-            + (0.82f * duskWeight)
+            + (0.76f * duskWeight)
             + (0.34f * nightWeight)
             + (0.76f * dawnWeight);
 
@@ -180,13 +180,13 @@ internal sealed partial class DayNightWeatherController
                 ? mood!.FillDayEnergy
                 : skin.FillLightEnergy;
             fillLight.LightColor = (dayFillCol * dayWeight)
-                + (Color.FromHtml("#7B60A8") * duskWeight)
+                + (Color.FromHtml("#3B527A") * duskWeight)
                 + (Color.FromHtml("#1D3366") * nightWeight)
-                + (Color.FromHtml("#7CA2DC") * dawnWeight);
+                + (Color.FromHtml("#6486B8") * dawnWeight);
             fillLight.LightEnergy = (dayFillEnergy * dayWeight)
-                + (0.22f * duskWeight)
+                + (0.18f * duskWeight)
                 + (0.16f * nightWeight)
-                + (0.22f * dawnWeight);
+                + (0.20f * dawnWeight);
         }
 
         if (worldEnvironment is not null)
@@ -237,9 +237,9 @@ internal sealed partial class DayNightWeatherController
                 + (nightAmbient * nightWeight)
                 + (dawnAmbient * dawnWeight);
             worldEnvironment.AmbientLightEnergy = (dayAmbEnergy * dayWeight)
-                + (0.30f * duskWeight)
+                + (0.24f * duskWeight)
                 + (nightAmbEnergy * nightWeight)
-                + (0.32f * dawnWeight);
+                + (0.26f * dawnWeight);
             worldEnvironment.TonemapMode = Godot.Environment.ToneMapper.Agx;
             worldEnvironment.TonemapExposure = skin.TonemapExposure;
             worldEnvironment.TonemapWhite = skin.TonemapWhite;
@@ -267,15 +267,15 @@ internal sealed partial class DayNightWeatherController
             }
             else if (enableEarthNordicMist)
             {
-                Color baseFog = Color.FromHtml("#44566A");
+                Color baseFog = Color.FromHtml("#384A5E");
                 Color nightFog = baseFog.Lerp(nightBg, 0.55f);
                 worldEnvironment.FogEnabled = true;
                 worldEnvironment.FogMode = Godot.Environment.FogModeEnum.Exponential;
                 worldEnvironment.FogLightColor = (baseFog * dayWeight)
-                    + (baseFog.Lerp(duskBg, 0.35f) * duskWeight)
+                    + (baseFog.Lerp(duskBg, 0.40f) * duskWeight)
                     + (nightFog * nightWeight)
                     + (baseFog.Lerp(dawnBg, 0.30f) * dawnWeight);
-                worldEnvironment.FogDensity = AlienPlanetFogCalculator.ComputeZoomScaledFogDensity(0.0020f, orthoSize);
+                worldEnvironment.FogDensity = AlienPlanetFogCalculator.ComputeZoomScaledFogDensity(0.0018f, orthoSize);
                 worldEnvironment.FogAerialPerspective = 0.0f;
                 worldEnvironment.FogSkyAffect = 0.0f;
             }
