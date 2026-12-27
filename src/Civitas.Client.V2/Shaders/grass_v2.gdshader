@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
-uniform vec3 base_color : source_color = vec3(0.11, 0.18, 0.08);
-uniform vec3 tip_color : source_color = vec3(0.30, 0.42, 0.18);
-uniform float wind_strength = 0.12;
-uniform float wind_speed = 1.65;
+uniform vec3 base_color : source_color = vec3(0.06, 0.10, 0.05);
+uniform vec3 tip_color : source_color = vec3(0.20, 0.29, 0.14);
+uniform float wind_strength = 0.08;
+uniform float wind_speed = 1.55;
 
 varying float v_height;
 varying float v_tint;
@@ -21,15 +21,15 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 dry_tip = vec3(0.42, 0.40, 0.20);
-	vec3 chosen_tip = mix(tip_color, dry_tip, v_tint * 0.42);
+	vec3 dry_tip = vec3(0.28, 0.27, 0.16);
+	vec3 chosen_tip = mix(tip_color, dry_tip, v_tint * 0.44);
 	float h_curve = sqrt(max(v_height, 0.0001));
 	vec3 col = mix(base_color, chosen_tip, h_curve);
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ALBEDO = col;
-	BACKLIGHT = col * 0.65;
-	ROUGHNESS = 0.88;
+	BACKLIGHT = col * 0.55;
+	ROUGHNESS = 0.92;
 	METALLIC = 0.0;
-	SPECULAR = 0.08;
-	AO = mix(0.62, 1.0, v_height);
+	SPECULAR = 0.06;
+	AO = mix(0.42, 1.0, v_height);
 }

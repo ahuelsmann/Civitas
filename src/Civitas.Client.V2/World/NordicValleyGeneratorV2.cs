@@ -10,10 +10,10 @@ internal static class NordicValleyGeneratorV2
     public const float HexRadius = 1.65f;
     public const float WaterLevel = 0.25f;
 
-    private const float WorldMinX = -26.0f;
-    private const float WorldMaxX = 26.0f;
-    private const float WorldMinZ = -24.0f;
-    private const float WorldMaxZ = 24.0f;
+    private const float WorldMinX = -38.0f;
+    private const float WorldMaxX = 38.0f;
+    private const float WorldMinZ = -36.0f;
+    private const float WorldMaxZ = 36.0f;
 
     public static WorldRenderSnapshotV2 CreateNordicValleySlice()
     {
@@ -100,11 +100,11 @@ internal static class NordicValleyGeneratorV2
         out float riverFactor,
         out float clearingFactor)
     {
-        // Broad Nordic valley bowl: low in the center-south, rising into dramatic granite ridges along N/W/E
-        float northRidge = Smoothstep(-6.0f, -21.0f, z) * 7.8f;
-        float westRidge = Smoothstep(-8.5f, -24.5f, x) * 6.4f;
-        float eastRidge = Smoothstep(11.0f, 24.5f, x) * 5.8f;
-        float southRim = Smoothstep(14.5f, 23.5f, z) * 3.1f;
+        // Broad Nordic valley bowl extending seamlessly into misty distant ridges
+        float northRidge = Smoothstep(-6.5f, -26.0f, z) * 8.2f;
+        float westRidge = Smoothstep(-11.0f, -32.0f, x) * 6.8f;
+        float eastRidge = Smoothstep(12.5f, 32.0f, x) * 6.4f;
+        float southRim = Smoothstep(16.0f, 33.0f, z) * 4.2f;
 
         float fbmLarge = Fbm(x * 0.085f + 3.1f, z * 0.085f - 1.7f);
         float fbmMed = Fbm(x * 0.22f - 4.3f, z * 0.22f + 2.9f);
@@ -112,17 +112,19 @@ internal static class NordicValleyGeneratorV2
 
         float ridgeEnvelope = MathF.Max(MathF.Max(northRidge, westRidge), MathF.Max(eastRidge, southRim));
         float mountainDetail = ridgeEnvelope * (0.68f + (0.65f * fbmLarge) + (0.22f * fbmMed));
-        float valleyUndulation = 1.15f + (fbmLarge * 1.15f) + (fbmMed * 0.42f) + (fbmFine * 0.14f);
+        float valleyUndulation = 1.15f + (fbmLarge * 1.10f) + (fbmMed * 0.38f) + (fbmFine * 0.12f);
 
-        // Dramatic granite bluff directly behind the hut & megalith (echoing Style 4 rugged cliffs)
-        float behindBluff = Smoothstep(-4.0f, -11.5f, z) * Smoothstep(13.0f, 2.0f, MathF.Abs(x + 1.0f)) * 2.8f;
+        // Rugged granite bluff behind the hut & megalith (echoing Style 4 rugged cliffs)
+        float behindBluff = Smoothstep(-4.5f, -12.5f, z) * Smoothstep(14.0f, 2.5f, MathF.Abs(x + 1.0f)) * 2.6f;
 
         float h = valleyUndulation + mountainDetail + behindBluff;
 
-        // Carve winding Nordic river + tributary fork with gentle natural valley banks
+        // Carve winding Nordic river with gentle, natural sloped valley banks (zero sheer mesa drops!)
         float riverDist = EvaluateRiverDistance(x, z);
-        riverFactor = 1.0f - Smoothstep(1.35f, 4.65f, riverDist);
-        float riverBed = -0.38f + (fbmFine * 0.10f);
+        float gentleBank = 1.0f - Smoothstep(1.35f, 7.2f, riverDist);
+        riverFactor = 1.0f - Smoothstep(1.25f, 3.6f, riverDist);
+        float riverBed = -0.34f + (fbmFine * 0.08f);
+        h = Mathf.Lerp(h, 0.85f + (fbmMed * 0.25f), gentleBank * 0.65f);
         h = Mathf.Lerp(h, riverBed, Smoothstep(0.0f, 0.92f, riverFactor));
 
         // Broad gently terraced mossy valley clearing for the Ur-Siedlung & Settler-Family campfire

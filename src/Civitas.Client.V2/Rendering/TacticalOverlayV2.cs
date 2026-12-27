@@ -30,8 +30,8 @@ internal static class TacticalOverlayV2
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
 
-        const float ribbonWidth = 0.085f;
-        const float yLift = 0.085f;
+        const float ribbonWidth = 0.052f;
+        const float yLift = 0.082f;
         const int edgeSubdivs = 4;
 
         foreach (HexCoordV2 hex in snapshot.ReachableHexes)
@@ -62,13 +62,14 @@ internal static class TacticalOverlayV2
 
         var mat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.95f, 0.78f, 0.36f, 0.72f),
+            AlbedoColor = new Color(0.92f, 0.78f, 0.42f, 0.68f),
             EmissionEnabled = true,
-            Emission = new Color(0.95f, 0.72f, 0.25f),
-            EmissionEnergyMultiplier = 1.35f,
+            Emission = new Color(0.92f, 0.74f, 0.32f),
+            EmissionEnergyMultiplier = 1.15f,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
         };
 
         root.AddChild(new MeshInstance3D
@@ -99,18 +100,19 @@ internal static class TacticalOverlayV2
 
         for (int i = 0; i < samples.Count - 1; i++)
         {
-            EmitDrapedRibbonSegment(st, snapshot, samples[i], samples[i + 1], halfWidth: 0.075f, yLift: 0.11f);
+            EmitDrapedRibbonSegment(st, snapshot, samples[i], samples[i + 1], halfWidth: 0.048f, yLift: 0.105f);
         }
 
         var splineMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.42f, 0.88f, 0.96f, 0.85f),
+            AlbedoColor = new Color(0.46f, 0.86f, 0.96f, 0.72f),
             EmissionEnabled = true,
-            Emission = new Color(0.32f, 0.82f, 0.96f),
-            EmissionEnergyMultiplier = 1.65f,
+            Emission = new Color(0.36f, 0.80f, 0.94f),
+            EmissionEnergyMultiplier = 1.25f,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
         };
 
         root.AddChild(new MeshInstance3D
@@ -130,7 +132,7 @@ internal static class TacticalOverlayV2
             EmissionEnergyMultiplier = 0.85f,
             Roughness = 0.4f,
         };
-        var pipMesh = new CylinderMesh { TopRadius = 0.26f, BottomRadius = 0.28f, Height = 0.06f, RadialSegments = 16, Material = pipMat };
+        var pipMesh = new CylinderMesh { TopRadius = 0.20f, BottomRadius = 0.22f, Height = 0.05f, RadialSegments = 16, Material = pipMat };
 
         for (int i = 1; i < controlPoints.Count; i++)
         {

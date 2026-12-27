@@ -3,16 +3,15 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 
 uniform sampler2DArray albedo_array : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray normal_array : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2DArray arm_array : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D splat_map : filter_linear, repeat_disable;
 
 uniform float uv_scale = 0.24;
 uniform float cliff_uv_scale = 0.22;
 uniform float water_level = 0.25;
-uniform float world_min_x = -26.0;
-uniform float world_max_x = 26.0;
-uniform float world_min_z = -24.0;
-uniform float world_max_z = 24.0;
+uniform float world_min_x = -38.0;
+uniform float world_max_x = 38.0;
+uniform float world_min_z = -36.0;
+uniform float world_max_z = 36.0;
 uniform float hex_radius = 1.65;
 uniform float hex_grid_alpha = 0.0;
 
@@ -75,55 +74,55 @@ void fragment() {
 	vec3 wn = normalize(v_world_normal);
 	vec2 base_uv = v_world_pos.xz * uv_scale;
 
-	// Dual-scale macro noise to eliminate visible PBR tiling
+	// Dual-scale macro noise eliminates visible tiling and drives micro-AO variation
 	float macro_a = value_noise(v_world_pos.xz * 0.11);
-	float macro_b = value_noise(v_world_pos.xz * 0.37 + vec2(17.3, 9.1));
-	float macro_tint = mix(0.84, 1.14, macro_a * 0.65 + macro_b * 0.35);
+	float macro_b = value_noise(v_world_pos.xz * 0.35 + vec2(17.3, 9.1));
+	float macro_mix = macro_a * 0.65 + macro_b * 0.35;
+	float macro_tint = mix(0.82, 1.12, macro_mix);
 
-	// Sample RGBA biome splatmap: R=mossy grassland, G=forest floor, B=trodden dirt, A=highland snow
+	// Sample RGBA biome splatmap: R=damp Nordic moss, G=pine forest floor, B=damp Nordic earth, A=frost/snow
 	vec4 splat = texture(splat_map, v_splat_uv);
-	float w_sum = max(splat.r + splat.g + splat.b + splat.a, 0.0001);
-	vec4 w = splat / w_sum;
+	vec4 w = splat / max(splat.r + splat.g + splat.b + splat.a, 0.0001);
 
 	vec3 ground_albedo = vec3(0.0);
 	vec3 ground_normal = vec3(0.0);
-	vec3 ground_arm = vec3(0.0);
+	float used_w = 0.0;
 
-	// Wave-coherent sparse sampling cuts texture fetches by ~60% on AMD Radeon 860M
-	if (w.r > 0.01) {
-		ground_albedo += texture(albedo_array, vec3(base_uv, 0.0)).rgb * vec3(0.62, 0.80, 0.48) * w.r;
+	// Strict sparse branch-gating (> 0.06) cuts fragment bandwidth for 60+ FPS Strategic on Radeon 860M
+	if (w.r > 0.06) {
+		ground_albedo += texture(albedo_array, vec3(base_uv, 0.0)).rgb * vec3(0.45, 0.58, 0.36) * w.r;
 		ground_normal += texture(normal_array, vec3(base_uv, 0.0)).rgb * w.r;
-		ground_arm += texture(arm_array, vec3(base_uv, 0.0)).rgb * w.r;
+		used_w += w.r;
 	}
-	if (w.g > 0.01) {
+	if (w.g > 0.06) {
 		vec2 uv1 = base_uv * 1.12;
-		ground_albedo += texture(albedo_array, vec3(uv1, 1.0)).rgb * vec3(0.52, 0.56, 0.44) * w.g;
+		ground_albedo += texture(albedo_array, vec3(uv1, 1.0)).rgb * vec3(0.35, 0.39, 0.34) * w.g;
 		ground_normal += texture(normal_array, vec3(uv1, 1.0)).rgb * w.g;
-		ground_arm += texture(arm_array, vec3(uv1, 1.0)).rgb * w.g;
+		used_w += w.g;
 	}
-	if (w.b > 0.01) {
+	if (w.b > 0.06) {
 		vec2 uv2 = base_uv * 1.25;
-		ground_albedo += texture(albedo_array, vec3(uv2, 2.0)).rgb * vec3(0.62, 0.54, 0.44) * w.b;
+		// Cool damp Nordic earth (desaturated slate-umber, zero terracotta)
+		ground_albedo += texture(albedo_array, vec3(uv2, 2.0)).rgb * vec3(0.39, 0.37, 0.34) * w.b;
 		ground_normal += texture(normal_array, vec3(uv2, 2.0)).rgb * w.b;
-		ground_arm += texture(arm_array, vec3(uv2, 2.0)).rgb * w.b;
+		used_w += w.b;
 	}
-	if (w.a > 0.01) {
+	if (w.a > 0.06) {
 		vec2 uv3 = base_uv * 0.90;
-		ground_albedo += texture(albedo_array, vec3(uv3, 3.0)).rgb * vec3(0.90, 0.94, 1.0) * w.a;
+		ground_albedo += texture(albedo_array, vec3(uv3, 3.0)).rgb * vec3(0.84, 0.90, 0.96) * w.a;
 		ground_normal += texture(normal_array, vec3(uv3, 3.0)).rgb * w.a;
-		ground_arm += texture(arm_array, vec3(uv3, 3.0)).rgb * w.a;
+		used_w += w.a;
 	}
 
-	// Triplanar granite cliff projection on slopes > 35 degrees (skipped on flat valley floor!)
+	float inv_w = 1.0 / max(used_w, 0.0001);
+	vec3 final_albedo = ground_albedo * inv_w * macro_tint;
+	vec3 final_normal = ground_normal * inv_w;
+
+	// Biplanar slate-granite cliff projection on slopes > 35 degrees
 	float slope = 1.0 - clamp(wn.y, 0.0, 1.0);
-	float cliff_mask = smoothstep(0.16, 0.34, slope);
+	float cliff_mask = smoothstep(0.17, 0.36, slope);
 
-	vec3 final_albedo = ground_albedo * macro_tint;
-	vec3 final_normal = ground_normal;
-	vec3 final_arm = ground_arm;
-
-	if (cliff_mask > 0.01) {
-		// Fast biplanar X/Z granite cliff projection (saves 5 fetches/pixel on steep fjord cliffs)
+	if (cliff_mask > 0.04) {
 		vec2 xz_w = max(abs(wn.xz), vec2(0.001));
 		xz_w *= xz_w;
 		xz_w /= max(xz_w.x + xz_w.y, 0.0001);
@@ -138,36 +137,34 @@ void fragment() {
 			texture(normal_array, vec3(uv_x, 4.0)).rgb * xz_w.x +
 			texture(normal_array, vec3(uv_z, 4.0)).rgb * xz_w.y;
 
-		// Cool slate-grey Nordic granite grading
-		cliff_albedo *= vec3(0.68, 0.74, 0.82) * macro_tint;
+		cliff_albedo *= vec3(0.50, 0.56, 0.64) * macro_tint;
 		final_albedo = mix(final_albedo, cliff_albedo, cliff_mask);
 		final_normal = mix(final_normal, cliff_normal, cliff_mask);
-		final_arm = mix(final_arm, vec3(0.85, 0.88, 0.0), cliff_mask);
 	}
 
 	// Wet darkened riverbanks near water level
-	float bank_wet = 1.0 - smoothstep(water_level - 0.15, water_level + 0.42, v_world_pos.y);
-	final_albedo *= mix(1.0, 0.50, bank_wet);
-	float roughness = clamp(mix(final_arm.g, 0.88, 0.35), 0.58, 0.96);
+	float bank_wet = 1.0 - smoothstep(water_level - 0.12, water_level + 0.45, v_world_pos.y);
+	final_albedo *= mix(1.0, 0.52, bank_wet);
+	float roughness = mix(0.88, 0.80, cliff_mask);
 	roughness = mix(roughness, 0.24, bank_wet * 0.85);
 
 	// Subtle frost/snow dusting on high cliff ledges
 	float high_frost = smoothstep(4.2, 6.8, v_world_pos.y) * smoothstep(0.62, 0.90, wn.y) * smoothstep(0.32, 0.70, macro_a);
-	if (high_frost > 0.01) {
-		final_albedo = mix(final_albedo, vec3(0.80, 0.86, 0.92), high_frost * 0.72);
+	if (high_frost > 0.02) {
+		final_albedo = mix(final_albedo, vec3(0.76, 0.82, 0.89), high_frost * 0.72);
 		roughness = mix(roughness, 0.74, high_frost * 0.5);
 	}
 
 	// Opt-in hairline hex grid (G key toggles 0.0 <-> 0.15)
 	if (hex_grid_alpha > 0.001) {
 		float edge = hex_edge_factor(v_world_pos.xz, hex_radius);
-		final_albedo = mix(final_albedo, vec3(0.82, 0.88, 0.92), edge * hex_grid_alpha);
+		final_albedo = mix(final_albedo, vec3(0.80, 0.86, 0.92), edge * hex_grid_alpha);
 	}
 
 	ALBEDO = final_albedo;
 	NORMAL_MAP = final_normal;
 	NORMAL_MAP_DEPTH = mix(0.85, 1.25, cliff_mask);
-	AO = mix(0.65, 1.0, final_arm.r);
+	AO = mix(0.76, 1.0, macro_mix);
 	ROUGHNESS = roughness;
 	METALLIC = 0.0;
 }

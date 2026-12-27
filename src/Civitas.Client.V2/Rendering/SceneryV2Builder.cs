@@ -5,8 +5,7 @@ namespace Civitas.Client.V2.Rendering;
 
 internal sealed class SceneryV2Builder
 {
-    private OmniLight3D? _campfireLight;
-    private float _campfireTime;
+    private readonly CampfireV2Builder _campfire = new();
 
     public Node3D BuildScenery(WorldRenderSnapshotV2 snapshot)
     {
@@ -15,28 +14,18 @@ internal sealed class SceneryV2Builder
 
         BuildGroundDecals(root, snapshot);
         BuildSteppingStones(root, snapshot, ref rng);
-        BuildCampfire(root, snapshot);
+        root.AddChild(_campfire.BuildCampfire(snapshot));
         BuildHeroSettlementAndFamily(root, snapshot);
         BuildWorldFeatures(root, snapshot);
         BuildInstancedPines(root, snapshot, ref rng);
         BuildInstancedBoulders(root, snapshot, ref rng);
         BuildInstancedGrassTufts(root, snapshot, ref rng);
+        BuildInstancedPebbles(root, snapshot, ref rng);
 
         return root;
     }
 
-    public void UpdateAnimation(double delta)
-    {
-        if (_campfireLight is null)
-        {
-            return;
-        }
-
-        _campfireTime += (float)delta;
-        float flicker = (MathF.Sin(_campfireTime * 11.3f) * 0.14f)
-            + (MathF.Sin(_campfireTime * 23.7f) * 0.08f);
-        _campfireLight.LightEnergy = 3.85f + flicker;
-    }
+    public void UpdateAnimation(double delta) => _campfire.UpdateAnimation(delta);
 
     private static void BuildHeroSettlementAndFamily(Node3D root, WorldRenderSnapshotV2 snapshot)
     {
@@ -97,15 +86,14 @@ internal sealed class SceneryV2Builder
             }
 
             float y = snapshot.SampleHeight(feature.WorldXZ.X, feature.WorldXZ.Y) - 0.05f;
-            var mi = new MeshInstance3D
+            group.AddChild(new MeshInstance3D
             {
                 Name = $"{feature.Kind}_{idx++}",
                 Mesh = mesh,
                 Position = new Vector3(feature.WorldXZ.X, y, feature.WorldXZ.Y),
                 Rotation = new Vector3(0f, feature.YawRadians, 0f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-            };
-            group.AddChild(mi);
+            });
         }
     }
 
@@ -127,15 +115,14 @@ internal sealed class SceneryV2Builder
         }
 
         float y = snapshot.SampleHeight(xz.X, xz.Y) - sink;
-        var mi = new MeshInstance3D
+        parent.AddChild(new MeshInstance3D
         {
             Name = name,
             Mesh = mesh,
             Position = new Vector3(xz.X, y, xz.Y),
             RotationDegrees = new Vector3(0f, yawDeg, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-        };
-        parent.AddChild(mi);
+        });
     }
 
     private static void BuildInstancedPines(Node3D root, WorldRenderSnapshotV2 snapshot, ref DeterministicRngV2 rng)
@@ -148,43 +135,40 @@ internal sealed class SceneryV2Builder
             return;
         }
 
-        var transforms = new List<Transform3D>(180);
-        for (int attempt = 0; attempt < 900 && transforms.Count < 155; attempt++)
+        var transforms = new List<Transform3D>(150);
+        for (int attempt = 0; attempt < 950 && transforms.Count < 138; attempt++)
         {
-            float x = rng.Range(snapshot.WorldMinX + 2.2f, snapshot.WorldMaxX - 2.2f);
-            float z = rng.Range(snapshot.WorldMinZ + 2.2f, snapshot.WorldMaxZ - 2.2f);
+            float x = rng.Range(-28.0f, 28.0f);
+            float z = rng.Range(-26.0f, 26.0f);
 
-            // Keep sightline & clearing open around the camp, megalith, and river
-            if ((new Vector2(x, z) - snapshot.CampfireXZ).Length() < 5.8f ||
-                (new Vector2(x, z) - snapshot.SettlementCenterXZ).Length() < 5.0f ||
-                (new Vector2(x, z) - snapshot.MegalithXZ).Length() < 4.2f)
+            if ((new Vector2(x, z) - snapshot.CampfireXZ).Length() < 6.0f ||
+                (new Vector2(x, z) - snapshot.SettlementCenterXZ).Length() < 5.2f ||
+                (new Vector2(x, z) - snapshot.MegalithXZ).Length() < 4.4f)
             {
                 continue;
             }
 
-            // Keep front-south camera sightline to camp clear
-            if (z > 2.0f && z < 11.5f && x > -3.5f && x < 4.5f)
+            if (z > 1.8f && z < 12.0f && x > -4.0f && x < 4.8f)
             {
                 continue;
             }
 
             float h = snapshot.SampleHeight(x, z);
-            if (h < snapshot.WaterLevel + 0.45f || h > 6.4f)
+            if (h < snapshot.WaterLevel + 0.45f || h > 6.8f)
             {
                 continue;
             }
 
             Vector3 normal = snapshot.SampleNormal(x, z);
-            if (normal.Y < 0.72f)
+            if (normal.Y < 0.74f)
             {
                 continue;
             }
 
-            float scale = rng.Range(0.76f, 1.38f);
+            float scale = rng.Range(0.78f, 1.38f);
             float yaw = rng.Range(0f, MathF.Tau);
-            float tiltX = rng.Range(-0.045f, 0.045f);
-            float tiltZ = rng.Range(-0.045f, 0.045f);
-            Basis basis = Basis.FromEuler(new Vector3(tiltX, yaw, tiltZ)).Scaled(new Vector3(scale, scale, scale));
+            Basis basis = Basis.FromEuler(new Vector3(rng.Range(-0.04f, 0.04f), yaw, rng.Range(-0.04f, 0.04f)))
+                .Scaled(new Vector3(scale, scale, scale));
             transforms.Add(new Transform3D(basis, new Vector3(x, h - 0.16f, z)));
         }
 
@@ -203,6 +187,7 @@ internal sealed class SceneryV2Builder
         {
             Name = "NordicPinesMultiMeshV2",
             Multimesh = mm,
+            LodBias = 0.72f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         });
     }
@@ -217,11 +202,11 @@ internal sealed class SceneryV2Builder
             return;
         }
 
-        var transforms = new List<Transform3D>(110);
-        for (int attempt = 0; attempt < 650 && transforms.Count < 96; attempt++)
+        var transforms = new List<Transform3D>(100);
+        for (int attempt = 0; attempt < 650 && transforms.Count < 88; attempt++)
         {
-            float x = rng.Range(snapshot.WorldMinX + 2.0f, snapshot.WorldMaxX - 2.0f);
-            float z = rng.Range(snapshot.WorldMinZ + 2.0f, snapshot.WorldMaxZ - 2.0f);
+            float x = rng.Range(-26.0f, 26.0f);
+            float z = rng.Range(-24.0f, 24.0f);
 
             if ((new Vector2(x, z) - snapshot.CampfireXZ).Length() < 5.6f ||
                 (new Vector2(x, z) - snapshot.SettlementCenterXZ).Length() < 5.2f ||
@@ -230,7 +215,6 @@ internal sealed class SceneryV2Builder
                 continue;
             }
 
-            // Keep front-south camera sightline to camp completely clear
             if (z > 1.0f && z < 12.5f && x > -5.0f && x < 5.5f)
             {
                 continue;
@@ -243,8 +227,7 @@ internal sealed class SceneryV2Builder
             }
 
             float scale = rng.Range(0.45f, 1.12f);
-            float yaw = rng.Range(0f, MathF.Tau);
-            Basis basis = Basis.FromEuler(new Vector3(rng.Range(-0.18f, 0.18f), yaw, rng.Range(-0.18f, 0.18f)))
+            Basis basis = Basis.FromEuler(new Vector3(rng.Range(-0.18f, 0.18f), rng.Range(0f, MathF.Tau), rng.Range(-0.18f, 0.18f)))
                 .Scaled(new Vector3(scale * rng.Range(0.85f, 1.25f), scale * rng.Range(0.7f, 1.1f), scale));
             transforms.Add(new Transform3D(basis, new Vector3(x, h - (0.24f * scale), z)));
         }
@@ -264,30 +247,37 @@ internal sealed class SceneryV2Builder
         {
             Name = "MossyBouldersMultiMeshV2",
             Multimesh = mm,
+            LodBias = 0.78f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         });
     }
 
     private static void BuildInstancedGrassTufts(Node3D root, WorldRenderSnapshotV2 snapshot, ref DeterministicRngV2 rng)
     {
-        ArrayMesh tuftMesh = BuildGrassTuftMesh();
+        ArrayMesh tuftMesh = BuildOrganicGrassClusterMesh();
         var grassShader = GD.Load<Shader>("res://Shaders/grass_v2.gdshader");
         var grassMat = new ShaderMaterial { Shader = grassShader };
 
-        var transforms = new List<Transform3D>(720);
-        for (int attempt = 0; attempt < 2200 && transforms.Count < 700; attempt++)
+        var transforms = new List<Transform3D>(920);
+        for (int attempt = 0; attempt < 3000 && transforms.Count < 880; attempt++)
         {
-            float x = rng.Range(-20.0f, 20.0f);
-            float z = rng.Range(-18.0f, 18.0f);
+            float x = rng.Range(-21.0f, 21.0f);
+            float z = rng.Range(-19.0f, 19.0f);
 
-            // Keep directly under the campfire ash ring clear
-            if ((new Vector2(x, z) - snapshot.CampfireXZ).Length() < 1.35f)
+            // Keep damp bare trodden earth clear immediately around the campfire hearth
+            if ((new Vector2(x, z) - snapshot.CampfireXZ).Length() < 2.25f)
+            {
+                continue;
+            }
+
+            // Keep directly inside the hut footprint clear
+            if ((new Vector2(x, z) - snapshot.SettlementCenterXZ).Length() < 1.55f)
             {
                 continue;
             }
 
             float h = snapshot.SampleHeight(x, z);
-            if (h < snapshot.WaterLevel + 0.12f || h > 4.8f)
+            if (h < snapshot.WaterLevel + 0.14f || h > 4.6f)
             {
                 continue;
             }
@@ -298,9 +288,9 @@ internal sealed class SceneryV2Builder
                 continue;
             }
 
-            float scale = rng.Range(0.75f, 1.45f);
+            float scale = rng.Range(0.72f, 1.38f);
             Basis basis = Basis.FromEuler(new Vector3(0f, rng.Range(0f, MathF.Tau), 0f))
-                .Scaled(new Vector3(scale, scale * rng.Range(0.85f, 1.35f), scale));
+                .Scaled(new Vector3(scale * rng.Range(0.9f, 1.25f), scale * rng.Range(0.75f, 1.15f), scale));
             transforms.Add(new Transform3D(basis, new Vector3(x, h - 0.03f, z)));
         }
 
@@ -320,61 +310,132 @@ internal sealed class SceneryV2Builder
             Name = "NordicGrassTuftsMultiMeshV2",
             Multimesh = mm,
             MaterialOverride = grassMat,
+            VisibilityRangeEnd = 42.0f,
+            VisibilityRangeEndMargin = 6.0f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
     }
 
-    private static ArrayMesh BuildGrassTuftMesh()
+    private static ArrayMesh BuildOrganicGrassClusterMesh()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
 
-        // 5 crossed tapered blades per tuft for lush 3D volume at minimal vertex cost
-        for (int b = 0; b < 5; b++)
+        // 8 lower-profile, curved Nordic moss/fern/grass blades fanning outward in a lush rosette
+        for (int b = 0; b < 8; b++)
         {
-            float angle = (b * MathF.Tau / 5f) + 0.25f;
+            float angle = (b * MathF.Tau / 8f) + ((b % 2) * 0.22f);
             float cos = MathF.Cos(angle);
             float sin = MathF.Sin(angle);
-            Vector3 right = new(cos, 0f, sin);
-            Vector3 lean = new(-sin * 0.12f, 0f, cos * 0.12f);
-            Vector3 offset = new(cos * 0.08f, 0f, sin * 0.08f);
+            Vector3 radial = new(cos, 0f, sin);
+            Vector3 right = new(-sin, 0f, cos);
+            Vector3 basePos = radial * (0.04f + ((b % 3) * 0.03f));
 
-            const float halfW = 0.042f;
-            float height = 0.34f + ((b % 2) * 0.09f);
+            float halfW = 0.048f;
+            float midH = 0.11f + ((b % 2) * 0.035f);
+            float tipH = 0.19f + ((b % 3) * 0.045f);
 
-            Vector3 v0 = offset - (right * halfW);
-            Vector3 v1 = offset + (right * halfW);
-            Vector3 v2 = offset + lean + new Vector3(0f, height, 0f);
+            Vector3 bL = basePos - (right * halfW);
+            Vector3 bR = basePos + (right * halfW);
+            Vector3 mL = basePos + (radial * 0.09f) - (right * (halfW * 0.65f)) + new Vector3(0f, midH, 0f);
+            Vector3 mR = basePos + (radial * 0.09f) + (right * (halfW * 0.65f)) + new Vector3(0f, midH, 0f);
+            Vector3 tip = basePos + (radial * 0.21f) + new Vector3(0f, tipH, 0f);
 
-            st.SetNormal(Vector3.Up);
-            st.SetUV(new Vector2(0f, 0f));
-            st.AddVertex(v0);
+            // Lower quad segment
+            AddGrassVert(st, bL, 0f, 0f);
+            AddGrassVert(st, bR, 1f, 0f);
+            AddGrassVert(st, mL, 0f, 0.55f);
 
-            st.SetNormal(Vector3.Up);
-            st.SetUV(new Vector2(1f, 0f));
-            st.AddVertex(v1);
+            AddGrassVert(st, bR, 1f, 0f);
+            AddGrassVert(st, mR, 1f, 0.55f);
+            AddGrassVert(st, mL, 0f, 0.55f);
 
-            st.SetNormal(Vector3.Up);
-            st.SetUV(new Vector2(0.5f, 1f));
-            st.AddVertex(v2);
+            // Curved overhanging tip triangle
+            AddGrassVert(st, mL, 0f, 0.55f);
+            AddGrassVert(st, mR, 1f, 0.55f);
+            AddGrassVert(st, tip, 0.5f, 1.0f);
         }
 
         return st.Commit();
     }
 
+    private static void AddGrassVert(SurfaceTool st, Vector3 pos, float u, float v)
+    {
+        st.SetNormal(Vector3.Up);
+        st.SetUV(new Vector2(u, v));
+        st.AddVertex(pos);
+    }
+
+    private static void BuildInstancedPebbles(Node3D root, WorldRenderSnapshotV2 snapshot, ref DeterministicRngV2 rng)
+    {
+        var pebbleMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.28f, 0.31f, 0.30f),
+            Roughness = 0.90f,
+            Metallic = 0f,
+        };
+        var pebbleMesh = new SphereMesh
+        {
+            Radius = 0.11f,
+            Height = 0.10f,
+            RadialSegments = 6,
+            Rings = 4,
+            Material = pebbleMat,
+        };
+
+        var transforms = new List<Transform3D>(170);
+        for (int attempt = 0; attempt < 600 && transforms.Count < 160; attempt++)
+        {
+            float x = rng.Range(-16.0f, 16.0f);
+            float z = rng.Range(-14.0f, 14.0f);
+            if ((new Vector2(x, z) - snapshot.CampfireXZ).Length() < 1.15f)
+            {
+                continue;
+            }
+
+            float h = snapshot.SampleHeight(x, z);
+            if (h < snapshot.WaterLevel + 0.05f || h > 4.8f)
+            {
+                continue;
+            }
+
+            float s = rng.Range(0.55f, 1.55f);
+            Basis basis = Basis.FromEuler(new Vector3(rng.Range(-0.2f, 0.2f), rng.Range(0f, MathF.Tau), rng.Range(-0.2f, 0.2f)))
+                .Scaled(new Vector3(s * rng.Range(0.8f, 1.3f), s * rng.Range(0.55f, 0.85f), s));
+            transforms.Add(new Transform3D(basis, new Vector3(x, h - 0.02f, z)));
+        }
+
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = pebbleMesh,
+            InstanceCount = transforms.Count,
+        };
+        for (int i = 0; i < transforms.Count; i++)
+        {
+            mm.SetInstanceTransform(i, transforms[i]);
+        }
+
+        root.AddChild(new MultiMeshInstance3D
+        {
+            Name = "MossyPebblesMultiMeshV2",
+            Multimesh = mm,
+            VisibilityRangeEnd = 36.0f,
+            VisibilityRangeEndMargin = 5.0f,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+    }
+
     private static void BuildGroundDecals(Node3D root, WorldRenderSnapshotV2 snapshot)
     {
-        // Charred ash & ember pit decal directly beneath the campfire
-        AddDrapedGroundDisc(root, snapshot, "CampfireAshDecalV2", snapshot.CampfireXZ, 1.15f,
-            new Color(0.06f, 0.05f, 0.045f, 0.90f), roughness: 0.96f, yOffset: 0.025f);
+        AddDrapedGroundDisc(root, snapshot, "CampfireAshDecalV2", snapshot.CampfireXZ, 1.18f,
+            new Color(0.05f, 0.05f, 0.05f, 0.88f), roughness: 0.96f, yOffset: 0.024f);
 
-        // Trodden warm earth clearing beneath the Nordic hut & family camp
         AddDrapedGroundDisc(root, snapshot, "HutTroddenEarthDecalV2", snapshot.SettlementCenterXZ, 2.75f,
-            new Color(0.18f, 0.14f, 0.10f, 0.58f), roughness: 0.94f, yOffset: 0.018f);
+            new Color(0.14f, 0.13f, 0.11f, 0.50f), roughness: 0.94f, yOffset: 0.018f);
 
-        // Moss-rimmed sacred earth beneath the megalith circle
         AddDrapedGroundDisc(root, snapshot, "MegalithEarthDecalV2", snapshot.MegalithXZ, 2.35f,
-            new Color(0.15f, 0.15f, 0.12f, 0.50f), roughness: 0.92f, yOffset: 0.018f);
+            new Color(0.13f, 0.14f, 0.12f, 0.48f), roughness: 0.92f, yOffset: 0.018f);
     }
 
     private static void AddDrapedGroundDisc(
@@ -441,7 +502,7 @@ internal sealed class SceneryV2Builder
     {
         var stoneMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.36f, 0.37f, 0.36f),
+            AlbedoColor = new Color(0.32f, 0.35f, 0.36f),
             Roughness = 0.90f,
             Metallic = 0f,
         };
@@ -479,129 +540,6 @@ internal sealed class SceneryV2Builder
         {
             Name = "MegalithSteppingStonesV2",
             Multimesh = mm,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
-    }
-
-    private void BuildCampfire(Node3D root, WorldRenderSnapshotV2 snapshot)
-    {
-        Vector2 xz = snapshot.CampfireXZ;
-        float y = snapshot.SampleHeight(xz.X, xz.Y);
-
-        var fireRoot = new Node3D
-        {
-            Name = "NordicCampfireV2",
-            Position = new Vector3(xz.X, y, xz.Y),
-        };
-        root.AddChild(fireRoot);
-
-        // Ring of 10 hearth stones
-        var stoneMat = new StandardMaterial3D { AlbedoColor = new Color(0.28f, 0.28f, 0.27f), Roughness = 0.92f };
-        var stoneMesh = new SphereMesh { Radius = 0.13f, Height = 0.16f, RadialSegments = 8, Rings = 5, Material = stoneMat };
-        for (int i = 0; i < 10; i++)
-        {
-            float a = i * MathF.Tau / 10f;
-            fireRoot.AddChild(new MeshInstance3D
-            {
-                Mesh = stoneMesh,
-                Position = new Vector3(MathF.Cos(a) * 0.52f, 0.05f, MathF.Sin(a) * 0.52f),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            });
-        }
-
-        // Crossed firewood logs
-        var logMat = new StandardMaterial3D { AlbedoColor = new Color(0.18f, 0.11f, 0.07f), Roughness = 0.92f };
-        var logMesh = new CylinderMesh { TopRadius = 0.055f, BottomRadius = 0.065f, Height = 0.72f, RadialSegments = 7, Material = logMat };
-        for (int i = 0; i < 4; i++)
-        {
-            float yaw = i * (MathF.PI / 4f);
-            fireRoot.AddChild(new MeshInstance3D
-            {
-                Mesh = logMesh,
-                Position = new Vector3(0f, 0.16f, 0f),
-                Rotation = new Vector3(0.95f, yaw, 0f),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            });
-        }
-
-        // Layered warm glowing ember & flame core
-        var flameMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(1.0f, 0.68f, 0.16f),
-            EmissionEnabled = true,
-            Emission = new Color(1.0f, 0.45f, 0.06f),
-            EmissionEnergyMultiplier = 3.6f,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-        };
-        fireRoot.AddChild(new MeshInstance3D
-        {
-            Name = "CampfireFlameCore",
-            Mesh = new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.20f, Height = 0.56f, RadialSegments = 8, Material = flameMat },
-            Position = new Vector3(0f, 0.34f, 0f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
-        fireRoot.AddChild(new MeshInstance3D
-        {
-            Name = "CampfireFlameTongue",
-            Mesh = new CylinderMesh { TopRadius = 0.01f, BottomRadius = 0.13f, Height = 0.42f, RadialSegments = 7, Material = flameMat },
-            Position = new Vector3(0.08f, 0.28f, -0.05f),
-            Rotation = new Vector3(0.14f, 0.4f, -0.18f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
-
-        // Shadowless warm OmniLight3D (zero 6-face shadow cost on Radeon 860M!)
-        _campfireLight = new OmniLight3D
-        {
-            Name = "CampfireWarmLightV2",
-            Position = new Vector3(0f, 0.85f, 0f),
-            LightColor = new Color(1.0f, 0.58f, 0.24f),
-            LightEnergy = 3.85f,
-            OmniRange = 9.8f,
-            OmniAttenuation = 1.6f,
-            ShadowEnabled = false,
-        };
-        fireRoot.AddChild(_campfireLight);
-
-        // Soft radial smoke texture so particles blend organically instead of flat squares
-        var smokeGrad = new Gradient();
-        smokeGrad.SetColor(0, new Color(0.84f, 0.87f, 0.90f, 0.26f));
-        smokeGrad.SetColor(1, new Color(0.84f, 0.87f, 0.90f, 0.0f));
-        var smokeTex = new GradientTexture2D
-        {
-            Gradient = smokeGrad,
-            Fill = GradientTexture2D.FillEnum.Radial,
-            FillFrom = new Vector2(0.5f, 0.5f),
-            FillTo = new Vector2(0.5f, 0.0f),
-            Width = 64,
-            Height = 64,
-        };
-
-        var smokeProc = new ParticleProcessMaterial
-        {
-            Direction = new Vector3(0.12f, 1.0f, -0.08f),
-            Spread = 16.0f,
-            InitialVelocityMin = 0.55f,
-            InitialVelocityMax = 1.05f,
-            Gravity = new Vector3(0.14f, 0.22f, 0f),
-            ScaleMin = 0.35f,
-            ScaleMax = 0.95f,
-        };
-        var smokeMat = new StandardMaterial3D
-        {
-            AlbedoTexture = smokeTex,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
-        };
-        fireRoot.AddChild(new GpuParticles3D
-        {
-            Name = "CampfireSmokeV2",
-            Position = new Vector3(0f, 0.62f, 0f),
-            Amount = 18,
-            Lifetime = 3.2f,
-            ProcessMaterial = smokeProc,
-            DrawPass1 = new QuadMesh { Size = new Vector2(0.9f, 0.9f), Material = smokeMat },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
     }

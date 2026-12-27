@@ -25,15 +25,6 @@ internal sealed class TerrainV2Builder
         "res://assets/textures/biomes/nordic_cliff_normal.jpg",
     ];
 
-    private static readonly string[] ArmPaths =
-    [
-        "res://assets/textures/biomes/nordic_moss_arm.jpg",
-        "res://assets/textures/biomes/nordic_mud_arm.jpg",
-        "res://assets/textures/biomes/plains_props.webp",
-        "res://assets/textures/biomes/snow_ice_props.webp",
-        "res://assets/textures/biomes/nordic_cliff_arm.jpg",
-    ];
-
     public ShaderMaterial? TerrainMaterial { get; private set; }
 
     public Node3D BuildTerrainAndWater(WorldRenderSnapshotV2 snapshot)
@@ -198,12 +189,10 @@ internal sealed class TerrainV2Builder
 
         Texture2DArray albedoArr = BuildTextureArray(AlbedoPaths, new Color(0.28f, 0.34f, 0.22f));
         Texture2DArray normalArr = BuildTextureArray(NormalPaths, new Color(0.5f, 0.5f, 1.0f));
-        Texture2DArray armArr = BuildTextureArray(ArmPaths, new Color(1.0f, 0.85f, 0.0f));
         ImageTexture splatTex = BuildSplatmapTexture(snapshot);
 
         mat.SetShaderParameter("albedo_array", albedoArr);
         mat.SetShaderParameter("normal_array", normalArr);
-        mat.SetShaderParameter("arm_array", armArr);
         mat.SetShaderParameter("splat_map", splatTex);
         mat.SetShaderParameter("water_level", snapshot.WaterLevel);
         mat.SetShaderParameter("world_min_x", snapshot.WorldMinX);
