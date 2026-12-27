@@ -53,20 +53,20 @@ internal sealed class SceneryV2Builder
     {
         ArrayMesh? runeMesh = GlbAssetLoaderV2.LoadCalibratedMesh(
             "res://assets/models_b2/b2_runestone_lod0.glb",
-            GlbAssetLoaderV2.SunlitStoneB2 with { TargetHeight = 1.62f });
+            GlbAssetLoaderV2.SunlitStoneB2 with { TargetHeight = 1.56f });
         if (runeMesh is null)
         {
             return;
         }
 
-        // 5 varied-scale/yaw carved mossy rune stones framing the sunlit hearth clearing
-        (Vector2 xz, float yawDeg, float scale, float leanDeg)[] stones =
+        // 4 varied-scale/proportion carved mossy granite rune stones framing the sunlit hearth clearing
+        // Angled organically around the hearth while catching warm morning sunlight
+        (Vector2 xz, float yawDeg, Vector3 scale, float leanX, float leanZ)[] stones =
         [
-            (new(-2.90f, 1.45f),  28f, 0.92f,  3.0f),
-            (new(-0.90f, 3.15f),  14f, 0.88f, -2.5f),
-            (new(2.25f,  2.95f), -26f, 0.96f,  2.5f),
-            (new(3.25f,  0.90f), -58f, 0.90f, -3.0f),
-            (new(2.40f, -0.95f), -32f, 1.02f,  2.0f),
+            (new(-2.95f,  1.50f),  16f, new(0.92f, 0.86f, 0.88f),  3.2f, -2.5f),
+            (new(-0.75f,  3.25f), -18f, new(1.04f, 0.94f, 0.96f), -2.8f,  3.4f),
+            (new( 2.35f,  2.75f), -56f, new(0.88f, 1.04f, 0.92f),  3.6f,  2.2f),
+            (new( 2.65f, -0.85f), -78f, new(1.08f, 1.12f, 1.00f), -2.4f, -3.5f),
         ];
 
         var mm = new MultiMesh
@@ -76,12 +76,14 @@ internal sealed class SceneryV2Builder
             InstanceCount = stones.Length,
         };
 
+        var stonePositions = new Vector2[stones.Length];
         for (int i = 0; i < stones.Length; i++)
         {
-            (Vector2 xz, float yawDeg, float s, float leanDeg) = stones[i];
-            float y = snapshot.SampleHeight(xz.X, xz.Y) - 0.06f;
-            Basis b = Basis.FromEuler(new Vector3(Mathf.DegToRad(leanDeg), Mathf.DegToRad(yawDeg), Mathf.DegToRad(leanDeg * 0.4f)))
-                .Scaled(new Vector3(s, s, s));
+            (Vector2 xz, float yawDeg, Vector3 s, float leanX, float leanZ) = stones[i];
+            stonePositions[i] = xz;
+            float y = snapshot.SampleHeight(xz.X, xz.Y) - 0.08f;
+            Basis b = Basis.FromEuler(new Vector3(Mathf.DegToRad(leanX), Mathf.DegToRad(yawDeg), Mathf.DegToRad(leanZ)))
+                .Scaled(s);
             mm.SetInstanceTransform(i, new Transform3D(b, new Vector3(xz.X, y, xz.Y)));
         }
 
@@ -91,6 +93,64 @@ internal sealed class SceneryV2Builder
             Multimesh = mm,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         });
+
+        BuildRuneStoneBaseAccents(root, snapshot, stonePositions);
+    }
+
+    private static void BuildRuneStoneBaseAccents(Node3D root, WorldRenderSnapshotV2 snapshot, Vector2[] stonePositions)
+    {
+        ArrayMesh? pebbleMesh = GlbAssetLoaderV2.LoadMegaKitMesh(
+            "res://assets/megakit/Pebble_Round_2.gltf",
+            new MegaKitLoadOptionsV2(TargetHeight: 0.085f, GenerateLods: false));
+        ArrayMesh? grassMesh = GlbAssetLoaderV2.LoadMegaKitMesh(
+            "res://assets/megakit/Grass_Common_Short.gltf",
+            new MegaKitLoadOptionsV2(TargetHeight: 0.28f, ForceAlphaScissor: true, GenerateLods: false));
+
+        var pebbleXforms = new List<Transform3D>(stonePositions.Length * 3);
+        var grassXforms = new List<Transform3D>(stonePositions.Length * 3);
+
+        for (int i = 0; i < stonePositions.Length; i++)
+        {
+            Vector2 c = stonePositions[i];
+            for (int k = 0; k < 3; k++)
+            {
+                float a = (i * 1.37f) + (k * 2.15f);
+                Vector2 pPebble = c + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * (0.38f + (k * 0.06f)));
+                float yP = snapshot.SampleHeight(pPebble.X, pPebble.Y) - 0.015f;
+                float sP = 0.78f + ((k % 2) * 0.30f);
+                Basis bP = Basis.FromEuler(new Vector3(0f, a, 0f)).Scaled(new Vector3(sP, sP * 0.85f, sP));
+                pebbleXforms.Add(new Transform3D(bP, new Vector3(pPebble.X, yP, pPebble.Y)));
+
+                float aG = a + 0.85f;
+                Vector2 pGrass = c + (new Vector2(MathF.Cos(aG), MathF.Sin(aG)) * (0.44f + (k * 0.07f)));
+                float yG = snapshot.SampleHeight(pGrass.X, pGrass.Y) - 0.02f;
+                float sG = 0.80f + ((k % 3) * 0.15f);
+                Basis bG = Basis.FromEuler(new Vector3(0f, aG, 0f)).Scaled(new Vector3(sG, sG, sG));
+                grassXforms.Add(new Transform3D(bG, new Vector3(pGrass.X, yG, pGrass.Y)));
+            }
+        }
+
+        if (pebbleMesh is not null)
+        {
+            var mmP = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = pebbleMesh, InstanceCount = pebbleXforms.Count };
+            for (int i = 0; i < pebbleXforms.Count; i++)
+            {
+                mmP.SetInstanceTransform(i, pebbleXforms[i]);
+            }
+
+            root.AddChild(new MultiMeshInstance3D { Name = "RuneStoneBasePebblesV2", Multimesh = mmP, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
+
+        if (grassMesh is not null)
+        {
+            var mmG = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = grassMesh, InstanceCount = grassXforms.Count };
+            for (int i = 0; i < grassXforms.Count; i++)
+            {
+                mmG.SetInstanceTransform(i, grassXforms[i]);
+            }
+
+            root.AddChild(new MultiMeshInstance3D { Name = "RuneStoneBaseGrassV2", Multimesh = mmG, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
     }
 
     private static void BuildSheepFlock(Node3D root, WorldRenderSnapshotV2 snapshot)

@@ -8,7 +8,8 @@ internal readonly record struct GlbCalibrationV2(
     float Roughness,
     float BrightnessLift = 1.04f,
     float SaturationBoost = 1.05f,
-    bool GenerateLods = true);
+    bool GenerateLods = true,
+    Color? ShadowFillTint = null);
 
 internal readonly record struct MegaKitLoadOptionsV2(
     float TargetHeight,
@@ -21,7 +22,14 @@ internal static class GlbAssetLoaderV2
 {
     public static readonly GlbCalibrationV2 HeroB2Default = new(1.0f, Metallic: 0.0f, Roughness: 0.85f, BrightnessLift: 1.04f, SaturationBoost: 1.05f, GenerateLods: true);
     public static readonly GlbCalibrationV2 BrightWoolB2 = new(1.0f, Metallic: 0.0f, Roughness: 0.85f, BrightnessLift: 1.08f, SaturationBoost: 1.02f, GenerateLods: true);
-    public static readonly GlbCalibrationV2 SunlitStoneB2 = new(1.0f, Metallic: 0.0f, Roughness: 0.86f, BrightnessLift: 1.95f, SaturationBoost: 0.68f, GenerateLods: true);
+    public static readonly GlbCalibrationV2 SunlitStoneB2 = new(
+        1.0f,
+        Metallic: 0.0f,
+        Roughness: 0.86f,
+        BrightnessLift: 1.06f,
+        SaturationBoost: 1.02f,
+        GenerateLods: true,
+        ShadowFillTint: new Color(0.64f, 0.63f, 0.59f));
 
     private static readonly Dictionary<string, ImageTexture> TextureCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, StandardMaterial3D> MegaKitMaterialCache = new(StringComparer.OrdinalIgnoreCase);
@@ -238,6 +246,10 @@ internal static class GlbAssetLoaderV2
         mat.SetShaderParameter("metallic_val", calibration.Metallic);
         mat.SetShaderParameter("brightness_lift", calibration.BrightnessLift);
         mat.SetShaderParameter("saturation_boost", calibration.SaturationBoost);
+        if (calibration.ShadowFillTint is Color shadowTint)
+        {
+            mat.SetShaderParameter("sky_shadow_tint", shadowTint);
+        }
 
         if (source is StandardMaterial3D std)
         {
