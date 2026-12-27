@@ -7,6 +7,12 @@ internal static class StylizedFoliageV2Builder
 {
     public static void BuildAllFoliage(Node3D root, WorldRenderSnapshotV2 snapshot, ref DeterministicRngV2 rng)
     {
+        if (snapshot.IsRealEarth)
+        {
+            EarthNatureScatterV2Builder.BuildEarthFoliage(root, snapshot, ref rng);
+            return;
+        }
+
         BuildMegaKitPines(root, snapshot, ref rng);
         BuildMegaKitBroadleafAndBirches(root, snapshot, ref rng);
         BuildMegaKitBushes(root, snapshot, ref rng);

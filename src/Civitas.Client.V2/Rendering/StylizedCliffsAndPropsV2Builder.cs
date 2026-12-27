@@ -7,6 +7,12 @@ internal static class StylizedCliffsAndPropsV2Builder
 {
     public static void BuildAllCliffsAndProps(Node3D root, WorldRenderSnapshotV2 snapshot, ref DeterministicRngV2 rng)
     {
+        if (snapshot.IsRealEarth)
+        {
+            EarthNatureScatterV2Builder.BuildEarthCliffsAndRocks(root, snapshot, ref rng);
+            return;
+        }
+
         BuildTriplanarCliffAssemblies(root, snapshot, ref rng);
         BuildMegaKitRiverRocks(root, snapshot, ref rng);
         BuildMegaKitPebblesAndPathStones(root, snapshot, ref rng);

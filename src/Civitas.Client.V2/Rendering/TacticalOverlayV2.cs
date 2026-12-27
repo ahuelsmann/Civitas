@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using Civitas.Client.V2.World;
 using Godot;
@@ -19,22 +20,58 @@ internal static class TacticalOverlayV2
     public static Node3D BuildOverlay(WorldRenderSnapshotV2 snapshot)
     {
         var root = new Node3D { Name = "TacticalOverlayV2" };
-        BuildReachableContour(root, snapshot);
-        BuildMovementPathSpline(root, snapshot);
+        RebuildOverlayChildren(root, snapshot, snapshot.ReachableHexes, snapshot.PlannedPathHexes, totalMpCost: 1);
         return root;
     }
 
-    private static void BuildReachableContour(Node3D root, WorldRenderSnapshotV2 snapshot)
+    public static void UpdateOverlay(
+        Node3D root,
+        WorldRenderSnapshotV2 snapshot,
+        ImmutableArray<HexCoordV2> reachableHexes,
+        ImmutableArray<HexCoordV2> plannedPathHexes,
+        int totalMpCost)
     {
-        var reachableSet = new HashSet<HexCoordV2>(snapshot.ReachableHexes);
+        foreach (Node child in root.GetChildren())
+        {
+            child.QueueFree();
+        }
+
+        RebuildOverlayChildren(root, snapshot, reachableHexes, plannedPathHexes, totalMpCost);
+    }
+
+    private static void RebuildOverlayChildren(
+        Node3D root,
+        WorldRenderSnapshotV2 snapshot,
+        ImmutableArray<HexCoordV2> reachableHexes,
+        ImmutableArray<HexCoordV2> plannedPathHexes,
+        int totalMpCost)
+    {
+        if (!reachableHexes.IsDefaultOrEmpty)
+        {
+            BuildReachableContour(root, snapshot, reachableHexes);
+        }
+
+        if (!plannedPathHexes.IsDefaultOrEmpty && plannedPathHexes.Length >= 2)
+        {
+            BuildMovementPathSpline(root, snapshot, plannedPathHexes, totalMpCost);
+        }
+    }
+
+    private static void BuildReachableContour(
+        Node3D root,
+        WorldRenderSnapshotV2 snapshot,
+        ImmutableArray<HexCoordV2> reachableHexes)
+    {
+        var reachableSet = new HashSet<HexCoordV2>(reachableHexes);
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
 
-        const float ribbonWidth = 0.052f;
-        const float yLift = 0.082f;
+        const float ribbonWidth = 0.055f;
+        const float yLift = 0.088f;
         const int edgeSubdivs = 4;
+        bool anyEdges = false;
 
-        foreach (HexCoordV2 hex in snapshot.ReachableHexes)
+        foreach (HexCoordV2 hex in reachableHexes)
         {
             Vector2 center = snapshot.HexToWorldXZ(hex);
             for (int side = 0; side < 6; side++)
@@ -56,16 +93,22 @@ internal static class TacticalOverlayV2
                     float t0 = s / (float)edgeSubdivs;
                     float t1 = (s + 1) / (float)edgeSubdivs;
                     EmitDrapedRibbonSegment(st, snapshot, c0.Lerp(c1, t0), c0.Lerp(c1, t1), ribbonWidth, yLift);
+                    anyEdges = true;
                 }
             }
         }
 
+        if (!anyEdges)
+        {
+            return;
+        }
+
         var mat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.92f, 0.78f, 0.42f, 0.68f),
+            AlbedoColor = new Color(0.95f, 0.80f, 0.42f, 0.72f),
             EmissionEnabled = true,
-            Emission = new Color(0.92f, 0.74f, 0.32f),
-            EmissionEnergyMultiplier = 1.15f,
+            Emission = new Color(0.94f, 0.76f, 0.32f),
+            EmissionEnergyMultiplier = 1.20f,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
@@ -81,34 +124,33 @@ internal static class TacticalOverlayV2
         });
     }
 
-    private static void BuildMovementPathSpline(Node3D root, WorldRenderSnapshotV2 snapshot)
+    private static void BuildMovementPathSpline(
+        Node3D root,
+        WorldRenderSnapshotV2 snapshot,
+        ImmutableArray<HexCoordV2> plannedPathHexes,
+        int totalMpCost)
     {
-        if (snapshot.PlannedPathHexes.Length < 2)
-        {
-            return;
-        }
-
-        var controlPoints = new List<Vector2>(snapshot.PlannedPathHexes.Length);
-        foreach (HexCoordV2 hex in snapshot.PlannedPathHexes)
+        var controlPoints = new List<Vector2>(plannedPathHexes.Length);
+        foreach (HexCoordV2 hex in plannedPathHexes)
         {
             controlPoints.Add(snapshot.HexToWorldXZ(hex));
         }
 
-        var samples = SampleCatmullRom(controlPoints, samplesPerSegment: 10);
+        List<Vector2> samples = SampleCatmullRom(controlPoints, samplesPerSegment: 10);
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
 
         for (int i = 0; i < samples.Count - 1; i++)
         {
-            EmitDrapedRibbonSegment(st, snapshot, samples[i], samples[i + 1], halfWidth: 0.048f, yLift: 0.105f);
+            EmitDrapedRibbonSegment(st, snapshot, samples[i], samples[i + 1], halfWidth: 0.052f, yLift: 0.115f);
         }
 
         var splineMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.46f, 0.86f, 0.96f, 0.72f),
+            AlbedoColor = new Color(0.42f, 0.88f, 0.98f, 0.78f),
             EmissionEnabled = true,
-            Emission = new Color(0.36f, 0.80f, 0.94f),
-            EmissionEnergyMultiplier = 1.25f,
+            Emission = new Color(0.32f, 0.82f, 0.96f),
+            EmissionEnergyMultiplier = 1.30f,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
@@ -123,46 +165,43 @@ internal static class TacticalOverlayV2
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
 
-        // Turn-cost pips along the planned movement path
+        // Turn-cost pip at destination hex
         var pipMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.10f, 0.16f, 0.22f, 0.92f),
+            AlbedoColor = new Color(0.08f, 0.14f, 0.20f, 0.94f),
             EmissionEnabled = true,
-            Emission = new Color(0.24f, 0.72f, 0.86f),
-            EmissionEnergyMultiplier = 0.85f,
+            Emission = new Color(0.24f, 0.74f, 0.90f),
+            EmissionEnergyMultiplier = 0.90f,
             Roughness = 0.4f,
         };
-        var pipMesh = new CylinderMesh { TopRadius = 0.20f, BottomRadius = 0.22f, Height = 0.05f, RadialSegments = 16, Material = pipMat };
+        var pipMesh = new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.24f, Height = 0.06f, RadialSegments = 16, Material = pipMat };
 
-        for (int i = 1; i < controlPoints.Count; i++)
+        Vector2 endPt = controlPoints[^1];
+        float endY = snapshot.SampleHeight(endPt.X, endPt.Y) + 0.14f;
+        int displayCost = Math.Max(totalMpCost, 1);
+
+        root.AddChild(new MeshInstance3D
         {
-            Vector2 p = controlPoints[i];
-            float y = snapshot.SampleHeight(p.X, p.Y) + 0.13f;
-            int turnCost = i <= 2 ? 1 : 2;
+            Name = "PathDestinationPipDisc",
+            Mesh = pipMesh,
+            Position = new Vector3(endPt.X, endY, endPt.Y),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
 
-            root.AddChild(new MeshInstance3D
-            {
-                Name = $"PathPipDisc_{i}",
-                Mesh = pipMesh,
-                Position = new Vector3(p.X, y, p.Y),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            });
-
-            root.AddChild(new Label3D
-            {
-                Name = $"PathPipLabel_{i}",
-                Text = turnCost.ToString(CultureInfo.InvariantCulture),
-                Position = new Vector3(p.X, y + 0.22f, p.Y),
-                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-                FontSize = 44,
-                OutlineSize = 10,
-                Modulate = new Color(0.95f, 0.98f, 1.0f),
-                OutlineModulate = new Color(0.05f, 0.09f, 0.14f),
-            });
-        }
+        root.AddChild(new Label3D
+        {
+            Name = "PathDestinationPipLabel",
+            Text = $"{displayCost} MP",
+            Position = new Vector3(endPt.X, endY + 0.26f, endPt.Y),
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            FontSize = 40,
+            OutlineSize = 10,
+            Modulate = new Color(0.95f, 0.98f, 1.0f),
+            OutlineModulate = new Color(0.05f, 0.09f, 0.14f),
+        });
     }
 
-    private static List<Vector2> SampleCatmullRom(List<Vector2> pts, int samplesPerSegment)
+    internal static List<Vector2> SampleCatmullRom(List<Vector2> pts, int samplesPerSegment)
     {
         var result = new List<Vector2>(pts.Count * samplesPerSegment);
         for (int i = 0; i < pts.Count - 1; i++)

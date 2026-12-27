@@ -21,6 +21,14 @@ internal readonly record struct MegaKitLoadOptionsV2(
 internal static class GlbAssetLoaderV2
 {
     public static readonly GlbCalibrationV2 HeroB2Default = new(1.0f, Metallic: 0.0f, Roughness: 0.85f, BrightnessLift: 1.04f, SaturationBoost: 1.05f, GenerateLods: true);
+    public static readonly GlbCalibrationV2 HeroChildB2 = new(
+        1.0f,
+        Metallic: 0.0f,
+        Roughness: 0.84f,
+        BrightnessLift: 1.12f,
+        SaturationBoost: 1.06f,
+        GenerateLods: true,
+        ShadowFillTint: new Color(0.68f, 0.62f, 0.56f));
     public static readonly GlbCalibrationV2 BrightWoolB2 = new(1.0f, Metallic: 0.0f, Roughness: 0.85f, BrightnessLift: 1.08f, SaturationBoost: 1.02f, GenerateLods: true);
     public static readonly GlbCalibrationV2 SunlitStoneB2 = new(
         1.0f,
@@ -34,6 +42,97 @@ internal static class GlbAssetLoaderV2
     private static readonly Dictionary<string, ImageTexture> TextureCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, StandardMaterial3D> MegaKitMaterialCache = new(StringComparer.OrdinalIgnoreCase);
     private static Shader? _heroStylizedShader;
+    private static (Texture2DArray Albedos, Texture2DArray Normals)? _biomeArraysCache;
+
+    public static (Texture2DArray Albedos, Texture2DArray Normals) LoadBiomeTextureArrays(int layerSize = 1024)
+    {
+        if (_biomeArraysCache is { } cached)
+        {
+            return cached;
+        }
+
+        // 0=Grass, 1=Plains, 2=Desert, 3=Snow, 4=Dirt, 5=Cliff
+        (string albedoPath, string normalPath, string fallbackAlbedo, Color fallbackTint)[] layers =
+        [
+            ("res://assets/textures_b2/b2_grass_albedo.png",  "res://assets/textures_b2/b2_grass_normal.png",  "res://assets/textures_b2/b2_grass_albedo.png", Colors.White),
+            ("res://assets/textures_b2/b2_plains_albedo.png", "res://assets/textures_b2/b2_plains_normal.png", "res://assets/textures_b2/b2_grass_albedo.png", new Color(1.12f, 1.04f, 0.78f)),
+            ("res://assets/textures_b2/b2_desert_albedo.png", "res://assets/textures_b2/b2_desert_normal.png", "res://assets/textures_b2/b2_dirt_albedo.png",  new Color(1.26f, 1.12f, 0.82f)),
+            ("res://assets/textures_b2/b2_snow_albedo.png",   "res://assets/textures_b2/b2_snow_normal.png",   "res://assets/textures_b2/b2_dirt_albedo.png",  new Color(1.55f, 1.62f, 1.70f)),
+            ("res://assets/textures_b2/b2_dirt_albedo.png",   "res://assets/textures_b2/b2_dirt_normal.png",   "res://assets/textures_b2/b2_dirt_albedo.png",  Colors.White),
+            ("res://assets/textures_b2/b2_cliff_albedo.png",  "res://assets/textures_b2/b2_cliff_normal.png",  "res://assets/textures_b2/b2_cliff_albedo.png", Colors.White),
+        ];
+
+        var albedoImages = new Godot.Collections.Array<Image>();
+        var normalImages = new Godot.Collections.Array<Image>();
+
+        foreach ((string albedoPath, string normalPath, string fallbackAlbedo, Color fallbackTint) in layers)
+        {
+            Image albedoImg = LoadLayerImage(albedoPath, fallbackAlbedo, fallbackTint, layerSize, isNormal: false);
+            Image normalImg = LoadLayerImage(normalPath, "res://assets/textures_b2/b2_grass_normal.png", Colors.White, layerSize, isNormal: true);
+            albedoImages.Add(albedoImg);
+            normalImages.Add(normalImg);
+        }
+
+        var albedoArr = new Texture2DArray();
+        _ = albedoArr.CreateFromImages(albedoImages);
+
+        var normalArr = new Texture2DArray();
+        _ = normalArr.CreateFromImages(normalImages);
+
+        _biomeArraysCache = (albedoArr, normalArr);
+        return _biomeArraysCache.Value;
+    }
+
+    private static Image LoadLayerImage(string primaryRes, string fallbackRes, Color fallbackTint, int size, bool isNormal)
+    {
+        string primaryGlobal = ProjectSettings.GlobalizePath(primaryRes);
+        bool usedFallback = false;
+        string pathToLoad = primaryGlobal;
+        if (!System.IO.File.Exists(pathToLoad))
+        {
+            usedFallback = true;
+            pathToLoad = ProjectSettings.GlobalizePath(fallbackRes);
+        }
+
+        var img = new Image();
+        if (!System.IO.File.Exists(pathToLoad) || img.Load(pathToLoad) != Error.Ok)
+        {
+            img = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+            img.Fill(isNormal ? new Color(0.5f, 0.5f, 1.0f, 1.0f) : new Color(0.6f, 0.7f, 0.5f, 1.0f));
+        }
+        else
+        {
+            if (img.GetFormat() != Image.Format.Rgba8)
+            {
+                img.Convert(Image.Format.Rgba8);
+            }
+
+            if (img.GetWidth() != size || img.GetHeight() != size)
+            {
+                img.Resize(size, size, Image.Interpolation.Bilinear);
+            }
+
+            if (usedFallback && !isNormal && fallbackTint != Colors.White)
+            {
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        Color c = img.GetPixel(x, y);
+                        img.SetPixel(x, y, new Color(
+                            Mathf.Clamp(c.R * fallbackTint.R, 0f, 1f),
+                            Mathf.Clamp(c.G * fallbackTint.G, 0f, 1f),
+                            Mathf.Clamp(c.B * fallbackTint.B, 0f, 1f),
+                            1f));
+                    }
+                }
+            }
+        }
+
+        _ = img.GenerateMipmaps();
+        _ = img.Compress(Image.CompressMode.S3Tc);
+        return img;
+    }
 
     public static ImageTexture? LoadTexture2D(string resPath, int maxSize = 1024)
     {

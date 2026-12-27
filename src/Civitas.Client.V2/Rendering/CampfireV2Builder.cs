@@ -5,12 +5,14 @@ namespace Civitas.Client.V2.Rendering;
 
 internal sealed class CampfireV2Builder
 {
-    private OmniLight3D? _campfireLight;
+    private readonly List<OmniLight3D> _campfireLights = [];
     private float _campfireTime;
 
-    public Node3D BuildCampfire(WorldRenderSnapshotV2 snapshot)
+    public Node3D BuildCampfire(WorldRenderSnapshotV2 snapshot) =>
+        BuildCampfireAt(snapshot, snapshot.CampfireXZ);
+
+    public Node3D BuildCampfireAt(WorldRenderSnapshotV2 snapshot, Vector2 xz)
     {
-        Vector2 xz = snapshot.CampfireXZ;
         float y = snapshot.SampleHeight(xz.X, xz.Y);
 
         var fireRoot = new Node3D
@@ -25,7 +27,7 @@ internal sealed class CampfireV2Builder
         BuildEmberSparksAndSmoke(fireRoot);
 
         // Shadowless warm amber OmniLight3D (#ff8b2c) — cozy hearth glow without blowing out sunlit earth
-        _campfireLight = new OmniLight3D
+        var light = new OmniLight3D
         {
             Name = "CampfireWarmLightV2",
             Position = new Vector3(0f, 0.85f, 0f),
@@ -35,14 +37,15 @@ internal sealed class CampfireV2Builder
             OmniAttenuation = 1.55f,
             ShadowEnabled = false,
         };
-        fireRoot.AddChild(_campfireLight);
+        fireRoot.AddChild(light);
+        _campfireLights.Add(light);
 
         return fireRoot;
     }
 
     public void UpdateAnimation(double delta)
     {
-        if (_campfireLight is null)
+        if (_campfireLights.Count == 0)
         {
             return;
         }
@@ -50,7 +53,16 @@ internal sealed class CampfireV2Builder
         _campfireTime += (float)delta;
         float flicker = (MathF.Sin(_campfireTime * 11.3f) * 0.22f)
             + (MathF.Sin(_campfireTime * 23.7f) * 0.12f);
-        _campfireLight.LightEnergy = 3.4f + flicker;
+        for (int i = _campfireLights.Count - 1; i >= 0; i--)
+        {
+            if (!GodotObject.IsInstanceValid(_campfireLights[i]))
+            {
+                _campfireLights.RemoveAt(i);
+                continue;
+            }
+
+            _campfireLights[i].LightEnergy = 3.4f + flicker;
+        }
     }
 
     private static void BuildStoneRingAndLogs(Node3D fireRoot)

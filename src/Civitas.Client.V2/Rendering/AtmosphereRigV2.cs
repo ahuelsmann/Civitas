@@ -83,12 +83,20 @@ internal sealed class AtmosphereRigV2
     private readonly Godot.Environment _environment;
     private readonly ProceduralSkyMaterial _skyMaterial;
     private readonly DirectionalLight3D _sunLight;
+    private bool _isRealEarth;
 
     public AtmosphereModeV2 CurrentMode { get; private set; } = AtmosphereModeV2.NordicDay;
 
     public string CurrentPresetName => CurrentMode == AtmosphereModeV2.NordicDay
         ? AtmospherePresetV2.NordicDay.DisplayName
         : AtmospherePresetV2.NordicDusk.DisplayName;
+
+    public void ConfigureForWorld(bool isRealEarth)
+    {
+        _isRealEarth = isRealEarth;
+        _sunLight.DirectionalShadowMaxDistance = isRealEarth ? 68.0f : 48.0f;
+        ApplyMode(CurrentMode);
+    }
 
     public AtmosphereRigV2(Node3D parent)
     {
@@ -184,8 +192,8 @@ internal sealed class AtmosphereRigV2
         _environment.AmbientLightColor = p.AmbientColor;
         _environment.AmbientLightEnergy = p.AmbientEnergy;
         _environment.FogLightColor = p.FogColor;
-        _environment.FogDepthBegin = p.FogDepthBegin;
-        _environment.FogDepthEnd = p.FogDepthEnd;
+        _environment.FogDepthBegin = _isRealEarth ? p.FogDepthBegin + 24.0f : p.FogDepthBegin;
+        _environment.FogDepthEnd = _isRealEarth ? p.FogDepthEnd + 110.0f : p.FogDepthEnd;
         _environment.FogHeight = p.FogHeight;
         _environment.FogHeightDensity = p.FogHeightDensity;
         _environment.TonemapExposure = p.Exposure;

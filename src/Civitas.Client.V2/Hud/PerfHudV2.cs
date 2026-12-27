@@ -5,6 +5,7 @@ namespace Civitas.Client.V2.Hud;
 
 internal sealed partial class PerfHudV2 : CanvasLayer
 {
+    private Label _titleLabel = null!;
     private Label _metricsLabel = null!;
     private Label _modeLabel = null!;
     private double _accum;
@@ -48,13 +49,13 @@ internal sealed partial class PerfHudV2 : CanvasLayer
         var vbox = new VBoxContainer();
         panel.AddChild(vbox);
 
-        var title = new Label
+        _titleLabel = new Label
         {
-            Text = "CIVITAS V2 — STYLE B2 (TACTILE 4X NORDIC VALLEY)",
+            Text = "CIVITAS V2 — STYLE B2 (REAL EARTH 4X)",
         };
-        title.AddThemeColorOverride("font_color", new Color(0.95f, 0.84f, 0.56f));
-        title.AddThemeFontSizeOverride("font_size", 13);
-        vbox.AddChild(title);
+        _titleLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.84f, 0.56f));
+        _titleLabel.AddThemeFontSizeOverride("font_size", 13);
+        vbox.AddChild(_titleLabel);
 
         _metricsLabel = new Label { Text = "Measuring..." };
         _metricsLabel.AddThemeColorOverride("font_color", new Color(0.88f, 0.93f, 0.97f));
@@ -65,6 +66,14 @@ internal sealed partial class PerfHudV2 : CanvasLayer
         _modeLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.74f, 0.82f));
         _modeLabel.AddThemeFontSizeOverride("font_size", 11);
         vbox.AddChild(_modeLabel);
+    }
+
+    public void SetTitle(string titleText)
+    {
+        if (_titleLabel is not null)
+        {
+            _titleLabel.Text = titleText;
+        }
     }
 
     public void UpdateModeStatus(string cameraName, string atmosphereName, bool hexGridVisible, bool tacticalVisible)

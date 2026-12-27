@@ -5,81 +5,137 @@ namespace Civitas.Client.V2.Rendering;
 
 internal sealed class TerrainV2Builder
 {
-    public ShaderMaterial? TerrainMaterial { get; private set; }
+    private ImageTexture? _fogTexture;
 
-    public Node3D BuildTerrainAndWater(WorldRenderSnapshotV2 snapshot)
+    public ShaderMaterial? TerrainMaterial { get; private set; }
+    public ShaderMaterial? WaterMaterial { get; private set; }
+
+    public Node3D BuildTerrainAndWater(WorldRenderSnapshotV2 snapshot, Image? initialFogImage = null)
     {
         var root = new Node3D { Name = "TerrainAndWaterV2" };
 
-        ArrayMesh terrainMesh = BuildContinuousTerrainMesh(snapshot);
-        TerrainMaterial = BuildTerrainMaterial(snapshot);
-        var terrainInstance = new MeshInstance3D
+        if (initialFogImage is not null)
         {
-            Name = "ContinuousTerrainMeshV2",
-            Mesh = terrainMesh,
-            MaterialOverride = TerrainMaterial,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-        };
-        root.AddChild(terrainInstance);
+            _fogTexture = ImageTexture.CreateFromImage(initialFogImage);
+        }
 
-        ArrayMesh waterMesh = BuildRiverWaterMesh(snapshot);
-        var waterShader = GD.Load<Shader>("res://Shaders/river_water_v2.gdshader");
-        var waterMat = new ShaderMaterial { Shader = waterShader };
-        waterMat.SetShaderParameter("ford_center", snapshot.FordCenterXZ);
-        waterMat.SetShaderParameter("riffle_center", snapshot.RiffleCenterXZ);
+        TerrainMaterial = BuildTerrainMaterial(snapshot, _fogTexture);
+        WaterMaterial = BuildWaterMaterial(snapshot, _fogTexture);
 
-        var waterInstance = new MeshInstance3D
-        {
-            Name = "NordicRiverWaterV2",
-            Mesh = waterMesh,
-            MaterialOverride = waterMat,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-        root.AddChild(waterInstance);
+        int chunksX = snapshot.IsRealEarth ? 4 : 1;
+        int chunksZ = snapshot.IsRealEarth ? 2 : 1;
+
+        BuildChunkedTerrainMeshes(root, snapshot, TerrainMaterial, chunksX, chunksZ);
+        BuildChunkedWaterMeshes(root, snapshot, WaterMaterial, chunksX, chunksZ);
 
         return root;
     }
 
-    public void SetHexGridVisible(bool visible)
+    public void UpdateFogTexture(Image fogImage)
     {
-        TerrainMaterial?.SetShaderParameter("hex_grid_alpha", visible ? 0.16f : 0.0f);
+        if (_fogTexture is null)
+        {
+            _fogTexture = ImageTexture.CreateFromImage(fogImage);
+            TerrainMaterial?.SetShaderParameter("fog_map", _fogTexture);
+            WaterMaterial?.SetShaderParameter("fog_map", _fogTexture);
+            return;
+        }
+
+        _fogTexture.Update(fogImage);
     }
 
-    private static ArrayMesh BuildContinuousTerrainMesh(WorldRenderSnapshotV2 snapshot)
+    public void SetHexGridVisible(bool visible)
     {
-        int res = snapshot.HeightmapResolution;
-        int vertCount = res * res;
+        TerrainMaterial?.SetShaderParameter("hex_grid_alpha", visible ? 0.18f : 0.0f);
+    }
+
+    public void SetFogOfWarEnabled(bool enabled)
+    {
+        TerrainMaterial?.SetShaderParameter("use_fog_of_war", enabled);
+        WaterMaterial?.SetShaderParameter("use_fog_of_war", enabled);
+    }
+
+    private static void BuildChunkedTerrainMeshes(
+        Node3D root,
+        WorldRenderSnapshotV2 snapshot,
+        ShaderMaterial material,
+        int chunksX,
+        int chunksZ)
+    {
+        int fullW = snapshot.HeightmapWidth;
+        int fullH = snapshot.HeightmapHeight;
+        int quadsX = fullW - 1;
+        int quadsZ = fullH - 1;
+
+        for (int cz = 0; cz < chunksZ; cz++)
+        {
+            int zStart = (cz * quadsZ) / chunksZ;
+            int zEnd = ((cz + 1) * quadsZ) / chunksZ;
+
+            for (int cx = 0; cx < chunksX; cx++)
+            {
+                int xStart = (cx * quadsX) / chunksX;
+                int xEnd = ((cx + 1) * quadsX) / chunksX;
+
+                ArrayMesh chunkMesh = BuildTerrainChunkMesh(snapshot, xStart, xEnd, zStart, zEnd);
+                root.AddChild(new MeshInstance3D
+                {
+                    Name = $"TerrainChunk_{cx}_{cz}",
+                    Mesh = chunkMesh,
+                    MaterialOverride = material,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+                });
+            }
+        }
+    }
+
+    private static ArrayMesh BuildTerrainChunkMesh(
+        WorldRenderSnapshotV2 snapshot,
+        int xStart,
+        int xEnd,
+        int zStart,
+        int zEnd)
+    {
+        int fullW = snapshot.HeightmapWidth;
+        int fullH = snapshot.HeightmapHeight;
+        int localW = (xEnd - xStart) + 1;
+        int localH = (zEnd - zStart) + 1;
+        int vertCount = localW * localH;
+
         var vertices = new Vector3[vertCount];
         var normals = new Vector3[vertCount];
         var uvs = new Vector2[vertCount];
 
-        for (int gz = 0; gz < res; gz++)
+        for (int lz = 0; lz < localH; lz++)
         {
-            float v = gz / (float)(res - 1);
+            int gz = zStart + lz;
+            float v = gz / (float)(fullH - 1);
             float z = Mathf.Lerp(snapshot.WorldMinZ, snapshot.WorldMaxZ, v);
-            for (int gx = 0; gx < res; gx++)
-            {
-                float u = gx / (float)(res - 1);
-                float x = Mathf.Lerp(snapshot.WorldMinX, snapshot.WorldMaxX, u);
-                int idx = (gz * res) + gx;
-                float y = snapshot.Heights[idx];
 
-                vertices[idx] = new Vector3(x, y, z);
-                normals[idx] = snapshot.SampleNormal(x, z);
-                uvs[idx] = new Vector2(u, v);
+            for (int lx = 0; lx < localW; lx++)
+            {
+                int gx = xStart + lx;
+                float u = gx / (float)(fullW - 1);
+                float x = Mathf.Lerp(snapshot.WorldMinX, snapshot.WorldMaxX, u);
+
+                int lIdx = (lz * localW) + lx;
+                float y = snapshot.Heights[(gz * fullW) + gx];
+                vertices[lIdx] = new Vector3(x, y, z);
+                normals[lIdx] = snapshot.SampleNormal(x, z);
+                uvs[lIdx] = new Vector2(u, v);
             }
         }
 
-        int quadCount = (res - 1) * (res - 1);
+        int quadCount = (localW - 1) * (localH - 1);
         var indices = new int[quadCount * 6];
         int ptr = 0;
-        for (int gz = 0; gz < res - 1; gz++)
+        for (int lz = 0; lz < localH - 1; lz++)
         {
-            for (int gx = 0; gx < res - 1; gx++)
+            for (int lx = 0; lx < localW - 1; lx++)
             {
-                int i00 = (gz * res) + gx;
+                int i00 = (lz * localW) + lx;
                 int i10 = i00 + 1;
-                int i01 = i00 + res;
+                int i01 = i00 + localW;
                 int i11 = i01 + 1;
 
                 indices[ptr++] = i00;
@@ -104,38 +160,86 @@ internal sealed class TerrainV2Builder
         return mesh;
     }
 
-    private static ArrayMesh BuildRiverWaterMesh(WorldRenderSnapshotV2 snapshot)
+    private static void BuildChunkedWaterMeshes(
+        Node3D root,
+        WorldRenderSnapshotV2 snapshot,
+        ShaderMaterial waterMat,
+        int chunksX,
+        int chunksZ)
     {
-        const int waterRes = 112;
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
+        int totalResX = snapshot.IsRealEarth ? 192 : 112;
+        int totalResZ = snapshot.IsRealEarth ? 96 : 112;
+        float maxDepthRange = snapshot.IsRealEarth ? 1.55f : 0.62f;
 
-        var gridPos = new Vector3[waterRes * waterRes];
-        var gridDepth = new float[waterRes * waterRes];
-
-        for (int gz = 0; gz < waterRes; gz++)
+        for (int cz = 0; cz < chunksZ; cz++)
         {
-            float v = gz / (float)(waterRes - 1);
-            float z = Mathf.Lerp(snapshot.WorldMinZ, snapshot.WorldMaxZ, v);
-            for (int gx = 0; gx < waterRes; gx++)
+            int zStart = (cz * (totalResZ - 1)) / chunksZ;
+            int zEnd = ((cz + 1) * (totalResZ - 1)) / chunksZ;
+
+            for (int cx = 0; cx < chunksX; cx++)
             {
-                float u = gx / (float)(waterRes - 1);
+                int xStart = (cx * (totalResX - 1)) / chunksX;
+                int xEnd = ((cx + 1) * (totalResX - 1)) / chunksX;
+
+                ArrayMesh? waterChunk = BuildWaterChunkMesh(snapshot, totalResX, totalResZ, xStart, xEnd, zStart, zEnd, maxDepthRange);
+                if (waterChunk is null)
+                {
+                    continue;
+                }
+
+                root.AddChild(new MeshInstance3D
+                {
+                    Name = $"WaterChunk_{cx}_{cz}",
+                    Mesh = waterChunk,
+                    MaterialOverride = waterMat,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                });
+            }
+        }
+    }
+
+    private static ArrayMesh? BuildWaterChunkMesh(
+        WorldRenderSnapshotV2 snapshot,
+        int totalResX,
+        int totalResZ,
+        int xStart,
+        int xEnd,
+        int zStart,
+        int zEnd,
+        float maxDepthRange)
+    {
+        int localW = (xEnd - xStart) + 1;
+        int localH = (zEnd - zStart) + 1;
+        var gridPos = new Vector3[localW * localH];
+        var gridDepth = new float[localW * localH];
+
+        for (int lz = 0; lz < localH; lz++)
+        {
+            float v = (zStart + lz) / (float)(totalResZ - 1);
+            float z = Mathf.Lerp(snapshot.WorldMinZ, snapshot.WorldMaxZ, v);
+            for (int lx = 0; lx < localW; lx++)
+            {
+                float u = (xStart + lx) / (float)(totalResX - 1);
                 float x = Mathf.Lerp(snapshot.WorldMinX, snapshot.WorldMaxX, u);
                 float terrainH = snapshot.SampleHeight(x, z);
-                float depth = Mathf.Clamp((snapshot.WaterLevel - terrainH) / 0.62f, 0f, 1f);
-                int idx = (gz * waterRes) + gx;
+                float depth = Mathf.Clamp((snapshot.WaterLevel - terrainH) / maxDepthRange, 0f, 1f);
+                int idx = (lz * localW) + lx;
                 gridPos[idx] = new Vector3(x, snapshot.WaterLevel, z);
                 gridDepth[idx] = depth;
             }
         }
 
-        for (int gz = 0; gz < waterRes - 1; gz++)
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        bool hasWater = false;
+
+        for (int lz = 0; lz < localH - 1; lz++)
         {
-            for (int gx = 0; gx < waterRes - 1; gx++)
+            for (int lx = 0; lx < localW - 1; lx++)
             {
-                int i00 = (gz * waterRes) + gx;
+                int i00 = (lz * localW) + lx;
                 int i10 = i00 + 1;
-                int i01 = i00 + waterRes;
+                int i01 = i00 + localW;
                 int i11 = i01 + 1;
 
                 if (gridDepth[i00] <= 0.001f && gridDepth[i10] <= 0.001f &&
@@ -144,6 +248,7 @@ internal sealed class TerrainV2Builder
                     continue;
                 }
 
+                hasWater = true;
                 EmitWaterVertex(st, gridPos[i00], gridDepth[i00]);
                 EmitWaterVertex(st, gridPos[i10], gridDepth[i10]);
                 EmitWaterVertex(st, gridPos[i01], gridDepth[i01]);
@@ -154,7 +259,7 @@ internal sealed class TerrainV2Builder
             }
         }
 
-        return st.Commit();
+        return hasWater ? st.Commit() : null;
     }
 
     private static void EmitWaterVertex(SurfaceTool st, Vector3 pos, float depth)
@@ -164,21 +269,29 @@ internal sealed class TerrainV2Builder
         st.AddVertex(pos);
     }
 
-    private static ShaderMaterial BuildTerrainMaterial(WorldRenderSnapshotV2 snapshot)
+    private static ShaderMaterial BuildTerrainMaterial(WorldRenderSnapshotV2 snapshot, ImageTexture? fogTex)
     {
         var shader = GD.Load<Shader>("res://Shaders/terrain_v2.gdshader");
         var mat = new ShaderMaterial { Shader = shader };
 
-        ImageTexture splatTex = BuildSplatmapTexture(snapshot);
-        mat.SetShaderParameter("splat_map", splatTex);
+        mat.SetShaderParameter("splat_map", BuildColorTexture(snapshot.HeightmapWidth, snapshot.HeightmapHeight, snapshot.BiomeWeights));
+        if (snapshot.BiomeWeightsExtra is not null)
+        {
+            mat.SetShaderParameter("splat_map_extra", BuildColorTexture(snapshot.HeightmapWidth, snapshot.HeightmapHeight, snapshot.BiomeWeightsExtra));
+        }
 
-        BindTexture(mat, "grass_albedo", "res://assets/textures_b2/b2_grass_albedo.png");
-        BindTexture(mat, "grass_normal", "res://assets/textures_b2/b2_grass_normal.png");
-        BindTexture(mat, "dirt_albedo", "res://assets/textures_b2/b2_dirt_albedo.png");
-        BindTexture(mat, "dirt_normal", "res://assets/textures_b2/b2_dirt_normal.png");
-        BindTexture(mat, "cliff_albedo", "res://assets/textures_b2/b2_cliff_albedo.png");
-        BindTexture(mat, "cliff_normal", "res://assets/textures_b2/b2_cliff_normal.png");
+        if (fogTex is not null)
+        {
+            mat.SetShaderParameter("fog_map", fogTex);
+        }
 
+        // 6-layer Biome Texture2DArray: 0=Grass, 1=Plains, 2=Desert, 3=Snow, 4=Dirt, 5=Cliff
+        (Texture2DArray albedos, Texture2DArray normals) = GlbAssetLoaderV2.LoadBiomeTextureArrays();
+        mat.SetShaderParameter("biome_albedos", albedos);
+        mat.SetShaderParameter("biome_normals", normals);
+
+        mat.SetShaderParameter("use_earth_biomes", snapshot.IsRealEarth);
+        mat.SetShaderParameter("use_fog_of_war", snapshot.IsRealEarth && fogTex is not null);
         mat.SetShaderParameter("water_level", snapshot.WaterLevel);
         mat.SetShaderParameter("world_min_x", snapshot.WorldMinX);
         mat.SetShaderParameter("world_max_x", snapshot.WorldMaxX);
@@ -187,27 +300,39 @@ internal sealed class TerrainV2Builder
         mat.SetShaderParameter("hex_radius", snapshot.HexRadius);
         mat.SetShaderParameter("hex_grid_alpha", 0.0f);
 
+        Vector2 gridOrigin = snapshot.IsRealEarth ? snapshot.OffsetToWorldXZ(0, 0) : Vector2.Zero;
+        mat.SetShaderParameter("hex_grid_origin", gridOrigin);
+
         return mat;
     }
 
-    private static void BindTexture(ShaderMaterial mat, string paramName, string resPath)
+    private static ShaderMaterial BuildWaterMaterial(WorldRenderSnapshotV2 snapshot, ImageTexture? fogTex)
     {
-        ImageTexture? tex = GlbAssetLoaderV2.LoadTexture2D(resPath);
-        if (tex is not null)
+        var waterShader = GD.Load<Shader>("res://Shaders/river_water_v2.gdshader");
+        var waterMat = new ShaderMaterial { Shader = waterShader };
+        waterMat.SetShaderParameter("ford_center", snapshot.FordCenterXZ);
+        waterMat.SetShaderParameter("riffle_center", snapshot.RiffleCenterXZ);
+        waterMat.SetShaderParameter("world_min_x", snapshot.WorldMinX);
+        waterMat.SetShaderParameter("world_max_x", snapshot.WorldMaxX);
+        waterMat.SetShaderParameter("world_min_z", snapshot.WorldMinZ);
+        waterMat.SetShaderParameter("world_max_z", snapshot.WorldMaxZ);
+        waterMat.SetShaderParameter("use_fog_of_war", snapshot.IsRealEarth && fogTex is not null);
+        if (fogTex is not null)
         {
-            mat.SetShaderParameter(paramName, tex);
+            waterMat.SetShaderParameter("fog_map", fogTex);
         }
+
+        return waterMat;
     }
 
-    private static ImageTexture BuildSplatmapTexture(WorldRenderSnapshotV2 snapshot)
+    private static ImageTexture BuildColorTexture(int width, int height, Color[] pixels)
     {
-        int res = snapshot.HeightmapResolution;
-        var img = Image.CreateEmpty(res, res, false, Image.Format.Rgba8);
-        for (int gz = 0; gz < res; gz++)
+        var img = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
+        for (int gz = 0; gz < height; gz++)
         {
-            for (int gx = 0; gx < res; gx++)
+            for (int gx = 0; gx < width; gx++)
             {
-                img.SetPixel(gx, gz, snapshot.BiomeWeights[(gz * res) + gx]);
+                img.SetPixel(gx, gz, pixels[(gz * width) + gx]);
             }
         }
 

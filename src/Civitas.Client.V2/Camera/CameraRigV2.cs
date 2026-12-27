@@ -1,3 +1,4 @@
+using Civitas.Client.V2.World;
 using Godot;
 
 namespace Civitas.Client.V2.Camera;
@@ -11,64 +12,147 @@ internal enum CameraPresetV2
 
 internal sealed partial class CameraRigV2 : Node3D
 {
-    private const float MinDistance = 5.2f;
-    private const float MaxDistance = 42.0f;
+    private const float MinDistance = 5.5f;
+    private const float OrbitDragThresholdPx = 6.0f;
 
     private Camera3D _camera = null!;
     private Vector3 _target = new(0.8f, 1.4f, 0.2f);
     private Vector3 _desiredTarget = new(0.8f, 1.4f, 0.2f);
+    private Vector2 _focusAnchorXZ = Vector2.Zero;
+    private float _focusAnchorY = 1.2f;
+    private bool _isRealEarth;
+    private float _minX = -20f;
+    private float _maxX = 20f;
+    private float _minZ = -18f;
+    private float _maxZ = 18f;
+    private float _maxDistance = 42.0f;
+
     private float _distance = 17.5f;
     private float _desiredDistance = 17.5f;
     private float _yawDegrees = -14.0f;
     private float _desiredYawDegrees = -14.0f;
     private float _pitchDegrees = 38.0f;
     private float _desiredPitchDegrees = 38.0f;
-    private bool _orbiting;
+
+    private bool _middleOrbiting;
+    private bool _rightButtonDown;
+    private bool _rightDragged;
+    private Vector2 _rightPressPos;
 
     public CameraPresetV2 ActivePreset { get; private set; } = CameraPresetV2.Mid;
 
-    public void Initialize(CameraPresetV2 initialPreset)
+    public bool WasRightClickDrag => _rightDragged;
+
+    public void Initialize(
+        CameraPresetV2 initialPreset,
+        WorldRenderSnapshotV2 snapshot,
+        Vector2 initialFocusXZ)
     {
         Name = "CameraRigV2";
+        _isRealEarth = snapshot.IsRealEarth;
+        _focusAnchorXZ = initialFocusXZ;
+        _focusAnchorY = snapshot.SampleHeight(initialFocusXZ.X, initialFocusXZ.Y);
+
+        if (_isRealEarth)
+        {
+            _minX = snapshot.WorldMinX + 6f;
+            _maxX = snapshot.WorldMaxX - 6f;
+            _minZ = snapshot.WorldMinZ + 6f;
+            _maxZ = snapshot.WorldMaxZ - 6f;
+            _maxDistance = 82.0f;
+        }
+        else
+        {
+            _minX = -20f;
+            _maxX = 20f;
+            _minZ = -18f;
+            _maxZ = 18f;
+            _maxDistance = 42.0f;
+        }
+
         _camera = new Camera3D
         {
             Name = "MainCameraV2",
             Fov = 42.0f,
-            Near = 0.2f,
-            Far = 220.0f,
+            Near = 0.25f,
+            Far = _isRealEarth ? 320.0f : 220.0f,
             Current = true,
         };
         AddChild(_camera);
         ApplyPreset(initialPreset, immediate: true);
     }
 
+    public void SetFocusAnchor(Vector2 worldXZ, float worldY)
+    {
+        _focusAnchorXZ = worldXZ;
+        _focusAnchorY = worldY;
+    }
+
+    public void PanTo(Vector2 worldXZ, float worldY)
+    {
+        _focusAnchorXZ = worldXZ;
+        _focusAnchorY = worldY;
+        _desiredTarget = new Vector3(
+            Mathf.Clamp(worldXZ.X, _minX, _maxX),
+            worldY + 0.35f,
+            Mathf.Clamp(worldXZ.Y, _minZ, _maxZ));
+    }
+
     public void ApplyPreset(CameraPresetV2 preset, bool immediate)
     {
         ActivePreset = preset;
-        switch (preset)
+
+        if (_isRealEarth)
         {
-            case CameraPresetV2.Strategic:
-                _desiredTarget = new Vector3(1.2f, 1.3f, -4.5f);
-                _desiredDistance = 32.0f;
-                _desiredYawDegrees = -5.0f;
-                _desiredPitchDegrees = 42.0f;
-                break;
+            switch (preset)
+            {
+                case CameraPresetV2.Strategic:
+                    _desiredTarget = new Vector3(_focusAnchorXZ.X, _focusAnchorY + 0.4f, _focusAnchorXZ.Y - 1.5f);
+                    _desiredDistance = 44.0f;
+                    _desiredYawDegrees = -8.0f;
+                    _desiredPitchDegrees = 50.0f;
+                    break;
 
-            case CameraPresetV2.Mid:
-                // Iconic B2 valley vista: foreground camp, dirt path, sheep, azure river, plank ford, snowy peaks & sky
-                _desiredTarget = new Vector3(0.9f, 2.15f, -3.2f);
-                _desiredDistance = 19.6f;
-                _desiredYawDegrees = -8.0f;
-                _desiredPitchDegrees = 22.0f;
-                break;
+                case CameraPresetV2.Mid:
+                    _desiredTarget = new Vector3(_focusAnchorXZ.X, _focusAnchorY + 0.5f, _focusAnchorXZ.Y - 0.6f);
+                    _desiredDistance = 17.5f;
+                    _desiredYawDegrees = -12.0f;
+                    _desiredPitchDegrees = 38.0f;
+                    break;
 
-            case CameraPresetV2.Hero:
-                // Warm diorama framing of hut, crackling campfire, benches, rune-stones, family, donkey & ford
-                _desiredTarget = new Vector3(-0.9f, 1.45f, 0.65f);
-                _desiredDistance = 11.4f;
-                _desiredYawDegrees = -14.0f;
-                _desiredPitchDegrees = 24.5f;
-                break;
+                case CameraPresetV2.Hero:
+                    _desiredTarget = new Vector3(_focusAnchorXZ.X - 0.25f, _focusAnchorY + 0.55f, _focusAnchorXZ.Y + 0.35f);
+                    _desiredDistance = 8.8f;
+                    _desiredYawDegrees = -14.0f;
+                    _desiredPitchDegrees = 25.5f;
+                    break;
+            }
+        }
+        else
+        {
+            switch (preset)
+            {
+                case CameraPresetV2.Strategic:
+                    _desiredTarget = new Vector3(1.2f, 1.3f, -4.5f);
+                    _desiredDistance = 32.0f;
+                    _desiredYawDegrees = -5.0f;
+                    _desiredPitchDegrees = 42.0f;
+                    break;
+
+                case CameraPresetV2.Mid:
+                    _desiredTarget = new Vector3(0.9f, 2.15f, -3.2f);
+                    _desiredDistance = 19.6f;
+                    _desiredYawDegrees = -8.0f;
+                    _desiredPitchDegrees = 22.0f;
+                    break;
+
+                case CameraPresetV2.Hero:
+                    _desiredTarget = new Vector3(-0.9f, 1.45f, 0.65f);
+                    _desiredDistance = 11.4f;
+                    _desiredYawDegrees = -14.0f;
+                    _desiredPitchDegrees = 24.5f;
+                    break;
+            }
         }
 
         if (immediate)
@@ -81,27 +165,118 @@ internal sealed partial class CameraRigV2 : Node3D
         }
     }
 
+    public bool TryRaycastGround(Vector2 screenPos, WorldRenderSnapshotV2 snapshot, out Vector2 worldXZ)
+    {
+        worldXZ = Vector2.Zero;
+        if (_camera is null)
+        {
+            return false;
+        }
+
+        Vector3 rayOrigin = _camera.ProjectRayOrigin(screenPos);
+        Vector3 rayDir = _camera.ProjectRayNormal(screenPos);
+        if (MathF.Abs(rayDir.Y) < 0.001f)
+        {
+            return false;
+        }
+
+        // March along ray to intersect the continuous heightmap accurately
+        float tNear = 1.0f;
+        float tFar = MathF.Min(_camera.Far, 260.0f);
+        float prevT = tNear;
+        Vector3 prevP = rayOrigin + (rayDir * prevT);
+        float prevDiff = prevP.Y - snapshot.SampleHeight(prevP.X, prevP.Z);
+
+        const int steps = 48;
+        for (int i = 1; i <= steps; i++)
+        {
+            float t = Mathf.Lerp(tNear, tFar, i / (float)steps);
+            Vector3 p = rayOrigin + (rayDir * t);
+            float diff = p.Y - snapshot.SampleHeight(p.X, p.Z);
+
+            if (prevDiff > 0f && diff <= 0f)
+            {
+                // Binary refine
+                float lo = prevT;
+                float hi = t;
+                for (int r = 0; r < 6; r++)
+                {
+                    float mid = (lo + hi) * 0.5f;
+                    Vector3 mp = rayOrigin + (rayDir * mid);
+                    if (mp.Y - snapshot.SampleHeight(mp.X, mp.Z) > 0f)
+                    {
+                        lo = mid;
+                    }
+                    else
+                    {
+                        hi = mid;
+                    }
+                }
+
+                Vector3 hit = rayOrigin + (rayDir * ((lo + hi) * 0.5f));
+                worldXZ = new Vector2(hit.X, hit.Z);
+                return true;
+            }
+
+            prevT = t;
+            prevDiff = diff;
+        }
+
+        // Fallback to water/base plane intersection
+        float planeT = (1.0f - rayOrigin.Y) / rayDir.Y;
+        if (planeT > 0f)
+        {
+            Vector3 hit = rayOrigin + (rayDir * planeT);
+            worldXZ = new Vector2(hit.X, hit.Z);
+            return true;
+        }
+
+        return false;
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (@event is InputEventMouseButton mb)
         {
             if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed)
             {
-                _desiredDistance = Mathf.Clamp(_desiredDistance * 0.84f, MinDistance, MaxDistance);
+                _desiredDistance = Mathf.Clamp(_desiredDistance * 0.84f, MinDistance, _maxDistance);
             }
             else if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed)
             {
-                _desiredDistance = Mathf.Clamp(_desiredDistance * 1.19f, MinDistance, MaxDistance);
+                _desiredDistance = Mathf.Clamp(_desiredDistance * 1.19f, MinDistance, _maxDistance);
             }
-            else if (mb.ButtonIndex is MouseButton.Right or MouseButton.Middle)
+            else if (mb.ButtonIndex == MouseButton.Middle)
             {
-                _orbiting = mb.Pressed;
+                _middleOrbiting = mb.Pressed;
+            }
+            else if (mb.ButtonIndex == MouseButton.Right)
+            {
+                if (mb.Pressed)
+                {
+                    _rightButtonDown = true;
+                    _rightDragged = false;
+                    _rightPressPos = mb.Position;
+                }
+                else
+                {
+                    _rightButtonDown = false;
+                }
             }
         }
-        else if (@event is InputEventMouseMotion mm && _orbiting)
+        else if (@event is InputEventMouseMotion mm)
         {
-            _desiredYawDegrees -= mm.Relative.X * 0.28f;
-            _desiredPitchDegrees = Mathf.Clamp(_desiredPitchDegrees + (mm.Relative.Y * 0.22f), 14.0f, 72.0f);
+            if (_rightButtonDown && !_rightDragged &&
+                mm.Position.DistanceTo(_rightPressPos) > OrbitDragThresholdPx)
+            {
+                _rightDragged = true;
+            }
+
+            if (_middleOrbiting || (_rightButtonDown && _rightDragged))
+            {
+                _desiredYawDegrees -= mm.Relative.X * 0.28f;
+                _desiredPitchDegrees = Mathf.Clamp(_desiredPitchDegrees + (mm.Relative.Y * 0.22f), 16.0f, 72.0f);
+            }
         }
     }
 
@@ -122,25 +297,10 @@ internal sealed partial class CameraRigV2 : Node3D
     private void HandleKeyboardPan(float dt)
     {
         Vector2 input = Vector2.Zero;
-        if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up))
-        {
-            input.Y -= 1f;
-        }
-
-        if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down))
-        {
-            input.Y += 1f;
-        }
-
-        if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left))
-        {
-            input.X -= 1f;
-        }
-
-        if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right))
-        {
-            input.X += 1f;
-        }
+        if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) input.Y -= 1f;
+        if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) input.Y += 1f;
+        if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) input.X -= 1f;
+        if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) input.X += 1f;
 
         if (input.LengthSquared() < 0.001f)
         {
@@ -150,11 +310,11 @@ internal sealed partial class CameraRigV2 : Node3D
         float yawRad = Mathf.DegToRad(_yawDegrees);
         Vector3 forward = new(-MathF.Sin(yawRad), 0f, -MathF.Cos(yawRad));
         Vector3 right = new(MathF.Cos(yawRad), 0f, -MathF.Sin(yawRad));
-        float speed = 0.65f * _distance * dt;
+        float speed = 0.72f * _distance * dt;
         Vector2 norm = input.Normalized();
         _desiredTarget += ((right * norm.X) + (forward * -norm.Y)) * speed;
-        _desiredTarget.X = Mathf.Clamp(_desiredTarget.X, -20f, 20f);
-        _desiredTarget.Z = Mathf.Clamp(_desiredTarget.Z, -18f, 18f);
+        _desiredTarget.X = Mathf.Clamp(_desiredTarget.X, _minX, _maxX);
+        _desiredTarget.Z = Mathf.Clamp(_desiredTarget.Z, _minZ, _maxZ);
     }
 
     private void UpdateCameraTransform()
