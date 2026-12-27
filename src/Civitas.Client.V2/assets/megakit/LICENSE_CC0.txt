@@ -1,0 +1,7 @@
+Quaternius — Stylized Nature MegaKit
+License: CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+https://quaternius.com/packs/stylizednaturemegakit.html
+
+All .gltf, .bin, and .png texture files in this directory are sourced from the
+Quaternius Stylized Nature MegaKit and dedicated to the public domain under CC0 1.0.

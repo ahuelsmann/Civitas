@@ -15,10 +15,14 @@ internal sealed class SceneryV2Builder
         BuildCampfireAshDisc(root, snapshot);
         root.AddChild(_campfire.BuildCampfire(snapshot));
         BuildHeroSettlementAndFamily(root, snapshot);
+        BuildRuneStoneRing(root, snapshot);
         BuildSheepFlock(root, snapshot);
-        BuildWorldFeatures(root, snapshot);
         StylizedCliffsAndPropsV2Builder.BuildAllCliffsAndProps(root, snapshot, ref rng);
         StylizedFoliageV2Builder.BuildAllFoliage(root, snapshot, ref rng);
+
+        // Release temporary glTF import buffers/textures immediately
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
 
         return root;
     }
@@ -27,45 +31,86 @@ internal sealed class SceneryV2Builder
 
     private static void BuildHeroSettlementAndFamily(Node3D root, WorldRenderSnapshotV2 snapshot)
     {
-        var heroes = new Node3D { Name = "NordicHeroesV2" };
+        var heroes = new Node3D { Name = "B2HeroesV2" };
         root.AddChild(heroes);
 
-        // Ur-Siedlung: Nordic A-Frame Hide Hut facing the campfire clearing
-        PlaceHeroGlb(heroes, snapshot, "NordicHut", "res://assets/models/trellis_nordic_hut.glb",
-            snapshot.SettlementCenterXZ, targetHeight: 2.65f, yawDeg: 40f, sink: 0.05f);
+        // Hero camp centerpiece: sunlit B2 A-frame hide-and-timber hut facing the campfire clearing
+        PlaceHeroGlb(heroes, snapshot, "B2NordicHut", "res://assets/models_b2/b2_hut_lod0.glb",
+            snapshot.SettlementCenterXZ, targetHeight: 2.65f, yawDeg: 50f, sink: 0.04f);
 
-        // Settler Family + Pack Donkey arriving along the sunlit left dirt path (B2 composition)
-        PlaceHeroGlb(heroes, snapshot, "SettlerFather", "res://assets/models/trellis_nordic_father.glb",
-            new Vector2(-6.15f, 1.55f), targetHeight: 1.52f, yawDeg: 54f, sink: 0.02f);
+        // Warm settler couple + pack donkey standing along the winding sunlit dirt path
+        PlaceHeroGlb(heroes, snapshot, "B2SettlerFather", "res://assets/models_b2/b2_father_lod0.glb",
+            new Vector2(-5.75f, 1.55f), targetHeight: 1.58f, yawDeg: 58f, sink: 0.02f);
 
-        PlaceHeroGlb(heroes, snapshot, "SettlerMother", "res://assets/models/trellis_nordic_mother.glb",
-            new Vector2(-5.25f, 1.25f), targetHeight: 1.38f, yawDeg: 68f, sink: 0.02f);
+        PlaceHeroGlb(heroes, snapshot, "B2SettlerMother", "res://assets/models_b2/b2_mother_lod0.glb",
+            new Vector2(-4.75f, 1.25f), targetHeight: 1.48f, yawDeg: 68f, sink: 0.02f);
 
-        PlaceHeroGlb(heroes, snapshot, "SettlerChild", "res://assets/models/trellis_nordic_child.glb",
-            new Vector2(-4.72f, 1.82f), targetHeight: 0.92f, yawDeg: 44f, sink: 0.02f);
+        PlaceHeroGlb(heroes, snapshot, "B2PackDonkey", "res://assets/models_b2/b2_donkey_lod0.glb",
+            new Vector2(-3.80f, 0.65f), targetHeight: 1.32f, yawDeg: 42f, sink: 0.03f);
+    }
 
-        PlaceHeroGlb(heroes, snapshot, "SettlerDonkey", "res://assets/models/trellis_nordic_donkey.glb",
-            new Vector2(-3.65f, 0.35f), targetHeight: 1.28f, yawDeg: 62f, sink: 0.03f);
+    private static void BuildRuneStoneRing(Node3D root, WorldRenderSnapshotV2 snapshot)
+    {
+        ArrayMesh? runeMesh = GlbAssetLoaderV2.LoadCalibratedMesh(
+            "res://assets/models_b2/b2_runestone_lod0.glb",
+            GlbAssetLoaderV2.SunlitStoneB2 with { TargetHeight = 1.62f });
+        if (runeMesh is null)
+        {
+            return;
+        }
+
+        // 5 varied-scale/yaw carved mossy rune stones framing the sunlit hearth clearing
+        (Vector2 xz, float yawDeg, float scale, float leanDeg)[] stones =
+        [
+            (new(-2.90f, 1.45f),  28f, 0.92f,  3.0f),
+            (new(-0.90f, 3.15f),  14f, 0.88f, -2.5f),
+            (new(2.25f,  2.95f), -26f, 0.96f,  2.5f),
+            (new(3.25f,  0.90f), -58f, 0.90f, -3.0f),
+            (new(2.40f, -0.95f), -32f, 1.02f,  2.0f),
+        ];
+
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = runeMesh,
+            InstanceCount = stones.Length,
+        };
+
+        for (int i = 0; i < stones.Length; i++)
+        {
+            (Vector2 xz, float yawDeg, float s, float leanDeg) = stones[i];
+            float y = snapshot.SampleHeight(xz.X, xz.Y) - 0.06f;
+            Basis b = Basis.FromEuler(new Vector3(Mathf.DegToRad(leanDeg), Mathf.DegToRad(yawDeg), Mathf.DegToRad(leanDeg * 0.4f)))
+                .Scaled(new Vector3(s, s, s));
+            mm.SetInstanceTransform(i, new Transform3D(b, new Vector3(xz.X, y, xz.Y)));
+        }
+
+        root.AddChild(new MultiMeshInstance3D
+        {
+            Name = "B2RuneStonesMultiMeshV2",
+            Multimesh = mm,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        });
     }
 
     private static void BuildSheepFlock(Node3D root, WorldRenderSnapshotV2 snapshot)
     {
         ArrayMesh? sheepMesh = GlbAssetLoaderV2.LoadCalibratedMesh(
-            "res://assets/models/trellis_nordic_sheep.glb",
-            GlbAssetLoaderV2.BrightWoolCalibration with { TargetHeight = 0.78f });
+            "res://assets/models_b2/b2_sheep_lod0.glb",
+            GlbAssetLoaderV2.BrightWoolB2 with { TargetHeight = 0.84f });
         if (sheepMesh is null)
         {
             return;
         }
 
-        // Cozy flock of 6 sheep grazing on the sunny meadow behind the family (B2 composition)
+        // Flock of 6 fluffy white B2 sheep grazing on the sunlit meadow above the family
         (Vector2 xz, float yawDeg, float scale)[] flock =
         [
-            (new(-6.85f, -1.65f), 28f,  1.02f),
-            (new(-5.95f, -2.35f), 82f,  0.96f),
+            (new(-6.85f, -1.65f),  28f, 1.02f),
+            (new(-5.95f, -2.35f),  82f, 0.96f),
             (new(-5.15f, -1.75f), -42f, 1.04f),
             (new(-6.20f, -0.95f), 115f, 0.94f),
-            (new(-4.55f, -2.50f), 14f,  0.98f),
+            (new(-4.55f, -2.50f),  14f, 0.98f),
             (new(-5.30f, -3.15f), -75f, 1.00f),
         ];
 
@@ -86,46 +131,10 @@ internal sealed class SceneryV2Builder
 
         root.AddChild(new MultiMeshInstance3D
         {
-            Name = "GrazingSheepFlockV2",
+            Name = "B2GrazingSheepFlockV2",
             Multimesh = mm,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         });
-    }
-
-    private static void BuildWorldFeatures(Node3D root, WorldRenderSnapshotV2 snapshot)
-    {
-        var group = new Node3D { Name = "WorldFeaturesV2" };
-        root.AddChild(group);
-
-        int idx = 0;
-        foreach (WorldFeatureV2 feature in snapshot.Features)
-        {
-            string path = feature.Kind switch
-            {
-                PropKindV2.IronOre => "res://assets/models/trellis_nordic_iron_ore.glb",
-                PropKindV2.Wheat => "res://assets/models/trellis_nordic_wheat.glb",
-                PropKindV2.Stag => "res://assets/models/trellis_nordic_stag.glb",
-                PropKindV2.Wolf => "res://assets/models/trellis_nordic_wolf.glb",
-                _ => "res://assets/models/trellis_nordic_stag.glb",
-            };
-
-            GlbCalibrationV2 cal = GlbAssetLoaderV2.OrganicDefault with { TargetHeight = feature.TargetHeight };
-            ArrayMesh? mesh = GlbAssetLoaderV2.LoadCalibratedMesh(path, cal);
-            if (mesh is null)
-            {
-                continue;
-            }
-
-            float y = snapshot.SampleHeight(feature.WorldXZ.X, feature.WorldXZ.Y) - 0.04f;
-            group.AddChild(new MeshInstance3D
-            {
-                Name = $"{feature.Kind}_{idx++}",
-                Mesh = mesh,
-                Position = new Vector3(feature.WorldXZ.X, y, feature.WorldXZ.Y),
-                Rotation = new Vector3(0f, feature.YawRadians, 0f),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-            });
-        }
     }
 
     private static void PlaceHeroGlb(
@@ -138,7 +147,7 @@ internal sealed class SceneryV2Builder
         float yawDeg,
         float sink)
     {
-        GlbCalibrationV2 cal = GlbAssetLoaderV2.OrganicDefault with { TargetHeight = targetHeight };
+        GlbCalibrationV2 cal = GlbAssetLoaderV2.HeroB2Default with { TargetHeight = targetHeight };
         ArrayMesh? mesh = GlbAssetLoaderV2.LoadCalibratedMesh(resPath, cal);
         if (mesh is null)
         {

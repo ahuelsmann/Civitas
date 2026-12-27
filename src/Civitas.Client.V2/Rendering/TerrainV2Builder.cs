@@ -170,8 +170,15 @@ internal sealed class TerrainV2Builder
         var mat = new ShaderMaterial { Shader = shader };
 
         ImageTexture splatTex = BuildSplatmapTexture(snapshot);
-
         mat.SetShaderParameter("splat_map", splatTex);
+
+        BindTexture(mat, "grass_albedo", "res://assets/textures_b2/b2_grass_albedo.png");
+        BindTexture(mat, "grass_normal", "res://assets/textures_b2/b2_grass_normal.png");
+        BindTexture(mat, "dirt_albedo", "res://assets/textures_b2/b2_dirt_albedo.png");
+        BindTexture(mat, "dirt_normal", "res://assets/textures_b2/b2_dirt_normal.png");
+        BindTexture(mat, "cliff_albedo", "res://assets/textures_b2/b2_cliff_albedo.png");
+        BindTexture(mat, "cliff_normal", "res://assets/textures_b2/b2_cliff_normal.png");
+
         mat.SetShaderParameter("water_level", snapshot.WaterLevel);
         mat.SetShaderParameter("world_min_x", snapshot.WorldMinX);
         mat.SetShaderParameter("world_max_x", snapshot.WorldMaxX);
@@ -181,6 +188,15 @@ internal sealed class TerrainV2Builder
         mat.SetShaderParameter("hex_grid_alpha", 0.0f);
 
         return mat;
+    }
+
+    private static void BindTexture(ShaderMaterial mat, string paramName, string resPath)
+    {
+        ImageTexture? tex = GlbAssetLoaderV2.LoadTexture2D(resPath);
+        if (tex is not null)
+        {
+            mat.SetShaderParameter(paramName, tex);
+        }
     }
 
     private static ImageTexture BuildSplatmapTexture(WorldRenderSnapshotV2 snapshot)

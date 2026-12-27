@@ -6,23 +6,93 @@ internal readonly record struct GlbCalibrationV2(
     float TargetHeight,
     float Metallic,
     float Roughness,
-    float BrightnessLift = 1.14f,
-    float SaturationBoost = 1.16f,
+    float BrightnessLift = 1.04f,
+    float SaturationBoost = 1.05f,
     bool GenerateLods = true);
+
+internal readonly record struct MegaKitLoadOptionsV2(
+    float TargetHeight,
+    bool ForceAlphaScissor = false,
+    bool WhiteBarkBirch = false,
+    bool GenerateLods = true,
+    Material? OverrideMaterial = null);
 
 internal static class GlbAssetLoaderV2
 {
-    public static readonly GlbCalibrationV2 OrganicDefault = new(1.0f, Metallic: 0.0f, Roughness: 0.84f, BrightnessLift: 1.15f, SaturationBoost: 1.16f, GenerateLods: true);
-    public static readonly GlbCalibrationV2 BrightWoolCalibration = new(1.0f, Metallic: 0.0f, Roughness: 0.88f, BrightnessLift: 1.24f, SaturationBoost: 1.08f, GenerateLods: true);
+    public static readonly GlbCalibrationV2 HeroB2Default = new(1.0f, Metallic: 0.0f, Roughness: 0.85f, BrightnessLift: 1.04f, SaturationBoost: 1.05f, GenerateLods: true);
+    public static readonly GlbCalibrationV2 BrightWoolB2 = new(1.0f, Metallic: 0.0f, Roughness: 0.85f, BrightnessLift: 1.08f, SaturationBoost: 1.02f, GenerateLods: true);
+    public static readonly GlbCalibrationV2 SunlitStoneB2 = new(1.0f, Metallic: 0.0f, Roughness: 0.86f, BrightnessLift: 1.95f, SaturationBoost: 0.68f, GenerateLods: true);
 
+    private static readonly Dictionary<string, ImageTexture> TextureCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, StandardMaterial3D> MegaKitMaterialCache = new(StringComparer.OrdinalIgnoreCase);
     private static Shader? _heroStylizedShader;
 
+    public static ImageTexture? LoadTexture2D(string resPath, int maxSize = 1024)
+    {
+        string cacheKey = $"{resPath}|{maxSize}";
+        if (TextureCache.TryGetValue(cacheKey, out ImageTexture? cached))
+        {
+            return cached;
+        }
+
+        string globalPath = ProjectSettings.GlobalizePath(resPath);
+        if (!System.IO.File.Exists(globalPath))
+        {
+            GD.PushWarning($"GlbAssetLoaderV2: Missing texture '{resPath}' ({globalPath})");
+            return null;
+        }
+
+        var img = new Image();
+        Error err = img.Load(globalPath);
+        if (err != Error.Ok)
+        {
+            GD.PushWarning($"GlbAssetLoaderV2: Failed to load texture '{resPath}' ({err})");
+            return null;
+        }
+
+        if (maxSize > 0 && (img.GetWidth() > maxSize || img.GetHeight() > maxSize))
+        {
+            float scale = maxSize / (float)Math.Max(img.GetWidth(), img.GetHeight());
+            int newW = Math.Max(4, (int)MathF.Round(img.GetWidth() * scale));
+            int newH = Math.Max(4, (int)MathF.Round(img.GetHeight() * scale));
+            img.Resize(newW, newH, Image.Interpolation.Bilinear);
+        }
+
+        _ = img.GenerateMipmaps();
+        _ = img.Compress(Image.CompressMode.S3Tc);
+        ImageTexture tex = ImageTexture.CreateFromImage(img);
+        TextureCache[cacheKey] = tex;
+        return tex;
+    }
+
     public static ArrayMesh? LoadCalibratedMesh(string resPath, GlbCalibrationV2 calibration)
+    {
+        return LoadGltfNormalized(
+            resPath,
+            calibration.TargetHeight,
+            calibration.GenerateLods,
+            (srcMat, _) => CalibrateHeroMaterial(srcMat, calibration));
+    }
+
+    public static ArrayMesh? LoadMegaKitMesh(string resPath, MegaKitLoadOptionsV2 options)
+    {
+        return LoadGltfNormalized(
+            resPath,
+            options.TargetHeight,
+            options.GenerateLods,
+            (srcMat, _) => options.OverrideMaterial ?? CalibrateMegaKitMaterial(srcMat, options));
+    }
+
+    private static ArrayMesh? LoadGltfNormalized(
+        string resPath,
+        float targetHeight,
+        bool generateLods,
+        Func<Material?, int, Material> materialFactory)
     {
         string globalPath = ProjectSettings.GlobalizePath(resPath);
         if (!System.IO.File.Exists(globalPath))
         {
-            GD.PushWarning($"GlbAssetLoaderV2: Missing GLB '{resPath}' ({globalPath})");
+            GD.PushWarning($"GlbAssetLoaderV2: Missing glTF/GLB '{resPath}' ({globalPath})");
             return null;
         }
 
@@ -31,11 +101,15 @@ internal static class GlbAssetLoaderV2
         Error err = doc.AppendFromFile(globalPath, state);
         if (err != Error.Ok)
         {
+            doc.Dispose();
+            state.Dispose();
             GD.PushWarning($"GlbAssetLoaderV2: Failed to parse '{resPath}' ({err})");
             return null;
         }
 
         Node? sceneRoot = doc.GenerateScene(state);
+        doc.Dispose();
+        state.Dispose();
         if (sceneRoot is null)
         {
             return null;
@@ -52,7 +126,7 @@ internal static class GlbAssetLoaderV2
 
             Aabb bounds = ComputeCombinedAabb(collected);
             float rawHeight = MathF.Max(bounds.Size.Y, 0.001f);
-            float scale = calibration.TargetHeight / rawHeight;
+            float scale = targetHeight / rawHeight;
             Vector3 pivotOffset = new(
                 -(bounds.Position.X + (bounds.Size.X * 0.5f)),
                 -bounds.Position.Y,
@@ -62,6 +136,7 @@ internal static class GlbAssetLoaderV2
                 * new Transform3D(Basis.Identity, pivotOffset);
 
             var importer = new ImporterMesh();
+            int surfaceIdx = 0;
             foreach ((Mesh srcMesh, Transform3D meshXform) in collected)
             {
                 Transform3D combinedXform = normXform * meshXform;
@@ -72,12 +147,12 @@ internal static class GlbAssetLoaderV2
                     TransformVertexArrays(arrays, combinedXform);
 
                     Material? srcMat = srcMesh.SurfaceGetMaterial(s);
-                    Material calibratedMat = CalibrateMaterial(srcMat, calibration);
+                    Material calibratedMat = materialFactory(srcMat, surfaceIdx++);
                     importer.AddSurface(Mesh.PrimitiveType.Triangles, arrays, null, null, calibratedMat);
                 }
             }
 
-            if (calibration.GenerateLods)
+            if (generateLods)
             {
                 importer.GenerateLods(60.0f, 25.0f, []);
             }
@@ -154,7 +229,7 @@ internal static class GlbAssetLoaderV2
         }
     }
 
-    private static ShaderMaterial CalibrateMaterial(Material? source, GlbCalibrationV2 calibration)
+    private static ShaderMaterial CalibrateHeroMaterial(Material? source, GlbCalibrationV2 calibration)
     {
         _heroStylizedShader ??= GD.Load<Shader>("res://Shaders/stylized_hero_b2.gdshader");
         var mat = new ShaderMaterial { Shader = _heroStylizedShader };
@@ -179,10 +254,113 @@ internal static class GlbAssetLoaderV2
         }
         else
         {
-            mat.SetShaderParameter("albedo_tint", new Color(0.76f, 0.72f, 0.66f));
+            mat.SetShaderParameter("albedo_tint", Colors.White);
             mat.SetShaderParameter("has_albedo_tex", false);
         }
 
         return mat;
+    }
+
+    private static StandardMaterial3D CalibrateMegaKitMaterial(Material? source, MegaKitLoadOptionsV2 options)
+    {
+        string matName = source is StandardMaterial3D srcStd ? (srcStd.ResourceName ?? string.Empty) : string.Empty;
+        string cacheKey = $"{matName}|{options.ForceAlphaScissor}|{options.WhiteBarkBirch}";
+        if (!string.IsNullOrEmpty(matName) && MegaKitMaterialCache.TryGetValue(cacheKey, out StandardMaterial3D? cached))
+        {
+            return cached;
+        }
+
+        bool isBark = matName.Contains("Bark", StringComparison.OrdinalIgnoreCase);
+        bool isFoliage = !isBark && (
+            options.ForceAlphaScissor ||
+            matName.Contains("Leaf", StringComparison.OrdinalIgnoreCase) ||
+            matName.Contains("Leaves", StringComparison.OrdinalIgnoreCase) ||
+            matName.Contains("Flower", StringComparison.OrdinalIgnoreCase) ||
+            matName.Contains("Grass", StringComparison.OrdinalIgnoreCase) ||
+            (source is StandardMaterial3D s0 && s0.Transparency != BaseMaterial3D.TransparencyEnum.Disabled));
+
+        var mat = new StandardMaterial3D
+        {
+            ResourceName = matName,
+            Metallic = 0.0f,
+            Roughness = 0.85f,
+            DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Burley,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+        };
+
+        // Share deduplicated 512px-capped S3TC-compressed textures across all 23 MegaKit glTFs
+        (string? albedoRes, string? normalRes) = ResolveSharedMegaKitTextures(matName);
+        if (albedoRes is not null)
+        {
+            mat.AlbedoTexture = LoadTexture2D(albedoRes, maxSize: 512);
+        }
+        else if (source is StandardMaterial3D srcFallback)
+        {
+            mat.AlbedoTexture = srcFallback.AlbedoTexture;
+        }
+
+        if (normalRes is not null)
+        {
+            ImageTexture? nrm = LoadTexture2D(normalRes, maxSize: 512);
+            if (nrm is not null)
+            {
+                mat.NormalEnabled = true;
+                mat.NormalTexture = nrm;
+            }
+        }
+
+        if (isFoliage)
+        {
+            mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+            mat.AlphaScissorThreshold = 0.45f;
+            mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+            mat.AlbedoColor = new Color(1.04f, 1.05f, 0.98f);
+        }
+        else if (isBark)
+        {
+            mat.Transparency = BaseMaterial3D.TransparencyEnum.Disabled;
+            mat.CullMode = BaseMaterial3D.CullModeEnum.Back;
+            if (options.WhiteBarkBirch)
+            {
+                mat.AlbedoTexture = null;
+                mat.AlbedoColor = new Color(0.91f, 0.89f, 0.84f);
+            }
+            else
+            {
+                mat.AlbedoColor = new Color(1.0f, 0.98f, 0.95f);
+            }
+        }
+        else
+        {
+            mat.Transparency = BaseMaterial3D.TransparencyEnum.Disabled;
+            mat.CullMode = BaseMaterial3D.CullModeEnum.Back;
+            mat.AlbedoColor = Colors.White;
+        }
+
+        if (!string.IsNullOrEmpty(matName))
+        {
+            MegaKitMaterialCache[cacheKey] = mat;
+        }
+
+        return mat;
+    }
+
+    private static (string? AlbedoRes, string? NormalRes) ResolveSharedMegaKitTextures(string matName)
+    {
+        return matName switch
+        {
+            "Bark_NormalTree" => ("res://assets/megakit/Bark_NormalTree.png", "res://assets/megakit/Bark_NormalTree_Normal.png"),
+            "Leaves_Pine" => ("res://assets/megakit/Leaf_Pine_C.png", null),
+            "Leaves_NormalTree" => ("res://assets/megakit/Leaves_NormalTree_C.png", null),
+            // Use lush summer green leaves for Nordic bushes instead of crimson autumn foliage
+            "Leaves_TwistedTree" => ("res://assets/megakit/Leaves_NormalTree_C.png", null),
+            "Leaves" => ("res://assets/megakit/Leaves.png", null),
+            "Flowers" => ("res://assets/megakit/Flowers.png", null),
+            "Grass" => ("res://assets/megakit/Grass.png", null),
+            "Mushrooms" => ("res://assets/megakit/Mushrooms.png", null),
+            "Rocks" => ("res://assets/megakit/Rocks_Diffuse.png", null),
+            "PathRocks" => ("res://assets/megakit/PathRocks_Diffuse.png", null),
+            _ => (null, null),
+        };
     }
 }

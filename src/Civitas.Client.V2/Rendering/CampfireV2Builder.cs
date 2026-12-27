@@ -55,7 +55,16 @@ internal sealed class CampfireV2Builder
 
     private static void BuildStoneRingAndLogs(Node3D fireRoot)
     {
-        var stoneMat = new StandardMaterial3D { AlbedoColor = new Color(0.56f, 0.59f, 0.61f), Roughness = 0.86f };
+        ImageTexture? rockTex = GlbAssetLoaderV2.LoadTexture2D("res://assets/megakit/Rocks_Diffuse.png");
+        var stoneMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.95f, 0.94f, 0.92f),
+            AlbedoTexture = rockTex,
+            Roughness = 0.85f,
+            Metallic = 0.0f,
+            DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Burley,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+        };
         var stoneMesh = new SphereMesh { Radius = 0.14f, Height = 0.16f, RadialSegments = 7, Rings = 4, Material = stoneMat };
         var stoneMm = new MultiMesh
         {
@@ -77,7 +86,7 @@ internal sealed class CampfireV2Builder
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
 
-        var logMat = new StandardMaterial3D { AlbedoColor = new Color(0.36f, 0.23f, 0.13f), Roughness = 0.90f };
+        StandardMaterial3D logMat = StylizedCampPropsV2Builder.CreatePaintedWoodMaterial(new Color(0.68f, 0.54f, 0.42f), roughness: 0.90f);
         var logMesh = new CylinderMesh { TopRadius = 0.052f, BottomRadius = 0.064f, Height = 0.74f, RadialSegments = 7, Material = logMat };
         var logMm = new MultiMesh
         {

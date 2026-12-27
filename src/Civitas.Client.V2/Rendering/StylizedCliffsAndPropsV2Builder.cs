@@ -7,60 +7,78 @@ internal static class StylizedCliffsAndPropsV2Builder
 {
     public static void BuildAllCliffsAndProps(Node3D root, WorldRenderSnapshotV2 snapshot, ref DeterministicRngV2 rng)
     {
-        BuildGraniteCliffOutcrops(root, snapshot, ref rng);
-        BuildRiverStonesAndBoulders(root, snapshot, ref rng);
+        BuildTriplanarCliffAssemblies(root, snapshot, ref rng);
+        BuildMegaKitRiverRocks(root, snapshot, ref rng);
+        BuildMegaKitPebblesAndPathStones(root, snapshot, ref rng);
         StylizedCampPropsV2Builder.BuildWoodenPlankFord(root, snapshot);
-        StylizedCampPropsV2Builder.BuildNordicRuneStones(root, snapshot);
         StylizedCampPropsV2Builder.BuildCampProps(root, snapshot);
     }
 
-    private static void BuildGraniteCliffOutcrops(Node3D root, WorldRenderSnapshotV2 snapshot, ref DeterministicRngV2 rng)
+    private static void BuildTriplanarCliffAssemblies(Node3D root, WorldRenderSnapshotV2 snapshot, ref DeterministicRngV2 rng)
     {
-        ArrayMesh cliffMesh = CreateFacetedGraniteCliffBlockMesh();
-        var cliffMat = new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            Roughness = 0.82f,
-            Metallic = 0.0f,
-            DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Burley,
-        };
+        ShaderMaterial cliffMat = BuildTriplanarCliffMaterial();
 
-        var transforms = new List<Transform3D>(80);
+        string[] rockPaths =
+        [
+            "res://assets/megakit/Rock_Medium_1.gltf",
+            "res://assets/megakit/Rock_Medium_2.gltf",
+            "res://assets/megakit/Rock_Medium_3.gltf",
+        ];
+
+        var meshes = new List<ArrayMesh>(rockPaths.Length);
+        foreach (string path in rockPaths)
+        {
+            ArrayMesh? mesh = GlbAssetLoaderV2.LoadMegaKitMesh(
+                path,
+                new MegaKitLoadOptionsV2(TargetHeight: 1.0f, GenerateLods: true, OverrideMaterial: cliffMat));
+            if (mesh is not null)
+            {
+                meshes.Add(mesh);
+            }
+        }
+
+        if (meshes.Count == 0)
+        {
+            return;
+        }
+
+        var buckets = CreateBuckets(meshes.Count);
 
         // Curated B2 terraced granite cliff walls framing left, back-center, and right valley slopes
         (Vector2 xz, float yawDeg, Vector3 scale)[] cliffPlacements =
         [
-            (new(-16.5f, -3.5f), 22f, new(3.2f, 2.5f, 2.4f)),
-            (new(-14.2f, -6.4f), 34f, new(3.6f, 2.8f, 2.5f)),
-            (new(-11.8f, -9.2f), 42f, new(3.4f, 2.7f, 2.4f)),
-            (new(-9.6f, -11.5f), 50f, new(3.1f, 2.4f, 2.2f)),
-            (new(-19.5f, -7.8f), 18f, new(4.2f, 3.4f, 3.0f)),
-            (new(-16.2f, -12.8f), 30f, new(4.5f, 3.8f, 3.2f)),
+            (new(-16.5f, -3.5f),  22f, new(3.6f, 2.8f, 2.8f)),
+            (new(-14.2f, -6.4f),  34f, new(4.0f, 3.1f, 3.0f)),
+            (new(-11.8f, -9.2f),  42f, new(3.8f, 2.9f, 2.8f)),
+            (new(-9.6f, -11.5f),  50f, new(3.5f, 2.6f, 2.6f)),
+            (new(-19.5f, -7.8f),  18f, new(4.6f, 3.6f, 3.4f)),
+            (new(-16.2f, -12.8f), 30f, new(5.0f, 4.0f, 3.6f)),
 
-            (new(-6.8f, -17.5f), 8f, new(4.0f, 3.2f, 2.8f)),
-            (new(-3.2f, -18.8f), -4f, new(4.4f, 3.6f, 2.8f)),
-            (new(0.8f, -19.2f), -12f, new(4.2f, 3.4f, 2.9f)),
-            (new(4.6f, -18.2f), -22f, new(3.8f, 3.0f, 2.6f)),
-            (new(-9.5f, -15.8f), 24f, new(3.6f, 2.8f, 2.4f)),
+            (new(-6.8f, -17.5f),   8f, new(4.4f, 3.4f, 3.2f)),
+            (new(-3.2f, -18.8f),  -4f, new(4.8f, 3.8f, 3.2f)),
+            (new(0.8f,  -19.2f), -12f, new(4.6f, 3.6f, 3.2f)),
+            (new(4.6f,  -18.2f), -22f, new(4.2f, 3.2f, 3.0f)),
+            (new(-9.5f, -15.8f),  24f, new(4.0f, 3.0f, 2.8f)),
 
-            (new(14.5f, -10.5f), -44f, new(3.6f, 2.8f, 2.5f)),
-            (new(16.8f, -7.2f), -35f, new(3.8f, 3.1f, 2.6f)),
-            (new(18.6f, -3.4f), -24f, new(3.9f, 3.2f, 2.6f)),
-            (new(19.8f, 0.8f), -18f, new(3.6f, 2.9f, 2.5f)),
-            (new(21.2f, -11.5f), -38f, new(4.6f, 3.8f, 3.2f)),
-            (new(23.5f, -6.0f), -28f, new(4.5f, 3.7f, 3.0f)),
+            (new(14.5f, -10.5f), -44f, new(4.0f, 3.0f, 2.8f)),
+            (new(16.8f,  -7.2f), -35f, new(4.2f, 3.3f, 3.0f)),
+            (new(18.6f,  -3.4f), -24f, new(4.3f, 3.4f, 3.0f)),
+            (new(19.8f,   0.8f), -18f, new(4.0f, 3.1f, 2.8f)),
+            (new(21.2f, -11.5f), -38f, new(5.0f, 4.0f, 3.6f)),
+            (new(23.5f,  -6.0f), -28f, new(4.8f, 3.9f, 3.4f)),
         ];
 
+        int variant = 0;
         foreach ((Vector2 xz, float yawDeg, Vector3 scale) in cliffPlacements)
         {
             float h = snapshot.SampleHeight(xz.X, xz.Y);
-            Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.04f, 0.04f), Mathf.DegToRad(yawDeg), rng.Range(-0.04f, 0.04f)))
+            Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.05f, 0.05f), Mathf.DegToRad(yawDeg), rng.Range(-0.05f, 0.05f)))
                 .Scaled(scale);
-            transforms.Add(new Transform3D(b, new Vector3(xz.X, h - 0.65f, xz.Y)));
+            buckets[variant++ % buckets.Length].Add(new Transform3D(b, new Vector3(xz.X, h - 0.75f, xz.Y)));
         }
 
-        for (int attempt = 0; attempt < 260 && transforms.Count < 48; attempt++)
+        int total = cliffPlacements.Length;
+        for (int attempt = 0; attempt < 260 && total < 46; attempt++)
         {
             float x = rng.Range(-30.0f, 30.0f);
             float z = rng.Range(-30.0f, 4.0f);
@@ -76,70 +94,73 @@ internal static class StylizedCliffsAndPropsV2Builder
                 continue;
             }
 
-            float sx = rng.Range(2.4f, 4.2f);
-            float sy = rng.Range(1.8f, 3.4f);
-            float sz = rng.Range(2.0f, 3.2f);
+            float sx = rng.Range(2.8f, 4.6f);
+            float sy = rng.Range(2.1f, 3.6f);
+            float sz = rng.Range(2.4f, 3.6f);
             Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.08f, 0.08f), rng.Range(0f, MathF.Tau), rng.Range(-0.08f, 0.08f)))
                 .Scaled(new Vector3(sx, sy, sz));
-            transforms.Add(new Transform3D(b, new Vector3(x, h - 0.55f, z)));
+            buckets[variant++ % buckets.Length].Add(new Transform3D(b, new Vector3(x, h - 0.65f, z)));
+            total++;
         }
 
-        var mm = new MultiMesh
+        for (int i = 0; i < meshes.Count; i++)
         {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            Mesh = cliffMesh,
-            InstanceCount = transforms.Count,
-        };
-        for (int i = 0; i < transforms.Count; i++)
-        {
-            mm.SetInstanceTransform(i, transforms[i]);
+            AddMultiMesh(root, $"TriplanarCliffAssembly_{i + 1}", meshes[i], buckets[i], castShadows: true);
         }
-
-        root.AddChild(new MultiMeshInstance3D
-        {
-            Name = "GraniteCliffOutcropsV2",
-            Multimesh = mm,
-            MaterialOverride = cliffMat,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-        });
     }
 
-    private static void BuildRiverStonesAndBoulders(Node3D root, WorldRenderSnapshotV2 snapshot, ref DeterministicRngV2 rng)
+    private static void BuildMegaKitRiverRocks(Node3D root, WorldRenderSnapshotV2 snapshot, ref DeterministicRngV2 rng)
     {
-        ArrayMesh rockMesh = CreateFacetedBoulderMesh();
-        var rockMat = new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            Roughness = 0.84f,
-            Metallic = 0.0f,
-            DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Burley,
-        };
+        string[] rockPaths =
+        [
+            "res://assets/megakit/Rock_Medium_1.gltf",
+            "res://assets/megakit/Rock_Medium_2.gltf",
+            "res://assets/megakit/Rock_Medium_3.gltf",
+        ];
 
-        var transforms = new List<Transform3D>(95);
+        var meshes = new List<ArrayMesh>(rockPaths.Length);
+        foreach (string path in rockPaths)
+        {
+            ArrayMesh? mesh = GlbAssetLoaderV2.LoadMegaKitMesh(
+                path,
+                new MegaKitLoadOptionsV2(TargetHeight: 0.78f, GenerateLods: true));
+            if (mesh is not null)
+            {
+                meshes.Add(mesh);
+            }
+        }
+
+        if (meshes.Count == 0)
+        {
+            return;
+        }
+
+        var buckets = CreateBuckets(meshes.Count);
 
         (Vector2 xz, float scale)[] riverAnchors =
         [
-            (snapshot.FordCenterXZ + new Vector2(-1.45f, -0.75f), 0.72f),
-            (snapshot.FordCenterXZ + new Vector2(-1.10f, 0.95f), 0.58f),
-            (snapshot.FordCenterXZ + new Vector2(1.45f, -0.60f), 0.82f),
-            (snapshot.FordCenterXZ + new Vector2(1.25f, 0.85f), 0.54f),
-            (snapshot.RiffleCenterXZ + new Vector2(-1.55f, -0.45f), 0.95f),
-            (snapshot.RiffleCenterXZ + new Vector2(1.35f, -0.65f), 0.88f),
-            (snapshot.RiffleCenterXZ + new Vector2(-1.20f, 0.85f), 0.66f),
-            (new Vector2(8.8f, -5.8f), 1.05f),
-            (new Vector2(3.6f, -5.6f), 0.75f),
+            (snapshot.FordCenterXZ + new Vector2(-1.45f, -0.75f), 0.78f),
+            (snapshot.FordCenterXZ + new Vector2(-1.10f,  0.95f), 0.62f),
+            (snapshot.FordCenterXZ + new Vector2(1.45f,  -0.60f), 0.88f),
+            (snapshot.FordCenterXZ + new Vector2(1.25f,   0.85f), 0.58f),
+            (snapshot.RiffleCenterXZ + new Vector2(-1.55f, -0.45f), 1.02f),
+            (snapshot.RiffleCenterXZ + new Vector2(1.35f,  -0.65f), 0.94f),
+            (snapshot.RiffleCenterXZ + new Vector2(-1.20f,  0.85f), 0.72f),
+            (new Vector2(8.8f, -5.8f), 1.12f),
+            (new Vector2(3.6f, -5.6f), 0.80f),
         ];
 
+        int variant = 0;
         foreach ((Vector2 xz, float s) in riverAnchors)
         {
-            float h = MathF.Max(snapshot.SampleHeight(xz.X, xz.Y), snapshot.WaterLevel - 0.12f);
-            Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.12f, 0.12f), rng.Range(0f, MathF.Tau), rng.Range(-0.12f, 0.12f)))
-                .Scaled(new Vector3(s * 1.15f, s * 0.72f, s));
-            transforms.Add(new Transform3D(b, new Vector3(xz.X, h - (0.14f * s), xz.Y)));
+            float h = MathF.Max(snapshot.SampleHeight(xz.X, xz.Y), snapshot.WaterLevel - 0.10f);
+            Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.10f, 0.10f), rng.Range(0f, MathF.Tau), rng.Range(-0.10f, 0.10f)))
+                .Scaled(new Vector3(s * 1.15f, s * 0.78f, s));
+            buckets[variant++ % buckets.Length].Add(new Transform3D(b, new Vector3(xz.X, h - (0.14f * s), xz.Y)));
         }
 
-        for (int attempt = 0; attempt < 550 && transforms.Count < 76; attempt++)
+        int total = riverAnchors.Length;
+        for (int attempt = 0; attempt < 520 && total < 68; attempt++)
         {
             float x = rng.Range(-22.0f, 22.0f);
             float z = rng.Range(-20.0f, 14.0f);
@@ -160,16 +181,156 @@ internal static class StylizedCliffsAndPropsV2Builder
                 continue;
             }
 
-            float s = nearBank ? rng.Range(0.36f, 0.84f) : rng.Range(0.45f, 1.05f);
-            Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.18f, 0.18f), rng.Range(0f, MathF.Tau), rng.Range(-0.18f, 0.18f)))
-                .Scaled(new Vector3(s * rng.Range(0.9f, 1.3f), s * rng.Range(0.58f, 0.85f), s));
-            transforms.Add(new Transform3D(b, new Vector3(x, h - (0.18f * s), z)));
+            float s = nearBank ? rng.Range(0.42f, 0.92f) : rng.Range(0.50f, 1.12f);
+            Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.15f, 0.15f), rng.Range(0f, MathF.Tau), rng.Range(-0.15f, 0.15f)))
+                .Scaled(new Vector3(s * rng.Range(0.9f, 1.25f), s * rng.Range(0.65f, 0.90f), s));
+            buckets[variant++ % buckets.Length].Add(new Transform3D(b, new Vector3(x, h - (0.16f * s), z)));
+            total++;
+        }
+
+        for (int i = 0; i < meshes.Count; i++)
+        {
+            AddMultiMesh(root, $"MegaKitRiverRock_{i + 1}", meshes[i], buckets[i], castShadows: true);
+        }
+    }
+
+    private static void BuildMegaKitPebblesAndPathStones(Node3D root, WorldRenderSnapshotV2 snapshot, ref DeterministicRngV2 rng)
+    {
+        string[] pebblePaths =
+        [
+            "res://assets/megakit/Pebble_Round_1.gltf",
+            "res://assets/megakit/Pebble_Round_2.gltf",
+            "res://assets/megakit/Pebble_Round_3.gltf",
+        ];
+
+        var pebbleMeshes = new List<ArrayMesh>(pebblePaths.Length);
+        foreach (string path in pebblePaths)
+        {
+            ArrayMesh? mesh = GlbAssetLoaderV2.LoadMegaKitMesh(
+                path,
+                new MegaKitLoadOptionsV2(TargetHeight: 0.18f, GenerateLods: false));
+            if (mesh is not null)
+            {
+                pebbleMeshes.Add(mesh);
+            }
+        }
+
+        if (pebbleMeshes.Count > 0)
+        {
+            var buckets = CreateBuckets(pebbleMeshes.Count);
+            int variant = 0;
+            int total = 0;
+            for (int attempt = 0; attempt < 600 && total < 96; attempt++)
+            {
+                float x = rng.Range(-16.0f, 16.0f);
+                float z = rng.Range(-14.0f, 10.0f);
+                var p = new Vector2(x, z);
+
+                float riverDist = snapshot.DistanceToRiver(p);
+                float pathDist = snapshot.DistanceToDirtPath(p);
+                bool nearBankOrEdge = (riverDist > 1.3f && riverDist < 3.1f) || (pathDist > 0.9f && pathDist < 2.2f);
+                if (!nearBankOrEdge)
+                {
+                    continue;
+                }
+
+                float h = snapshot.SampleHeight(x, z);
+                if (h < snapshot.WaterLevel - 0.05f || h > 3.6f)
+                {
+                    continue;
+                }
+
+                float s = rng.Range(0.75f, 1.45f);
+                Basis b = Basis.FromEuler(new Vector3(0f, rng.Range(0f, MathF.Tau), 0f)).Scaled(new Vector3(s, s * 0.8f, s));
+                buckets[variant++ % buckets.Length].Add(new Transform3D(b, new Vector3(x, h - 0.03f, z)));
+                total++;
+            }
+
+            for (int i = 0; i < pebbleMeshes.Count; i++)
+            {
+                AddMultiMesh(root, $"MegaKitPebble_{i + 1}", pebbleMeshes[i], buckets[i], castShadows: false, visEnd: 34.0f);
+            }
+        }
+
+        // Subtle stone path accents near the ford approaches & camp entrance
+        ArrayMesh? rockPathMesh = GlbAssetLoaderV2.LoadMegaKitMesh(
+            "res://assets/megakit/RockPath_Round_Wide.gltf",
+            new MegaKitLoadOptionsV2(TargetHeight: 0.10f, GenerateLods: false));
+        if (rockPathMesh is not null)
+        {
+            (Vector2 xz, float yawDeg, float scale)[] pathAccents =
+            [
+                (new(3.85f, -2.15f),  12f, 0.90f),
+                (new(8.65f, -2.25f), -18f, 0.88f),
+                (new(-3.20f, 0.35f),  28f, 0.82f),
+            ];
+            var xforms = new List<Transform3D>(pathAccents.Length);
+            foreach ((Vector2 xz, float yawDeg, float s) in pathAccents)
+            {
+                float h = snapshot.SampleHeight(xz.X, xz.Y);
+                Basis b = Basis.FromEuler(new Vector3(0f, Mathf.DegToRad(yawDeg), 0f)).Scaled(new Vector3(s, s, s));
+                xforms.Add(new Transform3D(b, new Vector3(xz.X, h - 0.02f, xz.Y)));
+            }
+
+            AddMultiMesh(root, "MegaKitRockPathAccentsV2", rockPathMesh, xforms, castShadows: false, visEnd: 40.0f);
+        }
+    }
+
+    private static ShaderMaterial BuildTriplanarCliffMaterial()
+    {
+        var shader = GD.Load<Shader>("res://Shaders/cliff_triplanar_b2.gdshader");
+        var mat = new ShaderMaterial { Shader = shader };
+
+        ImageTexture? cliffAlbedo = GlbAssetLoaderV2.LoadTexture2D("res://assets/textures_b2/b2_cliff_albedo.png");
+        ImageTexture? cliffNormal = GlbAssetLoaderV2.LoadTexture2D("res://assets/textures_b2/b2_cliff_normal.png");
+        ImageTexture? grassAlbedo = GlbAssetLoaderV2.LoadTexture2D("res://assets/textures_b2/b2_grass_albedo.png");
+
+        if (cliffAlbedo is not null)
+        {
+            mat.SetShaderParameter("cliff_albedo", cliffAlbedo);
+        }
+
+        if (cliffNormal is not null)
+        {
+            mat.SetShaderParameter("cliff_normal", cliffNormal);
+        }
+
+        if (grassAlbedo is not null)
+        {
+            mat.SetShaderParameter("grass_albedo", grassAlbedo);
+        }
+
+        return mat;
+    }
+
+    private static List<Transform3D>[] CreateBuckets(int count)
+    {
+        var buckets = new List<Transform3D>[count];
+        for (int i = 0; i < count; i++)
+        {
+            buckets[i] = [];
+        }
+
+        return buckets;
+    }
+
+    private static void AddMultiMesh(
+        Node3D root,
+        string name,
+        ArrayMesh mesh,
+        List<Transform3D> transforms,
+        bool castShadows,
+        float visEnd = 0.0f)
+    {
+        if (transforms.Count == 0)
+        {
+            return;
         }
 
         var mm = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            Mesh = rockMesh,
+            Mesh = mesh,
             InstanceCount = transforms.Count,
         };
         for (int i = 0; i < transforms.Count; i++)
@@ -177,114 +338,21 @@ internal static class StylizedCliffsAndPropsV2Builder
             mm.SetInstanceTransform(i, transforms[i]);
         }
 
-        root.AddChild(new MultiMeshInstance3D
+        var inst = new MultiMeshInstance3D
         {
-            Name = "StylizedBouldersV2",
+            Name = name,
             Multimesh = mm,
-            MaterialOverride = rockMat,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-        });
-    }
+            CastShadow = castShadows
+                ? GeometryInstance3D.ShadowCastingSetting.On
+                : GeometryInstance3D.ShadowCastingSetting.Off,
+        };
 
-    private static ArrayMesh CreateFacetedGraniteCliffBlockMesh()
-    {
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        st.SetSmoothGroup(uint.MaxValue);
-
-        var cliffBase = new Color(0.32f, 0.37f, 0.43f);
-        var cliffMid = new Color(0.48f, 0.52f, 0.56f);
-        var cliffTop = new Color(0.60f, 0.62f, 0.64f);
-        var mossCap = new Color(0.42f, 0.59f, 0.23f);
-
-        const int segs = 7;
-        var bot = new Vector3[segs];
-        var mid = new Vector3[segs];
-        var top = new Vector3[segs];
-
-        for (int i = 0; i < segs; i++)
+        if (visEnd > 0.0f)
         {
-            float a = i * MathF.Tau / segs;
-            float cr = 0.85f + (0.28f * MathF.Sin((i * 2.3f) + 0.5f));
-            float mr = cr * (0.86f + (0.14f * MathF.Cos(i * 1.9f)));
-            float tr = cr * (0.64f + (0.14f * MathF.Sin(i * 3.1f)));
-
-            bot[i] = new Vector3(MathF.Cos(a) * cr, 0.0f, MathF.Sin(a) * cr);
-            mid[i] = new Vector3(MathF.Cos(a + 0.08f) * mr, 0.72f + (0.12f * MathF.Sin(i * 2.1f)), MathF.Sin(a + 0.08f) * mr);
-            top[i] = new Vector3(MathF.Cos(a + 0.14f) * tr, 1.28f + (0.16f * MathF.Cos(i * 1.7f)), MathF.Sin(a + 0.14f) * tr);
+            inst.VisibilityRangeEnd = visEnd;
+            inst.VisibilityRangeEndMargin = 5.0f;
         }
 
-        Vector3 capCenter = new(0f, 1.38f, 0f);
-
-        for (int i = 0; i < segs; i++)
-        {
-            int next = (i + 1) % segs;
-            AddFlatQuad(st, bot[i], bot[next], mid[next], mid[i], cliffBase, cliffBase, cliffMid, cliffMid);
-            AddFlatQuad(st, mid[i], mid[next], top[next], top[i], cliffMid, cliffMid, cliffTop, cliffTop);
-            AddFlatTri(st, capCenter, top[i], top[next], mossCap, cliffTop.Lerp(mossCap, 0.62f), cliffTop.Lerp(mossCap, 0.62f));
-        }
-
-        st.GenerateNormals();
-        return st.Commit();
-    }
-
-    private static ArrayMesh CreateFacetedBoulderMesh()
-    {
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        st.SetSmoothGroup(uint.MaxValue);
-
-        var rockShadow = new Color(0.35f, 0.40f, 0.46f);
-        var rockLight = new Color(0.58f, 0.61f, 0.64f);
-        var mossHint = new Color(0.48f, 0.58f, 0.36f);
-
-        const int segs = 6;
-        var bot = new Vector3[segs];
-        var mid = new Vector3[segs];
-
-        for (int i = 0; i < segs; i++)
-        {
-            float a = i * MathF.Tau / segs;
-            float r = 0.75f + (0.18f * MathF.Sin(i * 2.4f));
-            bot[i] = new Vector3(MathF.Cos(a) * r, 0.0f, MathF.Sin(a) * r);
-            mid[i] = new Vector3(MathF.Cos(a + 0.15f) * r * 0.76f, 0.56f + (0.09f * MathF.Cos(i * 1.8f)), MathF.Sin(a + 0.15f) * r * 0.76f);
-        }
-
-        Vector3 apex = new(0.05f, 0.86f, -0.04f);
-
-        for (int i = 0; i < segs; i++)
-        {
-            int next = (i + 1) % segs;
-            AddFlatQuad(st, bot[i], bot[next], mid[next], mid[i], rockShadow, rockShadow, rockLight, rockLight);
-            AddFlatTri(st, apex, mid[i], mid[next], rockLight.Lerp(mossHint, 0.35f), rockLight, rockLight);
-        }
-
-        st.GenerateNormals();
-        return st.Commit();
-    }
-
-    internal static void AddFlatQuad(
-        SurfaceTool st,
-        Vector3 a,
-        Vector3 b,
-        Vector3 c,
-        Vector3 d,
-        Color ca,
-        Color cb,
-        Color cc,
-        Color cd)
-    {
-        AddFlatTri(st, a, b, c, ca, cb, cc);
-        AddFlatTri(st, a, c, d, ca, cc, cd);
-    }
-
-    internal static void AddFlatTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Color ca, Color cb, Color cc)
-    {
-        st.SetColor(ca);
-        st.AddVertex(a);
-        st.SetColor(cb);
-        st.AddVertex(b);
-        st.SetColor(cc);
-        st.AddVertex(c);
+        root.AddChild(inst);
     }
 }

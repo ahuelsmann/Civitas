@@ -103,12 +103,8 @@ internal static class NordicValleyGeneratorV2
             new(11, 7),
         ];
 
-        // Distant wildlife on the sunlit slopes (matching B2)
-        ImmutableArray<WorldFeatureV2> features =
-        [
-            new(PropKindV2.Stag, new(11, 6), new Vector2(13.2f, -5.2f), -1.15f, 1.38f),
-            new(PropKindV2.Wolf, new(6, 4), new Vector2(-5.4f, -13.2f), 0.72f, 0.88f),
-        ];
+        // Zero old Style-4 wildlife/props; all B2 heroes & MegaKit nature are placed explicitly
+        ImmutableArray<WorldFeatureV2> features = [];
 
         return new WorldRenderSnapshotV2(
             GridWidth: GridSize,
