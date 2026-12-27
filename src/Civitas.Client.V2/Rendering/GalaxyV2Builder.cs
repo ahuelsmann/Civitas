@@ -41,9 +41,13 @@ internal sealed class GalaxyV2Builder
         }
     }
 
-    public bool TryPickStarSystem(Vector3 rayOrigin, Vector3 rayDir, out string systemName)
+    public bool TryPickStarSystem(Vector3 rayOrigin, Vector3 rayDir, out string systemName) =>
+        TryPickStarSystemWithPosition(rayOrigin, rayDir, out systemName, out _);
+
+    public bool TryPickStarSystemWithPosition(Vector3 rayOrigin, Vector3 rayDir, out string systemName, out Vector3 worldPos)
     {
         systemName = string.Empty;
+        worldPos = Vector3.Zero;
         float bestT = float.MaxValue;
         bool found = false;
 
@@ -60,6 +64,7 @@ internal sealed class GalaxyV2Builder
             {
                 bestT = t;
                 systemName = star.Name;
+                worldPos = star.Position;
                 found = true;
             }
         }

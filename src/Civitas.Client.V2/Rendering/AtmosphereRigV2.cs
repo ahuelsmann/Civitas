@@ -5,7 +5,9 @@ namespace Civitas.Client.V2.Rendering;
 internal enum AtmosphereModeV2
 {
     NordicDay,
+    NordicSunset,
     NordicDusk,
+    NordicNight,
     MarsSunlit,
     LunarCosmic,
     ExoplanetBiolum,
@@ -57,7 +59,7 @@ internal sealed record AtmospherePresetV2(
         Contrast: 1.04f,
         Saturation: 1.06f);
 
-    public static readonly AtmospherePresetV2 NordicDusk = new(
+    public static readonly AtmospherePresetV2 NordicSunset = new(
         DisplayName: "Golden Sunset",
         SunPitchDegrees: -16.0f,
         SunYawDegrees: -68.0f,
@@ -78,6 +80,50 @@ internal sealed record AtmospherePresetV2(
         Exposure: 0.98f,
         Contrast: 1.06f,
         Saturation: 1.10f);
+
+    public static readonly AtmospherePresetV2 NordicDusk = new(
+        DisplayName: "Blue Dusk",
+        SunPitchDegrees: -9.0f,
+        SunYawDegrees: -82.0f,
+        SunColor: new Color(0.82f, 0.66f, 0.76f),
+        SunEnergy: 1.05f,
+        ShadowOpacity: 0.58f,
+        SkyTopColor: new Color(0.09f, 0.16f, 0.34f),
+        SkyHorizonColor: new Color(0.54f, 0.46f, 0.62f),
+        GroundBottomColor: new Color(0.10f, 0.13f, 0.18f),
+        GroundHorizonColor: new Color(0.36f, 0.34f, 0.46f),
+        AmbientColor: new Color(0.34f, 0.44f, 0.68f),
+        AmbientEnergy: 0.44f,
+        FogColor: new Color(0.46f, 0.48f, 0.64f),
+        FogDepthBegin: 22.0f,
+        FogDepthEnd: 84.0f,
+        FogHeight: 0.0f,
+        FogHeightDensity: 0.0f,
+        Exposure: 0.95f,
+        Contrast: 1.05f,
+        Saturation: 1.04f);
+
+    public static readonly AtmospherePresetV2 NordicNight = new(
+        DisplayName: "Starry Night",
+        SunPitchDegrees: -38.0f,
+        SunYawDegrees: 32.0f,
+        SunColor: new Color(0.56f, 0.72f, 0.96f),
+        SunEnergy: 0.62f,
+        ShadowOpacity: 0.45f,
+        SkyTopColor: new Color(0.03f, 0.05f, 0.13f),
+        SkyHorizonColor: new Color(0.08f, 0.14f, 0.26f),
+        GroundBottomColor: new Color(0.04f, 0.06f, 0.10f),
+        GroundHorizonColor: new Color(0.08f, 0.12f, 0.20f),
+        AmbientColor: new Color(0.24f, 0.34f, 0.56f),
+        AmbientEnergy: 0.46f,
+        FogColor: new Color(0.10f, 0.15f, 0.26f),
+        FogDepthBegin: 26.0f,
+        FogDepthEnd: 94.0f,
+        FogHeight: 0.0f,
+        FogHeightDensity: 0.0f,
+        Exposure: 0.94f,
+        Contrast: 1.06f,
+        Saturation: 0.96f);
 
     public static readonly AtmospherePresetV2 MarsSunlit = new(
         DisplayName: "Mars Apricot Sun",
@@ -177,6 +223,7 @@ internal sealed class AtmosphereRigV2
     private readonly ProceduralSkyMaterial _skyMaterial;
     private readonly DirectionalLight3D _sunLight;
     private bool _isLargePlanet;
+    private WeatherModeV2 _weatherMode = WeatherModeV2.Clear;
 
     public AtmosphereModeV2 CurrentMode { get; private set; } = AtmosphereModeV2.NordicDay;
 
@@ -254,19 +301,34 @@ internal sealed class AtmosphereRigV2
 
     public void ToggleMode()
     {
-        ApplyMode(CurrentMode == AtmosphereModeV2.NordicDay
-            ? AtmosphereModeV2.NordicDusk
-            : AtmosphereModeV2.NordicDay);
+        AtmosphereModeV2 next = CurrentMode switch
+        {
+            AtmosphereModeV2.NordicDay => AtmosphereModeV2.NordicSunset,
+            AtmosphereModeV2.NordicSunset => AtmosphereModeV2.NordicDusk,
+            AtmosphereModeV2.NordicDusk => AtmosphereModeV2.NordicNight,
+            _ => AtmosphereModeV2.NordicDay,
+        };
+        ApplyMode(next);
+    }
+
+    public void SetWeatherMode(WeatherModeV2 weather)
+    {
+        _weatherMode = weather;
+        ApplyMode(CurrentMode);
     }
 
     public void ApplyMode(AtmosphereModeV2 mode)
     {
         CurrentMode = mode;
         AtmospherePresetV2 p = ResolvePreset(mode);
+        bool isNordic = mode is AtmosphereModeV2.NordicDay or AtmosphereModeV2.NordicSunset
+            or AtmosphereModeV2.NordicDusk or AtmosphereModeV2.NordicNight;
 
         _sunLight.RotationDegrees = new Vector3(p.SunPitchDegrees, p.SunYawDegrees, 0f);
         _sunLight.LightColor = p.SunColor;
-        _sunLight.LightEnergy = p.SunEnergy;
+        _sunLight.LightEnergy = isNordic && _weatherMode == WeatherModeV2.LightRain
+            ? p.SunEnergy * 0.82f
+            : p.SunEnergy;
         _sunLight.ShadowOpacity = p.ShadowOpacity;
 
         _skyMaterial.SkyTopColor = p.SkyTopColor;
@@ -278,12 +340,22 @@ internal sealed class AtmosphereRigV2
         _environment.AmbientLightEnergy = p.AmbientEnergy;
         _environment.FogEnabled = p.FogEnabled;
         _environment.FogLightColor = p.FogColor;
-        _environment.FogDepthBegin = _isLargePlanet && mode is AtmosphereModeV2.NordicDay or AtmosphereModeV2.NordicDusk
-            ? p.FogDepthBegin + 24.0f
-            : p.FogDepthBegin;
-        _environment.FogDepthEnd = _isLargePlanet && mode is AtmosphereModeV2.NordicDay or AtmosphereModeV2.NordicDusk
-            ? p.FogDepthEnd + 110.0f
-            : p.FogDepthEnd;
+
+        float fogBegin = _isLargePlanet && isNordic ? p.FogDepthBegin + 24.0f : p.FogDepthBegin;
+        float fogEnd = _isLargePlanet && isNordic ? p.FogDepthEnd + 110.0f : p.FogDepthEnd;
+        if (isNordic && _weatherMode == WeatherModeV2.NordicFog)
+        {
+            fogBegin = MathF.Max(10.0f, fogBegin * 0.42f);
+            fogEnd = MathF.Max(42.0f, fogEnd * 0.48f);
+        }
+        else if (isNordic && _weatherMode is WeatherModeV2.LightRain or WeatherModeV2.Snowfall)
+        {
+            fogBegin *= 0.72f;
+            fogEnd *= 0.78f;
+        }
+
+        _environment.FogDepthBegin = fogBegin;
+        _environment.FogDepthEnd = fogEnd;
         _environment.FogHeight = p.FogHeight;
         _environment.FogHeightDensity = p.FogHeightDensity;
         _environment.TonemapExposure = p.Exposure;
@@ -293,7 +365,9 @@ internal sealed class AtmosphereRigV2
 
     private static AtmospherePresetV2 ResolvePreset(AtmosphereModeV2 mode) => mode switch
     {
+        AtmosphereModeV2.NordicSunset => AtmospherePresetV2.NordicSunset,
         AtmosphereModeV2.NordicDusk => AtmospherePresetV2.NordicDusk,
+        AtmosphereModeV2.NordicNight => AtmospherePresetV2.NordicNight,
         AtmosphereModeV2.MarsSunlit => AtmospherePresetV2.MarsSunlit,
         AtmosphereModeV2.LunarCosmic => AtmospherePresetV2.LunarCosmic,
         AtmosphereModeV2.ExoplanetBiolum => AtmospherePresetV2.ExoplanetBiolum,

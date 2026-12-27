@@ -117,10 +117,19 @@ internal sealed class SolarSystemV2Builder
         }
     }
 
-    public bool TryPickPlanet(Vector3 rayOrigin, Vector3 rayDir, out WorldThemeV2 targetTheme, out string planetName)
+    public bool TryPickPlanet(Vector3 rayOrigin, Vector3 rayDir, out WorldThemeV2 targetTheme, out string planetName) =>
+        TryPickPlanetWithPosition(rayOrigin, rayDir, out targetTheme, out planetName, out _);
+
+    public bool TryPickPlanetWithPosition(
+        Vector3 rayOrigin,
+        Vector3 rayDir,
+        out WorldThemeV2 targetTheme,
+        out string planetName,
+        out Vector3 worldPos)
     {
         targetTheme = WorldThemeV2.Earth;
         planetName = string.Empty;
+        worldPos = Vector3.Zero;
         float bestDist = float.MaxValue;
         bool found = false;
 
@@ -139,6 +148,7 @@ internal sealed class SolarSystemV2Builder
                 bestDist = t;
                 targetTheme = body.TargetTheme;
                 planetName = body.DisplayName;
+                worldPos = pos;
                 found = true;
             }
         }

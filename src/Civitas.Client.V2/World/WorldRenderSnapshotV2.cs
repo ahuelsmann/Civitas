@@ -52,12 +52,20 @@ internal readonly record struct UnitRenderStateV2(
     Vector2 WorldXZ,
     int MovementPoints,
     int MaxMovementPoints,
-    bool IsPlayerOwned);
+    bool IsPlayerOwned,
+    string OwnerCivId = "player-terran-pioneers");
 
 internal readonly record struct SettlementRenderStateV2(
     HexCoordV2 Hex,
     Vector2 WorldXZ,
-    SettlementStage Stage);
+    SettlementStage Stage,
+    bool IsPlayerOwned = true,
+    string OwnerCivId = "player-terran-pioneers");
+
+internal readonly record struct RivalBorderMarkerV2(
+    HexCoordV2 Hex,
+    Vector2 WorldXZ,
+    string OwnerCivId);
 
 internal sealed record WorldRenderSnapshotV2(
     int GridWidth,
@@ -93,7 +101,8 @@ internal sealed record WorldRenderSnapshotV2(
     VisibilityState[]? FogStates = null,
     TileResourceDeposit?[]? ResourceDeposits = null,
     ImmutableArray<UnitRenderStateV2> Units = default,
-    ImmutableArray<SettlementRenderStateV2> Settlements = default)
+    ImmutableArray<SettlementRenderStateV2> Settlements = default,
+    ImmutableArray<RivalBorderMarkerV2> RivalBorders = default)
 {
     private const float Sqrt3 = 1.7320508f;
 

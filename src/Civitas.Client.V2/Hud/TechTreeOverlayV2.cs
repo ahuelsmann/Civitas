@@ -43,9 +43,13 @@ internal sealed partial class TechTreeOverlayV2 : CanvasLayer
     private const float OriginY = 58f;
 
     private readonly EmbeddedJsonLocalizationService _localization = new();
+    private UiSettingsStateV2 _settings = new();
     private PlanetTurnSession? _session;
-    private Control _backdrop = null!;
+    private ColorRect _backdrop = null!;
+    private PanelContainer _frame = null!;
+    private Label _titleLabel = null!;
     private Label _headerCreditsLabel = null!;
+    private Button _closeBtn = null!;
     private Control _graphCanvas = null!;
     private TechConnectorCanvas _connectorCanvas = null!;
 
@@ -66,6 +70,22 @@ internal sealed partial class TechTreeOverlayV2 : CanvasLayer
     {
         _session = session;
         RebuildGraph();
+    }
+
+    public void ApplySettings(UiSettingsStateV2 settings)
+    {
+        _settings = settings;
+        if (_backdrop is null || _frame is null) return;
+        UiThemeModeV2 theme = _settings.Theme;
+        _backdrop.Color = UiStyleV2.BackdropColor(theme);
+        _frame.AddThemeStyleboxOverride("panel", UiStyleV2.CreatePanelStyle(theme, elevated: true));
+        _titleLabel.Text = _settings.T(
+            "FORSCHUNGSBAUM [F6] — HORIZONTALE EPOCHEN (CIVITAS.CORE)",
+            "TECH TREE [F6] — HORIZONTAL ERAS (CIVITAS.CORE)");
+        _titleLabel.AddThemeColorOverride("font_color", UiStyleV2.TextAccent(theme));
+        _headerCreditsLabel.AddThemeColorOverride("font_color", UiStyleV2.TextSecondary(theme));
+        _closeBtn.Text = _settings.T("  Schließen [F6 / ESC]  ", "  Close [F6 / ESC]  ");
+        UiStyleV2.ApplyButtonStyle(_closeBtn, theme, isPrimary: false);
     }
 
     public void Toggle() => SetOpen(!IsOpen);
@@ -92,65 +112,45 @@ internal sealed partial class TechTreeOverlayV2 : CanvasLayer
         };
         AddChild(_backdrop);
 
-        var frame = new PanelContainer
+        _frame = new PanelContainer
         {
             AnchorLeft = 0.04f,
             AnchorRight = 0.96f,
             AnchorTop = 0.08f,
             AnchorBottom = 0.90f,
         };
-        frame.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(0.07f, 0.10f, 0.15f, 0.96f),
-            BorderColor = new Color(0.88f, 0.74f, 0.42f, 0.70f),
-            BorderWidthLeft = 2,
-            BorderWidthTop = 2,
-            BorderWidthRight = 2,
-            BorderWidthBottom = 2,
-            CornerRadiusTopLeft = 10,
-            CornerRadiusTopRight = 10,
-            CornerRadiusBottomLeft = 10,
-            CornerRadiusBottomRight = 10,
-            ContentMarginLeft = 18,
-            ContentMarginRight = 18,
-            ContentMarginTop = 14,
-            ContentMarginBottom = 14,
-        });
-        _backdrop.AddChild(frame);
+        _frame.AddThemeStyleboxOverride("panel", UiStyleV2.CreatePanelStyle(UiThemeModeV2.Dark, elevated: true));
+        _backdrop.AddChild(_frame);
 
         var vbox = new VBoxContainer();
         vbox.AddThemeConstantOverride("separation", 10);
-        frame.AddChild(vbox);
+        _frame.AddChild(vbox);
 
         // Header bar
         var header = new HBoxContainer();
         vbox.AddChild(header);
 
-        var title = new Label
+        _titleLabel = new Label
         {
             Text = "FORSCHUNGSBAUM [F6] — HORIZONTALE EPOCHEN (CIVITAS.CORE)",
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
-        title.AddThemeColorOverride("font_color", new Color(0.96f, 0.85f, 0.56f));
-        title.AddThemeFontSizeOverride("font_size", 17);
-        header.AddChild(title);
+        _titleLabel.AddThemeColorOverride("font_color", new Color(0.96f, 0.85f, 0.56f));
+        _titleLabel.AddThemeFontSizeOverride("font_size", 17);
+        header.AddChild(_titleLabel);
 
         _headerCreditsLabel = new Label { Text = "Credits: 40" };
         _headerCreditsLabel.AddThemeColorOverride("font_color", new Color(0.74f, 0.92f, 0.98f));
         _headerCreditsLabel.AddThemeFontSizeOverride("font_size", 14);
         header.AddChild(_headerCreditsLabel);
 
-        var closeBtn = new Button
-        {
-            Text = "  Schließen [F6 / ESC]  ",
-            FocusMode = Control.FocusModeEnum.None,
-        };
-        closeBtn.Pressed += () =>
+        _closeBtn = UiStyleV2.CreateButton("  Schließen [F6 / ESC]  ", UiThemeModeV2.Dark);
+        _closeBtn.Pressed += () =>
         {
             SetOpen(false);
             Closed?.Invoke();
         };
-        header.AddChild(closeBtn);
+        header.AddChild(_closeBtn);
 
         // Horizontal scroll container for the left-to-right era tech tree
         var scroll = new ScrollContainer

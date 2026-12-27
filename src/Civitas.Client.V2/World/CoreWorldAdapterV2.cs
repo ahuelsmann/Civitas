@@ -14,7 +14,7 @@ using Godot;
 
 namespace Civitas.Client.V2.World;
 
-internal sealed class CoreWorldAdapterV2
+internal sealed partial class CoreWorldAdapterV2
 {
     public const float HexRadius = 1.65f;
     public const float WaterLevel = 0.48f;
@@ -48,18 +48,19 @@ internal sealed class CoreWorldAdapterV2
         WorldSeed? seed = null,
         HexMapDimensions? dimensions = null,
         WorldThemeV2 theme = WorldThemeV2.Earth,
-        HardwareBudgetV2? hardwareBudget = null)
+        HardwareBudgetV2? hardwareBudget = null,
+        MultiScaleCampaignSession? restoredCampaign = null)
     {
         _theme = theme;
-        WorldSeed activeSeed = seed ?? WorldSeed.Default;
-        HexMapDimensions dims = dimensions ?? hardwareBudget?.PlanetDimensions ?? DefaultEarthDimensions;
+        WorldSeed activeSeed = restoredCampaign?.WorldSeed ?? seed ?? WorldSeed.Default;
+        HexMapDimensions dims = restoredCampaign?.PlanetDimensions ?? dimensions ?? hardwareBudget?.PlanetDimensions ?? DefaultEarthDimensions;
         HexMapDimensions? galaxyDims = hardwareBudget?.GalaxyDimensions;
 
-        _campaign = new MultiScaleCampaignSession(
+        _campaign = restoredCampaign ?? new MultiScaleCampaignSession(
             activeSeed,
             planetDimensions: dims,
             galaxyDimensions: galaxyDims,
-            rivalCount: 0);
+            rivalCount: theme == WorldThemeV2.Earth ? 2 : 0);
 
         (_activeSession, _planetDisplayName) = CreateSessionForTheme(_campaign, dims, activeSeed, theme);
 
@@ -353,7 +354,8 @@ internal sealed class CoreWorldAdapterV2
                 xz,
                 u.MovementPoints,
                 u.MaxMovementPoints,
-                string.Equals(u.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal)));
+                string.Equals(u.OwnerCivId, PlanetaryUnitState.DefaultPlayerCivId, StringComparison.Ordinal),
+                u.OwnerCivId));
         }
 
         var settlementsBuilder = ImmutableArray.CreateBuilder<SettlementRenderStateV2>();
@@ -370,9 +372,41 @@ internal sealed class CoreWorldAdapterV2
             int row = tileIdx / w;
             HexCoord c = HexCoord.FromOffset(col, row);
             Vector2 xz = EarthTerrainBakerV2.OffsetToWorldXZ(w, h, HexRadius, (col, row));
-            settlementsBuilder.Add(new SettlementRenderStateV2(HexCoordV2.FromCore(c), xz, stage));
+            settlementsBuilder.Add(new SettlementRenderStateV2(HexCoordV2.FromCore(c), xz, stage, IsPlayerOwned: true));
             primarySettlementHex = HexCoordV2.FromCore(c);
             primarySettlementXZ = xz;
+        }
+
+        var rivalBordersBuilder = ImmutableArray.CreateBuilder<RivalBorderMarkerV2>();
+        foreach (Civitas.Core.AI.RivalNationState rival in session.RivalNations)
+        {
+            foreach (HexCoord sCoord in rival.CampPositions)
+            {
+                Vector2 xz = EarthTerrainBakerV2.OffsetToWorldXZ(w, h, HexRadius, sCoord.ToOffset());
+                settlementsBuilder.Add(new SettlementRenderStateV2(
+                    HexCoordV2.FromCore(sCoord),
+                    xz,
+                    SettlementStage.PioneerCamp,
+                    IsPlayerOwned: false,
+                    OwnerCivId: rival.CivilizationId));
+            }
+
+            foreach (HexCoord sCoord in rival.CityPositions)
+            {
+                Vector2 xz = EarthTerrainBakerV2.OffsetToWorldXZ(w, h, HexRadius, sCoord.ToOffset());
+                settlementsBuilder.Add(new SettlementRenderStateV2(
+                    HexCoordV2.FromCore(sCoord),
+                    xz,
+                    SettlementStage.City,
+                    IsPlayerOwned: false,
+                    OwnerCivId: rival.CivilizationId));
+            }
+
+            foreach (HexCoord bCoord in rival.OwnedBorderCoords)
+            {
+                Vector2 xz = EarthTerrainBakerV2.OffsetToWorldXZ(w, h, HexRadius, bCoord.ToOffset());
+                rivalBordersBuilder.Add(new RivalBorderMarkerV2(HexCoordV2.FromCore(bCoord), xz, rival.CivilizationId));
+            }
         }
 
         ImmutableArray<HexCoordV2> reachable = selectedUnitId.HasValue
@@ -417,7 +451,8 @@ internal sealed class CoreWorldAdapterV2
             FogStates: session.Fog.States.ToArray(),
             ResourceDeposits: _resourceDeposits,
             Units: unitsBuilder.ToImmutable(),
-            Settlements: settlementsBuilder.ToImmutable());
+            Settlements: settlementsBuilder.ToImmutable(),
+            RivalBorders: rivalBordersBuilder.ToImmutable());
     }
 
     public Image BuildFogImage() =>

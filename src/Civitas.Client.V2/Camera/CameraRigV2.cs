@@ -45,9 +45,17 @@ internal sealed partial class CameraRigV2 : Node3D
     private bool _rightDragged;
     private Vector2 _rightPressPos;
 
-    public event Action<int>? ScaleBoundaryCrossed;
+    public event Action<int, Vector2>? ScaleBoundaryCrossed;
+
+    public Func<Vector2, Vector3?>? ZoomTargetResolver { get; set; }
+
+    public bool InputBlocked { get; set; }
 
     public CameraPresetV2 ActivePreset { get; private set; } = CameraPresetV2.Mid;
+
+    public Vector3 TargetPosition => _target;
+
+    public float YawDegrees => _yawDegrees;
 
     public bool WasRightClickDrag => _rightDragged;
 
@@ -170,12 +178,39 @@ internal sealed partial class CameraRigV2 : Node3D
 
     public void PanTo(Vector2 worldXZ, float worldY)
     {
-        _focusAnchorXZ = worldXZ;
-        _focusAnchorY = worldY;
+        FocusOn(new Vector3(worldXZ.X, worldY + 0.35f, worldXZ.Y));
+    }
+
+    public void FocusOn(Vector3 worldPos, float? desiredDistance = null)
+    {
+        _focusAnchorXZ = new Vector2(worldPos.X, worldPos.Z);
+        _focusAnchorY = worldPos.Y;
         _desiredTarget = new Vector3(
-            Mathf.Clamp(worldXZ.X, _minX, _maxX),
-            worldY + 0.35f,
-            Mathf.Clamp(worldXZ.Y, _minZ, _maxZ));
+            Mathf.Clamp(worldPos.X, _minX, _maxX),
+            worldPos.Y,
+            Mathf.Clamp(worldPos.Z, _minZ, _maxZ));
+
+        if (desiredDistance.HasValue)
+        {
+            _desiredDistance = Mathf.Clamp(desiredDistance.Value, _minDistance, _maxDistance);
+        }
+    }
+
+    public void ResetNorth()
+    {
+        _desiredYawDegrees = 0.0f;
+    }
+
+    public bool TryProjectToScreen(Vector3 worldPos, out Vector2 screenPos)
+    {
+        if (_camera is null || _camera.IsPositionBehind(worldPos))
+        {
+            screenPos = Vector2.Zero;
+            return false;
+        }
+
+        screenPos = _camera.UnprojectPosition(worldPos);
+        return true;
     }
 
     public void ApplyPreset(CameraPresetV2 preset, bool immediate)
@@ -356,10 +391,28 @@ internal sealed partial class CameraRigV2 : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (InputBlocked)
+        {
+            _middleOrbiting = false;
+            _rightButtonDown = false;
+            return;
+        }
+
         if (@event is InputEventMouseButton mb)
         {
             if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed)
             {
+                Vector3? cursorTarget = ZoomTargetResolver?.Invoke(mb.Position);
+                if (cursorTarget.HasValue)
+                {
+                    float pull = _activeScale is SceneScaleV2.SolarSystem or SceneScaleV2.Galaxy ? 0.36f : 0.24f;
+                    Vector3 blended = _desiredTarget.Lerp(cursorTarget.Value, pull);
+                    _desiredTarget = new Vector3(
+                        Mathf.Clamp(blended.X, _minX, _maxX),
+                        blended.Y,
+                        Mathf.Clamp(blended.Z, _minZ, _maxZ));
+                }
+
                 if (_desiredDistance <= _minDistance * 1.06f && _scaleCooldown <= 0.0)
                 {
                     _inBoundaryTicks++;
@@ -368,7 +421,7 @@ internal sealed partial class CameraRigV2 : Node3D
                     {
                         _inBoundaryTicks = 0;
                         _scaleCooldown = ScaleTransitionCooldownSeconds;
-                        ScaleBoundaryCrossed?.Invoke(-1);
+                        ScaleBoundaryCrossed?.Invoke(-1, mb.Position);
                     }
                 }
                 else
@@ -388,7 +441,7 @@ internal sealed partial class CameraRigV2 : Node3D
                     {
                         _outBoundaryTicks = 0;
                         _scaleCooldown = ScaleTransitionCooldownSeconds;
-                        ScaleBoundaryCrossed?.Invoke(+1);
+                        ScaleBoundaryCrossed?.Invoke(+1, mb.Position);
                     }
                 }
                 else
@@ -453,6 +506,11 @@ internal sealed partial class CameraRigV2 : Node3D
 
     private void HandleKeyboardPan(float dt)
     {
+        if (InputBlocked)
+        {
+            return;
+        }
+
         Vector2 input = Vector2.Zero;
         if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) input.Y -= 1f;
         if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) input.Y += 1f;

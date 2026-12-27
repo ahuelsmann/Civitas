@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using Civitas.Client.V2.Audio;
 using Civitas.Client.V2.Camera;
 using Civitas.Client.V2.Hud;
 using Civitas.Client.V2.Rendering;
@@ -28,9 +29,16 @@ public partial class MainV2 : Node3D
     private Node3D _worldRoot = null!;
     private Node3D? _tacticalOverlay;
     private CameraRigV2 _cameraRig = null!;
+    private WeatherRigV2 _weatherRig = null!;
+    private AudioV2Service _audioService = null!;
     private PerfHudV2 _perfHud = null!;
     private GameHudV2? _gameHud;
     private TechTreeOverlayV2? _techOverlay;
+    private CommandLedgerV2Overlay? _ledgerOverlay;
+    private ContextCardV2Hud? _contextCard;
+    private TileYieldOverlayV2? _yieldOverlay;
+    private PauseMenuV2Overlay? _pauseOverlay;
+    private readonly UiSettingsStateV2 _uiSettings = new();
     private ColorRect? _fadeRect;
     private float _fadeAlpha;
 
@@ -40,6 +48,7 @@ public partial class MainV2 : Node3D
     private string _cityStatusText = "Gridless 0-Stadt: Gebäude anklicken zum Inspizieren oder unten frei platzieren.";
 
     private int? _selectedUnitId;
+    private HexCoordV2? _selectedHex;
     private HexCoordV2? _hoveredHex;
     private ImmutableArray<HexCoordV2> _reachableHexes = [];
     private HashSet<HexCoordV2> _reachableSet = [];
@@ -70,6 +79,13 @@ public partial class MainV2 : Node3D
         _cameraRig = new CameraRigV2();
         AddChild(_cameraRig);
         _cameraRig.ScaleBoundaryCrossed += HandleScaleZoomBoundary;
+        _cameraRig.ZoomTargetResolver = ResolveCursorZoomTarget;
+
+        _weatherRig = new WeatherRigV2();
+        AddChild(_weatherRig);
+
+        _audioService = new AudioV2Service();
+        AddChild(_audioService);
 
         _perfHud = new PerfHudV2();
         AddChild(_perfHud);
@@ -92,20 +108,44 @@ public partial class MainV2 : Node3D
             _techOverlay = new TechTreeOverlayV2();
             AddChild(_techOverlay);
             _techOverlay.BindSession(_worldAdapter.ActiveSession);
-            _techOverlay.TechUnlocked += RefreshHudAndSelection;
+            _techOverlay.TechUnlocked += () =>
+            {
+                _audioService.PlayUiSfx(UiSfxKindV2.Research);
+                RefreshHudAndSelection();
+            };
             _techOverlay.Closed += RefreshHudAndSelection;
+
+            WireExtendedOverlays();
         }
 
         BuildActiveScene(opts.CameraPreset, opts.AtmosphereMode);
+
+        if (opts.ShowYields && _yieldOverlay is not null)
+        {
+            _yieldOverlay.SetEnabled(true);
+            _gameHud?.SetYieldsActive(true);
+        }
 
         if (opts.OpenF6 && _techOverlay is not null)
         {
             _techOverlay.SetOpen(true);
         }
+        else if (opts.OpenF1 && _ledgerOverlay is not null)
+        {
+            _ledgerOverlay.SetOpen(true);
+        }
+        else if (opts.OpenPause && _pauseOverlay is not null)
+        {
+            _pauseOverlay.SetOpen(true);
+        }
     }
 
     public override void _Process(double delta)
     {
+        _cameraRig.InputBlocked = IsAnyModalOpen();
+        _weatherRig.FollowTarget(_cameraRig.TargetPosition);
+        _yieldOverlay?.UpdateBadges(_worldAdapter, _snapshot, _cameraRig, _activeScale, _uiSettings);
+
         if (_fadeAlpha > 0f && _fadeRect is not null)
         {
             _fadeAlpha = MathF.Max(0f, _fadeAlpha - ((float)delta * 4.2f));
@@ -150,33 +190,6 @@ public partial class MainV2 : Node3D
         }
     }
 
-    private void HandleScaleZoomBoundary(int direction)
-    {
-        if (_demoValleyMode) return;
-
-        // direction > 0: zoom OUT (City -> Planet -> SolarSystem -> Galaxy)
-        // direction < 0: zoom IN  (Galaxy -> SolarSystem -> Planet -> City)
-        SceneScaleV2 next = (_activeScale, direction) switch
-        {
-            (SceneScaleV2.City, > 0) => SceneScaleV2.Planet,
-            (SceneScaleV2.Planet, > 0) => SceneScaleV2.SolarSystem,
-            (SceneScaleV2.SolarSystem, > 0) => SceneScaleV2.Galaxy,
-            (SceneScaleV2.Galaxy, < 0) => SceneScaleV2.SolarSystem,
-            (SceneScaleV2.SolarSystem, < 0) => SceneScaleV2.Planet,
-            (SceneScaleV2.Planet, < 0) when _activeTheme == WorldThemeV2.Earth => SceneScaleV2.City,
-            _ => _activeScale,
-        };
-
-        if (next != _activeScale)
-        {
-            TriggerFade();
-            CameraPresetV2 entryPreset = direction > 0 ? CameraPresetV2.Hero : CameraPresetV2.Strategic;
-            _activeScale = next;
-            _pendingCityBuild = CityBuildingKindV2.None;
-            BuildActiveScene(entryPreset, ResolveDefaultAtmosphere());
-        }
-    }
-
     private void WireHudEvents()
     {
         if (_gameHud is null) return;
@@ -185,24 +198,76 @@ public partial class MainV2 : Node3D
         _gameHud.EndTurnRequested += HandleEndTurn;
         _gameHud.CameraPresetRequested += preset =>
         {
-            _cameraRig.ApplyPreset(preset, immediate: false);
-            RefreshHudMode();
+            _audioService.PlayUiSfx(UiSfxKindV2.Click);
+            if (preset == CameraPresetV2.Strategic)
+            {
+                FocusOnHomeOrPrimary();
+            }
+            else
+            {
+                _cameraRig.ApplyPreset(preset, immediate: false);
+                RefreshHudMode();
+            }
         };
         _gameHud.AtmosphereToggleRequested += () =>
         {
+            _audioService.PlayUiSfx(UiSfxKindV2.Click);
             _atmosphereRig.ToggleMode();
+            _uiSettings.DayTimeMode = _atmosphereRig.CurrentMode;
             RefreshHudMode();
         };
-        _gameHud.HexGridToggleRequested += ToggleHexGrid;
-        _gameHud.ScaleRequested += SwitchScale;
+        _gameHud.HexGridToggleRequested += () =>
+        {
+            _audioService.PlayUiSfx(UiSfxKindV2.Click);
+            ToggleHexGrid();
+        };
+        _gameHud.YieldsToggleRequested += () =>
+        {
+            _audioService.PlayUiSfx(UiSfxKindV2.Click);
+            _yieldOverlay?.Toggle();
+            _gameHud.SetYieldsActive(_yieldOverlay is { IsEnabled: true });
+        };
+        _gameHud.CompassResetRequested += () =>
+        {
+            _audioService.PlayUiSfx(UiSfxKindV2.Click);
+            _cameraRig.ResetNorth();
+            _gameHud.ShowToast(_uiSettings.T("Kompass nach Norden ausgerichtet", "Compass aligned North"));
+        };
+        _gameHud.LedgerToggleRequested += () =>
+        {
+            _audioService.PlayUiSfx(UiSfxKindV2.Click);
+            bool next = !(_ledgerOverlay?.IsOpen ?? false);
+            CloseAllModals();
+            _ledgerOverlay?.SetOpen(next);
+        };
+        _gameHud.PauseMenuToggleRequested += () =>
+        {
+            _audioService.PlayUiSfx(UiSfxKindV2.Click);
+            bool next = !(_pauseOverlay?.IsOpen ?? false);
+            CloseAllModals();
+            _pauseOverlay?.SetOpen(next);
+        };
+        _gameHud.ScaleRequested += scale =>
+        {
+            _audioService.PlayUiSfx(UiSfxKindV2.Click);
+            SwitchScale(scale);
+        };
         _gameHud.WorldThemeRequested += theme =>
         {
+            _audioService.PlayUiSfx(UiSfxKindV2.Click);
             if ((int)theme < 0) CycleWorldTheme();
             else SwitchWorldTheme(theme);
         };
-        _gameHud.TechTreeToggleRequested += () => _techOverlay?.Toggle();
+        _gameHud.TechTreeToggleRequested += () =>
+        {
+            _audioService.PlayUiSfx(UiSfxKindV2.Click);
+            bool next = !(_techOverlay?.IsOpen ?? false);
+            CloseAllModals();
+            _techOverlay?.SetOpen(next);
+        };
         _gameHud.CityBuildKindRequested += kind =>
         {
+            _audioService.PlayUiSfx(UiSfxKindV2.Click);
             _pendingCityBuild = kind;
             _cityStatusText = kind == CityBuildingKindV2.None
                 ? "Inspektionsmodus: Gebäude anklicken für Details."
@@ -226,7 +291,7 @@ public partial class MainV2 : Node3D
         SwitchWorldTheme(next);
     }
 
-    private void SwitchWorldTheme(WorldThemeV2 theme)
+    private void SwitchWorldTheme(WorldThemeV2 theme, CameraPresetV2 camPreset = CameraPresetV2.Mid)
     {
         if (_demoValleyMode) return;
         if (_activeTheme == theme && _activeScale == SceneScaleV2.Planet) return;
@@ -236,7 +301,8 @@ public partial class MainV2 : Node3D
         _activeScale = SceneScaleV2.Planet;
         _worldAdapter = new CoreWorldAdapterV2(theme: _activeTheme, hardwareBudget: _hardwareBudget);
         _techOverlay?.BindSession(_worldAdapter.ActiveSession);
-        BuildActiveScene(CameraPresetV2.Mid, ResolveDefaultAtmosphere());
+        _ledgerOverlay?.Bind(_worldAdapter, _uiSettings);
+        BuildActiveScene(camPreset, ResolveDefaultAtmosphere());
     }
 
     private void BuildActiveScene(CameraPresetV2 camPreset, AtmosphereModeV2 atmoMode)
@@ -323,6 +389,9 @@ public partial class MainV2 : Node3D
         }
 
         _cameraRig.Initialize(camPreset, _snapshot, focusXZ, _activeScale);
+        _audioService.SetAmbienceForScale(_activeScale);
+        bool suppressWeather = _activeScale is SceneScaleV2.SolarSystem or SceneScaleV2.Galaxy || _activeTheme != WorldThemeV2.Earth;
+        _weatherRig.ApplyWeather(_uiSettings.Weather, suppressInSpace: suppressWeather);
         RefreshHudAndSelection();
     }
 
@@ -350,7 +419,9 @@ public partial class MainV2 : Node3D
     {
         if (_worldAdapter is null || !_worldAdapter.TryFoundSettlement(out HexCoordV2 foundedHex)) return;
 
+        _audioService.PlayUiSfx(UiSfxKindV2.Settle);
         _selectedUnitId = null;
+        _selectedHex = foundedHex;
         _hoveredHex = null;
         _tacticalOverlayVisible = false;
 
@@ -360,6 +431,7 @@ public partial class MainV2 : Node3D
 
         Vector2 settledXZ = _snapshot.HexToWorldXZ(foundedHex);
         _cameraRig.PanTo(settledXZ, _snapshot.SampleHeight(settledXZ.X, settledXZ.Y));
+        _gameHud?.ShowToast(_uiSettings.T("Ur-Siedlung gegründet!", "Settlement founded!"));
         RefreshHudAndSelection();
     }
 
@@ -367,6 +439,7 @@ public partial class MainV2 : Node3D
     {
         if (_worldAdapter is null) return;
 
+        _audioService.PlayUiSfx(UiSfxKindV2.EndTurn);
         _worldAdapter.EndTurn();
         if (_activeScale == SceneScaleV2.Planet && _activeTheme == WorldThemeV2.Earth)
         {
@@ -429,6 +502,7 @@ public partial class MainV2 : Node3D
             selText,
             _activeScale == SceneScaleV2.Planet && _activeTheme == WorldThemeV2.Earth && _worldAdapter.CanFoundSettlement(),
             _activeScale);
+        _contextCard?.UpdateContext(_worldAdapter, _activeScale, _selectedHex, _selectedUnitId);
         RefreshHudMode();
     }
 

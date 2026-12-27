@@ -26,6 +26,7 @@ internal sealed class SceneryV2Builder
 
     private Node3D? _unitsRoot;
     private Node3D? _settlementsRoot;
+    private MultiMeshInstance3D? _rivalBordersMesh;
 
     private ArrayMesh? _hutMesh;
     private ArrayMesh? _fatherMesh;
@@ -101,7 +102,7 @@ internal sealed class SceneryV2Builder
                 aliveIds.Add(u.UnitId);
                 if (!_unitNodes.TryGetValue(u.UnitId, out Node3D? node))
                 {
-                    node = CreateSettlerFamilyUnitNode(u.UnitId);
+                    node = CreateUnitNode(u);
                     _unitsRoot.AddChild(node);
                     _unitNodes[u.UnitId] = node;
                     PositionUnitNode(node, u.WorldXZ, snapshot);
@@ -129,17 +130,148 @@ internal sealed class SceneryV2Builder
             _unitNodes.Remove(id);
         }
 
-        // 2. Spawn any newly founded Ur-Siedlungen
+        // 2. Spawn any newly founded Ur-Siedlungen (player & rival)
         if (!snapshot.Settlements.IsDefaultOrEmpty)
         {
             foreach (SettlementRenderStateV2 s in snapshot.Settlements)
             {
                 if (_builtSettlements.Add(s.Hex))
                 {
-                    SpawnEarthUrSiedlung(_settlementsRoot, snapshot, s.WorldXZ);
+                    if (s.IsPlayerOwned)
+                    {
+                        SpawnEarthUrSiedlung(_settlementsRoot, snapshot, s.WorldXZ);
+                    }
+                    else
+                    {
+                        SpawnRivalOutpost(_settlementsRoot, snapshot, s.WorldXZ, ResolveFactionColor(s.OwnerCivId));
+                    }
                 }
             }
         }
+
+        // 3. Single batched MultiMesh for rival territory borders (1 draw call)
+        SyncRivalBorders(snapshot);
+    }
+
+    private void SyncRivalBorders(WorldRenderSnapshotV2 snapshot)
+    {
+        if (_settlementsRoot is null) return;
+        if (_rivalBordersMesh is not null && GodotObject.IsInstanceValid(_rivalBordersMesh))
+        {
+            _rivalBordersMesh.QueueFree();
+            _rivalBordersMesh = null;
+        }
+
+        if (snapshot.RivalBorders.IsDefaultOrEmpty) return;
+
+        var mat = new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            Roughness = 0.65f,
+            EmissionEnabled = true,
+            Emission = new Color(0.28f, 0.16f, 0.22f),
+            EmissionEnergyMultiplier = 0.45f,
+        };
+        var postMesh = new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.16f, Height = 0.72f, RadialSegments = 6, Material = mat };
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = postMesh,
+            InstanceCount = snapshot.RivalBorders.Length,
+        };
+
+        for (int i = 0; i < snapshot.RivalBorders.Length; i++)
+        {
+            RivalBorderMarkerV2 m = snapshot.RivalBorders[i];
+            float y = snapshot.SampleHeight(m.WorldXZ.X, m.WorldXZ.Y);
+            mm.SetInstanceTransform(i, new Transform3D(Basis.Identity, new Vector3(m.WorldXZ.X, y + 0.36f, m.WorldXZ.Y)));
+            mm.SetInstanceColor(i, ResolveFactionColor(m.OwnerCivId));
+        }
+
+        _rivalBordersMesh = new MultiMeshInstance3D
+        {
+            Name = "RivalTerritoryBordersV2",
+            Multimesh = mm,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        _settlementsRoot.AddChild(_rivalBordersMesh);
+    }
+
+    private Node3D CreateUnitNode(UnitRenderStateV2 u)
+    {
+        Node3D group = CreateSettlerFamilyUnitNode(u.UnitId);
+        if (!u.IsPlayerOwned)
+        {
+            Color factionColor = ResolveFactionColor(u.OwnerCivId);
+            var flagMat = new StandardMaterial3D
+            {
+                AlbedoColor = factionColor,
+                EmissionEnabled = true,
+                Emission = factionColor,
+                EmissionEnergyMultiplier = 0.65f,
+                Roughness = 0.5f,
+            };
+            group.AddChild(new MeshInstance3D
+            {
+                Name = "RivalUnitBanner",
+                Mesh = new CylinderMesh { TopRadius = 0.28f, BottomRadius = 0.06f, Height = 0.7f, RadialSegments = 8 },
+                MaterialOverride = flagMat,
+                Position = new Vector3(0f, 2.35f, 0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        }
+
+        return group;
+    }
+
+    private void SpawnRivalOutpost(Node3D parent, WorldRenderSnapshotV2 snapshot, Vector2 xz, Color color)
+    {
+        float y = snapshot.SampleHeight(xz.X, xz.Y);
+        if (_hutMesh is not null)
+        {
+            parent.AddChild(new MeshInstance3D
+            {
+                Name = $"RivalOutpostHut_{xz.X:F0}_{xz.Y:F0}",
+                Mesh = _hutMesh,
+                Position = new Vector3(xz.X, y - 0.04f, xz.Y),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        }
+
+        AddFactionBanner(parent, snapshot, xz, color, height: 3.1f);
+    }
+
+    private static void AddFactionBanner(Node3D parent, WorldRenderSnapshotV2 snapshot, Vector2 xz, Color color, float height)
+    {
+        float y = snapshot.SampleHeight(xz.X, xz.Y);
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = color,
+            EmissionEnabled = true,
+            Emission = color,
+            EmissionEnergyMultiplier = 0.55f,
+            Roughness = 0.45f,
+        };
+        parent.AddChild(new MeshInstance3D
+        {
+            Name = $"RivalSettlementBanner_{xz.X:F0}_{xz.Y:F0}",
+            Mesh = new BoxMesh { Size = new Vector3(0.75f, 0.48f, 0.10f) },
+            MaterialOverride = mat,
+            Position = new Vector3(xz.X, y + height, xz.Y),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+    }
+
+    private static Color ResolveFactionColor(string ownerCivId)
+    {
+        int hash = StringComparer.Ordinal.GetHashCode(ownerCivId ?? string.Empty);
+        return (Math.Abs(hash) % 3) switch
+        {
+            0 => new Color(0.88f, 0.26f, 0.30f),
+            1 => new Color(0.64f, 0.34f, 0.90f),
+            _ => new Color(0.92f, 0.54f, 0.20f),
+        };
     }
 
     public void StartUnitGlide(int unitId, ImmutableArray<HexCoordV2> pathHexes, WorldRenderSnapshotV2 snapshot)

@@ -13,7 +13,10 @@ internal sealed record LaunchOptionsV2(
     bool AutoSettle,
     SceneScaleV2 Scale,
     WorldThemeV2 Theme,
-    bool OpenF6)
+    bool OpenF6,
+    bool OpenF1,
+    bool OpenPause,
+    bool ShowYields)
 {
     public static LaunchOptionsV2 Parse()
     {
@@ -25,6 +28,9 @@ internal sealed record LaunchOptionsV2(
         SceneScaleV2 scale = SceneScaleV2.Planet;
         WorldThemeV2 theme = WorldThemeV2.Earth;
         bool openF6 = false;
+        bool openF1 = false;
+        bool openPause = false;
+        bool showYields = false;
 
         string[] allArgs = [.. OS.GetCmdlineArgs(), .. OS.GetCmdlineUserArgs()];
         foreach (string arg in allArgs)
@@ -84,8 +90,31 @@ internal sealed record LaunchOptionsV2(
             {
                 openF6 = true;
             }
+            else if (string.Equals(arg, "--open-f1", StringComparison.OrdinalIgnoreCase))
+            {
+                openF1 = true;
+            }
+            else if (string.Equals(arg, "--open-pause", StringComparison.OrdinalIgnoreCase))
+            {
+                openPause = true;
+            }
+            else if (string.Equals(arg, "--yields", StringComparison.OrdinalIgnoreCase))
+            {
+                showYields = true;
+            }
         }
 
-        return new LaunchOptionsV2(cameraPreset, atmosphereMode, capturePath, demoValley, autoSettle, scale, theme, openF6);
+        return new LaunchOptionsV2(
+            cameraPreset,
+            atmosphereMode,
+            capturePath,
+            demoValley,
+            autoSettle,
+            scale,
+            theme,
+            openF6,
+            openF1,
+            openPause,
+            showYields);
     }
 }

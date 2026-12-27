@@ -11,7 +11,7 @@ public partial class MainV2
 {
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (_techOverlay is { IsOpen: true } || _worldAdapter is null)
+        if (IsAnyModalOpen() || _worldAdapter is null)
         {
             return;
         }
@@ -81,28 +81,60 @@ public partial class MainV2
             return;
         }
 
+        if (key.Keycode == Key.F1 && _ledgerOverlay is not null)
+        {
+            bool next = !_ledgerOverlay.IsOpen;
+            CloseAllModals();
+            _ledgerOverlay.SetOpen(next);
+            return;
+        }
+
         if (key.Keycode == Key.F6 && _techOverlay is not null)
         {
-            _techOverlay.Toggle();
+            bool next = !_techOverlay.IsOpen;
+            CloseAllModals();
+            _techOverlay.SetOpen(next);
             return;
         }
 
         if (key.Keycode == Key.Escape)
         {
-            if (_techOverlay is { IsOpen: true })
+            if (IsAnyModalOpen())
             {
-                _techOverlay.SetOpen(false);
+                CloseAllModals();
+                RefreshHudAndSelection();
                 return;
             }
 
-            _pendingCityBuild = CityBuildingKindV2.None;
-            RefreshHudAndSelection();
+            if (_pendingCityBuild != CityBuildingKindV2.None)
+            {
+                _pendingCityBuild = CityBuildingKindV2.None;
+                RefreshHudAndSelection();
+                return;
+            }
+
+            _pauseOverlay?.SetOpen(true);
             return;
         }
 
-        if (_techOverlay is { IsOpen: true })
+        if (IsAnyModalOpen())
         {
             return;
+        }
+
+        if (key.CtrlPressed)
+        {
+            if (key.Keycode == Key.Z)
+            {
+                HandleUndo();
+                return;
+            }
+
+            if (key.Keycode == Key.Y)
+            {
+                HandleRedo();
+                return;
+            }
         }
 
         switch (key.Keycode)
@@ -124,8 +156,7 @@ public partial class MainV2
                 break;
 
             case Key.Home:
-                _cameraRig.ApplyPreset(CameraPresetV2.Strategic, immediate: false);
-                RefreshHudMode();
+                FocusOnHomeOrPrimary();
                 break;
 
             case Key.Pageup:
@@ -138,12 +169,30 @@ public partial class MainV2
                 RefreshHudMode();
                 break;
 
-            case Key.P:
+            case Key.Tab:
                 CycleWorldTheme();
+                break;
+
+            case Key.Y:
+                _yieldOverlay?.Toggle();
+                _gameHud?.SetYieldsActive(_yieldOverlay is { IsEnabled: true });
+                break;
+
+            case Key.K:
+                HandleBuildSpaceport();
+                break;
+
+            case Key.P:
+                HandleLaunchSpaceProbe();
+                break;
+
+            case Key.C:
+                HandleLaunchColonyShip();
                 break;
 
             case Key.F8:
                 _atmosphereRig.ToggleMode();
+                _uiSettings.DayTimeMode = _atmosphereRig.CurrentMode;
                 RefreshHudMode();
                 break;
 
@@ -210,6 +259,7 @@ public partial class MainV2
         }
 
         PlanetaryUnitState? unit = _worldAdapter.FindPlayerUnitAt(clickedHex);
+        _selectedHex = clickedHex;
         _selectedUnitId = unit?.Id;
         _hoveredHex = null;
         _tacticalOverlayVisible = unit is not null;
