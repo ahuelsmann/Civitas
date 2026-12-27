@@ -25,7 +25,7 @@ internal static class EarthTerrainBakerV2
         Color[] biomeWeights0,
         Color[] biomeWeights1)
     {
-        for (int gz = 0; gz < heightmapHeight; gz++)
+        Parallel.For(0, heightmapHeight, gz =>
         {
             float v = gz / (float)(heightmapHeight - 1);
             float z = Mathf.Lerp(worldMinZ, worldMaxZ, v);
@@ -142,7 +142,7 @@ internal static class EarthTerrainBakerV2
                 biomeWeights0[idx] = new Color(g / mainSum, p / mainSum, d / mainSum, s / mainSum);
                 biomeWeights1[idx] = new Color(dt, ft, riverMask, 1f);
             }
-        }
+        });
     }
 
     public static Image BuildFogImage(

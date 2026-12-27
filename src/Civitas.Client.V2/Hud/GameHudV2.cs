@@ -10,9 +10,11 @@ internal sealed partial class GameHudV2 : CanvasLayer
 {
     private Label _worldStatusLabel = null!;
     private Label _selectionLabel = null!;
+    private Label _resourceHoverLabel = null!;
     private Button _foundButton = null!;
     private HBoxContainer _planetActionsBar = null!;
     private HBoxContainer _cityActionsBar = null!;
+    private HBoxContainer _spaceActionsBar = null!;
 
     public event Action? FoundSettlementRequested;
     public event Action? EndTurnRequested;
@@ -48,7 +50,13 @@ internal sealed partial class GameHudV2 : CanvasLayer
         bool canFoundSettlement,
         SceneScaleV2 activeScale)
     {
-        string scaleTag = activeScale == SceneScaleV2.City ? "0 Stadt (Gridless)" : $"{worldName} ({gridWidth}×{gridHeight})";
+        string scaleTag = activeScale switch
+        {
+            SceneScaleV2.City => "0 Stadt (Gridless)",
+            SceneScaleV2.SolarSystem => "2 Sternsystem (Sol)",
+            SceneScaleV2.Galaxy => "3 Galaxie (Milchstraße)",
+            _ => $"{worldName} ({gridWidth}×{gridHeight})",
+        };
         _worldStatusLabel.Text = string.Create(
             CultureInfo.InvariantCulture,
             $"Runde {turnNumber}  |  {scaleTag}  |  Siedlungen: {settlementCount}  |  Nahrung {food} · Mat {materials} · Energie {energy} · Credits {credits}");
@@ -57,11 +65,23 @@ internal sealed partial class GameHudV2 : CanvasLayer
 
         _planetActionsBar.Visible = activeScale == SceneScaleV2.Planet;
         _cityActionsBar.Visible = activeScale == SceneScaleV2.City;
+        _spaceActionsBar.Visible = activeScale is SceneScaleV2.SolarSystem or SceneScaleV2.Galaxy;
+    }
+
+    public void SetHoverResourceTooltip(string? tooltip)
+    {
+        if (_resourceHoverLabel is null) return;
+        bool hasText = !string.IsNullOrEmpty(tooltip);
+        _resourceHoverLabel.Visible = hasText;
+        if (hasText)
+        {
+            _resourceHoverLabel.Text = $"Ressource: {tooltip}";
+        }
     }
 
     private void BuildTopWorldBar()
     {
-        var panel = new PanelContainer { Position = new Vector2(16, 98) };
+        var panel = new PanelContainer { Position = new Vector2(16, 118) };
         panel.AddThemeStyleboxOverride("panel", CreatePanelStyle());
         AddChild(panel);
 
@@ -77,6 +97,11 @@ internal sealed partial class GameHudV2 : CanvasLayer
         _selectionLabel.AddThemeColorOverride("font_color", new Color(0.76f, 0.86f, 0.94f));
         _selectionLabel.AddThemeFontSizeOverride("font_size", 11);
         vbox.AddChild(_selectionLabel);
+
+        _resourceHoverLabel = new Label { Text = string.Empty, Visible = false };
+        _resourceHoverLabel.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.44f));
+        _resourceHoverLabel.AddThemeFontSizeOverride("font_size", 12);
+        vbox.AddChild(_resourceHoverLabel);
     }
 
     private void BuildTopRightNavigationBar()
@@ -87,7 +112,7 @@ internal sealed partial class GameHudV2 : CanvasLayer
             AnchorRight = 1f,
             AnchorTop = 0f,
             AnchorBottom = 0f,
-            OffsetLeft = -620,
+            OffsetLeft = -920,
             OffsetRight = -16,
             OffsetTop = 16,
             OffsetBottom = 64,
@@ -105,10 +130,13 @@ internal sealed partial class GameHudV2 : CanvasLayer
         anchor.AddChild(panel);
 
         var hbox = new HBoxContainer();
-        hbox.AddThemeConstantOverride("separation", 6);
+        hbox.AddThemeConstantOverride("separation", 5);
         panel.AddChild(hbox);
 
         AddNavButton(hbox, "0 Stadt", isPrimary: true, () => ScaleRequested?.Invoke(SceneScaleV2.City));
+        AddNavButton(hbox, "1 Planet", isPrimary: true, () => ScaleRequested?.Invoke(SceneScaleV2.Planet));
+        AddNavButton(hbox, "2 System", isPrimary: true, () => ScaleRequested?.Invoke(SceneScaleV2.SolarSystem));
+        AddNavButton(hbox, "3 Galaxie", isPrimary: true, () => ScaleRequested?.Invoke(SceneScaleV2.Galaxy));
         AddNavButton(hbox, "Erde", isPrimary: false, () => WorldThemeRequested?.Invoke(WorldThemeV2.Earth));
         AddNavButton(hbox, "Mars", isPrimary: false, () => WorldThemeRequested?.Invoke(WorldThemeV2.Mars));
         AddNavButton(hbox, "Mond", isPrimary: false, () => WorldThemeRequested?.Invoke(WorldThemeV2.Moon));
@@ -157,10 +185,9 @@ internal sealed partial class GameHudV2 : CanvasLayer
         _planetActionsBar.AddChild(_foundButton);
 
         AddNavButton(_planetActionsBar, "Runde beenden [Enter]", isPrimary: true, () => EndTurnRequested?.Invoke());
-        AddNavButton(_planetActionsBar, "[1] Strategisch", false, () => CameraPresetRequested?.Invoke(CameraPresetV2.Strategic));
-        AddNavButton(_planetActionsBar, "[2] Mid", false, () => CameraPresetRequested?.Invoke(CameraPresetV2.Mid));
-        AddNavButton(_planetActionsBar, "[3] Hero", false, () => CameraPresetRequested?.Invoke(CameraPresetV2.Hero));
-        AddNavButton(_planetActionsBar, "[W] Welt", false, () => WorldThemeRequested?.Invoke((WorldThemeV2)(-1)));
+        AddNavButton(_planetActionsBar, "Strategisch [Home]", false, () => CameraPresetRequested?.Invoke(CameraPresetV2.Strategic));
+        AddNavButton(_planetActionsBar, "Mid [PgUp]", false, () => CameraPresetRequested?.Invoke(CameraPresetV2.Mid));
+        AddNavButton(_planetActionsBar, "Hero [End]", false, () => CameraPresetRequested?.Invoke(CameraPresetV2.Hero));
         AddNavButton(_planetActionsBar, "[F8] Licht", false, () => AtmosphereToggleRequested?.Invoke());
         AddNavButton(_planetActionsBar, "[G] Hex-Gitter", false, () => HexGridToggleRequested?.Invoke());
 
@@ -175,6 +202,19 @@ internal sealed partial class GameHudV2 : CanvasLayer
         AddNavButton(_cityActionsBar, "Inspektion", false, () => CityBuildKindRequested?.Invoke(CityBuildingKindV2.None));
         AddNavButton(_cityActionsBar, "Forschung [F6]", false, () => TechTreeToggleRequested?.Invoke());
         AddNavButton(_cityActionsBar, "Zurück zum Planet [1]", false, () => ScaleRequested?.Invoke(SceneScaleV2.Planet));
+
+        // Space scales (2 Sternsystem / 3 Galaxie) actions row
+        _spaceActionsBar = new HBoxContainer { Visible = false };
+        _spaceActionsBar.AddThemeConstantOverride("separation", 8);
+        stack.AddChild(_spaceActionsBar);
+
+        AddNavButton(_spaceActionsBar, "Runde beenden [Enter]", true, () => EndTurnRequested?.Invoke());
+        AddNavButton(_spaceActionsBar, "1 Planet (Erde)", false, () => WorldThemeRequested?.Invoke(WorldThemeV2.Earth));
+        AddNavButton(_spaceActionsBar, "Mars", false, () => WorldThemeRequested?.Invoke(WorldThemeV2.Mars));
+        AddNavButton(_spaceActionsBar, "Mond", false, () => WorldThemeRequested?.Invoke(WorldThemeV2.Moon));
+        AddNavButton(_spaceActionsBar, "Exoplanet", false, () => WorldThemeRequested?.Invoke(WorldThemeV2.Exoplanet));
+        AddNavButton(_spaceActionsBar, "2 Sternsystem [2]", false, () => ScaleRequested?.Invoke(SceneScaleV2.SolarSystem));
+        AddNavButton(_spaceActionsBar, "3 Galaxie [3]", false, () => ScaleRequested?.Invoke(SceneScaleV2.Galaxy));
     }
 
     private static void AddNavButton(HBoxContainer parent, string text, bool isPrimary, Action onClick)

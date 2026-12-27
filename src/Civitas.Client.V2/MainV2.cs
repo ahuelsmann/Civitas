@@ -16,18 +16,23 @@ public partial class MainV2 : Node3D
     private const int CaptureWarmupFrames = 48;
     private const int CaptureMeasureFrames = 20;
 
+    private HardwareBudgetV2 _hardwareBudget = null!;
     private CoreWorldAdapterV2? _worldAdapter;
-    private WorldRenderSnapshotV2 _snapshot = null!;
+    private WorldRenderSnapshotV2? _snapshot;
     private AtmosphereRigV2 _atmosphereRig = null!;
     private TerrainV2Builder _terrainBuilder = null!;
     private SceneryV2Builder _sceneryBuilder = null!;
     private CityScaleV2Builder _cityBuilder = null!;
+    private SolarSystemV2Builder _solarSystemBuilder = null!;
+    private GalaxyV2Builder _galaxyBuilder = null!;
     private Node3D _worldRoot = null!;
     private Node3D? _tacticalOverlay;
     private CameraRigV2 _cameraRig = null!;
     private PerfHudV2 _perfHud = null!;
     private GameHudV2? _gameHud;
     private TechTreeOverlayV2? _techOverlay;
+    private ColorRect? _fadeRect;
+    private float _fadeAlpha;
 
     private SceneScaleV2 _activeScale = SceneScaleV2.Planet;
     private WorldThemeV2 _activeTheme = WorldThemeV2.Earth;
@@ -50,18 +55,13 @@ public partial class MainV2 : Node3D
 
     public override void _Ready()
     {
-        ParseCommandLine(
-            out CameraPresetV2 initialCam,
-            out AtmosphereModeV2 initialAtmo,
-            out _captureOutputPath,
-            out _demoValleyMode,
-            out bool autoSettle,
-            out SceneScaleV2 initialScale,
-            out WorldThemeV2 initialTheme,
-            out bool openF6);
+        LaunchOptionsV2 opts = LaunchOptionsV2.Parse();
+        _demoValleyMode = opts.DemoValley;
+        _captureOutputPath = opts.CapturePath;
+        _activeScale = opts.Scale;
+        _activeTheme = opts.Theme;
 
-        _activeScale = initialScale;
-        _activeTheme = initialTheme;
+        _hardwareBudget = HardwareBudgetV2.Detect();
 
         _atmosphereRig = new AtmosphereRigV2(this);
         _worldRoot = new Node3D { Name = "ActiveWorldRootV2" };
@@ -69,14 +69,18 @@ public partial class MainV2 : Node3D
 
         _cameraRig = new CameraRigV2();
         AddChild(_cameraRig);
+        _cameraRig.ScaleBoundaryCrossed += HandleScaleZoomBoundary;
 
         _perfHud = new PerfHudV2();
         AddChild(_perfHud);
+        _perfHud.SetHardwareBudgetSummary(_hardwareBudget.SummaryLine);
+
+        BuildTransitionFadeOverlay();
 
         if (!_demoValleyMode)
         {
-            _worldAdapter = new CoreWorldAdapterV2(theme: _activeTheme);
-            if (autoSettle && _activeTheme == WorldThemeV2.Earth)
+            _worldAdapter = new CoreWorldAdapterV2(theme: _activeTheme, hardwareBudget: _hardwareBudget);
+            if (opts.AutoSettle && _activeTheme == WorldThemeV2.Earth)
             {
                 _ = _worldAdapter.TryFoundSettlement(out _);
             }
@@ -92,156 +96,37 @@ public partial class MainV2 : Node3D
             _techOverlay.Closed += RefreshHudAndSelection;
         }
 
-        BuildActiveScene(initialCam, initialAtmo);
+        BuildActiveScene(opts.CameraPreset, opts.AtmosphereMode);
 
-        if (openF6 && _techOverlay is not null)
+        if (opts.OpenF6 && _techOverlay is not null)
         {
             _techOverlay.SetOpen(true);
         }
     }
 
-    public override void _UnhandledInput(InputEvent @event)
-    {
-        if (_techOverlay is { IsOpen: true } || _worldAdapter is null)
-        {
-            return;
-        }
-
-        if (_activeScale == SceneScaleV2.City)
-        {
-            if (@event is InputEventMouseButton cmb && cmb.ButtonIndex == MouseButton.Left && cmb.Pressed)
-            {
-                HandleCityLeftClick(cmb.Position);
-            }
-
-            return;
-        }
-
-        if (_activeTheme != WorldThemeV2.Earth)
-        {
-            return;
-        }
-
-        if (@event is InputEventMouseMotion mm && _selectedUnitId.HasValue)
-        {
-            HandleEarthHover(mm.Position);
-        }
-        else if (@event is InputEventMouseButton mb)
-        {
-            if (mb.ButtonIndex == MouseButton.Left && mb.Pressed)
-            {
-                HandleEarthLeftClick(mb.Position);
-            }
-            else if (mb.ButtonIndex == MouseButton.Right && !mb.Pressed && !_cameraRig.WasRightClickDrag)
-            {
-                HandleEarthRightClick(mb.Position);
-            }
-        }
-    }
-
-    public override void _UnhandledKeyInput(InputEvent @event)
-    {
-        if (@event is not InputEventKey key || !key.Pressed || key.Echo)
-        {
-            return;
-        }
-
-        if (key.Keycode == Key.F6 && _techOverlay is not null)
-        {
-            _techOverlay.Toggle();
-            return;
-        }
-
-        if (key.Keycode == Key.Escape)
-        {
-            if (_techOverlay is { IsOpen: true })
-            {
-                _techOverlay.SetOpen(false);
-                return;
-            }
-
-            _pendingCityBuild = CityBuildingKindV2.None;
-            RefreshHudAndSelection();
-            return;
-        }
-
-        if (_techOverlay is { IsOpen: true })
-        {
-            return;
-        }
-
-        switch (key.Keycode)
-        {
-            case Key.Key0:
-                SwitchScale(SceneScaleV2.City);
-                break;
-
-            case Key.Key1:
-                if (_activeScale == SceneScaleV2.City)
-                {
-                    SwitchScale(SceneScaleV2.Planet);
-                }
-                else
-                {
-                    _cameraRig.ApplyPreset(CameraPresetV2.Strategic, immediate: false);
-                    RefreshHudMode();
-                }
-
-                break;
-
-            case Key.Key2:
-                _cameraRig.ApplyPreset(CameraPresetV2.Mid, immediate: false);
-                RefreshHudMode();
-                break;
-
-            case Key.Key3:
-                _cameraRig.ApplyPreset(CameraPresetV2.Hero, immediate: false);
-                RefreshHudMode();
-                break;
-
-            case Key.W:
-                CycleWorldTheme();
-                break;
-
-            case Key.F8:
-                _atmosphereRig.ToggleMode();
-                RefreshHudMode();
-                break;
-
-            case Key.G:
-                ToggleHexGrid();
-                break;
-
-            case Key.T:
-                _tacticalOverlayVisible = !_tacticalOverlayVisible;
-                if (_tacticalOverlay is not null) _tacticalOverlay.Visible = _tacticalOverlayVisible;
-                RefreshHudMode();
-                break;
-
-            case Key.B:
-                if (_activeScale == SceneScaleV2.Planet && _activeTheme == WorldThemeV2.Earth)
-                {
-                    HandleFoundSettlement();
-                }
-
-                break;
-
-            case Key.Enter:
-            case Key.KpEnter:
-                HandleEndTurn();
-                break;
-        }
-    }
-
     public override void _Process(double delta)
     {
-        if (_activeScale == SceneScaleV2.City)
+        if (_fadeAlpha > 0f && _fadeRect is not null)
         {
-            _cityBuilder?.UpdateAnimation(delta);
+            _fadeAlpha = MathF.Max(0f, _fadeAlpha - ((float)delta * 4.2f));
+            _fadeRect.Color = new Color(0.02f, 0.04f, 0.08f, _fadeAlpha);
+            _fadeRect.Visible = _fadeAlpha > 0.005f;
         }
-        else
+
+        switch (_activeScale)
         {
-            _sceneryBuilder?.UpdateAnimation(delta);
+            case SceneScaleV2.City:
+                _cityBuilder?.UpdateAnimation(delta);
+                break;
+            case SceneScaleV2.SolarSystem:
+                _solarSystemBuilder?.UpdateAnimation(delta);
+                break;
+            case SceneScaleV2.Galaxy:
+                _galaxyBuilder?.UpdateAnimation(delta);
+                break;
+            default:
+                _sceneryBuilder?.UpdateAnimation(delta);
+                break;
         }
 
         if (string.IsNullOrEmpty(_captureOutputPath) || _captureCompleted)
@@ -265,6 +150,33 @@ public partial class MainV2 : Node3D
         }
     }
 
+    private void HandleScaleZoomBoundary(int direction)
+    {
+        if (_demoValleyMode) return;
+
+        // direction > 0: zoom OUT (City -> Planet -> SolarSystem -> Galaxy)
+        // direction < 0: zoom IN  (Galaxy -> SolarSystem -> Planet -> City)
+        SceneScaleV2 next = (_activeScale, direction) switch
+        {
+            (SceneScaleV2.City, > 0) => SceneScaleV2.Planet,
+            (SceneScaleV2.Planet, > 0) => SceneScaleV2.SolarSystem,
+            (SceneScaleV2.SolarSystem, > 0) => SceneScaleV2.Galaxy,
+            (SceneScaleV2.Galaxy, < 0) => SceneScaleV2.SolarSystem,
+            (SceneScaleV2.SolarSystem, < 0) => SceneScaleV2.Planet,
+            (SceneScaleV2.Planet, < 0) when _activeTheme == WorldThemeV2.Earth => SceneScaleV2.City,
+            _ => _activeScale,
+        };
+
+        if (next != _activeScale)
+        {
+            TriggerFade();
+            CameraPresetV2 entryPreset = direction > 0 ? CameraPresetV2.Hero : CameraPresetV2.Strategic;
+            _activeScale = next;
+            _pendingCityBuild = CityBuildingKindV2.None;
+            BuildActiveScene(entryPreset, ResolveDefaultAtmosphere());
+        }
+    }
+
     private void WireHudEvents()
     {
         if (_gameHud is null) return;
@@ -285,14 +197,8 @@ public partial class MainV2 : Node3D
         _gameHud.ScaleRequested += SwitchScale;
         _gameHud.WorldThemeRequested += theme =>
         {
-            if ((int)theme < 0)
-            {
-                CycleWorldTheme();
-            }
-            else
-            {
-                SwitchWorldTheme(theme);
-            }
+            if ((int)theme < 0) CycleWorldTheme();
+            else SwitchWorldTheme(theme);
         };
         _gameHud.TechTreeToggleRequested += () => _techOverlay?.Toggle();
         _gameHud.CityBuildKindRequested += kind =>
@@ -308,6 +214,7 @@ public partial class MainV2 : Node3D
     private void SwitchScale(SceneScaleV2 scale)
     {
         if (_demoValleyMode || _activeScale == scale) return;
+        TriggerFade();
         _activeScale = scale;
         _pendingCityBuild = CityBuildingKindV2.None;
         BuildActiveScene(CameraPresetV2.Mid, ResolveDefaultAtmosphere());
@@ -324,9 +231,10 @@ public partial class MainV2 : Node3D
         if (_demoValleyMode) return;
         if (_activeTheme == theme && _activeScale == SceneScaleV2.Planet) return;
 
+        TriggerFade();
         _activeTheme = theme;
         _activeScale = SceneScaleV2.Planet;
-        _worldAdapter = new CoreWorldAdapterV2(theme: _activeTheme);
+        _worldAdapter = new CoreWorldAdapterV2(theme: _activeTheme, hardwareBudget: _hardwareBudget);
         _techOverlay?.BindSession(_worldAdapter.ActiveSession);
         BuildActiveScene(CameraPresetV2.Mid, ResolveDefaultAtmosphere());
     }
@@ -342,9 +250,11 @@ public partial class MainV2 : Node3D
         _terrainBuilder = new TerrainV2Builder();
         _sceneryBuilder = new SceneryV2Builder();
         _cityBuilder = new CityScaleV2Builder();
+        _solarSystemBuilder = new SolarSystemV2Builder();
+        _galaxyBuilder = new GalaxyV2Builder();
+        _gameHud?.SetHoverResourceTooltip(null);
 
-        Vector2 focusXZ;
-        Image? initialFog = null;
+        Vector2 focusXZ = Vector2.Zero;
 
         if (_demoValleyMode)
         {
@@ -353,16 +263,31 @@ public partial class MainV2 : Node3D
             _atmosphereRig.ConfigureForWorld(isLargePlanet: false);
             _atmosphereRig.ApplyMode(atmoMode);
             _worldRoot.AddChild(_terrainBuilder.BuildTerrainAndWater(_snapshot));
-            _worldRoot.AddChild(_sceneryBuilder.BuildScenery(_snapshot));
+            _worldRoot.AddChild(_sceneryBuilder.BuildScenery(_snapshot, _hardwareBudget.CritterDensity));
             _tacticalOverlay = TacticalOverlayV2.BuildOverlay(_snapshot);
             _tacticalOverlay.Visible = _tacticalOverlayVisible;
             _worldRoot.AddChild(_tacticalOverlay);
             _perfHud.SetTitle("CIVITAS V2 — STYLE B2 (NORDIC VALLEY DEMO)");
         }
+        else if (_activeScale == SceneScaleV2.SolarSystem)
+        {
+            _snapshot = null;
+            _atmosphereRig.ConfigureForWorld(isLargePlanet: true);
+            _atmosphereRig.ApplyMode(AtmosphereModeV2.DeepSpace);
+            _worldRoot.AddChild(_solarSystemBuilder.BuildSolarSystem(_worldAdapter!.Campaign));
+            _perfHud.SetTitle("CIVITAS V2 — STYLE B2 (2 STERNSYSTEM — SOL)");
+        }
+        else if (_activeScale == SceneScaleV2.Galaxy)
+        {
+            _snapshot = null;
+            _atmosphereRig.ConfigureForWorld(isLargePlanet: true);
+            _atmosphereRig.ApplyMode(AtmosphereModeV2.DeepSpace);
+            _worldRoot.AddChild(_galaxyBuilder.BuildGalaxy(_worldAdapter!.Campaign));
+            _perfHud.SetTitle("CIVITAS V2 — STYLE B2 (3 GALAXIE — MILCHSTRASSE)");
+        }
         else if (_activeScale == SceneScaleV2.City)
         {
             _snapshot = _cityBuilder.BuildCitySnapshot();
-            focusXZ = Vector2.Zero;
             _atmosphereRig.ConfigureForWorld(isLargePlanet: false);
             _atmosphereRig.ApplyMode(AtmosphereModeV2.NordicDay);
             _worldRoot.AddChild(_terrainBuilder.BuildTerrainAndWater(_snapshot));
@@ -374,14 +299,14 @@ public partial class MainV2 : Node3D
             PlanetaryUnitState? primarySettler = _worldAdapter!.GetPrimaryPlayerSettler();
             _selectedUnitId = _activeTheme == WorldThemeV2.Earth ? primarySettler?.Id : null;
             _snapshot = _worldAdapter.ProjectSnapshot(_selectedUnitId);
-            initialFog = _activeTheme == WorldThemeV2.Earth ? _worldAdapter.BuildFogImage() : null;
+            Image? initialFog = _activeTheme == WorldThemeV2.Earth ? _worldAdapter.BuildFogImage() : null;
             focusXZ = _worldAdapter.StartingWorldXZ;
             _tacticalOverlayVisible = _selectedUnitId.HasValue;
 
             _atmosphereRig.ConfigureForWorld(isLargePlanet: true);
             _atmosphereRig.ApplyMode(ResolveDefaultAtmosphere(atmoMode));
             _worldRoot.AddChild(_terrainBuilder.BuildTerrainAndWater(_snapshot, initialFog));
-            _worldRoot.AddChild(_sceneryBuilder.BuildScenery(_snapshot));
+            _worldRoot.AddChild(_sceneryBuilder.BuildScenery(_snapshot, _hardwareBudget.CritterDensity));
 
             _tacticalOverlay = TacticalOverlayV2.BuildOverlay(_snapshot);
             _tacticalOverlay.Visible = _tacticalOverlayVisible;
@@ -391,18 +316,19 @@ public partial class MainV2 : Node3D
             {
                 WorldThemeV2.Mars => "MARS COLONY (STYLE B2)",
                 WorldThemeV2.Moon => "LUNAR OUTPOST (STYLE B2)",
-                WorldThemeV2.Exoplanet => "BIOLUMINESCENT EXOPLANET (STYLE B2)",
-                _ => "REAL CIVITAS.CORE EARTH",
+                WorldThemeV2.Exoplanet => "EXOPLANET KEPLER-B2 (STYLE B2)",
+                _ => $"REAL CIVITAS.CORE EARTH ({_snapshot.GridWidth}×{_snapshot.GridHeight})",
             };
             _perfHud.SetTitle($"CIVITAS V2 — STYLE B2 ({titleSuffix})");
         }
 
-        _cameraRig.Initialize(camPreset, _snapshot, focusXZ, isCityScene: _activeScale == SceneScaleV2.City);
+        _cameraRig.Initialize(camPreset, _snapshot, focusXZ, _activeScale);
         RefreshHudAndSelection();
     }
 
     private AtmosphereModeV2 ResolveDefaultAtmosphere(AtmosphereModeV2 fallback = AtmosphereModeV2.NordicDay)
     {
+        if (_activeScale is SceneScaleV2.SolarSystem or SceneScaleV2.Galaxy) return AtmosphereModeV2.DeepSpace;
         if (_activeScale == SceneScaleV2.City) return AtmosphereModeV2.NordicDay;
         return _activeTheme switch
         {
@@ -418,98 +344,6 @@ public partial class MainV2 : Node3D
         _hexGridVisible = !_hexGridVisible;
         _terrainBuilder.SetHexGridVisible(_hexGridVisible);
         RefreshHudMode();
-    }
-
-    private void HandleCityLeftClick(Vector2 screenPos)
-    {
-        if (!_cameraRig.TryRaycastGround(screenPos, _snapshot, out Vector2 worldXZ)) return;
-
-        if (_pendingCityBuild != CityBuildingKindV2.None)
-        {
-            if (_cityBuilder.TryPlaceBuilding(_pendingCityBuild, worldXZ, out string msg))
-            {
-                _cityStatusText = msg;
-                _pendingCityBuild = CityBuildingKindV2.None;
-            }
-            else
-            {
-                _cityStatusText = msg;
-            }
-        }
-        else if (_cityBuilder.TryInspectAt(worldXZ, out string info))
-        {
-            _cityStatusText = info;
-        }
-        else
-        {
-            _cityStatusText = "Gridless 0-Stadt: Gebäude anklicken zum Inspizieren oder unten frei platzieren.";
-        }
-
-        RefreshHudAndSelection();
-    }
-
-    private void HandleEarthLeftClick(Vector2 screenPos)
-    {
-        if (_worldAdapter is null || !_cameraRig.TryRaycastGround(screenPos, _snapshot, out Vector2 worldXZ) ||
-            !_snapshot.TryWorldXZToHex(worldXZ, out HexCoordV2 clickedHex))
-        {
-            return;
-        }
-
-        PlanetaryUnitState? unit = _worldAdapter.FindPlayerUnitAt(clickedHex);
-        _selectedUnitId = unit?.Id;
-        _hoveredHex = null;
-        _tacticalOverlayVisible = unit is not null;
-        RefreshHudAndSelection();
-    }
-
-    private void HandleEarthHover(Vector2 screenPos)
-    {
-        if (_worldAdapter is null || !_selectedUnitId.HasValue || _tacticalOverlay is null ||
-            !_cameraRig.TryRaycastGround(screenPos, _snapshot, out Vector2 worldXZ) ||
-            !_snapshot.TryWorldXZToHex(worldXZ, out HexCoordV2 hex) ||
-            _hoveredHex == hex)
-        {
-            return;
-        }
-
-        _hoveredHex = hex;
-        if (_reachableSet.Contains(hex))
-        {
-            ImmutableArray<HexCoordV2> path = _worldAdapter.ComputePlannedPath(_selectedUnitId.Value, hex, out int mpCost);
-            TacticalOverlayV2.UpdateOverlay(_tacticalOverlay, _snapshot, _reachableHexes, path, mpCost);
-        }
-        else
-        {
-            TacticalOverlayV2.UpdateOverlay(_tacticalOverlay, _snapshot, _reachableHexes, [], 0);
-        }
-    }
-
-    private void HandleEarthRightClick(Vector2 screenPos)
-    {
-        if (_worldAdapter is null || !_selectedUnitId.HasValue ||
-            !_cameraRig.TryRaycastGround(screenPos, _snapshot, out Vector2 worldXZ) ||
-            !_snapshot.TryWorldXZToHex(worldXZ, out HexCoordV2 targetHex) ||
-            !_reachableSet.Contains(targetHex))
-        {
-            return;
-        }
-
-        int unitId = _selectedUnitId.Value;
-        if (!_worldAdapter.TryMoveUnit(unitId, targetHex, out ImmutableArray<HexCoordV2> traversed))
-        {
-            return;
-        }
-
-        _snapshot = _worldAdapter.ProjectSnapshot(_selectedUnitId);
-        _sceneryBuilder.SyncEarthUnitsAndSettlements(_snapshot);
-        _sceneryBuilder.StartUnitGlide(unitId, traversed, _snapshot);
-        _terrainBuilder.UpdateFogTexture(_worldAdapter.BuildFogImage());
-
-        Vector2 destXZ = _snapshot.HexToWorldXZ(targetHex);
-        _cameraRig.SetFocusAnchor(destXZ, _snapshot.SampleHeight(destXZ.X, destXZ.Y));
-        _hoveredHex = null;
-        RefreshHudAndSelection();
     }
 
     private void HandleFoundSettlement()
@@ -560,11 +394,9 @@ public partial class MainV2 : Node3D
             return;
         }
 
-        if (_activeScale == SceneScaleV2.Planet && _activeTheme == WorldThemeV2.Earth && _tacticalOverlay is not null)
+        if (_activeScale == SceneScaleV2.Planet && _activeTheme == WorldThemeV2.Earth && _tacticalOverlay is not null && _snapshot is not null)
         {
-            _reachableHexes = _selectedUnitId.HasValue
-                ? _worldAdapter.ComputeReachableHexes(_selectedUnitId.Value)
-                : [];
+            _reachableHexes = _selectedUnitId.HasValue ? _worldAdapter.ComputeReachableHexes(_selectedUnitId.Value) : [];
             _reachableSet = [.. _reachableHexes];
             TacticalOverlayV2.UpdateOverlay(_tacticalOverlay, _snapshot, _reachableHexes, [], 0);
             _tacticalOverlay.Visible = _tacticalOverlayVisible && _reachableHexes.Length > 0;
@@ -572,13 +404,17 @@ public partial class MainV2 : Node3D
 
         PlanetTurnSession session = _worldAdapter.ActiveSession;
         PlanetaryUnitState? settler = _worldAdapter.GetPrimaryPlayerSettler();
-        string selText = _activeScale == SceneScaleV2.City
-            ? _cityStatusText
-            : (_activeTheme != WorldThemeV2.Earth
-                ? $"{_worldAdapter.PlanetName} Kolonie-Außenposten — [W] Welt wechseln · [0] Stadt · [F6] Forschung"
+        string selText = _activeScale switch
+        {
+            SceneScaleV2.City => _cityStatusText,
+            SceneScaleV2.SolarSystem => "Sol-Sternsystem — Planet anklicken zum Landen · Mausrad Rein/Raus für 4-Skalen-Zoom",
+            SceneScaleV2.Galaxy => "Milchstraße — Sternsystem anklicken zum Betreten · Mausrad Rein für Sternsystem",
+            _ => _activeTheme != WorldThemeV2.Earth
+                ? $"{_worldAdapter.PlanetName} Kolonie-Außenposten — Mausrad Raus: Sternsystem · [0] Stadt · [F6] Forschung"
                 : (settler is not null
-                    ? string.Create(CultureInfo.InvariantCulture, $"Siedler-Familie ({settler.MovementPoints}/{settler.MaxMovementPoints} MP) — Rechtsklick Bewegen · [B] Siedlung gründen · [0] Stadt · [F6] Forschung")
-                    : "Ur-Siedlung gegründet! [0] Stadt öffnen · [F6] Forschung · [W] Mars/Mond/Exoplanet"));
+                    ? string.Create(CultureInfo.InvariantCulture, $"Siedler-Familie ({settler.MovementPoints}/{settler.MaxMovementPoints} MP) — Rechtsklick Bewegen · [B] Siedlung · Mausrad 4-Skalen-Zoom")
+                    : "Ur-Siedlung gegründet! [0] Stadt · [2] System · [3] Galaxie · [F6] Forschung"),
+        };
 
         _gameHud?.UpdateTurnAndWorld(
             _worldAdapter.PlanetName,
@@ -591,9 +427,32 @@ public partial class MainV2 : Node3D
             session.Stockpile.Get(ResourceKind.Credits),
             session.Settlements.Count,
             selText,
-            _activeTheme == WorldThemeV2.Earth && _worldAdapter.CanFoundSettlement(),
+            _activeScale == SceneScaleV2.Planet && _activeTheme == WorldThemeV2.Earth && _worldAdapter.CanFoundSettlement(),
             _activeScale);
         RefreshHudMode();
+    }
+
+    private void BuildTransitionFadeOverlay()
+    {
+        var layer = new CanvasLayer { Name = "ScaleFadeOverlayV2", Layer = 25 };
+        _fadeRect = new ColorRect
+        {
+            AnchorLeft = 0f,
+            AnchorRight = 1f,
+            AnchorTop = 0f,
+            AnchorBottom = 1f,
+            Color = new Color(0.02f, 0.04f, 0.08f, 0f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        layer.AddChild(_fadeRect);
+        AddChild(layer);
+    }
+
+    private void TriggerFade()
+    {
+        _fadeAlpha = 0.65f;
+        if (_fadeRect is not null) _fadeRect.Visible = true;
     }
 
     private void CaptureAndQuit(double avgDeltaSeconds)
@@ -608,7 +467,7 @@ public partial class MainV2 : Node3D
         Error saveErr = img.SavePng(_captureOutputPath!);
         string metricsLine = string.Create(
             CultureInfo.InvariantCulture,
-            $"GATE0_METRICS scale={_activeScale} world={_activeTheme} camera={_cameraRig.ActivePreset} atmo={_atmosphereRig.CurrentMode} fps={avgFps:F1} avg_frame_ms={avgMs:F2} draw_calls={_perfHud.LastDrawCalls} visible_tris={_perfHud.LastPrimitives} vram_mb={_perfHud.LastVramMb:F1} save_err={saveErr} path={_captureOutputPath}");
+            $"GATE0_METRICS scale={_activeScale} world={_activeTheme} camera={_cameraRig.ActivePreset} atmo={_atmosphereRig.CurrentMode} fps={avgFps:F1} avg_frame_ms={avgMs:F2} draw_calls={_perfHud.LastDrawCalls} visible_tris={_perfHud.LastPrimitives} vram_mb={_perfHud.LastVramMb:F1} hw={_hardwareBudget.Tier} save_err={saveErr} path={_captureOutputPath}");
         GD.Print(metricsLine);
         GetTree().Quit(saveErr == Error.Ok ? 0 : 1);
     }
@@ -620,81 +479,5 @@ public partial class MainV2 : Node3D
             _atmosphereRig.CurrentPresetName,
             _hexGridVisible,
             _tacticalOverlayVisible);
-    }
-
-    private static void ParseCommandLine(
-        out CameraPresetV2 cameraPreset,
-        out AtmosphereModeV2 atmosphereMode,
-        out string? capturePath,
-        out bool demoValley,
-        out bool autoSettle,
-        out SceneScaleV2 scale,
-        out WorldThemeV2 theme,
-        out bool openF6)
-    {
-        cameraPreset = CameraPresetV2.Mid;
-        atmosphereMode = AtmosphereModeV2.NordicDay;
-        capturePath = null;
-        demoValley = false;
-        autoSettle = false;
-        scale = SceneScaleV2.Planet;
-        theme = WorldThemeV2.Earth;
-        openF6 = false;
-
-        string[] allArgs = [.. OS.GetCmdlineArgs(), .. OS.GetCmdlineUserArgs()];
-        foreach (string arg in allArgs)
-        {
-            if (arg.StartsWith("--camera=", StringComparison.OrdinalIgnoreCase))
-            {
-                string val = arg["--camera=".Length..].Trim().ToUpperInvariant();
-                cameraPreset = val switch
-                {
-                    "STRATEGIC" => CameraPresetV2.Strategic,
-                    "HERO" => CameraPresetV2.Hero,
-                    _ => CameraPresetV2.Mid,
-                };
-            }
-            else if (arg.StartsWith("--atmosphere=", StringComparison.OrdinalIgnoreCase))
-            {
-                string val = arg["--atmosphere=".Length..].Trim();
-                atmosphereMode = string.Equals(val, "dusk", StringComparison.OrdinalIgnoreCase)
-                    ? AtmosphereModeV2.NordicDusk
-                    : AtmosphereModeV2.NordicDay;
-            }
-            else if (arg.StartsWith("--scene=", StringComparison.OrdinalIgnoreCase))
-            {
-                string val = arg["--scene=".Length..].Trim();
-                scale = string.Equals(val, "city", StringComparison.OrdinalIgnoreCase)
-                    ? SceneScaleV2.City
-                    : SceneScaleV2.Planet;
-            }
-            else if (arg.StartsWith("--world=", StringComparison.OrdinalIgnoreCase))
-            {
-                string val = arg["--world=".Length..].Trim().ToUpperInvariant();
-                theme = val switch
-                {
-                    "MARS" => WorldThemeV2.Mars,
-                    "MOON" or "LUNA" or "MOND" => WorldThemeV2.Moon,
-                    "EXOPLANET" or "EXO" => WorldThemeV2.Exoplanet,
-                    _ => WorldThemeV2.Earth,
-                };
-            }
-            else if (arg.StartsWith("--capture-preview=", StringComparison.OrdinalIgnoreCase))
-            {
-                capturePath = arg["--capture-preview=".Length..].Trim();
-            }
-            else if (string.Equals(arg, "--demo-valley", StringComparison.OrdinalIgnoreCase))
-            {
-                demoValley = true;
-            }
-            else if (string.Equals(arg, "--auto-settle", StringComparison.OrdinalIgnoreCase))
-            {
-                autoSettle = true;
-            }
-            else if (string.Equals(arg, "--open-f6", StringComparison.OrdinalIgnoreCase))
-            {
-                openF6 = true;
-            }
-        }
     }
 }

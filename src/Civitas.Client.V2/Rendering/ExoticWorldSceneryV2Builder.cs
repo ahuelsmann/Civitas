@@ -6,7 +6,7 @@ namespace Civitas.Client.V2.Rendering;
 
 internal static class ExoticWorldSceneryV2Builder
 {
-    private const int ChunksX = 2;
+    private const int ChunksX = 4;
     private const int ChunksZ = 2;
     private const int TotalChunks = ChunksX * ChunksZ;
 
@@ -72,6 +72,9 @@ internal static class ExoticWorldSceneryV2Builder
             PlaceDome(outpost, snapshot, name, mesh, centers[i], yawDeg);
         }
 
+        // Pressurized metallic/white transit walkways connecting the 3 domes + compact landing pad & beacon
+        BuildPressurizedWalkwaysAndPad(outpost, snapshot, baseXZ, centers);
+
         Color beaconColor = snapshot.Theme == WorldThemeV2.Exoplanet
             ? new Color(0.32f, 0.96f, 0.94f)
             : new Color(1.0f, 0.78f, 0.46f);
@@ -101,9 +104,10 @@ internal static class ExoticWorldSceneryV2Builder
             GlbAssetLoaderV2.ExoBiolumB2 with { TargetHeight = 3.70f });
         if (sporeMesh is null) return;
 
-        var chunks = CreateChunks();
+        var chunks = CreateColoredChunks();
         var placedPositions = new List<Vector2>(256);
         const float minSpacingSq = 5.8f * 5.8f;
+        EnableMeshInstanceColor(sporeMesh);
 
         // Airy scenic alien grove framing the wide bioluminescent clearing (12-17m out)
         Vector2[] curated =
@@ -120,7 +124,7 @@ internal static class ExoticWorldSceneryV2Builder
             if (h < snapshot.WaterLevel + 0.14f) continue;
             float s = rng.Range(0.88f, 1.18f);
             Basis b = Basis.FromEuler(new Vector3(0f, rng.Range(0f, MathF.Tau), 0f)).Scaled(new Vector3(s, s * rng.Range(0.95f, 1.15f), s));
-            chunks[ResolveChunkIndex(p, snapshot)].Add(new Transform3D(b, new Vector3(p.X, h - 0.10f, p.Y)));
+            chunks[ResolveChunkIndex(p, snapshot)].Add((new Transform3D(b, new Vector3(p.X, h - 0.10f, p.Y)), SampleExoFloraTint(p, snapshot)));
             placedPositions.Add(p);
         }
 
@@ -131,8 +135,8 @@ internal static class ExoticWorldSceneryV2Builder
                 TerrainKind tk = snapshot.GetTerrainAtOffset(col, row);
                 bool spawn = tk switch
                 {
-                    TerrainKind.Forest or TerrainKind.Jungle => rng.NextFloat() < 0.62f,
-                    TerrainKind.Grassland or TerrainKind.Plains => rng.NextFloat() < 0.20f,
+                    TerrainKind.Forest or TerrainKind.Jungle => rng.NextFloat() < 0.56f,
+                    TerrainKind.Grassland or TerrainKind.Plains => rng.NextFloat() < 0.18f,
                     _ => false,
                 };
                 if (!spawn) continue;
@@ -150,12 +154,12 @@ internal static class ExoticWorldSceneryV2Builder
                 float s = rng.Range(0.76f, 1.24f);
                 Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.04f, 0.04f), rng.Range(0f, MathF.Tau), rng.Range(-0.04f, 0.04f)))
                     .Scaled(new Vector3(s, s * rng.Range(0.92f, 1.18f), s));
-                chunks[ResolveChunkIndex(p, snapshot)].Add(new Transform3D(b, new Vector3(p.X, h - 0.12f, p.Y)));
+                chunks[ResolveChunkIndex(p, snapshot)].Add((new Transform3D(b, new Vector3(p.X, h - 0.12f, p.Y)), SampleExoFloraTint(p, snapshot)));
                 placedPositions.Add(p);
             }
         }
 
-        EmitChunks(root, "ExoSporeTree", sporeMesh, chunks, castShadows: true, visEnd: 98.0f);
+        EmitColoredChunks(root, "ExoSporeTree", sporeMesh, chunks, castShadows: true, visEnd: 98.0f);
     }
 
     private static void BuildExoplanetCrystalSpires(
@@ -170,9 +174,10 @@ internal static class ExoticWorldSceneryV2Builder
             GlbAssetLoaderV2.ExoBiolumB2 with { TargetHeight = 2.45f, BrightnessLift = 1.32f });
         if (crystalMesh is null) return;
 
-        var chunks = CreateChunks();
+        var chunks = CreateColoredChunks();
         var placedPositions = new List<Vector2>(192);
         const float minSpacingSq = 4.8f * 4.8f;
+        EnableMeshInstanceColor(crystalMesh);
 
         // Dignified outer crystal spire landmarks framing the glowing clearing
         Vector2[] curated =
@@ -189,7 +194,7 @@ internal static class ExoticWorldSceneryV2Builder
             float s = rng.Range(0.85f, 1.22f);
             Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.06f, 0.06f), rng.Range(0f, MathF.Tau), rng.Range(-0.06f, 0.06f)))
                 .Scaled(new Vector3(s, s * rng.Range(0.95f, 1.22f), s));
-            chunks[ResolveChunkIndex(p, snapshot)].Add(new Transform3D(b, new Vector3(p.X, h - 0.08f, p.Y)));
+            chunks[ResolveChunkIndex(p, snapshot)].Add((new Transform3D(b, new Vector3(p.X, h - 0.08f, p.Y)), SampleExoFloraTint(p, snapshot)));
             placedPositions.Add(p);
         }
 
@@ -198,8 +203,8 @@ internal static class ExoticWorldSceneryV2Builder
             for (int col = 0; col < snapshot.GridWidth; col++)
             {
                 TerrainKind tk = snapshot.GetTerrainAtOffset(col, row);
-                bool spawn = (tk is TerrainKind.Hills or TerrainKind.Mountain or TerrainKind.Volcano && rng.NextFloat() < 0.60f) ||
-                             (tk is TerrainKind.Grassland or TerrainKind.Plains && rng.NextFloat() < 0.12f);
+                bool spawn = (tk is TerrainKind.Hills or TerrainKind.Mountain or TerrainKind.Volcano && rng.NextFloat() < 0.52f) ||
+                             (tk is TerrainKind.Grassland or TerrainKind.Plains && rng.NextFloat() < 0.11f);
                 if (!spawn) continue;
 
                 Vector2 center = snapshot.OffsetToWorldXZ(col, row);
@@ -217,12 +222,12 @@ internal static class ExoticWorldSceneryV2Builder
                     : rng.Range(0.68f, 1.15f);
                 Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.08f, 0.08f), rng.Range(0f, MathF.Tau), rng.Range(-0.08f, 0.08f)))
                     .Scaled(new Vector3(s, s * rng.Range(0.95f, 1.25f), s));
-                chunks[ResolveChunkIndex(p, snapshot)].Add(new Transform3D(b, new Vector3(p.X, h - 0.10f, p.Y)));
+                chunks[ResolveChunkIndex(p, snapshot)].Add((new Transform3D(b, new Vector3(p.X, h - 0.10f, p.Y)), SampleExoFloraTint(p, snapshot)));
                 placedPositions.Add(p);
             }
         }
 
-        EmitChunks(root, "ExoCrystalSpire", crystalMesh, chunks, castShadows: true, visEnd: 105.0f);
+        EmitColoredChunks(root, "ExoCrystalSpire", crystalMesh, chunks, castShadows: true, visEnd: 105.0f);
     }
 
     private static void BuildTintedBoulders(
@@ -314,6 +319,98 @@ internal static class ExoticWorldSceneryV2Builder
         });
     }
 
+    private static void BuildPressurizedWalkwaysAndPad(
+        Node3D outpost,
+        WorldRenderSnapshotV2 snapshot,
+        Vector2 baseXZ,
+        Vector2[] centers)
+    {
+        var tubeMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.84f, 0.87f, 0.90f),
+            Metallic = 0.25f,
+            Roughness = 0.42f,
+        };
+        var accentMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.28f, 0.34f, 0.40f),
+            Metallic = 0.35f,
+            Roughness = 0.55f,
+        };
+        Color beaconGlow = snapshot.Theme == WorldThemeV2.Exoplanet
+            ? new Color(0.28f, 0.96f, 0.94f)
+            : new Color(1.0f, 0.72f, 0.30f);
+        var beaconMat = new StandardMaterial3D
+        {
+            AlbedoColor = beaconGlow,
+            EmissionEnabled = true,
+            Emission = beaconGlow,
+            EmissionEnergyMultiplier = 2.6f,
+            Roughness = 0.25f,
+        };
+
+        // Connect PrimaryHabitatDome (0) to HydroponicsDome (1) and ResearchDome (2)
+        for (int i = 1; i < centers.Length; i++)
+        {
+            Vector2 a = centers[0];
+            Vector2 b = centers[i];
+            Vector2 mid = (a + b) * 0.5f;
+            float dist = (b - a).Length();
+            float len = MathF.Max(1.0f, dist - 3.6f);
+            float yaw = MathF.Atan2(b.X - a.X, b.Y - a.Y);
+            float y = snapshot.SampleHeight(mid.X, mid.Y) + 0.52f;
+
+            outpost.AddChild(new MeshInstance3D
+            {
+                Name = $"TransitWalkway_{i}",
+                Mesh = new BoxMesh { Size = new Vector3(0.85f, 0.72f, len) },
+                MaterialOverride = tubeMat,
+                Position = new Vector3(mid.X, y, mid.Y),
+                Rotation = new Vector3(0f, yaw, 0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            });
+        }
+
+        // Compact octagonal landing pad + warm beacon tower southeast of PrimaryHabitatDome
+        Vector2 padXZ = baseXZ + new Vector2(4.4f, 4.8f);
+        float maxPadGround = MathF.Max(
+            MathF.Max(snapshot.SampleHeight(padXZ.X, padXZ.Y), snapshot.SampleHeight(padXZ.X + 2.4f, padXZ.Y)),
+            MathF.Max(snapshot.SampleHeight(padXZ.X - 2.4f, padXZ.Y), snapshot.SampleHeight(padXZ.X, padXZ.Y + 2.4f)));
+        float padTopY = maxPadGround + 0.18f;
+        outpost.AddChild(new MeshInstance3D
+        {
+            Name = "ColonyLandingPadV2",
+            Mesh = new CylinderMesh { TopRadius = 2.65f, BottomRadius = 3.05f, Height = 0.72f, RadialSegments = 8 },
+            MaterialOverride = accentMat,
+            Position = new Vector3(padXZ.X, padTopY - 0.36f, padXZ.Y),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        });
+        outpost.AddChild(new MeshInstance3D
+        {
+            Name = "ColonyLandingPadRingV2",
+            Mesh = new TorusMesh { InnerRadius = 1.95f, OuterRadius = 2.22f, Rings = 16, RingSegments = 8 },
+            MaterialOverride = beaconMat,
+            Position = new Vector3(padXZ.X, padTopY + 0.03f, padXZ.Y),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        outpost.AddChild(new MeshInstance3D
+        {
+            Name = "ColonyBeaconMastV2",
+            Mesh = new CylinderMesh { TopRadius = 0.10f, BottomRadius = 0.18f, Height = 2.8f, RadialSegments = 8 },
+            MaterialOverride = tubeMat,
+            Position = new Vector3(padXZ.X + 2.8f, padTopY + 1.2f, padXZ.Y - 1.4f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        });
+        outpost.AddChild(new MeshInstance3D
+        {
+            Name = "ColonyBeaconOrbV2",
+            Mesh = new SphereMesh { Radius = 0.26f, RadialSegments = 12, Rings = 8 },
+            MaterialOverride = beaconMat,
+            Position = new Vector3(padXZ.X + 2.8f, padTopY + 2.75f, padXZ.Y - 1.4f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+    }
+
     private static bool IsInOpenCompoundZone(Vector2 p, Vector2 baseXZ, Vector2[] domeCenters, float compoundRadius)
     {
         if ((p - baseXZ).Length() < compoundRadius) return true;
@@ -342,6 +439,78 @@ internal static class ExoticWorldSceneryV2Builder
         var chunks = new List<Transform3D>[TotalChunks];
         for (int i = 0; i < TotalChunks; i++) chunks[i] = [];
         return chunks;
+    }
+
+    private static List<(Transform3D Xform, Color Tint)>[] CreateColoredChunks()
+    {
+        var chunks = new List<(Transform3D, Color)>[TotalChunks];
+        for (int i = 0; i < TotalChunks; i++) chunks[i] = [];
+        return chunks;
+    }
+
+    private static void EnableMeshInstanceColor(ArrayMesh mesh)
+    {
+        for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+        {
+            if (mesh.SurfaceGetMaterial(s) is ShaderMaterial sm)
+            {
+                sm.SetShaderParameter("use_instance_color", true);
+            }
+        }
+    }
+
+    private static Color SampleExoFloraTint(Vector2 worldXZ, WorldRenderSnapshotV2 snapshot)
+    {
+        float u = Mathf.Clamp((worldXZ.X - snapshot.WorldMinX) / (snapshot.WorldMaxX - snapshot.WorldMinX), 0f, 0.9999f);
+        float v = Mathf.Clamp((worldXZ.Y - snapshot.WorldMinZ) / (snapshot.WorldMaxZ - snapshot.WorldMinZ), 0f, 0.9999f);
+        int gx = Math.Clamp((int)(u * (snapshot.HeightmapWidth - 1)), 0, snapshot.HeightmapWidth - 1);
+        int gz = Math.Clamp((int)(v * (snapshot.HeightmapHeight - 1)), 0, snapshot.HeightmapHeight - 1);
+        Color bw = snapshot.BiomeWeights[(gz * snapshot.HeightmapWidth) + gx];
+
+        // Distinct regional alien flora palettes: Turquoise-Cyan, Amethyst-Magenta, Golden-Amber Thermal
+        if (bw.A > 0.34f) return new Color(1.18f, 0.88f, 0.44f); // Warm golden-amber thermal biome
+        if (bw.G > 0.32f) return new Color(1.12f, 0.62f, 1.24f); // Amethyst-magenta highland biome
+        return new Color(0.84f, 1.12f, 1.08f);                    // Bioluminescent turquoise coast
+    }
+
+    private static void EmitColoredChunks(
+        Node3D root,
+        string prefix,
+        ArrayMesh mesh,
+        List<(Transform3D Xform, Color Tint)>[] chunks,
+        bool castShadows,
+        float visEnd)
+    {
+        for (int c = 0; c < chunks.Length; c++)
+        {
+            List<(Transform3D Xform, Color Tint)> list = chunks[c];
+            if (list.Count == 0) continue;
+
+            var mm = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseColors = true,
+                Mesh = mesh,
+                InstanceCount = list.Count,
+            };
+            for (int i = 0; i < list.Count; i++)
+            {
+                mm.SetInstanceTransform(i, list[i].Xform);
+                mm.SetInstanceColor(i, list[i].Tint);
+            }
+
+            root.AddChild(new MultiMeshInstance3D
+            {
+                Name = $"{prefix}_C{c}",
+                Multimesh = mm,
+                LodBias = 0.55f,
+                VisibilityRangeEnd = visEnd,
+                VisibilityRangeEndMargin = 8.0f,
+                CastShadow = castShadows
+                    ? GeometryInstance3D.ShadowCastingSetting.On
+                    : GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        }
     }
 
     private static int ResolveChunkIndex(Vector2 xz, WorldRenderSnapshotV2 snapshot)

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Civitas.Core.Economy;
 using Civitas.Core.Simulation;
 using Civitas.Core.Units;
 using Civitas.Core.World;
@@ -16,8 +17,10 @@ internal enum WorldThemeV2
 
 internal enum SceneScaleV2
 {
-    Planet = 0,
-    City = 1,
+    City = 0,
+    Planet = 1,
+    SolarSystem = 2,
+    Galaxy = 3,
 }
 
 internal readonly record struct HexCoordV2(int Q, int R)
@@ -88,6 +91,7 @@ internal sealed record WorldRenderSnapshotV2(
     TerrainKind[]? TileTerrains = null,
     bool[]? RiverTiles = null,
     VisibilityState[]? FogStates = null,
+    TileResourceDeposit?[]? ResourceDeposits = null,
     ImmutableArray<UnitRenderStateV2> Units = default,
     ImmutableArray<SettlementRenderStateV2> Settlements = default)
 {
@@ -191,6 +195,16 @@ internal sealed record WorldRenderSnapshotV2(
         }
 
         return FogStates[(row * GridWidth) + col];
+    }
+
+    public TileResourceDeposit? GetResourceDepositAtOffset(int col, int row)
+    {
+        if (ResourceDeposits is null || col < 0 || col >= GridWidth || row < 0 || row >= GridHeight)
+        {
+            return null;
+        }
+
+        return ResourceDeposits[(row * GridWidth) + col];
     }
 
     public float SampleHeight(float worldX, float worldZ)

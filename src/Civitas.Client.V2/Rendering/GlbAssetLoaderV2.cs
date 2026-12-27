@@ -62,6 +62,22 @@ internal static class GlbAssetLoaderV2
         SaturationBoost: 1.02f,
         GenerateLods: true,
         ShadowFillTint: new Color(0.64f, 0.63f, 0.59f));
+    public static readonly GlbCalibrationV2 ResourceSunlitB2 = new(
+        1.0f,
+        Metallic: 0.0f,
+        Roughness: 0.80f,
+        BrightnessLift: 1.26f,
+        SaturationBoost: 1.16f,
+        GenerateLods: true,
+        ShadowFillTint: new Color(0.86f, 0.80f, 0.66f));
+    public static readonly GlbCalibrationV2 ResourceOreB2 = new(
+        1.0f,
+        Metallic: 0.14f,
+        Roughness: 0.66f,
+        BrightnessLift: 1.52f,
+        SaturationBoost: 1.18f,
+        GenerateLods: true,
+        ShadowFillTint: new Color(0.96f, 0.88f, 0.72f));
 
     private static readonly Dictionary<string, ImageTexture> TextureCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, StandardMaterial3D> MegaKitMaterialCache = new(StringComparer.OrdinalIgnoreCase);

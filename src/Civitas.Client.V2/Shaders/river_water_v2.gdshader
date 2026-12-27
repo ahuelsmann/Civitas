@@ -14,6 +14,8 @@ uniform vec2 ford_center = vec2(9999.0, 9999.0);
 
 uniform sampler2D fog_map : filter_linear, repeat_disable;
 uniform bool use_fog_of_war = false;
+uniform bool use_edge_fade = false;
+uniform vec3 horizon_fade_color : source_color = vec3(0.796, 0.878, 0.941);
 uniform float world_min_x = -98.0;
 uniform float world_max_x = 98.0;
 uniform float world_min_z = -44.0;
@@ -109,10 +111,21 @@ void fragment() {
 		water_col = mix(fogged, water_col, visible_mask);
 	}
 
+	float alpha = clamp(smoothstep(0.0, 0.12, v_depth) * 0.88 + total_foam * 0.48, 0.34, 0.96);
+	vec3 emis = mix(shallow_color, foam_color, total_foam * 0.65) * biolum_glow * (0.45 + total_foam * 0.75);
+	if (use_edge_fade) {
+		float ex = min(v_fog_uv.x, 1.0 - v_fog_uv.x);
+		float ez = min(v_fog_uv.y, 1.0 - v_fog_uv.y);
+		float edge_t = 1.0 - smoothstep(0.01, 0.09, min(ex, ez));
+		water_col = mix(water_col, horizon_fade_color, edge_t * 0.88);
+		emis *= (1.0 - edge_t * 0.75);
+		alpha *= (1.0 - edge_t * 0.85);
+	}
+
 	ALBEDO = water_col;
-	EMISSION = mix(shallow_color, foam_color, total_foam * 0.65) * biolum_glow * (0.45 + total_foam * 0.75);
+	EMISSION = emis;
 	ROUGHNESS = mix(0.10, 0.42, total_foam);
 	METALLIC = 0.02;
 	SPECULAR = 0.66;
-	ALPHA = clamp(smoothstep(0.0, 0.12, v_depth) * 0.88 + total_foam * 0.48, 0.34, 0.96);
+	ALPHA = alpha;
 }

@@ -13,9 +13,13 @@ uniform float brightness_lift : hint_range(0.6, 2.4) = 1.04;
 uniform vec3 sky_shadow_tint : source_color = vec3(0.40, 0.54, 0.72);
 uniform vec3 rim_color : source_color = vec3(0.76, 0.89, 1.0);
 uniform float rim_strength : hint_range(0.0, 0.6) = 0.18;
+uniform bool use_instance_color = false;
 
 void fragment() {
 	vec3 base_col = albedo_tint.rgb;
+	if (use_instance_color) {
+		base_col *= COLOR.rgb;
+	}
 	if (has_albedo_tex) {
 		base_col *= texture(albedo_tex, UV).rgb;
 	}

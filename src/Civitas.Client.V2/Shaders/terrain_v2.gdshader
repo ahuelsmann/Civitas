@@ -24,6 +24,8 @@ uniform vec2 hex_grid_origin = vec2(0.0, 0.0);
 
 uniform vec3 snow_color : source_color = vec3(0.945, 0.965, 0.985);
 uniform vec3 snow_shadow : source_color = vec3(0.795, 0.865, 0.935);
+uniform vec3 horizon_fade_color : source_color = vec3(0.796, 0.878, 0.941);
+uniform bool use_edge_fade = false;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -114,61 +116,98 @@ void fragment() {
 	float bank_mask = 0.0;
 
 	if (world_theme == 1) {
-		// MARS: Sunlit terracotta dunes & rust-red triplanar granite canyon ridges
+		// MARS: 5 distinct macro-regions (Ochre Dust, Dark Basaltic Syrtis Major, Layered Sandstone Mesas, Valles Marineris Canyon, Polar Ice Caps)
+		vec4 ms = texture(splat_map, v_splat_uv);
+		vec4 ms_ex = texture(splat_map_extra, v_splat_uv);
+		float canyon_mask = clamp(ms_ex.r, 0.0, 1.0);
+		float plateau_hi = clamp(ms_ex.g, 0.0, 1.0);
+
 		vec3 mars_a = mix(
 			texture(biome_albedos, vec3(uv_main, 6.0)).rgb,
 			texture(biome_albedos, vec3(uv_macro, 6.0)).rgb,
 			0.35);
 		vec3 mars_n = texture(biome_normals, vec3(uv_main, 6.0)).rgb;
-		vec3 dune_a = texture(biome_albedos, vec3(xz * 0.16, 2.0)).rgb * vec3(1.12, 0.74, 0.56);
-		ground_col = mix(mars_a, dune_a, smoothstep(0.38, 0.78, macro_var) * 0.42);
-		ground_col *= mix(vec3(0.92, 0.88, 0.86), vec3(1.12, 1.02, 0.94), smoothstep(0.20, 0.82, med_var));
+		vec3 dune_a = texture(biome_albedos, vec3(xz * 0.14, 2.0)).rgb;
+		vec3 cliff_a = sample_triplanar_layer(biome_albedos, 5.0, v_world_pos, wn, 0.12);
+		vec3 snow_a = texture(biome_albedos, vec3(xz * 0.16, 3.0)).rgb;
+
+		vec3 ochre_col = mix(mars_a * vec3(1.12, 0.96, 0.82), dune_a * vec3(1.18, 0.78, 0.56), 0.42);
+		vec3 basalt_col = mix(mars_a * vec3(0.46, 0.34, 0.31), cliff_a * vec3(0.42, 0.32, 0.30), 0.55);
+		float strata = 0.86 + 0.24 * sin(v_world_pos.y * 5.2 + macro_var * 2.4);
+		vec3 mesa_col = mix(mars_a * vec3(1.06, 0.62, 0.42), cliff_a * vec3(1.14, 0.56, 0.36), 0.45) * strata;
+		vec3 polar_col = snow_a * mix(vec3(0.92, 0.90, 0.92), vec3(1.02, 0.98, 0.97), smoothstep(0.2, 0.8, med_var));
+
+		vec4 mw = ms / max(ms.r + ms.g + ms.b + ms.a, 0.0001);
+		ground_col = ochre_col * mw.r + basalt_col * mw.g + mesa_col * mw.b + polar_col * mw.a;
+		ground_col *= mix(0.93, 1.07, smoothstep(0.22, 0.80, med_var));
 		ground_nrm = mars_n;
 
+		// Deep Valles Marineris canyon floor & layered burgundy-rust walls
+		if (canyon_mask > 0.01) {
+			vec3 canyon_floor = cliff_a * vec3(0.48, 0.24, 0.19) * strata;
+			ground_col = mix(ground_col, canyon_floor, canyon_mask * 0.84);
+		}
+		// Subtle sunlit dusty highlight on flat mesa tops
+		ground_col = mix(ground_col, ground_col * vec3(1.08, 0.98, 0.88), plateau_hi * (1.0 - cliff_mask) * 0.35);
+
 		if (cliff_mask > 0.005) {
-			vec3 rock_col = sample_triplanar_layer(biome_albedos, 5.0, v_world_pos, wn, 0.14) * vec3(1.18, 0.70, 0.50);
+			vec3 rock_col = cliff_a * vec3(0.98, 0.48, 0.32) * strata;
 			vec3 rock_nrm = sample_triplanar_layer(biome_normals, 5.0, v_world_pos, wn, 0.14);
-			ground_col = mix(ground_col, rock_col, cliff_mask);
+			ground_col = mix(ground_col, rock_col, cliff_mask * (1.0 - mw.a * 0.65));
 			ground_nrm = mix(ground_nrm, rock_nrm, cliff_mask);
 		}
 	} else if (world_theme == 2) {
-		// MOON: Silver-slate cratered regolith & dark basaltic basins
+		// MOON: Strong contrast between bright silver crater highlands, dark basaltic Maria basins & bright ejecta
+		vec4 ls = texture(splat_map, v_splat_uv);
+		vec4 lw = ls / max(ls.r + ls.g + ls.b, 0.0001);
 		vec3 lunar_a = mix(
 			texture(biome_albedos, vec3(uv_main, 7.0)).rgb,
 			texture(biome_albedos, vec3(uv_macro, 7.0)).rgb,
 			0.32);
 		vec3 lunar_n = texture(biome_normals, vec3(uv_main, 7.0)).rgb;
-		float maria = 1.0 - smoothstep(0.55, 1.85, v_world_pos.y);
-		ground_col = lunar_a * mix(vec3(1.02, 1.03, 1.06), vec3(0.68, 0.71, 0.77), maria * 0.65);
+
+		vec3 highland_col = lunar_a * vec3(1.16, 1.17, 1.20);
+		vec3 maria_col = lunar_a * vec3(0.46, 0.48, 0.54);
+		vec3 ejecta_col = lunar_a * vec3(1.30, 1.31, 1.34);
+		ground_col = highland_col * lw.r + maria_col * lw.g + ejecta_col * lw.b;
 		ground_nrm = lunar_n;
 
 		if (cliff_mask > 0.005) {
-			vec3 rock_col = sample_triplanar_layer(biome_albedos, 5.0, v_world_pos, wn, 0.15) * vec3(0.86, 0.88, 0.92);
+			vec3 rock_col = sample_triplanar_layer(biome_albedos, 5.0, v_world_pos, wn, 0.15) * vec3(0.84, 0.86, 0.92);
 			vec3 rock_nrm = sample_triplanar_layer(biome_normals, 5.0, v_world_pos, wn, 0.15);
 			ground_col = mix(ground_col, rock_col, cliff_mask);
 			ground_nrm = mix(ground_nrm, rock_nrm, cliff_mask);
 		}
 	} else if (world_theme == 3) {
-		// EXOPLANET: Bioluminescent turquoise-indigo moss, amethyst cliffs & glowing veins
+		// EXOPLANET: 4 contrasting alien biomes:
+		// R = Turquoise Spore-Coasts, G = Amethyst Crystal Highlands, B = Dark Obsidian Ridges, A = Warm Golden-Amber Thermal Plains
+		vec4 es = texture(splat_map, v_splat_uv);
+		vec4 ew = es / max(es.r + es.g + es.b + es.a, 0.0001);
 		vec3 exo_a = mix(
 			texture(biome_albedos, vec3(uv_main, 8.0)).rgb,
 			texture(biome_albedos, vec3(uv_macro, 8.0)).rgb,
 			0.34);
 		vec3 exo_n = texture(biome_normals, vec3(uv_main, 8.0)).rgb;
-		vec3 deep_indigo = exo_a * vec3(0.66, 0.74, 1.08);
-		vec3 lush_teal = exo_a * vec3(0.92, 1.14, 1.06);
-		ground_col = mix(deep_indigo, lush_teal, smoothstep(0.28, 0.76, macro_var));
+		vec3 sand_a = texture(biome_albedos, vec3(uv_main, 2.0)).rgb;
+
+		vec3 turquoise_col = exo_a * mix(vec3(0.68, 1.14, 1.06), vec3(0.86, 1.24, 1.12), smoothstep(0.25, 0.78, macro_var));
+		vec3 amethyst_col = exo_a * vec3(1.06, 0.52, 1.26);
+		vec3 obsidian_col = exo_a * vec3(0.28, 0.30, 0.44);
+		vec3 amber_thermal_col = mix(sand_a * vec3(1.18, 0.82, 0.42), exo_a * vec3(1.24, 0.90, 0.44), 0.45);
+		ground_col = turquoise_col * ew.r + amethyst_col * ew.g + obsidian_col * ew.b + amber_thermal_col * ew.a;
 		ground_nrm = exo_n;
 
-		// Soft pulsing bioluminescent veins across moss & shorelines
 		float vein_n = painterly_fbm(xz * 0.22 + vec2(3.1, -4.7));
-		float vein = smoothstep(0.62, 0.80, vein_n) * (1.0 - cliff_mask);
-		float shore_glow = (1.0 - smoothstep(water_level - 0.05, water_level + 0.55, v_world_pos.y)) * (1.0 - cliff_mask);
+		float vein = smoothstep(0.60, 0.78, vein_n) * (1.0 - cliff_mask);
+		float shore_glow = (1.0 - smoothstep(water_level - 0.05, water_level + 0.65, v_world_pos.y)) * (1.0 - cliff_mask);
 		float pulse = 0.82 + 0.18 * sin(TIME * 1.8 + xz.x * 0.35 + xz.y * 0.28);
-		emission_col = vec3(0.10, 0.78, 0.82) * (vein * 0.26 + shore_glow * 0.28) * pulse;
+		vec3 vein_tint = mix(vec3(0.10, 0.84, 0.88), vec3(0.82, 0.34, 0.98), ew.g);
+		vein_tint = mix(vein_tint, vec3(1.0, 0.72, 0.24), ew.a);
+		emission_col = vein_tint * (vein * 0.30 + shore_glow * 0.34) * pulse;
 
 		if (cliff_mask > 0.005) {
-			vec3 rock_col = sample_triplanar_layer(biome_albedos, 5.0, v_world_pos, wn, 0.14) * vec3(0.62, 0.56, 0.88);
+			vec3 rock_col = sample_triplanar_layer(biome_albedos, 5.0, v_world_pos, wn, 0.14) * mix(vec3(0.56, 0.50, 0.86), vec3(0.92, 0.46, 1.10), ew.g);
+			rock_col = mix(rock_col, vec3(0.24, 0.25, 0.36), ew.b * 0.65);
 			vec3 rock_nrm = sample_triplanar_layer(biome_normals, 5.0, v_world_pos, wn, 0.14);
 			ground_col = mix(ground_col, rock_col, cliff_mask);
 			ground_nrm = mix(ground_nrm, rock_nrm, cliff_mask);
@@ -265,6 +304,15 @@ void fragment() {
 		vec3 fogged = mix(unexplored_col, explored_col, explored_mask);
 		ground_col = mix(fogged, ground_col, visible_mask);
 		fog_rough_boost = (1.0 - visible_mask) * 0.08;
+	}
+
+	if (use_edge_fade) {
+		float ex = min(v_splat_uv.x, 1.0 - v_splat_uv.x);
+		float ez = min(v_splat_uv.y, 1.0 - v_splat_uv.y);
+		float edge_d = min(ex, ez);
+		float edge_t = 1.0 - smoothstep(0.01, 0.09, edge_d);
+		ground_col = mix(ground_col, horizon_fade_color, edge_t * 0.88);
+		emission_col = mix(emission_col, horizon_fade_color * 0.35, edge_t * 0.65);
 	}
 
 	ALBEDO = ground_col;

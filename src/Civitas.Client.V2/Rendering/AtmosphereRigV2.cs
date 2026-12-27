@@ -9,6 +9,7 @@ internal enum AtmosphereModeV2
     MarsSunlit,
     LunarCosmic,
     ExoplanetBiolum,
+    DeepSpace,
 }
 
 internal sealed record AtmospherePresetV2(
@@ -144,6 +145,29 @@ internal sealed record AtmospherePresetV2(
         Exposure: 1.05f,
         Contrast: 1.05f,
         Saturation: 1.14f);
+
+    public static readonly AtmospherePresetV2 DeepSpace = new(
+        DisplayName: "Cosmic Space B2",
+        SunPitchDegrees: -32.0f,
+        SunYawDegrees: -40.0f,
+        SunColor: new Color(1.0f, 0.96f, 0.88f),
+        SunEnergy: 0.95f,
+        ShadowOpacity: 0.0f,
+        SkyTopColor: new Color(0.018f, 0.028f, 0.068f),
+        SkyHorizonColor: new Color(0.045f, 0.068f, 0.145f),
+        GroundBottomColor: new Color(0.015f, 0.022f, 0.055f),
+        GroundHorizonColor: new Color(0.040f, 0.060f, 0.130f),
+        AmbientColor: new Color(0.28f, 0.36f, 0.56f),
+        AmbientEnergy: 0.48f,
+        FogColor: new Color(0.03f, 0.04f, 0.10f),
+        FogDepthBegin: 120.0f,
+        FogDepthEnd: 400.0f,
+        FogHeight: 0.0f,
+        FogHeightDensity: 0.0f,
+        Exposure: 1.06f,
+        Contrast: 1.08f,
+        Saturation: 1.16f,
+        FogEnabled: false);
 }
 
 internal sealed class AtmosphereRigV2
@@ -273,6 +297,7 @@ internal sealed class AtmosphereRigV2
         AtmosphereModeV2.MarsSunlit => AtmospherePresetV2.MarsSunlit,
         AtmosphereModeV2.LunarCosmic => AtmospherePresetV2.LunarCosmic,
         AtmosphereModeV2.ExoplanetBiolum => AtmospherePresetV2.ExoplanetBiolum,
+        AtmosphereModeV2.DeepSpace => AtmospherePresetV2.DeepSpace,
         _ => AtmospherePresetV2.NordicDay,
     };
 }

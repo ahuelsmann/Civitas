@@ -32,6 +32,8 @@ internal sealed class CityScaleV2Builder
     ];
 
     private readonly CampfireV2Builder _campfire = new();
+    private readonly LivingAnimationV2 _livingAnim = new();
+    private readonly AmbientCrittersV2Builder _critters = new();
     private readonly List<PlacedCityStructure> _structures = [];
 
     private Node3D? _placedRoot;
@@ -120,6 +122,7 @@ internal sealed class CityScaleV2Builder
     {
         _citySnapshot = snapshot;
         _structures.Clear();
+        _livingAnim.Clear();
 
         var root = new Node3D { Name = "CityScaleV2" };
         var rng = new DeterministicRngV2(2026205u);
@@ -149,17 +152,18 @@ internal sealed class CityScaleV2Builder
         _structures.Add(new PlacedCityStructure("Versammlungsplatz", "Herz der Ur-Siedlung (+2 Kultur, +1 Zufriedenheit)", hallXZ, 3.1f));
 
         // 3. Settler family with relaxed personal space around the hearth; donkey cleanly outside the hut
-        PlaceMesh(root, snapshot, "CityFather", fatherMesh, new Vector2(-1.65f, -0.55f), yawDeg: -22f, sink: 0.02f);
-        PlaceMesh(root, snapshot, "CityMother", motherMesh, new Vector2(-2.95f, 1.55f), yawDeg: 58f, sink: 0.02f);
-        PlaceMesh(root, snapshot, "CityChild", childMesh, new Vector2(-1.45f, 1.95f), yawDeg: -134f, sink: 0.02f);
-        PlaceMesh(root, snapshot, "CityDonkey", donkeyMesh, new Vector2(-7.85f, 1.65f), yawDeg: 34f, sink: 0.03f);
+        RegisterCityActor(root, snapshot, "CityFather", fatherMesh, new Vector2(-1.65f, -0.55f), -22f, 0.02f, LivingMotionKindV2.HumanIdle, 0.3f);
+        RegisterCityActor(root, snapshot, "CityMother", motherMesh, new Vector2(-2.95f, 1.55f), 58f, 0.02f, LivingMotionKindV2.HumanIdle, 1.5f);
+        RegisterCityActor(root, snapshot, "CityChild", childMesh, new Vector2(-1.45f, 1.95f), -134f, 0.02f, LivingMotionKindV2.HumanIdle, 2.7f);
+        RegisterCityActor(root, snapshot, "CityDonkey", donkeyMesh, new Vector2(-7.85f, 1.65f), 34f, 0.03f, LivingMotionKindV2.DonkeyIdle, 1.1f);
 
         Vector2 pastureXZ = new(-9.4f, -4.8f);
         SpawnSheepCluster(root, snapshot, pastureXZ, ref rng);
         _structures.Add(new PlacedCityStructure("Schafweide", "Sonnige Weide (+2 Nahrung, +1 Wolle/Runde)", pastureXZ, 3.0f));
 
-        // 4. Organic framing woodland ring (pines, birches, broadleaf, bushes, ferns, flowers, boulders)
+        // 4. Organic framing woodland ring + hopping Hüppelhasen & Frösche in the sunlit clearing
         BuildCityWoodlandRing(root, snapshot, ref rng);
+        root.AddChild(_critters.BuildCritters(snapshot, ref rng, densityMultiplier: 1.0f));
 
         _placedRoot = new Node3D { Name = "CityPlayerPlacedV2" };
         root.AddChild(_placedRoot);
@@ -167,7 +171,37 @@ internal sealed class CityScaleV2Builder
         return root;
     }
 
-    public void UpdateAnimation(double delta) => _campfire.UpdateAnimation(delta);
+    public void UpdateAnimation(double delta)
+    {
+        _campfire.UpdateAnimation(delta);
+        _livingAnim.Update(delta);
+        _critters.UpdateAnimation(delta);
+    }
+
+    private void RegisterCityActor(
+        Node3D parent,
+        WorldRenderSnapshotV2 snapshot,
+        string name,
+        ArrayMesh? mesh,
+        Vector2 xz,
+        float yawDeg,
+        float sink,
+        LivingMotionKindV2 motion,
+        float phase)
+    {
+        if (mesh is null) return;
+        float y = snapshot.SampleHeight(xz.X, xz.Y) - sink;
+        var mi = new MeshInstance3D
+        {
+            Name = name,
+            Mesh = mesh,
+            Position = new Vector3(xz.X, y, xz.Y),
+            RotationDegrees = new Vector3(0f, yawDeg, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        };
+        parent.AddChild(mi);
+        _livingAnim.Register(mi, motion, phase);
+    }
 
     public bool TryPlaceBuilding(CityBuildingKindV2 kind, Vector2 worldXZ, out string placedMessage)
     {

@@ -8,6 +8,7 @@ internal sealed partial class PerfHudV2 : CanvasLayer
     private Label _titleLabel = null!;
     private Label _metricsLabel = null!;
     private Label _modeLabel = null!;
+    private Label _hardwareLabel = null!;
     private double _accum;
     private int _frames;
 
@@ -62,10 +63,23 @@ internal sealed partial class PerfHudV2 : CanvasLayer
         _metricsLabel.AddThemeFontSizeOverride("font_size", 13);
         vbox.AddChild(_metricsLabel);
 
-        _modeLabel = new Label { Text = "[1] Strategic  [2] Mid  [3] Hero  [F8] Morning/Sunset  [G] Hex  [T] Tactical" };
+        _modeLabel = new Label { Text = "[0] Stadt [1] Planet [2] System [3] Galaxie | [F8] Licht [G] Hex" };
         _modeLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.74f, 0.82f));
         _modeLabel.AddThemeFontSizeOverride("font_size", 11);
         vbox.AddChild(_modeLabel);
+
+        _hardwareLabel = new Label { Text = "HW: Detecting..." };
+        _hardwareLabel.AddThemeColorOverride("font_color", new Color(0.58f, 0.82f, 0.74f));
+        _hardwareLabel.AddThemeFontSizeOverride("font_size", 11);
+        vbox.AddChild(_hardwareLabel);
+    }
+
+    public void SetHardwareBudgetSummary(string summary)
+    {
+        if (_hardwareLabel is not null)
+        {
+            _hardwareLabel.Text = summary;
+        }
     }
 
     public void SetTitle(string titleText)

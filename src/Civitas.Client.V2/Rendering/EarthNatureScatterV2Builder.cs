@@ -108,13 +108,14 @@ internal static class EarthNatureScatterV2Builder
             for (int col = 0; col < snapshot.GridWidth; col++)
             {
                 TerrainKind tk = snapshot.GetTerrainAtOffset(col, row);
+                bool hasResource = snapshot.GetResourceDepositAtOffset(col, row).HasValue;
                 int treeCount = tk switch
                 {
-                    TerrainKind.Forest => 3,
-                    TerrainKind.Jungle => 3,
-                    TerrainKind.Tundra => 1,
-                    TerrainKind.Grassland => rng.NextFloat() < 0.22f ? 1 : 0,
-                    TerrainKind.Hills => rng.NextFloat() < 0.25f ? 1 : 0,
+                    TerrainKind.Forest => hasResource ? 1 : 3,
+                    TerrainKind.Jungle => hasResource ? 1 : 3,
+                    TerrainKind.Tundra => hasResource ? 0 : 1,
+                    TerrainKind.Grassland => !hasResource && rng.NextFloat() < 0.20f ? 1 : 0,
+                    TerrainKind.Hills => !hasResource && rng.NextFloat() < 0.22f ? 1 : 0,
                     _ => 0,
                 };
 

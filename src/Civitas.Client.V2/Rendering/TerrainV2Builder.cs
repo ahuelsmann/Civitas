@@ -296,6 +296,15 @@ internal sealed class TerrainV2Builder
         mat.SetShaderParameter("world_theme", (int)snapshot.Theme);
         mat.SetShaderParameter("use_earth_biomes", snapshot.IsRealEarth && snapshot.Theme == WorldThemeV2.Earth);
         mat.SetShaderParameter("use_fog_of_war", snapshot.IsRealEarth && snapshot.Theme == WorldThemeV2.Earth && fogTex is not null);
+        mat.SetShaderParameter("use_edge_fade", snapshot.IsRealEarth);
+        Color horizonColor = snapshot.Theme switch
+        {
+            WorldThemeV2.Mars => new Color(0.92f, 0.71f, 0.55f),
+            WorldThemeV2.Moon => new Color(0.10f, 0.13f, 0.20f),
+            WorldThemeV2.Exoplanet => new Color(0.24f, 0.60f, 0.68f),
+            _ => new Color(0.796f, 0.878f, 0.941f),
+        };
+        mat.SetShaderParameter("horizon_fade_color", horizonColor);
         mat.SetShaderParameter("water_level", snapshot.WaterLevel);
         mat.SetShaderParameter("world_min_x", snapshot.WorldMinX);
         mat.SetShaderParameter("world_max_x", snapshot.WorldMaxX);
@@ -321,6 +330,10 @@ internal sealed class TerrainV2Builder
         waterMat.SetShaderParameter("world_min_z", snapshot.WorldMinZ);
         waterMat.SetShaderParameter("world_max_z", snapshot.WorldMaxZ);
         waterMat.SetShaderParameter("use_fog_of_war", snapshot.IsRealEarth && snapshot.Theme == WorldThemeV2.Earth && fogTex is not null);
+        waterMat.SetShaderParameter("use_edge_fade", snapshot.IsRealEarth);
+        waterMat.SetShaderParameter("horizon_fade_color", snapshot.Theme == WorldThemeV2.Exoplanet
+            ? new Color(0.24f, 0.60f, 0.68f)
+            : new Color(0.796f, 0.878f, 0.941f));
         if (snapshot.Theme == WorldThemeV2.Exoplanet)
         {
             waterMat.SetShaderParameter("shallow_color", new Color(0.14f, 0.92f, 0.88f));

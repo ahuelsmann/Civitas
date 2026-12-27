@@ -16,6 +16,8 @@ internal sealed class SceneryV2Builder
     }
 
     private readonly CampfireV2Builder _campfire = new();
+    private readonly LivingAnimationV2 _livingAnim = new();
+    private readonly AmbientCrittersV2Builder _critters = new();
     private readonly Dictionary<int, Node3D> _unitNodes = [];
     private readonly HashSet<HexCoordV2> _builtSettlements = [];
     private readonly Dictionary<int, UnitGlideState> _activeGlides = [];
@@ -31,10 +33,11 @@ internal sealed class SceneryV2Builder
     private ArrayMesh? _runeMesh;
     private ArrayMesh? _sheepMesh;
 
-    public Node3D BuildScenery(WorldRenderSnapshotV2 snapshot)
+    public Node3D BuildScenery(WorldRenderSnapshotV2 snapshot, float critterDensity = 1.0f)
     {
         var root = new Node3D { Name = "SceneryV2" };
         var rng = new DeterministicRngV2(2026105u);
+        _livingAnim.Clear();
 
         PreloadHeroMeshes();
 
@@ -52,8 +55,10 @@ internal sealed class SceneryV2Builder
                 root.AddChild(_settlementsRoot);
 
                 SyncEarthUnitsAndSettlements(snapshot);
+                EarthResourcesV2Builder.BuildEarthResources(root, snapshot, ref rng);
                 StylizedCliffsAndPropsV2Builder.BuildAllCliffsAndProps(root, snapshot, ref rng);
                 StylizedFoliageV2Builder.BuildAllFoliage(root, snapshot, ref rng);
+                root.AddChild(_critters.BuildCritters(snapshot, ref rng, critterDensity));
             }
         }
         else
@@ -65,6 +70,7 @@ internal sealed class SceneryV2Builder
             BuildSheepFlock(root, snapshot, new Vector2(-6.35f, -2.0f));
             StylizedCliffsAndPropsV2Builder.BuildAllCliffsAndProps(root, snapshot, ref rng);
             StylizedFoliageV2Builder.BuildAllFoliage(root, snapshot, ref rng);
+            root.AddChild(_critters.BuildCritters(snapshot, ref rng, critterDensity));
         }
 
         // Release temporary glTF import buffers/textures immediately
@@ -145,6 +151,7 @@ internal sealed class SceneryV2Builder
         }
 
         List<Vector2> samples = TacticalOverlayV2.SampleCatmullRom(ctrl, samplesPerSegment: 14);
+        _livingAnim.SetNodeMoving(node, true);
         _activeGlides[unitId] = new UnitGlideState
         {
             Node = node,
@@ -158,6 +165,8 @@ internal sealed class SceneryV2Builder
     public void UpdateAnimation(double delta)
     {
         _campfire.UpdateAnimation(delta);
+        _livingAnim.Update(delta);
+        _critters.UpdateAnimation(delta);
 
         if (_activeGlides.Count == 0)
         {
@@ -179,6 +188,7 @@ internal sealed class SceneryV2Builder
             if (glide.Progress >= maxIdx)
             {
                 PositionUnitNode(glide.Node, glide.Samples[maxIdx], glide.Snapshot);
+                _livingAnim.SetNodeMoving(glide.Node, false);
                 finished.Add(unitId);
                 continue;
             }
@@ -210,16 +220,32 @@ internal sealed class SceneryV2Builder
     private Node3D CreateSettlerFamilyUnitNode(int unitId)
     {
         var group = new Node3D { Name = $"SettlerFamilyUnit_{unitId}" };
+        _livingAnim.Register(group, LivingMotionKindV2.UnitCluster, unitId * 0.7f);
 
         // Warm storybook Settler Family cluster; Child rotated to face Mother & camera warmly
-        AddMeshChild(group, "B2SettlerFather", _fatherMesh, new Vector3(0.45f, -0.02f, -0.15f), yawDeg: -24f);
-        AddMeshChild(group, "B2SettlerMother", _motherMesh, new Vector3(-0.68f, -0.02f, 0.42f), yawDeg: 58f);
-        AddMeshChild(group, "B2SettlerChild", _childMesh, new Vector3(0.08f, -0.02f, 0.62f), yawDeg: -132f);
-        AddMeshChild(group, "B2PackDonkey", _donkeyMesh, new Vector3(-1.35f, -0.03f, -0.42f), yawDeg: 38f);
-        AddMeshChild(group, "B2CampSheepA", _sheepMesh, new Vector3(1.22f, -0.02f, 0.48f), yawDeg: -45f);
-        AddMeshChild(group, "B2CampSheepB", _sheepMesh, new Vector3(1.55f, -0.02f, -0.35f), yawDeg: 25f);
+        RegisterAnimatedChild(group, "B2SettlerFather", _fatherMesh, new Vector3(0.45f, -0.02f, -0.15f), -24f, LivingMotionKindV2.HumanIdle, 0.2f);
+        RegisterAnimatedChild(group, "B2SettlerMother", _motherMesh, new Vector3(-0.68f, -0.02f, 0.42f), 58f, LivingMotionKindV2.HumanIdle, 1.4f);
+        RegisterAnimatedChild(group, "B2SettlerChild", _childMesh, new Vector3(0.08f, -0.02f, 0.62f), -132f, LivingMotionKindV2.HumanIdle, 2.5f);
+        RegisterAnimatedChild(group, "B2PackDonkey", _donkeyMesh, new Vector3(-1.35f, -0.03f, -0.42f), 38f, LivingMotionKindV2.DonkeyIdle, 0.9f);
+        RegisterAnimatedChild(group, "B2CampSheepA", _sheepMesh, new Vector3(1.22f, -0.02f, 0.48f), -45f, LivingMotionKindV2.SheepGraze, 0.5f);
+        RegisterAnimatedChild(group, "B2CampSheepB", _sheepMesh, new Vector3(1.55f, -0.02f, -0.35f), 25f, LivingMotionKindV2.SheepGraze, 2.2f);
 
         return group;
+    }
+
+    private void RegisterAnimatedChild(Node3D parent, string name, ArrayMesh? mesh, Vector3 localPos, float yawDeg, LivingMotionKindV2 motion, float phase)
+    {
+        if (mesh is null) return;
+        var mi = new MeshInstance3D
+        {
+            Name = name,
+            Mesh = mesh,
+            Position = localPos,
+            RotationDegrees = new Vector3(0f, yawDeg, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        };
+        parent.AddChild(mi);
+        _livingAnim.Register(mi, motion, phase);
     }
 
     private void SpawnEarthUrSiedlung(Node3D parent, WorldRenderSnapshotV2 snapshot, Vector2 centerXZ)

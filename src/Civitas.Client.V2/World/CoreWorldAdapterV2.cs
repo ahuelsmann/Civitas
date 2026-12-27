@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using Civitas.Application.Localization;
 using Civitas.Application.UndoRedo;
 using Civitas.Core.Catalogs;
+using Civitas.Core.Economy;
 using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
@@ -17,8 +19,10 @@ internal sealed class CoreWorldAdapterV2
     public const float HexRadius = 1.65f;
     public const float WaterLevel = 0.48f;
     private const float Sqrt3 = 1.7320508f;
-    private const int SamplesPerHexX = 5;
-    private const int SamplesPerHexZ = 5;
+    private const int SamplesPerHexX = 3;
+    private const int SamplesPerHexZ = 3;
+
+    private static readonly HexMapDimensions DefaultEarthDimensions = new(128, 64, wrapsEastWest: true);
 
     private readonly MultiScaleCampaignSession _campaign;
     private readonly UndoRedoService _undoRedo = new(new EmbeddedJsonLocalizationService());
@@ -30,6 +34,7 @@ internal sealed class CoreWorldAdapterV2
     private readonly Color[] _biomeWeights1;
     private readonly TerrainKind[] _tileTerrains;
     private readonly bool[] _riverTiles;
+    private readonly TileResourceDeposit?[] _resourceDeposits;
     private readonly int _heightmapWidth;
     private readonly int _heightmapHeight;
     private readonly float _worldMinX;
@@ -42,15 +47,18 @@ internal sealed class CoreWorldAdapterV2
     public CoreWorldAdapterV2(
         WorldSeed? seed = null,
         HexMapDimensions? dimensions = null,
-        WorldThemeV2 theme = WorldThemeV2.Earth)
+        WorldThemeV2 theme = WorldThemeV2.Earth,
+        HardwareBudgetV2? hardwareBudget = null)
     {
         _theme = theme;
         WorldSeed activeSeed = seed ?? WorldSeed.Default;
-        HexMapDimensions dims = dimensions ?? HexMapDimensions.Compact; // 64x32 real planetary map
+        HexMapDimensions dims = dimensions ?? hardwareBudget?.PlanetDimensions ?? DefaultEarthDimensions;
+        HexMapDimensions? galaxyDims = hardwareBudget?.GalaxyDimensions;
 
         _campaign = new MultiScaleCampaignSession(
             activeSeed,
             planetDimensions: dims,
+            galaxyDimensions: galaxyDims,
             rivalCount: 0);
 
         (_activeSession, _planetDisplayName) = CreateSessionForTheme(_campaign, dims, activeSeed, theme);
@@ -61,6 +69,14 @@ internal sealed class CoreWorldAdapterV2
 
         _tileTerrains = session.TerrainTiles.ToArray();
         _riverTiles = session.RiverTiles.ToArray();
+        _resourceDeposits = new TileResourceDeposit?[w * h];
+        for (int row = 0; row < h; row++)
+        {
+            for (int col = 0; col < w; col++)
+            {
+                _resourceDeposits[(row * w) + col] = session.GetResourceDeposit(col, row);
+            }
+        }
 
         _heightmapWidth = (w * SamplesPerHexX) + 1;
         _heightmapHeight = (h * SamplesPerHexZ) + 1;
@@ -97,11 +113,24 @@ internal sealed class CoreWorldAdapterV2
             _biomeWeights0,
             _biomeWeights1);
 
-        if (theme is WorldThemeV2.Mars or WorldThemeV2.Moon)
+        if (theme != WorldThemeV2.Earth)
         {
-            SculptDryWorldCratersAndCanyons();
+            ExoticTerrainBakerV2.BakeExoticWorldMacroRegions(
+                theme,
+                _heightmapWidth,
+                _heightmapHeight,
+                _worldMinX,
+                _worldMaxX,
+                _worldMinZ,
+                _worldMaxZ,
+                _initialStartXZ,
+                _heights,
+                _biomeWeights0,
+                _biomeWeights1);
         }
     }
+
+    public MultiScaleCampaignSession Campaign => _campaign;
 
     public PlanetTurnSession ActiveSession => _activeSession;
 
@@ -386,6 +415,7 @@ internal sealed class CoreWorldAdapterV2
             TileTerrains: _tileTerrains,
             RiverTiles: _riverTiles,
             FogStates: session.Fog.States.ToArray(),
+            ResourceDeposits: _resourceDeposits,
             Units: unitsBuilder.ToImmutable(),
             Settlements: settlementsBuilder.ToImmutable());
     }
@@ -475,38 +505,82 @@ internal sealed class CoreWorldAdapterV2
         return (session, name);
     }
 
-    private void SculptDryWorldCratersAndCanyons()
+    public bool TryGetResourceTooltip(HexCoordV2 hex, out string tooltip)
     {
-        // Ensure dry worlds (Mars & Moon) stay above water level with sculpted crater bowls & ridges
-        for (int gz = 0; gz < _heightmapHeight; gz++)
+        tooltip = string.Empty;
+        if (!TryResolveAxialIndex(ActiveSession.Dimensions, hex.ToCore(), out int idx, out _))
         {
-            float v = gz / (float)(_heightmapHeight - 1);
-            float z = Mathf.Lerp(_worldMinZ, _worldMaxZ, v);
-            for (int gx = 0; gx < _heightmapWidth; gx++)
-            {
-                float u = gx / (float)(_heightmapWidth - 1);
-                float x = Mathf.Lerp(_worldMinX, _worldMaxX, u);
-                int idx = (gz * _heightmapWidth) + gx;
-
-                float h = MathF.Max(_heights[idx], 0.72f);
-                float dStart = new Vector2(x - _initialStartXZ.X, z - _initialStartXZ.Y).Length();
-                if (dStart > 5.5f)
-                {
-                    // Gentle deterministic impact crater rings
-                    float cx = (MathF.Floor((x + 12f) / 22f) * 22f) + 11f - 12f;
-                    float cz = (MathF.Floor((z + 10f) / 22f) * 22f) + 11f - 10f;
-                    float r = new Vector2(x - cx, z - cz).Length();
-                    if (r < 6.2f)
-                    {
-                        float t = r / 6.2f;
-                        float rim = MathF.Exp(-MathF.Pow((t - 0.78f) / 0.16f, 2f)) * (_theme == WorldThemeV2.Moon ? 1.15f : 0.72f);
-                        float bowl = (1f - MathF.Min(t / 0.72f, 1f)) * (_theme == WorldThemeV2.Moon ? 0.65f : 0.42f);
-                        h = MathF.Max(0.45f, h + rim - bowl);
-                    }
-                }
-
-                _heights[idx] = h;
-            }
+            return false;
         }
+
+        if (ActiveSession.Fog.States[idx] == VisibilityState.Unexplored)
+        {
+            return false;
+        }
+
+        TileResourceDeposit? deposit = _resourceDeposits[idx];
+        if (!deposit.HasValue)
+        {
+            return false;
+        }
+
+        TileResourceDeposit d = deposit.Value;
+        string nameDe = GetGermanFlavorName(d.Flavor);
+        string kindDe = GetGermanResourceKindName(d.Kind);
+        tooltip = d.SecondaryKind.HasValue && d.SecondaryYieldPerTurn > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{nameDe} · +{d.YieldPerTurn} {kindDe}, +{d.SecondaryYieldPerTurn} {GetGermanResourceKindName(d.SecondaryKind.Value)}")
+            : string.Create(CultureInfo.InvariantCulture, $"{nameDe} · +{d.YieldPerTurn} {kindDe}");
+        return true;
     }
+
+    private static string GetGermanFlavorName(ResourceDepositFlavor flavor) => flavor switch
+    {
+        ResourceDepositFlavor.Wheat => "Weizen",
+        ResourceDepositFlavor.Cattle => "Rinderherde",
+        ResourceDepositFlavor.Bananas => "Bananenhain",
+        ResourceDepositFlavor.Dates => "Dattelpalmen",
+        ResourceDepositFlavor.Fish => "Fischschwarm",
+        ResourceDepositFlavor.TunaSchools => "Thunfischschwarm",
+        ResourceDepositFlavor.Whales => "Wale",
+        ResourceDepositFlavor.Sharks => "Haie",
+        ResourceDepositFlavor.Grapes => "Weinberg",
+        ResourceDepositFlavor.Gold => "Goldader",
+        ResourceDepositFlavor.Gems => "Edelsteine",
+        ResourceDepositFlavor.Spices => "Gewürze",
+        ResourceDepositFlavor.Pearls => "Perlenbank",
+        ResourceDepositFlavor.AncientRuins => "Antike Ruinen",
+        ResourceDepositFlavor.Stone => "Steinbruch",
+        ResourceDepositFlavor.Iron => "Eisenerz",
+        ResourceDepositFlavor.Hardwood => "Edelholz",
+        ResourceDepositFlavor.Coal => "Kohleflöz",
+        ResourceDepositFlavor.Oil => "Erdölquelle",
+        ResourceDepositFlavor.Uranium => "Uranerz",
+        ResourceDepositFlavor.GeothermalVent => "Geothermie",
+        ResourceDepositFlavor.Horses => "Wildpferde",
+        ResourceDepositFlavor.Deer => "Wild",
+        ResourceDepositFlavor.Cacao => "Kakao",
+        ResourceDepositFlavor.Copper => "Kupfererz",
+        ResourceDepositFlavor.Salt => "Salzfeld",
+        ResourceDepositFlavor.Quartz => "Quarzader",
+        ResourceDepositFlavor.Crabs => "Krabbenbank",
+        ResourceDepositFlavor.Furs => "Pelzwild",
+        ResourceDepositFlavor.WaterIce => "Wassereis",
+        ResourceDepositFlavor.RareEarths => "Seltene Erden",
+        ResourceDepositFlavor.IronOxide => "Eisenoxid",
+        ResourceDepositFlavor.IceCraters => "Eiskrater",
+        ResourceDepositFlavor.AncientTreasure => "Antiker Schatz",
+        _ => flavor.GetDisplayName(),
+    };
+
+    private static string GetGermanResourceKindName(ResourceKind kind) => kind switch
+    {
+        ResourceKind.Food => "Nahrung",
+        ResourceKind.Materials => "Material",
+        ResourceKind.Energy => "Energie",
+        ResourceKind.Credits => "Credits",
+        ResourceKind.SpaceMetals => "Raummetall",
+        ResourceKind.FusionFuel => "Fusionsstoff",
+        ResourceKind.Exotics => "Exotik",
+        _ => kind.GetDisplayName(),
+    };
 }

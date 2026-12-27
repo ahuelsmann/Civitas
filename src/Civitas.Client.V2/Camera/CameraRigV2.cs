@@ -12,8 +12,8 @@ internal enum CameraPresetV2
 
 internal sealed partial class CameraRigV2 : Node3D
 {
-    private const float MinDistance = 5.5f;
     private const float OrbitDragThresholdPx = 6.0f;
+    private const float ScaleTransitionCooldownSeconds = 0.45f;
 
     private Camera3D _camera = null!;
     private Vector3 _target = new(0.8f, 1.4f, 0.2f);
@@ -21,11 +21,12 @@ internal sealed partial class CameraRigV2 : Node3D
     private Vector2 _focusAnchorXZ = Vector2.Zero;
     private float _focusAnchorY = 1.2f;
     private bool _isRealEarth;
-    private bool _isCityScene;
+    private SceneScaleV2 _activeScale = SceneScaleV2.Planet;
     private float _minX = -20f;
     private float _maxX = 20f;
     private float _minZ = -18f;
     private float _maxZ = 18f;
+    private float _minDistance = 5.5f;
     private float _maxDistance = 42.0f;
 
     private float _distance = 17.5f;
@@ -35,10 +36,16 @@ internal sealed partial class CameraRigV2 : Node3D
     private float _pitchDegrees = 38.0f;
     private float _desiredPitchDegrees = 38.0f;
 
+    private double _scaleCooldown;
+    private int _outBoundaryTicks;
+    private int _inBoundaryTicks;
+
     private bool _middleOrbiting;
     private bool _rightButtonDown;
     private bool _rightDragged;
     private Vector2 _rightPressPos;
+
+    public event Action<int>? ScaleBoundaryCrossed;
 
     public CameraPresetV2 ActivePreset { get; private set; } = CameraPresetV2.Mid;
 
@@ -46,9 +53,9 @@ internal sealed partial class CameraRigV2 : Node3D
 
     public void Initialize(
         CameraPresetV2 initialPreset,
-        WorldRenderSnapshotV2 snapshot,
+        WorldRenderSnapshotV2? snapshot,
         Vector2 initialFocusXZ,
-        bool isCityScene = false)
+        SceneScaleV2 scale = SceneScaleV2.Planet)
     {
         Name = "CameraRigV2";
         if (_camera is null)
@@ -58,46 +65,101 @@ internal sealed partial class CameraRigV2 : Node3D
                 Name = "MainCameraV2",
                 Fov = 42.0f,
                 Near = 0.25f,
-                Far = 320.0f,
+                Far = 450.0f,
                 Current = true,
             };
             AddChild(_camera);
         }
 
-        ReconfigureForSnapshot(initialPreset, snapshot, initialFocusXZ, isCityScene);
+        ReconfigureForScale(initialPreset, snapshot, initialFocusXZ, scale);
     }
 
-    public void ReconfigureForSnapshot(
+    public void ReconfigureForScale(
         CameraPresetV2 initialPreset,
-        WorldRenderSnapshotV2 snapshot,
+        WorldRenderSnapshotV2? snapshot,
         Vector2 initialFocusXZ,
-        bool isCityScene)
+        SceneScaleV2 scale)
     {
-        _isRealEarth = snapshot.IsRealEarth;
-        _isCityScene = isCityScene;
+        _activeScale = scale;
+        _isRealEarth = snapshot?.IsRealEarth ?? false;
         _focusAnchorXZ = initialFocusXZ;
-        _focusAnchorY = snapshot.SampleHeight(initialFocusXZ.X, initialFocusXZ.Y);
+        _focusAnchorY = snapshot?.SampleHeight(initialFocusXZ.X, initialFocusXZ.Y) ?? 0f;
+        _scaleCooldown = ScaleTransitionCooldownSeconds;
+        _outBoundaryTicks = 0;
+        _inBoundaryTicks = 0;
 
-        if (_isRealEarth)
+        switch (scale)
         {
-            _minX = snapshot.WorldMinX + 6f;
-            _maxX = snapshot.WorldMaxX - 6f;
-            _minZ = snapshot.WorldMinZ + 6f;
-            _maxZ = snapshot.WorldMaxZ - 6f;
-            _maxDistance = 82.0f;
-            _camera.Far = 320.0f;
-        }
-        else
-        {
-            _minX = -16f;
-            _maxX = 16f;
-            _minZ = -16f;
-            _maxZ = 16f;
-            _maxDistance = 36.0f;
-            _camera.Far = 220.0f;
+            case SceneScaleV2.City:
+                _minX = -16f;
+                _maxX = 16f;
+                _minZ = -16f;
+                _maxZ = 16f;
+                _minDistance = 6.0f;
+                _maxDistance = 30.0f;
+                _camera.Far = 220.0f;
+                break;
+
+            case SceneScaleV2.SolarSystem:
+                _minX = -55f;
+                _maxX = 55f;
+                _minZ = -55f;
+                _maxZ = 55f;
+                _minDistance = 18.0f;
+                _maxDistance = 135.0f;
+                _camera.Far = 520.0f;
+                break;
+
+            case SceneScaleV2.Galaxy:
+                _minX = -48f;
+                _maxX = 48f;
+                _minZ = -48f;
+                _maxZ = 48f;
+                _minDistance = 24.0f;
+                _maxDistance = 148.0f;
+                _camera.Far = 580.0f;
+                break;
+
+            default:
+                if (_isRealEarth && snapshot is not null)
+                {
+                    _minX = snapshot.WorldMinX + 8f;
+                    _maxX = snapshot.WorldMaxX - 8f;
+                    _minZ = snapshot.WorldMinZ + 8f;
+                    _maxZ = snapshot.WorldMaxZ - 8f;
+                    _minDistance = 6.2f;
+                    _maxDistance = 88.0f;
+                    _camera.Far = 380.0f;
+                }
+                else
+                {
+                    _minX = -16f;
+                    _maxX = 16f;
+                    _minZ = -16f;
+                    _maxZ = 16f;
+                    _minDistance = 5.5f;
+                    _maxDistance = 36.0f;
+                    _camera.Far = 220.0f;
+                }
+
+                break;
         }
 
         ApplyPreset(initialPreset, immediate: true);
+    }
+
+    public bool TryGetCameraRay(Vector2 screenPos, out Vector3 origin, out Vector3 direction)
+    {
+        if (_camera is null)
+        {
+            origin = Vector3.Zero;
+            direction = Vector3.Forward;
+            return false;
+        }
+
+        origin = _camera.ProjectRayOrigin(screenPos);
+        direction = _camera.ProjectRayNormal(screenPos);
+        return true;
     }
 
     public void SetFocusAnchor(Vector2 worldXZ, float worldY)
@@ -120,7 +182,21 @@ internal sealed partial class CameraRigV2 : Node3D
     {
         ActivePreset = preset;
 
-        if (_isCityScene)
+        if (_activeScale == SceneScaleV2.SolarSystem)
+        {
+            _desiredTarget = new Vector3(2.0f, 0.0f, 1.5f);
+            _desiredDistance = preset == CameraPresetV2.Hero ? 42.0f : 82.0f;
+            _desiredYawDegrees = -18.0f;
+            _desiredPitchDegrees = 40.0f;
+        }
+        else if (_activeScale == SceneScaleV2.Galaxy)
+        {
+            _desiredTarget = new Vector3(2.0f, 0.0f, 2.0f);
+            _desiredDistance = preset == CameraPresetV2.Hero ? 56.0f : 94.0f;
+            _desiredYawDegrees = -14.0f;
+            _desiredPitchDegrees = 48.0f;
+        }
+        else if (_activeScale == SceneScaleV2.City)
         {
             switch (preset)
             {
@@ -284,11 +360,43 @@ internal sealed partial class CameraRigV2 : Node3D
         {
             if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed)
             {
-                _desiredDistance = Mathf.Clamp(_desiredDistance * 0.84f, MinDistance, _maxDistance);
+                if (_desiredDistance <= _minDistance * 1.06f && _scaleCooldown <= 0.0)
+                {
+                    _inBoundaryTicks++;
+                    _outBoundaryTicks = 0;
+                    if (_inBoundaryTicks >= 2)
+                    {
+                        _inBoundaryTicks = 0;
+                        _scaleCooldown = ScaleTransitionCooldownSeconds;
+                        ScaleBoundaryCrossed?.Invoke(-1);
+                    }
+                }
+                else
+                {
+                    _inBoundaryTicks = 0;
+                    _outBoundaryTicks = 0;
+                    _desiredDistance = Mathf.Clamp(_desiredDistance * 0.84f, _minDistance, _maxDistance);
+                }
             }
             else if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed)
             {
-                _desiredDistance = Mathf.Clamp(_desiredDistance * 1.19f, MinDistance, _maxDistance);
+                if (_desiredDistance >= _maxDistance * 0.94f && _scaleCooldown <= 0.0)
+                {
+                    _outBoundaryTicks++;
+                    _inBoundaryTicks = 0;
+                    if (_outBoundaryTicks >= 2)
+                    {
+                        _outBoundaryTicks = 0;
+                        _scaleCooldown = ScaleTransitionCooldownSeconds;
+                        ScaleBoundaryCrossed?.Invoke(+1);
+                    }
+                }
+                else
+                {
+                    _outBoundaryTicks = 0;
+                    _inBoundaryTicks = 0;
+                    _desiredDistance = Mathf.Clamp(_desiredDistance * 1.19f, _minDistance, _maxDistance);
+                }
             }
             else if (mb.ButtonIndex == MouseButton.Middle)
             {
@@ -326,6 +434,11 @@ internal sealed partial class CameraRigV2 : Node3D
 
     public override void _Process(double delta)
     {
+        if (_scaleCooldown > 0.0)
+        {
+            _scaleCooldown = Math.Max(0.0, _scaleCooldown - delta);
+        }
+
         float dt = (float)delta;
         HandleKeyboardPan(dt);
 
