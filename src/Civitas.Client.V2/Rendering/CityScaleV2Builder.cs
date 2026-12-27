@@ -34,6 +34,7 @@ internal sealed class CityScaleV2Builder
     private readonly CampfireV2Builder _campfire = new();
     private readonly LivingAnimationV2 _livingAnim = new();
     private readonly AmbientCrittersV2Builder _critters = new();
+    private readonly BiomeBirdsV2Builder _birds = new();
     private readonly List<PlacedCityStructure> _structures = [];
 
     private Node3D? _placedRoot;
@@ -161,9 +162,10 @@ internal sealed class CityScaleV2Builder
         SpawnSheepCluster(root, snapshot, pastureXZ, ref rng);
         _structures.Add(new PlacedCityStructure("Schafweide", "Sonnige Weide (+2 Nahrung, +1 Wolle/Runde)", pastureXZ, 3.0f));
 
-        // 4. Organic framing woodland ring + hopping Hüppelhasen & Frösche in the sunlit clearing
+        // 4. Organic framing woodland ring + hopping Hüppelhasen, Frösche, Igel, Libellen & Singvögel
         BuildCityWoodlandRing(root, snapshot, ref rng);
         root.AddChild(_critters.BuildCritters(snapshot, ref rng, densityMultiplier: 1.0f));
+        root.AddChild(_birds.BuildBiomeBirds(snapshot, ref rng, densityMultiplier: 1.0f));
 
         _placedRoot = new Node3D { Name = "CityPlayerPlacedV2" };
         root.AddChild(_placedRoot);
@@ -176,6 +178,7 @@ internal sealed class CityScaleV2Builder
         _campfire.UpdateAnimation(delta);
         _livingAnim.Update(delta);
         _critters.UpdateAnimation(delta);
+        _birds.UpdateAnimation(delta);
     }
 
     private void RegisterCityActor(

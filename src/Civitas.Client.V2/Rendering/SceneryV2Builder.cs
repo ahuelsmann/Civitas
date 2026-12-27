@@ -18,6 +18,8 @@ internal sealed class SceneryV2Builder
     private readonly CampfireV2Builder _campfire = new();
     private readonly LivingAnimationV2 _livingAnim = new();
     private readonly AmbientCrittersV2Builder _critters = new();
+    private readonly EarthWildlifeV2Builder _wildlife = new();
+    private readonly BiomeBirdsV2Builder _birds = new();
     private readonly Dictionary<int, Node3D> _unitNodes = [];
     private readonly HashSet<HexCoordV2> _builtSettlements = [];
     private readonly Dictionary<int, UnitGlideState> _activeGlides = [];
@@ -46,6 +48,7 @@ internal sealed class SceneryV2Builder
             if (snapshot.Theme != WorldThemeV2.Earth)
             {
                 ExoticWorldSceneryV2Builder.BuildExoticWorldScenery(root, snapshot, ref rng);
+                root.AddChild(_birds.BuildBiomeBirds(snapshot, ref rng, critterDensity));
             }
             else
             {
@@ -58,7 +61,9 @@ internal sealed class SceneryV2Builder
                 EarthResourcesV2Builder.BuildEarthResources(root, snapshot, ref rng);
                 StylizedCliffsAndPropsV2Builder.BuildAllCliffsAndProps(root, snapshot, ref rng);
                 StylizedFoliageV2Builder.BuildAllFoliage(root, snapshot, ref rng);
+                root.AddChild(_wildlife.BuildEarthWildlife(snapshot, ref rng, critterDensity));
                 root.AddChild(_critters.BuildCritters(snapshot, ref rng, critterDensity));
+                root.AddChild(_birds.BuildBiomeBirds(snapshot, ref rng, critterDensity));
             }
         }
         else
@@ -166,7 +171,9 @@ internal sealed class SceneryV2Builder
     {
         _campfire.UpdateAnimation(delta);
         _livingAnim.Update(delta);
+        _wildlife.UpdateAnimation(delta);
         _critters.UpdateAnimation(delta);
+        _birds.UpdateAnimation(delta);
 
         if (_activeGlides.Count == 0)
         {

@@ -13,6 +13,9 @@ internal sealed class AmbientCrittersV2Builder
         Snake = 2,
         Spider = 3,
         Scorpion = 4,
+        Hedgehog = 5,
+        Dragonfly = 6,
+        MosquitoSwarm = 7,
     }
 
     private sealed class CritterAgent
@@ -55,8 +58,11 @@ internal sealed class AmbientCrittersV2Builder
         var snakes = new List<CritterAgent>();
         var spiders = new List<CritterAgent>();
         var scorpions = new List<CritterAgent>();
+        var hedgehogs = new List<CritterAgent>();
+        var dragonflies = new List<CritterAgent>();
+        var mosquitoes = new List<CritterAgent>();
 
-        // Curated charming bunnies & frogs right near the player's starting meadow / 0-Stadt clearing!
+        // Curated charming bunnies, frogs, hedgehogs & iridescent dragonflies right near the starting meadow / 0-Stadt clearing!
         Vector2[] heroBunnies =
         [
             focusXZ + new Vector2( 2.8f,  2.4f),
@@ -85,6 +91,32 @@ internal sealed class AmbientCrittersV2Builder
                 AddAgent(frogs, p, patrolRadius: 1.25f, speed: 1.45f, scale: rng.Range(0.90f, 1.12f), ref rng);
             }
         }
+
+        Vector2[] heroHedgehogs =
+        [
+            focusXZ + new Vector2(-4.4f,  1.2f),
+            focusXZ + new Vector2( 3.6f, -3.4f),
+        ];
+        foreach (Vector2 p in heroHedgehogs)
+        {
+            if (snapshot.SampleHeight(p.X, p.Y) > snapshot.WaterLevel + 0.14f)
+            {
+                AddAgent(hedgehogs, p, patrolRadius: 1.45f, speed: 0.72f, scale: rng.Range(0.92f, 1.12f), ref rng);
+            }
+        }
+
+        Vector2[] heroDragonflies =
+        [
+            focusXZ + new Vector2( 2.4f,  1.6f),
+            focusXZ + new Vector2(-2.6f, -1.8f),
+            focusXZ + new Vector2( 5.8f,  3.2f),
+        ];
+        foreach (Vector2 p in heroDragonflies)
+        {
+            AddAgent(dragonflies, p, patrolRadius: 2.2f, speed: 1.75f, scale: rng.Range(0.95f, 1.18f), ref rng);
+        }
+
+        AddAgent(mosquitoes, focusXZ + new Vector2(6.4f, 4.2f), patrolRadius: 0.75f, speed: 1.10f, scale: 1.0f, ref rng);
 
         if (snapshot.IsRealEarth)
         {
@@ -118,6 +150,18 @@ internal sealed class AmbientCrittersV2Builder
                     {
                         AddAgent(spiders, center, 1.4f, 1.40f, rng.Range(0.88f, 1.12f), ref rng);
                     }
+                    else if (tk is TerrainKind.Forest or TerrainKind.Grassland && hedgehogs.Count < 75 && rng.NextFloat() < 0.045f * chanceScale)
+                    {
+                        AddAgent(hedgehogs, center, 1.5f, 0.75f, rng.Range(0.88f, 1.12f), ref rng);
+                    }
+                    else if ((tk == TerrainKind.Marsh || h < snapshot.WaterLevel + 0.65f) && dragonflies.Count < 85 && rng.NextFloat() < 0.075f * chanceScale)
+                    {
+                        AddAgent(dragonflies, center, 2.4f, 1.65f, rng.Range(0.90f, 1.20f), ref rng);
+                    }
+                    else if ((tk == TerrainKind.Marsh || h < snapshot.WaterLevel + 0.45f) && mosquitoes.Count < 55 && rng.NextFloat() < 0.055f * chanceScale)
+                    {
+                        AddAgent(mosquitoes, center, 0.85f, 1.05f, rng.Range(0.85f, 1.20f), ref rng);
+                    }
                 }
             }
         }
@@ -127,6 +171,9 @@ internal sealed class AmbientCrittersV2Builder
         EmitGroup(root, CritterKindV2.Snake, "CritterSnakesV2", BuildSnakeMesh(), snakes);
         EmitGroup(root, CritterKindV2.Spider, "CritterSpidersV2", BuildSpiderMesh(), spiders);
         EmitGroup(root, CritterKindV2.Scorpion, "CritterScorpionsV2", BuildScorpionMesh(), scorpions);
+        EmitGroup(root, CritterKindV2.Hedgehog, "CritterHedgehogsV2", BuildHedgehogMesh(), hedgehogs);
+        EmitGroup(root, CritterKindV2.Dragonfly, "CritterDragonfliesV2", BuildDragonflyMesh(), dragonflies);
+        EmitGroup(root, CritterKindV2.MosquitoSwarm, "CritterMosquitoesV2", BuildMosquitoSwarmMesh(), mosquitoes);
 
         UpdateAnimation(0.016);
         return root;
@@ -176,6 +223,37 @@ internal sealed class AmbientCrittersV2Builder
                 {
                     // Smooth sinusoidal S-curve slither
                     yawWiggle = MathF.Sin(phaseT * 4.5f) * 0.38f;
+                }
+                else if (group.Kind == CritterKindV2.Dragonfly)
+                {
+                    // Hovering & darting figure-8s over coasts, riverbanks & sunlit meadows
+                    float ft = phaseT * 0.95f;
+                    float xOff = MathF.Sin(ft) * a.PatrolRadius;
+                    float zOff = MathF.Sin(ft * 2.0f) * (a.PatrolRadius * 0.55f);
+                    float nxOff = MathF.Sin(ft + 0.08f) * a.PatrolRadius;
+                    float nzOff = MathF.Sin((ft + 0.08f) * 2.0f) * (a.PatrolRadius * 0.55f);
+                    Vector2 dPos = a.HomeXZ + new Vector2(xOff, zOff);
+                    Vector2 dAhead = a.HomeXZ + new Vector2(nxOff, nzOff);
+                    float dYaw = MathF.Atan2(dAhead.X - dPos.X, dAhead.Y - dPos.Y);
+                    float dY = MathF.Max(_snapshot.SampleHeight(dPos.X, dPos.Y), _snapshot.WaterLevel) + 1.15f + (MathF.Sin(phaseT * 4.2f) * 0.24f);
+                    Basis dBasis = Basis.FromEuler(new Vector3(0f, dYaw, MathF.Sin(phaseT * 18.0f) * 0.14f)).Scaled(new Vector3(a.Scale, a.Scale, a.Scale));
+                    group.MultiMesh.SetInstanceTransform(i, new Transform3D(dBasis, new Vector3(dPos.X, dY, dPos.Y)));
+                    continue;
+                }
+                else if (group.Kind == CritterKindV2.MosquitoSwarm)
+                {
+                    // Soft organic bobbing dance over damp shore edges & reeds
+                    Vector2 mPos = a.HomeXZ + new Vector2(MathF.Sin(phaseT * 1.1f) * a.PatrolRadius, MathF.Cos(phaseT * 0.85f) * a.PatrolRadius);
+                    float mY = MathF.Max(_snapshot.SampleHeight(mPos.X, mPos.Y), _snapshot.WaterLevel) + 0.88f + (MathF.Sin(phaseT * 2.8f) * 0.22f);
+                    Basis mBasis = Basis.FromEuler(new Vector3(0f, phaseT * 1.4f, 0f)).Scaled(new Vector3(a.Scale, a.Scale, a.Scale));
+                    group.MultiMesh.SetInstanceTransform(i, new Transform3D(mBasis, new Vector3(mPos.X, mY, mPos.Y)));
+                    continue;
+                }
+                else if (group.Kind == CritterKindV2.Hedgehog)
+                {
+                    // Cute scurrying wobble with sniffing pauses
+                    float scurry = (phaseT % 2.6f) < 1.8f ? 1f : 0f;
+                    yawWiggle = scurry * MathF.Sin(phaseT * 12.0f) * 0.12f;
                 }
                 else
                 {
@@ -335,6 +413,86 @@ internal sealed class AmbientCrittersV2Builder
         AddEllipsoid(st, new Vector3(-0.095f, 0.075f, 0.15f), new Vector3(0.035f, 0.025f, 0.055f), tip);
         AddEllipsoid(st, new Vector3( 0.095f, 0.075f, 0.15f), new Vector3(0.035f, 0.025f, 0.055f), tip);
         return CommitCritterSurface(st);
+    }
+
+    private static ArrayMesh BuildHedgehogMesh()
+    {
+        var st = BeginCritterSurface();
+        Color quills = new(0.46f, 0.30f, 0.19f);
+        Color quillTip = new(0.76f, 0.62f, 0.46f);
+        Color snout = new(0.88f, 0.76f, 0.62f);
+        Color nose = new(0.14f, 0.10f, 0.10f);
+
+        // Plump warm-brown spiky body + cute tan snout (~0.30m)
+        AddEllipsoid(st, new Vector3(0f, 0.10f, -0.02f), new Vector3(0.11f, 0.095f, 0.135f), quills);
+        AddEllipsoid(st, new Vector3(0f, 0.15f, -0.05f), new Vector3(0.085f, 0.055f, 0.095f), quillTip);
+        AddEllipsoid(st, new Vector3(0f, 0.085f, 0.115f), new Vector3(0.062f, 0.055f, 0.072f), snout);
+        AddEllipsoid(st, new Vector3(0f, 0.092f, 0.185f), new Vector3(0.018f, 0.018f, 0.018f), nose);
+        AddEllipsoid(st, new Vector3(-0.042f, 0.112f, 0.145f), new Vector3(0.015f, 0.015f, 0.015f), nose);
+        AddEllipsoid(st, new Vector3( 0.042f, 0.112f, 0.145f), new Vector3(0.015f, 0.015f, 0.015f), nose);
+        return CommitCritterSurface(st);
+    }
+
+    private static ArrayMesh BuildDragonflyMesh()
+    {
+        var st = BeginCritterSurface();
+        Color bodyTeal = new(0.16f, 0.88f, 0.92f);
+        Color thoraxGold = new(0.96f, 0.80f, 0.28f);
+        Color wingGlow = new(0.76f, 0.96f, 1.0f);
+
+        AddEllipsoid(st, new Vector3(0f, 0f, -0.04f), new Vector3(0.022f, 0.022f, 0.18f), bodyTeal);
+        AddEllipsoid(st, new Vector3(0f, 0.01f, 0.09f), new Vector3(0.036f, 0.032f, 0.055f), thoraxGold);
+        // 4 outstretched iridescent wings
+        AddEllipsoid(st, new Vector3(-0.15f, 0.02f, 0.06f), new Vector3(0.14f, 0.008f, 0.032f), wingGlow);
+        AddEllipsoid(st, new Vector3( 0.15f, 0.02f, 0.06f), new Vector3(0.14f, 0.008f, 0.032f), wingGlow);
+        AddEllipsoid(st, new Vector3(-0.13f, 0.015f, -0.01f), new Vector3(0.12f, 0.008f, 0.026f), wingGlow);
+        AddEllipsoid(st, new Vector3( 0.13f, 0.015f, -0.01f), new Vector3(0.12f, 0.008f, 0.026f), wingGlow);
+
+        st.GenerateNormals();
+        ArrayMesh mesh = st.Commit();
+        var mat = new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            EmissionEnabled = true,
+            Emission = new Color(0.24f, 0.88f, 0.92f),
+            EmissionEnergyMultiplier = 0.55f,
+            Roughness = 0.32f,
+        };
+        mesh.SurfaceSetMaterial(0, mat);
+        return mesh;
+    }
+
+    private static ArrayMesh BuildMosquitoSwarmMesh()
+    {
+        var st = BeginCritterSurface();
+        Color mote = new(0.90f, 0.84f, 0.62f, 0.72f);
+
+        Vector3[] offsets =
+        [
+            new(-0.24f,  0.14f, -0.10f),
+            new( 0.18f,  0.22f,  0.16f),
+            new( 0.04f, -0.10f, -0.22f),
+            new(-0.16f, -0.14f,  0.20f),
+            new( 0.28f,  0.02f, -0.06f),
+            new(-0.04f,  0.26f,  0.08f),
+            new( 0.12f, -0.18f,  0.04f),
+        ];
+        foreach (Vector3 o in offsets)
+        {
+            AddEllipsoid(st, o, new Vector3(0.028f, 0.020f, 0.028f), mote);
+        }
+
+        st.GenerateNormals();
+        ArrayMesh mesh = st.Commit();
+        var mat = new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
+        };
+        mesh.SurfaceSetMaterial(0, mat);
+        return mesh;
     }
 
     private static SurfaceTool BeginCritterSurface()
