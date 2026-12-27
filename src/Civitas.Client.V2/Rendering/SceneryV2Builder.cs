@@ -38,15 +38,19 @@ internal sealed class SceneryV2Builder
         PlaceHeroGlb(heroes, snapshot, "B2NordicHut", "res://assets/models_b2/b2_hut_lod0.glb",
             snapshot.SettlementCenterXZ, targetHeight: 2.65f, yawDeg: 50f, sink: 0.04f);
 
-        // Warm settler couple + pack donkey standing along the winding sunlit dirt path
+        // Warm storybook family conversation circle around the hut entrance & hearth clearing
         PlaceHeroGlb(heroes, snapshot, "B2SettlerFather", "res://assets/models_b2/b2_father_lod0.glb",
-            new Vector2(-5.75f, 1.55f), targetHeight: 1.58f, yawDeg: 58f, sink: 0.02f);
+            new Vector2(0.25f, 0.45f), targetHeight: 1.56f, yawDeg: -28f, sink: 0.02f);
 
         PlaceHeroGlb(heroes, snapshot, "B2SettlerMother", "res://assets/models_b2/b2_mother_lod0.glb",
-            new Vector2(-4.75f, 1.25f), targetHeight: 1.48f, yawDeg: 68f, sink: 0.02f);
+            new Vector2(-1.52f, 2.05f), targetHeight: 1.46f, yawDeg: 62f, sink: 0.02f);
 
+        PlaceHeroGlb(heroes, snapshot, "B2SettlerChild", "res://assets/models_b2/b2_child_lod0.glb",
+            new Vector2(-0.18f, 1.98f), targetHeight: 1.02f, yawDeg: 45f, sink: 0.02f);
+
+        // Pack donkey resting casually beside the left side of the Ur-Huette along the winding dirt path
         PlaceHeroGlb(heroes, snapshot, "B2PackDonkey", "res://assets/models_b2/b2_donkey_lod0.glb",
-            new Vector2(-3.80f, 0.65f), targetHeight: 1.32f, yawDeg: 42f, sink: 0.03f);
+            new Vector2(-3.95f, 0.45f), targetHeight: 1.32f, yawDeg: 36f, sink: 0.03f);
     }
 
     private static void BuildRuneStoneRing(Node3D root, WorldRenderSnapshotV2 snapshot)
@@ -64,7 +68,7 @@ internal sealed class SceneryV2Builder
         (Vector2 xz, float yawDeg, Vector3 scale, float leanX, float leanZ)[] stones =
         [
             (new(-2.95f,  1.50f),  16f, new(0.92f, 0.86f, 0.88f),  3.2f, -2.5f),
-            (new(-0.75f,  3.25f), -18f, new(1.04f, 0.94f, 0.96f), -2.8f,  3.4f),
+            (new(-1.85f,  3.65f), -18f, new(1.04f, 0.94f, 0.96f), -2.8f,  3.4f),
             (new( 2.35f,  2.75f), -56f, new(0.88f, 1.04f, 0.92f),  3.6f,  2.2f),
             (new( 2.65f, -0.85f), -78f, new(1.08f, 1.12f, 1.00f), -2.4f, -3.5f),
         ];
@@ -163,15 +167,15 @@ internal sealed class SceneryV2Builder
             return;
         }
 
-        // Flock of 6 fluffy white B2 sheep grazing on the sunlit meadow above the family
+        // Loose, natural grazing meadow cluster of 6 fluffy white B2 sheep on the sunlit grass
         (Vector2 xz, float yawDeg, float scale)[] flock =
         [
-            (new(-6.85f, -1.65f),  28f, 1.02f),
-            (new(-5.95f, -2.35f),  82f, 0.96f),
-            (new(-5.15f, -1.75f), -42f, 1.04f),
-            (new(-6.20f, -0.95f), 115f, 0.94f),
-            (new(-4.55f, -2.50f),  14f, 0.98f),
-            (new(-5.30f, -3.15f), -75f, 1.00f),
+            (new(-8.20f, -1.40f),   22f, 1.02f),
+            (new(-7.15f, -2.15f),   68f, 0.96f),
+            (new(-5.65f, -3.45f), -115f, 1.04f),
+            (new(-4.40f, -2.85f),  -48f, 0.94f),
+            (new(-6.35f, -0.55f),  105f, 0.98f),
+            (new(-7.45f, -3.35f),  -16f, 1.00f),
         ];
 
         var mm = new MultiMesh
