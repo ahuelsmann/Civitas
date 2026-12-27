@@ -133,8 +133,8 @@ internal static class EarthNatureScatterV2Builder
                     Vector2 p = center + (new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * dist);
 
                     // Keep the player's starting clearing & Hero/Mid camera sightline wide open
-                    if ((p - startXZ).Length() < 4.8f ||
-                        (MathF.Abs(p.X - startXZ.X) < 5.0f && p.Y > startXZ.Y - 0.5f && p.Y < startXZ.Y + 9.0f))
+                    if ((p - startXZ).Length() < 7.8f ||
+                        (MathF.Abs(p.X - startXZ.X) < 6.5f && p.Y > startXZ.Y - 0.5f && p.Y < startXZ.Y + 11.5f))
                     {
                         continue;
                     }

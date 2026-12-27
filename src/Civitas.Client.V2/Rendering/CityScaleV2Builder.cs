@@ -16,19 +16,19 @@ internal sealed class CityScaleV2Builder
 {
     private sealed record PlacedCityStructure(string Title, string Description, Vector2 WorldXZ, float Radius);
 
-    private const int HeightRes = 112;
-    private const float WorldHalf = 22.0f;
+    private const int HeightRes = 128;
+    private const float WorldHalf = 28.0f;
 
     private static readonly ImmutableArray<Vector2> TrampelpfadPoints =
     [
-        new(-14.0f, 10.5f),
-        new(-8.5f, 6.2f),
-        new(-4.2f, 2.8f),
-        new(-1.2f, 0.8f),
-        new(1.2f, 0.2f),
-        new(4.2f, -1.6f),
-        new(8.2f, -4.4f),
-        new(13.5f, -8.5f),
+        new(-19.0f, 13.5f),
+        new(-12.2f, 8.4f),
+        new(-6.4f, 3.8f),
+        new(-1.8f, 1.2f),
+        new(1.8f, 0.4f),
+        new(6.2f, -2.2f),
+        new(11.8f, -6.2f),
+        new(18.5f, -11.5f),
     ];
 
     private readonly CampfireV2Builder _campfire = new();
@@ -45,9 +45,9 @@ internal sealed class CityScaleV2Builder
         var heights = new float[HeightRes * HeightRes];
         var weights = new Color[HeightRes * HeightRes];
 
-        Vector2 campfireXZ = new(0.2f, 0.6f);
-        Vector2 hutXZ = new(-3.6f, -0.4f);
-        Vector2 hallXZ = new(3.5f, -2.4f);
+        Vector2 campfireXZ = new(0.2f, 0.8f);
+        Vector2 hutXZ = new(-5.2f, -0.9f);
+        Vector2 hallXZ = new(6.4f, -3.6f);
 
         for (int gz = 0; gz < HeightRes; gz++)
         {
@@ -59,22 +59,23 @@ internal sealed class CityScaleV2Builder
                 float x = Mathf.Lerp(-WorldHalf, WorldHalf, u);
                 var p = new Vector2(x, z);
 
-                // Gentle sunlit clearing bowl framed by soft rolling meadow ridges
+                // Wide, airy sunlit clearing bowl framed by soft rolling meadow hills
                 float distCenter = p.Length();
-                float bowlRise = Smoothstep(8.5f, 21.5f, distCenter) * 2.4f;
-                float northRidge = Smoothstep(-4.0f, -20.0f, z) * 2.2f;
-                float undulation = (MathF.Sin(x * 0.22f) * MathF.Cos(z * 0.24f) * 0.26f)
-                    + (MathF.Sin((x + z) * 0.48f) * 0.08f);
+                float bowlRise = Smoothstep(13.5f, 27.0f, distCenter) * 2.6f;
+                float northRidge = Smoothstep(-6.0f, -25.0f, z) * 2.4f;
+                float undulation = (MathF.Sin(x * 0.18f) * MathF.Cos(z * 0.20f) * 0.26f)
+                    + (MathF.Sin((x + z) * 0.42f) * 0.08f);
 
                 float pathDist = WorldRenderSnapshotV2.DistanceToPolyline(p, TrampelpfadPoints);
-                float pathFactor = 1.0f - Smoothstep(0.65f, 1.85f, pathDist);
-                float plazaFactor = 1.0f - Smoothstep(2.2f, 4.4f, (p - campfireXZ).Length());
-                float dirtW = MathF.Max(pathFactor * 0.88f, plazaFactor * 0.65f);
+                float pathFactor = 1.0f - Smoothstep(0.75f, 2.15f, pathDist);
+                float plazaFactor = 1.0f - Smoothstep(3.0f, 5.8f, (p - campfireXZ).Length());
+                float hallCourt = 1.0f - Smoothstep(2.6f, 5.0f, (p - (hallXZ + new Vector2(-1.2f, 1.4f))).Length());
+                float dirtW = MathF.Max(pathFactor * 0.85f, MathF.Max(plazaFactor * 0.62f, hallCourt * 0.55f));
 
-                float flatClearing = 1.0f - Smoothstep(4.5f, 10.5f, distCenter);
-                float h = 1.15f + ((bowlRise + northRidge + undulation) * (1.0f - (flatClearing * 0.85f)));
+                float flatClearing = 1.0f - Smoothstep(7.5f, 15.5f, distCenter);
+                float h = 1.15f + ((bowlRise + northRidge + undulation) * (1.0f - (flatClearing * 0.86f)));
 
-                float forestW = Smoothstep(9.5f, 15.5f, distCenter) * (1.0f - dirtW);
+                float forestW = Smoothstep(14.0f, 21.0f, distCenter) * (1.0f - dirtW);
                 float grassW = MathF.Max(0.05f, 1.0f - dirtW - forestW);
 
                 int idx = (gz * HeightRes) + gx;
@@ -124,7 +125,7 @@ internal sealed class CityScaleV2Builder
         var rng = new DeterministicRngV2(2026205u);
 
         _hutMesh = GlbAssetLoaderV2.LoadCalibratedMesh("res://assets/models_b2/b2_hut_lod0.glb", GlbAssetLoaderV2.HeroB2Default with { TargetHeight = 2.65f });
-        _hallMesh = GlbAssetLoaderV2.LoadCalibratedMesh("res://assets/models_b2/b2_gathering_hall_lod0.glb", GlbAssetLoaderV2.HeroChildB2 with { TargetHeight = 3.55f, BrightnessLift = 1.18f });
+        _hallMesh = GlbAssetLoaderV2.LoadCalibratedMesh("res://assets/models_b2/b2_gathering_hall_lod0.glb", GlbAssetLoaderV2.GatheringHallB2 with { TargetHeight = 3.55f });
         _sheepMesh = GlbAssetLoaderV2.LoadCalibratedMesh("res://assets/models_b2/b2_sheep_lod0.glb", GlbAssetLoaderV2.BrightWoolB2 with { TargetHeight = 0.84f });
 
         ArrayMesh? fatherMesh = GlbAssetLoaderV2.LoadCalibratedMesh("res://assets/models_b2/b2_father_lod0.glb", GlbAssetLoaderV2.HeroB2Default with { TargetHeight = 1.56f });
@@ -133,29 +134,29 @@ internal sealed class CityScaleV2Builder
         ArrayMesh? donkeyMesh = GlbAssetLoaderV2.LoadCalibratedMesh("res://assets/models_b2/b2_donkey_lod0.glb", GlbAssetLoaderV2.HeroB2Default with { TargetHeight = 1.32f });
         ArrayMesh? runeMesh = GlbAssetLoaderV2.LoadCalibratedMesh("res://assets/models_b2/b2_runestone_lod0.glb", GlbAssetLoaderV2.SunlitStoneB2 with { TargetHeight = 1.50f });
 
-        // 1. Centerpiece campfire + split-log benches + 4 sunlit B2 Rune Stones
+        // 1. Centerpiece campfire + wide-spaced split-log benches + dignified ceremonial Rune Stone ring
         root.AddChild(_campfire.BuildCampfireAt(snapshot, snapshot.CampfireXZ));
         StylizedCampPropsV2Builder.BuildCampPropsAt(root, snapshot, snapshot.CampfireXZ);
         BuildRuneRing(root, snapshot, runeMesh);
 
-        // 2. Hero buildings along the curved golden-ochre Trampelpfad
-        Vector2 hutXZ = new(-3.65f, -0.45f);
-        PlaceMesh(root, snapshot, "CityUrHut", _hutMesh, hutXZ, yawDeg: 48f, sink: 0.04f);
-        _structures.Add(new PlacedCityStructure("Ur-Hütte", "Wohnhütte der Gründerfamilie (+1 Bevölkerung, +1 Nahrung)", hutXZ, 2.3f));
+        // 2. Hero buildings with generous breathing room along the curved golden-ochre Trampelpfad
+        Vector2 hutXZ = new(-5.25f, -0.95f);
+        PlaceMesh(root, snapshot, "CityUrHut", _hutMesh, hutXZ, yawDeg: 46f, sink: 0.04f);
+        _structures.Add(new PlacedCityStructure("Ur-Hütte", "Wohnhütte der Gründerfamilie (+1 Bevölkerung, +1 Nahrung)", hutXZ, 2.4f));
 
-        Vector2 hallXZ = new(3.65f, -2.25f);
-        PlaceMesh(root, snapshot, "CityGatheringHall", _hallMesh, hallXZ, yawDeg: -32f, sink: 0.05f);
-        _structures.Add(new PlacedCityStructure("Versammlungsplatz", "Herz der Ur-Siedlung (+2 Kultur, +1 Zufriedenheit)", hallXZ, 2.9f));
+        Vector2 hallXZ = new(6.45f, -3.65f);
+        PlaceMesh(root, snapshot, "CityGatheringHall", _hallMesh, hallXZ, yawDeg: -34f, sink: 0.05f);
+        _structures.Add(new PlacedCityStructure("Versammlungsplatz", "Herz der Ur-Siedlung (+2 Kultur, +1 Zufriedenheit)", hallXZ, 3.1f));
 
-        // 3. Settler family (bright front-facing Child!) & donkey + grazing sheep pasture
-        PlaceMesh(root, snapshot, "CityFather", fatherMesh, new Vector2(-1.15f, -0.15f), yawDeg: -22f, sink: 0.02f);
-        PlaceMesh(root, snapshot, "CityMother", motherMesh, new Vector2(-2.25f, 1.35f), yawDeg: 58f, sink: 0.02f);
-        PlaceMesh(root, snapshot, "CityChild", childMesh, new Vector2(-1.05f, 1.48f), yawDeg: -134f, sink: 0.02f);
-        PlaceMesh(root, snapshot, "CityDonkey", donkeyMesh, new Vector2(-5.45f, 0.85f), yawDeg: 34f, sink: 0.03f);
+        // 3. Settler family with relaxed personal space around the hearth; donkey cleanly outside the hut
+        PlaceMesh(root, snapshot, "CityFather", fatherMesh, new Vector2(-1.65f, -0.55f), yawDeg: -22f, sink: 0.02f);
+        PlaceMesh(root, snapshot, "CityMother", motherMesh, new Vector2(-2.95f, 1.55f), yawDeg: 58f, sink: 0.02f);
+        PlaceMesh(root, snapshot, "CityChild", childMesh, new Vector2(-1.45f, 1.95f), yawDeg: -134f, sink: 0.02f);
+        PlaceMesh(root, snapshot, "CityDonkey", donkeyMesh, new Vector2(-7.85f, 1.65f), yawDeg: 34f, sink: 0.03f);
 
-        Vector2 pastureXZ = new(-6.6f, -3.2f);
+        Vector2 pastureXZ = new(-9.4f, -4.8f);
         SpawnSheepCluster(root, snapshot, pastureXZ, ref rng);
-        _structures.Add(new PlacedCityStructure("Schafweide", "Sonnige Weide (+2 Nahrung, +1 Wolle/Runde)", pastureXZ, 2.6f));
+        _structures.Add(new PlacedCityStructure("Schafweide", "Sonnige Weide (+2 Nahrung, +1 Wolle/Runde)", pastureXZ, 3.0f));
 
         // 4. Organic framing woodland ring (pines, birches, broadleaf, bushes, ferns, flowers, boulders)
         BuildCityWoodlandRing(root, snapshot, ref rng);
@@ -229,10 +230,10 @@ internal sealed class CityScaleV2Builder
 
         (Vector2 xz, float yawDeg, float scale)[] stones =
         [
-            (new(-3.25f, 2.35f),  18f, 0.92f),
-            (new(-1.15f, 3.65f), -16f, 0.98f),
-            (new( 2.85f, 2.55f), -58f, 0.96f),
-            (new( 0.85f, -3.35f), 82f, 1.04f),
+            (new(-5.85f,  4.45f),  20f, 0.94f),
+            (new(-1.35f,  6.55f), -14f, 0.98f),
+            (new( 5.45f,  4.85f), -54f, 0.96f),
+            (new( 0.65f, -6.45f),  82f, 1.04f),
         ];
 
         var mm = new MultiMesh
@@ -261,7 +262,7 @@ internal sealed class CityScaleV2Builder
     {
         if (_sheepMesh is null) return;
 
-        Vector2[] offsets = [new(-1.1f, 0.4f), new(-0.2f, -0.5f), new(0.8f, 0.3f), new(0.3f, 1.1f)];
+        Vector2[] offsets = [new(-2.2f, 0.6f), new(-0.4f, -1.2f), new(1.4f, 0.4f), new(0.6f, 1.9f), new(-1.6f, -1.6f), new(2.1f, -0.9f)];
         var mm = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -306,12 +307,12 @@ internal sealed class CityScaleV2Builder
             for (int attempt = 0; attempt < 120 && xforms.Count < 14; attempt++)
             {
                 float angle = rng.Range(0f, MathF.Tau);
-                float radius = rng.Range(9.2f, 19.2f);
+                float radius = rng.Range(14.5f, 24.8f);
                 Vector2 p = new(MathF.Cos(angle) * radius, MathF.Sin(angle) * radius);
 
                 // Keep south camera sightline wide open
-                if (p.Y > 3.5f && MathF.Abs(p.X) < 7.5f) continue;
-                if (snapshot.DistanceToDirtPath(p) < 2.4f) continue;
+                if (p.Y > 4.5f && MathF.Abs(p.X) < 11.0f) continue;
+                if (snapshot.DistanceToDirtPath(p) < 3.0f) continue;
 
                 float y = snapshot.SampleHeight(p.X, p.Y) - 0.14f;
                 float s = rng.Range(0.84f, 1.24f);
@@ -342,12 +343,12 @@ internal sealed class CityScaleV2Builder
             var xforms = new List<Transform3D>(count);
             for (int attempt = 0; attempt < count * 4 && xforms.Count < count; attempt++)
             {
-                float x = rng.Range(-15.5f, 15.5f);
-                float z = rng.Range(-15.5f, 12.0f);
+                float x = rng.Range(-21.5f, 21.5f);
+                float z = rng.Range(-21.5f, 16.0f);
                 var p = new Vector2(x, z);
-                if (p.Length() < 4.6f || snapshot.DistanceToDirtPath(p) < 1.65f) continue;
-                if ((p - new Vector2(-3.65f, -0.45f)).Length() < 2.8f) continue;
-                if ((p - new Vector2(3.65f, -2.25f)).Length() < 3.4f) continue;
+                if (p.Length() < 7.2f || snapshot.DistanceToDirtPath(p) < 2.2f) continue;
+                if ((p - new Vector2(-5.25f, -0.95f)).Length() < 3.8f) continue;
+                if ((p - new Vector2(6.45f, -3.65f)).Length() < 4.6f) continue;
 
                 float y = snapshot.SampleHeight(x, z) - 0.02f;
                 float s = rng.Range(0.76f, 1.28f);

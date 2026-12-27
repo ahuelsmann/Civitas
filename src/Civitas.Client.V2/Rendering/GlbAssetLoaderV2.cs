@@ -29,6 +29,14 @@ internal static class GlbAssetLoaderV2
         SaturationBoost: 1.06f,
         GenerateLods: true,
         ShadowFillTint: new Color(0.68f, 0.62f, 0.56f));
+    public static readonly GlbCalibrationV2 GatheringHallB2 = new(
+        1.0f,
+        Metallic: 0.0f,
+        Roughness: 0.85f,
+        BrightnessLift: 1.34f,
+        SaturationBoost: 1.04f,
+        GenerateLods: true,
+        ShadowFillTint: new Color(0.88f, 0.82f, 0.72f));
     public static readonly GlbCalibrationV2 ExoBiolumB2 = new(
         1.0f,
         Metallic: 0.0f,

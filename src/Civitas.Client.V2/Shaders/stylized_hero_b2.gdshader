@@ -38,8 +38,8 @@ void light() {
 	float wrap = clamp((ndotl + 0.34) / 1.34, 0.0, 1.0);
 	float lit = smoothstep(0.0, 0.92, wrap) * ATTENUATION;
 
-	// Warm sunlit side + soft ambient fill on shaded side (never crushes to dark navy)
+	// Warm sunlit side + soft ambient fill on shaded side (never crushes dark interiors/eaves)
 	vec3 direct = ALBEDO * LIGHT_COLOR * lit;
-	vec3 shadow_fill = ALBEDO * sky_shadow_tint * (1.0 - lit) * 0.28;
+	vec3 shadow_fill = ALBEDO * sky_shadow_tint * (1.0 - lit) * 0.42;
 	DIFFUSE_LIGHT += (direct + shadow_fill) / PI;
 }

@@ -10,103 +10,118 @@ internal static class ExoticWorldSceneryV2Builder
     private const int ChunksZ = 2;
     private const int TotalChunks = ChunksX * ChunksZ;
 
+    // Generous, non-overlapping geodesic dome offsets (center-to-center >= 8.4m so solar panels never touch)
+    private static readonly (Vector2 RelXZ, float YawDeg, bool IsMain, string Name)[] DomeLayout =
+    [
+        (new( 0.0f, -0.6f),  22f, true,  "PrimaryHabitatDome"),
+        (new( 7.6f, -4.6f), -34f, false, "HydroponicsDome"),
+        (new(-6.9f,  4.0f),  58f, false, "ResearchDome"),
+    ];
+
     public static void BuildExoticWorldScenery(Node3D root, WorldRenderSnapshotV2 snapshot, ref DeterministicRngV2 rng)
     {
         Vector2 baseXZ = snapshot.HexToWorldXZ(snapshot.SettlerUnitHex);
-
-        BuildColonyOutpostDomes(root, snapshot, baseXZ);
+        Vector2[] domeCenters = BuildColonyOutpostDomes(root, snapshot, baseXZ);
 
         switch (snapshot.Theme)
         {
             case WorldThemeV2.Mars:
-                BuildTintedBoulders(root, snapshot, baseXZ, new Color(1.18f, 0.68f, 0.48f), ref rng);
+                BuildTintedBoulders(root, snapshot, baseXZ, domeCenters, new Color(1.18f, 0.68f, 0.48f), ref rng);
                 break;
 
             case WorldThemeV2.Moon:
-                BuildTintedBoulders(root, snapshot, baseXZ, new Color(0.86f, 0.88f, 0.94f), ref rng);
+                BuildTintedBoulders(root, snapshot, baseXZ, domeCenters, new Color(0.86f, 0.88f, 0.94f), ref rng);
                 break;
 
             case WorldThemeV2.Exoplanet:
-                BuildExoplanetSporeForests(root, snapshot, baseXZ, ref rng);
-                BuildExoplanetCrystalSpires(root, snapshot, baseXZ, ref rng);
-                BuildTintedBoulders(root, snapshot, baseXZ, new Color(0.62f, 0.56f, 0.90f), ref rng);
+                BuildExoplanetSporeForests(root, snapshot, baseXZ, domeCenters, ref rng);
+                BuildExoplanetCrystalSpires(root, snapshot, baseXZ, domeCenters, ref rng);
+                BuildTintedBoulders(root, snapshot, baseXZ, domeCenters, new Color(0.62f, 0.56f, 0.90f), ref rng);
                 break;
         }
     }
 
-    private static void BuildColonyOutpostDomes(Node3D root, WorldRenderSnapshotV2 snapshot, Vector2 baseXZ)
+    private static Vector2[] BuildColonyOutpostDomes(Node3D root, WorldRenderSnapshotV2 snapshot, Vector2 baseXZ)
     {
+        var centers = new Vector2[DomeLayout.Length];
+        for (int i = 0; i < DomeLayout.Length; i++)
+        {
+            centers[i] = baseXZ + DomeLayout[i].RelXZ;
+        }
+
         ArrayMesh? domeMain = GlbAssetLoaderV2.LoadCalibratedMesh(
             "res://assets/models_b2/b2_mars_dome_lod0.glb",
-            GlbAssetLoaderV2.ColonyDomeB2 with { TargetHeight = 3.65f });
+            GlbAssetLoaderV2.ColonyDomeB2 with { TargetHeight = 3.55f });
         ArrayMesh? domeSide = GlbAssetLoaderV2.LoadCalibratedMesh(
             "res://assets/models_b2/b2_mars_dome_lod0.glb",
-            GlbAssetLoaderV2.ColonyDomeB2 with { TargetHeight = 2.45f });
+            GlbAssetLoaderV2.ColonyDomeB2 with { TargetHeight = 2.40f });
 
         if (domeMain is null)
         {
-            return;
+            return centers;
         }
 
         var outpost = new Node3D { Name = "ColonyOutpostDomesV2" };
         root.AddChild(outpost);
 
-        PlaceDome(outpost, snapshot, "PrimaryHabitatDome", domeMain, baseXZ + new Vector2(-0.85f, -0.55f), yawDeg: 28f);
-        if (domeSide is not null)
+        for (int i = 0; i < DomeLayout.Length; i++)
         {
-            PlaceDome(outpost, snapshot, "HydroponicsDome", domeSide, baseXZ + new Vector2(2.85f, 0.55f), yawDeg: -38f);
-            PlaceDome(outpost, snapshot, "ResearchDome", domeSide, baseXZ + new Vector2(-3.35f, 1.45f), yawDeg: 64f);
+            (_, float yawDeg, bool isMain, string name) = DomeLayout[i];
+            ArrayMesh? mesh = isMain ? domeMain : domeSide;
+            if (mesh is null) continue;
+            PlaceDome(outpost, snapshot, name, mesh, centers[i], yawDeg);
         }
 
-        // Shadowless warm outpost beacon light (amber on Mars/Moon, cyan-teal on Exoplanet)
         Color beaconColor = snapshot.Theme == WorldThemeV2.Exoplanet
             ? new Color(0.32f, 0.96f, 0.94f)
             : new Color(1.0f, 0.78f, 0.46f);
         outpost.AddChild(new OmniLight3D
         {
             Name = "OutpostBeaconLightV2",
-            Position = new Vector3(baseXZ.X, snapshot.SampleHeight(baseXZ.X, baseXZ.Y) + 2.8f, baseXZ.Y),
+            Position = new Vector3(baseXZ.X, snapshot.SampleHeight(baseXZ.X, baseXZ.Y) + 3.2f, baseXZ.Y),
             LightColor = beaconColor,
-            LightEnergy = 2.6f,
-            OmniRange = 14.0f,
-            OmniAttenuation = 1.4f,
+            LightEnergy = 2.5f,
+            OmniRange = 18.0f,
+            OmniAttenuation = 1.35f,
             ShadowEnabled = false,
         });
+
+        return centers;
     }
 
     private static void BuildExoplanetSporeForests(
         Node3D root,
         WorldRenderSnapshotV2 snapshot,
         Vector2 baseXZ,
+        Vector2[] domeCenters,
         ref DeterministicRngV2 rng)
     {
         ArrayMesh? sporeMesh = GlbAssetLoaderV2.LoadCalibratedMesh(
             "res://assets/models_b2/b2_exo_spore_tree_lod0.glb",
-            GlbAssetLoaderV2.ExoBiolumB2 with { TargetHeight = 3.85f });
-        if (sporeMesh is null)
-        {
-            return;
-        }
+            GlbAssetLoaderV2.ExoBiolumB2 with { TargetHeight = 3.70f });
+        if (sporeMesh is null) return;
 
         var chunks = CreateChunks();
+        var placedPositions = new List<Vector2>(256);
+        const float minSpacingSq = 5.8f * 5.8f;
 
-        // Curated glowing spore trees framing the Exoplanet expedition base
+        // Airy scenic alien grove framing the wide bioluminescent clearing (12-17m out)
         Vector2[] curated =
         [
-            baseXZ + new Vector2(-6.2f, -3.2f),
-            baseXZ + new Vector2(-4.8f, -5.8f),
-            baseXZ + new Vector2(5.6f, -4.4f),
-            baseXZ + new Vector2(6.8f, -1.2f),
-            baseXZ + new Vector2(-7.4f, 1.8f),
-            baseXZ + new Vector2(5.2f, 3.8f),
+            baseXZ + new Vector2(-13.8f, -6.5f),
+            baseXZ + new Vector2(-9.2f, -12.4f),
+            baseXZ + new Vector2(13.6f, -9.8f),
+            baseXZ + new Vector2(15.2f,  1.2f),
+            baseXZ + new Vector2(-14.8f,  6.4f),
         ];
         foreach (Vector2 p in curated)
         {
             float h = snapshot.SampleHeight(p.X, p.Y);
-            if (h < snapshot.WaterLevel + 0.12f) continue;
-            float s = rng.Range(0.88f, 1.24f);
-            Basis b = Basis.FromEuler(new Vector3(0f, rng.Range(0f, MathF.Tau), 0f)).Scaled(new Vector3(s, s * rng.Range(0.95f, 1.18f), s));
+            if (h < snapshot.WaterLevel + 0.14f) continue;
+            float s = rng.Range(0.88f, 1.18f);
+            Basis b = Basis.FromEuler(new Vector3(0f, rng.Range(0f, MathF.Tau), 0f)).Scaled(new Vector3(s, s * rng.Range(0.95f, 1.15f), s));
             chunks[ResolveChunkIndex(p, snapshot)].Add(new Transform3D(b, new Vector3(p.X, h - 0.10f, p.Y)));
+            placedPositions.Add(p);
         }
 
         for (int row = 0; row < snapshot.GridHeight; row++)
@@ -114,70 +129,68 @@ internal static class ExoticWorldSceneryV2Builder
             for (int col = 0; col < snapshot.GridWidth; col++)
             {
                 TerrainKind tk = snapshot.GetTerrainAtOffset(col, row);
-                int count = tk switch
+                bool spawn = tk switch
                 {
-                    TerrainKind.Forest or TerrainKind.Jungle => 2,
-                    TerrainKind.Grassland or TerrainKind.Plains => rng.NextFloat() < 0.42f ? 1 : 0,
-                    _ => 0,
+                    TerrainKind.Forest or TerrainKind.Jungle => rng.NextFloat() < 0.62f,
+                    TerrainKind.Grassland or TerrainKind.Plains => rng.NextFloat() < 0.20f,
+                    _ => false,
                 };
-                if (count == 0) continue;
+                if (!spawn) continue;
 
                 Vector2 center = snapshot.OffsetToWorldXZ(col, row);
-                int cIdx = ResolveChunkIndex(center, snapshot);
-                for (int k = 0; k < count; k++)
-                {
-                    float a = rng.Range(0f, MathF.Tau);
-                    float d = rng.Range(0.25f, snapshot.HexRadius * 0.78f);
-                    Vector2 p = center + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * d);
-                    if (IsInBaseSightline(p, baseXZ)) continue;
+                float a = rng.Range(0f, MathF.Tau);
+                Vector2 p = center + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * rng.Range(0.2f, snapshot.HexRadius * 0.72f));
 
-                    float h = snapshot.SampleHeight(p.X, p.Y);
-                    if (h < snapshot.WaterLevel + 0.22f || h > 5.0f) continue;
+                if (IsInOpenCompoundZone(p, baseXZ, domeCenters, compoundRadius: 12.5f)) continue;
+                if (IsTooClose(p, placedPositions, minSpacingSq)) continue;
 
-                    float s = rng.Range(0.75f, 1.32f);
-                    Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.05f, 0.05f), rng.Range(0f, MathF.Tau), rng.Range(-0.05f, 0.05f)))
-                        .Scaled(new Vector3(s, s * rng.Range(0.92f, 1.22f), s));
-                    chunks[cIdx].Add(new Transform3D(b, new Vector3(p.X, h - 0.12f, p.Y)));
-                }
+                float h = snapshot.SampleHeight(p.X, p.Y);
+                if (h < snapshot.WaterLevel + 0.24f || h > 5.0f) continue;
+
+                float s = rng.Range(0.76f, 1.24f);
+                Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.04f, 0.04f), rng.Range(0f, MathF.Tau), rng.Range(-0.04f, 0.04f)))
+                    .Scaled(new Vector3(s, s * rng.Range(0.92f, 1.18f), s));
+                chunks[ResolveChunkIndex(p, snapshot)].Add(new Transform3D(b, new Vector3(p.X, h - 0.12f, p.Y)));
+                placedPositions.Add(p);
             }
         }
 
-        EmitChunks(root, "ExoSporeTree", sporeMesh, chunks, castShadows: true, visEnd: 95.0f);
+        EmitChunks(root, "ExoSporeTree", sporeMesh, chunks, castShadows: true, visEnd: 98.0f);
     }
 
     private static void BuildExoplanetCrystalSpires(
         Node3D root,
         WorldRenderSnapshotV2 snapshot,
         Vector2 baseXZ,
+        Vector2[] domeCenters,
         ref DeterministicRngV2 rng)
     {
         ArrayMesh? crystalMesh = GlbAssetLoaderV2.LoadCalibratedMesh(
             "res://assets/models_b2/b2_exo_crystal_lod0.glb",
-            GlbAssetLoaderV2.ExoBiolumB2 with { TargetHeight = 2.65f, BrightnessLift = 1.32f });
-        if (crystalMesh is null)
-        {
-            return;
-        }
+            GlbAssetLoaderV2.ExoBiolumB2 with { TargetHeight = 2.45f, BrightnessLift = 1.32f });
+        if (crystalMesh is null) return;
 
         var chunks = CreateChunks();
+        var placedPositions = new List<Vector2>(192);
+        const float minSpacingSq = 4.8f * 4.8f;
 
-        // Curated glowing turquoise/amethyst crystal clusters near the expedition outpost
+        // Dignified outer crystal spire landmarks framing the glowing clearing
         Vector2[] curated =
         [
-            baseXZ + new Vector2(4.6f, -1.6f),
-            baseXZ + new Vector2(-5.2f, -1.2f),
-            baseXZ + new Vector2(1.4f, -4.6f),
-            baseXZ + new Vector2(-2.2f, -5.2f),
-            baseXZ + new Vector2(4.2f, 2.8f),
+            baseXZ + new Vector2( 11.8f, -1.4f),
+            baseXZ + new Vector2(-11.4f, -2.6f),
+            baseXZ + new Vector2(  2.2f, -12.0f),
+            baseXZ + new Vector2( 10.2f,  7.6f),
         ];
         foreach (Vector2 p in curated)
         {
             float h = snapshot.SampleHeight(p.X, p.Y);
-            if (h < snapshot.WaterLevel + 0.08f) continue;
-            float s = rng.Range(0.85f, 1.35f);
-            Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.08f, 0.08f), rng.Range(0f, MathF.Tau), rng.Range(-0.08f, 0.08f)))
-                .Scaled(new Vector3(s, s * rng.Range(0.95f, 1.28f), s));
+            if (h < snapshot.WaterLevel + 0.10f) continue;
+            float s = rng.Range(0.85f, 1.22f);
+            Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.06f, 0.06f), rng.Range(0f, MathF.Tau), rng.Range(-0.06f, 0.06f)))
+                .Scaled(new Vector3(s, s * rng.Range(0.95f, 1.22f), s));
             chunks[ResolveChunkIndex(p, snapshot)].Add(new Transform3D(b, new Vector3(p.X, h - 0.08f, p.Y)));
+            placedPositions.Add(p);
         }
 
         for (int row = 0; row < snapshot.GridHeight; row++)
@@ -185,24 +198,27 @@ internal static class ExoticWorldSceneryV2Builder
             for (int col = 0; col < snapshot.GridWidth; col++)
             {
                 TerrainKind tk = snapshot.GetTerrainAtOffset(col, row);
-                bool spawn = tk is TerrainKind.Hills or TerrainKind.Mountain or TerrainKind.Volcano ||
-                             (tk is TerrainKind.Grassland or TerrainKind.Plains && rng.NextFloat() < 0.24f);
+                bool spawn = (tk is TerrainKind.Hills or TerrainKind.Mountain or TerrainKind.Volcano && rng.NextFloat() < 0.60f) ||
+                             (tk is TerrainKind.Grassland or TerrainKind.Plains && rng.NextFloat() < 0.12f);
                 if (!spawn) continue;
 
                 Vector2 center = snapshot.OffsetToWorldXZ(col, row);
-                if (IsInBaseSightline(center, baseXZ)) continue;
-
                 float a = rng.Range(0f, MathF.Tau);
                 Vector2 p = center + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * rng.Range(0.2f, snapshot.HexRadius * 0.7f));
+
+                if (IsInOpenCompoundZone(p, baseXZ, domeCenters, compoundRadius: 11.8f)) continue;
+                if (IsTooClose(p, placedPositions, minSpacingSq)) continue;
+
                 float h = snapshot.SampleHeight(p.X, p.Y);
-                if (h < snapshot.WaterLevel + 0.14f) continue;
+                if (h < snapshot.WaterLevel + 0.16f) continue;
 
                 float s = tk is TerrainKind.Mountain or TerrainKind.Volcano
-                    ? rng.Range(1.15f, 1.75f)
-                    : rng.Range(0.68f, 1.25f);
-                Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.10f, 0.10f), rng.Range(0f, MathF.Tau), rng.Range(-0.10f, 0.10f)))
-                    .Scaled(new Vector3(s, s * rng.Range(0.95f, 1.35f), s));
+                    ? rng.Range(1.10f, 1.55f)
+                    : rng.Range(0.68f, 1.15f);
+                Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.08f, 0.08f), rng.Range(0f, MathF.Tau), rng.Range(-0.08f, 0.08f)))
+                    .Scaled(new Vector3(s, s * rng.Range(0.95f, 1.25f), s));
                 chunks[ResolveChunkIndex(p, snapshot)].Add(new Transform3D(b, new Vector3(p.X, h - 0.10f, p.Y)));
+                placedPositions.Add(p);
             }
         }
 
@@ -213,6 +229,7 @@ internal static class ExoticWorldSceneryV2Builder
         Node3D root,
         WorldRenderSnapshotV2 snapshot,
         Vector2 baseXZ,
+        Vector2[] domeCenters,
         Color rockTint,
         ref DeterministicRngV2 rng)
     {
@@ -233,22 +250,25 @@ internal static class ExoticWorldSceneryV2Builder
         if (rock1 is null) return;
 
         var chunks = CreateChunks();
+        var placedPositions = new List<Vector2>(256);
+        const float minSpacingSq = 5.2f * 5.2f;
 
-        // Curated hero-framing boulders near the colony outpost
+        // Loose natural outer-rim boulder clusters (13-17m away so sunlit dunes breathe!)
         Vector2[] curated =
         [
-            baseXZ + new Vector2(-5.4f, -3.4f),
-            baseXZ + new Vector2(5.2f, -3.0f),
-            baseXZ + new Vector2(6.4f, 1.8f),
-            baseXZ + new Vector2(-6.2f, 2.4f),
+            baseXZ + new Vector2(-13.2f, -7.8f),
+            baseXZ + new Vector2( 14.5f, -7.2f),
+            baseXZ + new Vector2( 13.8f,  6.2f),
+            baseXZ + new Vector2(-13.6f,  8.4f),
         ];
         foreach (Vector2 p in curated)
         {
             float h = snapshot.SampleHeight(p.X, p.Y);
             if (snapshot.Theme == WorldThemeV2.Exoplanet && h < snapshot.WaterLevel + 0.15f) continue;
-            float s = rng.Range(1.2f, 2.2f);
+            float s = rng.Range(1.25f, 2.05f);
             Basis b = Basis.FromEuler(new Vector3(0f, rng.Range(0f, MathF.Tau), 0f)).Scaled(new Vector3(s * 1.25f, s * 0.85f, s));
             chunks[ResolveChunkIndex(p, snapshot)].Add(new Transform3D(b, new Vector3(p.X, h - 0.25f, p.Y)));
+            placedPositions.Add(p);
         }
 
         for (int row = 0; row < snapshot.GridHeight; row++)
@@ -257,22 +277,24 @@ internal static class ExoticWorldSceneryV2Builder
             {
                 TerrainKind tk = snapshot.GetTerrainAtOffset(col, row);
                 bool spawn = tk is TerrainKind.Mountain or TerrainKind.Hills or TerrainKind.Volcano ||
-                             (snapshot.Theme is WorldThemeV2.Mars or WorldThemeV2.Moon && rng.NextFloat() < 0.28f);
+                             (snapshot.Theme is WorldThemeV2.Mars or WorldThemeV2.Moon && rng.NextFloat() < 0.16f);
                 if (!spawn) continue;
 
                 Vector2 center = snapshot.OffsetToWorldXZ(col, row);
-                if (IsInBaseSightline(center, baseXZ)) continue;
+                if (IsInOpenCompoundZone(center, baseXZ, domeCenters, compoundRadius: 11.8f)) continue;
+                if (IsTooClose(center, placedPositions, minSpacingSq)) continue;
 
                 float h = snapshot.SampleHeight(center.X, center.Y);
                 if (snapshot.Theme == WorldThemeV2.Exoplanet && h < snapshot.WaterLevel + 0.25f) continue;
 
                 bool isMtn = tk is TerrainKind.Mountain or TerrainKind.Volcano;
-                float sx = isMtn ? rng.Range(2.4f, 3.8f) : rng.Range(1.1f, 2.1f);
-                float sy = isMtn ? rng.Range(2.0f, 3.4f) : rng.Range(0.75f, 1.45f);
-                float sz = isMtn ? rng.Range(2.1f, 3.3f) : rng.Range(1.0f, 1.9f);
+                float sx = isMtn ? rng.Range(2.4f, 3.8f) : rng.Range(1.1f, 2.0f);
+                float sy = isMtn ? rng.Range(2.0f, 3.4f) : rng.Range(0.75f, 1.35f);
+                float sz = isMtn ? rng.Range(2.1f, 3.3f) : rng.Range(1.0f, 1.8f);
                 Basis b = Basis.FromEuler(new Vector3(rng.Range(-0.08f, 0.08f), rng.Range(0f, MathF.Tau), rng.Range(-0.08f, 0.08f)))
                     .Scaled(new Vector3(sx, sy, sz));
                 chunks[ResolveChunkIndex(center, snapshot)].Add(new Transform3D(b, new Vector3(center.X, h - (sy * 0.24f), center.Y)));
+                placedPositions.Add(center);
             }
         }
 
@@ -292,9 +314,28 @@ internal static class ExoticWorldSceneryV2Builder
         });
     }
 
-    private static bool IsInBaseSightline(Vector2 p, Vector2 baseXZ) =>
-        (p - baseXZ).Length() < 5.2f ||
-        (MathF.Abs(p.X - baseXZ.X) < 5.2f && p.Y > baseXZ.Y - 0.5f && p.Y < baseXZ.Y + 9.5f);
+    private static bool IsInOpenCompoundZone(Vector2 p, Vector2 baseXZ, Vector2[] domeCenters, float compoundRadius)
+    {
+        if ((p - baseXZ).Length() < compoundRadius) return true;
+        if (MathF.Abs(p.X - baseXZ.X) < 8.5f && p.Y > baseXZ.Y - 1.0f && p.Y < baseXZ.Y + 14.0f) return true;
+
+        foreach (Vector2 dc in domeCenters)
+        {
+            if ((p - dc).Length() < 6.2f) return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsTooClose(Vector2 p, List<Vector2> existing, float minDistSq)
+    {
+        for (int i = 0; i < existing.Count; i++)
+        {
+            if ((p - existing[i]).LengthSquared() < minDistSq) return true;
+        }
+
+        return false;
+    }
 
     private static List<Transform3D>[] CreateChunks()
     {

@@ -113,13 +113,13 @@ internal static class EarthTerrainBakerV2
                     hVal = Mathf.Lerp(hVal, waterLevel - 0.22f, carve * 0.72f);
                 }
 
-                // Gentle sunlit plateau around the starting Settler tile so camp & family sit cleanly
+                // Gentle sunlit plateau around the starting Settler tile so camp & family breathe
                 float startDist = new Vector2(x - initialStartXZ.X, z - initialStartXZ.Y).Length();
-                if (startDist < 4.2f)
+                if (startDist < 7.5f)
                 {
-                    float flatT = 1.0f - Smoothstep(1.6f, 4.2f, startDist);
+                    float flatT = 1.0f - Smoothstep(3.2f, 7.5f, startDist);
                     hVal = Mathf.Lerp(hVal, 1.18f, flatT * 0.85f);
-                    dirtW += flatT * weightSum * 0.28f;
+                    dirtW += flatT * weightSum * 0.24f;
                 }
 
                 int idx = (gz * heightmapWidth) + gx;

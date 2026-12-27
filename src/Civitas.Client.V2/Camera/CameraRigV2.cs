@@ -139,10 +139,10 @@ internal sealed partial class CameraRigV2 : Node3D
                     break;
 
                 default:
-                    _desiredTarget = new Vector3(0.15f, 1.65f, -0.85f);
-                    _desiredDistance = 15.6f;
+                    _desiredTarget = new Vector3(0.4f, 1.55f, -1.1f);
+                    _desiredDistance = 21.5f;
                     _desiredYawDegrees = -10.0f;
-                    _desiredPitchDegrees = 28.0f;
+                    _desiredPitchDegrees = 29.0f;
                     break;
             }
         }
@@ -158,10 +158,10 @@ internal sealed partial class CameraRigV2 : Node3D
                     break;
 
                 case CameraPresetV2.Mid:
-                    _desiredTarget = new Vector3(_focusAnchorXZ.X, _focusAnchorY + 0.5f, _focusAnchorXZ.Y - 0.6f);
-                    _desiredDistance = 17.5f;
+                    _desiredTarget = new Vector3(_focusAnchorXZ.X, _focusAnchorY + 0.5f, _focusAnchorXZ.Y - 0.8f);
+                    _desiredDistance = 22.5f;
                     _desiredYawDegrees = -12.0f;
-                    _desiredPitchDegrees = 38.0f;
+                    _desiredPitchDegrees = 37.0f;
                     break;
 
                 case CameraPresetV2.Hero:

@@ -227,8 +227,8 @@ internal sealed class SceneryV2Builder
         var camp = new Node3D { Name = $"EarthUrSiedlung_{centerXZ.X:F0}_{centerXZ.Y:F0}" };
         parent.AddChild(camp);
 
-        Vector2 hutXZ = centerXZ + new Vector2(-0.95f, -0.65f);
-        Vector2 fireXZ = centerXZ + new Vector2(0.75f, 0.55f);
+        Vector2 hutXZ = centerXZ + new Vector2(-2.25f, -1.15f);
+        Vector2 fireXZ = centerXZ + new Vector2(1.05f, 0.75f);
 
         // B2 Ur-Huette + crackling campfire + ash disc
         BuildCampfireAshDisc(camp, snapshot, fireXZ);
@@ -236,20 +236,20 @@ internal sealed class SceneryV2Builder
 
         PlaceMeshOnTerrain(camp, snapshot, "B2NordicHut", _hutMesh, hutXZ, yawDeg: 46f, sink: 0.04f);
 
-        // Settled family warmly gathered around the hearth — Child faces Mother & camera warmly
-        PlaceMeshOnTerrain(camp, snapshot, "B2SettlerFather", _fatherMesh, centerXZ + new Vector2(0.15f, -0.25f), yawDeg: -26f, sink: 0.02f);
-        PlaceMeshOnTerrain(camp, snapshot, "B2SettlerMother", _motherMesh, centerXZ + new Vector2(-1.12f, 0.95f), yawDeg: 60f, sink: 0.02f);
-        PlaceMeshOnTerrain(camp, snapshot, "B2SettlerChild", _childMesh, centerXZ + new Vector2(-0.18f, 1.08f), yawDeg: -135f, sink: 0.02f);
-        PlaceMeshOnTerrain(camp, snapshot, "B2PackDonkey", _donkeyMesh, centerXZ + new Vector2(-2.45f, -0.15f), yawDeg: 36f, sink: 0.03f);
+        // Settled family with generous natural breathing room around the hearth
+        PlaceMeshOnTerrain(camp, snapshot, "B2SettlerFather", _fatherMesh, centerXZ + new Vector2(-0.25f, -0.55f), yawDeg: -26f, sink: 0.02f);
+        PlaceMeshOnTerrain(camp, snapshot, "B2SettlerMother", _motherMesh, centerXZ + new Vector2(-1.85f, 1.35f), yawDeg: 60f, sink: 0.02f);
+        PlaceMeshOnTerrain(camp, snapshot, "B2SettlerChild", _childMesh, centerXZ + new Vector2(-0.35f, 1.65f), yawDeg: -135f, sink: 0.02f);
+        PlaceMeshOnTerrain(camp, snapshot, "B2PackDonkey", _donkeyMesh, centerXZ + new Vector2(-4.45f, 0.45f), yawDeg: 36f, sink: 0.03f);
 
-        // 4 sunlit B2 Rune Stones framing the hearth clearing
+        // 4 sunlit B2 Rune Stones framing the wider hearth clearing
         BuildRuneStoneRing(camp, snapshot, centerXZ);
 
         // 3 split-log benches around the campfire
         StylizedCampPropsV2Builder.BuildCampPropsAt(camp, snapshot, fireXZ);
 
         // Grazing B2 sheep flock on the sunlit meadow beside the settlement
-        BuildSheepFlock(camp, snapshot, centerXZ + new Vector2(-3.2f, -2.0f));
+        BuildSheepFlock(camp, snapshot, centerXZ + new Vector2(-5.4f, -3.2f));
     }
 
     private void BuildHeroSettlementAndFamily(Node3D root, WorldRenderSnapshotV2 snapshot)
@@ -274,10 +274,10 @@ internal sealed class SceneryV2Builder
 
         (Vector2 relXZ, float yawDeg, Vector3 scale, float leanX, float leanZ)[] stones =
         [
-            (new(-2.45f,  1.25f),  16f, new(0.92f, 0.86f, 0.88f),  3.2f, -2.5f),
-            (new(-1.35f,  2.85f), -18f, new(1.04f, 0.94f, 0.96f), -2.8f,  3.4f),
-            (new( 2.15f,  2.15f), -56f, new(0.88f, 1.04f, 0.92f),  3.6f,  2.2f),
-            (new( 2.35f, -0.95f), -78f, new(1.08f, 1.12f, 1.00f), -2.4f, -3.5f),
+            (new(-4.15f,  2.45f),  16f, new(0.92f, 0.86f, 0.88f),  3.2f, -2.5f),
+            (new(-1.85f,  4.85f), -18f, new(1.04f, 0.94f, 0.96f), -2.8f,  3.4f),
+            (new( 4.25f,  3.45f), -56f, new(0.88f, 1.04f, 0.92f),  3.6f,  2.2f),
+            (new( 3.95f, -2.45f), -78f, new(1.08f, 1.12f, 1.00f), -2.4f, -3.5f),
         ];
 
         var mm = new MultiMesh

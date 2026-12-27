@@ -84,9 +84,9 @@ internal static class StylizedCampPropsV2Builder
         StandardMaterial3D timberLight = CreatePaintedWoodMaterial(new Color(1.02f, 0.90f, 0.74f), roughness: 0.84f);
         StandardMaterial3D timberDark = CreatePaintedWoodMaterial(new Color(0.76f, 0.64f, 0.52f), roughness: 0.88f);
 
-        BuildSplitLogBench(props, snapshot, fireXZ + new Vector2(1.05f, -0.78f), yawDeg: 36f, timberLight, timberDark);
-        BuildSplitLogBench(props, snapshot, fireXZ + new Vector2(1.48f, 0.25f), yawDeg: 92f, timberLight, timberDark);
-        BuildSplitLogBench(props, snapshot, fireXZ + new Vector2(0.72f, 1.25f), yawDeg: 146f, timberLight, timberDark);
+        BuildSplitLogBench(props, snapshot, fireXZ + new Vector2(1.55f, -1.35f), yawDeg: 38f, timberLight, timberDark);
+        BuildSplitLogBench(props, snapshot, fireXZ + new Vector2(2.25f, 0.35f), yawDeg: 92f, timberLight, timberDark);
+        BuildSplitLogBench(props, snapshot, fireXZ + new Vector2(1.15f, 1.95f), yawDeg: 148f, timberLight, timberDark);
     }
 
     internal static StandardMaterial3D CreatePaintedWoodMaterial(Color tint, float roughness)
