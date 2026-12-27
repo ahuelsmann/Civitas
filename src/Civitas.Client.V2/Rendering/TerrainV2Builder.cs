@@ -5,33 +5,13 @@ namespace Civitas.Client.V2.Rendering;
 
 internal sealed class TerrainV2Builder
 {
-    private const int TextureLayerSize = 1024;
-
-    private static readonly string[] AlbedoPaths =
-    [
-        "res://assets/textures/biomes/nordic_moss_albedo.jpg",
-        "res://assets/textures/biomes/nordic_mud_albedo.jpg",
-        "res://assets/textures/biomes/plains_albedo.webp",
-        "res://assets/textures/biomes/snow_ice_albedo.webp",
-        "res://assets/textures/biomes/nordic_cliff_albedo.jpg",
-    ];
-
-    private static readonly string[] NormalPaths =
-    [
-        "res://assets/textures/biomes/nordic_moss_normal.jpg",
-        "res://assets/textures/biomes/nordic_mud_normal.jpg",
-        "res://assets/textures/biomes/plains_normal.webp",
-        "res://assets/textures/biomes/snow_ice_normal.webp",
-        "res://assets/textures/biomes/nordic_cliff_normal.jpg",
-    ];
-
     public ShaderMaterial? TerrainMaterial { get; private set; }
 
     public Node3D BuildTerrainAndWater(WorldRenderSnapshotV2 snapshot)
     {
         var root = new Node3D { Name = "TerrainAndWaterV2" };
 
-        var terrainMesh = BuildContinuousTerrainMesh(snapshot);
+        ArrayMesh terrainMesh = BuildContinuousTerrainMesh(snapshot);
         TerrainMaterial = BuildTerrainMaterial(snapshot);
         var terrainInstance = new MeshInstance3D
         {
@@ -42,9 +22,12 @@ internal sealed class TerrainV2Builder
         };
         root.AddChild(terrainInstance);
 
-        var waterMesh = BuildRiverWaterMesh(snapshot);
+        ArrayMesh waterMesh = BuildRiverWaterMesh(snapshot);
         var waterShader = GD.Load<Shader>("res://Shaders/river_water_v2.gdshader");
         var waterMat = new ShaderMaterial { Shader = waterShader };
+        waterMat.SetShaderParameter("ford_center", snapshot.FordCenterXZ);
+        waterMat.SetShaderParameter("riffle_center", snapshot.RiffleCenterXZ);
+
         var waterInstance = new MeshInstance3D
         {
             Name = "NordicRiverWaterV2",
@@ -59,7 +42,7 @@ internal sealed class TerrainV2Builder
 
     public void SetHexGridVisible(bool visible)
     {
-        TerrainMaterial?.SetShaderParameter("hex_grid_alpha", visible ? 0.15f : 0.0f);
+        TerrainMaterial?.SetShaderParameter("hex_grid_alpha", visible ? 0.16f : 0.0f);
     }
 
     private static ArrayMesh BuildContinuousTerrainMesh(WorldRenderSnapshotV2 snapshot)
@@ -123,7 +106,7 @@ internal sealed class TerrainV2Builder
 
     private static ArrayMesh BuildRiverWaterMesh(WorldRenderSnapshotV2 snapshot)
     {
-        const int waterRes = 96;
+        const int waterRes = 112;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
 
@@ -139,7 +122,7 @@ internal sealed class TerrainV2Builder
                 float u = gx / (float)(waterRes - 1);
                 float x = Mathf.Lerp(snapshot.WorldMinX, snapshot.WorldMaxX, u);
                 float terrainH = snapshot.SampleHeight(x, z);
-                float depth = Mathf.Clamp((snapshot.WaterLevel - terrainH) / 0.78f, 0f, 1f);
+                float depth = Mathf.Clamp((snapshot.WaterLevel - terrainH) / 0.62f, 0f, 1f);
                 int idx = (gz * waterRes) + gx;
                 gridPos[idx] = new Vector3(x, snapshot.WaterLevel, z);
                 gridDepth[idx] = depth;
@@ -155,7 +138,6 @@ internal sealed class TerrainV2Builder
                 int i01 = i00 + waterRes;
                 int i11 = i01 + 1;
 
-                // Only emit water quads where at least one corner is submerged or shoreline
                 if (gridDepth[i00] <= 0.001f && gridDepth[i10] <= 0.001f &&
                     gridDepth[i01] <= 0.001f && gridDepth[i11] <= 0.001f)
                 {
@@ -187,12 +169,8 @@ internal sealed class TerrainV2Builder
         var shader = GD.Load<Shader>("res://Shaders/terrain_v2.gdshader");
         var mat = new ShaderMaterial { Shader = shader };
 
-        Texture2DArray albedoArr = BuildTextureArray(AlbedoPaths, new Color(0.28f, 0.34f, 0.22f));
-        Texture2DArray normalArr = BuildTextureArray(NormalPaths, new Color(0.5f, 0.5f, 1.0f));
         ImageTexture splatTex = BuildSplatmapTexture(snapshot);
 
-        mat.SetShaderParameter("albedo_array", albedoArr);
-        mat.SetShaderParameter("normal_array", normalArr);
         mat.SetShaderParameter("splat_map", splatTex);
         mat.SetShaderParameter("water_level", snapshot.WaterLevel);
         mat.SetShaderParameter("world_min_x", snapshot.WorldMinX);
@@ -218,57 +196,5 @@ internal sealed class TerrainV2Builder
         }
 
         return ImageTexture.CreateFromImage(img);
-    }
-
-    private static Texture2DArray BuildTextureArray(string[] resPaths, Color fallbackColor)
-    {
-        var images = new Godot.Collections.Array<Image>();
-        foreach (string resPath in resPaths)
-        {
-            Image img = LoadOrFallbackImage(resPath, fallbackColor);
-            if (img.IsCompressed())
-            {
-                _ = img.Decompress();
-            }
-
-            if (img.GetFormat() != Image.Format.Rgba8)
-            {
-                img.Convert(Image.Format.Rgba8);
-            }
-
-            if (img.GetWidth() != TextureLayerSize || img.GetHeight() != TextureLayerSize)
-            {
-                img.Resize(TextureLayerSize, TextureLayerSize, Image.Interpolation.Bilinear);
-            }
-
-            _ = img.GenerateMipmaps();
-            images.Add(img);
-        }
-
-        var array = new Texture2DArray();
-        Error err = array.CreateFromImages(images);
-        if (err != Error.Ok)
-        {
-            GD.PushWarning($"TerrainV2Builder: Texture2DArray creation returned {err}");
-        }
-
-        return array;
-    }
-
-    private static Image LoadOrFallbackImage(string resPath, Color fallbackColor)
-    {
-        string globalPath = ProjectSettings.GlobalizePath(resPath);
-        if (System.IO.File.Exists(globalPath))
-        {
-            var img = new Image();
-            if (img.Load(globalPath) == Error.Ok)
-            {
-                return img;
-            }
-        }
-
-        var fallback = Image.CreateEmpty(64, 64, false, Image.Format.Rgba8);
-        fallback.Fill(fallbackColor);
-        return fallback;
     }
 }

@@ -1,12 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-uniform sampler2DArray albedo_array : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2DArray normal_array : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D splat_map : filter_linear, repeat_disable;
 
-uniform float uv_scale = 0.24;
-uniform float cliff_uv_scale = 0.22;
 uniform float water_level = 0.25;
 uniform float world_min_x = -38.0;
 uniform float world_max_x = 38.0;
@@ -14,6 +10,18 @@ uniform float world_min_z = -36.0;
 uniform float world_max_z = 36.0;
 uniform float hex_radius = 1.65;
 uniform float hex_grid_alpha = 0.0;
+
+// B2 Civ VI Sunlit Palette
+uniform vec3 grass_sunlit : source_color = vec3(0.463, 0.631, 0.227);   // #76a13a
+uniform vec3 grass_deep : source_color = vec3(0.310, 0.482, 0.200);     // #4f7b33
+uniform vec3 grass_warm : source_color = vec3(0.565, 0.678, 0.255);     // sunlit chartreuse
+uniform vec3 forest_floor : source_color = vec3(0.245, 0.405, 0.185);   // cool pine meadow
+uniform vec3 dirt_light : source_color = vec3(0.761, 0.612, 0.420);     // #c29c6b
+uniform vec3 dirt_deep : source_color = vec3(0.639, 0.482, 0.294);      // #a37b4b
+uniform vec3 cliff_light : source_color = vec3(0.651, 0.671, 0.690);    // #a6abb0
+uniform vec3 cliff_shadow : source_color = vec3(0.404, 0.459, 0.518);   // #677584
+uniform vec3 snow_color : source_color = vec3(0.933, 0.957, 0.980);     // #eef4fa
+uniform vec3 snow_shadow : source_color = vec3(0.780, 0.855, 0.930);    // cool alpine snow tint
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -34,6 +42,14 @@ float value_noise(vec2 p) {
 	float c = hash21(i + vec2(0.0, 1.0));
 	float d = hash21(i + vec2(1.0, 1.0));
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float painterly_fbm(vec2 p) {
+	float v = 0.0;
+	v += 0.55 * value_noise(p);
+	v += 0.30 * value_noise(p * 2.07 + vec2(13.4, 7.1));
+	v += 0.15 * value_noise(p * 4.13 - vec2(5.2, 19.8));
+	return v;
 }
 
 float hex_edge_factor(vec2 xz, float r) {
@@ -72,99 +88,69 @@ void vertex() {
 
 void fragment() {
 	vec3 wn = normalize(v_world_normal);
-	vec2 base_uv = v_world_pos.xz * uv_scale;
+	vec2 xz = v_world_pos.xz;
 
-	// Dual-scale macro noise eliminates visible tiling and drives micro-AO variation
-	float macro_a = value_noise(v_world_pos.xz * 0.11);
-	float macro_b = value_noise(v_world_pos.xz * 0.35 + vec2(17.3, 9.1));
-	float macro_mix = macro_a * 0.65 + macro_b * 0.35;
-	float macro_tint = mix(0.82, 1.12, macro_mix);
+	// Smooth multi-scale painterly brushwork (zero noisy speckle)
+	float brush_large = painterly_fbm(xz * 0.14);
+	float brush_med = painterly_fbm(xz * 0.42 + vec2(21.7, -9.3));
+	float brush_soft = value_noise(xz * 1.15 + vec2(4.1, 11.6));
 
-	// Sample RGBA biome splatmap: R=damp Nordic moss, G=pine forest floor, B=damp Nordic earth, A=frost/snow
+	// Splatmap: R = sunlit meadow grass, G = pine forest meadow, B = golden-ochre dirt path/clearing, A = alpine snow
 	vec4 splat = texture(splat_map, v_splat_uv);
 	vec4 w = splat / max(splat.r + splat.g + splat.b + splat.a, 0.0001);
 
-	vec3 ground_albedo = vec3(0.0);
-	vec3 ground_normal = vec3(0.0);
-	float used_w = 0.0;
+	// 1. Sunlit emerald / warm-olive meadow grass with painterly variation
+	vec3 grass_col = mix(grass_deep, grass_sunlit, smoothstep(0.24, 0.78, brush_large));
+	grass_col = mix(grass_col, grass_warm, smoothstep(0.54, 0.88, brush_med) * 0.48);
+	grass_col *= mix(0.93, 1.06, brush_soft);
 
-	// Strict sparse branch-gating (> 0.06) cuts fragment bandwidth for 60+ FPS Strategic on Radeon 860M
-	if (w.r > 0.06) {
-		ground_albedo += texture(albedo_array, vec3(base_uv, 0.0)).rgb * vec3(0.45, 0.58, 0.36) * w.r;
-		ground_normal += texture(normal_array, vec3(base_uv, 0.0)).rgb * w.r;
-		used_w += w.r;
-	}
-	if (w.g > 0.06) {
-		vec2 uv1 = base_uv * 1.12;
-		ground_albedo += texture(albedo_array, vec3(uv1, 1.0)).rgb * vec3(0.35, 0.39, 0.34) * w.g;
-		ground_normal += texture(normal_array, vec3(uv1, 1.0)).rgb * w.g;
-		used_w += w.g;
-	}
-	if (w.b > 0.06) {
-		vec2 uv2 = base_uv * 1.25;
-		// Cool damp Nordic earth (desaturated slate-umber, zero terracotta)
-		ground_albedo += texture(albedo_array, vec3(uv2, 2.0)).rgb * vec3(0.39, 0.37, 0.34) * w.b;
-		ground_normal += texture(normal_array, vec3(uv2, 2.0)).rgb * w.b;
-		used_w += w.b;
-	}
-	if (w.a > 0.06) {
-		vec2 uv3 = base_uv * 0.90;
-		ground_albedo += texture(albedo_array, vec3(uv3, 3.0)).rgb * vec3(0.84, 0.90, 0.96) * w.a;
-		ground_normal += texture(normal_array, vec3(uv3, 3.0)).rgb * w.a;
-		used_w += w.a;
-	}
+	// 2. Deeper lush pine-slope meadow
+	vec3 forest_col = mix(forest_floor, grass_deep, smoothstep(0.30, 0.76, brush_med));
 
-	float inv_w = 1.0 / max(used_w, 0.0001);
-	vec3 final_albedo = ground_albedo * inv_w * macro_tint;
-	vec3 final_normal = ground_normal * inv_w;
+	// 3. Warm golden-ochre winding dirt path & camp clearing with soft worn center
+	float dirt_var = smoothstep(0.22, 0.82, brush_med * 0.7 + brush_soft * 0.3);
+	vec3 dirt_col = mix(dirt_deep, dirt_light, dirt_var);
 
-	// Biplanar slate-granite cliff projection on slopes > 35 degrees
+	// 4. Crisp sunlit alpine snow with cool blue-tint variation
+	vec3 snow_col = mix(snow_shadow, snow_color, smoothstep(0.25, 0.75, brush_large));
+
+	vec3 ground_col =
+		grass_col * w.r +
+		forest_col * w.g +
+		dirt_col * w.b +
+		snow_col * w.a;
+
+	// Clean faceted stylized granite cliff transition on steeper slopes
 	float slope = 1.0 - clamp(wn.y, 0.0, 1.0);
-	float cliff_mask = smoothstep(0.17, 0.36, slope);
-
-	if (cliff_mask > 0.04) {
-		vec2 xz_w = max(abs(wn.xz), vec2(0.001));
-		xz_w *= xz_w;
-		xz_w /= max(xz_w.x + xz_w.y, 0.0001);
-
-		vec2 uv_x = v_world_pos.zy * cliff_uv_scale;
-		vec2 uv_z = v_world_pos.xy * cliff_uv_scale;
-
-		vec3 cliff_albedo =
-			texture(albedo_array, vec3(uv_x, 4.0)).rgb * xz_w.x +
-			texture(albedo_array, vec3(uv_z, 4.0)).rgb * xz_w.y;
-		vec3 cliff_normal =
-			texture(normal_array, vec3(uv_x, 4.0)).rgb * xz_w.x +
-			texture(normal_array, vec3(uv_z, 4.0)).rgb * xz_w.y;
-
-		cliff_albedo *= vec3(0.50, 0.56, 0.64) * macro_tint;
-		final_albedo = mix(final_albedo, cliff_albedo, cliff_mask);
-		final_normal = mix(final_normal, cliff_normal, cliff_mask);
+	float cliff_mask = smoothstep(0.18, 0.38, slope);
+	if (cliff_mask > 0.01) {
+		float strata = value_noise(vec2(xz.x * 0.25 + xz.y * 0.25, v_world_pos.y * 0.85));
+		vec3 rock_col = mix(cliff_shadow, cliff_light, smoothstep(0.22, 0.78, strata * 0.65 + brush_med * 0.35));
+		// Snow clings to high cliff ledges
+		float cliff_snow = smoothstep(5.4, 8.2, v_world_pos.y) * smoothstep(0.50, 0.82, wn.y + (brush_large - 0.5) * 0.35);
+		rock_col = mix(rock_col, snow_col, cliff_snow * 0.88);
+		ground_col = mix(ground_col, rock_col, cliff_mask);
 	}
 
-	// Wet darkened riverbanks near water level
-	float bank_wet = 1.0 - smoothstep(water_level - 0.12, water_level + 0.45, v_world_pos.y);
-	final_albedo *= mix(1.0, 0.52, bank_wet);
-	float roughness = mix(0.88, 0.80, cliff_mask);
-	roughness = mix(roughness, 0.24, bank_wet * 0.85);
+	// Soft sandy-pebble riverbank edge near water level (clean, warm, never muddy black)
+	float bank_mask = 1.0 - smoothstep(water_level - 0.06, water_level + 0.36, v_world_pos.y);
+	vec3 bank_sand = mix(vec3(0.68, 0.62, 0.49), vec3(0.55, 0.53, 0.48), brush_med);
+	ground_col = mix(ground_col, bank_sand, bank_mask * 0.62 * (1.0 - cliff_mask * 0.7));
 
-	// Subtle frost/snow dusting on high cliff ledges
-	float high_frost = smoothstep(4.2, 6.8, v_world_pos.y) * smoothstep(0.62, 0.90, wn.y) * smoothstep(0.32, 0.70, macro_a);
-	if (high_frost > 0.02) {
-		final_albedo = mix(final_albedo, vec3(0.76, 0.82, 0.89), high_frost * 0.72);
-		roughness = mix(roughness, 0.74, high_frost * 0.5);
-	}
+	// Extra crisp snow cap on high peaks
+	float peak_snow = smoothstep(6.2, 9.0, v_world_pos.y + (brush_large - 0.5) * 1.8) * smoothstep(0.42, 0.78, wn.y);
+	ground_col = mix(ground_col, snow_col, peak_snow * 0.92);
 
-	// Opt-in hairline hex grid (G key toggles 0.0 <-> 0.15)
+	// Opt-in hairline hex grid (G key toggles 0.0 <-> 0.16)
 	if (hex_grid_alpha > 0.001) {
-		float edge = hex_edge_factor(v_world_pos.xz, hex_radius);
-		final_albedo = mix(final_albedo, vec3(0.80, 0.86, 0.92), edge * hex_grid_alpha);
+		float edge = hex_edge_factor(xz, hex_radius);
+		ground_col = mix(ground_col, vec3(0.95, 0.97, 0.99), edge * hex_grid_alpha);
 	}
 
-	ALBEDO = final_albedo;
-	NORMAL_MAP = final_normal;
-	NORMAL_MAP_DEPTH = mix(0.85, 1.25, cliff_mask);
-	AO = mix(0.76, 1.0, macro_mix);
-	ROUGHNESS = roughness;
+	ALBEDO = ground_col;
+	ROUGHNESS = mix(0.86, 0.78, cliff_mask);
+	ROUGHNESS = mix(ROUGHNESS, 0.52, bank_mask * 0.55);
 	METALLIC = 0.0;
+	SPECULAR = 0.22;
+	AO = mix(0.88, 1.0, brush_large);
 }

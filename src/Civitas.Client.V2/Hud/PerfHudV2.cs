@@ -50,7 +50,7 @@ internal sealed partial class PerfHudV2 : CanvasLayer
 
         var title = new Label
         {
-            Text = "CIVITAS V2 — GRAPHICS 2.0 (NORDIC VALLEY 16×16)",
+            Text = "CIVITAS V2 — STYLE B2 (TACTILE 4X NORDIC VALLEY)",
         };
         title.AddThemeColorOverride("font_color", new Color(0.95f, 0.84f, 0.56f));
         title.AddThemeFontSizeOverride("font_size", 13);
@@ -61,18 +61,19 @@ internal sealed partial class PerfHudV2 : CanvasLayer
         _metricsLabel.AddThemeFontSizeOverride("font_size", 13);
         vbox.AddChild(_metricsLabel);
 
-        _modeLabel = new Label { Text = "[1] Strategic  [2] Mid  [3] Hero  [F8] Day/Dusk  [G] Hex Grid" };
+        _modeLabel = new Label { Text = "[1] Strategic  [2] Mid  [3] Hero  [F8] Morning/Sunset  [G] Hex  [T] Tactical" };
         _modeLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.74f, 0.82f));
         _modeLabel.AddThemeFontSizeOverride("font_size", 11);
         vbox.AddChild(_modeLabel);
     }
 
-    public void UpdateModeStatus(string cameraName, string atmosphereName, bool hexGridVisible)
+    public void UpdateModeStatus(string cameraName, string atmosphereName, bool hexGridVisible, bool tacticalVisible)
     {
         string gridState = hexGridVisible ? "ON" : "OFF";
+        string tacState = tacticalVisible ? "ON" : "OFF";
         _modeLabel.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"Cam: {cameraName} | Atmo: {atmosphereName} | HexGrid: {gridState}  ([1/2/3] [F8] [G])");
+            $"Cam: {cameraName} | Atmo: {atmosphereName} | Hex: {gridState} | Tactical: {tacState}  ([1/2/3] [F8] [G] [T])");
     }
 
     public void SampleNow(double instantDeltaSeconds)

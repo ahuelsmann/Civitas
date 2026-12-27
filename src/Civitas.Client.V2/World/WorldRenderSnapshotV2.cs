@@ -35,7 +35,10 @@ internal sealed record WorldRenderSnapshotV2(
     HexCoordV2 SettlementHex,
     Vector2 SettlementCenterXZ,
     Vector2 CampfireXZ,
-    Vector2 MegalithXZ,
+    Vector2 FordCenterXZ,
+    Vector2 RiffleCenterXZ,
+    ImmutableArray<Vector2> DirtPathPoints,
+    ImmutableArray<Vector2> RiverCenterPoints,
     HexCoordV2 SettlerUnitHex,
     ImmutableArray<HexCoordV2> ReachableHexes,
     ImmutableArray<HexCoordV2> PlannedPathHexes,
@@ -85,6 +88,38 @@ internal sealed record WorldRenderSnapshotV2(
         float hD = SampleHeight(worldX, worldZ - eps);
         float hU = SampleHeight(worldX, worldZ + eps);
         return new Vector3(hL - hR, 2f * eps, hD - hU).Normalized();
+    }
+
+    public float DistanceToDirtPath(Vector2 p) => DistanceToPolyline(p, DirtPathPoints);
+
+    public float DistanceToRiver(Vector2 p) => DistanceToPolyline(p, RiverCenterPoints);
+
+    internal static float DistanceToPolyline(Vector2 p, ImmutableArray<Vector2> pts)
+    {
+        float minDist = float.MaxValue;
+        for (int i = 0; i < pts.Length - 1; i++)
+        {
+            float d = DistanceToSegment(p, pts[i], pts[i + 1]);
+            if (d < minDist)
+            {
+                minDist = d;
+            }
+        }
+
+        return minDist;
+    }
+
+    private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float lenSq = ab.LengthSquared();
+        if (lenSq < 0.0001f)
+        {
+            return (p - a).Length();
+        }
+
+        float t = Mathf.Clamp((p - a).Dot(ab) / lenSq, 0f, 1f);
+        return (p - (a + (ab * t))).Length();
     }
 }
 

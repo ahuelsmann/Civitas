@@ -24,15 +24,15 @@ internal sealed class CampfireV2Builder
         BuildAnimatedFlameRibbons(fireRoot);
         BuildEmberSparksAndSmoke(fireRoot);
 
-        // Shadowless warm amber OmniLight3D (#ff8b2c) — emotional focal point against cool Nordic mist
+        // Shadowless warm amber OmniLight3D (#ff8b2c) — cozy hearth glow without blowing out sunlit earth
         _campfireLight = new OmniLight3D
         {
             Name = "CampfireWarmLightV2",
-            Position = new Vector3(0f, 0.92f, 0f),
-            LightColor = new Color(1.0f, 0.545f, 0.173f),
-            LightEnergy = 5.4f,
-            OmniRange = 11.5f,
-            OmniAttenuation = 1.45f,
+            Position = new Vector3(0f, 0.85f, 0f),
+            LightColor = new Color(1.0f, 0.58f, 0.22f),
+            LightEnergy = 3.4f,
+            OmniRange = 9.0f,
+            OmniAttenuation = 1.55f,
             ShadowEnabled = false,
         };
         fireRoot.AddChild(_campfireLight);
@@ -50,38 +50,54 @@ internal sealed class CampfireV2Builder
         _campfireTime += (float)delta;
         float flicker = (MathF.Sin(_campfireTime * 11.3f) * 0.22f)
             + (MathF.Sin(_campfireTime * 23.7f) * 0.12f);
-        _campfireLight.LightEnergy = 5.4f + flicker;
+        _campfireLight.LightEnergy = 3.4f + flicker;
     }
 
     private static void BuildStoneRingAndLogs(Node3D fireRoot)
     {
-        var stoneMat = new StandardMaterial3D { AlbedoColor = new Color(0.24f, 0.26f, 0.27f), Roughness = 0.92f };
-        var stoneMesh = new SphereMesh { Radius = 0.13f, Height = 0.15f, RadialSegments = 8, Rings = 5, Material = stoneMat };
+        var stoneMat = new StandardMaterial3D { AlbedoColor = new Color(0.56f, 0.59f, 0.61f), Roughness = 0.86f };
+        var stoneMesh = new SphereMesh { Radius = 0.14f, Height = 0.16f, RadialSegments = 7, Rings = 4, Material = stoneMat };
+        var stoneMm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = stoneMesh,
+            InstanceCount = 11,
+        };
         for (int i = 0; i < 11; i++)
         {
             float a = i * MathF.Tau / 11f;
-            float r = 0.52f + ((i % 2) * 0.04f);
-            fireRoot.AddChild(new MeshInstance3D
-            {
-                Mesh = stoneMesh,
-                Position = new Vector3(MathF.Cos(a) * r, 0.04f, MathF.Sin(a) * r),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            });
+            float r = 0.54f + ((i % 2) * 0.04f);
+            stoneMm.SetInstanceTransform(i, new Transform3D(Basis.Identity, new Vector3(MathF.Cos(a) * r, 0.04f, MathF.Sin(a) * r)));
         }
 
-        var logMat = new StandardMaterial3D { AlbedoColor = new Color(0.14f, 0.09f, 0.06f), Roughness = 0.94f };
+        fireRoot.AddChild(new MultiMeshInstance3D
+        {
+            Name = "CampfireStonesMultiMeshV2",
+            Multimesh = stoneMm,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+
+        var logMat = new StandardMaterial3D { AlbedoColor = new Color(0.36f, 0.23f, 0.13f), Roughness = 0.90f };
         var logMesh = new CylinderMesh { TopRadius = 0.052f, BottomRadius = 0.064f, Height = 0.74f, RadialSegments = 7, Material = logMat };
+        var logMm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = logMesh,
+            InstanceCount = 5,
+        };
         for (int i = 0; i < 5; i++)
         {
             float yaw = i * (MathF.Tau / 5f);
-            fireRoot.AddChild(new MeshInstance3D
-            {
-                Mesh = logMesh,
-                Position = new Vector3(MathF.Cos(yaw) * 0.06f, 0.15f, MathF.Sin(yaw) * 0.06f),
-                Rotation = new Vector3(0.98f, yaw, 0f),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            });
+            Basis b = Basis.FromEuler(new Vector3(0.98f, yaw, 0f));
+            logMm.SetInstanceTransform(i, new Transform3D(b, new Vector3(MathF.Cos(yaw) * 0.06f, 0.15f, MathF.Sin(yaw) * 0.06f)));
         }
+
+        fireRoot.AddChild(new MultiMeshInstance3D
+        {
+            Name = "CampfireLogsMultiMeshV2",
+            Multimesh = logMm,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
     }
 
     private static void BuildEmberCoalBed(Node3D fireRoot)

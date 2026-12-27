@@ -15,10 +15,12 @@ public partial class MainV2 : Node3D
     private AtmosphereRigV2 _atmosphereRig = null!;
     private TerrainV2Builder _terrainBuilder = null!;
     private SceneryV2Builder _sceneryBuilder = null!;
+    private Node3D _tacticalOverlay = null!;
     private CameraRigV2 _cameraRig = null!;
     private PerfHudV2 _perfHud = null!;
 
     private bool _hexGridVisible;
+    private bool _tacticalOverlayVisible;
     private string? _captureOutputPath;
     private int _frameCounter;
     private double _measuredDeltaSum;
@@ -40,7 +42,9 @@ public partial class MainV2 : Node3D
         _sceneryBuilder = new SceneryV2Builder();
         AddChild(_sceneryBuilder.BuildScenery(snapshot));
 
-        AddChild(TacticalOverlayV2.BuildOverlay(snapshot));
+        _tacticalOverlay = TacticalOverlayV2.BuildOverlay(snapshot);
+        _tacticalOverlay.Visible = _tacticalOverlayVisible;
+        AddChild(_tacticalOverlay);
 
         _cameraRig = new CameraRigV2();
         AddChild(_cameraRig);
@@ -83,6 +87,12 @@ public partial class MainV2 : Node3D
             case Key.G:
                 _hexGridVisible = !_hexGridVisible;
                 _terrainBuilder.SetHexGridVisible(_hexGridVisible);
+                RefreshHudMode();
+                break;
+
+            case Key.T:
+                _tacticalOverlayVisible = !_tacticalOverlayVisible;
+                _tacticalOverlay.Visible = _tacticalOverlayVisible;
                 RefreshHudMode();
                 break;
         }
@@ -135,7 +145,11 @@ public partial class MainV2 : Node3D
 
     private void RefreshHudMode()
     {
-        _perfHud.UpdateModeStatus(_cameraRig.ActivePreset.ToString(), _atmosphereRig.CurrentPresetName, _hexGridVisible);
+        _perfHud.UpdateModeStatus(
+            _cameraRig.ActivePreset.ToString(),
+            _atmosphereRig.CurrentPresetName,
+            _hexGridVisible,
+            _tacticalOverlayVisible);
     }
 
     private static void ParseCommandLine(

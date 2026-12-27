@@ -30,49 +30,51 @@ internal sealed record AtmospherePresetV2(
     float Contrast,
     float Saturation)
 {
+    // B2 Civ VI Sunlit Morning Nordic Atmosphere
     public static readonly AtmospherePresetV2 NordicDay = new(
-        DisplayName: "Nordic Day",
-        SunPitchDegrees: -28.0f,
-        SunYawDegrees: 38.0f,
-        SunColor: new Color(0.78f, 0.85f, 0.94f),
-        SunEnergy: 1.72f,
-        ShadowOpacity: 0.68f,
-        SkyTopColor: new Color(0.14f, 0.21f, 0.30f),
-        SkyHorizonColor: new Color(0.427f, 0.502f, 0.573f),
-        GroundBottomColor: new Color(0.07f, 0.10f, 0.13f),
-        GroundHorizonColor: new Color(0.28f, 0.34f, 0.40f),
-        AmbientColor: new Color(0.36f, 0.46f, 0.58f),
-        AmbientEnergy: 0.48f,
-        FogColor: new Color(0.427f, 0.502f, 0.573f),
-        FogDepthBegin: 15.0f,
-        FogDepthEnd: 70.0f,
-        FogHeight: 2.1f,
-        FogHeightDensity: 0.085f,
-        Exposure: 1.04f,
-        Contrast: 1.15f,
-        Saturation: 1.02f);
+        DisplayName: "Sunlit Morning",
+        SunPitchDegrees: -34.0f,
+        SunYawDegrees: -48.0f,
+        SunColor: new Color(1.0f, 0.945f, 0.839f),          // #fff1d6 golden morning sun
+        SunEnergy: 1.85f,
+        ShadowOpacity: 0.64f,
+        SkyTopColor: new Color(0.333f, 0.596f, 0.847f),     // #5598d8 crisp alpine zenith
+        SkyHorizonColor: new Color(0.839f, 0.918f, 0.973f), // #d6eaf8 sunlit horizon
+        GroundBottomColor: new Color(0.34f, 0.45f, 0.36f),
+        GroundHorizonColor: new Color(0.76f, 0.85f, 0.92f),
+        AmbientColor: new Color(0.553f, 0.737f, 0.902f),    // #8dbce6 cool sky-blue shadow fill
+        AmbientEnergy: 0.62f,
+        FogColor: new Color(0.796f, 0.878f, 0.941f),        // #cbe0f0 luminous alpine haze
+        FogDepthBegin: 28.0f,
+        FogDepthEnd: 92.0f,
+        FogHeight: 0.0f,
+        FogHeightDensity: 0.0f,
+        Exposure: 1.02f,
+        Contrast: 1.04f,
+        Saturation: 1.06f);
 
+    // F8 Toggle: Warm Golden-Hour Sunset
     public static readonly AtmospherePresetV2 NordicDusk = new(
-        DisplayName: "Nordic Dusk",
-        SunPitchDegrees: -14.0f,
-        SunYawDegrees: 56.0f,
-        SunColor: new Color(1.0f, 0.70f, 0.44f),
-        SunEnergy: 1.45f,
-        ShadowOpacity: 0.76f,
-        SkyTopColor: new Color(0.08f, 0.14f, 0.24f),
-        SkyHorizonColor: new Color(0.42f, 0.36f, 0.42f),
-        GroundBottomColor: new Color(0.05f, 0.07f, 0.10f),
-        GroundHorizonColor: new Color(0.20f, 0.22f, 0.27f),
-        AmbientColor: new Color(0.28f, 0.36f, 0.50f),
-        AmbientEnergy: 0.36f,
-        FogColor: new Color(0.24f, 0.31f, 0.42f),
-        FogDepthBegin: 14.0f,
-        FogDepthEnd: 74.0f,
-        FogHeight: 1.6f,
-        FogHeightDensity: 0.068f,
-        Exposure: 0.96f,
-        Contrast: 1.15f,
-        Saturation: 1.08f);
+        DisplayName: "Golden Sunset",
+        SunPitchDegrees: -16.0f,
+        SunYawDegrees: -68.0f,
+        SunColor: new Color(1.0f, 0.72f, 0.42f),
+        SunEnergy: 1.65f,
+        ShadowOpacity: 0.72f,
+        SkyTopColor: new Color(0.18f, 0.32f, 0.56f),
+        SkyHorizonColor: new Color(0.96f, 0.68f, 0.48f),
+        GroundBottomColor: new Color(0.18f, 0.22f, 0.24f),
+        GroundHorizonColor: new Color(0.72f, 0.54f, 0.44f),
+        AmbientColor: new Color(0.46f, 0.54f, 0.74f),
+        AmbientEnergy: 0.48f,
+        FogColor: new Color(0.84f, 0.68f, 0.58f),
+        FogDepthBegin: 24.0f,
+        FogDepthEnd: 88.0f,
+        FogHeight: 0.0f,
+        FogHeightDensity: 0.0f,
+        Exposure: 0.98f,
+        Contrast: 1.06f,
+        Saturation: 1.10f);
 }
 
 internal sealed class AtmosphereRigV2
@@ -92,10 +94,10 @@ internal sealed class AtmosphereRigV2
     {
         _skyMaterial = new ProceduralSkyMaterial
         {
-            SunAngleMax = 24.0f,
-            SunCurve = 0.08f,
-            SkyCurve = 0.14f,
-            GroundCurve = 0.04f,
+            SunAngleMax = 28.0f,
+            SunCurve = 0.09f,
+            SkyCurve = 0.16f,
+            GroundCurve = 0.05f,
         };
 
         var sky = new Sky
@@ -104,35 +106,35 @@ internal sealed class AtmosphereRigV2
         };
 
         // Radeon 860M 60-FPS Standard Profile:
-        // AgX tonemapping, Half-Res SSAO, lightweight depth/height aerial mist,
+        // AgX tonemapping, light SSAO, clean alpine depth haze,
         // ZERO VolumetricFog, ZERO SSIL, ZERO SDFGI.
         _environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             Sky = sky,
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightSkyContribution = 0.72f,
+            AmbientLightSkyContribution = 0.68f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
             TonemapWhite = 6.0f,
             SsaoEnabled = true,
-            SsaoRadius = 0.90f,
-            SsaoIntensity = 1.50f,
-            SsaoPower = 1.45f,
-            SsaoDetail = 0.4f,
+            SsaoRadius = 0.85f,
+            SsaoIntensity = 1.15f,
+            SsaoPower = 1.35f,
+            SsaoDetail = 0.35f,
             SsilEnabled = false,
             SdfgiEnabled = false,
             VolumetricFogEnabled = false,
             FogEnabled = true,
             FogMode = Godot.Environment.FogModeEnum.Depth,
-            FogDepthCurve = 1.20f,
-            FogAerialPerspective = 0.42f,
-            FogSkyAffect = 0.50f,
+            FogDepthCurve = 1.15f,
+            FogAerialPerspective = 0.45f,
+            FogSkyAffect = 0.32f,
             GlowEnabled = true,
-            GlowIntensity = 0.32f,
-            GlowStrength = 0.60f,
-            GlowBloom = 0.08f,
-            GlowHdrThreshold = 1.35f,
+            GlowIntensity = 0.24f,
+            GlowStrength = 0.52f,
+            GlowBloom = 0.06f,
+            GlowHdrThreshold = 1.55f,
             AdjustmentEnabled = true,
         };
 
@@ -148,13 +150,13 @@ internal sealed class AtmosphereRigV2
             Name = "SunLightV2",
             ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
-            DirectionalShadowSplit1 = 0.24f,
+            DirectionalShadowSplit1 = 0.26f,
             DirectionalShadowBlendSplits = true,
-            DirectionalShadowMaxDistance = 60.0f,
-            ShadowBias = 0.04f,
-            ShadowNormalBias = 1.4f,
-            ShadowBlur = 1.45f,
-            LightAngularDistance = 0.55f,
+            DirectionalShadowMaxDistance = 72.0f,
+            ShadowBias = 0.035f,
+            ShadowNormalBias = 1.25f,
+            ShadowBlur = 1.35f,
+            LightAngularDistance = 0.5f,
         };
         parent.AddChild(_sunLight);
 

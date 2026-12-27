@@ -6,12 +6,16 @@ internal readonly record struct GlbCalibrationV2(
     float TargetHeight,
     float Metallic,
     float Roughness,
+    float BrightnessLift = 1.14f,
+    float SaturationBoost = 1.16f,
     bool GenerateLods = true);
 
 internal static class GlbAssetLoaderV2
 {
-    public static readonly GlbCalibrationV2 OrganicDefault = new(1.0f, Metallic: 0.0f, Roughness: 0.86f, GenerateLods: true);
-    public static readonly GlbCalibrationV2 IronOreCalibration = new(1.0f, Metallic: 0.22f, Roughness: 0.70f, GenerateLods: true);
+    public static readonly GlbCalibrationV2 OrganicDefault = new(1.0f, Metallic: 0.0f, Roughness: 0.84f, BrightnessLift: 1.15f, SaturationBoost: 1.16f, GenerateLods: true);
+    public static readonly GlbCalibrationV2 BrightWoolCalibration = new(1.0f, Metallic: 0.0f, Roughness: 0.88f, BrightnessLift: 1.24f, SaturationBoost: 1.08f, GenerateLods: true);
+
+    private static Shader? _heroStylizedShader;
 
     public static ArrayMesh? LoadCalibratedMesh(string resPath, GlbCalibrationV2 calibration)
     {
@@ -54,7 +58,7 @@ internal static class GlbAssetLoaderV2
                 -bounds.Position.Y,
                 -(bounds.Position.Z + (bounds.Size.Z * 0.5f)));
 
-            var normXform = Transform3D.Identity.Scaled(new Vector3(scale, scale, scale))
+            Transform3D normXform = Transform3D.Identity.Scaled(new Vector3(scale, scale, scale))
                 * new Transform3D(Basis.Identity, pivotOffset);
 
             var importer = new ImporterMesh();
@@ -150,26 +154,35 @@ internal static class GlbAssetLoaderV2
         }
     }
 
-    private static StandardMaterial3D CalibrateMaterial(Material? source, GlbCalibrationV2 calibration)
+    private static ShaderMaterial CalibrateMaterial(Material? source, GlbCalibrationV2 calibration)
     {
+        _heroStylizedShader ??= GD.Load<Shader>("res://Shaders/stylized_hero_b2.gdshader");
+        var mat = new ShaderMaterial { Shader = _heroStylizedShader };
+
+        mat.SetShaderParameter("roughness_val", calibration.Roughness);
+        mat.SetShaderParameter("metallic_val", calibration.Metallic);
+        mat.SetShaderParameter("brightness_lift", calibration.BrightnessLift);
+        mat.SetShaderParameter("saturation_boost", calibration.SaturationBoost);
+
         if (source is StandardMaterial3D std)
         {
-            var copy = (StandardMaterial3D)std.Duplicate();
-            copy.Metallic = calibration.Metallic;
-            copy.Roughness = calibration.Roughness;
-            copy.MetallicTexture = null;
-            copy.RoughnessTexture = null;
-            copy.SpecularMode = BaseMaterial3D.SpecularModeEnum.SchlickGgx;
-            copy.DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Burley;
-            copy.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
-            return copy;
+            mat.SetShaderParameter("albedo_tint", std.AlbedoColor);
+            if (std.AlbedoTexture is not null)
+            {
+                mat.SetShaderParameter("albedo_tex", std.AlbedoTexture);
+                mat.SetShaderParameter("has_albedo_tex", true);
+            }
+            else
+            {
+                mat.SetShaderParameter("has_albedo_tex", false);
+            }
+        }
+        else
+        {
+            mat.SetShaderParameter("albedo_tint", new Color(0.76f, 0.72f, 0.66f));
+            mat.SetShaderParameter("has_albedo_tex", false);
         }
 
-        return new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.55f, 0.52f, 0.48f),
-            Metallic = calibration.Metallic,
-            Roughness = calibration.Roughness,
-        };
+        return mat;
     }
 }

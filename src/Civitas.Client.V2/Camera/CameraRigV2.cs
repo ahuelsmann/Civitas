@@ -48,24 +48,25 @@ internal sealed partial class CameraRigV2 : Node3D
         switch (preset)
         {
             case CameraPresetV2.Strategic:
-                _desiredTarget = new Vector3(1.2f, 1.2f, 0.5f);
-                _desiredDistance = 30.5f;
-                _desiredYawDegrees = -12.0f;
-                _desiredPitchDegrees = 48.0f;
+                _desiredTarget = new Vector3(1.2f, 1.3f, -4.5f);
+                _desiredDistance = 32.0f;
+                _desiredYawDegrees = -5.0f;
+                _desiredPitchDegrees = 42.0f;
                 break;
 
             case CameraPresetV2.Mid:
-                _desiredTarget = new Vector3(1.1f, 1.45f, 0.1f);
-                _desiredDistance = 15.8f;
-                _desiredYawDegrees = -16.0f;
-                _desiredPitchDegrees = 34.0f;
+                // Iconic B2 valley vista: foreground camp, dirt path, sheep, azure river, plank ford, snowy peaks & sky
+                _desiredTarget = new Vector3(0.9f, 2.15f, -3.2f);
+                _desiredDistance = 19.6f;
+                _desiredYawDegrees = -8.0f;
+                _desiredPitchDegrees = 22.0f;
                 break;
 
             case CameraPresetV2.Hero:
-                // Low diorama framing mirroring Style 4 rugged Nordic camp composition
-                _desiredTarget = new Vector3(0.95f, 1.65f, -0.35f);
-                _desiredDistance = 9.2f;
-                _desiredYawDegrees = -18.0f;
+                // Warm diorama framing of hut, crackling campfire, benches, rune-stones, family, donkey & ford
+                _desiredTarget = new Vector3(-0.9f, 1.45f, 0.65f);
+                _desiredDistance = 11.4f;
+                _desiredYawDegrees = -14.0f;
                 _desiredPitchDegrees = 24.5f;
                 break;
         }

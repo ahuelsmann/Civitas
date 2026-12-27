@@ -6,14 +6,50 @@ namespace Civitas.Client.V2.World;
 internal static class NordicValleyGeneratorV2
 {
     public const int GridSize = 16;
-    public const int HeightmapResolution = 160;
+    public const int HeightmapResolution = 168;
     public const float HexRadius = 1.65f;
-    public const float WaterLevel = 0.25f;
+    public const float WaterLevel = 0.48f;
 
-    private const float WorldMinX = -38.0f;
-    private const float WorldMaxX = 38.0f;
-    private const float WorldMinZ = -36.0f;
-    private const float WorldMaxZ = 36.0f;
+    private const float WorldMinX = -42.0f;
+    private const float WorldMaxX = 42.0f;
+    private const float WorldMinZ = -42.0f;
+    private const float WorldMaxZ = 34.0f;
+
+    // Iconic B2 meandering alpine river from upper-center valley down to lower-right
+    private static readonly ImmutableArray<Vector2> RiverPoints =
+    [
+        new(-0.8f, -38.0f),
+        new(0.6f, -28.0f),
+        new(2.2f, -19.5f),
+        new(4.2f, -12.8f),
+        new(2.6f, -7.4f),
+        new(4.0f, -3.8f),
+        new(6.2f, -1.8f),  // Wooden plank ford crossing
+        new(8.6f, 0.8f),
+        new(9.6f, 2.5f),   // Whitewater riffle / cascade
+        new(11.6f, 6.2f),
+        new(13.8f, 12.0f),
+        new(15.2f, 20.5f),
+        new(16.8f, 32.0f),
+    ];
+
+    // Warm golden-ochre winding dirt path: left meadow -> family & donkey -> camp -> wooden plank ford -> far-right slope
+    private static readonly ImmutableArray<Vector2> DirtPathPoints =
+    [
+        new(-22.0f, 9.2f),
+        new(-14.5f, 5.8f),
+        new(-9.6f, 3.6f),
+        new(-5.8f, 1.8f),
+        new(-3.0f, 0.3f),
+        new(-0.4f, -1.2f),
+        new(2.4f, -2.4f),
+        new(4.6f, -2.2f),
+        new(6.2f, -1.8f),  // Crosses wooden plank ford
+        new(8.2f, -2.1f),
+        new(11.4f, -4.0f),
+        new(14.8f, -6.8f),
+        new(19.0f, -10.8f),
+    ];
 
     public static WorldRenderSnapshotV2 CreateNordicValleySlice()
     {
@@ -21,9 +57,10 @@ internal static class NordicValleyGeneratorV2
         var weights = new Color[HeightmapResolution * HeightmapResolution];
 
         var settlementHex = new HexCoordV2(8, 8);
-        var settlementCenterXZ = new Vector2(-1.4f, -0.4f);
-        var campfireXZ = new Vector2(0.0f, 0.7f);
-        var megalithXZ = new Vector2(4.5f, -2.3f);
+        var settlementCenterXZ = new Vector2(-1.15f, -0.15f);
+        var campfireXZ = new Vector2(0.85f, 1.35f);
+        var fordCenterXZ = new Vector2(6.2f, -1.8f);
+        var riffleCenterXZ = new Vector2(9.6f, 2.5f);
 
         for (int gz = 0; gz < HeightmapResolution; gz++)
         {
@@ -35,10 +72,18 @@ internal static class NordicValleyGeneratorV2
                 float u = gx / (float)(HeightmapResolution - 1);
                 float x = Mathf.Lerp(WorldMinX, WorldMaxX, u);
 
-                float h = EvaluateElevation(x, z, settlementCenterXZ, campfireXZ, megalithXZ, out float riverFactor, out float clearingFactor);
+                float h = EvaluateElevation(
+                    x,
+                    z,
+                    settlementCenterXZ,
+                    campfireXZ,
+                    out float riverFactor,
+                    out float clearingFactor,
+                    out float pathFactor);
+
                 int idx = (gz * HeightmapResolution) + gx;
                 heights[idx] = h;
-                weights[idx] = EvaluateBiomeWeights(x, z, h, riverFactor, clearingFactor, megalithXZ);
+                weights[idx] = EvaluateBiomeWeights(x, z, h, riverFactor, clearingFactor, pathFactor);
             }
         }
 
@@ -53,20 +98,16 @@ internal static class NordicValleyGeneratorV2
         ImmutableArray<HexCoordV2> plannedPath =
         [
             new(8, 8),
-            new(8, 9),
-            new(9, 9),
-            new(10, 9),
-            new(10, 8),
+            new(9, 8),
+            new(10, 7),
+            new(11, 7),
         ];
 
+        // Distant wildlife on the sunlit slopes (matching B2)
         ImmutableArray<WorldFeatureV2> features =
         [
-            new(PropKindV2.Wheat, new(10, 9), new Vector2(6.8f, 4.6f), 0.35f, 1.15f),
-            new(PropKindV2.Wheat, new(10, 8), new Vector2(8.3f, 3.3f), 1.45f, 1.05f),
-            new(PropKindV2.IronOre, new(5, 6), new Vector2(-10.2f, -7.8f), 0.75f, 1.95f),
-            new(PropKindV2.IronOre, new(6, 5), new Vector2(-7.8f, -10.5f), 2.10f, 1.65f),
-            new(PropKindV2.Stag, new(11, 7), new Vector2(10.8f, -1.8f), -1.10f, 1.45f),
-            new(PropKindV2.Wolf, new(7, 5), new Vector2(-3.2f, -11.4f), 0.85f, 0.92f),
+            new(PropKindV2.Stag, new(11, 6), new Vector2(13.2f, -5.2f), -1.15f, 1.38f),
+            new(PropKindV2.Wolf, new(6, 4), new Vector2(-5.4f, -13.2f), 0.72f, 0.88f),
         ];
 
         return new WorldRenderSnapshotV2(
@@ -84,7 +125,10 @@ internal static class NordicValleyGeneratorV2
             SettlementHex: settlementHex,
             SettlementCenterXZ: settlementCenterXZ,
             CampfireXZ: campfireXZ,
-            MegalithXZ: megalithXZ,
+            FordCenterXZ: fordCenterXZ,
+            RiffleCenterXZ: riffleCenterXZ,
+            DirtPathPoints: DirtPathPoints,
+            RiverCenterPoints: RiverPoints,
             SettlerUnitHex: settlementHex,
             ReachableHexes: reachable,
             PlannedPathHexes: plannedPath,
@@ -96,63 +140,85 @@ internal static class NordicValleyGeneratorV2
         float z,
         Vector2 settlementXZ,
         Vector2 campfireXZ,
-        Vector2 megalithXZ,
         out float riverFactor,
-        out float clearingFactor)
+        out float clearingFactor,
+        out float pathFactor)
     {
-        // Broad Nordic valley bowl extending seamlessly into misty distant ridges
-        float northRidge = Smoothstep(-6.5f, -26.0f, z) * 8.2f;
-        float westRidge = Smoothstep(-11.0f, -32.0f, x) * 6.8f;
-        float eastRidge = Smoothstep(12.5f, 32.0f, x) * 6.4f;
-        float southRim = Smoothstep(16.0f, 33.0f, z) * 4.2f;
+        var p = new Vector2(x, z);
 
-        float fbmLarge = Fbm(x * 0.085f + 3.1f, z * 0.085f - 1.7f);
-        float fbmMed = Fbm(x * 0.22f - 4.3f, z * 0.22f + 2.9f);
-        float fbmFine = Fbm(x * 0.55f + 8.0f, z * 0.55f - 5.2f);
+        float fbmLarge = Fbm((x * 0.065f) + 2.4f, (z * 0.065f) - 1.9f);
+        float fbmMed = Fbm((x * 0.16f) - 4.1f, (z * 0.16f) + 3.2f);
+        float fbmFine = Fbm((x * 0.42f) + 7.8f, (z * 0.42f) - 5.1f);
 
-        float ridgeEnvelope = MathF.Max(MathF.Max(northRidge, westRidge), MathF.Max(eastRidge, southRim));
-        float mountainDetail = ridgeEnvelope * (0.68f + (0.65f * fbmLarge) + (0.22f * fbmMed));
-        float valleyUndulation = 1.15f + (fbmLarge * 1.10f) + (fbmMed * 0.38f) + (fbmFine * 0.12f);
+        // Open, gently rolling sunlit alpine valley floor
+        float valleyFloor = 1.25f + (fbmLarge * 0.62f) + (fbmMed * 0.24f) + (fbmFine * 0.07f);
 
-        // Rugged granite bluff behind the hut & megalith (echoing Style 4 rugged cliffs)
-        float behindBluff = Smoothstep(-4.5f, -12.5f, z) * Smoothstep(14.0f, 2.5f, MathF.Abs(x + 1.0f)) * 2.6f;
+        // Terraced alpine mountain amphitheater framing left, back-center, and right (B2 composition)
+        float nwPeak = MountainPeak(p, new Vector2(-19.5f, -24.0f), radius: 16.5f, height: 11.8f, fbmLarge, fbmMed);
+        float northCenterPeak = MountainPeak(p, new Vector2(0.5f, -31.5f), radius: 17.5f, height: 12.6f, fbmLarge, fbmMed);
+        float nePeak = MountainPeak(p, new Vector2(21.5f, -24.5f), radius: 17.0f, height: 12.2f, fbmLarge, fbmMed);
+        float farWestPeak = MountainPeak(p, new Vector2(-28.0f, -11.0f), radius: 15.0f, height: 8.6f, fbmLarge, fbmMed);
+        float farEastPeak = MountainPeak(p, new Vector2(28.5f, -9.0f), radius: 15.5f, height: 8.8f, fbmLarge, fbmMed);
 
-        float h = valleyUndulation + mountainDetail + behindBluff;
+        // Midground terraced hills that host the sculpted granite cliff walls
+        float leftTerrace = Smoothstep(-9.0f, -17.5f, x) * Smoothstep(4.0f, -12.0f, z) * (2.9f + (fbmMed * 1.1f));
+        float backTerrace = Smoothstep(-13.5f, -22.5f, z) * Smoothstep(16.0f, 1.0f, MathF.Abs(x + 1.5f)) * (3.4f + (fbmMed * 1.0f));
+        float rightTerrace = Smoothstep(11.5f, 20.5f, x) * Smoothstep(7.0f, -12.0f, z) * (3.2f + (fbmMed * 1.1f));
 
-        // Carve winding Nordic river with gentle, natural sloped valley banks (zero sheer mesa drops!)
-        float riverDist = EvaluateRiverDistance(x, z);
-        float gentleBank = 1.0f - Smoothstep(1.35f, 7.2f, riverDist);
-        riverFactor = 1.0f - Smoothstep(1.25f, 3.6f, riverDist);
-        float riverBed = -0.34f + (fbmFine * 0.08f);
-        h = Mathf.Lerp(h, 0.85f + (fbmMed * 0.25f), gentleBank * 0.65f);
-        h = Mathf.Lerp(h, riverBed, Smoothstep(0.0f, 0.92f, riverFactor));
+        float mountains = MathF.Max(
+            MathF.Max(MathF.Max(nwPeak, northCenterPeak), nePeak),
+            MathF.Max(farWestPeak, farEastPeak));
+        float terraces = MathF.Max(MathF.Max(leftTerrace, backTerrace), rightTerrace);
 
-        // Broad gently terraced mossy valley clearing for the Ur-Siedlung & Settler-Family campfire
-        float distCamp = new Vector2(x - campfireXZ.X, z - campfireXZ.Y).Length();
-        float distHut = new Vector2(x - settlementXZ.X, z - settlementXZ.Y).Length();
-        float campBlend = 1.0f - Smoothstep(3.6f, 8.6f, MathF.Min(distCamp, distHut));
-        clearingFactor = 1.0f - Smoothstep(2.0f, 4.8f, MathF.Min(distCamp, distHut));
-        h = Mathf.Lerp(h, 1.42f + (fbmFine * 0.07f), campBlend * 0.92f);
+        float h = valleyFloor + MathF.Max(mountains, terraces);
 
-        // Slightly elevated mossy knoll for the Nordic Megalith Stone Circle
-        float distMega = new Vector2(x - megalithXZ.X, z - megalithXZ.Y).Length();
-        float megaBlend = 1.0f - Smoothstep(2.4f, 5.4f, distMega);
-        h = Mathf.Lerp(h, 2.02f + (fbmFine * 0.08f), megaBlend * 0.85f);
+        // Carve gentle shallow alpine river bed (NO dark canyon trench!)
+        float riverDist = WorldRenderSnapshotV2.DistanceToPolyline(p, RiverPoints);
+        float riverWidth = 1.65f + (MathF.Sin((z * 0.22f) + 0.8f) * 0.28f);
+        float gentleBank = 1.0f - Smoothstep(riverWidth * 0.85f, riverWidth + 4.4f, riverDist);
+        riverFactor = 1.0f - Smoothstep(riverWidth * 0.55f, riverWidth + 1.25f, riverDist);
+
+        // River slopes down gently toward the valley floor and stays shallow & bright
+        float bankTarget = 0.82f + (fbmFine * 0.10f);
+        float bedTarget = -0.08f + (fbmFine * 0.06f);
+        h = Mathf.Lerp(h, bankTarget, gentleBank * 0.68f);
+        h = Mathf.Lerp(h, bedTarget, Smoothstep(0.0f, 0.94f, riverFactor));
+
+        // Gently level the sunlit camp clearing (hut + campfire + benches + rune-stones)
+        float distCamp = (p - campfireXZ).Length();
+        float distHut = (p - settlementXZ).Length();
+        float minCampDist = MathF.Min(distCamp, distHut);
+        float campLevel = 1.0f - Smoothstep(3.2f, 7.6f, minCampDist);
+        clearingFactor = 1.0f - Smoothstep(1.9f, 4.1f, distCamp);
+        float hutClear = 1.0f - Smoothstep(1.6f, 3.4f, distHut);
+        clearingFactor = MathF.Max(clearingFactor, hutClear * 0.85f);
+        h = Mathf.Lerp(h, 1.32f + (fbmFine * 0.04f), campLevel * 0.92f);
+
+        // Softly grade the winding dirt path so figures & donkey walk cleanly
+        float pathDist = WorldRenderSnapshotV2.DistanceToPolyline(p, DirtPathPoints);
+        pathFactor = (1.0f - Smoothstep(0.68f, 1.55f, pathDist)) * (1.0f - Smoothstep(0.35f, 0.72f, riverFactor));
 
         return h;
     }
 
-    public static float EvaluateRiverDistance(float x, float z)
+    private static float MountainPeak(
+        Vector2 p,
+        Vector2 center,
+        float radius,
+        float height,
+        float fbmLarge,
+        float fbmMed)
     {
-        // Main river winds gracefully along the SW & S valley floor, keeping the camp + wheat meadow dry
-        float mainCenterX = (-9.2f + (z * 0.68f)) + (MathF.Sin((z * 0.17f) + 0.5f) * 2.8f);
-        float mainDist = MathF.Abs(x - mainCenterX);
+        float d = (p - center).Length() / radius;
+        if (d >= 1.25f)
+        {
+            return 0f;
+        }
 
-        // Eastern tributary fork sweeping from NE (18, -10) down into the south valley (6, 13)
-        float forkZ = 14.5f - ((x - 4.5f) * 1.15f) + (MathF.Sin(x * 0.24f) * 1.5f);
-        float forkDist = x > 6.5f ? MathF.Abs(z - forkZ) * 1.10f : 999f;
-
-        return MathF.Min(mainDist, forkDist);
+        float ridge = MathF.Max(0f, 1.0f - d);
+        // Faceted angular alpine peak profile
+        float shaped = MathF.Pow(ridge, 1.35f) * (0.76f + (0.36f * fbmLarge) + (0.18f * fbmMed));
+        return shaped * height;
     }
 
     private static Color EvaluateBiomeWeights(
@@ -161,42 +227,26 @@ internal static class NordicValleyGeneratorV2
         float height,
         float riverFactor,
         float clearingFactor,
-        Vector2 megalithXZ)
+        float pathFactor)
     {
-        float n = Fbm((x * 0.19f) + 12.4f, (z * 0.19f) - 7.8f);
+        float n = Fbm((x * 0.16f) + 11.3f, (z * 0.16f) - 6.7f);
 
-        // R = mossy grassland, G = dark forest floor, B = trodden campfire dirt/trail, A = highland snow
-        float snow = Smoothstep(4.9f, 7.6f, height + ((n - 0.5f) * 1.4f));
-        float forest = Smoothstep(1.65f, 3.8f, height) * (1.0f - snow) * (0.45f + (0.55f * n));
+        // R = sunlit meadow grass, G = deeper pine meadow, B = golden-ochre dirt path/clearing, A = crisp alpine snow
+        float snow = Smoothstep(5.6f, 8.6f, height + ((n - 0.5f) * 1.5f));
+        float forest = Smoothstep(2.15f, 4.4f, height) * (1.0f - snow) * (0.42f + (0.58f * n));
 
-        // Trodden earth around campfire, hut, and stone path to megalith
-        float pathDist = DistanceToSegment(new Vector2(x, z), new Vector2(0.0f, 0.7f), megalithXZ);
-        float pathDirt = 1.0f - Smoothstep(0.65f, 1.85f, pathDist);
-        float dirt = MathF.Max(clearingFactor * 0.88f, pathDirt * 0.75f);
-        dirt = MathF.Max(dirt, riverFactor * 0.55f);
+        float dirt = MathF.Max(pathFactor * 0.95f, clearingFactor * 0.92f);
+        dirt *= 1.0f - (riverFactor * 0.85f);
 
-        float moss = MathF.Max(0.18f, 1.0f - snow - (forest * 0.7f) - (dirt * 0.75f));
+        float meadow = MathF.Max(0.08f, 1.0f - snow - (forest * 0.65f) - (dirt * 0.92f));
 
-        float sum = moss + forest + dirt + snow;
+        float sum = meadow + forest + dirt + snow;
         if (sum <= 0.0001f)
         {
             return new Color(1f, 0f, 0f, 0f);
         }
 
-        return new Color(moss / sum, forest / sum, dirt / sum, snow / sum);
-    }
-
-    private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
-    {
-        Vector2 ab = b - a;
-        float lenSq = ab.LengthSquared();
-        if (lenSq < 0.0001f)
-        {
-            return (p - a).Length();
-        }
-
-        float t = Mathf.Clamp((p - a).Dot(ab) / lenSq, 0f, 1f);
-        return (p - (a + (ab * t))).Length();
+        return new Color(meadow / sum, forest / sum, dirt / sum, snow / sum);
     }
 
     private static float Smoothstep(float edge0, float edge1, float x)
