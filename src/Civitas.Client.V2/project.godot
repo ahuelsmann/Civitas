@@ -1,0 +1,33 @@
+; Engine configuration file.
+; Civitas Client V2 — Graphics 2.0 (Godot 4.7.2 Forward+ Vulkan, .NET 10)
+
+config_version=5
+
+[application]
+
+config/name="Civitas V2"
+config/description="Civitas Graphics 2.0 — Continuous PBR Terrain & Nordic Valley Vertical Slice"
+run/main_scene="res://Scenes/MainV2.tscn"
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/mode=0
+window/dpi/allow_hidpi=true
+window/stretch/mode="disabled"
+window/stretch/aspect="expand"
+
+[dotnet]
+
+project/assembly_name="Civitas.Client.V2"
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=1
+textures/default_filters/anisotropic_filtering_level=3
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+environment/ssao/half_size=true
+environment/defaults/default_clear_color=Color(0.08, 0.11, 0.15, 1)

@@ -15,6 +15,7 @@
   <Folder Name="/src/">
     <Project Path="src/Civitas.Application/Civitas.Application.csproj" />
     <Project Path="src/Civitas.Client/Civitas.Client.csproj" />
+    <Project Path="src/Civitas.Client.V2/Civitas.Client.V2.csproj" />
     <Project Path="src/Civitas.Core/Civitas.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
