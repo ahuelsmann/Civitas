@@ -6,6 +6,7 @@ using Civitas.Core.Generation;
 using Civitas.Core.Simulation;
 using Civitas.Core.Space;
 using Civitas.Core.Units;
+using Civitas.Core.Universe;
 using Civitas.Core.World;
 using Godot;
 
@@ -21,6 +22,9 @@ internal sealed class CoreWorldAdapterV2
 
     private readonly MultiScaleCampaignSession _campaign;
     private readonly UndoRedoService _undoRedo = new(new EmbeddedJsonLocalizationService());
+    private readonly WorldThemeV2 _theme;
+    private readonly PlanetTurnSession _activeSession;
+    private readonly string _planetDisplayName;
     private readonly float[] _heights;
     private readonly Color[] _biomeWeights0;
     private readonly Color[] _biomeWeights1;
@@ -35,15 +39,21 @@ internal sealed class CoreWorldAdapterV2
     private readonly HexCoordV2 _initialStartHex;
     private readonly Vector2 _initialStartXZ;
 
-    public CoreWorldAdapterV2(WorldSeed? seed = null, HexMapDimensions? dimensions = null)
+    public CoreWorldAdapterV2(
+        WorldSeed? seed = null,
+        HexMapDimensions? dimensions = null,
+        WorldThemeV2 theme = WorldThemeV2.Earth)
     {
+        _theme = theme;
         WorldSeed activeSeed = seed ?? WorldSeed.Default;
-        HexMapDimensions dims = dimensions ?? HexMapDimensions.Compact; // 64x32 real Earth continents
+        HexMapDimensions dims = dimensions ?? HexMapDimensions.Compact; // 64x32 real planetary map
 
         _campaign = new MultiScaleCampaignSession(
             activeSeed,
             planetDimensions: dims,
             rivalCount: 0);
+
+        (_activeSession, _planetDisplayName) = CreateSessionForTheme(_campaign, dims, activeSeed, theme);
 
         PlanetTurnSession session = ActiveSession;
         int w = session.Dimensions.Width;
@@ -86,13 +96,20 @@ internal sealed class CoreWorldAdapterV2
             _heights,
             _biomeWeights0,
             _biomeWeights1);
+
+        if (theme is WorldThemeV2.Mars or WorldThemeV2.Moon)
+        {
+            SculptDryWorldCratersAndCanyons();
+        }
     }
 
-    public PlanetTurnSession ActiveSession => _campaign.ActivePlanetSession;
+    public PlanetTurnSession ActiveSession => _activeSession;
+
+    public WorldThemeV2 Theme => _theme;
 
     public int TurnNumber => _campaign.TurnNumber;
 
-    public string PlanetName => _campaign.ActivePlanetDescriptor.Name;
+    public string PlanetName => _planetDisplayName;
 
     public HexCoordV2 StartingHex => _initialStartHex;
 
@@ -363,8 +380,9 @@ internal sealed class CoreWorldAdapterV2
             PlannedPathHexes: plannedPath.IsDefault ? [] : plannedPath,
             Features: [],
             IsRealEarth: true,
+            Theme: _theme,
             TurnNumber: _campaign.TurnNumber,
-            WorldName: _campaign.ActivePlanetDescriptor.Name,
+            WorldName: _planetDisplayName,
             TileTerrains: _tileTerrains,
             RiverTiles: _riverTiles,
             FogStates: session.Fog.States.ToArray(),
@@ -408,5 +426,87 @@ internal sealed class CoreWorldAdapterV2
         index = (row * dims.Width) + resolvedCol;
         canonical = HexCoord.FromOffset(resolvedCol, row);
         return true;
+    }
+
+    private static (PlanetTurnSession Session, string Name) CreateSessionForTheme(
+        MultiScaleCampaignSession campaign,
+        HexMapDimensions dims,
+        WorldSeed seed,
+        WorldThemeV2 theme)
+    {
+        if (theme == WorldThemeV2.Earth)
+        {
+            return (campaign.HomePlanetSession, "Erde");
+        }
+
+        WorldSeed worldSeed = new(seed.Value + ((ulong)theme * 7919ul));
+        (PlanetKind kind, PlanetBodyKind bodyKind, string name) = theme switch
+        {
+            WorldThemeV2.Mars => (PlanetKind.Mars, PlanetBodyKind.DesertWorld, "Mars"),
+            WorldThemeV2.Moon => (PlanetKind.AridMars, PlanetBodyKind.Moon, "Mond (Luna)"),
+            _ => (PlanetKind.EarthLike, PlanetBodyKind.Terrestrial, "Exoplanet Kepler-B2"),
+        };
+
+        PlanetMap map = PlanetMapGenerator.GenerateParallel(
+            dims,
+            kind,
+            worldSeed,
+            includeSampleBorder: false,
+            bodyKind: bodyKind,
+            useEarthTemplate: false,
+            contentCatalog: campaign.ContentCatalog,
+            planetArchetypeId: null);
+
+        var session = new PlanetTurnSession(
+            dims,
+            map.ToTerrainArray(),
+            map.Borders,
+            map.StartingSettlerCoord,
+            SettlerUnit.DefaultMaxMovementPoints,
+            resourceDeposits: map.ToResourceDepositArray(),
+            initialStockpile: campaign.EmpireStockpile,
+            progressionGraph: campaign.HomePlanetSession.Progression.Graph,
+            worldSeed: worldSeed,
+            bodyKind: bodyKind,
+            riverTiles: map.ToRiverArray(),
+            contentCatalog: campaign.ContentCatalog,
+            planetArchetypeId: map.PlanetArchetypeId);
+
+        return (session, name);
+    }
+
+    private void SculptDryWorldCratersAndCanyons()
+    {
+        // Ensure dry worlds (Mars & Moon) stay above water level with sculpted crater bowls & ridges
+        for (int gz = 0; gz < _heightmapHeight; gz++)
+        {
+            float v = gz / (float)(_heightmapHeight - 1);
+            float z = Mathf.Lerp(_worldMinZ, _worldMaxZ, v);
+            for (int gx = 0; gx < _heightmapWidth; gx++)
+            {
+                float u = gx / (float)(_heightmapWidth - 1);
+                float x = Mathf.Lerp(_worldMinX, _worldMaxX, u);
+                int idx = (gz * _heightmapWidth) + gx;
+
+                float h = MathF.Max(_heights[idx], 0.72f);
+                float dStart = new Vector2(x - _initialStartXZ.X, z - _initialStartXZ.Y).Length();
+                if (dStart > 5.5f)
+                {
+                    // Gentle deterministic impact crater rings
+                    float cx = (MathF.Floor((x + 12f) / 22f) * 22f) + 11f - 12f;
+                    float cz = (MathF.Floor((z + 10f) / 22f) * 22f) + 11f - 10f;
+                    float r = new Vector2(x - cx, z - cz).Length();
+                    if (r < 6.2f)
+                    {
+                        float t = r / 6.2f;
+                        float rim = MathF.Exp(-MathF.Pow((t - 0.78f) / 0.16f, 2f)) * (_theme == WorldThemeV2.Moon ? 1.15f : 0.72f);
+                        float bowl = (1f - MathF.Min(t / 0.72f, 1f)) * (_theme == WorldThemeV2.Moon ? 0.65f : 0.42f);
+                        h = MathF.Max(0.45f, h + rim - bowl);
+                    }
+                }
+
+                _heights[idx] = h;
+            }
+        }
     }
 }

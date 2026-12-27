@@ -40,14 +40,21 @@ internal sealed class SceneryV2Builder
 
         if (snapshot.IsRealEarth)
         {
-            _unitsRoot = new Node3D { Name = "EarthUnitsV2" };
-            _settlementsRoot = new Node3D { Name = "EarthSettlementsV2" };
-            root.AddChild(_unitsRoot);
-            root.AddChild(_settlementsRoot);
+            if (snapshot.Theme != WorldThemeV2.Earth)
+            {
+                ExoticWorldSceneryV2Builder.BuildExoticWorldScenery(root, snapshot, ref rng);
+            }
+            else
+            {
+                _unitsRoot = new Node3D { Name = "EarthUnitsV2" };
+                _settlementsRoot = new Node3D { Name = "EarthSettlementsV2" };
+                root.AddChild(_unitsRoot);
+                root.AddChild(_settlementsRoot);
 
-            SyncEarthUnitsAndSettlements(snapshot);
-            StylizedCliffsAndPropsV2Builder.BuildAllCliffsAndProps(root, snapshot, ref rng);
-            StylizedFoliageV2Builder.BuildAllFoliage(root, snapshot, ref rng);
+                SyncEarthUnitsAndSettlements(snapshot);
+                StylizedCliffsAndPropsV2Builder.BuildAllCliffsAndProps(root, snapshot, ref rng);
+                StylizedFoliageV2Builder.BuildAllFoliage(root, snapshot, ref rng);
+            }
         }
         else
         {

@@ -29,6 +29,22 @@ internal static class GlbAssetLoaderV2
         SaturationBoost: 1.06f,
         GenerateLods: true,
         ShadowFillTint: new Color(0.68f, 0.62f, 0.56f));
+    public static readonly GlbCalibrationV2 ExoBiolumB2 = new(
+        1.0f,
+        Metallic: 0.0f,
+        Roughness: 0.72f,
+        BrightnessLift: 1.24f,
+        SaturationBoost: 1.22f,
+        GenerateLods: true,
+        ShadowFillTint: new Color(0.28f, 0.82f, 0.92f));
+    public static readonly GlbCalibrationV2 ColonyDomeB2 = new(
+        1.0f,
+        Metallic: 0.0f,
+        Roughness: 0.62f,
+        BrightnessLift: 1.08f,
+        SaturationBoost: 1.04f,
+        GenerateLods: true,
+        ShadowFillTint: new Color(0.56f, 0.64f, 0.76f));
     public static readonly GlbCalibrationV2 BrightWoolB2 = new(1.0f, Metallic: 0.0f, Roughness: 0.85f, BrightnessLift: 1.08f, SaturationBoost: 1.02f, GenerateLods: true);
     public static readonly GlbCalibrationV2 SunlitStoneB2 = new(
         1.0f,
@@ -51,15 +67,18 @@ internal static class GlbAssetLoaderV2
             return cached;
         }
 
-        // 0=Grass, 1=Plains, 2=Desert, 3=Snow, 4=Dirt, 5=Cliff
+        // 0=Grass, 1=Plains, 2=Desert, 3=Snow, 4=Dirt, 5=Cliff, 6=Mars, 7=Lunar, 8=ExoBiolum
         (string albedoPath, string normalPath, string fallbackAlbedo, Color fallbackTint)[] layers =
         [
-            ("res://assets/textures_b2/b2_grass_albedo.png",  "res://assets/textures_b2/b2_grass_normal.png",  "res://assets/textures_b2/b2_grass_albedo.png", Colors.White),
-            ("res://assets/textures_b2/b2_plains_albedo.png", "res://assets/textures_b2/b2_plains_normal.png", "res://assets/textures_b2/b2_grass_albedo.png", new Color(1.12f, 1.04f, 0.78f)),
-            ("res://assets/textures_b2/b2_desert_albedo.png", "res://assets/textures_b2/b2_desert_normal.png", "res://assets/textures_b2/b2_dirt_albedo.png",  new Color(1.26f, 1.12f, 0.82f)),
-            ("res://assets/textures_b2/b2_snow_albedo.png",   "res://assets/textures_b2/b2_snow_normal.png",   "res://assets/textures_b2/b2_dirt_albedo.png",  new Color(1.55f, 1.62f, 1.70f)),
-            ("res://assets/textures_b2/b2_dirt_albedo.png",   "res://assets/textures_b2/b2_dirt_normal.png",   "res://assets/textures_b2/b2_dirt_albedo.png",  Colors.White),
-            ("res://assets/textures_b2/b2_cliff_albedo.png",  "res://assets/textures_b2/b2_cliff_normal.png",  "res://assets/textures_b2/b2_cliff_albedo.png", Colors.White),
+            ("res://assets/textures_b2/b2_grass_albedo.png",      "res://assets/textures_b2/b2_grass_normal.png",      "res://assets/textures_b2/b2_grass_albedo.png", Colors.White),
+            ("res://assets/textures_b2/b2_plains_albedo.png",     "res://assets/textures_b2/b2_plains_normal.png",     "res://assets/textures_b2/b2_grass_albedo.png", new Color(1.12f, 1.04f, 0.78f)),
+            ("res://assets/textures_b2/b2_desert_albedo.png",     "res://assets/textures_b2/b2_desert_normal.png",     "res://assets/textures_b2/b2_dirt_albedo.png",  new Color(1.26f, 1.12f, 0.82f)),
+            ("res://assets/textures_b2/b2_snow_albedo.png",       "res://assets/textures_b2/b2_snow_normal.png",       "res://assets/textures_b2/b2_dirt_albedo.png",  new Color(1.55f, 1.62f, 1.70f)),
+            ("res://assets/textures_b2/b2_dirt_albedo.png",       "res://assets/textures_b2/b2_dirt_normal.png",       "res://assets/textures_b2/b2_dirt_albedo.png",  Colors.White),
+            ("res://assets/textures_b2/b2_cliff_albedo.png",      "res://assets/textures_b2/b2_cliff_normal.png",      "res://assets/textures_b2/b2_cliff_albedo.png", Colors.White),
+            ("res://assets/textures_b2/b2_mars_albedo.png",       "res://assets/textures_b2/b2_mars_normal.png",       "res://assets/textures_b2/b2_desert_albedo.png", new Color(1.18f, 0.68f, 0.48f)),
+            ("res://assets/textures_b2/b2_lunar_albedo.png",      "res://assets/textures_b2/b2_lunar_normal.png",      "res://assets/textures_b2/b2_cliff_albedo.png",  new Color(0.95f, 0.96f, 1.00f)),
+            ("res://assets/textures_b2/b2_exo_biolum_albedo.png", "res://assets/textures_b2/b2_exo_biolum_normal.png", "res://assets/textures_b2/b2_grass_albedo.png",  new Color(0.35f, 0.88f, 0.96f)),
         ];
 
         var albedoImages = new Godot.Collections.Array<Image>();

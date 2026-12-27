@@ -6,6 +6,20 @@ using Godot;
 
 namespace Civitas.Client.V2.World;
 
+internal enum WorldThemeV2
+{
+    Earth = 0,
+    Mars = 1,
+    Moon = 2,
+    Exoplanet = 3,
+}
+
+internal enum SceneScaleV2
+{
+    Planet = 0,
+    City = 1,
+}
+
 internal readonly record struct HexCoordV2(int Q, int R)
 {
     public HexCoord ToCore() => new(Q, R);
@@ -68,6 +82,7 @@ internal sealed record WorldRenderSnapshotV2(
     ImmutableArray<HexCoordV2> PlannedPathHexes,
     ImmutableArray<WorldFeatureV2> Features,
     bool IsRealEarth = false,
+    WorldThemeV2 Theme = WorldThemeV2.Earth,
     int TurnNumber = 1,
     string WorldName = "Nordic Valley",
     TerrainKind[]? TileTerrains = null,

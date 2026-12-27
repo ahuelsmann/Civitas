@@ -7,6 +7,7 @@ uniform vec3 deep_color : source_color = vec3(0.11, 0.39, 0.58);         // rich
 uniform vec3 sky_reflect_color : source_color = vec3(0.74, 0.89, 0.97);  // sunlit alpine sky
 uniform vec3 foam_color : source_color = vec3(0.96, 0.99, 1.00);         // crisp white shoreline foam
 uniform float flow_speed = 0.52;
+uniform float biolum_glow = 0.0;
 
 uniform vec2 riffle_center = vec2(9999.0, 9999.0);
 uniform vec2 ford_center = vec2(9999.0, 9999.0);
@@ -109,6 +110,7 @@ void fragment() {
 	}
 
 	ALBEDO = water_col;
+	EMISSION = mix(shallow_color, foam_color, total_foam * 0.65) * biolum_glow * (0.45 + total_foam * 0.75);
 	ROUGHNESS = mix(0.10, 0.42, total_foam);
 	METALLIC = 0.02;
 	SPECULAR = 0.66;

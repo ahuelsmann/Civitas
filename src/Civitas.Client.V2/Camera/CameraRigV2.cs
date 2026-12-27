@@ -21,6 +21,7 @@ internal sealed partial class CameraRigV2 : Node3D
     private Vector2 _focusAnchorXZ = Vector2.Zero;
     private float _focusAnchorY = 1.2f;
     private bool _isRealEarth;
+    private bool _isCityScene;
     private float _minX = -20f;
     private float _maxX = 20f;
     private float _minZ = -18f;
@@ -46,10 +47,34 @@ internal sealed partial class CameraRigV2 : Node3D
     public void Initialize(
         CameraPresetV2 initialPreset,
         WorldRenderSnapshotV2 snapshot,
-        Vector2 initialFocusXZ)
+        Vector2 initialFocusXZ,
+        bool isCityScene = false)
     {
         Name = "CameraRigV2";
+        if (_camera is null)
+        {
+            _camera = new Camera3D
+            {
+                Name = "MainCameraV2",
+                Fov = 42.0f,
+                Near = 0.25f,
+                Far = 320.0f,
+                Current = true,
+            };
+            AddChild(_camera);
+        }
+
+        ReconfigureForSnapshot(initialPreset, snapshot, initialFocusXZ, isCityScene);
+    }
+
+    public void ReconfigureForSnapshot(
+        CameraPresetV2 initialPreset,
+        WorldRenderSnapshotV2 snapshot,
+        Vector2 initialFocusXZ,
+        bool isCityScene)
+    {
         _isRealEarth = snapshot.IsRealEarth;
+        _isCityScene = isCityScene;
         _focusAnchorXZ = initialFocusXZ;
         _focusAnchorY = snapshot.SampleHeight(initialFocusXZ.X, initialFocusXZ.Y);
 
@@ -60,25 +85,18 @@ internal sealed partial class CameraRigV2 : Node3D
             _minZ = snapshot.WorldMinZ + 6f;
             _maxZ = snapshot.WorldMaxZ - 6f;
             _maxDistance = 82.0f;
+            _camera.Far = 320.0f;
         }
         else
         {
-            _minX = -20f;
-            _maxX = 20f;
-            _minZ = -18f;
-            _maxZ = 18f;
-            _maxDistance = 42.0f;
+            _minX = -16f;
+            _maxX = 16f;
+            _minZ = -16f;
+            _maxZ = 16f;
+            _maxDistance = 36.0f;
+            _camera.Far = 220.0f;
         }
 
-        _camera = new Camera3D
-        {
-            Name = "MainCameraV2",
-            Fov = 42.0f,
-            Near = 0.25f,
-            Far = _isRealEarth ? 320.0f : 220.0f,
-            Current = true,
-        };
-        AddChild(_camera);
         ApplyPreset(initialPreset, immediate: true);
     }
 
@@ -102,7 +120,33 @@ internal sealed partial class CameraRigV2 : Node3D
     {
         ActivePreset = preset;
 
-        if (_isRealEarth)
+        if (_isCityScene)
+        {
+            switch (preset)
+            {
+                case CameraPresetV2.Strategic:
+                    _desiredTarget = new Vector3(0.0f, 1.3f, -1.2f);
+                    _desiredDistance = 24.0f;
+                    _desiredYawDegrees = -10.0f;
+                    _desiredPitchDegrees = 42.0f;
+                    break;
+
+                case CameraPresetV2.Hero:
+                    _desiredTarget = new Vector3(0.0f, 1.55f, -0.4f);
+                    _desiredDistance = 11.8f;
+                    _desiredYawDegrees = -12.0f;
+                    _desiredPitchDegrees = 25.0f;
+                    break;
+
+                default:
+                    _desiredTarget = new Vector3(0.15f, 1.65f, -0.85f);
+                    _desiredDistance = 15.6f;
+                    _desiredYawDegrees = -10.0f;
+                    _desiredPitchDegrees = 28.0f;
+                    break;
+            }
+        }
+        else if (_isRealEarth)
         {
             switch (preset)
             {

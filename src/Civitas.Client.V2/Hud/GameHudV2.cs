@@ -1,5 +1,7 @@
 using System.Globalization;
 using Civitas.Client.V2.Camera;
+using Civitas.Client.V2.Rendering;
+using Civitas.Client.V2.World;
 using Godot;
 
 namespace Civitas.Client.V2.Hud;
@@ -9,13 +11,18 @@ internal sealed partial class GameHudV2 : CanvasLayer
     private Label _worldStatusLabel = null!;
     private Label _selectionLabel = null!;
     private Button _foundButton = null!;
-    private Button _endTurnButton = null!;
+    private HBoxContainer _planetActionsBar = null!;
+    private HBoxContainer _cityActionsBar = null!;
 
     public event Action? FoundSettlementRequested;
     public event Action? EndTurnRequested;
     public event Action<CameraPresetV2>? CameraPresetRequested;
     public event Action? AtmosphereToggleRequested;
     public event Action? HexGridToggleRequested;
+    public event Action<SceneScaleV2>? ScaleRequested;
+    public event Action<WorldThemeV2>? WorldThemeRequested;
+    public event Action? TechTreeToggleRequested;
+    public event Action<CityBuildingKindV2>? CityBuildKindRequested;
 
     public override void _Ready()
     {
@@ -23,6 +30,7 @@ internal sealed partial class GameHudV2 : CanvasLayer
         Layer = 12;
 
         BuildTopWorldBar();
+        BuildTopRightNavigationBar();
         BuildBottomActionBar();
     }
 
@@ -37,42 +45,75 @@ internal sealed partial class GameHudV2 : CanvasLayer
         int credits,
         int settlementCount,
         string selectionSummary,
-        bool canFoundSettlement)
+        bool canFoundSettlement,
+        SceneScaleV2 activeScale)
     {
+        string scaleTag = activeScale == SceneScaleV2.City ? "0 Stadt (Gridless)" : $"{worldName} ({gridWidth}×{gridHeight})";
         _worldStatusLabel.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"Runde {turnNumber}  |  {worldName} ({gridWidth}×{gridHeight})  |  Siedlungen: {settlementCount}  |  Nahrung {food} · Mat {materials} · Energie {energy} · Credits {credits}");
+            $"Runde {turnNumber}  |  {scaleTag}  |  Siedlungen: {settlementCount}  |  Nahrung {food} · Mat {materials} · Energie {energy} · Credits {credits}");
         _selectionLabel.Text = selectionSummary;
         _foundButton.Disabled = !canFoundSettlement;
+
+        _planetActionsBar.Visible = activeScale == SceneScaleV2.Planet;
+        _cityActionsBar.Visible = activeScale == SceneScaleV2.City;
     }
 
     private void BuildTopWorldBar()
     {
-        var panel = new PanelContainer
-        {
-            Position = new Vector2(16, 98),
-        };
+        var panel = new PanelContainer { Position = new Vector2(16, 98) };
         panel.AddThemeStyleboxOverride("panel", CreatePanelStyle());
         AddChild(panel);
 
         var vbox = new VBoxContainer();
         panel.AddChild(vbox);
 
-        _worldStatusLabel = new Label
-        {
-            Text = "Runde 1 | Erde",
-        };
+        _worldStatusLabel = new Label { Text = "Runde 1 | Erde" };
         _worldStatusLabel.AddThemeColorOverride("font_color", new Color(0.96f, 0.91f, 0.76f));
         _worldStatusLabel.AddThemeFontSizeOverride("font_size", 12);
         vbox.AddChild(_worldStatusLabel);
 
-        _selectionLabel = new Label
-        {
-            Text = "Siedler-Familie bereit — Rechtsklick zum Bewegen, [B] Siedlung gründen",
-        };
+        _selectionLabel = new Label { Text = "Siedler-Familie bereit" };
         _selectionLabel.AddThemeColorOverride("font_color", new Color(0.76f, 0.86f, 0.94f));
         _selectionLabel.AddThemeFontSizeOverride("font_size", 11);
         vbox.AddChild(_selectionLabel);
+    }
+
+    private void BuildTopRightNavigationBar()
+    {
+        var anchor = new Control
+        {
+            AnchorLeft = 1f,
+            AnchorRight = 1f,
+            AnchorTop = 0f,
+            AnchorBottom = 0f,
+            OffsetLeft = -620,
+            OffsetRight = -16,
+            OffsetTop = 16,
+            OffsetBottom = 64,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        AddChild(anchor);
+
+        var panel = new PanelContainer
+        {
+            AnchorLeft = 1f,
+            AnchorRight = 1f,
+            GrowHorizontal = Control.GrowDirection.Begin,
+        };
+        panel.AddThemeStyleboxOverride("panel", CreatePanelStyle());
+        anchor.AddChild(panel);
+
+        var hbox = new HBoxContainer();
+        hbox.AddThemeConstantOverride("separation", 6);
+        panel.AddChild(hbox);
+
+        AddNavButton(hbox, "0 Stadt", isPrimary: true, () => ScaleRequested?.Invoke(SceneScaleV2.City));
+        AddNavButton(hbox, "Erde", isPrimary: false, () => WorldThemeRequested?.Invoke(WorldThemeV2.Earth));
+        AddNavButton(hbox, "Mars", isPrimary: false, () => WorldThemeRequested?.Invoke(WorldThemeV2.Mars));
+        AddNavButton(hbox, "Mond", isPrimary: false, () => WorldThemeRequested?.Invoke(WorldThemeV2.Moon));
+        AddNavButton(hbox, "Exoplanet", isPrimary: false, () => WorldThemeRequested?.Invoke(WorldThemeV2.Exoplanet));
+        AddNavButton(hbox, "Forschung [F6]", isPrimary: true, () => TechTreeToggleRequested?.Invoke());
     }
 
     private void BuildBottomActionBar()
@@ -103,37 +144,44 @@ internal sealed partial class GameHudV2 : CanvasLayer
         panel.AddThemeStyleboxOverride("panel", CreatePanelStyle());
         center.AddChild(panel);
 
-        var hbox = new HBoxContainer();
-        hbox.AddThemeConstantOverride("separation", 8);
-        panel.AddChild(hbox);
+        var stack = new VBoxContainer();
+        panel.AddChild(stack);
+
+        // Planet actions row
+        _planetActionsBar = new HBoxContainer();
+        _planetActionsBar.AddThemeConstantOverride("separation", 8);
+        stack.AddChild(_planetActionsBar);
 
         _foundButton = CreateActionButton("Siedlung gründen [B]", isPrimary: true);
         _foundButton.Pressed += () => FoundSettlementRequested?.Invoke();
-        hbox.AddChild(_foundButton);
+        _planetActionsBar.AddChild(_foundButton);
 
-        _endTurnButton = CreateActionButton("Runde beenden [Enter]", isPrimary: true);
-        _endTurnButton.Pressed += () => EndTurnRequested?.Invoke();
-        hbox.AddChild(_endTurnButton);
+        AddNavButton(_planetActionsBar, "Runde beenden [Enter]", isPrimary: true, () => EndTurnRequested?.Invoke());
+        AddNavButton(_planetActionsBar, "[1] Strategisch", false, () => CameraPresetRequested?.Invoke(CameraPresetV2.Strategic));
+        AddNavButton(_planetActionsBar, "[2] Mid", false, () => CameraPresetRequested?.Invoke(CameraPresetV2.Mid));
+        AddNavButton(_planetActionsBar, "[3] Hero", false, () => CameraPresetRequested?.Invoke(CameraPresetV2.Hero));
+        AddNavButton(_planetActionsBar, "[W] Welt", false, () => WorldThemeRequested?.Invoke((WorldThemeV2)(-1)));
+        AddNavButton(_planetActionsBar, "[F8] Licht", false, () => AtmosphereToggleRequested?.Invoke());
+        AddNavButton(_planetActionsBar, "[G] Hex-Gitter", false, () => HexGridToggleRequested?.Invoke());
 
-        Button cam1 = CreateActionButton("[1] Strategisch");
-        cam1.Pressed += () => CameraPresetRequested?.Invoke(CameraPresetV2.Strategic);
-        hbox.AddChild(cam1);
+        // Gridless 0-Stadt actions row
+        _cityActionsBar = new HBoxContainer { Visible = false };
+        _cityActionsBar.AddThemeConstantOverride("separation", 8);
+        stack.AddChild(_cityActionsBar);
 
-        Button cam2 = CreateActionButton("[2] Mid");
-        cam2.Pressed += () => CameraPresetRequested?.Invoke(CameraPresetV2.Mid);
-        hbox.AddChild(cam2);
+        AddNavButton(_cityActionsBar, "+ Versammlungsplatz", true, () => CityBuildKindRequested?.Invoke(CityBuildingKindV2.GatheringHall));
+        AddNavButton(_cityActionsBar, "+ Ur-Hütte", true, () => CityBuildKindRequested?.Invoke(CityBuildingKindV2.UrHut));
+        AddNavButton(_cityActionsBar, "+ Schafweide", true, () => CityBuildKindRequested?.Invoke(CityBuildingKindV2.SheepPasture));
+        AddNavButton(_cityActionsBar, "Inspektion", false, () => CityBuildKindRequested?.Invoke(CityBuildingKindV2.None));
+        AddNavButton(_cityActionsBar, "Forschung [F6]", false, () => TechTreeToggleRequested?.Invoke());
+        AddNavButton(_cityActionsBar, "Zurück zum Planet [1]", false, () => ScaleRequested?.Invoke(SceneScaleV2.Planet));
+    }
 
-        Button cam3 = CreateActionButton("[3] Hero");
-        cam3.Pressed += () => CameraPresetRequested?.Invoke(CameraPresetV2.Hero);
-        hbox.AddChild(cam3);
-
-        Button lightBtn = CreateActionButton("[F8] Licht");
-        lightBtn.Pressed += () => AtmosphereToggleRequested?.Invoke();
-        hbox.AddChild(lightBtn);
-
-        Button gridBtn = CreateActionButton("[G] Hex-Gitter");
-        gridBtn.Pressed += () => HexGridToggleRequested?.Invoke();
-        hbox.AddChild(gridBtn);
+    private static void AddNavButton(HBoxContainer parent, string text, bool isPrimary, Action onClick)
+    {
+        Button btn = CreateActionButton(text, isPrimary);
+        btn.Pressed += onClick;
+        parent.AddChild(btn);
     }
 
     private static Button CreateActionButton(string text, bool isPrimary = false)

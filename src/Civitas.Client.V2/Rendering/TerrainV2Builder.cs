@@ -26,7 +26,10 @@ internal sealed class TerrainV2Builder
         int chunksZ = snapshot.IsRealEarth ? 2 : 1;
 
         BuildChunkedTerrainMeshes(root, snapshot, TerrainMaterial, chunksX, chunksZ);
-        BuildChunkedWaterMeshes(root, snapshot, WaterMaterial, chunksX, chunksZ);
+        if (snapshot.Theme is WorldThemeV2.Earth or WorldThemeV2.Exoplanet)
+        {
+            BuildChunkedWaterMeshes(root, snapshot, WaterMaterial, chunksX, chunksZ);
+        }
 
         return root;
     }
@@ -290,8 +293,9 @@ internal sealed class TerrainV2Builder
         mat.SetShaderParameter("biome_albedos", albedos);
         mat.SetShaderParameter("biome_normals", normals);
 
-        mat.SetShaderParameter("use_earth_biomes", snapshot.IsRealEarth);
-        mat.SetShaderParameter("use_fog_of_war", snapshot.IsRealEarth && fogTex is not null);
+        mat.SetShaderParameter("world_theme", (int)snapshot.Theme);
+        mat.SetShaderParameter("use_earth_biomes", snapshot.IsRealEarth && snapshot.Theme == WorldThemeV2.Earth);
+        mat.SetShaderParameter("use_fog_of_war", snapshot.IsRealEarth && snapshot.Theme == WorldThemeV2.Earth && fogTex is not null);
         mat.SetShaderParameter("water_level", snapshot.WaterLevel);
         mat.SetShaderParameter("world_min_x", snapshot.WorldMinX);
         mat.SetShaderParameter("world_max_x", snapshot.WorldMaxX);
@@ -316,7 +320,19 @@ internal sealed class TerrainV2Builder
         waterMat.SetShaderParameter("world_max_x", snapshot.WorldMaxX);
         waterMat.SetShaderParameter("world_min_z", snapshot.WorldMinZ);
         waterMat.SetShaderParameter("world_max_z", snapshot.WorldMaxZ);
-        waterMat.SetShaderParameter("use_fog_of_war", snapshot.IsRealEarth && fogTex is not null);
+        waterMat.SetShaderParameter("use_fog_of_war", snapshot.IsRealEarth && snapshot.Theme == WorldThemeV2.Earth && fogTex is not null);
+        if (snapshot.Theme == WorldThemeV2.Exoplanet)
+        {
+            waterMat.SetShaderParameter("shallow_color", new Color(0.14f, 0.92f, 0.88f));
+            waterMat.SetShaderParameter("deep_color", new Color(0.06f, 0.24f, 0.48f));
+            waterMat.SetShaderParameter("foam_color", new Color(0.72f, 1.0f, 0.96f));
+            waterMat.SetShaderParameter("biolum_glow", 0.42f);
+        }
+        else
+        {
+            waterMat.SetShaderParameter("biolum_glow", 0.0f);
+        }
+
         if (fogTex is not null)
         {
             waterMat.SetShaderParameter("fog_map", fogTex);
