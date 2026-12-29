@@ -28,10 +28,10 @@ void fragment() {
 	if (tex.a < alpha_scissor) {
 		discard;
 	}
-	vec3 tint_var = mix(vec3(0.90, 0.93, 0.86), vec3(1.12, 1.09, 0.96), v_world_var);
+	vec3 tint_var = mix(vec3(0.82, 0.88, 0.78), vec3(1.20, 1.14, 0.94), v_world_var);
 	ALBEDO = tex.rgb * foliage_tint * tint_var;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	NORMAL_MAP_DEPTH = 0.85;
+	NORMAL_MAP_DEPTH = 0.95;
 	ROUGHNESS = roughness_val;
 	METALLIC = 0.0;
 	BACKLIGHT = backlight_color;

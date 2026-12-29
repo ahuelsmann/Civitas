@@ -20,8 +20,8 @@ window/vsync/vsync_mode=0
 
 renderer/rendering_method="forward_plus"
 anti_aliasing/quality/msaa_3d=1
-lights_and_shadows/directional_shadow/size=2048
-lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
 environment/ssao/quality=0
 environment/ssao/half_size=true
-environment/defaults/default_clear_color=Color(0.58, 0.75, 0.88, 1)
+environment/defaults/default_clear_color=Color(0.28, 0.58, 0.88, 1)

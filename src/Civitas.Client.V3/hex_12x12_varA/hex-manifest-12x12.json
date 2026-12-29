@@ -1,6 +1,6 @@
 {
-  "schema": "civitas3-hex-manifest-12x12/v2-per-hex-biotope",
-  "style": "Variant A \u2014 Warm Tactile Stylized 4X Studio-PBR (Per-Hex Distinct Biotope Board)",
+  "schema": "civitas3-hex-manifest-12x12/v3-pure-nature",
+  "style": "Variant A MS3 — 100% Pure Untouched Nature, Vivid Stylized 4X Game-Graphics (144 Unique Hexes)",
   "grid_orientation": "pointy_top_odd_r",
   "grid_dimensions": [
     12,
@@ -9,7 +9,7 @@
   "hex_count": 144,
   "unique_hex_count": 144,
   "all_144_unique": true,
-  "distinct_biotope_count": 19,
+  "distinct_biotope_count": 18,
   "hex_radius_m": 2.6,
   "hex_dx_m": 4.5033,
   "hex_dz_m": 3.9,
@@ -26,20 +26,19 @@
     "reed_wetland": 10,
     "clear_pond_lilypad": 8,
     "lush_jungle": 11,
-    "wildflower_meadow": 14,
+    "wildflower_meadow": 15,
     "mountain_peak": 8,
     "alpine_snow_ridge": 6,
     "swamp_marsh": 9,
-    "silver_birch_grove": 8,
-    "timber_camp_clearing": 8,
+    "autumn_birch_grove": 15,
     "golden_wheatfield": 12,
     "river_valley": 7,
-    "rocky_quarry_boulders": 8,
-    "settlement_hearth": 1,
-    "river_bridge_crossing": 1,
-    "sandy_shore_cove": 4,
-    "coastal_bay_water": 9,
-    "coastal_jetty_cove": 1
+    "rocky_crag_outcrop": 7,
+    "resource_gold_vein": 1,
+    "resource_wine_vines": 1,
+    "sunlit_river_ford": 1,
+    "sandy_shore_cove": 5,
+    "coastal_bay_water": 9
   },
   "hexes": [
     {
@@ -55,9 +54,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.82,
-        0.94,
-        0.62
+        0.64,
+        1.06,
+        0.42
       ],
       "props": [
         "oak_woodland"
@@ -77,9 +76,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.68,
-        0.84,
-        0.6
+        0.42,
+        0.8,
+        0.46
       ],
       "props": [
         "nordic_pine_forest"
@@ -99,9 +98,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.72,
-        0.86,
-        0.56
+        0.54,
+        0.94,
+        0.46
       ],
       "props": [
         "reed_wetland"
@@ -121,9 +120,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        1.04,
-        0.86
+        0.74,
+        1.12,
+        0.8
       ],
       "props": [
         "clear_pond_lilypad"
@@ -143,9 +142,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.46,
-        0.84,
-        0.46
+        0.26,
+        0.9,
+        0.38
       ],
       "props": [
         "lush_jungle"
@@ -165,9 +164,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -187,9 +186,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        0.88,
-        0.9
+        0.76,
+        0.84,
+        0.96
       ],
       "props": [
         "mountain_peak"
@@ -209,9 +208,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.92,
-        0.93,
-        0.96
+        0.86,
+        0.94,
+        1.06
       ],
       "props": [
         "alpine_snow_ridge"
@@ -231,9 +230,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.92,
-        0.93,
-        0.96
+        0.86,
+        0.94,
+        1.06
       ],
       "props": [
         "alpine_snow_ridge"
@@ -253,9 +252,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        0.88,
-        0.9
+        0.76,
+        0.84,
+        0.96
       ],
       "props": [
         "mountain_peak"
@@ -275,9 +274,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.92,
-        0.93,
-        0.96
+        0.86,
+        0.94,
+        1.06
       ],
       "props": [
         "alpine_snow_ridge"
@@ -297,9 +296,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        0.88,
-        0.9
+        0.76,
+        0.84,
+        0.96
       ],
       "props": [
         "mountain_peak"
@@ -319,8 +318,8 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.54,
-        0.64,
+        0.34,
+        0.62,
         0.44
       ],
       "props": [
@@ -331,7 +330,7 @@
     {
       "q": 1,
       "r": 1,
-      "biome": "silver_birch_grove",
+      "biome": "autumn_birch_grove",
       "elevation": 0.6126,
       "slope": 0.0007,
       "center_xz": [
@@ -341,19 +340,19 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.04,
-        1.12,
-        0.78
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "silver_birch_grove"
+        "autumn_birch_grove"
       ],
       "signature_hash": "72a949f3152d1dbb"
     },
     {
       "q": 2,
       "r": 1,
-      "biome": "timber_camp_clearing",
+      "biome": "autumn_birch_grove",
       "elevation": 0.6499,
       "slope": 0.0004,
       "center_xz": [
@@ -363,12 +362,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        0.96,
-        0.76
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "timber_camp_clearing"
+        "autumn_birch_grove"
       ],
       "signature_hash": "6c10f91486f866c5"
     },
@@ -385,9 +384,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -407,9 +406,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.72,
-        0.86,
-        0.56
+        0.54,
+        0.94,
+        0.46
       ],
       "props": [
         "reed_wetland"
@@ -429,9 +428,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.82,
-        0.94,
-        0.62
+        0.64,
+        1.06,
+        0.42
       ],
       "props": [
         "oak_woodland"
@@ -451,9 +450,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.68,
-        0.84,
-        0.6
+        0.42,
+        0.8,
+        0.46
       ],
       "props": [
         "nordic_pine_forest"
@@ -473,9 +472,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        0.88,
-        0.9
+        0.76,
+        0.84,
+        0.96
       ],
       "props": [
         "mountain_peak"
@@ -495,9 +494,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        0.88,
-        0.9
+        0.76,
+        0.84,
+        0.96
       ],
       "props": [
         "mountain_peak"
@@ -517,9 +516,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.68,
-        0.84,
-        0.6
+        0.42,
+        0.8,
+        0.46
       ],
       "props": [
         "nordic_pine_forest"
@@ -539,9 +538,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        0.88,
-        0.9
+        0.76,
+        0.84,
+        0.96
       ],
       "props": [
         "mountain_peak"
@@ -561,9 +560,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.92,
-        0.93,
-        0.96
+        0.86,
+        0.94,
+        1.06
       ],
       "props": [
         "alpine_snow_ridge"
@@ -583,9 +582,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -605,9 +604,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.68,
-        0.84,
-        0.6
+        0.42,
+        0.8,
+        0.46
       ],
       "props": [
         "nordic_pine_forest"
@@ -627,9 +626,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        1.04,
-        0.86
+        0.74,
+        1.12,
+        0.8
       ],
       "props": [
         "clear_pond_lilypad"
@@ -649,9 +648,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.82,
-        0.94,
-        0.62
+        0.64,
+        1.06,
+        0.42
       ],
       "props": [
         "oak_woodland"
@@ -671,8 +670,8 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.54,
-        0.64,
+        0.34,
+        0.62,
         0.44
       ],
       "props": [
@@ -693,9 +692,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        1.04,
-        0.86
+        0.74,
+        1.12,
+        0.8
       ],
       "props": [
         "clear_pond_lilypad"
@@ -715,9 +714,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.72,
-        0.86,
-        0.56
+        0.54,
+        0.94,
+        0.46
       ],
       "props": [
         "reed_wetland"
@@ -737,9 +736,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.46,
-        0.84,
-        0.46
+        0.26,
+        0.9,
+        0.38
       ],
       "props": [
         "lush_jungle"
@@ -759,9 +758,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.26,
-        1.04,
-        0.56
+        1.36,
+        1.08,
+        0.4
       ],
       "props": [
         "golden_wheatfield"
@@ -781,9 +780,9 @@
       "has_river": true,
       "has_coast": false,
       "tint_rgb": [
-        0.96,
-        1.04,
-        0.86
+        0.84,
+        1.14,
+        0.74
       ],
       "props": [
         "river_valley"
@@ -803,9 +802,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.92,
-        0.93,
-        0.96
+        0.86,
+        0.94,
+        1.06
       ],
       "props": [
         "alpine_snow_ridge"
@@ -825,9 +824,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        0.88,
-        0.9
+        0.76,
+        0.84,
+        0.96
       ],
       "props": [
         "mountain_peak"
@@ -847,9 +846,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.46,
-        0.84,
-        0.46
+        0.26,
+        0.9,
+        0.38
       ],
       "props": [
         "lush_jungle"
@@ -859,7 +858,7 @@
     {
       "q": 1,
       "r": 3,
-      "biome": "silver_birch_grove",
+      "biome": "autumn_birch_grove",
       "elevation": 0.6716,
       "slope": 0.0004,
       "center_xz": [
@@ -869,19 +868,19 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.04,
-        1.12,
-        0.78
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "silver_birch_grove"
+        "autumn_birch_grove"
       ],
       "signature_hash": "9c5e10f539172ebb"
     },
     {
       "q": 2,
       "r": 3,
-      "biome": "rocky_quarry_boulders",
+      "biome": "rocky_crag_outcrop",
       "elevation": 1.3195,
       "slope": 0.0,
       "center_xz": [
@@ -891,12 +890,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.86,
-        0.84,
-        0.78
+        0.74,
+        0.82,
+        0.88
       ],
       "props": [
-        "rocky_quarry_boulders"
+        "rocky_crag_outcrop"
       ],
       "signature_hash": "ff956f68bb7aef2d"
     },
@@ -913,9 +912,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.46,
-        0.84,
-        0.46
+        0.26,
+        0.9,
+        0.38
       ],
       "props": [
         "lush_jungle"
@@ -925,7 +924,7 @@
     {
       "q": 4,
       "r": 3,
-      "biome": "silver_birch_grove",
+      "biome": "autumn_birch_grove",
       "elevation": 0.7182,
       "slope": 0.0009,
       "center_xz": [
@@ -935,12 +934,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.04,
-        1.12,
-        0.78
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "silver_birch_grove"
+        "autumn_birch_grove"
       ],
       "signature_hash": "9ba6b3585ab60e8a"
     },
@@ -957,9 +956,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.46,
-        0.84,
-        0.46
+        0.26,
+        0.9,
+        0.38
       ],
       "props": [
         "lush_jungle"
@@ -969,7 +968,7 @@
     {
       "q": 6,
       "r": 3,
-      "biome": "rocky_quarry_boulders",
+      "biome": "rocky_crag_outcrop",
       "elevation": 1.3129,
       "slope": 0.0,
       "center_xz": [
@@ -979,12 +978,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.86,
-        0.84,
-        0.78
+        0.74,
+        0.82,
+        0.88
       ],
       "props": [
-        "rocky_quarry_boulders"
+        "rocky_crag_outcrop"
       ],
       "signature_hash": "c47459c13a067b4b"
     },
@@ -1001,9 +1000,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -1023,9 +1022,9 @@
       "has_river": true,
       "has_coast": false,
       "tint_rgb": [
-        0.96,
-        1.04,
-        0.86
+        0.84,
+        1.14,
+        0.74
       ],
       "props": [
         "river_valley"
@@ -1045,9 +1044,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.82,
-        0.94,
-        0.62
+        0.64,
+        1.06,
+        0.42
       ],
       "props": [
         "oak_woodland"
@@ -1067,9 +1066,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -1089,9 +1088,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.92,
-        0.93,
-        0.96
+        0.86,
+        0.94,
+        1.06
       ],
       "props": [
         "alpine_snow_ridge"
@@ -1111,9 +1110,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.72,
-        0.86,
-        0.56
+        0.54,
+        0.94,
+        0.46
       ],
       "props": [
         "reed_wetland"
@@ -1133,9 +1132,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -1155,9 +1154,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.46,
-        0.84,
-        0.46
+        0.26,
+        0.9,
+        0.38
       ],
       "props": [
         "lush_jungle"
@@ -1177,9 +1176,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.82,
-        0.94,
-        0.62
+        0.64,
+        1.06,
+        0.42
       ],
       "props": [
         "oak_woodland"
@@ -1199,9 +1198,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.26,
-        1.04,
-        0.56
+        1.36,
+        1.08,
+        0.4
       ],
       "props": [
         "golden_wheatfield"
@@ -1221,9 +1220,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -1233,7 +1232,7 @@
     {
       "q": 6,
       "r": 4,
-      "biome": "silver_birch_grove",
+      "biome": "autumn_birch_grove",
       "elevation": 0.6197,
       "slope": 0.0005,
       "center_xz": [
@@ -1243,12 +1242,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.04,
-        1.12,
-        0.78
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "silver_birch_grove"
+        "autumn_birch_grove"
       ],
       "signature_hash": "4b2a097565f139a0"
     },
@@ -1265,9 +1264,9 @@
       "has_river": true,
       "has_coast": false,
       "tint_rgb": [
-        0.96,
-        1.04,
-        0.86
+        0.84,
+        1.14,
+        0.74
       ],
       "props": [
         "river_valley"
@@ -1277,7 +1276,7 @@
     {
       "q": 8,
       "r": 4,
-      "biome": "rocky_quarry_boulders",
+      "biome": "resource_gold_vein",
       "elevation": 1.2525,
       "slope": 0.188,
       "center_xz": [
@@ -1287,14 +1286,15 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.86,
-        0.84,
-        0.78
+        1.06,
+        0.96,
+        0.72
       ],
       "props": [
-        "rocky_quarry_boulders"
+        "resource_gold_vein"
       ],
-      "signature_hash": "6ea5aae47fe9f972"
+      "signature_hash": "6ea5aae47fe9f972",
+      "resource": "gold"
     },
     {
       "q": 9,
@@ -1309,9 +1309,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.26,
-        1.04,
-        0.56
+        1.36,
+        1.08,
+        0.4
       ],
       "props": [
         "golden_wheatfield"
@@ -1321,7 +1321,7 @@
     {
       "q": 10,
       "r": 4,
-      "biome": "rocky_quarry_boulders",
+      "biome": "rocky_crag_outcrop",
       "elevation": 1.3737,
       "slope": 0.0008,
       "center_xz": [
@@ -1331,12 +1331,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.86,
-        0.84,
-        0.78
+        0.74,
+        0.82,
+        0.88
       ],
       "props": [
-        "rocky_quarry_boulders"
+        "rocky_crag_outcrop"
       ],
       "signature_hash": "bd11d6665d2e4319"
     },
@@ -1353,9 +1353,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        0.88,
-        0.9
+        0.76,
+        0.84,
+        0.96
       ],
       "props": [
         "mountain_peak"
@@ -1375,9 +1375,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.68,
-        0.84,
-        0.6
+        0.42,
+        0.8,
+        0.46
       ],
       "props": [
         "nordic_pine_forest"
@@ -1397,9 +1397,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.46,
-        0.84,
-        0.46
+        0.26,
+        0.9,
+        0.38
       ],
       "props": [
         "lush_jungle"
@@ -1409,7 +1409,7 @@
     {
       "q": 2,
       "r": 5,
-      "biome": "silver_birch_grove",
+      "biome": "autumn_birch_grove",
       "elevation": 0.7296,
       "slope": 0.0011,
       "center_xz": [
@@ -1419,12 +1419,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.04,
-        1.12,
-        0.78
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "silver_birch_grove"
+        "autumn_birch_grove"
       ],
       "signature_hash": "bd14242f40ea169a"
     },
@@ -1441,9 +1441,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        1.04,
-        0.86
+        0.74,
+        1.12,
+        0.8
       ],
       "props": [
         "clear_pond_lilypad"
@@ -1453,7 +1453,7 @@
     {
       "q": 4,
       "r": 5,
-      "biome": "timber_camp_clearing",
+      "biome": "resource_wine_vines",
       "elevation": 0.5546,
       "slope": 0.0009,
       "center_xz": [
@@ -1463,19 +1463,20 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        0.96,
-        0.76
+        0.92,
+        1.18,
+        0.56
       ],
       "props": [
-        "timber_camp_clearing"
+        "resource_wine_vines"
       ],
-      "signature_hash": "f76b33ef7fd75bce"
+      "signature_hash": "f76b33ef7fd75bce",
+      "resource": "wine"
     },
     {
       "q": 5,
       "r": 5,
-      "biome": "settlement_hearth",
+      "biome": "wildflower_meadow",
       "elevation": 0.6191,
       "slope": 0.0,
       "center_xz": [
@@ -1485,12 +1486,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.04,
-        1.0,
-        0.86
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
-        "settlement_hearth"
+        "wildflower_meadow"
       ],
       "signature_hash": "d74a2666331a65c3"
     },
@@ -1507,9 +1508,9 @@
       "has_river": true,
       "has_coast": false,
       "tint_rgb": [
-        0.96,
-        1.04,
-        0.86
+        0.84,
+        1.14,
+        0.74
       ],
       "props": [
         "river_valley"
@@ -1529,9 +1530,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.26,
-        1.04,
-        0.56
+        1.36,
+        1.08,
+        0.4
       ],
       "props": [
         "golden_wheatfield"
@@ -1551,9 +1552,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.26,
-        1.04,
-        0.56
+        1.36,
+        1.08,
+        0.4
       ],
       "props": [
         "golden_wheatfield"
@@ -1573,9 +1574,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -1585,7 +1586,7 @@
     {
       "q": 10,
       "r": 5,
-      "biome": "silver_birch_grove",
+      "biome": "autumn_birch_grove",
       "elevation": 0.7175,
       "slope": 0.0007,
       "center_xz": [
@@ -1595,12 +1596,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.04,
-        1.12,
-        0.78
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "silver_birch_grove"
+        "autumn_birch_grove"
       ],
       "signature_hash": "2f2dbdd371837e80"
     },
@@ -1617,9 +1618,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.82,
-        0.94,
-        0.62
+        0.64,
+        1.06,
+        0.42
       ],
       "props": [
         "oak_woodland"
@@ -1639,9 +1640,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.46,
-        0.84,
-        0.46
+        0.26,
+        0.9,
+        0.38
       ],
       "props": [
         "lush_jungle"
@@ -1661,9 +1662,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.82,
-        0.94,
-        0.62
+        0.64,
+        1.06,
+        0.42
       ],
       "props": [
         "oak_woodland"
@@ -1683,9 +1684,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.26,
-        1.04,
-        0.56
+        1.36,
+        1.08,
+        0.4
       ],
       "props": [
         "golden_wheatfield"
@@ -1705,9 +1706,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.82,
-        0.94,
-        0.62
+        0.64,
+        1.06,
+        0.42
       ],
       "props": [
         "oak_woodland"
@@ -1727,9 +1728,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.72,
-        0.86,
-        0.56
+        0.54,
+        0.94,
+        0.46
       ],
       "props": [
         "reed_wetland"
@@ -1739,7 +1740,7 @@
     {
       "q": 5,
       "r": 6,
-      "biome": "river_bridge_crossing",
+      "biome": "sunlit_river_ford",
       "elevation": -0.86,
       "slope": 0.0,
       "center_xz": [
@@ -1749,12 +1750,12 @@
       "has_river": true,
       "has_coast": false,
       "tint_rgb": [
-        0.98,
-        1.02,
-        0.88
+        0.88,
+        1.16,
+        0.78
       ],
       "props": [
-        "river_bridge_crossing"
+        "sunlit_river_ford"
       ],
       "signature_hash": "a05674c61bb36422"
     },
@@ -1771,9 +1772,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -1783,7 +1784,7 @@
     {
       "q": 7,
       "r": 6,
-      "biome": "timber_camp_clearing",
+      "biome": "autumn_birch_grove",
       "elevation": 0.64,
       "slope": 0.0003,
       "center_xz": [
@@ -1793,12 +1794,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        0.96,
-        0.76
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "timber_camp_clearing"
+        "autumn_birch_grove"
       ],
       "signature_hash": "7f21159bf2341a63"
     },
@@ -1815,9 +1816,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -1827,7 +1828,7 @@
     {
       "q": 9,
       "r": 6,
-      "biome": "timber_camp_clearing",
+      "biome": "autumn_birch_grove",
       "elevation": 0.5548,
       "slope": 0.0002,
       "center_xz": [
@@ -1837,12 +1838,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        0.96,
-        0.76
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "timber_camp_clearing"
+        "autumn_birch_grove"
       ],
       "signature_hash": "ff787b449916c06a"
     },
@@ -1859,9 +1860,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.26,
-        1.04,
-        0.56
+        1.36,
+        1.08,
+        0.4
       ],
       "props": [
         "golden_wheatfield"
@@ -1871,7 +1872,7 @@
     {
       "q": 11,
       "r": 6,
-      "biome": "timber_camp_clearing",
+      "biome": "autumn_birch_grove",
       "elevation": 0.6456,
       "slope": 0.0003,
       "center_xz": [
@@ -1881,12 +1882,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        0.96,
-        0.76
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "timber_camp_clearing"
+        "autumn_birch_grove"
       ],
       "signature_hash": "a3b12b375a7d51c6"
     },
@@ -1903,9 +1904,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.68,
-        0.84,
-        0.6
+        0.42,
+        0.8,
+        0.46
       ],
       "props": [
         "nordic_pine_forest"
@@ -1925,8 +1926,8 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.54,
-        0.64,
+        0.34,
+        0.62,
         0.44
       ],
       "props": [
@@ -1947,9 +1948,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.72,
-        0.86,
-        0.56
+        0.54,
+        0.94,
+        0.46
       ],
       "props": [
         "reed_wetland"
@@ -1969,9 +1970,9 @@
       "has_river": true,
       "has_coast": false,
       "tint_rgb": [
-        0.96,
-        1.04,
-        0.86
+        0.84,
+        1.14,
+        0.74
       ],
       "props": [
         "river_valley"
@@ -1991,9 +1992,9 @@
       "has_river": true,
       "has_coast": false,
       "tint_rgb": [
-        0.96,
-        1.04,
-        0.86
+        0.84,
+        1.14,
+        0.74
       ],
       "props": [
         "river_valley"
@@ -2003,7 +2004,7 @@
     {
       "q": 5,
       "r": 7,
-      "biome": "silver_birch_grove",
+      "biome": "autumn_birch_grove",
       "elevation": 0.6296,
       "slope": 0.0009,
       "center_xz": [
@@ -2013,12 +2014,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.04,
-        1.12,
-        0.78
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "silver_birch_grove"
+        "autumn_birch_grove"
       ],
       "signature_hash": "63884a961a01aae3"
     },
@@ -2035,9 +2036,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.26,
-        1.04,
-        0.56
+        1.36,
+        1.08,
+        0.4
       ],
       "props": [
         "golden_wheatfield"
@@ -2047,7 +2048,7 @@
     {
       "q": 7,
       "r": 7,
-      "biome": "silver_birch_grove",
+      "biome": "autumn_birch_grove",
       "elevation": 0.7044,
       "slope": 0.001,
       "center_xz": [
@@ -2057,12 +2058,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.04,
-        1.12,
-        0.78
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "silver_birch_grove"
+        "autumn_birch_grove"
       ],
       "signature_hash": "334ba277eca06639"
     },
@@ -2079,9 +2080,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        1.04,
-        0.86
+        0.74,
+        1.12,
+        0.8
       ],
       "props": [
         "clear_pond_lilypad"
@@ -2101,9 +2102,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.46,
-        0.84,
-        0.46
+        0.26,
+        0.9,
+        0.38
       ],
       "props": [
         "lush_jungle"
@@ -2123,9 +2124,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -2135,7 +2136,7 @@
     {
       "q": 11,
       "r": 7,
-      "biome": "rocky_quarry_boulders",
+      "biome": "rocky_crag_outcrop",
       "elevation": 1.397,
       "slope": 0.001,
       "center_xz": [
@@ -2145,12 +2146,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.86,
-        0.84,
-        0.78
+        0.74,
+        0.82,
+        0.88
       ],
       "props": [
-        "rocky_quarry_boulders"
+        "rocky_crag_outcrop"
       ],
       "signature_hash": "a4e2fbb2ccfa8740"
     },
@@ -2167,9 +2168,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -2189,9 +2190,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.46,
-        0.84,
-        0.46
+        0.26,
+        0.9,
+        0.38
       ],
       "props": [
         "lush_jungle"
@@ -2201,7 +2202,7 @@
     {
       "q": 2,
       "r": 8,
-      "biome": "rocky_quarry_boulders",
+      "biome": "rocky_crag_outcrop",
       "elevation": 1.3185,
       "slope": 0.0003,
       "center_xz": [
@@ -2211,12 +2212,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.86,
-        0.84,
-        0.78
+        0.74,
+        0.82,
+        0.88
       ],
       "props": [
-        "rocky_quarry_boulders"
+        "rocky_crag_outcrop"
       ],
       "signature_hash": "46b6d3186e4d78ad"
     },
@@ -2233,9 +2234,9 @@
       "has_river": true,
       "has_coast": false,
       "tint_rgb": [
-        0.96,
-        1.04,
-        0.86
+        0.84,
+        1.14,
+        0.74
       ],
       "props": [
         "river_valley"
@@ -2245,7 +2246,7 @@
     {
       "q": 4,
       "r": 8,
-      "biome": "timber_camp_clearing",
+      "biome": "autumn_birch_grove",
       "elevation": 0.6318,
       "slope": 0.0072,
       "center_xz": [
@@ -2255,12 +2256,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        0.96,
-        0.76
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "timber_camp_clearing"
+        "autumn_birch_grove"
       ],
       "signature_hash": "9044906a6e128853"
     },
@@ -2277,9 +2278,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.72,
-        0.86,
-        0.56
+        0.54,
+        0.94,
+        0.46
       ],
       "props": [
         "reed_wetland"
@@ -2299,9 +2300,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.82,
-        0.94,
-        0.62
+        0.64,
+        1.06,
+        0.42
       ],
       "props": [
         "oak_woodland"
@@ -2321,8 +2322,8 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.54,
-        0.64,
+        0.34,
+        0.62,
         0.44
       ],
       "props": [
@@ -2343,9 +2344,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.72,
-        0.86,
-        0.56
+        0.54,
+        0.94,
+        0.46
       ],
       "props": [
         "reed_wetland"
@@ -2365,9 +2366,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.68,
-        0.84,
-        0.6
+        0.42,
+        0.8,
+        0.46
       ],
       "props": [
         "nordic_pine_forest"
@@ -2387,8 +2388,8 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.54,
-        0.64,
+        0.34,
+        0.62,
         0.44
       ],
       "props": [
@@ -2409,9 +2410,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.82,
-        0.94,
-        0.62
+        0.64,
+        1.06,
+        0.42
       ],
       "props": [
         "oak_woodland"
@@ -2431,9 +2432,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        1.16,
-        1.06,
-        0.8
+        1.26,
+        1.1,
+        0.72
       ],
       "props": [
         "sandy_shore_cove"
@@ -2453,9 +2454,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        0.95,
-        1.0,
-        0.96
+        0.76,
+        1.02,
+        1.12
       ],
       "props": [
         "coastal_bay_water"
@@ -2475,9 +2476,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        0.95,
-        1.0,
-        0.96
+        0.76,
+        1.02,
+        1.12
       ],
       "props": [
         "coastal_bay_water"
@@ -2487,7 +2488,7 @@
     {
       "q": 3,
       "r": 9,
-      "biome": "coastal_jetty_cove",
+      "biome": "sandy_shore_cove",
       "elevation": -0.3261,
       "slope": 0.163,
       "center_xz": [
@@ -2497,12 +2498,12 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        1.12,
-        1.04,
-        0.84
+        1.26,
+        1.1,
+        0.72
       ],
       "props": [
-        "coastal_jetty_cove"
+        "sandy_shore_cove"
       ],
       "signature_hash": "a63939a45834b585"
     },
@@ -2519,9 +2520,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.68,
-        0.84,
-        0.6
+        0.42,
+        0.8,
+        0.46
       ],
       "props": [
         "nordic_pine_forest"
@@ -2541,8 +2542,8 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.54,
-        0.64,
+        0.34,
+        0.62,
         0.44
       ],
       "props": [
@@ -2563,9 +2564,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.26,
-        1.04,
-        0.56
+        1.36,
+        1.08,
+        0.4
       ],
       "props": [
         "golden_wheatfield"
@@ -2575,7 +2576,7 @@
     {
       "q": 7,
       "r": 9,
-      "biome": "timber_camp_clearing",
+      "biome": "autumn_birch_grove",
       "elevation": 0.5987,
       "slope": 0.0002,
       "center_xz": [
@@ -2585,12 +2586,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        0.96,
-        0.76
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "timber_camp_clearing"
+        "autumn_birch_grove"
       ],
       "signature_hash": "4596c47b07de676e"
     },
@@ -2607,8 +2608,8 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.54,
-        0.64,
+        0.34,
+        0.62,
         0.44
       ],
       "props": [
@@ -2629,9 +2630,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        1.04,
-        0.86
+        0.74,
+        1.12,
+        0.8
       ],
       "props": [
         "clear_pond_lilypad"
@@ -2651,9 +2652,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.46,
-        0.84,
-        0.46
+        0.26,
+        0.9,
+        0.38
       ],
       "props": [
         "lush_jungle"
@@ -2673,9 +2674,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.72,
-        0.86,
-        0.56
+        0.54,
+        0.94,
+        0.46
       ],
       "props": [
         "reed_wetland"
@@ -2695,9 +2696,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        0.95,
-        1.0,
-        0.96
+        0.76,
+        1.02,
+        1.12
       ],
       "props": [
         "coastal_bay_water"
@@ -2717,9 +2718,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        0.95,
-        1.0,
-        0.96
+        0.76,
+        1.02,
+        1.12
       ],
       "props": [
         "coastal_bay_water"
@@ -2739,9 +2740,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        0.95,
-        1.0,
-        0.96
+        0.76,
+        1.02,
+        1.12
       ],
       "props": [
         "coastal_bay_water"
@@ -2761,9 +2762,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        1.16,
-        1.06,
-        0.8
+        1.26,
+        1.1,
+        0.72
       ],
       "props": [
         "sandy_shore_cove"
@@ -2783,9 +2784,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        1.16,
-        1.06,
-        0.8
+        1.26,
+        1.1,
+        0.72
       ],
       "props": [
         "sandy_shore_cove"
@@ -2795,7 +2796,7 @@
     {
       "q": 5,
       "r": 10,
-      "biome": "rocky_quarry_boulders",
+      "biome": "rocky_crag_outcrop",
       "elevation": 1.3136,
       "slope": 0.0002,
       "center_xz": [
@@ -2805,12 +2806,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.86,
-        0.84,
-        0.78
+        0.74,
+        0.82,
+        0.88
       ],
       "props": [
-        "rocky_quarry_boulders"
+        "rocky_crag_outcrop"
       ],
       "signature_hash": "71736060d4034bb0"
     },
@@ -2827,8 +2828,8 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.54,
-        0.64,
+        0.34,
+        0.62,
         0.44
       ],
       "props": [
@@ -2849,9 +2850,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -2861,7 +2862,7 @@
     {
       "q": 8,
       "r": 10,
-      "biome": "rocky_quarry_boulders",
+      "biome": "rocky_crag_outcrop",
       "elevation": 1.3439,
       "slope": 0.0005,
       "center_xz": [
@@ -2871,12 +2872,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.86,
-        0.84,
-        0.78
+        0.74,
+        0.82,
+        0.88
       ],
       "props": [
-        "rocky_quarry_boulders"
+        "rocky_crag_outcrop"
       ],
       "signature_hash": "de4540c9f1a2ed9a"
     },
@@ -2893,9 +2894,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.72,
-        0.86,
-        0.56
+        0.54,
+        0.94,
+        0.46
       ],
       "props": [
         "reed_wetland"
@@ -2915,9 +2916,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.68,
-        0.84,
-        0.6
+        0.42,
+        0.8,
+        0.46
       ],
       "props": [
         "nordic_pine_forest"
@@ -2937,8 +2938,8 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.54,
-        0.64,
+        0.34,
+        0.62,
         0.44
       ],
       "props": [
@@ -2959,9 +2960,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        0.95,
-        1.0,
-        0.96
+        0.76,
+        1.02,
+        1.12
       ],
       "props": [
         "coastal_bay_water"
@@ -2981,9 +2982,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        0.95,
-        1.0,
-        0.96
+        0.76,
+        1.02,
+        1.12
       ],
       "props": [
         "coastal_bay_water"
@@ -3003,9 +3004,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        0.95,
-        1.0,
-        0.96
+        0.76,
+        1.02,
+        1.12
       ],
       "props": [
         "coastal_bay_water"
@@ -3025,9 +3026,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        0.95,
-        1.0,
-        0.96
+        0.76,
+        1.02,
+        1.12
       ],
       "props": [
         "coastal_bay_water"
@@ -3047,9 +3048,9 @@
       "has_river": false,
       "has_coast": true,
       "tint_rgb": [
-        1.16,
-        1.06,
-        0.8
+        1.26,
+        1.1,
+        0.72
       ],
       "props": [
         "sandy_shore_cove"
@@ -3069,9 +3070,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.26,
-        1.04,
-        0.56
+        1.36,
+        1.08,
+        0.4
       ],
       "props": [
         "golden_wheatfield"
@@ -3091,9 +3092,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        1.04,
-        0.86
+        0.74,
+        1.12,
+        0.8
       ],
       "props": [
         "clear_pond_lilypad"
@@ -3113,9 +3114,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.26,
-        1.04,
-        0.56
+        1.36,
+        1.08,
+        0.4
       ],
       "props": [
         "golden_wheatfield"
@@ -3125,7 +3126,7 @@
     {
       "q": 8,
       "r": 11,
-      "biome": "timber_camp_clearing",
+      "biome": "autumn_birch_grove",
       "elevation": 0.6261,
       "slope": 0.0003,
       "center_xz": [
@@ -3135,12 +3136,12 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        0.96,
-        0.76
+        1.3,
+        0.94,
+        0.4
       ],
       "props": [
-        "timber_camp_clearing"
+        "autumn_birch_grove"
       ],
       "signature_hash": "11b1e32b7a823785"
     },
@@ -3157,9 +3158,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.06,
-        1.14,
-        0.82
+        0.9,
+        1.24,
+        0.52
       ],
       "props": [
         "wildflower_meadow"
@@ -3179,9 +3180,9 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        1.26,
-        1.04,
-        0.56
+        1.36,
+        1.08,
+        0.4
       ],
       "props": [
         "golden_wheatfield"
@@ -3201,14 +3202,24 @@
       "has_river": false,
       "has_coast": false,
       "tint_rgb": [
-        0.88,
-        1.04,
-        0.86
+        0.74,
+        1.12,
+        0.8
       ],
       "props": [
         "clear_pond_lilypad"
       ],
       "signature_hash": "f76b67d8623a5878"
     }
-  ]
+  ],
+  "natural_resource_hexes": {
+    "resource_wine_vines": [
+      4,
+      5
+    ],
+    "resource_gold_vein": [
+      8,
+      4
+    ]
+  }
 }

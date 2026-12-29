@@ -21,21 +21,21 @@ uniform sampler2D sand_rough   : filter_linear_mipmap, repeat_enable;
 // 12x12 Per-Hex Biotope Tint LUT (R,G,B = biome surface tint / 1.5; A = swamp wetness flag)
 uniform sampler2D hex_tint_lut : filter_nearest, repeat_disable;
 
-uniform vec3 grass_tint : source_color = vec3(1.06, 1.12, 0.86);
-uniform vec3 dirt_tint  : source_color = vec3(1.08, 0.98, 0.86);
-uniform vec3 rock_tint  : source_color = vec3(1.04, 1.00, 0.94);
-uniform vec3 sand_tint  : source_color = vec3(1.10, 1.02, 0.88);
+uniform vec3 grass_tint : source_color = vec3(0.84, 0.94, 0.68);
+uniform vec3 dirt_tint  : source_color = vec3(0.90, 0.82, 0.66);
+uniform vec3 rock_tint  : source_color = vec3(0.80, 0.84, 0.90);
+uniform vec3 sand_tint  : source_color = vec3(1.04, 0.94, 0.72);
 
 uniform float uv_scale = 1.25;
 uniform float rock_triplanar_scale = 0.34;
 uniform float water_level = -0.22;
-uniform float normal_strength = 1.20;
+uniform float normal_strength = 1.32;
 
 // Exact 12x12 Pointy-Top Hexagon Grid Overlay (world XZ)
 uniform float hex_grid_opacity : hint_range(0.0, 1.0) = 0.0;
-uniform vec3 hex_line_color : source_color = vec3(0.98, 0.93, 0.74);
+uniform vec3 hex_line_color : source_color = vec3(1.0, 0.93, 0.68);
 uniform float hex_radius = 2.6;
-uniform float hex_line_width = 0.068;
+uniform float hex_line_width = 0.056;
 
 const float SQRT3 = 1.73205080757;
 const float HEX_DX = 4.50333209968;
@@ -127,9 +127,11 @@ void fragment() {
 	float g_rgh = 0.85;
 	if (w_grass > 0.005) {
 		vec3 g_raw = texture(grass_albedo, uv).rgb;
-		float g_luma = max(dot(g_raw, vec3(0.299, 0.587, 0.114)), 0.05);
-		vec3 g_lush = mix(g_raw, vec3(g_luma * 0.34, g_luma * 0.96, g_luma * 0.18), 0.78);
-		g_col = g_lush * mix(vec3(0.84), vec3(1.16), texture(grass_albedo, uv_macro).g) * grass_tint;
+		float g_luma = max(dot(g_raw, vec3(0.299, 0.587, 0.114)), 0.06);
+		// Soft, harmonious painterly sage/spring meadow green (zero acidic lime glare!)
+		vec3 g_lush = mix(g_raw, vec3(g_luma * 0.42, g_luma * 0.86, g_luma * 0.26), 0.72);
+		float macro_v = texture(grass_albedo, uv_macro).g;
+		g_col = g_lush * mix(vec3(0.82, 0.88, 0.80), vec3(1.10, 1.12, 0.92), macro_v) * grass_tint;
 		g_nrm = texture(grass_normal, uv).rgb;
 		g_rgh = texture(grass_rough, uv).r;
 	}
@@ -147,7 +149,10 @@ void fragment() {
 	vec3 r_nrm = vec3(0.5, 0.5, 1.0);
 	float r_rgh = 0.88;
 	if (w_rock > 0.01) {
-		r_col = sample_triplanar_color(rock_albedo, v_world_pos, v_world_nrm, rock_triplanar_scale) * rock_tint;
+		vec3 r_raw = sample_triplanar_color(rock_albedo, v_world_pos, v_world_nrm, rock_triplanar_scale);
+		float r_luma = dot(r_raw, vec3(0.299, 0.587, 0.114));
+		// Shift warm clay cliff texture toward cool sculpted limestone/granite
+		r_col = mix(r_raw, vec3(r_luma * 0.86, r_luma * 0.90, r_luma * 0.98), 0.62) * rock_tint;
 		r_nrm = sample_triplanar_color(rock_normal, v_world_pos, v_world_nrm, rock_triplanar_scale);
 		r_rgh = sample_triplanar_r(rock_rough, v_world_pos, v_world_nrm, rock_triplanar_scale);
 	}
