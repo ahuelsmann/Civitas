@@ -27,6 +27,10 @@ uniform float wave_strength = 0.20;
 uniform float flow_speed = 0.30;
 uniform vec3 sun_dir = vec3(0.56, 0.59, 0.58);
 uniform float cloud_shadow_strength = 0.22;
+uniform float caustics_strength = 0.52;
+uniform float stylized_foam = 0.0;
+uniform int stone_ripple_count = 0;
+uniform vec4 stone_ripples[16]; // xy = world XZ, z = stone radius, w = enabled
 
 uniform float hex_grid_opacity : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 hex_line_color : source_color = vec3(1.0, 0.94, 0.72);
@@ -60,6 +64,39 @@ float value_noise(vec2 p) {
 
 float cloud_fbm(vec2 p) {
 	return 0.65 * value_noise(p) + 0.35 * value_noise(p * 2.05 + vec2(4.2, 1.7));
+}
+
+// Fast 2D Voronoi cell-edge distance for crisp underwater sunlight caustics
+float voronoi_caustic_layer(vec2 p) {
+	vec2 n = floor(p);
+	vec2 f = fract(p);
+	float md1 = 8.0;
+	float md2 = 8.0;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 g = vec2(float(i), float(j));
+			vec2 cell = n + g;
+			vec2 o = vec2(hash21(cell), hash21(cell + vec2(37.2, 17.9)));
+			vec2 r = g + (0.2 + 0.6 * o) - f;
+			float d = dot(r, r);
+			if (d < md1) {
+				md2 = md1;
+				md1 = d;
+			} else if (d < md2) {
+				md2 = d;
+			}
+		}
+	}
+	float edge = sqrt(md2) - sqrt(md1);
+	return 1.0 - smoothstep(0.0, 0.28, edge);
+}
+
+float underwater_caustics(vec2 xz, float t) {
+	vec2 p1 = xz * 1.35 + vec2(t * 0.20, t * 0.30);
+	vec2 p2 = xz * 1.90 + vec2(-t * 0.24, t * 0.22) + vec2(11.3, 5.7);
+	float c1 = voronoi_caustic_layer(p1);
+	float c2 = voronoi_caustic_layer(p2);
+	return clamp(pow(c1 * 0.55 + c2 * 0.55, 1.35) + c1 * c2 * 0.35, 0.0, 1.0);
 }
 
 float water_height(vec2 p, float t) {
@@ -155,7 +192,20 @@ void fragment() {
 	vec3 water_tint = mix(eff_shallow, eff_deep, depth_factor);
 	water_tint = mix(water_tint, shallow_bed * 0.55 + eff_shallow * 0.55, shallow_clarity * 0.45);
 
+	// Dual-scrolling animated Voronoi underwater caustics on shallow riverbeds & coastal shallows (0.0 - 1.5 m)
+	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+	float caustic_dist_fade = 1.0 - smoothstep(38.0, 115.0, cam_dist);
+	float caustic_depth_mask = smoothstep(0.02, 0.16, vertical_depth) * (1.0 - smoothstep(0.55, 1.45, vertical_depth));
+	float caustic_vis = caustic_depth_mask * (1.0 - w_swamp * 0.90) * (1.0 - outer_ocean) * mix(0.28, 1.0, caustic_dist_fade);
+	float caust_pat = 0.0;
+	if (caustic_vis > 0.01 && caustics_strength > 0.01) {
+		caust_pat = underwater_caustics(v_world_pos.xz, t) * caustic_vis * caustics_strength;
+	}
+
 	vec3 body_col = mix(water_tint, horizon_ocean, outer_ocean * 0.88);
+	// Project sunlit golden-aqua caustic filigree onto shallow riverbed
+	vec3 caustic_tint = mix(vec3(0.55, 0.96, 0.92), vec3(1.0, 0.95, 0.72), 0.52);
+	body_col += caustic_tint * caust_pat * 0.30;
 
 	// Subtle Fresnel sky sheen complementing true Forward+ SSR reflections
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
@@ -182,8 +232,44 @@ void fragment() {
 	float shore_foam = foam_edge * smoothstep(0.42, 0.84, foam_noise + wave_lap * 0.22);
 	shore_foam *= (1.0 - w_swamp * 0.80) * (1.0 - outer_ocean);
 
-	vec3 final_col = mix(body_col, foam_color, clamp(shore_foam * 0.58, 0.0, 0.62));
-	vec3 em_col = glint_col;
+	// Stepping-stone & emergent river-boulder animated concentric foam rings + downstream wake!
+	float stone_foam = 0.0;
+	for (int si = 0; si < 16; si++) {
+		if (si >= stone_ripple_count) break;
+		vec4 sr = stone_ripples[si];
+		if (sr.w < 0.5) continue;
+		vec2 rel = v_world_pos.xz - sr.xy;
+		float dist = length(rel);
+		if (dist < sr.z + 1.45) {
+			float d_edge = dist - sr.z;
+			// Organic frothy collar hugging the stone rim + delicate ripple
+			float collar = smoothstep(-0.08, 0.02, d_edge) * (1.0 - smoothstep(0.03, 0.24, d_edge));
+			float outer_ring = smoothstep(0.14, 0.22, d_edge) * (1.0 - smoothstep(0.24, 0.48, d_edge));
+			float ring_wave = 0.5 + 0.5 * sin(d_edge * 22.0 - t * 3.4 + float(si) * 1.1);
+			float lace = smoothstep(0.32, 0.82, foam_noise * 0.68 + ring_wave * 0.48);
+			float ring_f = (collar * 0.85 + outer_ring * 0.45 * ring_wave) * lace;
+			// Subtle downstream V-wake trailing south (+Z) behind stepping stones
+			float wake_z = rel.y - sr.z * 0.25;
+			if (wake_z > 0.0 && wake_z < 1.35) {
+				float wake_half_w = sr.z * 0.52 + wake_z * 0.28;
+				float lat = abs(rel.x);
+				float v_arm = 1.0 - smoothstep(0.0, 0.16, abs(lat - wake_half_w * 0.62));
+				float wake_fade = (1.0 - smoothstep(0.0, 1.35, wake_z)) * smoothstep(0.0, 0.15, wake_z);
+				float wake_rip = 0.5 + 0.5 * sin(wake_z * 16.0 - t * 4.2);
+				stone_foam = max(stone_foam, v_arm * wake_fade * (0.35 + 0.65 * wake_rip) * foam_noise * 0.52);
+			}
+			stone_foam = max(stone_foam, ring_f);
+		}
+	}
+
+	// Stylized crisp ivory foam accent in Painterly style
+	float total_foam = clamp(max(shore_foam * 0.58, stone_foam * mix(0.68, 0.88, stylized_foam)), 0.0, 0.84);
+	if (stylized_foam > 0.1) {
+		total_foam = mix(total_foam, smoothstep(0.24, 0.48, total_foam) * 0.82, stylized_foam * 0.55);
+	}
+
+	vec3 final_col = mix(body_col, foam_color, total_foam);
+	vec3 em_col = glint_col + caustic_tint * caust_pat * 0.12 * sun_vis;
 
 	// Subtle terrain-aware hex grid faded gently over deeper water
 	if (hex_grid_opacity > 0.001) {

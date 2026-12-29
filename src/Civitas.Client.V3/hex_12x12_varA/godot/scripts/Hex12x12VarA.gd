@@ -6,13 +6,20 @@ extends Node3D
 # 100% Pure Untouched Nature (human_structures = 0), Collision-Free Wildlife, and Zero-Leak Exit.
 
 var shot_mode: String = "interactive"
-var style_mode: String = "A"
+var art_style: String = "pbr"
 var hex_mode: String = "off"
 var hud_mode: String = "auto"
 var out_dir: String = ""
 var auto_quit: bool = false
 
 var cam: Camera3D
+var _post_quad: MeshInstance3D = null
+var _post_painterly_mat: ShaderMaterial = null
+var _post_watercolor_mat: ShaderMaterial = null
+var _pbr_cam_attrs: CameraAttributesPractical = null
+var _pollen_particles: GPUParticles3D = null
+var _birch_leaf_particles: GPUParticles3D = null
+var _stone_ripples: Array[Vector4] = []
 var sun: DirectionalLight3D
 var world_env: WorldEnvironment
 var terrain_smat: ShaderMaterial
@@ -25,11 +32,10 @@ var hex_tint_lut_tex: ImageTexture
 var coast_sdf_tex: ImageTexture
 var terrain_heightmap_tex: ImageTexture
 
-const STYLE_NAMES := {
-	"A": "Sunlit Cartographic Diorama",
-	"B": "Nordic Cinematic Realism",
-	"C": "Mediterranean Golden Hour",
-	"D": "Painterly Storybook",
+const ART_STYLE_NAMES := {
+	"pbr": "Photorealistic Miniature PBR Diorama",
+	"painterly": "Hand-Painted Oil-Brush Stylized (Malerisch)",
+	"watercolor": "Illustrated Ink & Watercolor Cartography",
 }
 
 var _tex_cache: Dictionary = {}
@@ -150,12 +156,12 @@ func _ready() -> void:
 	_spawn_sunlit_pollen_motes()
 	_build_hex_selection_ring()
 	_build_cozy_hud()
-	_apply_visual_style(style_mode)
+	_apply_art_style(art_style)
 
 	_telemetry = {
-		"style": "Variant A MS5C — 4-Style Look-Dev Studio (%s: %s) | 25x25 Photogrammetry Continent" % [style_mode, STYLE_NAMES.get(style_mode, "Sunlit Cartographic Diorama")],
-		"visual_style_id": style_mode,
-		"visual_style_name": STYLE_NAMES.get(style_mode, "Sunlit Cartographic Diorama"),
+		"style": "Civitas 3 — 3-Style Render Pipeline (%s: %s) + 8 Micro-Details | 25x25 Continent" % [art_style, ART_STYLE_NAMES.get(art_style, "Photorealistic Miniature PBR Diorama")],
+		"art_style_id": art_style,
+		"art_style_name": ART_STYLE_NAMES.get(art_style, "Photorealistic Miniature PBR Diorama"),
 		"godot_version": Engine.get_version_info().get("string", "4.7.2"),
 		"adapter": RenderingServer.get_video_adapter_name(),
 		"vendor": RenderingServer.get_video_adapter_vendor(),
@@ -208,10 +214,18 @@ func _parse_args() -> void:
 		if arg.begins_with("--shot="):
 			shot_mode = arg.split("=")[1].strip_edges().to_lower()
 			explicit_shot = true
+		elif arg.begins_with("--art-style="):
+			art_style = arg.split("=")[1].strip_edges().to_lower()
+			if not ART_STYLE_NAMES.has(art_style):
+				art_style = "pbr"
 		elif arg.begins_with("--style="):
-			style_mode = arg.split("=")[1].strip_edges().to_upper()
-			if not STYLE_NAMES.has(style_mode):
-				style_mode = "A"
+			var legacy := arg.split("=")[1].strip_edges().to_lower()
+			if ART_STYLE_NAMES.has(legacy):
+				art_style = legacy
+			elif legacy == "d":
+				art_style = "painterly"
+			else:
+				art_style = "pbr"
 		elif arg.begins_with("--hex="):
 			hex_mode = arg.split("=")[1].strip_edges().to_lower()
 		elif arg.begins_with("--hud="):
@@ -278,24 +292,25 @@ func _load_hex_manifest_and_lut() -> void:
 
 func _prepare_shot_queue() -> void:
 	_shots_queue.clear()
-	if shot_mode == "style_compare" or shot_mode == "style_stills":
+	if shot_mode == "art_style_stills" or shot_mode == "style_compare" or shot_mode == "style_stills":
 		_shots_queue = [
-			{"key": "style%s_wide" % style_mode, "preset": "wide", "hex": false, "file": "civitas3-style%s-wide.png" % style_mode},
-			{"key": "style%s_hero" % style_mode, "preset": "hero", "hex": false, "file": "civitas3-style%s-hero.png" % style_mode},
+			{"key": "%s_wide" % art_style, "preset": "wide", "hex": false, "file": "civitas3-art-%s-wide.png" % art_style},
+			{"key": "%s_tactical" % art_style, "preset": "tactical", "hex": true, "file": "civitas3-art-%s-tactical.png" % art_style},
+			{"key": "%s_detail" % art_style, "preset": "detail", "hex": false, "file": "civitas3-art-%s-detail.png" % art_style},
 		]
 	elif shot_mode == "civitas108_stills" or shot_mode == "ms5_stills" or shot_mode == "ms5b_stills" or shot_mode == "all_stills":
 		_shots_queue = [
 			{"key": "wide_25x25", "preset": "wide", "hex": false, "file": "civitas3-108-wide-25x25.png"},
 			{"key": "tactical_hex", "preset": "tactical", "hex": true, "file": "civitas3-108-tactical-hex.png"},
+			{"key": "detail_valley", "preset": "detail", "hex": false, "file": "civitas3-108-detail-valley.png"},
 			{"key": "alpine_close", "preset": "alpine_close", "hex": false, "file": "civitas3-108-alpine-close.png"},
-			{"key": "coast_valley", "preset": "coast_valley", "hex": false, "file": "civitas3-108-coast-valley.png"},
 		]
 	else:
 		var use_hex := (hex_mode == "on")
 		var suffix := "-hex" if use_hex else ""
-		var fname := "civitas3-108-%s%s.png" % [shot_mode, suffix]
+		var fname := "civitas3-art-%s-%s%s.png" % [art_style, shot_mode, suffix]
 		_shots_queue = [
-			{"key": "%s%s" % [shot_mode, "_hex" if use_hex else ""], "preset": shot_mode, "hex": use_hex, "file": fname}
+			{"key": "%s_%s%s" % [art_style, shot_mode, "_hex" if use_hex else ""], "preset": shot_mode, "hex": use_hex, "file": fname}
 		]
 
 
@@ -327,6 +342,15 @@ func _get_camera_preset(preset: String) -> Dictionary:
 				"pos": Vector3(c_ford.x - 10.5, 25.0, c_ford.y + 30.0),
 				"look": Vector3(c_ford.x + 2.0, 1.2, c_ford.y - 6.0),
 				"fov": 36.0,
+			}
+		"detail":
+			# Loving hero valley micro-detail diorama: river bend with stepping stones & underwater caustics,
+			# wet pebble shoals, mossy fallen log with woodland mushrooms & ferns, wild grapevines, autumn birches,
+			# hopping bunnies, drifting golden leaves, and the foaming waterfall + 5-summit Alps in the background!
+			return {
+				"pos": Vector3(c_ford.x - 5.1, 3.85, c_ford.y + 6.4),
+				"look": Vector3(c_ford.x - 0.15, 0.45, c_ford.y - 3.4),
+				"fov": 38.0,
 			}
 		"hero":
 			# Dramatic mid-close hero framing: 5-summit Alps, rocky waterfall gorge + plunge pool, northern taiga, valley & horizon ocean!
@@ -377,6 +401,7 @@ func _apply_shot_preset(spec: Dictionary) -> void:
 	cam.fov = float(cp["fov"])
 	cam.position = cp["pos"]
 	cam.look_at(cp["look"], Vector3.UP)
+	_update_camera_dof((cp["pos"] as Vector3).distance_to(cp["look"] as Vector3))
 
 
 func _jump_interactive_preset(preset: String, immediate: bool = false) -> void:
@@ -407,6 +432,7 @@ func _apply_interactive_camera_transform() -> void:
 	var offset := Vector3(sin(_cam_yaw) * cp, sp, cos(_cam_yaw) * cp) * _cam_dist
 	cam.position = _cam_target + offset
 	cam.look_at(_cam_target, Vector3.UP)
+	_update_camera_dof(_cam_dist)
 
 
 # ---------------------------------------------------------------------------
@@ -518,6 +544,65 @@ func _make_photogrammetry_rock_shader_from_mesh(mesh: Mesh, snow_enabled: float,
 		smat.set_shader_parameter("snow_enabled", snow_enabled)
 		smat.set_shader_parameter("base_moss_height", 2.0 if snow_enabled > 0.5 else 0.75)
 		_cliff_smats.append(smat)
+		m_dup.surface_set_material(s, smat)
+	return m_dup
+
+
+func _make_wet_pebble_mesh(mesh: Mesh, rock_tint: Color = Color(0.84, 0.80, 0.74)) -> Mesh:
+	if mesh == null:
+		return null
+	var m_dup := mesh.duplicate() as Mesh
+	var fallback_maps := _load_pbr_set("cliff_rock")
+	var wet_sh := load("res://shaders/pbr_wet_pebble.gdshader") as Shader
+	for s in range(m_dup.get_surface_count()):
+		var orig := m_dup.surface_get_material(s)
+		var smat := ShaderMaterial.new()
+		smat.shader = wet_sh
+		var alb: Texture2D = fallback_maps.get("diff")
+		var nrm: Texture2D = fallback_maps.get("nor_gl")
+		var arm: Texture2D = fallback_maps.get("rough")
+		if orig is BaseMaterial3D:
+			var bm := orig as BaseMaterial3D
+			if bm.albedo_texture: alb = bm.albedo_texture
+			if bm.normal_texture: nrm = bm.normal_texture
+			if bm.roughness_texture: arm = bm.roughness_texture
+			elif bm.ao_texture: arm = bm.ao_texture
+		smat.set_shader_parameter("albedo_tex", alb)
+		smat.set_shader_parameter("normal_tex", nrm)
+		smat.set_shader_parameter("arm_tex", arm)
+		smat.set_shader_parameter("rock_tint", rock_tint)
+		smat.set_shader_parameter("water_level", WATER_Y)
+		smat.set_shader_parameter("normal_depth", 1.15)
+		m_dup.surface_set_material(s, smat)
+	return m_dup
+
+
+func _make_mossy_log_mesh(mesh: Mesh) -> Mesh:
+	if mesh == null:
+		return null
+	var m_dup := mesh.duplicate() as Mesh
+	var fallback_maps := _load_pbr_set("tree_bark")
+	var log_sh := load("res://shaders/pbr_mossy_log.gdshader") as Shader
+	for s in range(m_dup.get_surface_count()):
+		var orig := m_dup.surface_get_material(s)
+		var smat := ShaderMaterial.new()
+		smat.shader = log_sh
+		var alb: Texture2D = fallback_maps.get("diff")
+		var nrm: Texture2D = fallback_maps.get("nor_gl")
+		var arm: Texture2D = fallback_maps.get("rough")
+		if orig is BaseMaterial3D:
+			var bm := orig as BaseMaterial3D
+			if bm.albedo_texture: alb = bm.albedo_texture
+			if bm.normal_texture: nrm = bm.normal_texture
+			if bm.roughness_texture: arm = bm.roughness_texture
+			elif bm.ao_texture: arm = bm.ao_texture
+		smat.set_shader_parameter("albedo_tex", alb)
+		smat.set_shader_parameter("normal_tex", nrm)
+		smat.set_shader_parameter("arm_tex", arm)
+		smat.set_shader_parameter("bark_tint", Color(0.92, 0.82, 0.70))
+		smat.set_shader_parameter("moss_color", Color(0.24, 0.48, 0.14))
+		smat.set_shader_parameter("moss_strength", 0.58)
+		smat.set_shader_parameter("normal_depth", 1.35)
 		m_dup.surface_set_material(s, smat)
 	return m_dup
 
@@ -639,6 +724,47 @@ func _build_camera() -> void:
 	cam.far = 950.0
 	cam.current = true
 	add_child(cam)
+
+	# Subtle miniature tabletop Tilt-Shift DoF (used exclusively in Style 1: PBR)
+	_pbr_cam_attrs = CameraAttributesPractical.new()
+	_pbr_cam_attrs.dof_blur_far_enabled = true
+	_pbr_cam_attrs.dof_blur_near_enabled = true
+	_pbr_cam_attrs.dof_blur_amount = 0.038
+	_pbr_cam_attrs.dof_blur_far_distance = 80.0
+	_pbr_cam_attrs.dof_blur_far_transition = 45.0
+	_pbr_cam_attrs.dof_blur_near_distance = 12.0
+	_pbr_cam_attrs.dof_blur_near_transition = 8.0
+
+	# Camera-child Fullscreen Post-Process Quad for Style 2 (Painterly Kuwahara) & Style 3 (Watercolor Ink)
+	# render_priority = -100 so transparent waterfall, mist, pollen & falling birch leaves draw cleanly on top!
+	_post_painterly_mat = ShaderMaterial.new()
+	_post_painterly_mat.shader = load("res://shaders/post_painterly_kuwahara.gdshader") as Shader
+	_post_painterly_mat.render_priority = -100
+
+	_post_watercolor_mat = ShaderMaterial.new()
+	_post_watercolor_mat.shader = load("res://shaders/post_watercolor_ink.gdshader") as Shader
+	_post_watercolor_mat.render_priority = -100
+
+	_post_quad = MeshInstance3D.new()
+	_post_quad.name = "ArtStylePostQuad"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.0, 2.0)
+	_post_quad.mesh = qm
+	_post_quad.position = Vector3(0.0, 0.0, -1.0)
+	_post_quad.extra_cull_margin = 16384.0
+	_post_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_post_quad.visible = false
+	cam.add_child(_post_quad)
+
+
+func _update_camera_dof(focus_dist: float) -> void:
+	if _pbr_cam_attrs == null:
+		return
+	var d := maxf(focus_dist, 4.0)
+	_pbr_cam_attrs.dof_blur_far_distance = d * 1.48
+	_pbr_cam_attrs.dof_blur_far_transition = maxf(d * 0.85, 8.0)
+	_pbr_cam_attrs.dof_blur_near_distance = maxf(d * 0.45, 2.2)
+	_pbr_cam_attrs.dof_blur_near_transition = maxf(d * 0.30, 1.8)
 
 
 # ---------------------------------------------------------------------------
@@ -997,6 +1123,7 @@ func _build_waterfall() -> void:
 	wf_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var wf_smat := ShaderMaterial.new()
 	wf_smat.shader = load("res://shaders/waterfall.gdshader") as Shader
+	wf_smat.render_priority = 10
 	wf_mesh.material_override = wf_smat
 	add_child(wf_mesh)
 
@@ -1009,6 +1136,7 @@ func _build_waterfall() -> void:
 	splash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sp_smat := ShaderMaterial.new()
 	sp_smat.shader = load("res://shaders/waterfall_splash.gdshader") as Shader
+	sp_smat.render_priority = 10
 	splash.material_override = sp_smat
 	add_child(splash)
 
@@ -1069,19 +1197,20 @@ func _build_waterfall() -> void:
 	puff_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	puff_mat.vertex_color_use_as_albedo = true
 	puff_mat.albedo_texture = rtex
+	puff_mat.render_priority = 10
 	puff.material = puff_mat
 	mist.draw_pass_1 = puff
 	add_child(mist)
 
 
 # ---------------------------------------------------------------------------
-# Golden Sunlit Pollen Motes across the 25x25 Continent
+# Golden Sunlit Pollen Motes & Falling Autumn Birch Leaves
 # ---------------------------------------------------------------------------
 func _spawn_sunlit_pollen_motes() -> void:
 	var pollen := GPUParticles3D.new()
 	pollen.name = "SunlitPollenMotes"
 	pollen.position = Vector3(0.0, 2.4, 0.0)
-	pollen.amount = 140
+	pollen.amount = 160
 	pollen.lifetime = 9.0
 	pollen.preprocess = 6.0
 	pollen.fixed_fps = 30
@@ -1089,20 +1218,20 @@ func _spawn_sunlit_pollen_motes() -> void:
 
 	var pmat := ParticleProcessMaterial.new()
 	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pmat.emission_box_extents = Vector3(42.0, 3.0, 34.0)
+	pmat.emission_box_extents = Vector3(40.0, 3.0, 32.0)
 	pmat.direction = Vector3(0.65, 0.15, -0.35).normalized()
 	pmat.spread = 35.0
 	pmat.initial_velocity_min = 0.25
 	pmat.initial_velocity_max = 0.55
 	pmat.gravity = Vector3(0.04, 0.02, -0.02)
-	pmat.scale_min = 0.65
-	pmat.scale_max = 1.25
+	pmat.scale_min = 0.72
+	pmat.scale_max = 1.35
 
 	var pgrad := Gradient.new()
 	pgrad.set_offset(0, 0.0)
 	pgrad.set_color(0, Color(1.0, 0.94, 0.62, 0.0))
-	pgrad.add_point(0.25, Color(1.0, 0.93, 0.60, 0.60))
-	pgrad.add_point(0.75, Color(1.0, 0.90, 0.52, 0.45))
+	pgrad.add_point(0.25, Color(1.0, 0.93, 0.60, 0.68))
+	pgrad.add_point(0.75, Color(1.0, 0.90, 0.52, 0.52))
 	pgrad.set_offset(pgrad.get_point_count() - 1, 1.0)
 	pgrad.set_color(pgrad.get_point_count() - 1, Color(1.0, 0.92, 0.58, 0.0))
 	var pgrad_tex := GradientTexture1D.new()
@@ -1111,8 +1240,8 @@ func _spawn_sunlit_pollen_motes() -> void:
 	pollen.process_material = pmat
 
 	var mote := SphereMesh.new()
-	mote.radius = 0.032
-	mote.height = 0.064
+	mote.radius = 0.036
+	mote.height = 0.072
 	mote.radial_segments = 6
 	mote.rings = 4
 	var msmat := StandardMaterial3D.new()
@@ -1120,9 +1249,70 @@ func _spawn_sunlit_pollen_motes() -> void:
 	msmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	msmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	msmat.vertex_color_use_as_albedo = true
+	msmat.render_priority = 10
 	mote.material = msmat
 	pollen.draw_pass_1 = mote
 	add_child(pollen)
+	_pollen_particles = pollen
+
+	# Micro-Detail #8: Drifting Golden Pollen & Falling Autumn Birch Leaves over Hero Valley & Birch Groves!
+	var c_ford := _hex_center_xz(12, 10)
+	var leaves := GPUParticles3D.new()
+	leaves.name = "FallingBirchLeaves"
+	leaves.position = Vector3(c_ford.x - 2.0, 3.6, c_ford.y + 0.8)
+	leaves.amount = 110
+	leaves.lifetime = 6.5
+	leaves.preprocess = 5.0
+	leaves.fixed_fps = 30
+	leaves.visibility_aabb = AABB(Vector3(-22.0, -5.0, -18.0), Vector3(44.0, 12.0, 36.0))
+
+	var lmat := ParticleProcessMaterial.new()
+	lmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	lmat.emission_box_extents = Vector3(11.5, 2.2, 9.5)
+	lmat.direction = Vector3(0.55, -0.45, 0.25).normalized()
+	lmat.spread = 40.0
+	lmat.initial_velocity_min = 0.35
+	lmat.initial_velocity_max = 0.75
+	lmat.gravity = Vector3(0.10, -0.18, 0.04)
+	lmat.angular_velocity_min = -90.0
+	lmat.angular_velocity_max = 90.0
+	lmat.scale_min = 0.75
+	lmat.scale_max = 1.45
+
+	var lgrad := Gradient.new()
+	lgrad.set_offset(0, 0.0)
+	lgrad.set_color(0, Color(1.0, 0.78, 0.18, 0.0))
+	lgrad.add_point(0.18, Color(1.0, 0.76, 0.16, 0.95))
+	lgrad.add_point(0.68, Color(0.95, 0.58, 0.12, 0.90))
+	lgrad.set_offset(lgrad.get_point_count() - 1, 1.0)
+	lgrad.set_color(lgrad.get_point_count() - 1, Color(0.90, 0.48, 0.10, 0.0))
+	var lgrad_tex := GradientTexture1D.new()
+	lgrad_tex.gradient = lgrad
+	lmat.color_ramp = lgrad_tex
+	leaves.process_material = lmat
+
+	# Crisp diamond/leaf-shaped autumn birch leaf quad
+	var lst := SurfaceTool.new()
+	lst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lw := 0.055
+	var lh := 0.088
+	lst.set_normal(Vector3.UP); lst.add_vertex(Vector3(0.0, 0.0, -lh))
+	lst.set_normal(Vector3.UP); lst.add_vertex(Vector3(lw, 0.012, 0.0))
+	lst.set_normal(Vector3.UP); lst.add_vertex(Vector3(0.0, 0.0, lh))
+	lst.set_normal(Vector3.UP); lst.add_vertex(Vector3(0.0, 0.0, -lh))
+	lst.set_normal(Vector3.UP); lst.add_vertex(Vector3(0.0, 0.0, lh))
+	lst.set_normal(Vector3.UP); lst.add_vertex(Vector3(-lw, 0.012, 0.0))
+	var leaf_mesh := lst.commit()
+	var lsmat := StandardMaterial3D.new()
+	lsmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lsmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	lsmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lsmat.vertex_color_use_as_albedo = true
+	lsmat.render_priority = 10
+	leaf_mesh.surface_set_material(0, lsmat)
+	leaves.draw_pass_1 = leaf_mesh
+	add_child(leaves)
+	_birch_leaf_particles = leaves
 
 
 # ---------------------------------------------------------------------------
@@ -1258,6 +1448,11 @@ func _populate_all_625_hex_biotopes() -> void:
 	_configure_photogrammetry_foliage_mesh(island_tree_info["mesh"], ["leaves", "leaf", "twig"], Color(0.64, 0.96, 0.58))
 
 	var boulder_info := _extract_mesh_and_aabb(_polyhaven_mesh_abs("namaqualand_boulder_02.glb"))
+	var wet_pebble_a_mesh := _make_wet_pebble_mesh(boulder_info["mesh"], Color(0.84, 0.80, 0.74))
+	var wet_pebble_b_mesh := _make_wet_pebble_mesh(rocks02_raw["mesh"], Color(0.76, 0.74, 0.70))
+	var dead_log_info := _extract_mesh_and_aabb(_local_mesh_abs("dead_tree_trunk_lod.glb"))
+	var mossy_log_mesh := _make_mossy_log_mesh(dead_log_info["mesh"])
+	var mushroom_info := _extract_mesh_and_aabb(_local_mesh_abs("prop_mushrooms_cluster.glb"))
 	var fern_info := _extract_mesh_and_aabb(_local_mesh_abs("fern_02_lod.glb"))
 	_configure_photogrammetry_foliage_mesh(fern_info["mesh"], ["fern", "leaf"], Color(0.90, 1.00, 0.84))
 
@@ -1346,7 +1541,12 @@ func _populate_all_625_hex_biotopes() -> void:
 	var fir_colors: Array[Color] = []
 	var island_tree_xf: Array[Transform3D] = []
 	var boulder_xf: Array[Transform3D] = []
+	var wet_pebble_a_xf: Array[Transform3D] = []
+	var wet_pebble_b_xf: Array[Transform3D] = []
+	var fallen_log_xf: Array[Transform3D] = []
+	var mushroom_xf: Array[Transform3D] = []
 	var fern_xf: Array[Transform3D] = []
+	_stone_ripples.clear()
 	var gold_xf: Array[Transform3D] = []
 	var wine_xf: Array[Transform3D] = []
 	var grass_xf: Array[Transform3D] = []
@@ -1388,6 +1588,17 @@ func _populate_all_625_hex_biotopes() -> void:
 	var f_max := maxf(f_aabb.size.x, maxf(f_aabb.size.y, f_aabb.size.z))
 	var f_off := Vector3(-(f_aabb.position.x + f_aabb.size.x * 0.5), -f_aabb.position.y, -(f_aabb.position.z + f_aabb.size.z * 0.5))
 
+	var log_aabb: AABB = dead_log_info["aabb"]
+	var log_max := maxf(log_aabb.size.x, maxf(log_aabb.size.y, log_aabb.size.z))
+	var log_off := Vector3(-(log_aabb.position.x + log_aabb.size.x * 0.5), -log_aabb.position.y, -(log_aabb.position.z + log_aabb.size.z * 0.5))
+
+	var r02_aabb: AABB = rocks02_raw["aabb"]
+	var r02_max := maxf(r02_aabb.size.x, maxf(r02_aabb.size.y, r02_aabb.size.z))
+	var r02_off := Vector3(-(r02_aabb.position.x + r02_aabb.size.x * 0.5), -r02_aabb.position.y, -(r02_aabb.position.z + r02_aabb.size.z * 0.5))
+
+	var m_aabb: AABB = mushroom_info["aabb"]
+	var m_off := Vector3(-(m_aabb.position.x + m_aabb.size.x * 0.5), -m_aabb.position.y, -(m_aabb.position.z + m_aabb.size.z * 0.5))
+
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261255
 
@@ -1409,11 +1620,30 @@ func _populate_all_625_hex_biotopes() -> void:
 				for fs in ford_stones:
 					var sx := float(fs[0])
 					var sz := float(fs[1])
-					var ext := float(fs[2])
+					var ext := float(fs[2]) * 1.18
 					var bsc := ext / maxf(b_max, 0.001)
-					var b_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(bsc * 1.15, bsc * 0.62, bsc * 1.05))
-					boulder_xf.append(Transform3D(b_bas, Vector3(sx, WATER_Y - 0.16, sz) + b_bas * b_off))
+					var b_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(bsc * 1.15, bsc * 0.92, bsc * 1.05))
+					wet_pebble_a_xf.append(Transform3D(b_bas, Vector3(sx, WATER_Y - 0.12, sz) + b_bas * b_off))
 					_record_obstacle(sx, sz, ext * 0.50 + 0.55, "ford_boulder")
+					if _stone_ripples.size() < 16:
+						_stone_ripples.append(Vector4(sx, sz, ext * 0.36, 1.0))
+				# Micro-Detail #1: Clustered submerged & shoreline river pebble shoals around the sunlit ford!
+				for pi in range(36):
+					var pa := rng.randf_range(0.0, TAU)
+					var prad := rng.randf_range(0.55, 2.55)
+					var px := cx + cos(pa) * prad
+					var pz := cz + sin(pa) * prad
+					var py := terrain_height(px, pz)
+					if py > WATER_Y - 0.08 and py < WATER_Y + 0.24:
+						var pext := rng.randf_range(0.20, 0.44)
+						if pi % 2 == 0:
+							var psc := pext / maxf(b_max, 0.001)
+							var p_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(psc * rng.randf_range(0.95, 1.35), psc * rng.randf_range(0.68, 0.95), psc * rng.randf_range(0.90, 1.25)))
+							wet_pebble_a_xf.append(Transform3D(p_bas, Vector3(px, py - pext * 0.16, pz) + p_bas * b_off))
+						else:
+							var psc := pext / maxf(r02_max, 0.001)
+							var p_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(psc * rng.randf_range(0.95, 1.30), psc * rng.randf_range(0.68, 0.95), psc * rng.randf_range(0.90, 1.25)))
+							wet_pebble_b_xf.append(Transform3D(p_bas, Vector3(px, py - pext * 0.16, pz) + p_bas * r02_off))
 				for i in range(5):
 					var a := (float(i) / 5.0) * TAU + rng.randf_range(-0.2, 0.2)
 					var gx := cx + cos(a) * rng.randf_range(1.55, 1.95)
@@ -1544,6 +1774,30 @@ func _populate_all_625_hex_biotopes() -> void:
 					var cv := rng.randf_range(0.86, 1.14)
 					fir_colors.append(Color(cv * rng.randf_range(0.94, 1.04), cv * rng.randf_range(0.96, 1.06), cv * rng.randf_range(0.92, 1.04)))
 					_record_obstacle(pt.x, pt.y, 0.22 + 0.34, "pine")
+				# Micro-Detail #5: Layered forest ferns carpeting shaded pine bases
+				for fi in range(3):
+					var fa := rng.randf_range(0.0, TAU)
+					var fx := cx + cos(fa) * rng.randf_range(0.45, 1.75)
+					var fz := cz + sin(fa) * rng.randf_range(0.45, 1.75)
+					var fy := terrain_height(fx, fz)
+					if fy > WATER_Y + 0.16 and terrain_slope(fx, fz) < 0.24:
+						var fsc := rng.randf_range(0.58, 0.92) / maxf(f_max, 0.001)
+						var f_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * fsc)
+						fern_xf.append(Transform3D(f_bas, Vector3(fx, fy - 0.04, fz) + f_bas * f_off))
+				# Micro-Detail #4 & #6: Mossy fallen log + woodland mushroom cluster in select pine clearings
+				if (q * 3 + r) % 4 == 0:
+					var lx := cx + rng.randf_range(-0.9, 0.9)
+					var lz := cz + rng.randf_range(-0.9, 0.9)
+					var ly := terrain_height(lx, lz)
+					if ly > WATER_Y + 0.22 and terrain_slope(lx, lz) < 0.18:
+						var lsc := rng.randf_range(1.15, 1.65) / maxf(log_max, 0.001)
+						var l_yaw := rng.randf_range(0.0, TAU)
+						var l_bas := Basis(Vector3.UP, l_yaw).scaled(Vector3.ONE * lsc)
+						fallen_log_xf.append(Transform3D(l_bas, Vector3(lx, ly - 0.06, lz) + l_bas * log_off))
+						var m_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.75, 1.10))
+						var mx := lx + cos(l_yaw + 1.4) * 0.42
+						var mz := lz + sin(l_yaw + 1.4) * 0.42
+						mushroom_xf.append(Transform3D(m_bas, Vector3(mx, terrain_height(mx, mz) - 0.02, mz) + m_bas * m_off))
 
 			"autumn_birch_grove":
 				var b_cnt := rng.randi_range(12, 17)
@@ -1563,6 +1817,23 @@ func _populate_all_625_hex_biotopes() -> void:
 					var gy := terrain_height(gx, gz)
 					if gy > WATER_Y + 0.16 and terrain_slope(gx, gz) < 0.22:
 						grass_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.76, 1.05)), Vector3(gx, gy - 0.03, gz)))
+				# Micro-Detail #5 & #6: Layered ferns & woodland mushrooms around autumn birch roots
+				for fi in range(3):
+					var fa := rng.randf_range(0.0, TAU)
+					var fx := cx + cos(fa) * rng.randf_range(0.45, 1.70)
+					var fz := cz + sin(fa) * rng.randf_range(0.45, 1.70)
+					var fy := terrain_height(fx, fz)
+					if fy > WATER_Y + 0.16 and terrain_slope(fx, fz) < 0.22:
+						var fsc := rng.randf_range(0.60, 0.94) / maxf(f_max, 0.001)
+						var f_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * fsc)
+						fern_xf.append(Transform3D(f_bas, Vector3(fx, fy - 0.04, fz) + f_bas * f_off))
+				if (q + r) % 2 == 0:
+					var mx := cx + rng.randf_range(-1.1, 1.1)
+					var mz := cz + rng.randf_range(-1.1, 1.1)
+					var my := terrain_height(mx, mz)
+					if my > WATER_Y + 0.18 and terrain_slope(mx, mz) < 0.20:
+						var m_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.80, 1.15))
+						mushroom_xf.append(Transform3D(m_bas, Vector3(mx, my - 0.02, mz) + m_bas * m_off))
 
 			"oak_woodland":
 				var o_cnt := rng.randi_range(12, 17)
@@ -1582,6 +1853,29 @@ func _populate_all_625_hex_biotopes() -> void:
 					var gy := terrain_height(gx, gz)
 					if gy > WATER_Y + 0.16 and terrain_slope(gx, gz) < 0.22:
 						grass_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.75, 1.05)), Vector3(gx, gy - 0.03, gz)))
+				# Micro-Detail #4, #5 & #6: Layered ferns, mossy fallen logs & woodland mushrooms in oak woodlands
+				for fi in range(4):
+					var fa := rng.randf_range(0.0, TAU)
+					var fx := cx + cos(fa) * rng.randf_range(0.40, 1.75)
+					var fz := cz + sin(fa) * rng.randf_range(0.40, 1.75)
+					var fy := terrain_height(fx, fz)
+					if fy > WATER_Y + 0.16 and terrain_slope(fx, fz) < 0.22:
+						var fsc := rng.randf_range(0.62, 0.96) / maxf(f_max, 0.001)
+						var f_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * fsc)
+						fern_xf.append(Transform3D(f_bas, Vector3(fx, fy - 0.04, fz) + f_bas * f_off))
+				if (q + r * 2) % 3 == 0:
+					var lx := cx + rng.randf_range(-0.95, 0.95)
+					var lz := cz + rng.randf_range(-0.95, 0.95)
+					var ly := terrain_height(lx, lz)
+					if ly > WATER_Y + 0.22 and terrain_slope(lx, lz) < 0.18:
+						var lsc := rng.randf_range(1.25, 1.75) / maxf(log_max, 0.001)
+						var l_yaw := rng.randf_range(0.0, TAU)
+						var l_bas := Basis(Vector3.UP, l_yaw).scaled(Vector3.ONE * lsc)
+						fallen_log_xf.append(Transform3D(l_bas, Vector3(lx, ly - 0.06, lz) + l_bas * log_off))
+						var mx := lx + cos(l_yaw + 1.5) * 0.45
+						var mz := lz + sin(l_yaw + 1.5) * 0.45
+						var m_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.80, 1.18))
+						mushroom_xf.append(Transform3D(m_bas, Vector3(mx, terrain_height(mx, mz) - 0.02, mz) + m_bas * m_off))
 
 			"wildflower_meadow":
 				for i in range(11):
@@ -1712,8 +2006,36 @@ func _populate_all_625_hex_biotopes() -> void:
 						var ext := rng.randf_range(0.75, 1.12)
 						var bsc := ext / maxf(b_max, 0.001)
 						var b_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * bsc)
-						boulder_xf.append(Transform3D(b_bas, Vector3(gx, gy - ext * 0.24, gz) + b_bas * b_off))
+						wet_pebble_a_xf.append(Transform3D(b_bas, Vector3(gx, gy - ext * 0.24, gz) + b_bas * b_off))
 						_record_obstacle(gx, gz, ext * 0.48 + 0.50, "shore_boulder")
+				# Micro-Detail #1: Clustered submerged & shoreline river pebble shoals with wet-edge darkening!
+				var peb_cnt := 14 if biome == "river_valley" else 9
+				for pi in range(peb_cnt):
+					var pa := rng.randf_range(0.0, TAU)
+					var prad := rng.randf_range(0.60, 2.45)
+					var px := cx + cos(pa) * prad
+					var pz := cz + sin(pa) * prad
+					var py := terrain_height(px, pz)
+					if py > WATER_Y - 0.08 and py < WATER_Y + 0.24:
+						var pext := rng.randf_range(0.20, 0.44)
+						if pi % 2 == 0:
+							var psc := pext / maxf(b_max, 0.001)
+							var p_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(psc * rng.randf_range(0.95, 1.35), psc * rng.randf_range(0.68, 0.95), psc * rng.randf_range(0.90, 1.25)))
+							wet_pebble_a_xf.append(Transform3D(p_bas, Vector3(px, py - pext * 0.16, pz) + p_bas * b_off))
+						else:
+							var psc := pext / maxf(r02_max, 0.001)
+							var p_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(psc * rng.randf_range(0.95, 1.30), psc * rng.randf_range(0.68, 0.95), psc * rng.randf_range(0.90, 1.25)))
+							wet_pebble_b_xf.append(Transform3D(p_bas, Vector3(px, py - pext * 0.16, pz) + p_bas * r02_off))
+				# Micro-Detail #3: Occasional emergent river boulders with concentric foam rings in hero valley bends
+				if biome == "river_valley" and r >= 6 and r <= 12 and q >= 10 and q <= 13 and _stone_ripples.size() < 12:
+					var rx := cx + rng.randf_range(-0.65, 0.65)
+					var rz := cz + rng.randf_range(-0.65, 0.65)
+					if terrain_height(rx, rz) < WATER_Y - 0.12:
+						var rext := rng.randf_range(0.72, 0.96)
+						var rbsc := rext / maxf(b_max, 0.001)
+						var r_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(rbsc * 1.12, rbsc * 0.92, rbsc * 1.04))
+						wet_pebble_a_xf.append(Transform3D(r_bas, Vector3(rx, WATER_Y - 0.10, rz) + r_bas * b_off))
+						_stone_ripples.append(Vector4(rx, rz, rext * 0.34, 1.0))
 
 	# Add REAL 3D Photogrammetry Cliff Walls along steep L1->L2 plateau escarpments & waterfall gorge!
 	var cliff_placed: Array[Vector2] = []
@@ -1768,6 +2090,19 @@ func _populate_all_625_hex_biotopes() -> void:
 							var sbsc := sext / maxf(b_max, 0.001)
 							var s_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sbsc * rng.randf_range(0.9, 1.25), sbsc * rng.randf_range(0.65, 0.95), sbsc * rng.randf_range(0.9, 1.2)))
 							boulder_xf.append(Transform3D(s_bas, Vector3(sx, sy - sext * 0.28, sz) + s_bas * b_off))
+					# Micro-Detail #7: Cliff-crevice grass & wildflower tufts softening rock-to-meadow seams!
+					for ct in range(4):
+						var tx := gx + down_dir.x * rng.randf_range(0.55, 1.75) + perp_dir.x * rng.randf_range(-1.65, 1.65)
+						var tz := gz + down_dir.y * rng.randf_range(0.55, 1.75) + perp_dir.y * rng.randf_range(-1.65, 1.65)
+						var ty := terrain_height(tx, tz)
+						if ty > WATER_Y + 0.14:
+							var tsc := rng.randf_range(0.72, 1.12)
+							var t_xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * tsc), Vector3(tx, ty - 0.03, tz))
+							if ct == 0:
+								flower_xf.append(t_xf)
+								flower_colors.append(pastel_palette[flower_colors.size() % pastel_palette.size()])
+							else:
+								grass_xf.append(t_xf)
 
 	# Dedicated photogrammetry cliff walls framing both flanks of the Northern Waterfall Gorge!
 	var wf_top_arr: Array = _waterfall_info.get("top_xz", [])
@@ -1833,6 +2168,78 @@ func _populate_all_625_hex_biotopes() -> void:
 		)
 		rocks01_mtn_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(rsc), Vector3(sp.x, sy - 0.35, sp.y)))
 
+	# Hero Valley Micro-Detail Showcase around Sunlit River Ford (12, 10) for the `detail` camera diorama!
+	# Carefully placed on the foreground west/southwest riverbank with mossy fallen logs, layered ferns,
+	# woodland mushrooms, wild grapevine, autumn birches, and extra sunlit pebble shoals (0 wildlife collisions!).
+	var c_ford := _hex_center_xz(12, 10)
+	var hero_log_specs := [
+		[c_ford.x - 2.35, c_ford.y + 2.45, 2.95, 0.48],
+		[c_ford.x + 2.45, c_ford.y - 1.55, 2.45, -0.68],
+	]
+	for hls in hero_log_specs:
+		var lx := float(hls[0])
+		var lz := float(hls[1])
+		var lext := float(hls[2])
+		var lyaw := float(hls[3])
+		var ly := terrain_height(lx, lz)
+		if ly > WATER_Y + 0.16:
+			var lsc := lext / maxf(log_max, 0.001)
+			var l_bas := Basis(Vector3.UP, lyaw).scaled(Vector3(lsc * 1.45, lsc * 1.55, lsc))
+			fallen_log_xf.append(Transform3D(l_bas, Vector3(lx, ly - 0.03, lz) + l_bas * log_off))
+			_record_obstacle(lx, lz, lext * 0.42 + 0.35, "hero_fallen_log")
+			# Dense layered forest ferns hugging the mossy fallen log
+			for fi in range(7):
+				var fa := (float(fi) / 7.0) * TAU + rng.randf_range(-0.22, 0.22)
+				var fx := lx + cos(fa) * rng.randf_range(0.55, 1.25)
+				var fz := lz + sin(fa) * rng.randf_range(0.55, 1.25)
+				var fy := terrain_height(fx, fz)
+				if fy > WATER_Y + 0.10:
+					var fsc := rng.randf_range(0.95, 1.38) / maxf(f_max, 0.001)
+					var f_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * fsc)
+					fern_xf.append(Transform3D(f_bas, Vector3(fx, fy - 0.04, fz) + f_bas * f_off))
+			# Crisp woodland mushroom clusters tucked right beside the mossy fallen log!
+			for mi in range(2):
+				var ma := lyaw + (1.35 if mi == 0 else -1.55)
+				var mx := lx + cos(ma) * rng.randf_range(0.48, 0.80)
+				var mz := lz + sin(ma) * rng.randf_range(0.48, 0.80)
+				var my := terrain_height(mx, mz)
+				if my > WATER_Y + 0.12:
+					var m_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.72, 0.90))
+					mushroom_xf.append(Transform3D(m_bas, Vector3(mx, my - 0.045, mz) + m_bas * m_off))
+
+	# Framing autumn birches & wild grapevine on the sunlit bank beside the hero detail meadow
+	var hero_birches := [
+		[c_ford.x - 5.10, c_ford.y + 0.65, 0.42],
+		[c_ford.x - 4.45, c_ford.y - 2.10, 0.38],
+		[c_ford.x + 3.85, c_ford.y - 2.85, 0.40],
+	]
+	for hb in hero_birches:
+		var bx := float(hb[0])
+		var bz := float(hb[1])
+		var bsc := float(hb[2])
+		var by := terrain_height(bx, bz)
+		if by > WATER_Y + 0.20:
+			var b_rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU))
+			birch_xf.append(Transform3D(b_rot.scaled(Vector3.ONE * bsc), Vector3(bx, by - 0.06, bz)))
+			birch_colors.append(Color(1.06, 0.96, 0.88))
+			_record_obstacle(bx, bz, 0.52, "hero_birch")
+			# Mushroom cluster + ferns at birch root
+			var m_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * 0.72)
+			mushroom_xf.append(Transform3D(m_bas, Vector3(bx + 0.42, terrain_height(bx + 0.42, bz + 0.28) - 0.045, bz + 0.28) + m_bas * m_off))
+	var hero_vine_pos := Vector2(c_ford.x - 3.95, c_ford.y + 1.15)
+	var hvy := terrain_height(hero_vine_pos.x, hero_vine_pos.y)
+	if hvy > WATER_Y + 0.20:
+		wine_xf.append(Transform3D(Basis(Vector3.UP, 0.65).scaled(Vector3.ONE * 1.18), Vector3(hero_vine_pos.x, hvy - 0.04, hero_vine_pos.y)))
+		_record_obstacle(hero_vine_pos.x, hero_vine_pos.y, 0.85, "hero_vine")
+
+	# Push stepping-stone & emergent river boulder ripple array to water shader!
+	if water_smat:
+		var padded_ripples: Array[Vector4] = []
+		for i in range(16):
+			padded_ripples.append(_stone_ripples[i] if i < _stone_ripples.size() else Vector4.ZERO)
+		water_smat.set_shader_parameter("stone_ripples", padded_ripples)
+		water_smat.set_shader_parameter("stone_ripple_count", mini(_stone_ripples.size(), 16))
+
 	# Emit ALL static meshes as GPU-Instanced MultiMeshInstance3D batches!
 	_create_multimesh(rocks01_mtn_mesh, rocks01_mtn_xf, true)
 	_create_multimesh(cliff01_wall_mesh, cliff01_wall_xf, true)
@@ -1844,6 +2251,10 @@ func _populate_all_625_hex_biotopes() -> void:
 	_create_multimesh(fir_info["mesh"], fir_xf, true, fir_colors)
 	_create_multimesh(island_tree_info["mesh"], island_tree_xf, true)
 	_create_multimesh(boulder_info["mesh"], boulder_xf, false)
+	_create_multimesh(wet_pebble_a_mesh, wet_pebble_a_xf, false)
+	_create_multimesh(wet_pebble_b_mesh, wet_pebble_b_xf, false)
+	_create_multimesh(mossy_log_mesh, fallen_log_xf, true)
+	_create_multimesh(mushroom_info["mesh"], mushroom_xf, false)
 	_create_multimesh(gold_info["mesh"], gold_xf, true)
 	_create_multimesh(wine_info["mesh"], wine_xf, true)
 	_create_multimesh(fern_info["mesh"], fern_xf, false)
@@ -2452,29 +2863,29 @@ func _set_hud_visible(vis: bool) -> void:
 func _update_hud_label() -> void:
 	if _hud_controls_label:
 		var grid_txt := "AN" if _hex_grid_on else "AUS"
-		var sname: String = STYLE_NAMES.get(style_mode, "Sunlit Cartographic Diorama")
-		_hud_controls_label.text = "[F1–F4] Stil %s: %s · [G] Hex (%s) · [1–4] Kamera · %d FPS" % [style_mode, sname, grid_txt, int(roundf(_fps_display))]
+		var sname: String = ART_STYLE_NAMES.get(art_style, "Photorealistic Miniature PBR Diorama")
+		_hud_controls_label.text = "[F1–F3] %s · [G] Hex (%s) · [1–5] Kamera · %d FPS" % [sname, grid_txt, int(roundf(_fps_display))]
 
 
 # ---------------------------------------------------------------------------
-# 4-Style AAA Look-Dev Direction System (--style=A|B|C|D & Live F1–F4)
+# 3 Genuinely Distinct Game Graphic Rendering Pipelines (--art-style=pbr|painterly|watercolor & F1–F3)
 # ---------------------------------------------------------------------------
-func _apply_visual_style(new_style: String) -> void:
-	var sid := new_style.strip_edges().to_upper()
-	if not STYLE_NAMES.has(sid):
-		sid = "A"
-	style_mode = sid
+func _apply_art_style(new_style: String) -> void:
+	var sid := new_style.strip_edges().to_lower()
+	if not ART_STYLE_NAMES.has(sid):
+		sid = "pbr"
+	art_style = sid
 
 	if world_env == null or world_env.environment == null or sun == null:
 		return
 	var env := world_env.environment
 	var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
 
-	# Default Style A — Sunlit Cartographic Diorama (Civitas-3 Signature)
-	var sun_rot := Vector3(-35.0, -44.0, 0.0)
+	# Base defaults — Style 1: `pbr` (Photorealistic Miniature PBR Diorama — Humankind 2 / Anno 1800)
+	var sun_rot := Vector3(-34.0, -44.0, 0.0)
 	var sun_col := Color(1.0, 0.93, 0.80)
 	var sun_energy := 1.58
-	var sun_blur := 0.85
+	var sun_blur := 0.82
 
 	var sky_top := Color(0.17, 0.43, 0.76)
 	var sky_hor := Color(0.72, 0.84, 0.93)
@@ -2484,7 +2895,7 @@ func _apply_visual_style(new_style: String) -> void:
 	var sun_ang_max := 18.0
 	var sun_crv := 0.12
 
-	var amb_col := Color(0.38, 0.54, 0.80)
+	var amb_col := Color(0.36, 0.52, 0.80)
 	var amb_energy := 0.36
 	var amb_sky_contrib := 0.54
 
@@ -2494,8 +2905,9 @@ func _apply_visual_style(new_style: String) -> void:
 	var contrast := 1.08
 	var brightness := 1.00
 
-	var ssao_int := 1.45
+	var ssao_int := 1.48
 	var ssil_int := 0.48
+	var ssr_on := true
 	var glow_on := false
 	var glow_int := 0.0
 	var glow_bloom := 0.0
@@ -2509,15 +2921,17 @@ func _apply_visual_style(new_style: String) -> void:
 	var fog_scatter := 0.22
 	var fog_aerial := 0.20
 
-	var w_shallow := Color(0.141, 0.616, 0.600)   # #249D99
-	var w_deep := Color(0.035, 0.173, 0.286)      # #092C49
+	var w_shallow := Color(0.141, 0.616, 0.600)
+	var w_deep := Color(0.035, 0.173, 0.286)
 	var w_hor := Color(0.028, 0.145, 0.255)
 	var w_fresnel := Color(0.46, 0.68, 0.86)
 	var w_glint := Color(1.0, 0.93, 0.76)
-	var w_glint_int := 1.00
+	var w_glint_int := 1.05
 	var w_foam := Color(0.92, 0.96, 0.98)
 	var w_rough := 0.12
 	var w_wave := 0.20
+	var w_caustics := 0.42
+	var w_stylized_foam := 0.0
 	var cloud_str := 0.22
 
 	var t_grass := Color(0.86, 0.95, 0.66)
@@ -2529,7 +2943,7 @@ func _apply_visual_style(new_style: String) -> void:
 
 	var alp_rock := Color(0.58, 0.54, 0.52)
 	var alp_snow := Color(0.95, 0.97, 1.00)
-	var alp_shad := Color(0.76, 0.84, 0.98)
+	var alp_shad := Color(0.74, 0.83, 0.98)
 	var alp_sun := Color(1.06, 1.02, 0.95)
 	var alp_snow_off := 0.0
 	var cliff_rock_tint := Color(0.66, 0.63, 0.60)
@@ -2542,216 +2956,181 @@ func _apply_visual_style(new_style: String) -> void:
 	var wh_tip := Color(0.88, 0.72, 0.28)
 
 	match sid:
-		"B":
-			# Style B — Nordic Cinematic Realism (Cool Epic Humankind-2 North Light)
-			sun_rot = Vector3(-25.0, -64.0, 0.0)
-			sun_col = Color(1.0, 0.96, 0.90)
-			sun_energy = 1.50
-			sun_blur = 0.70
+		"pbr":
+			# Style 1 — Photorealistic Miniature PBR Diorama + Tilt-Shift DoF (NO post-process quad!)
+			if _post_quad:
+				_post_quad.visible = false
+			if cam:
+				cam.attributes = _pbr_cam_attrs
+			if _pollen_particles:
+				_pollen_particles.amount_ratio = 0.72
+			if _birch_leaf_particles:
+				_birch_leaf_particles.amount_ratio = 0.78
 
-			sky_top = Color(0.12, 0.26, 0.47)
-			sky_hor = Color(0.63, 0.74, 0.84)
-			gnd_bot = Color(0.06, 0.14, 0.26)
-			gnd_hor = Color(0.42, 0.56, 0.70)
-			sky_energy = 0.88
-			sun_ang_max = 14.0
+		"painterly":
+			# Style 2 — Hand-Painted Oil-Brush Stylized (Arcane / Civ VI / Dorfromantik — "Malerisch!")
+			if _post_quad:
+				_post_quad.material_override = _post_painterly_mat
+				_post_quad.visible = true
+			if cam:
+				cam.attributes = null
+			if _pollen_particles:
+				_pollen_particles.amount_ratio = 1.0
+			if _birch_leaf_particles:
+				_birch_leaf_particles.amount_ratio = 1.0
 
-			amb_col = Color(0.30, 0.44, 0.68)
-			amb_energy = 0.40
-			amb_sky_contrib = 0.58
+			sun_rot = Vector3(-32.0, -34.0, 0.0)
+			sun_col = Color(1.0, 0.90, 0.72)
+			sun_energy = 1.56
+			sun_blur = 1.05
 
-			tonemap = Environment.TONE_MAPPER_FILMIC
-			exposure = 0.96
-			sat = 0.90
-			contrast = 1.13
-			brightness = 0.99
-
-			ssao_int = 1.60
-			ssil_int = 0.44
-			glow_on = false
-
-			fog_begin = 145.0
-			fog_end = 520.0
-			fog_curve = 1.45
-			fog_dens = 0.90
-			fog_col = Color(0.61, 0.72, 0.82)
-			fog_scatter = 0.16
-			fog_aerial = 0.28
-
-			w_shallow = Color(0.110, 0.431, 0.490)   # #1C6E7D
-			w_deep = Color(0.027, 0.114, 0.204)      # #071D34
-			w_hor = Color(0.020, 0.095, 0.180)
-			w_fresnel = Color(0.48, 0.64, 0.82)
-			w_glint = Color(0.94, 0.97, 1.00)
-			w_glint_int = 1.15
-			w_foam = Color(0.90, 0.95, 0.99)
-			w_rough = 0.09
-			w_wave = 0.24
-			cloud_str = 0.26
-
-			t_grass = Color(0.68, 0.80, 0.62)
-			t_dirt = Color(0.70, 0.66, 0.58)
-			t_rock = Color(0.60, 0.65, 0.74)
-			t_sand = Color(0.96, 0.92, 0.80)
-			t_grade = Color(0.94, 0.98, 1.04)
-			t_micro = 0.32
-
-			alp_rock = Color(0.40, 0.43, 0.49)
-			alp_snow = Color(0.96, 0.98, 1.00)
-			alp_shad = Color(0.66, 0.78, 0.98)
-			alp_sun = Color(1.04, 1.03, 1.00)
-			alp_snow_off = -0.60
-			cliff_rock_tint = Color(0.54, 0.57, 0.62)
-
-			f_oak = Color(0.50, 0.70, 0.38)
-			f_birch = Color(1.02, 0.68, 0.28)
-			f_pine = Color(0.28, 0.52, 0.40)
-			g_root = Color(0.16, 0.32, 0.18)
-			g_tip = Color(0.44, 0.62, 0.34)
-			wh_tip = Color(0.78, 0.68, 0.36)
-
-		"C":
-			# Style C — Mediterranean Golden Hour (Dramatic Sunset Cinema)
-			sun_rot = Vector3(-18.5, -76.0, 0.0)
-			sun_col = Color(1.0, 0.78, 0.50)
-			sun_energy = 1.95
-			sun_blur = 0.72
-
-			sky_top = Color(0.14, 0.24, 0.54)
-			sky_hor = Color(0.95, 0.70, 0.52)
-			gnd_bot = Color(0.10, 0.14, 0.30)
-			gnd_hor = Color(0.72, 0.56, 0.48)
-			sky_energy = 0.96
-			sun_ang_max = 26.0
-			sun_crv = 0.09
-
-			amb_col = Color(0.42, 0.48, 0.78)
-			amb_energy = 0.50
-			amb_sky_contrib = 0.54
-
-			tonemap = Environment.TONE_MAPPER_AGX
-			exposure = 0.98
-			sat = 1.14
-			contrast = 1.06
-			brightness = 1.01
-
-			ssao_int = 1.38
-			ssil_int = 0.54
-			glow_on = true
-			glow_int = 0.10
-			glow_bloom = 0.06
-			glow_thresh = 1.08
-
-			fog_begin = 160.0
-			fog_end = 580.0
-			fog_curve = 1.50
-			fog_dens = 0.86
-			fog_col = Color(0.86, 0.68, 0.58)
-			fog_scatter = 0.44
-			fog_aerial = 0.22
-
-			w_shallow = Color(0.15, 0.50, 0.56)
-			w_deep = Color(0.030, 0.108, 0.285)
-			w_hor = Color(0.052, 0.118, 0.275)
-			w_fresnel = Color(0.58, 0.56, 0.76)
-			w_glint = Color(1.00, 0.76, 0.38)
-			w_glint_int = 1.65
-			w_foam = Color(0.98, 0.92, 0.86)
-			w_rough = 0.10
-			w_wave = 0.21
-			cloud_str = 0.18
-
-			t_grass = Color(0.84, 0.96, 0.64)
-			t_dirt = Color(0.94, 0.78, 0.56)
-			t_rock = Color(0.90, 0.74, 0.62)
-			t_sand = Color(1.26, 1.08, 0.76)
-			t_grade = Color(1.00, 1.00, 0.96)
-			t_micro = 0.30
-
-			alp_rock = Color(0.66, 0.56, 0.50)
-			alp_snow = Color(1.00, 0.93, 0.85)
-			alp_shad = Color(0.70, 0.74, 0.98)
-			alp_sun = Color(1.18, 0.98, 0.80)
-			alp_snow_off = 0.05
-			cliff_rock_tint = Color(0.78, 0.66, 0.56)
-
-			f_oak = Color(0.70, 0.86, 0.36)
-			f_birch = Color(1.30, 0.68, 0.20)
-			f_pine = Color(0.40, 0.64, 0.42)
-			g_root = Color(0.22, 0.38, 0.16)
-			g_tip = Color(0.66, 0.78, 0.32)
-			wh_tip = Color(1.00, 0.78, 0.28)
-
-		"D":
-			# Style D — Painterly Storybook (Rich Living 4X Painting)
-			sun_rot = Vector3(-38.0, -32.0, 0.0)
-			sun_col = Color(1.0, 0.95, 0.82)
-			sun_energy = 1.46
-			sun_blur = 1.10
-
-			sky_top = Color(0.22, 0.52, 0.86)
-			sky_hor = Color(0.80, 0.90, 0.94)
-			gnd_bot = Color(0.12, 0.30, 0.52)
-			gnd_hor = Color(0.58, 0.78, 0.88)
+			sky_top = Color(0.18, 0.48, 0.82)
+			sky_hor = Color(0.84, 0.89, 0.90)
+			gnd_bot = Color(0.10, 0.28, 0.48)
+			gnd_hor = Color(0.56, 0.76, 0.86)
 			sky_energy = 1.02
 			sun_ang_max = 22.0
 
-			amb_col = Color(0.48, 0.62, 0.82)
-			amb_energy = 0.48
-			amb_sky_contrib = 0.62
+			amb_col = Color(0.32, 0.56, 0.78)
+			amb_energy = 0.46
+			amb_sky_contrib = 0.60
 
 			tonemap = Environment.TONE_MAPPER_AGX
 			exposure = 1.00
-			sat = 1.22
-			contrast = 1.02
+			sat = 1.24
+			contrast = 1.06
 			brightness = 1.02
 
-			ssao_int = 1.22
+			ssao_int = 1.26
 			ssil_int = 0.56
+			ssr_on = true
 			glow_on = true
-			glow_int = 0.12
+			glow_int = 0.14
 			glow_bloom = 0.08
-			glow_thresh = 1.05
+			glow_thresh = 1.02
 
-			fog_begin = 170.0
-			fog_end = 620.0
-			fog_curve = 1.55
-			fog_dens = 0.85
-			fog_col = Color(0.76, 0.88, 0.93)
-			fog_scatter = 0.24
-			fog_aerial = 0.18
+			fog_begin = 165.0
+			fog_end = 600.0
+			fog_curve = 1.50
+			fog_dens = 0.86
+			fog_col = Color(0.78, 0.87, 0.90)
+			fog_scatter = 0.28
+			fog_aerial = 0.20
 
-			w_shallow = Color(0.169, 0.722, 0.690)   # #2BB8B0
-			w_deep = Color(0.067, 0.251, 0.431)      # #11406E
-			w_hor = Color(0.055, 0.215, 0.385)
-			w_fresnel = Color(0.54, 0.78, 0.92)
-			w_glint = Color(1.00, 0.96, 0.80)
-			w_glint_int = 0.95
-			w_foam = Color(0.96, 0.99, 1.00)
+			w_shallow = Color(0.14, 0.72, 0.68)
+			w_deep = Color(0.05, 0.24, 0.42)
+			w_hor = Color(0.045, 0.20, 0.36)
+			w_fresnel = Color(0.52, 0.78, 0.92)
+			w_glint = Color(1.0, 0.94, 0.72)
+			w_glint_int = 1.10
+			w_foam = Color(0.98, 0.98, 0.94)
 			w_rough = 0.14
-			w_wave = 0.17
+			w_wave = 0.18
+			w_caustics = 0.46
+			w_stylized_foam = 1.0
 			cloud_str = 0.16
 
-			t_grass = Color(0.88, 1.04, 0.60)
-			t_dirt = Color(0.96, 0.82, 0.58)
-			t_rock = Color(0.80, 0.78, 0.76)
-			t_sand = Color(1.28, 1.18, 0.82)
-			t_grade = Color(1.02, 1.03, 0.98)
-			t_micro = 0.24
+			t_grass = Color(0.88, 1.04, 0.56)
+			t_dirt = Color(0.96, 0.80, 0.54)
+			t_rock = Color(0.80, 0.76, 0.74)
+			t_sand = Color(1.30, 1.16, 0.78)
+			t_grade = Color(1.03, 1.01, 0.96)
+			t_micro = 0.22
 
-			alp_rock = Color(0.62, 0.58, 0.56)
-			alp_snow = Color(0.98, 0.98, 0.95)
-			alp_shad = Color(0.82, 0.88, 0.98)
-			alp_sun = Color(1.10, 1.06, 0.96)
-			alp_snow_off = -0.15
-			cliff_rock_tint = Color(0.72, 0.68, 0.64)
+			alp_rock = Color(0.60, 0.54, 0.52)
+			alp_snow = Color(0.99, 0.98, 0.94)
+			alp_shad = Color(0.68, 0.82, 0.98)
+			alp_sun = Color(1.12, 1.04, 0.90)
+			alp_snow_off = -0.10
+			cliff_rock_tint = Color(0.72, 0.66, 0.60)
 
-			f_oak = Color(0.68, 0.92, 0.34)
-			f_birch = Color(1.38, 0.66, 0.16)
-			f_pine = Color(0.36, 0.68, 0.44)
-			g_root = Color(0.22, 0.44, 0.16)
-			g_tip = Color(0.64, 0.84, 0.32)
-			wh_tip = Color(0.98, 0.80, 0.28)
+			f_oak = Color(0.68, 0.94, 0.32)
+			f_birch = Color(1.40, 0.66, 0.14)
+			f_pine = Color(0.32, 0.66, 0.44)
+			g_root = Color(0.20, 0.44, 0.15)
+			g_tip = Color(0.66, 0.86, 0.30)
+			wh_tip = Color(1.00, 0.78, 0.24)
+
+		"watercolor":
+			# Style 3 — Illustrated Ink & Watercolor Cartography (Signature Civitas 3!)
+			if _post_quad:
+				_post_quad.material_override = _post_watercolor_mat
+				_post_quad.visible = true
+			if cam:
+				cam.attributes = null
+			if _pollen_particles:
+				_pollen_particles.amount_ratio = 0.75
+			if _birch_leaf_particles:
+				_birch_leaf_particles.amount_ratio = 0.85
+
+			sun_rot = Vector3(-38.0, -40.0, 0.0)
+			sun_col = Color(1.0, 0.95, 0.86)
+			sun_energy = 1.42
+			sun_blur = 1.15
+
+			sky_top = Color(0.44, 0.66, 0.82)
+			sky_hor = Color(0.94, 0.91, 0.83)
+			gnd_bot = Color(0.32, 0.46, 0.56)
+			gnd_hor = Color(0.84, 0.83, 0.76)
+			sky_energy = 1.04
+			sun_ang_max = 24.0
+
+			amb_col = Color(0.66, 0.72, 0.78)
+			amb_energy = 0.58
+			amb_sky_contrib = 0.65
+
+			tonemap = Environment.TONE_MAPPER_AGX
+			exposure = 1.03
+			sat = 0.96
+			contrast = 0.96
+			brightness = 1.04
+
+			ssao_int = 1.05
+			ssil_int = 0.42
+			ssr_on = false
+			glow_on = false
+
+			fog_begin = 140.0
+			fog_end = 520.0
+			fog_curve = 1.35
+			fog_dens = 0.88
+			fog_col = Color(0.92, 0.89, 0.80)
+			fog_scatter = 0.20
+			fog_aerial = 0.18
+
+			w_shallow = Color(0.24, 0.66, 0.64)
+			w_deep = Color(0.14, 0.34, 0.48)
+			w_hor = Color(0.26, 0.44, 0.54)
+			w_fresnel = Color(0.74, 0.84, 0.88)
+			w_glint = Color(1.0, 0.96, 0.86)
+			w_glint_int = 0.52
+			w_foam = Color(0.98, 0.96, 0.90)
+			w_rough = 0.12
+			w_wave = 0.14
+			w_caustics = 0.28
+			w_stylized_foam = 0.45
+			cloud_str = 0.12
+
+			t_grass = Color(0.88, 0.96, 0.68)
+			t_dirt = Color(0.94, 0.84, 0.66)
+			t_rock = Color(0.84, 0.80, 0.74)
+			t_sand = Color(1.24, 1.14, 0.86)
+			t_grade = Color(1.02, 1.00, 0.94)
+			t_micro = 0.18
+
+			alp_rock = Color(0.68, 0.64, 0.58)
+			alp_snow = Color(0.99, 0.98, 0.93)
+			alp_shad = Color(0.82, 0.86, 0.92)
+			alp_sun = Color(1.05, 1.02, 0.94)
+			alp_snow_off = -0.10
+			cliff_rock_tint = Color(0.76, 0.72, 0.66)
+
+			f_oak = Color(0.68, 0.86, 0.42)
+			f_birch = Color(1.24, 0.74, 0.24)
+			f_pine = Color(0.38, 0.64, 0.46)
+			g_root = Color(0.24, 0.42, 0.18)
+			g_tip = Color(0.60, 0.78, 0.36)
+			wh_tip = Color(0.92, 0.76, 0.34)
 
 	# Apply Sun
 	sun.rotation_degrees = sun_rot
@@ -2782,6 +3161,7 @@ func _apply_visual_style(new_style: String) -> void:
 	env.adjustment_brightness = brightness
 	env.ssao_intensity = ssao_int
 	env.ssil_intensity = ssil_int
+	env.ssr_enabled = ssr_on
 	env.glow_enabled = glow_on
 	env.glow_intensity = glow_int
 	env.glow_bloom = glow_bloom
@@ -2818,6 +3198,8 @@ func _apply_visual_style(new_style: String) -> void:
 			wm.set_shader_parameter("foam_color", w_foam)
 			wm.set_shader_parameter("water_roughness", w_rough)
 			wm.set_shader_parameter("wave_strength", w_wave)
+			wm.set_shader_parameter("caustics_strength", w_caustics)
+			wm.set_shader_parameter("stylized_foam", w_stylized_foam)
 			wm.set_shader_parameter("sun_dir", sun_dir_vec)
 			wm.set_shader_parameter("cloud_shadow_strength", cloud_str)
 
@@ -2851,11 +3233,11 @@ func _apply_visual_style(new_style: String) -> void:
 		(_foliage_smats["wheat"] as ShaderMaterial).set_shader_parameter("tip_tint", wh_tip)
 
 	_update_hud_label()
-	print("[Style] Applied Style %s — %s" % [style_mode, STYLE_NAMES.get(style_mode, "")])
+	print("[ArtStyle] Applied %s — %s" % [art_style, ART_STYLE_NAMES.get(art_style, "")])
 
 
 # ---------------------------------------------------------------------------
-# Interactive Input Handling (25x25 Continent Pan/Orbit/Zoom + F1–F4 Styles)
+# Interactive Input Handling (25x25 Continent Pan/Orbit/Zoom + F1–F3 Styles)
 # ---------------------------------------------------------------------------
 func _unhandled_input(event: InputEvent) -> void:
 	if not _interactive_mode:
@@ -2865,13 +3247,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ke := event as InputEventKey
 		match ke.keycode:
 			KEY_F1:
-				_apply_visual_style("A")
+				_apply_art_style("pbr")
 			KEY_F2:
-				_apply_visual_style("B")
+				_apply_art_style("painterly")
 			KEY_F3:
-				_apply_visual_style("C")
-			KEY_F4:
-				_apply_visual_style("D")
+				_apply_art_style("watercolor")
 			KEY_G:
 				_hex_grid_on = not _hex_grid_on
 				_set_hex_grid(0.38 if _hex_grid_on else 0.0)
@@ -2883,6 +3263,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_3:
 				_jump_interactive_preset("hero", false)
 			KEY_4:
+				_jump_interactive_preset("detail", false)
+			KEY_5:
 				_jump_interactive_preset("coast_valley", false)
 			KEY_ESCAPE:
 				get_tree().quit(0)
@@ -3025,7 +3407,7 @@ func _record_and_save_shot(spec: Dictionary) -> void:
 
 
 func _write_telemetry() -> void:
-	var tname := "telemetry_style%s.json" % style_mode if (shot_mode == "style_compare" or shot_mode == "style_stills") else "telemetry_hex12x12_varA.json"
+	var tname := "telemetry_art_%s.json" % art_style if (shot_mode == "art_style_stills" or shot_mode == "style_compare" or shot_mode == "style_stills") else "telemetry_hex12x12_varA.json"
 	var tpath := out_dir.path_join(tname)
 	var f := FileAccess.open(tpath, FileAccess.WRITE)
 	if f:
