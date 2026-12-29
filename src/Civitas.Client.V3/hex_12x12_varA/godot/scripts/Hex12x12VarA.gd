@@ -1,10 +1,11 @@
 extends Node3D
 
-# Civitas 3 — Full 12x12 (144 Pointy-Top Hexes) Per-Hex Distinct Biotope Board (Variant A)
-# Driven directly by hex-manifest-12x12.json — every individual hex (q, r) is its own readable biotope!
+# Civitas 3 — Full 12x12 (144 Pointy-Top Hexes) Per-Hex Distinct Biotope Board (Variant A — Micro-Sprint #2)
+# Painterly & Cozy Polish, Abundant Living Wildlife & World Animations, Interactive Playable Hex Client, Zero-Leak Exit.
 
-var shot_mode: String = "all_stills"
+var shot_mode: String = "interactive"
 var hex_mode: String = "off"
+var hud_mode: String = "auto"
 var out_dir: String = ""
 var auto_quit: bool = false
 
@@ -32,6 +33,56 @@ var _telemetry: Dictionary = {}
 var _clip_frame: int = 0
 const CLIP_TOTAL_FRAMES: int = 600
 
+# Living world & animation state
+var _sim_time: float = 0.0
+var _campfire_light: OmniLight3D = null
+var _campfire_base_pos: Vector3 = Vector3.ZERO
+var _wildlife_counts: Dictionary = {}
+
+var _bunny_mm: MultiMesh = null
+var _bunny_agents: Array[Dictionary] = []
+var _duck_mm: MultiMesh = null
+var _duck_agents: Array[Dictionary] = []
+var _sheep_mm: MultiMesh = null
+var _sheep_agents: Array[Dictionary] = []
+var _butterfly_mm: MultiMesh = null
+var _butterfly_agents: Array[Dictionary] = []
+var _dragonfly_mm: MultiMesh = null
+var _dragonfly_agents: Array[Dictionary] = []
+var _bird_mm: MultiMesh = null
+var _bird_agents: Array[Dictionary] = []
+
+# Interactive camera & hex picking state
+var _interactive_mode: bool = true
+var _hex_grid_on: bool = false
+var _cam_target: Vector3 = Vector3(0.0, 0.7, 0.0)
+var _cam_yaw: float = 0.42
+var _cam_pitch: float = deg_to_rad(38.0)
+var _cam_dist: float = 28.0
+var _tgt_target: Vector3 = Vector3(0.0, 0.7, 0.0)
+var _tgt_yaw: float = 0.42
+var _tgt_pitch: float = deg_to_rad(38.0)
+var _tgt_dist: float = 28.0
+
+var _lmb_down: bool = false
+var _rmb_down: bool = false
+var _lmb_press_pos: Vector2 = Vector2.ZERO
+var _lmb_dragged: bool = false
+
+var _selection_ring: MeshInstance3D = null
+var _selected_hex: Vector2i = Vector2i(-1, -1)
+
+# Minimal Dark-Glass HUD
+var _hud_layer: CanvasLayer = null
+var _hud_controls_label: Label = null
+var _hud_tile_panel: PanelContainer = null
+var _hud_tile_coord: Label = null
+var _hud_tile_name: Label = null
+var _hud_tile_meta: Label = null
+var _fps_accum: float = 0.0
+var _fps_frames: int = 0
+var _fps_display: float = 60.0
+
 const GRID_Q: int = 12
 const GRID_R: int = 12
 const HEX_RADIUS: float = 2.6
@@ -42,6 +93,28 @@ const HEX_Z0: float = 21.450000000000000
 const WATER_Y: float = -0.22
 const WARMUP_FRAMES: int = 24
 const SAMPLE_FRAMES: int = 48
+
+const BIOME_LABELS := {
+	"settlement_hearth": "Fachwerk-Startlager · Settlement Hearth",
+	"river_bridge_crossing": "Stein-Holz-Flussbrücke · River Bridge Crossing",
+	"coastal_jetty_cove": "Küstensteg-Bucht · Coastal Jetty Cove",
+	"coastal_bay_water": "Türkisblaue Bucht · Coastal Bay Water",
+	"river_valley": "Kristallklares Flusstal · River Valley",
+	"mountain_peak": "Schneebedeckter Gipfel · Mountain Peak",
+	"alpine_snow_ridge": "Alpiner Schneegrat · Alpine Snow Ridge",
+	"golden_wheatfield": "Goldenes Weizenfeld · Golden Wheatfield",
+	"clear_pond_lilypad": "Seerosen-Teich · Clear Pond",
+	"swamp_marsh": "Moosiges Sumpfmoor · Swamp Marsh",
+	"lush_jungle": "Smaragdgrüner Dschungel · Lush Jungle",
+	"nordic_pine_forest": "Nordischer Kiefernwald · Nordic Pine Forest",
+	"silver_birch_grove": "Silberbirken-Hain · Silver Birch Grove",
+	"oak_woodland": "Sonniger Eichenwald · Oak Woodland",
+	"wildflower_meadow": "Blühende Wildblumenwiese · Wildflower Meadow",
+	"rocky_quarry_boulders": "Felsiger Steinbruch · Rocky Quarry Boulders",
+	"sandy_shore_cove": "Warme Sandbucht · Sandy Shore Cove",
+	"reed_wetland": "Schilf-Feuchtgebiet · Reed Wetland",
+	"timber_camp_clearing": "Holzfäller-Lichtung · Timber Camp Clearing",
+}
 
 
 func _ready() -> void:
@@ -54,38 +127,76 @@ func _ready() -> void:
 	_build_terrain()
 	_build_water()
 	_populate_all_144_hex_biotopes()
+	_spawn_living_wildlife()
+	_spawn_sunlit_pollen_motes()
+	_build_hex_selection_ring()
+	_build_cozy_hud()
 
 	_telemetry = {
-		"style": "Variant A — Warm Tactile Stylized 4X Studio-PBR (Per-Hex 144-Biotope Board)",
+		"style": "Variant A MS2 — Painterly & Cozy 144-Hex Living World (Wildlife + Wind + Smoke + Campfire)",
 		"godot_version": Engine.get_version_info().get("string", "4.7.2"),
 		"adapter": RenderingServer.get_video_adapter_name(),
 		"vendor": RenderingServer.get_video_adapter_vendor(),
 		"viewport": [1920, 1080],
+		"wildlife_counts": _wildlife_counts,
 		"shots": {}
 	}
 
+	_interactive_mode = (not auto_quit and shot_mode != "clip")
+
 	if shot_mode == "clip":
 		_set_hex_grid(0.0)
+		_set_hud_visible(hud_mode == "on")
+		_animate_living_world(0.0)
 		_update_clip_camera(0)
-	else:
+	elif auto_quit:
+		_set_hud_visible(hud_mode == "on")
 		_prepare_shot_queue()
 		if _shots_queue.size() > 0:
 			_apply_shot_preset(_shots_queue[0])
+		_animate_living_world(0.0)
+	else:
+		_set_hud_visible(hud_mode != "off")
+		_hex_grid_on = (hex_mode == "on")
+		_set_hex_grid(0.42 if _hex_grid_on else 0.0)
+		_jump_interactive_preset("lodge_animals", true)
+		_select_hex(Vector2i(5, 5))
+		_animate_living_world(0.0)
 
 	_last_usec = Time.get_ticks_usec()
-	print("[Hex12x12VarA] Ready | 144 per-hex biotopes loaded | shot=%s hex=%s | GPU=%s" % [shot_mode, hex_mode, _telemetry["adapter"]])
+	print("[Hex12x12VarA] Ready | 144 hexes | wildlife=%s | mode=%s interactive=%s | GPU=%s" % [
+		JSON.stringify(_wildlife_counts), shot_mode, str(_interactive_mode), _telemetry["adapter"]
+	])
+
+
+func _exit_tree() -> void:
+	# Zero-leak clean exit: free every unparented GLB template cached in _glb_cache
+	for key in _glb_cache.keys():
+		var cached = _glb_cache[key]
+		if is_instance_valid(cached) and cached is Node and not (cached as Node).is_inside_tree():
+			(cached as Node).free()
+	_glb_cache.clear()
+	_tex_cache.clear()
 
 
 func _parse_args() -> void:
+	var explicit_shot := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
 			shot_mode = arg.split("=")[1].strip_edges().to_lower()
+			explicit_shot = true
 		elif arg.begins_with("--hex="):
 			hex_mode = arg.split("=")[1].strip_edges().to_lower()
+		elif arg.begins_with("--hud="):
+			hud_mode = arg.split("=")[1].strip_edges().to_lower()
 		elif arg.begins_with("--out-dir="):
+			out_dir = arg.split("=")[1].strip_edges()
+		elif arg.begins_with("--out="):
 			out_dir = arg.split("=")[1].strip_edges()
 		elif arg == "--auto-quit":
 			auto_quit = true
+	if auto_quit and not explicit_shot:
+		shot_mode = "all_stills"
 	if out_dir == "":
 		out_dir = ProjectSettings.globalize_path("res://../evidence-out").simplify_path()
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -110,7 +221,14 @@ func _load_hex_manifest_and_lut() -> void:
 
 func _prepare_shot_queue() -> void:
 	_shots_queue.clear()
-	if shot_mode == "all_stills":
+	if shot_mode == "ms2_stills":
+		_shots_queue = [
+			{"key": "lodge_animals", "preset": "lodge_animals", "hex": false, "file": "civitas3-ms2-lodge-animals.png"},
+			{"key": "pond_ducks_hex", "preset": "pond_ducks", "hex": true, "file": "civitas3-ms2-pond-ducks-hex.png"},
+			{"key": "tactical_hex", "preset": "tactical", "hex": true, "file": "civitas3-ms2-tactical-hex.png"},
+			{"key": "wide_12x12", "preset": "wide", "hex": false, "file": "civitas3-ms2-wide-12x12.png"},
+		]
+	elif shot_mode == "all_stills":
 		_shots_queue = [
 			{"key": "close", "preset": "close", "hex": false, "file": "civitas3-hex12x12-varA-close.png"},
 			{"key": "tactical_hex", "preset": "tactical", "hex": true, "file": "civitas3-hex12x12-varA-tactical-hex.png"},
@@ -133,28 +251,86 @@ func _set_hex_grid(opacity: float) -> void:
 		water_smat.set_shader_parameter("hex_grid_opacity", opacity)
 
 
+func _get_camera_preset(preset: String) -> Dictionary:
+	var c_lodge := _hex_center_xz(5, 5)
+	var c_pond := _hex_center_xz(3, 5)
+	match preset:
+		"lodge_animals":
+			return {
+				"pos": Vector3(c_lodge.x - 5.6, 6.7, c_lodge.y + 12.0),
+				"look": Vector3(c_lodge.x - 0.35, 2.60, c_lodge.y + 0.10),
+				"fov": 39.0,
+			}
+		"pond_ducks":
+			return {
+				"pos": Vector3(c_pond.x + 3.6, 5.1, c_pond.y + 5.2),
+				"look": Vector3(c_pond.x - 0.15, 0.05, c_pond.y - 0.55),
+				"fov": 36.0,
+			}
+		"close":
+			return {
+				"pos": Vector3(c_lodge.x + 8.6, 7.6, c_lodge.y + 11.8),
+				"look": Vector3(c_lodge.x - 0.3, 1.15, c_lodge.y + 1.8),
+				"fov": 35.0,
+			}
+		"tactical":
+			return {
+				"pos": Vector3(-4.0, 23.0, 30.0),
+				"look": Vector3(1.0, 0.5, 0.0),
+				"fov": 35.0,
+			}
+		"wide":
+			return {
+				"pos": Vector3(-22.0, 33.0, 42.0),
+				"look": Vector3(1.0, 1.6, -1.2),
+				"fov": 36.0,
+			}
+		_:
+			return {
+				"pos": Vector3(-22.0, 33.0, 42.0),
+				"look": Vector3(1.0, 1.6, -1.2),
+				"fov": 36.0,
+			}
+
+
 func _apply_shot_preset(spec: Dictionary) -> void:
 	var preset: String = spec["preset"]
 	var use_hex: bool = spec["hex"]
 	_set_hex_grid(0.42 if use_hex else 0.0)
-	match preset:
-		"close":
-			cam.fov = 35.0
-			var c_lodge := _hex_center_xz(5, 5)
-			cam.position = Vector3(c_lodge.x + 8.6, 7.6, c_lodge.y + 11.8)
-			cam.look_at(Vector3(c_lodge.x - 0.3, 1.15, c_lodge.y + 1.8), Vector3.UP)
-		"tactical":
-			cam.fov = 35.0
-			cam.position = Vector3(-4.0, 23.0, 30.0)
-			cam.look_at(Vector3(1.0, 0.5, 0.0), Vector3.UP)
-		"wide":
-			cam.fov = 36.0
-			cam.position = Vector3(-22.0, 33.0, 42.0)
-			cam.look_at(Vector3(1.0, 1.6, -1.2), Vector3.UP)
-		_:
-			cam.fov = 36.0
-			cam.position = Vector3(-22.0, 33.0, 42.0)
-			cam.look_at(Vector3(1.0, 1.6, -1.2), Vector3.UP)
+	var cp := _get_camera_preset(preset)
+	cam.fov = float(cp["fov"])
+	cam.position = cp["pos"]
+	cam.look_at(cp["look"], Vector3.UP)
+
+
+func _jump_interactive_preset(preset: String, immediate: bool = false) -> void:
+	var cp := _get_camera_preset(preset)
+	var pos: Vector3 = cp["pos"]
+	var look: Vector3 = cp["look"]
+	var offset := pos - look
+	var dist := clampf(offset.length(), 6.0, 62.0)
+	var horiz := Vector2(offset.x, offset.z).length()
+	var pitch := clampf(atan2(offset.y, maxf(horiz, 0.001)), deg_to_rad(22.0), deg_to_rad(72.0))
+	var yaw := atan2(offset.x, offset.z)
+	_tgt_target = look
+	_tgt_dist = dist
+	_tgt_pitch = pitch
+	_tgt_yaw = yaw
+	cam.fov = float(cp["fov"])
+	if immediate:
+		_cam_target = _tgt_target
+		_cam_dist = _tgt_dist
+		_cam_pitch = _tgt_pitch
+		_cam_yaw = _tgt_yaw
+		_apply_interactive_camera_transform()
+
+
+func _apply_interactive_camera_transform() -> void:
+	var cp := cos(_cam_pitch)
+	var sp := sin(_cam_pitch)
+	var offset := Vector3(sin(_cam_yaw) * cp, sp, cos(_cam_yaw) * cp) * _cam_dist
+	cam.position = _cam_target + offset
+	cam.look_at(_cam_target, Vector3.UP)
 
 
 # ---------------------------------------------------------------------------
@@ -300,7 +476,7 @@ func terrain_height(gx: float, gz: float) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Environment, HDRI & Sun (Variant A)
+# Environment, Painterly Warm Sunlit Glow & Cool-Blue Sky Ambient Fill
 # ---------------------------------------------------------------------------
 func _build_environment_and_sun() -> void:
 	world_env = WorldEnvironment.new()
@@ -311,30 +487,44 @@ func _build_environment_and_sun() -> void:
 	var hdri_tex := _load_tex_abs(_shared_assets_root.path_join("polyhaven/hdri/hdri_morning_warm.hdr"))
 	if hdri_tex:
 		sky_mat.panorama = hdri_tex
-	sky_mat.energy_multiplier = 1.18
+	sky_mat.energy_multiplier = 1.22
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
+
+	# Soft cool-blue sky ambient fill so shadows look painterly and never muddy/grey
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.82
+	env.ambient_light_color = Color(0.54, 0.73, 0.96)
+	env.ambient_light_sky_contribution = 0.74
+	env.ambient_light_energy = 1.10
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.06
+	env.tonemap_exposure = 1.07
 
 	env.ssao_enabled = true
-	env.ssao_radius = 0.80
-	env.ssao_intensity = 1.20
-	env.ssao_power = 1.35
-	env.glow_enabled = false
+	env.ssao_radius = 0.78
+	env.ssao_intensity = 1.12
+	env.ssao_power = 1.30
+
+	# Soft golden painterly sunlit bloom
+	env.glow_enabled = true
+	env.glow_normalized = true
+	env.glow_intensity = 0.36
+	env.glow_strength = 0.68
+	env.glow_bloom = 0.14
+	env.glow_hdr_threshold = 1.02
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.95, 0.87, 0.74)
-	env.fog_density = 0.0028
-	env.fog_sky_affect = 0.35
+	env.fog_light_color = Color(0.98, 0.89, 0.74)
+	env.fog_density = 0.0023
+	env.fog_sky_affect = 0.30
 
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.15
-	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.04
+	env.adjustment_brightness = 1.02
 
 	world_env.environment = env
 	add_child(world_env)
@@ -345,8 +535,8 @@ func _build_environment_and_sun() -> void:
 	sun.shadow_bias = 0.035
 	sun.shadow_normal_bias = 1.35
 	sun.directional_shadow_max_distance = 100.0
-	sun.light_color = Color(1.0, 0.90, 0.74)
-	sun.light_energy = 2.40
+	sun.light_color = Color(1.0, 0.90, 0.71)
+	sun.light_energy = 2.48
 	sun.rotation_degrees = Vector3(-34.0, -40.0, 0.0)
 	add_child(sun)
 
@@ -441,6 +631,10 @@ func _local_mesh_abs(filename: String) -> String:
 	return ProjectSettings.globalize_path("res://assets/meshes/" + filename).simplify_path()
 
 
+func _wildlife_mesh_abs(filename: String) -> String:
+	return ProjectSettings.globalize_path("res://assets/wildlife/" + filename).simplify_path()
+
+
 func _shared_mesh_abs(filename: String) -> String:
 	return _shared_assets_root.path_join("meshes/" + filename)
 
@@ -488,7 +682,7 @@ func _extract_mesh_and_aabb(abs_path: String, mat_map: Dictionary = {}) -> Dicti
 			break
 		for c in n.get_children():
 			stack.append([c, xf])
-	inst.queue_free()
+	inst.free()
 	if found_mesh and mat_map.size() > 0:
 		for s in range(found_mesh.get_surface_count()):
 			var orig: Material = found_mesh.surface_get_material(s)
@@ -514,15 +708,18 @@ func _place_normalized_model_abs(abs_path: String, gx: float, gz: float, target_
 	return holder
 
 
-func _create_multimesh(mesh: Mesh, xforms: Array[Transform3D], cast_shadows: bool = true) -> MultiMeshInstance3D:
+func _create_multimesh(mesh: Mesh, xforms: Array[Transform3D], cast_shadows: bool = true, colors: Array[Color] = []) -> MultiMeshInstance3D:
 	if mesh == null or xforms.is_empty():
 		return null
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = not colors.is_empty()
 	mm.mesh = mesh
 	mm.instance_count = xforms.size()
 	for i in range(xforms.size()):
 		mm.set_instance_transform(i, xforms[i])
+		if mm.use_colors and i < colors.size():
+			mm.set_instance_color(i, colors[i])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -538,7 +735,7 @@ func _make_foliage_shader_mat(diff_rel: String, nor_rel: String, tint: Color, ba
 	smat.set_shader_parameter("foliage_tint", tint)
 	smat.set_shader_parameter("backlight_color", backlight)
 	smat.set_shader_parameter("alpha_scissor", 0.42)
-	smat.set_shader_parameter("wind_strength", 0.038)
+	smat.set_shader_parameter("wind_strength", 0.044)
 	smat.set_shader_parameter("roughness_val", 0.72)
 	return smat
 
@@ -595,15 +792,276 @@ func _build_water() -> void:
 	water_smat = ShaderMaterial.new()
 	water_smat.shader = load("res://shaders/pbr_river_water.gdshader") as Shader
 	water_smat.set_shader_parameter("hex_tint_lut", hex_tint_lut_tex)
-	water_smat.set_shader_parameter("shallow_color", Color(0.14, 0.62, 0.58))
-	water_smat.set_shader_parameter("deep_color", Color(0.04, 0.24, 0.34))
-	water_smat.set_shader_parameter("foam_color", Color(0.95, 0.98, 1.0))
+	water_smat.set_shader_parameter("shallow_color", Color(0.14, 0.64, 0.60))
+	water_smat.set_shader_parameter("deep_color", Color(0.04, 0.25, 0.36))
+	water_smat.set_shader_parameter("foam_color", Color(0.96, 0.98, 1.0))
 	water_smat.set_shader_parameter("absorption_depth", 0.92)
 	water_smat.set_shader_parameter("foam_width", 0.18)
 	water_smat.set_shader_parameter("water_roughness", 0.06)
 	water_smat.set_shader_parameter("hex_grid_opacity", 0.0)
 	water.material_override = water_smat
 	add_child(water)
+
+
+# ---------------------------------------------------------------------------
+# Cozy Chimney Smoke & Warm Flickering Campfire beside Hero Lodge
+# ---------------------------------------------------------------------------
+func _attach_chimney_smoke(lodge: Node3D) -> void:
+	var smoke := GPUParticles3D.new()
+	smoke.name = "ChimneySmoke"
+	# Exact top of the stone chimney flue in hero_timber_lodge.glb local coordinates
+	smoke.position = Vector3(2.26, 5.26, -0.35)
+	smoke.amount = 28
+	smoke.lifetime = 5.2
+	smoke.preprocess = 4.5
+	smoke.fixed_fps = 30
+	smoke.visibility_aabb = AABB(Vector3(-4.0, -0.5, -4.0), Vector3(10.0, 12.0, 10.0))
+
+	var pmat := ParticleProcessMaterial.new()
+	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pmat.emission_sphere_radius = 0.12
+	pmat.direction = Vector3(0.28, 1.0, -0.18).normalized()
+	pmat.spread = 16.0
+	pmat.initial_velocity_min = 0.72
+	pmat.initial_velocity_max = 1.05
+	pmat.gravity = Vector3(0.14, 0.08, -0.08)
+	pmat.damping_min = 0.10
+	pmat.damping_max = 0.18
+	pmat.scale_min = 0.45
+	pmat.scale_max = 0.72
+
+	var sc_curve := Curve.new()
+	sc_curve.add_point(Vector2(0.0, 0.35))
+	sc_curve.add_point(Vector2(0.35, 1.05))
+	sc_curve.add_point(Vector2(1.0, 2.25))
+	var sc_tex := CurveTexture.new()
+	sc_tex.curve = sc_curve
+	pmat.scale_curve = sc_tex
+
+	var col_grad := Gradient.new()
+	col_grad.set_offset(0, 0.0)
+	col_grad.set_color(0, Color(0.98, 0.96, 0.92, 0.0))
+	col_grad.add_point(0.15, Color(0.98, 0.95, 0.90, 0.72))
+	col_grad.add_point(0.70, Color(0.96, 0.94, 0.91, 0.44))
+	col_grad.set_offset(col_grad.get_point_count() - 1, 1.0)
+	col_grad.set_color(col_grad.get_point_count() - 1, Color(0.96, 0.95, 0.93, 0.0))
+	var col_tex := GradientTexture1D.new()
+	col_tex.gradient = col_grad
+	pmat.color_ramp = col_tex
+
+	smoke.process_material = pmat
+
+	var puff := SphereMesh.new()
+	puff.radius = 0.24
+	puff.height = 0.44
+	puff.radial_segments = 12
+	puff.rings = 8
+	var smat := StandardMaterial3D.new()
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.vertex_color_use_as_albedo = true
+	smat.albedo_color = Color(1.0, 0.98, 0.94, 1.0)
+	smat.roughness = 0.96
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	puff.material = smat
+	smoke.draw_pass_1 = puff
+	lodge.add_child(smoke)
+
+
+func _build_cozy_campfire(gx: float, gz: float, mat_stone: Material, mat_timber: Material) -> void:
+	var gy := terrain_height(gx, gz)
+	var holder := Node3D.new()
+	holder.name = "CozyCampfire"
+	holder.position = Vector3(gx, gy, gz)
+	add_child(holder)
+
+	# Ring of 9 smooth river stones
+	var stone_mesh := SphereMesh.new()
+	stone_mesh.radius = 0.14
+	stone_mesh.height = 0.20
+	stone_mesh.radial_segments = 10
+	stone_mesh.rings = 6
+	for i in range(9):
+		var a := (float(i) / 9.0) * TAU
+		var s := MeshInstance3D.new()
+		s.mesh = stone_mesh
+		s.material_override = mat_stone
+		s.position = Vector3(cos(a) * 0.46, 0.05, sin(a) * 0.46)
+		s.scale = Vector3(1.15, 0.78, 0.95)
+		s.rotation.y = a + 0.3
+		holder.add_child(s)
+
+	# Crossed firewood logs
+	var log_mesh := CylinderMesh.new()
+	log_mesh.top_radius = 0.055
+	log_mesh.bottom_radius = 0.065
+	log_mesh.height = 0.62
+	log_mesh.radial_segments = 8
+	for i in range(4):
+		var a := (float(i) / 4.0) * TAU + 0.35
+		var lg := MeshInstance3D.new()
+		lg.mesh = log_mesh
+		lg.material_override = mat_timber
+		lg.position = Vector3(cos(a) * 0.10, 0.12, sin(a) * 0.10)
+		lg.rotation_degrees = Vector3(68.0, rad_to_deg(a), 0.0)
+		holder.add_child(lg)
+
+	# Glowing ember bed
+	var ember_bed := MeshInstance3D.new()
+	var bed_mesh := CylinderMesh.new()
+	bed_mesh.top_radius = 0.34
+	bed_mesh.bottom_radius = 0.38
+	bed_mesh.height = 0.08
+	ember_bed.mesh = bed_mesh
+	var bed_mat := StandardMaterial3D.new()
+	bed_mat.albedo_color = Color(0.22, 0.08, 0.04)
+	bed_mat.emission_enabled = true
+	bed_mat.emission = Color(1.0, 0.36, 0.06)
+	bed_mat.emission_energy_multiplier = 2.6
+	bed_mat.roughness = 0.90
+	ember_bed.material_override = bed_mat
+	ember_bed.position = Vector3(0.0, 0.03, 0.0)
+	holder.add_child(ember_bed)
+
+	# Dancing stylized flame particles
+	var flames := GPUParticles3D.new()
+	flames.position = Vector3(0.0, 0.14, 0.0)
+	flames.amount = 24
+	flames.lifetime = 0.72
+	flames.preprocess = 2.0
+	flames.fixed_fps = 30
+
+	var fmat := ParticleProcessMaterial.new()
+	fmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	fmat.emission_sphere_radius = 0.16
+	fmat.direction = Vector3(0.0, 1.0, 0.0)
+	fmat.spread = 14.0
+	fmat.initial_velocity_min = 0.65
+	fmat.initial_velocity_max = 1.15
+	fmat.gravity = Vector3(0.08, 0.45, -0.04)
+	fmat.scale_min = 0.65
+	fmat.scale_max = 1.15
+
+	var fsc := Curve.new()
+	fsc.add_point(Vector2(0.0, 0.55))
+	fsc.add_point(Vector2(0.25, 1.10))
+	fsc.add_point(Vector2(1.0, 0.08))
+	var fsc_tex := CurveTexture.new()
+	fsc_tex.curve = fsc
+	fmat.scale_curve = fsc_tex
+
+	var fgrad := Gradient.new()
+	fgrad.set_offset(0, 0.0)
+	fgrad.set_color(0, Color(1.0, 0.96, 0.55, 0.95))
+	fgrad.add_point(0.45, Color(1.0, 0.56, 0.10, 0.88))
+	fgrad.set_offset(fgrad.get_point_count() - 1, 1.0)
+	fgrad.set_color(fgrad.get_point_count() - 1, Color(0.88, 0.18, 0.02, 0.0))
+	var fgrad_tex := GradientTexture1D.new()
+	fgrad_tex.gradient = fgrad
+	fmat.color_ramp = fgrad_tex
+	flames.process_material = fmat
+
+	var flame_mesh := SphereMesh.new()
+	flame_mesh.radius = 0.11
+	flame_mesh.height = 0.28
+	flame_mesh.radial_segments = 8
+	flame_mesh.rings = 6
+	var flame_smat := StandardMaterial3D.new()
+	flame_smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flame_smat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	flame_smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flame_smat.vertex_color_use_as_albedo = true
+	flame_mesh.material = flame_smat
+	flames.draw_pass_1 = flame_mesh
+	holder.add_child(flames)
+
+	# Rising glowing embers
+	var embers := GPUParticles3D.new()
+	embers.position = Vector3(0.0, 0.24, 0.0)
+	embers.amount = 18
+	embers.lifetime = 1.9
+	embers.preprocess = 2.0
+	embers.fixed_fps = 30
+	var emat := ParticleProcessMaterial.new()
+	emat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	emat.emission_sphere_radius = 0.22
+	emat.direction = Vector3(0.18, 1.0, -0.10).normalized()
+	emat.spread = 28.0
+	emat.initial_velocity_min = 0.85
+	emat.initial_velocity_max = 1.55
+	emat.gravity = Vector3(0.14, 0.12, -0.08)
+	emat.color = Color(1.0, 0.72, 0.22, 0.95)
+	embers.process_material = emat
+	var em_mesh := SphereMesh.new()
+	em_mesh.radius = 0.028
+	em_mesh.height = 0.056
+	em_mesh.radial_segments = 6
+	em_mesh.rings = 4
+	var em_smat := StandardMaterial3D.new()
+	em_smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	em_smat.albedo_color = Color(1.0, 0.76, 0.24)
+	em_mesh.material = em_smat
+	embers.draw_pass_1 = em_mesh
+	holder.add_child(embers)
+
+	# Warm flickering campfire OmniLight3D
+	_campfire_light = OmniLight3D.new()
+	_campfire_base_pos = Vector3(0.0, 0.65, 0.0)
+	_campfire_light.position = _campfire_base_pos
+	_campfire_light.light_color = Color(1.0, 0.56, 0.18)
+	_campfire_light.light_energy = 2.35
+	_campfire_light.omni_range = 6.2
+	holder.add_child(_campfire_light)
+
+
+# ---------------------------------------------------------------------------
+# Golden Sunlit Pollen / Dust Motes across the Valley
+# ---------------------------------------------------------------------------
+func _spawn_sunlit_pollen_motes() -> void:
+	var pollen := GPUParticles3D.new()
+	pollen.name = "SunlitPollenMotes"
+	pollen.position = Vector3(0.0, 2.2, 0.0)
+	pollen.amount = 160
+	pollen.lifetime = 8.5
+	pollen.preprocess = 6.0
+	pollen.fixed_fps = 30
+	pollen.visibility_aabb = AABB(Vector3(-28.0, -3.0, -24.0), Vector3(56.0, 12.0, 48.0))
+
+	var pmat := ParticleProcessMaterial.new()
+	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pmat.emission_box_extents = Vector3(22.0, 2.6, 18.0)
+	pmat.direction = Vector3(0.65, 0.15, -0.35).normalized()
+	pmat.spread = 35.0
+	pmat.initial_velocity_min = 0.22
+	pmat.initial_velocity_max = 0.52
+	pmat.gravity = Vector3(0.04, 0.02, -0.02)
+	pmat.scale_min = 0.65
+	pmat.scale_max = 1.35
+
+	var pgrad := Gradient.new()
+	pgrad.set_offset(0, 0.0)
+	pgrad.set_color(0, Color(1.0, 0.94, 0.62, 0.0))
+	pgrad.add_point(0.25, Color(1.0, 0.93, 0.60, 0.70))
+	pgrad.add_point(0.75, Color(1.0, 0.90, 0.52, 0.55))
+	pgrad.set_offset(pgrad.get_point_count() - 1, 1.0)
+	pgrad.set_color(pgrad.get_point_count() - 1, Color(1.0, 0.92, 0.58, 0.0))
+	var pgrad_tex := GradientTexture1D.new()
+	pgrad_tex.gradient = pgrad
+	pmat.color_ramp = pgrad_tex
+	pollen.process_material = pmat
+
+	var mote := SphereMesh.new()
+	mote.radius = 0.032
+	mote.height = 0.064
+	mote.radial_segments = 6
+	mote.rings = 4
+	var msmat := StandardMaterial3D.new()
+	msmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	msmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	msmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	msmat.vertex_color_use_as_albedo = true
+	mote.material = msmat
+	pollen.draw_pass_1 = mote
+	add_child(pollen)
 
 
 # ---------------------------------------------------------------------------
@@ -623,7 +1081,7 @@ func _populate_all_144_hex_biotopes() -> void:
 	mat_window.roughness = 0.18
 	mat_window.emission_enabled = true
 	mat_window.emission = Color(1.0, 0.68, 0.25)
-	mat_window.emission_energy_multiplier = 1.65
+	mat_window.emission_energy_multiplier = 1.75
 
 	var mat_iron := StandardMaterial3D.new()
 	mat_iron.albedo_color = Color(0.16, 0.16, 0.18)
@@ -675,46 +1133,57 @@ func _populate_all_144_hex_biotopes() -> void:
 	var reed_mesh: Mesh = _extract_mesh_and_aabb(_local_mesh_abs("foliage_reed_clump.glb"))["mesh"]
 	var lily_mesh: Mesh = _extract_mesh_and_aabb(_local_mesh_abs("foliage_lily_pad.glb"))["mesh"]
 
-	# Assign foliage shaders/materials
+	# Assign foliage shaders/materials with rolling wind waves & bobbing lily pads
 	var grass_shader := load("res://shaders/grass_instanced.gdshader") as Shader
 	var mat_grass := ShaderMaterial.new()
 	mat_grass.shader = grass_shader
-	mat_grass.set_shader_parameter("root_tint", Color(0.28, 0.44, 0.14))
-	mat_grass.set_shader_parameter("tip_tint", Color(0.76, 0.94, 0.44))
-	mat_grass.set_shader_parameter("backlight_color", Color(0.32, 0.48, 0.14))
+	mat_grass.set_shader_parameter("root_tint", Color(0.28, 0.45, 0.14))
+	mat_grass.set_shader_parameter("tip_tint", Color(0.78, 0.95, 0.45))
+	mat_grass.set_shader_parameter("backlight_color", Color(0.34, 0.50, 0.14))
+	mat_grass.set_shader_parameter("wind_strength", 0.052)
+	mat_grass.set_shader_parameter("gust_strength", 0.045)
 	mat_grass.set_shader_parameter("is_flower_petal", false)
 
 	var mat_petal := ShaderMaterial.new()
 	mat_petal.shader = grass_shader
+	mat_petal.set_shader_parameter("wind_strength", 0.052)
+	mat_petal.set_shader_parameter("gust_strength", 0.045)
 	mat_petal.set_shader_parameter("is_flower_petal", true)
 
 	var mat_wheat := ShaderMaterial.new()
 	mat_wheat.shader = grass_shader
-	mat_wheat.set_shader_parameter("root_tint", Color(0.56, 0.38, 0.10))
-	mat_wheat.set_shader_parameter("tip_tint", Color(0.96, 0.72, 0.20))
-	mat_wheat.set_shader_parameter("backlight_color", Color(0.45, 0.32, 0.08))
-	mat_wheat.set_shader_parameter("wind_strength", 0.085)
+	mat_wheat.set_shader_parameter("root_tint", Color(0.58, 0.40, 0.11))
+	mat_wheat.set_shader_parameter("tip_tint", Color(0.98, 0.76, 0.22))
+	mat_wheat.set_shader_parameter("backlight_color", Color(0.48, 0.34, 0.09))
+	mat_wheat.set_shader_parameter("wind_strength", 0.075)
+	mat_wheat.set_shader_parameter("gust_strength", 0.095)
 	mat_wheat.set_shader_parameter("is_flower_petal", false)
 
 	var mat_reed_blade := ShaderMaterial.new()
 	mat_reed_blade.shader = grass_shader
-	mat_reed_blade.set_shader_parameter("root_tint", Color(0.14, 0.26, 0.10))
-	mat_reed_blade.set_shader_parameter("tip_tint", Color(0.34, 0.50, 0.18))
-	mat_reed_blade.set_shader_parameter("backlight_color", Color(0.18, 0.30, 0.10))
-	mat_reed_blade.set_shader_parameter("wind_strength", 0.065)
+	mat_reed_blade.set_shader_parameter("root_tint", Color(0.14, 0.27, 0.10))
+	mat_reed_blade.set_shader_parameter("tip_tint", Color(0.36, 0.52, 0.19))
+	mat_reed_blade.set_shader_parameter("backlight_color", Color(0.18, 0.32, 0.10))
+	mat_reed_blade.set_shader_parameter("wind_strength", 0.062)
+	mat_reed_blade.set_shader_parameter("gust_strength", 0.068)
 	mat_reed_blade.set_shader_parameter("is_flower_petal", false)
 
 	var mat_cattail := StandardMaterial3D.new()
-	mat_cattail.albedo_color = Color(0.30, 0.15, 0.07)
+	mat_cattail.albedo_color = Color(0.32, 0.16, 0.08)
 	mat_cattail.roughness = 0.88
 
-	var mat_lily_green := StandardMaterial3D.new()
-	mat_lily_green.albedo_color = Color(0.14, 0.42, 0.16)
-	mat_lily_green.roughness = 0.30
+	var lily_shader := load("res://shaders/lily_bob.gdshader") as Shader
+	var mat_lily_green := ShaderMaterial.new()
+	mat_lily_green.shader = lily_shader
+	mat_lily_green.set_shader_parameter("base_color", Color(0.14, 0.46, 0.17))
+	mat_lily_green.set_shader_parameter("roughness_val", 0.30)
+	mat_lily_green.set_shader_parameter("bob_amp", 0.018)
 
-	var mat_lily_blossom := StandardMaterial3D.new()
-	mat_lily_blossom.albedo_color = Color(0.98, 0.84, 0.82)
-	mat_lily_blossom.roughness = 0.48
+	var mat_lily_blossom := ShaderMaterial.new()
+	mat_lily_blossom.shader = lily_shader
+	mat_lily_blossom.set_shader_parameter("base_color", Color(1.0, 0.82, 0.84))
+	mat_lily_blossom.set_shader_parameter("roughness_val", 0.46)
+	mat_lily_blossom.set_shader_parameter("bob_amp", 0.018)
 
 	if grass_mesh: grass_mesh.surface_set_material(0, mat_grass)
 	if flower_mesh:
@@ -741,9 +1210,18 @@ func _populate_all_144_hex_biotopes() -> void:
 	var barrel_xf: Array[Transform3D] = []
 	var grass_xf: Array[Transform3D] = []
 	var flower_xf: Array[Transform3D] = []
+	var flower_colors: Array[Color] = []
 	var wheat_xf: Array[Transform3D] = []
 	var reed_xf: Array[Transform3D] = []
 	var lily_xf: Array[Transform3D] = []
+
+	var pastel_palette: Array[Color] = [
+		Color(1.00, 0.62, 0.76),  # soft pink
+		Color(0.54, 0.80, 1.00),  # sky blue
+		Color(1.00, 0.88, 0.34),  # buttercup yellow
+		Color(0.80, 0.62, 1.00),  # lavender
+		Color(1.00, 0.98, 0.90),  # warm white
+	]
 
 	var b_aabb: AABB = boulder_info["aabb"]
 	var b_max := maxf(b_aabb.size.x, maxf(b_aabb.size.y, b_aabb.size.z))
@@ -776,6 +1254,9 @@ func _populate_all_144_hex_biotopes() -> void:
 				lodge.rotation_degrees = Vector3(0.0, 6.0, 0.0)
 				_apply_material_map(lodge, {"Mat_StoneMasonry": mat_stone, "Mat_WallPlaster": mat_plaster, "Mat_TimberOak": mat_timber, "Mat_RoofSurface": mat_roof, "Mat_WindowGlow": mat_window, "Mat_IronHardware": mat_iron})
 				add_child(lodge)
+				_attach_chimney_smoke(lodge)
+				_build_cozy_campfire(cx - 2.65, cz + 0.75, mat_stone, mat_timber)
+
 				var porch_light := OmniLight3D.new()
 				porch_light.position = Vector3(cx, terrain_height(cx, cz) + 1.85, cz + 1.9)
 				porch_light.light_color = Color(1.0, 0.74, 0.38)
@@ -786,6 +1267,17 @@ func _populate_all_144_hex_biotopes() -> void:
 					barrel_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * float(bp[2])), Vector3(bp[0], terrain_height(bp[0], bp[1]) - 0.02, bp[1])))
 				_place_normalized_model_abs(_shared_polyhaven_model_abs("folding_wooden_stool/folding_wooden_stool_1k.gltf"), cx + 1.38, cz + 1.55, 0.62, -28.0, 0.01)
 				_place_normalized_model_abs(_shared_polyhaven_model_abs("ceramic_pot/ceramic_pot_1k.gltf"), cx + 0.94, cz + 1.30, 0.48, 42.0, 0.01)
+				# Cozy pastel wildflower tufts framing the lodge yard
+				for i in range(10):
+					var a := rng.randf_range(0.2, PI - 0.2)
+					var rad := rng.randf_range(2.25, 2.75)
+					var fx := cx + cos(a) * rad
+					var fz := cz + sin(a) * rad
+					var fy := terrain_height(fx, fz)
+					if fy > WATER_Y + 0.18:
+						var sc := rng.randf_range(0.95, 1.35)
+						flower_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * sc), Vector3(fx, fy - 0.03, fz)))
+						flower_colors.append(pastel_palette[flower_colors.size() % pastel_palette.size()])
 
 			"river_bridge_crossing":
 				var bridge := _instantiate_glb_abs(_shared_mesh_abs("hero_stone_timber_bridge.glb"))
@@ -812,7 +1304,6 @@ func _populate_all_144_hex_biotopes() -> void:
 				add_child(p_inst)
 
 			"alpine_snow_ridge":
-				# Secondary sculpted crag + alpine pines + mossy boulders
 				var pfile: String = peak_files[(q + r * 2) % peak_files.size()]
 				var p_inst := _instantiate_glb_abs(_local_mesh_abs(pfile))
 				_apply_material_map(p_inst, {"Mat_MountainRock": mtn_smat})
@@ -827,7 +1318,6 @@ func _populate_all_144_hex_biotopes() -> void:
 					pine_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.65, 0.85)), Vector3(gx, terrain_height(gx, gz) - 0.14, gz)))
 
 			"golden_wheatfield":
-				# Dense swaying golden wheat inside this hex + 2 rustic oak split-rail fences along edge!
 				for i in range(54):
 					var a := rng.randf_range(0.0, TAU)
 					var rad := 1.95 * sqrt(rng.randf())
@@ -843,7 +1333,6 @@ func _populate_all_144_hex_biotopes() -> void:
 					fence_xf.append(Transform3D(Basis(Vector3.UP, f_ang + PI * 0.5), Vector3(fx, terrain_height(fx, fz) - 0.05, fz)))
 
 			"clear_pond_lilypad":
-				# Floating emerald lily pads on WATER_Y + shoreline reeds/cattails + mossy rock!
 				for i in range(7):
 					var a := rng.randf_range(0.0, TAU)
 					var rad := rng.randf_range(0.15, 1.15)
@@ -865,13 +1354,11 @@ func _populate_all_144_hex_biotopes() -> void:
 				boulder_xf.append(Transform3D(b_bas, Vector3(bx, terrain_height(bx, bz) - 0.22, bz) + b_bas * b_off))
 
 			"swamp_marsh":
-				# Murky marsh puddle + 1 gnarled swamp oak + 1 fallen dead tree snag + dense cattails + ferns!
 				var sa := rng.randf_range(0.0, TAU)
 				var sx := cx + cos(sa) * 0.95
 				var sz := cz + sin(sa) * 0.95
 				var tilt := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.14, 0.14))
 				swamp_oak_xf.append(Transform3D(tilt.scaled(Vector3.ONE * rng.randf_range(0.68, 0.88)), Vector3(sx, terrain_height(sx, sz) - 0.15, sz)))
-				# Fallen dead tree trunk
 				var lx := cx - cos(sa) * 0.75
 				var lz := cz - sin(sa) * 0.75
 				var lsc := 2.1 / maxf(l_max, 0.001)
@@ -892,7 +1379,6 @@ func _populate_all_144_hex_biotopes() -> void:
 					fern_xf.append(Transform3D(f_bas, Vector3(gx, terrain_height(gx, gz) - 0.04, gz) + f_bas * f_off))
 
 			"lush_jungle":
-				# Dense deep-emerald tropical canopy trees + oversized PolyHaven ferns!
 				for i in range(3):
 					var a := (float(i) / 3.0) * TAU + rng.randf_range(-0.35, 0.35)
 					var rad := rng.randf_range(0.55, 1.25)
@@ -937,8 +1423,9 @@ func _populate_all_144_hex_biotopes() -> void:
 					var gx := cx + cos(a) * rad
 					var gz := cz + sin(a) * rad
 					var xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.3)), Vector3(gx, terrain_height(gx, gz) - 0.03, gz))
-					if i < 5:
+					if i < 6:
 						flower_xf.append(xf)
+						flower_colors.append(pastel_palette[flower_colors.size() % pastel_palette.size()])
 					else:
 						grass_xf.append(xf)
 
@@ -956,18 +1443,18 @@ func _populate_all_144_hex_biotopes() -> void:
 					grass_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.35)), Vector3(gx, terrain_height(gx, gz) - 0.03, gz)))
 
 			"wildflower_meadow":
-				# Lush sunlit breathing-room meadow + rich white/gold wildflowers!
-				for i in range(42):
+				for i in range(44):
 					var a := rng.randf_range(0.0, TAU)
 					var rad := 2.05 * sqrt(rng.randf())
 					var gx := cx + cos(a) * rad
 					var gz := cz + sin(a) * rad
 					var gy := terrain_height(gx, gz)
 					if gy < WATER_Y + 0.18: continue
-					var sc := rng.randf_range(0.85, 1.42)
-					var xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.85, 1.2), sc)), Vector3(gx, gy - 0.03, gz))
-					if i < 14:
+					var sc := rng.randf_range(0.90, 1.48)
+					var xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.88, 1.22), sc)), Vector3(gx, gy - 0.03, gz))
+					if i < 18:
 						flower_xf.append(xf)
+						flower_colors.append(pastel_palette[flower_colors.size() % pastel_palette.size()])
 					else:
 						grass_xf.append(xf)
 
@@ -984,7 +1471,6 @@ func _populate_all_144_hex_biotopes() -> void:
 				barrel_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * 0.85), Vector3(cx + 1.2, terrain_height(cx + 1.2, cz + 0.8) - 0.02, cz + 0.8)))
 
 			"timber_camp_clearing":
-				# Felled PolyHaven logs + stacked oak barrels + split-rail fence!
 				for i in range(2):
 					var a := float(i) * 1.8 + 0.4
 					var lx := cx + cos(a) * 0.85
@@ -1038,37 +1524,764 @@ func _populate_all_144_hex_biotopes() -> void:
 	_create_multimesh(fence_info["mesh"], fence_xf, false)
 	_create_multimesh(barrel_info["mesh"], barrel_xf, false)
 	_create_multimesh(grass_mesh, grass_xf, false)
-	_create_multimesh(flower_mesh, flower_xf, false)
+	_create_multimesh(flower_mesh, flower_xf, false, flower_colors)
 	_create_multimesh(wheat_mesh, wheat_xf, false)
 	_create_multimesh(reed_mesh, reed_xf, false)
 	_create_multimesh(lily_mesh, lily_xf, false)
 
 
 # ---------------------------------------------------------------------------
-# 20-Second Deterministic Flyover Camera Spline (600 frames @ 30 FPS)
+# Cute Animated Wildlife (6 Stylized Blender GLB Species via MultiMesh!)
+# ---------------------------------------------------------------------------
+func _make_wing_shader_mat(col: Color, use_inst_col: bool, speed: float, amp: float, root_x: float, rough: float = 0.55) -> ShaderMaterial:
+	var smat := ShaderMaterial.new()
+	smat.shader = load("res://shaders/wildlife_wing_flap.gdshader") as Shader
+	smat.set_shader_parameter("base_color", col)
+	smat.set_shader_parameter("use_instance_color", use_inst_col)
+	smat.set_shader_parameter("flap_speed", speed)
+	smat.set_shader_parameter("flap_amplitude", amp)
+	smat.set_shader_parameter("wing_root_x", root_x)
+	smat.set_shader_parameter("roughness_val", rough)
+	return smat
+
+
+func _create_dynamic_multimesh(mesh: Mesh, count: int, cast_shadows: bool = true, colors: Array[Color] = []) -> MultiMesh:
+	if mesh == null or count <= 0:
+		return null
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = not colors.is_empty()
+	mm.mesh = mesh
+	mm.instance_count = count
+	for i in range(count):
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		if mm.use_colors and i < colors.size():
+			mm.set_instance_color(i, colors[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Wide custom AABB so dynamic moving animals are never frustum-culled
+	mmi.custom_aabb = AABB(Vector3(-36.0, -4.0, -32.0), Vector3(72.0, 24.0, 64.0))
+	add_child(mmi)
+	return mm
+
+
+func _hexes_by_biome(biomes: Array[String]) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for h in _hexes:
+		if biomes.has(String(h["biome"])):
+			out.append(Vector2(float(h["center_xz"][0]), float(h["center_xz"][1])))
+	return out
+
+
+func _spawn_living_wildlife() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261299
+
+	# 1. Bunnies (15 hopping bunnies on wildflower_meadow & settlement_hearth — strictly on dry land!)
+	var mat_bunny_fur := StandardMaterial3D.new()
+	mat_bunny_fur.albedo_color = Color(0.84, 0.66, 0.46)
+	mat_bunny_fur.roughness = 0.86
+	var bunny_mesh: Mesh = _extract_mesh_and_aabb(_wildlife_mesh_abs("animal_bunny.glb"), {"Mat_BunnyFur": mat_bunny_fur})["mesh"]
+	var c_lodge := _hex_center_xz(5, 5)
+	var c_mead_front := _hex_center_xz(6, 6)
+	var meadow_centers := _hexes_by_biome(["wildflower_meadow"])
+	_bunny_agents.clear()
+	# Hero bunnies on dry sunlit grass beside the lodge & foreground meadow (6, 6)
+	var hero_bunny_homes: Array[Vector2] = [
+		Vector2(c_lodge.x - 1.55, c_lodge.y + 2.15),
+		Vector2(c_lodge.x - 3.35, c_lodge.y + 1.45),
+		Vector2(c_mead_front.x + 0.25, c_mead_front.y + 0.65),
+		Vector2(c_mead_front.x - 0.65, c_mead_front.y + 1.15),
+	]
+	for home in hero_bunny_homes:
+		_bunny_agents.append({
+			"home": home,
+			"radius": rng.randf_range(0.38, 0.62),
+			"speed": rng.randf_range(0.55, 0.82),
+			"phase": rng.randf_range(0.0, TAU),
+			"scale": rng.randf_range(0.95, 1.12),
+		})
+	for i in range(11):
+		var mc: Vector2 = meadow_centers[i % meadow_centers.size()]
+		var off := Vector2(rng.randf_range(-0.9, 0.9), rng.randf_range(-0.9, 0.9))
+		_bunny_agents.append({
+			"home": mc + off,
+			"radius": rng.randf_range(0.45, 0.85),
+			"speed": rng.randf_range(0.50, 0.85),
+			"phase": rng.randf_range(0.0, TAU),
+			"scale": rng.randf_range(0.95, 1.15),
+		})
+	_bunny_mm = _create_dynamic_multimesh(bunny_mesh, _bunny_agents.size(), true)
+
+	# 2. Ducks (13 gliding ducks on clear_pond_lilypad & calm river_valley)
+	var duck_mesh: Mesh = _extract_mesh_and_aabb(_wildlife_mesh_abs("animal_duck.glb"))["mesh"]
+	var pond_centers := _hexes_by_biome(["clear_pond_lilypad"])
+	var river_centers := _hexes_by_biome(["river_valley"])
+	var c_pond_hero := _hex_center_xz(3, 5)
+	_duck_agents.clear()
+	# 3 charming ducks swimming on the hero (3, 5) pond for pond-ducks-hex!
+	for i in range(3):
+		_duck_agents.append({
+			"center": c_pond_hero,
+			"rx": 0.68 + float(i) * 0.16,
+			"rz": 0.56 + float(i) * 0.14,
+			"figure8": (i == 0),
+			"speed": 0.42 + float(i) * 0.11,
+			"phase": float(i) * 2.1,
+			"scale": rng.randf_range(1.22, 1.38),
+		})
+	for i in range(pond_centers.size()):
+		var pc: Vector2 = pond_centers[i]
+		if pc.distance_to(c_pond_hero) < 0.5:
+			continue
+		_duck_agents.append({
+			"center": pc,
+			"rx": rng.randf_range(0.62, 0.96),
+			"rz": rng.randf_range(0.55, 0.88),
+			"figure8": (i % 2 == 0),
+			"speed": rng.randf_range(0.38, 0.62),
+			"phase": rng.randf_range(0.0, TAU),
+			"scale": rng.randf_range(1.18, 1.36),
+		})
+	for i in range(3):
+		var rc: Vector2 = river_centers[i % river_centers.size()]
+		_duck_agents.append({
+			"center": rc,
+			"rx": 0.55,
+			"rz": 0.55,
+			"figure8": false,
+			"speed": rng.randf_range(0.36, 0.52),
+			"phase": rng.randf_range(0.0, TAU),
+			"scale": rng.randf_range(1.18, 1.32),
+		})
+	_duck_mm = _create_dynamic_multimesh(duck_mesh, _duck_agents.size(), true)
+
+	# 3. Fluffy Woolly Sheep (7 grazing sheep near settlement_hearth & adjacent meadows — strictly on dry land!)
+	var sheep_mesh: Mesh = _extract_mesh_and_aabb(_wildlife_mesh_abs("animal_sheep.glb"))["mesh"]
+	var c_mead_back := _hex_center_xz(5, 4)
+	_sheep_agents.clear()
+	var sheep_homes: Array[Vector2] = [
+		Vector2(c_lodge.x - 3.85, c_lodge.y + 0.15),
+		Vector2(c_lodge.x - 4.35, c_lodge.y - 1.35),
+		Vector2(c_mead_front.x + 0.45, c_mead_front.y + 1.15),
+		Vector2(c_mead_front.x - 0.95, c_mead_front.y + 1.45),
+		Vector2(c_mead_back.x + 0.45, c_mead_back.y + 0.55),
+		Vector2(c_mead_back.x - 0.85, c_mead_back.y - 0.25),
+		Vector2(c_lodge.x - 2.95, c_lodge.y - 2.45),
+	]
+	for i in range(sheep_homes.size()):
+		_sheep_agents.append({
+			"home": sheep_homes[i],
+			"radius": rng.randf_range(0.32, 0.55),
+			"speed": rng.randf_range(0.16, 0.26),
+			"phase": float(i) * 1.15,
+			"scale": rng.randf_range(0.92, 1.06),
+		})
+	_sheep_mm = _create_dynamic_multimesh(sheep_mesh, _sheep_agents.size(), true)
+
+	# 4. Pastel Butterflies (28 fluttering butterflies over wildflower_meadow & golden_wheatfield)
+	var bfly_wing_mat := _make_wing_shader_mat(Color.WHITE, true, 18.0, 0.72, 0.012, 0.48)
+	var bfly_mesh: Mesh = _extract_mesh_and_aabb(_wildlife_mesh_abs("animal_butterfly.glb"), {"Mat_ButterflyWing": bfly_wing_mat})["mesh"]
+	var bfly_hexes := _hexes_by_biome(["wildflower_meadow", "golden_wheatfield"])
+	var bfly_palette: Array[Color] = [
+		Color(1.00, 0.90, 0.34),  # pastel yellow
+		Color(0.52, 0.84, 1.00),  # sky blue
+		Color(1.00, 0.58, 0.70),  # coral pink
+		Color(0.82, 0.64, 1.00),  # lavender
+	]
+	var bfly_colors: Array[Color] = []
+	_butterfly_agents.clear()
+	# 4 hero butterflies dancing right around lodge meadow (6, 6) & (5, 5)
+	for i in range(4):
+		_butterfly_agents.append({
+			"center": c_mead_front.lerp(c_lodge, 0.35) + Vector2(rng.randf_range(-1.2, 1.2), rng.randf_range(-1.2, 1.2)),
+			"radius": rng.randf_range(0.85, 1.55),
+			"height": rng.randf_range(0.75, 1.45),
+			"speed": rng.randf_range(0.65, 1.05),
+			"phase": rng.randf_range(0.0, TAU),
+			"scale": rng.randf_range(1.40, 1.70),
+		})
+		bfly_colors.append(bfly_palette[i % bfly_palette.size()])
+	for i in range(24):
+		var hc: Vector2 = bfly_hexes[i % bfly_hexes.size()]
+		_butterfly_agents.append({
+			"center": hc,
+			"radius": rng.randf_range(0.95, 1.85),
+			"height": rng.randf_range(0.65, 1.65),
+			"speed": rng.randf_range(0.60, 1.10),
+			"phase": rng.randf_range(0.0, TAU),
+			"scale": rng.randf_range(1.30, 1.65),
+		})
+		bfly_colors.append(bfly_palette[(i + 1) % bfly_palette.size()])
+	_butterfly_mm = _create_dynamic_multimesh(bfly_mesh, _butterfly_agents.size(), false, bfly_colors)
+
+	# 5. Turquoise Dragonflies (12 hovering & darting over clear_pond_lilypad & reed_wetland)
+	var dfly_wing_mat := _make_wing_shader_mat(Color(0.78, 0.97, 1.0), false, 34.0, 0.42, 0.015, 0.25)
+	var dfly_mesh: Mesh = _extract_mesh_and_aabb(_wildlife_mesh_abs("animal_dragonfly.glb"), {"Mat_DragonflyWing": dfly_wing_mat})["mesh"]
+	var wet_hexes := _hexes_by_biome(["clear_pond_lilypad", "reed_wetland"])
+	_dragonfly_agents.clear()
+	# 3 hero dragonflies darting over (3, 5) pond
+	for i in range(3):
+		_dragonfly_agents.append({
+			"center": c_pond_hero,
+			"radius": 0.95 + float(i) * 0.25,
+			"height": 0.42 + float(i) * 0.22,
+			"speed": 0.95 + float(i) * 0.22,
+			"phase": float(i) * 2.0,
+			"scale": rng.randf_range(1.35, 1.55),
+		})
+	for i in range(9):
+		var wc: Vector2 = wet_hexes[i % wet_hexes.size()]
+		_dragonfly_agents.append({
+			"center": wc,
+			"radius": rng.randf_range(0.85, 1.65),
+			"height": rng.randf_range(0.38, 0.95),
+			"speed": rng.randf_range(0.85, 1.35),
+			"phase": rng.randf_range(0.0, TAU),
+			"scale": rng.randf_range(1.25, 1.50),
+		})
+	_dragonfly_mm = _create_dynamic_multimesh(dfly_mesh, _dragonfly_agents.size(), false)
+
+	# 6. Soaring Birds (8 graceful birds circling high over mountains & river valley)
+	var bird_wing_mat := _make_wing_shader_mat(Color(0.50, 0.36, 0.24), false, 4.8, 0.38, 0.055, 0.78)
+	var bird_mesh: Mesh = _extract_mesh_and_aabb(_wildlife_mesh_abs("animal_bird.glb"), {"Mat_BirdWing": bird_wing_mat})["mesh"]
+	_bird_agents.clear()
+	var bird_orbits := [
+		[Vector2(8.0, -14.0), 11.5, 9.8, 0.24, 1.65],
+		[Vector2(14.0, -11.0), 9.5, 11.2, 0.28, 1.55],
+		[Vector2(2.0, -8.0), 13.0, 9.2, 0.21, 1.70],
+		[Vector2(-4.0, -2.0), 14.5, 10.6, 0.19, 1.60],
+		[Vector2(6.0, 2.0), 12.0, 11.8, 0.22, 1.55],
+		[Vector2(-10.0, -10.0), 10.5, 8.8, 0.26, 1.50],
+		[Vector2(16.0, -16.0), 8.5, 12.4, 0.30, 1.65],
+		[Vector2(-2.0, 6.0), 13.5, 9.6, 0.20, 1.55],
+	]
+	for i in range(bird_orbits.size()):
+		var bo: Array = bird_orbits[i]
+		_bird_agents.append({
+			"center": bo[0],
+			"radius": float(bo[1]),
+			"altitude": float(bo[2]),
+			"speed": float(bo[3]),
+			"phase": float(i) * 0.85,
+			"scale": float(bo[4]),
+		})
+	_bird_mm = _create_dynamic_multimesh(bird_mesh, _bird_agents.size(), true)
+
+	_wildlife_counts = {
+		"bunnies": _bunny_agents.size(),
+		"ducks": _duck_agents.size(),
+		"sheep": _sheep_agents.size(),
+		"butterflies": _butterfly_agents.size(),
+		"dragonflies": _dragonfly_agents.size(),
+		"birds": _bird_agents.size(),
+		"total": _bunny_agents.size() + _duck_agents.size() + _sheep_agents.size() + _butterfly_agents.size() + _dragonfly_agents.size() + _bird_agents.size(),
+	}
+
+
+func _animate_living_world(delta: float) -> void:
+	_sim_time += delta
+	var t := _sim_time
+
+	# Campfire organic light flicker
+	if _campfire_light:
+		var flicker := 0.86 + 0.16 * sin(t * 11.5) + 0.10 * sin(t * 19.3 + 1.2) + 0.06 * cos(t * 29.0)
+		_campfire_light.light_energy = 2.35 * flicker
+		_campfire_light.position = _campfire_base_pos + Vector3(sin(t * 9.0) * 0.03, cos(t * 13.0) * 0.02, cos(t * 8.0) * 0.03)
+
+	# 1. Hopping Bunnies (parabolic hop arcs + squash & stretch!)
+	if _bunny_mm:
+		for i in range(_bunny_agents.size()):
+			var a: Dictionary = _bunny_agents[i]
+			var home: Vector2 = a["home"]
+			var rad: float = a["radius"]
+			var spd: float = a["speed"]
+			var ph: float = a["phase"]
+			var sc: float = a["scale"]
+			var ang := t * spd + ph
+			var gx := home.x + cos(ang) * rad
+			var gz := home.y + sin(ang) * rad * 0.82
+			var vx := -sin(ang) * rad * spd
+			var vz := cos(ang) * rad * 0.82 * spd
+			var yaw := atan2(vx, vz)
+			# Parabolic hop cycle: 0..0.62 airborne hop, 0.62..1.0 cute landed pause
+			var hop_cycle := fmod(t * 1.45 + ph, 1.0)
+			var hop_y := 0.0
+			var sy := 1.0
+			var sxz := 1.0
+			var pitch := 0.0
+			if hop_cycle < 0.62:
+				var u := hop_cycle / 0.62
+				hop_y = 4.0 * u * (1.0 - u) * 0.34
+				sy = 1.0 + 0.16 * sin(u * PI)
+				sxz = 1.0 / sqrt(sy)
+				pitch = (0.5 - u) * 0.34
+			else:
+				var u := (hop_cycle - 0.62) / 0.38
+				sy = 1.0 - 0.10 * sin(u * PI)
+				sxz = 1.0 / sqrt(sy)
+			var gy := maxf(terrain_height(gx, gz), WATER_Y + 0.08) + hop_y
+			var bas := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+			bas = bas.scaled(Vector3(sc * sxz, sc * sy, sc * sxz))
+			_bunny_mm.set_instance_transform(i, Transform3D(bas, Vector3(gx, gy, gz)))
+
+	# 2. Gliding Ducks (smooth circular & figure-8 paths on ponds/river with water bobbing)
+	if _duck_mm:
+		for i in range(_duck_agents.size()):
+			var a: Dictionary = _duck_agents[i]
+			var c: Vector2 = a["center"]
+			var rx: float = a["rx"]
+			var rz: float = a["rz"]
+			var spd: float = a["speed"]
+			var ph: float = a["phase"]
+			var sc: float = a["scale"]
+			var ang := t * spd + ph
+			var gx: float
+			var gz: float
+			var vx: float
+			var vz: float
+			if bool(a["figure8"]):
+				gx = c.x + sin(ang) * rx
+				gz = c.y + sin(ang * 2.0) * rz * 0.55
+				vx = cos(ang) * rx * spd
+				vz = cos(ang * 2.0) * rz * 1.10 * spd
+			else:
+				gx = c.x + cos(ang) * rx
+				gz = c.y + sin(ang) * rz
+				vx = -sin(ang) * rx * spd
+				vz = cos(ang) * rz * spd
+			var yaw := atan2(vx, vz)
+			var bob := sin(t * 2.4 + ph) * 0.018
+			var roll := cos(t * 1.8 + ph) * 0.055
+			var bas := (Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, roll)).scaled(Vector3.ONE * sc)
+			_duck_mm.set_instance_transform(i, Transform3D(bas, Vector3(gx, WATER_Y + 0.01 + bob, gz)))
+
+	# 3. Grazing Sheep (gentle strolling + periodic head-dipping to graze!)
+	if _sheep_mm:
+		for i in range(_sheep_agents.size()):
+			var a: Dictionary = _sheep_agents[i]
+			var home: Vector2 = a["home"]
+			var rad: float = a["radius"]
+			var spd: float = a["speed"]
+			var ph: float = a["phase"]
+			var sc: float = a["scale"]
+			var graze_wave := sin(t * 0.45 + ph * 1.7)
+			var is_grazing := graze_wave > 0.20
+			var stroll_t := t * spd + ph
+			var gx := home.x + cos(stroll_t) * rad
+			var gz := home.y + sin(stroll_t * 0.85) * rad * 0.78
+			var vx := -sin(stroll_t) * rad * spd
+			var vz := cos(stroll_t * 0.85) * rad * 0.78 * spd * 0.85
+			var yaw := atan2(vx, vz)
+			var graze_pitch := 0.26 * _smoothstep_f(0.20, 0.75, graze_wave) if is_grazing else 0.0
+			var bob := absf(sin(t * 2.2 + ph)) * (0.012 if is_grazing else 0.025)
+			var gy := maxf(terrain_height(gx, gz), WATER_Y + 0.12) + bob
+			var bas := (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, graze_pitch)).scaled(Vector3.ONE * sc)
+			_sheep_mm.set_instance_transform(i, Transform3D(bas, Vector3(gx, gy, gz)))
+
+	# 4. Fluttering Pastel Butterflies (wavy 3D paths)
+	if _butterfly_mm:
+		for i in range(_butterfly_agents.size()):
+			var a: Dictionary = _butterfly_agents[i]
+			var c: Vector2 = a["center"]
+			var rad: float = a["radius"]
+			var h0: float = a["height"]
+			var spd: float = a["speed"]
+			var ph: float = a["phase"]
+			var sc: float = a["scale"]
+			var ang := t * spd + ph
+			var gx := c.x + cos(ang) * rad + sin(ang * 2.3) * 0.28
+			var gz := c.y + sin(ang) * rad * 0.85 + cos(ang * 1.9) * 0.28
+			var vx := -sin(ang) * rad * spd + cos(ang * 2.3) * 0.28 * 2.3 * spd
+			var vz := cos(ang) * rad * 0.85 * spd - sin(ang * 1.9) * 0.28 * 1.9 * spd
+			var yaw := atan2(vx, vz)
+			var gy := maxf(terrain_height(gx, gz), WATER_Y + 0.2) + h0 + sin(t * 3.2 + ph) * 0.24
+			var bank := clampf(sin(ang * 2.0) * 0.22, -0.28, 0.28)
+			var bas := (Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, bank)).scaled(Vector3.ONE * sc)
+			_butterfly_mm.set_instance_transform(i, Transform3D(bas, Vector3(gx, gy, gz)))
+
+	# 5. Hovering & Darting Dragonflies
+	if _dragonfly_mm:
+		for i in range(_dragonfly_agents.size()):
+			var a: Dictionary = _dragonfly_agents[i]
+			var c: Vector2 = a["center"]
+			var rad: float = a["radius"]
+			var h0: float = a["height"]
+			var spd: float = a["speed"]
+			var ph: float = a["phase"]
+			var sc: float = a["scale"]
+			# Smooth dart-pause progression
+			var dart_ang := t * spd + 0.42 * sin(t * spd * 2.0 + ph) + ph
+			var gx := c.x + cos(dart_ang) * rad
+			var gz := c.y + sin(dart_ang * 1.5) * rad * 0.72
+			var vx := -sin(dart_ang) * rad
+			var vz := cos(dart_ang * 1.5) * rad * 1.08
+			var yaw := atan2(vx, vz)
+			var gy := WATER_Y + h0 + sin(t * 4.2 + ph) * 0.12
+			var bas := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc)
+			_dragonfly_mm.set_instance_transform(i, Transform3D(bas, Vector3(gx, gy, gz)))
+
+	# 6. Soaring Birds high over mountains & river valley
+	if _bird_mm:
+		for i in range(_bird_agents.size()):
+			var a: Dictionary = _bird_agents[i]
+			var c: Vector2 = a["center"]
+			var rad: float = a["radius"]
+			var alt: float = a["altitude"]
+			var spd: float = a["speed"]
+			var ph: float = a["phase"]
+			var sc: float = a["scale"]
+			var ang := t * spd + ph
+			var gx := c.x + cos(ang) * rad
+			var gz := c.y + sin(ang) * rad * 0.78
+			var vx := -sin(ang) * rad * spd
+			var vz := cos(ang) * rad * 0.78 * spd
+			var yaw := atan2(vx, vz)
+			var gy := alt + sin(t * 0.65 + ph) * 0.65
+			var bank := 0.24  # graceful inward soaring bank
+			var bas := (Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, bank)).scaled(Vector3.ONE * sc)
+			_bird_mm.set_instance_transform(i, Transform3D(bas, Vector3(gx, gy, gz)))
+
+	# Subtle golden pulse on hex selection ring if visible
+	if _selection_ring and _selection_ring.visible:
+		var sm := _selection_ring.material_override as StandardMaterial3D
+		if sm:
+			sm.emission_energy_multiplier = 1.65 + 0.45 * sin(t * 3.4)
+
+
+# ---------------------------------------------------------------------------
+# Glowing Warm-Gold Hex Selection Ring & Terrain Raycast Picker
+# ---------------------------------------------------------------------------
+func _build_hex_selection_ring() -> void:
+	_selection_ring = MeshInstance3D.new()
+	_selection_ring.name = "HexSelectionRing"
+	_selection_ring.visible = false
+	_selection_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.86, 0.34)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.78, 0.22)
+	mat.emission_energy_multiplier = 1.85
+	mat.roughness = 0.25
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_selection_ring.material_override = mat
+	add_child(_selection_ring)
+
+
+func _select_hex(coord: Vector2i) -> void:
+	if not _hex_grid.has(coord):
+		return
+	_selected_hex = coord
+	var h: Dictionary = _hex_grid[coord]
+	var cx := float(h["center_xz"][0])
+	var cz := float(h["center_xz"][1])
+
+	# Build terrain-conforming pointy-top hex ring mesh around (cx, cz)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r_outer := HEX_RADIUS * 0.985
+	var r_inner := HEX_RADIUS * 0.895
+	var segs_per_edge := 4
+	var outer_pts: Array[Vector3] = []
+	var inner_pts: Array[Vector3] = []
+	for e in range(6):
+		var a0 := deg_to_rad(60.0 * float(e) - 30.0)
+		var a1 := deg_to_rad(60.0 * float((e + 1) % 6) - 30.0)
+		var p0o := Vector2(cx + cos(a0) * r_outer, cz + sin(a0) * r_outer)
+		var p1o := Vector2(cx + cos(a1) * r_outer, cz + sin(a1) * r_outer)
+		var p0i := Vector2(cx + cos(a0) * r_inner, cz + sin(a0) * r_inner)
+		var p1i := Vector2(cx + cos(a1) * r_inner, cz + sin(a1) * r_inner)
+		for s in range(segs_per_edge):
+			var u := float(s) / float(segs_per_edge)
+			var po := p0o.lerp(p1o, u)
+			var pi := p0i.lerp(p1i, u)
+			outer_pts.append(Vector3(po.x, maxf(terrain_height(po.x, po.y), WATER_Y) + 0.08, po.y))
+			inner_pts.append(Vector3(pi.x, maxf(terrain_height(pi.x, pi.y), WATER_Y) + 0.08, pi.y))
+	var n := outer_pts.size()
+	for i in range(n):
+		var j := (i + 1) % n
+		st.set_normal(Vector3.UP)
+		st.add_vertex(outer_pts[i])
+		st.add_vertex(outer_pts[j])
+		st.add_vertex(inner_pts[j])
+		st.add_vertex(outer_pts[i])
+		st.add_vertex(inner_pts[j])
+		st.add_vertex(inner_pts[i])
+	_selection_ring.mesh = st.commit()
+	_selection_ring.visible = _interactive_mode or (hud_mode == "on")
+
+	# Update bottom-left HUD card
+	if _hud_tile_panel:
+		var biome: String = String(h["biome"])
+		var label_str: String = BIOME_LABELS.get(biome, biome.capitalize())
+		var elev := float(h.get("elevation", 0.0))
+		var tags: Array[String] = ["Höhe: %.2f m" % elev]
+		if bool(h.get("has_river", false)):
+			tags.append("Fluss · River")
+		if bool(h.get("has_coast", false)):
+			tags.append("Küste · Coast")
+		_hud_tile_coord.text = "HEX (%d, %d)" % [coord.x, coord.y]
+		_hud_tile_name.text = label_str
+		_hud_tile_meta.text = "  ·  ".join(tags)
+		_hud_tile_panel.visible = true
+
+
+func _pick_hex_at_screen_pos(screen_pos: Vector2) -> void:
+	var ro := cam.project_ray_origin(screen_pos)
+	var rd := cam.project_ray_normal(screen_pos)
+	if rd.y >= -0.01:
+		return
+	# Ray-march against terrain_height for exact elevated hex picking
+	var prev_t := 0.5
+	var hit_pos := Vector3.ZERO
+	var found := false
+	for step in range(1, 180):
+		var t := float(step) * 0.65
+		var p := ro + rd * t
+		var gh := maxf(terrain_height(p.x, p.z), WATER_Y)
+		if p.y <= gh:
+			# Binary refine between prev_t and t
+			var lo := prev_t
+			var hi := t
+			for _b in range(6):
+				var mid := 0.5 * (lo + hi)
+				var mp := ro + rd * mid
+				if mp.y <= maxf(terrain_height(mp.x, mp.z), WATER_Y):
+					hi = mid
+				else:
+					lo = mid
+			hit_pos = ro + rd * (0.5 * (lo + hi))
+			found = true
+			break
+		prev_t = t
+	if found:
+		var coord := _world_to_hex(hit_pos.x, hit_pos.z)
+		if coord.x >= 0 and coord.x < GRID_Q and coord.y >= 0 and coord.y < GRID_R:
+			_select_hex(coord)
+
+
+# ---------------------------------------------------------------------------
+# Cozy Minimal Translucent Dark-Glass HUD
+# ---------------------------------------------------------------------------
+func _make_glass_style(radius: int = 12) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.10, 0.13, 0.72)
+	sb.border_color = Color(0.95, 0.84, 0.52, 0.34)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	return sb
+
+
+func _build_cozy_hud() -> void:
+	_hud_layer = CanvasLayer.new()
+	_hud_layer.name = "CozyHUD"
+	add_child(_hud_layer)
+
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_layer.add_child(root)
+
+	# Top-right compact controls pill
+	var top_pill := PanelContainer.new()
+	top_pill.add_theme_stylebox_override("panel", _make_glass_style(16))
+	top_pill.anchor_left = 1.0
+	top_pill.anchor_right = 1.0
+	top_pill.anchor_top = 0.0
+	top_pill.anchor_bottom = 0.0
+	top_pill.offset_left = -690
+	top_pill.offset_right = -18
+	top_pill.offset_top = 16
+	top_pill.offset_bottom = 54
+	top_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(top_pill)
+
+	_hud_controls_label = Label.new()
+	_hud_controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hud_controls_label.add_theme_font_size_override("font_size", 14)
+	_hud_controls_label.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
+	_hud_controls_label.text = "[G] Hex-Gitter · [1–4] Kamera · Maus: Schwenken / Drehen / Zoomen / Feld wählen · 60 FPS"
+	top_pill.add_child(_hud_controls_label)
+
+	# Bottom-left sleek Hex Info Card
+	_hud_tile_panel = PanelContainer.new()
+	_hud_tile_panel.add_theme_stylebox_override("panel", _make_glass_style(14))
+	_hud_tile_panel.anchor_left = 0.0
+	_hud_tile_panel.anchor_right = 0.0
+	_hud_tile_panel.anchor_top = 1.0
+	_hud_tile_panel.anchor_bottom = 1.0
+	_hud_tile_panel.offset_left = 20
+	_hud_tile_panel.offset_right = 430
+	_hud_tile_panel.offset_top = -114
+	_hud_tile_panel.offset_bottom = -20
+	_hud_tile_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_tile_panel.visible = false
+	root.add_child(_hud_tile_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 3)
+	_hud_tile_panel.add_child(vbox)
+
+	_hud_tile_coord = Label.new()
+	_hud_tile_coord.add_theme_font_size_override("font_size", 12)
+	_hud_tile_coord.add_theme_color_override("font_color", Color(0.98, 0.84, 0.44))
+	vbox.add_child(_hud_tile_coord)
+
+	_hud_tile_name = Label.new()
+	_hud_tile_name.add_theme_font_size_override("font_size", 17)
+	_hud_tile_name.add_theme_color_override("font_color", Color(0.98, 0.97, 0.94))
+	vbox.add_child(_hud_tile_name)
+
+	_hud_tile_meta = Label.new()
+	_hud_tile_meta.add_theme_font_size_override("font_size", 13)
+	_hud_tile_meta.add_theme_color_override("font_color", Color(0.78, 0.86, 0.92))
+	vbox.add_child(_hud_tile_meta)
+
+
+func _set_hud_visible(vis: bool) -> void:
+	if _hud_layer:
+		_hud_layer.visible = vis
+	if _selection_ring and not vis:
+		_selection_ring.visible = false
+
+
+# ---------------------------------------------------------------------------
+# Interactive Input Handling (Pan, Orbit, Zoom, 1-4 Presets, G Hex Toggle, Click Pick)
+# ---------------------------------------------------------------------------
+func _unhandled_input(event: InputEvent) -> void:
+	if not _interactive_mode:
+		return
+
+	if event is InputEventKey and event.pressed and not event.echo:
+		var ke := event as InputEventKey
+		match ke.keycode:
+			KEY_G:
+				_hex_grid_on = not _hex_grid_on
+				_set_hex_grid(0.42 if _hex_grid_on else 0.0)
+			KEY_1:
+				_jump_interactive_preset("lodge_animals", false)
+			KEY_2:
+				_jump_interactive_preset("tactical", false)
+			KEY_3:
+				_jump_interactive_preset("wide", false)
+			KEY_4:
+				_jump_interactive_preset("pond_ducks", false)
+			KEY_ESCAPE:
+				get_tree().quit(0)
+
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_lmb_down = true
+				_lmb_press_pos = mb.position
+				_lmb_dragged = false
+			else:
+				if _lmb_down and not _lmb_dragged:
+					_pick_hex_at_screen_pos(mb.position)
+				_lmb_down = false
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			_rmb_down = mb.pressed
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			_tgt_dist = clampf(_tgt_dist * 0.88, 6.0, 62.0)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			_tgt_dist = clampf(_tgt_dist * 1.13, 6.0, 62.0)
+
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if _lmb_down:
+			if mm.position.distance_to(_lmb_press_pos) > 6.0:
+				_lmb_dragged = true
+			if _lmb_dragged:
+				var pan_scale := _cam_dist * 0.00145
+				var right := Vector3(cos(_cam_yaw), 0.0, -sin(_cam_yaw))
+				var fwd := Vector3(-sin(_cam_yaw), 0.0, -cos(_cam_yaw))
+				_tgt_target += (-right * mm.relative.x + fwd * mm.relative.y) * pan_scale
+				_tgt_target.x = clampf(_tgt_target.x, -26.0, 26.0)
+				_tgt_target.z = clampf(_tgt_target.z, -22.0, 22.0)
+		elif _rmb_down:
+			_tgt_yaw -= mm.relative.x * 0.0055
+			_tgt_pitch = clampf(_tgt_pitch + mm.relative.y * 0.0045, deg_to_rad(22.0), deg_to_rad(72.0))
+
+
+func _update_interactive_camera(delta: float) -> void:
+	var pan_dir := Vector2.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): pan_dir.y += 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): pan_dir.y -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): pan_dir.x += 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): pan_dir.x -= 1.0
+	if pan_dir.length_squared() > 0.001:
+		pan_dir = pan_dir.normalized()
+		var spd := maxf(_cam_dist * 0.72, 8.0) * delta
+		var right := Vector3(cos(_cam_yaw), 0.0, -sin(_cam_yaw))
+		var fwd := Vector3(-sin(_cam_yaw), 0.0, -cos(_cam_yaw))
+		_tgt_target += (right * pan_dir.x + fwd * pan_dir.y) * spd
+		_tgt_target.x = clampf(_tgt_target.x, -26.0, 26.0)
+		_tgt_target.z = clampf(_tgt_target.z, -22.0, 22.0)
+
+	var k := 1.0 - exp(-9.5 * delta)
+	_cam_target = _cam_target.lerp(_tgt_target, k)
+	_cam_yaw = lerp_angle(_cam_yaw, _tgt_yaw, k)
+	_cam_pitch = lerpf(_cam_pitch, _tgt_pitch, k)
+	_cam_dist = lerpf(_cam_dist, _tgt_dist, k)
+	_apply_interactive_camera_transform()
+
+	_fps_accum += delta
+	_fps_frames += 1
+	if _fps_accum >= 0.35:
+		_fps_display = float(_fps_frames) / maxf(_fps_accum, 0.001)
+		_fps_accum = 0.0
+		_fps_frames = 0
+		if _hud_controls_label:
+			var grid_txt := "AN" if _hex_grid_on else "AUS"
+			_hud_controls_label.text = "[G] Hex-Gitter (%s) · [1–4] Kamera · Maus: Schwenken / Drehen / Zoomen / Feld wählen · %d FPS" % [grid_txt, int(roundf(_fps_display))]
+
+
+# ---------------------------------------------------------------------------
+# 20-Second Deterministic Living-World Flyover Spline (600 frames @ 30 FPS)
 # ---------------------------------------------------------------------------
 func _update_clip_camera(frame_idx: int) -> void:
 	var u := clampf(float(frame_idx) / float(CLIP_TOTAL_FRAMES - 1), 0.0, 1.0)
+	var p_lodge := _get_camera_preset("lodge_animals")
+	var p_pond := _get_camera_preset("pond_ducks")
+	var p_tact := _get_camera_preset("tactical")
+	var p_wide := _get_camera_preset("wide")
+
 	var pos: Vector3
 	var look: Vector3
-	var c_lodge := _hex_center_xz(5, 5)
-	if u < 0.30:
-		var t := _smoothstep_f(0.0, 0.30, u)
-		pos = Vector3(-19.5, 11.5, 22.5).lerp(Vector3(c_lodge.x + 8.6, 7.8, c_lodge.y + 11.8), t)
-		look = Vector3(-10.0, 0.4, 8.0).lerp(Vector3(c_lodge.x, 1.1, c_lodge.y + 1.5), t)
-		cam.fov = lerpf(38.0, 35.0, t)
-	elif u < 0.65:
-		var t := _smoothstep_f(0.30, 0.65, u)
-		pos = Vector3(c_lodge.x + 8.6, 7.8, c_lodge.y + 11.8).lerp(Vector3(-4.0, 23.0, 30.0), t)
-		look = Vector3(c_lodge.x, 1.1, c_lodge.y + 1.5).lerp(Vector3(1.0, 0.5, 0.0), t)
-		cam.fov = 35.0
+	if u < 0.28:
+		# Gentle orbit around Hero Lodge, chimney smoke, campfire, sheep & bunnies
+		var t := _smoothstep_f(0.0, 0.28, u)
+		var p0: Vector3 = p_lodge["pos"] + Vector3(1.6, -0.4, 0.8)
+		var p1: Vector3 = p_lodge["pos"] + Vector3(-1.8, 0.6, 0.4)
+		pos = p0.lerp(p1, t)
+		look = p_lodge["look"]
+		cam.fov = 36.0
+	elif u < 0.56:
+		# Glide over to Clear Lilypad Pond with swimming ducks & dragonflies
+		var t := _smoothstep_f(0.28, 0.56, u)
+		pos = (p_lodge["pos"] + Vector3(-1.8, 0.6, 0.4)).lerp(p_pond["pos"], t)
+		look = (p_lodge["look"] as Vector3).lerp(p_pond["look"], t)
+		cam.fov = 36.0
+	elif u < 0.80:
+		# Rise smoothly into Tactical 4X vista with Hex Grid fading in
+		var t := _smoothstep_f(0.56, 0.80, u)
+		pos = (p_pond["pos"] as Vector3).lerp(p_tact["pos"], t)
+		look = (p_pond["look"] as Vector3).lerp(p_tact["look"], t)
+		cam.fov = lerpf(36.0, 35.0, t)
 	else:
-		var t := _smoothstep_f(0.65, 1.0, u)
-		pos = Vector3(-4.0, 23.0, 30.0).lerp(Vector3(-22.0, 33.0, 42.0), t)
-		look = Vector3(1.0, 0.5, 0.0).lerp(Vector3(1.0, 1.6, -1.2), t)
+		# Sweep out to Full 12x12 overview with soaring birds & chimney smoke
+		var t := _smoothstep_f(0.80, 1.0, u)
+		pos = (p_tact["pos"] as Vector3).lerp(p_wide["pos"], t)
+		look = (p_tact["look"] as Vector3).lerp(p_wide["look"], t)
 		cam.fov = lerpf(35.0, 36.0, t)
 
-	var hex_alpha := _smoothstep_f(0.72, 0.84, u) * 0.42
+	var hex_alpha := (_smoothstep_f(0.46, 0.56, u) * (1.0 - _smoothstep_f(0.82, 0.90, u))) * 0.42
 	_set_hex_grid(hex_alpha)
 	cam.position = pos
 	cam.look_at(look, Vector3.UP)
@@ -1077,10 +2290,16 @@ func _update_clip_camera(frame_idx: int) -> void:
 # ---------------------------------------------------------------------------
 # Frame Loop
 # ---------------------------------------------------------------------------
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_animate_living_world(delta)
+
 	if shot_mode == "clip":
 		_update_clip_camera(_clip_frame)
 		_clip_frame += 1
+		return
+
+	if _interactive_mode:
+		_update_interactive_camera(delta)
 		return
 
 	if not auto_quit or _shot_idx >= _shots_queue.size():
