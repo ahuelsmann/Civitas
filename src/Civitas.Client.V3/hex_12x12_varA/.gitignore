@@ -1,0 +1,6 @@
+.godot/
+evidence-out/
+*.avi
+*.mp4
+*.tmp
+__pycache__/
