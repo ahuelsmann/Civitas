@@ -1,0 +1,377 @@
+{
+  "schema": "civitas3-cc0-provenance/v1",
+  "license": "CC0 1.0 Universal (Public Domain Dedication)",
+  "license_url": "https://polyhaven.com/license",
+  "source": "PolyHaven Public API (https://api.polyhaven.com)",
+  "hdris": [
+    {
+      "alias": "hdri_morning_warm",
+      "polyhaven_id": "autumn_field_puresky",
+      "role": "Warm golden sunlit sky for Variant A (Stylized Tactile 4X)",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/autumn_field_puresky_1k.hdr",
+      "local_path": "godot/assets/polyhaven/hdri/hdri_morning_warm.hdr",
+      "bytes": 1092974,
+      "license": "CC0 1.0"
+    },
+    {
+      "alias": "hdri_crisp_afternoon",
+      "polyhaven_id": "hilly_terrain_01_puresky",
+      "role": "Crisp natural afternoon sky for Variant B (Photorealistic Miniature)",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/hilly_terrain_01_puresky_1k.hdr",
+      "local_path": "godot/assets/polyhaven/hdri/hdri_crisp_afternoon.hdr",
+      "bytes": 1216388,
+      "license": "CC0 1.0"
+    }
+  ],
+  "textures": [
+    {
+      "alias": "meadow_grass",
+      "polyhaven_id": "leafy_grass",
+      "role": "Lush meadow grass albedo + normal + roughness",
+      "resolution": "1k",
+      "maps": {
+        "diff": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/meadow_grass/diff.jpg",
+          "bytes": 1195394
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_nor_gl_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/meadow_grass/nor_gl.jpg",
+          "bytes": 1466049
+        },
+        "rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_rough_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/meadow_grass/rough.jpg",
+          "bytes": 511385
+        }
+      },
+      "license": "CC0 1.0"
+    },
+    {
+      "alias": "forest_floor",
+      "polyhaven_id": "brown_mud_leaves_01",
+      "role": "Forest floor / dirt path albedo + normal + roughness",
+      "resolution": "1k",
+      "maps": {
+        "diff": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_leaves_01/brown_mud_leaves_01_diff_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/forest_floor/diff.jpg",
+          "bytes": 1206953
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_leaves_01/brown_mud_leaves_01_nor_gl_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/forest_floor/nor_gl.jpg",
+          "bytes": 1486072
+        },
+        "rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_leaves_01/brown_mud_leaves_01_rough_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/forest_floor/rough.jpg",
+          "bytes": 644332
+        }
+      },
+      "license": "CC0 1.0"
+    },
+    {
+      "alias": "cliff_rock",
+      "polyhaven_id": "cliff_side",
+      "role": "Craggy limestone/cliff rock for steep slopes",
+      "resolution": "1k",
+      "maps": {
+        "diff": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_diff_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/cliff_rock/diff.jpg",
+          "bytes": 859756
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_nor_gl_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/cliff_rock/nor_gl.jpg",
+          "bytes": 1007837
+        },
+        "rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_rough_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/cliff_rock/rough.jpg",
+          "bytes": 422579
+        }
+      },
+      "license": "CC0 1.0"
+    },
+    {
+      "alias": "river_sand",
+      "polyhaven_id": "coast_sand_rocks_02",
+      "role": "Sandy gravelly riverbed and shoreline",
+      "resolution": "1k",
+      "maps": {
+        "diff": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_rocks_02/coast_sand_rocks_02_diff_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/river_sand/diff.jpg",
+          "bytes": 839184
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_rocks_02/coast_sand_rocks_02_nor_gl_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/river_sand/nor_gl.jpg",
+          "bytes": 1265458
+        },
+        "rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_rocks_02/coast_sand_rocks_02_rough_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/river_sand/rough.jpg",
+          "bytes": 627223
+        }
+      },
+      "license": "CC0 1.0"
+    },
+    {
+      "alias": "timber_oak",
+      "polyhaven_id": "medieval_wood",
+      "role": "Weathered oak timber for beams, door, and rafters",
+      "resolution": "1k",
+      "maps": {
+        "diff": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/medieval_wood/medieval_wood_diff_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/timber_oak/diff.jpg",
+          "bytes": 747216
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/medieval_wood/medieval_wood_nor_gl_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/timber_oak/nor_gl.jpg",
+          "bytes": 827061
+        },
+        "rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/medieval_wood/medieval_wood_rough_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/timber_oak/rough.jpg",
+          "bytes": 321025
+        }
+      },
+      "license": "CC0 1.0"
+    },
+    {
+      "alias": "bridge_planks",
+      "polyhaven_id": "brown_planks_03",
+      "role": "Beveled timber planks for footbridge deck",
+      "resolution": "1k",
+      "maps": {
+        "diff": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_03/brown_planks_03_diff_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/bridge_planks/diff.jpg",
+          "bytes": 570668
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_03/brown_planks_03_nor_gl_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/bridge_planks/nor_gl.jpg",
+          "bytes": 516860
+        },
+        "rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_03/brown_planks_03_rough_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/bridge_planks/rough.jpg",
+          "bytes": 222197
+        }
+      },
+      "license": "CC0 1.0"
+    },
+    {
+      "alias": "tree_bark",
+      "polyhaven_id": "bark_brown_02",
+      "role": "Rough organic tree bark for trunks and branches",
+      "resolution": "1k",
+      "maps": {
+        "diff": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/tree_bark/diff.jpg",
+          "bytes": 659592
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_nor_gl_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/tree_bark/nor_gl.jpg",
+          "bytes": 1015623
+        },
+        "rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_rough_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/tree_bark/rough.jpg",
+          "bytes": 337946
+        }
+      },
+      "license": "CC0 1.0"
+    },
+    {
+      "alias": "roof_thatch",
+      "polyhaven_id": "reed_roof_03",
+      "role": "Warm golden reed thatch for Variant A lodge roof",
+      "resolution": "1k",
+      "maps": {
+        "diff": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/reed_roof_03/reed_roof_03_diff_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/roof_thatch/diff.jpg",
+          "bytes": 661238
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/reed_roof_03/reed_roof_03_nor_gl_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/roof_thatch/nor_gl.jpg",
+          "bytes": 1210741
+        },
+        "rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/reed_roof_03/reed_roof_03_rough_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/roof_thatch/rough.jpg",
+          "bytes": 411081
+        }
+      },
+      "license": "CC0 1.0"
+    },
+    {
+      "alias": "roof_slate",
+      "polyhaven_id": "grey_roof_tiles_02",
+      "role": "Weathered dark slate tiles for Variant B lodge roof",
+      "resolution": "1k",
+      "maps": {
+        "diff": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_roof_tiles_02/grey_roof_tiles_02_diff_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/roof_slate/diff.jpg",
+          "bytes": 402212
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_roof_tiles_02/grey_roof_tiles_02_nor_gl_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/roof_slate/nor_gl.jpg",
+          "bytes": 570336
+        },
+        "rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_roof_tiles_02/grey_roof_tiles_02_rough_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/roof_slate/rough.jpg",
+          "bytes": 346538
+        }
+      },
+      "license": "CC0 1.0"
+    },
+    {
+      "alias": "wall_plaster",
+      "polyhaven_id": "beige_wall_001",
+      "role": "Warm textured lime plaster for lodge walls",
+      "resolution": "1k",
+      "maps": {
+        "diff": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/beige_wall_001/beige_wall_001_diff_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/wall_plaster/diff.jpg",
+          "bytes": 33074
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/beige_wall_001/beige_wall_001_nor_gl_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/wall_plaster/nor_gl.jpg",
+          "bytes": 153434
+        },
+        "rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/beige_wall_001/beige_wall_001_rough_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/wall_plaster/rough.jpg",
+          "bytes": 151256
+        }
+      },
+      "license": "CC0 1.0"
+    },
+    {
+      "alias": "stone_masonry",
+      "polyhaven_id": "mossy_stone_wall",
+      "role": "Dressed mossy stone for foundation, chimney, and bridge abutments",
+      "resolution": "1k",
+      "maps": {
+        "diff": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_stone_wall/mossy_stone_wall_diff_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/stone_masonry/diff.jpg",
+          "bytes": 939649
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_stone_wall/mossy_stone_wall_nor_gl_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/stone_masonry/nor_gl.jpg",
+          "bytes": 1282621
+        },
+        "rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_stone_wall/mossy_stone_wall_rough_1k.jpg",
+          "local_path": "godot/assets/polyhaven/textures/stone_masonry/rough.jpg",
+          "bytes": 476684
+        }
+      },
+      "license": "CC0 1.0"
+    }
+  ],
+  "models": [
+    {
+      "polyhaven_id": "boulder_01",
+      "role": "Sculpted mossy granite boulder",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/boulder_01/boulder_01_1k.gltf",
+      "local_path": "godot/assets/polyhaven/models/boulder_01/boulder_01_1k.gltf",
+      "included_files": 4,
+      "bytes": 5771986,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "coast_land_rocks_02",
+      "role": "Sculpted rugged outcrop rock cluster",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/coast_land_rocks_02/coast_land_rocks_02_1k.gltf",
+      "local_path": "godot/assets/polyhaven/models/coast_land_rocks_02/coast_land_rocks_02_1k.gltf",
+      "included_files": 4,
+      "bytes": 39612026,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "coast_land_rocks_03",
+      "role": "Sculpted low shoreline rock formation",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/coast_land_rocks_03/coast_land_rocks_03_1k.gltf",
+      "local_path": "godot/assets/polyhaven/models/coast_land_rocks_03/coast_land_rocks_03_1k.gltf",
+      "included_files": 4,
+      "bytes": 33995970,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "fern_02",
+      "role": "Sculpted multi-frond forest fern",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fern_02/fern_02_1k.gltf",
+      "local_path": "godot/assets/polyhaven/models/fern_02/fern_02_1k.gltf",
+      "included_files": 4,
+      "bytes": 1146361,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "dead_tree_trunk",
+      "role": "Sculpted fallen weathered tree trunk / log",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dead_tree_trunk/dead_tree_trunk_1k.gltf",
+      "local_path": "godot/assets/polyhaven/models/dead_tree_trunk/dead_tree_trunk_1k.gltf",
+      "included_files": 4,
+      "bytes": 4787539,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "barrel_03",
+      "role": "Rustic oak wooden barrel with iron hoops",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/barrel_03/barrel_03_1k.gltf",
+      "local_path": "godot/assets/polyhaven/models/barrel_03/barrel_03_1k.gltf",
+      "included_files": 4,
+      "bytes": 574136,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "folding_wooden_stool",
+      "role": "Rustic wooden settlement stool",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/folding_wooden_stool/folding_wooden_stool_1k.gltf",
+      "local_path": "godot/assets/polyhaven/models/folding_wooden_stool/folding_wooden_stool_1k.gltf",
+      "included_files": 4,
+      "bytes": 2267932,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "ceramic_pot",
+      "role": "Rustic terracotta/ceramic settlement pot",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ceramic_pot/ceramic_pot_1k.gltf",
+      "local_path": "godot/assets/polyhaven/models/ceramic_pot/ceramic_pot_1k.gltf",
+      "included_files": 4,
+      "bytes": 1641542,
+      "license": "CC0 1.0"
+    }
+  ],
+  "total_bytes": 115496128
+}

@@ -1,0 +1,9 @@
+# Godot 4.7.2 local import cache
+godot/.godot/
+
+# Temporary render captures (copied to artifacts; don't bloat git)
+evidence-out/
+
+# Python cache
+__pycache__/
+*.pyc
