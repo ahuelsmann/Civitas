@@ -497,40 +497,40 @@ func _build_environment_and_sun() -> void:
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
 
-	sky_mat.sky_top_color = Color(0.18, 0.43, 0.74)
-	sky_mat.sky_horizon_color = Color(0.74, 0.84, 0.91)
+	sky_mat.sky_top_color = Color(0.11, 0.36, 0.74)
+	sky_mat.sky_horizon_color = Color(0.62, 0.78, 0.90)
 	sky_mat.sky_curve = 0.22
-	sky_mat.sky_energy_multiplier = 0.94
-	sky_mat.ground_bottom_color = Color(0.08, 0.22, 0.42)
-	sky_mat.ground_horizon_color = Color(0.48, 0.68, 0.84)
+	sky_mat.sky_energy_multiplier = 0.96
+	sky_mat.ground_bottom_color = Color(0.06, 0.19, 0.40)
+	sky_mat.ground_horizon_color = Color(0.38, 0.62, 0.82)
 	sky_mat.ground_curve = 0.08
 	sky_mat.sun_angle_max = 18.0
 	sky_mat.sun_curve = 0.12
-	sky_mat.energy_multiplier = 0.95
+	sky_mat.energy_multiplier = 0.96
 
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
 
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_color = Color(0.46, 0.60, 0.80)
-	env.ambient_light_sky_contribution = 0.58
-	env.ambient_light_energy = 0.46
+	env.ambient_light_color = Color(0.38, 0.54, 0.78)
+	env.ambient_light_sky_contribution = 0.55
+	env.ambient_light_energy = 0.34
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 0.92
+	env.tonemap_exposure = 0.96
 
 	# True Godot 4.7 Forward+ AAA Lighting: SSAO + SSIL + SSR
 	env.ssao_enabled = true
 	env.ssao_radius = 1.15
-	env.ssao_intensity = 1.65
-	env.ssao_power = 1.35
-	env.ssao_detail = 0.60
+	env.ssao_intensity = 2.05
+	env.ssao_power = 1.45
+	env.ssao_detail = 0.65
 
 	env.ssil_enabled = true
-	env.ssil_radius = 4.5
-	env.ssil_intensity = 0.72
+	env.ssil_radius = 4.0
+	env.ssil_intensity = 0.45
 	env.ssil_sharpness = 0.90
 
 	env.ssr_enabled = true
@@ -541,18 +541,21 @@ func _build_environment_and_sun() -> void:
 
 	env.glow_enabled = false
 
-	# Subtle cerulean-ivory atmospheric aerial-perspective haze
+	# Depth-only horizon haze starting well past the continent (ZERO milky veil over the map!)
 	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.0020
-	env.fog_aerial_perspective = 0.45
-	env.fog_light_color = Color(0.74, 0.84, 0.92)
-	env.fog_sun_scatter = 0.28
-	env.fog_sky_affect = 0.28
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 145.0
+	env.fog_depth_end = 360.0
+	env.fog_depth_curve = 1.4
+	env.fog_density = 0.42
+	env.fog_aerial_perspective = 0.18
+	env.fog_light_color = Color(0.58, 0.76, 0.90)
+	env.fog_sun_scatter = 0.18
+	env.fog_sky_affect = 0.22
 
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.05
-	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = 1.24
+	env.adjustment_contrast = 1.14
 	env.adjustment_brightness = 1.00
 
 	world_env.environment = env
@@ -563,10 +566,10 @@ func _build_environment_and_sun() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.shadow_bias = 0.025
 	sun.shadow_normal_bias = 1.15
-	sun.shadow_blur = 1.25
+	sun.shadow_blur = 1.15
 	sun.directional_shadow_max_distance = 165.0
-	sun.light_color = Color(1.0, 0.93, 0.80)
-	sun.light_energy = 1.45
+	sun.light_color = Color(1.0, 0.94, 0.82)
+	sun.light_energy = 1.65
 	sun.rotation_degrees = Vector3(-35.0, -44.0, 0.0)
 	add_child(sun)
 
