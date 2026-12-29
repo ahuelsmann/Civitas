@@ -1,22 +1,19 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// MS5B True AAA Forward+ Ocean & River Shader
-// OPAQUE pipeline with screen_texture refraction so Godot 4.7 Forward+ SSR (Screen-Space Reflections)
-// reflects the photogrammetry alpine peaks, cliffs, trees, and sky directly on the ocean & river!
-// Turquoise (#2CA6A4) shallows -> Deep Marine (#123A5E) ocean + Dual-Layer Animated Wave Normals
-// + Fresnel Sky Reflection + Sun Specular Glint + Animated Shoreline Foam + Drifting Cloud Shadows
+// MS6 True AAA Forward+ Ocean, Arctic Glacier Sea, Tropical Lagoon & Desert Oasis Water Shader
+// OPAQUE pipeline with screen_texture refraction so Godot 4.7 Forward+ SSR reflects mountains, cliffs & palms!
 uniform sampler2D depth_texture  : hint_depth_texture, filter_linear_mipmap;
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D hex_tint_lut   : filter_nearest, repeat_disable;
 
-uniform vec3 shallow_color : source_color = vec3(0.173, 0.651, 0.643); // #2CA6A4
-uniform vec3 deep_color    : source_color = vec3(0.071, 0.227, 0.369); // #123A5E
-uniform vec3 horizon_ocean : source_color = vec3(0.055, 0.195, 0.335);
+uniform vec3 shallow_color : source_color = vec3(0.145, 0.620, 0.640);
+uniform vec3 deep_color    : source_color = vec3(0.042, 0.165, 0.295);
+uniform vec3 horizon_ocean : source_color = vec3(0.032, 0.135, 0.255);
 uniform vec3 foam_color    : source_color = vec3(0.95, 0.98, 0.99);
-uniform float depth_min = 0.18;
-uniform float depth_max = 2.65;
-uniform float foam_width = 0.18;
+uniform float depth_min = 0.14;
+uniform float depth_max = 1.48;
+uniform float foam_width = 0.22;
 uniform float water_roughness = 0.08;
 uniform float wave_strength = 0.22;
 uniform float flow_speed = 0.32;
@@ -31,8 +28,8 @@ uniform float hex_line_width = 0.062;
 const float SQRT3 = 1.73205080757;
 const float HEX_DX = 4.50333209968;
 const float HEX_DZ = 3.90000000000;
-const float HEX_X0 = 55.1658182211;
-const float HEX_Z0 = 46.8000000000;
+const float HEX_X0 = 70.9274805699;
+const float HEX_Z0 = 76.0500000000;
 
 varying vec3 v_world_pos;
 
@@ -57,7 +54,6 @@ float cloud_fbm(vec2 p) {
 	return 0.65 * value_noise(p) + 0.35 * value_noise(p * 2.05 + vec2(4.2, 1.7));
 }
 
-// Dual-layer animated wave heightfield (broad swells + crisp sunlit ripples)
 float water_height(vec2 p, float t) {
 	vec2 p1 = p * 0.72 + vec2(-t * flow_speed, t * flow_speed * 0.44);
 	vec2 p2 = p * 2.25 + vec2(t * flow_speed * 0.56, -t * flow_speed * 0.68);
@@ -93,7 +89,7 @@ vec4 world_to_hex_info(vec2 world_xz) {
 	vec2 d = abs(world_xz - center);
 	float ri = hex_radius * 0.86602540378;
 	float hex_sdf = max(d.x, dot(d, vec2(0.5, 0.86602540378))) - ri;
-	float in_board = (qo >= 0 && qo < 25 && ro >= 0 && ro < 25) ? 1.0 : 0.0;
+	float in_board = (qo >= 0 && qo < 32 && ro >= 0 && ro < 40) ? 1.0 : 0.0;
 	return vec4(float(qo), float(ro), hex_sdf, in_board);
 }
 
@@ -113,7 +109,6 @@ void fragment() {
 	NORMAL_MAP = vec3(ripple_nrm.x * 0.5 + 0.5, ripple_nrm.z * 0.5 + 0.5, ripple_nrm.y * 0.5 + 0.5);
 	NORMAL_MAP_DEPTH = 0.55;
 
-	// Reconstruct vertical water depth from depth buffer
 	float raw_depth = texture(depth_texture, SCREEN_UV).r;
 	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, raw_depth);
 	vec4 view_pos = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
@@ -123,37 +118,41 @@ void fragment() {
 
 	float depth_factor = smoothstep(depth_min, depth_max, vertical_depth);
 
+	// Latitude-aware Humankind-2 water palette: dark deep-teal Arctic sea -> crisp coastal shelf -> deep teal-navy ocean -> turquoise tropical lagoons!
+	float arctic_w = smoothstep(-32.0, -56.0, v_world_pos.z);
+	float tropic_w = smoothstep(14.0, 44.0, v_world_pos.z);
+	vec3 clim_shallow = mix(shallow_color, vec3(0.18, 0.56, 0.72), arctic_w);
+	clim_shallow = mix(clim_shallow, vec3(0.12, 0.78, 0.74), tropic_w);
+	vec3 clim_deep = mix(deep_color, vec3(0.025, 0.115, 0.215), arctic_w);
+	clim_deep = mix(clim_deep, vec3(0.035, 0.215, 0.345), tropic_w);
+
 	vec4 hinfo = world_to_hex_info(v_world_pos.xz);
 	float w_swamp = 0.0;
 	if (hinfo.w > 0.5) {
 		w_swamp = texelFetch(hex_tint_lut, ivec2(int(hinfo.x), int(hinfo.y)), 0).a;
 	}
-	vec3 eff_shallow = mix(shallow_color, vec3(0.10, 0.32, 0.24), w_swamp * 0.88);
-	vec3 eff_deep = mix(deep_color, vec3(0.04, 0.14, 0.12), w_swamp * 0.88);
+	vec3 eff_shallow = mix(clim_shallow, vec3(0.10, 0.32, 0.24), w_swamp * 0.88);
+	vec3 eff_deep = mix(clim_deep, vec3(0.04, 0.14, 0.12), w_swamp * 0.88);
 
-	// Physical Beer-Lambert absorption + refracted shallow riverbed via screen_texture (keeps shader OPAQUE for SSR!)
 	vec2 refract_uv = clamp(SCREEN_UV + ripple_nrm.xz * 0.008 * (1.0 - depth_factor), vec2(0.002), vec2(0.998));
 	vec3 bed_col = texture(screen_texture, refract_uv).rgb;
 	float opacity = clamp(mix(0.42, 0.96, depth_factor), 0.35, 0.98);
 	vec3 water_tint = mix(eff_shallow, eff_deep, depth_factor);
 
 	float dist_from_center = length(v_world_pos.xz);
-	float outer_ocean = smoothstep(66.0, 145.0, dist_from_center);
+	float outer_ocean = smoothstep(96.0, 210.0, dist_from_center);
 	water_tint = mix(water_tint, horizon_ocean, outer_ocean * 0.85);
 	opacity = max(opacity, outer_ocean * 0.98);
 
 	vec3 body_col = mix(bed_col * mix(vec3(1.0), eff_shallow * 1.45, 0.55), water_tint, opacity);
 
-	// Crisp Fresnel sky sheen complementing Forward+ SSR reflections
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	body_col = mix(body_col, vec3(0.56, 0.78, 0.92), fresnel * 0.34);
 
-	// Drifting soft cloud shadows matching terrain
-	vec2 cloud_uv = v_world_pos.xz * 0.024 + vec2(t * 0.012, t * 0.006);
-	float cloud_mask = smoothstep(0.46, 0.72, cloud_fbm(cloud_uv));
+	vec2 cloud_uv = v_world_pos.xz * 0.020 + vec2(t * 0.011, t * 0.005);
+	float cloud_mask = smoothstep(0.47, 0.73, cloud_fbm(cloud_uv));
 	body_col *= mix(vec3(1.0), vec3(0.76, 0.83, 0.92), cloud_mask * cloud_shadow_strength);
 
-	// Warm sun-glint specular sparkles across dual-layer wave crests
 	vec3 world_view = normalize(CAMERA_POSITION_WORLD - v_world_pos);
 	vec3 half_vec = normalize(normalize(sun_dir) + world_view);
 	float spec_broad = pow(max(dot(ripple_nrm, half_vec), 0.0), 56.0);
@@ -162,7 +161,6 @@ void fragment() {
 	float sun_vis = 1.0 - cloud_mask * 0.65;
 	vec3 glint_col = vec3(1.0, 0.94, 0.78) * (spec_broad * 0.30 + spec_glint * 1.10) * sun_vis * (1.0 - w_swamp * 0.85);
 
-	// Animated shoreline foam hugging coast and riverbanks
 	float foam_noise = value_noise(v_world_pos.xz * 3.8 + vec2(t * 0.38, -t * 0.24));
 	float wave_lap = sin(vertical_depth * 22.0 - t * 2.6) * 0.5 + 0.5;
 	float foam_edge = 1.0 - smoothstep(0.01, foam_width, vertical_depth);
