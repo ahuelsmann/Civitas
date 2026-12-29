@@ -305,11 +305,11 @@ func _get_camera_preset(preset: String) -> Dictionary:
 				"fov": 36.0,
 			}
 		"alpine_close":
-			# Close-up of broad fluted photogrammetry alpine massifs + cavity-nested snow + northern taiga carpet!
+			# Close-up of sweeping 5-summit eroded Alpine Mountain Range + 2K PBR granite + snow couloirs + northern taiga!
 			return {
-				"pos": Vector3(c_alp.x - 12.0, 12.5, c_alp.y + 24.0),
-				"look": Vector3(c_alp.x + 2.0, 5.6, c_alp.y + 0.5),
-				"fov": 36.0,
+				"pos": Vector3(c_alp.x - 14.0, 14.5, c_alp.y + 30.0),
+				"look": Vector3(c_alp.x + 2.0, 5.8, c_alp.y + 0.5),
+				"fov": 38.0,
 			}
 		"coast_valley":
 			# Close-up of seamless wet-to-dry beaches, opaque Forward+ SSR water reflections, dense forest carpets, Wine & Gold!
@@ -1100,25 +1100,34 @@ func _populate_all_625_hex_biotopes() -> void:
 		"Mat_FoliageOak": mat_swamp_leaf,
 	}
 
-	# True AAA PolyHaven Photogrammetry Rock Formations (ZERO smooth clay blobs, ZERO boxy cliff walls!)
-	var peak_a_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("alpine_peak_ph_a.glb"))
-	var peak_b_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("alpine_peak_ph_b.glb"))
-	var peak_c_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("alpine_peak_ph_c.glb"))
+	# Single Sweeping Eroded 5-Summit Alpine Mountain Range (`alpine_range_hero.glb`) with 2K PolyHaven `cliff_rock` triplanar PBR!
+	var alpine_range_node := _instantiate_glb_abs(_local_mesh_abs("alpine_range_hero.glb"))
+	var cliff_maps := _load_pbr_set("cliff_rock")
+	var alpine_smat := ShaderMaterial.new()
+	alpine_smat.shader = load("res://shaders/pbr_mountain_rock.gdshader") as Shader
+	alpine_smat.set_shader_parameter("albedo_tex", cliff_maps.get("diff"))
+	alpine_smat.set_shader_parameter("normal_tex", cliff_maps.get("nor_gl"))
+	alpine_smat.set_shader_parameter("arm_tex", cliff_maps.get("rough"))
+	alpine_smat.set_shader_parameter("rock_tint", Color(0.58, 0.54, 0.52))
+	alpine_smat.set_shader_parameter("snow_color", Color(0.95, 0.97, 1.00))
+	alpine_smat.set_shader_parameter("triplanar_scale", 0.24)
+	alpine_smat.set_shader_parameter("normal_depth", 1.35)
+	alpine_smat.set_shader_parameter("snow_enabled", 1.0)
+	alpine_smat.set_shader_parameter("base_moss_height", 3.2)
+	_apply_material_map(alpine_range_node, {"Mat_MountainRock": alpine_smat})
+	add_child(alpine_range_node)
+
+	# True AAA PolyHaven Photogrammetry Cliff Walls & Foothill Boulders
 	var cliff01_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("coastal_cliff_01.glb"))
 	var cliff02_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("coastal_cliff_02.glb"))
 	var rocks01_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("coast_rocks_01.glb"))
 	var rocks02_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("coast_rocks_02.glb"))
 
-	# Snow-capped alpine photogrammetry peak variants (warm sunlit bronze-slate granite + cavity-nested snow!)
-	var peak_a_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(peak_a_raw["mesh"], 1.0, Color(0.76, 0.71, 0.66))
-	var peak_b_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(peak_b_raw["mesh"], 1.0, Color(0.78, 0.72, 0.67))
-	var peak_c_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(peak_c_raw["mesh"], 1.0, Color(0.74, 0.69, 0.64))
-	var rocks01_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(rocks01_raw["mesh"], 1.0, Color(0.74, 0.70, 0.65))
-
 	# Non-snow jagged photogrammetry cliff walls for L1->L2 plateau escarpments & waterfall gorge
-	var cliff01_wall_mesh := _make_photogrammetry_rock_shader_from_mesh(cliff01_raw["mesh"], 0.0, Color(0.92, 0.90, 0.86))
-	var cliff02_wall_mesh := _make_photogrammetry_rock_shader_from_mesh(cliff02_raw["mesh"], 0.0, Color(0.90, 0.88, 0.85))
-	var rocks02_wall_mesh := _make_photogrammetry_rock_shader_from_mesh(rocks02_raw["mesh"], 0.0, Color(0.90, 0.89, 0.86))
+	var cliff01_wall_mesh := _make_photogrammetry_rock_shader_from_mesh(cliff01_raw["mesh"], 0.0, Color(0.68, 0.65, 0.62))
+	var cliff02_wall_mesh := _make_photogrammetry_rock_shader_from_mesh(cliff02_raw["mesh"], 0.0, Color(0.66, 0.63, 0.60))
+	var rocks02_wall_mesh := _make_photogrammetry_rock_shader_from_mesh(rocks02_raw["mesh"], 0.0, Color(0.66, 0.64, 0.61))
+	var rocks01_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(rocks01_raw["mesh"], 0.0, Color(0.62, 0.59, 0.57))
 
 	# High-Detail AAA PBR Materials for Gold & Wine Resources (keep real photogrammetry rocks intact!)
 	var mat_gold_vein := StandardMaterial3D.new()
@@ -1254,10 +1263,7 @@ func _populate_all_625_hex_biotopes() -> void:
 	var reed_xf: Array[Transform3D] = []
 	var lily_xf: Array[Transform3D] = []
 
-	# Real Photogrammetry Alpine Mountain Peaks & L1->L2 Cliff Walls
-	var peak_a_mtn_xf: Array[Transform3D] = []
-	var peak_b_mtn_xf: Array[Transform3D] = []
-	var peak_c_mtn_xf: Array[Transform3D] = []
+	# Photogrammetry Foothill Boulders & L1->L2 Cliff Walls
 	var rocks01_mtn_xf: Array[Transform3D] = []
 	var cliff01_wall_xf: Array[Transform3D] = []
 	var cliff02_wall_xf: Array[Transform3D] = []
@@ -1268,9 +1274,6 @@ func _populate_all_625_hex_biotopes() -> void:
 	var isl_aabb: AABB = island_tree_info["aabb"]
 	var isl_h := maxf(isl_aabb.size.y, 0.1)
 
-	var pa_sz: Vector3 = (peak_a_raw["aabb"] as AABB).size
-	var pb_sz: Vector3 = (peak_b_raw["aabb"] as AABB).size
-	var pc_sz: Vector3 = (peak_c_raw["aabb"] as AABB).size
 	var c01_sz: Vector3 = (cliff01_raw["aabb"] as AABB).size
 	var c02_sz: Vector3 = (cliff02_raw["aabb"] as AABB).size
 	var r01_sz: Vector3 = (rocks01_raw["aabb"] as AABB).size
@@ -1328,36 +1331,16 @@ func _populate_all_625_hex_biotopes() -> void:
 
 			"alpine_massif":
 				_record_obstacle(cx, cz, 2.45, "alpine_massif")
-				var base_y := terrain_height(cx, cz)
-				# Civitas #108: Uniform scale 0.90-1.12, shared ridge azimuth +-12 deg along northern arc, burial 0.65 m!
-				var center_factor := 1.0 - clampf(absf(float(q) - 11.5) / 6.5, 0.0, 1.0)
-				# Natural twin-summit ridge undulation so adjacent peaks form dramatic mountain silhouettes
-				var ridge_wave := 0.5 + 0.5 * sin(float(q) * 1.35)
-				var u_scale := clampf(lerpf(0.90, 1.12, center_factor * 0.72 + ridge_wave * 0.28), 0.90, 1.12)
-				var arc_yaw := deg_to_rad(clampf((float(q) - 11.5) * -1.4, -8.0, 8.0) + rng.randf_range(-12.0, 12.0))
-				var pitch_tilt := deg_to_rad(rng.randf_range(-3.0, 3.0))
-				var roll_tilt := deg_to_rad(rng.randf_range(-3.0, 3.0))
-				var rot_m := Basis(Vector3.UP, arc_yaw) * Basis(Vector3.RIGHT, pitch_tilt) * Basis(Vector3.FORWARD, roll_tilt)
-				var z_stagger := rng.randf_range(-0.85, 0.85)
-				var massif_xf := Transform3D(rot_m.scaled(Vector3.ONE * u_scale), Vector3(cx, base_y - 1.55, cz + z_stagger))
-				var m_kind := (q * 3 + r) % 3
-				if m_kind == 0:
-					peak_a_mtn_xf.append(massif_xf)
-				elif m_kind == 1:
-					peak_b_mtn_xf.append(massif_xf)
-				else:
-					peak_c_mtn_xf.append(massif_xf)
-
-				# Subtle grounded rocky talus apron on southern foothills (low profile, zero spikes!)
-				var b_ang := rng.randf_range(-0.55, 0.55) + PI * 0.5
-				var bx := cx + cos(b_ang) * rng.randf_range(2.6, 3.8)
-				var bz := cz + sin(b_ang) * rng.randf_range(2.2, 3.2)
-				var bw := rng.randf_range(5.4, 7.2)
-				var bd := rng.randf_range(4.4, 5.8)
-				var bh := rng.randf_range(1.15, 1.65)
-				var b_rot := Basis(Vector3.UP, arc_yaw + rng.randf_range(-0.35, 0.35))
-				var scb := Vector3(bw / maxf(r01_sz.x, 0.1), bh / maxf(r01_sz.y, 0.1), bd / maxf(r01_sz.z, 0.1))
-				rocks01_mtn_xf.append(Transform3D(b_rot.scaled(scb), Vector3(bx, terrain_height(bx, bz) - 0.70, bz)))
+				# Tuck a handful of real photogrammetry foothill boulders naturally along the southern alpine skirt!
+				if (q + r) % 2 == 0:
+					var bx := cx + rng.randf_range(-1.4, 1.4)
+					var bz := cz + rng.randf_range(4.2, 6.2)
+					var by := terrain_height(bx, bz)
+					if by > 1.6 and terrain_slope(bx, bz) < 0.35:
+						var ext := rng.randf_range(1.15, 1.85)
+						var bsc := ext / maxf(b_max, 0.001)
+						var b_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(bsc * 1.25, bsc * 0.85, bsc * 1.15))
+						boulder_xf.append(Transform3D(b_bas, Vector3(bx, by - ext * 0.28, bz) + b_bas * b_off))
 
 			"alpine_meadow":
 				for i in range(8):
@@ -1700,9 +1683,6 @@ func _populate_all_625_hex_biotopes() -> void:
 		cliff01_wall_xf.append(Transform3D(frot2.scaled(sc_f2), Vector3(fpos2.x, WATER_Y - 0.10, fpos2.y)))
 
 	# Emit ALL static meshes as GPU-Instanced MultiMeshInstance3D batches!
-	_create_multimesh(peak_a_mtn_mesh, peak_a_mtn_xf, true)
-	_create_multimesh(peak_b_mtn_mesh, peak_b_mtn_xf, true)
-	_create_multimesh(peak_c_mtn_mesh, peak_c_mtn_xf, true)
 	_create_multimesh(rocks01_mtn_mesh, rocks01_mtn_xf, true)
 	_create_multimesh(cliff01_wall_mesh, cliff01_wall_xf, true)
 	_create_multimesh(cliff02_wall_mesh, cliff02_wall_xf, true)
