@@ -1,0 +1,14 @@
+# Godot import cache & local editor state
+godot/.godot/
+godot/*.translation
+
+# Temporary visual-gate outputs & large video captures (never commit)
+evidence-out/
+*.avi
+*.mp4
+*.tmp
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo

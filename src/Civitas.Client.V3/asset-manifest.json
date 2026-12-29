@@ -1,0 +1,643 @@
+{
+  "schema_version": "1.0.0",
+  "blender_version": "5.3.1",
+  "style_tag": "tactile-stylized-4x-nordic-valley",
+  "asset_count": 20,
+  "glb_file_count": 60,
+  "blend_file_count": 5,
+  "total_glb_bytes": 2670740,
+  "total_blend_bytes": 1086684,
+  "total_binary_mb": 3.583,
+  "all_dielectric_metallic_zero": true,
+  "assets": [
+    {
+      "name": "terrain_12x12_valley",
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/terrain_12x12_valley_lod0.glb",
+          "tris": 42624,
+          "bytes": 1034808
+        },
+        "LOD1": {
+          "file": "assets/terrain_12x12_valley_lod1.glb",
+          "tris": 10944,
+          "bytes": 269292
+        },
+        "LOD2": {
+          "file": "assets/terrain_12x12_valley_lod2.glb",
+          "tris": 2880,
+          "bytes": 73160
+        }
+      }
+    },
+    {
+      "name": "mountain_twin_peak",
+      "bbox_min_m": [
+        -2.5279,
+        0.0,
+        -2.1451
+      ],
+      "bbox_max_m": [
+        2.7455,
+        4.524,
+        2.0838
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/mountain_twin_peak_lod0.glb",
+          "tris": 816,
+          "bytes": 48968
+        },
+        "LOD1": {
+          "file": "assets/mountain_twin_peak_lod1.glb",
+          "tris": 423,
+          "bytes": 36804
+        },
+        "LOD2": {
+          "file": "assets/mountain_twin_peak_lod2.glb",
+          "tris": 227,
+          "bytes": 21504
+        }
+      }
+    },
+    {
+      "name": "mountain_ridge_spire",
+      "bbox_min_m": [
+        -2.4361,
+        0.0,
+        -1.7553
+      ],
+      "bbox_max_m": [
+        2.3703,
+        4.836,
+        1.8346
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/mountain_ridge_spire_lod0.glb",
+          "tris": 816,
+          "bytes": 48968
+        },
+        "LOD1": {
+          "file": "assets/mountain_ridge_spire_lod1.glb",
+          "tris": 423,
+          "bytes": 36804
+        },
+        "LOD2": {
+          "file": "assets/mountain_ridge_spire_lod2.glb",
+          "tris": 227,
+          "bytes": 21520
+        }
+      }
+    },
+    {
+      "name": "mountain_mesa_cliff",
+      "bbox_min_m": [
+        -2.6674,
+        0.0,
+        -2.0763
+      ],
+      "bbox_max_m": [
+        2.4557,
+        3.0954,
+        2.3363
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/mountain_mesa_cliff_lod0.glb",
+          "tris": 544,
+          "bytes": 31680
+        },
+        "LOD1": {
+          "file": "assets/mountain_mesa_cliff_lod1.glb",
+          "tris": 282,
+          "bytes": 25756
+        },
+        "LOD2": {
+          "file": "assets/mountain_mesa_cliff_lod2.glb",
+          "tris": 151,
+          "bytes": 15580
+        }
+      }
+    },
+    {
+      "name": "mountain_snow_dome",
+      "bbox_min_m": [
+        -2.5535,
+        0.0,
+        -1.9805
+      ],
+      "bbox_max_m": [
+        2.169,
+        4.004,
+        1.9992
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/mountain_snow_dome_lod0.glb",
+          "tris": 544,
+          "bytes": 33880
+        },
+        "LOD1": {
+          "file": "assets/mountain_snow_dome_lod1.glb",
+          "tris": 282,
+          "bytes": 25800
+        },
+        "LOD2": {
+          "file": "assets/mountain_snow_dome_lod2.glb",
+          "tris": 151,
+          "bytes": 15580
+        }
+      }
+    },
+    {
+      "name": "hill_limestone_outcrop",
+      "bbox_min_m": [
+        -1.6489,
+        0.0,
+        -1.511
+      ],
+      "bbox_max_m": [
+        1.7077,
+        1.4905,
+        1.164
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/hill_limestone_outcrop_lod0.glb",
+          "tris": 544,
+          "bytes": 33084
+        },
+        "LOD1": {
+          "file": "assets/hill_limestone_outcrop_lod1.glb",
+          "tris": 282,
+          "bytes": 24960
+        },
+        "LOD2": {
+          "file": "assets/hill_limestone_outcrop_lod2.glb",
+          "tris": 152,
+          "bytes": 14820
+        }
+      }
+    },
+    {
+      "name": "hill_meadow_tor",
+      "bbox_min_m": [
+        -1.9373,
+        0.0,
+        -1.7483
+      ],
+      "bbox_max_m": [
+        1.8746,
+        1.5068,
+        1.6443
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/hill_meadow_tor_lod0.glb",
+          "tris": 816,
+          "bytes": 48144
+        },
+        "LOD1": {
+          "file": "assets/hill_meadow_tor_lod1.glb",
+          "tris": 424,
+          "bytes": 36024
+        },
+        "LOD2": {
+          "file": "assets/hill_meadow_tor_lod2.glb",
+          "tris": 228,
+          "bytes": 20736
+        }
+      }
+    },
+    {
+      "name": "tree_nordic_pine_tall",
+      "bbox_min_m": [
+        -1.0421,
+        0.0,
+        -1.0604
+      ],
+      "bbox_max_m": [
+        1.1437,
+        3.3,
+        1.1128
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/tree_nordic_pine_tall_lod0.glb",
+          "tris": 318,
+          "bytes": 23076
+        },
+        "LOD1": {
+          "file": "assets/tree_nordic_pine_tall_lod1.glb",
+          "tris": 183,
+          "bytes": 17228
+        },
+        "LOD2": {
+          "file": "assets/tree_nordic_pine_tall_lod2.glb",
+          "tris": 101,
+          "bytes": 10828
+        }
+      }
+    },
+    {
+      "name": "tree_nordic_pine_broad",
+      "bbox_min_m": [
+        -1.3179,
+        0.0,
+        -1.3107
+      ],
+      "bbox_max_m": [
+        1.1973,
+        2.68,
+        1.2273
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/tree_nordic_pine_broad_lod0.glb",
+          "tris": 278,
+          "bytes": 20440
+        },
+        "LOD1": {
+          "file": "assets/tree_nordic_pine_broad_lod1.glb",
+          "tris": 160,
+          "bytes": 15428
+        },
+        "LOD2": {
+          "file": "assets/tree_nordic_pine_broad_lod2.glb",
+          "tris": 87,
+          "bytes": 9736
+        }
+      }
+    },
+    {
+      "name": "tree_silver_birch",
+      "bbox_min_m": [
+        -0.9302,
+        0.0,
+        -0.7695
+      ],
+      "bbox_max_m": [
+        1.1071,
+        3.3056,
+        0.9639
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/tree_silver_birch_lod0.glb",
+          "tris": 504,
+          "bytes": 40500
+        },
+        "LOD1": {
+          "file": "assets/tree_silver_birch_lod1.glb",
+          "tris": 276,
+          "bytes": 25324
+        },
+        "LOD2": {
+          "file": "assets/tree_silver_birch_lod2.glb",
+          "tris": 151,
+          "bytes": 15568
+        }
+      }
+    },
+    {
+      "name": "tree_golden_larch",
+      "bbox_min_m": [
+        -1.1164,
+        0.0,
+        -0.9839
+      ],
+      "bbox_max_m": [
+        0.9643,
+        2.66,
+        0.9673
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/tree_golden_larch_lod0.glb",
+          "tris": 270,
+          "bytes": 19888
+        },
+        "LOD1": {
+          "file": "assets/tree_golden_larch_lod1.glb",
+          "tris": 156,
+          "bytes": 15104
+        },
+        "LOD2": {
+          "file": "assets/tree_golden_larch_lod2.glb",
+          "tris": 85,
+          "bytes": 9572
+        }
+      }
+    },
+    {
+      "name": "flora_meadow_tuft",
+      "bbox_min_m": [
+        -0.3368,
+        0.0,
+        -0.3567
+      ],
+      "bbox_max_m": [
+        0.394,
+        0.4587,
+        0.2511
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/flora_meadow_tuft_lod0.glb",
+          "tris": 113,
+          "bytes": 11676
+        },
+        "LOD1": {
+          "file": "assets/flora_meadow_tuft_lod1.glb",
+          "tris": 73,
+          "bytes": 8924
+        },
+        "LOD2": {
+          "file": "assets/flora_meadow_tuft_lod2.glb",
+          "tris": 45,
+          "bytes": 7032
+        }
+      }
+    },
+    {
+      "name": "rock_river_boulder",
+      "bbox_min_m": [
+        -0.6087,
+        0.0,
+        -0.517
+      ],
+      "bbox_max_m": [
+        0.731,
+        0.6149,
+        0.4221
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/rock_river_boulder_lod0.glb",
+          "tris": 240,
+          "bytes": 21652
+        },
+        "LOD1": {
+          "file": "assets/rock_river_boulder_lod1.glb",
+          "tris": 132,
+          "bytes": 13248
+        },
+        "LOD2": {
+          "file": "assets/rock_river_boulder_lod2.glb",
+          "tris": 72,
+          "bytes": 8568
+        }
+      }
+    },
+    {
+      "name": "rock_coastal_stack",
+      "bbox_min_m": [
+        -1.0995,
+        0.0,
+        -0.9021
+      ],
+      "bbox_max_m": [
+        1.2531,
+        1.7434,
+        0.8268
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/rock_coastal_stack_lod0.glb",
+          "tris": 432,
+          "bytes": 29340
+        },
+        "LOD1": {
+          "file": "assets/rock_coastal_stack_lod1.glb",
+          "tris": 224,
+          "bytes": 19580
+        },
+        "LOD2": {
+          "file": "assets/rock_coastal_stack_lod2.glb",
+          "tris": 119,
+          "bytes": 11388
+        }
+      }
+    },
+    {
+      "name": "prop_timber_bridge",
+      "bbox_min_m": [
+        -2.54,
+        0.0,
+        -0.885
+      ],
+      "bbox_max_m": [
+        2.54,
+        1.6276,
+        0.885
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/prop_timber_bridge_lod0.glb",
+          "tris": 516,
+          "bytes": 30772
+        },
+        "LOD1": {
+          "file": "assets/prop_timber_bridge_lod1.glb",
+          "tris": 318,
+          "bytes": 24168
+        },
+        "LOD2": {
+          "file": "assets/prop_timber_bridge_lod2.glb",
+          "tris": 196,
+          "bytes": 17624
+        }
+      }
+    },
+    {
+      "name": "prop_wooden_jetty",
+      "bbox_min_m": [
+        -2.1,
+        0.0,
+        -0.675
+      ],
+      "bbox_max_m": [
+        2.1,
+        1.39,
+        0.675
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/prop_wooden_jetty_lod0.glb",
+          "tris": 300,
+          "bytes": 19116
+        },
+        "LOD1": {
+          "file": "assets/prop_wooden_jetty_lod1.glb",
+          "tris": 194,
+          "bytes": 14792
+        },
+        "LOD2": {
+          "file": "assets/prop_wooden_jetty_lod2.glb",
+          "tris": 124,
+          "bytes": 12160
+        }
+      }
+    },
+    {
+      "name": "hero_hearth_lodge",
+      "bbox_min_m": [
+        -1.85,
+        0.0,
+        -1.48
+      ],
+      "bbox_max_m": [
+        1.85,
+        3.28,
+        1.7063
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/hero_hearth_lodge_lod0.glb",
+          "tris": 248,
+          "bytes": 18640
+        },
+        "LOD1": {
+          "file": "assets/hero_hearth_lodge_lod1.glb",
+          "tris": 160,
+          "bytes": 15360
+        },
+        "LOD2": {
+          "file": "assets/hero_hearth_lodge_lod2.glb",
+          "tris": 104,
+          "bytes": 12716
+        }
+      }
+    },
+    {
+      "name": "hero_campfire_ring",
+      "bbox_min_m": [
+        -0.6698,
+        0.0,
+        -0.6523
+      ],
+      "bbox_max_m": [
+        0.707,
+        0.3498,
+        0.6682
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/hero_campfire_ring_lod0.glb",
+          "tris": 940,
+          "bytes": 74972
+        },
+        "LOD1": {
+          "file": "assets/hero_campfire_ring_lod1.glb",
+          "tris": 516,
+          "bytes": 41928
+        },
+        "LOD2": {
+          "file": "assets/hero_campfire_ring_lod2.glb",
+          "tris": 300,
+          "bytes": 26272
+        }
+      }
+    },
+    {
+      "name": "hero_supply_cart",
+      "bbox_min_m": [
+        -0.58,
+        0.0,
+        -0.475
+      ],
+      "bbox_max_m": [
+        1.2112,
+        0.82,
+        0.475
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/hero_supply_cart_lod0.glb",
+          "tris": 248,
+          "bytes": 17652
+        },
+        "LOD1": {
+          "file": "assets/hero_supply_cart_lod1.glb",
+          "tris": 148,
+          "bytes": 12992
+        },
+        "LOD2": {
+          "file": "assets/hero_supply_cart_lod2.glb",
+          "tris": 88,
+          "bytes": 9504
+        }
+      }
+    },
+    {
+      "name": "hero_sunlit_menhir",
+      "bbox_min_m": [
+        -0.6098,
+        0.0,
+        -0.4535
+      ],
+      "bbox_max_m": [
+        0.7286,
+        2.2447,
+        0.419
+      ],
+      "min_y_grounded": true,
+      "dielectric_metallic_zero": true,
+      "lods": {
+        "LOD0": {
+          "file": "assets/hero_sunlit_menhir_lod0.glb",
+          "tris": 310,
+          "bytes": 23752
+        },
+        "LOD1": {
+          "file": "assets/hero_sunlit_menhir_lod1.glb",
+          "tris": 170,
+          "bytes": 16224
+        },
+        "LOD2": {
+          "file": "assets/hero_sunlit_menhir_lod2.glb",
+          "tris": 92,
+          "bytes": 10124
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,4062 @@
+{
+  "schema_version": "1.0.0",
+  "grid_size": [
+    12,
+    12
+  ],
+  "tile_pitch_m": 4.0,
+  "world_size_m": [
+    48.0,
+    48.0
+  ],
+  "tile_count": 144,
+  "unique_signature_count": 144,
+  "all_144_unique": true,
+  "breathing_room_tiles": 58,
+  "breathing_room_ratio": 0.4028,
+  "total_prop_instances": 124,
+  "tiles": [
+    {
+      "tx": 0,
+      "tz": 0,
+      "center_world": [
+        -22.0,
+        3.2265,
+        -22.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 3.2265,
+      "slope": 0.3387,
+      "river_distance_m": 29.134,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "limestone_foothills|h323|s34|r291|tree_golden_larch@6"
+    },
+    {
+      "tx": 1,
+      "tz": 0,
+      "center_world": [
+        -18.0,
+        3.535,
+        -22.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.535,
+      "slope": 0.24,
+      "river_distance_m": 26.386,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h354|s24|r264|mountain_mesa_cliff@5"
+    },
+    {
+      "tx": 2,
+      "tz": 0,
+      "center_world": [
+        -14.0,
+        2.9432,
+        -22.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 2.9432,
+      "slope": 0.3089,
+      "river_distance_m": 23.886,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "limestone_foothills|h294|s31|r239|tree_golden_larch@21,tree_nordic_pine_tall@10"
+    },
+    {
+      "tx": 3,
+      "tz": 0,
+      "center_world": [
+        -10.0,
+        2.4282,
+        -22.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 2.4282,
+      "slope": 0.194,
+      "river_distance_m": 21.627,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "limestone_foothills|h243|s19|r216|hill_limestone_outcrop@14"
+    },
+    {
+      "tx": 4,
+      "tz": 0,
+      "center_world": [
+        -6.0,
+        2.7754,
+        -22.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 2.7754,
+      "slope": 0.2454,
+      "river_distance_m": 19.389,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "limestone_foothills|h278|s25|r194|tree_nordic_pine_tall@11"
+    },
+    {
+      "tx": 5,
+      "tz": 0,
+      "center_world": [
+        -2.0,
+        3.5554,
+        -22.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.5554,
+      "slope": 0.1162,
+      "river_distance_m": 17.071,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h356|s12|r171|hill_meadow_tor@2"
+    },
+    {
+      "tx": 6,
+      "tz": 0,
+      "center_world": [
+        2.0,
+        3.7661,
+        -22.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.7661,
+      "slope": 0.2214,
+      "river_distance_m": 14.592,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h377|s22|r146|hill_limestone_outcrop@12"
+    },
+    {
+      "tx": 7,
+      "tz": 0,
+      "center_world": [
+        6.0,
+        4.7024,
+        -22.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 4.7024,
+      "slope": 0.4038,
+      "river_distance_m": 11.888,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h470|s40|r119|mountain_ridge_spire@4"
+    },
+    {
+      "tx": 8,
+      "tz": 0,
+      "center_world": [
+        10.0,
+        5.1221,
+        -22.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 5.1221,
+      "slope": 0.3976,
+      "river_distance_m": 8.993,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "alpine_ridge|h512|s40|r90|open"
+    },
+    {
+      "tx": 9,
+      "tz": 0,
+      "center_world": [
+        14.0,
+        5.3379,
+        -22.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 5.3379,
+      "slope": 0.4539,
+      "river_distance_m": 5.947,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h534|s45|r59|mountain_snow_dome@7"
+    },
+    {
+      "tx": 10,
+      "tz": 0,
+      "center_world": [
+        18.0,
+        4.714,
+        -22.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 4.714,
+      "slope": 0.5518,
+      "river_distance_m": 2.866,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "alpine_ridge|h471|s55|r29|open"
+    },
+    {
+      "tx": 11,
+      "tz": 0,
+      "center_world": [
+        22.0,
+        3.2272,
+        -22.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 3.2272,
+      "slope": 1.3736,
+      "river_distance_m": 2.263,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "limestone_foothills|h323|s137|r23|tree_nordic_pine_tall@6"
+    },
+    {
+      "tx": 0,
+      "tz": 1,
+      "center_world": [
+        -22.0,
+        3.4184,
+        -18.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 3.4184,
+      "slope": 0.1567,
+      "river_distance_m": 26.466,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "limestone_foothills|h342|s16|r265|mountain_ridge_spire@10"
+    },
+    {
+      "tx": 1,
+      "tz": 1,
+      "center_world": [
+        -18.0,
+        3.7521,
+        -18.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.7521,
+      "slope": 0.1037,
+      "river_distance_m": 23.478,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h375|s10|r235|hill_limestone_outcrop@3"
+    },
+    {
+      "tx": 2,
+      "tz": 1,
+      "center_world": [
+        -14.0,
+        3.5328,
+        -18.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.5328,
+      "slope": 0.1204,
+      "river_distance_m": 20.744,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h353|s12|r207|hill_meadow_tor@19"
+    },
+    {
+      "tx": 3,
+      "tz": 1,
+      "center_world": [
+        -10.0,
+        2.5888,
+        -18.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 2.5888,
+      "slope": 0.2318,
+      "river_distance_m": 18.303,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "limestone_foothills|h259|s23|r183|tree_nordic_pine_tall@21,tree_nordic_pine_tall@9"
+    },
+    {
+      "tx": 4,
+      "tz": 1,
+      "center_world": [
+        -6.0,
+        2.2058,
+        -18.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 2.2058,
+      "slope": 0.2994,
+      "river_distance_m": 16.099,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "nordic_forest|h221|s30|r161|tree_nordic_pine_broad@16"
+    },
+    {
+      "tx": 5,
+      "tz": 1,
+      "center_world": [
+        -2.0,
+        2.8728,
+        -18.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 2.8728,
+      "slope": 0.444,
+      "river_distance_m": 13.813,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "limestone_foothills|h287|s44|r138|tree_golden_larch@18,tree_nordic_pine_tall@20"
+    },
+    {
+      "tx": 6,
+      "tz": 1,
+      "center_world": [
+        2.0,
+        3.5327,
+        -18.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.5327,
+      "slope": 0.4436,
+      "river_distance_m": 11.478,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h353|s44|r115|tree_nordic_pine_tall@6"
+    },
+    {
+      "tx": 7,
+      "tz": 1,
+      "center_world": [
+        6.0,
+        4.6787,
+        -18.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 4.6787,
+      "slope": 0.4299,
+      "river_distance_m": 8.95,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h468|s43|r89|hill_limestone_outcrop@20"
+    },
+    {
+      "tx": 8,
+      "tz": 1,
+      "center_world": [
+        10.0,
+        5.4459,
+        -18.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 5.4459,
+      "slope": 0.1594,
+      "river_distance_m": 6.231,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h545|s16|r62|hill_limestone_outcrop@2"
+    },
+    {
+      "tx": 9,
+      "tz": 1,
+      "center_world": [
+        14.0,
+        5.824,
+        -18.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 5.824,
+      "slope": 0.1513,
+      "river_distance_m": 3.345,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "alpine_ridge|h582|s15|r33|open"
+    },
+    {
+      "tx": 10,
+      "tz": 1,
+      "center_world": [
+        18.0,
+        -0.5729,
+        -18.0
+      ],
+      "biome": "river_channel",
+      "elevation_m": -0.5729,
+      "slope": 0.0147,
+      "river_distance_m": 0.313,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "river_channel|h-57|s1|r3|open"
+    },
+    {
+      "tx": 11,
+      "tz": 1,
+      "center_world": [
+        22.0,
+        4.9239,
+        -18.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 4.9239,
+      "slope": 0.3624,
+      "river_distance_m": 2.767,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "alpine_ridge|h492|s36|r28|open"
+    },
+    {
+      "tx": 0,
+      "tz": 2,
+      "center_world": [
+        -22.0,
+        3.275,
+        -14.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 3.275,
+      "slope": 0.2988,
+      "river_distance_m": 24.091,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "limestone_foothills|h328|s30|r241|tree_golden_larch@1,tree_nordic_pine_tall@6"
+    },
+    {
+      "tx": 1,
+      "tz": 2,
+      "center_world": [
+        -18.0,
+        3.6187,
+        -14.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.6187,
+      "slope": 0.1984,
+      "river_distance_m": 20.846,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h362|s20|r208|tree_nordic_pine_tall@5"
+    },
+    {
+      "tx": 2,
+      "tz": 2,
+      "center_world": [
+        -14.0,
+        3.0286,
+        -14.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 3.0286,
+      "slope": 0.352,
+      "river_distance_m": 17.821,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "limestone_foothills|h303|s35|r178|tree_nordic_pine_tall@12,tree_nordic_pine_tall@13"
+    },
+    {
+      "tx": 3,
+      "tz": 2,
+      "center_world": [
+        -10.0,
+        2.0592,
+        -14.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 2.0592,
+      "slope": 0.2995,
+      "river_distance_m": 15.112,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h206|s30|r151|tree_nordic_pine_broad@17,tree_silver_birch@22"
+    },
+    {
+      "tx": 4,
+      "tz": 2,
+      "center_world": [
+        -6.0,
+        1.263,
+        -14.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.263,
+      "slope": 0.1433,
+      "river_distance_m": 12.743,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h126|s14|r127|tree_golden_larch@12,tree_nordic_pine_tall@0"
+    },
+    {
+      "tx": 5,
+      "tz": 2,
+      "center_world": [
+        -2.0,
+        1.2761,
+        -14.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.2761,
+      "slope": 0.2181,
+      "river_distance_m": 10.554,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h128|s22|r106|tree_golden_larch@9,tree_nordic_pine_tall@10"
+    },
+    {
+      "tx": 6,
+      "tz": 2,
+      "center_world": [
+        2.0,
+        1.7111,
+        -14.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.7111,
+      "slope": 0.4017,
+      "river_distance_m": 8.237,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "rolling_meadow|h171|s40|r82|open"
+    },
+    {
+      "tx": 7,
+      "tz": 2,
+      "center_world": [
+        6.0,
+        3.1482,
+        -14.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 3.1482,
+      "slope": 0.5016,
+      "river_distance_m": 5.871,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "limestone_foothills|h315|s50|r59|rock_river_boulder@2,tree_golden_larch@18"
+    },
+    {
+      "tx": 8,
+      "tz": 2,
+      "center_world": [
+        10.0,
+        4.5395,
+        -14.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 4.5395,
+      "slope": 0.322,
+      "river_distance_m": 3.304,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h454|s32|r33|hill_limestone_outcrop@9"
+    },
+    {
+      "tx": 9,
+      "tz": 2,
+      "center_world": [
+        14.0,
+        -0.6051,
+        -14.0
+      ],
+      "biome": "river_channel",
+      "elevation_m": -0.6051,
+      "slope": 0.4787,
+      "river_distance_m": 0.575,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "river_channel|h-61|s48|r6|open"
+    },
+    {
+      "tx": 10,
+      "tz": 2,
+      "center_world": [
+        18.0,
+        5.0917,
+        -14.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 5.0917,
+      "slope": 2.3801,
+      "river_distance_m": 2.303,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "alpine_ridge|h509|s238|r23|open"
+    },
+    {
+      "tx": 11,
+      "tz": 2,
+      "center_world": [
+        22.0,
+        4.7833,
+        -14.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 4.7833,
+      "slope": 0.4773,
+      "river_distance_m": 5.322,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h478|s48|r53|mountain_mesa_cliff@13"
+    },
+    {
+      "tx": 0,
+      "tz": 3,
+      "center_world": [
+        -22.0,
+        2.0747,
+        -10.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 2.0747,
+      "slope": 0.3914,
+      "river_distance_m": 22.08,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "nordic_forest|h207|s39|r221|hill_limestone_outcrop@8"
+    },
+    {
+      "tx": 1,
+      "tz": 3,
+      "center_world": [
+        -18.0,
+        2.4899,
+        -10.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 2.4899,
+      "slope": 0.3947,
+      "river_distance_m": 18.576,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "limestone_foothills|h249|s39|r186|tree_nordic_pine_tall@22,tree_nordic_pine_tall@6"
+    },
+    {
+      "tx": 2,
+      "tz": 3,
+      "center_world": [
+        -14.0,
+        2.0206,
+        -10.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 2.0206,
+      "slope": 0.3636,
+      "river_distance_m": 15.238,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h202|s36|r152|tree_golden_larch@18,tree_nordic_pine_tall@4"
+    },
+    {
+      "tx": 3,
+      "tz": 3,
+      "center_world": [
+        -10.0,
+        1.3574,
+        -10.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.3574,
+      "slope": 0.2162,
+      "river_distance_m": 12.166,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h136|s22|r122|tree_nordic_pine_broad@20,tree_nordic_pine_tall@0"
+    },
+    {
+      "tx": 4,
+      "tz": 3,
+      "center_world": [
+        -6.0,
+        1.0773,
+        -10.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.0773,
+      "slope": 0.0064,
+      "river_distance_m": 9.488,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "rolling_meadow|h108|s1|r95|flora_meadow_tuft@7,tree_nordic_pine_tall@5"
+    },
+    {
+      "tx": 5,
+      "tz": 3,
+      "center_world": [
+        -2.0,
+        1.1101,
+        -10.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.1101,
+      "slope": 0.0246,
+      "river_distance_m": 7.206,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h111|s2|r72|tree_silver_birch@19"
+    },
+    {
+      "tx": 6,
+      "tz": 3,
+      "center_world": [
+        2.0,
+        1.2516,
+        -10.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.2516,
+      "slope": 0.1197,
+      "river_distance_m": 4.974,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h125|s12|r50|tree_golden_larch@21"
+    },
+    {
+      "tx": 7,
+      "tz": 3,
+      "center_world": [
+        6.0,
+        1.8864,
+        -10.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.8864,
+      "slope": 1.1384,
+      "river_distance_m": 2.659,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h189|s114|r27|tree_silver_birch@10"
+    },
+    {
+      "tx": 8,
+      "tz": 3,
+      "center_world": [
+        10.0,
+        -0.6408,
+        -10.0
+      ],
+      "biome": "river_channel",
+      "elevation_m": -0.6408,
+      "slope": 0.0061,
+      "river_distance_m": 0.252,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "river_channel|h-64|s1|r3|open"
+    },
+    {
+      "tx": 9,
+      "tz": 3,
+      "center_world": [
+        14.0,
+        3.3615,
+        -10.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 3.3615,
+      "slope": 1.9474,
+      "river_distance_m": 2.343,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "limestone_foothills|h336|s195|r23|tree_golden_larch@0"
+    },
+    {
+      "tx": 10,
+      "tz": 3,
+      "center_world": [
+        18.0,
+        4.1374,
+        -10.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 4.1374,
+      "slope": 0.2988,
+      "river_distance_m": 5.082,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h414|s30|r51|hill_limestone_outcrop@11"
+    },
+    {
+      "tx": 11,
+      "tz": 3,
+      "center_world": [
+        22.0,
+        3.6935,
+        -10.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.6935,
+      "slope": 0.2917,
+      "river_distance_m": 7.954,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "alpine_ridge|h369|s29|r80|open"
+    },
+    {
+      "tx": 0,
+      "tz": 4,
+      "center_world": [
+        -22.0,
+        1.1144,
+        -6.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.1144,
+      "slope": 0.0603,
+      "river_distance_m": 20.362,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h111|s6|r204|tree_nordic_pine_broad@18,tree_nordic_pine_tall@12"
+    },
+    {
+      "tx": 1,
+      "tz": 4,
+      "center_world": [
+        -18.0,
+        1.1714,
+        -6.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.1714,
+      "slope": 0.1735,
+      "river_distance_m": 16.758,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h117|s17|r168|tree_nordic_pine_broad@0,tree_silver_birch@6"
+    },
+    {
+      "tx": 2,
+      "tz": 4,
+      "center_world": [
+        -14.0,
+        1.1053,
+        -6.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.1053,
+      "slope": 0.0842,
+      "river_distance_m": 13.136,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h111|s8|r131|tree_golden_larch@5,tree_nordic_pine_tall@9"
+    },
+    {
+      "tx": 3,
+      "tz": 4,
+      "center_world": [
+        -10.0,
+        1.1189,
+        -6.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.1189,
+      "slope": 0.0063,
+      "river_distance_m": 9.669,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "nordic_forest|h112|s1|r97|tree_golden_larch@12"
+    },
+    {
+      "tx": 4,
+      "tz": 4,
+      "center_world": [
+        -6.0,
+        1.0475,
+        -6.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.0475,
+      "slope": 0.021,
+      "river_distance_m": 6.512,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "rolling_meadow|h105|s2|r65|open"
+    },
+    {
+      "tx": 5,
+      "tz": 4,
+      "center_world": [
+        -2.0,
+        1.0421,
+        -6.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.0421,
+      "slope": 0.0493,
+      "river_distance_m": 3.889,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "sunlit_meadow|h104|s5|r39|rock_river_boulder@20"
+    },
+    {
+      "tx": 6,
+      "tz": 4,
+      "center_world": [
+        2.0,
+        -0.177,
+        -6.0
+      ],
+      "biome": "river_channel",
+      "elevation_m": -0.177,
+      "slope": 0.9106,
+      "river_distance_m": 1.678,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "river_channel|h-18|s91|r17|open"
+    },
+    {
+      "tx": 7,
+      "tz": 4,
+      "center_world": [
+        6.0,
+        -0.674,
+        -6.0
+      ],
+      "biome": "river_channel",
+      "elevation_m": -0.674,
+      "slope": 0.067,
+      "river_distance_m": 0.604,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "river_channel|h-67|s7|r6|open"
+    },
+    {
+      "tx": 8,
+      "tz": 4,
+      "center_world": [
+        10.0,
+        1.8268,
+        -6.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.8268,
+      "slope": 0.3819,
+      "river_distance_m": 2.927,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h183|s38|r29|tree_silver_birch@15"
+    },
+    {
+      "tx": 9,
+      "tz": 4,
+      "center_world": [
+        14.0,
+        2.369,
+        -6.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 2.369,
+      "slope": 0.3666,
+      "river_distance_m": 5.377,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "limestone_foothills|h237|s37|r54|tree_nordic_pine_tall@16,tree_nordic_pine_tall@8"
+    },
+    {
+      "tx": 10,
+      "tz": 4,
+      "center_world": [
+        18.0,
+        3.455,
+        -6.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.455,
+      "slope": 0.1312,
+      "river_distance_m": 7.992,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h345|s13|r80|hill_limestone_outcrop@8"
+    },
+    {
+      "tx": 11,
+      "tz": 4,
+      "center_world": [
+        22.0,
+        3.5018,
+        -6.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.5018,
+      "slope": 0.1777,
+      "river_distance_m": 10.738,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h350|s18|r107|mountain_twin_peak@9"
+    },
+    {
+      "tx": 0,
+      "tz": 5,
+      "center_world": [
+        -22.0,
+        1.1072,
+        -2.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.1072,
+      "slope": 0.0315,
+      "river_distance_m": 18.21,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h111|s3|r182|tree_golden_larch@20,tree_nordic_pine_tall@12"
+    },
+    {
+      "tx": 1,
+      "tz": 5,
+      "center_world": [
+        -18.0,
+        1.0463,
+        -2.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.0463,
+      "slope": 0.0301,
+      "river_distance_m": 14.935,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h105|s3|r149|tree_nordic_pine_tall@18,tree_silver_birch@2"
+    },
+    {
+      "tx": 2,
+      "tz": 5,
+      "center_world": [
+        -14.0,
+        1.1004,
+        -2.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.1004,
+      "slope": 0.0225,
+      "river_distance_m": 11.423,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "nordic_forest|h110|s2|r114|tree_nordic_pine_broad@14"
+    },
+    {
+      "tx": 3,
+      "tz": 5,
+      "center_world": [
+        -10.0,
+        1.1329,
+        -2.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.1329,
+      "slope": 0.0146,
+      "river_distance_m": 7.83,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "nordic_forest|h113|s1|r78|tree_nordic_pine_tall@21"
+    },
+    {
+      "tx": 4,
+      "tz": 5,
+      "center_world": [
+        -6.0,
+        1.038,
+        -2.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.038,
+      "slope": 0.0673,
+      "river_distance_m": 4.192,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h104|s7|r42|open"
+    },
+    {
+      "tx": 5,
+      "tz": 5,
+      "center_world": [
+        -2.0,
+        -0.7285,
+        -2.0
+      ],
+      "biome": "river_channel",
+      "elevation_m": -0.7285,
+      "slope": 0.0998,
+      "river_distance_m": 0.863,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "river_channel|h-73|s10|r9|open"
+    },
+    {
+      "tx": 6,
+      "tz": 5,
+      "center_world": [
+        2.0,
+        -0.2236,
+        -2.0
+      ],
+      "biome": "river_channel",
+      "elevation_m": -0.2236,
+      "slope": 0.9233,
+      "river_distance_m": 1.679,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "river_channel|h-22|s92|r17|open"
+    },
+    {
+      "tx": 7,
+      "tz": 5,
+      "center_world": [
+        6.0,
+        1.3488,
+        -2.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.3488,
+      "slope": 0.0234,
+      "river_distance_m": 3.867,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h135|s2|r39|open"
+    },
+    {
+      "tx": 8,
+      "tz": 5,
+      "center_world": [
+        10.0,
+        1.477,
+        -2.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.477,
+      "slope": 0.0521,
+      "river_distance_m": 6.179,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h148|s5|r62|open"
+    },
+    {
+      "tx": 9,
+      "tz": 5,
+      "center_world": [
+        14.0,
+        2.2453,
+        -2.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 2.2453,
+      "slope": 0.4633,
+      "river_distance_m": 8.522,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h225|s46|r85|tree_nordic_pine_broad@2,tree_nordic_pine_tall@8"
+    },
+    {
+      "tx": 10,
+      "tz": 5,
+      "center_world": [
+        18.0,
+        3.9361,
+        -2.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.9361,
+      "slope": 0.3141,
+      "river_distance_m": 11.01,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h394|s31|r110|hill_meadow_tor@5"
+    },
+    {
+      "tx": 11,
+      "tz": 5,
+      "center_world": [
+        22.0,
+        3.9846,
+        -2.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.9846,
+      "slope": 0.1015,
+      "river_distance_m": 13.642,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "alpine_ridge|h398|s10|r136|open"
+    },
+    {
+      "tx": 0,
+      "tz": 6,
+      "center_world": [
+        -22.0,
+        1.2033,
+        2.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.2033,
+      "slope": 0.0162,
+      "river_distance_m": 15.579,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h120|s2|r156|tree_silver_birch@5"
+    },
+    {
+      "tx": 1,
+      "tz": 6,
+      "center_world": [
+        -18.0,
+        1.191,
+        2.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.191,
+      "slope": 0.0425,
+      "river_distance_m": 12.571,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "rolling_meadow|h119|s4|r126|open"
+    },
+    {
+      "tx": 2,
+      "tz": 6,
+      "center_world": [
+        -14.0,
+        1.1474,
+        2.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.1474,
+      "slope": 0.0275,
+      "river_distance_m": 9.436,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "rolling_meadow|h115|s3|r94|open"
+    },
+    {
+      "tx": 3,
+      "tz": 6,
+      "center_world": [
+        -10.0,
+        1.1372,
+        2.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.1372,
+      "slope": 0.0346,
+      "river_distance_m": 5.999,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h114|s3|r60|tree_silver_birch@19"
+    },
+    {
+      "tx": 4,
+      "tz": 6,
+      "center_world": [
+        -6.0,
+        -0.0336,
+        2.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": -0.0336,
+      "slope": 0.7639,
+      "river_distance_m": 2.486,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "sunlit_meadow|h-3|s76|r25|prop_timber_bridge@22"
+    },
+    {
+      "tx": 5,
+      "tz": 6,
+      "center_world": [
+        -2.0,
+        -0.7395,
+        2.0
+      ],
+      "biome": "river_channel",
+      "elevation_m": -0.7395,
+      "slope": 0.2153,
+      "river_distance_m": 1.096,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "river_channel|h-74|s22|r11|open"
+    },
+    {
+      "tx": 6,
+      "tz": 6,
+      "center_world": [
+        2.0,
+        1.3886,
+        2.0
+      ],
+      "biome": "settlement_hearth",
+      "elevation_m": 1.3886,
+      "slope": 0.0042,
+      "river_distance_m": 4.747,
+      "is_breathing_room": false,
+      "prop_count": 3,
+      "signature": "settlement_hearth|h139|s0|r47|hero_campfire_ring@1,hero_hearth_lodge@21,hero_supply_cart@9"
+    },
+    {
+      "tx": 7,
+      "tz": 6,
+      "center_world": [
+        6.0,
+        1.349,
+        2.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.349,
+      "slope": 0.088,
+      "river_distance_m": 7.214,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "sunlit_meadow|h135|s9|r72|hero_sunlit_menhir@14"
+    },
+    {
+      "tx": 8,
+      "tz": 6,
+      "center_world": [
+        10.0,
+        1.3138,
+        2.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.3138,
+      "slope": 0.0932,
+      "river_distance_m": 9.44,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h131|s9|r94|open"
+    },
+    {
+      "tx": 9,
+      "tz": 6,
+      "center_world": [
+        14.0,
+        2.275,
+        2.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 2.275,
+      "slope": 0.5085,
+      "river_distance_m": 11.756,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h227|s51|r118|tree_golden_larch@0,tree_nordic_pine_tall@5"
+    },
+    {
+      "tx": 10,
+      "tz": 6,
+      "center_world": [
+        18.0,
+        4.0331,
+        2.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 4.0331,
+      "slope": 0.2764,
+      "river_distance_m": 14.127,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "alpine_ridge|h403|s28|r141|open"
+    },
+    {
+      "tx": 11,
+      "tz": 6,
+      "center_world": [
+        22.0,
+        4.1567,
+        2.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 4.1567,
+      "slope": 0.1798,
+      "river_distance_m": 16.647,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h416|s18|r166|mountain_snow_dome@16"
+    },
+    {
+      "tx": 0,
+      "tz": 7,
+      "center_world": [
+        -22.0,
+        1.2463,
+        6.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.2463,
+      "slope": 0.0167,
+      "river_distance_m": 12.879,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h125|s2|r129|rock_coastal_stack@2"
+    },
+    {
+      "tx": 1,
+      "tz": 7,
+      "center_world": [
+        -18.0,
+        1.219,
+        6.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.219,
+      "slope": 0.0618,
+      "river_distance_m": 9.933,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h122|s6|r99|tree_silver_birch@18"
+    },
+    {
+      "tx": 2,
+      "tz": 7,
+      "center_world": [
+        -14.0,
+        1.1814,
+        6.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.1814,
+      "slope": 0.081,
+      "river_distance_m": 6.929,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h118|s8|r69|tree_golden_larch@16"
+    },
+    {
+      "tx": 3,
+      "tz": 7,
+      "center_world": [
+        -10.0,
+        0.7233,
+        6.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 0.7233,
+      "slope": 0.6114,
+      "river_distance_m": 3.847,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "rolling_meadow|h72|s61|r38|rock_river_boulder@4,tree_silver_birch@23"
+    },
+    {
+      "tx": 4,
+      "tz": 7,
+      "center_world": [
+        -6.0,
+        -0.8046,
+        6.0
+      ],
+      "biome": "river_channel",
+      "elevation_m": -0.8046,
+      "slope": 0.008,
+      "river_distance_m": 0.539,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "river_channel|h-80|s1|r5|open"
+    },
+    {
+      "tx": 5,
+      "tz": 7,
+      "center_world": [
+        -2.0,
+        0.21,
+        6.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 0.21,
+      "slope": 0.7354,
+      "river_distance_m": 2.939,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h21|s74|r29|open"
+    },
+    {
+      "tx": 6,
+      "tz": 7,
+      "center_world": [
+        2.0,
+        1.2817,
+        6.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.2817,
+      "slope": 0.1742,
+      "river_distance_m": 6.45,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h128|s17|r64|open"
+    },
+    {
+      "tx": 7,
+      "tz": 7,
+      "center_world": [
+        6.0,
+        1.1373,
+        6.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.1373,
+      "slope": 0.048,
+      "river_distance_m": 10.028,
+      "is_breathing_room": true,
+      "prop_count": 1,
+      "signature": "sunlit_meadow|h114|s5|r100|flora_meadow_tuft@23"
+    },
+    {
+      "tx": 8,
+      "tz": 7,
+      "center_world": [
+        10.0,
+        1.2609,
+        6.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.2609,
+      "slope": 0.0577,
+      "river_distance_m": 12.743,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h126|s6|r127|open"
+    },
+    {
+      "tx": 9,
+      "tz": 7,
+      "center_world": [
+        14.0,
+        1.9762,
+        6.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.9762,
+      "slope": 0.4099,
+      "river_distance_m": 15.02,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h198|s41|r150|tree_golden_larch@21,tree_nordic_pine_tall@0"
+    },
+    {
+      "tx": 10,
+      "tz": 7,
+      "center_world": [
+        18.0,
+        3.5626,
+        6.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.5626,
+      "slope": 0.3506,
+      "river_distance_m": 17.337,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h356|s35|r173|tree_nordic_pine_tall@16"
+    },
+    {
+      "tx": 11,
+      "tz": 7,
+      "center_world": [
+        22.0,
+        3.7789,
+        6.0
+      ],
+      "biome": "alpine_ridge",
+      "elevation_m": 3.7789,
+      "slope": 0.3182,
+      "river_distance_m": 19.74,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "alpine_ridge|h378|s32|r197|hill_limestone_outcrop@11"
+    },
+    {
+      "tx": 0,
+      "tz": 8,
+      "center_world": [
+        -22.0,
+        -1.4817,
+        10.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.4817,
+      "slope": 0.664,
+      "river_distance_m": 10.166,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-148|s66|r102|open"
+    },
+    {
+      "tx": 1,
+      "tz": 8,
+      "center_world": [
+        -18.0,
+        -1.6924,
+        10.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.6924,
+      "slope": 0.035,
+      "river_distance_m": 7.225,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-169|s4|r72|open"
+    },
+    {
+      "tx": 2,
+      "tz": 8,
+      "center_world": [
+        -14.0,
+        -1.6149,
+        10.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.6149,
+      "slope": 0.0264,
+      "river_distance_m": 4.286,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "coastal_bay|h-161|s3|r43|rock_river_boulder@12"
+    },
+    {
+      "tx": 3,
+      "tz": 8,
+      "center_world": [
+        -10.0,
+        -1.4242,
+        10.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.4242,
+      "slope": 0.3504,
+      "river_distance_m": 1.285,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-142|s35|r13|open"
+    },
+    {
+      "tx": 4,
+      "tz": 8,
+      "center_world": [
+        -6.0,
+        -0.6607,
+        10.0
+      ],
+      "biome": "river_channel",
+      "elevation_m": -0.6607,
+      "slope": 0.4313,
+      "river_distance_m": 1.77,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "river_channel|h-66|s43|r18|open"
+    },
+    {
+      "tx": 5,
+      "tz": 8,
+      "center_world": [
+        -2.0,
+        1.032,
+        10.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.032,
+      "slope": 0.0231,
+      "river_distance_m": 4.985,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h103|s2|r50|open"
+    },
+    {
+      "tx": 6,
+      "tz": 8,
+      "center_world": [
+        2.0,
+        1.0219,
+        10.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.0219,
+      "slope": 0.0413,
+      "river_distance_m": 8.383,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h102|s4|r84|open"
+    },
+    {
+      "tx": 7,
+      "tz": 8,
+      "center_world": [
+        6.0,
+        1.1972,
+        10.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.1972,
+      "slope": 0.1135,
+      "river_distance_m": 11.878,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h120|s11|r119|open"
+    },
+    {
+      "tx": 8,
+      "tz": 8,
+      "center_world": [
+        10.0,
+        1.5984,
+        10.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.5984,
+      "slope": 0.1688,
+      "river_distance_m": 15.388,
+      "is_breathing_room": false,
+      "prop_count": 3,
+      "signature": "nordic_forest|h160|s17|r154|tree_nordic_pine_broad@4,tree_nordic_pine_tall@20,tree_silver_birch@21"
+    },
+    {
+      "tx": 9,
+      "tz": 8,
+      "center_world": [
+        14.0,
+        1.8549,
+        10.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.8549,
+      "slope": 0.1537,
+      "river_distance_m": 18.289,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h185|s15|r183|tree_nordic_pine_broad@20,tree_silver_birch@4"
+    },
+    {
+      "tx": 10,
+      "tz": 8,
+      "center_world": [
+        18.0,
+        2.6825,
+        10.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 2.6825,
+      "slope": 0.2468,
+      "river_distance_m": 20.596,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "limestone_foothills|h268|s25|r206|tree_golden_larch@13,tree_nordic_pine_tall@23"
+    },
+    {
+      "tx": 11,
+      "tz": 8,
+      "center_world": [
+        22.0,
+        2.8267,
+        10.0
+      ],
+      "biome": "limestone_foothills",
+      "elevation_m": 2.8267,
+      "slope": 0.3123,
+      "river_distance_m": 22.926,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "limestone_foothills|h283|s31|r229|tree_nordic_pine_tall@12"
+    },
+    {
+      "tx": 0,
+      "tz": 9,
+      "center_world": [
+        -22.0,
+        -1.5741,
+        14.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.5741,
+      "slope": 0.0416,
+      "river_distance_m": 7.533,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "coastal_bay|h-157|s4|r75|rock_coastal_stack@0"
+    },
+    {
+      "tx": 1,
+      "tz": 9,
+      "center_world": [
+        -18.0,
+        -1.6617,
+        14.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.6617,
+      "slope": 0.0365,
+      "river_distance_m": 4.518,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-166|s4|r45|open"
+    },
+    {
+      "tx": 2,
+      "tz": 9,
+      "center_world": [
+        -14.0,
+        -1.5896,
+        14.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.5896,
+      "slope": 0.018,
+      "river_distance_m": 1.571,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-159|s2|r16|open"
+    },
+    {
+      "tx": 3,
+      "tz": 9,
+      "center_world": [
+        -10.0,
+        -1.6031,
+        14.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.6031,
+      "slope": 0.0122,
+      "river_distance_m": 1.363,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "coastal_bay|h-160|s1|r14|prop_wooden_jetty@1"
+    },
+    {
+      "tx": 4,
+      "tz": 9,
+      "center_world": [
+        -6.0,
+        -0.4844,
+        14.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -0.4844,
+      "slope": 1.316,
+      "river_distance_m": 4.36,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-48|s132|r44|open"
+    },
+    {
+      "tx": 5,
+      "tz": 9,
+      "center_world": [
+        -2.0,
+        1.0388,
+        14.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.0388,
+      "slope": 0.0183,
+      "river_distance_m": 7.397,
+      "is_breathing_room": true,
+      "prop_count": 1,
+      "signature": "sunlit_meadow|h104|s2|r74|flora_meadow_tuft@19"
+    },
+    {
+      "tx": 6,
+      "tz": 9,
+      "center_world": [
+        2.0,
+        1.1512,
+        14.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.1512,
+      "slope": 0.0572,
+      "river_distance_m": 10.557,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h115|s6|r106|open"
+    },
+    {
+      "tx": 7,
+      "tz": 9,
+      "center_world": [
+        6.0,
+        1.5349,
+        14.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.5349,
+      "slope": 0.1907,
+      "river_distance_m": 13.874,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h153|s19|r139|open"
+    },
+    {
+      "tx": 8,
+      "tz": 9,
+      "center_world": [
+        10.0,
+        2.116,
+        14.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 2.116,
+      "slope": 0.1374,
+      "river_distance_m": 17.313,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "nordic_forest|h212|s14|r173|tree_nordic_pine_broad@5"
+    },
+    {
+      "tx": 9,
+      "tz": 9,
+      "center_world": [
+        14.0,
+        2.2265,
+        14.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 2.2265,
+      "slope": 0.0976,
+      "river_distance_m": 20.818,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h223|s10|r208|tree_nordic_pine_tall@0,tree_silver_birch@14"
+    },
+    {
+      "tx": 10,
+      "tz": 9,
+      "center_world": [
+        18.0,
+        2.1652,
+        14.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 2.1652,
+      "slope": 0.0953,
+      "river_distance_m": 23.855,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h217|s10|r239|tree_nordic_pine_broad@21,tree_silver_birch@12"
+    },
+    {
+      "tx": 11,
+      "tz": 9,
+      "center_world": [
+        22.0,
+        1.8499,
+        14.0
+      ],
+      "biome": "nordic_forest",
+      "elevation_m": 1.8499,
+      "slope": 0.2339,
+      "river_distance_m": 26.172,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "nordic_forest|h185|s23|r262|tree_golden_larch@14,tree_silver_birch@4"
+    },
+    {
+      "tx": 0,
+      "tz": 10,
+      "center_world": [
+        -22.0,
+        -1.5948,
+        18.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.5948,
+      "slope": 0.051,
+      "river_distance_m": 4.937,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-159|s5|r49|open"
+    },
+    {
+      "tx": 1,
+      "tz": 10,
+      "center_world": [
+        -18.0,
+        -1.5844,
+        18.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.5844,
+      "slope": 0.008,
+      "river_distance_m": 1.893,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-158|s1|r19|open"
+    },
+    {
+      "tx": 2,
+      "tz": 10,
+      "center_world": [
+        -14.0,
+        -1.59,
+        18.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.59,
+      "slope": 0.0091,
+      "river_distance_m": 1.129,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-159|s1|r11|open"
+    },
+    {
+      "tx": 3,
+      "tz": 10,
+      "center_world": [
+        -10.0,
+        -1.6114,
+        18.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.6114,
+      "slope": 0.0236,
+      "river_distance_m": 4.082,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-161|s2|r41|open"
+    },
+    {
+      "tx": 4,
+      "tz": 10,
+      "center_world": [
+        -6.0,
+        -1.3795,
+        18.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.3795,
+      "slope": 0.7783,
+      "river_distance_m": 7.013,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-138|s78|r70|open"
+    },
+    {
+      "tx": 5,
+      "tz": 10,
+      "center_world": [
+        -2.0,
+        1.137,
+        18.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.137,
+      "slope": 0.0375,
+      "river_distance_m": 10.005,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h114|s4|r100|open"
+    },
+    {
+      "tx": 6,
+      "tz": 10,
+      "center_world": [
+        2.0,
+        1.2679,
+        18.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.2679,
+      "slope": 0.1014,
+      "river_distance_m": 13.03,
+      "is_breathing_room": true,
+      "prop_count": 1,
+      "signature": "sunlit_meadow|h127|s10|r130|flora_meadow_tuft@14"
+    },
+    {
+      "tx": 7,
+      "tz": 10,
+      "center_world": [
+        6.0,
+        1.8228,
+        18.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.8228,
+      "slope": 0.128,
+      "river_distance_m": 16.153,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h182|s13|r162|open"
+    },
+    {
+      "tx": 8,
+      "tz": 10,
+      "center_world": [
+        10.0,
+        2.1841,
+        18.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 2.1841,
+      "slope": 0.0514,
+      "river_distance_m": 19.407,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "rolling_meadow|h218|s5|r194|tree_nordic_pine_broad@10,tree_silver_birch@14"
+    },
+    {
+      "tx": 9,
+      "tz": 10,
+      "center_world": [
+        14.0,
+        2.3195,
+        18.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 2.3195,
+      "slope": 0.0364,
+      "river_distance_m": 22.784,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h232|s4|r228|tree_nordic_pine_tall@22"
+    },
+    {
+      "tx": 10,
+      "tz": 10,
+      "center_world": [
+        18.0,
+        1.9898,
+        18.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.9898,
+      "slope": 0.1554,
+      "river_distance_m": 26.247,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h199|s16|r262|tree_silver_birch@20"
+    },
+    {
+      "tx": 11,
+      "tz": 10,
+      "center_world": [
+        22.0,
+        1.4096,
+        18.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.4096,
+      "slope": 0.1164,
+      "river_distance_m": 29.436,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h141|s12|r294|tree_golden_larch@11"
+    },
+    {
+      "tx": 0,
+      "tz": 11,
+      "center_world": [
+        -22.0,
+        -1.7029,
+        22.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.7029,
+      "slope": 0.0152,
+      "river_distance_m": 2.53,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-170|s2|r25|open"
+    },
+    {
+      "tx": 1,
+      "tz": 11,
+      "center_world": [
+        -18.0,
+        -1.6683,
+        22.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.6683,
+      "slope": 0.0177,
+      "river_distance_m": 0.701,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "coastal_bay|h-167|s2|r7|rock_coastal_stack@20"
+    },
+    {
+      "tx": 2,
+      "tz": 11,
+      "center_world": [
+        -14.0,
+        -1.6532,
+        22.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.6532,
+      "slope": 0.0157,
+      "river_distance_m": 3.747,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-165|s2|r37|open"
+    },
+    {
+      "tx": 3,
+      "tz": 11,
+      "center_world": [
+        -10.0,
+        -1.6177,
+        22.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -1.6177,
+      "slope": 0.0068,
+      "river_distance_m": 6.774,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "coastal_bay|h-162|s1|r68|rock_coastal_stack@16"
+    },
+    {
+      "tx": 4,
+      "tz": 11,
+      "center_world": [
+        -6.0,
+        -0.5302,
+        22.0
+      ],
+      "biome": "coastal_bay",
+      "elevation_m": -0.5302,
+      "slope": 1.3788,
+      "river_distance_m": 9.736,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "coastal_bay|h-53|s138|r97|open"
+    },
+    {
+      "tx": 5,
+      "tz": 11,
+      "center_world": [
+        -2.0,
+        1.2347,
+        22.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.2347,
+      "slope": 0.0334,
+      "river_distance_m": 12.664,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h123|s3|r127|open"
+    },
+    {
+      "tx": 6,
+      "tz": 11,
+      "center_world": [
+        2.0,
+        1.2032,
+        22.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.2032,
+      "slope": 0.0307,
+      "river_distance_m": 15.651,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "sunlit_meadow|h120|s3|r157|open"
+    },
+    {
+      "tx": 7,
+      "tz": 11,
+      "center_world": [
+        6.0,
+        1.477,
+        22.0
+      ],
+      "biome": "sunlit_meadow",
+      "elevation_m": 1.477,
+      "slope": 0.1371,
+      "river_distance_m": 18.668,
+      "is_breathing_room": true,
+      "prop_count": 1,
+      "signature": "sunlit_meadow|h148|s14|r187|flora_meadow_tuft@22"
+    },
+    {
+      "tx": 8,
+      "tz": 11,
+      "center_world": [
+        10.0,
+        1.8475,
+        22.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.8475,
+      "slope": 0.159,
+      "river_distance_m": 21.763,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "rolling_meadow|h185|s16|r218|open"
+    },
+    {
+      "tx": 9,
+      "tz": 11,
+      "center_world": [
+        14.0,
+        1.9447,
+        22.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.9447,
+      "slope": 0.16,
+      "river_distance_m": 24.97,
+      "is_breathing_room": true,
+      "prop_count": 0,
+      "signature": "rolling_meadow|h194|s16|r250|open"
+    },
+    {
+      "tx": 10,
+      "tz": 11,
+      "center_world": [
+        18.0,
+        1.6948,
+        22.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.6948,
+      "slope": 0.1688,
+      "river_distance_m": 28.293,
+      "is_breathing_room": false,
+      "prop_count": 2,
+      "signature": "rolling_meadow|h169|s17|r283|tree_nordic_pine_broad@6,tree_silver_birch@6"
+    },
+    {
+      "tx": 11,
+      "tz": 11,
+      "center_world": [
+        22.0,
+        1.1872,
+        22.0
+      ],
+      "biome": "rolling_meadow",
+      "elevation_m": 1.1872,
+      "slope": 0.0862,
+      "river_distance_m": 31.705,
+      "is_breathing_room": false,
+      "prop_count": 1,
+      "signature": "rolling_meadow|h119|s9|r317|tree_silver_birch@2"
+    }
+  ],
+  "props": [
+    {
+      "id": "hero_hearth_lodge_000",
+      "archetype": "hero_hearth_lodge",
+      "tile": [
+        6,
+        6
+      ],
+      "x": 2.65,
+      "y": 1.3435,
+      "z": 1.25,
+      "yaw_deg": 325.0,
+      "scale": 1.08,
+      "radius": 1.782
+    },
+    {
+      "id": "hero_campfire_ring_001",
+      "archetype": "hero_campfire_ring",
+      "tile": [
+        6,
+        6
+      ],
+      "x": 0.95,
+      "y": 1.3515,
+      "z": 2.95,
+      "yaw_deg": 20.0,
+      "scale": 1.0,
+      "radius": 0.72
+    },
+    {
+      "id": "hero_supply_cart_002",
+      "archetype": "hero_supply_cart",
+      "tile": [
+        6,
+        6
+      ],
+      "x": 3.85,
+      "y": 1.3715,
+      "z": 3.15,
+      "yaw_deg": 142.0,
+      "scale": 1.0,
+      "radius": 0.65
+    },
+    {
+      "id": "hero_sunlit_menhir_003",
+      "archetype": "hero_sunlit_menhir",
+      "tile": [
+        7,
+        6
+      ],
+      "x": 6.15,
+      "y": 1.2703,
+      "z": 2.25,
+      "yaw_deg": 215.0,
+      "scale": 1.18,
+      "radius": 0.732
+    },
+    {
+      "id": "prop_timber_bridge_004",
+      "archetype": "prop_timber_bridge",
+      "tile": [
+        4,
+        6
+      ],
+      "x": -3.4238,
+      "y": 0.02,
+      "z": 2.4724,
+      "yaw_deg": 333.87,
+      "scale": 1.24,
+      "radius": 1.736
+    },
+    {
+      "id": "prop_wooden_jetty_005",
+      "archetype": "prop_wooden_jetty",
+      "tile": [
+        3,
+        9
+      ],
+      "x": -8.25,
+      "y": -0.38,
+      "z": 14.35,
+      "yaw_deg": 28.0,
+      "scale": 1.12,
+      "radius": 1.4
+    },
+    {
+      "id": "mountain_snow_dome_006",
+      "archetype": "mountain_snow_dome",
+      "tile": [
+        9,
+        0
+      ],
+      "x": 14.1295,
+      "y": 5.1837,
+      "z": -21.8444,
+      "yaw_deg": 115.0,
+      "scale": 1.15,
+      "radius": 2.702
+    },
+    {
+      "id": "mountain_ridge_spire_007",
+      "archetype": "mountain_ridge_spire",
+      "tile": [
+        7,
+        0
+      ],
+      "x": 6.3031,
+      "y": 4.4667,
+      "z": -22.2146,
+      "yaw_deg": 65.0,
+      "scale": 1.05,
+      "radius": 2.363
+    },
+    {
+      "id": "mountain_mesa_cliff_008",
+      "archetype": "mountain_mesa_cliff",
+      "tile": [
+        11,
+        2
+      ],
+      "x": 22.038,
+      "y": 4.4577,
+      "z": -13.7116,
+      "yaw_deg": 195.0,
+      "scale": 1.12,
+      "radius": 2.576
+    },
+    {
+      "id": "mountain_twin_peak_009",
+      "archetype": "mountain_twin_peak",
+      "tile": [
+        11,
+        4
+      ],
+      "x": 22.247,
+      "y": 3.2472,
+      "z": -5.8886,
+      "yaw_deg": 148.0,
+      "scale": 1.04,
+      "radius": 2.444
+    },
+    {
+      "id": "mountain_snow_dome_010",
+      "archetype": "mountain_snow_dome",
+      "tile": [
+        11,
+        6
+      ],
+      "x": 21.7568,
+      "y": 3.9846,
+      "z": 2.1042,
+      "yaw_deg": 250.0,
+      "scale": 0.96,
+      "radius": 2.256
+    },
+    {
+      "id": "hill_limestone_outcrop_011",
+      "archetype": "hill_limestone_outcrop",
+      "tile": [
+        8,
+        1
+      ],
+      "x": 10.2089,
+      "y": 5.2582,
+      "z": -18.1206,
+      "yaw_deg": 40.0,
+      "scale": 1.05,
+      "radius": 1.68
+    },
+    {
+      "id": "hill_limestone_outcrop_012",
+      "archetype": "hill_limestone_outcrop",
+      "tile": [
+        10,
+        3
+      ],
+      "x": 18.0931,
+      "y": 3.9285,
+      "z": -10.044,
+      "yaw_deg": 165.0,
+      "scale": 1.08,
+      "radius": 1.728
+    },
+    {
+      "id": "hill_meadow_tor_013",
+      "archetype": "hill_meadow_tor",
+      "tile": [
+        10,
+        5
+      ],
+      "x": 18.1559,
+      "y": 3.7015,
+      "z": -2.2696,
+      "yaw_deg": 88.0,
+      "scale": 1.04,
+      "radius": 1.612
+    },
+    {
+      "id": "hill_meadow_tor_014",
+      "archetype": "hill_meadow_tor",
+      "tile": [
+        5,
+        0
+      ],
+      "x": -2.2653,
+      "y": 3.3371,
+      "z": -21.7261,
+      "yaw_deg": 30.0,
+      "scale": 1.08,
+      "radius": 1.674
+    },
+    {
+      "id": "hill_limestone_outcrop_015",
+      "archetype": "hill_limestone_outcrop",
+      "tile": [
+        3,
+        0
+      ],
+      "x": -10.0717,
+      "y": 2.158,
+      "z": -22.286,
+      "yaw_deg": 210.0,
+      "scale": 1.02,
+      "radius": 1.632
+    },
+    {
+      "id": "mountain_mesa_cliff_016",
+      "archetype": "mountain_mesa_cliff",
+      "tile": [
+        1,
+        0
+      ],
+      "x": -18.1402,
+      "y": 3.3673,
+      "z": -21.7789,
+      "yaw_deg": 75.0,
+      "scale": 0.95,
+      "radius": 2.185
+    },
+    {
+      "id": "mountain_ridge_spire_017",
+      "archetype": "mountain_ridge_spire",
+      "tile": [
+        0,
+        1
+      ],
+      "x": -22.0591,
+      "y": 3.2046,
+      "z": -18.3147,
+      "yaw_deg": 160.0,
+      "scale": 0.96,
+      "radius": 2.16
+    },
+    {
+      "id": "hill_meadow_tor_018",
+      "archetype": "hill_meadow_tor",
+      "tile": [
+        2,
+        1
+      ],
+      "x": -13.7023,
+      "y": 3.2681,
+      "z": -17.7107,
+      "yaw_deg": 290.0,
+      "scale": 1.02,
+      "radius": 1.581
+    },
+    {
+      "id": "hill_limestone_outcrop_019",
+      "archetype": "hill_limestone_outcrop",
+      "tile": [
+        0,
+        3
+      ],
+      "x": -21.6817,
+      "y": 1.8884,
+      "z": -9.9338,
+      "yaw_deg": 120.0,
+      "scale": 0.98,
+      "radius": 1.568
+    },
+    {
+      "id": "rock_coastal_stack_020",
+      "archetype": "rock_coastal_stack",
+      "tile": [
+        0,
+        9
+      ],
+      "x": -21.4507,
+      "y": -0.12,
+      "z": 13.4787,
+      "yaw_deg": 1.02,
+      "scale": 1.068,
+      "radius": 1.121
+    },
+    {
+      "id": "rock_coastal_stack_021",
+      "archetype": "rock_coastal_stack",
+      "tile": [
+        1,
+        11
+      ],
+      "x": -18.6844,
+      "y": -0.12,
+      "z": 21.3709,
+      "yaw_deg": 302.75,
+      "scale": 1.105,
+      "radius": 1.16
+    },
+    {
+      "id": "rock_coastal_stack_022",
+      "archetype": "rock_coastal_stack",
+      "tile": [
+        0,
+        7
+      ],
+      "x": -21.4091,
+      "y": -0.12,
+      "z": 5.5893,
+      "yaw_deg": 31.93,
+      "scale": 1.058,
+      "radius": 1.111
+    },
+    {
+      "id": "rock_coastal_stack_023",
+      "archetype": "rock_coastal_stack",
+      "tile": [
+        3,
+        11
+      ],
+      "x": -10.6968,
+      "y": -0.12,
+      "z": 22.1666,
+      "yaw_deg": 247.49,
+      "scale": 1.006,
+      "radius": 1.056
+    },
+    {
+      "id": "rock_river_boulder_024",
+      "archetype": "rock_river_boulder",
+      "tile": [
+        7,
+        2
+      ],
+      "x": 9.5907,
+      "y": 0.0595,
+      "z": -10.9776,
+      "yaw_deg": 36.48,
+      "scale": 0.913,
+      "radius": 0.593
+    },
+    {
+      "id": "rock_river_boulder_025",
+      "archetype": "rock_river_boulder",
+      "tile": [
+        5,
+        4
+      ],
+      "x": 0.974,
+      "y": -0.4328,
+      "z": -5.1708,
+      "yaw_deg": 306.8,
+      "scale": 0.913,
+      "radius": 0.594
+    },
+    {
+      "id": "rock_river_boulder_026",
+      "archetype": "rock_river_boulder",
+      "tile": [
+        3,
+        7
+      ],
+      "x": -8.6035,
+      "y": -0.5487,
+      "z": 7.0118,
+      "yaw_deg": 62.68,
+      "scale": 0.889,
+      "radius": 0.578
+    },
+    {
+      "id": "rock_river_boulder_027",
+      "archetype": "rock_river_boulder",
+      "tile": [
+        2,
+        8
+      ],
+      "x": -12.9988,
+      "y": -1.6738,
+      "z": 11.8773,
+      "yaw_deg": 181.1,
+      "scale": 1.093,
+      "radius": 0.71
+    },
+    {
+      "id": "tree_golden_larch_028",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        0,
+        0
+      ],
+      "x": -21.722,
+      "y": 3.0019,
+      "z": -22.7627,
+      "yaw_deg": 99.61,
+      "scale": 0.85,
+      "radius": 0.722
+    },
+    {
+      "id": "tree_nordic_pine_tall_029",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        2,
+        0
+      ],
+      "x": -12.6446,
+      "y": 2.9351,
+      "z": -20.7519,
+      "yaw_deg": 156.06,
+      "scale": 0.837,
+      "radius": 0.711
+    },
+    {
+      "id": "tree_golden_larch_030",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        2,
+        0
+      ],
+      "x": -14.7721,
+      "y": 3.0928,
+      "z": -21.6797,
+      "yaw_deg": 325.23,
+      "scale": 0.983,
+      "radius": 0.836
+    },
+    {
+      "id": "tree_nordic_pine_tall_031",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        4,
+        0
+      ],
+      "x": -5.1777,
+      "y": 2.8889,
+      "z": -22.2447,
+      "yaw_deg": 179.65,
+      "scale": 1.04,
+      "radius": 0.884
+    },
+    {
+      "id": "hill_limestone_outcrop_032",
+      "archetype": "hill_limestone_outcrop",
+      "tile": [
+        6,
+        0
+      ],
+      "x": 1.8329,
+      "y": 3.5852,
+      "z": -22.2489,
+      "yaw_deg": 188.42,
+      "scale": 0.931,
+      "radius": 1.49
+    },
+    {
+      "id": "tree_nordic_pine_tall_033",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        11,
+        0
+      ],
+      "x": 22.6583,
+      "y": 3.4203,
+      "z": -20.8421,
+      "yaw_deg": 93.63,
+      "scale": 0.905,
+      "radius": 0.77
+    },
+    {
+      "id": "hill_limestone_outcrop_034",
+      "archetype": "hill_limestone_outcrop",
+      "tile": [
+        1,
+        1
+      ],
+      "x": -17.8731,
+      "y": 3.6512,
+      "z": -17.376,
+      "yaw_deg": 50.9,
+      "scale": 0.957,
+      "radius": 1.531
+    },
+    {
+      "id": "tree_nordic_pine_tall_035",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        3,
+        1
+      ],
+      "x": -9.4434,
+      "y": 2.4565,
+      "z": -18.4453,
+      "yaw_deg": 328.33,
+      "scale": 0.857,
+      "radius": 0.728
+    },
+    {
+      "id": "tree_nordic_pine_tall_036",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        3,
+        1
+      ],
+      "x": -11.174,
+      "y": 2.7456,
+      "z": -16.7268,
+      "yaw_deg": 137.78,
+      "scale": 0.83,
+      "radius": 0.706
+    },
+    {
+      "id": "tree_nordic_pine_broad_037",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        4,
+        1
+      ],
+      "x": -6.5924,
+      "y": 1.9601,
+      "z": -17.3992,
+      "yaw_deg": 243.4,
+      "scale": 0.914,
+      "radius": 0.914
+    },
+    {
+      "id": "tree_golden_larch_038",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        5,
+        1
+      ],
+      "x": -1.9621,
+      "y": 2.353,
+      "z": -16.9502,
+      "yaw_deg": 279.83,
+      "scale": 0.921,
+      "radius": 0.783
+    },
+    {
+      "id": "tree_nordic_pine_tall_039",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        5,
+        1
+      ],
+      "x": -1.0679,
+      "y": 3.2585,
+      "z": -18.8478,
+      "yaw_deg": 308.57,
+      "scale": 0.973,
+      "radius": 0.827
+    },
+    {
+      "id": "tree_nordic_pine_tall_040",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        6,
+        1
+      ],
+      "x": 1.1999,
+      "y": 2.9078,
+      "z": -17.2266,
+      "yaw_deg": 100.8,
+      "scale": 0.918,
+      "radius": 0.781
+    },
+    {
+      "id": "hill_limestone_outcrop_041",
+      "archetype": "hill_limestone_outcrop",
+      "tile": [
+        7,
+        1
+      ],
+      "x": 6.2823,
+      "y": 4.6516,
+      "z": -18.0151,
+      "yaw_deg": 311.04,
+      "scale": 0.984,
+      "radius": 1.574
+    },
+    {
+      "id": "tree_nordic_pine_tall_042",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        0,
+        2
+      ],
+      "x": -22.9045,
+      "y": 3.0685,
+      "z": -14.2955,
+      "yaw_deg": 97.95,
+      "scale": 0.829,
+      "radius": 0.704
+    },
+    {
+      "id": "tree_golden_larch_043",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        0,
+        2
+      ],
+      "x": -21.3518,
+      "y": 3.1284,
+      "z": -13.1758,
+      "yaw_deg": 15.26,
+      "scale": 0.962,
+      "radius": 0.817
+    },
+    {
+      "id": "tree_nordic_pine_tall_044",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        1,
+        2
+      ],
+      "x": -18.5953,
+      "y": 3.3167,
+      "z": -13.078,
+      "yaw_deg": 83.55,
+      "scale": 0.955,
+      "radius": 0.812
+    },
+    {
+      "id": "tree_nordic_pine_tall_045",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        2,
+        2
+      ],
+      "x": -12.6775,
+      "y": 2.5454,
+      "z": -13.7178,
+      "yaw_deg": 207.08,
+      "scale": 0.855,
+      "radius": 0.727
+    },
+    {
+      "id": "tree_nordic_pine_tall_046",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        2,
+        2
+      ],
+      "x": -14.4486,
+      "y": 2.8383,
+      "z": -12.8366,
+      "yaw_deg": 183.81,
+      "scale": 0.857,
+      "radius": 0.728
+    },
+    {
+      "id": "tree_nordic_pine_broad_047",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        3,
+        2
+      ],
+      "x": -8.9669,
+      "y": 1.7788,
+      "z": -14.1879,
+      "yaw_deg": 263.23,
+      "scale": 0.98,
+      "radius": 0.98
+    },
+    {
+      "id": "tree_silver_birch_048",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        3,
+        2
+      ],
+      "x": -10.6868,
+      "y": 1.9224,
+      "z": -12.7159,
+      "yaw_deg": 341.9,
+      "scale": 1.154,
+      "radius": 0.923
+    },
+    {
+      "id": "tree_nordic_pine_tall_049",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        4,
+        2
+      ],
+      "x": -5.2953,
+      "y": 1.0964,
+      "z": -13.2076,
+      "yaw_deg": 10.41,
+      "scale": 1.026,
+      "radius": 0.872
+    },
+    {
+      "id": "tree_golden_larch_050",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        4,
+        2
+      ],
+      "x": -5.8391,
+      "y": 1.4083,
+      "z": -15.4079,
+      "yaw_deg": 180.43,
+      "scale": 0.898,
+      "radius": 0.763
+    },
+    {
+      "id": "tree_golden_larch_051",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        5,
+        2
+      ],
+      "x": -1.1542,
+      "y": 1.1517,
+      "z": -13.4407,
+      "yaw_deg": 137.99,
+      "scale": 1.112,
+      "radius": 0.945
+    },
+    {
+      "id": "tree_nordic_pine_tall_052",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        5,
+        2
+      ],
+      "x": -3.3483,
+      "y": 1.353,
+      "z": -14.7918,
+      "yaw_deg": 155.1,
+      "scale": 0.882,
+      "radius": 0.749
+    },
+    {
+      "id": "tree_golden_larch_053",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        7,
+        2
+      ],
+      "x": 5.5608,
+      "y": 2.6867,
+      "z": -13.1232,
+      "yaw_deg": 281.63,
+      "scale": 1.072,
+      "radius": 0.911
+    },
+    {
+      "id": "hill_limestone_outcrop_054",
+      "archetype": "hill_limestone_outcrop",
+      "tile": [
+        8,
+        2
+      ],
+      "x": 8.9137,
+      "y": 4.2104,
+      "z": -14.3542,
+      "yaw_deg": 141.87,
+      "scale": 0.907,
+      "radius": 1.45
+    },
+    {
+      "id": "tree_nordic_pine_tall_055",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        1,
+        3
+      ],
+      "x": -18.8673,
+      "y": 2.3583,
+      "z": -9.8996,
+      "yaw_deg": 330.47,
+      "scale": 0.9,
+      "radius": 0.765
+    },
+    {
+      "id": "tree_nordic_pine_tall_056",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        1,
+        3
+      ],
+      "x": -17.112,
+      "y": 2.148,
+      "z": -9.3437,
+      "yaw_deg": 104.12,
+      "scale": 0.847,
+      "radius": 0.72
+    },
+    {
+      "id": "tree_golden_larch_057",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        2,
+        3
+      ],
+      "x": -12.9043,
+      "y": 1.9478,
+      "z": -10.8386,
+      "yaw_deg": 270.3,
+      "scale": 0.845,
+      "radius": 0.719
+    },
+    {
+      "id": "tree_nordic_pine_tall_058",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        2,
+        3
+      ],
+      "x": -13.8934,
+      "y": 1.5423,
+      "z": -8.6239,
+      "yaw_deg": 74.0,
+      "scale": 0.91,
+      "radius": 0.774
+    },
+    {
+      "id": "tree_nordic_pine_tall_059",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        3,
+        3
+      ],
+      "x": -8.7918,
+      "y": 1.0527,
+      "z": -8.7146,
+      "yaw_deg": 14.3,
+      "scale": 1.025,
+      "radius": 0.871
+    },
+    {
+      "id": "tree_nordic_pine_broad_060",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        3,
+        3
+      ],
+      "x": -11.0055,
+      "y": 1.5146,
+      "z": -10.3626,
+      "yaw_deg": 314.72,
+      "scale": 0.909,
+      "radius": 0.909
+    },
+    {
+      "id": "tree_nordic_pine_tall_061",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        4,
+        3
+      ],
+      "x": -5.3186,
+      "y": 1.0183,
+      "z": -8.85,
+      "yaw_deg": 79.4,
+      "scale": 0.88,
+      "radius": 0.748
+    },
+    {
+      "id": "flora_meadow_tuft_062",
+      "archetype": "flora_meadow_tuft",
+      "tile": [
+        4,
+        3
+      ],
+      "x": -6.8736,
+      "y": 1.0611,
+      "z": -9.1239,
+      "yaw_deg": 114.58,
+      "scale": 1.167,
+      "radius": 0.409
+    },
+    {
+      "id": "tree_silver_birch_063",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        5,
+        3
+      ],
+      "x": -1.097,
+      "y": 1.0694,
+      "z": -9.7523,
+      "yaw_deg": 287.86,
+      "scale": 1.036,
+      "radius": 0.829
+    },
+    {
+      "id": "tree_golden_larch_064",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        6,
+        3
+      ],
+      "x": 2.4439,
+      "y": 1.3044,
+      "z": -10.5661,
+      "yaw_deg": 322.97,
+      "scale": 1.114,
+      "radius": 0.947
+    },
+    {
+      "id": "tree_silver_birch_065",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        7,
+        3
+      ],
+      "x": 5.4592,
+      "y": 2.1603,
+      "z": -10.8889,
+      "yaw_deg": 156.93,
+      "scale": 1.098,
+      "radius": 0.879
+    },
+    {
+      "id": "tree_golden_larch_066",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        9,
+        3
+      ],
+      "x": 14.538,
+      "y": 3.492,
+      "z": -8.9617,
+      "yaw_deg": 5.62,
+      "scale": 1.058,
+      "radius": 0.899
+    },
+    {
+      "id": "tree_nordic_pine_tall_067",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        0,
+        4
+      ],
+      "x": -20.8758,
+      "y": 1.0539,
+      "z": -5.3592,
+      "yaw_deg": 185.71,
+      "scale": 0.988,
+      "radius": 0.84
+    },
+    {
+      "id": "tree_nordic_pine_broad_068",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        0,
+        4
+      ],
+      "x": -22.6361,
+      "y": 1.0711,
+      "z": -6.4291,
+      "yaw_deg": 282.5,
+      "scale": 0.862,
+      "radius": 0.862
+    },
+    {
+      "id": "tree_nordic_pine_broad_069",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        1,
+        4
+      ],
+      "x": -17.5593,
+      "y": 1.0178,
+      "z": -5.2596,
+      "yaw_deg": 3.46,
+      "scale": 1.035,
+      "radius": 1.035
+    },
+    {
+      "id": "tree_silver_birch_070",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        1,
+        4
+      ],
+      "x": -16.5548,
+      "y": 1.3868,
+      "z": -7.1635,
+      "yaw_deg": 97.45,
+      "scale": 0.882,
+      "radius": 0.706
+    },
+    {
+      "id": "tree_nordic_pine_tall_071",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        2,
+        4
+      ],
+      "x": -12.6923,
+      "y": 1.0687,
+      "z": -6.7135,
+      "yaw_deg": 139.35,
+      "scale": 1.036,
+      "radius": 0.881
+    },
+    {
+      "id": "tree_golden_larch_072",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        2,
+        4
+      ],
+      "x": -14.0378,
+      "y": 1.0075,
+      "z": -4.9101,
+      "yaw_deg": 88.68,
+      "scale": 1.128,
+      "radius": 0.959
+    },
+    {
+      "id": "tree_golden_larch_073",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        3,
+        4
+      ],
+      "x": -10.3232,
+      "y": 1.0584,
+      "z": -5.0565,
+      "yaw_deg": 185.39,
+      "scale": 1.15,
+      "radius": 0.978
+    },
+    {
+      "id": "tree_silver_birch_074",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        8,
+        4
+      ],
+      "x": 9.7256,
+      "y": 1.606,
+      "z": -6.0931,
+      "yaw_deg": 233.68,
+      "scale": 0.891,
+      "radius": 0.713
+    },
+    {
+      "id": "tree_nordic_pine_tall_075",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        9,
+        4
+      ],
+      "x": 13.929,
+      "y": 2.0509,
+      "z": -4.7627,
+      "yaw_deg": 120.57,
+      "scale": 0.852,
+      "radius": 0.724
+    },
+    {
+      "id": "tree_nordic_pine_tall_076",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        9,
+        4
+      ],
+      "x": 14.2788,
+      "y": 2.5586,
+      "z": -6.7104,
+      "yaw_deg": 240.55,
+      "scale": 0.812,
+      "radius": 0.69
+    },
+    {
+      "id": "hill_limestone_outcrop_077",
+      "archetype": "hill_limestone_outcrop",
+      "tile": [
+        10,
+        4
+      ],
+      "x": 17.0839,
+      "y": 3.1548,
+      "z": -5.4209,
+      "yaw_deg": 125.83,
+      "scale": 0.911,
+      "radius": 1.458
+    },
+    {
+      "id": "tree_golden_larch_078",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        0,
+        5
+      ],
+      "x": -22.9738,
+      "y": 1.0475,
+      "z": -3.0673,
+      "yaw_deg": 302.7,
+      "scale": 1.112,
+      "radius": 0.946
+    },
+    {
+      "id": "tree_nordic_pine_tall_079",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        0,
+        5
+      ],
+      "x": -22.4369,
+      "y": 1.0868,
+      "z": -0.8994,
+      "yaw_deg": 186.49,
+      "scale": 1.062,
+      "radius": 0.903
+    },
+    {
+      "id": "tree_nordic_pine_tall_080",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        1,
+        5
+      ],
+      "x": -17.819,
+      "y": 0.9966,
+      "z": -1.7133,
+      "yaw_deg": 272.54,
+      "scale": 1.04,
+      "radius": 0.884
+    },
+    {
+      "id": "tree_silver_birch_081",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        1,
+        5
+      ],
+      "x": -19.4419,
+      "y": 0.9807,
+      "z": -2.9067,
+      "yaw_deg": 35.73,
+      "scale": 0.924,
+      "radius": 0.739
+    },
+    {
+      "id": "tree_nordic_pine_broad_082",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        2,
+        5
+      ],
+      "x": -13.6665,
+      "y": 1.0441,
+      "z": -2.0986,
+      "yaw_deg": 222.25,
+      "scale": 0.85,
+      "radius": 0.85
+    },
+    {
+      "id": "tree_nordic_pine_tall_083",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        3,
+        5
+      ],
+      "x": -10.3416,
+      "y": 1.0674,
+      "z": -2.444,
+      "yaw_deg": 315.96,
+      "scale": 0.868,
+      "radius": 0.738
+    },
+    {
+      "id": "tree_nordic_pine_tall_084",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        9,
+        5
+      ],
+      "x": 15.1069,
+      "y": 2.7063,
+      "z": -2.1398,
+      "yaw_deg": 128.98,
+      "scale": 1.123,
+      "radius": 0.954
+    },
+    {
+      "id": "tree_nordic_pine_broad_085",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        9,
+        5
+      ],
+      "x": 12.6884,
+      "y": 1.6843,
+      "z": -2.0317,
+      "yaw_deg": 41.78,
+      "scale": 1.0,
+      "radius": 1.0
+    },
+    {
+      "id": "tree_silver_birch_086",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        0,
+        6
+      ],
+      "x": -22.8768,
+      "y": 1.1414,
+      "z": 1.7127,
+      "yaw_deg": 78.92,
+      "scale": 0.951,
+      "radius": 0.76
+    },
+    {
+      "id": "tree_silver_birch_087",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        3,
+        6
+      ],
+      "x": -9.8259,
+      "y": 1.0693,
+      "z": 2.1345,
+      "yaw_deg": 295.48,
+      "scale": 1.003,
+      "radius": 0.802
+    },
+    {
+      "id": "tree_golden_larch_088",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        9,
+        6
+      ],
+      "x": 15.3469,
+      "y": 2.8091,
+      "z": 3.2871,
+      "yaw_deg": 5.89,
+      "scale": 1.077,
+      "radius": 0.915
+    },
+    {
+      "id": "tree_nordic_pine_tall_089",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        9,
+        6
+      ],
+      "x": 14.8298,
+      "y": 2.6638,
+      "z": 1.077,
+      "yaw_deg": 81.42,
+      "scale": 0.891,
+      "radius": 0.757
+    },
+    {
+      "id": "tree_silver_birch_090",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        1,
+        7
+      ],
+      "x": -17.3925,
+      "y": 1.0654,
+      "z": 6.5921,
+      "yaw_deg": 272.7,
+      "scale": 1.083,
+      "radius": 0.867
+    },
+    {
+      "id": "tree_golden_larch_091",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        2,
+        7
+      ],
+      "x": -13.3728,
+      "y": 1.1327,
+      "z": 5.0028,
+      "yaw_deg": 247.61,
+      "scale": 0.978,
+      "radius": 0.831
+    },
+    {
+      "id": "tree_silver_birch_092",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        3,
+        7
+      ],
+      "x": -11.0026,
+      "y": 0.7795,
+      "z": 6.8663,
+      "yaw_deg": 356.36,
+      "scale": 1.12,
+      "radius": 0.896
+    },
+    {
+      "id": "flora_meadow_tuft_093",
+      "archetype": "flora_meadow_tuft",
+      "tile": [
+        7,
+        7
+      ],
+      "x": 6.4291,
+      "y": 1.112,
+      "z": 6.1699,
+      "yaw_deg": 356.46,
+      "scale": 0.957,
+      "radius": 0.335
+    },
+    {
+      "id": "tree_nordic_pine_tall_094",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        9,
+        7
+      ],
+      "x": 12.8883,
+      "y": 1.5399,
+      "z": 5.816,
+      "yaw_deg": 7.85,
+      "scale": 0.899,
+      "radius": 0.764
+    },
+    {
+      "id": "tree_golden_larch_095",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        9,
+        7
+      ],
+      "x": 15.0551,
+      "y": 2.4123,
+      "z": 5.4568,
+      "yaw_deg": 327.47,
+      "scale": 1.125,
+      "radius": 0.956
+    },
+    {
+      "id": "tree_nordic_pine_tall_096",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        10,
+        7
+      ],
+      "x": 18.6855,
+      "y": 3.5753,
+      "z": 6.1742,
+      "yaw_deg": 250.45,
+      "scale": 0.951,
+      "radius": 0.808
+    },
+    {
+      "id": "hill_limestone_outcrop_097",
+      "archetype": "hill_limestone_outcrop",
+      "tile": [
+        11,
+        7
+      ],
+      "x": 21.6042,
+      "y": 3.4585,
+      "z": 6.9989,
+      "yaw_deg": 176.46,
+      "scale": 0.934,
+      "radius": 1.495
+    },
+    {
+      "id": "tree_nordic_pine_tall_098",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        8,
+        8
+      ],
+      "x": 10.911,
+      "y": 1.6296,
+      "z": 10.0921,
+      "yaw_deg": 311.63,
+      "scale": 0.914,
+      "radius": 0.777
+    },
+    {
+      "id": "tree_nordic_pine_broad_099",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        8,
+        8
+      ],
+      "x": 9.5067,
+      "y": 1.3313,
+      "z": 8.7339,
+      "yaw_deg": 69.23,
+      "scale": 0.876,
+      "radius": 0.876
+    },
+    {
+      "id": "tree_silver_birch_100",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        8,
+        8
+      ],
+      "x": 8.9358,
+      "y": 1.5523,
+      "z": 10.9247,
+      "yaw_deg": 315.28,
+      "scale": 1.164,
+      "radius": 0.931
+    },
+    {
+      "id": "tree_nordic_pine_broad_101",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        9,
+        8
+      ],
+      "x": 14.2636,
+      "y": 1.8333,
+      "z": 9.8067,
+      "yaw_deg": 301.26,
+      "scale": 0.952,
+      "radius": 0.952
+    },
+    {
+      "id": "tree_silver_birch_102",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        9,
+        8
+      ],
+      "x": 12.7121,
+      "y": 1.8715,
+      "z": 11.3478,
+      "yaw_deg": 74.04,
+      "scale": 1.038,
+      "radius": 0.83
+    },
+    {
+      "id": "tree_golden_larch_103",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        10,
+        8
+      ],
+      "x": 17.2645,
+      "y": 2.3227,
+      "z": 11.2049,
+      "yaw_deg": 206.08,
+      "scale": 0.957,
+      "radius": 0.814
+    },
+    {
+      "id": "tree_nordic_pine_tall_104",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        10,
+        8
+      ],
+      "x": 17.0283,
+      "y": 2.691,
+      "z": 8.6613,
+      "yaw_deg": 352.95,
+      "scale": 0.973,
+      "radius": 0.827
+    },
+    {
+      "id": "tree_nordic_pine_tall_105",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        11,
+        8
+      ],
+      "x": 22.2956,
+      "y": 2.3983,
+      "z": 11.1797,
+      "yaw_deg": 180.61,
+      "scale": 0.851,
+      "radius": 0.724
+    },
+    {
+      "id": "flora_meadow_tuft_106",
+      "archetype": "flora_meadow_tuft",
+      "tile": [
+        5,
+        9
+      ],
+      "x": -2.6423,
+      "y": 1.0288,
+      "z": 14.1615,
+      "yaw_deg": 299.79,
+      "scale": 1.036,
+      "radius": 0.363
+    },
+    {
+      "id": "tree_nordic_pine_broad_107",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        8,
+        9
+      ],
+      "x": 10.3967,
+      "y": 2.0984,
+      "z": 14.0543,
+      "yaw_deg": 86.6,
+      "scale": 1.152,
+      "radius": 1.152
+    },
+    {
+      "id": "tree_nordic_pine_tall_108",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        9,
+        9
+      ],
+      "x": 14.9556,
+      "y": 2.0841,
+      "z": 13.4004,
+      "yaw_deg": 7.24,
+      "scale": 0.89,
+      "radius": 0.757
+    },
+    {
+      "id": "tree_silver_birch_109",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        9,
+        9
+      ],
+      "x": 12.9781,
+      "y": 2.1282,
+      "z": 13.4734,
+      "yaw_deg": 217.92,
+      "scale": 0.923,
+      "radius": 0.739
+    },
+    {
+      "id": "tree_nordic_pine_broad_110",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        10,
+        9
+      ],
+      "x": 17.2328,
+      "y": 2.0714,
+      "z": 15.3402,
+      "yaw_deg": 317.46,
+      "scale": 0.866,
+      "radius": 0.866
+    },
+    {
+      "id": "tree_silver_birch_111",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        10,
+        9
+      ],
+      "x": 17.9833,
+      "y": 2.1447,
+      "z": 13.5909,
+      "yaw_deg": 193.23,
+      "scale": 0.842,
+      "radius": 0.674
+    },
+    {
+      "id": "tree_silver_birch_112",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        11,
+        9
+      ],
+      "x": 21.6843,
+      "y": 1.6699,
+      "z": 14.8834,
+      "yaw_deg": 69.62,
+      "scale": 0.88,
+      "radius": 0.704
+    },
+    {
+      "id": "tree_golden_larch_113",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        11,
+        9
+      ],
+      "x": 22.8976,
+      "y": 1.8314,
+      "z": 13.2667,
+      "yaw_deg": 214.12,
+      "scale": 0.92,
+      "radius": 0.782
+    },
+    {
+      "id": "flora_meadow_tuft_114",
+      "archetype": "flora_meadow_tuft",
+      "tile": [
+        6,
+        10
+      ],
+      "x": 1.0379,
+      "y": 1.1711,
+      "z": 18.7459,
+      "yaw_deg": 219.66,
+      "scale": 1.112,
+      "radius": 0.389
+    },
+    {
+      "id": "tree_silver_birch_115",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        8,
+        10
+      ],
+      "x": 10.7861,
+      "y": 2.1748,
+      "z": 17.2719,
+      "yaw_deg": 212.59,
+      "scale": 0.873,
+      "radius": 0.699
+    },
+    {
+      "id": "tree_nordic_pine_broad_116",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        8,
+        10
+      ],
+      "x": 9.8513,
+      "y": 2.091,
+      "z": 18.8872,
+      "yaw_deg": 164.79,
+      "scale": 0.852,
+      "radius": 0.852
+    },
+    {
+      "id": "tree_nordic_pine_tall_117",
+      "archetype": "tree_nordic_pine_tall",
+      "tile": [
+        9,
+        10
+      ],
+      "x": 14.5983,
+      "y": 2.2925,
+      "z": 17.3404,
+      "yaw_deg": 334.34,
+      "scale": 0.942,
+      "radius": 0.801
+    },
+    {
+      "id": "tree_silver_birch_118",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        10,
+        10
+      ],
+      "x": 19.0407,
+      "y": 1.7929,
+      "z": 17.7523,
+      "yaw_deg": 313.92,
+      "scale": 0.965,
+      "radius": 0.772
+    },
+    {
+      "id": "tree_golden_larch_119",
+      "archetype": "tree_golden_larch",
+      "tile": [
+        11,
+        10
+      ],
+      "x": 22.0648,
+      "y": 1.2895,
+      "z": 19.2099,
+      "yaw_deg": 178.13,
+      "scale": 1.004,
+      "radius": 0.854
+    },
+    {
+      "id": "flora_meadow_tuft_120",
+      "archetype": "flora_meadow_tuft",
+      "tile": [
+        7,
+        11
+      ],
+      "x": 7.0005,
+      "y": 1.5639,
+      "z": 21.9274,
+      "yaw_deg": 333.38,
+      "scale": 1.196,
+      "radius": 0.419
+    },
+    {
+      "id": "tree_silver_birch_121",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        10,
+        11
+      ],
+      "x": 16.9553,
+      "y": 1.6621,
+      "z": 22.5338,
+      "yaw_deg": 102.17,
+      "scale": 0.913,
+      "radius": 0.73
+    },
+    {
+      "id": "tree_nordic_pine_broad_122",
+      "archetype": "tree_nordic_pine_broad",
+      "tile": [
+        10,
+        11
+      ],
+      "x": 19.0434,
+      "y": 1.607,
+      "z": 20.746,
+      "yaw_deg": 97.46,
+      "scale": 0.925,
+      "radius": 0.925
+    },
+    {
+      "id": "tree_silver_birch_123",
+      "archetype": "tree_silver_birch",
+      "tile": [
+        11,
+        11
+      ],
+      "x": 22.3724,
+      "y": 1.1198,
+      "z": 21.5508,
+      "yaw_deg": 42.54,
+      "scale": 1.005,
+      "radius": 0.804
+    }
+  ]
+}

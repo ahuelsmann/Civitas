@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0.0",
+  "project": "Civitas 3",
+  "slice": "micro-sprint-1-12x12-valley",
+  "style_tag": "tactile-stylized-4x-nordic-valley",
+  "inspiration": [
+    "Civilization VI",
+    "Dorfromantik"
+  ],
+  "world_metrics": {
+    "unit_scale": "1 engine unit = 1 meter",
+    "up_axis": "+Y",
+    "grid_size": [12, 12],
+    "tile_count": 144,
+    "tile_pitch_m": 4.0,
+    "world_size_m": [48.0, 48.0],
+    "water_level_y": 0.0
+  },
+  "palette": {
+    "meadow_sunlit": ["#6fa14a", "#82b357", "#a4bd61"],
+    "pine_foliage": ["#2f5d3a", "#3f7348"],
+    "birch_foliage": ["#8cb84d", "#d9c35c"],
+    "birch_bark": "#e8e2d5",
+    "larch_gold": ["#cfa848", "#b88c38"],
+    "limestone": ["#c9c4b8", "#a6a298", "#d6d1c4"],
+    "snow_cap": "#f2f5f7",
+    "sandy_cove": "#d9c39a",
+    "water_shallow": "#4bb4c4",
+    "water_deep": "#246f8c",
+    "oak_timber": "#8b6342",
+    "golden_thatch": "#c9a45c"
+  },
+  "pbr_discipline": {
+    "dielectric_metallic_max": 0.0,
+    "natural_roughness_range": [0.70, 0.92],
+    "water_roughness_range": [0.10, 0.18],
+    "forbid_crushed_black": true,
+    "forbid_neon": true,
+    "forbid_runtime_primitives": true,
+    "mandatory_lod_tiers": ["LOD0", "LOD1", "LOD2"]
+  },
+  "lighting": {
+    "sun_color": "#fff1d6",
+    "sun_energy": 1.85,
+    "shadows": "soft_pcf",
+    "tonemap": "AgX",
+    "ssao": true,
+    "glow": "subtle",
+    "volumetric_fog": false,
+    "ssil": false,
+    "sdfgi": false
+  },
+  "composition": {
+    "negative_space_target_ratio": [0.35, 0.45],
+    "zero_floating_props": true,
+    "zero_intersecting_footprints": true
+  }
+}
