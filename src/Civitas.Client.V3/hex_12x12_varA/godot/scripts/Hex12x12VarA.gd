@@ -6,6 +6,7 @@ extends Node3D
 # 100% Pure Untouched Nature (human_structures = 0), Collision-Free Wildlife, and Zero-Leak Exit.
 
 var shot_mode: String = "interactive"
+var style_mode: String = "A"
 var hex_mode: String = "off"
 var hud_mode: String = "auto"
 var out_dir: String = ""
@@ -16,9 +17,20 @@ var sun: DirectionalLight3D
 var world_env: WorldEnvironment
 var terrain_smat: ShaderMaterial
 var water_smat: ShaderMaterial
+var upper_pool_smat: ShaderMaterial
+var alpine_smat: ShaderMaterial
+var _cliff_smats: Array[ShaderMaterial] = []
+var _foliage_smats: Dictionary = {}
 var hex_tint_lut_tex: ImageTexture
 var coast_sdf_tex: ImageTexture
 var terrain_heightmap_tex: ImageTexture
+
+const STYLE_NAMES := {
+	"A": "Sunlit Cartographic Diorama",
+	"B": "Nordic Cinematic Realism",
+	"C": "Mediterranean Golden Hour",
+	"D": "Painterly Storybook",
+}
 
 var _tex_cache: Dictionary = {}
 var _glb_cache: Dictionary = {}
@@ -138,9 +150,12 @@ func _ready() -> void:
 	_spawn_sunlit_pollen_motes()
 	_build_hex_selection_ring()
 	_build_cozy_hud()
+	_apply_visual_style(style_mode)
 
 	_telemetry = {
-		"style": "Variant A MS5B — True AAA PolyHaven Photogrammetry + Forward+ (SSAO/SSIL/SSR/Aerial Fog) 25x25 Continent",
+		"style": "Variant A MS5C — 4-Style Look-Dev Studio (%s: %s) | 25x25 Photogrammetry Continent" % [style_mode, STYLE_NAMES.get(style_mode, "Sunlit Cartographic Diorama")],
+		"visual_style_id": style_mode,
+		"visual_style_name": STYLE_NAMES.get(style_mode, "Sunlit Cartographic Diorama"),
 		"godot_version": Engine.get_version_info().get("string", "4.7.2"),
 		"adapter": RenderingServer.get_video_adapter_name(),
 		"vendor": RenderingServer.get_video_adapter_vendor(),
@@ -193,6 +208,10 @@ func _parse_args() -> void:
 		if arg.begins_with("--shot="):
 			shot_mode = arg.split("=")[1].strip_edges().to_lower()
 			explicit_shot = true
+		elif arg.begins_with("--style="):
+			style_mode = arg.split("=")[1].strip_edges().to_upper()
+			if not STYLE_NAMES.has(style_mode):
+				style_mode = "A"
 		elif arg.begins_with("--hex="):
 			hex_mode = arg.split("=")[1].strip_edges().to_lower()
 		elif arg.begins_with("--hud="):
@@ -259,7 +278,12 @@ func _load_hex_manifest_and_lut() -> void:
 
 func _prepare_shot_queue() -> void:
 	_shots_queue.clear()
-	if shot_mode == "civitas108_stills" or shot_mode == "ms5_stills" or shot_mode == "ms5b_stills" or shot_mode == "all_stills":
+	if shot_mode == "style_compare" or shot_mode == "style_stills":
+		_shots_queue = [
+			{"key": "style%s_wide" % style_mode, "preset": "wide", "hex": false, "file": "civitas3-style%s-wide.png" % style_mode},
+			{"key": "style%s_hero" % style_mode, "preset": "hero", "hex": false, "file": "civitas3-style%s-hero.png" % style_mode},
+		]
+	elif shot_mode == "civitas108_stills" or shot_mode == "ms5_stills" or shot_mode == "ms5b_stills" or shot_mode == "all_stills":
 		_shots_queue = [
 			{"key": "wide_25x25", "preset": "wide", "hex": false, "file": "civitas3-108-wide-25x25.png"},
 			{"key": "tactical_hex", "preset": "tactical", "hex": true, "file": "civitas3-108-tactical-hex.png"},
@@ -303,6 +327,13 @@ func _get_camera_preset(preset: String) -> Dictionary:
 				"pos": Vector3(c_ford.x - 10.5, 25.0, c_ford.y + 30.0),
 				"look": Vector3(c_ford.x + 2.0, 1.2, c_ford.y - 6.0),
 				"fov": 36.0,
+			}
+		"hero":
+			# Dramatic mid-close hero framing: 5-summit Alps, rocky waterfall gorge + plunge pool, northern taiga, valley & horizon ocean!
+			return {
+				"pos": Vector3(c_alp.x - 15.5, 16.0, c_alp.y + 34.5),
+				"look": Vector3(c_alp.x + 2.5, 4.6, c_alp.y + 3.0),
+				"fov": 38.0,
 			}
 		"alpine_close":
 			# Close-up of sweeping 5-summit eroded Alpine Mountain Range + 2K PBR granite + snow couloirs + northern taiga!
@@ -486,6 +517,7 @@ func _make_photogrammetry_rock_shader_from_mesh(mesh: Mesh, snow_enabled: float,
 		smat.set_shader_parameter("normal_depth", 1.30)
 		smat.set_shader_parameter("snow_enabled", snow_enabled)
 		smat.set_shader_parameter("base_moss_height", 2.0 if snow_enabled > 0.5 else 0.75)
+		_cliff_smats.append(smat)
 		m_dup.surface_set_material(s, smat)
 	return m_dup
 
@@ -568,17 +600,17 @@ func _build_environment_and_sun() -> void:
 
 	env.glow_enabled = false
 
-	# Depth-only horizon haze starting past the continent (120 m -> 350 m, ZERO milky veil!)
+	# Depth-only horizon haze starting past the continent (170 m -> 620 m, ZERO milky veil!)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 120.0
-	env.fog_depth_end = 350.0
-	env.fog_depth_curve = 1.35
-	env.fog_density = 0.32
-	env.fog_aerial_perspective = 0.18
-	env.fog_light_color = Color(0.64, 0.78, 0.90)
-	env.fog_sun_scatter = 0.20
-	env.fog_sky_affect = 0.22
+	env.fog_depth_begin = 170.0
+	env.fog_depth_end = 620.0
+	env.fog_depth_curve = 1.55
+	env.fog_density = 0.88
+	env.fog_aerial_perspective = 0.22
+	env.fog_light_color = Color(0.70, 0.83, 0.92)
+	env.fog_sun_scatter = 0.22
+	env.fog_sky_affect = 0.85
 
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.10
@@ -604,7 +636,7 @@ func _build_environment_and_sun() -> void:
 func _build_camera() -> void:
 	cam = Camera3D.new()
 	cam.near = 0.2
-	cam.far = 520.0
+	cam.far = 950.0
 	cam.current = true
 	add_child(cam)
 
@@ -802,13 +834,50 @@ func _build_terrain() -> void:
 	add_child(terrain)
 
 
+func _build_radial_ocean_disc(max_radius: float = 850.0, radial_segs: int = 72, ring_count: int = 24) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array[float] = [0.0]
+	for ir in range(1, ring_count + 1):
+		var t := float(ir) / float(ring_count)
+		# Dense concentric rings over the 25x25 continent (0..95m), expanding smoothly to 850m horizon
+		var r := max_radius * pow(t, 2.35)
+		rings.append(r)
+
+	var center_v := Vector3.ZERO
+	var center_uv := Vector2(0.5, 0.5)
+	for iseg in range(radial_segs):
+		var a0 := (float(iseg) / float(radial_segs)) * TAU
+		var a1 := (float(iseg + 1) / float(radial_segs)) * TAU
+		var r1 := rings[1]
+		var p0 := Vector3(cos(a0) * r1, 0.0, sin(a0) * r1)
+		var p1 := Vector3(cos(a1) * r1, 0.0, sin(a1) * r1)
+		st.set_normal(Vector3.UP); st.set_uv(center_uv); st.add_vertex(center_v)
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(0.5 + p0.x / (max_radius * 2.0), 0.5 + p0.z / (max_radius * 2.0))); st.add_vertex(p0)
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(0.5 + p1.x / (max_radius * 2.0), 0.5 + p1.z / (max_radius * 2.0))); st.add_vertex(p1)
+
+	for ir in range(1, ring_count):
+		var r0 := rings[ir]
+		var r1 := rings[ir + 1]
+		for iseg in range(radial_segs):
+			var a0 := (float(iseg) / float(radial_segs)) * TAU
+			var a1 := (float(iseg + 1) / float(radial_segs)) * TAU
+			var v00 := Vector3(cos(a0) * r0, 0.0, sin(a0) * r0)
+			var v10 := Vector3(cos(a1) * r0, 0.0, sin(a1) * r0)
+			var v01 := Vector3(cos(a0) * r1, 0.0, sin(a0) * r1)
+			var v11 := Vector3(cos(a1) * r1, 0.0, sin(a1) * r1)
+			st.set_normal(Vector3.UP); st.set_uv(Vector2(0.5 + v00.x / (max_radius * 2.0), 0.5 + v00.z / (max_radius * 2.0))); st.add_vertex(v00)
+			st.set_normal(Vector3.UP); st.set_uv(Vector2(0.5 + v01.x / (max_radius * 2.0), 0.5 + v01.z / (max_radius * 2.0))); st.add_vertex(v01)
+			st.set_normal(Vector3.UP); st.set_uv(Vector2(0.5 + v11.x / (max_radius * 2.0), 0.5 + v11.z / (max_radius * 2.0))); st.add_vertex(v11)
+			st.set_normal(Vector3.UP); st.set_uv(Vector2(0.5 + v00.x / (max_radius * 2.0), 0.5 + v00.z / (max_radius * 2.0))); st.add_vertex(v00)
+			st.set_normal(Vector3.UP); st.set_uv(Vector2(0.5 + v11.x / (max_radius * 2.0), 0.5 + v11.z / (max_radius * 2.0))); st.add_vertex(v11)
+			st.set_normal(Vector3.UP); st.set_uv(Vector2(0.5 + v10.x / (max_radius * 2.0), 0.5 + v10.z / (max_radius * 2.0))); st.add_vertex(v10)
+	return st.commit()
+
+
 func _build_water() -> void:
 	var water := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(560.0, 560.0)
-	plane.subdivide_width = 72
-	plane.subdivide_depth = 72
-	water.mesh = plane
+	water.mesh = _build_radial_ocean_disc(850.0, 72, 24)
 	water.position = Vector3(0.0, WATER_Y, 0.0)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -843,25 +912,42 @@ func _build_waterfall() -> void:
 	var top_y := float(_waterfall_info.get("top_y", 1.62))
 	var bot_y := float(_waterfall_info.get("bot_y", WATER_Y))
 
-	# 1. Upper L2 Highland River Pool feeding cleanly into the waterfall crest!
+	# 1. Upper L2 Highland River Pool feeding cleanly into the waterfall crest (animated water shader + sunken gorge channel)!
 	var upper_c0 := _hex_center_xz(12, 4)
 	var upper_c1 := top_xz
 	var upper_mid := (upper_c0 + upper_c1) * 0.5
-	var upper_len := upper_c0.distance_to(upper_c1) + 1.2
+	var upper_len := upper_c0.distance_to(upper_c1) + 0.9
 	var upper_dir := (upper_c1 - upper_c0).normalized()
 	var upper_pool := MeshInstance3D.new()
 	var uplane := PlaneMesh.new()
-	uplane.size = Vector2(1.85, upper_len)
+	uplane.size = Vector2(1.45, upper_len)
+	uplane.subdivide_width = 8
+	uplane.subdivide_depth = 14
 	upper_pool.mesh = uplane
-	upper_pool.position = Vector3(upper_mid.x, top_y - 0.14, upper_mid.y)
+	upper_pool.position = Vector3(upper_mid.x, top_y - 0.16, upper_mid.y)
 	upper_pool.rotation.y = atan2(upper_dir.x, upper_dir.y)
 	upper_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var up_mat := StandardMaterial3D.new()
-	up_mat.albedo_color = Color(0.14, 0.56, 0.56)
-	up_mat.roughness = 0.12
-	up_mat.metallic = 0.06
-	up_mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-	upper_pool.material_override = up_mat
+	upper_pool_smat = ShaderMaterial.new()
+	upper_pool_smat.shader = load("res://shaders/pbr_river_water.gdshader") as Shader
+	if terrain_heightmap_tex:
+		upper_pool_smat.set_shader_parameter("terrain_heightmap_tex", terrain_heightmap_tex)
+	upper_pool_smat.set_shader_parameter("hex_tint_lut", hex_tint_lut_tex)
+	upper_pool_smat.set_shader_parameter("terrain_half_extents", Vector2(_hm_half_x, _hm_half_z))
+	upper_pool_smat.set_shader_parameter("water_level", top_y - 0.12)
+	upper_pool_smat.set_shader_parameter("shallow_color", Color(0.141, 0.616, 0.600))
+	upper_pool_smat.set_shader_parameter("deep_color", Color(0.035, 0.173, 0.286))
+	upper_pool_smat.set_shader_parameter("horizon_ocean", Color(0.025, 0.135, 0.245))
+	upper_pool_smat.set_shader_parameter("foam_color", Color(0.92, 0.96, 0.98))
+	upper_pool_smat.set_shader_parameter("depth_min", 0.04)
+	upper_pool_smat.set_shader_parameter("depth_max", 0.85)
+	upper_pool_smat.set_shader_parameter("foam_width", 0.14)
+	upper_pool_smat.set_shader_parameter("water_roughness", 0.12)
+	upper_pool_smat.set_shader_parameter("wave_strength", 0.24)
+	upper_pool_smat.set_shader_parameter("flow_speed", 0.62)
+	upper_pool_smat.set_shader_parameter("sun_dir", (-sun.global_transform.basis.z).normalized() if sun else Vector3(0.56, 0.59, 0.58))
+	upper_pool_smat.set_shader_parameter("cloud_shadow_strength", 0.20)
+	upper_pool_smat.set_shader_parameter("hex_grid_opacity", 0.0)
+	upper_pool.material_override = upper_pool_smat
 	add_child(upper_pool)
 
 	# 2. Curved 3D Waterfall Ribbon Mesh cascading down the L2->L1 cliff escarpment!
@@ -1086,6 +1172,11 @@ func _populate_all_625_hex_biotopes() -> void:
 	var mat_pine_leaf := _make_foliage_shader_mat("foliage/needle_pine_diff.png", "foliage/needle_pine_nor.png", Color(0.38, 0.64, 0.44), Color(0.12, 0.28, 0.16))
 	var mat_jungle_leaf := _make_foliage_shader_mat("foliage/leaf_oak_diff.png", "foliage/leaf_oak_nor.png", Color(0.26, 0.68, 0.38), Color(0.14, 0.36, 0.16))
 	var mat_swamp_leaf := _make_foliage_shader_mat("foliage/leaf_oak_diff.png", "foliage/leaf_oak_nor.png", Color(0.30, 0.52, 0.34), Color(0.10, 0.22, 0.14))
+	_foliage_smats["oak"] = mat_oak_leaf
+	_foliage_smats["birch"] = mat_autumn_birch_leaf
+	_foliage_smats["pine"] = mat_pine_leaf
+	_foliage_smats["jungle"] = mat_jungle_leaf
+	_foliage_smats["swamp"] = mat_swamp_leaf
 
 	var tree_mats := {
 		"Mat_TreeBark": mat_bark,
@@ -1103,7 +1194,7 @@ func _populate_all_625_hex_biotopes() -> void:
 	# Single Sweeping Eroded 5-Summit Alpine Mountain Range (`alpine_range_hero.glb`) with 2K PolyHaven `cliff_rock` triplanar PBR!
 	var alpine_range_node := _instantiate_glb_abs(_local_mesh_abs("alpine_range_hero.glb"))
 	var cliff_maps := _load_pbr_set("cliff_rock")
-	var alpine_smat := ShaderMaterial.new()
+	alpine_smat = ShaderMaterial.new()
 	alpine_smat.shader = load("res://shaders/pbr_mountain_rock.gdshader") as Shader
 	alpine_smat.set_shader_parameter("albedo_tex", cliff_maps.get("diff"))
 	alpine_smat.set_shader_parameter("normal_tex", cliff_maps.get("nor_gl"))
@@ -1204,6 +1295,8 @@ func _populate_all_625_hex_biotopes() -> void:
 	mat_wheat.set_shader_parameter("wind_strength", 0.075)
 	mat_wheat.set_shader_parameter("gust_strength", 0.095)
 	mat_wheat.set_shader_parameter("is_flower_petal", false)
+	_foliage_smats["grass"] = mat_grass
+	_foliage_smats["wheat"] = mat_wheat
 
 	var mat_reed_blade := ShaderMaterial.new()
 	mat_reed_blade.shader = grass_shader
@@ -1663,6 +1756,19 @@ func _populate_all_625_hex_biotopes() -> void:
 						var sc := Vector3(w_w * 0.85 / maxf(r02_sz.x, 0.1), w_h * 0.85 / maxf(r02_sz.y, 0.1), w_d * 1.15 / maxf(r02_sz.z, 0.1))
 						rocks02_wall_xf.append(Transform3D(w_rot.scaled(sc), Vector3(gx, gy - 0.65, gz)))
 
+					# Authentic geological talus scree rocks scattered at the base of L1->L2 cliff escarpments!
+					var down_dir := (-grad).normalized() if grad.length_squared() > 0.0001 else Vector2(cos(face_yaw), sin(face_yaw))
+					var perp_dir := Vector2(-down_dir.y, down_dir.x)
+					for ts in range(2):
+						var sx := gx + down_dir.x * rng.randf_range(1.15, 2.05) + perp_dir.x * rng.randf_range(-1.35, 1.35)
+						var sz := gz + down_dir.y * rng.randf_range(1.15, 2.05) + perp_dir.y * rng.randf_range(-1.35, 1.35)
+						var sy := terrain_height(sx, sz)
+						if sy > WATER_Y + 0.08:
+							var sext := rng.randf_range(0.36, 0.78)
+							var sbsc := sext / maxf(b_max, 0.001)
+							var s_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sbsc * rng.randf_range(0.9, 1.25), sbsc * rng.randf_range(0.65, 0.95), sbsc * rng.randf_range(0.9, 1.2)))
+							boulder_xf.append(Transform3D(s_bas, Vector3(sx, sy - sext * 0.28, sz) + s_bas * b_off))
+
 	# Dedicated photogrammetry cliff walls framing both flanks of the Northern Waterfall Gorge!
 	var wf_top_arr: Array = _waterfall_info.get("top_xz", [])
 	var wf_bot_arr: Array = _waterfall_info.get("bot_xz", [])
@@ -1681,6 +1787,51 @@ func _populate_all_625_hex_biotopes() -> void:
 		var frot2 := Basis(Vector3.UP, wf_yaw + side * 0.15)
 		var sc_f2 := Vector3(4.2 / maxf(c01_sz.x, 0.1), 2.15 / maxf(c01_sz.y, 0.1), 2.1 / maxf(c01_sz.z, 0.1))
 		cliff01_wall_xf.append(Transform3D(frot2.scaled(sc_f2), Vector3(fpos2.x, WATER_Y - 0.10, fpos2.y)))
+
+	# Natural rocky alpine gorge framing around the upper waterfall headwater pool & crest lip!
+	var up_c0 := _hex_center_xz(12, 4)
+	var up_dir := (wf_top - up_c0).normalized()
+	var up_right := Vector2(-up_dir.y, up_dir.x)
+	var up_yaw := atan2(up_dir.x, up_dir.y)
+	for ti in range(7):
+		var u := float(ti) / 6.0
+		var spine := up_c0.lerp(wf_top, u)
+		for side: float in [-1.0, 1.0]:
+			var bank_off := rng.randf_range(0.72, 1.28)
+			var rp := spine + up_right * (side * bank_off) + up_dir * rng.randf_range(-0.25, 0.25)
+			var ry := terrain_height(rp.x, rp.y)
+			if ti % 2 == 0:
+				var rsc := Vector3(
+					rng.randf_range(1.25, 1.85) / maxf(r02_sz.x, 0.1),
+					rng.randf_range(0.68, 1.15) / maxf(r02_sz.y, 0.1),
+					rng.randf_range(1.15, 1.75) / maxf(r02_sz.z, 0.1)
+				)
+				var rrot := Basis(Vector3.UP, up_yaw + side * rng.randf_range(0.2, 1.1))
+				rocks02_wall_xf.append(Transform3D(rrot.scaled(rsc), Vector3(rp.x, ry - 0.28, rp.y)))
+			else:
+				var ext := rng.randf_range(0.85, 1.45)
+				var bsc := ext / maxf(b_max, 0.001)
+				var b_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(bsc * 1.25, bsc * 0.78, bsc * 1.10))
+				boulder_xf.append(Transform3D(b_bas, Vector3(rp.x, ry - ext * 0.30, rp.y) + b_bas * b_off))
+			# Mossy bank reeds & ferns hugging the headwater gorge rocks
+			var fp := rp + up_right * (side * rng.randf_range(0.35, 0.75))
+			var fy := terrain_height(fp.x, fp.y)
+			if ti % 2 == 0:
+				reed_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.70, 0.98)), Vector3(fp.x, fy - 0.04, fp.y)))
+			else:
+				var fsc := rng.randf_range(0.72, 1.02) / maxf(f_max, 0.001)
+				var f_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * fsc)
+				fern_xf.append(Transform3D(f_bas, Vector3(fp.x, fy - 0.04, fp.y) + f_bas * f_off))
+	# Headwater spring source rock cluster tucking the upper pool origin into the alpine foothills!
+	for k in range(3):
+		var sp := up_c0 - up_dir * rng.randf_range(0.25, 1.10) + up_right * (float(k - 1) * 0.95)
+		var sy := terrain_height(sp.x, sp.y)
+		var rsc := Vector3(
+			rng.randf_range(1.6, 2.3) / maxf(r01_sz.x, 0.1),
+			rng.randf_range(0.95, 1.45) / maxf(r01_sz.y, 0.1),
+			rng.randf_range(1.5, 2.1) / maxf(r01_sz.z, 0.1)
+		)
+		rocks01_mtn_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(rsc), Vector3(sp.x, sy - 0.35, sp.y)))
 
 	# Emit ALL static meshes as GPU-Instanced MultiMeshInstance3D batches!
 	_create_multimesh(rocks01_mtn_mesh, rocks01_mtn_xf, true)
@@ -2243,7 +2394,7 @@ func _build_cozy_hud() -> void:
 	top_pill.anchor_right = 1.0
 	top_pill.anchor_top = 0.0
 	top_pill.anchor_bottom = 0.0
-	top_pill.offset_left = -760
+	top_pill.offset_left = -980
 	top_pill.offset_right = -18
 	top_pill.offset_top = 16
 	top_pill.offset_bottom = 54
@@ -2254,7 +2405,7 @@ func _build_cozy_hud() -> void:
 	_hud_controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hud_controls_label.add_theme_font_size_override("font_size", 14)
 	_hud_controls_label.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
-	_hud_controls_label.text = "[G] Hex-Gitter · [1–4] Kamera (1 Kontinent · 2 Taktik · 3 Gold-Plateau · 4 Wein-Tal) · Maus: Schwenken/Drehen/Zoom · 60 FPS"
+	_hud_controls_label.text = "[F1–F4] Stil A: Sunlit Cartographic Diorama · [G] Hex · [1–4] Kamera · 60 FPS"
 	top_pill.add_child(_hud_controls_label)
 
 	_hud_tile_panel = PanelContainer.new()
@@ -2298,8 +2449,413 @@ func _set_hud_visible(vis: bool) -> void:
 		_selection_ring.visible = false
 
 
+func _update_hud_label() -> void:
+	if _hud_controls_label:
+		var grid_txt := "AN" if _hex_grid_on else "AUS"
+		var sname: String = STYLE_NAMES.get(style_mode, "Sunlit Cartographic Diorama")
+		_hud_controls_label.text = "[F1–F4] Stil %s: %s · [G] Hex (%s) · [1–4] Kamera · %d FPS" % [style_mode, sname, grid_txt, int(roundf(_fps_display))]
+
+
 # ---------------------------------------------------------------------------
-# Interactive Input Handling (25x25 Continent Pan/Orbit/Zoom Bounds)
+# 4-Style AAA Look-Dev Direction System (--style=A|B|C|D & Live F1–F4)
+# ---------------------------------------------------------------------------
+func _apply_visual_style(new_style: String) -> void:
+	var sid := new_style.strip_edges().to_upper()
+	if not STYLE_NAMES.has(sid):
+		sid = "A"
+	style_mode = sid
+
+	if world_env == null or world_env.environment == null or sun == null:
+		return
+	var env := world_env.environment
+	var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
+
+	# Default Style A — Sunlit Cartographic Diorama (Civitas-3 Signature)
+	var sun_rot := Vector3(-35.0, -44.0, 0.0)
+	var sun_col := Color(1.0, 0.93, 0.80)
+	var sun_energy := 1.58
+	var sun_blur := 0.85
+
+	var sky_top := Color(0.17, 0.43, 0.76)
+	var sky_hor := Color(0.72, 0.84, 0.93)
+	var gnd_bot := Color(0.08, 0.22, 0.42)
+	var gnd_hor := Color(0.48, 0.68, 0.84)
+	var sky_energy := 0.95
+	var sun_ang_max := 18.0
+	var sun_crv := 0.12
+
+	var amb_col := Color(0.38, 0.54, 0.80)
+	var amb_energy := 0.36
+	var amb_sky_contrib := 0.54
+
+	var tonemap := Environment.TONE_MAPPER_AGX
+	var exposure := 0.96
+	var sat := 1.10
+	var contrast := 1.08
+	var brightness := 1.00
+
+	var ssao_int := 1.45
+	var ssil_int := 0.48
+	var glow_on := false
+	var glow_int := 0.0
+	var glow_bloom := 0.0
+	var glow_thresh := 1.10
+
+	var fog_begin := 170.0
+	var fog_end := 620.0
+	var fog_curve := 1.55
+	var fog_dens := 0.88
+	var fog_col := Color(0.70, 0.83, 0.92)
+	var fog_scatter := 0.22
+	var fog_aerial := 0.20
+
+	var w_shallow := Color(0.141, 0.616, 0.600)   # #249D99
+	var w_deep := Color(0.035, 0.173, 0.286)      # #092C49
+	var w_hor := Color(0.028, 0.145, 0.255)
+	var w_fresnel := Color(0.46, 0.68, 0.86)
+	var w_glint := Color(1.0, 0.93, 0.76)
+	var w_glint_int := 1.00
+	var w_foam := Color(0.92, 0.96, 0.98)
+	var w_rough := 0.12
+	var w_wave := 0.20
+	var cloud_str := 0.22
+
+	var t_grass := Color(0.86, 0.95, 0.66)
+	var t_dirt := Color(0.88, 0.78, 0.60)
+	var t_rock := Color(0.76, 0.78, 0.82)
+	var t_sand := Color(1.22, 1.12, 0.84)
+	var t_grade := Color(1.00, 1.00, 1.00)
+	var t_micro := 0.28
+
+	var alp_rock := Color(0.58, 0.54, 0.52)
+	var alp_snow := Color(0.95, 0.97, 1.00)
+	var alp_shad := Color(0.76, 0.84, 0.98)
+	var alp_sun := Color(1.06, 1.02, 0.95)
+	var alp_snow_off := 0.0
+	var cliff_rock_tint := Color(0.66, 0.63, 0.60)
+
+	var f_oak := Color(0.64, 0.84, 0.38)
+	var f_birch := Color(1.16, 0.74, 0.24)
+	var f_pine := Color(0.38, 0.64, 0.44)
+	var g_root := Color(0.20, 0.38, 0.16)
+	var g_tip := Color(0.56, 0.74, 0.32)
+	var wh_tip := Color(0.88, 0.72, 0.28)
+
+	match sid:
+		"B":
+			# Style B — Nordic Cinematic Realism (Cool Epic Humankind-2 North Light)
+			sun_rot = Vector3(-25.0, -64.0, 0.0)
+			sun_col = Color(1.0, 0.96, 0.90)
+			sun_energy = 1.50
+			sun_blur = 0.70
+
+			sky_top = Color(0.12, 0.26, 0.47)
+			sky_hor = Color(0.63, 0.74, 0.84)
+			gnd_bot = Color(0.06, 0.14, 0.26)
+			gnd_hor = Color(0.42, 0.56, 0.70)
+			sky_energy = 0.88
+			sun_ang_max = 14.0
+
+			amb_col = Color(0.30, 0.44, 0.68)
+			amb_energy = 0.40
+			amb_sky_contrib = 0.58
+
+			tonemap = Environment.TONE_MAPPER_FILMIC
+			exposure = 0.96
+			sat = 0.90
+			contrast = 1.13
+			brightness = 0.99
+
+			ssao_int = 1.60
+			ssil_int = 0.44
+			glow_on = false
+
+			fog_begin = 145.0
+			fog_end = 520.0
+			fog_curve = 1.45
+			fog_dens = 0.90
+			fog_col = Color(0.61, 0.72, 0.82)
+			fog_scatter = 0.16
+			fog_aerial = 0.28
+
+			w_shallow = Color(0.110, 0.431, 0.490)   # #1C6E7D
+			w_deep = Color(0.027, 0.114, 0.204)      # #071D34
+			w_hor = Color(0.020, 0.095, 0.180)
+			w_fresnel = Color(0.48, 0.64, 0.82)
+			w_glint = Color(0.94, 0.97, 1.00)
+			w_glint_int = 1.15
+			w_foam = Color(0.90, 0.95, 0.99)
+			w_rough = 0.09
+			w_wave = 0.24
+			cloud_str = 0.26
+
+			t_grass = Color(0.68, 0.80, 0.62)
+			t_dirt = Color(0.70, 0.66, 0.58)
+			t_rock = Color(0.60, 0.65, 0.74)
+			t_sand = Color(0.96, 0.92, 0.80)
+			t_grade = Color(0.94, 0.98, 1.04)
+			t_micro = 0.32
+
+			alp_rock = Color(0.40, 0.43, 0.49)
+			alp_snow = Color(0.96, 0.98, 1.00)
+			alp_shad = Color(0.66, 0.78, 0.98)
+			alp_sun = Color(1.04, 1.03, 1.00)
+			alp_snow_off = -0.60
+			cliff_rock_tint = Color(0.54, 0.57, 0.62)
+
+			f_oak = Color(0.50, 0.70, 0.38)
+			f_birch = Color(1.02, 0.68, 0.28)
+			f_pine = Color(0.28, 0.52, 0.40)
+			g_root = Color(0.16, 0.32, 0.18)
+			g_tip = Color(0.44, 0.62, 0.34)
+			wh_tip = Color(0.78, 0.68, 0.36)
+
+		"C":
+			# Style C — Mediterranean Golden Hour (Dramatic Sunset Cinema)
+			sun_rot = Vector3(-18.5, -76.0, 0.0)
+			sun_col = Color(1.0, 0.78, 0.50)
+			sun_energy = 1.95
+			sun_blur = 0.72
+
+			sky_top = Color(0.14, 0.24, 0.54)
+			sky_hor = Color(0.95, 0.70, 0.52)
+			gnd_bot = Color(0.10, 0.14, 0.30)
+			gnd_hor = Color(0.72, 0.56, 0.48)
+			sky_energy = 0.96
+			sun_ang_max = 26.0
+			sun_crv = 0.09
+
+			amb_col = Color(0.42, 0.48, 0.78)
+			amb_energy = 0.50
+			amb_sky_contrib = 0.54
+
+			tonemap = Environment.TONE_MAPPER_AGX
+			exposure = 0.98
+			sat = 1.14
+			contrast = 1.06
+			brightness = 1.01
+
+			ssao_int = 1.38
+			ssil_int = 0.54
+			glow_on = true
+			glow_int = 0.10
+			glow_bloom = 0.06
+			glow_thresh = 1.08
+
+			fog_begin = 160.0
+			fog_end = 580.0
+			fog_curve = 1.50
+			fog_dens = 0.86
+			fog_col = Color(0.86, 0.68, 0.58)
+			fog_scatter = 0.44
+			fog_aerial = 0.22
+
+			w_shallow = Color(0.15, 0.50, 0.56)
+			w_deep = Color(0.030, 0.108, 0.285)
+			w_hor = Color(0.052, 0.118, 0.275)
+			w_fresnel = Color(0.58, 0.56, 0.76)
+			w_glint = Color(1.00, 0.76, 0.38)
+			w_glint_int = 1.65
+			w_foam = Color(0.98, 0.92, 0.86)
+			w_rough = 0.10
+			w_wave = 0.21
+			cloud_str = 0.18
+
+			t_grass = Color(0.84, 0.96, 0.64)
+			t_dirt = Color(0.94, 0.78, 0.56)
+			t_rock = Color(0.90, 0.74, 0.62)
+			t_sand = Color(1.26, 1.08, 0.76)
+			t_grade = Color(1.00, 1.00, 0.96)
+			t_micro = 0.30
+
+			alp_rock = Color(0.66, 0.56, 0.50)
+			alp_snow = Color(1.00, 0.93, 0.85)
+			alp_shad = Color(0.70, 0.74, 0.98)
+			alp_sun = Color(1.18, 0.98, 0.80)
+			alp_snow_off = 0.05
+			cliff_rock_tint = Color(0.78, 0.66, 0.56)
+
+			f_oak = Color(0.70, 0.86, 0.36)
+			f_birch = Color(1.30, 0.68, 0.20)
+			f_pine = Color(0.40, 0.64, 0.42)
+			g_root = Color(0.22, 0.38, 0.16)
+			g_tip = Color(0.66, 0.78, 0.32)
+			wh_tip = Color(1.00, 0.78, 0.28)
+
+		"D":
+			# Style D — Painterly Storybook (Rich Living 4X Painting)
+			sun_rot = Vector3(-38.0, -32.0, 0.0)
+			sun_col = Color(1.0, 0.95, 0.82)
+			sun_energy = 1.46
+			sun_blur = 1.10
+
+			sky_top = Color(0.22, 0.52, 0.86)
+			sky_hor = Color(0.80, 0.90, 0.94)
+			gnd_bot = Color(0.12, 0.30, 0.52)
+			gnd_hor = Color(0.58, 0.78, 0.88)
+			sky_energy = 1.02
+			sun_ang_max = 22.0
+
+			amb_col = Color(0.48, 0.62, 0.82)
+			amb_energy = 0.48
+			amb_sky_contrib = 0.62
+
+			tonemap = Environment.TONE_MAPPER_AGX
+			exposure = 1.00
+			sat = 1.22
+			contrast = 1.02
+			brightness = 1.02
+
+			ssao_int = 1.22
+			ssil_int = 0.56
+			glow_on = true
+			glow_int = 0.12
+			glow_bloom = 0.08
+			glow_thresh = 1.05
+
+			fog_begin = 170.0
+			fog_end = 620.0
+			fog_curve = 1.55
+			fog_dens = 0.85
+			fog_col = Color(0.76, 0.88, 0.93)
+			fog_scatter = 0.24
+			fog_aerial = 0.18
+
+			w_shallow = Color(0.169, 0.722, 0.690)   # #2BB8B0
+			w_deep = Color(0.067, 0.251, 0.431)      # #11406E
+			w_hor = Color(0.055, 0.215, 0.385)
+			w_fresnel = Color(0.54, 0.78, 0.92)
+			w_glint = Color(1.00, 0.96, 0.80)
+			w_glint_int = 0.95
+			w_foam = Color(0.96, 0.99, 1.00)
+			w_rough = 0.14
+			w_wave = 0.17
+			cloud_str = 0.16
+
+			t_grass = Color(0.88, 1.04, 0.60)
+			t_dirt = Color(0.96, 0.82, 0.58)
+			t_rock = Color(0.80, 0.78, 0.76)
+			t_sand = Color(1.28, 1.18, 0.82)
+			t_grade = Color(1.02, 1.03, 0.98)
+			t_micro = 0.24
+
+			alp_rock = Color(0.62, 0.58, 0.56)
+			alp_snow = Color(0.98, 0.98, 0.95)
+			alp_shad = Color(0.82, 0.88, 0.98)
+			alp_sun = Color(1.10, 1.06, 0.96)
+			alp_snow_off = -0.15
+			cliff_rock_tint = Color(0.72, 0.68, 0.64)
+
+			f_oak = Color(0.68, 0.92, 0.34)
+			f_birch = Color(1.38, 0.66, 0.16)
+			f_pine = Color(0.36, 0.68, 0.44)
+			g_root = Color(0.22, 0.44, 0.16)
+			g_tip = Color(0.64, 0.84, 0.32)
+			wh_tip = Color(0.98, 0.80, 0.28)
+
+	# Apply Sun
+	sun.rotation_degrees = sun_rot
+	sun.light_color = sun_col
+	sun.light_energy = sun_energy
+	sun.shadow_blur = sun_blur
+	var sun_dir_vec := (Basis.from_euler(Vector3(deg_to_rad(sun_rot.x), deg_to_rad(sun_rot.y), deg_to_rad(sun_rot.z))) * Vector3(0.0, 0.0, 1.0)).normalized()
+
+	# Apply Sky & Environment
+	if sky_mat:
+		sky_mat.sky_top_color = sky_top
+		sky_mat.sky_horizon_color = sky_hor
+		sky_mat.ground_bottom_color = gnd_bot
+		sky_mat.ground_horizon_color = gnd_hor
+		sky_mat.sky_energy_multiplier = sky_energy
+		sky_mat.energy_multiplier = sky_energy
+		sky_mat.sun_angle_max = sun_ang_max
+		sky_mat.sun_curve = sun_crv
+
+	env.ambient_light_color = amb_col
+	env.ambient_light_energy = amb_energy
+	env.ambient_light_sky_contribution = amb_sky_contrib
+	env.tonemap_mode = tonemap
+	env.tonemap_exposure = exposure
+	env.adjustment_enabled = true
+	env.adjustment_saturation = sat
+	env.adjustment_contrast = contrast
+	env.adjustment_brightness = brightness
+	env.ssao_intensity = ssao_int
+	env.ssil_intensity = ssil_int
+	env.glow_enabled = glow_on
+	env.glow_intensity = glow_int
+	env.glow_bloom = glow_bloom
+	env.glow_hdr_threshold = glow_thresh
+
+	env.fog_depth_begin = fog_begin
+	env.fog_depth_end = fog_end
+	env.fog_depth_curve = fog_curve
+	env.fog_density = fog_dens
+	env.fog_light_color = fog_col
+	env.fog_sun_scatter = fog_scatter
+	env.fog_aerial_perspective = fog_aerial
+	env.fog_sky_affect = 0.85
+
+	# Apply Terrain Shader
+	if terrain_smat:
+		terrain_smat.set_shader_parameter("grass_tint", t_grass)
+		terrain_smat.set_shader_parameter("dirt_tint", t_dirt)
+		terrain_smat.set_shader_parameter("rock_tint", t_rock)
+		terrain_smat.set_shader_parameter("sand_tint", t_sand)
+		terrain_smat.set_shader_parameter("style_grade_tint", t_grade)
+		terrain_smat.set_shader_parameter("cloud_shadow_strength", cloud_str)
+		terrain_smat.set_shader_parameter("micro_detail_strength", t_micro)
+
+	# Apply Ocean & Upper Waterfall Pool Water Shaders
+	for wm: ShaderMaterial in [water_smat, upper_pool_smat]:
+		if wm:
+			wm.set_shader_parameter("shallow_color", w_shallow)
+			wm.set_shader_parameter("deep_color", w_deep)
+			wm.set_shader_parameter("horizon_ocean", w_hor)
+			wm.set_shader_parameter("fresnel_sky_color", w_fresnel)
+			wm.set_shader_parameter("glint_color", w_glint)
+			wm.set_shader_parameter("glint_intensity", w_glint_int)
+			wm.set_shader_parameter("foam_color", w_foam)
+			wm.set_shader_parameter("water_roughness", w_rough)
+			wm.set_shader_parameter("wave_strength", w_wave)
+			wm.set_shader_parameter("sun_dir", sun_dir_vec)
+			wm.set_shader_parameter("cloud_shadow_strength", cloud_str)
+
+	# Apply Alpine Mountain Range & Cliff Escarpment Shaders
+	if alpine_smat:
+		alpine_smat.set_shader_parameter("rock_tint", alp_rock)
+		alpine_smat.set_shader_parameter("snow_color", alp_snow)
+		alpine_smat.set_shader_parameter("sun_dir", sun_dir_vec)
+		alpine_smat.set_shader_parameter("shadow_face_tint", alp_shad)
+		alpine_smat.set_shader_parameter("sun_face_tint", alp_sun)
+		alpine_smat.set_shader_parameter("snow_line_offset", alp_snow_off)
+	for cm: ShaderMaterial in _cliff_smats:
+		if cm:
+			cm.set_shader_parameter("rock_tint", cliff_rock_tint)
+			cm.set_shader_parameter("sun_dir", sun_dir_vec)
+			cm.set_shader_parameter("shadow_face_tint", alp_shad)
+			cm.set_shader_parameter("sun_face_tint", alp_sun)
+
+	# Apply Foliage Shaders
+	if _foliage_smats.has("oak"):
+		(_foliage_smats["oak"] as ShaderMaterial).set_shader_parameter("foliage_tint", f_oak)
+	if _foliage_smats.has("birch"):
+		(_foliage_smats["birch"] as ShaderMaterial).set_shader_parameter("foliage_tint", f_birch)
+	if _foliage_smats.has("pine"):
+		(_foliage_smats["pine"] as ShaderMaterial).set_shader_parameter("foliage_tint", f_pine)
+	if _foliage_smats.has("grass"):
+		var gm := _foliage_smats["grass"] as ShaderMaterial
+		gm.set_shader_parameter("root_tint", g_root)
+		gm.set_shader_parameter("tip_tint", g_tip)
+	if _foliage_smats.has("wheat"):
+		(_foliage_smats["wheat"] as ShaderMaterial).set_shader_parameter("tip_tint", wh_tip)
+
+	_update_hud_label()
+	print("[Style] Applied Style %s — %s" % [style_mode, STYLE_NAMES.get(style_mode, "")])
+
+
+# ---------------------------------------------------------------------------
+# Interactive Input Handling (25x25 Continent Pan/Orbit/Zoom + F1–F4 Styles)
 # ---------------------------------------------------------------------------
 func _unhandled_input(event: InputEvent) -> void:
 	if not _interactive_mode:
@@ -2308,15 +2864,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var ke := event as InputEventKey
 		match ke.keycode:
+			KEY_F1:
+				_apply_visual_style("A")
+			KEY_F2:
+				_apply_visual_style("B")
+			KEY_F3:
+				_apply_visual_style("C")
+			KEY_F4:
+				_apply_visual_style("D")
 			KEY_G:
 				_hex_grid_on = not _hex_grid_on
 				_set_hex_grid(0.38 if _hex_grid_on else 0.0)
+				_update_hud_label()
 			KEY_1:
 				_jump_interactive_preset("wide", false)
 			KEY_2:
 				_jump_interactive_preset("tactical", false)
 			KEY_3:
-				_jump_interactive_preset("alpine_close", false)
+				_jump_interactive_preset("hero", false)
 			KEY_4:
 				_jump_interactive_preset("coast_valley", false)
 			KEY_ESCAPE:
@@ -2385,9 +2950,7 @@ func _update_interactive_camera(delta: float) -> void:
 		_fps_display = float(_fps_frames) / maxf(_fps_accum, 0.001)
 		_fps_accum = 0.0
 		_fps_frames = 0
-		if _hud_controls_label:
-			var grid_txt := "AN" if _hex_grid_on else "AUS"
-			_hud_controls_label.text = "[G] Hex-Gitter (%s) · [1–4] Kamera (25×25 Kontinent) · Maus: Schwenken / Drehen / Zoom · %d FPS" % [grid_txt, int(roundf(_fps_display))]
+		_update_hud_label()
 
 
 # ---------------------------------------------------------------------------
@@ -2462,7 +3025,8 @@ func _record_and_save_shot(spec: Dictionary) -> void:
 
 
 func _write_telemetry() -> void:
-	var tpath := out_dir.path_join("telemetry_hex12x12_varA.json")
+	var tname := "telemetry_style%s.json" % style_mode if (shot_mode == "style_compare" or shot_mode == "style_stills") else "telemetry_hex12x12_varA.json"
+	var tpath := out_dir.path_join(tname)
 	var f := FileAccess.open(tpath, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(_telemetry, "  "))

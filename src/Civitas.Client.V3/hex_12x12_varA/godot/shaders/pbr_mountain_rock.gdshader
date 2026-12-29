@@ -11,6 +11,10 @@ uniform sampler2D arm_tex    : filter_linear_mipmap_anisotropic, repeat_enable;
 
 uniform vec3 rock_tint : source_color = vec3(0.58, 0.54, 0.52);
 uniform vec3 snow_color : source_color = vec3(0.95, 0.97, 1.00);
+uniform vec3 sun_dir = vec3(0.56, 0.59, 0.58);
+uniform vec3 shadow_face_tint : source_color = vec3(0.76, 0.84, 0.98);
+uniform vec3 sun_face_tint : source_color = vec3(1.06, 1.02, 0.95);
+uniform float snow_line_offset = 0.0;
 uniform float triplanar_scale = 0.24;
 uniform float normal_depth = 1.35;
 uniform float snow_enabled : hint_range(0.0, 1.0) = 1.0;
@@ -89,9 +93,9 @@ void fragment() {
 	float r_rgh = clamp(raw_rgh, 0.68, 0.88);
 	vec3 tri_wnrm = sample_triplanar_world_normal(normal_tex, v_world_pos, wn, tri_b, eff_sc);
 
-	// Cool indigo-slate shadow faces vs crisp sunlit alpine granite faces
-	float sun_face = smoothstep(-0.2, 0.8, dot(wn, normalize(vec3(0.56, 0.59, 0.58))));
-	r_col *= mix(vec3(0.76, 0.84, 0.98), vec3(1.06, 1.02, 0.95), sun_face);
+	// Cool shadow faces vs sunlit alpine granite faces (driven by active style sun_dir & tints!)
+	float sun_face = smoothstep(-0.2, 0.8, dot(wn, normalize(sun_dir)));
+	r_col *= mix(shadow_face_tint, sun_face_tint, sun_face);
 
 	// Mossy alpine foothill transition at base (blends seamlessly into L2/L3 highland grass!)
 	float base_moss = (1.0 - smoothstep(base_moss_height - 1.1, base_moss_height + 0.8, v_world_pos.y))
@@ -104,9 +108,10 @@ void fragment() {
 	float n2 = vnoise(v_world_pos.xz * 1.65);
 	float snow_noise = (n1 * 0.62 + n2 * 0.38 - 0.5) * 1.55;
 	float gully = 1.0 - ridge_cav;
-	float snow_gully = smoothstep(5.4, 7.2, v_world_pos.y + snow_noise + gully * 1.85)
+	float eff_y = v_world_pos.y - snow_line_offset;
+	float snow_gully = smoothstep(5.4, 7.2, eff_y + snow_noise + gully * 1.85)
 	                 * smoothstep(0.40, 0.64, wn.y + gully * 0.34);
-	float snow_crest = smoothstep(7.2, 8.8, v_world_pos.y + snow_noise * 0.85)
+	float snow_crest = smoothstep(7.2, 8.8, eff_y + snow_noise * 0.85)
 	                 * smoothstep(0.32, 0.56, wn.y + gully * 0.22);
 	float snow_w = clamp(max(snow_gully, snow_crest), 0.0, 0.96) * snow_enabled;
 

@@ -15,6 +15,9 @@ uniform float water_level = -0.22;
 uniform vec3 shallow_color : source_color = vec3(0.141, 0.616, 0.600); // #249D99
 uniform vec3 deep_color    : source_color = vec3(0.035, 0.173, 0.286); // #092C49
 uniform vec3 horizon_ocean : source_color = vec3(0.025, 0.135, 0.245);
+uniform vec3 fresnel_sky_color : source_color = vec3(0.46, 0.68, 0.86);
+uniform vec3 glint_color   : source_color = vec3(1.0, 0.93, 0.76);
+uniform float glint_intensity = 1.0;
 uniform vec3 foam_color    : source_color = vec3(0.92, 0.96, 0.98);
 uniform float depth_min = 0.14;
 uniform float depth_max = 2.45;
@@ -129,9 +132,13 @@ void fragment() {
 	float hx = water_height(v_world_pos.xz + vec2(eps, 0.0), t);
 	float hz = water_height(v_world_pos.xz + vec2(0.0, eps), t);
 
-	vec3 ripple_nrm = normalize(vec3((h0 - hx) * wave_strength / eps, 1.0, (h0 - hz) * wave_strength / eps));
+	float dist_from_center = length(v_world_pos.xz);
+	float outer_ocean = smoothstep(64.0, 165.0, dist_from_center);
+	float far_calm = 1.0 - smoothstep(140.0, 380.0, dist_from_center);
+
+	vec3 ripple_nrm = normalize(vec3((h0 - hx) * wave_strength * mix(0.28, 1.0, far_calm) / eps, 1.0, (h0 - hz) * wave_strength * mix(0.28, 1.0, far_calm) / eps));
 	NORMAL_MAP = vec3(ripple_nrm.x * 0.5 + 0.5, ripple_nrm.z * 0.5 + 0.5, ripple_nrm.y * 0.5 + 0.5);
-	NORMAL_MAP_DEPTH = 0.52;
+	NORMAL_MAP_DEPTH = mix(0.16, 0.52, far_calm);
 
 	// Exact baked heightmap bathymetry depth (100% opaque -> Forward+ SSR enabled!)
 	float bed_y = sample_bed_height(v_world_pos.xz);
@@ -148,27 +155,25 @@ void fragment() {
 	vec3 water_tint = mix(eff_shallow, eff_deep, depth_factor);
 	water_tint = mix(water_tint, shallow_bed * 0.55 + eff_shallow * 0.55, shallow_clarity * 0.45);
 
-	float dist_from_center = length(v_world_pos.xz);
-	float outer_ocean = smoothstep(64.0, 145.0, dist_from_center);
-	vec3 body_col = mix(water_tint, horizon_ocean, outer_ocean * 0.85);
+	vec3 body_col = mix(water_tint, horizon_ocean, outer_ocean * 0.88);
 
 	// Subtle Fresnel sky sheen complementing true Forward+ SSR reflections
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	body_col = mix(body_col, vec3(0.46, 0.68, 0.86), fresnel * 0.26);
+	body_col = mix(body_col, fresnel_sky_color, fresnel * 0.30);
 
 	// Drifting soft cloud shadows matching terrain
 	vec2 cloud_uv = v_world_pos.xz * 0.024 + vec2(t * 0.012, t * 0.006);
 	float cloud_mask = smoothstep(0.46, 0.72, cloud_fbm(cloud_uv));
-	body_col *= mix(vec3(1.0), vec3(0.76, 0.83, 0.92), cloud_mask * cloud_shadow_strength);
+	body_col *= mix(vec3(1.0), vec3(0.76, 0.83, 0.92), cloud_mask * cloud_shadow_strength * far_calm);
 
-	// Warm golden sun-glint specular sparkles across wave crests
+	// Sun-glint specular sparkles across wave crests (attenuated gently at extreme horizon)
 	vec3 world_view = normalize(CAMERA_POSITION_WORLD - v_world_pos);
 	vec3 half_vec = normalize(normalize(sun_dir) + world_view);
-	float spec_broad = pow(max(dot(ripple_nrm, half_vec), 0.0), 56.0);
+	float spec_broad = pow(max(dot(ripple_nrm, half_vec), 0.0), 52.0);
 	float sparkle_noise = value_noise(v_world_pos.xz * 3.8 + vec2(t * 0.9, -t * 0.7));
-	float spec_glint = pow(max(dot(ripple_nrm, half_vec), 0.0), 165.0) * smoothstep(0.48, 0.86, sparkle_noise);
+	float spec_glint = pow(max(dot(ripple_nrm, half_vec), 0.0), 155.0) * smoothstep(0.48, 0.86, sparkle_noise);
 	float sun_vis = 1.0 - cloud_mask * 0.65;
-	vec3 glint_col = vec3(1.0, 0.93, 0.76) * (spec_broad * 0.26 + spec_glint * 0.95) * sun_vis * (1.0 - w_swamp * 0.85);
+	vec3 glint_col = glint_color * glint_intensity * (spec_broad * 0.28 + spec_glint * 0.95) * sun_vis * (1.0 - w_swamp * 0.85) * mix(0.25, 1.0, far_calm);
 
 	// Delicate soft shoreline foam (width 0.11 m, zero synthetic harsh white ring!)
 	float foam_noise = value_noise(v_world_pos.xz * 4.2 + vec2(t * 0.35, -t * 0.22));

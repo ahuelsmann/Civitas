@@ -30,6 +30,8 @@ uniform vec3 grass_tint : source_color = vec3(0.86, 0.94, 0.68);
 uniform vec3 dirt_tint  : source_color = vec3(0.88, 0.78, 0.60);
 uniform vec3 rock_tint  : source_color = vec3(0.76, 0.78, 0.82);
 uniform vec3 sand_tint  : source_color = vec3(1.22, 1.12, 0.84);
+uniform vec3 style_grade_tint : source_color = vec3(1.0, 1.0, 1.0);
+uniform float micro_detail_strength = 0.28;
 
 uniform float uv_scale = 1.25;
 uniform float rock_triplanar_scale = 0.34;
@@ -201,33 +203,47 @@ void fragment() {
 	// Macro-biome continental ground variation (breaks up uniform green carpet!)
 	float macro_n1 = cloud_fbm(v_world_pos.xz * 0.042 + vec2(3.1, 1.7));
 	float macro_n2 = vnoise(v_world_pos.xz * 0.14 - vec2(1.4, 2.8));
+	float micro_n1 = vnoise(v_world_pos.xz * 0.85 + vec2(7.3, 4.1));
+	float micro_n2 = vnoise(v_world_pos.xz * 2.65 - vec2(2.1, 6.4));
+	float micro_detail = (micro_n1 * 0.60 + micro_n2 * 0.40) - 0.5;
 	float south_warmth = smoothstep(-4.0, 32.0, v_world_pos.z);
 	float north_cool = smoothstep(-4.0, -34.0, v_world_pos.z);
+	float ridge_warmth = smoothstep(0.85, 2.35, v_world_pos.y) * smoothstep(0.76, 0.98, wn.y);
+	float forest_humus = clamp(w_dirt * 1.35 + (1.0 - v_ao) * 0.65, 0.0, 1.0);
 
 	vec3 g_col = vec3(0.0);
 	vec3 g_nrm = vec3(0.5, 0.5, 1.0);
 	float g_rgh = 0.86;
 	if (w_grass > 0.005) {
 		vec3 g_raw = texture(grass_albedo, uv).rgb;
+		vec3 g_fine = texture(grass_albedo, uv * 3.15).rgb;
+		g_raw = mix(g_raw, g_fine, 0.24);
 		float g_luma = max(dot(g_raw, vec3(0.299, 0.587, 0.114)), 0.06);
-		vec3 g_lush = mix(g_raw, vec3(g_luma * 0.44, g_luma * 0.86, g_luma * 0.28), 0.68);
+		vec3 g_lush = mix(g_raw, vec3(g_luma * 0.44, g_luma * 0.86, g_luma * 0.28), 0.64);
 		float macro_v = texture(grass_albedo, uv_macro).g;
-		vec3 patch_tint = mix(vec3(0.80, 0.88, 0.76), vec3(1.14, 1.08, 0.84), macro_n1);
+		vec3 patch_tint = mix(vec3(0.74, 0.85, 0.72), vec3(1.18, 1.10, 0.80), macro_n1);
 		patch_tint = mix(patch_tint, vec3(1.18, 1.02, 0.72), south_warmth * 0.34);
-		patch_tint = mix(patch_tint, vec3(0.84, 0.94, 0.92), north_cool * 0.22);
-		g_col = g_lush * mix(vec3(0.86, 0.90, 0.82), vec3(1.08, 1.10, 0.92), macro_v) * patch_tint * grass_tint;
-		g_nrm = texture(grass_normal, uv).rgb;
-		g_rgh = texture(grass_rough, uv).r;
+		patch_tint = mix(patch_tint, vec3(0.82, 0.93, 0.91), north_cool * 0.24);
+		// Warm sun-baked highland ridges vs darker rich humus under tree carpets
+		patch_tint = mix(patch_tint, vec3(1.16, 1.08, 0.84), ridge_warmth * 0.32);
+		patch_tint = mix(patch_tint, vec3(0.66, 0.74, 0.58), forest_humus * 0.28);
+		g_col = g_lush * mix(vec3(0.84, 0.88, 0.80), vec3(1.10, 1.12, 0.92), macro_v) * patch_tint * grass_tint;
+		g_col *= (1.0 + micro_detail * micro_detail_strength);
+		vec3 gn_base = texture(grass_normal, uv).rgb;
+		vec3 gn_fine = texture(grass_normal, uv * 3.25).rgb;
+		g_nrm = normalize(mix(gn_base, gn_fine, 0.34));
+		g_rgh = clamp(texture(grass_rough, uv).r + micro_detail * 0.16, 0.42, 0.98);
 	}
 
 	vec3 d_col = vec3(0.0);
 	vec3 d_nrm = vec3(0.5, 0.5, 1.0);
 	float d_rgh = 0.90;
 	if (w_dirt > 0.005) {
-		vec3 rich_loam = texture(dirt_albedo, uv).rgb * dirt_tint;
-		d_col = rich_loam * mix(vec3(0.82, 0.78, 0.72), vec3(1.12, 1.02, 0.84), macro_n2);
-		d_nrm = texture(dirt_normal, uv).rgb;
-		d_rgh = texture(dirt_rough, uv).r;
+		vec3 rich_loam = mix(texture(dirt_albedo, uv).rgb, texture(dirt_albedo, uv * 2.85).rgb, 0.22) * dirt_tint;
+		d_col = rich_loam * mix(vec3(0.76, 0.72, 0.66), vec3(1.12, 1.02, 0.84), macro_n2);
+		d_col *= (1.0 + micro_detail * (micro_detail_strength * 0.85));
+		d_nrm = normalize(mix(texture(dirt_normal, uv).rgb, texture(dirt_normal, uv * 2.85).rgb, 0.30));
+		d_rgh = clamp(texture(dirt_rough, uv).r + micro_detail * 0.14, 0.48, 0.98);
 	}
 
 	vec3 r_col = vec3(0.0);
@@ -263,6 +279,7 @@ void fragment() {
 	vec3 hex_tint = lut.rgb * 1.5;
 	float tint_mask = (1.0 - cliff_rock * 0.85) * (1.0 - w_sand * 0.65);
 	albedo *= mix(vec3(1.0), hex_tint, tint_mask * 0.72);
+	albedo *= style_grade_tint;
 
 	// Realistic wet-sand shoreline right at the waterline (h < 0.12 m, roughness 0.35)!
 	float wet_shore = 1.0 - smoothstep(-0.02, 0.12, h);
