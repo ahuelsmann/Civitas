@@ -1,8 +1,9 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Variant A MS4 — 4-Layer Real PBR Splatting Terrain Shader with World-Space Triplanar Cliff Rock (35-55 deg)
-// + Normal Reorientation + Per-Hex Biotope LUT + Analytical Pointy-Top Hex Overlay
+// Variant A MS5 — 25x25 Continent PBR Splatting Terrain Shader
+// + World-Space Triplanar Cliff Rock + Drifting Cloud Shadows + Rich Macro-Biome Soil Variation
+// + 25x25 Analytical Pointy-Top Hex Overlay
 uniform sampler2D grass_albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D grass_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D grass_rough  : filter_linear_mipmap, repeat_enable;
@@ -19,33 +20,59 @@ uniform sampler2D sand_albedo  : source_color, filter_linear_mipmap, repeat_enab
 uniform sampler2D sand_normal  : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D sand_rough   : filter_linear_mipmap, repeat_enable;
 
-// 12x12 Per-Hex Biotope Tint LUT (R,G,B = biome surface tint / 1.5; A = swamp wetness flag)
+// 25x25 Per-Hex Biotope Tint LUT (R,G,B = biome surface tint / 1.5; A = swamp wetness flag)
 uniform sampler2D hex_tint_lut : filter_nearest, repeat_disable;
 
 uniform vec3 grass_tint : source_color = vec3(0.86, 0.94, 0.68);
-uniform vec3 dirt_tint  : source_color = vec3(0.90, 0.82, 0.66);
+uniform vec3 dirt_tint  : source_color = vec3(0.88, 0.78, 0.60);
 uniform vec3 rock_tint  : source_color = vec3(0.76, 0.80, 0.86);
-uniform vec3 sand_tint  : source_color = vec3(1.18, 1.08, 0.82);
+uniform vec3 sand_tint  : source_color = vec3(1.20, 1.10, 0.84);
 
 uniform float uv_scale = 1.25;
-uniform float rock_triplanar_scale = 0.36;
+uniform float rock_triplanar_scale = 0.34;
 uniform float water_level = -0.22;
 uniform float normal_strength = 1.35;
+uniform float cloud_shadow_strength = 0.24;
 
-// Exact 12x12 Pointy-Top Hexagon Grid Overlay (world XZ)
+// Exact 25x25 Pointy-Top Hexagon Grid Overlay (world XZ)
 uniform float hex_grid_opacity : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 hex_line_color : source_color = vec3(1.0, 0.93, 0.68);
 uniform float hex_radius = 2.6;
-uniform float hex_line_width = 0.056;
+uniform float hex_line_width = 0.062;
 
 const float SQRT3 = 1.73205080757;
 const float HEX_DX = 4.50333209968;
 const float HEX_DZ = 3.90000000000;
-const float HEX_X0 = 25.8941595732;
-const float HEX_Z0 = 21.4500000000;
+const float HEX_X0 = 55.1658182211;
+const float HEX_Z0 = 46.8000000000;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(127.1, 311.7));
+	p += dot(p, p + 34.23);
+	return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+		mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+		f.y
+	);
+}
+
+float cloud_fbm(vec2 p) {
+	float v = 0.0;
+	v += 0.54 * vnoise(p);
+	v += 0.30 * vnoise(p * 2.03 + vec2(4.2, 1.7));
+	v += 0.16 * vnoise(p * 4.11 - vec2(2.3, 5.1));
+	return v;
+}
 
 vec3 triplanar_weights(vec3 wn) {
 	vec3 blend = pow(abs(wn), vec3(4.5));
@@ -64,7 +91,6 @@ float sample_triplanar_r(sampler2D tex, vec3 wp, vec3 blend, float sc) {
 		 + texture(tex, wp.xy * sc).r * blend.z;
 }
 
-// World-space triplanar normal map reorientation (UDN-style) -> crisp sedimentary/granite cliff normals!
 vec3 sample_triplanar_world_normal(sampler2D tex, vec3 wp, vec3 wn, vec3 blend, float sc) {
 	vec3 tnx = texture(tex, wp.zy * sc).rgb * 2.0 - 1.0;
 	vec3 tny = texture(tex, wp.xz * sc).rgb * 2.0 - 1.0;
@@ -107,7 +133,7 @@ vec4 world_to_hex_info(vec2 world_xz) {
 	vec2 d = abs(world_xz - center);
 	float ri = hex_radius * 0.86602540378;
 	float hex_sdf = max(d.x, dot(d, vec2(0.5, 0.86602540378))) - ri;
-	float in_board = (qo >= 0 && qo < 12 && ro >= 0 && ro < 12) ? 1.0 : 0.0;
+	float in_board = (qo >= 0 && qo < 25 && ro >= 0 && ro < 25) ? 1.0 : 0.0;
 	return vec4(float(qo), float(ro), hex_sdf, in_board);
 }
 
@@ -118,7 +144,7 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = UV * uv_scale;
-	vec2 uv_macro = UV * (uv_scale * 0.24);
+	vec2 uv_macro = UV * (uv_scale * 0.22);
 	vec3 wn = normalize(v_world_nrm);
 	vec3 tri_b = triplanar_weights(wn);
 
@@ -127,11 +153,12 @@ void fragment() {
 	float w_sand = COLOR.b;
 	float v_ao   = COLOR.a;
 
-	// Steep L1->L2 & L2->L3 cliff escarpment rock blend (35-55 degrees)
+	// Steep L1->L2 & L2->L3 cliff escarpment rock blend (32-54 degrees)
 	float slope_angle = acos(clamp(wn.y, 0.0, 1.0));
-	float cliff_rock = smoothstep(radians(35.0), radians(55.0), slope_angle);
-	w_rock = clamp(max(w_rock, cliff_rock), 0.0, 1.0);
-	// On steep cliffs, suppress dirt/sand so triplanar rock dominates cleanly
+	float cliff_rock = smoothstep(radians(32.0), radians(54.0), slope_angle);
+	// Rocky talus / scree band at mid-slopes (18-36 deg)
+	float talus_band = smoothstep(radians(18.0), radians(30.0), slope_angle) * (1.0 - cliff_rock);
+	w_rock = clamp(max(w_rock, cliff_rock + talus_band * 0.45), 0.0, 1.0);
 	w_dirt *= (1.0 - cliff_rock * 0.92);
 	w_sand *= (1.0 - cliff_rock * 0.95);
 
@@ -143,15 +170,26 @@ void fragment() {
 	w_rock  /= norm_sum;
 	w_sand  /= norm_sum;
 
+	// Macro-biome continental ground variation (breaks up uniform green carpet!)
+	float macro_n1 = cloud_fbm(v_world_pos.xz * 0.042 + vec2(3.1, 1.7));
+	float macro_n2 = vnoise(v_world_pos.xz * 0.14 - vec2(1.4, 2.8));
+	// Warm sunlit southern Mediterranean ochre gradient (+Z = south)
+	float south_warmth = smoothstep(-4.0, 32.0, v_world_pos.z);
+	// Cool northern alpine soil shift (-Z = north)
+	float north_cool = smoothstep(-4.0, -34.0, v_world_pos.z);
+
 	vec3 g_col = vec3(0.0);
 	vec3 g_nrm = vec3(0.5, 0.5, 1.0);
 	float g_rgh = 0.86;
 	if (w_grass > 0.005) {
 		vec3 g_raw = texture(grass_albedo, uv).rgb;
 		float g_luma = max(dot(g_raw, vec3(0.299, 0.587, 0.114)), 0.06);
-		vec3 g_lush = mix(g_raw, vec3(g_luma * 0.44, g_luma * 0.86, g_luma * 0.28), 0.70);
+		vec3 g_lush = mix(g_raw, vec3(g_luma * 0.44, g_luma * 0.86, g_luma * 0.28), 0.68);
 		float macro_v = texture(grass_albedo, uv_macro).g;
-		g_col = g_lush * mix(vec3(0.84, 0.88, 0.80), vec3(1.10, 1.12, 0.92), macro_v) * grass_tint;
+		vec3 patch_tint = mix(vec3(0.80, 0.88, 0.76), vec3(1.14, 1.08, 0.84), macro_n1);
+		patch_tint = mix(patch_tint, vec3(1.18, 1.02, 0.72), south_warmth * 0.34);
+		patch_tint = mix(patch_tint, vec3(0.84, 0.94, 0.92), north_cool * 0.22);
+		g_col = g_lush * mix(vec3(0.86, 0.90, 0.82), vec3(1.08, 1.10, 0.92), macro_v) * patch_tint * grass_tint;
 		g_nrm = texture(grass_normal, uv).rgb;
 		g_rgh = texture(grass_rough, uv).r;
 	}
@@ -160,7 +198,8 @@ void fragment() {
 	vec3 d_nrm = vec3(0.5, 0.5, 1.0);
 	float d_rgh = 0.90;
 	if (w_dirt > 0.005) {
-		d_col = texture(dirt_albedo, uv).rgb * dirt_tint;
+		vec3 rich_loam = texture(dirt_albedo, uv).rgb * dirt_tint;
+		d_col = rich_loam * mix(vec3(0.82, 0.78, 0.72), vec3(1.12, 1.02, 0.84), macro_n2);
 		d_nrm = texture(dirt_normal, uv).rgb;
 		d_rgh = texture(dirt_rough, uv).r;
 	}
@@ -171,20 +210,24 @@ void fragment() {
 	if (w_rock > 0.01) {
 		vec3 r_raw = sample_triplanar_color(rock_albedo, v_world_pos, tri_b, rock_triplanar_scale);
 		float r_luma = dot(r_raw, vec3(0.299, 0.587, 0.114));
-		// Sedimentary / granite cliff strata bands so L1->L2 escarpments read with crisp Humankind-2 sculpture!
-		float strata = 0.84 + 0.18 * sin(v_world_pos.y * 4.4 + v_world_pos.x * 0.35 + v_world_pos.z * 0.28);
-		vec3 granite = vec3(r_luma * 0.82, r_luma * 0.84, r_luma * 0.90) * rock_tint;
-		vec3 warm_sediment = vec3(r_luma * 0.96, r_luma * 0.88, r_luma * 0.78);
-		r_col = mix(granite, warm_sediment, 0.32 * cliff_rock) * strata;
+		float strata = 0.84 + 0.18 * sin(v_world_pos.y * 4.4 + v_world_pos.x * 0.30 + v_world_pos.z * 0.24);
+		vec3 granite = vec3(r_luma * 0.80, r_luma * 0.83, r_luma * 0.90) * rock_tint;
+		vec3 warm_sediment = vec3(r_luma * 0.98, r_luma * 0.88, r_luma * 0.76);
+		r_col = mix(granite, warm_sediment, 0.34 * cliff_rock + 0.18 * south_warmth) * strata;
+		// Slightly darker scree/talus near cliff bases
+		r_col *= mix(1.0, 0.86, talus_band);
 		r_wnrm = sample_triplanar_world_normal(rock_normal, v_world_pos, wn, tri_b, rock_triplanar_scale);
 		r_rgh = sample_triplanar_r(rock_rough, v_world_pos, tri_b, rock_triplanar_scale);
 	}
 
 	vec3 s_col = vec3(0.0);
 	vec3 s_nrm = vec3(0.5, 0.5, 1.0);
-	float s_rgh = 0.85;
+	float s_rgh = 0.84;
 	if (w_sand > 0.005) {
-		s_col = texture(sand_albedo, uv * 1.35).rgb * sand_tint;
+		vec3 s_raw = texture(sand_albedo, uv * 1.35).rgb;
+		// Lift dark river_sand texture to warm sunlit Mediterranean golden beach sand!
+		vec3 s_warm = mix(s_raw, vec3(0.84, 0.76, 0.56), 0.48);
+		s_col = s_warm * sand_tint * mix(0.92, 1.08, macro_n2);
 		s_nrm = texture(sand_normal, uv * 1.35).rgb;
 		s_rgh = texture(sand_rough, uv * 1.35).r;
 	}
@@ -192,14 +235,14 @@ void fragment() {
 	vec3 albedo = g_col * w_grass + d_col * w_dirt + r_col * w_rock + s_col * w_sand;
 	float rough = g_rgh * w_grass + d_rgh * w_dirt + r_rgh * w_rock + s_rgh * w_sand;
 
-	// Per-Hex Exact Biotope Surface Tint from 12x12 LUT (suppressed on steep cliffs so rock stays crisp!)
+	// Per-Hex Exact Biotope Surface Tint from 25x25 LUT (softly blended across interiors)
 	vec4 hinfo = world_to_hex_info(v_world_pos.xz);
-	float wet = 1.0 - smoothstep(water_level - 0.04, water_level + 0.10, v_world_pos.y);
+	float wet = 1.0 - smoothstep(water_level - 0.04, water_level + 0.12, v_world_pos.y);
 	if (hinfo.w > 0.5) {
 		vec4 lut = texelFetch(hex_tint_lut, ivec2(int(hinfo.x), int(hinfo.y)), 0);
 		vec3 hex_tint = lut.rgb * 1.5;
-		float interior_w = smoothstep(0.0, -0.35, hinfo.z) * (1.0 - cliff_rock * 0.85);
-		albedo *= mix(vec3(1.0), hex_tint, interior_w * 0.82);
+		float interior_w = smoothstep(0.0, -0.45, hinfo.z) * (1.0 - cliff_rock * 0.85);
+		albedo *= mix(vec3(1.0), hex_tint, interior_w * 0.78);
 		wet = max(wet, lut.a * interior_w * 0.55);
 	}
 
@@ -207,10 +250,17 @@ void fragment() {
 	rough = mix(rough, 0.28, wet * 0.82);
 	albedo *= mix(0.84, 1.04, v_ao);
 
+	// Slowly drifting soft cloud shadows sweeping gracefully across the 25x25 continent!
+	vec2 cloud_uv = v_world_pos.xz * 0.024 + vec2(TIME * 0.012, TIME * 0.006);
+	float c_raw = cloud_fbm(cloud_uv);
+	float cloud_mask = smoothstep(0.46, 0.72, c_raw);
+	// Cool-azure tinted cloud shadow so shadowed valleys feel painterly & alive!
+	albedo *= mix(vec3(1.0), vec3(0.76, 0.82, 0.90), cloud_mask * cloud_shadow_strength);
+
 	// Optional crisp pointy-top hex grid overlay (0.0 = seamless organic nature)
 	if (hex_grid_opacity > 0.001 && hinfo.w > 0.5) {
 		float edge_dist = abs(hinfo.z);
-		float aa = max(fwidth(hinfo.z) * 1.15, 0.015);
+		float aa = max(fwidth(hinfo.z) * 1.15, 0.018);
 		float hex_mask = 1.0 - smoothstep(hex_line_width - aa, hex_line_width + aa, edge_dist);
 		float above_water = smoothstep(water_level - 0.35, water_level + 0.08, v_world_pos.y);
 		float blend_amt = hex_mask * hex_grid_opacity * mix(0.55, 1.0, above_water);
@@ -218,7 +268,6 @@ void fragment() {
 		EMISSION = hex_line_color * blend_amt * 0.20;
 	}
 
-	// Combine tangent-space flat normals with reoriented world-space triplanar cliff normal
 	vec3 flat_nrm = normalize(g_nrm * w_grass + d_nrm * w_dirt + vec3(0.5, 0.5, 1.0) * w_rock + s_nrm * w_sand);
 	NORMAL_MAP = flat_nrm;
 	NORMAL_MAP_DEPTH = normal_strength * (1.0 - w_rock * 0.65);

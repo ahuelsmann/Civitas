@@ -65,7 +65,14 @@ void fragment() {
 	float snow_w = clamp(max(max(up_mask * elev_mask, summit_cap * 0.94), COLOR.r * 0.65), 0.0, 0.95);
 
 	float ao = mix(0.80, 1.02, COLOR.a);
-	ALBEDO = mix(r_col, snow_color, snow_w) * ao;
+	// Subtle drifting cloud shadow over alpine massif matching terrain & water
+	vec2 cuv = v_world_pos.xz * 0.024 + vec2(TIME * 0.012, TIME * 0.006);
+	float c_wave = 0.5 + 0.5 * sin(cuv.x * 2.1 + sin(cuv.y * 1.7)) * cos(cuv.y * 1.9 - cos(cuv.x * 1.3));
+	float c_mask = smoothstep(0.52, 0.82, c_wave);
+	vec3 final_albedo = mix(r_col, snow_color, snow_w) * ao;
+	final_albedo *= mix(vec3(1.0), vec3(0.80, 0.85, 0.93), c_mask * 0.20);
+
+	ALBEDO = final_albedo;
 	NORMAL_MAP = mix(r_nrm, vec3(0.5, 0.5, 1.0), snow_w * 0.65);
 	NORMAL_MAP_DEPTH = 1.40;
 	ROUGHNESS = clamp(mix(r_rgh, 0.58, snow_w), 0.36, 0.96);

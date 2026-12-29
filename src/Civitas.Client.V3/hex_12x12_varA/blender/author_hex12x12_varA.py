@@ -1,56 +1,52 @@
 #!/usr/bin/env python3
 """
-Blender 5.3.1 Authoring Script — Civitas 3 MS4 ("Humankind-2 Landscape Generation & Diorama Scale").
+Blender 5.3.1 Authoring Script — Civitas 3 MS5
+("25x25 Continent Scale + Civ 7 / Humankind 2 AAA Polish + Cohesive Multi-Hex Formations").
 
-Key Upgrades in MS4:
-  1. Coherent Macro-Biomes across the 144 Pointy-Top Hexes (ZERO human structures, >=60% open land).
-  2. 4-Tier Humankind-2 Elevation Terraces:
-       - L0 Deep Ocean seabed: -3.20 m
-       - L0 Coastal Shelf (2.5-4.0 m smooth SDF shelf): -0.65 m
-       - Water surface: -0.22 m
-       - L1 Coastal Plains / River Valley / Meadows / Steppe: +0.45 m (micro-undulation +-0.12 m, river bed -0.55 m)
-       - L1.5 Sunny Terraced Wine Hillside: +1.15 m
-       - L2 Elevated Highland Plateau & Foothills: +2.10 m (flat interior, 0.35 m bevel lip, crisp 65-80 deg cliffs, 3 traversable 12-18 deg passes)
-       - L3 Alpine Massif Base: +3.80 m -> Jagged Crests +5.40-7.20 m
-  3. Smooth Organic SDF Coastline (ZERO sawtooth hex corners) while keeping logical Pointy-Top Hex grid crisp.
-  4. One Continuous Connected Alpine Massif (alpine_massif_ridge.glb) replacing isolated cone peaks.
-  5. Exact Shared Heightmap Export (terrain_heightmap.bin float32) for 100% Blender <-> Godot millimeter grounding.
+Key Upgrades in MS5:
+  1. 25x25 (= 625 Pointy-Top Hexes, HEX_RADIUS = 2.6 m) articulated continent with:
+       - Deep sunlit southern bay / gulf + 3 scenic offshore islets
+       - 2 meandering rivers (main river dropping off northern L2 cliff as an animated waterfall
+         through the lush central valley to the southern bay; eastern tributary joining in central valley)
+       - Multiple cohesive multi-hex L2 Elevated Highland Plateaus (+2.10 m) with 65-80 deg cliffs & 4 traversable passes
+       - Continuous 12-hex Northern Alpine Massif (+3.80 m -> +7.80 m peaks) with 100% SMOOTH shading!
+       - Cohesive multi-hex landscape formations (sweeping 6-10 hex golden plains, continuous forest belts,
+         organic irregular ponds, 3x Wine hillsides, 3x Gold overlooks, >= 60% open land, 0 human structures)
+  2. Exact Shared Heightmap Export (terrain_heightmap.bin float32, 240x240) for 100% Blender <-> Godot grounding.
 """
 
 import array
 import hashlib
 import json
 import math
-import random
 from pathlib import Path
 
 import bmesh
 import bpy
-from mathutils import Euler, Matrix, Vector
+from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 MESH_OUT = ROOT / "godot" / "assets" / "meshes"
-SHARED_ASSETS = ROOT.parent / "diorama_compare" / "godot" / "assets"
 MANIFEST_OUT = ROOT / "hex-manifest-12x12.json"
 HEIGHTMAP_OUT = MESH_OUT / "terrain_heightmap.bin"
 MESH_OUT.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
-# Exact 12x12 Pointy-Top Hexagon Grid Constants (Mirrored in GDScript & Shader)
+# Exact 25x25 Pointy-Top Hexagon Grid Constants (Mirrored in GDScript & Shaders)
 # ---------------------------------------------------------------------------
-GRID_Q = 12
-GRID_R = 12
+GRID_Q = 25
+GRID_R = 25
 HEX_RADIUS = 2.6
 HEX_DX = math.sqrt(3.0) * HEX_RADIUS       # 4.503332099679081 m
 HEX_DZ = 1.5 * HEX_RADIUS                  # 3.900000000000000 m
-HEX_X0 = 5.75 * HEX_DX                     # 25.894159573154715 m
-HEX_Z0 = 5.50 * HEX_DZ                     # 21.450000000000000 m
+HEX_X0 = 12.25 * HEX_DX                    # 55.16581822106874 m
+HEX_Z0 = 12.00 * HEX_DZ                    # 46.80000000000000 m
 WATER_Y = -0.22
 
-# High-resolution shared terrain grid (240x240 quads -> ~0.28 m vertex spacing for crisp cliffs!)
+# Smart terrain resolution for 25x25 continent: 240x240 quads (~0.56 m vertex spacing -> fast & crisp!)
 TERRAIN_GRID_N = 240
-TERRAIN_HALF_X = 34.0
-TERRAIN_HALF_Z = 30.0
+TERRAIN_HALF_X = 68.0
+TERRAIN_HALF_Z = 58.0
 
 # Open readable terrain biotopes (target >= 60% of land hexes)
 OPEN_LAND_BIOMES = {
@@ -67,34 +63,26 @@ OPEN_LAND_BIOMES = {
     "resource_gold_vein",
 }
 
-FOREST_BIOMES = {
-    "nordic_pine_forest",
-    "oak_woodland",
-    "autumn_birch_grove",
-    "lush_jungle",
-    "swamp_marsh",
-}
-
-# Per-biotope RGB surface tint (saved into 12x12 hex_biome_tint.png LUT for shader)
+# Per-biotope RGB surface tint (saved into 25x25 hex_biome_tint LUT for shader)
 BIOME_TINT_RGB = {
     "coastal_bay_water":   (0.95, 1.00, 0.98),
-    "sandy_shore_cove":    (1.16, 1.06, 0.80),
-    "river_valley":        (0.88, 1.04, 0.72),
-    "sunlit_river_ford":   (0.94, 1.04, 0.78),
-    "clear_pond_lilypad":  (0.84, 1.02, 0.82),
-    "reed_wetland":        (0.74, 0.88, 0.56),
-    "wildflower_meadow":   (0.96, 1.08, 0.68),
-    "golden_wheatfield":   (1.24, 1.04, 0.54),
-    "alpine_meadow":       (0.86, 0.98, 0.68),
-    "rocky_crag_outcrop":  (0.88, 0.86, 0.80),
-    "nordic_pine_forest":  (0.62, 0.78, 0.54),
-    "oak_woodland":        (0.76, 0.90, 0.56),
-    "autumn_birch_grove":  (1.06, 0.98, 0.62),
-    "lush_jungle":         (0.48, 0.82, 0.46),
-    "swamp_marsh":         (0.54, 0.64, 0.44),
-    "alpine_massif":       (0.82, 0.84, 0.88),
-    "resource_wine_vines": (1.02, 1.04, 0.66),
-    "resource_gold_vein":  (1.06, 0.98, 0.74),
+    "sandy_shore_cove":    (1.20, 1.08, 0.80),
+    "river_valley":        (0.84, 1.05, 0.68),
+    "sunlit_river_ford":   (0.92, 1.05, 0.76),
+    "clear_pond_lilypad":  (0.80, 1.02, 0.78),
+    "reed_wetland":        (0.72, 0.88, 0.54),
+    "wildflower_meadow":   (0.92, 1.06, 0.66),
+    "golden_wheatfield":   (1.28, 1.04, 0.52),
+    "alpine_meadow":       (0.84, 0.98, 0.68),
+    "rocky_crag_outcrop":  (0.86, 0.84, 0.80),
+    "nordic_pine_forest":  (0.56, 0.74, 0.50),
+    "oak_woodland":        (0.70, 0.86, 0.52),
+    "autumn_birch_grove":  (1.08, 0.96, 0.58),
+    "lush_jungle":         (0.46, 0.80, 0.44),
+    "swamp_marsh":         (0.50, 0.62, 0.42),
+    "alpine_massif":       (0.80, 0.83, 0.88),
+    "resource_wine_vines": (1.06, 1.04, 0.64),
+    "resource_gold_vein":  (1.08, 0.98, 0.72),
 }
 
 
@@ -122,204 +110,262 @@ def world_to_hex(gx: float, gz: float) -> tuple[int, int]:
 
 
 # ---------------------------------------------------------------------------
-# 1. Coherent Humankind-2 Macro-Biome Layout & 4-Tier Elevation Assignment
+# 1. Cohesive Multi-Hex 25x25 Continental Layout
 # ---------------------------------------------------------------------------
-# Connected Northern Alpine Massif Spine (7 contiguous hexes!)
+# Continuous 12-hex Northern Alpine Massif Spine!
 ALPINE_SPINE_HEXES = [
-    (4, 1), (5, 0), (6, 0), (7, 0), (8, 0), (8, 1), (9, 1)
+    (6, 3), (7, 2), (8, 2), (9, 2), (10, 2), (11, 2),
+    (12, 2), (13, 2), (14, 2), (15, 2), (16, 3), (17, 3)
 ]
 
-# Continuous River Spine from Northern Alpine Foothills -> Center Valley -> SW Bay
-RIVER_SPINE_HEXES = [
-    (6, 2), (6, 3), (5, 4), (5, 5), (5, 6), (4, 7), (4, 8), (3, 9), (2, 10)
+# Main River: starts on L2 northern highland ledge (12,4)->(12,5), plunges over waterfall
+# between (12,5) and (12,6), then meanders south through lush central valley into the sunlit southern bay!
+MAIN_RIVER_UPPER_L2 = [(12, 4), (12, 5)]
+MAIN_RIVER_LOWER_L1 = [
+    (12, 6), (11, 7), (11, 8), (11, 9), (12, 10), (12, 11),
+    (11, 12), (11, 13), (11, 14), (11, 15), (11, 16)
+]
+MAIN_RIVER_ALL = MAIN_RIVER_UPPER_L2 + MAIN_RIVER_LOWER_L1
+
+# Eastern Tributary Stream: flows past East Highland Plateau into central valley river!
+EAST_TRIBUTARY_HEXES = [
+    (16, 13), (15, 13), (14, 12), (13, 12), (12, 11)
 ]
 
-# Wine Resource Hex (SW sunny L1.5 terraced hillside) & Gold Resource Hex (East L2 plateau)
-WINE_HEX = (3, 6)
-GOLD_HEX = (8, 5)
+# 3x Wine Resource Hexes (sunny L1.5 terraced hillsides in Warm South/SW & Central-South)
+WINE_HEXES = [(8, 12), (6, 15), (14, 15)]
+# 3x Gold Resource Hexes (gleaming on L2 highland plateau overlooks!)
+GOLD_HEXES = [(16, 9), (19, 12), (6, 10)]
+
+# Waterfall drop coordinates: cliff lip at south edge of (12,5) -> plunge basin at north edge of (12,6)
+WF_TOP_XZ = (
+    hex_center_xz(12, 5)[0] * 0.65 + hex_center_xz(12, 6)[0] * 0.35,
+    hex_center_xz(12, 5)[1] * 0.65 + hex_center_xz(12, 6)[1] * 0.35,
+)
+WF_BOT_XZ = (
+    hex_center_xz(12, 5)[0] * 0.22 + hex_center_xz(12, 6)[0] * 0.78,
+    hex_center_xz(12, 5)[1] * 0.22 + hex_center_xz(12, 6)[1] * 0.78,
+)
+
+
+def _hex_neighbors(q: int, r: int) -> list[tuple[int, int]]:
+    if r & 1:
+        offs = [(1, 0), (-1, 0), (0, -1), (1, -1), (0, 1), (1, 1)]
+    else:
+        offs = [(1, 0), (-1, 0), (-1, -1), (0, -1), (-1, 1), (0, 1)]
+    out = []
+    for dq, dr in offs:
+        nq, nr = q + dq, r + dr
+        if 0 <= nq < GRID_Q and 0 <= nr < GRID_R:
+            out.append((nq, nr))
+    return out
 
 
 def build_macro_world_grid() -> tuple[list[list[str]], list[list[int]]]:
     """
-    Assign coherent Humankind-2 macro-biomes and discrete elevation tiers:
-      tier 0 = Ocean / Coastal Bay (-3.20 m deep -> -0.65 m shelf)
-      tier 1 = L1 Coastal Plains / River Valley / Meadows / Coves (+0.45 m)
-      tier 2 = L2 Elevated Highland Plateau & Northern Foothills (+2.10 m)
-      tier 3 = L3 Connected Alpine Massif Base (+3.80 m -> +7.20 m crests)
+    Build a sweeping, organic 25x25 continent with cohesive multi-hex formations:
+      tier 0 = Ocean / Deep Southern Bay (-3.20 m deep -> -0.65 m shelf)
+      tier 1 = L1 Coastal Plains / Golden Med Plains / River Valley / Coves (+0.45 m)
+      tier 2 = L2 Elevated Highland Plateaus (East, West, North Foothills) (+2.10 m)
+      tier 3 = L3 Continuous 12-hex Northern Alpine Massif (+3.80 m -> +7.80 m peaks)
     """
-    grid = [["wildflower_meadow" for _ in range(GRID_Q)] for _ in range(GRID_R)]
-    tiers = [[1 for _ in range(GRID_Q)] for _ in range(GRID_R)]
+    grid = [["coastal_bay_water" for _ in range(GRID_Q)] for _ in range(GRID_R)]
+    tiers = [[0 for _ in range(GRID_Q)] for _ in range(GRID_R)]
 
-    # 1) Organic Island Ocean / Bay Perimeter (tier 0)
-    ocean_hexes = {
-        # SW Turquoise Bay
-        (0, 8), (0, 9), (1, 9), (2, 9),
-        (0, 10), (1, 10), (2, 10), (3, 10),
-        (0, 11), (1, 11), (2, 11), (3, 11), (4, 11), (5, 11),
-        # SE Cove
-        (9, 11), (10, 11), (11, 11), (10, 10), (11, 10), (11, 9),
-        # NW Ocean Corner
-        (0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (0, 2),
-        # NE Ocean Corner
-        (10, 0), (11, 0), (11, 1),
-    }
-    for (q, r) in ocean_hexes:
-        grid[r][q] = "coastal_bay_water"
-        tiers[r][q] = 0
+    # 1) Sculpt one large organic articulated continent + deep sunlit southern bay/gulf!
+    for r in range(GRID_R):
+        for q in range(GRID_Q):
+            cx, cz = hex_center_xz(q, r)
+            # Elliptical continent base with organic peninsulas
+            nx = cx / 46.5
+            nz = (cz + 3.5) / 39.5
+            ang = math.atan2(nz, nx)
+            rad = math.hypot(nx, nz)
+            coast_wobble = 0.14 * math.sin(ang * 3.0 + 0.5) + 0.08 * math.cos(ang * 5.0 - 0.7)
 
-    # 2) North: L3 Connected Alpine Massif (7 contiguous hexes)
-    for (q, r) in ALPINE_SPINE_HEXES:
-        grid[r][q] = "alpine_massif"
-        tiers[r][q] = 3
+            # Carve a dramatic deep sunlit southern bay / gulf around q=9..15, r=16..24!
+            bay_dx = (q - 11.8) / 3.8
+            bay_dz = (r - 20.5) / 5.4
+            bay_d = math.hypot(bay_dx, bay_dz)
+            in_south_bay = (bay_d < 1.05 and r >= 16)
 
-    # 3) North Foothills (L2 Taiga & Alpine Meadows)
-    north_l2_pine = [(3, 0), (3, 1), (2, 1), (4, 0), (5, 1), (7, 1), (10, 1), (3, 2)]
-    north_l2_meadow = [(2, 2), (4, 2), (5, 2), (6, 1), (7, 2), (9, 0)]
-    for (q, r) in north_l2_pine:
-        if tiers[r][q] != 3 and tiers[r][q] != 0:
-            grid[r][q] = "nordic_pine_forest"
-            tiers[r][q] = 2
-    for (q, r) in north_l2_meadow:
-        if tiers[r][q] != 3 and tiers[r][q] != 0:
-            grid[r][q] = "alpine_meadow"
-            tiers[r][q] = 2
+            # Keep outer ocean frame clean around map edges
+            edge_ok = (1 <= q <= 23 and 1 <= r <= 22)
+            if edge_ok and (rad < 0.96 + coast_wobble) and not in_south_bay:
+                tiers[r][q] = 1
+                grid[r][q] = "wildflower_meadow"
 
-    # 4) East: L2 Elevated Highland Plateau (+2.10 m, crisp cliff rim, open steppe + Gold!)
-    east_plateau_l2 = [
-        (8, 2), (9, 2), (10, 2), (11, 2),
-        (7, 3), (8, 3), (9, 3), (10, 3), (11, 3),
-        (7, 4), (8, 4), (9, 4), (10, 4), (11, 4),
-        (7, 5), (8, 5), (9, 5), (10, 5), (11, 5),
-        (8, 6), (9, 6), (10, 6), (11, 6),
-        (8, 7), (9, 7), (10, 7),
-        (9, 8), (10, 8),
+    # 2) Add 3 Scenic Offshore Islets in the sunlit southern / SW / SE sea!
+    islet_hexes = [
+        # SW Islet (3 hexes)
+        (4, 21), (5, 21), (5, 22),
+        # Central-South Bay Islet (2 hexes)
+        (12, 22), (13, 22),
+        # SE Islet (3 hexes)
+        (19, 21), (20, 21), (20, 22),
     ]
-    for (q, r) in east_plateau_l2:
-        if tiers[r][q] != 0 and tiers[r][q] != 3:
-            tiers[r][q] = 2
-            grid[r][q] = "golden_wheatfield"  # default open sunlit highland steppe
+    for (q, r) in islet_hexes:
+        tiers[r][q] = 1
+        grid[r][q] = "sandy_shore_cove"
+    # Give islets cozy micro-biomes
+    grid[21][5] = "golden_wheatfield"
+    grid[22][12] = "wildflower_meadow"
+    grid[21][20] = "autumn_birch_grove"
 
-    # Plateau biome storytelling (mostly open readable steppe/crags, compact pine/birch accents on edges)
-    plateau_overrides = {
-        GOLD_HEX: "resource_gold_vein",
-        (8, 4): "rocky_crag_outcrop",
-        (9, 5): "wildflower_meadow",
-        (7, 5): "alpine_meadow",         # top of western traversable ramp pass!
-        (8, 7): "alpine_meadow",         # top of southern traversable ramp pass!
-        (9, 3): "rocky_crag_outcrop",
-        (10, 4): "rocky_crag_outcrop",
-        (11, 3): "nordic_pine_forest",
-        (10, 2): "nordic_pine_forest",
-        (11, 2): "nordic_pine_forest",
-        (8, 2): "nordic_pine_forest",
-        (9, 2): "alpine_meadow",
-        (7, 3): "alpine_meadow",
-        (7, 4): "golden_wheatfield",
-        (10, 6): "autumn_birch_grove",
-        (11, 5): "autumn_birch_grove",
-        (11, 6): "rocky_crag_outcrop",
-        (10, 7): "wildflower_meadow",
-        (9, 8): "rocky_crag_outcrop",
-        (10, 8): "oak_woodland",
-    }
-    for (q, r), b in plateau_overrides.items():
-        grid[r][q] = b
+    # 3) Continuous 12-hex Northern Alpine Massif (L3)
+    for (q, r) in ALPINE_SPINE_HEXES:
+        tiers[r][q] = 3
+        grid[r][q] = "alpine_massif"
 
-    # 5) Center: L1 Lush Continuous River Valley
-    for (q, r) in RIVER_SPINE_HEXES:
+    # 4) Northern Foothills Shelf (L2) hugging the alpine massif (r = 3..5, q = 4..19)
+    for r in range(3, 6):
+        for q in range(4, 20):
+            if tiers[r][q] == 1:
+                tiers[r][q] = 2
+                # Cohesive northern taiga belt on outer flanks, alpine meadow in center
+                if q in (4, 5, 6, 7, 16, 17, 18, 19) or (r == 4 and q in (8, 9, 14, 15)):
+                    grid[r][q] = "nordic_pine_forest"
+                else:
+                    grid[r][q] = "alpine_meadow"
+    # Keep waterfall headwater hexes (12,4) & (12,5) on L2!
+    for (q, r) in MAIN_RIVER_UPPER_L2:
+        tiers[r][q] = 2
+        grid[r][q] = "river_valley"
+
+    # 5) Multi-Hex East Highland Plateau (L2: q = 15..21, r = 6..14)
+    for r in range(6, 15):
+        for q in range(15, 22):
+            if tiers[r][q] == 1:
+                # Carve south-west corner of east plateau cleanly so eastern tributary flows at L1
+                if (q == 15 and r >= 12) or (q == 16 and r >= 13):
+                    continue
+                tiers[r][q] = 2
+                # Cohesive sweeping golden highland steppe + crag overlooks
+                if r <= 7 and q >= 17:
+                    grid[r][q] = "nordic_pine_forest"
+                elif q >= 20 and r in (9, 10, 11):
+                    grid[r][q] = "autumn_birch_grove"
+                elif (q, r) in ((16, 8), (17, 10), (18, 8), (18, 12), (19, 10), (20, 13)):
+                    grid[r][q] = "rocky_crag_outcrop"
+                elif (q, r) in ((15, 10), (16, 10), (16, 11), (17, 11), (17, 13)):
+                    grid[r][q] = "alpine_meadow"
+                else:
+                    grid[r][q] = "golden_wheatfield"
+
+    # 6) Multi-Hex West Highland Plateau (L2: q = 3..7, r = 6..12)
+    for r in range(6, 13):
+        for q in range(3, 8):
+            if tiers[r][q] == 1:
+                if (q == 7 and r >= 11) or (q == 3 and r >= 11):
+                    continue
+                tiers[r][q] = 2
+                if q <= 4 and r <= 8:
+                    grid[r][q] = "nordic_pine_forest"
+                elif (q, r) in ((5, 9), (6, 9), (5, 11), (4, 10)):
+                    grid[r][q] = "rocky_crag_outcrop"
+                elif (q, r) in ((6, 7), (7, 8), (7, 9), (7, 10)):
+                    grid[r][q] = "alpine_meadow"
+                else:
+                    grid[r][q] = "golden_wheatfield"
+
+    # 7) Cohesive Macro-Biomes across the L1 Lowlands ("kombiniere gerne felder"!)
+    for r in range(GRID_R):
+        for q in range(GRID_Q):
+            if tiers[r][q] != 1:
+                continue
+            # Warm South / South-West: sweeping 8-12 hex golden Mediterranean plains!
+            if r >= 13 and (q <= 9 or q >= 14):
+                grid[r][q] = "golden_wheatfield"
+            # Central River Valley (q = 8..14, r = 6..15): lush emerald meadows
+            elif 8 <= q <= 14 and 6 <= r <= 15:
+                grid[r][q] = "wildflower_meadow"
+            # Far West coastal fringe: lush groves & golden plains
+            elif q <= 5 and r >= 12:
+                grid[r][q] = "golden_wheatfield"
+            else:
+                grid[r][q] = "wildflower_meadow"
+
+    # 8) Cohesive Multi-Hex Forest Belts (grouped naturally, keeping >= 60% open land!)
+    oak_belt = [
+        # West-Central Oak Woodland belt (6 hexes)
+        (8, 7), (9, 7), (8, 8), (9, 8), (8, 9), (9, 9),
+        # South-West Coastal Oak Grove (5 hexes)
+        (4, 14), (5, 14), (4, 15), (5, 16), (4, 16),
+        # East Valley Foot Grove (4 hexes)
+        (14, 7), (14, 8), (13, 8), (14, 9),
+    ]
+    birch_belt = [
+        # Golden Autumn Birch Belt (SW foothills, 5 hexes)
+        (7, 11), (8, 11), (7, 12), (6, 12), (6, 13),
+        # South-East Birch Belt (5 hexes)
+        (17, 15), (18, 15), (18, 16), (19, 15), (19, 16),
+    ]
+    jungle_cove = [
+        # Warm Southern Lush Cove (4 hexes)
+        (16, 17), (17, 17), (17, 18), (16, 18),
+    ]
+    swamp_basin = [
+        # Coastal Marsh Pocket near Western Estuary (3 hexes)
+        (9, 15), (9, 16), (10, 15),
+    ]
+    for (q, r) in oak_belt:
+        if tiers[r][q] == 1:
+            grid[r][q] = "oak_woodland"
+    for (q, r) in birch_belt:
+        if tiers[r][q] == 1:
+            grid[r][q] = "autumn_birch_grove"
+    for (q, r) in jungle_cove:
+        if tiers[r][q] == 1:
+            grid[r][q] = "lush_jungle"
+    for (q, r) in swamp_basin:
+        if tiers[r][q] == 1:
+            grid[r][q] = "swamp_marsh"
+
+    # 9) Continuous Flowing Rivers (Main River + Eastern Tributary)
+    for (q, r) in MAIN_RIVER_LOWER_L1:
         if tiers[r][q] != 0:
             tiers[r][q] = 1
             grid[r][q] = "river_valley"
-    grid[5][5] = "sunlit_river_ford"  # Natural stepping-stone river ford in the heart of the valley!
+    for (q, r) in EAST_TRIBUTARY_HEXES:
+        if tiers[r][q] != 0:
+            tiers[r][q] = 1
+            grid[r][q] = "river_valley"
+    # Natural stepping-stone ford in the heart of the valley!
+    grid[10][12] = "sunlit_river_ford"
 
-    # 6) South / South-West / West: L1 Open Golden Plains, Meadows, Sandy Coves, Ponds & Wine!
-    l1_overrides = {
-        # Wine Resource Hex on sunny L1.5 terraced hillside
-        WINE_HEX: "resource_wine_vines",
+    # 10) 3 Organic Irregular Ponds in the lush valley & southern lowlands (ZERO circular holes!)
+    for (q, r) in [(9, 11), (13, 14), (10, 13)]:
+        if tiers[r][q] == 1:
+            grid[r][q] = "clear_pond_lilypad"
 
-        # Serene clear lilypad ponds (3 separated ponds with ducks!)
-        (3, 5): "clear_pond_lilypad",
-        (6, 7): "clear_pond_lilypad",
-        (7, 8): "clear_pond_lilypad",
+    # Reed wetlands bordering the southern estuary & ponds
+    for (q, r) in [(10, 14), (12, 14), (12, 15), (13, 15)]:
+        if tiers[r][q] == 1:
+            grid[r][q] = "reed_wetland"
 
-        # Sandy coastal coves hugging the smooth SW & SE bays
-        (1, 8): "sandy_shore_cove",
-        (2, 8): "sandy_shore_cove",
-        (3, 9): "sandy_shore_cove",
-        (4, 10): "sandy_shore_cove",
-        (5, 10): "sandy_shore_cove",
-        (6, 11): "sandy_shore_cove",
-        (7, 11): "sandy_shore_cove",
-        (8, 11): "sandy_shore_cove",
-        (9, 10): "sandy_shore_cove",
-        (10, 9): "sandy_shore_cove",
+    # 11) Continuous Sandy Beaches along the Southern Bay & Coastal Coves
+    for r in range(14, GRID_R):
+        for q in range(GRID_Q):
+            if tiers[r][q] != 1:
+                continue
+            if grid[r][q] in ("river_valley", "sunlit_river_ford", "swamp_marsh", "reed_wetland", "lush_jungle"):
+                continue
+            if any(tiers[nr][nq] == 0 for (nq, nr) in _hex_neighbors(q, r)):
+                if (q, r) not in ((5, 21), (12, 22), (20, 21)):
+                    grid[r][q] = "sandy_shore_cove"
 
-        # Reed wetlands near river mouth & southern ponds
-        (4, 9): "reed_wetland",
-        (5, 8): "reed_wetland",
-        (8, 9): "reed_wetland",
-
-        # Golden sunlit plains & rolling meadows (South / SW / Center)
-        (2, 5): "golden_wheatfield",
-        (2, 6): "golden_wheatfield",
-        (3, 7): "golden_wheatfield",
-        (3, 8): "golden_wheatfield",
-        (5, 9): "golden_wheatfield",
-        (6, 9): "golden_wheatfield",
-        (6, 10): "golden_wheatfield",
-        (7, 10): "golden_wheatfield",
-        (8, 10): "golden_wheatfield",
-        (4, 4): "golden_wheatfield",
-        (4, 5): "wildflower_meadow",
-        (4, 6): "wildflower_meadow",
-        (6, 5): "wildflower_meadow",     # foot of western plateau ramp pass
-        (6, 6): "wildflower_meadow",
-        (7, 6): "wildflower_meadow",
-        (7, 7): "wildflower_meadow",     # foot of southern plateau ramp pass
-        (5, 7): "wildflower_meadow",
-        (6, 8): "wildflower_meadow",
-        (8, 8): "wildflower_meadow",
-        (9, 9): "wildflower_meadow",
-        (7, 9): "wildflower_meadow",
-        (5, 3): "wildflower_meadow",
-
-        # Compact, cohesive diorama forest groves (strictly clustered, ~25-28% of land!)
-        # Western Oak & Birch Groves
-        (1, 2): "nordic_pine_forest",
-        (1, 3): "oak_woodland",
-        (2, 3): "oak_woodland",
-        (3, 3): "autumn_birch_grove",
-        (0, 3): "oak_woodland",
-        (0, 4): "oak_woodland",
-        (1, 4): "autumn_birch_grove",
-        (2, 4): "autumn_birch_grove",
-        (3, 4): "wildflower_meadow",
-        (0, 5): "lush_jungle",
-        (1, 5): "lush_jungle",
-        (0, 6): "lush_jungle",
-        (1, 6): "oak_woodland",
-        (0, 7): "swamp_marsh",
-        (1, 7): "swamp_marsh",
-        (2, 7): "wildflower_meadow",
-        (1, 6): "autumn_birch_grove",
-        # Central-North & South Forest Accents
-        (4, 3): "autumn_birch_grove",
-        (6, 4): "oak_woodland",
-        (11, 7): "oak_woodland",
-        (11, 8): "autumn_birch_grove",
-    }
-    for (q, r), b in l1_overrides.items():
-        if tiers[r][q] != 0 and tiers[r][q] != 3:
-            grid[r][q] = b
-            # Keep river & SW lowlands strictly L1
-            if (q, r) not in east_plateau_l2 and (q, r) not in north_l2_pine and (q, r) not in north_l2_meadow:
-                tiers[r][q] = 1
+    # 12) 3x Wine Resource Hexes (sunny L1.5 terraced hillsides!) & 3x Gold Resource Hexes (L2 overlooks!)
+    for (q, r) in WINE_HEXES:
+        tiers[r][q] = 1
+        grid[r][q] = "resource_wine_vines"
+    for (q, r) in GOLD_HEXES:
+        tiers[r][q] = 2
+        grid[r][q] = "resource_gold_vein"
 
     return grid, tiers
 
 
 HEX_GRID, HEX_TIERS = build_macro_world_grid()
-RIVER_SPINE_PTS = [hex_center_xz(q, r) for (q, r) in RIVER_SPINE_HEXES]
 
 # Precompute hex center lists by tier for fast analytical SDFs
 LAND_CENTERS = [hex_center_xz(q, r) for r in range(GRID_R) for q in range(GRID_Q) if HEX_TIERS[r][q] >= 1]
@@ -327,15 +373,14 @@ PLATEAU_CENTERS = [hex_center_xz(q, r) for r in range(GRID_R) for q in range(GRI
 ALPINE_CENTERS = [hex_center_xz(q, r) for r in range(GRID_R) for q in range(GRID_Q) if HEX_TIERS[r][q] >= 3]
 POND_CENTERS = [hex_center_xz(q, r) for r in range(GRID_R) for q in range(GRID_Q) if HEX_GRID[r][q] == "clear_pond_lilypad"]
 SWAMP_CENTERS = [hex_center_xz(q, r) for r in range(GRID_R) for q in range(GRID_Q) if HEX_GRID[r][q] == "swamp_marsh"]
-WINE_CENTER = hex_center_xz(*WINE_HEX)
+WINE_CENTERS = [hex_center_xz(q, r) for (q, r) in WINE_HEXES]
 
-# 2 Crisp Intentional Traversable Ramp Passes (12-18 deg) between L1 and L2!
-# Narrower width (1.55 m) keeps the rest of the L1->L2 escarpment bold, continuous 65-80 deg rock cliffs!
+# 4 Traversable Green Ramp Passes (12-18 deg) connecting L1 valleys to L2 highland plateaus!
 RAMP_PASSES = [
-    # 1. Western Plateau Pass: Valley (6,5) <-> Plateau (7,5)
-    (hex_center_xz(6, 5), hex_center_xz(7, 5), 1.55),
-    # 2. Northern Foothill Pass: Valley (5,3) <-> Foothills (5,2)
-    (hex_center_xz(5, 3), hex_center_xz(5, 2), 1.55),
+    (hex_center_xz(14, 10), hex_center_xz(15, 10), 1.60),  # East Plateau West Pass
+    (hex_center_xz(16, 14), hex_center_xz(17, 14), 1.60),  # East Plateau South Pass
+    (hex_center_xz(8, 10),  hex_center_xz(7, 10),  1.60),  # West Plateau East Pass
+    (hex_center_xz(10, 6),  hex_center_xz(10, 5),  1.60),  # North Foothills Pass
 ]
 
 
@@ -351,29 +396,42 @@ def smoothstep(edge0: float, edge1: float, x: float) -> float:
 
 def fbm_noise(x: float, z: float) -> float:
     v = 0.0
-    v += 0.50 * math.sin(x * 0.21 + 0.7) * math.cos(z * 0.19 - 0.4)
-    v += 0.28 * math.sin(x * 0.47 - z * 0.36 + 1.9)
-    v += 0.14 * math.cos(x * 0.96 + z * 0.84 - 0.8)
+    v += 0.50 * math.sin(x * 0.16 + 0.7) * math.cos(z * 0.15 - 0.4)
+    v += 0.28 * math.sin(x * 0.39 - z * 0.31 + 1.9)
+    v += 0.14 * math.cos(x * 0.82 + z * 0.73 - 0.8)
     return v
 
 
 def smooth_union_sdf(gx: float, gz: float, centers: list[tuple[float, float]], disc_r: float, k: float) -> float:
-    """Log-sum-exp smooth union of circles -> 100% C-infinity smooth organic SDF (ZERO sawtooth corners!)."""
+    """Fast log-sum-exp smooth union of circles -> C-infinity smooth organic SDF!"""
     if not centers:
         return 100.0
+    cutoff = disc_r + k * 12.0
+    cutoff2 = cutoff * cutoff
     min_d = 1e9
-    dists = []
+    near_dists = []
     for cx, cz in centers:
-        d = math.hypot(gx - cx, gz - cz) - disc_r
-        dists.append(d)
-        if d < min_d:
-            min_d = d
-    # Numerically stable softmin: min_d - k * ln(sum(exp(-(d - min_d)/k)))
+        dx = gx - cx
+        dz = gz - cz
+        d2 = dx * dx + dz * dz
+        if d2 < cutoff2:
+            d = math.sqrt(d2) - disc_r
+            near_dists.append(d)
+            if d < min_d:
+                min_d = d
+    if not near_dists:
+        # Fallback to exact nearest distance outside cutoff
+        best2 = 1e18
+        for cx, cz in centers:
+            d2 = (gx - cx) ** 2 + (gz - cz) ** 2
+            if d2 < best2:
+                best2 = d2
+        return math.sqrt(best2) - disc_r
     acc = 0.0
     inv_k = 1.0 / max(k, 1e-4)
-    for d in dists:
+    for d in near_dists:
         diff = (d - min_d) * inv_k
-        if diff < 14.0:
+        if diff < 12.0:
             acc += math.exp(-diff)
     return min_d - k * math.log(max(acc, 1e-9))
 
@@ -387,131 +445,140 @@ def dist_to_segment(gx: float, gz: float, a: tuple[float, float], b: tuple[float
     return math.hypot(gx - (ax + abx * t), gz - (az + abz * t))
 
 
-def _build_smooth_river_samples() -> list[tuple[float, float]]:
-    """Resample the river spine with Catmull-Rom + subtle organic meander so ZERO zig-zag corners occur!"""
-    n = len(RIVER_SPINE_PTS)
+def _resample_river_spine(hex_list: list[tuple[int, int]], steps: int, meander_amp: float) -> list[tuple[float, float]]:
+    pts = [hex_center_xz(q, r) for (q, r) in hex_list]
+    n = len(pts)
     samples = []
-    steps = 72
     for s in range(steps + 1):
         u = s / float(steps)
         seg_f = max(0.0, min(float(n - 1) - 1e-5, u * (n - 1)))
         i = int(seg_f)
         t = seg_f - i
-        p0 = RIVER_SPINE_PTS[max(0, i - 1)]
-        p1 = RIVER_SPINE_PTS[i]
-        p2 = RIVER_SPINE_PTS[min(n - 1, i + 1)]
-        p3 = RIVER_SPINE_PTS[min(n - 1, i + 2)]
+        p0 = pts[max(0, i - 1)]
+        p1 = pts[i]
+        p2 = pts[min(n - 1, i + 1)]
+        p3 = pts[min(n - 1, i + 2)]
         t2 = t * t
         t3 = t2 * t
         x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3)
         z = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
-        # Gentle natural river meander
-        meander = 0.85 * math.sin(u * math.tau * 2.1 + 0.4) * math.sin(u * math.pi)
+        meander = meander_amp * math.sin(u * math.tau * 2.2 + 0.5) * math.sin(u * math.pi)
         samples.append((x + meander, z))
     return samples
 
 
-SMOOTH_RIVER_SAMPLES = _build_smooth_river_samples()
+UPPER_RIVER_SAMPLES = _resample_river_spine(MAIN_RIVER_UPPER_L2, 16, 0.25)
+LOWER_RIVER_SAMPLES = _resample_river_spine(MAIN_RIVER_LOWER_L1, 72, 0.95)
+EAST_TRIB_SAMPLES = _resample_river_spine(EAST_TRIBUTARY_HEXES, 36, 0.55)
 
 
-def dist_to_river_spine(gx: float, gz: float) -> float:
+def dist_to_polyline(gx: float, gz: float, samples: list[tuple[float, float]]) -> float:
     best = 1e9
-    for i in range(len(SMOOTH_RIVER_SAMPLES) - 1):
-        d = dist_to_segment(gx, gz, SMOOTH_RIVER_SAMPLES[i], SMOOTH_RIVER_SAMPLES[i + 1])
+    for i in range(len(samples) - 1):
+        d = dist_to_segment(gx, gz, samples[i], samples[i + 1])
         if d < best:
             best = d
     return best
 
 
 def compute_terrace_height(gx: float, gz: float) -> float:
-    """
-    Humankind-2 4-Tier Discrete Terrace Elevation:
-      L0 Deep Ocean:      -3.20 m
-      L0 Coastal Shelf:   -0.65 m (2.5-4.0 m smooth SDF shelf)
-      Water Surface:      -0.22 m
-      L1 Plains/Valley:   +0.45 m (+-0.12 m micro-undulation, river carved to -0.55 m)
-      L1.5 Wine Hillside: +1.15 m (gentle sunny terrace)
-      L2 Highland Plateau:+2.10 m (flat interior, 0.35 m bevel lip, crisp 65-80 deg cliffs, 3 passes 12-18 deg)
-      L3 Alpine Base:     +3.80 m (welded smoothly into alpine_massif_ridge.glb)
-    """
     n_org = fbm_noise(gx, gz)
 
-    # 1) Smooth Organic Coastline SDF (sd_land < 0 inside island, > 0 in ocean)
-    sd_land = smooth_union_sdf(gx, gz, LAND_CENTERS, disc_r=2.36, k=1.65) + 0.36 * n_org
+    # 1) Smooth Organic Coastline SDF
+    sd_land = smooth_union_sdf(gx, gz, LAND_CENTERS, disc_r=2.36, k=1.65) + 0.42 * n_org
 
-    # 2) Base elevation from Deep Ocean (-3.20) -> Coastal Shelf (-0.65) -> L1 Plains (+0.45)
-    # Deep seabed (-3.20) rises to submerged coastal shelf (-0.65) across sd_land in [4.6 .. 1.6]
-    shelf_t = 1.0 - smoothstep(1.4, 5.0, sd_land)
+    # 2) Deep Ocean (-3.20) -> Coastal Shelf (-0.65) -> L1 Plains (+0.45)
+    shelf_t = 1.0 - smoothstep(1.5, 5.4, sd_land)
     base_sea = -3.20 + (-0.65 - (-3.20)) * shelf_t
-
-    # Coastal shelf (-0.65) rises smoothly across organic shoreline (sd_land ~ 0.0) to L1 (+0.45)
     land_t = 1.0 - smoothstep(-0.95, 0.65, sd_land)
-    l1_elev = 0.45 + 0.11 * n_org
+    l1_elev = 0.45 + 0.13 * n_org
     h = base_sea * (1.0 - land_t) + l1_elev * land_t
 
-    # 3) Sunny Terraced Wine Hillside (L1.5 at +1.15 m)
-    d_wine = math.hypot(gx - WINE_CENTER[0], gz - WINE_CENTER[1])
-    wine_t = 1.0 - smoothstep(1.35, 3.10, d_wine)
-    h = h + (1.15 - 0.45) * wine_t * land_t
+    # 3) Sunny Terraced Wine Hillsides (L1.5 at +1.15 m)
+    for wcx, wcz in WINE_CENTERS:
+        dw = math.hypot(gx - wcx, gz - wcz)
+        if dw < 3.6:
+            wt = 1.0 - smoothstep(1.35, 3.25, dw)
+            h += (1.15 - 0.45) * wt * land_t
 
-    # 4) L2 Elevated Highland Plateau & Foothills (+2.10 m) with crisp 65-80 deg cliff escarpments!
-    sd_plat = smooth_union_sdf(gx, gz, PLATEAU_CENTERS, disc_r=2.12, k=0.95) + 0.24 * n_org
-
-    # Check proximity to the 3 intentional traversable ramp passes (12-18 deg)
+    # 4) L2 Elevated Highland Plateaus (+2.10 m) with crisp 65-80 deg rock cliffs & 4 passes!
+    sd_plat = smooth_union_sdf(gx, gz, PLATEAU_CENTERS, disc_r=2.12, k=0.95) + 0.25 * n_org
     ramp_mask = 0.0
     for pa, pb, rwidth in RAMP_PASSES:
         dr = dist_to_segment(gx, gz, pa, pb)
-        rm = 1.0 - smoothstep(rwidth * 0.42, rwidth * 1.15, dr)
-        if rm > ramp_mask:
-            ramp_mask = rm
+        if dr < rwidth * 1.25:
+            rm = 1.0 - smoothstep(rwidth * 0.42, rwidth * 1.18, dr)
+            if rm > ramp_mask:
+                ramp_mask = rm
 
-    # Normal cliff transition width = 0.52 m (~72 deg!) + subtle 0.35 m bevel lip;
-    # Along ramp passes, widen to 4.8 m (~18 deg traversable slope!)
-    half_w = 0.26 * (1.0 - ramp_mask) + 2.40 * ramp_mask
+    half_w = 0.28 * (1.0 - ramp_mask) + 2.45 * ramp_mask
     plat_t = 1.0 - smoothstep(-half_w, half_w, sd_plat)
-    # Add subtle 0.35 m top bevel lip softening right inside the plateau rim
     bevel_lip = 0.06 * smoothstep(-0.80, -0.25, sd_plat) * (1.0 - smoothstep(-0.25, 0.10, sd_plat)) * (1.0 - ramp_mask)
-    l2_elev = 2.10 + 0.09 * n_org - bevel_lip
-    # Only raise plateau where we are on land
+    l2_elev = 2.10 + 0.10 * n_org - bevel_lip
     plat_mask = plat_t * smoothstep(0.35, 0.85, land_t)
     h = h * (1.0 - plat_mask) + l2_elev * plat_mask
 
-    # 5) L3 Alpine Massif Base (+3.80 m) rising cleanly from L2 foothills
-    sd_alp = smooth_union_sdf(gx, gz, ALPINE_CENTERS, disc_r=2.05, k=1.05) + 0.28 * n_org
+    # 5) L3 Continuous Northern Alpine Massif Base (+3.80 m)
+    sd_alp = smooth_union_sdf(gx, gz, ALPINE_CENTERS, disc_r=2.06, k=1.05) + 0.28 * n_org
     alp_t = 1.0 - smoothstep(-0.95, 1.05, sd_alp)
-    l3_elev = 3.80 + 0.22 * n_org
+    l3_elev = 3.80 + 0.24 * n_org
     alp_mask = alp_t * smoothstep(0.35, 0.85, land_t)
     h = h * (1.0 - alp_mask) + l3_elev * alp_mask
 
-    # 6) Carve Continuous Flowing Turquoise River Channel down to -0.55 m!
-    rd = dist_to_river_spine(gx, gz)
-    rw = 1.48 + 0.16 * math.sin(gx * 0.42 + gz * 0.34)
-    river_t = 1.0 - smoothstep(rw * 0.36, rw * 1.32, rd)
-    if river_t > 0.0:
-        # Don't carve below deep seabed once river enters the bay
-        river_bed = min(-0.55, h)
-        h = h * (1.0 - river_t) + river_bed * river_t
+    # 6a) Carve Upper L2 River Channel (+1.28 m bed) feeding the Northern Cliff Waterfall!
+    rd_up = dist_to_polyline(gx, gz, UPPER_RIVER_SAMPLES)
+    if rd_up < 2.4 and plat_mask > 0.35:
+        up_t = 1.0 - smoothstep(0.55, 1.65, rd_up)
+        h = h * (1.0 - up_t) + 1.28 * up_t
 
-    # 7) Carve Serene Clear Lilypad Ponds cleanly down to -0.68 m inside their L1 hexes!
-    for pcx, pcz in POND_CENTERS:
-        dp = math.hypot(gx - pcx, gz - pcz)
-        if dp < 2.6:
-            pond_t = 1.0 - smoothstep(0.75, 1.85, dp)
+    # 6b) Carve Main Lower L1 River Channel down to -0.58 m + waterfall plunge pool at (WF_BOT_XZ)!
+    rd_low = dist_to_polyline(gx, gz, LOWER_RIVER_SAMPLES)
+    if rd_low < 3.0:
+        rw = 1.52 + 0.18 * math.sin(gx * 0.38 + gz * 0.32)
+        river_t = 1.0 - smoothstep(rw * 0.36, rw * 1.32, rd_low)
+        if river_t > 0.0:
+            river_bed = min(-0.58, h)
+            h = h * (1.0 - river_t) + river_bed * river_t
+
+    # Plunge pool right at the foot of the waterfall
+    d_wf = math.hypot(gx - WF_BOT_XZ[0], gz - WF_BOT_XZ[1])
+    if d_wf < 3.0:
+        wf_t = 1.0 - smoothstep(0.85, 2.30, d_wf)
+        h = h * (1.0 - wf_t) + (-0.82) * wf_t
+
+    # 6c) Carve Eastern Tributary Stream down to -0.48 m!
+    rd_tr = dist_to_polyline(gx, gz, EAST_TRIB_SAMPLES)
+    if rd_tr < 2.4:
+        rw2 = 1.12 + 0.14 * math.cos(gx * 0.44 - gz * 0.38)
+        trib_t = 1.0 - smoothstep(rw2 * 0.35, rw2 * 1.28, rd_tr)
+        if trib_t > 0.0:
+            trib_bed = min(-0.48, h)
+            h = h * (1.0 - trib_t) + trib_bed * trib_t
+
+    # 7) Carve Organic Irregular Ponds (multi-lobe FBM-perturbed outline — ZERO circular cookie-cutter holes!)
+    for idx, (pcx, pcz) in enumerate(POND_CENTERS):
+        dx = gx - pcx
+        dz = gz - pcz
+        dp = math.hypot(dx, dz)
+        if dp < 3.2:
+            ang = math.atan2(dz, dx)
+            # Irregular natural kidney/cove shoreline distortion
+            lobe = 1.0 + 0.28 * math.sin(ang * 2.0 + idx * 1.7) + 0.18 * math.cos(ang * 3.0 - idx * 2.1) + 0.10 * math.sin(ang * 5.0 + 0.6)
+            eff_d = dp / max(lobe, 0.45)
+            pond_t = 1.0 - smoothstep(0.68, 1.75, eff_d)
             h = h * (1.0 - pond_t) + (-0.68) * pond_t
 
     # 8) Damp shallow marsh pockets in swamp hexes
     for scx, scz in SWAMP_CENTERS:
         ds = math.hypot(gx - scx, gz - scz)
-        if ds < 2.4:
-            swamp_t = 1.0 - smoothstep(0.60, 1.85, ds)
-            puddle = -0.14 + 0.24 * math.sin(gx * 0.9 + 0.3) * math.cos(gz * 0.9 - 0.4)
-            h = h * (1.0 - swamp_t * 0.75) + puddle * (swamp_t * 0.75)
+        if ds < 2.6:
+            swamp_t = 1.0 - smoothstep(0.55, 1.85, ds)
+            puddle = -0.14 + 0.24 * math.sin(gx * 0.85 + 0.3) * math.cos(gz * 0.85 - 0.4)
+            h = h * (1.0 - swamp_t * 0.72) + puddle * (swamp_t * 0.72)
 
     return h
 
 
-# Build the exact shared heightmap array once so terrain mesh, alpine massif skirt,
-# manifest, and Godot heightmap.bin are 100.00% identical!
 def generate_heightmap_grid() -> list[list[float]]:
     step_x = (TERRAIN_HALF_X * 2.0) / TERRAIN_GRID_N
     step_z = (TERRAIN_HALF_Z * 2.0) / TERRAIN_GRID_N
@@ -530,7 +597,6 @@ HEIGHTMAP_GRID = generate_heightmap_grid()
 
 
 def sample_heightmap(gx: float, gz: float) -> float:
-    """Exact bilinear sample from HEIGHTMAP_GRID (mirrored identically in GDScript!)."""
     fx = (gx + TERRAIN_HALF_X) / (TERRAIN_HALF_X * 2.0) * TERRAIN_GRID_N
     fz = (gz + TERRAIN_HALF_Z) / (TERRAIN_HALF_Z * 2.0) * TERRAIN_GRID_N
     fx = max(0.0, min(float(TERRAIN_GRID_N - 1e-4), fx))
@@ -543,13 +609,11 @@ def sample_heightmap(gx: float, gz: float) -> float:
     h10 = HEIGHTMAP_GRID[iz][ix + 1]
     h01 = HEIGHTMAP_GRID[iz + 1][ix]
     h11 = HEIGHTMAP_GRID[iz + 1][ix + 1]
-    h0 = h00 + (h10 - h00) * tx
-    h1 = h01 + (h11 - h01) * tx
-    return h0 + (h1 - h0) * tz
+    return (h00 + (h10 - h00) * tx) * (1.0 - tz) + (h01 + (h11 - h01) * tx) * tz
 
 
 def terrain_normal_slope(gx: float, gz: float) -> float:
-    eps = 0.28
+    eps = 0.42
     hx = (sample_heightmap(gx + eps, gz) - sample_heightmap(gx - eps, gz)) / (2.0 * eps)
     hz = (sample_heightmap(gx, gz + eps) - sample_heightmap(gx, gz - eps)) / (2.0 * eps)
     ny = 1.0 / math.sqrt(hx * hx + 1.0 + hz * hz)
@@ -583,7 +647,7 @@ def get_or_create_material(name: str, base_color=(0.5, 0.5, 0.5, 1.0), roughness
     return mat
 
 
-def box_project_uvs(bm: bmesh.types.BMesh, uv_layer, scale: float = 0.45):
+def box_project_uvs(bm: bmesh.types.BMesh, uv_layer, scale: float = 0.35):
     bm.faces.ensure_lookup_table()
     for face in bm.faces:
         n = face.normal
@@ -629,9 +693,9 @@ def export_glb(obj_list, filepath: Path):
 
 
 # ---------------------------------------------------------------------------
-# 3. Sculpted 12x12 Humankind-2 Terraced Terrain Mesh (240x240 Grid)
+# 3. Sculpted 25x25 Humankind-2 Terraced Continent Terrain Mesh (240x240)
 # ---------------------------------------------------------------------------
-def build_terrain_12x12():
+def build_terrain_25x25():
     clear_scene()
     grid_n = TERRAIN_GRID_N
     step_x = (TERRAIN_HALF_X * 2.0) / grid_n
@@ -661,39 +725,37 @@ def build_terrain_12x12():
         for loop in f.loops:
             co = loop.vert.co
             gx, gz, gy = co.x, -co.y, co.z
-            loop[uv_layer].uv = (gx / 3.4, gz / 3.4)
+            loop[uv_layer].uv = (gx / 3.6, gz / 3.6)
 
             q, r = world_to_hex(gx, gz)
             biome = HEX_GRID[r][q] if (0 <= q < GRID_Q and 0 <= r < GRID_R) else "coastal_bay_water"
             slope = terrain_normal_slope(gx, gz)
 
             w_dirt = 0.0
-            # Steep L1->L2 cliffs & L3 alpine slopes get pure triplanar rock
-            w_rock = smoothstep(0.16, 0.34, slope)
+            w_rock = smoothstep(0.15, 0.32, slope)
             w_sand = 0.0
 
             if biome in ("coastal_bay_water", "sandy_shore_cove"):
-                w_sand = 0.90
+                w_sand = 0.92
             elif biome in ("river_valley", "sunlit_river_ford", "clear_pond_lilypad"):
-                w_sand = 1.0 - smoothstep(-0.30, 0.28, gy)
+                w_sand = 1.0 - smoothstep(-0.28, 0.28, gy)
             elif biome == "alpine_massif":
                 w_rock = max(w_rock, 0.92)
             elif biome in ("rocky_crag_outcrop", "resource_gold_vein"):
-                w_rock = max(w_rock, 0.58)
-                w_dirt = 0.18
+                w_rock = max(w_rock, 0.56)
+                w_dirt = 0.20
             elif biome == "swamp_marsh":
-                w_dirt = 0.80
+                w_dirt = 0.82
             elif biome == "golden_wheatfield":
-                w_dirt = 0.38
-            elif biome in ("nordic_pine_forest", "oak_woodland"):
-                w_dirt = 0.28
+                w_dirt = 0.36
+            elif biome in ("nordic_pine_forest", "oak_woodland", "lush_jungle"):
+                w_dirt = 0.34
             elif biome == "reed_wetland":
                 w_dirt = 0.40
                 w_sand = 0.22
 
-            # Smooth sandy shoreline transition right around WATER_Y (follows SDF organically!)
-            if gy < WATER_Y + 0.22 and biome != "swamp_marsh":
-                w_sand = max(w_sand, 1.0 - smoothstep(WATER_Y - 0.10, WATER_Y + 0.26, gy))
+            if gy < WATER_Y + 0.24 and biome != "swamp_marsh":
+                w_sand = max(w_sand, 1.0 - smoothstep(WATER_Y - 0.10, WATER_Y + 0.28, gy))
 
             s = w_dirt + w_rock + w_sand
             if s > 1.0:
@@ -701,23 +763,22 @@ def build_terrain_12x12():
                 w_rock /= s
                 w_sand /= s
 
-            # Subtle AO darkening in deep ocean & riverbeds, bright on high L2 plateaus
-            ao = 0.78 + 0.22 * smoothstep(-1.2, 0.85, gy)
+            ao = 0.78 + 0.22 * smoothstep(-1.2, 0.90, gy)
             loop[col_layer] = (w_dirt, w_rock, w_sand, ao)
 
-    mesh = bpy.data.meshes.new("Terrain12x12HexMesh")
+    mesh = bpy.data.meshes.new("Terrain25x25HexMesh")
     bm.to_mesh(mesh)
     bm.free()
 
-    obj = bpy.data.objects.new("Terrain12x12Hex", mesh)
+    obj = bpy.data.objects.new("Terrain25x25Hex", mesh)
     bpy.context.collection.objects.link(obj)
     obj.data.materials.append(get_or_create_material("Mat_TerrainSplat", (0.35, 0.52, 0.25, 1.0), 0.9))
     export_glb([obj], MESH_OUT / "terrain_12x12_hex.glb")
 
 
 # ---------------------------------------------------------------------------
-# 4. ONE Continuous Connected Alpine Massif Ridge (alpine_massif_ridge.glb)
-#    Replaces all isolated cone peaks with a unified sculpted mountain chain!
+# 4. High-Detail SMOOTH-SHADED 12-Hex Connected Alpine Massif Ridge
+#    (ZERO flat triangular facets! Eroded ridged-multifractal couloirs!)
 # ---------------------------------------------------------------------------
 def catmull_rom_2d(pts: list[tuple[float, float]], u: float) -> tuple[float, float]:
     n = len(pts)
@@ -737,49 +798,49 @@ def catmull_rom_2d(pts: list[tuple[float, float]], u: float) -> tuple[float, flo
     return (x, z)
 
 
-def ridged_fbm(x: float, z: float) -> float:
-    r1 = 1.0 - abs(math.sin(x * 0.42 + z * 0.31 + 0.5))
-    r2 = 1.0 - abs(math.cos(x * 0.88 - z * 0.74 + 1.4))
-    r3 = 1.0 - abs(math.sin(x * 1.75 + z * 1.45 - 0.9))
-    return 0.55 * (r1 ** 1.6) + 0.30 * (r2 ** 1.6) + 0.15 * (r3 ** 1.4)
+def ridged_multifractal(x: float, z: float) -> float:
+    r1 = 1.0 - abs(math.sin(x * 0.34 + z * 0.27 + 0.5))
+    r2 = 1.0 - abs(math.cos(x * 0.72 - z * 0.61 + 1.4))
+    r3 = 1.0 - abs(math.sin(x * 1.48 + z * 1.28 - 0.9))
+    r4 = 1.0 - abs(math.cos(x * 2.85 - z * 2.40 + 0.3))
+    return 0.48 * (r1 ** 1.7) + 0.28 * (r2 ** 1.6) + 0.15 * (r3 ** 1.5) + 0.09 * (r4 ** 1.4)
 
 
 def build_alpine_massif_ridge():
     """
-    Loft ONE continuous connected alpine mountain ridge massif spanning the 7 northern
-    alpine_massif hexes:
-      - Alternating jagged summits (+5.5 to +7.2 m world Y)
-      - Connected rocky saddles (+4.2 to +4.8 m world Y)
-      - Asymmetric ridge cross-section + lateral rocky spurs + ridged crag displacement
-      - Outer foothills welded cleanly into the L2/L3 terrain base (ZERO floating gaps!)
+    Loft ONE continuous 12-hex connected alpine mountain range with:
+      - 100% SMOOTH shading (f.smooth = True on EVERY face — ZERO flat triangles!)
+      - High-detail 160x40 grid with ridged-multifractal erosion creases & snow couloirs
+      - 7 dramatic alternating peaks (+5.9 m to +7.8 m) + lateral rocky spurs
+      - Skirt welded cleanly below terrain (ZERO floating gaps!)
     """
     clear_scene()
     spine_pts = [hex_center_xz(q, r) for (q, r) in ALPINE_SPINE_HEXES]
-    # Extend spline slightly past first and last hex so end-spurs taper naturally into L2 foothills
-    p_start = (spine_pts[0][0] - (spine_pts[1][0] - spine_pts[0][0]) * 0.45,
-               spine_pts[0][1] - (spine_pts[1][1] - spine_pts[0][1]) * 0.45)
-    p_end = (spine_pts[-1][0] + (spine_pts[-1][0] - spine_pts[-2][0]) * 0.45,
-             spine_pts[-1][1] + (spine_pts[-1][1] - spine_pts[-2][1]) * 0.45)
+    p_start = (spine_pts[0][0] - (spine_pts[1][0] - spine_pts[0][0]) * 0.48,
+               spine_pts[0][1] - (spine_pts[1][1] - spine_pts[0][1]) * 0.48)
+    p_end = (spine_pts[-1][0] + (spine_pts[-1][0] - spine_pts[-2][0]) * 0.48,
+             spine_pts[-1][1] + (spine_pts[-1][1] - spine_pts[-2][1]) * 0.48)
     ctrl_pts = [p_start] + spine_pts + [p_end]
 
-    n_u = 96
-    n_v = 28  # across ridge: 0 = north foot, 0.5 = jagged crest, 1 = south foot
+    n_u = 160
+    n_v = 40
 
-    # 5 alternating jagged summits along u in [0.12 .. 0.88]
     summits = [
-        (0.16, 5.75, 0.085),
-        (0.34, 6.85, 0.095),
-        (0.52, 7.20, 0.105),
-        (0.70, 6.45, 0.095),
-        (0.85, 5.60, 0.085),
+        (0.11, 5.95, 0.060),
+        (0.24, 6.90, 0.065),
+        (0.38, 7.65, 0.072),
+        (0.51, 7.80, 0.075),
+        (0.65, 7.20, 0.068),
+        (0.78, 6.65, 0.064),
+        (0.89, 5.85, 0.058),
     ]
-    # Lateral rocky spurs projecting south & north from the main ridge
     spurs = [
-        (0.22,  1.0, 2.8, 0.075),
-        (0.38, -1.0, 2.5, 0.080),
-        (0.50,  1.0, 3.2, 0.085),
-        (0.64,  1.0, 2.7, 0.080),
-        (0.76, -1.0, 2.4, 0.075),
+        (0.17,  1.0, 3.2, 0.055),
+        (0.30, -1.0, 2.8, 0.060),
+        (0.43,  1.0, 3.8, 0.062),
+        (0.57,  1.0, 3.5, 0.060),
+        (0.71, -1.0, 2.9, 0.058),
+        (0.83,  1.0, 3.0, 0.055),
     ]
 
     bm = bmesh.new()
@@ -790,32 +851,27 @@ def build_alpine_massif_ridge():
     for iu in range(n_u):
         u = iu / float(n_u - 1)
         cx, cz = catmull_rom_2d(ctrl_pts, u)
-        # Tangent & perpendicular normal in XZ
-        u_prev = max(0.0, u - 0.008)
-        u_next = min(1.0, u + 0.008)
+        u_prev = max(0.0, u - 0.005)
+        u_next = min(1.0, u + 0.005)
         px0, pz0 = catmull_rom_2d(ctrl_pts, u_prev)
         px1, pz1 = catmull_rom_2d(ctrl_pts, u_next)
         tx, tz = px1 - px0, pz1 - pz0
         tlen = max(math.hypot(tx, tz), 1e-5)
         tx /= tlen
         tz /= tlen
-        # Perpendicular pointing roughly south (+Z)
         nx, nz = -tz, tx
         if nz < 0.0:
             nx, nz = -nx, -nz
 
-        # End taper envelope (0 at ends -> 1 across main massif)
-        end_env = smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.88, 1.0, u))
+        end_env = smoothstep(0.0, 0.10, u) * (1.0 - smoothstep(0.90, 1.0, u))
 
-        # Crest height: continuous high saddle baseline (+4.45 m) + alternating jagged summits (+5.6..7.2 m)
-        crest_y = 4.45 + 0.25 * math.sin(u * 23.0 + 0.6)
+        crest_y = 4.60 + 0.28 * math.sin(u * 29.0 + 0.6)
         for su, sh, sw in summits:
             g = math.exp(-((u - su) / sw) ** 2)
-            crest_y = max(crest_y, 4.40 + (sh - 4.40) * g)
-        crest_y = 2.05 + (crest_y - 2.05) * end_env
+            crest_y = max(crest_y, 4.55 + (sh - 4.55) * g)
+        crest_y = 2.15 + (crest_y - 2.15) * end_env
 
-        # Half-width of massif footprint (wider near central summits & lateral spurs)
-        base_half_w = (4.2 + 1.3 * end_env) * (0.55 + 0.45 * end_env)
+        base_half_w = (4.6 + 1.5 * end_env) * (0.55 + 0.45 * end_env)
         spur_south = 0.0
         spur_north = 0.0
         for sp_u, side, sp_ext, sp_w in spurs:
@@ -825,39 +881,35 @@ def build_alpine_massif_ridge():
             else:
                 spur_north = max(spur_north, sp_ext * sg)
 
-        # Asymmetric crest shift so north/south faces have dramatic sculpted geological tilt
-        crest_shift = 0.48 * math.sin(u * 14.0 + 0.4) * end_env
+        crest_shift = 0.58 * math.sin(u * 18.0 + 0.4) * end_env
 
         row = []
         for iv in range(n_v):
-            v = iv / float(n_v - 1)  # 0 = north edge, 0.5 = crest, 1 = south edge
-            s = (v - 0.5) * 2.0      # -1 .. +1
+            v = iv / float(n_v - 1)
+            s = (v - 0.5) * 2.0
             abs_s = abs(s)
 
             half_w = (base_half_w + spur_south) if s >= 0.0 else (base_half_w + spur_north)
             lat_off = s * half_w + crest_shift * (1.0 - abs_s)
             gx = cx + nx * lat_off
             gz = cz + nz * lat_off
-
             ground_y = sample_heightmap(gx, gz)
 
-            # Sharp concave alpine ridge profile with crisp jagged crest (steep granite faces!)
-            ridge_prof = (1.0 - abs_s) ** 1.62
-            # Secondary lateral spur buttress shelf on mid-slopes
+            ridge_prof = (1.0 - abs_s) ** 1.58
             buttress = 0.0
             if s > 0.0 and spur_south > 0.1:
-                buttress = 0.78 * (spur_south / 3.2) * math.exp(-((abs_s - 0.42) / 0.24) ** 2)
+                buttress = 0.90 * (spur_south / 3.8) * math.exp(-((abs_s - 0.42) / 0.24) ** 2)
             elif s < 0.0 and spur_north > 0.1:
-                buttress = 0.65 * (spur_north / 2.8) * math.exp(-((abs_s - 0.42) / 0.24) ** 2)
+                buttress = 0.72 * (spur_north / 2.9) * math.exp(-((abs_s - 0.42) / 0.24) ** 2)
 
-            # Seeded ridged multi-octave crag displacement (sharp sculpted alpine facets!)
-            rf = ridged_fbm(gx * 1.15, gz * 1.15)
+            # High-detail ridged-multifractal erosion creases & couloirs
+            rf = ridged_multifractal(gx * 0.95, gz * 0.95)
+            couloir = -0.42 * (1.0 - abs(math.sin(u * 38.0 + abs_s * 2.4))) ** 2.5 * smoothstep(0.10, 0.45, abs_s) * (1.0 - smoothstep(0.65, 0.92, abs_s))
             edge_fade = smoothstep(0.0, 0.16, 1.0 - abs_s) * end_env
-            crag = (rf - 0.40) * 1.65 * edge_fade
+            crag = ((rf - 0.42) * 1.85 + couloir) * edge_fade
 
-            # Weld skirt cleanly BELOW terrain at v=0, v=1, u=0, u=1 -> ZERO floating gaps!
             if iu == 0 or iu == n_u - 1 or iv == 0 or iv == n_v - 1:
-                gy = ground_y - 0.85
+                gy = ground_y - 0.90
             else:
                 target_y = (ground_y - 0.25) + max(0.0, crest_y - ground_y + 0.25) * ridge_prof + buttress + crag
                 rim_blend = smoothstep(0.84, 1.0, abs_s)
@@ -873,21 +925,19 @@ def build_alpine_massif_ridge():
             v11 = grid_verts[iu + 1][iv + 1]
             v01 = grid_verts[iu][iv + 1]
             f = bm.faces.new((v00, v10, v11, v01))
-            # Crisp faceted alpine rock shading on upper crags, smooth at foothill skirt
-            f.smooth = (iv < 4 or iv > n_v - 5)
+            f.smooth = True  # 100% SMOOTH SHADING — ZERO visible flat triangles!
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    box_project_uvs(bm, uv_layer, scale=0.28)
+    box_project_uvs(bm, uv_layer, scale=0.26)
 
-    # Encode snow accumulation weight in vertex color R & AO in A for shader assist
     bm.faces.ensure_lookup_table()
     for f in bm.faces:
         for loop in f.loops:
             co = loop.vert.co
             gy = co.z
             ny = max(0.0, loop.vert.normal.z)
-            snow_v = smoothstep(4.8, 6.2, gy) * smoothstep(0.32, 0.72, ny)
-            ao_v = 0.72 + 0.28 * smoothstep(2.0, 5.5, gy)
+            snow_v = smoothstep(4.7, 6.2, gy) * smoothstep(0.30, 0.72, ny)
+            ao_v = 0.72 + 0.28 * smoothstep(2.0, 5.8, gy)
             loop[col_layer] = (snow_v, 0.0, 0.0, ao_v)
 
     mesh = bpy.data.meshes.new("AlpineMassifRidgeMesh")
@@ -901,7 +951,7 @@ def build_alpine_massif_ridge():
 
 
 # ---------------------------------------------------------------------------
-# 5. Emit 144-Hex Manifest (with exact elevations, tiers & open-terrain stats!)
+# 5. Emit 625-Hex Manifest (with exact elevations, tiers, resources & waterfall!)
 # ---------------------------------------------------------------------------
 def build_hex_manifest():
     hexes = []
@@ -947,13 +997,13 @@ def build_hex_manifest():
 
     open_land_ratio = open_land_count / float(max(land_count, 1))
     manifest = {
-        "schema": "civitas3-hex-manifest-12x12/v4-humankind2-terraces",
-        "style": "Variant A MS4 — Humankind-2 Terraced Landscape, Diorama Scale, Connected Alpine Massif (100% Pure Nature)",
+        "schema": "civitas3-hex-manifest-25x25/v5-continent-aaa",
+        "style": "Variant A MS5 — 25x25 Continent Scale, Cohesive Multi-Hex Formations, AAA Smooth Sculpts & GPU Instancing (100% Pure Nature)",
         "grid_orientation": "pointy_top_odd_r",
         "grid_dimensions": [GRID_Q, GRID_R],
         "hex_count": len(hexes),
         "unique_hex_count": len(signatures),
-        "all_144_unique": len(signatures) == 144,
+        "all_625_unique": len(signatures) == 625,
         "distinct_biotope_count": len(biome_counts),
         "hex_radius_m": HEX_RADIUS,
         "hex_dx_m": round(HEX_DX, 4),
@@ -972,18 +1022,25 @@ def build_hex_manifest():
         "open_land_pass": open_land_ratio >= 0.60,
         "human_structures": 0,
         "resources": {
-            "wine": list(WINE_HEX),
-            "gold": list(GOLD_HEX),
+            "wine": [list(h) for h in WINE_HEXES],
+            "gold": [list(h) for h in GOLD_HEXES],
+        },
+        "waterfall": {
+            "top_xz": [round(WF_TOP_XZ[0], 3), round(WF_TOP_XZ[1], 3)],
+            "bot_xz": [round(WF_BOT_XZ[0], 3), round(WF_BOT_XZ[1], 3)],
+            "top_y": 1.62,
+            "bot_y": WATER_Y,
         },
         "alpine_massif_hexes": [list(h) for h in ALPINE_SPINE_HEXES],
-        "river_spine_hexes": [list(h) for h in RIVER_SPINE_HEXES],
+        "river_spine_hexes": [list(h) for h in MAIN_RIVER_ALL],
+        "east_tributary_hexes": [list(h) for h in EAST_TRIBUTARY_HEXES],
         "biome_counts": biome_counts,
         "hexes": hexes,
     }
 
     MANIFEST_OUT.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(
-        f"[MANIFEST] 144 hexes written -> {MANIFEST_OUT.name} | "
+        f"[MANIFEST] {len(hexes)} hexes written -> {MANIFEST_OUT.name} | "
         f"land={land_count} | open_land={open_land_count} ({open_land_ratio*100:.1f}%, pass={open_land_ratio >= 0.60}) | "
         f"biotopes={len(biome_counts)}"
     )
@@ -992,7 +1049,7 @@ def build_hex_manifest():
 
 if __name__ == "__main__":
     save_heightmap_bin()
-    build_terrain_12x12()
+    build_terrain_25x25()
     build_alpine_massif_ridge()
     build_hex_manifest()
-    print("[DONE] MS4 Humankind-2 terrain, heightmap, connected alpine massif, and manifest generated.")
+    print("[DONE] MS5 25x25 Continent terrain, heightmap, smooth-shaded 12-hex alpine massif, and manifest generated.")
