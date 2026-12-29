@@ -1,0 +1,121 @@
+{
+  "coastal_cliff_01": {
+    "file": "polyhaven/coastal_cliff_01.glb",
+    "orig_tris": 461824,
+    "final_tris": 6926,
+    "size_xyz_blender": [
+      91.893,
+      10.961,
+      10.267
+    ],
+    "size_kb": 1755,
+    "materials": [
+      "coastal_cliff_01"
+    ]
+  },
+  "coastal_cliff_02": {
+    "file": "polyhaven/coastal_cliff_02.glb",
+    "orig_tris": 943284,
+    "final_tris": 14148,
+    "size_xyz_blender": [
+      40.962,
+      8.634,
+      10.068
+    ],
+    "size_kb": 2069,
+    "materials": [
+      "coastal_cliff_02"
+    ]
+  },
+  "coastal_cliff_04": {
+    "file": "polyhaven/coastal_cliff_04.glb",
+    "orig_tris": 1537926,
+    "final_tris": 23068,
+    "size_xyz_blender": [
+      86.751,
+      24.238,
+      10.999
+    ],
+    "size_kb": 2609,
+    "materials": [
+      "coastal_cliff_04"
+    ]
+  },
+  "coast_rocks_01": {
+    "file": "polyhaven/coast_rocks_01.glb",
+    "orig_tris": 679936,
+    "final_tris": 10199,
+    "size_xyz_blender": [
+      59.514,
+      42.523,
+      3.267
+    ],
+    "size_kb": 2029,
+    "materials": [
+      "coast_rocks_01"
+    ]
+  },
+  "coast_rocks_02": {
+    "file": "polyhaven/coast_rocks_02.glb",
+    "orig_tris": 1260423,
+    "final_tris": 18906,
+    "size_xyz_blender": [
+      45.975,
+      49.468,
+      3.159
+    ],
+    "size_kb": 2319,
+    "materials": [
+      "coast_rocks_02"
+    ]
+  },
+  "namaqualand_boulder_02": {
+    "file": "polyhaven/namaqualand_boulder_02.glb",
+    "orig_tris": 97964,
+    "final_tris": 2399,
+    "size_xyz_blender": [
+      2.517,
+      1.235,
+      0.877
+    ],
+    "size_kb": 2162,
+    "materials": [
+      "boulder_02"
+    ]
+  },
+  "fir_tree_01": {
+    "file": "polyhaven/fir_tree_01.glb",
+    "orig_tris": 6982937,
+    "final_tris": 104744,
+    "size_xyz_blender": [
+      18.777,
+      6.507,
+      18.941
+    ],
+    "size_kb": 22564,
+    "materials": [
+      "fir_tree_01_bark",
+      "fir_tree_01_trunk_a",
+      "fir_tree_01_twig",
+      "fir_tree_01_dead_branches",
+      "fir_tree_01_trunk_b",
+      "fir_tree_01_trunk_c"
+    ]
+  },
+  "island_tree_01": {
+    "file": "polyhaven/island_tree_01.glb",
+    "orig_tris": 1599403,
+    "final_tris": 23991,
+    "size_xyz_blender": [
+      4.747,
+      4.804,
+      5.022
+    ],
+    "size_kb": 8436,
+    "materials": [
+      "island_tree_01",
+      "island_tree_01_leaves",
+      "island_tree_01_branches"
+    ]
+  }
+}

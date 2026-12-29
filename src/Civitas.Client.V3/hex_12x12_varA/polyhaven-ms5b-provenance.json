@@ -1,0 +1,143 @@
+{
+  "schema": "civitas3-ms5b-cc0-provenance/v1",
+  "license": "CC0 1.0 Universal (Public Domain Dedication)",
+  "source": "https://api.polyhaven.com",
+  "models": [
+    {
+      "polyhaven_id": "coastal_cliff_01",
+      "role": "Photogrammetry jagged coastal rock cliff formation 01",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/coastal_cliff_01/coastal_cliff_01_1k.gltf",
+      "src_gltf": "godot/assets/meshes/polyhaven_src/coastal_cliff_01/coastal_cliff_01_1k.gltf",
+      "included_files": [
+        "textures/coastal_cliff_01_diff_1k.jpg",
+        "coastal_cliff_01.bin",
+        "textures/coastal_cliff_01_arm_1k.jpg",
+        "textures/coastal_cliff_01_nor_gl_1k.jpg"
+      ],
+      "bytes": 15376631,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "coastal_cliff_02",
+      "role": "Photogrammetry jagged coastal rock cliff formation 02",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/coastal_cliff_02/coastal_cliff_02_1k.gltf",
+      "src_gltf": "godot/assets/meshes/polyhaven_src/coastal_cliff_02/coastal_cliff_02_1k.gltf",
+      "included_files": [
+        "coastal_cliff_02.bin",
+        "textures/coastal_cliff_02_arm_1k.jpg",
+        "textures/coastal_cliff_02_nor_gl_1k.jpg",
+        "textures/coastal_cliff_02_diff_1k.jpg"
+      ],
+      "bytes": 29157838,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "coastal_cliff_04",
+      "role": "Photogrammetry jagged coastal rock cliff formation 04",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/coastal_cliff_04/coastal_cliff_04_1k.gltf",
+      "src_gltf": "godot/assets/meshes/polyhaven_src/coastal_cliff_04/coastal_cliff_04_1k.gltf",
+      "included_files": [
+        "textures/coastal_cliff_04_arm_1k.jpg",
+        "textures/coastal_cliff_04_nor_gl_1k.jpg",
+        "textures/coastal_cliff_04_diff_1k.jpg",
+        "coastal_cliff_04.bin"
+      ],
+      "bytes": 46482337,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "coast_rocks_01",
+      "role": "Photogrammetry craggy rock outcrop 01",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/coast_rocks_01/coast_rocks_01_1k.gltf",
+      "src_gltf": "godot/assets/meshes/polyhaven_src/coast_rocks_01/coast_rocks_01_1k.gltf",
+      "included_files": [
+        "coast_rocks_01.bin",
+        "textures/coast_rocks_01_nor_gl_1k.jpg",
+        "textures/coast_rocks_01_arm_1k.jpg",
+        "textures/coast_rocks_01_diff_1k.jpg"
+      ],
+      "bytes": 21684204,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "coast_rocks_02",
+      "role": "Photogrammetry craggy rock outcrop 02",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/coast_rocks_02/coast_rocks_02_1k.gltf",
+      "src_gltf": "godot/assets/meshes/polyhaven_src/coast_rocks_02/coast_rocks_02_1k.gltf",
+      "included_files": [
+        "textures/coast_rocks_02_diff_1k.jpg",
+        "coast_rocks_02.bin",
+        "textures/coast_rocks_02_arm_1k.jpg",
+        "textures/coast_rocks_02_nor_gl_1k.jpg"
+      ],
+      "bytes": 38457066,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "namaqualand_boulder_02",
+      "role": "Photogrammetry granite boulder for Gold Ore hero base",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/namaqualand_boulder_02/namaqualand_boulder_02_1k.gltf",
+      "src_gltf": "godot/assets/meshes/polyhaven_src/namaqualand_boulder_02/namaqualand_boulder_02_1k.gltf",
+      "included_files": [
+        "namaqualand_boulder_02.bin",
+        "textures/namaqualand_boulder_02_nor_gl_1k.jpg",
+        "textures/namaqualand_boulder_02_arm_1k.jpg",
+        "textures/namaqualand_boulder_02_diff_1k.jpg"
+      ],
+      "bytes": 5139304,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "fir_tree_01",
+      "role": "Photogrammetry alpine conifer fir tree",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fir_tree_01/fir_tree_01_1k.gltf",
+      "src_gltf": "godot/assets/meshes/polyhaven_src/fir_tree_01/fir_tree_01_1k.gltf",
+      "included_files": [
+        "textures/fir_tree_01_bark_nor_gl_1k.jpg",
+        "textures/fir_tree_01_bark_diff_1k.jpg",
+        "textures/fir_tree_01_bark_arm_1k.jpg",
+        "textures/fir_tree_01_trunk_a_nor_gl_1k.jpg",
+        "textures/fir_tree_01_trunk_a_diff_1k.jpg",
+        "textures/fir_tree_01_trunk_a_arm_1k.jpg",
+        "textures/fir_tree_01_twig_nor_gl_1k.jpg",
+        "textures/fir_tree_01_twig_diff_1k.jpg",
+        "textures/fir_tree_01_twig_arm_1k.jpg",
+        "textures/fir_tree_01_trunk_b_nor_gl_1k.jpg",
+        "textures/fir_tree_01_trunk_b_diff_1k.jpg",
+        "textures/fir_tree_01_trunk_b_arm_1k.jpg",
+        "fir_tree_01.bin"
+      ],
+      "bytes": 487358833,
+      "license": "CC0 1.0"
+    },
+    {
+      "polyhaven_id": "island_tree_01",
+      "role": "Photogrammetry coastal/island broadleaf tree",
+      "resolution": "1k",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/island_tree_01/island_tree_01_1k.gltf",
+      "src_gltf": "godot/assets/meshes/polyhaven_src/island_tree_01/island_tree_01_1k.gltf",
+      "included_files": [
+        "textures/island_tree_01_nor_gl_1k.jpg",
+        "textures/island_tree_01_diff_1k.jpg",
+        "textures/island_tree_01_arm_1k.jpg",
+        "textures/island_tree_01_leaves_nor_gl_1k.jpg",
+        "textures/island_tree_01_leaves_diff_1k.jpg",
+        "textures/island_tree_01_leaves_arm_1k.jpg",
+        "textures/island_tree_01_branches_nor_gl_1k.jpg",
+        "textures/island_tree_01_branches_diff_1k.jpg",
+        "textures/island_tree_01_branches_arm_1k.jpg",
+        "island_tree_01.bin"
+      ],
+      "bytes": 66337268,
+      "license": "CC0 1.0"
+    }
+  ],
+  "total_bytes": 709993481
+}

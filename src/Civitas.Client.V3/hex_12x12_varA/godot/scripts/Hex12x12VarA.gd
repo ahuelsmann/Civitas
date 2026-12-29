@@ -138,7 +138,7 @@ func _ready() -> void:
 	_build_cozy_hud()
 
 	_telemetry = {
-		"style": "Variant A MS5 — 25x25 Continent Scale + Civ 7 / Humankind 2 AAA Polish + Full MultiMesh GPU Instancing",
+		"style": "Variant A MS5B — True AAA PolyHaven Photogrammetry + Forward+ (SSAO/SSIL/SSR/Aerial Fog) 25x25 Continent",
 		"godot_version": Engine.get_version_info().get("string", "4.7.2"),
 		"adapter": RenderingServer.get_video_adapter_name(),
 		"vendor": RenderingServer.get_video_adapter_vendor(),
@@ -244,17 +244,17 @@ func _load_hex_manifest_and_lut() -> void:
 
 func _prepare_shot_queue() -> void:
 	_shots_queue.clear()
-	if shot_mode == "ms5_stills" or shot_mode == "all_stills":
+	if shot_mode == "ms5_stills" or shot_mode == "ms5b_stills" or shot_mode == "all_stills":
 		_shots_queue = [
-			{"key": "wide_25x25", "preset": "wide", "hex": false, "file": "civitas3-ms5-wide-25x25.png"},
-			{"key": "tactical_hex", "preset": "tactical", "hex": true, "file": "civitas3-ms5-tactical-hex.png"},
-			{"key": "plateau_gold", "preset": "plateau_gold", "hex": false, "file": "civitas3-ms5-plateau-gold.png"},
-			{"key": "valley_wine", "preset": "valley_wine", "hex": false, "file": "civitas3-ms5-valley-wine.png"},
+			{"key": "wide_25x25", "preset": "wide", "hex": false, "file": "civitas3-ms5b-wide-25x25.png"},
+			{"key": "tactical_hex", "preset": "tactical", "hex": true, "file": "civitas3-ms5b-tactical-hex.png"},
+			{"key": "plateau_gold", "preset": "plateau_gold", "hex": false, "file": "civitas3-ms5b-plateau-gold.png"},
+			{"key": "valley_wine", "preset": "valley_wine", "hex": false, "file": "civitas3-ms5b-valley-wine.png"},
 		]
 	else:
 		var use_hex := (hex_mode == "on")
 		var suffix := "-hex" if use_hex else ""
-		var fname := "civitas3-ms5-%s%s.png" % [shot_mode, suffix]
+		var fname := "civitas3-ms5b-%s%s.png" % [shot_mode, suffix]
 		_shots_queue = [
 			{"key": "%s%s" % [shot_mode, "_hex" if use_hex else ""], "preset": shot_mode, "hex": use_hex, "file": fname}
 		]
@@ -419,6 +419,75 @@ func terrain_slope(gx: float, gz: float) -> float:
 	return 1.0 - ny
 
 
+func _terrain_grad_xz(gx: float, gz: float) -> Vector2:
+	var eps := 0.55
+	var hx := (terrain_height(gx + eps, gz) - terrain_height(gx - eps, gz)) / (2.0 * eps)
+	var hz := (terrain_height(gx, gz + eps) - terrain_height(gx, gz - eps)) / (2.0 * eps)
+	return Vector2(hx, hz)
+
+
+func _polyhaven_mesh_abs(filename: String) -> String:
+	return ProjectSettings.globalize_path("res://assets/meshes/polyhaven/" + filename).simplify_path()
+
+
+func _make_photogrammetry_rock_shader_from_mesh(mesh: Mesh, snow_enabled: float, rock_tint: Color = Color(0.86, 0.88, 0.94)) -> Mesh:
+	if mesh == null:
+		return null
+	var m_dup := mesh.duplicate() as Mesh
+	var fallback_maps := _load_pbr_set("cliff_rock")
+	var rock_sh := load("res://shaders/pbr_mountain_rock.gdshader") as Shader
+	for s in range(m_dup.get_surface_count()):
+		var orig := m_dup.surface_get_material(s)
+		var smat := ShaderMaterial.new()
+		smat.shader = rock_sh
+		var alb: Texture2D = fallback_maps.get("diff")
+		var nrm: Texture2D = fallback_maps.get("nor_gl")
+		var arm: Texture2D = fallback_maps.get("rough")
+		if orig is BaseMaterial3D:
+			var bm := orig as BaseMaterial3D
+			if bm.albedo_texture: alb = bm.albedo_texture
+			if bm.normal_texture: nrm = bm.normal_texture
+			if bm.roughness_texture: arm = bm.roughness_texture
+			elif bm.ao_texture: arm = bm.ao_texture
+		smat.set_shader_parameter("albedo_tex", alb)
+		smat.set_shader_parameter("normal_tex", nrm)
+		smat.set_shader_parameter("arm_tex", arm)
+		smat.set_shader_parameter("rock_tint", rock_tint)
+		smat.set_shader_parameter("snow_color", Color(0.95, 0.96, 0.99))
+		smat.set_shader_parameter("normal_depth", 1.30)
+		smat.set_shader_parameter("snow_start_y", 4.2)
+		smat.set_shader_parameter("snow_full_y", 6.2)
+		smat.set_shader_parameter("snow_enabled", snow_enabled)
+		smat.set_shader_parameter("base_moss_height", 2.1 if snow_enabled > 0.5 else 0.75)
+		m_dup.surface_set_material(s, smat)
+	return m_dup
+
+
+func _configure_photogrammetry_foliage_mesh(mesh: Mesh, leaf_keywords: Array[String], leaf_tint: Color = Color.WHITE) -> Mesh:
+	if mesh == null:
+		return null
+	for s in range(mesh.get_surface_count()):
+		var orig := mesh.surface_get_material(s)
+		if orig is BaseMaterial3D:
+			var bm := (orig as BaseMaterial3D).duplicate() as BaseMaterial3D
+			var mname := bm.resource_name.to_lower()
+			var is_leaf := false
+			for kw in leaf_keywords:
+				if mname.contains(kw):
+					is_leaf = true
+					break
+			if is_leaf:
+				bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				bm.alpha_scissor_threshold = 0.35
+				bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+				bm.albedo_color = bm.albedo_color * leaf_tint
+				bm.roughness = clampf(bm.roughness, 0.55, 0.85)
+			else:
+				bm.roughness = clampf(bm.roughness, 0.72, 0.95)
+			mesh.surface_set_material(s, bm)
+	return mesh
+
+
 # ---------------------------------------------------------------------------
 # Environment: Painterly AgX, Aerial Perspective Horizon Mist, Warm Golden Sun
 # ---------------------------------------------------------------------------
@@ -444,33 +513,45 @@ func _build_environment_and_sun() -> void:
 	env.background_mode = Environment.BG_SKY
 
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_color = Color(0.44, 0.58, 0.78)
-	env.ambient_light_sky_contribution = 0.56
-	env.ambient_light_energy = 0.48
+	env.ambient_light_color = Color(0.46, 0.60, 0.80)
+	env.ambient_light_sky_contribution = 0.58
+	env.ambient_light_energy = 0.46
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 0.90
+	env.tonemap_exposure = 0.92
 
-	env.ssao_enabled = false
-	env.ssao_radius = 0.85
-	env.ssao_intensity = 1.15
-	env.ssao_power = 1.25
+	# True Godot 4.7 Forward+ AAA Lighting: SSAO + SSIL + SSR
+	env.ssao_enabled = true
+	env.ssao_radius = 1.15
+	env.ssao_intensity = 1.65
+	env.ssao_power = 1.35
+	env.ssao_detail = 0.60
+
+	env.ssil_enabled = true
+	env.ssil_radius = 4.5
+	env.ssil_intensity = 0.72
+	env.ssil_sharpness = 0.90
+
+	env.ssr_enabled = true
+	env.ssr_max_steps = 48
+	env.ssr_fade_in = 0.15
+	env.ssr_fade_out = 2.0
+	env.ssr_depth_tolerance = 0.25
 
 	env.glow_enabled = false
 
-	# Subtle cerulean-ivory aerial perspective / horizon mist
+	# Subtle cerulean-ivory atmospheric aerial-perspective haze
 	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_density = 0.0020
+	env.fog_aerial_perspective = 0.45
 	env.fog_light_color = Color(0.74, 0.84, 0.92)
-	env.fog_sun_scatter = 0.22
-	env.fog_depth_begin = 95.0
-	env.fog_depth_end = 260.0
-	env.fog_depth_curve = 1.4
-	env.fog_sky_affect = 0.25
+	env.fog_sun_scatter = 0.28
+	env.fog_sky_affect = 0.28
 
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.06
+	env.adjustment_saturation = 1.05
 	env.adjustment_contrast = 1.04
 	env.adjustment_brightness = 1.00
 
@@ -479,14 +560,14 @@ func _build_environment_and_sun() -> void:
 
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.shadow_bias = 0.028
-	sun.shadow_normal_bias = 1.25
-	sun.shadow_blur = 1.35
-	sun.directional_shadow_max_distance = 135.0
-	sun.light_color = Color(1.0, 0.92, 0.78)
-	sun.light_energy = 1.32
-	sun.rotation_degrees = Vector3(-36.0, -44.0, 0.0)
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.shadow_bias = 0.025
+	sun.shadow_normal_bias = 1.15
+	sun.shadow_blur = 1.25
+	sun.directional_shadow_max_distance = 165.0
+	sun.light_color = Color(1.0, 0.93, 0.80)
+	sun.light_energy = 1.45
+	sun.rotation_degrees = Vector3(-35.0, -44.0, 0.0)
 	add_child(sun)
 
 
@@ -701,15 +782,15 @@ func _build_water() -> void:
 	water_smat = ShaderMaterial.new()
 	water_smat.shader = load("res://shaders/pbr_river_water.gdshader") as Shader
 	water_smat.set_shader_parameter("hex_tint_lut", hex_tint_lut_tex)
-	water_smat.set_shader_parameter("shallow_color", Color(0.224, 0.737, 0.706))  # #39BCB4
-	water_smat.set_shader_parameter("deep_color", Color(0.090, 0.294, 0.471))     # #174B78
-	water_smat.set_shader_parameter("horizon_ocean", Color(0.082, 0.275, 0.448))
-	water_smat.set_shader_parameter("foam_color", Color(0.94, 0.97, 0.98))
-	water_smat.set_shader_parameter("depth_min", 0.25)
-	water_smat.set_shader_parameter("depth_max", 2.80)
-	water_smat.set_shader_parameter("foam_width", 0.16)
-	water_smat.set_shader_parameter("water_roughness", 0.18)
-	water_smat.set_shader_parameter("wave_strength", 0.26)
+	water_smat.set_shader_parameter("shallow_color", Color(0.173, 0.651, 0.643))  # #2CA6A4
+	water_smat.set_shader_parameter("deep_color", Color(0.071, 0.227, 0.369))     # #123A5E
+	water_smat.set_shader_parameter("horizon_ocean", Color(0.055, 0.195, 0.335))
+	water_smat.set_shader_parameter("foam_color", Color(0.95, 0.98, 0.99))
+	water_smat.set_shader_parameter("depth_min", 0.18)
+	water_smat.set_shader_parameter("depth_max", 2.65)
+	water_smat.set_shader_parameter("foam_width", 0.18)
+	water_smat.set_shader_parameter("water_roughness", 0.08)
+	water_smat.set_shader_parameter("wave_strength", 0.22)
 	water_smat.set_shader_parameter("sun_dir", (-sun.global_transform.basis.z).normalized() if sun else Vector3(0.56, 0.59, 0.58))
 	water_smat.set_shader_parameter("cloud_shadow_strength", 0.22)
 	water_smat.set_shader_parameter("hex_grid_opacity", 0.0)
@@ -982,70 +1063,70 @@ func _populate_all_625_hex_biotopes() -> void:
 		"Mat_FoliageOak": mat_swamp_leaf,
 	}
 
-	var r_maps := _load_pbr_set("cliff_rock")
-	var mtn_smat := ShaderMaterial.new()
-	mtn_smat.shader = load("res://shaders/pbr_mountain_rock.gdshader") as Shader
-	mtn_smat.set_shader_parameter("rock_albedo", r_maps.get("diff"))
-	mtn_smat.set_shader_parameter("rock_normal", r_maps.get("nor_gl"))
-	mtn_smat.set_shader_parameter("rock_rough", r_maps.get("rough"))
-	mtn_smat.set_shader_parameter("rock_tint", Color(0.68, 0.72, 0.80))
-	mtn_smat.set_shader_parameter("warm_ridge_tint", Color(0.84, 0.80, 0.74))
-	mtn_smat.set_shader_parameter("snow_color", Color(0.93, 0.94, 0.96))
-	mtn_smat.set_shader_parameter("triplanar_scale", 0.30)
-	mtn_smat.set_shader_parameter("snow_start_y", 4.7)
-	mtn_smat.set_shader_parameter("snow_full_y", 6.2)
+	# True AAA PolyHaven Photogrammetry Rock Formations (ZERO smooth clay blobs, ZERO boxy cliff walls!)
+	var peak_a_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("alpine_peak_ph_a.glb"))
+	var peak_b_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("alpine_peak_ph_b.glb"))
+	var peak_c_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("alpine_peak_ph_c.glb"))
+	var cliff01_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("coastal_cliff_01.glb"))
+	var cliff02_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("coastal_cliff_02.glb"))
+	var rocks01_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("coast_rocks_01.glb"))
+	var rocks02_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("coast_rocks_02.glb"))
 
-	# ONE Continuous 12-Hex Smooth-Shaded Northern Alpine Massif Ridge
-	var massif_inst := _instantiate_glb_abs(_local_mesh_abs("alpine_massif_ridge.glb"))
-	_apply_material_map(massif_inst, {"Mat_MountainRock": mtn_smat})
-	massif_inst.position = Vector3.ZERO
-	add_child(massif_inst)
+	# Snow-capped alpine photogrammetry peak variants (preserve real UV Albedo+Normal+ARM + snow > 4.2m)
+	var peak_a_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(peak_a_raw["mesh"], 1.0, Color(0.76, 0.80, 0.88))
+	var peak_b_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(peak_b_raw["mesh"], 1.0, Color(0.78, 0.81, 0.88))
+	var peak_c_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(peak_c_raw["mesh"], 1.0, Color(0.74, 0.78, 0.86))
+	var rocks01_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(rocks01_raw["mesh"], 1.0, Color(0.80, 0.82, 0.88))
 
-	# High-Detail Smooth-Shaded PBR Materials for Gold & Wine Resources (GPU-instanced!)
+	# Non-snow jagged photogrammetry cliff walls for L1->L2 plateau escarpments & waterfall gorge
+	var cliff01_wall_mesh := _make_photogrammetry_rock_shader_from_mesh(cliff01_raw["mesh"], 0.0, Color(0.92, 0.90, 0.86))
+	var cliff02_wall_mesh := _make_photogrammetry_rock_shader_from_mesh(cliff02_raw["mesh"], 0.0, Color(0.90, 0.88, 0.85))
+	var rocks02_wall_mesh := _make_photogrammetry_rock_shader_from_mesh(rocks02_raw["mesh"], 0.0, Color(0.90, 0.89, 0.86))
+
+	# High-Detail AAA PBR Materials for Gold & Wine Resources (keep real photogrammetry rocks intact!)
 	var mat_gold_vein := StandardMaterial3D.new()
-	mat_gold_vein.albedo_color = Color(0.95, 0.76, 0.24)
-	mat_gold_vein.metallic = 0.90
-	mat_gold_vein.roughness = 0.22
+	mat_gold_vein.albedo_color = Color(0.955, 0.775, 0.220)  # Rich metallic gold
+	mat_gold_vein.metallic = 0.94
+	mat_gold_vein.roughness = 0.15
 	mat_gold_vein.emission_enabled = true
-	mat_gold_vein.emission = Color(0.95, 0.74, 0.18)
-	mat_gold_vein.emission_energy_multiplier = 0.18
+	mat_gold_vein.emission = Color(0.96, 0.76, 0.20)
+	mat_gold_vein.emission_energy_multiplier = 0.14
 
-	var mat_ore_rock := _make_pbr_mat("cliff_rock", 1.3, Color(0.84, 0.86, 0.92), 0.86, 1.35)
-	var mat_boulder_rock := _make_pbr_mat("cliff_rock", 1.2, Color(0.82, 0.84, 0.80), 0.88, 1.25)
-	var mat_vine_soil := _make_pbr_mat("forest_floor", 1.6, Color(0.78, 0.64, 0.44), 0.92, 1.1)
-	var mat_vine_bark := _make_pbr_mat("tree_bark", 1.4, Color(0.46, 0.30, 0.18), 0.88, 1.1)
+	var mat_quartz_seam := StandardMaterial3D.new()
+	mat_quartz_seam.albedo_color = Color(0.94, 0.91, 0.84)
+	mat_quartz_seam.metallic = 0.10
+	mat_quartz_seam.roughness = 0.22
 
+	var mat_vine_bark := _make_pbr_mat("tree_bark", 1.4, Color(0.46, 0.30, 0.18), 0.88, 1.2)
+	var mat_vine_leaf := _make_foliage_shader_mat(
+		"foliage/leaf_oak_diff.png",
+		"foliage/leaf_oak_nor.png",
+		Color(0.56, 0.78, 0.28),
+		Color(0.24, 0.38, 0.10)
+	)
 	var mat_grape_berry := StandardMaterial3D.new()
-	mat_grape_berry.albedo_color = Color(0.38, 0.06, 0.30)
-	mat_grape_berry.roughness = 0.24
+	mat_grape_berry.albedo_color = Color(0.32, 0.04, 0.20)
+	mat_grape_berry.roughness = 0.22
 	mat_grape_berry.metallic = 0.05
-	mat_grape_berry.emission_enabled = true
-	mat_grape_berry.emission = Color(0.30, 0.05, 0.24)
-	mat_grape_berry.emission_energy_multiplier = 0.08
+	mat_grape_berry.metallic_specular = 0.60
 
-	var mat_vine_leaf := StandardMaterial3D.new()
-	mat_vine_leaf.albedo_color = Color(0.24, 0.52, 0.18)
-	mat_vine_leaf.normal_enabled = true
-	mat_vine_leaf.normal_texture = _load_tex_abs(_shared_assets_root.path_join("foliage/leaf_oak_nor.png"))
-	mat_vine_leaf.normal_scale = 0.85
-	mat_vine_leaf.roughness = 0.58
-	mat_vine_leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-	var mat_fern_leaf := StandardMaterial3D.new()
-	mat_fern_leaf.albedo_color = Color(0.20, 0.50, 0.18)
-	mat_fern_leaf.roughness = 0.64
-	mat_fern_leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-	# Extract ALL static meshes into MultiMesh templates (ZERO individual Node3D clutter, 20x lighter boulders/ferns!)
+	# Extract ALL static meshes into MultiMesh templates (100% real PolyHaven photogrammetry hero rocks & conifers!)
 	var oak_info := _extract_mesh_and_aabb(_shared_mesh_abs("tree_oak_detailed.glb"), tree_mats)
 	var swamp_oak_info := _extract_mesh_and_aabb(_shared_mesh_abs("tree_oak_detailed.glb"), swamp_mats)
 	var birch_info := _extract_mesh_and_aabb(_shared_mesh_abs("tree_birch_detailed.glb"), tree_mats)
-	var pine_info := _extract_mesh_and_aabb(_shared_mesh_abs("tree_pine_detailed.glb"), tree_mats)
-	var jungle_info := _extract_mesh_and_aabb(_local_mesh_abs("tree_jungle_canopy.glb"), tree_mats)
-	var boulder_info := _extract_mesh_and_aabb(_local_mesh_abs("boulder_scree_aaa.glb"), {"Mat_BoulderRock": mat_boulder_rock})
-	var fern_info := _extract_mesh_and_aabb(_local_mesh_abs("fern_aaa.glb"), {"Mat_FernLeaf": mat_fern_leaf})
-	var gold_info := _extract_mesh_and_aabb(_local_mesh_abs("resource_gold_outcrop.glb"), {"Mat_OreRock": mat_ore_rock, "Mat_GoldVein": mat_gold_vein})
-	var wine_info := _extract_mesh_and_aabb(_local_mesh_abs("resource_grapevine.glb"), {"Mat_VineSoil": mat_vine_soil, "Mat_VineBark": mat_vine_bark, "Mat_VineLeaf": mat_vine_leaf, "Mat_GrapeBerry": mat_grape_berry})
+
+	var fir_info := _extract_mesh_and_aabb(_polyhaven_mesh_abs("fir_tree_01.glb"), tree_mats)
+
+	var island_tree_info := _extract_mesh_and_aabb(_polyhaven_mesh_abs("island_tree_01.glb"))
+	_configure_photogrammetry_foliage_mesh(island_tree_info["mesh"], ["leaves", "leaf", "twig"], Color(0.64, 0.96, 0.58))
+
+	var boulder_info := _extract_mesh_and_aabb(_polyhaven_mesh_abs("namaqualand_boulder_02.glb"))
+	var fern_info := _extract_mesh_and_aabb(_local_mesh_abs("fern_02_lod.glb"))
+	_configure_photogrammetry_foliage_mesh(fern_info["mesh"], ["fern", "leaf"], Color(0.90, 1.00, 0.84))
+
+	# Preserve real photogrammetry `boulder_02` material on Gold & Wine; only enhance gold/quartz/vine leaf/bark/grape slots!
+	var gold_info := _extract_mesh_and_aabb(_local_mesh_abs("resource_gold_outcrop.glb"), {"Mat_GoldVein": mat_gold_vein, "Mat_QuartzSeam": mat_quartz_seam})
+	var wine_info := _extract_mesh_and_aabb(_local_mesh_abs("resource_grapevine.glb"), {"Mat_VineBark": mat_vine_bark, "Mat_VineLeaf": mat_vine_leaf, "Mat_GrapeBerry": mat_grape_berry})
 
 	var grass_mesh: Mesh = _extract_mesh_and_aabb(_shared_mesh_abs("foliage_grass_clump.glb"))["mesh"]
 	var flower_mesh: Mesh = _extract_mesh_and_aabb(_shared_mesh_abs("foliage_wildflower_clump.glb"))["mesh"]
@@ -1120,8 +1201,8 @@ func _populate_all_625_hex_biotopes() -> void:
 	var oak_xf: Array[Transform3D] = []
 	var swamp_oak_xf: Array[Transform3D] = []
 	var birch_xf: Array[Transform3D] = []
-	var pine_xf: Array[Transform3D] = []
-	var jungle_xf: Array[Transform3D] = []
+	var fir_xf: Array[Transform3D] = []
+	var island_tree_xf: Array[Transform3D] = []
 	var boulder_xf: Array[Transform3D] = []
 	var fern_xf: Array[Transform3D] = []
 	var gold_xf: Array[Transform3D] = []
@@ -1132,6 +1213,28 @@ func _populate_all_625_hex_biotopes() -> void:
 	var wheat_xf: Array[Transform3D] = []
 	var reed_xf: Array[Transform3D] = []
 	var lily_xf: Array[Transform3D] = []
+
+	# Real Photogrammetry Alpine Mountain Peaks & L1->L2 Cliff Walls
+	var peak_a_mtn_xf: Array[Transform3D] = []
+	var peak_b_mtn_xf: Array[Transform3D] = []
+	var peak_c_mtn_xf: Array[Transform3D] = []
+	var rocks01_mtn_xf: Array[Transform3D] = []
+	var cliff01_wall_xf: Array[Transform3D] = []
+	var cliff02_wall_xf: Array[Transform3D] = []
+	var rocks02_wall_xf: Array[Transform3D] = []
+
+	var fir_aabb: AABB = fir_info["aabb"]
+	var fir_h := maxf(fir_aabb.size.y, 0.1)
+	var isl_aabb: AABB = island_tree_info["aabb"]
+	var isl_h := maxf(isl_aabb.size.y, 0.1)
+
+	var pa_sz: Vector3 = (peak_a_raw["aabb"] as AABB).size
+	var pb_sz: Vector3 = (peak_b_raw["aabb"] as AABB).size
+	var pc_sz: Vector3 = (peak_c_raw["aabb"] as AABB).size
+	var c01_sz: Vector3 = (cliff01_raw["aabb"] as AABB).size
+	var c02_sz: Vector3 = (cliff02_raw["aabb"] as AABB).size
+	var r01_sz: Vector3 = (rocks01_raw["aabb"] as AABB).size
+	var r02_sz: Vector3 = (rocks02_raw["aabb"] as AABB).size
 
 	var pastel_palette: Array[Color] = [
 		Color(1.00, 0.56, 0.74),
@@ -1185,6 +1288,42 @@ func _populate_all_625_hex_biotopes() -> void:
 
 			"alpine_massif":
 				_record_obstacle(cx, cz, 2.45, "alpine_massif")
+				var base_y := terrain_height(cx, cz)
+				# Center massif hexes (q=9..14) rise tallest (+6.4m..+8.2m visible above base); flanks step down (+4.5m..+6.2m)
+				var center_factor := 1.0 - clampf(absf(float(q) - 11.5) / 6.5, 0.0, 1.0)
+				var sink_y := 1.10
+				var peak_h := (lerpf(4.5, 8.2, center_factor) + sink_y) * rng.randf_range(0.93, 1.08)
+				var peak_w := rng.randf_range(8.2, 11.4)
+				var peak_d := rng.randf_range(7.2, 9.8)
+				var yaw := rng.randf_range(0.0, TAU)
+				var pitch_tilt := rng.randf_range(-0.08, 0.08)
+				var roll_tilt := rng.randf_range(-0.08, 0.08)
+				var rot_m := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch_tilt) * Basis(Vector3.FORWARD, roll_tilt)
+				var m_kind := (q * 3 + r) % 3
+				if m_kind == 0:
+					var sc := Vector3(peak_w / maxf(pa_sz.x, 0.1), peak_h / maxf(pa_sz.y, 0.1), peak_d / maxf(pa_sz.z, 0.1))
+					peak_a_mtn_xf.append(Transform3D(rot_m.scaled(sc), Vector3(cx, base_y - sink_y, cz)))
+				elif m_kind == 1:
+					var sc := Vector3(peak_w / maxf(pb_sz.x, 0.1), peak_h / maxf(pb_sz.y, 0.1), peak_d / maxf(pb_sz.z, 0.1))
+					peak_b_mtn_xf.append(Transform3D(rot_m.scaled(sc), Vector3(cx, base_y - sink_y, cz)))
+				else:
+					var sc := Vector3(peak_w / maxf(pc_sz.x, 0.1), peak_h / maxf(pc_sz.y, 0.1), peak_d / maxf(pc_sz.z, 0.1))
+					peak_c_mtn_xf.append(Transform3D(rot_m.scaled(sc), Vector3(cx, base_y - sink_y, cz)))
+
+				# Interlocking rocky foothill crag skirt (coast_rocks_01 + secondary peak shoulder)
+				var b_ang := rng.randf_range(-0.7, 0.7) + PI * 0.5
+				var bx := cx + cos(b_ang) * rng.randf_range(1.6, 2.8)
+				var bz := cz + sin(b_ang) * rng.randf_range(1.4, 2.4)
+				var bh := (peak_h - sink_y) * rng.randf_range(0.42, 0.58)
+				var bw := rng.randf_range(6.4, 8.6)
+				var bd := rng.randf_range(5.4, 7.4)
+				var b_rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU))
+				if (q + r) % 2 == 0:
+					var scb := Vector3(bw / maxf(pc_sz.x, 0.1), bh / maxf(pc_sz.y, 0.1), bd / maxf(pc_sz.z, 0.1))
+					peak_c_mtn_xf.append(Transform3D(b_rot.scaled(scb), Vector3(bx, terrain_height(bx, bz) - 0.85, bz)))
+				else:
+					var scb := Vector3(bw / maxf(r01_sz.x, 0.1), (bh * 0.65) / maxf(r01_sz.y, 0.1), bd / maxf(r01_sz.z, 0.1))
+					rocks01_mtn_xf.append(Transform3D(b_rot.scaled(scb), Vector3(bx, terrain_height(bx, bz) - 0.85, bz)))
 
 			"alpine_meadow":
 				for i in range(8):
@@ -1265,11 +1404,12 @@ func _populate_all_625_hex_biotopes() -> void:
 					reed_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.75, 1.08)), Vector3(gx, terrain_height(gx, gz) - 0.04, gz)))
 
 			"lush_jungle":
-				var j_pts := _sample_hex_tree_cluster(cx, cz, 6 if (q + r) % 2 == 0 else 5, 1.32, 0.56, rng)
+				var j_pts := _sample_hex_tree_cluster(cx, cz, 5 if (q + r) % 2 == 0 else 4, 1.35, 0.62, rng)
 				for pt in j_pts:
-					var sc := rng.randf_range(0.38, 0.45)
-					jungle_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.94, 1.08), sc)), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.08, pt.y)))
-					_record_obstacle(pt.x, pt.y, 0.28 + 0.42, "jungle_tree")
+					var target_h := rng.randf_range(2.25, 2.85)
+					var sc := target_h / isl_h
+					island_tree_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc * rng.randf_range(0.92, 1.08), sc, sc * rng.randf_range(0.92, 1.08))), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.08, pt.y)))
+					_record_obstacle(pt.x, pt.y, 0.30 + 0.42, "jungle_tree")
 				for i in range(3):
 					var a := rng.randf_range(0.0, TAU)
 					var rad := 1.45 * sqrt(rng.randf())
@@ -1282,14 +1422,15 @@ func _populate_all_625_hex_biotopes() -> void:
 						fern_xf.append(Transform3D(f_bas, Vector3(gx, gy - 0.04, gz) + f_bas * f_off))
 
 			"nordic_pine_forest":
-				var pine_n := 7 if (q + r) % 2 == 0 else 6
+				var pine_n := 6 if (q + r) % 2 == 0 else 5
 				if (q * 3 + r) % 5 == 0:
-					pine_n = 8
-				var p_pts := _sample_hex_tree_cluster(cx, cz, pine_n, 1.35, 0.52, rng)
+					pine_n = 7
+				var p_pts := _sample_hex_tree_cluster(cx, cz, pine_n, 1.38, 0.58, rng)
 				for pt in p_pts:
-					var sc := rng.randf_range(0.38, 0.46)
-					pine_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.92, 1.12), sc)), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.07, pt.y)))
-					_record_obstacle(pt.x, pt.y, 0.26 + 0.40, "pine")
+					var target_h := rng.randf_range(2.55, 3.35)
+					var sc := target_h / fir_h
+					fir_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc * rng.randf_range(0.92, 1.08), sc, sc * rng.randf_range(0.92, 1.08))), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.08, pt.y)))
+					_record_obstacle(pt.x, pt.y, 0.28 + 0.40, "pine")
 
 			"autumn_birch_grove":
 				var b_pts := _sample_hex_tree_cluster(cx, cz, 6 if (q + r) % 2 == 0 else 5, 1.32, 0.54, rng)
@@ -1388,16 +1529,16 @@ func _populate_all_625_hex_biotopes() -> void:
 
 			"resource_gold_vein":
 				var gold_spots := [
-					[0.0, 0.0, 1.66, 18.0],
-					[1.14, 0.64, 1.02, 140.0],
-					[-1.08, -0.48, 0.96, 265.0],
+					[0.0, 0.0, 1.42, 22.0],
+					[1.22, 0.68, 0.92, 145.0],
+					[-1.12, -0.52, 0.88, 265.0],
 				]
 				for gs in gold_spots:
 					var ox := cx + float(gs[0])
 					var oz := cz + float(gs[1])
 					var osc := float(gs[2])
 					var g_bas := Basis(Vector3.UP, deg_to_rad(float(gs[3]))).scaled(Vector3.ONE * osc)
-					gold_xf.append(Transform3D(g_bas, Vector3(ox, terrain_height(ox, oz) - 0.12, oz)))
+					gold_xf.append(Transform3D(g_bas, Vector3(ox, terrain_height(ox, oz) - 0.08, oz)))
 					_record_obstacle(ox, oz, 0.80 * osc + 0.50, "gold_outcrop")
 				var glint := GPUParticles3D.new()
 				glint.name = "GoldVeinShimmer_%d_%d" % [q, r]
@@ -1453,29 +1594,79 @@ func _populate_all_625_hex_biotopes() -> void:
 						boulder_xf.append(Transform3D(b_bas, Vector3(gx, gy - ext * 0.24, gz) + b_bas * b_off))
 						_record_obstacle(gx, gz, ext * 0.48 + 0.50, "shore_boulder")
 
-	# Add natural cliff-base rocky scree boulders along L1->L2 escarpments!
+	# Add REAL 3D Photogrammetry Cliff Walls along steep L1->L2 plateau escarpments & waterfall gorge!
+	var cliff_placed: Array[Vector2] = []
 	for h in _hexes:
 		var tier := int(h.get("tier", 0))
-		if tier == 1 and not (String(h["biome"]) in ["river_valley", "sunlit_river_ford", "clear_pond_lilypad"]):
+		if tier >= 1 and not (String(h["biome"]) in ["river_valley", "sunlit_river_ford", "clear_pond_lilypad", "alpine_massif"]):
 			var cx := float(h["center_xz"][0])
 			var cz := float(h["center_xz"][1])
-			for k in range(2):
+			for k in range(3):
 				var a := rng.randf_range(0.0, TAU)
-				var gx := cx + cos(a) * rng.randf_range(1.4, 2.2)
-				var gz := cz + sin(a) * rng.randf_range(1.4, 2.2)
+				var gx := cx + cos(a) * rng.randf_range(1.2, 2.3)
+				var gz := cz + sin(a) * rng.randf_range(1.2, 2.3)
+				var gy := terrain_height(gx, gz)
 				var sl := terrain_slope(gx, gz)
-				if sl > 0.26 and sl < 0.52 and terrain_height(gx, gz) > 0.35 and terrain_height(gx, gz) < 1.45:
-					var ext := rng.randf_range(0.55, 0.95)
-					var bsc := ext / maxf(b_max, 0.001)
-					var b_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(bsc * 1.1, bsc * 0.75, bsc))
-					boulder_xf.append(Transform3D(b_bas, Vector3(gx, terrain_height(gx, gz) - ext * 0.25, gz) + b_bas * b_off))
+				if sl > 0.27 and gy > 0.32 and gy < 1.68:
+					var p2 := Vector2(gx, gz)
+					var too_close := false
+					for prev in cliff_placed:
+						if p2.distance_squared_to(prev) < 2.6 * 2.6:
+							too_close = true
+							break
+					if too_close:
+						continue
+					cliff_placed.append(p2)
+					var grad := _terrain_grad_xz(gx, gz)
+					# Face cliff outward (downhill direction = -grad)
+					var face_yaw := atan2(-grad.x, -grad.y) + rng.randf_range(-0.22, 0.22)
+					var w_w := rng.randf_range(3.2, 4.8)
+					var w_h := rng.randf_range(1.45, 2.15)
+					var w_d := rng.randf_range(1.4, 2.2)
+					var w_rot := Basis(Vector3.UP, face_yaw)
+					var pick := cliff_placed.size() % 3
+					if pick == 0:
+						var sc := Vector3(w_w / maxf(c02_sz.x, 0.1), w_h / maxf(c02_sz.y, 0.1), w_d / maxf(c02_sz.z, 0.1))
+						cliff02_wall_xf.append(Transform3D(w_rot.scaled(sc), Vector3(gx, gy - 0.85, gz)))
+					elif pick == 1:
+						var sc := Vector3(w_w / maxf(c01_sz.x, 0.1), w_h / maxf(c01_sz.y, 0.1), w_d / maxf(c01_sz.z, 0.1))
+						cliff01_wall_xf.append(Transform3D(w_rot.scaled(sc), Vector3(gx, gy - 0.85, gz)))
+					else:
+						var sc := Vector3(w_w * 0.85 / maxf(r02_sz.x, 0.1), w_h * 0.85 / maxf(r02_sz.y, 0.1), w_d * 1.15 / maxf(r02_sz.z, 0.1))
+						rocks02_wall_xf.append(Transform3D(w_rot.scaled(sc), Vector3(gx, gy - 0.65, gz)))
+
+	# Dedicated photogrammetry cliff walls framing both flanks of the Northern Waterfall Gorge!
+	var wf_top_arr: Array = _waterfall_info.get("top_xz", [])
+	var wf_bot_arr: Array = _waterfall_info.get("bot_xz", [])
+	var wf_top := Vector2(float(wf_top_arr[0]), float(wf_top_arr[1])) if wf_top_arr.size() == 2 else _hex_center_xz(12, 5)
+	var wf_bot := Vector2(float(wf_bot_arr[0]), float(wf_bot_arr[1])) if wf_bot_arr.size() == 2 else _hex_center_xz(12, 6)
+	var wf_mid := (wf_top + wf_bot) * 0.5
+	var wf_dir := (wf_bot - wf_top).normalized()
+	var wf_right := Vector2(-wf_dir.y, wf_dir.x)
+	var wf_yaw := atan2(wf_dir.x, wf_dir.y)
+	for side: float in [-1.0, 1.0]:
+		var fpos: Vector2 = wf_mid + wf_right * (side * 2.15)
+		var frot := Basis(Vector3.UP, wf_yaw + side * 0.35)
+		var sc_f := Vector3(3.8 / maxf(c02_sz.x, 0.1), 2.35 / maxf(c02_sz.y, 0.1), 2.4 / maxf(c02_sz.z, 0.1))
+		cliff02_wall_xf.append(Transform3D(frot.scaled(sc_f), Vector3(fpos.x, WATER_Y - 0.15, fpos.y)))
+		var fpos2: Vector2 = wf_mid + wf_right * (side * 3.95) - wf_dir * 0.45
+		var frot2 := Basis(Vector3.UP, wf_yaw + side * 0.15)
+		var sc_f2 := Vector3(4.2 / maxf(c01_sz.x, 0.1), 2.15 / maxf(c01_sz.y, 0.1), 2.1 / maxf(c01_sz.z, 0.1))
+		cliff01_wall_xf.append(Transform3D(frot2.scaled(sc_f2), Vector3(fpos2.x, WATER_Y - 0.10, fpos2.y)))
 
 	# Emit ALL static meshes as GPU-Instanced MultiMeshInstance3D batches!
+	_create_multimesh(peak_a_mtn_mesh, peak_a_mtn_xf, true)
+	_create_multimesh(peak_b_mtn_mesh, peak_b_mtn_xf, true)
+	_create_multimesh(peak_c_mtn_mesh, peak_c_mtn_xf, true)
+	_create_multimesh(rocks01_mtn_mesh, rocks01_mtn_xf, true)
+	_create_multimesh(cliff01_wall_mesh, cliff01_wall_xf, true)
+	_create_multimesh(cliff02_wall_mesh, cliff02_wall_xf, true)
+	_create_multimesh(rocks02_wall_mesh, rocks02_wall_xf, true)
 	_create_multimesh(oak_info["mesh"], oak_xf, true)
 	_create_multimesh(swamp_oak_info["mesh"], swamp_oak_xf, true)
 	_create_multimesh(birch_info["mesh"], birch_xf, true)
-	_create_multimesh(pine_info["mesh"], pine_xf, true)
-	_create_multimesh(jungle_info["mesh"], jungle_xf, true)
+	_create_multimesh(fir_info["mesh"], fir_xf, true)
+	_create_multimesh(island_tree_info["mesh"], island_tree_xf, true)
 	_create_multimesh(boulder_info["mesh"], boulder_xf, false)
 	_create_multimesh(gold_info["mesh"], gold_xf, true)
 	_create_multimesh(wine_info["mesh"], wine_xf, true)

@@ -1,5 +1,6 @@
 .godot/
 evidence-out/
+godot/assets/meshes/polyhaven_src/
 *.avi
 *.mp4
 *.tmp
