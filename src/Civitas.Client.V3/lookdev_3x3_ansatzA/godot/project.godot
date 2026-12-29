@@ -1,0 +1,27 @@
+; Engine configuration file.
+; Civitas 3 — Ansatz A: True 4K-Grade Photogrammetry AAA Close-Up Diorama (5x5 Hexes)
+
+config_version=5
+
+[application]
+
+config/name="Civitas 3 — Ansatz A Photogrammetry 5x5 Diorama"
+run/main_scene="res://scenes/AnsatzADiorama.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/resizable=false
+window/vsync/vsync_mode=0
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/ssao/quality=2
+environment/ssil/quality=2
+environment/defaults/default_clear_color=Color(0.42, 0.56, 0.76, 1)

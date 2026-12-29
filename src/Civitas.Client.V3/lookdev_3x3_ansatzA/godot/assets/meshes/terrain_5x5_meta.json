@@ -1,0 +1,10 @@
+{
+  "footprint_m": [
+    34.0,
+    34.0
+  ],
+  "hex_grid": "5x5",
+  "grid_n": 260,
+  "water_y": -0.2,
+  "upper_water_y": 2.24
+}
