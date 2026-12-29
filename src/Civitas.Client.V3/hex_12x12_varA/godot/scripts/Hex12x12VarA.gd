@@ -23,6 +23,10 @@ var _glb_cache: Dictionary = {}
 var _shared_assets_root: String = ""
 var _hexes: Array = []
 var _hex_grid: Dictionary = {}  # Vector2i(q, r) -> hex dict
+var _hm_grid_n: int = 240
+var _hm_half_x: float = 34.0
+var _hm_half_z: float = 30.0
+var _hm_data: PackedFloat32Array = PackedFloat32Array()
 
 var _shots_queue: Array[Dictionary] = []
 var _shot_idx: int = 0
@@ -100,13 +104,13 @@ const BIOME_LABELS := {
 	"sunlit_river_ford": "Sonnige Flussfurt · Sunlit River Ford",
 	"coastal_bay_water": "Türkisblaue Bucht · Coastal Bay Water",
 	"river_valley": "Kristallklares Flusstal · River Valley",
-	"mountain_peak": "Schneebedeckter Gipfel · Mountain Peak",
-	"alpine_snow_ridge": "Alpiner Schneegrat · Alpine Snow Ridge",
+	"alpine_massif": "Alpines Gebirgsmassiv · Connected Alpine Massif",
+	"alpine_meadow": "Alpine Hochwiese · Alpine Highland Meadow",
 	"golden_wheatfield": "Goldene Wildsteppe · Golden Wild Steppe",
 	"clear_pond_lilypad": "Seerosen-Teich · Clear Lilypad Pond",
 	"swamp_marsh": "Moosiges Smaragd-Moor · Emerald Swamp Marsh",
 	"lush_jungle": "Tropischer Dschungel · Lush Tropical Jungle",
-	"nordic_pine_forest": "Nordischer Kiefernwald · Nordic Pine Forest",
+	"nordic_pine_forest": "Nordischer Kiefernwald · Nordic Taiga Grove",
 	"autumn_birch_grove": "Goldener Birkenhain · Autumn Birch Grove",
 	"oak_woodland": "Sonniger Eichenwald · Sunlit Oak Woodland",
 	"wildflower_meadow": "Blühende Wildblumenwiese · Wildflower Meadow",
@@ -134,13 +138,13 @@ func _ready() -> void:
 	_build_cozy_hud()
 
 	_telemetry = {
-		"style": "Variant A MS3 — 100% Pure Untouched Nature, Vivid Stylized 4X Game-Graphics (144 Unique Hexes)",
+		"style": "Variant A MS4 — Humankind-2 Terraced Landscape, Diorama Scale, Connected Alpine Massif (100% Pure Nature)",
 		"godot_version": Engine.get_version_info().get("string", "4.7.2"),
 		"adapter": RenderingServer.get_video_adapter_name(),
 		"vendor": RenderingServer.get_video_adapter_vendor(),
 		"viewport": [1920, 1080],
 		"human_structures": 0,
-		"natural_resources": {"wine": [4, 5], "gold": [8, 4]},
+		"natural_resources": {"wine": [3, 6], "gold": [8, 5]},
 		"obstacle_count": _obstacles.size(),
 		"wildlife_collisions": _wildlife_collisions,
 		"wildlife_min_species_hex_separation": _wildlife_min_hex_sep,
@@ -165,7 +169,7 @@ func _ready() -> void:
 		_set_hud_visible(hud_mode != "off")
 		_hex_grid_on = (hex_mode == "on")
 		_set_hex_grid(0.40 if _hex_grid_on else 0.0)
-		_jump_interactive_preset("nature_valley", true)
+		_jump_interactive_preset("wide", true)
 		_select_hex(Vector2i(5, 5))
 		_animate_living_world(0.0)
 
@@ -202,7 +206,7 @@ func _parse_args() -> void:
 		elif arg == "--auto-quit":
 			auto_quit = true
 	if auto_quit and not explicit_shot:
-		shot_mode = "ms3_stills"
+		shot_mode = "ms4_stills"
 	if out_dir == "":
 		out_dir = ProjectSettings.globalize_path("res://../evidence-out").simplify_path()
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -212,8 +216,20 @@ func _load_hex_manifest_and_lut() -> void:
 	var mpath := ProjectSettings.globalize_path("res://../hex-manifest-12x12.json").simplify_path()
 	var text := FileAccess.get_file_as_string(mpath)
 	var data = JSON.parse_string(text)
-	if data is Dictionary and data.has("hexes"):
-		_hexes = data["hexes"]
+	if data is Dictionary:
+		if data.has("hexes"):
+			_hexes = data["hexes"]
+		if data.has("heightmap") and data["heightmap"] is Dictionary:
+			var hm: Dictionary = data["heightmap"]
+			_hm_grid_n = int(hm.get("grid_n", 240))
+			_hm_half_x = float(hm.get("half_x", 34.0))
+			_hm_half_z = float(hm.get("half_z", 30.0))
+			var hm_path := _local_mesh_abs(String(hm.get("file", "terrain_heightmap.bin")))
+			var raw := FileAccess.get_file_as_bytes(hm_path)
+			if raw.size() == (_hm_grid_n + 1) * (_hm_grid_n + 1) * 4:
+				_hm_data = raw.to_float32_array()
+			else:
+				push_error("Heightmap size mismatch: %d bytes at %s" % [raw.size(), hm_path])
 	var lut_img := Image.create(GRID_Q, GRID_R, false, Image.FORMAT_RGBA8)
 	for h in _hexes:
 		var q := int(h["q"])
@@ -227,17 +243,17 @@ func _load_hex_manifest_and_lut() -> void:
 
 func _prepare_shot_queue() -> void:
 	_shots_queue.clear()
-	if shot_mode == "ms3_stills" or shot_mode == "all_stills":
+	if shot_mode == "ms4_stills" or shot_mode == "all_stills":
 		_shots_queue = [
-			{"key": "nature_valley", "preset": "nature_valley", "hex": false, "file": "civitas3-ms3-nature-valley.png"},
-			{"key": "pond_ducks_hex", "preset": "pond_ducks", "hex": true, "file": "civitas3-ms3-pond-ducks-hex.png"},
-			{"key": "tactical_hex", "preset": "tactical", "hex": true, "file": "civitas3-ms3-tactical-hex.png"},
-			{"key": "wide_12x12", "preset": "wide", "hex": false, "file": "civitas3-ms3-wide-12x12.png"},
+			{"key": "wide_12x12", "preset": "wide", "hex": false, "file": "civitas3-ms4-wide-12x12.png"},
+			{"key": "tactical_hex", "preset": "tactical", "hex": true, "file": "civitas3-ms4-tactical-hex.png"},
+			{"key": "plateau_gold", "preset": "plateau_gold", "hex": false, "file": "civitas3-ms4-plateau-gold.png"},
+			{"key": "valley_wine", "preset": "valley_wine", "hex": false, "file": "civitas3-ms4-valley-wine.png"},
 		]
 	else:
 		var use_hex := (hex_mode == "on")
 		var suffix := "-hex" if use_hex else ""
-		var fname := "civitas3-ms3-%s%s.png" % [shot_mode, suffix]
+		var fname := "civitas3-ms4-%s%s.png" % [shot_mode, suffix]
 		_shots_queue = [
 			{"key": "%s%s" % [shot_mode, "_hex" if use_hex else ""], "preset": shot_mode, "hex": use_hex, "file": fname}
 		]
@@ -251,39 +267,42 @@ func _set_hex_grid(opacity: float) -> void:
 
 
 func _get_camera_preset(preset: String) -> Dictionary:
-	var c_valley := _hex_center_xz(5, 5)
-	var c_ford := _hex_center_xz(5, 6)
-	var c_pond := _hex_center_xz(3, 5)
+	var c_gold := _hex_center_xz(8, 5)
+	var c_wine := _hex_center_xz(3, 6)
+	var c_ford := _hex_center_xz(5, 5)
 	match preset:
-		"nature_valley":
-			# Sunlit river bend (5,6) with stepping boulders, lush wildflower meadow (5,5), hopping bunnies, wine vines & autumn birches
+		"wide":
+			# Sweeping Humankind-2 island diorama overview: smooth turquoise coast, L1 valley, L2 plateau cliffs, L3 connected massif
 			return {
-				"pos": Vector3(c_valley.x - 3.6, 5.9, c_ford.y + 7.2),
-				"look": Vector3(c_valley.x - 0.1, 0.70, c_valley.y + 0.5),
-				"fov": 38.0,
-			}
-		"pond_ducks":
-			return {
-				"pos": Vector3(c_pond.x + 3.8, 5.4, c_pond.y + 5.6),
-				"look": Vector3(c_pond.x - 0.10, 0.05, c_pond.y - 0.45),
+				"pos": Vector3(-16.0, 32.0, 44.0),
+				"look": Vector3(1.5, 1.4, -2.5),
 				"fov": 36.0,
 			}
 		"tactical":
+			# Classic 4X tactical camera showing diorama-scale forest clusters inside hex bounds, river valley, and plateau rim
 			return {
-				"pos": Vector3(-4.0, 23.0, 30.0),
-				"look": Vector3(1.0, 0.5, 0.0),
+				"pos": Vector3(-2.5, 22.5, 27.5),
+				"look": Vector3(1.5, 0.9, 0.0),
 				"fov": 35.0,
 			}
-		"wide":
+		"plateau_gold":
+			# Hero shot of the L2 Eastern Highland Plateau, crisp 65-80 deg rock cliff escarpment, ramp pass, and gleaming Gold Vein!
 			return {
-				"pos": Vector3(-22.0, 32.5, 42.5),
-				"look": Vector3(1.0, 1.4, -1.2),
+				"pos": Vector3(c_gold.x - 11.8, 8.2, c_gold.y + 11.4),
+				"look": Vector3(c_gold.x - 0.4, 2.05, c_gold.y - 0.4),
 				"fov": 36.0,
+			}
+		"valley_wine":
+			# Sunlit SW L1.5 terraced Wine hillside (100% unobstructed!) overlooking the river valley, stepping-stone ford, bunnies & pond!
+			return {
+				"pos": Vector3(c_wine.x - 2.6, 6.2, c_wine.y + 8.6),
+				"look": Vector3(lerpf(c_wine.x, c_ford.x, 0.34), 0.95, lerpf(c_wine.y, c_ford.y, 0.26)),
+				"fov": 37.0,
 			}
 		_:
 			return {
-				"pos": Vector3(-22.0, 32.5, 42.5),
-				"look": Vector3(1.0, 1.4, -1.2),
+				"pos": Vector3(-16.0, 32.0, 44.0),
+				"look": Vector3(1.5, 1.4, -2.5),
 				"fov": 36.0,
 			}
 
@@ -384,52 +403,12 @@ func _world_to_hex(gx: float, gz: float) -> Vector2i:
 	return Vector2i(qo, ro)
 
 
-func _hex_target_elevation(biome: String, gx: float, gz: float, cx: float, cz: float) -> float:
-	var local_r := Vector2(gx - cx, gz - cz).length() / HEX_RADIUS
-	var inner := 1.0 - _smoothstep_f(0.45, 0.95, local_r)
-	match biome:
-		"coastal_bay_water":
-			return -1.45 + 0.08 * sin(gx * 0.5 + gz * 0.4)
-		"river_valley", "sunlit_river_ford":
-			return 0.42 * (1.0 - inner) - 0.82 * inner
-		"clear_pond_lilypad":
-			var pond_inner := 1.0 - _smoothstep_f(0.42, 0.86, local_r)
-			return 0.48 * (1.0 - pond_inner) - 0.98 * pond_inner
-		"swamp_marsh":
-			var puddle := sin(gx * 0.95 + 0.4) * cos(gz * 0.95 - 0.3)
-			return -0.14 + 0.28 * puddle
-		"sandy_shore_cove":
-			return 0.14 + 0.12 * _fbm_noise(gx, gz)
-		"reed_wetland":
-			return 0.12 + 0.16 * _fbm_noise(gx, gz)
-		"mountain_peak":
-			return 0.85 + 1.85 * inner
-		"alpine_snow_ridge":
-			return 1.15 + 1.25 * inner + 0.22 * _fbm_noise(gx, gz)
-		"rocky_crag_outcrop", "resource_gold_vein":
-			return 0.78 + 0.55 * inner + 0.16 * _fbm_noise(gx, gz)
-		"resource_wine_vines":
-			return 0.66 + 0.22 * inner + 0.12 * _fbm_noise(gx, gz)
-		"golden_wheatfield":
-			return 0.64 + 0.08 * sin(gx * 0.4) * cos(gz * 0.4)
-		"lush_jungle":
-			return 0.74 + 0.28 * _fbm_noise(gx, gz)
-		"nordic_pine_forest":
-			return 0.82 + 0.26 * _fbm_noise(gx, gz)
-		"autumn_birch_grove":
-			return 0.68 + 0.20 * _fbm_noise(gx, gz)
-		"oak_woodland":
-			return 0.72 + 0.22 * _fbm_noise(gx, gz)
-		_:
-			return 0.56 + 0.20 * _fbm_noise(gx, gz)
-
-
 var _river_spine_pts: Array[Vector2] = []
 
 
 func _init_river_spine() -> void:
 	_river_spine_pts.clear()
-	for hq in [[9, 2], [8, 3], [7, 4], [6, 5], [5, 6], [4, 7], [3, 8], [2, 9]]:
+	for hq in [[6, 2], [6, 3], [5, 4], [5, 5], [5, 6], [4, 7], [4, 8], [3, 9], [2, 10]]:
 		_river_spine_pts.append(_hex_center_xz(hq[0], hq[1]))
 
 
@@ -448,34 +427,33 @@ func _dist_to_river_spine(gx: float, gz: float) -> float:
 
 
 func terrain_height(gx: float, gz: float) -> float:
-	var h0 := _world_to_hex(gx, gz)
-	var in_board := (h0.x >= 0 and h0.x < GRID_Q and h0.y >= 0 and h0.y < GRID_R)
-	var w_sum := 0.0
-	var h_sum := 0.0
-	for dr in range(-1, 2):
-		for dq in range(-1, 2):
-			var key := Vector2i(h0.x + dq, h0.y + dr)
-			if _hex_grid.has(key):
-				var c := _hex_center_xz(key.x, key.y)
-				var d2 := (gx - c.x) * (gx - c.x) + (gz - c.y) * (gz - c.y)
-				var w := exp(-d2 / (HEX_RADIUS * HEX_RADIUS * 0.52))
-				var b: String = _hex_grid[key]["biome"]
-				h_sum += w * _hex_target_elevation(b, gx, gz, c.x, c.y)
-				w_sum += w
-	if w_sum < 0.0001:
-		return -1.45
-	var h := h_sum / w_sum
-	var rd := _dist_to_river_spine(gx, gz)
-	var rw := 1.65 + 0.18 * sin(gx * 0.45 + gz * 0.35)
-	var river_t := 1.0 - _smoothstep_f(rw * 0.38, rw * 1.38, rd)
-	if river_t > 0.0:
-		h = lerpf(h, -0.86, river_t)
-	if not in_board:
-		var c := _hex_center_xz(clampi(h0.x, 0, GRID_Q - 1), clampi(h0.y, 0, GRID_R - 1))
-		var edge_d := Vector2(gx - c.x, gz - c.y).length()
-		var sea_t := _smoothstep_f(HEX_RADIUS * 0.85, HEX_RADIUS * 1.95, edge_d)
-		h = lerpf(h, -1.45, sea_t)
-	return h
+	# 100% Exact Shared Bilinear Heightmap Sample (matches Blender terrain_12x12_hex.glb to the millimeter!)
+	if _hm_data.is_empty():
+		return -3.20
+	var stride := _hm_grid_n + 1
+	var fx := (gx + _hm_half_x) / (_hm_half_x * 2.0) * float(_hm_grid_n)
+	var fz := (gz + _hm_half_z) / (_hm_half_z * 2.0) * float(_hm_grid_n)
+	if fx <= 0.0 or fx >= float(_hm_grid_n) or fz <= 0.0 or fz >= float(_hm_grid_n):
+		return -3.20
+	var ix := int(fx)
+	var iz := int(fz)
+	var tx := fx - float(ix)
+	var tz := fz - float(iz)
+	var idx0 := iz * stride + ix
+	var idx1 := (iz + 1) * stride + ix
+	var h00 := _hm_data[idx0]
+	var h10 := _hm_data[idx0 + 1]
+	var h01 := _hm_data[idx1]
+	var h11 := _hm_data[idx1 + 1]
+	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+
+func terrain_slope(gx: float, gz: float) -> float:
+	var eps := 0.28
+	var hx := (terrain_height(gx + eps, gz) - terrain_height(gx - eps, gz)) / (2.0 * eps)
+	var hz := (terrain_height(gx, gz + eps) - terrain_height(gx, gz - eps)) / (2.0 * eps)
+	var ny := 1.0 / sqrt(hx * hx + 1.0 + hz * hz)
+	return 1.0 - ny
 
 
 # ---------------------------------------------------------------------------
@@ -511,34 +489,28 @@ func _build_environment_and_sun() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 0.92
+	env.tonemap_exposure = 0.89
 
 	env.ssao_enabled = true
-	env.ssao_radius = 0.88
-	env.ssao_intensity = 1.25
-	env.ssao_power = 1.30
+	env.ssao_radius = 0.85
+	env.ssao_intensity = 1.20
+	env.ssao_power = 1.25
 
-	# Soft painterly sunlit bloom (<= 0.18, zero harsh glare)
-	env.glow_enabled = true
-	env.glow_normalized = true
-	env.glow_intensity = 0.14
-	env.glow_strength = 0.46
-	env.glow_bloom = 0.05
-	env.glow_hdr_threshold = 1.18
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	# Zero glare painterly lighting
+	env.glow_enabled = false
 
 	# Subtle warm-azure atmospheric perspective in the far distance
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.72, 0.81, 0.89)
-	env.fog_sun_scatter = 0.28
-	env.fog_density = 0.0014
-	env.fog_sky_affect = 0.22
+	env.fog_sun_scatter = 0.24
+	env.fog_density = 0.0012
+	env.fog_sky_affect = 0.20
 
 	# Tasteful, harmonious painterly color grading (zero neon/acidic over-saturation)
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.06
-	env.adjustment_contrast = 1.05
-	env.adjustment_brightness = 0.99
+	env.adjustment_saturation = 1.05
+	env.adjustment_contrast = 1.04
+	env.adjustment_brightness = 1.00
 
 	world_env.environment = env
 	add_child(world_env)
@@ -549,11 +521,11 @@ func _build_environment_and_sun() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.shadow_bias = 0.024
 	sun.shadow_normal_bias = 1.15
-	sun.shadow_blur = 1.35
+	sun.shadow_blur = 1.45
 	sun.directional_shadow_max_distance = 120.0
-	sun.light_color = Color(1.0, 0.91, 0.76)
-	sun.light_energy = 1.48
-	sun.rotation_degrees = Vector3(-37.0, -42.0, 0.0)
+	sun.light_color = Color(1.0, 0.92, 0.78)
+	sun.light_energy = 1.26
+	sun.rotation_degrees = Vector3(-36.0, -44.0, 0.0)
 	add_child(sun)
 
 
@@ -768,13 +740,14 @@ func _build_water() -> void:
 	water_smat = ShaderMaterial.new()
 	water_smat.shader = load("res://shaders/pbr_river_water.gdshader") as Shader
 	water_smat.set_shader_parameter("hex_tint_lut", hex_tint_lut_tex)
-	water_smat.set_shader_parameter("shallow_color", Color(0.12, 0.58, 0.60))
-	water_smat.set_shader_parameter("deep_color", Color(0.06, 0.24, 0.44))
-	water_smat.set_shader_parameter("horizon_ocean", Color(0.10, 0.32, 0.52))
-	water_smat.set_shader_parameter("foam_color", Color(0.92, 0.94, 0.95))
-	water_smat.set_shader_parameter("absorption_depth", 0.92)
-	water_smat.set_shader_parameter("foam_width", 0.20)
-	water_smat.set_shader_parameter("water_roughness", 0.07)
+	water_smat.set_shader_parameter("shallow_color", Color(0.224, 0.737, 0.706))  # #39BCB4
+	water_smat.set_shader_parameter("deep_color", Color(0.090, 0.294, 0.471))     # #174B78
+	water_smat.set_shader_parameter("horizon_ocean", Color(0.082, 0.275, 0.448))
+	water_smat.set_shader_parameter("foam_color", Color(0.93, 0.96, 0.97))
+	water_smat.set_shader_parameter("depth_min", 0.25)
+	water_smat.set_shader_parameter("depth_max", 2.80)
+	water_smat.set_shader_parameter("foam_width", 0.14)
+	water_smat.set_shader_parameter("water_roughness", 0.26)
 	water_smat.set_shader_parameter("hex_grid_opacity", 0.0)
 	water.material_override = water_smat
 	add_child(water)
@@ -839,6 +812,30 @@ func _record_obstacle(gx: float, gz: float, radius: float, kind: String) -> void
 	_obstacles.append({"pos": Vector2(gx, gz), "r": radius, "kind": kind})
 
 
+func _sample_hex_tree_cluster(cx: float, cz: float, target_count: int, max_radius: float, min_spacing: float, rng: RandomNumberGenerator) -> Array[Vector2]:
+	# Strictly keeps 5-8 diorama mini-trees inside radius <= 1.35 m with full canopy clearance from hex edges & cliffs!
+	var pts: Array[Vector2] = []
+	for _attempt in range(target_count * 18):
+		if pts.size() >= target_count:
+			break
+		var a := rng.randf_range(0.0, TAU)
+		var rad := max_radius * sqrt(rng.randf())
+		var gx := cx + cos(a) * rad
+		var gz := cz + sin(a) * rad
+		var gy := terrain_height(gx, gz)
+		if gy < WATER_Y + 0.16 or terrain_slope(gx, gz) > 0.24:
+			continue
+		var p := Vector2(gx, gz)
+		var ok := true
+		for prev in pts:
+			if p.distance_squared_to(prev) < min_spacing * min_spacing:
+				ok = false
+				break
+		if ok:
+			pts.append(p)
+	return pts
+
+
 func _populate_all_144_hex_biotopes() -> void:
 	_obstacles.clear()
 	_pond_reed_obs.clear()
@@ -877,12 +874,18 @@ func _populate_all_144_hex_biotopes() -> void:
 	mtn_smat.set_shader_parameter("rock_albedo", r_maps.get("diff"))
 	mtn_smat.set_shader_parameter("rock_normal", r_maps.get("nor_gl"))
 	mtn_smat.set_shader_parameter("rock_rough", r_maps.get("rough"))
-	mtn_smat.set_shader_parameter("rock_tint", Color(0.84, 0.88, 0.96))
-	mtn_smat.set_shader_parameter("warm_ridge_tint", Color(0.96, 0.92, 0.84))
-	mtn_smat.set_shader_parameter("snow_color", Color(0.92, 0.91, 0.89))
-	mtn_smat.set_shader_parameter("triplanar_scale", 0.28)
-	mtn_smat.set_shader_parameter("snow_start_y", 4.5)
-	mtn_smat.set_shader_parameter("snow_full_y", 7.4)
+	mtn_smat.set_shader_parameter("rock_tint", Color(0.68, 0.72, 0.80))
+	mtn_smat.set_shader_parameter("warm_ridge_tint", Color(0.84, 0.80, 0.74))
+	mtn_smat.set_shader_parameter("snow_color", Color(0.92, 0.93, 0.95))
+	mtn_smat.set_shader_parameter("triplanar_scale", 0.30)
+	mtn_smat.set_shader_parameter("snow_start_y", 4.8)
+	mtn_smat.set_shader_parameter("snow_full_y", 6.2)
+
+	# ONE Continuous Connected Northern Alpine Massif Ridge (replaces isolated tent-cones!)
+	var massif_inst := _instantiate_glb_abs(_local_mesh_abs("alpine_massif_ridge.glb"))
+	_apply_material_map(massif_inst, {"Mat_MountainRock": mtn_smat})
+	massif_inst.position = Vector3.ZERO
+	add_child(massif_inst)
 
 	# Extract pure-nature MultiMesh templates (ZERO buildings, bridges, jetties, fences, barrels!)
 	var oak_info := _extract_mesh_and_aabb(_shared_mesh_abs("tree_oak_detailed.glb"), tree_mats)
@@ -1028,7 +1031,6 @@ func _populate_all_144_hex_biotopes() -> void:
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261231
-	var peak_files := ["mountain_peak_01.glb", "mountain_peak_02.glb", "mountain_peak_03.glb", "mountain_peak_04.glb", "mountain_peak_05.glb"]
 
 	for h in _hexes:
 		var q := int(h["q"])
@@ -1041,10 +1043,10 @@ func _populate_all_144_hex_biotopes() -> void:
 			"sunlit_river_ford":
 				# Natural stepping-stone boulders across the sunlit shallow river bend + shoreline reeds
 				var ford_stones := [
-					[cx - 1.10, cz - 0.55, 0.92],
-					[cx - 0.30, cz - 0.12, 0.85],
-					[cx + 0.45, cz + 0.32, 0.95],
-					[cx + 1.20, cz + 0.78, 0.82],
+					[cx - 1.05, cz - 0.50, 0.82],
+					[cx - 0.28, cz - 0.10, 0.78],
+					[cx + 0.42, cz + 0.28, 0.85],
+					[cx + 1.12, cz + 0.70, 0.76],
 				]
 				for fs in ford_stones:
 					var sx := float(fs[0])
@@ -1052,234 +1054,226 @@ func _populate_all_144_hex_biotopes() -> void:
 					var ext := float(fs[2])
 					var bsc := ext / maxf(b_max, 0.001)
 					var b_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(bsc * 1.15, bsc * 0.62, bsc * 1.05))
-					boulder_xf.append(Transform3D(b_bas, Vector3(sx, WATER_Y - 0.18, sz) + b_bas * b_off))
-					_record_obstacle(sx, sz, ext * 0.55 + 0.65, "ford_boulder")
+					boulder_xf.append(Transform3D(b_bas, Vector3(sx, WATER_Y - 0.16, sz) + b_bas * b_off))
+					_record_obstacle(sx, sz, ext * 0.50 + 0.55, "ford_boulder")
 				for i in range(6):
 					var a := (float(i) / 6.0) * TAU + rng.randf_range(-0.2, 0.2)
-					var gx := cx + cos(a) * rng.randf_range(1.65, 2.05)
-					var gz := cz + sin(a) * rng.randf_range(1.65, 2.05)
+					var gx := cx + cos(a) * rng.randf_range(1.55, 1.95)
+					var gz := cz + sin(a) * rng.randf_range(1.55, 1.95)
 					var gy := terrain_height(gx, gz)
-					if gy > WATER_Y - 0.05:
-						reed_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.15)), Vector3(gx, gy - 0.04, gz)))
+					if gy > WATER_Y - 0.05 and terrain_slope(gx, gz) < 0.25:
+						reed_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.75, 1.05)), Vector3(gx, gy - 0.04, gz)))
 
-			"mountain_peak":
-				var pfile: String = peak_files[(q * 3 + r * 5) % peak_files.size()]
-				var p_inst := _instantiate_glb_abs(_local_mesh_abs(pfile))
-				_apply_material_map(p_inst, {"Mat_MountainRock": mtn_smat})
-				p_inst.position = Vector3(cx, terrain_height(cx, cz) - 0.65, cz)
-				p_inst.scale = Vector3(rng.randf_range(0.95, 1.18), rng.randf_range(0.95, 1.26), rng.randf_range(0.95, 1.18))
-				p_inst.rotation_degrees = Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0)
-				add_child(p_inst)
-				_record_obstacle(cx, cz, 2.4, "mountain")
+			"alpine_massif":
+				# Continuous connected massif ridge (alpine_massif_ridge.glb) spans these hexes — record obstacle only!
+				_record_obstacle(cx, cz, 2.45, "alpine_massif")
 
-			"alpine_snow_ridge":
-				var pfile: String = peak_files[(q + r * 2) % peak_files.size()]
-				var p_inst := _instantiate_glb_abs(_local_mesh_abs(pfile))
-				_apply_material_map(p_inst, {"Mat_MountainRock": mtn_smat})
-				p_inst.position = Vector3(cx, terrain_height(cx, cz) - 0.55, cz)
-				p_inst.scale = Vector3(0.74, 0.64, 0.74)
-				p_inst.rotation_degrees = Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0)
-				add_child(p_inst)
-				_record_obstacle(cx, cz, 1.85, "ridge")
-				var a := rng.randf_range(0.0, TAU)
-				var gx := cx + cos(a) * 1.65
-				var gz := cz + sin(a) * 1.65
-				pine_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.68, 0.85)), Vector3(gx, terrain_height(gx, gz) - 0.14, gz)))
-				_record_obstacle(gx, gz, 0.45 + 0.75, "pine")
-
-			"golden_wheatfield":
-				# Pure wild golden steppe/prairie grain — ZERO wooden fences!
-				for i in range(34):
-					var a := rng.randf_range(0.0, TAU)
-					var rad := 1.90 * sqrt(rng.randf())
-					var gx := cx + cos(a) * rad
-					var gz := cz + sin(a) * rad
-					var gy := terrain_height(gx, gz)
-					if gy < WATER_Y + 0.16:
-						continue
-					var sc := rng.randf_range(0.95, 1.34)
-					wheat_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.90, 1.15), sc)), Vector3(gx, gy - 0.03, gz)))
-
-			"clear_pond_lilypad":
-				for i in range(5):
-					var a := rng.randf_range(0.0, TAU)
-					var rad := rng.randf_range(0.18, 1.05)
-					var gx := cx + cos(a) * rad
-					var gz := cz + sin(a) * rad
-					if terrain_height(gx, gz) < WATER_Y - 0.10:
-						lily_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.80, 1.25)), Vector3(gx, WATER_Y + 0.015, gz)))
-				for i in range(6):
-					var a := (float(i) / 6.0) * TAU + rng.randf_range(-0.22, 0.22)
-					var rad := rng.randf_range(1.55, 2.02)
-					var gx := cx + cos(a) * rad
-					var gz := cz + sin(a) * rad
-					reed_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.18)), Vector3(gx, terrain_height(gx, gz) - 0.04, gz)))
-					_pond_reed_obs.append({"pos": Vector2(gx, gz), "r": 0.45})
-				var ba := rng.randf_range(0.0, TAU)
-				var bx := cx + cos(ba) * 1.78
-				var bz := cz + sin(ba) * 1.78
-				var bsc := 0.90 / maxf(b_max, 0.001)
-				var b_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * bsc)
-				boulder_xf.append(Transform3D(b_bas, Vector3(bx, terrain_height(bx, bz) - 0.22, bz) + b_bas * b_off))
-				_record_obstacle(bx, bz, 0.45 + 0.65, "pond_boulder")
-
-			"swamp_marsh":
-				var sa := rng.randf_range(0.0, TAU)
-				var sx := cx + cos(sa) * 0.95
-				var sz := cz + sin(sa) * 0.95
-				var tilt := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.14, 0.14))
-				swamp_oak_xf.append(Transform3D(tilt.scaled(Vector3.ONE * rng.randf_range(0.68, 0.86)), Vector3(sx, terrain_height(sx, sz) - 0.15, sz)))
-				_record_obstacle(sx, sz, 0.50 + 0.75, "swamp_tree")
-				if (q + r) % 2 == 0:
-					var lx := cx - cos(sa) * 0.78
-					var lz := cz - sin(sa) * 0.78
-					var lsc := 1.95 / maxf(l_max, 0.001)
-					var l_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * lsc)
-					log_xf.append(Transform3D(l_bas, Vector3(lx, terrain_height(lx, lz) - 0.12, lz) + l_bas * l_off))
-					_record_obstacle(lx, lz, 0.95 + 0.65, "swamp_log")
-				for i in range(8):
-					var a := rng.randf_range(0.0, TAU)
-					var rad := 1.90 * sqrt(rng.randf())
-					var gx := cx + cos(a) * rad
-					var gz := cz + sin(a) * rad
-					reed_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.88, 1.28)), Vector3(gx, terrain_height(gx, gz) - 0.04, gz)))
-				for i in range(2):
-					var a := rng.randf_range(0.0, TAU)
-					var gx := cx + cos(a) * rng.randf_range(0.65, 1.75)
-					var gz := cz + sin(a) * rng.randf_range(0.65, 1.75)
-					var fsc := rng.randf_range(0.85, 1.15) / maxf(f_max, 0.001)
-					var f_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * fsc)
-					fern_xf.append(Transform3D(f_bas, Vector3(gx, terrain_height(gx, gz) - 0.04, gz) + f_bas * f_off))
-
-			"lush_jungle":
-				for i in range(2):
-					var a := float(i) * PI + rng.randf_range(-0.45, 0.45)
-					var rad := rng.randf_range(0.60, 1.15)
-					var gx := cx + cos(a) * rad
-					var gz := cz + sin(a) * rad
-					var sc := rng.randf_range(0.88, 1.14)
-					jungle_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.95, 1.12), sc)), Vector3(gx, terrain_height(gx, gz) - 0.16, gz)))
-					_record_obstacle(gx, gz, 0.50 + 0.75, "jungle_tree")
-				for i in range(3):
+			"alpine_meadow":
+				# Open high-elevation L2 foothill/plateau meadow (grass + wildflowers + occasional small mossy stone)
+				for i in range(14):
 					var a := rng.randf_range(0.0, TAU)
 					var rad := 1.75 * sqrt(rng.randf())
 					var gx := cx + cos(a) * rad
 					var gz := cz + sin(a) * rad
-					var fsc := rng.randf_range(1.40, 1.90) / maxf(f_max, 0.001)
-					var f_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * fsc)
-					fern_xf.append(Transform3D(f_bas, Vector3(gx, terrain_height(gx, gz) - 0.05, gz) + f_bas * f_off))
-
-			"nordic_pine_forest":
-				var pine_n := 3 if (q + r) % 2 == 0 else 2
-				for i in range(pine_n):
-					var a := (float(i) / float(pine_n)) * TAU + rng.randf_range(-0.3, 0.3)
-					var rad := rng.randf_range(0.58, 1.28)
-					var gx := cx + cos(a) * rad
-					var gz := cz + sin(a) * rad
-					pine_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.82, 1.08)), Vector3(gx, terrain_height(gx, gz) - 0.14, gz)))
-					_record_obstacle(gx, gz, 0.45 + 0.75, "pine")
-				var fa := rng.randf_range(0.0, TAU)
-				var fgx := cx + cos(fa) * 1.35
-				var fgz := cz + sin(fa) * 1.35
-				var fsc := rng.randf_range(0.75, 1.05) / maxf(f_max, 0.001)
-				var f_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * fsc)
-				fern_xf.append(Transform3D(f_bas, Vector3(fgx, terrain_height(fgx, fgz) - 0.04, fgz) + f_bas * f_off))
-
-			"autumn_birch_grove":
-				# Vibrant autumn-gold & warm-amber birch trees for rich Civ-VI biome storytelling!
-				for i in range(2):
-					var a := float(i) * PI + rng.randf_range(-0.45, 0.45)
-					var rad := rng.randf_range(0.55, 1.20)
-					var gx := cx + cos(a) * rad
-					var gz := cz + sin(a) * rad
-					birch_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.84, 1.08)), Vector3(gx, terrain_height(gx, gz) - 0.12, gz)))
-					_record_obstacle(gx, gz, 0.42 + 0.75, "birch")
-				for i in range(8):
-					var a := rng.randf_range(0.0, TAU)
-					var rad := 1.80 * sqrt(rng.randf())
-					var gx := cx + cos(a) * rad
-					var gz := cz + sin(a) * rad
-					var xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.22)), Vector3(gx, terrain_height(gx, gz) - 0.03, gz))
-					if i < 3:
+					var gy := terrain_height(gx, gz)
+					if gy < WATER_Y + 0.25 or terrain_slope(gx, gz) > 0.22:
+						continue
+					var sc := rng.randf_range(0.78, 1.15)
+					var xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * sc), Vector3(gx, gy - 0.03, gz))
+					if i < 4:
 						flower_xf.append(xf)
 						flower_colors.append(pastel_palette[flower_colors.size() % pastel_palette.size()])
 					else:
 						grass_xf.append(xf)
+				if (q + r) % 2 == 0:
+					var ba := rng.randf_range(0.0, TAU)
+					var bx := cx + cos(ba) * 1.15
+					var bz := cz + sin(ba) * 1.15
+					if terrain_slope(bx, bz) < 0.22:
+						var ext := rng.randf_range(0.65, 0.95)
+						var bsc := ext / maxf(b_max, 0.001)
+						var b_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * bsc)
+						boulder_xf.append(Transform3D(b_bas, Vector3(bx, terrain_height(bx, bz) - ext * 0.22, bz) + b_bas * b_off))
+						_record_obstacle(bx, bz, ext * 0.45 + 0.45, "alpine_boulder")
+
+			"golden_wheatfield":
+				# Open sunlit golden steppe / rolling plains (ZERO wooden fences!)
+				for i in range(28):
+					var a := rng.randf_range(0.0, TAU)
+					var rad := 1.80 * sqrt(rng.randf())
+					var gx := cx + cos(a) * rad
+					var gz := cz + sin(a) * rad
+					var gy := terrain_height(gx, gz)
+					if gy < WATER_Y + 0.20 or terrain_slope(gx, gz) > 0.22:
+						continue
+					var sc := rng.randf_range(0.76, 1.08)
+					wheat_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.85, 1.10), sc)), Vector3(gx, gy - 0.03, gz)))
+
+			"clear_pond_lilypad":
+				for i in range(5):
+					var a := rng.randf_range(0.0, TAU)
+					var rad := rng.randf_range(0.18, 0.95)
+					var gx := cx + cos(a) * rad
+					var gz := cz + sin(a) * rad
+					if terrain_height(gx, gz) < WATER_Y - 0.10:
+						lily_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.75, 1.15)), Vector3(gx, WATER_Y + 0.015, gz)))
+				for i in range(6):
+					var a := (float(i) / 6.0) * TAU + rng.randf_range(-0.22, 0.22)
+					var rad := rng.randf_range(1.52, 1.92)
+					var gx := cx + cos(a) * rad
+					var gz := cz + sin(a) * rad
+					var gy := terrain_height(gx, gz)
+					if terrain_slope(gx, gz) < 0.26:
+						reed_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.78, 1.08)), Vector3(gx, gy - 0.04, gz)))
+						_pond_reed_obs.append({"pos": Vector2(gx, gz), "r": 0.42})
+				var ba := rng.randf_range(0.0, TAU)
+				var bx := cx + cos(ba) * 1.68
+				var bz := cz + sin(ba) * 1.68
+				if terrain_slope(bx, bz) < 0.25:
+					var bsc := 0.78 / maxf(b_max, 0.001)
+					var b_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * bsc)
+					boulder_xf.append(Transform3D(b_bas, Vector3(bx, terrain_height(bx, bz) - 0.20, bz) + b_bas * b_off))
+					_record_obstacle(bx, bz, 0.42 + 0.55, "pond_boulder")
+
+			"swamp_marsh":
+				# Compact diorama-scale swamp trees (0.38-0.44x) strictly inside hex interior
+				var swamp_pts := _sample_hex_tree_cluster(cx, cz, 3, 1.25, 0.62, rng)
+				for pt in swamp_pts:
+					var tilt := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.12, 0.12))
+					swamp_oak_xf.append(Transform3D(tilt.scaled(Vector3.ONE * rng.randf_range(0.36, 0.44)), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.08, pt.y)))
+					_record_obstacle(pt.x, pt.y, 0.28 + 0.45, "swamp_tree")
+				for i in range(8):
+					var a := rng.randf_range(0.0, TAU)
+					var rad := 1.75 * sqrt(rng.randf())
+					var gx := cx + cos(a) * rad
+					var gz := cz + sin(a) * rad
+					reed_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.75, 1.08)), Vector3(gx, terrain_height(gx, gz) - 0.04, gz)))
+
+			"lush_jungle":
+				# Diorama-scale compact tropical canopy cluster (5-6 mini-trees, 0.38-0.45x, radius <= 1.32 m!)
+				var j_pts := _sample_hex_tree_cluster(cx, cz, 6 if (q + r) % 2 == 0 else 5, 1.32, 0.58, rng)
+				for pt in j_pts:
+					var sc := rng.randf_range(0.38, 0.45)
+					jungle_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.94, 1.08), sc)), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.08, pt.y)))
+					_record_obstacle(pt.x, pt.y, 0.28 + 0.45, "jungle_tree")
+				for i in range(3):
+					var a := rng.randf_range(0.0, TAU)
+					var rad := 1.45 * sqrt(rng.randf())
+					var gx := cx + cos(a) * rad
+					var gz := cz + sin(a) * rad
+					var gy := terrain_height(gx, gz)
+					if gy > WATER_Y + 0.16 and terrain_slope(gx, gz) < 0.24:
+						var fsc := rng.randf_range(0.78, 1.08) / maxf(f_max, 0.001)
+						var f_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * fsc)
+						fern_xf.append(Transform3D(f_bas, Vector3(gx, gy - 0.04, gz) + f_bas * f_off))
+
+			"nordic_pine_forest":
+				# Humankind-2 Diorama Taiga Cluster: 6-8 compact mini-pines (0.38-0.46x, radius <= 1.35 m!)
+				var pine_n := 7 if (q + r) % 2 == 0 else 6
+				if (q * 3 + r) % 5 == 0:
+					pine_n = 8
+				var p_pts := _sample_hex_tree_cluster(cx, cz, pine_n, 1.35, 0.54, rng)
+				for pt in p_pts:
+					var sc := rng.randf_range(0.38, 0.46)
+					pine_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.92, 1.12), sc)), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.07, pt.y)))
+					_record_obstacle(pt.x, pt.y, 0.26 + 0.42, "pine")
+
+			"autumn_birch_grove":
+				# Humankind-2 Diorama Birch Cluster: 5-7 compact mini-birches (0.38-0.46x, radius <= 1.32 m!)
+				var b_pts := _sample_hex_tree_cluster(cx, cz, 6 if (q + r) % 2 == 0 else 5, 1.32, 0.56, rng)
+				for pt in b_pts:
+					var sc := rng.randf_range(0.38, 0.46)
+					birch_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.94, 1.10), sc)), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.07, pt.y)))
+					_record_obstacle(pt.x, pt.y, 0.26 + 0.42, "birch")
+				for i in range(6):
+					var a := rng.randf_range(0.0, TAU)
+					var rad := 1.65 * sqrt(rng.randf())
+					var gx := cx + cos(a) * rad
+					var gz := cz + sin(a) * rad
+					var gy := terrain_height(gx, gz)
+					if gy > WATER_Y + 0.16 and terrain_slope(gx, gz) < 0.22:
+						var xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.76, 1.05)), Vector3(gx, gy - 0.03, gz))
+						if i < 2:
+							flower_xf.append(xf)
+							flower_colors.append(pastel_palette[flower_colors.size() % pastel_palette.size()])
+						else:
+							grass_xf.append(xf)
 
 			"oak_woodland":
-				for i in range(2):
-					var a := float(i) * PI + rng.randf_range(-0.45, 0.45)
-					var gx := cx + cos(a) * 0.88
-					var gz := cz + sin(a) * 0.88
-					oak_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.82, 1.04)), Vector3(gx, terrain_height(gx, gz) - 0.12, gz)))
-					_record_obstacle(gx, gz, 0.48 + 0.75, "oak")
-				for i in range(9):
+				# Humankind-2 Diorama Oak Cluster: 5-7 compact mini-oaks (0.38-0.45x, radius <= 1.32 m!)
+				var o_pts := _sample_hex_tree_cluster(cx, cz, 6 if (q + r) % 2 == 0 else 5, 1.32, 0.58, rng)
+				for pt in o_pts:
+					var sc := rng.randf_range(0.38, 0.45)
+					oak_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.94, 1.08), sc)), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.07, pt.y)))
+					_record_obstacle(pt.x, pt.y, 0.28 + 0.42, "oak")
+				for i in range(6):
+					var a := rng.randf_range(0.0, TAU)
+					var rad := 1.65 * sqrt(rng.randf())
+					var gx := cx + cos(a) * rad
+					var gz := cz + sin(a) * rad
+					var gy := terrain_height(gx, gz)
+					if gy > WATER_Y + 0.16 and terrain_slope(gx, gz) < 0.22:
+						grass_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.75, 1.05)), Vector3(gx, gy - 0.03, gz)))
+
+			"wildflower_meadow":
+				# Open sunlit emerald meadow with crisp pastel wildflower clusters
+				for i in range(20):
 					var a := rng.randf_range(0.0, TAU)
 					var rad := 1.85 * sqrt(rng.randf())
 					var gx := cx + cos(a) * rad
 					var gz := cz + sin(a) * rad
-					grass_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.28)), Vector3(gx, terrain_height(gx, gz) - 0.03, gz)))
-
-			"wildflower_meadow":
-				# Calm, sunlit open emerald meadow with crisp pastel wildflower clusters
-				for i in range(22):
-					var a := rng.randf_range(0.0, TAU)
-					var rad := 1.95 * sqrt(rng.randf())
-					var gx := cx + cos(a) * rad
-					var gz := cz + sin(a) * rad
 					var gy := terrain_height(gx, gz)
-					if gy < WATER_Y + 0.22:
+					if gy < WATER_Y + 0.20 or terrain_slope(gx, gz) > 0.22:
 						continue
-					var sc := rng.randf_range(0.88, 1.38)
-					var xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.88, 1.18), sc)), Vector3(gx, gy - 0.03, gz))
-					if i < 10:
+					var sc := rng.randf_range(0.78, 1.18)
+					var xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.88, 1.14), sc)), Vector3(gx, gy - 0.03, gz))
+					if i < 9:
 						flower_xf.append(xf)
 						flower_colors.append(pastel_palette[flower_colors.size() % pastel_palette.size()])
 					else:
 						grass_xf.append(xf)
 
 			"rocky_crag_outcrop":
-				# Pure wild granite/mossy boulder outcrop — ZERO barrels or quarry props!
+				# Pure wild granite/mossy boulder outcrop on plateau/foothills — ZERO human props!
 				for i in range(2):
 					var a := float(i) * PI + rng.randf_range(-0.5, 0.5)
-					var rad := rng.randf_range(0.45, 1.10)
+					var rad := rng.randf_range(0.45, 1.05)
 					var gx := cx + cos(a) * rad
 					var gz := cz + sin(a) * rad
-					var ext := rng.randf_range(1.25, 1.95)
+					if terrain_slope(gx, gz) > 0.26:
+						continue
+					var ext := rng.randf_range(1.05, 1.55)
 					var bsc := ext / maxf(b_max, 0.001)
 					var b_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * bsc)
 					boulder_xf.append(Transform3D(b_bas, Vector3(gx, terrain_height(gx, gz) - ext * 0.24, gz) + b_bas * b_off))
-					_record_obstacle(gx, gz, ext * 0.52 + 0.65, "crag_boulder")
-				for i in range(2):
-					var fa := rng.randf_range(0.0, TAU)
-					var fgx := cx + cos(fa) * 1.45
-					var fgz := cz + sin(fa) * 1.45
-					var fsc := rng.randf_range(0.80, 1.15) / maxf(f_max, 0.001)
-					var f_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * fsc)
-					fern_xf.append(Transform3D(f_bas, Vector3(fgx, terrain_height(fgx, fgz) - 0.04, fgz) + f_bas * f_off))
+					_record_obstacle(gx, gz, ext * 0.50 + 0.55, "crag_boulder")
 
 			"reed_wetland":
 				for i in range(10):
 					var a := rng.randf_range(0.0, TAU)
-					var rad := 1.90 * sqrt(rng.randf())
+					var rad := 1.75 * sqrt(rng.randf())
 					var gx := cx + cos(a) * rad
 					var gz := cz + sin(a) * rad
-					reed_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.88, 1.28)), Vector3(gx, terrain_height(gx, gz) - 0.04, gz)))
-				for i in range(8):
+					var gy := terrain_height(gx, gz)
+					if terrain_slope(gx, gz) < 0.24:
+						reed_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.78, 1.12)), Vector3(gx, gy - 0.04, gz)))
+				for i in range(6):
 					var a := rng.randf_range(0.0, TAU)
-					var rad := 1.90 * sqrt(rng.randf())
+					var rad := 1.75 * sqrt(rng.randf())
 					var gx := cx + cos(a) * rad
 					var gz := cz + sin(a) * rad
-					grass_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.22)), Vector3(gx, terrain_height(gx, gz) - 0.03, gz)))
+					var gy := terrain_height(gx, gz)
+					if gy > WATER_Y + 0.08 and terrain_slope(gx, gz) < 0.22:
+						grass_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.78, 1.08)), Vector3(gx, gy - 0.03, gz)))
 
 			"resource_wine_vines":
-				# Natural wild sunlit grapevine mounds studded with deep-purple grape clusters (ZERO human trellises!)
+				# Natural wild sunlit grapevine mounds on sunny L1.5 hillside (prominent & unobstructed!)
 				var vine_offsets := [
-					[0.0, 0.0, 1.48],
-					[1.15, 0.55, 1.25],
-					[-1.12, 0.62, 1.28],
-					[0.65, -1.08, 1.22],
-					[-0.78, -0.96, 1.18],
+					[0.0, 0.0, 1.42],
+					[1.10, 0.52, 1.20],
+					[-1.08, 0.58, 1.22],
+					[0.62, -1.02, 1.18],
+					[-0.74, -0.92, 1.14],
 				]
 				for vo in vine_offsets:
 					var vx := cx + float(vo[0])
@@ -1287,24 +1281,26 @@ func _populate_all_144_hex_biotopes() -> void:
 					var vsc := float(vo[2])
 					var vine := _instantiate_glb_abs(_local_mesh_abs("resource_grapevine.glb"))
 					_apply_material_map(vine, {"Mat_VineLeaf": mat_vine_leaf, "Mat_GrapeBerry": mat_grape_berry})
-					vine.position = Vector3(vx, terrain_height(vx, vz) - 0.04, vz)
+					vine.position = Vector3(vx, terrain_height(vx, vz) - 0.05, vz)
 					vine.scale = Vector3.ONE * vsc
 					vine.rotation_degrees = Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0)
 					add_child(vine)
-					_record_obstacle(vx, vz, 0.65 * vsc + 0.55, "wine_vine")
+					_record_obstacle(vx, vz, 0.60 * vsc + 0.45, "wine_vine")
 				for i in range(8):
 					var a := rng.randf_range(0.0, TAU)
-					var rad := rng.randf_range(1.15, 1.95)
+					var rad := rng.randf_range(1.15, 1.85)
 					var gx := cx + cos(a) * rad
 					var gz := cz + sin(a) * rad
-					grass_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.20)), Vector3(gx, terrain_height(gx, gz) - 0.03, gz)))
+					var gy := terrain_height(gx, gz)
+					if gy > WATER_Y + 0.16 and terrain_slope(gx, gz) < 0.24:
+						grass_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.75, 1.05)), Vector3(gx, gy - 0.03, gz)))
 
 			"resource_gold_vein":
-				# Dramatic natural dark-slate rock outcrop pierced by gleaming true-metallic gold ore veins!
+				# Dramatic natural dark-slate rock outcrop pierced by gleaming metallic gold ore veins on L2 Plateau!
 				var gold_spots := [
-					[0.0, 0.0, 1.65, 18.0],
-					[1.18, 0.68, 1.02, 140.0],
-					[-1.12, -0.52, 0.96, 265.0],
+					[0.0, 0.0, 1.62, 18.0],
+					[1.12, 0.62, 1.00, 140.0],
+					[-1.08, -0.48, 0.94, 265.0],
 				]
 				for gs in gold_spots:
 					var ox := cx + float(gs[0])
@@ -1312,42 +1308,41 @@ func _populate_all_144_hex_biotopes() -> void:
 					var osc := float(gs[2])
 					var ore := _instantiate_glb_abs(_local_mesh_abs("resource_gold_outcrop.glb"))
 					_apply_material_map(ore, {"Mat_OreRock": mat_ore_rock, "Mat_GoldVein": mat_gold_vein})
-					ore.position = Vector3(ox, terrain_height(ox, oz) - 0.16, oz)
+					ore.position = Vector3(ox, terrain_height(ox, oz) - 0.14, oz)
 					ore.scale = Vector3.ONE * osc
 					ore.rotation_degrees = Vector3(0.0, float(gs[3]), 0.0)
 					add_child(ore)
-					_record_obstacle(ox, oz, 0.85 * osc + 0.65, "gold_outcrop")
-				# Subtle warm golden shimmer glints catching the morning sun above the gold vein
+					_record_obstacle(ox, oz, 0.80 * osc + 0.55, "gold_outcrop")
 				var glint := GPUParticles3D.new()
 				glint.name = "GoldVeinShimmer"
 				glint.position = Vector3(cx, terrain_height(cx, cz) + 1.15, cz)
-				glint.amount = 18
+				glint.amount = 14
 				glint.lifetime = 2.4
 				glint.preprocess = 2.0
 				glint.fixed_fps = 30
 				var gmat := ParticleProcessMaterial.new()
 				gmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-				gmat.emission_sphere_radius = 1.45
+				gmat.emission_sphere_radius = 1.35
 				gmat.direction = Vector3(0.0, 1.0, 0.0)
 				gmat.spread = 22.0
-				gmat.initial_velocity_min = 0.12
-				gmat.initial_velocity_max = 0.32
-				gmat.gravity = Vector3(0.0, 0.05, 0.0)
-				gmat.scale_min = 0.7
-				gmat.scale_max = 1.3
+				gmat.initial_velocity_min = 0.10
+				gmat.initial_velocity_max = 0.28
+				gmat.gravity = Vector3(0.0, 0.04, 0.0)
+				gmat.scale_min = 0.65
+				gmat.scale_max = 1.15
 				var ggrad := Gradient.new()
 				ggrad.set_offset(0, 0.0)
-				ggrad.set_color(0, Color(1.0, 0.92, 0.45, 0.0))
-				ggrad.add_point(0.35, Color(1.0, 0.88, 0.35, 0.92))
+				ggrad.set_color(0, Color(1.0, 0.90, 0.42, 0.0))
+				ggrad.add_point(0.35, Color(1.0, 0.86, 0.34, 0.85))
 				ggrad.set_offset(ggrad.get_point_count() - 1, 1.0)
-				ggrad.set_color(ggrad.get_point_count() - 1, Color(1.0, 0.82, 0.25, 0.0))
+				ggrad.set_color(ggrad.get_point_count() - 1, Color(1.0, 0.80, 0.24, 0.0))
 				var ggrad_tex := GradientTexture1D.new()
 				ggrad_tex.gradient = ggrad
 				gmat.color_ramp = ggrad_tex
 				glint.process_material = gmat
 				var gm := SphereMesh.new()
-				gm.radius = 0.048
-				gm.height = 0.096
+				gm.radius = 0.042
+				gm.height = 0.084
 				gm.radial_segments = 6
 				gm.rings = 4
 				var gms := StandardMaterial3D.new()
@@ -1360,16 +1355,16 @@ func _populate_all_144_hex_biotopes() -> void:
 				add_child(glint)
 
 			"sandy_shore_cove", "river_valley":
-				# Pure natural shore boulder on dry ground — ZERO jetties or human props!
 				var a := rng.randf_range(0.0, TAU)
-				var gx := cx + cos(a) * 1.45
-				var gz := cz + sin(a) * 1.45
-				if terrain_height(gx, gz) > WATER_Y + 0.05:
-					var ext := rng.randf_range(0.85, 1.35)
+				var gx := cx + cos(a) * 1.35
+				var gz := cz + sin(a) * 1.35
+				var gy := terrain_height(gx, gz)
+				if gy > WATER_Y + 0.12 and terrain_slope(gx, gz) < 0.24:
+					var ext := rng.randf_range(0.75, 1.15)
 					var bsc := ext / maxf(b_max, 0.001)
 					var b_bas := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * bsc)
-					boulder_xf.append(Transform3D(b_bas, Vector3(gx, terrain_height(gx, gz) - ext * 0.24, gz) + b_bas * b_off))
-					_record_obstacle(gx, gz, ext * 0.50 + 0.65, "shore_boulder")
+					boulder_xf.append(Transform3D(b_bas, Vector3(gx, gy - ext * 0.24, gz) + b_bas * b_off))
+					_record_obstacle(gx, gz, ext * 0.48 + 0.55, "shore_boulder")
 
 	_create_multimesh(oak_info["mesh"], oak_xf, true)
 	_create_multimesh(swamp_oak_info["mesh"], swamp_oak_xf, true)
@@ -1455,9 +1450,11 @@ func _is_bunny_path_safe(home: Vector2, rad: float, hex_center: Vector2) -> bool
 	for s in range(32):
 		var ang := (float(s) / 32.0) * TAU
 		var p := Vector2(home.x + cos(ang) * rad, home.y + sin(ang) * rad * 0.82)
-		if p.distance_to(hex_center) > 1.85:
+		if p.distance_to(hex_center) > 1.75:
 			return false
 		if terrain_height(p.x, p.y) < 0.18:
+			return false
+		if terrain_slope(p.x, p.y) > 0.20:
 			return false
 		if not _is_point_clear_of_obstacles(p, 0.25):
 			return false
@@ -1495,9 +1492,9 @@ func _spawn_living_wildlife() -> void:
 	mat_bunny_fur.roughness = 0.84
 	var bunny_mesh: Mesh = _extract_mesh_and_aabb(_wildlife_mesh_abs("animal_bunny.glb"), {"Mat_BunnyFur": mat_bunny_fur})["mesh"]
 	_bunny_agents.clear()
-	var bunny_candidates: Array[Vector2i] = [Vector2i(5, 5)]
+	var bunny_candidates: Array[Vector2i] = [Vector2i(4, 6)]
 	for c in _hex_coords_by_biome(["wildflower_meadow"]):
-		if c != Vector2i(5, 5):
+		if c != Vector2i(4, 6):
 			bunny_candidates.append(c)
 	var bunny_hexes: Array[Vector2i] = []
 	for c in bunny_candidates:
@@ -1643,7 +1640,7 @@ func _spawn_living_wildlife() -> void:
 	var bird_mesh: Mesh = _extract_mesh_and_aabb(_wildlife_mesh_abs("animal_bird.glb"), {"Mat_BirdWing": bird_wing_mat})["mesh"]
 	_bird_agents.clear()
 	var bird_hexes: Array[Vector2i] = []
-	for c in _hex_coords_by_biome(["mountain_peak", "alpine_snow_ridge"]):
+	for c in _hex_coords_by_biome(["alpine_massif"]):
 		if bird_hexes.size() >= 3:
 			break
 		if _can_claim_wildlife_hex(c, "bird", occupied_hexes, 2, 2):
@@ -1981,7 +1978,7 @@ func _build_cozy_hud() -> void:
 	_hud_controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hud_controls_label.add_theme_font_size_override("font_size", 14)
 	_hud_controls_label.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
-	_hud_controls_label.text = "[G] Hex-Gitter · [1–4] Kamera (1 Flusstal · 2 Taktik · 3 Wildnis · 4 Teich) · Maus: Schwenken/Drehen/Zoom · 60 FPS"
+	_hud_controls_label.text = "[G] Hex-Gitter · [1–4] Kamera (1 Übersicht · 2 Taktik · 3 Gold-Plateau · 4 Wein-Tal) · Maus: Schwenken/Drehen/Zoom · 60 FPS"
 	top_pill.add_child(_hud_controls_label)
 
 	_hud_tile_panel = PanelContainer.new()
@@ -2039,13 +2036,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				_hex_grid_on = not _hex_grid_on
 				_set_hex_grid(0.40 if _hex_grid_on else 0.0)
 			KEY_1:
-				_jump_interactive_preset("nature_valley", false)
+				_jump_interactive_preset("wide", false)
 			KEY_2:
 				_jump_interactive_preset("tactical", false)
 			KEY_3:
-				_jump_interactive_preset("wide", false)
+				_jump_interactive_preset("plateau_gold", false)
 			KEY_4:
-				_jump_interactive_preset("pond_ducks", false)
+				_jump_interactive_preset("valley_wine", false)
 			KEY_ESCAPE:
 				get_tree().quit(0)
 
@@ -2122,8 +2119,8 @@ func _update_interactive_camera(delta: float) -> void:
 # ---------------------------------------------------------------------------
 func _update_clip_camera(frame_idx: int) -> void:
 	var u := clampf(float(frame_idx) / float(CLIP_TOTAL_FRAMES - 1), 0.0, 1.0)
-	var p_valley := _get_camera_preset("nature_valley")
-	var p_pond := _get_camera_preset("pond_ducks")
+	var p_valley := _get_camera_preset("valley_wine")
+	var p_plat := _get_camera_preset("plateau_gold")
 	var p_tact := _get_camera_preset("tactical")
 	var p_wide := _get_camera_preset("wide")
 
@@ -2135,16 +2132,16 @@ func _update_clip_camera(frame_idx: int) -> void:
 		var p1: Vector3 = p_valley["pos"] + Vector3(-1.8, 0.5, 0.3)
 		pos = p0.lerp(p1, t)
 		look = p_valley["look"]
-		cam.fov = 38.0
+		cam.fov = 37.0
 	elif u < 0.56:
 		var t := _smoothstep_f(0.28, 0.56, u)
-		pos = (p_valley["pos"] + Vector3(-1.8, 0.5, 0.3)).lerp(p_pond["pos"], t)
-		look = (p_valley["look"] as Vector3).lerp(p_pond["look"], t)
-		cam.fov = lerpf(38.0, 36.0, t)
+		pos = (p_valley["pos"] + Vector3(-1.8, 0.5, 0.3)).lerp(p_plat["pos"], t)
+		look = (p_valley["look"] as Vector3).lerp(p_plat["look"], t)
+		cam.fov = lerpf(37.0, 36.0, t)
 	elif u < 0.80:
 		var t := _smoothstep_f(0.56, 0.80, u)
-		pos = (p_pond["pos"] as Vector3).lerp(p_tact["pos"], t)
-		look = (p_pond["look"] as Vector3).lerp(p_tact["look"], t)
+		pos = (p_plat["pos"] as Vector3).lerp(p_tact["pos"], t)
+		look = (p_plat["look"] as Vector3).lerp(p_tact["look"], t)
 		cam.fov = lerpf(36.0, 35.0, t)
 	else:
 		var t := _smoothstep_f(0.80, 1.0, u)
