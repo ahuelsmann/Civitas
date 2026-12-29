@@ -1,21 +1,20 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
-// MS6 Humankind-2 Photogrammetry Alpine & Canyon Rock Shader:
-// - Dramatic vertical erosion flutes/striations on steep mountain & canyon faces
-// - Dark bronze-slate alpine granite + snow-filled erosion gullies & sharp snow-capped ridges
-// - Warm striated copper-terracotta sandstone option for Desert Mesas & Steppe Cliffs
+// MS5B True Photogrammetry Alpine Rock + World-Space Wind-Swept Snow Cap Shader
+// Preserves each PolyHaven photogrammetry scan's real UV-mapped Albedo + Normal + ARM (AO/Roughness)
+// while blending crisp wind-swept snow onto upward-facing rock ledges above snow_start_y (4.2 m).
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D arm_tex    : filter_linear_mipmap_anisotropic, repeat_enable;
 
-uniform vec3 rock_tint : source_color = vec3(0.68, 0.64, 0.62);
-uniform vec3 snow_color : source_color = vec3(0.96, 0.98, 1.00);
-uniform float normal_depth = 1.35;
-uniform float snow_start_y = 3.2;
-uniform float snow_full_y = 5.0;
+uniform vec3 rock_tint : source_color = vec3(0.86, 0.88, 0.94);
+uniform vec3 snow_color : source_color = vec3(0.95, 0.96, 0.99);
+uniform float normal_depth = 1.25;
+uniform float snow_start_y = 4.2;
+uniform float snow_full_y = 6.2;
 uniform float snow_enabled : hint_range(0.0, 1.0) = 1.0;
-uniform float base_moss_height = 1.8;
+uniform float base_moss_height = 2.1;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
@@ -47,52 +46,40 @@ void fragment() {
 	vec3 r_col = texture(albedo_tex, UV).rgb * rock_tint;
 	vec3 r_nrm = texture(normal_tex, UV).rgb;
 	vec3 arm = texture(arm_tex, UV).rgb;
-	float r_ao = clamp(arm.r, 0.42, 1.0);
+	float r_ao = clamp(arm.r, 0.45, 1.0);
 	float r_rgh = clamp(arm.g, 0.42, 0.98);
 
-	// Dramatic Humankind-2 vertical erosion flutes / couloir striations!
-	float steep = 1.0 - smoothstep(0.45, 0.90, wn.y);
-	float az = atan(wn.z, wn.x);
-	float flute_a = sin(v_world_pos.x * 1.45 + v_world_pos.z * 1.15 + az * 3.0);
-	float flute_b = sin(v_world_pos.x * 3.20 - v_world_pos.z * 2.65 + v_world_pos.y * 0.25);
-	float flute = flute_a * 0.62 + flute_b * 0.38;
-	float strata = 0.92 + 0.10 * sin(v_world_pos.y * 5.2 + v_world_pos.x * 0.22);
-	r_col *= mix(1.0, 0.80 + 0.26 * (flute * 0.5 + 0.5), steep * 0.85) * strata;
+	// Subtle cool-slate granite shift on shaded faces, warm golden bounce on sunlit faces
+	float sun_face = smoothstep(-0.2, 0.8, dot(wn, normalize(vec3(0.56, 0.59, 0.58))));
+	r_col *= mix(vec3(0.84, 0.88, 0.96), vec3(1.04, 1.00, 0.94), sun_face);
 
-	// Crisp cool-blue shaded faces vs warm sunlit bronze/sandstone faces!
-	float sun_face = smoothstep(-0.25, 0.78, dot(wn, normalize(vec3(0.56, 0.59, 0.58))));
-	r_col *= mix(vec3(0.66, 0.76, 0.94), vec3(1.10, 1.02, 0.90), sun_face);
+	// Subtle mossy foothill integration near base
+	float base_moss = (1.0 - smoothstep(base_moss_height - 1.2, base_moss_height + 0.6, v_world_pos.y)) * smoothstep(0.45, 0.80, wn.y);
+	r_col = mix(r_col, vec3(0.24, 0.36, 0.20), base_moss * 0.42);
 
-	// Subtle foothill integration near base (snow-kissed in Arctic, earthy/mossy in temperate)
-	float base_blend = (1.0 - smoothstep(base_moss_height - 1.0, base_moss_height + 0.7, v_world_pos.y)) * smoothstep(0.42, 0.78, wn.y);
-	vec3 base_tint = mix(vec3(0.28, 0.38, 0.22), vec3(0.88, 0.93, 0.99), snow_enabled * 0.85);
-	r_col = mix(r_col, base_tint, base_blend * 0.45);
-
-	// Humankind-2 sharp snow-capped ridges + snow-filled vertical erosion gullies!
-	float n1 = vnoise(v_world_pos.xz * 0.42 + vec2(v_world_pos.y * 0.22, 0.0));
+	// Wind-swept snow cap on upward-facing rock ledges above Y = 4.2 m
+	float n1 = vnoise(v_world_pos.xz * 0.45 + vec2(v_world_pos.y * 0.25, 0.0));
 	float n2 = vnoise(v_world_pos.xz * 1.45);
-	float snow_noise = (n1 * 0.65 + n2 * 0.35 - 0.5) * 1.15;
+	float snow_noise = (n1 * 0.65 + n2 * 0.35 - 0.5) * 1.25;
 	float elev_mask = smoothstep(snow_start_y, snow_full_y, v_world_pos.y + snow_noise);
-	float gully_snow = smoothstep(-0.15, -0.75, flute) * smoothstep(snow_start_y - 0.8, snow_full_y - 0.4, v_world_pos.y) * 0.82;
-	float ledge_mask = smoothstep(0.36, 0.70, wn.y + (n2 - 0.5) * 0.16);
-	float summit_cap = smoothstep(snow_full_y + 0.1, snow_full_y + 1.2, v_world_pos.y) * smoothstep(0.22, 0.54, wn.y);
-	float snow_w = clamp(max(max(elev_mask * ledge_mask, summit_cap * 0.94), gully_snow), 0.0, 0.97) * snow_enabled;
+	// Steep vertical crag faces shed snow so jagged dark granite ribs stay exposed!
+	float ledge_mask = smoothstep(0.38, 0.72, wn.y + (n2 - 0.5) * 0.16);
+	float summit_cap = smoothstep(snow_full_y + 0.2, snow_full_y + 1.4, v_world_pos.y) * smoothstep(0.24, 0.56, wn.y);
+	float snow_w = clamp(max(elev_mask * ledge_mask, summit_cap * 0.92), 0.0, 0.96) * snow_enabled;
 
 	// Matching slowly drifting cloud shadows
-	vec2 cuv = v_world_pos.xz * 0.020 + vec2(TIME * 0.011, TIME * 0.005);
+	vec2 cuv = v_world_pos.xz * 0.024 + vec2(TIME * 0.012, TIME * 0.006);
 	float c_wave = 0.5 + 0.5 * sin(cuv.x * 2.1 + sin(cuv.y * 1.7)) * cos(cuv.y * 1.9 - cos(cuv.x * 1.3));
 	float c_mask = smoothstep(0.52, 0.82, c_wave);
 
-	// Cool-blue shadow tint on snow vs sparkling sunlit snow highlights
-	vec3 lit_snow = snow_color * mix(vec3(0.74, 0.84, 0.98), vec3(1.04, 1.03, 1.00), sun_face);
-	vec3 final_albedo = mix(r_col * r_ao, lit_snow * mix(0.88, 1.0, r_ao), snow_w);
-	final_albedo *= mix(vec3(1.0), vec3(0.76, 0.82, 0.92), c_mask * 0.20);
+	vec3 final_albedo = mix(r_col * r_ao, snow_color * mix(0.88, 1.0, r_ao), snow_w);
+	final_albedo *= mix(vec3(1.0), vec3(0.78, 0.84, 0.92), c_mask * 0.22);
 
 	ALBEDO = final_albedo;
-	NORMAL_MAP = mix(r_nrm, vec3(0.5, 0.5, 1.0), snow_w * 0.70);
+	NORMAL_MAP = mix(r_nrm, vec3(0.5, 0.5, 1.0), snow_w * 0.72);
 	NORMAL_MAP_DEPTH = mix(normal_depth, 0.45, snow_w);
-	ROUGHNESS = mix(r_rgh, 0.46, snow_w);
+	ROUGHNESS = mix(r_rgh, 0.52, snow_w);
 	AO = mix(r_ao, 1.0, snow_w * 0.5);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.32, 0.52, snow_w);
+	SPECULAR = mix(0.32, 0.48, snow_w);
 }
