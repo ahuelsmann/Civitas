@@ -17,6 +17,8 @@ var world_env: WorldEnvironment
 var terrain_smat: ShaderMaterial
 var water_smat: ShaderMaterial
 var hex_tint_lut_tex: ImageTexture
+var coast_sdf_tex: ImageTexture
+var terrain_heightmap_tex: ImageTexture
 
 var _tex_cache: Dictionary = {}
 var _glb_cache: Dictionary = {}
@@ -202,7 +204,7 @@ func _parse_args() -> void:
 		elif arg == "--auto-quit":
 			auto_quit = true
 	if auto_quit and not explicit_shot:
-		shot_mode = "ms5_stills"
+		shot_mode = "civitas108_stills"
 	if out_dir == "":
 		out_dir = ProjectSettings.globalize_path("res://../evidence-out").simplify_path()
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -229,8 +231,21 @@ func _load_hex_manifest_and_lut() -> void:
 			var raw := FileAccess.get_file_as_bytes(hm_path)
 			if raw.size() == (_hm_grid_n + 1) * (_hm_grid_n + 1) * 4:
 				_hm_data = raw.to_float32_array()
+				var hm_img := Image.create_from_data(_hm_grid_n + 1, _hm_grid_n + 1, false, Image.FORMAT_RF, raw)
+				terrain_heightmap_tex = ImageTexture.create_from_image(hm_img)
 			else:
 				push_error("Heightmap size mismatch: %d bytes at %s" % [raw.size(), hm_path])
+		if data.has("coast_sdf") and data["coast_sdf"] is Dictionary:
+			var csdf: Dictionary = data["coast_sdf"]
+			var sdf_w := int(csdf.get("width", 512))
+			var sdf_h := int(csdf.get("height", 512))
+			var sdf_path := _local_mesh_abs(String(csdf.get("file", "coast_sdf.bin")))
+			var sdf_raw := FileAccess.get_file_as_bytes(sdf_path)
+			if sdf_raw.size() == sdf_w * sdf_h * 4:
+				var sdf_img := Image.create_from_data(sdf_w, sdf_h, false, Image.FORMAT_RF, sdf_raw)
+				coast_sdf_tex = ImageTexture.create_from_image(sdf_img)
+			else:
+				push_error("Coast SDF size mismatch: %d bytes at %s" % [sdf_raw.size(), sdf_path])
 	var lut_img := Image.create(GRID_Q, GRID_R, false, Image.FORMAT_RGBA8)
 	for h in _hexes:
 		var q := int(h["q"])
@@ -244,17 +259,17 @@ func _load_hex_manifest_and_lut() -> void:
 
 func _prepare_shot_queue() -> void:
 	_shots_queue.clear()
-	if shot_mode == "ms5_stills" or shot_mode == "ms5b_stills" or shot_mode == "all_stills":
+	if shot_mode == "civitas108_stills" or shot_mode == "ms5_stills" or shot_mode == "ms5b_stills" or shot_mode == "all_stills":
 		_shots_queue = [
-			{"key": "wide_25x25", "preset": "wide", "hex": false, "file": "civitas3-ms5b-wide-25x25.png"},
-			{"key": "tactical_hex", "preset": "tactical", "hex": true, "file": "civitas3-ms5b-tactical-hex.png"},
-			{"key": "plateau_gold", "preset": "plateau_gold", "hex": false, "file": "civitas3-ms5b-plateau-gold.png"},
-			{"key": "valley_wine", "preset": "valley_wine", "hex": false, "file": "civitas3-ms5b-valley-wine.png"},
+			{"key": "wide_25x25", "preset": "wide", "hex": false, "file": "civitas3-108-wide-25x25.png"},
+			{"key": "tactical_hex", "preset": "tactical", "hex": true, "file": "civitas3-108-tactical-hex.png"},
+			{"key": "alpine_close", "preset": "alpine_close", "hex": false, "file": "civitas3-108-alpine-close.png"},
+			{"key": "coast_valley", "preset": "coast_valley", "hex": false, "file": "civitas3-108-coast-valley.png"},
 		]
 	else:
 		var use_hex := (hex_mode == "on")
 		var suffix := "-hex" if use_hex else ""
-		var fname := "civitas3-ms5b-%s%s.png" % [shot_mode, suffix]
+		var fname := "civitas3-108-%s%s.png" % [shot_mode, suffix]
 		_shots_queue = [
 			{"key": "%s%s" % [shot_mode, "_hex" if use_hex else ""], "preset": shot_mode, "hex": use_hex, "file": fname}
 		]
@@ -272,9 +287,11 @@ func _get_camera_preset(preset: String) -> Dictionary:
 	var c_wine := _hex_center_xz(8, 12)
 	var c_wf := _hex_center_xz(12, 6)
 	var c_ford := _hex_center_xz(12, 10)
+	var c_alp := _hex_center_xz(11, 2)
+	var c_bay := _hex_center_xz(11, 16)
 	match preset:
 		"wide":
-			# Full 25x25 articulated continent overview: southern bay, 3 offshore islets, 2 rivers, cliffs, 12-hex alpine range, cloud shadows!
+			# Full 25x25 articulated continent overview: southern bay, 3 offshore islets, 2 rivers, cliffs, 12-hex alpine range!
 			return {
 				"pos": Vector3(-16.0, 56.0, 88.0),
 				"look": Vector3(0.0, 1.0, -2.0),
@@ -287,15 +304,27 @@ func _get_camera_preset(preset: String) -> Dictionary:
 				"look": Vector3(c_ford.x + 2.0, 1.2, c_ford.y - 6.0),
 				"fov": 36.0,
 			}
+		"alpine_close":
+			# Close-up of broad fluted photogrammetry alpine massifs + cavity-nested snow + northern taiga carpet!
+			return {
+				"pos": Vector3(c_alp.x - 12.0, 12.5, c_alp.y + 24.0),
+				"look": Vector3(c_alp.x + 2.0, 5.6, c_alp.y + 0.5),
+				"fov": 36.0,
+			}
+		"coast_valley":
+			# Close-up of seamless wet-to-dry beaches, opaque Forward+ SSR water reflections, dense forest carpets, Wine & Gold!
+			return {
+				"pos": Vector3(c_bay.x - 14.5, 13.5, c_bay.y + 22.5),
+				"look": Vector3(c_bay.x + 2.5, 0.8, c_bay.y - 12.0),
+				"fov": 38.0,
+			}
 		"plateau_gold":
-			# Hero close-up of the high-detail smooth-shaded Gold outcrop on the L2 rock-cliff plateau + northern alpine peaks!
 			return {
 				"pos": Vector3(c_gold.x - 9.2, 6.8, c_gold.y + 9.8),
 				"look": Vector3(c_gold.x + 0.3, 2.35, c_gold.y - 0.5),
 				"fov": 36.0,
 			}
 		"valley_wine":
-			# Close-up of the high-detail smooth-shaded Wine hillside overlooking the river valley, waterfall & diorama forest clusters!
 			return {
 				"pos": Vector3(c_wine.x - 5.2, 6.2, c_wine.y + 8.8),
 				"look": Vector3(lerpf(c_wine.x, c_wf.x, 0.32), 1.35, lerpf(c_wine.y, c_wf.y, 0.28)),
@@ -430,7 +459,7 @@ func _polyhaven_mesh_abs(filename: String) -> String:
 	return ProjectSettings.globalize_path("res://assets/meshes/polyhaven/" + filename).simplify_path()
 
 
-func _make_photogrammetry_rock_shader_from_mesh(mesh: Mesh, snow_enabled: float, rock_tint: Color = Color(0.86, 0.88, 0.94)) -> Mesh:
+func _make_photogrammetry_rock_shader_from_mesh(mesh: Mesh, snow_enabled: float, rock_tint: Color = Color(0.66, 0.61, 0.57)) -> Mesh:
 	if mesh == null:
 		return null
 	var m_dup := mesh.duplicate() as Mesh
@@ -455,10 +484,8 @@ func _make_photogrammetry_rock_shader_from_mesh(mesh: Mesh, snow_enabled: float,
 		smat.set_shader_parameter("rock_tint", rock_tint)
 		smat.set_shader_parameter("snow_color", Color(0.95, 0.96, 0.99))
 		smat.set_shader_parameter("normal_depth", 1.30)
-		smat.set_shader_parameter("snow_start_y", 4.2)
-		smat.set_shader_parameter("snow_full_y", 6.2)
 		smat.set_shader_parameter("snow_enabled", snow_enabled)
-		smat.set_shader_parameter("base_moss_height", 2.1 if snow_enabled > 0.5 else 0.75)
+		smat.set_shader_parameter("base_moss_height", 2.0 if snow_enabled > 0.5 else 0.75)
 		m_dup.surface_set_material(s, smat)
 	return m_dup
 
@@ -513,49 +540,49 @@ func _build_environment_and_sun() -> void:
 	env.background_mode = Environment.BG_SKY
 
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_color = Color(0.42, 0.58, 0.80)
-	env.ambient_light_sky_contribution = 0.56
-	env.ambient_light_energy = 0.40
+	env.ambient_light_color = Color(0.38, 0.54, 0.80)
+	env.ambient_light_sky_contribution = 0.54
+	env.ambient_light_energy = 0.36
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 0.94
+	env.tonemap_exposure = 0.95
 
-	# True Godot 4.7 Forward+ AAA Lighting: SSAO + SSIL + SSR
+	# Civitas #108 Sunlit Cartographic Diorama Forward+ Lighting: SSAO + SSIL + SSR
 	env.ssao_enabled = true
 	env.ssao_radius = 1.15
-	env.ssao_intensity = 1.85
-	env.ssao_power = 1.40
-	env.ssao_detail = 0.62
+	env.ssao_intensity = 1.45
+	env.ssao_power = 1.35
+	env.ssao_detail = 0.60
 
 	env.ssil_enabled = true
 	env.ssil_radius = 4.2
-	env.ssil_intensity = 0.55
+	env.ssil_intensity = 0.48
 	env.ssil_sharpness = 0.90
 
 	env.ssr_enabled = true
-	env.ssr_max_steps = 48
+	env.ssr_max_steps = 24
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
 	env.ssr_depth_tolerance = 0.25
 
 	env.glow_enabled = false
 
-	# Gentle depth-only horizon haze starting past the island (removes milky veil while keeping painterly depth)
+	# Depth-only horizon haze starting past the continent (120 m -> 350 m, ZERO milky veil!)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 115.0
-	env.fog_depth_end = 340.0
+	env.fog_depth_begin = 120.0
+	env.fog_depth_end = 350.0
 	env.fog_depth_curve = 1.35
-	env.fog_density = 0.36
-	env.fog_aerial_perspective = 0.22
-	env.fog_light_color = Color(0.66, 0.79, 0.90)
-	env.fog_sun_scatter = 0.22
-	env.fog_sky_affect = 0.24
+	env.fog_density = 0.32
+	env.fog_aerial_perspective = 0.18
+	env.fog_light_color = Color(0.64, 0.78, 0.90)
+	env.fog_sun_scatter = 0.20
+	env.fog_sky_affect = 0.22
 
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.09
-	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 1.10
+	env.adjustment_contrast = 1.08
 	env.adjustment_brightness = 1.00
 
 	world_env.environment = env
@@ -563,13 +590,13 @@ func _build_environment_and_sun() -> void:
 
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.shadow_bias = 0.025
 	sun.shadow_normal_bias = 1.15
-	sun.shadow_blur = 1.20
-	sun.directional_shadow_max_distance = 165.0
-	sun.light_color = Color(1.0, 0.93, 0.81)
-	sun.light_energy = 1.52
+	sun.shadow_blur = 0.85
+	sun.directional_shadow_max_distance = 135.0
+	sun.light_color = Color(1.0, 0.93, 0.80)
+	sun.light_energy = 1.55
 	sun.rotation_degrees = Vector3(-35.0, -44.0, 0.0)
 	add_child(sun)
 
@@ -758,6 +785,9 @@ func _build_terrain() -> void:
 	terrain_smat.set_shader_parameter("sand_normal", s_maps.get("nor_gl"))
 	terrain_smat.set_shader_parameter("sand_rough", s_maps.get("rough"))
 	terrain_smat.set_shader_parameter("hex_tint_lut", hex_tint_lut_tex)
+	if coast_sdf_tex:
+		terrain_smat.set_shader_parameter("coast_sdf_tex", coast_sdf_tex)
+	terrain_smat.set_shader_parameter("terrain_half_extents", Vector2(_hm_half_x, _hm_half_z))
 	terrain_smat.set_shader_parameter("water_level", WATER_Y)
 	terrain_smat.set_shader_parameter("uv_scale", 1.25)
 	terrain_smat.set_shader_parameter("rock_triplanar_scale", 0.34)
@@ -784,16 +814,20 @@ func _build_water() -> void:
 
 	water_smat = ShaderMaterial.new()
 	water_smat.shader = load("res://shaders/pbr_river_water.gdshader") as Shader
+	if terrain_heightmap_tex:
+		water_smat.set_shader_parameter("terrain_heightmap_tex", terrain_heightmap_tex)
 	water_smat.set_shader_parameter("hex_tint_lut", hex_tint_lut_tex)
-	water_smat.set_shader_parameter("shallow_color", Color(0.173, 0.651, 0.643))  # #2CA6A4
-	water_smat.set_shader_parameter("deep_color", Color(0.071, 0.227, 0.369))     # #123A5E
-	water_smat.set_shader_parameter("horizon_ocean", Color(0.055, 0.195, 0.335))
-	water_smat.set_shader_parameter("foam_color", Color(0.95, 0.98, 0.99))
-	water_smat.set_shader_parameter("depth_min", 0.18)
-	water_smat.set_shader_parameter("depth_max", 2.65)
-	water_smat.set_shader_parameter("foam_width", 0.18)
-	water_smat.set_shader_parameter("water_roughness", 0.08)
-	water_smat.set_shader_parameter("wave_strength", 0.22)
+	water_smat.set_shader_parameter("terrain_half_extents", Vector2(_hm_half_x, _hm_half_z))
+	water_smat.set_shader_parameter("water_level", WATER_Y)
+	water_smat.set_shader_parameter("shallow_color", Color(0.141, 0.616, 0.600))  # #249D99
+	water_smat.set_shader_parameter("deep_color", Color(0.035, 0.173, 0.286))     # #092C49
+	water_smat.set_shader_parameter("horizon_ocean", Color(0.025, 0.135, 0.245))
+	water_smat.set_shader_parameter("foam_color", Color(0.92, 0.96, 0.98))
+	water_smat.set_shader_parameter("depth_min", 0.14)
+	water_smat.set_shader_parameter("depth_max", 2.45)
+	water_smat.set_shader_parameter("foam_width", 0.11)
+	water_smat.set_shader_parameter("water_roughness", 0.12)
+	water_smat.set_shader_parameter("wave_strength", 0.20)
 	water_smat.set_shader_parameter("sun_dir", (-sun.global_transform.basis.z).normalized() if sun else Vector3(0.56, 0.59, 0.58))
 	water_smat.set_shader_parameter("cloud_shadow_strength", 0.22)
 	water_smat.set_shader_parameter("hex_grid_opacity", 0.0)
@@ -817,15 +851,15 @@ func _build_waterfall() -> void:
 	var upper_dir := (upper_c1 - upper_c0).normalized()
 	var upper_pool := MeshInstance3D.new()
 	var uplane := PlaneMesh.new()
-	uplane.size = Vector2(2.4, upper_len)
+	uplane.size = Vector2(1.85, upper_len)
 	upper_pool.mesh = uplane
-	upper_pool.position = Vector3(upper_mid.x, top_y, upper_mid.y)
+	upper_pool.position = Vector3(upper_mid.x, top_y - 0.14, upper_mid.y)
 	upper_pool.rotation.y = atan2(upper_dir.x, upper_dir.y)
 	upper_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var up_mat := StandardMaterial3D.new()
-	up_mat.albedo_color = Color(0.24, 0.74, 0.74, 0.90)
-	up_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	up_mat.roughness = 0.16
+	up_mat.albedo_color = Color(0.14, 0.56, 0.56)
+	up_mat.roughness = 0.12
+	up_mat.metallic = 0.06
 	up_mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	upper_pool.material_override = up_mat
 	add_child(upper_pool)
@@ -1075,11 +1109,11 @@ func _populate_all_625_hex_biotopes() -> void:
 	var rocks01_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("coast_rocks_01.glb"))
 	var rocks02_raw := _extract_mesh_and_aabb(_polyhaven_mesh_abs("coast_rocks_02.glb"))
 
-	# Snow-capped alpine photogrammetry peak variants (preserve real UV Albedo+Normal+ARM + snow > 4.2m)
-	var peak_a_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(peak_a_raw["mesh"], 1.0, Color(0.76, 0.80, 0.88))
-	var peak_b_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(peak_b_raw["mesh"], 1.0, Color(0.78, 0.81, 0.88))
-	var peak_c_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(peak_c_raw["mesh"], 1.0, Color(0.74, 0.78, 0.86))
-	var rocks01_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(rocks01_raw["mesh"], 1.0, Color(0.80, 0.82, 0.88))
+	# Snow-capped alpine photogrammetry peak variants (warm sunlit bronze-slate granite + cavity-nested snow!)
+	var peak_a_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(peak_a_raw["mesh"], 1.0, Color(0.76, 0.71, 0.66))
+	var peak_b_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(peak_b_raw["mesh"], 1.0, Color(0.78, 0.72, 0.67))
+	var peak_c_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(peak_c_raw["mesh"], 1.0, Color(0.74, 0.69, 0.64))
+	var rocks01_mtn_mesh := _make_photogrammetry_rock_shader_from_mesh(rocks01_raw["mesh"], 1.0, Color(0.74, 0.70, 0.65))
 
 	# Non-snow jagged photogrammetry cliff walls for L1->L2 plateau escarpments & waterfall gorge
 	var cliff01_wall_mesh := _make_photogrammetry_rock_shader_from_mesh(cliff01_raw["mesh"], 0.0, Color(0.92, 0.90, 0.86))
@@ -1202,9 +1236,12 @@ func _populate_all_625_hex_biotopes() -> void:
 
 	# GPU-Instanced Transform Arrays for ALL 625 Hexes!
 	var oak_xf: Array[Transform3D] = []
+	var oak_colors: Array[Color] = []
 	var swamp_oak_xf: Array[Transform3D] = []
 	var birch_xf: Array[Transform3D] = []
+	var birch_colors: Array[Color] = []
 	var fir_xf: Array[Transform3D] = []
+	var fir_colors: Array[Color] = []
 	var island_tree_xf: Array[Transform3D] = []
 	var boulder_xf: Array[Transform3D] = []
 	var fern_xf: Array[Transform3D] = []
@@ -1292,41 +1329,35 @@ func _populate_all_625_hex_biotopes() -> void:
 			"alpine_massif":
 				_record_obstacle(cx, cz, 2.45, "alpine_massif")
 				var base_y := terrain_height(cx, cz)
-				# Center massif hexes (q=9..14) rise tallest (+6.4m..+8.2m visible above base); flanks step down (+4.5m..+6.2m)
+				# Civitas #108: Uniform scale 0.90-1.12, shared ridge azimuth +-12 deg along northern arc, burial 0.65 m!
 				var center_factor := 1.0 - clampf(absf(float(q) - 11.5) / 6.5, 0.0, 1.0)
-				var sink_y := 1.10
-				var peak_h := (lerpf(4.5, 8.2, center_factor) + sink_y) * rng.randf_range(0.93, 1.08)
-				var peak_w := rng.randf_range(8.2, 11.4)
-				var peak_d := rng.randf_range(7.2, 9.8)
-				var yaw := rng.randf_range(0.0, TAU)
-				var pitch_tilt := rng.randf_range(-0.08, 0.08)
-				var roll_tilt := rng.randf_range(-0.08, 0.08)
-				var rot_m := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch_tilt) * Basis(Vector3.FORWARD, roll_tilt)
+				# Natural twin-summit ridge undulation so adjacent peaks form dramatic mountain silhouettes
+				var ridge_wave := 0.5 + 0.5 * sin(float(q) * 1.35)
+				var u_scale := clampf(lerpf(0.90, 1.12, center_factor * 0.72 + ridge_wave * 0.28), 0.90, 1.12)
+				var arc_yaw := deg_to_rad(clampf((float(q) - 11.5) * -1.4, -8.0, 8.0) + rng.randf_range(-12.0, 12.0))
+				var pitch_tilt := deg_to_rad(rng.randf_range(-3.0, 3.0))
+				var roll_tilt := deg_to_rad(rng.randf_range(-3.0, 3.0))
+				var rot_m := Basis(Vector3.UP, arc_yaw) * Basis(Vector3.RIGHT, pitch_tilt) * Basis(Vector3.FORWARD, roll_tilt)
+				var z_stagger := rng.randf_range(-0.85, 0.85)
+				var massif_xf := Transform3D(rot_m.scaled(Vector3.ONE * u_scale), Vector3(cx, base_y - 1.55, cz + z_stagger))
 				var m_kind := (q * 3 + r) % 3
 				if m_kind == 0:
-					var sc := Vector3(peak_w / maxf(pa_sz.x, 0.1), peak_h / maxf(pa_sz.y, 0.1), peak_d / maxf(pa_sz.z, 0.1))
-					peak_a_mtn_xf.append(Transform3D(rot_m.scaled(sc), Vector3(cx, base_y - sink_y, cz)))
+					peak_a_mtn_xf.append(massif_xf)
 				elif m_kind == 1:
-					var sc := Vector3(peak_w / maxf(pb_sz.x, 0.1), peak_h / maxf(pb_sz.y, 0.1), peak_d / maxf(pb_sz.z, 0.1))
-					peak_b_mtn_xf.append(Transform3D(rot_m.scaled(sc), Vector3(cx, base_y - sink_y, cz)))
+					peak_b_mtn_xf.append(massif_xf)
 				else:
-					var sc := Vector3(peak_w / maxf(pc_sz.x, 0.1), peak_h / maxf(pc_sz.y, 0.1), peak_d / maxf(pc_sz.z, 0.1))
-					peak_c_mtn_xf.append(Transform3D(rot_m.scaled(sc), Vector3(cx, base_y - sink_y, cz)))
+					peak_c_mtn_xf.append(massif_xf)
 
-				# Interlocking rocky foothill crag skirt (coast_rocks_01 + secondary peak shoulder)
-				var b_ang := rng.randf_range(-0.7, 0.7) + PI * 0.5
-				var bx := cx + cos(b_ang) * rng.randf_range(1.6, 2.8)
-				var bz := cz + sin(b_ang) * rng.randf_range(1.4, 2.4)
-				var bh := (peak_h - sink_y) * rng.randf_range(0.42, 0.58)
-				var bw := rng.randf_range(6.4, 8.6)
-				var bd := rng.randf_range(5.4, 7.4)
-				var b_rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU))
-				if (q + r) % 2 == 0:
-					var scb := Vector3(bw / maxf(pc_sz.x, 0.1), bh / maxf(pc_sz.y, 0.1), bd / maxf(pc_sz.z, 0.1))
-					peak_c_mtn_xf.append(Transform3D(b_rot.scaled(scb), Vector3(bx, terrain_height(bx, bz) - 0.85, bz)))
-				else:
-					var scb := Vector3(bw / maxf(r01_sz.x, 0.1), (bh * 0.65) / maxf(r01_sz.y, 0.1), bd / maxf(r01_sz.z, 0.1))
-					rocks01_mtn_xf.append(Transform3D(b_rot.scaled(scb), Vector3(bx, terrain_height(bx, bz) - 0.85, bz)))
+				# Subtle grounded rocky talus apron on southern foothills (low profile, zero spikes!)
+				var b_ang := rng.randf_range(-0.55, 0.55) + PI * 0.5
+				var bx := cx + cos(b_ang) * rng.randf_range(2.6, 3.8)
+				var bz := cz + sin(b_ang) * rng.randf_range(2.2, 3.2)
+				var bw := rng.randf_range(5.4, 7.2)
+				var bd := rng.randf_range(4.4, 5.8)
+				var bh := rng.randf_range(1.15, 1.65)
+				var b_rot := Basis(Vector3.UP, arc_yaw + rng.randf_range(-0.35, 0.35))
+				var scb := Vector3(bw / maxf(r01_sz.x, 0.1), bh / maxf(r01_sz.y, 0.1), bd / maxf(r01_sz.z, 0.1))
+				rocks01_mtn_xf.append(Transform3D(b_rot.scaled(scb), Vector3(bx, terrain_height(bx, bz) - 0.70, bz)))
 
 			"alpine_meadow":
 				for i in range(8):
@@ -1407,15 +1438,17 @@ func _populate_all_625_hex_biotopes() -> void:
 					reed_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.75, 1.08)), Vector3(gx, terrain_height(gx, gz) - 0.04, gz)))
 
 			"lush_jungle":
-				var j_pts := _sample_hex_tree_cluster(cx, cz, 5 if (q + r) % 2 == 0 else 4, 1.35, 0.62, rng)
+				var j_cnt := rng.randi_range(12, 16)
+				var j_pts := _sample_hex_tree_cluster(cx, cz, j_cnt, 1.95, 0.42, rng)
 				for pt in j_pts:
-					var target_h := rng.randf_range(2.25, 2.85)
+					var target_h := rng.randf_range(1.45, 2.18)
 					var sc := target_h / isl_h
-					island_tree_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc * rng.randf_range(0.92, 1.08), sc, sc * rng.randf_range(0.92, 1.08))), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.08, pt.y)))
-					_record_obstacle(pt.x, pt.y, 0.30 + 0.42, "jungle_tree")
-				for i in range(3):
+					var j_rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.08, 0.08)) * Basis(Vector3.FORWARD, rng.randf_range(-0.08, 0.08))
+					island_tree_xf.append(Transform3D(j_rot.scaled(Vector3(sc * rng.randf_range(0.92, 1.08), sc, sc * rng.randf_range(0.92, 1.08))), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.06, pt.y)))
+					_record_obstacle(pt.x, pt.y, 0.24 + 0.36, "jungle_tree")
+				for i in range(4):
 					var a := rng.randf_range(0.0, TAU)
-					var rad := 1.45 * sqrt(rng.randf())
+					var rad := 1.65 * sqrt(rng.randf())
 					var gx := cx + cos(a) * rad
 					var gz := cz + sin(a) * rad
 					var gy := terrain_height(gx, gz)
@@ -1425,25 +1458,30 @@ func _populate_all_625_hex_biotopes() -> void:
 						fern_xf.append(Transform3D(f_bas, Vector3(gx, gy - 0.04, gz) + f_bas * f_off))
 
 			"nordic_pine_forest":
-				var pine_n := 6 if (q + r) % 2 == 0 else 5
-				if (q * 3 + r) % 5 == 0:
-					pine_n = 7
-				var p_pts := _sample_hex_tree_cluster(cx, cz, pine_n, 1.38, 0.58, rng)
+				var pine_n := rng.randi_range(13, 18)
+				var p_pts := _sample_hex_tree_cluster(cx, cz, pine_n, 1.95, 0.42, rng)
 				for pt in p_pts:
-					var target_h := rng.randf_range(2.55, 3.35)
+					var target_h := rng.randf_range(1.50, 2.22)
 					var sc := target_h / fir_h
-					fir_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc * rng.randf_range(0.92, 1.08), sc, sc * rng.randf_range(0.92, 1.08))), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.08, pt.y)))
-					_record_obstacle(pt.x, pt.y, 0.28 + 0.40, "pine")
+					var p_rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.07, 0.07)) * Basis(Vector3.FORWARD, rng.randf_range(-0.07, 0.07))
+					fir_xf.append(Transform3D(p_rot.scaled(Vector3(sc * rng.randf_range(0.92, 1.08), sc, sc * rng.randf_range(0.92, 1.08))), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.06, pt.y)))
+					var cv := rng.randf_range(0.86, 1.14)
+					fir_colors.append(Color(cv * rng.randf_range(0.94, 1.04), cv * rng.randf_range(0.96, 1.06), cv * rng.randf_range(0.92, 1.04)))
+					_record_obstacle(pt.x, pt.y, 0.22 + 0.34, "pine")
 
 			"autumn_birch_grove":
-				var b_pts := _sample_hex_tree_cluster(cx, cz, 6 if (q + r) % 2 == 0 else 5, 1.32, 0.54, rng)
+				var b_cnt := rng.randi_range(12, 17)
+				var b_pts := _sample_hex_tree_cluster(cx, cz, b_cnt, 1.95, 0.42, rng)
 				for pt in b_pts:
-					var sc := rng.randf_range(0.38, 0.46)
-					birch_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.94, 1.10), sc)), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.07, pt.y)))
-					_record_obstacle(pt.x, pt.y, 0.26 + 0.40, "birch")
+					var sc := rng.randf_range(0.32, 0.46)
+					var b_rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.08, 0.08)) * Basis(Vector3.FORWARD, rng.randf_range(-0.08, 0.08))
+					birch_xf.append(Transform3D(b_rot.scaled(Vector3(sc, sc * rng.randf_range(0.92, 1.10), sc)), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.06, pt.y)))
+					var cv := rng.randf_range(0.88, 1.14)
+					birch_colors.append(Color(cv * rng.randf_range(0.96, 1.06), cv * rng.randf_range(0.90, 1.06), cv * rng.randf_range(0.84, 1.00)))
+					_record_obstacle(pt.x, pt.y, 0.22 + 0.34, "birch")
 				for i in range(4):
 					var a := rng.randf_range(0.0, TAU)
-					var rad := 1.65 * sqrt(rng.randf())
+					var rad := 1.75 * sqrt(rng.randf())
 					var gx := cx + cos(a) * rad
 					var gz := cz + sin(a) * rad
 					var gy := terrain_height(gx, gz)
@@ -1451,14 +1489,18 @@ func _populate_all_625_hex_biotopes() -> void:
 						grass_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.76, 1.05)), Vector3(gx, gy - 0.03, gz)))
 
 			"oak_woodland":
-				var o_pts := _sample_hex_tree_cluster(cx, cz, 6 if (q + r) % 2 == 0 else 5, 1.32, 0.56, rng)
+				var o_cnt := rng.randi_range(12, 17)
+				var o_pts := _sample_hex_tree_cluster(cx, cz, o_cnt, 1.95, 0.42, rng)
 				for pt in o_pts:
-					var sc := rng.randf_range(0.38, 0.45)
-					oak_xf.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.94, 1.08), sc)), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.07, pt.y)))
-					_record_obstacle(pt.x, pt.y, 0.28 + 0.40, "oak")
+					var sc := rng.randf_range(0.32, 0.46)
+					var o_rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.08, 0.08)) * Basis(Vector3.FORWARD, rng.randf_range(-0.08, 0.08))
+					oak_xf.append(Transform3D(o_rot.scaled(Vector3(sc, sc * rng.randf_range(0.92, 1.08), sc)), Vector3(pt.x, terrain_height(pt.x, pt.y) - 0.06, pt.y)))
+					var cv := rng.randf_range(0.86, 1.14)
+					oak_colors.append(Color(cv * rng.randf_range(0.92, 1.06), cv * rng.randf_range(0.96, 1.06), cv * rng.randf_range(0.88, 1.02)))
+					_record_obstacle(pt.x, pt.y, 0.22 + 0.34, "oak")
 				for i in range(4):
 					var a := rng.randf_range(0.0, TAU)
-					var rad := 1.65 * sqrt(rng.randf())
+					var rad := 1.75 * sqrt(rng.randf())
 					var gx := cx + cos(a) * rad
 					var gz := cz + sin(a) * rad
 					var gy := terrain_height(gx, gz)
@@ -1665,10 +1707,10 @@ func _populate_all_625_hex_biotopes() -> void:
 	_create_multimesh(cliff01_wall_mesh, cliff01_wall_xf, true)
 	_create_multimesh(cliff02_wall_mesh, cliff02_wall_xf, true)
 	_create_multimesh(rocks02_wall_mesh, rocks02_wall_xf, true)
-	_create_multimesh(oak_info["mesh"], oak_xf, true)
+	_create_multimesh(oak_info["mesh"], oak_xf, true, oak_colors)
 	_create_multimesh(swamp_oak_info["mesh"], swamp_oak_xf, true)
-	_create_multimesh(birch_info["mesh"], birch_xf, true)
-	_create_multimesh(fir_info["mesh"], fir_xf, true)
+	_create_multimesh(birch_info["mesh"], birch_xf, true, birch_colors)
+	_create_multimesh(fir_info["mesh"], fir_xf, true, fir_colors)
 	_create_multimesh(island_tree_info["mesh"], island_tree_xf, true)
 	_create_multimesh(boulder_info["mesh"], boulder_xf, false)
 	_create_multimesh(gold_info["mesh"], gold_xf, true)
@@ -2294,9 +2336,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_2:
 				_jump_interactive_preset("tactical", false)
 			KEY_3:
-				_jump_interactive_preset("plateau_gold", false)
+				_jump_interactive_preset("alpine_close", false)
 			KEY_4:
-				_jump_interactive_preset("valley_wine", false)
+				_jump_interactive_preset("coast_valley", false)
 			KEY_ESCAPE:
 				get_tree().quit(0)
 

@@ -1,32 +1,34 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// MS5B True AAA Forward+ Ocean & River Shader
-// OPAQUE pipeline with screen_texture refraction so Godot 4.7 Forward+ SSR (Screen-Space Reflections)
-// reflects the photogrammetry alpine peaks, cliffs, trees, and sky directly on the ocean & river!
-// Turquoise (#2CA6A4) shallows -> Deep Marine (#123A5E) ocean + Dual-Layer Animated Wave Normals
-// + Fresnel Sky Reflection + Sun Specular Glint + Animated Shoreline Foam + Drifting Cloud Shadows
-uniform sampler2D depth_texture  : hint_depth_texture, filter_linear_mipmap;
-uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
-uniform sampler2D hex_tint_lut   : filter_nearest, repeat_disable;
+// Civitas #108 — True Opaque-Pipeline Forward+ SSR Ocean & River Shader
+// ZERO hint_screen_texture / ZERO hint_depth_texture -> stays in Godot 4.7 Forward+ OPAQUE pass
+// so Screen-Space Reflections (SSR) genuinely reflect alpine massifs, cliffs, forests & sky!
+// Uses exact baked 241x241 float32 terrain_heightmap_tex for bathymetry depth:
+// Deep teal (#249D99) shallows -> rich deep navy (#092C49) ocean + dual-layer animated wave normals
+// + warm golden sun-glint + delicate soft shoreline foam (width = 0.11 m).
+uniform sampler2D terrain_heightmap_tex : filter_linear, repeat_disable;
+uniform sampler2D hex_tint_lut          : filter_linear, repeat_disable;
+uniform vec2 terrain_half_extents = vec2(68.0, 58.0);
+uniform float water_level = -0.22;
 
-uniform vec3 shallow_color : source_color = vec3(0.173, 0.651, 0.643); // #2CA6A4
-uniform vec3 deep_color    : source_color = vec3(0.071, 0.227, 0.369); // #123A5E
-uniform vec3 horizon_ocean : source_color = vec3(0.055, 0.195, 0.335);
-uniform vec3 foam_color    : source_color = vec3(0.95, 0.98, 0.99);
-uniform float depth_min = 0.18;
-uniform float depth_max = 2.65;
-uniform float foam_width = 0.18;
-uniform float water_roughness = 0.08;
-uniform float wave_strength = 0.22;
-uniform float flow_speed = 0.32;
+uniform vec3 shallow_color : source_color = vec3(0.141, 0.616, 0.600); // #249D99
+uniform vec3 deep_color    : source_color = vec3(0.035, 0.173, 0.286); // #092C49
+uniform vec3 horizon_ocean : source_color = vec3(0.025, 0.135, 0.245);
+uniform vec3 foam_color    : source_color = vec3(0.92, 0.96, 0.98);
+uniform float depth_min = 0.14;
+uniform float depth_max = 2.45;
+uniform float foam_width = 0.11;
+uniform float water_roughness = 0.14;
+uniform float wave_strength = 0.20;
+uniform float flow_speed = 0.30;
 uniform vec3 sun_dir = vec3(0.56, 0.59, 0.58);
 uniform float cloud_shadow_strength = 0.22;
 
 uniform float hex_grid_opacity : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 hex_line_color : source_color = vec3(1.0, 0.94, 0.72);
 uniform float hex_radius = 2.6;
-uniform float hex_line_width = 0.062;
+uniform float hex_line_width = 0.056;
 
 const float SQRT3 = 1.73205080757;
 const float HEX_DX = 4.50333209968;
@@ -57,11 +59,29 @@ float cloud_fbm(vec2 p) {
 	return 0.65 * value_noise(p) + 0.35 * value_noise(p * 2.05 + vec2(4.2, 1.7));
 }
 
-// Dual-layer animated wave heightfield (broad swells + crisp sunlit ripples)
 float water_height(vec2 p, float t) {
 	vec2 p1 = p * 0.72 + vec2(-t * flow_speed, t * flow_speed * 0.44);
 	vec2 p2 = p * 2.25 + vec2(t * flow_speed * 0.56, -t * flow_speed * 0.68);
 	return value_noise(p1) * 0.58 + value_noise(p2) * 0.42 + 0.10 * sin(p.x * 2.4 + t * 1.9 + p.y * 1.6);
+}
+
+float sample_bed_height(vec2 world_xz) {
+	vec2 hm_uv = (world_xz + terrain_half_extents) / (terrain_half_extents * 2.0);
+	if (hm_uv.x < 0.0 || hm_uv.x > 1.0 || hm_uv.y < 0.0 || hm_uv.y > 1.0) {
+		return -3.20;
+	}
+	return texture(terrain_heightmap_tex, hm_uv).r;
+}
+
+float sample_swamp_smooth(vec2 world_xz) {
+	float ro_f = (world_xz.y + HEX_Z0) / HEX_DZ;
+	float odd_shift = 0.25 - 0.25 * cos(ro_f * 3.14159265);
+	float qo_f = (world_xz.x + HEX_X0) / HEX_DX - odd_shift;
+	vec2 lut_uv = (vec2(qo_f, ro_f) + vec2(0.5)) / 25.0;
+	if (lut_uv.x < 0.0 || lut_uv.x > 1.0 || lut_uv.y < 0.0 || lut_uv.y > 1.0) {
+		return 0.0;
+	}
+	return texture(hex_tint_lut, lut_uv).a;
 }
 
 vec4 world_to_hex_info(vec2 world_xz) {
@@ -99,90 +119,83 @@ vec4 world_to_hex_info(vec2 world_xz) {
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	VERTEX.y += 0.015 * sin(v_world_pos.x * 1.15 + TIME * 1.45) * cos(v_world_pos.z * 1.35 - TIME * 1.15);
+	VERTEX.y += 0.014 * sin(v_world_pos.x * 1.15 + TIME * 1.45) * cos(v_world_pos.z * 1.35 - TIME * 1.15);
 }
 
 void fragment() {
 	float t = TIME;
-	float eps = 0.068;
+	float eps = 0.070;
 	float h0 = water_height(v_world_pos.xz, t);
 	float hx = water_height(v_world_pos.xz + vec2(eps, 0.0), t);
 	float hz = water_height(v_world_pos.xz + vec2(0.0, eps), t);
 
 	vec3 ripple_nrm = normalize(vec3((h0 - hx) * wave_strength / eps, 1.0, (h0 - hz) * wave_strength / eps));
 	NORMAL_MAP = vec3(ripple_nrm.x * 0.5 + 0.5, ripple_nrm.z * 0.5 + 0.5, ripple_nrm.y * 0.5 + 0.5);
-	NORMAL_MAP_DEPTH = 0.55;
+	NORMAL_MAP_DEPTH = 0.52;
 
-	// Reconstruct vertical water depth from depth buffer
-	float raw_depth = texture(depth_texture, SCREEN_UV).r;
-	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, raw_depth);
-	vec4 view_pos = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
-	view_pos.xyz /= view_pos.w;
-	vec4 world_bed = INV_VIEW_MATRIX * vec4(view_pos.xyz, 1.0);
-	float vertical_depth = max(0.0, v_world_pos.y - world_bed.y);
-
+	// Exact baked heightmap bathymetry depth (100% opaque -> Forward+ SSR enabled!)
+	float bed_y = sample_bed_height(v_world_pos.xz);
+	float vertical_depth = max(0.0, water_level - bed_y);
 	float depth_factor = smoothstep(depth_min, depth_max, vertical_depth);
 
-	vec4 hinfo = world_to_hex_info(v_world_pos.xz);
-	float w_swamp = 0.0;
-	if (hinfo.w > 0.5) {
-		w_swamp = texelFetch(hex_tint_lut, ivec2(int(hinfo.x), int(hinfo.y)), 0).a;
-	}
-	vec3 eff_shallow = mix(shallow_color, vec3(0.10, 0.32, 0.24), w_swamp * 0.88);
-	vec3 eff_deep = mix(deep_color, vec3(0.04, 0.14, 0.12), w_swamp * 0.88);
+	float w_swamp = sample_swamp_smooth(v_world_pos.xz);
+	vec3 eff_shallow = mix(shallow_color, vec3(0.09, 0.28, 0.22), w_swamp * 0.85);
+	vec3 eff_deep = mix(deep_color, vec3(0.03, 0.12, 0.10), w_swamp * 0.85);
 
-	// Physical Beer-Lambert absorption + refracted shallow riverbed via screen_texture (keeps shader OPAQUE for SSR!)
-	vec2 refract_uv = clamp(SCREEN_UV + ripple_nrm.xz * 0.008 * (1.0 - depth_factor), vec2(0.002), vec2(0.998));
-	vec3 bed_col = texture(screen_texture, refract_uv).rgb;
-	float opacity = clamp(mix(0.42, 0.96, depth_factor), 0.35, 0.98);
+	// Warm sunlit sandy-bed tint peeking softly through very shallow water (< 0.35 m)
+	vec3 shallow_bed = vec3(0.56, 0.58, 0.44);
+	float shallow_clarity = (1.0 - smoothstep(0.02, 0.42, vertical_depth)) * (1.0 - w_swamp * 0.85);
 	vec3 water_tint = mix(eff_shallow, eff_deep, depth_factor);
+	water_tint = mix(water_tint, shallow_bed * 0.55 + eff_shallow * 0.55, shallow_clarity * 0.45);
 
 	float dist_from_center = length(v_world_pos.xz);
-	float outer_ocean = smoothstep(66.0, 145.0, dist_from_center);
-	water_tint = mix(water_tint, horizon_ocean, outer_ocean * 0.85);
-	opacity = max(opacity, outer_ocean * 0.98);
+	float outer_ocean = smoothstep(64.0, 145.0, dist_from_center);
+	vec3 body_col = mix(water_tint, horizon_ocean, outer_ocean * 0.85);
 
-	vec3 body_col = mix(bed_col * mix(vec3(1.0), eff_shallow * 1.45, 0.55), water_tint, opacity);
-
-	// Crisp Fresnel sky sheen complementing Forward+ SSR reflections
+	// Subtle Fresnel sky sheen complementing true Forward+ SSR reflections
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	body_col = mix(body_col, vec3(0.56, 0.78, 0.92), fresnel * 0.34);
+	body_col = mix(body_col, vec3(0.46, 0.68, 0.86), fresnel * 0.26);
 
 	// Drifting soft cloud shadows matching terrain
 	vec2 cloud_uv = v_world_pos.xz * 0.024 + vec2(t * 0.012, t * 0.006);
 	float cloud_mask = smoothstep(0.46, 0.72, cloud_fbm(cloud_uv));
 	body_col *= mix(vec3(1.0), vec3(0.76, 0.83, 0.92), cloud_mask * cloud_shadow_strength);
 
-	// Warm sun-glint specular sparkles across dual-layer wave crests
+	// Warm golden sun-glint specular sparkles across wave crests
 	vec3 world_view = normalize(CAMERA_POSITION_WORLD - v_world_pos);
 	vec3 half_vec = normalize(normalize(sun_dir) + world_view);
 	float spec_broad = pow(max(dot(ripple_nrm, half_vec), 0.0), 56.0);
 	float sparkle_noise = value_noise(v_world_pos.xz * 3.8 + vec2(t * 0.9, -t * 0.7));
-	float spec_glint = pow(max(dot(ripple_nrm, half_vec), 0.0), 160.0) * smoothstep(0.45, 0.85, sparkle_noise);
+	float spec_glint = pow(max(dot(ripple_nrm, half_vec), 0.0), 165.0) * smoothstep(0.48, 0.86, sparkle_noise);
 	float sun_vis = 1.0 - cloud_mask * 0.65;
-	vec3 glint_col = vec3(1.0, 0.94, 0.78) * (spec_broad * 0.30 + spec_glint * 1.10) * sun_vis * (1.0 - w_swamp * 0.85);
+	vec3 glint_col = vec3(1.0, 0.93, 0.76) * (spec_broad * 0.26 + spec_glint * 0.95) * sun_vis * (1.0 - w_swamp * 0.85);
 
-	// Animated shoreline foam hugging coast and riverbanks
-	float foam_noise = value_noise(v_world_pos.xz * 3.8 + vec2(t * 0.38, -t * 0.24));
-	float wave_lap = sin(vertical_depth * 22.0 - t * 2.6) * 0.5 + 0.5;
-	float foam_edge = 1.0 - smoothstep(0.01, foam_width, vertical_depth);
-	float shore_foam = foam_edge * smoothstep(0.28, 0.72, foam_noise + foam_edge * 0.42 + wave_lap * 0.16);
-	shore_foam *= (1.0 - w_swamp * 0.75) * (1.0 - outer_ocean);
+	// Delicate soft shoreline foam (width 0.11 m, zero synthetic harsh white ring!)
+	float foam_noise = value_noise(v_world_pos.xz * 4.2 + vec2(t * 0.35, -t * 0.22));
+	float wave_lap = sin(vertical_depth * 26.0 - t * 2.4) * 0.5 + 0.5;
+	float foam_edge = (1.0 - smoothstep(0.005, foam_width, vertical_depth)) * smoothstep(0.0, 0.02, vertical_depth);
+	float shore_foam = foam_edge * smoothstep(0.42, 0.84, foam_noise + wave_lap * 0.22);
+	shore_foam *= (1.0 - w_swamp * 0.80) * (1.0 - outer_ocean);
 
-	vec3 final_col = mix(body_col, foam_color, clamp(shore_foam * 0.82, 0.0, 0.84));
+	vec3 final_col = mix(body_col, foam_color, clamp(shore_foam * 0.58, 0.0, 0.62));
 	vec3 em_col = glint_col;
 
-	if (hex_grid_opacity > 0.001 && hinfo.w > 0.5) {
-		float edge_dist = abs(hinfo.z);
-		float aa = max(fwidth(hinfo.z) * 1.15, 0.018);
-		float hmask = (1.0 - smoothstep(hex_line_width - aa, hex_line_width + aa, edge_dist)) * hex_grid_opacity * 0.76;
-		final_col = mix(final_col, hex_line_color, hmask);
-		em_col += hex_line_color * hmask * 0.20;
+	// Subtle terrain-aware hex grid faded gently over deeper water
+	if (hex_grid_opacity > 0.001) {
+		vec4 hinfo = world_to_hex_info(v_world_pos.xz);
+		if (hinfo.w > 0.5) {
+			float edge_dist = abs(hinfo.z);
+			float aa = max(fwidth(hinfo.z) * 1.25, 0.018);
+			float deep_fade = mix(0.58, 0.26, depth_factor);
+			float hmask = (1.0 - smoothstep(hex_line_width - aa, hex_line_width + aa, edge_dist)) * hex_grid_opacity * deep_fade;
+			final_col = mix(final_col, hex_line_color, hmask);
+			em_col += hex_line_color * hmask * 0.14;
+		}
 	}
 
 	ALBEDO = final_col;
 	EMISSION = em_col;
-	ROUGHNESS = mix(water_roughness, 0.46, shore_foam);
-	METALLIC = 0.04;
-	SPECULAR = mix(0.72, 0.35, shore_foam);
+	ROUGHNESS = mix(water_roughness, 0.42, shore_foam);
+	METALLIC = 0.08;
+	SPECULAR = mix(0.86, 0.35, shore_foam);
 }

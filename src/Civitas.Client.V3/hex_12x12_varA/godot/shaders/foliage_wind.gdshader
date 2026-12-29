@@ -12,10 +12,12 @@ uniform float wind_speed = 1.65;
 uniform float roughness_val = 0.72;
 
 varying float v_world_var;
+varying vec3 v_inst_col;
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_var = sin(wp.x * 0.55 + wp.z * 0.45) * 0.5 + 0.5;
+	v_inst_col = COLOR.rgb;
 	float gust = 0.70 + 0.45 * sin(TIME * 1.15 - wp.x * 0.20 - wp.z * 0.15);
 	float sway = sin(TIME * wind_speed + wp.x * 0.65 + wp.z * 0.55 + VERTEX.y * 0.6) * wind_strength * gust;
 	float h_w = clamp(VERTEX.y * 0.25, 0.0, 1.25);
@@ -28,8 +30,8 @@ void fragment() {
 	if (tex.a < alpha_scissor) {
 		discard;
 	}
-	vec3 tint_var = mix(vec3(0.82, 0.88, 0.78), vec3(1.20, 1.14, 0.94), v_world_var);
-	ALBEDO = tex.rgb * foliage_tint * tint_var;
+	vec3 tint_var = mix(vec3(0.84, 0.90, 0.80), vec3(1.18, 1.12, 0.94), v_world_var);
+	ALBEDO = tex.rgb * foliage_tint * tint_var * v_inst_col;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = 0.95;
 	ROUGHNESS = roughness_val;

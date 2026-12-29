@@ -29,6 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MESH_OUT = ROOT / "godot" / "assets" / "meshes"
 MANIFEST_OUT = ROOT / "hex-manifest-12x12.json"
 HEIGHTMAP_OUT = MESH_OUT / "terrain_heightmap.bin"
+COAST_SDF_OUT = MESH_OUT / "coast_sdf.bin"
+COAST_SDF_N = 512
 MESH_OUT.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
@@ -628,6 +630,71 @@ def save_heightmap_bin():
     print(f"[HEIGHTMAP] Saved {TERRAIN_GRID_N+1}x{TERRAIN_GRID_N+1} float32 -> {HEIGHTMAP_OUT.name} ({HEIGHTMAP_OUT.stat().st_size // 1024} KB)")
 
 
+def save_coast_sdf_bin():
+    """
+    Bake a smooth 512x512 continuous coastline signed-distance field (positive inland,
+    negative in ocean) using spatial bucketing for fast exact evaluation.
+    """
+    cell_size = 8.0
+    buckets: dict[tuple[int, int], list[tuple[float, float]]] = {}
+    for cx, cz in LAND_CENTERS:
+        bx = int(math.floor(cx / cell_size))
+        bz = int(math.floor(cz / cell_size))
+        buckets.setdefault((bx, bz), []).append((cx, cz))
+
+    disc_r = 2.36
+    k = 1.65
+    inv_k = 1.0 / k
+    cutoff = disc_r + k * 8.0  # ~15.56 m
+    cutoff2 = cutoff * cutoff
+    search_cells = int(math.ceil(cutoff / cell_size))
+
+    flat = array.array('f')
+    step_x = (TERRAIN_HALF_X * 2.0) / float(COAST_SDF_N - 1)
+    step_z = (TERRAIN_HALF_Z * 2.0) / float(COAST_SDF_N - 1)
+
+    for iz in range(COAST_SDF_N):
+        gz = -TERRAIN_HALF_Z + iz * step_z
+        cbz = int(math.floor(gz / cell_size))
+        for ix in range(COAST_SDF_N):
+            gx = -TERRAIN_HALF_X + ix * step_x
+            cbx = int(math.floor(gx / cell_size))
+
+            min_d = 1e9
+            near_dists = []
+            for dz_c in range(-search_cells, search_cells + 1):
+                for dx_c in range(-search_cells, search_cells + 1):
+                    pts = buckets.get((cbx + dx_c, cbz + dz_c))
+                    if not pts:
+                        continue
+                    for cx, cz in pts:
+                        ddx = gx - cx
+                        ddz = gz - cz
+                        d2 = ddx * ddx + ddz * ddz
+                        if d2 < cutoff2:
+                            d = math.sqrt(d2) - disc_r
+                            near_dists.append(d)
+                            if d < min_d:
+                                min_d = d
+
+            if not near_dists:
+                sd_land = 16.0
+            else:
+                acc = 0.0
+                for d in near_dists:
+                    diff = (d - min_d) * inv_k
+                    if diff < 12.0:
+                        acc += math.exp(-diff)
+                sd_land = min_d - k * math.log(max(acc, 1e-9))
+
+            sd_land += 0.42 * fbm_noise(gx, gz)
+            # Positive inland, negative in ocean!
+            flat.append(-sd_land)
+
+    COAST_SDF_OUT.write_bytes(flat.tobytes())
+    print(f"[COAST_SDF] Saved {COAST_SDF_N}x{COAST_SDF_N} float32 -> {COAST_SDF_OUT.name} ({COAST_SDF_OUT.stat().st_size // 1024} KB)")
+
+
 # ---------------------------------------------------------------------------
 # Blender Helpers
 # ---------------------------------------------------------------------------
@@ -720,6 +787,23 @@ def build_terrain_25x25():
             f = bm.faces.new((v00, v01, v11, v10))
             f.smooth = True
 
+    # Precompute smooth biome centers for continuous vertex-color splat weights (ZERO discrete world_to_hex edges!)
+    dirt_hex_weights = []
+    rock_hex_centers = []
+    for rr in range(GRID_R):
+        for qq in range(GRID_Q):
+            b = HEX_GRID[rr][qq]
+            hcx, hcz = hex_center_xz(qq, rr)
+            if b == "swamp_marsh":
+                dirt_hex_weights.append((hcx, hcz, 0.80))
+            elif b in ("golden_wheatfield", "reed_wetland"):
+                dirt_hex_weights.append((hcx, hcz, 0.36))
+            elif b in ("nordic_pine_forest", "oak_woodland", "lush_jungle"):
+                dirt_hex_weights.append((hcx, hcz, 0.32))
+            elif b in ("rocky_crag_outcrop", "resource_gold_vein"):
+                rock_hex_centers.append((hcx, hcz, 0.56))
+                dirt_hex_weights.append((hcx, hcz, 0.20))
+
     bm.faces.ensure_lookup_table()
     for f in bm.faces:
         for loop in f.loops:
@@ -727,35 +811,30 @@ def build_terrain_25x25():
             gx, gz, gy = co.x, -co.y, co.z
             loop[uv_layer].uv = (gx / 3.6, gz / 3.6)
 
-            q, r = world_to_hex(gx, gz)
-            biome = HEX_GRID[r][q] if (0 <= q < GRID_Q and 0 <= r < GRID_R) else "coastal_bay_water"
             slope = terrain_normal_slope(gx, gz)
 
-            w_dirt = 0.0
+            # Smooth continuous rock weight: slope + smooth alpine SDF + soft radial crag proximity
             w_rock = smoothstep(0.15, 0.32, slope)
-            w_sand = 0.0
+            sd_alp = smooth_union_sdf(gx, gz, ALPINE_CENTERS, disc_r=2.15, k=1.25)
+            w_rock = max(w_rock, (1.0 - smoothstep(-0.6, 1.4, sd_alp)) * 0.90)
+            for rcx, rcz, rw in rock_hex_centers:
+                dd = math.hypot(gx - rcx, gz - rcz)
+                if dd < 3.6:
+                    w_rock = max(w_rock, rw * (1.0 - smoothstep(1.2, 3.5, dd)))
 
-            if biome in ("coastal_bay_water", "sandy_shore_cove"):
-                w_sand = 0.92
-            elif biome in ("river_valley", "sunlit_river_ford", "clear_pond_lilypad"):
-                w_sand = 1.0 - smoothstep(-0.28, 0.28, gy)
-            elif biome == "alpine_massif":
-                w_rock = max(w_rock, 0.92)
-            elif biome in ("rocky_crag_outcrop", "resource_gold_vein"):
-                w_rock = max(w_rock, 0.56)
-                w_dirt = 0.20
-            elif biome == "swamp_marsh":
-                w_dirt = 0.82
-            elif biome == "golden_wheatfield":
-                w_dirt = 0.36
-            elif biome in ("nordic_pine_forest", "oak_woodland", "lush_jungle"):
-                w_dirt = 0.34
-            elif biome == "reed_wetland":
-                w_dirt = 0.40
-                w_sand = 0.22
+            # Smooth continuous dirt weight: Gaussian-like radial blend across biome centers (ZERO hex stair-steps!)
+            w_dirt_acc = 0.0
+            w_dirt_norm = 0.0
+            for dcx, dcz, dw in dirt_hex_weights:
+                dd = math.hypot(gx - dcx, gz - dcz)
+                if dd < 4.2:
+                    t = 1.0 - smoothstep(0.8, 4.1, dd)
+                    w_dirt_acc += dw * t
+                    w_dirt_norm += t
+            w_dirt = (w_dirt_acc / max(w_dirt_norm, 1.0)) if w_dirt_norm > 0.0 else 0.0
 
-            if gy < WATER_Y + 0.24 and biome != "swamp_marsh":
-                w_sand = max(w_sand, 1.0 - smoothstep(WATER_Y - 0.10, WATER_Y + 0.28, gy))
+            # Smooth continuous sand weight (fallback; shader refines with domain-warped 512x512 coast_sdf!)
+            w_sand = 1.0 - smoothstep(WATER_Y - 0.08, WATER_Y + 0.30, gy)
 
             s = w_dirt + w_rock + w_sand
             if s > 1.0:
@@ -1015,6 +1094,14 @@ def build_hex_manifest():
             "half_z": TERRAIN_HALF_Z,
             "format": "float32_le",
         },
+        "coast_sdf": {
+            "file": "coast_sdf.bin",
+            "width": COAST_SDF_N,
+            "height": COAST_SDF_N,
+            "half_x": TERRAIN_HALF_X,
+            "half_z": TERRAIN_HALF_Z,
+            "format": "float32_le",
+        },
         "land_hex_count": land_count,
         "open_land_hex_count": open_land_count,
         "open_land_ratio": round(open_land_ratio, 4),
@@ -1049,7 +1136,7 @@ def build_hex_manifest():
 
 if __name__ == "__main__":
     save_heightmap_bin()
+    save_coast_sdf_bin()
     build_terrain_25x25()
-    build_alpine_massif_ridge()
     build_hex_manifest()
-    print("[DONE] MS5 25x25 Continent terrain, heightmap, smooth-shaded 12-hex alpine massif, and manifest generated.")
+    print("[DONE] Civitas #108 25x25 terrain, heightmap, 512x512 coast_sdf, and manifest generated.")

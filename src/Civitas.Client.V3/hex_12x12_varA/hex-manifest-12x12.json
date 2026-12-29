@@ -20,6 +20,14 @@
     "half_z": 58.0,
     "format": "float32_le"
   },
+  "coast_sdf": {
+    "file": "coast_sdf.bin",
+    "width": 512,
+    "height": 512,
+    "half_x": 68.0,
+    "half_z": 58.0,
+    "format": "float32_le"
+  },
   "land_hex_count": 285,
   "open_land_hex_count": 218,
   "open_land_ratio": 0.7649,
