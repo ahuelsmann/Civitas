@@ -1190,6 +1190,8 @@ func _populate_archetype_prop_rules(
 	is_24: bool
 ) -> void:
 	var count_scale := 0.72 if is_32 else (0.85 if is_24 else 1.0)
+	var is_europa := loader.is_europa()
+	var is_titan := loader.is_titan()
 	for rule_var in prop_rules:
 		if not (rule_var is Dictionary):
 			continue
@@ -1200,7 +1202,17 @@ func _populate_archetype_prop_rules(
 		var min_c := int(rule.get("minCount", 1))
 		var max_c := maxi(min_c, int(rule.get("maxCount", min_c)))
 		var raw_count := rng.randi_range(min_c, max_c)
-		var count := maxi(1, int(roundf(float(raw_count) * count_scale))) if raw_count > 0 else 0
+		var count := 0
+		if raw_count > 0:
+			# Sprint C: Europa & Titan "Weniger ist mehr" breathing room (~35-40% calmer vistas)
+			if is_europa and (asset_id == "europa-cryo-geyser" or asset_id == "biome-ice-arch" or asset_id == "biome-glacier-spire"):
+				var scaled := float(raw_count) * 0.58
+				count = int(floorf(scaled)) + (1 if rng.randf() < (scaled - floorf(scaled)) else 0)
+			elif is_titan and (asset_id == "titan-ice-crag" or asset_id == "biome-boulder-namaqualand"):
+				var scaled := float(raw_count) * 0.65
+				count = int(floorf(scaled)) + (1 if rng.randf() < (scaled - floorf(scaled)) else 0)
+			else:
+				count = maxi(1, int(roundf(float(raw_count) * count_scale)))
 		if count <= 0:
 			continue
 

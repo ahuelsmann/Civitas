@@ -30,7 +30,7 @@ def reset_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def make_vcol_material(name, roughness=0.52, metallic=0.0, emission_strength=0.0):
+def make_vcol_material(name, roughness=0.52, metallic=0.0, emission_strength=0.0, emission_color=None):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -43,7 +43,16 @@ def make_vcol_material(name, roughness=0.52, metallic=0.0, emission_strength=0.0
     bsdf.inputs["Metallic"].default_value = metallic
     nt.links.new(vcol.outputs["Color"], bsdf.inputs["Base Color"])
     if emission_strength > 0.0:
-        nt.links.new(vcol.outputs["Color"], bsdf.inputs["Emission Color"])
+        if emission_color is not None:
+            # Explicit tinted emissiveFactor so glTF never falls back to pure-white [1,1,1] washout
+            bsdf.inputs["Emission Color"].default_value = (
+                emission_color[0],
+                emission_color[1],
+                emission_color[2],
+                1.0,
+            )
+        else:
+            nt.links.new(vcol.outputs["Color"], bsdf.inputs["Emission Color"])
         bsdf.inputs["Emission Strength"].default_value = emission_strength
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     return mat
@@ -292,43 +301,61 @@ def build_exo_giant_mushroom():
             stem_v,
             col,
             lambda p: (
-                0.56 + 0.18 * clamp(p.z / 1.6, 0.0, 1.0),
-                0.76 + 0.16 * clamp(p.z / 1.6, 0.0, 1.0),
-                0.74 + 0.18 * clamp(p.z / 1.6, 0.0, 1.0),
+                # Warm golden-cream stalks (linear space) with subtle luminous cyan collar below gills
+                0.56 + 0.22 * clamp(p.z / 1.55, 0.0, 1.0) - 0.30 * clamp((p.z - 1.32) / 0.32, 0.0, 1.0),
+                0.42 + 0.22 * clamp(p.z / 1.55, 0.0, 1.0) + 0.14 * clamp((p.z - 1.32) / 0.32, 0.0, 1.0),
+                0.24 + 0.18 * clamp(p.z / 1.55, 0.0, 1.0) + 0.38 * clamp((p.z - 1.32) / 0.32, 0.0, 1.0),
             ),
         )
         cap_c = Vector(sp["cap_c"])
         cap_r = sp["cap_r"]
         cap_v = add_mushroom_cap(bm, cap_c, cap_r, sp["cap_h"], sp["tilt"], segs=12, rings=5, seed=sp["seed"])
 
-        def cap_color(p, cc=cap_c, cr=cap_r):
+        def cap_color(p, cc=cap_c, cr=cap_r, ch=sp["cap_h"]):
             dz = p.z - cc.z
             rad = math.hypot(p.x - cc.x, p.y - cc.y) / max(cr, 0.1)
             if dz < -0.02:
-                # Luminous warm-cyan bioluminescent under-gills!
-                return (0.14, 0.72, 0.68)
-            # Deep royal-violet/magenta outer rim blending into rich bioluminescent emerald-teal dome!
-            t = clamp(1.0 - rad * 0.78, 0.0, 1.0)
+                # Vivid luminous cyan-teal bioluminescent under-gills!
+                return (0.01, 0.62, 0.72)
+            # Deep saturated royal violet-magenta crown fading to vivid luminous cyan-teal rim!
+            h_t = clamp(dz / max(ch, 0.1), 0.0, 1.0)
+            crown = clamp(h_t * 0.68 + (1.0 - rad) * 0.48, 0.0, 1.0)
+            if crown > 0.36:
+                u = clamp((crown - 0.36) / 0.64, 0.0, 1.0)
+                # Vibrant orchid-magenta mid-dome -> rich royal violet-magenta crown
+                return (
+                    0.66 * (1.0 - u) + 0.38 * u,
+                    0.05 * (1.0 - u) + 0.03 * u,
+                    0.56 * (1.0 - u) + 0.72 * u,
+                )
+            u = clamp(crown / 0.36, 0.0, 1.0)
+            # Luminous cyan-teal rim blending into vibrant orchid-magenta
             return (
-                0.38 * (1.0 - t) + 0.07 * t,
-                0.08 * (1.0 - t) + 0.44 * t,
-                0.52 * (1.0 - t) + 0.48 * t,
+                0.04 * (1.0 - u) + 0.66 * u,
+                0.76 * (1.0 - u) + 0.05 * u,
+                0.86 * (1.0 - u) + 0.56 * u,
             )
 
         paint_verts(bm, cap_v, col, cap_color)
 
-        # Glowing bioluminescent spore spots on top of the cap
+        # Glowing electric cyan-aqua bioluminescent spore spots popping on the rich violet-magenta cap
         rng = random.Random(sp["seed"] + 55)
-        for _ in range(5):
+        for _ in range(6):
             ang = rng.uniform(0.0, math.tau)
-            rr = cap_r * rng.uniform(0.24, 0.68)
+            rr = cap_r * rng.uniform(0.22, 0.70)
             sx = cap_c.x + math.cos(ang) * rr
             sy = cap_c.y + math.sin(ang) * rr
             sz = cap_c.z + sp["cap_h"] * clamp(1.0 - (rr / cap_r) * 0.78, 0.22, 0.92)
-            spot_v = add_icosphere(bm, (sx, sy, sz), (cap_r * 0.11, cap_r * 0.11, cap_r * 0.06), subdivs=1, seed=sp["seed"])
-            paint_verts(bm, spot_v, col, lambda _p: (0.48, 0.96, 0.74))
+            spot_v = add_icosphere(bm, (sx, sy, sz), (cap_r * 0.125, cap_r * 0.125, cap_r * 0.070), subdivs=1, seed=sp["seed"])
+            paint_verts(bm, spot_v, col, lambda _p: (0.08, 0.96, 1.00))
 
-    mat = make_vcol_material("ExoGiantMushroomMat", roughness=0.46, metallic=0.0, emission_strength=0.14)
+    mat = make_vcol_material(
+        "ExoGiantMushroomMat",
+        roughness=0.42,
+        metallic=0.0,
+        emission_strength=0.14,
+        emission_color=(0.34, 0.10, 0.58),
+    )
     finalize_and_export(bm, "ExoGiantMushroom", mat, GLB_DIR, "exo_giant_mushroom.glb", smooth=True)
 
 

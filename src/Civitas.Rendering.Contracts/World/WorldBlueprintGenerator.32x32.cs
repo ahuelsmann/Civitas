@@ -228,23 +228,31 @@ public static partial class WorldBlueprintGenerator
         int seed)
     {
         int roll = HashToInt(q, r, seed ^ 0x62C3) % 100;
+        // Sprint C: Keep non-pinned 32x32 resource deposits sparse (~3%) so strategic hotspots breathe
         return biome switch
         {
-            BiomeKind.CedarHighland => (ElevationTier.L2Highland, roll < 32 ? ResourceKind.Coffee : ResourceKind.None, 0.70f),
-            BiomeKind.HeatherMoor => (ElevationTier.L1Lowland, roll < 26 ? ResourceKind.Honey : ResourceKind.None, 0.30f),
-            BiomeKind.TerracedHills => (ElevationTier.L2Highland, roll < 52 ? ResourceKind.Tea : ResourceKind.Wine, 0.66f),
-            BiomeKind.MistyMoor => (ElevationTier.L1Lowland, roll < 24 ? ResourceKind.Truffles : ResourceKind.None, 0.16f),
+            BiomeKind.CedarHighland => (ElevationTier.L2Highland, roll < 3 ? ResourceKind.Coffee : ResourceKind.None, 0.70f),
+            BiomeKind.HeatherMoor => (ElevationTier.L1Lowland, roll < 3 ? ResourceKind.Honey : ResourceKind.None, 0.30f),
+            BiomeKind.TerracedHills => (ElevationTier.L2Highland, roll < 4 ? ResourceKind.Tea : ResourceKind.None, 0.66f),
+            BiomeKind.MistyMoor => (ElevationTier.L1Lowland, roll < 3 ? ResourceKind.Truffles : ResourceKind.None, 0.16f),
             BiomeKind.CypressSwamp => (ElevationTier.L1Lowland, ResourceKind.None, 0.15f),
             BiomeKind.ThermalSprings => (ElevationTier.L1Lowland, ResourceKind.None, 0.30f),
-            BiomeKind.EdelweissMeadow => (ElevationTier.L2Highland, roll < 30 ? ResourceKind.Honey : ResourceKind.None, 0.74f),
-            BiomeKind.RedCanyon => (ElevationTier.L2Highland, roll < 35 ? ResourceKind.Copper : ResourceKind.None, 0.88f),
-            BiomeKind.OakForest => (ElevationTier.L1Lowland, roll < 18 ? ResourceKind.Truffles : ResourceKind.None, 0.36f),
-            BiomeKind.CherryBlossomGrove => (ElevationTier.L1Lowland, roll < 30 ? ResourceKind.Silk : ResourceKind.None, 0.38f),
-            BiomeKind.OrchidRainforest => (ElevationTier.L1Lowland, roll < 36 ? ResourceKind.Cocoa : (roll < 58 ? ResourceKind.Spices : ResourceKind.None), 0.34f),
-            BiomeKind.AcaciaSavanna => (ElevationTier.L1Lowland, roll < 22 ? ResourceKind.Ivory : (roll < 42 ? ResourceKind.Spices : ResourceKind.None), 0.30f),
-            BiomeKind.SaltFlats => (ElevationTier.L1Lowland, roll < 48 ? ResourceKind.Salt : ResourceKind.Oil, 0.18f),
-            _ => DefaultPropsForBiome(biome, q, r, seed),
+            BiomeKind.EdelweissMeadow => (ElevationTier.L2Highland, roll < 3 ? ResourceKind.Honey : ResourceKind.None, 0.74f),
+            BiomeKind.RedCanyon => (ElevationTier.L2Highland, roll < 4 ? ResourceKind.Copper : ResourceKind.None, 0.88f),
+            BiomeKind.OakForest => (ElevationTier.L1Lowland, roll < 2 ? ResourceKind.Truffles : ResourceKind.None, 0.36f),
+            BiomeKind.CherryBlossomGrove => (ElevationTier.L1Lowland, roll < 3 ? ResourceKind.Silk : ResourceKind.None, 0.38f),
+            BiomeKind.OrchidRainforest => (ElevationTier.L1Lowland, roll < 3 ? ResourceKind.Cocoa : ResourceKind.None, 0.34f),
+            BiomeKind.AcaciaSavanna => (ElevationTier.L1Lowland, roll < 3 ? ResourceKind.Ivory : ResourceKind.None, 0.30f),
+            BiomeKind.SaltFlats => (ElevationTier.L1Lowland, roll < 4 ? ResourceKind.Salt : ResourceKind.None, 0.18f),
+            _ => ThinFallbackResource(DefaultPropsForBiome(biome, q, r, seed), roll),
         };
+    }
+
+    private static (ElevationTier Elev, ResourceKind Res, float HeightOffset) ThinFallbackResource(
+        (ElevationTier Elev, ResourceKind Res, float HeightOffset) fallback,
+        int roll)
+    {
+        return roll < 3 ? fallback : (fallback.Elev, ResourceKind.None, fallback.HeightOffset);
     }
 
     private static (BiomeKind Biome, ElevationTier Elev, ResourceKind Res, float HeightOffset) Evaluate32x32Cell(
@@ -271,20 +279,14 @@ public static partial class WorldBlueprintGenerator
         landScore -= (inlandSea * 0.62f) + (northFjord * 0.42f) + (eastBay * 0.38f) + (southStrait * 0.38f);
 
         int roll = HashToInt(q, r, seed ^ 0x2F91) % 100;
+        int resRoll = HashToInt(q, r, seed ^ 0x7E4D) % 100;
+        bool allowSparseRes = resRoll < 3;
         bool isOuterFrame = q == 0 || r == 0 || q == 31 || r == 31;
         if (isOuterFrame || (!hasRiver && landScore < 0.08f))
         {
-            if (!isOuterFrame && landScore > -0.18f)
+            if (!isOuterFrame && landScore > -0.18f && allowSparseRes)
             {
-                if (roll < 7)
-                {
-                    return (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.FishShoal, 0.00f);
-                }
-
-                if (roll < 13)
-                {
-                    return (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.Tuna, 0.00f);
-                }
+                return (BiomeKind.Ocean, ElevationTier.L0Ocean, roll < 50 ? ResourceKind.FishShoal : ResourceKind.Tuna, 0.00f);
             }
 
             return (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f);
@@ -304,12 +306,12 @@ public static partial class WorldBlueprintGenerator
             {
                 if (roll < 34)
                 {
-                    return (BiomeKind.FjordCliff, ElevationTier.L2Highland, roll < 14 ? ResourceKind.Amber : ResourceKind.None, 0.68f);
+                    return (BiomeKind.FjordCliff, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Amber : ResourceKind.None, 0.68f);
                 }
 
                 if (roll < 62)
                 {
-                    return (BiomeKind.ChalkCliffs, ElevationTier.L2Highland, roll < 48 ? ResourceKind.Amber : ResourceKind.None, 0.58f);
+                    return (BiomeKind.ChalkCliffs, ElevationTier.L2Highland, ResourceKind.None, 0.58f);
                 }
 
                 return (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.50f);
@@ -319,26 +321,26 @@ public static partial class WorldBlueprintGenerator
             {
                 if (roll < 24)
                 {
-                    return (BiomeKind.ShellLagoon, ElevationTier.L1Lowland, ResourceKind.Pearls, 0.08f);
+                    return (BiomeKind.ShellLagoon, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Pearls : ResourceKind.None, 0.08f);
                 }
 
                 if (roll < 46)
                 {
-                    return (BiomeKind.CoralReefAtoll, ElevationTier.L1Lowland, ResourceKind.Pearls, 0.08f);
+                    return (BiomeKind.CoralReefAtoll, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Pearls : ResourceKind.None, 0.08f);
                 }
 
                 if (roll < 66)
                 {
-                    return (BiomeKind.CoralLagoon, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.08f);
+                    return (BiomeKind.CoralLagoon, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.CoralFish : ResourceKind.None, 0.08f);
                 }
 
                 if (roll < 82)
                 {
-                    return (BiomeKind.MangroveDelta, ElevationTier.L1Lowland, ResourceKind.Crabs, 0.12f);
+                    return (BiomeKind.MangroveDelta, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Crabs : ResourceKind.None, 0.12f);
                 }
             }
 
-            ResourceKind coastRes = roll < 28 ? ResourceKind.Crabs : (roll < 48 ? ResourceKind.FishShoal : (roll < 62 ? ResourceKind.Pearls : ResourceKind.None));
+            ResourceKind coastRes = allowSparseRes ? (roll < 50 ? ResourceKind.Crabs : ResourceKind.FishShoal) : ResourceKind.None;
             return (BiomeKind.CoastalCove, ElevationTier.L1Lowland, coastRes, 0.10f);
         }
 
@@ -359,17 +361,17 @@ public static partial class WorldBlueprintGenerator
 
             if (!hasRiver && r >= 5 && r <= 7 && landScore > 0.58f && micro > 0.64f)
             {
-                return (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, roll < 32 ? ResourceKind.Silver : ResourceKind.Marble, 1.56f + (micro * 0.28f));
+                return (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, allowSparseRes ? (roll < 50 ? ResourceKind.Silver : ResourceKind.Marble) : ResourceKind.None, 1.56f + (micro * 0.28f));
             }
 
             if (roll < 12)
             {
-                return (BiomeKind.EdelweissMeadow, ElevationTier.L2Highland, roll < 6 ? ResourceKind.Honey : ResourceKind.None, 0.74f);
+                return (BiomeKind.EdelweissMeadow, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Honey : ResourceKind.None, 0.74f);
             }
 
             if (roll < 24)
             {
-                return (BiomeKind.CedarHighland, ElevationTier.L2Highland, roll < 18 ? ResourceKind.Coffee : ResourceKind.None, 0.72f);
+                return (BiomeKind.CedarHighland, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Coffee : ResourceKind.None, 0.72f);
             }
 
             if (roll < 34)
@@ -379,22 +381,22 @@ public static partial class WorldBlueprintGenerator
 
             if (roll < 44)
             {
-                return (BiomeKind.MarbleOutcrop, ElevationTier.L2Highland, ResourceKind.Marble, 0.84f);
+                return (BiomeKind.MarbleOutcrop, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Marble : ResourceKind.None, 0.84f);
             }
 
             if (roll < 54)
             {
-                return (BiomeKind.GoldHill, ElevationTier.L2Highland, ResourceKind.Gold, 0.88f);
+                return (BiomeKind.GoldHill, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Gold : ResourceKind.None, 0.88f);
             }
 
             if (roll < 64)
             {
-                return (BiomeKind.CopperCrag, ElevationTier.L2Highland, ResourceKind.Copper, 0.86f);
+                return (BiomeKind.CopperCrag, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Copper : ResourceKind.None, 0.86f);
             }
 
             if (roll < 74)
             {
-                return (BiomeKind.BasaltCliffs, ElevationTier.L2Highland, roll < 69 ? ResourceKind.Coal : ResourceKind.Obsidian, 0.86f);
+                return (BiomeKind.BasaltCliffs, ElevationTier.L2Highland, allowSparseRes ? (roll < 69 ? ResourceKind.Coal : ResourceKind.Obsidian) : ResourceKind.None, 0.86f);
             }
 
             if (roll < 82)
@@ -412,37 +414,37 @@ public static partial class WorldBlueprintGenerator
             {
                 if (roll < 26)
                 {
-                    return (BiomeKind.RedCanyon, ElevationTier.L2Highland, roll < 14 ? ResourceKind.Copper : ResourceKind.None, 0.90f);
+                    return (BiomeKind.RedCanyon, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Copper : ResourceKind.None, 0.90f);
                 }
 
                 if (roll < 44)
                 {
-                    return (BiomeKind.RockyMesa, ElevationTier.L2Highland, roll < 34 ? ResourceKind.Copper : ResourceKind.None, 0.92f);
+                    return (BiomeKind.RockyMesa, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Copper : ResourceKind.None, 0.92f);
                 }
 
                 if (roll < 58)
                 {
-                    return (BiomeKind.TerracedHills, ElevationTier.L2Highland, ResourceKind.Tea, 0.66f);
+                    return (BiomeKind.TerracedHills, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Tea : ResourceKind.None, 0.66f);
                 }
 
                 if (roll < 72)
                 {
-                    return (BiomeKind.SaltFlats, ElevationTier.L1Lowland, roll < 65 ? ResourceKind.Salt : ResourceKind.Oil, 0.18f);
+                    return (BiomeKind.SaltFlats, ElevationTier.L1Lowland, allowSparseRes ? (roll < 65 ? ResourceKind.Salt : ResourceKind.Oil) : ResourceKind.None, 0.18f);
                 }
 
                 if (roll < 84)
                 {
-                    return (BiomeKind.BasaltCliffs, ElevationTier.L2Highland, roll < 78 ? ResourceKind.Obsidian : ResourceKind.Coal, 0.86f);
+                    return (BiomeKind.BasaltCliffs, ElevationTier.L2Highland, allowSparseRes ? (roll < 78 ? ResourceKind.Obsidian : ResourceKind.Coal) : ResourceKind.None, 0.86f);
                 }
 
-                return (BiomeKind.DesertDunes, ElevationTier.L1Lowland, roll > 90 ? ResourceKind.Oil : ResourceKind.None, 0.28f);
+                return (BiomeKind.DesertDunes, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Oil : ResourceKind.None, 0.28f);
             }
 
             if (lat < 0.40f)
             {
                 if (roll < 15)
                 {
-                    return (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, roll < 8 ? ResourceKind.Silk : ResourceKind.None, 0.36f);
+                    return (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Silk : ResourceKind.None, 0.36f);
                 }
 
                 if (roll < 30)
@@ -452,17 +454,17 @@ public static partial class WorldBlueprintGenerator
 
                 if (roll < 44)
                 {
-                    return (BiomeKind.CedarHighland, ElevationTier.L2Highland, roll < 37 ? ResourceKind.Coffee : ResourceKind.None, 0.66f);
+                    return (BiomeKind.CedarHighland, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Coffee : ResourceKind.None, 0.66f);
                 }
 
                 if (roll < 56)
                 {
-                    return (BiomeKind.TerracedHills, ElevationTier.L2Highland, ResourceKind.Tea, 0.64f);
+                    return (BiomeKind.TerracedHills, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Tea : ResourceKind.None, 0.64f);
                 }
 
                 if (roll < 68)
                 {
-                    return (BiomeKind.OrchardHillside, ElevationTier.L2Highland, roll < 62 ? ResourceKind.Honey : ResourceKind.None, 0.54f);
+                    return (BiomeKind.OrchardHillside, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Honey : ResourceKind.None, 0.54f);
                 }
 
                 if (roll < 82)
@@ -482,7 +484,7 @@ public static partial class WorldBlueprintGenerator
 
                 if (lat > 0.50f && roll < 40)
                 {
-                    return (BiomeKind.MistyMoor, ElevationTier.L1Lowland, roll < 30 ? ResourceKind.Truffles : ResourceKind.None, 0.15f);
+                    return (BiomeKind.MistyMoor, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Truffles : ResourceKind.None, 0.15f);
                 }
 
                 if (roll < 56)
@@ -492,45 +494,45 @@ public static partial class WorldBlueprintGenerator
 
                 if (roll < 72)
                 {
-                    return (BiomeKind.BambooGrove, ElevationTier.L1Lowland, roll < 64 ? ResourceKind.Jade : ResourceKind.None, 0.34f);
+                    return (BiomeKind.BambooGrove, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Jade : ResourceKind.None, 0.34f);
                 }
 
-                return (BiomeKind.OakForest, ElevationTier.L1Lowland, roll < 82 ? ResourceKind.Truffles : ResourceKind.None, 0.34f);
+                return (BiomeKind.OakForest, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Truffles : ResourceKind.None, 0.34f);
             }
 
             if (roll < 11)
             {
-                return (BiomeKind.HeatherMoor, ElevationTier.L1Lowland, roll < 5 ? ResourceKind.Honey : ResourceKind.None, 0.28f);
+                return (BiomeKind.HeatherMoor, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Honey : ResourceKind.None, 0.28f);
             }
 
             if (roll < 22)
             {
-                return (BiomeKind.LavenderMeadow, ElevationTier.L1Lowland, roll < 16 ? ResourceKind.Honey : ResourceKind.None, 0.26f);
+                return (BiomeKind.LavenderMeadow, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Honey : ResourceKind.None, 0.26f);
             }
 
             if (roll < 33)
             {
-                return (BiomeKind.SunflowerMeadow, ElevationTier.L1Lowland, roll < 28 ? ResourceKind.Honey : ResourceKind.None, 0.26f);
+                return (BiomeKind.SunflowerMeadow, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Honey : ResourceKind.None, 0.26f);
             }
 
             if (roll < 44)
             {
-                return (BiomeKind.WineHills, ElevationTier.L2Highland, ResourceKind.Wine, 0.70f);
+                return (BiomeKind.WineHills, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Wine : ResourceKind.None, 0.70f);
             }
 
             if (roll < 56)
             {
-                return (BiomeKind.TerracedHills, ElevationTier.L2Highland, ResourceKind.Tea, 0.64f);
+                return (BiomeKind.TerracedHills, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Tea : ResourceKind.None, 0.64f);
             }
 
             if (roll < 68)
             {
-                return (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, ResourceKind.WildWheat, 0.24f);
+                return (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.WildWheat : ResourceKind.None, 0.24f);
             }
 
             if (roll < 80)
             {
-                return (BiomeKind.CottonPlains, ElevationTier.L1Lowland, ResourceKind.Cotton, 0.24f);
+                return (BiomeKind.CottonPlains, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Cotton : ResourceKind.None, 0.24f);
             }
 
             return (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.25f);
@@ -541,12 +543,12 @@ public static partial class WorldBlueprintGenerator
         {
             if (roll < 22)
             {
-                return (BiomeKind.RedCanyon, ElevationTier.L2Highland, ResourceKind.Copper, 0.90f);
+                return (BiomeKind.RedCanyon, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Copper : ResourceKind.None, 0.90f);
             }
 
             if (roll < 38)
             {
-                return (BiomeKind.SaltFlats, ElevationTier.L1Lowland, roll < 30 ? ResourceKind.Salt : ResourceKind.Oil, 0.18f);
+                return (BiomeKind.SaltFlats, ElevationTier.L1Lowland, allowSparseRes ? (roll < 30 ? ResourceKind.Salt : ResourceKind.Oil) : ResourceKind.None, 0.18f);
             }
 
             if (roll < 52)
@@ -554,27 +556,27 @@ public static partial class WorldBlueprintGenerator
                 return (BiomeKind.DesertOasis, ElevationTier.L1Lowland, ResourceKind.None, 0.20f);
             }
 
-            return (BiomeKind.DesertDunes, ElevationTier.L1Lowland, roll > 78 ? ResourceKind.Oil : ResourceKind.None, 0.28f);
+            return (BiomeKind.DesertDunes, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Oil : ResourceKind.None, 0.28f);
         }
 
         if (roll < 20)
         {
-            return (BiomeKind.AcaciaSavanna, ElevationTier.L1Lowland, roll < 10 ? ResourceKind.Ivory : ResourceKind.Spices, 0.30f);
+            return (BiomeKind.AcaciaSavanna, ElevationTier.L1Lowland, allowSparseRes ? (roll < 10 ? ResourceKind.Ivory : ResourceKind.Spices) : ResourceKind.None, 0.30f);
         }
 
         if (roll < 36)
         {
-            return (BiomeKind.BambooGrove, ElevationTier.L1Lowland, roll < 28 ? ResourceKind.Jade : ResourceKind.None, 0.34f);
+            return (BiomeKind.BambooGrove, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Jade : ResourceKind.None, 0.34f);
         }
 
         if (roll < 52)
         {
-            return (BiomeKind.OrchidRainforest, ElevationTier.L1Lowland, roll < 44 ? ResourceKind.Cocoa : ResourceKind.Spices, 0.34f);
+            return (BiomeKind.OrchidRainforest, ElevationTier.L1Lowland, allowSparseRes ? (roll < 44 ? ResourceKind.Cocoa : ResourceKind.Spices) : ResourceKind.None, 0.34f);
         }
 
         if (roll < 68)
         {
-            return (BiomeKind.FernJungle, ElevationTier.L1Lowland, roll < 60 ? ResourceKind.Coffee : ResourceKind.Jade, 0.32f);
+            return (BiomeKind.FernJungle, ElevationTier.L1Lowland, allowSparseRes ? (roll < 60 ? ResourceKind.Coffee : ResourceKind.Jade) : ResourceKind.None, 0.32f);
         }
 
         if (roll < 82)
@@ -582,6 +584,6 @@ public static partial class WorldBlueprintGenerator
             return (BiomeKind.CypressSwamp, ElevationTier.L1Lowland, ResourceKind.None, 0.15f);
         }
 
-        return (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, roll > 90 ? ResourceKind.Cocoa : ResourceKind.Spices, 0.30f);
+        return (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, allowSparseRes ? (roll > 90 ? ResourceKind.Cocoa : ResourceKind.Spices) : ResourceKind.None, 0.30f);
     }
 }
