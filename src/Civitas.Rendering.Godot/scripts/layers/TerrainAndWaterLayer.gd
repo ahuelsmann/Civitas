@@ -184,51 +184,64 @@ func _build_opaque_ssr_ocean(parent: Node3D, loader: BlueprintLoader) -> void:
 
 
 func _build_alpine_waterfall_cascades(parent: Node3D, loader: BlueprintLoader) -> void:
-	_build_single_waterfall(parent, loader, loader.river_spline, "AlpineRiverCascadeMain", 16, 0.42)
+	var spray_anchors: Array[Vector3] = []
+	_build_single_waterfall(parent, loader, loader.river_spline, "AlpineRiverCascadeMain", 16, 0.48, spray_anchors)
 	for idx in range(loader.tributary_splines.size()):
-		_build_single_waterfall(parent, loader, loader.tributary_splines[idx], "AlpineRiverCascadeTrib_%d" % idx, 12, 0.30)
+		_build_single_waterfall(parent, loader, loader.tributary_splines[idx], "AlpineRiverCascadeTrib_%d" % idx, 12, 0.34, spray_anchors)
+	_build_waterfall_spray_mist(parent, spray_anchors)
 
 
-func _build_single_waterfall(parent: Node3D, loader: BlueprintLoader, spline: PackedVector2Array, node_name: String, max_steps: int, half_w: float) -> void:
+func _build_single_waterfall(parent: Node3D, loader: BlueprintLoader, spline: PackedVector2Array, node_name: String, max_steps: int, half_w: float, spray_anchors: Array[Vector3]) -> void:
 	if spline.size() < max_steps + 2:
 		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	var prev_l := Vector3.ZERO
-	var prev_r := Vector3.ZERO
+	# Build a 2-layer sculpted 3D waterfall cascade (main rushing stream + raised outer foaming veil)
+	for layer_i in range(2):
+		var prev_l := Vector3.ZERO
+		var prev_r := Vector3.ZERO
+		var y_lift := 0.08 if layer_i == 0 else 0.17
+		var w_mult := 1.0 if layer_i == 0 else 0.78
 
-	for i in range(max_steps):
-		var pt := spline[i]
-		var next_pt := spline[mini(i + 1, spline.size() - 1)]
-		var dir := (next_pt - pt).normalized()
-		if dir.length() < 0.01:
-			dir = Vector2(0.0, 1.0)
-		var perp := Vector2(-dir.y, dir.x)
-		var y_h := maxf(loader.terrain_height(pt.x, pt.y) + 0.08, WATER_Y + 0.025)
-		var w_scale := lerpf(0.62, 1.28, float(i) / float(max_steps - 1))
-		var left_v := Vector3(pt.x - perp.x * half_w * w_scale, y_h, pt.y - perp.y * half_w * w_scale)
-		var right_v := Vector3(pt.x + perp.x * half_w * w_scale, y_h, pt.y + perp.y * half_w * w_scale)
+		for i in range(max_steps):
+			var pt := spline[i]
+			var next_pt := spline[mini(i + 1, spline.size() - 1)]
+			var dir := (next_pt - pt).normalized()
+			if dir.length() < 0.01:
+				dir = Vector2(0.0, 1.0)
+			var perp := Vector2(-dir.y, dir.x)
+			var t_step := float(i) / float(max_steps - 1)
+			var raw_h := loader.terrain_height(pt.x, pt.y)
+			# Subtle arched cascade crest over upper alpine drop
+			var arch := sin(t_step * PI) * (0.12 if layer_i == 1 else 0.05)
+			var y_h := maxf(raw_h + y_lift + arch, WATER_Y + 0.03)
+			var w_scale := lerpf(0.66, 1.38, t_step) * w_mult
+			var left_v := Vector3(pt.x - perp.x * half_w * w_scale, y_h, pt.y - perp.y * half_w * w_scale)
+			var right_v := Vector3(pt.x + perp.x * half_w * w_scale, y_h, pt.y + perp.y * half_w * w_scale)
 
-		if i > 0:
-			var v0 := float(i - 1) / float(max_steps - 1)
-			var v1 := float(i) / float(max_steps - 1)
-			st.set_normal(Vector3.UP)
-			st.set_uv(Vector2(0.0, v0))
-			st.add_vertex(prev_l)
-			st.set_uv(Vector2(1.0, v0))
-			st.add_vertex(prev_r)
-			st.set_uv(Vector2(1.0, v1))
-			st.add_vertex(right_v)
+			if layer_i == 0 and (i == int(max_steps * 0.45) or i == max_steps - 2 or i == max_steps - 1):
+				spray_anchors.append(Vector3(pt.x, y_h + 0.18, pt.y))
 
-			st.set_uv(Vector2(0.0, v0))
-			st.add_vertex(prev_l)
-			st.set_uv(Vector2(1.0, v1))
-			st.add_vertex(right_v)
-			st.set_uv(Vector2(0.0, v1))
-			st.add_vertex(left_v)
-		prev_l = left_v
-		prev_r = right_v
+			if i > 0:
+				var v0 := float(i - 1) / float(max_steps - 1)
+				var v1 := t_step
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(0.0, v0))
+				st.add_vertex(prev_l)
+				st.set_uv(Vector2(1.0, v0))
+				st.add_vertex(prev_r)
+				st.set_uv(Vector2(1.0, v1))
+				st.add_vertex(right_v)
+
+				st.set_uv(Vector2(0.0, v0))
+				st.add_vertex(prev_l)
+				st.set_uv(Vector2(1.0, v1))
+				st.add_vertex(right_v)
+				st.set_uv(Vector2(0.0, v1))
+				st.add_vertex(left_v)
+			prev_l = left_v
+			prev_r = right_v
 
 	var wf_mat := ShaderMaterial.new()
 	wf_mat.shader = load("res://shaders/leckerbissen_waterfall.gdshader")
@@ -239,6 +252,39 @@ func _build_single_waterfall(parent: Node3D, loader: BlueprintLoader, spline: Pa
 	wf_mi.material_override = wf_mat
 	wf_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(wf_mi)
+
+
+func _build_waterfall_spray_mist(parent: Node3D, anchors: Array[Vector3]) -> void:
+	if anchors.is_empty():
+		return
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.0, 1.0)
+	var mist_mat := ShaderMaterial.new()
+	mist_mat.shader = load("res://shaders/wegC_valley_mist.gdshader")
+	mist_mat.set_shader_parameter("mist_color", Color(0.92, 0.97, 1.00))
+	mist_mat.set_shader_parameter("mist_opacity", 0.36)
+	mist_mat.set_shader_parameter("drift_speed", 0.16)
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = quad
+	mm.instance_count = anchors.size() * 2
+	var idx := 0
+	for a_i in range(anchors.size()):
+		var pos := anchors[a_i]
+		for cross_i in range(2):
+			var sc := 2.2 + float(a_i % 3) * 0.55
+			var yaw := 0.45 + float(cross_i) * (PI * 0.5) + float(a_i) * 0.35
+			var xf := Transform3D(Basis.from_euler(Vector3(-0.22, yaw, 0.0)).scaled(Vector3(sc, sc * 0.82, 1.0)), pos + Vector3(0.0, 0.35 + float(cross_i) * 0.20, 0.0))
+			mm.set_instance_transform(idx, xf)
+			idx += 1
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "AlpineWaterfallMistMultiMesh"
+	mmi.multimesh = mm
+	mmi.material_override = mist_mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mmi)
 
 
 func _build_swamp_water_and_mist(parent: Node3D, loader: BlueprintLoader) -> void:

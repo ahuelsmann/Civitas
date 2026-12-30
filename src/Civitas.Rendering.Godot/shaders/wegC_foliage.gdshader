@@ -1,10 +1,12 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque;
 
-// Civitas #115 — Humankind 1/2 Painterly Gouache Woodland Foliage Shader
-// - Rich vertex-color gradient from deep mossy-indigo under-canopy shadows to sunlit olive/emerald/gold/crimson tips
-// - World-space painterly grove color variation & subtle gouache brush strokes
-// - Soft sky-blue/indigo shadow bounce + warm sunlit rim translucency (NOT plastic toy balls!)
+// Civitas #115 + #124 + #120 — Painterly Gouache Woodland Foliage Shader
+// - Coherent travelling 2D Global Wind Wave Field (#124-3)
+// - Coherent drifting cloud shadows with Soft Focus & Settlement Clear-Mask (#124-1)
+// - Subtle, strictly clamped non-blinding Subsurface Scattering (#124-4)
+// - Distance-only Painterly Aerial Perspective, zero foreground milkiness (#124-6)
+// - 4-Season winter frost dusting on upper canopy lobes (#120)
 
 uniform sampler2D leaf_tex : source_color, filter_linear_mipmap;
 uniform bool use_alpha_scissor = false;
@@ -17,12 +19,22 @@ uniform vec3 rim_color : source_color = vec3(0.98, 0.90, 0.60);
 uniform vec3 shadow_cool : source_color = vec3(0.28, 0.38, 0.58);
 
 uniform float light_energy_scale = 0.46;
-uniform float sss_strength = 0.22;
-uniform float rim_strength = 0.18;
-uniform float wind_strength = 0.048;
+uniform float sss_strength = 0.24;
+uniform float rim_strength = 0.16;
+uniform float wind_strength = 0.056;
 uniform float wind_speed = 1.10;
+uniform float weather_wind_boost : hint_range(0.5, 3.0) = 1.0;
+
 uniform float cloud_shadow_opacity : hint_range(0.0, 0.7) = 0.16;
 uniform float cloud_drift_speed : hint_range(0.0, 2.0) = 0.22;
+uniform vec2 cloud_shadow_offset = vec2(0.0, 0.0);
+uniform vec2 clear_focus_xz = vec2(0.0, -14.0);
+uniform float clear_radius = 18.0;
+uniform vec4 settlement_clear_zones[4];
+
+uniform vec3 aerial_color : source_color = vec3(0.46, 0.62, 0.82);
+uniform float aerial_strength : hint_range(0.0, 0.65) = 0.32;
+uniform float season_frost_mix : hint_range(0.0, 1.0) = 0.0;
 
 varying vec4 v_vcol;
 varying vec3 v_world_pos;
@@ -48,14 +60,31 @@ float fbm_soft(vec2 p) {
 	return 0.54 * vnoise(p) + 0.30 * vnoise(p * 2.07 + vec2(4.7, 1.9)) + 0.16 * vnoise(p * 4.18 - vec2(2.3, 6.4));
 }
 
+float eval_clear_mask(vec2 wp_xz) {
+	float m = smoothstep(clear_radius * 0.55, clear_radius * 1.45, length(wp_xz - clear_focus_xz));
+	for (int i = 0; i < 4; i++) {
+		if (settlement_clear_zones[i].w > 0.5) {
+			float r = max(settlement_clear_zones[i].z, 4.0);
+			float sm = smoothstep(r * 0.55, r * 1.45, length(wp_xz - settlement_clear_zones[i].xy));
+			m = min(m, sm);
+		}
+	}
+	return m;
+}
+
 void vertex() {
 	v_vcol = COLOR;
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float phase = wp.x * 0.55 + wp.z * 0.48 + TIME * wind_speed;
-	float sway = sin(phase) * 0.65 + cos(phase * 1.55 + wp.y) * 0.35;
-	float outer_weight = smoothstep(0.18, 0.85, COLOR.b);
-	VERTEX.x += sway * wind_strength * outer_weight;
-	VERTEX.y += cos(phase * 1.2) * wind_strength * 0.30 * outer_weight;
+	// Coherent travelling 2D Global Wind Wave Field (#124-3)
+	float gust_wave = sin(wp.x * 0.14 + wp.z * 0.09 - TIME * 1.65);
+	float gust_env = 0.55 + 0.45 * gust_wave;
+	float phase = wp.x * 0.45 + wp.z * 0.38 - TIME * (wind_speed * 1.25);
+	float sway = sin(phase) * 0.60 + cos(phase * 1.55 + wp.y) * 0.40;
+	float outer_weight = smoothstep(0.16, 0.85, COLOR.b);
+	float amp = wind_strength * weather_wind_boost * gust_env;
+	VERTEX.x += (sway * 0.65 + gust_wave * 0.55) * amp * outer_weight;
+	VERTEX.z += (gust_wave * 0.38 + cos(phase * 0.9) * 0.30) * amp * outer_weight;
+	VERTEX.y += cos(phase * 1.2) * amp * 0.28 * outer_weight;
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -69,49 +98,59 @@ void fragment() {
 	float sun_bias = clamp(v_vcol.g, 0.0, 1.0);
 	float canopy_ao = clamp(v_vcol.a, 0.18, 1.0);
 
-	// Rich 3-tone painterly canopy gradient (deep mossy-indigo underside -> lush mid -> sunlit tips!)
 	vec3 canopy_grad = mix(tint_deep, tint_mid, smoothstep(0.08, 0.54, h_grad));
 	canopy_grad = mix(canopy_grad, tint_top, smoothstep(0.42, 0.90, h_grad * 0.55 + sun_bias * 0.52));
 
-	// World-space painterly grove variation (some trees warmer ochre-olive, others cooler emerald-teal!)
 	float grove_n = fbm_soft(v_world_pos.xz * 0.19 + vec2(1.7, -2.3));
 	vec3 grove_shift = mix(vec3(0.86, 0.94, 1.06), vec3(1.14, 1.03, 0.86), smoothstep(0.24, 0.78, grove_n));
-	// Gouache dapple brush texture across foliage lobes
 	float leaf_dapple = 0.86 + 0.28 * vnoise(v_world_pos.xz * 2.8 + vec2(v_world_pos.y * 1.9, 0.0));
 	float leaf_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
 
 	vec3 base_col = canopy_grad * grove_shift * leaf_dapple * mix(0.86, 1.14, clamp(leaf_luma * 1.15, 0.0, 1.0));
-	// Deepen interior under-canopy shadows for authentic layered woodland depth!
 	base_col *= mix(0.48, 1.06, canopy_ao);
 
-	// Synchronized drifting cloud shadow
-	float cloud_shade = 1.0;
-	if (cloud_shadow_opacity > 0.001) {
-		vec2 cuv = v_world_pos.xz * 0.048 + vec2(TIME * cloud_drift_speed * 0.14, TIME * cloud_drift_speed * 0.08);
-		cloud_shade = 1.0 - smoothstep(0.46, 0.78, fbm_soft(cuv)) * cloud_shadow_opacity;
+	// Winter snow dusting on upper sunlit canopy lobes (#120)
+	if (season_frost_mix > 0.01) {
+		float crown_frost = smoothstep(0.46, 0.86, h_grad * 0.72 + sun_bias * 0.38) * season_frost_mix * 0.68;
+		base_col = mix(base_col, vec3(0.84, 0.89, 0.96), crown_frost);
 	}
 
-	ALBEDO = clamp(base_col * cloud_shade, vec3(0.015), vec3(0.95));
+	// Synchronized drifting cloud shadow with Soft Focus & Settlement Clear-Mask (#124-1)
+	float cloud_shade = 1.0;
+	if (cloud_shadow_opacity > 0.001) {
+		float clear_mask = eval_clear_mask(v_world_pos.xz);
+		vec2 cuv = v_world_pos.xz * 0.045 + cloud_shadow_offset + vec2(TIME * cloud_drift_speed * 0.14, TIME * cloud_drift_speed * 0.08);
+		cloud_shade = 1.0 - smoothstep(0.45, 0.78, fbm_soft(cuv)) * cloud_shadow_opacity * clear_mask;
+	}
+
+	vec3 col = base_col * cloud_shade;
+
+	// Distance-only Painterly Aerial Perspective (#124-6)
+	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+	float aerial_t = smoothstep(85.0, 290.0, cam_dist) * aerial_strength;
+	col = mix(col, aerial_color, aerial_t);
+
+	ALBEDO = clamp(col, vec3(0.015), vec3(0.95));
 	ROUGHNESS = 0.90;
 	SPECULAR = 0.07;
 }
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	// Sculptural painterly light-to-shadow wrap (stronger chiaroscuro than flat toy balls!)
 	float lit = smoothstep(-0.22, 0.52, ndl) * mix(0.26, 1.0, ATTENUATION);
 	float sunlit_pop = smoothstep(0.48, 0.88, ndl) * ATTENUATION;
 
+	// Subtle, strictly clamped non-blinding Subsurface Scattering (#124-4: max 0.28!)
 	float back_dot = clamp(dot(VIEW, -LIGHT), 0.0, 1.0);
-	float sss = pow(back_dot, 2.6) * sss_strength * (0.35 + 0.65 * v_vcol.r);
+	float wrap_trans = clamp((0.35 + 0.65 * ndl) * 0.14, 0.0, 0.14) * ATTENUATION;
+	float sss = clamp(pow(back_dot, 2.4) * sss_strength * (0.35 + 0.65 * v_vcol.r) + wrap_trans, 0.0, 0.28);
 
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	float rim = fresnel * smoothstep(0.0, 0.52, ndl) * rim_strength * v_vcol.b * ATTENUATION;
+	float rim = clamp(fresnel * smoothstep(0.0, 0.52, ndl) * rim_strength * v_vcol.b * ATTENUATION, 0.0, 0.20);
 
-	// Cool mossy-indigo shadow troughs -> warm golden-hour sunlight!
 	vec3 shade = mix(shadow_cool * 0.58, vec3(1.02, 0.96, 0.84), lit);
-	shade += vec3(0.14, 0.10, 0.03) * sunlit_pop;
+	shade += vec3(0.12, 0.09, 0.03) * sunlit_pop;
 
 	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * shade * light_energy_scale;
-	DIFFUSE_LIGHT += (ALBEDO * vec3(1.06, 0.94, 0.54) * sss + rim_color * rim) * LIGHT_COLOR * light_energy_scale;
+	DIFFUSE_LIGHT += (ALBEDO * vec3(1.04, 0.92, 0.56) * sss + rim_color * rim) * LIGHT_COLOR * light_energy_scale;
 }

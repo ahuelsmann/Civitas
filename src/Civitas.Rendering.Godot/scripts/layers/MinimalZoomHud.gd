@@ -19,6 +19,8 @@ var _surface_tools_box: HBoxContainer
 var _btn_earth: Button
 var _btn_kepler: Button
 var _btn_time: Button
+var _btn_season: Button
+var _btn_weather: Button
 var _btn_grid: Button
 var _btn_dev: Button
 var _hint_label: Label
@@ -42,16 +44,26 @@ var _style_pill_idle: StyleBoxFlat
 var _style_time_day: StyleBoxFlat
 var _style_time_sunset: StyleBoxFlat
 var _style_time_night: StyleBoxFlat
+var _style_season_spring: StyleBoxFlat
+var _style_season_summer: StyleBoxFlat
+var _style_season_autumn: StyleBoxFlat
+var _style_season_winter: StyleBoxFlat
+var _style_weather_clear: StyleBoxFlat
+var _style_weather_active: StyleBoxFlat
 
 var _active_layer: String = "surface"
 var _active_planet: String = "earth"
 var _active_time: String = "day"
+var _active_season: String = "summer"
+var _active_weather: String = "clear"
 var _hex_grid_on: bool = false
 
 var _on_layer_requested: Callable
 var _on_planet_requested: Callable
 var _on_grid_toggled: Callable
 var _on_time_cycled: Callable
+var _on_season_cycled: Callable
+var _on_weather_cycled: Callable
 var _on_dev_toggled: Callable
 var _on_inspector_action: Callable
 
@@ -63,7 +75,9 @@ func build(
 	on_grid_toggled: Callable,
 	on_inspector_action: Callable,
 	on_time_cycled: Callable = Callable(),
-	on_dev_toggled: Callable = Callable()
+	on_dev_toggled: Callable = Callable(),
+	on_season_cycled: Callable = Callable(),
+	on_weather_cycled: Callable = Callable()
 ) -> void:
 	_on_layer_requested = on_layer_requested
 	_on_planet_requested = on_planet_requested
@@ -71,6 +85,8 @@ func build(
 	_on_inspector_action = on_inspector_action
 	_on_time_cycled = on_time_cycled
 	_on_dev_toggled = on_dev_toggled
+	_on_season_cycled = on_season_cycled
+	_on_weather_cycled = on_weather_cycled
 
 	canvas = CanvasLayer.new()
 	canvas.name = "CivitasMinimalZoomHud"
@@ -88,12 +104,16 @@ func set_layer_state(
 	planet_key: String,
 	title_text: String,
 	hex_grid_on: bool,
-	time_mode: String = "day"
+	time_mode: String = "day",
+	season_mode: String = "summer",
+	weather_mode: String = "clear"
 ) -> void:
 	_active_layer = layer_key
 	_active_planet = planet_key
 	_hex_grid_on = hex_grid_on
 	_active_time = time_mode
+	_active_season = season_mode
+	_active_weather = weather_mode
 
 	_apply_tab_style(_tab_surface, layer_key == "surface")
 	_apply_tab_style(_tab_system, layer_key == "system")
@@ -113,6 +133,8 @@ func set_layer_state(
 		_:
 			_btn_grid.text = "[G] Hex-Gitter: AN" if hex_grid_on else "[G] Hex-Gitter: AUS"
 	_update_time_button(time_mode)
+	_update_season_button(season_mode)
+	_update_weather_button(weather_mode)
 	if _btn_dev:
 		_apply_pill_style(_btn_dev, _dev_visible)
 
@@ -223,7 +245,9 @@ func update_dev_telemetry(
 	vram_mb: float,
 	style_label: String,
 	time_label: String,
-	transition_status: String = "Bereit"
+	transition_status: String = "Bereit",
+	season_label: String = "Sommer",
+	weather_label: String = "Klar"
 ) -> void:
 	if _dev_body == null or not _dev_visible:
 		return
@@ -238,7 +262,8 @@ func update_dev_telemetry(
 		+ "%s Galaxie:        %3.0f%%  (%.1f Lj · %s)\n"
 		+ "Ebenen-Übergang: %s\n"
 		+ "Leistung: %.1f FPS (%.2f ms) · %d Draw Calls · %.1f MB VRAM\n"
-		+ "Stil: %s  ·  Tageszeit: %s"
+		+ "Stil: %s  ·  Tageszeit: %s\n"
+		+ "Jahreszeit: %s  ·  Wetter: %s"
 	) % [
 		active_layer_label,
 		s_mark, float(surf_zoom.get("pct", 0.0)), float(surf_zoom.get("dist", 0.0)), str(surf_zoom.get("tier", "")),
@@ -247,6 +272,7 @@ func update_dev_telemetry(
 		transition_status,
 		fps, frame_ms, draw_calls, vram_mb,
 		style_label, time_label,
+		season_label, weather_label,
 	]
 
 
@@ -300,6 +326,27 @@ func _init_styles() -> void:
 	_style_time_night = _style_pill_active.duplicate() as StyleBoxFlat
 	_style_time_night.bg_color = Color(0.10, 0.16, 0.34, 0.92)
 	_style_time_night.border_color = Color(0.46, 0.74, 0.98, 0.95)
+
+	_style_season_spring = _style_pill_active.duplicate() as StyleBoxFlat
+	_style_season_spring.bg_color = Color(0.12, 0.30, 0.18, 0.90)
+	_style_season_spring.border_color = Color(0.48, 0.88, 0.56, 0.95)
+
+	_style_season_summer = _style_pill_active.duplicate() as StyleBoxFlat
+	_style_season_summer.bg_color = Color(0.24, 0.28, 0.10, 0.90)
+	_style_season_summer.border_color = Color(0.84, 0.88, 0.38, 0.95)
+
+	_style_season_autumn = _style_pill_active.duplicate() as StyleBoxFlat
+	_style_season_autumn.bg_color = Color(0.36, 0.18, 0.09, 0.92)
+	_style_season_autumn.border_color = Color(0.96, 0.58, 0.26, 0.95)
+
+	_style_season_winter = _style_pill_active.duplicate() as StyleBoxFlat
+	_style_season_winter.bg_color = Color(0.14, 0.24, 0.36, 0.92)
+	_style_season_winter.border_color = Color(0.68, 0.88, 1.00, 0.95)
+
+	_style_weather_clear = _style_pill_idle.duplicate() as StyleBoxFlat
+	_style_weather_active = _style_pill_active.duplicate() as StyleBoxFlat
+	_style_weather_active.bg_color = Color(0.12, 0.24, 0.34, 0.92)
+	_style_weather_active.border_color = Color(0.52, 0.82, 0.98, 0.95)
 
 
 func _build_top_bar() -> void:
@@ -356,9 +403,19 @@ func _build_top_bar() -> void:
 		if _on_time_cycled.is_valid():
 			_on_time_cycled.call()
 	)
+	_btn_season = _make_button("[F9] Sommer", func() -> void:
+		if _on_season_cycled.is_valid():
+			_on_season_cycled.call()
+	)
+	_btn_weather = _make_button("[F10] Klar", func() -> void:
+		if _on_weather_cycled.is_valid():
+			_on_weather_cycled.call()
+	)
 	_surface_tools_box.add_child(_btn_earth)
 	_surface_tools_box.add_child(_btn_kepler)
 	_surface_tools_box.add_child(_btn_time)
+	_surface_tools_box.add_child(_btn_season)
+	_surface_tools_box.add_child(_btn_weather)
 
 	# Layer-aware [G] overlay toggle (Hex-Gitter / Planetenbahnen / Sternen-Linien)
 	_btn_grid = _make_button("[G] Hex-Gitter: AUS", func() -> void: _on_grid_toggled.call())
@@ -531,6 +588,60 @@ func _update_time_button(mode: String) -> void:
 	_btn_time.add_theme_stylebox_override("pressed", st)
 	_btn_time.add_theme_color_override("font_color", col)
 	_btn_time.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+
+
+func _update_season_button(mode: String) -> void:
+	if _btn_season == null:
+		return
+	var st := _style_season_summer
+	var col := Color(0.96, 0.98, 0.78)
+	var label := "[F9] Sommer"
+	match mode:
+		"spring":
+			st = _style_season_spring
+			col = Color(0.84, 1.00, 0.88)
+			label = "[F9] Frühling"
+		"autumn":
+			st = _style_season_autumn
+			col = Color(1.00, 0.88, 0.74)
+			label = "[F9] Herbst"
+		"winter":
+			st = _style_season_winter
+			col = Color(0.88, 0.96, 1.00)
+			label = "[F9] Winter"
+	_btn_season.text = label
+	_btn_season.add_theme_stylebox_override("normal", st)
+	_btn_season.add_theme_stylebox_override("hover", st)
+	_btn_season.add_theme_stylebox_override("pressed", st)
+	_btn_season.add_theme_color_override("font_color", col)
+	_btn_season.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+
+
+func _update_weather_button(mode: String) -> void:
+	if _btn_weather == null:
+		return
+	var st := _style_weather_clear
+	var col := Color(0.76, 0.86, 0.94)
+	var label := "[F10] Klar"
+	match mode:
+		"rain":
+			st = _style_weather_active
+			col = Color(0.86, 0.95, 1.00)
+			label = "[F10] Schauer"
+		"snow":
+			st = _style_weather_active
+			col = Color(0.92, 0.97, 1.00)
+			label = "[F10] Schnee"
+		"storm":
+			st = _style_weather_active
+			col = Color(0.96, 0.90, 1.00)
+			label = "[F10] Sturm"
+	_btn_weather.text = label
+	_btn_weather.add_theme_stylebox_override("normal", st)
+	_btn_weather.add_theme_stylebox_override("hover", _style_weather_active)
+	_btn_weather.add_theme_stylebox_override("pressed", _style_weather_active)
+	_btn_weather.add_theme_color_override("font_color", col)
+	_btn_weather.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
 
 
 func _make_button(label_text: String, cb: Callable) -> Button:

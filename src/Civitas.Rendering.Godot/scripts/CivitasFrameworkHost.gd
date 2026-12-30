@@ -63,6 +63,8 @@ var _active_planet: String = "earth"
 var _active_system_id: String = "sol"
 var _active_style: String = "tinyglade"
 var _active_time: String = "day"
+var _active_season: String = "summer"
+var _active_weather: String = "clear"
 var _active_preset_arg: String = "hero"
 var _select_hex_arg: String = ""
 var _show_dev_panel_arg: bool = false
@@ -155,13 +157,17 @@ func _ready() -> void:
 		Callable(self, "_toggle_hex_grid"),
 		Callable(self, "_on_inspector_action"),
 		Callable(self, "_cycle_time_of_day"),
-		Callable(self, "_toggle_dev_panel")
+		Callable(self, "_toggle_dev_panel"),
+		Callable(self, "_cycle_season"),
+		Callable(self, "_cycle_weather")
 	)
 	if _show_dev_panel_arg:
 		_zoom_hud.set_dev_visible(true)
 
 	_build_transition_overlay()
 
+	_apply_season(_active_season, true)
+	_apply_weather(_active_weather, true)
 	_apply_time_of_day(_active_time, true)
 	_switch_layer(_active_layer)
 	_apply_initial_hex_selection()
@@ -235,6 +241,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _active_layer == "surface":
 					_cycle_time_of_day()
 				return
+			KEY_F9:
+				if _active_layer == "surface":
+					_cycle_season()
+				return
+			KEY_F10:
+				if _active_layer == "surface":
+					_cycle_weather()
+				return
 			KEY_F12:
 				_toggle_dev_panel()
 				return
@@ -276,10 +290,15 @@ func _process(delta: float) -> void:
 		"surface":
 			if _props:
 				_props.update(_elapsed_time)
-			if _wegC and _active_style == "tinyglade":
-				_wegC.update(_elapsed_time, delta)
 			if _cam_hud:
 				_cam_hud.update(delta)
+			if _wegC and _active_style == "tinyglade":
+				if _cam_hud:
+					var focus_xz := Vector2(_cam_hud._current_focus.x, _cam_hud._current_focus.z)
+					if not _cam_hud._selected_tile.is_empty():
+						focus_xz = Vector2(float(_cam_hud._selected_tile.get("cx", focus_xz.x)), float(_cam_hud._selected_tile.get("cz", focus_xz.y)))
+					_wegC.set_clear_focus(focus_xz, 19.0)
+				_wegC.update(_elapsed_time, delta)
 		"system":
 			if _system_layer:
 				_system_layer.update(delta)
@@ -468,12 +487,63 @@ func _refresh_dev_panel() -> void:
 	var vram_mb := float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) / (1024.0 * 1024.0)
 	var style_lbl := "Leckerbissen" if _active_style == "leckerbissen" else "Weg C (Tiny Glade)"
 	var time_lbl := "Tag" if _active_time == "day" else ("Abend" if _active_time == "sunset" else "Nacht")
+	var season_lbl := _format_season_label(_active_season)
+	var weather_lbl := _format_weather_label(_active_weather)
 	var trans_lbl := _format_transition_status(surf_z, sys_z, gal_z)
 	_zoom_hud.update_dev_telemetry(
 		layer_lbl, surf_z, sys_z, gal_z,
 		fps, _smooth_dt_ms, draw_calls, vram_mb,
-		style_lbl, time_lbl, trans_lbl
+		style_lbl, time_lbl, trans_lbl,
+		season_lbl, weather_lbl
 	)
+
+
+func _format_season_label(mode: String) -> String:
+	match mode:
+		"spring": return "Frühling"
+		"autumn": return "Herbst"
+		"winter": return "Winter"
+		_: return "Sommer"
+
+
+func _format_weather_label(mode: String) -> String:
+	match mode:
+		"rain": return "Schauer"
+		"snow": return "Schnee"
+		"storm": return "Sturm"
+		_: return "Klar"
+
+
+func _cycle_season() -> void:
+	match _active_season:
+		"spring": _active_season = "summer"
+		"summer": _active_season = "autumn"
+		"autumn": _active_season = "winter"
+		_: _active_season = "spring"
+	_apply_season(_active_season, false)
+	if _active_layer == "surface":
+		_refresh_surface_hud()
+
+
+func _apply_season(mode: String, instant: bool) -> void:
+	if _wegC and _active_style == "tinyglade":
+		_wegC.set_season(mode, instant)
+
+
+func _cycle_weather() -> void:
+	match _active_weather:
+		"clear": _active_weather = "rain"
+		"rain": _active_weather = "snow"
+		"snow": _active_weather = "storm"
+		_: _active_weather = "clear"
+	_apply_weather(_active_weather, false)
+	if _active_layer == "surface":
+		_refresh_surface_hud()
+
+
+func _apply_weather(mode: String, instant: bool) -> void:
+	if _wegC and _active_style == "tinyglade":
+		_wegC.set_weather(mode, instant)
 
 
 func _cycle_time_of_day() -> void:
@@ -564,6 +634,8 @@ func _apply_surface_style(style_key: String, is_exoplanet: bool) -> void:
 
 	if _cam_hud:
 		_cam_hud.refresh_hud()
+	_apply_season(_active_season, true)
+	_apply_weather(_active_weather, true)
 	_apply_time_of_day(_active_time, true)
 	if _active_layer == "surface":
 		_refresh_surface_hud()
@@ -580,7 +652,7 @@ func _refresh_surface_hud() -> void:
 	var tile_count: int = map_w * map_h
 	var title := "KEPLER-442B — %dx%d EXOPLANET (%s)" % [map_w, map_h, style_tag] if _active_planet == "kepler" else "ERDE — %dx%d PLANETEN-OBERFLÄCHE (%s)" % [map_w, map_h, style_tag]
 	var grid_on: bool = bool(_cam_hud.hex_grid_enabled) if _cam_hud else false
-	_zoom_hud.set_layer_state("surface", _active_planet, title, grid_on, _active_time)
+	_zoom_hud.set_layer_state("surface", _active_planet, title, grid_on, _active_time, _active_season, _active_weather)
 
 	if _cam_hud and not _cam_hud._selected_tile.is_empty():
 		_on_surface_hex_selected(_cam_hud._selected_tile)
@@ -1160,6 +1232,10 @@ func _parse_args() -> bool:
 			_active_style = arg.substr("--style=".length()).strip_edges().to_lower()
 		elif arg.begins_with("--time="):
 			_active_time = arg.substr("--time=".length()).strip_edges().to_lower()
+		elif arg.begins_with("--season="):
+			_active_season = arg.substr("--season=".length()).strip_edges().to_lower()
+		elif arg.begins_with("--weather="):
+			_active_weather = arg.substr("--weather=".length()).strip_edges().to_lower()
 		elif arg.begins_with("--preset="):
 			_active_preset_arg = arg.substr("--preset=".length()).strip_edges().to_lower()
 		elif arg.begins_with("--select-hex="):
@@ -1243,6 +1319,8 @@ func _write_telemetry_file(
 		"system": _active_system_id,
 		"style": _active_style,
 		"timeOfDay": _active_time,
+		"season": _active_season,
+		"weather": _active_weather,
 		"preset": _active_preset_arg,
 		"mapWidth": _loader.width if _loader else 0,
 		"mapHeight": _loader.height if _loader else 0,

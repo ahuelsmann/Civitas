@@ -1,27 +1,35 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
-// Civitas #115 — Humankind 1/2 Painterly Coastal Ocean & Carved River Water Shader
-// - Rich translucent golden-sand & turquoise-jade shoals -> deep atmospheric slate-teal/cerulean ocean
-// - Delicate organic wind-wisped coastal surf foam (ZERO thick cartoon white concentric rings!)
-// - Sunken emerald-turquoise rivers with subtle mossy bank-edge shading & gentle sunlit ripple shimmer!
+// Civitas #115 + #124 — Painterly Coastal Ocean & Flow-Map Carved River Water Shader
+// - Dual-phase Flow-Map directional river currents & foam streaks (#124-5)
+// - Subtle, non-blinding turquoise shallow-water Subsurface Scattering (#124-4)
+// - Coherent drifting cloud shadows with Soft Focus & Settlement Clear-Mask (#124-1)
+// - Distance-only Painterly Aerial Perspective, zero foreground milkiness (#124-6)
 
 uniform sampler2D coast_sdf : filter_linear, repeat_disable;
 uniform vec2 terrain_min = vec2(-76.0, -66.0);
 uniform vec2 terrain_max = vec2(76.0, 66.0);
 
-uniform vec3 shallow_tint : source_color = vec3(0.18, 0.56, 0.52); // translucent turquoise-jade shoals
-uniform vec3 shoal_sand   : source_color = vec3(0.68, 0.58, 0.34); // sunlit golden-sand coastal shelf!
-uniform vec3 mid_ocean    : source_color = vec3(0.07, 0.25, 0.36); // rich slate-teal marine
-uniform vec3 deep_marine  : source_color = vec3(0.04, 0.14, 0.25); // deep atmospheric Humankind navy-cerulean
-uniform vec3 river_tint   : source_color = vec3(0.14, 0.48, 0.46); // sunken emerald-turquoise valley river
-uniform vec3 foam_color   : source_color = vec3(0.92, 0.94, 0.90); // delicate ivory-cream surf lace
+uniform vec3 shallow_tint : source_color = vec3(0.18, 0.56, 0.52);
+uniform vec3 shoal_sand   : source_color = vec3(0.68, 0.58, 0.34);
+uniform vec3 mid_ocean    : source_color = vec3(0.07, 0.25, 0.36);
+uniform vec3 deep_marine  : source_color = vec3(0.04, 0.14, 0.25);
+uniform vec3 river_tint   : source_color = vec3(0.14, 0.48, 0.46);
+uniform vec3 foam_color   : source_color = vec3(0.92, 0.94, 0.90);
 uniform vec3 sky_sheen_color : source_color = vec3(0.46, 0.62, 0.74);
 
 uniform float caustics_intensity : hint_range(0.0, 1.5) = 0.38;
 uniform float wave_amplitude : hint_range(0.0, 0.4) = 0.05;
 uniform float cloud_shadow_opacity : hint_range(0.0, 0.7) = 0.16;
 uniform float cloud_drift_speed : hint_range(0.0, 2.0) = 0.22;
+uniform vec2 cloud_shadow_offset = vec2(0.0, 0.0);
+uniform vec2 clear_focus_xz = vec2(0.0, -14.0);
+uniform float clear_radius = 18.0;
+uniform vec4 settlement_clear_zones[4];
+
+uniform vec3 aerial_color : source_color = vec3(0.46, 0.62, 0.82);
+uniform float aerial_strength : hint_range(0.0, 0.65) = 0.34;
 uniform float night_shimmer : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
@@ -47,6 +55,18 @@ float fbm_soft(vec2 p) {
 	return 0.54 * vnoise(p) + 0.30 * vnoise(p * 2.07 + vec2(4.7, 1.9)) + 0.16 * vnoise(p * 4.18 - vec2(2.3, 6.4));
 }
 
+float eval_clear_mask(vec2 wp_xz) {
+	float m = smoothstep(clear_radius * 0.55, clear_radius * 1.45, length(wp_xz - clear_focus_xz));
+	for (int i = 0; i < 4; i++) {
+		if (settlement_clear_zones[i].w > 0.5) {
+			float r = max(settlement_clear_zones[i].z, 4.0);
+			float sm = smoothstep(r * 0.55, r * 1.45, length(wp_xz - settlement_clear_zones[i].xy));
+			m = min(m, sm);
+		}
+	}
+	return m;
+}
+
 float voronoi_caustics(vec2 p, float t) {
 	vec2 p1 = p * 1.30 + vec2(t * 0.32, -t * 0.22);
 	vec2 p2 = p * 1.85 + vec2(-t * 0.26, t * 0.35);
@@ -57,8 +77,19 @@ float voronoi_caustics(vec2 p, float t) {
 	return clamp(c1 * 0.60 + c2 * 0.46, 0.0, 1.0);
 }
 
+// Dual-phase Flow-Map advection for seamless downstream river currents (#124-5)
+float flow_map_noise(vec2 p, vec2 flow_dir, float t) {
+	float p0 = fract(t * 0.35);
+	float p1 = fract(t * 0.35 + 0.5);
+	float w = abs(2.0 * p0 - 1.0);
+	float n0 = vnoise(p - flow_dir * p0 * 3.6);
+	float n1 = vnoise(p - flow_dir * p1 * 3.6 + vec2(5.3, -2.7));
+	return mix(n0, n1, w);
+}
+
 float wind_ripple(vec2 p, float t, float river_flow) {
-	vec2 fp = p + vec2(0.0, -t * 0.90 * river_flow);
+	vec2 flow_dir = vec2(0.18 * sin(p.y * 0.16), 1.0);
+	vec2 fp = p - flow_dir * (t * 0.95 * river_flow);
 	float h = vnoise(fp * 0.85 + vec2(t * 0.14, -t * 0.10)) * 0.52;
 	h += vnoise(fp * 2.15 + vec2(-t * 0.16, t * 0.18)) * 0.32;
 	h += vnoise(fp * 4.60 + vec2(t * 0.22, t * 0.12)) * 0.16;
@@ -85,16 +116,16 @@ void fragment() {
 	float river_mask = cs.b * in_bounds * smoothstep(1.2, -0.3, sdf_m);
 	float land_mask = cs.a * in_bounds;
 
-	// Fine painterly wind-rippled water normals for organic sunlit shimmer
+	// Fine painterly wind-rippled water normals
 	float eps = 0.08;
 	float h0 = wind_ripple(wp_xz, t, river_mask);
 	float hx = wind_ripple(wp_xz + vec2(eps, 0.0), t, river_mask);
 	float hz = wind_ripple(wp_xz + vec2(0.0, eps), t, river_mask);
 	vec3 ripple_nrm = normalize(vec3((h0 - hx) * 0.24 / eps, 1.0, (h0 - hz) * 0.24 / eps));
 	NORMAL_MAP = vec3(ripple_nrm.x * 0.5 + 0.5, ripple_nrm.z * 0.5 + 0.5, ripple_nrm.y * 0.5 + 0.5);
-	NORMAL_MAP_DEPTH = mix(0.36, 0.48, river_mask);
+	NORMAL_MAP_DEPTH = mix(0.36, 0.52, river_mask);
 
-	// Painterly Watercolor Wash across the ocean (breaks up flat uniform blue!)
+	// Painterly Watercolor Wash across the ocean
 	float wash = fbm_soft(wp_xz * 0.065 + vec2(t * 0.012, -t * 0.009));
 	float detail_wash = vnoise(wp_xz * 0.34 + vec2(-t * 0.02, t * 0.018));
 
@@ -102,7 +133,6 @@ void fragment() {
 	float depth_t = smoothstep(0.05, 1.95, water_depth_m);
 	float coast_shallow = (1.0 - smoothstep(0.0, 3.6, max(sdf_m, 0.0))) * in_bounds;
 
-	// Sunlit golden-sand shoals right at the shallowest water edge (Humankind Image 1 signature!)
 	float sand_shoal_t = smoothstep(0.65, 0.04, water_depth_m) * coast_shallow * (1.0 - river_mask * 0.85);
 	vec3 coastal_col = mix(shallow_tint, shoal_sand, sand_shoal_t * 0.56);
 
@@ -117,6 +147,11 @@ void fragment() {
 	vec3 r_col = mix(river_tint, river_tint * vec3(0.62, 0.72, 0.64), bank_shadow * 0.55);
 	vec3 water_col = mix(ocean_col, r_col, inland_water * 0.88);
 
+	// Subtle, non-blinding Turquoise Shallow-Water Subsurface Scattering (#124-4: strictly clamped <= 0.24!)
+	float shallow_sss_zone = coast_shallow * smoothstep(1.35, 0.06, water_depth_m) * (1.0 - river_mask * 0.6);
+	float sss_amount = clamp(shallow_sss_zone * (0.16 + 0.08 * detail_wash) * (1.0 - night_shimmer * 0.75), 0.0, 0.24);
+	water_col += vec3(0.08, 0.42, 0.40) * sss_amount;
+
 	// Subtle underwater sunlit caustics in shallow turquoise coves & rivers
 	float shallow_caust_zone = max(coast_shallow * smoothstep(1.6, 0.05, water_depth_m), inland_water);
 	if (caustics_intensity > 0.01 && shallow_caust_zone > 0.01) {
@@ -125,28 +160,30 @@ void fragment() {
 		water_col += vec3(0.28, 0.64, 0.58) * caust * shallow_caust_zone * caustics_intensity * mix(0.32, 0.12, night_shimmer);
 	}
 
-	// DELICATE ORGANIC HUMANKIND COASTAL FOAM (NO thick cartoon concentric rings!)
+	// Delicate organic coastal foam
 	float foam_noise = fbm_soft(wp_xz * 1.85 + vec2(t * 0.16, -t * 0.14));
 	float fine_lace = vnoise(wp_xz * 5.2 - vec2(t * 0.24, t * 0.18));
-	// Thin broken surf edge right where water meets sand/cliffs
 	float shore_contact = smoothstep(0.22, 0.02, water_depth_m + (foam_noise - 0.5) * 0.14) * in_bounds * (1.0 - open_sea_t);
 	float delicate_foam = shore_contact * smoothstep(0.32, 0.74, foam_noise * 0.65 + fine_lace * 0.45) * 0.68;
 
-	// Very faint broken outer sea-lap wisp (barely-there painterly surf line, never a thick white ring!)
 	float lap_wave = sin((sdf_m + (foam_noise - 0.5) * 0.85) * 4.2 - t * 1.25);
 	float lap_fade = smoothstep(1.15, 0.15, sdf_m) * smoothstep(-0.08, 0.18, sdf_m) * (1.0 - open_sea_t);
 	float subtle_lap = smoothstep(0.84, 0.96, lap_wave) * smoothstep(0.45, 0.78, fine_lace) * lap_fade * 0.34;
 
-	// Delicate river current silk streaks
-	float river_streak = river_mask * smoothstep(0.72, 0.90, vnoise(wp_xz * 3.8 + vec2(0.0, -t * 1.45))) * mix(0.36, 0.14, night_shimmer);
+	// Animated Flow-Map River Currents (directional downstream silk streaks & rapids foam, #124-5)
+	vec2 river_flow_dir = vec2(0.22 * sin(wp_xz.y * 0.18), 1.0);
+	float flow_a = flow_map_noise(wp_xz * vec2(3.6, 1.4), river_flow_dir, t * 1.35);
+	float flow_b = flow_map_noise(wp_xz * vec2(6.2, 2.2) + vec2(2.1, -3.4), river_flow_dir, t * 1.85);
+	float river_streak = river_mask * smoothstep(0.62, 0.88, flow_a * 0.62 + flow_b * 0.38) * mix(0.48, 0.16, night_shimmer);
 
 	float total_foam = clamp(max(max(delicate_foam, subtle_lap), river_streak), 0.0, 0.78);
 
-	// Atmospheric drifting cloud shadows across the ocean
+	// Coherent drifting cloud shadows with Soft Focus & Settlement Clear-Mask (#124-1)
 	float cloud_shade = 1.0;
 	if (cloud_shadow_opacity > 0.001) {
-		vec2 cloud_uv = wp_xz * 0.048 + vec2(t * cloud_drift_speed * 0.14, t * cloud_drift_speed * 0.08);
-		cloud_shade = 1.0 - smoothstep(0.46, 0.78, fbm_soft(cloud_uv)) * cloud_shadow_opacity * 0.85;
+		float clear_mask = eval_clear_mask(wp_xz);
+		vec2 cloud_uv = wp_xz * 0.045 + cloud_shadow_offset + vec2(t * cloud_drift_speed * 0.14, t * cloud_drift_speed * 0.08);
+		cloud_shade = 1.0 - smoothstep(0.45, 0.78, fbm_soft(cloud_uv)) * cloud_shadow_opacity * 0.85 * clear_mask;
 	}
 
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.6);
@@ -154,6 +191,11 @@ void fragment() {
 	vec3 final_col = mix(water_col * cloud_shade, effective_foam, total_foam);
 	float sheen_w = mix(0.38, 0.18, night_shimmer * (0.45 + 0.55 * inland_water));
 	final_col = mix(final_col, sky_sheen_color, fresnel * sheen_w * (1.0 - total_foam));
+
+	// Distance-only Painterly Aerial Perspective (#124-6)
+	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+	float aerial_t = smoothstep(85.0, 290.0, cam_dist) * aerial_strength;
+	final_col = mix(final_col, aerial_color, aerial_t);
 
 	vec3 night_emit = vec3(0.0);
 	if (night_shimmer > 0.001) {

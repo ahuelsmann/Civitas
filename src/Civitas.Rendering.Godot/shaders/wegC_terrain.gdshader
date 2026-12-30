@@ -1,11 +1,12 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Civitas #115 — BOLD Humankind 1/2 & Civ VI Painterly Watercolor / Gouache Terrain Shader
+// Civitas #115 + #124 + #120 — Painterly Watercolor / Gouache Terrain Shader
 // - Multi-octave domain-warped painterly brush strokes + gouache pigment edge-darkening
-// - Rich earthy-painterly biome washes (warm olive-sage, golden ochre, deep mossy-indigo forest floors)
-// - Strong triplanar stratified cliff shading on steep slopes (> 28 deg) + snow-draped alpine ledges
-// - Carved riverbank & sunlit golden-sand shoal transitions (ZERO black comic outlines!)
+// - Coherent drifting cloud shadows with Soft Focus & Settlement Clear-Mask (#124-1)
+// - Subtle non-blinding snow subsurface backlight (#124-4)
+// - Distance-only Painterly Aerial Perspective, zero foreground milkiness (#124-6)
+// - 4 Seasons terrain grass tint, frost dusting & dynamic alpine snowline (#120)
 
 uniform sampler2D splat_a   : filter_linear, repeat_disable; // R=Grass, G=ForestHumus, B=GraniteRock, A=SnowIce
 uniform sampler2D splat_b   : filter_linear, repeat_disable; // R=GoldenSand, G=SwampMud, B=WheatLoam, A=RiverPebble
@@ -21,8 +22,20 @@ uniform vec2 hex_offset = vec2(65.125113, 55.20);
 uniform vec2 board_size = vec2(24.0, 24.0);
 uniform vec2 selected_hex_qr = vec2(-99.0, -99.0);
 
-uniform float cloud_shadow_opacity : hint_range(0.0, 0.7) = 0.18;
+uniform float cloud_shadow_opacity : hint_range(0.0, 0.7) = 0.16;
 uniform float cloud_drift_speed : hint_range(0.0, 2.0) = 0.22;
+uniform vec2 cloud_shadow_offset = vec2(0.0, 0.0);
+uniform vec2 clear_focus_xz = vec2(0.0, -14.0);
+uniform float clear_radius = 18.0;
+uniform vec4 settlement_clear_zones[4]; // xy=world xz, z=radius, w=enabled (>0.5)
+
+uniform vec3 aerial_color : source_color = vec3(0.46, 0.62, 0.82);
+uniform float aerial_strength : hint_range(0.0, 0.65) = 0.34;
+
+uniform vec3 season_grass_tint : source_color = vec3(1.0, 1.0, 1.0);
+uniform float season_snow_shift : hint_range(-2.5, 2.5) = 0.0;
+uniform float season_frost_mix : hint_range(0.0, 1.0) = 0.0;
+
 uniform float caustics_intensity : hint_range(0.0, 1.5) = 0.42;
 uniform float exoplanet_mix : hint_range(0.0, 1.0) = 0.0;
 
@@ -48,6 +61,18 @@ float vnoise(vec2 p) {
 
 float fbm_soft(vec2 p) {
 	return 0.54 * vnoise(p) + 0.30 * vnoise(p * 2.07 + vec2(4.7, 1.9)) + 0.16 * vnoise(p * 4.18 - vec2(2.3, 6.4));
+}
+
+float eval_clear_mask(vec2 wp_xz) {
+	float m = smoothstep(clear_radius * 0.55, clear_radius * 1.45, length(wp_xz - clear_focus_xz));
+	for (int i = 0; i < 4; i++) {
+		if (settlement_clear_zones[i].w > 0.5) {
+			float r = max(settlement_clear_zones[i].z, 4.0);
+			float sm = smoothstep(r * 0.55, r * 1.45, length(wp_xz - settlement_clear_zones[i].xy));
+			m = min(m, sm);
+		}
+	}
+	return m;
 }
 
 float voronoi_caustics(vec2 p, float t) {
@@ -101,7 +126,7 @@ void fragment() {
 	vec3 wn = normalize(v_world_nrm);
 	vec2 splat_uv = clamp((wp_xz - terrain_min) / (terrain_max - terrain_min), vec2(0.001), vec2(0.999));
 
-	// Domain-warped watercolor bleed across biome boundaries!
+	// Domain-warped watercolor bleed across biome boundaries
 	float warp_a = fbm_soft(wp_xz * 0.16 + vec2(1.4, -2.1));
 	float warp_b = fbm_soft(wp_xz * 0.16 + vec2(-3.2, 4.7));
 	vec2 bleed_uv = clamp(splat_uv + (vec2(warp_a, warp_b) - 0.5) * 0.011, vec2(0.001), vec2(0.999));
@@ -129,24 +154,16 @@ void fragment() {
 	w_grass  /= w_sum; w_forest /= w_sum; w_rock   /= w_sum; w_snow   /= w_sum;
 	w_sand   /= w_sum; w_swamp  /= w_sum; w_wheat  /= w_sum; w_pebble /= w_sum;
 
-	// =========================================================================
-	// BOLD PAINTERLY WATERCOLOR / GOUACHE BRUSH STROKES & PIGMENT POOLING
-	// Visible at normal 4X gameplay zoom (Humankind 1/2 & Civ VI aesthetic!)
-	// =========================================================================
+	// Painterly watercolor/gouache brush strokes & pigment pooling
 	vec2 stroke_warp = vec2(warp_a - 0.5, warp_b - 0.5) * 3.8;
-	// Broad directional gouache brush washes (world-scale 2.5m - 6m strokes)
 	float stroke_broad = fbm_soft((wp_xz + stroke_warp) * vec2(0.38, 0.19) + vec2(3.1, -1.7));
-	// Medium dry-brush cross-hatching strokes
 	float stroke_med = vnoise((wp_xz - stroke_warp * 0.45) * vec2(0.75, 1.35) + vec2(-1.8, 4.2));
-	// Crisp cold-pressed watercolor paper tooth
 	float paper_tooth = 0.94 + 0.12 * vnoise(wp_xz * 5.6);
 
 	float wash_field = clamp(stroke_broad * 0.68 + stroke_med * 0.32, 0.0, 1.0);
-	// Gouache wet-edge pigment pooling: subtle darkening along watercolor wash contours!
 	float wash_edge = 1.0 - abs(wash_field - 0.5) * 2.0;
 	float pigment_pool = 1.0 - 0.16 * smoothstep(0.55, 0.94, wash_edge);
 
-	// Warm ochre-cream sunlit vs. cool cerulean-slate shadow pigment shift!
 	vec3 pig_cool = mix(vec3(0.84, 0.90, 1.06), vec3(0.82, 0.88, 1.12), exoplanet_mix);
 	vec3 pig_warm = mix(vec3(1.12, 1.04, 0.88), vec3(1.10, 0.95, 1.04), exoplanet_mix);
 	vec3 pigment_wash = mix(pig_cool, pig_warm, smoothstep(0.20, 0.80, wash_field)) * pigment_pool * paper_tooth;
@@ -154,27 +171,27 @@ void fragment() {
 	vec3 albedo = vec3(0.0);
 	float rough = 0.0;
 
-	// 1. Humankind Painterly Meadows: warm olive-sage <-> sunlit ochre-meadow <-> soft viridian hollows
+	// 1. Meadows (season-tinted)
 	if (w_grass > 0.005) {
 		vec3 grass_cool = mix(vec3(0.118, 0.235, 0.088), vec3(0.048, 0.215, 0.225), exoplanet_mix);
 		vec3 grass_mid  = mix(vec3(0.220, 0.335, 0.095), vec3(0.125, 0.345, 0.315), exoplanet_mix);
 		vec3 grass_warm = mix(vec3(0.385, 0.405, 0.125), vec3(0.265, 0.385, 0.375), exoplanet_mix);
 		vec3 g_col = mix(grass_cool, grass_mid, smoothstep(0.18, 0.56, wash_field));
 		g_col = mix(g_col, grass_warm, smoothstep(0.54, 0.88, stroke_broad * 0.65 + warp_a * 0.35));
-		albedo += g_col * pigment_wash * w_grass;
+		albedo += g_col * season_grass_tint * pigment_wash * w_grass;
 		rough  += 0.90 * w_grass;
 	}
-	// 2. Deep Dappled Forest-Floor Shadow & Mossy Undergrowth (grounds dense Humankind canopies!)
+	// 2. Forest floor (season-tinted)
 	if (w_forest > 0.005) {
 		vec3 for_deep = mix(vec3(0.032, 0.088, 0.052), vec3(0.075, 0.052, 0.165), exoplanet_mix);
 		vec3 for_moss = mix(vec3(0.078, 0.165, 0.064), vec3(0.145, 0.115, 0.255), exoplanet_mix);
 		vec3 for_dapple = mix(vec3(0.145, 0.235, 0.082), vec3(0.215, 0.195, 0.340), exoplanet_mix);
 		vec3 f_col = mix(for_deep, for_moss, smoothstep(0.20, 0.62, wash_field));
 		f_col = mix(f_col, for_dapple, smoothstep(0.66, 0.92, stroke_med));
-		albedo += f_col * pigment_wash * w_forest;
+		albedo += f_col * mix(vec3(1.0), season_grass_tint, 0.72) * pigment_wash * w_forest;
 		rough  += 0.93 * w_forest;
 	}
-	// 3. Strong Triplanar Stratified Cliff Geology (Humankind Image 2 Alpine Granite & Image 3 Terracotta Canyon!)
+	// 3. Stratified Cliff Geology
 	if (w_rock > 0.005) {
 		float mesa_t = clamp(COLOR.b, 0.0, 1.0);
 		vec2 side_uv = (abs(wn.x) > abs(wn.z)) ? v_world_pos.zy : v_world_pos.xy;
@@ -184,18 +201,15 @@ void fragment() {
 		float strata_fine  = 0.5 + 0.5 * sin(v_world_pos.y * 13.5 + flute * 2.0);
 		float steep_cliff = smoothstep(0.14, 0.44, slope);
 
-		// Alpine dark umber-slate granite with warm ochre mineral bands & snow-draped ledges
 		vec3 slate_dark = mix(vec3(0.072, 0.074, 0.118), vec3(0.085, 0.068, 0.195), exoplanet_mix);
 		vec3 slate_mid  = mix(vec3(0.235, 0.210, 0.215), vec3(0.225, 0.195, 0.345), exoplanet_mix);
 		vec3 ochre_band = mix(vec3(0.425, 0.295, 0.190), vec3(0.390, 0.235, 0.380), exoplanet_mix);
 		vec3 alpine_stone = mix(slate_dark, slate_mid, clamp(flute * 0.48 + strata_major * 0.32 + COLOR.r * 0.28 - (1.0 - crack) * 0.18, 0.0, 1.0));
 		alpine_stone = mix(alpine_stone, ochre_band, smoothstep(0.56, 0.84, strata_fine) * steep_cliff * 0.44);
-		// Crisp snow accumulation on horizontal upper ledges
-		float snow_ledge = smoothstep(1.35, 2.85, v_world_pos.y) * smoothstep(0.46, 0.76, wn.y) * (0.50 + 0.50 * strata_major);
+		float snow_ledge = smoothstep(1.35 + season_snow_shift, 2.85 + season_snow_shift, v_world_pos.y) * smoothstep(0.46, 0.76, wn.y) * (0.50 + 0.50 * strata_major);
 		vec3 frost_col = mix(vec3(0.86, 0.90, 0.98), vec3(0.60, 0.90, 0.99), exoplanet_mix);
 		alpine_stone = mix(alpine_stone, frost_col, clamp(snow_ledge * 0.72, 0.0, 0.80));
 
-		// Warm Terracotta / Sienna / Golden-Ochre Canyon Cliffs
 		vec3 mesa_dark  = mix(vec3(0.255, 0.082, 0.044), vec3(0.260, 0.088, 0.180), exoplanet_mix);
 		vec3 mesa_mid   = mix(vec3(0.525, 0.215, 0.102), vec3(0.520, 0.210, 0.315), exoplanet_mix);
 		vec3 mesa_ochre = mix(vec3(0.745, 0.455, 0.205), vec3(0.720, 0.395, 0.420), exoplanet_mix);
@@ -205,7 +219,7 @@ void fragment() {
 		albedo += mix(alpine_stone, mesa_stone, mesa_t) * pigment_wash * w_rock;
 		rough  += 0.88 * w_rock;
 	}
-	// 4. Crisp Luminous Snow & Cool Azure-Slate Alpine Shadows (Humankind Image 2!)
+	// 4. Crisp Luminous Snow
 	if (w_snow > 0.005) {
 		vec3 snow_shadow = mix(vec3(0.40, 0.54, 0.80), vec3(0.22, 0.58, 0.86), exoplanet_mix);
 		vec3 snow_sun    = mix(vec3(0.95, 0.96, 1.00), vec3(0.76, 0.96, 1.00), exoplanet_mix);
@@ -213,7 +227,7 @@ void fragment() {
 		albedo += s_col * w_snow;
 		rough  += 0.48 * w_snow;
 	}
-	// 5. Warm Sunlit Golden-Sand Dunes & Coastal Shoals (Humankind Image 1 & 3!)
+	// 5. Golden Sand
 	if (w_sand > 0.005) {
 		float ripple = 0.5 + 0.5 * sin(wp_xz.x * 4.4 + wp_xz.y * 2.9 + 0.75 * sin(wp_xz.y * 1.9));
 		vec3 sand_a = mix(vec3(0.540, 0.365, 0.165), vec3(0.520, 0.245, 0.265), exoplanet_mix);
@@ -222,21 +236,21 @@ void fragment() {
 		albedo += sand_col * w_sand;
 		rough  += 0.86 * w_sand;
 	}
-	// 6. Moody Painterly Sage-Teal Marsh
+	// 6. Marsh
 	if (w_swamp > 0.005) {
 		vec3 sw_a = mix(vec3(0.042, 0.125, 0.105), vec3(0.082, 0.072, 0.215), exoplanet_mix);
 		vec3 sw_b = mix(vec3(0.088, 0.205, 0.155), vec3(0.145, 0.165, 0.325), exoplanet_mix);
 		albedo += mix(sw_a, sw_b, wash_field) * pigment_wash * w_swamp;
 		rough  += 0.70 * w_swamp;
 	}
-	// 7. Warm Harvest Ochre-Gold Wheat Loam
+	// 7. Wheat Loam
 	if (w_wheat > 0.005) {
 		vec3 wh_a = mix(vec3(0.465, 0.285, 0.072), vec3(0.420, 0.195, 0.265), exoplanet_mix);
 		vec3 wh_b = mix(vec3(0.665, 0.455, 0.145), vec3(0.640, 0.355, 0.405), exoplanet_mix);
 		albedo += mix(wh_a, wh_b, wash_field) * pigment_wash * w_wheat;
 		rough  += 0.88 * w_wheat;
 	}
-	// 8. Sculpted Riverbank Pebbles & Sandy Silt
+	// 8. Riverbank Pebbles
 	if (w_pebble > 0.005) {
 		vec3 peb_a = mix(vec3(0.320, 0.280, 0.215), vec3(0.285, 0.265, 0.375), exoplanet_mix);
 		vec3 peb_b = mix(vec3(0.545, 0.480, 0.365), vec3(0.495, 0.475, 0.595), exoplanet_mix);
@@ -244,13 +258,32 @@ void fragment() {
 		rough  += 0.84 * w_pebble;
 	}
 
-	// Carved riverbank moss/sand edge darkening + sunlit coastal wet sand
+	// Seasonal Winter snow dusting across valleys & lowered alpine snowline (#120)
 	float dist_above_water = v_world_pos.y - water_level;
+	float seasonal_snow_cover = 0.0;
+	if (season_frost_mix > 0.01) {
+		float land_ok = smoothstep(0.10, 0.36, dist_above_water) * (1.0 - w_sand * 0.72);
+		float snow_noise = fbm_soft(wp_xz * 0.18 + vec2(3.4, -2.2));
+		float north_bias = smoothstep(38.0, -34.0, wp_xz.y);
+		float elev_snow = smoothstep(0.45 + season_snow_shift, 2.20 + season_snow_shift, v_world_pos.y);
+		float slope_ok = smoothstep(0.42, 0.74, wn.y);
+		seasonal_snow_cover = clamp(
+			(elev_snow * 0.85 + north_bias * 0.52 + (snow_noise - 0.38) * 0.65) * slope_ok * land_ok * season_frost_mix,
+			0.0,
+			0.88
+		);
+		vec3 winter_shadow = mix(vec3(0.52, 0.64, 0.84), vec3(0.32, 0.62, 0.88), exoplanet_mix);
+		vec3 winter_sun = mix(vec3(0.90, 0.93, 0.98), vec3(0.76, 0.95, 1.00), exoplanet_mix);
+		vec3 frost_snow = mix(winter_shadow, winter_sun, smoothstep(0.30, 0.78, wn.y));
+		albedo = mix(albedo, frost_snow, seasonal_snow_cover);
+		rough = mix(rough, 0.52, seasonal_snow_cover);
+	}
+
+	// Carved riverbank moss/sand edge darkening + sunlit coastal wet sand
 	float river_bank_band = cs.b * smoothstep(-0.10, 0.25, dist_above_water) * (1.0 - smoothstep(0.28, 0.85, dist_above_water));
 	vec3 bank_tint = mix(vec3(0.36, 0.32, 0.20), vec3(0.24, 0.30, 0.34), exoplanet_mix);
 	albedo = mix(albedo, mix(albedo * 0.72, bank_tint, 0.38), river_bank_band * 0.78);
 
-	// Warm sunlit golden-sand wet shoreline edge (Humankind Image 1!)
 	float wet = 1.0 - smoothstep(-0.04, 0.20, dist_above_water);
 	albedo = mix(albedo, albedo * vec3(0.76, 0.74, 0.66), wet * 0.58);
 	rough = mix(rough, 0.36, wet * 0.62);
@@ -263,12 +296,13 @@ void fragment() {
 		albedo += vec3(0.38, 0.72, 0.68) * caust * submerged * shallow_fade * caustics_intensity * 0.45;
 	}
 
-	// Atmospheric drifting cloud-shadow patches across the continent
+	// Coherent Drifting Cloud Shadows with Soft Focus & Settlement Clear-Mask (#124-1)
 	float cloud_shade = 1.0;
 	if (cloud_shadow_opacity > 0.001) {
-		vec2 cloud_uv = wp_xz * 0.048 + vec2(TIME * cloud_drift_speed * 0.14, TIME * cloud_drift_speed * 0.08);
+		float clear_mask = eval_clear_mask(wp_xz);
+		vec2 cloud_uv = wp_xz * 0.045 + cloud_shadow_offset + vec2(TIME * cloud_drift_speed * 0.14, TIME * cloud_drift_speed * 0.08);
 		float cn = fbm_soft(cloud_uv);
-		float shadow_mask = smoothstep(0.46, 0.78, cn);
+		float shadow_mask = smoothstep(0.45, 0.78, cn) * clear_mask;
 		cloud_shade = 1.0 - shadow_mask * cloud_shadow_opacity;
 	}
 
@@ -278,7 +312,12 @@ void fragment() {
 	vec3 final_albedo = albedo * ao_tint * cloud_shade;
 	vec3 emit = vec3(0.0);
 
-	// Crisp subtle [G] Hex Grid overlay on land only (default OFF = 0.0!)
+	// Distance-only Painterly Aerial Perspective (Cool Watercolor-Blue Distant Ridges, Zero Foreground Milkiness! #124-6)
+	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+	float aerial_t = smoothstep(85.0, 290.0, cam_dist) * aerial_strength;
+	final_albedo = mix(final_albedo, aerial_color, aerial_t);
+
+	// Crisp subtle [G] Hex Grid overlay on land only (default OFF = 0.0)
 	if (hex_grid_alpha > 0.001 || selected_hex_qr.x > -10.0) {
 		vec3 hg = eval_hex_grid(wp_xz);
 		if (hg.y > 0.5) {
@@ -304,4 +343,7 @@ void fragment() {
 	AO = clamp(mix(0.45, 1.0, ao_v), 0.38, 1.0);
 	METALLIC = 0.0;
 	SPECULAR = mix(0.16, 0.42, wet);
+	// Subtle non-blinding snow subsurface glow (#124-4)
+	float snow_total = clamp(w_snow + seasonal_snow_cover * 0.75, 0.0, 1.0);
+	BACKLIGHT = vec3(0.14, 0.18, 0.22) * snow_total;
 }
