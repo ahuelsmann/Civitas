@@ -1,0 +1,18 @@
+using Civitas.Rendering.Contracts.Hex;
+using Civitas.Rendering.Contracts.Styles;
+
+namespace Civitas.Rendering.Contracts.World;
+
+/// <summary>
+/// Complete engine-agnostic 4X world blueprint consumable by any renderer (Godot, Blender, web).
+/// </summary>
+public sealed record WorldMapBlueprint(
+    string Name,
+    int Width,
+    int Height,
+    int Seed,
+    ScaleMode ScaleMode,
+    GraphicStyleProfileSnapshot StyleProfile,
+    IReadOnlyList<HexTileBlueprint> Tiles,
+    IReadOnlyList<HexCoord> RiverPath,
+    int SchemaVersion = 1);

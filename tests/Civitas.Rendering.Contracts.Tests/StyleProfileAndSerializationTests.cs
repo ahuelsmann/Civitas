@@ -1,0 +1,97 @@
+using Civitas.Rendering.Contracts.Styles;
+using Civitas.Rendering.Contracts.World;
+using NUnit.Framework;
+
+namespace Civitas.Rendering.Contracts.Tests;
+
+[TestFixture]
+internal sealed class StyleProfileAndSerializationTests
+{
+    [Test]
+    public void AllBuiltInStyleProfilesAreRegisteredAndSwappable()
+    {
+        Assert.That(GraphicStyleProfiles.All, Has.Count.EqualTo(3));
+
+        WorldMapBlueprint leckerbissen = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(
+            MiniatureWorldsLeckerbissenProfile.Instance);
+        WorldMapBlueprint cartographic = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(
+            SunlitCartographicProfile.Instance);
+        WorldMapBlueprint painterly = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(
+            PainterlyPbrFusionProfile.Instance);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(GraphicStyleProfiles.FindById("miniature-worlds-leckerbissen"), Is.SameAs(MiniatureWorldsLeckerbissenProfile.Instance));
+            Assert.That(GraphicStyleProfiles.FindById("sunlit-cartographic"), Is.SameAs(SunlitCartographicProfile.Instance));
+            Assert.That(GraphicStyleProfiles.FindById("painterly-pbr-fusion"), Is.SameAs(PainterlyPbrFusionProfile.Instance));
+            Assert.That(GraphicStyleProfiles.FindById("non-existent"), Is.Null);
+
+            Assert.That(leckerbissen.StyleProfile.Id, Is.Not.EqualTo(cartographic.StyleProfile.Id));
+            Assert.That(cartographic.StyleProfile.Id, Is.Not.EqualTo(painterly.StyleProfile.Id));
+
+            // Swapping style profile preserves world geometry & river topology identically
+            Assert.That(leckerbissen.Tiles, Is.EqualTo(cartographic.Tiles));
+            Assert.That(cartographic.Tiles, Is.EqualTo(painterly.Tiles));
+            Assert.That(leckerbissen.RiverPath, Is.EqualTo(painterly.RiverPath));
+        }
+    }
+
+    [Test]
+    public void JsonSerializerRoundTripsWorldBlueprintLosslesslyWithCamelCase()
+    {
+        WorldMapBlueprint original = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(
+            PainterlyPbrFusionProfile.Instance);
+
+        string json = WorldBlueprintSerializer.ToJson(original);
+        WorldMapBlueprint roundTripped = WorldBlueprintSerializer.FromJson(json);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json, Does.Contain("\"styleProfile\""));
+            Assert.That(json, Does.Contain("\"riverPath\""));
+            Assert.That(json, Does.Contain("\"miniatureWorldPerHex\""));
+            Assert.That(roundTripped.Name, Is.EqualTo(original.Name));
+            Assert.That(roundTripped.Width, Is.EqualTo(original.Width));
+            Assert.That(roundTripped.Height, Is.EqualTo(original.Height));
+            Assert.That(roundTripped.Seed, Is.EqualTo(original.Seed));
+            Assert.That(roundTripped.ScaleMode, Is.EqualTo(original.ScaleMode));
+            Assert.That(roundTripped.StyleProfile, Is.EqualTo(original.StyleProfile));
+            Assert.That(roundTripped.Tiles, Is.EqualTo(original.Tiles));
+            Assert.That(roundTripped.RiverPath, Is.EqualTo(original.RiverPath));
+            Assert.That(roundTripped.SchemaVersion, Is.EqualTo(original.SchemaVersion));
+        }
+    }
+
+    [Test]
+    public void WriteToFilePersistsValidBlueprintJson()
+    {
+        WorldMapBlueprint original = WorldBlueprintGenerator.CreateProceduralContinent(
+            12,
+            12,
+            9001,
+            ScaleMode.MacroContinent,
+            SunlitCartographicProfile.Instance);
+
+        string tempPath = Path.Combine(Path.GetTempPath(), $"civitas-blueprint-{Guid.NewGuid():N}.json");
+        try
+        {
+            WorldBlueprintSerializer.WriteToFile(original, tempPath);
+            string diskJson = File.ReadAllText(tempPath);
+            WorldMapBlueprint restored = WorldBlueprintSerializer.FromJson(diskJson);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(File.Exists(tempPath), Is.True);
+                Assert.That(restored.Tiles, Is.EqualTo(original.Tiles));
+                Assert.That(restored.StyleProfile, Is.EqualTo(original.StyleProfile));
+            }
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
+    }
+}

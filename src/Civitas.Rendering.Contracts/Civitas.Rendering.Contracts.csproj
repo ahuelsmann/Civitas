@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Civitas.Rendering.Contracts</RootNamespace>
+    <AssemblyName>Civitas.Rendering.Contracts</AssemblyName>
+    <Description>Engine-agnostic 4X graphical world contracts, hex projection, style profiles, and asset provenance gates for Civitas.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.CLSCompliantAttribute">
+      <_Parameter1>true</_Parameter1>
+    </AssemblyAttribute>
+    <InternalsVisibleTo Include="Civitas.Rendering.Contracts.Tests" />
+  </ItemGroup>
+</Project>

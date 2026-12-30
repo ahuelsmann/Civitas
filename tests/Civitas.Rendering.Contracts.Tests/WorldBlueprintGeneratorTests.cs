@@ -1,0 +1,91 @@
+using Civitas.Rendering.Contracts.Hex;
+using Civitas.Rendering.Contracts.Styles;
+using Civitas.Rendering.Contracts.World;
+using NUnit.Framework;
+
+namespace Civitas.Rendering.Contracts.Tests;
+
+[TestFixture]
+internal sealed class WorldBlueprintGeneratorTests
+{
+    [Test]
+    public void Showcase5x5ContainsAllBiomesContinuousRiverAndZeroHumanStructures()
+    {
+        WorldMapBlueprint blueprint = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blueprint.Width, Is.EqualTo(5));
+            Assert.That(blueprint.Height, Is.EqualTo(5));
+            Assert.That(blueprint.ScaleMode, Is.EqualTo(ScaleMode.MiniatureWorldPerHex));
+            Assert.That(blueprint.Tiles, Has.Count.EqualTo(25));
+            Assert.That(blueprint.Tiles.Select(static t => t.Coord).Distinct().Count(), Is.EqualTo(25));
+            Assert.That(blueprint.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
+            Assert.That(blueprint.StyleProfile.Id, Is.EqualTo(MiniatureWorldsLeckerbissenProfile.Instance.Id));
+            Assert.That(blueprint.StyleProfile.Lighting.SunElevationDegrees, Is.EqualTo(-26.0f).Within(1e-5f));
+        }
+
+        // Verify all 17 biomes (16 miniature-world land/coastal biomes + Ocean) are represented
+        HashSet<BiomeKind> presentBiomes = [.. blueprint.Tiles.Select(static t => t.Biome)];
+        BiomeKind[] expectedBiomes = Enum.GetValues<BiomeKind>();
+        Assert.That(presentBiomes, Is.SupersetOf(expectedBiomes));
+
+        // Verify continuous connected river path from (2,0) -> (2,1) -> (2,2) -> (1,3) -> ... -> (0,4)
+        Assert.That(blueprint.RiverPath, Has.Count.GreaterThanOrEqualTo(5));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blueprint.RiverPath[0], Is.EqualTo(new HexCoord(2, 0)));
+            Assert.That(blueprint.RiverPath, Does.Contain(new HexCoord(2, 1)));
+            Assert.That(blueprint.RiverPath, Does.Contain(new HexCoord(2, 2)));
+            Assert.That(blueprint.RiverPath, Does.Contain(new HexCoord(1, 3)));
+            Assert.That(blueprint.RiverPath[^1], Is.EqualTo(new HexCoord(0, 4)));
+        }
+
+        for (int i = 0; i < blueprint.RiverPath.Count; i++)
+        {
+            Assert.That(blueprint.RiverPath[i].IsInBounds(5, 5), Is.True);
+            if (i > 0)
+            {
+                int stepDistance = blueprint.RiverPath[i - 1].DistanceTo(blueprint.RiverPath[i]);
+                Assert.That(stepDistance, Is.EqualTo(1), $"River discontinuity between {blueprint.RiverPath[i - 1]} and {blueprint.RiverPath[i]}.");
+            }
+        }
+
+        var riverLookup = new HashSet<HexCoord>(blueprint.RiverPath);
+        foreach (HexTileBlueprint tile in blueprint.Tiles)
+        {
+            Assert.That(tile.HasRiver, Is.EqualTo(riverLookup.Contains(tile.Coord)));
+        }
+    }
+
+    [TestCase(12, 12, 42, ScaleMode.MacroContinent)]
+    [TestCase(25, 25, 1337, ScaleMode.MacroContinent)]
+    [TestCase(32, 40, 2026, ScaleMode.CloseUpDiorama)]
+    public void ProceduralContinentIsStrictlyDeterministicAndValid(
+        int width,
+        int height,
+        int seed,
+        ScaleMode scaleMode)
+    {
+        WorldMapBlueprint first = WorldBlueprintGenerator.CreateProceduralContinent(width, height, seed, scaleMode);
+        WorldMapBlueprint second = WorldBlueprintGenerator.CreateProceduralContinent(width, height, seed, scaleMode);
+        WorldMapBlueprint differentSeed = WorldBlueprintGenerator.CreateProceduralContinent(width, height, seed + 1, scaleMode);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.Tiles, Has.Count.EqualTo(width * height));
+            Assert.That(first.Tiles, Is.EqualTo(second.Tiles));
+            Assert.That(first.RiverPath, Is.EqualTo(second.RiverPath));
+            Assert.That(first.Tiles, Is.Not.EqualTo(differentSeed.Tiles));
+            Assert.That(first.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
+            Assert.That(first.RiverPath, Is.Not.Empty);
+        }
+
+        // Verify river continuity and no self-intersection
+        Assert.That(first.RiverPath.Distinct().Count(), Is.EqualTo(first.RiverPath.Count));
+        for (int i = 1; i < first.RiverPath.Count; i++)
+        {
+            Assert.That(first.RiverPath[i - 1].DistanceTo(first.RiverPath[i]), Is.EqualTo(1));
+        }
+    }
+}
