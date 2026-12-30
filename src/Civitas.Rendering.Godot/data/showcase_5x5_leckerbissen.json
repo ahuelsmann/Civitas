@@ -754,6 +754,282 @@
       "isProceduralPlaceholder": false
     },
     {
+      "assetId": "biome-acacia-savanna",
+      "biome": "acaciaSavanna",
+      "relativePath": "assets/glb/tree_acacia_savanna.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-bamboo-grove",
+      "biome": "bambooGrove",
+      "relativePath": "assets/glb/prop_bamboo_grove.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-sunflower-patch",
+      "biome": "sunflowerMeadow",
+      "relativePath": "assets/glb/prop_sunflower_patch.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-geyser-vent",
+      "biome": "geyserBasin",
+      "relativePath": "assets/glb/prop_geyser_vent.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-basalt-columns",
+      "biome": "basaltCliffs",
+      "relativePath": "assets/glb/prop_basalt_columns.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-coral-reef",
+      "biome": "coralReefAtoll",
+      "relativePath": "assets/glb/prop_coral_reef.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-mangrove-roots",
+      "biome": "mangroveDelta",
+      "relativePath": "assets/glb/prop_mangrove_roots.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-volcanic-caldera",
+      "biome": "volcanicCaldera",
+      "relativePath": "assets/glb/prop_volcanic_caldera.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-chalk-cliff",
+      "biome": "chalkCliffs",
+      "relativePath": "assets/glb/prop_chalk_cliff.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-gold-vein",
+      "biome": "goldHill",
+      "relativePath": "assets/glb/res_gold_vein.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-silver-vein",
+      "biome": "alpineMountain",
+      "relativePath": "assets/glb/res_silver_vein.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-copper-vein",
+      "biome": "copperCrag",
+      "relativePath": "assets/glb/res_copper_vein.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-coal-seam",
+      "biome": "basaltCliffs",
+      "relativePath": "assets/glb/res_coal_seam.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-oil-seep",
+      "biome": "desertDunes",
+      "relativePath": "assets/glb/res_oil_seep.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-diamond-crystal",
+      "biome": "volcanicCaldera",
+      "relativePath": "assets/glb/res_diamond_crystal.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-cotton-bolls",
+      "biome": "cottonPlains",
+      "relativePath": "assets/glb/res_cotton_bolls.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-pearl-oysters",
+      "biome": "coralReefAtoll",
+      "relativePath": "assets/glb/res_pearl_oysters.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-crabs-cluster",
+      "biome": "coastalCove",
+      "relativePath": "assets/glb/res_crabs_cluster.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-fish-shoal",
+      "biome": "ocean",
+      "relativePath": "assets/glb/res_fish_shoal.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-tuna-school",
+      "biome": "ocean",
+      "relativePath": "assets/glb/res_tuna_school.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-amber-resin",
+      "biome": "chalkCliffs",
+      "relativePath": "assets/glb/res_amber_resin.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-spice-blossoms",
+      "biome": "tropicalJungle",
+      "relativePath": "assets/glb/res_spice_blossoms.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-jade-outcrop",
+      "biome": "bambooGrove",
+      "relativePath": "assets/glb/res_jade_outcrop.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
       "assetId": "biome-boulder-mossy",
       "biome": "alpineMountain",
       "relativePath": "assets/glb/boulder_mossy_lod.glb",

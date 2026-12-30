@@ -50,6 +50,33 @@ public static class ShowcaseAssetManifest
         new("geology-mesa-cliff-b", BiomeKind.RockyMesa, "assets/glb/mesa_cliff_terrace_b.glb", AuthoredCivitas),
         new("geology-coastal-cliff", BiomeKind.CoastalCove, "assets/glb/coastal_cliff_crag.glb", AuthoredCivitas),
 
+        // Civitas #118 — Expanded Unique Landscape-Field Hero Props (Authored Original, Blender 5.3.1)
+        new("biome-acacia-savanna", BiomeKind.AcaciaSavanna, "assets/glb/tree_acacia_savanna.glb", AuthoredCivitas),
+        new("biome-bamboo-grove", BiomeKind.BambooGrove, "assets/glb/prop_bamboo_grove.glb", AuthoredCivitas),
+        new("biome-sunflower-patch", BiomeKind.SunflowerMeadow, "assets/glb/prop_sunflower_patch.glb", AuthoredCivitas),
+        new("biome-geyser-vent", BiomeKind.GeyserBasin, "assets/glb/prop_geyser_vent.glb", AuthoredCivitas),
+        new("biome-basalt-columns", BiomeKind.BasaltCliffs, "assets/glb/prop_basalt_columns.glb", AuthoredCivitas),
+        new("biome-coral-reef", BiomeKind.CoralReefAtoll, "assets/glb/prop_coral_reef.glb", AuthoredCivitas),
+        new("biome-mangrove-roots", BiomeKind.MangroveDelta, "assets/glb/prop_mangrove_roots.glb", AuthoredCivitas),
+        new("biome-volcanic-caldera", BiomeKind.VolcanicCaldera, "assets/glb/prop_volcanic_caldera.glb", AuthoredCivitas),
+        new("biome-chalk-cliff", BiomeKind.ChalkCliffs, "assets/glb/prop_chalk_cliff.glb", AuthoredCivitas),
+
+        // Civitas #118 — Handcrafted 3D Natural Resources (Authored Original, Blender 5.3.1)
+        new("res-gold-vein", BiomeKind.GoldHill, "assets/glb/res_gold_vein.glb", AuthoredCivitas),
+        new("res-silver-vein", BiomeKind.AlpineMountain, "assets/glb/res_silver_vein.glb", AuthoredCivitas),
+        new("res-copper-vein", BiomeKind.CopperCrag, "assets/glb/res_copper_vein.glb", AuthoredCivitas),
+        new("res-coal-seam", BiomeKind.BasaltCliffs, "assets/glb/res_coal_seam.glb", AuthoredCivitas),
+        new("res-oil-seep", BiomeKind.DesertDunes, "assets/glb/res_oil_seep.glb", AuthoredCivitas),
+        new("res-diamond-crystal", BiomeKind.VolcanicCaldera, "assets/glb/res_diamond_crystal.glb", AuthoredCivitas),
+        new("res-cotton-bolls", BiomeKind.CottonPlains, "assets/glb/res_cotton_bolls.glb", AuthoredCivitas),
+        new("res-pearl-oysters", BiomeKind.CoralReefAtoll, "assets/glb/res_pearl_oysters.glb", AuthoredCivitas),
+        new("res-crabs-cluster", BiomeKind.CoastalCove, "assets/glb/res_crabs_cluster.glb", AuthoredCivitas),
+        new("res-fish-shoal", BiomeKind.Ocean, "assets/glb/res_fish_shoal.glb", AuthoredCivitas),
+        new("res-tuna-school", BiomeKind.Ocean, "assets/glb/res_tuna_school.glb", AuthoredCivitas),
+        new("res-amber-resin", BiomeKind.ChalkCliffs, "assets/glb/res_amber_resin.glb", AuthoredCivitas),
+        new("res-spice-blossoms", BiomeKind.TropicalJungle, "assets/glb/res_spice_blossoms.glb", AuthoredCivitas),
+        new("res-jade-outcrop", BiomeKind.BambooGrove, "assets/glb/res_jade_outcrop.glb", AuthoredCivitas),
+
         // Photogrammetry Rocks & Foliage (Poly Haven CC0 1.0)
         new("biome-boulder-mossy", BiomeKind.AlpineMountain, "assets/glb/boulder_mossy_lod.glb", Cc0PolyHaven),
         new("biome-boulder-namaqualand", BiomeKind.RockyMesa, "assets/glb/namaqualand_boulder_02.glb", Cc0PolyHaven),

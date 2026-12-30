@@ -141,18 +141,35 @@ internal sealed class AssetManifestValidatorTests
             Assert.That(validation5x5.Errors, Is.Empty);
             Assert.That(validation12x12.IsValid, Is.True);
             Assert.That(validation12x12.Errors, Is.Empty);
-            Assert.That(manifest5x5, Has.Length.GreaterThanOrEqualTo(40));
-            Assert.That(manifest12x12, Has.Length.GreaterThanOrEqualTo(40));
+            Assert.That(manifest5x5, Has.Length.GreaterThanOrEqualTo(60));
+            Assert.That(manifest12x12, Has.Length.GreaterThanOrEqualTo(60));
             Assert.That(manifest5x5.Any(a => a.RelativePath.Contains("animal_bird.glb", StringComparison.Ordinal)), Is.True);
             Assert.That(manifest5x5.Any(a => a.RelativePath.Contains("animal_duck.glb", StringComparison.Ordinal)), Is.True);
             Assert.That(manifest5x5.Any(a => a.RelativePath.Contains("forest_ground_04/diff.jpg", StringComparison.Ordinal)), Is.True);
             Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("terrain_wegC_12x12.glb", StringComparison.Ordinal)), Is.True);
             Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("animal_bunny.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("tree_acacia_savanna.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("res_diamond_crystal.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("res_tuna_school.glb", StringComparison.Ordinal)), Is.True);
             Assert.That(manifest12x12.All(a => !a.IsProceduralPlaceholder), Is.True);
             Assert.That(json12x12, Does.Contain("\"assetManifest\""));
             Assert.That(json12x12, Does.Contain("\"isProceduralPlaceholder\": false"));
             Assert.That(restored5x5.AssetManifest, Has.Count.EqualTo(manifest5x5.Length));
             Assert.That(restored12x12.AssetManifest, Has.Count.EqualTo(manifest12x12.Length));
+        }
+
+        TileAssetDescriptor[] manifest24x24Earth = ShowcaseAssetManifest.CreateCanonical24x24Earth();
+        TileAssetDescriptor[] manifest24x24Kepler = ShowcaseAssetManifest.CreateCanonical24x24Kepler();
+        AssetValidationResult validation24x24Earth = AssetManifestValidator.Validate(manifest24x24Earth);
+        AssetValidationResult validation24x24Kepler = AssetManifestValidator.Validate(manifest24x24Kepler);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(validation24x24Earth.IsValid, Is.True);
+            Assert.That(validation24x24Earth.Errors, Is.Empty);
+            Assert.That(validation24x24Kepler.IsValid, Is.True);
+            Assert.That(validation24x24Kepler.Errors, Is.Empty);
+            Assert.That(manifest24x24Earth.All(static a => !a.IsProceduralPlaceholder), Is.True);
+            Assert.That(manifest24x24Kepler.All(static a => !a.IsProceduralPlaceholder), Is.True);
         }
     }
 }

@@ -498,7 +498,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -511,7 +511,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "tuna",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -795,12 +795,12 @@
         "q": 7,
         "r": 2
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
+      "biome": "chalkCliffs",
+      "elevation": "l2Highland",
+      "resource": "amber",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.58,
       "rotationDegrees": 60
     },
     {
@@ -810,7 +810,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "crabs",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.14,
@@ -886,12 +886,12 @@
         "q": 14,
         "r": 2
       },
-      "biome": "coastalCove",
-      "elevation": "l1Lowland",
-      "resource": "none",
+      "biome": "chalkCliffs",
+      "elevation": "l2Highland",
+      "resource": "amber",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.14,
+      "heightOffset": 0.56,
       "rotationDegrees": 0
     },
     {
@@ -1070,7 +1070,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "tuna",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -1083,7 +1083,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.14,
@@ -1096,7 +1096,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.14,
@@ -1133,12 +1133,12 @@
         "q": 9,
         "r": 3
       },
-      "biome": "snowGlacier",
+      "biome": "geyserBasin",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.44,
       "rotationDegrees": 120
     },
     {
@@ -1185,12 +1185,12 @@
         "q": 13,
         "r": 3
       },
-      "biome": "snowGlacier",
+      "biome": "basaltCliffs",
       "elevation": "l2Highland",
-      "resource": "none",
+      "resource": "silver",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.74,
+      "heightOffset": 0.82,
       "rotationDegrees": 60
     },
     {
@@ -1226,7 +1226,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "amber",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.14,
@@ -1239,7 +1239,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "tuna",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -1354,12 +1354,12 @@
         "q": 2,
         "r": 4
       },
-      "biome": "pineTaiga",
+      "biome": "chalkCliffs",
       "elevation": "l2Highland",
-      "resource": "none",
+      "resource": "amber",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.64,
+      "heightOffset": 0.6,
       "rotationDegrees": 300
     },
     {
@@ -1447,7 +1447,7 @@
       },
       "biome": "alpineMountain",
       "elevation": "l3Alpine",
-      "resource": "none",
+      "resource": "silver",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 1.88,
@@ -1458,12 +1458,12 @@
         "q": 10,
         "r": 4
       },
-      "biome": "coastalCove",
-      "elevation": "l1Lowland",
+      "biome": "snowGlacier",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.14,
+      "heightOffset": 0.48,
       "rotationDegrees": 120
     },
     {
@@ -1471,12 +1471,12 @@
         "q": 11,
         "r": 4
       },
-      "biome": "pineTaiga",
+      "biome": "geyserBasin",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.74936026,
+      "heightOffset": 0.42,
       "rotationDegrees": 300
     },
     {
@@ -1499,7 +1499,7 @@
       },
       "biome": "alpineMountain",
       "elevation": "l3Alpine",
-      "resource": "copperIron",
+      "resource": "copper",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 1.82,
@@ -1564,7 +1564,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "tuna",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -1681,7 +1681,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -1692,12 +1692,12 @@
         "q": 4,
         "r": 5
       },
-      "biome": "coastalCove",
-      "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "biome": "chalkCliffs",
+      "elevation": "l2Highland",
+      "resource": "amber",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.56,
       "rotationDegrees": 0
     },
     {
@@ -1707,7 +1707,7 @@
       },
       "biome": "alpineMountain",
       "elevation": "l3Alpine",
-      "resource": "none",
+      "resource": "silver",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 1.58,
@@ -1720,7 +1720,7 @@
       },
       "biome": "alpineMountain",
       "elevation": "l3Alpine",
-      "resource": "none",
+      "resource": "coal",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 1.64,
@@ -1733,7 +1733,7 @@
       },
       "biome": "goldHill",
       "elevation": "l2Highland",
-      "resource": "goldOre",
+      "resource": "gold",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.9,
@@ -1770,9 +1770,9 @@
         "q": 10,
         "r": 5
       },
-      "biome": "marbleOutcrop",
+      "biome": "basaltCliffs",
       "elevation": "l2Highland",
-      "resource": "marble",
+      "resource": "coal",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.84,
@@ -1785,7 +1785,7 @@
       },
       "biome": "goldHill",
       "elevation": "l2Highland",
-      "resource": "goldOre",
+      "resource": "gold",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.88,
@@ -1798,7 +1798,7 @@
       },
       "biome": "copperCrag",
       "elevation": "l2Highland",
-      "resource": "copperIron",
+      "resource": "copper",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.86,
@@ -1811,7 +1811,7 @@
       },
       "biome": "alpineMountain",
       "elevation": "l3Alpine",
-      "resource": "none",
+      "resource": "diamonds",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 1.62,
@@ -1824,7 +1824,7 @@
       },
       "biome": "copperCrag",
       "elevation": "l2Highland",
-      "resource": "copperIron",
+      "resource": "copper",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.9,
@@ -1837,7 +1837,7 @@
       },
       "biome": "goldHill",
       "elevation": "l2Highland",
-      "resource": "goldOre",
+      "resource": "gold",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.88,
@@ -1850,10 +1850,10 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.14,
       "rotationDegrees": 60
     },
     {
@@ -1861,12 +1861,12 @@
         "q": 17,
         "r": 5
       },
-      "biome": "pineTaiga",
+      "biome": "geyserBasin",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.48,
       "rotationDegrees": 60
     },
     {
@@ -2019,7 +2019,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "pearls",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -2056,7 +2056,7 @@
         "q": 8,
         "r": 6
       },
-      "biome": "oakForest",
+      "biome": "birchForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -2069,7 +2069,7 @@
         "q": 9,
         "r": 6
       },
-      "biome": "oakForest",
+      "biome": "birchForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -2082,12 +2082,12 @@
         "q": 10,
         "r": 6
       },
-      "biome": "cherryBlossomGrove",
+      "biome": "lavenderMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.32,
       "rotationDegrees": 240
     },
     {
@@ -2292,7 +2292,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "tuna",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -2318,7 +2318,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -2329,12 +2329,12 @@
         "q": 5,
         "r": 7
       },
-      "biome": "crimsonMapleGrove",
-      "elevation": "l2Highland",
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.48,
+      "heightOffset": 0.32,
       "rotationDegrees": 120
     },
     {
@@ -2433,12 +2433,12 @@
         "q": 13,
         "r": 7
       },
-      "biome": "birchForest",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.38,
+      "heightOffset": 0.54,
       "rotationDegrees": 60
     },
     {
@@ -2446,12 +2446,12 @@
         "q": 14,
         "r": 7
       },
-      "biome": "cherryBlossomGrove",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.32,
       "rotationDegrees": 300
     },
     {
@@ -2459,12 +2459,12 @@
         "q": 15,
         "r": 7
       },
-      "biome": "birchForest",
-      "elevation": "l1Lowland",
-      "resource": "none",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
+      "resource": "honey",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.38,
+      "heightOffset": 0.54,
       "rotationDegrees": 300
     },
     {
@@ -2472,7 +2472,7 @@
         "q": 16,
         "r": 7
       },
-      "biome": "oakForest",
+      "biome": "birchForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -2500,7 +2500,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -2617,7 +2617,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -2695,7 +2695,7 @@
       },
       "biome": "lavenderMeadow",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "honey",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.28,
@@ -2719,9 +2719,9 @@
         "q": 11,
         "r": 8
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "honey",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.26,
@@ -2734,7 +2734,7 @@
       },
       "biome": "wineHills",
       "elevation": "l2Highland",
-      "resource": "wildWine",
+      "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.74,
@@ -2745,12 +2745,12 @@
         "q": 13,
         "r": 8
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.38,
+      "heightOffset": 0.32,
       "rotationDegrees": 300
     },
     {
@@ -2929,7 +2929,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -2966,12 +2966,12 @@
         "q": 6,
         "r": 9
       },
-      "biome": "wineHills",
-      "elevation": "l2Highland",
-      "resource": "wildWine",
+      "biome": "sunflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.7,
+      "heightOffset": 0.26,
       "rotationDegrees": 300
     },
     {
@@ -2994,7 +2994,7 @@
       },
       "biome": "wineHills",
       "elevation": "l2Highland",
-      "resource": "wildWine",
+      "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.72,
@@ -3005,12 +3005,12 @@
         "q": 9,
         "r": 9
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
-      "resource": "none",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
+      "resource": "honey",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.56,
       "rotationDegrees": 300
     },
     {
@@ -3044,12 +3044,12 @@
         "q": 12,
         "r": 9
       },
-      "biome": "cherryBlossomGrove",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.24,
       "rotationDegrees": 180
     },
     {
@@ -3070,12 +3070,12 @@
         "q": 14,
         "r": 9
       },
-      "biome": "wineHills",
-      "elevation": "l2Highland",
-      "resource": "wildWine",
+      "biome": "sunflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.7,
+      "heightOffset": 0.26,
       "rotationDegrees": 180
     },
     {
@@ -3096,12 +3096,12 @@
         "q": 16,
         "r": 9
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.25,
+      "heightOffset": 0.54,
       "rotationDegrees": 180
     },
     {
@@ -3109,12 +3109,12 @@
         "q": 17,
         "r": 9
       },
-      "biome": "goldenWheat",
-      "elevation": "l1Lowland",
-      "resource": "wildWheat",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
+      "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.7,
       "rotationDegrees": 300
     },
     {
@@ -3124,7 +3124,7 @@
       },
       "biome": "wineHills",
       "elevation": "l2Highland",
-      "resource": "wildWine",
+      "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.7,
@@ -3163,7 +3163,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "tuna",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -3291,12 +3291,12 @@
         "q": 7,
         "r": 10
       },
-      "biome": "wineHills",
-      "elevation": "l2Highland",
-      "resource": "wildWine",
+      "biome": "lavenderMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.7,
+      "heightOffset": 0.32,
       "rotationDegrees": 120
     },
     {
@@ -3304,12 +3304,12 @@
         "q": 8,
         "r": 10
       },
-      "biome": "oakForest",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.34,
+      "heightOffset": 0.26,
       "rotationDegrees": 300
     },
     {
@@ -3356,12 +3356,12 @@
         "q": 12,
         "r": 10
       },
-      "biome": "crimsonMapleGrove",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.42,
+      "heightOffset": 0.54,
       "rotationDegrees": 180
     },
     {
@@ -3382,12 +3382,12 @@
         "q": 14,
         "r": 10
       },
-      "biome": "goldenWheat",
-      "elevation": "l1Lowland",
-      "resource": "wildWheat",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
+      "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.7,
       "rotationDegrees": 180
     },
     {
@@ -3449,7 +3449,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "pearls",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -3475,7 +3475,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -3577,12 +3577,12 @@
         "q": 5,
         "r": 11
       },
-      "biome": "crimsonMapleGrove",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.42,
+      "heightOffset": 0.54,
       "rotationDegrees": 240
     },
     {
@@ -3590,12 +3590,12 @@
         "q": 6,
         "r": 11
       },
-      "biome": "wineHills",
-      "elevation": "l2Highland",
-      "resource": "wildWine",
+      "biome": "sunflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.7,
+      "heightOffset": 0.26,
       "rotationDegrees": 0
     },
     {
@@ -3603,12 +3603,12 @@
         "q": 7,
         "r": 11
       },
-      "biome": "cherryBlossomGrove",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.24,
       "rotationDegrees": 60
     },
     {
@@ -3616,12 +3616,12 @@
         "q": 8,
         "r": 11
       },
-      "biome": "birchForest",
-      "elevation": "l1Lowland",
-      "resource": "none",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
+      "resource": "honey",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.34,
+      "heightOffset": 0.56,
       "rotationDegrees": 0
     },
     {
@@ -3681,12 +3681,12 @@
         "q": 13,
         "r": 11
       },
-      "biome": "goldenWheat",
-      "elevation": "l1Lowland",
-      "resource": "wildWheat",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
+      "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.7,
       "rotationDegrees": 0
     },
     {
@@ -3694,12 +3694,12 @@
         "q": 14,
         "r": 11
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.25,
+      "heightOffset": 0.54,
       "rotationDegrees": 60
     },
     {
@@ -3720,9 +3720,9 @@
         "q": 16,
         "r": 11
       },
-      "biome": "lavenderMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "honey",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.26,
@@ -3733,12 +3733,12 @@
         "q": 17,
         "r": 11
       },
-      "biome": "rockyMesa",
+      "biome": "basaltCliffs",
       "elevation": "l2Highland",
-      "resource": "none",
+      "resource": "coal",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.92,
+      "heightOffset": 0.88,
       "rotationDegrees": 300
     },
     {
@@ -3748,7 +3748,7 @@
       },
       "biome": "desertDunes",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "oil",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.28,
@@ -3759,12 +3759,12 @@
         "q": 19,
         "r": 11
       },
-      "biome": "cherryBlossomGrove",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.24,
       "rotationDegrees": 180
     },
     {
@@ -3774,7 +3774,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "pearls",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -3787,7 +3787,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "pearls",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -3865,7 +3865,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -3902,12 +3902,12 @@
         "q": 6,
         "r": 12
       },
-      "biome": "goldenWheat",
-      "elevation": "l1Lowland",
-      "resource": "wildWheat",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
+      "resource": "wine",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.7,
       "rotationDegrees": 180
     },
     {
@@ -3915,12 +3915,12 @@
         "q": 7,
         "r": 12
       },
-      "biome": "cherryBlossomGrove",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.24,
       "rotationDegrees": 120
     },
     {
@@ -3941,7 +3941,7 @@
         "q": 9,
         "r": 12
       },
-      "biome": "birchForest",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -3967,12 +3967,12 @@
         "q": 11,
         "r": 12
       },
-      "biome": "birchForest",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.34,
+      "heightOffset": 0.26,
       "rotationDegrees": 120
     },
     {
@@ -3980,7 +3980,7 @@
         "q": 12,
         "r": 12
       },
-      "biome": "oakForest",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -3993,12 +3993,12 @@
         "q": 13,
         "r": 12
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.25,
+      "heightOffset": 0.54,
       "rotationDegrees": 0
     },
     {
@@ -4019,12 +4019,12 @@
         "q": 15,
         "r": 12
       },
-      "biome": "wineHills",
-      "elevation": "l2Highland",
-      "resource": "wildWine",
+      "biome": "sunflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.7,
+      "heightOffset": 0.26,
       "rotationDegrees": 300
     },
     {
@@ -4032,12 +4032,12 @@
         "q": 16,
         "r": 12
       },
-      "biome": "crimsonMapleGrove",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.42,
+      "heightOffset": 0.54,
       "rotationDegrees": 60
     },
     {
@@ -4047,7 +4047,7 @@
       },
       "biome": "rockyMesa",
       "elevation": "l2Highland",
-      "resource": "copperIron",
+      "resource": "copper",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.92,
@@ -4060,7 +4060,7 @@
       },
       "biome": "rockyMesa",
       "elevation": "l2Highland",
-      "resource": "copperIron",
+      "resource": "copper",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.96,
@@ -4084,7 +4084,7 @@
         "q": 20,
         "r": 12
       },
-      "biome": "oakForest",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -4099,7 +4099,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "crabs",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -4177,7 +4177,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -4201,12 +4201,12 @@
         "q": 5,
         "r": 13
       },
-      "biome": "cherryBlossomGrove",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.24,
       "rotationDegrees": 120
     },
     {
@@ -4214,12 +4214,12 @@
         "q": 6,
         "r": 13
       },
-      "biome": "crimsonMapleGrove",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.42,
+      "heightOffset": 0.54,
       "rotationDegrees": 60
     },
     {
@@ -4227,12 +4227,12 @@
         "q": 7,
         "r": 13
       },
-      "biome": "wineHills",
-      "elevation": "l2Highland",
-      "resource": "wildWine",
+      "biome": "sunflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.7,
+      "heightOffset": 0.26,
       "rotationDegrees": 0
     },
     {
@@ -4253,12 +4253,12 @@
         "q": 9,
         "r": 13
       },
-      "biome": "cherryBlossomGrove",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.24,
       "rotationDegrees": 0
     },
     {
@@ -4344,12 +4344,12 @@
         "q": 16,
         "r": 13
       },
-      "biome": "crimsonMapleGrove",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.42,
+      "heightOffset": 0.32,
       "rotationDegrees": 300
     },
     {
@@ -4357,12 +4357,12 @@
         "q": 17,
         "r": 13
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.25,
+      "heightOffset": 0.54,
       "rotationDegrees": 0
     },
     {
@@ -4383,12 +4383,12 @@
         "q": 19,
         "r": 13
       },
-      "biome": "rockyMesa",
-      "elevation": "l2Highland",
-      "resource": "copperIron",
+      "biome": "volcanicCaldera",
+      "elevation": "l3Alpine",
+      "resource": "diamonds",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.98,
+      "heightOffset": 1.48,
       "rotationDegrees": 120
     },
     {
@@ -4396,7 +4396,7 @@
         "q": 20,
         "r": 13
       },
-      "biome": "oakForest",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -4411,7 +4411,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -4476,7 +4476,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "tuna",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -4502,7 +4502,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -4513,9 +4513,9 @@
         "q": 5,
         "r": 14
       },
-      "biome": "lavenderMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "honey",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.26,
@@ -4526,12 +4526,12 @@
         "q": 6,
         "r": 14
       },
-      "biome": "cherryBlossomGrove",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.24,
       "rotationDegrees": 60
     },
     {
@@ -4539,9 +4539,9 @@
         "q": 7,
         "r": 14
       },
-      "biome": "lavenderMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "honey",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.26,
@@ -4578,12 +4578,12 @@
         "q": 10,
         "r": 14
       },
-      "biome": "crimsonMapleGrove",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.42,
+      "heightOffset": 0.24,
       "rotationDegrees": 120
     },
     {
@@ -4593,7 +4593,7 @@
       },
       "biome": "wineHills",
       "elevation": "l2Highland",
-      "resource": "wildWine",
+      "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.7,
@@ -4604,12 +4604,12 @@
         "q": 12,
         "r": 14
       },
-      "biome": "goldenWheat",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
-      "resource": "wildWheat",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.32,
       "rotationDegrees": 180
     },
     {
@@ -4630,12 +4630,12 @@
         "q": 14,
         "r": 14
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.25,
+      "heightOffset": 0.54,
       "rotationDegrees": 120
     },
     {
@@ -4643,12 +4643,12 @@
         "q": 15,
         "r": 14
       },
-      "biome": "mistySwamp",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "jade",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.14,
+      "heightOffset": 0.34,
       "rotationDegrees": 120
     },
     {
@@ -4656,12 +4656,12 @@
         "q": 16,
         "r": 14
       },
-      "biome": "cherryBlossomGrove",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.24,
       "rotationDegrees": 180
     },
     {
@@ -4682,9 +4682,9 @@
         "q": 18,
         "r": 14
       },
-      "biome": "rockyMesa",
+      "biome": "basaltCliffs",
       "elevation": "l2Highland",
-      "resource": "goldOre",
+      "resource": "coal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.94,
@@ -4695,12 +4695,12 @@
         "q": 19,
         "r": 14
       },
-      "biome": "birchForest",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "wildWheat",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.34,
+      "heightOffset": 0.24,
       "rotationDegrees": 0
     },
     {
@@ -4708,7 +4708,7 @@
         "q": 20,
         "r": 14
       },
-      "biome": "birchForest",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -4814,7 +4814,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "crabs",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -4838,12 +4838,12 @@
         "q": 6,
         "r": 15
       },
-      "biome": "wildflowerMeadow",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "jade",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.25,
+      "heightOffset": 0.34,
       "rotationDegrees": 0
     },
     {
@@ -4866,7 +4866,7 @@
       },
       "biome": "wineHills",
       "elevation": "l2Highland",
-      "resource": "wildWine",
+      "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.7,
@@ -4877,12 +4877,12 @@
         "q": 9,
         "r": 15
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.25,
+      "heightOffset": 0.54,
       "rotationDegrees": 300
     },
     {
@@ -4903,12 +4903,12 @@
         "q": 11,
         "r": 15
       },
-      "biome": "goldenWheat",
+      "biome": "desertDunes",
       "elevation": "l1Lowland",
-      "resource": "wildWheat",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.28,
       "rotationDegrees": 120
     },
     {
@@ -4942,12 +4942,12 @@
         "q": 14,
         "r": 15
       },
-      "biome": "wildflowerMeadow",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.25,
+      "heightOffset": 0.32,
       "rotationDegrees": 60
     },
     {
@@ -4968,12 +4968,12 @@
         "q": 16,
         "r": 15
       },
-      "biome": "birchForest",
+      "biome": "geyserBasin",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.34,
+      "heightOffset": 0.3,
       "rotationDegrees": 240
     },
     {
@@ -4981,12 +4981,12 @@
         "q": 17,
         "r": 15
       },
-      "biome": "birchForest",
+      "biome": "saltFlats",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "oil",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.34,
+      "heightOffset": 0.18,
       "rotationDegrees": 0
     },
     {
@@ -5007,7 +5007,7 @@
         "q": 19,
         "r": 15
       },
-      "biome": "oakForest",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -5100,7 +5100,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "tuna",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -5124,7 +5124,7 @@
         "q": 4,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -5137,9 +5137,9 @@
         "q": 5,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -5150,12 +5150,12 @@
         "q": 6,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "honey",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.26,
       "rotationDegrees": 180
     },
     {
@@ -5176,12 +5176,12 @@
         "q": 8,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.24,
       "rotationDegrees": 180
     },
     {
@@ -5189,9 +5189,9 @@
         "q": 9,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -5202,12 +5202,12 @@
         "q": 10,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "desertDunes",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.28,
       "rotationDegrees": 300
     },
     {
@@ -5215,12 +5215,12 @@
         "q": 11,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "jade",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 300
     },
     {
@@ -5228,12 +5228,12 @@
         "q": 12,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.24,
       "rotationDegrees": 180
     },
     {
@@ -5241,12 +5241,12 @@
         "q": 13,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "gold",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.32,
       "rotationDegrees": 60
     },
     {
@@ -5254,12 +5254,12 @@
         "q": 14,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 60
     },
     {
@@ -5269,7 +5269,7 @@
       },
       "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -5280,12 +5280,12 @@
         "q": 16,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "jade",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 120
     },
     {
@@ -5306,12 +5306,12 @@
         "q": 18,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "desertDunes",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "oil",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.28,
       "rotationDegrees": 0
     },
     {
@@ -5319,7 +5319,7 @@
         "q": 19,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -5334,7 +5334,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "crabs",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -5399,7 +5399,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -5436,12 +5436,12 @@
         "q": 4,
         "r": 17
       },
-      "biome": "tropicalJungle",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 120
     },
     {
@@ -5449,12 +5449,12 @@
         "q": 5,
         "r": 17
       },
-      "biome": "tropicalJungle",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.24,
       "rotationDegrees": 0
     },
     {
@@ -5462,12 +5462,12 @@
         "q": 6,
         "r": 17
       },
-      "biome": "tropicalJungle",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "jade",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 120
     },
     {
@@ -5475,7 +5475,7 @@
         "q": 7,
         "r": 17
       },
-      "biome": "tropicalJungle",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -5490,7 +5490,7 @@
       },
       "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.32,
@@ -5501,9 +5501,9 @@
         "q": 9,
         "r": 17
       },
-      "biome": "tropicalJungle",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -5516,7 +5516,7 @@
       },
       "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -5527,7 +5527,7 @@
         "q": 11,
         "r": 17
       },
-      "biome": "tropicalJungle",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -5542,7 +5542,7 @@
       },
       "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -5555,7 +5555,7 @@
       },
       "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -5566,12 +5566,12 @@
         "q": 14,
         "r": 17
       },
-      "biome": "tropicalJungle",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.24,
       "rotationDegrees": 300
     },
     {
@@ -5579,7 +5579,7 @@
         "q": 15,
         "r": 17
       },
-      "biome": "tropicalJungle",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -5592,12 +5592,12 @@
         "q": 16,
         "r": 17
       },
-      "biome": "tropicalJungle",
+      "biome": "saltFlats",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "oil",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.18,
       "rotationDegrees": 240
     },
     {
@@ -5607,7 +5607,7 @@
       },
       "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -5618,12 +5618,12 @@
         "q": 18,
         "r": 17
       },
-      "biome": "coastalCove",
+      "biome": "mangroveDelta",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "crabs",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.12,
       "rotationDegrees": 60
     },
     {
@@ -5646,7 +5646,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -5659,7 +5659,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "tuna",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -5761,7 +5761,7 @@
         "q": 5,
         "r": 18
       },
-      "biome": "tropicalJungle",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -5776,7 +5776,7 @@
       },
       "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -5787,9 +5787,9 @@
         "q": 7,
         "r": 18
       },
-      "biome": "tropicalJungle",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -5800,12 +5800,12 @@
         "q": 8,
         "r": 18
       },
-      "biome": "tropicalJungle",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 300
     },
     {
@@ -5815,7 +5815,7 @@
       },
       "biome": "coralLagoon",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "pearls",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.08,
@@ -5826,12 +5826,12 @@
         "q": 10,
         "r": 18
       },
-      "biome": "tropicalJungle",
+      "biome": "mangroveDelta",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "crabs",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.12,
       "rotationDegrees": 180
     },
     {
@@ -5841,7 +5841,7 @@
       },
       "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -5852,12 +5852,12 @@
         "q": 12,
         "r": 18
       },
-      "biome": "tropicalJungle",
+      "biome": "mangroveDelta",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "crabs",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.12,
       "rotationDegrees": 180
     },
     {
@@ -5865,12 +5865,12 @@
         "q": 13,
         "r": 18
       },
-      "biome": "tropicalJungle",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "jade",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 180
     },
     {
@@ -5878,7 +5878,7 @@
         "q": 14,
         "r": 18
       },
-      "biome": "tropicalJungle",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -5893,7 +5893,7 @@
       },
       "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -6049,7 +6049,7 @@
       },
       "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.28,
@@ -6088,7 +6088,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "crabs",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -6099,12 +6099,12 @@
         "q": 7,
         "r": 19
       },
-      "biome": "coastalCove",
+      "biome": "mangroveDelta",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "crabs",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.12,
       "rotationDegrees": 240
     },
     {
@@ -6112,9 +6112,9 @@
         "q": 8,
         "r": 19
       },
-      "biome": "coralLagoon",
+      "biome": "coralReefAtoll",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "pearls",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.08,
@@ -6138,9 +6138,9 @@
         "q": 10,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
@@ -6151,9 +6151,9 @@
         "q": 11,
         "r": 19
       },
-      "biome": "coralLagoon",
+      "biome": "coralReefAtoll",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "pearls",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.08,
@@ -6166,7 +6166,7 @@
       },
       "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
@@ -6177,12 +6177,12 @@
         "q": 13,
         "r": 19
       },
-      "biome": "tropicalJungle",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 60
     },
     {
@@ -6190,9 +6190,9 @@
         "q": 14,
         "r": 19
       },
-      "biome": "coralLagoon",
+      "biome": "coralReefAtoll",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "crabs",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.08,
@@ -6205,7 +6205,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "pearls",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -6372,9 +6372,9 @@
         "q": 4,
         "r": 20
       },
-      "biome": "coralLagoon",
+      "biome": "coralReefAtoll",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "pearls",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.08,
@@ -6426,7 +6426,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -6452,7 +6452,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "fishShoal",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -6491,7 +6491,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "tuna",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -6502,9 +6502,9 @@
         "q": 14,
         "r": 20
       },
-      "biome": "coralLagoon",
+      "biome": "coralReefAtoll",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "pearls",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.08,
@@ -6528,12 +6528,12 @@
         "q": 16,
         "r": 20
       },
-      "biome": "coralLagoon",
-      "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "tuna",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.08,
+      "heightOffset": 0,
       "rotationDegrees": 120
     },
     {
@@ -6543,7 +6543,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -6582,7 +6582,7 @@
       },
       "biome": "desertDunes",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "oil",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.28,
@@ -6881,7 +6881,7 @@
       },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
-      "resource": "coralFish",
+      "resource": "crabs",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
@@ -7141,7 +7141,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -7972,6 +7972,282 @@
       "assetId": "geology-coastal-cliff",
       "biome": "coastalCove",
       "relativePath": "assets/glb/coastal_cliff_crag.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-acacia-savanna",
+      "biome": "acaciaSavanna",
+      "relativePath": "assets/glb/tree_acacia_savanna.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-bamboo-grove",
+      "biome": "bambooGrove",
+      "relativePath": "assets/glb/prop_bamboo_grove.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-sunflower-patch",
+      "biome": "sunflowerMeadow",
+      "relativePath": "assets/glb/prop_sunflower_patch.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-geyser-vent",
+      "biome": "geyserBasin",
+      "relativePath": "assets/glb/prop_geyser_vent.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-basalt-columns",
+      "biome": "basaltCliffs",
+      "relativePath": "assets/glb/prop_basalt_columns.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-coral-reef",
+      "biome": "coralReefAtoll",
+      "relativePath": "assets/glb/prop_coral_reef.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-mangrove-roots",
+      "biome": "mangroveDelta",
+      "relativePath": "assets/glb/prop_mangrove_roots.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-volcanic-caldera",
+      "biome": "volcanicCaldera",
+      "relativePath": "assets/glb/prop_volcanic_caldera.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-chalk-cliff",
+      "biome": "chalkCliffs",
+      "relativePath": "assets/glb/prop_chalk_cliff.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-gold-vein",
+      "biome": "goldHill",
+      "relativePath": "assets/glb/res_gold_vein.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-silver-vein",
+      "biome": "alpineMountain",
+      "relativePath": "assets/glb/res_silver_vein.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-copper-vein",
+      "biome": "copperCrag",
+      "relativePath": "assets/glb/res_copper_vein.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-coal-seam",
+      "biome": "basaltCliffs",
+      "relativePath": "assets/glb/res_coal_seam.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-oil-seep",
+      "biome": "desertDunes",
+      "relativePath": "assets/glb/res_oil_seep.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-diamond-crystal",
+      "biome": "volcanicCaldera",
+      "relativePath": "assets/glb/res_diamond_crystal.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-cotton-bolls",
+      "biome": "cottonPlains",
+      "relativePath": "assets/glb/res_cotton_bolls.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-pearl-oysters",
+      "biome": "coralReefAtoll",
+      "relativePath": "assets/glb/res_pearl_oysters.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-crabs-cluster",
+      "biome": "coastalCove",
+      "relativePath": "assets/glb/res_crabs_cluster.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-fish-shoal",
+      "biome": "ocean",
+      "relativePath": "assets/glb/res_fish_shoal.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-tuna-school",
+      "biome": "ocean",
+      "relativePath": "assets/glb/res_tuna_school.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-amber-resin",
+      "biome": "chalkCliffs",
+      "relativePath": "assets/glb/res_amber_resin.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-spice-blossoms",
+      "biome": "tropicalJungle",
+      "relativePath": "assets/glb/res_spice_blossoms.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "res-jade-outcrop",
+      "biome": "bambooGrove",
+      "relativePath": "assets/glb/res_jade_outcrop.glb",
       "provenance": {
         "sourceName": "Civitas Studio Original",
         "author": "Civitas Art Pipeline",

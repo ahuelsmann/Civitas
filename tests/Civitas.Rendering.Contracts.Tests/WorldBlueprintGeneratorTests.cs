@@ -98,11 +98,37 @@ internal sealed class WorldBlueprintGeneratorTests
             Assert.That(blueprint.Tiles.Count(static t => t.Biome == BiomeKind.CherryBlossomGrove), Is.GreaterThanOrEqualTo(3));
         }
 
-        // Verify all 22 natural biomes (21 land/coastal biomes + Ocean) are represented
+        // Verify all 24 canonical 12x12 natural biomes are represented
         HashSet<BiomeKind> presentBiomes = [.. blueprint.Tiles.Select(static t => t.Biome)];
-        BiomeKind[] expectedBiomes = Enum.GetValues<BiomeKind>();
-        Assert.That(presentBiomes, Is.SupersetOf(expectedBiomes));
-        Assert.That(presentBiomes.Count, Is.GreaterThanOrEqualTo(20));
+        BiomeKind[] expected12x12Biomes =
+        [
+            BiomeKind.Ocean,
+            BiomeKind.SnowGlacier,
+            BiomeKind.AlpineMountain,
+            BiomeKind.PineTaiga,
+            BiomeKind.OakForest,
+            BiomeKind.BirchForest,
+            BiomeKind.WildflowerMeadow,
+            BiomeKind.GoldenWheat,
+            BiomeKind.CrystalPond,
+            BiomeKind.MistySwamp,
+            BiomeKind.TropicalJungle,
+            BiomeKind.RockyMesa,
+            BiomeKind.DesertDunes,
+            BiomeKind.DesertOasis,
+            BiomeKind.CoastalCove,
+            BiomeKind.GoldHill,
+            BiomeKind.WineHills,
+            BiomeKind.CherryBlossomGrove,
+            BiomeKind.GlacialLake,
+            BiomeKind.CoralLagoon,
+            BiomeKind.MarbleOutcrop,
+            BiomeKind.CopperCrag,
+            BiomeKind.LavenderMeadow,
+            BiomeKind.CrimsonMapleGrove,
+        ];
+        Assert.That(presentBiomes, Is.SupersetOf(expected12x12Biomes));
+        Assert.That(presentBiomes.Count, Is.GreaterThanOrEqualTo(24));
 
         // Verify both main river and eastern tributary are continuous odd-r adjacent paths in bounds
         Assert.That(blueprint.RiverPath, Has.Count.GreaterThanOrEqualTo(8));
@@ -154,7 +180,34 @@ internal sealed class WorldBlueprintGeneratorTests
 
         HashSet<BiomeKind> presentBiomes = [.. blueprint.Tiles.Select(static t => t.Biome)];
         BiomeKind[] expectedBiomes = Enum.GetValues<BiomeKind>();
+        Assert.That(expectedBiomes.Length, Is.GreaterThanOrEqualTo(36));
         Assert.That(presentBiomes, Is.SupersetOf(expectedBiomes));
+
+        // Verify all 12 core maintainer resources + 4 bonus resources are present on Earth 24x24
+        HashSet<ResourceKind> presentResources = [.. blueprint.Tiles.Select(static t => t.Resource)];
+        ResourceKind[] expectedResources =
+        [
+            ResourceKind.Wine,
+            ResourceKind.Gold,
+            ResourceKind.Silver,
+            ResourceKind.Copper,
+            ResourceKind.Coal,
+            ResourceKind.Oil,
+            ResourceKind.Cotton,
+            ResourceKind.Diamonds,
+            ResourceKind.FishShoal,
+            ResourceKind.Tuna,
+            ResourceKind.Crabs,
+            ResourceKind.Pearls,
+            ResourceKind.Amber,
+            ResourceKind.Spices,
+            ResourceKind.Honey,
+            ResourceKind.Jade,
+        ];
+        Assert.That(presentResources, Is.SupersetOf(expectedResources));
+
+        // Verify northern ocean rim (r=0..2) has zero AlpineMountain cones
+        Assert.That(blueprint.Tiles.Any(static t => t.Coord.R <= 2 && t.Biome == BiomeKind.AlpineMountain), Is.False);
 
         IReadOnlyList<HexCoord>[] allRivers = [blueprint.RiverPath, .. blueprint.TributaryRivers!];
         var riverLookup = new HashSet<HexCoord>();

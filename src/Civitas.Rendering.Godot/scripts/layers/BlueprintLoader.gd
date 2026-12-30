@@ -33,6 +33,18 @@ const BIOME_LABELS := {
 	"copperCrag": ["Kupfer-Felsklippe", "Copper & Iron Crag"],
 	"lavenderMeadow": ["Lavendel-Wiese", "Lavender Meadow"],
 	"crimsonMapleGrove": ["Herbst-Ahorn-Hain", "Crimson Maple Grove"],
+	"acaciaSavanna": ["Akazien-Savanne", "Acacia Savanna"],
+	"cottonPlains": ["Baumwoll-Ebene", "Cotton Plains"],
+	"bambooGrove": ["Bambus-Hain", "Bamboo Grove"],
+	"sunflowerMeadow": ["Sonnenblumen-Wiese", "Sunflower Meadow"],
+	"geyserBasin": ["Geysir-Thermalbecken", "Geyser Thermal Basin"],
+	"basaltCliffs": ["Basalt-Klippen", "Basalt Cliffs"],
+	"coralReefAtoll": ["Korallenriff-Atoll", "Coral Reef Atoll"],
+	"mangroveDelta": ["Mangroven-Delta", "Mangrove Delta"],
+	"saltFlats": ["Salzpfanne", "Salt Flats"],
+	"volcanicCaldera": ["Vulkan-Caldera", "Volcanic Caldera"],
+	"orchardHillside": ["Streuobst-Hügel", "Orchard Hillside"],
+	"chalkCliffs": ["Kreide-Klippen", "Chalk Cliffs"],
 }
 
 const ELEVATION_LABELS := {
@@ -67,6 +79,18 @@ const BIOME_BASE_YIELDS := {
 	"copperCrag": [0, 3, 2],
 	"lavenderMeadow": [2, 1, 4],
 	"crimsonMapleGrove": [1, 2, 4],
+	"acaciaSavanna": [2, 1, 3],
+	"cottonPlains": [2, 2, 2],
+	"bambooGrove": [2, 2, 3],
+	"sunflowerMeadow": [3, 1, 4],
+	"geyserBasin": [0, 2, 4],
+	"basaltCliffs": [0, 3, 3],
+	"coralReefAtoll": [2, 1, 4],
+	"mangroveDelta": [2, 1, 3],
+	"saltFlats": [0, 2, 3],
+	"volcanicCaldera": [0, 3, 4],
+	"orchardHillside": [3, 1, 3],
+	"chalkCliffs": [1, 2, 4],
 }
 
 const RESOURCE_LABELS := {
@@ -77,6 +101,22 @@ const RESOURCE_LABELS := {
 	"marble": ["Marmor", "Marble"],
 	"copperIron": ["Kupfer & Eisen", "Copper / Iron"],
 	"coralFish": ["Korallen & Fisch", "Coral & Fish"],
+	"wine": ["Wein", "Wine"],
+	"gold": ["Gold", "Gold"],
+	"silver": ["Silber", "Silver"],
+	"copper": ["Kupfer", "Copper"],
+	"coal": ["Kohle", "Coal"],
+	"oil": ["Öl", "Oil"],
+	"cotton": ["Baumwolle", "Cotton"],
+	"diamonds": ["Diamanten", "Diamonds"],
+	"fishShoal": ["Fischbestände", "Fish Shoal"],
+	"tuna": ["Thunfisch", "Tuna"],
+	"crabs": ["Krebse", "Crabs"],
+	"pearls": ["Perlen", "Pearls"],
+	"amber": ["Bernstein", "Amber"],
+	"spices": ["Gewürze", "Spices"],
+	"honey": ["Honig", "Honey"],
+	"jade": ["Jade", "Jade"],
 }
 
 var world_name: String = ""
@@ -449,21 +489,54 @@ func get_tile_yields(tile: Dictionary) -> Dictionary:
 		food += 1
 		beauty += 1
 	match res:
-		"goldOre":
+		"goldOre", "gold":
 			prod += 1
-			beauty += 1
-		"wildWine":
+			beauty += 2
+		"silver":
+			prod += 1
+			beauty += 2
+		"wildWine", "wine":
 			food += 1
-			beauty += 1
+			beauty += 2
 		"wildWheat":
-			food += 1
+			food += 2
 		"marble":
 			prod += 1
 			beauty += 1
-		"copperIron":
-			prod += 1
-		"coralFish":
+		"copperIron", "copper":
+			prod += 2
+		"coal":
+			prod += 2
+		"oil":
+			prod += 3
+		"cotton":
 			food += 1
+			prod += 1
+			beauty += 1
+		"diamonds":
+			prod += 1
+			beauty += 3
+		"coralFish", "fishShoal":
+			food += 2
+		"tuna":
+			food += 3
+		"crabs":
+			food += 2
+			beauty += 1
+		"pearls":
+			food += 1
+			beauty += 3
+		"amber":
+			beauty += 2
+		"spices":
+			food += 1
+			beauty += 2
+		"honey":
+			food += 2
+			beauty += 1
+		"jade":
+			prod += 1
+			beauty += 2
 	return {
 		"food": food,
 		"production": prod,

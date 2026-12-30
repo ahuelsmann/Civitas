@@ -28,6 +28,20 @@ const NO_SHADOW_BATCH_KEYS := {
 	"gold_outcrop": true,
 	"marble_rock": true,
 	"copper_rock": true,
+	"sunflower_patch": true,
+	"coral_reef": true,
+	"res_gold_vein": true,
+	"res_silver_vein": true,
+	"res_copper_vein": true,
+	"res_coal_seam": true,
+	"res_oil_seep": true,
+	"res_diamond_crystal": true,
+	"res_cotton_bolls": true,
+	"res_pearl_oysters": true,
+	"res_crabs_cluster": true,
+	"res_amber_resin": true,
+	"res_spice_blossoms": true,
+	"res_jade_outcrop": true,
 }
 
 var foliage_materials: Array[ShaderMaterial] = []
@@ -45,6 +59,10 @@ var _duck_mms: Array[Dictionary] = []
 var _duck_orbits: Array[Dictionary] = []
 var _bunny_mms: Array[Dictionary] = []
 var _bunny_hops: Array[Dictionary] = []
+var _fish_mms: Array[Dictionary] = []
+var _fish_orbits: Array[Dictionary] = []
+var _tuna_mms: Array[Dictionary] = []
+var _tuna_orbits: Array[Dictionary] = []
 
 
 func build(parent: Node3D, loader: BlueprintLoader) -> bool:
@@ -162,6 +180,36 @@ func update(elapsed_time: float) -> void:
 			for part in _bunny_mms:
 				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
 
+	if not _fish_mms.is_empty():
+		for i in range(_fish_orbits.size()):
+			var f: Dictionary = _fish_orbits[i]
+			var ang: float = f["phase"] + elapsed_time * f["speed"]
+			var rad: float = f["radius"]
+			var center: Vector3 = f["center"]
+			var x := center.x + cos(ang) * rad
+			var z := center.z + sin(ang) * rad
+			var vx := -sin(ang) * rad
+			var vz := cos(ang) * rad
+			var bob := sin(elapsed_time * 2.2 + f["phase"]) * 0.02
+			var xf := Transform3D(Basis.from_euler(Vector3(0.0, atan2(vx, vz) - PI * 0.5, 0.0)).scaled(Vector3.ONE * float(f["scale"])), Vector3(x, WATER_Y + 0.05 + bob, z))
+			for part in _fish_mms:
+				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
+
+	if not _tuna_mms.is_empty():
+		for i in range(_tuna_orbits.size()):
+			var tn: Dictionary = _tuna_orbits[i]
+			var ang: float = tn["phase"] + elapsed_time * tn["speed"]
+			var rad: float = tn["radius"]
+			var center: Vector3 = tn["center"]
+			var x := center.x + cos(ang) * rad
+			var z := center.z + sin(ang) * rad
+			var vx := -sin(ang) * rad
+			var vz := cos(ang) * rad
+			var bob := sin(elapsed_time * 1.9 + tn["phase"]) * 0.025
+			var xf := Transform3D(Basis.from_euler(Vector3(0.0, atan2(vx, vz) - PI * 0.5, 0.0)).scaled(Vector3.ONE * float(tn["scale"])), Vector3(x, WATER_Y + 0.06 + bob, z))
+			for part in _tuna_mms:
+				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
+
 
 func cleanup() -> void:
 	_loader_ref = null
@@ -176,6 +224,10 @@ func cleanup() -> void:
 	_duck_orbits.clear()
 	_bunny_mms.clear()
 	_bunny_hops.clear()
+	_fish_mms.clear()
+	_fish_orbits.clear()
+	_tuna_mms.clear()
+	_tuna_orbits.clear()
 	wheat_material = null
 
 
@@ -420,6 +472,32 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 				_populate_coral_lagoon(rng, loader, cx, cz)
 			"coastalCove":
 				_populate_coastal_cove(rng, loader, cx, cz)
+			"acaciaSavanna":
+				_populate_acacia_savanna(rng, loader, cx, cz)
+			"cottonPlains":
+				_populate_cotton_plains(rng, loader, cx, cz)
+			"bambooGrove":
+				_populate_bamboo_grove(rng, loader, cx, cz)
+			"sunflowerMeadow":
+				_populate_sunflower_meadow(rng, loader, cx, cz)
+			"geyserBasin":
+				_populate_geyser_basin(rng, loader, cx, cz)
+			"basaltCliffs":
+				_populate_basalt_cliffs(rng, loader, cx, cz)
+			"coralReefAtoll":
+				_populate_coral_reef_atoll(rng, loader, cx, cz)
+			"mangroveDelta":
+				_populate_mangrove_delta(rng, loader, cx, cz)
+			"saltFlats":
+				_populate_salt_flats(rng, loader, cx, cz)
+			"volcanicCaldera":
+				_populate_volcanic_caldera(rng, loader, cx, cz)
+			"orchardHillside":
+				_populate_orchard_hillside(rng, loader, cx, cz)
+			"chalkCliffs":
+				_populate_chalk_cliffs(rng, loader, cx, cz)
+
+		_populate_tile_resource(rng, loader, tile)
 
 
 # --- Dense Overlapping Forest Canopy Clouds ---
@@ -1115,6 +1193,349 @@ func _populate_coastal_cove(rng: RandomNumberGenerator, loader: BlueprintLoader,
 
 
 # ---------------------------------------------------------------------------
+# Civitas #118 — 12 New Unique Landscape-Field Archetypes & 14 Natural Resources
+# ---------------------------------------------------------------------------
+func _populate_acacia_savanna(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_ac := _glb_norm_scale(loader, "biome-acacia-savanna", 1.0)
+	var s_wh := _glb_norm_scale(loader, "biome-wheat-clump", 1.0)
+	for i in range(6):
+		var ang := (float(i) / 6.0) * TAU + rng.randf_range(-0.3, 0.3)
+		var rad := 0.35 if i == 0 else rng.randf_range(1.05, 2.25)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.85:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var sc := rng.randf_range(1.05, 1.52) * s_ac
+		_queue_prop("acacia_savanna", "biome-acacia-savanna", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.15, sc, sc * 1.15)))
+	for _g in range(18):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := sqrt(rng.randf()) * 2.30
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.78:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var sc := rng.randf_range(0.30, 0.48) * s_wh
+		_queue_prop("wheat_stalk", "biome-wheat-clump", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.3, sc * 0.75, sc * 1.3)), {"*": wheat_material})
+
+
+func _populate_cotton_plains(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_cot := _glb_norm_scale(loader, "res-cotton-bolls", 1.0)
+	for i in range(16):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := sqrt(rng.randf()) * 2.25
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.80:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var sc := rng.randf_range(0.46, 0.72) * s_cot
+		_queue_prop("res_cotton_bolls", "res-cotton-bolls", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+
+
+func _populate_bamboo_grove(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_bam := _glb_norm_scale(loader, "biome-bamboo-grove", 1.0)
+	for i in range(11):
+		var ang := (float(i) / 11.0) * TAU + rng.randf_range(-0.25, 0.25)
+		var rad := 0.25 if i == 0 else rng.randf_range(0.75, 2.20)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.82:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var sc := rng.randf_range(1.25, 1.85) * s_bam
+		_queue_prop("bamboo_grove", "biome-bamboo-grove", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+
+
+func _populate_sunflower_meadow(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_sun := _glb_norm_scale(loader, "biome-sunflower-patch", 1.0)
+	for _i in range(20):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := sqrt(rng.randf()) * 2.30
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.80:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var sc := rng.randf_range(0.48, 0.78) * s_sun
+		_queue_prop("sunflower_patch", "biome-sunflower-patch", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+
+
+func _populate_geyser_basin(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_gey := _glb_norm_scale(loader, "biome-geyser-vent", 1.0)
+	var s_b := _glb_norm_scale(loader, "biome-boulder-stylized-a", 1.0)
+	for i in range(4):
+		var ang := (float(i) / 4.0) * TAU + rng.randf_range(-0.3, 0.3)
+		var rad := 0.25 if i == 0 else rng.randf_range(1.05, 1.85)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.85:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var sc := (rng.randf_range(1.35, 1.70) if i == 0 else rng.randf_range(0.85, 1.15)) * s_gey
+		_queue_prop("geyser_vent", "biome-geyser-vent", _make_xform(Vector3(px, py - 0.05, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+	for _r in range(4):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(1.5, 2.3)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		if py > 0.18:
+			_queue_prop("boulder_a", "biome-boulder-stylized-a", _make_xform(Vector3(px, py - 0.05, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.26, 0.42) * s_b)))
+
+
+func _populate_basalt_cliffs(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_bas := _glb_norm_scale(loader, "biome-basalt-columns", 1.0)
+	for i in range(6):
+		var ang := (float(i) / 6.0) * TAU + rng.randf_range(-0.25, 0.25)
+		var rad := 0.25 if i == 0 else rng.randf_range(0.95, 2.05)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.90:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.22:
+			continue
+		var sc := (rng.randf_range(1.55, 2.05) if i < 2 else rng.randf_range(0.95, 1.40)) * s_bas
+		_queue_prop("basalt_columns", "biome-basalt-columns", _make_xform(Vector3(px, py - 0.10, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+
+
+func _populate_coral_reef_atoll(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_cor := _glb_norm_scale(loader, "biome-coral-reef", 1.0)
+	var s_palm := _glb_norm_scale(loader, "biome-palm-tropical", 1.0)
+	for i in range(7):
+		var ang := (float(i) / 7.0) * TAU + rng.randf_range(-0.25, 0.25)
+		var rad := rng.randf_range(0.55, 2.05)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var sc := rng.randf_range(0.55, 0.95) * s_cor
+		_queue_prop("coral_reef", "biome-coral-reef", _make_xform(Vector3(px, WATER_Y - 0.06, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+	for _p in range(3):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(1.55, 2.35)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		if py > 0.14:
+			_queue_prop("palm", "biome-palm-tropical", _make_xform(Vector3(px, py - 0.03, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.76, 1.08) * s_palm)))
+
+
+func _populate_mangrove_delta(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_man := _glb_norm_scale(loader, "biome-mangrove-roots", 1.0)
+	var s_reed := _glb_norm_scale(loader, "biome-cattail-reed", 1.0)
+	for i in range(8):
+		var ang := (float(i) / 8.0) * TAU + rng.randf_range(-0.25, 0.25)
+		var rad := rng.randf_range(0.45, 2.10)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		var sc := rng.randf_range(0.95, 1.42) * s_man
+		_queue_prop("mangrove_roots", "biome-mangrove-roots", _make_xform(Vector3(px, maxf(py, WATER_Y - 0.04), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+	for _r in range(10):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(0.5, 2.2)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		_queue_prop("reed", "biome-cattail-reed", _make_xform(Vector3(px, maxf(py, WATER_Y) - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.28, 0.44) * s_reed)), {"*": _mat_cache["reed"]})
+
+
+func _populate_salt_flats(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_ba := _glb_norm_scale(loader, "biome-boulder-stylized-a", 1.0)
+	for i in range(5):
+		var ang := (float(i) / 5.0) * TAU + rng.randf_range(-0.3, 0.3)
+		var rad := rng.randf_range(1.15, 2.15)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var sc := rng.randf_range(0.22, 0.38) * s_ba
+		_queue_prop("marble_rock", "biome-boulder-stylized-a", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.4, sc * 0.55, sc * 1.3)), {"*": _mat_cache["marble_rock"]})
+
+
+func _populate_volcanic_caldera(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_vol := _glb_norm_scale(loader, "biome-volcanic-caldera", 1.0)
+	var base_y := loader.terrain_height(cx, cz)
+	var sc := rng.randf_range(3.2, 3.8) * s_vol
+	_queue_prop("volcanic_caldera", "biome-volcanic-caldera", _make_xform(Vector3(cx, base_y - 0.65, cz), rng.randf_range(0.0, TAU), Vector3(sc * 1.12, sc, sc * 1.12)))
+	var s_bas := _glb_norm_scale(loader, "biome-basalt-columns", 1.0)
+	for i in range(4):
+		var ang := (float(i) / 4.0) * TAU + rng.randf_range(-0.2, 0.2)
+		var px := cx + cos(ang) * rng.randf_range(1.85, 2.45)
+		var pz := cz + sin(ang) * rng.randf_range(1.85, 2.45)
+		var py := loader.terrain_height(px, pz)
+		if py > 0.24:
+			_queue_prop("basalt_columns", "biome-basalt-columns", _make_xform(Vector3(px, py - 0.08, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.85, 1.25) * s_bas)))
+
+
+func _populate_orchard_hillside(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_oak := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
+	var s_fa := _glb_norm_scale(loader, "biome-wildflower-a", 1.0)
+	for row in range(-2, 3):
+		for col_i in range(-2, 3):
+			var px := cx + float(col_i) * 0.92 + rng.randf_range(-0.14, 0.14)
+			var pz := cz + float(row) * 0.88 + rng.randf_range(-0.14, 0.14)
+			if Vector2(px - cx, pz - cz).length() > 2.25:
+				continue
+			if loader.distance_to_river(px, pz) < 0.85:
+				continue
+			var py := loader.terrain_height(px, pz)
+			if py < 0.18:
+				continue
+			var sc := rng.randf_range(0.68, 0.92) * s_oak
+			var leaf_mat: Variant = _mat_cache["cherry_leaf"] if ((row + col_i) % 3 == 0) else _mat_cache["oak_leaf"]
+			var batch_k := "cherry_0" if ((row + col_i) % 3 == 0) else "oak_0"
+			_queue_prop(batch_k, "biome-oak-tree-a", _make_xform(Vector3(px, py - 0.03, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc), {"leaf": leaf_mat, "bark": _mat_cache["bark_oak"]})
+	for _fl in range(10):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := sqrt(rng.randf()) * 2.15
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		if py > 0.16:
+			_queue_prop("flower_warm", "biome-wildflower-a", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.16, 0.24) * s_fa)), {"*": _mat_cache["flower_warm"]})
+
+
+func _populate_chalk_cliffs(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_chk := _glb_norm_scale(loader, "biome-chalk-cliff", 1.0)
+	for i in range(4):
+		var ang := (float(i) / 4.0) * TAU + rng.randf_range(-0.3, 0.3)
+		var rad := 0.30 if i == 0 else rng.randf_range(1.10, 1.95)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.90:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.12:
+			continue
+		var sc := (rng.randf_range(1.55, 2.05) if i == 0 else rng.randf_range(0.95, 1.35)) * s_chk
+		_queue_prop("chalk_cliff", "biome-chalk-cliff", _make_xform(Vector3(px, py - 0.12, pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.15, sc, sc)))
+
+
+func _populate_tile_resource(rng: RandomNumberGenerator, loader: BlueprintLoader, tile: Dictionary) -> void:
+	var res: String = str(tile.get("resource", "none"))
+	if res == "none" or res == "wildWheat" or res == "wildWine" or res == "wine" or res == "marble" or res == "coralFish" or res == "goldOre" or res == "copperIron":
+		return
+	var cx := float(tile["cx"])
+	var cz := float(tile["cz"])
+
+	if res == "fishShoal" or res == "tuna":
+		# Handled as gently circling animated marine wildlife in _spawn_living_wildlife()!
+		return
+
+	var res_asset := ""
+	var batch_key := ""
+	var target_h := 0.78
+	var count := 3
+	var is_water_level := false
+	match res:
+		"gold":
+			res_asset = "res-gold-vein"
+			batch_key = "res_gold_vein"
+			target_h = 0.85
+			count = 4
+		"silver":
+			res_asset = "res-silver-vein"
+			batch_key = "res_silver_vein"
+			target_h = 0.85
+			count = 4
+		"copper":
+			res_asset = "res-copper-vein"
+			batch_key = "res_copper_vein"
+			target_h = 0.82
+			count = 4
+		"coal":
+			res_asset = "res-coal-seam"
+			batch_key = "res_coal_seam"
+			target_h = 0.76
+			count = 4
+		"oil":
+			res_asset = "res-oil-seep"
+			batch_key = "res_oil_seep"
+			target_h = 0.45
+			count = 3
+		"diamonds":
+			res_asset = "res-diamond-crystal"
+			batch_key = "res_diamond_crystal"
+			target_h = 0.92
+			count = 4
+		"cotton":
+			res_asset = "res-cotton-bolls"
+			batch_key = "res_cotton_bolls"
+			target_h = 0.65
+			count = 5
+		"pearls":
+			res_asset = "res-pearl-oysters"
+			batch_key = "res_pearl_oysters"
+			target_h = 0.56
+			count = 4
+			is_water_level = true
+		"crabs":
+			res_asset = "res-crabs-cluster"
+			batch_key = "res_crabs_cluster"
+			target_h = 0.46
+			count = 4
+			is_water_level = true
+		"amber":
+			res_asset = "res-amber-resin"
+			batch_key = "res_amber_resin"
+			target_h = 0.58
+			count = 4
+		"spices":
+			res_asset = "res-spice-blossoms"
+			batch_key = "res_spice_blossoms"
+			target_h = 0.72
+			count = 5
+		"jade":
+			res_asset = "res-jade-outcrop"
+			batch_key = "res_jade_outcrop"
+			target_h = 0.84
+			count = 4
+		"honey":
+			# Warm golden-amber wildflower honey clusters
+			var s_fa := _glb_norm_scale(loader, "biome-wildflower-a", 1.0)
+			for i in range(6):
+				var ang := (float(i) / 6.0) * TAU + rng.randf_range(-0.2, 0.2)
+				var px := cx + cos(ang) * rng.randf_range(0.35, 1.45)
+				var pz := cz + sin(ang) * rng.randf_range(0.35, 1.45)
+				var py := loader.terrain_height(px, pz)
+				if py > 0.14:
+					_queue_prop("flower_warm", "biome-wildflower-a", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.28, 0.38) * s_fa)), {"*": _mat_cache["flower_warm"]})
+			return
+		_:
+			return
+
+	var norm_s := _glb_norm_scale(loader, res_asset, 1.0)
+	for i in range(count):
+		var ang := (float(i) / float(count)) * TAU + rng.randf_range(-0.35, 0.35)
+		var rad := 0.35 if i == 0 else rng.randf_range(0.78, 1.65)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if not is_water_level and loader.distance_to_river(px, pz) < 0.75:
+			continue
+		var py := loader.terrain_height(px, pz)
+		var y_pos := maxf(py, WATER_Y + 0.02) if is_water_level else (py - 0.04)
+		if (not is_water_level) and py < 0.12:
+			continue
+		var sc := rng.randf_range(target_h * 0.82, target_h * 1.18) * norm_s
+		_queue_prop(batch_key, res_asset, _make_xform(Vector3(px, y_pos, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+
+
+# ---------------------------------------------------------------------------
 # GPU MultiMeshInstance3D Batching with Exact AABB Height Measurement
 # ---------------------------------------------------------------------------
 func _extract_glb_parts(loader: BlueprintLoader, asset_id: String) -> Array:
@@ -1207,8 +1628,24 @@ func _flush_multimeshes(parent: Node3D, loader: BlueprintLoader) -> void:
 				mmi.material_override = mat_map["leaf"]
 			elif (pname.contains("trunk") or pname.contains("bark") or pname.contains("stem") or pname.contains("wood")) and mat_map.has("bark"):
 				mmi.material_override = mat_map["bark"]
+			else:
+				_enable_mesh_vertex_colors(mesh)
 
 			container.add_child(mmi)
+
+
+func _enable_mesh_vertex_colors(mesh: Mesh) -> void:
+	if mesh == null:
+		return
+	for surf_idx in range(mesh.get_surface_count()):
+		var arrays := mesh.surface_get_arrays(surf_idx)
+		if arrays.size() <= Mesh.ARRAY_COLOR or arrays[Mesh.ARRAY_COLOR] == null:
+			continue
+		var surf_mat := mesh.surface_get_material(surf_idx)
+		if surf_mat is BaseMaterial3D:
+			var bm := surf_mat as BaseMaterial3D
+			if bm.albedo_texture == null:
+				bm.vertex_color_use_as_albedo = true
 
 
 # ---------------------------------------------------------------------------
@@ -1223,6 +1660,7 @@ func _build_wildlife_multimeshes(container: Node3D, prefix: String, parts: Array
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = part["mesh"]
+		_enable_mesh_vertex_colors(mm.mesh)
 		mm.instance_count = count
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "MM_%s_%d" % [prefix, p_idx]
@@ -1312,6 +1750,47 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 					})
 					bunny_idx += 1
 			_bunny_mms = _build_wildlife_multimeshes(container, "MeadowBunny", bunny_parts, _bunny_hops.size())
+
+	# 4. Gently Circling Coastal Fish Shoals & Open-Water Tuna Schools (Civitas #118)
+	var fish_parts := _extract_glb_parts(loader, "res-fish-shoal")
+	var fish_idx := 0
+	if not fish_parts.is_empty():
+		var s_fish := _glb_norm_scale(loader, "res-fish-shoal", 0.42)
+		for tile in loader.tiles:
+			if str(tile.get("resource", "")) != "fishShoal":
+				continue
+			var fx := float(tile["cx"])
+			var fz := float(tile["cz"])
+			for i in range(2):
+				_fish_orbits.append({
+					"center": Vector3(fx + (float(i) - 0.5) * 0.9, WATER_Y, fz + (float(i) - 0.5) * 0.6),
+					"scale": s_fish * (0.95 + float(i) * 0.18),
+					"radius": 0.85 + float(i) * 0.35,
+					"speed": 0.42 + float(fish_idx % 3) * 0.10,
+					"phase": float(fish_idx) * 1.4,
+				})
+				fish_idx += 1
+		_fish_mms = _build_wildlife_multimeshes(container, "FishShoal", fish_parts, _fish_orbits.size())
+
+	var tuna_parts := _extract_glb_parts(loader, "res-tuna-school")
+	var tuna_idx := 0
+	if not tuna_parts.is_empty():
+		var s_tuna := _glb_norm_scale(loader, "res-tuna-school", 0.52)
+		for tile in loader.tiles:
+			if str(tile.get("resource", "")) != "tuna":
+				continue
+			var tx := float(tile["cx"])
+			var tz := float(tile["cz"])
+			for i in range(2):
+				_tuna_orbits.append({
+					"center": Vector3(tx + (float(i) - 0.5) * 1.1, WATER_Y, tz + (float(i) - 0.5) * 0.7),
+					"scale": s_tuna * (0.96 + float(i) * 0.16),
+					"radius": 1.10 + float(i) * 0.40,
+					"speed": 0.50 + float(tuna_idx % 3) * 0.12,
+					"phase": float(tuna_idx) * 1.7,
+				})
+				tuna_idx += 1
+		_tuna_mms = _build_wildlife_multimeshes(container, "TunaSchool", tuna_parts, _tuna_orbits.size())
 
 	# Initialize frame-0 transforms so wildlife is positioned immediately on first render
 	update(0.0)

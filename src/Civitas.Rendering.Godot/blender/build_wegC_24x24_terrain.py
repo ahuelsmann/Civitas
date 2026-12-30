@@ -201,11 +201,11 @@ def build_planet_package(blueprint_filename: str, suffix: str):
         }
         tiles.append(entry)
         if biome != "ocean":
-            if biome == "coralLagoon":
+            if biome in ("coralLagoon", "coralReefAtoll"):
                 entry["r_blob"] = 2.25
-            elif biome == "coastalCove":
-                entry["r_blob"] = 2.60
-            elif biome in ("alpineMountain", "snowGlacier", "rockyMesa"):
+            elif biome in ("coastalCove", "mangroveDelta"):
+                entry["r_blob"] = 2.65
+            elif biome in ("alpineMountain", "snowGlacier", "rockyMesa", "volcanicCaldera", "basaltCliffs", "chalkCliffs"):
                 entry["r_blob"] = 3.35
             else:
                 entry["r_blob"] = 3.18
@@ -396,10 +396,38 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                     h += dune_rim
                     h = h * (1.0 - pool_t) + (-0.44 + 0.04 * fbm(x * 2.0, z * 2.0)) * pool_t
 
-                elif biome == "coralLagoon":
+                elif biome in ("coralLagoon", "coralReefAtoll"):
                     lag_r = 2.25
                     lag_t = 1.0 - smoothstep(0.35, lag_r * 1.16, math.hypot(dx, dz - 0.35))
-                    h = h * (1.0 - lag_t) + (-0.52 + 0.06 * fbm(x * 1.7, z * 1.7)) * lag_t
+                    h = h * (1.0 - lag_t) + (-0.48 + 0.06 * fbm(x * 1.7, z * 1.7)) * lag_t
+
+                elif biome == "mangroveDelta":
+                    md_r = 2.25 + 0.24 * math.sin(math.atan2(dz, dx) * 3.0 + q)
+                    md_t = 1.0 - smoothstep(md_r * 0.40, md_r * 1.14, dist)
+                    h = h * (1.0 - md_t) + (-0.18 + 0.05 * fbm(x * 2.1, z * 2.1)) * md_t
+
+                elif biome == "volcanicCaldera":
+                    vc_env = 1.0 - smoothstep(0.0, 1.05, dist / 4.25)
+                    if vc_env > 0.001:
+                        rim = math.exp(-((dist - 1.75) ** 2) / 1.15) * 2.10
+                        bowl = (1.0 - smoothstep(0.4, 1.45, dist)) * 0.95
+                        h += math.pow(vc_env, 0.90) * 1.45 + rim - bowl * 0.65
+
+                elif biome in ("basaltCliffs", "chalkCliffs"):
+                    cl_env = 1.0 - smoothstep(0.0, 0.98, hd)
+                    if cl_env > 0.001:
+                        cliff_h = 1.35 * smoothstep(0.0, 0.45, cl_env) + 0.18 * ridged_noise(x * 1.4, z * 1.4) * cl_env
+                        h += cliff_h
+
+                elif biome == "geyserBasin":
+                    gb_env = 1.0 - smoothstep(0.0, 0.96, hd)
+                    if gb_env > 0.001:
+                        h += 0.36 * gb_env + 0.14 * fbm(x * 1.2, z * 1.2) * gb_env
+
+                elif biome == "saltFlats":
+                    sf_env = 1.0 - smoothstep(0.0, 0.96, hd)
+                    if sf_env > 0.001:
+                        h = h * (1.0 - sf_env * 0.72) + 0.24 * (sf_env * 0.72)
 
                 elif biome == "coastalCove":
                     cove_env = 1.0 - smoothstep(0.0, 0.96, hd)
@@ -407,36 +435,50 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                         beach_h = 0.24 + 0.10 * fbm(x * 1.1, z * 1.1)
                         h = h * (1.0 - cove_env * 0.65) + min(h, beach_h) * (cove_env * 0.65)
 
-                elif biome in ("oakForest", "birchForest", "pineTaiga", "tropicalJungle", "cherryBlossomGrove", "crimsonMapleGrove"):
+                elif biome in ("oakForest", "birchForest", "pineTaiga", "tropicalJungle", "cherryBlossomGrove", "crimsonMapleGrove", "bambooGrove", "orchardHillside"):
                     f_env = 1.0 - smoothstep(0.0, 0.98, hd)
                     if f_env > 0.001:
                         # Subtle terraced woodland hills + rich dappled forest-floor shadow AO!
                         hill_lift = (0.34 + 0.28 * fbm(x * 0.78 + q, z * 0.78 + r)) * f_env
+                        if biome == "orchardHillside":
+                            hill_lift += 0.42 * f_env
                         h += hill_lift
-                        canopy_ao = max(canopy_ao, f_env * (0.62 if biome in ("cherryBlossomGrove", "crimsonMapleGrove") else 0.88))
+                        canopy_ao = max(canopy_ao, f_env * (0.58 if biome in ("cherryBlossomGrove", "crimsonMapleGrove", "orchardHillside") else 0.85))
 
-                elif biome in ("wildflowerMeadow", "lavenderMeadow", "goldenWheat"):
+                elif biome in ("wildflowerMeadow", "lavenderMeadow", "goldenWheat", "cottonPlains", "sunflowerMeadow", "acaciaSavanna"):
                     m_env = 1.0 - smoothstep(0.0, 0.98, hd)
                     if m_env > 0.001:
                         # Gentle rolling valley terraces so plains have geological contour!
                         h += (0.22 + 0.16 * fbm(x * 0.68, z * 0.68)) * m_env
 
-                # Splat Material Accumulation (all 24 biomes!)
-                if biome == "alpineMountain":
-                    w_rock += bw * 1.25
+                # Splat Material Accumulation (all 36 biomes!)
+                if biome in ("alpineMountain", "volcanicCaldera", "basaltCliffs"):
+                    w_rock += bw * 1.30
+                elif biome == "chalkCliffs":
+                    w_snow += bw * 0.85
+                    w_grass += bw * 0.45
+                elif biome == "saltFlats":
+                    w_snow += bw * 0.95
+                    w_sand += bw * 0.45
+                elif biome == "geyserBasin":
+                    w_pebble += bw * 0.85
+                    w_sand += bw * 0.45
                 elif biome == "snowGlacier":
                     w_snow += bw * 1.15
                     w_rock += bw * 0.32
                 elif biome == "glacialLake":
                     w_pebble += bw * 0.80
                     w_snow += bw * 0.45
-                elif biome in ("pineTaiga", "oakForest", "birchForest", "tropicalJungle"):
+                elif biome in ("pineTaiga", "oakForest", "birchForest", "tropicalJungle", "bambooGrove"):
                     w_forest += bw * 1.28
-                elif biome in ("cherryBlossomGrove", "crimsonMapleGrove"):
+                elif biome in ("cherryBlossomGrove", "crimsonMapleGrove", "orchardHillside"):
                     w_grass += bw * 0.90
                     w_forest += bw * 0.50
-                elif biome in ("wildflowerMeadow", "lavenderMeadow"):
+                elif biome in ("wildflowerMeadow", "lavenderMeadow", "sunflowerMeadow", "cottonPlains"):
                     w_grass += bw * 1.22
+                elif biome == "acaciaSavanna":
+                    w_wheat += bw * 0.95
+                    w_sand += bw * 0.38
                 elif biome == "wineHills":
                     w_grass += bw * 0.78
                     w_wheat += bw * 0.34
@@ -464,12 +506,12 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                         w_sand += bw * 0.42
                     else:
                         w_sand += bw * 1.25
-                elif biome == "mistySwamp":
+                elif biome in ("mistySwamp", "mangroveDelta"):
                     w_swamp += bw * 1.35
                 elif biome == "crystalPond":
                     w_pebble += bw * 0.85
                     w_grass += bw * 0.50
-                elif biome in ("coastalCove", "coralLagoon"):
+                elif biome in ("coastalCove", "coralLagoon", "coralReefAtoll"):
                     w_sand += bw * 1.28
                     w_pebble += bw * 0.25
 
