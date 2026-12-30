@@ -75,7 +75,7 @@ def export_glb(filename):
 
 
 # =============================================================================
-# 1. DRAMATIC HUMANKIND-STYLE ALPINE MASSIF RIDGES (Multi-Peak Faceted Buttresses)
+# 1. DRAMATIC HUMANKIND-STYLE ALPINE MASSIF RIDGES (Broad Interlocking Buttresses)
 # =============================================================================
 def build_alpine_massif(filename, seed=1.0, variant=0):
     reset_scene()
@@ -85,96 +85,99 @@ def build_alpine_massif(filename, seed=1.0, variant=0):
 
     bm = bmesh.new()
 
-    # Crisp faceted polar-ring mountain grid (18x44 = ~800 verts -> fast GPU + razor-sharp Humankind rock planes!)
-    n_rings = 18
-    n_segs = 44
-    max_r = 3.65 if variant == 0 else 3.90
+    # Broad, interlocking faceted alpine massif grid (20x48 = ~960 verts -> crisp Humankind granite planes)
+    n_rings = 20
+    n_segs = 48
+    max_r = 4.45 if variant == 0 else 4.65
 
-    # Define 3-4 asymmetric peaks/buttresses forming a cohesive alpine massif!
+    # Broad-shouldered, lower-angled interlocking ridge spine (adjacent hexes fuse into a continuous range!)
     if variant == 0:
         peaks = [
             # (cx, cy, height, rx, ry, n_aretes, phase, sharpness)
-            (0.0, 0.15, 4.85, 2.75, 2.35, 5.0, 0.45 + seed, 1.35),
-            (-1.45, -0.55, 3.35, 2.05, 1.85, 4.0, 1.82 + seed, 1.42),
-            (1.55, -0.30, 3.05, 1.95, 1.75, 4.0, 3.10 + seed, 1.38),
-            (0.25, -1.35, 2.25, 1.70, 1.55, 3.0, 0.95 + seed, 1.30),
+            (-0.15, 0.10, 4.35, 3.45, 2.75, 5.0, 0.45 + seed, 1.10),
+            (-2.05, -0.35, 3.25, 2.75, 2.20, 4.0, 1.82 + seed, 1.14),
+            (2.10, 0.25, 3.05, 2.65, 2.15, 4.0, 3.10 + seed, 1.12),
+            (0.35, -1.65, 2.35, 2.35, 1.95, 3.0, 0.95 + seed, 1.08),
+            (-0.90, 1.45, 2.20, 2.25, 1.90, 4.0, 2.35 + seed, 1.10),
         ]
     else:
         peaks = [
-            (-0.20, 0.05, 5.15, 2.85, 2.40, 4.0, 1.15 + seed, 1.40),
-            (1.50, 0.65, 3.60, 2.15, 1.85, 5.0, 2.45 + seed, 1.35),
-            (-1.65, 0.40, 2.85, 1.85, 1.70, 4.0, 0.35 + seed, 1.32),
-            (0.10, -1.55, 2.65, 1.85, 1.55, 4.0, 2.05 + seed, 1.42),
+            (0.10, -0.05, 4.55, 3.55, 2.80, 4.0, 1.15 + seed, 1.12),
+            (2.15, -0.45, 3.35, 2.80, 2.25, 5.0, 2.45 + seed, 1.10),
+            (-2.15, 0.40, 2.95, 2.65, 2.20, 4.0, 0.35 + seed, 1.08),
+            (-0.25, -1.75, 2.55, 2.40, 2.00, 4.0, 2.05 + seed, 1.14),
+            (1.10, 1.45, 2.30, 2.25, 1.90, 3.0, 0.85 + seed, 1.10),
         ]
 
     def eval_massif(x, y):
-        best_h = -0.35
+        best_h = -0.25
         ridge_hi = 0.0
         couloir_hi = 0.0
+        flute_hi = 0.5
 
         for px, py, ph, rx, ry, n_ar, phase, sharp in peaks:
             dx = (x - px) / rx
             dy = (y - py) / ry
             d = math.hypot(dx, dy)
-            if d >= 1.18:
+            if d >= 1.24:
                 continue
-            env = 1.0 - smoothstep(0.0, 1.16, d)
+            env = 1.0 - smoothstep(0.0, 1.22, d)
             ang = math.atan2(dy, dx)
 
-            # Sharp star-shaped alpine arete ridges + deep fluted erosion gullies!
-            arete = math.pow(abs(math.cos(ang * (n_ar * 0.5) + phase)), 0.38)
-            spur = math.pow(abs(math.sin(ang * 1.5 - phase * 0.7 + d * 1.3)), 0.55)
-            flute = math.pow(abs(math.sin(ang * 11.0 + 0.85 * math.sin(d * 3.8 + phase))), 0.75)
+            # Broad angular alpine arete ridges + deep vertical/diagonal fluted granite gullies (ZERO horizontal step rings!)
+            arete = math.pow(abs(math.cos(ang * (n_ar * 0.5) + phase)), 0.44)
+            spur = math.pow(abs(math.sin(ang * 1.5 - phase * 0.7 + d * 0.95)), 0.58)
+            flute = math.pow(abs(math.sin(ang * 12.0 + 0.65 * math.sin(d * 2.8 + phase))), 0.72)
 
-            # Faceted crag planes (breaks up any cone smoothness!)
-            crag = ridged3(x * 0.95, y * 0.95, d * 1.6, seed + phase)
-            step_ledge = 0.14 * math.sin(env * 14.0 + crag * 2.4) * smoothstep(0.18, 0.75, env)
+            # Angular faceted granite fracture planes (breaks up any cone smoothness!)
+            crag = ridged3(x * 0.85, y * 0.85, d * 1.25, seed + phase)
 
-            ridge_profile = 0.40 + 0.52 * arete + 0.16 * spur - 0.15 * (1.0 - flute)
-            h_p = math.pow(env, sharp) * ph * ridge_profile + (crag - 0.45) * 0.78 * env + step_ledge
+            ridge_profile = 0.46 + 0.44 * arete + 0.16 * spur - 0.14 * (1.0 - flute)
+            h_p = math.pow(env, sharp) * ph * ridge_profile + (crag - 0.45) * 0.62 * env
 
-            # Smooth-max blend so adjacent peaks form dramatic alpine saddles/cols
+            # Generous smooth-max saddle blend so adjacent peaks & buttresses fuse into cohesive alpine cols
+            k = 0.85
             if h_p > best_h:
-                k = 0.55
                 diff = h_p - best_h
                 if diff < k:
-                    best_h = h_p + (k - diff) * (k - diff) / (4.0 * k) * 0.35
+                    best_h = h_p + (k - diff) * (k - diff) / (4.0 * k) * 0.45
                 else:
                     best_h = h_p
-            elif best_h - h_p < 0.55:
+            elif best_h - h_p < k:
                 diff = best_h - h_p
-                best_h += (0.55 - diff) * (0.55 - diff) / (4.0 * 0.55) * 0.35
+                best_h += (k - diff) * (k - diff) / (4.0 * k) * 0.45
 
-            couloir = (1.0 - arete) * smoothstep(0.12, 0.86, env)
-            ridge_hi = max(ridge_hi, arete * smoothstep(0.15, 0.90, env))
+            couloir = (1.0 - arete) * smoothstep(0.10, 0.88, env)
+            ridge_hi = max(ridge_hi, arete * smoothstep(0.12, 0.90, env))
             couloir_hi = max(couloir_hi, couloir)
+            flute_hi = 0.5 * flute_hi + 0.5 * flute
 
-        # Steeply flared deep rock skirt plunges cleanly below ground (-2.4m) so NO floating brim can EVER appear!
-        outer_d = math.hypot(x / max_r, y / (max_r * 0.92))
-        skirt = 1.0 - smoothstep(0.72, 1.00, outer_d)
-        deep_root = smoothstep(0.78, 1.02, outer_d) * 2.40
+        # Broad interlocking apron with deep -1.5m grounded skirt (ZERO floating/clipped shoreline bases!)
+        outer_d = math.hypot(x / max_r, y / (max_r * 0.88))
+        skirt = 1.0 - smoothstep(0.74, 1.00, outer_d)
+        deep_root = smoothstep(0.78, 1.02, outer_d) * 1.65
         final_z = best_h * skirt - deep_root
-        return final_z, ridge_hi, couloir_hi
+        return final_z, ridge_hi, couloir_hi, flute_hi
 
     # Create center vertex + concentric rings
-    v_center_z, c_r, c_c = eval_massif(0.0, 0.0)
+    v_center_z, c_r, c_c, c_f = eval_massif(0.0, 0.0)
     v_center = bm.verts.new((0.0, 0.0, v_center_z))
-    vert_meta = {v_center: (c_r, c_c)}
+    vert_meta = {v_center: (c_r, c_c, c_f)}
 
     ring_verts = []
     for ri in range(1, n_rings + 1):
         t = ri / float(n_rings)
-        rad = math.pow(t, 1.08) * max_r
+        rad = math.pow(t, 1.04) * max_r
         row = []
         for si in range(n_segs):
             ang = (si / float(n_segs)) * math.tau
-            # Slight organic perimeter wobble
-            r_wob = rad * (1.0 + 0.10 * math.sin(ang * 3.0 + seed) + 0.06 * math.cos(ang * 5.0 - seed))
+            # Organic interlocking ridge footprint
+            r_wob = rad * (1.0 + 0.12 * math.sin(ang * 2.0 + seed) + 0.07 * math.cos(ang * 4.0 - seed))
             x = math.cos(ang) * r_wob
-            y = math.sin(ang) * r_wob * 0.92
-            z, r_hi, c_hi = eval_massif(x, y)
+            y = math.sin(ang) * r_wob * 0.88
+            z, r_hi, c_hi, f_hi = eval_massif(x, y)
             v = bm.verts.new((x, y, z))
-            vert_meta[v] = (r_hi, c_hi)
+            vert_meta[v] = (r_hi, c_hi, f_hi)
             row.append(v)
         ring_verts.append(row)
 
@@ -184,7 +187,7 @@ def build_alpine_massif(filename, seed=1.0, variant=0):
         f = bm.faces.new((v_center, ring_verts[0][si], ring_verts[0][sn]))
         f.smooth = False
 
-    # Quads for rings (flat-shaded on steep craggy rock faces for crisp Humankind painterly facets!)
+    # Quads for rings
     for ri in range(n_rings - 1):
         r0 = ring_verts[ri]
         r1 = ring_verts[ri + 1]
@@ -207,18 +210,20 @@ def build_alpine_massif(filename, seed=1.0, variant=0):
             vv = clamp(v.co.y / (max_r * 2.0) + 0.5, 0.0, 1.0)
             loop[uv_layer].uv = (u, vv)
 
-            r_hi, c_hi = vert_meta.get(v, (0.5, 0.0))
+            r_hi, c_hi, f_hi = vert_meta.get(v, (0.5, 0.0, 0.5))
             nrm_up = clamp(v.normal.z, 0.0, 1.0)
-            h_norm = clamp((v.co.z + 0.2) / 4.8, 0.0, 1.0)
-            # Snow drapes ONLY gently-sloped upper ledges & summit crests (steep cliff faces stay dramatic dark rock!)
+            h_norm = clamp((v.co.z + 0.2) / 4.4, 0.0, 1.0)
+            # Snow accumulates naturally on upper ridges, saddles, AND snow-filled couloir gullies
             snow_mask = clamp(
-                smoothstep(0.56, 0.80, nrm_up) * smoothstep(0.45, 0.78, h_norm + c_hi * 0.16)
-                + smoothstep(0.84, 0.98, h_norm) * smoothstep(0.35, 0.65, nrm_up) * 0.55,
+                smoothstep(0.46, 0.74, nrm_up) * smoothstep(0.28, 0.72, h_norm + c_hi * 0.24)
+                + smoothstep(0.76, 0.96, h_norm) * smoothstep(0.32, 0.62, nrm_up) * 0.60
+                + c_hi * smoothstep(0.38, 0.70, nrm_up) * 0.35,
                 0.0, 1.0
             )
-            ao = clamp(0.32 + 0.58 * h_norm + 0.20 * r_hi - 0.26 * c_hi, 0.18, 1.0)
-            strata = clamp(0.5 + 0.5 * math.sin(v.co.z * 3.8 + fbm3(v.co.x, v.co.y, v.co.z, seed) * 2.5), 0.0, 1.0)
-            loop[col_layer] = (clamp(r_hi, 0.0, 1.0), snow_mask, ao, strata)
+            ao = clamp(0.34 + 0.56 * h_norm + 0.18 * r_hi - 0.24 * c_hi, 0.20, 1.0)
+            # Alpha carries vertical/diagonal granite flute intensity (NOT horizontal strata!)
+            flute_col = clamp(f_hi * 0.65 + (1.0 - c_hi) * 0.35, 0.0, 1.0)
+            loop[col_layer] = (clamp(r_hi, 0.0, 1.0), snow_mask, ao, flute_col)
 
     bm.to_mesh(mesh)
     bm.free()

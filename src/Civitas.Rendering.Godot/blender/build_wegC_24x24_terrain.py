@@ -292,50 +292,33 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                 bw = math.exp(-(wd * wd) / (2.0 * (2.25 * 2.25)))
 
                 if biome == "alpineMountain":
-                    # Broad craggy alpine foothill pedestal (sculpted alpine_massif_ridge_*.glb peaks anchor cleanly on top!)
-                    m_env = 1.0 - smoothstep(0.0, 1.12, dist / 4.25)
+                    # Smooth continuous alpine ridge highland underneath adjacent mountain hexes!
+                    # Broad radius (5.45m) ensures neighboring mountain hexes merge into a single elevated spine.
+                    m_env = 1.0 - smoothstep(0.0, 1.15, dist / 5.45)
                     if m_env > 0.001:
                         seed_ang = (q * 1.37 + r * 2.19) % 6.283
                         ang = math.atan2(dz, dx)
-                        n_ridges = 5.0 if (q + r) % 2 == 0 else 4.0
-                        arete_main = math.pow(abs(math.cos(ang * (n_ridges * 0.5) + seed_ang)), 0.38)
-                        arete_spur = math.pow(abs(math.sin(ang * 1.5 - seed_ang * 0.7 + dist * 0.32)), 0.52)
-                        flute = math.pow(abs(math.sin(ang * 9.5 + 0.95 * math.sin(dist * 1.6 + seed_ang))), 0.75)
+                        n_ridges = 4.0 if (q + r) % 2 == 0 else 5.0
+                        arete_main = math.pow(abs(math.cos(ang * (n_ridges * 0.5) + seed_ang)), 0.45)
                         couloir = (1.0 - arete_main) * smoothstep(0.12, 0.88, m_env)
 
-                        ridge_fac = 0.44 + 0.52 * arete_main + 0.18 * arete_spur - 0.14 * (1.0 - flute)
-                        crag = 0.95 * math.pow(ridged_noise(x * 1.30 + q, z * 1.30 - r), 1.42)
-                        peak_scale = 2.65 + (h_off - 1.30) * 3.80
-                        # Broad terraced foothill base so massif GLBs blend seamlessly without sugarloaf cones!
-                        peak = math.pow(m_env, 0.92) * peak_scale * ridge_fac + crag * m_env
-
-                        sh_ang = seed_ang + 1.15
-                        sh_x = cx + math.cos(sh_ang) * 1.65
-                        sh_z = cz + math.sin(sh_ang) * 1.65
-                        d_sh = math.hypot(x - sh_x, z - sh_z)
-                        sh_env = math.exp(-(d_sh * d_sh) / 1.95) * m_env
-                        shoulder = (peak_scale * 0.68) * sh_env + 0.48 * ridged_noise(x * 1.5, z * 1.5) * sh_env
-
-                        h += max(peak, shoulder)
+                        ridge_fac = 0.68 + 0.32 * arete_main
+                        crag = 0.55 * math.pow(ridged_noise(x * 1.05 + q, z * 1.05 - r), 1.30)
+                        highland_scale = 2.10 + (h_off - 1.40) * 1.85
+                        # Smooth-crowned highland pedestal so sculpted alpine_massif_ridge_*.glb massifs fuse seamlessly!
+                        highland = math.pow(m_env, 0.82) * highland_scale * ridge_fac + crag * m_env
+                        h += highland
                         couloir_accum = max(couloir_accum, couloir)
                         ridge_accum = max(ridge_accum, arete_main * m_env)
 
                 elif biome == "snowGlacier":
-                    m_env = 1.0 - smoothstep(0.0, 1.10, dist / 3.85)
+                    # Gentle snowy tundra / fjord foothill shelf (NO tall pointy cones on the northern coast!)
+                    m_env = 1.0 - smoothstep(0.0, 1.12, dist / 4.25)
                     if m_env > 0.001:
-                        seed_ang = (q * 0.91 + r * 1.73) % 6.283
-                        ang = math.atan2(dz, dx)
-                        arete4 = math.pow(abs(math.cos(ang * 2.0 + seed_ang)), 0.46)
-                        flute = math.pow(abs(math.cos(ang * 7.5 - 0.4)), 0.80)
-                        couloir = (1.0 - arete4) * smoothstep(0.15, 0.85, m_env)
-                        ridge_fac = 0.50 + 0.46 * arete4 - 0.11 * (1.0 - flute)
-                        crag = 0.62 * math.pow(ridged_noise(x * 1.25 + q, z * 1.25), 1.38)
-                        glac_scale = 2.05 + (h_off - 0.90) * 3.20
-                        # Sculpted glacier terrace step
-                        raw_g = math.pow(m_env, 1.05) * glac_scale * ridge_fac
-                        h += raw_g + 0.12 * math.sin(raw_g * 4.2) + crag * m_env
-                        couloir_accum = max(couloir_accum, couloir)
-                        ridge_accum = max(ridge_accum, arete4 * m_env)
+                        drift = 0.34 * fbm(x * 0.65 + q * 0.7, z * 0.65 - r * 0.5)
+                        glac_scale = 0.72 + max(0.0, h_off - 0.45) * 1.35
+                        h += math.pow(m_env, 0.95) * glac_scale + drift * m_env
+                        couloir_accum = max(couloir_accum, 0.35 * m_env)
 
                 elif biome == "glacialLake":
                     basin_r = 2.15 + 0.22 * math.sin(math.atan2(dz, dx) * 3.0 + 0.7)

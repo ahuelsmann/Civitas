@@ -158,20 +158,51 @@ public static partial class WorldBlueprintGenerator
     {
         return new Dictionary<HexCoord, (BiomeKind, ElevationTier, ResourceKind, float)>
         {
-            // Northern Glacial & Alpine Hero Massifs
-            [new(11, 2)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.Marble, 1.92f),
-            [new(10, 2)] = (BiomeKind.SnowGlacier, ElevationTier.L3Alpine, ResourceKind.None, 1.32f),
-            [new(12, 2)] = (BiomeKind.SnowGlacier, ElevationTier.L3Alpine, ResourceKind.None, 1.28f),
-            [new(9, 3)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.72f),
-            [new(13, 3)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.CopperIron, 1.68f),
-            [new(6, 3)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.66f),
-            [new(16, 3)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.Marble, 1.74f),
-            [new(11, 3)] = (BiomeKind.GlacialLake, ElevationTier.L2Highland, ResourceKind.None, 0.52f),
+            // Northern Fjord Coast & Snowy Foothill Buffer (r=2..3: sea -> snowy/rocky fjord shelf -> pine foothills)
+            [new(8, 2)] = (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.None, 0.14f),
+            [new(9, 2)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.52f),
+            [new(10, 2)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.58f),
+            [new(11, 2)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.62f),
+            [new(12, 2)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.56f),
+            [new(13, 2)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.54f),
+            [new(14, 2)] = (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.None, 0.14f),
+
+            [new(6, 3)] = (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.None, 0.14f),
+            [new(7, 3)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.64f),
+            [new(8, 3)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.72f),
+            [new(9, 3)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.78f),
+            [new(10, 3)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.68f),
+            [new(11, 3)] = (BiomeKind.GlacialLake, ElevationTier.L2Highland, ResourceKind.None, 0.48f),
+            [new(12, 3)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.76f),
+            [new(13, 3)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.74f),
+            [new(14, 3)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.66f),
+            [new(15, 3)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.58f),
+            [new(16, 3)] = (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.None, 0.14f),
+
+            // Contiguous Inland Alpine Mountain Ranges (2-3 interlocking ridge chains, 2 hexes inland!)
+            // 1. West-Central Alpine Range: (8,4)-(9,4)-(9,5) + foothills
+            [new(7, 4)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.72f),
+            [new(8, 4)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.Marble, 1.72f),
+            [new(9, 4)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.88f),
+            [new(9, 5)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.66f),
+            [new(8, 5)] = (BiomeKind.MarbleOutcrop, ElevationTier.L2Highland, ResourceKind.Marble, 0.88f),
+            [new(7, 5)] = (BiomeKind.GoldHill, ElevationTier.L2Highland, ResourceKind.GoldOre, 0.90f),
+
+            // 2. East-Central High Alpine Spine: (12,4)-(13,4)-(14,4)-(13,5) + glacial lake & foothills
+            [new(12, 4)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.Marble, 1.92f),
+            [new(13, 4)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.CopperIron, 1.82f),
+            [new(14, 4)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.68f),
+            [new(13, 5)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.62f),
+            [new(14, 5)] = (BiomeKind.CopperCrag, ElevationTier.L2Highland, ResourceKind.CopperIron, 0.90f),
             [new(15, 4)] = (BiomeKind.GlacialLake, ElevationTier.L2Highland, ResourceKind.None, 0.50f),
-            [new(8, 4)] = (BiomeKind.MarbleOutcrop, ElevationTier.L2Highland, ResourceKind.Marble, 0.88f),
-            [new(14, 4)] = (BiomeKind.CopperCrag, ElevationTier.L2Highland, ResourceKind.CopperIron, 0.90f),
-            [new(7, 5)] = (BiomeKind.GoldHill, ElevationTier.L2Highland, ResourceKind.GoldOre, 0.92f),
-            [new(17, 5)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.56f),
+            [new(16, 4)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.64f),
+
+            // 3. Far-West Inland Alpine Spur: (5,5)-(6,5) buffered by northern pine/snowy coast
+            [new(5, 4)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.64f),
+            [new(6, 4)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.66f),
+            [new(5, 5)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.58f),
+            [new(6, 5)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.64f),
+            [new(17, 5)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.62f),
 
             // Heartland Close-Up Showcase Cluster (Lavender, Cherry, Maple, Vineyard, Wheat, Ponds & Bunnies)
             [new(10, 7)] = (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.38f),
@@ -222,18 +253,40 @@ public static partial class WorldBlueprintGenerator
     {
         return new Dictionary<HexCoord, (BiomeKind, ElevationTier, ResourceKind, float)>
         {
-            // Exoplanet Crystalline Northern Spire Massif
-            [new(12, 2)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.Marble, 1.94f),
-            [new(11, 2)] = (BiomeKind.SnowGlacier, ElevationTier.L3Alpine, ResourceKind.None, 1.34f),
-            [new(13, 2)] = (BiomeKind.SnowGlacier, ElevationTier.L3Alpine, ResourceKind.None, 1.30f),
-            [new(14, 3)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.CopperIron, 1.76f),
-            [new(7, 4)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.68f),
-            [new(17, 4)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.Marble, 1.78f),
-            [new(12, 3)] = (BiomeKind.GlacialLake, ElevationTier.L2Highland, ResourceKind.None, 0.52f),
+            // Exoplanet Northern Fjord Coast & Crystalline Snow Foothill Buffer (r=2..3)
+            [new(10, 2)] = (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.None, 0.14f),
+            [new(11, 2)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.56f),
+            [new(12, 2)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.62f),
+            [new(13, 2)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.54f),
+            [new(14, 2)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.52f),
+            [new(8, 3)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.62f),
+            [new(9, 3)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.72f),
+            [new(10, 3)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.74f),
+            [new(11, 3)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.66f),
+            [new(12, 3)] = (BiomeKind.GlacialLake, ElevationTier.L2Highland, ResourceKind.None, 0.48f),
+            [new(13, 3)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.76f),
+            [new(14, 3)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.74f),
+            [new(15, 3)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.64f),
+            [new(16, 3)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.58f),
+
+            // Contiguous Inland Exoplanet Alpine Ridges (r=4..5, 2 hexes inland!)
+            // 1. West Crystalline Ridge: (8,4)-(9,4)-(9,5)
+            [new(7, 4)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.66f),
+            [new(8, 4)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.70f),
+            [new(9, 4)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.Marble, 1.84f),
+            [new(9, 5)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.66f),
+            [new(8, 5)] = (BiomeKind.GoldHill, ElevationTier.L2Highland, ResourceKind.GoldOre, 0.90f),
+            [new(10, 4)] = (BiomeKind.MarbleOutcrop, ElevationTier.L2Highland, ResourceKind.Marble, 0.88f),
+
+            // 2. East-Central Crystalline Spine: (13,4)-(14,4)-(15,4)-(14,5)
+            [new(13, 4)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.Marble, 1.94f),
+            [new(14, 4)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.CopperIron, 1.82f),
+            [new(15, 4)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.72f),
+            [new(14, 5)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.64f),
+            [new(15, 5)] = (BiomeKind.CopperCrag, ElevationTier.L2Highland, ResourceKind.CopperIron, 0.90f),
+            [new(16, 4)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.66f),
+            [new(17, 4)] = (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.60f),
             [new(16, 5)] = (BiomeKind.GlacialLake, ElevationTier.L2Highland, ResourceKind.None, 0.50f),
-            [new(9, 4)] = (BiomeKind.MarbleOutcrop, ElevationTier.L2Highland, ResourceKind.Marble, 0.88f),
-            [new(15, 4)] = (BiomeKind.CopperCrag, ElevationTier.L2Highland, ResourceKind.CopperIron, 0.90f),
-            [new(8, 5)] = (BiomeKind.GoldHill, ElevationTier.L2Highland, ResourceKind.GoldOre, 0.92f),
 
             // Exoplanet Amethyst & Jade Heartland
             [new(11, 7)] = (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.38f),
@@ -315,7 +368,10 @@ public static partial class WorldBlueprintGenerator
         {
             if (lat < 0.20f)
             {
-                return (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.92f);
+                // Snowy fjord shelf / rocky boreal coast (never tall coastal mountain cones!)
+                return roll < 55
+                    ? (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.48f)
+                    : (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.None, 0.14f);
             }
 
             if (lat > 0.72f && roll < 42)
@@ -328,14 +384,17 @@ public static partial class WorldBlueprintGenerator
 
         if (lat < 0.26f)
         {
-            if (lat < 0.14f && micro > 0.46f)
+            if (lat < 0.15f)
             {
-                return (BiomeKind.SnowGlacier, ElevationTier.L3Alpine, ResourceKind.None, 1.18f + (micro * 0.18f));
+                // Northern coastal shelf: snowy tundra & boreal pines buffering inland alpine ranges
+                return micro > 0.48f
+                    ? (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.58f + (micro * 0.16f))
+                    : (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.56f + (micro * 0.12f));
             }
 
-            if (!hasRiver && landScore > 0.50f && micro > 0.56f)
+            if (!hasRiver && r >= 4 && r <= 5 && landScore > 0.64f && micro > 0.66f)
             {
-                return (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, roll < 30 ? ResourceKind.Marble : ResourceKind.None, 1.48f + (micro * 0.32f));
+                return (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, roll < 30 ? ResourceKind.Marble : ResourceKind.None, 1.54f + (micro * 0.26f));
             }
 
             if (lat > 0.17f && roll < 14)

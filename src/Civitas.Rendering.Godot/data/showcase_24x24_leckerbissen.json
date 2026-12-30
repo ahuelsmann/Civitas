@@ -808,12 +808,12 @@
         "q": 8,
         "r": 2
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.14,
       "rotationDegrees": 240
     },
     {
@@ -821,12 +821,12 @@
         "q": 9,
         "r": 2
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "snowGlacier",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.52,
       "rotationDegrees": 300
     },
     {
@@ -835,11 +835,11 @@
         "r": 2
       },
       "biome": "snowGlacier",
-      "elevation": "l3Alpine",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 1.32,
+      "heightOffset": 0.58,
       "rotationDegrees": 240
     },
     {
@@ -847,12 +847,12 @@
         "q": 11,
         "r": 2
       },
-      "biome": "alpineMountain",
-      "elevation": "l3Alpine",
-      "resource": "marble",
+      "biome": "snowGlacier",
+      "elevation": "l2Highland",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 1.92,
+      "heightOffset": 0.62,
       "rotationDegrees": 60
     },
     {
@@ -861,11 +861,11 @@
         "r": 2
       },
       "biome": "snowGlacier",
-      "elevation": "l3Alpine",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 1.28,
+      "heightOffset": 0.56,
       "rotationDegrees": 120
     },
     {
@@ -873,12 +873,12 @@
         "q": 13,
         "r": 2
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.54,
       "rotationDegrees": 300
     },
     {
@@ -886,12 +886,12 @@
         "q": 14,
         "r": 2
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.14,
       "rotationDegrees": 0
     },
     {
@@ -1081,12 +1081,12 @@
         "q": 5,
         "r": 3
       },
-      "biome": "snowGlacier",
-      "elevation": "l2Highland",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.92,
+      "heightOffset": 0.14,
       "rotationDegrees": 120
     },
     {
@@ -1094,12 +1094,12 @@
         "q": 6,
         "r": 3
       },
-      "biome": "alpineMountain",
-      "elevation": "l3Alpine",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 1.66,
+      "heightOffset": 0.14,
       "rotationDegrees": 180
     },
     {
@@ -1107,12 +1107,12 @@
         "q": 7,
         "r": 3
       },
-      "biome": "snowGlacier",
+      "biome": "pineTaiga",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.92,
+      "heightOffset": 0.64,
       "rotationDegrees": 240
     },
     {
@@ -1125,7 +1125,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.92,
+      "heightOffset": 0.72,
       "rotationDegrees": 180
     },
     {
@@ -1133,12 +1133,12 @@
         "q": 9,
         "r": 3
       },
-      "biome": "alpineMountain",
-      "elevation": "l3Alpine",
+      "biome": "snowGlacier",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 1.72,
+      "heightOffset": 0.78,
       "rotationDegrees": 120
     },
     {
@@ -1146,12 +1146,12 @@
         "q": 10,
         "r": 3
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.68,
       "rotationDegrees": 120
     },
     {
@@ -1164,7 +1164,7 @@
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.52,
+      "heightOffset": 0.48,
       "rotationDegrees": 60
     },
     {
@@ -1172,12 +1172,12 @@
         "q": 12,
         "r": 3
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "snowGlacier",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.76,
       "rotationDegrees": 120
     },
     {
@@ -1185,12 +1185,12 @@
         "q": 13,
         "r": 3
       },
-      "biome": "alpineMountain",
-      "elevation": "l3Alpine",
-      "resource": "copperIron",
+      "biome": "snowGlacier",
+      "elevation": "l2Highland",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 1.68,
+      "heightOffset": 0.74,
       "rotationDegrees": 60
     },
     {
@@ -1198,12 +1198,12 @@
         "q": 14,
         "r": 3
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.66,
       "rotationDegrees": 120
     },
     {
@@ -1211,12 +1211,12 @@
         "q": 15,
         "r": 3
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.58,
       "rotationDegrees": 300
     },
     {
@@ -1224,12 +1224,12 @@
         "q": 16,
         "r": 3
       },
-      "biome": "alpineMountain",
-      "elevation": "l3Alpine",
-      "resource": "marble",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 1.74,
+      "heightOffset": 0.14,
       "rotationDegrees": 0
     },
     {
@@ -1393,12 +1393,12 @@
         "q": 5,
         "r": 4
       },
-      "biome": "snowGlacier",
+      "biome": "pineTaiga",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.92,
+      "heightOffset": 0.64,
       "rotationDegrees": 180
     },
     {
@@ -1411,7 +1411,7 @@
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.69965965,
+      "heightOffset": 0.66,
       "rotationDegrees": 0
     },
     {
@@ -1419,12 +1419,12 @@
         "q": 7,
         "r": 4
       },
-      "biome": "goldHill",
+      "biome": "pineTaiga",
       "elevation": "l2Highland",
-      "resource": "goldOre",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.88,
+      "heightOffset": 0.72,
       "rotationDegrees": 240
     },
     {
@@ -1432,12 +1432,12 @@
         "q": 8,
         "r": 4
       },
-      "biome": "marbleOutcrop",
-      "elevation": "l2Highland",
+      "biome": "alpineMountain",
+      "elevation": "l3Alpine",
       "resource": "marble",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.88,
+      "heightOffset": 1.72,
       "rotationDegrees": 0
     },
     {
@@ -1445,12 +1445,12 @@
         "q": 9,
         "r": 4
       },
-      "biome": "pineTaiga",
-      "elevation": "l2Highland",
+      "biome": "alpineMountain",
+      "elevation": "l3Alpine",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.7199305,
+      "heightOffset": 1.88,
       "rotationDegrees": 120
     },
     {
@@ -1458,12 +1458,12 @@
         "q": 10,
         "r": 4
       },
-      "biome": "snowGlacier",
-      "elevation": "l2Highland",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.92,
+      "heightOffset": 0.14,
       "rotationDegrees": 120
     },
     {
@@ -1484,12 +1484,12 @@
         "q": 12,
         "r": 4
       },
-      "biome": "snowGlacier",
-      "elevation": "l2Highland",
-      "resource": "none",
+      "biome": "alpineMountain",
+      "elevation": "l3Alpine",
+      "resource": "marble",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.92,
+      "heightOffset": 1.92,
       "rotationDegrees": 180
     },
     {
@@ -1497,12 +1497,12 @@
         "q": 13,
         "r": 4
       },
-      "biome": "snowGlacier",
-      "elevation": "l2Highland",
-      "resource": "none",
+      "biome": "alpineMountain",
+      "elevation": "l3Alpine",
+      "resource": "copperIron",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.92,
+      "heightOffset": 1.82,
       "rotationDegrees": 120
     },
     {
@@ -1510,12 +1510,12 @@
         "q": 14,
         "r": 4
       },
-      "biome": "copperCrag",
-      "elevation": "l2Highland",
-      "resource": "copperIron",
+      "biome": "alpineMountain",
+      "elevation": "l3Alpine",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.9,
+      "heightOffset": 1.68,
       "rotationDegrees": 300
     },
     {
@@ -1536,12 +1536,12 @@
         "q": 16,
         "r": 4
       },
-      "biome": "goldHill",
+      "biome": "pineTaiga",
       "elevation": "l2Highland",
-      "resource": "goldOre",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.88,
+      "heightOffset": 0.64,
       "rotationDegrees": 0
     },
     {
@@ -1705,12 +1705,12 @@
         "q": 5,
         "r": 5
       },
-      "biome": "pineTaiga",
-      "elevation": "l2Highland",
+      "biome": "alpineMountain",
+      "elevation": "l3Alpine",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.69069046,
+      "heightOffset": 1.58,
       "rotationDegrees": 120
     },
     {
@@ -1718,12 +1718,12 @@
         "q": 6,
         "r": 5
       },
-      "biome": "goldHill",
-      "elevation": "l2Highland",
-      "resource": "goldOre",
+      "biome": "alpineMountain",
+      "elevation": "l3Alpine",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.88,
+      "heightOffset": 1.64,
       "rotationDegrees": 120
     },
     {
@@ -1736,7 +1736,7 @@
       "resource": "goldOre",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.92,
+      "heightOffset": 0.9,
       "rotationDegrees": 240
     },
     {
@@ -1744,12 +1744,12 @@
         "q": 8,
         "r": 5
       },
-      "biome": "pineTaiga",
+      "biome": "marbleOutcrop",
       "elevation": "l2Highland",
-      "resource": "none",
+      "resource": "marble",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.71551746,
+      "heightOffset": 0.88,
       "rotationDegrees": 60
     },
     {
@@ -1757,12 +1757,12 @@
         "q": 9,
         "r": 5
       },
-      "biome": "marbleOutcrop",
-      "elevation": "l2Highland",
-      "resource": "marble",
+      "biome": "alpineMountain",
+      "elevation": "l3Alpine",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.84,
+      "heightOffset": 1.66,
       "rotationDegrees": 180
     },
     {
@@ -1809,12 +1809,12 @@
         "q": 13,
         "r": 5
       },
-      "biome": "pineTaiga",
-      "elevation": "l2Highland",
+      "biome": "alpineMountain",
+      "elevation": "l3Alpine",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.7605068,
+      "heightOffset": 1.62,
       "rotationDegrees": 60
     },
     {
@@ -1822,12 +1822,12 @@
         "q": 14,
         "r": 5
       },
-      "biome": "pineTaiga",
+      "biome": "copperCrag",
       "elevation": "l2Highland",
-      "resource": "none",
+      "resource": "copperIron",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.7413181,
+      "heightOffset": 0.9,
       "rotationDegrees": 300
     },
     {
@@ -1861,12 +1861,12 @@
         "q": 17,
         "r": 5
       },
-      "biome": "alpineMountain",
-      "elevation": "l3Alpine",
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 1.56,
+      "heightOffset": 0.62,
       "rotationDegrees": 60
     },
     {

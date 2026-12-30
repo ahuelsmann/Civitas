@@ -68,33 +68,44 @@ void fragment() {
 	float rough = 0.86;
 
 	if (geology_mode == 0) {
-		// ALPINE MASSIF (Humankind Image 2: dark umber-granite fluted cliffs + crisp snow-draped ledges + cool azure shadows!)
-		vec3 rock_crevice = mix(vec3(0.075, 0.068, 0.092), vec3(0.090, 0.068, 0.175), exoplanet_mix);
-		vec3 rock_mid     = mix(vec3(0.225, 0.188, 0.168), vec3(0.215, 0.180, 0.315), exoplanet_mix);
-		vec3 rock_sunlit  = mix(vec3(0.415, 0.340, 0.275), vec3(0.365, 0.315, 0.465), exoplanet_mix);
+		// ALPINE MASSIF (Humankind 1/2: natural diagonal/vertical fluted granite fissures,
+		// weathered slate-grey & umber rock facets, crisp slope & gully snow accumulation — ZERO horizontal layer-cake stripes!)
+		vec3 rock_crevice = mix(vec3(0.082, 0.090, 0.112), vec3(0.095, 0.078, 0.175), exoplanet_mix);
+		vec3 rock_mid     = mix(vec3(0.242, 0.224, 0.208), vec3(0.225, 0.195, 0.320), exoplanet_mix);
+		vec3 rock_sunlit  = mix(vec3(0.435, 0.398, 0.352), vec3(0.385, 0.345, 0.485), exoplanet_mix);
+		vec3 rock_umber   = mix(vec3(0.305, 0.242, 0.195), vec3(0.285, 0.215, 0.355), exoplanet_mix);
 
-		float rock_val = clamp(flute_n * 0.45 + strata * 0.32 + v_vcol.r * 0.35 - (1.0 - crack_n) * 0.18, 0.0, 1.0);
-		vec3 rock_col = mix(rock_crevice, rock_mid, smoothstep(0.12, 0.58, rock_val));
-		rock_col = mix(rock_col, rock_sunlit, smoothstep(0.54, 0.92, rock_val));
-		// Warm ochre mineral veins along horizontal strata
-		vec3 ochre_vein = mix(vec3(0.44, 0.30, 0.19), vec3(0.38, 0.25, 0.42), exoplanet_mix);
-		rock_col = mix(rock_col, ochre_vein, smoothstep(0.64, 0.88, strata_fine) * steep * 0.34);
+		// Diagonal & vertical fluted granite striations (follows gravity/erosion gullies, NEVER horizontal bands!)
+		float diag_flute_a = vnoise(vec2(side_uv.x * 3.4 + side_uv.y * 0.72 + macro_wash * 1.6, side_uv.y * 0.38));
+		float diag_flute_b = vnoise(vec2(side_uv.x * 5.8 - side_uv.y * 0.95 - macro_wash * 1.1, side_uv.y * 0.62));
+		float vert_gully = abs(vnoise(vec2(side_uv.x * 4.6 + macro_wash * 1.8, side_uv.y * 0.32)) - 0.5) * 2.0;
+		float granite_grain = fbm(side_uv * vec2(2.6, 1.4) + vec2(macro_wash * 2.1, -macro_wash * 1.3));
+		float facet_contrast = clamp(diag_flute_a * 0.38 + diag_flute_b * 0.26 + v_vcol.a * 0.22 + v_vcol.r * 0.24 - (1.0 - vert_gully) * 0.22, 0.0, 1.0);
 
-		// Crisp snow-draped upper ledges & ridges ONLY — steep vertical cliffs stay dramatic dark fluted granite (Humankind Image 2!)
+		vec3 rock_col = mix(rock_crevice, rock_mid, smoothstep(0.14, 0.56, facet_contrast));
+		rock_col = mix(rock_col, rock_sunlit, smoothstep(0.54, 0.90, facet_contrast));
+		// Subtle weathered umber mineral patches on broad granite faces (organic fbm patches, not horizontal stripes)
+		rock_col = mix(rock_col, rock_umber, smoothstep(0.45, 0.78, granite_grain) * steep * 0.32);
+		// Deepen vertical erosion fissures
+		rock_col *= mix(0.74, 1.06, smoothstep(0.08, 0.72, vert_gully));
+
+		// Crisp slope-driven snow accumulation on upper ridges, saddles, AND snow-filled couloir gullies
+		float gully_snow = (1.0 - v_vcol.r) * smoothstep(0.36, 0.66, up) * smoothstep(1.8, 4.6, wp.y) * 0.42;
 		float snow_ledge = clamp(
-			smoothstep(0.56, 0.78, up) * smoothstep(2.4, 5.2, wp.y) * 1.15
-			+ v_vcol.g * smoothstep(0.46, 0.72, up) * 0.55
-			- steep * 0.65,
+			smoothstep(0.48, 0.74, up) * smoothstep(1.9, 4.8, wp.y) * 1.12
+			+ v_vcol.g * smoothstep(0.38, 0.68, up) * 0.58
+			+ gully_snow
+			- steep * 0.54,
 			0.0, 1.0
 		);
-		float snow_mask = smoothstep(0.42, 0.64, snow_ledge + (brush - 0.5) * 0.16);
+		float snow_mask = smoothstep(0.38, 0.60, snow_ledge + (brush - 0.5) * 0.18);
 
-		vec3 snow_shadow = mix(vec3(0.40, 0.54, 0.82), vec3(0.22, 0.58, 0.88), exoplanet_mix);
-		vec3 snow_sun    = mix(vec3(0.96, 0.97, 1.00), vec3(0.76, 0.96, 1.00), exoplanet_mix);
-		vec3 snow_col = mix(snow_shadow, snow_sun, smoothstep(0.28, 0.78, up * 0.75 + v_vcol.r * 0.30));
+		vec3 snow_shadow = mix(vec3(0.44, 0.58, 0.82), vec3(0.26, 0.60, 0.88), exoplanet_mix);
+		vec3 snow_sun    = mix(vec3(0.96, 0.98, 1.00), vec3(0.78, 0.96, 1.00), exoplanet_mix);
+		vec3 snow_col = mix(snow_shadow, snow_sun, smoothstep(0.24, 0.76, up * 0.72 + v_vcol.r * 0.32));
 
 		albedo = mix(rock_col * pigment_temp * edge_pool, snow_col, snow_mask);
-		rough = mix(0.88, 0.46, snow_mask);
+		rough = mix(0.88, 0.44, snow_mask);
 	} else if (geology_mode == 1) {
 		// STEPPED TERRACOTTA / OCHRE MESA CLIFFS (Humankind Image 3!)
 		vec3 cliff_dark  = mix(vec3(0.240, 0.085, 0.048), vec3(0.245, 0.082, 0.185), exoplanet_mix);

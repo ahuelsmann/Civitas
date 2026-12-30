@@ -866,28 +866,25 @@ func _populate_rocky_mesa(rng: RandomNumberGenerator, loader: BlueprintLoader, c
 
 
 func _populate_snow_glacier(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
-	# Sculpted alpine glacier ridge shoulder rooted deeply into the valley floor (zero floating rim!)
-	var s_massif := _glb_norm_scale(loader, "geology-alpine-massif-b", 1.0)
-	var base_y := loader.terrain_height(cx, cz)
-	var ridge_h := rng.randf_range(5.2, 6.6)
-	var sc_r := ridge_h * s_massif
-	_queue_prop(
-		"alpine_massif_b",
-		"geology-alpine-massif-b",
-		_make_xform(Vector3(cx, minf(base_y - 2.1, 0.35), cz), rng.randf_range(0.0, TAU), Vector3(sc_r * 1.05, sc_r, sc_r * 0.98)),
-		{"*": _mat_cache["geology_alpine"]}
-	)
-
+	# Snowy tundra & fjord foothill shelf: glacial ice spires, weathered boulders & hardy sub-alpine pines
+	# (NO tall mountain peaks on coastal snow shelves — peaks belong exclusively on inland AlpineMountain ranges!)
 	var s_ice := _glb_norm_scale(loader, "biome-glacier-spire", 1.0)
-	for _i in range(5):
-		var ang := rng.randf_range(0.0, TAU)
-		var rad := rng.randf_range(1.45, 2.45)
+	var s_pine := _glb_norm_scale(loader, "biome-pine-tree", 1.0)
+	var s_boulder := _glb_norm_scale(loader, "biome-boulder-stylized-a", 1.0)
+	for i in range(6):
+		var ang := (float(i) / 6.0) * TAU + rng.randf_range(-0.28, 0.28)
+		var rad := rng.randf_range(0.85, 2.55)
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		var py := loader.terrain_height(px, pz)
-		if py < 0.35:
+		if py < 0.28:
 			continue
-		_queue_prop("glacier_spire", "biome-glacier-spire", _make_xform(Vector3(px, py - 0.06, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.55, 0.92) * s_ice)), {"*": _mat_cache["ice_spire"]})
+		if i < 3:
+			_queue_prop("glacier_spire", "biome-glacier-spire", _make_xform(Vector3(px, py - 0.08, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.42, 0.76) * s_ice)), {"*": _mat_cache["ice_spire"]})
+		elif i == 3:
+			_queue_prop("boulder_a", "biome-boulder-stylized-a", _make_xform(Vector3(px, py - 0.08, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.42, 0.68) * s_boulder)))
+		else:
+			_queue_prop("pine", "biome-pine-tree", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.75, 1.15) * s_pine)), {"leaf": _mat_cache["pine_leaf"], "bark": _mat_cache["bark_pine"]})
 
 
 func _populate_glacial_lake(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -910,36 +907,39 @@ func _populate_glacial_lake(rng: RandomNumberGenerator, loader: BlueprintLoader,
 
 
 func _populate_alpine_mountain_accents(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
-	# Monumental Humankind-style sculpted multi-ridge alpine massif rooted all the way down into the valley/fjord!
+	# Monumental Humankind-style interlocking alpine massif rooted deeply into the elevated ridge highland!
 	var use_a := (int(absf(cx * 0.7 + cz * 0.3)) % 2 == 0)
 	var primary_id := "geology-alpine-massif-a" if use_a else "geology-alpine-massif-b"
 	var primary_key := "alpine_massif_a" if use_a else "alpine_massif_b"
 	var s_primary := _glb_norm_scale(loader, primary_id, 1.0)
 	var base_y := loader.terrain_height(cx, cz)
-	var peak_h := rng.randf_range(8.2, 10.2)
+	var peak_h := rng.randf_range(7.0, 8.6)
 	var sc_p := peak_h * s_primary
+	# Broad horizontal spread so adjacent AlpineMountain hexes physically interlock into a cohesive range
+	var spread_x := rng.randf_range(1.18, 1.34)
+	var spread_z := rng.randf_range(1.10, 1.24)
 	_queue_prop(
 		primary_key,
 		primary_id,
-		_make_xform(Vector3(cx, minf(base_y - 2.9, 0.55), cz), rng.randf_range(0.0, TAU), Vector3(sc_p * rng.randf_range(0.96, 1.14), sc_p, sc_p * rng.randf_range(0.92, 1.08))),
+		_make_xform(Vector3(cx, base_y - 1.55, cz), rng.randf_range(0.0, TAU), Vector3(sc_p * spread_x, sc_p, sc_p * spread_z)),
 		{"*": _mat_cache["geology_alpine"]}
 	)
 
-	# Secondary jagged buttress spur rooted deeply beside the main massif
+	# Secondary lower interlocking shoulder buttress bridging toward neighboring foothills
 	var sec_id := "geology-alpine-massif-b" if use_a else "geology-alpine-massif-a"
 	var sec_key := "alpine_massif_b" if use_a else "alpine_massif_a"
 	var s_sec := _glb_norm_scale(loader, sec_id, 1.0)
 	var spur_ang := rng.randf_range(0.0, TAU)
-	var spx := cx + cos(spur_ang) * rng.randf_range(1.9, 2.7)
-	var spz := cz + sin(spur_ang) * rng.randf_range(1.6, 2.3)
+	var spx := cx + cos(spur_ang) * rng.randf_range(1.8, 2.5)
+	var spz := cz + sin(spur_ang) * rng.randf_range(1.5, 2.1)
 	var spy := loader.terrain_height(spx, spz)
-	if spy > 0.25:
-		var spur_h := rng.randf_range(5.4, 6.8)
+	if spy > 0.65 and loader.distance_to_river(spx, spz) > 1.25:
+		var spur_h := rng.randf_range(4.4, 5.6)
 		var sc_s := spur_h * s_sec
 		_queue_prop(
 			sec_key,
 			sec_id,
-			_make_xform(Vector3(spx, minf(spy - 2.2, 0.20), spz), rng.randf_range(0.0, TAU), Vector3(sc_s * 0.96, sc_s, sc_s * 0.92)),
+			_make_xform(Vector3(spx, spy - 1.35, spz), rng.randf_range(0.0, TAU), Vector3(sc_s * 1.16, sc_s, sc_s * 1.08)),
 			{"*": _mat_cache["geology_alpine"]}
 		)
 
