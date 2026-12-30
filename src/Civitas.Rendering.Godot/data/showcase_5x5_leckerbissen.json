@@ -1,0 +1,431 @@
+﻿{
+  "name": "Living Miniature Worlds 5x5 Showcase",
+  "width": 5,
+  "height": 5,
+  "seed": 11505,
+  "scaleMode": "miniatureWorldPerHex",
+  "styleProfile": {
+    "id": "miniature-worlds-leckerbissen",
+    "displayName": "Miniature Worlds Leckerbissen",
+    "description": "Warm -26 degree golden afternoon sun, cool indigo shadow fill, rich emerald/ochre/graphite palette, drifting cloud shadows, caustics, and organic coastline blending.",
+    "lighting": {
+      "sunElevationDegrees": -26,
+      "sunAzimuthDegrees": 142,
+      "sunColor": {
+        "r": 1,
+        "g": 0.91,
+        "b": 0.74,
+        "a": 1
+      },
+      "sunIntensity": 1.45,
+      "shadowColor": {
+        "r": 0.18,
+        "g": 0.24,
+        "b": 0.42,
+        "a": 1
+      },
+      "ambientColor": {
+        "r": 0.42,
+        "g": 0.52,
+        "b": 0.68,
+        "a": 1
+      },
+      "ambientIntensity": 0.48,
+      "exposure": 1.08,
+      "warmthBias": 0.16
+    },
+    "water": {
+      "shallowColor": {
+        "r": 0.15,
+        "g": 0.64,
+        "b": 0.66,
+        "a": 1
+      },
+      "deepColor": {
+        "r": 0.06,
+        "g": 0.22,
+        "b": 0.36,
+        "a": 1
+      },
+      "foamColor": {
+        "r": 0.95,
+        "g": 0.97,
+        "b": 0.98,
+        "a": 0.85
+      },
+      "enableCaustics": true,
+      "causticsIntensity": 0.55,
+      "waveAmplitude": 0.14,
+      "clarity": 0.82,
+      "organicCoastlineBlend": 0.88
+    },
+    "atmosphere": {
+      "horizonFogColor": {
+        "r": 0.84,
+        "g": 0.88,
+        "b": 0.92,
+        "a": 1
+      },
+      "fogDensity": 0.012,
+      "enableDriftingCloudShadows": true,
+      "cloudShadowOpacity": 0.28,
+      "cloudDriftSpeed": 0.35,
+      "bloomIntensity": 0.18,
+      "saturationBoost": 1.12
+    }
+  },
+  "tiles": [
+    {
+      "coord": {
+        "q": 0,
+        "r": 0
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 0
+      },
+      "biome": "snowGlacier",
+      "elevation": "l3Alpine",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 1.35,
+      "rotationDegrees": 60
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 0
+      },
+      "biome": "alpineMountain",
+      "elevation": "l3Alpine",
+      "resource": "marble",
+      "hasRiver": true,
+      "humanStructureCount": 0,
+      "heightOffset": 1.55,
+      "rotationDegrees": 120
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 0
+      },
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.72,
+      "rotationDegrees": 180
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 0
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 1
+      },
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.68,
+      "rotationDegrees": 240
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 1
+      },
+      "biome": "goldHill",
+      "elevation": "l2Highland",
+      "resource": "goldOre",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.85,
+      "rotationDegrees": 300
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 1
+      },
+      "biome": "oakForest",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": true,
+      "humanStructureCount": 0,
+      "heightOffset": 0.56,
+      "rotationDegrees": 60
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 1
+      },
+      "biome": "birchForest",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.36,
+      "rotationDegrees": 120
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 1
+      },
+      "biome": "rockyMesa",
+      "elevation": "l2Highland",
+      "resource": "copperIron",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.9,
+      "rotationDegrees": 180
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 2
+      },
+      "biome": "wineHills",
+      "elevation": "l2Highland",
+      "resource": "wildWine",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.74,
+      "rotationDegrees": 0
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 2
+      },
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.28,
+      "rotationDegrees": 60
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 2
+      },
+      "biome": "crystalPond",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": true,
+      "humanStructureCount": 0,
+      "heightOffset": 0.16,
+      "rotationDegrees": 120
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 2
+      },
+      "biome": "mistySwamp",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.14,
+      "rotationDegrees": 240
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 2
+      },
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.3,
+      "rotationDegrees": 300
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 3
+      },
+      "biome": "oakForest",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.34,
+      "rotationDegrees": 180
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 3
+      },
+      "biome": "goldenWheat",
+      "elevation": "l1Lowland",
+      "resource": "wildWheat",
+      "hasRiver": true,
+      "humanStructureCount": 0,
+      "heightOffset": 0.24,
+      "rotationDegrees": 240
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 3
+      },
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.32,
+      "rotationDegrees": 0
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 3
+      },
+      "biome": "desertOasis",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.2,
+      "rotationDegrees": 60
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 3
+      },
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.28,
+      "rotationDegrees": 120
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 4
+      },
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
+      "resource": "coralFish",
+      "hasRiver": true,
+      "humanStructureCount": 0,
+      "heightOffset": 0.1,
+      "rotationDegrees": 300
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 4
+      },
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": true,
+      "humanStructureCount": 0,
+      "heightOffset": 0.18,
+      "rotationDegrees": 0
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 4
+      },
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
+      "resource": "coralFish",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.1,
+      "rotationDegrees": 60
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0
+    }
+  ],
+  "riverPath": [
+    {
+      "q": 2,
+      "r": 0
+    },
+    {
+      "q": 2,
+      "r": 1
+    },
+    {
+      "q": 2,
+      "r": 2
+    },
+    {
+      "q": 1,
+      "r": 3
+    },
+    {
+      "q": 1,
+      "r": 4
+    },
+    {
+      "q": 0,
+      "r": 4
+    }
+  ],
+  "schemaVersion": 1
+}

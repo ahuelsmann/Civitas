@@ -1,0 +1,822 @@
+{
+  "grid_n": 220,
+  "min_x": -24.0,
+  "max_x": 24.0,
+  "min_z": -21.0,
+  "max_z": 21.0,
+  "hex_radius": 3.2,
+  "offset_x": 12.470766,
+  "offset_z": 9.6,
+  "river_spline": [
+    [
+      -1.2356,
+      -8.25
+    ],
+    [
+      -1.1339,
+      -8.1458
+    ],
+    [
+      -0.998,
+      -8.0255
+    ],
+    [
+      -0.8331,
+      -7.8903
+    ],
+    [
+      -0.644,
+      -7.7412
+    ],
+    [
+      -0.4358,
+      -7.5792
+    ],
+    [
+      -0.2133,
+      -7.4056
+    ],
+    [
+      0.0183,
+      -7.2212
+    ],
+    [
+      0.2543,
+      -7.0274
+    ],
+    [
+      0.4895,
+      -6.825
+    ],
+    [
+      0.7191,
+      -6.6152
+    ],
+    [
+      0.938,
+      -6.3991
+    ],
+    [
+      1.1413,
+      -6.1778
+    ],
+    [
+      1.3241,
+      -5.9523
+    ],
+    [
+      1.4813,
+      -5.7237
+    ],
+    [
+      1.608,
+      -5.4931
+    ],
+    [
+      1.6993,
+      -5.2615
+    ],
+    [
+      1.7501,
+      -5.0301
+    ],
+    [
+      1.7555,
+      -4.8
+    ],
+    [
+      1.7146,
+      -4.5668
+    ],
+    [
+      1.6326,
+      -4.3259
+    ],
+    [
+      1.5134,
+      -4.0781
+    ],
+    [
+      1.3613,
+      -3.8241
+    ],
+    [
+      1.1804,
+      -3.5645
+    ],
+    [
+      0.9748,
+      -3.3
+    ],
+    [
+      0.7486,
+      -3.0314
+    ],
+    [
+      0.506,
+      -2.7593
+    ],
+    [
+      0.251,
+      -2.4844
+    ],
+    [
+      -0.0121,
+      -2.2074
+    ],
+    [
+      -0.2793,
+      -1.9291
+    ],
+    [
+      -0.5464,
+      -1.65
+    ],
+    [
+      -0.8094,
+      -1.3709
+    ],
+    [
+      -1.064,
+      -1.0926
+    ],
+    [
+      -1.3062,
+      -0.8156
+    ],
+    [
+      -1.5319,
+      -0.5407
+    ],
+    [
+      -1.7369,
+      -0.2686
+    ],
+    [
+      -1.917,
+      0.0
+    ],
+    [
+      -2.0796,
+      0.2667
+    ],
+    [
+      -2.235,
+      0.5333
+    ],
+    [
+      -2.3839,
+      0.8
+    ],
+    [
+      -2.5268,
+      1.0667
+    ],
+    [
+      -2.6643,
+      1.3333
+    ],
+    [
+      -2.797,
+      1.6
+    ],
+    [
+      -2.9256,
+      1.8667
+    ],
+    [
+      -3.0505,
+      2.1333
+    ],
+    [
+      -3.1725,
+      2.4
+    ],
+    [
+      -3.2921,
+      2.6667
+    ],
+    [
+      -3.4098,
+      2.9333
+    ],
+    [
+      -3.5264,
+      3.2
+    ],
+    [
+      -3.6424,
+      3.4667
+    ],
+    [
+      -3.7583,
+      3.7333
+    ],
+    [
+      -3.8748,
+      4.0
+    ],
+    [
+      -3.9926,
+      4.2667
+    ],
+    [
+      -4.1121,
+      4.5333
+    ],
+    [
+      -4.2339,
+      4.8
+    ],
+    [
+      -4.3504,
+      5.0737
+    ],
+    [
+      -4.4549,
+      5.3597
+    ],
+    [
+      -4.5497,
+      5.6556
+    ],
+    [
+      -4.637,
+      5.9588
+    ],
+    [
+      -4.7192,
+      6.2671
+    ],
+    [
+      -4.7984,
+      6.5778
+    ],
+    [
+      -4.8771,
+      6.8885
+    ],
+    [
+      -4.9574,
+      7.1967
+    ],
+    [
+      -5.0417,
+      7.5
+    ],
+    [
+      -5.1323,
+      7.7959
+    ],
+    [
+      -5.2313,
+      8.0819
+    ],
+    [
+      -5.3411,
+      8.3556
+    ],
+    [
+      -5.464,
+      8.6144
+    ],
+    [
+      -5.6023,
+      8.856
+    ],
+    [
+      -5.7582,
+      9.0778
+    ],
+    [
+      -5.9339,
+      9.2774
+    ],
+    [
+      -6.1319,
+      9.4523
+    ],
+    [
+      -6.3544,
+      9.6
+    ],
+    [
+      -6.6068,
+      9.7169
+    ],
+    [
+      -6.8909,
+      9.803
+    ],
+    [
+      -7.2028,
+      9.8616
+    ],
+    [
+      -7.5388,
+      9.8957
+    ],
+    [
+      -7.8954,
+      9.9087
+    ],
+    [
+      -8.2687,
+      9.9037
+    ],
+    [
+      -8.6551,
+      9.8839
+    ],
+    [
+      -9.0508,
+      9.8524
+    ],
+    [
+      -9.4522,
+      9.8125
+    ],
+    [
+      -9.8556,
+      9.7674
+    ],
+    [
+      -10.2573,
+      9.7201
+    ],
+    [
+      -10.6536,
+      9.6741
+    ],
+    [
+      -11.0407,
+      9.6323
+    ],
+    [
+      -11.415,
+      9.5981
+    ],
+    [
+      -11.7728,
+      9.5745
+    ],
+    [
+      -12.1103,
+      9.5649
+    ],
+    [
+      -12.424,
+      9.5723
+    ],
+    [
+      -12.71,
+      9.6
+    ],
+    [
+      -12.973,
+      9.6431
+    ],
+    [
+      -13.2208,
+      9.6941
+    ],
+    [
+      -13.4547,
+      9.7523
+    ],
+    [
+      -13.6758,
+      9.817
+    ],
+    [
+      -13.8853,
+      9.8875
+    ],
+    [
+      -14.0845,
+      9.963
+    ],
+    [
+      -14.2746,
+      10.0428
+    ],
+    [
+      -14.4568,
+      10.1262
+    ],
+    [
+      -14.6323,
+      10.2125
+    ],
+    [
+      -14.8022,
+      10.301
+    ],
+    [
+      -14.968,
+      10.3909
+    ],
+    [
+      -15.1306,
+      10.4815
+    ],
+    [
+      -15.2914,
+      10.5721
+    ],
+    [
+      -15.4516,
+      10.662
+    ],
+    [
+      -15.6123,
+      10.7505
+    ],
+    [
+      -15.7748,
+      10.8368
+    ],
+    [
+      -15.9403,
+      10.9202
+    ],
+    [
+      -16.11,
+      11.0
+    ],
+    [
+      -16.2845,
+      11.0798
+    ],
+    [
+      -16.4628,
+      11.1632
+    ],
+    [
+      -16.6438,
+      11.2495
+    ],
+    [
+      -16.8264,
+      11.338
+    ],
+    [
+      -17.0093,
+      11.4279
+    ],
+    [
+      -17.1915,
+      11.5185
+    ],
+    [
+      -17.3719,
+      11.6091
+    ],
+    [
+      -17.5493,
+      11.699
+    ],
+    [
+      -17.7225,
+      11.7875
+    ],
+    [
+      -17.8906,
+      11.8738
+    ],
+    [
+      -18.0522,
+      11.9572
+    ],
+    [
+      -18.2063,
+      12.037
+    ],
+    [
+      -18.3518,
+      12.1125
+    ],
+    [
+      -18.4875,
+      12.183
+    ],
+    [
+      -18.6123,
+      12.2477
+    ],
+    [
+      -18.7251,
+      12.3059
+    ],
+    [
+      -18.8247,
+      12.3569
+    ],
+    [
+      -18.91,
+      12.4
+    ]
+  ],
+  "tiles": [
+    {
+      "q": 0,
+      "r": 0,
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.0,
+      "rotationDegrees": 0.0,
+      "cx": -12.47077,
+      "cz": -9.6
+    },
+    {
+      "q": 1,
+      "r": 0,
+      "biome": "snowGlacier",
+      "elevation": "l3Alpine",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 1.35,
+      "rotationDegrees": 60.0,
+      "cx": -6.9282,
+      "cz": -9.6
+    },
+    {
+      "q": 2,
+      "r": 0,
+      "biome": "alpineMountain",
+      "elevation": "l3Alpine",
+      "resource": "marble",
+      "hasRiver": true,
+      "heightOffset": 1.55,
+      "rotationDegrees": 120.0,
+      "cx": -1.38564,
+      "cz": -9.6
+    },
+    {
+      "q": 3,
+      "r": 0,
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.72,
+      "rotationDegrees": 180.0,
+      "cx": 4.15692,
+      "cz": -9.6
+    },
+    {
+      "q": 4,
+      "r": 0,
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.0,
+      "rotationDegrees": 0.0,
+      "cx": 9.69948,
+      "cz": -9.6
+    },
+    {
+      "q": 0,
+      "r": 1,
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.68,
+      "rotationDegrees": 240.0,
+      "cx": -9.69948,
+      "cz": -4.8
+    },
+    {
+      "q": 1,
+      "r": 1,
+      "biome": "goldHill",
+      "elevation": "l2Highland",
+      "resource": "goldOre",
+      "hasRiver": false,
+      "heightOffset": 0.85,
+      "rotationDegrees": 300.0,
+      "cx": -4.15692,
+      "cz": -4.8
+    },
+    {
+      "q": 2,
+      "r": 1,
+      "biome": "oakForest",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": true,
+      "heightOffset": 0.56,
+      "rotationDegrees": 60.0,
+      "cx": 1.38564,
+      "cz": -4.8
+    },
+    {
+      "q": 3,
+      "r": 1,
+      "biome": "birchForest",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.36,
+      "rotationDegrees": 120.0,
+      "cx": 6.9282,
+      "cz": -4.8
+    },
+    {
+      "q": 4,
+      "r": 1,
+      "biome": "rockyMesa",
+      "elevation": "l2Highland",
+      "resource": "copperIron",
+      "hasRiver": false,
+      "heightOffset": 0.9,
+      "rotationDegrees": 180.0,
+      "cx": 12.47077,
+      "cz": -4.8
+    },
+    {
+      "q": 0,
+      "r": 2,
+      "biome": "wineHills",
+      "elevation": "l2Highland",
+      "resource": "wildWine",
+      "hasRiver": false,
+      "heightOffset": 0.74,
+      "rotationDegrees": 0.0,
+      "cx": -12.47077,
+      "cz": 0.0
+    },
+    {
+      "q": 1,
+      "r": 2,
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.28,
+      "rotationDegrees": 60.0,
+      "cx": -6.9282,
+      "cz": 0.0
+    },
+    {
+      "q": 2,
+      "r": 2,
+      "biome": "crystalPond",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": true,
+      "heightOffset": 0.16,
+      "rotationDegrees": 120.0,
+      "cx": -1.38564,
+      "cz": 0.0
+    },
+    {
+      "q": 3,
+      "r": 2,
+      "biome": "mistySwamp",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.14,
+      "rotationDegrees": 240.0,
+      "cx": 4.15692,
+      "cz": 0.0
+    },
+    {
+      "q": 4,
+      "r": 2,
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.3,
+      "rotationDegrees": 300.0,
+      "cx": 9.69948,
+      "cz": 0.0
+    },
+    {
+      "q": 0,
+      "r": 3,
+      "biome": "oakForest",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.34,
+      "rotationDegrees": 180.0,
+      "cx": -9.69948,
+      "cz": 4.8
+    },
+    {
+      "q": 1,
+      "r": 3,
+      "biome": "goldenWheat",
+      "elevation": "l1Lowland",
+      "resource": "wildWheat",
+      "hasRiver": true,
+      "heightOffset": 0.24,
+      "rotationDegrees": 240.0,
+      "cx": -4.15692,
+      "cz": 4.8
+    },
+    {
+      "q": 2,
+      "r": 3,
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.32,
+      "rotationDegrees": 0.0,
+      "cx": 1.38564,
+      "cz": 4.8
+    },
+    {
+      "q": 3,
+      "r": 3,
+      "biome": "desertOasis",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.2,
+      "rotationDegrees": 60.0,
+      "cx": 6.9282,
+      "cz": 4.8
+    },
+    {
+      "q": 4,
+      "r": 3,
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.28,
+      "rotationDegrees": 120.0,
+      "cx": 12.47077,
+      "cz": 4.8
+    },
+    {
+      "q": 0,
+      "r": 4,
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
+      "resource": "coralFish",
+      "hasRiver": true,
+      "heightOffset": 0.1,
+      "rotationDegrees": 300.0,
+      "cx": -12.47077,
+      "cz": 9.6
+    },
+    {
+      "q": 1,
+      "r": 4,
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": true,
+      "heightOffset": 0.18,
+      "rotationDegrees": 0.0,
+      "cx": -6.9282,
+      "cz": 9.6
+    },
+    {
+      "q": 2,
+      "r": 4,
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
+      "resource": "coralFish",
+      "hasRiver": false,
+      "heightOffset": 0.1,
+      "rotationDegrees": 60.0,
+      "cx": -1.38564,
+      "cz": 9.6
+    },
+    {
+      "q": 3,
+      "r": 4,
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.0,
+      "rotationDegrees": 0.0,
+      "cx": 4.15692,
+      "cz": 9.6
+    },
+    {
+      "q": 4,
+      "r": 4,
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "heightOffset": 0.0,
+      "rotationDegrees": 0.0,
+      "cx": 9.69948,
+      "cz": 9.6
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "adapter": "AMD Radeon(TM) 860M Graphics",
+  "blueprint": "Living Miniature Worlds 5x5 Showcase",
+  "river_hexes": 6,
+  "scene": "Civitas115_Stage2_Leckerbissen_5x5",
+  "shots": {
+    "north": {
+      "avg_ms": 33.78,
+      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-issue-115-4x-graphics-framework\\src\\Civitas.Rendering.Godot\\renders/civitas3-115-leckerbissen-north.png",
+      "fps": 29.6,
+      "vram_mb": 747.9
+    },
+    "south": {
+      "avg_ms": 36.25,
+      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-issue-115-4x-graphics-framework\\src\\Civitas.Rendering.Godot\\renders/civitas3-115-leckerbissen-south.png",
+      "fps": 27.6,
+      "vram_mb": 747.9
+    },
+    "wide": {
+      "avg_ms": 32.26,
+      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-issue-115-4x-graphics-framework\\src\\Civitas.Rendering.Godot\\renders/civitas3-115-leckerbissen-wide.png",
+      "fps": 31.0,
+      "vram_mb": 747.9
+    }
+  },
+  "style_profile": "miniature-worlds-leckerbissen",
+  "tiles": 25,
+  "vendor": "AMD",
+  "viewport": [
+    1920,
+    1080
+  ]
+}

@@ -1,0 +1,231 @@
+extends RefCounted
+
+# Parses canonical C# WorldMapBlueprint JSON (Civitas.Rendering.Contracts)
+# and Blender heightmap/river spline metadata.
+
+const BLUEPRINT_PATH := "res://data/showcase_5x5_leckerbissen.json"
+const HEIGHTMAP_JSON_PATH := "res://data/terrain_heightmap.json"
+const HEIGHTMAP_BIN_PATH := "res://data/terrain_heightmap.bin"
+
+const BIOME_LABELS := {
+	"ocean": ["Ozean", "Ocean"],
+	"snowGlacier": ["Schnee-Gletscher", "Snow Glacier"],
+	"alpineMountain": ["Alpengipfel", "Alpine Mountain Peak"],
+	"pineTaiga": ["Tannen-Taiga", "Pine Taiga Forest"],
+	"oakForest": ["Smaragd-Eichenwald", "Emerald Oak Forest"],
+	"birchForest": ["Herbst-Birkenwald", "Autumn Birch Forest"],
+	"wildflowerMeadow": ["Blumenwiese", "Wildflower Meadow"],
+	"goldenWheat": ["Goldenes Weizenfeld", "Golden Wheat Field"],
+	"crystalPond": ["Kristall-Teich", "Crystal Pond"],
+	"mistySwamp": ["Nebel-Sumpf", "Misty Swamp"],
+	"tropicalJungle": ["Tropen-Dschungel", "Tropical Jungle"],
+	"rockyMesa": ["Fels-Canyon", "Rocky Mesa"],
+	"desertDunes": ["Goldene Sanddünen", "Golden Desert Dunes"],
+	"desertOasis": ["Palmen-Oase", "Palm Desert Oasis"],
+	"coastalCove": ["Goldene Sandbucht", "Golden Coastal Cove"],
+	"goldHill": ["Goldader-Hügel", "Gold Ore Hill"],
+	"wineHills": ["Sonniger Weinberg", "Sunny Vineyard Slope"],
+}
+
+const RESOURCE_LABELS := {
+	"none": ["Keine", "None"],
+	"goldOre": ["Golderz", "Gold Ore"],
+	"wildWine": ["Wilder Wein", "Wild Wine"],
+	"wildWheat": ["Wildweizen", "Wild Wheat"],
+	"marble": ["Marmor", "Marble"],
+	"copperIron": ["Kupfer & Eisen", "Copper / Iron"],
+	"coralFish": ["Korallen & Fisch", "Coral & Fish"],
+}
+
+var world_name: String = ""
+var width: int = 5
+var height: int = 5
+var seed_value: int = 0
+var scale_mode: String = ""
+var style_profile: Dictionary = {}
+var tiles: Array[Dictionary] = []
+var tile_map: Dictionary = {} # "q,r" -> Dictionary
+var river_path: Array[Vector2i] = []
+var river_spline: PackedVector2Array = PackedVector2Array()
+
+var hex_radius: float = 3.20
+var offset_x: float = 12.470766
+var offset_z: float = 9.60
+var grid_n: int = 220
+var min_x: float = -24.0
+var max_x: float = 24.0
+var min_z: float = -21.0
+var max_z: float = 21.0
+var _hm_data: PackedFloat32Array = PackedFloat32Array()
+
+
+func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
+	var raw_text := FileAccess.get_file_as_string(blueprint_path)
+	if raw_text.is_empty():
+		push_error("[BlueprintLoader] Failed to read blueprint: %s" % blueprint_path)
+		return false
+	# Strip UTF-8 BOM if present (.NET Encoding.UTF8)
+	if raw_text.unicode_at(0) == 0xFEFF:
+		raw_text = raw_text.substr(1)
+
+	var parsed: Variant = JSON.parse_string(raw_text)
+	if not (parsed is Dictionary):
+		push_error("[BlueprintLoader] Invalid JSON in %s" % blueprint_path)
+		return false
+
+	var bp: Dictionary = parsed
+	world_name = str(bp.get("name", "Civitas 5x5"))
+	width = int(bp.get("width", 5))
+	height = int(bp.get("height", 5))
+	seed_value = int(bp.get("seed", 0))
+	scale_mode = str(bp.get("scaleMode", "miniatureWorldPerHex"))
+	style_profile = bp.get("styleProfile", {})
+
+	river_path.clear()
+	for rc in bp.get("riverPath", []):
+		if rc is Dictionary:
+			river_path.append(Vector2i(int(rc.get("q", 0)), int(rc.get("r", 0))))
+
+	_load_heightmap_metadata()
+
+	tiles.clear()
+	tile_map.clear()
+	for t in bp.get("tiles", []):
+		if not (t is Dictionary):
+			continue
+		var coord: Dictionary = t.get("coord", {})
+		var q := int(coord.get("q", 0))
+		var r := int(coord.get("r", 0))
+		var center := hex_to_world(q, r)
+		var biome := str(t.get("biome", "ocean"))
+		var resource := str(t.get("resource", "none"))
+		var labels: Array = BIOME_LABELS.get(biome, [biome, biome])
+		var res_labels: Array = RESOURCE_LABELS.get(resource, [resource, resource])
+
+		var entry := {
+			"q": q,
+			"r": r,
+			"cx": center.x,
+			"cz": center.y,
+			"biome": biome,
+			"elevation": str(t.get("elevation", "l1Lowland")),
+			"resource": resource,
+			"has_river": bool(t.get("hasRiver", false)),
+			"human_structures": int(t.get("humanStructureCount", 0)),
+			"height_offset": float(t.get("heightOffset", 0.0)),
+			"rotation_deg": float(t.get("rotationDegrees", 0.0)),
+			"name_de": str(labels[0]),
+			"name_en": str(labels[1]),
+			"res_de": str(res_labels[0]),
+			"res_en": str(res_labels[1]),
+		}
+		tiles.append(entry)
+		tile_map["%d,%d" % [q, r]] = entry
+
+	return true
+
+
+func _load_heightmap_metadata() -> void:
+	var meta_text := FileAccess.get_file_as_string(HEIGHTMAP_JSON_PATH)
+	if not meta_text.is_empty():
+		var meta: Variant = JSON.parse_string(meta_text)
+		if meta is Dictionary:
+			grid_n = int(meta.get("grid_n", 220))
+			min_x = float(meta.get("min_x", -24.0))
+			max_x = float(meta.get("max_x", 24.0))
+			min_z = float(meta.get("min_z", -21.0))
+			max_z = float(meta.get("max_z", 21.0))
+			hex_radius = float(meta.get("hex_radius", 3.20))
+			offset_x = float(meta.get("offset_x", 12.470766))
+			offset_z = float(meta.get("offset_z", 9.60))
+			river_spline.clear()
+			for pt in meta.get("river_spline", []):
+				if pt is Array and pt.size() >= 2:
+					river_spline.append(Vector2(float(pt[0]), float(pt[1])))
+
+	var f := FileAccess.open(HEIGHTMAP_BIN_PATH, FileAccess.READ)
+	if f:
+		var raw := f.get_buffer(f.get_length())
+		_hm_data = raw.to_float32_array()
+		f.close()
+
+
+func hex_to_world(q: int, r: int) -> Vector2:
+	var dx := sqrt(3.0) * hex_radius
+	var dz := 1.5 * hex_radius
+	var wx := dx * (float(q) + (0.5 if (r & 1) != 0 else 0.0)) - offset_x
+	var wz := dz * float(r) - offset_z
+	return Vector2(wx, wz)
+
+
+func world_to_hex(wx: float, wz: float) -> Vector2i:
+	var px := wx + offset_x
+	var pz := wz + offset_z
+	var qf := (0.577350269 * px - 0.333333333 * pz) / hex_radius
+	var rf := (0.666666667 * pz) / hex_radius
+	var sf := -qf - rf
+	var rq := roundf(qf)
+	var rr := roundf(rf)
+	var rs := roundf(sf)
+	var dq := absf(rq - qf)
+	var dr := absf(rr - rf)
+	var ds := absf(rs - sf)
+	if dq > dr and dq > ds:
+		rq = -rr - rs
+	elif dr > ds:
+		rr = -rq - rs
+	var q_oddr := int(rq + floorf(rr * 0.5))
+	return Vector2i(q_oddr, int(rr))
+
+
+func get_tile(q: int, r: int) -> Dictionary:
+	return tile_map.get("%d,%d" % [q, r], {})
+
+
+func terrain_height(gx: float, gz: float) -> float:
+	if _hm_data.is_empty():
+		return 0.45
+	var u := clampf((gx - min_x) / (max_x - min_x), 0.0, 1.0)
+	var v := clampf((gz - min_z) / (max_z - min_z), 0.0, 1.0)
+	var fx := u * float(grid_n - 1)
+	var fz := v * float(grid_n - 1)
+	var x0 := int(floorf(fx))
+	var z0 := int(floorf(fz))
+	var x1 := mini(x0 + 1, grid_n - 1)
+	var z1 := mini(z0 + 1, grid_n - 1)
+	var tx := fx - float(x0)
+	var tz := fz - float(z0)
+	var h00 := _hm_data[z0 * grid_n + x0]
+	var h10 := _hm_data[z0 * grid_n + x1]
+	var h01 := _hm_data[z1 * grid_n + x0]
+	var h11 := _hm_data[z1 * grid_n + x1]
+	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+
+func distance_to_river(gx: float, gz: float) -> float:
+	if river_spline.size() < 2:
+		return 99.0
+	var p := Vector2(gx, gz)
+	var best_d2 := 1e9
+	for i in range(river_spline.size() - 1):
+		var a := river_spline[i]
+		var b := river_spline[i + 1]
+		var ab := b - a
+		var ab2 := ab.length_squared()
+		var t := 0.0 if ab2 < 1e-6 else clampf((p - a).dot(ab) / ab2, 0.0, 1.0)
+		var proj := a + ab * t
+		var d2 := p.distance_squared_to(proj)
+		if d2 < best_d2:
+			best_d2 = d2
+	return sqrt(best_d2)
+
+
+func color_from_dict(d: Dictionary, fallback: Color = Color.WHITE) -> Color:
+	if d.is_empty():
+		return fallback
+	return Color(
+		float(d.get("r", fallback.r)),
+		float(d.get("g", fallback.g)),
+		float(d.get("b", fallback.b)),
+		float(d.get("a", fallback.a))
+	)

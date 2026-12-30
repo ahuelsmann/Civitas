@@ -1,0 +1,314 @@
+extends RefCounted
+
+const BlueprintLoader := preload("res://scripts/layers/BlueprintLoader.gd")
+
+# Interactive 4X Camera (smooth orbit/pan/zoom + WASD + [1-4] presets)
+# + [G] subtle land-only Hex Grid toggle + [H] HUD toggle
+# + Left-Click Hex Selection Ring & Bilingual German/English HUD reading directly from C# Blueprint!
+
+const PRESET_ORDER: Array[String] = ["wide", "north", "south", "river"]
+
+const CAMERA_PRESETS := {
+	"wide": {
+		"label": "1: Full 5x5 Organic Miniature World",
+		"pos": Vector3(-17.8, 23.2, 29.5),
+		"target": Vector3(-0.2, 0.3, 0.6),
+		"fov": 39.0,
+	},
+	"north": {
+		"label": "2: Eroded Alpine Peaks, River & Canopies",
+		"pos": Vector3(-5.8, 9.2, 11.8),
+		"target": Vector3(0.4, 1.1, -4.4),
+		"fov": 37.5,
+	},
+	"south": {
+		"label": "3: Vineyard, Wheat, Swamp, Jungle & Oasis",
+		"pos": Vector3(-12.2, 9.6, 18.6),
+		"target": Vector3(-0.8, 0.3, 3.6),
+		"fov": 39.5,
+	},
+	"river": {
+		"label": "4: Mountain-to-Sea River Vista",
+		"pos": Vector3(-13.5, 7.8, 18.4),
+		"target": Vector3(-1.2, 0.4, 2.2),
+		"fov": 38.0,
+	},
+}
+
+var cam: Camera3D
+var active_preset: String = "wide"
+var hex_grid_enabled: bool = true
+var hex_grid_current: float = 0.24
+var hud_visible: bool = true
+
+var _loader: BlueprintLoader
+var _terrain_mat: ShaderMaterial
+var _hud_layer: CanvasLayer
+var _hud_status_label: Label
+var _hud_hex_label: Label
+
+var _target_focus := Vector3.ZERO
+var _current_focus := Vector3.ZERO
+var _target_yaw: float = -0.55
+var _current_yaw: float = -0.55
+var _target_pitch: float = 0.65
+var _current_pitch: float = 0.65
+var _target_dist: float = 34.0
+var _current_dist: float = 34.0
+var _target_fov: float = 39.0
+var _current_fov: float = 39.0
+
+var _is_orbiting := false
+var _is_panning := false
+var _mouse_down_pos := Vector2.ZERO
+var _mouse_dragged := false
+var _selected_tile: Dictionary = {}
+var _fps_accum: float = 0.0
+var _fps_frames: int = 0
+var _display_fps: float = 0.0
+
+
+func build(parent: Node3D, loader: BlueprintLoader, terrain_mat: ShaderMaterial, hide_hud: bool) -> void:
+	_loader = loader
+	_terrain_mat = terrain_mat
+
+	cam = Camera3D.new()
+	cam.name = "Civitas4XCamera"
+	cam.near = 0.12
+	cam.far = 950.0
+	cam.current = true
+	parent.add_child(cam)
+
+	_build_hud(parent)
+	if hide_hud and _hud_layer:
+		_hud_layer.visible = false
+		hud_visible = false
+
+	apply_preset("wide", true)
+
+
+func apply_preset(preset_name: String, instant: bool = false) -> void:
+	if not CAMERA_PRESETS.has(preset_name):
+		return
+	active_preset = preset_name
+	var p: Dictionary = CAMERA_PRESETS[preset_name]
+	var pos: Vector3 = p["pos"]
+	var tgt: Vector3 = p["target"]
+	var offset := pos - tgt
+	_target_focus = tgt
+	_target_dist = offset.length()
+	_target_yaw = atan2(offset.x, offset.z)
+	_target_pitch = clampf(asin(clampf(offset.y / maxf(_target_dist, 0.01), -0.98, 0.98)), 0.18, 1.38)
+	_target_fov = float(p.get("fov", 39.0))
+
+	if instant:
+		_current_focus = _target_focus
+		_current_dist = _target_dist
+		_current_yaw = _target_yaw
+		_current_pitch = _target_pitch
+		_current_fov = _target_fov
+		_sync_camera()
+
+
+func update(delta: float) -> void:
+	_handle_keyboard_pan(delta)
+
+	var t := clampf(delta * 8.5, 0.0, 1.0)
+	_current_focus = _current_focus.lerp(_target_focus, t)
+	_current_yaw = lerp_angle(_current_yaw, _target_yaw, t)
+	_current_pitch = lerpf(_current_pitch, _target_pitch, t)
+	_current_dist = lerpf(_current_dist, _target_dist, t)
+	_current_fov = lerpf(_current_fov, _target_fov, t)
+	_sync_camera()
+
+	var target_grid := 0.24 if hex_grid_enabled else 0.0
+	hex_grid_current = lerpf(hex_grid_current, target_grid, clampf(delta * 10.0, 0.0, 1.0))
+	if _terrain_mat:
+		_terrain_mat.set_shader_parameter("hex_grid_alpha", hex_grid_current)
+
+	_fps_accum += delta
+	_fps_frames += 1
+	if _fps_accum >= 0.35:
+		_display_fps = float(_fps_frames) / _fps_accum
+		_fps_accum = 0.0
+		_fps_frames = 0
+		_update_hud_text()
+
+
+func handle_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_1:
+				apply_preset("wide", false)
+			KEY_2:
+				apply_preset("north", false)
+			KEY_3:
+				apply_preset("south", false)
+			KEY_4:
+				apply_preset("river", false)
+			KEY_G:
+				hex_grid_enabled = not hex_grid_enabled
+				_update_hud_text()
+			KEY_H:
+				hud_visible = not hud_visible
+				if _hud_layer:
+					_hud_layer.visible = hud_visible
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			_target_dist = clampf(_target_dist * 0.88, 6.5, 65.0)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			_target_dist = clampf(_target_dist * 1.14, 6.5, 65.0)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_mouse_down_pos = mb.position
+				_mouse_dragged = false
+				if mb.shift_pressed:
+					_is_panning = true
+				else:
+					_is_orbiting = true
+			else:
+				if not _mouse_dragged and not _is_panning:
+					_pick_hex_at(mb.position)
+				_is_orbiting = false
+				_is_panning = false
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			_is_orbiting = mb.pressed
+		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_is_panning = mb.pressed
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if (_is_orbiting or _is_panning) and mm.position.distance_to(_mouse_down_pos) > 5.0:
+			_mouse_dragged = true
+		if _is_orbiting:
+			_target_yaw -= mm.relative.x * 0.0055
+			_target_pitch = clampf(_target_pitch + mm.relative.y * 0.0048, 0.20, 1.38)
+		elif _is_panning:
+			var pan_scale := _target_dist * 0.0014
+			var right := Vector3(cos(_current_yaw), 0.0, -sin(_current_yaw))
+			var fwd := Vector3(-sin(_current_yaw), 0.0, -cos(_current_yaw))
+			_target_focus += (-right * mm.relative.x + fwd * mm.relative.y) * pan_scale
+			_clamp_focus()
+
+
+func _handle_keyboard_pan(delta: float) -> void:
+	var move_dir := Vector2.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		move_dir.y += 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		move_dir.y -= 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		move_dir.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		move_dir.x += 1.0
+	if move_dir.length_squared() > 0.001:
+		move_dir = move_dir.normalized()
+		var speed := _target_dist * 0.45 * delta
+		var right := Vector3(cos(_current_yaw), 0.0, -sin(_current_yaw))
+		var fwd := Vector3(-sin(_current_yaw), 0.0, -cos(_current_yaw))
+		_target_focus += (right * move_dir.x + fwd * move_dir.y) * speed
+		_clamp_focus()
+	if Input.is_key_pressed(KEY_Q):
+		_target_yaw -= 1.2 * delta
+	if Input.is_key_pressed(KEY_E):
+		_target_yaw += 1.2 * delta
+
+
+func _clamp_focus() -> void:
+	_target_focus.x = clampf(_target_focus.x, -16.0, 16.0)
+	_target_focus.z = clampf(_target_focus.z, -14.0, 14.0)
+
+
+func _sync_camera() -> void:
+	var cos_p := cos(_current_pitch)
+	var offset := Vector3(
+		sin(_current_yaw) * cos_p,
+		sin(_current_pitch),
+		cos(_current_yaw) * cos_p
+	) * _current_dist
+	cam.position = _current_focus + offset
+	cam.fov = _current_fov
+	cam.look_at(_current_focus, Vector3.UP)
+
+
+func _pick_hex_at(screen_pos: Vector2) -> void:
+	if cam == null or _loader == null:
+		return
+	var origin := cam.project_ray_origin(screen_pos)
+	var dir := cam.project_ray_normal(screen_pos)
+	if absf(dir.y) < 0.001:
+		return
+	var t := (0.35 - origin.y) / dir.y
+	if t <= 0.0:
+		return
+	var hit := origin + dir * t
+	var qr := _loader.world_to_hex(hit.x, hit.z)
+	var tile := _loader.get_tile(qr.x, qr.y)
+	if not tile.is_empty():
+		_selected_tile = tile
+		if _terrain_mat:
+			_terrain_mat.set_shader_parameter("selected_hex_qr", Vector2(float(qr.x), float(qr.y)))
+		_update_hud_text()
+
+
+func _build_hud(parent: Node3D) -> void:
+	_hud_layer = CanvasLayer.new()
+	_hud_layer.name = "CivitasHud"
+	parent.add_child(_hud_layer)
+
+	var panel := PanelContainer.new()
+	panel.position = Vector2(18, 18)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.09, 0.14, 0.78)
+	style.border_color = Color(0.86, 0.74, 0.42, 0.70)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	panel.add_theme_stylebox_override("panel", style)
+	_hud_layer.add_child(panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 4)
+	panel.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "CIVITAS #115 — %s" % _loader.world_name
+	title.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
+	title.add_theme_font_size_override("font_size", 16)
+	vbox.add_child(title)
+
+	_hud_status_label = Label.new()
+	_hud_status_label.add_theme_color_override("font_color", Color(0.88, 0.92, 0.96))
+	_hud_status_label.add_theme_font_size_override("font_size", 13)
+	vbox.add_child(_hud_status_label)
+
+	_hud_hex_label = Label.new()
+	_hud_hex_label.add_theme_color_override("font_color", Color(0.76, 0.94, 0.86))
+	_hud_hex_label.add_theme_font_size_override("font_size", 13)
+	vbox.add_child(_hud_hex_label)
+
+	_update_hud_text()
+
+
+func _update_hud_text() -> void:
+	if _hud_status_label == null:
+		return
+	var style_name := str(_loader.style_profile.get("displayName", "Leckerbissen"))
+	var grid_txt := "ON" if hex_grid_enabled else "OFF"
+	_hud_status_label.text = "Style: %s | FPS: %.0f | Grid [G]: %s | Presets [1-4] | HUD [H]" % [
+		style_name, _display_fps, grid_txt
+	]
+	if _selected_tile.is_empty():
+		_hud_hex_label.text = "Klicke ein Hex / Click any hex to inspect C# blueprint data"
+	else:
+		var river_str := " | Fluss / River" if bool(_selected_tile["has_river"]) else ""
+		_hud_hex_label.text = "Hex (%d,%d): %s / %s | %s | Ressource: %s (%s)%s" % [
+			_selected_tile["q"], _selected_tile["r"],
+			_selected_tile["name_de"], _selected_tile["name_en"],
+			_selected_tile["elevation"],
+			_selected_tile["res_de"], _selected_tile["res_en"],
+			river_str
+		]
