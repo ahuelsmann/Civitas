@@ -435,7 +435,7 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                         beach_h = 0.24 + 0.10 * fbm(x * 1.1, z * 1.1)
                         h = h * (1.0 - cove_env * 0.65) + min(h, beach_h) * (cove_env * 0.65)
 
-                elif biome in ("oakForest", "birchForest", "pineTaiga", "tropicalJungle", "cherryBlossomGrove", "crimsonMapleGrove", "bambooGrove", "orchardHillside"):
+                elif biome in ("oakForest", "birchForest", "pineTaiga", "mixedForest", "tropicalJungle", "orchidRainforest", "fernJungle", "cherryBlossomGrove", "crimsonMapleGrove", "bambooGrove", "orchardHillside"):
                     f_env = 1.0 - smoothstep(0.0, 0.98, hd)
                     if f_env > 0.001:
                         # Subtle terraced woodland hills + rich dappled forest-floor shadow AO!
@@ -469,7 +469,7 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                 elif biome == "glacialLake":
                     w_pebble += bw * 0.80
                     w_snow += bw * 0.45
-                elif biome in ("pineTaiga", "oakForest", "birchForest", "tropicalJungle", "bambooGrove"):
+                elif biome in ("pineTaiga", "oakForest", "birchForest", "mixedForest", "tropicalJungle", "orchidRainforest", "fernJungle", "bambooGrove"):
                     w_forest += bw * 1.28
                 elif biome in ("cherryBlossomGrove", "crimsonMapleGrove", "orchardHillside"):
                     w_grass += bw * 0.90

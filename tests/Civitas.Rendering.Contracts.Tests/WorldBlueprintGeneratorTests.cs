@@ -180,8 +180,15 @@ internal sealed class WorldBlueprintGeneratorTests
 
         HashSet<BiomeKind> presentBiomes = [.. blueprint.Tiles.Select(static t => t.Biome)];
         BiomeKind[] expectedBiomes = Enum.GetValues<BiomeKind>();
-        Assert.That(expectedBiomes.Length, Is.GreaterThanOrEqualTo(36));
+        Assert.That(expectedBiomes.Length, Is.GreaterThanOrEqualTo(39));
         Assert.That(presentBiomes, Is.SupersetOf(expectedBiomes));
+        Assert.That(presentBiomes, Does.Contain(BiomeKind.PineTaiga));
+        Assert.That(presentBiomes, Does.Contain(BiomeKind.OakForest));
+        Assert.That(presentBiomes, Does.Contain(BiomeKind.BirchForest));
+        Assert.That(presentBiomes, Does.Contain(BiomeKind.MixedForest));
+        Assert.That(presentBiomes, Does.Contain(BiomeKind.TropicalJungle));
+        Assert.That(presentBiomes, Does.Contain(BiomeKind.OrchidRainforest));
+        Assert.That(presentBiomes, Does.Contain(BiomeKind.FernJungle));
 
         // Verify all 12 core maintainer resources + 4 bonus resources are present on Earth 24x24
         HashSet<ResourceKind> presentResources = [.. blueprint.Tiles.Select(static t => t.Resource)];

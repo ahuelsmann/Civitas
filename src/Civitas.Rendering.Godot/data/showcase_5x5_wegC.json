@@ -1114,6 +1114,234 @@
       "isProceduralPlaceholder": false
     },
     {
+      "assetId": "flora-giant-fern",
+      "biome": "fernJungle",
+      "relativePath": "assets/glb/flora_giant_fern.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "flora-exotic-orchids",
+      "biome": "orchidRainforest",
+      "relativePath": "assets/glb/flora_exotic_orchids.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "flora-liana-canopy",
+      "biome": "orchidRainforest",
+      "relativePath": "assets/glb/flora_liana_canopy.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-lion",
+      "biome": "acaciaSavanna",
+      "relativePath": "assets/wildlife/animal_lion.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-wolf",
+      "biome": "mixedForest",
+      "relativePath": "assets/wildlife/animal_wolf.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-bear",
+      "biome": "pineTaiga",
+      "relativePath": "assets/wildlife/animal_bear.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-deer",
+      "biome": "mixedForest",
+      "relativePath": "assets/wildlife/animal_deer.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-horse",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/wildlife/animal_horse.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-elephant",
+      "biome": "acaciaSavanna",
+      "relativePath": "assets/wildlife/animal_elephant.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-camel",
+      "biome": "desertDunes",
+      "relativePath": "assets/wildlife/animal_camel.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-penguin",
+      "biome": "snowGlacier",
+      "relativePath": "assets/wildlife/animal_penguin.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-fox",
+      "biome": "crimsonMapleGrove",
+      "relativePath": "assets/wildlife/animal_fox.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-flamingo",
+      "biome": "coralReefAtoll",
+      "relativePath": "assets/wildlife/animal_flamingo.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-whale",
+      "biome": "ocean",
+      "relativePath": "assets/wildlife/animal_whale.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "critter-spider",
+      "biome": "orchidRainforest",
+      "relativePath": "assets/wildlife/critter_spider.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "critter-dragonfly",
+      "biome": "crystalPond",
+      "relativePath": "assets/wildlife/critter_dragonfly.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "critter-snake",
+      "biome": "fernJungle",
+      "relativePath": "assets/wildlife/critter_snake.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "critter-scorpion",
+      "biome": "desertDunes",
+      "relativePath": "assets/wildlife/critter_scorpion.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "critter-frog",
+      "biome": "mangroveDelta",
+      "relativePath": "assets/wildlife/critter_frog.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
       "assetId": "texture-leaf-oak",
       "biome": "oakForest",
       "relativePath": "assets/textures/painterly/leaf_cluster_oak.png",

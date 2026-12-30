@@ -2043,12 +2043,12 @@
         "q": 7,
         "r": 6
       },
-      "biome": "cottonPlains",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
-      "resource": "cotton",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.38,
       "rotationDegrees": 120
     },
     {
@@ -2056,12 +2056,12 @@
         "q": 8,
         "r": 6
       },
-      "biome": "orchardHillside",
-      "elevation": "l2Highland",
-      "resource": "wine",
+      "biome": "mixedForest",
+      "elevation": "l1Lowland",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.56,
+      "heightOffset": 0.42,
       "rotationDegrees": 0
     },
     {
@@ -2082,12 +2082,12 @@
         "q": 10,
         "r": 6
       },
-      "biome": "wildflowerMeadow",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.32,
+      "heightOffset": 0.36,
       "rotationDegrees": 60
     },
     {
@@ -2095,12 +2095,12 @@
         "q": 11,
         "r": 6
       },
-      "biome": "crimsonMapleGrove",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.32,
+      "heightOffset": 0.26,
       "rotationDegrees": 240
     },
     {
@@ -2108,12 +2108,12 @@
         "q": 12,
         "r": 6
       },
-      "biome": "cottonPlains",
-      "elevation": "l1Lowland",
-      "resource": "cotton",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
+      "resource": "wine",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.56,
       "rotationDegrees": 0
     },
     {
@@ -2173,12 +2173,12 @@
         "q": 17,
         "r": 6
       },
-      "biome": "cottonPlains",
+      "biome": "birchForest",
       "elevation": "l1Lowland",
-      "resource": "cotton",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.32,
       "rotationDegrees": 240
     },
     {
@@ -2355,12 +2355,12 @@
         "q": 7,
         "r": 7
       },
-      "biome": "wildflowerMeadow",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.32,
+      "heightOffset": 0.42,
       "rotationDegrees": 180
     },
     {
@@ -2394,12 +2394,12 @@
         "q": 10,
         "r": 7
       },
-      "biome": "cherryBlossomGrove",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.44,
       "rotationDegrees": 180
     },
     {
@@ -2420,12 +2420,12 @@
         "q": 12,
         "r": 7
       },
-      "biome": "goldenWheat",
+      "biome": "lavenderMeadow",
       "elevation": "l1Lowland",
-      "resource": "wildWheat",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.32,
       "rotationDegrees": 180
     },
     {
@@ -2446,7 +2446,7 @@
         "q": 14,
         "r": 7
       },
-      "biome": "birchForest",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -2472,12 +2472,12 @@
         "q": 16,
         "r": 7
       },
-      "biome": "orchardHillside",
-      "elevation": "l2Highland",
-      "resource": "wine",
+      "biome": "mixedForest",
+      "elevation": "l1Lowland",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.56,
+      "heightOffset": 0.44,
       "rotationDegrees": 0
     },
     {
@@ -2654,12 +2654,12 @@
         "q": 6,
         "r": 8
       },
-      "biome": "oakForest",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.38,
+      "heightOffset": 0.42,
       "rotationDegrees": 120
     },
     {
@@ -2758,12 +2758,12 @@
         "q": 14,
         "r": 8
       },
-      "biome": "oakForest",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.38,
+      "heightOffset": 0.42,
       "rotationDegrees": 240
     },
     {
@@ -3135,12 +3135,12 @@
         "q": 19,
         "r": 9
       },
-      "biome": "goldenWheat",
-      "elevation": "l1Lowland",
-      "resource": "wildWheat",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
+      "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.56,
       "rotationDegrees": 240
     },
     {
@@ -3304,12 +3304,12 @@
         "q": 8,
         "r": 10
       },
-      "biome": "oakForest",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "honey",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.32,
+      "heightOffset": 0.26,
       "rotationDegrees": 60
     },
     {
@@ -3447,12 +3447,12 @@
         "q": 19,
         "r": 10
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "honey",
+      "resource": "cotton",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.26,
+      "heightOffset": 0.24,
       "rotationDegrees": 240
     },
     {
@@ -3460,12 +3460,12 @@
         "q": 20,
         "r": 10
       },
-      "biome": "lavenderMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "wildWheat",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.32,
+      "heightOffset": 0.24,
       "rotationDegrees": 180
     },
     {
@@ -3642,12 +3642,12 @@
         "q": 10,
         "r": 11
       },
-      "biome": "cottonPlains",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
-      "resource": "cotton",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.32,
       "rotationDegrees": 300
     },
     {
@@ -3902,7 +3902,7 @@
         "q": 6,
         "r": 12
       },
-      "biome": "wildflowerMeadow",
+      "biome": "birchForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -4006,12 +4006,12 @@
         "q": 14,
         "r": 12
       },
-      "biome": "birchForest",
-      "elevation": "l1Lowland",
-      "resource": "none",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
+      "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.32,
+      "heightOffset": 0.56,
       "rotationDegrees": 120
     },
     {
@@ -4331,9 +4331,9 @@
         "q": 15,
         "r": 13
       },
-      "biome": "cottonPlains",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
-      "resource": "cotton",
+      "resource": "wildWheat",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
@@ -4344,12 +4344,12 @@
         "q": 16,
         "r": 13
       },
-      "biome": "sunflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
-      "resource": "honey",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.26,
+      "heightOffset": 0.32,
       "rotationDegrees": 240
     },
     {
@@ -4513,12 +4513,12 @@
         "q": 5,
         "r": 14
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
-      "resource": "none",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
+      "resource": "honey",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.32,
+      "heightOffset": 0.56,
       "rotationDegrees": 120
     },
     {
@@ -4539,12 +4539,12 @@
         "q": 7,
         "r": 14
       },
-      "biome": "lavenderMeadow",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.32,
+      "heightOffset": 0.44,
       "rotationDegrees": 120
     },
     {
@@ -4643,12 +4643,12 @@
         "q": 15,
         "r": 14
       },
-      "biome": "goldenWheat",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
-      "resource": "wildWheat",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.44,
       "rotationDegrees": 0
     },
     {
@@ -5137,7 +5137,7 @@
         "q": 5,
         "r": 16
       },
-      "biome": "bambooGrove",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -5150,12 +5150,12 @@
         "q": 6,
         "r": 16
       },
-      "biome": "cottonPlains",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
-      "resource": "cotton",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 180
     },
     {
@@ -5163,12 +5163,12 @@
         "q": 7,
         "r": 16
       },
-      "biome": "acaciaSavanna",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "jade",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 60
     },
     {
@@ -5176,12 +5176,12 @@
         "q": 8,
         "r": 16
       },
-      "biome": "cottonPlains",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "cotton",
+      "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 120
     },
     {
@@ -5191,7 +5191,7 @@
       },
       "biome": "bambooGrove",
       "elevation": "l1Lowland",
-      "resource": "jade",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.34,
@@ -5215,12 +5215,12 @@
         "q": 11,
         "r": 16
       },
-      "biome": "cottonPlains",
+      "biome": "fernJungle",
       "elevation": "l1Lowland",
-      "resource": "cotton",
+      "resource": "jade",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.32,
       "rotationDegrees": 240
     },
     {
@@ -5228,12 +5228,12 @@
         "q": 12,
         "r": 16
       },
-      "biome": "tropicalJungle",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "cotton",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.24,
       "rotationDegrees": 120
     },
     {
@@ -5241,12 +5241,12 @@
         "q": 13,
         "r": 16
       },
-      "biome": "acaciaSavanna",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "spices",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 120
     },
     {
@@ -5449,12 +5449,12 @@
         "q": 5,
         "r": 17
       },
-      "biome": "sunflowerMeadow",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "honey",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.26,
+      "heightOffset": 0.32,
       "rotationDegrees": 240
     },
     {
@@ -5462,12 +5462,12 @@
         "q": 6,
         "r": 17
       },
-      "biome": "tropicalJungle",
+      "biome": "fernJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.32,
       "rotationDegrees": 300
     },
     {
@@ -5488,12 +5488,12 @@
         "q": 8,
         "r": 17
       },
-      "biome": "tropicalJungle",
+      "biome": "fernJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.32,
       "rotationDegrees": 180
     },
     {
@@ -5527,7 +5527,7 @@
         "q": 11,
         "r": 17
       },
-      "biome": "bambooGrove",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -5553,12 +5553,12 @@
         "q": 13,
         "r": 17
       },
-      "biome": "acaciaSavanna",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "jade",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 0
     },
     {
@@ -5566,12 +5566,12 @@
         "q": 14,
         "r": 17
       },
-      "biome": "bambooGrove",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
-      "resource": "jade",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.34,
+      "heightOffset": 0.3,
       "rotationDegrees": 0
     },
     {
@@ -5761,12 +5761,12 @@
         "q": 5,
         "r": 18
       },
-      "biome": "acaciaSavanna",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "jade",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 180
     },
     {
@@ -5800,12 +5800,12 @@
         "q": 8,
         "r": 18
       },
-      "biome": "cottonPlains",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "cotton",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.32,
       "rotationDegrees": 60
     },
     {
@@ -5813,7 +5813,7 @@
         "q": 9,
         "r": 18
       },
-      "biome": "bambooGrove",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -5852,12 +5852,12 @@
         "q": 12,
         "r": 18
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "spices",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.3,
+      "heightOffset": 0.34,
       "rotationDegrees": 180
     },
     {
@@ -6099,7 +6099,7 @@
         "q": 7,
         "r": 19
       },
-      "biome": "bambooGrove",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -8328,6 +8328,234 @@
       "assetId": "wildlife-pond-duck",
       "biome": "crystalPond",
       "relativePath": "assets/wildlife/animal_duck.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "flora-giant-fern",
+      "biome": "fernJungle",
+      "relativePath": "assets/glb/flora_giant_fern.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "flora-exotic-orchids",
+      "biome": "orchidRainforest",
+      "relativePath": "assets/glb/flora_exotic_orchids.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "flora-liana-canopy",
+      "biome": "orchidRainforest",
+      "relativePath": "assets/glb/flora_liana_canopy.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-lion",
+      "biome": "acaciaSavanna",
+      "relativePath": "assets/wildlife/animal_lion.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-wolf",
+      "biome": "mixedForest",
+      "relativePath": "assets/wildlife/animal_wolf.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-bear",
+      "biome": "pineTaiga",
+      "relativePath": "assets/wildlife/animal_bear.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-deer",
+      "biome": "mixedForest",
+      "relativePath": "assets/wildlife/animal_deer.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-horse",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/wildlife/animal_horse.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-elephant",
+      "biome": "acaciaSavanna",
+      "relativePath": "assets/wildlife/animal_elephant.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-camel",
+      "biome": "desertDunes",
+      "relativePath": "assets/wildlife/animal_camel.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-penguin",
+      "biome": "snowGlacier",
+      "relativePath": "assets/wildlife/animal_penguin.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-fox",
+      "biome": "crimsonMapleGrove",
+      "relativePath": "assets/wildlife/animal_fox.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-flamingo",
+      "biome": "coralReefAtoll",
+      "relativePath": "assets/wildlife/animal_flamingo.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-whale",
+      "biome": "ocean",
+      "relativePath": "assets/wildlife/animal_whale.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "critter-spider",
+      "biome": "orchidRainforest",
+      "relativePath": "assets/wildlife/critter_spider.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "critter-dragonfly",
+      "biome": "crystalPond",
+      "relativePath": "assets/wildlife/critter_dragonfly.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "critter-snake",
+      "biome": "fernJungle",
+      "relativePath": "assets/wildlife/critter_snake.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "critter-scorpion",
+      "biome": "desertDunes",
+      "relativePath": "assets/wildlife/critter_scorpion.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "critter-frog",
+      "biome": "mangroveDelta",
+      "relativePath": "assets/wildlife/critter_frog.glb",
       "provenance": {
         "sourceName": "Civitas Studio Original",
         "author": "Civitas Art Pipeline",

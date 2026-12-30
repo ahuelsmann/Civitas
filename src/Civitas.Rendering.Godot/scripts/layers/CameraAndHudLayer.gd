@@ -37,6 +37,18 @@ const CAMERA_PRESETS_24X24 := {
 		"target": Vector3(12.0, 1.0, 16.0),
 		"fov": 38.0,
 	},
+	"wildlife": {
+		"label": "6: Close-Up Living Wildlife, Mixed Forest & Heartland Meadows",
+		"pos": Vector3(-12.5, 9.2, -3.5),
+		"target": Vector3(-8.2, 0.7, -17.8),
+		"fov": 36.0,
+	},
+	"critters": {
+		"label": "7: Close-Up Savanna, Orchid Rainforest, Giant Ferns & 1/4-Scale Critters",
+		"pos": Vector3(4.5, 8.2, 34.5),
+		"target": Vector3(7.2, 0.5, 22.0),
+		"fov": 35.5,
+	},
 }
 
 const CAMERA_PRESETS_12X12 := {

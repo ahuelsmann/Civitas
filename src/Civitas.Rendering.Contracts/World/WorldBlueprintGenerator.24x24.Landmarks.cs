@@ -53,9 +53,13 @@ public static partial class WorldBlueprintGenerator
             [new(6, 5)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.Coal, 1.64f),
             [new(17, 5)] = (BiomeKind.GeyserBasin, ElevationTier.L2Highland, ResourceKind.None, 0.48f),
 
-            // Heartland Showcase Cluster (Lavender, Sunflower, Orchard, Cotton, Vineyard, Wheat, Cherry, Maple)
+            // Heartland Showcase Cluster (Mixed Forest, Conifer/Deciduous contrast, Lavender, Sunflower, Orchard, Cotton, Vineyard, Wheat, Cherry, Maple)
+            [new(8, 7)] = (BiomeKind.MixedForest, ElevationTier.L1Lowland, ResourceKind.None, 0.44f),
+            [new(9, 7)] = (BiomeKind.OakForest, ElevationTier.L1Lowland, ResourceKind.None, 0.40f),
             [new(10, 7)] = (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.38f),
             [new(11, 7)] = (BiomeKind.CrimsonMapleGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.44f),
+            [new(12, 7)] = (BiomeKind.MixedForest, ElevationTier.L1Lowland, ResourceKind.None, 0.44f),
+            [new(7, 8)] = (BiomeKind.BirchForest, ElevationTier.L1Lowland, ResourceKind.None, 0.38f),
             [new(9, 8)] = (BiomeKind.LavenderMeadow, ElevationTier.L1Lowland, ResourceKind.Honey, 0.28f),
             [new(10, 8)] = (BiomeKind.CrystalPond, ElevationTier.L1Lowland, ResourceKind.None, 0.16f),
             [new(11, 8)] = (BiomeKind.SunflowerMeadow, ElevationTier.L1Lowland, ResourceKind.Honey, 0.26f),
@@ -83,9 +87,13 @@ public static partial class WorldBlueprintGenerator
             [new(16, 15)] = (BiomeKind.GeyserBasin, ElevationTier.L1Lowland, ResourceKind.None, 0.30f),
             [new(14, 15)] = (BiomeKind.AcaciaSavanna, ElevationTier.L1Lowland, ResourceKind.Spices, 0.32f),
             [new(13, 16)] = (BiomeKind.AcaciaSavanna, ElevationTier.L1Lowland, ResourceKind.Gold, 0.32f),
-            [new(12, 16)] = (BiomeKind.CottonPlains, ElevationTier.L1Lowland, ResourceKind.Cotton, 0.24f),
+            [new(14, 16)] = (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.None, 0.28f),
+            [new(12, 16)] = (BiomeKind.OrchidRainforest, ElevationTier.L1Lowland, ResourceKind.Spices, 0.34f),
             [new(11, 16)] = (BiomeKind.BambooGrove, ElevationTier.L1Lowland, ResourceKind.Jade, 0.34f),
+            [new(10, 16)] = (BiomeKind.FernJungle, ElevationTier.L1Lowland, ResourceKind.None, 0.32f),
             [new(9, 16)] = (BiomeKind.AcaciaSavanna, ElevationTier.L1Lowland, ResourceKind.Spices, 0.30f),
+            [new(13, 17)] = (BiomeKind.FernJungle, ElevationTier.L1Lowland, ResourceKind.Jade, 0.32f),
+            [new(11, 17)] = (BiomeKind.OrchidRainforest, ElevationTier.L1Lowland, ResourceKind.Spices, 0.34f),
             [new(17, 16)] = (BiomeKind.DesertOasis, ElevationTier.L1Lowland, ResourceKind.None, 0.20f),
             [new(18, 16)] = (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.Oil, 0.28f),
             [new(19, 17)] = (BiomeKind.DesertOasis, ElevationTier.L1Lowland, ResourceKind.None, 0.20f),
@@ -158,6 +166,7 @@ public static partial class WorldBlueprintGenerator
             [new(16, 5)] = (BiomeKind.GlacialLake, ElevationTier.L2Highland, ResourceKind.None, 0.50f),
 
             // Exoplanet Amethyst & Jade Heartland
+            [new(10, 7)] = (BiomeKind.MixedForest, ElevationTier.L1Lowland, ResourceKind.None, 0.44f),
             [new(11, 7)] = (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.38f),
             [new(13, 7)] = (BiomeKind.CrimsonMapleGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.44f),
             [new(10, 8)] = (BiomeKind.LavenderMeadow, ElevationTier.L1Lowland, ResourceKind.Honey, 0.28f),
@@ -176,6 +185,8 @@ public static partial class WorldBlueprintGenerator
             [new(6, 13)] = (BiomeKind.VolcanicCaldera, ElevationTier.L3Alpine, ResourceKind.Diamonds, 1.46f),
             [new(16, 15)] = (BiomeKind.SaltFlats, ElevationTier.L1Lowland, ResourceKind.Oil, 0.18f),
             [new(14, 15)] = (BiomeKind.AcaciaSavanna, ElevationTier.L1Lowland, ResourceKind.Spices, 0.30f),
+            [new(13, 16)] = (BiomeKind.OrchidRainforest, ElevationTier.L1Lowland, ResourceKind.Spices, 0.34f),
+            [new(11, 16)] = (BiomeKind.FernJungle, ElevationTier.L1Lowland, ResourceKind.Jade, 0.32f),
             [new(18, 15)] = (BiomeKind.DesertOasis, ElevationTier.L1Lowland, ResourceKind.None, 0.20f),
             [new(15, 17)] = (BiomeKind.DesertOasis, ElevationTier.L1Lowland, ResourceKind.None, 0.20f),
             [new(10, 17)] = (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, ResourceKind.Spices, 0.32f),

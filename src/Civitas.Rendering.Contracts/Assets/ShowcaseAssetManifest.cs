@@ -88,6 +88,31 @@ public static class ShowcaseAssetManifest
         new("wildlife-alpine-bird", BiomeKind.AlpineMountain, "assets/wildlife/animal_bird.glb", AuthoredCivitas),
         new("wildlife-pond-duck", BiomeKind.CrystalPond, "assets/wildlife/animal_duck.glb", AuthoredCivitas),
 
+        // Civitas #119 — Diverse Exotic Jungle Flora (Authored Original, Blender 5.3.1)
+        new("flora-giant-fern", BiomeKind.FernJungle, "assets/glb/flora_giant_fern.glb", AuthoredCivitas),
+        new("flora-exotic-orchids", BiomeKind.OrchidRainforest, "assets/glb/flora_exotic_orchids.glb", AuthoredCivitas),
+        new("flora-liana-canopy", BiomeKind.OrchidRainforest, "assets/glb/flora_liana_canopy.glb", AuthoredCivitas),
+
+        // Civitas #119 — Living Animal Kingdom (+Z-Facing Authored Original, Blender 5.3.1)
+        new("wildlife-lion", BiomeKind.AcaciaSavanna, "assets/wildlife/animal_lion.glb", AuthoredCivitas),
+        new("wildlife-wolf", BiomeKind.MixedForest, "assets/wildlife/animal_wolf.glb", AuthoredCivitas),
+        new("wildlife-bear", BiomeKind.PineTaiga, "assets/wildlife/animal_bear.glb", AuthoredCivitas),
+        new("wildlife-deer", BiomeKind.MixedForest, "assets/wildlife/animal_deer.glb", AuthoredCivitas),
+        new("wildlife-horse", BiomeKind.WildflowerMeadow, "assets/wildlife/animal_horse.glb", AuthoredCivitas),
+        new("wildlife-elephant", BiomeKind.AcaciaSavanna, "assets/wildlife/animal_elephant.glb", AuthoredCivitas),
+        new("wildlife-camel", BiomeKind.DesertDunes, "assets/wildlife/animal_camel.glb", AuthoredCivitas),
+        new("wildlife-penguin", BiomeKind.SnowGlacier, "assets/wildlife/animal_penguin.glb", AuthoredCivitas),
+        new("wildlife-fox", BiomeKind.CrimsonMapleGrove, "assets/wildlife/animal_fox.glb", AuthoredCivitas),
+        new("wildlife-flamingo", BiomeKind.CoralReefAtoll, "assets/wildlife/animal_flamingo.glb", AuthoredCivitas),
+        new("wildlife-whale", BiomeKind.Ocean, "assets/wildlife/animal_whale.glb", AuthoredCivitas),
+
+        // Civitas #119 — 1/4-Scale Diorama Insects, Arachnids & Small Reptiles (Authored Original, Blender 5.3.1)
+        new("critter-spider", BiomeKind.OrchidRainforest, "assets/wildlife/critter_spider.glb", AuthoredCivitas),
+        new("critter-dragonfly", BiomeKind.CrystalPond, "assets/wildlife/critter_dragonfly.glb", AuthoredCivitas),
+        new("critter-snake", BiomeKind.FernJungle, "assets/wildlife/critter_snake.glb", AuthoredCivitas),
+        new("critter-scorpion", BiomeKind.DesertDunes, "assets/wildlife/critter_scorpion.glb", AuthoredCivitas),
+        new("critter-frog", BiomeKind.MangroveDelta, "assets/wildlife/critter_frog.glb", AuthoredCivitas),
+
         // Painterly Foliage & Bark Textures (Authored Original)
         new("texture-leaf-oak", BiomeKind.OakForest, "assets/textures/painterly/leaf_cluster_oak.png", AuthoredCivitas),
         new("texture-leaf-birch", BiomeKind.BirchForest, "assets/textures/painterly/leaf_cluster_birch.png", AuthoredCivitas),

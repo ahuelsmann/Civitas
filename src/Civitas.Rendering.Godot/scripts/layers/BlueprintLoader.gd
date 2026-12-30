@@ -45,6 +45,9 @@ const BIOME_LABELS := {
 	"volcanicCaldera": ["Vulkan-Caldera", "Volcanic Caldera"],
 	"orchardHillside": ["Streuobst-Hügel", "Orchard Hillside"],
 	"chalkCliffs": ["Kreide-Klippen", "Chalk Cliffs"],
+	"mixedForest": ["Mischwald", "Mixed Conifer & Deciduous Forest"],
+	"orchidRainforest": ["Orchideen-Regenwald", "Orchid Rainforest"],
+	"fernJungle": ["Riesenfarn-Dschungel", "Giant Fern Jungle"],
 }
 
 const ELEVATION_LABELS := {
@@ -91,6 +94,9 @@ const BIOME_BASE_YIELDS := {
 	"volcanicCaldera": [0, 3, 4],
 	"orchardHillside": [3, 1, 3],
 	"chalkCliffs": [1, 2, 4],
+	"mixedForest": [1, 2, 3],
+	"orchidRainforest": [2, 2, 4],
+	"fernJungle": [2, 2, 3],
 }
 
 const RESOURCE_LABELS := {

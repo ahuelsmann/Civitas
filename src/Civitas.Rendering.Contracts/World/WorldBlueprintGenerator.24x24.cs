@@ -164,16 +164,17 @@ public static partial class WorldBlueprintGenerator
         int height,
         int seed)
     {
-        BiomeKind[] northPool = [BiomeKind.PineTaiga, BiomeKind.BirchForest, BiomeKind.BasaltCliffs, BiomeKind.GeyserBasin];
+        BiomeKind[] northPool = [BiomeKind.PineTaiga, BiomeKind.MixedForest, BiomeKind.BirchForest, BiomeKind.BasaltCliffs, BiomeKind.GeyserBasin];
         BiomeKind[] heartlandPool =
         [
-            BiomeKind.OakForest, BiomeKind.BirchForest, BiomeKind.WildflowerMeadow, BiomeKind.GoldenWheat,
+            BiomeKind.OakForest, BiomeKind.BirchForest, BiomeKind.MixedForest, BiomeKind.WildflowerMeadow, BiomeKind.GoldenWheat,
             BiomeKind.LavenderMeadow, BiomeKind.SunflowerMeadow, BiomeKind.OrchardHillside, BiomeKind.CottonPlains,
             BiomeKind.CherryBlossomGrove, BiomeKind.CrimsonMapleGrove,
         ];
         BiomeKind[] southPool =
         [
             BiomeKind.AcaciaSavanna, BiomeKind.BambooGrove, BiomeKind.TropicalJungle,
+            BiomeKind.OrchidRainforest, BiomeKind.FernJungle,
             BiomeKind.CottonPlains, BiomeKind.SunflowerMeadow, BiomeKind.DesertDunes,
         ];
 
@@ -254,6 +255,9 @@ public static partial class WorldBlueprintGenerator
         return biome switch
         {
             BiomeKind.PineTaiga => (ElevationTier.L2Highland, ResourceKind.None, 0.64f),
+            BiomeKind.MixedForest => (ElevationTier.L1Lowland, ResourceKind.None, 0.44f),
+            BiomeKind.OrchidRainforest => (ElevationTier.L1Lowland, roll < 36 ? ResourceKind.Spices : ResourceKind.None, 0.34f),
+            BiomeKind.FernJungle => (ElevationTier.L1Lowland, roll < 30 ? ResourceKind.Jade : ResourceKind.None, 0.32f),
             BiomeKind.BasaltCliffs => (ElevationTier.L2Highland, roll < 45 ? ResourceKind.Coal : ResourceKind.Silver, 0.88f),
             BiomeKind.GeyserBasin => (ElevationTier.L1Lowland, ResourceKind.None, 0.30f),
             BiomeKind.GoldenWheat => (ElevationTier.L1Lowland, ResourceKind.WildWheat, 0.24f),
@@ -445,6 +449,11 @@ public static partial class WorldBlueprintGenerator
                     return (BiomeKind.BirchForest, ElevationTier.L1Lowland, ResourceKind.None, 0.38f);
                 }
 
+                if (roll < 88)
+                {
+                    return (BiomeKind.MixedForest, ElevationTier.L1Lowland, ResourceKind.None, 0.42f);
+                }
+
                 return (BiomeKind.OakForest, ElevationTier.L1Lowland, ResourceKind.None, 0.38f);
             }
 
@@ -522,19 +531,29 @@ public static partial class WorldBlueprintGenerator
             return (BiomeKind.DesertDunes, ElevationTier.L1Lowland, roll > 78 ? ResourceKind.Oil : ResourceKind.None, 0.28f);
         }
 
-        if (roll < 34)
+        if (roll < 28)
         {
             return (BiomeKind.AcaciaSavanna, ElevationTier.L1Lowland, roll < 14 ? ResourceKind.Spices : ResourceKind.None, 0.30f);
         }
 
-        if (roll < 56)
+        if (roll < 46)
         {
-            return (BiomeKind.BambooGrove, ElevationTier.L1Lowland, roll < 44 ? ResourceKind.Jade : ResourceKind.None, 0.34f);
+            return (BiomeKind.BambooGrove, ElevationTier.L1Lowland, roll < 38 ? ResourceKind.Jade : ResourceKind.None, 0.34f);
         }
 
-        if (moisture > 0.42f || roll < 80)
+        if (roll < 64)
         {
-            return (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, roll > 70 ? ResourceKind.Spices : ResourceKind.None, 0.30f);
+            return (BiomeKind.OrchidRainforest, ElevationTier.L1Lowland, roll > 56 ? ResourceKind.Spices : ResourceKind.None, 0.34f);
+        }
+
+        if (roll < 80)
+        {
+            return (BiomeKind.FernJungle, ElevationTier.L1Lowland, roll > 72 ? ResourceKind.Jade : ResourceKind.None, 0.32f);
+        }
+
+        if (moisture > 0.42f || roll < 90)
+        {
+            return (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, roll > 84 ? ResourceKind.Spices : ResourceKind.None, 0.30f);
         }
 
         return (BiomeKind.CottonPlains, ElevationTier.L1Lowland, ResourceKind.Cotton, 0.24f);

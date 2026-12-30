@@ -38,4 +38,7 @@ public enum BiomeKind
     VolcanicCaldera = 33,
     OrchardHillside = 34,
     ChalkCliffs = 35,
+    MixedForest = 36,
+    OrchidRainforest = 37,
+    FernJungle = 38,
 }

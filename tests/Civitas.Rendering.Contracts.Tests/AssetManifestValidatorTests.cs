@@ -151,6 +151,15 @@ internal sealed class AssetManifestValidatorTests
             Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("tree_acacia_savanna.glb", StringComparison.Ordinal)), Is.True);
             Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("res_diamond_crystal.glb", StringComparison.Ordinal)), Is.True);
             Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("res_tuna_school.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("animal_lion.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("animal_horse.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("animal_whale.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("critter_spider.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("critter_dragonfly.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("critter_scorpion.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("flora_giant_fern.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("flora_exotic_orchids.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("flora_liana_canopy.glb", StringComparison.Ordinal)), Is.True);
             Assert.That(manifest12x12.All(a => !a.IsProceduralPlaceholder), Is.True);
             Assert.That(json12x12, Does.Contain("\"assetManifest\""));
             Assert.That(json12x12, Does.Contain("\"isProceduralPlaceholder\": false"));

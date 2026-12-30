@@ -42,6 +42,9 @@ const NO_SHADOW_BATCH_KEYS := {
 	"res_amber_resin": true,
 	"res_spice_blossoms": true,
 	"res_jade_outcrop": true,
+	"flora_giant_fern": true,
+	"flora_exotic_orchids": true,
+	"flora_liana_canopy": true,
 }
 
 var foliage_materials: Array[ShaderMaterial] = []
@@ -63,6 +66,7 @@ var _fish_mms: Array[Dictionary] = []
 var _fish_orbits: Array[Dictionary] = []
 var _tuna_mms: Array[Dictionary] = []
 var _tuna_orbits: Array[Dictionary] = []
+var _wildlife_groups: Array[Dictionary] = []
 
 
 func build(parent: Node3D, loader: BlueprintLoader) -> bool:
@@ -210,6 +214,67 @@ func update(elapsed_time: float) -> void:
 			for part in _tuna_mms:
 				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
 
+	# Civitas #119 — Unified Forward-Facing Living Animal, Insect & Arachnid Kingdom
+	# All sculpted .glb assets face strictly +Z, so yaw = atan2(vx, vz) guarantees 100% forward locomotion!
+	for grp in _wildlife_groups:
+		var mms: Array = grp["mms"]
+		var agents: Array = grp["agents"]
+		var motion: String = grp["motion"]
+		for i in range(agents.size()):
+			var ag: Dictionary = agents[i]
+			var center: Vector3 = ag["center"]
+			var ph: float = ag["phase"]
+			var spd: float = ag["speed"]
+			var rx: float = ag["rx"]
+			var rz: float = ag["rz"]
+			var sc: float = ag["scale"]
+			var ang := ph + elapsed_time * spd
+			var x := center.x + cos(ang) * rx
+			var z := center.z + sin(ang) * rz
+			var vx := -sin(ang) * rx * spd
+			var vz := cos(ang) * rz * spd
+			var yaw := atan2(vx, vz)
+			var pitch := 0.0
+			var roll := 0.0
+			var y := center.y
+
+			if motion == "whale":
+				var breach := sin(elapsed_time * 0.55 + ph)
+				y = WATER_Y - 0.10 + breach * 0.18
+				pitch = -cos(elapsed_time * 0.55 + ph) * 0.14
+			elif motion == "dragonfly":
+				var dart := sin(elapsed_time * 3.8 + ph * 1.7)
+				x += cos(ang * 2.0) * 0.18
+				z += sin(ang * 2.0) * 0.18
+				var gy := _loader_ref.terrain_height(x, z) if _loader_ref else WATER_Y
+				y = maxf(gy, WATER_Y) + 0.58 + dart * 0.16
+				roll = sin(elapsed_time * 5.2 + ph) * 0.16
+			elif motion == "hop":
+				var hp := elapsed_time * 4.4 + ph * 2.3
+				var h_abs := absf(sin(hp))
+				var gy := _loader_ref.terrain_height(x, z) if _loader_ref else center.y
+				y = maxf(gy, WATER_Y + 0.02) + pow(h_abs, 1.4) * 0.14
+				pitch = -cos(hp) * 0.16 * signf(sin(hp))
+			elif motion == "slither":
+				var gy := _loader_ref.terrain_height(x, z) if _loader_ref else center.y
+				y = maxf(gy, WATER_Y + 0.02) + 0.01
+				yaw += sin(elapsed_time * 5.5 + ph) * 0.24
+			elif motion == "wade":
+				var gy := _loader_ref.terrain_height(x, z) if _loader_ref else WATER_Y
+				y = maxf(gy, WATER_Y - 0.04)
+				roll = sin(elapsed_time * 1.8 + ph) * 0.04
+			else:
+				# Quadruped / penguin / spider / scorpion forward gait with subtle stride bob
+				var gy := _loader_ref.terrain_height(x, z) if _loader_ref else center.y
+				var gait_f: float = ag.get("gait_freq", 5.2)
+				var gait_amp: float = ag.get("gait_amp", 0.025)
+				y = maxf(gy, WATER_Y + 0.02) + absf(sin(elapsed_time * gait_f + ph)) * gait_amp
+				roll = sin(elapsed_time * gait_f + ph) * 0.055
+
+			var xf := Transform3D(Basis.from_euler(Vector3(pitch, yaw, roll)).scaled(Vector3.ONE * sc), Vector3(x, y, z))
+			for part in mms:
+				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
+
 
 func cleanup() -> void:
 	_loader_ref = null
@@ -228,6 +293,7 @@ func cleanup() -> void:
 	_fish_orbits.clear()
 	_tuna_mms.clear()
 	_tuna_orbits.clear()
+	_wildlife_groups.clear()
 	wheat_material = null
 
 
@@ -496,6 +562,12 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 				_populate_orchard_hillside(rng, loader, cx, cz)
 			"chalkCliffs":
 				_populate_chalk_cliffs(rng, loader, cx, cz)
+			"mixedForest":
+				_populate_mixed_forest(rng, loader, cx, cz, tree_count)
+			"orchidRainforest":
+				_populate_orchid_rainforest(rng, loader, cx, cz, tree_count - 2)
+			"fernJungle":
+				_populate_fern_jungle(rng, loader, cx, cz, tree_count - 3)
 
 		_populate_tile_resource(rng, loader, tile)
 
@@ -778,6 +850,178 @@ func _populate_tropical_jungle(rng: RandomNumberGenerator, loader: BlueprintLoad
 			continue
 		var sc := rng.randf_range(0.16, 0.26) * s_fern
 		_queue_prop("fern", "biome-fern-stylized", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc), {"*": _mat_cache["fern"]})
+
+
+# --- Mixed Conifer & Deciduous Forest (Mischwald — Civitas #119) ---
+func _populate_mixed_forest(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+	var s_oak_a := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
+	var s_birch := _glb_norm_scale(loader, "biome-birch-tree", 1.0)
+	var s_pine := _glb_norm_scale(loader, "biome-pine-tree", 1.0)
+	var s_fern := _glb_norm_scale(loader, "biome-fern-stylized", 1.0)
+
+	var placed: Array[Vector2] = []
+	for _i in range(count * 10):
+		if placed.size() >= count:
+			break
+		var ang := rng.randf_range(0.0, TAU)
+		# Keep a gentle wildlife clearing near center (rad >= 0.72) so deer/wolves/foxes patrol collision-free!
+		var rad := lerpf(0.72, 2.48, sqrt(rng.randf()))
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.88:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14 or py > 2.45:
+			continue
+		var ok := true
+		for prev in placed:
+			if prev.distance_to(Vector2(px, pz)) < 0.52:
+				ok = false
+				break
+		if not ok:
+			continue
+		placed.append(Vector2(px, pz))
+
+		var idx := placed.size()
+		var target_h := rng.randf_range(0.98, 1.62)
+		var yaw := rng.randf_range(0.0, TAU)
+		var wsp := rng.randf_range(1.08, 1.26)
+		if idx % 3 == 0:
+			var sc := target_h * 1.06 * s_pine
+			_queue_prop("pine", "biome-pine-tree", _make_xform(Vector3(px, py - 0.05, pz), yaw, Vector3(sc * 1.12, sc, sc * 1.12)), {"leaf": _mat_cache["pine_leaf"], "bark": _mat_cache["bark_pine"]})
+		elif idx % 3 == 1:
+			var sc := target_h * s_oak_a
+			_queue_prop("oak_0", "biome-oak-tree-a", _make_xform(Vector3(px, py - 0.04, pz), yaw, Vector3(sc * wsp, sc, sc * wsp)), {"leaf": _mat_cache["oak_leaf"], "bark": _mat_cache["bark_oak"]})
+		else:
+			var sc := target_h * 0.96 * s_birch
+			_queue_prop("birch", "biome-birch-tree", _make_xform(Vector3(px, py - 0.04, pz), yaw, Vector3(sc * wsp, sc, sc * wsp)), {"leaf": _mat_cache["birch_leaf"], "bark": _mat_cache["bark_birch"]})
+
+	for _f in range(6):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(0.55, 2.25)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		_queue_prop("fern", "biome-fern-stylized", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.15, 0.24) * s_fern)), {"*": _mat_cache["fern"]})
+
+
+# --- Orchid Rainforest (Orchideen-Regenwald — Civitas #119) ---
+func _populate_orchid_rainforest(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+	var s_liana := _glb_norm_scale(loader, "flora-liana-canopy", 1.0)
+	var s_orchid := _glb_norm_scale(loader, "flora-exotic-orchids", 1.0)
+	var s_gfern := _glb_norm_scale(loader, "flora-giant-fern", 1.0)
+
+	var placed: Array[Vector2] = []
+	for _i in range(count * 10):
+		if placed.size() >= count:
+			break
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := lerpf(0.82, 2.48, sqrt(rng.randf()))
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.85:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var ok := true
+		for prev in placed:
+			if prev.distance_to(Vector2(px, pz)) < 0.62:
+				ok = false
+				break
+		if not ok:
+			continue
+		placed.append(Vector2(px, pz))
+		var sc := rng.randf_range(1.38, 1.92) * s_liana
+		_queue_prop("flora_liana_canopy", "flora-liana-canopy", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+
+	# Vivid exotic rainforest orchid clusters on the sunlit forest floor & clearing!
+	for i in range(11):
+		var ang := (float(i) / 11.0) * TAU + rng.randf_range(-0.22, 0.22)
+		var rad := rng.randf_range(0.38, 2.20)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.72:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var sc := rng.randf_range(0.46, 0.72) * s_orchid
+		_queue_prop("flora_exotic_orchids", "flora-exotic-orchids", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+
+	# Lush giant tropical fern understory
+	for i in range(8):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(0.55, 2.30)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var sc := rng.randf_range(0.44, 0.68) * s_gfern
+		_queue_prop("flora_giant_fern", "flora-giant-fern", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+
+
+# --- Giant Fern Jungle (Riesenfarn-Dschungel — Civitas #119) ---
+func _populate_fern_jungle(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+	var s_gfern := _glb_norm_scale(loader, "flora-giant-fern", 1.0)
+	var s_palm := _glb_norm_scale(loader, "biome-palm-tropical", 1.0)
+	var s_liana := _glb_norm_scale(loader, "flora-liana-canopy", 1.0)
+	var s_orchid := _glb_norm_scale(loader, "flora-exotic-orchids", 1.0)
+
+	var placed: Array[Vector2] = []
+	for _i in range(count * 8):
+		if placed.size() >= max(6, count - 3):
+			break
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := lerpf(0.95, 2.45, sqrt(rng.randf()))
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.85:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var ok := true
+		for prev in placed:
+			if prev.distance_to(Vector2(px, pz)) < 0.68:
+				ok = false
+				break
+		if not ok:
+			continue
+		placed.append(Vector2(px, pz))
+		if placed.size() % 2 == 0:
+			var sc := rng.randf_range(1.18, 1.62) * s_palm
+			_queue_prop("palm", "biome-palm-tropical", _make_xform(Vector3(px, py - 0.03, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+		else:
+			var sc := rng.randf_range(1.30, 1.75) * s_liana
+			_queue_prop("flora_liana_canopy", "flora-liana-canopy", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+
+	# Dense lush spreading tropical giant ferns carpeting the hex!
+	for i in range(16):
+		var ang := (float(i) / 16.0) * TAU + rng.randf_range(-0.2, 0.2)
+		var rad := rng.randf_range(0.32, 2.32)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.72:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var sc := rng.randf_range(0.54, 0.86) * s_gfern
+		_queue_prop("flora_giant_fern", "flora-giant-fern", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+
+	# Accent exotic orchid blossoms
+	for i in range(4):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(0.45, 1.75)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		if py > 0.14:
+			_queue_prop("flora_exotic_orchids", "flora-exotic-orchids", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.42, 0.60) * s_orchid)))
 
 
 func _populate_curved_vineyard_terraces(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -1792,5 +2036,170 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 				tuna_idx += 1
 		_tuna_mms = _build_wildlife_multimeshes(container, "TunaSchool", tuna_parts, _tuna_orbits.size())
 
+	# 5. Living Animal, Insect & Arachnid Kingdom (Civitas #119 — +Z Forward Locomotion & 1/4-Scale Diorama Rule!)
+	_spawn_kingdom_wildlife(container, loader)
+
 	# Initialize frame-0 transforms so wildlife is positioned immediately on first render
 	update(0.0)
+
+
+func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = loader.seed_value + 11907
+	var is_24 := loader.width >= 20
+
+	# Species table:
+	#   Hero Wildlife: 0.58-0.95m tall (Whales 1.35m breaching in deep ocean)
+	#   1/4-Scale Critters: 0.16-0.25m tall (~1/4 the size of Horse/Lion/Bear — charmingly visible when zoomed in!)
+	var species_specs := [
+		# --- 11 Large & Medium Hero Wildlife ---
+		{
+			"id": "wildlife-lion", "prefix": "AnimalLion", "motion": "walk",
+			"biomes": ["acaciaSavanna"], "target_h": 0.78, "per_tile": 2, "max_total": 18 if is_24 else 4,
+			"r_min": 0.65, "r_max": 1.15, "spd_min": 0.30, "spd_max": 0.52, "gait_freq": 4.6, "gait_amp": 0.025,
+		},
+		{
+			"id": "wildlife-elephant", "prefix": "AnimalElephant", "motion": "walk",
+			"biomes": ["acaciaSavanna", "tropicalJungle", "fernJungle"], "target_h": 0.95, "per_tile": 1, "max_total": 14 if is_24 else 3,
+			"r_min": 0.42, "r_max": 0.80, "spd_min": 0.18, "spd_max": 0.30, "gait_freq": 3.0, "gait_amp": 0.022,
+		},
+		{
+			"id": "wildlife-horse", "prefix": "AnimalHorse", "motion": "walk",
+			"biomes": ["wildflowerMeadow", "sunflowerMeadow", "cottonPlains", "goldenWheat"], "target_h": 0.88, "per_tile": 2, "max_total": 24 if is_24 else 6,
+			"r_min": 0.55, "r_max": 1.05, "spd_min": 0.44, "spd_max": 0.72, "gait_freq": 6.4, "gait_amp": 0.036,
+		},
+		{
+			"id": "wildlife-deer", "prefix": "AnimalDeer", "motion": "walk",
+			"biomes": ["mixedForest", "birchForest", "oakForest", "wildflowerMeadow", "lavenderMeadow"], "target_h": 0.84, "per_tile": 2, "max_total": 24 if is_24 else 6,
+			"r_min": 0.32, "r_max": 0.62, "spd_min": 0.36, "spd_max": 0.58, "gait_freq": 5.4, "gait_amp": 0.030,
+		},
+		{
+			"id": "wildlife-bear", "prefix": "AnimalBear", "motion": "walk",
+			"biomes": ["pineTaiga", "mixedForest", "orchardHillside"], "target_h": 0.80, "per_tile": 1, "max_total": 16 if is_24 else 4,
+			"r_min": 0.30, "r_max": 0.58, "spd_min": 0.22, "spd_max": 0.36, "gait_freq": 3.6, "gait_amp": 0.022,
+		},
+		{
+			"id": "wildlife-wolf", "prefix": "AnimalWolf", "motion": "walk",
+			"biomes": ["pineTaiga", "mixedForest", "snowGlacier"], "target_h": 0.68, "per_tile": 2, "max_total": 18 if is_24 else 4,
+			"r_min": 0.34, "r_max": 0.65, "spd_min": 0.42, "spd_max": 0.68, "gait_freq": 6.0, "gait_amp": 0.028,
+		},
+		{
+			"id": "wildlife-camel", "prefix": "AnimalCamel", "motion": "walk",
+			"biomes": ["desertDunes", "desertOasis"], "target_h": 0.92, "per_tile": 2, "max_total": 16 if is_24 else 4,
+			"r_min": 0.48, "r_max": 0.95, "spd_min": 0.24, "spd_max": 0.40, "gait_freq": 3.8, "gait_amp": 0.026,
+		},
+		{
+			"id": "wildlife-penguin", "prefix": "AnimalPenguin", "motion": "walk",
+			"biomes": ["snowGlacier", "glacialLake", "chalkCliffs"], "target_h": 0.62, "per_tile": 2, "max_total": 18 if is_24 else 4,
+			"r_min": 0.34, "r_max": 0.72, "spd_min": 0.28, "spd_max": 0.44, "gait_freq": 6.8, "gait_amp": 0.018,
+		},
+		{
+			"id": "wildlife-fox", "prefix": "AnimalFox", "motion": "walk",
+			"biomes": ["crimsonMapleGrove", "cherryBlossomGrove", "birchForest", "mixedForest"], "target_h": 0.58, "per_tile": 2, "max_total": 20 if is_24 else 5,
+			"r_min": 0.32, "r_max": 0.64, "spd_min": 0.46, "spd_max": 0.74, "gait_freq": 6.6, "gait_amp": 0.026,
+		},
+		{
+			"id": "wildlife-flamingo", "prefix": "AnimalFlamingo", "motion": "wade",
+			"biomes": ["coralReefAtoll", "coralLagoon", "saltFlats"], "target_h": 0.74, "per_tile": 2, "max_total": 16 if is_24 else 4,
+			"r_min": 0.42, "r_max": 0.85, "spd_min": 0.20, "spd_max": 0.34, "gait_freq": 3.2, "gait_amp": 0.015,
+		},
+		{
+			"id": "wildlife-whale", "prefix": "AnimalWhale", "motion": "whale",
+			"biomes": ["ocean"], "target_h": 1.35, "per_tile": 1, "max_total": 10 if is_24 else 2,
+			"r_min": 1.15, "r_max": 1.95, "spd_min": 0.14, "spd_max": 0.24, "gait_freq": 1.0, "gait_amp": 0.0,
+		},
+		# --- 5 1/4-Scale Diorama Critters (Insects, Arachnids & Small Reptiles!) ---
+		{
+			"id": "critter-spider", "prefix": "CritterSpider", "motion": "walk",
+			"biomes": ["orchidRainforest", "fernJungle", "tropicalJungle", "mistySwamp", "mixedForest"], "target_h": 0.21, "per_tile": 2, "max_total": 24 if is_24 else 6,
+			"r_min": 0.28, "r_max": 0.58, "spd_min": 0.46, "spd_max": 0.76, "gait_freq": 9.5, "gait_amp": 0.010,
+		},
+		{
+			"id": "critter-dragonfly", "prefix": "CritterDragonfly", "motion": "dragonfly",
+			"biomes": ["crystalPond", "mangroveDelta", "mistySwamp", "orchidRainforest"], "target_h": 0.068, "per_tile": 3, "max_total": 28 if is_24 else 8,
+			"r_min": 0.52, "r_max": 1.25, "spd_min": 0.95, "spd_max": 1.55, "gait_freq": 12.0, "gait_amp": 0.0,
+		},
+		{
+			"id": "critter-snake", "prefix": "CritterSnake", "motion": "slither",
+			"biomes": ["orchidRainforest", "fernJungle", "tropicalJungle", "acaciaSavanna"], "target_h": 0.125, "per_tile": 2, "max_total": 22 if is_24 else 5,
+			"r_min": 0.38, "r_max": 0.78, "spd_min": 0.34, "spd_max": 0.56, "gait_freq": 5.0, "gait_amp": 0.0,
+		},
+		{
+			"id": "critter-scorpion", "prefix": "CritterScorpion", "motion": "walk",
+			"biomes": ["desertDunes", "rockyMesa", "saltFlats"], "target_h": 0.24, "per_tile": 2, "max_total": 22 if is_24 else 5,
+			"r_min": 0.34, "r_max": 0.74, "spd_min": 0.38, "spd_max": 0.62, "gait_freq": 8.2, "gait_amp": 0.008,
+		},
+		{
+			"id": "critter-frog", "prefix": "CritterFrog", "motion": "hop",
+			"biomes": ["crystalPond", "mangroveDelta", "orchidRainforest", "mistySwamp"], "target_h": 0.19, "per_tile": 2, "max_total": 24 if is_24 else 6,
+			"r_min": 0.32, "r_max": 0.68, "spd_min": 0.42, "spd_max": 0.68, "gait_freq": 4.4, "gait_amp": 0.0,
+		},
+	]
+
+	for spec in species_specs:
+		var asset_id: String = spec["id"]
+		var parts := _extract_glb_parts(loader, asset_id)
+		if parts.is_empty():
+			continue
+		var norm_s := _glb_norm_scale(loader, asset_id, float(spec["target_h"]))
+		var biomes: Array = spec["biomes"]
+		var motion: String = spec["motion"]
+		var per_tile: int = int(spec["per_tile"])
+		var max_total: int = int(spec["max_total"])
+		var agents: Array[Dictionary] = []
+
+		for tile in loader.tiles:
+			if agents.size() >= max_total:
+				break
+			var b: String = tile["biome"]
+			if not biomes.has(b):
+				continue
+			var q := int(tile["q"])
+			var r := int(tile["r"])
+			var cx := float(tile["cx"])
+			var cz := float(tile["cz"])
+
+			# Whales patrol open deep ocean hexes (skip outer frame edge and shallow shelves)
+			if motion == "whale":
+				if q <= 1 or q >= loader.width - 2 or r <= 1 or r >= loader.height - 2:
+					continue
+				if (q + r * 3) % 5 != 0:
+					continue
+				if loader.terrain_height(cx, cz) > -1.2:
+					continue
+
+			for k in range(per_tile):
+				if agents.size() >= max_total:
+					break
+				var off_ang := rng.randf_range(0.0, TAU)
+				var off_rad := 0.0 if (motion == "whale" or b in ["mixedForest", "orchidRainforest", "fernJungle", "pineTaiga", "oakForest", "birchForest"]) else rng.randf_range(0.25, 0.95)
+				var ax := cx + cos(off_ang) * off_rad
+				var az := cz + sin(off_ang) * off_rad
+				if motion != "whale" and motion != "dragonfly" and motion != "wade":
+					if loader.distance_to_river(ax, az) < 0.85:
+						ax = cx
+						az = cz
+				var ay := loader.terrain_height(ax, az)
+				if motion != "whale" and motion != "dragonfly" and motion != "wade" and ay < 0.14:
+					continue
+				var rx := rng.randf_range(float(spec["r_min"]), float(spec["r_max"]))
+				var rz := rx * rng.randf_range(0.75, 1.15)
+				var dir_sign := 1.0 if (agents.size() % 2 == 0) else -1.0
+				agents.append({
+					"center": Vector3(ax, ay, az),
+					"scale": norm_s * rng.randf_range(0.90, 1.12),
+					"rx": rx,
+					"rz": rz,
+					"speed": rng.randf_range(float(spec["spd_min"]), float(spec["spd_max"])) * dir_sign,
+					"phase": rng.randf_range(0.0, TAU),
+					"gait_freq": float(spec["gait_freq"]),
+					"gait_amp": float(spec["gait_amp"]),
+				})
+
+		if not agents.is_empty():
+			var mms := _build_wildlife_multimeshes(container, spec["prefix"], parts, agents.size())
+			_wildlife_groups.append({
+				"mms": mms,
+				"agents": agents,
+				"motion": motion,
+			})
