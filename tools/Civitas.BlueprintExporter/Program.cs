@@ -6,6 +6,7 @@ using Civitas.Rendering.Contracts.World;
 TileAssetDescriptor[] manifest5x5 = ShowcaseAssetManifest.CreateCanonical5x5();
 TileAssetDescriptor[] manifest12x12 = ShowcaseAssetManifest.CreateCanonical12x12();
 TileAssetDescriptor[] manifest24x24Earth = ShowcaseAssetManifest.CreateCanonical24x24Earth();
+TileAssetDescriptor[] manifest32x32Earth = ShowcaseAssetManifest.CreateCanonical32x32Earth();
 TileAssetDescriptor[] manifest24x24Kepler = ShowcaseAssetManifest.CreateCanonical24x24Kepler();
 TileAssetDescriptor[] manifest24x24Mars = ShowcaseAssetManifest.CreateCanonical24x24Mars();
 TileAssetDescriptor[] manifest12x12Moon = ShowcaseAssetManifest.CreateCanonical12x12Moon();
@@ -13,6 +14,7 @@ TileAssetDescriptor[] manifest12x12Moon = ShowcaseAssetManifest.CreateCanonical1
 if (!ValidateManifest("5x5", manifest5x5) ||
     !ValidateManifest("12x12", manifest12x12) ||
     !ValidateManifest("24x24-earth", manifest24x24Earth) ||
+    !ValidateManifest("32x32-earth", manifest32x32Earth) ||
     !ValidateManifest("24x24-kepler", manifest24x24Kepler) ||
     !ValidateManifest("24x24-mars", manifest24x24Mars) ||
     !ValidateManifest("12x12-moon", manifest12x12Moon))
@@ -51,6 +53,18 @@ foreach (string arg in args)
 
 if (requestedStyle is null && requestedOutput is null && requestedSize is null)
 {
+    ExportBlueprint(
+        WorldBlueprintGenerator.CreateShowcase32x32MiniatureWorlds(TinyGladeStylizedProfile.Instance),
+        Path.Combine(defaultDataDir, "showcase_32x32_wegC.json"),
+        manifest32x32Earth,
+        heightmapFile: "data/terrain_heightmap_32x32_earth.bin",
+        coastSdfFile: "data/coast_sdf_32x32_earth.bin");
+    ExportBlueprint(
+        WorldBlueprintGenerator.CreateShowcase32x32MiniatureWorlds(MiniatureWorldsLeckerbissenProfile.Instance),
+        Path.Combine(defaultDataDir, "showcase_32x32_leckerbissen.json"),
+        manifest32x32Earth,
+        heightmapFile: "data/terrain_heightmap_32x32_earth.bin",
+        coastSdfFile: "data/coast_sdf_32x32_earth.bin");
     ExportBlueprint(
         WorldBlueprintGenerator.CreateShowcase24x24MiniatureWorlds(TinyGladeStylizedProfile.Instance),
         Path.Combine(defaultDataDir, "showcase_24x24_wegC.json"),

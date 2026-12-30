@@ -25,4 +25,12 @@ public enum ResourceKind
     Spices = 20,
     Honey = 21,
     Jade = 22,
+    Tea = 23,
+    Coffee = 24,
+    Cocoa = 25,
+    Silk = 26,
+    Ivory = 27,
+    Salt = 28,
+    Obsidian = 29,
+    Truffles = 30,
 }

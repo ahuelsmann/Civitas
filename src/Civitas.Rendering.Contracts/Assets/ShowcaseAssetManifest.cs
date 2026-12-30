@@ -77,6 +77,22 @@ public static class ShowcaseAssetManifest
         new("res-spice-blossoms", BiomeKind.TropicalJungle, "assets/glb/res_spice_blossoms.glb", AuthoredCivitas),
         new("res-jade-outcrop", BiomeKind.BambooGrove, "assets/glb/res_jade_outcrop.glb", AuthoredCivitas),
 
+        // Civitas #126 — 8 New Handcrafted 3D Natural Resources & 4+ Biome Landmarks (Authored Original, Blender 5.3.1)
+        new("res-tea-terraces", BiomeKind.TerracedHills, "assets/glb/res_tea_terraces.glb", AuthoredCivitas),
+        new("res-coffee-shrubs", BiomeKind.CedarHighland, "assets/glb/res_coffee_shrubs.glb", AuthoredCivitas),
+        new("res-cocoa-pods", BiomeKind.OrchidRainforest, "assets/glb/res_cocoa_pods.glb", AuthoredCivitas),
+        new("res-silk-cocoons", BiomeKind.CherryBlossomGrove, "assets/glb/res_silk_cocoons.glb", AuthoredCivitas),
+        new("res-salt-crystals", BiomeKind.SaltFlats, "assets/glb/res_salt_crystals.glb", AuthoredCivitas),
+        new("res-obsidian-spires", BiomeKind.VolcanicCaldera, "assets/glb/res_obsidian_spires.glb", AuthoredCivitas),
+        new("res-truffle-mounds", BiomeKind.OakForest, "assets/glb/res_truffle_mounds.glb", AuthoredCivitas),
+        new("res-ivory-tusks", BiomeKind.AcaciaSavanna, "assets/glb/res_ivory_tusks.glb", AuthoredCivitas),
+        new("biome-heather-tuft", BiomeKind.HeatherMoor, "assets/glb/prop_heather_tuft.glb", AuthoredCivitas),
+        new("biome-edelweiss-alpine", BiomeKind.EdelweissMeadow, "assets/glb/prop_edelweiss_alpine.glb", AuthoredCivitas),
+        new("biome-cypress-swamp", BiomeKind.CypressSwamp, "assets/glb/prop_cypress_swamp.glb", AuthoredCivitas),
+        new("biome-ice-arch", BiomeKind.IceCavern, "assets/glb/prop_ice_arch.glb", AuthoredCivitas),
+        new("wildlife-butterfly", BiomeKind.WildflowerMeadow, "assets/wildlife/wildlife_butterfly.glb", AuthoredCivitas),
+        new("wildlife-seagull", BiomeKind.CoastalCove, "assets/wildlife/wildlife_seagull.glb", AuthoredCivitas),
+
         // Photogrammetry Rocks & Foliage (Poly Haven CC0 1.0)
         new("biome-boulder-mossy", BiomeKind.AlpineMountain, "assets/glb/boulder_mossy_lod.glb", Cc0PolyHaven),
         new("biome-boulder-namaqualand", BiomeKind.RockyMesa, "assets/glb/namaqualand_boulder_02.glb", Cc0PolyHaven),
@@ -161,6 +177,16 @@ public static class ShowcaseAssetManifest
         new("terrain-splat-a", BiomeKind.WildflowerMeadow, "assets/textures/splat_a_24x24_earth.png", AuthoredCivitas),
         new("terrain-splat-b", BiomeKind.WildflowerMeadow, "assets/textures/splat_b_24x24_earth.png", AuthoredCivitas),
         new("terrain-coast-sdf", BiomeKind.CoastalCove, "assets/textures/coast_sdf_24x24_earth.png", AuthoredCivitas),
+        new("wildlife-meadow-bunny", BiomeKind.WildflowerMeadow, "assets/wildlife/animal_bunny.glb", AuthoredCivitas),
+        ..SharedShowcaseAssets,
+    ];
+
+    public static TileAssetDescriptor[] CreateCanonical32x32Earth() =>
+    [
+        new("terrain-mesh", BiomeKind.WildflowerMeadow, "assets/glb/terrain_wegC_32x32_earth.glb", AuthoredCivitas),
+        new("terrain-splat-a", BiomeKind.WildflowerMeadow, "assets/textures/splat_a_32x32_earth.png", AuthoredCivitas),
+        new("terrain-splat-b", BiomeKind.WildflowerMeadow, "assets/textures/splat_b_32x32_earth.png", AuthoredCivitas),
+        new("terrain-coast-sdf", BiomeKind.CoastalCove, "assets/textures/coast_sdf_32x32_earth.png", AuthoredCivitas),
         new("wildlife-meadow-bunny", BiomeKind.WildflowerMeadow, "assets/wildlife/animal_bunny.glb", AuthoredCivitas),
         ..SharedShowcaseAssets,
     ];

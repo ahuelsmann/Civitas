@@ -6,6 +6,57 @@ const BlueprintLoader := preload("res://scripts/layers/BlueprintLoader.gd")
 # + [G] subtle land-only Hex Grid toggle + [H] HUD toggle + [F1/F2] live style HUD refresh
 # + Left-Click Hex Selection Ring & Bilingual German/English HUD reading directly from C# Blueprint!
 
+const CAMERA_PRESETS_32X32 := {
+	"hero": {
+		"label": "1: 32x32 4X Strategy Overview (46 deg Startup Vista — Alpine Peaks, 4 Rivers, Heartland & Inland Sea)",
+		"pos": Vector3(-8.0, 74.0, 72.0),
+		"target": Vector3(-2.0, 0.0, -4.0),
+		"fov": 38.5,
+	},
+	"wide": {
+		"label": "2: Full 32x32 Grand Continent, Sheltered Inland Sea, Archipelago & Outer Islands (1,024 Hexes)",
+		"pos": Vector3(-72.0, 96.0, 128.0),
+		"target": Vector3(0.0, 1.0, 4.0),
+		"fov": 40.0,
+	},
+	"alpine": {
+		"label": "3: Northern Fjords, Ice Caverns, Crater Lakes & Interlocking Alpine Massifs",
+		"pos": Vector3(-28.0, 18.0, -14.0),
+		"target": Vector3(0.0, 3.5, -54.0),
+		"fov": 35.5,
+	},
+	"close": {
+		"label": "4: Heartland Details Close-Up — Tea Terraces, Heather, Edelweiss, Truffles, Salt, Obsidian & Butterflies",
+		"pos": Vector3(-16.5, 11.2, -11.5),
+		"target": Vector3(-4.5, 0.8, -26.0),
+		"fov": 34.5,
+	},
+	"details_closeup": {
+		"label": "4b: Civitas #126 Details Close-Up — Tea, Coffee, Silk, Salt, Obsidian, Truffles, Heather, Edelweiss & Butterflies",
+		"pos": Vector3(-5.5, 11.2, -11.5),
+		"target": Vector3(3.5, 0.8, -25.0),
+		"fov": 35.5,
+	},
+	"south": {
+		"label": "5: Southern Archipelago, Coral/Shell Lagoons, Cypress Swamps & Active Volcano",
+		"pos": Vector3(-18.0, 22.0, 76.0),
+		"target": Vector3(12.0, 1.4, 24.0),
+		"fov": 36.0,
+	},
+	"volcano_close": {
+		"label": "6: Jagged Dark-Basalt Volcano & Crusted-Basalt Magma Caldera Close-Up",
+		"pos": Vector3(44.0, 10.5, 12.5),
+		"target": Vector3(53.5, 2.8, -2.5),
+		"fov": 34.5,
+	},
+	"crab_beach": {
+		"label": "7: Articulated Coastal Crabs, Shell Lagoon & Wheeling Seagulls Close-Up",
+		"pos": Vector3(-46.5, 5.2, -1.5),
+		"target": Vector3(-48.5, 0.4, -10.5),
+		"fov": 34.0,
+	},
+}
+
 const CAMERA_PRESETS_24X24 := {
 	"hero": {
 		"label": "1: 4X Strategy Overview (Northern Peaks, Rivers, Heartland, Western Chalk Island & Eastern Sea)",
@@ -241,7 +292,16 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 	_loader = loader
 	_terrain_mat = terrain_mat
 
-	if loader.width >= 20:
+	if loader.width >= 28:
+		_presets = CAMERA_PRESETS_32X32
+		_min_dist = 8.0
+		_max_dist = 235.0
+		_exit_up_threshold = 248.0
+		_exit_up_target_max = 260.0
+		_landing_from_system_dist = 195.0
+		_pan_limit_x = 92.0
+		_pan_limit_z = 78.0
+	elif loader.width >= 20:
 		_presets = CAMERA_PRESETS_24X24
 		_min_dist = 8.0
 		_max_dist = 185.0

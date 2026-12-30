@@ -273,6 +273,85 @@ internal sealed class WorldBlueprintGeneratorTests
         }
     }
 
+    [Test]
+    public void Showcase32x32EarthContains1024UniqueHexesAll51BiomesAll24ResourcesFourContinuousRiversAndZeroHumanStructures()
+    {
+        WorldMapBlueprint blueprint = WorldBlueprintGenerator.CreateShowcase32x32MiniatureWorlds();
+        WorldMapBlueprint second = WorldBlueprintGenerator.CreateShowcase32x32MiniatureWorlds();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blueprint.Width, Is.EqualTo(32));
+            Assert.That(blueprint.Height, Is.EqualTo(32));
+            Assert.That(blueprint.ScaleMode, Is.EqualTo(ScaleMode.MiniatureWorldPerHex));
+            Assert.That(blueprint.Tiles, Has.Count.EqualTo(1024));
+            Assert.That(blueprint.Tiles, Is.EqualTo(second.Tiles));
+            Assert.That(blueprint.Tiles.Select(static t => t.Coord).Distinct().Count(), Is.EqualTo(1024));
+            Assert.That(blueprint.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
+            Assert.That(blueprint.StyleProfile.Id, Is.EqualTo(TinyGladeStylizedProfile.Instance.Id));
+            Assert.That(blueprint.TributaryRivers, Is.Not.Null);
+            Assert.That(blueprint.TributaryRivers!, Has.Count.EqualTo(3));
+        }
+
+        BiomeKind[] allBiomes = Enum.GetValues<BiomeKind>();
+        HashSet<BiomeKind> presentBiomes = [.. blueprint.Tiles.Select(static t => t.Biome)];
+        Assert.That(allBiomes.Length, Is.GreaterThanOrEqualTo(51));
+        Assert.That(presentBiomes, Is.SupersetOf(allBiomes));
+
+        HashSet<ResourceKind> presentResources = [.. blueprint.Tiles.Select(static t => t.Resource)];
+        ResourceKind[] expected24Resources =
+        [
+            ResourceKind.Wine,
+            ResourceKind.Gold,
+            ResourceKind.Silver,
+            ResourceKind.Copper,
+            ResourceKind.Coal,
+            ResourceKind.Oil,
+            ResourceKind.Cotton,
+            ResourceKind.Diamonds,
+            ResourceKind.FishShoal,
+            ResourceKind.Tuna,
+            ResourceKind.Crabs,
+            ResourceKind.Pearls,
+            ResourceKind.Amber,
+            ResourceKind.Spices,
+            ResourceKind.Honey,
+            ResourceKind.Jade,
+            ResourceKind.Tea,
+            ResourceKind.Coffee,
+            ResourceKind.Cocoa,
+            ResourceKind.Silk,
+            ResourceKind.Ivory,
+            ResourceKind.Salt,
+            ResourceKind.Obsidian,
+            ResourceKind.Truffles,
+        ];
+        Assert.That(presentResources, Is.SupersetOf(expected24Resources));
+
+        IReadOnlyList<HexCoord>[] allRivers = [blueprint.RiverPath, .. blueprint.TributaryRivers!];
+        var riverLookup = new HashSet<HexCoord>();
+        foreach (IReadOnlyList<HexCoord> river in allRivers)
+        {
+            Assert.That(river, Has.Count.GreaterThanOrEqualTo(14));
+            Assert.That(river.Distinct().Count(), Is.EqualTo(river.Count));
+            for (int i = 0; i < river.Count; i++)
+            {
+                Assert.That(river[i].IsInBounds(32, 32), Is.True);
+                riverLookup.Add(river[i]);
+                if (i > 0)
+                {
+                    int stepDistance = river[i - 1].DistanceTo(river[i]);
+                    Assert.That(stepDistance, Is.EqualTo(1), $"River discontinuity between {river[i - 1]} and {river[i]}.");
+                }
+            }
+        }
+
+        foreach (HexTileBlueprint tile in blueprint.Tiles)
+        {
+            Assert.That(tile.HasRiver, Is.EqualTo(riverLookup.Contains(tile.Coord)));
+        }
+    }
+
     [TestCase(12, 12, 42, ScaleMode.MacroContinent)]
     [TestCase(25, 25, 1337, ScaleMode.MacroContinent)]
     [TestCase(32, 40, 2026, ScaleMode.CloseUpDiorama)]

@@ -362,7 +362,8 @@ func _build_swamp_water_and_mist(parent: Node3D, loader: BlueprintLoader) -> voi
 
 	var swamp_tiles: Array[Dictionary] = []
 	for tile in loader.tiles:
-		if tile["biome"] == "mistySwamp":
+		var b: String = tile["biome"]
+		if b == "mistySwamp" or b == "cypressSwamp" or b == "mistyMoor":
 			swamp_tiles.append(tile)
 	if swamp_tiles.is_empty():
 		return

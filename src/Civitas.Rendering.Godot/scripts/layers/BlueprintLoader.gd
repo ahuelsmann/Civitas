@@ -5,7 +5,7 @@ extends RefCounted
 # records hard asset failures for strict capture/startup propagation,
 # and loads package-bound heightmap + coast SDF + multi-river spline metadata (5x5, 12x12, 24x24).
 
-const BLUEPRINT_PATH := "res://data/showcase_24x24_wegC.json"
+const BLUEPRINT_PATH := "res://data/showcase_32x32_wegC.json"
 const SUPPORTED_SCHEMA_VERSION := 1
 
 const BIOME_LABELS := {
@@ -48,6 +48,18 @@ const BIOME_LABELS := {
 	"mixedForest": ["Mischwald", "Mixed Conifer & Deciduous Forest"],
 	"orchidRainforest": ["Orchideen-Regenwald", "Orchid Rainforest"],
 	"fernJungle": ["Riesenfarn-Dschungel", "Giant Fern Jungle"],
+	"redCanyon": ["Rote Schlucht", "Red Canyon"],
+	"fjordCliff": ["Fjord-Klippe", "Fjord Cliff"],
+	"mistyMoor": ["Nebel-Moor", "Misty Moor"],
+	"cypressSwamp": ["Zypressen-Sumpf", "Cypress Swamp"],
+	"cedarHighland": ["Zedern-Hochwald", "Cedar Highland"],
+	"heatherMoor": ["Heide-Moor", "Heather Moor"],
+	"terracedHills": ["Terrassen-Hügel", "Terraced Hills"],
+	"iceCavern": ["Eis-Grotte", "Ice Cavern"],
+	"thermalSprings": ["Thermal-Quellen", "Thermal Springs"],
+	"shellLagoon": ["Muschel-Lagune", "Shell Lagoon"],
+	"craterLake": ["Krater-See", "Crater Lake"],
+	"edelweissMeadow": ["Edelweiß-Alm", "Edelweiss Alpine Meadow"],
 }
 
 const MARS_BIOME_LABELS := {
@@ -122,6 +134,18 @@ const BIOME_BASE_YIELDS := {
 	"mixedForest": [1, 2, 3],
 	"orchidRainforest": [2, 2, 4],
 	"fernJungle": [2, 2, 3],
+	"redCanyon": [0, 3, 3],
+	"fjordCliff": [1, 2, 4],
+	"mistyMoor": [1, 1, 3],
+	"cypressSwamp": [1, 2, 3],
+	"cedarHighland": [1, 3, 3],
+	"heatherMoor": [2, 1, 4],
+	"terracedHills": [3, 2, 4],
+	"iceCavern": [0, 2, 4],
+	"thermalSprings": [1, 2, 4],
+	"shellLagoon": [2, 1, 4],
+	"craterLake": [1, 1, 5],
+	"edelweissMeadow": [2, 1, 5],
 }
 
 const RESOURCE_LABELS := {
@@ -148,6 +172,14 @@ const RESOURCE_LABELS := {
 	"spices": ["Gewürze", "Spices"],
 	"honey": ["Honig", "Honey"],
 	"jade": ["Jade", "Jade"],
+	"tea": ["Tee", "Tea"],
+	"coffee": ["Kaffee", "Coffee"],
+	"cocoa": ["Kakao", "Cocoa"],
+	"silk": ["Seide", "Silk"],
+	"ivory": ["Elfenbein", "Ivory"],
+	"salt": ["Salz", "Salt"],
+	"obsidian": ["Obsidian", "Obsidian"],
+	"truffles": ["Trüffel", "Truffles"],
 }
 
 var world_name: String = ""
@@ -327,7 +359,7 @@ func get_style_profile_for(style_key: String) -> Dictionary:
 	if _style_profiles_cache.has(key):
 		return _style_profiles_cache[key]
 
-	var size_tag := "24x24" if width >= 20 else ("12x12" if width >= 10 else "5x5")
+	var size_tag := "32x32" if width >= 28 else ("24x24" if width >= 20 else ("12x12" if width >= 10 else "5x5"))
 	var suffix := "wegC" if key == "tinyglade" else "leckerbissen"
 	var sibling_path := "res://data/showcase_%s_%s.json" % [size_tag, suffix]
 	var raw_text := FileAccess.get_file_as_string(sibling_path)
@@ -454,10 +486,10 @@ func _load_heightmap_metadata(blueprint_path: String) -> bool:
 		return false
 
 	grid_n = int(meta.get("grid_n", 512 if width >= 20 else (260 if width >= 10 else 220)))
-	min_x = float(meta.get("min_x", -76.0 if width >= 20 else (-42.0 if width >= 10 else -24.0)))
-	max_x = float(meta.get("max_x", 76.0 if width >= 20 else (42.0 if width >= 10 else 24.0)))
-	min_z = float(meta.get("min_z", -66.0 if width >= 20 else (-38.0 if width >= 10 else -21.0)))
-	max_z = float(meta.get("max_z", 66.0 if width >= 20 else (38.0 if width >= 10 else 21.0)))
+	min_x = float(meta.get("min_x", -102.0 if width >= 28 else (-76.0 if width >= 20 else (-42.0 if width >= 10 else -24.0))))
+	max_x = float(meta.get("max_x", 102.0 if width >= 28 else (76.0 if width >= 20 else (42.0 if width >= 10 else 24.0))))
+	min_z = float(meta.get("min_z", -88.0 if width >= 28 else (-66.0 if width >= 20 else (-38.0 if width >= 10 else -21.0))))
+	max_z = float(meta.get("max_z", 88.0 if width >= 28 else (66.0 if width >= 20 else (38.0 if width >= 10 else 21.0))))
 	hex_radius = float(meta.get("hex_radius", 3.20))
 	offset_x = float(meta.get("offset_x", ((width - 1) * 0.5 + 0.25) * sqrt(3.0) * hex_radius))
 	offset_z = float(meta.get("offset_z", ((height - 1) * 0.5) * 1.5 * hex_radius))
@@ -586,6 +618,30 @@ func get_tile_yields(tile: Dictionary) -> Dictionary:
 			beauty += 1
 		"jade":
 			prod += 1
+			beauty += 2
+		"tea":
+			food += 1
+			beauty += 3
+		"coffee":
+			food += 1
+			prod += 1
+			beauty += 2
+		"cocoa":
+			food += 2
+			beauty += 2
+		"silk":
+			beauty += 3
+		"ivory":
+			prod += 1
+			beauty += 2
+		"salt":
+			food += 1
+			prod += 2
+		"obsidian":
+			prod += 2
+			beauty += 2
+		"truffles":
+			food += 2
 			beauty += 2
 	return {
 		"food": food,

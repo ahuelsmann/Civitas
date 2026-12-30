@@ -27,14 +27,15 @@ const MinimalZoomHudScript := preload("res://scripts/layers/MinimalZoomHud.gd")
 const UndoRedoHistoryScript := preload("res://scripts/layers/UndoRedoHistory.gd")
 const CivitasAmbientAudioLayerScript := preload("res://scripts/layers/CivitasAmbientAudioLayer.gd")
 
-const DEFAULT_BLUEPRINT_EARTH := "res://data/showcase_24x24_wegC.json"
+const DEFAULT_BLUEPRINT_EARTH := "res://data/showcase_32x32_wegC.json"
+const DEFAULT_BLUEPRINT_EARTH_24 := "res://data/showcase_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_EARTH_12 := "res://data/showcase_12x12_wegC.json"
 const DEFAULT_BLUEPRINT_EARTH_5 := "res://data/showcase_5x5_wegC.json"
 const DEFAULT_BLUEPRINT_MOON := "res://data/moon_12x12_wegC.json"
 const DEFAULT_BLUEPRINT_MARS := "res://data/mars_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_KEPLER := "res://data/exoplanet_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_KEPLER_12 := "res://data/exoplanet_12x12_wegC.json"
-const DEFAULT_BLUEPRINT_LECKERBISSEN := "res://data/showcase_24x24_leckerbissen.json"
+const DEFAULT_BLUEPRINT_LECKERBISSEN := "res://data/showcase_32x32_leckerbissen.json"
 
 const WARMUP_FRAMES := 16
 const SAMPLE_FRAMES := 24
@@ -358,7 +359,7 @@ func _process(delta: float) -> void:
 	match _active_layer:
 		"surface":
 			if _props:
-				_props.update(_elapsed_time)
+				_props.update(_elapsed_time, _active_time == "day")
 			if _cam_hud:
 				_cam_hud.update(delta)
 			_step_auto_cycles(delta)

@@ -17,6 +17,7 @@ var cam_attrs: CameraAttributesPractical
 
 var _is_large_map: bool = true
 var _is_24x24_map: bool = false
+var _is_32x32_map: bool = false
 var _is_exoplanet: bool = false
 var _is_mars: bool = false
 var _is_moon: bool = false
@@ -120,13 +121,14 @@ var _volcano_plume_mmi: MultiMeshInstance3D
 var _volcano_plume_mm: MultiMesh
 var _volcano_plume_seeds: Array[Dictionary] = []
 var _volcano_glow_mmi: MultiMeshInstance3D
-var _volcano_glow_mat: StandardMaterial3D
+var _volcano_glow_mat: ShaderMaterial
 var _volcano_lights: Array[OmniLight3D] = []
 
 
 func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exoplanet: bool = false, is_mars: bool = false, is_moon: bool = false) -> void:
 	_is_large_map = (loader != null and loader.width >= 10)
 	_is_24x24_map = (loader != null and loader.width >= 20)
+	_is_32x32_map = (loader != null and loader.width >= 28)
 	_is_exoplanet = is_exoplanet
 	_is_mars = is_mars
 	_is_moon = is_moon
@@ -138,7 +140,7 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	sun.light_energy = 1.66 if is_exoplanet else 1.82
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if _is_large_map else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 165.0 if _is_24x24_map else (96.0 if _is_large_map else 54.0)
+	sun.directional_shadow_max_distance = 210.0 if _is_32x32_map else (165.0 if _is_24x24_map else (96.0 if _is_large_map else 54.0))
 	sun.shadow_bias = 0.075 if (is_moon or is_mars) else 0.028
 	sun.shadow_normal_bias = 1.85 if (is_moon or is_mars) else 0.72
 	sun.shadow_blur = 1.45 if is_moon else 1.65
@@ -214,8 +216,8 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	env.ssao_power = 1.35
 	env.ssao_horizon = 0.06
 
-	# Subtle, Radeon-860M-friendly SSIL for soft painterly color-bleeding without noise (#124-2)
-	env.ssil_enabled = true
+	# Subtle, Radeon-860M-friendly SSIL for soft painterly color-bleeding (disabled on 32x32 for 35-45+ FPS!)
+	env.ssil_enabled = not _is_32x32_map
 	env.ssil_radius = 1.75
 	env.ssil_intensity = 0.36
 	env.ssil_sharpness = 0.94
@@ -240,8 +242,8 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color(0.84, 0.56, 0.40) if is_mars else (Color(0.56, 0.70, 0.86) if is_exoplanet else Color(0.68, 0.78, 0.88))
 	env.fog_light_energy = 0.94 if is_mars else 0.92
-	env.fog_depth_begin = 175.0 if is_mars else (195.0 if _is_24x24_map else (140.0 if _is_large_map else 100.0))
-	env.fog_depth_end = 360.0 if is_mars else (520.0 if _is_24x24_map else (400.0 if _is_large_map else 300.0))
+	env.fog_depth_begin = 175.0 if is_mars else (235.0 if _is_32x32_map else (195.0 if _is_24x24_map else (140.0 if _is_large_map else 100.0)))
+	env.fog_depth_end = 360.0 if is_mars else (620.0 if _is_32x32_map else (520.0 if _is_24x24_map else (400.0 if _is_large_map else 300.0)))
 	env.fog_depth_curve = 1.45 if is_mars else 1.48
 
 	world_env = WorldEnvironment.new()
@@ -668,17 +670,18 @@ func update(elapsed_time: float, delta: float = 0.016) -> void:
 			var rot := Vector3(elapsed_time * 1.8 + ph, elapsed_time * 2.2 + ph * 2.0, sin(elapsed_time * 2.6 + ph) * 0.8)
 			_petal_mm.set_instance_transform(i, Transform3D(Basis.from_euler(rot).scaled(Vector3.ONE * sc), Vector3(x, y, z)))
 
-	# Rising Geyser Steam Plumes (#124-7)
+	# Rising Geyser & Thermal Spring Steam Plumes with Rhythmic Pulse Cycles (#124-7 + #126)
 	if _geyser_mm and is_instance_valid(_geyser_mmi) and _geyser_mmi.visible:
 		for i in range(_geyser_seeds.size()):
 			var g: Dictionary = _geyser_seeds[i]
 			var base: Vector3 = g["pos"]
 			var ph: float = g["phase"]
 			var sc: float = g["scale"]
-			var cycle := fmod(elapsed_time * 0.32 + ph, 1.0)
-			var y := base.y + cycle * 2.8
+			var pulse := 0.62 + 0.38 * sin(elapsed_time * 0.58 + float(g.get("tile_phase", 0.0)))
+			var cycle := fmod(elapsed_time * 0.34 + ph, 1.0)
+			var y := base.y + cycle * (2.6 * pulse + 0.5)
 			var drift := sin(elapsed_time * 0.9 + ph * 6.0) * 0.28 * cycle
-			var puff_sc := sc * (0.55 + cycle * 1.15) * sin(cycle * PI)
+			var puff_sc := sc * (0.50 + cycle * 1.15) * sin(cycle * PI) * pulse
 			_geyser_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(puff_sc, puff_sc * 0.85, puff_sc)), Vector3(base.x + drift, y, base.z + drift * 0.5)))
 
 	# Rising Volcanic Embers — graceful parabolic ballistic eruptions (#120 + #124-7)
@@ -726,7 +729,7 @@ func update(elapsed_time: float, delta: float = 0.016) -> void:
 			if is_instance_valid(vl):
 				vl.light_energy = 2.8 * lava_pulse * night_mul
 		if _volcano_glow_mat:
-			_volcano_glow_mat.emission_energy_multiplier = (2.4 + 1.8 * (night_mul - 0.72)) * lava_pulse
+			_volcano_glow_mat.set_shader_parameter("glow_intensity", (2.2 + 1.6 * (night_mul - 0.72)) * lava_pulse)
 
 	# Nature's Fury: Drifting 3D Tornados (Windhosen) & Rotating Ocean Hurricane (Orkan) during Sturm (#120)
 	if _tornado_mm and is_instance_valid(_tornado_mmi) and _tornado_mmi.visible:
@@ -2134,18 +2137,21 @@ func _spawn_geyser_steam_and_volcanic_embers(parent: Node3D, loader: BlueprintLo
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261249
 
-	# 1. Geyser Steam Plumes (1 draw call)
+	# 1. Geyser & Thermal Spring Steam Plumes (1 draw call)
 	_geyser_seeds.clear()
 	for tile in loader.tiles:
-		if tile["biome"] == "geyserBasin":
+		if tile["biome"] == "geyserBasin" or tile["biome"] == "thermalSprings":
 			var cx := float(tile["cx"])
 			var cz := float(tile["cz"])
 			var gy := maxf(loader.terrain_height(cx, cz), 0.15)
-			for k in range(8):
+			var t_ph := rng.randf_range(0.0, TAU)
+			var puff_n := 6 if tile["biome"] == "thermalSprings" else 8
+			for k in range(puff_n):
 				_geyser_seeds.append({
 					"pos": Vector3(cx + rng.randf_range(-1.1, 1.1), gy + 0.25, cz + rng.randf_range(-1.1, 1.1)),
-					"phase": float(k) / 8.0 + rng.randf_range(0.0, 0.12),
-					"scale": rng.randf_range(0.65, 1.15),
+					"phase": float(k) / float(puff_n) + rng.randf_range(0.0, 0.12),
+					"tile_phase": t_ph,
+					"scale": rng.randf_range(0.55, 1.05),
 				})
 	if not _geyser_seeds.is_empty():
 		var puff_mesh := SphereMesh.new()
@@ -2185,7 +2191,7 @@ func _spawn_geyser_steam_and_volcanic_embers(parent: Node3D, loader: BlueprintLo
 			var cx := float(tile["cx"])
 			var cz := float(tile["cz"])
 			var gy := maxf(loader.terrain_height(cx, cz), 0.45)
-			var crater_top := Vector3(cx, gy + 1.45, cz)
+			var crater_top := Vector3(cx, gy + 1.12, cz)
 			volcano_centers.append(crater_top)
 			for k in range(28):
 				_ember_seeds.append({
@@ -2261,18 +2267,17 @@ func _spawn_geyser_steam_and_volcanic_embers(parent: Node3D, loader: BlueprintLo
 		parent.add_child(_volcano_plume_mmi)
 
 	if not volcano_centers.is_empty():
+		# Textured Crusted-Basalt Magma Caldera Disc (deeply recessed inside jagged dark-basalt crater throat!)
 		var lava_disc := CylinderMesh.new()
-		lava_disc.top_radius = 1.35
-		lava_disc.bottom_radius = 1.10
-		lava_disc.height = 0.25
-		lava_disc.radial_segments = 16
+		lava_disc.top_radius = 0.84
+		lava_disc.bottom_radius = 0.72
+		lava_disc.height = 0.12
+		lava_disc.radial_segments = 20
 
-		_volcano_glow_mat = StandardMaterial3D.new()
-		_volcano_glow_mat.albedo_color = Color(1.00, 0.42, 0.08, 1.0)
-		_volcano_glow_mat.emission_enabled = true
-		_volcano_glow_mat.emission = Color(1.00, 0.34, 0.05)
-		_volcano_glow_mat.emission_energy_multiplier = 3.2
-		_volcano_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_volcano_glow_mat = ShaderMaterial.new()
+		_volcano_glow_mat.shader = load("res://shaders/wegC_volcano_lava.gdshader")
+		_volcano_glow_mat.set_shader_parameter("pulse_speed", 1.15)
+		_volcano_glow_mat.set_shader_parameter("glow_intensity", 2.5)
 
 		var glow_mm := MultiMesh.new()
 		glow_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -2774,7 +2779,7 @@ func _spawn_natures_fury_storm_phenomena(parent: Node3D, loader: BlueprintLoader
 		parent.add_child(_tornado_dust_mmi)
 
 	# 2. Rotating Spiral Ocean Hurricane Eye (Orkan) over visible peripheral northeast open ocean
-	var ocean_spot := Vector3(34.0, 6.4, -36.0) if _is_24x24_map else Vector3(-24.0, 7.2, -18.0)
+	var ocean_spot := Vector3(52.0, 6.8, -48.0) if _is_32x32_map else (Vector3(34.0, 6.4, -36.0) if _is_24x24_map else Vector3(-24.0, 7.2, -18.0))
 	_hurricane_base_pos = ocean_spot
 
 	var hurr_plane := PlaneMesh.new()

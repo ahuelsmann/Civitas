@@ -219,5 +219,19 @@ internal sealed class AssetManifestValidatorTests
             Assert.That(moonBlueprint.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
             Assert.That(moonBlueprint.RiverPath, Is.Empty);
         }
+
+        TileAssetDescriptor[] manifest32x32Earth = ShowcaseAssetManifest.CreateCanonical32x32Earth();
+        AssetValidationResult validation32x32Earth = AssetManifestValidator.Validate(manifest32x32Earth);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(validation32x32Earth.IsValid, Is.True);
+            Assert.That(validation32x32Earth.Errors, Is.Empty);
+            Assert.That(manifest32x32Earth.All(static a => !a.IsProceduralPlaceholder), Is.True);
+            Assert.That(manifest32x32Earth.Any(a => a.RelativePath.Contains("terrain_wegC_32x32_earth.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest32x32Earth.Any(a => a.RelativePath.Contains("res_tea_terraces.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest32x32Earth.Any(a => a.RelativePath.Contains("res_obsidian_spires.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest32x32Earth.Any(a => a.RelativePath.Contains("wildlife_butterfly.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest32x32Earth.Any(a => a.RelativePath.Contains("wildlife_seagull.glb", StringComparison.Ordinal)), Is.True);
+        }
     }
 }

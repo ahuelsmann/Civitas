@@ -137,6 +137,20 @@ void vertex() {
 			VERTEX.y += breath;
 			VERTEX.x *= (1.0 + breath * 1.8);
 		}
+	} else if (anim_mode == 7) {
+		// Articulated Coastal Crabs: lively sideways leg scuttling (activity=1) alternating with
+		// cheerful raised pincer waving while paused on wet sandy shores (idle=1)!
+		if (abs(limb_group) > 0.75) {
+			float scuttle = sin(t + VERTEX.z * 8.0) * limb_group * weight * activity;
+			VERTEX.x += scuttle * 0.095 * inst_amp;
+			VERTEX.y += max(0.0, scuttle) * 0.075 * inst_amp;
+		} else if (abs(limb_group - 0.5) < 0.25) {
+			float wave = sin(TIME * 5.6 + phase * 1.3 + sign(VERTEX.x) * 1.1);
+			VERTEX.y += (0.045 * idle + abs(wave) * 0.068 * mix(0.35, 1.0, idle)) * weight * inst_amp;
+			VERTEX.z += wave * 0.032 * weight * inst_amp;
+		} else {
+			VERTEX.y += sin(t * 2.0) * 0.012 * inst_amp * activity;
+		}
 	}
 }
 

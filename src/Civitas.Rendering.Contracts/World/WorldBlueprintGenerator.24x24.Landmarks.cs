@@ -124,6 +124,20 @@ public static partial class WorldBlueprintGenerator
             [new(4, 20)] = (BiomeKind.CoralReefAtoll, ElevationTier.L1Lowland, ResourceKind.Pearls, 0.08f),
             [new(20, 20)] = (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.Oil, 0.28f),
             [new(19, 21)] = (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.Crabs, 0.10f),
+
+            // Civitas #126 — 12 Expanded Landscape Archetypes represented on 24x24 Earth as well
+            [new(6, 2)] = (BiomeKind.FjordCliff, ElevationTier.L2Highland, ResourceKind.Amber, 0.66f),
+            [new(15, 2)] = (BiomeKind.IceCavern, ElevationTier.L2Highland, ResourceKind.Silver, 0.66f),
+            [new(11, 4)] = (BiomeKind.CraterLake, ElevationTier.L2Highland, ResourceKind.None, 0.50f),
+            [new(15, 5)] = (BiomeKind.EdelweissMeadow, ElevationTier.L2Highland, ResourceKind.Honey, 0.74f),
+            [new(7, 6)] = (BiomeKind.CedarHighland, ElevationTier.L2Highland, ResourceKind.Coffee, 0.70f),
+            [new(8, 6)] = (BiomeKind.HeatherMoor, ElevationTier.L1Lowland, ResourceKind.Honey, 0.30f),
+            [new(14, 7)] = (BiomeKind.TerracedHills, ElevationTier.L2Highland, ResourceKind.Tea, 0.66f),
+            [new(16, 8)] = (BiomeKind.ThermalSprings, ElevationTier.L1Lowland, ResourceKind.None, 0.32f),
+            [new(13, 12)] = (BiomeKind.MistyMoor, ElevationTier.L1Lowland, ResourceKind.Truffles, 0.16f),
+            [new(12, 14)] = (BiomeKind.CypressSwamp, ElevationTier.L1Lowland, ResourceKind.None, 0.15f),
+            [new(17, 13)] = (BiomeKind.RedCanyon, ElevationTier.L2Highland, ResourceKind.Copper, 0.90f),
+            [new(13, 19)] = (BiomeKind.ShellLagoon, ElevationTier.L1Lowland, ResourceKind.Pearls, 0.08f),
         };
     }
 
@@ -206,6 +220,20 @@ public static partial class WorldBlueprintGenerator
             [new(3, 17)] = (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.Crabs, 0.10f),
             [new(19, 20)] = (BiomeKind.CoralReefAtoll, ElevationTier.L1Lowland, ResourceKind.Pearls, 0.08f),
             [new(20, 21)] = (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.Oil, 0.28f),
+
+            // Civitas #126 — 12 Expanded Landscape Archetypes represented on 24x24 Kepler-442b
+            [new(8, 2)] = (BiomeKind.FjordCliff, ElevationTier.L2Highland, ResourceKind.Amber, 0.66f),
+            [new(15, 2)] = (BiomeKind.IceCavern, ElevationTier.L2Highland, ResourceKind.Silver, 0.66f),
+            [new(12, 4)] = (BiomeKind.CraterLake, ElevationTier.L2Highland, ResourceKind.None, 0.50f),
+            [new(11, 5)] = (BiomeKind.EdelweissMeadow, ElevationTier.L2Highland, ResourceKind.Honey, 0.74f),
+            [new(9, 6)] = (BiomeKind.CedarHighland, ElevationTier.L2Highland, ResourceKind.Coffee, 0.70f),
+            [new(14, 6)] = (BiomeKind.HeatherMoor, ElevationTier.L1Lowland, ResourceKind.Honey, 0.30f),
+            [new(15, 8)] = (BiomeKind.TerracedHills, ElevationTier.L2Highland, ResourceKind.Tea, 0.66f),
+            [new(16, 9)] = (BiomeKind.ThermalSprings, ElevationTier.L1Lowland, ResourceKind.None, 0.32f),
+            [new(14, 12)] = (BiomeKind.MistyMoor, ElevationTier.L1Lowland, ResourceKind.Truffles, 0.16f),
+            [new(13, 13)] = (BiomeKind.CypressSwamp, ElevationTier.L1Lowland, ResourceKind.None, 0.15f),
+            [new(6, 11)] = (BiomeKind.RedCanyon, ElevationTier.L2Highland, ResourceKind.Copper, 0.90f),
+            [new(14, 18)] = (BiomeKind.ShellLagoon, ElevationTier.L1Lowland, ResourceKind.Pearls, 0.08f),
         };
     }
 }

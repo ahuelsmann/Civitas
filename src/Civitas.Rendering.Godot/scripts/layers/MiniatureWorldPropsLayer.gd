@@ -27,6 +27,10 @@ const NON_BLOCKING_BATCH_KEYS := {
 	"res_spice_blossoms": true,
 	"flora_giant_fern": true,
 	"flora_exotic_orchids": true,
+	"heather_tuft": true,
+	"edelweiss_alpine": true,
+	"res_tea_terraces": true,
+	"res_truffle_mounds": true,
 }
 const NO_SHADOW_BATCH_KEYS := {
 	"wheat_stalk": true,
@@ -62,6 +66,17 @@ const NO_SHADOW_BATCH_KEYS := {
 	"flora_giant_fern": true,
 	"flora_exotic_orchids": true,
 	"flora_liana_canopy": true,
+	"res_tea_terraces": true,
+	"res_coffee_shrubs": true,
+	"res_cocoa_pods": true,
+	"res_silk_cocoons": true,
+	"res_salt_crystals": true,
+	"res_obsidian_spires": true,
+	"res_truffle_mounds": true,
+	"res_ivory_tusks": true,
+	"heather_tuft": true,
+	"edelweiss_alpine": true,
+	"ice_arch": true,
 }
 
 var foliage_materials: Array[ShaderMaterial] = []
@@ -87,6 +102,15 @@ var _fish_mms: Array[Dictionary] = []
 var _fish_orbits: Array[Dictionary] = []
 var _tuna_mms: Array[Dictionary] = []
 var _tuna_orbits: Array[Dictionary] = []
+var _butterfly_mms: Array[Dictionary] = []
+var _butterfly_mmi_nodes: Array[MultiMeshInstance3D] = []
+var _butterfly_arcs: Array[Dictionary] = []
+var _seagull_mms: Array[Dictionary] = []
+var _seagull_orbits: Array[Dictionary] = []
+var _splash_ring_mm: MultiMesh
+var _splash_ring_anchors: Array[Dictionary] = []
+var _thermal_ring_mm: MultiMesh
+var _thermal_ring_anchors: Array[Dictionary] = []
 var _wildlife_groups: Array[Dictionary] = []
 
 
@@ -154,7 +178,7 @@ func restore_leckerbissen_materials(parent: Node3D) -> void:
 					mmi.material_override = null
 
 
-func update(elapsed_time: float) -> void:
+func update(elapsed_time: float, is_day: bool = true) -> void:
 	var dt := 0.0
 	if _last_update_time >= 0.0:
 		dt = clampf(elapsed_time - _last_update_time, 0.0, 0.06)
@@ -222,9 +246,16 @@ func update(elapsed_time: float) -> void:
 			var z := center.z + sin(ang) * rad
 			var vx := -sin(ang) * rad
 			var vz := cos(ang) * rad
+			# Periodic gentle silver-fish parabolic leap arc above waves!
+			var leap_cycle := fposmod(elapsed_time * 0.24 + float(f["phase"]) * 0.7, 1.0)
+			var leap_h := 0.0
+			var leap_pitch := 0.0
+			if leap_cycle < 0.22:
+				var lt := leap_cycle / 0.22
+				leap_h = sin(lt * PI) * 0.42
+				leap_pitch = -cos(lt * PI) * 0.55
 			var bob := sin(elapsed_time * 2.2 + f["phase"]) * 0.015
-			# Strictly underwater beneath WATER_Y so fish never hover above waves
-			var xf := Transform3D(Basis.from_euler(Vector3(0.0, atan2(vx, vz) - PI * 0.5, 0.0)).scaled(Vector3.ONE * float(f["scale"])), Vector3(x, WATER_Y - 0.05 + bob, z))
+			var xf := Transform3D(Basis.from_euler(Vector3(leap_pitch, atan2(vx, vz) - PI * 0.5, 0.0)).scaled(Vector3.ONE * float(f["scale"])), Vector3(x, WATER_Y - 0.05 + bob + leap_h, z))
 			for part in _fish_mms:
 				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
 
@@ -238,10 +269,83 @@ func update(elapsed_time: float) -> void:
 			var z := center.z + sin(ang) * rad
 			var vx := -sin(ang) * rad
 			var vz := cos(ang) * rad
+			var leap_cycle := fposmod(elapsed_time * 0.19 + float(tn["phase"]) * 0.9, 1.0)
+			var leap_h := 0.0
+			var leap_pitch := 0.0
+			if leap_cycle < 0.20:
+				var lt := leap_cycle / 0.20
+				leap_h = sin(lt * PI) * 0.52
+				leap_pitch = -cos(lt * PI) * 0.60
 			var bob := sin(elapsed_time * 1.9 + tn["phase"]) * 0.018
-			var xf := Transform3D(Basis.from_euler(Vector3(0.0, atan2(vx, vz) - PI * 0.5, 0.0)).scaled(Vector3.ONE * float(tn["scale"])), Vector3(x, WATER_Y - 0.06 + bob, z))
+			var xf := Transform3D(Basis.from_euler(Vector3(leap_pitch, atan2(vx, vz) - PI * 0.5, 0.0)).scaled(Vector3.ONE * float(tn["scale"])), Vector3(x, WATER_Y - 0.06 + bob + leap_h, z))
 			for part in _tuna_mms:
 				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
+
+	# Civitas #126 — 1. Fluttering Meadow Butterflies (Day only, playful figure-8 arcs!)
+	for b_mmi in _butterfly_mmi_nodes:
+		if is_instance_valid(b_mmi):
+			b_mmi.visible = is_day
+	if is_day and not _butterfly_mms.is_empty():
+		for i in range(_butterfly_arcs.size()):
+			var bf: Dictionary = _butterfly_arcs[i]
+			var ph: float = bf["phase"]
+			var spd: float = bf["speed"]
+			var center: Vector3 = bf["center"]
+			var rad: float = bf["radius"]
+			var t_b := elapsed_time * spd + ph
+			var x := center.x + sin(t_b) * rad
+			var z := center.z + sin(t_b * 2.0) * rad * 0.55
+			var vx := cos(t_b) * rad * spd
+			var vz := cos(t_b * 2.0) * rad * 1.10 * spd
+			var gy := _loader_ref.terrain_height(x, z) if _loader_ref else center.y
+			var y := maxf(gy, WATER_Y) + 0.42 + sin(elapsed_time * 3.4 + ph * 2.1) * 0.20
+			var xf := Transform3D(Basis.from_euler(Vector3(sin(t_b * 2.0) * 0.14, atan2(vx, vz), cos(t_b) * 0.22)).scaled(Vector3.ONE * float(bf["scale"])), Vector3(x, y, z))
+			for part in _butterfly_mms:
+				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
+
+	# Civitas #126 — 2. Wheeling Coastal Seagulls (wide banking thermals over bays & fjords!)
+	if not _seagull_mms.is_empty():
+		for i in range(_seagull_orbits.size()):
+			var sg: Dictionary = _seagull_orbits[i]
+			var ph: float = sg["phase"]
+			var ang: float = ph + elapsed_time * float(sg["speed"])
+			var rx: float = sg["rx"]
+			var rz: float = sg["rz"]
+			var center: Vector3 = sg["center"]
+			var x := center.x + cos(ang) * rx
+			var z := center.z + sin(ang) * rz
+			var y := center.y + sin(ang * 1.5 + ph) * 0.55
+			var vx := -sin(ang) * rx
+			var vz := cos(ang) * rz
+			var bank := 0.28 if float(sg["speed"]) > 0.0 else -0.28
+			var xf := Transform3D(Basis.from_euler(Vector3(cos(ang * 1.5 + ph) * 0.08, atan2(vx, vz), bank)).scaled(Vector3.ONE * float(sg["scale"])), Vector3(x, y, z))
+			for part in _seagull_mms:
+				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
+
+	# Civitas #126 — 3. Expanding Leaping Fish & Breaching Whale Splash Rings (1 MultiMesh!)
+	if _splash_ring_mm != null:
+		for i in range(_splash_ring_anchors.size()):
+			var sr: Dictionary = _splash_ring_anchors[i]
+			var cycle := fposmod(elapsed_time * float(sr["rate"]) + float(sr["phase"]), 1.0)
+			var c: Vector3 = sr["center"]
+			var r_orbit: float = sr["orbit_r"]
+			var o_ang: float = float(sr["orbit_phase"]) + elapsed_time * float(sr["orbit_spd"])
+			var rx := c.x + cos(o_ang) * r_orbit
+			var rz := c.z + sin(o_ang) * r_orbit
+			var expand := 0.15 + cycle * float(sr["max_r"])
+			var pulse_y := sin(cycle * PI) * 0.16
+			var s_vis := expand if cycle < 0.65 else 0.001
+			_splash_ring_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(s_vis, maxf(pulse_y, 0.01), s_vis)), Vector3(rx, WATER_Y + 0.025, rz)))
+
+	# Civitas #126 — 4. Shimmering Thermal Spring Bubbles & Geyser Pulse Rings (1 MultiMesh!)
+	if _thermal_ring_mm != null:
+		for i in range(_thermal_ring_anchors.size()):
+			var tr: Dictionary = _thermal_ring_anchors[i]
+			var cycle := fposmod(elapsed_time * 0.42 + float(tr["phase"]), 1.0)
+			var c: Vector3 = tr["pos"]
+			var expand := 0.18 + cycle * float(tr["max_r"])
+			var h_s := sin(cycle * PI) * 0.22
+			_thermal_ring_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(expand, maxf(h_s, 0.01), expand)), Vector3(c.x, c.y + 0.04, c.z)))
 
 	# Civitas #119-Polish + Grand Visual Polish — Multi-Part Behavior Cycles (Walk <-> Graze, Dart <-> Hover, Hop <-> Sit)
 	# All sculpted .glb assets face strictly +Z and steer smoothly around all registered obstacles & water!
@@ -320,6 +424,12 @@ func update(elapsed_time: float) -> void:
 					y = maxf(gy - 0.02, WATER_Y - 0.05)
 					pitch = a_slope.x * 0.5
 					roll = sin(elapsed_time * 1.8 + ph) * 0.03 * activity + a_slope.y * 0.5
+				elif motion == "crab_scuttle":
+					# Articulated coastal crab scuttles sideways (+90 deg to travel heading) along wet sandy shores!
+					y = maxf(gy - 0.01, WATER_Y + 0.01)
+					yaw += PI * 0.5
+					pitch = a_slope.x * 0.6
+					roll = sin(elapsed_time * 11.0 + ph) * 0.06 * activity + a_slope.y * 0.6
 				else:
 					var gait_f: float = ag.get("gait_freq", 5.2)
 					var gait_amp: float = ag.get("gait_amp", 0.018)
@@ -357,6 +467,15 @@ func cleanup() -> void:
 	_fish_orbits.clear()
 	_tuna_mms.clear()
 	_tuna_orbits.clear()
+	_butterfly_mms.clear()
+	_butterfly_mmi_nodes.clear()
+	_butterfly_arcs.clear()
+	_seagull_mms.clear()
+	_seagull_orbits.clear()
+	_splash_ring_mm = null
+	_splash_ring_anchors.clear()
+	_thermal_ring_mm = null
+	_thermal_ring_anchors.clear()
 	_wildlife_groups.clear()
 	wheat_material = null
 
@@ -868,11 +987,12 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 		for tile in loader.tiles:
 			_populate_moon_tile(rng, loader, tile)
 		return
+	var is_32 := loader.width >= 28
 	var is_24 := loader.width >= 20
 	var is_large := loader.width >= 10
-	var tree_count := 15 if is_24 else (24 if is_large else 30)
-	var wheat_count := 78 if is_24 else (165 if is_large else 340)
-	var flower_count := 32 if is_24 else (62 if is_large else 110)
+	var tree_count := 9 if is_32 else (15 if is_24 else (24 if is_large else 30))
+	var wheat_count := 46 if is_32 else (78 if is_24 else (165 if is_large else 340))
+	var flower_count := 20 if is_32 else (32 if is_24 else (62 if is_large else 110))
 
 	for tile in loader.tiles:
 		var biome: String = tile["biome"]
@@ -961,6 +1081,30 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 				_populate_orchid_rainforest(rng, loader, cx, cz, tree_count - 2)
 			"fernJungle":
 				_populate_fern_jungle(rng, loader, cx, cz, tree_count - 3)
+			"redCanyon":
+				_populate_rocky_mesa(rng, loader, cx, cz)
+			"fjordCliff":
+				_populate_fjord_cliff(rng, loader, cx, cz)
+			"mistyMoor":
+				_populate_misty_moor(rng, loader, cx, cz)
+			"cypressSwamp":
+				_populate_cypress_swamp(rng, loader, cx, cz)
+			"cedarHighland":
+				_populate_overlapping_forest(rng, loader, cx, cz, "pine", tree_count, 1.15, 1.82, true)
+			"heatherMoor":
+				_populate_heather_moor(rng, loader, cx, cz, flower_count)
+			"terracedHills":
+				_populate_terraced_hills(rng, loader, cx, cz)
+			"iceCavern":
+				_populate_ice_cavern(rng, loader, cx, cz)
+			"thermalSprings":
+				_populate_geyser_basin(rng, loader, cx, cz)
+			"shellLagoon":
+				_populate_coral_reef_atoll(rng, loader, cx, cz)
+			"craterLake":
+				_populate_glacial_lake(rng, loader, cx, cz)
+			"edelweissMeadow":
+				_populate_edelweiss_meadow(rng, loader, cx, cz)
 
 		_populate_tile_resource(rng, loader, tile)
 
@@ -2152,8 +2296,8 @@ func _populate_salt_flats(rng: RandomNumberGenerator, loader: BlueprintLoader, c
 func _populate_volcanic_caldera(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
 	var s_vol := _glb_norm_scale(loader, "biome-volcanic-caldera", 1.0)
 	var base_y := loader.terrain_height(cx, cz)
-	var sc := rng.randf_range(3.2, 3.8) * s_vol
-	_queue_prop("volcanic_caldera", "biome-volcanic-caldera", _make_xform(Vector3(cx, base_y - 0.65, cz), rng.randf_range(0.0, TAU), Vector3(sc * 1.12, sc, sc * 1.12)))
+	var sc := rng.randf_range(3.9, 4.3) * s_vol
+	_queue_prop("volcanic_caldera", "biome-volcanic-caldera", _make_xform(Vector3(cx, base_y - 0.35, cz), rng.randf_range(0.0, TAU), Vector3(sc * 1.28, sc, sc * 1.28)))
 	var s_bas := _glb_norm_scale(loader, "biome-basalt-columns", 1.0)
 	for i in range(4):
 		var ang := (float(i) / 4.0) * TAU + rng.randf_range(-0.2, 0.2)
@@ -2208,6 +2352,167 @@ func _populate_chalk_cliffs(rng: RandomNumberGenerator, loader: BlueprintLoader,
 		_queue_prop("chalk_cliff", "biome-chalk-cliff", _make_xform(Vector3(px, py - 0.30 - _slope_sink(loader, px, pz, 0.65), pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.15, sc, sc)))
 
 
+# ---------------------------------------------------------------------------
+# Civitas #126 — 12 Expanded Landscape-Field Archetypes & 8 New 3D Resources
+# ---------------------------------------------------------------------------
+func _populate_fjord_cliff(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_cliff := _glb_norm_scale(loader, "geology-coastal-cliff", 1.0)
+	var s_pine := _glb_norm_scale(loader, "biome-pine-tree", 1.0)
+	for i in range(3):
+		var ang := (float(i) / 3.0) * TAU + rng.randf_range(-0.3, 0.3)
+		var rad := 0.35 if i == 0 else rng.randf_range(1.15, 1.95)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		if py < 0.08:
+			continue
+		var sc := (rng.randf_range(1.75, 2.25) if i == 0 else rng.randf_range(1.10, 1.55)) * s_cliff
+		_queue_prop("coastal_cliff", "geology-coastal-cliff", _make_xform(Vector3(px, py - 0.32 - _slope_sink(loader, px, pz, 0.55), pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.15, sc, sc)), {"*": _mat_cache["geology_coast"]})
+	for _p in range(5):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(1.0, 2.25)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		if py > 0.32:
+			var sc := rng.randf_range(0.82, 1.25) * s_pine
+			_queue_prop("pine", "biome-pine-tree", _make_xform(Vector3(px, py - 0.10, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc), {"leaf": _mat_cache["pine_leaf"], "bark": _mat_cache["bark_pine"]})
+
+
+func _populate_misty_moor(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_ht := _glb_norm_scale(loader, "biome-heather-tuft", 1.0)
+	var s_reed := _glb_norm_scale(loader, "biome-cattail-reed", 1.0)
+	var s_bm := _glb_norm_scale(loader, "biome-boulder-mossy", 1.0)
+	for _i in range(10):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(0.35, 2.25)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		if py > 0.08:
+			_queue_prop("heather_tuft", "biome-heather-tuft", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.28, 0.44) * s_ht)))
+	for _r in range(12):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(0.30, 2.15)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		_queue_prop("reed", "biome-cattail-reed", _make_xform(Vector3(px, maxf(py, WATER_Y) - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.28, 0.46) * s_reed)), {"*": _mat_cache["reed"]})
+	for _b in range(3):
+		var ang := rng.randf_range(0.0, TAU)
+		var px := cx + cos(ang) * rng.randf_range(0.6, 1.8)
+		var pz := cz + sin(ang) * rng.randf_range(0.6, 1.8)
+		var py := loader.terrain_height(px, pz)
+		if py > 0.06:
+			_queue_prop("boulder_mossy", "biome-boulder-mossy", _make_xform(Vector3(px, py - 0.08, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.26, 0.42) * s_bm)))
+
+
+func _populate_cypress_swamp(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_cyp := _glb_norm_scale(loader, "biome-cypress-swamp", 1.0)
+	var s_reed := _glb_norm_scale(loader, "biome-cattail-reed", 1.0)
+	for i in range(9):
+		var ang := (float(i) / 9.0) * TAU + rng.randf_range(-0.25, 0.25)
+		var rad := 0.30 if i == 0 else rng.randf_range(0.85, 2.25)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.80:
+			continue
+		var py := loader.terrain_height(px, pz)
+		var sc := rng.randf_range(1.15, 1.65) * s_cyp
+		_queue_prop("cypress_swamp", "biome-cypress-swamp", _make_xform(Vector3(px, maxf(py, WATER_Y - 0.04) - 0.06, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+	for _r in range(14):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(0.35, 2.20)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		_queue_prop("reed", "biome-cattail-reed", _make_xform(Vector3(px, maxf(py, WATER_Y) - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.28, 0.44) * s_reed)), {"*": _mat_cache["reed"]})
+
+
+func _populate_heather_moor(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+	var s_ht := _glb_norm_scale(loader, "biome-heather-tuft", 1.0)
+	var s_bm := _glb_norm_scale(loader, "biome-boulder-mossy", 1.0)
+	for _i in range(count):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := sqrt(rng.randf()) * 2.35
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.78:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14:
+			continue
+		var sc := rng.randf_range(0.30, 0.50) * s_ht
+		_queue_prop("heather_tuft", "biome-heather-tuft", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+	for _b in range(2):
+		var ang := rng.randf_range(0.0, TAU)
+		var px := cx + cos(ang) * rng.randf_range(0.8, 1.9)
+		var pz := cz + sin(ang) * rng.randf_range(0.8, 1.9)
+		var py := loader.terrain_height(px, pz)
+		if py > 0.18:
+			_queue_prop("boulder_mossy", "biome-boulder-mossy", _make_xform(Vector3(px, py - 0.08, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.24, 0.38) * s_bm)))
+
+
+func _populate_terraced_hills(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_tea := _glb_norm_scale(loader, "res-tea-terraces", 1.0)
+	var pivot := Vector2(cx + 0.50, cz - 2.25)
+	var row_radii: Array[float] = [1.05, 1.75, 2.45]
+	for ri in range(row_radii.size()):
+		var r_arc := row_radii[ri]
+		var steps := 5 + ri * 2
+		for si in range(steps):
+			var t := float(si) / float(maxi(steps - 1, 1))
+			var ang := lerpf(0.75, 2.38, t)
+			var px := pivot.x + cos(ang) * r_arc
+			var pz := pivot.y + sin(ang) * r_arc
+			if Vector2(px - cx, pz - cz).length() > 2.35 or loader.distance_to_river(px, pz) < 0.80:
+				continue
+			var py := loader.terrain_height(px, pz)
+			if py < 0.18:
+				continue
+			var sc := rng.randf_range(0.46, 0.62) * s_tea
+			_queue_prop("res_tea_terraces", "res-tea-terraces", _make_xform(Vector3(px, py - 0.10 - _slope_sink(loader, px, pz, 0.28), pz), ang + PI * 0.5, Vector3.ONE * sc))
+
+
+func _populate_ice_cavern(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_arch := _glb_norm_scale(loader, "biome-ice-arch", 1.0)
+	var s_ice := _glb_norm_scale(loader, "biome-glacier-spire", 1.0)
+	var base_y := loader.terrain_height(cx, cz)
+	var sc_a := rng.randf_range(1.65, 2.05) * s_arch
+	_queue_prop("ice_arch", "biome-ice-arch", _make_xform(Vector3(cx, base_y - 0.16 - _slope_sink(loader, cx, cz, 0.55), cz), rng.randf_range(0.0, TAU), Vector3.ONE * sc_a))
+	for i in range(4):
+		var ang := (float(i) / 4.0) * TAU + rng.randf_range(-0.3, 0.3)
+		var px := cx + cos(ang) * rng.randf_range(1.35, 2.25)
+		var pz := cz + sin(ang) * rng.randf_range(1.35, 2.25)
+		var py := loader.terrain_height(px, pz)
+		if py > 0.22:
+			_queue_prop("glacier_spire", "biome-glacier-spire", _make_xform(Vector3(px, py - 0.08, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.48, 0.84) * s_ice)), {"*": _mat_cache["ice_spire"]})
+
+
+func _populate_edelweiss_meadow(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	var s_ed := _glb_norm_scale(loader, "biome-edelweiss-alpine", 1.0)
+	var s_bm := _glb_norm_scale(loader, "biome-boulder-mossy", 1.0)
+	for _i in range(18):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := sqrt(rng.randf()) * 2.28
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.78:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.18:
+			continue
+		var sc := rng.randf_range(0.28, 0.44) * s_ed
+		_queue_prop("edelweiss_alpine", "biome-edelweiss-alpine", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+	for _b in range(3):
+		var ang := rng.randf_range(0.0, TAU)
+		var px := cx + cos(ang) * rng.randf_range(0.9, 2.1)
+		var pz := cz + sin(ang) * rng.randf_range(0.9, 2.1)
+		var py := loader.terrain_height(px, pz)
+		if py > 0.22:
+			_queue_prop("boulder_mossy", "biome-boulder-mossy", _make_xform(Vector3(px, py - 0.08, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.26, 0.44) * s_bm)))
+
+
 func _populate_tile_resource(rng: RandomNumberGenerator, loader: BlueprintLoader, tile: Dictionary) -> void:
 	var res: String = str(tile.get("resource", "none"))
 	if res == "none" or res == "wildWheat" or res == "wildWine" or res == "wine" or res == "marble" or res == "coralFish" or res == "goldOre" or res == "copperIron":
@@ -2215,8 +2520,8 @@ func _populate_tile_resource(rng: RandomNumberGenerator, loader: BlueprintLoader
 	var cx := float(tile["cx"])
 	var cz := float(tile["cz"])
 
-	if res == "fishShoal" or res == "tuna":
-		# Handled as gently circling animated marine wildlife in _spawn_living_wildlife()!
+	if res == "fishShoal" or res == "tuna" or res == "crabs":
+		# Handled as animated living coastal/marine wildlife in _spawn_living_wildlife()!
 		return
 
 	var res_asset := ""
@@ -2266,12 +2571,6 @@ func _populate_tile_resource(rng: RandomNumberGenerator, loader: BlueprintLoader
 			target_h = 0.56
 			count = 4
 			is_water_level = true
-		"crabs":
-			res_asset = "res-crabs-cluster"
-			batch_key = "res_crabs_cluster"
-			target_h = 0.46
-			count = 4
-			is_water_level = true
 		"amber":
 			res_asset = "res-amber-resin"
 			batch_key = "res_amber_resin"
@@ -2286,6 +2585,46 @@ func _populate_tile_resource(rng: RandomNumberGenerator, loader: BlueprintLoader
 			res_asset = "res-jade-outcrop"
 			batch_key = "res_jade_outcrop"
 			target_h = 0.84
+			count = 4
+		"tea":
+			res_asset = "res-tea-terraces"
+			batch_key = "res_tea_terraces"
+			target_h = 0.62
+			count = 4
+		"coffee":
+			res_asset = "res-coffee-shrubs"
+			batch_key = "res_coffee_shrubs"
+			target_h = 0.76
+			count = 4
+		"cocoa":
+			res_asset = "res-cocoa-pods"
+			batch_key = "res_cocoa_pods"
+			target_h = 0.88
+			count = 3
+		"silk":
+			res_asset = "res-silk-cocoons"
+			batch_key = "res_silk_cocoons"
+			target_h = 0.80
+			count = 3
+		"ivory":
+			res_asset = "res-ivory-tusks"
+			batch_key = "res_ivory_tusks"
+			target_h = 0.78
+			count = 3
+		"salt":
+			res_asset = "res-salt-crystals"
+			batch_key = "res_salt_crystals"
+			target_h = 0.72
+			count = 4
+		"obsidian":
+			res_asset = "res-obsidian-spires"
+			batch_key = "res_obsidian_spires"
+			target_h = 0.94
+			count = 4
+		"truffles":
+			res_asset = "res-truffle-mounds"
+			batch_key = "res_truffle_mounds"
+			target_h = 0.48
 			count = 4
 		"honey":
 			# Warm golden-amber wildflower honey clusters
@@ -2641,8 +2980,15 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 	# 5. Living Animal, Insect & Arachnid Kingdom (Calmer 1-2 per hex + Multi-Part Behavior Cycles!)
 	_spawn_kingdom_wildlife(container, loader, tile_animal_counts)
 
+	# 6. Civitas #126 — 4 New Living Micro-Animation Layers (< 4 extra draw calls total!):
+	#    a) Fluttering Meadow Butterflies (Day only, figure-8 arcs over wildflower/lavender/heather/edelweiss!)
+	#    b) Wheeling Coastal Seagulls (wide banking thermals over coastal bays, fjords & coral/shell lagoons!)
+	#    c) Expanding Leaping Fish & Breaching Whale Splash Rings (1 MultiMesh!)
+	#    d) Shimmering Thermal Spring Bubbles & Geyser Pulse Rings (1 MultiMesh!)
+	_spawn_scaling_126_animations(container, loader)
+
 	# Initialize frame-0 transforms so wildlife is positioned immediately on first render
-	update(0.0)
+	update(0.0, true)
 
 
 func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_animal_counts: Dictionary) -> void:
@@ -2767,6 +3113,14 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 			"r_min": 0.50, "r_max": 0.92, "spd_min": 0.32, "spd_max": 0.50, "gait_freq": 4.4, "gait_amp": 0.0,
 			"walk_min": 2.8, "walk_max": 4.2, "pause_min": 2.5, "pause_max": 3.8,
 		},
+		# --- Articulated Coastal Crabs (sideways scuttling + cheerful pincer waving on wet sandy beaches!) ---
+		{
+			"id": "res-crabs-cluster", "prefix": "ArticulatedCrab", "motion": "crab_scuttle", "anim_mode": 7,
+			"rough": 0.26, "metal": 0.05, "emit": 0.0, "anim_amp": 1.12, "animal_r": 0.18,
+			"biomes": ["coastalCove", "shellLagoon", "mangroveDelta"], "target_h": 0.24, "per_tile": 2, "max_total": 26 if is_24 else 8,
+			"r_min": 0.55, "r_max": 1.15, "spd_min": 0.32, "spd_max": 0.52, "gait_freq": 11.5, "gait_amp": 0.0,
+			"walk_min": 2.6, "walk_max": 4.2, "pause_min": 2.2, "pause_max": 3.6,
+		},
 	]
 
 	for spec in species_specs:
@@ -2858,8 +3212,8 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 					custom_data_list.append(Color(ph, gait_f, cust_amp, 1.0))
 					continue
 
-				var min_h := -0.05 if motion == "wade" else 0.14
-				var check_riv := (motion != "wade")
+				var min_h := -0.05 if motion == "wade" else (0.04 if motion == "crab_scuttle" else 0.14)
+				var check_riv := (motion != "wade" and motion != "crab_scuttle")
 				var spawn_pt := _find_clear_land_point(loader, cx, cz, 1.55, animal_r, rng, min_h, check_riv)
 				if is_nan(spawn_pt.x):
 					continue
@@ -2902,3 +3256,159 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 				"agents": agents,
 				"motion": motion,
 			})
+
+
+func _spawn_scaling_126_animations(container: Node3D, loader: BlueprintLoader) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = loader.seed_value + 12601
+	var is_32 := loader.width >= 28
+	var is_24 := loader.width >= 20
+
+	# 1. Fluttering Meadow Butterflies (Day only, figure-8 arcs over wildflower, lavender, heather & edelweiss!)
+	var bf_parts := _extract_glb_parts(loader, "wildlife-butterfly")
+	if not bf_parts.is_empty():
+		var s_bf := _glb_norm_scale(loader, "wildlife-butterfly", 0.24)
+		var max_bf := 42 if is_32 else (28 if is_24 else 10)
+		var bf_custom: Array[Color] = []
+		for tile in loader.tiles:
+			if _butterfly_arcs.size() >= max_bf:
+				break
+			var b: String = tile["biome"]
+			if b != "wildflowerMeadow" and b != "lavenderMeadow" and b != "heatherMoor" and b != "edelweissMeadow":
+				continue
+			var cx := float(tile["cx"])
+			var cz := float(tile["cz"])
+			var cy := loader.terrain_height(cx, cz)
+			for k in range(2):
+				if _butterfly_arcs.size() >= max_bf:
+					break
+				var ph := rng.randf_range(0.0, TAU)
+				_butterfly_arcs.append({
+					"center": Vector3(cx + rng.randf_range(-0.9, 0.9), cy, cz + rng.randf_range(-0.9, 0.9)),
+					"radius": rng.randf_range(0.75, 1.45),
+					"speed": rng.randf_range(0.72, 1.15),
+					"scale": s_bf * rng.randf_range(0.85, 1.25),
+					"phase": ph,
+				})
+				bf_custom.append(Color(ph, 18.0, 1.15, 1.0))
+		if not _butterfly_arcs.is_empty():
+			var bf_mat := _make_wildlife_anim_mat(1, 0.42, 0.0, 0.14, 1.20)
+			_butterfly_mms = _build_wildlife_multimeshes(container, "MeadowButterfly", bf_parts, _butterfly_arcs.size(), bf_mat, bf_custom)
+			for child in container.get_children():
+				if child is MultiMeshInstance3D and child.name.begins_with("MM_MeadowButterfly_"):
+					_butterfly_mmi_nodes.append(child as MultiMeshInstance3D)
+
+	# 2. Wheeling Coastal Seagulls (wide banking thermals over coastal bays, fjords, shell lagoons & coral reefs!)
+	var sg_parts := _extract_glb_parts(loader, "wildlife-seagull")
+	if not sg_parts.is_empty():
+		var s_sg := _glb_norm_scale(loader, "wildlife-seagull", 0.46)
+		var max_sg := 26 if is_32 else (16 if is_24 else 6)
+		var sg_custom: Array[Color] = []
+		var sg_idx := 0
+		for tile in loader.tiles:
+			if _seagull_orbits.size() >= max_sg:
+				break
+			var b: String = tile["biome"]
+			if b != "coastalCove" and b != "fjordCliff" and b != "shellLagoon" and b != "coralReefAtoll" and b != "coralLagoon":
+				continue
+			if (int(tile["q"]) + int(tile["r"])) % 2 != 0:
+				continue
+			var cx := float(tile["cx"])
+			var cz := float(tile["cz"])
+			var ph := rng.randf_range(0.0, TAU)
+			var dir_s := 1.0 if (sg_idx % 2 == 0) else -1.0
+			_seagull_orbits.append({
+				"center": Vector3(cx, 4.4 + float(sg_idx % 4) * 0.85, cz),
+				"rx": rng.randf_range(3.2, 5.2),
+				"rz": rng.randf_range(2.6, 4.4),
+				"speed": rng.randf_range(0.32, 0.48) * dir_s,
+				"scale": s_sg * rng.randf_range(0.88, 1.18),
+				"phase": ph,
+			})
+			sg_custom.append(Color(ph, 6.2, 0.92, 1.0))
+			sg_idx += 1
+		if not _seagull_orbits.is_empty():
+			var sg_mat := _make_wildlife_anim_mat(1, 0.50, 0.0, 0.0, 0.88)
+			_seagull_mms = _build_wildlife_multimeshes(container, "CoastalSeagull", sg_parts, _seagull_orbits.size(), sg_mat, sg_custom)
+
+	# 3. Expanding Splash Rings synced to Leaping Fish Shoals & Tuna Schools (1 MultiMesh = 1 draw call!)
+	for f in _fish_orbits:
+		_splash_ring_anchors.append({
+			"center": f["center"],
+			"orbit_r": f["radius"],
+			"orbit_spd": f["speed"],
+			"orbit_phase": f["phase"],
+			"phase": float(f["phase"]) * 0.7,
+			"rate": 0.24,
+			"max_r": 0.95,
+		})
+	for tn in _tuna_orbits:
+		_splash_ring_anchors.append({
+			"center": tn["center"],
+			"orbit_r": tn["radius"],
+			"orbit_spd": tn["speed"],
+			"orbit_phase": tn["phase"],
+			"phase": float(tn["phase"]) * 0.9,
+			"rate": 0.19,
+			"max_r": 1.20,
+		})
+	if not _splash_ring_anchors.is_empty():
+		var splash_torus := TorusMesh.new()
+		splash_torus.inner_radius = 0.76
+		splash_torus.outer_radius = 1.00
+		splash_torus.rings = 16
+		splash_torus.ring_segments = 6
+		var splash_mat := StandardMaterial3D.new()
+		splash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		splash_mat.albedo_color = Color(0.88, 0.97, 1.00, 0.52)
+		splash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		splash_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		_splash_ring_mm = MultiMesh.new()
+		_splash_ring_mm.transform_format = MultiMesh.TRANSFORM_3D
+		_splash_ring_mm.mesh = splash_torus
+		_splash_ring_mm.instance_count = _splash_ring_anchors.size()
+		var splash_mmi := MultiMeshInstance3D.new()
+		splash_mmi.name = "MM_OceanSplashRings"
+		splash_mmi.multimesh = _splash_ring_mm
+		splash_mmi.material_override = splash_mat
+		splash_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		container.add_child(splash_mmi)
+
+	# 4. Shimmering Thermal Spring Bubbles & Geyser Pulse Rings (1 MultiMesh = 1 draw call!)
+	for tile in loader.tiles:
+		var b: String = tile["biome"]
+		if b != "geyserBasin" and b != "thermalSprings":
+			continue
+		var cx := float(tile["cx"])
+		var cz := float(tile["cz"])
+		var cy := maxf(loader.terrain_height(cx, cz), 0.14)
+		for k in range(3):
+			_thermal_ring_anchors.append({
+				"pos": Vector3(cx + rng.randf_range(-0.9, 0.9), cy, cz + rng.randf_range(-0.9, 0.9)),
+				"phase": float(k) / 3.0 + rng.randf_range(0.0, 0.2),
+				"max_r": rng.randf_range(0.65, 1.15),
+			})
+	if not _thermal_ring_anchors.is_empty():
+		var therm_torus := TorusMesh.new()
+		therm_torus.inner_radius = 0.68
+		therm_torus.outer_radius = 1.00
+		therm_torus.rings = 14
+		therm_torus.ring_segments = 6
+		var therm_mat := StandardMaterial3D.new()
+		therm_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		therm_mat.albedo_color = Color(0.42, 0.92, 0.96, 0.56)
+		therm_mat.emission_enabled = true
+		therm_mat.emission = Color(0.28, 0.86, 0.94)
+		therm_mat.emission_energy_multiplier = 1.4
+		therm_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		therm_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		_thermal_ring_mm = MultiMesh.new()
+		_thermal_ring_mm.transform_format = MultiMesh.TRANSFORM_3D
+		_thermal_ring_mm.mesh = therm_torus
+		_thermal_ring_mm.instance_count = _thermal_ring_anchors.size()
+		var therm_mmi := MultiMeshInstance3D.new()
+		therm_mmi.name = "MM_ThermalSpringShimmerRings"
+		therm_mmi.multimesh = _thermal_ring_mm
+		therm_mmi.material_override = therm_mat
+		therm_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		container.add_child(therm_mmi)
