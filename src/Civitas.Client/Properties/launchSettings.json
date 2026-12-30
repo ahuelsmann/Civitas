@@ -1,15 +1,21 @@
 {
   "profiles": {
-    "Godot 4 (Play)": {
+    "Civitas 3 — Weg C & 3-Layer (Play)": {
+      "commandName": "Executable",
+      "executablePath": "$(GodotExecutable)",
+      "commandLineArgs": "--path ../Civitas.Rendering.Godot",
+      "workingDirectory": "."
+    },
+    "Civitas 3 — Weg C & 3-Layer (Editor)": {
+      "commandName": "Executable",
+      "executablePath": "$(GodotExecutable)",
+      "commandLineArgs": "--editor --path ../Civitas.Rendering.Godot",
+      "workingDirectory": "."
+    },
+    "Civitas 1 Legacy (Play)": {
       "commandName": "Executable",
       "executablePath": "$(GodotExecutable)",
       "commandLineArgs": "--path . --verbose",
-      "workingDirectory": "."
-    },
-    "Godot 4 (Editor)": {
-      "commandName": "Executable",
-      "executablePath": "$(GodotExecutable)",
-      "commandLineArgs": "--editor --path .",
       "workingDirectory": "."
     }
   }
