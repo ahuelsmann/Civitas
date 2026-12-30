@@ -14,7 +14,8 @@ var world_env: WorldEnvironment
 var cam_attrs: CameraAttributesPractical
 
 var _is_large_map: bool = true
-var _clouds: Array[Dictionary] = []
+var _cloud_mm: MultiMesh
+var _cloud_instances: Array[Dictionary] = []
 var _pollen_mm: MultiMesh
 var _pollen_seeds: Array[Dictionary] = []
 
@@ -28,7 +29,7 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	sun.light_color = Color(1.0, 0.87, 0.78) if is_exoplanet else Color(1.0, 0.95, 0.85)
 	sun.light_energy = 1.58 if is_exoplanet else 1.64
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if _is_large_map else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 96.0 if _is_large_map else 54.0
 	sun.shadow_bias = 0.028
 	sun.shadow_normal_bias = 0.72
@@ -133,9 +134,7 @@ func update_dof_for_shot(preset_name: String) -> void:
 			cam_attrs.dof_blur_far_enabled = true
 			cam_attrs.dof_blur_far_distance = 108.0
 			cam_attrs.dof_blur_far_transition = 45.0
-			cam_attrs.dof_blur_near_enabled = true
-			cam_attrs.dof_blur_near_distance = 42.0
-			cam_attrs.dof_blur_near_transition = 18.0
+			cam_attrs.dof_blur_near_enabled = false
 			cam_attrs.dof_blur_amount = 0.052
 		else:
 			cam_attrs.dof_blur_far_enabled = true
@@ -198,14 +197,13 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 		omat.set_shader_parameter("cloud_drift_speed", 0.24)
 
 	# 3. Soften Swamp Water to cohesive misty pastel sage-teal (or violet-indigo on Exoplanet)
-	for child in parent.get_children():
-		if child is MeshInstance3D and child.name.begins_with("SwampWater_"):
-			var smat := StandardMaterial3D.new()
-			smat.albedo_color = Color(0.18, 0.16, 0.46, 1.0) if is_exoplanet else Color(0.16, 0.44, 0.44, 1.0)
-			smat.roughness = 0.44
-			smat.metallic = 0.0
-			smat.metallic_specular = 0.22
-			(child as MeshInstance3D).material_override = smat
+	if terrain_water and is_instance_valid(terrain_water.swamp_water_mmi):
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = Color(0.18, 0.16, 0.46, 1.0) if is_exoplanet else Color(0.16, 0.44, 0.44, 1.0)
+		smat.roughness = 0.44
+		smat.metallic = 0.0
+		smat.metallic_specular = 0.22
+		terrain_water.swamp_water_mmi.material_override = smat
 
 	# 4. Unify Foliage, Cherry Blossoms, Wheat, Vineyard, Flowers, Gold, Marble & Ice
 	var wegC_foliage_shader: Shader = load("res://shaders/wegC_foliage.gdshader")
@@ -320,14 +318,19 @@ func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
 
 
 func update(elapsed_time: float) -> void:
-	for c in _clouds:
-		var node: Node3D = c["node"]
-		var base_pos: Vector3 = c["base_pos"]
-		var speed: float = c["speed"]
-		var phase: float = c["phase"]
-		var drift_x := fmod(elapsed_time * speed + phase * 8.0, 72.0) - 36.0
-		var bob_y := sin(elapsed_time * 0.45 + phase) * 0.20
-		node.position = Vector3(base_pos.x + drift_x * 0.16, base_pos.y + bob_y, base_pos.z + sin(elapsed_time * 0.25 + phase) * 0.6)
+	if _cloud_mm:
+		for i in range(_cloud_instances.size()):
+			var c: Dictionary = _cloud_instances[i]
+			var base_pos: Vector3 = c["base_pos"]
+			var speed: float = c["speed"]
+			var phase: float = c["phase"]
+			var c_scale: float = c["cloud_scale"]
+			var puff_off: Vector3 = c["puff_offset"]
+			var puff_sc: Vector3 = c["puff_scale_v"]
+			var drift_x := fmod(elapsed_time * speed + phase * 8.0, 72.0) - 36.0
+			var bob_y := sin(elapsed_time * 0.45 + phase) * 0.20
+			var cloud_pos := Vector3(base_pos.x + drift_x * 0.16, base_pos.y + bob_y, base_pos.z + sin(elapsed_time * 0.25 + phase) * 0.6)
+			_cloud_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(puff_sc * c_scale), cloud_pos + puff_off * c_scale))
 
 	if _pollen_mm:
 		for i in range(_pollen_seeds.size()):
@@ -344,10 +347,13 @@ func update(elapsed_time: float) -> void:
 
 
 func cleanup() -> void:
-	_clouds.clear()
+	_cloud_instances.clear()
+	_cloud_mm = null
 	_pollen_seeds.clear()
 	_pollen_mm = null
-	if is_instance_valid(world_env) and world_env.get_parent() == null:
+	if is_instance_valid(world_env):
+		if world_env.get_parent() != null:
+			world_env.get_parent().remove_child(world_env)
 		world_env.free()
 	sun = null
 	sky_fill = null
@@ -359,11 +365,19 @@ func detach(parent: Node3D, cam: Camera3D = null) -> void:
 	if cam != null and cam.attributes == cam_attrs:
 		cam.attributes = null
 	if is_instance_valid(sun):
-		sun.queue_free()
+		if sun.get_parent() == null:
+			sun.free()
+		else:
+			sun.queue_free()
 	if is_instance_valid(sky_fill):
-		sky_fill.queue_free()
+		if sky_fill.get_parent() == null:
+			sky_fill.free()
+		else:
+			sky_fill.queue_free()
 	if is_instance_valid(world_env):
-		world_env.queue_free()
+		if world_env.get_parent() != null:
+			world_env.get_parent().remove_child(world_env)
+		world_env.free()
 	var clouds_node := parent.get_node_or_null("WegC_SoftDriftingClouds")
 	if is_instance_valid(clouds_node):
 		clouds_node.queue_free()
@@ -416,10 +430,6 @@ func _make_stylized_stone_mat(base_c: Color, top_c: Color) -> ShaderMaterial:
 
 
 func _spawn_drifting_clouds(parent: Node3D, loader: BlueprintLoader) -> void:
-	var cloud_container := Node3D.new()
-	cloud_container.name = "WegC_SoftDriftingClouds"
-	parent.add_child(cloud_container)
-
 	var cloud_mat := StandardMaterial3D.new()
 	cloud_mat.albedo_color = Color(0.98, 0.98, 1.00, 1.0)
 	cloud_mat.roughness = 0.96
@@ -454,30 +464,38 @@ func _spawn_drifting_clouds(parent: Node3D, loader: BlueprintLoader) -> void:
 	]
 	var puff_scales := [1.15, 0.86, 0.92, 0.78, 0.82]
 
-	for ci in range(cloud_specs.size()):
-		var spec: Dictionary = cloud_specs[ci]
-		var cloud_root := Node3D.new()
-		cloud_root.name = "SoftCloud_%d" % ci
-		cloud_root.position = spec["pos"]
-		cloud_root.scale = Vector3.ONE * float(spec["scale"])
-		cloud_container.add_child(cloud_root)
+	# Batch all cloud puffs into 1 single MultiMeshInstance3D (1 draw call instead of 30!)
+	_cloud_instances.clear()
+	_cloud_mm = MultiMesh.new()
+	_cloud_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_cloud_mm.mesh = puff_mesh
+	_cloud_mm.instance_count = cloud_specs.size() * puff_offsets.size()
 
+	var idx := 0
+	for spec in cloud_specs:
+		var base_pos: Vector3 = spec["pos"]
+		var c_scale: float = float(spec["scale"])
 		for pi in range(puff_offsets.size()):
-			var mi := MeshInstance3D.new()
-			mi.mesh = puff_mesh
-			mi.material_override = cloud_mat
-			mi.position = puff_offsets[pi]
 			var ps: float = puff_scales[pi]
-			mi.scale = Vector3(ps * 1.25, ps * 0.65, ps * 1.05)
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			cloud_root.add_child(mi)
+			var puff_sc := Vector3(ps * 1.25, ps * 0.65, ps * 1.05)
+			var puff_off: Vector3 = puff_offsets[pi]
+			_cloud_instances.append({
+				"base_pos": base_pos,
+				"cloud_scale": c_scale,
+				"speed": float(spec["speed"]),
+				"phase": float(spec["phase"]),
+				"puff_offset": puff_off,
+				"puff_scale_v": puff_sc,
+			})
+			_cloud_mm.set_instance_transform(idx, Transform3D(Basis.IDENTITY.scaled(puff_sc * c_scale), base_pos + puff_off * c_scale))
+			idx += 1
 
-		_clouds.append({
-			"node": cloud_root,
-			"base_pos": spec["pos"],
-			"speed": spec["speed"],
-			"phase": spec["phase"],
-		})
+	var cloud_mmi := MultiMeshInstance3D.new()
+	cloud_mmi.name = "WegC_SoftDriftingClouds"
+	cloud_mmi.multimesh = _cloud_mm
+	cloud_mmi.material_override = cloud_mat
+	cloud_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(cloud_mmi)
 
 
 func _spawn_golden_pollen_motes(parent: Node3D, loader: BlueprintLoader) -> void:

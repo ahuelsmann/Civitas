@@ -264,9 +264,55 @@ func _set_surface_active(enabled: bool) -> void:
 func _switch_planet(planet_key: String) -> void:
 	var norm := "kepler" if planet_key.strip_edges().to_lower().begins_with("kepler") else "earth"
 	_active_planet = norm
+	_reload_surface_blueprint_if_needed(_active_planet, "tinyglade")
 	_apply_surface_style("tinyglade", _active_planet == "kepler")
 	if _active_layer == "surface":
 		_refresh_surface_hud()
+
+
+func _reload_surface_blueprint_if_needed(planet_key: String, style_key: String) -> void:
+	var target_bp := DEFAULT_BLUEPRINT_EARTH
+	if planet_key == "kepler":
+		target_bp = DEFAULT_BLUEPRINT_KEPLER
+	elif style_key == "leckerbissen":
+		target_bp = DEFAULT_BLUEPRINT_LECKERBISSEN
+
+	if target_bp == _blueprint_path:
+		return
+
+	if not _loader.load_all(target_bp):
+		push_error("[CivitasFrameworkHost] Failed to reload surface blueprint '%s'." % target_bp)
+		return
+	_blueprint_path = target_bp
+
+	# Rebuild surface geometry & props cleanly from the newly loaded planet blueprint
+	if _wegC:
+		_wegC.detach(_surface_root, _cam_hud.cam if _cam_hud else null)
+		_wegC = null
+	if _style:
+		_style.detach()
+		_style = null
+	if _terrain_water:
+		_terrain_water.cleanup()
+	if _props:
+		_props.cleanup()
+
+	for child in _surface_root.get_children():
+		if _cam_hud and (child == _cam_hud.cam or child == _cam_hud._hud_layer):
+			continue
+		child.queue_free()
+
+	_terrain_water = TerrainAndWaterLayerScript.new()
+	_terrain_water.build(_surface_root, _loader)
+
+	_props = MiniatureWorldPropsLayerScript.new()
+	_props.build(_surface_root, _loader)
+
+	if _cam_hud:
+		_cam_hud._loader = _loader
+		_cam_hud._terrain_mat = _terrain_water.terrain_mat
+		_cam_hud._selected_tile = {}
+		_cam_hud.refresh_hud()
 
 
 func _toggle_hex_grid() -> void:
@@ -278,9 +324,7 @@ func _toggle_hex_grid() -> void:
 
 func _apply_surface_style(style_key: String, is_exoplanet: bool) -> void:
 	var normalized := style_key.strip_edges().to_lower()
-	if normalized == "wegc" or normalized == "tinyglade-stylized":
-		normalized = "tinyglade"
-	elif normalized == "miniature-worlds-leckerbissen":
+	if normalized == "leckerbissen" or normalized == "miniature-worlds-leckerbissen":
 		normalized = "leckerbissen"
 	else:
 		normalized = "tinyglade"
@@ -293,8 +337,12 @@ func _apply_surface_style(style_key: String, is_exoplanet: bool) -> void:
 		_style.detach()
 		_style = null
 
+	# TAA + FXAA + FSR 1.0 are configured in project.godot; keep MSAA disabled in both styles for Release 60 FPS!
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+
 	if _active_style == "tinyglade":
-		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+		if _loader and not is_exoplanet:
+			_loader.set_active_style_profile("tinyglade")
 		if _terrain_water:
 			_terrain_water.restore_leckerbissen_materials(_loader)
 		if _props:
@@ -313,7 +361,8 @@ func _apply_surface_style(style_key: String, is_exoplanet: bool) -> void:
 			_wegC.attach_tilt_shift_dof(_cam_hud.cam)
 			_wegC.update_dof_for_shot(_cam_hud.active_preset)
 	else:
-		get_viewport().msaa_3d = Viewport.MSAA_2X
+		if _loader:
+			_loader.set_active_style_profile("leckerbissen")
 		if _terrain_water:
 			_terrain_water.restore_leckerbissen_materials(_loader)
 		if _props:
@@ -329,14 +378,19 @@ func _apply_surface_style(style_key: String, is_exoplanet: bool) -> void:
 			_props.wheat_material
 		)
 
-	if _active_layer != "surface":
+	if _cam_hud:
+		_cam_hud.refresh_hud()
+	if _active_layer == "surface":
+		_refresh_surface_hud()
+	else:
 		_set_surface_active(false)
 
 
 func _refresh_surface_hud() -> void:
 	if _zoom_hud == null:
 		return
-	var title := "KEPLER-442B — 12x12 EXOPLANET (WEG C)" if _active_planet == "kepler" else "ERDE — 12x12 PLANETEN-OBERFLÄCHE (WEG C)"
+	var style_tag := "LECKERBISSEN" if _active_style == "leckerbissen" else "WEG C"
+	var title := "KEPLER-442B — 12x12 EXOPLANET (%s)" % style_tag if _active_planet == "kepler" else "ERDE — 12x12 PLANETEN-OBERFLÄCHE (%s)" % style_tag
 	var grid_on: bool = bool(_cam_hud.hex_grid_enabled) if _cam_hud else false
 	_zoom_hud.set_layer_state("surface", _active_planet, title, grid_on)
 
@@ -392,6 +446,7 @@ func _on_system_planet_selected(planet: Dictionary) -> void:
 func _on_system_planet_land(planet: Dictionary) -> void:
 	var surf_id := str(planet.get("surfaceBlueprintId", "earth"))
 	_active_planet = "kepler" if surf_id == "kepler" else "earth"
+	_reload_surface_blueprint_if_needed(_active_planet, "tinyglade")
 	_apply_surface_style("tinyglade", _active_planet == "kepler")
 	_switch_layer("surface")
 

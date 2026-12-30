@@ -32,7 +32,7 @@ func build_environment(parent: Node3D, loader: BlueprintLoader) -> void:
 	sun.light_color = sun_col
 	sun.light_energy = sun_energy
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if loader.width >= 10 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 115.0 if loader.width >= 10 else 58.0
 	sun.shadow_bias = 0.025
 	sun.shadow_normal_bias = 0.68
@@ -79,18 +79,18 @@ func build_environment(parent: Node3D, loader: BlueprintLoader) -> void:
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = clampf(sat_boost, 1.04, 1.22)
 
-	# Forward+ SSAO + SSIL + SSR
+	# Forward+ SSAO + SSIL (5x5 only) + SSR tuned for Release 60 FPS on iGPU
 	env.ssao_enabled = true
 	env.ssao_radius = 1.15
 	env.ssao_intensity = 1.45
 	env.ssao_power = 1.35
 
-	env.ssil_enabled = true
+	env.ssil_enabled = not (loader.width >= 10)
 	env.ssil_radius = 1.8
 	env.ssil_intensity = 0.44
 
 	env.ssr_enabled = true
-	env.ssr_max_steps = 28
+	env.ssr_max_steps = 16 if loader.width >= 10 else 20
 	env.ssr_fade_in = 0.14
 	env.ssr_fade_out = 1.6
 	env.ssr_depth_tolerance = 0.28
@@ -167,11 +167,19 @@ func apply_profile_to_shaders(
 
 func detach() -> void:
 	if is_instance_valid(sun):
-		sun.queue_free()
+		if sun.get_parent() == null:
+			sun.free()
+		else:
+			sun.queue_free()
 	if is_instance_valid(sky_fill):
-		sky_fill.queue_free()
+		if sky_fill.get_parent() == null:
+			sky_fill.free()
+		else:
+			sky_fill.queue_free()
 	if is_instance_valid(world_env):
-		world_env.queue_free()
+		if world_env.get_parent() != null:
+			world_env.get_parent().remove_child(world_env)
+		world_env.free()
 	sun = null
 	sky_fill = null
 	world_env = null

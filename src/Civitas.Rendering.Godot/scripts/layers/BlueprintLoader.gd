@@ -50,6 +50,7 @@ var style_profile: Dictionary = {}
 var _style_profiles_cache: Dictionary = {} # "tinyglade" / "leckerbissen" -> Dictionary
 var asset_manifest: Array[Dictionary] = []
 var asset_paths_by_id: Dictionary = {} # assetId -> "res://..."
+var asset_licenses_by_id: Dictionary = {} # assetId -> normalized allowed license
 var tiles: Array[Dictionary] = []
 var tile_map: Dictionary = {} # "q,r" -> Dictionary
 var river_path: Array[Vector2i] = []
@@ -155,10 +156,16 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 	return true
 
 
-func resolve_asset(asset_id: String, fallback: String = "") -> String:
-	if asset_paths_by_id.has(asset_id):
+func resolve_asset(asset_id: String) -> String:
+	if asset_paths_by_id.has(asset_id) and asset_licenses_by_id.has(asset_id):
 		return str(asset_paths_by_id[asset_id])
-	return fallback
+	push_error("[BlueprintLoader] Strict Asset-Manifest Gate: asset '%s' is missing from validated manifest or lacks an allowed license (CC0 / AuthoredOriginal)." % asset_id)
+	return ""
+
+
+func _is_allowed_license(raw_license: String) -> bool:
+	var norm := raw_license.strip_edges().to_lower().replace(" ", "").replace("-", "").replace("_", "")
+	return norm == "cc0" or norm == "cc0publicdomain" or norm == "cc01.0" or norm == "cc010" or norm == "authoredoriginal"
 
 
 func get_style_profile_for(style_key: String) -> Dictionary:
@@ -191,6 +198,7 @@ func set_active_style_profile(style_key: String) -> Dictionary:
 func _validate_and_load_asset_manifest(bp: Dictionary, blueprint_path: String) -> bool:
 	asset_manifest.clear()
 	asset_paths_by_id.clear()
+	asset_licenses_by_id.clear()
 	var raw_manifest: Variant = bp.get("assetManifest", bp.get("asset_manifest", null))
 	if not (raw_manifest is Array) or (raw_manifest as Array).is_empty():
 		push_error("[BlueprintLoader] Asset manifest missing or empty in %s (Zero Procedural Placeholders gate)." % blueprint_path)
@@ -228,12 +236,17 @@ func _validate_and_load_asset_manifest(bp: Dictionary, blueprint_path: String) -
 		var prov_dict: Dictionary = prov
 		var source_name := str(prov_dict.get("sourceName", prov_dict.get("source_name", ""))).strip_edges()
 		var author := str(prov_dict.get("author", "")).strip_edges()
+		var license_str := str(prov_dict.get("license", "")).strip_edges()
 		if source_name.is_empty() or author.is_empty():
 			push_error("[BlueprintLoader] Asset '%s' has incomplete provenance (sourceName/author) in %s." % [asset_id, blueprint_path])
+			return false
+		if not _is_allowed_license(license_str):
+			push_error("[BlueprintLoader] REJECTED asset '%s' in %s: license '%s' is not in allowed set (CC0 / AuthoredOriginal)." % [asset_id, blueprint_path, license_str])
 			return false
 
 		asset_manifest.append(entry)
 		asset_paths_by_id[asset_id] = "res://" + rel_path
+		asset_licenses_by_id[asset_id] = license_str
 
 	return true
 

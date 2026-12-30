@@ -6,6 +6,12 @@
       "commandLineArgs": "--path ../Civitas.Rendering.Godot",
       "workingDirectory": "."
     },
+    "Civitas 3 — Release Optimized (Play)": {
+      "commandName": "Executable",
+      "executablePath": "$(GodotExecutable)",
+      "commandLineArgs": "--path ../Civitas.Rendering.Godot --layer=surface --planet=earth --style=tinyglade",
+      "workingDirectory": "."
+    },
     "Civitas 3 — Weg C & 3-Layer (Editor)": {
       "commandName": "Executable",
       "executablePath": "$(GodotExecutable)",

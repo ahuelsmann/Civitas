@@ -287,7 +287,7 @@ func _clear_system_nodes() -> void:
 	if is_instance_valid(world_env):
 		if world_env.get_parent() != null:
 			world_env.get_parent().remove_child(world_env)
-		world_env.queue_free()
+		world_env.free()
 		world_env = null
 	if root:
 		for child in root.get_children():

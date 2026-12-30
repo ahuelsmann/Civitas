@@ -10,8 +10,8 @@ const WATER_Y := 0.00
 
 var terrain_mat: ShaderMaterial
 var ocean_mat: ShaderMaterial
+var swamp_water_mmi: MultiMeshInstance3D
 var _tex_cache: Dictionary = {}
-var _swamp_water_nodes: Array[MeshInstance3D] = []
 var _swamp_base_mat: StandardMaterial3D
 
 
@@ -28,24 +28,24 @@ func restore_leckerbissen_materials(loader: BlueprintLoader) -> void:
 		_apply_base_terrain_params(loader)
 	if ocean_mat:
 		ocean_mat.shader = load("res://shaders/leckerbissen_ocean.gdshader")
-		ocean_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf", "res://assets/textures/coast_sdf.png")))
+		ocean_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf")))
 		ocean_mat.set_shader_parameter("terrain_min", Vector2(loader.min_x, loader.min_z))
 		ocean_mat.set_shader_parameter("terrain_max", Vector2(loader.max_x, loader.max_z))
-	if _swamp_base_mat:
-		for node in _swamp_water_nodes:
-			if is_instance_valid(node):
-				node.material_override = _swamp_base_mat
+	if _swamp_base_mat and is_instance_valid(swamp_water_mmi):
+		swamp_water_mmi.material_override = _swamp_base_mat
 
 
 func cleanup() -> void:
 	_tex_cache.clear()
-	_swamp_water_nodes.clear()
+	swamp_water_mmi = null
 	_swamp_base_mat = null
 	terrain_mat = null
 	ocean_mat = null
 
 
 func _load_tex(res_path: String) -> ImageTexture:
+	if res_path.is_empty():
+		return null
 	if _tex_cache.has(res_path):
 		return _tex_cache[res_path]
 	var abs_path := ProjectSettings.globalize_path(res_path)
@@ -61,25 +61,25 @@ func _load_tex(res_path: String) -> ImageTexture:
 
 
 func _apply_base_terrain_params(loader: BlueprintLoader) -> void:
-	terrain_mat.set_shader_parameter("splat_a", _load_tex(loader.resolve_asset("terrain-splat-a", "res://assets/textures/splat_a.png")))
-	terrain_mat.set_shader_parameter("splat_b", _load_tex(loader.resolve_asset("terrain-splat-b", "res://assets/textures/splat_b.png")))
-	terrain_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf", "res://assets/textures/coast_sdf.png")))
+	terrain_mat.set_shader_parameter("splat_a", _load_tex(loader.resolve_asset("terrain-splat-a")))
+	terrain_mat.set_shader_parameter("splat_b", _load_tex(loader.resolve_asset("terrain-splat-b")))
+	terrain_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf")))
 
-	terrain_mat.set_shader_parameter("grass_albedo", _load_tex(loader.resolve_asset("texture-meadow-grass-diff", "res://assets/textures/meadow_grass/diff.jpg")))
-	terrain_mat.set_shader_parameter("grass_normal", _load_tex(loader.resolve_asset("texture-meadow-grass-nor", "res://assets/textures/meadow_grass/nor_gl.jpg")))
-	terrain_mat.set_shader_parameter("grass_rough", _load_tex(loader.resolve_asset("texture-meadow-grass-rough", "res://assets/textures/meadow_grass/rough.jpg")))
+	terrain_mat.set_shader_parameter("grass_albedo", _load_tex(loader.resolve_asset("texture-meadow-grass-diff")))
+	terrain_mat.set_shader_parameter("grass_normal", _load_tex(loader.resolve_asset("texture-meadow-grass-nor")))
+	terrain_mat.set_shader_parameter("grass_rough", _load_tex(loader.resolve_asset("texture-meadow-grass-rough")))
 
-	terrain_mat.set_shader_parameter("forest_albedo", _load_tex(loader.resolve_asset("texture-forest-ground-04-diff", "res://assets/textures/forest_ground_04/diff.jpg")))
-	terrain_mat.set_shader_parameter("forest_normal", _load_tex(loader.resolve_asset("texture-forest-ground-04-nor", "res://assets/textures/forest_ground_04/nor_gl.jpg")))
-	terrain_mat.set_shader_parameter("forest_arm", _load_tex(loader.resolve_asset("texture-forest-ground-04-arm", "res://assets/textures/forest_ground_04/arm.jpg")))
+	terrain_mat.set_shader_parameter("forest_albedo", _load_tex(loader.resolve_asset("texture-forest-ground-04-diff")))
+	terrain_mat.set_shader_parameter("forest_normal", _load_tex(loader.resolve_asset("texture-forest-ground-04-nor")))
+	terrain_mat.set_shader_parameter("forest_arm", _load_tex(loader.resolve_asset("texture-forest-ground-04-arm")))
 
-	terrain_mat.set_shader_parameter("rock_albedo", _load_tex(loader.resolve_asset("texture-cliff-rock-diff", "res://assets/textures/cliff_rock/diff.jpg")))
-	terrain_mat.set_shader_parameter("rock_normal", _load_tex(loader.resolve_asset("texture-cliff-rock-nor", "res://assets/textures/cliff_rock/nor_gl.jpg")))
-	terrain_mat.set_shader_parameter("rock_rough", _load_tex(loader.resolve_asset("texture-cliff-rock-rough", "res://assets/textures/cliff_rock/rough.jpg")))
+	terrain_mat.set_shader_parameter("rock_albedo", _load_tex(loader.resolve_asset("texture-cliff-rock-diff")))
+	terrain_mat.set_shader_parameter("rock_normal", _load_tex(loader.resolve_asset("texture-cliff-rock-nor")))
+	terrain_mat.set_shader_parameter("rock_rough", _load_tex(loader.resolve_asset("texture-cliff-rock-rough")))
 
-	terrain_mat.set_shader_parameter("pebble_albedo", _load_tex(loader.resolve_asset("texture-river-rocks-diff", "res://assets/textures/river_small_rocks/diff.jpg")))
-	terrain_mat.set_shader_parameter("pebble_normal", _load_tex(loader.resolve_asset("texture-river-rocks-nor", "res://assets/textures/river_small_rocks/nor_gl.jpg")))
-	terrain_mat.set_shader_parameter("pebble_arm", _load_tex(loader.resolve_asset("texture-river-rocks-arm", "res://assets/textures/river_small_rocks/arm.jpg")))
+	terrain_mat.set_shader_parameter("pebble_albedo", _load_tex(loader.resolve_asset("texture-river-rocks-diff")))
+	terrain_mat.set_shader_parameter("pebble_normal", _load_tex(loader.resolve_asset("texture-river-rocks-nor")))
+	terrain_mat.set_shader_parameter("pebble_arm", _load_tex(loader.resolve_asset("texture-river-rocks-arm")))
 
 	terrain_mat.set_shader_parameter("terrain_min", Vector2(loader.min_x, loader.min_z))
 	terrain_mat.set_shader_parameter("terrain_max", Vector2(loader.max_x, loader.max_z))
@@ -93,8 +93,9 @@ func _apply_base_terrain_params(loader: BlueprintLoader) -> void:
 func _build_terrain(parent: Node3D, loader: BlueprintLoader) -> void:
 	var gltf := GLTFDocument.new()
 	var state := GLTFState.new()
-	var default_glb := "res://assets/glb/terrain_wegC_12x12.glb" if loader.width >= 10 else "res://assets/glb/terrain_leckerbissen_5x5.glb"
-	var terrain_res := loader.resolve_asset("terrain-mesh", default_glb)
+	var terrain_res := loader.resolve_asset("terrain-mesh")
+	if terrain_res.is_empty():
+		return
 	var abs_path := ProjectSettings.globalize_path(terrain_res)
 	if gltf.append_from_file(abs_path, state) != OK:
 		push_error("[TerrainAndWaterLayer] Failed to load terrain GLB: %s" % abs_path)
@@ -159,7 +160,7 @@ func _build_opaque_ssr_ocean(parent: Node3D, loader: BlueprintLoader) -> void:
 
 	ocean_mat = ShaderMaterial.new()
 	ocean_mat.shader = load("res://shaders/leckerbissen_ocean.gdshader")
-	ocean_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf", "res://assets/textures/coast_sdf.png")))
+	ocean_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf")))
 	ocean_mat.set_shader_parameter("terrain_min", Vector2(loader.min_x, loader.min_z))
 	ocean_mat.set_shader_parameter("terrain_max", Vector2(loader.max_x, loader.max_z))
 
@@ -239,40 +240,62 @@ func _build_swamp_water_and_mist(parent: Node3D, loader: BlueprintLoader) -> voi
 	_swamp_base_mat.roughness = 0.76
 	_swamp_base_mat.metallic = 0.0
 	_swamp_base_mat.metallic_specular = 0.15
-	_swamp_water_nodes.clear()
+	swamp_water_mmi = null
 
+	var swamp_tiles: Array[Dictionary] = []
 	for tile in loader.tiles:
-		if tile["biome"] != "mistySwamp":
-			continue
+		if tile["biome"] == "mistySwamp":
+			swamp_tiles.append(tile)
+	if swamp_tiles.is_empty():
+		return
+
+	# Batch all swamp water discs into 1 single MultiMeshInstance3D (1 draw call!)
+	var disc := CylinderMesh.new()
+	disc.top_radius = 2.12
+	disc.bottom_radius = 2.12
+	disc.height = 0.02
+	disc.radial_segments = 24
+
+	var water_mm := MultiMesh.new()
+	water_mm.transform_format = MultiMesh.TRANSFORM_3D
+	water_mm.mesh = disc
+	water_mm.instance_count = swamp_tiles.size()
+	for i in range(swamp_tiles.size()):
+		var tile := swamp_tiles[i]
+		water_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(float(tile["cx"]), WATER_Y + 0.015, float(tile["cz"]))))
+
+	swamp_water_mmi = MultiMeshInstance3D.new()
+	swamp_water_mmi.name = "SwampWaterMultiMesh"
+	swamp_water_mmi.multimesh = water_mm
+	swamp_water_mmi.material_override = _swamp_base_mat
+	swamp_water_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(swamp_water_mmi)
+
+	# Batch all swamp mist planes into 1 single MultiMeshInstance3D (1 draw call!)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(1.0, 1.0)
+
+	var mist_mm := MultiMesh.new()
+	mist_mm.transform_format = MultiMesh.TRANSFORM_3D
+	mist_mm.mesh = plane
+	mist_mm.instance_count = swamp_tiles.size() * 2
+	var m_idx := 0
+	for tile in swamp_tiles:
 		var cx := float(tile["cx"])
 		var cz := float(tile["cz"])
-
-		var disc := CylinderMesh.new()
-		disc.top_radius = 2.12
-		disc.bottom_radius = 2.12
-		disc.height = 0.02
-		disc.radial_segments = 24
-		var swamp_mi := MeshInstance3D.new()
-		swamp_mi.name = "SwampWater_%d_%d" % [tile["q"], tile["r"]]
-		swamp_mi.mesh = disc
-		swamp_mi.material_override = _swamp_base_mat
-		swamp_mi.position = Vector3(cx, WATER_Y + 0.015, cz)
-		swamp_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(swamp_mi)
-		_swamp_water_nodes.append(swamp_mi)
-
 		for layer_i in range(2):
-			var plane := PlaneMesh.new()
 			var r_size := 3.8 + float(layer_i) * 0.75
-			plane.size = Vector2(r_size, r_size)
-			var mist_mi := MeshInstance3D.new()
-			mist_mi.name = "SwampMist_%d_%d_%d" % [tile["q"], tile["r"], layer_i]
-			mist_mi.mesh = plane
-			mist_mi.material_override = mist_mat
-			mist_mi.position = Vector3(
+			var pos := Vector3(
 				cx + (float(layer_i) - 0.5) * 0.35,
 				WATER_Y + 0.22 + float(layer_i) * 0.22,
 				cz + (float(layer_i) - 0.5) * 0.25
 			)
-			mist_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			parent.add_child(mist_mi)
+			mist_mm.set_instance_transform(m_idx, Transform3D(Basis.IDENTITY.scaled(Vector3(r_size, 1.0, r_size)), pos))
+			m_idx += 1
+
+	var mist_mmi := MultiMeshInstance3D.new()
+	mist_mmi.name = "SwampMistMultiMesh"
+	mist_mmi.multimesh = mist_mm
+	mist_mmi.material_override = mist_mat
+	mist_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mist_mmi)
