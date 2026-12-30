@@ -1,0 +1,239 @@
+{
+  "grid_n": 164,
+  "min_x": -23.5,
+  "max_x": 23.5,
+  "min_z": -20.5,
+  "max_z": 20.5,
+  "hex_radius": 3.2,
+  "hex_dx": 5.542562584220407,
+  "hex_dz": 4.800000000000001,
+  "offset_x": 12.470765814495916,
+  "offset_z": 9.600000000000001,
+  "hexes": [
+    {
+      "q": 0,
+      "r": 0,
+      "biome": "snow_glacier",
+      "name_de": "Schnee-Gletscher",
+      "name_en": "Snow Glacier",
+      "cx": -12.47077,
+      "cz": -9.6
+    },
+    {
+      "q": 1,
+      "r": 0,
+      "biome": "mountain_peak",
+      "name_de": "Alpengipfel West",
+      "name_en": "Alpine Mountain Peak",
+      "cx": -6.9282,
+      "cz": -9.6
+    },
+    {
+      "q": 2,
+      "r": 0,
+      "biome": "mountain_hero",
+      "name_de": "Majestätischer Gipfel",
+      "name_en": "Towering Alpine Mountain",
+      "cx": -1.38564,
+      "cz": -9.6
+    },
+    {
+      "q": 3,
+      "r": 0,
+      "biome": "mountain_peak",
+      "name_de": "Alpengipfel Ost",
+      "name_en": "Alpine Mountain Peak",
+      "cx": 4.15692,
+      "cz": -9.6
+    },
+    {
+      "q": 4,
+      "r": 0,
+      "biome": "pine_taiga",
+      "name_de": "Tannen-Taiga Nord",
+      "name_en": "Pine Taiga Forest",
+      "cx": 9.69948,
+      "cz": -9.6
+    },
+    {
+      "q": 0,
+      "r": 1,
+      "biome": "pine_taiga",
+      "name_de": "Tannen-Taiga West",
+      "name_en": "Pine Taiga Forest",
+      "cx": -9.69948,
+      "cz": -4.8
+    },
+    {
+      "q": 1,
+      "r": 1,
+      "biome": "gold_hill",
+      "name_de": "Goldader-Hügel",
+      "name_en": "Gold Ore Hill",
+      "cx": -4.15692,
+      "cz": -4.8
+    },
+    {
+      "q": 2,
+      "r": 1,
+      "biome": "oak_forest",
+      "name_de": "Smaragd-Eichenwald",
+      "name_en": "Emerald Oak Forest",
+      "cx": 1.38564,
+      "cz": -4.8
+    },
+    {
+      "q": 3,
+      "r": 1,
+      "biome": "birch_forest",
+      "name_de": "Herbst-Birkenwald",
+      "name_en": "Autumn Birch Forest",
+      "cx": 6.9282,
+      "cz": -4.8
+    },
+    {
+      "q": 4,
+      "r": 1,
+      "biome": "rocky_mesa",
+      "name_de": "Fels-Canyon",
+      "name_en": "Rocky Canyon Mesa",
+      "cx": 12.47077,
+      "cz": -4.8
+    },
+    {
+      "q": 0,
+      "r": 2,
+      "biome": "birch_forest",
+      "name_de": "Goldener Birkenhain",
+      "name_en": "Autumn Birch Forest",
+      "cx": -12.47077,
+      "cz": 0.0
+    },
+    {
+      "q": 1,
+      "r": 2,
+      "biome": "flower_meadow",
+      "name_de": "Blumenwiese",
+      "name_en": "Wildflower Meadow",
+      "cx": -6.9282,
+      "cz": 0.0
+    },
+    {
+      "q": 2,
+      "r": 2,
+      "biome": "pond_lake",
+      "name_de": "Kristall-Teich",
+      "name_en": "Crystal Pond / Lake",
+      "cx": -1.38564,
+      "cz": 0.0
+    },
+    {
+      "q": 3,
+      "r": 2,
+      "biome": "wheat_field",
+      "name_de": "Goldenes Weizenfeld",
+      "name_en": "Golden Wheat Field",
+      "cx": 4.15692,
+      "cz": 0.0
+    },
+    {
+      "q": 4,
+      "r": 2,
+      "biome": "oak_forest",
+      "name_de": "Tiefer Eichenwald",
+      "name_en": "Emerald Oak Forest",
+      "cx": 9.69948,
+      "cz": 0.0
+    },
+    {
+      "q": 0,
+      "r": 3,
+      "biome": "wine_hills",
+      "name_de": "Sonniger Weinberg",
+      "name_en": "Sunny Vineyard Slope",
+      "cx": -9.69948,
+      "cz": 4.8
+    },
+    {
+      "q": 1,
+      "r": 3,
+      "biome": "wheat_field",
+      "name_de": "Sonnen-Weizenfeld",
+      "name_en": "Golden Wheat Field",
+      "cx": -4.15692,
+      "cz": 4.8
+    },
+    {
+      "q": 2,
+      "r": 3,
+      "biome": "swamp_marsh",
+      "name_de": "Nebel-Sumpf",
+      "name_en": "Misty Swamp / Marsh",
+      "cx": 1.38564,
+      "cz": 4.8
+    },
+    {
+      "q": 3,
+      "r": 3,
+      "biome": "tropical_jungle",
+      "name_de": "Tropen-Dschungel",
+      "name_en": "Tropical Jungle",
+      "cx": 6.9282,
+      "cz": 4.8
+    },
+    {
+      "q": 4,
+      "r": 3,
+      "biome": "pond_lake",
+      "name_de": "Smaragd-See",
+      "name_en": "Crystal Pond / Lake",
+      "cx": 12.47077,
+      "cz": 4.8
+    },
+    {
+      "q": 0,
+      "r": 4,
+      "biome": "coastal_cove",
+      "name_de": "Goldene Sandbucht",
+      "name_en": "Golden Sand Beach Cove",
+      "cx": -12.47077,
+      "cz": 9.6
+    },
+    {
+      "q": 1,
+      "r": 4,
+      "biome": "flower_meadow",
+      "name_de": "Küsten-Blumenwiese",
+      "name_en": "Wildflower Meadow",
+      "cx": -6.9282,
+      "cz": 9.6
+    },
+    {
+      "q": 2,
+      "r": 4,
+      "biome": "tropical_jungle",
+      "name_de": "Palmen-Dschungel",
+      "name_en": "Tropical Jungle",
+      "cx": -1.38564,
+      "cz": 9.6
+    },
+    {
+      "q": 3,
+      "r": 4,
+      "biome": "desert_dunes",
+      "name_de": "Goldene Sanddünen",
+      "name_en": "Golden Desert Dunes",
+      "cx": 4.15692,
+      "cz": 9.6
+    },
+    {
+      "q": 4,
+      "r": 4,
+      "biome": "desert_oasis",
+      "name_de": "Palmen-Oase",
+      "name_en": "Palm Desert Oasis",
+      "cx": 9.69948,
+      "cz": 9.6
+    }
+  ]
+}

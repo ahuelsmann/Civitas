@@ -1,0 +1,28 @@
+{
+  "adapter": "AMD Radeon(TM) 860M Graphics",
+  "hex_count": 25,
+  "hex_radius_m": 3.2,
+  "scene": "Civitas3_AnsatzD_5x5_MiniatureWorlds",
+  "shots": {
+    "mid": {
+      "avg_fps": 29.3,
+      "avg_ms": 34.15,
+      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-civitas-3-12x12-slice\\src\\Civitas.Client.V3\\lookdev_5x5_miniature_worlds\\renders/civitas3-ansatzD-mid.png"
+    },
+    "south": {
+      "avg_fps": 30.9,
+      "avg_ms": 32.36,
+      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-civitas-3-12x12-slice\\src\\Civitas.Client.V3\\lookdev_5x5_miniature_worlds\\renders/civitas3-ansatzD-south.png"
+    },
+    "wide": {
+      "avg_fps": 36.9,
+      "avg_ms": 27.07,
+      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-civitas-3-12x12-slice\\src\\Civitas.Client.V3\\lookdev_5x5_miniature_worlds\\renders/civitas3-ansatzD-wide.png"
+    }
+  },
+  "vendor": "AMD",
+  "viewport": [
+    1920,
+    1080
+  ]
+}
