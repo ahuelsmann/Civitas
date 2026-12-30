@@ -8,10 +8,10 @@ const BlueprintLoader := preload("res://scripts/layers/BlueprintLoader.gd")
 
 const CAMERA_PRESETS_24X24 := {
 	"hero": {
-		"label": "1: Cinematic Humankind Hero Vista (River Valley, Woodlands & Alpine Massifs)",
-		"pos": Vector3(-28.0, 34.0, 44.0),
-		"target": Vector3(0.0, 1.4, -14.0),
-		"fov": 38.0,
+		"label": "1: Miniaturwelt-Panorama Hero (River Valley, Meadows, Woodlands & Alpine Horizon)",
+		"pos": Vector3(-19.5, 14.2, 32.0),
+		"target": Vector3(1.5, 4.2, -20.0),
+		"fov": 35.5,
 	},
 	"wide": {
 		"label": "2: Full 24x24 Grand Continent (576 Miniature Worlds)",
@@ -20,22 +20,28 @@ const CAMERA_PRESETS_24X24 := {
 		"fov": 40.0,
 	},
 	"alpine": {
-		"label": "3: Close-Up Sculpted Alpine Massifs, Layered Forests & Carved River Valley",
-		"pos": Vector3(-22.0, 17.5, -6.0),
-		"target": Vector3(2.0, 2.6, -38.0),
-		"fov": 36.5,
+		"label": "3: Alpine Panorama — Sculpted Massifs, Layered Forests & Carved River Valley",
+		"pos": Vector3(-22.0, 14.8, -4.0),
+		"target": Vector3(2.0, 3.4, -38.0),
+		"fov": 35.0,
 	},
 	"close": {
-		"label": "4: Close-Up Heartland, Lavender, Maple, Vineyards & Alpine Cliffs",
-		"pos": Vector3(-16.5, 13.8, 12.5),
-		"target": Vector3(-5.5, 0.8, -14.0),
-		"fov": 37.5,
+		"label": "4: Micro-World Close-Up — Sunflowers, Lavender, Vineyards & Woodland Edge",
+		"pos": Vector3(-13.5, 8.2, 6.5),
+		"target": Vector3(-3.5, 0.8, -12.5),
+		"fov": 34.5,
 	},
 	"south": {
-		"label": "5: Tropical Jungle, Coral Lagoons, Stepped Mesas & Desert Oases",
-		"pos": Vector3(-14.0, 20.0, 56.0),
-		"target": Vector3(12.0, 1.0, 16.0),
-		"fov": 38.0,
+		"label": "5: South Coast & Savanna — Jungle, Coral Lagoons, Mesas & Oases",
+		"pos": Vector3(-14.0, 16.5, 54.0),
+		"target": Vector3(12.0, 1.4, 14.0),
+		"fov": 35.5,
+	},
+	"panorama_profile": {
+		"label": "4b: Low-Angle Side-Profile Close-Up (Sunflowers, Grounded Wildlife & Fluffy Trees)",
+		"pos": Vector3(-6.2, 4.6, -2.5),
+		"target": Vector3(-1.2, 0.7, -14.2),
+		"fov": 34.0,
 	},
 	"wildlife": {
 		"label": "6: Close-Up Living Wildlife, Mixed Forest & Heartland Meadows",
@@ -185,6 +191,7 @@ var _zoom_anchor_plane_y: float = 0.35
 var _selected_tile: Dictionary = {}
 var on_hex_selected: Callable
 var on_zoom_exit_up: Callable
+var on_preset_applied: Callable
 var _fps_accum: float = 0.0
 var _fps_frames: int = 0
 var _display_fps: float = 0.0
@@ -304,7 +311,7 @@ func apply_preset(preset_name: String, instant: bool = false) -> void:
 	_pending_exit_up = false
 	_zoom_anchor_active = false
 	_target_yaw = atan2(offset.x, offset.z)
-	_target_pitch = clampf(asin(clampf(offset.y / maxf(_target_dist, 0.01), -0.98, 0.98)), 0.18, 1.38)
+	_target_pitch = clampf(asin(clampf(offset.y / maxf(_target_dist, 0.01), -0.98, 0.98)), 0.14, 1.38)
 	_target_fov = float(p.get("fov", 38.5))
 
 	if instant:
@@ -314,6 +321,8 @@ func apply_preset(preset_name: String, instant: bool = false) -> void:
 		_current_pitch = _target_pitch
 		_current_fov = _target_fov
 		_sync_camera()
+	if on_preset_applied.is_valid():
+		on_preset_applied.call(preset_name)
 
 
 func update(delta: float) -> void:

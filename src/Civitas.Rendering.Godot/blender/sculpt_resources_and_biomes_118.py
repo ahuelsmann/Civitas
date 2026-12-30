@@ -53,6 +53,7 @@ def make_vcol_material(name, roughness=0.58, metallic=0.0, emission_strength=0.0
 
 
 def paint_verts(bm, verts, col_layer, color_fn):
+    col_layer = bm.loops.layers.color.get("Color") or col_layer
     vert_set = set(verts)
     for f in bm.faces:
         if all(v in vert_set for v in f.verts):
@@ -169,28 +170,33 @@ def build_ore_vein(filename, name, rock_col, ore_col, ore_hi, roughness, metalli
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
 
-    v_rock = add_icosphere(bm, (0.0, 0.0, 0.24), (0.68, 0.56, 0.36), (0.05, 0.1, 0.2), subdivs=1, jitter=0.22, seed=seed)
-    v_rock += add_icosphere(bm, (0.34, -0.22, 0.16), (0.42, 0.38, 0.26), (0.1, -0.1, 0.8), subdivs=1, jitter=0.20, seed=seed + 1)
+    # Rooted rock skirt down to z=-0.18 so zero bottom gap is ever visible on steep slopes at 28 deg panorama!
+    v_rock = add_icosphere(bm, (0.0, 0.0, 0.16), (0.76, 0.64, 0.40), (0.05, 0.1, 0.2), subdivs=1, jitter=0.22, seed=seed)
+    v_rock += add_icosphere(bm, (0.36, -0.22, 0.10), (0.48, 0.42, 0.30), (0.1, -0.1, 0.8), subdivs=1, jitter=0.20, seed=seed + 1)
+    v_rock += add_icosphere(bm, (-0.34, 0.18, 0.08), (0.44, 0.38, 0.28), (-0.08, 0.12, 1.5), subdivs=1, jitter=0.18, seed=seed + 2)
     paint_verts(bm, v_rock, col, lambda p: (
-        rock_col[0] * (0.78 + 0.35 * clamp(p.z, 0.0, 1.0)),
-        rock_col[1] * (0.78 + 0.35 * clamp(p.z, 0.0, 1.0)),
-        rock_col[2] * (0.78 + 0.35 * clamp(p.z, 0.0, 1.0)),
+        rock_col[0] * (0.72 + 0.40 * clamp((p.z + 0.15) / 0.75, 0.0, 1.0)),
+        rock_col[1] * (0.72 + 0.40 * clamp((p.z + 0.15) / 0.75, 0.0, 1.0)),
+        rock_col[2] * (0.72 + 0.40 * clamp((p.z + 0.15) / 0.75, 0.0, 1.0)),
     ))
 
+    # Richer 7-spire vertical silhouette for gleaming low-angle side-profile readability
     crystals = [
-        ((0.02, 0.04, 0.28), 0.16, 0.62, (0.18, -0.12, 0.3)),
-        ((-0.24, 0.14, 0.22), 0.13, 0.48, (-0.28, -0.32, 1.1)),
-        ((0.26, -0.06, 0.20), 0.14, 0.52, (0.24, 0.36, 2.2)),
-        ((-0.08, -0.26, 0.18), 0.11, 0.40, (-0.36, 0.15, 0.6)),
-        ((0.18, 0.24, 0.18), 0.11, 0.38, (0.30, -0.22, 1.9)),
+        ((0.02, 0.04, 0.26), 0.18, 0.78, (0.14, -0.10, 0.3)),
+        ((-0.24, 0.14, 0.20), 0.14, 0.58, (-0.28, -0.32, 1.1)),
+        ((0.26, -0.06, 0.18), 0.15, 0.62, (0.24, 0.36, 2.2)),
+        ((-0.08, -0.26, 0.16), 0.12, 0.48, (-0.36, 0.15, 0.6)),
+        ((0.18, 0.24, 0.16), 0.12, 0.46, (0.30, -0.22, 1.9)),
+        ((-0.36, -0.10, 0.12), 0.10, 0.38, (-0.42, -0.20, 2.7)),
+        ((0.36, 0.12, 0.12), 0.10, 0.36, (0.38, 0.26, 0.9)),
     ]
     ore_verts = []
     for pos, r, h, rot in crystals:
-        ore_verts += add_crystal(bm, pos, r, h, rot, sides=5)
+        ore_verts += add_crystal(bm, pos, r, h, rot, sides=6)
     paint_verts(bm, ore_verts, col, lambda p: (
-        ore_col[0] + (ore_hi[0] - ore_col[0]) * clamp(p.z / 0.85, 0.0, 1.0),
-        ore_col[1] + (ore_hi[1] - ore_col[1]) * clamp(p.z / 0.85, 0.0, 1.0),
-        ore_col[2] + (ore_hi[2] - ore_col[2]) * clamp(p.z / 0.85, 0.0, 1.0),
+        ore_col[0] + (ore_hi[0] - ore_col[0]) * clamp(p.z / 0.98, 0.0, 1.0),
+        ore_col[1] + (ore_hi[1] - ore_col[1]) * clamp(p.z / 0.98, 0.0, 1.0),
+        ore_col[2] + (ore_hi[2] - ore_col[2]) * clamp(p.z / 0.98, 0.0, 1.0),
     ))
 
     mat = make_vcol_material(f"{name}Mat", roughness=roughness, metallic=metallic, emission_strength=emission)
@@ -224,24 +230,39 @@ def build_oil_seep():
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
 
-    # Dark basalt rim ring
-    rim_v = []
-    for i in range(8):
-        ang = (i / 8.0) * math.tau
-        rim_v += add_icosphere(bm, (math.cos(ang) * 0.62, math.sin(ang) * 0.56, 0.10), (0.28, 0.24, 0.14), (0.0, 0.0, ang), subdivs=1, jitter=0.18, seed=300 + i)
-    paint_verts(bm, rim_v, col, lambda p: (0.18, 0.16, 0.15))
-
-    # Glossy bubbling obsidian oil pool + 3 rising oil bubbles
-    pool_v = add_icosphere(bm, (0.0, 0.0, 0.08), (0.64, 0.58, 0.06), subdivs=1, jitter=0.04, seed=310)
-    pool_v += add_icosphere(bm, (-0.16, 0.10, 0.14), (0.13, 0.13, 0.10), subdivs=1, seed=311)
-    pool_v += add_icosphere(bm, (0.20, -0.08, 0.13), (0.10, 0.10, 0.08), subdivs=1, seed=312)
-    pool_v += add_icosphere(bm, (0.02, -0.22, 0.12), (0.08, 0.08, 0.07), subdivs=1, seed=313)
-    paint_verts(bm, pool_v, col, lambda p: (
-        0.03 + 0.06 * clamp(p.z * 4.0, 0.0, 1.0),
-        0.04 + 0.07 * clamp(p.z * 4.0, 0.0, 1.0),
-        0.07 + 0.14 * clamp(p.z * 4.0, 0.0, 1.0),
+    # Rooted dark-shale rim mounds (down to z=-0.16) for rich low-angle side silhouette with zero gaps
+    rim_v = add_icosphere(bm, (0.0, 0.0, 0.02), (0.86, 0.78, 0.22), subdivs=1, jitter=0.14, seed=299)
+    for i in range(9):
+        ang = (i / 9.0) * math.tau
+        h_mound = 0.18 + 0.08 * math.sin(i * 2.1)
+        rim_v += add_icosphere(
+            bm,
+            (math.cos(ang) * 0.64, math.sin(ang) * 0.58, h_mound * 0.55),
+            (0.32, 0.26, h_mound),
+            (0.0, 0.0, ang),
+            subdivs=1,
+            jitter=0.18,
+            seed=300 + i,
+        )
+    paint_verts(bm, rim_v, col, lambda p: (
+        0.15 + 0.06 * clamp((p.z + 0.10) * 2.0, 0.0, 1.0),
+        0.14 + 0.05 * clamp((p.z + 0.10) * 2.0, 0.0, 1.0),
+        0.15 + 0.05 * clamp((p.z + 0.10) * 2.0, 0.0, 1.0),
     ))
-    mat = make_vcol_material("OilSeepMat", roughness=0.07, metallic=0.38)
+
+    # Glossy bubbling obsidian oil pool + 5 rising oil bubbles with iridescent highlights
+    pool_v = add_icosphere(bm, (0.0, 0.0, 0.12), (0.64, 0.58, 0.08), subdivs=2, jitter=0.03, seed=310)
+    pool_v += add_icosphere(bm, (-0.16, 0.10, 0.20), (0.15, 0.15, 0.13), subdivs=1, seed=311)
+    pool_v += add_icosphere(bm, (0.20, -0.08, 0.18), (0.12, 0.12, 0.11), subdivs=1, seed=312)
+    pool_v += add_icosphere(bm, (0.02, -0.22, 0.17), (0.10, 0.10, 0.09), subdivs=1, seed=313)
+    pool_v += add_icosphere(bm, (0.10, 0.20, 0.16), (0.09, 0.09, 0.08), subdivs=1, seed=314)
+    pool_v += add_icosphere(bm, (-0.28, -0.14, 0.16), (0.08, 0.08, 0.07), subdivs=1, seed=315)
+    paint_verts(bm, pool_v, col, lambda p: (
+        0.03 + 0.08 * clamp(p.z * 3.4, 0.0, 1.0),
+        0.04 + 0.09 * clamp(p.z * 3.4, 0.0, 1.0),
+        0.08 + 0.18 * clamp(p.z * 3.4, 0.0, 1.0),
+    ))
+    mat = make_vcol_material("OilSeepMat", roughness=0.06, metallic=0.42)
     finalize_and_export(bm, "OilSeep", mat, "res_oil_seep.glb", smooth=True)
 
 
@@ -250,21 +271,33 @@ def build_cotton_bolls():
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
 
-    # Warm olive-green bushy base
-    bush_v = add_icosphere(bm, (0.0, 0.0, 0.22), (0.58, 0.54, 0.28), subdivs=1, jitter=0.18, seed=400)
-    bush_v += add_icosphere(bm, (0.28, -0.18, 0.18), (0.36, 0.34, 0.22), subdivs=1, jitter=0.16, seed=401)
-    paint_verts(bm, bush_v, col, lambda p: (0.20, 0.36 + 0.16 * clamp(p.z, 0.0, 1.0), 0.14))
+    # Rooted warm olive-green multi-tiered leafy shrub (down to z=-0.12 so it never floats on hills!)
+    bush_v = add_icosphere(bm, (0.0, 0.0, 0.18), (0.64, 0.60, 0.34), subdivs=2, jitter=0.14, seed=400)
+    bush_v += add_icosphere(bm, (0.30, -0.18, 0.16), (0.42, 0.38, 0.28), subdivs=1, jitter=0.15, seed=401)
+    bush_v += add_icosphere(bm, (-0.28, 0.20, 0.18), (0.40, 0.38, 0.26), subdivs=1, jitter=0.15, seed=402)
+    bush_v += add_icosphere(bm, (0.04, 0.06, 0.38), (0.38, 0.36, 0.22), subdivs=1, jitter=0.14, seed=403)
+    paint_verts(bm, bush_v, col, lambda p: (
+        0.16 + 0.10 * clamp((p.z + 0.10) / 0.65, 0.0, 1.0),
+        0.30 + 0.24 * clamp((p.z + 0.10) / 0.65, 0.0, 1.0),
+        0.12 + 0.06 * clamp((p.z + 0.10) / 0.65, 0.0, 1.0),
+    ))
 
-    # 9 fluffy bright-white cotton bolls perched across the shrub
+    # 12 plump creamy-white cotton bolls perched in a rounded dome silhouette
     boll_pos = [
-        (0.0, 0.02, 0.48), (-0.28, 0.16, 0.40), (0.26, 0.18, 0.42),
-        (-0.22, -0.24, 0.36), (0.30, -0.18, 0.38), (0.04, -0.34, 0.34),
-        (-0.42, -0.02, 0.30), (0.44, 0.02, 0.30), (0.0, 0.34, 0.36),
+        (0.0, 0.02, 0.60), (-0.22, 0.14, 0.52), (0.24, 0.16, 0.54),
+        (-0.24, -0.22, 0.44), (0.30, -0.16, 0.46), (0.04, -0.34, 0.40),
+        (-0.44, -0.02, 0.34), (0.46, 0.04, 0.36), (0.0, 0.38, 0.42),
+        (-0.14, 0.28, 0.48), (0.36, -0.28, 0.32), (-0.34, 0.24, 0.36),
     ]
     boll_v = []
     for i, bp in enumerate(boll_pos):
-        boll_v += add_icosphere(bm, bp, (0.14, 0.14, 0.12), subdivs=1, jitter=0.10, seed=410 + i)
-    paint_verts(bm, boll_v, col, lambda p: (0.98, 0.97, 0.94))
+        r_b = 0.145 if i < 5 else 0.125
+        boll_v += add_icosphere(bm, bp, (r_b, r_b, r_b * 0.90), subdivs=1, jitter=0.10, seed=410 + i)
+    paint_verts(bm, boll_v, col, lambda p: (
+        0.96 + 0.04 * clamp(p.z, 0.0, 1.0),
+        0.95 + 0.04 * clamp(p.z, 0.0, 1.0),
+        0.90 + 0.06 * clamp(p.z, 0.0, 1.0),
+    ))
 
     mat = make_vcol_material("CottonBollsMat", roughness=0.84, metallic=0.0)
     finalize_and_export(bm, "CottonBolls", mat, "res_cotton_bolls.glb", smooth=True)
@@ -472,21 +505,72 @@ def build_sunflower_patch():
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
 
-    flowers = [
-        (0.0, 0.0, 0.72), (-0.30, 0.18, 0.62), (0.28, 0.16, 0.66),
-        (-0.22, -0.26, 0.58), (0.26, -0.22, 0.60), (0.04, 0.34, 0.56),
-    ]
-    stem_v, petal_v, disc_v = [], [], []
-    for i, (x, y, h) in enumerate(flowers):
-        stem_v += add_tapered_tube(bm, (x, y, -0.02), (x, y, h), 0.035, 0.024, segs=4, cap_top=False)
-        petal_v += add_icosphere(bm, (x, y, h + 0.04), (0.20, 0.20, 0.06), (0.25, 0.15, i * 1.1), subdivs=1, jitter=0.08, seed=940 + i)
-        disc_v += add_icosphere(bm, (x, y, h + 0.08), (0.10, 0.10, 0.05), (0.25, 0.15, i * 1.1), subdivs=1, seed=950 + i)
+    # Lush leafy ground collar so the sunflower clump is grounded organically in 28 deg side profile!
+    collar_v = add_icosphere(bm, (0.0, 0.0, 0.08), (0.56, 0.52, 0.18), subdivs=1, jitter=0.14, seed=938)
+    paint_verts(bm, collar_v, col, lambda p: (
+        0.14 + 0.08 * clamp((p.z + 0.10) * 3.0, 0.0, 1.0),
+        0.34 + 0.16 * clamp((p.z + 0.10) * 3.0, 0.0, 1.0),
+        0.11 + 0.05 * clamp((p.z + 0.10) * 3.0, 0.0, 1.0),
+    ))
+    collar_v2 = add_icosphere(bm, (0.20, -0.16, 0.06), (0.36, 0.34, 0.14), subdivs=1, jitter=0.14, seed=939)
+    paint_verts(bm, collar_v2, col, lambda p: (
+        0.14 + 0.08 * clamp((p.z + 0.10) * 3.0, 0.0, 1.0),
+        0.34 + 0.16 * clamp((p.z + 0.10) * 3.0, 0.0, 1.0),
+        0.11 + 0.05 * clamp((p.z + 0.10) * 3.0, 0.0, 1.0),
+    ))
 
-    paint_verts(bm, stem_v, col, lambda p: (0.18, 0.44, 0.14))
-    paint_verts(bm, petal_v, col, lambda p: (0.98, 0.80, 0.08))
-    paint_verts(bm, disc_v, col, lambda p: (0.24, 0.14, 0.07))
-    mat = make_vcol_material("SunflowerPatchMat", roughness=0.72, metallic=0.0)
-    finalize_and_export(bm, "SunflowerPatch", mat, "prop_sunflower_patch.glb", smooth=False)
+    # 7 organically curved stems with heart-shaped broad side leaves & fuller golden-amber petal crowns!
+    # Paint each primitive IMMEDIATELY after creation so bmesh.ops never invalidates BMVert refs!
+    flowers = [
+        (0.00, 0.00, 0.86, 0.04, 0.05, 1.12),
+        (-0.28, 0.16, 0.74, -0.10, 0.07, 1.00),
+        (0.28, 0.14, 0.78, 0.11, 0.06, 1.04),
+        (-0.22, -0.24, 0.66, -0.09, -0.08, 0.94),
+        (0.24, -0.22, 0.70, 0.09, -0.09, 0.96),
+        (0.02, 0.32, 0.64, 0.02, 0.11, 0.92),
+        (-0.04, -0.34, 0.60, -0.04, -0.10, 0.88),
+    ]
+    stem_col = lambda p: (0.14, 0.38 + 0.16 * clamp(p.z / 0.9, 0.0, 1.0), 0.10)
+    leaf_col = lambda p: (0.16 + 0.08 * clamp(p.z / 0.85, 0.0, 1.0), 0.46 + 0.18 * clamp(p.z / 0.85, 0.0, 1.0), 0.12)
+    petal_col = lambda p: (1.00, 0.76 + 0.14 * clamp(p.z / 0.95, 0.0, 1.0), 0.05 + 0.05 * clamp(p.z / 0.95, 0.0, 1.0))
+    disc_col = lambda p: (0.24, 0.12, 0.05)
+
+    for i, (x, y, h, lx, ly, hs) in enumerate(flowers):
+        p0 = Vector((x, y, -0.14))
+        pm = Vector((x + lx * 0.42, y + ly * 0.42, h * 0.54))
+        p1 = Vector((x + lx, y + ly, h))
+        sv = add_tapered_tube(bm, p0, pm, 0.044, 0.036, segs=6, cap_top=False)
+        sv += add_tapered_tube(bm, pm, p1, 0.036, 0.028, segs=6, cap_top=False)
+        paint_verts(bm, sv, col, stem_col)
+
+        # Two lush angled broad leaves along each curved stem
+        for li in range(2):
+            ang = i * 1.9 + li * 2.8
+            lz = h * (0.34 + li * 0.26)
+            lbase = p0.lerp(p1, (lz + 0.14) / (h + 0.14))
+            loff = Vector((math.cos(ang) * 0.13, math.sin(ang) * 0.13, 0.02))
+            lv = add_icosphere(
+                bm,
+                lbase + loff,
+                (0.15 * hs, 0.09 * hs, 0.035),
+                (0.32, -0.22, ang),
+                subdivs=1,
+                jitter=0.06,
+                seed=940 + i * 5 + li,
+            )
+            paint_verts(bm, lv, col, leaf_col)
+
+        # Calyx cup behind the flower head + fuller golden petal crown tilted gently toward sun
+        head_rot = (0.48 + 0.10 * math.sin(i * 1.7), -0.18 + 0.12 * math.cos(i * 1.3), i * 0.9)
+        rm = Euler(head_rot, "XYZ").to_matrix()
+        cv = add_icosphere(bm, p1 - rm @ Vector((0.0, 0.0, 0.03)), (0.14 * hs, 0.14 * hs, 0.06 * hs), head_rot, subdivs=1, seed=960 + i)
+        paint_verts(bm, cv, col, leaf_col)
+        pv = add_icosphere(bm, p1 + rm @ Vector((0.0, 0.0, 0.03)), (0.24 * hs, 0.24 * hs, 0.072 * hs), head_rot, subdivs=2, jitter=0.09, seed=970 + i)
+        paint_verts(bm, pv, col, petal_col)
+        dv = add_icosphere(bm, p1 + rm @ Vector((0.0, 0.0, 0.075)), (0.125 * hs, 0.125 * hs, 0.055 * hs), head_rot, subdivs=1, jitter=0.04, seed=980 + i)
+        paint_verts(bm, dv, col, disc_col)
+    mat = make_vcol_material("SunflowerPatchMat", roughness=0.68, metallic=0.0)
+    finalize_and_export(bm, "SunflowerPatch", mat, "prop_sunflower_patch.glb", smooth=True)
 
 
 def build_geyser_vent():

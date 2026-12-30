@@ -121,23 +121,41 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	sky_fill.rotation_degrees = Vector3(-48.0, -46.0, 0.0)
 	parent.add_child(sky_fill)
 
-	# 3. Serene Painterly Sky
-	var sky_mat := ProceduralSkyMaterial.new()
-	if is_exoplanet:
-		sky_mat.sky_top_color = Color(0.14, 0.24, 0.58)
-		sky_mat.sky_horizon_color = Color(0.76, 0.64, 0.82)
-		sky_mat.ground_bottom_color = Color(0.08, 0.20, 0.44)
-		sky_mat.ground_horizon_color = Color(0.44, 0.72, 0.84)
-	else:
+	# 3. Serene Painterly Panorama Sky (custom Rayleigh/Mie watercolor sky dome for Earth & Kepler-442b;
+	#    Mars & Moon keep their crisp ProceduralSkyMaterial untouched!)
+	var sky := Sky.new()
+	if is_mars or is_moon:
+		var sky_mat := ProceduralSkyMaterial.new()
 		sky_mat.sky_top_color = Color(0.28, 0.54, 0.84)
 		sky_mat.sky_horizon_color = Color(0.90, 0.88, 0.82)
 		sky_mat.ground_bottom_color = Color(0.14, 0.38, 0.56)
 		sky_mat.ground_horizon_color = Color(0.62, 0.78, 0.86)
-	sky_mat.sun_angle_max = 20.0
-	sky_mat.sun_curve = 0.16
-
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
+		sky_mat.sun_angle_max = 20.0
+		sky_mat.sun_curve = 0.16
+		sky.sky_material = sky_mat
+	else:
+		var sky_shader_mat := ShaderMaterial.new()
+		sky_shader_mat.shader = load("res://shaders/wegC_sky.gdshader")
+		if is_exoplanet:
+			sky_shader_mat.set_shader_parameter("sky_top_color", Color(0.12, 0.22, 0.54))
+			sky_shader_mat.set_shader_parameter("sky_mid_color", Color(0.34, 0.46, 0.78))
+			sky_shader_mat.set_shader_parameter("sky_horizon_color", Color(0.84, 0.70, 0.84))
+			sky_shader_mat.set_shader_parameter("ground_bottom_color", Color(0.06, 0.16, 0.38))
+			sky_shader_mat.set_shader_parameter("ground_horizon_color", Color(0.42, 0.66, 0.80))
+			sky_shader_mat.set_shader_parameter("sun_halo_color", Color(1.00, 0.84, 0.78))
+			sky_shader_mat.set_shader_parameter("cloud_wisp_color", Color(0.98, 0.90, 0.96))
+		else:
+			sky_shader_mat.set_shader_parameter("sky_top_color", Color(0.18, 0.42, 0.78))
+			sky_shader_mat.set_shader_parameter("sky_mid_color", Color(0.46, 0.70, 0.90))
+			sky_shader_mat.set_shader_parameter("sky_horizon_color", Color(0.96, 0.90, 0.78))
+			sky_shader_mat.set_shader_parameter("ground_bottom_color", Color(0.08, 0.22, 0.36))
+			sky_shader_mat.set_shader_parameter("ground_horizon_color", Color(0.58, 0.74, 0.82))
+			sky_shader_mat.set_shader_parameter("sun_halo_color", Color(1.00, 0.92, 0.72))
+			sky_shader_mat.set_shader_parameter("cloud_wisp_color", Color(1.00, 0.97, 0.91))
+		sky_shader_mat.set_shader_parameter("sun_halo_strength", 0.74)
+		sky_shader_mat.set_shader_parameter("cloud_wisp_strength", 0.14)
+		sky_shader_mat.set_shader_parameter("night_mix", 0.0)
+		sky.sky_material = sky_shader_mat
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -214,9 +232,42 @@ func attach_tilt_shift_dof(cam: Camera3D) -> void:
 func update_dof_for_shot(preset_name: String) -> void:
 	if cam_attrs == null:
 		return
-	if _is_24x24_map or _is_moon:
+	if _is_moon:
 		cam_attrs.dof_blur_far_enabled = false
 		cam_attrs.dof_blur_near_enabled = false
+	elif _is_24x24_map:
+		# Tasteful Macro Tilt-Shift Diorama DoF for 24x24 Miniaturwelt-Panorama:
+		# Playable mid-ground island stays razor-sharp; only closest foreground corner & farthest horizon soften!
+		if preset_name == "wide":
+			cam_attrs.dof_blur_far_enabled = true
+			cam_attrs.dof_blur_far_distance = 185.0
+			cam_attrs.dof_blur_far_transition = 82.0
+			cam_attrs.dof_blur_near_enabled = false
+			cam_attrs.dof_blur_amount = 0.036
+		elif preset_name == "hero" or preset_name == "storm_horizon":
+			cam_attrs.dof_blur_far_enabled = true
+			cam_attrs.dof_blur_far_distance = 132.0
+			cam_attrs.dof_blur_far_transition = 68.0
+			cam_attrs.dof_blur_near_enabled = true
+			cam_attrs.dof_blur_near_distance = 22.0
+			cam_attrs.dof_blur_near_transition = 12.0
+			cam_attrs.dof_blur_amount = 0.042
+		elif preset_name == "alpine" or preset_name == "south":
+			cam_attrs.dof_blur_far_enabled = true
+			cam_attrs.dof_blur_far_distance = 104.0
+			cam_attrs.dof_blur_far_transition = 54.0
+			cam_attrs.dof_blur_near_enabled = true
+			cam_attrs.dof_blur_near_distance = 18.0
+			cam_attrs.dof_blur_near_transition = 10.0
+			cam_attrs.dof_blur_amount = 0.046
+		else:
+			cam_attrs.dof_blur_far_enabled = true
+			cam_attrs.dof_blur_far_distance = 48.0
+			cam_attrs.dof_blur_far_transition = 30.0
+			cam_attrs.dof_blur_near_enabled = true
+			cam_attrs.dof_blur_near_distance = 10.0
+			cam_attrs.dof_blur_near_transition = 6.5
+			cam_attrs.dof_blur_amount = 0.056
 	elif _is_large_map:
 		if preset_name == "wide":
 			cam_attrs.dof_blur_far_enabled = true
@@ -1266,6 +1317,34 @@ func _apply_tod_state(st: Dictionary) -> void:
 			sm.sky_horizon_color = (st["sky_horizon"] as Color).lerp(Color(0.54, 0.60, 0.68), 0.38 if _weather_mode == "storm" else (0.18 if _weather_mode == "rain" else 0.0))
 			sm.ground_bottom_color = st["ground_bottom"]
 			sm.ground_horizon_color = st["ground_horizon"]
+		elif env.sky and env.sky.sky_material is ShaderMaterial:
+			var ssm := env.sky.sky_material as ShaderMaterial
+			var w_top := 0.36 if _weather_mode == "storm" else (0.16 if _weather_mode == "rain" else 0.0)
+			var w_hor := 0.40 if _weather_mode == "storm" else (0.18 if _weather_mode == "rain" else 0.0)
+			var top_c := (st["sky_top"] as Color).lerp(Color(0.18, 0.25, 0.36), w_top)
+			var hor_c := (st["sky_horizon"] as Color).lerp(Color(0.54, 0.60, 0.68), w_hor)
+			var mid_base: Color = hor_c.lerp(top_c, 0.48)
+			if _time_mode == "day" and not _is_exoplanet:
+				hor_c = hor_c.lerp(Color(0.98, 0.92, 0.80), 0.38 * (1.0 - w_hor))
+				mid_base = Color(0.44, 0.70, 0.92).lerp(Color(0.40, 0.48, 0.58), w_top)
+			elif _time_mode == "sunset":
+				mid_base = (Color(0.56, 0.32, 0.62) if _is_exoplanet else Color(0.62, 0.38, 0.58)).lerp(Color(0.36, 0.34, 0.46), w_top)
+			ssm.set_shader_parameter("sky_top_color", top_c)
+			ssm.set_shader_parameter("sky_mid_color", mid_base)
+			ssm.set_shader_parameter("sky_horizon_color", hor_c)
+			ssm.set_shader_parameter("ground_bottom_color", st["ground_bottom"])
+			ssm.set_shader_parameter("ground_horizon_color", st["ground_horizon"])
+			var halo_col: Color = Color(1.00, 0.68, 0.46) if _time_mode == "sunset" else (Color(0.58, 0.72, 1.00) if _time_mode == "night" else Color(1.00, 0.93, 0.74))
+			var halo_str := 1.05 if _time_mode == "sunset" else (0.36 if _time_mode == "night" else 0.76)
+			if _weather_mode == "storm":
+				halo_str *= 0.35
+			elif _weather_mode == "rain":
+				halo_str *= 0.65
+			ssm.set_shader_parameter("sun_halo_color", halo_col)
+			ssm.set_shader_parameter("sun_halo_strength", halo_str)
+			ssm.set_shader_parameter("cloud_wisp_color", st.get("cloud_col", Color(1.00, 0.97, 0.91)))
+			ssm.set_shader_parameter("cloud_wisp_strength", 0.05 if _time_mode == "night" else (0.24 if _weather_mode == "storm" else 0.14))
+			ssm.set_shader_parameter("night_mix", 1.0 if _time_mode == "night" else 0.0)
 
 	var aerial_col: Color = st.get("aerial_col", Color(0.46, 0.62, 0.82))
 	var aerial_str: float = float(st.get("aerial_str", 0.34))

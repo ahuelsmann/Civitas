@@ -206,7 +206,9 @@ func update(elapsed_time: float) -> void:
 			var hop_pitch := (-cos(hop_phase) * 0.12 * signf(sin(hop_phase))) * activity + sit_pitch
 			var ear_twitch := sin(elapsed_time * 5.8 + ph * 3.1) * 0.08 * (1.0 - activity)
 			var ground_y := _loader_ref.terrain_height(pos.x, pos.y) if _loader_ref else float(bn["center"].y)
-			var xf := Transform3D(Basis.from_euler(Vector3(hop_pitch, float(bn["heading"]) + ear_twitch, 0.0)).scaled(Vector3.ONE * float(bn["scale"])), Vector3(pos.x, maxf(ground_y, WATER_Y + 0.04) + hop_y, pos.y))
+			var b_yaw := float(bn["heading"]) + ear_twitch
+			var b_slope := _sample_animal_slope(pos.x, pos.y, b_yaw, 0.22, 0.18)
+			var xf := Transform3D(Basis.from_euler(Vector3(hop_pitch + b_slope.x, b_yaw, b_slope.y)).scaled(Vector3.ONE * float(bn["scale"])), Vector3(pos.x, maxf(ground_y - 0.02, WATER_Y + 0.02) + hop_y, pos.y))
 			for part in _bunny_mms:
 				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
 
@@ -271,8 +273,8 @@ func update(elapsed_time: float) -> void:
 				var vz := cos(ang) * rz * spd
 				yaw = atan2(vx, vz)
 				var breach := sin(elapsed_time * 0.55 + ph)
-				y = WATER_Y - 0.14 + breach * 0.16
-				pitch = -cos(elapsed_time * 0.55 + ph) * 0.12
+				y = WATER_Y - 0.28 + breach * 0.10
+				pitch = -cos(elapsed_time * 0.55 + ph) * 0.09
 			elif motion == "dragonfly":
 				# Alternate smoothly between quick curved darts over water (activity=1) and hovering in place (activity=0)!
 				activity = _eval_behavior_activity(elapsed_time, ph, float(ag.get("walk_dur", 3.4)), float(ag.get("pause_dur", 2.6)))
@@ -301,23 +303,29 @@ func update(elapsed_time: float) -> void:
 				z = pos.y
 				yaw = float(ag["heading"])
 				var gy := _loader_ref.terrain_height(x, z) if _loader_ref else float(ag["center"].y)
+				var a_slope := _sample_animal_slope(x, z, yaw, 0.28, 0.22)
 
 				if motion == "hop":
 					var hp := elapsed_time * 4.4 + ph * 2.3
 					var h_abs := absf(sin(hp))
-					y = maxf(gy, WATER_Y + 0.02) + pow(h_abs, 1.4) * 0.14 * activity
-					pitch = (-cos(hp) * 0.15 * signf(sin(hp))) * activity
+					y = maxf(gy - 0.02, WATER_Y + 0.01) + pow(h_abs, 1.4) * 0.14 * activity
+					pitch = (-cos(hp) * 0.15 * signf(sin(hp))) * activity + a_slope.x
+					roll = a_slope.y
 				elif motion == "slither":
-					y = maxf(gy, WATER_Y + 0.02) + 0.008
+					y = maxf(gy - 0.015, WATER_Y + 0.01)
 					yaw += sin(elapsed_time * 5.2 + ph) * 0.16 * activity
+					pitch = a_slope.x
+					roll = a_slope.y
 				elif motion == "wade":
-					y = maxf(gy, WATER_Y - 0.04)
-					roll = sin(elapsed_time * 1.8 + ph) * 0.03 * activity
+					y = maxf(gy - 0.02, WATER_Y - 0.05)
+					pitch = a_slope.x * 0.5
+					roll = sin(elapsed_time * 1.8 + ph) * 0.03 * activity + a_slope.y * 0.5
 				else:
 					var gait_f: float = ag.get("gait_freq", 5.2)
 					var gait_amp: float = ag.get("gait_amp", 0.018)
-					y = maxf(gy, WATER_Y + 0.02) + absf(sin(elapsed_time * gait_f + ph)) * gait_amp * activity
-					roll = sin(elapsed_time * gait_f + ph) * 0.035 * activity
+					y = maxf(gy - 0.02, WATER_Y + 0.01) + absf(sin(elapsed_time * gait_f + ph)) * gait_amp * activity
+					pitch = a_slope.x
+					roll = sin(elapsed_time * gait_f + ph) * 0.035 * activity + a_slope.y
 
 			var xf := Transform3D(Basis.from_euler(Vector3(pitch, yaw, roll)).scaled(Vector3.ONE * sc), Vector3(x, y, z))
 			var cdata := Color(ph, float(ag.get("gait_freq", 5.0)), float(ag.get("custom_amp", 1.0)), activity)
@@ -818,6 +826,32 @@ func _resolve_strict_water_orbit(
 	return {}
 
 
+func _slope_sink(loader: BlueprintLoader, px: float, pz: float, radius: float) -> float:
+	var h0 := loader.terrain_height(px, pz)
+	var drop := 0.0
+	drop = maxf(drop, h0 - loader.terrain_height(px + radius, pz))
+	drop = maxf(drop, h0 - loader.terrain_height(px - radius, pz))
+	drop = maxf(drop, h0 - loader.terrain_height(px, pz + radius))
+	drop = maxf(drop, h0 - loader.terrain_height(px, pz - radius))
+	return clampf(drop * 0.65, 0.0, 0.35)
+
+
+func _sample_animal_slope(x: float, z: float, yaw: float, half_len: float = 0.28, half_wid: float = 0.22) -> Vector2:
+	if _loader_ref == null:
+		return Vector2.ZERO
+	var fx := sin(yaw) * half_len
+	var fz := cos(yaw) * half_len
+	var rx := cos(yaw) * half_wid
+	var rz := -sin(yaw) * half_wid
+	var h_fwd := _loader_ref.terrain_height(x + fx, z + fz)
+	var h_back := _loader_ref.terrain_height(x - fx, z - fz)
+	var h_r := _loader_ref.terrain_height(x + rx, z + rz)
+	var h_l := _loader_ref.terrain_height(x - rx, z - rz)
+	var slope_pitch := clampf(-atan2(h_fwd - h_back, half_len * 2.0) * 0.72, -0.32, 0.32)
+	var slope_roll := clampf(atan2(h_r - h_l, half_wid * 2.0) * 0.55, -0.24, 0.24)
+	return Vector2(slope_pitch, slope_roll)
+
+
 func _make_xform(pos: Vector3, yaw: float, scale_v: Vector3, tilt_x: float = 0.0, tilt_z: float = 0.0) -> Transform3D:
 	var b := Basis.from_euler(Vector3(tilt_x, yaw, tilt_z)).scaled(scale_v)
 	return Transform3D(b, pos)
@@ -1117,13 +1151,16 @@ func _populate_overlapping_forest(
 			var is_a := (placed.size() % 2 == 0)
 			var asset_id := "biome-oak-tree-a" if is_a else "biome-oak-tree-b"
 			var sc := target_h * (s_oak_a if is_a else s_oak_b)
-			_queue_prop("oak_%d" % (placed.size() % 2), asset_id, _make_xform(Vector3(px, py - 0.04, pz), yaw, Vector3(sc * width_spread, sc * rng.randf_range(0.92, 1.12), sc * width_spread)), {"leaf": _mat_cache["oak_leaf"], "bark": _mat_cache["bark_oak"]})
+			var sink := 0.12 + _slope_sink(loader, px, pz, 0.35)
+			_queue_prop("oak_%d" % (placed.size() % 2), asset_id, _make_xform(Vector3(px, py - sink, pz), yaw, Vector3(sc * width_spread, sc * rng.randf_range(0.92, 1.12), sc * width_spread)), {"leaf": _mat_cache["oak_leaf"], "bark": _mat_cache["bark_oak"]})
 		elif kind == "birch":
 			var sc := target_h * s_birch
-			_queue_prop("birch", "biome-birch-tree", _make_xform(Vector3(px, py - 0.04, pz), yaw, Vector3(sc * width_spread, sc * rng.randf_range(0.94, 1.12), sc * width_spread)), {"leaf": _mat_cache["birch_leaf"], "bark": _mat_cache["bark_birch"]})
+			var sink := 0.12 + _slope_sink(loader, px, pz, 0.35)
+			_queue_prop("birch", "biome-birch-tree", _make_xform(Vector3(px, py - sink, pz), yaw, Vector3(sc * width_spread, sc * rng.randf_range(0.94, 1.12), sc * width_spread)), {"leaf": _mat_cache["birch_leaf"], "bark": _mat_cache["bark_birch"]})
 		elif kind == "pine":
 			var sc := target_h * s_pine
-			_queue_prop("pine", "biome-pine-tree", _make_xform(Vector3(px, py - 0.05, pz), yaw, Vector3(sc * rng.randf_range(1.04, 1.24), sc * rng.randf_range(0.96, 1.18), sc * rng.randf_range(1.04, 1.24))), {"leaf": _mat_cache["pine_leaf"], "bark": _mat_cache["bark_pine"]})
+			var sink := 0.14 + _slope_sink(loader, px, pz, 0.35)
+			_queue_prop("pine", "biome-pine-tree", _make_xform(Vector3(px, py - sink, pz), yaw, Vector3(sc * rng.randf_range(1.04, 1.24), sc * rng.randf_range(0.96, 1.18), sc * rng.randf_range(1.04, 1.24))), {"leaf": _mat_cache["pine_leaf"], "bark": _mat_cache["bark_pine"]})
 
 	if add_understory:
 		var fern_count := 5 if loader.width >= 20 else 10
@@ -1173,10 +1210,11 @@ func _populate_cherry_blossom_grove(rng: RandomNumberGenerator, loader: Blueprin
 		var target_h := rng.randf_range(0.92, 1.50) * lerpf(0.84, 1.16, core_t)
 		var sc := target_h * s_oak_a
 		var wsp := rng.randf_range(1.08, 1.28)
+		var sink := 0.12 + _slope_sink(loader, px, pz, 0.35)
 		_queue_prop(
 			"cherry_0",
 			"biome-oak-tree-a",
-			_make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3(sc * wsp, sc * rng.randf_range(0.92, 1.08), sc * wsp)),
+			_make_xform(Vector3(px, py - sink, pz), rng.randf_range(0.0, TAU), Vector3(sc * wsp, sc * rng.randf_range(0.92, 1.08), sc * wsp)),
 			{"leaf": _mat_cache["cherry_leaf"], "bark": _mat_cache["bark_birch"]}
 		)
 
@@ -1227,10 +1265,11 @@ func _populate_crimson_maple_grove(rng: RandomNumberGenerator, loader: Blueprint
 		var target_h := rng.randf_range(0.96, 1.56) * lerpf(0.84, 1.16, core_t)
 		var sc := target_h * s_oak_a
 		var wsp := rng.randf_range(1.10, 1.30)
+		var sink := 0.12 + _slope_sink(loader, px, pz, 0.35)
 		_queue_prop(
 			"maple_0",
 			"biome-oak-tree-a",
-			_make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3(sc * wsp, sc * rng.randf_range(0.92, 1.10), sc * wsp)),
+			_make_xform(Vector3(px, py - sink, pz), rng.randf_range(0.0, TAU), Vector3(sc * wsp, sc * rng.randf_range(0.92, 1.10), sc * wsp)),
 			{"leaf": _mat_cache["maple_leaf"], "bark": _mat_cache["bark_oak"]}
 		)
 
@@ -1329,11 +1368,11 @@ func _populate_tropical_jungle(rng: RandomNumberGenerator, loader: BlueprintLoad
 		placed.append(Vector2(px, pz))
 		if placed.size() % 5 == 0:
 			var sc := rng.randf_range(1.05, 1.48) * s_palm
-			_queue_prop("palm", "biome-palm-tropical", _make_xform(Vector3(px, py - 0.03, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+			_queue_prop("palm", "biome-palm-tropical", _make_xform(Vector3(px, py - 0.12 - _slope_sink(loader, px, pz, 0.30), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
 		else:
 			var sc := rng.randf_range(1.02, 1.56) * s_jungle
 			var wsp := rng.randf_range(1.12, 1.36)
-			_queue_prop("jungle", "biome-jungle-canopy", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3(sc * wsp, sc, sc * wsp)), {"leaf": _mat_cache["jungle_leaf"], "bark": _mat_cache["bark_oak"]})
+			_queue_prop("jungle", "biome-jungle-canopy", _make_xform(Vector3(px, py - 0.14 - _slope_sink(loader, px, pz, 0.38), pz), rng.randf_range(0.0, TAU), Vector3(sc * wsp, sc, sc * wsp)), {"leaf": _mat_cache["jungle_leaf"], "bark": _mat_cache["bark_oak"]})
 
 	for _f in range(12):
 		var ang := rng.randf_range(0.0, TAU)
@@ -1381,15 +1420,16 @@ func _populate_mixed_forest(rng: RandomNumberGenerator, loader: BlueprintLoader,
 		var target_h := rng.randf_range(0.98, 1.62)
 		var yaw := rng.randf_range(0.0, TAU)
 		var wsp := rng.randf_range(1.08, 1.26)
+		var sink := 0.12 + _slope_sink(loader, px, pz, 0.35)
 		if idx % 3 == 0:
 			var sc := target_h * 1.06 * s_pine
-			_queue_prop("pine", "biome-pine-tree", _make_xform(Vector3(px, py - 0.05, pz), yaw, Vector3(sc * 1.12, sc, sc * 1.12)), {"leaf": _mat_cache["pine_leaf"], "bark": _mat_cache["bark_pine"]})
+			_queue_prop("pine", "biome-pine-tree", _make_xform(Vector3(px, py - sink - 0.02, pz), yaw, Vector3(sc * 1.12, sc, sc * 1.12)), {"leaf": _mat_cache["pine_leaf"], "bark": _mat_cache["bark_pine"]})
 		elif idx % 3 == 1:
 			var sc := target_h * s_oak_a
-			_queue_prop("oak_0", "biome-oak-tree-a", _make_xform(Vector3(px, py - 0.04, pz), yaw, Vector3(sc * wsp, sc, sc * wsp)), {"leaf": _mat_cache["oak_leaf"], "bark": _mat_cache["bark_oak"]})
+			_queue_prop("oak_0", "biome-oak-tree-a", _make_xform(Vector3(px, py - sink, pz), yaw, Vector3(sc * wsp, sc, sc * wsp)), {"leaf": _mat_cache["oak_leaf"], "bark": _mat_cache["bark_oak"]})
 		else:
 			var sc := target_h * 0.96 * s_birch
-			_queue_prop("birch", "biome-birch-tree", _make_xform(Vector3(px, py - 0.04, pz), yaw, Vector3(sc * wsp, sc, sc * wsp)), {"leaf": _mat_cache["birch_leaf"], "bark": _mat_cache["bark_birch"]})
+			_queue_prop("birch", "biome-birch-tree", _make_xform(Vector3(px, py - sink, pz), yaw, Vector3(sc * wsp, sc, sc * wsp)), {"leaf": _mat_cache["birch_leaf"], "bark": _mat_cache["bark_birch"]})
 
 	for _f in range(6):
 		var ang := rng.randf_range(0.0, TAU)
@@ -1430,7 +1470,7 @@ func _populate_orchid_rainforest(rng: RandomNumberGenerator, loader: BlueprintLo
 			continue
 		placed.append(Vector2(px, pz))
 		var sc := rng.randf_range(1.38, 1.92) * s_liana
-		_queue_prop("flora_liana_canopy", "flora-liana-canopy", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+		_queue_prop("flora_liana_canopy", "flora-liana-canopy", _make_xform(Vector3(px, py - 0.14 - _slope_sink(loader, px, pz, 0.38), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
 
 	# Vivid exotic rainforest orchid clusters on the sunlit forest floor & clearing!
 	for i in range(11):
@@ -1444,7 +1484,7 @@ func _populate_orchid_rainforest(rng: RandomNumberGenerator, loader: BlueprintLo
 		if py < 0.14:
 			continue
 		var sc := rng.randf_range(0.46, 0.72) * s_orchid
-		_queue_prop("flora_exotic_orchids", "flora-exotic-orchids", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+		_queue_prop("flora_exotic_orchids", "flora-exotic-orchids", _make_xform(Vector3(px, py - 0.08 - _slope_sink(loader, px, pz, 0.22), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
 
 	# Lush giant tropical fern understory
 	for i in range(8):
@@ -1456,7 +1496,7 @@ func _populate_orchid_rainforest(rng: RandomNumberGenerator, loader: BlueprintLo
 		if py < 0.14:
 			continue
 		var sc := rng.randf_range(0.44, 0.68) * s_gfern
-		_queue_prop("flora_giant_fern", "flora-giant-fern", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+		_queue_prop("flora_giant_fern", "flora-giant-fern", _make_xform(Vector3(px, py - 0.08 - _slope_sink(loader, px, pz, 0.25), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
 
 
 # --- Giant Fern Jungle (Riesenfarn-Dschungel — Civitas #119) ---
@@ -1489,10 +1529,10 @@ func _populate_fern_jungle(rng: RandomNumberGenerator, loader: BlueprintLoader, 
 		placed.append(Vector2(px, pz))
 		if placed.size() % 2 == 0:
 			var sc := rng.randf_range(1.18, 1.62) * s_palm
-			_queue_prop("palm", "biome-palm-tropical", _make_xform(Vector3(px, py - 0.03, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+			_queue_prop("palm", "biome-palm-tropical", _make_xform(Vector3(px, py - 0.12 - _slope_sink(loader, px, pz, 0.30), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
 		else:
 			var sc := rng.randf_range(1.30, 1.75) * s_liana
-			_queue_prop("flora_liana_canopy", "flora-liana-canopy", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+			_queue_prop("flora_liana_canopy", "flora-liana-canopy", _make_xform(Vector3(px, py - 0.14 - _slope_sink(loader, px, pz, 0.38), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
 
 	# Dense lush spreading tropical giant ferns carpeting the hex!
 	for i in range(16):
@@ -1506,7 +1546,7 @@ func _populate_fern_jungle(rng: RandomNumberGenerator, loader: BlueprintLoader, 
 		if py < 0.14:
 			continue
 		var sc := rng.randf_range(0.54, 0.86) * s_gfern
-		_queue_prop("flora_giant_fern", "flora-giant-fern", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+		_queue_prop("flora_giant_fern", "flora-giant-fern", _make_xform(Vector3(px, py - 0.08 - _slope_sink(loader, px, pz, 0.25), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
 
 	# Accent exotic orchid blossoms
 	for i in range(4):
@@ -1516,7 +1556,7 @@ func _populate_fern_jungle(rng: RandomNumberGenerator, loader: BlueprintLoader, 
 		var pz := cz + sin(ang) * rad
 		var py := loader.terrain_height(px, pz)
 		if py > 0.14:
-			_queue_prop("flora_exotic_orchids", "flora-exotic-orchids", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.42, 0.60) * s_orchid)))
+			_queue_prop("flora_exotic_orchids", "flora-exotic-orchids", _make_xform(Vector3(px, py - 0.08 - _slope_sink(loader, px, pz, 0.22), pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.42, 0.60) * s_orchid)))
 
 
 func _populate_curved_vineyard_terraces(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -1540,7 +1580,8 @@ func _populate_curved_vineyard_terraces(rng: RandomNumberGenerator, loader: Blue
 				continue
 			var tangent_yaw := ang + PI * 0.5
 			var sc := rng.randf_range(0.32, 0.46) * s_vine
-			var xf := _make_xform(Vector3(px, py - 0.02, pz), tangent_yaw, Vector3(sc * 1.30, sc * 1.08, sc))
+			var v_sink := 0.08 + _slope_sink(loader, px, pz, 0.25)
+			var xf := _make_xform(Vector3(px, py - v_sink, pz), tangent_yaw, Vector3(sc * 1.30, sc * 1.08, sc))
 			var mat_key := "vine_burgundy" if ((si + ri) % 2 == 0) else "vine_green"
 			_queue_prop(mat_key, "biome-grapevine", xf, {"*": _mat_cache[mat_key]})
 
@@ -1606,8 +1647,9 @@ func _populate_gold_hill(rng: RandomNumberGenerator, loader: BlueprintLoader, cx
 		var pz := cz + sin(ang) * rad
 		var py := loader.terrain_height(px, pz)
 		var th := rng.randf_range(0.55, 0.78) if i == 0 else rng.randf_range(0.36, 0.56)
-		_queue_prop("gold_outcrop", "biome-gold-outcrop", _make_xform(Vector3(px, py - 0.06, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (th * s_gold_out)))
-		_queue_prop("gold_crystal", "biome-gold-crystal", _make_xform(Vector3(px + 0.16, py - 0.03, pz - 0.10), rng.randf_range(0.0, TAU), Vector3.ONE * (th * 0.68 * s_gold_cry)), {"*": _mat_cache["gold_crystal"]})
+		var rock_sink := 0.16 + _slope_sink(loader, px, pz, 0.45)
+		_queue_prop("gold_outcrop", "biome-gold-outcrop", _make_xform(Vector3(px, py - rock_sink, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (th * s_gold_out)))
+		_queue_prop("gold_crystal", "biome-gold-crystal", _make_xform(Vector3(px + 0.16, py - rock_sink * 0.85, pz - 0.10), rng.randf_range(0.0, TAU), Vector3.ONE * (th * 0.68 * s_gold_cry)), {"*": _mat_cache["gold_crystal"]})
 
 	for _r in range(5):
 		var ang := rng.randf_range(0.0, TAU)
@@ -1616,7 +1658,7 @@ func _populate_gold_hill(rng: RandomNumberGenerator, loader: BlueprintLoader, cx
 		var pz := cz + sin(ang) * rad
 		var py := loader.terrain_height(px, pz)
 		if py > 0.25:
-			_queue_prop("namaqualand", "biome-boulder-namaqualand", _make_xform(Vector3(px, py - 0.06, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.28, 0.46) * s_boulder)))
+			_queue_prop("namaqualand", "biome-boulder-namaqualand", _make_xform(Vector3(px, py - 0.16 - _slope_sink(loader, px, pz, 0.40), pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.28, 0.46) * s_boulder)))
 
 
 func _populate_marble_outcrop(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -1630,7 +1672,7 @@ func _populate_marble_outcrop(rng: RandomNumberGenerator, loader: BlueprintLoade
 		if py < 0.22:
 			continue
 		var th := rng.randf_range(0.55, 0.92) if i < 2 else rng.randf_range(0.32, 0.58)
-		_queue_prop("marble_rock", "biome-boulder-stylized-a", _make_xform(Vector3(px, py - 0.06, pz), rng.randf_range(0.0, TAU), Vector3(th * 1.15, th * 1.25, th) * s_ba), {"*": _mat_cache["marble_rock"]})
+		_queue_prop("marble_rock", "biome-boulder-stylized-a", _make_xform(Vector3(px, py - 0.18 - _slope_sink(loader, px, pz, 0.45), pz), rng.randf_range(0.0, TAU), Vector3(th * 1.15, th * 1.25, th) * s_ba), {"*": _mat_cache["marble_rock"]})
 
 
 func _populate_copper_crag(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -1645,9 +1687,10 @@ func _populate_copper_crag(rng: RandomNumberGenerator, loader: BlueprintLoader, 
 		if py < 0.24:
 			continue
 		var th := rng.randf_range(0.45, 0.78)
-		_queue_prop("copper_crag", "biome-gold-crystal", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (th * s_cry)), {"*": _mat_cache["copper_rock"]})
+		var crag_sink := 0.16 + _slope_sink(loader, px, pz, 0.45)
+		_queue_prop("copper_crag", "biome-gold-crystal", _make_xform(Vector3(px, py - crag_sink, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (th * s_cry)), {"*": _mat_cache["copper_rock"]})
 		if i % 2 == 0:
-			_queue_prop("namaqualand", "biome-boulder-namaqualand", _make_xform(Vector3(px - 0.22, py - 0.06, pz + 0.18), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.32, 0.54) * s_b)))
+			_queue_prop("namaqualand", "biome-boulder-namaqualand", _make_xform(Vector3(px - 0.22, py - crag_sink, pz + 0.18), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.32, 0.54) * s_b)))
 
 
 func _populate_rocky_mesa(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -1948,7 +1991,7 @@ func _populate_acacia_savanna(rng: RandomNumberGenerator, loader: BlueprintLoade
 		if py < 0.14:
 			continue
 		var sc := rng.randf_range(1.05, 1.52) * s_ac
-		_queue_prop("acacia_savanna", "biome-acacia-savanna", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.15, sc, sc * 1.15)))
+		_queue_prop("acacia_savanna", "biome-acacia-savanna", _make_xform(Vector3(px, py - 0.12 - _slope_sink(loader, px, pz, 0.35), pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.15, sc, sc * 1.15)))
 	for _g in range(18):
 		var ang := rng.randf_range(0.0, TAU)
 		var rad := sqrt(rng.randf()) * 2.30
@@ -1960,7 +2003,7 @@ func _populate_acacia_savanna(rng: RandomNumberGenerator, loader: BlueprintLoade
 		if py < 0.14:
 			continue
 		var sc := rng.randf_range(0.30, 0.48) * s_wh
-		_queue_prop("wheat_stalk", "biome-wheat-clump", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.3, sc * 0.75, sc * 1.3)), {"*": wheat_material})
+		_queue_prop("wheat_stalk", "biome-wheat-clump", _make_xform(Vector3(px, py - 0.08 - _slope_sink(loader, px, pz, 0.20), pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.3, sc * 0.75, sc * 1.3)), {"*": wheat_material})
 
 
 func _populate_cotton_plains(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -1976,7 +2019,7 @@ func _populate_cotton_plains(rng: RandomNumberGenerator, loader: BlueprintLoader
 		if py < 0.14:
 			continue
 		var sc := rng.randf_range(0.46, 0.72) * s_cot
-		_queue_prop("res_cotton_bolls", "res-cotton-bolls", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+		_queue_prop("res_cotton_bolls", "res-cotton-bolls", _make_xform(Vector3(px, py - 0.08 - _slope_sink(loader, px, pz, 0.24), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
 
 
 func _populate_bamboo_grove(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -1992,7 +2035,7 @@ func _populate_bamboo_grove(rng: RandomNumberGenerator, loader: BlueprintLoader,
 		if py < 0.14:
 			continue
 		var sc := rng.randf_range(1.25, 1.85) * s_bam
-		_queue_prop("bamboo_grove", "biome-bamboo-grove", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+		_queue_prop("bamboo_grove", "biome-bamboo-grove", _make_xform(Vector3(px, py - 0.12 - _slope_sink(loader, px, pz, 0.30), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
 
 
 func _populate_sunflower_meadow(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -2007,8 +2050,8 @@ func _populate_sunflower_meadow(rng: RandomNumberGenerator, loader: BlueprintLoa
 		var py := loader.terrain_height(px, pz)
 		if py < 0.14:
 			continue
-		var sc := rng.randf_range(0.48, 0.78) * s_sun
-		_queue_prop("sunflower_patch", "biome-sunflower-patch", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+		var sc := rng.randf_range(0.54, 0.84) * s_sun
+		_queue_prop("sunflower_patch", "biome-sunflower-patch", _make_xform(Vector3(px, py - 0.08 - _slope_sink(loader, px, pz, 0.24), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
 
 
 func _populate_geyser_basin(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -2025,7 +2068,7 @@ func _populate_geyser_basin(rng: RandomNumberGenerator, loader: BlueprintLoader,
 		if py < 0.14:
 			continue
 		var sc := (rng.randf_range(1.35, 1.70) if i == 0 else rng.randf_range(0.85, 1.15)) * s_gey
-		_queue_prop("geyser_vent", "biome-geyser-vent", _make_xform(Vector3(px, py - 0.05, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+		_queue_prop("geyser_vent", "biome-geyser-vent", _make_xform(Vector3(px, py - 0.22 - _slope_sink(loader, px, pz, 0.55), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
 	for _r in range(4):
 		var ang := rng.randf_range(0.0, TAU)
 		var rad := rng.randf_range(1.5, 2.3)
@@ -2033,7 +2076,7 @@ func _populate_geyser_basin(rng: RandomNumberGenerator, loader: BlueprintLoader,
 		var pz := cz + sin(ang) * rad
 		var py := loader.terrain_height(px, pz)
 		if py > 0.18:
-			_queue_prop("boulder_a", "biome-boulder-stylized-a", _make_xform(Vector3(px, py - 0.05, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.26, 0.42) * s_b)))
+			_queue_prop("boulder_a", "biome-boulder-stylized-a", _make_xform(Vector3(px, py - 0.16 - _slope_sink(loader, px, pz, 0.35), pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.26, 0.42) * s_b)))
 
 
 func _populate_basalt_cliffs(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -2049,7 +2092,7 @@ func _populate_basalt_cliffs(rng: RandomNumberGenerator, loader: BlueprintLoader
 		if py < 0.22:
 			continue
 		var sc := (rng.randf_range(1.55, 2.05) if i < 2 else rng.randf_range(0.95, 1.40)) * s_bas
-		_queue_prop("basalt_columns", "biome-basalt-columns", _make_xform(Vector3(px, py - 0.10, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
+		_queue_prop("basalt_columns", "biome-basalt-columns", _make_xform(Vector3(px, py - 0.28 - _slope_sink(loader, px, pz, 0.65), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
 
 
 func _populate_coral_reef_atoll(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -2138,7 +2181,7 @@ func _populate_orchard_hillside(rng: RandomNumberGenerator, loader: BlueprintLoa
 			var sc := rng.randf_range(0.68, 0.92) * s_oak
 			var leaf_mat: Variant = _mat_cache["cherry_leaf"] if ((row + col_i) % 3 == 0) else _mat_cache["oak_leaf"]
 			var batch_k := "cherry_0" if ((row + col_i) % 3 == 0) else "oak_0"
-			_queue_prop(batch_k, "biome-oak-tree-a", _make_xform(Vector3(px, py - 0.03, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc), {"leaf": leaf_mat, "bark": _mat_cache["bark_oak"]})
+			_queue_prop(batch_k, "biome-oak-tree-a", _make_xform(Vector3(px, py - 0.12 - _slope_sink(loader, px, pz, 0.30), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc), {"leaf": leaf_mat, "bark": _mat_cache["bark_oak"]})
 	for _fl in range(10):
 		var ang := rng.randf_range(0.0, TAU)
 		var rad := sqrt(rng.randf()) * 2.15
@@ -2162,7 +2205,7 @@ func _populate_chalk_cliffs(rng: RandomNumberGenerator, loader: BlueprintLoader,
 		if py < 0.12:
 			continue
 		var sc := (rng.randf_range(1.55, 2.05) if i == 0 else rng.randf_range(0.95, 1.35)) * s_chk
-		_queue_prop("chalk_cliff", "biome-chalk-cliff", _make_xform(Vector3(px, py - 0.12, pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.15, sc, sc)))
+		_queue_prop("chalk_cliff", "biome-chalk-cliff", _make_xform(Vector3(px, py - 0.30 - _slope_sink(loader, px, pz, 0.65), pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.15, sc, sc)))
 
 
 func _populate_tile_resource(rng: RandomNumberGenerator, loader: BlueprintLoader, tile: Dictionary) -> void:
@@ -2267,7 +2310,8 @@ func _populate_tile_resource(rng: RandomNumberGenerator, loader: BlueprintLoader
 		if not is_water_level and loader.distance_to_river(px, pz) < 0.75:
 			continue
 		var py := loader.terrain_height(px, pz)
-		var y_pos := maxf(py, WATER_Y + 0.02) if is_water_level else (py - 0.04)
+		var res_sink := (0.09 if (res == "cotton" or res == "spices") else 0.18) + _slope_sink(loader, px, pz, 0.42)
+		var y_pos := maxf(py, WATER_Y + 0.02) if is_water_level else (py - res_sink)
 		if (not is_water_level) and py < 0.12:
 			continue
 		var sc := rng.randf_range(target_h * 0.82, target_h * 1.18) * norm_s

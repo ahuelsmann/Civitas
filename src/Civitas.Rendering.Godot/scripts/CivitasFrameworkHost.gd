@@ -136,6 +136,7 @@ func _ready() -> void:
 	_cam_hud.build(_surface_root, _loader, _terrain_water.terrain_mat, true)
 	_cam_hud.on_hex_selected = Callable(self, "_on_surface_hex_selected")
 	_cam_hud.on_zoom_exit_up = Callable(self, "_on_surface_zoom_exit_up")
+	_cam_hud.on_preset_applied = Callable(self, "_on_surface_preset_applied")
 
 	_apply_surface_style(_active_style, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon")
 
@@ -820,6 +821,11 @@ func _apply_initial_hex_selection() -> void:
 		var q := int(parts[0].strip_edges())
 		var r := int(parts[1].strip_edges())
 		_cam_hud.select_hex(q, r)
+
+
+func _on_surface_preset_applied(preset_name: String) -> void:
+	if _wegC and _active_style == "tinyglade":
+		_wegC.update_dof_for_shot(preset_name)
 
 
 func _apply_surface_style(style_key: String, is_exoplanet: bool, is_mars: bool = false, is_moon: bool = false) -> void:

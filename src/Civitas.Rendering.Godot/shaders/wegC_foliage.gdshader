@@ -38,6 +38,7 @@ uniform float season_frost_mix : hint_range(0.0, 1.0) = 0.0;
 
 varying vec4 v_vcol;
 varying vec3 v_world_pos;
+varying float v_dome_up;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(127.1, 311.7));
@@ -78,6 +79,7 @@ void vertex() {
 	// Eliminates harsh polygonal leaf facets so every tree crown reads like a plush hand-painted brushstroke cloud!
 	float r_xz = length(VERTEX.xz);
 	vec3 dome_n = normalize(vec3(VERTEX.x, (COLOR.r - 0.32) * max(r_xz * 1.45, 0.85) + 0.28, VERTEX.z));
+	v_dome_up = clamp(dome_n.y * 0.5 + 0.5, 0.0, 1.0);
 	NORMAL = normalize(mix(NORMAL, dome_n, 0.75));
 
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -100,12 +102,15 @@ void fragment() {
 		discard;
 	}
 
-	float h_grad = clamp(v_vcol.r, 0.0, 1.0);
+	float h_grad = clamp(mix(v_vcol.r, v_dome_up, 0.42), 0.0, 1.0);
 	float sun_bias = clamp(v_vcol.g, 0.0, 1.0);
 	float canopy_ao = clamp(v_vcol.a, 0.18, 1.0);
+	// Stronger vertical base-to-crown AO & mossy-indigo under-bough shadow for stacked Ghibli panorama depth
+	float under_bough_ao = mix(0.62, 1.06, smoothstep(0.08, 0.78, h_grad));
 
-	vec3 canopy_grad = mix(tint_deep, tint_mid, smoothstep(0.08, 0.54, h_grad));
-	canopy_grad = mix(canopy_grad, tint_top, smoothstep(0.42, 0.90, h_grad * 0.55 + sun_bias * 0.52));
+	vec3 deep_bough = mix(tint_deep, tint_deep * vec3(0.76, 0.84, 1.18), 0.34);
+	vec3 canopy_grad = mix(deep_bough, tint_mid, smoothstep(0.10, 0.56, h_grad));
+	canopy_grad = mix(canopy_grad, tint_top, smoothstep(0.44, 0.90, h_grad * 0.62 + sun_bias * 0.44));
 
 	float grove_n = fbm_soft(v_world_pos.xz * 0.19 + vec2(1.7, -2.3));
 	vec3 grove_shift = mix(vec3(0.82, 0.92, 1.10), vec3(1.18, 1.04, 0.84), smoothstep(0.22, 0.78, grove_n));
@@ -116,7 +121,7 @@ void fragment() {
 	// Subtle wet-on-wet watercolor pigment pooling along canopy value transitions
 	float edge_pool = 1.0 - 0.12 * smoothstep(0.32, 0.62, 1.0 - abs(h_grad - 0.48) * 2.0);
 	vec3 base_col = canopy_grad * grove_shift * leaf_dapple * paper_tooth * edge_pool * mix(0.85, 1.15, clamp(leaf_luma * 1.15, 0.0, 1.0));
-	base_col *= mix(0.48, 1.07, canopy_ao);
+	base_col *= mix(0.46, 1.08, canopy_ao) * under_bough_ao;
 
 	// Winter snow dusting on upper sunlit canopy lobes (#120)
 	if (season_frost_mix > 0.01) {
