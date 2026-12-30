@@ -99,6 +99,7 @@ var _is_panning := false
 var _mouse_down_pos := Vector2.ZERO
 var _mouse_dragged := false
 var _selected_tile: Dictionary = {}
+var on_hex_selected: Callable
 var _fps_accum: float = 0.0
 var _fps_frames: int = 0
 var _display_fps: float = 0.0
@@ -322,6 +323,8 @@ func _pick_hex_at(screen_pos: Vector2) -> void:
 		if _terrain_mat:
 			_terrain_mat.set_shader_parameter("selected_hex_qr", Vector2(float(qr.x), float(qr.y)))
 		_update_hud_text()
+		if on_hex_selected.is_valid():
+			on_hex_selected.call(_selected_tile)
 
 
 func _build_hud(parent: Node3D) -> void:

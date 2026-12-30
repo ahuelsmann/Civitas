@@ -19,38 +19,44 @@ var _pollen_mm: MultiMesh
 var _pollen_seeds: Array[Dictionary] = []
 
 
-func build_environment(parent: Node3D, loader: BlueprintLoader = null) -> void:
+func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exoplanet: bool = false) -> void:
 	_is_large_map = (loader != null and loader.width >= 10)
 
-	# 1. Soft, Luminous Late-Spring Morning Sunlight (-32 deg, warm ivory-gold)
+	# 1. Soft, Luminous Morning Sunlight (Earth: warm ivory-gold | Exoplanet: twin-dawn peach-amber)
 	sun = DirectionalLight3D.new()
 	sun.name = "WegC_SpringMorningSun"
-	sun.light_color = Color(1.0, 0.95, 0.85)
-	sun.light_energy = 1.64
+	sun.light_color = Color(1.0, 0.87, 0.78) if is_exoplanet else Color(1.0, 0.95, 0.85)
+	sun.light_energy = 1.58 if is_exoplanet else 1.64
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 96.0 if _is_large_map else 54.0
 	sun.shadow_bias = 0.028
 	sun.shadow_normal_bias = 0.72
 	sun.shadow_blur = 1.65
-	sun.rotation_degrees = Vector3(-32.0, 138.0, 0.0)
+	sun.rotation_degrees = Vector3(-29.0, 146.0, 0.0) if is_exoplanet else Vector3(-32.0, 138.0, 0.0)
 	parent.add_child(sun)
 
-	# 2. Soft Sky-Blue / Lavender Ambient Shadow Bounce (ZERO harsh muddy dark brown shadows!)
+	# 2. Soft Sky-Blue / Lavender (or Cyan-Indigo for Exoplanet) Ambient Shadow Bounce
 	sky_fill = DirectionalLight3D.new()
 	sky_fill.name = "WegC_LavenderSkyBounce"
-	sky_fill.light_color = Color(0.56, 0.68, 0.96)
-	sky_fill.light_energy = 0.34
+	sky_fill.light_color = Color(0.42, 0.56, 0.92) if is_exoplanet else Color(0.56, 0.68, 0.96)
+	sky_fill.light_energy = 0.38 if is_exoplanet else 0.34
 	sky_fill.shadow_enabled = false
 	sky_fill.rotation_degrees = Vector3(-52.0, -42.0, 0.0)
 	parent.add_child(sky_fill)
 
-	# 3. Serene Pastel Late-Spring Sky & Forward+ SSIL + SSAO + SSR + Delicate Golden Bloom
+	# 3. Serene Pastel Late-Spring Sky (Earth) or Alien Turquoise-Violet Sky (Exoplanet)
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.58, 0.88)
-	sky_mat.sky_horizon_color = Color(0.92, 0.90, 0.84)
-	sky_mat.ground_bottom_color = Color(0.18, 0.44, 0.62)
-	sky_mat.ground_horizon_color = Color(0.68, 0.82, 0.90)
+	if is_exoplanet:
+		sky_mat.sky_top_color = Color(0.14, 0.24, 0.58)
+		sky_mat.sky_horizon_color = Color(0.76, 0.64, 0.82)
+		sky_mat.ground_bottom_color = Color(0.08, 0.20, 0.44)
+		sky_mat.ground_horizon_color = Color(0.44, 0.72, 0.84)
+	else:
+		sky_mat.sky_top_color = Color(0.32, 0.58, 0.88)
+		sky_mat.sky_horizon_color = Color(0.92, 0.90, 0.84)
+		sky_mat.ground_bottom_color = Color(0.18, 0.44, 0.62)
+		sky_mat.ground_horizon_color = Color(0.68, 0.82, 0.90)
 	sky_mat.sun_angle_max = 20.0
 	sky_mat.sun_curve = 0.16
 
@@ -61,18 +67,18 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null) -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_color = Color(0.62, 0.72, 0.94)
+	env.ambient_light_color = Color(0.46, 0.64, 0.90) if is_exoplanet else Color(0.62, 0.72, 0.94)
 	env.ambient_light_sky_contribution = 0.68
 	env.ambient_light_energy = 0.44
 
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 0.96
+	env.tonemap_exposure = 0.97 if is_exoplanet else 0.96
 	env.tonemap_white = 6.0
 
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.00
 	env.adjustment_contrast = 1.08
-	env.adjustment_saturation = 1.15
+	env.adjustment_saturation = 1.18 if is_exoplanet else 1.15
 
 	env.ssao_enabled = true
 	env.ssao_radius = 0.96
@@ -92,15 +98,15 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null) -> void:
 	env.ssr_depth_tolerance = 0.32
 
 	env.glow_enabled = true
-	env.glow_intensity = 0.16
-	env.glow_strength = 0.66
-	env.glow_bloom = 0.10
+	env.glow_intensity = 0.20 if is_exoplanet else 0.16
+	env.glow_strength = 0.68 if is_exoplanet else 0.66
+	env.glow_bloom = 0.12 if is_exoplanet else 0.10
 	env.glow_hdr_threshold = 1.05
 	env.glow_hdr_scale = 1.5
 
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.80, 0.88, 0.94)
+	env.fog_light_color = Color(0.68, 0.80, 0.94) if is_exoplanet else Color(0.80, 0.88, 0.94)
 	env.fog_light_energy = 0.96
 	env.fog_depth_begin = 140.0 if _is_large_map else 98.0
 	env.fog_depth_end = 420.0 if _is_large_map else 300.0
@@ -158,35 +164,44 @@ func update_dof_for_shot(preset_name: String) -> void:
 			cam_attrs.dof_blur_amount = 0.065
 
 
-func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: RefCounted) -> void:
-	# 1. Swap Terrain Shader -> Weg C Matte-Velvet Stylized Terrain (hex grid OFF by default!)
+func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: RefCounted, is_exoplanet: bool = false) -> void:
+	# 1. Swap Terrain Shader -> Weg C Matte-Velvet Stylized Terrain (Earth vs. Kepler-442b Exoplanet)
 	if terrain_water and terrain_water.terrain_mat:
 		var tmat: ShaderMaterial = terrain_water.terrain_mat
 		tmat.shader = load("res://shaders/wegC_terrain.gdshader")
 		tmat.set_shader_parameter("hex_grid_alpha", 0.0)
 		tmat.set_shader_parameter("cloud_shadow_opacity", 0.14)
 		tmat.set_shader_parameter("cloud_drift_speed", 0.24)
-		tmat.set_shader_parameter("caustics_intensity", 0.45)
+		tmat.set_shader_parameter("caustics_intensity", 0.52 if is_exoplanet else 0.45)
+		tmat.set_shader_parameter("exoplanet_mix", 1.0 if is_exoplanet else 0.0)
 
-	# 2. Swap Ocean Shader -> Weg C Serene Glassy Pastel-Turquoise Water with Crisp Wave Rings
+	# 2. Swap Ocean Shader -> Weg C Serene Glassy Water (Earth turquoise vs. Exoplanet teal-indigo)
 	if terrain_water and terrain_water.ocean_mat:
 		var omat: ShaderMaterial = terrain_water.ocean_mat
 		omat.shader = load("res://shaders/wegC_ocean.gdshader")
-		omat.set_shader_parameter("shallow_tint", Color(0.28, 0.80, 0.76))
-		omat.set_shader_parameter("mid_ocean", Color(0.14, 0.56, 0.72))
-		omat.set_shader_parameter("deep_marine", Color(0.10, 0.38, 0.62))
-		omat.set_shader_parameter("river_tint", Color(0.32, 0.82, 0.78))
-		omat.set_shader_parameter("foam_color", Color(0.97, 0.99, 1.00))
-		omat.set_shader_parameter("caustics_intensity", 0.42)
+		if is_exoplanet:
+			omat.set_shader_parameter("shallow_tint", Color(0.16, 0.78, 0.84))
+			omat.set_shader_parameter("mid_ocean", Color(0.08, 0.36, 0.66))
+			omat.set_shader_parameter("deep_marine", Color(0.08, 0.18, 0.48))
+			omat.set_shader_parameter("river_tint", Color(0.22, 0.84, 0.88))
+			omat.set_shader_parameter("foam_color", Color(0.84, 0.98, 1.00))
+			omat.set_shader_parameter("caustics_intensity", 0.52)
+		else:
+			omat.set_shader_parameter("shallow_tint", Color(0.28, 0.80, 0.76))
+			omat.set_shader_parameter("mid_ocean", Color(0.14, 0.56, 0.72))
+			omat.set_shader_parameter("deep_marine", Color(0.10, 0.38, 0.62))
+			omat.set_shader_parameter("river_tint", Color(0.32, 0.82, 0.78))
+			omat.set_shader_parameter("foam_color", Color(0.97, 0.99, 1.00))
+			omat.set_shader_parameter("caustics_intensity", 0.42)
 		omat.set_shader_parameter("wave_amplitude", 0.06)
 		omat.set_shader_parameter("cloud_shadow_opacity", 0.11)
 		omat.set_shader_parameter("cloud_drift_speed", 0.24)
 
-	# 3. Soften Swamp Water to cohesive misty pastel sage-teal
+	# 3. Soften Swamp Water to cohesive misty pastel sage-teal (or violet-indigo on Exoplanet)
 	for child in parent.get_children():
 		if child is MeshInstance3D and child.name.begins_with("SwampWater_"):
 			var smat := StandardMaterial3D.new()
-			smat.albedo_color = Color(0.16, 0.44, 0.44, 1.0)
+			smat.albedo_color = Color(0.18, 0.16, 0.46, 1.0) if is_exoplanet else Color(0.16, 0.44, 0.44, 1.0)
 			smat.roughness = 0.44
 			smat.metallic = 0.0
 			smat.metallic_specular = 0.22
@@ -195,51 +210,83 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 	# 4. Unify Foliage, Cherry Blossoms, Wheat, Vineyard, Flowers, Gold, Marble & Ice
 	var wegC_foliage_shader: Shader = load("res://shaders/wegC_foliage.gdshader")
 	var wegC_wheat_shader: Shader = load("res://shaders/wegC_wheat.gdshader")
-	var lavender_bounce := Color(0.46, 0.56, 0.82)
+	var lavender_bounce := Color(0.38, 0.54, 0.88) if is_exoplanet else Color(0.46, 0.56, 0.82)
 
 	if props and props._mat_cache is Dictionary:
 		var mc: Dictionary = props._mat_cache
 
-		# Oak Forest: rich warm sage-emerald to sunlit pistachio
-		_tune_foliage(mc.get("oak_leaf"), wegC_foliage_shader,
-			Color(0.16, 0.42, 0.22), Color(0.34, 0.64, 0.28), Color(0.66, 0.82, 0.36),
-			Color(1.00, 0.94, 0.66), lavender_bounce)
+		if is_exoplanet:
+			# Exoplanet Kepler-442b: amethyst/violet & jade exotic canopies!
+			_tune_foliage(mc.get("oak_leaf"), wegC_foliage_shader,
+				Color(0.08, 0.34, 0.36), Color(0.14, 0.58, 0.52), Color(0.34, 0.84, 0.72),
+				Color(0.74, 1.00, 0.94), lavender_bounce)
+			_tune_foliage(mc.get("birch_leaf"), wegC_foliage_shader,
+				Color(0.36, 0.14, 0.48), Color(0.62, 0.26, 0.72), Color(0.88, 0.52, 0.92),
+				Color(1.00, 0.82, 0.98), lavender_bounce)
+			_tune_foliage(mc.get("cherry_leaf"), wegC_foliage_shader,
+				Color(0.64, 0.22, 0.46), Color(0.92, 0.44, 0.68), Color(1.00, 0.78, 0.88),
+				Color(1.00, 0.94, 0.96), lavender_bounce)
+			_tune_foliage(mc.get("pine_leaf"), wegC_foliage_shader,
+				Color(0.08, 0.22, 0.36), Color(0.16, 0.38, 0.52), Color(0.32, 0.62, 0.72),
+				Color(0.76, 0.92, 0.98), lavender_bounce)
+			_tune_foliage(mc.get("jungle_leaf"), wegC_foliage_shader,
+				Color(0.06, 0.34, 0.40), Color(0.12, 0.62, 0.64), Color(0.34, 0.88, 0.82),
+				Color(0.78, 1.00, 0.96), lavender_bounce)
+			_tune_foliage(mc.get("swamp_leaf"), wegC_foliage_shader,
+				Color(0.24, 0.18, 0.44), Color(0.42, 0.32, 0.66), Color(0.62, 0.54, 0.86),
+				Color(0.84, 0.86, 1.00), lavender_bounce)
 
-		# Autumn Birches: warm peach-gold & terracotta-apricot!
-		_tune_foliage(mc.get("birch_leaf"), wegC_foliage_shader,
-			Color(0.72, 0.32, 0.18), Color(0.92, 0.54, 0.24), Color(0.99, 0.80, 0.38),
-			Color(1.00, 0.94, 0.72), lavender_bounce)
+			_tune_bark(mc.get("bark_oak"), Color(0.34, 0.28, 0.42))
+			_tune_bark(mc.get("bark_birch"), Color(0.82, 0.86, 0.94))
+			_tune_bark(mc.get("bark_pine"), Color(0.28, 0.24, 0.38))
 
-		# Wild Cherry-Blossom Spring Groves: soft sakura rose-pink to ivory-cream canopy clouds!
-		_tune_foliage(mc.get("cherry_leaf"), wegC_foliage_shader,
-			Color(0.76, 0.38, 0.52), Color(0.96, 0.66, 0.76), Color(1.00, 0.91, 0.94),
-			Color(1.00, 0.96, 0.98), lavender_bounce)
+			if props.wheat_material:
+				props.wheat_material.shader = wegC_wheat_shader
+				props.wheat_material.set_shader_parameter("stalk_base", Color(0.62, 0.28, 0.44))
+				props.wheat_material.set_shader_parameter("ear_gold", Color(0.98, 0.64, 0.56))
+				props.wheat_material.set_shader_parameter("cloud_shadow_opacity", 0.14)
+				props.wheat_material.set_shader_parameter("cloud_drift_speed", 0.24)
+		else:
+			# Oak Forest: rich warm sage-emerald to sunlit pistachio
+			_tune_foliage(mc.get("oak_leaf"), wegC_foliage_shader,
+				Color(0.16, 0.42, 0.22), Color(0.34, 0.64, 0.28), Color(0.66, 0.82, 0.36),
+				Color(1.00, 0.94, 0.66), lavender_bounce)
 
-		# Pine Taiga: deep cozy teal-emerald!
-		_tune_foliage(mc.get("pine_leaf"), wegC_foliage_shader,
-			Color(0.10, 0.30, 0.30), Color(0.18, 0.46, 0.42), Color(0.34, 0.64, 0.50),
-			Color(0.84, 0.94, 0.78), lavender_bounce)
+			# Autumn Birches: warm peach-gold & terracotta-apricot!
+			_tune_foliage(mc.get("birch_leaf"), wegC_foliage_shader,
+				Color(0.72, 0.32, 0.18), Color(0.92, 0.54, 0.24), Color(0.99, 0.80, 0.38),
+				Color(1.00, 0.94, 0.72), lavender_bounce)
 
-		# Tropical Jungle: lush jade-emerald
-		_tune_foliage(mc.get("jungle_leaf"), wegC_foliage_shader,
-			Color(0.12, 0.42, 0.30), Color(0.26, 0.66, 0.38), Color(0.54, 0.84, 0.44),
-			Color(0.96, 0.98, 0.66), lavender_bounce)
+			# Wild Cherry-Blossom Spring Groves: soft sakura rose-pink to ivory-cream canopy clouds!
+			_tune_foliage(mc.get("cherry_leaf"), wegC_foliage_shader,
+				Color(0.76, 0.38, 0.52), Color(0.96, 0.66, 0.76), Color(1.00, 0.91, 0.94),
+				Color(1.00, 0.96, 0.98), lavender_bounce)
 
-		# Swamp Willows: soft misty sage-celadon
-		_tune_foliage(mc.get("swamp_leaf"), wegC_foliage_shader,
-			Color(0.22, 0.42, 0.36), Color(0.40, 0.60, 0.48), Color(0.62, 0.76, 0.58),
-			Color(0.86, 0.94, 0.82), lavender_bounce)
+			# Pine Taiga: deep cozy teal-emerald!
+			_tune_foliage(mc.get("pine_leaf"), wegC_foliage_shader,
+				Color(0.10, 0.30, 0.30), Color(0.18, 0.46, 0.42), Color(0.34, 0.64, 0.50),
+				Color(0.84, 0.94, 0.78), lavender_bounce)
 
-		_tune_bark(mc.get("bark_oak"), Color(0.48, 0.36, 0.26))
-		_tune_bark(mc.get("bark_birch"), Color(0.90, 0.87, 0.82))
-		_tune_bark(mc.get("bark_pine"), Color(0.40, 0.30, 0.24))
+			# Tropical Jungle: lush jade-emerald
+			_tune_foliage(mc.get("jungle_leaf"), wegC_foliage_shader,
+				Color(0.12, 0.42, 0.30), Color(0.26, 0.66, 0.38), Color(0.54, 0.84, 0.44),
+				Color(0.96, 0.98, 0.66), lavender_bounce)
 
-		if props.wheat_material:
-			props.wheat_material.shader = wegC_wheat_shader
-			props.wheat_material.set_shader_parameter("stalk_base", Color(0.80, 0.58, 0.18))
-			props.wheat_material.set_shader_parameter("ear_gold", Color(1.00, 0.88, 0.38))
-			props.wheat_material.set_shader_parameter("cloud_shadow_opacity", 0.14)
-			props.wheat_material.set_shader_parameter("cloud_drift_speed", 0.24)
+			# Swamp Willows: soft misty sage-celadon
+			_tune_foliage(mc.get("swamp_leaf"), wegC_foliage_shader,
+				Color(0.22, 0.42, 0.36), Color(0.40, 0.60, 0.48), Color(0.62, 0.76, 0.58),
+				Color(0.86, 0.94, 0.82), lavender_bounce)
+
+			_tune_bark(mc.get("bark_oak"), Color(0.48, 0.36, 0.26))
+			_tune_bark(mc.get("bark_birch"), Color(0.90, 0.87, 0.82))
+			_tune_bark(mc.get("bark_pine"), Color(0.40, 0.30, 0.24))
+
+			if props.wheat_material:
+				props.wheat_material.shader = wegC_wheat_shader
+				props.wheat_material.set_shader_parameter("stalk_base", Color(0.80, 0.58, 0.18))
+				props.wheat_material.set_shader_parameter("ear_gold", Color(1.00, 0.88, 0.38))
+				props.wheat_material.set_shader_parameter("cloud_shadow_opacity", 0.14)
+				props.wheat_material.set_shader_parameter("cloud_drift_speed", 0.24)
 
 		_tune_prop(mc.get("vine_green"), Color(0.22, 0.48, 0.20), Color(0.48, 0.72, 0.32), 0.84, 0.0, 0.0)
 		_tune_prop(mc.get("vine_burgundy"), Color(0.44, 0.18, 0.34), Color(0.72, 0.28, 0.50), 0.76, 0.0, 0.0)
@@ -300,6 +347,8 @@ func cleanup() -> void:
 	_clouds.clear()
 	_pollen_seeds.clear()
 	_pollen_mm = null
+	if is_instance_valid(world_env) and world_env.get_parent() == null:
+		world_env.free()
 	sun = null
 	sky_fill = null
 	world_env = null

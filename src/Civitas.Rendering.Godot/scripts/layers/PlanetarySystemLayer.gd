@@ -1,0 +1,544 @@
+extends RefCounted
+
+# Civitas #114 — Zoom Layer 2: Planetary System / Sector Renderer
+# Renders the active StarSystemBlueprint (e.g. SOL or KEPLER) against a crimson-copper & deep-cobalt
+# volumetric space nebula sky with radiant central star, textured 3D orbiting planets, translucent
+# planetary rings, crisp elliptical orbit rings, raycast selection, and 2D screen-projected planet labels.
+
+var root: Node3D
+var cam: Camera3D
+var world_env: WorldEnvironment
+var label_layer: CanvasLayer
+
+var active_system: Dictionary = {}
+var selected_planet: Dictionary = {}
+
+var _planet_entries: Array[Dictionary] = []
+var _selection_ring: MeshInstance3D
+var _orbit_time: float = 0.0
+var _is_active: bool = false
+
+var _target_focus := Vector3.ZERO
+var _current_focus := Vector3.ZERO
+var _target_yaw: float = 0.52
+var _current_yaw: float = 0.52
+var _target_pitch: float = 0.46
+var _current_pitch: float = 0.46
+var _target_dist: float = 46.0
+var _current_dist: float = 46.0
+var _is_orbiting := false
+var _mouse_down_pos := Vector2.ZERO
+var _mouse_dragged := false
+var _last_click_time_ms: int = 0
+var _last_click_id: String = ""
+
+var _on_planet_selected: Callable
+var _on_planet_land_requested: Callable
+
+
+func build(parent: Node3D, on_selected: Callable, on_land_requested: Callable) -> void:
+	_on_planet_selected = on_selected
+	_on_planet_land_requested = on_land_requested
+
+	root = Node3D.new()
+	root.name = "PlanetarySystemRoot"
+	root.visible = false
+	parent.add_child(root)
+
+	cam = Camera3D.new()
+	cam.name = "PlanetarySystemCamera"
+	cam.fov = 40.0
+	cam.near = 0.2
+	cam.far = 1600.0
+	root.add_child(cam)
+
+	label_layer = CanvasLayer.new()
+	label_layer.name = "PlanetarySystemLabels"
+	label_layer.layer = 5
+	label_layer.visible = false
+	parent.add_child(label_layer)
+
+
+func load_system(system_dict: Dictionary) -> void:
+	active_system = system_dict
+	selected_planet = {}
+	_orbit_time = 0.0
+	_clear_system_nodes()
+
+	# 1. Crimson-Copper & Deep-Cobalt Space Nebula Environment
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = load("res://shaders/space_nebula_sky.gdshader")
+	sky_mat.set_shader_parameter("nebula_intensity", 1.15)
+	sky_mat.set_shader_parameter("warm_nebula_weight", 1.12)
+	sky_mat.set_shader_parameter("star_density", 1.15)
+
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.18, 0.22, 0.34)
+	env.ambient_light_energy = 0.38
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.05
+	env.tonemap_white = 6.5
+	env.glow_enabled = true
+	env.glow_intensity = 0.42
+	env.glow_strength = 0.85
+	env.glow_bloom = 0.18
+	env.glow_hdr_threshold = 0.95
+
+	world_env = WorldEnvironment.new()
+	world_env.name = "SystemSpaceEnvironment"
+	world_env.environment = env
+	if _is_active:
+		root.add_child(world_env)
+
+	# 2. Radiant Central Star + Warm Point Light + Soft Corona Halo
+	var spectral := str(system_dict.get("spectralKind", "yellowG"))
+	var star_colors := _spectral_colors(spectral)
+	var star_radius := clampf(float(system_dict.get("starRadius", 1.3)) * 1.95, 1.8, 3.1)
+
+	var star_mesh := SphereMesh.new()
+	star_mesh.radius = star_radius
+	star_mesh.height = star_radius * 2.0
+	star_mesh.radial_segments = 40
+	star_mesh.rings = 24
+
+	var star_mat := ShaderMaterial.new()
+	star_mat.shader = load("res://shaders/star_corona_3d.gdshader")
+	star_mat.set_shader_parameter("core_color", star_colors[0])
+	star_mat.set_shader_parameter("plasma_color", star_colors[1])
+	star_mat.set_shader_parameter("emission_boost", 2.35)
+
+	var star_node := MeshInstance3D.new()
+	star_node.name = "CentralStar"
+	star_node.mesh = star_mesh
+	star_node.material_override = star_mat
+	star_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(star_node)
+
+	var flare_quad := QuadMesh.new()
+	flare_quad.size = Vector2(star_radius * 7.8, star_radius * 7.8)
+	var flare_mat := ShaderMaterial.new()
+	flare_mat.shader = load("res://shaders/space_flare_billboard.gdshader")
+	flare_mat.set_shader_parameter("flare_color", star_colors[1])
+	flare_mat.set_shader_parameter("intensity", 1.65)
+	flare_mat.set_shader_parameter("is_wormhole", spectral == "wormhole")
+
+	var star_flare := MeshInstance3D.new()
+	star_flare.name = "CentralStarFlare"
+	star_flare.mesh = flare_quad
+	star_flare.material_override = flare_mat
+	star_flare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(star_flare)
+
+	var sun_light := OmniLight3D.new()
+	sun_light.name = "CentralStarLight"
+	sun_light.light_color = star_colors[0].lerp(star_colors[1], 0.25)
+	sun_light.light_energy = 8.5
+	sun_light.omni_range = 160.0
+	sun_light.omni_attenuation = 0.22
+	root.add_child(sun_light)
+
+	# Subtle cool rim directional light so night sides of planets remain legible against deep space
+	var fill_light := DirectionalLight3D.new()
+	fill_light.name = "NebulaFillLight"
+	fill_light.light_color = Color(0.36, 0.52, 0.88)
+	fill_light.light_energy = 0.42
+	fill_light.rotation_degrees = Vector3(-35.0, -140.0, 0.0)
+	root.add_child(fill_light)
+
+	# 3. Orbiting 3D Planets + Crisp Elliptical Orbit Rings + Labels
+	var planets_raw: Variant = system_dict.get("planets", [])
+	if planets_raw is Array:
+		var idx := 0
+		for p_var in (planets_raw as Array):
+			if p_var is Dictionary:
+				_spawn_planet(p_var as Dictionary, idx)
+				idx += 1
+
+	# 4. Selection Ring (subtle glowing cyan orbital reticle around selected planet)
+	_selection_ring = _create_orbit_ring_mesh(1.65, 0.055, Color(0.24, 0.94, 0.92, 0.92), 64)
+	_selection_ring.name = "PlanetSelectionRing"
+	_selection_ring.visible = false
+	root.add_child(_selection_ring)
+
+	# Default selection: first landable planet (e.g. Erde or Kepler-442b), else first planet
+	var default_pick: Dictionary = {}
+	for pe in _planet_entries:
+		if bool(pe["data"].get("canLand", false)):
+			default_pick = pe["data"]
+			break
+	if default_pick.is_empty() and not _planet_entries.is_empty():
+		default_pick = _planet_entries[0]["data"]
+
+	_target_focus = Vector3(-1.5, 0.0, 0.5)
+	_current_focus = _target_focus
+	_target_yaw = 0.42
+	_current_yaw = _target_yaw
+	_target_pitch = 0.46
+	_current_pitch = _target_pitch
+	_target_dist = 52.0
+	_current_dist = _target_dist
+	_update_planet_positions()
+	_sync_camera()
+
+	if not default_pick.is_empty():
+		select_planet(str(default_pick.get("id", "")))
+
+
+func set_active(enabled: bool) -> void:
+	_is_active = enabled
+	if root:
+		root.visible = enabled
+	if label_layer:
+		label_layer.visible = enabled
+	if world_env:
+		if enabled and world_env.get_parent() == null:
+			root.add_child(world_env)
+		elif not enabled and world_env.get_parent() != null:
+			root.remove_child(world_env)
+	if enabled and cam:
+		cam.current = true
+		_sync_camera()
+		_update_labels()
+
+
+func select_planet(planet_id: String) -> void:
+	for pe in _planet_entries:
+		var d: Dictionary = pe["data"]
+		if str(d.get("id", "")) == planet_id:
+			selected_planet = d
+			if _selection_ring:
+				var r := float(pe["visual_radius"])
+				_selection_ring.scale = Vector3.ONE * (r * 1.18)
+				_selection_ring.visible = true
+			if _on_planet_selected.is_valid():
+				_on_planet_selected.call(selected_planet)
+			return
+
+
+func update(delta: float) -> void:
+	if not _is_active:
+		return
+	_orbit_time += delta
+	_update_planet_positions()
+
+	var t := clampf(delta * 8.0, 0.0, 1.0)
+	_current_focus = _current_focus.lerp(_target_focus, t)
+	_current_yaw = lerp_angle(_current_yaw, _target_yaw, t)
+	_current_pitch = lerpf(_current_pitch, _target_pitch, t)
+	_current_dist = lerpf(_current_dist, _target_dist, t)
+	_sync_camera()
+	_update_labels()
+
+
+func handle_input(event: InputEvent) -> void:
+	if not _is_active:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			_target_dist = clampf(_target_dist * 0.88, 16.0, 96.0)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			_target_dist = clampf(_target_dist * 1.14, 16.0, 96.0)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_mouse_down_pos = mb.position
+				_mouse_dragged = false
+				_is_orbiting = true
+			else:
+				if not _mouse_dragged:
+					_pick_planet_at(mb.position)
+				_is_orbiting = false
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			_is_orbiting = mb.pressed
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if _is_orbiting and mm.position.distance_to(_mouse_down_pos) > 5.0:
+			_mouse_dragged = true
+		if _is_orbiting:
+			_target_yaw -= mm.relative.x * 0.0052
+			_target_pitch = clampf(_target_pitch + mm.relative.y * 0.0046, 0.16, 1.28)
+
+
+func cleanup() -> void:
+	_clear_system_nodes()
+	if is_instance_valid(world_env):
+		if world_env.get_parent() != null:
+			world_env.get_parent().remove_child(world_env)
+		world_env.free()
+	if is_instance_valid(label_layer):
+		label_layer.queue_free()
+	if is_instance_valid(root):
+		root.queue_free()
+	world_env = null
+	label_layer = null
+	root = null
+	cam = null
+
+
+func _clear_system_nodes() -> void:
+	_planet_entries.clear()
+	_selection_ring = null
+	if is_instance_valid(world_env):
+		if world_env.get_parent() != null:
+			world_env.get_parent().remove_child(world_env)
+		world_env.queue_free()
+		world_env = null
+	if root:
+		for child in root.get_children():
+			if child != cam:
+				child.queue_free()
+	if label_layer:
+		for child in label_layer.get_children():
+			child.queue_free()
+
+
+func _spawn_planet(p_dict: Dictionary, idx: int) -> void:
+	var orbit_r := float(p_dict.get("orbitRadius", 10.0))
+	var orbit_spd := float(p_dict.get("orbitSpeed", 0.15))
+	var init_deg := float(p_dict.get("initialAngleDegrees", 0.0))
+	var vis_r := clampf(float(p_dict.get("radius", 0.8)) * 1.18, 0.48, 2.25)
+	var kind_str := str(p_dict.get("kind", "barrenRock"))
+	var has_rings := bool(p_dict.get("hasRings", false))
+	var can_land := bool(p_dict.get("canLand", false))
+	var p_name := str(p_dict.get("name", "Planet"))
+
+	# Crisp subtle orbital ring
+	var ring_col := Color(0.26, 0.86, 0.90, 0.34) if can_land else Color(0.46, 0.58, 0.76, 0.18)
+	var orbit_mesh := _create_orbit_ring_mesh(orbit_r, 0.042 if can_land else 0.028, ring_col, 112)
+	orbit_mesh.name = "OrbitRing_%d" % idx
+	root.add_child(orbit_mesh)
+
+	var pivot := Node3D.new()
+	pivot.name = "Planet_%s" % str(p_dict.get("id", idx))
+	root.add_child(pivot)
+
+	var sphere := SphereMesh.new()
+	sphere.radius = vis_r
+	sphere.height = vis_r * 2.0
+	sphere.radial_segments = 36
+	sphere.rings = 22
+
+	var pmat := ShaderMaterial.new()
+	pmat.shader = load("res://shaders/planet_surface_3d.gdshader")
+	pmat.set_shader_parameter("planet_kind", _planet_kind_index(kind_str))
+	pmat.set_shader_parameter("seed_offset", float(idx) * 2.71 + 0.65)
+	pmat.set_shader_parameter("spin_speed", 0.12 + float(idx % 3) * 0.04)
+	pmat.set_shader_parameter("accent_tint", _planet_accent_tint(p_name, kind_str))
+
+	var body := MeshInstance3D.new()
+	body.mesh = sphere
+	body.material_override = pmat
+	body.rotation_degrees = Vector3(12.0 if can_land else 8.0, 0.0, 14.0 if has_rings else 5.0)
+	pivot.add_child(body)
+
+	if has_rings:
+		var ring_mi := _create_planetary_ring(vis_r, p_name, kind_str)
+		ring_mi.rotation_degrees = Vector3(24.0, 0.0, 16.0)
+		pivot.add_child(ring_mi)
+
+	# 2D projected label above planet
+	var lbl := Label.new()
+	lbl.text = p_name.to_upper() + ("  [LAND]" if can_land else "")
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 13 if can_land else 11)
+	lbl.add_theme_color_override("font_color", Color(0.56, 0.98, 0.94) if can_land else Color(0.76, 0.84, 0.94, 0.88))
+	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.92))
+	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label_layer.add_child(lbl)
+
+	_planet_entries.append({
+		"data": p_dict,
+		"node": pivot,
+		"label": lbl,
+		"orbit_r": orbit_r,
+		"orbit_speed": orbit_spd * 0.35,
+		"init_rad": deg_to_rad(init_deg),
+		"visual_radius": vis_r,
+	})
+
+
+func _update_planet_positions() -> void:
+	var sel_id := str(selected_planet.get("id", ""))
+	for pe in _planet_entries:
+		var ang: float = float(pe["init_rad"]) + _orbit_time * float(pe["orbit_speed"])
+		var r: float = float(pe["orbit_r"])
+		var pos := Vector3(cos(ang) * r, 0.0, sin(ang) * r * 0.92)
+		var node: Node3D = pe["node"]
+		node.position = pos
+		if _selection_ring and str(pe["data"].get("id", "")) == sel_id:
+			_selection_ring.position = pos
+
+
+func _update_labels() -> void:
+	if cam == null or not _is_active:
+		return
+	var vp_rect := cam.get_viewport().get_visible_rect()
+	for pe in _planet_entries:
+		var node: Node3D = pe["node"]
+		var lbl: Label = pe["label"]
+		var world_pos := node.position + Vector3(0.0, float(pe["visual_radius"]) + 0.85, 0.0)
+		if cam.is_position_behind(world_pos):
+			lbl.visible = false
+			continue
+		var screen_pos := cam.unproject_position(world_pos)
+		if screen_pos.x < 10 or screen_pos.x > vp_rect.size.x - 10 or screen_pos.y < 60 or screen_pos.y > vp_rect.size.y - 20:
+			lbl.visible = false
+			continue
+		lbl.visible = true
+		var sz := lbl.get_minimum_size()
+		lbl.position = Vector2(screen_pos.x - sz.x * 0.5, screen_pos.y - sz.y)
+
+
+func _pick_planet_at(screen_pos: Vector2) -> void:
+	if cam == null:
+		return
+	var ro := cam.project_ray_origin(screen_pos)
+	var rd := cam.project_ray_normal(screen_pos)
+	var best_dist := 1e9
+	var best_id := ""
+	var best_data: Dictionary = {}
+
+	for pe in _planet_entries:
+		var center: Vector3 = (pe["node"] as Node3D).position
+		var pick_r := maxf(float(pe["visual_radius"]) * 1.65, 1.35)
+		var oc := center - ro
+		var proj := oc.dot(rd)
+		if proj < 0.0:
+			continue
+		var perp2 := oc.length_squared() - proj * proj
+		if perp2 <= pick_r * pick_r and proj < best_dist:
+			best_dist = proj
+			best_data = pe["data"]
+			best_id = str(best_data.get("id", ""))
+
+	if not best_id.is_empty():
+		var now_ms := Time.get_ticks_msec()
+		var is_double := (best_id == _last_click_id and (now_ms - _last_click_time_ms) < 420)
+		_last_click_id = best_id
+		_last_click_time_ms = now_ms
+		select_planet(best_id)
+		if is_double and bool(best_data.get("canLand", false)) and _on_planet_land_requested.is_valid():
+			_on_planet_land_requested.call(best_data)
+
+
+func _sync_camera() -> void:
+	if cam == null:
+		return
+	var cp := cos(_current_pitch)
+	var offset := Vector3(
+		sin(_current_yaw) * cp,
+		sin(_current_pitch),
+		cos(_current_yaw) * cp
+	) * _current_dist
+	cam.position = _current_focus + offset
+	cam.look_at(_current_focus, Vector3.UP)
+
+
+func _create_orbit_ring_mesh(radius: float, half_width: float, color: Color, segments: int) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in range(segments + 1):
+		var a := (float(i) / float(segments)) * TAU
+		var ca := cos(a)
+		var sa := sin(a)
+		var r_in := maxf(radius - half_width, 0.1)
+		var r_out := radius + half_width
+		st.set_uv(Vector2(float(i) / float(segments), 0.0))
+		st.add_vertex(Vector3(ca * r_in, 0.0, sa * r_in * 0.92))
+		st.set_uv(Vector2(float(i) / float(segments), 1.0))
+		st.add_vertex(Vector3(ca * r_out, 0.0, sa * r_out * 0.92))
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = false
+
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _create_planetary_ring(planet_radius: float, planet_name: String, kind_str: String) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var outer := planet_radius * 2.38
+	var inner := planet_radius * 1.28
+	var segs := 72
+	for i in range(segs + 1):
+		var a := (float(i) / float(segs)) * TAU
+		var ca := cos(a)
+		var sa := sin(a)
+		st.add_vertex(Vector3(ca * (inner / outer), 0.0, sa * (inner / outer)))
+		st.add_vertex(Vector3(ca * 1.0, 0.0, sa * 1.0))
+
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/planet_ring_3d.gdshader")
+	if kind_str == "iceWorld":
+		mat.set_shader_parameter("inner_color", Color(0.66, 0.90, 0.98))
+		mat.set_shader_parameter("outer_color", Color(0.40, 0.66, 0.86))
+		mat.set_shader_parameter("ring_opacity", 0.52)
+	elif planet_name.to_lower().contains("kepler"):
+		mat.set_shader_parameter("inner_color", Color(0.74, 0.58, 0.92))
+		mat.set_shader_parameter("outer_color", Color(0.36, 0.78, 0.84))
+		mat.set_shader_parameter("ring_opacity", 0.78)
+	else:
+		mat.set_shader_parameter("inner_color", Color(0.92, 0.82, 0.62))
+		mat.set_shader_parameter("outer_color", Color(0.64, 0.54, 0.42))
+		mat.set_shader_parameter("ring_opacity", 0.84)
+
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.scale = Vector3.ONE * outer
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _spectral_colors(spectral: String) -> Array[Color]:
+	match spectral:
+		"blueWhiteB":
+			return [Color(0.90, 0.96, 1.0), Color(0.36, 0.68, 1.0)]
+		"redDwarfM":
+			return [Color(1.0, 0.84, 0.68), Color(0.96, 0.28, 0.14)]
+		"orangeK":
+			return [Color(1.0, 0.92, 0.74), Color(1.0, 0.52, 0.16)]
+		"wormhole":
+			return [Color(1.0, 0.88, 0.52), Color(1.0, 0.44, 0.08)]
+		_:
+			return [Color(1.0, 0.97, 0.84), Color(1.0, 0.68, 0.18)]
+
+
+func _planet_kind_index(kind_str: String) -> int:
+	match kind_str:
+		"terrestrialEarth": return 0
+		"exoplanetLush": return 1
+		"desertWorld": return 2
+		"iceWorld": return 3
+		"gasGiantRinged": return 4
+		"barrenRock": return 5
+		"oceanWorld": return 6
+		_: return 5
+
+
+func _planet_accent_tint(planet_name: String, kind_str: String) -> Color:
+	var n := planet_name.to_lower()
+	if n.contains("venus"):
+		return Color(1.12, 0.92, 0.64)
+	if n.contains("mars"):
+		return Color(1.05, 0.72, 0.54)
+	if n.contains("saturn"):
+		return Color(1.05, 0.96, 0.82)
+	if n.contains("kepler") and kind_str == "gasGiantRinged":
+		return Color(0.76, 0.68, 1.05)
+	return Color(1.0, 1.0, 1.0)

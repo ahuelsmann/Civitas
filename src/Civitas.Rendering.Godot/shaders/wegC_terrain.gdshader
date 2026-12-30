@@ -25,6 +25,7 @@ uniform vec2 selected_hex_qr = vec2(-99.0, -99.0);
 uniform float cloud_shadow_opacity : hint_range(0.0, 0.7) = 0.14;
 uniform float cloud_drift_speed : hint_range(0.0, 2.0) = 0.24;
 uniform float caustics_intensity : hint_range(0.0, 1.5) = 0.45;
+uniform float exoplanet_mix : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
@@ -133,71 +134,71 @@ void fragment() {
 
 	// ALL colors below are TRUE LINEAR RGB (sRGB^2.2) for rich, tactile Tiny Glade / Dorfromantik saturation!
 
-	// 1. Warm Sunlit Sage / Meadow Green (sRGB #6E9E4A -> #98BC56)
+	// 1. Warm Sunlit Sage / Meadow Green (Earth) <-> Luminous Jade-Teal & Amethyst Moss (Exoplanet)
 	if (w_grass > 0.005) {
-		vec3 grass_a = vec3(0.155, 0.340, 0.072);
-		vec3 grass_b = vec3(0.310, 0.505, 0.095);
+		vec3 grass_a = mix(vec3(0.155, 0.340, 0.072), vec3(0.055, 0.265, 0.245), exoplanet_mix);
+		vec3 grass_b = mix(vec3(0.310, 0.505, 0.095), vec3(0.165, 0.430, 0.365), exoplanet_mix);
 		vec3 g_col = mix(grass_a, grass_b, smoothstep(0.22, 0.78, macro_p * 0.70 + medium_p * 0.30)) * velvet;
 		albedo += g_col * w_grass;
 		rough  += 0.88 * w_grass;
 	}
-	// 2. Cozy Mossy Woodland Floor (sRGB #3C6E42 -> #588A4B)
+	// 2. Cozy Mossy Woodland Floor (Earth) <-> Deep Indigo-Amethyst & Jade Humus (Exoplanet)
 	if (w_forest > 0.005) {
-		vec3 for_a = vec3(0.048, 0.165, 0.058);
-		vec3 for_b = vec3(0.105, 0.265, 0.076);
+		vec3 for_a = mix(vec3(0.048, 0.165, 0.058), vec3(0.115, 0.072, 0.215), exoplanet_mix);
+		vec3 for_b = mix(vec3(0.105, 0.265, 0.076), vec3(0.195, 0.145, 0.320), exoplanet_mix);
 		vec3 f_col = mix(for_a, for_b, macro_p * 0.65 + medium_p * 0.35) * velvet;
 		albedo += f_col * w_forest;
 		rough  += 0.90 * w_forest;
 	}
-	// 3. Creamy Sunlit Stone & Soft Lavender-Slate Mountains (Mesa terracotta driven by COLOR.b on 12x12)
+	// 3. Creamy Sunlit Stone & Soft Lavender-Slate (Earth) <-> Amethyst-Obsidian & Ochre-Rose Mesa (Exoplanet)
 	if (w_rock > 0.005) {
 		float legacy_mesa = smoothstep(7.2, 11.0, wp_xz.x) * smoothstep(-8.4, -5.0, wp_xz.y) * smoothstep(-0.6, -3.5, wp_xz.y);
 		float mesa_t = (board_size.x > 6.0) ? clamp(COLOR.b, 0.0, 1.0) : legacy_mesa;
 		float strata = 0.5 + 0.5 * sin(v_world_pos.y * 5.2 + macro_p * 3.0);
-		vec3 slate_lo = vec3(0.115, 0.128, 0.225); // soft lavender-slate shadow cliff
-		vec3 slate_hi = vec3(0.335, 0.320, 0.405); // creamy sunlit stone ridge
+		vec3 slate_lo = mix(vec3(0.115, 0.128, 0.225), vec3(0.125, 0.095, 0.255), exoplanet_mix);
+		vec3 slate_hi = mix(vec3(0.335, 0.320, 0.405), vec3(0.325, 0.285, 0.465), exoplanet_mix);
 		vec3 alpine_stone = mix(slate_lo, slate_hi, clamp(COLOR.r * 0.65 + strata * 0.22 + v_world_nrm.y * 0.24, 0.0, 1.0));
-		vec3 mesa_lo = vec3(0.390, 0.118, 0.058);  // warm terracotta
-		vec3 mesa_hi = vec3(0.665, 0.275, 0.135);  // sunlit peach-sandstone
+		vec3 mesa_lo = mix(vec3(0.390, 0.118, 0.058), vec3(0.420, 0.135, 0.205), exoplanet_mix);
+		vec3 mesa_hi = mix(vec3(0.665, 0.275, 0.135), vec3(0.720, 0.335, 0.345), exoplanet_mix);
 		vec3 mesa_stone = mix(mesa_lo, mesa_hi, clamp(strata * 0.55 + macro_p * 0.45, 0.0, 1.0));
 		albedo += mix(alpine_stone, mesa_stone, mesa_t) * velvet * w_rock;
 		rough  += 0.86 * w_rock;
 	}
-	// 4. Crisp Luminous Snow Caps with Soft Periwinkle Shadow Tint
+	// 4. Crisp Luminous Snow Caps (Earth) <-> Glowing Ice-Cyan Crystalline Peaks (Exoplanet)
 	if (w_snow > 0.005) {
-		vec3 snow_shadow = vec3(0.56, 0.66, 0.86);
-		vec3 snow_sun = vec3(0.95, 0.96, 0.99);
+		vec3 snow_shadow = mix(vec3(0.56, 0.66, 0.86), vec3(0.28, 0.66, 0.86), exoplanet_mix);
+		vec3 snow_sun = mix(vec3(0.95, 0.96, 0.99), vec3(0.72, 0.97, 1.00), exoplanet_mix);
 		vec3 s_col = mix(snow_shadow, snow_sun, smoothstep(0.40, 0.85, v_world_nrm.y)) * (0.97 + 0.03 * medium_p);
 		albedo += s_col * w_snow;
 		rough  += 0.48 * w_snow;
 	}
-	// 5. Soft Cream-Gold Dunes & Cozy Sandy Beaches (sRGB #D2AC70 -> #ECD29E)
+	// 5. Soft Cream-Gold Dunes (Earth) <-> Warm Ochre-Rose Dunes (Exoplanet)
 	if (w_sand > 0.005) {
 		float ripple = 0.5 + 0.5 * sin(wp_xz.x * 4.8 + wp_xz.y * 3.1 + 0.75 * sin(wp_xz.y * 2.0));
-		vec3 sand_a = vec3(0.620, 0.405, 0.165); // warm biscuit-gold
-		vec3 sand_b = vec3(0.840, 0.645, 0.345); // soft sunlit cream sand
+		vec3 sand_a = mix(vec3(0.620, 0.405, 0.165), vec3(0.580, 0.255, 0.265), exoplanet_mix);
+		vec3 sand_b = mix(vec3(0.840, 0.645, 0.345), vec3(0.840, 0.485, 0.420), exoplanet_mix);
 		vec3 sand_col = mix(sand_a, sand_b, ripple * 0.44 + macro_p * 0.56) * velvet;
 		albedo += sand_col * w_sand;
 		rough  += 0.84 * w_sand;
 	}
-	// 6. Serene Misty Sage-Teal Swamp Moss (sRGB #3C6B62 -> #548676)
+	// 6. Serene Misty Sage-Teal Swamp (Earth) <-> Luminous Indigo-Violet Marsh (Exoplanet)
 	if (w_swamp > 0.005) {
-		vec3 sw_a = vec3(0.052, 0.155, 0.128);
-		vec3 sw_b = vec3(0.095, 0.245, 0.190);
+		vec3 sw_a = mix(vec3(0.052, 0.155, 0.128), vec3(0.095, 0.085, 0.245), exoplanet_mix);
+		vec3 sw_b = mix(vec3(0.095, 0.245, 0.190), vec3(0.165, 0.185, 0.365), exoplanet_mix);
 		albedo += mix(sw_a, sw_b, macro_p) * velvet * w_swamp;
 		rough  += 0.68 * w_swamp;
 	}
-	// 7. Warm Honey-Ochre Wheat Meadow Soil (sRGB #C29642 -> #DEBA62)
+	// 7. Warm Honey-Ochre Wheat Soil (Earth) <-> Coral-Amber Exotic Flora Soil (Exoplanet)
 	if (w_wheat > 0.005) {
-		vec3 wh_a = vec3(0.520, 0.305, 0.058);
-		vec3 wh_b = vec3(0.720, 0.485, 0.122);
+		vec3 wh_a = mix(vec3(0.520, 0.305, 0.058), vec3(0.460, 0.210, 0.280), exoplanet_mix);
+		vec3 wh_b = mix(vec3(0.720, 0.485, 0.122), vec3(0.680, 0.380, 0.420), exoplanet_mix);
 		albedo += mix(wh_a, wh_b, macro_p * 0.6 + medium_p * 0.4) * velvet * w_wheat;
 		rough  += 0.86 * w_wheat;
 	}
-	// 8. Soft Creamy River & Coastal Pebbles (sRGB #A89E8E -> #CCC2B0)
+	// 8. Soft Creamy Pebbles (Earth) <-> Pale Lavender-Quartz Pebbles (Exoplanet)
 	if (w_pebble > 0.005) {
-		vec3 peb_a = vec3(0.380, 0.335, 0.270);
-		vec3 peb_b = vec3(0.590, 0.530, 0.430);
+		vec3 peb_a = mix(vec3(0.380, 0.335, 0.270), vec3(0.340, 0.310, 0.420), exoplanet_mix);
+		vec3 peb_b = mix(vec3(0.590, 0.530, 0.430), vec3(0.540, 0.520, 0.640), exoplanet_mix);
 		albedo += mix(peb_a, peb_b, medium_p * 0.65 + macro_p * 0.35) * velvet * w_pebble;
 		rough  += 0.82 * w_pebble;
 	}

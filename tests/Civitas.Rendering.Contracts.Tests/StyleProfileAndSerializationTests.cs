@@ -10,7 +10,7 @@ internal sealed class StyleProfileAndSerializationTests
     [Test]
     public void AllBuiltInStyleProfilesAreRegisteredAndSwappable()
     {
-        Assert.That(GraphicStyleProfiles.All, Has.Count.EqualTo(4));
+        Assert.That(GraphicStyleProfiles.All, Has.Count.EqualTo(5));
         Assert.That(GraphicStyleProfiles.Default, Is.SameAs(TinyGladeStylizedProfile.Instance));
 
         WorldMapBlueprint tinyGlade = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(

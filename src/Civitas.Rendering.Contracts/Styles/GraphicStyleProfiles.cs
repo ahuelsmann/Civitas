@@ -10,6 +10,7 @@ public static class GraphicStyleProfiles
     public static IReadOnlyList<IGraphicStyleProfile> All { get; } =
     [
         TinyGladeStylizedProfile.Instance,
+        ExoplanetWegCProfile.Instance,
         MiniatureWorldsLeckerbissenProfile.Instance,
         SunlitCartographicProfile.Instance,
         PainterlyPbrFusionProfile.Instance,

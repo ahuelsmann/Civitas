@@ -1,4 +1,5 @@
 using Civitas.Rendering.Contracts.Assets;
+using Civitas.Rendering.Contracts.Space;
 using Civitas.Rendering.Contracts.Styles;
 using Civitas.Rendering.Contracts.World;
 
@@ -46,6 +47,13 @@ if (requestedStyle is null && requestedOutput is null && requestedSize is null)
         Path.Combine(defaultDataDir, "showcase_12x12_wegC.json"),
         manifest12x12);
     ExportBlueprint(
+        WorldBlueprintGenerator.CreateShowcase12x12MiniatureWorlds(ExoplanetWegCProfile.Instance) with
+        {
+            Name = "Kepler-442b — 12x12 Exoplanet (Weg C)",
+        },
+        Path.Combine(defaultDataDir, "exoplanet_12x12_wegC.json"),
+        manifest12x12);
+    ExportBlueprint(
         WorldBlueprintGenerator.CreateShowcase12x12MiniatureWorlds(MiniatureWorldsLeckerbissenProfile.Instance),
         Path.Combine(defaultDataDir, "showcase_12x12_leckerbissen.json"),
         manifest12x12);
@@ -57,6 +65,12 @@ if (requestedStyle is null && requestedOutput is null && requestedSize is null)
         WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(MiniatureWorldsLeckerbissenProfile.Instance),
         Path.Combine(defaultDataDir, "showcase_5x5_leckerbissen.json"),
         manifest5x5);
+
+    GalaxyMapBlueprint galaxy = GalaxyBlueprintGenerator.CreateCanonicalCivitasGalaxy();
+    string galaxyPath = Path.Combine(defaultDataDir, "galaxy_blueprint.json");
+    GalaxyBlueprintSerializer.WriteToFile(galaxy, galaxyPath);
+    Console.WriteLine(
+        $"Exported '{galaxy.Name}' ({galaxy.Systems.Count} nodes, {galaxy.StarLanes.Count} star lanes) -> {galaxyPath}");
     return 0;
 }
 
