@@ -124,6 +124,11 @@ var _target_fov: float = 38.5
 var _current_fov: float = 38.5
 var _min_dist: float = 8.0
 var _max_dist: float = 115.0
+var _exit_up_threshold: float = 122.0
+var _exit_up_target_max: float = 128.0
+var _landing_from_system_dist: float = 96.0
+var _pending_exit_up: bool = false
+var _zoom_transition_locked: bool = false
 var _pan_limit_x: float = 36.0
 var _pan_limit_z: float = 32.0
 
@@ -133,6 +138,7 @@ var _mouse_down_pos := Vector2.ZERO
 var _mouse_dragged := false
 var _selected_tile: Dictionary = {}
 var on_hex_selected: Callable
+var on_zoom_exit_up: Callable
 var _fps_accum: float = 0.0
 var _fps_frames: int = 0
 var _display_fps: float = 0.0
@@ -171,18 +177,27 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 		_presets = CAMERA_PRESETS_24X24
 		_min_dist = 8.0
 		_max_dist = 185.0
+		_exit_up_threshold = 196.0
+		_exit_up_target_max = 205.0
+		_landing_from_system_dist = 155.0
 		_pan_limit_x = 68.0
 		_pan_limit_z = 58.0
 	elif loader.width >= 10:
 		_presets = CAMERA_PRESETS_12X12
 		_min_dist = 8.0
 		_max_dist = 115.0
+		_exit_up_threshold = 122.0
+		_exit_up_target_max = 128.0
+		_landing_from_system_dist = 96.0
 		_pan_limit_x = 36.0
 		_pan_limit_z = 32.0
 	else:
 		_presets = CAMERA_PRESETS_5X5
 		_min_dist = 6.5
 		_max_dist = 65.0
+		_exit_up_threshold = 70.0
+		_exit_up_target_max = 74.0
+		_landing_from_system_dist = 54.0
 		_pan_limit_x = 16.0
 		_pan_limit_z = 14.0
 
@@ -191,14 +206,36 @@ func refresh_hud() -> void:
 	_update_hud_text()
 
 
+func set_zoom_transition_locked(locked: bool) -> void:
+	_zoom_transition_locked = locked
+	if locked:
+		_pending_exit_up = false
+		_target_dist = clampf(_target_dist, _min_dist, _max_dist)
+
+
+func get_landing_from_system_dist() -> float:
+	return _landing_from_system_dist
+
+
+func set_zoom_distance(dist: float, instant: bool = true) -> void:
+	_pending_exit_up = false
+	_target_dist = clampf(dist, _min_dist, _max_dist)
+	if instant:
+		_current_dist = _target_dist
+		_sync_camera()
+
+
 func get_zoom_telemetry() -> Dictionary:
 	var span := maxf(_max_dist - _min_dist, 0.01)
 	var pct := clampf((1.0 - (_current_dist - _min_dist) / span) * 100.0, 0.0, 100.0)
 	var tier := "Nahaufnahme" if pct >= 70.0 else ("Region" if pct >= 35.0 else "Kontinent")
 	return {
 		"dist": _current_dist,
+		"target_dist": _target_dist,
 		"min_dist": _min_dist,
 		"max_dist": _max_dist,
+		"exit_up_threshold": _exit_up_threshold,
+		"pending_exit_up": _pending_exit_up,
 		"pct": pct,
 		"tier": tier,
 	}
@@ -213,7 +250,8 @@ func apply_preset(preset_name: String, instant: bool = false) -> void:
 	var tgt: Vector3 = p["target"]
 	var offset := pos - tgt
 	_target_focus = tgt
-	_target_dist = offset.length()
+	_target_dist = clampf(offset.length(), _min_dist, _max_dist)
+	_pending_exit_up = false
 	_target_yaw = atan2(offset.x, offset.z)
 	_target_pitch = clampf(asin(clampf(offset.y / maxf(_target_dist, 0.01), -0.98, 0.98)), 0.18, 1.38)
 	_target_fov = float(p.get("fov", 38.5))
@@ -234,9 +272,18 @@ func update(delta: float) -> void:
 	_current_focus = _current_focus.lerp(_target_focus, t)
 	_current_yaw = lerp_angle(_current_yaw, _target_yaw, t)
 	_current_pitch = lerpf(_current_pitch, _target_pitch, t)
-	_current_dist = lerpf(_current_dist, _target_dist, t)
+	var zoom_blend := 1.0 - exp(-10.0 * delta)
+	var cur_log := log(maxf(0.01, _current_dist))
+	var tgt_log := log(maxf(0.01, _target_dist))
+	var next_dist := exp(lerpf(cur_log, tgt_log, zoom_blend))
+	_current_dist = _target_dist if absf(next_dist - _target_dist) <= 1e-4 else next_dist
 	_current_fov = lerpf(_current_fov, _target_fov, t)
 	_sync_camera()
+
+	if not _zoom_transition_locked and _pending_exit_up and _current_dist >= _exit_up_threshold:
+		_pending_exit_up = false
+		if on_zoom_exit_up.is_valid():
+			on_zoom_exit_up.call()
 
 	var target_grid := 0.24 if hex_grid_enabled else 0.0
 	hex_grid_current = lerpf(hex_grid_current, target_grid, clampf(delta * 10.0, 0.0, 1.0))
@@ -402,7 +449,12 @@ func _raycast_ground(screen_pos: Vector2, plane_y: float = 0.35) -> Dictionary:
 
 func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
 	var old_dist := _target_dist
-	var new_dist := clampf(old_dist * zoom_factor, _min_dist, _max_dist)
+	var max_allowed := _max_dist if _zoom_transition_locked else _exit_up_target_max
+	var new_dist := clampf(old_dist * zoom_factor, _min_dist, max_allowed)
+	if zoom_factor > 1.0 and not _zoom_transition_locked and new_dist > _max_dist:
+		_pending_exit_up = true
+	elif zoom_factor < 1.0:
+		_pending_exit_up = false
 	if absf(new_dist - old_dist) < 0.001:
 		return
 	_target_dist = new_dist

@@ -5,6 +5,16 @@ extends RefCounted
 # volumetric space nebula sky with radiant central star, textured 3D orbiting planets, translucent
 # planetary rings, crisp elliptical orbit rings, raycast selection, and 2D screen-projected planet labels.
 
+const COMFORTABLE_MIN_DIST := 18.0
+const COMFORTABLE_MAX_DIST := 98.0
+const DEFAULT_DIST := 52.0
+const ENTER_SURFACE_TARGET_MIN := 14.5
+const ENTER_SURFACE_THRESHOLD := 16.5
+const LANDING_FROM_SURFACE_DIST := 26.0
+const EXIT_GALAXY_TARGET_MAX := 112.0
+const EXIT_GALAXY_THRESHOLD := 104.0
+const LANDING_FROM_GALAXY_DIST := 84.0
+
 var root: Node3D
 var cam: Camera3D
 var world_env: WorldEnvironment
@@ -24,8 +34,11 @@ var _target_yaw: float = 0.52
 var _current_yaw: float = 0.52
 var _target_pitch: float = 0.46
 var _current_pitch: float = 0.46
-var _target_dist: float = 46.0
-var _current_dist: float = 46.0
+var _target_dist: float = DEFAULT_DIST
+var _current_dist: float = DEFAULT_DIST
+var _pending_enter_down: bool = false
+var _pending_exit_up: bool = false
+var _zoom_transition_locked: bool = false
 var _is_orbiting := false
 var _mouse_down_pos := Vector2.ZERO
 var _mouse_dragged := false
@@ -34,6 +47,8 @@ var _last_click_id: String = ""
 
 var _on_planet_selected: Callable
 var _on_planet_land_requested: Callable
+var on_zoom_enter_down: Callable
+var on_zoom_exit_up: Callable
 
 
 func build(parent: Node3D, on_selected: Callable, on_land_requested: Callable) -> void:
@@ -181,8 +196,10 @@ func load_system(system_dict: Dictionary) -> void:
 	_current_yaw = _target_yaw
 	_target_pitch = 0.46
 	_current_pitch = _target_pitch
-	_target_dist = 52.0
+	_target_dist = DEFAULT_DIST
 	_current_dist = _target_dist
+	_pending_enter_down = false
+	_pending_exit_up = false
 	_update_planet_positions()
 	_sync_camera()
 
@@ -221,6 +238,23 @@ func select_planet(planet_id: String) -> void:
 			return
 
 
+func set_zoom_transition_locked(locked: bool) -> void:
+	_zoom_transition_locked = locked
+	if locked:
+		_pending_enter_down = false
+		_pending_exit_up = false
+		_target_dist = clampf(_target_dist, COMFORTABLE_MIN_DIST, COMFORTABLE_MAX_DIST)
+
+
+func set_zoom_distance(dist: float, instant: bool = true) -> void:
+	_pending_enter_down = false
+	_pending_exit_up = false
+	_target_dist = clampf(dist, COMFORTABLE_MIN_DIST, COMFORTABLE_MAX_DIST)
+	if instant:
+		_current_dist = _target_dist
+		_sync_camera()
+
+
 func update(delta: float) -> void:
 	if not _is_active:
 		return
@@ -231,9 +265,23 @@ func update(delta: float) -> void:
 	_current_focus = _current_focus.lerp(_target_focus, t)
 	_current_yaw = lerp_angle(_current_yaw, _target_yaw, t)
 	_current_pitch = lerpf(_current_pitch, _target_pitch, t)
-	_current_dist = lerpf(_current_dist, _target_dist, t)
+	var zoom_blend := 1.0 - exp(-10.0 * delta)
+	var cur_log := log(maxf(0.01, _current_dist))
+	var tgt_log := log(maxf(0.01, _target_dist))
+	var next_dist := exp(lerpf(cur_log, tgt_log, zoom_blend))
+	_current_dist = _target_dist if absf(next_dist - _target_dist) <= 1e-4 else next_dist
 	_sync_camera()
 	_update_labels()
+
+	if not _zoom_transition_locked:
+		if _pending_enter_down and _current_dist <= ENTER_SURFACE_THRESHOLD:
+			_pending_enter_down = false
+			if on_zoom_enter_down.is_valid():
+				on_zoom_enter_down.call(selected_planet)
+		elif _pending_exit_up and _current_dist >= EXIT_GALAXY_THRESHOLD:
+			_pending_exit_up = false
+			if on_zoom_exit_up.is_valid():
+				on_zoom_exit_up.call()
 
 
 func handle_input(event: InputEvent) -> void:
@@ -242,9 +290,17 @@ func handle_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			_target_dist = clampf(_target_dist * 0.88, 16.0, 96.0)
+			var min_allowed := COMFORTABLE_MIN_DIST if _zoom_transition_locked else ENTER_SURFACE_TARGET_MIN
+			_target_dist = clampf(_target_dist * 0.88, min_allowed, EXIT_GALAXY_TARGET_MAX)
+			_pending_exit_up = false
+			if not _zoom_transition_locked and _target_dist < COMFORTABLE_MIN_DIST:
+				_pending_enter_down = true
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			_target_dist = clampf(_target_dist * 1.14, 16.0, 96.0)
+			var max_allowed := COMFORTABLE_MAX_DIST if _zoom_transition_locked else EXIT_GALAXY_TARGET_MAX
+			_target_dist = clampf(_target_dist * 1.14, ENTER_SURFACE_TARGET_MIN, max_allowed)
+			_pending_enter_down = false
+			if not _zoom_transition_locked and _target_dist > COMFORTABLE_MAX_DIST:
+				_pending_exit_up = true
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_mouse_down_pos = mb.position
@@ -266,14 +322,19 @@ func handle_input(event: InputEvent) -> void:
 
 
 func get_zoom_telemetry() -> Dictionary:
-	var min_d := 16.0
-	var max_d := 96.0
+	var min_d := COMFORTABLE_MIN_DIST
+	var max_d := COMFORTABLE_MAX_DIST
 	var pct := clampf((1.0 - (_current_dist - min_d) / (max_d - min_d)) * 100.0, 0.0, 100.0)
 	var tier := "Planeten-Orbit" if pct >= 70.0 else ("Inneres System" if pct >= 35.0 else "Sektor-Übersicht")
 	return {
 		"dist": _current_dist,
+		"target_dist": _target_dist,
 		"min_dist": min_d,
 		"max_dist": max_d,
+		"enter_down_threshold": ENTER_SURFACE_THRESHOLD,
+		"exit_up_threshold": EXIT_GALAXY_THRESHOLD,
+		"pending_enter_down": _pending_enter_down,
+		"pending_exit_up": _pending_exit_up,
 		"pct": pct,
 		"tier": tier,
 	}

@@ -9,6 +9,12 @@ extends RefCounted
 # - Crisp 2D projected HUD labels with tiny planet-count pips (••••) above each star name!
 
 const GALAXY_BLUEPRINT_PATH := "res://data/galaxy_blueprint.json"
+const COMFORTABLE_MIN_DIST := 24.0
+const COMFORTABLE_MAX_DIST := 148.0
+const DEFAULT_DIST := 76.0
+const ENTER_SYSTEM_TARGET_MIN := 19.0
+const ENTER_SYSTEM_THRESHOLD := 22.0
+const LANDING_FROM_SYSTEM_DIST := 34.0
 
 var root: Node3D
 var cam: Camera3D
@@ -29,8 +35,10 @@ var _target_yaw: float = 0.0
 var _current_yaw: float = 0.0
 var _target_pitch: float = 0.92
 var _current_pitch: float = 0.92
-var _target_dist: float = 76.0
-var _current_dist: float = 76.0
+var _target_dist: float = DEFAULT_DIST
+var _current_dist: float = DEFAULT_DIST
+var _pending_enter_down: bool = false
+var _zoom_transition_locked: bool = false
 
 var _is_orbiting := false
 var _is_panning := false
@@ -41,6 +49,7 @@ var _last_click_id: String = ""
 
 var _on_system_selected: Callable
 var _on_system_open_requested: Callable
+var on_zoom_enter_down: Callable
 
 
 func build(parent: Node3D, on_selected: Callable, on_open_requested: Callable) -> bool:
@@ -124,6 +133,21 @@ func select_system(system_id: String) -> void:
 		_on_system_selected.call(selected_system)
 
 
+func set_zoom_transition_locked(locked: bool) -> void:
+	_zoom_transition_locked = locked
+	if locked:
+		_pending_enter_down = false
+		_target_dist = clampf(_target_dist, COMFORTABLE_MIN_DIST, COMFORTABLE_MAX_DIST)
+
+
+func set_zoom_distance(dist: float, instant: bool = true) -> void:
+	_pending_enter_down = false
+	_target_dist = clampf(dist, COMFORTABLE_MIN_DIST, COMFORTABLE_MAX_DIST)
+	if instant:
+		_current_dist = _target_dist
+		_sync_camera()
+
+
 func update(delta: float) -> void:
 	if not _is_active:
 		return
@@ -131,9 +155,18 @@ func update(delta: float) -> void:
 	_current_focus = _current_focus.lerp(_target_focus, t)
 	_current_yaw = lerp_angle(_current_yaw, _target_yaw, t)
 	_current_pitch = lerpf(_current_pitch, _target_pitch, t)
-	_current_dist = lerpf(_current_dist, _target_dist, t)
+	var zoom_blend := 1.0 - exp(-10.0 * delta)
+	var cur_log := log(maxf(0.01, _current_dist))
+	var tgt_log := log(maxf(0.01, _target_dist))
+	var next_dist := exp(lerpf(cur_log, tgt_log, zoom_blend))
+	_current_dist = _target_dist if absf(next_dist - _target_dist) <= 1e-4 else next_dist
 	_sync_camera()
 	_update_labels()
+
+	if not _zoom_transition_locked and _pending_enter_down and _current_dist <= ENTER_SYSTEM_THRESHOLD:
+		_pending_enter_down = false
+		if on_zoom_enter_down.is_valid():
+			on_zoom_enter_down.call(selected_system)
 
 
 func handle_input(event: InputEvent) -> void:
@@ -142,9 +175,13 @@ func handle_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			_target_dist = clampf(_target_dist * 0.88, 28.0, 128.0)
+			var min_allowed := COMFORTABLE_MIN_DIST if _zoom_transition_locked else ENTER_SYSTEM_TARGET_MIN
+			_target_dist = clampf(_target_dist * 0.88, min_allowed, COMFORTABLE_MAX_DIST)
+			if not _zoom_transition_locked and _target_dist < COMFORTABLE_MIN_DIST:
+				_pending_enter_down = true
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			_target_dist = clampf(_target_dist * 1.14, 28.0, 128.0)
+			_target_dist = clampf(_target_dist * 1.14, COMFORTABLE_MIN_DIST, COMFORTABLE_MAX_DIST)
+			_pending_enter_down = false
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_mouse_down_pos = mb.position
@@ -179,14 +216,17 @@ func handle_input(event: InputEvent) -> void:
 
 
 func get_zoom_telemetry() -> Dictionary:
-	var min_d := 28.0
-	var max_d := 128.0
+	var min_d := COMFORTABLE_MIN_DIST
+	var max_d := COMFORTABLE_MAX_DIST
 	var pct := clampf((1.0 - (_current_dist - min_d) / (max_d - min_d)) * 100.0, 0.0, 100.0)
 	var tier := "Sternen-Cluster" if pct >= 70.0 else ("Spiralarm" if pct >= 35.0 else "Galaxie-Totale")
 	return {
 		"dist": _current_dist,
+		"target_dist": _target_dist,
 		"min_dist": min_d,
 		"max_dist": max_d,
+		"enter_down_threshold": ENTER_SYSTEM_THRESHOLD,
+		"pending_enter_down": _pending_enter_down,
 		"pct": pct,
 		"tier": tier,
 	}

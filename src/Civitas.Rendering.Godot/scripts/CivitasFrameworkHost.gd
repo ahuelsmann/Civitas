@@ -31,6 +31,8 @@ const DEFAULT_BLUEPRINT_LECKERBISSEN := "res://data/showcase_24x24_leckerbissen.
 
 const WARMUP_FRAMES := 16
 const SAMPLE_FRAMES := 24
+const TRANSITION_DURATION := 0.28
+const TRANSITION_COOLDOWN := 0.35
 
 var _surface_root: Node3D
 var _loader: RefCounted
@@ -42,6 +44,19 @@ var _cam_hud: RefCounted
 var _system_layer: RefCounted
 var _galaxy_layer: RefCounted
 var _zoom_hud: RefCounted
+
+var _transition_canvas: CanvasLayer
+var _transition_veil: ColorRect
+var _transition_active: bool = false
+var _transition_phase: int = 0
+var _transition_elapsed: float = 0.0
+var _transition_cooldown: float = 0.0
+var _transition_target_layer: String = ""
+var _transition_landing_dist: float = -1.0
+var _transition_target_planet: String = ""
+var _transition_target_system: Dictionary = {}
+var _transition_tint: Color = Color(0.02, 0.04, 0.08, 0.0)
+var _transition_label: String = ""
 
 var _active_layer: String = "surface"
 var _active_planet: String = "earth"
@@ -58,6 +73,12 @@ var _capture_dir: String = ""
 var _capture_file: String = ""
 var _telemetry_out: String = ""
 var _test_invalid_reload_path: String = ""
+var _test_zoom_transitions: bool = false
+var _zoom_test_stage: int = 0
+var _zoom_test_phase: int = 0
+var _zoom_test_settle_frames: int = 0
+var _zoom_test_elapsed: float = 0.0
+var _zoom_test_cooldown_checked: bool = false
 var _auto_quit: bool = false
 var _has_hard_asset_failure: bool = false
 
@@ -96,6 +117,7 @@ func _ready() -> void:
 	_cam_hud = CameraAndHudLayerScript.new()
 	_cam_hud.build(_surface_root, _loader, _terrain_water.terrain_mat, true)
 	_cam_hud.on_hex_selected = Callable(self, "_on_surface_hex_selected")
+	_cam_hud.on_zoom_exit_up = Callable(self, "_on_surface_zoom_exit_up")
 
 	_apply_surface_style(_active_style, _active_planet == "kepler")
 
@@ -108,6 +130,7 @@ func _ready() -> void:
 	):
 		_fail_hard_asset_gate("Failed to load C# galaxy_blueprint.json.", ["Missing or invalid galaxy_blueprint.json"])
 		return
+	_galaxy_layer.on_zoom_enter_down = Callable(self, "_on_galaxy_zoom_enter_down")
 
 	# 3. Build Planetary System Layer (Sol / Kepler / any selected Star System)
 	_system_layer = PlanetarySystemLayerScript.new()
@@ -116,12 +139,14 @@ func _ready() -> void:
 		Callable(self, "_on_system_planet_selected"),
 		Callable(self, "_on_system_planet_land")
 	)
+	_system_layer.on_zoom_enter_down = Callable(self, "_on_system_zoom_enter_down")
+	_system_layer.on_zoom_exit_up = Callable(self, "_on_system_zoom_exit_up")
 	var init_sys: Dictionary = _galaxy_layer.get_system(_active_system_id)
 	if init_sys.is_empty():
 		init_sys = _galaxy_layer.get_system("sol")
 	_system_layer.load_system(init_sys)
 
-	# 4. Build Minimal Sleek 3-Layer Zoom HUD
+	# 4. Build Minimal Sleek 3-Layer Zoom HUD + Cross-Fade Transition Overlay
 	_zoom_hud = MinimalZoomHudScript.new()
 	_zoom_hud.build(
 		self,
@@ -134,6 +159,8 @@ func _ready() -> void:
 	)
 	if _show_dev_panel_arg:
 		_zoom_hud.set_dev_visible(true)
+
+	_build_transition_overlay()
 
 	_apply_time_of_day(_active_time, true)
 	_switch_layer(_active_layer)
@@ -172,6 +199,10 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_transition_canvas):
+		_transition_canvas.queue_free()
+	_transition_canvas = null
+	_transition_veil = null
 	if _zoom_hud:
 		_zoom_hud.cleanup()
 	if _galaxy_layer:
@@ -257,20 +288,28 @@ func _process(delta: float) -> void:
 			if _galaxy_layer:
 				_galaxy_layer.update(delta)
 
+	_update_transition(delta)
+
 	_smooth_dt_ms = lerpf(_smooth_dt_ms, clampf(dt_ms, 1.0, 200.0), 0.12)
 	_dev_refresh_accum += delta
 	if _zoom_hud and _zoom_hud.is_dev_visible() and _dev_refresh_accum >= 0.10:
 		_dev_refresh_accum = 0.0
 		_refresh_dev_panel()
 
+	if _test_zoom_transitions:
+		_step_zoom_transitions_self_test(delta)
+		return
+
 	if _auto_quit and not _captured_done:
 		_step_single_capture(dt_ms)
 
 
-func _switch_layer(layer_key: String) -> void:
+func _switch_layer(layer_key: String, from_scroll_transition: bool = false) -> void:
 	var norm := layer_key.strip_edges().to_lower()
 	if norm != "surface" and norm != "system" and norm != "galaxy":
 		norm = "surface"
+	if not from_scroll_transition:
+		_cancel_transition_state()
 	_active_layer = norm
 
 	# Ensure only ONE WorldEnvironment & ONE active Camera3D exist in the tree at any time
@@ -418,10 +457,11 @@ func _refresh_dev_panel() -> void:
 	var vram_mb := float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) / (1024.0 * 1024.0)
 	var style_lbl := "Leckerbissen" if _active_style == "leckerbissen" else "Weg C (Tiny Glade)"
 	var time_lbl := "Tag" if _active_time == "day" else ("Abend" if _active_time == "sunset" else "Nacht")
+	var trans_lbl := _format_transition_status(surf_z, sys_z, gal_z)
 	_zoom_hud.update_dev_telemetry(
 		layer_lbl, surf_z, sys_z, gal_z,
 		fps, _smooth_dt_ms, draw_calls, vram_mb,
-		style_lbl, time_lbl
+		style_lbl, time_lbl, trans_lbl
 	)
 
 
@@ -628,6 +668,365 @@ func _on_inspector_action() -> void:
 				_on_galaxy_system_open(_galaxy_layer.selected_system)
 
 
+func _build_transition_overlay() -> void:
+	_transition_canvas = CanvasLayer.new()
+	_transition_canvas.name = "ZoomTransitionVeilLayer"
+	_transition_canvas.layer = 20
+	add_child(_transition_canvas)
+
+	_transition_veil = ColorRect.new()
+	_transition_veil.name = "ZoomTransitionVeil"
+	_transition_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_transition_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_transition_veil.color = Color(0.02, 0.04, 0.08, 0.0)
+	_transition_veil.visible = false
+	_transition_canvas.add_child(_transition_veil)
+
+
+func _set_layers_transition_locked(locked: bool) -> void:
+	if _cam_hud:
+		_cam_hud.set_zoom_transition_locked(locked)
+	if _system_layer:
+		_system_layer.set_zoom_transition_locked(locked)
+	if _galaxy_layer:
+		_galaxy_layer.set_zoom_transition_locked(locked)
+
+
+func _cancel_transition_state() -> void:
+	_transition_active = false
+	_transition_phase = 0
+	_transition_elapsed = 0.0
+	_transition_cooldown = 0.0
+	_transition_target_layer = ""
+	_transition_target_planet = ""
+	_transition_target_system = {}
+	_transition_label = ""
+	if is_instance_valid(_transition_veil):
+		_transition_veil.color.a = 0.0
+		_transition_veil.visible = false
+	_set_layers_transition_locked(false)
+
+
+func _begin_scroll_transition(
+	target_layer: String,
+	landing_dist: float,
+	target_planet: String,
+	target_system: Dictionary,
+	tint: Color,
+	label: String
+) -> void:
+	if _transition_active or _transition_cooldown > 0.0:
+		return
+	_transition_active = true
+	_transition_phase = 1
+	_transition_elapsed = 0.0
+	_transition_target_layer = target_layer
+	_transition_landing_dist = landing_dist
+	_transition_target_planet = target_planet
+	_transition_target_system = target_system
+	_transition_tint = tint
+	_transition_label = label
+	_set_layers_transition_locked(true)
+	if is_instance_valid(_transition_veil):
+		_transition_veil.color = Color(tint.r, tint.g, tint.b, 0.0)
+		_transition_veil.visible = true
+
+
+func _update_transition(delta: float) -> void:
+	if _transition_active:
+		var half := TRANSITION_DURATION * 0.5
+		_transition_elapsed += delta
+		if _transition_phase == 1:
+			var t := clampf(_transition_elapsed / maxf(half, 0.001), 0.0, 1.0)
+			var alpha := smoothstep(0.0, 1.0, t) * 0.88
+			if is_instance_valid(_transition_veil):
+				_transition_veil.color = Color(_transition_tint.r, _transition_tint.g, _transition_tint.b, alpha)
+			if _transition_elapsed >= half:
+				_execute_transition_swap()
+				_transition_phase = 2
+				_transition_elapsed = 0.0
+		elif _transition_phase == 2:
+			var t := clampf(_transition_elapsed / maxf(half, 0.001), 0.0, 1.0)
+			var alpha := (1.0 - smoothstep(0.0, 1.0, t)) * 0.88
+			if is_instance_valid(_transition_veil):
+				_transition_veil.color = Color(_transition_tint.r, _transition_tint.g, _transition_tint.b, alpha)
+			if _transition_elapsed >= half:
+				_transition_active = false
+				_transition_phase = 0
+				_transition_elapsed = 0.0
+				_transition_cooldown = TRANSITION_COOLDOWN
+				if is_instance_valid(_transition_veil):
+					_transition_veil.color.a = 0.0
+					_transition_veil.visible = false
+	elif _transition_cooldown > 0.0:
+		_transition_cooldown = maxf(0.0, _transition_cooldown - delta)
+		if _transition_cooldown <= 0.0:
+			_transition_label = ""
+			_set_layers_transition_locked(false)
+
+
+func _execute_transition_swap() -> void:
+	match _transition_target_layer:
+		"surface":
+			if not _transition_target_planet.is_empty() and _transition_target_planet != _active_planet:
+				if not _reload_surface_blueprint_atomic(_transition_target_planet, "tinyglade"):
+					push_error("[CivitasFrameworkHost] Scroll transition surface reload failed for '%s'." % _transition_target_planet)
+			_switch_layer("surface", true)
+			if _cam_hud and _transition_landing_dist > 0.0:
+				_cam_hud.set_zoom_distance(_transition_landing_dist, true)
+		"system":
+			if not _transition_target_system.is_empty():
+				var next_id := str(_transition_target_system.get("id", "sol"))
+				if next_id != _active_system_id or _system_layer.active_system.is_empty():
+					_active_system_id = next_id
+					_system_layer.load_system(_transition_target_system)
+			_switch_layer("system", true)
+			if _system_layer and _transition_landing_dist > 0.0:
+				_system_layer.set_zoom_distance(_transition_landing_dist, true)
+		"galaxy":
+			_switch_layer("galaxy", true)
+			if _galaxy_layer and _transition_landing_dist > 0.0:
+				_galaxy_layer.set_zoom_distance(_transition_landing_dist, true)
+
+
+func _on_surface_zoom_exit_up() -> void:
+	var target_sys_id := "kepler" if _active_planet == "kepler" else "sol"
+	var sys: Dictionary = _galaxy_layer.get_system(target_sys_id) if _galaxy_layer else {}
+	if sys.is_empty() and _galaxy_layer:
+		sys = _galaxy_layer.get_system("sol")
+	_begin_scroll_transition(
+		"system",
+		PlanetarySystemLayerScript.LANDING_FROM_SURFACE_DIST,
+		"",
+		sys,
+		Color(0.03, 0.06, 0.12, 0.0),
+		"Oberfläche ↑ Planetensystem"
+	)
+
+
+func _on_system_zoom_enter_down(selected_planet: Dictionary) -> void:
+	var target_planet := _active_planet
+	if not selected_planet.is_empty() and bool(selected_planet.get("canLand", false)):
+		var surf_id := str(selected_planet.get("surfaceBlueprintId", _active_planet))
+		target_planet = "kepler" if surf_id == "kepler" else "earth"
+	elif _system_layer and _system_layer.active_system.get("planets", []) is Array:
+		for p_var in (_system_layer.active_system.get("planets", []) as Array):
+			if p_var is Dictionary and bool((p_var as Dictionary).get("canLand", false)):
+				var surf_id := str((p_var as Dictionary).get("surfaceBlueprintId", _active_planet))
+				target_planet = "kepler" if surf_id == "kepler" else "earth"
+				break
+	var landing_dist: float = _cam_hud.get_landing_from_system_dist() if _cam_hud else 155.0
+	_begin_scroll_transition(
+		"surface",
+		landing_dist,
+		target_planet,
+		{},
+		Color(0.03, 0.07, 0.12, 0.0),
+		"Planetensystem ↓ Oberfläche"
+	)
+
+
+func _on_system_zoom_exit_up() -> void:
+	if _galaxy_layer and not _active_system_id.is_empty():
+		_galaxy_layer.select_system(_active_system_id)
+	_begin_scroll_transition(
+		"galaxy",
+		GalaxyMapLayerScript.LANDING_FROM_SYSTEM_DIST,
+		"",
+		{},
+		Color(0.02, 0.03, 0.08, 0.0),
+		"Planetensystem ↑ Galaxie"
+	)
+
+
+func _on_galaxy_zoom_enter_down(selected_sys: Dictionary) -> void:
+	var target_sys := selected_sys
+	if target_sys.is_empty() or str(target_sys.get("spectralKind", "")) == "wormhole":
+		target_sys = _galaxy_layer.get_system(_active_system_id) if _galaxy_layer else {}
+	if target_sys.is_empty() and _galaxy_layer:
+		target_sys = _galaxy_layer.get_system("sol")
+	_begin_scroll_transition(
+		"system",
+		PlanetarySystemLayerScript.LANDING_FROM_GALAXY_DIST,
+		"",
+		target_sys,
+		Color(0.02, 0.04, 0.10, 0.0),
+		"Galaxie ↓ Planetensystem"
+	)
+
+
+func _format_transition_status(surf_z: Dictionary, sys_z: Dictionary, gal_z: Dictionary) -> String:
+	if _transition_active:
+		var half := TRANSITION_DURATION * 0.5
+		var progress := (_transition_elapsed / maxf(half, 0.001)) * 50.0
+		if _transition_phase == 2:
+			progress += 50.0
+		return "Blende %s (%.0f%%)" % [_transition_label, clampf(progress, 0.0, 100.0)]
+	if _transition_cooldown > 0.0:
+		return "Hysterese-Cooldown (%.2f s)" % _transition_cooldown
+	match _active_layer:
+		"surface":
+			var th := float(surf_z.get("exit_up_threshold", 196.0))
+			if bool(surf_z.get("pending_exit_up", false)):
+				return "Schwelle ↑ System (%.1f / %.1f m)" % [float(surf_z.get("dist", 0.0)), th]
+			return "Bereit (↑ System ab %.0f m)" % th
+		"system":
+			var down_th := float(sys_z.get("enter_down_threshold", 16.5))
+			var up_th := float(sys_z.get("exit_up_threshold", 104.0))
+			if bool(sys_z.get("pending_enter_down", false)):
+				return "Schwelle ↓ Oberfläche (%.1f / %.1f)" % [float(sys_z.get("dist", 0.0)), down_th]
+			if bool(sys_z.get("pending_exit_up", false)):
+				return "Schwelle ↑ Galaxie (%.1f / %.1f)" % [float(sys_z.get("dist", 0.0)), up_th]
+			return "Bereit (↓ %.1f · ↑ %.0f)" % [down_th, up_th]
+		_:
+			var down_th := float(gal_z.get("enter_down_threshold", 22.0))
+			if bool(gal_z.get("pending_enter_down", false)):
+				return "Schwelle ↓ System (%.1f / %.1f)" % [float(gal_z.get("dist", 0.0)), down_th]
+			return "Bereit (↓ System ab %.0f)" % down_th
+
+
+func _emit_wheel_scroll(wheel_button: MouseButton) -> void:
+	var mb := InputEventMouseButton.new()
+	mb.button_index = wheel_button
+	mb.pressed = true
+	mb.position = get_viewport().get_visible_rect().size * 0.5
+	_unhandled_input(mb)
+
+
+func _step_zoom_transitions_self_test(delta: float) -> void:
+	_zoom_test_elapsed += delta
+	if _zoom_test_elapsed > 18.0:
+		push_error("[Civitas114] Zoom transition self-test TIMEOUT at stage=%d phase=%d layer=%s" % [
+			_zoom_test_stage, _zoom_test_phase, _active_layer
+		])
+		get_tree().quit(1)
+		return
+
+	# Phase 0: scroll toward threshold until transition starts
+	# Phase 1: wait for transition + cooldown to complete (testing cooldown guard once)
+	# Phase 2: settle for 6 frames and verify landing distance & zero bounce-back
+	match _zoom_test_stage:
+		0:
+			# 1. surface zoom-out -> system
+			if _zoom_test_phase == 0:
+				if _active_layer != "surface":
+					push_error("[Civitas114] Self-test stage 0 expected layer 'surface', got '%s'" % _active_layer)
+					get_tree().quit(1)
+					return
+				_emit_wheel_scroll(MOUSE_BUTTON_WHEEL_DOWN)
+				if _transition_active:
+					_zoom_test_phase = 1
+			elif _zoom_test_phase == 1:
+				if not _transition_active and _transition_cooldown > 0.05 and not _zoom_test_cooldown_checked:
+					# Exercise cooldown guard: reverse wheel flick during cooldown must NOT bounce back!
+					_emit_wheel_scroll(MOUSE_BUTTON_WHEEL_UP)
+					_zoom_test_cooldown_checked = true
+				if not _transition_active and _transition_cooldown <= 0.0:
+					_zoom_test_phase = 2
+					_zoom_test_settle_frames = 0
+			elif _zoom_test_phase == 2:
+				_zoom_test_settle_frames += 1
+				if _zoom_test_settle_frames >= 6:
+					var dist: float = float(_system_layer._current_dist)
+					var ok: bool = (_active_layer == "system") \
+						and (dist >= PlanetarySystemLayerScript.COMFORTABLE_MIN_DIST) \
+						and (dist > PlanetarySystemLayerScript.ENTER_SURFACE_THRESHOLD + 4.0) \
+						and (dist <= PlanetarySystemLayerScript.COMFORTABLE_MAX_DIST)
+					if not ok:
+						push_error("[Civitas114] Stage 1 FAILED (surface->system): layer=%s dist=%.2f" % [_active_layer, dist])
+						get_tree().quit(1)
+						return
+					print("[Civitas114] [PASS 1/4] surface -> system | landing_dist=%.1f (hysteresis > %.1f, cooldown guard verified)" % [
+						dist, PlanetarySystemLayerScript.ENTER_SURFACE_THRESHOLD
+					])
+					_zoom_test_stage = 1
+					_zoom_test_phase = 0
+		1:
+			# 2. system zoom-out -> galaxy
+			if _zoom_test_phase == 0:
+				_emit_wheel_scroll(MOUSE_BUTTON_WHEEL_DOWN)
+				if _transition_active:
+					_zoom_test_phase = 1
+			elif _zoom_test_phase == 1:
+				if not _transition_active and _transition_cooldown <= 0.0:
+					_zoom_test_phase = 2
+					_zoom_test_settle_frames = 0
+			elif _zoom_test_phase == 2:
+				_zoom_test_settle_frames += 1
+				if _zoom_test_settle_frames >= 6:
+					var dist: float = float(_galaxy_layer._current_dist)
+					var ok: bool = (_active_layer == "galaxy") \
+						and (dist >= GalaxyMapLayerScript.COMFORTABLE_MIN_DIST) \
+						and (dist > GalaxyMapLayerScript.ENTER_SYSTEM_THRESHOLD + 4.0) \
+						and (dist <= GalaxyMapLayerScript.COMFORTABLE_MAX_DIST)
+					if not ok:
+						push_error("[Civitas114] Stage 2 FAILED (system->galaxy): layer=%s dist=%.2f" % [_active_layer, dist])
+						get_tree().quit(1)
+						return
+					print("[Civitas114] [PASS 2/4] system -> galaxy  | landing_dist=%.1f (hysteresis > %.1f)" % [
+						dist, GalaxyMapLayerScript.ENTER_SYSTEM_THRESHOLD
+					])
+					_zoom_test_stage = 2
+					_zoom_test_phase = 0
+		2:
+			# 3. galaxy zoom-in -> system
+			if _zoom_test_phase == 0:
+				_emit_wheel_scroll(MOUSE_BUTTON_WHEEL_UP)
+				if _transition_active:
+					_zoom_test_phase = 1
+			elif _zoom_test_phase == 1:
+				if not _transition_active and _transition_cooldown <= 0.0:
+					_zoom_test_phase = 2
+					_zoom_test_settle_frames = 0
+			elif _zoom_test_phase == 2:
+				_zoom_test_settle_frames += 1
+				if _zoom_test_settle_frames >= 6:
+					var dist: float = float(_system_layer._current_dist)
+					var ok: bool = (_active_layer == "system") \
+						and (dist >= PlanetarySystemLayerScript.COMFORTABLE_MIN_DIST) \
+						and (dist < PlanetarySystemLayerScript.EXIT_GALAXY_THRESHOLD - 10.0) \
+						and (dist <= PlanetarySystemLayerScript.COMFORTABLE_MAX_DIST)
+					if not ok:
+						push_error("[Civitas114] Stage 3 FAILED (galaxy->system): layer=%s dist=%.2f" % [_active_layer, dist])
+						get_tree().quit(1)
+						return
+					print("[Civitas114] [PASS 3/4] galaxy -> system  | landing_dist=%.1f (hysteresis < %.1f)" % [
+						dist, PlanetarySystemLayerScript.EXIT_GALAXY_THRESHOLD
+					])
+					_zoom_test_stage = 3
+					_zoom_test_phase = 0
+		3:
+			# 4. system zoom-in -> surface
+			if _zoom_test_phase == 0:
+				_emit_wheel_scroll(MOUSE_BUTTON_WHEEL_UP)
+				if _transition_active:
+					_zoom_test_phase = 1
+			elif _zoom_test_phase == 1:
+				if not _transition_active and _transition_cooldown <= 0.0:
+					_zoom_test_phase = 2
+					_zoom_test_settle_frames = 0
+			elif _zoom_test_phase == 2:
+				_zoom_test_settle_frames += 1
+				if _zoom_test_settle_frames >= 6:
+					var dist: float = float(_cam_hud._current_dist)
+					var min_d: float = float(_cam_hud._min_dist)
+					var max_d: float = float(_cam_hud._max_dist)
+					var exit_th: float = float(_cam_hud._exit_up_threshold)
+					var ok: bool = (_active_layer == "surface") \
+						and (dist >= min_d) \
+						and (dist <= max_d) \
+						and (dist < exit_th - 20.0)
+					if not ok:
+						push_error("[Civitas114] Stage 4 FAILED (system->surface): layer=%s dist=%.2f" % [_active_layer, dist])
+						get_tree().quit(1)
+						return
+					print("[Civitas114] [PASS 4/4] system -> surface | landing_dist=%.1f m (hysteresis < %.1f m)" % [
+						dist, exit_th
+					])
+					print("[Civitas114] ALL 4 ZOOM TRANSITION STAGES PASSED (0 bounce-backs, %.2f s elapsed)." % _zoom_test_elapsed)
+					get_tree().quit(0)
+
+
 func _parse_args() -> bool:
 	var user_args := OS.get_cmdline_user_args()
 	var idx := 0
@@ -674,6 +1073,8 @@ func _parse_args() -> bool:
 			_blueprint_path = arg.substr("--blueprint=".length()).strip_edges()
 		elif arg.begins_with("--test-invalid-reload="):
 			_test_invalid_reload_path = arg.substr("--test-invalid-reload=".length()).strip_edges()
+		elif arg == "--test-zoom-transitions":
+			_test_zoom_transitions = true
 		elif arg == "--auto-quit":
 			_auto_quit = true
 		idx += 1

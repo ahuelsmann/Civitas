@@ -112,11 +112,11 @@ func set_layer_state(
 
 	match layer_key:
 		"surface":
-			_hint_label.text = "LMB Orbit · Scroll Zoom-Maus · WASD Pan · Klick Hex"
+			_hint_label.text = "LMB Orbit · Scroll Zoom-Maus (Ebenen-Übergang) · WASD Pan · Klick Hex"
 		"system":
-			_hint_label.text = "LMB Orbit · Scroll Zoom · Klick Planet · Doppelklick Landen"
+			_hint_label.text = "LMB Orbit · Scroll Zoom (Ebenen-Übergang) · Klick Planet · Doppelklick Landen"
 		"galaxy":
-			_hint_label.text = "LMB Orbit · Shift+LMB Pan · Scroll Zoom · Klick System"
+			_hint_label.text = "LMB Orbit · Shift+LMB Pan · Scroll Zoom (Ebenen-Übergang) · Klick System"
 
 
 func set_inspector(title_text: String, body_text: String, action_text: String = "") -> void:
@@ -216,7 +216,8 @@ func update_dev_telemetry(
 	draw_calls: int,
 	vram_mb: float,
 	style_label: String,
-	time_label: String
+	time_label: String,
+	transition_status: String = "Bereit"
 ) -> void:
 	if _dev_body == null or not _dev_visible:
 		return
@@ -229,6 +230,7 @@ func update_dev_telemetry(
 		+ "%s Oberfläche:     %3.0f%%  (%.1f m · %s)\n"
 		+ "%s Planetensystem: %3.0f%%  (%.1f AE · %s)\n"
 		+ "%s Galaxie:        %3.0f%%  (%.1f Lj · %s)\n"
+		+ "Ebenen-Übergang: %s\n"
 		+ "Leistung: %.1f FPS (%.2f ms) · %d Draw Calls · %.1f MB VRAM\n"
 		+ "Stil: %s  ·  Tageszeit: %s"
 	) % [
@@ -236,6 +238,7 @@ func update_dev_telemetry(
 		s_mark, float(surf_zoom.get("pct", 0.0)), float(surf_zoom.get("dist", 0.0)), str(surf_zoom.get("tier", "")),
 		p_mark, float(sys_zoom.get("pct", 0.0)), float(sys_zoom.get("dist", 0.0)), str(sys_zoom.get("tier", "")),
 		g_mark, float(gal_zoom.get("pct", 0.0)), float(gal_zoom.get("dist", 0.0)), str(gal_zoom.get("tier", "")),
+		transition_status,
 		fps, frame_ms, draw_calls, vram_mb,
 		style_label, time_label,
 	]
