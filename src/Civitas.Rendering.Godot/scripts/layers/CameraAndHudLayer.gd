@@ -8,7 +8,13 @@ const BlueprintLoader := preload("res://scripts/layers/BlueprintLoader.gd")
 
 const CAMERA_PRESETS_24X24 := {
 	"hero": {
-		"label": "1: Miniaturwelt-Panorama Hero (River Valley, Meadows, Woodlands & Alpine Horizon)",
+		"label": "1: 4X Strategy Overview (Northern Peaks, Rivers, Heartland, Western Chalk Island & Eastern Sea)",
+		"pos": Vector3(-4.0, 62.0, 56.0),
+		"target": Vector3(1.0, 0.0, -5.0),
+		"fov": 38.5,
+	},
+	"low_panorama": {
+		"label": "1b: Miniaturwelt-Panorama (Low Horizon River Valley, Meadows, Woodlands & Alpine Peaks)",
 		"pos": Vector3(-19.5, 14.2, 32.0),
 		"target": Vector3(1.5, 4.2, -20.0),
 		"fov": 35.5,
@@ -78,6 +84,12 @@ const CAMERA_PRESETS_24X24 := {
 		"pos": Vector3(-18.0, 17.5, 42.0),
 		"target": Vector3(0.0, 3.0, -34.0),
 		"fov": 40.0,
+	},
+	"volcano_night": {
+		"label": "12: Active Volcanic Caldera, Molten Crater Glow & Night Fireflies",
+		"pos": Vector3(23.5, 11.8, 22.5),
+		"target": Vector3(42.5, 3.2, 7.2),
+		"fov": 36.5,
 	},
 }
 

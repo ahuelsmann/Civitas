@@ -1,27 +1,29 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque;
 
-// Civitas #115 + #124 + #120 — Painterly Gouache Woodland Foliage Shader
+// Civitas #115 + #124 + #120 — Humankind 2 Botanical Painterly Leaf-Cluster Foliage Shader
+// - Crisp alpha-scissored botanical watercolor leaf tufts (ALPHA_SCISSOR_THRESHOLD = 0.42)
+// - Baked spherical dome-normals for seamless sculptural woodland crowns (zero card seams!)
 // - Coherent travelling 2D Global Wind Wave Field (#124-3)
 // - Coherent drifting cloud shadows with Soft Focus & Settlement Clear-Mask (#124-1)
-// - Subtle, strictly clamped non-blinding Subsurface Scattering (#124-4)
+// - Subtle, strictly clamped non-blinding golden-rim Subsurface Scattering (#124-4)
 // - Distance-only Painterly Aerial Perspective, zero foreground milkiness (#124-6)
 // - 4-Season winter frost dusting on upper canopy lobes (#120)
 
 uniform sampler2D leaf_tex : source_color, filter_linear_mipmap;
-uniform bool use_alpha_scissor = false;
-uniform float alpha_cutoff : hint_range(0.1, 0.8) = 0.35;
+uniform bool use_alpha_scissor = true;
+uniform float alpha_cutoff : hint_range(0.1, 0.8) = 0.42;
 
-uniform vec3 tint_deep : source_color = vec3(0.06, 0.17, 0.11);
-uniform vec3 tint_mid  : source_color = vec3(0.18, 0.36, 0.14);
-uniform vec3 tint_top  : source_color = vec3(0.44, 0.56, 0.20);
-uniform vec3 rim_color : source_color = vec3(0.98, 0.90, 0.60);
-uniform vec3 shadow_cool : source_color = vec3(0.28, 0.38, 0.58);
+uniform vec3 tint_deep : source_color = vec3(0.118, 0.200, 0.125); // #1E3320 deep mossy emerald
+uniform vec3 tint_mid  : source_color = vec3(0.263, 0.400, 0.192); // #436631 rich sunlit olive
+uniform vec3 tint_top  : source_color = vec3(0.490, 0.580, 0.282); // #7D9448 warm sage-gold tips
+uniform vec3 rim_color : source_color = vec3(0.96, 0.88, 0.60);
+uniform vec3 shadow_cool : source_color = vec3(0.30, 0.39, 0.54);
 
-uniform float light_energy_scale = 0.50;
+uniform float light_energy_scale = 0.52;
 uniform float sss_strength = 0.24;
 uniform float rim_strength = 0.16;
-uniform float wind_strength = 0.056;
+uniform float wind_strength = 0.052;
 uniform float wind_speed = 1.10;
 uniform float weather_wind_boost : hint_range(0.5, 3.0) = 1.0;
 
@@ -33,7 +35,7 @@ uniform float clear_radius = 18.0;
 uniform vec4 settlement_clear_zones[4];
 
 uniform vec3 aerial_color : source_color = vec3(0.46, 0.62, 0.82);
-uniform float aerial_strength : hint_range(0.0, 0.65) = 0.32;
+uniform float aerial_strength : hint_range(0.0, 0.65) = 0.30;
 uniform float season_frost_mix : hint_range(0.0, 1.0) = 0.0;
 
 varying vec4 v_vcol;
@@ -75,51 +77,55 @@ float eval_clear_mask(vec2 wp_xz) {
 
 void vertex() {
 	v_vcol = COLOR;
-	// Gentle Normal-Transfer Dome Blend (35% smooth dome / 65% smooth mesh normal)
-	// Preserves plush rounded puff-cloud silhouettes from c00d7f2 while keeping velvety shading!
+	// Preserve baked spherical dome-normals from sculpt_humankind2_trees.py with a gentle 14% stabilization blend
 	float r_xz = length(VERTEX.xz);
-	vec3 dome_n = normalize(vec3(VERTEX.x, (COLOR.r - 0.32) * max(r_xz * 1.45, 0.85) + 0.28, VERTEX.z));
-	v_dome_up = clamp(dome_n.y * 0.5 + 0.5, 0.0, 1.0);
-	NORMAL = normalize(mix(NORMAL, dome_n, 0.35));
+	vec3 dome_n = normalize(vec3(VERTEX.x, (COLOR.r - 0.30) * max(r_xz * 1.35, 0.85) + 0.28, VERTEX.z));
+	NORMAL = normalize(mix(NORMAL, dome_n, 0.14));
+	v_dome_up = clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);
 
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// Coherent travelling 2D Global Wind Wave Field (#124-3)
+	// Coherent travelling 2D Global Wind Wave Field (#124-3) + subtle leaf-tuft flutter
 	float gust_wave = sin(wp.x * 0.14 + wp.z * 0.09 - TIME * 1.65);
 	float gust_env = 0.55 + 0.45 * gust_wave;
 	float phase = wp.x * 0.45 + wp.z * 0.38 - TIME * (wind_speed * 1.25);
-	float sway = sin(phase) * 0.60 + cos(phase * 1.55 + wp.y) * 0.40;
-	float outer_weight = smoothstep(0.16, 0.85, COLOR.b);
+	float sway = sin(phase) * 0.58 + cos(phase * 1.6 + wp.y * 1.2) * 0.42;
+	float flutter = sin(TIME * 3.2 + wp.x * 2.4 + wp.z * 2.1 + UV.x * 3.1) * 0.14;
+	float outer_weight = smoothstep(0.14, 0.85, COLOR.b);
 	float amp = wind_strength * weather_wind_boost * gust_env;
-	VERTEX.x += (sway * 0.65 + gust_wave * 0.55) * amp * outer_weight;
-	VERTEX.z += (gust_wave * 0.38 + cos(phase * 0.9) * 0.30) * amp * outer_weight;
-	VERTEX.y += cos(phase * 1.2) * amp * 0.28 * outer_weight;
+	VERTEX.x += (sway * 0.62 + gust_wave * 0.50 + flutter) * amp * outer_weight;
+	VERTEX.z += (gust_wave * 0.35 + cos(phase * 0.9) * 0.28) * amp * outer_weight;
+	VERTEX.y += cos(phase * 1.2) * amp * 0.24 * outer_weight;
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
 	vec4 tex = texture(leaf_tex, UV);
-	if (use_alpha_scissor && tex.a < alpha_cutoff) {
-		discard;
+	if (use_alpha_scissor) {
+		ALPHA = tex.a;
+		ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
 	}
 
-	float h_grad = clamp(mix(v_vcol.r, v_dome_up, 0.28), 0.0, 1.0);
+	float h_grad = clamp(mix(v_vcol.r, v_dome_up, 0.24), 0.0, 1.0);
 	float sun_bias = clamp(v_vcol.g, 0.0, 1.0);
-	float canopy_ao = clamp(v_vcol.a, 0.24, 1.0);
-	// Soft velvety vertical base-to-crown shading (plush c00d7f2 puff-cloud warmth, never muddy dark!)
-	float under_bough_ao = mix(0.78, 1.05, smoothstep(0.06, 0.74, h_grad));
+	float canopy_ao = clamp(v_vcol.a, 0.32, 1.0);
+	// Grounded Humankind 2 mossy interior depth -> luminous sunlit outer crown tips
+	float under_bough_ao = mix(0.66, 1.06, smoothstep(0.05, 0.72, h_grad));
 
-	vec3 deep_bough = mix(tint_deep, tint_deep * vec3(0.84, 0.90, 1.12), 0.26);
-	vec3 canopy_grad = mix(deep_bough, tint_mid, smoothstep(0.08, 0.54, h_grad));
-	canopy_grad = mix(canopy_grad, tint_top, smoothstep(0.40, 0.90, h_grad * 0.62 + sun_bias * 0.44));
+	vec3 deep_bough = mix(tint_deep, tint_deep * vec3(0.82, 0.90, 1.08), 0.24);
+	vec3 canopy_grad = mix(deep_bough, tint_mid, smoothstep(0.10, 0.56, h_grad));
+	canopy_grad = mix(canopy_grad, tint_top, smoothstep(0.42, 0.90, h_grad * 0.58 + sun_bias * 0.48));
 
-	float grove_n = fbm_soft(v_world_pos.xz * 0.19 + vec2(1.7, -2.3));
-	vec3 grove_shift = mix(vec3(0.90, 0.96, 1.06), vec3(1.10, 1.03, 0.90), smoothstep(0.22, 0.78, grove_n));
-	float leaf_dapple = 0.90 + 0.18 * vnoise(v_world_pos.xz * 2.8 + vec2(v_world_pos.y * 1.9, 0.0));
-	float paper_tooth = 0.95 + 0.10 * vnoise(v_world_pos.xz * 6.4 + vec2(v_world_pos.y * 4.2, 0.0));
+	// Subtle per-grove organic hue variation (rich earthy olive <-> warm sage-emerald)
+	float grove_n = fbm_soft(v_world_pos.xz * 0.16 + vec2(1.7, -2.3));
+	vec3 grove_shift = mix(vec3(0.88, 0.95, 1.05), vec3(1.12, 1.04, 0.88), smoothstep(0.20, 0.80, grove_n));
+	float leaf_dapple = 0.92 + 0.16 * vnoise(v_world_pos.xz * 2.5 + vec2(v_world_pos.y * 1.8, 0.0));
+
+	// Preserve hand-painted leaf-cluster tonal relief from foliage_painterly_tuft.png
 	float leaf_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+	float tuft_relief = mix(0.72, 1.18, smoothstep(0.36, 0.96, leaf_luma));
 
-	vec3 base_col = canopy_grad * grove_shift * leaf_dapple * paper_tooth * mix(0.88, 1.14, clamp(leaf_luma * 1.15, 0.0, 1.0));
-	base_col *= mix(0.68, 1.06, canopy_ao) * under_bough_ao;
+	vec3 base_col = canopy_grad * grove_shift * leaf_dapple * tuft_relief;
+	base_col *= mix(0.62, 1.06, canopy_ao) * under_bough_ao;
 
 	// Winter snow dusting on upper sunlit canopy lobes (#120)
 	if (season_frost_mix > 0.01) {
@@ -143,29 +149,28 @@ void fragment() {
 	col = mix(col, aerial_color, aerial_t);
 
 	ALBEDO = clamp(col, vec3(0.015), vec3(0.95));
-	ROUGHNESS = 0.90;
-	SPECULAR = 0.07;
+	ROUGHNESS = 0.88;
+	SPECULAR = 0.06;
 }
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	// Soft half-lambert velvet wrap -> sculptural cozy rounded canopy billows (c00d7f2 Reference A!)
-	float lit = smoothstep(-0.30, 0.48, ndl) * mix(0.34, 1.0, ATTENUATION);
-	float sunlit_pop = smoothstep(0.44, 0.88, ndl) * ATTENUATION;
+	// Soft botanical painterly lighting wrap with grounded shadowed undersides
+	float lit = smoothstep(-0.28, 0.50, ndl) * mix(0.32, 1.0, ATTENUATION);
+	float sunlit_pop = smoothstep(0.45, 0.88, ndl) * ATTENUATION;
 
-	// Subtle, strictly clamped non-blinding Subsurface Scattering (#124-4: max 0.28!)
+	// Subtle, strictly clamped non-blinding Subsurface Scattering (#124-4: max 0.26!)
 	float back_dot = clamp(dot(VIEW, -LIGHT), 0.0, 1.0);
-	float wrap_trans = clamp((0.35 + 0.65 * ndl) * 0.14, 0.0, 0.14) * ATTENUATION;
-	float sss = clamp(pow(back_dot, 2.4) * sss_strength * (0.38 + 0.62 * v_vcol.r) + wrap_trans, 0.0, 0.28);
+	float wrap_trans = clamp((0.35 + 0.65 * ndl) * 0.13, 0.0, 0.13) * ATTENUATION;
+	float sss = clamp(pow(back_dot, 2.4) * sss_strength * (0.36 + 0.64 * v_vcol.r) + wrap_trans, 0.0, 0.26);
 
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.8);
-	float rim = clamp(fresnel * smoothstep(-0.04, 0.50, ndl) * (rim_strength * 1.22) * (0.35 + 0.65 * v_vcol.b) * ATTENUATION, 0.0, 0.24);
+	float rim = clamp(fresnel * smoothstep(-0.04, 0.52, ndl) * (rim_strength * 1.18) * (0.35 + 0.65 * v_vcol.b) * ATTENUATION, 0.0, 0.22);
 
-	// Soft sky-blue/lavender shadow bounce -> warm ivory sunlight (cheerful Reference A!)
-	vec3 cool_shadow = mix(shadow_cool * 0.74, vec3(0.46, 0.58, 0.86), 0.32);
-	vec3 shade = mix(cool_shadow, vec3(1.04, 0.98, 0.87), lit);
-	shade += vec3(0.13, 0.10, 0.03) * sunlit_pop;
+	vec3 cool_shadow = mix(shadow_cool * 0.72, vec3(0.40, 0.52, 0.74), 0.28);
+	vec3 shade = mix(cool_shadow, vec3(1.04, 0.98, 0.88), lit);
+	shade += vec3(0.12, 0.10, 0.03) * sunlit_pop;
 
 	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * shade * light_energy_scale;
-	DIFFUSE_LIGHT += (ALBEDO * vec3(1.06, 0.94, 0.58) * sss + rim_color * rim) * LIGHT_COLOR * light_energy_scale;
+	DIFFUSE_LIGHT += (ALBEDO * vec3(1.04, 0.92, 0.56) * sss + rim_color * rim) * LIGHT_COLOR * light_energy_scale;
 }

@@ -114,6 +114,7 @@ public static class ShowcaseAssetManifest
         new("critter-frog", BiomeKind.MangroveDelta, "assets/wildlife/critter_frog.glb", AuthoredCivitas),
 
         // Painterly Foliage & Bark Textures (Authored Original)
+        new("texture-foliage-painterly-tuft", BiomeKind.OakForest, "assets/textures/foliage_painterly_tuft.png", AuthoredCivitas),
         new("texture-leaf-oak", BiomeKind.OakForest, "assets/textures/painterly/leaf_cluster_oak.png", AuthoredCivitas),
         new("texture-leaf-birch", BiomeKind.BirchForest, "assets/textures/painterly/leaf_cluster_birch.png", AuthoredCivitas),
         new("texture-leaf-pine", BiomeKind.PineTaiga, "assets/textures/painterly/leaf_cluster_pine.png", AuthoredCivitas),

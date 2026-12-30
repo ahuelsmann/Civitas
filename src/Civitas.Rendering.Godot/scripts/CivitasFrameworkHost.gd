@@ -846,7 +846,7 @@ func _step_auto_cycles(delta: float) -> void:
 		if _time_cycle_elapsed >= dur:
 			_time_cycle_elapsed -= dur
 			_active_time = _get_next_auto_time(_active_time)
-			_apply_time_of_day(_active_time, false)
+			_apply_time_of_day(_active_time, false, true)
 			hud_dirty = true
 			audio_dirty = true
 
@@ -856,7 +856,7 @@ func _step_auto_cycles(delta: float) -> void:
 		if _season_cycle_elapsed >= AUTO_SEASON_DURATION:
 			_season_cycle_elapsed -= AUTO_SEASON_DURATION
 			_active_season = _get_next_auto_season(_active_season)
-			_apply_season(_active_season, false)
+			_apply_season(_active_season, false, true)
 			hud_dirty = true
 			if _weather_auto:
 				_weather_cycle_idx = 0
@@ -910,12 +910,12 @@ func _cycle_season() -> void:
 		_record_history_action("Jahreszeit: %s" % lbl, before_state)
 
 
-func _apply_season(mode: String, instant: bool) -> void:
+func _apply_season(mode: String, instant: bool, cinematic: bool = false) -> void:
 	var eff_mode := "summer" if (_active_planet == "mars" or _active_planet == "moon") else mode
 	if _active_planet == "mars" or _active_planet == "moon":
 		_active_season = "summer"
 	if _wegC and _active_style == "tinyglade":
-		_wegC.set_season(eff_mode, instant)
+		_wegC.set_season(eff_mode, instant, cinematic)
 
 
 func _cycle_weather() -> void:
@@ -976,9 +976,9 @@ func _cycle_time_of_day() -> void:
 		_record_history_action("Tageszeit: %s" % t_lbl, before_state)
 
 
-func _apply_time_of_day(mode: String, instant: bool) -> void:
+func _apply_time_of_day(mode: String, instant: bool, cinematic: bool = false) -> void:
 	if _wegC and _active_style == "tinyglade":
-		_wegC.set_time_of_day(mode, instant)
+		_wegC.set_time_of_day(mode, instant, cinematic)
 	elif _style and _active_style == "leckerbissen":
 		_style.set_time_of_day(mode)
 

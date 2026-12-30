@@ -442,39 +442,39 @@ func _reset_prop(mat: Variant, base_c: Color, top_c: Color, rough: float, metal:
 
 
 func _build_materials(loader: BlueprintLoader) -> void:
-	var tex_oak := loader.resolve_asset("texture-leaf-oak")
-	var tex_birch := loader.resolve_asset("texture-leaf-birch")
-	var tex_pine := loader.resolve_asset("texture-leaf-pine")
+	var tex_tuft := loader.resolve_asset("texture-foliage-painterly-tuft")
+	if tex_tuft.is_empty():
+		tex_tuft = "res://assets/textures/foliage_painterly_tuft.png"
 	var bark_oak := loader.resolve_asset("texture-bark-oak")
 	var bark_birch := loader.resolve_asset("texture-bark-birch")
 
 	_mat_cache["oak_leaf"] = _make_foliage_mat(
-		tex_oak,
-		Color(0.03, 0.16, 0.07), Color(0.11, 0.38, 0.11), Color(0.36, 0.58, 0.14), Color(0.96, 0.84, 0.36)
+		tex_tuft,
+		Color(0.118, 0.200, 0.125), Color(0.263, 0.400, 0.192), Color(0.490, 0.580, 0.282), Color(0.96, 0.88, 0.58)
 	)
 	_mat_cache["birch_leaf"] = _make_foliage_mat(
-		tex_birch,
-		Color(0.42, 0.15, 0.04), Color(0.84, 0.44, 0.07), Color(0.98, 0.78, 0.18), Color(1.00, 0.90, 0.48)
+		tex_tuft,
+		Color(0.21, 0.24, 0.11), Color(0.46, 0.48, 0.21), Color(0.76, 0.72, 0.34), Color(0.98, 0.90, 0.58)
 	)
 	_mat_cache["cherry_leaf"] = _make_foliage_mat(
-		tex_birch,
-		Color(0.58, 0.24, 0.36), Color(0.88, 0.52, 0.64), Color(0.99, 0.86, 0.90), Color(1.00, 0.95, 0.96)
+		tex_tuft,
+		Color(0.44, 0.30, 0.33), Color(0.74, 0.58, 0.60), Color(0.93, 0.86, 0.84), Color(1.00, 0.94, 0.92)
 	)
 	_mat_cache["maple_leaf"] = _make_foliage_mat(
-		tex_oak,
-		Color(0.46, 0.08, 0.08), Color(0.78, 0.16, 0.12), Color(0.96, 0.38, 0.16), Color(1.00, 0.72, 0.36)
+		tex_tuft,
+		Color(0.16, 0.21, 0.10), Color(0.36, 0.41, 0.17), Color(0.64, 0.58, 0.27), Color(0.96, 0.88, 0.56)
 	)
 	_mat_cache["pine_leaf"] = _make_foliage_mat(
-		tex_pine,
-		Color(0.02, 0.11, 0.09), Color(0.06, 0.24, 0.14), Color(0.17, 0.38, 0.18), Color(0.76, 0.86, 0.55)
+		tex_tuft,
+		Color(0.075, 0.145, 0.125), Color(0.155, 0.255, 0.195), Color(0.285, 0.395, 0.265), Color(0.78, 0.86, 0.66)
 	)
 	_mat_cache["jungle_leaf"] = _make_foliage_mat(
-		tex_oak,
-		Color(0.02, 0.18, 0.11), Color(0.07, 0.42, 0.18), Color(0.28, 0.66, 0.24), Color(0.88, 0.94, 0.42)
+		tex_tuft,
+		Color(0.085, 0.185, 0.115), Color(0.210, 0.365, 0.175), Color(0.440, 0.545, 0.255), Color(0.92, 0.92, 0.56)
 	)
 	_mat_cache["swamp_leaf"] = _make_foliage_mat(
-		tex_oak,
-		Color(0.05, 0.15, 0.12), Color(0.14, 0.28, 0.17), Color(0.28, 0.42, 0.22), Color(0.68, 0.80, 0.58)
+		tex_tuft,
+		Color(0.095, 0.185, 0.155), Color(0.215, 0.335, 0.235), Color(0.395, 0.485, 0.315), Color(0.82, 0.88, 0.70)
 	)
 	_mat_cache["bark_oak"] = _make_bark_mat(bark_oak, Color(0.42, 0.28, 0.18))
 	_mat_cache["bark_birch"] = _make_bark_mat(bark_birch, Color(0.84, 0.80, 0.74))
@@ -1135,7 +1135,7 @@ func _populate_overlapping_forest(
 			continue
 		var ok := true
 		for prev in placed:
-			if prev.distance_to(Vector2(px, pz)) < 0.48:
+			if prev.distance_to(Vector2(px, pz)) < 0.44:
 				ok = false
 				break
 		if not ok:
@@ -1143,9 +1143,9 @@ func _populate_overlapping_forest(
 		placed.append(Vector2(px, pz))
 
 		var core_t := 1.0 - clampf(rad / 2.65, 0.0, 1.0)
-		var target_h := rng.randf_range(min_h, max_h) * lerpf(0.84, 1.18, core_t)
+		var target_h := rng.randf_range(min_h, max_h) * lerpf(0.88, 1.22, core_t)
 		var yaw := rng.randf_range(0.0, TAU)
-		var width_spread := rng.randf_range(1.10, 1.32)
+		var width_spread := rng.randf_range(1.26, 1.48)
 
 		if kind == "oak":
 			var is_a := (placed.size() % 2 == 0)
@@ -1207,9 +1207,9 @@ func _populate_cherry_blossom_grove(rng: RandomNumberGenerator, loader: Blueprin
 		placed.append(Vector2(px, pz))
 
 		var core_t := 1.0 - clampf(rad / 2.55, 0.0, 1.0)
-		var target_h := rng.randf_range(0.92, 1.50) * lerpf(0.84, 1.16, core_t)
+		var target_h := rng.randf_range(0.92, 1.50) * lerpf(0.86, 1.18, core_t)
 		var sc := target_h * s_oak_a
-		var wsp := rng.randf_range(1.08, 1.28)
+		var wsp := rng.randf_range(1.18, 1.38)
 		var sink := 0.12 + _slope_sink(loader, px, pz, 0.35)
 		_queue_prop(
 			"cherry_0",
@@ -1262,9 +1262,9 @@ func _populate_crimson_maple_grove(rng: RandomNumberGenerator, loader: Blueprint
 		placed.append(Vector2(px, pz))
 
 		var core_t := 1.0 - clampf(rad / 2.55, 0.0, 1.0)
-		var target_h := rng.randf_range(0.96, 1.56) * lerpf(0.84, 1.16, core_t)
+		var target_h := rng.randf_range(0.96, 1.56) * lerpf(0.86, 1.18, core_t)
 		var sc := target_h * s_oak_a
-		var wsp := rng.randf_range(1.10, 1.30)
+		var wsp := rng.randf_range(1.20, 1.40)
 		var sink := 0.12 + _slope_sink(loader, px, pz, 0.35)
 		_queue_prop(
 			"maple_0",

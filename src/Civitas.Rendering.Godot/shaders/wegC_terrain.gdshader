@@ -200,25 +200,27 @@ void fragment() {
 	vec3 albedo = vec3(0.0);
 	float rough = 0.0;
 
-	// 1. Meadows (season-tinted)
+	// 1. Meadows (Humankind 2 earthy olive-sage watercolor harmony, season-tinted)
 	if (w_grass > 0.005) {
-		vec3 grass_cool = mix(vec3(0.118, 0.235, 0.088), vec3(0.048, 0.215, 0.225), exoplanet_mix);
-		vec3 grass_mid  = mix(vec3(0.220, 0.335, 0.095), vec3(0.125, 0.345, 0.315), exoplanet_mix);
-		vec3 grass_warm = mix(vec3(0.385, 0.405, 0.125), vec3(0.265, 0.385, 0.375), exoplanet_mix);
+		vec3 grass_cool = mix(vec3(0.135, 0.215, 0.108), vec3(0.048, 0.215, 0.225), exoplanet_mix);
+		vec3 grass_mid  = mix(vec3(0.240, 0.315, 0.132), vec3(0.125, 0.345, 0.315), exoplanet_mix);
+		vec3 grass_warm = mix(vec3(0.415, 0.410, 0.185), vec3(0.265, 0.385, 0.375), exoplanet_mix);
 		vec3 g_col = mix(grass_cool, grass_mid, smoothstep(0.18, 0.56, wash_field));
 		g_col = mix(g_col, grass_warm, smoothstep(0.54, 0.88, stroke_broad * 0.65 + warp_a * 0.35));
 		albedo += g_col * season_grass_tint * pigment_wash * w_grass;
 		rough  += 0.90 * w_grass;
 	}
-	// 2. Forest floor (season-tinted)
+	// 2. Forest floor (deep dappled mossy woodland blanket anchoring dense Humankind 2 canopies!)
 	if (w_forest > 0.005) {
-		vec3 for_deep = mix(vec3(0.032, 0.088, 0.052), vec3(0.075, 0.052, 0.165), exoplanet_mix);
-		vec3 for_moss = mix(vec3(0.078, 0.165, 0.064), vec3(0.145, 0.115, 0.255), exoplanet_mix);
-		vec3 for_dapple = mix(vec3(0.145, 0.235, 0.082), vec3(0.215, 0.195, 0.340), exoplanet_mix);
-		vec3 f_col = mix(for_deep, for_moss, smoothstep(0.20, 0.62, wash_field));
-		f_col = mix(f_col, for_dapple, smoothstep(0.66, 0.92, stroke_med));
-		albedo += f_col * mix(vec3(1.0), season_grass_tint, 0.72) * pigment_wash * w_forest;
-		rough  += 0.93 * w_forest;
+		vec3 for_deep = mix(vec3(0.042, 0.078, 0.046), vec3(0.075, 0.052, 0.165), exoplanet_mix);
+		vec3 for_moss = mix(vec3(0.088, 0.145, 0.068), vec3(0.145, 0.115, 0.255), exoplanet_mix);
+		vec3 for_dapple = mix(vec3(0.165, 0.225, 0.095), vec3(0.215, 0.195, 0.340), exoplanet_mix);
+		float canopy_dapple = vnoise(wp_xz * 1.35 + stroke_warp * 0.35);
+		vec3 f_col = mix(for_deep, for_moss, smoothstep(0.18, 0.62, wash_field));
+		f_col = mix(f_col, for_dapple, smoothstep(0.58, 0.88, stroke_med * 0.6 + canopy_dapple * 0.4));
+		f_col *= mix(0.76, 1.04, smoothstep(0.22, 0.78, canopy_dapple));
+		albedo += f_col * mix(vec3(1.0), season_grass_tint, 0.68) * pigment_wash * w_forest;
+		rough  += 0.94 * w_forest;
 	}
 	// 3. Stratified Cliff Geology
 	if (w_rock > 0.005) {
@@ -268,23 +270,23 @@ void fragment() {
 		albedo += s_col * w_snow;
 		rough  += mix(0.48, 0.74, mars_mix) * w_snow;
 	}
-	// 5. Golden Sand / Martian Rust-Dune Erg (soft isotropic organic washes, zero parallel diagonal grooves!)
+	// 5. Golden Sand / Martian Rust-Dune Erg (crisp luminous golden coastal sandbars!)
 	if (w_sand > 0.005) {
 		float dune_drift = fbm_soft(wp_xz * 0.32 + stroke_warp * 0.45 + vec2(4.2, -3.1));
-		vec3 sand_a = mix(vec3(0.540, 0.365, 0.165), vec3(0.520, 0.245, 0.265), exoplanet_mix);
-		vec3 sand_b = mix(vec3(0.785, 0.615, 0.335), vec3(0.785, 0.465, 0.415), exoplanet_mix);
+		vec3 sand_a = mix(vec3(0.585, 0.445, 0.235), vec3(0.520, 0.245, 0.265), exoplanet_mix);
+		vec3 sand_b = mix(vec3(0.845, 0.705, 0.435), vec3(0.785, 0.465, 0.415), exoplanet_mix);
 		sand_a = mix(sand_a, vec3(0.465, 0.185, 0.092), mars_mix);
 		sand_b = mix(sand_b, vec3(0.765, 0.385, 0.195), mars_mix);
 		vec3 sand_col = mix(sand_a, sand_b, dune_drift * 0.34 + wash_field * 0.66) * pigment_wash;
 		albedo += sand_col * w_sand;
 		rough  += 0.86 * w_sand;
 	}
-	// 6. Marsh
+	// 6. Marsh (Humankind marshy teal-green wetland pools)
 	if (w_swamp > 0.005) {
-		vec3 sw_a = mix(vec3(0.042, 0.125, 0.105), vec3(0.082, 0.072, 0.215), exoplanet_mix);
-		vec3 sw_b = mix(vec3(0.088, 0.205, 0.155), vec3(0.145, 0.165, 0.325), exoplanet_mix);
+		vec3 sw_a = mix(vec3(0.062, 0.162, 0.162), vec3(0.082, 0.072, 0.215), exoplanet_mix);
+		vec3 sw_b = mix(vec3(0.118, 0.258, 0.232), vec3(0.145, 0.165, 0.325), exoplanet_mix);
 		albedo += mix(sw_a, sw_b, wash_field) * pigment_wash * w_swamp;
-		rough  += 0.70 * w_swamp;
+		rough  += 0.62 * w_swamp;
 	}
 	// 7. Wheat Loam
 	if (w_wheat > 0.005) {

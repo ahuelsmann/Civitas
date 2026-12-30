@@ -8569,6 +8569,18 @@
       "isProceduralPlaceholder": false
     },
     {
+      "assetId": "texture-foliage-painterly-tuft",
+      "biome": "oakForest",
+      "relativePath": "assets/textures/foliage_painterly_tuft.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
       "assetId": "texture-leaf-oak",
       "biome": "oakForest",
       "relativePath": "assets/textures/painterly/leaf_cluster_oak.png",

@@ -24,8 +24,13 @@ var _time_mode: String = "day"       # "day" | "sunset" | "night"
 var _season_mode: String = "summer"  # "spring" | "summer" | "autumn" | "winter"
 var _weather_mode: String = "clear"  # "clear" | "rain" | "snow" | "storm"
 var _time_blend_done: bool = true
+var _time_blend_rate: float = 1.8
 var _target_tod: Dictionary = {}
 var _current_tod: Dictionary = {}
+var _season_blend_done: bool = true
+var _season_blend_rate: float = 1.8
+var _target_season_state: Dictionary = {}
+var _current_season_state: Dictionary = {}
 
 var _clear_focus_xz: Vector2 = Vector2(0.0, -14.0)
 var _clear_radius: float = 19.0
@@ -97,6 +102,26 @@ var _valley_mist_mmi: MultiMeshInstance3D
 var _horizon_thunder_mmi: MultiMeshInstance3D
 var _horizon_thunder_mat: ShaderMaterial
 var _lunar_earthrise_root: Node3D
+
+# Civitas #120 — Nature's Fury Trio: Tornados (Windhosen), Ocean Hurricane (Orkan) & Active Volcanoes
+var _tornado_mat: ShaderMaterial
+var _tornado_mmi: MultiMeshInstance3D
+var _tornado_mm: MultiMesh
+var _tornado_dust_mmi: MultiMeshInstance3D
+var _tornado_dust_mm: MultiMesh
+var _tornado_tracks: Array[Dictionary] = []
+
+var _hurricane_mat: ShaderMaterial
+var _hurricane_mi: MeshInstance3D
+var _hurricane_base_pos: Vector3 = Vector3(-46.0, 9.2, -32.0)
+
+var _volcano_plume_mat: ShaderMaterial
+var _volcano_plume_mmi: MultiMeshInstance3D
+var _volcano_plume_mm: MultiMesh
+var _volcano_plume_seeds: Array[Dictionary] = []
+var _volcano_glow_mmi: MultiMeshInstance3D
+var _volcano_glow_mat: StandardMaterial3D
+var _volcano_lights: Array[OmniLight3D] = []
 
 
 func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exoplanet: bool = false, is_mars: bool = false, is_moon: bool = false) -> void:
@@ -237,77 +262,13 @@ func attach_tilt_shift_dof(cam: Camera3D) -> void:
 	update_dof_for_shot("wide")
 
 
-func update_dof_for_shot(preset_name: String) -> void:
+func update_dof_for_shot(_preset_name: String) -> void:
 	if cam_attrs == null:
 		return
-	if _is_moon:
-		cam_attrs.dof_blur_far_enabled = false
-		cam_attrs.dof_blur_near_enabled = false
-	elif _is_24x24_map:
-		# Tasteful Macro Tilt-Shift Diorama DoF for 24x24 Miniaturwelt-Panorama:
-		# Playable mid-ground island stays razor-sharp; only closest foreground corner & farthest horizon soften!
-		if preset_name == "wide":
-			cam_attrs.dof_blur_far_enabled = true
-			cam_attrs.dof_blur_far_distance = 185.0
-			cam_attrs.dof_blur_far_transition = 82.0
-			cam_attrs.dof_blur_near_enabled = false
-			cam_attrs.dof_blur_amount = 0.036
-		elif preset_name == "hero" or preset_name == "storm_horizon":
-			cam_attrs.dof_blur_far_enabled = true
-			cam_attrs.dof_blur_far_distance = 132.0
-			cam_attrs.dof_blur_far_transition = 68.0
-			cam_attrs.dof_blur_near_enabled = true
-			cam_attrs.dof_blur_near_distance = 22.0
-			cam_attrs.dof_blur_near_transition = 12.0
-			cam_attrs.dof_blur_amount = 0.042
-		elif preset_name == "alpine" or preset_name == "south":
-			cam_attrs.dof_blur_far_enabled = true
-			cam_attrs.dof_blur_far_distance = 104.0
-			cam_attrs.dof_blur_far_transition = 54.0
-			cam_attrs.dof_blur_near_enabled = true
-			cam_attrs.dof_blur_near_distance = 18.0
-			cam_attrs.dof_blur_near_transition = 10.0
-			cam_attrs.dof_blur_amount = 0.046
-		else:
-			cam_attrs.dof_blur_far_enabled = true
-			cam_attrs.dof_blur_far_distance = 48.0
-			cam_attrs.dof_blur_far_transition = 30.0
-			cam_attrs.dof_blur_near_enabled = true
-			cam_attrs.dof_blur_near_distance = 10.0
-			cam_attrs.dof_blur_near_transition = 6.5
-			cam_attrs.dof_blur_amount = 0.056
-	elif _is_large_map:
-		if preset_name == "wide":
-			cam_attrs.dof_blur_far_enabled = true
-			cam_attrs.dof_blur_far_distance = 108.0
-			cam_attrs.dof_blur_far_transition = 45.0
-			cam_attrs.dof_blur_near_enabled = false
-			cam_attrs.dof_blur_amount = 0.052
-		else:
-			cam_attrs.dof_blur_far_enabled = true
-			cam_attrs.dof_blur_far_distance = 44.0
-			cam_attrs.dof_blur_far_transition = 24.0
-			cam_attrs.dof_blur_near_enabled = true
-			cam_attrs.dof_blur_near_distance = 15.0
-			cam_attrs.dof_blur_near_transition = 8.0
-			cam_attrs.dof_blur_amount = 0.058
-	else:
-		if preset_name == "close":
-			cam_attrs.dof_blur_far_enabled = true
-			cam_attrs.dof_blur_far_distance = 28.0
-			cam_attrs.dof_blur_far_transition = 17.0
-			cam_attrs.dof_blur_near_enabled = true
-			cam_attrs.dof_blur_near_distance = 11.5
-			cam_attrs.dof_blur_near_transition = 6.5
-			cam_attrs.dof_blur_amount = 0.062
-		else:
-			cam_attrs.dof_blur_far_enabled = true
-			cam_attrs.dof_blur_far_distance = 49.0
-			cam_attrs.dof_blur_far_transition = 26.0
-			cam_attrs.dof_blur_near_enabled = true
-			cam_attrs.dof_blur_near_distance = 23.0
-			cam_attrs.dof_blur_near_transition = 10.5
-			cam_attrs.dof_blur_amount = 0.065
+	# Maintainer Directive (Andreas): 100% razor-sharp foreground to horizon — ZERO Tilt-Shift / DoF blur!
+	cam_attrs.dof_blur_far_enabled = false
+	cam_attrs.dof_blur_near_enabled = false
+	cam_attrs.dof_blur_amount = 0.0
 
 
 func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: RefCounted, is_exoplanet: bool = false, is_mars: bool = false, is_moon: bool = false) -> void:
@@ -346,13 +307,14 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 			omat.set_shader_parameter("foam_color", Color(0.82, 0.94, 0.98))
 			omat.set_shader_parameter("caustics_intensity", 0.46)
 		else:
-			omat.set_shader_parameter("shallow_tint", Color(0.18, 0.56, 0.52))
-			omat.set_shader_parameter("shoal_sand", Color(0.72, 0.60, 0.34))
-			omat.set_shader_parameter("mid_ocean", Color(0.07, 0.25, 0.36))
-			omat.set_shader_parameter("deep_marine", Color(0.04, 0.14, 0.25))
-			omat.set_shader_parameter("river_tint", Color(0.14, 0.48, 0.46))
+			# Humankind 2 archipelago palette: crisp golden-sand shoals, marshy teal shallows & deep atmospheric slate-blue ocean
+			omat.set_shader_parameter("shallow_tint", Color(0.18, 0.46, 0.48))
+			omat.set_shader_parameter("shoal_sand", Color(0.82, 0.70, 0.44))
+			omat.set_shader_parameter("mid_ocean", Color(0.12, 0.25, 0.34))
+			omat.set_shader_parameter("deep_marine", Color(0.07, 0.16, 0.25))
+			omat.set_shader_parameter("river_tint", Color(0.18, 0.46, 0.50))
 			omat.set_shader_parameter("foam_color", Color(0.92, 0.94, 0.90))
-			omat.set_shader_parameter("caustics_intensity", 0.38)
+			omat.set_shader_parameter("caustics_intensity", 0.36)
 		omat.set_shader_parameter("wave_amplitude", 0.05)
 		omat.set_shader_parameter("cloud_shadow_opacity", 0.16)
 		omat.set_shader_parameter("cloud_drift_speed", 0.22)
@@ -504,6 +466,7 @@ func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
 	_spawn_peripheral_cloud_banks(parent, loader)
 	_spawn_diorama_weather_clouds(parent, loader)
 	_spawn_horizon_thunderclouds(parent, loader)
+	_spawn_natures_fury_storm_phenomena(parent, loader)
 	_spawn_golden_pollen_motes(parent, loader)
 	_spawn_warm_fireflies(parent, loader)
 	_spawn_blossom_petals_and_maple_leaves(parent, loader)
@@ -532,12 +495,13 @@ func set_settlement_clear_zones(zones: Array) -> void:
 	_push_clear_focus_uniforms()
 
 
-func set_time_of_day(mode: String, instant: bool = false) -> void:
+func set_time_of_day(mode: String, instant: bool = false, cinematic: bool = false) -> void:
 	var norm := mode.strip_edges().to_lower()
 	if norm != "sunset" and norm != "night":
 		norm = "day"
 	_time_mode = norm
 	_target_tod = _get_tod_preset(norm)
+	_time_blend_rate = 0.22 if cinematic else 1.8
 	if instant or _current_tod.is_empty():
 		_current_tod = _target_tod.duplicate()
 		_time_blend_done = true
@@ -546,18 +510,28 @@ func set_time_of_day(mode: String, instant: bool = false) -> void:
 		_time_blend_done = false
 
 
-func set_season(mode: String, _instant: bool = false) -> void:
+func set_season(mode: String, instant: bool = false, cinematic: bool = false) -> void:
 	if _is_mars or _is_moon:
 		_season_mode = "summer"
-		_apply_season_state()
+		_current_season_state = _get_season_preset("summer")
+		_target_season_state = _current_season_state.duplicate(true)
+		_season_blend_done = true
+		_apply_season_state_dict(_current_season_state)
 		_apply_tod_state(_current_tod)
 		return
 	var norm := mode.strip_edges().to_lower()
 	if norm != "spring" and norm != "autumn" and norm != "winter":
 		norm = "summer"
 	_season_mode = norm
-	_apply_season_state()
-	_apply_tod_state(_current_tod)
+	_target_season_state = _get_season_preset(norm)
+	_season_blend_rate = 0.14 if cinematic else 1.8
+	if instant or _current_season_state.is_empty():
+		_current_season_state = _target_season_state.duplicate(true)
+		_season_blend_done = true
+		_apply_season_state_dict(_current_season_state)
+		_apply_tod_state(_current_tod)
+	else:
+		_season_blend_done = false
 
 
 func set_weather(mode: String, _instant: bool = false) -> void:
@@ -576,13 +550,25 @@ func set_weather(mode: String, _instant: bool = false) -> void:
 
 func update(elapsed_time: float, delta: float = 0.016) -> void:
 	if not _time_blend_done and not _current_tod.is_empty() and not _target_tod.is_empty():
-		var t := clampf(delta * 3.8, 0.0, 1.0)
+		var t := clampf(delta * _time_blend_rate, 0.0, 1.0)
 		_lerp_tod_state(t)
 		_apply_tod_state(_current_tod)
-		if t >= 0.99 or (_current_tod["sun_rot"] as Vector3).distance_to(_target_tod["sun_rot"] as Vector3) < 0.05:
+		if t >= 0.99 or (_current_tod["sun_rot"] as Vector3).distance_to(_target_tod["sun_rot"] as Vector3) < 0.04:
 			_current_tod = _target_tod.duplicate()
 			_apply_tod_state(_current_tod)
 			_time_blend_done = true
+
+	if not _season_blend_done and not _current_season_state.is_empty() and not _target_season_state.is_empty():
+		var st_t := clampf(delta * _season_blend_rate, 0.0, 1.0)
+		_lerp_season_state(st_t)
+		_apply_season_state_dict(_current_season_state)
+		var frost_diff := absf(float(_current_season_state["frost_mix"]) - float(_target_season_state["frost_mix"]))
+		var grass_diff := (_current_season_state["grass_tint"] as Color).r - (_target_season_state["grass_tint"] as Color).r
+		var oak_diff := (_current_season_state["oak_mid"] as Color).g - (_target_season_state["oak_mid"] as Color).g
+		if st_t >= 0.99 or (frost_diff < 0.004 and absf(grass_diff) < 0.004 and absf(oak_diff) < 0.004):
+			_current_season_state = _target_season_state.duplicate(true)
+			_apply_season_state_dict(_current_season_state)
+			_season_blend_done = true
 
 	# Coherent drifting peripheral cloud banks (#124-1)
 	if _peripheral_cloud_mm and is_instance_valid(_peripheral_cloud_mmi) and _peripheral_cloud_mmi.visible:
@@ -695,19 +681,80 @@ func update(elapsed_time: float, delta: float = 0.016) -> void:
 			var puff_sc := sc * (0.55 + cycle * 1.15) * sin(cycle * PI)
 			_geyser_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(puff_sc, puff_sc * 0.85, puff_sc)), Vector3(base.x + drift, y, base.z + drift * 0.5)))
 
-	# Rising Volcanic Embers (#124-7)
+	# Rising Volcanic Embers — graceful parabolic ballistic eruptions (#120 + #124-7)
 	if _ember_mm and is_instance_valid(_ember_mmi) and _ember_mmi.visible:
 		for i in range(_ember_seeds.size()):
 			var e: Dictionary = _ember_seeds[i]
 			var base: Vector3 = e["pos"]
 			var ph: float = e["phase"]
 			var sc: float = e["scale"]
-			var cycle := fmod(elapsed_time * 0.45 + ph, 1.0)
-			var y := base.y + cycle * 3.4
-			var x := base.x + sin(elapsed_time * 1.8 + ph * 8.0) * 0.45 * cycle
-			var z := base.z + cos(elapsed_time * 1.6 + ph * 7.0) * 0.45 * cycle
+			var ang: float = e["ang"]
+			var spread: float = e["spread"]
+			var peak_h: float = e["peak_h"]
+			var cycle := fmod(elapsed_time * 0.42 + ph, 1.0)
+			# Parabolic arc: shoots up swiftly from caldera throat and arcs outward
+			var y := base.y + sin(cycle * PI * 0.88) * peak_h
+			var out_r := cycle * spread
+			var x := base.x + cos(ang) * out_r + sin(elapsed_time * 2.1 + ph * 8.0) * 0.22 * cycle
+			var z := base.z + sin(ang) * out_r + cos(elapsed_time * 1.8 + ph * 7.0) * 0.22 * cycle
 			var s_now := sc * sin(cycle * PI)
 			_ember_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * s_now), Vector3(x, y, z)))
+
+	# Active Volcano Billowing Smoke Plumes & Pulsing Molten Crater Glow (#120)
+	if _volcano_plume_mm and is_instance_valid(_volcano_plume_mmi) and _volcano_plume_mmi.visible:
+		for i in range(_volcano_plume_seeds.size()):
+			var vp: Dictionary = _volcano_plume_seeds[i]
+			var base: Vector3 = vp["pos"]
+			var ph: float = vp["phase"]
+			var sc: float = vp["scale"]
+			var rise_h: float = vp["rise_h"]
+			var cycle := fmod(elapsed_time * 0.14 + ph, 1.0)
+			var y := base.y + cycle * rise_h
+			var drift_x := cycle * 2.8 + sin(elapsed_time * 0.65 + ph * 5.0) * 0.45 * cycle
+			var drift_z := cycle * 1.6 + cos(elapsed_time * 0.55 + ph * 4.0) * 0.35 * cycle
+			var puff_s := sc * (0.48 + cycle * 1.65)
+			_volcano_plume_mm.set_instance_transform(
+				i,
+				Transform3D(Basis.IDENTITY.scaled(Vector3(puff_s, puff_s * 0.82, puff_s)), Vector3(base.x + drift_x, y, base.z + drift_z))
+			)
+			_volcano_plume_mm.set_instance_custom_data(i, Color(cycle, ph, 0.0, 1.0))
+
+	if not _volcano_lights.is_empty():
+		var lava_pulse := 0.82 + 0.22 * sin(elapsed_time * 2.9) + 0.10 * cos(elapsed_time * 5.3)
+		var night_mul := 1.85 if _time_mode == "night" else (1.35 if _time_mode == "sunset" else 0.72)
+		for vl in _volcano_lights:
+			if is_instance_valid(vl):
+				vl.light_energy = 2.8 * lava_pulse * night_mul
+		if _volcano_glow_mat:
+			_volcano_glow_mat.emission_energy_multiplier = (2.4 + 1.8 * (night_mul - 0.72)) * lava_pulse
+
+	# Nature's Fury: Drifting 3D Tornados (Windhosen) & Rotating Ocean Hurricane (Orkan) during Sturm (#120)
+	if _tornado_mm and is_instance_valid(_tornado_mmi) and _tornado_mmi.visible:
+		for i in range(_tornado_tracks.size()):
+			var tr: Dictionary = _tornado_tracks[i]
+			var center: Vector3 = tr["center"]
+			var rx: float = tr["rx"]
+			var rz: float = tr["rz"]
+			var spd: float = tr["speed"]
+			var ph: float = tr["phase"]
+			var h_col: float = tr["height"]
+			var rad_col: float = tr["radius"]
+			var ang := elapsed_time * spd + ph
+			var tx := center.x + cos(ang) * rx
+			var tz := center.z + sin(ang) * rz
+			var ty := center.y
+			_tornado_mm.set_instance_transform(
+				i,
+				Transform3D(Basis.IDENTITY.scaled(Vector3(rad_col, h_col, rad_col)), Vector3(tx, ty + h_col * 0.5, tz))
+			)
+			if _tornado_dust_mm and is_instance_valid(_tornado_dust_mmi):
+				var spin_b := Basis.from_euler(Vector3(0.0, -elapsed_time * 3.8 + ph, 0.0)).scaled(Vector3(rad_col * 2.2, 0.65, rad_col * 2.2))
+				_tornado_dust_mm.set_instance_transform(i, Transform3D(spin_b, Vector3(tx, ty + 0.16, tz)))
+
+	if is_instance_valid(_hurricane_mi) and _hurricane_mi.visible:
+		var hx := _hurricane_base_pos.x + sin(elapsed_time * 0.06) * 4.5
+		var hz := _hurricane_base_pos.z + cos(elapsed_time * 0.045) * 3.5
+		_hurricane_mi.position = Vector3(hx, _hurricane_base_pos.y + sin(elapsed_time * 0.32) * 0.25, hz)
 
 	# Peripheral Rain Streaks (#120)
 	if _rain_mm and is_instance_valid(_rain_mmi) and _rain_mmi.visible:
@@ -784,6 +831,21 @@ func cleanup() -> void:
 	_horizon_thunder_mmi = null
 	_horizon_thunder_mat = null
 	_lunar_earthrise_root = null
+	_tornado_tracks.clear()
+	_tornado_mm = null
+	_tornado_mmi = null
+	_tornado_mat = null
+	_tornado_dust_mm = null
+	_tornado_dust_mmi = null
+	_hurricane_mi = null
+	_hurricane_mat = null
+	_volcano_plume_seeds.clear()
+	_volcano_plume_mm = null
+	_volcano_plume_mmi = null
+	_volcano_plume_mat = null
+	_volcano_glow_mmi = null
+	_volcano_glow_mat = null
+	_volcano_lights.clear()
 	_terrain_mat = null
 	_ocean_mat = null
 	_mars_horizon_mat = null
@@ -835,6 +897,12 @@ func detach(parent: Node3D, cam: Camera3D = null) -> void:
 		"WegC_NightStars",
 		"WegC_HorizonThunderclouds",
 		"WegC_LunarEarthrise",
+		"WegC_Tornados",
+		"WegC_TornadoDustRings",
+		"WegC_OceanHurricane",
+		"WegC_VolcanoSmokePlume",
+		"WegC_VolcanoCraterGlow",
+		"WegC_VolcanoLights",
 	]:
 		var n := parent.get_node_or_null(node_name)
 		if is_instance_valid(n):
@@ -856,6 +924,8 @@ func _push_clear_focus_uniforms() -> void:
 		mats.append(_diorama_cloud_mat)
 	if _diorama_curtain_mat:
 		mats.append(_diorama_curtain_mat)
+	if _tornado_mat:
+		mats.append(_tornado_mat)
 	if _rain_mat:
 		mats.append(_rain_mat)
 	if _snow_mat:
@@ -873,27 +943,72 @@ func _push_clear_focus_uniforms() -> void:
 
 
 func _apply_season_state() -> void:
-	var grass_tint := Color(1.00, 1.00, 1.00)
-	var snow_shift := 0.0
-	var frost_mix := 0.0
+	_current_season_state = _get_season_preset(_season_mode)
+	_target_season_state = _current_season_state.duplicate(true)
+	_season_blend_done = true
+	_apply_season_state_dict(_current_season_state)
 
-	match _season_mode:
+
+func _get_season_preset(season: String) -> Dictionary:
+	match season:
 		"spring":
-			grass_tint = Color(0.95, 1.12, 0.96)
-			snow_shift = 0.25
-			frost_mix = 0.0
+			return {
+				"grass_tint": Color(0.95, 1.08, 0.96),
+				"snow_shift": 0.25,
+				"frost_mix": 0.0,
+				"oak_deep": Color(0.118, 0.200, 0.125), "oak_mid": Color(0.263, 0.400, 0.192), "oak_top": Color(0.490, 0.580, 0.282), "oak_rim": Color(0.96, 0.90, 0.62),
+				"birch_deep": Color(0.18, 0.24, 0.12), "birch_mid": Color(0.40, 0.47, 0.21), "birch_top": Color(0.68, 0.70, 0.34), "birch_rim": Color(0.98, 0.92, 0.64),
+				"cherry_deep": Color(0.44, 0.30, 0.33), "cherry_mid": Color(0.74, 0.58, 0.60), "cherry_top": Color(0.93, 0.86, 0.84), "cherry_rim": Color(1.00, 0.94, 0.92),
+				"maple_deep": Color(0.16, 0.21, 0.10), "maple_mid": Color(0.36, 0.41, 0.17), "maple_top": Color(0.62, 0.58, 0.27), "maple_rim": Color(0.96, 0.88, 0.56),
+			}
 		"autumn":
-			grass_tint = Color(1.16, 0.92, 0.72)
-			snow_shift = -0.25
-			frost_mix = 0.0
+			return {
+				"grass_tint": Color(1.14, 0.92, 0.74),
+				"snow_shift": -0.25,
+				"frost_mix": 0.0,
+				"oak_deep": Color(0.22, 0.14, 0.08), "oak_mid": Color(0.50, 0.32, 0.13), "oak_top": Color(0.76, 0.56, 0.22), "oak_rim": Color(0.98, 0.84, 0.50),
+				"birch_deep": Color(0.34, 0.18, 0.08), "birch_mid": Color(0.68, 0.44, 0.15), "birch_top": Color(0.88, 0.70, 0.26), "birch_rim": Color(1.00, 0.90, 0.58),
+				"cherry_deep": Color(0.32, 0.14, 0.13), "cherry_mid": Color(0.60, 0.29, 0.20), "cherry_top": Color(0.82, 0.52, 0.28), "cherry_rim": Color(0.96, 0.78, 0.52),
+				"maple_deep": Color(0.26, 0.06, 0.06), "maple_mid": Color(0.60, 0.15, 0.10), "maple_top": Color(0.84, 0.31, 0.14), "maple_rim": Color(0.98, 0.68, 0.38),
+			}
 		"winter":
-			grass_tint = Color(0.82, 0.88, 0.94)
-			snow_shift = -1.45
-			frost_mix = 0.86
+			return {
+				"grass_tint": Color(0.82, 0.88, 0.94),
+				"snow_shift": -1.45,
+				"frost_mix": 0.86,
+				"oak_deep": Color(0.14, 0.17, 0.18), "oak_mid": Color(0.28, 0.32, 0.32), "oak_top": Color(0.54, 0.58, 0.62), "oak_rim": Color(0.88, 0.92, 0.98),
+				"birch_deep": Color(0.24, 0.22, 0.22), "birch_mid": Color(0.46, 0.44, 0.44), "birch_top": Color(0.72, 0.74, 0.78), "birch_rim": Color(0.92, 0.95, 1.00),
+				"cherry_deep": Color(0.30, 0.26, 0.30), "cherry_mid": Color(0.54, 0.50, 0.56), "cherry_top": Color(0.78, 0.78, 0.84), "cherry_rim": Color(0.94, 0.96, 1.00),
+				"maple_deep": Color(0.22, 0.16, 0.18), "maple_mid": Color(0.40, 0.32, 0.34), "maple_top": Color(0.64, 0.62, 0.66), "maple_rim": Color(0.90, 0.92, 0.98),
+			}
 		_: # summer
-			grass_tint = Color(1.02, 1.00, 0.94)
-			snow_shift = 0.35
-			frost_mix = 0.0
+			return {
+				"grass_tint": Color(1.02, 1.00, 0.94),
+				"snow_shift": 0.35,
+				"frost_mix": 0.0,
+				"oak_deep": Color(0.118, 0.200, 0.125), "oak_mid": Color(0.263, 0.400, 0.192), "oak_top": Color(0.490, 0.580, 0.282), "oak_rim": Color(0.96, 0.90, 0.60),
+				"birch_deep": Color(0.21, 0.24, 0.11), "birch_mid": Color(0.46, 0.48, 0.21), "birch_top": Color(0.76, 0.72, 0.34), "birch_rim": Color(0.98, 0.90, 0.60),
+				"cherry_deep": Color(0.44, 0.30, 0.33), "cherry_mid": Color(0.74, 0.58, 0.60), "cherry_top": Color(0.93, 0.86, 0.84), "cherry_rim": Color(1.00, 0.94, 0.92),
+				"maple_deep": Color(0.16, 0.21, 0.10), "maple_mid": Color(0.36, 0.41, 0.17), "maple_top": Color(0.64, 0.58, 0.27), "maple_rim": Color(0.96, 0.88, 0.58),
+			}
+
+
+func _lerp_season_state(t: float) -> void:
+	for k in _target_season_state.keys():
+		var a: Variant = _current_season_state.get(k, _target_season_state[k])
+		var b: Variant = _target_season_state[k]
+		if a is Color and b is Color:
+			_current_season_state[k] = (a as Color).lerp(b as Color, t)
+		elif (a is float or a is int) and (b is float or b is int):
+			_current_season_state[k] = lerpf(float(a), float(b), t)
+
+
+func _apply_season_state_dict(st: Dictionary) -> void:
+	if st.is_empty():
+		return
+	var grass_tint: Color = st["grass_tint"]
+	var snow_shift: float = float(st["snow_shift"])
+	var frost_mix: float = float(st["frost_mix"])
 
 	if _terrain_mat:
 		_terrain_mat.set_shader_parameter("season_grass_tint", grass_tint)
@@ -913,44 +1028,59 @@ func _apply_season_state() -> void:
 	var wegC_foliage_shader: Shader = load("res://shaders/wegC_foliage.gdshader")
 	var lavender_bounce := Color(0.38, 0.54, 0.88) if _is_exoplanet else Color(0.52, 0.64, 0.90)
 	if not _is_exoplanet:
-		_apply_earth_foliage_palette_for_season(_season_mode, wegC_foliage_shader, lavender_bounce)
+		_tune_foliage(_foliage_mats.get("oak_leaf"), wegC_foliage_shader, st["oak_deep"], st["oak_mid"], st["oak_top"], st["oak_rim"], lavender_bounce)
+		_tune_foliage(_foliage_mats.get("birch_leaf"), wegC_foliage_shader, st["birch_deep"], st["birch_mid"], st["birch_top"], st["birch_rim"], lavender_bounce)
+		_tune_foliage(_foliage_mats.get("cherry_leaf"), wegC_foliage_shader, st["cherry_deep"], st["cherry_mid"], st["cherry_top"], st["cherry_rim"], lavender_bounce)
+		_tune_foliage(_foliage_mats.get("maple_leaf"), wegC_foliage_shader, st["maple_deep"], st["maple_mid"], st["maple_top"], st["maple_rim"], lavender_bounce)
+		_tune_foliage(_foliage_mats.get("pine_leaf"), wegC_foliage_shader,
+			Color(0.075, 0.145, 0.125), Color(0.155, 0.255, 0.195), Color(0.285, 0.395, 0.265),
+			Color(0.78, 0.86, 0.66), lavender_bounce)
+		_tune_foliage(_foliage_mats.get("jungle_leaf"), wegC_foliage_shader,
+			Color(0.085, 0.185, 0.115), Color(0.210, 0.365, 0.175), Color(0.440, 0.545, 0.255),
+			Color(0.92, 0.92, 0.56), lavender_bounce)
+		_tune_foliage(_foliage_mats.get("swamp_leaf"), wegC_foliage_shader,
+			Color(0.095, 0.185, 0.155), Color(0.215, 0.335, 0.235), Color(0.395, 0.485, 0.315),
+			Color(0.82, 0.88, 0.70), lavender_bounce)
 
 	for fm in _foliage_mats.values():
 		if fm is ShaderMaterial:
 			(fm as ShaderMaterial).set_shader_parameter("season_frost_mix", frost_mix)
 
 	if is_instance_valid(_petal_mmi):
-		_petal_mmi.visible = (_season_mode != "winter")
+		_petal_mmi.visible = (frost_mix < 0.35)
 
 
 func _apply_earth_foliage_palette_for_season(season: String, shader: Shader, shadow_c: Color) -> void:
+	# Museum-grade Humankind 2 earthy watercolor woodland palettes (ZERO toy-box neon greens or candy pinks!)
 	match season:
 		"spring":
 			_tune_foliage(_foliage_mats.get("oak_leaf"), shader,
-				Color(0.06, 0.20, 0.11), Color(0.20, 0.42, 0.15), Color(0.48, 0.62, 0.22),
-				Color(0.98, 0.94, 0.62), shadow_c)
+				Color(0.118, 0.200, 0.125), Color(0.263, 0.400, 0.192), Color(0.490, 0.580, 0.282),
+				Color(0.96, 0.90, 0.62), shadow_c)
 			_tune_foliage(_foliage_mats.get("birch_leaf"), shader,
-				Color(0.14, 0.28, 0.12), Color(0.36, 0.52, 0.18), Color(0.68, 0.74, 0.30),
-				Color(0.98, 0.94, 0.68), shadow_c)
+				Color(0.18, 0.24, 0.12), Color(0.40, 0.47, 0.21), Color(0.68, 0.70, 0.34),
+				Color(0.98, 0.92, 0.64), shadow_c)
+			# Refined soft dusty-ivory & delicate pale rose (NOT neon candy pink!)
 			_tune_foliage(_foliage_mats.get("cherry_leaf"), shader,
-				Color(0.46, 0.22, 0.30), Color(0.78, 0.48, 0.58), Color(0.96, 0.82, 0.86),
-				Color(1.00, 0.95, 0.96), shadow_c)
+				Color(0.44, 0.30, 0.33), Color(0.74, 0.58, 0.60), Color(0.93, 0.86, 0.84),
+				Color(1.00, 0.94, 0.92), shadow_c)
 			_tune_foliage(_foliage_mats.get("maple_leaf"), shader,
-				Color(0.18, 0.24, 0.10), Color(0.42, 0.44, 0.16), Color(0.68, 0.56, 0.24),
-				Color(0.96, 0.88, 0.58), shadow_c)
+				Color(0.16, 0.21, 0.10), Color(0.36, 0.41, 0.17), Color(0.62, 0.58, 0.27),
+				Color(0.96, 0.88, 0.56), shadow_c)
 		"autumn":
 			_tune_foliage(_foliage_mats.get("oak_leaf"), shader,
-				Color(0.20, 0.12, 0.06), Color(0.52, 0.30, 0.10), Color(0.80, 0.56, 0.18),
-				Color(0.98, 0.84, 0.48), shadow_c)
+				Color(0.22, 0.14, 0.08), Color(0.50, 0.32, 0.13), Color(0.76, 0.56, 0.22),
+				Color(0.98, 0.84, 0.50), shadow_c)
 			_tune_foliage(_foliage_mats.get("birch_leaf"), shader,
-				Color(0.36, 0.16, 0.06), Color(0.72, 0.42, 0.11), Color(0.94, 0.72, 0.20),
-				Color(1.00, 0.90, 0.56), shadow_c)
+				Color(0.34, 0.18, 0.08), Color(0.68, 0.44, 0.15), Color(0.88, 0.70, 0.26),
+				Color(1.00, 0.90, 0.58), shadow_c)
 			_tune_foliage(_foliage_mats.get("cherry_leaf"), shader,
-				Color(0.34, 0.12, 0.12), Color(0.64, 0.26, 0.18), Color(0.86, 0.50, 0.26),
-				Color(0.98, 0.78, 0.52), shadow_c)
+				Color(0.32, 0.14, 0.13), Color(0.60, 0.29, 0.20), Color(0.82, 0.52, 0.28),
+				Color(0.96, 0.78, 0.52), shadow_c)
+			# Rich russet-crimson blaze ONLY in Autumn (Herbst)!
 			_tune_foliage(_foliage_mats.get("maple_leaf"), shader,
-				Color(0.28, 0.05, 0.05), Color(0.64, 0.13, 0.08), Color(0.88, 0.28, 0.12),
-				Color(0.98, 0.68, 0.36), shadow_c)
+				Color(0.26, 0.06, 0.06), Color(0.60, 0.15, 0.10), Color(0.84, 0.31, 0.14),
+				Color(0.98, 0.68, 0.38), shadow_c)
 		"winter":
 			_tune_foliage(_foliage_mats.get("oak_leaf"), shader,
 				Color(0.14, 0.17, 0.18), Color(0.28, 0.32, 0.32), Color(0.54, 0.58, 0.62),
@@ -965,30 +1095,33 @@ func _apply_earth_foliage_palette_for_season(season: String, shader: Shader, sha
 				Color(0.22, 0.16, 0.18), Color(0.40, 0.32, 0.34), Color(0.64, 0.62, 0.66),
 				Color(0.90, 0.92, 0.98), shadow_c)
 		_: # summer
+			# Deep mossy emerald (#1E3320) -> rich sunlit olive (#436631) -> warm sage-gold tips (#7D9448)
 			_tune_foliage(_foliage_mats.get("oak_leaf"), shader,
-				Color(0.08, 0.22, 0.12), Color(0.22, 0.44, 0.17), Color(0.48, 0.64, 0.24),
-				Color(0.98, 0.92, 0.62), shadow_c)
+				Color(0.118, 0.200, 0.125), Color(0.263, 0.400, 0.192), Color(0.490, 0.580, 0.282),
+				Color(0.96, 0.90, 0.60), shadow_c)
+			# Warm sunlit honey-olive & subtle antique gold
 			_tune_foliage(_foliage_mats.get("birch_leaf"), shader,
-				Color(0.30, 0.20, 0.08), Color(0.60, 0.42, 0.14), Color(0.86, 0.68, 0.26),
-				Color(0.98, 0.92, 0.66), shadow_c)
+				Color(0.21, 0.24, 0.11), Color(0.46, 0.48, 0.21), Color(0.76, 0.72, 0.34),
+				Color(0.98, 0.90, 0.60), shadow_c)
+			# Refined soft dusty-ivory & delicate pale rose
 			_tune_foliage(_foliage_mats.get("cherry_leaf"), shader,
-				Color(0.42, 0.22, 0.28), Color(0.74, 0.48, 0.56), Color(0.94, 0.80, 0.84),
-				Color(1.00, 0.94, 0.95), shadow_c)
-			# Harmonious warm golden-olive / soft bronze-russet in Summer (blazes vivid crimson in Autumn!)
+				Color(0.44, 0.30, 0.33), Color(0.74, 0.58, 0.60), Color(0.93, 0.86, 0.84),
+				Color(1.00, 0.94, 0.92), shadow_c)
+			# Warm sunlit honey-olive & antique bronze in Summer (blazes russet-crimson ONLY in Autumn!)
 			_tune_foliage(_foliage_mats.get("maple_leaf"), shader,
-				Color(0.13, 0.20, 0.09), Color(0.31, 0.37, 0.14), Color(0.56, 0.51, 0.21),
-				Color(0.96, 0.89, 0.58), shadow_c)
+				Color(0.16, 0.21, 0.10), Color(0.36, 0.41, 0.17), Color(0.64, 0.58, 0.27),
+				Color(0.96, 0.88, 0.58), shadow_c)
 
 	# Evergreens & Swamp stay grounded across seasons
 	_tune_foliage(_foliage_mats.get("pine_leaf"), shader,
-		Color(0.04, 0.14, 0.14), Color(0.10, 0.26, 0.21), Color(0.22, 0.40, 0.27),
-		Color(0.76, 0.86, 0.68), shadow_c)
+		Color(0.075, 0.145, 0.125), Color(0.155, 0.255, 0.195), Color(0.285, 0.395, 0.265),
+		Color(0.78, 0.86, 0.66), shadow_c)
 	_tune_foliage(_foliage_mats.get("jungle_leaf"), shader,
-		Color(0.04, 0.18, 0.13), Color(0.14, 0.38, 0.18), Color(0.38, 0.58, 0.24),
-		Color(0.92, 0.94, 0.56), shadow_c)
+		Color(0.085, 0.185, 0.115), Color(0.210, 0.365, 0.175), Color(0.440, 0.545, 0.255),
+		Color(0.92, 0.92, 0.56), shadow_c)
 	_tune_foliage(_foliage_mats.get("swamp_leaf"), shader,
-		Color(0.09, 0.20, 0.16), Color(0.22, 0.36, 0.24), Color(0.42, 0.52, 0.32),
-		Color(0.82, 0.88, 0.72), shadow_c)
+		Color(0.095, 0.185, 0.155), Color(0.215, 0.335, 0.235), Color(0.395, 0.485, 0.315),
+		Color(0.82, 0.88, 0.70), shadow_c)
 
 
 func _apply_weather_state() -> void:
@@ -1031,6 +1164,7 @@ func _apply_weather_state() -> void:
 		_mars_horizon_mat.set_shader_parameter("cloud_shadow_opacity", cloud_op)
 	if _ocean_mat:
 		_ocean_mat.set_shader_parameter("cloud_shadow_opacity", cloud_op)
+		_ocean_mat.set_shader_parameter("wave_amplitude", 0.16 if _weather_mode == "storm" else (0.09 if _weather_mode == "rain" else 0.05))
 	if _wheat_mat:
 		_wheat_mat.set_shader_parameter("cloud_shadow_opacity", cloud_op)
 		_wheat_mat.set_shader_parameter("weather_wind_boost", wind_boost)
@@ -1091,6 +1225,15 @@ func _apply_weather_state() -> void:
 			_diorama_curtain_mat.set_shader_parameter("slant", 0.22 if _weather_mode == "storm" else 0.12)
 	if is_instance_valid(_sunbeam_mmi):
 		_sunbeam_mmi.visible = (_weather_mode == "clear" and _time_mode != "night")
+
+	# Nature's Fury Trio: Tornados (Windhosen) & Rotating Ocean Hurricane (Orkan) ONLY on Earth & Kepler during Sturm!
+	var show_storm_fury := (not _is_mars) and (not _is_moon) and (_weather_mode == "storm")
+	if is_instance_valid(_tornado_mmi):
+		_tornado_mmi.visible = show_storm_fury
+	if is_instance_valid(_tornado_dust_mmi):
+		_tornado_dust_mmi.visible = show_storm_fury
+	if is_instance_valid(_hurricane_mi):
+		_hurricane_mi.visible = show_storm_fury
 
 
 func _get_tod_preset(mode: String) -> Dictionary:
@@ -1483,6 +1626,10 @@ func _apply_tod_state(st: Dictionary) -> void:
 
 	if is_instance_valid(_night_stars_mmi):
 		_night_stars_mmi.visible = (float(st.get("stars_vis", 0.0)) > 0.15)
+	if is_instance_valid(_sunbeam_mmi):
+		_sunbeam_mmi.visible = (_weather_mode == "clear" and _time_mode != "night")
+	if _volcano_plume_mat:
+		_volcano_plume_mat.set_shader_parameter("night_glow_boost", 2.1 if _time_mode == "night" else (1.45 if _time_mode == "sunset" else 0.65))
 
 
 func _tune_foliage(mat: Variant, shader: Shader, deep: Color, mid: Color, top: Color, rim: Color, shadow_c: Color) -> void:
@@ -1490,6 +1637,8 @@ func _tune_foliage(mat: Variant, shader: Shader, deep: Color, mid: Color, top: C
 		return
 	var sm := mat as ShaderMaterial
 	sm.shader = shader
+	sm.set_shader_parameter("use_alpha_scissor", true)
+	sm.set_shader_parameter("alpha_cutoff", 0.42)
 	sm.set_shader_parameter("tint_deep", deep)
 	sm.set_shader_parameter("tint_mid", mid)
 	sm.set_shader_parameter("tint_top", top)
@@ -1567,31 +1716,47 @@ func _spawn_valley_mist_and_sunbeams(parent: Node3D, loader: BlueprintLoader) ->
 		_valley_mist_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(_valley_mist_mmi)
 
+	# Radiant Golden-Hour Sunbeam Shafts (Humankind coastal headland & alpine valley signature!)
 	var beam_targets: Array[Vector3] = []
 	for tile in loader.tiles:
 		var b: String = tile["biome"]
-		if b == "crystalPond" or b == "coralLagoon":
-			beam_targets.append(Vector3(float(tile["cx"]), 0.2, float(tile["cz"])))
-		if beam_targets.size() >= 4:
+		var cx := float(tile["cx"])
+		var cz := float(tile["cz"])
+		if b == "coastalCove" or b == "coralLagoon" or b == "chalkCliffs":
+			var too_close := false
+			for prev in beam_targets:
+				if prev.distance_to(Vector3(cx, 0.2, cz)) < 22.0:
+					too_close = true
+					break
+			if not too_close:
+				beam_targets.append(Vector3(cx, maxf(loader.terrain_height(cx, cz), 0.15), cz))
+		if beam_targets.size() >= 2:
+			break
+	for tile in loader.tiles:
+		var b: String = tile["biome"]
+		if b == "crystalPond" or b == "glacialLake":
+			var cx := float(tile["cx"])
+			var cz := float(tile["cz"])
+			beam_targets.append(Vector3(cx, maxf(loader.terrain_height(cx, cz), 0.2), cz))
 			break
 
 	if not beam_targets.is_empty():
 		var beam_quad := QuadMesh.new()
-		beam_quad.size = Vector2(5.2, 26.0)
+		beam_quad.size = Vector2(7.8, 34.0)
 		var beam_mat := ShaderMaterial.new()
 		beam_mat.shader = load("res://shaders/wegC_sunbeam.gdshader")
-		beam_mat.set_shader_parameter("beam_color", Color(0.92, 0.86, 1.00) if _is_exoplanet else Color(1.00, 0.92, 0.68))
-		beam_mat.set_shader_parameter("beam_opacity", 0.10)
+		beam_mat.set_shader_parameter("beam_color", Color(0.92, 0.86, 1.00) if _is_exoplanet else Color(1.00, 0.94, 0.74))
+		beam_mat.set_shader_parameter("beam_opacity", 0.24)
 
 		var beam_mm := MultiMesh.new()
 		beam_mm.transform_format = MultiMesh.TRANSFORM_3D
 		beam_mm.mesh = beam_quad
-		beam_mm.instance_count = beam_targets.size() * 2
+		beam_mm.instance_count = beam_targets.size() * 3
 		var b_idx := 0
 		for tgt in beam_targets:
-			for cross_i in range(2):
-				var yaw := 0.55 + float(cross_i) * (PI * 0.5)
-				var xf := Transform3D(Basis.from_euler(Vector3(0.08, yaw, -0.18)), tgt + Vector3(0.0, 12.2, 0.0))
+			for cross_i in range(3):
+				var yaw := 0.35 + float(cross_i) * (PI / 3.0)
+				var xf := Transform3D(Basis.from_euler(Vector3(0.05, yaw, -0.10)), tgt + Vector3(0.0, 13.8, 0.0))
 				beam_mm.set_instance_transform(b_idx, xf)
 				b_idx += 1
 
@@ -2010,19 +2175,35 @@ func _spawn_geyser_steam_and_volcanic_embers(parent: Node3D, loader: BlueprintLo
 		_geyser_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(_geyser_mmi)
 
-	# 2. Subtle Warm Volcanic Embers (1 draw call)
+	# 2. Active Volcanoes (#120): Billowing Smoke Plume + Pulsing Molten Crater Glow + Parabolic Ember Eruptions!
 	_ember_seeds.clear()
+	_volcano_plume_seeds.clear()
+	_volcano_lights.clear()
+	var volcano_centers: Array[Vector3] = []
 	for tile in loader.tiles:
 		if tile["biome"] == "volcanicCaldera":
 			var cx := float(tile["cx"])
 			var cz := float(tile["cz"])
-			var gy := maxf(loader.terrain_height(cx, cz), 0.35)
-			for k in range(14):
+			var gy := maxf(loader.terrain_height(cx, cz), 0.45)
+			var crater_top := Vector3(cx, gy + 1.45, cz)
+			volcano_centers.append(crater_top)
+			for k in range(28):
 				_ember_seeds.append({
-					"pos": Vector3(cx + rng.randf_range(-1.2, 1.2), gy + 0.35, cz + rng.randf_range(-1.2, 1.2)),
-					"phase": float(k) / 14.0 + rng.randf_range(0.0, 0.08),
-					"scale": rng.randf_range(0.06, 0.12),
+					"pos": Vector3(cx + rng.randf_range(-0.65, 0.65), crater_top.y + 0.10, cz + rng.randf_range(-0.65, 0.65)),
+					"phase": float(k) / 28.0 + rng.randf_range(0.0, 0.05),
+					"scale": rng.randf_range(0.08, 0.16),
+					"ang": rng.randf_range(0.0, TAU),
+					"spread": rng.randf_range(1.6, 3.8),
+					"peak_h": rng.randf_range(3.6, 6.8),
 				})
+			for p_i in range(14):
+				_volcano_plume_seeds.append({
+					"pos": Vector3(cx + rng.randf_range(-0.55, 0.55), crater_top.y + 0.35, cz + rng.randf_range(-0.55, 0.55)),
+					"phase": float(p_i) / 14.0,
+					"scale": rng.randf_range(1.25, 1.95),
+					"rise_h": rng.randf_range(9.5, 13.5),
+				})
+
 	if not _ember_seeds.is_empty():
 		var ember_mesh := SphereMesh.new()
 		ember_mesh.radius = 0.55
@@ -2030,10 +2211,10 @@ func _spawn_geyser_steam_and_volcanic_embers(parent: Node3D, loader: BlueprintLo
 		ember_mesh.radial_segments = 6
 		ember_mesh.rings = 4
 		var ember_mat := StandardMaterial3D.new()
-		ember_mat.albedo_color = Color(1.00, 0.52, 0.16, 1.0)
+		ember_mat.albedo_color = Color(1.00, 0.58, 0.18, 1.0)
 		ember_mat.emission_enabled = true
-		ember_mat.emission = Color(1.00, 0.38, 0.10)
-		ember_mat.emission_energy_multiplier = 3.0
+		ember_mat.emission = Color(1.00, 0.42, 0.08)
+		ember_mat.emission_energy_multiplier = 4.2
 		ember_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 		_ember_mm = MultiMesh.new()
@@ -2050,6 +2231,77 @@ func _spawn_geyser_steam_and_volcanic_embers(parent: Node3D, loader: BlueprintLo
 		_ember_mmi.material_override = ember_mat
 		_ember_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(_ember_mmi)
+
+	if not _volcano_plume_seeds.is_empty():
+		var plume_sphere := SphereMesh.new()
+		plume_sphere.radius = 0.85
+		plume_sphere.height = 1.60
+		plume_sphere.radial_segments = 10
+		plume_sphere.rings = 6
+
+		_volcano_plume_mat = ShaderMaterial.new()
+		_volcano_plume_mat.shader = load("res://shaders/wegC_volcano_plume.gdshader")
+		_volcano_plume_mat.set_shader_parameter("night_glow_boost", 0.65)
+
+		_volcano_plume_mm = MultiMesh.new()
+		_volcano_plume_mm.transform_format = MultiMesh.TRANSFORM_3D
+		_volcano_plume_mm.use_custom_data = true
+		_volcano_plume_mm.mesh = plume_sphere
+		_volcano_plume_mm.instance_count = _volcano_plume_seeds.size()
+		for i in range(_volcano_plume_seeds.size()):
+			var vp: Dictionary = _volcano_plume_seeds[i]
+			_volcano_plume_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * float(vp["scale"])), vp["pos"]))
+			_volcano_plume_mm.set_instance_custom_data(i, Color(float(vp["phase"]), float(vp["phase"]), 0.0, 1.0))
+
+		_volcano_plume_mmi = MultiMeshInstance3D.new()
+		_volcano_plume_mmi.name = "WegC_VolcanoSmokePlume"
+		_volcano_plume_mmi.multimesh = _volcano_plume_mm
+		_volcano_plume_mmi.material_override = _volcano_plume_mat
+		_volcano_plume_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(_volcano_plume_mmi)
+
+	if not volcano_centers.is_empty():
+		var lava_disc := CylinderMesh.new()
+		lava_disc.top_radius = 1.35
+		lava_disc.bottom_radius = 1.10
+		lava_disc.height = 0.25
+		lava_disc.radial_segments = 16
+
+		_volcano_glow_mat = StandardMaterial3D.new()
+		_volcano_glow_mat.albedo_color = Color(1.00, 0.42, 0.08, 1.0)
+		_volcano_glow_mat.emission_enabled = true
+		_volcano_glow_mat.emission = Color(1.00, 0.34, 0.05)
+		_volcano_glow_mat.emission_energy_multiplier = 3.2
+		_volcano_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+		var glow_mm := MultiMesh.new()
+		glow_mm.transform_format = MultiMesh.TRANSFORM_3D
+		glow_mm.mesh = lava_disc
+		glow_mm.instance_count = volcano_centers.size()
+		var lights_root := Node3D.new()
+		lights_root.name = "WegC_VolcanoLights"
+		parent.add_child(lights_root)
+
+		for i in range(volcano_centers.size()):
+			var cpos: Vector3 = volcano_centers[i]
+			glow_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, cpos))
+			var light := OmniLight3D.new()
+			light.name = "VolcanoGlow_%d" % i
+			light.light_color = Color(1.00, 0.42, 0.12)
+			light.light_energy = 2.6
+			light.omni_range = 16.0
+			light.omni_attenuation = 1.4
+			light.shadow_enabled = false
+			light.position = cpos + Vector3(0.0, 1.1, 0.0)
+			lights_root.add_child(light)
+			_volcano_lights.append(light)
+
+		_volcano_glow_mmi = MultiMeshInstance3D.new()
+		_volcano_glow_mmi.name = "WegC_VolcanoCraterGlow"
+		_volcano_glow_mmi.multimesh = glow_mm
+		_volcano_glow_mmi.material_override = _volcano_glow_mat
+		_volcano_glow_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(_volcano_glow_mmi)
 
 
 func _spawn_fish_water_ripples(parent: Node3D, loader: BlueprintLoader) -> void:
@@ -2418,3 +2670,128 @@ func _spawn_horizon_thunderclouds(parent: Node3D, loader: BlueprintLoader) -> vo
 	_horizon_thunder_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_horizon_thunder_mmi.visible = false
 	parent.add_child(_horizon_thunder_mmi)
+
+
+func _spawn_natures_fury_storm_phenomena(parent: Node3D, loader: BlueprintLoader) -> void:
+	# Civitas #120 — Nature's Fury Trio:
+	# 1. Windhosen (2 twisting 3D Tornados with swirling dust rings on open plains/coasts — Earth & Kepler ONLY!)
+	# 2. Orkane (Rotating Spiral Ocean Hurricane Eye over peripheral open ocean — Earth & Kepler ONLY!)
+	if loader == null or _is_mars or _is_moon:
+		return
+
+	# Pick up to 2 open-plain / coastal anchor points well clear of forest trunks & central focus
+	_tornado_tracks.clear()
+	var open_candidates: Array[Vector3] = []
+	for tile in loader.tiles:
+		var b: String = tile["biome"]
+		if b in ["wildflowerMeadow", "goldenWheat", "cottonPlains", "acaciaSavanna", "coastalCove", "desertDunes"]:
+			var cx := float(tile["cx"])
+			var cz := float(tile["cz"])
+			if Vector2(cx, cz).distance_to(_clear_focus_xz) < 16.0:
+				continue
+			var gy := maxf(loader.terrain_height(cx, cz), 0.12)
+			if gy > 1.8:
+				continue
+			open_candidates.append(Vector3(cx, gy, cz))
+
+	if open_candidates.size() >= 1:
+		var chosen: Array[Vector3] = [open_candidates[0]]
+		for cand in open_candidates:
+			if cand.distance_to(chosen[0]) > 26.0:
+				chosen.append(cand)
+				break
+		for idx in range(chosen.size()):
+			_tornado_tracks.append({
+				"center": chosen[idx],
+				"rx": 2.8,
+				"rz": 2.2,
+				"speed": 0.24 + float(idx) * 0.05,
+				"phase": float(idx) * 2.4,
+				"height": 11.5 + float(idx) * 1.4,
+				"radius": 1.45,
+			})
+
+	if not _tornado_tracks.is_empty():
+		var funnel_cyl := CylinderMesh.new()
+		funnel_cyl.top_radius = 1.0
+		funnel_cyl.bottom_radius = 1.0
+		funnel_cyl.height = 1.0
+		funnel_cyl.radial_segments = 20
+		funnel_cyl.rings = 14
+		funnel_cyl.cap_top = false
+		funnel_cyl.cap_bottom = false
+
+		_tornado_mat = ShaderMaterial.new()
+		_tornado_mat.shader = load("res://shaders/wegC_tornado.gdshader")
+		_tornado_mat.set_shader_parameter("clear_focus_xz", _clear_focus_xz)
+		_tornado_mat.set_shader_parameter("clear_radius", _clear_radius)
+		_tornado_mat.set_shader_parameter("settlement_clear_zones", _settlement_clear_zones)
+
+		_tornado_mm = MultiMesh.new()
+		_tornado_mm.transform_format = MultiMesh.TRANSFORM_3D
+		_tornado_mm.mesh = funnel_cyl
+		_tornado_mm.instance_count = _tornado_tracks.size()
+
+		var dust_torus := TorusMesh.new()
+		dust_torus.inner_radius = 0.45
+		dust_torus.outer_radius = 1.05
+		dust_torus.rings = 18
+		dust_torus.ring_segments = 8
+		var dust_mat := StandardMaterial3D.new()
+		dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dust_mat.albedo_color = Color(0.56, 0.48, 0.36, 0.48)
+		dust_mat.roughness = 0.95
+		dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dust_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+
+		_tornado_dust_mm = MultiMesh.new()
+		_tornado_dust_mm.transform_format = MultiMesh.TRANSFORM_3D
+		_tornado_dust_mm.mesh = dust_torus
+		_tornado_dust_mm.instance_count = _tornado_tracks.size()
+
+		for i in range(_tornado_tracks.size()):
+			var tr: Dictionary = _tornado_tracks[i]
+			var c: Vector3 = tr["center"]
+			var h_col: float = tr["height"]
+			var r_col: float = tr["radius"]
+			_tornado_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(r_col, h_col, r_col)), Vector3(c.x, c.y + h_col * 0.5, c.z)))
+			_tornado_dust_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(r_col * 2.2, 0.65, r_col * 2.2)), Vector3(c.x, c.y + 0.16, c.z)))
+
+		_tornado_mmi = MultiMeshInstance3D.new()
+		_tornado_mmi.name = "WegC_Tornados"
+		_tornado_mmi.multimesh = _tornado_mm
+		_tornado_mmi.material_override = _tornado_mat
+		_tornado_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_tornado_mmi.visible = false
+		parent.add_child(_tornado_mmi)
+
+		_tornado_dust_mmi = MultiMeshInstance3D.new()
+		_tornado_dust_mmi.name = "WegC_TornadoDustRings"
+		_tornado_dust_mmi.multimesh = _tornado_dust_mm
+		_tornado_dust_mmi.material_override = dust_mat
+		_tornado_dust_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_tornado_dust_mmi.visible = false
+		parent.add_child(_tornado_dust_mmi)
+
+	# 2. Rotating Spiral Ocean Hurricane Eye (Orkan) over visible peripheral northeast open ocean
+	var ocean_spot := Vector3(34.0, 6.4, -36.0) if _is_24x24_map else Vector3(-24.0, 7.2, -18.0)
+	_hurricane_base_pos = ocean_spot
+
+	var hurr_plane := PlaneMesh.new()
+	hurr_plane.size = Vector2(38.0, 38.0) if _is_24x24_map else Vector2(22.0, 22.0)
+
+	_hurricane_mat = ShaderMaterial.new()
+	_hurricane_mat.shader = load("res://shaders/wegC_hurricane.gdshader")
+	if _is_exoplanet:
+		_hurricane_mat.set_shader_parameter("storm_outer", Color(0.26, 0.24, 0.44))
+		_hurricane_mat.set_shader_parameter("storm_ridge", Color(0.84, 0.80, 0.96))
+
+	_hurricane_mi = MeshInstance3D.new()
+	_hurricane_mi.name = "WegC_OceanHurricane"
+	_hurricane_mi.mesh = hurr_plane
+	_hurricane_mi.material_override = _hurricane_mat
+	_hurricane_mi.position = _hurricane_base_pos
+	_hurricane_mi.rotation_degrees = Vector3(14.0, 0.0, -8.0)
+	_hurricane_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hurricane_mi.visible = false
+	parent.add_child(_hurricane_mi)
