@@ -14,4 +14,9 @@ public sealed record StarSystemBlueprint(
     string RingAccent,
     string DescriptionDe,
     string DescriptionEn,
-    IReadOnlyList<PlanetBodyBlueprint> Planets);
+    IReadOnlyList<PlanetBodyBlueprint> Planets,
+    IReadOnlyList<SpaceResourceBlueprint>? SpaceResources = null,
+    bool IsBinary = false,
+    float AsteroidBeltInnerRadius = 0.0f,
+    float AsteroidBeltOuterRadius = 0.0f,
+    int CometCount = 1);

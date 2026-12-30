@@ -25,6 +25,12 @@ var selected_planet: Dictionary = {}
 
 var _planet_entries: Array[Dictionary] = []
 var _moon_entries: Array[Dictionary] = []
+var _resource_entries: Array[Dictionary] = []
+var _comet_entries: Array[Dictionary] = []
+var _binary_stars: Array[Dictionary] = []
+var _asteroid_belt_mmi: MultiMeshInstance3D
+var _asteroid_belt_mm: MultiMesh
+var _asteroid_seeds: Array[Dictionary] = []
 var _orbit_ring_nodes: Array[MeshInstance3D] = []
 var orbit_rings_enabled: bool = true
 var _selection_ring: MeshInstance3D
@@ -119,62 +125,68 @@ func load_system(system_dict: Dictionary) -> void:
 	if _is_active:
 		root.add_child(world_env)
 
-	# 2. Radiant Central Star + Warm Point Light + Soft Corona Halo
+	# 2. Radiant Central Star (Varied Size & Color, or Twin Orbiting Binary Suns!) + Corona Halo
 	var spectral := str(system_dict.get("spectralKind", "yellowG"))
-	var star_colors := _spectral_colors(spectral)
-	var star_radius := clampf(float(system_dict.get("starRadius", 1.3)) * 1.95, 1.8, 3.1)
+	var is_binary := bool(system_dict.get("isBinary", false)) or (spectral == "binaryCyanViolet")
+	var raw_star_r := float(system_dict.get("starRadius", 1.3))
+	var star_radius := _resolve_visual_star_radius(spectral, raw_star_r)
 
-	var star_mesh := SphereMesh.new()
-	star_mesh.radius = star_radius
-	star_mesh.height = star_radius * 2.0
-	star_mesh.radial_segments = 40
-	star_mesh.rings = 24
+	if is_binary:
+		_spawn_binary_stars(star_radius)
+	else:
+		var star_colors := _spectral_colors(spectral)
+		var star_mesh := SphereMesh.new()
+		star_mesh.radius = star_radius
+		star_mesh.height = star_radius * 2.0
+		star_mesh.radial_segments = 44
+		star_mesh.rings = 28
 
-	var star_mat := ShaderMaterial.new()
-	star_mat.shader = load("res://shaders/star_corona_3d.gdshader")
-	star_mat.set_shader_parameter("core_color", star_colors[0])
-	star_mat.set_shader_parameter("plasma_color", star_colors[1])
-	star_mat.set_shader_parameter("emission_boost", 2.35)
+		var star_mat := ShaderMaterial.new()
+		star_mat.shader = load("res://shaders/star_corona_3d.gdshader")
+		star_mat.set_shader_parameter("core_color", star_colors[0])
+		star_mat.set_shader_parameter("plasma_color", star_colors[1])
+		star_mat.set_shader_parameter("emission_boost", 2.65 if spectral == "redSupergiant" else (2.55 if spectral == "blueWhiteB" else 2.35))
 
-	var star_node := MeshInstance3D.new()
-	star_node.name = "CentralStar"
-	star_node.mesh = star_mesh
-	star_node.material_override = star_mat
-	star_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(star_node)
+		var star_node := MeshInstance3D.new()
+		star_node.name = "CentralStar"
+		star_node.mesh = star_mesh
+		star_node.material_override = star_mat
+		star_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(star_node)
 
-	var flare_quad := QuadMesh.new()
-	flare_quad.size = Vector2(star_radius * 7.8, star_radius * 7.8)
-	var flare_mat := ShaderMaterial.new()
-	flare_mat.shader = load("res://shaders/space_flare_billboard.gdshader")
-	flare_mat.set_shader_parameter("flare_color", star_colors[1])
-	flare_mat.set_shader_parameter("intensity", 1.65)
-	flare_mat.set_shader_parameter("is_wormhole", spectral == "wormhole")
+		var flare_quad := QuadMesh.new()
+		var flare_mult := 8.8 if spectral == "redSupergiant" else (8.4 if spectral == "blueWhiteB" else 7.6)
+		flare_quad.size = Vector2(star_radius * flare_mult, star_radius * flare_mult)
+		var flare_mat := ShaderMaterial.new()
+		flare_mat.shader = load("res://shaders/space_flare_billboard.gdshader")
+		flare_mat.set_shader_parameter("flare_color", star_colors[1])
+		flare_mat.set_shader_parameter("intensity", 1.85 if spectral == "redSupergiant" else 1.65)
+		flare_mat.set_shader_parameter("is_wormhole", spectral == "wormhole")
 
-	var star_flare := MeshInstance3D.new()
-	star_flare.name = "CentralStarFlare"
-	star_flare.mesh = flare_quad
-	star_flare.material_override = flare_mat
-	star_flare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(star_flare)
+		var star_flare := MeshInstance3D.new()
+		star_flare.name = "CentralStarFlare"
+		star_flare.mesh = flare_quad
+		star_flare.material_override = flare_mat
+		star_flare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(star_flare)
 
-	var sun_light := OmniLight3D.new()
-	sun_light.name = "CentralStarLight"
-	sun_light.light_color = star_colors[0].lerp(star_colors[1], 0.25)
-	sun_light.light_energy = 8.5
-	sun_light.omni_range = 160.0
-	sun_light.omni_attenuation = 0.22
-	root.add_child(sun_light)
+		var sun_light := OmniLight3D.new()
+		sun_light.name = "CentralStarLight"
+		sun_light.light_color = star_colors[0].lerp(star_colors[1], 0.30)
+		sun_light.light_energy = 10.5 if spectral == "redSupergiant" else 8.8
+		sun_light.omni_range = 180.0
+		sun_light.omni_attenuation = 0.22
+		root.add_child(sun_light)
 
 	# Subtle cool rim directional light so night sides of planets remain legible against deep space
 	var fill_light := DirectionalLight3D.new()
 	fill_light.name = "NebulaFillLight"
 	fill_light.light_color = Color(0.36, 0.52, 0.88)
-	fill_light.light_energy = 0.42
+	fill_light.light_energy = 0.34
 	fill_light.rotation_degrees = Vector3(-35.0, -140.0, 0.0)
 	root.add_child(fill_light)
 
-	# 3. Orbiting 3D Planets + Crisp Elliptical Orbit Rings + Labels
+	# 3. Orbiting 3D Planets + Terminator Atmospheres + Crisp Elliptical Orbit Rings + Labels
 	var planets_raw: Variant = system_dict.get("planets", [])
 	if planets_raw is Array:
 		var idx := 0
@@ -182,6 +194,26 @@ func load_system(system_dict: Dictionary) -> void:
 			if p_var is Dictionary:
 				_spawn_planet(p_var as Dictionary, idx)
 				idx += 1
+
+	# 3b. Batched 3D Asteroid Belt (MultiMeshInstance3D — 1 draw call!)
+	var belt_in := float(system_dict.get("asteroidBeltInnerRadius", 0.0))
+	var belt_out := float(system_dict.get("asteroidBeltOuterRadius", 0.0))
+	if belt_out > belt_in and belt_in > 3.0:
+		_spawn_asteroid_belt(belt_in, belt_out, str(system_dict.get("id", "sol")).hash())
+
+	# 3c. Glowing Icy Comets with Tapered Cyan-Gold Tails pointing away from the star!
+	var comet_count := int(system_dict.get("cometCount", 1))
+	if comet_count > 0 and spectral != "wormhole":
+		_spawn_comets(comet_count, str(system_dict.get("id", "sol")).hash())
+
+	# 3d. Galactic Civilizations IV 3D Strategic Space Resources (clickable 3D orbiting nodes!)
+	var res_raw: Variant = system_dict.get("spaceResources", [])
+	if res_raw is Array:
+		var r_idx := 0
+		for r_var in (res_raw as Array):
+			if r_var is Dictionary:
+				_spawn_space_resource(r_var as Dictionary, r_idx)
+				r_idx += 1
 
 	# 4. Selection Ring (subtle glowing cyan orbital reticle around selected planet)
 	_selection_ring = _create_orbit_ring_mesh(1.65, 0.055, Color(0.24, 0.94, 0.92, 0.92), 64)
@@ -248,7 +280,8 @@ func select_planet(planet_id: String) -> void:
 		var md: Dictionary = me["data"]
 		if str(md.get("id", "")) == planet_id:
 			var kind := str(md.get("kind", "barrenRock"))
-			var surf_id := "kepler" if (kind == "iceWorld" or kind == "exoplanetLush") else ("earth" if (kind == "terrestrialEarth" or kind == "oceanWorld") else "mars")
+			var explicit_surf := str(md.get("surfaceBlueprintId", ""))
+			var surf_id := explicit_surf if not explicit_surf.is_empty() else ("kepler" if (kind == "iceWorld" or kind == "exoplanetLush") else ("earth" if (kind == "terrestrialEarth" or kind == "oceanWorld") else "mars"))
 			selected_planet = md.duplicate(true)
 			selected_planet["canLand"] = true
 			selected_planet["isMoon"] = true
@@ -256,6 +289,18 @@ func select_planet(planet_id: String) -> void:
 			if _selection_ring:
 				var mr := float(me["visual_radius"])
 				_selection_ring.scale = Vector3.ONE * maxf(mr * 1.55, 0.38)
+				_selection_ring.visible = true
+			if _on_planet_selected.is_valid():
+				_on_planet_selected.call(selected_planet)
+			return
+	for re in _resource_entries:
+		var rd: Dictionary = re["data"]
+		if str(rd.get("id", "")) == planet_id:
+			selected_planet = rd.duplicate(true)
+			selected_planet["isSpaceResource"] = true
+			selected_planet["canLand"] = false
+			if _selection_ring:
+				_selection_ring.scale = Vector3.ONE * 1.15
 				_selection_ring.visible = true
 			if _on_planet_selected.is_valid():
 				_on_planet_selected.call(selected_planet)
@@ -495,6 +540,12 @@ func cleanup() -> void:
 func _clear_system_nodes() -> void:
 	_planet_entries.clear()
 	_moon_entries.clear()
+	_resource_entries.clear()
+	_comet_entries.clear()
+	_binary_stars.clear()
+	_asteroid_seeds.clear()
+	_asteroid_belt_mm = null
+	_asteroid_belt_mmi = null
 	_orbit_ring_nodes.clear()
 	_selection_ring = null
 	if is_instance_valid(world_env):
@@ -551,6 +602,9 @@ func _spawn_planet(p_dict: Dictionary, idx: int) -> void:
 	body.material_override = pmat
 	body.rotation_degrees = Vector3(12.0 if can_land else 8.0, 0.0, 14.0 if has_rings else 5.0)
 	pivot.add_child(body)
+
+	# Terminator-Coupled Planetary Atmosphere Fresnel Shell (#125)
+	_attach_terminator_atmosphere(pivot, vis_r, p_name, kind_str)
 
 	if has_rings:
 		var ring_mi := _create_planetary_ring(vis_r, p_name, kind_str)
@@ -632,6 +686,10 @@ func _spawn_moon(
 	m_body.material_override = m_mat
 	parent_pivot.add_child(m_body)
 
+	# Atmospheric moons (e.g. Titan honey-gold haze) get terminator-coupled atmosphere rim!
+	if m_name.to_lower().contains("titan"):
+		_attach_terminator_atmosphere(m_body, m_vis_r, m_name, m_kind)
+
 	var m_lbl := Label.new()
 	m_lbl.text = m_name
 	m_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -658,6 +716,14 @@ func _spawn_moon(
 
 func _update_planet_positions() -> void:
 	var sel_id := str(selected_planet.get("id", ""))
+
+	# Animate twin binary suns orbiting their barycenter
+	for bs in _binary_stars:
+		var ang_b: float = float(bs["phase"]) + _orbit_time * 0.42
+		var sep: float = float(bs["orbit_r"])
+		var b_node: Node3D = bs["node"]
+		b_node.position = Vector3(cos(ang_b) * sep, sin(ang_b * 0.5) * 0.18, sin(ang_b) * sep)
+
 	for pe in _planet_entries:
 		var ang: float = float(pe["init_rad"]) + _orbit_time * float(pe["orbit_speed"])
 		var r: float = float(pe["orbit_r"])
@@ -675,6 +741,43 @@ func _update_planet_positions() -> void:
 		m_node.position = Vector3(cos(m_ang) * mr, sin(m_ang) * inc, sin(m_ang) * mr * 0.92)
 		if _selection_ring and str(me["data"].get("id", "")) == sel_id:
 			_selection_ring.position = m_node.global_position
+
+	# Orbiting 3D GalCiv IV Space Resources
+	for re in _resource_entries:
+		var r_ang: float = float(re["init_rad"]) + _orbit_time * float(re["orbit_speed"])
+		var rr: float = float(re["orbit_r"])
+		var r_inc: float = float(re["inclination"])
+		var r_node: Node3D = re["node"]
+		var r_pos := Vector3(cos(r_ang) * rr, sin(r_ang * 1.4) * rr * r_inc * 0.35 + 0.35, sin(r_ang) * rr * 0.92)
+		r_node.position = r_pos
+		r_node.rotation.y = _orbit_time * float(re["spin_speed"])
+		if _selection_ring and str(re["data"].get("id", "")) == sel_id:
+			_selection_ring.position = r_pos
+
+	# Slowly rotating 3D Asteroid Belt
+	if is_instance_valid(_asteroid_belt_mmi):
+		_asteroid_belt_mmi.rotation.y = _orbit_time * 0.022
+
+	# Glowing Comets on inclined elliptical orbits with tails always streaming AWAY from central star!
+	for ce in _comet_entries:
+		var c_ang: float = float(ce["init_rad"]) + _orbit_time * float(ce["orbit_speed"])
+		var a_rad: float = float(ce["semi_major"])
+		var b_rad: float = float(ce["semi_minor"])
+		var focal_x: float = float(ce["focal_offset"])
+		var tilt: float = float(ce["inclination"])
+		var rot_y: float = float(ce["orbit_yaw"])
+		var local_p := Vector3(cos(c_ang) * a_rad - focal_x, sin(c_ang) * b_rad * sin(tilt), sin(c_ang) * b_rad * cos(tilt))
+		var world_p := local_p.rotated(Vector3.UP, rot_y)
+		var c_node: Node3D = ce["node"]
+		c_node.position = world_p
+		# Orient tail away from star (0,0,0): tail extends along +X in local space
+		var away := world_p.normalized()
+		if away.length() > 0.001:
+			var up_ref := Vector3.UP if absf(away.y) < 0.95 else Vector3.RIGHT
+			var z_axis := away.cross(up_ref).normalized()
+			var y_axis := z_axis.cross(away).normalized()
+			var tail_root: Node3D = ce["tail_root"]
+			tail_root.global_basis = Basis(away, y_axis, z_axis)
 
 
 func _update_labels() -> void:
@@ -717,6 +820,22 @@ func _update_labels() -> void:
 		var m_sz := m_lbl.get_minimum_size()
 		m_lbl.position = Vector2(m_screen.x - m_sz.x * 0.5, m_screen.y - m_sz.y)
 
+	# 2D Labels for clickable 3D GalCiv IV Space Resources
+	for re in _resource_entries:
+		var r_node: Node3D = re["node"]
+		var r_lbl: Label = re["label"]
+		var r_world := r_node.position + Vector3(0.0, 1.35, 0.0)
+		if cam.is_position_behind(r_world):
+			r_lbl.visible = false
+			continue
+		var r_screen := cam.unproject_position(r_world)
+		if r_screen.x < 10 or r_screen.x > vp_rect.size.x - 10 or r_screen.y < 54 or r_screen.y > vp_rect.size.y - 16:
+			r_lbl.visible = false
+			continue
+		r_lbl.visible = true
+		var r_sz := r_lbl.get_minimum_size()
+		r_lbl.position = Vector2(r_screen.x - r_sz.x * 0.5, r_screen.y - r_sz.y)
+
 
 func _pick_planet_at(screen_pos: Vector2) -> void:
 	if cam == null:
@@ -752,11 +871,28 @@ func _pick_planet_at(screen_pos: Vector2) -> void:
 			best_dist = mproj
 			var md: Dictionary = (me["data"] as Dictionary).duplicate(true)
 			var mkind := str(md.get("kind", "barrenRock"))
+			var explicit_surf := str(md.get("surfaceBlueprintId", ""))
 			md["canLand"] = true
 			md["isMoon"] = true
-			md["surfaceBlueprintId"] = "kepler" if (mkind == "iceWorld" or mkind == "exoplanetLush") else ("earth" if (mkind == "terrestrialEarth" or mkind == "oceanWorld") else "mars")
+			md["surfaceBlueprintId"] = explicit_surf if not explicit_surf.is_empty() else ("kepler" if (mkind == "iceWorld" or mkind == "exoplanetLush") else ("earth" if (mkind == "terrestrialEarth" or mkind == "oceanWorld") else "mars"))
 			best_data = md
 			best_id = str(md.get("id", ""))
+
+	for re in _resource_entries:
+		var r_center: Vector3 = (re["node"] as Node3D).position
+		var r_pick_r := 1.65
+		var roc := r_center - ro
+		var rproj := roc.dot(rd)
+		if rproj < 0.0:
+			continue
+		var rperp2 := roc.length_squared() - rproj * rproj
+		if rperp2 <= r_pick_r * r_pick_r and rproj < best_dist:
+			best_dist = rproj
+			var rd_copy: Dictionary = (re["data"] as Dictionary).duplicate(true)
+			rd_copy["isSpaceResource"] = true
+			rd_copy["canLand"] = false
+			best_data = rd_copy
+			best_id = str(rd_copy.get("id", ""))
 
 	if not best_id.is_empty():
 		var now_ms := Time.get_ticks_msec()
@@ -847,16 +983,522 @@ func _create_planetary_ring(planet_radius: float, planet_name: String, kind_str:
 
 func _spectral_colors(spectral: String) -> Array[Color]:
 	match spectral:
+		"redSupergiant":
+			return [Color(1.0, 0.48, 0.22), Color(0.96, 0.08, 0.06)]
 		"blueWhiteB":
-			return [Color(0.90, 0.96, 1.0), Color(0.36, 0.68, 1.0)]
+			return [Color(0.92, 0.97, 1.0), Color(0.28, 0.64, 1.0)]
 		"redDwarfM":
-			return [Color(1.0, 0.84, 0.68), Color(0.96, 0.28, 0.14)]
+			return [Color(1.0, 0.80, 0.60), Color(0.94, 0.24, 0.12)]
 		"orangeK":
-			return [Color(1.0, 0.92, 0.74), Color(1.0, 0.52, 0.16)]
+			return [Color(1.0, 0.92, 0.72), Color(1.0, 0.50, 0.14)]
+		"binaryCyanViolet":
+			return [Color(0.84, 0.98, 1.0), Color(0.32, 0.86, 1.0)]
 		"wormhole":
 			return [Color(1.0, 0.88, 0.52), Color(1.0, 0.44, 0.08)]
 		_:
 			return [Color(1.0, 0.97, 0.84), Color(1.0, 0.68, 0.18)]
+
+
+func _resolve_visual_star_radius(spectral: String, raw_radius: float) -> float:
+	match spectral:
+		"redSupergiant":
+			return clampf(raw_radius * 2.05, 3.6, 4.4)
+		"blueWhiteB":
+			return clampf(raw_radius * 1.98, 2.5, 3.4)
+		"redDwarfM":
+			return clampf(raw_radius * 1.75, 1.35, 1.95)
+		"binaryCyanViolet":
+			return clampf(raw_radius * 1.35, 1.55, 2.05)
+		_:
+			return clampf(raw_radius * 1.95, 1.9, 3.2)
+
+
+func _spawn_binary_stars(star_radius: float) -> void:
+	# Twin orbiting suns: luminous sapphire-cyan primary + radiant violet-magenta companion!
+	var configs := [
+		{
+			"name": "BinaryStarA",
+			"r": star_radius * 1.02,
+			"orbit_r": star_radius * 1.35,
+			"phase": 0.0,
+			"core": Color(0.88, 0.98, 1.0),
+			"plasma": Color(0.22, 0.86, 1.0),
+		},
+		{
+			"name": "BinaryStarB",
+			"r": star_radius * 0.78,
+			"orbit_r": star_radius * 1.65,
+			"phase": PI,
+			"core": Color(1.0, 0.86, 1.0),
+			"plasma": Color(0.76, 0.24, 1.0),
+		},
+	]
+	for cfg in configs:
+		var pivot := Node3D.new()
+		pivot.name = str(cfg["name"])
+		root.add_child(pivot)
+
+		var r := float(cfg["r"])
+		var sm := SphereMesh.new()
+		sm.radius = r
+		sm.height = r * 2.0
+		sm.radial_segments = 36
+		sm.rings = 22
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://shaders/star_corona_3d.gdshader")
+		mat.set_shader_parameter("core_color", cfg["core"])
+		mat.set_shader_parameter("plasma_color", cfg["plasma"])
+		mat.set_shader_parameter("emission_boost", 2.55)
+		var mi := MeshInstance3D.new()
+		mi.mesh = sm
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivot.add_child(mi)
+
+		var fq := QuadMesh.new()
+		fq.size = Vector2(r * 7.8, r * 7.8)
+		var fm := ShaderMaterial.new()
+		fm.shader = load("res://shaders/space_flare_billboard.gdshader")
+		fm.set_shader_parameter("flare_color", cfg["plasma"])
+		fm.set_shader_parameter("intensity", 1.75)
+		fm.set_shader_parameter("is_wormhole", false)
+		var fmi := MeshInstance3D.new()
+		fmi.mesh = fq
+		fmi.material_override = fm
+		fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivot.add_child(fmi)
+
+		var lt := OmniLight3D.new()
+		lt.light_color = (cfg["core"] as Color).lerp(cfg["plasma"] as Color, 0.35)
+		lt.light_energy = 5.4
+		lt.omni_range = 170.0
+		lt.omni_attenuation = 0.22
+		pivot.add_child(lt)
+
+		_binary_stars.append({
+			"node": pivot,
+			"orbit_r": float(cfg["orbit_r"]),
+			"phase": float(cfg["phase"]),
+		})
+
+
+func _attach_terminator_atmosphere(parent_node: Node3D, body_radius: float, body_name: String, kind_str: String) -> void:
+	# Skip airless rocky worlds (Mercury, barren moons) unless specifically atmospheric (Titan)
+	var n := body_name.to_lower()
+	if kind_str == "barrenRock" and not n.contains("titan"):
+		return
+	var atmo_col := Color(0.28, 0.72, 1.0)
+	var term_col := Color(0.95, 0.50, 0.26)
+	var strength := 1.45
+	if n.contains("erde") or kind_str == "terrestrialEarth":
+		atmo_col = Color(0.24, 0.72, 1.0)
+		term_col = Color(0.96, 0.52, 0.30)
+		strength = 1.65
+	elif n.contains("venus"):
+		atmo_col = Color(1.0, 0.76, 0.34)
+		term_col = Color(1.0, 0.54, 0.20)
+		strength = 1.55
+	elif n.contains("mars"):
+		atmo_col = Color(0.96, 0.48, 0.30)
+		term_col = Color(0.94, 0.36, 0.24)
+		strength = 1.15
+	elif n.contains("titan"):
+		atmo_col = Color(0.98, 0.72, 0.28)
+		term_col = Color(0.95, 0.52, 0.18)
+		strength = 1.45
+	elif n.contains("kepler") or kind_str == "exoplanetLush":
+		atmo_col = Color(0.28, 0.94, 0.88)
+		term_col = Color(0.74, 0.40, 1.0)
+		strength = 1.65
+	elif kind_str == "iceWorld":
+		atmo_col = Color(0.46, 0.88, 1.0)
+		term_col = Color(0.62, 0.74, 1.0)
+		strength = 1.25
+	elif kind_str == "oceanWorld":
+		atmo_col = Color(0.22, 0.58, 1.0)
+		term_col = Color(0.46, 0.68, 1.0)
+		strength = 1.40
+	elif kind_str == "gasGiantRinged":
+		atmo_col = Color(0.92, 0.76, 0.54) if not n.contains("kepler") else Color(0.68, 0.56, 1.0)
+		term_col = Color(0.94, 0.52, 0.30)
+		strength = 1.10
+	else:
+		atmo_col = Color(0.94, 0.56, 0.32)
+		strength = 1.05
+
+	var shell := SphereMesh.new()
+	shell.radius = body_radius * 1.075
+	shell.height = body_radius * 2.15
+	shell.radial_segments = 36
+	shell.rings = 22
+
+	var amat := ShaderMaterial.new()
+	amat.shader = load("res://shaders/planet_atmosphere_rim.gdshader")
+	amat.set_shader_parameter("atmo_color", atmo_col)
+	amat.set_shader_parameter("terminator_tint", term_col)
+	amat.set_shader_parameter("star_world_pos", Vector3.ZERO)
+	amat.set_shader_parameter("atmo_intensity", strength)
+	amat.set_shader_parameter("rim_power", 2.5)
+	amat.set_shader_parameter("terminator_warmth", 0.30)
+
+	var ami := MeshInstance3D.new()
+	ami.name = "AtmosphereShell"
+	ami.mesh = shell
+	ami.material_override = amat
+	ami.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent_node.add_child(ami)
+
+
+func _create_jagged_asteroid_mesh(seed_val: int) -> ArrayMesh:
+	# Sculpted jagged rocky asteroid geometry for batched MultiMeshInstance3D belt
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lat_steps := 5
+	var lon_steps := 7
+	var pts: Array = []
+	for iy in range(lat_steps + 1):
+		var v := float(iy) / float(lat_steps)
+		var phi := v * PI
+		var row: Array[Vector3] = []
+		for ix in range(lon_steps):
+			var u := float(ix) / float(lon_steps)
+			var theta := u * TAU
+			var dir := Vector3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta))
+			var crag := 0.72 + 0.42 * absf(sin(dir.x * 3.7 + dir.y * 2.9) * cos(dir.z * 3.3 - dir.x * 2.1))
+			if iy == 0 or iy == lat_steps:
+				crag = 0.85
+			row.append(dir * Vector3(1.15, 0.82, 0.96) * crag)
+		pts.append(row)
+
+	for iy in range(lat_steps):
+		for ix in range(lon_steps):
+			var ixn := (ix + 1) % lon_steps
+			var a: Vector3 = pts[iy][ix]
+			var b: Vector3 = pts[iy + 1][ix]
+			var c: Vector3 = pts[iy + 1][ixn]
+			var d: Vector3 = pts[iy][ixn]
+			st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
+			st.add_vertex(a); st.add_vertex(c); st.add_vertex(d)
+	st.generate_normals()
+	return st.commit()
+
+
+func _spawn_asteroid_belt(inner_r: float, outer_r: float, seed_val: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val ^ 0x5A17
+	var rock_mesh := _create_jagged_asteroid_mesh(seed_val ^ 0x19)
+
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.84
+	mat.metallic = 0.24
+	mat.emission_enabled = true
+	mat.emission = Color(0.24, 0.22, 0.20)
+	mat.emission_energy_multiplier = 0.35
+
+	var count := 280
+	_asteroid_belt_mm = MultiMesh.new()
+	_asteroid_belt_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_asteroid_belt_mm.use_colors = true
+	_asteroid_belt_mm.mesh = rock_mesh
+	_asteroid_belt_mm.instance_count = count
+
+	for i in range(count):
+		var ang := (float(i) / float(count)) * TAU + rng.randf_range(-0.08, 0.08)
+		var r := rng.randf_range(inner_r, outer_r)
+		var y := rng.randf_range(-0.65, 0.65)
+		var pos := Vector3(cos(ang) * r, y, sin(ang) * r * 0.92)
+		var sc := Vector3(rng.randf_range(0.11, 0.30), rng.randf_range(0.09, 0.24), rng.randf_range(0.11, 0.28))
+		var rot := Vector3(rng.randf_range(0.0, TAU), rng.randf_range(0.0, TAU), rng.randf_range(0.0, TAU))
+		_asteroid_belt_mm.set_instance_transform(i, Transform3D(Basis.from_euler(rot).scaled(sc), pos))
+		var warm := rng.randf()
+		var col := Color(0.56, 0.50, 0.44).lerp(Color(0.84, 0.72, 0.56), warm)
+		_asteroid_belt_mm.set_instance_color(i, col)
+
+	_asteroid_belt_mmi = MultiMeshInstance3D.new()
+	_asteroid_belt_mmi.name = "AsteroidBelt3D"
+	_asteroid_belt_mmi.multimesh = _asteroid_belt_mm
+	_asteroid_belt_mmi.material_override = mat
+	_asteroid_belt_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(_asteroid_belt_mmi)
+
+
+func _spawn_comets(count: int, seed_val: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val ^ 0xC03E
+	var tail_shader: Shader = load("res://shaders/comet_tail_3d.gdshader")
+	var flare_shader: Shader = load("res://shaders/space_flare_billboard.gdshader")
+
+	for i in range(mini(count, 2)):
+		var c_root := Node3D.new()
+		c_root.name = "Comet_%d" % i
+		root.add_child(c_root)
+
+		# Icy glowing nucleus
+		var nuc := SphereMesh.new()
+		nuc.radius = 0.20
+		nuc.height = 0.40
+		var nuc_mat := StandardMaterial3D.new()
+		nuc_mat.albedo_color = Color(0.86, 0.98, 1.0)
+		nuc_mat.emission_enabled = true
+		nuc_mat.emission = Color(0.56, 0.94, 1.0)
+		nuc_mat.emission_energy_multiplier = 3.2
+		nuc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var nuc_mi := MeshInstance3D.new()
+		nuc_mi.mesh = nuc
+		nuc_mi.material_override = nuc_mat
+		c_root.add_child(nuc_mi)
+
+		# Luminous cyan-white coma glow
+		var coma_q := QuadMesh.new()
+		coma_q.size = Vector2(2.4, 2.4)
+		var coma_mat := ShaderMaterial.new()
+		coma_mat.shader = flare_shader
+		coma_mat.set_shader_parameter("flare_color", Color(0.48, 0.94, 1.0))
+		coma_mat.set_shader_parameter("intensity", 1.75)
+		coma_mat.set_shader_parameter("is_wormhole", false)
+		var coma_mi := MeshInstance3D.new()
+		coma_mi.mesh = coma_q
+		coma_mi.material_override = coma_mat
+		coma_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		c_root.add_child(coma_mi)
+
+		# Crossed dual-plane streaming tapered cyan-gold tail (oriented radially away from star!)
+		var tail_root := Node3D.new()
+		tail_root.name = "CometTailRoot"
+		c_root.add_child(tail_root)
+
+		var tail_len := 8.5 if i == 0 else 6.8
+		var tail_w := 1.65 if i == 0 else 1.35
+		var tail_mat := ShaderMaterial.new()
+		tail_mat.shader = tail_shader
+		tail_mat.set_shader_parameter("ion_color", Color(0.32, 0.90, 1.0))
+		tail_mat.set_shader_parameter("dust_color", Color(1.0, 0.84, 0.46))
+		tail_mat.set_shader_parameter("tail_intensity", 1.55)
+
+		for plane_i in range(2):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(Vector3(0.0, -tail_w * 0.5, 0.0))
+			st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(Vector3(tail_len, -tail_w * 0.5, 0.0))
+			st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(Vector3(tail_len, tail_w * 0.5, 0.0))
+			st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(Vector3(0.0, -tail_w * 0.5, 0.0))
+			st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(Vector3(tail_len, tail_w * 0.5, 0.0))
+			st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(Vector3(0.0, tail_w * 0.5, 0.0))
+			var tmi := MeshInstance3D.new()
+			tmi.mesh = st.commit()
+			tmi.material_override = tail_mat
+			tmi.rotation.x = float(plane_i) * (PI * 0.5)
+			tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tail_root.add_child(tmi)
+
+		_comet_entries.append({
+			"node": c_root,
+			"tail_root": tail_root,
+			"semi_major": 22.0 if i == 0 else 28.5,
+			"semi_minor": 14.5 if i == 0 else 18.0,
+			"focal_offset": 7.5 if i == 0 else -9.0,
+			"inclination": 0.34 if i == 0 else -0.42,
+			"orbit_yaw": 0.55 if i == 0 else 2.45,
+			"init_rad": 0.85 if i == 0 else 3.75,
+			"orbit_speed": 0.068 if i == 0 else 0.052,
+		})
+
+
+func _spawn_space_resource(r_dict: Dictionary, idx: int) -> void:
+	# Galactic Civilizations IV 3D Strategic Space Resource Node (unmistakable 3D geometry + glow!)
+	var kind := str(r_dict.get("kind", "durantiumAsteroids"))
+	var name_de := str(r_dict.get("nameDe", "Ressource"))
+	var orbit_r := float(r_dict.get("orbitRadius", 16.0))
+	var orbit_spd := float(r_dict.get("orbitSpeed", 0.08))
+	var init_deg := float(r_dict.get("initialAngleDegrees", float(idx) * 95.0))
+	var incl := float(r_dict.get("orbitInclination", 0.08))
+
+	var pivot := Node3D.new()
+	pivot.name = "SpaceResource_%s" % str(r_dict.get("id", idx))
+	root.add_child(pivot)
+
+	var label_col := Color(1.0, 0.86, 0.42)
+	var spin_spd := 0.55
+
+	match kind:
+		"durantiumAsteroids":
+			# Warm metallic-gold ore cluster
+			label_col = Color(1.0, 0.84, 0.38)
+			var rock := _create_jagged_asteroid_mesh(901 + idx)
+			var gmat := StandardMaterial3D.new()
+			gmat.albedo_color = Color(0.95, 0.72, 0.24)
+			gmat.metallic = 0.86
+			gmat.roughness = 0.28
+			gmat.emission_enabled = true
+			gmat.emission = Color(0.96, 0.68, 0.16)
+			gmat.emission_energy_multiplier = 0.85
+			var offsets := [Vector3(0, 0, 0), Vector3(0.55, 0.24, -0.35), Vector3(-0.52, -0.18, 0.38), Vector3(0.22, -0.36, 0.48)]
+			var scales := [0.52, 0.34, 0.30, 0.26]
+			for k in range(offsets.size()):
+				var mi := MeshInstance3D.new()
+				mi.mesh = rock
+				mi.material_override = gmat
+				mi.position = offsets[k]
+				mi.scale = Vector3.ONE * float(scales[k])
+				mi.rotation_degrees = Vector3(k * 35.0, k * 64.0, k * 21.0)
+				pivot.add_child(mi)
+
+		"antimatterCloud":
+			# Pulsing violet-magenta plasma vortex
+			label_col = Color(0.96, 0.56, 1.0)
+			spin_spd = 0.95
+			var vmat := ShaderMaterial.new()
+			vmat.shader = load("res://shaders/space_resource_vortex.gdshader")
+			vmat.set_shader_parameter("inner_color", Color(1.0, 0.56, 0.98))
+			vmat.set_shader_parameter("outer_color", Color(0.46, 0.10, 0.94))
+			vmat.set_shader_parameter("swirl_speed", 1.55)
+			vmat.set_shader_parameter("intensity", 1.85)
+			var vq := QuadMesh.new()
+			vq.size = Vector2(2.6, 2.6)
+			for rot_v in [Vector3(PI * 0.5, 0, 0), Vector3(0.35, 0.4, 0.2), Vector3(-0.35, 1.9, -0.2)]:
+				var vmi := MeshInstance3D.new()
+				vmi.mesh = vq
+				vmi.material_override = vmat
+				vmi.rotation = rot_v
+				vmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				pivot.add_child(vmi)
+
+		"eleriumCrystal":
+			# Luminous cyan-emerald floating crystal spire cluster
+			label_col = Color(0.42, 1.0, 0.86)
+			var cmat := StandardMaterial3D.new()
+			cmat.albedo_color = Color(0.24, 0.96, 0.78)
+			cmat.roughness = 0.14
+			cmat.metallic = 0.25
+			cmat.emission_enabled = true
+			cmat.emission = Color(0.18, 0.96, 0.80)
+			cmat.emission_energy_multiplier = 2.1
+			var spire := CylinderMesh.new()
+			spire.top_radius = 0.02
+			spire.bottom_radius = 0.28
+			spire.height = 1.45
+			spire.radial_segments = 6
+			var s_main := MeshInstance3D.new()
+			s_main.mesh = spire
+			s_main.material_override = cmat
+			pivot.add_child(s_main)
+			var s_bot := MeshInstance3D.new()
+			s_bot.mesh = spire
+			s_bot.material_override = cmat
+			s_bot.rotation_degrees = Vector3(180.0, 30.0, 0.0)
+			s_bot.scale = Vector3(0.85, 0.65, 0.85)
+			s_bot.position = Vector3(0.0, -0.45, 0.0)
+			pivot.add_child(s_bot)
+			for k in range(3):
+				var a := float(k) * (TAU / 3.0)
+				var shard := MeshInstance3D.new()
+				shard.mesh = spire
+				shard.material_override = cmat
+				shard.scale = Vector3(0.48, 0.56, 0.48)
+				shard.position = Vector3(cos(a) * 0.48, -0.05, sin(a) * 0.48)
+				shard.rotation = Vector3(sin(a) * 0.32, a, -cos(a) * 0.32)
+				pivot.add_child(shard)
+
+		"promethionNebula":
+			# Golden radiant nebula pocket
+			label_col = Color(1.0, 0.88, 0.48)
+			spin_spd = 0.40
+			var pmat := ShaderMaterial.new()
+			pmat.shader = load("res://shaders/space_resource_vortex.gdshader")
+			pmat.set_shader_parameter("inner_color", Color(1.0, 0.94, 0.62))
+			pmat.set_shader_parameter("outer_color", Color(0.96, 0.48, 0.12))
+			pmat.set_shader_parameter("swirl_speed", 0.85)
+			pmat.set_shader_parameter("intensity", 1.75)
+			var pq := QuadMesh.new()
+			pq.size = Vector2(2.8, 2.8)
+			for rot_p in [Vector3(PI * 0.5, 0, 0), Vector3(0.5, 0.6, 0.0), Vector3(-0.5, 2.1, 0.0)]:
+				var pmi := MeshInstance3D.new()
+				pmi.mesh = pq
+				pmi.material_override = pmat
+				pmi.rotation = rot_p
+				pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				pivot.add_child(pmi)
+
+		"thuliumIsotope":
+			# Deep cobalt glowing shard + energy ring
+			label_col = Color(0.46, 0.76, 1.0)
+			var tmat := StandardMaterial3D.new()
+			tmat.albedo_color = Color(0.22, 0.54, 1.0)
+			tmat.metallic = 0.45
+			tmat.roughness = 0.18
+			tmat.emission_enabled = true
+			tmat.emission = Color(0.20, 0.58, 1.0)
+			tmat.emission_energy_multiplier = 2.4
+			var shard_m := PrismMesh.new()
+			shard_m.size = Vector3(0.68, 1.42, 0.68)
+			var tmi := MeshInstance3D.new()
+			tmi.mesh = shard_m
+			tmi.material_override = tmat
+			pivot.add_child(tmi)
+			var tring := _create_orbit_ring_mesh(0.88, 0.055, Color(0.36, 0.78, 1.0, 0.90), 32)
+			tring.rotation_degrees = Vector3(28.0, 0.0, 22.0)
+			pivot.add_child(tring)
+
+		_: # precursorRelic
+			# Ancient geometric golden-teal monolith ring + floating inner core
+			label_col = Color(0.54, 0.96, 0.88)
+			var ring_m := TorusMesh.new()
+			ring_m.inner_radius = 0.62
+			ring_m.outer_radius = 0.88
+			ring_m.rings = 8
+			ring_m.ring_segments = 6
+			var rmat := StandardMaterial3D.new()
+			rmat.albedo_color = Color(0.92, 0.76, 0.34)
+			rmat.metallic = 0.88
+			rmat.roughness = 0.24
+			rmat.emission_enabled = true
+			rmat.emission = Color(0.88, 0.68, 0.24)
+			rmat.emission_energy_multiplier = 0.85
+			var rmi := MeshInstance3D.new()
+			rmi.mesh = ring_m
+			rmi.material_override = rmat
+			rmi.rotation_degrees = Vector3(68.0, 15.0, 22.0)
+			pivot.add_child(rmi)
+
+			var core_m := SphereMesh.new()
+			core_m.radius = 0.28
+			core_m.height = 0.56
+			core_m.radial_segments = 6
+			core_m.rings = 4
+			var core_mat := StandardMaterial3D.new()
+			core_mat.albedo_color = Color(0.24, 0.96, 0.88)
+			core_mat.emission_enabled = true
+			core_mat.emission = Color(0.20, 0.96, 0.86)
+			core_mat.emission_energy_multiplier = 2.6
+			core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			var cmi := MeshInstance3D.new()
+			cmi.mesh = core_m
+			cmi.material_override = core_mat
+			pivot.add_child(cmi)
+
+	var r_lbl := Label.new()
+	r_lbl.text = "◆ " + name_de.to_upper()
+	r_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	r_lbl.add_theme_font_size_override("font_size", 12)
+	r_lbl.add_theme_color_override("font_color", label_col)
+	r_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	r_lbl.add_theme_constant_override("outline_size", 4)
+	r_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label_layer.add_child(r_lbl)
+
+	_resource_entries.append({
+		"data": r_dict,
+		"node": pivot,
+		"label": r_lbl,
+		"orbit_r": orbit_r,
+		"orbit_speed": orbit_spd * 0.35,
+		"init_rad": deg_to_rad(init_deg),
+		"inclination": incl,
+		"spin_speed": spin_spd,
+	})
 
 
 func _planet_kind_index(kind_str: String) -> int:

@@ -9,6 +9,7 @@ uniform vec3 aerial_color : source_color = vec3(0.78, 0.50, 0.38);
 uniform float aerial_strength : hint_range(0.0, 0.75) = 0.48;
 uniform float cloud_shadow_opacity : hint_range(0.0, 0.7) = 0.10;
 uniform float cloud_drift_speed : hint_range(0.0, 2.0) = 0.28;
+uniform float moon_mix : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
 
@@ -74,6 +75,15 @@ void fragment() {
 	// Smooth far-horizon Martian aerial perspective matching wegC_terrain.gdshader (ZERO seam!)
 	float aerial_t = smoothstep(135.0, 320.0, cam_dist) * aerial_strength;
 	final_albedo = mix(final_albedo, aerial_color, aerial_t);
+
+	if (moon_mix > 0.5) {
+		float rm = fbm_soft(wp_xz * 0.095 + vec2(-2.4, 3.1));
+		float rf = vnoise(wp_xz * 3.8 + vec2(1.9, -2.7));
+		vec3 lunar_col = mix(vec3(0.18, 0.195, 0.235), vec3(0.32, 0.34, 0.385), smoothstep(0.22, 0.78, rm * 0.65 + rf * 0.35)) * (0.90 + 0.18 * rf);
+		// Horizon darkens smoothly toward the pitch-black lunar sky at extreme distance
+		float horizon_fade = smoothstep(120.0, 420.0, cam_dist);
+		final_albedo = mix(lunar_col, vec3(0.02, 0.025, 0.045), horizon_fade * 0.85);
+	}
 
 	ALBEDO = clamp(final_albedo, vec3(0.02), vec3(0.98));
 	ROUGHNESS = 0.90;

@@ -282,7 +282,7 @@ func _ensure_system_planets_landable(sys: Dictionary) -> void:
 func _append_outer_spiral_systems(star_systems: Array, extra_count: int, galaxy_radius: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026122
-	var spectral_pool := ["yellowG", "orangeK", "blueWhiteB", "redDwarfM"]
+	var spectral_pool := ["yellowG", "orangeK", "blueWhiteB", "redDwarfM", "redSupergiant", "binaryCyanViolet"]
 	var accent_pool := ["none", "none", "cyan", "emerald", "violet", "amber"]
 	var planet_pool := ["barrenRock", "desertWorld", "exoplanetLush", "oceanWorld", "gasGiantRinged", "iceWorld"]
 	var numerals := ["I", "II", "III", "IV", "V", "VI"]
@@ -290,10 +290,11 @@ func _append_outer_spiral_systems(star_systems: Array, extra_count: int, galaxy_
 	for i in range(extra_count):
 		var sid: String = str(OUTER_SPIRAL_STAR_IDS[i]) if i < OUTER_SPIRAL_STAR_IDS.size() else ("sector-%02d" % (i + 1))
 		var sname: String = sid.to_upper()
-		var spectral: String = spectral_pool[rng.randi_range(0, spectral_pool.size() - 1)]
-		var accent: String = accent_pool[rng.randi_range(0, accent_pool.size() - 1)]
+		var spectral: String = "redSupergiant" if sid == "betelgeuse" else ("binaryCyanViolet" if sid == "castor" else spectral_pool[rng.randi_range(0, spectral_pool.size() - 1)])
+		var is_bin := (spectral == "binaryCyanViolet")
+		var accent: String = "amber" if sid == "betelgeuse" else accent_pool[rng.randi_range(0, accent_pool.size() - 1)]
 		var p_count := rng.randi_range(3, 5)
-		var star_r := snappedf(rng.randf_range(0.96, 1.32), 0.01)
+		var star_r := snappedf(rng.randf_range(1.88, 2.12) if spectral == "redSupergiant" else (rng.randf_range(1.36, 1.64) if spectral == "blueWhiteB" else (rng.randf_range(0.76, 0.94) if spectral == "redDwarfM" else rng.randf_range(1.02, 1.36))), 0.01)
 
 		var arm := i % 3
 		var arm_base := float(arm) * (TAU / 3.0)
@@ -373,18 +374,60 @@ func _append_outer_spiral_systems(star_systems: Array, extra_count: int, galaxy_
 			p0["surfaceBlueprintId"] = "kepler"
 			p0["summaryDe"] = "Landbarer Exoplanet — dynamische 24×24 Weg-C-Oberfläche beim Hineinzoomen."
 
+		var space_res: Array = [
+			{
+				"id": "%s-res-1" % sid,
+				"kind": "durantiumAsteroids" if (i % 2 == 0) else "promethionNebula",
+				"nameDe": "Durantium-Asteroiden" if (i % 2 == 0) else "Promethion-Nebel",
+				"nameEn": "Durantium Asteroids" if (i % 2 == 0) else "Promethion Nebula",
+				"categoryDe": "Strategisches Erz" if (i % 2 == 0) else "Kosmischer Nebel",
+				"categoryEn": "Strategic Ore" if (i % 2 == 0) else "Cosmic Nebula",
+				"orbitRadius": 15.5,
+				"orbitSpeed": 0.09,
+				"initialAngleDegrees": snappedf(rng.randf_range(0.0, 360.0), 0.1),
+				"orbitInclination": 0.08,
+				"strategicYield": 3 if (i % 2 == 0) else 2,
+				"researchYield": 0 if (i % 2 == 0) else 2,
+				"energyYield": 1 if (i % 2 == 0) else 3,
+				"descriptionDe": "Strategische 3D-Weltraumressource im %s-Sektor." % sname,
+				"descriptionEn": "Strategic 3D space resource in the %s sector." % sname,
+			},
+			{
+				"id": "%s-res-2" % sid,
+				"kind": "antimatterCloud" if (i % 3 == 0) else ("eleriumCrystal" if (i % 3 == 1) else "precursorRelic"),
+				"nameDe": "Antimaterie-Wolke" if (i % 3 == 0) else ("Elerium-Kristall" if (i % 3 == 1) else "Vorläufer-Relikt"),
+				"nameEn": "Antimatter Cloud" if (i % 3 == 0) else ("Elerium Crystal" if (i % 3 == 1) else "Precursor Relic"),
+				"categoryDe": "Hochenergie-Anomalie" if (i % 3 == 0) else ("Quanten-Kristall" if (i % 3 == 1) else "Uraltes Artefakt"),
+				"categoryEn": "High-Energy Anomaly" if (i % 3 == 0) else ("Quantum Crystal" if (i % 3 == 1) else "Ancient Artifact"),
+				"orbitRadius": 23.2,
+				"orbitSpeed": 0.06,
+				"initialAngleDegrees": snappedf(rng.randf_range(0.0, 360.0), 0.1),
+				"orbitInclination": -0.10,
+				"strategicYield": 2,
+				"researchYield": 3,
+				"energyYield": 3,
+				"descriptionDe": "Seltene kosmische Ressource im äußeren %s-System." % sname,
+				"descriptionEn": "Rare cosmic resource in the outer %s system." % sname,
+			},
+		]
+
 		star_systems.append({
 			"id": sid,
 			"name": sname,
 			"spectralKind": spectral,
+			"isBinary": is_bin,
 			"galaxyX": snappedf(gx, 0.01),
 			"galaxyY": gy,
 			"galaxyZ": snappedf(gz, 0.01),
 			"starRadius": star_r,
 			"ringAccent": accent,
+			"asteroidBeltInnerRadius": 24.5,
+			"asteroidBeltOuterRadius": 26.8,
+			"cometCount": 1,
 			"descriptionDe": "Dynamisch generiertes Spiralarmsystem im Sektor %s mit landbaren Welten." % sname,
 			"descriptionEn": "Dynamically generated spiral arm system in the %s sector with landable worlds." % sname,
 			"planets": planets,
+			"spaceResources": space_res,
 		})
 
 
@@ -509,7 +552,8 @@ func _pregenerate_surface_blueprints() -> void:
 					var m := m_var as Dictionary
 					var mid := str(m.get("id", ""))
 					var m_kind := str(m.get("kind", "barrenRock"))
-					var m_preset := _resolve_surface_preset_for_kind(m_kind)
+					var explicit_mp := str(m.get("surfaceBlueprintId", ""))
+					var m_preset := explicit_mp if not explicit_mp.is_empty() else _resolve_surface_preset_for_kind(m_kind)
 					surface_blueprints_by_body_id[mid] = {
 						"body_id": mid,
 						"display_name": str(m.get("name", mid)),
@@ -899,15 +943,28 @@ func _build_systems_and_lanes() -> void:
 			root.add_child(node)
 
 			if not is_wormhole:
+				var is_bin := bool(s.get("isBinary", false)) or (spectral == "binaryCyanViolet")
 				var core_mat := StandardMaterial3D.new()
-				core_mat.albedo_color = star_col.lerp(Color.WHITE, 0.55)
+				core_mat.albedo_color = star_col.lerp(Color.WHITE, 0.45)
 				core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 				var core_mi := MeshInstance3D.new()
 				core_mi.mesh = sphere_mesh
-				core_mi.scale = Vector3.ONE * star_r
+				core_mi.scale = Vector3.ONE * (star_r * (0.72 if is_bin else 1.0))
+				core_mi.position = Vector3(-0.28, 0.0, 0.0) if is_bin else Vector3.ZERO
 				core_mi.material_override = core_mat
 				core_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				node.add_child(core_mi)
+				if is_bin:
+					var bin_mat := StandardMaterial3D.new()
+					bin_mat.albedo_color = Color(0.88, 0.48, 1.0)
+					bin_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					var bin_mi := MeshInstance3D.new()
+					bin_mi.mesh = sphere_mesh
+					bin_mi.scale = Vector3.ONE * (star_r * 0.58)
+					bin_mi.position = Vector3(0.32, 0.0, 0.14)
+					bin_mi.material_override = bin_mat
+					bin_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					node.add_child(bin_mi)
 
 			var fmat := ShaderMaterial.new()
 			fmat.shader = load("res://shaders/space_flare_billboard.gdshader")
@@ -1128,11 +1185,13 @@ func _create_ring_mesh(radius: float, half_width: float, color: Color, segments:
 
 func _spectral_color(spectral: String) -> Color:
 	match spectral:
-		"blueWhiteB": return Color(0.54, 0.80, 1.0)
-		"redDwarfM":  return Color(1.0, 0.42, 0.24)
-		"orangeK":    return Color(1.0, 0.68, 0.28)
-		"wormhole":   return Color(1.0, 0.56, 0.14)
-		_:            return Color(1.0, 0.90, 0.56)
+		"redSupergiant":    return Color(1.0, 0.22, 0.16)
+		"blueWhiteB":       return Color(0.46, 0.78, 1.0)
+		"redDwarfM":        return Color(1.0, 0.42, 0.24)
+		"orangeK":          return Color(1.0, 0.68, 0.28)
+		"binaryCyanViolet": return Color(0.36, 0.90, 1.0)
+		"wormhole":         return Color(1.0, 0.56, 0.14)
+		_:                  return Color(1.0, 0.90, 0.56)
 
 
 func _accent_color(accent: String) -> Color:

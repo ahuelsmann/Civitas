@@ -67,6 +67,12 @@ const CAMERA_PRESETS_24X24 := {
 		"target": Vector3(-34.0, 0.1, -41.5),
 		"fov": 36.0,
 	},
+	"storm_horizon": {
+		"label": "11: Distant Horizon Anvil Thunderclouds & Clear Island Focus",
+		"pos": Vector3(-18.0, 17.5, 42.0),
+		"target": Vector3(0.0, 3.0, -34.0),
+		"fov": 40.0,
+	},
 }
 
 const CAMERA_PRESETS_12X12 := {
@@ -75,6 +81,12 @@ const CAMERA_PRESETS_12X12 := {
 		"pos": Vector3(-34.0, 44.0, 56.0),
 		"target": Vector3(0.0, 0.8, 0.5),
 		"fov": 38.5,
+	},
+	"earthrise": {
+		"label": "1b: Lunar Earthrise Vista (Sunken Craters, Maria & Earth above Horizon)",
+		"pos": Vector3(10.0, 12.5, 34.0),
+		"target": Vector3(-2.0, 4.0, -10.0),
+		"fov": 40.0,
 	},
 	"north": {
 		"label": "2: Northern Alps, Glacial Lake & Waterfall",
@@ -193,12 +205,15 @@ func build(parent: Node3D, loader: BlueprintLoader, terrain_mat: ShaderMaterial,
 		_hud_layer.visible = false
 		hud_visible = false
 
-	apply_preset("hero" if _presets.has("hero") else "wide", true)
+	var init_preset := "earthrise" if (loader.is_moon() and _presets.has("earthrise")) else ("hero" if _presets.has("hero") else "wide")
+	apply_preset(init_preset, true)
 
 
 func reconfigure_for_loader(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> void:
 	_configure_bounds(loader, terrain_mat)
 	_selected_tile = {}
+	if loader.is_moon() and _presets.has("earthrise"):
+		apply_preset("earthrise", true)
 	_clamp_focus()
 	refresh_hud()
 

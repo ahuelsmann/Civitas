@@ -12,4 +12,6 @@ public sealed record MoonBlueprint(
     float InitialAngleDegrees,
     float Radius,
     string SummaryDe,
-    string SummaryEn);
+    string SummaryEn,
+    bool CanLand = false,
+    string? SurfaceBlueprintId = null);

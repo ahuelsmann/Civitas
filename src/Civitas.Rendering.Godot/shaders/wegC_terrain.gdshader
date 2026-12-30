@@ -39,6 +39,7 @@ uniform float season_frost_mix : hint_range(0.0, 1.0) = 0.0;
 uniform float caustics_intensity : hint_range(0.0, 1.5) = 0.42;
 uniform float exoplanet_mix : hint_range(0.0, 1.0) = 0.0;
 uniform float mars_mix : hint_range(0.0, 1.0) = 0.0;
+uniform float moon_mix : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
@@ -335,8 +336,31 @@ void fragment() {
 		albedo = mix(albedo, albedo * warm_cavity, concave_crev * cliff_curv_mask * 0.52);
 	}
 
-	// Carved riverbank moss/sand edge darkening + Porous Wet-Sand Darkening (0.0m to +0.42m, disabled on Mars!)
-	float dry_factor = 1.0 - mars_mix;
+	// Carved riverbank moss/sand edge darkening + Porous Wet-Sand Darkening (0.0m to +0.42m, disabled on Mars & Moon!)
+	float dry_factor = (1.0 - mars_mix) * (1.0 - moon_mix);
+
+	// Lunar regolith, maria, sunken craters & bright ejecta rays override when moon_mix > 0.5!
+	if (moon_mix > 0.01) {
+		float reg_fine = vnoise(wp_xz * 3.8 + vec2(1.9, -2.7)) * 0.6 + vnoise(wp_xz * 11.2) * 0.4;
+		float reg_macro = fbm_soft(wp_xz * 0.095 + vec2(-2.4, 3.1));
+		// Smooth dark basalt mare vs crisp sunlit silver-grey highlands vs luminous crater-ray dust streaks
+		vec3 mare_dark = vec3(0.18, 0.195, 0.235);
+		vec3 mare_mid = vec3(0.32, 0.34, 0.385);
+		vec3 highland_silver = vec3(0.56, 0.585, 0.635);
+		vec3 ray_bright = vec3(0.78, 0.80, 0.85);
+		vec3 rim_silver = vec3(0.68, 0.70, 0.75);
+
+		vec3 lunar_col = mix(mare_dark, mare_mid, smoothstep(0.22, 0.78, reg_macro * 0.65 + reg_fine * 0.35));
+		lunar_col = mix(lunar_col, highland_silver, clamp(w_sand * 0.55 + w_rock * 0.90 + smoothstep(0.20, 0.55, slope) * 0.50, 0.0, 1.0));
+		// Crater floor subtly darker basalt dust; crater rim & ejecta rays bright silver-white
+		lunar_col = mix(lunar_col, mare_dark * 0.82, clamp(w_swamp * 0.85 + COLOR.g * 0.45, 0.0, 0.85));
+		lunar_col = mix(lunar_col, rim_silver, clamp(COLOR.r * 0.65 + w_wheat * 0.45, 0.0, 0.80));
+		lunar_col = mix(lunar_col, ray_bright, clamp(w_snow * 0.95, 0.0, 0.88));
+		lunar_col *= (0.90 + 0.18 * reg_fine);
+
+		albedo = mix(albedo, lunar_col, moon_mix);
+		rough = mix(rough, 0.92, moon_mix);
+	}
 	float river_bank_band = cs.b * smoothstep(-0.10, 0.25, dist_above_water) * (1.0 - smoothstep(0.28, 0.85, dist_above_water)) * dry_factor;
 	vec3 bank_tint = mix(vec3(0.36, 0.32, 0.20), vec3(0.24, 0.30, 0.34), exoplanet_mix);
 	albedo = mix(albedo, mix(albedo * 0.72, bank_tint, 0.38), river_bank_band * 0.78);
@@ -363,16 +387,30 @@ void fragment() {
 		cloud_shade = 1.0 - shadow_mask * cloud_shadow_opacity;
 	}
 
-	// Rich valley & forest-floor AO with luminous cerulean-lavender (or plum-violet on Mars) shadow tint instead of grey!
+	// Rich valley & forest-floor AO with luminous cerulean-lavender (or plum-violet on Mars, deep ink-indigo on Moon!)
 	vec3 ao_shadow_col = mix(vec3(0.54, 0.65, 0.90), vec3(0.56, 0.36, 0.56), mars_mix);
+	ao_shadow_col = mix(ao_shadow_col, vec3(0.16, 0.20, 0.36), moon_mix);
 	vec3 ao_tint = mix(ao_shadow_col, vec3(1.06, 1.03, 0.98), ao_v);
-	vec3 final_albedo = albedo * ao_tint * cloud_shade;
+	vec3 final_albedo = albedo * ao_tint * mix(cloud_shade, 1.0, moon_mix);
 	vec3 emit = vec3(0.0);
 
-	// Distance-only Painterly Aerial Perspective (Far horizon only on Mars so foreground/midground stay razor-crisp!)
+	// Distance-only Painterly Aerial Perspective (disabled on airless Moon!)
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-	float aerial_t = smoothstep(mix(85.0, 135.0, mars_mix), mix(290.0, 320.0, mars_mix), cam_dist) * aerial_strength;
+	float aerial_t = smoothstep(mix(85.0, 135.0, mars_mix), mix(290.0, 320.0, mars_mix), cam_dist) * aerial_strength * (1.0 - moon_mix);
 	final_albedo = mix(final_albedo, aerial_color, aerial_t);
+
+	// Seamless Moon outer-perimeter blend matching wegC_mars_horizon.gdshader (moon_mix = 1.0)
+	if (moon_mix > 0.5) {
+		float ed_m = min(min(wp_xz.x - terrain_min.x, terrain_max.x - wp_xz.x), min(wp_xz.y - terrain_min.y, terrain_max.y - wp_xz.y));
+		float moon_edge_blend = (1.0 - smoothstep(1.0, 10.0, ed_m)) * moon_mix;
+		if (moon_edge_blend > 0.001) {
+			float rm = fbm_soft(wp_xz * 0.095 + vec2(-2.4, 3.1));
+			float rf = vnoise(wp_xz * 3.8 + vec2(1.9, -2.7));
+			vec3 m_skirt_col = mix(vec3(0.18, 0.195, 0.235), vec3(0.32, 0.34, 0.385), smoothstep(0.22, 0.78, rm * 0.65 + rf * 0.35)) * (0.90 + 0.18 * rf);
+			final_albedo = mix(final_albedo, m_skirt_col, moon_edge_blend);
+			rough = mix(rough, 0.92, moon_edge_blend);
+		}
+	}
 
 	// Seamless Mars outer-perimeter blend: mathematically matches wegC_mars_horizon.gdshader at edge_d = 0 (ZERO border!)
 	float mars_edge_blend = 0.0;

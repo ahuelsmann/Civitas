@@ -199,5 +199,25 @@ internal sealed class AssetManifestValidatorTests
             Assert.That(marsBlueprint.Tiles.All(static t => t.Biome != BiomeKind.Ocean), Is.True);
             Assert.That(marsBlueprint.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
         }
+
+        TileAssetDescriptor[] manifest12x12Moon = ShowcaseAssetManifest.CreateCanonical12x12Moon();
+        AssetValidationResult validation12x12Moon = AssetManifestValidator.Validate(manifest12x12Moon);
+        WorldMapBlueprint moonBlueprint = WorldBlueprintGenerator.CreateShowcase12x12Moon() with
+        {
+            AssetManifest = manifest12x12Moon,
+        };
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(validation12x12Moon.IsValid, Is.True);
+            Assert.That(validation12x12Moon.Errors, Is.Empty);
+            Assert.That(manifest12x12Moon.All(static a => !a.IsProceduralPlaceholder), Is.True);
+            Assert.That(manifest12x12Moon.Any(a => a.RelativePath.Contains("terrain_wegC_12x12_moon.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(moonBlueprint.Width, Is.GreaterThanOrEqualTo(12));
+            Assert.That(moonBlueprint.Height, Is.GreaterThanOrEqualTo(12));
+            Assert.That(moonBlueprint.Tiles, Has.Count.EqualTo(144));
+            Assert.That(moonBlueprint.Tiles.All(static t => t.Biome != BiomeKind.Ocean), Is.True);
+            Assert.That(moonBlueprint.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
+            Assert.That(moonBlueprint.RiverPath, Is.Empty);
+        }
     }
 }

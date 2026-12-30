@@ -1,0 +1,12 @@
+{
+  "grid_n": 220,
+  "min_x": -42.0,
+  "max_x": 42.0,
+  "min_z": -38.0,
+  "max_z": 38.0,
+  "hex_radius": 3.2,
+  "offset_x": 31.869735,
+  "offset_z": 26.4,
+  "river_spline": [],
+  "tributary_splines": []
+}

@@ -8,12 +8,14 @@ TileAssetDescriptor[] manifest12x12 = ShowcaseAssetManifest.CreateCanonical12x12
 TileAssetDescriptor[] manifest24x24Earth = ShowcaseAssetManifest.CreateCanonical24x24Earth();
 TileAssetDescriptor[] manifest24x24Kepler = ShowcaseAssetManifest.CreateCanonical24x24Kepler();
 TileAssetDescriptor[] manifest24x24Mars = ShowcaseAssetManifest.CreateCanonical24x24Mars();
+TileAssetDescriptor[] manifest12x12Moon = ShowcaseAssetManifest.CreateCanonical12x12Moon();
 
 if (!ValidateManifest("5x5", manifest5x5) ||
     !ValidateManifest("12x12", manifest12x12) ||
     !ValidateManifest("24x24-earth", manifest24x24Earth) ||
     !ValidateManifest("24x24-kepler", manifest24x24Kepler) ||
-    !ValidateManifest("24x24-mars", manifest24x24Mars))
+    !ValidateManifest("24x24-mars", manifest24x24Mars) ||
+    !ValidateManifest("12x12-moon", manifest12x12Moon))
 {
     return 1;
 }
@@ -67,6 +69,12 @@ if (requestedStyle is null && requestedOutput is null && requestedSize is null)
         manifest24x24Mars,
         heightmapFile: "data/terrain_heightmap_24x24_mars.bin",
         coastSdfFile: "data/coast_sdf_24x24_mars.bin");
+    ExportBlueprint(
+        WorldBlueprintGenerator.CreateShowcase12x12Moon(MoonWegCProfile.Instance),
+        Path.Combine(defaultDataDir, "moon_12x12_wegC.json"),
+        manifest12x12Moon,
+        heightmapFile: "data/terrain_heightmap_12x12_moon.bin",
+        coastSdfFile: "data/coast_sdf_12x12_moon.bin");
     ExportBlueprint(
         WorldBlueprintGenerator.CreateShowcase24x24MiniatureWorlds(MiniatureWorldsLeckerbissenProfile.Instance),
         Path.Combine(defaultDataDir, "showcase_24x24_leckerbissen.json"),

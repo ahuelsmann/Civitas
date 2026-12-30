@@ -19,6 +19,7 @@ var _is_large_map: bool = true
 var _is_24x24_map: bool = false
 var _is_exoplanet: bool = false
 var _is_mars: bool = false
+var _is_moon: bool = false
 var _time_mode: String = "day"       # "day" | "sunset" | "night"
 var _season_mode: String = "summer"  # "spring" | "summer" | "autumn" | "winter"
 var _weather_mode: String = "clear"  # "clear" | "rain" | "snow" | "storm"
@@ -85,13 +86,17 @@ var _snow_flakes: Array[Dictionary] = []
 var _night_stars_mmi: MultiMeshInstance3D
 var _sunbeam_mmi: MultiMeshInstance3D
 var _valley_mist_mmi: MultiMeshInstance3D
+var _horizon_thunder_mmi: MultiMeshInstance3D
+var _horizon_thunder_mat: ShaderMaterial
+var _lunar_earthrise_root: Node3D
 
 
-func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exoplanet: bool = false, is_mars: bool = false) -> void:
+func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exoplanet: bool = false, is_mars: bool = false, is_moon: bool = false) -> void:
 	_is_large_map = (loader != null and loader.width >= 10)
 	_is_24x24_map = (loader != null and loader.width >= 20)
 	_is_exoplanet = is_exoplanet
 	_is_mars = is_mars
+	_is_moon = is_moon
 
 	# 1. Warm Golden-Hour Key Sun with crisp grounded directional shadow bias (#124-2)
 	sun = DirectionalLight3D.new()
@@ -101,9 +106,9 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if _is_large_map else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 175.0 if _is_24x24_map else (96.0 if _is_large_map else 54.0)
-	sun.shadow_bias = 0.018
-	sun.shadow_normal_bias = 0.55
-	sun.shadow_blur = 1.25
+	sun.shadow_bias = 0.065 if is_moon else 0.018
+	sun.shadow_normal_bias = 1.45 if is_moon else 0.55
+	sun.shadow_blur = 1.35 if is_moon else 1.25
 	sun.rotation_degrees = Vector3(-26.0, 142.0, 0.0) if is_exoplanet else Vector3(-26.5, 134.0, 0.0)
 	parent.add_child(sun)
 
@@ -179,8 +184,8 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	env.glow_hdr_threshold = 1.08
 	env.glow_hdr_scale = 1.5
 
-	# Far-only depth fog (push Mars fog to far horizon ONLY so foreground/midground stay razor-crisp!)
-	env.fog_enabled = true
+	# Far-only depth fog (disabled on airless Moon; pushed to far horizon on Mars!)
+	env.fog_enabled = not is_moon
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color(0.84, 0.56, 0.40) if is_mars else (Color(0.56, 0.70, 0.86) if is_exoplanet else Color(0.68, 0.78, 0.88))
 	env.fog_light_energy = 0.94 if is_mars else 0.92
@@ -209,7 +214,7 @@ func attach_tilt_shift_dof(cam: Camera3D) -> void:
 func update_dof_for_shot(preset_name: String) -> void:
 	if cam_attrs == null:
 		return
-	if _is_24x24_map:
+	if _is_24x24_map or _is_moon:
 		cam_attrs.dof_blur_far_enabled = false
 		cam_attrs.dof_blur_near_enabled = false
 	elif _is_large_map:
@@ -246,8 +251,9 @@ func update_dof_for_shot(preset_name: String) -> void:
 			cam_attrs.dof_blur_amount = 0.065
 
 
-func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: RefCounted, is_exoplanet: bool = false, is_mars: bool = false) -> void:
+func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: RefCounted, is_exoplanet: bool = false, is_mars: bool = false, is_moon: bool = false) -> void:
 	_is_mars = is_mars
+	_is_moon = is_moon
 	_foliage_mats.clear()
 	_geology_mats.clear()
 	_wind_prop_mats.clear()
@@ -258,11 +264,12 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 		_terrain_mat = tmat
 		tmat.shader = load("res://shaders/wegC_terrain.gdshader")
 		tmat.set_shader_parameter("hex_grid_alpha", 0.0)
-		tmat.set_shader_parameter("cloud_shadow_opacity", 0.10 if is_mars else 0.16)
-		tmat.set_shader_parameter("cloud_drift_speed", 0.28 if is_mars else 0.24)
-		tmat.set_shader_parameter("caustics_intensity", 0.0 if is_mars else (0.52 if is_exoplanet else 0.45))
+		tmat.set_shader_parameter("cloud_shadow_opacity", 0.0 if is_moon else (0.10 if is_mars else 0.16))
+		tmat.set_shader_parameter("cloud_drift_speed", 0.0 if is_moon else (0.28 if is_mars else 0.24))
+		tmat.set_shader_parameter("caustics_intensity", 0.0 if (is_mars or is_moon) else (0.52 if is_exoplanet else 0.45))
 		tmat.set_shader_parameter("exoplanet_mix", 1.0 if is_exoplanet else 0.0)
 		tmat.set_shader_parameter("mars_mix", 1.0 if is_mars else 0.0)
+		tmat.set_shader_parameter("moon_mix", 1.0 if is_moon else 0.0)
 
 	_mars_horizon_mat = terrain_water.mars_horizon_mat if (terrain_water and terrain_water.mars_horizon_mat) else null
 
@@ -393,6 +400,7 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 	# 5. Harmonize un-overridden GLB boulders
 	var mm_container := parent.get_node_or_null("MiniatureWorldMultiMeshes")
 	if mm_container:
+		var lunar_stone_mat := _make_stylized_stone_mat(Color(0.24, 0.26, 0.32), Color(0.72, 0.75, 0.80))
 		var creamy_stone_mat := _make_stylized_stone_mat(Color(0.54, 0.55, 0.64), Color(0.80, 0.78, 0.80))
 		var mesa_stone_mat := _make_stylized_stone_mat(Color(0.68, 0.42, 0.30), Color(0.88, 0.64, 0.46))
 		for child in mm_container.get_children():
@@ -401,7 +409,10 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 			var mmi := child as MultiMeshInstance3D
 			if mmi.material_override == null:
 				if mmi.name.begins_with("MM_boulder_") or mmi.name.begins_with("MM_namaqualand"):
-					mmi.material_override = mesa_stone_mat if mmi.name.begins_with("MM_namaqualand") else creamy_stone_mat
+					if is_moon:
+						mmi.material_override = lunar_stone_mat
+					else:
+						mmi.material_override = mesa_stone_mat if mmi.name.begins_with("MM_namaqualand") else creamy_stone_mat
 
 	_push_clear_focus_uniforms()
 	_apply_season_state()
@@ -409,6 +420,16 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 
 
 func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
+	if _is_moon:
+		# Airless Moon: pitch-black starry sky ALWAYS visible + glowing blue-white Earthrise hanging above the horizon!
+		# ZERO weather, ZERO clouds, ZERO fog, ZERO pollen/fireflies/petals!
+		_spawn_night_starfield(parent)
+		if is_instance_valid(_night_stars_mmi):
+			_night_stars_mmi.visible = true
+		_spawn_lunar_earthrise(parent)
+		_apply_season_state()
+		_apply_weather_state()
+		return
 	if _is_mars:
 		# Mars: subtle floating dust motes & starry Martian night (ZERO valley mist, ZERO floating cloud banks, ZERO Earth fireflies/petals!)
 		_spawn_golden_pollen_motes(parent, loader)
@@ -422,6 +443,7 @@ func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
 		return
 	_spawn_valley_mist_and_sunbeams(parent, loader)
 	_spawn_peripheral_cloud_banks(parent, loader)
+	_spawn_horizon_thunderclouds(parent, loader)
 	_spawn_golden_pollen_motes(parent, loader)
 	_spawn_warm_fireflies(parent, loader)
 	_spawn_blossom_petals_and_maple_leaves(parent, loader)
@@ -465,6 +487,11 @@ func set_time_of_day(mode: String, instant: bool = false) -> void:
 
 
 func set_season(mode: String, _instant: bool = false) -> void:
+	if _is_moon:
+		_season_mode = "summer"
+		_apply_season_state()
+		_apply_tod_state(_current_tod)
+		return
 	var norm := mode.strip_edges().to_lower()
 	if norm != "spring" and norm != "autumn" and norm != "winter":
 		norm = "summer"
@@ -474,7 +501,7 @@ func set_season(mode: String, _instant: bool = false) -> void:
 
 
 func set_weather(mode: String, _instant: bool = false) -> void:
-	if _is_mars:
+	if _is_mars or _is_moon:
 		_weather_mode = "clear"
 		_apply_weather_state()
 		_apply_tod_state(_current_tod)
@@ -650,6 +677,9 @@ func cleanup() -> void:
 	_night_stars_mmi = null
 	_sunbeam_mmi = null
 	_valley_mist_mmi = null
+	_horizon_thunder_mmi = null
+	_horizon_thunder_mat = null
+	_lunar_earthrise_root = null
 	_terrain_mat = null
 	_ocean_mat = null
 	_mars_horizon_mat = null
@@ -697,6 +727,8 @@ func detach(parent: Node3D, cam: Camera3D = null) -> void:
 		"WegC_WeatherRain",
 		"WegC_WeatherSnow",
 		"WegC_NightStars",
+		"WegC_HorizonThunderclouds",
+		"WegC_LunarEarthrise",
 	]:
 		var n := parent.get_node_or_null(node_name)
 		if is_instance_valid(n):
@@ -855,9 +887,9 @@ func _apply_weather_state() -> void:
 	var show_rain := false
 	var show_snow := false
 
-	if _is_mars:
+	if _is_mars or _is_moon:
 		_weather_mode = "clear"
-		cloud_op = 0.08
+		cloud_op = 0.0 if _is_moon else 0.08
 		bank_op = 0.0
 		wind_boost = 1.0
 	else:
@@ -909,11 +941,70 @@ func _apply_weather_state() -> void:
 		_rain_mat.set_shader_parameter("precip_opacity", 0.68 if _weather_mode == "storm" else 0.54)
 	if is_instance_valid(_snow_mmi):
 		_snow_mmi.visible = show_snow
+	if is_instance_valid(_horizon_thunder_mmi):
+		var show_thunder := (not _is_mars) and (not _is_moon) and (_weather_mode == "storm" or _weather_mode == "rain")
+		_horizon_thunder_mmi.visible = show_thunder
+		if _horizon_thunder_mat:
+			_horizon_thunder_mat.set_shader_parameter("cloud_opacity", 0.78 if _weather_mode == "storm" else 0.56)
+			_horizon_thunder_mat.set_shader_parameter("lightning_intensity", 1.15 if _weather_mode == "storm" else 0.42)
 	if is_instance_valid(_sunbeam_mmi):
 		_sunbeam_mmi.visible = (_weather_mode == "clear" and _time_mode != "night")
 
 
 func _get_tod_preset(mode: String) -> Dictionary:
+	if _is_moon:
+		if mode == "night":
+			return {
+				"sun_rot": Vector3(-34.0, 148.0, 0.0),
+				"sun_col": Color(0.58, 0.74, 1.00),
+				"sun_energy": 0.92,
+				"fill_col": Color(0.14, 0.22, 0.46),
+				"fill_energy": 0.28,
+				"sky_top": Color(0.002, 0.003, 0.008),
+				"sky_horizon": Color(0.004, 0.006, 0.014),
+				"ground_bottom": Color(0.002, 0.003, 0.006),
+				"ground_horizon": Color(0.005, 0.008, 0.018),
+				"ambient_col": Color(0.14, 0.20, 0.38),
+				"ambient_energy": 0.26,
+				"fog_col": Color(0.004, 0.006, 0.014),
+				"aerial_col": Color(0.004, 0.006, 0.014),
+				"aerial_str": 0.0,
+				"glow_intensity": 0.26,
+				"glow_bloom": 0.14,
+				"exposure": 0.96,
+				"cloud_col": Color(0.1, 0.1, 0.1),
+				"ocean_sheen": Color(0.3, 0.5, 0.8),
+				"night_shimmer": 1.0,
+				"firefly_vis": 0.0,
+				"pollen_vis": 0.0,
+				"stars_vis": 1.0,
+			}
+		# Crisp Sunlit Lunar Day / Earthrise: pitch-black starry sky, stark sunlit lunar silver-grey highlights, deep ink-indigo shadows!
+		return {
+			"sun_rot": Vector3(-19.0 if mode == "sunset" else -24.0, 128.0, 0.0),
+			"sun_col": Color(0.98, 0.97, 0.95) if mode == "sunset" else Color(0.97, 0.98, 1.00),
+			"sun_energy": 2.15,
+			"fill_col": Color(0.14, 0.20, 0.42),
+			"fill_energy": 0.26,
+			"sky_top": Color(0.002, 0.003, 0.008),
+			"sky_horizon": Color(0.005, 0.008, 0.018),
+			"ground_bottom": Color(0.003, 0.004, 0.008),
+			"ground_horizon": Color(0.008, 0.011, 0.022),
+			"ambient_col": Color(0.16, 0.21, 0.38),
+			"ambient_energy": 0.24,
+			"fog_col": Color(0.005, 0.008, 0.016),
+			"aerial_col": Color(0.005, 0.008, 0.016),
+			"aerial_str": 0.0,
+			"glow_intensity": 0.24,
+			"glow_bloom": 0.14,
+			"exposure": 0.98,
+			"cloud_col": Color(0.1, 0.1, 0.1),
+			"ocean_sheen": Color(0.3, 0.5, 0.8),
+			"night_shimmer": 0.0,
+			"firefly_vis": 0.0,
+			"pollen_vis": 0.0,
+			"stars_vis": 1.0,
+		}
 	if _is_mars:
 		if mode == "sunset":
 			# Blue Martian Sunset: crisp warm sunlit terracotta-ochre foreground/midground with deep plum-violet shadows;
@@ -1810,7 +1901,7 @@ func _spawn_night_starfield(parent: Node3D) -> void:
 	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	star_mat.disable_fog = true
 
-	var count := 260
+	var count := 680 if _is_moon else 260
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = star_mesh
@@ -1818,14 +1909,14 @@ func _spawn_night_starfield(parent: Node3D) -> void:
 
 	for i in range(count):
 		var az := rng.randf_range(0.0, TAU)
-		var elev := rng.randf_range(0.08, 1.28)
+		var elev := rng.randf_range(0.025, 0.65 if (i % 2 == 0 and _is_moon) else 1.28)
 		var dist := rng.randf_range(210.0, 320.0)
 		var pos := Vector3(
 			cos(az) * cos(elev) * dist,
 			sin(elev) * dist,
 			sin(az) * cos(elev) * dist
 		)
-		var sc := rng.randf_range(0.45, 1.35)
+		var sc := rng.randf_range(0.45, 1.55 if _is_moon else 1.35)
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), pos))
 
 	_night_stars_mmi = MultiMeshInstance3D.new()
@@ -1833,5 +1924,113 @@ func _spawn_night_starfield(parent: Node3D) -> void:
 	_night_stars_mmi.multimesh = mm
 	_night_stars_mmi.material_override = star_mat
 	_night_stars_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_night_stars_mmi.visible = (_time_mode == "night")
+	_night_stars_mmi.visible = (_time_mode == "night" or _is_moon)
 	parent.add_child(_night_stars_mmi)
+
+
+func _spawn_lunar_earthrise(parent: Node3D) -> void:
+	# Civitas #125 — Gorgeous glowing blue-white Earth hanging above the lunar horizon (Earthrise vista!)
+	_lunar_earthrise_root = Node3D.new()
+	_lunar_earthrise_root.name = "WegC_LunarEarthrise"
+	# Positioned prominently above the northern-western lunar horizon so Earthrise frames majestically!
+	_lunar_earthrise_root.position = Vector3(-24.0, 23.0, -165.0)
+	parent.add_child(_lunar_earthrise_root)
+
+	var earth_r := 14.5
+	var sphere := SphereMesh.new()
+	sphere.radius = earth_r
+	sphere.height = earth_r * 2.0
+	sphere.radial_segments = 48
+	sphere.rings = 32
+
+	var earth_mat := ShaderMaterial.new()
+	earth_mat.shader = load("res://shaders/planet_surface_3d.gdshader")
+	earth_mat.set_shader_parameter("planet_kind", 0) # TerrestrialEarth
+	earth_mat.set_shader_parameter("seed_offset", 1.35)
+	earth_mat.set_shader_parameter("spin_speed", 0.025)
+	earth_mat.set_shader_parameter("accent_tint", Color(1.06, 1.08, 1.12))
+
+	var earth_mi := MeshInstance3D.new()
+	earth_mi.name = "EarthriseGlobe"
+	earth_mi.mesh = sphere
+	earth_mi.material_override = earth_mat
+	earth_mi.rotation_degrees = Vector3(14.0, 22.0, -18.0)
+	earth_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lunar_earthrise_root.add_child(earth_mi)
+
+	# Terminator-coupled luminous azure-cyan atmospheric crescent around Earthrise!
+	var atmo_sphere := SphereMesh.new()
+	atmo_sphere.radius = earth_r * 1.075
+	atmo_sphere.height = earth_r * 2.15
+	atmo_sphere.radial_segments = 48
+	atmo_sphere.rings = 32
+
+	var atmo_mat := ShaderMaterial.new()
+	atmo_mat.shader = load("res://shaders/planet_atmosphere_rim.gdshader")
+	atmo_mat.set_shader_parameter("atmo_color", Color(0.28, 0.74, 1.0))
+	atmo_mat.set_shader_parameter("terminator_tint", Color(0.70, 0.88, 1.0))
+	atmo_mat.set_shader_parameter("star_world_pos", Vector3(260.0, 180.0, 120.0))
+	atmo_mat.set_shader_parameter("atmo_intensity", 1.75)
+	atmo_mat.set_shader_parameter("rim_power", 2.4)
+	atmo_mat.set_shader_parameter("terminator_warmth", 0.16)
+
+	var atmo_mi := MeshInstance3D.new()
+	atmo_mi.name = "EarthriseAtmosphere"
+	atmo_mi.mesh = atmo_sphere
+	atmo_mi.material_override = atmo_mat
+	atmo_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lunar_earthrise_root.add_child(atmo_mi)
+
+
+func _spawn_horizon_thunderclouds(parent: Node3D, loader: BlueprintLoader) -> void:
+	# Civitas #120 Addendum — Painterly Distant Horizon Anvil Thunderclouds & Subtle Sheet Lightning
+	# Spawned ONLY on Earth & Kepler-442b (NEVER on Mars or Moon!), far out on the horizon (dist 155-220m)!
+	if loader == null or _is_mars or _is_moon:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261209
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.0, 1.0)
+
+	_horizon_thunder_mat = ShaderMaterial.new()
+	_horizon_thunder_mat.shader = load("res://shaders/wegC_horizon_thundercloud.gdshader")
+	if _is_exoplanet:
+		_horizon_thunder_mat.set_shader_parameter("cloud_base_color", Color(0.18, 0.18, 0.36))
+		_horizon_thunder_mat.set_shader_parameter("cloud_top_color", Color(0.76, 0.72, 0.90))
+		_horizon_thunder_mat.set_shader_parameter("lightning_color", Color(0.84, 0.78, 1.00))
+	else:
+		_horizon_thunder_mat.set_shader_parameter("cloud_base_color", Color(0.19, 0.24, 0.36))
+		_horizon_thunder_mat.set_shader_parameter("cloud_top_color", Color(0.78, 0.82, 0.90))
+		_horizon_thunder_mat.set_shader_parameter("lightning_color", Color(0.86, 0.85, 1.00))
+	_horizon_thunder_mat.set_shader_parameter("cloud_opacity", 0.76)
+	_horizon_thunder_mat.set_shader_parameter("lightning_intensity", 1.15)
+
+	var count := 16
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = quad
+	mm.instance_count = count
+
+	for i in range(count):
+		var ang := (float(i) / float(count)) * TAU + rng.randf_range(-0.10, 0.10)
+		var dist := rng.randf_range(162.0, 215.0)
+		var cx := cos(ang) * dist
+		var cz := sin(ang) * dist
+		var width_m := rng.randf_range(95.0, 148.0)
+		var height_m := rng.randf_range(44.0, 68.0)
+		var cy := height_m * 0.42 + rng.randf_range(6.0, 14.0)
+		# Face inward toward the center of the island so the painterly anvil silhouette frames the horizon!
+		var yaw := atan2(-cx, -cz)
+		var xf := Transform3D(Basis.from_euler(Vector3(0.0, yaw, 0.0)).scaled(Vector3(width_m, height_m, 1.0)), Vector3(cx, cy, cz))
+		mm.set_instance_transform(i, xf)
+		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0.0, 1.0))
+
+	_horizon_thunder_mmi = MultiMeshInstance3D.new()
+	_horizon_thunder_mmi.name = "WegC_HorizonThunderclouds"
+	_horizon_thunder_mmi.multimesh = mm
+	_horizon_thunder_mmi.material_override = _horizon_thunder_mat
+	_horizon_thunder_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_horizon_thunder_mmi.visible = false
+	parent.add_child(_horizon_thunder_mmi)

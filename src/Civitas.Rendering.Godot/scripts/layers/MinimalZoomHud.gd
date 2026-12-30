@@ -17,6 +17,7 @@ var _tab_galaxy: Button
 var _title_label: Label
 var _surface_tools_box: HBoxContainer
 var _btn_earth: Button
+var _btn_moon: Button
 var _btn_mars: Button
 var _btn_kepler: Button
 var _btn_time: Button
@@ -134,6 +135,8 @@ func set_layer_state(
 	_surface_tools_box.visible = (layer_key == "surface")
 
 	_apply_pill_style(_btn_earth, planet_key == "earth")
+	if _btn_moon:
+		_apply_pill_style(_btn_moon, planet_key == "moon")
 	_apply_pill_style(_btn_mars, planet_key == "mars")
 	_apply_pill_style(_btn_kepler, planet_key == "kepler")
 	_apply_pill_style(_btn_grid, hex_grid_on)
@@ -147,8 +150,10 @@ func set_layer_state(
 	_update_time_button(time_mode)
 	_update_season_button(season_mode)
 	_update_weather_button(weather_mode)
+	if _btn_season:
+		_btn_season.visible = (planet_key != "moon")
 	if _btn_weather:
-		_btn_weather.visible = (planet_key != "mars")
+		_btn_weather.visible = (planet_key != "mars" and planet_key != "moon")
 	if _btn_dev:
 		_apply_pill_style(_btn_dev, _dev_visible)
 
@@ -176,6 +181,36 @@ func set_inspector(title_text: String, body_text: String, action_text: String = 
 	else:
 		_inspector_action.text = action_text
 		_inspector_action.visible = true
+
+
+func set_space_resource_inspector(res: Dictionary) -> void:
+	if _inspector_title == null:
+		return
+	var name_de := str(res.get("nameDe", "Weltraumressource"))
+	var name_en := str(res.get("nameEn", "Space Resource"))
+	var cat_de := str(res.get("categoryDe", "Kosmische Ressource"))
+	var cat_en := str(res.get("categoryEn", "Cosmic Resource"))
+	var desc_de := str(res.get("descriptionDe", ""))
+	var strat := int(res.get("strategicYield", 0))
+	var sci := int(res.get("researchYield", 0))
+	var eng := int(res.get("energyYield", 0))
+
+	_inspector_title.text = "◆ %s" % name_de
+	_inspector_subtitle.text = "%s  ·  %s (%s)" % [name_en, cat_de, cat_en]
+	_inspector_subtitle.visible = true
+	_inspector_meta.visible = false
+	_inspector_body.text = desc_de
+	_inspector_body.visible = not desc_de.is_empty()
+
+	_clear_pills()
+	if strat > 0:
+		_add_yield_pill("Strategie +%d" % strat, Color(0.30, 0.22, 0.08, 0.92), Color(0.98, 0.78, 0.30, 0.92), Color(1.00, 0.93, 0.68))
+	if sci > 0:
+		_add_yield_pill("Forschung +%d" % sci, Color(0.10, 0.24, 0.36, 0.92), Color(0.38, 0.80, 1.00, 0.92), Color(0.82, 0.96, 1.00))
+	if eng > 0:
+		_add_yield_pill("Energie +%d" % eng, Color(0.28, 0.12, 0.36, 0.92), Color(0.88, 0.44, 1.00, 0.92), Color(0.96, 0.82, 1.00))
+	_inspector_pills.visible = (_inspector_pills.get_child_count() > 0)
+	_inspector_action.visible = false
 
 
 func set_hex_inspector(
@@ -448,6 +483,7 @@ func _build_top_bar() -> void:
 	hbox.add_child(_surface_tools_box)
 
 	_btn_earth = _make_button("Erde", func() -> void: _on_planet_requested.call("earth"))
+	_btn_moon = _make_button("Mond", func() -> void: _on_planet_requested.call("moon"))
 	_btn_mars = _make_button("Mars", func() -> void: _on_planet_requested.call("mars"))
 	_btn_kepler = _make_button("Kepler-442b", func() -> void: _on_planet_requested.call("kepler"))
 	_btn_time = _make_button("[F8] Tag", func() -> void:
@@ -463,6 +499,7 @@ func _build_top_bar() -> void:
 			_on_weather_cycled.call()
 	)
 	_surface_tools_box.add_child(_btn_earth)
+	_surface_tools_box.add_child(_btn_moon)
 	_surface_tools_box.add_child(_btn_mars)
 	_surface_tools_box.add_child(_btn_kepler)
 	_surface_tools_box.add_child(_btn_time)

@@ -192,4 +192,13 @@ public static class ShowcaseAssetManifest
         ..MarsHeroGeologyAssets,
         ..SharedShowcaseAssets,
     ];
+
+    public static TileAssetDescriptor[] CreateCanonical12x12Moon() =>
+    [
+        new("terrain-mesh", BiomeKind.SaltFlats, "assets/glb/terrain_wegC_12x12_moon.glb", AuthoredCivitas),
+        new("terrain-splat-a", BiomeKind.SaltFlats, "assets/textures/splat_a_12x12_moon.png", AuthoredCivitas),
+        new("terrain-splat-b", BiomeKind.DesertDunes, "assets/textures/splat_b_12x12_moon.png", AuthoredCivitas),
+        new("terrain-coast-sdf", BiomeKind.SaltFlats, "assets/textures/coast_sdf_12x12_moon.png", AuthoredCivitas),
+        ..SharedShowcaseAssets,
+    ];
 }

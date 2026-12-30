@@ -830,6 +830,10 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 		for tile in loader.tiles:
 			_populate_mars_tile(rng, loader, tile)
 		return
+	if loader.is_moon():
+		for tile in loader.tiles:
+			_populate_moon_tile(rng, loader, tile)
+		return
 	var is_24 := loader.width >= 20
 	var is_large := loader.width >= 10
 	var tree_count := 15 if is_24 else (24 if is_large else 30)
@@ -928,6 +932,43 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 
 
 # --- Civitas Grand Visual Polish: Mars "Weniger ist mehr" Sweeping Open Desert (70-75% Breathing Room!) ---
+func _populate_moon_tile(rng: RandomNumberGenerator, loader: BlueprintLoader, tile: Dictionary) -> void:
+	# Civitas #125 — AAA "Weniger ist mehr" Lunar Surface: sparse lunar regolith boulders only,
+	# ZERO foliage, ZERO water, ZERO wildlife, leaving smooth maria & sunken craters crisp!
+	var biome: String = tile["biome"]
+	var cx := float(tile["cx"])
+	var cz := float(tile["cz"])
+	var q := int(tile["q"])
+	var r := int(tile["r"])
+	if q == 0 or q == loader.width - 1 or r == 0 or r == loader.height - 1:
+		return
+
+	var count := 0
+	if biome == "basaltCliffs" or biome == "rockyMesa":
+		count = rng.randi_range(2, 4)
+	elif biome == "copperCrag" or biome == "marbleOutcrop":
+		count = rng.randi_range(1, 2)
+	elif rng.randf() < 0.22:
+		count = 1
+
+	var s_boulder := _glb_norm_scale(loader, "biome-boulder-stylized-a", 1.0)
+	for _i in range(count):
+		var ox := rng.randf_range(-2.1, 2.1)
+		var oz := rng.randf_range(-2.1, 2.1)
+		var px := cx + ox
+		var pz := cz + oz
+		var py := loader.terrain_height(px, pz)
+		var h_b := rng.randf_range(0.32, 0.78)
+		var sc := h_b * s_boulder
+		var byaw := rng.randf_range(0.0, TAU)
+		_queue_prop(
+			"boulder_stylized",
+			"biome-boulder-stylized-a",
+			_make_xform(Vector3(px, py - h_b * 0.22, pz), byaw, Vector3(sc * rng.randf_range(0.95, 1.45), sc * rng.randf_range(0.55, 0.85), sc * rng.randf_range(0.90, 1.35))),
+			{}
+		)
+
+
 func _populate_mars_tile(rng: RandomNumberGenerator, loader: BlueprintLoader, tile: Dictionary) -> void:
 	var biome: String = tile["biome"]
 	var cx := float(tile["cx"])
@@ -2409,7 +2450,7 @@ func _build_wildlife_multimeshes(
 
 
 func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
-	if loader.is_mars():
+	if loader.is_mars() or loader.is_moon():
 		return
 	var container := Node3D.new()
 	container.name = "LivingWildlife"

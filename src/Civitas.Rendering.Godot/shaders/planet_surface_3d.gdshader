@@ -171,9 +171,9 @@ void fragment() {
 		atmo_strength = 0.88;
 	}
 
-	// Fresnel atmospheric rim glow
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.1);
-	vec3 rim_emit = atmo_col * fresnel * atmo_strength * 0.85;
+	// Subtle surface ambient rim (the primary terminator-coupled atmosphere glow is rendered by planet_atmosphere_rim.gdshader)
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.4);
+	vec3 rim_emit = atmo_col * fresnel * atmo_strength * 0.16;
 
 	ALBEDO = col;
 	ROUGHNESS = rough;

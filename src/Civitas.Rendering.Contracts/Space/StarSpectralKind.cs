@@ -10,4 +10,6 @@ public enum StarSpectralKind
     RedDwarfM = 2,
     OrangeK = 3,
     Wormhole = 4,
+    RedSupergiant = 5,
+    BinaryCyanViolet = 6,
 }

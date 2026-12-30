@@ -30,6 +30,7 @@ const CivitasAmbientAudioLayerScript := preload("res://scripts/layers/CivitasAmb
 const DEFAULT_BLUEPRINT_EARTH := "res://data/showcase_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_EARTH_12 := "res://data/showcase_12x12_wegC.json"
 const DEFAULT_BLUEPRINT_EARTH_5 := "res://data/showcase_5x5_wegC.json"
+const DEFAULT_BLUEPRINT_MOON := "res://data/moon_12x12_wegC.json"
 const DEFAULT_BLUEPRINT_MARS := "res://data/mars_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_KEPLER := "res://data/exoplanet_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_KEPLER_12 := "res://data/exoplanet_12x12_wegC.json"
@@ -136,7 +137,7 @@ func _ready() -> void:
 	_cam_hud.on_hex_selected = Callable(self, "_on_surface_hex_selected")
 	_cam_hud.on_zoom_exit_up = Callable(self, "_on_surface_zoom_exit_up")
 
-	_apply_surface_style(_active_style, _active_planet == "kepler", _active_planet == "mars")
+	_apply_surface_style(_active_style, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon")
 
 	# 2. Build Galaxy Layer (Master of Orion Spiral Galaxy)
 	_galaxy_layer = GalaxyMapLayerScript.new()
@@ -280,11 +281,11 @@ func _unhandled_input(event: InputEvent) -> void:
 					_cycle_time_of_day()
 				return
 			KEY_F9:
-				if _active_layer == "surface":
+				if _active_layer == "surface" and _active_planet != "moon":
 					_cycle_season()
 				return
 			KEY_F10:
-				if _active_layer == "surface" and _active_planet != "mars":
+				if _active_layer == "surface" and _active_planet != "mars" and _active_planet != "moon":
 					_cycle_weather()
 				return
 			KEY_F12:
@@ -295,11 +296,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			KEY_F1:
 				if _active_layer == "surface":
-					_apply_surface_style("tinyglade", _active_planet == "kepler", _active_planet == "mars")
+					_apply_surface_style("tinyglade", _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon")
 				return
 			KEY_F2:
 				if _active_layer == "surface":
-					_apply_surface_style("leckerbissen", false, _active_planet == "mars")
+					_apply_surface_style("leckerbissen", false, _active_planet == "mars", _active_planet == "moon")
 				return
 			KEY_G:
 				_toggle_hex_grid()
@@ -423,6 +424,8 @@ func _normalize_planet_key(raw_key: String) -> String:
 		return "kepler"
 	if k.begins_with("mars"):
 		return "mars"
+	if k.begins_with("moon") or k.begins_with("mond"):
+		return "moon"
 	return "earth"
 
 
@@ -430,7 +433,7 @@ func _switch_planet(planet_key: String) -> void:
 	var before_state := _capture_history_state() if not _is_applying_history else {}
 	var norm := _normalize_planet_key(planet_key)
 	_active_planet_display_name = ""
-	_active_planet_is_moon = false
+	_active_planet_is_moon = (norm == "moon")
 	_active_surface_system_id = "kepler" if norm == "kepler" else "sol"
 	if not _reload_surface_blueprint_atomic(norm, "tinyglade"):
 		push_error("[CivitasFrameworkHost] Planet switch to '%s' aborted; keeping live planet '%s' untouched." % [norm, _active_planet])
@@ -439,12 +442,14 @@ func _switch_planet(planet_key: String) -> void:
 		_refresh_surface_hud()
 	_sync_audio_context()
 	if not before_state.is_empty():
-		var p_lbl := "Kepler-442b" if norm == "kepler" else ("Mars" if norm == "mars" else "Erde")
+		var p_lbl := "Kepler-442b" if norm == "kepler" else ("Mars" if norm == "mars" else ("Mond" if norm == "moon" else "Erde"))
 		_record_history_action("Planet: %s" % p_lbl, before_state)
 
 
 func _resolve_blueprint_path_for_world(preset_key: String, map_size: int) -> String:
 	# Minimum playable world/moon size is 12x12 (144 hexes) — NEVER 5x5!
+	if preset_key == "moon":
+		return DEFAULT_BLUEPRINT_MOON
 	if preset_key == "mars":
 		return DEFAULT_BLUEPRINT_MARS
 	if map_size <= 12:
@@ -464,12 +469,14 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 			target_bp = DEFAULT_BLUEPRINT_KEPLER
 		elif planet_key == "mars":
 			target_bp = DEFAULT_BLUEPRINT_MARS
+		elif planet_key == "moon":
+			target_bp = DEFAULT_BLUEPRINT_MOON
 		elif style_key == "leckerbissen":
 			target_bp = DEFAULT_BLUEPRINT_LECKERBISSEN
 
 	if target_bp == _blueprint_path:
 		_active_planet = planet_key
-		_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars")
+		_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon")
 		return true
 
 	# Stage & validate completely in an isolated BlueprintLoader + detached Node3D before touching live state!
@@ -523,7 +530,7 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 	if _cam_hud:
 		_cam_hud.reconfigure_for_loader(_loader, _terrain_water.terrain_mat)
 
-	_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars")
+	_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon")
 	return true
 
 
@@ -733,6 +740,8 @@ func _format_weather_label(mode: String) -> String:
 
 
 func _cycle_season() -> void:
+	if _active_planet == "moon":
+		return
 	var before_state := _capture_history_state() if not _is_applying_history else {}
 	match _active_season:
 		"spring": _active_season = "summer"
@@ -747,12 +756,14 @@ func _cycle_season() -> void:
 
 
 func _apply_season(mode: String, instant: bool) -> void:
+	if _active_planet == "moon":
+		_active_season = "summer"
 	if _wegC and _active_style == "tinyglade":
-		_wegC.set_season(mode, instant)
+		_wegC.set_season(_active_season if _active_planet == "moon" else mode, instant)
 
 
 func _cycle_weather() -> void:
-	if _active_planet == "mars":
+	if _active_planet == "mars" or _active_planet == "moon":
 		return
 	var before_state := _capture_history_state() if not _is_applying_history else {}
 	match _active_weather:
@@ -769,8 +780,8 @@ func _cycle_weather() -> void:
 
 
 func _apply_weather(mode: String, instant: bool) -> void:
-	var eff_mode := "clear" if _active_planet == "mars" else mode
-	if _active_planet == "mars":
+	var eff_mode := "clear" if (_active_planet == "mars" or _active_planet == "moon") else mode
+	if _active_planet == "mars" or _active_planet == "moon":
 		_active_weather = "clear"
 	if _wegC and _active_style == "tinyglade":
 		_wegC.set_weather(eff_mode, instant)
@@ -811,7 +822,7 @@ func _apply_initial_hex_selection() -> void:
 		_cam_hud.select_hex(q, r)
 
 
-func _apply_surface_style(style_key: String, is_exoplanet: bool, is_mars: bool = false) -> void:
+func _apply_surface_style(style_key: String, is_exoplanet: bool, is_mars: bool = false, is_moon: bool = false) -> void:
 	var normalized := style_key.strip_edges().to_lower()
 	if normalized == "leckerbissen" or normalized == "miniature-worlds-leckerbissen":
 		normalized = "leckerbissen"
@@ -830,7 +841,7 @@ func _apply_surface_style(style_key: String, is_exoplanet: bool, is_mars: bool =
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 
 	if _active_style == "tinyglade":
-		if _loader and not is_exoplanet and not is_mars:
+		if _loader and not is_exoplanet and not is_mars and not is_moon:
 			_loader.set_active_style_profile("tinyglade")
 		if _terrain_water:
 			_terrain_water.restore_leckerbissen_materials(_loader)
@@ -838,8 +849,8 @@ func _apply_surface_style(style_key: String, is_exoplanet: bool, is_mars: bool =
 			_props.restore_leckerbissen_materials(_surface_root)
 
 		_wegC = WegCStyleApplierScript.new()
-		_wegC.build_environment(_surface_root, _loader, is_exoplanet, is_mars)
-		_wegC.apply_stylized_palette(_surface_root, _terrain_water, _props, is_exoplanet, is_mars)
+		_wegC.build_environment(_surface_root, _loader, is_exoplanet, is_mars, is_moon)
+		_wegC.apply_stylized_palette(_surface_root, _terrain_water, _props, is_exoplanet, is_mars, is_moon)
 		_wegC.spawn_atmospheric_magic(_surface_root, _loader)
 
 		if _cam_hud:
@@ -893,6 +904,8 @@ func _refresh_surface_hud() -> void:
 		title = "KEPLER-442B — %dx%d EXOPLANET (%s)" % [map_w, map_h, style_tag]
 	elif _active_planet == "mars":
 		title = "MARS — %dx%d ROTER PLANET (%s)" % [map_w, map_h, style_tag]
+	elif _active_planet == "moon":
+		title = "MOND — %dx%d ERDTRABANT (%s)" % [map_w, map_h, style_tag]
 	var grid_on: bool = bool(_cam_hud.hex_grid_enabled) if _cam_hud else false
 	_zoom_hud.set_layer_state("surface", _active_planet, title, grid_on, _active_time, _active_season, _active_weather)
 
@@ -905,6 +918,8 @@ func _refresh_surface_hud() -> void:
 				planet_name = "Kepler-442b (Exoplanet)"
 			elif _active_planet == "mars":
 				planet_name = "Mars (Sol-System)"
+			elif _active_planet == "moon":
+				planet_name = "Mond (Erdtrabant · Sol)"
 		var desc := "%d Miniatur-Welten (%dx%d Weg C). Klicke ein Hex für Biom-Details oder wechsle oben die Zoom-Ebene." % [tile_count, map_w, map_h]
 		_zoom_hud.set_inspector(planet_name, desc, "Zurück ins Planetensystem")
 
@@ -953,6 +968,8 @@ func _on_surface_hex_selected(tile: Dictionary) -> void:
 			planet_name = "Kepler-442b"
 		elif _active_planet == "mars":
 			planet_name = "Mars"
+		elif _active_planet == "moon":
+			planet_name = "Mond"
 	var cx := float(tile.get("cx", 0.0))
 	var cz := float(tile.get("cz", 0.0))
 	var height_m: float = _loader.terrain_height(cx, cz)
@@ -965,7 +982,10 @@ func _on_system_planet_selected(planet: Dictionary) -> void:
 	if _zoom_hud == null or _active_layer != "system":
 		return
 	if planet.is_empty():
-		_zoom_hud.set_inspector("Planetensystem", "Klicke einen Planeten für Orbit-Details.", "Zur Galaxie")
+		_zoom_hud.set_inspector("Planetensystem", "Klicke einen Planeten oder eine 3D-Ressource für Details.", "Zur Galaxie")
+		return
+	if bool(planet.get("isSpaceResource", false)):
+		_zoom_hud.set_space_resource_inspector(planet)
 		return
 	var p_name := str(planet.get("name", "Planet"))
 	var summary := str(planet.get("summaryDe", ""))
@@ -1621,6 +1641,8 @@ func _parse_args() -> bool:
 			_blueprint_path = DEFAULT_BLUEPRINT_KEPLER
 		elif _active_planet == "mars":
 			_blueprint_path = DEFAULT_BLUEPRINT_MARS
+		elif _active_planet == "moon":
+			_blueprint_path = DEFAULT_BLUEPRINT_MOON
 		else:
 			_blueprint_path = DEFAULT_BLUEPRINT_EARTH
 

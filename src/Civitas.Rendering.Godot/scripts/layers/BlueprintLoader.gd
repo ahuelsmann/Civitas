@@ -64,6 +64,17 @@ const MARS_BIOME_LABELS := {
 	"saltFlats": ["Regolith-Staubbecken", "Ochre Regolith Basin"],
 }
 
+const MOON_BIOME_LABELS := {
+	"volcanicCaldera": ["Tycho-Großkrater", "Tycho Major Impact Crater"],
+	"copperCrag": ["Einschlagskrater", "Sunken Impact Crater"],
+	"rockyMesa": ["Kraterwall-Kamm", "Crater Rim Massif"],
+	"basaltCliffs": ["Montes-Apenninus-Hochland", "Lunar Highland Ridge"],
+	"marbleOutcrop": ["Kraterstrahl-Auswurf", "Bright Crater-Ray Ejecta"],
+	"saltFlats": ["Mare-Basaltebene", "Lunar Mare Basalt Plain"],
+	"desertDunes": ["Silber-Regolith-Ebene", "Silver Regolith Plain"],
+	"goldHill": ["Helium-3-Regolith", "Lunar Regolith Shelf"],
+}
+
 const ELEVATION_LABELS := {
 	"l0Ocean": "Ozean (L0)",
 	"l1Lowland": "Tiefland (L1)",
@@ -239,6 +250,7 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 	tiles.clear()
 	tile_map.clear()
 	var mars_mode := is_mars()
+	var moon_mode := is_moon()
 	for t in bp.get("tiles", []):
 		if not (t is Dictionary):
 			continue
@@ -248,7 +260,7 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 		var center := hex_to_world(q, r)
 		var biome := str(t.get("biome", "ocean"))
 		var resource := str(t.get("resource", "none"))
-		var labels: Array = MARS_BIOME_LABELS.get(biome, BIOME_LABELS.get(biome, [biome, biome])) if mars_mode else BIOME_LABELS.get(biome, [biome, biome])
+		var labels: Array = MOON_BIOME_LABELS.get(biome, BIOME_LABELS.get(biome, [biome, biome])) if moon_mode else (MARS_BIOME_LABELS.get(biome, BIOME_LABELS.get(biome, [biome, biome])) if mars_mode else BIOME_LABELS.get(biome, [biome, biome]))
 		var res_labels: Array = RESOURCE_LABELS.get(resource, [resource, resource])
 
 		var entry := {
@@ -277,6 +289,12 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 func is_mars() -> bool:
 	var sid := str(style_profile.get("id", "")).to_lower()
 	return sid.contains("mars") or world_name.to_lower().contains("mars")
+
+
+func is_moon() -> bool:
+	var sid := str(style_profile.get("id", "")).to_lower()
+	var wn := world_name.to_lower()
+	return sid.contains("moon") or wn.contains("mond") or wn.contains("moon")
 
 
 func clear_asset_failures() -> void:

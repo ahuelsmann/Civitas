@@ -110,4 +110,50 @@ internal sealed class GalaxyBlueprintTests
             Assert.That(MarsWegCProfile.Instance.Water.WaveAmplitude, Is.EqualTo(0.0f));
         }
     }
+
+    [Test]
+    public void Cosmos125HasVariedStarsBinarySystemsSpaceResourcesAndLandableMoon()
+    {
+        GalaxyMapBlueprint galaxy = GalaxyBlueprintGenerator.CreateCanonicalCivitasGalaxy();
+        StarSystemBlueprint sol = galaxy.Systems.Single(s => s.Id == "sol");
+        StarSystemBlueprint kepler = galaxy.Systems.Single(s => s.Id == "kepler");
+        StarSystemBlueprint antares = galaxy.Systems.Single(s => s.Id == "antares");
+        StarSystemBlueprint centauri = galaxy.Systems.Single(s => s.Id == "centauri");
+        PlanetBodyBlueprint earth = sol.Planets.Single(p => p.Id == "sol-earth");
+        MoonBlueprint moon = earth.Moons!.Single(m => m.Id == "sol-moon");
+
+        using (Assert.EnterMultipleScope())
+        {
+            // Varied star colors, sizes & binary star systems
+            Assert.That(antares.SpectralKind, Is.EqualTo(StarSpectralKind.RedSupergiant));
+            Assert.That(antares.StarRadius, Is.GreaterThanOrEqualTo(1.9f));
+            Assert.That(centauri.SpectralKind, Is.EqualTo(StarSpectralKind.BinaryCyanViolet));
+            Assert.That(centauri.IsBinary, Is.True);
+            Assert.That(galaxy.Systems.Select(s => s.SpectralKind).Distinct().Count(), Is.GreaterThanOrEqualTo(6));
+
+            // Asteroid belt & comets
+            Assert.That(sol.AsteroidBeltInnerRadius, Is.GreaterThan(17.2f));
+            Assert.That(sol.AsteroidBeltOuterRadius, Is.LessThan(23.2f));
+            Assert.That(sol.CometCount, Is.GreaterThanOrEqualTo(1));
+
+            // GalCiv IV 3D Space Resources in Sol & Kepler
+            Assert.That(sol.SpaceResources, Is.Not.Null);
+            Assert.That(sol.SpaceResources!, Has.Count.GreaterThanOrEqualTo(3));
+            Assert.That(sol.SpaceResources!.Any(r => r.Kind == SpaceResourceKind.DurantiumAsteroids), Is.True);
+            Assert.That(sol.SpaceResources!.Any(r => r.Kind == SpaceResourceKind.AntimatterCloud), Is.True);
+            Assert.That(kepler.SpaceResources, Is.Not.Null);
+            Assert.That(kepler.SpaceResources!, Has.Count.GreaterThanOrEqualTo(3));
+            Assert.That(kepler.SpaceResources!.Any(r => r.Kind == SpaceResourceKind.PromethionNebula), Is.True);
+
+            // Landable Earth Moon
+            Assert.That(moon.Name, Is.EqualTo("Mond"));
+            Assert.That(moon.CanLand, Is.True);
+            Assert.That(moon.SurfaceBlueprintId, Is.EqualTo("moon"));
+
+            // MoonWegCProfile registered
+            Assert.That(GraphicStyleProfiles.FindById("moon-wegc"), Is.SameAs(MoonWegCProfile.Instance));
+            Assert.That(MoonWegCProfile.Instance.Water.EnableCaustics, Is.False);
+            Assert.That(MoonWegCProfile.Instance.Atmosphere.FogDensity, Is.EqualTo(0.0f));
+        }
+    }
 }

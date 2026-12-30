@@ -5,7 +5,7 @@ namespace Civitas.Rendering.Contracts.Space;
 /// <summary>
 /// Deterministic generator for the canonical Civitas 3 spiral galaxy blueprint.
 /// </summary>
-public static class GalaxyBlueprintGenerator
+public static partial class GalaxyBlueprintGenerator
 {
     public const int CanonicalSeed = 2026114;
 
@@ -110,6 +110,23 @@ public static class GalaxyBlueprintGenerator
                 _ => CreateProceduralPlanets(starSeed.Id, starSeed.Name, starSeed.PlanetCount, ref state),
             };
 
+            bool isBinary = starSeed.Spectral == StarSpectralKind.BinaryCyanViolet;
+            IReadOnlyList<SpaceResourceBlueprint> resources = starSeed.Id switch
+            {
+                "sol" => CreateSolSpaceResources(),
+                "kepler" => CreateKeplerSpaceResources(),
+                _ when starSeed.Spectral == StarSpectralKind.Wormhole => [],
+                _ => CreateProceduralSpaceResources(starSeed.Id, starSeed.Name, ref state),
+            };
+
+            (float beltInner, float beltOuter, int cometCount) = starSeed.Id switch
+            {
+                "sol" => (19.3f, 21.4f, 2),
+                "kepler" => (15.2f, 17.0f, 1),
+                _ when starSeed.Spectral == StarSpectralKind.Wormhole => (0.0f, 0.0f, 0),
+                _ => (24.5f + NextUnitFloat(ref state) * 4.5f, 26.8f + NextUnitFloat(ref state) * 4.5f, 1 + NextIndex(ref state, 2)),
+            };
+
             systems.Add(new StarSystemBlueprint(
                 Id: starSeed.Id,
                 Name: starSeed.Name,
@@ -121,7 +138,12 @@ public static class GalaxyBlueprintGenerator
                 RingAccent: starSeed.RingAccent,
                 DescriptionDe: starSeed.DescriptionDe,
                 DescriptionEn: starSeed.DescriptionEn,
-                Planets: planets));
+                Planets: planets,
+                SpaceResources: resources,
+                IsBinary: isBinary,
+                AsteroidBeltInnerRadius: MathF.Round(beltInner, 2),
+                AsteroidBeltOuterRadius: MathF.Round(beltOuter, 2),
+                CometCount: cometCount));
         }
 
         IReadOnlyList<StarLaneBlueprint> lanes = BuildConstellationLanes(systems);
@@ -147,6 +169,8 @@ public static class GalaxyBlueprintGenerator
             StarSpectralKind.OrangeK,
             StarSpectralKind.BlueWhiteB,
             StarSpectralKind.RedDwarfM,
+            StarSpectralKind.RedSupergiant,
+            StarSpectralKind.BinaryCyanViolet,
         ];
         string[] accents = ["none", "none", "cyan", "emerald", "violet", "amber"];
 
@@ -156,10 +180,18 @@ public static class GalaxyBlueprintGenerator
                 ? OuterSpiralStarIds[i]
                 : $"sector-{i + 1:D2}";
             string starName = id.ToUpperInvariant();
-            StarSpectralKind spectral = spectralPool[NextIndex(ref state, spectralPool.Length)];
-            string accent = accents[NextIndex(ref state, accents.Length)];
+            StarSpectralKind spectral = id == "betelgeuse"
+                ? StarSpectralKind.RedSupergiant
+                : (id == "castor" ? StarSpectralKind.BinaryCyanViolet : spectralPool[NextIndex(ref state, spectralPool.Length)]);
+            string accent = id == "betelgeuse" ? "amber" : accents[NextIndex(ref state, accents.Length)];
             int planetCount = 3 + NextIndex(ref state, 3);
-            float starRadius = 0.96f + NextUnitFloat(ref state) * 0.36f;
+            float starRadius = spectral switch
+            {
+                StarSpectralKind.RedSupergiant => 1.88f + NextUnitFloat(ref state) * 0.24f,
+                StarSpectralKind.BlueWhiteB => 1.36f + NextUnitFloat(ref state) * 0.28f,
+                StarSpectralKind.RedDwarfM => 0.78f + NextUnitFloat(ref state) * 0.18f,
+                _ => 1.02f + NextUnitFloat(ref state) * 0.34f,
+            };
 
             // Place along 3 spiral arms with minimum spacing from existing systems
             int arm = i % 3;
@@ -223,24 +255,24 @@ public static class GalaxyBlueprintGenerator
         return
         [
             // Arm 1 (South-West -> West -> North-West) — Sol Sector (Cyan)
-            new("sol", "SOL", StarSpectralKind.YellowG, -15.5f, 0.3f, 15.0f, 1.35f, "cyan", 8,
-                "Heimatsystem der Menschheit mit der blauen Erde und den Gasriesen.",
-                "Humanity's home system with temperate Earth and outer gas giants."),
-            new("proxima", "PROXIMA", StarSpectralKind.RedDwarfM, -24.5f, -0.4f, 19.5f, 0.92f, "cyan", 3,
-                "Nächster Nachbarstern im Sol-Sektor mit felsigen inneren Welten.",
-                "Nearest neighbor in the Sol sector with rocky inner worlds."),
-            new("sirius", "SIRIUS", StarSpectralKind.BlueWhiteB, -26.0f, 0.5f, 9.0f, 1.28f, "cyan", 4,
-                "Strahlender Doppelstern am Rand des Orion-Spiralarms.",
-                "Radiant blue-white beacon along the Orion spiral arm."),
-            new("orion", "ORION", StarSpectralKind.BlueWhiteB, -35.5f, -0.6f, 13.5f, 1.30f, "cyan", 5,
+            new("sol", "SOL", StarSpectralKind.YellowG, -15.5f, 0.3f, 15.0f, 1.38f, "cyan", 8,
+                "Heimatsystem der Menschheit mit der blauen Erde, dem landbaren Mond, Mars und dem Asteroidengürtel.",
+                "Humanity's home system with temperate Earth, landable Moon, Mars, and the main asteroid belt."),
+            new("proxima", "PROXIMA", StarSpectralKind.RedDwarfM, -24.5f, -0.4f, 19.5f, 0.78f, "cyan", 3,
+                "Nächster Nachbarstern im Sol-Sektor — kompakter Roter Zwerg mit felsigen inneren Welten.",
+                "Nearest neighbor in the Sol sector — compact red dwarf with rocky inner worlds."),
+            new("sirius", "SIRIUS", StarSpectralKind.BlueWhiteB, -26.0f, 0.5f, 9.0f, 1.52f, "cyan", 4,
+                "Strahlender Saphir-Riese am Rand des Orion-Spiralarms.",
+                "Radiant sapphire blue-white beacon along the Orion spiral arm."),
+            new("orion", "ORION", StarSpectralKind.BlueWhiteB, -35.5f, -0.6f, 13.5f, 1.46f, "cyan", 5,
                 "Sternenreiche Nebelregion mit ressourcenreichen Gasplaneten.",
                 "Nebula-rich star system with resource-bearing gas giants."),
             new("ceti", "CETI", StarSpectralKind.YellowG, -35.0f, 0.2f, 2.5f, 1.12f, "none", 4,
                 "Ruhiger Gelber Zwerg mit aussichtsreichen Ozeanwelten.",
                 "Calm yellow dwarf with promising ocean worlds."),
-            new("rigel", "RIGEL", StarSpectralKind.BlueWhiteB, -42.5f, 0.8f, -4.0f, 1.36f, "none", 3,
-                "Blauer Überriese am äußeren westlichen Spiralarm.",
-                "Blue supergiant anchoring the outer western spiral arm."),
+            new("rigel", "RIGEL", StarSpectralKind.BlueWhiteB, -42.5f, 0.8f, -4.0f, 1.72f, "none", 3,
+                "Gigantischer Saphir-Blauer Überriese am äußeren westlichen Spiralarm.",
+                "Colossal sapphire blue supergiant anchoring the outer western spiral arm."),
             new("capella", "CAPELLA", StarSpectralKind.YellowG, -29.0f, -0.3f, -7.5f, 1.18f, "violet", 4,
                 "Goldenes Sternensystem am Übergang zum nördlichen Sektor.",
                 "Golden star system bridging the northern frontier."),
@@ -279,17 +311,17 @@ public static class GalaxyBlueprintGenerator
             new("draco", "DRACO", StarSpectralKind.RedDwarfM, 39.5f, -0.5f, 6.0f, 0.96f, "violet", 4,
                 "Roter Stern in einem alten, metallreichen Sternhaufen.",
                 "Red star inside an ancient metal-rich cluster."),
-            new("arcturus", "ARCTURUS", StarSpectralKind.OrangeK, 17.5f, 0.3f, 8.5f, 1.32f, "amber", 5,
-                "Leuchtender orangener Riese mit weiten Planetenbahnen.",
-                "Luminous orange giant with wide planetary orbits."),
-            new("antares", "ANTARES", StarSpectralKind.RedDwarfM, 28.5f, -0.6f, 13.5f, 1.35f, "amber", 4,
-                "Tiefroter Überriese im südöstlichen Sektor.",
-                "Deep crimson supergiant in the southeastern sector."),
+            new("arcturus", "ARCTURUS", StarSpectralKind.OrangeK, 17.5f, 0.3f, 8.5f, 1.66f, "amber", 5,
+                "Leuchtender Bernstein-Oranger Riese mit weiten Planetenbahnen.",
+                "Luminous amber-orange giant with wide planetary orbits."),
+            new("antares", "ANTARES", StarSpectralKind.RedSupergiant, 28.5f, -0.6f, 13.5f, 2.04f, "amber", 4,
+                "Gigantischer Rubin-Karmesinroter Überriese im südöstlichen Sektor.",
+                "Colossal ruby-crimson red supergiant in the southeastern sector."),
 
             // Arm 3 (South-East -> South -> Inner Rim)
-            new("spica", "SPICA", StarSpectralKind.BlueWhiteB, 14.0f, 0.5f, 19.0f, 1.22f, "none", 3,
-                "Heißes Doppelsternsystem auf dem südlichen Bogen.",
-                "Hot binary star system along the southern arc."),
+            new("spica", "SPICA", StarSpectralKind.BinaryCyanViolet, 14.0f, 0.5f, 19.0f, 1.38f, "violet", 3,
+                "Leuchtendes Violett-Cyan-Doppelsternsystem auf dem südlichen Bogen.",
+                "Luminous violet-cyan binary star system along the southern arc."),
             new("regulus", "REGULUS", StarSpectralKind.BlueWhiteB, 4.5f, -0.4f, 15.0f, 1.18f, "none", 4,
                 "Südliches Kern-Tor zwischen Sol und Arcturus.",
                 "Southern core gateway between Sol and Arcturus."),
@@ -308,9 +340,9 @@ public static class GalaxyBlueprintGenerator
             new("phoenix", "PHOENIX", StarSpectralKind.RedDwarfM, -34.5f, 0.4f, 22.5f, 0.98f, "none", 2,
                 "Entlegener Roter Zwerg am südwestlichen Rand.",
                 "Remote red dwarf at the southwestern rim."),
-            new("centauri", "CENTAURI", StarSpectralKind.YellowG, -14.0f, -0.2f, 4.5f, 1.16f, "cyan", 4,
-                "Inneres Kern-Brückensystem nahe Sol.",
-                "Inner core-bridge system close to Sol."),
+            new("centauri", "CENTAURI", StarSpectralKind.BinaryCyanViolet, -14.0f, -0.2f, 4.5f, 1.34f, "cyan", 4,
+                "Strahlendes Cyan-Violett-Doppelsternsystem nahe Sol mit zwei kreisenden Sonnen.",
+                "Radiant cyan-violet binary star system close to Sol with twin orbiting suns."),
             new("cassiopeia", "CASSIOPEIA", StarSpectralKind.YellowG, -16.5f, 0.5f, -6.0f, 1.14f, "violet", 3,
                 "Leuchtender Wachtposten westlich des galaktischen Kerns.",
                 "Bright sentinel west of the galactic core."),
@@ -347,8 +379,10 @@ public static class GalaxyBlueprintGenerator
                 Moons:
                 [
                     new("sol-moon", "Mond", PlanetKind.BarrenRock, 1.35f, 1.25f, 45.0f, 0.24f,
-                        "Natürlicher Trabant der Erde mit dunklen Mare-Basaltebenen.",
-                        "Earth's natural satellite with ancient basalt maria."),
+                        "Landbarer Erdtrabant — 12×12 Mond-Oberfläche mit Mare-Basaltebenen, Tycho-Krater & Erdaufgang.",
+                        "Landable natural satellite — 12x12 lunar surface with basalt maria, Tycho crater & Earthrise.",
+                        CanLand: true,
+                        SurfaceBlueprintId: "moon"),
                 ]),
             new("sol-mars", "Mars", PlanetKind.DesertWorld, 17.2f, 0.16f, 212.0f, 0.66f, false, true, "mars",
                 "Rostrote Wüstenwelt — landbare 24×24 Weg-C-Oberfläche mit Olympus Mons, Valles Marineris & Polkappen.",

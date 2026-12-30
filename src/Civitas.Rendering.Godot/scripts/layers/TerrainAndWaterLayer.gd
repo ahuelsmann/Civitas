@@ -20,7 +20,9 @@ func build(parent: Node3D, loader: BlueprintLoader) -> bool:
 	if not _build_terrain(parent, loader):
 		return false
 	if loader.is_mars():
-		_build_mars_dry_horizon_skirt(parent)
+		_build_mars_dry_horizon_skirt(parent, false)
+	elif loader.is_moon():
+		_build_mars_dry_horizon_skirt(parent, true)
 	else:
 		_build_opaque_ssr_ocean(parent, loader)
 		_build_alpine_waterfall_cascades(parent, loader)
@@ -188,24 +190,51 @@ func _build_opaque_ssr_ocean(parent: Node3D, loader: BlueprintLoader) -> void:
 	parent.add_child(ocean_mi)
 
 
-func _build_mars_dry_horizon_skirt(parent: Node3D) -> void:
-	# Seamless wide Martian desert horizon skirt matching terrain ochre/sand wind-ripple & watercolor shader!
-	# Seated at y = 0.24 to meet the tapered 24x24 Mars perimeter (y = 0.25) with ZERO visible square border!
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(1200.0, 1200.0)
-	plane.subdivide_width = 16
-	plane.subdivide_depth = 16
+func _build_mars_dry_horizon_skirt(parent: Node3D, is_moon: bool = false) -> void:
+	# Seamless wide dry horizon skirt for Mars (ochre sand) or Moon (silver-grey lunar regolith)!
+	# On Moon, build a hollow frame outside the 12x12 bounds ([-41.5..41.5] x [-37.5..37.5]) so
+	# deep sunken impact crater bowls (y < 0.25) are NEVER intersected by the horizon skirt!
+	var mesh_to_use: Mesh
+	if is_moon:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var ix := 41.2
+		var iz := 37.2
+		var ox := 580.0
+		var oz := 580.0
+		# 4 outer strips (North, South, West, East) leaving the interior 12x12 crater zone completely open!
+		var quads := [
+			[Vector3(-ox, 0.0, -oz), Vector3(ox, 0.0, -oz), Vector3(ox, 0.0, -iz), Vector3(-ox, 0.0, -iz)], # North
+			[Vector3(-ox, 0.0, iz),  Vector3(ox, 0.0, iz),  Vector3(ox, 0.0, oz),  Vector3(-ox, 0.0, oz)],  # South
+			[Vector3(-ox, 0.0, -iz), Vector3(-ix, 0.0, -iz), Vector3(-ix, 0.0, iz), Vector3(-ox, 0.0, iz)], # West
+			[Vector3(ix, 0.0, -iz),  Vector3(ox, 0.0, -iz), Vector3(ox, 0.0, iz),  Vector3(ix, 0.0, iz)],   # East
+		]
+		for q in quads:
+			st.set_normal(Vector3.UP); st.add_vertex(q[0])
+			st.set_normal(Vector3.UP); st.add_vertex(q[1])
+			st.set_normal(Vector3.UP); st.add_vertex(q[2])
+			st.set_normal(Vector3.UP); st.add_vertex(q[0])
+			st.set_normal(Vector3.UP); st.add_vertex(q[2])
+			st.set_normal(Vector3.UP); st.add_vertex(q[3])
+		mesh_to_use = st.commit()
+	else:
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(1200.0, 1200.0)
+		plane.subdivide_width = 16
+		plane.subdivide_depth = 16
+		mesh_to_use = plane
 
 	mars_horizon_mat = ShaderMaterial.new()
 	mars_horizon_mat.shader = load("res://shaders/wegC_mars_horizon.gdshader")
-	mars_horizon_mat.set_shader_parameter("aerial_color", Color(0.80, 0.52, 0.38))
-	mars_horizon_mat.set_shader_parameter("aerial_strength", 0.48)
-	mars_horizon_mat.set_shader_parameter("cloud_shadow_opacity", 0.10)
-	mars_horizon_mat.set_shader_parameter("cloud_drift_speed", 0.28)
+	mars_horizon_mat.set_shader_parameter("aerial_color", Color(0.015, 0.02, 0.04) if is_moon else Color(0.80, 0.52, 0.38))
+	mars_horizon_mat.set_shader_parameter("aerial_strength", 0.0 if is_moon else 0.48)
+	mars_horizon_mat.set_shader_parameter("cloud_shadow_opacity", 0.0 if is_moon else 0.10)
+	mars_horizon_mat.set_shader_parameter("cloud_drift_speed", 0.0 if is_moon else 0.28)
+	mars_horizon_mat.set_shader_parameter("moon_mix", 1.0 if is_moon else 0.0)
 
 	var mi := MeshInstance3D.new()
-	mi.name = "MarsDryHorizonSkirt"
-	mi.mesh = plane
+	mi.name = "MoonDryHorizonSkirt" if is_moon else "MarsDryHorizonSkirt"
+	mi.mesh = mesh_to_use
 	mi.material_override = mars_horizon_mat
 	mi.position = Vector3(0.0, 0.25, 0.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
