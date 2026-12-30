@@ -1,4 +1,5 @@
 using Civitas.Rendering.Contracts.Assets;
+using Civitas.Rendering.Contracts.Catalog;
 using Civitas.Rendering.Contracts.Space;
 using Civitas.Rendering.Contracts.Styles;
 using Civitas.Rendering.Contracts.World;
@@ -134,6 +135,23 @@ if (requestedStyle is null && requestedOutput is null && requestedSize is null)
     GalaxyBlueprintSerializer.WriteToFile(galaxy, galaxyPath);
     Console.WriteLine(
         $"Exported '{galaxy.Name}' ({galaxy.Systems.Count} nodes, {galaxy.StarLanes.Count} star lanes) -> {galaxyPath}");
+
+    IReadOnlyList<string> catalogErrors = LandscapeArchetypeCatalog.ValidateAgainstManifest(manifest32x32Earth);
+    if (catalogErrors.Count > 0)
+    {
+        Console.Error.WriteLine("LandscapeArchetypeCatalog validation failed:");
+        foreach (string err in catalogErrors)
+        {
+            Console.Error.WriteLine($"  - {err}");
+        }
+
+        return 1;
+    }
+
+    string catalogPath = Path.Combine(defaultDataDir, "landscape_archetypes.json");
+    LandscapeArchetypeCatalog.WriteToFile(catalogPath);
+    Console.WriteLine(
+        $"Exported LandscapeArchetypeCatalog ({LandscapeArchetypeCatalog.All.Count} validated archetypes) -> {catalogPath}");
     return 0;
 }
 

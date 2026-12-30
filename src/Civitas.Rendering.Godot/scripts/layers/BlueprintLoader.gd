@@ -6,7 +6,26 @@ extends RefCounted
 # and loads package-bound heightmap + coast SDF + multi-river spline metadata (5x5, 12x12, 24x24).
 
 const BLUEPRINT_PATH := "res://data/showcase_32x32_wegC.json"
+const ARCHETYPE_CATALOG_PATH := "res://data/landscape_archetypes.json"
 const SUPPORTED_SCHEMA_VERSION := 1
+
+const FOREST_BIOMES_FALLBACK := {
+	"pineTaiga": true,
+	"oakForest": true,
+	"birchForest": true,
+	"mistySwamp": true,
+	"tropicalJungle": true,
+	"cherryBlossomGrove": true,
+	"crimsonMapleGrove": true,
+	"bambooGrove": true,
+	"mangroveDelta": true,
+	"orchardHillside": true,
+	"mixedForest": true,
+	"orchidRainforest": true,
+	"fernJungle": true,
+	"cypressSwamp": true,
+	"cedarHighland": true,
+}
 
 const BIOME_LABELS := {
 	"ocean": ["Ozean", "Ocean"],
@@ -196,6 +215,7 @@ var asset_manifest: Array[Dictionary] = []
 var asset_paths_by_id: Dictionary = {} # assetId -> "res://..."
 var asset_licenses_by_id: Dictionary = {} # assetId -> normalized allowed license
 var asset_failures: Array[String] = []
+var archetypes_by_id: Dictionary = {} # archetypeId -> Dictionary from landscape_archetypes.json
 var tiles: Array[Dictionary] = []
 var tile_map: Dictionary = {} # "q,r" -> Dictionary
 var river_path: Array[Vector2i] = []
@@ -279,6 +299,8 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 	if not _load_heightmap_metadata(blueprint_path):
 		return false
 
+	_load_landscape_archetypes()
+
 	tiles.clear()
 	tile_map.clear()
 	var mars_mode := is_mars()
@@ -292,8 +314,30 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 		var center := hex_to_world(q, r)
 		var biome := str(t.get("biome", "ocean"))
 		var resource := str(t.get("resource", "none"))
+		var raw_arch: Variant = t.get("archetypeId", null)
+		var archetype_id := "" if raw_arch == null else str(raw_arch).strip_edges()
 		var labels: Array = MOON_BIOME_LABELS.get(biome, BIOME_LABELS.get(biome, [biome, biome])) if moon_mode else (MARS_BIOME_LABELS.get(biome, BIOME_LABELS.get(biome, [biome, biome])) if mars_mode else BIOME_LABELS.get(biome, [biome, biome]))
 		var res_labels: Array = RESOURCE_LABELS.get(resource, [resource, resource])
+
+		var name_de := str(labels[0])
+		var name_en := str(labels[1])
+		var is_forest := bool(FOREST_BIOMES_FALLBACK.get(biome, false))
+		var prop_rules: Array = []
+		var is_custom_archetype := false
+
+		if not mars_mode and not moon_mode:
+			var base_arch: Variant = archetypes_by_id.get(biome, null)
+			if base_arch is Dictionary:
+				is_forest = bool((base_arch as Dictionary).get("isForestOrJungle", is_forest))
+			if not archetype_id.is_empty() and archetypes_by_id.has(archetype_id):
+				var arch_def: Dictionary = archetypes_by_id[archetype_id]
+				name_de = str(arch_def.get("displayNameDe", name_de))
+				name_en = str(arch_def.get("displayNameEn", name_en))
+				is_forest = bool(arch_def.get("isForestOrJungle", is_forest))
+				var raw_rules: Variant = arch_def.get("propRules", [])
+				if raw_rules is Array:
+					prop_rules = raw_rules as Array
+				is_custom_archetype = (archetype_id.to_lower() != biome.to_lower())
 
 		var entry := {
 			"q": q,
@@ -301,14 +345,18 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 			"cx": center.x,
 			"cz": center.y,
 			"biome": biome,
+			"archetype_id": archetype_id,
+			"is_custom_archetype": is_custom_archetype,
+			"is_forest": is_forest,
+			"prop_rules": prop_rules,
 			"elevation": str(t.get("elevation", "l1Lowland")),
 			"resource": resource,
 			"has_river": bool(t.get("hasRiver", false)),
 			"human_structures": int(t.get("humanStructureCount", 0)),
 			"height_offset": float(t.get("heightOffset", 0.0)),
 			"rotation_deg": float(t.get("rotationDegrees", 0.0)),
-			"name_de": str(labels[0]),
-			"name_en": str(labels[1]),
+			"name_de": name_de,
+			"name_en": name_en,
 			"res_de": str(res_labels[0]),
 			"res_en": str(res_labels[1]),
 		}
@@ -316,6 +364,29 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 		tile_map["%d,%d" % [q, r]] = entry
 
 	return true
+
+
+func _load_landscape_archetypes() -> void:
+	archetypes_by_id.clear()
+	if not FileAccess.file_exists(ARCHETYPE_CATALOG_PATH):
+		return
+	var raw_text := FileAccess.get_file_as_string(ARCHETYPE_CATALOG_PATH)
+	if raw_text.is_empty():
+		return
+	if raw_text.unicode_at(0) == 0xFEFF:
+		raw_text = raw_text.substr(1)
+	var parsed: Variant = JSON.parse_string(raw_text)
+	if not (parsed is Dictionary):
+		push_warning("[BlueprintLoader] Invalid JSON in %s" % ARCHETYPE_CATALOG_PATH)
+		return
+	var raw_list: Variant = (parsed as Dictionary).get("archetypes", [])
+	if not (raw_list is Array):
+		return
+	for item in (raw_list as Array):
+		if item is Dictionary:
+			var aid := str((item as Dictionary).get("id", "")).strip_edges()
+			if not aid.is_empty():
+				archetypes_by_id[aid] = item as Dictionary
 
 
 func is_mars() -> bool:

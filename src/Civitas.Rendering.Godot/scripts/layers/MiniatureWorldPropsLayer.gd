@@ -1000,6 +1000,11 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 		var cz := float(tile["cz"])
 		var q := int(tile["q"])
 		var r := int(tile["r"])
+		var prop_rules: Array = tile.get("prop_rules", [])
+		if bool(tile.get("is_custom_archetype", false)) and not prop_rules.is_empty():
+			_populate_archetype_prop_rules(rng, loader, cx, cz, prop_rules, is_32, is_24)
+			_populate_tile_resource(rng, loader, tile)
+			continue
 
 		match biome:
 			"oakForest":
@@ -1107,6 +1112,129 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 				_populate_edelweiss_meadow(rng, loader, cx, cz)
 
 		_populate_tile_resource(rng, loader, tile)
+
+
+func _resolve_prop_rule_style(asset_id: String) -> Array:
+	match asset_id:
+		"biome-oak-tree-a":
+			return ["oak_0", {"leaf": _mat_cache["oak_leaf"], "bark": _mat_cache["bark_oak"]}, true]
+		"biome-oak-tree-b":
+			return ["oak_1", {"leaf": _mat_cache["oak_leaf"], "bark": _mat_cache["bark_oak"]}, true]
+		"biome-birch-tree":
+			return ["birch", {"leaf": _mat_cache["birch_leaf"], "bark": _mat_cache["bark_birch"]}, true]
+		"biome-pine-tree":
+			return ["pine", {"leaf": _mat_cache["pine_leaf"], "bark": _mat_cache["bark_pine"]}, true]
+		"biome-jungle-canopy":
+			return ["jungle", {"leaf": _mat_cache["jungle_leaf"], "bark": _mat_cache["bark_oak"]}, true]
+		"biome-swamp-willow":
+			return ["willow", {"leaf": _mat_cache["swamp_leaf"], "bark": _mat_cache["bark_oak"]}, true]
+		"biome-palm-tropical":
+			return ["palm", {"leaf": _mat_cache["jungle_leaf"], "bark": _mat_cache["bark_oak"]}, false]
+		"biome-wheat-clump":
+			return ["wheat_stalk", {"*": wheat_material}, false]
+		"biome-wildflower-a":
+			return ["flower_warm", {"*": _mat_cache["flower_warm"]}, false]
+		"biome-wildflower-b":
+			return ["flower_pink", {"*": _mat_cache["flower_pink"]}, false]
+		"biome-grapevine":
+			return ["vine_trellis", {"*": _mat_cache["vine_green"]}, false]
+		"biome-fern-stylized":
+			return ["fern", {"*": _mat_cache["fern"]}, false]
+		"biome-cattail-reed":
+			return ["reed", {"*": _mat_cache["reed"]}, false]
+		"biome-lilypad-lotus":
+			return ["lilypad", {"*": _mat_cache["lilypad"]}, false]
+		"biome-glacier-spire":
+			return ["ice_spire", {"*": _mat_cache["ice_spire"]}, false]
+		"biome-gold-crystal":
+			return ["gold_crystal", {"*": _mat_cache["gold_crystal"]}, false]
+		"biome-gold-outcrop":
+			return ["gold_outcrop", {}, false]
+		"biome-boulder-stylized-a":
+			return ["boulder_stylized", {}, false]
+		"biome-boulder-mossy":
+			return ["boulder_mossy", {}, false]
+		"biome-boulder-namaqualand":
+			return ["namaqualand", {}, false]
+		"biome-coast-rocks-01", "biome-coast-rocks-02":
+			return ["coast_rock", {}, false]
+		"biome-heather-tuft":
+			return ["heather_tuft", {}, false]
+		"biome-edelweiss-alpine":
+			return ["edelweiss_alpine", {}, false]
+		"biome-cypress-swamp":
+			return ["cypress_swamp", {}, false]
+		"biome-ice-arch":
+			return ["ice_arch", {}, false]
+		_:
+			return [asset_id.replace("-", "_"), {}, false]
+
+
+func _populate_archetype_prop_rules(
+	rng: RandomNumberGenerator,
+	loader: BlueprintLoader,
+	cx: float,
+	cz: float,
+	prop_rules: Array,
+	is_32: bool,
+	is_24: bool
+) -> void:
+	var count_scale := 0.72 if is_32 else (0.85 if is_24 else 1.0)
+	for rule_var in prop_rules:
+		if not (rule_var is Dictionary):
+			continue
+		var rule: Dictionary = rule_var
+		var asset_id := str(rule.get("assetId", "")).strip_edges()
+		if asset_id.is_empty():
+			continue
+		var min_c := int(rule.get("minCount", 1))
+		var max_c := maxi(min_c, int(rule.get("maxCount", min_c)))
+		var raw_count := rng.randi_range(min_c, max_c)
+		var count := maxi(1, int(roundf(float(raw_count) * count_scale))) if raw_count > 0 else 0
+		if count <= 0:
+			continue
+
+		var scale_min := float(rule.get("scaleMin", 0.85))
+		var scale_max := maxf(scale_min, float(rule.get("scaleMax", 1.15)))
+		var target_h := float(rule.get("targetHeightMeters", 1.2))
+		var sink_m := float(rule.get("sinkMeters", 0.08))
+		var spread := float(rule.get("spreadRadius", 2.3))
+		var allow_water := bool(rule.get("allowOnWater", false))
+
+		var style_info := _resolve_prop_rule_style(asset_id)
+		var batch_key: String = style_info[0]
+		var mat_map: Dictionary = style_info[1]
+		var is_canopy_tree: bool = style_info[2]
+		var norm_s := _glb_norm_scale(loader, asset_id, target_h)
+
+		var placed: Array[Vector2] = []
+		var min_sep := 0.48 if is_canopy_tree else 0.28
+		for _attempt in range(count * 8):
+			if placed.size() >= count:
+				break
+			var ang := rng.randf_range(0.0, TAU)
+			var rad := sqrt(rng.randf()) * spread
+			var px := cx + cos(ang) * rad
+			var pz := cz + sin(ang) * rad
+			if not allow_water and loader.distance_to_river(px, pz) < 0.72:
+				continue
+			var py := loader.terrain_height(px, pz)
+			if not allow_water and py < 0.10:
+				continue
+			var ok := true
+			for prev in placed:
+				if prev.distance_to(Vector2(px, pz)) < min_sep:
+					ok = false
+					break
+			if not ok:
+				continue
+			placed.append(Vector2(px, pz))
+
+			var sc := norm_s * rng.randf_range(scale_min, scale_max)
+			var yaw := rng.randf_range(0.0, TAU)
+			var final_y := (WATER_Y + 0.015) if (allow_water and py < WATER_Y + 0.04) else (py - sink_m - _slope_sink(loader, px, pz, 0.28))
+			var scale_vec := Vector3(sc * rng.randf_range(1.12, 1.32), sc, sc * rng.randf_range(1.12, 1.32)) if is_canopy_tree else (Vector3.ONE * sc)
+			_queue_prop(batch_key, asset_id, _make_xform(Vector3(px, final_y, pz), yaw, scale_vec), mat_map)
 
 
 # --- Civitas Grand Visual Polish: Mars "Weniger ist mehr" Sweeping Open Desert (70-75% Breathing Room!) ---
@@ -2891,6 +3019,8 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 		rng.seed = 2026115
 		if not bunny_parts.is_empty():
 			for tile in loader.tiles:
+				if bool(tile.get("is_forest", false)):
+					continue
 				if tile["biome"] != "wildflowerMeadow" and tile["biome"] != "lavenderMeadow":
 					continue
 				if bunny_idx >= max_bunnies:
@@ -3140,6 +3270,8 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 		for tile in loader.tiles:
 			if agents.size() >= max_total:
 				break
+			if motion != "whale" and motion != "dragonfly" and bool(tile.get("is_forest", false)):
+				continue
 			var b: String = tile["biome"]
 			if not biomes.has(b):
 				continue

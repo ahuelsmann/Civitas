@@ -86,7 +86,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -99,7 +100,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -112,7 +114,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -125,7 +128,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.95,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -138,7 +142,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 1.2,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -151,7 +156,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.12,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -164,7 +170,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 1.18,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -177,7 +184,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.92,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -190,7 +198,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -203,7 +212,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -216,7 +226,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -229,7 +240,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -242,7 +254,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -255,7 +268,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -268,7 +282,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 1.15,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -281,7 +296,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 1.58,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -294,7 +310,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 1.28,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -307,7 +324,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 1.85,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -320,7 +338,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.78,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -333,7 +352,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 1.64,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -346,7 +366,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 1.16,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -359,7 +380,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.66,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -372,7 +394,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -385,7 +408,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -398,7 +422,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -411,7 +436,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -424,7 +450,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.68,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -437,7 +464,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.74,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -450,7 +478,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 1.44,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -463,7 +492,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.76,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -476,7 +506,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.52,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -489,7 +520,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.72,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -502,7 +534,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 1.5,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -515,7 +548,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.64,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -528,7 +562,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -541,7 +576,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -554,7 +590,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -567,7 +604,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.58,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -580,7 +618,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.86,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -593,7 +632,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.92,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -606,7 +646,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.56,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -619,7 +660,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.6,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -632,7 +674,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.42,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -645,7 +688,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.44,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -658,7 +702,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.5,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -671,7 +716,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.88,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -684,7 +730,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.96,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -697,7 +744,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -710,7 +758,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -723,7 +772,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.36,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -736,7 +786,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.38,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -749,7 +800,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.38,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -762,7 +814,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.4,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -775,7 +828,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.34,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -788,7 +842,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.38,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -801,7 +856,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.38,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -814,7 +870,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.36,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -827,7 +884,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.84,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -840,7 +898,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.92,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -853,7 +912,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -866,7 +926,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -879,7 +940,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.72,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -892,7 +954,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.76,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -905,7 +968,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.28,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -918,7 +982,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.34,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -931,7 +996,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.16,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -944,7 +1010,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.26,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -957,7 +1024,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.32,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -970,7 +1038,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.34,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -983,7 +1052,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.78,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -996,7 +1066,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1009,7 +1080,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1022,7 +1094,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1035,7 +1108,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1048,7 +1122,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1061,7 +1136,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.68,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1074,7 +1150,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.26,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1087,7 +1164,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1100,7 +1178,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1113,7 +1192,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1126,7 +1206,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.14,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1139,7 +1220,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.32,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1152,7 +1234,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1165,7 +1248,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1178,7 +1262,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1191,7 +1276,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1204,7 +1290,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1217,7 +1304,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1230,7 +1318,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.16,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1243,7 +1332,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1256,7 +1346,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.14,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1269,7 +1360,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.14,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1282,7 +1374,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1295,7 +1388,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1308,7 +1402,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.28,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1321,7 +1416,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1334,7 +1430,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1347,7 +1444,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1360,7 +1458,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.32,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1373,7 +1472,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.32,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1386,7 +1486,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.22,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1399,7 +1500,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1412,7 +1514,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1425,7 +1528,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.28,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1438,7 +1542,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1451,7 +1556,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1464,7 +1570,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.28,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1477,7 +1584,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1490,7 +1598,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1503,7 +1612,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1516,7 +1626,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.08,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1529,7 +1640,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.28,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1542,7 +1654,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.28,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1555,7 +1668,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1568,7 +1682,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.08,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1581,7 +1696,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.08,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1594,7 +1710,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1607,7 +1724,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.26,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1620,7 +1738,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1633,7 +1752,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1646,7 +1766,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1659,7 +1780,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1672,7 +1794,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1685,7 +1808,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 240
+      "rotationDegrees": 240,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1698,7 +1822,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 300
+      "rotationDegrees": 300,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1711,7 +1836,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1724,7 +1850,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1737,7 +1864,8 @@
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1750,7 +1878,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 60
+      "rotationDegrees": 60,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1763,7 +1892,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 120
+      "rotationDegrees": 120,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1776,7 +1906,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1789,7 +1920,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1802,7 +1934,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1815,7 +1948,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1828,7 +1962,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1841,7 +1976,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1854,7 +1990,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1867,7 +2004,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 180
+      "rotationDegrees": 180,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1880,7 +2018,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1893,7 +2032,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1906,7 +2046,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1919,7 +2060,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1932,7 +2074,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     },
     {
       "coord": {
@@ -1945,7 +2088,8 @@
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
-      "rotationDegrees": 0
+      "rotationDegrees": 0,
+      "archetypeId": null
     }
   ],
   "riverPath": [

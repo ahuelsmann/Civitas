@@ -24,6 +24,7 @@ const CameraAndHudLayerScript := preload("res://scripts/layers/CameraAndHudLayer
 const PlanetarySystemLayerScript := preload("res://scripts/layers/PlanetarySystemLayer.gd")
 const GalaxyMapLayerScript := preload("res://scripts/layers/GalaxyMapLayer.gd")
 const MinimalZoomHudScript := preload("res://scripts/layers/MinimalZoomHud.gd")
+const ResourceMedallionOverlayScript := preload("res://scripts/layers/ResourceMedallionOverlay.gd")
 const UndoRedoHistoryScript := preload("res://scripts/layers/UndoRedoHistory.gd")
 const CivitasAmbientAudioLayerScript := preload("res://scripts/layers/CivitasAmbientAudioLayer.gd")
 
@@ -68,6 +69,8 @@ var _cam_hud: RefCounted
 var _system_layer: RefCounted
 var _galaxy_layer: RefCounted
 var _zoom_hud: RefCounted
+var _resource_overlay: RefCounted
+var _resource_medallions_enabled: bool = true
 var _history: RefCounted
 var _audio: RefCounted
 var _is_applying_history: bool = false
@@ -208,11 +211,16 @@ func _ready() -> void:
 		Callable(self, "_toggle_dev_panel"),
 		Callable(self, "_cycle_season"),
 		Callable(self, "_cycle_weather"),
-		Callable(self, "_toggle_audio")
+		Callable(self, "_toggle_audio"),
+		Callable(self, "_toggle_resource_medallions")
 	)
 	_zoom_hud.set_audio_muted(_audio.is_muted())
 	if _show_dev_panel_arg:
 		_zoom_hud.set_dev_visible(true)
+
+	_resource_overlay = ResourceMedallionOverlayScript.new()
+	_resource_overlay.enabled = _resource_medallions_enabled
+	_resource_overlay.build(self, _loader, Callable(self, "_on_medallion_hex_clicked"))
 
 	_build_transition_overlay()
 
@@ -271,6 +279,9 @@ func _exit_tree() -> void:
 		_history = null
 	if _zoom_hud:
 		_zoom_hud.cleanup()
+	if _resource_overlay:
+		_resource_overlay.cleanup()
+		_resource_overlay = null
 	if _galaxy_layer:
 		_galaxy_layer.cleanup()
 	if _system_layer:
@@ -333,9 +344,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_G:
 				_toggle_hex_grid()
 				return
+			KEY_R:
+				if _active_layer == "surface":
+					_toggle_resource_medallions()
+				return
 			KEY_H:
 				if _zoom_hud and _zoom_hud.canvas:
-					_zoom_hud.set_visible(not _zoom_hud.canvas.visible)
+					var next_hud: bool = not bool(_zoom_hud.canvas.visible)
+					_zoom_hud.set_visible(next_hud)
+					if _resource_overlay:
+						_resource_overlay.set_layer_active(next_hud and _active_layer == "surface")
 				return
 
 	match _active_layer:
@@ -362,6 +380,8 @@ func _process(delta: float) -> void:
 				_props.update(_elapsed_time, _active_time == "day")
 			if _cam_hud:
 				_cam_hud.update(delta)
+				if _resource_overlay:
+					_resource_overlay.update(_cam_hud.cam, _cam_hud._current_dist)
 			_step_auto_cycles(delta)
 			if _wegC and _active_style == "tinyglade":
 				if _cam_hud:
@@ -412,6 +432,9 @@ func _switch_layer(layer_key: String, from_scroll_transition: bool = false) -> v
 	var is_galaxy := (norm == "galaxy")
 
 	_set_surface_active(is_surface)
+	if _resource_overlay:
+		var hud_vis: bool = true if (_zoom_hud == null or _zoom_hud.canvas == null) else bool(_zoom_hud.canvas.visible)
+		_resource_overlay.set_layer_active(is_surface and hud_vis)
 	if _system_layer:
 		_system_layer.set_active(is_system)
 	if _galaxy_layer:
@@ -558,6 +581,9 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 
 	if _cam_hud:
 		_cam_hud.reconfigure_for_loader(_loader, _terrain_water.terrain_mat)
+	if _resource_overlay:
+		_resource_overlay.rebuild_for_loader(_loader)
+		_resource_overlay.clear_selected_hex()
 
 	_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon")
 	return true
@@ -596,6 +622,25 @@ func _toggle_audio() -> void:
 		_zoom_hud.show_toast("Audio: AUS" if muted else "Audio: AN (dezent)")
 		if _zoom_hud.is_dev_visible():
 			_refresh_dev_panel()
+
+
+func _toggle_resource_medallions() -> void:
+	if _active_layer != "surface":
+		return
+	_resource_medallions_enabled = not _resource_medallions_enabled
+	if _resource_overlay:
+		_resource_overlay.set_enabled(_resource_medallions_enabled)
+		if _resource_medallions_enabled and _cam_hud:
+			_resource_overlay.update(_cam_hud.cam, _cam_hud._current_dist)
+	_refresh_surface_hud()
+	if _zoom_hud:
+		_zoom_hud.show_toast("Ressourcen-Medaillons: AN" if _resource_medallions_enabled else "Ressourcen-Medaillons: AUS")
+
+
+func _on_medallion_hex_clicked(q: int, r: int) -> void:
+	if _active_layer != "surface" or _cam_hud == null:
+		return
+	_cam_hud.select_hex(q, r)
 
 
 func _sync_audio_context() -> void:
@@ -1091,7 +1136,8 @@ func _refresh_surface_hud() -> void:
 	_zoom_hud.set_layer_state(
 		"surface", _active_planet, title, grid_on,
 		_active_time, _active_season, _active_weather,
-		show_time_auto, show_season_auto, show_weather_auto
+		show_time_auto, show_season_auto, show_weather_auto,
+		_resource_medallions_enabled
 	)
 
 	if _cam_hud and not _cam_hud._selected_tile.is_empty():
@@ -1139,6 +1185,8 @@ func _on_surface_hex_selected(tile: Dictionary) -> void:
 	if _zoom_hud == null or _active_layer != "surface" or _loader == null:
 		return
 	var hex_vec := Vector2i(int(tile.get("q", 0)), int(tile.get("r", 0)))
+	if _resource_overlay:
+		_resource_overlay.set_selected_hex(hex_vec.x, hex_vec.y)
 	if not _is_applying_history and (not _has_recorded_hex or hex_vec != _last_recorded_hex):
 		var before_hex := _capture_history_state()
 		before_hex["hex_selected"] = _has_recorded_hex
@@ -1809,6 +1857,10 @@ func _parse_args() -> bool:
 			_active_preset_arg = arg.substr("--preset=".length()).strip_edges().to_lower()
 		elif arg.begins_with("--select-hex="):
 			_select_hex_arg = arg.substr("--select-hex=".length()).strip_edges()
+		elif arg.begins_with("--resources=") or arg.begins_with("--medallions="):
+			var eq_idx := arg.find("=")
+			var r_val := arg.substr(eq_idx + 1).strip_edges().to_lower()
+			_resource_medallions_enabled = not (r_val == "off" or r_val == "false" or r_val == "0" or r_val == "aus")
 		elif arg == "--dev-panel":
 			_show_dev_panel_arg = true
 		elif arg.begins_with("--blueprint="):

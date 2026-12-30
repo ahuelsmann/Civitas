@@ -24,6 +24,7 @@ var _btn_time: Button
 var _btn_season: Button
 var _btn_weather: Button
 var _btn_grid: Button
+var _btn_resources: Button
 var _btn_audio: Button
 var _btn_dev: Button
 var _hint_label: Label
@@ -65,10 +66,12 @@ var _active_time: String = "day"
 var _active_season: String = "summer"
 var _active_weather: String = "clear"
 var _hex_grid_on: bool = false
+var _resources_on: bool = true
 
 var _on_layer_requested: Callable
 var _on_planet_requested: Callable
 var _on_grid_toggled: Callable
+var _on_resources_toggled: Callable
 var _on_time_cycled: Callable
 var _on_season_cycled: Callable
 var _on_weather_cycled: Callable
@@ -87,11 +90,13 @@ func build(
 	on_dev_toggled: Callable = Callable(),
 	on_season_cycled: Callable = Callable(),
 	on_weather_cycled: Callable = Callable(),
-	on_audio_toggled: Callable = Callable()
+	on_audio_toggled: Callable = Callable(),
+	on_resources_toggled: Callable = Callable()
 ) -> void:
 	_on_layer_requested = on_layer_requested
 	_on_planet_requested = on_planet_requested
 	_on_grid_toggled = on_grid_toggled
+	_on_resources_toggled = on_resources_toggled
 	_on_inspector_action = on_inspector_action
 	_on_time_cycled = on_time_cycled
 	_on_dev_toggled = on_dev_toggled
@@ -121,11 +126,13 @@ func set_layer_state(
 	weather_mode: String = "clear",
 	time_auto: bool = false,
 	season_auto: bool = false,
-	weather_auto: bool = false
+	weather_auto: bool = false,
+	resources_on: bool = true
 ) -> void:
 	_active_layer = layer_key
 	_active_planet = planet_key
 	_hex_grid_on = hex_grid_on
+	_resources_on = resources_on
 	_active_time = time_mode
 	_active_season = season_mode
 	_active_weather = weather_mode
@@ -150,6 +157,10 @@ func set_layer_state(
 			_btn_grid.text = "[G] Linien: AN" if hex_grid_on else "[G] Linien: AUS"
 		_:
 			_btn_grid.text = "[G] Hex-Gitter: AN" if hex_grid_on else "[G] Hex-Gitter: AUS"
+	if _btn_resources:
+		_btn_resources.visible = (layer_key == "surface")
+		_btn_resources.text = "[R] Ressourcen: AN" if resources_on else "[R] Ressourcen: AUS"
+		_apply_pill_style(_btn_resources, resources_on)
 	_update_time_button(time_mode, time_auto)
 	_update_season_button(season_mode, season_auto)
 	_update_weather_button(weather_mode, weather_auto)
@@ -162,11 +173,11 @@ func set_layer_state(
 
 	match layer_key:
 		"surface":
-			_hint_label.text = "LMB Orbit · Scroll Zoom-Maus (Ebenen-Übergang) · WASD Pan · Klick Hex"
+			_hint_label.text = "LMB Orbit · Scroll Zoom · WASD · Klick Hex"
 		"system":
-			_hint_label.text = "LMB Orbit · Scroll Zoom (Ebenen-Übergang) · Klick Planet · Doppelklick Landen"
+			_hint_label.text = "LMB Orbit · Scroll Zoom · Klick Planet · Doppelklick Landen"
 		"galaxy":
-			_hint_label.text = "LMB Orbit · Shift+LMB Pan · Scroll Zoom (Ebenen-Übergang) · Klick System"
+			_hint_label.text = "LMB Orbit · Shift+LMB Pan · Scroll Zoom · Klick System"
 
 
 func set_inspector(title_text: String, body_text: String, action_text: String = "") -> void:
@@ -494,6 +505,14 @@ func _build_top_bar() -> void:
 	# Layer-aware [G] overlay toggle (Hex-Gitter / Planetenbahnen / Sternen-Linien)
 	_btn_grid = _make_button("[G] Hex-Gitter: AUS", func() -> void: _on_grid_toggled.call())
 	hbox.add_child(_btn_grid)
+
+	# Surface-only [R] Resource Medallions overlay toggle (Civitas #127)
+	_btn_resources = _make_button("[R] Ressourcen: AN", func() -> void:
+		if _on_resources_toggled.is_valid():
+			_on_resources_toggled.call()
+	)
+	_apply_pill_style(_btn_resources, _resources_on)
+	hbox.add_child(_btn_resources)
 
 	# Quick [M] Audio mute toggle
 	_btn_audio = _make_button("[M] Audio: AN", func() -> void:

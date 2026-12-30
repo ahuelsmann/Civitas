@@ -1,0 +1,3860 @@
+﻿{
+  "schemaVersion": 1,
+  "count": 107,
+  "archetypes": [
+    {
+      "id": "ocean",
+      "displayNameDe": "Ozean",
+      "displayNameEn": "Ocean",
+      "climateZone": "Marine",
+      "baseBiomeFallback": "ocean",
+      "elevation": "l0Ocean",
+      "soilTintHex": "#1B5C78",
+      "isForestOrJungle": false,
+      "propRules": [],
+      "preferredResources": [
+        "fishShoal",
+        "tuna"
+      ]
+    },
+    {
+      "id": "snowGlacier",
+      "displayNameDe": "Schnee-Gletscher",
+      "displayNameEn": "Snow Glacier",
+      "climateZone": "Polar",
+      "baseBiomeFallback": "snowGlacier",
+      "elevation": "l2Highland",
+      "soilTintHex": "#DCE8F2",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-glacier-spire",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.85,
+          "scaleMax": 1.35,
+          "targetHeightMeters": 2.2,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-stylized-a",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.7,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.85,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "alpineMountain",
+      "displayNameDe": "Alpengipfel",
+      "displayNameEn": "Alpine Mountain Peak",
+      "climateZone": "Alpine",
+      "baseBiomeFallback": "alpineMountain",
+      "elevation": "l3Alpine",
+      "soilTintHex": "#868D94",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "geology-alpine-massif-a",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.9,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 3.8,
+          "sinkMeters": 0.25,
+          "spreadRadius": 1.6,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-pine-tree",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.75,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 1.6,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "marble",
+        "silver",
+        "diamonds"
+      ]
+    },
+    {
+      "id": "pineTaiga",
+      "displayNameDe": "Tannen-Taiga",
+      "displayNameEn": "Pine Taiga Forest",
+      "climateZone": "Boreal",
+      "baseBiomeFallback": "pineTaiga",
+      "elevation": "l2Highland",
+      "soilTintHex": "#4C6047",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-pine-tree",
+          "minCount": 6,
+          "maxCount": 9,
+          "scaleMin": 0.92,
+          "scaleMax": 1.38,
+          "targetHeightMeters": 2.3,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-mossy",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.7,
+          "scaleMax": 1,
+          "targetHeightMeters": 0.7,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "oakForest",
+      "displayNameDe": "Smaragd-Eichenwald",
+      "displayNameEn": "Emerald Oak Forest",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "oakForest",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#4B683B",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-a",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.92,
+          "scaleMax": 1.36,
+          "targetHeightMeters": 2.4,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-oak-tree-b",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.88,
+          "scaleMax": 1.28,
+          "targetHeightMeters": 2.2,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-fern-stylized",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.7,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.45,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "truffles"
+      ]
+    },
+    {
+      "id": "birchForest",
+      "displayNameDe": "Herbst-Birkenwald",
+      "displayNameEn": "Autumn Birch Forest",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "birchForest",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#7A7442",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-birch-tree",
+          "minCount": 6,
+          "maxCount": 9,
+          "scaleMin": 0.9,
+          "scaleMax": 1.34,
+          "targetHeightMeters": 2.3,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-fern-stylized",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.7,
+          "scaleMax": 1,
+          "targetHeightMeters": 0.42,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "wildflowerMeadow",
+      "displayNameDe": "Blumenwiese",
+      "displayNameEn": "Wildflower Meadow",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#6D8C42",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-wildflower-a",
+          "minCount": 7,
+          "maxCount": 11,
+          "scaleMin": 0.8,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.42,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-wildflower-b",
+          "minCount": 5,
+          "maxCount": 9,
+          "scaleMin": 0.8,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.4,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey"
+      ]
+    },
+    {
+      "id": "goldenWheat",
+      "displayNameDe": "Goldenes Weizenfeld",
+      "displayNameEn": "Golden Wheat Field",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "goldenWheat",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#A98A42",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-wheat-clump",
+          "minCount": 12,
+          "maxCount": 18,
+          "scaleMin": 0.85,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 0.62,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "wildWheat"
+      ]
+    },
+    {
+      "id": "crystalPond",
+      "displayNameDe": "Kristall-Teich",
+      "displayNameEn": "Crystal Pond",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "crystalPond",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#4D7C72",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-lilypad-lotus",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.8,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.22,
+          "sinkMeters": 0.01,
+          "spreadRadius": 1.8,
+          "allowOnWater": true
+        },
+        {
+          "assetId": "biome-cattail-reed",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.85,
+          "scaleMax": 1.15,
+          "targetHeightMeters": 0.75,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "mistySwamp",
+      "displayNameDe": "Nebel-Sumpf",
+      "displayNameEn": "Misty Swamp",
+      "climateZone": "Wetland",
+      "baseBiomeFallback": "mistySwamp",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#455844",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-swamp-willow",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.9,
+          "scaleMax": 1.28,
+          "targetHeightMeters": 2.2,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-cattail-reed",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.85,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.78,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "tropicalJungle",
+      "displayNameDe": "Tropen-Dschungel",
+      "displayNameEn": "Tropical Jungle",
+      "climateZone": "Tropical",
+      "baseBiomeFallback": "tropicalJungle",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#3B5E34",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-jungle-canopy",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.94,
+          "scaleMax": 1.38,
+          "targetHeightMeters": 2.7,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-fern-lod",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.8,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.65,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "spices",
+        "cocoa"
+      ]
+    },
+    {
+      "id": "rockyMesa",
+      "displayNameDe": "Fels-Canyon",
+      "displayNameEn": "Rocky Mesa",
+      "climateZone": "Arid",
+      "baseBiomeFallback": "rockyMesa",
+      "elevation": "l2Highland",
+      "soilTintHex": "#9B6244",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "geology-mesa-cliff-a",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.88,
+          "scaleMax": 1.16,
+          "targetHeightMeters": 2.6,
+          "sinkMeters": 0.2,
+          "spreadRadius": 1.8,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-namaqualand",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.75,
+          "scaleMax": 1.15,
+          "targetHeightMeters": 0.95,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "copper"
+      ]
+    },
+    {
+      "id": "desertDunes",
+      "displayNameDe": "Goldene Sandd\u00FCnen",
+      "displayNameEn": "Golden Desert Dunes",
+      "climateZone": "Arid",
+      "baseBiomeFallback": "desertDunes",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#C8A66A",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-boulder-namaqualand",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.65,
+          "scaleMax": 0.95,
+          "targetHeightMeters": 0.65,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "oil"
+      ]
+    },
+    {
+      "id": "desertOasis",
+      "displayNameDe": "Palmen-Oase",
+      "displayNameEn": "Palm Desert Oasis",
+      "climateZone": "Arid",
+      "baseBiomeFallback": "desertOasis",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#B89D64",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-palm-tropical",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.88,
+          "scaleMax": 1.26,
+          "targetHeightMeters": 2.4,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.1,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-cattail-reed",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.8,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.65,
+          "sinkMeters": 0.04,
+          "spreadRadius": 1.8,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "coastalCove",
+      "displayNameDe": "Goldene Sandbucht",
+      "displayNameEn": "Golden Coastal Cove",
+      "climateZone": "Coastal",
+      "baseBiomeFallback": "coastalCove",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#BFA97A",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-coast-rocks-01",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.75,
+          "scaleMax": 1.15,
+          "targetHeightMeters": 0.85,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-palm-tropical",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.85,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 2.1,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "crabs",
+        "pearls"
+      ]
+    },
+    {
+      "id": "goldHill",
+      "displayNameDe": "Goldader-H\u00FCgel",
+      "displayNameEn": "Gold Ore Hill",
+      "climateZone": "Highland",
+      "baseBiomeFallback": "goldHill",
+      "elevation": "l2Highland",
+      "soilTintHex": "#8E7E54",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-gold-outcrop",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.88,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 1.15,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-gold-crystal",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.8,
+          "scaleMax": 1.15,
+          "targetHeightMeters": 0.75,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "gold"
+      ]
+    },
+    {
+      "id": "wineHills",
+      "displayNameDe": "Sonniger Weinberg",
+      "displayNameEn": "Sunny Vineyard Slope",
+      "climateZone": "Mediterranean",
+      "baseBiomeFallback": "wineHills",
+      "elevation": "l2Highland",
+      "soilTintHex": "#7C8846",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-grapevine",
+          "minCount": 8,
+          "maxCount": 12,
+          "scaleMin": 0.88,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.85,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "wine"
+      ]
+    },
+    {
+      "id": "cherryBlossomGrove",
+      "displayNameDe": "Kirschbl\u00FCten-Hain",
+      "displayNameEn": "Wild Cherry-Blossom Grove",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "cherryBlossomGrove",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#7C8B52",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-a",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.9,
+          "scaleMax": 1.28,
+          "targetHeightMeters": 2.2,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-wildflower-b",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.8,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.38,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "silk"
+      ]
+    },
+    {
+      "id": "glacialLake",
+      "displayNameDe": "Gletscher-Bergsee",
+      "displayNameEn": "Glacial Highland Lake",
+      "climateZone": "Alpine",
+      "baseBiomeFallback": "glacialLake",
+      "elevation": "l2Highland",
+      "soilTintHex": "#7894A4",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-glacier-spire",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.75,
+          "scaleMax": 1.05,
+          "targetHeightMeters": 1.6,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-mossy",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.7,
+          "scaleMax": 1.05,
+          "targetHeightMeters": 0.75,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "coralLagoon",
+      "displayNameDe": "Korallen-Lagune",
+      "displayNameEn": "Turquoise Coral Lagoon",
+      "climateZone": "TropicalCoast",
+      "baseBiomeFallback": "coralLagoon",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#4CA6A8",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-coral-reef",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.85,
+          "scaleMax": 1.25,
+          "targetHeightMeters": 0.55,
+          "sinkMeters": 0.06,
+          "spreadRadius": 2.2,
+          "allowOnWater": true
+        }
+      ],
+      "preferredResources": [
+        "coralFish",
+        "pearls"
+      ]
+    },
+    {
+      "id": "marbleOutcrop",
+      "displayNameDe": "Marmor-Felswand",
+      "displayNameEn": "White Marble Outcrop",
+      "climateZone": "Highland",
+      "baseBiomeFallback": "marbleOutcrop",
+      "elevation": "l2Highland",
+      "soilTintHex": "#B8B8B2",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-boulder-stylized-a",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.9,
+          "scaleMax": 1.35,
+          "targetHeightMeters": 1.25,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "marble"
+      ]
+    },
+    {
+      "id": "copperCrag",
+      "displayNameDe": "Kupfer-Felsklippe",
+      "displayNameEn": "Copper \u0026 Iron Crag",
+      "climateZone": "Highland",
+      "baseBiomeFallback": "copperCrag",
+      "elevation": "l2Highland",
+      "soilTintHex": "#8A6248",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "res-copper-vein",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.88,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 1.1,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.1,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-namaqualand",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.75,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.85,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "copper"
+      ]
+    },
+    {
+      "id": "lavenderMeadow",
+      "displayNameDe": "Lavendel-Wiese",
+      "displayNameEn": "Lavender Meadow",
+      "climateZone": "Mediterranean",
+      "baseBiomeFallback": "lavenderMeadow",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#7A7488",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-wildflower-b",
+          "minCount": 10,
+          "maxCount": 14,
+          "scaleMin": 0.85,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.44,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey"
+      ]
+    },
+    {
+      "id": "crimsonMapleGrove",
+      "displayNameDe": "Herbst-Ahorn-Hain",
+      "displayNameEn": "Crimson Maple Grove",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "crimsonMapleGrove",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#7E5B3E",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-b",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.9,
+          "scaleMax": 1.3,
+          "targetHeightMeters": 2.3,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "acaciaSavanna",
+      "displayNameDe": "Akazien-Savanne",
+      "displayNameEn": "Acacia Savanna",
+      "climateZone": "Savanna",
+      "baseBiomeFallback": "acaciaSavanna",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#A89252",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-acacia-savanna",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.9,
+          "scaleMax": 1.3,
+          "targetHeightMeters": 2.2,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-wheat-clump",
+          "minCount": 4,
+          "maxCount": 7,
+          "scaleMin": 0.75,
+          "scaleMax": 1.05,
+          "targetHeightMeters": 0.48,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "ivory",
+        "spices"
+      ]
+    },
+    {
+      "id": "cottonPlains",
+      "displayNameDe": "Baumwoll-Ebene",
+      "displayNameEn": "Cotton Plains",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "cottonPlains",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#8E8F5C",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "res-cotton-bolls",
+          "minCount": 4,
+          "maxCount": 7,
+          "scaleMin": 0.85,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.52,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "cotton"
+      ]
+    },
+    {
+      "id": "bambooGrove",
+      "displayNameDe": "Bambus-Hain",
+      "displayNameEn": "Bamboo Grove",
+      "climateZone": "Subtropical",
+      "baseBiomeFallback": "bambooGrove",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#567442",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-bamboo-grove",
+          "minCount": 4,
+          "maxCount": 7,
+          "scaleMin": 0.9,
+          "scaleMax": 1.28,
+          "targetHeightMeters": 2.3,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "jade"
+      ]
+    },
+    {
+      "id": "sunflowerMeadow",
+      "displayNameDe": "Sonnenblumen-Wiese",
+      "displayNameEn": "Sunflower Meadow",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "sunflowerMeadow",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#8C8E40",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-sunflower-patch",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.88,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 0.92,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey"
+      ]
+    },
+    {
+      "id": "geyserBasin",
+      "displayNameDe": "Geysir-Thermalbecken",
+      "displayNameEn": "Geyser Thermal Basin",
+      "climateZone": "Geothermal",
+      "baseBiomeFallback": "geyserBasin",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#8D8B7C",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-geyser-vent",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.85,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 1.15,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "basaltCliffs",
+      "displayNameDe": "Basalt-Klippen",
+      "displayNameEn": "Basalt Cliffs",
+      "climateZone": "Volcanic",
+      "baseBiomeFallback": "basaltCliffs",
+      "elevation": "l2Highland",
+      "soilTintHex": "#4D4F54",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-basalt-columns",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.88,
+          "scaleMax": 1.25,
+          "targetHeightMeters": 1.9,
+          "sinkMeters": 0.16,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "coal",
+        "obsidian"
+      ]
+    },
+    {
+      "id": "coralReefAtoll",
+      "displayNameDe": "Korallenriff-Atoll",
+      "displayNameEn": "Coral Reef Atoll",
+      "climateZone": "TropicalCoast",
+      "baseBiomeFallback": "coralReefAtoll",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#52A8A4",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-coral-reef",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.88,
+          "scaleMax": 1.25,
+          "targetHeightMeters": 0.6,
+          "sinkMeters": 0.06,
+          "spreadRadius": 2.3,
+          "allowOnWater": true
+        }
+      ],
+      "preferredResources": [
+        "pearls"
+      ]
+    },
+    {
+      "id": "mangroveDelta",
+      "displayNameDe": "Mangroven-Delta",
+      "displayNameEn": "Mangrove Delta",
+      "climateZone": "TropicalCoast",
+      "baseBiomeFallback": "mangroveDelta",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#4C6446",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-mangrove-roots",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.88,
+          "scaleMax": 1.24,
+          "targetHeightMeters": 1.9,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.3,
+          "allowOnWater": true
+        }
+      ],
+      "preferredResources": [
+        "crabs"
+      ]
+    },
+    {
+      "id": "saltFlats",
+      "displayNameDe": "Salzpfanne",
+      "displayNameEn": "Salt Flats",
+      "climateZone": "Arid",
+      "baseBiomeFallback": "saltFlats",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#D2CFC4",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "res-salt-crystals",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.82,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.65,
+          "sinkMeters": 0.06,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "salt",
+        "oil"
+      ]
+    },
+    {
+      "id": "volcanicCaldera",
+      "displayNameDe": "Vulkan-Caldera",
+      "displayNameEn": "Volcanic Caldera",
+      "climateZone": "Volcanic",
+      "baseBiomeFallback": "volcanicCaldera",
+      "elevation": "l3Alpine",
+      "soilTintHex": "#3C3634",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-volcanic-caldera",
+          "minCount": 1,
+          "maxCount": 1,
+          "scaleMin": 0.95,
+          "scaleMax": 1.08,
+          "targetHeightMeters": 3.4,
+          "sinkMeters": 0.25,
+          "spreadRadius": 0.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-basalt-columns",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.8,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 1.4,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "obsidian",
+        "diamonds"
+      ]
+    },
+    {
+      "id": "orchardHillside",
+      "displayNameDe": "Streuobst-H\u00FCgel",
+      "displayNameEn": "Orchard Hillside",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "orchardHillside",
+      "elevation": "l2Highland",
+      "soilTintHex": "#6D8442",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-a",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.78,
+          "scaleMax": 1.05,
+          "targetHeightMeters": 1.85,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-wildflower-a",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.8,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.36,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey"
+      ]
+    },
+    {
+      "id": "chalkCliffs",
+      "displayNameDe": "Kreide-Klippen",
+      "displayNameEn": "Chalk Cliffs",
+      "climateZone": "Coastal",
+      "baseBiomeFallback": "chalkCliffs",
+      "elevation": "l2Highland",
+      "soilTintHex": "#C8C6BC",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-chalk-cliff",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.88,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 2,
+          "sinkMeters": 0.16,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "amber"
+      ]
+    },
+    {
+      "id": "mixedForest",
+      "displayNameDe": "Mischwald",
+      "displayNameEn": "Mixed Conifer \u0026 Deciduous Forest",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "mixedForest",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#526940",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-a",
+          "minCount": 3,
+          "maxCount": 4,
+          "scaleMin": 0.88,
+          "scaleMax": 1.26,
+          "targetHeightMeters": 2.2,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-pine-tree",
+          "minCount": 3,
+          "maxCount": 4,
+          "scaleMin": 0.88,
+          "scaleMax": 1.28,
+          "targetHeightMeters": 2.3,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-birch-tree",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.84,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 2.1,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "orchidRainforest",
+      "displayNameDe": "Orchideen-Regenwald",
+      "displayNameEn": "Orchid Rainforest",
+      "climateZone": "Tropical",
+      "baseBiomeFallback": "orchidRainforest",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#3D5E38",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-jungle-canopy",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.9,
+          "scaleMax": 1.3,
+          "targetHeightMeters": 2.6,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "flora-exotic-orchids",
+          "minCount": 4,
+          "maxCount": 7,
+          "scaleMin": 0.85,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.58,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "flora-liana-canopy",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.88,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 2.1,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "cocoa",
+        "spices"
+      ]
+    },
+    {
+      "id": "fernJungle",
+      "displayNameDe": "Riesenfarn-Dschungel",
+      "displayNameEn": "Giant Fern Jungle",
+      "climateZone": "Tropical",
+      "baseBiomeFallback": "fernJungle",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#3C5C36",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-jungle-canopy",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.88,
+          "scaleMax": 1.26,
+          "targetHeightMeters": 2.5,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "flora-giant-fern",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.85,
+          "scaleMax": 1.25,
+          "targetHeightMeters": 1.05,
+          "sinkMeters": 0.06,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "coffee",
+        "jade"
+      ]
+    },
+    {
+      "id": "redCanyon",
+      "displayNameDe": "Rote Schlucht",
+      "displayNameEn": "Red Canyon",
+      "climateZone": "Arid",
+      "baseBiomeFallback": "redCanyon",
+      "elevation": "l2Highland",
+      "soilTintHex": "#A65438",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "geology-mesa-cliff-b",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.88,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 2.5,
+          "sinkMeters": 0.2,
+          "spreadRadius": 1.9,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-namaqualand",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.78,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.95,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "copper",
+        "gold"
+      ]
+    },
+    {
+      "id": "fjordCliff",
+      "displayNameDe": "Fjord-Klippe",
+      "displayNameEn": "Fjord Cliff",
+      "climateZone": "BorealCoast",
+      "baseBiomeFallback": "fjordCliff",
+      "elevation": "l2Highland",
+      "soilTintHex": "#69767D",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "geology-coastal-cliff",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.88,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 2.2,
+          "sinkMeters": 0.16,
+          "spreadRadius": 2.1,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-pine-tree",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.8,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 1.9,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "amber"
+      ]
+    },
+    {
+      "id": "mistyMoor",
+      "displayNameDe": "Nebel-Moor",
+      "displayNameEn": "Misty Moor",
+      "climateZone": "Wetland",
+      "baseBiomeFallback": "mistyMoor",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#55604A",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-heather-tuft",
+          "minCount": 4,
+          "maxCount": 7,
+          "scaleMin": 0.8,
+          "scaleMax": 1.15,
+          "targetHeightMeters": 0.45,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-cattail-reed",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.8,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.7,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "truffles"
+      ]
+    },
+    {
+      "id": "cypressSwamp",
+      "displayNameDe": "Zypressen-Sumpf",
+      "displayNameEn": "Cypress Swamp",
+      "climateZone": "Wetland",
+      "baseBiomeFallback": "cypressSwamp",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#475844",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-cypress-swamp",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.88,
+          "scaleMax": 1.26,
+          "targetHeightMeters": 2.3,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-cattail-reed",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.82,
+          "scaleMax": 1.14,
+          "targetHeightMeters": 0.72,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "cedarHighland",
+      "displayNameDe": "Zedern-Hochwald",
+      "displayNameEn": "Cedar Highland",
+      "climateZone": "Boreal",
+      "baseBiomeFallback": "cedarHighland",
+      "elevation": "l2Highland",
+      "soilTintHex": "#4E6346",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-pine-tree",
+          "minCount": 6,
+          "maxCount": 9,
+          "scaleMin": 1.02,
+          "scaleMax": 1.48,
+          "targetHeightMeters": 2.6,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-mossy",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.75,
+          "scaleMax": 1.05,
+          "targetHeightMeters": 0.8,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "coffee"
+      ]
+    },
+    {
+      "id": "heatherMoor",
+      "displayNameDe": "Heide-Moor",
+      "displayNameEn": "Heather Moor",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "heatherMoor",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#746476",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-heather-tuft",
+          "minCount": 8,
+          "maxCount": 12,
+          "scaleMin": 0.85,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 0.48,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey"
+      ]
+    },
+    {
+      "id": "terracedHills",
+      "displayNameDe": "Terrassen-H\u00FCgel",
+      "displayNameEn": "Terraced Hills",
+      "climateZone": "Subtropical",
+      "baseBiomeFallback": "terracedHills",
+      "elevation": "l2Highland",
+      "soilTintHex": "#668042",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "res-tea-terraces",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.88,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.85,
+          "sinkMeters": 0.06,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-wildflower-a",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.75,
+          "scaleMax": 1.05,
+          "targetHeightMeters": 0.36,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "tea",
+        "wine"
+      ]
+    },
+    {
+      "id": "iceCavern",
+      "displayNameDe": "Eis-Grotte",
+      "displayNameEn": "Ice Cavern",
+      "climateZone": "Polar",
+      "baseBiomeFallback": "iceCavern",
+      "elevation": "l2Highland",
+      "soilTintHex": "#BBD8EA",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-ice-arch",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.9,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 2.3,
+          "sinkMeters": 0.14,
+          "spreadRadius": 1.8,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-glacier-spire",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.8,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 1.8,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "silver"
+      ]
+    },
+    {
+      "id": "thermalSprings",
+      "displayNameDe": "Thermal-Quellen",
+      "displayNameEn": "Thermal Springs",
+      "climateZone": "Geothermal",
+      "baseBiomeFallback": "thermalSprings",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#7A9896",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-geyser-vent",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.82,
+          "scaleMax": 1.16,
+          "targetHeightMeters": 1.05,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.1,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-mossy",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.7,
+          "scaleMax": 1.05,
+          "targetHeightMeters": 0.72,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "shellLagoon",
+      "displayNameDe": "Muschel-Lagune",
+      "displayNameEn": "Shell Lagoon",
+      "climateZone": "TropicalCoast",
+      "baseBiomeFallback": "shellLagoon",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#6AB0AE",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-coral-reef",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.8,
+          "scaleMax": 1.15,
+          "targetHeightMeters": 0.5,
+          "sinkMeters": 0.06,
+          "spreadRadius": 2.2,
+          "allowOnWater": true
+        },
+        {
+          "assetId": "res-pearl-oysters",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.85,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.42,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.1,
+          "allowOnWater": true
+        }
+      ],
+      "preferredResources": [
+        "pearls",
+        "crabs"
+      ]
+    },
+    {
+      "id": "craterLake",
+      "displayNameDe": "Krater-See",
+      "displayNameEn": "Crater Lake",
+      "climateZone": "Alpine",
+      "baseBiomeFallback": "craterLake",
+      "elevation": "l2Highland",
+      "soilTintHex": "#5E8094",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-basalt-columns",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.8,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 1.45,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-mossy",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.72,
+          "scaleMax": 1.05,
+          "targetHeightMeters": 0.75,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "edelweissMeadow",
+      "displayNameDe": "Edelwei\u00DF-Alm",
+      "displayNameEn": "Edelweiss Alpine Meadow",
+      "climateZone": "Alpine",
+      "baseBiomeFallback": "edelweissMeadow",
+      "elevation": "l2Highland",
+      "soilTintHex": "#7B925C",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-edelweiss-alpine",
+          "minCount": 7,
+          "maxCount": 11,
+          "scaleMin": 0.85,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 0.45,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-mossy",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.7,
+          "scaleMax": 1,
+          "targetHeightMeters": 0.65,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey"
+      ]
+    },
+    {
+      "id": "dolomiten_kalkturm",
+      "displayNameDe": "Dolomiten-Kalkturm",
+      "displayNameEn": "Dolomite Limestone Spire",
+      "climateZone": "Alpine",
+      "baseBiomeFallback": "alpineMountain",
+      "elevation": "l3Alpine",
+      "soilTintHex": "#B8B4AC",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "geology-alpine-massif-b",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.92,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 3.6,
+          "sinkMeters": 0.22,
+          "spreadRadius": 1.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-chalk-cliff",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.82,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 1.85,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-edelweiss-alpine",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.8,
+          "scaleMax": 1.15,
+          "targetHeightMeters": 0.42,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "marble",
+        "silver"
+      ]
+    },
+    {
+      "id": "enzian_hochwiese",
+      "displayNameDe": "Enzian-Hochwiese",
+      "displayNameEn": "Gentian Alpine Meadow",
+      "climateZone": "Alpine",
+      "baseBiomeFallback": "edelweissMeadow",
+      "elevation": "l2Highland",
+      "soilTintHex": "#6E8E5A",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-edelweiss-alpine",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.85,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.44,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-wildflower-b",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.8,
+          "scaleMax": 1.16,
+          "targetHeightMeters": 0.42,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-mossy",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.72,
+          "scaleMax": 1,
+          "targetHeightMeters": 0.68,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey"
+      ]
+    },
+    {
+      "id": "goldener_laerchen_hang",
+      "displayNameDe": "Goldener L\u00E4rchen-Hang",
+      "displayNameEn": "Golden Larch Slope",
+      "climateZone": "Alpine",
+      "baseBiomeFallback": "pineTaiga",
+      "elevation": "l2Highland",
+      "soilTintHex": "#8C8444",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-birch-tree",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.92,
+          "scaleMax": 1.32,
+          "targetHeightMeters": 2.3,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-pine-tree",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.88,
+          "scaleMax": 1.24,
+          "targetHeightMeters": 2.2,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-mossy",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.7,
+          "scaleMax": 1,
+          "targetHeightMeters": 0.7,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "alpenrosen_grat",
+      "displayNameDe": "Alpenrosen-Grat",
+      "displayNameEn": "Alpine Rose Ridge",
+      "climateZone": "Alpine",
+      "baseBiomeFallback": "edelweissMeadow",
+      "elevation": "l2Highland",
+      "soilTintHex": "#7A7B56",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-heather-tuft",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.85,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.48,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-edelweiss-alpine",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.82,
+          "scaleMax": 1.15,
+          "targetHeightMeters": 0.42,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-stylized-a",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.78,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.95,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey"
+      ]
+    },
+    {
+      "id": "gletscherspalten_feld",
+      "displayNameDe": "Gletscherspalten-Feld",
+      "displayNameEn": "Glacier Crevasse Field",
+      "climateZone": "Polar",
+      "baseBiomeFallback": "snowGlacier",
+      "elevation": "l2Highland",
+      "soilTintHex": "#CEE4F4",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-glacier-spire",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.88,
+          "scaleMax": 1.34,
+          "targetHeightMeters": 2.3,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-ice-arch",
+          "minCount": 1,
+          "maxCount": 1,
+          "scaleMin": 0.86,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 2.1,
+          "sinkMeters": 0.14,
+          "spreadRadius": 1.7,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "silver"
+      ]
+    },
+    {
+      "id": "krokus_schneeschmelz_wiese",
+      "displayNameDe": "Krokus-Schneeschmelz-Wiese",
+      "displayNameEn": "Crocus Snowmelt Meadow",
+      "climateZone": "Alpine",
+      "baseBiomeFallback": "lavenderMeadow",
+      "elevation": "l2Highland",
+      "soilTintHex": "#848A6A",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-wildflower-b",
+          "minCount": 6,
+          "maxCount": 9,
+          "scaleMin": 0.82,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.42,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-edelweiss-alpine",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.8,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.4,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey"
+      ]
+    },
+    {
+      "id": "smaragd_bergsee",
+      "displayNameDe": "Smaragd-Bergsee",
+      "displayNameEn": "Emerald Mountain Tarn",
+      "climateZone": "Alpine",
+      "baseBiomeFallback": "glacialLake",
+      "elevation": "l2Highland",
+      "soilTintHex": "#4C8882",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-pine-tree",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.84,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 2.1,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-mossy",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.75,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.82,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-lilypad-lotus",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.78,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.2,
+          "sinkMeters": 0.01,
+          "spreadRadius": 1.6,
+          "allowOnWater": true
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "quarzader_felswand",
+      "displayNameDe": "Quarzader-Felswand",
+      "displayNameEn": "Quartz Vein Cliff",
+      "climateZone": "Highland",
+      "baseBiomeFallback": "marbleOutcrop",
+      "elevation": "l2Highland",
+      "soilTintHex": "#B2B4B8",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-boulder-stylized-a",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.9,
+          "scaleMax": 1.32,
+          "targetHeightMeters": 1.35,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "res-diamond-crystal",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.82,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.72,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2.1,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "diamonds",
+        "marble"
+      ]
+    },
+    {
+      "id": "amethyst_fels_hoehle",
+      "displayNameDe": "Amethyst-Fels-H\u00F6hle",
+      "displayNameEn": "Amethyst Crystal Cavern",
+      "climateZone": "Highland",
+      "baseBiomeFallback": "iceCavern",
+      "elevation": "l2Highland",
+      "soilTintHex": "#7A6A8C",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-basalt-columns",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.85,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 1.75,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.1,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "res-diamond-crystal",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.86,
+          "scaleMax": 1.24,
+          "targetHeightMeters": 0.82,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "diamonds",
+        "silver"
+      ]
+    },
+    {
+      "id": "silber_schiefer_kamm",
+      "displayNameDe": "Silber-Schiefer-Kamm",
+      "displayNameEn": "Silver Slate Ridge",
+      "climateZone": "Highland",
+      "baseBiomeFallback": "alpineMountain",
+      "elevation": "l2Highland",
+      "soilTintHex": "#7A828C",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "geology-alpine-massif-a",
+          "minCount": 1,
+          "maxCount": 1,
+          "scaleMin": 0.82,
+          "scaleMax": 1.05,
+          "targetHeightMeters": 2.9,
+          "sinkMeters": 0.2,
+          "spreadRadius": 1.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "res-silver-vein",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.88,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 1.05,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.1,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "silver"
+      ]
+    },
+    {
+      "id": "mammutbaum_riesenhain",
+      "displayNameDe": "Mammutbaum-Riesenhain",
+      "displayNameEn": "Giant Sequoia Grove",
+      "climateZone": "Boreal",
+      "baseBiomeFallback": "cedarHighland",
+      "elevation": "l2Highland",
+      "soilTintHex": "#584C3C",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-pine-tree",
+          "minCount": 5,
+          "maxCount": 7,
+          "scaleMin": 1.25,
+          "scaleMax": 1.7,
+          "targetHeightMeters": 3.2,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-fern-stylized",
+          "minCount": 4,
+          "maxCount": 7,
+          "scaleMin": 0.8,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.48,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-mossy",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.75,
+          "scaleMax": 1.05,
+          "targetHeightMeters": 0.75,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "silberbirken_wiese",
+      "displayNameDe": "Silberbirken-Wiese",
+      "displayNameEn": "Silver Birch Meadow",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "birchForest",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#768A52",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-birch-tree",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.88,
+          "scaleMax": 1.26,
+          "targetHeightMeters": 2.2,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-wildflower-a",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.8,
+          "scaleMax": 1.15,
+          "targetHeightMeters": 0.4,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey"
+      ]
+    },
+    {
+      "id": "apfelblueten_talhain",
+      "displayNameDe": "Apfelbl\u00FCten-Talhain",
+      "displayNameEn": "Apple Blossom Valley Grove",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "orchardHillside",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#7A8C50",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-a",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.76,
+          "scaleMax": 1.04,
+          "targetHeightMeters": 1.85,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-wildflower-b",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.82,
+          "scaleMax": 1.14,
+          "targetHeightMeters": 0.38,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey",
+        "silk"
+      ]
+    },
+    {
+      "id": "silbertannen_schlucht",
+      "displayNameDe": "Silbertannen-Schlucht",
+      "displayNameEn": "Silver Fir Gorge",
+      "climateZone": "Boreal",
+      "baseBiomeFallback": "pineTaiga",
+      "elevation": "l2Highland",
+      "soilTintHex": "#4C5E50",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-pine-tree",
+          "minCount": 6,
+          "maxCount": 8,
+          "scaleMin": 0.94,
+          "scaleMax": 1.38,
+          "targetHeightMeters": 2.4,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-stylized-a",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.78,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.95,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "moos_farn_urwald",
+      "displayNameDe": "Moos-Farn-Urwald",
+      "displayNameEn": "Moss \u0026 Fern Primeval Forest",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "oakForest",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#3F5E3A",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-a",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.92,
+          "scaleMax": 1.34,
+          "targetHeightMeters": 2.5,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "flora-giant-fern",
+          "minCount": 4,
+          "maxCount": 7,
+          "scaleMin": 0.82,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.95,
+          "sinkMeters": 0.06,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-mossy",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.75,
+          "scaleMax": 1.08,
+          "targetHeightMeters": 0.75,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "truffles"
+      ]
+    },
+    {
+      "id": "eiben_dunkelwald",
+      "displayNameDe": "Eiben-Dunkelwald",
+      "displayNameEn": "Ancient Yew Forest",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "mixedForest",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#3C4E38",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-b",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.92,
+          "scaleMax": 1.3,
+          "targetHeightMeters": 2.3,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-pine-tree",
+          "minCount": 3,
+          "maxCount": 4,
+          "scaleMin": 0.86,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 2.2,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-fern-stylized",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.75,
+          "scaleMax": 1.08,
+          "targetHeightMeters": 0.44,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "truffles"
+      ]
+    },
+    {
+      "id": "buchen_dom_lichtung",
+      "displayNameDe": "Buchen-Dom-Lichtung",
+      "displayNameEn": "Beech Cathedral Clearing",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "oakForest",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#5E7642",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-a",
+          "minCount": 5,
+          "maxCount": 7,
+          "scaleMin": 0.96,
+          "scaleMax": 1.36,
+          "targetHeightMeters": 2.5,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-wildflower-a",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.78,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.38,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "truffles"
+      ]
+    },
+    {
+      "id": "kastanien_sonnenhang",
+      "displayNameDe": "Kastanien-Sonnenhang",
+      "displayNameEn": "Chestnut Sun-Slope",
+      "climateZone": "Mediterranean",
+      "baseBiomeFallback": "orchardHillside",
+      "elevation": "l2Highland",
+      "soilTintHex": "#7C8244",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-b",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.86,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 2.1,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-grapevine",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.82,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.78,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "wine",
+        "honey"
+      ]
+    },
+    {
+      "id": "magnolien_fruehlingshain",
+      "displayNameDe": "Magnolien-Fr\u00FChlingshain",
+      "displayNameEn": "Magnolia Spring Grove",
+      "climateZone": "Subtropical",
+      "baseBiomeFallback": "cherryBlossomGrove",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#7E8B56",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-a",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.88,
+          "scaleMax": 1.24,
+          "targetHeightMeters": 2.2,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "flora-exotic-orchids",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.82,
+          "scaleMax": 1.16,
+          "targetHeightMeters": 0.52,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "silk"
+      ]
+    },
+    {
+      "id": "scharlach_ahorn_tal",
+      "displayNameDe": "Scharlach-Ahorn-Tal",
+      "displayNameEn": "Scarlet Maple Valley",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "crimsonMapleGrove",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#885438",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-b",
+          "minCount": 5,
+          "maxCount": 7,
+          "scaleMin": 0.92,
+          "scaleMax": 1.32,
+          "targetHeightMeters": 2.35,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-birch-tree",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.84,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 2.1,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "nebel_wolkenwald",
+      "displayNameDe": "Nebel-Wolkenwald",
+      "displayNameEn": "Misty Cloud Forest",
+      "climateZone": "Tropical",
+      "baseBiomeFallback": "orchidRainforest",
+      "elevation": "l2Highland",
+      "soilTintHex": "#426444",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-jungle-canopy",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.92,
+          "scaleMax": 1.3,
+          "targetHeightMeters": 2.6,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "flora-liana-canopy",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.88,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 2.1,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "flora-giant-fern",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.82,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.95,
+          "sinkMeters": 0.06,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "coffee",
+        "spices"
+      ]
+    },
+    {
+      "id": "zimt_rinden_hain",
+      "displayNameDe": "Zimt-Rinden-Hain",
+      "displayNameEn": "Cinnamon Bark Grove",
+      "climateZone": "Tropical",
+      "baseBiomeFallback": "tropicalJungle",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#66583A",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-jungle-canopy",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.86,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 2.3,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "res-spice-blossoms",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.85,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.56,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "spices"
+      ]
+    },
+    {
+      "id": "jade_bambus_schlucht",
+      "displayNameDe": "Jade-Bambus-Schlucht",
+      "displayNameEn": "Jade Bamboo Gorge",
+      "climateZone": "Subtropical",
+      "baseBiomeFallback": "bambooGrove",
+      "elevation": "l2Highland",
+      "soilTintHex": "#4A7248",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-bamboo-grove",
+          "minCount": 5,
+          "maxCount": 7,
+          "scaleMin": 0.92,
+          "scaleMax": 1.3,
+          "targetHeightMeters": 2.4,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "res-jade-outcrop",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.85,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.88,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "jade"
+      ]
+    },
+    {
+      "id": "roter_klatschmohn_hang",
+      "displayNameDe": "Roter Klatschmohn-Hang",
+      "displayNameEn": "Scarlet Poppy Slope",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#7E8444",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-wildflower-b",
+          "minCount": 7,
+          "maxCount": 11,
+          "scaleMin": 0.85,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 0.44,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-wheat-clump",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.78,
+          "scaleMax": 1.08,
+          "targetHeightMeters": 0.54,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey",
+        "wildWheat"
+      ]
+    },
+    {
+      "id": "honig_wildbienen_wiese",
+      "displayNameDe": "Honig-Wildbienen-Wiese",
+      "displayNameEn": "Wild-Bee Honey Meadow",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "sunflowerMeadow",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#8E9244",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-sunflower-patch",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.86,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.88,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-wildflower-a",
+          "minCount": 6,
+          "maxCount": 9,
+          "scaleMin": 0.82,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.42,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey"
+      ]
+    },
+    {
+      "id": "oliven_terrasse",
+      "displayNameDe": "Oliven-Terrasse",
+      "displayNameEn": "Sunlit Olive Terrace",
+      "climateZone": "Mediterranean",
+      "baseBiomeFallback": "terracedHills",
+      "elevation": "l2Highland",
+      "soilTintHex": "#7E8654",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-oak-tree-a",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.7,
+          "scaleMax": 0.96,
+          "targetHeightMeters": 1.65,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-grapevine",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.82,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.75,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "wine",
+        "honey"
+      ]
+    },
+    {
+      "id": "zypressen_huegelkamm",
+      "displayNameDe": "Zypressen-H\u00FCgelkamm",
+      "displayNameEn": "Cypress Ridge",
+      "climateZone": "Mediterranean",
+      "baseBiomeFallback": "wineHills",
+      "elevation": "l2Highland",
+      "soilTintHex": "#7A844C",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-cypress-swamp",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.82,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 2.1,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-grapevine",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.85,
+          "scaleMax": 1.14,
+          "targetHeightMeters": 0.8,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "wine"
+      ]
+    },
+    {
+      "id": "rosmarin_kalkhang",
+      "displayNameDe": "Rosmarin-Kalkhang",
+      "displayNameEn": "Rosemary Limestone Slope",
+      "climateZone": "Mediterranean",
+      "baseBiomeFallback": "lavenderMeadow",
+      "elevation": "l2Highland",
+      "soilTintHex": "#8B886C",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-heather-tuft",
+          "minCount": 6,
+          "maxCount": 9,
+          "scaleMin": 0.8,
+          "scaleMax": 1.15,
+          "targetHeightMeters": 0.46,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-stylized-a",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.72,
+          "scaleMax": 1.05,
+          "targetHeightMeters": 0.8,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "spices",
+        "honey"
+      ]
+    },
+    {
+      "id": "safran_blueten_feld",
+      "displayNameDe": "Safran-Bl\u00FCten-Feld",
+      "displayNameEn": "Saffron Blossom Field",
+      "climateZone": "Mediterranean",
+      "baseBiomeFallback": "lavenderMeadow",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#88767E",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-wildflower-b",
+          "minCount": 8,
+          "maxCount": 12,
+          "scaleMin": 0.84,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.44,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "res-spice-blossoms",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.82,
+          "scaleMax": 1.14,
+          "targetHeightMeters": 0.52,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "spices"
+      ]
+    },
+    {
+      "id": "kamillen_sommerwiese",
+      "displayNameDe": "Kamillen-Sommerwiese",
+      "displayNameEn": "Chamomile Summer Meadow",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#7E944C",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-wildflower-a",
+          "minCount": 8,
+          "maxCount": 12,
+          "scaleMin": 0.84,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.42,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-edelweiss-alpine",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.78,
+          "scaleMax": 1.08,
+          "targetHeightMeters": 0.38,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "honey"
+      ]
+    },
+    {
+      "id": "raps_gold_ebene",
+      "displayNameDe": "Raps-Gold-Ebene",
+      "displayNameEn": "Golden Rapeseed Plain",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "goldenWheat",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#B29C3C",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-wheat-clump",
+          "minCount": 8,
+          "maxCount": 12,
+          "scaleMin": 0.84,
+          "scaleMax": 1.16,
+          "targetHeightMeters": 0.56,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.6,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-sunflower-patch",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.8,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.76,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "wildWheat",
+        "honey"
+      ]
+    },
+    {
+      "id": "flachs_blau_ebene",
+      "displayNameDe": "Flachs-Blau-Ebene",
+      "displayNameEn": "Blue Flax Plain",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "cottonPlains",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#768878",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-wildflower-b",
+          "minCount": 7,
+          "maxCount": 10,
+          "scaleMin": 0.82,
+          "scaleMax": 1.15,
+          "targetHeightMeters": 0.42,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "res-cotton-bolls",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.8,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.48,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "cotton"
+      ]
+    },
+    {
+      "id": "kaffee_nebel_terrasse",
+      "displayNameDe": "Kaffee-Nebel-Terrasse",
+      "displayNameEn": "Highland Coffee Terrace",
+      "climateZone": "Subtropical",
+      "baseBiomeFallback": "terracedHills",
+      "elevation": "l2Highland",
+      "soilTintHex": "#5E7644",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "res-coffee-shrubs",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.86,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.78,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "res-tea-terraces",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.85,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.72,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "coffee",
+        "tea"
+      ]
+    },
+    {
+      "id": "kardamom_nebel_hang",
+      "displayNameDe": "Kardamom-Nebel-Hang",
+      "displayNameEn": "Cardamom Mist Slope",
+      "climateZone": "Subtropical",
+      "baseBiomeFallback": "fernJungle",
+      "elevation": "l2Highland",
+      "soilTintHex": "#4C6A42",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "flora-giant-fern",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.85,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.96,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "res-spice-blossoms",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.85,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.56,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "spices",
+        "coffee"
+      ]
+    },
+    {
+      "id": "kakao_urwald_tal",
+      "displayNameDe": "Kakao-Urwald-Tal",
+      "displayNameEn": "Cacao Rainforest Valley",
+      "climateZone": "Tropical",
+      "baseBiomeFallback": "orchidRainforest",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#485E3A",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-jungle-canopy",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.88,
+          "scaleMax": 1.24,
+          "targetHeightMeters": 2.4,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "res-cocoa-pods",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.86,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.72,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "cocoa"
+      ]
+    },
+    {
+      "id": "tuerkiser_kalksinter_fluss",
+      "displayNameDe": "T\u00FCrkiser Kalksinter-Fluss",
+      "displayNameEn": "Turquoise Travertine River",
+      "climateZone": "Geothermal",
+      "baseBiomeFallback": "thermalSprings",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#6EA8A4",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-chalk-cliff",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.76,
+          "scaleMax": 1.06,
+          "targetHeightMeters": 1.35,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.1,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-cattail-reed",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.8,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.68,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "smaragdgruene_cenote",
+      "displayNameDe": "Smaragdgr\u00FCne Cenote",
+      "displayNameEn": "Emerald Cenote",
+      "climateZone": "Tropical",
+      "baseBiomeFallback": "crystalPond",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#3F8672",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-lilypad-lotus",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.82,
+          "scaleMax": 1.16,
+          "targetHeightMeters": 0.22,
+          "sinkMeters": 0.01,
+          "spreadRadius": 1.8,
+          "allowOnWater": true
+        },
+        {
+          "assetId": "flora-liana-canopy",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.84,
+          "scaleMax": 1.14,
+          "targetHeightMeters": 2,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-mossy",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.78,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.88,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "flussgold_sandbank",
+      "displayNameDe": "Flussgold-Sandbank",
+      "displayNameEn": "Alluvial Gold Sandbank",
+      "climateZone": "Temperate",
+      "baseBiomeFallback": "goldHill",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#B49C62",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-gold-crystal",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.82,
+          "scaleMax": 1.16,
+          "targetHeightMeters": 0.68,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-coast-rocks-01",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.72,
+          "scaleMax": 1.04,
+          "targetHeightMeters": 0.72,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "gold"
+      ]
+    },
+    {
+      "id": "erlen_bruchwald",
+      "displayNameDe": "Erlen-Bruchwald",
+      "displayNameEn": "Alder Carr Swamp",
+      "climateZone": "Wetland",
+      "baseBiomeFallback": "mistySwamp",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#485C42",
+      "isForestOrJungle": true,
+      "propRules": [
+        {
+          "assetId": "biome-swamp-willow",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.88,
+          "scaleMax": 1.24,
+          "targetHeightMeters": 2.1,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-fern-stylized",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.78,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.46,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "torfmoos_hochmoor",
+      "displayNameDe": "Torfmoos-Hochmoor",
+      "displayNameEn": "Sphagnum Raised Bog",
+      "climateZone": "Wetland",
+      "baseBiomeFallback": "mistyMoor",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#5E6846",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-heather-tuft",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.82,
+          "scaleMax": 1.18,
+          "targetHeightMeters": 0.46,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-cattail-reed",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.8,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.7,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "truffles"
+      ]
+    },
+    {
+      "id": "schilf_vogel_delta",
+      "displayNameDe": "Schilf-Vogel-Delta",
+      "displayNameEn": "Reed Bird Delta",
+      "climateZone": "Wetland",
+      "baseBiomeFallback": "mangroveDelta",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#5A724E",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-cattail-reed",
+          "minCount": 7,
+          "maxCount": 10,
+          "scaleMin": 0.86,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 0.82,
+          "sinkMeters": 0.05,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-lilypad-lotus",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.8,
+          "scaleMax": 1.14,
+          "targetHeightMeters": 0.22,
+          "sinkMeters": 0.01,
+          "spreadRadius": 2,
+          "allowOnWater": true
+        }
+      ],
+      "preferredResources": [
+        "crabs"
+      ]
+    },
+    {
+      "id": "lotus_seerosenteich",
+      "displayNameDe": "Lotus-Seerosenteich",
+      "displayNameEn": "Lotus \u0026 Waterlily Pond",
+      "climateZone": "Subtropical",
+      "baseBiomeFallback": "crystalPond",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#4E8276",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-lilypad-lotus",
+          "minCount": 6,
+          "maxCount": 9,
+          "scaleMin": 0.86,
+          "scaleMax": 1.24,
+          "targetHeightMeters": 0.24,
+          "sinkMeters": 0.01,
+          "spreadRadius": 2,
+          "allowOnWater": true
+        },
+        {
+          "assetId": "biome-bamboo-grove",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.82,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 1.9,
+          "sinkMeters": 0.08,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "schwefel_fumarolen_feld",
+      "displayNameDe": "Schwefel-Fumarolen-Feld",
+      "displayNameEn": "Sulfur Fumarole Field",
+      "climateZone": "Geothermal",
+      "baseBiomeFallback": "geyserBasin",
+      "elevation": "l2Highland",
+      "soilTintHex": "#9A925C",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-geyser-vent",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.88,
+          "scaleMax": 1.26,
+          "targetHeightMeters": 1.25,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-basalt-columns",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.78,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 1.35,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "obsidian_glas_grat",
+      "displayNameDe": "Obsidian-Glas-Grat",
+      "displayNameEn": "Obsidian Glass Ridge",
+      "climateZone": "Volcanic",
+      "baseBiomeFallback": "basaltCliffs",
+      "elevation": "l2Highland",
+      "soilTintHex": "#363840",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "res-obsidian-spires",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.88,
+          "scaleMax": 1.26,
+          "targetHeightMeters": 1.45,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.1,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-basalt-columns",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.82,
+          "scaleMax": 1.16,
+          "targetHeightMeters": 1.65,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "obsidian"
+      ]
+    },
+    {
+      "id": "schwarzer_vulkan_strand",
+      "displayNameDe": "Schwarzer Vulkan-Strand",
+      "displayNameEn": "Black Volcanic Beach",
+      "climateZone": "VolcanicCoast",
+      "baseBiomeFallback": "coastalCove",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#3E3F42",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-basalt-columns",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.8,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 1.4,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-coast-rocks-02",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.78,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.82,
+          "sinkMeters": 0.14,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "obsidian",
+        "crabs"
+      ]
+    },
+    {
+      "id": "bernstein_spuelsaum_strand",
+      "displayNameDe": "Bernstein-Sp\u00FClsaum-Strand",
+      "displayNameEn": "Amber Drift Beach",
+      "climateZone": "BorealCoast",
+      "baseBiomeFallback": "coastalCove",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#C4A86E",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "res-amber-resin",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.85,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.58,
+          "sinkMeters": 0.06,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-coast-rocks-01",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.74,
+          "scaleMax": 1.08,
+          "targetHeightMeters": 0.76,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "amber"
+      ]
+    },
+    {
+      "id": "basalt_orgel_kueste",
+      "displayNameDe": "Basalt-Orgel-K\u00FCste",
+      "displayNameEn": "Basalt Organ Coast",
+      "climateZone": "BorealCoast",
+      "baseBiomeFallback": "fjordCliff",
+      "elevation": "l2Highland",
+      "soilTintHex": "#4C5258",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-basalt-columns",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.9,
+          "scaleMax": 1.28,
+          "targetHeightMeters": 1.95,
+          "sinkMeters": 0.16,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-coast-rocks-02",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.76,
+          "scaleMax": 1.1,
+          "targetHeightMeters": 0.8,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "coal",
+        "obsidian"
+      ]
+    },
+    {
+      "id": "kreide_brandungs_tor",
+      "displayNameDe": "Kreide-Brandungs-Tor",
+      "displayNameEn": "Chalk Sea Arch",
+      "climateZone": "Coastal",
+      "baseBiomeFallback": "chalkCliffs",
+      "elevation": "l2Highland",
+      "soilTintHex": "#CCCAC0",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-chalk-cliff",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.9,
+          "scaleMax": 1.26,
+          "targetHeightMeters": 2.15,
+          "sinkMeters": 0.16,
+          "spreadRadius": 2.2,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-coast-rocks-01",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.74,
+          "scaleMax": 1.06,
+          "targetHeightMeters": 0.78,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "amber"
+      ]
+    },
+    {
+      "id": "perlen_atoll_saum",
+      "displayNameDe": "Perlen-Atoll-Saum",
+      "displayNameEn": "Pearl Atoll Rim",
+      "climateZone": "TropicalCoast",
+      "baseBiomeFallback": "coralReefAtoll",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#58B2B0",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-coral-reef",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.86,
+          "scaleMax": 1.22,
+          "targetHeightMeters": 0.56,
+          "sinkMeters": 0.06,
+          "spreadRadius": 2.2,
+          "allowOnWater": true
+        },
+        {
+          "assetId": "res-pearl-oysters",
+          "minCount": 3,
+          "maxCount": 4,
+          "scaleMin": 0.88,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.44,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.1,
+          "allowOnWater": true
+        }
+      ],
+      "preferredResources": [
+        "pearls"
+      ]
+    },
+    {
+      "id": "palmen_lagunen_bucht",
+      "displayNameDe": "Palmen-Lagunen-Bucht",
+      "displayNameEn": "Palm Lagoon Cove",
+      "climateZone": "TropicalCoast",
+      "baseBiomeFallback": "shellLagoon",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#9AC0A8",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-palm-tropical",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.88,
+          "scaleMax": 1.24,
+          "targetHeightMeters": 2.25,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-coral-reef",
+          "minCount": 2,
+          "maxCount": 4,
+          "scaleMin": 0.82,
+          "scaleMax": 1.16,
+          "targetHeightMeters": 0.52,
+          "sinkMeters": 0.06,
+          "spreadRadius": 2.2,
+          "allowOnWater": true
+        }
+      ],
+      "preferredResources": [
+        "pearls",
+        "crabs"
+      ]
+    },
+    {
+      "id": "baobab_savanne",
+      "displayNameDe": "Baobab-Savanne",
+      "displayNameEn": "Baobab Savanna",
+      "climateZone": "Savanna",
+      "baseBiomeFallback": "acaciaSavanna",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#AC904E",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-acacia-savanna",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.88,
+          "scaleMax": 1.14,
+          "targetHeightMeters": 1.48,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-wheat-clump",
+          "minCount": 5,
+          "maxCount": 8,
+          "scaleMin": 0.76,
+          "scaleMax": 1.08,
+          "targetHeightMeters": 0.48,
+          "sinkMeters": 0.04,
+          "spreadRadius": 2.5,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "ivory",
+        "spices"
+      ]
+    },
+    {
+      "id": "roter_sandstein_bogen",
+      "displayNameDe": "Roter Sandstein-Bogen",
+      "displayNameEn": "Red Sandstone Arch",
+      "climateZone": "Arid",
+      "baseBiomeFallback": "redCanyon",
+      "elevation": "l2Highland",
+      "soilTintHex": "#B0583A",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "geology-mesa-cliff-a",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.9,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 2.7,
+          "sinkMeters": 0.2,
+          "spreadRadius": 1.8,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-namaqualand",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.8,
+          "scaleMax": 1.2,
+          "targetHeightMeters": 0.98,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "copper",
+        "gold"
+      ]
+    },
+    {
+      "id": "kupfer_malachit_klippe",
+      "displayNameDe": "Kupfer-Malachit-Klippe",
+      "displayNameEn": "Copper Malachite Crag",
+      "climateZone": "Arid",
+      "baseBiomeFallback": "copperCrag",
+      "elevation": "l2Highland",
+      "soilTintHex": "#7E6C50",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "res-copper-vein",
+          "minCount": 3,
+          "maxCount": 4,
+          "scaleMin": 0.9,
+          "scaleMax": 1.24,
+          "targetHeightMeters": 1.15,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.1,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-boulder-namaqualand",
+          "minCount": 2,
+          "maxCount": 3,
+          "scaleMin": 0.76,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.88,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "copper"
+      ]
+    },
+    {
+      "id": "salz_spiegel_pfanne",
+      "displayNameDe": "Salz-Spiegel-Pfanne",
+      "displayNameEn": "Mirror Salt Flat",
+      "climateZone": "Arid",
+      "baseBiomeFallback": "saltFlats",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#DAD8CE",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "res-salt-crystals",
+          "minCount": 4,
+          "maxCount": 6,
+          "scaleMin": 0.86,
+          "scaleMax": 1.24,
+          "targetHeightMeters": 0.7,
+          "sinkMeters": 0.06,
+          "spreadRadius": 2.3,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "salt"
+      ]
+    },
+    {
+      "id": "dattel_quellen_oase",
+      "displayNameDe": "Dattel-Quellen-Oase",
+      "displayNameEn": "Date Spring Oasis",
+      "climateZone": "Arid",
+      "baseBiomeFallback": "desertOasis",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#B49C60",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-palm-tropical",
+          "minCount": 5,
+          "maxCount": 7,
+          "scaleMin": 0.9,
+          "scaleMax": 1.28,
+          "targetHeightMeters": 2.45,
+          "sinkMeters": 0.1,
+          "spreadRadius": 2.1,
+          "allowOnWater": false
+        },
+        {
+          "assetId": "biome-cattail-reed",
+          "minCount": 3,
+          "maxCount": 5,
+          "scaleMin": 0.82,
+          "scaleMax": 1.12,
+          "targetHeightMeters": 0.68,
+          "sinkMeters": 0.04,
+          "spreadRadius": 1.8,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": []
+    },
+    {
+      "id": "sichelduenen_meer",
+      "displayNameDe": "Sicheld\u00FCnen-Meer",
+      "displayNameEn": "Barchan Dune Sea",
+      "climateZone": "Arid",
+      "baseBiomeFallback": "desertDunes",
+      "elevation": "l1Lowland",
+      "soilTintHex": "#CFA968",
+      "isForestOrJungle": false,
+      "propRules": [
+        {
+          "assetId": "biome-boulder-namaqualand",
+          "minCount": 1,
+          "maxCount": 2,
+          "scaleMin": 0.66,
+          "scaleMax": 0.94,
+          "targetHeightMeters": 0.62,
+          "sinkMeters": 0.12,
+          "spreadRadius": 2.4,
+          "allowOnWater": false
+        }
+      ],
+      "preferredResources": [
+        "oil"
+      ]
+    }
+  ]
+}

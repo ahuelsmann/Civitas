@@ -1,3 +1,4 @@
+using Civitas.Rendering.Contracts.Catalog;
 using Civitas.Rendering.Contracts.Hex;
 
 namespace Civitas.Rendering.Contracts.World;
@@ -155,5 +156,87 @@ public static partial class WorldBlueprintGenerator
             [new(29, 12)] = (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.Tuna, 0.00f),
             [new(18, 2)] = (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.FishShoal, 0.00f),
         };
+    }
+
+    private static void ApplyLandscapeArchetypes32x32(
+        HexTileBlueprint[] grid,
+        int width,
+        int height,
+        int seed)
+    {
+        var signatureArchetypes = new Dictionary<HexCoord, string>
+        {
+            [new(10, 4)] = "dolomiten_kalkturm",
+            [new(17, 9)] = "enzian_hochwiese",
+            [new(14, 3)] = "goldener_laerchen_hang",
+            [new(19, 5)] = "mammutbaum_riesenhain",
+            [new(18, 10)] = "silberbirken_wiese",
+            [new(12, 11)] = "apfelblueten_talhain",
+            [new(14, 10)] = "roter_klatschmohn_hang",
+            [new(12, 10)] = "krokus_schneeschmelz_wiese",
+            [new(12, 19)] = "baobab_savanne",
+            [new(14, 19)] = "nebel_wolkenwald",
+            [new(17, 10)] = "tuerkiser_kalksinter_fluss",
+            [new(14, 11)] = "smaragdgruene_cenote",
+            [new(26, 26)] = "schwarzer_vulkan_strand",
+            [new(20, 2)] = "bernstein_spuelsaum_strand",
+            [new(9, 5)] = "quarzader_felswand",
+            [new(10, 3)] = "amethyst_fels_hoehle",
+            [new(8, 5)] = "flussgold_sandbank",
+            [new(15, 10)] = "honig_wildbienen_wiese",
+            [new(17, 19)] = "zimt_rinden_hain",
+            [new(18, 12)] = "jade_bambus_schlucht",
+            [new(16, 12)] = "kaffee_nebel_terrasse",
+            [new(18, 11)] = "obsidian_glas_grat",
+            [new(12, 9)] = "magnolien_fruehlingshain",
+            [new(13, 9)] = "scharlach_ahorn_tal",
+            [new(14, 9)] = "oliven_terrasse",
+            [new(16, 10)] = "zypressen_huegelkamm",
+            [new(13, 11)] = "raps_gold_ebene",
+            [new(15, 11)] = "flachs_blau_ebene",
+            [new(16, 11)] = "moos_farn_urwald",
+            [new(12, 12)] = "torfmoos_hochmoor",
+            [new(15, 9)] = "lotus_seerosenteich",
+            [new(24, 13)] = "roter_sandstein_bogen",
+            [new(23, 16)] = "salz_spiegel_pfanne",
+            [new(24, 17)] = "dattel_quellen_oase",
+            [new(16, 23)] = "perlen_atoll_saum",
+            [new(15, 23)] = "palmen_lagunen_bucht",
+        };
+
+        for (int r = 0; r < height; r++)
+        {
+            for (int q = 0; q < width; q++)
+            {
+                int idx = (r * width) + q;
+                HexTileBlueprint tile = grid[idx];
+                if (tile.Biome == BiomeKind.Ocean)
+                {
+                    continue;
+                }
+
+                if (signatureArchetypes.TryGetValue(tile.Coord, out string? sigId) &&
+                    LandscapeArchetypeCatalog.ById.ContainsKey(sigId))
+                {
+                    grid[idx] = tile with { ArchetypeId = sigId };
+                    continue;
+                }
+
+                IReadOnlyList<LandscapeArchetypeDefinition> variants =
+                    LandscapeArchetypeCatalog.GetCustomArchetypesForBiome(tile.Biome);
+                if (variants.Count == 0)
+                {
+                    continue;
+                }
+
+                // Deterministically enrich ~36% of non-signature land tiles with evocative custom catalog archetypes
+                int roll = HashToInt(q, r, seed ^ 0x128C) % 100;
+                if (roll < 36)
+                {
+                    int pick = HashToInt(q, r, seed ^ 0x51A7) % variants.Count;
+                    grid[idx] = tile with { ArchetypeId = variants[pick].Id };
+                }
+            }
+        }
     }
 }

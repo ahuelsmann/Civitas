@@ -1,3 +1,4 @@
+using Civitas.Rendering.Contracts.Catalog;
 using Civitas.Rendering.Contracts.Hex;
 using Civitas.Rendering.Contracts.Styles;
 
@@ -108,6 +109,7 @@ public static partial class WorldBlueprintGenerator
         }
 
         ApplyNeighborAntiRepetition32x32(grid, pinned, width, height, seed);
+        ApplyLandscapeArchetypes32x32(grid, width, height, seed);
 
         return new WorldMapBlueprint(
             Name: "Living Miniature Worlds 32x32 Earth Continent",

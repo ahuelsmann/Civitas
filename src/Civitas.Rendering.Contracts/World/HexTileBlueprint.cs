@@ -13,4 +13,5 @@ public sealed record HexTileBlueprint(
     bool HasRiver,
     int HumanStructureCount,
     float HeightOffset,
-    float RotationDegrees);
+    float RotationDegrees,
+    string? ArchetypeId = null);
