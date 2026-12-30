@@ -430,9 +430,45 @@
   "schemaVersion": 1,
   "assetManifest": [
     {
-      "assetId": "terrain-5x5-mesh",
+      "assetId": "terrain-mesh",
       "biome": "wildflowerMeadow",
       "relativePath": "assets/glb/terrain_leckerbissen_5x5.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "terrain-splat-a",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/textures/splat_a.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "terrain-splat-b",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/textures/splat_b.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "terrain-coast-sdf",
+      "biome": "coastalCove",
+      "relativePath": "assets/textures/coast_sdf.png",
       "provenance": {
         "sourceName": "Civitas Studio Original",
         "author": "Civitas Art Pipeline",
@@ -574,6 +610,18 @@
       "isProceduralPlaceholder": false
     },
     {
+      "assetId": "biome-gold-outcrop",
+      "biome": "goldHill",
+      "relativePath": "assets/glb/resource_gold_outcrop.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
       "assetId": "biome-gold-crystal",
       "biome": "goldHill",
       "relativePath": "assets/glb/gold_crystal_rock.glb",
@@ -613,6 +661,30 @@
       "assetId": "biome-cattail-reed",
       "biome": "mistySwamp",
       "relativePath": "assets/glb/cattail_reed.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-fern-stylized",
+      "biome": "oakForest",
+      "relativePath": "assets/glb/fern_stylized.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-boulder-stylized-a",
+      "biome": "rockyMesa",
+      "relativePath": "assets/glb/boulder_stylized_a.glb",
       "provenance": {
         "sourceName": "Civitas Studio Original",
         "author": "Civitas Art Pipeline",
@@ -682,6 +754,30 @@
       "isProceduralPlaceholder": false
     },
     {
+      "assetId": "wildlife-alpine-bird",
+      "biome": "alpineMountain",
+      "relativePath": "assets/wildlife/animal_bird.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "wildlife-pond-duck",
+      "biome": "crystalPond",
+      "relativePath": "assets/wildlife/animal_duck.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
       "assetId": "texture-leaf-oak",
       "biome": "oakForest",
       "relativePath": "assets/textures/painterly/leaf_cluster_oak.png",
@@ -740,6 +836,151 @@
         "sourceReference": "https://github.com/ahuelsmann/Civitas"
       },
       "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-meadow-grass-diff",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/textures/meadow_grass/diff.jpg",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-meadow-grass-nor",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/textures/meadow_grass/nor_gl.jpg",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-meadow-grass-rough",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/textures/meadow_grass/rough.jpg",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-forest-ground-04-diff",
+      "biome": "oakForest",
+      "relativePath": "assets/textures/forest_ground_04/diff.jpg",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-forest-ground-04-nor",
+      "biome": "oakForest",
+      "relativePath": "assets/textures/forest_ground_04/nor_gl.jpg",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-forest-ground-04-arm",
+      "biome": "oakForest",
+      "relativePath": "assets/textures/forest_ground_04/arm.jpg",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-cliff-rock-diff",
+      "biome": "alpineMountain",
+      "relativePath": "assets/textures/cliff_rock/diff.jpg",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-cliff-rock-nor",
+      "biome": "alpineMountain",
+      "relativePath": "assets/textures/cliff_rock/nor_gl.jpg",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-cliff-rock-rough",
+      "biome": "alpineMountain",
+      "relativePath": "assets/textures/cliff_rock/rough.jpg",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-river-rocks-diff",
+      "biome": "crystalPond",
+      "relativePath": "assets/textures/river_small_rocks/diff.jpg",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-river-rocks-nor",
+      "biome": "crystalPond",
+      "relativePath": "assets/textures/river_small_rocks/nor_gl.jpg",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-river-rocks-arm",
+      "biome": "crystalPond",
+      "relativePath": "assets/textures/river_small_rocks/arm.jpg",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
     }
-  ]
+  ],
+  "tributaryRivers": null
 }

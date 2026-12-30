@@ -3,9 +3,9 @@ using Civitas.Rendering.Contracts.World;
 namespace Civitas.Rendering.Contracts.Assets;
 
 /// <summary>
-/// Canonical verified asset manifest for the Civitas 5x5 Living Miniature Worlds showcase.
-/// Every entry carries verified CC0 1.0 or AuthoredOriginal provenance and satisfies the
-/// permanent Zero Procedural Placeholders quality gate.
+/// Canonical verified asset manifests for Civitas Living Miniature Worlds showcases (5x5 and 12x12).
+/// Every entry actually loaded by the Godot renderer carries verified CC0 1.0 or AuthoredOriginal
+/// provenance and satisfies the permanent Zero Procedural Placeholders quality gate.
 /// </summary>
 public static class ShowcaseAssetManifest
 {
@@ -21,9 +21,9 @@ public static class ShowcaseAssetManifest
         License: AssetLicenseKind.AuthoredOriginal,
         SourceReference: "https://github.com/ahuelsmann/Civitas");
 
-    public static TileAssetDescriptor[] CreateCanonical5x5() =>
+    private static readonly TileAssetDescriptor[] SharedShowcaseAssets =
     [
-        new("terrain-5x5-mesh", BiomeKind.WildflowerMeadow, "assets/glb/terrain_leckerbissen_5x5.glb", AuthoredCivitas),
+        // Stylized Flora & Biome Props (Authored Original)
         new("biome-oak-tree-a", BiomeKind.OakForest, "assets/glb/tree_stylized_oak_a.glb", AuthoredCivitas),
         new("biome-oak-tree-b", BiomeKind.OakForest, "assets/glb/tree_stylized_oak_b.glb", AuthoredCivitas),
         new("biome-birch-tree", BiomeKind.BirchForest, "assets/glb/tree_stylized_birch.glb", AuthoredCivitas),
@@ -35,19 +35,63 @@ public static class ShowcaseAssetManifest
         new("biome-wildflower-a", BiomeKind.WildflowerMeadow, "assets/glb/wildflower_clump_a.glb", AuthoredCivitas),
         new("biome-wildflower-b", BiomeKind.WildflowerMeadow, "assets/glb/wildflower_clump_b.glb", AuthoredCivitas),
         new("biome-grapevine", BiomeKind.WineHills, "assets/glb/wild_grapevine.glb", AuthoredCivitas),
+        new("biome-gold-outcrop", BiomeKind.GoldHill, "assets/glb/resource_gold_outcrop.glb", AuthoredCivitas),
         new("biome-gold-crystal", BiomeKind.GoldHill, "assets/glb/gold_crystal_rock.glb", AuthoredCivitas),
         new("biome-glacier-spire", BiomeKind.SnowGlacier, "assets/glb/glacier_ice_spire.glb", AuthoredCivitas),
         new("biome-lilypad-lotus", BiomeKind.CrystalPond, "assets/glb/lilypad_lotus.glb", AuthoredCivitas),
         new("biome-cattail-reed", BiomeKind.MistySwamp, "assets/glb/cattail_reed.glb", AuthoredCivitas),
+        new("biome-fern-stylized", BiomeKind.OakForest, "assets/glb/fern_stylized.glb", AuthoredCivitas),
+        new("biome-boulder-stylized-a", BiomeKind.RockyMesa, "assets/glb/boulder_stylized_a.glb", AuthoredCivitas),
+
+        // Photogrammetry Rocks & Foliage (Poly Haven CC0 1.0)
         new("biome-boulder-mossy", BiomeKind.AlpineMountain, "assets/glb/boulder_mossy_lod.glb", Cc0PolyHaven),
         new("biome-boulder-namaqualand", BiomeKind.RockyMesa, "assets/glb/namaqualand_boulder_02.glb", Cc0PolyHaven),
         new("biome-coast-rocks-01", BiomeKind.CoastalCove, "assets/glb/coast_rocks_01.glb", Cc0PolyHaven),
         new("biome-coast-rocks-02", BiomeKind.CoastalCove, "assets/glb/coast_rocks_02.glb", Cc0PolyHaven),
         new("biome-fern-lod", BiomeKind.TropicalJungle, "assets/glb/fern_02_lod.glb", Cc0PolyHaven),
+
+        // Living Wildlife (Authored Original)
+        new("wildlife-alpine-bird", BiomeKind.AlpineMountain, "assets/wildlife/animal_bird.glb", AuthoredCivitas),
+        new("wildlife-pond-duck", BiomeKind.CrystalPond, "assets/wildlife/animal_duck.glb", AuthoredCivitas),
+
+        // Painterly Foliage & Bark Textures (Authored Original)
         new("texture-leaf-oak", BiomeKind.OakForest, "assets/textures/painterly/leaf_cluster_oak.png", AuthoredCivitas),
         new("texture-leaf-birch", BiomeKind.BirchForest, "assets/textures/painterly/leaf_cluster_birch.png", AuthoredCivitas),
         new("texture-leaf-pine", BiomeKind.PineTaiga, "assets/textures/painterly/leaf_cluster_pine.png", AuthoredCivitas),
         new("texture-bark-oak", BiomeKind.OakForest, "assets/textures/painterly/bark_stylized.png", AuthoredCivitas),
         new("texture-bark-birch", BiomeKind.BirchForest, "assets/textures/painterly/bark_birch_stylized.png", AuthoredCivitas),
+
+        // Ground PBR Texture Sets (Poly Haven CC0 1.0)
+        new("texture-meadow-grass-diff", BiomeKind.WildflowerMeadow, "assets/textures/meadow_grass/diff.jpg", Cc0PolyHaven),
+        new("texture-meadow-grass-nor", BiomeKind.WildflowerMeadow, "assets/textures/meadow_grass/nor_gl.jpg", Cc0PolyHaven),
+        new("texture-meadow-grass-rough", BiomeKind.WildflowerMeadow, "assets/textures/meadow_grass/rough.jpg", Cc0PolyHaven),
+        new("texture-forest-ground-04-diff", BiomeKind.OakForest, "assets/textures/forest_ground_04/diff.jpg", Cc0PolyHaven),
+        new("texture-forest-ground-04-nor", BiomeKind.OakForest, "assets/textures/forest_ground_04/nor_gl.jpg", Cc0PolyHaven),
+        new("texture-forest-ground-04-arm", BiomeKind.OakForest, "assets/textures/forest_ground_04/arm.jpg", Cc0PolyHaven),
+        new("texture-cliff-rock-diff", BiomeKind.AlpineMountain, "assets/textures/cliff_rock/diff.jpg", Cc0PolyHaven),
+        new("texture-cliff-rock-nor", BiomeKind.AlpineMountain, "assets/textures/cliff_rock/nor_gl.jpg", Cc0PolyHaven),
+        new("texture-cliff-rock-rough", BiomeKind.AlpineMountain, "assets/textures/cliff_rock/rough.jpg", Cc0PolyHaven),
+        new("texture-river-rocks-diff", BiomeKind.CrystalPond, "assets/textures/river_small_rocks/diff.jpg", Cc0PolyHaven),
+        new("texture-river-rocks-nor", BiomeKind.CrystalPond, "assets/textures/river_small_rocks/nor_gl.jpg", Cc0PolyHaven),
+        new("texture-river-rocks-arm", BiomeKind.CrystalPond, "assets/textures/river_small_rocks/arm.jpg", Cc0PolyHaven),
+    ];
+
+    public static TileAssetDescriptor[] CreateCanonical5x5() =>
+    [
+        new("terrain-mesh", BiomeKind.WildflowerMeadow, "assets/glb/terrain_leckerbissen_5x5.glb", AuthoredCivitas),
+        new("terrain-splat-a", BiomeKind.WildflowerMeadow, "assets/textures/splat_a.png", AuthoredCivitas),
+        new("terrain-splat-b", BiomeKind.WildflowerMeadow, "assets/textures/splat_b.png", AuthoredCivitas),
+        new("terrain-coast-sdf", BiomeKind.CoastalCove, "assets/textures/coast_sdf.png", AuthoredCivitas),
+        ..SharedShowcaseAssets,
+    ];
+
+    public static TileAssetDescriptor[] CreateCanonical12x12() =>
+    [
+        new("terrain-mesh", BiomeKind.WildflowerMeadow, "assets/glb/terrain_wegC_12x12.glb", AuthoredCivitas),
+        new("terrain-splat-a", BiomeKind.WildflowerMeadow, "assets/textures/splat_a_12x12.png", AuthoredCivitas),
+        new("terrain-splat-b", BiomeKind.WildflowerMeadow, "assets/textures/splat_b_12x12.png", AuthoredCivitas),
+        new("terrain-coast-sdf", BiomeKind.CoastalCove, "assets/textures/coast_sdf_12x12.png", AuthoredCivitas),
+        new("wildlife-meadow-bunny", BiomeKind.WildflowerMeadow, "assets/wildlife/animal_bunny.glb", AuthoredCivitas),
+        ..SharedShowcaseAssets,
     ];
 }

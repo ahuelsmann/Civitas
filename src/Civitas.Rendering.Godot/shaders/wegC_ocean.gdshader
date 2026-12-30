@@ -72,12 +72,13 @@ void fragment() {
 	float t = TIME;
 
 	vec2 uv = (wp_xz - terrain_min) / (terrain_max - terrain_min);
-	float in_bounds = step(0.002, uv.x) * step(uv.x, 0.998) * step(0.002, uv.y) * step(uv.y, 0.998);
+	float edge_d = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+	float in_bounds = smoothstep(0.01, 0.10, edge_d);
 	vec4 cs = texture(coast_sdf, clamp(uv, vec2(0.001), vec2(0.999)));
 
 	float sdf_m = mix(12.0, cs.r * 16.0 - 6.0, in_bounds);
 	float water_depth_m = mix(4.2, cs.g * 4.2, in_bounds);
-	float river_mask = cs.b * in_bounds;
+	float river_mask = cs.b * in_bounds * smoothstep(1.2, -0.3, sdf_m);
 	float land_mask = cs.a * in_bounds;
 
 	// Silky, serene broad water normals for glassy reflections & sun shimmer
@@ -89,11 +90,10 @@ void fragment() {
 	NORMAL_MAP = vec3(ripple_nrm.x * 0.5 + 0.5, ripple_nrm.z * 0.5 + 0.5, ripple_nrm.y * 0.5 + 0.5);
 	NORMAL_MAP_DEPTH = mix(0.28, 0.40, river_mask);
 
-	// Rich Serene Pastel-Turquoise -> Lagoon -> Calm Cerulean gradient
-	float radial = length(wp_xz);
-	float open_sea_t = smoothstep(14.5, 36.0, radial);
+	// Rich Serene Pastel-Turquoise -> Lagoon -> Calm Cerulean gradient (seamless, zero rectangular UV seam!)
+	float open_sea_t = mix(1.0, smoothstep(2.4, 8.8, sdf_m), in_bounds);
 	float depth_t = smoothstep(0.06, 2.25, water_depth_m);
-	float coast_shallow = 1.0 - smoothstep(0.0, 4.0, max(sdf_m, 0.0));
+	float coast_shallow = (1.0 - smoothstep(0.0, 4.2, max(sdf_m, 0.0))) * in_bounds;
 
 	vec3 ocean_col = mix(shallow_tint, mid_ocean, clamp(depth_t * 0.72 + (1.0 - coast_shallow) * 0.36, 0.0, 1.0));
 	ocean_col = mix(ocean_col, deep_marine, open_sea_t);

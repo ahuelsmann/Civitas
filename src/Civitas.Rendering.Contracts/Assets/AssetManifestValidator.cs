@@ -5,7 +5,7 @@ namespace Civitas.Rendering.Contracts.Assets;
 /// </summary>
 public static class AssetManifestValidator
 {
-    private static readonly string[] AllowedExtensions = [".glb", ".png"];
+    private static readonly string[] AllowedExtensions = [".glb", ".png", ".jpg"];
 
     public static AssetValidationResult ValidateSingle(TileAssetDescriptor descriptor)
     {
@@ -65,7 +65,7 @@ public static class AssetManifestValidator
 
         if (string.IsNullOrWhiteSpace(descriptor.RelativePath))
         {
-            errors.Add($"Asset '{label}' must specify a non-empty .glb or .png RelativePath.");
+            errors.Add($"Asset '{label}' must specify a non-empty .glb, .png, or .jpg RelativePath.");
         }
         else
         {
@@ -79,7 +79,7 @@ public static class AssetManifestValidator
                 ext => string.Equals(extension, ext, StringComparison.OrdinalIgnoreCase));
             if (!hasAllowedExtension)
             {
-                errors.Add($"Asset '{label}' RelativePath '{descriptor.RelativePath}' must end with .glb or .png.");
+                errors.Add($"Asset '{label}' RelativePath '{descriptor.RelativePath}' must end with .glb, .png, or .jpg.");
             }
         }
 

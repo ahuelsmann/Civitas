@@ -1,33 +1,57 @@
 {
   "adapter": "AMD Radeon(TM) 860M Graphics",
-  "blueprint": "Living Miniature Worlds 5x5 Showcase",
-  "river_hexes": 6,
-  "scene": "Civitas115_Stage2_Leckerbissen_5x5",
+  "blueprint": "Living Miniature Worlds 12x12 Continent",
+  "blueprint_path": "res://data/showcase_12x12_wegC.json",
+  "height": 1080,
+  "river_hexes": 10,
+  "scene": "Civitas115_FrameworkHost_12x12",
   "shots": {
+    "heartland": {
+      "avg_ms": 26.84,
+      "draw_calls": 345,
+      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-issue-115-4x-graphics-framework\\src\\Civitas.Rendering.Godot\\renders/civitas3-wegC-12x12-heartland.png",
+      "fps": 37.3,
+      "height": 1080,
+      "vram_mb": 544.3,
+      "width": 1920
+    },
     "north": {
-      "avg_ms": 33.78,
-      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-issue-115-4x-graphics-framework\\src\\Civitas.Rendering.Godot\\renders/civitas3-115-leckerbissen-north.png",
-      "fps": 29.6,
-      "vram_mb": 747.9
+      "avg_ms": 23.29,
+      "draw_calls": 207,
+      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-issue-115-4x-graphics-framework\\src\\Civitas.Rendering.Godot\\renders/civitas3-wegC-12x12-north.png",
+      "fps": 42.9,
+      "height": 1080,
+      "vram_mb": 544.3,
+      "width": 1920
     },
     "south": {
-      "avg_ms": 36.25,
-      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-issue-115-4x-graphics-framework\\src\\Civitas.Rendering.Godot\\renders/civitas3-115-leckerbissen-south.png",
-      "fps": 27.6,
-      "vram_mb": 747.9
+      "avg_ms": 24.89,
+      "draw_calls": 306,
+      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-issue-115-4x-graphics-framework\\src\\Civitas.Rendering.Godot\\renders/civitas3-wegC-12x12-south.png",
+      "fps": 40.2,
+      "height": 1080,
+      "vram_mb": 544.3,
+      "width": 1920
     },
     "wide": {
-      "avg_ms": 32.26,
-      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-issue-115-4x-graphics-framework\\src\\Civitas.Rendering.Godot\\renders/civitas3-115-leckerbissen-wide.png",
-      "fps": 31.0,
-      "vram_mb": 747.9
+      "avg_ms": 25.09,
+      "draw_calls": 392,
+      "file": "C:\\Repo\\ahuelsmann\\Civitas-wt\\feat-issue-115-4x-graphics-framework\\src\\Civitas.Rendering.Godot\\renders/civitas3-wegC-12x12-wide.png",
+      "fps": 39.8,
+      "height": 1080,
+      "vram_mb": 544.3,
+      "width": 1920
     }
   },
-  "style_profile": "miniature-worlds-leckerbissen",
-  "tiles": 25,
+  "style_key": "tinyglade",
+  "style_profile": "tinyglade-stylized",
+  "tiles": 144,
+  "tributary_rivers": 1,
   "vendor": "AMD",
+  "verified_assets": 47,
   "viewport": [
     1920,
     1080
-  ]
+  ],
+  "width": 1920
 }

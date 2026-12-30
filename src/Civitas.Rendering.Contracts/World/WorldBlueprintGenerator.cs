@@ -18,6 +18,33 @@ public static class WorldBlueprintGenerator
         new(0, 4), // Southern coastal cove (mouth)
     ];
 
+    private static readonly HexCoord[] Showcase12x12MainRiverCoords =
+    [
+        new(5, 1), // Central Hero Alpine Peak (source)
+        new(6, 2), // Glacial Highland Lake
+        new(5, 3), // Alpine Pine waterfall gorge
+        new(5, 4), // Cherry-Blossom valley
+        new(5, 5), // Crystal Duck Pond #1
+        new(5, 6), // Blooming Wildflower Heartland
+        new(4, 7), // Crystal Duck Pond #2
+        new(4, 8), // Golden Wheat floodplain
+        new(3, 9), // Tropical Jungle delta
+        new(3, 10), // Southern Golden Beach Cove (mouth)
+    ];
+
+    private static readonly HexCoord[] Showcase12x12EasternTributaryCoords =
+    [
+        new(8, 2), // Eastern Alpine Peak (source)
+        new(8, 3), // Autumn Birch slope
+        new(8, 4), // Cherry-Blossom grove
+        new(7, 5), // Emerald Oak valley
+        new(7, 6), // Wildflower meadow
+        new(6, 7), // Misty Sage-Teal Swamp
+        new(7, 8), // Tropical Jungle stream
+        new(7, 9), // Turquoise Coral Lagoon
+        new(7, 10), // Southeastern Beach Cove (mouth)
+    ];
+
     /// <summary>
     /// Creates the curated 5x5 (25-hex) "Living Miniature Worlds" continent featuring all 16 miniature-world
     /// biomes plus Ocean, a continuous connected river from (2,0) to (0,4), and zero human structures.
@@ -99,6 +126,233 @@ public static class WorldBlueprintGenerator
             StyleProfile: style,
             Tiles: tiles,
             RiverPath: ShowcaseRiverCoords);
+    }
+
+    /// <summary>
+    /// Creates the curated 12x12 (144-hex) "Living Miniature Worlds" continent featuring 22 distinct
+    /// natural biome/landmark variations, 5 chiseled Alpine Mountain Peaks, Cherry-Blossom Spring Groves,
+    /// a Glacial Highland Lake, 2 Crystal Duck Ponds, 2 Desert Oases, 2 continuous mountain-to-sea rivers,
+    /// and zero human structures.
+    /// </summary>
+    public static WorldMapBlueprint CreateShowcase12x12MiniatureWorlds(IGraphicStyleProfile? profile = null)
+    {
+        GraphicStyleProfileSnapshot style = GraphicStyleProfileSnapshot.FromProfile(profile ?? GraphicStyleProfiles.Default);
+        var riverSet = new HashSet<HexCoord>(Showcase12x12MainRiverCoords);
+        riverSet.UnionWith(Showcase12x12EasternTributaryCoords);
+
+        (BiomeKind Biome, ElevationTier Elevation, ResourceKind Resource, float HeightOffset, float RotationDegrees)[][] layout =
+        [
+            // Row 0 (North - Arctic Sea, Icy Coves & Glacial Snowfields)
+            [
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.95f, 60f),
+                (BiomeKind.SnowGlacier, ElevationTier.L3Alpine, ResourceKind.None, 1.20f, 120f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.12f, 180f),
+                (BiomeKind.SnowGlacier, ElevationTier.L3Alpine, ResourceKind.None, 1.18f, 240f),
+                (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.92f, 300f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+            ],
+            // Row 1 (North - 3 Dramatic Snow-Capped Alpine Peaks & Glacial Ridges)
+            [
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.SnowGlacier, ElevationTier.L3Alpine, ResourceKind.None, 1.15f, 0f),
+                (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.58f, 60f),
+                (BiomeKind.SnowGlacier, ElevationTier.L3Alpine, ResourceKind.None, 1.28f, 120f),
+                (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.Marble, 1.85f, 180f),
+                (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.78f, 240f),
+                (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 1.64f, 300f),
+                (BiomeKind.SnowGlacier, ElevationTier.L3Alpine, ResourceKind.None, 1.16f, 0f),
+                (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.66f, 60f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+            ],
+            // Row 2 (North - 2 Flanking Alpine Peaks, Glacial Highland Lake & Pine Taigas)
+            [
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 120f),
+                (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.68f, 180f),
+                (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.74f, 240f),
+                (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.Marble, 1.44f, 300f),
+                (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.76f, 0f),
+                (BiomeKind.GlacialLake, ElevationTier.L2Highland, ResourceKind.None, 0.52f, 60f),
+                (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.72f, 120f),
+                (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.CopperIron, 1.50f, 180f),
+                (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.64f, 240f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 300f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+            ],
+            // Row 3 (Upper Midlands - Marble Outcrop, Gold Hill, Blossoms, Copper Crag & Terracotta Mesa)
+            [
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.58f, 0f),
+                (BiomeKind.MarbleOutcrop, ElevationTier.L2Highland, ResourceKind.Marble, 0.86f, 60f),
+                (BiomeKind.GoldHill, ElevationTier.L2Highland, ResourceKind.GoldOre, 0.92f, 120f),
+                (BiomeKind.OakForest, ElevationTier.L2Highland, ResourceKind.None, 0.56f, 180f),
+                (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.60f, 240f),
+                (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.42f, 300f),
+                (BiomeKind.BirchForest, ElevationTier.L1Lowland, ResourceKind.None, 0.44f, 0f),
+                (BiomeKind.BirchForest, ElevationTier.L2Highland, ResourceKind.None, 0.50f, 60f),
+                (BiomeKind.CopperCrag, ElevationTier.L2Highland, ResourceKind.CopperIron, 0.88f, 120f),
+                (BiomeKind.RockyMesa, ElevationTier.L2Highland, ResourceKind.CopperIron, 0.96f, 180f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+            ],
+            // Row 4 (Upper Midlands - Overlapping Oak/Birch/Cherry-Blossom Groves, Gold Hill & Canyon Mesa)
+            [
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.OakForest, ElevationTier.L1Lowland, ResourceKind.None, 0.36f, 240f),
+                (BiomeKind.BirchForest, ElevationTier.L1Lowland, ResourceKind.None, 0.38f, 300f),
+                (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.38f, 0f),
+                (BiomeKind.OakForest, ElevationTier.L1Lowland, ResourceKind.None, 0.40f, 60f),
+                (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.34f, 120f),
+                (BiomeKind.OakForest, ElevationTier.L1Lowland, ResourceKind.None, 0.38f, 180f),
+                (BiomeKind.BirchForest, ElevationTier.L1Lowland, ResourceKind.None, 0.38f, 240f),
+                (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.36f, 300f),
+                (BiomeKind.GoldHill, ElevationTier.L2Highland, ResourceKind.GoldOre, 0.84f, 0f),
+                (BiomeKind.RockyMesa, ElevationTier.L2Highland, ResourceKind.CopperIron, 0.92f, 60f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+            ],
+            // Row 5 (Heartland North - Sunlit Vineyards, Crystal Duck Pond #1, Meadows & Marble)
+            [
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 120f),
+                (BiomeKind.WineHills, ElevationTier.L2Highland, ResourceKind.WildWine, 0.72f, 180f),
+                (BiomeKind.WineHills, ElevationTier.L2Highland, ResourceKind.WildWine, 0.76f, 240f),
+                (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.28f, 300f),
+                (BiomeKind.OakForest, ElevationTier.L1Lowland, ResourceKind.None, 0.34f, 0f),
+                (BiomeKind.CrystalPond, ElevationTier.L1Lowland, ResourceKind.None, 0.16f, 60f),
+                (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.26f, 120f),
+                (BiomeKind.OakForest, ElevationTier.L1Lowland, ResourceKind.None, 0.32f, 180f),
+                (BiomeKind.BirchForest, ElevationTier.L1Lowland, ResourceKind.None, 0.34f, 240f),
+                (BiomeKind.MarbleOutcrop, ElevationTier.L2Highland, ResourceKind.Marble, 0.78f, 300f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+            ],
+            // Row 6 (Lush Heartland - Golden Wheat, Vineyards, Wildflower Meadows & Misty Swamp)
+            [
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 60f),
+                (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, ResourceKind.WildWheat, 0.24f, 120f),
+                (BiomeKind.WineHills, ElevationTier.L2Highland, ResourceKind.WildWine, 0.68f, 180f),
+                (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.26f, 240f),
+                (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.24f, 300f),
+                (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, ResourceKind.WildWheat, 0.24f, 0f),
+                (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.24f, 60f),
+                (BiomeKind.MistySwamp, ElevationTier.L1Lowland, ResourceKind.None, 0.14f, 120f),
+                (BiomeKind.OakForest, ElevationTier.L1Lowland, ResourceKind.None, 0.32f, 180f),
+                (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.None, 0.30f, 240f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+            ],
+            // Row 7 (Lush Heartland South - Crystal Duck Pond #2, Wheat, Misty Swamps & Dunes)
+            [
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, ResourceKind.WildWheat, 0.24f, 300f),
+                (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.24f, 0f),
+                (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, ResourceKind.WildWheat, 0.24f, 60f),
+                (BiomeKind.CrystalPond, ElevationTier.L1Lowland, ResourceKind.None, 0.16f, 120f),
+                (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.24f, 180f),
+                (BiomeKind.MistySwamp, ElevationTier.L1Lowland, ResourceKind.None, 0.14f, 240f),
+                (BiomeKind.MistySwamp, ElevationTier.L1Lowland, ResourceKind.None, 0.14f, 300f),
+                (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, ResourceKind.None, 0.30f, 0f),
+                (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.None, 0.30f, 60f),
+                (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.None, 0.28f, 120f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+            ],
+            // Row 8 (South - Tropical Jungle Groves, Golden Wheat, Desert Dunes & Palm Oasis #1)
+            [
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 180f),
+                (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, ResourceKind.None, 0.32f, 240f),
+                (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, ResourceKind.None, 0.32f, 300f),
+                (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, ResourceKind.WildWheat, 0.22f, 0f),
+                (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, ResourceKind.None, 0.30f, 60f),
+                (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, ResourceKind.None, 0.30f, 120f),
+                (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, ResourceKind.None, 0.28f, 180f),
+                (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.None, 0.30f, 240f),
+                (BiomeKind.DesertOasis, ElevationTier.L1Lowland, ResourceKind.None, 0.20f, 300f),
+                (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.None, 0.28f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+            ],
+            // Row 9 (South - Coral Lagoons, Jungle, Palm Oasis #2 & Warm Cream-Gold Dunes)
+            [
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.CoralLagoon, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.08f, 60f),
+                (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, ResourceKind.None, 0.28f, 120f),
+                (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, ResourceKind.None, 0.28f, 180f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 240f),
+                (BiomeKind.CoralLagoon, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.08f, 300f),
+                (BiomeKind.CoralLagoon, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.08f, 0f),
+                (BiomeKind.DesertOasis, ElevationTier.L1Lowland, ResourceKind.None, 0.20f, 60f),
+                (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.None, 0.26f, 120f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 180f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+            ],
+            // Row 10 (South - Golden Sand Beach Coves & Twin River Estuaries)
+            [
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 240f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 300f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 0f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 60f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 120f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+            ],
+            // Row 11 (Southern Turquoise Sea & Offshore Islet)
+            [
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 180f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+                (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
+            ],
+        ];
+
+        var tiles = new List<HexTileBlueprint>(144);
+        for (int r = 0; r < 12; r++)
+        {
+            for (int q = 0; q < 12; q++)
+            {
+                var coord = new HexCoord(q, r);
+                var cell = layout[r][q];
+                tiles.Add(new HexTileBlueprint(
+                    Coord: coord,
+                    Biome: cell.Biome,
+                    Elevation: cell.Elevation,
+                    Resource: cell.Resource,
+                    HasRiver: riverSet.Contains(coord),
+                    HumanStructureCount: 0,
+                    HeightOffset: cell.HeightOffset,
+                    RotationDegrees: cell.RotationDegrees));
+            }
+        }
+
+        return new WorldMapBlueprint(
+            Name: "Living Miniature Worlds 12x12 Continent",
+            Width: 12,
+            Height: 12,
+            Seed: 11512,
+            ScaleMode: ScaleMode.MiniatureWorldPerHex,
+            StyleProfile: style,
+            Tiles: tiles,
+            RiverPath: Showcase12x12MainRiverCoords,
+            TributaryRivers: [Showcase12x12EasternTributaryCoords]);
     }
 
     /// <summary>

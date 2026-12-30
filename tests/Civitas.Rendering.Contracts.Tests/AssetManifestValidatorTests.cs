@@ -88,7 +88,7 @@ internal sealed class AssetManifestValidatorTests
             Assert.That(result.Errors, Has.Some.Contains("Author"));
             Assert.That(result.Errors, Has.Some.Contains("CC0 1.0"));
             Assert.That(result.Errors, Has.Some.Contains(".."));
-            Assert.That(result.Errors, Has.Some.Contains(".glb or .png"));
+            Assert.That(result.Errors, Has.Some.Contains(".glb, .png, or .jpg"));
         }
     }
 
@@ -116,27 +116,43 @@ internal sealed class AssetManifestValidatorTests
     [Test]
     public void CanonicalShowcaseAssetManifestPassesValidationAndRoundTripsInBlueprint()
     {
-        TileAssetDescriptor[] manifest = ShowcaseAssetManifest.CreateCanonical5x5();
-        AssetValidationResult validation = AssetManifestValidator.Validate(manifest);
+        TileAssetDescriptor[] manifest5x5 = ShowcaseAssetManifest.CreateCanonical5x5();
+        TileAssetDescriptor[] manifest12x12 = ShowcaseAssetManifest.CreateCanonical12x12();
+        AssetValidationResult validation5x5 = AssetManifestValidator.Validate(manifest5x5);
+        AssetValidationResult validation12x12 = AssetManifestValidator.Validate(manifest12x12);
 
-        WorldMapBlueprint blueprint = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds() with
+        WorldMapBlueprint blueprint5x5 = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds() with
         {
-            AssetManifest = manifest,
+            AssetManifest = manifest5x5,
+        };
+        WorldMapBlueprint blueprint12x12 = WorldBlueprintGenerator.CreateShowcase12x12MiniatureWorlds() with
+        {
+            AssetManifest = manifest12x12,
         };
 
-        string json = WorldBlueprintSerializer.ToJson(blueprint);
-        WorldMapBlueprint restored = WorldBlueprintSerializer.FromJson(json);
+        string json5x5 = WorldBlueprintSerializer.ToJson(blueprint5x5);
+        string json12x12 = WorldBlueprintSerializer.ToJson(blueprint12x12);
+        WorldMapBlueprint restored5x5 = WorldBlueprintSerializer.FromJson(json5x5);
+        WorldMapBlueprint restored12x12 = WorldBlueprintSerializer.FromJson(json12x12);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(validation.IsValid, Is.True);
-            Assert.That(validation.Errors, Is.Empty);
-            Assert.That(manifest, Has.Length.GreaterThanOrEqualTo(20));
-            Assert.That(manifest.All(a => !a.IsProceduralPlaceholder), Is.True);
-            Assert.That(json, Does.Contain("\"assetManifest\""));
-            Assert.That(json, Does.Contain("\"isProceduralPlaceholder\": false"));
-            Assert.That(restored.AssetManifest, Is.Not.Null);
-            Assert.That(restored.AssetManifest, Has.Count.EqualTo(manifest.Length));
+            Assert.That(validation5x5.IsValid, Is.True);
+            Assert.That(validation5x5.Errors, Is.Empty);
+            Assert.That(validation12x12.IsValid, Is.True);
+            Assert.That(validation12x12.Errors, Is.Empty);
+            Assert.That(manifest5x5, Has.Length.GreaterThanOrEqualTo(40));
+            Assert.That(manifest12x12, Has.Length.GreaterThanOrEqualTo(40));
+            Assert.That(manifest5x5.Any(a => a.RelativePath.Contains("animal_bird.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest5x5.Any(a => a.RelativePath.Contains("animal_duck.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest5x5.Any(a => a.RelativePath.Contains("forest_ground_04/diff.jpg", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("terrain_wegC_12x12.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.Any(a => a.RelativePath.Contains("animal_bunny.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest12x12.All(a => !a.IsProceduralPlaceholder), Is.True);
+            Assert.That(json12x12, Does.Contain("\"assetManifest\""));
+            Assert.That(json12x12, Does.Contain("\"isProceduralPlaceholder\": false"));
+            Assert.That(restored5x5.AssetManifest, Has.Count.EqualTo(manifest5x5.Length));
+            Assert.That(restored12x12.AssetManifest, Has.Count.EqualTo(manifest12x12.Length));
         }
     }
 }

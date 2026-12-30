@@ -25,10 +25,29 @@ internal sealed class WorldBlueprintGeneratorTests
             Assert.That(blueprint.StyleProfile.Lighting.SunElevationDegrees, Is.EqualTo(-32.0f).Within(1e-5f));
         }
 
-        // Verify all 17 biomes (16 miniature-world land/coastal biomes + Ocean) are represented
+        // Verify all 17 canonical 5x5 biomes (16 miniature-world land/coastal biomes + Ocean) are represented
         HashSet<BiomeKind> presentBiomes = [.. blueprint.Tiles.Select(static t => t.Biome)];
-        BiomeKind[] expectedBiomes = Enum.GetValues<BiomeKind>();
-        Assert.That(presentBiomes, Is.SupersetOf(expectedBiomes));
+        BiomeKind[] expected5x5Biomes =
+        [
+            BiomeKind.Ocean,
+            BiomeKind.SnowGlacier,
+            BiomeKind.AlpineMountain,
+            BiomeKind.PineTaiga,
+            BiomeKind.OakForest,
+            BiomeKind.BirchForest,
+            BiomeKind.WildflowerMeadow,
+            BiomeKind.GoldenWheat,
+            BiomeKind.CrystalPond,
+            BiomeKind.MistySwamp,
+            BiomeKind.TropicalJungle,
+            BiomeKind.RockyMesa,
+            BiomeKind.DesertDunes,
+            BiomeKind.DesertOasis,
+            BiomeKind.CoastalCove,
+            BiomeKind.GoldHill,
+            BiomeKind.WineHills,
+        ];
+        Assert.That(presentBiomes, Is.SupersetOf(expected5x5Biomes));
 
         // Verify continuous connected river path from (2,0) -> (2,1) -> (2,2) -> (1,3) -> ... -> (0,4)
         Assert.That(blueprint.RiverPath, Has.Count.GreaterThanOrEqualTo(5));
@@ -52,6 +71,61 @@ internal sealed class WorldBlueprintGeneratorTests
         }
 
         var riverLookup = new HashSet<HexCoord>(blueprint.RiverPath);
+        foreach (HexTileBlueprint tile in blueprint.Tiles)
+        {
+            Assert.That(tile.HasRiver, Is.EqualTo(riverLookup.Contains(tile.Coord)));
+        }
+    }
+
+    [Test]
+    public void Showcase12x12Contains144UniqueHexesAll22BiomesTwoContinuousRiversAndZeroHumanStructures()
+    {
+        WorldMapBlueprint blueprint = WorldBlueprintGenerator.CreateShowcase12x12MiniatureWorlds();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blueprint.Width, Is.EqualTo(12));
+            Assert.That(blueprint.Height, Is.EqualTo(12));
+            Assert.That(blueprint.ScaleMode, Is.EqualTo(ScaleMode.MiniatureWorldPerHex));
+            Assert.That(blueprint.Tiles, Has.Count.EqualTo(144));
+            Assert.That(blueprint.Tiles.Select(static t => t.Coord).Distinct().Count(), Is.EqualTo(144));
+            Assert.That(blueprint.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
+            Assert.That(blueprint.StyleProfile.Id, Is.EqualTo(TinyGladeStylizedProfile.Instance.Id));
+            Assert.That(blueprint.Tiles.Count(static t => t.Biome == BiomeKind.AlpineMountain), Is.EqualTo(5));
+            Assert.That(blueprint.Tiles.Count(static t => t.Biome == BiomeKind.GlacialLake), Is.EqualTo(1));
+            Assert.That(blueprint.Tiles.Count(static t => t.Biome == BiomeKind.CrystalPond), Is.EqualTo(2));
+            Assert.That(blueprint.Tiles.Count(static t => t.Biome == BiomeKind.DesertOasis), Is.EqualTo(2));
+            Assert.That(blueprint.Tiles.Count(static t => t.Biome == BiomeKind.CherryBlossomGrove), Is.GreaterThanOrEqualTo(3));
+        }
+
+        // Verify all 22 natural biomes (21 land/coastal biomes + Ocean) are represented
+        HashSet<BiomeKind> presentBiomes = [.. blueprint.Tiles.Select(static t => t.Biome)];
+        BiomeKind[] expectedBiomes = Enum.GetValues<BiomeKind>();
+        Assert.That(presentBiomes, Is.SupersetOf(expectedBiomes));
+        Assert.That(presentBiomes.Count, Is.GreaterThanOrEqualTo(20));
+
+        // Verify both main river and eastern tributary are continuous odd-r adjacent paths in bounds
+        Assert.That(blueprint.RiverPath, Has.Count.GreaterThanOrEqualTo(8));
+        Assert.That(blueprint.TributaryRivers, Is.Not.Null);
+        Assert.That(blueprint.TributaryRivers!, Has.Count.EqualTo(1));
+
+        IReadOnlyList<HexCoord>[] allRivers = [blueprint.RiverPath, .. blueprint.TributaryRivers!];
+        var riverLookup = new HashSet<HexCoord>();
+        foreach (IReadOnlyList<HexCoord> river in allRivers)
+        {
+            Assert.That(river.Distinct().Count(), Is.EqualTo(river.Count));
+            for (int i = 0; i < river.Count; i++)
+            {
+                Assert.That(river[i].IsInBounds(12, 12), Is.True);
+                riverLookup.Add(river[i]);
+                if (i > 0)
+                {
+                    int stepDistance = river[i - 1].DistanceTo(river[i]);
+                    Assert.That(stepDistance, Is.EqualTo(1), $"River discontinuity between {river[i - 1]} and {river[i]}.");
+                }
+            }
+        }
+
         foreach (HexTileBlueprint tile in blueprint.Tiles)
         {
             Assert.That(tile.HasRiver, Is.EqualTo(riverLookup.Contains(tile.Coord)));

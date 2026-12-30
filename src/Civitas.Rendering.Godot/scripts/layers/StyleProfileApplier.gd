@@ -33,7 +33,7 @@ func build_environment(parent: Node3D, loader: BlueprintLoader) -> void:
 	sun.light_energy = sun_energy
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 58.0
+	sun.directional_shadow_max_distance = 115.0 if loader.width >= 10 else 58.0
 	sun.shadow_bias = 0.025
 	sun.shadow_normal_bias = 0.68
 	sun.shadow_blur = 1.15
@@ -102,13 +102,13 @@ func build_environment(parent: Node3D, loader: BlueprintLoader) -> void:
 	env.glow_bloom = 0.08
 	env.glow_hdr_threshold = 1.15
 
-	# Depth-only horizon haze starting well past the 5x5 island (110..340 m -> ZERO milky veil!)
+	# Depth-only horizon haze starting well past the island (ZERO milky veil!)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = fog_col.lerp(Color(0.74, 0.82, 0.90), 0.35)
 	env.fog_light_energy = 0.95
-	env.fog_depth_begin = 110.0
-	env.fog_depth_end = 340.0
+	env.fog_depth_begin = 145.0 if loader.width >= 10 else 110.0
+	env.fog_depth_end = 420.0 if loader.width >= 10 else 340.0
 	env.fog_depth_curve = 1.45
 
 	world_env = WorldEnvironment.new()
@@ -147,9 +147,9 @@ func apply_profile_to_shaders(
 		terrain_mat.set_shader_parameter("caustics_intensity", caustics_int)
 
 	if ocean_mat:
-		ocean_mat.set_shader_parameter("shallow_tint", Vector3(shallow_col.r, shallow_col.g, shallow_col.b))
-		ocean_mat.set_shader_parameter("deep_marine", Vector3(deep_col.r * 0.72, deep_col.g * 0.80, deep_col.b * 0.82))
-		ocean_mat.set_shader_parameter("foam_color", Vector3(foam_col.r, foam_col.g, foam_col.b))
+		ocean_mat.set_shader_parameter("shallow_tint", shallow_col)
+		ocean_mat.set_shader_parameter("deep_marine", Color(deep_col.r * 0.72, deep_col.g * 0.80, deep_col.b * 0.82))
+		ocean_mat.set_shader_parameter("foam_color", foam_col)
 		ocean_mat.set_shader_parameter("caustics_intensity", caustics_int)
 		ocean_mat.set_shader_parameter("wave_amplitude", wave_amp)
 		ocean_mat.set_shader_parameter("cloud_shadow_opacity", cloud_op)
@@ -158,7 +158,7 @@ func apply_profile_to_shaders(
 	for fm in foliage_mats:
 		fm.set_shader_parameter("cloud_shadow_opacity", cloud_op)
 		fm.set_shader_parameter("cloud_drift_speed", cloud_spd)
-		fm.set_shader_parameter("shadow_cool", Vector3(shadow_col.r, shadow_col.g, shadow_col.b))
+		fm.set_shader_parameter("shadow_cool", shadow_col)
 
 	if wheat_mat:
 		wheat_mat.set_shader_parameter("cloud_shadow_opacity", cloud_op)

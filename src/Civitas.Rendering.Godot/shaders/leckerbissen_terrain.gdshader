@@ -36,6 +36,7 @@ uniform float normal_strength = 1.24;
 uniform float hex_grid_alpha : hint_range(0.0, 1.0) = 0.24;
 uniform float hex_radius = 3.20;
 uniform vec2 hex_offset = vec2(12.470766, 9.60);
+uniform vec2 board_size = vec2(12.0, 12.0);
 uniform vec2 selected_hex_qr = vec2(-99.0, -99.0);
 
 // Driven by C# AtmosphereProfile & WaterStyleProfile
@@ -116,7 +117,7 @@ vec3 eval_hex_grid(vec2 wp_xz) {
 		rrr = -rq - rs;
 	}
 	float q_oddr = rq + floor(rrr * 0.5);
-	float in_board = (q_oddr >= -0.1 && q_oddr <= 4.1 && rrr >= -0.1 && rrr <= 4.1) ? 1.0 : 0.0;
+	float in_board = (q_oddr >= -0.1 && q_oddr <= board_size.x - 0.9 && rrr >= -0.1 && rrr <= board_size.y - 0.9) ? 1.0 : 0.0;
 	if (in_board < 0.5) {
 		return vec3(0.0);
 	}

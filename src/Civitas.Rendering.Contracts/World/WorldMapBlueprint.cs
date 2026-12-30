@@ -17,4 +17,5 @@ public sealed record WorldMapBlueprint(
     IReadOnlyList<HexTileBlueprint> Tiles,
     IReadOnlyList<HexCoord> RiverPath,
     int SchemaVersion = 1,
-    IReadOnlyList<TileAssetDescriptor>? AssetManifest = null);
+    IReadOnlyList<TileAssetDescriptor>? AssetManifest = null,
+    IReadOnlyList<IReadOnlyList<HexCoord>>? TributaryRivers = null);

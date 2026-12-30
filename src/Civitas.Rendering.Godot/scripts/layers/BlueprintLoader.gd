@@ -1,11 +1,10 @@
 extends RefCounted
 
-# Parses canonical C# WorldMapBlueprint JSON (Civitas.Rendering.Contracts)
-# and Blender heightmap/river spline metadata.
+# Parses canonical C# WorldMapBlueprint JSON (Civitas.Rendering.Contracts),
+# validates AssetManifest provenance, exposes manifest-resolved paths (Single Source of Truth),
+# and loads Blender heightmap + multi-river spline metadata for both 5x5 and 12x12 worlds.
 
-const BLUEPRINT_PATH := "res://data/showcase_5x5_wegC.json"
-const HEIGHTMAP_JSON_PATH := "res://data/terrain_heightmap.json"
-const HEIGHTMAP_BIN_PATH := "res://data/terrain_heightmap.bin"
+const BLUEPRINT_PATH := "res://data/showcase_12x12_wegC.json"
 
 const BIOME_LABELS := {
 	"ocean": ["Ozean", "Ocean"],
@@ -25,6 +24,11 @@ const BIOME_LABELS := {
 	"coastalCove": ["Goldene Sandbucht", "Golden Coastal Cove"],
 	"goldHill": ["Goldader-Hügel", "Gold Ore Hill"],
 	"wineHills": ["Sonniger Weinberg", "Sunny Vineyard Slope"],
+	"cherryBlossomGrove": ["Kirschblüten-Hain", "Wild Cherry-Blossom Grove"],
+	"glacialLake": ["Gletscher-Bergsee", "Glacial Highland Lake"],
+	"coralLagoon": ["Korallen-Lagune", "Turquoise Coral Lagoon"],
+	"marbleOutcrop": ["Marmor-Felswand", "White Marble Outcrop"],
+	"copperCrag": ["Kupfer-Felsklippe", "Copper & Iron Crag"],
 }
 
 const RESOURCE_LABELS := {
@@ -38,25 +42,29 @@ const RESOURCE_LABELS := {
 }
 
 var world_name: String = ""
-var width: int = 5
-var height: int = 5
+var width: int = 12
+var height: int = 12
 var seed_value: int = 0
 var scale_mode: String = ""
 var style_profile: Dictionary = {}
+var _style_profiles_cache: Dictionary = {} # "tinyglade" / "leckerbissen" -> Dictionary
 var asset_manifest: Array[Dictionary] = []
+var asset_paths_by_id: Dictionary = {} # assetId -> "res://..."
 var tiles: Array[Dictionary] = []
 var tile_map: Dictionary = {} # "q,r" -> Dictionary
 var river_path: Array[Vector2i] = []
+var tributary_paths: Array = [] # Array[Array[Vector2i]]
 var river_spline: PackedVector2Array = PackedVector2Array()
+var tributary_splines: Array = [] # Array[PackedVector2Array]
 
 var hex_radius: float = 3.20
-var offset_x: float = 12.470766
-var offset_z: float = 9.60
-var grid_n: int = 220
-var min_x: float = -24.0
-var max_x: float = 24.0
-var min_z: float = -21.0
-var max_z: float = 21.0
+var offset_x: float = 31.869740
+var offset_z: float = 26.40
+var grid_n: int = 260
+var min_x: float = -42.0
+var max_x: float = 42.0
+var min_z: float = -38.0
+var max_z: float = 38.0
 var _hm_data: PackedFloat32Array = PackedFloat32Array()
 
 
@@ -65,7 +73,6 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 	if raw_text.is_empty():
 		push_error("[BlueprintLoader] Failed to read blueprint: %s" % blueprint_path)
 		return false
-	# Strip UTF-8 BOM if present (.NET Encoding.UTF8)
 	if raw_text.unicode_at(0) == 0xFEFF:
 		raw_text = raw_text.substr(1)
 
@@ -75,12 +82,19 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 		return false
 
 	var bp: Dictionary = parsed
-	world_name = str(bp.get("name", "Civitas 5x5"))
-	width = int(bp.get("width", 5))
-	height = int(bp.get("height", 5))
+	world_name = str(bp.get("name", "Civitas 12x12"))
+	width = int(bp.get("width", 12))
+	height = int(bp.get("height", 12))
 	seed_value = int(bp.get("seed", 0))
 	scale_mode = str(bp.get("scaleMode", "miniatureWorldPerHex"))
 	style_profile = bp.get("styleProfile", {})
+
+	_style_profiles_cache.clear()
+	var loaded_id := str(style_profile.get("id", "")).to_lower()
+	if loaded_id.contains("tinyglade"):
+		_style_profiles_cache["tinyglade"] = style_profile
+	elif loaded_id.contains("leckerbissen"):
+		_style_profiles_cache["leckerbissen"] = style_profile
 
 	if not _validate_and_load_asset_manifest(bp, blueprint_path):
 		return false
@@ -89,6 +103,18 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 	for rc in bp.get("riverPath", []):
 		if rc is Dictionary:
 			river_path.append(Vector2i(int(rc.get("q", 0)), int(rc.get("r", 0))))
+
+	tributary_paths.clear()
+	var raw_tribs: Variant = bp.get("tributaryRivers", null)
+	if raw_tribs is Array:
+		for trib in (raw_tribs as Array):
+			if trib is Array:
+				var path_arr: Array[Vector2i] = []
+				for rc in (trib as Array):
+					if rc is Dictionary:
+						path_arr.append(Vector2i(int(rc.get("q", 0)), int(rc.get("r", 0))))
+				if not path_arr.is_empty():
+					tributary_paths.append(path_arr)
 
 	_load_heightmap_metadata()
 
@@ -129,8 +155,42 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 	return true
 
 
+func resolve_asset(asset_id: String, fallback: String = "") -> String:
+	if asset_paths_by_id.has(asset_id):
+		return str(asset_paths_by_id[asset_id])
+	return fallback
+
+
+func get_style_profile_for(style_key: String) -> Dictionary:
+	var key := "tinyglade" if (style_key == "tinyglade" or style_key == "wegc") else "leckerbissen"
+	if _style_profiles_cache.has(key):
+		return _style_profiles_cache[key]
+
+	var size_tag := "12x12" if width >= 10 else "5x5"
+	var suffix := "wegC" if key == "tinyglade" else "leckerbissen"
+	var sibling_path := "res://data/showcase_%s_%s.json" % [size_tag, suffix]
+	var raw_text := FileAccess.get_file_as_string(sibling_path)
+	if not raw_text.is_empty():
+		if raw_text.unicode_at(0) == 0xFEFF:
+			raw_text = raw_text.substr(1)
+		var parsed: Variant = JSON.parse_string(raw_text)
+		if parsed is Dictionary:
+			var prof: Dictionary = (parsed as Dictionary).get("styleProfile", {})
+			if not prof.is_empty():
+				_style_profiles_cache[key] = prof
+				return prof
+
+	return style_profile
+
+
+func set_active_style_profile(style_key: String) -> Dictionary:
+	style_profile = get_style_profile_for(style_key)
+	return style_profile
+
+
 func _validate_and_load_asset_manifest(bp: Dictionary, blueprint_path: String) -> bool:
 	asset_manifest.clear()
+	asset_paths_by_id.clear()
 	var raw_manifest: Variant = bp.get("assetManifest", bp.get("asset_manifest", null))
 	if not (raw_manifest is Array) or (raw_manifest as Array).is_empty():
 		push_error("[BlueprintLoader] Asset manifest missing or empty in %s (Zero Procedural Placeholders gate)." % blueprint_path)
@@ -173,29 +233,42 @@ func _validate_and_load_asset_manifest(bp: Dictionary, blueprint_path: String) -
 			return false
 
 		asset_manifest.append(entry)
+		asset_paths_by_id[asset_id] = "res://" + rel_path
 
 	return true
 
 
 func _load_heightmap_metadata() -> void:
-	var meta_text := FileAccess.get_file_as_string(HEIGHTMAP_JSON_PATH)
+	var hm_json_path := "res://data/terrain_heightmap_12x12.json" if width >= 10 else "res://data/terrain_heightmap.json"
+	var hm_bin_path := "res://data/terrain_heightmap_12x12.bin" if width >= 10 else "res://data/terrain_heightmap.bin"
+
+	var meta_text := FileAccess.get_file_as_string(hm_json_path)
 	if not meta_text.is_empty():
 		var meta: Variant = JSON.parse_string(meta_text)
 		if meta is Dictionary:
-			grid_n = int(meta.get("grid_n", 220))
-			min_x = float(meta.get("min_x", -24.0))
-			max_x = float(meta.get("max_x", 24.0))
-			min_z = float(meta.get("min_z", -21.0))
-			max_z = float(meta.get("max_z", 21.0))
+			grid_n = int(meta.get("grid_n", 260 if width >= 10 else 220))
+			min_x = float(meta.get("min_x", -42.0 if width >= 10 else -24.0))
+			max_x = float(meta.get("max_x", 42.0 if width >= 10 else 24.0))
+			min_z = float(meta.get("min_z", -38.0 if width >= 10 else -21.0))
+			max_z = float(meta.get("max_z", 38.0 if width >= 10 else 21.0))
 			hex_radius = float(meta.get("hex_radius", 3.20))
-			offset_x = float(meta.get("offset_x", 12.470766))
-			offset_z = float(meta.get("offset_z", 9.60))
+			offset_x = float(meta.get("offset_x", ((width - 1) * 0.5 + 0.25) * sqrt(3.0) * hex_radius))
+			offset_z = float(meta.get("offset_z", ((height - 1) * 0.5) * 1.5 * hex_radius))
 			river_spline.clear()
 			for pt in meta.get("river_spline", []):
 				if pt is Array and pt.size() >= 2:
 					river_spline.append(Vector2(float(pt[0]), float(pt[1])))
+			tributary_splines.clear()
+			for sp in meta.get("tributary_splines", []):
+				if sp is Array:
+					var sp_arr := PackedVector2Array()
+					for pt in (sp as Array):
+						if pt is Array and pt.size() >= 2:
+							sp_arr.append(Vector2(float(pt[0]), float(pt[1])))
+					if sp_arr.size() >= 2:
+						tributary_splines.append(sp_arr)
 
-	var f := FileAccess.open(HEIGHTMAP_BIN_PATH, FileAccess.READ)
+	var f := FileAccess.open(hm_bin_path, FileAccess.READ)
 	if f:
 		var raw := f.get_buffer(f.get_length())
 		_hm_data = raw.to_float32_array()
@@ -254,14 +327,13 @@ func terrain_height(gx: float, gz: float) -> float:
 	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
 
 
-func distance_to_river(gx: float, gz: float) -> float:
-	if river_spline.size() < 2:
+func _dist_to_spline(spline: PackedVector2Array, p: Vector2) -> float:
+	if spline.size() < 2:
 		return 99.0
-	var p := Vector2(gx, gz)
 	var best_d2 := 1e9
-	for i in range(river_spline.size() - 1):
-		var a := river_spline[i]
-		var b := river_spline[i + 1]
+	for i in range(spline.size() - 1):
+		var a := spline[i]
+		var b := spline[i + 1]
 		var ab := b - a
 		var ab2 := ab.length_squared()
 		var t := 0.0 if ab2 < 1e-6 else clampf((p - a).dot(ab) / ab2, 0.0, 1.0)
@@ -270,6 +342,14 @@ func distance_to_river(gx: float, gz: float) -> float:
 		if d2 < best_d2:
 			best_d2 = d2
 	return sqrt(best_d2)
+
+
+func distance_to_river(gx: float, gz: float) -> float:
+	var p := Vector2(gx, gz)
+	var best := _dist_to_spline(river_spline, p)
+	for sp in tributary_splines:
+		best = minf(best, _dist_to_spline(sp, p))
+	return best
 
 
 func color_from_dict(d: Dictionary, fallback: Color = Color.WHITE) -> Color:

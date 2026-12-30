@@ -19,4 +19,9 @@ public enum BiomeKind
     CoastalCove = 14,
     GoldHill = 15,
     WineHills = 16,
+    CherryBlossomGrove = 17,
+    GlacialLake = 18,
+    CoralLagoon = 19,
+    MarbleOutcrop = 20,
+    CopperCrag = 21,
 }

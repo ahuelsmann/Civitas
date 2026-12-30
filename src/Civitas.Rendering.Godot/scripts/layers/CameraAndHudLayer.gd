@@ -2,13 +2,44 @@ extends RefCounted
 
 const BlueprintLoader := preload("res://scripts/layers/BlueprintLoader.gd")
 
-# Interactive 4X Camera (smooth orbit/pan/zoom + WASD + [1-4] presets)
-# + [G] subtle land-only Hex Grid toggle + [H] HUD toggle
+# Interactive 4X Camera (smooth orbit/pan/zoom + WASD + [1-5] 12x12 or [1-4] 5x5 presets)
+# + [G] subtle land-only Hex Grid toggle + [H] HUD toggle + [F1/F2] live style HUD refresh
 # + Left-Click Hex Selection Ring & Bilingual German/English HUD reading directly from C# Blueprint!
 
-const PRESET_ORDER: Array[String] = ["wide", "north", "south", "river"]
+const CAMERA_PRESETS_12X12 := {
+	"wide": {
+		"label": "1: Full 12x12 Organic Continent",
+		"pos": Vector3(-34.0, 44.0, 56.0),
+		"target": Vector3(0.0, 0.8, 0.5),
+		"fov": 38.5,
+	},
+	"north": {
+		"label": "2: Northern Alps, Glacial Lake & Waterfall",
+		"pos": Vector3(-11.5, 16.5, 2.5),
+		"target": Vector3(0.2, 2.4, -17.5),
+		"fov": 37.0,
+	},
+	"heartland": {
+		"label": "3: Heartland Lakes, Cherry Blossoms & Vineyards",
+		"pos": Vector3(-16.5, 15.2, 18.8),
+		"target": Vector3(-1.5, 0.6, -1.2),
+		"fov": 38.0,
+	},
+	"south": {
+		"label": "4: Jungle, Swamp & Turquoise Coral Bay",
+		"pos": Vector3(-14.0, 15.8, 35.5),
+		"target": Vector3(1.5, 0.4, 15.2),
+		"fov": 38.5,
+	},
+	"desert": {
+		"label": "5: Desert Dunes & Twin Palm Oases",
+		"pos": Vector3(26.5, 14.5, 31.5),
+		"target": Vector3(15.5, 0.6, 12.5),
+		"fov": 38.0,
+	},
+}
 
-const CAMERA_PRESETS := {
+const CAMERA_PRESETS_5X5 := {
 	"wide": {
 		"label": "1: Full 5x5 Organic Miniature World",
 		"pos": Vector3(-17.8, 23.2, 29.5),
@@ -37,12 +68,13 @@ const CAMERA_PRESETS := {
 
 var cam: Camera3D
 var active_preset: String = "wide"
-var hex_grid_enabled: bool = true
-var hex_grid_current: float = 0.24
+var hex_grid_enabled: bool = false
+var hex_grid_current: float = 0.0
 var hud_visible: bool = true
 
 var _loader: BlueprintLoader
 var _terrain_mat: ShaderMaterial
+var _presets: Dictionary = CAMERA_PRESETS_12X12
 var _hud_layer: CanvasLayer
 var _hud_status_label: Label
 var _hud_hex_label: Label
@@ -53,10 +85,14 @@ var _target_yaw: float = -0.55
 var _current_yaw: float = -0.55
 var _target_pitch: float = 0.65
 var _current_pitch: float = 0.65
-var _target_dist: float = 34.0
-var _current_dist: float = 34.0
-var _target_fov: float = 39.0
-var _current_fov: float = 39.0
+var _target_dist: float = 65.0
+var _current_dist: float = 65.0
+var _target_fov: float = 38.5
+var _current_fov: float = 38.5
+var _min_dist: float = 8.0
+var _max_dist: float = 115.0
+var _pan_limit_x: float = 36.0
+var _pan_limit_z: float = 32.0
 
 var _is_orbiting := false
 var _is_panning := false
@@ -72,10 +108,23 @@ func build(parent: Node3D, loader: BlueprintLoader, terrain_mat: ShaderMaterial,
 	_loader = loader
 	_terrain_mat = terrain_mat
 
+	if loader.width >= 10:
+		_presets = CAMERA_PRESETS_12X12
+		_min_dist = 8.0
+		_max_dist = 115.0
+		_pan_limit_x = 36.0
+		_pan_limit_z = 32.0
+	else:
+		_presets = CAMERA_PRESETS_5X5
+		_min_dist = 6.5
+		_max_dist = 65.0
+		_pan_limit_x = 16.0
+		_pan_limit_z = 14.0
+
 	cam = Camera3D.new()
 	cam.name = "Civitas4XCamera"
-	cam.near = 0.12
-	cam.far = 950.0
+	cam.near = 0.14
+	cam.far = 1100.0
 	cam.current = true
 	parent.add_child(cam)
 
@@ -87,11 +136,15 @@ func build(parent: Node3D, loader: BlueprintLoader, terrain_mat: ShaderMaterial,
 	apply_preset("wide", true)
 
 
+func refresh_hud() -> void:
+	_update_hud_text()
+
+
 func apply_preset(preset_name: String, instant: bool = false) -> void:
-	if not CAMERA_PRESETS.has(preset_name):
+	if not _presets.has(preset_name):
 		return
 	active_preset = preset_name
-	var p: Dictionary = CAMERA_PRESETS[preset_name]
+	var p: Dictionary = _presets[preset_name]
 	var pos: Vector3 = p["pos"]
 	var tgt: Vector3 = p["target"]
 	var offset := pos - tgt
@@ -99,7 +152,7 @@ func apply_preset(preset_name: String, instant: bool = false) -> void:
 	_target_dist = offset.length()
 	_target_yaw = atan2(offset.x, offset.z)
 	_target_pitch = clampf(asin(clampf(offset.y / maxf(_target_dist, 0.01), -0.98, 0.98)), 0.18, 1.38)
-	_target_fov = float(p.get("fov", 39.0))
+	_target_fov = float(p.get("fov", 38.5))
 
 	if instant:
 		_current_focus = _target_focus
@@ -137,28 +190,48 @@ func update(delta: float) -> void:
 
 func handle_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
-			KEY_1:
-				apply_preset("wide", false)
-			KEY_2:
-				apply_preset("north", false)
-			KEY_3:
-				apply_preset("south", false)
-			KEY_4:
-				apply_preset("river", false)
-			KEY_G:
-				hex_grid_enabled = not hex_grid_enabled
-				_update_hud_text()
-			KEY_H:
-				hud_visible = not hud_visible
-				if _hud_layer:
-					_hud_layer.visible = hud_visible
+		if _loader.width >= 10:
+			match event.keycode:
+				KEY_1:
+					apply_preset("wide", false)
+				KEY_2:
+					apply_preset("north", false)
+				KEY_3:
+					apply_preset("heartland", false)
+				KEY_4:
+					apply_preset("south", false)
+				KEY_5:
+					apply_preset("desert", false)
+				KEY_G:
+					hex_grid_enabled = not hex_grid_enabled
+					_update_hud_text()
+				KEY_H:
+					hud_visible = not hud_visible
+					if _hud_layer:
+						_hud_layer.visible = hud_visible
+		else:
+			match event.keycode:
+				KEY_1:
+					apply_preset("wide", false)
+				KEY_2:
+					apply_preset("north", false)
+				KEY_3:
+					apply_preset("south", false)
+				KEY_4:
+					apply_preset("river", false)
+				KEY_G:
+					hex_grid_enabled = not hex_grid_enabled
+					_update_hud_text()
+				KEY_H:
+					hud_visible = not hud_visible
+					if _hud_layer:
+						_hud_layer.visible = hud_visible
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			_target_dist = clampf(_target_dist * 0.88, 6.5, 65.0)
+			_target_dist = clampf(_target_dist * 0.88, _min_dist, _max_dist)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			_target_dist = clampf(_target_dist * 1.14, 6.5, 65.0)
+			_target_dist = clampf(_target_dist * 1.14, _min_dist, _max_dist)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_mouse_down_pos = mb.position
@@ -215,8 +288,8 @@ func _handle_keyboard_pan(delta: float) -> void:
 
 
 func _clamp_focus() -> void:
-	_target_focus.x = clampf(_target_focus.x, -16.0, 16.0)
-	_target_focus.z = clampf(_target_focus.z, -14.0, 14.0)
+	_target_focus.x = clampf(_target_focus.x, -_pan_limit_x, _pan_limit_x)
+	_target_focus.z = clampf(_target_focus.z, -_pan_limit_z, _pan_limit_z)
 
 
 func _sync_camera() -> void:
@@ -296,10 +369,11 @@ func _build_hud(parent: Node3D) -> void:
 func _update_hud_text() -> void:
 	if _hud_status_label == null:
 		return
-	var style_name := str(_loader.style_profile.get("displayName", "Leckerbissen"))
+	var style_name := str(_loader.style_profile.get("displayName", "Tiny Glade"))
 	var grid_txt := "ON" if hex_grid_enabled else "OFF"
-	_hud_status_label.text = "Style: %s | FPS: %.0f | Grid [G]: %s | Presets [1-4] | HUD [H]" % [
-		style_name, _display_fps, grid_txt
+	var preset_hint := "[1-5]" if _loader.width >= 10 else "[1-4]"
+	_hud_status_label.text = "Style [F1/F2]: %s | FPS: %.0f | Grid [G]: %s | Presets %s | HUD [H]" % [
+		style_name, _display_fps, grid_txt, preset_hint
 	]
 	if _selected_tile.is_empty():
 		_hud_hex_label.text = "Klicke ein Hex / Click any hex to inspect C# blueprint data"

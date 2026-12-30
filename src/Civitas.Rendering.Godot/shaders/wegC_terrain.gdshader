@@ -19,6 +19,7 @@ uniform float water_level = 0.0;
 uniform float hex_grid_alpha : hint_range(0.0, 1.0) = 0.0;
 uniform float hex_radius = 3.20;
 uniform vec2 hex_offset = vec2(12.470766, 9.60);
+uniform vec2 board_size = vec2(12.0, 12.0);
 uniform vec2 selected_hex_qr = vec2(-99.0, -99.0);
 
 uniform float cloud_shadow_opacity : hint_range(0.0, 0.7) = 0.14;
@@ -77,7 +78,7 @@ vec3 eval_hex_grid(vec2 wp_xz) {
 		rrr = -rq - rs;
 	}
 	float q_oddr = rq + floor(rrr * 0.5);
-	float in_board = (q_oddr >= -0.1 && q_oddr <= 4.1 && rrr >= -0.1 && rrr <= 4.1) ? 1.0 : 0.0;
+	float in_board = (q_oddr >= -0.1 && q_oddr <= board_size.x - 0.9 && rrr >= -0.1 && rrr <= board_size.y - 0.9) ? 1.0 : 0.0;
 	if (in_board < 0.5) {
 		return vec3(0.0);
 	}
@@ -148,15 +149,16 @@ void fragment() {
 		albedo += f_col * w_forest;
 		rough  += 0.90 * w_forest;
 	}
-	// 3. Creamy Sunlit Stone & Soft Lavender-Slate Mountains (sRGB #5F6482 -> #9894A8; Mesa terracotta #A85E42 -> #D48C64)
+	// 3. Creamy Sunlit Stone & Soft Lavender-Slate Mountains (Mesa terracotta driven by COLOR.b on 12x12)
 	if (w_rock > 0.005) {
-		float mesa_t = smoothstep(7.2, 11.0, wp_xz.x) * smoothstep(-8.4, -5.0, wp_xz.y) * smoothstep(-0.6, -3.5, wp_xz.y);
+		float legacy_mesa = smoothstep(7.2, 11.0, wp_xz.x) * smoothstep(-8.4, -5.0, wp_xz.y) * smoothstep(-0.6, -3.5, wp_xz.y);
+		float mesa_t = (board_size.x > 6.0) ? clamp(COLOR.b, 0.0, 1.0) : legacy_mesa;
 		float strata = 0.5 + 0.5 * sin(v_world_pos.y * 5.2 + macro_p * 3.0);
-		vec3 slate_lo = vec3(0.115, 0.128, 0.220); // soft lavender-slate shadow cliff
-		vec3 slate_hi = vec3(0.320, 0.305, 0.385); // creamy sunlit stone ridge
-		vec3 alpine_stone = mix(slate_lo, slate_hi, clamp(COLOR.r * 0.60 + strata * 0.24 + v_world_nrm.y * 0.26, 0.0, 1.0));
-		vec3 mesa_lo = vec3(0.380, 0.115, 0.058);  // warm terracotta
-		vec3 mesa_hi = vec3(0.650, 0.265, 0.130);  // sunlit peach-sandstone
+		vec3 slate_lo = vec3(0.115, 0.128, 0.225); // soft lavender-slate shadow cliff
+		vec3 slate_hi = vec3(0.335, 0.320, 0.405); // creamy sunlit stone ridge
+		vec3 alpine_stone = mix(slate_lo, slate_hi, clamp(COLOR.r * 0.65 + strata * 0.22 + v_world_nrm.y * 0.24, 0.0, 1.0));
+		vec3 mesa_lo = vec3(0.390, 0.118, 0.058);  // warm terracotta
+		vec3 mesa_hi = vec3(0.665, 0.275, 0.135);  // sunlit peach-sandstone
 		vec3 mesa_stone = mix(mesa_lo, mesa_hi, clamp(strata * 0.55 + macro_p * 0.45, 0.0, 1.0));
 		albedo += mix(alpine_stone, mesa_stone, mesa_t) * velvet * w_rock;
 		rough  += 0.86 * w_rock;
