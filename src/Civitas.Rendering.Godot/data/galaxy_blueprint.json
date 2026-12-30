@@ -139,10 +139,10 @@
               "orbitSpeed": 1.15,
               "initialAngleDegrees": 148,
               "radius": 0.21,
-              "summaryDe": "Eismond mit tiefem subglazialem Ozean unter zerkl\u00FCfteter Eiskruste.",
-              "summaryEn": "Icy moon harboring a deep subsurface ocean beneath fractured ice.",
-              "canLand": false,
-              "surfaceBlueprintId": null
+              "summaryDe": "Landbarer Eismond \u2014 12\u00D712 zerkl\u00FCftete Eiskruste mit Kryogeysiren \u0026 Jupiter am Sternenhorizont.",
+              "summaryEn": "Landable ice moon \u2014 12x12 fractured ice crust with cryogeysers \u0026 Jupiter on the starry horizon.",
+              "canLand": true,
+              "surfaceBlueprintId": "europa"
             },
             {
               "id": "sol-ganymede",
@@ -181,10 +181,10 @@
               "orbitSpeed": 0.86,
               "initialAngleDegrees": 64,
               "radius": 0.28,
-              "summaryDe": "Gr\u00F6\u00DFter Saturnmond mit dichter goldener Stickstoff-Methan-Atmosph\u00E4re.",
-              "summaryEn": "Saturn\u0027s largest moon shrouded in a dense golden haze.",
-              "canLand": false,
-              "surfaceBlueprintId": null
+              "summaryDe": "Landbarer Saturnmond \u2014 12\u00D712 goldene Methan-Seen, Wassereis-Felsen \u0026 beringter Saturn im Bernsteindunst.",
+              "summaryEn": "Landable Saturnian moon \u2014 12x12 golden methane lakes, water-ice crags \u0026 ringed Saturn in amber haze.",
+              "canLand": true,
+              "surfaceBlueprintId": "titan"
             }
           ]
         },

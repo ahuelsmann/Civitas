@@ -275,14 +275,14 @@ func build(parent: Node3D, loader: BlueprintLoader, terrain_mat: ShaderMaterial,
 		_hud_layer.visible = false
 		hud_visible = false
 
-	var init_preset := "earthrise" if (loader.is_moon() and _presets.has("earthrise")) else ("hero" if _presets.has("hero") else "wide")
+	var init_preset := "earthrise" if ((loader.is_moon() or loader.is_europa() or loader.is_titan()) and _presets.has("earthrise")) else ("hero" if _presets.has("hero") else "wide")
 	apply_preset(init_preset, true)
 
 
 func reconfigure_for_loader(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> void:
 	_configure_bounds(loader, terrain_mat)
 	_selected_tile = {}
-	if loader.is_moon() and _presets.has("earthrise"):
+	if (loader.is_moon() or loader.is_europa() or loader.is_titan()) and _presets.has("earthrise"):
 		apply_preset("earthrise", true)
 	_clamp_focus()
 	refresh_hud()

@@ -232,6 +232,40 @@ internal sealed class AssetManifestValidatorTests
             Assert.That(manifest32x32Earth.Any(a => a.RelativePath.Contains("res_obsidian_spires.glb", StringComparison.Ordinal)), Is.True);
             Assert.That(manifest32x32Earth.Any(a => a.RelativePath.Contains("wildlife_butterfly.glb", StringComparison.Ordinal)), Is.True);
             Assert.That(manifest32x32Earth.Any(a => a.RelativePath.Contains("wildlife_seagull.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest32x32Earth.Any(a => a.RelativePath.Contains("exo_giant_mushroom.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest32x32Earth.Any(a => a.RelativePath.Contains("exo_crystal_spire.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest32x32Earth.Any(a => a.RelativePath.Contains("europa_cryo_geyser.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest32x32Earth.Any(a => a.RelativePath.Contains("titan_ice_crag.glb", StringComparison.Ordinal)), Is.True);
+        }
+
+        TileAssetDescriptor[] manifest12x12Europa = ShowcaseAssetManifest.CreateCanonical12x12Europa();
+        TileAssetDescriptor[] manifest12x12Titan = ShowcaseAssetManifest.CreateCanonical12x12Titan();
+        AssetValidationResult validationEuropa = AssetManifestValidator.Validate(manifest12x12Europa);
+        AssetValidationResult validationTitan = AssetManifestValidator.Validate(manifest12x12Titan);
+        WorldMapBlueprint europaBp = WorldBlueprintGenerator.CreateShowcase12x12Europa() with { AssetManifest = manifest12x12Europa };
+        WorldMapBlueprint titanBp = WorldBlueprintGenerator.CreateShowcase12x12Titan() with { AssetManifest = manifest12x12Titan };
+        Space.GalaxyMapBlueprint solGalaxy = Space.GalaxyBlueprintGenerator.CreateCanonicalCivitasGalaxy();
+        Space.StarSystemBlueprint solSystem = solGalaxy.Systems.Single(static s => s.Id == "sol");
+        var europaMoon = solSystem.Planets.Single(static p => p.Id == "sol-jupiter").Moons!.Single(static m => m.Id == "sol-europa");
+        var titanMoon = solSystem.Planets.Single(static p => p.Id == "sol-saturn").Moons!.Single(static m => m.Id == "sol-titan");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(validationEuropa.IsValid, Is.True);
+            Assert.That(validationEuropa.Errors, Is.Empty);
+            Assert.That(validationTitan.IsValid, Is.True);
+            Assert.That(validationTitan.Errors, Is.Empty);
+            Assert.That(europaBp.Width, Is.GreaterThanOrEqualTo(12));
+            Assert.That(europaBp.Height, Is.GreaterThanOrEqualTo(12));
+            Assert.That(europaBp.Tiles, Has.Count.EqualTo(144));
+            Assert.That(europaBp.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
+            Assert.That(titanBp.Width, Is.GreaterThanOrEqualTo(12));
+            Assert.That(titanBp.Height, Is.GreaterThanOrEqualTo(12));
+            Assert.That(titanBp.Tiles, Has.Count.EqualTo(144));
+            Assert.That(titanBp.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
+            Assert.That(europaMoon.CanLand, Is.True);
+            Assert.That(europaMoon.SurfaceBlueprintId, Is.EqualTo("europa"));
+            Assert.That(titanMoon.CanLand, Is.True);
+            Assert.That(titanMoon.SurfaceBlueprintId, Is.EqualTo("titan"));
         }
     }
 }

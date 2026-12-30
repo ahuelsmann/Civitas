@@ -10,6 +10,7 @@ uniform float aerial_strength : hint_range(0.0, 0.75) = 0.48;
 uniform float cloud_shadow_opacity : hint_range(0.0, 0.7) = 0.10;
 uniform float cloud_drift_speed : hint_range(0.0, 2.0) = 0.28;
 uniform float moon_mix : hint_range(0.0, 1.0) = 0.0;
+uniform float europa_mix : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
 
@@ -85,9 +86,19 @@ void fragment() {
 		float horizon_fade = smoothstep(135.0, 440.0, cam_dist);
 		final_albedo = mix(lunar_col, vec3(0.02, 0.025, 0.045), horizon_fade * 0.85);
 	}
+	if (europa_mix > 0.5) {
+		float macro_fade = smoothstep(260.0, 90.0, cam_dist);
+		float ice_m = mix(0.50, fbm_soft(wp_xz * 0.085 + vec2(3.2, -1.8)), 0.35 + 0.65 * macro_fade);
+		float crack_a = 1.0 - abs(fbm_soft(wp_xz * 0.14 + vec2(1.1, 2.7)) * 2.0 - 1.0);
+		float lineae = smoothstep(0.84, 0.96, crack_a);
+		vec3 ice_col = mix(vec3(0.54, 0.76, 0.88), vec3(0.80, 0.92, 0.98), smoothstep(0.25, 0.80, ice_m));
+		ice_col = mix(ice_col, vec3(0.52, 0.30, 0.24), lineae * 0.55);
+		float horizon_fade = smoothstep(135.0, 430.0, cam_dist);
+		final_albedo = mix(ice_col, vec3(0.03, 0.06, 0.12), horizon_fade * 0.84);
+	}
 
 	ALBEDO = clamp(final_albedo, vec3(0.02), vec3(0.98));
-	ROUGHNESS = 0.90;
+	ROUGHNESS = mix(0.90, 0.30, europa_mix);
 	METALLIC = 0.0;
 	SPECULAR = 0.10;
 }

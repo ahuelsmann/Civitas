@@ -6,9 +6,10 @@ public static partial class LandscapeArchetypeCatalog
 {
     private static List<LandscapeArchetypeDefinition> BuildDefaultArchetypes()
     {
-        var list = new List<LandscapeArchetypeDefinition>(120);
+        var list = new List<LandscapeArchetypeDefinition>(140);
         list.AddRange(BuildCanonicalBaseArchetypes());
         list.AddRange(BuildExtendedArchetypes());
+        list.AddRange(BuildExoticWorldArchetypes());
         return list;
     }
 

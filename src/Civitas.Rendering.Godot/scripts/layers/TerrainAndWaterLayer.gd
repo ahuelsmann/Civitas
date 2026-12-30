@@ -20,9 +20,13 @@ func build(parent: Node3D, loader: BlueprintLoader) -> bool:
 	if not _build_terrain(parent, loader):
 		return false
 	if loader.is_mars():
-		_build_mars_dry_horizon_skirt(parent, false)
+		_build_mars_dry_horizon_skirt(parent, false, false)
 	elif loader.is_moon():
-		_build_mars_dry_horizon_skirt(parent, true)
+		_build_mars_dry_horizon_skirt(parent, true, false)
+	elif loader.is_europa():
+		_build_mars_dry_horizon_skirt(parent, true, true)
+	elif loader.is_titan():
+		_build_opaque_ssr_ocean(parent, loader)
 	else:
 		_build_opaque_ssr_ocean(parent, loader)
 		_build_alpine_waterfall_cascades(parent, loader)
@@ -123,7 +127,7 @@ func _build_terrain(parent: Node3D, loader: BlueprintLoader) -> bool:
 	terrain_mat = ShaderMaterial.new()
 	terrain_mat.shader = load("res://shaders/leckerbissen_terrain.gdshader")
 	_apply_base_terrain_params(loader)
-	var terrain_casts_shadow := loader.is_mars() or loader.is_moon()
+	var terrain_casts_shadow := loader.is_mars() or loader.is_moon() or loader.is_europa()
 	_apply_mat_recursive(root_node, terrain_mat, terrain_casts_shadow)
 	return not loader.has_asset_failures()
 
@@ -194,12 +198,12 @@ func _build_opaque_ssr_ocean(parent: Node3D, loader: BlueprintLoader) -> void:
 	parent.add_child(ocean_mi)
 
 
-func _build_mars_dry_horizon_skirt(parent: Node3D, is_moon: bool = false) -> void:
-	# Seamless wide dry horizon skirt for Mars (ochre sand) or Moon (silver-grey lunar regolith)!
-	# On Moon, build a hollow frame outside the 12x12 bounds ([-41.5..41.5] x [-37.5..37.5]) so
-	# deep sunken impact crater bowls (y < 0.25) are NEVER intersected by the horizon skirt!
+func _build_mars_dry_horizon_skirt(parent: Node3D, is_moon: bool = false, is_europa: bool = false) -> void:
+	# Seamless wide dry horizon skirt for Mars (ochre sand), Moon (silver-grey regolith), or Europa (fractured ice)!
+	# On Moon/Europa, build a hollow frame outside the 12x12 bounds ([-41.5..41.5] x [-37.5..37.5]) so
+	# sunken craters/fissures are NEVER intersected by the horizon skirt!
 	var mesh_to_use: Mesh
-	if is_moon:
+	if is_moon or is_europa:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var ix := 41.2
@@ -230,14 +234,16 @@ func _build_mars_dry_horizon_skirt(parent: Node3D, is_moon: bool = false) -> voi
 
 	mars_horizon_mat = ShaderMaterial.new()
 	mars_horizon_mat.shader = load("res://shaders/wegC_mars_horizon.gdshader")
-	mars_horizon_mat.set_shader_parameter("aerial_color", Color(0.015, 0.02, 0.04) if is_moon else Color(0.80, 0.52, 0.38))
-	mars_horizon_mat.set_shader_parameter("aerial_strength", 0.0 if is_moon else 0.48)
-	mars_horizon_mat.set_shader_parameter("cloud_shadow_opacity", 0.0 if is_moon else 0.10)
-	mars_horizon_mat.set_shader_parameter("cloud_drift_speed", 0.0 if is_moon else 0.28)
-	mars_horizon_mat.set_shader_parameter("moon_mix", 1.0 if is_moon else 0.0)
+	var airless := is_moon or is_europa
+	mars_horizon_mat.set_shader_parameter("aerial_color", Color(0.015, 0.02, 0.04) if airless else Color(0.80, 0.52, 0.38))
+	mars_horizon_mat.set_shader_parameter("aerial_strength", 0.0 if airless else 0.48)
+	mars_horizon_mat.set_shader_parameter("cloud_shadow_opacity", 0.0 if airless else 0.10)
+	mars_horizon_mat.set_shader_parameter("cloud_drift_speed", 0.0 if airless else 0.28)
+	mars_horizon_mat.set_shader_parameter("moon_mix", 1.0 if (is_moon and not is_europa) else 0.0)
+	mars_horizon_mat.set_shader_parameter("europa_mix", 1.0 if is_europa else 0.0)
 
 	var mi := MeshInstance3D.new()
-	mi.name = "MoonDryHorizonSkirt" if is_moon else "MarsDryHorizonSkirt"
+	mi.name = "EuropaIceHorizonSkirt" if is_europa else ("MoonDryHorizonSkirt" if is_moon else "MarsDryHorizonSkirt")
 	mi.mesh = mesh_to_use
 	mi.material_override = mars_horizon_mat
 	mi.position = Vector3(0.0, 0.244, 0.0)

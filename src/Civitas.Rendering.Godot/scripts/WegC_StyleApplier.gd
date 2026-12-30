@@ -21,6 +21,9 @@ var _is_32x32_map: bool = false
 var _is_exoplanet: bool = false
 var _is_mars: bool = false
 var _is_moon: bool = false
+var _is_europa: bool = false
+var _is_titan: bool = false
+var _exo_profile: Dictionary = {}
 var _time_mode: String = "day"       # "day" | "sunset" | "night"
 var _season_mode: String = "summer"  # "spring" | "summer" | "autumn" | "winter"
 var _weather_mode: String = "clear"  # "clear" | "rain" | "snow" | "storm"
@@ -103,6 +106,8 @@ var _valley_mist_mmi: MultiMeshInstance3D
 var _horizon_thunder_mmi: MultiMeshInstance3D
 var _horizon_thunder_mat: ShaderMaterial
 var _lunar_earthrise_root: Node3D
+var _europa_jupiter_root: Node3D
+var _titan_saturn_root: Node3D
 
 # Civitas #120 — Nature's Fury Trio: Tornados (Windhosen), Ocean Hurricane (Orkan) & Active Volcanoes
 var _tornado_mat: ShaderMaterial
@@ -125,53 +130,103 @@ var _volcano_glow_mat: ShaderMaterial
 var _volcano_lights: Array[OmniLight3D] = []
 
 
-func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exoplanet: bool = false, is_mars: bool = false, is_moon: bool = false) -> void:
+func build_environment(
+	parent: Node3D,
+	loader: BlueprintLoader = null,
+	is_exoplanet: bool = false,
+	is_mars: bool = false,
+	is_moon: bool = false,
+	is_europa: bool = false,
+	is_titan: bool = false,
+	exo_profile: Dictionary = {}
+) -> void:
 	_is_large_map = (loader != null and loader.width >= 10)
 	_is_24x24_map = (loader != null and loader.width >= 20)
 	_is_32x32_map = (loader != null and loader.width >= 28)
 	_is_exoplanet = is_exoplanet
 	_is_mars = is_mars
 	_is_moon = is_moon
+	_is_europa = is_europa
+	_is_titan = is_titan
+	_exo_profile = exo_profile
 
-	# 1. Cheerful, Luminous Late-Spring Morning Sun (c00d7f2 Reference A!) with acne-free 2-split shadows
+	var airless := is_moon or is_europa
+	var no_earth_climate := is_mars or is_moon or is_europa or is_titan
+
+	# 1. Cheerful, Luminous Morning Sun (or World-Specific Sun)
 	sun = DirectionalLight3D.new()
 	sun.name = "WegC_SpringMorningSun"
-	sun.light_color = Color(1.0, 0.85, 0.74) if is_exoplanet else Color(1.0, 0.95, 0.85)
-	sun.light_energy = 1.66 if is_exoplanet else 1.82
+	if is_europa:
+		sun.light_color = Color(0.86, 0.94, 1.00)
+		sun.light_energy = 1.96
+	elif is_titan:
+		sun.light_color = Color(1.00, 0.78, 0.42)
+		sun.light_energy = 1.72
+	elif is_exoplanet and not exo_profile.is_empty():
+		sun.light_color = exo_profile.get("sun_color", Color(1.0, 0.85, 0.74))
+		sun.light_energy = 1.68
+	else:
+		sun.light_color = Color(1.0, 0.85, 0.74) if is_exoplanet else Color(1.0, 0.95, 0.85)
+		sun.light_energy = 1.66 if is_exoplanet else 1.82
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if _is_large_map else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 210.0 if _is_32x32_map else (165.0 if _is_24x24_map else (96.0 if _is_large_map else 54.0))
-	sun.shadow_bias = 0.075 if (is_moon or is_mars) else 0.028
-	sun.shadow_normal_bias = 1.85 if (is_moon or is_mars) else 0.72
-	sun.shadow_blur = 1.45 if is_moon else 1.65
-	sun.rotation_degrees = Vector3(-26.0, 142.0, 0.0) if is_exoplanet else Vector3(-32.0, 138.0, 0.0)
+	sun.shadow_bias = 0.075 if (airless or is_mars) else 0.028
+	sun.shadow_normal_bias = 1.85 if (airless or is_mars) else 0.72
+	sun.shadow_blur = 1.45 if airless else 1.65
+	sun.rotation_degrees = Vector3(-26.0, 142.0, 0.0) if (is_exoplanet or is_titan) else Vector3(-32.0, 138.0, 0.0)
 	parent.add_child(sun)
 
-	# 2. Soft Sky-Blue / Lavender Ambient Shadow Bounce (c00d7f2 Reference A!)
+	# 2. Soft Ambient Shadow Bounce
 	sky_fill = DirectionalLight3D.new()
 	sky_fill.name = "WegC_LavenderSkyBounce"
-	sky_fill.light_color = Color(0.38, 0.52, 0.88) if is_exoplanet else Color(0.56, 0.68, 0.96)
-	sky_fill.light_energy = 0.36 if is_exoplanet else 0.38
+	if is_europa:
+		sky_fill.light_color = Color(0.28, 0.48, 0.78)
+		sky_fill.light_energy = 0.34
+	elif is_titan:
+		sky_fill.light_color = Color(0.76, 0.48, 0.22)
+		sky_fill.light_energy = 0.44
+	elif is_exoplanet and not exo_profile.is_empty():
+		sky_fill.light_color = exo_profile.get("sky_fill", Color(0.38, 0.52, 0.88))
+		sky_fill.light_energy = 0.38
+	else:
+		sky_fill.light_color = Color(0.38, 0.52, 0.88) if is_exoplanet else Color(0.56, 0.68, 0.96)
+		sky_fill.light_energy = 0.36 if is_exoplanet else 0.38
 	sky_fill.shadow_enabled = false
 	sky_fill.rotation_degrees = Vector3(-52.0, -42.0, 0.0)
 	parent.add_child(sky_fill)
 
-	# 3. Serene Painterly Panorama Sky (custom Rayleigh/Mie watercolor sky dome for Earth & Kepler-442b;
-	#    Mars & Moon keep their crisp ProceduralSkyMaterial untouched!)
+	# 3. Serene Painterly Panorama Sky
 	var sky := Sky.new()
-	if is_mars or is_moon:
+	if is_mars or airless:
 		var sky_mat := ProceduralSkyMaterial.new()
-		sky_mat.sky_top_color = Color(0.28, 0.54, 0.84)
-		sky_mat.sky_horizon_color = Color(0.90, 0.88, 0.82)
-		sky_mat.ground_bottom_color = Color(0.14, 0.38, 0.56)
-		sky_mat.ground_horizon_color = Color(0.62, 0.78, 0.86)
+		sky_mat.sky_top_color = Color(0.002, 0.004, 0.014) if airless else Color(0.28, 0.54, 0.84)
+		sky_mat.sky_horizon_color = Color(0.008, 0.016, 0.036) if is_europa else (Color(0.005, 0.008, 0.018) if is_moon else Color(0.90, 0.88, 0.82))
+		sky_mat.ground_bottom_color = Color(0.004, 0.008, 0.020) if airless else Color(0.14, 0.38, 0.56)
+		sky_mat.ground_horizon_color = Color(0.012, 0.022, 0.044) if airless else Color(0.62, 0.78, 0.86)
 		sky_mat.sun_angle_max = 20.0
 		sky_mat.sun_curve = 0.16
 		sky.sky_material = sky_mat
 	else:
 		var sky_shader_mat := ShaderMaterial.new()
 		sky_shader_mat.shader = load("res://shaders/wegC_sky.gdshader")
-		if is_exoplanet:
+		if is_titan:
+			sky_shader_mat.set_shader_parameter("sky_top_color", Color(0.46, 0.24, 0.07))
+			sky_shader_mat.set_shader_parameter("sky_mid_color", Color(0.76, 0.46, 0.16))
+			sky_shader_mat.set_shader_parameter("sky_horizon_color", Color(0.98, 0.74, 0.36))
+			sky_shader_mat.set_shader_parameter("ground_bottom_color", Color(0.24, 0.12, 0.04))
+			sky_shader_mat.set_shader_parameter("ground_horizon_color", Color(0.72, 0.46, 0.18))
+			sky_shader_mat.set_shader_parameter("sun_halo_color", Color(1.00, 0.84, 0.48))
+			sky_shader_mat.set_shader_parameter("cloud_wisp_color", Color(0.98, 0.78, 0.44))
+		elif is_exoplanet and not exo_profile.is_empty():
+			sky_shader_mat.set_shader_parameter("sky_top_color", exo_profile.get("sky_top", Color(0.12, 0.22, 0.54)))
+			sky_shader_mat.set_shader_parameter("sky_mid_color", exo_profile.get("sky_mid", Color(0.34, 0.46, 0.78)))
+			sky_shader_mat.set_shader_parameter("sky_horizon_color", exo_profile.get("sky_horizon", Color(0.84, 0.70, 0.84)))
+			sky_shader_mat.set_shader_parameter("ground_bottom_color", exo_profile.get("ground_bottom", Color(0.06, 0.16, 0.38)))
+			sky_shader_mat.set_shader_parameter("ground_horizon_color", exo_profile.get("ground_horizon", Color(0.42, 0.66, 0.80)))
+			sky_shader_mat.set_shader_parameter("sun_halo_color", exo_profile.get("sun_halo", Color(1.00, 0.84, 0.78)))
+			sky_shader_mat.set_shader_parameter("cloud_wisp_color", exo_profile.get("cloud_wisp", Color(0.98, 0.90, 0.96)))
+		elif is_exoplanet:
 			sky_shader_mat.set_shader_parameter("sky_top_color", Color(0.12, 0.22, 0.54))
 			sky_shader_mat.set_shader_parameter("sky_mid_color", Color(0.34, 0.46, 0.78))
 			sky_shader_mat.set_shader_parameter("sky_horizon_color", Color(0.84, 0.70, 0.84))
@@ -187,8 +242,8 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 			sky_shader_mat.set_shader_parameter("ground_horizon_color", Color(0.58, 0.74, 0.82))
 			sky_shader_mat.set_shader_parameter("sun_halo_color", Color(1.00, 0.92, 0.72))
 			sky_shader_mat.set_shader_parameter("cloud_wisp_color", Color(1.00, 0.97, 0.91))
-		sky_shader_mat.set_shader_parameter("sun_halo_strength", 0.74)
-		sky_shader_mat.set_shader_parameter("cloud_wisp_strength", 0.14)
+		sky_shader_mat.set_shader_parameter("sun_halo_strength", 0.62 if is_titan else 0.74)
+		sky_shader_mat.set_shader_parameter("cloud_wisp_strength", 0.24 if is_titan else 0.14)
 		sky_shader_mat.set_shader_parameter("night_mix", 0.0)
 		sky.sky_material = sky_shader_mat
 
@@ -196,18 +251,18 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_color = Color(0.46, 0.64, 0.90) if is_exoplanet else Color(0.62, 0.73, 0.95)
+	env.ambient_light_color = Color(0.76, 0.50, 0.22) if is_titan else (Color(0.24, 0.38, 0.58) if is_europa else (Color(0.46, 0.64, 0.90) if is_exoplanet else Color(0.62, 0.73, 0.95)))
 	env.ambient_light_sky_contribution = 0.68
-	env.ambient_light_energy = 0.42 if is_exoplanet else 0.48
+	env.ambient_light_energy = 0.48 if is_titan else (0.34 if is_europa else (0.42 if is_exoplanet else 0.48))
 
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 0.96 if is_exoplanet else 1.02
+	env.tonemap_exposure = 0.96 if (is_exoplanet or is_titan) else 1.02
 	env.tonemap_white = 6.0
 
 	env.adjustment_enabled = true
-	env.adjustment_brightness = 1.00 if is_exoplanet else 1.03
+	env.adjustment_brightness = 1.00 if (is_exoplanet or is_titan) else 1.03
 	env.adjustment_contrast = 1.07
-	env.adjustment_saturation = 1.16 if is_exoplanet else 1.15
+	env.adjustment_saturation = 1.16 if (is_exoplanet or is_titan) else 1.15
 
 	# Grounded Contact Shadows via SSAO (#124-2)
 	env.ssao_enabled = true
@@ -231,20 +286,36 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	env.ssr_depth_tolerance = 0.32
 
 	env.glow_enabled = true
-	env.glow_intensity = 0.18 if is_exoplanet else 0.15
+	env.glow_intensity = 0.22 if (is_europa or is_titan) else (0.18 if is_exoplanet else 0.15)
 	env.glow_strength = 0.64
-	env.glow_bloom = 0.10 if is_exoplanet else 0.09
+	env.glow_bloom = 0.12 if (is_europa or is_titan) else (0.10 if is_exoplanet else 0.09)
 	env.glow_hdr_threshold = 1.08
 	env.glow_hdr_scale = 1.5
 
-	# Far-only depth fog (disabled on airless Moon; pushed to far horizon on Mars!)
-	env.fog_enabled = not is_moon
+	# Far-only depth fog (disabled on airless Moon & Europa; warm amber haze on Titan!)
+	env.fog_enabled = not airless
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.84, 0.56, 0.40) if is_mars else (Color(0.56, 0.70, 0.86) if is_exoplanet else Color(0.68, 0.78, 0.88))
-	env.fog_light_energy = 0.94 if is_mars else 0.92
-	env.fog_depth_begin = 175.0 if is_mars else (235.0 if _is_32x32_map else (195.0 if _is_24x24_map else (140.0 if _is_large_map else 100.0)))
-	env.fog_depth_end = 360.0 if is_mars else (620.0 if _is_32x32_map else (520.0 if _is_24x24_map else (400.0 if _is_large_map else 300.0)))
-	env.fog_depth_curve = 1.45 if is_mars else 1.48
+	if is_titan:
+		env.fog_light_color = Color(0.88, 0.56, 0.22)
+		env.fog_light_energy = 0.96
+		env.fog_depth_begin = 95.0
+		env.fog_depth_end = 265.0
+		env.fog_depth_curve = 1.35
+	elif is_mars:
+		env.fog_light_color = Color(0.84, 0.56, 0.40)
+		env.fog_light_energy = 0.94
+		env.fog_depth_begin = 175.0
+		env.fog_depth_end = 360.0
+		env.fog_depth_curve = 1.45
+	else:
+		env.fog_light_color = exo_profile.get("fog_color", Color(0.56, 0.70, 0.86)) if (is_exoplanet and not exo_profile.is_empty()) else (Color(0.56, 0.70, 0.86) if is_exoplanet else Color(0.68, 0.78, 0.88))
+		env.fog_light_energy = 0.92
+		env.fog_depth_begin = 235.0 if _is_32x32_map else (195.0 if _is_24x24_map else (140.0 if _is_large_map else 100.0))
+		env.fog_depth_end = 620.0 if _is_32x32_map else (520.0 if _is_24x24_map else (400.0 if _is_large_map else 300.0))
+		env.fog_depth_curve = 1.48
+	if no_earth_climate:
+		_season_mode = "summer"
+		_weather_mode = "clear"
 
 	world_env = WorldEnvironment.new()
 	world_env.name = "WegC_WorldEnvironment"
@@ -273,12 +344,28 @@ func update_dof_for_shot(_preset_name: String) -> void:
 	cam_attrs.dof_blur_amount = 0.0
 
 
-func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: RefCounted, is_exoplanet: bool = false, is_mars: bool = false, is_moon: bool = false) -> void:
+func apply_stylized_palette(
+	parent: Node3D,
+	terrain_water: RefCounted,
+	props: RefCounted,
+	is_exoplanet: bool = false,
+	is_mars: bool = false,
+	is_moon: bool = false,
+	is_europa: bool = false,
+	is_titan: bool = false,
+	exo_profile: Dictionary = {}
+) -> void:
 	_is_mars = is_mars
 	_is_moon = is_moon
+	_is_europa = is_europa
+	_is_titan = is_titan
+	if not exo_profile.is_empty():
+		_exo_profile = exo_profile
 	_foliage_mats.clear()
 	_geology_mats.clear()
 	_wind_prop_mats.clear()
+
+	var airless := is_moon or is_europa
 
 	# 1. Terrain Shader
 	if terrain_water and terrain_water.terrain_mat:
@@ -286,12 +373,20 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 		_terrain_mat = tmat
 		tmat.shader = load("res://shaders/wegC_terrain.gdshader")
 		tmat.set_shader_parameter("hex_grid_alpha", 0.0)
-		tmat.set_shader_parameter("cloud_shadow_opacity", 0.0 if is_moon else (0.10 if is_mars else 0.16))
-		tmat.set_shader_parameter("cloud_drift_speed", 0.0 if is_moon else (0.28 if is_mars else 0.24))
-		tmat.set_shader_parameter("caustics_intensity", 0.0 if (is_mars or is_moon) else (0.52 if is_exoplanet else 0.45))
+		tmat.set_shader_parameter("cloud_shadow_opacity", 0.0 if airless else (0.10 if (is_mars or is_titan) else 0.16))
+		tmat.set_shader_parameter("cloud_drift_speed", 0.0 if airless else (0.28 if is_mars else 0.24))
+		tmat.set_shader_parameter("caustics_intensity", 0.0 if (is_mars or airless or is_titan) else (0.52 if is_exoplanet else 0.45))
 		tmat.set_shader_parameter("exoplanet_mix", 1.0 if is_exoplanet else 0.0)
 		tmat.set_shader_parameter("mars_mix", 1.0 if is_mars else 0.0)
 		tmat.set_shader_parameter("moon_mix", 1.0 if is_moon else 0.0)
+		tmat.set_shader_parameter("europa_mix", 1.0 if is_europa else 0.0)
+		tmat.set_shader_parameter("titan_mix", 1.0 if is_titan else 0.0)
+		if is_exoplanet and not _exo_profile.is_empty():
+			tmat.set_shader_parameter("exo_tint_a", _exo_profile.get("terrain_tint_a", Color(1.0, 1.0, 1.0)))
+			tmat.set_shader_parameter("exo_tint_b", _exo_profile.get("terrain_tint_b", Color(1.0, 1.0, 1.0)))
+		else:
+			tmat.set_shader_parameter("exo_tint_a", Color(1.0, 1.0, 1.0))
+			tmat.set_shader_parameter("exo_tint_b", Color(1.0, 1.0, 1.0))
 
 	_mars_horizon_mat = terrain_water.mars_horizon_mat if (terrain_water and terrain_water.mars_horizon_mat) else null
 
@@ -300,7 +395,27 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 		var omat: ShaderMaterial = terrain_water.ocean_mat
 		_ocean_mat = omat
 		omat.shader = load("res://shaders/wegC_ocean.gdshader")
-		if is_exoplanet:
+		if is_titan:
+			# Titan: glossy dark-amber liquid methane lakes (Kraken Mare / Ligeia Mare) reflecting golden haze!
+			omat.set_shader_parameter("shallow_tint", Color(0.64, 0.36, 0.10))
+			omat.set_shader_parameter("shoal_sand", Color(0.84, 0.56, 0.22))
+			omat.set_shader_parameter("mid_ocean", Color(0.32, 0.16, 0.05))
+			omat.set_shader_parameter("deep_marine", Color(0.14, 0.07, 0.025))
+			omat.set_shader_parameter("river_tint", Color(0.56, 0.32, 0.09))
+			omat.set_shader_parameter("foam_color", Color(0.96, 0.78, 0.42))
+			omat.set_shader_parameter("caustics_intensity", 0.10)
+		elif is_exoplanet and not _exo_profile.is_empty():
+			var sh: Color = _exo_profile.get("ocean_shallow", Color(0.12, 0.56, 0.62))
+			var dp: Color = _exo_profile.get("ocean_deep", Color(0.04, 0.10, 0.28))
+			var fm: Color = _exo_profile.get("ocean_foam", Color(0.82, 0.94, 0.98))
+			omat.set_shader_parameter("shallow_tint", sh)
+			omat.set_shader_parameter("shoal_sand", sh.lerp(Color(0.82, 0.68, 0.58), 0.45))
+			omat.set_shader_parameter("mid_ocean", sh.lerp(dp, 0.55))
+			omat.set_shader_parameter("deep_marine", dp)
+			omat.set_shader_parameter("river_tint", sh.lightened(0.08))
+			omat.set_shader_parameter("foam_color", fm)
+			omat.set_shader_parameter("caustics_intensity", 0.48)
+		elif is_exoplanet:
 			omat.set_shader_parameter("shallow_tint", Color(0.12, 0.56, 0.62))
 			omat.set_shader_parameter("shoal_sand", Color(0.64, 0.42, 0.46))
 			omat.set_shader_parameter("mid_ocean", Color(0.06, 0.22, 0.44))
@@ -317,9 +432,9 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 			omat.set_shader_parameter("river_tint", Color(0.18, 0.46, 0.50))
 			omat.set_shader_parameter("foam_color", Color(0.92, 0.94, 0.90))
 			omat.set_shader_parameter("caustics_intensity", 0.36)
-		omat.set_shader_parameter("wave_amplitude", 0.05)
-		omat.set_shader_parameter("cloud_shadow_opacity", 0.16)
-		omat.set_shader_parameter("cloud_drift_speed", 0.22)
+		omat.set_shader_parameter("wave_amplitude", 0.035 if is_titan else 0.05)
+		omat.set_shader_parameter("cloud_shadow_opacity", 0.10 if is_titan else 0.16)
+		omat.set_shader_parameter("cloud_drift_speed", 0.18 if is_titan else 0.22)
 
 	# 3. Swamp Water
 	if terrain_water and is_instance_valid(terrain_water.swamp_water_mmi):
@@ -342,12 +457,14 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 				_foliage_mats[fk] = mc.get(fk)
 
 		if is_exoplanet:
-			_tune_foliage(mc.get("oak_leaf"), wegC_foliage_shader,
-				Color(0.08, 0.34, 0.36), Color(0.14, 0.58, 0.52), Color(0.34, 0.84, 0.72),
-				Color(0.74, 1.00, 0.94), lavender_bounce)
+			var f_deep: Color = _exo_profile.get("foliage_deep", Color(0.08, 0.34, 0.36))
+			var f_mid: Color = _exo_profile.get("foliage_mid", Color(0.14, 0.58, 0.52))
+			var f_top: Color = _exo_profile.get("foliage_top", Color(0.34, 0.84, 0.72))
+			var f_rim: Color = _exo_profile.get("foliage_rim", Color(0.74, 1.00, 0.94))
+			_tune_foliage(mc.get("oak_leaf"), wegC_foliage_shader, f_deep, f_mid, f_top, f_rim, lavender_bounce)
 			_tune_foliage(mc.get("birch_leaf"), wegC_foliage_shader,
-				Color(0.36, 0.14, 0.48), Color(0.62, 0.26, 0.72), Color(0.88, 0.52, 0.92),
-				Color(1.00, 0.82, 0.98), lavender_bounce)
+				f_deep.lerp(Color(0.36, 0.14, 0.48), 0.55), f_mid.lerp(Color(0.62, 0.26, 0.72), 0.55), f_top.lerp(Color(0.88, 0.52, 0.92), 0.55),
+				f_rim, lavender_bounce)
 			_tune_foliage(mc.get("cherry_leaf"), wegC_foliage_shader,
 				Color(0.64, 0.22, 0.46), Color(0.92, 0.44, 0.68), Color(1.00, 0.78, 0.88),
 				Color(1.00, 0.94, 0.96), lavender_bounce)
@@ -355,14 +472,12 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 				Color(0.56, 0.12, 0.34), Color(0.88, 0.22, 0.48), Color(1.00, 0.56, 0.62),
 				Color(1.00, 0.86, 0.84), lavender_bounce)
 			_tune_foliage(mc.get("pine_leaf"), wegC_foliage_shader,
-				Color(0.08, 0.22, 0.36), Color(0.16, 0.38, 0.52), Color(0.32, 0.62, 0.72),
-				Color(0.76, 0.92, 0.98), lavender_bounce)
-			_tune_foliage(mc.get("jungle_leaf"), wegC_foliage_shader,
-				Color(0.06, 0.34, 0.40), Color(0.12, 0.62, 0.64), Color(0.34, 0.88, 0.82),
-				Color(0.78, 1.00, 0.96), lavender_bounce)
+				f_deep.darkened(0.18), f_mid.darkened(0.14), f_top.darkened(0.10),
+				f_rim, lavender_bounce)
+			_tune_foliage(mc.get("jungle_leaf"), wegC_foliage_shader, f_deep, f_mid, f_top, f_rim, lavender_bounce)
 			_tune_foliage(mc.get("swamp_leaf"), wegC_foliage_shader,
-				Color(0.24, 0.18, 0.44), Color(0.42, 0.32, 0.66), Color(0.62, 0.54, 0.86),
-				Color(0.84, 0.86, 1.00), lavender_bounce)
+				f_deep.lerp(Color(0.24, 0.18, 0.44), 0.5), f_mid.lerp(Color(0.42, 0.32, 0.66), 0.5), f_top.lerp(Color(0.62, 0.54, 0.86), 0.5),
+				f_rim, lavender_bounce)
 
 			_tune_bark(mc.get("bark_oak"), Color(0.34, 0.28, 0.42))
 			_tune_bark(mc.get("bark_birch"), Color(0.82, 0.86, 0.94))
@@ -453,6 +568,27 @@ func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
 		_apply_season_state()
 		_apply_weather_state()
 		return
+	if _is_europa:
+		# Ice World Europa: pitch-black starry Jovian sky + banded Jupiter with Great Red Spot on the horizon + cryogeyser frost plumes!
+		_spawn_night_starfield(parent)
+		if is_instance_valid(_night_stars_mmi):
+			_night_stars_mmi.visible = true
+		_spawn_europa_jupiter(parent)
+		_spawn_geyser_steam_and_volcanic_embers(parent, loader)
+		_apply_season_state()
+		_apply_weather_state()
+		return
+	if _is_titan:
+		# Golden Titan: warm amber atmospheric haze + majestic ringed Saturn glowing softly on the horizon + golden haze motes!
+		_spawn_titan_saturn(parent)
+		_spawn_golden_pollen_motes(parent, loader)
+		if _pollen_mat:
+			_pollen_mat.albedo_color = Color(1.00, 0.78, 0.36, 0.52)
+			_pollen_mat.emission = Color(0.96, 0.66, 0.24)
+			_pollen_mat.emission_energy_multiplier = 0.72
+		_apply_season_state()
+		_apply_weather_state()
+		return
 	if _is_mars:
 		# Mars: subtle floating dust motes & starry Martian night (ZERO valley mist, ZERO floating cloud banks, ZERO Earth fireflies/petals!)
 		_spawn_golden_pollen_motes(parent, loader)
@@ -513,7 +649,7 @@ func set_time_of_day(mode: String, instant: bool = false, cinematic: bool = fals
 
 
 func set_season(mode: String, instant: bool = false, cinematic: bool = false) -> void:
-	if _is_mars or _is_moon:
+	if _is_mars or _is_moon or _is_europa or _is_titan:
 		_season_mode = "summer"
 		_current_season_state = _get_season_preset("summer")
 		_target_season_state = _current_season_state.duplicate(true)
@@ -537,7 +673,7 @@ func set_season(mode: String, instant: bool = false, cinematic: bool = false) ->
 
 
 func set_weather(mode: String, _instant: bool = false) -> void:
-	if _is_mars or _is_moon:
+	if _is_mars or _is_moon or _is_europa or _is_titan:
 		_weather_mode = "clear"
 		_apply_weather_state()
 		_apply_tod_state(_current_tod)
@@ -834,6 +970,8 @@ func cleanup() -> void:
 	_horizon_thunder_mmi = null
 	_horizon_thunder_mat = null
 	_lunar_earthrise_root = null
+	_europa_jupiter_root = null
+	_titan_saturn_root = null
 	_tornado_tracks.clear()
 	_tornado_mm = null
 	_tornado_mmi = null
@@ -900,6 +1038,8 @@ func detach(parent: Node3D, cam: Camera3D = null) -> void:
 		"WegC_NightStars",
 		"WegC_HorizonThunderclouds",
 		"WegC_LunarEarthrise",
+		"WegC_EuropaJupiter",
+		"WegC_TitanSaturn",
 		"WegC_Tornados",
 		"WegC_TornadoDustRings",
 		"WegC_OceanHurricane",
@@ -1240,6 +1380,58 @@ func _apply_weather_state() -> void:
 
 
 func _get_tod_preset(mode: String) -> Dictionary:
+	if _is_europa:
+		return {
+			"sun_rot": Vector3(-20.0 if mode == "sunset" else -25.0, 134.0, 0.0),
+			"sun_col": Color(0.84, 0.94, 1.00),
+			"sun_energy": 1.15 if mode == "night" else 1.98,
+			"fill_col": Color(0.24, 0.44, 0.78),
+			"fill_energy": 0.34,
+			"sky_top": Color(0.002, 0.005, 0.016),
+			"sky_horizon": Color(0.010, 0.022, 0.048),
+			"ground_bottom": Color(0.004, 0.009, 0.022),
+			"ground_horizon": Color(0.014, 0.028, 0.056),
+			"ambient_col": Color(0.22, 0.36, 0.58),
+			"ambient_energy": 0.34,
+			"fog_col": Color(0.010, 0.022, 0.048),
+			"aerial_col": Color(0.010, 0.022, 0.048),
+			"aerial_str": 0.0,
+			"glow_intensity": 0.24,
+			"glow_bloom": 0.14,
+			"exposure": 0.98,
+			"cloud_col": Color(0.1, 0.1, 0.1),
+			"ocean_sheen": Color(0.4, 0.7, 0.9),
+			"night_shimmer": 0.0,
+			"firefly_vis": 0.0,
+			"pollen_vis": 0.0,
+			"stars_vis": 1.0,
+		}
+	if _is_titan:
+		return {
+			"sun_rot": Vector3(-20.0 if mode == "sunset" else -26.0, 142.0, 0.0),
+			"sun_col": Color(1.00, 0.74, 0.34) if mode == "sunset" else Color(1.00, 0.80, 0.44),
+			"sun_energy": 1.05 if mode == "night" else 1.72,
+			"fill_col": Color(0.76, 0.48, 0.22),
+			"fill_energy": 0.44,
+			"sky_top": Color(0.46, 0.24, 0.07),
+			"sky_horizon": Color(0.98, 0.74, 0.36),
+			"ground_bottom": Color(0.24, 0.12, 0.04),
+			"ground_horizon": Color(0.72, 0.46, 0.18),
+			"ambient_col": Color(0.76, 0.50, 0.22),
+			"ambient_energy": 0.48,
+			"fog_col": Color(0.88, 0.56, 0.22),
+			"aerial_col": Color(0.84, 0.54, 0.20),
+			"aerial_str": 0.32,
+			"glow_intensity": 0.22,
+			"glow_bloom": 0.12,
+			"exposure": 0.96,
+			"cloud_col": Color(0.96, 0.74, 0.40),
+			"ocean_sheen": Color(0.98, 0.74, 0.32),
+			"night_shimmer": 0.0,
+			"firefly_vis": 0.0,
+			"pollen_vis": 0.65,
+			"stars_vis": 0.0,
+		}
 	if _is_moon:
 		if mode == "night":
 			return {
@@ -1454,26 +1646,27 @@ func _get_tod_preset(mode: String) -> Dictionary:
 		}
 	# Default: "day"
 	if _is_exoplanet:
+		var ep := _exo_profile
 		return {
 			"sun_rot": Vector3(-26.0, 142.0, 0.0),
-			"sun_col": Color(1.0, 0.85, 0.74),
-			"sun_energy": 1.66,
-			"fill_col": Color(0.38, 0.52, 0.88),
-			"fill_energy": 0.36,
-			"sky_top": Color(0.12, 0.22, 0.52),
-			"sky_horizon": Color(0.76, 0.62, 0.78),
-			"ground_bottom": Color(0.06, 0.16, 0.36),
-			"ground_horizon": Color(0.40, 0.64, 0.78),
-			"ambient_col": Color(0.44, 0.60, 0.86),
-			"ambient_energy": 0.42,
-			"fog_col": Color(0.56, 0.68, 0.86),
-			"aerial_col": Color(0.46, 0.58, 0.84),
-			"aerial_str": 0.34,
-			"glow_intensity": 0.18,
-			"glow_bloom": 0.10,
-			"exposure": 0.96,
-			"cloud_col": Color(0.94, 0.93, 1.00),
-			"ocean_sheen": Color(0.44, 0.68, 0.84),
+			"sun_col": ep.get("sun_color", Color(1.0, 0.85, 0.74)),
+			"sun_energy": 1.68,
+			"fill_col": ep.get("sky_fill", Color(0.38, 0.52, 0.88)),
+			"fill_energy": 0.38,
+			"sky_top": ep.get("sky_top", Color(0.12, 0.22, 0.52)),
+			"sky_horizon": ep.get("sky_horizon", Color(0.76, 0.62, 0.78)),
+			"ground_bottom": ep.get("ground_bottom", Color(0.06, 0.16, 0.36)),
+			"ground_horizon": ep.get("ground_horizon", Color(0.40, 0.64, 0.78)),
+			"ambient_col": ep.get("sky_fill", Color(0.44, 0.60, 0.86)),
+			"ambient_energy": 0.44,
+			"fog_col": ep.get("fog_color", Color(0.56, 0.68, 0.86)),
+			"aerial_col": ep.get("fog_color", Color(0.46, 0.58, 0.84)),
+			"aerial_str": 0.30,
+			"glow_intensity": 0.20,
+			"glow_bloom": 0.11,
+			"exposure": 0.98,
+			"cloud_col": ep.get("cloud_wisp", Color(0.94, 0.93, 1.00)),
+			"ocean_sheen": ep.get("ocean_shallow", Color(0.44, 0.68, 0.84)),
 			"night_shimmer": 0.0,
 			"firefly_vis": 0.0,
 			"pollen_vis": 1.0,
@@ -2452,7 +2645,8 @@ func _spawn_night_starfield(parent: Node3D) -> void:
 	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	star_mat.disable_fog = true
 
-	var count := 680 if _is_moon else 260
+	var airless_stars := _is_moon or _is_europa
+	var count := 680 if airless_stars else 260
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = star_mesh
@@ -2460,14 +2654,14 @@ func _spawn_night_starfield(parent: Node3D) -> void:
 
 	for i in range(count):
 		var az := rng.randf_range(0.0, TAU)
-		var elev := rng.randf_range(0.025, 0.65 if (i % 2 == 0 and _is_moon) else 1.28)
+		var elev := rng.randf_range(0.025, 0.65 if (i % 2 == 0 and airless_stars) else 1.28)
 		var dist := rng.randf_range(210.0, 320.0)
 		var pos := Vector3(
 			cos(az) * cos(elev) * dist,
 			sin(elev) * dist,
 			sin(az) * cos(elev) * dist
 		)
-		var sc := rng.randf_range(0.45, 1.55 if _is_moon else 1.35)
+		var sc := rng.randf_range(0.45, 1.55 if airless_stars else 1.35)
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), pos))
 
 	_night_stars_mmi = MultiMeshInstance3D.new()
@@ -2475,8 +2669,174 @@ func _spawn_night_starfield(parent: Node3D) -> void:
 	_night_stars_mmi.multimesh = mm
 	_night_stars_mmi.material_override = star_mat
 	_night_stars_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_night_stars_mmi.visible = (_time_mode == "night" or _is_moon)
+	_night_stars_mmi.visible = (_time_mode == "night" or airless_stars)
 	parent.add_child(_night_stars_mmi)
+
+
+func _spawn_europa_jupiter(parent: Node3D) -> void:
+	# Civitas Sprint B — Colossal banded Jupiter with Great Red Spot glowing on Europa's starry horizon!
+	_europa_jupiter_root = Node3D.new()
+	_europa_jupiter_root.name = "WegC_EuropaJupiter"
+	_europa_jupiter_root.position = Vector3(-28.0, 29.0, -172.0)
+	parent.add_child(_europa_jupiter_root)
+
+	var jup_r := 26.0
+	var sphere := SphereMesh.new()
+	sphere.radius = jup_r
+	sphere.height = jup_r * 2.0
+	sphere.radial_segments = 48
+	sphere.rings = 32
+
+	var jup_shader := Shader.new()
+	jup_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, unshaded, fog_disabled;
+
+uniform vec3 sun_dir = vec3(0.74, 0.44, 0.48);
+
+varying vec3 v_local;
+varying vec3 v_wnrm;
+
+void vertex() {
+	v_local = normalize(VERTEX);
+	v_wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	float lat = v_local.y;
+	float lon = atan(v_local.z, v_local.x);
+	float turb = sin(lat * 26.0 + sin(lon * 4.0) * 0.65) * 0.5 + 0.5;
+	float band_a = sin(lat * 18.0 + sin(lon * 2.0 + lat * 6.0) * 0.35) * 0.5 + 0.5;
+	float band_b = cos(lat * 32.0 - cos(lon * 3.0) * 0.25) * 0.5 + 0.5;
+	vec3 cream = vec3(0.95, 0.89, 0.78);
+	vec3 ochre = vec3(0.84, 0.62, 0.40);
+	vec3 rust  = vec3(0.66, 0.34, 0.22);
+	vec3 slate = vec3(0.54, 0.56, 0.64);
+	vec3 col = mix(cream, ochre, smoothstep(0.25, 0.78, band_a));
+	col = mix(col, rust, smoothstep(0.62, 0.92, band_b * turb) * 0.75);
+	col = mix(col, slate, smoothstep(0.68, 0.95, abs(lat)) * 0.55);
+
+	// Iconic Great Red Spot!
+	vec2 spot_d = vec2((lon - 0.45) * 1.15, (lat + 0.26) * 2.65);
+	float spot = 1.0 - smoothstep(0.14, 0.34, length(spot_d));
+	col = mix(col, vec3(0.84, 0.32, 0.20), spot * 0.88);
+
+	float ndl = dot(normalize(v_wnrm), normalize(sun_dir));
+	float lit = smoothstep(-0.18, 0.42, ndl);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.8);
+	vec3 final_col = col * mix(0.06, 1.18, lit) + vec3(0.52, 0.68, 0.96) * rim * (0.28 + 0.45 * lit);
+	ALBEDO = final_col;
+}
+"""
+	var jup_mat := ShaderMaterial.new()
+	jup_mat.shader = jup_shader
+
+	var jup_mi := MeshInstance3D.new()
+	jup_mi.name = "JupiterGlobe"
+	jup_mi.mesh = sphere
+	jup_mi.material_override = jup_mat
+	jup_mi.rotation_degrees = Vector3(8.0, -18.0, -12.0)
+	jup_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_europa_jupiter_root.add_child(jup_mi)
+
+
+func _spawn_titan_saturn(parent: Node3D) -> void:
+	# Civitas Sprint B — Majestic ringed Saturn glowing softly through Titan's golden amber haze!
+	_titan_saturn_root = Node3D.new()
+	_titan_saturn_root.name = "WegC_TitanSaturn"
+	_titan_saturn_root.position = Vector3(-22.0, 30.0, -178.0)
+	_titan_saturn_root.rotation_degrees = Vector3(14.0, -12.0, -22.0)
+	parent.add_child(_titan_saturn_root)
+
+	var sat_r := 18.0
+	var sphere := SphereMesh.new()
+	sphere.radius = sat_r
+	sphere.height = sat_r * 2.0
+	sphere.radial_segments = 40
+	sphere.rings = 28
+
+	var sat_shader := Shader.new()
+	sat_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, unshaded, fog_disabled;
+
+uniform vec3 sun_dir = vec3(0.76, 0.46, 0.44);
+varying vec3 v_local;
+varying vec3 v_wnrm;
+
+void vertex() {
+	v_local = normalize(VERTEX);
+	v_wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	float lat = v_local.y;
+	float band = sin(lat * 20.0) * 0.5 + 0.5;
+	vec3 cream_gold = vec3(0.98, 0.86, 0.60);
+	vec3 warm_amber = vec3(0.86, 0.64, 0.34);
+	vec3 col = mix(warm_amber, cream_gold, smoothstep(0.22, 0.82, band));
+	float ndl = dot(normalize(v_wnrm), normalize(sun_dir));
+	float lit = smoothstep(-0.22, 0.45, ndl);
+	// Softly veiled in Titan's golden atmospheric haze!
+	vec3 haze_col = vec3(0.92, 0.64, 0.28);
+	vec3 final_col = mix(col * mix(0.28, 1.12, lit), haze_col, 0.34);
+	ALBEDO = final_col;
+}
+"""
+	var sat_mat := ShaderMaterial.new()
+	sat_mat.shader = sat_shader
+
+	var sat_mi := MeshInstance3D.new()
+	sat_mi.name = "SaturnGlobe"
+	sat_mi.mesh = sphere
+	sat_mi.material_override = sat_mat
+	sat_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_titan_saturn_root.add_child(sat_mi)
+
+	# Tilted translucent multi-band icy ring disc around Saturn!
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r_in := sat_r * 1.28
+	var r_out := sat_r * 2.38
+	var segs := 64
+	for i in range(segs):
+		var a0 := (float(i) / float(segs)) * TAU
+		var a1 := (float(i + 1) / float(segs)) * TAU
+		var p0 := Vector3(cos(a0) * r_in, 0.0, sin(a0) * r_in)
+		var p1 := Vector3(cos(a0) * r_out, 0.0, sin(a0) * r_out)
+		var p2 := Vector3(cos(a1) * r_out, 0.0, sin(a1) * r_out)
+		var p3 := Vector3(cos(a1) * r_in, 0.0, sin(a1) * r_in)
+		st.set_uv(Vector2(0.0, float(i) / float(segs))); st.add_vertex(p0)
+		st.set_uv(Vector2(1.0, float(i) / float(segs))); st.add_vertex(p1)
+		st.set_uv(Vector2(1.0, float(i + 1) / float(segs))); st.add_vertex(p2)
+		st.set_uv(Vector2(0.0, float(i) / float(segs))); st.add_vertex(p0)
+		st.set_uv(Vector2(1.0, float(i + 1) / float(segs))); st.add_vertex(p2)
+		st.set_uv(Vector2(0.0, float(i + 1) / float(segs))); st.add_vertex(p3)
+
+	var ring_shader := Shader.new()
+	ring_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
+
+void fragment() {
+	float u = UV.x;
+	float cassini = smoothstep(0.62, 0.65, u) * (1.0 - smoothstep(0.69, 0.72, u));
+	float bands = 0.62 + 0.38 * sin(u * 42.0) * cos(u * 17.0);
+	float edge = smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.90, 1.0, u));
+	vec3 col = mix(vec3(0.92, 0.72, 0.42), vec3(1.00, 0.90, 0.68), bands);
+	ALBEDO = col;
+	ALPHA = clamp(edge * (0.58 * bands) * (1.0 - cassini * 0.85), 0.0, 0.68);
+}
+"""
+	var ring_mat := ShaderMaterial.new()
+	ring_mat.shader = ring_shader
+
+	var ring_mi := MeshInstance3D.new()
+	ring_mi.name = "SaturnRings"
+	ring_mi.mesh = st.commit()
+	ring_mi.material_override = ring_mat
+	ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_titan_saturn_root.add_child(ring_mi)
 
 
 func _spawn_lunar_earthrise(parent: Node3D) -> void:

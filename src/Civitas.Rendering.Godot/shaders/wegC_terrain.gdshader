@@ -40,6 +40,10 @@ uniform float caustics_intensity : hint_range(0.0, 1.5) = 0.42;
 uniform float exoplanet_mix : hint_range(0.0, 1.0) = 0.0;
 uniform float mars_mix : hint_range(0.0, 1.0) = 0.0;
 uniform float moon_mix : hint_range(0.0, 1.0) = 0.0;
+uniform float europa_mix : hint_range(0.0, 1.0) = 0.0;
+uniform float titan_mix : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 exo_tint_a : source_color = vec3(1.0, 1.0, 1.0);
+uniform vec3 exo_tint_b : source_color = vec3(1.0, 1.0, 1.0);
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
@@ -345,8 +349,14 @@ void fragment() {
 		albedo = mix(albedo, albedo * warm_cavity, concave_crev * cliff_curv_mask * 0.52);
 	}
 
-	// Carved riverbank moss/sand edge darkening + Porous Wet-Sand Darkening (0.0m to +0.42m, disabled on Mars & Moon!)
-	float dry_factor = (1.0 - mars_mix) * (1.0 - moon_mix);
+	// Carved riverbank moss/sand edge darkening + Porous Wet-Sand Darkening (0.0m to +0.42m, disabled on Mars, Moon & Europa!)
+	float dry_factor = (1.0 - mars_mix) * (1.0 - moon_mix) * (1.0 - europa_mix);
+
+	// Per-exoplanet unique painterly watercolor ground tint!
+	if (exoplanet_mix > 0.01) {
+		vec3 exo_pigment = mix(exo_tint_a, exo_tint_b, smoothstep(0.18, 0.82, wash_field));
+		albedo = mix(albedo, albedo * exo_pigment, exoplanet_mix * 0.88);
+	}
 
 	// Lunar regolith, maria, sunken craters & bright ejecta rays override when moon_mix > 0.5!
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
@@ -372,6 +382,41 @@ void fragment() {
 
 		albedo = mix(albedo, lunar_col, moon_mix);
 		rough = mix(rough, 0.92, moon_mix);
+	}
+
+	// Europa fractured pale-cyan ice crust + reddish-brown tectonic lineae ridges!
+	if (europa_mix > 0.01) {
+		float ice_macro = fbm_soft(wp_xz * 0.09 + vec2(3.2, -1.8));
+		float ice_fine = mix(0.5, vnoise(wp_xz * 3.4 + vec2(-2.1, 4.3)), moon_detail_fade);
+		float crack_a = 1.0 - abs(fbm_soft(wp_xz * 0.145 + vec2(1.1, 2.7)) * 2.0 - 1.0);
+		float crack_b = 1.0 - abs(fbm_soft(wp_xz * 0.28 + vec2(-4.2, 1.9)) * 2.0 - 1.0);
+		float lineae = clamp(smoothstep(0.82, 0.96, crack_a) + smoothstep(0.86, 0.97, crack_b) * 0.65, 0.0, 1.0);
+		vec3 ice_cyan = vec3(0.50, 0.78, 0.92);
+		vec3 ice_white = vec3(0.84, 0.95, 1.00);
+		vec3 lineae_rust = vec3(0.54, 0.28, 0.22);
+		vec3 deep_crack = vec3(0.16, 0.44, 0.66);
+
+		vec3 europa_col = mix(ice_cyan, ice_white, smoothstep(0.22, 0.80, ice_macro * 0.7 + ice_fine * 0.3));
+		europa_col = mix(europa_col, deep_crack, smoothstep(0.74, 0.88, crack_a) * 0.45);
+		europa_col = mix(europa_col, lineae_rust, clamp(lineae * 0.78 + smoothstep(0.24, 0.58, slope) * 0.42, 0.0, 0.88));
+		albedo = mix(albedo, europa_col, europa_mix);
+		rough = mix(rough, mix(0.24, 0.62, lineae), europa_mix);
+	}
+
+	// Titan golden-amber hydrocarbon dunes, water-ice crags & dark organic methane shorelines!
+	if (titan_mix > 0.01) {
+		float dune_n = fbm_soft(wp_xz * 0.18 + vec2(2.6, -1.9));
+		float ripple = sin(wp_xz.x * 1.15 + wp_xz.y * 0.65 + dune_n * 5.0) * 0.5 + 0.5;
+		vec3 amber_silt = vec3(0.38, 0.22, 0.09);
+		vec3 ochre_dune = vec3(0.74, 0.46, 0.16);
+		vec3 honey_crest = vec3(0.92, 0.66, 0.26);
+		vec3 ice_crag = vec3(0.54, 0.34, 0.18);
+
+		vec3 titan_col = mix(amber_silt, ochre_dune, smoothstep(0.18, 0.75, dune_n * 0.72 + ripple * 0.28));
+		titan_col = mix(titan_col, honey_crest, smoothstep(0.62, 0.92, dune_n + ripple * 0.18) * 0.55);
+		titan_col = mix(titan_col, ice_crag, clamp(w_rock * 0.85 + smoothstep(0.22, 0.55, slope) * 0.65, 0.0, 0.90));
+		albedo = mix(albedo, titan_col, titan_mix);
+		rough = mix(rough, 0.76, titan_mix);
 	}
 	float river_bank_band = cs.b * smoothstep(-0.10, 0.25, dist_above_water) * (1.0 - smoothstep(0.28, 0.85, dist_above_water)) * dry_factor;
 	vec3 bank_tint = mix(vec3(0.36, 0.32, 0.20), vec3(0.24, 0.30, 0.34), exoplanet_mix);
@@ -399,29 +444,41 @@ void fragment() {
 		cloud_shade = 1.0 - shadow_mask * cloud_shadow_opacity;
 	}
 
-	// Rich valley & forest-floor AO with luminous cerulean-lavender (or plum-violet on Mars, deep ink-indigo on Moon!)
+	// Rich valley & forest-floor AO with luminous cerulean-lavender (or plum-violet on Mars, deep ink-indigo on Moon/Europa!)
 	vec3 ao_shadow_col = mix(vec3(0.54, 0.65, 0.90), vec3(0.56, 0.36, 0.56), mars_mix);
-	ao_shadow_col = mix(ao_shadow_col, vec3(0.16, 0.20, 0.36), moon_mix);
+	ao_shadow_col = mix(ao_shadow_col, vec3(0.16, 0.20, 0.36), clamp(moon_mix + europa_mix * 0.85, 0.0, 1.0));
+	ao_shadow_col = mix(ao_shadow_col, vec3(0.36, 0.20, 0.10), titan_mix);
 	vec3 ao_tint = mix(ao_shadow_col, vec3(1.06, 1.03, 0.98), ao_v);
-	vec3 final_albedo = albedo * ao_tint * mix(cloud_shade, 1.0, moon_mix);
+	vec3 final_albedo = albedo * ao_tint * mix(cloud_shade, 1.0, clamp(moon_mix + europa_mix, 0.0, 1.0));
 	vec3 emit = vec3(0.0);
 
-	// Distance-only Painterly Aerial Perspective (disabled on airless Moon!)
-	float aerial_t = smoothstep(mix(85.0, 135.0, mars_mix), mix(290.0, 320.0, mars_mix), cam_dist) * aerial_strength * (1.0 - moon_mix);
+	// Distance-only Painterly Aerial Perspective (disabled on airless Moon & Europa!)
+	float airless = clamp(moon_mix + europa_mix, 0.0, 1.0);
+	float aerial_t = smoothstep(mix(85.0, 135.0, mars_mix), mix(290.0, 320.0, mars_mix), cam_dist) * aerial_strength * (1.0 - airless);
 	final_albedo = mix(final_albedo, aerial_color, aerial_t);
 
-	// Seamless Moon outer-perimeter blend matching wegC_mars_horizon.gdshader (moon_mix = 1.0, ZERO Moiré & ZERO seam!)
+	// Seamless Moon / Europa outer-perimeter blend matching wegC_mars_horizon.gdshader (ZERO seam!)
 	float moon_edge_blend = 0.0;
-	if (moon_mix > 0.5) {
+	if (moon_mix > 0.5 || europa_mix > 0.5) {
 		float ed_m = min(min(wp_xz.x - terrain_min.x, terrain_max.x - wp_xz.x), min(wp_xz.y - terrain_min.y, terrain_max.y - wp_xz.y));
-		moon_edge_blend = (1.0 - smoothstep(2.0, 14.0, ed_m)) * moon_mix;
+		moon_edge_blend = (1.0 - smoothstep(2.0, 14.0, ed_m)) * max(moon_mix, europa_mix);
 		if (moon_edge_blend > 0.001) {
 			float m_macro_fade = smoothstep(260.0, 90.0, cam_dist);
-			float rm = mix(0.48, fbm_soft(wp_xz * 0.095 + vec2(-2.4, 3.1)), 0.32 + 0.68 * m_macro_fade);
-			float rf = mix(0.5, vnoise(wp_xz * 3.8 + vec2(1.9, -2.7)), moon_detail_fade);
-			vec3 m_skirt_col = mix(vec3(0.28, 0.30, 0.34), vec3(0.45, 0.47, 0.52), smoothstep(0.22, 0.78, rm * 0.65 + rf * 0.35)) * (0.92 + 0.14 * rf);
-			final_albedo = mix(final_albedo, m_skirt_col, moon_edge_blend);
-			rough = mix(rough, 0.90, moon_edge_blend);
+			if (europa_mix > 0.5) {
+				float ice_m = mix(0.50, fbm_soft(wp_xz * 0.085 + vec2(3.2, -1.8)), 0.35 + 0.65 * m_macro_fade);
+				float crack_a = 1.0 - abs(fbm_soft(wp_xz * 0.14 + vec2(1.1, 2.7)) * 2.0 - 1.0);
+				float lineae = smoothstep(0.84, 0.96, crack_a);
+				vec3 e_skirt_col = mix(vec3(0.54, 0.76, 0.88), vec3(0.80, 0.92, 0.98), smoothstep(0.25, 0.80, ice_m));
+				e_skirt_col = mix(e_skirt_col, vec3(0.52, 0.30, 0.24), lineae * 0.55);
+				final_albedo = mix(final_albedo, e_skirt_col, moon_edge_blend);
+				rough = mix(rough, 0.30, moon_edge_blend);
+			} else {
+				float rm = mix(0.48, fbm_soft(wp_xz * 0.095 + vec2(-2.4, 3.1)), 0.32 + 0.68 * m_macro_fade);
+				float rf = mix(0.5, vnoise(wp_xz * 3.8 + vec2(1.9, -2.7)), moon_detail_fade);
+				vec3 m_skirt_col = mix(vec3(0.28, 0.30, 0.34), vec3(0.45, 0.47, 0.52), smoothstep(0.22, 0.78, rm * 0.65 + rf * 0.35)) * (0.92 + 0.14 * rf);
+				final_albedo = mix(final_albedo, m_skirt_col, moon_edge_blend);
+				rough = mix(rough, 0.90, moon_edge_blend);
+			}
 		}
 	}
 

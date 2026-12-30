@@ -11,6 +11,8 @@ TileAssetDescriptor[] manifest32x32Earth = ShowcaseAssetManifest.CreateCanonical
 TileAssetDescriptor[] manifest24x24Kepler = ShowcaseAssetManifest.CreateCanonical24x24Kepler();
 TileAssetDescriptor[] manifest24x24Mars = ShowcaseAssetManifest.CreateCanonical24x24Mars();
 TileAssetDescriptor[] manifest12x12Moon = ShowcaseAssetManifest.CreateCanonical12x12Moon();
+TileAssetDescriptor[] manifest12x12Europa = ShowcaseAssetManifest.CreateCanonical12x12Europa();
+TileAssetDescriptor[] manifest12x12Titan = ShowcaseAssetManifest.CreateCanonical12x12Titan();
 
 if (!ValidateManifest("5x5", manifest5x5) ||
     !ValidateManifest("12x12", manifest12x12) ||
@@ -18,7 +20,9 @@ if (!ValidateManifest("5x5", manifest5x5) ||
     !ValidateManifest("32x32-earth", manifest32x32Earth) ||
     !ValidateManifest("24x24-kepler", manifest24x24Kepler) ||
     !ValidateManifest("24x24-mars", manifest24x24Mars) ||
-    !ValidateManifest("12x12-moon", manifest12x12Moon))
+    !ValidateManifest("12x12-moon", manifest12x12Moon) ||
+    !ValidateManifest("12x12-europa", manifest12x12Europa) ||
+    !ValidateManifest("12x12-titan", manifest12x12Titan))
 {
     return 1;
 }
@@ -90,6 +94,18 @@ if (requestedStyle is null && requestedOutput is null && requestedSize is null)
         manifest12x12Moon,
         heightmapFile: "data/terrain_heightmap_12x12_moon.bin",
         coastSdfFile: "data/coast_sdf_12x12_moon.bin");
+    ExportBlueprint(
+        WorldBlueprintGenerator.CreateShowcase12x12Europa(EuropaWegCProfile.Instance),
+        Path.Combine(defaultDataDir, "europa_12x12_wegC.json"),
+        manifest12x12Europa,
+        heightmapFile: "data/terrain_heightmap_12x12_moon.bin",
+        coastSdfFile: "data/coast_sdf_12x12_moon.bin");
+    ExportBlueprint(
+        WorldBlueprintGenerator.CreateShowcase12x12Titan(TitanWegCProfile.Instance),
+        Path.Combine(defaultDataDir, "titan_12x12_wegC.json"),
+        manifest12x12Titan,
+        heightmapFile: "data/terrain_heightmap_12x12.bin",
+        coastSdfFile: "data/coast_sdf_12x12.bin");
     ExportBlueprint(
         WorldBlueprintGenerator.CreateShowcase24x24MiniatureWorlds(MiniatureWorldsLeckerbissenProfile.Instance),
         Path.Combine(defaultDataDir, "showcase_24x24_leckerbissen.json"),

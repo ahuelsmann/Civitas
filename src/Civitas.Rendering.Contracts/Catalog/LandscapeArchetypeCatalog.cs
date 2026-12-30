@@ -166,6 +166,13 @@ public static partial class LandscapeArchetypeCatalog
         var map = new Dictionary<BiomeKind, List<LandscapeArchetypeDefinition>>();
         foreach (LandscapeArchetypeDefinition def in AllLazy.Value)
         {
+            if (string.Equals(def.ClimateZone, "Exoplanet", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(def.ClimateZone, "Europa", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(def.ClimateZone, "Titan", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             string baseCamelId = ToCamelCase(def.BaseBiomeFallback.ToString());
             if (string.Equals(def.Id, baseCamelId, StringComparison.OrdinalIgnoreCase))
             {

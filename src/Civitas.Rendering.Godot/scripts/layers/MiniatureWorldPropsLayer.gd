@@ -996,6 +996,8 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 
 	for tile in loader.tiles:
 		var biome: String = tile["biome"]
+		if biome == "ocean":
+			continue
 		var cx := float(tile["cx"])
 		var cz := float(tile["cz"])
 		var q := int(tile["q"])
@@ -1166,6 +1168,14 @@ func _resolve_prop_rule_style(asset_id: String) -> Array:
 			return ["cypress_swamp", {}, false]
 		"biome-ice-arch":
 			return ["ice_arch", {}, false]
+		"exo-giant-mushroom":
+			return ["exo_giant_mushroom", {}, false]
+		"exo-crystal-spire":
+			return ["exo_crystal_spire", {}, false]
+		"europa-cryo-geyser":
+			return ["europa_cryo_geyser", {}, false]
+		"titan-ice-crag":
+			return ["titan_ice_crag", {}, false]
 		_:
 			return [asset_id.replace("-", "_"), {}, false]
 
@@ -2961,7 +2971,7 @@ func _build_wildlife_multimeshes(
 
 
 func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
-	if loader.is_mars() or loader.is_moon():
+	if loader.is_mars() or loader.is_moon() or loader.is_europa() or loader.is_titan():
 		return
 	var container := Node3D.new()
 	container.name = "LivingWildlife"

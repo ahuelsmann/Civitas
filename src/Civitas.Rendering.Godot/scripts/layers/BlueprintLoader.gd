@@ -305,6 +305,7 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 	tile_map.clear()
 	var mars_mode := is_mars()
 	var moon_mode := is_moon()
+	var titan_mode := is_titan()
 	for t in bp.get("tiles", []):
 		if not (t is Dictionary):
 			continue
@@ -317,6 +318,8 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 		var raw_arch: Variant = t.get("archetypeId", null)
 		var archetype_id := "" if raw_arch == null else str(raw_arch).strip_edges()
 		var labels: Array = MOON_BIOME_LABELS.get(biome, BIOME_LABELS.get(biome, [biome, biome])) if moon_mode else (MARS_BIOME_LABELS.get(biome, BIOME_LABELS.get(biome, [biome, biome])) if mars_mode else BIOME_LABELS.get(biome, [biome, biome]))
+		if titan_mode and biome == "ocean":
+			labels = ["Titan-Goldener-Methan-See", "Titan Golden Methane Lake"]
 		var res_labels: Array = RESOURCE_LABELS.get(resource, [resource, resource])
 
 		var name_de := str(labels[0])
@@ -397,7 +400,19 @@ func is_mars() -> bool:
 func is_moon() -> bool:
 	var sid := str(style_profile.get("id", "")).to_lower()
 	var wn := world_name.to_lower()
-	return sid.contains("moon") or wn.contains("mond") or wn.contains("moon")
+	return sid.contains("moon") or wn.contains("mond —") or wn.begins_with("mond") or wn.contains("moon")
+
+
+func is_europa() -> bool:
+	var sid := str(style_profile.get("id", "")).to_lower()
+	var wn := world_name.to_lower()
+	return sid.contains("europa") or wn.contains("europa")
+
+
+func is_titan() -> bool:
+	var sid := str(style_profile.get("id", "")).to_lower()
+	var wn := world_name.to_lower()
+	return sid.contains("titan") or wn.contains("titan")
 
 
 func clear_asset_failures() -> void:

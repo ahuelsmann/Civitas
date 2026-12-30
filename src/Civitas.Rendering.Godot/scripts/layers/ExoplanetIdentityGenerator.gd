@@ -1,0 +1,304 @@
+extends RefCounted
+
+# Civitas Sprint B (#129) — Deterministic Per-Exoplanet World Identity Generator
+# Every exoplanet across the 36+ system galaxy gets its own deterministic theme,
+# painterly sky/horizon/ocean/foliage/terrain color signature, and exotic German landscape fields!
+
+const THEMES := [
+	{
+		"theme_id": "CrystalSpireWorld",
+		"theme_label_de": "KRISTALL-WELT",
+		"theme_label_en": "Crystal Spire World",
+		"sky_top": Color(0.16, 0.14, 0.44),
+		"sky_mid": Color(0.46, 0.30, 0.62),
+		"sky_horizon": Color(0.92, 0.68, 0.72),
+		"ground_bottom": Color(0.08, 0.12, 0.28),
+		"ground_horizon": Color(0.56, 0.64, 0.78),
+		"sun_halo": Color(1.00, 0.84, 0.72),
+		"cloud_wisp": Color(0.98, 0.88, 0.94),
+		"sun_color": Color(1.00, 0.86, 0.76),
+		"sky_fill": Color(0.48, 0.46, 0.92),
+		"fog_color": Color(0.76, 0.62, 0.78),
+		"ocean_shallow": Color(0.14, 0.72, 0.74),
+		"ocean_deep": Color(0.05, 0.22, 0.46),
+		"ocean_foam": Color(0.88, 0.96, 1.00),
+		"terrain_tint_a": Color(0.96, 0.84, 1.12),
+		"terrain_tint_b": Color(1.12, 0.92, 0.96),
+		"foliage_deep": Color(0.14, 0.12, 0.36),
+		"foliage_mid": Color(0.32, 0.24, 0.62),
+		"foliage_top": Color(0.58, 0.56, 0.92),
+		"foliage_rim": Color(0.96, 0.78, 1.00),
+		"pools": {
+			"forest": ["exo_amethyst_sporen_wald", "exo_leuchtmoos_urwald", "exo_kristall_saeulen_wueste"],
+			"highland": ["exo_kristall_saeulen_wueste", "exo_plasma_geysir_plateau", "exo_doppelstern_schatten_canyon", "exo_gletscher_kristall_fjord"],
+			"lowland": ["exo_kristall_saeulen_wueste", "exo_obsidian_spiegel_ebene", "exo_asche_diamant_steppe"],
+			"coast": ["exo_indigo_ozean_archipel", "exo_gletscher_kristall_fjord", "exo_korallen_kontinent"],
+		},
+	},
+	{
+		"theme_id": "GiantMushroomJungle",
+		"theme_label_de": "RIESENPILZ-WELT",
+		"theme_label_en": "Giant Mushroom Jungle",
+		"sky_top": Color(0.08, 0.26, 0.38),
+		"sky_mid": Color(0.22, 0.54, 0.56),
+		"sky_horizon": Color(0.86, 0.86, 0.62),
+		"ground_bottom": Color(0.05, 0.18, 0.26),
+		"ground_horizon": Color(0.36, 0.68, 0.66),
+		"sun_halo": Color(1.00, 0.92, 0.68),
+		"cloud_wisp": Color(0.92, 0.98, 0.88),
+		"sun_color": Color(1.00, 0.93, 0.74),
+		"sky_fill": Color(0.28, 0.70, 0.76),
+		"fog_color": Color(0.56, 0.78, 0.74),
+		"ocean_shallow": Color(0.10, 0.68, 0.64),
+		"ocean_deep": Color(0.04, 0.16, 0.42),
+		"ocean_foam": Color(0.82, 1.00, 0.94),
+		"terrain_tint_a": Color(0.84, 1.08, 0.96),
+		"terrain_tint_b": Color(1.04, 1.06, 0.82),
+		"foliage_deep": Color(0.06, 0.24, 0.28),
+		"foliage_mid": Color(0.14, 0.52, 0.48),
+		"foliage_top": Color(0.42, 0.82, 0.66),
+		"foliage_rim": Color(0.84, 1.00, 0.82),
+		"pools": {
+			"forest": ["exo_riesenpilz_dschungel", "exo_leuchtmoos_urwald", "exo_amethyst_sporen_wald"],
+			"highland": ["exo_amethyst_sporen_wald", "exo_plasma_geysir_plateau", "exo_riesenpilz_dschungel"],
+			"lowland": ["exo_riesenpilz_dschungel", "exo_gold_sporen_moor", "exo_leuchtmoos_urwald"],
+			"coast": ["exo_biolumineszente_nacht_lagune", "exo_sternenlicht_paradies_insel", "exo_korallen_kontinent"],
+		},
+	},
+	{
+		"theme_id": "PurpleSavannaWorld",
+		"theme_label_de": "PURPUR-SAVANNEN-WELT",
+		"theme_label_en": "Purple Savanna World",
+		"sky_top": Color(0.20, 0.18, 0.46),
+		"sky_mid": Color(0.42, 0.44, 0.68),
+		"sky_horizon": Color(0.94, 0.74, 0.64),
+		"ground_bottom": Color(0.14, 0.12, 0.28),
+		"ground_horizon": Color(0.68, 0.58, 0.74),
+		"sun_halo": Color(1.00, 0.86, 0.68),
+		"cloud_wisp": Color(0.98, 0.90, 0.88),
+		"sun_color": Color(1.00, 0.86, 0.72),
+		"sky_fill": Color(0.54, 0.46, 0.86),
+		"fog_color": Color(0.76, 0.64, 0.74),
+		"ocean_shallow": Color(0.44, 0.64, 0.76),
+		"ocean_deep": Color(0.14, 0.22, 0.44),
+		"ocean_foam": Color(0.94, 0.92, 0.98),
+		"terrain_tint_a": Color(1.12, 0.82, 1.04),
+		"terrain_tint_b": Color(1.14, 0.92, 0.86),
+		"foliage_deep": Color(0.26, 0.10, 0.28),
+		"foliage_mid": Color(0.56, 0.22, 0.48),
+		"foliage_top": Color(0.84, 0.48, 0.68),
+		"foliage_rim": Color(1.00, 0.82, 0.84),
+		"pools": {
+			"forest": ["exo_purpur_savanne", "exo_amethyst_sporen_wald", "exo_riesenpilz_dschungel"],
+			"highland": ["exo_doppelstern_schatten_canyon", "exo_kristall_saeulen_wueste", "exo_asche_diamant_steppe"],
+			"lowland": ["exo_purpur_savanne", "exo_asche_diamant_steppe", "exo_gold_sporen_moor"],
+			"coast": ["exo_korallen_kontinent", "exo_sternenlicht_paradies_insel", "exo_indigo_ozean_archipel"],
+		},
+	},
+	{
+		"theme_id": "IndigoOceanArchipelago",
+		"theme_label_de": "INDIGO-ARCHIPEL-WELT",
+		"theme_label_en": "Indigo Ocean Archipelago",
+		"sky_top": Color(0.08, 0.18, 0.54),
+		"sky_mid": Color(0.24, 0.48, 0.82),
+		"sky_horizon": Color(0.76, 0.92, 0.96),
+		"ground_bottom": Color(0.04, 0.12, 0.36),
+		"ground_horizon": Color(0.42, 0.76, 0.88),
+		"sun_halo": Color(0.96, 0.94, 0.84),
+		"cloud_wisp": Color(0.94, 0.98, 1.00),
+		"sun_color": Color(0.96, 0.94, 0.88),
+		"sky_fill": Color(0.32, 0.62, 0.96),
+		"fog_color": Color(0.56, 0.78, 0.92),
+		"ocean_shallow": Color(0.10, 0.68, 0.86),
+		"ocean_deep": Color(0.04, 0.12, 0.48),
+		"ocean_foam": Color(0.88, 0.98, 1.00),
+		"terrain_tint_a": Color(0.86, 0.98, 1.12),
+		"terrain_tint_b": Color(0.94, 1.08, 1.04),
+		"foliage_deep": Color(0.06, 0.22, 0.38),
+		"foliage_mid": Color(0.14, 0.48, 0.62),
+		"foliage_top": Color(0.38, 0.78, 0.84),
+		"foliage_rim": Color(0.82, 0.98, 1.00),
+		"pools": {
+			"forest": ["exo_sternenlicht_paradies_insel", "exo_leuchtmoos_urwald", "exo_riesenpilz_dschungel"],
+			"highland": ["exo_gletscher_kristall_fjord", "exo_kristall_saeulen_wueste", "exo_plasma_geysir_plateau"],
+			"lowland": ["exo_indigo_ozean_archipel", "exo_korallen_kontinent", "exo_biolumineszente_nacht_lagune"],
+			"coast": ["exo_indigo_ozean_archipel", "exo_korallen_kontinent", "exo_sternenlicht_paradies_insel"],
+		},
+	},
+	{
+		"theme_id": "GoldenSporeMoor",
+		"theme_label_de": "GOLD-SPOREN-WELT",
+		"theme_label_en": "Golden Spore Moor",
+		"sky_top": Color(0.14, 0.32, 0.36),
+		"sky_mid": Color(0.46, 0.60, 0.44),
+		"sky_horizon": Color(0.96, 0.84, 0.54),
+		"ground_bottom": Color(0.12, 0.22, 0.18),
+		"ground_horizon": Color(0.68, 0.72, 0.48),
+		"sun_halo": Color(1.00, 0.90, 0.58),
+		"cloud_wisp": Color(1.00, 0.95, 0.82),
+		"sun_color": Color(1.00, 0.90, 0.64),
+		"sky_fill": Color(0.44, 0.72, 0.62),
+		"fog_color": Color(0.78, 0.76, 0.56),
+		"ocean_shallow": Color(0.18, 0.72, 0.52),
+		"ocean_deep": Color(0.06, 0.28, 0.24),
+		"ocean_foam": Color(0.92, 0.98, 0.78),
+		"terrain_tint_a": Color(1.10, 1.04, 0.78),
+		"terrain_tint_b": Color(0.92, 1.10, 0.86),
+		"foliage_deep": Color(0.24, 0.26, 0.08),
+		"foliage_mid": Color(0.58, 0.54, 0.16),
+		"foliage_top": Color(0.88, 0.80, 0.32),
+		"foliage_rim": Color(1.00, 0.96, 0.64),
+		"pools": {
+			"forest": ["exo_riesenpilz_dschungel", "exo_leuchtmoos_urwald", "exo_gold_sporen_moor"],
+			"highland": ["exo_plasma_geysir_plateau", "exo_smaragd_saeure_see", "exo_doppelstern_schatten_canyon"],
+			"lowland": ["exo_gold_sporen_moor", "exo_smaragd_saeure_see", "exo_riesenpilz_dschungel"],
+			"coast": ["exo_smaragd_saeure_see", "exo_biolumineszente_nacht_lagune", "exo_sternenlicht_paradies_insel"],
+		},
+	},
+	{
+		"theme_id": "BioluminescentTwilightWorld",
+		"theme_label_de": "BIOLUMINESZENZ-WELT",
+		"theme_label_en": "Bioluminescent Twilight World",
+		"sky_top": Color(0.07, 0.10, 0.34),
+		"sky_mid": Color(0.26, 0.20, 0.54),
+		"sky_horizon": Color(0.76, 0.48, 0.78),
+		"ground_bottom": Color(0.04, 0.08, 0.24),
+		"ground_horizon": Color(0.36, 0.44, 0.72),
+		"sun_halo": Color(0.92, 0.72, 1.00),
+		"cloud_wisp": Color(0.86, 0.78, 0.98),
+		"sun_color": Color(0.88, 0.82, 1.00),
+		"sky_fill": Color(0.30, 0.66, 0.92),
+		"fog_color": Color(0.46, 0.44, 0.74),
+		"ocean_shallow": Color(0.14, 0.64, 0.84),
+		"ocean_deep": Color(0.05, 0.10, 0.38),
+		"ocean_foam": Color(0.72, 0.96, 1.00),
+		"terrain_tint_a": Color(0.84, 0.88, 1.16),
+		"terrain_tint_b": Color(0.96, 0.84, 1.14),
+		"foliage_deep": Color(0.08, 0.14, 0.34),
+		"foliage_mid": Color(0.18, 0.42, 0.64),
+		"foliage_top": Color(0.44, 0.76, 0.92),
+		"foliage_rim": Color(0.78, 0.96, 1.00),
+		"pools": {
+			"forest": ["exo_amethyst_sporen_wald", "exo_riesenpilz_dschungel", "exo_leuchtmoos_urwald"],
+			"highland": ["exo_obsidian_spiegel_ebene", "exo_kristall_saeulen_wueste", "exo_plasma_geysir_plateau"],
+			"lowland": ["exo_biolumineszente_nacht_lagune", "exo_amethyst_sporen_wald", "exo_obsidian_spiegel_ebene"],
+			"coast": ["exo_biolumineszente_nacht_lagune", "exo_indigo_ozean_archipel", "exo_sternenlicht_paradies_insel"],
+		},
+	},
+]
+
+
+static func _fnv1a_32(text: String) -> int:
+	var h: int = 2166136261
+	var s := text.strip_edges().to_lower()
+	for i in range(s.length()):
+		h = int(((h ^ s.unicode_at(i)) * 16777619) & 0x7FFFFFFF)
+	return h
+
+
+static func _shift_color(c: Color, hue_delta: float, sat_mul: float = 1.0) -> Color:
+	var out := Color.from_hsv(fposmod(c.h + hue_delta, 1.0), clampf(c.s * sat_mul, 0.0, 1.0), c.v, c.a)
+	return out
+
+
+static func build_profile(body_id: String, display_name: String = "") -> Dictionary:
+	var norm_id := body_id.strip_edges().to_lower()
+	if norm_id.is_empty():
+		norm_id = "kepler-442b"
+
+	# Curated iconic defaults for flagship showcase worlds + deterministic FNV-1a for every other world in the galaxy!
+	var h1 := _fnv1a_32(norm_id)
+	var h2 := _fnv1a_32(norm_id + ":palette")
+	var theme_idx := h1 % THEMES.size()
+	if norm_id == "kepler" or norm_id == "kepler-442b":
+		theme_idx = 1 # GiantMushroomJungle — iconic lush alien Kepler-442b!
+	elif norm_id == "antares-1" or norm_id.begins_with("antares"):
+		theme_idx = 0 # CrystalSpireWorld — iconic faceted crystal world!
+	elif norm_id == "vega-2" or norm_id.begins_with("vega"):
+		theme_idx = 3 # IndigoOceanArchipelago
+	elif norm_id == "sirius-3" or norm_id.begins_with("sirius"):
+		theme_idx = 5 # BioluminescentTwilightWorld
+	elif norm_id == "centauri-4" or norm_id.begins_with("centauri"):
+		theme_idx = 2 # PurpleSavannaWorld
+	elif norm_id == "orion-2" or norm_id.begins_with("orion"):
+		theme_idx = 4 # GoldenSporeMoor
+
+	var base: Dictionary = THEMES[theme_idx]
+	# Subtle per-planet hue offset (-0.04..+0.04) so even worlds sharing a theme have their own unique color key!
+	var hue_shift := ((float(h2 % 1000) / 1000.0) - 0.5) * 0.075
+	var resolved_name := display_name.strip_edges()
+	if resolved_name.is_empty():
+		resolved_name = "Kepler-442b" if (norm_id == "kepler" or norm_id == "kepler-442b") else norm_id.replace("-", " ").capitalize()
+
+	return {
+		"body_id": norm_id,
+		"display_name": resolved_name,
+		"seed": h1,
+		"theme_id": str(base["theme_id"]),
+		"theme_label_de": str(base["theme_label_de"]),
+		"theme_label_en": str(base["theme_label_en"]),
+		"sky_top": _shift_color(base["sky_top"], hue_shift),
+		"sky_mid": _shift_color(base["sky_mid"], hue_shift),
+		"sky_horizon": _shift_color(base["sky_horizon"], hue_shift * 0.7),
+		"ground_bottom": _shift_color(base["ground_bottom"], hue_shift),
+		"ground_horizon": _shift_color(base["ground_horizon"], hue_shift * 0.7),
+		"sun_halo": base["sun_halo"],
+		"cloud_wisp": base["cloud_wisp"],
+		"sun_color": base["sun_color"],
+		"sky_fill": _shift_color(base["sky_fill"], hue_shift),
+		"fog_color": _shift_color(base["fog_color"], hue_shift * 0.8),
+		"ocean_shallow": _shift_color(base["ocean_shallow"], hue_shift),
+		"ocean_deep": _shift_color(base["ocean_deep"], hue_shift),
+		"ocean_foam": base["ocean_foam"],
+		"terrain_tint_a": base["terrain_tint_a"],
+		"terrain_tint_b": base["terrain_tint_b"],
+		"foliage_deep": _shift_color(base["foliage_deep"], hue_shift),
+		"foliage_mid": _shift_color(base["foliage_mid"], hue_shift),
+		"foliage_top": _shift_color(base["foliage_top"], hue_shift),
+		"foliage_rim": base["foliage_rim"],
+		"pools": base["pools"],
+	}
+
+
+static func apply_to_loader(loader: RefCounted, profile: Dictionary) -> void:
+	if loader == null or profile.is_empty():
+		return
+	var pools: Dictionary = profile.get("pools", {})
+	var seed_val := int(profile.get("seed", 12900))
+	var archetypes: Dictionary = loader.archetypes_by_id
+	if archetypes.is_empty():
+		return
+
+	for tile in loader.tiles:
+		var biome := str(tile.get("biome", "ocean"))
+		if biome == "ocean":
+			continue
+		var q := int(tile.get("q", 0))
+		var r := int(tile.get("r", 0))
+		var elev := str(tile.get("elevation", "l1Lowland"))
+		var is_forest := bool(tile.get("is_forest", false))
+
+		var category := "lowland"
+		if elev == "l3Alpine" or elev == "l2Highland" or biome == "alpineMountain" or biome == "rockyMesa" or biome == "redCanyon" or biome == "volcanicCaldera" or biome == "snowGlacier":
+			category = "highland"
+		elif is_forest or biome.contains("Forest") or biome.contains("Jungle") or biome.contains("Grove") or biome.contains("Taiga"):
+			category = "forest"
+		elif biome == "coastalCove" or biome == "coralLagoon" or biome == "coralReefAtoll" or biome == "shellLagoon" or biome == "crystalPond" or biome == "mangroveDelta":
+			category = "coast"
+
+		var pool: Array = pools.get(category, pools.get("lowland", []))
+		if pool.is_empty():
+			continue
+
+		var h := _fnv1a_32("%d:%d:%d:%s" % [seed_val, q, r, category])
+		var chosen_id := str(pool[h % pool.size()])
+		if not archetypes.has(chosen_id):
+			continue
+		var arch_def: Dictionary = archetypes[chosen_id]
+		var raw_rules: Variant = arch_def.get("propRules", [])
+		tile["archetype_id"] = chosen_id
+		tile["is_custom_archetype"] = true
+		tile["name_de"] = str(arch_def.get("displayNameDe", tile.get("name_de", biome)))
+		tile["name_en"] = str(arch_def.get("displayNameEn", tile.get("name_en", biome)))
+		tile["is_forest"] = bool(arch_def.get("isForestOrJungle", is_forest))
+		tile["prop_rules"] = raw_rules as Array if raw_rules is Array else []

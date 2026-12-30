@@ -165,9 +165,9 @@ func set_layer_state(
 	_update_season_button(season_mode, season_auto)
 	_update_weather_button(weather_mode, weather_auto)
 	if _btn_season:
-		_btn_season.visible = (planet_key != "mars" and planet_key != "moon")
+		_btn_season.visible = (planet_key != "mars" and planet_key != "moon" and planet_key != "europa" and planet_key != "titan")
 	if _btn_weather:
-		_btn_weather.visible = (planet_key != "mars" and planet_key != "moon")
+		_btn_weather.visible = (planet_key != "mars" and planet_key != "moon" and planet_key != "europa" and planet_key != "titan")
 	if _btn_dev:
 		_apply_pill_style(_btn_dev, _dev_visible)
 

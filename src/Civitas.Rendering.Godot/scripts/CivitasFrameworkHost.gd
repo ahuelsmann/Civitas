@@ -27,12 +27,15 @@ const MinimalZoomHudScript := preload("res://scripts/layers/MinimalZoomHud.gd")
 const ResourceMedallionOverlayScript := preload("res://scripts/layers/ResourceMedallionOverlay.gd")
 const UndoRedoHistoryScript := preload("res://scripts/layers/UndoRedoHistory.gd")
 const CivitasAmbientAudioLayerScript := preload("res://scripts/layers/CivitasAmbientAudioLayer.gd")
+const ExoplanetIdentityGeneratorScript := preload("res://scripts/layers/ExoplanetIdentityGenerator.gd")
 
 const DEFAULT_BLUEPRINT_EARTH := "res://data/showcase_32x32_wegC.json"
 const DEFAULT_BLUEPRINT_EARTH_24 := "res://data/showcase_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_EARTH_12 := "res://data/showcase_12x12_wegC.json"
 const DEFAULT_BLUEPRINT_EARTH_5 := "res://data/showcase_5x5_wegC.json"
 const DEFAULT_BLUEPRINT_MOON := "res://data/moon_12x12_wegC.json"
+const DEFAULT_BLUEPRINT_EUROPA := "res://data/europa_12x12_wegC.json"
+const DEFAULT_BLUEPRINT_TITAN := "res://data/titan_12x12_wegC.json"
 const DEFAULT_BLUEPRINT_MARS := "res://data/mars_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_KEPLER := "res://data/exoplanet_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_KEPLER_12 := "res://data/exoplanet_12x12_wegC.json"
@@ -93,8 +96,10 @@ var _transition_label: String = ""
 
 var _active_layer: String = "surface"
 var _active_planet: String = "earth"
+var _active_planet_body_id: String = ""
 var _active_planet_display_name: String = ""
 var _active_planet_is_moon: bool = false
+var _active_exo_profile: Dictionary = {}
 var _active_surface_system_id: String = "sol"
 var _active_system_id: String = "sol"
 var _active_style: String = "tinyglade"
@@ -152,6 +157,13 @@ func _ready() -> void:
 		_fail_hard_asset_gate("Failed to load or validate C# blueprint '%s'." % _blueprint_path, _loader.asset_failures)
 		return
 
+	if _active_planet == "kepler":
+		var exo_id := _active_planet_body_id if not _active_planet_body_id.is_empty() else "kepler-442b"
+		_active_exo_profile = ExoplanetIdentityGeneratorScript.build_profile(exo_id, _active_planet_display_name)
+		ExoplanetIdentityGeneratorScript.apply_to_loader(_loader, _active_exo_profile)
+	else:
+		_active_exo_profile = {}
+
 	_terrain_water = TerrainAndWaterLayerScript.new()
 	var terrain_ok: bool = _terrain_water.build(_surface_root, _loader)
 
@@ -168,7 +180,7 @@ func _ready() -> void:
 	_cam_hud.on_zoom_exit_up = Callable(self, "_on_surface_zoom_exit_up")
 	_cam_hud.on_preset_applied = Callable(self, "_on_surface_preset_applied")
 
-	_apply_surface_style(_active_style, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon")
+	_apply_surface_style(_active_style, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon", _active_planet == "europa", _active_planet == "titan")
 
 	# 2. Build Galaxy Layer (Master of Orion Spiral Galaxy)
 	_galaxy_layer = GalaxyMapLayerScript.new()
@@ -320,11 +332,11 @@ func _unhandled_input(event: InputEvent) -> void:
 					_cycle_time_of_day()
 				return
 			KEY_F9:
-				if _active_layer == "surface" and _active_planet != "mars" and _active_planet != "moon":
+				if _active_layer == "surface" and _has_living_climate():
 					_cycle_season()
 				return
 			KEY_F10:
-				if _active_layer == "surface" and _active_planet != "mars" and _active_planet != "moon":
+				if _active_layer == "surface" and _has_living_climate():
 					_cycle_weather()
 				return
 			KEY_F12:
@@ -335,11 +347,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			KEY_F1:
 				if _active_layer == "surface":
-					_apply_surface_style("tinyglade", _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon")
+					_apply_surface_style("tinyglade", _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon", _active_planet == "europa", _active_planet == "titan")
 				return
 			KEY_F2:
 				if _active_layer == "surface":
-					_apply_surface_style("leckerbissen", false, _active_planet == "mars", _active_planet == "moon")
+					_apply_surface_style("leckerbissen", false, _active_planet == "mars", _active_planet == "moon", _active_planet == "europa", _active_planet == "titan")
 				return
 			KEY_G:
 				_toggle_hex_grid()
@@ -470,22 +482,32 @@ func _set_surface_active(enabled: bool) -> void:
 		_cam_hud.cam.current = true
 
 
+func _has_living_climate() -> bool:
+	return _active_planet != "mars" and _active_planet != "moon" and _active_planet != "europa" and _active_planet != "titan"
+
+
 func _normalize_planet_key(raw_key: String) -> String:
 	var k := raw_key.strip_edges().to_lower()
-	if k.begins_with("kepler"):
-		return "kepler"
-	if k.begins_with("mars"):
+	if k.is_empty() or k == "earth" or k == "erde" or k == "sol-earth":
+		return "earth"
+	if k.begins_with("europa") or k == "sol-europa":
+		return "europa"
+	if k.begins_with("titan") or k == "sol-titan":
+		return "titan"
+	if k.begins_with("mars") or k == "sol-mars":
 		return "mars"
-	if k.begins_with("moon") or k.begins_with("mond"):
+	if k.begins_with("moon") or k.begins_with("mond") or k == "sol-moon":
 		return "moon"
-	return "earth"
+	# Any other planet id (kepler, kepler-442b, antares-1, vega-2, sirius-3, etc.) is a unique exoplanet!
+	return "kepler"
 
 
 func _switch_planet(planet_key: String) -> void:
 	var before_state := _capture_history_state() if not _is_applying_history else {}
 	var norm := _normalize_planet_key(planet_key)
+	_active_planet_body_id = "kepler-442b" if norm == "kepler" else ""
 	_active_planet_display_name = ""
-	_active_planet_is_moon = (norm == "moon")
+	_active_planet_is_moon = (norm == "moon" or norm == "europa" or norm == "titan")
 	_active_surface_system_id = "kepler" if norm == "kepler" else "sol"
 	if not _reload_surface_blueprint_atomic(norm, "tinyglade"):
 		push_error("[CivitasFrameworkHost] Planet switch to '%s' aborted; keeping live planet '%s' untouched." % [norm, _active_planet])
@@ -494,12 +516,16 @@ func _switch_planet(planet_key: String) -> void:
 		_refresh_surface_hud()
 	_sync_audio_context()
 	if not before_state.is_empty():
-		var p_lbl := "Kepler-442b" if norm == "kepler" else ("Mars" if norm == "mars" else ("Mond" if norm == "moon" else "Erde"))
+		var p_lbl := "Kepler-442b" if norm == "kepler" else ("Mars" if norm == "mars" else ("Europa" if norm == "europa" else ("Titan" if norm == "titan" else ("Mond" if norm == "moon" else "Erde"))))
 		_record_history_action("Planet: %s" % p_lbl, before_state)
 
 
 func _resolve_blueprint_path_for_world(preset_key: String, map_size: int) -> String:
 	# Minimum playable world/moon size is 12x12 (144 hexes) — NEVER 5x5!
+	if preset_key == "europa":
+		return DEFAULT_BLUEPRINT_EUROPA
+	if preset_key == "titan":
+		return DEFAULT_BLUEPRINT_TITAN
 	if preset_key == "moon":
 		return DEFAULT_BLUEPRINT_MOON
 	if preset_key == "mars":
@@ -523,12 +549,23 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 			target_bp = DEFAULT_BLUEPRINT_MARS
 		elif planet_key == "moon":
 			target_bp = DEFAULT_BLUEPRINT_MOON
+		elif planet_key == "europa":
+			target_bp = DEFAULT_BLUEPRINT_EUROPA
+		elif planet_key == "titan":
+			target_bp = DEFAULT_BLUEPRINT_TITAN
 		elif style_key == "leckerbissen":
 			target_bp = DEFAULT_BLUEPRINT_LECKERBISSEN
 
-	if target_bp == _blueprint_path:
+	var next_exo_profile: Dictionary = {}
+	if planet_key == "kepler":
+		var exo_id := _active_planet_body_id if not _active_planet_body_id.is_empty() else "kepler-442b"
+		next_exo_profile = ExoplanetIdentityGeneratorScript.build_profile(exo_id, _active_planet_display_name)
+
+	var same_exo_identity: bool = (planet_key != "kepler") or (str(next_exo_profile.get("body_id", "")) == str(_active_exo_profile.get("body_id", "")))
+	if target_bp == _blueprint_path and same_exo_identity:
 		_active_planet = planet_key
-		_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon")
+		_active_exo_profile = next_exo_profile
+		_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon", _active_planet == "europa", _active_planet == "titan")
 		return true
 
 	# Stage & validate completely in an isolated BlueprintLoader + detached Node3D before touching live state!
@@ -536,6 +573,9 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 	if not staged_loader.load_all(target_bp):
 		push_error("[CivitasFrameworkHost] Atomic reload staging failed for '%s'; live scene preserved." % target_bp)
 		return false
+
+	if planet_key == "kepler" and not next_exo_profile.is_empty():
+		ExoplanetIdentityGeneratorScript.apply_to_loader(staged_loader, next_exo_profile)
 
 	var staged_root := Node3D.new()
 	staged_root.name = "SurfaceStagedRoot"
@@ -578,6 +618,7 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 	_props = staged_props
 	_blueprint_path = target_bp
 	_active_planet = planet_key
+	_active_exo_profile = next_exo_profile
 
 	if _cam_hud:
 		_cam_hud.reconfigure_for_loader(_loader, _terrain_water.terrain_mat)
@@ -585,7 +626,7 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 		_resource_overlay.rebuild_for_loader(_loader)
 		_resource_overlay.clear_selected_hex()
 
-	_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon")
+	_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon", _active_planet == "europa", _active_planet == "titan")
 	return true
 
 
@@ -787,7 +828,7 @@ func _refresh_dev_panel() -> void:
 	var draw_calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	var vram_mb := float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) / (1024.0 * 1024.0)
 	var style_lbl := "Leckerbissen" if _active_style == "leckerbissen" else "Weg C (Tiny Glade)"
-	var has_living_climate := (_active_planet != "mars" and _active_planet != "moon")
+	var has_living_climate := _has_living_climate()
 	var time_cur_lbl := _format_time_label(_active_time)
 	var time_lbl := "%s (Manuell)" % time_cur_lbl
 	if _time_auto and not _auto_quit and not _test_zoom_transitions:
@@ -795,7 +836,8 @@ func _refresh_dev_panel() -> void:
 		var t_rem := maxf(0.0, t_dur - _time_cycle_elapsed)
 		time_lbl = "Auto: %s (→ %s in %s)" % [time_cur_lbl, _format_time_label(_get_next_auto_time(_active_time)), _format_countdown(t_rem)]
 
-	var season_lbl := "Deaktiviert (%s)" % ("Mars" if _active_planet == "mars" else "Mond")
+	var non_living_name := "Mars" if _active_planet == "mars" else ("Europa" if _active_planet == "europa" else ("Titan" if _active_planet == "titan" else "Mond"))
+	var season_lbl := "Deaktiviert (%s)" % non_living_name
 	if has_living_climate:
 		var s_cur_lbl := _format_season_label(_active_season)
 		if _season_auto and not _auto_quit and not _test_zoom_transitions:
@@ -804,7 +846,7 @@ func _refresh_dev_panel() -> void:
 		else:
 			season_lbl = "%s (Manuell)" % s_cur_lbl
 
-	var weather_lbl := "Deaktiviert (%s)" % ("Mars" if _active_planet == "mars" else "Mond")
+	var weather_lbl := "Deaktiviert (%s)" % non_living_name
 	if has_living_climate:
 		var w_cur_lbl := _format_weather_label(_active_weather)
 		if _weather_auto and not _auto_quit and not _test_zoom_transitions:
@@ -896,7 +938,7 @@ func _step_auto_cycles(delta: float) -> void:
 			hud_dirty = true
 			audio_dirty = true
 
-	var has_living_climate := (_active_planet != "mars" and _active_planet != "moon")
+	var has_living_climate := _has_living_climate()
 	if has_living_climate and _season_auto:
 		_season_cycle_elapsed += delta
 		if _season_cycle_elapsed >= AUTO_SEASON_DURATION:
@@ -933,7 +975,7 @@ func _step_auto_cycles(delta: float) -> void:
 
 
 func _cycle_season() -> void:
-	if _active_planet == "mars" or _active_planet == "moon":
+	if not _has_living_climate():
 		return
 	var before_state := _capture_history_state() if not _is_applying_history else {}
 	if _season_auto:
@@ -957,15 +999,15 @@ func _cycle_season() -> void:
 
 
 func _apply_season(mode: String, instant: bool, cinematic: bool = false) -> void:
-	var eff_mode := "summer" if (_active_planet == "mars" or _active_planet == "moon") else mode
-	if _active_planet == "mars" or _active_planet == "moon":
+	var eff_mode := "summer" if not _has_living_climate() else mode
+	if not _has_living_climate():
 		_active_season = "summer"
 	if _wegC and _active_style == "tinyglade":
 		_wegC.set_season(eff_mode, instant, cinematic)
 
 
 func _cycle_weather() -> void:
-	if _active_planet == "mars" or _active_planet == "moon":
+	if not _has_living_climate():
 		return
 	var before_state := _capture_history_state() if not _is_applying_history else {}
 	if _weather_auto:
@@ -991,8 +1033,8 @@ func _cycle_weather() -> void:
 
 
 func _apply_weather(mode: String, instant: bool) -> void:
-	var eff_mode := "clear" if (_active_planet == "mars" or _active_planet == "moon") else mode
-	if _active_planet == "mars" or _active_planet == "moon":
+	var eff_mode := "clear" if not _has_living_climate() else mode
+	if not _has_living_climate():
 		_active_weather = "clear"
 	if _wegC and _active_style == "tinyglade":
 		_wegC.set_weather(eff_mode, instant)
@@ -1044,7 +1086,14 @@ func _on_surface_preset_applied(preset_name: String) -> void:
 		_wegC.update_dof_for_shot(preset_name)
 
 
-func _apply_surface_style(style_key: String, is_exoplanet: bool, is_mars: bool = false, is_moon: bool = false) -> void:
+func _apply_surface_style(
+	style_key: String,
+	is_exoplanet: bool,
+	is_mars: bool = false,
+	is_moon: bool = false,
+	is_europa: bool = false,
+	is_titan: bool = false
+) -> void:
 	var normalized := style_key.strip_edges().to_lower()
 	if normalized == "leckerbissen" or normalized == "miniature-worlds-leckerbissen":
 		normalized = "leckerbissen"
@@ -1063,7 +1112,7 @@ func _apply_surface_style(style_key: String, is_exoplanet: bool, is_mars: bool =
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 
 	if _active_style == "tinyglade":
-		if _loader and not is_exoplanet and not is_mars and not is_moon:
+		if _loader and not is_exoplanet and not is_mars and not is_moon and not is_europa and not is_titan:
 			_loader.set_active_style_profile("tinyglade")
 		if _terrain_water:
 			_terrain_water.restore_leckerbissen_materials(_loader)
@@ -1071,8 +1120,8 @@ func _apply_surface_style(style_key: String, is_exoplanet: bool, is_mars: bool =
 			_props.restore_leckerbissen_materials(_surface_root)
 
 		_wegC = WegCStyleApplierScript.new()
-		_wegC.build_environment(_surface_root, _loader, is_exoplanet, is_mars, is_moon)
-		_wegC.apply_stylized_palette(_surface_root, _terrain_water, _props, is_exoplanet, is_mars, is_moon)
+		_wegC.build_environment(_surface_root, _loader, is_exoplanet, is_mars, is_moon, is_europa, is_titan, _active_exo_profile)
+		_wegC.apply_stylized_palette(_surface_root, _terrain_water, _props, is_exoplanet, is_mars, is_moon, is_europa, is_titan, _active_exo_profile)
 		_wegC.spawn_atmospheric_magic(_surface_root, _loader)
 
 		if _cam_hud:
@@ -1119,7 +1168,15 @@ func _refresh_surface_hud() -> void:
 	var map_h: int = _loader.height if _loader else 24
 	var tile_count: int = map_w * map_h
 	var title := "ERDE — %dx%d PLANETEN-OBERFLÄCHE (%s)" % [map_w, map_h, style_tag]
-	if not _active_planet_display_name.is_empty():
+	if _active_planet == "europa":
+		title = "EUROPA — %dx%d EISMOND (%s)" % [map_w, map_h, style_tag]
+	elif _active_planet == "titan":
+		title = "TITAN — %dx%d GOLDENER SATURNMOND (%s)" % [map_w, map_h, style_tag]
+	elif _active_planet == "kepler" and not _active_exo_profile.is_empty():
+		var exo_disp := str(_active_exo_profile.get("display_name", "Kepler-442b")).to_upper()
+		var exo_theme := str(_active_exo_profile.get("theme_label_de", "EXOPLANET"))
+		title = "%s — %dx%d %s (%s)" % [exo_disp, map_w, map_h, exo_theme, style_tag]
+	elif not _active_planet_display_name.is_empty():
 		var kind_tag := "MOND-OBERFLÄCHE" if _active_planet_is_moon else "EXOPLANET"
 		title = "%s — %dx%d %s (%s)" % [_active_planet_display_name.to_upper(), map_w, map_h, kind_tag, style_tag]
 	elif _active_planet == "kepler":
@@ -1130,7 +1187,7 @@ func _refresh_surface_hud() -> void:
 		title = "MOND — %dx%d ERDTRABANT (%s)" % [map_w, map_h, style_tag]
 	var grid_on: bool = bool(_cam_hud.hex_grid_enabled) if _cam_hud else false
 	var show_time_auto := _time_auto and not _auto_quit and not _test_zoom_transitions
-	var has_living_climate := (_active_planet != "mars" and _active_planet != "moon")
+	var has_living_climate := _has_living_climate()
 	var show_season_auto := has_living_climate and _season_auto and not _auto_quit and not _test_zoom_transitions
 	var show_weather_auto := has_living_climate and _weather_auto and not _auto_quit and not _test_zoom_transitions
 	_zoom_hud.set_layer_state(
@@ -1144,7 +1201,13 @@ func _refresh_surface_hud() -> void:
 		_on_surface_hex_selected(_cam_hud._selected_tile)
 	else:
 		var planet_name := _active_planet_display_name if not _active_planet_display_name.is_empty() else "Erde (Sol-System)"
-		if _active_planet_display_name.is_empty():
+		if _active_planet == "europa":
+			planet_name = "Europa (Eismond · Jupiter · Sol)"
+		elif _active_planet == "titan":
+			planet_name = "Titan (Goldener Mond · Saturn · Sol)"
+		elif _active_planet == "kepler" and not _active_exo_profile.is_empty():
+			planet_name = "%s (%s)" % [str(_active_exo_profile.get("display_name", "Kepler-442b")), str(_active_exo_profile.get("theme_label_de", "Exoplanet"))]
+		elif _active_planet_display_name.is_empty():
 			if _active_planet == "kepler":
 				planet_name = "Kepler-442b (Exoplanet)"
 			elif _active_planet == "mars":
@@ -1196,7 +1259,13 @@ func _on_surface_hex_selected(tile: Dictionary) -> void:
 		_has_recorded_hex = true
 		_record_history_action("Hex (%d, %d)" % [hex_vec.x, hex_vec.y], before_hex)
 	var planet_name := _active_planet_display_name if not _active_planet_display_name.is_empty() else "Erde"
-	if _active_planet_display_name.is_empty():
+	if _active_planet == "europa":
+		planet_name = "Europa"
+	elif _active_planet == "titan":
+		planet_name = "Titan"
+	elif _active_planet == "kepler" and not _active_exo_profile.is_empty():
+		planet_name = str(_active_exo_profile.get("display_name", "Kepler-442b"))
+	elif _active_planet_display_name.is_empty():
 		if _active_planet == "kepler":
 			planet_name = "Kepler-442b"
 		elif _active_planet == "mars":
@@ -1255,8 +1324,12 @@ func _on_system_planet_land(planet: Dictionary) -> void:
 	var target_bp := _resolve_blueprint_path_for_world(target_planet, map_sz)
 
 	var p_name := str(planet.get("name", ""))
-	if pid == "sol-earth" or pid == "sol-mars" or pid == "kepler-442b":
+	_active_planet_body_id = pid
+	if pid == "sol-earth" or pid == "sol-mars" or pid == "sol-europa" or pid == "sol-titan":
 		_active_planet_display_name = ""
+		_active_planet_is_moon = (pid == "sol-europa" or pid == "sol-titan")
+	elif pid == "kepler-442b":
+		_active_planet_display_name = "Kepler-442b"
 		_active_planet_is_moon = false
 	else:
 		_active_planet_display_name = p_name
@@ -1421,8 +1494,12 @@ func _execute_transition_swap() -> void:
 				var is_moon := bool(_transition_target_planet_body.get("isMoon", bp_meta.get("is_moon", false)))
 				var map_sz := maxi(12, int(bp_meta.get("map_size", 12 if is_moon else 24)))
 				var target_bp := _resolve_blueprint_path_for_world(preset, map_sz)
-				if pid == "sol-earth" or pid == "sol-mars" or pid == "kepler-442b":
+				_active_planet_body_id = pid
+				if pid == "sol-earth" or pid == "sol-mars" or pid == "sol-europa" or pid == "sol-titan":
 					_active_planet_display_name = ""
+					_active_planet_is_moon = (pid == "sol-europa" or pid == "sol-titan")
+				elif pid == "kepler-442b":
+					_active_planet_display_name = "Kepler-442b"
 					_active_planet_is_moon = false
 				else:
 					_active_planet_display_name = str(_transition_target_planet_body.get("name", ""))
@@ -1873,7 +1950,20 @@ func _parse_args() -> bool:
 			_auto_quit = true
 		idx += 1
 
-	_active_planet = _normalize_planet_key(_active_planet)
+	var raw_planet_arg := _active_planet
+	_active_planet = _normalize_planet_key(raw_planet_arg)
+	if _active_planet == "kepler":
+		_active_planet_body_id = "kepler-442b" if (raw_planet_arg == "kepler" or raw_planet_arg == "kepler-442b") else raw_planet_arg
+		if raw_planet_arg != "kepler" and raw_planet_arg != "kepler-442b":
+			var parts := raw_planet_arg.split("-")
+			var nice := parts[0].capitalize()
+			if parts.size() >= 2:
+				var num := int(parts[1])
+				var romans := ["", "I", "II", "III", "IV", "V", "VI"]
+				nice += " " + (romans[num] if (num >= 1 and num < romans.size()) else parts[1].to_upper())
+			_active_planet_display_name = nice
+		else:
+			_active_planet_display_name = "Kepler-442b"
 	if _active_layer != "system" and _active_layer != "galaxy":
 		_active_layer = "surface"
 
@@ -1882,7 +1972,7 @@ func _parse_args() -> bool:
 		_season_auto = false
 		_weather_auto = false
 
-	if _active_planet == "mars" or _active_planet == "moon":
+	if not _has_living_climate():
 		_active_season = "summer"
 		_active_weather = "clear"
 	else:
@@ -1901,6 +1991,10 @@ func _parse_args() -> bool:
 			_blueprint_path = DEFAULT_BLUEPRINT_MARS
 		elif _active_planet == "moon":
 			_blueprint_path = DEFAULT_BLUEPRINT_MOON
+		elif _active_planet == "europa":
+			_blueprint_path = DEFAULT_BLUEPRINT_EUROPA
+		elif _active_planet == "titan":
+			_blueprint_path = DEFAULT_BLUEPRINT_TITAN
 		else:
 			_blueprint_path = DEFAULT_BLUEPRINT_EARTH
 

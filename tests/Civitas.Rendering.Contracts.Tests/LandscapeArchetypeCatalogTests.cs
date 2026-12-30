@@ -15,7 +15,7 @@ internal sealed class LandscapeArchetypeCatalogTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(all.Count, Is.GreaterThanOrEqualTo(105));
+            Assert.That(all.Count, Is.GreaterThanOrEqualTo(130));
             Assert.That(all.Select(static a => a.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count(), Is.EqualTo(all.Count));
             Assert.That(all.All(static a => !string.IsNullOrWhiteSpace(a.DisplayNameDe)), Is.True);
             Assert.That(all.All(static a => !string.IsNullOrWhiteSpace(a.DisplayNameEn)), Is.True);
@@ -49,6 +49,16 @@ internal sealed class LandscapeArchetypeCatalogTests
             "flussgold_sandbank",
             "honig_wildbienen_wiese",
             "zimt_rinden_hain",
+            "exo_riesenpilz_dschungel",
+            "exo_kristall_saeulen_wueste",
+            "exo_purpur_savanne",
+            "exo_indigo_ozean_archipel",
+            "exo_gold_sporen_moor",
+            "exo_biolumineszente_nacht_lagune",
+            "europa_eiskrusten_spaltenfeld",
+            "europa_kristall_kryogeysir",
+            "titan_goldener_methan_see",
+            "titan_wassereis_felsengebirge",
         ];
 
         foreach (string id in expectedHighlights)

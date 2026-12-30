@@ -2864,6 +2864,54 @@
       "isProceduralPlaceholder": false
     },
     {
+      "assetId": "exo-giant-mushroom",
+      "biome": "orchidRainforest",
+      "relativePath": "assets/glb/exo_giant_mushroom.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "exo-crystal-spire",
+      "biome": "iceCavern",
+      "relativePath": "assets/glb/exo_crystal_spire.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "europa-cryo-geyser",
+      "biome": "snowGlacier",
+      "relativePath": "assets/glb/europa_cryo_geyser.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "titan-ice-crag",
+      "biome": "rockyMesa",
+      "relativePath": "assets/glb/titan_ice_crag.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
       "assetId": "biome-boulder-mossy",
       "biome": "alpineMountain",
       "relativePath": "assets/glb/boulder_mossy_lod.glb",

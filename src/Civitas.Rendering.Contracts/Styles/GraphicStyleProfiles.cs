@@ -13,6 +13,8 @@ public static class GraphicStyleProfiles
         ExoplanetWegCProfile.Instance,
         MarsWegCProfile.Instance,
         MoonWegCProfile.Instance,
+        EuropaWegCProfile.Instance,
+        TitanWegCProfile.Instance,
         MiniatureWorldsLeckerbissenProfile.Instance,
         SunlitCartographicProfile.Instance,
         PainterlyPbrFusionProfile.Instance,

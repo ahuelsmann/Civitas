@@ -11,7 +11,7 @@ internal sealed class StyleProfileAndSerializationTests
     [Test]
     public void AllBuiltInStyleProfilesAreRegisteredAndSwappable()
     {
-        Assert.That(GraphicStyleProfiles.All, Has.Count.EqualTo(7));
+        Assert.That(GraphicStyleProfiles.All, Has.Count.EqualTo(9));
         Assert.That(GraphicStyleProfiles.Default, Is.SameAs(TinyGladeStylizedProfile.Instance));
 
         WorldMapBlueprint tinyGlade = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(
@@ -29,6 +29,8 @@ internal sealed class StyleProfileAndSerializationTests
             Assert.That(GraphicStyleProfiles.FindById("miniature-worlds-leckerbissen"), Is.SameAs(MiniatureWorldsLeckerbissenProfile.Instance));
             Assert.That(GraphicStyleProfiles.FindById("sunlit-cartographic"), Is.SameAs(SunlitCartographicProfile.Instance));
             Assert.That(GraphicStyleProfiles.FindById("painterly-pbr-fusion"), Is.SameAs(PainterlyPbrFusionProfile.Instance));
+            Assert.That(GraphicStyleProfiles.FindById("europa-wegc"), Is.SameAs(EuropaWegCProfile.Instance));
+            Assert.That(GraphicStyleProfiles.FindById("titan-wegc"), Is.SameAs(TitanWegCProfile.Instance));
             Assert.That(GraphicStyleProfiles.FindById("non-existent"), Is.Null);
 
             Assert.That(tinyGlade.StyleProfile.Id, Is.EqualTo("tinyglade-stylized"));

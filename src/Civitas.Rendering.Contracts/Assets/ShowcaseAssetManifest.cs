@@ -93,6 +93,12 @@ public static class ShowcaseAssetManifest
         new("wildlife-butterfly", BiomeKind.WildflowerMeadow, "assets/wildlife/wildlife_butterfly.glb", AuthoredCivitas),
         new("wildlife-seagull", BiomeKind.CoastalCove, "assets/wildlife/wildlife_seagull.glb", AuthoredCivitas),
 
+        // Civitas #129 — Unique Exoplanet Worlds + Landable Europa & Titan Hero Meshes (Authored Original, Blender 5.3.1)
+        new("exo-giant-mushroom", BiomeKind.OrchidRainforest, "assets/glb/exo_giant_mushroom.glb", AuthoredCivitas),
+        new("exo-crystal-spire", BiomeKind.IceCavern, "assets/glb/exo_crystal_spire.glb", AuthoredCivitas),
+        new("europa-cryo-geyser", BiomeKind.SnowGlacier, "assets/glb/europa_cryo_geyser.glb", AuthoredCivitas),
+        new("titan-ice-crag", BiomeKind.RockyMesa, "assets/glb/titan_ice_crag.glb", AuthoredCivitas),
+
         // Photogrammetry Rocks & Foliage (Poly Haven CC0 1.0)
         new("biome-boulder-mossy", BiomeKind.AlpineMountain, "assets/glb/boulder_mossy_lod.glb", Cc0PolyHaven),
         new("biome-boulder-namaqualand", BiomeKind.RockyMesa, "assets/glb/namaqualand_boulder_02.glb", Cc0PolyHaven),
@@ -226,6 +232,24 @@ public static class ShowcaseAssetManifest
         new("terrain-splat-a", BiomeKind.SaltFlats, "assets/textures/splat_a_12x12_moon.png", AuthoredCivitas),
         new("terrain-splat-b", BiomeKind.DesertDunes, "assets/textures/splat_b_12x12_moon.png", AuthoredCivitas),
         new("terrain-coast-sdf", BiomeKind.SaltFlats, "assets/textures/coast_sdf_12x12_moon.png", AuthoredCivitas),
+        ..SharedShowcaseAssets,
+    ];
+
+    public static TileAssetDescriptor[] CreateCanonical12x12Europa() =>
+    [
+        new("terrain-mesh", BiomeKind.SnowGlacier, "assets/glb/terrain_wegC_12x12_moon.glb", AuthoredCivitas),
+        new("terrain-splat-a", BiomeKind.SnowGlacier, "assets/textures/splat_a_12x12_moon.png", AuthoredCivitas),
+        new("terrain-splat-b", BiomeKind.CopperCrag, "assets/textures/splat_b_12x12_moon.png", AuthoredCivitas),
+        new("terrain-coast-sdf", BiomeKind.SnowGlacier, "assets/textures/coast_sdf_12x12_moon.png", AuthoredCivitas),
+        ..SharedShowcaseAssets,
+    ];
+
+    public static TileAssetDescriptor[] CreateCanonical12x12Titan() =>
+    [
+        new("terrain-mesh", BiomeKind.DesertDunes, "assets/glb/terrain_wegC_12x12.glb", AuthoredCivitas),
+        new("terrain-splat-a", BiomeKind.DesertDunes, "assets/textures/splat_a_12x12.png", AuthoredCivitas),
+        new("terrain-splat-b", BiomeKind.RockyMesa, "assets/textures/splat_b_12x12.png", AuthoredCivitas),
+        new("terrain-coast-sdf", BiomeKind.CoastalCove, "assets/textures/coast_sdf_12x12.png", AuthoredCivitas),
         ..SharedShowcaseAssets,
     ];
 }
