@@ -123,15 +123,19 @@ func _build_terrain(parent: Node3D, loader: BlueprintLoader) -> bool:
 	terrain_mat = ShaderMaterial.new()
 	terrain_mat.shader = load("res://shaders/leckerbissen_terrain.gdshader")
 	_apply_base_terrain_params(loader)
-	_apply_mat_recursive(root_node, terrain_mat)
+	var terrain_casts_shadow := loader.is_mars() or loader.is_moon()
+	_apply_mat_recursive(root_node, terrain_mat, terrain_casts_shadow)
 	return not loader.has_asset_failures()
 
 
-func _apply_mat_recursive(node: Node, mat: Material) -> void:
+func _apply_mat_recursive(node: Node, mat: Material, casts_shadow: bool = true) -> void:
 	if node is MeshInstance3D:
-		(node as MeshInstance3D).material_override = mat
+		var mi := node as MeshInstance3D
+		mi.material_override = mat
+		if not casts_shadow:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for child in node.get_children():
-		_apply_mat_recursive(child, mat)
+		_apply_mat_recursive(child, mat, casts_shadow)
 
 
 func _build_opaque_ssr_ocean(parent: Node3D, loader: BlueprintLoader) -> void:

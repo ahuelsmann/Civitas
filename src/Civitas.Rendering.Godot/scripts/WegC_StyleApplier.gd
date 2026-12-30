@@ -98,27 +98,27 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	_is_mars = is_mars
 	_is_moon = is_moon
 
-	# 1. Warm Golden-Hour Key Sun with crisp grounded directional shadow bias (#124-2)
+	# 1. Cheerful, Luminous Late-Spring Morning Sun (c00d7f2 Reference A!) with acne-free 2-split shadows
 	sun = DirectionalLight3D.new()
 	sun.name = "WegC_SpringMorningSun"
-	sun.light_color = Color(1.0, 0.85, 0.74) if is_exoplanet else Color(1.0, 0.91, 0.76)
-	sun.light_energy = 1.66 if is_exoplanet else 1.72
+	sun.light_color = Color(1.0, 0.85, 0.74) if is_exoplanet else Color(1.0, 0.95, 0.85)
+	sun.light_energy = 1.66 if is_exoplanet else 1.82
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if _is_large_map else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 175.0 if _is_24x24_map else (96.0 if _is_large_map else 54.0)
-	sun.shadow_bias = 0.065 if is_moon else 0.018
-	sun.shadow_normal_bias = 1.45 if is_moon else 0.55
-	sun.shadow_blur = 1.35 if is_moon else 1.25
-	sun.rotation_degrees = Vector3(-26.0, 142.0, 0.0) if is_exoplanet else Vector3(-26.5, 134.0, 0.0)
+	sun.directional_shadow_max_distance = 165.0 if _is_24x24_map else (96.0 if _is_large_map else 54.0)
+	sun.shadow_bias = 0.075 if (is_moon or is_mars) else 0.028
+	sun.shadow_normal_bias = 1.85 if (is_moon or is_mars) else 0.72
+	sun.shadow_blur = 1.45 if is_moon else 1.65
+	sun.rotation_degrees = Vector3(-26.0, 142.0, 0.0) if is_exoplanet else Vector3(-32.0, 138.0, 0.0)
 	parent.add_child(sun)
 
-	# 2. Cool Cerulean-Slate Sky Fill
+	# 2. Soft Sky-Blue / Lavender Ambient Shadow Bounce (c00d7f2 Reference A!)
 	sky_fill = DirectionalLight3D.new()
 	sky_fill.name = "WegC_LavenderSkyBounce"
-	sky_fill.light_color = Color(0.38, 0.52, 0.88) if is_exoplanet else Color(0.44, 0.58, 0.86)
-	sky_fill.light_energy = 0.36 if is_exoplanet else 0.32
+	sky_fill.light_color = Color(0.38, 0.52, 0.88) if is_exoplanet else Color(0.56, 0.68, 0.96)
+	sky_fill.light_energy = 0.36 if is_exoplanet else 0.38
 	sky_fill.shadow_enabled = false
-	sky_fill.rotation_degrees = Vector3(-48.0, -46.0, 0.0)
+	sky_fill.rotation_degrees = Vector3(-52.0, -42.0, 0.0)
 	parent.add_child(sky_fill)
 
 	# 3. Serene Painterly Panorama Sky (custom Rayleigh/Mie watercolor sky dome for Earth & Kepler-442b;
@@ -161,18 +161,18 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_color = Color(0.46, 0.64, 0.90) if is_exoplanet else Color(0.58, 0.68, 0.90)
+	env.ambient_light_color = Color(0.46, 0.64, 0.90) if is_exoplanet else Color(0.62, 0.73, 0.95)
 	env.ambient_light_sky_contribution = 0.68
-	env.ambient_light_energy = 0.42
+	env.ambient_light_energy = 0.42 if is_exoplanet else 0.48
 
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 0.96 if is_exoplanet else 0.95
+	env.tonemap_exposure = 0.96 if is_exoplanet else 1.02
 	env.tonemap_white = 6.0
 
 	env.adjustment_enabled = true
-	env.adjustment_brightness = 1.00
+	env.adjustment_brightness = 1.00 if is_exoplanet else 1.03
 	env.adjustment_contrast = 1.07
-	env.adjustment_saturation = 1.16 if is_exoplanet else 1.14
+	env.adjustment_saturation = 1.16 if is_exoplanet else 1.15
 
 	# Grounded Contact Shadows via SSAO (#124-2)
 	env.ssao_enabled = true
@@ -852,7 +852,7 @@ func _apply_season_state() -> void:
 		wm.set_shader_parameter("season_frost_mix", frost_mix)
 
 	var wegC_foliage_shader: Shader = load("res://shaders/wegC_foliage.gdshader")
-	var lavender_bounce := Color(0.38, 0.54, 0.88) if _is_exoplanet else Color(0.46, 0.56, 0.82)
+	var lavender_bounce := Color(0.38, 0.54, 0.88) if _is_exoplanet else Color(0.52, 0.64, 0.90)
 	if not _is_exoplanet:
 		_apply_earth_foliage_palette_for_season(_season_mode, wegC_foliage_shader, lavender_bounce)
 
@@ -907,17 +907,18 @@ func _apply_earth_foliage_palette_for_season(season: String, shader: Shader, sha
 				Color(0.90, 0.92, 0.98), shadow_c)
 		_: # summer
 			_tune_foliage(_foliage_mats.get("oak_leaf"), shader,
-				Color(0.05, 0.16, 0.11), Color(0.17, 0.34, 0.14), Color(0.42, 0.52, 0.20),
-				Color(0.98, 0.90, 0.58), shadow_c)
+				Color(0.08, 0.22, 0.12), Color(0.22, 0.44, 0.17), Color(0.48, 0.64, 0.24),
+				Color(0.98, 0.92, 0.62), shadow_c)
 			_tune_foliage(_foliage_mats.get("birch_leaf"), shader,
-				Color(0.30, 0.18, 0.08), Color(0.58, 0.38, 0.14), Color(0.84, 0.64, 0.24),
-				Color(0.98, 0.90, 0.64), shadow_c)
+				Color(0.30, 0.20, 0.08), Color(0.60, 0.42, 0.14), Color(0.86, 0.68, 0.26),
+				Color(0.98, 0.92, 0.66), shadow_c)
 			_tune_foliage(_foliage_mats.get("cherry_leaf"), shader,
-				Color(0.38, 0.20, 0.26), Color(0.68, 0.44, 0.50), Color(0.88, 0.74, 0.76),
-				Color(0.98, 0.92, 0.92), shadow_c)
+				Color(0.42, 0.22, 0.28), Color(0.74, 0.48, 0.56), Color(0.94, 0.80, 0.84),
+				Color(1.00, 0.94, 0.95), shadow_c)
+			# Harmonious warm golden-olive / soft bronze-russet in Summer (blazes vivid crimson in Autumn!)
 			_tune_foliage(_foliage_mats.get("maple_leaf"), shader,
-				Color(0.24, 0.06, 0.06), Color(0.54, 0.15, 0.10), Color(0.76, 0.32, 0.15),
-				Color(0.96, 0.72, 0.44), shadow_c)
+				Color(0.13, 0.20, 0.09), Color(0.31, 0.37, 0.14), Color(0.56, 0.51, 0.21),
+				Color(0.96, 0.89, 0.58), shadow_c)
 
 	# Evergreens & Swamp stay grounded across seasons
 	_tune_foliage(_foliage_mats.get("pine_leaf"), shader,
@@ -1243,25 +1244,25 @@ func _get_tod_preset(mode: String) -> Dictionary:
 			"stars_vis": 0.0,
 		}
 	return {
-		"sun_rot": Vector3(-26.5, 134.0, 0.0),
-		"sun_col": Color(1.0, 0.91, 0.76),
-		"sun_energy": 1.72,
-		"fill_col": Color(0.44, 0.58, 0.86),
-		"fill_energy": 0.32,
-		"sky_top": Color(0.24, 0.48, 0.78),
-		"sky_horizon": Color(0.88, 0.85, 0.76),
-		"ground_bottom": Color(0.08, 0.22, 0.34),
-		"ground_horizon": Color(0.56, 0.70, 0.78),
-		"ambient_col": Color(0.54, 0.64, 0.84),
-		"ambient_energy": 0.40,
-		"fog_col": Color(0.68, 0.78, 0.88),
-		"aerial_col": Color(0.46, 0.62, 0.82),
-		"aerial_str": 0.34,
-		"glow_intensity": 0.15,
-		"glow_bloom": 0.09,
-		"exposure": 0.95,
-		"cloud_col": Color(0.96, 0.97, 1.00),
-		"ocean_sheen": Color(0.46, 0.62, 0.74),
+		"sun_rot": Vector3(-32.0, 138.0, 0.0),
+		"sun_col": Color(1.0, 0.95, 0.85),
+		"sun_energy": 1.82,
+		"fill_col": Color(0.56, 0.68, 0.96),
+		"fill_energy": 0.38,
+		"sky_top": Color(0.32, 0.58, 0.88),
+		"sky_horizon": Color(0.92, 0.90, 0.84),
+		"ground_bottom": Color(0.18, 0.44, 0.62),
+		"ground_horizon": Color(0.68, 0.82, 0.90),
+		"ambient_col": Color(0.62, 0.73, 0.95),
+		"ambient_energy": 0.48,
+		"fog_col": Color(0.80, 0.88, 0.94),
+		"aerial_col": Color(0.64, 0.78, 0.90),
+		"aerial_str": 0.26,
+		"glow_intensity": 0.16,
+		"glow_bloom": 0.10,
+		"exposure": 1.02,
+		"cloud_col": Color(0.98, 0.98, 1.00),
+		"ocean_sheen": Color(0.56, 0.74, 0.86),
 		"night_shimmer": 0.0,
 		"firefly_vis": 0.0,
 		"pollen_vis": 1.0,

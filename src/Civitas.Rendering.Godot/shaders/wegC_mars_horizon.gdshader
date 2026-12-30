@@ -41,30 +41,30 @@ void vertex() {
 void fragment() {
 	vec2 wp_xz = v_world_pos.xz;
 
-	// Identical domain-warped watercolor wash & wind-ripple math as wegC_terrain.gdshader (mars_mix = 1.0)
+	// Identical isotropic organic watercolor wash math as wegC_terrain.gdshader (mars_mix = 1.0, ZERO weave/grooves!)
 	float warp_a = fbm_soft(wp_xz * 0.16 + vec2(1.4, -2.1));
 	float warp_b = fbm_soft(wp_xz * 0.16 + vec2(-3.2, 4.7));
-	vec2 stroke_warp = vec2(warp_a - 0.5, warp_b - 0.5) * 4.4;
-	float stroke_broad = fbm_soft((wp_xz + stroke_warp) * vec2(0.36, 0.18) + vec2(3.1, -1.7));
-	float stroke_med = vnoise((wp_xz - stroke_warp * 0.45) * vec2(0.78, 1.42) + vec2(-1.8, 4.2));
+	vec2 stroke_warp = vec2(warp_a - 0.5, warp_b - 0.5) * 3.8;
+	float stroke_broad = fbm_soft((wp_xz + stroke_warp) * 0.22 + vec2(3.1, -1.7));
+	float stroke_med = fbm_soft((wp_xz - stroke_warp * 0.45) * 0.52 + vec2(-1.8, 4.2));
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-	// Smoothly fade out high-frequency detail/ripple noise with camera distance to eliminate distant Moiré!
+	// Smoothly fade out high-frequency detail noise with camera distance to eliminate distant Moiré!
 	float detail_fade = smoothstep(95.0, 35.0, cam_dist);
-	float paper_tooth = mix(1.0, 0.92 + 0.14 * vnoise(wp_xz * 4.8), detail_fade);
+	float paper_tooth = mix(1.0, 0.95 + 0.10 * vnoise(wp_xz * 3.6), detail_fade);
 
 	float wash_field = clamp(stroke_broad * 0.66 + stroke_med * 0.34, 0.0, 1.0);
 	float wash_edge = 1.0 - abs(wash_field - 0.5) * 2.0;
-	float pigment_pool = 1.0 - 0.16 * smoothstep(0.55, 0.94, wash_edge);
+	float pigment_pool = 1.0 - 0.04 * smoothstep(0.58, 0.95, wash_edge);
 
 	vec3 pig_cool = vec3(0.94, 0.80, 0.88);
 	vec3 pig_warm = vec3(1.16, 0.96, 0.78);
 	vec3 pigment_wash = mix(pig_cool, pig_warm, smoothstep(0.20, 0.80, wash_field)) * pigment_pool * paper_tooth;
 
-	float ripple = 0.5 + 0.5 * sin(wp_xz.x * 4.4 + wp_xz.y * 2.9 + 0.75 * sin(wp_xz.y * 1.9));
-	float macro_dune = 0.5 + 0.5 * sin(wp_xz.x * 0.14 + wp_xz.y * 0.09 + 1.2 * fbm_soft(wp_xz * 0.03));
+	float dune_drift = fbm_soft(wp_xz * 0.32 + stroke_warp * 0.45 + vec2(4.2, -3.1));
+	float macro_dune = fbm_soft(wp_xz * 0.065 + vec2(-1.4, 2.8));
 	vec3 sand_a = vec3(0.465, 0.185, 0.092);
 	vec3 sand_b = vec3(0.765, 0.385, 0.195);
-	float sand_mix = clamp(mix(0.5, ripple, detail_fade) * 0.24 + wash_field * 0.46 + macro_dune * 0.30, 0.0, 1.0);
+	float sand_mix = clamp(mix(0.5, dune_drift, detail_fade) * 0.24 + wash_field * 0.46 + macro_dune * 0.30, 0.0, 1.0);
 	vec3 albedo = mix(sand_a, sand_b, sand_mix) * pigment_wash;
 
 	// Subtle drifting dust-cloud shadow

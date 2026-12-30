@@ -172,23 +172,23 @@ void fragment() {
 	w_grass  /= w_sum; w_forest /= w_sum; w_rock   /= w_sum; w_snow   /= w_sum;
 	w_sand   /= w_sum; w_swamp  /= w_sum; w_wheat  /= w_sum; w_pebble /= w_sum;
 
-	// Painterly watercolor/gouache brush strokes, wet-on-wet biome pigment edge blooms & shadow-locked paper grain!
-	vec2 stroke_warp = vec2(warp_a - 0.5, warp_b - 0.5) * 4.4;
-	float stroke_broad = fbm_soft((wp_xz + stroke_warp) * vec2(0.36, 0.18) + vec2(3.1, -1.7));
-	float stroke_med = vnoise((wp_xz - stroke_warp * 0.45) * vec2(0.78, 1.42) + vec2(-1.8, 4.2));
-	float granulation = vnoise(wp_xz * 4.8 + stroke_warp * 0.35) * 0.65 + vnoise(wp_xz * 12.4) * 0.35;
+	// Soft, isotropic organic watercolor/gouache washes (zero parallel weave or groove stripes!)
+	vec2 stroke_warp = vec2(warp_a - 0.5, warp_b - 0.5) * 3.8;
+	float stroke_broad = fbm_soft((wp_xz + stroke_warp) * 0.22 + vec2(3.1, -1.7));
+	float stroke_med = fbm_soft((wp_xz - stroke_warp * 0.45) * 0.52 + vec2(-1.8, 4.2));
+	float granulation = vnoise(wp_xz * 3.6 + stroke_warp * 0.45) * 0.65 + vnoise(wp_xz * 8.2 - stroke_warp * 0.25) * 0.35;
 	float ao_v = clamp(COLOR.a, 0.24, 1.0);
-	// Shadow-locked cold-pressed watercolor paper grain: rich in shadows/midtones, crisp & clean in sunlit highlights!
-	float shadow_grain_w = clamp(1.0 - smoothstep(0.48, 0.90, wn.y * ao_v), 0.16, 1.0);
-	float paper_tooth = mix(1.0, 0.88 + 0.22 * granulation, shadow_grain_w);
+	// Subtle isotropic cold-pressed watercolor paper grain (clean in sunlit highlights, gentle in shadows)
+	float shadow_grain_w = clamp(1.0 - smoothstep(0.48, 0.90, wn.y * ao_v), 0.10, 0.75);
+	float paper_tooth = mix(1.0, 0.94 + 0.12 * granulation, shadow_grain_w);
 
 	float wash_field = clamp(stroke_broad * 0.66 + stroke_med * 0.34, 0.0, 1.0);
 	float wash_edge = 1.0 - abs(wash_field - 0.5) * 2.0;
 
-	// Wet-on-wet watercolor pigment edge bloom along biome transitions (ZERO cow-spot borders on Mars!)
+	// Soft wet-on-wet watercolor pigment edge bloom along biome transitions (ZERO contour stripes or grooves!)
 	float max_w = max(max(max(w_grass, w_forest), max(w_rock, w_snow)), max(max(w_sand, w_swamp), max(w_wheat, w_pebble)));
 	float biome_border = clamp(4.0 * max_w * (1.0 - max_w), 0.0, 1.0) * (1.0 - mars_mix);
-	float pigment_pool = (1.0 - mix(0.18, 0.08, mars_mix) * smoothstep(0.50, 0.92, wash_edge)) * (1.0 - 0.20 * biome_border * (0.55 + 0.45 * wash_edge));
+	float pigment_pool = (1.0 - mix(0.06, 0.03, mars_mix) * smoothstep(0.58, 0.95, wash_edge)) * (1.0 - 0.12 * biome_border * (0.55 + 0.45 * wash_edge));
 
 	// Richer warm-sunlit vs cool-cerulean/lavender painterly pigment wash separation
 	vec3 pig_cool = mix(vec3(0.78, 0.86, 1.12), vec3(0.78, 0.86, 1.16), exoplanet_mix);
@@ -268,14 +268,14 @@ void fragment() {
 		albedo += s_col * w_snow;
 		rough  += mix(0.48, 0.74, mars_mix) * w_snow;
 	}
-	// 5. Golden Sand / Martian Rust-Dune Erg
+	// 5. Golden Sand / Martian Rust-Dune Erg (soft isotropic organic washes, zero parallel diagonal grooves!)
 	if (w_sand > 0.005) {
-		float ripple = 0.5 + 0.5 * sin(wp_xz.x * 4.4 + wp_xz.y * 2.9 + 0.75 * sin(wp_xz.y * 1.9));
+		float dune_drift = fbm_soft(wp_xz * 0.32 + stroke_warp * 0.45 + vec2(4.2, -3.1));
 		vec3 sand_a = mix(vec3(0.540, 0.365, 0.165), vec3(0.520, 0.245, 0.265), exoplanet_mix);
 		vec3 sand_b = mix(vec3(0.785, 0.615, 0.335), vec3(0.785, 0.465, 0.415), exoplanet_mix);
 		sand_a = mix(sand_a, vec3(0.465, 0.185, 0.092), mars_mix);
 		sand_b = mix(sand_b, vec3(0.765, 0.385, 0.195), mars_mix);
-		vec3 sand_col = mix(sand_a, sand_b, ripple * 0.34 + wash_field * 0.66) * pigment_wash;
+		vec3 sand_col = mix(sand_a, sand_b, dune_drift * 0.34 + wash_field * 0.66) * pigment_wash;
 		albedo += sand_col * w_sand;
 		rough  += 0.86 * w_sand;
 	}
@@ -429,11 +429,11 @@ void fragment() {
 		float ed = min(min(wp_xz.x - terrain_min.x, terrain_max.x - wp_xz.x), min(wp_xz.y - terrain_min.y, terrain_max.y - wp_xz.y));
 		mars_edge_blend = (1.0 - smoothstep(3.0, 22.0, ed)) * mars_mix;
 		if (mars_edge_blend > 0.001) {
-			float m_rip = 0.5 + 0.5 * sin(wp_xz.x * 4.4 + wp_xz.y * 2.9 + 0.75 * sin(wp_xz.y * 1.9));
-			float m_mac = 0.5 + 0.5 * sin(wp_xz.x * 0.14 + wp_xz.y * 0.09 + 1.2 * fbm_soft(wp_xz * 0.03));
-			float m_smix = clamp(mix(0.5, m_rip, moon_detail_fade) * 0.24 + wash_field * 0.46 + m_mac * 0.30, 0.0, 1.0);
-			float m_paper = mix(1.0, 0.92 + 0.14 * vnoise(wp_xz * 4.8), moon_detail_fade);
-			float m_pool = 1.0 - 0.16 * smoothstep(0.55, 0.94, wash_edge);
+			float m_drift = fbm_soft(wp_xz * 0.32 + stroke_warp * 0.45 + vec2(4.2, -3.1));
+			float m_mac = fbm_soft(wp_xz * 0.065 + vec2(-1.4, 2.8));
+			float m_smix = clamp(mix(0.5, m_drift, moon_detail_fade) * 0.24 + wash_field * 0.46 + m_mac * 0.30, 0.0, 1.0);
+			float m_paper = mix(1.0, 0.95 + 0.10 * vnoise(wp_xz * 3.6), moon_detail_fade);
+			float m_pool = 1.0 - 0.04 * smoothstep(0.58, 0.95, wash_edge);
 			vec3 m_wash = mix(vec3(0.94, 0.80, 0.88), vec3(1.16, 0.96, 0.78), smoothstep(0.20, 0.80, wash_field)) * m_pool * m_paper;
 			vec3 m_skirt = mix(vec3(0.465, 0.185, 0.092), vec3(0.765, 0.385, 0.195), m_smix) * m_wash * cloud_shade;
 			m_skirt = mix(m_skirt, aerial_color, aerial_t);
