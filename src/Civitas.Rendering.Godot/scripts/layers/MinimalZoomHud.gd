@@ -215,49 +215,31 @@ func set_space_resource_inspector(res: Dictionary) -> void:
 
 func set_hex_inspector(
 	tile: Dictionary,
-	planet_name: String,
-	elev_label: String,
-	height_m: float,
-	yields: Dictionary,
+	_planet_name: String,
+	_elev_label: String,
+	_height_m: float,
+	_yields: Dictionary,
 	action_text: String = "Zurück ins Planetensystem"
 ) -> void:
 	if _inspector_title == null:
 		return
-	var q := int(tile.get("q", 0))
-	var r := int(tile.get("r", 0))
 	var name_de := str(tile.get("name_de", ""))
-	var name_en := str(tile.get("name_en", ""))
-	var res_de := str(tile.get("res_de", "Keine"))
-	var res_en := str(tile.get("res_en", "None"))
-	var has_river := bool(tile.get("has_river", false))
+	var res_de := str(tile.get("res_de", "Keine")).strip_edges()
+	if res_de.is_empty():
+		res_de = "Keine"
 
+	# Ultra-clean minimalist Feld-Eigenschaften: ONLY Feld-Typ + Ressource!
 	_inspector_title.text = "%s" % name_de
-	_inspector_subtitle.text = "%s  ·  Hex (%d, %d)  ·  %s" % [name_en, q, r, planet_name]
-	_inspector_subtitle.visible = true
+	_inspector_subtitle.visible = false
 
-	var sign_str := "+" if height_m >= 0.0 else ""
-	var h_str := ("%s%.1f m" % [sign_str, height_m]).replace(".", ",")
-	var res_display := res_de if res_de == "Keine" else "%s (%s)" % [res_de, res_en]
-	var river_line := "  ·  Flusslauf" if has_river else ""
-	_inspector_meta.text = "Höhe: %s · %s%s\nRessource: %s" % [elev_label, h_str, river_line, res_display]
+	_inspector_meta.text = "Ressource: %s" % res_de
+	var res_col := Color(0.62, 0.72, 0.80, 0.85) if res_de == "Keine" else Color(0.92, 0.96, 0.99, 1.0)
+	_inspector_meta.add_theme_color_override("font_color", res_col)
 	_inspector_meta.visible = true
 	_inspector_body.visible = false
 
 	_clear_pills()
-	var food := int(yields.get("food", 0))
-	var prod := int(yields.get("production", 0))
-	var beauty := int(yields.get("beauty", 0))
-	var fresh_water := bool(yields.get("fresh_water", false))
-
-	if food > 0:
-		_add_yield_pill("Nahrung +%d" % food, Color(0.28, 0.24, 0.08, 0.92), Color(0.96, 0.80, 0.34, 0.90), Color(1.00, 0.93, 0.68))
-	if prod > 0:
-		_add_yield_pill("Produktion +%d" % prod, Color(0.24, 0.16, 0.12, 0.92), Color(0.88, 0.56, 0.36, 0.90), Color(0.98, 0.84, 0.72))
-	if beauty > 0:
-		_add_yield_pill("Natur-Schönheit +%d" % beauty, Color(0.10, 0.26, 0.24, 0.92), Color(0.36, 0.88, 0.78, 0.90), Color(0.78, 0.98, 0.94))
-	if fresh_water:
-		_add_yield_pill("Süßwasser", Color(0.08, 0.22, 0.34, 0.92), Color(0.34, 0.78, 0.98, 0.92), Color(0.80, 0.94, 1.00))
-	_inspector_pills.visible = (_inspector_pills.get_child_count() > 0)
+	_inspector_pills.visible = false
 
 	if action_text.is_empty():
 		_inspector_action.visible = false

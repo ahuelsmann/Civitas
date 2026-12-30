@@ -9,27 +9,15 @@ public static partial class GalaxyBlueprintGenerator
             new("sol-res-durantium", SpaceResourceKind.DurantiumAsteroids,
                 "Durantium-Asteroiden", "Durantium Asteroids",
                 "Strategisches Erz", "Strategic Ore",
-                20.2f, 0.085f, 18.0f, 0.06f, 3, 0, 1,
+                20.2f, 0.085f, 22.0f, 0.06f, 3, 0, 1,
                 "Reiches metallisch-goldenes Durantium-Erzfeld im Haupt-Asteroidengürtel zwischen Mars und Jupiter.",
                 "Rich metallic-gold Durantium ore cluster in the main asteroid belt between Mars and Jupiter."),
-            new("sol-res-elerium", SpaceResourceKind.EleriumCrystal,
-                "Elerium-Kristall", "Elerium Crystal",
-                "Quanten-Kristall", "Quantum Crystal",
-                14.8f, 0.11f, 118.0f, 0.12f, 2, 2, 3,
-                "Schwebende cyan-smaragdgrüne Elerium-Kristallspitze mit hoher Energie-Resonanz.",
-                "Floating cyan-emerald Elerium crystal spire radiating clean quantum energy."),
             new("sol-res-antimatter", SpaceResourceKind.AntimatterCloud,
                 "Antimaterie-Wolke", "Antimatter Cloud",
                 "Hochenergie-Anomalie", "High-Energy Anomaly",
-                26.8f, 0.062f, 248.0f, -0.10f, 2, 1, 4,
+                26.8f, 0.062f, 224.0f, -0.09f, 2, 1, 4,
                 "Pulsierender violett-magentafarbener Plasma-Wirbel nahe der Jupiter-Trojaner-Bahn.",
                 "Pulsing violet-magenta plasma vortex drifting near Jupiter's Trojan orbit."),
-            new("sol-res-precursor", SpaceResourceKind.PrecursorRelic,
-                "Vorläufer-Relikt", "Precursor Relic",
-                "Uraltes Artefakt", "Ancient Artifact",
-                34.2f, 0.044f, 64.0f, 0.16f, 1, 4, 2,
-                "Uralter geometrischer Monolith-Ring aus Gold und Türkis jenseits der Saturnbahn.",
-                "Ancient geometric golden-teal monolith ring drifting beyond Saturn's orbit."),
         ];
     }
 
@@ -46,15 +34,9 @@ public static partial class GalaxyBlueprintGenerator
             new("kepler-res-elerium", SpaceResourceKind.EleriumCrystal,
                 "Elerium-Kristall", "Elerium Crystal",
                 "Quanten-Kristall", "Quantum Crystal",
-                22.8f, 0.068f, 245.0f, -0.11f, 2, 3, 2,
+                24.4f, 0.068f, 255.0f, -0.10f, 2, 3, 2,
                 "Leuchtender cyan-smaragdgrüner Kristall-Cluster im Orbit um Kepler-442c.",
                 "Luminous cyan-emerald crystal spire orbiting outside Kepler-442c."),
-            new("kepler-res-thulium", SpaceResourceKind.ThuliumIsotope,
-                "Thulium-Isotop", "Thulium Isotope",
-                "Seltenes Isotop", "Rare Isotope",
-                30.2f, 0.048f, 14.0f, 0.14f, 3, 2, 1,
-                "Tiefkobaltblauer strahlender Isotopen-Splitter am Eisrand des Kepler-Systems.",
-                "Deep cobalt glowing isotope shard along the icy rim of the Kepler system."),
         ];
     }
 
@@ -70,7 +52,7 @@ public static partial class GalaxyBlueprintGenerator
             SpaceResourceKind.PrecursorRelic,
         ];
 
-        int count = 2 + NextIndex(ref state, 2);
+        int count = 1 + NextIndex(ref state, 2);
         var used = new HashSet<SpaceResourceKind>();
         var list = new List<SpaceResourceBlueprint>(count);
 

@@ -236,7 +236,7 @@ func _build_mars_dry_horizon_skirt(parent: Node3D, is_moon: bool = false) -> voi
 	mi.name = "MoonDryHorizonSkirt" if is_moon else "MarsDryHorizonSkirt"
 	mi.mesh = mesh_to_use
 	mi.material_override = mars_horizon_mat
-	mi.position = Vector3(0.0, 0.25, 0.0)
+	mi.position = Vector3(0.0, 0.244, 0.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 

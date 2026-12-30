@@ -115,23 +115,32 @@ ridge_c_x, ridge_c_z = hex_center(9, 2)
 
 def eval_lunar_point(x: float, z: float):
     # Smooth base lunar mare plain at y = 0.25 (matches seamless horizon skirt at y = 0.25!)
-    edge_x = smoothstep(30.0, 41.0, abs(x))
-    edge_z = smoothstep(26.5, 37.0, abs(z))
+    edge_x = smoothstep(29.0, 40.5, abs(x))
+    edge_z = smoothstep(25.5, 36.5, abs(z))
     edge_taper = 1.0 - max(edge_x, edge_z)
 
-    macro = 0.22 * fbm(x * 0.08 + 1.2, z * 0.08 - 0.8) + 0.08 * fbm(x * 0.24 - 2.1, z * 0.24 + 1.5)
-    h = 0.25 + macro * edge_taper
+    # Organic rolling lunar highland swells & mare wrinkle ridges (dorsa) in mid/background
+    macro = 0.28 * fbm(x * 0.08 + 1.2, z * 0.08 - 0.8) + 0.10 * fbm(x * 0.24 - 2.1, z * 0.24 + 1.5)
+    bg_band = smoothstep(-2.0, -22.0, z)
+    bg_swells = (0.85 + 0.55 * fbm(x * 0.075 - 1.4, z * 0.095 + 2.2)) * bg_band
+    flank_swells = 0.48 * smoothstep(10.0, 26.0, abs(x)) * (0.55 + 0.45 * math.sin(z * 0.16 + x * 0.09))
+    dorsa = 0.24 * math.sin(x * 0.19 + z * 0.11 + 1.1 * fbm(x * 0.07, z * 0.07))
+    h = 0.25 + (macro + bg_swells + flank_swells + dorsa) * edge_taper
 
-    # Gentle Montes Apenninus highland massif
+    # Gentle Montes Apenninus & Montes Alpes highland massifs across the mid/background
     for rx, rz, rad, peak_h in [
-        (ridge_a_x, ridge_a_z, 5.2, 1.55),
-        (ridge_b_x, ridge_b_z, 5.8, 1.95),
-        (ridge_c_x, ridge_c_z, 4.6, 1.25),
+        (ridge_a_x, ridge_a_z, 5.6, 1.65),
+        (ridge_b_x, ridge_b_z, 6.2, 2.05),
+        (ridge_c_x, ridge_c_z, 5.0, 1.38),
+        (-16.5, -18.5, 7.5, 1.45),
+        (-6.0,  -22.0, 8.2, 1.60),
+        (19.5,  -15.5, 7.0, 1.35),
+        (-22.0,  -5.5, 6.4, 1.05),
     ]:
         d = math.hypot(x - rx, z - rz)
-        if d < rad * 1.4:
-            t = 1.0 - smoothstep(0.0, rad * 1.3, d)
-            ridge_n = 0.72 + 0.28 * fbm(x * 0.55, z * 0.55)
+        if d < rad * 1.45:
+            t = 1.0 - smoothstep(0.0, rad * 1.35, d)
+            ridge_n = 0.72 + 0.28 * fbm(x * 0.52, z * 0.52)
             h += peak_h * (t * t) * ridge_n * edge_taper
 
     # Sunken impact craters: concave parabolic bowl + smooth beveled outer rim + optional central peak

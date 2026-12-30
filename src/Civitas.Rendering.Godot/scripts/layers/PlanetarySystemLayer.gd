@@ -627,7 +627,7 @@ func _spawn_planet(p_dict: Dictionary, idx: int) -> void:
 		"node": pivot,
 		"label": lbl,
 		"orbit_r": orbit_r,
-		"orbit_speed": orbit_spd * 0.35,
+		"orbit_speed": orbit_spd * 0.12,
 		"init_rad": deg_to_rad(init_deg),
 		"visual_radius": vis_r,
 	})
@@ -654,7 +654,7 @@ func _spawn_moon(
 	var raw_orbit := float(m_dict.get("orbitRadius", 1.4))
 	var min_orbit := parent_vis_r * (2.52 if parent_has_rings else 1.55)
 	var m_orbit_r := maxf(raw_orbit, min_orbit + float(moon_idx) * 0.72)
-	var m_spd := float(m_dict.get("orbitSpeed", 1.0)) * 0.45
+	var m_spd := float(m_dict.get("orbitSpeed", 1.0)) * 0.16
 	var m_init_deg := float(m_dict.get("initialAngleDegrees", float(moon_idx) * 115.0))
 	var m_vis_r := clampf(float(m_dict.get("radius", 0.20)) * 1.18, 0.14, 0.36)
 	var m_kind := str(m_dict.get("kind", "barrenRock"))
@@ -717,9 +717,9 @@ func _spawn_moon(
 func _update_planet_positions() -> void:
 	var sel_id := str(selected_planet.get("id", ""))
 
-	# Animate twin binary suns orbiting their barycenter
+	# Animate twin binary suns orbiting their barycenter (calm majestic speed)
 	for bs in _binary_stars:
-		var ang_b: float = float(bs["phase"]) + _orbit_time * 0.42
+		var ang_b: float = float(bs["phase"]) + _orbit_time * 0.15
 		var sep: float = float(bs["orbit_r"])
 		var b_node: Node3D = bs["node"]
 		b_node.position = Vector3(cos(ang_b) * sep, sin(ang_b * 0.5) * 0.18, sin(ang_b) * sep)
@@ -742,7 +742,7 @@ func _update_planet_positions() -> void:
 		if _selection_ring and str(me["data"].get("id", "")) == sel_id:
 			_selection_ring.position = m_node.global_position
 
-	# Orbiting 3D GalCiv IV Space Resources
+	# Orbiting 3D GalCiv IV Space Resources (serene cosmic drift)
 	for re in _resource_entries:
 		var r_ang: float = float(re["init_rad"]) + _orbit_time * float(re["orbit_speed"])
 		var rr: float = float(re["orbit_r"])
@@ -750,13 +750,13 @@ func _update_planet_positions() -> void:
 		var r_node: Node3D = re["node"]
 		var r_pos := Vector3(cos(r_ang) * rr, sin(r_ang * 1.4) * rr * r_inc * 0.35 + 0.35, sin(r_ang) * rr * 0.92)
 		r_node.position = r_pos
-		r_node.rotation.y = _orbit_time * float(re["spin_speed"])
+		r_node.rotation.y = _orbit_time * float(re["spin_speed"]) * 0.35
 		if _selection_ring and str(re["data"].get("id", "")) == sel_id:
 			_selection_ring.position = r_pos
 
-	# Slowly rotating 3D Asteroid Belt
+	# Slowly rotating 3D Asteroid Belt (calm ~35% speed)
 	if is_instance_valid(_asteroid_belt_mmi):
-		_asteroid_belt_mmi.rotation.y = _orbit_time * 0.022
+		_asteroid_belt_mmi.rotation.y = _orbit_time * 0.0075
 
 	# Glowing Comets on inclined elliptical orbits with tails always streaming AWAY from central star!
 	for ce in _comet_entries:
@@ -804,7 +804,8 @@ func _update_labels() -> void:
 		var m_node: Node3D = me["node"]
 		var m_lbl: Label = me["label"]
 		var is_sel_parent: bool = (str(me["parent_id"]) == sel_id)
-		var show_moon_lbl := (_current_dist <= 62.0) or (is_sel_parent and _current_dist <= 78.0)
+		var is_sel_moon: bool = (str(me["data"].get("id", "")) == sel_id)
+		var show_moon_lbl := is_sel_parent or is_sel_moon or (_current_dist < 42.0)
 		if not show_moon_lbl:
 			m_lbl.visible = false
 			continue
@@ -820,10 +821,14 @@ func _update_labels() -> void:
 		var m_sz := m_lbl.get_minimum_size()
 		m_lbl.position = Vector2(m_screen.x - m_sz.x * 0.5, m_screen.y - m_sz.y)
 
-	# 2D Labels for clickable 3D GalCiv IV Space Resources
+	# 2D Labels for clickable 3D GalCiv IV Space Resources (shown ONLY when selected OR zoomed close < 44.0)
 	for re in _resource_entries:
 		var r_node: Node3D = re["node"]
 		var r_lbl: Label = re["label"]
+		var is_sel_res: bool = (str(re["data"].get("id", "")) == sel_id)
+		if not (is_sel_res or _current_dist < 44.0):
+			r_lbl.visible = false
+			continue
 		var r_world := r_node.position + Vector3(0.0, 1.35, 0.0)
 		if cam.is_position_behind(r_world):
 			r_lbl.visible = false
@@ -1192,13 +1197,13 @@ func _spawn_asteroid_belt(inner_r: float, outer_r: float, seed_val: int) -> void
 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.84
-	mat.metallic = 0.24
+	mat.roughness = 0.88
+	mat.metallic = 0.18
 	mat.emission_enabled = true
-	mat.emission = Color(0.24, 0.22, 0.20)
-	mat.emission_energy_multiplier = 0.35
+	mat.emission = Color(0.18, 0.16, 0.15)
+	mat.emission_energy_multiplier = 0.16
 
-	var count := 280
+	var count := 105
 	_asteroid_belt_mm = MultiMesh.new()
 	_asteroid_belt_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_asteroid_belt_mm.use_colors = true
@@ -1208,13 +1213,13 @@ func _spawn_asteroid_belt(inner_r: float, outer_r: float, seed_val: int) -> void
 	for i in range(count):
 		var ang := (float(i) / float(count)) * TAU + rng.randf_range(-0.08, 0.08)
 		var r := rng.randf_range(inner_r, outer_r)
-		var y := rng.randf_range(-0.65, 0.65)
+		var y := rng.randf_range(-0.42, 0.42)
 		var pos := Vector3(cos(ang) * r, y, sin(ang) * r * 0.92)
-		var sc := Vector3(rng.randf_range(0.11, 0.30), rng.randf_range(0.09, 0.24), rng.randf_range(0.11, 0.28))
+		var sc := Vector3(rng.randf_range(0.065, 0.18), rng.randf_range(0.055, 0.15), rng.randf_range(0.065, 0.17))
 		var rot := Vector3(rng.randf_range(0.0, TAU), rng.randf_range(0.0, TAU), rng.randf_range(0.0, TAU))
 		_asteroid_belt_mm.set_instance_transform(i, Transform3D(Basis.from_euler(rot).scaled(sc), pos))
 		var warm := rng.randf()
-		var col := Color(0.56, 0.50, 0.44).lerp(Color(0.84, 0.72, 0.56), warm)
+		var col := Color(0.36, 0.33, 0.30).lerp(Color(0.56, 0.48, 0.39), warm)
 		_asteroid_belt_mm.set_instance_color(i, col)
 
 	_asteroid_belt_mmi = MultiMeshInstance3D.new()
@@ -1231,33 +1236,33 @@ func _spawn_comets(count: int, seed_val: int) -> void:
 	var tail_shader: Shader = load("res://shaders/comet_tail_3d.gdshader")
 	var flare_shader: Shader = load("res://shaders/space_flare_billboard.gdshader")
 
-	for i in range(mini(count, 2)):
+	for i in range(mini(count, 1)):
 		var c_root := Node3D.new()
 		c_root.name = "Comet_%d" % i
 		root.add_child(c_root)
 
-		# Icy glowing nucleus
+		# Icy glowing nucleus (delicate & serene)
 		var nuc := SphereMesh.new()
-		nuc.radius = 0.20
-		nuc.height = 0.40
+		nuc.radius = 0.16
+		nuc.height = 0.32
 		var nuc_mat := StandardMaterial3D.new()
-		nuc_mat.albedo_color = Color(0.86, 0.98, 1.0)
+		nuc_mat.albedo_color = Color(0.86, 0.96, 1.0)
 		nuc_mat.emission_enabled = true
-		nuc_mat.emission = Color(0.56, 0.94, 1.0)
-		nuc_mat.emission_energy_multiplier = 3.2
+		nuc_mat.emission = Color(0.52, 0.88, 0.98)
+		nuc_mat.emission_energy_multiplier = 2.1
 		nuc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		var nuc_mi := MeshInstance3D.new()
 		nuc_mi.mesh = nuc
 		nuc_mi.material_override = nuc_mat
 		c_root.add_child(nuc_mi)
 
-		# Luminous cyan-white coma glow
+		# Soft cyan-white coma glow
 		var coma_q := QuadMesh.new()
-		coma_q.size = Vector2(2.4, 2.4)
+		coma_q.size = Vector2(1.85, 1.85)
 		var coma_mat := ShaderMaterial.new()
 		coma_mat.shader = flare_shader
-		coma_mat.set_shader_parameter("flare_color", Color(0.48, 0.94, 1.0))
-		coma_mat.set_shader_parameter("intensity", 1.75)
+		coma_mat.set_shader_parameter("flare_color", Color(0.46, 0.88, 0.98))
+		coma_mat.set_shader_parameter("intensity", 1.15)
 		coma_mat.set_shader_parameter("is_wormhole", false)
 		var coma_mi := MeshInstance3D.new()
 		coma_mi.mesh = coma_q
@@ -1270,13 +1275,13 @@ func _spawn_comets(count: int, seed_val: int) -> void:
 		tail_root.name = "CometTailRoot"
 		c_root.add_child(tail_root)
 
-		var tail_len := 8.5 if i == 0 else 6.8
-		var tail_w := 1.65 if i == 0 else 1.35
+		var tail_len := 7.2
+		var tail_w := 1.35
 		var tail_mat := ShaderMaterial.new()
 		tail_mat.shader = tail_shader
-		tail_mat.set_shader_parameter("ion_color", Color(0.32, 0.90, 1.0))
-		tail_mat.set_shader_parameter("dust_color", Color(1.0, 0.84, 0.46))
-		tail_mat.set_shader_parameter("tail_intensity", 1.55)
+		tail_mat.set_shader_parameter("ion_color", Color(0.32, 0.88, 1.0))
+		tail_mat.set_shader_parameter("dust_color", Color(1.0, 0.84, 0.48))
+		tail_mat.set_shader_parameter("tail_intensity", 1.20)
 
 		for plane_i in range(2):
 			var st := SurfaceTool.new()
@@ -1303,7 +1308,7 @@ func _spawn_comets(count: int, seed_val: int) -> void:
 			"inclination": 0.34 if i == 0 else -0.42,
 			"orbit_yaw": 0.55 if i == 0 else 2.45,
 			"init_rad": 0.85 if i == 0 else 3.75,
-			"orbit_speed": 0.068 if i == 0 else 0.052,
+			"orbit_speed": 0.024 if i == 0 else 0.018,
 		})
 
 
@@ -1494,7 +1499,7 @@ func _spawn_space_resource(r_dict: Dictionary, idx: int) -> void:
 		"node": pivot,
 		"label": r_lbl,
 		"orbit_r": orbit_r,
-		"orbit_speed": orbit_spd * 0.35,
+		"orbit_speed": orbit_spd * 0.12,
 		"init_rad": deg_to_rad(init_deg),
 		"inclination": incl,
 		"spin_speed": spin_spd,

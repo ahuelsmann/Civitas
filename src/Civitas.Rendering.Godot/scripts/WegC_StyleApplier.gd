@@ -2037,6 +2037,96 @@ func _spawn_lunar_earthrise(parent: Node3D) -> void:
 	earth_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_lunar_earthrise_root.add_child(earth_mi)
 
+	# Rich swirling white atmospheric cloud wisps over Earthrise so Earth reads luminous & photographic!
+	var cloud_sphere := SphereMesh.new()
+	cloud_sphere.radius = earth_r * 1.022
+	cloud_sphere.height = earth_r * 2.044
+	cloud_sphere.radial_segments = 48
+	cloud_sphere.rings = 32
+
+	var cloud_shader := Shader.new()
+	cloud_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_back, unshaded;
+
+uniform vec3 sun_dir = vec3(0.76, 0.48, 0.42);
+
+varying vec3 v_obj_pos;
+varying vec3 v_world_nrm;
+
+float hash31(vec3 p) {
+	p = fract(p * vec3(443.897, 441.423, 437.195));
+	p += dot(p, p.yzx + 19.19);
+	return fract((p.x + p.y) * p.z);
+}
+
+float noise3d(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+	float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+	float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+	float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+	float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+	float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+	float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+	float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+	return mix(mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+	           mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y), f.z);
+}
+
+float fbm(vec3 p) {
+	float v = 0.0;
+	float a = 0.52;
+	for (int i = 0; i < 5; i++) {
+		v += a * noise3d(p);
+		p = p * 2.08 + vec3(5.3, -3.7, 4.1);
+		a *= 0.50;
+	}
+	return v;
+}
+
+void vertex() {
+	v_obj_pos = normalize(VERTEX);
+	v_world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec3 p = normalize(v_obj_pos);
+	float ang = TIME * 0.018 + 0.65;
+	vec3 sp = vec3(p.x * cos(ang) - p.z * sin(ang), p.y, p.x * sin(ang) + p.z * cos(ang));
+	// Domain-warped swirling cyclone & trade-wind cloud bands
+	vec3 swirl = vec3(
+		fbm(sp * 2.6 + vec3(1.3, -2.2, 0.7)) - 0.5,
+		fbm(sp * 2.6 + vec3(-2.7, 1.5, 3.1)) - 0.5,
+		fbm(sp * 2.6 + vec3(3.4, 0.8, -1.9)) - 0.5
+	) * 1.15;
+	float wisps_broad = fbm((sp + swirl * 0.55) * vec3(2.8, 4.4, 2.8) + vec3(2.1, -1.4, 0.8));
+	float wisps_fine = fbm((sp - swirl * 0.35) * 6.8 + vec3(-1.2, 3.3, -2.4));
+	float cloud_mask = smoothstep(0.46, 0.74, wisps_broad * 0.70 + wisps_fine * 0.30);
+
+	float ndotl = dot(normalize(v_world_nrm), normalize(sun_dir));
+	float day_lit = smoothstep(-0.18, 0.52, ndotl);
+	float limb = 1.0 - pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 3.0);
+
+	vec3 col = mix(vec3(0.48, 0.66, 0.92), vec3(0.98, 0.99, 1.00), day_lit);
+	ALBEDO = col * (0.35 + 0.95 * day_lit);
+	ALPHA = clamp(cloud_mask * (0.28 + 0.64 * day_lit) * (0.35 + 0.65 * limb), 0.0, 0.88);
+}
+"""
+	var cloud_mat := ShaderMaterial.new()
+	cloud_mat.shader = cloud_shader
+	cloud_mat.set_shader_parameter("sun_dir", Vector3(0.76, 0.48, 0.42).normalized())
+
+	var cloud_mi := MeshInstance3D.new()
+	cloud_mi.name = "EarthriseClouds"
+	cloud_mi.mesh = cloud_sphere
+	cloud_mi.material_override = cloud_mat
+	cloud_mi.rotation_degrees = Vector3(14.0, 22.0, -18.0)
+	cloud_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lunar_earthrise_root.add_child(cloud_mi)
+
 	# Terminator-coupled luminous azure-cyan atmospheric crescent around Earthrise!
 	var atmo_sphere := SphereMesh.new()
 	atmo_sphere.radius = earth_r * 1.075

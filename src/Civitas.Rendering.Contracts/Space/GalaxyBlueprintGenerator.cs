@@ -121,10 +121,10 @@ public static partial class GalaxyBlueprintGenerator
 
             (float beltInner, float beltOuter, int cometCount) = starSeed.Id switch
             {
-                "sol" => (19.3f, 21.4f, 2),
+                "sol" => (19.3f, 21.4f, 1),
                 "kepler" => (15.2f, 17.0f, 1),
                 _ when starSeed.Spectral == StarSpectralKind.Wormhole => (0.0f, 0.0f, 0),
-                _ => (24.5f + NextUnitFloat(ref state) * 4.5f, 26.8f + NextUnitFloat(ref state) * 4.5f, 1 + NextIndex(ref state, 2)),
+                _ => (24.5f + NextUnitFloat(ref state) * 4.5f, 26.8f + NextUnitFloat(ref state) * 4.5f, 1),
             };
 
             systems.Add(new StarSystemBlueprint(

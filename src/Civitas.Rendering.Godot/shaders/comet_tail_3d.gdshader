@@ -44,8 +44,8 @@ void fragment() {
 	// Bright cyan ion core + softer golden dust outer plume
 	float core_w = 1.0 - smoothstep(0.0, 0.35, across);
 	vec3 col = mix(dust_color, ion_color, clamp(core_w * 0.78 + (1.0 - along) * 0.35, 0.0, 1.0));
-	float head_boost = 1.0 + 1.4 * exp(-along * 7.5);
-	float alpha = cross_mask * length_fade * filaments * tail_intensity;
+	float head_boost = 1.0 + 1.15 * exp(-along * 7.5);
+	float alpha = cross_mask * length_fade * filaments * tail_intensity * 0.58;
 
 	ALBEDO = col * alpha * head_boost;
 	ALPHA = clamp(alpha, 0.0, 1.0);

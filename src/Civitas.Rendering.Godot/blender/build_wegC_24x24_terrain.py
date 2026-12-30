@@ -322,12 +322,19 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                         ridge_accum = max(ridge_accum, arete_main * m_env)
 
                 elif biome == "snowGlacier":
-                    # Gentle snowy tundra / fjord foothill shelf (NO tall pointy cones on the northern coast!)
+                    # Gentle snowy tundra / fjord foothill shelf (or crusty cratered rocky polar highland on Mars!)
                     m_env = 1.0 - smoothstep(0.0, 1.12, dist / 4.25)
                     if m_env > 0.001:
-                        drift = 0.34 * fbm(x * 0.65 + q * 0.7, z * 0.65 - r * 0.5)
-                        glac_scale = 0.72 + max(0.0, h_off - 0.45) * 1.35
-                        h += math.pow(m_env, 0.95) * glac_scale + drift * m_env
+                        if is_mars:
+                            ridge_p = ridged_noise(x * 0.72 + q * 0.9, z * 0.72 - r * 0.7)
+                            crater_dip = smoothstep(0.68, 0.92, fbm(x * 0.45 - 1.3, z * 0.45 + 2.1)) * 0.48
+                            glac_scale = 0.85 + max(0.0, h_off - 0.45) * 1.20
+                            h += (math.pow(m_env, 0.90) * glac_scale * (0.62 + 0.52 * ridge_p) - crater_dip) * m_env
+                            mesa_warmth = max(mesa_warmth, 0.45 * m_env)
+                        else:
+                            drift = 0.34 * fbm(x * 0.65 + q * 0.7, z * 0.65 - r * 0.5)
+                            glac_scale = 0.72 + max(0.0, h_off - 0.45) * 1.35
+                            h += math.pow(m_env, 0.95) * glac_scale + drift * m_env
                         couloir_accum = max(couloir_accum, 0.35 * m_env)
 
                 elif biome == "glacialLake":
@@ -519,8 +526,17 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                     w_pebble += bw * 0.85
                     w_sand += bw * 0.45
                 elif biome == "snowGlacier":
-                    w_snow += bw * 1.15
-                    w_rock += bw * 0.32
+                    if is_mars:
+                        # Organic crusty Martian polar frost broken up by exposed dark rocky ridges & dust!
+                        frost_break = 0.5 + 0.5 * fbm(x * 0.34 + 1.8, z * 0.34 - 2.3)
+                        ridge_cut = ridged_noise(x * 0.65 - 0.9, z * 0.65 + 1.4)
+                        frost_mask = smoothstep(0.32, 0.74, frost_break - ridge_cut * 0.36)
+                        w_snow += bw * (0.28 + 0.92 * frost_mask)
+                        w_rock += bw * (0.58 + 0.65 * ridge_cut)
+                        w_sand += bw * (0.32 * (1.0 - frost_mask))
+                    else:
+                        w_snow += bw * 1.15
+                        w_rock += bw * 0.32
                 elif biome == "glacialLake":
                     w_pebble += bw * 0.80
                     w_snow += bw * 0.45
@@ -662,10 +678,10 @@ def build_planet_package(blueprint_filename: str, suffix: str):
         if is_mars:
             edge_dx = min(x - MIN_X, MAX_X - x)
             edge_dz = min(z - MIN_Z, MAX_Z - z)
-            edge_d = min(edge_dx, edge_dz) + 5.0 * fbm(x * 0.07 + 1.3, z * 0.07 - 2.1)
-            edge_fade = smoothstep(6.0, 24.0, edge_d)
+            edge_d = min(edge_dx, edge_dz) + 4.5 * fbm(x * 0.07 + 1.3, z * 0.07 - 2.1)
+            edge_fade = smoothstep(7.0, 26.0, edge_d)
             h = 0.25 + (h - 0.25) * edge_fade
-            sand_blend = 1.0 - smoothstep(4.0, 24.0, edge_d)
+            sand_blend = 1.0 - smoothstep(5.0, 26.0, edge_d)
             w_sand = w_sand * (1.0 - sand_blend) + 2.5 * sand_blend
             w_rock *= (1.0 - sand_blend * 0.95)
             w_snow *= (1.0 - sand_blend * 0.95)

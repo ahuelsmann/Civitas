@@ -131,18 +131,18 @@ internal sealed class GalaxyBlueprintTests
             Assert.That(centauri.IsBinary, Is.True);
             Assert.That(galaxy.Systems.Select(s => s.SpectralKind).Distinct().Count(), Is.GreaterThanOrEqualTo(6));
 
-            // Asteroid belt & comets
+            // Asteroid belt & calm single comet ("Weniger ist mehr")
             Assert.That(sol.AsteroidBeltInnerRadius, Is.GreaterThan(17.2f));
             Assert.That(sol.AsteroidBeltOuterRadius, Is.LessThan(23.2f));
-            Assert.That(sol.CometCount, Is.GreaterThanOrEqualTo(1));
+            Assert.That(sol.CometCount, Is.EqualTo(1));
 
-            // GalCiv IV 3D Space Resources in Sol & Kepler
+            // GalCiv IV 3D Space Resources in Sol & Kepler (1-2 tasteful resources per system)
             Assert.That(sol.SpaceResources, Is.Not.Null);
-            Assert.That(sol.SpaceResources!, Has.Count.GreaterThanOrEqualTo(3));
+            Assert.That(sol.SpaceResources!, Has.Count.InRange(1, 2));
             Assert.That(sol.SpaceResources!.Any(r => r.Kind == SpaceResourceKind.DurantiumAsteroids), Is.True);
             Assert.That(sol.SpaceResources!.Any(r => r.Kind == SpaceResourceKind.AntimatterCloud), Is.True);
             Assert.That(kepler.SpaceResources, Is.Not.Null);
-            Assert.That(kepler.SpaceResources!, Has.Count.GreaterThanOrEqualTo(3));
+            Assert.That(kepler.SpaceResources!, Has.Count.InRange(1, 2));
             Assert.That(kepler.SpaceResources!.Any(r => r.Kind == SpaceResourceKind.PromethionNebula), Is.True);
 
             // Landable Earth Moon

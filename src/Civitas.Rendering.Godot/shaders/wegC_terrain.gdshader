@@ -251,15 +251,22 @@ void fragment() {
 		albedo += final_rock * pigment_wash * w_rock;
 		rough  += 0.88 * w_rock;
 	}
-	// 4. Crisp Luminous Snow / Martian Polar CO2 Ice
+	// 4. Crisp Luminous Snow / Crusty Organic Martian Polar CO2 Frost
 	if (w_snow > 0.005) {
 		vec3 snow_shadow = mix(vec3(0.40, 0.54, 0.80), vec3(0.22, 0.58, 0.86), exoplanet_mix);
 		vec3 snow_sun    = mix(vec3(0.95, 0.96, 1.00), vec3(0.76, 0.96, 1.00), exoplanet_mix);
-		snow_shadow = mix(snow_shadow, vec3(0.68, 0.52, 0.56), mars_mix);
-		snow_sun = mix(snow_sun, vec3(0.96, 0.91, 0.89), mars_mix);
+		snow_shadow = mix(snow_shadow, vec3(0.64, 0.46, 0.48), mars_mix);
+		snow_sun = mix(snow_sun, vec3(0.93, 0.87, 0.84), mars_mix);
 		vec3 s_col = mix(snow_shadow, snow_sun, smoothstep(0.26, 0.72, wn.y)) * (0.94 + 0.08 * wash_field);
+		if (mars_mix > 0.5) {
+			// Break up Martian polar frost with wind-scoured rocky crevices & dusty basalt ridges
+			float crust_n = fbm_soft(wp_xz * 0.42 + vec2(2.7, -1.9)) * 0.62 + vnoise(wp_xz * 1.45 - vec2(1.1, 3.3)) * 0.38;
+			float rock_poke = smoothstep(0.48, 0.78, crust_n + slope * 1.15);
+			vec3 polar_basalt = mix(vec3(0.32, 0.14, 0.09), vec3(0.54, 0.27, 0.15), wash_field) * pigment_wash;
+			s_col = mix(s_col, polar_basalt, rock_poke * 0.72);
+		}
 		albedo += s_col * w_snow;
-		rough  += 0.48 * w_snow;
+		rough  += mix(0.48, 0.74, mars_mix) * w_snow;
 	}
 	// 5. Golden Sand / Martian Rust-Dune Erg
 	if (w_sand > 0.005) {
@@ -340,8 +347,11 @@ void fragment() {
 	float dry_factor = (1.0 - mars_mix) * (1.0 - moon_mix);
 
 	// Lunar regolith, maria, sunken craters & bright ejecta rays override when moon_mix > 0.5!
+	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+	float moon_detail_fade = smoothstep(95.0, 35.0, cam_dist);
 	if (moon_mix > 0.01) {
-		float reg_fine = vnoise(wp_xz * 3.8 + vec2(1.9, -2.7)) * 0.6 + vnoise(wp_xz * 11.2) * 0.4;
+		float reg_fine_raw = vnoise(wp_xz * 3.8 + vec2(1.9, -2.7)) * 0.65 + vnoise(wp_xz * 10.4) * 0.35;
+		float reg_fine = mix(0.5, reg_fine_raw, moon_detail_fade);
 		float reg_macro = fbm_soft(wp_xz * 0.095 + vec2(-2.4, 3.1));
 		// Smooth dark basalt mare vs crisp sunlit silver-grey highlands vs luminous crater-ray dust streaks
 		vec3 mare_dark = vec3(0.18, 0.195, 0.235);
@@ -395,20 +405,21 @@ void fragment() {
 	vec3 emit = vec3(0.0);
 
 	// Distance-only Painterly Aerial Perspective (disabled on airless Moon!)
-	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
 	float aerial_t = smoothstep(mix(85.0, 135.0, mars_mix), mix(290.0, 320.0, mars_mix), cam_dist) * aerial_strength * (1.0 - moon_mix);
 	final_albedo = mix(final_albedo, aerial_color, aerial_t);
 
-	// Seamless Moon outer-perimeter blend matching wegC_mars_horizon.gdshader (moon_mix = 1.0)
+	// Seamless Moon outer-perimeter blend matching wegC_mars_horizon.gdshader (moon_mix = 1.0, ZERO Moiré & ZERO seam!)
+	float moon_edge_blend = 0.0;
 	if (moon_mix > 0.5) {
 		float ed_m = min(min(wp_xz.x - terrain_min.x, terrain_max.x - wp_xz.x), min(wp_xz.y - terrain_min.y, terrain_max.y - wp_xz.y));
-		float moon_edge_blend = (1.0 - smoothstep(1.0, 10.0, ed_m)) * moon_mix;
+		moon_edge_blend = (1.0 - smoothstep(2.0, 14.0, ed_m)) * moon_mix;
 		if (moon_edge_blend > 0.001) {
-			float rm = fbm_soft(wp_xz * 0.095 + vec2(-2.4, 3.1));
-			float rf = vnoise(wp_xz * 3.8 + vec2(1.9, -2.7));
-			vec3 m_skirt_col = mix(vec3(0.18, 0.195, 0.235), vec3(0.32, 0.34, 0.385), smoothstep(0.22, 0.78, rm * 0.65 + rf * 0.35)) * (0.90 + 0.18 * rf);
+			float m_macro_fade = smoothstep(260.0, 90.0, cam_dist);
+			float rm = mix(0.48, fbm_soft(wp_xz * 0.095 + vec2(-2.4, 3.1)), 0.32 + 0.68 * m_macro_fade);
+			float rf = mix(0.5, vnoise(wp_xz * 3.8 + vec2(1.9, -2.7)), moon_detail_fade);
+			vec3 m_skirt_col = mix(vec3(0.28, 0.30, 0.34), vec3(0.45, 0.47, 0.52), smoothstep(0.22, 0.78, rm * 0.65 + rf * 0.35)) * (0.92 + 0.14 * rf);
 			final_albedo = mix(final_albedo, m_skirt_col, moon_edge_blend);
-			rough = mix(rough, 0.92, moon_edge_blend);
+			rough = mix(rough, 0.90, moon_edge_blend);
 		}
 	}
 
@@ -416,13 +427,12 @@ void fragment() {
 	float mars_edge_blend = 0.0;
 	if (mars_mix > 0.5) {
 		float ed = min(min(wp_xz.x - terrain_min.x, terrain_max.x - wp_xz.x), min(wp_xz.y - terrain_min.y, terrain_max.y - wp_xz.y));
-		mars_edge_blend = (1.0 - smoothstep(1.0, 14.0, ed)) * mars_mix;
+		mars_edge_blend = (1.0 - smoothstep(3.0, 22.0, ed)) * mars_mix;
 		if (mars_edge_blend > 0.001) {
-			float r_fade = 1.0 - smoothstep(40.0, 130.0, cam_dist);
 			float m_rip = 0.5 + 0.5 * sin(wp_xz.x * 4.4 + wp_xz.y * 2.9 + 0.75 * sin(wp_xz.y * 1.9));
 			float m_mac = 0.5 + 0.5 * sin(wp_xz.x * 0.14 + wp_xz.y * 0.09 + 1.2 * fbm_soft(wp_xz * 0.03));
-			float m_smix = clamp(mix(0.5, m_rip, r_fade) * 0.24 + wash_field * 0.46 + m_mac * 0.30, 0.0, 1.0);
-			float m_paper = 0.92 + 0.14 * vnoise(wp_xz * 4.8);
+			float m_smix = clamp(mix(0.5, m_rip, moon_detail_fade) * 0.24 + wash_field * 0.46 + m_mac * 0.30, 0.0, 1.0);
+			float m_paper = mix(1.0, 0.92 + 0.14 * vnoise(wp_xz * 4.8), moon_detail_fade);
 			float m_pool = 1.0 - 0.16 * smoothstep(0.55, 0.94, wash_edge);
 			vec3 m_wash = mix(vec3(0.94, 0.80, 0.88), vec3(1.16, 0.96, 0.78), smoothstep(0.20, 0.80, wash_field)) * m_pool * m_paper;
 			vec3 m_skirt = mix(vec3(0.465, 0.185, 0.092), vec3(0.765, 0.385, 0.195), m_smix) * m_wash * cloud_shade;
@@ -452,12 +462,13 @@ void fragment() {
 		}
 	}
 
+	float dry_edge_blend = max(mars_edge_blend, moon_edge_blend);
 	ALBEDO = clamp(final_albedo, vec3(0.02), vec3(0.98));
 	EMISSION = emit;
 	ROUGHNESS = clamp(rough, 0.15, 0.95);
-	AO = mix(clamp(mix(0.45, 1.0, ao_v), 0.38, 1.0), 1.0, mars_edge_blend);
+	AO = mix(clamp(mix(0.45, 1.0, ao_v), 0.38, 1.0), 1.0, dry_edge_blend);
 	METALLIC = 0.0;
-	SPECULAR = mix(mix(0.16, 0.58, wet), 0.10, mars_edge_blend);
+	SPECULAR = mix(mix(0.16, 0.58, wet), 0.10, dry_edge_blend);
 	// Subtle non-blinding snow subsurface glow (#124-4)
 	float snow_total = clamp(w_snow + seasonal_snow_cover * 0.75, 0.0, 1.0);
 	BACKLIGHT = vec3(0.14, 0.18, 0.22) * snow_total;
