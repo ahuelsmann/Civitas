@@ -2596,5 +2596,7 @@
         "r": 10
       }
     ]
-  ]
+  ],
+  "heightmapFile": "data/terrain_heightmap_12x12.bin",
+  "coastSdfFile": "data/coast_sdf_12x12.bin"
 }

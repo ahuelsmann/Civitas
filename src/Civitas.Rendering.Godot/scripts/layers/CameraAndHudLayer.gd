@@ -6,6 +6,39 @@ const BlueprintLoader := preload("res://scripts/layers/BlueprintLoader.gd")
 # + [G] subtle land-only Hex Grid toggle + [H] HUD toggle + [F1/F2] live style HUD refresh
 # + Left-Click Hex Selection Ring & Bilingual German/English HUD reading directly from C# Blueprint!
 
+const CAMERA_PRESETS_24X24 := {
+	"wide": {
+		"label": "1: Full 24x24 Grand Continent (576 Miniature Worlds)",
+		"pos": Vector3(-56.0, 72.0, 98.0),
+		"target": Vector3(0.0, 1.0, 2.0),
+		"fov": 40.0,
+	},
+	"close": {
+		"label": "2: Close-Up Heartland, Lavender, Maple, Vineyards & Alpine Cliffs",
+		"pos": Vector3(-16.5, 13.8, 12.5),
+		"target": Vector3(-5.5, 0.8, -14.0),
+		"fov": 37.5,
+	},
+	"north": {
+		"label": "3: Northern Alpine Massifs, Fjords & Glacial Lakes",
+		"pos": Vector3(-16.0, 22.0, -2.0),
+		"target": Vector3(-2.0, 2.8, -40.0),
+		"fov": 37.5,
+	},
+	"heartland": {
+		"label": "4: Heartland Rivers, Cherry Blossoms & Crystal Ponds",
+		"pos": Vector3(-24.0, 19.5, 22.0),
+		"target": Vector3(-4.0, 0.8, -8.0),
+		"fov": 38.0,
+	},
+	"south": {
+		"label": "5: Tropical Jungle, Coral Lagoons, Mesas & Desert Oases",
+		"pos": Vector3(-18.0, 22.0, 62.0),
+		"target": Vector3(6.0, 0.6, 28.0),
+		"fov": 38.5,
+	},
+}
+
 const CAMERA_PRESETS_12X12 := {
 	"wide": {
 		"label": "1: Full 12x12 Organic Continent",
@@ -106,10 +139,41 @@ var _display_fps: float = 0.0
 
 
 func build(parent: Node3D, loader: BlueprintLoader, terrain_mat: ShaderMaterial, hide_hud: bool) -> void:
+	_configure_bounds(loader, terrain_mat)
+
+	cam = Camera3D.new()
+	cam.name = "Civitas4XCamera"
+	cam.near = 0.16
+	cam.far = 1450.0
+	cam.current = true
+	parent.add_child(cam)
+
+	_build_hud(parent)
+	if hide_hud and _hud_layer:
+		_hud_layer.visible = false
+		hud_visible = false
+
+	apply_preset("wide", true)
+
+
+func reconfigure_for_loader(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> void:
+	_configure_bounds(loader, terrain_mat)
+	_selected_tile = {}
+	_clamp_focus()
+	refresh_hud()
+
+
+func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> void:
 	_loader = loader
 	_terrain_mat = terrain_mat
 
-	if loader.width >= 10:
+	if loader.width >= 20:
+		_presets = CAMERA_PRESETS_24X24
+		_min_dist = 8.0
+		_max_dist = 185.0
+		_pan_limit_x = 68.0
+		_pan_limit_z = 58.0
+	elif loader.width >= 10:
 		_presets = CAMERA_PRESETS_12X12
 		_min_dist = 8.0
 		_max_dist = 115.0
@@ -121,20 +185,6 @@ func build(parent: Node3D, loader: BlueprintLoader, terrain_mat: ShaderMaterial,
 		_max_dist = 65.0
 		_pan_limit_x = 16.0
 		_pan_limit_z = 14.0
-
-	cam = Camera3D.new()
-	cam.name = "Civitas4XCamera"
-	cam.near = 0.14
-	cam.far = 1100.0
-	cam.current = true
-	parent.add_child(cam)
-
-	_build_hud(parent)
-	if hide_hud and _hud_layer:
-		_hud_layer.visible = false
-		hud_visible = false
-
-	apply_preset("wide", true)
 
 
 func refresh_hud() -> void:
@@ -204,7 +254,26 @@ func update(delta: float) -> void:
 
 func handle_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if _loader.width >= 10:
+		if _loader.width >= 20:
+			match event.keycode:
+				KEY_1:
+					apply_preset("wide", false)
+				KEY_2:
+					apply_preset("close", false)
+				KEY_3:
+					apply_preset("north", false)
+				KEY_4:
+					apply_preset("heartland", false)
+				KEY_5:
+					apply_preset("south", false)
+				KEY_G:
+					hex_grid_enabled = not hex_grid_enabled
+					_update_hud_text()
+				KEY_H:
+					hud_visible = not hud_visible
+					if _hud_layer:
+						_hud_layer.visible = hud_visible
+		elif _loader.width >= 10:
 			match event.keycode:
 				KEY_1:
 					apply_preset("wide", false)

@@ -124,10 +124,20 @@ void fragment() {
 	w_grass  /= w_sum; w_forest /= w_sum; w_rock   /= w_sum; w_snow   /= w_sum;
 	w_sand   /= w_sum; w_swamp  /= w_sum; w_wheat  /= w_sum; w_pebble /= w_sum;
 
-	// Painterly brushstroke macro variation + delicate matte-velvet micro grain
+	// Multi-scale watercolor/gouache painterly brush-stroke & cold-pressed paper-grain modulation
+	// (inspired by Humankind 1/2 & Civ VI on top of Weg C — zero black comic outlines!)
 	float macro_p = fbm_soft(wp_xz * 0.24 + vec2(1.4, -2.1));
 	float medium_p = vnoise(wp_xz * 1.15);
-	float velvet = 0.94 + 0.12 * vnoise(wp_xz * 5.2);
+	// Anisotropic directional brush strokes gently warped by macro terrain flow (fast 2-tap watercolor grain)
+	vec2 brush_warp = vec2(macro_p - 0.5, medium_p - 0.5) * 1.35;
+	float brush_broad = vnoise((wp_xz + brush_warp) * vec2(0.58, 0.26) + vec2(3.1, -1.7));
+	float paper_grain = 0.955 + 0.090 * vnoise(wp_xz * 8.4);
+	float velvet = (0.93 + 0.10 * medium_p) * paper_grain;
+	float gouache_stroke = clamp(brush_broad * 0.65 + medium_p * 0.35, 0.0, 1.0);
+	// Subtle warm/cool watercolor pigment temperature shift across meadows, steppes, deserts & biome borders
+	vec3 pigment_cool = mix(vec3(0.92, 0.95, 1.05), vec3(0.88, 0.92, 1.08), exoplanet_mix);
+	vec3 pigment_warm = mix(vec3(1.06, 1.01, 0.93), vec3(1.06, 0.96, 1.02), exoplanet_mix);
+	vec3 pigment_shift = mix(pigment_cool, pigment_warm, smoothstep(0.24, 0.78, gouache_stroke));
 
 	vec3 albedo = vec3(0.0);
 	float rough = 0.0;
@@ -138,7 +148,7 @@ void fragment() {
 	if (w_grass > 0.005) {
 		vec3 grass_a = mix(vec3(0.155, 0.340, 0.072), vec3(0.055, 0.265, 0.245), exoplanet_mix);
 		vec3 grass_b = mix(vec3(0.310, 0.505, 0.095), vec3(0.165, 0.430, 0.365), exoplanet_mix);
-		vec3 g_col = mix(grass_a, grass_b, smoothstep(0.22, 0.78, macro_p * 0.70 + medium_p * 0.30)) * velvet;
+		vec3 g_col = mix(grass_a, grass_b, smoothstep(0.20, 0.80, macro_p * 0.56 + gouache_stroke * 0.44)) * velvet * pigment_shift;
 		albedo += g_col * w_grass;
 		rough  += 0.88 * w_grass;
 	}
@@ -146,33 +156,46 @@ void fragment() {
 	if (w_forest > 0.005) {
 		vec3 for_a = mix(vec3(0.048, 0.165, 0.058), vec3(0.115, 0.072, 0.215), exoplanet_mix);
 		vec3 for_b = mix(vec3(0.105, 0.265, 0.076), vec3(0.195, 0.145, 0.320), exoplanet_mix);
-		vec3 f_col = mix(for_a, for_b, macro_p * 0.65 + medium_p * 0.35) * velvet;
+		vec3 f_col = mix(for_a, for_b, macro_p * 0.55 + gouache_stroke * 0.45) * velvet * pigment_shift;
 		albedo += f_col * w_forest;
 		rough  += 0.90 * w_forest;
 	}
-	// 3. Creamy Sunlit Stone & Soft Lavender-Slate (Earth) <-> Amethyst-Obsidian & Ochre-Rose Mesa (Exoplanet)
+	// 3. Stratified Rock & Cliff Geology (Humankind 1/2 inspired ochre/slate strata + crisp snow-ledge contrast!)
 	if (w_rock > 0.005) {
 		float legacy_mesa = smoothstep(7.2, 11.0, wp_xz.x) * smoothstep(-8.4, -5.0, wp_xz.y) * smoothstep(-0.6, -3.5, wp_xz.y);
 		float mesa_t = (board_size.x > 6.0) ? clamp(COLOR.b, 0.0, 1.0) : legacy_mesa;
-		float strata = 0.5 + 0.5 * sin(v_world_pos.y * 5.6 + macro_p * 3.2);
-		float ridge_crest = smoothstep(0.42, 0.78, COLOR.r) * smoothstep(1.2, 3.8, v_world_pos.y);
-		vec3 slate_lo = mix(vec3(0.095, 0.110, 0.210), vec3(0.110, 0.085, 0.245), exoplanet_mix);
+		float strata_warp = macro_p * 2.6 + brush_broad * 1.1;
+		float strata_major = 0.5 + 0.5 * sin(v_world_pos.y * 5.8 + strata_warp);
+		float strata_fine = 0.5 + 0.5 * sin(v_world_pos.y * 14.5 + strata_warp * 1.4);
+		float strata_band = clamp(strata_major * 0.68 + strata_fine * 0.32, 0.0, 1.0);
+		float steep_cliff = smoothstep(0.24, 0.56, slope);
+		float ridge_crest = smoothstep(0.40, 0.78, COLOR.r) * smoothstep(1.2, 3.8, v_world_pos.y);
+
+		vec3 slate_lo = mix(vec3(0.088, 0.105, 0.198), vec3(0.105, 0.082, 0.240), exoplanet_mix);
 		vec3 slate_hi = mix(vec3(0.365, 0.352, 0.435), vec3(0.355, 0.310, 0.495), exoplanet_mix);
-		vec3 alpine_stone = mix(slate_lo, slate_hi, clamp(COLOR.r * 0.62 + strata * 0.24 + v_world_nrm.y * 0.26, 0.0, 1.0));
-		// Crisp frost-dusted alpine ridge contrast near snow line
-		vec3 frost_rim = mix(vec3(0.84, 0.88, 0.96), vec3(0.58, 0.90, 0.98), exoplanet_mix);
-		alpine_stone = mix(alpine_stone, frost_rim, ridge_crest * smoothstep(0.32, 0.66, v_world_nrm.y) * 0.36);
-		vec3 mesa_lo = mix(vec3(0.390, 0.118, 0.058), vec3(0.420, 0.135, 0.205), exoplanet_mix);
-		vec3 mesa_hi = mix(vec3(0.665, 0.275, 0.135), vec3(0.720, 0.335, 0.345), exoplanet_mix);
-		vec3 mesa_stone = mix(mesa_lo, mesa_hi, clamp(strata * 0.55 + macro_p * 0.45, 0.0, 1.0));
-		albedo += mix(alpine_stone, mesa_stone, mesa_t) * velvet * w_rock;
+		vec3 ochre_band = mix(vec3(0.440, 0.315, 0.215), vec3(0.420, 0.245, 0.380), exoplanet_mix);
+		vec3 alpine_stone = mix(slate_lo, slate_hi, clamp(COLOR.r * 0.52 + strata_band * 0.30 + v_world_nrm.y * 0.24, 0.0, 1.0));
+		// Horizontal ochre/slate geological strata revealed cleanly on steep alpine cliff walls
+		alpine_stone = mix(alpine_stone, ochre_band, smoothstep(0.58, 0.86, strata_major) * steep_cliff * 0.42);
+		// Crisp snow-ledge contrast: flat ledges & upper crests catch bright frost/snow while vertical cliffs stay dark slate!
+		float snow_ledge = smoothstep(1.65, 3.10, v_world_pos.y) * smoothstep(0.42, 0.74, v_world_nrm.y) * (0.55 + 0.45 * strata_major);
+		vec3 frost_rim = mix(vec3(0.88, 0.91, 0.98), vec3(0.62, 0.92, 0.99), exoplanet_mix);
+		alpine_stone = mix(alpine_stone, frost_rim, clamp(max(ridge_crest * 0.34, snow_ledge * 0.58), 0.0, 0.75));
+
+		vec3 mesa_lo = mix(vec3(0.365, 0.108, 0.052), vec3(0.405, 0.125, 0.195), exoplanet_mix);
+		vec3 mesa_hi = mix(vec3(0.690, 0.300, 0.145), vec3(0.730, 0.345, 0.355), exoplanet_mix);
+		vec3 mesa_ochre = mix(vec3(0.785, 0.495, 0.235), vec3(0.810, 0.460, 0.440), exoplanet_mix);
+		vec3 mesa_stone = mix(mesa_lo, mesa_hi, clamp(strata_band * 0.62 + macro_p * 0.38, 0.0, 1.0));
+		mesa_stone = mix(mesa_stone, mesa_ochre, smoothstep(0.62, 0.88, strata_fine) * steep_cliff * 0.46);
+
+		albedo += mix(alpine_stone, mesa_stone, mesa_t) * velvet * pigment_shift * w_rock;
 		rough  += 0.86 * w_rock;
 	}
 	// 4. Crisp Luminous Snow Caps (Earth) <-> Glowing Ice-Cyan Crystalline Peaks (Exoplanet)
 	if (w_snow > 0.005) {
-		vec3 snow_shadow = mix(vec3(0.48, 0.60, 0.84), vec3(0.24, 0.62, 0.86), exoplanet_mix);
+		vec3 snow_shadow = mix(vec3(0.46, 0.59, 0.84), vec3(0.24, 0.62, 0.86), exoplanet_mix);
 		vec3 snow_sun = mix(vec3(0.98, 0.98, 1.00), vec3(0.78, 0.98, 1.00), exoplanet_mix);
-		vec3 s_col = mix(snow_shadow, snow_sun, smoothstep(0.32, 0.72, v_world_nrm.y)) * (0.97 + 0.03 * medium_p);
+		vec3 s_col = mix(snow_shadow, snow_sun, smoothstep(0.30, 0.72, v_world_nrm.y)) * (0.96 + 0.04 * gouache_stroke);
 		albedo += s_col * w_snow;
 		rough  += 0.44 * w_snow;
 	}
@@ -181,7 +204,7 @@ void fragment() {
 		float ripple = 0.5 + 0.5 * sin(wp_xz.x * 4.8 + wp_xz.y * 3.1 + 0.75 * sin(wp_xz.y * 2.0));
 		vec3 sand_a = mix(vec3(0.620, 0.405, 0.165), vec3(0.580, 0.255, 0.265), exoplanet_mix);
 		vec3 sand_b = mix(vec3(0.840, 0.645, 0.345), vec3(0.840, 0.485, 0.420), exoplanet_mix);
-		vec3 sand_col = mix(sand_a, sand_b, ripple * 0.44 + macro_p * 0.56) * velvet;
+		vec3 sand_col = mix(sand_a, sand_b, ripple * 0.40 + gouache_stroke * 0.30 + macro_p * 0.30) * velvet * pigment_shift;
 		albedo += sand_col * w_sand;
 		rough  += 0.84 * w_sand;
 	}
@@ -189,21 +212,21 @@ void fragment() {
 	if (w_swamp > 0.005) {
 		vec3 sw_a = mix(vec3(0.052, 0.155, 0.128), vec3(0.095, 0.085, 0.245), exoplanet_mix);
 		vec3 sw_b = mix(vec3(0.095, 0.245, 0.190), vec3(0.165, 0.185, 0.365), exoplanet_mix);
-		albedo += mix(sw_a, sw_b, macro_p) * velvet * w_swamp;
+		albedo += mix(sw_a, sw_b, macro_p * 0.6 + gouache_stroke * 0.4) * velvet * pigment_shift * w_swamp;
 		rough  += 0.68 * w_swamp;
 	}
 	// 7. Warm Honey-Ochre Wheat Soil (Earth) <-> Coral-Amber Exotic Flora Soil (Exoplanet)
 	if (w_wheat > 0.005) {
 		vec3 wh_a = mix(vec3(0.520, 0.305, 0.058), vec3(0.460, 0.210, 0.280), exoplanet_mix);
 		vec3 wh_b = mix(vec3(0.720, 0.485, 0.122), vec3(0.680, 0.380, 0.420), exoplanet_mix);
-		albedo += mix(wh_a, wh_b, macro_p * 0.6 + medium_p * 0.4) * velvet * w_wheat;
+		albedo += mix(wh_a, wh_b, macro_p * 0.52 + gouache_stroke * 0.48) * velvet * pigment_shift * w_wheat;
 		rough  += 0.86 * w_wheat;
 	}
 	// 8. Soft Creamy Pebbles (Earth) <-> Pale Lavender-Quartz Pebbles (Exoplanet)
 	if (w_pebble > 0.005) {
 		vec3 peb_a = mix(vec3(0.380, 0.335, 0.270), vec3(0.340, 0.310, 0.420), exoplanet_mix);
 		vec3 peb_b = mix(vec3(0.590, 0.530, 0.430), vec3(0.540, 0.520, 0.640), exoplanet_mix);
-		albedo += mix(peb_a, peb_b, medium_p * 0.65 + macro_p * 0.35) * velvet * w_pebble;
+		albedo += mix(peb_a, peb_b, medium_p * 0.60 + gouache_stroke * 0.40) * velvet * w_pebble;
 		rough  += 0.82 * w_pebble;
 	}
 

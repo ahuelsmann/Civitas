@@ -20,6 +20,14 @@ const NO_SHADOW_BATCH_KEYS := {
 	"reed": true,
 	"lilypad": true,
 	"vine_trellis": true,
+	"boulder_stylized": true,
+	"boulder_mossy": true,
+	"namaqualand": true,
+	"coast_rock": true,
+	"gold_crystal": true,
+	"gold_outcrop": true,
+	"marble_rock": true,
+	"copper_rock": true,
 }
 
 var foliage_materials: Array[ShaderMaterial] = []
@@ -39,12 +47,13 @@ var _bunny_mms: Array[Dictionary] = []
 var _bunny_hops: Array[Dictionary] = []
 
 
-func build(parent: Node3D, loader: BlueprintLoader) -> void:
+func build(parent: Node3D, loader: BlueprintLoader) -> bool:
 	_loader_ref = loader
 	_build_materials(loader)
 	_populate_all_tiles(loader)
 	_flush_multimeshes(parent, loader)
 	_spawn_living_wildlife(parent, loader)
+	return not loader.has_asset_failures()
 
 
 func restore_leckerbissen_materials(parent: Node3D) -> void:
@@ -178,6 +187,11 @@ func _load_tex(res_path: String) -> ImageTexture:
 	var abs_path := ProjectSettings.globalize_path(res_path)
 	var img := Image.new()
 	if img.load(abs_path) != OK:
+		var msg := "[MiniatureWorldPropsLayer] Failed to load required texture: %s" % res_path
+		if _loader_ref != null:
+			_loader_ref.record_asset_failure(msg)
+		else:
+			push_error(msg)
 		return null
 	if img.get_width() > 256:
 		img.generate_mipmaps()
@@ -327,10 +341,11 @@ func _make_xform(pos: Vector3, yaw: float, scale_v: Vector3, tilt_x: float = 0.0
 func _populate_all_tiles(loader: BlueprintLoader) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = loader.seed_value + 11502
+	var is_24 := loader.width >= 20
 	var is_large := loader.width >= 10
-	var tree_count := 26 if is_large else 32
-	var wheat_count := 165 if is_large else 340
-	var flower_count := 62 if is_large else 110
+	var tree_count := 14 if is_24 else (26 if is_large else 32)
+	var wheat_count := 78 if is_24 else (165 if is_large else 340)
+	var flower_count := 32 if is_24 else (62 if is_large else 110)
 
 	for tile in loader.tiles:
 		var biome: String = tile["biome"]
@@ -449,7 +464,8 @@ func _populate_overlapping_forest(
 			_queue_prop("pine", "biome-pine-tree", _make_xform(Vector3(px, py - 0.04, pz), yaw, Vector3(sc, sc * rng.randf_range(0.94, 1.16), sc)), {"leaf": _mat_cache["pine_leaf"], "bark": _mat_cache["bark_pine"]})
 
 	if add_understory:
-		for _f in range(10):
+		var fern_count := 5 if loader.width >= 20 else 10
+		for _f in range(fern_count):
 			var ang := rng.randf_range(0.0, TAU)
 			var rad := rng.randf_range(0.35, 2.25)
 			var px := cx + cos(ang) * rad
@@ -502,7 +518,8 @@ func _populate_cherry_blossom_grove(rng: RandomNumberGenerator, loader: Blueprin
 		)
 
 	# Blush fallen-petal wildflower carpets beneath the cherry blossoms!
-	for _fl in range(28):
+	var petal_count := 14 if loader.width >= 20 else 28
+	for _fl in range(petal_count):
 		var ang := rng.randf_range(0.0, TAU)
 		var rad := sqrt(rng.randf()) * 2.35
 		var px := cx + cos(ang) * rad
@@ -554,7 +571,8 @@ func _populate_crimson_maple_grove(rng: RandomNumberGenerator, loader: Blueprint
 		)
 
 	# Warm golden-amber fallen-leaf ground accents
-	for _fl in range(18):
+	var maple_fl_count := 9 if loader.width >= 20 else 18
+	for _fl in range(maple_fl_count):
 		var ang := rng.randf_range(0.0, TAU)
 		var rad := sqrt(rng.randf()) * 2.25
 		var px := cx + cos(ang) * rad
@@ -1026,8 +1044,10 @@ func _extract_glb_parts(loader: BlueprintLoader, asset_id: String) -> Array:
 			p["total_h"] = total_h
 			p["min_y"] = min_y
 		root.free()
+		if parts.is_empty():
+			loader.record_asset_failure("[MiniatureWorldPropsLayer] Imported GLB '%s' (%s) contained zero meshes." % [asset_id, res_path])
 	else:
-		push_warning("[MiniatureWorldPropsLayer] Missing GLB for '%s': %s" % [asset_id, res_path])
+		loader.record_asset_failure("[MiniatureWorldPropsLayer] Failed to import required GLB for '%s': %s" % [asset_id, res_path])
 	_glb_parts_cache[res_path] = parts
 	return parts
 
@@ -1160,17 +1180,18 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 				duck_idx += 1
 		_duck_mms = _build_wildlife_multimeshes(container, "PondDuck", duck_parts, _duck_orbits.size())
 
-	# 3. Hopping Bunnies on Sunlit Wildflower Meadows (12x12 manifest)!
+	# 3. Hopping Bunnies on Sunlit Wildflower & Lavender Meadows (12x12 & 24x24 manifests)!
 	if loader.width >= 10:
 		var bunny_parts := _extract_glb_parts(loader, "wildlife-meadow-bunny")
 		var bunny_idx := 0
+		var max_bunnies := 36 if loader.width >= 20 else 14
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 2026115
 		if not bunny_parts.is_empty():
 			for tile in loader.tiles:
 				if tile["biome"] != "wildflowerMeadow" and tile["biome"] != "lavenderMeadow":
 					continue
-				if bunny_idx >= 14:
+				if bunny_idx >= max_bunnies:
 					break
 				var mx := float(tile["cx"])
 				var mz := float(tile["cz"])
@@ -1184,7 +1205,7 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 						continue
 					_bunny_hops.append({
 						"center": Vector3(bx, by, bz),
-						"scale": rng.randf_range(0.55, 0.72),
+						"scale": rng.randf_range(0.62, 0.82),
 						"radius": rng.randf_range(0.32, 0.62),
 						"speed": rng.randf_range(0.55, 0.95),
 						"phase": float(bunny_idx) * 1.37,

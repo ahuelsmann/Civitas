@@ -6,7 +6,7 @@ namespace Civitas.Rendering.Contracts.World;
 /// <summary>
 /// Deterministic generator for curated showcase worlds and scalable procedural 4X continents.
 /// </summary>
-public static class WorldBlueprintGenerator
+public static partial class WorldBlueprintGenerator
 {
     private static readonly HexCoord[] ShowcaseRiverCoords =
     [

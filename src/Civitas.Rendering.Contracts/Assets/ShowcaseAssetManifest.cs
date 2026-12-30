@@ -94,4 +94,24 @@ public static class ShowcaseAssetManifest
         new("wildlife-meadow-bunny", BiomeKind.WildflowerMeadow, "assets/wildlife/animal_bunny.glb", AuthoredCivitas),
         ..SharedShowcaseAssets,
     ];
+
+    public static TileAssetDescriptor[] CreateCanonical24x24Earth() =>
+    [
+        new("terrain-mesh", BiomeKind.WildflowerMeadow, "assets/glb/terrain_wegC_24x24_earth.glb", AuthoredCivitas),
+        new("terrain-splat-a", BiomeKind.WildflowerMeadow, "assets/textures/splat_a_24x24_earth.png", AuthoredCivitas),
+        new("terrain-splat-b", BiomeKind.WildflowerMeadow, "assets/textures/splat_b_24x24_earth.png", AuthoredCivitas),
+        new("terrain-coast-sdf", BiomeKind.CoastalCove, "assets/textures/coast_sdf_24x24_earth.png", AuthoredCivitas),
+        new("wildlife-meadow-bunny", BiomeKind.WildflowerMeadow, "assets/wildlife/animal_bunny.glb", AuthoredCivitas),
+        ..SharedShowcaseAssets,
+    ];
+
+    public static TileAssetDescriptor[] CreateCanonical24x24Kepler() =>
+    [
+        new("terrain-mesh", BiomeKind.WildflowerMeadow, "assets/glb/terrain_wegC_24x24_kepler.glb", AuthoredCivitas),
+        new("terrain-splat-a", BiomeKind.WildflowerMeadow, "assets/textures/splat_a_24x24_kepler.png", AuthoredCivitas),
+        new("terrain-splat-b", BiomeKind.WildflowerMeadow, "assets/textures/splat_b_24x24_kepler.png", AuthoredCivitas),
+        new("terrain-coast-sdf", BiomeKind.CoastalCove, "assets/textures/coast_sdf_24x24_kepler.png", AuthoredCivitas),
+        new("wildlife-meadow-bunny", BiomeKind.WildflowerMeadow, "assets/wildlife/animal_bunny.glb", AuthoredCivitas),
+        ..SharedShowcaseAssets,
+    ];
 }

@@ -22,7 +22,18 @@ public static class WorldBlueprintSerializer
         ArgumentException.ThrowIfNullOrWhiteSpace(json);
 
         WorldMapBlueprint? blueprint = JsonSerializer.Deserialize<WorldMapBlueprint>(json, SerializerOptions);
-        return blueprint ?? throw new JsonException("Deserialized WorldMapBlueprint was null.");
+        if (blueprint is null)
+        {
+            throw new JsonException("Deserialized WorldMapBlueprint was null.");
+        }
+
+        if (blueprint.SchemaVersion != WorldMapBlueprint.CurrentSchemaVersion)
+        {
+            throw new JsonException(
+                $"Unsupported WorldMapBlueprint schemaVersion '{blueprint.SchemaVersion}'. Expected {WorldMapBlueprint.CurrentSchemaVersion}.");
+        }
+
+        return blueprint;
     }
 
     public static void WriteToFile(WorldMapBlueprint blueprint, string filePath)

@@ -982,5 +982,7 @@
       "isProceduralPlaceholder": false
     }
   ],
-  "tributaryRivers": null
+  "tributaryRivers": null,
+  "heightmapFile": "data/terrain_heightmap.bin",
+  "coastSdfFile": "data/coast_sdf.bin"
 }

@@ -16,6 +16,11 @@ public sealed record WorldMapBlueprint(
     GraphicStyleProfileSnapshot StyleProfile,
     IReadOnlyList<HexTileBlueprint> Tiles,
     IReadOnlyList<HexCoord> RiverPath,
-    int SchemaVersion = 1,
+    int SchemaVersion = WorldMapBlueprint.CurrentSchemaVersion,
     IReadOnlyList<TileAssetDescriptor>? AssetManifest = null,
-    IReadOnlyList<IReadOnlyList<HexCoord>>? TributaryRivers = null);
+    IReadOnlyList<IReadOnlyList<HexCoord>>? TributaryRivers = null,
+    string? HeightmapFile = null,
+    string? CoastSdfFile = null)
+{
+    public const int CurrentSchemaVersion = 1;
+}

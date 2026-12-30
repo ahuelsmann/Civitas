@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Civitas.Rendering.Contracts.Styles;
 using Civitas.Rendering.Contracts.World;
 using NUnit.Framework;
@@ -104,5 +105,32 @@ internal sealed class StyleProfileAndSerializationTests
                 File.Delete(tempPath);
             }
         }
+    }
+
+    [Test]
+    public void JsonSerializerRejectsUnsupportedSchemaVersionAndPreservesPackageFiles()
+    {
+        WorldMapBlueprint original = WorldBlueprintGenerator.CreateShowcase24x24MiniatureWorlds() with
+        {
+            HeightmapFile = "data/terrain_heightmap_24x24_earth.bin",
+            CoastSdfFile = "data/coast_sdf_24x24_earth.bin",
+        };
+
+        string json = WorldBlueprintSerializer.ToJson(original);
+        WorldMapBlueprint restored = WorldBlueprintSerializer.FromJson(json);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(restored.HeightmapFile, Is.EqualTo("data/terrain_heightmap_24x24_earth.bin"));
+            Assert.That(restored.CoastSdfFile, Is.EqualTo("data/coast_sdf_24x24_earth.bin"));
+            Assert.That(restored.SchemaVersion, Is.EqualTo(WorldMapBlueprint.CurrentSchemaVersion));
+        }
+
+        WorldMapBlueprint invalidVersion = original with { SchemaVersion = 99 };
+        string invalidJson = WorldBlueprintSerializer.ToJson(invalidVersion);
+
+        Assert.That(
+            () => WorldBlueprintSerializer.FromJson(invalidJson),
+            Throws.TypeOf<JsonException>().With.Message.Contains("schemaVersion"));
     }
 }

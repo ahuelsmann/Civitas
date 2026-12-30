@@ -15,11 +15,13 @@ var _tex_cache: Dictionary = {}
 var _swamp_base_mat: StandardMaterial3D
 
 
-func build(parent: Node3D, loader: BlueprintLoader) -> void:
-	_build_terrain(parent, loader)
+func build(parent: Node3D, loader: BlueprintLoader) -> bool:
+	if not _build_terrain(parent, loader):
+		return false
 	_build_opaque_ssr_ocean(parent, loader)
 	_build_alpine_waterfall_cascades(parent, loader)
 	_build_swamp_water_and_mist(parent, loader)
+	return not loader.has_asset_failures()
 
 
 func restore_leckerbissen_materials(loader: BlueprintLoader) -> void:
@@ -43,7 +45,7 @@ func cleanup() -> void:
 	ocean_mat = null
 
 
-func _load_tex(res_path: String) -> ImageTexture:
+func _load_tex(res_path: String, loader: BlueprintLoader = null) -> ImageTexture:
 	if res_path.is_empty():
 		return null
 	if _tex_cache.has(res_path):
@@ -51,7 +53,11 @@ func _load_tex(res_path: String) -> ImageTexture:
 	var abs_path := ProjectSettings.globalize_path(res_path)
 	var img := Image.new()
 	if img.load(abs_path) != OK:
-		push_warning("[TerrainAndWaterLayer] Missing texture: %s" % res_path)
+		var msg := "[TerrainAndWaterLayer] Missing or unreadable required texture: %s" % res_path
+		if loader != null:
+			loader.record_asset_failure(msg)
+		else:
+			push_error(msg)
 		return null
 	if img.get_width() > 512:
 		img.generate_mipmaps()
@@ -61,25 +67,25 @@ func _load_tex(res_path: String) -> ImageTexture:
 
 
 func _apply_base_terrain_params(loader: BlueprintLoader) -> void:
-	terrain_mat.set_shader_parameter("splat_a", _load_tex(loader.resolve_asset("terrain-splat-a")))
-	terrain_mat.set_shader_parameter("splat_b", _load_tex(loader.resolve_asset("terrain-splat-b")))
-	terrain_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf")))
+	terrain_mat.set_shader_parameter("splat_a", _load_tex(loader.resolve_asset("terrain-splat-a"), loader))
+	terrain_mat.set_shader_parameter("splat_b", _load_tex(loader.resolve_asset("terrain-splat-b"), loader))
+	terrain_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf"), loader))
 
-	terrain_mat.set_shader_parameter("grass_albedo", _load_tex(loader.resolve_asset("texture-meadow-grass-diff")))
-	terrain_mat.set_shader_parameter("grass_normal", _load_tex(loader.resolve_asset("texture-meadow-grass-nor")))
-	terrain_mat.set_shader_parameter("grass_rough", _load_tex(loader.resolve_asset("texture-meadow-grass-rough")))
+	terrain_mat.set_shader_parameter("grass_albedo", _load_tex(loader.resolve_asset("texture-meadow-grass-diff"), loader))
+	terrain_mat.set_shader_parameter("grass_normal", _load_tex(loader.resolve_asset("texture-meadow-grass-nor"), loader))
+	terrain_mat.set_shader_parameter("grass_rough", _load_tex(loader.resolve_asset("texture-meadow-grass-rough"), loader))
 
-	terrain_mat.set_shader_parameter("forest_albedo", _load_tex(loader.resolve_asset("texture-forest-ground-04-diff")))
-	terrain_mat.set_shader_parameter("forest_normal", _load_tex(loader.resolve_asset("texture-forest-ground-04-nor")))
-	terrain_mat.set_shader_parameter("forest_arm", _load_tex(loader.resolve_asset("texture-forest-ground-04-arm")))
+	terrain_mat.set_shader_parameter("forest_albedo", _load_tex(loader.resolve_asset("texture-forest-ground-04-diff"), loader))
+	terrain_mat.set_shader_parameter("forest_normal", _load_tex(loader.resolve_asset("texture-forest-ground-04-nor"), loader))
+	terrain_mat.set_shader_parameter("forest_arm", _load_tex(loader.resolve_asset("texture-forest-ground-04-arm"), loader))
 
-	terrain_mat.set_shader_parameter("rock_albedo", _load_tex(loader.resolve_asset("texture-cliff-rock-diff")))
-	terrain_mat.set_shader_parameter("rock_normal", _load_tex(loader.resolve_asset("texture-cliff-rock-nor")))
-	terrain_mat.set_shader_parameter("rock_rough", _load_tex(loader.resolve_asset("texture-cliff-rock-rough")))
+	terrain_mat.set_shader_parameter("rock_albedo", _load_tex(loader.resolve_asset("texture-cliff-rock-diff"), loader))
+	terrain_mat.set_shader_parameter("rock_normal", _load_tex(loader.resolve_asset("texture-cliff-rock-nor"), loader))
+	terrain_mat.set_shader_parameter("rock_rough", _load_tex(loader.resolve_asset("texture-cliff-rock-rough"), loader))
 
-	terrain_mat.set_shader_parameter("pebble_albedo", _load_tex(loader.resolve_asset("texture-river-rocks-diff")))
-	terrain_mat.set_shader_parameter("pebble_normal", _load_tex(loader.resolve_asset("texture-river-rocks-nor")))
-	terrain_mat.set_shader_parameter("pebble_arm", _load_tex(loader.resolve_asset("texture-river-rocks-arm")))
+	terrain_mat.set_shader_parameter("pebble_albedo", _load_tex(loader.resolve_asset("texture-river-rocks-diff"), loader))
+	terrain_mat.set_shader_parameter("pebble_normal", _load_tex(loader.resolve_asset("texture-river-rocks-nor"), loader))
+	terrain_mat.set_shader_parameter("pebble_arm", _load_tex(loader.resolve_asset("texture-river-rocks-arm"), loader))
 
 	terrain_mat.set_shader_parameter("terrain_min", Vector2(loader.min_x, loader.min_z))
 	terrain_mat.set_shader_parameter("terrain_max", Vector2(loader.max_x, loader.max_z))
@@ -90,17 +96,20 @@ func _apply_base_terrain_params(loader: BlueprintLoader) -> void:
 	terrain_mat.set_shader_parameter("hex_grid_alpha", 0.24)
 
 
-func _build_terrain(parent: Node3D, loader: BlueprintLoader) -> void:
+func _build_terrain(parent: Node3D, loader: BlueprintLoader) -> bool:
 	var gltf := GLTFDocument.new()
 	var state := GLTFState.new()
 	var terrain_res := loader.resolve_asset("terrain-mesh")
 	if terrain_res.is_empty():
-		return
+		return false
 	var abs_path := ProjectSettings.globalize_path(terrain_res)
 	if gltf.append_from_file(abs_path, state) != OK:
-		push_error("[TerrainAndWaterLayer] Failed to load terrain GLB: %s" % abs_path)
-		return
+		loader.record_asset_failure("[TerrainAndWaterLayer] Failed to import terrain GLB: %s" % abs_path)
+		return false
 	var root_node := gltf.generate_scene(state)
+	if root_node == null:
+		loader.record_asset_failure("[TerrainAndWaterLayer] GLTF scene generation returned null for: %s" % abs_path)
+		return false
 	root_node.name = "TerrainContinentMesh"
 	parent.add_child(root_node)
 
@@ -108,6 +117,7 @@ func _build_terrain(parent: Node3D, loader: BlueprintLoader) -> void:
 	terrain_mat.shader = load("res://shaders/leckerbissen_terrain.gdshader")
 	_apply_base_terrain_params(loader)
 	_apply_mat_recursive(root_node, terrain_mat)
+	return not loader.has_asset_failures()
 
 
 func _apply_mat_recursive(node: Node, mat: Material) -> void:
@@ -118,14 +128,14 @@ func _apply_mat_recursive(node: Node, mat: Material) -> void:
 
 
 func _build_opaque_ssr_ocean(parent: Node3D, loader: BlueprintLoader) -> void:
-	# 950 m seamless radial ocean disc with high vertex density across the entire 12x12 continent!
+	# 1250 m seamless radial ocean disc with high vertex density across the entire 24x24 continent!
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	var segs := 80
+	var segs := 88
 	var rings: Array[float] = [
-		0.0, 3.0, 6.0, 9.0, 12.0, 16.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 46.0,
-		54.0, 68.0, 92.0, 130.0, 190.0, 270.0, 380.0, 520.0, 720.0, 950.0
+		0.0, 4.0, 8.0, 13.0, 18.0, 24.0, 30.0, 36.0, 44.0, 52.0, 60.0, 70.0, 82.0,
+		98.0, 125.0, 165.0, 230.0, 330.0, 470.0, 680.0, 950.0, 1250.0
 	]
 	var ring_verts: Array = []
 	for r_val in rings:

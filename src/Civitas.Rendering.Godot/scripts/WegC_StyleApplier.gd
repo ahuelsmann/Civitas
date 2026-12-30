@@ -14,6 +14,7 @@ var world_env: WorldEnvironment
 var cam_attrs: CameraAttributesPractical
 
 var _is_large_map: bool = true
+var _is_24x24_map: bool = false
 var _is_exoplanet: bool = false
 var _time_mode: String = "day" # "day" | "sunset" | "night"
 var _time_blend_done: bool = true
@@ -21,6 +22,7 @@ var _target_tod: Dictionary = {}
 var _current_tod: Dictionary = {}
 var _ocean_mat: ShaderMaterial
 var _cloud_mat: StandardMaterial3D
+var _cloud_mmi: MultiMeshInstance3D
 var _pollen_mat: StandardMaterial3D
 var _night_stars_mmi: MultiMeshInstance3D
 var _cloud_mm: MultiMesh
@@ -31,6 +33,7 @@ var _pollen_seeds: Array[Dictionary] = []
 
 func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exoplanet: bool = false) -> void:
 	_is_large_map = (loader != null and loader.width >= 10)
+	_is_24x24_map = (loader != null and loader.width >= 20)
 	_is_exoplanet = is_exoplanet
 
 	# 1. Soft, Luminous Morning Sunlight (Earth: warm ivory-gold | Exoplanet: twin-dawn peach-amber)
@@ -40,7 +43,7 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	sun.light_energy = 1.58 if is_exoplanet else 1.64
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if _is_large_map else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 96.0 if _is_large_map else 54.0
+	sun.directional_shadow_max_distance = 175.0 if _is_24x24_map else (96.0 if _is_large_map else 54.0)
 	sun.shadow_bias = 0.028
 	sun.shadow_normal_bias = 0.72
 	sun.shadow_blur = 1.65
@@ -101,8 +104,8 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	env.ssil_radius = 1.65
 	env.ssil_intensity = 0.46
 
-	# Lightweight crisp SSR for glassy pastel water reflections (6 steps -> >= 45 FPS on iGPU!)
-	env.ssr_enabled = true
+	# Disable full-screen SSR on 24x24 (painterly ocean fresnel + sky sheen + caustics look glassy & hits >=40-50 FPS on iGPU!)
+	env.ssr_enabled = not _is_24x24_map
 	env.ssr_max_steps = 6 if _is_large_map else 12
 	env.ssr_fade_in = 0.16
 	env.ssr_fade_out = 1.50
@@ -119,8 +122,8 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color(0.68, 0.80, 0.94) if is_exoplanet else Color(0.80, 0.88, 0.94)
 	env.fog_light_energy = 0.96
-	env.fog_depth_begin = 140.0 if _is_large_map else 98.0
-	env.fog_depth_end = 420.0 if _is_large_map else 300.0
+	env.fog_depth_begin = 225.0 if _is_24x24_map else (140.0 if _is_large_map else 98.0)
+	env.fog_depth_end = 580.0 if _is_24x24_map else (420.0 if _is_large_map else 300.0)
 	env.fog_depth_curve = 1.38
 
 	world_env = WorldEnvironment.new()
@@ -144,7 +147,11 @@ func attach_tilt_shift_dof(cam: Camera3D) -> void:
 func update_dof_for_shot(preset_name: String) -> void:
 	if cam_attrs == null:
 		return
-	if _is_large_map:
+	if _is_24x24_map:
+		# Keep 24x24 razor-sharp across all views & skip full-screen bokeh pass for >=40-50 FPS on Radeon 860M!
+		cam_attrs.dof_blur_far_enabled = false
+		cam_attrs.dof_blur_near_enabled = false
+	elif _is_large_map:
 		if preset_name == "wide":
 			cam_attrs.dof_blur_far_enabled = true
 			cam_attrs.dof_blur_far_distance = 108.0
@@ -404,6 +411,7 @@ func cleanup() -> void:
 	_pollen_mm = null
 	_ocean_mat = null
 	_cloud_mat = null
+	_cloud_mmi = null
 	_pollen_mat = null
 	_night_stars_mmi = null
 	if is_instance_valid(world_env):
@@ -619,6 +627,9 @@ func _apply_tod_state(st: Dictionary) -> void:
 		_pollen_mat.albedo_color = pc
 		_pollen_mat.emission = pc
 		_pollen_mat.emission_energy_multiplier = float(st["pollen_emit"])
+	if is_instance_valid(_cloud_mmi):
+		# Hide matte daytime cloud spheres during Sunset/Night so no stray dark silhouette ever appears on the top-right horizon!
+		_cloud_mmi.visible = (_time_mode == "day")
 	if is_instance_valid(_night_stars_mmi):
 		_night_stars_mmi.visible = (float(st["stars_vis"]) > 0.15)
 
@@ -681,15 +692,15 @@ func _spawn_drifting_clouds(parent: Node3D, loader: BlueprintLoader) -> void:
 	puff_mesh.radial_segments = 14
 	puff_mesh.rings = 8
 
-	var spread := 1.85 if (loader != null and loader.width >= 10) else 1.0
-	var alt := 16.5 if (loader != null and loader.width >= 10) else 11.2
+	var spread := 2.75 if (loader != null and loader.width >= 20) else (1.85 if (loader != null and loader.width >= 10) else 1.0)
+	var alt := 24.0 if (loader != null and loader.width >= 20) else (16.5 if (loader != null and loader.width >= 10) else 11.2)
 	var cloud_specs := [
-		{"pos": Vector3(-22.0 * spread, alt,       -19.5 * spread), "scale": 1.85 * spread, "speed": 0.42, "phase": 0.3},
-		{"pos": Vector3(16.5 * spread,  alt + 1.2, -21.0 * spread), "scale": 2.05 * spread, "speed": 0.36, "phase": 1.7},
-		{"pos": Vector3(24.5 * spread,  alt - 0.6, -6.0 * spread),  "scale": 1.65 * spread, "speed": 0.48, "phase": 3.1},
-		{"pos": Vector3(-26.0 * spread, alt - 0.4, 3.5 * spread),   "scale": 1.70 * spread, "speed": 0.40, "phase": 4.4},
-		{"pos": Vector3(2.0 * spread,   alt + 1.8, -25.0 * spread), "scale": 2.25 * spread, "speed": 0.32, "phase": 5.5},
-		{"pos": Vector3(22.0 * spread,  alt + 0.5, 18.0 * spread),  "scale": 1.60 * spread, "speed": 0.38, "phase": 2.2},
+		{"pos": Vector3(-18.0 * spread, alt,       -14.0 * spread), "scale": 1.75 * spread, "speed": 0.42, "phase": 0.3},
+		{"pos": Vector3(10.5 * spread,  alt + 1.4, -13.5 * spread), "scale": 1.85 * spread, "speed": 0.36, "phase": 1.7},
+		{"pos": Vector3(17.0 * spread,  alt - 0.4, 2.0 * spread),   "scale": 1.55 * spread, "speed": 0.48, "phase": 3.1},
+		{"pos": Vector3(-20.0 * spread, alt - 0.4, 5.5 * spread),   "scale": 1.60 * spread, "speed": 0.40, "phase": 4.4},
+		{"pos": Vector3(0.5 * spread,   alt + 2.0, -16.0 * spread), "scale": 2.00 * spread, "speed": 0.32, "phase": 5.5},
+		{"pos": Vector3(15.0 * spread,  alt + 0.6, 14.0 * spread),  "scale": 1.50 * spread, "speed": 0.38, "phase": 2.2},
 	]
 
 	var puff_offsets := [
@@ -732,6 +743,8 @@ func _spawn_drifting_clouds(parent: Node3D, loader: BlueprintLoader) -> void:
 	cloud_mmi.multimesh = _cloud_mm
 	cloud_mmi.material_override = cloud_mat
 	cloud_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cloud_mmi.visible = (_time_mode == "day")
+	_cloud_mmi = cloud_mmi
 	parent.add_child(cloud_mmi)
 
 
@@ -754,10 +767,11 @@ func _spawn_golden_pollen_motes(parent: Node3D, loader: BlueprintLoader) -> void
 	mote_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_pollen_mat = mote_mat
 
+	var is_24 := loader != null and loader.width >= 20
 	var is_large := loader != null and loader.width >= 10
-	var count := 130 if is_large else 72
-	var rx := 28.0 if is_large else 13.5
-	var rz := 24.0 if is_large else 10.5
+	var count := 180 if is_24 else (130 if is_large else 72)
+	var rx := 52.0 if is_24 else (28.0 if is_large else 13.5)
+	var rz := 44.0 if is_24 else (24.0 if is_large else 10.5)
 
 	_pollen_mm = MultiMesh.new()
 	_pollen_mm.transform_format = MultiMesh.TRANSFORM_3D

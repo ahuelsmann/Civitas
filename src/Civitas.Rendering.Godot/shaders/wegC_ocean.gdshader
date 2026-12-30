@@ -92,24 +92,26 @@ void fragment() {
 	NORMAL_MAP = vec3(ripple_nrm.x * 0.5 + 0.5, ripple_nrm.z * 0.5 + 0.5, ripple_nrm.y * 0.5 + 0.5);
 	NORMAL_MAP_DEPTH = mix(0.28, 0.40, river_mask);
 
-	// Rich Serene Pastel-Turquoise -> Lagoon -> Calm Cerulean gradient (seamless, zero rectangular UV seam!)
-	float open_sea_t = mix(1.0, smoothstep(2.4, 8.8, sdf_m), in_bounds);
+	// Painterly Watercolor Turquoise -> Lagoon Teal -> Deep Cerulean/Cobalt depth transition
+	float open_sea_t = mix(1.0, smoothstep(2.4, 9.2, sdf_m), in_bounds);
 	float depth_t = smoothstep(0.06, 2.25, water_depth_m);
-	float coast_shallow = (1.0 - smoothstep(0.0, 4.2, max(sdf_m, 0.0))) * in_bounds;
+	float coast_shallow = (1.0 - smoothstep(0.0, 4.4, max(sdf_m, 0.0))) * in_bounds;
+	float watercolor_wash = fbm_soft(wp_xz * 0.095 + vec2(t * 0.02, -t * 0.015));
 
 	vec3 ocean_col = mix(shallow_tint, mid_ocean, clamp(depth_t * 0.72 + (1.0 - coast_shallow) * 0.36, 0.0, 1.0));
-	ocean_col = mix(ocean_col, deep_marine, open_sea_t);
+	vec3 deep_cobalt = deep_marine * vec3(0.76, 0.86, 1.12);
+	ocean_col = mix(ocean_col, mix(deep_marine, deep_cobalt, smoothstep(0.30, 0.78, watercolor_wash)), open_sea_t);
 
 	// Crystal pond & meandering river
 	float inland_water = clamp(river_mask + land_mask * smoothstep(0.02, 0.55, water_depth_m), 0.0, 1.0);
 	vec3 water_col = mix(ocean_col, river_tint, inland_water * 0.80);
 
-	// Gentle sunlit caustics in shallow turquoise coves, duck pond & river
+	// Gentle sunlit caustics in shallow turquoise coves, duck pond & river (subtly softened at night)
 	float shallow_caust_zone = max(coast_shallow * smoothstep(1.9, 0.05, water_depth_m), inland_water);
 	if (caustics_intensity > 0.01 && shallow_caust_zone > 0.01) {
 		vec2 caust_p = wp_xz * 1.65 + vec2(0.0, -t * 0.45 * river_mask) + vec2(t * 0.10, -t * 0.08);
 		float caust = voronoi_caustics(caust_p, t);
-		water_col += vec3(0.32, 0.82, 0.78) * caust * shallow_caust_zone * caustics_intensity * 0.42;
+		water_col += vec3(0.32, 0.82, 0.78) * caust * shallow_caust_zone * caustics_intensity * mix(0.42, 0.16, night_shimmer);
 	}
 
 	// CRISP STYLIZED CONCENTRIC WHITE WAVE RINGS (Bad North / Dorfromantik signature!)
@@ -122,8 +124,8 @@ void fragment() {
 	float edge_wobble = (vnoise(wp_xz * 3.2 - vec2(t * 0.2, t * 0.16)) - 0.5) * 0.08;
 	float shore_collar = smoothstep(0.20, 0.03, water_depth_m + edge_wobble) * in_bounds * (1.0 - open_sea_t) * 0.94;
 
-	// Delicate stylized whitewater ribbons along the flowing river
-	float river_streak = river_mask * smoothstep(0.68, 0.86, vnoise(wp_xz * 3.4 + vec2(0.0, -t * 1.65))) * 0.54;
+	// Delicate stylized whitewater ribbons along the flowing river (softened at night to avoid bright white glare!)
+	float river_streak = river_mask * smoothstep(0.68, 0.86, vnoise(wp_xz * 3.4 + vec2(0.0, -t * 1.65))) * mix(0.54, 0.22, night_shimmer);
 
 	// Subtle animated concentric pond ripple rings around ducks & lotus lily pads (inland ponds)
 	float pond_ripple = 0.0;
@@ -148,24 +150,29 @@ void fragment() {
 	}
 
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.4);
-	vec3 final_col = mix(water_col * cloud_shade, foam_color, total_foam);
-	// Soft sky / sunset rose-gold / moonlight reflection sheen at grazing angles
-	final_col = mix(final_col, sky_sheen_color, fresnel * 0.34 * (1.0 - total_foam));
+	// Soften foam color to cool moonlit silver-blue at night so river/shore never blows out to white
+	vec3 effective_foam = mix(foam_color, vec3(0.44, 0.62, 0.82), night_shimmer * 0.68);
+	vec3 final_col = mix(water_col * cloud_shade, effective_foam, total_foam);
+	// Soft sky / sunset rose-gold / serene moonlight reflection sheen at grazing angles
+	float sheen_w = mix(0.34, 0.18, night_shimmer * (0.45 + 0.55 * inland_water));
+	final_col = mix(final_col, sky_sheen_color, fresnel * sheen_w * (1.0 - total_foam));
 
-	// Soft bioluminescent / moonlit river & pond shimmer in Night mode (clean, zero periodic grid!)
+	// Serene moonlit river & pond shimmer in Night mode (soft cobalt-silver glow, zero harsh glare!)
 	vec3 night_emit = vec3(0.0);
 	if (night_shimmer > 0.001) {
-		float shimmer_zone = max(inland_water, coast_shallow * 0.40);
+		float shimmer_zone = max(inland_water, coast_shallow * 0.36);
 		if (shimmer_zone > 0.02) {
-			float moon_wave = 0.5 + 0.5 * sin(wp_xz.x * 1.4 + t * 0.65) * cos(wp_xz.y * 1.7 - t * 0.85);
-			night_emit = vec3(0.12, 0.42, 0.72) * shimmer_zone * (0.12 + 0.16 * moon_wave) * night_shimmer;
+			float moon_wave = 0.5 + 0.5 * sin(wp_xz.x * 1.3 + t * 0.65) * cos(wp_xz.y * 1.6 - t * 0.85);
+			night_emit = vec3(0.08, 0.28, 0.52) * shimmer_zone * (0.10 + 0.12 * moon_wave) * night_shimmer;
 		}
-		night_emit += vec3(0.32, 0.58, 0.88) * fresnel * 0.12 * night_shimmer;
+		night_emit += vec3(0.20, 0.40, 0.68) * fresnel * 0.08 * night_shimmer * (1.0 - inland_water * 0.5);
 	}
 
 	ALBEDO = final_col;
-	EMISSION = foam_color * total_foam * mix(0.05, 0.015, night_shimmer) + night_emit;
-	ROUGHNESS = mix(0.055, 0.50, total_foam);
+	EMISSION = effective_foam * total_foam * mix(0.05, 0.008, night_shimmer) + night_emit;
+	// Soften night-mode river & water specular so moonlit water looks calm and silky instead of white glare
+	float base_rough = mix(0.055, 0.24, night_shimmer * (0.50 + 0.50 * inland_water));
+	ROUGHNESS = mix(base_rough, 0.54, total_foam);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.88, 1.00, fresnel);
+	SPECULAR = mix(mix(0.88, 1.00, fresnel), 0.22, night_shimmer * (0.55 + 0.45 * inland_water));
 }

@@ -132,6 +132,87 @@ internal sealed class WorldBlueprintGeneratorTests
         }
     }
 
+    [Test]
+    public void Showcase24x24EarthContains576UniqueHexesAll24BiomesThreeContinuousRiversAndZeroHumanStructures()
+    {
+        WorldMapBlueprint blueprint = WorldBlueprintGenerator.CreateShowcase24x24MiniatureWorlds();
+        WorldMapBlueprint second = WorldBlueprintGenerator.CreateShowcase24x24MiniatureWorlds();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blueprint.Width, Is.EqualTo(24));
+            Assert.That(blueprint.Height, Is.EqualTo(24));
+            Assert.That(blueprint.ScaleMode, Is.EqualTo(ScaleMode.MiniatureWorldPerHex));
+            Assert.That(blueprint.Tiles, Has.Count.EqualTo(576));
+            Assert.That(blueprint.Tiles, Is.EqualTo(second.Tiles));
+            Assert.That(blueprint.Tiles.Select(static t => t.Coord).Distinct().Count(), Is.EqualTo(576));
+            Assert.That(blueprint.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
+            Assert.That(blueprint.StyleProfile.Id, Is.EqualTo(TinyGladeStylizedProfile.Instance.Id));
+            Assert.That(blueprint.TributaryRivers, Is.Not.Null);
+            Assert.That(blueprint.TributaryRivers!, Has.Count.EqualTo(2));
+        }
+
+        HashSet<BiomeKind> presentBiomes = [.. blueprint.Tiles.Select(static t => t.Biome)];
+        BiomeKind[] expectedBiomes = Enum.GetValues<BiomeKind>();
+        Assert.That(presentBiomes, Is.SupersetOf(expectedBiomes));
+
+        IReadOnlyList<HexCoord>[] allRivers = [blueprint.RiverPath, .. blueprint.TributaryRivers!];
+        var riverLookup = new HashSet<HexCoord>();
+        foreach (IReadOnlyList<HexCoord> river in allRivers)
+        {
+            Assert.That(river, Has.Count.GreaterThanOrEqualTo(12));
+            Assert.That(river.Distinct().Count(), Is.EqualTo(river.Count));
+            for (int i = 0; i < river.Count; i++)
+            {
+                Assert.That(river[i].IsInBounds(24, 24), Is.True);
+                riverLookup.Add(river[i]);
+                if (i > 0)
+                {
+                    int stepDistance = river[i - 1].DistanceTo(river[i]);
+                    Assert.That(stepDistance, Is.EqualTo(1), $"River discontinuity between {river[i - 1]} and {river[i]}.");
+                }
+            }
+        }
+
+        foreach (HexTileBlueprint tile in blueprint.Tiles)
+        {
+            Assert.That(tile.HasRiver, Is.EqualTo(riverLookup.Contains(tile.Coord)));
+        }
+    }
+
+    [Test]
+    public void Showcase24x24KeplerContains576UniqueHexesDistinctGeographyAndZeroHumanStructures()
+    {
+        WorldMapBlueprint earth = WorldBlueprintGenerator.CreateShowcase24x24MiniatureWorlds();
+        WorldMapBlueprint kepler = WorldBlueprintGenerator.CreateShowcase24x24Exoplanet();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(kepler.Width, Is.EqualTo(24));
+            Assert.That(kepler.Height, Is.EqualTo(24));
+            Assert.That(kepler.Tiles, Has.Count.EqualTo(576));
+            Assert.That(kepler.Tiles.Select(static t => t.Coord).Distinct().Count(), Is.EqualTo(576));
+            Assert.That(kepler.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
+            Assert.That(kepler.StyleProfile.Id, Is.EqualTo(ExoplanetWegCProfile.Instance.Id));
+            Assert.That(kepler.Tiles, Is.Not.EqualTo(earth.Tiles));
+            Assert.That(kepler.TributaryRivers, Is.Not.Null);
+            Assert.That(kepler.TributaryRivers!, Has.Count.EqualTo(2));
+        }
+
+        HashSet<BiomeKind> presentBiomes = [.. kepler.Tiles.Select(static t => t.Biome)];
+        Assert.That(presentBiomes, Is.SupersetOf(Enum.GetValues<BiomeKind>()));
+
+        IReadOnlyList<HexCoord>[] allRivers = [kepler.RiverPath, .. kepler.TributaryRivers!];
+        foreach (IReadOnlyList<HexCoord> river in allRivers)
+        {
+            Assert.That(river.Distinct().Count(), Is.EqualTo(river.Count));
+            for (int i = 1; i < river.Count; i++)
+            {
+                Assert.That(river[i - 1].DistanceTo(river[i]), Is.EqualTo(1));
+            }
+        }
+    }
+
     [TestCase(12, 12, 42, ScaleMode.MacroContinent)]
     [TestCase(25, 25, 1337, ScaleMode.MacroContinent)]
     [TestCase(32, 40, 2026, ScaleMode.CloseUpDiorama)]

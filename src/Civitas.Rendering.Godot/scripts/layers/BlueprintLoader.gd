@@ -1,10 +1,12 @@
 extends RefCounted
 
 # Parses canonical C# WorldMapBlueprint JSON (Civitas.Rendering.Contracts),
-# validates AssetManifest provenance, exposes manifest-resolved paths (Single Source of Truth),
-# and loads Blender heightmap + multi-river spline metadata for both 5x5 and 12x12 worlds.
+# validates schemaVersion & AssetManifest provenance, exposes manifest-resolved paths (Single Source of Truth),
+# records hard asset failures for strict capture/startup propagation,
+# and loads package-bound heightmap + coast SDF + multi-river spline metadata (5x5, 12x12, 24x24).
 
-const BLUEPRINT_PATH := "res://data/showcase_12x12_wegC.json"
+const BLUEPRINT_PATH := "res://data/showcase_24x24_wegC.json"
+const SUPPORTED_SCHEMA_VERSION := 1
 
 const BIOME_LABELS := {
 	"ocean": ["Ozean", "Ocean"],
@@ -78,15 +80,19 @@ const RESOURCE_LABELS := {
 }
 
 var world_name: String = ""
-var width: int = 12
-var height: int = 12
+var schema_version: int = 0
+var width: int = 24
+var height: int = 24
 var seed_value: int = 0
 var scale_mode: String = ""
+var heightmap_file: String = ""
+var coast_sdf_file: String = ""
 var style_profile: Dictionary = {}
 var _style_profiles_cache: Dictionary = {} # "tinyglade" / "leckerbissen" -> Dictionary
 var asset_manifest: Array[Dictionary] = []
 var asset_paths_by_id: Dictionary = {} # assetId -> "res://..."
 var asset_licenses_by_id: Dictionary = {} # assetId -> normalized allowed license
+var asset_failures: Array[String] = []
 var tiles: Array[Dictionary] = []
 var tile_map: Dictionary = {} # "q,r" -> Dictionary
 var river_path: Array[Vector2i] = []
@@ -106,24 +112,37 @@ var _hm_data: PackedFloat32Array = PackedFloat32Array()
 
 
 func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
+	clear_asset_failures()
 	var raw_text := FileAccess.get_file_as_string(blueprint_path)
 	if raw_text.is_empty():
-		push_error("[BlueprintLoader] Failed to read blueprint: %s" % blueprint_path)
+		record_asset_failure("[BlueprintLoader] Failed to read blueprint: %s" % blueprint_path)
 		return false
 	if raw_text.unicode_at(0) == 0xFEFF:
 		raw_text = raw_text.substr(1)
 
 	var parsed: Variant = JSON.parse_string(raw_text)
 	if not (parsed is Dictionary):
-		push_error("[BlueprintLoader] Invalid JSON in %s" % blueprint_path)
+		record_asset_failure("[BlueprintLoader] Invalid JSON in %s" % blueprint_path)
 		return false
 
 	var bp: Dictionary = parsed
-	world_name = str(bp.get("name", "Civitas 12x12"))
-	width = int(bp.get("width", 12))
-	height = int(bp.get("height", 12))
+	if not bp.has("schemaVersion"):
+		record_asset_failure("[BlueprintLoader] Missing required schemaVersion in %s" % blueprint_path)
+		return false
+	schema_version = int(bp.get("schemaVersion", -1))
+	if schema_version != SUPPORTED_SCHEMA_VERSION:
+		record_asset_failure("[BlueprintLoader] Unsupported schemaVersion '%d' in %s (expected %d)." % [
+			schema_version, blueprint_path, SUPPORTED_SCHEMA_VERSION
+		])
+		return false
+
+	world_name = str(bp.get("name", "Civitas 24x24"))
+	width = int(bp.get("width", 24))
+	height = int(bp.get("height", 24))
 	seed_value = int(bp.get("seed", 0))
 	scale_mode = str(bp.get("scaleMode", "miniatureWorldPerHex"))
+	heightmap_file = str(bp.get("heightmapFile", "")).strip_edges()
+	coast_sdf_file = str(bp.get("coastSdfFile", "")).strip_edges()
 	style_profile = bp.get("styleProfile", {})
 
 	_style_profiles_cache.clear()
@@ -153,7 +172,8 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 				if not path_arr.is_empty():
 					tributary_paths.append(path_arr)
 
-	_load_heightmap_metadata()
+	if not _load_heightmap_metadata(blueprint_path):
+		return false
 
 	tiles.clear()
 	tile_map.clear()
@@ -192,10 +212,23 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 	return true
 
 
+func clear_asset_failures() -> void:
+	asset_failures.clear()
+
+
+func record_asset_failure(message: String) -> void:
+	asset_failures.append(message)
+	push_error(message)
+
+
+func has_asset_failures() -> bool:
+	return not asset_failures.is_empty()
+
+
 func resolve_asset(asset_id: String) -> String:
 	if asset_paths_by_id.has(asset_id) and asset_licenses_by_id.has(asset_id):
 		return str(asset_paths_by_id[asset_id])
-	push_error("[BlueprintLoader] Strict Asset-Manifest Gate: asset '%s' is missing from validated manifest or lacks an allowed license (CC0 / AuthoredOriginal)." % asset_id)
+	record_asset_failure("[BlueprintLoader] Strict Asset-Manifest Gate: required asset '%s' is missing from validated manifest or lacks an allowed license (CC0 / AuthoredOriginal)." % asset_id)
 	return ""
 
 
@@ -209,7 +242,7 @@ func get_style_profile_for(style_key: String) -> Dictionary:
 	if _style_profiles_cache.has(key):
 		return _style_profiles_cache[key]
 
-	var size_tag := "12x12" if width >= 10 else "5x5"
+	var size_tag := "24x24" if width >= 20 else ("12x12" if width >= 10 else "5x5")
 	var suffix := "wegC" if key == "tinyglade" else "leckerbissen"
 	var sibling_path := "res://data/showcase_%s_%s.json" % [size_tag, suffix]
 	var raw_text := FileAccess.get_file_as_string(sibling_path)
@@ -287,41 +320,84 @@ func _validate_and_load_asset_manifest(bp: Dictionary, blueprint_path: String) -
 	return true
 
 
-func _load_heightmap_metadata() -> void:
-	var hm_json_path := "res://data/terrain_heightmap_12x12.json" if width >= 10 else "res://data/terrain_heightmap.json"
-	var hm_bin_path := "res://data/terrain_heightmap_12x12.bin" if width >= 10 else "res://data/terrain_heightmap.bin"
+func _normalize_package_res_path(raw_path: String) -> String:
+	var p := raw_path.strip_edges().replace("\\", "/")
+	if p.is_empty() or p.contains(".."):
+		return ""
+	if p.begins_with("res://"):
+		return p
+	return "res://" + p.trim_prefix("/")
+
+
+func _load_heightmap_metadata(blueprint_path: String) -> bool:
+	var hm_bin_path := ""
+	var hm_json_path := ""
+
+	if not heightmap_file.is_empty():
+		hm_bin_path = _normalize_package_res_path(heightmap_file)
+		if hm_bin_path.is_empty():
+			record_asset_failure("[BlueprintLoader] Invalid heightmapFile '%s' in %s." % [heightmap_file, blueprint_path])
+			return false
+		if hm_bin_path.ends_with(".bin"):
+			hm_json_path = hm_bin_path.substr(0, hm_bin_path.length() - 4) + ".json"
+		else:
+			hm_json_path = hm_bin_path + ".json"
+	else:
+		# Legacy fallback for blueprints without explicit package heightmapFile
+		hm_bin_path = "res://data/terrain_heightmap_12x12.bin" if width >= 10 else "res://data/terrain_heightmap.bin"
+		hm_json_path = "res://data/terrain_heightmap_12x12.json" if width >= 10 else "res://data/terrain_heightmap.json"
+
+	if not coast_sdf_file.is_empty():
+		var sdf_res := _normalize_package_res_path(coast_sdf_file)
+		if sdf_res.is_empty() or not FileAccess.file_exists(sdf_res):
+			record_asset_failure("[BlueprintLoader] Package coastSdfFile '%s' is invalid or missing for %s." % [coast_sdf_file, blueprint_path])
+			return false
 
 	var meta_text := FileAccess.get_file_as_string(hm_json_path)
-	if not meta_text.is_empty():
-		var meta: Variant = JSON.parse_string(meta_text)
-		if meta is Dictionary:
-			grid_n = int(meta.get("grid_n", 260 if width >= 10 else 220))
-			min_x = float(meta.get("min_x", -42.0 if width >= 10 else -24.0))
-			max_x = float(meta.get("max_x", 42.0 if width >= 10 else 24.0))
-			min_z = float(meta.get("min_z", -38.0 if width >= 10 else -21.0))
-			max_z = float(meta.get("max_z", 38.0 if width >= 10 else 21.0))
-			hex_radius = float(meta.get("hex_radius", 3.20))
-			offset_x = float(meta.get("offset_x", ((width - 1) * 0.5 + 0.25) * sqrt(3.0) * hex_radius))
-			offset_z = float(meta.get("offset_z", ((height - 1) * 0.5) * 1.5 * hex_radius))
-			river_spline.clear()
-			for pt in meta.get("river_spline", []):
+	if meta_text.is_empty():
+		record_asset_failure("[BlueprintLoader] Failed to load heightmap metadata '%s' for %s." % [hm_json_path, blueprint_path])
+		return false
+
+	var meta: Variant = JSON.parse_string(meta_text)
+	if not (meta is Dictionary):
+		record_asset_failure("[BlueprintLoader] Invalid heightmap metadata JSON in '%s'." % hm_json_path)
+		return false
+
+	grid_n = int(meta.get("grid_n", 512 if width >= 20 else (260 if width >= 10 else 220)))
+	min_x = float(meta.get("min_x", -76.0 if width >= 20 else (-42.0 if width >= 10 else -24.0)))
+	max_x = float(meta.get("max_x", 76.0 if width >= 20 else (42.0 if width >= 10 else 24.0)))
+	min_z = float(meta.get("min_z", -66.0 if width >= 20 else (-38.0 if width >= 10 else -21.0)))
+	max_z = float(meta.get("max_z", 66.0 if width >= 20 else (38.0 if width >= 10 else 21.0)))
+	hex_radius = float(meta.get("hex_radius", 3.20))
+	offset_x = float(meta.get("offset_x", ((width - 1) * 0.5 + 0.25) * sqrt(3.0) * hex_radius))
+	offset_z = float(meta.get("offset_z", ((height - 1) * 0.5) * 1.5 * hex_radius))
+	river_spline.clear()
+	for pt in meta.get("river_spline", []):
+		if pt is Array and pt.size() >= 2:
+			river_spline.append(Vector2(float(pt[0]), float(pt[1])))
+	tributary_splines.clear()
+	for sp in meta.get("tributary_splines", []):
+		if sp is Array:
+			var sp_arr := PackedVector2Array()
+			for pt in (sp as Array):
 				if pt is Array and pt.size() >= 2:
-					river_spline.append(Vector2(float(pt[0]), float(pt[1])))
-			tributary_splines.clear()
-			for sp in meta.get("tributary_splines", []):
-				if sp is Array:
-					var sp_arr := PackedVector2Array()
-					for pt in (sp as Array):
-						if pt is Array and pt.size() >= 2:
-							sp_arr.append(Vector2(float(pt[0]), float(pt[1])))
-					if sp_arr.size() >= 2:
-						tributary_splines.append(sp_arr)
+					sp_arr.append(Vector2(float(pt[0]), float(pt[1])))
+			if sp_arr.size() >= 2:
+				tributary_splines.append(sp_arr)
 
 	var f := FileAccess.open(hm_bin_path, FileAccess.READ)
-	if f:
-		var raw := f.get_buffer(f.get_length())
-		_hm_data = raw.to_float32_array()
-		f.close()
+	if f == null:
+		record_asset_failure("[BlueprintLoader] Failed to open heightmap binary '%s' for %s." % [hm_bin_path, blueprint_path])
+		return false
+	var raw := f.get_buffer(f.get_length())
+	_hm_data = raw.to_float32_array()
+	f.close()
+	if _hm_data.size() < grid_n * grid_n:
+		record_asset_failure("[BlueprintLoader] Heightmap '%s' has %d floats, expected %d (%dx%d)." % [
+			hm_bin_path, _hm_data.size(), grid_n * grid_n, grid_n, grid_n
+		])
+		return false
+	return true
 
 
 func hex_to_world(q: int, r: int) -> Vector2:

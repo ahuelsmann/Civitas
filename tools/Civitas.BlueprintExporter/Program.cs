@@ -5,8 +5,13 @@ using Civitas.Rendering.Contracts.World;
 
 TileAssetDescriptor[] manifest5x5 = ShowcaseAssetManifest.CreateCanonical5x5();
 TileAssetDescriptor[] manifest12x12 = ShowcaseAssetManifest.CreateCanonical12x12();
+TileAssetDescriptor[] manifest24x24Earth = ShowcaseAssetManifest.CreateCanonical24x24Earth();
+TileAssetDescriptor[] manifest24x24Kepler = ShowcaseAssetManifest.CreateCanonical24x24Kepler();
 
-if (!ValidateManifest("5x5", manifest5x5) || !ValidateManifest("12x12", manifest12x12))
+if (!ValidateManifest("5x5", manifest5x5) ||
+    !ValidateManifest("12x12", manifest12x12) ||
+    !ValidateManifest("24x24-earth", manifest24x24Earth) ||
+    !ValidateManifest("24x24-kepler", manifest24x24Kepler))
 {
     return 1;
 }
@@ -43,28 +48,56 @@ foreach (string arg in args)
 if (requestedStyle is null && requestedOutput is null && requestedSize is null)
 {
     ExportBlueprint(
+        WorldBlueprintGenerator.CreateShowcase24x24MiniatureWorlds(TinyGladeStylizedProfile.Instance),
+        Path.Combine(defaultDataDir, "showcase_24x24_wegC.json"),
+        manifest24x24Earth,
+        heightmapFile: "data/terrain_heightmap_24x24_earth.bin",
+        coastSdfFile: "data/coast_sdf_24x24_earth.bin");
+    ExportBlueprint(
+        WorldBlueprintGenerator.CreateShowcase24x24Exoplanet(ExoplanetWegCProfile.Instance),
+        Path.Combine(defaultDataDir, "exoplanet_24x24_wegC.json"),
+        manifest24x24Kepler,
+        heightmapFile: "data/terrain_heightmap_24x24_kepler.bin",
+        coastSdfFile: "data/coast_sdf_24x24_kepler.bin");
+    ExportBlueprint(
+        WorldBlueprintGenerator.CreateShowcase24x24MiniatureWorlds(MiniatureWorldsLeckerbissenProfile.Instance),
+        Path.Combine(defaultDataDir, "showcase_24x24_leckerbissen.json"),
+        manifest24x24Earth,
+        heightmapFile: "data/terrain_heightmap_24x24_earth.bin",
+        coastSdfFile: "data/coast_sdf_24x24_earth.bin");
+    ExportBlueprint(
         WorldBlueprintGenerator.CreateShowcase12x12MiniatureWorlds(TinyGladeStylizedProfile.Instance),
         Path.Combine(defaultDataDir, "showcase_12x12_wegC.json"),
-        manifest12x12);
+        manifest12x12,
+        heightmapFile: "data/terrain_heightmap_12x12.bin",
+        coastSdfFile: "data/coast_sdf_12x12.bin");
     ExportBlueprint(
         WorldBlueprintGenerator.CreateShowcase12x12MiniatureWorlds(ExoplanetWegCProfile.Instance) with
         {
             Name = "Kepler-442b — 12x12 Exoplanet (Weg C)",
         },
         Path.Combine(defaultDataDir, "exoplanet_12x12_wegC.json"),
-        manifest12x12);
+        manifest12x12,
+        heightmapFile: "data/terrain_heightmap_12x12.bin",
+        coastSdfFile: "data/coast_sdf_12x12.bin");
     ExportBlueprint(
         WorldBlueprintGenerator.CreateShowcase12x12MiniatureWorlds(MiniatureWorldsLeckerbissenProfile.Instance),
         Path.Combine(defaultDataDir, "showcase_12x12_leckerbissen.json"),
-        manifest12x12);
+        manifest12x12,
+        heightmapFile: "data/terrain_heightmap_12x12.bin",
+        coastSdfFile: "data/coast_sdf_12x12.bin");
     ExportBlueprint(
         WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(TinyGladeStylizedProfile.Instance),
         Path.Combine(defaultDataDir, "showcase_5x5_wegC.json"),
-        manifest5x5);
+        manifest5x5,
+        heightmapFile: "data/terrain_heightmap.bin",
+        coastSdfFile: "data/coast_sdf.bin");
     ExportBlueprint(
         WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(MiniatureWorldsLeckerbissenProfile.Instance),
         Path.Combine(defaultDataDir, "showcase_5x5_leckerbissen.json"),
-        manifest5x5);
+        manifest5x5,
+        heightmapFile: "data/terrain_heightmap.bin",
+        coastSdfFile: "data/coast_sdf.bin");
 
     GalaxyMapBlueprint galaxy = GalaxyBlueprintGenerator.CreateCanonicalCivitasGalaxy();
     string galaxyPath = Path.Combine(defaultDataDir, "galaxy_blueprint.json");
@@ -82,14 +115,20 @@ if (resolvedProfile is null)
 }
 
 bool use5x5 = string.Equals(requestedSize, "5x5", StringComparison.OrdinalIgnoreCase);
+bool use12x12 = string.Equals(requestedSize, "12x12", StringComparison.OrdinalIgnoreCase);
 string styleSuffix = ReferenceEquals(resolvedProfile, TinyGladeStylizedProfile.Instance) ? "wegC" : "leckerbissen";
-string sizePrefix = use5x5 ? "5x5" : "12x12";
+string sizePrefix = use5x5 ? "5x5" : (use12x12 ? "12x12" : "24x24");
 string outputPath = requestedOutput ?? Path.Combine(defaultDataDir, $"showcase_{sizePrefix}_{styleSuffix}.json");
 
 WorldMapBlueprint bp = use5x5
     ? WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(resolvedProfile)
-    : WorldBlueprintGenerator.CreateShowcase12x12MiniatureWorlds(resolvedProfile);
-ExportBlueprint(bp, outputPath, use5x5 ? manifest5x5 : manifest12x12);
+    : (use12x12
+        ? WorldBlueprintGenerator.CreateShowcase12x12MiniatureWorlds(resolvedProfile)
+        : WorldBlueprintGenerator.CreateShowcase24x24MiniatureWorlds(resolvedProfile));
+TileAssetDescriptor[] selectedManifest = use5x5 ? manifest5x5 : (use12x12 ? manifest12x12 : manifest24x24Earth);
+string hmFile = use5x5 ? "data/terrain_heightmap.bin" : (use12x12 ? "data/terrain_heightmap_12x12.bin" : "data/terrain_heightmap_24x24_earth.bin");
+string sdfFile = use5x5 ? "data/coast_sdf.bin" : (use12x12 ? "data/coast_sdf_12x12.bin" : "data/coast_sdf_24x24_earth.bin");
+ExportBlueprint(bp, outputPath, selectedManifest, hmFile, sdfFile);
 return 0;
 
 static bool ValidateManifest(string label, TileAssetDescriptor[] manifest)
@@ -129,16 +168,20 @@ static IGraphicStyleProfile? ResolveProfile(string? styleArg)
 static void ExportBlueprint(
     WorldMapBlueprint blueprint,
     string outputPath,
-    TileAssetDescriptor[] validatedManifest)
+    TileAssetDescriptor[] validatedManifest,
+    string heightmapFile,
+    string coastSdfFile)
 {
     WorldMapBlueprint enriched = blueprint with
     {
         AssetManifest = validatedManifest,
+        HeightmapFile = heightmapFile,
+        CoastSdfFile = coastSdfFile,
     };
 
     WorldBlueprintSerializer.WriteToFile(enriched, outputPath);
     Console.WriteLine(
         $"Exported '{enriched.Name}' ({enriched.Width}x{enriched.Height}, {enriched.Tiles.Count} tiles, " +
         $"river={enriched.RiverPath.Count}, tributaries={enriched.TributaryRivers?.Count ?? 0}, " +
-        $"assets={validatedManifest.Length}, style={enriched.StyleProfile.Id}) -> {outputPath}");
+        $"assets={validatedManifest.Length}, style={enriched.StyleProfile.Id}, hm={heightmapFile}) -> {outputPath}");
 }

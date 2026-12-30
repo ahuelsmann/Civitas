@@ -25,9 +25,9 @@ const PlanetarySystemLayerScript := preload("res://scripts/layers/PlanetarySyste
 const GalaxyMapLayerScript := preload("res://scripts/layers/GalaxyMapLayer.gd")
 const MinimalZoomHudScript := preload("res://scripts/layers/MinimalZoomHud.gd")
 
-const DEFAULT_BLUEPRINT_EARTH := "res://data/showcase_12x12_wegC.json"
-const DEFAULT_BLUEPRINT_KEPLER := "res://data/exoplanet_12x12_wegC.json"
-const DEFAULT_BLUEPRINT_LECKERBISSEN := "res://data/showcase_12x12_leckerbissen.json"
+const DEFAULT_BLUEPRINT_EARTH := "res://data/showcase_24x24_wegC.json"
+const DEFAULT_BLUEPRINT_KEPLER := "res://data/exoplanet_24x24_wegC.json"
+const DEFAULT_BLUEPRINT_LECKERBISSEN := "res://data/showcase_24x24_leckerbissen.json"
 
 const WARMUP_FRAMES := 16
 const SAMPLE_FRAMES := 24
@@ -48,6 +48,7 @@ var _active_planet: String = "earth"
 var _active_system_id: String = "sol"
 var _active_style: String = "tinyglade"
 var _active_time: String = "day"
+var _active_preset_arg: String = "wide"
 var _select_hex_arg: String = ""
 var _show_dev_panel_arg: bool = false
 var _dev_refresh_accum: float = 0.0
@@ -55,7 +56,10 @@ var _smooth_dt_ms: float = 16.6
 var _blueprint_path: String = ""
 var _capture_dir: String = ""
 var _capture_file: String = ""
+var _telemetry_out: String = ""
+var _test_invalid_reload_path: String = ""
 var _auto_quit: bool = false
+var _has_hard_asset_failure: bool = false
 
 var _frame_in_shot: int = 0
 var _last_usec: int = 0
@@ -69,23 +73,25 @@ func _ready() -> void:
 	if not _parse_args():
 		return
 
-	# 1. Build Surface Root (12x12 Weg C Earth / Exoplanet)
+	# 1. Build Surface Root (24x24 Weg C Earth / Exoplanet — 576 miniature worlds)
 	_surface_root = Node3D.new()
 	_surface_root.name = "SurfaceLayerRoot"
 	add_child(_surface_root)
 
 	_loader = BlueprintLoaderScript.new()
 	if not _loader.load_all(_blueprint_path):
-		push_error("[CivitasFrameworkHost] Aborting: failed to load or validate C# blueprint '%s'." % _blueprint_path)
-		if _auto_quit:
-			get_tree().quit(1)
+		_fail_hard_asset_gate("Failed to load or validate C# blueprint '%s'." % _blueprint_path, _loader.asset_failures)
 		return
 
 	_terrain_water = TerrainAndWaterLayerScript.new()
-	_terrain_water.build(_surface_root, _loader)
+	var terrain_ok: bool = _terrain_water.build(_surface_root, _loader)
 
 	_props = MiniatureWorldPropsLayerScript.new()
-	_props.build(_surface_root, _loader)
+	var props_ok: bool = _props.build(_surface_root, _loader)
+
+	if not terrain_ok or not props_ok or _loader.has_asset_failures():
+		_fail_hard_asset_gate("Hard asset failure(s) while building surface '%s'." % _blueprint_path, _loader.asset_failures)
+		return
 
 	_cam_hud = CameraAndHudLayerScript.new()
 	_cam_hud.build(_surface_root, _loader, _terrain_water.terrain_mat, true)
@@ -100,9 +106,7 @@ func _ready() -> void:
 		Callable(self, "_on_galaxy_system_selected"),
 		Callable(self, "_on_galaxy_system_open")
 	):
-		push_error("[CivitasFrameworkHost] Aborting: failed to load C# galaxy_blueprint.json.")
-		if _auto_quit:
-			get_tree().quit(1)
+		_fail_hard_asset_gate("Failed to load C# galaxy_blueprint.json.", ["Missing or invalid galaxy_blueprint.json"])
 		return
 
 	# 3. Build Planetary System Layer (Sol / Kepler / any selected Star System)
@@ -137,14 +141,34 @@ func _ready() -> void:
 
 	var vp_size := get_viewport().get_visible_rect().size
 	_last_usec = Time.get_ticks_usec()
-	print("[Civitas114] Ready | Layer: %s | Planet: %s | System: %s | %dx%d | GPU: %s" % [
+	print("[Civitas114] Ready | Layer: %s | Planet: %s | Map: %dx%d | System: %s | %dx%d | GPU: %s" % [
 		_active_layer,
 		_active_planet,
+		_loader.width,
+		_loader.height,
 		_active_system_id,
 		int(vp_size.x),
 		int(vp_size.y),
 		RenderingServer.get_video_adapter_name(),
 	])
+
+	if not _test_invalid_reload_path.is_empty():
+		var prev_planet := _active_planet
+		var prev_bp := _blueprint_path
+		var prev_loader := _loader
+		var reload_ok: bool = _reload_surface_blueprint_atomic("kepler", "tinyglade", _test_invalid_reload_path)
+		var state_intact: bool = (not reload_ok) and (_active_planet == prev_planet) and (_blueprint_path == prev_bp) and (_loader == prev_loader) and (not bool(_loader.has_asset_failures()))
+		if state_intact:
+			print("[Civitas114] Atomic reload rollback verified: live planet '%s' (%s) remained untouched after failed reload to '%s'." % [
+				_active_planet, _blueprint_path, _test_invalid_reload_path
+			])
+			get_tree().quit(0)
+		else:
+			push_error("[Civitas114] Atomic reload rollback FAILED! reload_ok=%s planet=%s bp=%s" % [
+				str(reload_ok), _active_planet, _blueprint_path
+			])
+			get_tree().quit(1)
+		return
 
 
 func _exit_tree() -> void:
@@ -287,29 +311,48 @@ func _set_surface_active(enabled: bool) -> void:
 
 func _switch_planet(planet_key: String) -> void:
 	var norm := "kepler" if planet_key.strip_edges().to_lower().begins_with("kepler") else "earth"
-	_active_planet = norm
-	_reload_surface_blueprint_if_needed(_active_planet, "tinyglade")
-	_apply_surface_style("tinyglade", _active_planet == "kepler")
+	if not _reload_surface_blueprint_atomic(norm, "tinyglade"):
+		push_error("[CivitasFrameworkHost] Planet switch to '%s' aborted; keeping live planet '%s' untouched." % [norm, _active_planet])
+		return
 	if _active_layer == "surface":
 		_refresh_surface_hud()
 
 
-func _reload_surface_blueprint_if_needed(planet_key: String, style_key: String) -> void:
-	var target_bp := DEFAULT_BLUEPRINT_EARTH
-	if planet_key == "kepler":
-		target_bp = DEFAULT_BLUEPRINT_KEPLER
-	elif style_key == "leckerbissen":
-		target_bp = DEFAULT_BLUEPRINT_LECKERBISSEN
+func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, explicit_bp_path: String = "") -> bool:
+	var target_bp := explicit_bp_path
+	if target_bp.is_empty():
+		target_bp = DEFAULT_BLUEPRINT_EARTH
+		if planet_key == "kepler":
+			target_bp = DEFAULT_BLUEPRINT_KEPLER
+		elif style_key == "leckerbissen":
+			target_bp = DEFAULT_BLUEPRINT_LECKERBISSEN
 
 	if target_bp == _blueprint_path:
-		return
+		_active_planet = planet_key
+		_apply_surface_style(style_key, _active_planet == "kepler")
+		return true
 
-	if not _loader.load_all(target_bp):
-		push_error("[CivitasFrameworkHost] Failed to reload surface blueprint '%s'." % target_bp)
-		return
-	_blueprint_path = target_bp
+	# Stage & validate completely in an isolated BlueprintLoader + detached Node3D before touching live state!
+	var staged_loader: RefCounted = BlueprintLoaderScript.new()
+	if not staged_loader.load_all(target_bp):
+		push_error("[CivitasFrameworkHost] Atomic reload staging failed for '%s'; live scene preserved." % target_bp)
+		return false
 
-	# Rebuild surface geometry & props cleanly from the newly loaded planet blueprint
+	var staged_root := Node3D.new()
+	staged_root.name = "SurfaceStagedRoot"
+	var staged_terrain: RefCounted = TerrainAndWaterLayerScript.new()
+	var staged_terrain_ok: bool = staged_terrain.build(staged_root, staged_loader)
+	var staged_props: RefCounted = MiniatureWorldPropsLayerScript.new()
+	var staged_props_ok: bool = staged_props.build(staged_root, staged_loader)
+
+	if not staged_terrain_ok or not staged_props_ok or staged_loader.has_asset_failures():
+		push_error("[CivitasFrameworkHost] Atomic reload asset validation failed for '%s'; live scene preserved." % target_bp)
+		staged_terrain.cleanup()
+		staged_props.cleanup()
+		staged_root.free()
+		return false
+
+	# Full success — atomically swap live surface geometry, loader, active planet, and style!
 	if _wegC:
 		_wegC.detach(_surface_root, _cam_hud.cam if _cam_hud else null)
 		_wegC = null
@@ -326,17 +369,22 @@ func _reload_surface_blueprint_if_needed(planet_key: String, style_key: String) 
 			continue
 		child.queue_free()
 
-	_terrain_water = TerrainAndWaterLayerScript.new()
-	_terrain_water.build(_surface_root, _loader)
+	for staged_child in staged_root.get_children():
+		staged_root.remove_child(staged_child)
+		_surface_root.add_child(staged_child)
+	staged_root.free()
 
-	_props = MiniatureWorldPropsLayerScript.new()
-	_props.build(_surface_root, _loader)
+	_loader = staged_loader
+	_terrain_water = staged_terrain
+	_props = staged_props
+	_blueprint_path = target_bp
+	_active_planet = planet_key
 
 	if _cam_hud:
-		_cam_hud._loader = _loader
-		_cam_hud._terrain_mat = _terrain_water.terrain_mat
-		_cam_hud._selected_tile = {}
-		_cam_hud.refresh_hud()
+		_cam_hud.reconfigure_for_loader(_loader, _terrain_water.terrain_mat)
+
+	_apply_surface_style(style_key, _active_planet == "kepler")
+	return true
 
 
 func _toggle_hex_grid() -> void:
@@ -476,7 +524,10 @@ func _refresh_surface_hud() -> void:
 	if _zoom_hud == null:
 		return
 	var style_tag := "LECKERBISSEN" if _active_style == "leckerbissen" else "WEG C"
-	var title := "KEPLER-442B — 12x12 EXOPLANET (%s)" % style_tag if _active_planet == "kepler" else "ERDE — 12x12 PLANETEN-OBERFLÄCHE (%s)" % style_tag
+	var map_w: int = _loader.width if _loader else 24
+	var map_h: int = _loader.height if _loader else 24
+	var tile_count: int = map_w * map_h
+	var title := "KEPLER-442B — %dx%d EXOPLANET (%s)" % [map_w, map_h, style_tag] if _active_planet == "kepler" else "ERDE — %dx%d PLANETEN-OBERFLÄCHE (%s)" % [map_w, map_h, style_tag]
 	var grid_on: bool = bool(_cam_hud.hex_grid_enabled) if _cam_hud else false
 	_zoom_hud.set_layer_state("surface", _active_planet, title, grid_on, _active_time)
 
@@ -484,7 +535,7 @@ func _refresh_surface_hud() -> void:
 		_on_surface_hex_selected(_cam_hud._selected_tile)
 	else:
 		var planet_name := "Kepler-442b (Exoplanet)" if _active_planet == "kepler" else "Erde (Sol-System)"
-		var desc := "144 Miniatur-Welten (12x12 Weg C). Klicke ein Hex für Biom-Details oder wechsle oben die Zoom-Ebene."
+		var desc := "%d Miniatur-Welten (%dx%d Weg C). Klicke ein Hex für Biom-Details oder wechsle oben die Zoom-Ebene." % [tile_count, map_w, map_h]
 		_zoom_hud.set_inspector(planet_name, desc, "Zurück ins Planetensystem")
 
 
@@ -534,9 +585,10 @@ func _on_system_planet_selected(planet: Dictionary) -> void:
 
 func _on_system_planet_land(planet: Dictionary) -> void:
 	var surf_id := str(planet.get("surfaceBlueprintId", "earth"))
-	_active_planet = "kepler" if surf_id == "kepler" else "earth"
-	_reload_surface_blueprint_if_needed(_active_planet, "tinyglade")
-	_apply_surface_style("tinyglade", _active_planet == "kepler")
+	var target_planet := "kepler" if surf_id == "kepler" else "earth"
+	if not _reload_surface_blueprint_atomic(target_planet, "tinyglade"):
+		push_error("[CivitasFrameworkHost] Landing on '%s' aborted; surface reload failed." % target_planet)
+		return
 	_switch_layer("surface")
 
 
@@ -577,29 +629,54 @@ func _on_inspector_action() -> void:
 
 
 func _parse_args() -> bool:
-	for arg in OS.get_cmdline_user_args():
+	var user_args := OS.get_cmdline_user_args()
+	var idx := 0
+	while idx < user_args.size():
+		var arg := user_args[idx]
 		if arg.begins_with("--capture-dir="):
 			_capture_dir = arg.substr("--capture-dir=".length()).strip_edges()
 		elif arg.begins_with("--capture-file="):
 			_capture_file = arg.substr("--capture-file=".length()).strip_edges()
+		elif arg.begins_with("--capture-out="):
+			var full_out := arg.substr("--capture-out=".length()).strip_edges()
+			_capture_dir = full_out.get_base_dir()
+			_capture_file = full_out.get_file()
+		elif arg == "--capture-out" and idx + 1 < user_args.size():
+			idx += 1
+			var full_out := user_args[idx].strip_edges()
+			_capture_dir = full_out.get_base_dir()
+			_capture_file = full_out.get_file()
+		elif arg.begins_with("--telemetry-out="):
+			_telemetry_out = arg.substr("--telemetry-out=".length()).strip_edges()
+		elif arg == "--telemetry-out" and idx + 1 < user_args.size():
+			idx += 1
+			_telemetry_out = user_args[idx].strip_edges()
 		elif arg.begins_with("--layer="):
 			_active_layer = arg.substr("--layer=".length()).strip_edges().to_lower()
 		elif arg.begins_with("--planet="):
 			_active_planet = arg.substr("--planet=".length()).strip_edges().to_lower()
+		elif arg == "--planet" and idx + 1 < user_args.size():
+			idx += 1
+			_active_planet = user_args[idx].strip_edges().to_lower()
 		elif arg.begins_with("--system="):
 			_active_system_id = arg.substr("--system=".length()).strip_edges().to_lower()
 		elif arg.begins_with("--style="):
 			_active_style = arg.substr("--style=".length()).strip_edges().to_lower()
 		elif arg.begins_with("--time="):
 			_active_time = arg.substr("--time=".length()).strip_edges().to_lower()
+		elif arg.begins_with("--preset="):
+			_active_preset_arg = arg.substr("--preset=".length()).strip_edges().to_lower()
 		elif arg.begins_with("--select-hex="):
 			_select_hex_arg = arg.substr("--select-hex=".length()).strip_edges()
 		elif arg == "--dev-panel":
 			_show_dev_panel_arg = true
 		elif arg.begins_with("--blueprint="):
 			_blueprint_path = arg.substr("--blueprint=".length()).strip_edges()
+		elif arg.begins_with("--test-invalid-reload="):
+			_test_invalid_reload_path = arg.substr("--test-invalid-reload=".length()).strip_edges()
 		elif arg == "--auto-quit":
 			_auto_quit = true
+		idx += 1
 
 	if _active_planet != "kepler":
 		_active_planet = "earth"
@@ -626,12 +703,83 @@ func _parse_args() -> bool:
 	return true
 
 
+func _fail_hard_asset_gate(summary: String, failures: Array) -> void:
+	_has_hard_asset_failure = true
+	push_error("[CivitasFrameworkHost] HARD ASSET FAILURE: %s" % summary)
+	for msg in failures:
+		push_error("  - %s" % str(msg))
+	if _auto_quit or not _telemetry_out.is_empty():
+		_write_telemetry_file("", 0.0, 0.0, 0, 0.0, 1, failures)
+	if _auto_quit:
+		get_tree().quit(1)
+
+
+func _resolve_telemetry_path(capture_out_path: String) -> String:
+	if not _telemetry_out.is_empty():
+		return _telemetry_out
+	if capture_out_path.is_empty():
+		return ""
+	var stem := capture_out_path.get_basename()
+	return stem + ".telemetry.json"
+
+
+func _write_telemetry_file(
+	capture_out_path: String,
+	fps: float,
+	avg_ms: float,
+	avg_dc: int,
+	vram_mb: float,
+	exit_status: int,
+	failures: Array
+) -> void:
+	var tel_path := _resolve_telemetry_path(capture_out_path)
+	if tel_path.is_empty():
+		return
+	var vp := get_viewport()
+	var vp_size := vp.get_visible_rect().size if vp else Vector2.ZERO
+	var res_scale := float(vp.scaling_3d_scale) if vp else 1.0
+	var payload := {
+		"captureFile": capture_out_path,
+		"layer": _active_layer,
+		"planet": _active_planet,
+		"system": _active_system_id,
+		"style": _active_style,
+		"timeOfDay": _active_time,
+		"preset": _active_preset_arg,
+		"mapWidth": _loader.width if _loader else 0,
+		"mapHeight": _loader.height if _loader else 0,
+		"tileCount": _loader.tiles.size() if _loader else 0,
+		"width": int(vp_size.x),
+		"height": int(vp_size.y),
+		"resolutionScale": snappedf(res_scale, 0.001),
+		"fps": snappedf(fps, 0.1),
+		"avgFrameMs": snappedf(avg_ms, 0.01),
+		"drawCalls": avg_dc,
+		"vramMb": snappedf(vram_mb, 0.1),
+		"gpu": RenderingServer.get_video_adapter_name(),
+		"exitStatus": exit_status,
+		"assetFailures": failures,
+	}
+	var parent_dir := tel_path.get_base_dir()
+	if not parent_dir.is_empty():
+		DirAccess.make_dir_recursive_absolute(parent_dir)
+	var f := FileAccess.open(tel_path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(payload, "  ") + "\n")
+		f.close()
+
+
 func _step_single_capture(dt_ms: float) -> void:
+	if _has_hard_asset_failure:
+		_captured_done = true
+		get_tree().quit(1)
+		return
+
 	if _frame_in_shot == 0:
 		if _active_layer == "surface" and _cam_hud:
-			_cam_hud.apply_preset("wide", true)
+			_cam_hud.apply_preset(_active_preset_arg, true)
 			if _wegC:
-				_wegC.update_dof_for_shot("wide")
+				_wegC.update_dof_for_shot(_active_preset_arg)
 		_frame_times_ms.clear()
 		_draw_call_samples.clear()
 
@@ -647,7 +795,7 @@ func _step_single_capture(dt_ms: float) -> void:
 			match _active_layer:
 				"galaxy": fname = "civitas3-114-galaxy-moo"
 				"system": fname = "civitas3-114-system-%s" % _active_system_id
-				_: fname = "civitas3-114-surface-%s" % ("exoplanet" if _active_planet == "kepler" else "earth")
+				_: fname = "civitas3-113-24x24-%s" % ("kepler" if _active_planet == "kepler" else "earth")
 		if not fname.ends_with(".png"):
 			fname += ".png"
 
@@ -656,6 +804,7 @@ func _step_single_capture(dt_ms: float) -> void:
 		var save_err := img.save_png(out_path)
 		if save_err != OK:
 			push_error("[CivitasFrameworkHost] Failed to save PNG '%s' (err=%d)." % [out_path, save_err])
+			_write_telemetry_file(out_path, 0.0, 0.0, 0, 0.0, 1, ["Failed to save PNG"])
 			get_tree().quit(1)
 			return
 
@@ -674,6 +823,8 @@ func _step_single_capture(dt_ms: float) -> void:
 
 		var vram_mb := float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) / (1024.0 * 1024.0)
 		var vp_size := get_viewport().get_visible_rect().size
+
+		_write_telemetry_file(out_path, fps, avg_ms, avg_dc, vram_mb, 0, [])
 
 		print("[Civitas114] Captured %s | %dx%d | %.1f FPS (%.2f ms) | %d draw calls | VRAM %.1f MB" % [
 			fname, int(vp_size.x), int(vp_size.y), fps, avg_ms, avg_dc, vram_mb
