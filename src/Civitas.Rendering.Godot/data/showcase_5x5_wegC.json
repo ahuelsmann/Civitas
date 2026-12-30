@@ -1,0 +1,745 @@
+﻿{
+  "name": "Living Miniature Worlds 5x5 Showcase",
+  "width": 5,
+  "height": 5,
+  "seed": 11505,
+  "scaleMode": "miniatureWorldPerHex",
+  "styleProfile": {
+    "id": "tinyglade-stylized",
+    "displayName": "Tiny Glade Stylized (Weg C)",
+    "description": "Warm -32 degree ivory-gold morning sun, soft sky-blue/lavender shadow bounce, matte-velvet pastel-earthy miniature palette, glassy pastel-turquoise SSR water with concentric white wave rings, subtle Tilt-Shift DoF, and delicate warm bloom.",
+    "lighting": {
+      "sunElevationDegrees": -32,
+      "sunAzimuthDegrees": 138,
+      "sunColor": {
+        "r": 1,
+        "g": 0.95,
+        "b": 0.85,
+        "a": 1
+      },
+      "sunIntensity": 1.62,
+      "shadowColor": {
+        "r": 0.56,
+        "g": 0.68,
+        "b": 0.96,
+        "a": 1
+      },
+      "ambientColor": {
+        "r": 0.62,
+        "g": 0.72,
+        "b": 0.94,
+        "a": 1
+      },
+      "ambientIntensity": 0.38,
+      "exposure": 0.96,
+      "warmthBias": 0.14
+    },
+    "water": {
+      "shallowColor": {
+        "r": 0.28,
+        "g": 0.8,
+        "b": 0.76,
+        "a": 1
+      },
+      "deepColor": {
+        "r": 0.1,
+        "g": 0.38,
+        "b": 0.62,
+        "a": 1
+      },
+      "foamColor": {
+        "r": 0.97,
+        "g": 0.99,
+        "b": 1,
+        "a": 0.92
+      },
+      "enableCaustics": true,
+      "causticsIntensity": 0.42,
+      "waveAmplitude": 0.06,
+      "clarity": 0.88,
+      "organicCoastlineBlend": 0.92
+    },
+    "atmosphere": {
+      "horizonFogColor": {
+        "r": 0.8,
+        "g": 0.88,
+        "b": 0.94,
+        "a": 1
+      },
+      "fogDensity": 0.009,
+      "enableDriftingCloudShadows": true,
+      "cloudShadowOpacity": 0.14,
+      "cloudDriftSpeed": 0.24,
+      "bloomIntensity": 0.16,
+      "saturationBoost": 1.14
+    }
+  },
+  "tiles": [
+    {
+      "coord": {
+        "q": 0,
+        "r": 0
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 0
+      },
+      "biome": "snowGlacier",
+      "elevation": "l3Alpine",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 1.35,
+      "rotationDegrees": 60
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 0
+      },
+      "biome": "alpineMountain",
+      "elevation": "l3Alpine",
+      "resource": "marble",
+      "hasRiver": true,
+      "humanStructureCount": 0,
+      "heightOffset": 1.55,
+      "rotationDegrees": 120
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 0
+      },
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.72,
+      "rotationDegrees": 180
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 0
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 1
+      },
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.68,
+      "rotationDegrees": 240
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 1
+      },
+      "biome": "goldHill",
+      "elevation": "l2Highland",
+      "resource": "goldOre",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.85,
+      "rotationDegrees": 300
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 1
+      },
+      "biome": "oakForest",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": true,
+      "humanStructureCount": 0,
+      "heightOffset": 0.56,
+      "rotationDegrees": 60
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 1
+      },
+      "biome": "birchForest",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.36,
+      "rotationDegrees": 120
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 1
+      },
+      "biome": "rockyMesa",
+      "elevation": "l2Highland",
+      "resource": "copperIron",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.9,
+      "rotationDegrees": 180
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 2
+      },
+      "biome": "wineHills",
+      "elevation": "l2Highland",
+      "resource": "wildWine",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.74,
+      "rotationDegrees": 0
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 2
+      },
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.28,
+      "rotationDegrees": 60
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 2
+      },
+      "biome": "crystalPond",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": true,
+      "humanStructureCount": 0,
+      "heightOffset": 0.16,
+      "rotationDegrees": 120
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 2
+      },
+      "biome": "mistySwamp",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.14,
+      "rotationDegrees": 240
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 2
+      },
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.3,
+      "rotationDegrees": 300
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 3
+      },
+      "biome": "oakForest",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.34,
+      "rotationDegrees": 180
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 3
+      },
+      "biome": "goldenWheat",
+      "elevation": "l1Lowland",
+      "resource": "wildWheat",
+      "hasRiver": true,
+      "humanStructureCount": 0,
+      "heightOffset": 0.24,
+      "rotationDegrees": 240
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 3
+      },
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.32,
+      "rotationDegrees": 0
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 3
+      },
+      "biome": "desertOasis",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.2,
+      "rotationDegrees": 60
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 3
+      },
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.28,
+      "rotationDegrees": 120
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 4
+      },
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
+      "resource": "coralFish",
+      "hasRiver": true,
+      "humanStructureCount": 0,
+      "heightOffset": 0.1,
+      "rotationDegrees": 300
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 4
+      },
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": true,
+      "humanStructureCount": 0,
+      "heightOffset": 0.18,
+      "rotationDegrees": 0
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 4
+      },
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
+      "resource": "coralFish",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.1,
+      "rotationDegrees": 60
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0
+    }
+  ],
+  "riverPath": [
+    {
+      "q": 2,
+      "r": 0
+    },
+    {
+      "q": 2,
+      "r": 1
+    },
+    {
+      "q": 2,
+      "r": 2
+    },
+    {
+      "q": 1,
+      "r": 3
+    },
+    {
+      "q": 1,
+      "r": 4
+    },
+    {
+      "q": 0,
+      "r": 4
+    }
+  ],
+  "schemaVersion": 1,
+  "assetManifest": [
+    {
+      "assetId": "terrain-5x5-mesh",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/glb/terrain_leckerbissen_5x5.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-oak-tree-a",
+      "biome": "oakForest",
+      "relativePath": "assets/glb/tree_stylized_oak_a.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-oak-tree-b",
+      "biome": "oakForest",
+      "relativePath": "assets/glb/tree_stylized_oak_b.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-birch-tree",
+      "biome": "birchForest",
+      "relativePath": "assets/glb/tree_stylized_birch.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-pine-tree",
+      "biome": "pineTaiga",
+      "relativePath": "assets/glb/tree_stylized_pine.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-jungle-canopy",
+      "biome": "tropicalJungle",
+      "relativePath": "assets/glb/jungle_canopy_tree.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-swamp-willow",
+      "biome": "mistySwamp",
+      "relativePath": "assets/glb/swamp_willow.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-palm-tropical",
+      "biome": "desertOasis",
+      "relativePath": "assets/glb/palm_tropical.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-wheat-clump",
+      "biome": "goldenWheat",
+      "relativePath": "assets/glb/wheat_stalk_clump.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-wildflower-a",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/glb/wildflower_clump_a.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-wildflower-b",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/glb/wildflower_clump_b.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-grapevine",
+      "biome": "wineHills",
+      "relativePath": "assets/glb/wild_grapevine.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-gold-crystal",
+      "biome": "goldHill",
+      "relativePath": "assets/glb/gold_crystal_rock.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-glacier-spire",
+      "biome": "snowGlacier",
+      "relativePath": "assets/glb/glacier_ice_spire.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-lilypad-lotus",
+      "biome": "crystalPond",
+      "relativePath": "assets/glb/lilypad_lotus.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-cattail-reed",
+      "biome": "mistySwamp",
+      "relativePath": "assets/glb/cattail_reed.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-boulder-mossy",
+      "biome": "alpineMountain",
+      "relativePath": "assets/glb/boulder_mossy_lod.glb",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-boulder-namaqualand",
+      "biome": "rockyMesa",
+      "relativePath": "assets/glb/namaqualand_boulder_02.glb",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-coast-rocks-01",
+      "biome": "coastalCove",
+      "relativePath": "assets/glb/coast_rocks_01.glb",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-coast-rocks-02",
+      "biome": "coastalCove",
+      "relativePath": "assets/glb/coast_rocks_02.glb",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-fern-lod",
+      "biome": "tropicalJungle",
+      "relativePath": "assets/glb/fern_02_lod.glb",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-leaf-oak",
+      "biome": "oakForest",
+      "relativePath": "assets/textures/painterly/leaf_cluster_oak.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-leaf-birch",
+      "biome": "birchForest",
+      "relativePath": "assets/textures/painterly/leaf_cluster_birch.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-leaf-pine",
+      "biome": "pineTaiga",
+      "relativePath": "assets/textures/painterly/leaf_cluster_pine.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-bark-oak",
+      "biome": "oakForest",
+      "relativePath": "assets/textures/painterly/bark_stylized.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-bark-birch",
+      "biome": "birchForest",
+      "relativePath": "assets/textures/painterly/bark_birch_stylized.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    }
+  ]
+}

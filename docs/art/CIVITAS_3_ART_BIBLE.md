@@ -1,14 +1,16 @@
-# Civitas 3 — Art Bible & Visual Quality Gate (`Civitas #107`)
+# Civitas 3 — Art Bible & Visual Quality Gate (`Civitas #107` / `#115`)
 
-**Identity:** *Sunlit Cartographic Diorama*  
-**Status:** Binding Studio Standard (AGENTSflow 4 · Zero Procedural Placeholders)
+**Primary Approved Art Direction (2026-12-30):** **Weg C — *Tiny Glade / Bad North / Dorfromantik* Immaculate Matte-Velvet Miniature Worlds** (`TinyGladeStylizedProfile`, default in `GraphicStyleProfiles`)  
+**Status:** Maintainer-Approved Binding Studio Standard (AGENTSflow 4 · Zero Procedural Placeholders)
 
 ---
 
-## 1. Visual Identity & Positioning
-Civitas 3 owns a **warmer, cleaner, silhouette-first aesthetic**:
-- **Versus *Civ 7*:** Avoids muddy, desaturated grey-brown ground clutter in favor of crisp strategic legibility, warm golden raking sunlight against cool indigo shadows, and deep bathymetric oceans.
-- **Versus *Humankind 2*:** Shares respect for sweeping geological silhouettes, multi-level elevation terraces, and miniature diorama scale, while keeping a warmer, painterly-clean cartographic palette.
+## 1. Visual Identity & Positioning (Weg C — Official Civitas 3 Direction)
+Following the 3-way visual benchmark (`Weg A` photorealistic PBR, `Weg B` AI-3D props, `Weg C` stylized miniature worlds), the maintainer officially approved **Weg C (*Tiny Glade / Bad North / Dorfromantik* Immaculate Matte-Velvet Miniature Worlds)** on **2026-12-30** as the primary Civitas 3 visual identity:
+- **Lighting & Atmosphere (`TinyGladeStylizedProfile`):** Warm `-32°` ivory-gold late-spring morning key sun (`138°` azimuth, `1.62` energy), soft sky-blue/lavender ambient shadow bounce (zero muddy dark brown shadows), AgX tonemapping (`0.96` exposure), tactile soft SSAO + SSIL color bleed, subtle Tilt-Shift miniature Depth-of-Field, drifting opaque storybook clouds, floating golden pollen motes, and delicate warm bloom (`0.16` intensity).
+- **Material & Color Cohesion:** Unified matte-velvet pastel-earthy palette across terrain, foliage, barks, wildflowers, wheat, vineyards, and boulders — high strategic silhouette legibility at both macro and tactical zoom.
+- **Water & Coastlines:** Glassy pastel-turquoise Forward+ SSR water with concentric white wave rings, shallow-to-deep bathymetry, subtle caustics, and organic coastline blending (zero hex stair-stepping).
+- **Versus *Civ 7* & *Humankind 2*:** Avoids muddy desaturated ground clutter in favor of cozy, luminous, immediately readable living miniature dioramas.
 - **Pure Untouched Nature First:** Planetary terrain slices are validated as pure natural worlds (`human_structures = 0`) before settlements or units are layered on top.
 
 ## 2. Three-Tier Zoom North Stars

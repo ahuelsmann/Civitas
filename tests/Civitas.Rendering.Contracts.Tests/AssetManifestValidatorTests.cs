@@ -112,4 +112,31 @@ internal sealed class AssetManifestValidatorTests
             Assert.That(dupResult.Errors, Has.Some.Contains("Duplicate AssetId"));
         }
     }
+
+    [Test]
+    public void CanonicalShowcaseAssetManifestPassesValidationAndRoundTripsInBlueprint()
+    {
+        TileAssetDescriptor[] manifest = ShowcaseAssetManifest.CreateCanonical5x5();
+        AssetValidationResult validation = AssetManifestValidator.Validate(manifest);
+
+        WorldMapBlueprint blueprint = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds() with
+        {
+            AssetManifest = manifest,
+        };
+
+        string json = WorldBlueprintSerializer.ToJson(blueprint);
+        WorldMapBlueprint restored = WorldBlueprintSerializer.FromJson(json);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(validation.IsValid, Is.True);
+            Assert.That(validation.Errors, Is.Empty);
+            Assert.That(manifest, Has.Length.GreaterThanOrEqualTo(20));
+            Assert.That(manifest.All(a => !a.IsProceduralPlaceholder), Is.True);
+            Assert.That(json, Does.Contain("\"assetManifest\""));
+            Assert.That(json, Does.Contain("\"isProceduralPlaceholder\": false"));
+            Assert.That(restored.AssetManifest, Is.Not.Null);
+            Assert.That(restored.AssetManifest, Has.Count.EqualTo(manifest.Length));
+        }
+    }
 }

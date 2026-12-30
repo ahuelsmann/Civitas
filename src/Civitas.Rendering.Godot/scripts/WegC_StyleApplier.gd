@@ -1,0 +1,469 @@
+extends RefCounted
+
+# Civitas #115 Weg C — Immaculate Reduced Art Style (Tiny Glade / Bad North / Dorfromantik)
+# Pass 2: True sRGB->Linear Color passing for rich matte-velvet pastel-earthy cohesion,
+# sculpted cozy late-spring morning sunlight (-32 deg) + soft sky-blue/lavender shadow bounce,
+# subtle tilt-shift miniature DoF, drifting opaque matte clouds, golden pollen motes,
+# and iGPU-optimized >= 30 FPS performance!
+
+const BlueprintLoader := preload("res://scripts/layers/BlueprintLoader.gd")
+
+var sun: DirectionalLight3D
+var sky_fill: DirectionalLight3D
+var world_env: WorldEnvironment
+var cam_attrs: CameraAttributesPractical
+
+var _clouds: Array[Dictionary] = []
+var _pollen_mm: MultiMesh
+var _pollen_seeds: Array[Dictionary] = []
+
+
+func build_environment(parent: Node3D) -> void:
+	# 1. Soft, Luminous Late-Spring Morning Sunlight (-32 deg, warm ivory-gold)
+	sun = DirectionalLight3D.new()
+	sun.name = "WegC_SpringMorningSun"
+	sun.light_color = Color(1.0, 0.95, 0.85)
+	sun.light_energy = 1.62
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 54.0
+	sun.shadow_bias = 0.025
+	sun.shadow_normal_bias = 0.68
+	sun.shadow_blur = 1.65
+	sun.rotation_degrees = Vector3(-32.0, 138.0, 0.0)
+	parent.add_child(sun)
+
+	# 2. Soft Sky-Blue / Lavender Ambient Shadow Bounce (ZERO harsh muddy dark brown shadows!)
+	sky_fill = DirectionalLight3D.new()
+	sky_fill.name = "WegC_LavenderSkyBounce"
+	sky_fill.light_color = Color(0.56, 0.68, 0.96)
+	sky_fill.light_energy = 0.28
+	sky_fill.shadow_enabled = false
+	sky_fill.rotation_degrees = Vector3(-52.0, -42.0, 0.0)
+	parent.add_child(sky_fill)
+
+	# 3. Serene Pastel Late-Spring Sky & Forward+ SSIL + SSAO + SSR + Delicate Golden Bloom
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.32, 0.58, 0.88)
+	sky_mat.sky_horizon_color = Color(0.92, 0.90, 0.84)
+	sky_mat.ground_bottom_color = Color(0.18, 0.44, 0.62)
+	sky_mat.ground_horizon_color = Color(0.68, 0.82, 0.90)
+	sky_mat.sun_angle_max = 20.0
+	sky_mat.sun_curve = 0.16
+
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_color = Color(0.62, 0.72, 0.94)
+	env.ambient_light_sky_contribution = 0.65
+	env.ambient_light_energy = 0.38
+
+	# Clean AgX Tonemapping with rich velvety color depth
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 0.96
+	env.tonemap_white = 6.0
+
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.00
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.14
+
+	# Tactile soft SSAO (cozy miniature contact shadows, never muddy!)
+	env.ssao_enabled = true
+	env.ssao_radius = 0.92
+	env.ssao_intensity = 1.15
+	env.ssao_power = 1.30
+
+	# Soft Indirect Bounce (SSIL) for Tiny Glade color bleed!
+	env.ssil_enabled = true
+	env.ssil_radius = 1.65
+	env.ssil_intensity = 0.46
+
+	# Lightweight crisp SSR for glassy pastel water reflections (12 steps -> >= 30 FPS on iGPU!)
+	env.ssr_enabled = true
+	env.ssr_max_steps = 12
+	env.ssr_fade_in = 0.16
+	env.ssr_fade_out = 1.50
+	env.ssr_depth_tolerance = 0.32
+
+	# Delicate warm golden bloom ONLY on sunlit water sparkles, snow peaks & blossoms!
+	env.glow_enabled = true
+	env.glow_intensity = 0.16
+	env.glow_strength = 0.66
+	env.glow_bloom = 0.10
+	env.glow_hdr_threshold = 1.05
+	env.glow_hdr_scale = 1.5
+
+	# Soft pastel sky-mist horizon fade well beyond the 5x5 island
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color(0.80, 0.88, 0.94)
+	env.fog_light_energy = 0.96
+	env.fog_depth_begin = 98.0
+	env.fog_depth_end = 300.0
+	env.fog_depth_curve = 1.38
+
+	world_env = WorldEnvironment.new()
+	world_env.name = "WegC_WorldEnvironment"
+	world_env.environment = env
+	parent.add_child(world_env)
+
+
+func attach_tilt_shift_dof(cam: Camera3D) -> void:
+	cam_attrs = CameraAttributesPractical.new()
+	cam_attrs.exposure_multiplier = 1.0
+	cam_attrs.dof_blur_far_enabled = true
+	cam_attrs.dof_blur_far_distance = 50.0
+	cam_attrs.dof_blur_far_transition = 28.0
+	cam_attrs.dof_blur_near_enabled = true
+	cam_attrs.dof_blur_near_distance = 22.0
+	cam_attrs.dof_blur_near_transition = 11.0
+	cam_attrs.dof_blur_amount = 0.068
+	cam.attributes = cam_attrs
+
+
+func update_dof_for_shot(preset_name: String) -> void:
+	if cam_attrs == null:
+		return
+	if preset_name == "close":
+		cam_attrs.dof_blur_far_enabled = true
+		cam_attrs.dof_blur_far_distance = 28.0
+		cam_attrs.dof_blur_far_transition = 17.0
+		cam_attrs.dof_blur_near_enabled = true
+		cam_attrs.dof_blur_near_distance = 11.5
+		cam_attrs.dof_blur_near_transition = 6.5
+		cam_attrs.dof_blur_amount = 0.062
+	else:
+		cam_attrs.dof_blur_far_enabled = true
+		cam_attrs.dof_blur_far_distance = 49.0
+		cam_attrs.dof_blur_far_transition = 26.0
+		cam_attrs.dof_blur_near_enabled = true
+		cam_attrs.dof_blur_near_distance = 23.0
+		cam_attrs.dof_blur_near_transition = 10.5
+		cam_attrs.dof_blur_amount = 0.065
+
+
+func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: RefCounted) -> void:
+	# 1. Swap Terrain Shader -> Weg C Matte-Velvet Stylized Terrain (hex grid OFF by default!)
+	if terrain_water and terrain_water.terrain_mat:
+		var tmat: ShaderMaterial = terrain_water.terrain_mat
+		tmat.shader = load("res://shaders/wegC_terrain.gdshader")
+		tmat.set_shader_parameter("hex_grid_alpha", 0.0)
+		tmat.set_shader_parameter("cloud_shadow_opacity", 0.14)
+		tmat.set_shader_parameter("cloud_drift_speed", 0.24)
+		tmat.set_shader_parameter("caustics_intensity", 0.45)
+
+	# 2. Swap Ocean Shader -> Weg C Serene Glassy Pastel-Turquoise Water with Crisp Wave Rings
+	# IMPORTANT: Pass Color(...) (NOT Vector3!) to : source_color uniforms so Godot converts sRGB -> Linear!
+	if terrain_water and terrain_water.ocean_mat:
+		var omat: ShaderMaterial = terrain_water.ocean_mat
+		omat.shader = load("res://shaders/wegC_ocean.gdshader")
+		omat.set_shader_parameter("shallow_tint", Color(0.28, 0.80, 0.76))
+		omat.set_shader_parameter("mid_ocean", Color(0.14, 0.56, 0.72))
+		omat.set_shader_parameter("deep_marine", Color(0.10, 0.38, 0.62))
+		omat.set_shader_parameter("river_tint", Color(0.32, 0.82, 0.78))
+		omat.set_shader_parameter("foam_color", Color(0.97, 0.99, 1.00))
+		omat.set_shader_parameter("caustics_intensity", 0.42)
+		omat.set_shader_parameter("wave_amplitude", 0.06)
+		omat.set_shader_parameter("cloud_shadow_opacity", 0.11)
+		omat.set_shader_parameter("cloud_drift_speed", 0.24)
+
+	# 3. Soften Swamp Water to cohesive misty pastel sage-teal
+	for child in parent.get_children():
+		if child is MeshInstance3D and child.name.begins_with("SwampWater_"):
+			var smat := StandardMaterial3D.new()
+			smat.albedo_color = Color(0.16, 0.44, 0.44, 1.0)
+			smat.roughness = 0.44
+			smat.metallic = 0.0
+			smat.metallic_specular = 0.22
+			(child as MeshInstance3D).material_override = smat
+
+	# 4. Unify Foliage, Wheat, Vineyard, Flowers, Gold & Ice into ONE Matte-Velvet Pastel-Earthy Palette
+	var wegC_foliage_shader: Shader = load("res://shaders/wegC_foliage.gdshader")
+	var wegC_wheat_shader: Shader = load("res://shaders/wegC_wheat.gdshader")
+	var lavender_bounce := Color(0.46, 0.56, 0.82)
+
+	if props and props._mat_cache is Dictionary:
+		var mc: Dictionary = props._mat_cache
+
+		# Oak Forest: rich warm sage-emerald to sunlit pistachio
+		_tune_foliage(mc.get("oak_leaf"), wegC_foliage_shader,
+			Color(0.16, 0.42, 0.22), Color(0.34, 0.64, 0.28), Color(0.66, 0.82, 0.36),
+			Color(1.00, 0.94, 0.66), lavender_bounce)
+
+		# Autumn Birches: warm peach-gold & terracotta-apricot!
+		_tune_foliage(mc.get("birch_leaf"), wegC_foliage_shader,
+			Color(0.72, 0.32, 0.18), Color(0.92, 0.54, 0.24), Color(0.99, 0.80, 0.38),
+			Color(1.00, 0.94, 0.72), lavender_bounce)
+
+		# Pine Taiga: deep cozy teal-emerald!
+		_tune_foliage(mc.get("pine_leaf"), wegC_foliage_shader,
+			Color(0.10, 0.30, 0.30), Color(0.18, 0.46, 0.42), Color(0.34, 0.64, 0.50),
+			Color(0.84, 0.94, 0.78), lavender_bounce)
+
+		# Tropical Jungle: lush jade-emerald
+		_tune_foliage(mc.get("jungle_leaf"), wegC_foliage_shader,
+			Color(0.12, 0.42, 0.30), Color(0.26, 0.66, 0.38), Color(0.54, 0.84, 0.44),
+			Color(0.96, 0.98, 0.66), lavender_bounce)
+
+		# Swamp Willows: soft misty sage-celadon
+		_tune_foliage(mc.get("swamp_leaf"), wegC_foliage_shader,
+			Color(0.22, 0.42, 0.36), Color(0.40, 0.60, 0.48), Color(0.62, 0.76, 0.58),
+			Color(0.86, 0.94, 0.82), lavender_bounce)
+
+		# Soft warm stylized tree barks
+		_tune_bark(mc.get("bark_oak"), Color(0.48, 0.36, 0.26))
+		_tune_bark(mc.get("bark_birch"), Color(0.90, 0.87, 0.82))
+		_tune_bark(mc.get("bark_pine"), Color(0.40, 0.30, 0.24))
+
+		# Rich honey-butter golden swaying wheat!
+		if props.wheat_material:
+			props.wheat_material.shader = wegC_wheat_shader
+			props.wheat_material.set_shader_parameter("stalk_base", Color(0.72, 0.50, 0.16))
+			props.wheat_material.set_shader_parameter("ear_gold", Color(0.98, 0.82, 0.32))
+			props.wheat_material.set_shader_parameter("cloud_shadow_opacity", 0.14)
+			props.wheat_material.set_shader_parameter("cloud_drift_speed", 0.24)
+
+		# Curved Vineyard: rich sage-olive & warm plum-burgundy grapes
+		_tune_prop(mc.get("vine_green"), Color(0.22, 0.48, 0.20), Color(0.48, 0.72, 0.32), 0.84, 0.0, 0.0)
+		_tune_prop(mc.get("vine_burgundy"), Color(0.44, 0.18, 0.34), Color(0.72, 0.28, 0.50), 0.76, 0.0, 0.0)
+
+		# Wildflowers: sunny buttercup gold & blush rose blossoms (delicate warm glow!)
+		_tune_prop(mc.get("flower_warm"), Color(0.32, 0.58, 0.26), Color(1.00, 0.88, 0.38), 0.78, 0.0, 0.14)
+		_tune_prop(mc.get("flower_pink"), Color(0.30, 0.56, 0.28), Color(0.98, 0.56, 0.72), 0.78, 0.0, 0.14)
+
+		# Gold Crystals & Glacier Ice Spires
+		_tune_prop(mc.get("gold_crystal"), Color(0.90, 0.68, 0.20), Color(1.00, 0.90, 0.44), 0.24, 0.82, 0.32)
+		_tune_prop(mc.get("ice_spire"), Color(0.66, 0.84, 0.96), Color(0.98, 0.99, 1.00), 0.22, 0.0, 0.10)
+
+		# Lilypads, Reeds, Ferns
+		_tune_prop(mc.get("lilypad"), Color(0.24, 0.56, 0.28), Color(0.50, 0.78, 0.38), 0.74, 0.0, 0.0)
+		_tune_prop(mc.get("reed"), Color(0.34, 0.52, 0.26), Color(0.64, 0.48, 0.28), 0.84, 0.0, 0.0)
+		_tune_prop(mc.get("fern"), Color(0.20, 0.48, 0.24), Color(0.44, 0.72, 0.34), 0.82, 0.0, 0.0)
+
+	# 5. Harmonize un-overridden GLB boulders into creamy lavender-slate & warm terracotta stone
+	var mm_container := parent.get_node_or_null("MiniatureWorldMultiMeshes")
+	if mm_container:
+		var creamy_stone_mat := _make_stylized_stone_mat(Color(0.54, 0.55, 0.64), Color(0.80, 0.78, 0.80))
+		var mesa_stone_mat := _make_stylized_stone_mat(Color(0.68, 0.42, 0.30), Color(0.88, 0.64, 0.46))
+		for child in mm_container.get_children():
+			if not (child is MultiMeshInstance3D):
+				continue
+			var mmi := child as MultiMeshInstance3D
+			if mmi.material_override == null:
+				if mmi.name.begins_with("MM_boulder_") or mmi.name.begins_with("MM_namaqualand"):
+					mmi.material_override = mesa_stone_mat if mmi.name.begins_with("MM_namaqualand") else creamy_stone_mat
+
+
+func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
+	_spawn_drifting_clouds(parent)
+	_spawn_golden_pollen_motes(parent, loader)
+
+
+func update(elapsed_time: float) -> void:
+	for c in _clouds:
+		var node: Node3D = c["node"]
+		var base_pos: Vector3 = c["base_pos"]
+		var speed: float = c["speed"]
+		var phase: float = c["phase"]
+		var drift_x := fmod(elapsed_time * speed + phase * 8.0, 72.0) - 36.0
+		var bob_y := sin(elapsed_time * 0.45 + phase) * 0.18
+		node.position = Vector3(base_pos.x + drift_x * 0.16, base_pos.y + bob_y, base_pos.z + sin(elapsed_time * 0.25 + phase) * 0.6)
+
+	if _pollen_mm:
+		for i in range(_pollen_seeds.size()):
+			var s: Dictionary = _pollen_seeds[i]
+			var base: Vector3 = s["pos"]
+			var ph: float = s["phase"]
+			var spd: float = s["speed"]
+			var sc: float = s["scale"]
+			var x := base.x + sin(elapsed_time * spd + ph) * 0.65
+			var y := base.y + sin(elapsed_time * (spd * 1.4) + ph * 1.7) * 0.28
+			var z := base.z + cos(elapsed_time * (spd * 0.85) + ph * 1.2) * 0.65
+			var pulse := sc * (0.78 + 0.28 * sin(elapsed_time * 2.2 + ph * 2.3))
+			_pollen_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * pulse), Vector3(x, y, z)))
+
+
+func cleanup() -> void:
+	_clouds.clear()
+	_pollen_seeds.clear()
+	_pollen_mm = null
+	sun = null
+	sky_fill = null
+	world_env = null
+	cam_attrs = null
+
+
+func detach(parent: Node3D, cam: Camera3D = null) -> void:
+	if cam != null and cam.attributes == cam_attrs:
+		cam.attributes = null
+	if is_instance_valid(sun):
+		sun.queue_free()
+	if is_instance_valid(sky_fill):
+		sky_fill.queue_free()
+	if is_instance_valid(world_env):
+		world_env.queue_free()
+	var clouds_node := parent.get_node_or_null("WegC_SoftDriftingClouds")
+	if is_instance_valid(clouds_node):
+		clouds_node.queue_free()
+	var pollen_node := parent.get_node_or_null("WegC_GoldenPollenMotes")
+	if is_instance_valid(pollen_node):
+		pollen_node.queue_free()
+	cleanup()
+
+
+func _tune_foliage(mat: Variant, shader: Shader, deep: Color, mid: Color, top: Color, rim: Color, shadow_c: Color) -> void:
+	if not (mat is ShaderMaterial):
+		return
+	var sm := mat as ShaderMaterial
+	sm.shader = shader
+	sm.set_shader_parameter("tint_deep", deep)
+	sm.set_shader_parameter("tint_mid", mid)
+	sm.set_shader_parameter("tint_top", top)
+	sm.set_shader_parameter("rim_color", rim)
+	sm.set_shader_parameter("shadow_cool", shadow_c)
+	sm.set_shader_parameter("cloud_shadow_opacity", 0.14)
+	sm.set_shader_parameter("cloud_drift_speed", 0.24)
+
+
+func _tune_bark(mat: Variant, tint: Color) -> void:
+	if mat is ShaderMaterial:
+		(mat as ShaderMaterial).set_shader_parameter("tint_color", tint)
+
+
+func _tune_prop(mat: Variant, base_c: Color, top_c: Color, rough: float, metal: float, emit: float) -> void:
+	if not (mat is ShaderMaterial):
+		return
+	var sm := mat as ShaderMaterial
+	sm.set_shader_parameter("base_tint", base_c)
+	sm.set_shader_parameter("top_tint", top_c)
+	sm.set_shader_parameter("roughness_val", rough)
+	sm.set_shader_parameter("metallic_val", metal)
+	sm.set_shader_parameter("emission_strength", emit)
+
+
+func _make_stylized_stone_mat(base_c: Color, top_c: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/leckerbissen_prop.gdshader")
+	mat.set_shader_parameter("base_tint", base_c)
+	mat.set_shader_parameter("top_tint", top_c)
+	mat.set_shader_parameter("roughness_val", 0.88)
+	mat.set_shader_parameter("metallic_val", 0.0)
+	mat.set_shader_parameter("emission_strength", 0.0)
+	mat.set_shader_parameter("wind_amp", 0.0)
+	return mat
+
+
+func _spawn_drifting_clouds(parent: Node3D) -> void:
+	# Soft, storybook opaque matte-white puffy clouds framing the distant horizon (zero alpha overdraw!)
+	var cloud_container := Node3D.new()
+	cloud_container.name = "WegC_SoftDriftingClouds"
+	parent.add_child(cloud_container)
+
+	var cloud_mat := StandardMaterial3D.new()
+	cloud_mat.albedo_color = Color(0.98, 0.98, 1.00, 1.0)
+	cloud_mat.roughness = 0.96
+	cloud_mat.metallic = 0.0
+	cloud_mat.emission_enabled = true
+	cloud_mat.emission = Color(0.96, 0.97, 1.00)
+	cloud_mat.emission_energy_multiplier = 0.25
+
+	var puff_mesh := SphereMesh.new()
+	puff_mesh.radius = 1.0
+	puff_mesh.height = 1.35
+	puff_mesh.radial_segments = 14
+	puff_mesh.rings = 8
+
+	var cloud_specs := [
+		{"pos": Vector3(-22.0, 11.2, -19.5), "scale": 1.65, "speed": 0.42, "phase": 0.3},
+		{"pos": Vector3(16.5, 12.0, -21.0), "scale": 1.90, "speed": 0.36, "phase": 1.7},
+		{"pos": Vector3(24.5, 10.6, -6.0),  "scale": 1.45, "speed": 0.48, "phase": 3.1},
+		{"pos": Vector3(-26.0, 10.8, 3.5),  "scale": 1.50, "speed": 0.40, "phase": 4.4},
+		{"pos": Vector3(2.0, 12.8, -25.0),  "scale": 2.10, "speed": 0.32, "phase": 5.5},
+	]
+
+	var puff_offsets := [
+		Vector3(0.0, 0.15, 0.0),
+		Vector3(-1.15, -0.08, 0.25),
+		Vector3(1.20, -0.05, -0.18),
+		Vector3(0.45, 0.32, 0.55),
+		Vector3(-0.55, 0.22, -0.45),
+	]
+	var puff_scales := [1.15, 0.86, 0.92, 0.78, 0.82]
+
+	for ci in range(cloud_specs.size()):
+		var spec: Dictionary = cloud_specs[ci]
+		var cloud_root := Node3D.new()
+		cloud_root.name = "SoftCloud_%d" % ci
+		cloud_root.position = spec["pos"]
+		cloud_root.scale = Vector3.ONE * float(spec["scale"])
+		cloud_container.add_child(cloud_root)
+
+		for pi in range(puff_offsets.size()):
+			var mi := MeshInstance3D.new()
+			mi.mesh = puff_mesh
+			mi.material_override = cloud_mat
+			mi.position = puff_offsets[pi]
+			var ps: float = puff_scales[pi]
+			mi.scale = Vector3(ps * 1.25, ps * 0.65, ps * 1.05)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			cloud_root.add_child(mi)
+
+		_clouds.append({
+			"node": cloud_root,
+			"base_pos": spec["pos"],
+			"speed": spec["speed"],
+			"phase": spec["phase"],
+		})
+
+
+func _spawn_golden_pollen_motes(parent: Node3D, loader: BlueprintLoader) -> void:
+	# Delicate warm golden sunlit pollen motes floating serenely over the miniature island!
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026115
+
+	var mote_mesh := SphereMesh.new()
+	mote_mesh.radius = 0.040
+	mote_mesh.height = 0.08
+	mote_mesh.radial_segments = 6
+	mote_mesh.rings = 4
+
+	var mote_mat := StandardMaterial3D.new()
+	mote_mat.albedo_color = Color(1.00, 0.95, 0.68, 1.0)
+	mote_mat.emission_enabled = true
+	mote_mat.emission = Color(1.00, 0.92, 0.56)
+	mote_mat.emission_energy_multiplier = 1.65
+	mote_mat.roughness = 0.4
+	mote_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	var count := 72
+	_pollen_mm = MultiMesh.new()
+	_pollen_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_pollen_mm.mesh = mote_mesh
+	_pollen_mm.instance_count = count
+
+	_pollen_seeds.clear()
+	for i in range(count):
+		var px := rng.randf_range(-13.5, 12.5)
+		var pz := rng.randf_range(-10.5, 10.5)
+		var ground_y := maxf(loader.terrain_height(px, pz), 0.1)
+		var py := ground_y + rng.randf_range(0.55, 2.85)
+		var sc := rng.randf_range(0.55, 1.20)
+		_pollen_seeds.append({
+			"pos": Vector3(px, py, pz),
+			"phase": rng.randf_range(0.0, TAU),
+			"speed": rng.randf_range(0.35, 0.78),
+			"scale": sc,
+		})
+		_pollen_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), Vector3(px, py, pz)))
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "WegC_GoldenPollenMotes"
+	mmi.multimesh = _pollen_mm
+	mmi.material_override = mote_mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mmi)

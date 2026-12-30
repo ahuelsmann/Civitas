@@ -427,5 +427,319 @@
       "r": 4
     }
   ],
-  "schemaVersion": 1
+  "schemaVersion": 1,
+  "assetManifest": [
+    {
+      "assetId": "terrain-5x5-mesh",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/glb/terrain_leckerbissen_5x5.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-oak-tree-a",
+      "biome": "oakForest",
+      "relativePath": "assets/glb/tree_stylized_oak_a.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-oak-tree-b",
+      "biome": "oakForest",
+      "relativePath": "assets/glb/tree_stylized_oak_b.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-birch-tree",
+      "biome": "birchForest",
+      "relativePath": "assets/glb/tree_stylized_birch.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-pine-tree",
+      "biome": "pineTaiga",
+      "relativePath": "assets/glb/tree_stylized_pine.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-jungle-canopy",
+      "biome": "tropicalJungle",
+      "relativePath": "assets/glb/jungle_canopy_tree.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-swamp-willow",
+      "biome": "mistySwamp",
+      "relativePath": "assets/glb/swamp_willow.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-palm-tropical",
+      "biome": "desertOasis",
+      "relativePath": "assets/glb/palm_tropical.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-wheat-clump",
+      "biome": "goldenWheat",
+      "relativePath": "assets/glb/wheat_stalk_clump.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-wildflower-a",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/glb/wildflower_clump_a.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-wildflower-b",
+      "biome": "wildflowerMeadow",
+      "relativePath": "assets/glb/wildflower_clump_b.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-grapevine",
+      "biome": "wineHills",
+      "relativePath": "assets/glb/wild_grapevine.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-gold-crystal",
+      "biome": "goldHill",
+      "relativePath": "assets/glb/gold_crystal_rock.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-glacier-spire",
+      "biome": "snowGlacier",
+      "relativePath": "assets/glb/glacier_ice_spire.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-lilypad-lotus",
+      "biome": "crystalPond",
+      "relativePath": "assets/glb/lilypad_lotus.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-cattail-reed",
+      "biome": "mistySwamp",
+      "relativePath": "assets/glb/cattail_reed.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-boulder-mossy",
+      "biome": "alpineMountain",
+      "relativePath": "assets/glb/boulder_mossy_lod.glb",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-boulder-namaqualand",
+      "biome": "rockyMesa",
+      "relativePath": "assets/glb/namaqualand_boulder_02.glb",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-coast-rocks-01",
+      "biome": "coastalCove",
+      "relativePath": "assets/glb/coast_rocks_01.glb",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-coast-rocks-02",
+      "biome": "coastalCove",
+      "relativePath": "assets/glb/coast_rocks_02.glb",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "biome-fern-lod",
+      "biome": "tropicalJungle",
+      "relativePath": "assets/glb/fern_02_lod.glb",
+      "provenance": {
+        "sourceName": "Poly Haven CC0 1.0",
+        "author": "Poly Haven Contributors",
+        "license": "cc0PublicDomain",
+        "sourceReference": "https://polyhaven.com/license"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-leaf-oak",
+      "biome": "oakForest",
+      "relativePath": "assets/textures/painterly/leaf_cluster_oak.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-leaf-birch",
+      "biome": "birchForest",
+      "relativePath": "assets/textures/painterly/leaf_cluster_birch.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-leaf-pine",
+      "biome": "pineTaiga",
+      "relativePath": "assets/textures/painterly/leaf_cluster_pine.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-bark-oak",
+      "biome": "oakForest",
+      "relativePath": "assets/textures/painterly/bark_stylized.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "texture-bark-birch",
+      "biome": "birchForest",
+      "relativePath": "assets/textures/painterly/bark_birch_stylized.png",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    }
+  ]
 }

@@ -3,7 +3,7 @@ extends RefCounted
 # Parses canonical C# WorldMapBlueprint JSON (Civitas.Rendering.Contracts)
 # and Blender heightmap/river spline metadata.
 
-const BLUEPRINT_PATH := "res://data/showcase_5x5_leckerbissen.json"
+const BLUEPRINT_PATH := "res://data/showcase_5x5_wegC.json"
 const HEIGHTMAP_JSON_PATH := "res://data/terrain_heightmap.json"
 const HEIGHTMAP_BIN_PATH := "res://data/terrain_heightmap.bin"
 
@@ -43,6 +43,7 @@ var height: int = 5
 var seed_value: int = 0
 var scale_mode: String = ""
 var style_profile: Dictionary = {}
+var asset_manifest: Array[Dictionary] = []
 var tiles: Array[Dictionary] = []
 var tile_map: Dictionary = {} # "q,r" -> Dictionary
 var river_path: Array[Vector2i] = []
@@ -80,6 +81,9 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 	seed_value = int(bp.get("seed", 0))
 	scale_mode = str(bp.get("scaleMode", "miniatureWorldPerHex"))
 	style_profile = bp.get("styleProfile", {})
+
+	if not _validate_and_load_asset_manifest(bp, blueprint_path):
+		return false
 
 	river_path.clear()
 	for rc in bp.get("riverPath", []):
@@ -121,6 +125,54 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 		}
 		tiles.append(entry)
 		tile_map["%d,%d" % [q, r]] = entry
+
+	return true
+
+
+func _validate_and_load_asset_manifest(bp: Dictionary, blueprint_path: String) -> bool:
+	asset_manifest.clear()
+	var raw_manifest: Variant = bp.get("assetManifest", bp.get("asset_manifest", null))
+	if not (raw_manifest is Array) or (raw_manifest as Array).is_empty():
+		push_error("[BlueprintLoader] Asset manifest missing or empty in %s (Zero Procedural Placeholders gate)." % blueprint_path)
+		return false
+
+	var seen_ids: Dictionary = {}
+	for entry_var in (raw_manifest as Array):
+		if not (entry_var is Dictionary):
+			push_error("[BlueprintLoader] Invalid non-dictionary entry in assetManifest of %s." % blueprint_path)
+			return false
+		var entry: Dictionary = entry_var
+		var asset_id := str(entry.get("assetId", entry.get("asset_id", ""))).strip_edges()
+		if asset_id.is_empty():
+			push_error("[BlueprintLoader] Asset manifest entry missing assetId in %s." % blueprint_path)
+			return false
+		if seen_ids.has(asset_id):
+			push_error("[BlueprintLoader] Duplicate assetId '%s' in %s." % [asset_id, blueprint_path])
+			return false
+		seen_ids[asset_id] = true
+
+		var is_placeholder := bool(entry.get("isProceduralPlaceholder", false)) or bool(entry.get("procedural_placeholder", false))
+		if is_placeholder:
+			push_error("[BlueprintLoader] REJECTED asset '%s' in %s: procedural_placeholder == true violates Zero Procedural Placeholders gate!" % [asset_id, blueprint_path])
+			return false
+
+		var rel_path := str(entry.get("relativePath", entry.get("relative_path", ""))).strip_edges()
+		if rel_path.is_empty() or rel_path.contains(".."):
+			push_error("[BlueprintLoader] Invalid relativePath '%s' for asset '%s' in %s." % [rel_path, asset_id, blueprint_path])
+			return false
+
+		var prov: Variant = entry.get("provenance", null)
+		if not (prov is Dictionary):
+			push_error("[BlueprintLoader] Asset '%s' missing provenance metadata in %s." % [asset_id, blueprint_path])
+			return false
+		var prov_dict: Dictionary = prov
+		var source_name := str(prov_dict.get("sourceName", prov_dict.get("source_name", ""))).strip_edges()
+		var author := str(prov_dict.get("author", "")).strip_edges()
+		if source_name.is_empty() or author.is_empty():
+			push_error("[BlueprintLoader] Asset '%s' has incomplete provenance (sourceName/author) in %s." % [asset_id, blueprint_path])
+			return false
+
+		asset_manifest.append(entry)
 
 	return true
 

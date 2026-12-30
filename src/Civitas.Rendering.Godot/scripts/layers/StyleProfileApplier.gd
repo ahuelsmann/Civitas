@@ -163,3 +163,15 @@ func apply_profile_to_shaders(
 	if wheat_mat:
 		wheat_mat.set_shader_parameter("cloud_shadow_opacity", cloud_op)
 		wheat_mat.set_shader_parameter("cloud_drift_speed", cloud_spd)
+
+
+func detach() -> void:
+	if is_instance_valid(sun):
+		sun.queue_free()
+	if is_instance_valid(sky_fill):
+		sky_fill.queue_free()
+	if is_instance_valid(world_env):
+		world_env.queue_free()
+	sun = null
+	sky_fill = null
+	world_env = null

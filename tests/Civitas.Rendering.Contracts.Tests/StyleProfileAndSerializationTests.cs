@@ -10,8 +10,11 @@ internal sealed class StyleProfileAndSerializationTests
     [Test]
     public void AllBuiltInStyleProfilesAreRegisteredAndSwappable()
     {
-        Assert.That(GraphicStyleProfiles.All, Has.Count.EqualTo(3));
+        Assert.That(GraphicStyleProfiles.All, Has.Count.EqualTo(4));
+        Assert.That(GraphicStyleProfiles.Default, Is.SameAs(TinyGladeStylizedProfile.Instance));
 
+        WorldMapBlueprint tinyGlade = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(
+            TinyGladeStylizedProfile.Instance);
         WorldMapBlueprint leckerbissen = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(
             MiniatureWorldsLeckerbissenProfile.Instance);
         WorldMapBlueprint cartographic = WorldBlueprintGenerator.CreateShowcase5x5MiniatureWorlds(
@@ -21,18 +24,26 @@ internal sealed class StyleProfileAndSerializationTests
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(GraphicStyleProfiles.FindById("tinyglade-stylized"), Is.SameAs(TinyGladeStylizedProfile.Instance));
             Assert.That(GraphicStyleProfiles.FindById("miniature-worlds-leckerbissen"), Is.SameAs(MiniatureWorldsLeckerbissenProfile.Instance));
             Assert.That(GraphicStyleProfiles.FindById("sunlit-cartographic"), Is.SameAs(SunlitCartographicProfile.Instance));
             Assert.That(GraphicStyleProfiles.FindById("painterly-pbr-fusion"), Is.SameAs(PainterlyPbrFusionProfile.Instance));
             Assert.That(GraphicStyleProfiles.FindById("non-existent"), Is.Null);
 
+            Assert.That(tinyGlade.StyleProfile.Id, Is.EqualTo("tinyglade-stylized"));
+            Assert.That(tinyGlade.StyleProfile.Lighting.SunElevationDegrees, Is.EqualTo(-32.0f));
+            Assert.That(tinyGlade.StyleProfile.Water.EnableCaustics, Is.True);
+            Assert.That(tinyGlade.StyleProfile.Atmosphere.BloomIntensity, Is.EqualTo(0.16f));
+
+            Assert.That(tinyGlade.StyleProfile.Id, Is.Not.EqualTo(leckerbissen.StyleProfile.Id));
             Assert.That(leckerbissen.StyleProfile.Id, Is.Not.EqualTo(cartographic.StyleProfile.Id));
             Assert.That(cartographic.StyleProfile.Id, Is.Not.EqualTo(painterly.StyleProfile.Id));
 
             // Swapping style profile preserves world geometry & river topology identically
+            Assert.That(tinyGlade.Tiles, Is.EqualTo(leckerbissen.Tiles));
             Assert.That(leckerbissen.Tiles, Is.EqualTo(cartographic.Tiles));
             Assert.That(cartographic.Tiles, Is.EqualTo(painterly.Tiles));
-            Assert.That(leckerbissen.RiverPath, Is.EqualTo(painterly.RiverPath));
+            Assert.That(tinyGlade.RiverPath, Is.EqualTo(painterly.RiverPath));
         }
     }
 

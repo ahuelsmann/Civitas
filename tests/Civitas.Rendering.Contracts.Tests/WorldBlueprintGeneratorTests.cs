@@ -21,8 +21,8 @@ internal sealed class WorldBlueprintGeneratorTests
             Assert.That(blueprint.Tiles, Has.Count.EqualTo(25));
             Assert.That(blueprint.Tiles.Select(static t => t.Coord).Distinct().Count(), Is.EqualTo(25));
             Assert.That(blueprint.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
-            Assert.That(blueprint.StyleProfile.Id, Is.EqualTo(MiniatureWorldsLeckerbissenProfile.Instance.Id));
-            Assert.That(blueprint.StyleProfile.Lighting.SunElevationDegrees, Is.EqualTo(-26.0f).Within(1e-5f));
+            Assert.That(blueprint.StyleProfile.Id, Is.EqualTo(TinyGladeStylizedProfile.Instance.Id));
+            Assert.That(blueprint.StyleProfile.Lighting.SunElevationDegrees, Is.EqualTo(-32.0f).Within(1e-5f));
         }
 
         // Verify all 17 biomes (16 miniature-world land/coastal biomes + Ocean) are represented

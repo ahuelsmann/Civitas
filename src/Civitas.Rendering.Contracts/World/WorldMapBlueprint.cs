@@ -1,3 +1,4 @@
+using Civitas.Rendering.Contracts.Assets;
 using Civitas.Rendering.Contracts.Hex;
 using Civitas.Rendering.Contracts.Styles;
 
@@ -15,4 +16,5 @@ public sealed record WorldMapBlueprint(
     GraphicStyleProfileSnapshot StyleProfile,
     IReadOnlyList<HexTileBlueprint> Tiles,
     IReadOnlyList<HexCoord> RiverPath,
-    int SchemaVersion = 1);
+    int SchemaVersion = 1,
+    IReadOnlyList<TileAssetDescriptor>? AssetManifest = null);

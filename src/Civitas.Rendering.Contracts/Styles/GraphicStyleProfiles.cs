@@ -5,10 +5,11 @@ namespace Civitas.Rendering.Contracts.Styles;
 /// </summary>
 public static class GraphicStyleProfiles
 {
-    public static IGraphicStyleProfile Default => MiniatureWorldsLeckerbissenProfile.Instance;
+    public static IGraphicStyleProfile Default => TinyGladeStylizedProfile.Instance;
 
     public static IReadOnlyList<IGraphicStyleProfile> All { get; } =
     [
+        TinyGladeStylizedProfile.Instance,
         MiniatureWorldsLeckerbissenProfile.Instance,
         SunlitCartographicProfile.Instance,
         PainterlyPbrFusionProfile.Instance,
