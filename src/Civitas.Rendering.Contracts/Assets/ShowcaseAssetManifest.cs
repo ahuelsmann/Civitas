@@ -43,6 +43,13 @@ public static class ShowcaseAssetManifest
         new("biome-fern-stylized", BiomeKind.OakForest, "assets/glb/fern_stylized.glb", AuthoredCivitas),
         new("biome-boulder-stylized-a", BiomeKind.RockyMesa, "assets/glb/boulder_stylized_a.glb", AuthoredCivitas),
 
+        // Sculpted Humankind-Style Alpine Massifs, Stepped Mesa Cliffs & Coastal Crags (Authored Original)
+        new("geology-alpine-massif-a", BiomeKind.AlpineMountain, "assets/glb/alpine_massif_ridge_a.glb", AuthoredCivitas),
+        new("geology-alpine-massif-b", BiomeKind.AlpineMountain, "assets/glb/alpine_massif_ridge_b.glb", AuthoredCivitas),
+        new("geology-mesa-cliff-a", BiomeKind.RockyMesa, "assets/glb/mesa_cliff_terrace_a.glb", AuthoredCivitas),
+        new("geology-mesa-cliff-b", BiomeKind.RockyMesa, "assets/glb/mesa_cliff_terrace_b.glb", AuthoredCivitas),
+        new("geology-coastal-cliff", BiomeKind.CoastalCove, "assets/glb/coastal_cliff_crag.glb", AuthoredCivitas),
+
         // Photogrammetry Rocks & Foliage (Poly Haven CC0 1.0)
         new("biome-boulder-mossy", BiomeKind.AlpineMountain, "assets/glb/boulder_mossy_lod.glb", Cc0PolyHaven),
         new("biome-boulder-namaqualand", BiomeKind.RockyMesa, "assets/glb/namaqualand_boulder_02.glb", Cc0PolyHaven),

@@ -292,44 +292,48 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                 bw = math.exp(-(wd * wd) / (2.0 * (2.25 * 2.25)))
 
                 if biome == "alpineMountain":
-                    m_env = 1.0 - smoothstep(0.0, 1.06, dist / 3.75)
+                    # Broad craggy alpine foothill pedestal (sculpted alpine_massif_ridge_*.glb peaks anchor cleanly on top!)
+                    m_env = 1.0 - smoothstep(0.0, 1.12, dist / 4.25)
                     if m_env > 0.001:
                         seed_ang = (q * 1.37 + r * 2.19) % 6.283
                         ang = math.atan2(dz, dx)
                         n_ridges = 5.0 if (q + r) % 2 == 0 else 4.0
-                        arete_main = math.pow(abs(math.cos(ang * (n_ridges * 0.5) + seed_ang)), 0.42)
-                        arete_spur = math.pow(abs(math.sin(ang * 1.5 - seed_ang * 0.7 + dist * 0.28)), 0.56)
-                        flute = math.pow(abs(math.sin(ang * 8.5 + 0.95 * math.sin(dist * 1.5 + seed_ang))), 0.80)
+                        arete_main = math.pow(abs(math.cos(ang * (n_ridges * 0.5) + seed_ang)), 0.38)
+                        arete_spur = math.pow(abs(math.sin(ang * 1.5 - seed_ang * 0.7 + dist * 0.32)), 0.52)
+                        flute = math.pow(abs(math.sin(ang * 9.5 + 0.95 * math.sin(dist * 1.6 + seed_ang))), 0.75)
                         couloir = (1.0 - arete_main) * smoothstep(0.12, 0.88, m_env)
 
-                        ridge_fac = 0.46 + 0.48 * arete_main + 0.16 * arete_spur - 0.12 * (1.0 - flute)
-                        crag = 0.86 * math.pow(ridged_noise(x * 1.25 + q, z * 1.25 - r), 1.48)
-                        peak_scale = 3.25 + (h_off - 1.30) * 5.20
-                        peak = math.pow(m_env, 1.18) * peak_scale * ridge_fac + crag * m_env
+                        ridge_fac = 0.44 + 0.52 * arete_main + 0.18 * arete_spur - 0.14 * (1.0 - flute)
+                        crag = 0.95 * math.pow(ridged_noise(x * 1.30 + q, z * 1.30 - r), 1.42)
+                        peak_scale = 2.65 + (h_off - 1.30) * 3.80
+                        # Broad terraced foothill base so massif GLBs blend seamlessly without sugarloaf cones!
+                        peak = math.pow(m_env, 0.92) * peak_scale * ridge_fac + crag * m_env
 
                         sh_ang = seed_ang + 1.15
-                        sh_x = cx + math.cos(sh_ang) * 1.35
-                        sh_z = cz + math.sin(sh_ang) * 1.35
+                        sh_x = cx + math.cos(sh_ang) * 1.65
+                        sh_z = cz + math.sin(sh_ang) * 1.65
                         d_sh = math.hypot(x - sh_x, z - sh_z)
-                        sh_env = math.exp(-(d_sh * d_sh) / 1.35) * m_env
-                        shoulder = (peak_scale * 0.62) * sh_env + 0.42 * ridged_noise(x * 1.5, z * 1.5) * sh_env
+                        sh_env = math.exp(-(d_sh * d_sh) / 1.95) * m_env
+                        shoulder = (peak_scale * 0.68) * sh_env + 0.48 * ridged_noise(x * 1.5, z * 1.5) * sh_env
 
                         h += max(peak, shoulder)
                         couloir_accum = max(couloir_accum, couloir)
                         ridge_accum = max(ridge_accum, arete_main * m_env)
 
                 elif biome == "snowGlacier":
-                    m_env = 1.0 - smoothstep(0.0, 1.05, dist / 3.45)
+                    m_env = 1.0 - smoothstep(0.0, 1.10, dist / 3.85)
                     if m_env > 0.001:
                         seed_ang = (q * 0.91 + r * 1.73) % 6.283
                         ang = math.atan2(dz, dx)
-                        arete4 = math.pow(abs(math.cos(ang * 2.0 + seed_ang)), 0.50)
-                        flute = math.pow(abs(math.cos(ang * 6.5 - 0.4)), 0.85)
+                        arete4 = math.pow(abs(math.cos(ang * 2.0 + seed_ang)), 0.46)
+                        flute = math.pow(abs(math.cos(ang * 7.5 - 0.4)), 0.80)
                         couloir = (1.0 - arete4) * smoothstep(0.15, 0.85, m_env)
-                        ridge_fac = 0.54 + 0.42 * arete4 - 0.09 * (1.0 - flute)
-                        crag = 0.52 * math.pow(ridged_noise(x * 1.20 + q, z * 1.20), 1.42)
-                        glac_scale = 1.85 + (h_off - 0.90) * 3.80
-                        h += math.pow(m_env, 1.22) * glac_scale * ridge_fac + crag * m_env
+                        ridge_fac = 0.50 + 0.46 * arete4 - 0.11 * (1.0 - flute)
+                        crag = 0.62 * math.pow(ridged_noise(x * 1.25 + q, z * 1.25), 1.38)
+                        glac_scale = 2.05 + (h_off - 0.90) * 3.20
+                        # Sculpted glacier terrace step
+                        raw_g = math.pow(m_env, 1.05) * glac_scale * ridge_fac
+                        h += raw_g + 0.12 * math.sin(raw_g * 4.2) + crag * m_env
                         couloir_accum = max(couloir_accum, couloir)
                         ridge_accum = max(ridge_accum, arete4 * m_env)
 
@@ -363,20 +367,21 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                         h += quarry_h + steps + 0.14 * ridged_noise(x * 1.35, z * 1.35) * mo_env
 
                 elif biome == "rockyMesa":
-                    rm_env = 1.0 - smoothstep(0.22, 0.94, hd)
+                    # Crisp Humankind-style flat-top stepped plateau base for mesa_cliff_terrace_*.glb!
+                    rm_env = 1.0 - smoothstep(0.18, 0.98, hd)
                     if rm_env > 0.001:
-                        mesa_h = 1.95 * smoothstep(0.0, 0.56, rm_env)
-                        strata = 0.15 * math.sin(mesa_h * 9.5) * (1.0 - smoothstep(0.54, 0.86, rm_env))
-                        h += mesa_h + strata + 0.16 * fbm(x * 1.4, z * 1.4) * rm_env
-                        mesa_warmth = max(mesa_warmth, smoothstep(0.05, 0.55, rm_env))
+                        step1 = 1.25 * smoothstep(0.0, 0.34, rm_env)
+                        step2 = 0.95 * smoothstep(0.42, 0.68, rm_env)
+                        h += step1 + step2 + 0.14 * fbm(x * 1.3, z * 1.3) * rm_env
+                        mesa_warmth = max(mesa_warmth, smoothstep(0.04, 0.48, rm_env))
 
                 elif biome == "wineHills":
-                    wh_env = 1.0 - smoothstep(0.0, 0.96, hd)
+                    wh_env = 1.0 - smoothstep(0.0, 0.98, hd)
                     if wh_env > 0.001:
                         slope_s = clamp((-dz + 2.0) / 4.0, 0.0, 1.0)
-                        base_slope = (0.40 + 0.82 * slope_s) * wh_env
+                        base_slope = (0.55 + 1.05 * slope_s) * wh_env
                         curved_r = math.hypot(dx - 0.6, dz + 2.2)
-                        terraces = 0.075 * math.sin(curved_r * 4.4) * wh_env
+                        terraces = 0.14 * math.sin(curved_r * 4.4) * wh_env
                         h += base_slope + terraces
 
                 elif biome == "crystalPond":
@@ -420,15 +425,18 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                         h = h * (1.0 - cove_env * 0.65) + min(h, beach_h) * (cove_env * 0.65)
 
                 elif biome in ("oakForest", "birchForest", "pineTaiga", "tropicalJungle", "cherryBlossomGrove", "crimsonMapleGrove"):
-                    f_env = 1.0 - smoothstep(0.0, 0.96, hd)
+                    f_env = 1.0 - smoothstep(0.0, 0.98, hd)
                     if f_env > 0.001:
-                        h += (0.18 + 0.20 * fbm(x * 0.88 + q, z * 0.88 + r)) * f_env
-                        canopy_ao = max(canopy_ao, f_env * (0.44 if biome in ("cherryBlossomGrove", "crimsonMapleGrove") else 0.66))
+                        # Subtle terraced woodland hills + rich dappled forest-floor shadow AO!
+                        hill_lift = (0.34 + 0.28 * fbm(x * 0.78 + q, z * 0.78 + r)) * f_env
+                        h += hill_lift
+                        canopy_ao = max(canopy_ao, f_env * (0.62 if biome in ("cherryBlossomGrove", "crimsonMapleGrove") else 0.88))
 
                 elif biome in ("wildflowerMeadow", "lavenderMeadow", "goldenWheat"):
-                    m_env = 1.0 - smoothstep(0.0, 0.96, hd)
+                    m_env = 1.0 - smoothstep(0.0, 0.98, hd)
                     if m_env > 0.001:
-                        h += (0.09 + 0.11 * fbm(x * 0.82, z * 0.82)) * m_env
+                        # Gentle rolling valley terraces so plains have geological contour!
+                        h += (0.22 + 0.16 * fbm(x * 0.68, z * 0.68)) * m_env
 
                 # Splat Material Accumulation (all 24 biomes!)
                 if biome == "alpineMountain":
@@ -482,40 +490,51 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                     w_sand += bw * 1.28
                     w_pebble += bw * 0.25
 
-        # Carve Continuous Multi-Branch Rivers (Main + 2 Tributaries)
+        # Carve Continuous Multi-Branch Sunken River Valleys (Main + 2 Tributaries)
+        # Rivers carve deeply into sculpted valleys with distinct mossy/sandy banks & bank-wall shadow!
         river_carve = 0.0
         river_bank = 0.0
 
         r_dist, r_t = eval_spline_fast(main_seg_pack, x, z)
-        if r_dist < 3.5:
-            r_half_w = 0.65 + 0.62 * smoothstep(0.06, 0.92, r_t)
+        if r_dist < 4.8:
+            r_half_w = 0.68 + 0.65 * smoothstep(0.06, 0.92, r_t)
             r_active = smoothstep(0.02, 0.10, r_t)
-            mc = (1.0 - smoothstep(r_half_w * 0.35, r_half_w * 1.55, r_dist)) * r_active
-            mb = (1.0 - smoothstep(r_half_w * 0.90, r_half_w * 2.15, r_dist)) * r_active
+            # Broad sunken valley trough surrounding the river channel
+            val_t = (1.0 - smoothstep(r_half_w * 0.95, r_half_w * 3.10, r_dist)) * r_active
+            if val_t > 0.001 and h > 0.35:
+                h = h * (1.0 - val_t * 0.58) + (0.32 + 0.08 * fbm(x * 1.4, z * 1.4)) * (val_t * 0.58)
+            mc = (1.0 - smoothstep(r_half_w * 0.30, r_half_w * 1.42, r_dist)) * r_active
+            mb = (1.0 - smoothstep(r_half_w * 0.78, r_half_w * 2.25, r_dist)) * r_active
             if mc > 0.001:
-                bed_y = -0.38 - 0.14 * smoothstep(0.25, 0.90, r_t) + 0.03 * fbm(x * 3.0, z * 3.0)
+                bed_y = -0.56 - 0.18 * smoothstep(0.20, 0.90, r_t) + 0.03 * fbm(x * 3.0, z * 3.0)
                 h = h * (1.0 - mc) + min(h, bed_y) * mc
             river_carve = max(river_carve, mc)
             river_bank = max(river_bank, mb)
+            canopy_ao = max(canopy_ao, (mb - mc * 0.5) * 0.45)
 
         for seg_pack in trib_seg_packs:
             td, tt = eval_spline_fast(seg_pack, x, z)
-            if td < 3.0:
-                t_half_w = 0.46 + 0.44 * smoothstep(0.08, 0.92, tt)
+            if td < 4.0:
+                t_half_w = 0.50 + 0.48 * smoothstep(0.08, 0.92, tt)
                 t_active = smoothstep(0.03, 0.12, tt)
-                tc = (1.0 - smoothstep(t_half_w * 0.35, t_half_w * 1.55, td)) * t_active
-                tb = (1.0 - smoothstep(t_half_w * 0.90, t_half_w * 2.10, td)) * t_active
+                t_val = (1.0 - smoothstep(t_half_w * 0.95, t_half_w * 2.90, td)) * t_active
+                if t_val > 0.001 and h > 0.35:
+                    h = h * (1.0 - t_val * 0.52) + (0.30 + 0.07 * fbm(x * 1.5, z * 1.5)) * (t_val * 0.52)
+                tc = (1.0 - smoothstep(t_half_w * 0.30, t_half_w * 1.42, td)) * t_active
+                tb = (1.0 - smoothstep(t_half_w * 0.78, t_half_w * 2.15, td)) * t_active
                 if tc > 0.001:
-                    t_bed = -0.32 - 0.12 * smoothstep(0.25, 0.90, tt) + 0.025 * fbm(x * 3.1, z * 3.1)
+                    t_bed = -0.48 - 0.16 * smoothstep(0.20, 0.90, tt) + 0.025 * fbm(x * 3.1, z * 3.1)
                     h = h * (1.0 - tc) + min(h, t_bed) * tc
                 river_carve = max(river_carve, tc)
                 river_bank = max(river_bank, tb)
+                canopy_ao = max(canopy_ao, (tb - tc * 0.5) * 0.40)
 
         if river_carve > 0.001:
-            w_pebble += river_carve * 2.2
+            w_pebble += river_carve * 2.6
         if river_bank > 0.001:
-            w_pebble += river_bank * 0.85
-            w_grass += river_bank * 0.35
+            w_sand += river_bank * 0.75
+            w_pebble += river_bank * 0.95
+            w_forest += river_bank * 0.45
 
         # Elevation-Driven Alpine Rock & Cavity-Nested Snow Fingers
         snow_line = 2.65 - 0.85 * couloir_accum + 0.24 * fbm(x * 1.15, z * 1.15)
@@ -683,7 +702,7 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                 + heights[idx + MESH_N]
             )
             curv = h_c - h_avg
-            ao = clamp(0.86 + curv * 2.1 - canopy_aos[idx] * 0.22, 0.34, 1.0)
+            ao = clamp(0.88 + curv * 2.4 - canopy_aos[idx] * 0.36, 0.24, 1.0)
             loop[col_layer] = (
                 clamp(ridges[idx], 0.0, 1.0),
                 clamp(couloirs[idx], 0.0, 1.0),

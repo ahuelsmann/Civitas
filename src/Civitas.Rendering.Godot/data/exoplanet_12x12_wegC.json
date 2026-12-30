@@ -2269,6 +2269,66 @@
       "isProceduralPlaceholder": false
     },
     {
+      "assetId": "geology-alpine-massif-a",
+      "biome": "alpineMountain",
+      "relativePath": "assets/glb/alpine_massif_ridge_a.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "geology-alpine-massif-b",
+      "biome": "alpineMountain",
+      "relativePath": "assets/glb/alpine_massif_ridge_b.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "geology-mesa-cliff-a",
+      "biome": "rockyMesa",
+      "relativePath": "assets/glb/mesa_cliff_terrace_a.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "geology-mesa-cliff-b",
+      "biome": "rockyMesa",
+      "relativePath": "assets/glb/mesa_cliff_terrace_b.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
+      "assetId": "geology-coastal-cliff",
+      "biome": "coastalCove",
+      "relativePath": "assets/glb/coastal_cliff_crag.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
       "assetId": "biome-boulder-mossy",
       "biome": "alpineMountain",
       "relativePath": "assets/glb/boulder_mossy_lod.glb",

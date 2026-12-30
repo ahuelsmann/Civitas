@@ -36,27 +36,27 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	_is_24x24_map = (loader != null and loader.width >= 20)
 	_is_exoplanet = is_exoplanet
 
-	# 1. Soft, Luminous Morning Sunlight (Earth: warm ivory-gold | Exoplanet: twin-dawn peach-amber)
+	# 1. Warm Golden-Hour Humankind Key Sun (-26.5 deg -> dramatic sculpted relief shadows across ridges & forests!)
 	sun = DirectionalLight3D.new()
 	sun.name = "WegC_SpringMorningSun"
-	sun.light_color = Color(1.0, 0.87, 0.78) if is_exoplanet else Color(1.0, 0.95, 0.85)
-	sun.light_energy = 1.58 if is_exoplanet else 1.64
+	sun.light_color = Color(1.0, 0.85, 0.74) if is_exoplanet else Color(1.0, 0.91, 0.76)
+	sun.light_energy = 1.66 if is_exoplanet else 1.74
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if _is_large_map else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 175.0 if _is_24x24_map else (96.0 if _is_large_map else 54.0)
 	sun.shadow_bias = 0.028
 	sun.shadow_normal_bias = 0.72
-	sun.shadow_blur = 1.65
-	sun.rotation_degrees = Vector3(-29.0, 146.0, 0.0) if is_exoplanet else Vector3(-32.0, 138.0, 0.0)
+	sun.shadow_blur = 1.45
+	sun.rotation_degrees = Vector3(-26.0, 142.0, 0.0) if is_exoplanet else Vector3(-26.5, 134.0, 0.0)
 	parent.add_child(sun)
 
-	# 2. Soft Sky-Blue / Lavender (or Cyan-Indigo for Exoplanet) Ambient Shadow Bounce
+	# 2. Cool Cerulean-Slate Sky Fill (sculpts cool azure alpine & valley shadows!)
 	sky_fill = DirectionalLight3D.new()
 	sky_fill.name = "WegC_LavenderSkyBounce"
-	sky_fill.light_color = Color(0.42, 0.56, 0.92) if is_exoplanet else Color(0.56, 0.68, 0.96)
-	sky_fill.light_energy = 0.38 if is_exoplanet else 0.34
+	sky_fill.light_color = Color(0.38, 0.52, 0.88) if is_exoplanet else Color(0.44, 0.58, 0.86)
+	sky_fill.light_energy = 0.36 if is_exoplanet else 0.32
 	sky_fill.shadow_enabled = false
-	sky_fill.rotation_degrees = Vector3(-52.0, -42.0, 0.0)
+	sky_fill.rotation_degrees = Vector3(-48.0, -46.0, 0.0)
 	parent.add_child(sky_fill)
 
 	# 3. Serene Pastel Late-Spring Sky (Earth) or Alien Turquoise-Violet Sky (Exoplanet)
@@ -120,11 +120,11 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.68, 0.80, 0.94) if is_exoplanet else Color(0.80, 0.88, 0.94)
+	env.fog_light_color = Color(0.62, 0.74, 0.88) if is_exoplanet else Color(0.76, 0.83, 0.88)
 	env.fog_light_energy = 0.96
-	env.fog_depth_begin = 225.0 if _is_24x24_map else (140.0 if _is_large_map else 98.0)
-	env.fog_depth_end = 580.0 if _is_24x24_map else (420.0 if _is_large_map else 300.0)
-	env.fog_depth_curve = 1.38
+	env.fog_depth_begin = 165.0 if _is_24x24_map else (125.0 if _is_large_map else 92.0)
+	env.fog_depth_end = 460.0 if _is_24x24_map else (380.0 if _is_large_map else 280.0)
+	env.fog_depth_curve = 1.42
 
 	world_env = WorldEnvironment.new()
 	world_env.name = "WegC_WorldEnvironment"
@@ -196,28 +196,30 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 		tmat.set_shader_parameter("caustics_intensity", 0.52 if is_exoplanet else 0.45)
 		tmat.set_shader_parameter("exoplanet_mix", 1.0 if is_exoplanet else 0.0)
 
-	# 2. Swap Ocean Shader -> Weg C Serene Glassy Water (Earth turquoise vs. Exoplanet teal-indigo)
+	# 2. Swap Ocean Shader -> Humankind Atmospheric Painterly Coastal Water (deep slate-teal + golden-sand shoals!)
 	if terrain_water and terrain_water.ocean_mat:
 		var omat: ShaderMaterial = terrain_water.ocean_mat
 		_ocean_mat = omat
 		omat.shader = load("res://shaders/wegC_ocean.gdshader")
 		if is_exoplanet:
-			omat.set_shader_parameter("shallow_tint", Color(0.16, 0.78, 0.84))
-			omat.set_shader_parameter("mid_ocean", Color(0.08, 0.36, 0.66))
-			omat.set_shader_parameter("deep_marine", Color(0.08, 0.18, 0.48))
-			omat.set_shader_parameter("river_tint", Color(0.22, 0.84, 0.88))
-			omat.set_shader_parameter("foam_color", Color(0.84, 0.98, 1.00))
-			omat.set_shader_parameter("caustics_intensity", 0.52)
+			omat.set_shader_parameter("shallow_tint", Color(0.12, 0.56, 0.62))
+			omat.set_shader_parameter("shoal_sand", Color(0.64, 0.42, 0.46))
+			omat.set_shader_parameter("mid_ocean", Color(0.06, 0.22, 0.44))
+			omat.set_shader_parameter("deep_marine", Color(0.04, 0.10, 0.28))
+			omat.set_shader_parameter("river_tint", Color(0.16, 0.60, 0.64))
+			omat.set_shader_parameter("foam_color", Color(0.82, 0.94, 0.98))
+			omat.set_shader_parameter("caustics_intensity", 0.46)
 		else:
-			omat.set_shader_parameter("shallow_tint", Color(0.28, 0.80, 0.76))
-			omat.set_shader_parameter("mid_ocean", Color(0.14, 0.56, 0.72))
-			omat.set_shader_parameter("deep_marine", Color(0.10, 0.38, 0.62))
-			omat.set_shader_parameter("river_tint", Color(0.32, 0.82, 0.78))
-			omat.set_shader_parameter("foam_color", Color(0.97, 0.99, 1.00))
-			omat.set_shader_parameter("caustics_intensity", 0.42)
-		omat.set_shader_parameter("wave_amplitude", 0.06)
-		omat.set_shader_parameter("cloud_shadow_opacity", 0.11)
-		omat.set_shader_parameter("cloud_drift_speed", 0.24)
+			omat.set_shader_parameter("shallow_tint", Color(0.18, 0.56, 0.52))
+			omat.set_shader_parameter("shoal_sand", Color(0.72, 0.60, 0.34))
+			omat.set_shader_parameter("mid_ocean", Color(0.07, 0.25, 0.36))
+			omat.set_shader_parameter("deep_marine", Color(0.04, 0.14, 0.25))
+			omat.set_shader_parameter("river_tint", Color(0.14, 0.48, 0.46))
+			omat.set_shader_parameter("foam_color", Color(0.92, 0.94, 0.90))
+			omat.set_shader_parameter("caustics_intensity", 0.38)
+		omat.set_shader_parameter("wave_amplitude", 0.05)
+		omat.set_shader_parameter("cloud_shadow_opacity", 0.16)
+		omat.set_shader_parameter("cloud_drift_speed", 0.22)
 
 	# 3. Soften Swamp Water to cohesive misty pastel sage-teal (or violet-indigo on Exoplanet)
 	if terrain_water and is_instance_valid(terrain_water.swamp_water_mmi):
@@ -272,52 +274,61 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 				props.wheat_material.set_shader_parameter("cloud_shadow_opacity", 0.14)
 				props.wheat_material.set_shader_parameter("cloud_drift_speed", 0.24)
 		else:
-			# Oak Forest: rich warm sage-emerald to sunlit pistachio
+			# Humankind Painterly Woodland Palettes: deep mossy-indigo shadows -> warm olive/emerald/gold/crimson tips!
 			_tune_foliage(mc.get("oak_leaf"), wegC_foliage_shader,
-				Color(0.16, 0.42, 0.22), Color(0.34, 0.64, 0.28), Color(0.66, 0.82, 0.36),
-				Color(1.00, 0.94, 0.66), lavender_bounce)
+				Color(0.05, 0.16, 0.11), Color(0.17, 0.34, 0.14), Color(0.42, 0.52, 0.20),
+				Color(0.98, 0.90, 0.58), lavender_bounce)
 
-			# Autumn Birches: warm peach-gold & terracotta-apricot!
+			# Autumn Birches: painterly muted ochre-amber & warm honey-sienna!
 			_tune_foliage(mc.get("birch_leaf"), wegC_foliage_shader,
-				Color(0.72, 0.32, 0.18), Color(0.92, 0.54, 0.24), Color(0.99, 0.80, 0.38),
-				Color(1.00, 0.94, 0.72), lavender_bounce)
+				Color(0.32, 0.16, 0.08), Color(0.60, 0.36, 0.14), Color(0.84, 0.62, 0.24),
+				Color(0.98, 0.90, 0.64), lavender_bounce)
 
-			# Wild Cherry-Blossom Spring Groves: soft sakura rose-pink to ivory-cream canopy clouds!
+			# Wild Cherry-Blossom Spring Groves: soft watercolor dusty-rose & warm cream-blush (NOT bubblegum!)
 			_tune_foliage(mc.get("cherry_leaf"), wegC_foliage_shader,
-				Color(0.76, 0.38, 0.52), Color(0.96, 0.66, 0.76), Color(1.00, 0.91, 0.94),
-				Color(1.00, 0.96, 0.98), lavender_bounce)
+				Color(0.38, 0.20, 0.26), Color(0.68, 0.44, 0.50), Color(0.88, 0.74, 0.76),
+				Color(0.98, 0.92, 0.92), lavender_bounce)
 
-			# Crimson Maple Autumn Groves: luminous ruby-scarlet & vermilion canopy clouds!
+			# Crimson Maple Autumn Groves: deep painterly russet-burgundy & burnt sienna-red (NOT neon orange!)
 			_tune_foliage(mc.get("maple_leaf"), wegC_foliage_shader,
-				Color(0.56, 0.11, 0.12), Color(0.86, 0.20, 0.16), Color(0.99, 0.46, 0.22),
-				Color(1.00, 0.80, 0.48), lavender_bounce)
+				Color(0.24, 0.06, 0.06), Color(0.54, 0.15, 0.10), Color(0.76, 0.32, 0.15),
+				Color(0.96, 0.72, 0.44), lavender_bounce)
 
-			# Pine Taiga: deep cozy teal-emerald!
+			# Pine Taiga: deep alpine slate-pine & viridian!
 			_tune_foliage(mc.get("pine_leaf"), wegC_foliage_shader,
-				Color(0.10, 0.30, 0.30), Color(0.18, 0.46, 0.42), Color(0.34, 0.64, 0.50),
-				Color(0.84, 0.94, 0.78), lavender_bounce)
+				Color(0.04, 0.14, 0.14), Color(0.10, 0.26, 0.21), Color(0.22, 0.40, 0.27),
+				Color(0.76, 0.86, 0.68), lavender_bounce)
 
-			# Tropical Jungle: lush jade-emerald
+			# Tropical Jungle: rich rainforest viridian & warm sunlit olive-jade!
 			_tune_foliage(mc.get("jungle_leaf"), wegC_foliage_shader,
-				Color(0.12, 0.42, 0.30), Color(0.26, 0.66, 0.38), Color(0.54, 0.84, 0.44),
-				Color(0.96, 0.98, 0.66), lavender_bounce)
+				Color(0.04, 0.18, 0.13), Color(0.14, 0.38, 0.18), Color(0.38, 0.58, 0.24),
+				Color(0.92, 0.94, 0.56), lavender_bounce)
 
-			# Swamp Willows: soft misty sage-celadon
+			# Swamp Willows: moody misty sage-olive
 			_tune_foliage(mc.get("swamp_leaf"), wegC_foliage_shader,
-				Color(0.22, 0.42, 0.36), Color(0.40, 0.60, 0.48), Color(0.62, 0.76, 0.58),
-				Color(0.86, 0.94, 0.82), lavender_bounce)
+				Color(0.09, 0.20, 0.16), Color(0.22, 0.36, 0.24), Color(0.42, 0.52, 0.32),
+				Color(0.82, 0.88, 0.72), lavender_bounce)
 
-			_tune_bark(mc.get("bark_oak"), Color(0.48, 0.36, 0.26))
-			_tune_bark(mc.get("bark_birch"), Color(0.90, 0.87, 0.82))
-			_tune_bark(mc.get("bark_pine"), Color(0.40, 0.30, 0.24))
+			_tune_bark(mc.get("bark_oak"), Color(0.36, 0.26, 0.18))
+			_tune_bark(mc.get("bark_birch"), Color(0.82, 0.78, 0.72))
+			_tune_bark(mc.get("bark_pine"), Color(0.28, 0.20, 0.16))
 
 			if props.wheat_material:
 				props.wheat_material.shader = wegC_wheat_shader
-				props.wheat_material.set_shader_parameter("stalk_base", Color(0.80, 0.58, 0.18))
-				props.wheat_material.set_shader_parameter("ear_gold", Color(1.00, 0.86, 0.34))
-				props.wheat_material.set_shader_parameter("ear_tip", Color(1.00, 0.96, 0.64))
-				props.wheat_material.set_shader_parameter("cloud_shadow_opacity", 0.14)
-				props.wheat_material.set_shader_parameter("cloud_drift_speed", 0.24)
+				props.wheat_material.set_shader_parameter("stalk_base", Color(0.68, 0.48, 0.14))
+				props.wheat_material.set_shader_parameter("ear_gold", Color(0.92, 0.74, 0.26))
+				props.wheat_material.set_shader_parameter("ear_tip", Color(0.98, 0.90, 0.54))
+				props.wheat_material.set_shader_parameter("cloud_shadow_opacity", 0.16)
+				props.wheat_material.set_shader_parameter("cloud_drift_speed", 0.22)
+
+		# Sync Exoplanet mix to sculpted Humankind geology shaders
+		var exo_f := 1.0 if is_exoplanet else 0.0
+		for gk in ["geology_alpine", "geology_mesa", "geology_coast"]:
+			if mc.get(gk) is ShaderMaterial:
+				var gsm := mc.get(gk) as ShaderMaterial
+				gsm.set_shader_parameter("exoplanet_mix", exo_f)
+				gsm.set_shader_parameter("cloud_shadow_opacity", 0.16)
+				gsm.set_shader_parameter("cloud_drift_speed", 0.22)
 
 		_tune_prop(mc.get("vine_green"), Color(0.20, 0.34, 0.16), Color(0.46, 0.72, 0.30), 0.82, 0.0, 0.0)
 		_tune_prop(mc.get("vine_burgundy"), Color(0.26, 0.14, 0.16), Color(0.62, 0.16, 0.48), 0.72, 0.0, 0.02)
@@ -347,7 +358,7 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 
 
 func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
-	_spawn_drifting_clouds(parent, loader)
+	_spawn_valley_mist_and_sunbeams(parent, loader)
 	_spawn_golden_pollen_motes(parent, loader)
 	_spawn_night_starfield(parent)
 
@@ -441,9 +452,12 @@ func detach(parent: Node3D, cam: Camera3D = null) -> void:
 		if world_env.get_parent() != null:
 			world_env.get_parent().remove_child(world_env)
 		world_env.free()
-	var clouds_node := parent.get_node_or_null("WegC_SoftDriftingClouds")
-	if is_instance_valid(clouds_node):
-		clouds_node.queue_free()
+	var mist_node := parent.get_node_or_null("WegC_ValleyMist")
+	if is_instance_valid(mist_node):
+		mist_node.queue_free()
+	var beams_node := parent.get_node_or_null("WegC_GoldenSunbeams")
+	if is_instance_valid(beams_node):
+		beams_node.queue_free()
 	var pollen_node := parent.get_node_or_null("WegC_GoldenPollenMotes")
 	if is_instance_valid(pollen_node):
 		pollen_node.queue_free()
@@ -532,51 +546,51 @@ func _get_tod_preset(mode: String) -> Dictionary:
 	# Default: "day"
 	if _is_exoplanet:
 		return {
-			"sun_rot": Vector3(-29.0, 146.0, 0.0),
-			"sun_col": Color(1.0, 0.87, 0.78),
-			"sun_energy": 1.58,
-			"fill_col": Color(0.42, 0.56, 0.92),
-			"fill_energy": 0.38,
-			"sky_top": Color(0.14, 0.24, 0.58),
-			"sky_horizon": Color(0.76, 0.64, 0.82),
-			"ground_bottom": Color(0.08, 0.20, 0.44),
-			"ground_horizon": Color(0.44, 0.72, 0.84),
-			"ambient_col": Color(0.46, 0.64, 0.90),
-			"ambient_energy": 0.44,
-			"fog_col": Color(0.68, 0.80, 0.94),
-			"glow_intensity": 0.20,
-			"glow_bloom": 0.12,
-			"exposure": 0.97,
+			"sun_rot": Vector3(-26.0, 142.0, 0.0),
+			"sun_col": Color(1.0, 0.85, 0.74),
+			"sun_energy": 1.66,
+			"fill_col": Color(0.38, 0.52, 0.88),
+			"fill_energy": 0.36,
+			"sky_top": Color(0.12, 0.22, 0.52),
+			"sky_horizon": Color(0.76, 0.62, 0.78),
+			"ground_bottom": Color(0.06, 0.16, 0.36),
+			"ground_horizon": Color(0.40, 0.64, 0.78),
+			"ambient_col": Color(0.44, 0.60, 0.86),
+			"ambient_energy": 0.42,
+			"fog_col": Color(0.62, 0.74, 0.88),
+			"glow_intensity": 0.18,
+			"glow_bloom": 0.10,
+			"exposure": 0.98,
 			"cloud_col": Color(0.96, 0.95, 1.00),
 			"cloud_emit": 0.25,
-			"ocean_sheen": Color(0.46, 0.76, 0.92),
+			"ocean_sheen": Color(0.44, 0.68, 0.84),
 			"night_shimmer": 0.0,
 			"pollen_col": Color(1.00, 0.92, 0.66),
-			"pollen_emit": 1.65,
+			"pollen_emit": 1.55,
 			"stars_vis": 0.0,
 		}
 	return {
-		"sun_rot": Vector3(-32.0, 138.0, 0.0),
-		"sun_col": Color(1.0, 0.95, 0.85),
-		"sun_energy": 1.64,
-		"fill_col": Color(0.56, 0.68, 0.96),
-		"fill_energy": 0.34,
-		"sky_top": Color(0.32, 0.58, 0.88),
-		"sky_horizon": Color(0.92, 0.90, 0.84),
-		"ground_bottom": Color(0.18, 0.44, 0.62),
-		"ground_horizon": Color(0.68, 0.82, 0.90),
-		"ambient_col": Color(0.62, 0.72, 0.94),
-		"ambient_energy": 0.44,
-		"fog_col": Color(0.80, 0.88, 0.94),
-		"glow_intensity": 0.16,
-		"glow_bloom": 0.10,
-		"exposure": 0.96,
+		"sun_rot": Vector3(-26.5, 134.0, 0.0),
+		"sun_col": Color(1.0, 0.91, 0.76),
+		"sun_energy": 1.74,
+		"fill_col": Color(0.44, 0.58, 0.86),
+		"fill_energy": 0.32,
+		"sky_top": Color(0.24, 0.48, 0.78),
+		"sky_horizon": Color(0.88, 0.85, 0.76),
+		"ground_bottom": Color(0.08, 0.22, 0.34),
+		"ground_horizon": Color(0.56, 0.70, 0.78),
+		"ambient_col": Color(0.54, 0.64, 0.84),
+		"ambient_energy": 0.40,
+		"fog_col": Color(0.76, 0.83, 0.88),
+		"glow_intensity": 0.15,
+		"glow_bloom": 0.09,
+		"exposure": 0.97,
 		"cloud_col": Color(0.98, 0.98, 1.00),
 		"cloud_emit": 0.25,
-		"ocean_sheen": Color(0.45, 0.72, 0.88),
+		"ocean_sheen": Color(0.46, 0.62, 0.74),
 		"night_shimmer": 0.0,
 		"pollen_col": Color(1.00, 0.92, 0.56),
-		"pollen_emit": 1.65,
+		"pollen_emit": 1.50,
 		"stars_vis": 0.0,
 	}
 
@@ -676,76 +690,87 @@ func _make_stylized_stone_mat(base_c: Color, top_c: Color) -> ShaderMaterial:
 	return mat
 
 
-func _spawn_drifting_clouds(parent: Node3D, loader: BlueprintLoader) -> void:
-	var cloud_mat := StandardMaterial3D.new()
-	cloud_mat.albedo_color = Color(0.98, 0.98, 1.00, 1.0)
-	cloud_mat.roughness = 0.96
-	cloud_mat.metallic = 0.0
-	cloud_mat.emission_enabled = true
-	cloud_mat.emission = Color(0.96, 0.97, 1.00)
-	cloud_mat.emission_energy_multiplier = 0.25
-	_cloud_mat = cloud_mat
-
-	var puff_mesh := SphereMesh.new()
-	puff_mesh.radius = 1.0
-	puff_mesh.height = 1.35
-	puff_mesh.radial_segments = 14
-	puff_mesh.rings = 8
-
-	var spread := 2.75 if (loader != null and loader.width >= 20) else (1.85 if (loader != null and loader.width >= 10) else 1.0)
-	var alt := 24.0 if (loader != null and loader.width >= 20) else (16.5 if (loader != null and loader.width >= 10) else 11.2)
-	var cloud_specs := [
-		{"pos": Vector3(-18.0 * spread, alt,       -14.0 * spread), "scale": 1.75 * spread, "speed": 0.42, "phase": 0.3},
-		{"pos": Vector3(10.5 * spread,  alt + 1.4, -13.5 * spread), "scale": 1.85 * spread, "speed": 0.36, "phase": 1.7},
-		{"pos": Vector3(17.0 * spread,  alt - 0.4, 2.0 * spread),   "scale": 1.55 * spread, "speed": 0.48, "phase": 3.1},
-		{"pos": Vector3(-20.0 * spread, alt - 0.4, 5.5 * spread),   "scale": 1.60 * spread, "speed": 0.40, "phase": 4.4},
-		{"pos": Vector3(0.5 * spread,   alt + 2.0, -16.0 * spread), "scale": 2.00 * spread, "speed": 0.32, "phase": 5.5},
-		{"pos": Vector3(15.0 * spread,  alt + 0.6, 14.0 * spread),  "scale": 1.50 * spread, "speed": 0.38, "phase": 2.2},
-	]
-
-	var puff_offsets := [
-		Vector3(0.0, 0.15, 0.0),
-		Vector3(-1.15, -0.08, 0.25),
-		Vector3(1.20, -0.05, -0.18),
-		Vector3(0.45, 0.32, 0.55),
-		Vector3(-0.55, 0.22, -0.45),
-	]
-	var puff_scales := [1.15, 0.86, 0.92, 0.78, 0.82]
-
-	# Batch all cloud puffs into 1 single MultiMeshInstance3D (1 draw call instead of 30!)
+func _spawn_valley_mist_and_sunbeams(parent: Node3D, loader: BlueprintLoader) -> void:
+	# Replaces chunky cartoon pillow-clouds with delicate Humankind painterly valley mist & golden sunbeam shafts!
 	_cloud_instances.clear()
-	_cloud_mm = MultiMesh.new()
-	_cloud_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_cloud_mm.mesh = puff_mesh
-	_cloud_mm.instance_count = cloud_specs.size() * puff_offsets.size()
+	_cloud_mm = null
+	_cloud_mmi = null
+	_cloud_mat = null
+	if loader == null:
+		return
 
-	var idx := 0
-	for spec in cloud_specs:
-		var base_pos: Vector3 = spec["pos"]
-		var c_scale: float = float(spec["scale"])
-		for pi in range(puff_offsets.size()):
-			var ps: float = puff_scales[pi]
-			var puff_sc := Vector3(ps * 1.25, ps * 0.65, ps * 1.05)
-			var puff_off: Vector3 = puff_offsets[pi]
-			_cloud_instances.append({
-				"base_pos": base_pos,
-				"cloud_scale": c_scale,
-				"speed": float(spec["speed"]),
-				"phase": float(spec["phase"]),
-				"puff_offset": puff_off,
-				"puff_scale_v": puff_sc,
-			})
-			_cloud_mm.set_instance_transform(idx, Transform3D(Basis.IDENTITY.scaled(puff_sc * c_scale), base_pos + puff_off * c_scale))
-			idx += 1
+	# 1. Delicate translucent valley & fjord mist ribbons nestled around alpine passes & river bends (1 draw call!)
+	var mist_positions: Array[Vector3] = []
+	for tile in loader.tiles:
+		var b: String = tile["biome"]
+		if b == "glacialLake" or b == "crystalPond" or b == "snowGlacier" or b == "alpineMountain":
+			var cx := float(tile["cx"])
+			var cz := float(tile["cz"])
+			var y_base := maxf(loader.terrain_height(cx, cz), 0.15)
+			if b == "alpineMountain" or b == "snowGlacier":
+				mist_positions.append(Vector3(cx + 1.8, y_base * 0.48 + 0.65, cz + 2.2))
+			else:
+				mist_positions.append(Vector3(cx, y_base + 0.45, cz))
 
-	var cloud_mmi := MultiMeshInstance3D.new()
-	cloud_mmi.name = "WegC_SoftDriftingClouds"
-	cloud_mmi.multimesh = _cloud_mm
-	cloud_mmi.material_override = cloud_mat
-	cloud_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cloud_mmi.visible = (_time_mode == "day")
-	_cloud_mmi = cloud_mmi
-	parent.add_child(cloud_mmi)
+	if not mist_positions.is_empty():
+		var mist_plane := PlaneMesh.new()
+		mist_plane.size = Vector2(1.0, 1.0)
+		var mist_mat := ShaderMaterial.new()
+		mist_mat.shader = load("res://shaders/wegC_valley_mist.gdshader")
+		mist_mat.set_shader_parameter("mist_color", Color(0.76, 0.84, 0.96) if _is_exoplanet else Color(0.88, 0.93, 0.96))
+		mist_mat.set_shader_parameter("mist_opacity", 0.22)
+
+		var mist_mm := MultiMesh.new()
+		mist_mm.transform_format = MultiMesh.TRANSFORM_3D
+		mist_mm.mesh = mist_plane
+		mist_mm.instance_count = mist_positions.size()
+		for i in range(mist_positions.size()):
+			var sc := 8.5 + float(i % 4) * 2.4
+			var yaw := float(i) * 1.1
+			mist_mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(0.0, yaw, 0.0)).scaled(Vector3(sc, 1.0, sc * 0.72)), mist_positions[i]))
+
+		var mist_mmi := MultiMeshInstance3D.new()
+		mist_mmi.name = "WegC_ValleyMist"
+		mist_mmi.multimesh = mist_mm
+		mist_mmi.material_override = mist_mat
+		mist_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mist_mmi)
+
+	# 2. Subtle golden-hour god-ray sunbeam shafts over hero coves & valleys (Humankind Image 1 signature, 1 draw call!)
+	var beam_targets: Array[Vector3] = []
+	for tile in loader.tiles:
+		var b: String = tile["biome"]
+		if b == "crystalPond" or b == "coralLagoon":
+			beam_targets.append(Vector3(float(tile["cx"]), 0.2, float(tile["cz"])))
+		if beam_targets.size() >= 4:
+			break
+
+	if not beam_targets.is_empty():
+		var beam_quad := QuadMesh.new()
+		beam_quad.size = Vector2(5.2, 26.0)
+		var beam_mat := ShaderMaterial.new()
+		beam_mat.shader = load("res://shaders/wegC_sunbeam.gdshader")
+		beam_mat.set_shader_parameter("beam_color", Color(0.92, 0.86, 1.00) if _is_exoplanet else Color(1.00, 0.92, 0.68))
+		beam_mat.set_shader_parameter("beam_opacity", 0.11)
+
+		var beam_mm := MultiMesh.new()
+		beam_mm.transform_format = MultiMesh.TRANSFORM_3D
+		beam_mm.mesh = beam_quad
+		beam_mm.instance_count = beam_targets.size() * 2
+		var b_idx := 0
+		for tgt in beam_targets:
+			for cross_i in range(2):
+				var yaw := 0.55 + float(cross_i) * (PI * 0.5)
+				var xf := Transform3D(Basis.from_euler(Vector3(0.08, yaw, -0.18)), tgt + Vector3(0.0, 12.2, 0.0))
+				beam_mm.set_instance_transform(b_idx, xf)
+				b_idx += 1
+
+		var beam_mmi := MultiMeshInstance3D.new()
+		beam_mmi.name = "WegC_GoldenSunbeams"
+		beam_mmi.multimesh = beam_mm
+		beam_mmi.material_override = beam_mat
+		beam_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(beam_mmi)
 
 
 func _spawn_golden_pollen_motes(parent: Node3D, loader: BlueprintLoader) -> void:
