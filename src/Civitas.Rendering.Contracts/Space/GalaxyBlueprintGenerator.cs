@@ -22,49 +22,200 @@ public static class GalaxyBlueprintGenerator
         string DescriptionDe,
         string DescriptionEn);
 
+    private static readonly string[] OuterSpiralStarIds =
+    [
+        "aldebaran", "betelgeuse", "canopus", "fomalhaut", "mira", "procyon",
+        "bellatrix", "achernar", "hadar", "alnilam", "castor", "pollux",
+        "shaula", "mimosa", "adhara", "regor", "wezen", "sargas",
+        "mirfak", "dubhe", "alioth", "alkaid", "avior", "menkalinan",
+        "atria", "peacock", "elnath", "alhena", "saiph", "kochab",
+        "rasalhague", "algol", "denebola", "alpheratz", "hamal", "diphda",
+        "nunki", "enif", "markab", "schedar", "naos", "suhail",
+        "mizar", "merak", "phecda", "megrez", "kaus", "aludra",
+    ];
+
     /// <summary>
     /// Creates the canonical 3-arm spiral galaxy with 30 named star systems (including SOL and KEPLER),
     /// 3 glowing orange-amber Wormholes, and a connected Master-of-Orion-style star-lane constellation web.
     /// </summary>
     public static GalaxyMapBlueprint CreateCanonicalCivitasGalaxy()
     {
-        IReadOnlyList<StarSeed> seeds = CreateCanonicalStarSeeds();
-        var systems = new List<StarSystemBlueprint>(seeds.Count);
-        int state = CanonicalSeed;
+        return BuildGalaxyWithStarCount(30, CanonicalSeed, 48.0f, "Civitas 3 — Milchstraße & Orion-Sektor");
+    }
 
-        foreach (StarSeed seed in seeds)
+    /// <summary>
+    /// Creates a deterministic hardware-scaled spiral galaxy sized for the specified <see cref="HardwareResourceProfile"/>
+    /// (24 / 36 / 54 / 72 star systems + 3 wormholes), always preserving SOL, KEPLER, and the canonical wormholes.
+    /// </summary>
+    public static GalaxyMapBlueprint CreateScaledCivitasGalaxy(HardwareResourceProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        float galaxyRadius = profile.Tier switch
         {
-            IReadOnlyList<PlanetBodyBlueprint> planets = seed.Id switch
+            HardwareTier.Epic => 58.0f,
+            HardwareTier.Grand => 53.0f,
+            _ => 48.0f,
+        };
+        string name = $"Civitas 3 — Galaxie ({profile.Tier} · {profile.TargetStarSystemCount} Systeme)";
+        return BuildGalaxyWithStarCount(profile.TargetStarSystemCount, CanonicalSeed, galaxyRadius, name);
+    }
+
+    /// <summary>
+    /// Creates a deterministic hardware-scaled spiral galaxy for the specified <see cref="HardwareTier"/>.
+    /// </summary>
+    public static GalaxyMapBlueprint CreateScaledCivitasGalaxy(HardwareTier tier)
+    {
+        return CreateScaledCivitasGalaxy(HardwareResourceProfile.ForTier(tier));
+    }
+
+    private static GalaxyMapBlueprint BuildGalaxyWithStarCount(
+        int targetStarSystems,
+        int seed,
+        float galaxyRadius,
+        string galaxyName)
+    {
+        IReadOnlyList<StarSeed> canonicalSeeds = CreateCanonicalStarSeeds();
+        var starSeeds = new List<StarSeed>(targetStarSystems + 3);
+        var wormholeSeeds = new List<StarSeed>(3);
+
+        foreach (StarSeed item in canonicalSeeds)
+        {
+            if (item.Spectral == StarSpectralKind.Wormhole)
+            {
+                wormholeSeeds.Add(item);
+            }
+            else if (starSeeds.Count < targetStarSystems)
+            {
+                starSeeds.Add(item);
+            }
+        }
+
+        int state = seed;
+        if (starSeeds.Count < targetStarSystems)
+        {
+            int extraCount = targetStarSystems - starSeeds.Count;
+            AppendOuterSpiralStarSeeds(starSeeds, extraCount, galaxyRadius, ref state);
+        }
+
+        starSeeds.AddRange(wormholeSeeds);
+
+        var systems = new List<StarSystemBlueprint>(starSeeds.Count);
+        foreach (StarSeed starSeed in starSeeds)
+        {
+            IReadOnlyList<PlanetBodyBlueprint> planets = starSeed.Id switch
             {
                 "sol" => CreateSolPlanets(),
                 "kepler" => CreateKeplerPlanets(),
-                _ when seed.Spectral == StarSpectralKind.Wormhole => [],
-                _ => CreateProceduralPlanets(seed.Id, seed.Name, seed.PlanetCount, ref state),
+                _ when starSeed.Spectral == StarSpectralKind.Wormhole => [],
+                _ => CreateProceduralPlanets(starSeed.Id, starSeed.Name, starSeed.PlanetCount, ref state),
             };
 
             systems.Add(new StarSystemBlueprint(
-                Id: seed.Id,
-                Name: seed.Name,
-                SpectralKind: seed.Spectral,
-                GalaxyX: seed.X,
-                GalaxyY: seed.Y,
-                GalaxyZ: seed.Z,
-                StarRadius: seed.StarRadius,
-                RingAccent: seed.RingAccent,
-                DescriptionDe: seed.DescriptionDe,
-                DescriptionEn: seed.DescriptionEn,
+                Id: starSeed.Id,
+                Name: starSeed.Name,
+                SpectralKind: starSeed.Spectral,
+                GalaxyX: starSeed.X,
+                GalaxyY: starSeed.Y,
+                GalaxyZ: starSeed.Z,
+                StarRadius: starSeed.StarRadius,
+                RingAccent: starSeed.RingAccent,
+                DescriptionDe: starSeed.DescriptionDe,
+                DescriptionEn: starSeed.DescriptionEn,
                 Planets: planets));
         }
 
         IReadOnlyList<StarLaneBlueprint> lanes = BuildConstellationLanes(systems);
 
         return new GalaxyMapBlueprint(
-            Name: "Civitas 3 — Milchstraße & Orion-Sektor",
-            Seed: CanonicalSeed,
-            GalaxyRadius: 48.0f,
+            Name: galaxyName,
+            Seed: seed,
+            GalaxyRadius: galaxyRadius,
             DefaultSystemId: "sol",
             Systems: systems,
             StarLanes: lanes);
+    }
+
+    private static void AppendOuterSpiralStarSeeds(
+        List<StarSeed> existing,
+        int extraCount,
+        float galaxyRadius,
+        ref int state)
+    {
+        StarSpectralKind[] spectralPool =
+        [
+            StarSpectralKind.YellowG,
+            StarSpectralKind.OrangeK,
+            StarSpectralKind.BlueWhiteB,
+            StarSpectralKind.RedDwarfM,
+        ];
+        string[] accents = ["none", "none", "cyan", "emerald", "violet", "amber"];
+
+        for (int i = 0; i < extraCount; i++)
+        {
+            string id = i < OuterSpiralStarIds.Length
+                ? OuterSpiralStarIds[i]
+                : $"sector-{i + 1:D2}";
+            string starName = id.ToUpperInvariant();
+            StarSpectralKind spectral = spectralPool[NextIndex(ref state, spectralPool.Length)];
+            string accent = accents[NextIndex(ref state, accents.Length)];
+            int planetCount = 3 + NextIndex(ref state, 3);
+            float starRadius = 0.96f + NextUnitFloat(ref state) * 0.36f;
+
+            // Place along 3 spiral arms with minimum spacing from existing systems
+            int arm = i % 3;
+            float armBaseAngle = arm * (MathF.Tau / 3.0f);
+            float x = 0.0f;
+            float z = 0.0f;
+            float y = (NextUnitFloat(ref state) - 0.5f) * 1.4f;
+
+            for (int attempt = 0; attempt < 28; attempt++)
+            {
+                float radialFrac = 0.42f + 0.54f * NextUnitFloat(ref state);
+                float r = radialFrac * (galaxyRadius * 0.92f);
+                float spiralTwist = r * 0.055f;
+                float jitter = (NextUnitFloat(ref state) - 0.5f) * 0.58f;
+                float angle = armBaseAngle + spiralTwist + jitter;
+                float candX = MathF.Cos(angle) * r;
+                float candZ = MathF.Sin(angle) * r * 0.72f;
+
+                if (candX * candX + candZ * candZ < 11.0f * 11.0f)
+                {
+                    continue;
+                }
+
+                bool tooClose = false;
+                for (int j = 0; j < existing.Count; j++)
+                {
+                    float dx = existing[j].X - candX;
+                    float dz = existing[j].Z - candZ;
+                    if (dx * dx + dz * dz < 4.4f * 4.4f)
+                    {
+                        tooClose = true;
+                        break;
+                    }
+                }
+
+                x = candX;
+                z = candZ;
+                if (!tooClose)
+                {
+                    break;
+                }
+            }
+
+            existing.Add(new StarSeed(
+                Id: id,
+                Name: starName,
+                Spectral: spectral,
+                X: MathF.Round(x, 2),
+                Y: MathF.Round(y, 2),
+                Z: MathF.Round(z, 2),
+                StarRadius: MathF.Round(starRadius, 2),
+                RingAccent: accent,
+                PlanetCount: planetCount,
+                DescriptionDe: $"Prozedural generiertes äußeres Spiralarmsystem im Sektor {starName} mit landbaren Welten.",
+                DescriptionEn: $"Procedurally generated outer spiral arm system in the {starName} sector with landable worlds."));
+        }
     }
 
     private static IReadOnlyList<StarSeed> CreateCanonicalStarSeeds()
@@ -298,8 +449,8 @@ public static class GalaxyBlueprintGenerator
                 : pool[NextIndex(ref state, pool.Length)];
             bool isGas = kind == PlanetKind.GasGiantRinged;
             bool hasRings = isGas && NextUnitFloat(ref state) < 0.65f;
-            bool canLand = kind is PlanetKind.ExoplanetLush or PlanetKind.TerrestrialEarth;
-            string? surfaceId = canLand ? "kepler" : null;
+            bool canLand = !isGas;
+            string? surfaceId = ResolveSurfacePresetId(kind);
             float radius = isGas ? 1.25f + NextUnitFloat(ref state) * 0.42f : 0.48f + NextUnitFloat(ref state) * 0.42f;
             float speed = MathF.Max(0.045f, 0.34f / (1.0f + i * 0.58f));
             float angle = NextUnitFloat(ref state) * 360.0f;
@@ -317,16 +468,45 @@ public static class GalaxyBlueprintGenerator
                 CanLand: canLand,
                 SurfaceBlueprintId: surfaceId,
                 SummaryDe: canLand
-                    ? "Bewohnbarer Exoplanet — Landung auf 12×12 Weg-C-Oberfläche möglich."
-                    : "Unbewohnter Himmelskörper im Planetensystem.",
+                    ? "Landbare Welt — dynamische 24×24 Weg-C-Oberfläche beim Hineinzoomen."
+                    : "Gasriese im Planetensystem.",
                 SummaryEn: canLand
-                    ? "Habitable exoplanet — ready for 12x12 Weg C surface landing."
-                    : "Uninhabited celestial body in this star system."));
+                    ? "Landable world — dynamic 24x24 Weg C surface on zoom-in."
+                    : "Gas giant in this star system."));
 
             orbit += isGas ? 6.6f : 5.1f;
         }
 
+        // Guarantee at least one landable planet in every generated system
+        if (list.Count > 0 && !list.Any(p => p.CanLand))
+        {
+            PlanetBodyBlueprint first = list[0];
+            list[0] = first with
+            {
+                Kind = PlanetKind.ExoplanetLush,
+                HasRings = false,
+                CanLand = true,
+                SurfaceBlueprintId = "kepler",
+                SummaryDe = "Landbarer Exoplanet — dynamische 24×24 Weg-C-Oberfläche beim Hineinzoomen.",
+                SummaryEn = "Landable exoplanet — dynamic 24x24 Weg C surface on zoom-in.",
+            };
+        }
+
         return list;
+    }
+
+    /// <summary>
+    /// Resolves the canonical Weg C surface preset id (<c>earth</c>, <c>mars</c>, or <c>kepler</c>) for a planet kind.
+    /// </summary>
+    public static string? ResolveSurfacePresetId(PlanetKind kind)
+    {
+        return kind switch
+        {
+            PlanetKind.TerrestrialEarth or PlanetKind.OceanWorld => "earth",
+            PlanetKind.DesertWorld or PlanetKind.BarrenRock => "mars",
+            PlanetKind.ExoplanetLush or PlanetKind.IceWorld => "kepler",
+            _ => null,
+        };
     }
 
     private static int NextIndex(ref int state, int length)

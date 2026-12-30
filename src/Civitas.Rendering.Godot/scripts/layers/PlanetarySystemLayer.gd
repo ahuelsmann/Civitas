@@ -244,6 +244,22 @@ func select_planet(planet_id: String) -> void:
 			if _on_planet_selected.is_valid():
 				_on_planet_selected.call(selected_planet)
 			return
+	for me in _moon_entries:
+		var md: Dictionary = me["data"]
+		if str(md.get("id", "")) == planet_id:
+			var kind := str(md.get("kind", "barrenRock"))
+			var surf_id := "kepler" if (kind == "iceWorld" or kind == "exoplanetLush") else ("earth" if (kind == "terrestrialEarth" or kind == "oceanWorld") else "mars")
+			selected_planet = md.duplicate(true)
+			selected_planet["canLand"] = true
+			selected_planet["isMoon"] = true
+			selected_planet["surfaceBlueprintId"] = surf_id
+			if _selection_ring:
+				var mr := float(me["visual_radius"])
+				_selection_ring.scale = Vector3.ONE * maxf(mr * 1.55, 0.38)
+				_selection_ring.visible = true
+			if _on_planet_selected.is_valid():
+				_on_planet_selected.call(selected_planet)
+			return
 
 
 func focus_on_planet(planet_id_or_surface_id: String, instant: bool = true) -> void:
@@ -657,6 +673,8 @@ func _update_planet_positions() -> void:
 		var inc: float = float(me["inclination"])
 		var m_node: Node3D = me["node"]
 		m_node.position = Vector3(cos(m_ang) * mr, sin(m_ang) * inc, sin(m_ang) * mr * 0.92)
+		if _selection_ring and str(me["data"].get("id", "")) == sel_id:
+			_selection_ring.position = m_node.global_position
 
 
 func _update_labels() -> void:
@@ -721,6 +739,24 @@ func _pick_planet_at(screen_pos: Vector2) -> void:
 			best_dist = proj
 			best_data = pe["data"]
 			best_id = str(best_data.get("id", ""))
+
+	for me in _moon_entries:
+		var m_center: Vector3 = (me["node"] as Node3D).global_position
+		var m_pick_r := maxf(float(me["visual_radius"]) * 2.4, 0.72)
+		var moc := m_center - ro
+		var mproj := moc.dot(rd)
+		if mproj < 0.0:
+			continue
+		var mperp2 := moc.length_squared() - mproj * mproj
+		if mperp2 <= m_pick_r * m_pick_r and mproj < best_dist:
+			best_dist = mproj
+			var md: Dictionary = (me["data"] as Dictionary).duplicate(true)
+			var mkind := str(md.get("kind", "barrenRock"))
+			md["canLand"] = true
+			md["isMoon"] = true
+			md["surfaceBlueprintId"] = "kepler" if (mkind == "iceWorld" or mkind == "exoplanetLush") else ("earth" if (mkind == "terrestrialEarth" or mkind == "oceanWorld") else "mars")
+			best_data = md
+			best_id = str(md.get("id", ""))
 
 	if not best_id.is_empty():
 		var now_ms := Time.get_ticks_msec()

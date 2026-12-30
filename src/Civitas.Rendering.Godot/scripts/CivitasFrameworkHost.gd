@@ -24,10 +24,15 @@ const CameraAndHudLayerScript := preload("res://scripts/layers/CameraAndHudLayer
 const PlanetarySystemLayerScript := preload("res://scripts/layers/PlanetarySystemLayer.gd")
 const GalaxyMapLayerScript := preload("res://scripts/layers/GalaxyMapLayer.gd")
 const MinimalZoomHudScript := preload("res://scripts/layers/MinimalZoomHud.gd")
+const UndoRedoHistoryScript := preload("res://scripts/layers/UndoRedoHistory.gd")
+const CivitasAmbientAudioLayerScript := preload("res://scripts/layers/CivitasAmbientAudioLayer.gd")
 
 const DEFAULT_BLUEPRINT_EARTH := "res://data/showcase_24x24_wegC.json"
+const DEFAULT_BLUEPRINT_EARTH_12 := "res://data/showcase_12x12_wegC.json"
+const DEFAULT_BLUEPRINT_EARTH_5 := "res://data/showcase_5x5_wegC.json"
 const DEFAULT_BLUEPRINT_MARS := "res://data/mars_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_KEPLER := "res://data/exoplanet_24x24_wegC.json"
+const DEFAULT_BLUEPRINT_KEPLER_12 := "res://data/exoplanet_12x12_wegC.json"
 const DEFAULT_BLUEPRINT_LECKERBISSEN := "res://data/showcase_24x24_leckerbissen.json"
 
 const WARMUP_FRAMES := 16
@@ -45,6 +50,11 @@ var _cam_hud: RefCounted
 var _system_layer: RefCounted
 var _galaxy_layer: RefCounted
 var _zoom_hud: RefCounted
+var _history: RefCounted
+var _audio: RefCounted
+var _is_applying_history: bool = false
+var _last_recorded_hex: Vector2i = Vector2i(-9999, -9999)
+var _has_recorded_hex: bool = false
 
 var _transition_canvas: CanvasLayer
 var _transition_veil: ColorRect
@@ -55,12 +65,16 @@ var _transition_cooldown: float = 0.0
 var _transition_target_layer: String = ""
 var _transition_landing_dist: float = -1.0
 var _transition_target_planet: String = ""
+var _transition_target_planet_body: Dictionary = {}
 var _transition_target_system: Dictionary = {}
 var _transition_tint: Color = Color(0.02, 0.04, 0.08, 0.0)
 var _transition_label: String = ""
 
 var _active_layer: String = "surface"
 var _active_planet: String = "earth"
+var _active_planet_display_name: String = ""
+var _active_planet_is_moon: bool = false
+var _active_surface_system_id: String = "sol"
 var _active_system_id: String = "sol"
 var _active_style: String = "tinyglade"
 var _active_time: String = "day"
@@ -149,7 +163,11 @@ func _ready() -> void:
 		init_sys = _galaxy_layer.get_system("sol")
 	_system_layer.load_system(init_sys)
 
-	# 4. Build Minimal Sleek 3-Layer Zoom HUD + Cross-Fade Transition Overlay
+	# 4. Build Minimal Sleek 3-Layer Zoom HUD + Undo/Redo History + Subtle Ambient Audio + Cross-Fade Veil
+	_history = UndoRedoHistoryScript.new()
+	_audio = CivitasAmbientAudioLayerScript.new()
+	_audio.build(self, _auto_quit or _test_zoom_transitions)
+
 	_zoom_hud = MinimalZoomHudScript.new()
 	_zoom_hud.build(
 		self,
@@ -160,27 +178,33 @@ func _ready() -> void:
 		Callable(self, "_cycle_time_of_day"),
 		Callable(self, "_toggle_dev_panel"),
 		Callable(self, "_cycle_season"),
-		Callable(self, "_cycle_weather")
+		Callable(self, "_cycle_weather"),
+		Callable(self, "_toggle_audio")
 	)
+	_zoom_hud.set_audio_muted(_audio.is_muted())
 	if _show_dev_panel_arg:
 		_zoom_hud.set_dev_visible(true)
 
 	_build_transition_overlay()
 
+	_is_applying_history = true
 	_apply_season(_active_season, true)
 	_apply_weather(_active_weather, true)
 	_apply_time_of_day(_active_time, true)
 	_switch_layer(_active_layer)
 	_apply_initial_hex_selection()
+	_is_applying_history = false
+	_sync_audio_context()
 
 	var vp_size := get_viewport().get_visible_rect().size
 	_last_usec = Time.get_ticks_usec()
-	print("[Civitas114] Ready | Layer: %s | Planet: %s | Map: %dx%d | System: %s | %dx%d | GPU: %s" % [
+	print("[Civitas114] Ready | Layer: %s | Planet: %s | Map: %dx%d | System: %s | %s | %dx%d | GPU: %s" % [
 		_active_layer,
 		_active_planet,
 		_loader.width,
 		_loader.height,
 		_active_system_id,
+		_galaxy_layer.get_hardware_telemetry_line(),
 		int(vp_size.x),
 		int(vp_size.y),
 		RenderingServer.get_video_adapter_name(),
@@ -210,6 +234,12 @@ func _exit_tree() -> void:
 		_transition_canvas.queue_free()
 	_transition_canvas = null
 	_transition_veil = null
+	if _audio:
+		_audio.cleanup()
+		_audio = null
+	if _history:
+		_history.clear()
+		_history = null
 	if _zoom_hud:
 		_zoom_hud.cleanup()
 	if _galaxy_layer:
@@ -228,6 +258,13 @@ func _exit_tree() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.ctrl_pressed:
+			if event.keycode == KEY_Z and not event.shift_pressed:
+				_perform_undo()
+				return
+			if event.keycode == KEY_Y or (event.keycode == KEY_Z and event.shift_pressed):
+				_perform_redo()
+				return
 		match event.keycode:
 			KEY_F5:
 				_switch_layer("surface")
@@ -252,6 +289,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			KEY_F12:
 				_toggle_dev_panel()
+				return
+			KEY_M:
+				_toggle_audio()
 				return
 			KEY_F1:
 				if _active_layer == "surface":
@@ -308,6 +348,10 @@ func _process(delta: float) -> void:
 				_galaxy_layer.update(delta)
 
 	_update_transition(delta)
+	if _audio:
+		_audio.update(delta)
+	if _zoom_hud:
+		_zoom_hud.update_toast(delta)
 
 	_smooth_dt_ms = lerpf(_smooth_dt_ms, clampf(dt_ms, 1.0, 200.0), 0.12)
 	_dev_refresh_accum += delta
@@ -327,6 +371,7 @@ func _switch_layer(layer_key: String, from_scroll_transition: bool = false) -> v
 	var norm := layer_key.strip_edges().to_lower()
 	if norm != "surface" and norm != "system" and norm != "galaxy":
 		norm = "surface"
+	var before_state := _capture_history_state() if (not _is_applying_history and norm != _active_layer) else {}
 	if not from_scroll_transition:
 		_cancel_transition_state()
 	_active_layer = norm
@@ -348,6 +393,11 @@ func _switch_layer(layer_key: String, from_scroll_transition: bool = false) -> v
 		_refresh_system_hud()
 	else:
 		_refresh_galaxy_hud()
+
+	_sync_audio_context()
+	if not before_state.is_empty():
+		var lbl := "Ebene: Oberfläche" if norm == "surface" else ("Ebene: Planetensystem" if norm == "system" else "Ebene: Galaxie")
+		_record_history_action(lbl, before_state)
 
 
 func _set_surface_active(enabled: bool) -> void:
@@ -377,12 +427,34 @@ func _normalize_planet_key(raw_key: String) -> String:
 
 
 func _switch_planet(planet_key: String) -> void:
+	var before_state := _capture_history_state() if not _is_applying_history else {}
 	var norm := _normalize_planet_key(planet_key)
+	_active_planet_display_name = ""
+	_active_planet_is_moon = false
+	_active_surface_system_id = "kepler" if norm == "kepler" else "sol"
 	if not _reload_surface_blueprint_atomic(norm, "tinyglade"):
 		push_error("[CivitasFrameworkHost] Planet switch to '%s' aborted; keeping live planet '%s' untouched." % [norm, _active_planet])
 		return
 	if _active_layer == "surface":
 		_refresh_surface_hud()
+	_sync_audio_context()
+	if not before_state.is_empty():
+		var p_lbl := "Kepler-442b" if norm == "kepler" else ("Mars" if norm == "mars" else "Erde")
+		_record_history_action("Planet: %s" % p_lbl, before_state)
+
+
+func _resolve_blueprint_path_for_world(preset_key: String, map_size: int) -> String:
+	if map_size <= 5:
+		return DEFAULT_BLUEPRINT_EARTH_5
+	if map_size <= 12:
+		if preset_key == "kepler":
+			return DEFAULT_BLUEPRINT_KEPLER_12
+		return DEFAULT_BLUEPRINT_EARTH_12
+	if preset_key == "kepler":
+		return DEFAULT_BLUEPRINT_KEPLER
+	if preset_key == "mars":
+		return DEFAULT_BLUEPRINT_MARS
+	return DEFAULT_BLUEPRINT_EARTH
 
 
 func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, explicit_bp_path: String = "") -> bool:
@@ -457,22 +529,153 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 
 
 func _toggle_hex_grid() -> void:
+	var before_state := _capture_history_state() if not _is_applying_history else {}
+	var next_on := false
 	match _active_layer:
 		"surface":
 			if _cam_hud == null:
 				return
 			_cam_hud.hex_grid_enabled = not _cam_hud.hex_grid_enabled
+			next_on = _cam_hud.hex_grid_enabled
 			_refresh_surface_hud()
 		"system":
 			if _system_layer == null:
 				return
-			_system_layer.toggle_orbit_rings()
+			next_on = _system_layer.toggle_orbit_rings()
 			_refresh_system_hud()
 		"galaxy":
 			if _galaxy_layer == null:
 				return
-			_galaxy_layer.toggle_star_lanes()
+			next_on = _galaxy_layer.toggle_star_lanes()
 			_refresh_galaxy_hud()
+	if not before_state.is_empty():
+		_record_history_action("Overlay: %s" % ("AN" if next_on else "AUS"), before_state)
+
+
+func _toggle_audio() -> void:
+	if _audio == null:
+		return
+	var muted: bool = _audio.toggle_muted()
+	if _zoom_hud:
+		_zoom_hud.set_audio_muted(muted)
+		_zoom_hud.show_toast("Audio: AUS" if muted else "Audio: AN (dezent)")
+		if _zoom_hud.is_dev_visible():
+			_refresh_dev_panel()
+
+
+func _sync_audio_context() -> void:
+	if _audio == null:
+		return
+	_audio.set_context(_active_layer, _active_planet, _active_time, _active_weather)
+
+
+func _capture_history_state() -> Dictionary:
+	var overlay_on := false
+	match _active_layer:
+		"surface": overlay_on = bool(_cam_hud.hex_grid_enabled) if _cam_hud else false
+		"system": overlay_on = bool(_system_layer.orbit_rings_enabled) if _system_layer else true
+		"galaxy": overlay_on = bool(_galaxy_layer.star_lanes_enabled) if _galaxy_layer else true
+	var hex_sel: bool = (_cam_hud != null and not _cam_hud._selected_tile.is_empty())
+	var hex_q: int = int(_cam_hud._selected_tile.get("q", 0)) if hex_sel else 0
+	var hex_r: int = int(_cam_hud._selected_tile.get("r", 0)) if hex_sel else 0
+	return {
+		"layer": _active_layer,
+		"planet": _active_planet,
+		"blueprint_path": _blueprint_path,
+		"planet_display_name": _active_planet_display_name,
+		"planet_is_moon": _active_planet_is_moon,
+		"surface_system_id": _active_surface_system_id,
+		"system_id": _active_system_id,
+		"time": _active_time,
+		"season": _active_season,
+		"weather": _active_weather,
+		"overlay_on": overlay_on,
+		"hex_selected": hex_sel,
+		"hex_q": hex_q,
+		"hex_r": hex_r,
+	}
+
+
+func _record_history_action(label: String, before_state: Dictionary) -> void:
+	if _history == null or _is_applying_history:
+		return
+	_history.push_action(label, before_state, _capture_history_state())
+
+
+func _apply_history_state(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	_is_applying_history = true
+	var target_sys_id := str(state.get("system_id", _active_system_id))
+	if target_sys_id != _active_system_id and _galaxy_layer and _system_layer:
+		var sys: Dictionary = _galaxy_layer.get_system(target_sys_id)
+		if not sys.is_empty():
+			_active_system_id = target_sys_id
+			_system_layer.load_system(sys)
+
+	var target_planet := str(state.get("planet", _active_planet))
+	var target_bp := str(state.get("blueprint_path", ""))
+	_active_planet_display_name = str(state.get("planet_display_name", ""))
+	_active_planet_is_moon = bool(state.get("planet_is_moon", false))
+	_active_surface_system_id = str(state.get("surface_system_id", "sol"))
+	if target_planet != _active_planet or (not target_bp.is_empty() and target_bp != _blueprint_path):
+		_reload_surface_blueprint_atomic(target_planet, _active_style, target_bp)
+
+	_active_season = str(state.get("season", _active_season))
+	_active_weather = str(state.get("weather", _active_weather))
+	_active_time = str(state.get("time", _active_time))
+	_apply_season(_active_season, false)
+	_apply_weather(_active_weather, false)
+	_apply_time_of_day(_active_time, false)
+
+	var target_layer := str(state.get("layer", _active_layer))
+	_switch_layer(target_layer)
+
+	var overlay_on := bool(state.get("overlay_on", false))
+	match target_layer:
+		"surface":
+			if _cam_hud:
+				_cam_hud.hex_grid_enabled = overlay_on
+				if bool(state.get("hex_selected", false)):
+					_cam_hud.select_hex(int(state.get("hex_q", 0)), int(state.get("hex_r", 0)))
+				else:
+					_cam_hud._selected_tile = {}
+			_refresh_surface_hud()
+		"system":
+			if _system_layer:
+				_system_layer.set_orbit_rings_visible(overlay_on)
+			_refresh_system_hud()
+		"galaxy":
+			if _galaxy_layer:
+				_galaxy_layer.set_star_lanes_visible(overlay_on)
+			_refresh_galaxy_hud()
+
+	_sync_audio_context()
+	_is_applying_history = false
+	if _zoom_hud and _zoom_hud.is_dev_visible():
+		_refresh_dev_panel()
+
+
+func _perform_undo() -> void:
+	if _history == null or not _history.can_undo():
+		if _zoom_hud:
+			_zoom_hud.show_toast("Nichts zum Rückgängigmachen")
+		return
+	var entry: Dictionary = _history.undo()
+	_apply_history_state(entry.get("state", {}))
+	if _zoom_hud:
+		_zoom_hud.show_toast("Rückgängig: %s" % str(entry.get("label", "")))
+
+
+func _perform_redo() -> void:
+	if _history == null or not _history.can_redo():
+		if _zoom_hud:
+			_zoom_hud.show_toast("Nichts zum Wiederholen")
+		return
+	var entry: Dictionary = _history.redo()
+	_apply_history_state(entry.get("state", {}))
+	if _zoom_hud:
+		_zoom_hud.show_toast("Wiederholen: %s" % str(entry.get("label", "")))
 
 
 func _toggle_dev_panel() -> void:
@@ -502,11 +705,15 @@ func _refresh_dev_panel() -> void:
 	var season_lbl := _format_season_label(_active_season)
 	var weather_lbl := _format_weather_label(_active_weather)
 	var trans_lbl := _format_transition_status(surf_z, sys_z, gal_z)
+	var universe_line: String = _galaxy_layer.get_hardware_telemetry_line() if _galaxy_layer else ""
+	var history_line: String = _history.get_status_summary() if _history else "Undo: 0 · Redo: 0"
+	var audio_line: String = _audio.get_status_label() if _audio else "AUS"
 	_zoom_hud.update_dev_telemetry(
 		layer_lbl, surf_z, sys_z, gal_z,
 		fps, _smooth_dt_ms, draw_calls, vram_mb,
 		style_lbl, time_lbl, trans_lbl,
-		season_lbl, weather_lbl
+		season_lbl, weather_lbl,
+		universe_line, history_line, audio_line
 	)
 
 
@@ -527,6 +734,7 @@ func _format_weather_label(mode: String) -> String:
 
 
 func _cycle_season() -> void:
+	var before_state := _capture_history_state() if not _is_applying_history else {}
 	match _active_season:
 		"spring": _active_season = "summer"
 		"summer": _active_season = "autumn"
@@ -535,6 +743,8 @@ func _cycle_season() -> void:
 	_apply_season(_active_season, false)
 	if _active_layer == "surface":
 		_refresh_surface_hud()
+	if not before_state.is_empty():
+		_record_history_action("Jahreszeit: %s" % _format_season_label(_active_season), before_state)
 
 
 func _apply_season(mode: String, instant: bool) -> void:
@@ -543,6 +753,7 @@ func _apply_season(mode: String, instant: bool) -> void:
 
 
 func _cycle_weather() -> void:
+	var before_state := _capture_history_state() if not _is_applying_history else {}
 	match _active_weather:
 		"clear": _active_weather = "rain"
 		"rain": _active_weather = "snow"
@@ -551,6 +762,9 @@ func _cycle_weather() -> void:
 	_apply_weather(_active_weather, false)
 	if _active_layer == "surface":
 		_refresh_surface_hud()
+	_sync_audio_context()
+	if not before_state.is_empty():
+		_record_history_action("Wetter: %s" % _format_weather_label(_active_weather), before_state)
 
 
 func _apply_weather(mode: String, instant: bool) -> void:
@@ -559,6 +773,7 @@ func _apply_weather(mode: String, instant: bool) -> void:
 
 
 func _cycle_time_of_day() -> void:
+	var before_state := _capture_history_state() if not _is_applying_history else {}
 	match _active_time:
 		"day":
 			_active_time = "sunset"
@@ -569,6 +784,10 @@ func _cycle_time_of_day() -> void:
 	_apply_time_of_day(_active_time, false)
 	if _active_layer == "surface":
 		_refresh_surface_hud()
+	_sync_audio_context()
+	if not before_state.is_empty():
+		var t_lbl := "Tag" if _active_time == "day" else ("Abend" if _active_time == "sunset" else "Nacht")
+		_record_history_action("Tageszeit: %s" % t_lbl, before_state)
 
 
 func _apply_time_of_day(mode: String, instant: bool) -> void:
@@ -663,7 +882,10 @@ func _refresh_surface_hud() -> void:
 	var map_h: int = _loader.height if _loader else 24
 	var tile_count: int = map_w * map_h
 	var title := "ERDE — %dx%d PLANETEN-OBERFLÄCHE (%s)" % [map_w, map_h, style_tag]
-	if _active_planet == "kepler":
+	if not _active_planet_display_name.is_empty():
+		var kind_tag := "MOND-OBERFLÄCHE" if _active_planet_is_moon else "EXOPLANET"
+		title = "%s — %dx%d %s (%s)" % [_active_planet_display_name.to_upper(), map_w, map_h, kind_tag, style_tag]
+	elif _active_planet == "kepler":
 		title = "KEPLER-442B — %dx%d EXOPLANET (%s)" % [map_w, map_h, style_tag]
 	elif _active_planet == "mars":
 		title = "MARS — %dx%d ROTER PLANET (%s)" % [map_w, map_h, style_tag]
@@ -673,11 +895,12 @@ func _refresh_surface_hud() -> void:
 	if _cam_hud and not _cam_hud._selected_tile.is_empty():
 		_on_surface_hex_selected(_cam_hud._selected_tile)
 	else:
-		var planet_name := "Erde (Sol-System)"
-		if _active_planet == "kepler":
-			planet_name = "Kepler-442b (Exoplanet)"
-		elif _active_planet == "mars":
-			planet_name = "Mars (Sol-System)"
+		var planet_name := _active_planet_display_name if not _active_planet_display_name.is_empty() else "Erde (Sol-System)"
+		if _active_planet_display_name.is_empty():
+			if _active_planet == "kepler":
+				planet_name = "Kepler-442b (Exoplanet)"
+			elif _active_planet == "mars":
+				planet_name = "Mars (Sol-System)"
 		var desc := "%d Miniatur-Welten (%dx%d Weg C). Klicke ein Hex für Biom-Details oder wechsle oben die Zoom-Ebene." % [tile_count, map_w, map_h]
 		_zoom_hud.set_inspector(planet_name, desc, "Zurück ins Planetensystem")
 
@@ -696,18 +919,36 @@ func _refresh_system_hud() -> void:
 func _refresh_galaxy_hud() -> void:
 	if _zoom_hud == null or _galaxy_layer == null:
 		return
-	_zoom_hud.set_layer_state("galaxy", _active_planet, "GALAXIE — 30 STERNENSYSTEME · 3 WURMLÖCHER", bool(_galaxy_layer.star_lanes_enabled))
+	var star_cnt: int = _galaxy_layer.get_star_system_count()
+	var wh_cnt: int = _galaxy_layer.get_wormhole_count()
+	var tier := str(_galaxy_layer.hardware_profile.get("tier", "Standard")).to_upper()
+	_zoom_hud.set_layer_state(
+		"galaxy",
+		_active_planet,
+		"GALAXIE — %d STERNENSYSTEME · %d WURMLÖCHER (%s)" % [star_cnt, wh_cnt, tier],
+		bool(_galaxy_layer.star_lanes_enabled)
+	)
 	_on_galaxy_system_selected(_galaxy_layer.selected_system)
 
 
 func _on_surface_hex_selected(tile: Dictionary) -> void:
 	if _zoom_hud == null or _active_layer != "surface" or _loader == null:
 		return
-	var planet_name := "Erde"
-	if _active_planet == "kepler":
-		planet_name = "Kepler-442b"
-	elif _active_planet == "mars":
-		planet_name = "Mars"
+	var hex_vec := Vector2i(int(tile.get("q", 0)), int(tile.get("r", 0)))
+	if not _is_applying_history and (not _has_recorded_hex or hex_vec != _last_recorded_hex):
+		var before_hex := _capture_history_state()
+		before_hex["hex_selected"] = _has_recorded_hex
+		before_hex["hex_q"] = _last_recorded_hex.x
+		before_hex["hex_r"] = _last_recorded_hex.y
+		_last_recorded_hex = hex_vec
+		_has_recorded_hex = true
+		_record_history_action("Hex (%d, %d)" % [hex_vec.x, hex_vec.y], before_hex)
+	var planet_name := _active_planet_display_name if not _active_planet_display_name.is_empty() else "Erde"
+	if _active_planet_display_name.is_empty():
+		if _active_planet == "kepler":
+			planet_name = "Kepler-442b"
+		elif _active_planet == "mars":
+			planet_name = "Mars"
 	var cx := float(tile.get("cx", 0.0))
 	var cz := float(tile.get("cz", 0.0))
 	var height_m: float = _loader.terrain_height(cx, cz)
@@ -726,6 +967,10 @@ func _on_system_planet_selected(planet: Dictionary) -> void:
 	var summary := str(planet.get("summaryDe", ""))
 	var orbit_r := float(planet.get("orbitRadius", 0.0))
 	var can_land := bool(planet.get("canLand", false))
+	var is_moon := bool(planet.get("isMoon", false))
+	var pid := str(planet.get("id", ""))
+	var bp_meta: Dictionary = _galaxy_layer.get_surface_blueprint_for_body(pid) if _galaxy_layer else {}
+	var map_sz := int(bp_meta.get("map_size", 5 if is_moon else 12))
 	var moon_line := ""
 	var moons_raw: Variant = planet.get("moons", [])
 	if moons_raw is Array and not (moons_raw as Array).is_empty():
@@ -734,18 +979,45 @@ func _on_system_planet_selected(planet: Dictionary) -> void:
 			if m_var is Dictionary:
 				m_names.append(str((m_var as Dictionary).get("name", "")))
 		if not m_names.is_empty():
-			moon_line = "\nMonde: %s" % ", ".join(m_names)
-	var body := "Orbit %.1f AE · %s%s" % [orbit_r * 0.1, summary, moon_line]
-	_zoom_hud.set_inspector(p_name, body, "Oberfläche betreten" if can_land else "")
+			moon_line = "\nMonde (landbar): %s" % ", ".join(m_names)
+	var orbit_prefix := "Mond-Orbit" if is_moon else ("Orbit %.1f AE" % (orbit_r * 0.1))
+	var size_tag := " · %dx%d Karte" % [map_sz, map_sz] if can_land else ""
+	var body := "%s%s · %s%s" % [orbit_prefix, size_tag, summary, moon_line]
+	var action_lbl := "Oberfläche betreten (%dx%d)" % [map_sz, map_sz] if can_land else ""
+	_zoom_hud.set_inspector(p_name, body, action_lbl)
 
 
 func _on_system_planet_land(planet: Dictionary) -> void:
-	var surf_id := str(planet.get("surfaceBlueprintId", "earth"))
+	var before_state := _capture_history_state() if not _is_applying_history else {}
+	var pid := str(planet.get("id", ""))
+	var bp_meta: Dictionary = _galaxy_layer.get_surface_blueprint_for_body(pid) if _galaxy_layer else {}
+	var surf_id := str(bp_meta.get("preset", planet.get("surfaceBlueprintId", "earth")))
 	var target_planet := _normalize_planet_key(surf_id)
-	if not _reload_surface_blueprint_atomic(target_planet, "tinyglade"):
+	var is_moon := bool(planet.get("isMoon", bp_meta.get("is_moon", false)))
+	var map_sz := int(bp_meta.get("map_size", 5 if is_moon else 24))
+	var target_bp := _resolve_blueprint_path_for_world(target_planet, map_sz)
+
+	var p_name := str(planet.get("name", ""))
+	if pid == "sol-earth" or pid == "sol-mars" or pid == "kepler-442b":
+		_active_planet_display_name = ""
+		_active_planet_is_moon = false
+	else:
+		_active_planet_display_name = p_name
+		_active_planet_is_moon = is_moon
+	_active_surface_system_id = _active_system_id
+
+	if not _reload_surface_blueprint_atomic(target_planet, "tinyglade", target_bp):
 		push_error("[CivitasFrameworkHost] Landing on '%s' aborted; surface reload failed." % target_planet)
 		return
+	var def_season := str(bp_meta.get("default_season", ""))
+	if not def_season.is_empty():
+		_active_season = def_season
+		_apply_season(_active_season, true)
+	_is_applying_history = true
 	_switch_layer("surface")
+	_is_applying_history = false
+	if not before_state.is_empty():
+		_record_history_action("Landung: %s (%dx%d)" % [p_name, map_sz, map_sz], before_state)
 
 
 func _on_galaxy_system_selected(sys: Dictionary) -> void:
@@ -815,6 +1087,7 @@ func _cancel_transition_state() -> void:
 	_transition_cooldown = 0.0
 	_transition_target_layer = ""
 	_transition_target_planet = ""
+	_transition_target_planet_body = {}
 	_transition_target_system = {}
 	_transition_label = ""
 	if is_instance_valid(_transition_veil):
@@ -884,7 +1157,23 @@ func _update_transition(delta: float) -> void:
 func _execute_transition_swap() -> void:
 	match _transition_target_layer:
 		"surface":
-			if not _transition_target_planet.is_empty() and _transition_target_planet != _active_planet:
+			if not _transition_target_planet_body.is_empty():
+				var pid := str(_transition_target_planet_body.get("id", ""))
+				var bp_meta: Dictionary = _galaxy_layer.get_surface_blueprint_for_body(pid) if _galaxy_layer else {}
+				var preset := _normalize_planet_key(str(bp_meta.get("preset", _transition_target_planet)))
+				var is_moon := bool(_transition_target_planet_body.get("isMoon", bp_meta.get("is_moon", false)))
+				var map_sz := int(bp_meta.get("map_size", 5 if is_moon else 24))
+				var target_bp := _resolve_blueprint_path_for_world(preset, map_sz)
+				if pid == "sol-earth" or pid == "sol-mars" or pid == "kepler-442b":
+					_active_planet_display_name = ""
+					_active_planet_is_moon = false
+				else:
+					_active_planet_display_name = str(_transition_target_planet_body.get("name", ""))
+					_active_planet_is_moon = is_moon
+				_active_surface_system_id = _active_system_id
+				if not _reload_surface_blueprint_atomic(preset, "tinyglade", target_bp):
+					push_error("[CivitasFrameworkHost] Scroll transition surface reload failed for '%s'." % preset)
+			elif not _transition_target_planet.is_empty() and _transition_target_planet != _active_planet:
 				if not _reload_surface_blueprint_atomic(_transition_target_planet, "tinyglade"):
 					push_error("[CivitasFrameworkHost] Scroll transition surface reload failed for '%s'." % _transition_target_planet)
 			_switch_layer("surface", true)
@@ -912,7 +1201,7 @@ func _execute_transition_swap() -> void:
 
 
 func _on_surface_zoom_exit_up() -> void:
-	var target_sys_id := "kepler" if _active_planet == "kepler" else "sol"
+	var target_sys_id := _active_surface_system_id if not _active_surface_system_id.is_empty() else ("kepler" if _active_planet == "kepler" else "sol")
 	var sys: Dictionary = _galaxy_layer.get_system(target_sys_id) if _galaxy_layer else {}
 	if sys.is_empty() and _galaxy_layer:
 		sys = _galaxy_layer.get_system("sol")
@@ -928,15 +1217,19 @@ func _on_surface_zoom_exit_up() -> void:
 
 func _on_system_zoom_enter_down(selected_planet: Dictionary) -> void:
 	var target_planet := _active_planet
+	var target_body: Dictionary = {}
 	if not selected_planet.is_empty() and bool(selected_planet.get("canLand", false)):
+		target_body = selected_planet
 		var surf_id := str(selected_planet.get("surfaceBlueprintId", _active_planet))
 		target_planet = _normalize_planet_key(surf_id)
 	elif _system_layer and _system_layer.active_system.get("planets", []) is Array:
 		for p_var in (_system_layer.active_system.get("planets", []) as Array):
 			if p_var is Dictionary and bool((p_var as Dictionary).get("canLand", false)):
-				var surf_id := str((p_var as Dictionary).get("surfaceBlueprintId", _active_planet))
+				target_body = p_var as Dictionary
+				var surf_id := str(target_body.get("surfaceBlueprintId", _active_planet))
 				target_planet = _normalize_planet_key(surf_id)
 				break
+	_transition_target_planet_body = target_body
 	var landing_dist: float = _cam_hud.get_landing_from_system_dist() if _cam_hud else 155.0
 	_begin_scroll_transition(
 		"surface",
@@ -1231,6 +1524,29 @@ func _verify_zoom_to_mouse_all_layers() -> bool:
 		push_error("[Civitas114] Cursor-targeted System lookup FAILED: expected 'mars', got '%s'" % str(picked_mars.get("surfaceBlueprintId", "")))
 		return false
 	print("[Civitas114] [PASS Cursor-Target] system->earth & system->mars & lift-off focus aligned.")
+
+	# Verify Undo/Redo (Strg+Z / Strg+Y) round-trip cleanly with 0 leaks
+	_switch_layer("surface")
+	var orig_time := _active_time
+	var orig_weather := _active_weather
+	_cycle_time_of_day()
+	_cycle_weather()
+	if _active_time == orig_time or _active_weather == orig_weather:
+		push_error("[Civitas114] Undo/Redo pre-check failed: state did not advance.")
+		return false
+	_perform_undo()
+	_perform_undo()
+	if _active_time != orig_time or _active_weather != orig_weather:
+		push_error("[Civitas114] Undo FAILED: expected time=%s weather=%s, got time=%s weather=%s" % [
+			orig_time, orig_weather, _active_time, _active_weather
+		])
+		return false
+	_perform_redo()
+	if _active_time == orig_time:
+		push_error("[Civitas114] Redo FAILED: expected time to advance again.")
+		return false
+	_perform_undo()
+	print("[Civitas114] [PASS Undo/Redo] Strg+Z / Strg+Y round-trip verified | %s" % _galaxy_layer.get_hardware_telemetry_line())
 	return true
 
 

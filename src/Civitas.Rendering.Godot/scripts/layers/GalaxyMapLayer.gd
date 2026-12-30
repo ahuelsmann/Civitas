@@ -16,6 +16,17 @@ const ENTER_SYSTEM_TARGET_MIN := 19.0
 const ENTER_SYSTEM_THRESHOLD := 22.0
 const LANDING_FROM_SYSTEM_DIST := 34.0
 
+const OUTER_SPIRAL_STAR_IDS := [
+	"aldebaran", "betelgeuse", "canopus", "fomalhaut", "mira", "procyon",
+	"bellatrix", "achernar", "hadar", "alnilam", "castor", "pollux",
+	"shaula", "mimosa", "adhara", "regor", "wezen", "sargas",
+	"mirfak", "dubhe", "alioth", "alkaid", "avior", "menkalinan",
+	"atria", "peacock", "elnath", "alhena", "saiph", "kochab",
+	"rasalhague", "algol", "denebola", "alpheratz", "hamal", "diphda",
+	"nunki", "enif", "markab", "schedar", "naos", "suhail",
+	"mizar", "merak", "phecda", "megrez", "kaus", "aludra",
+]
+
 var root: Node3D
 var cam: Camera3D
 var world_env: WorldEnvironment
@@ -24,6 +35,12 @@ var label_layer: CanvasLayer
 var galaxy_data: Dictionary = {}
 var systems_by_id: Dictionary = {}
 var selected_system: Dictionary = {}
+var hardware_profile: Dictionary = {}
+var surface_blueprints_by_body_id: Dictionary = {}
+var _star_system_count: int = 0
+var _wormhole_count: int = 0
+var _pan_limit_x: float = 36.0
+var _pan_limit_z: float = 24.0
 
 var _system_nodes: Array[Dictionary] = []
 var _selection_ring: MeshInstance3D
@@ -75,6 +92,16 @@ func build(parent: Node3D, on_selected: Callable, on_open_requested: Callable) -
 		return false
 	galaxy_data = parsed
 
+	# Civitas #122 — Hardware-Scaled Startup Universe Generation (fast deterministic expansion)
+	var gen_start_usec := Time.get_ticks_usec()
+	hardware_profile = _detect_hardware_profile()
+	_scale_galaxy_for_hardware(hardware_profile)
+	_pregenerate_surface_blueprints()
+	hardware_profile["generation_ms"] = float(Time.get_ticks_usec() - gen_start_usec) / 1000.0
+	hardware_profile["star_system_count"] = _star_system_count
+	hardware_profile["wormhole_count"] = _wormhole_count
+	hardware_profile["surface_blueprint_count"] = surface_blueprints_by_body_id.size()
+
 	root = Node3D.new()
 	root.name = "GalaxyMapRoot"
 	root.visible = false
@@ -105,6 +132,433 @@ func build(parent: Node3D, on_selected: Callable, on_open_requested: Callable) -
 
 func get_system(system_id: String) -> Dictionary:
 	return systems_by_id.get(system_id, {})
+
+
+func get_star_system_count() -> int:
+	return _star_system_count
+
+
+func get_wormhole_count() -> int:
+	return _wormhole_count
+
+
+func get_hardware_telemetry_line() -> String:
+	var tier := str(hardware_profile.get("tier", "Standard"))
+	var threads := int(hardware_profile.get("threads", OS.get_processor_count()))
+	var max_map := int(hardware_profile.get("max_exoplanet_map_size", 24))
+	return "Universum: %d Systeme · Tier: %s (%d Threads · Max %dx%d)" % [_star_system_count, tier, threads, max_map, max_map]
+
+
+func get_surface_blueprint_for_body(body_id: String) -> Dictionary:
+	return surface_blueprints_by_body_id.get(body_id, {})
+
+
+func _detect_hardware_profile() -> Dictionary:
+	var threads := maxi(1, OS.get_processor_count())
+	var gpu_name := RenderingServer.get_video_adapter_name()
+	if gpu_name.is_empty():
+		gpu_name = "Unknown GPU"
+	var mem_info := OS.get_memory_info()
+	var phys_bytes: int = int(mem_info.get("physical", 0))
+	var ram_gib := int(round(float(phys_bytes) / (1024.0 * 1024.0 * 1024.0))) if phys_bytes > 0 else 16
+	ram_gib = maxi(2, ram_gib)
+	var is_discrete := _detect_discrete_gpu(gpu_name)
+
+	var tier := "Compact"
+	var target_systems := 24
+	var pregen_target := 6
+	var max_map_size := 12
+	var galaxy_radius := 48.0
+	if (threads >= 16 and ram_gib >= 32 and is_discrete) or (threads >= 24 and ram_gib >= 32):
+		tier = "Epic"
+		target_systems = 72
+		pregen_target = 24
+		max_map_size = 24
+		galaxy_radius = 58.0
+	elif (threads >= 12 and ram_gib >= 16) or (threads >= 8 and ram_gib >= 16 and is_discrete):
+		tier = "Grand"
+		target_systems = 54
+		pregen_target = 18
+		max_map_size = 24
+		galaxy_radius = 53.0
+	elif (threads >= 6 and ram_gib >= 8) or (threads >= 4 and ram_gib >= 8 and is_discrete):
+		tier = "Standard"
+		target_systems = 36
+		pregen_target = 12
+		max_map_size = 12
+		galaxy_radius = 48.0
+
+	_pan_limit_x = galaxy_radius * 0.80
+	_pan_limit_z = galaxy_radius * 0.56
+	return {
+		"tier": tier,
+		"threads": threads,
+		"ram_gib": ram_gib,
+		"gpu": gpu_name,
+		"is_discrete_gpu": is_discrete,
+		"target_star_systems": target_systems,
+		"pregen_target": pregen_target,
+		"max_exoplanet_map_size": max_map_size,
+		"galaxy_radius": galaxy_radius,
+	}
+
+
+func _detect_discrete_gpu(adapter: String) -> bool:
+	var low := adapter.to_lower()
+	if low.is_empty():
+		return false
+	for integrated_marker in ["microsoft basic", "llvmpipe", "swiftshader", "uhd graphics", "iris", "intel hd", "intel(r) hd"]:
+		if low.contains(integrated_marker):
+			return false
+	for discrete_marker in ["nvidia", "geforce", "rtx", "gtx", "quadro", "radeon rx", "radeon pro", "firepro", "intel arc", "intel(r) arc"]:
+		if low.contains(discrete_marker):
+			return true
+	return false
+
+
+func _scale_galaxy_for_hardware(profile: Dictionary) -> void:
+	var target_stars := int(profile.get("target_star_systems", 36))
+	var galaxy_radius := float(profile.get("galaxy_radius", 48.0))
+	var raw_systems: Array = galaxy_data.get("systems", []) if galaxy_data.get("systems", []) is Array else []
+	var star_systems: Array = []
+	var wormholes: Array = []
+
+	for s_var in raw_systems:
+		if not (s_var is Dictionary):
+			continue
+		var s: Dictionary = (s_var as Dictionary).duplicate(true)
+		if str(s.get("spectralKind", "")) == "wormhole":
+			wormholes.append(s)
+		else:
+			_ensure_system_planets_landable(s)
+			star_systems.append(s)
+
+	if star_systems.size() > target_stars:
+		star_systems = star_systems.slice(0, target_stars)
+	elif star_systems.size() < target_stars:
+		var extra := target_stars - star_systems.size()
+		_append_outer_spiral_systems(star_systems, extra, galaxy_radius)
+
+	var combined: Array = []
+	combined.append_array(star_systems)
+	combined.append_array(wormholes)
+
+	_star_system_count = star_systems.size()
+	_wormhole_count = wormholes.size()
+	galaxy_data["systems"] = combined
+	galaxy_data["galaxyRadius"] = galaxy_radius
+	galaxy_data["starLanes"] = _rebuild_constellation_lanes(combined)
+
+
+func _ensure_system_planets_landable(sys: Dictionary) -> void:
+	var sid := str(sys.get("id", ""))
+	var planets_raw: Variant = sys.get("planets", [])
+	if not (planets_raw is Array):
+		return
+	var planets := planets_raw as Array
+	var has_landable := false
+	for p_var in planets:
+		if not (p_var is Dictionary):
+			continue
+		var p := p_var as Dictionary
+		var kind := str(p.get("kind", "barrenRock"))
+		if sid != "sol" and sid != "kepler":
+			if kind != "gasGiantRinged":
+				p["canLand"] = true
+				p["surfaceBlueprintId"] = _resolve_surface_preset_for_kind(kind)
+				p["summaryDe"] = "Landbare Welt — dynamische 24×24 Weg-C-Oberfläche beim Hineinzoomen."
+				p["summaryEn"] = "Landable world — dynamic 24x24 Weg C surface on zoom-in."
+		if bool(p.get("canLand", false)):
+			has_landable = true
+	if not has_landable and not planets.is_empty() and planets[0] is Dictionary:
+		var p0 := planets[0] as Dictionary
+		p0["kind"] = "exoplanetLush"
+		p0["hasRings"] = false
+		p0["canLand"] = true
+		p0["surfaceBlueprintId"] = "kepler"
+		p0["summaryDe"] = "Landbarer Exoplanet — dynamische 24×24 Weg-C-Oberfläche beim Hineinzoomen."
+
+
+func _append_outer_spiral_systems(star_systems: Array, extra_count: int, galaxy_radius: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026122
+	var spectral_pool := ["yellowG", "orangeK", "blueWhiteB", "redDwarfM"]
+	var accent_pool := ["none", "none", "cyan", "emerald", "violet", "amber"]
+	var planet_pool := ["barrenRock", "desertWorld", "exoplanetLush", "oceanWorld", "gasGiantRinged", "iceWorld"]
+	var numerals := ["I", "II", "III", "IV", "V", "VI"]
+
+	for i in range(extra_count):
+		var sid: String = str(OUTER_SPIRAL_STAR_IDS[i]) if i < OUTER_SPIRAL_STAR_IDS.size() else ("sector-%02d" % (i + 1))
+		var sname: String = sid.to_upper()
+		var spectral: String = spectral_pool[rng.randi_range(0, spectral_pool.size() - 1)]
+		var accent: String = accent_pool[rng.randi_range(0, accent_pool.size() - 1)]
+		var p_count := rng.randi_range(3, 5)
+		var star_r := snappedf(rng.randf_range(0.96, 1.32), 0.01)
+
+		var arm := i % 3
+		var arm_base := float(arm) * (TAU / 3.0)
+		var gx := 0.0
+		var gz := 0.0
+		var gy := snappedf(rng.randf_range(-0.7, 0.7), 0.01)
+
+		for _attempt in range(28):
+			var r := rng.randf_range(0.42, 0.94) * (galaxy_radius * 0.92)
+			var ang := arm_base + r * 0.055 + rng.randf_range(-0.29, 0.29)
+			var cx := cos(ang) * r
+			var cz := sin(ang) * r * 0.72
+			if cx * cx + cz * cz < 11.0 * 11.0:
+				continue
+			var too_close := false
+			for ex_var in star_systems:
+				var ex := ex_var as Dictionary
+				var dx := float(ex.get("galaxyX", 0.0)) - cx
+				var dz := float(ex.get("galaxyZ", 0.0)) - cz
+				if dx * dx + dz * dz < 4.4 * 4.4:
+					too_close = true
+					break
+			gx = cx
+			gz = cz
+			if not too_close:
+				break
+
+		var planets: Array = []
+		var orbit := 7.2
+		var any_landable := false
+		for pi in range(p_count):
+			var kind: String = "barrenRock" if (pi == 0 and p_count >= 3) else planet_pool[rng.randi_range(0, planet_pool.size() - 1)]
+			var is_gas := (kind == "gasGiantRinged")
+			var has_rings := is_gas and rng.randf() < 0.65
+			var can_land := not is_gas
+			if can_land:
+				any_landable = true
+			var surf_id := _resolve_surface_preset_for_kind(kind)
+			var rad := rng.randf_range(1.25, 1.66) if is_gas else rng.randf_range(0.48, 0.90)
+			var spd := maxf(0.045, 0.34 / (1.0 + float(pi) * 0.58))
+			var init_ang := rng.randf_range(0.0, 360.0)
+			var num_str: String = numerals[pi] if pi < numerals.size() else str(pi + 1)
+			var p_dict := {
+				"id": "%s-%d" % [sid, pi + 1],
+				"name": "%s %s" % [sname, num_str],
+				"kind": kind,
+				"orbitRadius": snappedf(orbit, 0.1),
+				"orbitSpeed": snappedf(spd, 0.001),
+				"initialAngleDegrees": snappedf(init_ang, 0.1),
+				"radius": snappedf(rad, 0.02),
+				"hasRings": has_rings,
+				"canLand": can_land,
+				"surfaceBlueprintId": surf_id,
+				"summaryDe": "Landbare Welt — dynamische 24×24 Weg-C-Oberfläche beim Hineinzoomen." if can_land else "Gasriese im äußeren Spiralarm.",
+				"summaryEn": "Landable world — dynamic 24x24 Weg C surface on zoom-in." if can_land else "Gas giant in the outer spiral arm.",
+			}
+			if is_gas and rng.randf() < 0.55:
+				p_dict["moons"] = [{
+					"id": "%s-%d-moon-a" % [sid, pi + 1],
+					"name": "%s %s-a" % [sname, num_str],
+					"kind": "iceWorld" if rng.randf() < 0.5 else "barrenRock",
+					"orbitRadius": snappedf(rad * 2.4, 0.05),
+					"orbitSpeed": 1.15,
+					"initialAngleDegrees": snappedf(rng.randf_range(0.0, 360.0), 0.1),
+					"radius": 0.22,
+					"summaryDe": "Landbarer Mond im äußeren Orbit.",
+					"summaryEn": "Landable moon in outer orbit.",
+				}]
+			planets.append(p_dict)
+			orbit += 6.6 if is_gas else 5.1
+
+		if not any_landable and not planets.is_empty():
+			var p0 := planets[0] as Dictionary
+			p0["kind"] = "exoplanetLush"
+			p0["hasRings"] = false
+			p0["canLand"] = true
+			p0["surfaceBlueprintId"] = "kepler"
+			p0["summaryDe"] = "Landbarer Exoplanet — dynamische 24×24 Weg-C-Oberfläche beim Hineinzoomen."
+
+		star_systems.append({
+			"id": sid,
+			"name": sname,
+			"spectralKind": spectral,
+			"galaxyX": snappedf(gx, 0.01),
+			"galaxyY": gy,
+			"galaxyZ": snappedf(gz, 0.01),
+			"starRadius": star_r,
+			"ringAccent": accent,
+			"descriptionDe": "Dynamisch generiertes Spiralarmsystem im Sektor %s mit landbaren Welten." % sname,
+			"descriptionEn": "Dynamically generated spiral arm system in the %s sector with landable worlds." % sname,
+			"planets": planets,
+		})
+
+
+func _rebuild_constellation_lanes(systems: Array) -> Array:
+	var lanes: Array = []
+	var edge_set: Dictionary = {}
+	var by_id: Dictionary = {}
+	for s_var in systems:
+		if s_var is Dictionary:
+			var sd := s_var as Dictionary
+			by_id[str(sd.get("id", ""))] = sd
+
+	for i in range(systems.size()):
+		var a: Dictionary = systems[i]
+		var ax := float(a.get("galaxyX", 0.0))
+		var az := float(a.get("galaxyZ", 0.0))
+		var candidates: Array = []
+		for j in range(systems.size()):
+			if i == j:
+				continue
+			var b: Dictionary = systems[j]
+			var bx := float(b.get("galaxyX", 0.0))
+			var bz := float(b.get("galaxyZ", 0.0))
+			var dx := ax - bx
+			var dz := az - bz
+			var d2 := dx * dx + dz * dz
+			if d2 > 28.0 * 28.0:
+				continue
+			if _crosses_core(ax, az, bx, bz, 7.6):
+				continue
+			candidates.append({"sys": b, "d2": d2})
+		candidates.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["d2"]) < float(y["d2"]))
+		var max_links := 2 if str(a.get("spectralKind", "")) == "wormhole" else 3
+		var added := 0
+		for cand in candidates:
+			if added >= max_links:
+				break
+			if added >= 2 and float(cand["d2"]) > 16.5 * 16.5:
+				break
+			var target: Dictionary = cand["sys"]
+			var is_wh := str(a.get("spectralKind", "")) == "wormhole" or str(target.get("spectralKind", "")) == "wormhole"
+			var acc := "amber" if is_wh else (str(a.get("ringAccent", "none")) if str(a.get("ringAccent", "none")) == str(target.get("ringAccent", "none")) and str(a.get("ringAccent", "none")) != "none" else "slate")
+			_try_add_lane(lanes, edge_set, str(a.get("id", "")), str(target.get("id", "")), is_wh, acc)
+			added += 1
+
+	if by_id.has("sol") and by_id.has("centauri"):
+		_try_add_lane(lanes, edge_set, "sol", "centauri", false, "cyan")
+	if by_id.has("kepler") and by_id.has("andromeda-gate"):
+		_try_add_lane(lanes, edge_set, "kepler", "andromeda-gate", false, "emerald")
+	return lanes
+
+
+func _crosses_core(ax: float, az: float, bx: float, bz: float, core_r: float) -> bool:
+	var abx := bx - ax
+	var abz := bz - az
+	var ab_len2 := abx * abx + abz * abz
+	if ab_len2 < 0.0001:
+		return false
+	var t := clampf(-(ax * abx + az * abz) / ab_len2, 0.0, 1.0)
+	var px := ax + abx * t
+	var pz := az + abz * t
+	return (px * px + pz * pz) < (core_r * core_r)
+
+
+func _try_add_lane(lanes: Array, edge_set: Dictionary, from_id: String, to_id: String, is_wh: bool, accent: String) -> void:
+	if from_id.is_empty() or to_id.is_empty() or from_id == to_id:
+		return
+	var key := "%s|%s" % [from_id, to_id] if from_id < to_id else "%s|%s" % [to_id, from_id]
+	if edge_set.has(key):
+		return
+	edge_set[key] = true
+	lanes.append({
+		"fromSystemId": from_id,
+		"toSystemId": to_id,
+		"isWormholeLink": is_wh,
+		"accentColor": accent,
+	})
+
+
+func _pregenerate_surface_blueprints() -> void:
+	surface_blueprints_by_body_id.clear()
+	var max_map := int(hardware_profile.get("max_exoplanet_map_size", 24))
+	var systems_raw: Variant = galaxy_data.get("systems", [])
+	if not (systems_raw is Array):
+		return
+	for s_var in (systems_raw as Array):
+		if not (s_var is Dictionary):
+			continue
+		var sys := s_var as Dictionary
+		var sid := str(sys.get("id", ""))
+		var planets_raw: Variant = sys.get("planets", [])
+		if not (planets_raw is Array):
+			continue
+		for p_var in (planets_raw as Array):
+			if not (p_var is Dictionary):
+				continue
+			var p := p_var as Dictionary
+			var pid := str(p.get("id", ""))
+			var p_kind := str(p.get("kind", "barrenRock"))
+			var p_rad := float(p.get("radius", 0.72))
+			if bool(p.get("canLand", false)):
+				var preset := str(p.get("surfaceBlueprintId", ""))
+				if preset.is_empty():
+					preset = _resolve_surface_preset_for_kind(p_kind)
+				var map_sz := _resolve_world_map_size(pid, p_rad, false, max_map)
+				surface_blueprints_by_body_id[pid] = {
+					"body_id": pid,
+					"display_name": str(p.get("name", pid)),
+					"system_id": sid,
+					"preset": preset,
+					"kind": p_kind,
+					"is_moon": false,
+					"map_size": map_sz,
+					"default_season": _resolve_default_season_for_kind(p_kind, pid),
+					"surface_seed": pid.hash(),
+				}
+			var moons_raw: Variant = p.get("moons", [])
+			if moons_raw is Array:
+				for m_var in (moons_raw as Array):
+					if not (m_var is Dictionary):
+						continue
+					var m := m_var as Dictionary
+					var mid := str(m.get("id", ""))
+					var m_kind := str(m.get("kind", "barrenRock"))
+					var m_preset := _resolve_surface_preset_for_kind(m_kind)
+					surface_blueprints_by_body_id[mid] = {
+						"body_id": mid,
+						"display_name": str(m.get("name", mid)),
+						"system_id": sid,
+						"preset": m_preset,
+						"kind": m_kind,
+						"is_moon": true,
+						"map_size": 5,
+						"default_season": _resolve_default_season_for_kind(m_kind, mid),
+						"surface_seed": mid.hash(),
+					}
+
+
+func _resolve_world_map_size(body_id: String, body_radius: float, is_moon: bool, max_map: int) -> int:
+	if body_id == "sol-earth" or body_id == "sol-mars":
+		return 24
+	if body_id == "kepler-442b":
+		return mini(24, max_map)
+	if is_moon or body_radius < 0.62:
+		return 5
+	if body_radius < 0.84 or max_map <= 12:
+		return 12
+	return 24
+
+
+func _resolve_surface_preset_for_kind(kind: String) -> String:
+	match kind:
+		"terrestrialEarth", "oceanWorld":
+			return "earth"
+		"desertWorld", "barrenRock":
+			return "mars"
+		"exoplanetLush", "iceWorld":
+			return "kepler"
+		_:
+			return "earth"
+
+
+func _resolve_default_season_for_kind(kind: String, body_id: String) -> String:
+	if body_id == "sol-earth" or body_id == "sol-mars" or body_id == "kepler-442b":
+		return "summer"
+	match kind:
+		"iceWorld":
+			return "winter"
+		"oceanWorld":
+			return "spring"
+		"exoplanetLush":
+			return "autumn" if (abs(body_id.hash()) % 3 == 0) else "summer"
+		_:
+			return "summer"
 
 
 func set_active(enabled: bool) -> void:
@@ -347,6 +801,7 @@ func get_zoom_telemetry() -> Dictionary:
 func cleanup() -> void:
 	_system_nodes.clear()
 	systems_by_id.clear()
+	surface_blueprints_by_body_id.clear()
 	if is_instance_valid(world_env):
 		if world_env.get_parent() != null:
 			world_env.get_parent().remove_child(world_env)
@@ -392,8 +847,10 @@ func _build_environment() -> void:
 
 
 func _build_spiral_core() -> void:
+	var g_rad := float(galaxy_data.get("galaxyRadius", 48.0))
+	var scale_ratio := maxf(1.0, g_rad / 48.0)
 	var disc_mesh := PlaneMesh.new()
-	disc_mesh.size = Vector2(118.0, 92.0)
+	disc_mesh.size = Vector2(118.0 * scale_ratio, 92.0 * scale_ratio)
 
 	var disc_mat := ShaderMaterial.new()
 	disc_mat.shader = load("res://shaders/galaxy_spiral_core.gdshader")

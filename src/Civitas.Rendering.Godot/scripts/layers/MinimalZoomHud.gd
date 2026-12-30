@@ -23,8 +23,14 @@ var _btn_time: Button
 var _btn_season: Button
 var _btn_weather: Button
 var _btn_grid: Button
+var _btn_audio: Button
 var _btn_dev: Button
 var _hint_label: Label
+var _audio_muted: bool = false
+
+var _toast_panel: PanelContainer
+var _toast_label: Label
+var _toast_timer: float = 0.0
 
 var _dev_panel: PanelContainer
 var _dev_body: Label
@@ -66,6 +72,7 @@ var _on_time_cycled: Callable
 var _on_season_cycled: Callable
 var _on_weather_cycled: Callable
 var _on_dev_toggled: Callable
+var _on_audio_toggled: Callable
 var _on_inspector_action: Callable
 
 
@@ -78,7 +85,8 @@ func build(
 	on_time_cycled: Callable = Callable(),
 	on_dev_toggled: Callable = Callable(),
 	on_season_cycled: Callable = Callable(),
-	on_weather_cycled: Callable = Callable()
+	on_weather_cycled: Callable = Callable(),
+	on_audio_toggled: Callable = Callable()
 ) -> void:
 	_on_layer_requested = on_layer_requested
 	_on_planet_requested = on_planet_requested
@@ -88,6 +96,7 @@ func build(
 	_on_dev_toggled = on_dev_toggled
 	_on_season_cycled = on_season_cycled
 	_on_weather_cycled = on_weather_cycled
+	_on_audio_toggled = on_audio_toggled
 
 	canvas = CanvasLayer.new()
 	canvas.name = "CivitasMinimalZoomHud"
@@ -98,6 +107,7 @@ func build(
 	_build_top_bar()
 	_build_inspector_card()
 	_build_dev_panel()
+	_build_toast_banner()
 
 
 func set_layer_state(
@@ -232,6 +242,33 @@ func set_dev_visible(vis: bool) -> void:
 		_apply_pill_style(_btn_dev, vis)
 
 
+func set_audio_muted(muted: bool) -> void:
+	_audio_muted = muted
+	if _btn_audio:
+		_btn_audio.text = "[M] Audio: AUS" if muted else "[M] Audio: AN"
+		_apply_pill_style(_btn_audio, not muted)
+
+
+func show_toast(message: String, duration: float = 2.2) -> void:
+	if _toast_panel == null or _toast_label == null:
+		return
+	_toast_label.text = message
+	_toast_timer = duration
+	_toast_panel.modulate.a = 1.0
+	_toast_panel.visible = true
+
+
+func update_toast(delta: float) -> void:
+	if _toast_panel == null or not _toast_panel.visible:
+		return
+	_toast_timer -= delta
+	if _toast_timer <= 0.0:
+		_toast_panel.visible = false
+		_toast_panel.modulate.a = 0.0
+	elif _toast_timer < 0.45:
+		_toast_panel.modulate.a = clampf(_toast_timer / 0.45, 0.0, 1.0)
+
+
 func is_dev_visible() -> bool:
 	return _dev_visible
 
@@ -249,13 +286,21 @@ func update_dev_telemetry(
 	time_label: String,
 	transition_status: String = "Bereit",
 	season_label: String = "Sommer",
-	weather_label: String = "Klar"
+	weather_label: String = "Klar",
+	universe_line: String = "",
+	history_line: String = "",
+	audio_line: String = ""
 ) -> void:
 	if _dev_body == null or not _dev_visible:
 		return
 	var s_mark := ">" if active_layer_label == "Oberfläche" else " "
 	var p_mark := ">" if active_layer_label == "Planetensystem" else " "
 	var g_mark := ">" if active_layer_label == "Galaxie" else " "
+	var extra_lines := ""
+	if not universe_line.is_empty():
+		extra_lines += "\n" + universe_line
+	if not history_line.is_empty() or not audio_line.is_empty():
+		extra_lines += "\nVerlauf: %s  ·  Audio: %s" % [history_line, audio_line]
 	_dev_body.text = (
 		"Aktive Ebene: %s\n"
 		+ "Zoom-Stufe pro Ebene:\n"
@@ -265,7 +310,7 @@ func update_dev_telemetry(
 		+ "Ebenen-Übergang: %s\n"
 		+ "Leistung: %.1f FPS (%.2f ms) · %d Draw Calls · %.1f MB VRAM\n"
 		+ "Stil: %s  ·  Tageszeit: %s\n"
-		+ "Jahreszeit: %s  ·  Wetter: %s"
+		+ "Jahreszeit: %s  ·  Wetter: %s%s"
 	) % [
 		active_layer_label,
 		s_mark, float(surf_zoom.get("pct", 0.0)), float(surf_zoom.get("dist", 0.0)), str(surf_zoom.get("tier", "")),
@@ -275,6 +320,7 @@ func update_dev_telemetry(
 		fps, frame_ms, draw_calls, vram_mb,
 		style_label, time_label,
 		season_label, weather_label,
+		extra_lines,
 	]
 
 
@@ -425,6 +471,14 @@ func _build_top_bar() -> void:
 	_btn_grid = _make_button("[G] Hex-Gitter: AUS", func() -> void: _on_grid_toggled.call())
 	hbox.add_child(_btn_grid)
 
+	# Quick [M] Audio mute toggle
+	_btn_audio = _make_button("[M] Audio: AN", func() -> void:
+		if _on_audio_toggled.is_valid():
+			_on_audio_toggled.call()
+	)
+	_apply_pill_style(_btn_audio, not _audio_muted)
+	hbox.add_child(_btn_audio)
+
 	# Top-right [F12] Dev toggle + minimal 1-line camera controls hint
 	_btn_dev = _make_button("[F12] Dev", func() -> void:
 		if _on_dev_toggled.is_valid():
@@ -542,6 +596,37 @@ func _build_dev_panel() -> void:
 	_dev_body.add_theme_font_size_override("font_size", 12)
 	_dev_body.add_theme_color_override("font_color", Color(0.86, 0.92, 0.97))
 	vbox.add_child(_dev_body)
+
+
+func _build_toast_banner() -> void:
+	_toast_panel = PanelContainer.new()
+	_toast_panel.anchor_left = 0.5
+	_toast_panel.anchor_top = 0.0
+	_toast_panel.anchor_right = 0.5
+	_toast_panel.anchor_bottom = 0.0
+	_toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast_panel.offset_top = 56.0
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.visible = false
+
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.05, 0.10, 0.15, 0.90)
+	st.border_color = Color(0.28, 0.86, 0.84, 0.82)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(6)
+	st.content_margin_left = 14
+	st.content_margin_right = 14
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	_toast_panel.add_theme_stylebox_override("panel", st)
+	canvas.add_child(_toast_panel)
+
+	_toast_label = Label.new()
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_label.add_theme_font_size_override("font_size", 12)
+	_toast_label.add_theme_color_override("font_color", Color(0.88, 0.98, 0.98))
+	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.add_child(_toast_label)
 
 
 func _clear_pills() -> void:
