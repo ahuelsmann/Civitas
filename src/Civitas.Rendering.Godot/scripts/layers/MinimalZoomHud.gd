@@ -118,7 +118,10 @@ func set_layer_state(
 	hex_grid_on: bool,
 	time_mode: String = "day",
 	season_mode: String = "summer",
-	weather_mode: String = "clear"
+	weather_mode: String = "clear",
+	time_auto: bool = false,
+	season_auto: bool = false,
+	weather_auto: bool = false
 ) -> void:
 	_active_layer = layer_key
 	_active_planet = planet_key
@@ -147,11 +150,11 @@ func set_layer_state(
 			_btn_grid.text = "[G] Linien: AN" if hex_grid_on else "[G] Linien: AUS"
 		_:
 			_btn_grid.text = "[G] Hex-Gitter: AN" if hex_grid_on else "[G] Hex-Gitter: AUS"
-	_update_time_button(time_mode)
-	_update_season_button(season_mode)
-	_update_weather_button(weather_mode)
+	_update_time_button(time_mode, time_auto)
+	_update_season_button(season_mode, season_auto)
+	_update_weather_button(weather_mode, weather_auto)
 	if _btn_season:
-		_btn_season.visible = (planet_key != "moon")
+		_btn_season.visible = (planet_key != "mars" and planet_key != "moon")
 	if _btn_weather:
 		_btn_weather.visible = (planet_key != "mars" and planet_key != "moon")
 	if _btn_dev:
@@ -678,21 +681,21 @@ func _add_yield_pill(text: String, bg_col: Color, border_col: Color, font_col: C
 	_inspector_pills.add_child(p)
 
 
-func _update_time_button(mode: String) -> void:
+func _update_time_button(mode: String, is_auto: bool = false) -> void:
 	if _btn_time == null:
 		return
 	var st := _style_time_day
 	var col := Color(1.00, 0.95, 0.78)
-	var label := "[F8] Tag"
+	var name_txt := "Tag"
 	if mode == "sunset":
 		st = _style_time_sunset
 		col = Color(1.00, 0.88, 0.78)
-		label = "[F8] Abend"
+		name_txt = "Abend"
 	elif mode == "night":
 		st = _style_time_night
 		col = Color(0.84, 0.94, 1.00)
-		label = "[F8] Nacht"
-	_btn_time.text = label
+		name_txt = "Nacht"
+	_btn_time.text = ("[F8] Auto: %s" if is_auto else "[F8] %s") % name_txt
 	_btn_time.add_theme_stylebox_override("normal", st)
 	_btn_time.add_theme_stylebox_override("hover", st)
 	_btn_time.add_theme_stylebox_override("pressed", st)
@@ -700,26 +703,26 @@ func _update_time_button(mode: String) -> void:
 	_btn_time.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
 
 
-func _update_season_button(mode: String) -> void:
+func _update_season_button(mode: String, is_auto: bool = false) -> void:
 	if _btn_season == null:
 		return
 	var st := _style_season_summer
 	var col := Color(0.96, 0.98, 0.78)
-	var label := "[F9] Sommer"
+	var name_txt := "Sommer"
 	match mode:
 		"spring":
 			st = _style_season_spring
 			col = Color(0.84, 1.00, 0.88)
-			label = "[F9] Frühling"
+			name_txt = "Frühling"
 		"autumn":
 			st = _style_season_autumn
 			col = Color(1.00, 0.88, 0.74)
-			label = "[F9] Herbst"
+			name_txt = "Herbst"
 		"winter":
 			st = _style_season_winter
 			col = Color(0.88, 0.96, 1.00)
-			label = "[F9] Winter"
-	_btn_season.text = label
+			name_txt = "Winter"
+	_btn_season.text = ("[F9] Auto: %s" if is_auto else "[F9] %s") % name_txt
 	_btn_season.add_theme_stylebox_override("normal", st)
 	_btn_season.add_theme_stylebox_override("hover", st)
 	_btn_season.add_theme_stylebox_override("pressed", st)
@@ -727,26 +730,26 @@ func _update_season_button(mode: String) -> void:
 	_btn_season.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
 
 
-func _update_weather_button(mode: String) -> void:
+func _update_weather_button(mode: String, is_auto: bool = false) -> void:
 	if _btn_weather == null:
 		return
 	var st := _style_weather_clear
 	var col := Color(0.76, 0.86, 0.94)
-	var label := "[F10] Klar"
+	var name_txt := "Klar"
 	match mode:
 		"rain":
 			st = _style_weather_active
 			col = Color(0.86, 0.95, 1.00)
-			label = "[F10] Schauer"
+			name_txt = "Schauer"
 		"snow":
 			st = _style_weather_active
 			col = Color(0.92, 0.97, 1.00)
-			label = "[F10] Schnee"
+			name_txt = "Schnee"
 		"storm":
 			st = _style_weather_active
 			col = Color(0.96, 0.90, 1.00)
-			label = "[F10] Sturm"
-	_btn_weather.text = label
+			name_txt = "Sturm"
+	_btn_weather.text = ("[F10] Auto: %s" if is_auto else "[F10] %s") % name_txt
 	_btn_weather.add_theme_stylebox_override("normal", st)
 	_btn_weather.add_theme_stylebox_override("hover", _style_weather_active)
 	_btn_weather.add_theme_stylebox_override("pressed", _style_weather_active)

@@ -49,6 +49,14 @@ var _peripheral_cloud_mmi: MultiMeshInstance3D
 var _peripheral_cloud_mm: MultiMesh
 var _peripheral_clouds: Array[Dictionary] = []
 
+var _diorama_cloud_mat: ShaderMaterial
+var _diorama_cloud_mmi: MultiMeshInstance3D
+var _diorama_cloud_mm: MultiMesh
+var _diorama_curtain_mat: ShaderMaterial
+var _diorama_curtain_mmi: MultiMeshInstance3D
+var _diorama_curtain_mm: MultiMesh
+var _diorama_cloud_clusters: Array[Dictionary] = []
+
 var _pollen_mat: StandardMaterial3D
 var _pollen_mmi: MultiMeshInstance3D
 var _pollen_mm: MultiMesh
@@ -494,6 +502,7 @@ func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
 		return
 	_spawn_valley_mist_and_sunbeams(parent, loader)
 	_spawn_peripheral_cloud_banks(parent, loader)
+	_spawn_diorama_weather_clouds(parent, loader)
 	_spawn_horizon_thunderclouds(parent, loader)
 	_spawn_golden_pollen_motes(parent, loader)
 	_spawn_warm_fireflies(parent, loader)
@@ -538,7 +547,7 @@ func set_time_of_day(mode: String, instant: bool = false) -> void:
 
 
 func set_season(mode: String, _instant: bool = false) -> void:
-	if _is_moon:
+	if _is_mars or _is_moon:
 		_season_mode = "summer"
 		_apply_season_state()
 		_apply_tod_state(_current_tod)
@@ -592,6 +601,43 @@ func update(elapsed_time: float, delta: float = 0.016) -> void:
 				i,
 				Transform3D(Basis.from_euler(Vector3(0.0, yaw, 0.0)).scaled(sc), base_pos + Vector3(dx, dy, dz))
 			)
+
+	# Low-hanging drifting 3D diorama weather clouds + hanging rain/snow curtains (Earth & Kepler ONLY!)
+	if _diorama_cloud_mm and is_instance_valid(_diorama_cloud_mmi) and _diorama_cloud_mmi.visible:
+		var w_mult := 1.55 if _weather_mode == "storm" else (1.15 if _weather_mode == "rain" else 0.85)
+		var puff_idx := 0
+		var curt_idx := 0
+		for cl in _diorama_cloud_clusters:
+			var base_pos: Vector3 = cl["pos"]
+			var spd: float = cl["speed"]
+			var ph: float = cl["phase"]
+			var rx_drift: float = cl["drift_x"]
+			var rz_drift: float = cl["drift_z"]
+			var cx := base_pos.x + sin(elapsed_time * spd * w_mult + ph) * rx_drift
+			var cz := base_pos.z + cos(elapsed_time * spd * 0.76 * w_mult + ph * 1.3) * rz_drift
+			var cy := base_pos.y + sin(elapsed_time * 0.42 + ph) * 0.32
+			var center := Vector3(cx, cy, cz)
+			var puffs: Array = cl["puffs"]
+			for pf in puffs:
+				var off: Vector3 = pf["offset"]
+				var sc: Vector3 = pf["scale"]
+				_diorama_cloud_mm.set_instance_transform(
+					puff_idx,
+					Transform3D(Basis.IDENTITY.scaled(sc), center + off)
+				)
+				puff_idx += 1
+			if _diorama_curtain_mm and is_instance_valid(_diorama_curtain_mmi) and _diorama_curtain_mmi.visible:
+				var curt_h: float = cl["curtain_h"]
+				var curt_w: float = cl["curtain_w"]
+				var yaw_c: float = cl["curtain_yaw"]
+				var curt_y := cy - 0.55 - curt_h * 0.5
+				for k in range(2):
+					var y_ang := yaw_c + float(k) * (PI * 0.5)
+					_diorama_curtain_mm.set_instance_transform(
+						curt_idx,
+						Transform3D(Basis.from_euler(Vector3(0.0, y_ang, 0.0)).scaled(Vector3(curt_w, curt_h, 1.0)), Vector3(cx, curt_y, cz))
+					)
+					curt_idx += 1
 
 	# Daytime golden pollen motes
 	if _pollen_mm and is_instance_valid(_pollen_mmi) and _pollen_mmi.visible:
@@ -699,6 +745,13 @@ func cleanup() -> void:
 	_peripheral_cloud_mm = null
 	_peripheral_cloud_mmi = null
 	_peripheral_cloud_mat = null
+	_diorama_cloud_clusters.clear()
+	_diorama_cloud_mm = null
+	_diorama_cloud_mmi = null
+	_diorama_cloud_mat = null
+	_diorama_curtain_mm = null
+	_diorama_curtain_mmi = null
+	_diorama_curtain_mat = null
 	_pollen_seeds.clear()
 	_pollen_mm = null
 	_pollen_mmi = null
@@ -769,6 +822,8 @@ func detach(parent: Node3D, cam: Camera3D = null) -> void:
 		"WegC_ValleyMist",
 		"WegC_GoldenSunbeams",
 		"WegC_PeripheralClouds",
+		"WegC_DioramaWeatherClouds",
+		"WegC_DioramaWeatherCurtains",
 		"WegC_GoldenPollenMotes",
 		"WegC_Fireflies",
 		"WegC_PetalsAndLeaves",
@@ -797,6 +852,10 @@ func _push_clear_focus_uniforms() -> void:
 		mats.append(_wheat_mat)
 	if _peripheral_cloud_mat:
 		mats.append(_peripheral_cloud_mat)
+	if _diorama_cloud_mat:
+		mats.append(_diorama_cloud_mat)
+	if _diorama_curtain_mat:
+		mats.append(_diorama_curtain_mat)
 	if _rain_mat:
 		mats.append(_rain_mat)
 	if _snow_mat:
@@ -999,6 +1058,37 @@ func _apply_weather_state() -> void:
 		if _horizon_thunder_mat:
 			_horizon_thunder_mat.set_shader_parameter("cloud_opacity", 0.78 if _weather_mode == "storm" else 0.56)
 			_horizon_thunder_mat.set_shader_parameter("lightning_intensity", 1.15 if _weather_mode == "storm" else 0.42)
+
+	var show_diorama_weather := (not _is_mars) and (not _is_moon) and (_weather_mode == "rain" or _weather_mode == "snow" or _weather_mode == "storm")
+	if is_instance_valid(_diorama_cloud_mmi):
+		_diorama_cloud_mmi.visible = show_diorama_weather
+	if is_instance_valid(_diorama_curtain_mmi):
+		_diorama_curtain_mmi.visible = show_diorama_weather
+	if show_diorama_weather:
+		if _diorama_cloud_mat:
+			match _weather_mode:
+				"snow":
+					_diorama_cloud_mat.set_shader_parameter("cloud_base_color", Color(0.66, 0.75, 0.88))
+					_diorama_cloud_mat.set_shader_parameter("cloud_top_color", Color(0.98, 0.99, 1.00))
+					_diorama_cloud_mat.set_shader_parameter("cloud_opacity", 0.72)
+					_diorama_cloud_mat.set_shader_parameter("lightning_intensity", 0.0)
+				"storm":
+					_diorama_cloud_mat.set_shader_parameter("cloud_base_color", Color(0.20, 0.25, 0.38))
+					_diorama_cloud_mat.set_shader_parameter("cloud_top_color", Color(0.76, 0.80, 0.90))
+					_diorama_cloud_mat.set_shader_parameter("cloud_opacity", 0.80)
+					_diorama_cloud_mat.set_shader_parameter("lightning_intensity", 1.15)
+				_: # rain
+					_diorama_cloud_mat.set_shader_parameter("cloud_base_color", Color(0.42, 0.48, 0.58))
+					_diorama_cloud_mat.set_shader_parameter("cloud_top_color", Color(0.92, 0.94, 0.98))
+					_diorama_cloud_mat.set_shader_parameter("cloud_opacity", 0.68)
+					_diorama_cloud_mat.set_shader_parameter("lightning_intensity", 0.0)
+		if _diorama_curtain_mat:
+			var is_sn := (_weather_mode == "snow")
+			_diorama_curtain_mat.set_shader_parameter("is_snow", is_sn)
+			_diorama_curtain_mat.set_shader_parameter("curtain_color", Color(0.95, 0.98, 1.00) if is_sn else (Color(0.68, 0.78, 0.92) if _weather_mode == "storm" else Color(0.78, 0.88, 0.98)))
+			_diorama_curtain_mat.set_shader_parameter("curtain_opacity", 0.38 if _weather_mode == "storm" else (0.34 if is_sn else 0.28))
+			_diorama_curtain_mat.set_shader_parameter("fall_speed", 2.15 if _weather_mode == "storm" else 1.55)
+			_diorama_curtain_mat.set_shader_parameter("slant", 0.22 if _weather_mode == "storm" else 0.12)
 	if is_instance_valid(_sunbeam_mmi):
 		_sunbeam_mmi.visible = (_weather_mode == "clear" and _time_mode != "night")
 
@@ -1568,6 +1658,130 @@ func _spawn_peripheral_cloud_banks(parent: Node3D, loader: BlueprintLoader) -> v
 	_peripheral_cloud_mmi.material_override = _peripheral_cloud_mat
 	_peripheral_cloud_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(_peripheral_cloud_mmi)
+
+
+func _spawn_diorama_weather_clouds(parent: Node3D, loader: BlueprintLoader) -> void:
+	# Low-hanging drifting 3D fluffy weather cloud clusters right over the diorama (altitude 8.5-13.5m)
+	# with visible falling rain/snow curtains directly beneath each cluster (2 draw calls total, hidden when clear!).
+	if loader == null or _is_mars or _is_moon:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261209
+
+	var rx := 54.0 if _is_24x24_map else (28.0 if _is_large_map else 15.0)
+	var rz := 46.0 if _is_24x24_map else (24.0 if _is_large_map else 13.0)
+	var cluster_count := 12 if _is_24x24_map else (8 if _is_large_map else 5)
+	var puffs_per_cluster := 5
+
+	_diorama_cloud_clusters.clear()
+	for i in range(cluster_count):
+		# Spread clusters organically across coastlines, valleys, and mountain flanks
+		var ang := (float(i) / float(cluster_count)) * TAU + rng.randf_range(-0.22, 0.22)
+		var rad := rng.randf_range(0.32, 0.96)
+		var cx := cos(ang) * rx * rad
+		var cz := sin(ang) * rz * rad
+		var gy := maxf(loader.terrain_height(cx, cz), 0.1)
+		var alt := rng.randf_range(9.6, 13.8)
+		var cy := maxf(alt, gy + 6.4)
+
+		var puffs: Array = []
+		var main_r := rng.randf_range(1.85, 2.65)
+		puffs.append({"offset": Vector3(0.0, 0.38, 0.0), "scale": Vector3(main_r * 1.15, main_r * 0.58, main_r * 0.95)})
+		for p_i in range(puffs_per_cluster - 1):
+			var pa := (float(p_i) / float(puffs_per_cluster - 1)) * TAU + rng.randf_range(-0.35, 0.35)
+			var pr := main_r * rng.randf_range(0.60, 0.88)
+			var ox := cos(pa) * main_r * rng.randf_range(0.65, 1.05)
+			var oz := sin(pa) * main_r * rng.randf_range(0.55, 0.90)
+			var oy := rng.randf_range(-0.24, 0.32)
+			puffs.append({"offset": Vector3(ox, oy, oz), "scale": Vector3(pr * 1.1, pr * 0.54, pr * 0.92)})
+
+		var curt_h := clampf(cy - gy - 0.3, 6.5, 13.8)
+		_diorama_cloud_clusters.append({
+			"pos": Vector3(cx, cy, cz),
+			"speed": rng.randf_range(0.08, 0.16),
+			"phase": rng.randf_range(0.0, TAU),
+			"drift_x": rng.randf_range(5.0, 9.5),
+			"drift_z": rng.randf_range(3.2, 6.2),
+			"puffs": puffs,
+			"curtain_h": curt_h,
+			"curtain_w": main_r * 1.95,
+			"curtain_yaw": rng.randf_range(0.0, PI),
+			"seed": rng.randf(),
+		})
+
+	var puff_sphere := SphereMesh.new()
+	puff_sphere.radius = 1.0
+	puff_sphere.height = 2.0
+	puff_sphere.radial_segments = 10
+	puff_sphere.rings = 6
+
+	_diorama_cloud_mat = ShaderMaterial.new()
+	_diorama_cloud_mat.shader = load("res://shaders/wegC_diorama_cloud.gdshader")
+	_diorama_cloud_mat.set_shader_parameter("clear_focus_xz", _clear_focus_xz)
+	_diorama_cloud_mat.set_shader_parameter("clear_radius", _clear_radius)
+	_diorama_cloud_mat.set_shader_parameter("settlement_clear_zones", _settlement_clear_zones)
+
+	_diorama_cloud_mm = MultiMesh.new()
+	_diorama_cloud_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_diorama_cloud_mm.use_custom_data = true
+	_diorama_cloud_mm.mesh = puff_sphere
+	_diorama_cloud_mm.instance_count = cluster_count * puffs_per_cluster
+
+	var curt_quad := QuadMesh.new()
+	curt_quad.size = Vector2(1.0, 1.0)
+
+	_diorama_curtain_mat = ShaderMaterial.new()
+	_diorama_curtain_mat.shader = load("res://shaders/wegC_cloud_curtain.gdshader")
+	_diorama_curtain_mat.set_shader_parameter("clear_focus_xz", _clear_focus_xz)
+	_diorama_curtain_mat.set_shader_parameter("clear_radius", _clear_radius)
+	_diorama_curtain_mat.set_shader_parameter("settlement_clear_zones", _settlement_clear_zones)
+
+	_diorama_curtain_mm = MultiMesh.new()
+	_diorama_curtain_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_diorama_curtain_mm.use_custom_data = true
+	_diorama_curtain_mm.mesh = curt_quad
+	_diorama_curtain_mm.instance_count = cluster_count * 2
+
+	var p_idx := 0
+	var c_idx := 0
+	for cl in _diorama_cloud_clusters:
+		var center: Vector3 = cl["pos"]
+		var sd: float = cl["seed"]
+		for pf in (cl["puffs"] as Array):
+			_diorama_cloud_mm.set_instance_transform(
+				p_idx,
+				Transform3D(Basis.IDENTITY.scaled(pf["scale"]), center + pf["offset"])
+			)
+			_diorama_cloud_mm.set_instance_custom_data(p_idx, Color(sd, 0.0, 0.0, 1.0))
+			p_idx += 1
+		var curt_h: float = cl["curtain_h"]
+		var curt_w: float = cl["curtain_w"]
+		var yaw_c: float = cl["curtain_yaw"]
+		var curt_y := center.y - 0.55 - curt_h * 0.5
+		for k in range(2):
+			var y_ang := yaw_c + float(k) * (PI * 0.5)
+			_diorama_curtain_mm.set_instance_transform(
+				c_idx,
+				Transform3D(Basis.from_euler(Vector3(0.0, y_ang, 0.0)).scaled(Vector3(curt_w, curt_h, 1.0)), Vector3(center.x, curt_y, center.z))
+			)
+			_diorama_curtain_mm.set_instance_custom_data(c_idx, Color(sd, 0.0, 0.0, 1.0))
+			c_idx += 1
+
+	_diorama_cloud_mmi = MultiMeshInstance3D.new()
+	_diorama_cloud_mmi.name = "WegC_DioramaWeatherClouds"
+	_diorama_cloud_mmi.multimesh = _diorama_cloud_mm
+	_diorama_cloud_mmi.material_override = _diorama_cloud_mat
+	_diorama_cloud_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_diorama_cloud_mmi.visible = false
+	parent.add_child(_diorama_cloud_mmi)
+
+	_diorama_curtain_mmi = MultiMeshInstance3D.new()
+	_diorama_curtain_mmi.name = "WegC_DioramaWeatherCurtains"
+	_diorama_curtain_mmi.multimesh = _diorama_curtain_mm
+	_diorama_curtain_mmi.material_override = _diorama_curtain_mat
+	_diorama_curtain_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_diorama_curtain_mmi.visible = false
+	parent.add_child(_diorama_curtain_mmi)
 
 
 func _spawn_golden_pollen_motes(parent: Node3D, loader: BlueprintLoader) -> void:

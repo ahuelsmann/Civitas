@@ -41,6 +41,22 @@ const SAMPLE_FRAMES := 24
 const TRANSITION_DURATION := 0.28
 const TRANSITION_COOLDOWN := 0.35
 
+const AUTO_TIME_DURATIONS := {
+	"day": 70.0,
+	"sunset": 25.0,
+	"night": 35.0,
+}
+const AUTO_TIME_ORDER := ["day", "sunset", "night"]
+const AUTO_SEASON_DURATION := 120.0
+const AUTO_SEASON_ORDER := ["spring", "summer", "autumn", "winter"]
+const AUTO_WEATHER_DURATION := 50.0
+const AUTO_WEATHER_PATTERNS := {
+	"spring": ["clear", "rain", "clear", "storm"],
+	"summer": ["clear", "clear", "storm", "rain"],
+	"autumn": ["rain", "clear", "storm", "rain"],
+	"winter": ["snow", "clear", "snow", "storm"],
+}
+
 var _surface_root: Node3D
 var _loader: RefCounted
 var _style: RefCounted
@@ -79,8 +95,18 @@ var _active_surface_system_id: String = "sol"
 var _active_system_id: String = "sol"
 var _active_style: String = "tinyglade"
 var _active_time: String = "day"
-var _active_season: String = "summer"
+var _active_season: String = "spring"
 var _active_weather: String = "clear"
+var _time_auto: bool = true
+var _season_auto: bool = true
+var _weather_auto: bool = true
+var _time_cycle_elapsed: float = 0.0
+var _season_cycle_elapsed: float = 0.0
+var _weather_cycle_elapsed: float = 0.0
+var _weather_cycle_idx: int = 0
+var _cli_time_set: bool = false
+var _cli_season_set: bool = false
+var _cli_weather_set: bool = false
 var _active_preset_arg: String = "hero"
 var _select_hex_arg: String = ""
 var _show_dev_panel_arg: bool = false
@@ -282,7 +308,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_cycle_time_of_day()
 				return
 			KEY_F9:
-				if _active_layer == "surface" and _active_planet != "moon":
+				if _active_layer == "surface" and _active_planet != "mars" and _active_planet != "moon":
 					_cycle_season()
 				return
 			KEY_F10:
@@ -335,6 +361,7 @@ func _process(delta: float) -> void:
 				_props.update(_elapsed_time)
 			if _cam_hud:
 				_cam_hud.update(delta)
+			_step_auto_cycles(delta)
 			if _wegC and _active_style == "tinyglade":
 				if _cam_hud:
 					var focus_xz := Vector2(_cam_hud._current_focus.x, _cam_hud._current_focus.z)
@@ -596,6 +623,9 @@ func _capture_history_state() -> Dictionary:
 		"time": _active_time,
 		"season": _active_season,
 		"weather": _active_weather,
+		"time_auto": _time_auto,
+		"season_auto": _season_auto,
+		"weather_auto": _weather_auto,
 		"overlay_on": overlay_on,
 		"hex_selected": hex_sel,
 		"hex_q": hex_q,
@@ -631,6 +661,9 @@ func _apply_history_state(state: Dictionary) -> void:
 	_active_season = str(state.get("season", _active_season))
 	_active_weather = str(state.get("weather", _active_weather))
 	_active_time = str(state.get("time", _active_time))
+	_time_auto = bool(state.get("time_auto", _time_auto))
+	_season_auto = bool(state.get("season_auto", _season_auto))
+	_weather_auto = bool(state.get("weather_auto", _weather_auto))
 	_apply_season(_active_season, false)
 	_apply_weather(_active_weather, false)
 	_apply_time_of_day(_active_time, false)
@@ -708,9 +741,35 @@ func _refresh_dev_panel() -> void:
 	var draw_calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	var vram_mb := float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) / (1024.0 * 1024.0)
 	var style_lbl := "Leckerbissen" if _active_style == "leckerbissen" else "Weg C (Tiny Glade)"
-	var time_lbl := "Tag" if _active_time == "day" else ("Abend" if _active_time == "sunset" else "Nacht")
-	var season_lbl := _format_season_label(_active_season)
-	var weather_lbl := _format_weather_label(_active_weather)
+	var has_living_climate := (_active_planet != "mars" and _active_planet != "moon")
+	var time_cur_lbl := _format_time_label(_active_time)
+	var time_lbl := "%s (Manuell)" % time_cur_lbl
+	if _time_auto and not _auto_quit and not _test_zoom_transitions:
+		var t_dur := float(AUTO_TIME_DURATIONS.get(_active_time, 70.0))
+		var t_rem := maxf(0.0, t_dur - _time_cycle_elapsed)
+		time_lbl = "Auto: %s (→ %s in %s)" % [time_cur_lbl, _format_time_label(_get_next_auto_time(_active_time)), _format_countdown(t_rem)]
+
+	var season_lbl := "Deaktiviert (%s)" % ("Mars" if _active_planet == "mars" else "Mond")
+	if has_living_climate:
+		var s_cur_lbl := _format_season_label(_active_season)
+		if _season_auto and not _auto_quit and not _test_zoom_transitions:
+			var s_rem := maxf(0.0, AUTO_SEASON_DURATION - _season_cycle_elapsed)
+			season_lbl = "Auto: %s (→ %s in %s)" % [s_cur_lbl, _format_season_label(_get_next_auto_season(_active_season)), _format_countdown(s_rem)]
+		else:
+			season_lbl = "%s (Manuell)" % s_cur_lbl
+
+	var weather_lbl := "Deaktiviert (%s)" % ("Mars" if _active_planet == "mars" else "Mond")
+	if has_living_climate:
+		var w_cur_lbl := _format_weather_label(_active_weather)
+		if _weather_auto and not _auto_quit and not _test_zoom_transitions:
+			var w_rem := maxf(0.0, AUTO_WEATHER_DURATION - _weather_cycle_elapsed)
+			var pattern: Array = AUTO_WEATHER_PATTERNS.get(_active_season, ["clear"])
+			var next_idx := (_weather_cycle_idx + 1) % maxi(pattern.size(), 1)
+			var next_w := _get_auto_weather_for_season(_active_season, next_idx)
+			weather_lbl = "Auto: %s (→ %s in %s)" % [w_cur_lbl, _format_weather_label(next_w), _format_countdown(w_rem)]
+		else:
+			weather_lbl = "%s (Manuell)" % w_cur_lbl
+
 	var trans_lbl := _format_transition_status(surf_z, sys_z, gal_z)
 	var universe_line: String = _galaxy_layer.get_hardware_telemetry_line() if _galaxy_layer else ""
 	var history_line: String = _history.get_status_summary() if _history else "Undo: 0 · Redo: 0"
@@ -722,6 +781,13 @@ func _refresh_dev_panel() -> void:
 		season_lbl, weather_lbl,
 		universe_line, history_line, audio_line
 	)
+
+
+func _format_time_label(mode: String) -> String:
+	match mode:
+		"sunset": return "Abend"
+		"night": return "Nacht"
+		_: return "Tag"
 
 
 func _format_season_label(mode: String) -> String:
@@ -740,44 +806,142 @@ func _format_weather_label(mode: String) -> String:
 		_: return "Klar"
 
 
+func _format_countdown(seconds: float) -> String:
+	var total := maxi(0, int(ceilf(seconds)))
+	if total >= 60:
+		return "%d:%02d" % [total / 60, total % 60]
+	return "%ds" % total
+
+
+func _get_next_auto_time(cur: String) -> String:
+	var idx := AUTO_TIME_ORDER.find(cur)
+	if idx < 0:
+		return "sunset"
+	return AUTO_TIME_ORDER[(idx + 1) % AUTO_TIME_ORDER.size()]
+
+
+func _get_next_auto_season(cur: String) -> String:
+	var idx := AUTO_SEASON_ORDER.find(cur)
+	if idx < 0:
+		return "summer"
+	return AUTO_SEASON_ORDER[(idx + 1) % AUTO_SEASON_ORDER.size()]
+
+
+func _get_auto_weather_for_season(season: String, idx: int) -> String:
+	var pattern: Array = AUTO_WEATHER_PATTERNS.get(season, ["clear"])
+	if pattern.is_empty():
+		return "clear"
+	return str(pattern[idx % pattern.size()])
+
+
+func _step_auto_cycles(delta: float) -> void:
+	if _auto_quit or _test_zoom_transitions or _active_layer != "surface":
+		return
+	var hud_dirty := false
+	var audio_dirty := false
+
+	if _time_auto:
+		_time_cycle_elapsed += delta
+		var dur := float(AUTO_TIME_DURATIONS.get(_active_time, 70.0))
+		if _time_cycle_elapsed >= dur:
+			_time_cycle_elapsed -= dur
+			_active_time = _get_next_auto_time(_active_time)
+			_apply_time_of_day(_active_time, false)
+			hud_dirty = true
+			audio_dirty = true
+
+	var has_living_climate := (_active_planet != "mars" and _active_planet != "moon")
+	if has_living_climate and _season_auto:
+		_season_cycle_elapsed += delta
+		if _season_cycle_elapsed >= AUTO_SEASON_DURATION:
+			_season_cycle_elapsed -= AUTO_SEASON_DURATION
+			_active_season = _get_next_auto_season(_active_season)
+			_apply_season(_active_season, false)
+			hud_dirty = true
+			if _weather_auto:
+				_weather_cycle_idx = 0
+				_weather_cycle_elapsed = 0.0
+				var season_weather := _get_auto_weather_for_season(_active_season, _weather_cycle_idx)
+				if season_weather != _active_weather:
+					_active_weather = season_weather
+					_apply_weather(_active_weather, false)
+					audio_dirty = true
+
+	if has_living_climate and _weather_auto:
+		_weather_cycle_elapsed += delta
+		if _weather_cycle_elapsed >= AUTO_WEATHER_DURATION:
+			_weather_cycle_elapsed -= AUTO_WEATHER_DURATION
+			var pattern: Array = AUTO_WEATHER_PATTERNS.get(_active_season, ["clear"])
+			_weather_cycle_idx = (_weather_cycle_idx + 1) % maxi(pattern.size(), 1)
+			var next_w := _get_auto_weather_for_season(_active_season, _weather_cycle_idx)
+			if next_w != _active_weather:
+				_active_weather = next_w
+				_apply_weather(_active_weather, false)
+				hud_dirty = true
+				audio_dirty = true
+
+	if hud_dirty:
+		_refresh_surface_hud()
+	if audio_dirty:
+		_sync_audio_context()
+
+
 func _cycle_season() -> void:
-	if _active_planet == "moon":
+	if _active_planet == "mars" or _active_planet == "moon":
 		return
 	var before_state := _capture_history_state() if not _is_applying_history else {}
-	match _active_season:
-		"spring": _active_season = "summer"
-		"summer": _active_season = "autumn"
-		"autumn": _active_season = "winter"
-		_: _active_season = "spring"
+	if _season_auto:
+		_season_auto = false
+		_active_season = "spring"
+	else:
+		match _active_season:
+			"spring": _active_season = "summer"
+			"summer": _active_season = "autumn"
+			"autumn": _active_season = "winter"
+			_:
+				_season_auto = true
+				_active_season = "spring"
+				_season_cycle_elapsed = 0.0
 	_apply_season(_active_season, false)
 	if _active_layer == "surface":
 		_refresh_surface_hud()
 	if not before_state.is_empty():
-		_record_history_action("Jahreszeit: %s" % _format_season_label(_active_season), before_state)
+		var lbl := ("Auto: %s" if _season_auto else "%s") % _format_season_label(_active_season)
+		_record_history_action("Jahreszeit: %s" % lbl, before_state)
 
 
 func _apply_season(mode: String, instant: bool) -> void:
-	if _active_planet == "moon":
+	var eff_mode := "summer" if (_active_planet == "mars" or _active_planet == "moon") else mode
+	if _active_planet == "mars" or _active_planet == "moon":
 		_active_season = "summer"
 	if _wegC and _active_style == "tinyglade":
-		_wegC.set_season(_active_season if _active_planet == "moon" else mode, instant)
+		_wegC.set_season(eff_mode, instant)
 
 
 func _cycle_weather() -> void:
 	if _active_planet == "mars" or _active_planet == "moon":
 		return
 	var before_state := _capture_history_state() if not _is_applying_history else {}
-	match _active_weather:
-		"clear": _active_weather = "rain"
-		"rain": _active_weather = "snow"
-		"snow": _active_weather = "storm"
-		_: _active_weather = "clear"
+	if _weather_auto:
+		_weather_auto = false
+		_active_weather = "clear"
+	else:
+		match _active_weather:
+			"clear": _active_weather = "rain"
+			"rain": _active_weather = "snow"
+			"snow": _active_weather = "storm"
+			_:
+				_weather_auto = true
+				_weather_cycle_idx = 0
+				_weather_cycle_elapsed = 0.0
+				_active_weather = _get_auto_weather_for_season(_active_season, 0)
 	_apply_weather(_active_weather, false)
 	if _active_layer == "surface":
 		_refresh_surface_hud()
 	_sync_audio_context()
 	if not before_state.is_empty():
-		_record_history_action("Wetter: %s" % _format_weather_label(_active_weather), before_state)
+		var lbl := ("Auto: %s" if _weather_auto else "%s") % _format_weather_label(_active_weather)
+		_record_history_action("Wetter: %s" % lbl, before_state)
 
 
 func _apply_weather(mode: String, instant: bool) -> void:
@@ -790,19 +954,25 @@ func _apply_weather(mode: String, instant: bool) -> void:
 
 func _cycle_time_of_day() -> void:
 	var before_state := _capture_history_state() if not _is_applying_history else {}
-	match _active_time:
-		"day":
-			_active_time = "sunset"
-		"sunset":
-			_active_time = "night"
-		_:
-			_active_time = "day"
+	if _time_auto:
+		_time_auto = false
+		_active_time = "day"
+	else:
+		match _active_time:
+			"day":
+				_active_time = "sunset"
+			"sunset":
+				_active_time = "night"
+			_:
+				_time_auto = true
+				_active_time = "day"
+				_time_cycle_elapsed = 0.0
 	_apply_time_of_day(_active_time, false)
 	if _active_layer == "surface":
 		_refresh_surface_hud()
 	_sync_audio_context()
 	if not before_state.is_empty():
-		var t_lbl := "Tag" if _active_time == "day" else ("Abend" if _active_time == "sunset" else "Nacht")
+		var t_lbl := ("Auto: %s" if _time_auto else "%s") % _format_time_label(_active_time)
 		_record_history_action("Tageszeit: %s" % t_lbl, before_state)
 
 
@@ -913,7 +1083,15 @@ func _refresh_surface_hud() -> void:
 	elif _active_planet == "moon":
 		title = "MOND — %dx%d ERDTRABANT (%s)" % [map_w, map_h, style_tag]
 	var grid_on: bool = bool(_cam_hud.hex_grid_enabled) if _cam_hud else false
-	_zoom_hud.set_layer_state("surface", _active_planet, title, grid_on, _active_time, _active_season, _active_weather)
+	var show_time_auto := _time_auto and not _auto_quit and not _test_zoom_transitions
+	var has_living_climate := (_active_planet != "mars" and _active_planet != "moon")
+	var show_season_auto := has_living_climate and _season_auto and not _auto_quit and not _test_zoom_transitions
+	var show_weather_auto := has_living_climate and _weather_auto and not _auto_quit and not _test_zoom_transitions
+	_zoom_hud.set_layer_state(
+		"surface", _active_planet, title, grid_on,
+		_active_time, _active_season, _active_weather,
+		show_time_auto, show_season_auto, show_weather_auto
+	)
 
 	if _cam_hud and not _cam_hud._selected_tile.is_empty():
 		_on_surface_hex_selected(_cam_hud._selected_tile)
@@ -1616,10 +1794,16 @@ func _parse_args() -> bool:
 			_active_style = arg.substr("--style=".length()).strip_edges().to_lower()
 		elif arg.begins_with("--time="):
 			_active_time = arg.substr("--time=".length()).strip_edges().to_lower()
+			_cli_time_set = true
+			_time_auto = false
 		elif arg.begins_with("--season="):
 			_active_season = arg.substr("--season=".length()).strip_edges().to_lower()
+			_cli_season_set = true
+			_season_auto = false
 		elif arg.begins_with("--weather="):
 			_active_weather = arg.substr("--weather=".length()).strip_edges().to_lower()
+			_cli_weather_set = true
+			_weather_auto = false
 		elif arg.begins_with("--preset="):
 			_active_preset_arg = arg.substr("--preset=".length()).strip_edges().to_lower()
 		elif arg.begins_with("--select-hex="):
@@ -1639,6 +1823,21 @@ func _parse_args() -> bool:
 	_active_planet = _normalize_planet_key(_active_planet)
 	if _active_layer != "system" and _active_layer != "galaxy":
 		_active_layer = "surface"
+
+	if _auto_quit or _test_zoom_transitions:
+		_time_auto = false
+		_season_auto = false
+		_weather_auto = false
+
+	if _active_planet == "mars" or _active_planet == "moon":
+		_active_season = "summer"
+		_active_weather = "clear"
+	else:
+		if _season_auto and not _cli_season_set:
+			_active_season = "spring"
+		if _weather_auto and not _cli_weather_set:
+			_weather_cycle_idx = 0
+			_active_weather = _get_auto_weather_for_season(_active_season, 0)
 
 	if _blueprint_path.is_empty():
 		if _active_style == "leckerbissen":
