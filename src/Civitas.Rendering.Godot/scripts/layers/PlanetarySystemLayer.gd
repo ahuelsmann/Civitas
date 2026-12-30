@@ -195,11 +195,16 @@ func load_system(system_dict: Dictionary) -> void:
 				_spawn_planet(p_var as Dictionary, idx)
 				idx += 1
 
-	# 3b. Batched 3D Asteroid Belt (MultiMeshInstance3D — 1 draw call!)
+	# 3b. Batched 3D Asteroid Belt — always placed as the outermost ring beyond the farthest planet!
 	var belt_in := float(system_dict.get("asteroidBeltInnerRadius", 0.0))
 	var belt_out := float(system_dict.get("asteroidBeltOuterRadius", 0.0))
 	if belt_out > belt_in and belt_in > 3.0:
-		_spawn_asteroid_belt(belt_in, belt_out, str(system_dict.get("id", "sol")).hash())
+		var max_planet_orbit := 0.0
+		for pe in _planet_entries:
+			max_planet_orbit = maxf(max_planet_orbit, float(pe.get("orbit_r", 0.0)))
+		var outer_belt_in := maxf(belt_in, max_planet_orbit + 3.2)
+		var outer_belt_out := outer_belt_in + clampf(belt_out - belt_in, 2.6, 4.2)
+		_spawn_asteroid_belt(outer_belt_in, outer_belt_out, str(system_dict.get("id", "sol")).hash())
 
 	# 3c. Glowing Icy Comets with Tapered Cyan-Gold Tails pointing away from the star!
 	var comet_count := int(system_dict.get("cometCount", 1))
