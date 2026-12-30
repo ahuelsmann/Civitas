@@ -781,12 +781,18 @@ func _execute_transition_swap() -> void:
 					_active_system_id = next_id
 					_system_layer.load_system(_transition_target_system)
 			_switch_layer("system", true)
-			if _system_layer and _transition_landing_dist > 0.0:
-				_system_layer.set_zoom_distance(_transition_landing_dist, true)
+			if _system_layer:
+				if not _transition_target_planet.is_empty():
+					_system_layer.focus_on_planet(_transition_target_planet, true)
+				if _transition_landing_dist > 0.0:
+					_system_layer.set_zoom_distance(_transition_landing_dist, true)
 		"galaxy":
 			_switch_layer("galaxy", true)
-			if _galaxy_layer and _transition_landing_dist > 0.0:
-				_galaxy_layer.set_zoom_distance(_transition_landing_dist, true)
+			if _galaxy_layer:
+				if not _active_system_id.is_empty():
+					_galaxy_layer.focus_on_system(_active_system_id, true)
+				if _transition_landing_dist > 0.0:
+					_galaxy_layer.set_zoom_distance(_transition_landing_dist, true)
 
 
 func _on_surface_zoom_exit_up() -> void:
@@ -797,7 +803,7 @@ func _on_surface_zoom_exit_up() -> void:
 	_begin_scroll_transition(
 		"system",
 		PlanetarySystemLayerScript.LANDING_FROM_SURFACE_DIST,
-		"",
+		_active_planet,
 		sys,
 		Color(0.03, 0.06, 0.12, 0.0),
 		"Oberfläche ↑ Planetensystem"
@@ -1084,6 +1090,26 @@ func _verify_zoom_to_mouse_all_layers() -> bool:
 			push_error("[Civitas114] Zoom-to-Mouse FAILED on '%s': focus_shift=%.2f px_err=%.2f" % [lname, focus_shift, px_err])
 			return false
 		print("[Civitas114] [PASS Zoom-to-Mouse] %-7s | focus_shift=%.2f m | cursor_lock_err=%.3f px" % [lname, focus_shift, px_err])
+	# Verify cursor-targeted system selection in Galaxy & lift-off focus alignment
+	var kepler_sys: Dictionary = _galaxy_layer.get_system("kepler")
+	if not kepler_sys.is_empty():
+		var kpos := Vector3(float(kepler_sys.get("galaxyX", 0.0)), 0.0, float(kepler_sys.get("galaxyZ", 0.0)))
+		var picked_sys: Dictionary = _galaxy_layer.find_closest_system_to_world(kpos)
+		if str(picked_sys.get("id", "")) != "kepler":
+			push_error("[Civitas114] Cursor-targeted Galaxy lookup FAILED: expected 'kepler', got '%s'" % str(picked_sys.get("id", "")))
+			return false
+		_galaxy_layer.focus_on_system("kepler", true)
+		if _galaxy_layer._current_focus.distance_to(Vector3(clampf(kpos.x, -36.0, 36.0), 0.0, clampf(kpos.z, -24.0, 24.0))) > 0.05:
+			push_error("[Civitas114] Galaxy lift-off focus_on_system('kepler') FAILED.")
+			return false
+		print("[Civitas114] [PASS Cursor-Target] galaxy->kepler & lift-off focus aligned.")
+	_system_layer.load_system(_galaxy_layer.get_system("sol"))
+	_system_layer.focus_on_planet("earth", true)
+	var picked_planet: Dictionary = _system_layer.find_closest_planet_to_world(_system_layer._current_focus, true)
+	if str(picked_planet.get("surfaceBlueprintId", "")) != "earth":
+		push_error("[Civitas114] Cursor-targeted System lookup FAILED: expected 'earth', got '%s'" % str(picked_planet.get("surfaceBlueprintId", "")))
+		return false
+	print("[Civitas114] [PASS Cursor-Target] system->earth & lift-off focus aligned.")
 	return true
 
 

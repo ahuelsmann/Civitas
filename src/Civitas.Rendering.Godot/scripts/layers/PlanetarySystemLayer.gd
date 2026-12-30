@@ -45,6 +45,8 @@ var _mouse_dragged := false
 var _zoom_anchor_active := false
 var _zoom_anchor_world := Vector3.ZERO
 var _zoom_anchor_ray_dir := Vector3.DOWN
+var _last_zoom_world_xz := Vector3.ZERO
+var _has_last_zoom_world := false
 var _last_click_time_ms: int = 0
 var _last_click_id: String = ""
 
@@ -241,6 +243,48 @@ func select_planet(planet_id: String) -> void:
 			return
 
 
+func focus_on_planet(planet_id_or_surface_id: String, instant: bool = true) -> void:
+	_update_planet_positions()
+	var target_entry: Dictionary = {}
+	for pe in _planet_entries:
+		var d: Dictionary = pe["data"]
+		var pid := str(d.get("id", ""))
+		var sid := str(d.get("surfaceBlueprintId", ""))
+		if pid == planet_id_or_surface_id or (not sid.is_empty() and sid == planet_id_or_surface_id):
+			target_entry = pe
+			break
+	if target_entry.is_empty():
+		return
+	var d: Dictionary = target_entry["data"]
+	select_planet(str(d.get("id", "")))
+	var node: Node3D = target_entry["node"]
+	var pos := Vector3(clampf(node.position.x, -28.0, 28.0), 0.0, clampf(node.position.z, -28.0, 28.0))
+	_zoom_anchor_active = false
+	_has_last_zoom_world = false
+	_target_focus = pos
+	if instant:
+		_current_focus = pos
+		_sync_camera()
+
+
+func find_closest_planet_to_world(world_xz: Vector3, landable_only: bool = true) -> Dictionary:
+	_update_planet_positions()
+	var best_d2 := 1e12
+	var best_data: Dictionary = {}
+	for pe in _planet_entries:
+		var d: Dictionary = pe["data"]
+		if landable_only and not bool(d.get("canLand", false)):
+			continue
+		var node: Node3D = pe["node"]
+		var dx := node.position.x - world_xz.x
+		var dz := node.position.z - world_xz.z
+		var d2 := dx * dx + dz * dz
+		if d2 < best_d2:
+			best_d2 = d2
+			best_data = d
+	return best_data
+
+
 func set_zoom_transition_locked(locked: bool) -> void:
 	_zoom_transition_locked = locked
 	if locked:
@@ -294,8 +338,14 @@ func update(delta: float) -> void:
 	if not _zoom_transition_locked:
 		if _pending_enter_down and _current_dist <= ENTER_SURFACE_THRESHOLD:
 			_pending_enter_down = false
+			var probe_xz := _last_zoom_world_xz if _has_last_zoom_world else _current_focus
+			var target_planet := find_closest_planet_to_world(probe_xz, true)
+			if target_planet.is_empty():
+				target_planet = selected_planet
+			if not target_planet.is_empty():
+				select_planet(str(target_planet.get("id", "")))
 			if on_zoom_enter_down.is_valid():
-				on_zoom_enter_down.call(selected_planet)
+				on_zoom_enter_down.call(target_planet)
 		elif _pending_exit_up and _current_dist >= EXIT_GALAXY_THRESHOLD:
 			_pending_exit_up = false
 			if on_zoom_exit_up.is_valid():
@@ -361,6 +411,8 @@ func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
 	_zoom_anchor_active = true
 	_zoom_anchor_world = anchor_world
 	_zoom_anchor_ray_dir = ray_dir
+	_last_zoom_world_xz = Vector3(anchor_world.x, 0.0, anchor_world.z)
+	_has_last_zoom_world = true
 
 	var cos_p := cos(_target_pitch)
 	var offset_dir := Vector3(sin(_target_yaw) * cos_p, sin(_target_pitch), cos(_target_yaw) * cos_p)

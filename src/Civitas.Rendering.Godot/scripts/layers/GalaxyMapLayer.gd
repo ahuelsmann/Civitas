@@ -47,6 +47,8 @@ var _mouse_dragged := false
 var _zoom_anchor_active := false
 var _zoom_anchor_world := Vector3.ZERO
 var _zoom_anchor_ray_dir := Vector3.DOWN
+var _last_zoom_world_xz := Vector3.ZERO
+var _has_last_zoom_world := false
 var _last_click_time_ms: int = 0
 var _last_click_id: String = ""
 
@@ -136,6 +138,41 @@ func select_system(system_id: String) -> void:
 		_on_system_selected.call(selected_system)
 
 
+func focus_on_system(system_id: String, instant: bool = true) -> void:
+	if not systems_by_id.has(system_id):
+		return
+	select_system(system_id)
+	var sys: Dictionary = systems_by_id[system_id]
+	var pos := Vector3(
+		clampf(float(sys.get("galaxyX", 0.0)), -36.0, 36.0),
+		0.0,
+		clampf(float(sys.get("galaxyZ", 0.0)), -24.0, 24.0)
+	)
+	_zoom_anchor_active = false
+	_has_last_zoom_world = false
+	_target_focus = pos
+	if instant:
+		_current_focus = pos
+		_sync_camera()
+
+
+func find_closest_system_to_world(world_xz: Vector3, max_radius: float = 28.0) -> Dictionary:
+	var best_d2 := max_radius * max_radius
+	var best_sys: Dictionary = {}
+	for entry in _system_nodes:
+		var data: Dictionary = entry["data"]
+		if str(data.get("spectralKind", "")) == "wormhole":
+			continue
+		var pos: Vector3 = entry["pos"]
+		var dx := pos.x - world_xz.x
+		var dz := pos.z - world_xz.z
+		var d2 := dx * dx + dz * dz
+		if d2 < best_d2:
+			best_d2 = d2
+			best_sys = data
+	return best_sys
+
+
 func set_zoom_transition_locked(locked: bool) -> void:
 	_zoom_transition_locked = locked
 	if locked:
@@ -183,8 +220,14 @@ func update(delta: float) -> void:
 
 	if not _zoom_transition_locked and _pending_enter_down and _current_dist <= ENTER_SYSTEM_THRESHOLD:
 		_pending_enter_down = false
+		var probe_xz := _last_zoom_world_xz if _has_last_zoom_world else _current_focus
+		var target_sys := find_closest_system_to_world(probe_xz)
+		if target_sys.is_empty():
+			target_sys = selected_system
+		if not target_sys.is_empty():
+			select_system(str(target_sys.get("id", "")))
 		if on_zoom_enter_down.is_valid():
-			on_zoom_enter_down.call(selected_system)
+			on_zoom_enter_down.call(target_sys)
 
 
 func handle_input(event: InputEvent) -> void:
@@ -256,6 +299,8 @@ func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
 	_zoom_anchor_active = true
 	_zoom_anchor_world = anchor_world
 	_zoom_anchor_ray_dir = ray_dir
+	_last_zoom_world_xz = Vector3(anchor_world.x, 0.0, anchor_world.z)
+	_has_last_zoom_world = true
 
 	var cos_p := cos(_target_pitch)
 	var offset_dir := Vector3(sin(_target_yaw) * cos_p, sin(_target_pitch), cos(_target_yaw) * cos_p)
