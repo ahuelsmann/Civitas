@@ -10,6 +10,7 @@ const WATER_Y := 0.00
 
 var terrain_mat: ShaderMaterial
 var ocean_mat: ShaderMaterial
+var mars_horizon_mat: ShaderMaterial
 var swamp_water_mmi: MultiMeshInstance3D
 var _tex_cache: Dictionary = {}
 var _swamp_base_mat: StandardMaterial3D
@@ -46,6 +47,7 @@ func cleanup() -> void:
 	_swamp_base_mat = null
 	terrain_mat = null
 	ocean_mat = null
+	mars_horizon_mat = null
 
 
 func _load_tex(res_path: String, loader: BlueprintLoader = null) -> ImageTexture:
@@ -187,21 +189,25 @@ func _build_opaque_ssr_ocean(parent: Node3D, loader: BlueprintLoader) -> void:
 
 
 func _build_mars_dry_horizon_skirt(parent: Node3D) -> void:
-	# Seamless dry rusty-ochre Martian regolith horizon plane beneath & beyond the 24x24 crust (ZERO ocean water!)
+	# Seamless wide Martian desert horizon skirt matching terrain ochre/sand wind-ripple & watercolor shader!
+	# Seated at y = 0.24 to meet the tapered 24x24 Mars perimeter (y = 0.25) with ZERO visible square border!
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(2400.0, 2400.0)
+	plane.size = Vector2(1200.0, 1200.0)
+	plane.subdivide_width = 16
+	plane.subdivide_depth = 16
 
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.56, 0.25, 0.13, 1.0)
-	mat.roughness = 0.94
-	mat.metallic = 0.0
-	mat.metallic_specular = 0.08
+	mars_horizon_mat = ShaderMaterial.new()
+	mars_horizon_mat.shader = load("res://shaders/wegC_mars_horizon.gdshader")
+	mars_horizon_mat.set_shader_parameter("aerial_color", Color(0.80, 0.52, 0.38))
+	mars_horizon_mat.set_shader_parameter("aerial_strength", 0.48)
+	mars_horizon_mat.set_shader_parameter("cloud_shadow_opacity", 0.10)
+	mars_horizon_mat.set_shader_parameter("cloud_drift_speed", 0.28)
 
 	var mi := MeshInstance3D.new()
 	mi.name = "MarsDryHorizonSkirt"
 	mi.mesh = plane
-	mi.material_override = mat
-	mi.position = Vector3(0.0, -0.45, 0.0)
+	mi.material_override = mars_horizon_mat
+	mi.position = Vector3(0.0, 0.25, 0.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 

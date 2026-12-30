@@ -155,21 +155,27 @@ void fragment() {
 	w_grass  /= w_sum; w_forest /= w_sum; w_rock   /= w_sum; w_snow   /= w_sum;
 	w_sand   /= w_sum; w_swamp  /= w_sum; w_wheat  /= w_sum; w_pebble /= w_sum;
 
-	// Painterly watercolor/gouache brush strokes & pigment pooling
-	vec2 stroke_warp = vec2(warp_a - 0.5, warp_b - 0.5) * 3.8;
-	float stroke_broad = fbm_soft((wp_xz + stroke_warp) * vec2(0.38, 0.19) + vec2(3.1, -1.7));
-	float stroke_med = vnoise((wp_xz - stroke_warp * 0.45) * vec2(0.75, 1.35) + vec2(-1.8, 4.2));
-	float paper_tooth = 0.94 + 0.12 * vnoise(wp_xz * 5.6);
+	// Painterly watercolor/gouache brush strokes, wet-on-wet biome pigment edge blooms & cold-pressed paper tooth!
+	vec2 stroke_warp = vec2(warp_a - 0.5, warp_b - 0.5) * 4.4;
+	float stroke_broad = fbm_soft((wp_xz + stroke_warp) * vec2(0.36, 0.18) + vec2(3.1, -1.7));
+	float stroke_med = vnoise((wp_xz - stroke_warp * 0.45) * vec2(0.78, 1.42) + vec2(-1.8, 4.2));
+	float granulation = vnoise(wp_xz * 4.8 + stroke_warp * 0.35) * 0.65 + vnoise(wp_xz * 12.4) * 0.35;
+	float paper_tooth = 0.90 + 0.18 * granulation;
 
-	float wash_field = clamp(stroke_broad * 0.68 + stroke_med * 0.32, 0.0, 1.0);
+	float wash_field = clamp(stroke_broad * 0.66 + stroke_med * 0.34, 0.0, 1.0);
 	float wash_edge = 1.0 - abs(wash_field - 0.5) * 2.0;
-	float pigment_pool = 1.0 - 0.16 * smoothstep(0.55, 0.94, wash_edge);
 
-	vec3 pig_cool = mix(vec3(0.84, 0.90, 1.06), vec3(0.82, 0.88, 1.12), exoplanet_mix);
-	vec3 pig_warm = mix(vec3(1.12, 1.04, 0.88), vec3(1.10, 0.95, 1.04), exoplanet_mix);
-	pig_cool = mix(pig_cool, vec3(0.94, 0.82, 0.88), mars_mix);
-	pig_warm = mix(pig_warm, vec3(1.14, 0.96, 0.80), mars_mix);
-	vec3 pigment_wash = mix(pig_cool, pig_warm, smoothstep(0.20, 0.80, wash_field)) * pigment_pool * paper_tooth;
+	// Wet-on-wet watercolor pigment edge bloom along biome transitions (soft darker pooling at color borders!)
+	float max_w = max(max(max(w_grass, w_forest), max(w_rock, w_snow)), max(max(w_sand, w_swamp), max(w_wheat, w_pebble)));
+	float biome_border = clamp(4.0 * max_w * (1.0 - max_w), 0.0, 1.0);
+	float pigment_pool = (1.0 - 0.18 * smoothstep(0.50, 0.92, wash_edge)) * (1.0 - 0.20 * biome_border * (0.55 + 0.45 * wash_edge));
+
+	// Richer warm-sunlit vs cool-cerulean/lavender painterly pigment wash separation
+	vec3 pig_cool = mix(vec3(0.78, 0.86, 1.12), vec3(0.78, 0.86, 1.16), exoplanet_mix);
+	vec3 pig_warm = mix(vec3(1.16, 1.05, 0.85), vec3(1.14, 0.94, 1.05), exoplanet_mix);
+	pig_cool = mix(pig_cool, vec3(0.92, 0.78, 0.90), mars_mix);
+	pig_warm = mix(pig_warm, vec3(1.17, 0.96, 0.78), mars_mix);
+	vec3 pigment_wash = mix(pig_cool, pig_warm, smoothstep(0.18, 0.82, wash_field)) * pigment_pool * paper_tooth;
 
 	vec3 albedo = vec3(0.0);
 	float rough = 0.0;
@@ -319,17 +325,37 @@ void fragment() {
 		cloud_shade = 1.0 - shadow_mask * cloud_shadow_opacity;
 	}
 
-	// Rich valley & forest-floor AO with subtle cool cerulean (or dusty-violet on Mars) tint in shadowed crevices
+	// Rich valley & forest-floor AO with luminous cerulean-lavender (or dusty-violet on Mars) shadow tint instead of grey!
 	float ao_v = clamp(COLOR.a, 0.24, 1.0);
-	vec3 ao_shadow_col = mix(vec3(0.62, 0.70, 0.84), vec3(0.58, 0.44, 0.58), mars_mix);
-	vec3 ao_tint = mix(ao_shadow_col, vec3(1.04, 1.02, 0.99), ao_v);
+	vec3 ao_shadow_col = mix(vec3(0.54, 0.65, 0.90), vec3(0.56, 0.40, 0.60), mars_mix);
+	vec3 ao_tint = mix(ao_shadow_col, vec3(1.06, 1.03, 0.98), ao_v);
 	vec3 final_albedo = albedo * ao_tint * cloud_shade;
 	vec3 emit = vec3(0.0);
 
 	// Distance-only Painterly Aerial Perspective (Cool Watercolor-Blue Distant Ridges, Zero Foreground Milkiness! #124-6)
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-	float aerial_t = smoothstep(85.0, 290.0, cam_dist) * aerial_strength;
+	float aerial_t = smoothstep(mix(85.0, 65.0, mars_mix), mix(290.0, 220.0, mars_mix), cam_dist) * aerial_strength;
 	final_albedo = mix(final_albedo, aerial_color, aerial_t);
+
+	// Seamless Mars outer-perimeter blend: mathematically matches wegC_mars_horizon.gdshader at edge_d = 0 (ZERO border!)
+	float mars_edge_blend = 0.0;
+	if (mars_mix > 0.5) {
+		float ed = min(min(wp_xz.x - terrain_min.x, terrain_max.x - wp_xz.x), min(wp_xz.y - terrain_min.y, terrain_max.y - wp_xz.y));
+		mars_edge_blend = (1.0 - smoothstep(1.0, 14.0, ed)) * mars_mix;
+		if (mars_edge_blend > 0.001) {
+			float r_fade = 1.0 - smoothstep(40.0, 130.0, cam_dist);
+			float m_rip = 0.5 + 0.5 * sin(wp_xz.x * 4.4 + wp_xz.y * 2.9 + 0.75 * sin(wp_xz.y * 1.9));
+			float m_mac = 0.5 + 0.5 * sin(wp_xz.x * 0.14 + wp_xz.y * 0.09 + 1.2 * fbm_soft(wp_xz * 0.03));
+			float m_smix = clamp(mix(0.5, m_rip, r_fade) * 0.24 + wash_field * 0.46 + m_mac * 0.30, 0.0, 1.0);
+			float m_paper = 0.92 + 0.14 * vnoise(wp_xz * 4.8);
+			float m_pool = 1.0 - 0.16 * smoothstep(0.55, 0.94, wash_edge);
+			vec3 m_wash = mix(vec3(0.94, 0.80, 0.88), vec3(1.16, 0.96, 0.78), smoothstep(0.20, 0.80, wash_field)) * m_pool * m_paper;
+			vec3 m_skirt = mix(vec3(0.465, 0.185, 0.092), vec3(0.765, 0.385, 0.195), m_smix) * m_wash * cloud_shade;
+			m_skirt = mix(m_skirt, aerial_color, aerial_t);
+			final_albedo = mix(final_albedo, m_skirt, mars_edge_blend);
+			rough = mix(rough, 0.90, mars_edge_blend);
+		}
+	}
 
 	// Crisp subtle [G] Hex Grid overlay on land only (default OFF = 0.0)
 	if (hex_grid_alpha > 0.001 || selected_hex_qr.x > -10.0) {
@@ -354,9 +380,9 @@ void fragment() {
 	ALBEDO = clamp(final_albedo, vec3(0.02), vec3(0.98));
 	EMISSION = emit;
 	ROUGHNESS = clamp(rough, 0.34, 0.95);
-	AO = clamp(mix(0.45, 1.0, ao_v), 0.38, 1.0);
+	AO = mix(clamp(mix(0.45, 1.0, ao_v), 0.38, 1.0), 1.0, mars_edge_blend);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.16, 0.42, wet);
+	SPECULAR = mix(mix(0.16, 0.42, wet), 0.10, mars_edge_blend);
 	// Subtle non-blinding snow subsurface glow (#124-4)
 	float snow_total = clamp(w_snow + seasonal_snow_cover * 0.75, 0.0, 1.0);
 	BACKLIGHT = vec3(0.14, 0.18, 0.22) * snow_total;

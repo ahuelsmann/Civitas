@@ -251,7 +251,10 @@ def build_planet_package(blueprint_filename: str, suffix: str):
         if is_mars:
             coast_sdf = -8.0
             land_mask = 1.0
-            h = 0.72 + 0.18 * fbm(x * 0.34, z * 0.34)
+            # Continuous sweeping world-space Martian wind-sculpted desert dunes (ZERO hex bubble-wrap bumps!)
+            macro_dune = 0.42 * math.sin(x * 0.14 + z * 0.09 + 1.35 * fbm(x * 0.06, z * 0.06))
+            med_dune = 0.18 * math.sin(x * 0.32 - z * 0.21 + 0.8 * fbm(x * 0.12 + 2.1, z * 0.12 - 1.4))
+            h = 0.48 + macro_dune + med_dune + 0.14 * fbm(x * 0.22, z * 0.22)
         else:
             coast_sdf = eval_coast_sdf(x, z, nearby)
             land_mask = 1.0 - smoothstep(-0.90, 0.78, coast_sdf)
@@ -337,10 +340,15 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                 elif biome == "goldHill":
                     gh_env = 1.0 - smoothstep(0.0, 0.96, hd)
                     if gh_env > 0.001:
-                        raw_hill = math.pow(gh_env, 1.12) * 1.65
-                        terrace = raw_hill + 0.11 * math.sin(raw_hill * 7.2)
-                        h += terrace + 0.20 * ridged_noise(x * 1.25, z * 1.25) * gh_env
-                        mesa_warmth = max(mesa_warmth, gh_env * 0.55)
+                        if is_mars:
+                            # Ultra-gentle sweeping Martian regolith rise (no isolated per-hex domes!)
+                            h += math.pow(gh_env, 1.4) * 0.18
+                            mesa_warmth = max(mesa_warmth, gh_env * 0.35)
+                        else:
+                            raw_hill = math.pow(gh_env, 1.12) * 1.65
+                            terrace = raw_hill + 0.11 * math.sin(raw_hill * 7.2)
+                            h += terrace + 0.20 * ridged_noise(x * 1.25, z * 1.25) * gh_env
+                            mesa_warmth = max(mesa_warmth, gh_env * 0.55)
 
                 elif biome == "copperCrag":
                     if is_mars:
@@ -399,10 +407,11 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                         h += 0.44 * math.exp(-(dh * dh) / (hr * hr * 0.65))
 
                 elif biome == "desertDunes":
-                    dd_env = 1.0 - smoothstep(0.0, 0.96, hd)
-                    if dd_env > 0.001:
-                        dune = 0.54 * math.sin(dx * 1.32 + dz * 0.82 + 0.55 * math.cos(dz * 1.45)) + 0.22 * math.cos(dx * 2.35 - dz * 1.75)
-                        h += (0.30 + dune) * dd_env
+                    if not is_mars:
+                        dd_env = 1.0 - smoothstep(0.0, 0.96, hd)
+                        if dd_env > 0.001:
+                            dune = 0.54 * math.sin(dx * 1.32 + dz * 0.82 + 0.55 * math.cos(dz * 1.45)) + 0.22 * math.cos(dx * 2.35 - dz * 1.75)
+                            h += (0.30 + dune) * dd_env
 
                 elif biome == "desertOasis":
                     oo_env = 1.0 - smoothstep(0.0, 0.96, hd)
@@ -432,8 +441,12 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                 elif biome in ("basaltCliffs", "chalkCliffs"):
                     cl_env = 1.0 - smoothstep(0.0, 0.98, hd)
                     if cl_env > 0.001:
-                        cliff_h = 1.35 * smoothstep(0.0, 0.45, cl_env) + 0.18 * ridged_noise(x * 1.4, z * 1.4) * cl_env
-                        h += cliff_h
+                        if is_mars:
+                            # Low smooth basalt lava plain (no per-hex bumps!)
+                            h += 0.16 * smoothstep(0.0, 0.65, cl_env)
+                        else:
+                            cliff_h = 1.35 * smoothstep(0.0, 0.45, cl_env) + 0.18 * ridged_noise(x * 1.4, z * 1.4) * cl_env
+                            h += cliff_h
 
                 elif biome == "geyserBasin":
                     gb_env = 1.0 - smoothstep(0.0, 0.96, hd)
@@ -479,8 +492,13 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                     w_snow += bw * 0.85
                     w_grass += bw * 0.45
                 elif biome == "saltFlats":
-                    w_snow += bw * 0.95
-                    w_sand += bw * 0.45
+                    if is_mars:
+                        # Smooth warm ochre Martian dust flats (NEVER white snow!)
+                        w_sand += bw * 1.28
+                        w_pebble += bw * 0.22
+                    else:
+                        w_snow += bw * 0.95
+                        w_sand += bw * 0.45
                 elif biome == "geyserBasin":
                     w_pebble += bw * 0.85
                     w_sand += bw * 0.45
@@ -593,6 +611,20 @@ def build_planet_package(blueprint_filename: str, suffix: str):
         w_sand += beach_band * 1.20
         if h < 0.06:
             w_pebble += smoothstep(0.06, -0.30, h) * 0.65
+
+        # Seamless Mars outer-edge horizon taper: organically warp & blend terrain down to y=0.25 & pure ochre sand
+        # so the 24x24 Mars terrain melts invisibly into the endless MarsDryHorizonSkirt (ZERO baking-tray edge!)
+        if is_mars:
+            edge_dx = min(x - MIN_X, MAX_X - x)
+            edge_dz = min(z - MIN_Z, MAX_Z - z)
+            edge_d = min(edge_dx, edge_dz) + 5.0 * fbm(x * 0.07 + 1.3, z * 0.07 - 2.1)
+            edge_fade = smoothstep(6.0, 24.0, edge_d)
+            h = 0.25 + (h - 0.25) * edge_fade
+            sand_blend = 1.0 - smoothstep(4.0, 24.0, edge_d)
+            w_sand = w_sand * (1.0 - sand_blend) + 2.5 * sand_blend
+            w_rock *= (1.0 - sand_blend * 0.95)
+            w_snow *= (1.0 - sand_blend * 0.95)
+            w_pebble *= (1.0 - sand_blend * 0.95)
 
         w_sum = max(w_grass + w_forest + w_rock + w_snow + w_sand + w_swamp + w_wheat + w_pebble, 1e-5)
         splat_a = (w_grass / w_sum, w_forest / w_sum, w_rock / w_sum, w_snow / w_sum)

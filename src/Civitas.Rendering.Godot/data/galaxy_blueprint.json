@@ -253,10 +253,10 @@
           "initialAngleDegrees": 280.89844,
           "radius": 0.77911925,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -268,10 +268,10 @@
           "initialAngleDegrees": 69.59839,
           "radius": 0.51226133,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -283,10 +283,10 @@
           "initialAngleDegrees": 223.89038,
           "radius": 0.5069934,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "kepler",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -312,10 +312,10 @@
           "initialAngleDegrees": 44.21997,
           "radius": 0.5903064,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -327,10 +327,10 @@
           "initialAngleDegrees": 359.93408,
           "radius": 0.4913562,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -342,10 +342,10 @@
           "initialAngleDegrees": 92.5708,
           "radius": 0.49029234,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -357,10 +357,10 @@
           "initialAngleDegrees": 123.2666,
           "radius": 0.588858,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "kepler",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -386,10 +386,10 @@
           "initialAngleDegrees": 340.03784,
           "radius": 0.8090991,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -401,10 +401,10 @@
           "initialAngleDegrees": 300.2893,
           "radius": 0.67059445,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "kepler",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -418,8 +418,8 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "kepler",
-          "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -431,10 +431,10 @@
           "initialAngleDegrees": 64.08325,
           "radius": 0.6907434,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -446,10 +446,10 @@
           "initialAngleDegrees": 108.29224,
           "radius": 0.5568658,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "kepler",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -475,10 +475,10 @@
           "initialAngleDegrees": 250.719,
           "radius": 0.549483,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -490,10 +490,10 @@
           "initialAngleDegrees": 6.9873047,
           "radius": 0.8835809,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -505,10 +505,10 @@
           "initialAngleDegrees": 11.052246,
           "radius": 0.8284662,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -520,10 +520,10 @@
           "initialAngleDegrees": 261.76025,
           "radius": 0.6060205,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -549,10 +549,10 @@
           "initialAngleDegrees": 244.42383,
           "radius": 0.81509763,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -564,10 +564,10 @@
           "initialAngleDegrees": 249.15894,
           "radius": 0.5487268,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "kepler",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -581,8 +581,8 @@
           "hasRings": false,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         }
       ]
@@ -608,10 +608,10 @@
           "initialAngleDegrees": 302.08008,
           "radius": 0.5852051,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -623,10 +623,10 @@
           "initialAngleDegrees": 181.3623,
           "radius": 0.71378905,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -638,10 +638,10 @@
           "initialAngleDegrees": 285.23804,
           "radius": 0.7050604,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -653,10 +653,10 @@
           "initialAngleDegrees": 144.87671,
           "radius": 0.75342035,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -682,10 +682,10 @@
           "initialAngleDegrees": 312.31934,
           "radius": 0.72701657,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -699,8 +699,8 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "kepler",
-          "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -714,8 +714,8 @@
           "hasRings": true,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         },
         {
@@ -727,10 +727,10 @@
           "initialAngleDegrees": 27.575684,
           "radius": 0.7115204,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -742,10 +742,10 @@
           "initialAngleDegrees": 198.74268,
           "radius": 0.5849231,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -771,10 +771,10 @@
           "initialAngleDegrees": 340.34546,
           "radius": 0.60444397,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -786,10 +786,10 @@
           "initialAngleDegrees": 290.06104,
           "radius": 0.5996118,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -801,10 +801,10 @@
           "initialAngleDegrees": 331.97388,
           "radius": 0.62434936,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -830,10 +830,10 @@
           "initialAngleDegrees": 157.51099,
           "radius": 0.54078,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -845,10 +845,10 @@
           "initialAngleDegrees": 330.68848,
           "radius": 0.78686094,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -860,10 +860,10 @@
           "initialAngleDegrees": 115.99365,
           "radius": 0.8928479,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -875,10 +875,10 @@
           "initialAngleDegrees": 226.64795,
           "radius": 0.7620721,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -993,10 +993,10 @@
           "initialAngleDegrees": 249.22485,
           "radius": 0.676106,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1010,8 +1010,8 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "kepler",
-          "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1023,10 +1023,10 @@
           "initialAngleDegrees": 142.11914,
           "radius": 0.7221844,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1038,10 +1038,10 @@
           "initialAngleDegrees": 43.26416,
           "radius": 0.6818353,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -1067,10 +1067,10 @@
           "initialAngleDegrees": 150.9082,
           "radius": 0.85312676,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1082,10 +1082,10 @@
           "initialAngleDegrees": 324.78882,
           "radius": 0.6902307,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1097,10 +1097,10 @@
           "initialAngleDegrees": 124.2334,
           "radius": 0.7190057,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1114,8 +1114,8 @@
           "hasRings": false,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         },
         {
@@ -1127,10 +1127,10 @@
           "initialAngleDegrees": 146.14014,
           "radius": 0.6538165,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -1156,10 +1156,10 @@
           "initialAngleDegrees": 2.7905273,
           "radius": 0.5742334,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1173,8 +1173,8 @@
           "hasRings": false,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         },
         {
@@ -1186,10 +1186,10 @@
           "initialAngleDegrees": 9.558105,
           "radius": 0.5670813,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1203,8 +1203,8 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "kepler",
-          "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -1230,10 +1230,10 @@
           "initialAngleDegrees": 236.71143,
           "radius": 0.53352535,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1245,10 +1245,10 @@
           "initialAngleDegrees": 327.4585,
           "radius": 0.8738525,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1262,8 +1262,8 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "kepler",
-          "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1275,10 +1275,10 @@
           "initialAngleDegrees": 187.64648,
           "radius": 0.85757446,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "kepler",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1290,10 +1290,10 @@
           "initialAngleDegrees": 235.62378,
           "radius": 0.7602264,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "kepler",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -1319,10 +1319,10 @@
           "initialAngleDegrees": 0.83496094,
           "radius": 0.8412964,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1334,10 +1334,10 @@
           "initialAngleDegrees": 144.10767,
           "radius": 0.57619447,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1351,8 +1351,8 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "kepler",
-          "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1366,8 +1366,8 @@
           "hasRings": true,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         }
       ]
@@ -1393,10 +1393,10 @@
           "initialAngleDegrees": 239.15039,
           "radius": 0.7571503,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1408,10 +1408,10 @@
           "initialAngleDegrees": 163.41064,
           "radius": 0.71121275,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1423,10 +1423,10 @@
           "initialAngleDegrees": 118.948975,
           "radius": 0.7922058,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -1452,10 +1452,10 @@
           "initialAngleDegrees": 14.644775,
           "radius": 0.5711188,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1469,8 +1469,8 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "kepler",
-          "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1484,8 +1484,8 @@
           "hasRings": true,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         },
         {
@@ -1499,8 +1499,8 @@
           "hasRings": false,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         }
       ]
@@ -1526,10 +1526,10 @@
           "initialAngleDegrees": 61.688232,
           "radius": 0.7615338,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1543,8 +1543,8 @@
           "hasRings": true,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         },
         {
@@ -1556,10 +1556,10 @@
           "initialAngleDegrees": 29.575195,
           "radius": 0.7437433,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1571,10 +1571,10 @@
           "initialAngleDegrees": 43.989258,
           "radius": 0.6313989,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1586,10 +1586,10 @@
           "initialAngleDegrees": 74.663086,
           "radius": 0.6377051,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -1615,10 +1615,10 @@
           "initialAngleDegrees": 71.40015,
           "radius": 0.71621156,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1632,8 +1632,8 @@
           "hasRings": true,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         },
         {
@@ -1645,10 +1645,10 @@
           "initialAngleDegrees": 68.00537,
           "radius": 0.6469977,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1660,10 +1660,10 @@
           "initialAngleDegrees": 329.19434,
           "radius": 0.61705625,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "kepler",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -1689,10 +1689,10 @@
           "initialAngleDegrees": 329.68872,
           "radius": 0.63871765,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1706,8 +1706,8 @@
           "hasRings": true,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         },
         {
@@ -1721,8 +1721,8 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "kepler",
-          "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -1748,10 +1748,10 @@
           "initialAngleDegrees": 96.97632,
           "radius": 0.6568286,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1763,10 +1763,10 @@
           "initialAngleDegrees": 226.82373,
           "radius": 0.7324896,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1780,8 +1780,8 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "kepler",
-          "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1793,10 +1793,10 @@
           "initialAngleDegrees": 249.33472,
           "radius": 0.6756317,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -1822,10 +1822,10 @@
           "initialAngleDegrees": 197.08374,
           "radius": 0.7619183,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1837,10 +1837,10 @@
           "initialAngleDegrees": 32.058105,
           "radius": 0.56019837,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "kepler",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1852,10 +1852,10 @@
           "initialAngleDegrees": 76.65161,
           "radius": 0.6796948,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1867,10 +1867,10 @@
           "initialAngleDegrees": 191.44775,
           "radius": 0.71658325,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1882,10 +1882,10 @@
           "initialAngleDegrees": 209.77295,
           "radius": 0.6916919,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -1911,10 +1911,10 @@
           "initialAngleDegrees": 163.63037,
           "radius": 0.65422666,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1928,8 +1928,8 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "kepler",
-          "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1943,8 +1943,8 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "kepler",
-          "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -1970,10 +1970,10 @@
           "initialAngleDegrees": 132.8357,
           "radius": 0.63123226,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -1985,10 +1985,10 @@
           "initialAngleDegrees": 270.9668,
           "radius": 0.7018817,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -2000,10 +2000,10 @@
           "initialAngleDegrees": 102.32666,
           "radius": 0.5513159,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -2017,8 +2017,8 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "kepler",
-          "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -2044,10 +2044,10 @@
           "initialAngleDegrees": 147.22778,
           "radius": 0.57618165,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -2059,10 +2059,10 @@
           "initialAngleDegrees": 20.006104,
           "radius": 0.6857703,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "kepler",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -2074,10 +2074,10 @@
           "initialAngleDegrees": 4.7021484,
           "radius": 0.5923956,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -2103,10 +2103,10 @@
           "initialAngleDegrees": 54.503174,
           "radius": 0.6288226,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -2118,10 +2118,10 @@
           "initialAngleDegrees": 156.24756,
           "radius": 0.7358606,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -2147,10 +2147,10 @@
           "initialAngleDegrees": 297.0813,
           "radius": 0.741449,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -2164,8 +2164,8 @@
           "hasRings": true,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         },
         {
@@ -2177,10 +2177,10 @@
           "initialAngleDegrees": 149.469,
           "radius": 0.73209226,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -2192,10 +2192,10 @@
           "initialAngleDegrees": 327.07397,
           "radius": 0.6859881,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -2221,10 +2221,10 @@
           "initialAngleDegrees": 222.44019,
           "radius": 0.63774353,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -2236,10 +2236,10 @@
           "initialAngleDegrees": 48.669434,
           "radius": 0.49649596,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "earth",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -2251,10 +2251,10 @@
           "initialAngleDegrees": 290.26978,
           "radius": 0.5241174,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "kepler",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         }
       ]
@@ -2280,10 +2280,10 @@
           "initialAngleDegrees": 211.83838,
           "radius": 0.8925402,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -2295,10 +2295,10 @@
           "initialAngleDegrees": 9.799805,
           "radius": 0.53439695,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Landbare Welt \u2014 dynamische 24\u00D724 Weg-C-Oberfl\u00E4che beim Hineinzoomen.",
+          "summaryEn": "Landable world \u2014 dynamic 24x24 Weg C surface on zoom-in.",
           "moons": null
         },
         {
@@ -2312,8 +2312,8 @@
           "hasRings": true,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         },
         {
@@ -2327,8 +2327,8 @@
           "hasRings": true,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system.",
+          "summaryDe": "Gasriese im Planetensystem.",
+          "summaryEn": "Gas giant in this star system.",
           "moons": null
         }
       ]

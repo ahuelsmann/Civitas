@@ -517,7 +517,7 @@ func _pregenerate_surface_blueprints() -> void:
 						"preset": m_preset,
 						"kind": m_kind,
 						"is_moon": true,
-						"map_size": 5,
+						"map_size": 12,
 						"default_season": _resolve_default_season_for_kind(m_kind, mid),
 						"surface_seed": mid.hash(),
 					}
@@ -528,9 +528,7 @@ func _resolve_world_map_size(body_id: String, body_radius: float, is_moon: bool,
 		return 24
 	if body_id == "kepler-442b":
 		return mini(24, max_map)
-	if is_moon or body_radius < 0.62:
-		return 5
-	if body_radius < 0.84 or max_map <= 12:
+	if is_moon or body_radius < 0.72 or max_map <= 12:
 		return 12
 	return 24
 

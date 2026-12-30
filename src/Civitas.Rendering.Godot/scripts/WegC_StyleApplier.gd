@@ -37,6 +37,7 @@ var _settlement_clear_zones: Array = [
 
 var _terrain_mat: ShaderMaterial
 var _ocean_mat: ShaderMaterial
+var _mars_horizon_mat: ShaderMaterial
 var _wheat_mat: ShaderMaterial
 var _foliage_mats: Dictionary = {}
 var _geology_mats: Array[ShaderMaterial] = []
@@ -178,14 +179,14 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	env.glow_hdr_threshold = 1.08
 	env.glow_hdr_scale = 1.5
 
-	# Far-only depth fog (zero foreground milky veil! Painterly aerial perspective handles distant ridges cleanly!)
+	# Far-only depth fog (warm dusty Martian horizon fog melts Mars seamlessly into the endless red horizon!)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color(0.84, 0.56, 0.40) if is_mars else (Color(0.56, 0.70, 0.86) if is_exoplanet else Color(0.68, 0.78, 0.88))
-	env.fog_light_energy = 0.92
-	env.fog_depth_begin = 115.0 if is_mars else (195.0 if _is_24x24_map else (140.0 if _is_large_map else 100.0))
-	env.fog_depth_end = 310.0 if is_mars else (520.0 if _is_24x24_map else (400.0 if _is_large_map else 300.0))
-	env.fog_depth_curve = 1.48
+	env.fog_light_energy = 0.94 if is_mars else 0.92
+	env.fog_depth_begin = 95.0 if is_mars else (195.0 if _is_24x24_map else (140.0 if _is_large_map else 100.0))
+	env.fog_depth_end = 260.0 if is_mars else (520.0 if _is_24x24_map else (400.0 if _is_large_map else 300.0))
+	env.fog_depth_curve = 1.28 if is_mars else 1.48
 
 	world_env = WorldEnvironment.new()
 	world_env.name = "WegC_WorldEnvironment"
@@ -257,11 +258,13 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 		_terrain_mat = tmat
 		tmat.shader = load("res://shaders/wegC_terrain.gdshader")
 		tmat.set_shader_parameter("hex_grid_alpha", 0.0)
-		tmat.set_shader_parameter("cloud_shadow_opacity", 0.12 if is_mars else 0.16)
-		tmat.set_shader_parameter("cloud_drift_speed", 0.30 if is_mars else 0.24)
+		tmat.set_shader_parameter("cloud_shadow_opacity", 0.10 if is_mars else 0.16)
+		tmat.set_shader_parameter("cloud_drift_speed", 0.28 if is_mars else 0.24)
 		tmat.set_shader_parameter("caustics_intensity", 0.0 if is_mars else (0.52 if is_exoplanet else 0.45))
 		tmat.set_shader_parameter("exoplanet_mix", 1.0 if is_exoplanet else 0.0)
 		tmat.set_shader_parameter("mars_mix", 1.0 if is_mars else 0.0)
+
+	_mars_horizon_mat = terrain_water.mars_horizon_mat if (terrain_water and terrain_water.mars_horizon_mat) else null
 
 	# 2. Ocean Shader
 	if terrain_water and terrain_water.ocean_mat:
@@ -645,6 +648,7 @@ func cleanup() -> void:
 	_valley_mist_mmi = null
 	_terrain_mat = null
 	_ocean_mat = null
+	_mars_horizon_mat = null
 	_wheat_mat = null
 	_foliage_mats.clear()
 	_geology_mats.clear()
@@ -966,8 +970,8 @@ func _get_tod_preset(mode: String) -> Dictionary:
 			"ambient_col": Color(0.70, 0.48, 0.44),
 			"ambient_energy": 0.42,
 			"fog_col": Color(0.84, 0.56, 0.40),
-			"aerial_col": Color(0.78, 0.50, 0.38),
-			"aerial_str": 0.36,
+			"aerial_col": Color(0.80, 0.52, 0.38),
+			"aerial_str": 0.46,
 			"glow_intensity": 0.16,
 			"glow_bloom": 0.09,
 			"exposure": 0.96,
@@ -1169,6 +1173,9 @@ func _apply_tod_state(st: Dictionary) -> void:
 	if _terrain_mat:
 		_terrain_mat.set_shader_parameter("aerial_color", aerial_col)
 		_terrain_mat.set_shader_parameter("aerial_strength", aerial_str)
+	if _mars_horizon_mat:
+		_mars_horizon_mat.set_shader_parameter("aerial_color", aerial_col)
+		_mars_horizon_mat.set_shader_parameter("aerial_strength", aerial_str)
 	if _ocean_mat:
 		_ocean_mat.set_shader_parameter("sky_sheen_color", st["ocean_sheen"])
 		_ocean_mat.set_shader_parameter("night_shimmer", float(st["night_shimmer"]))

@@ -1097,67 +1097,101 @@ def build_animal_whale():
 
 
 # ===========================================================================
-# PART 1B — 1/4-SCALE DIORAMA CRITTERS (5 Smooth Organic Insects/Arachnids/Reptiles)
+# PART 1B — 1/4-SCALE DIORAMA CRITTERS (5 Cooler, Cuter Organic Critters!)
 # ===========================================================================
 
 def build_critter_spider():
+    """Charming round glossy jumping-spider (Salticidae) silhouette with 2 big cute bright eyes, warm amber-striped abdomen & 8 lively arched legs!"""
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
     uv2 = {}
 
-    abdomen = add_ellipsoid(bm, pt(0.0, -0.22, 0.30), (0.24, 0.30, 0.22), subdivs=2)
+    # Plump charming round abdomen with warm amber-gold & glossy espresso stripes
+    abdomen = add_ellipsoid(bm, pt(0.0, -0.20, 0.28), (0.25, 0.28, 0.23), subdivs=2)
     paint_verts(
         bm,
         abdomen,
         col,
-        lambda p: (0.94, 0.72, 0.14) if (math.sin(p.y * 28.0) > 0.15 and p.z > 0.28) else (0.14, 0.12, 0.16),
+        lambda p: (0.96, 0.70, 0.18) if (math.sin(p.y * 24.0) > 0.05 and p.z > 0.24) else (0.18, 0.13, 0.16),
     )
-    tag_uv2(uv2, abdomen, 0.5, 0.35)
+    tag_uv2(uv2, abdomen, 0.5, 0.30)
 
-    ceph = add_ellipsoid(bm, pt(0.0, 0.18, 0.24), (0.16, 0.17, 0.14), subdivs=2)
-    paint_verts(bm, ceph, col, (0.18, 0.15, 0.20))
+    # Cute round glossy jumping-spider head/cephalothorax
+    ceph = add_ellipsoid(bm, pt(0.0, 0.16, 0.24), (0.185, 0.175, 0.165), subdivs=2)
+    paint_verts(bm, ceph, col, lambda p: (0.24, 0.17, 0.20) if p.z > 0.24 else (0.34, 0.22, 0.16))
     tag_uv2(uv2, ceph, 0.0, 0.0)
 
-    add_eyes(bm, col, uv2, 0.065, 0.32, 0.27, r=0.028, col=(0.98, 0.85, 0.25), phase=0.0, weight=0.0)
-    add_eyes(bm, col, uv2, 0.115, 0.29, 0.26, r=0.018, col=(0.95, 0.78, 0.22), phase=0.0, weight=0.0)
+    # 2 adorable big bright glossy front eyes (with tiny white sparkle highlights!) + 2 cute side eyes
+    for sx in (-1.0, 1.0):
+        big_eye = add_ellipsoid(bm, pt(sx * 0.068, 0.31, 0.275), (0.048, 0.040, 0.048), subdivs=2)
+        paint_verts(bm, big_eye, col, (0.05, 0.06, 0.09))
+        tag_uv2(uv2, big_eye, 0.0, 0.0)
+        glint = add_ellipsoid(bm, pt(sx * 0.056, 0.346, 0.295), (0.017, 0.014, 0.017), subdivs=1)
+        paint_verts(bm, glint, col, (1.00, 0.98, 0.94))
+        tag_uv2(uv2, glint, 0.0, 0.0)
+        side_eye = add_ellipsoid(bm, pt(sx * 0.132, 0.27, 0.270), (0.026, 0.024, 0.026), subdivs=1)
+        paint_verts(bm, side_eye, col, (0.98, 0.78, 0.20))
+        tag_uv2(uv2, side_eye, 0.0, 0.0)
 
-    # 8 arched alternating-phase spider legs
-    leg_angles = (0.62, 0.22, -0.22, -0.62)
+        # Cute fuzzy front pedipalps (bob playfully when idle!)
+        palp = add_organic_sweep(
+            bm,
+            [pt(sx * 0.075, 0.29, 0.19), pt(sx * 0.090, 0.37, 0.16), pt(sx * 0.065, 0.39, 0.12)],
+            [0.032, 0.030, 0.024],
+            segs=5,
+            uv2_map=uv2,
+            uv2_phase=0.5,
+            uv2_weights=[0.15, 0.60, 1.0],
+        )
+        paint_verts(bm, palp, col, (0.86, 0.56, 0.20))
+
+    # 8 lively arched amber-banded legs
+    leg_angles = (0.64, 0.22, -0.22, -0.64)
     for sx in (-1.0, 1.0):
         for idx, la in enumerate(leg_angles):
             ca, sa = math.cos(la), math.sin(la)
-            p0 = pt(sx * 0.12, 0.14 + sa * 0.12, 0.24)
-            p1 = pt(sx * (0.38 * ca + 0.10), 0.12 + sa * 0.44, 0.42)
-            p2 = pt(sx * (0.58 * ca + 0.12), 0.10 + sa * 0.64, 0.02)
+            p0 = pt(sx * 0.14, 0.12 + sa * 0.12, 0.23)
+            p1 = pt(sx * (0.38 * ca + 0.12), 0.10 + sa * 0.44, 0.44)
+            p2 = pt(sx * (0.56 * ca + 0.13), 0.08 + sa * 0.62, 0.02)
             ph = sx * (1.0 if idx % 2 == 0 else -1.0)
-            leg = add_organic_sweep(bm, [p0, p1, p2], [0.032, 0.025, 0.015], segs=5, uv2_map=uv2, uv2_phase=ph, uv2_weights=[0.0, 0.55, 1.0])
-            paint_verts(bm, leg, col, (0.18, 0.14, 0.18) if idx % 2 == 0 else (0.28, 0.22, 0.16))
+            leg = add_organic_sweep(bm, [p0, p1, p2], [0.034, 0.026, 0.017], segs=5, uv2_map=uv2, uv2_phase=ph, uv2_weights=[0.0, 0.55, 1.0])
+            paint_verts(bm, leg, col, lambda p: (0.88, 0.58, 0.18) if (p.z > 0.24 and p.z < 0.36) else (0.20, 0.14, 0.17))
 
-    mat = make_vcol_material("SpiderMat", roughness=0.45)
+    mat = make_vcol_material("SpiderMat", roughness=0.32)
     finalize_and_export(bm, "CritterSpider", mat, WILDLIFE_DIR, "critter_spider.glb", smooth=True, uv2_map=uv2)
 
 
 def build_critter_dragonfly():
+    """Vibrant iridescent cyan-emerald dragonfly with 4 delicate golden-teal translucent-tinted gossamer wings & cute big compound eyes!"""
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
     uv2 = {}
 
-    thorax = add_ellipsoid(bm, pt(0.0, 0.14, 0.22), (0.11, 0.16, 0.11), subdivs=2)
-    paint_verts(bm, thorax, col, (0.10, 0.72, 0.68))
+    # Sculpted iridescent cyan-emerald thorax with golden dorsal highlight
+    thorax = add_ellipsoid(bm, pt(0.0, 0.14, 0.23), (0.125, 0.175, 0.125), subdivs=2)
+    paint_verts(bm, thorax, col, lambda p: (0.14, 0.90, 0.80) if p.z > 0.24 else (0.06, 0.58, 0.66))
     tag_uv2(uv2, thorax, 0.0, 0.0)
 
-    head = add_ellipsoid(bm, pt(0.0, 0.34, 0.23), (0.095, 0.085, 0.090), subdivs=2)
-    paint_verts(bm, head, col, (0.14, 0.78, 0.72))
+    # Cute head with oversized glossy golden-emerald compound eyes + tiny sparkle highlights
+    head = add_ellipsoid(bm, pt(0.0, 0.35, 0.24), (0.095, 0.088, 0.092), subdivs=2)
+    paint_verts(bm, head, col, (0.12, 0.84, 0.78))
     tag_uv2(uv2, head, 0.5, 0.20)
-    add_eyes(bm, col, uv2, 0.072, 0.37, 0.25, r=0.048, col=(0.96, 0.68, 0.14), phase=0.5, weight=0.20)
+    for sx in (-1.0, 1.0):
+        ceye = add_ellipsoid(bm, pt(sx * 0.082, 0.37, 0.265), (0.064, 0.060, 0.064), subdivs=2)
+        paint_verts(bm, ceye, col, lambda p: (0.98, 0.82, 0.24) if p.z > 0.28 else (0.14, 0.88, 0.76))
+        tag_uv2(uv2, ceye, 0.5, 0.22)
+        glint = add_ellipsoid(bm, pt(sx * 0.098, 0.415, 0.295), (0.018, 0.016, 0.018), subdivs=1)
+        paint_verts(bm, glint, col, (1.00, 0.99, 0.95))
+        tag_uv2(uv2, glint, 0.5, 0.22)
 
+    # Iridescent turquoise-sapphire banded tail with cute flared tail tip
     tail = add_organic_sweep(
         bm,
-        [pt(0.0, 0.0, 0.22), pt(0.0, -0.28, 0.21), pt(0.0, -0.58, 0.20), pt(0.0, -0.84, 0.19)],
-        [0.068, 0.052, 0.042, 0.026],
-        segs=6,
+        [pt(0.0, 0.0, 0.23), pt(0.0, -0.28, 0.22), pt(0.0, -0.60, 0.21), pt(0.0, -0.90, 0.20)],
+        [0.074, 0.056, 0.044, 0.032],
+        segs=7,
         uv2_map=uv2,
         uv2_phase=0.5,
         uv2_weights=[0.0, 0.30, 0.65, 1.0],
@@ -1166,82 +1200,126 @@ def build_critter_dragonfly():
         bm,
         tail,
         col,
-        lambda p: (0.12, 0.80, 0.74) if math.sin(p.y * 26.0) > 0.0 else (0.18, 0.42, 0.62),
+        lambda p: (0.16, 0.92, 0.82) if math.sin(p.y * 28.0) > -0.1 else (0.14, 0.46, 0.78),
     )
 
-    # 4 crisp flapping translucent wings (UV2.x = -1/+1, weight 0 at thorax -> 1 at wingtip!)
+    # 4 delicate elongated golden-teal gossamer wings with shimmering golden tips!
     for sx in (-1.0, 1.0):
-        w_front = add_ellipsoid(bm, pt(sx * 0.42, 0.18, 0.27), (0.38, 0.085, 0.014), rot_xyz=(0.0, sx * -0.08, sx * 0.12), subdivs=2)
-        paint_verts(bm, w_front, col, (0.76, 0.94, 0.98))
-        tag_uv2_fn(uv2, w_front, lambda p, s=sx: (s, clamp((abs(p.x) - 0.08) / 0.68, 0.0, 1.0)))
-        w_back = add_ellipsoid(bm, pt(sx * 0.36, 0.02, 0.26), (0.32, 0.075, 0.014), rot_xyz=(0.0, sx * -0.06, sx * -0.14), subdivs=2)
-        paint_verts(bm, w_back, col, (0.76, 0.94, 0.98))
-        tag_uv2_fn(uv2, w_back, lambda p, s=sx: (s, clamp((abs(p.x) - 0.08) / 0.68, 0.0, 1.0)))
+        w_front = add_ellipsoid(bm, pt(sx * 0.48, 0.19, 0.28), (0.44, 0.095, 0.014), rot_xyz=(0.0, sx * -0.08, sx * 0.14), subdivs=2)
+        paint_verts(
+            bm,
+            w_front,
+            col,
+            lambda p: (1.00, 0.92, 0.58) if abs(p.x) > 0.68 else (0.74, 0.98, 0.96),
+        )
+        tag_uv2_fn(uv2, w_front, lambda p, s=sx: (s, clamp((abs(p.x) - 0.08) / 0.78, 0.0, 1.0)))
+        w_back = add_ellipsoid(bm, pt(sx * 0.40, 0.01, 0.27), (0.37, 0.086, 0.014), rot_xyz=(0.0, sx * -0.06, sx * -0.15), subdivs=2)
+        paint_verts(
+            bm,
+            w_back,
+            col,
+            lambda p: (1.00, 0.90, 0.56) if abs(p.x) > 0.58 else (0.72, 0.96, 0.98),
+        )
+        tag_uv2_fn(uv2, w_back, lambda p, s=sx: (s, clamp((abs(p.x) - 0.08) / 0.70, 0.0, 1.0)))
 
-    mat = make_vcol_material("DragonflyMat", roughness=0.25, metallic=0.22, emission_strength=0.12)
+    mat = make_vcol_material("DragonflyMat", roughness=0.22, metallic=0.26, emission_strength=0.18)
     finalize_and_export(bm, "CritterDragonfly", mat, WILDLIFE_DIR, "critter_dragonfly.glb", smooth=True, uv2_map=uv2)
 
 
 def build_critter_snake():
+    """Graceful emerald-gold banded serpent with cute raised head, bright golden eyes & tiny forked crimson tongue!"""
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
     uv2 = {}
 
-    # Smooth S-curved emerald-gold snake resting on ground, raised head facing +fwd!
     spine = [
-        pt(0.00, 0.48, 0.20),
-        pt(0.02, 0.34, 0.15),
-        pt(0.12, 0.18, 0.09),
+        pt(0.00, 0.48, 0.24),
+        pt(0.02, 0.34, 0.17),
+        pt(0.13, 0.18, 0.10),
         pt(0.04, 0.00, 0.09),
         pt(-0.14, -0.16, 0.08),
         pt(-0.08, -0.34, 0.07),
         pt(0.08, -0.48, 0.05),
-        pt(0.16, -0.62, 0.03),
+        pt(0.16, -0.64, 0.03),
     ]
-    radii = [0.064, 0.072, 0.082, 0.084, 0.076, 0.062, 0.042, 0.018]
-    weights = [0.25, 0.40, 0.60, 0.78, 0.88, 0.95, 1.0, 1.0]
+    radii = [0.068, 0.076, 0.086, 0.088, 0.078, 0.064, 0.044, 0.018]
+    weights = [0.22, 0.40, 0.60, 0.78, 0.88, 0.95, 1.0, 1.0]
     body = add_organic_sweep(bm, spine, radii, segs=8, uv2_map=uv2, uv2_phase=0.0, uv2_weights=weights)
     paint_verts(
         bm,
         body,
         col,
-        lambda p: (0.94, 0.78, 0.18) if (math.sin((p.y + p.x) * 20.0) > 0.45 and p.z > 0.08) else (0.14, 0.62, 0.24),
+        lambda p: (0.98, 0.84, 0.24) if (math.sin((p.y + p.x) * 20.0) > 0.38 and p.z > 0.07) else (0.12, 0.68, 0.28),
     )
 
-    head = add_ellipsoid(bm, pt(0.0, 0.56, 0.22), (0.092, 0.122, 0.062), subdivs=2)
-    paint_verts(bm, head, col, (0.12, 0.56, 0.20))
-    tag_uv2(uv2, head, 0.5, 0.22)
-    add_eyes(bm, col, uv2, 0.060, 0.61, 0.25, r=0.022, col=(0.98, 0.80, 0.10), phase=0.5, weight=0.22)
+    # Cute friendly rounded head with raised cheeks
+    head = add_ellipsoid(bm, pt(0.0, 0.57, 0.26), (0.102, 0.130, 0.070), subdivs=2)
+    paint_verts(bm, head, col, (0.14, 0.70, 0.28))
+    tag_uv2(uv2, head, 0.5, 0.26)
+    for sx in (-1.0, 1.0):
+        ey = add_ellipsoid(bm, pt(sx * 0.066, 0.61, 0.295), (0.030, 0.028, 0.030), subdivs=1)
+        paint_verts(bm, ey, col, (1.00, 0.86, 0.16))
+        tag_uv2(uv2, ey, 0.5, 0.26)
+        pup = add_ellipsoid(bm, pt(sx * 0.074, 0.630, 0.300), (0.014, 0.014, 0.018), subdivs=1)
+        paint_verts(bm, pup, col, (0.06, 0.06, 0.08))
+        tag_uv2(uv2, pup, 0.5, 0.26)
 
-    mat = make_vcol_material("SnakeMat", roughness=0.40)
+    # Cute tiny forked crimson tongue peeking out!
+    tongue = add_organic_sweep(
+        bm,
+        [pt(0.0, 0.68, 0.24), pt(0.0, 0.76, 0.23)],
+        [0.014, 0.008],
+        segs=4,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.30, 0.40],
+    )
+    paint_verts(bm, tongue, col, (0.94, 0.18, 0.24))
+
+    mat = make_vcol_material("SnakeMat", roughness=0.36)
     finalize_and_export(bm, "CritterSnake", mat, WILDLIFE_DIR, "critter_snake.glb", smooth=True, uv2_map=uv2)
 
 
 def build_critter_scorpion():
+    """Sleek bronze-amber armored desert scorpion with dramatic curved stinger, bold twin pincers & glossy bead eyes!"""
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
     uv2 = {}
 
-    body = add_ellipsoid(bm, pt(0.0, 0.02, 0.14), (0.18, 0.28, 0.10), subdivs=2)
-    paint_verts(bm, body, col, lambda p: (0.68, 0.36, 0.10) if p.z > 0.14 else (0.24, 0.14, 0.08))
-    tag_uv2(uv2, body, 0.0, 0.0)
+    # Segmented bronze-amber armored carapace
+    body = add_organic_sweep(
+        bm,
+        [pt(0.0, -0.24, 0.14), pt(0.0, -0.06, 0.16), pt(0.0, 0.12, 0.15), pt(0.0, 0.26, 0.14)],
+        [(0.13, 0.08), (0.19, 0.11), (0.18, 0.11), (0.13, 0.08)],
+        segs=8,
+        uv2_map=uv2,
+        uv2_phase=0.0,
+        uv2_weights=[0.0, 0.0, 0.0, 0.0],
+    )
+    paint_verts(
+        bm,
+        body,
+        col,
+        lambda p: (0.84, 0.48, 0.14) if (math.sin(p.y * 32.0) > 0.0 and p.z > 0.14) else (0.34, 0.16, 0.08),
+    )
+    add_eyes(bm, col, uv2, 0.048, 0.27, 0.19, r=0.022, col=(0.98, 0.86, 0.24), phase=0.0, weight=0.0)
 
-    # Raised front pincers (UV2.x = 0.5 for pincer bob)
+    # Bold sculpted bronze-gold twin pincers (UV2.x = 0.5 for expressive pincer bob!)
     for sx in (-1.0, 1.0):
         arm = add_organic_sweep(
             bm,
-            [pt(sx * 0.14, 0.20, 0.14), pt(sx * 0.30, 0.34, 0.18), pt(sx * 0.24, 0.50, 0.20)],
-            [0.042, 0.046, 0.064],
+            [pt(sx * 0.15, 0.20, 0.14), pt(sx * 0.32, 0.35, 0.19), pt(sx * 0.25, 0.52, 0.21)],
+            [0.044, 0.048, 0.070],
             segs=6,
             uv2_map=uv2,
             uv2_phase=0.5,
             uv2_weights=[0.0, 0.45, 0.85],
         )
-        claw_a = add_cone(bm, pt(sx * 0.24, 0.50, 0.20), pt(sx * 0.16, 0.64, 0.22), 0.036, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.85, uv2_w1=1.0)
-        claw_b = add_cone(bm, pt(sx * 0.24, 0.50, 0.20), pt(sx * 0.30, 0.62, 0.20), 0.030, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.85, uv2_w1=1.0)
-        paint_verts(bm, arm + claw_a + claw_b, col, (0.76, 0.42, 0.12))
+        claw_a = add_cone(bm, pt(sx * 0.25, 0.52, 0.21), pt(sx * 0.15, 0.68, 0.23), 0.040, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.85, uv2_w1=1.0)
+        claw_b = add_cone(bm, pt(sx * 0.25, 0.52, 0.21), pt(sx * 0.33, 0.66, 0.21), 0.034, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.85, uv2_w1=1.0)
+        paint_verts(bm, arm + claw_a + claw_b, col, (0.86, 0.48, 0.14))
 
     # 8 alternating desert legs
     for sx in (-1.0, 1.0):
@@ -1249,79 +1327,91 @@ def build_critter_scorpion():
             ph = sx * (1.0 if idx % 2 == 0 else -1.0)
             leg = add_organic_sweep(
                 bm,
-                [pt(sx * 0.15, fy, 0.12), pt(sx * 0.32, fy, 0.18), pt(sx * 0.40, fy, 0.02)],
-                [0.024, 0.020, 0.014],
+                [pt(sx * 0.15, fy, 0.12), pt(sx * 0.34, fy, 0.19), pt(sx * 0.42, fy, 0.02)],
+                [0.026, 0.022, 0.014],
                 segs=5,
                 uv2_map=uv2,
                 uv2_phase=ph,
                 uv2_weights=[0.0, 0.55, 1.0],
             )
-            paint_verts(bm, leg, col, (0.42, 0.22, 0.08))
+            paint_verts(bm, leg, col, (0.48, 0.24, 0.09))
 
-    # High arched stinging tail curving forward over back
+    # Dramatic high-arched segmented stinging tail curving forward over back!
     tail = add_organic_sweep(
         bm,
         [
             pt(0.0, -0.24, 0.14),
-            pt(0.0, -0.40, 0.24),
-            pt(0.0, -0.36, 0.46),
-            pt(0.0, -0.16, 0.58),
-            pt(0.0, 0.04, 0.54),
+            pt(0.0, -0.42, 0.25),
+            pt(0.0, -0.38, 0.49),
+            pt(0.0, -0.16, 0.62),
+            pt(0.0, 0.06, 0.56),
         ],
-        [0.068, 0.056, 0.048, 0.042, 0.038],
-        segs=6,
+        [0.072, 0.060, 0.052, 0.046, 0.042],
+        segs=7,
         uv2_map=uv2,
         uv2_phase=0.5,
         uv2_weights=[0.0, 0.25, 0.55, 0.82, 0.96],
     )
-    paint_verts(bm, tail, col, (0.72, 0.38, 0.10))
-    stinger = add_cone(bm, pt(0.0, 0.04, 0.54), pt(0.0, 0.18, 0.48), 0.032, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.96, uv2_w1=1.0)
-    paint_verts(bm, stinger, col, (0.14, 0.09, 0.08))
+    paint_verts(bm, tail, col, (0.82, 0.44, 0.12))
+    stinger = add_cone(bm, pt(0.0, 0.06, 0.56), pt(0.0, 0.21, 0.49), 0.036, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.96, uv2_w1=1.0)
+    paint_verts(bm, stinger, col, (0.16, 0.09, 0.08))
 
-    mat = make_vcol_material("ScorpionMat", roughness=0.38)
+    mat = make_vcol_material("ScorpionMat", roughness=0.34, metallic=0.14)
     finalize_and_export(bm, "CritterScorpion", mat, WILDLIFE_DIR, "critter_scorpion.glb", smooth=True, uv2_map=uv2)
 
 
 def build_critter_frog():
+    """Adorable plump emerald tree-frog with big golden eyes, rosy cheeks & webbed orange-amber feet!"""
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
     uv2 = {}
 
-    body = add_ellipsoid(bm, pt(0.0, 0.0, 0.18), (0.20, 0.24, 0.14), rot_xyz=(-0.22, 0.0, 0.0), subdivs=2)
-    paint_verts(bm, body, col, lambda p: (0.18, 0.72, 0.22) if p.z > 0.15 else (0.86, 0.92, 0.62))
+    # Plump rounded emerald tree-frog body with warm cream belly
+    body = add_ellipsoid(bm, pt(0.0, 0.0, 0.19), (0.22, 0.25, 0.155), rot_xyz=(-0.22, 0.0, 0.0), subdivs=2)
+    paint_verts(bm, body, col, lambda p: (0.16, 0.78, 0.26) if p.z > 0.15 else (0.94, 0.95, 0.70))
     tag_uv2(uv2, body, 0.0, 0.0)
 
+    # Big expressive golden tree-frog eyes with dark pupils & cute white sparkle
     for sx in (-1.0, 1.0):
-        socket = add_ellipsoid(bm, pt(sx * 0.11, 0.16, 0.30), (0.065, 0.065, 0.065), subdivs=2)
-        paint_verts(bm, socket, col, (0.20, 0.76, 0.24))
+        socket = add_ellipsoid(bm, pt(sx * 0.115, 0.16, 0.32), (0.074, 0.074, 0.074), subdivs=2)
+        paint_verts(bm, socket, col, (0.18, 0.82, 0.28))
         tag_uv2(uv2, socket, 0.5, 0.25)
-        pupil = add_ellipsoid(bm, pt(sx * 0.12, 0.21, 0.31), (0.036, 0.036, 0.036), subdivs=1)
-        paint_verts(bm, pupil, col, (0.96, 0.74, 0.10))
+        iris = add_ellipsoid(bm, pt(sx * 0.128, 0.215, 0.33), (0.048, 0.044, 0.048), subdivs=2)
+        paint_verts(bm, iris, col, (1.00, 0.78, 0.14))
+        tag_uv2(uv2, iris, 0.5, 0.25)
+        pupil = add_ellipsoid(bm, pt(sx * 0.132, 0.252, 0.332), (0.022, 0.018, 0.026), subdivs=1)
+        paint_verts(bm, pupil, col, (0.05, 0.05, 0.07))
         tag_uv2(uv2, pupil, 0.5, 0.25)
 
-    # Front legs
+        # Cute rosy-gold cheek spot
+        cheek = add_ellipsoid(bm, pt(sx * 0.16, 0.17, 0.21), (0.042, 0.036, 0.032), subdivs=1)
+        paint_verts(bm, cheek, col, (0.98, 0.68, 0.42))
+        tag_uv2(uv2, cheek, 0.0, 0.0)
+
+    # Front legs with cute orange-amber webbed toes
     for sx in (-1.0, 1.0):
         fleg = add_organic_sweep(
             bm,
-            [pt(sx * 0.13, 0.12, 0.16), pt(sx * 0.15, 0.15, 0.09), pt(sx * 0.14, 0.17, 0.02)],
-            [0.032, 0.028, 0.036],
+            [pt(sx * 0.13, 0.12, 0.16), pt(sx * 0.16, 0.16, 0.09), pt(sx * 0.15, 0.19, 0.025)],
+            [0.034, 0.030, 0.038],
             segs=5,
             uv2_map=uv2,
             uv2_phase=0.5,
             uv2_weights=[0.0, 0.35, 0.65],
         )
-        paint_verts(bm, fleg, col, (0.16, 0.66, 0.20))
+        paint_verts(bm, fleg, col, lambda p: (0.16, 0.74, 0.24) if p.z > 0.05 else (0.98, 0.58, 0.14))
 
-    # Powerful folded jumping hind legs (UV2.x = -1/+1, weight 0.4 at thigh -> 1.0 at foot for hop kick!)
+    # Plump folded jumping hind legs with wide webbed orange-amber feet!
     for sx in (-1.0, 1.0):
-        thigh = add_ellipsoid(bm, pt(sx * 0.21, -0.10, 0.14), (0.075, 0.13, 0.075), rot_xyz=(0.0, 0.0, sx * -0.35), subdivs=2)
-        foot = add_ellipsoid(bm, pt(sx * 0.24, -0.04, 0.03), (0.065, 0.11, 0.028), subdivs=1)
-        paint_verts(bm, thigh + foot, col, (0.14, 0.60, 0.18))
+        thigh = add_ellipsoid(bm, pt(sx * 0.22, -0.10, 0.14), (0.082, 0.135, 0.080), rot_xyz=(0.0, 0.0, sx * -0.35), subdivs=2)
+        foot = add_ellipsoid(bm, pt(sx * 0.26, -0.03, 0.03), (0.082, 0.125, 0.026), subdivs=1)
+        paint_verts(bm, thigh, col, (0.14, 0.68, 0.22))
+        paint_verts(bm, foot, col, (0.98, 0.56, 0.14))
         tag_uv2(uv2, thigh, sx, 0.55)
         tag_uv2(uv2, foot, sx, 1.0)
 
-    mat = make_vcol_material("FrogMat", roughness=0.35)
+    mat = make_vcol_material("FrogMat", roughness=0.30)
     finalize_and_export(bm, "CritterFrog", mat, WILDLIFE_DIR, "critter_frog.glb", smooth=True, uv2_map=uv2)
 
 

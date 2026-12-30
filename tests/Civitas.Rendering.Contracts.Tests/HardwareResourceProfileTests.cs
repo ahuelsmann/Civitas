@@ -41,9 +41,10 @@ internal sealed class HardwareResourceProfileTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(HardwareResourceProfile.ResolveWorldMapSize(0.24f, true, HardwareTier.Epic), Is.EqualTo(5));
-            Assert.That(HardwareResourceProfile.ResolveWorldMapSize(0.50f, false, HardwareTier.Grand), Is.EqualTo(5));
-            Assert.That(HardwareResourceProfile.ResolveWorldMapSize(0.72f, false, HardwareTier.Grand), Is.EqualTo(12));
+            // Playable moons and small worlds NEVER use 5x5 — minimum playable world size is 12x12 (144 hexes)!
+            Assert.That(HardwareResourceProfile.ResolveWorldMapSize(0.24f, true, HardwareTier.Epic), Is.EqualTo(12));
+            Assert.That(HardwareResourceProfile.ResolveWorldMapSize(0.50f, false, HardwareTier.Grand), Is.EqualTo(12));
+            Assert.That(HardwareResourceProfile.ResolveWorldMapSize(0.72f, false, HardwareTier.Grand), Is.EqualTo(24));
             Assert.That(HardwareResourceProfile.ResolveWorldMapSize(0.96f, false, HardwareTier.Grand), Is.EqualTo(24));
             Assert.That(HardwareResourceProfile.ResolveWorldMapSize(0.96f, false, HardwareTier.Compact), Is.EqualTo(12));
         }

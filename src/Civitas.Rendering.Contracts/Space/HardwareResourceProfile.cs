@@ -103,18 +103,18 @@ public sealed record HardwareResourceProfile(
     }
 
     /// <summary>
-    /// Resolves a varied surface map dimension (5x5 moons/dwarf worlds, 12x12 medium exoplanets, 24x24 super-Earths)
-    /// capped by the hardware tier's <see cref="GetMaxExoplanetMapSize"/>.
+    /// Resolves a playable surface map dimension (12x12 minimum for moons/small worlds — room for 5+ cities,
+    /// 24x24 for medium/large planets &amp; super-Earths) capped by the hardware tier's <see cref="GetMaxExoplanetMapSize"/>.
     /// </summary>
     public static int ResolveWorldMapSize(float bodyRadius, bool isMoon, HardwareTier tier)
     {
-        if (isMoon || bodyRadius < 0.62f)
+        if (isMoon || bodyRadius < 0.72f)
         {
-            return 5;
+            return 12;
         }
 
         int maxDim = GetMaxExoplanetMapSize(tier);
-        if (bodyRadius < 0.84f || maxDim <= 12)
+        if (maxDim <= 12)
         {
             return 12;
         }

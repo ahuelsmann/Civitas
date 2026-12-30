@@ -10,21 +10,17 @@ public static partial class WorldBlueprintGenerator
     /// </summary>
     private static readonly HexCoord[] Showcase24x24MarsDryChannel =
     [
-        new(7, 11), new(8, 11), new(9, 12), new(10, 12), new(11, 12),
-        new(12, 13), new(13, 13), new(14, 13), new(15, 13), new(16, 12),
-        new(17, 12), new(18, 12), new(19, 11),
+        new(8, 12), new(9, 12), new(10, 12), new(11, 12),
+        new(12, 13), new(13, 13), new(14, 13), new(15, 13),
+        new(16, 12), new(17, 12), new(18, 12),
     ];
 
     private static readonly HexCoord[] Showcase24x24MarsNorthDryTributary =
     [
-        new(12, 5), new(12, 6), new(12, 7), new(13, 8), new(13, 9),
-        new(13, 10), new(13, 11), new(13, 12),
+        new(12, 8), new(12, 9), new(13, 10), new(13, 11), new(13, 12),
     ];
 
-    private static readonly HexCoord[] Showcase24x24MarsSouthDryTributary =
-    [
-        new(15, 18), new(15, 17), new(14, 16), new(14, 15), new(14, 14),
-    ];
+    private static readonly HexCoord[] Showcase24x24MarsSouthDryTributary = [];
 
     /// <summary>
     /// Creates the canonical 24x24 (576-hex) Mars "Living Miniature Worlds" surface blueprint featuring
@@ -102,77 +98,66 @@ public static partial class WorldBlueprintGenerator
     {
         var map = new Dictionary<HexCoord, (BiomeKind, ElevationTier, ResourceKind, float)>();
 
-        // 1. Olympus Mons — colossal terraced shield volcano massif (north-west hero landmark!)
-        map[new(6, 6)] = (BiomeKind.VolcanicCaldera, ElevationTier.L3Alpine, ResourceKind.Diamonds, 0.95f);
-        map[new(5, 6)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.CopperIron, 0.65f);
-        map[new(7, 6)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.Silver, 0.62f);
-        map[new(6, 5)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.None, 0.58f);
-        map[new(6, 7)] = (BiomeKind.BasaltCliffs, ElevationTier.L2Highland, ResourceKind.Copper, 0.42f);
-        map[new(5, 7)] = (BiomeKind.BasaltCliffs, ElevationTier.L2Highland, ResourceKind.None, 0.36f);
+        // 1. ONLY ONE monumental Olympus Mons shield volcano on the north-west Tharsis highland!
+        map[new(6, 6)] = (BiomeKind.VolcanicCaldera, ElevationTier.L3Alpine, ResourceKind.Diamonds, 1.05f);
+        map[new(5, 6)] = (BiomeKind.BasaltCliffs, ElevationTier.L2Highland, ResourceKind.CopperIron, 0.34f);
+        map[new(7, 6)] = (BiomeKind.BasaltCliffs, ElevationTier.L2Highland, ResourceKind.None, 0.30f);
+        map[new(6, 5)] = (BiomeKind.BasaltCliffs, ElevationTier.L2Highland, ResourceKind.None, 0.28f);
 
-        // 2. Tharsis Shield Volcanoes Chain (Ascraeus, Pavonis, Arsia Mons)
-        map[new(10, 7)] = (BiomeKind.VolcanicCaldera, ElevationTier.L3Alpine, ResourceKind.Gold, 0.80f);
-        map[new(9, 8)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.CopperIron, 0.52f);
-        map[new(8, 9)] = (BiomeKind.VolcanicCaldera, ElevationTier.L3Alpine, ResourceKind.Diamonds, 0.72f);
-        map[new(7, 10)] = (BiomeKind.BasaltCliffs, ElevationTier.L2Highland, ResourceKind.Copper, 0.34f);
-
-        // 3. Elysium Mons (eastern volcanic shield dome)
-        map[new(18, 7)] = (BiomeKind.VolcanicCaldera, ElevationTier.L3Alpine, ResourceKind.Silver, 0.74f);
-        map[new(17, 7)] = (BiomeKind.BasaltCliffs, ElevationTier.L2Highland, ResourceKind.None, 0.38f);
-        map[new(18, 8)] = (BiomeKind.AlpineMountain, ElevationTier.L3Alpine, ResourceKind.CopperIron, 0.48f);
-
-        // 4. Valles Marineris Grand Rift Canyon (sunken central floor + dramatic terracotta canyon walls!)
-        for (int q = 8; q <= 18; q++)
+        // 2. ONE clean carved Valles Marineris grand rift valley with sparse angular rim outcrops
+        for (int q = 9; q <= 17; q++)
         {
             int floorR = q >= 12 && q <= 15 ? 13 : 12;
             map[new(q, floorR)] = (BiomeKind.GeyserBasin, ElevationTier.L1Lowland,
-                q % 4 == 0 ? ResourceKind.CopperIron : ResourceKind.None, -0.35f);
-            // Northern canyon rim wall
-            map[new(q, floorR - 1)] = (BiomeKind.RockyMesa, ElevationTier.L2Highland,
-                q % 5 == 0 ? ResourceKind.Gold : ResourceKind.None, 0.46f);
-            // Southern canyon rim wall
-            map[new(q, floorR + 1)] = (BiomeKind.RockyMesa, ElevationTier.L2Highland,
-                q % 3 == 0 ? ResourceKind.Copper : ResourceKind.None, 0.42f);
+                q == 13 ? ResourceKind.CopperIron : ResourceKind.None, -0.38f);
+        }
+        // Only 5 clean spaced-out canyon rim outcrops along Valles Marineris (zero sombrero clutter!)
+        (int Q, int R, ResourceKind Res)[] canyonRimOutcrops =
+        [
+            (10, 11, ResourceKind.None),
+            (13, 12, ResourceKind.Gold),
+            (16, 11, ResourceKind.None),
+            (11, 13, ResourceKind.None),
+            (15, 14, ResourceKind.Copper),
+        ];
+        foreach ((int rq, int rr, ResourceKind rres) in canyonRimOutcrops)
+        {
+            map[new(rq, rr)] = (BiomeKind.RockyMesa, ElevationTier.L2Highland, rres, 0.36f);
         }
 
-        // 5. Iconic Impact Crater Rings (Jezero, Gale, Hellas, Argyre)
+        // 3. ONLY 5 subtle weathered impact craters scattered far apart across the vast ochre plains
         (int Q, int R, ResourceKind Res)[] craters =
         [
-            (15, 7, ResourceKind.CopperIron),
-            (11, 16, ResourceKind.Diamonds),
-            (6, 15, ResourceKind.Silver),
+            (16, 7, ResourceKind.CopperIron),
+            (10, 17, ResourceKind.Diamonds),
+            (5, 15, ResourceKind.Silver),
             (19, 15, ResourceKind.Gold),
-            (16, 18, ResourceKind.Copper),
-            (4, 10, ResourceKind.CopperIron),
-            (20, 10, ResourceKind.Silver),
-            (13, 18, ResourceKind.Gold),
-            (8, 18, ResourceKind.Copper),
+            (15, 19, ResourceKind.Copper),
         ];
         foreach ((int cq, int cr, ResourceKind cres) in craters)
         {
-            map[new(cq, cr)] = (BiomeKind.CopperCrag, ElevationTier.L2Highland, cres, 0.24f);
+            map[new(cq, cr)] = (BiomeKind.CopperCrag, ElevationTier.L2Highland, cres, 0.16f);
         }
 
-        // 6. Subsurface Ice Pockets & Frost Canyons near polar margins
+        // 4. Sparse polar margin frost crystals (4 subtle pockets near polar ice cap)
         (int Q, int R)[] icePockets =
         [
-            (8, 3), (14, 3), (19, 3), (4, 3),
-            (7, 20), (13, 20), (18, 20),
+            (9, 2), (16, 2),
+            (8, 21), (15, 21),
         ];
         foreach ((int iq, int ir) in icePockets)
         {
-            map[new(iq, ir)] = (BiomeKind.MarbleOutcrop, ElevationTier.L2Highland, ResourceKind.Marble, 0.28f);
+            map[new(iq, ir)] = (BiomeKind.MarbleOutcrop, ElevationTier.L2Highland, ResourceKind.Marble, 0.18f);
         }
 
-        // 7. Northern & Southern Polar CO2/Water Ice Caps
-        for (int q = 0; q < 24; q++)
+        // 5. Organic Curved Northern Polar CO2 Frost Cap (central northern arc — zero straight ruler border!)
+        for (int q = 5; q <= 18; q++)
         {
-            map[new(q, 0)] = (BiomeKind.SnowGlacier, ElevationTier.L3Alpine, ResourceKind.None, 0.35f);
-            map[new(q, 1)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland,
-                q % 6 == 2 ? ResourceKind.Marble : ResourceKind.None, 0.24f);
-            map[new(q, 23)] = (BiomeKind.SnowGlacier, ElevationTier.L3Alpine, ResourceKind.None, 0.34f);
-            map[new(q, 22)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland,
-                q % 7 == 3 ? ResourceKind.Marble : ResourceKind.None, 0.22f);
+            map[new(q, 1)] = (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.16f);
+            if (q >= 7 && q <= 16)
+            {
+                map[new(q, 2)] = (BiomeKind.SnowGlacier, ElevationTier.L1Lowland, ResourceKind.None, 0.10f);
+            }
         }
 
         return map;
@@ -184,69 +169,45 @@ public static partial class WorldBlueprintGenerator
         int h = HashToInt(q, r, seed);
         int h2 = HashToInt(q + 17, r - 9, seed ^ 0x3C71);
 
-        // Polar margin transition (row 2 & row 21): frosty polar dunes & glacier tongues
-        if (r == 2 || r == 21)
+        // Outer perimeter ring: pure open rust desert so terrain melts invisibly into the endless horizon!
+        if (r == 0 || r == 23 || q == 0 || q == 23)
         {
-            if (h % 10 < 5)
-            {
-                return (BiomeKind.SnowGlacier, ElevationTier.L2Highland, ResourceKind.None, 0.16f);
-            }
-            if (h % 10 < 7)
-            {
-                return (BiomeKind.MarbleOutcrop, ElevationTier.L2Highland,
-                    h2 % 4 == 0 ? ResourceKind.Marble : ResourceKind.None, 0.14f);
-            }
-            return (BiomeKind.BasaltCliffs, ElevationTier.L2Highland, ResourceKind.None, 0.12f);
+            return (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.None, 0.0f);
         }
 
         // Ancient dry riverbed channel
         if (hasDryChannel)
         {
-            return (BiomeKind.GeyserBasin, ElevationTier.L1Lowland,
-                h2 % 5 == 0 ? ResourceKind.CopperIron : ResourceKind.None, -0.18f);
+            return (BiomeKind.GeyserBasin, ElevationTier.L1Lowland, ResourceKind.None, -0.20f);
         }
 
-        // Mid-latitude Martian terrain variety: rust-dune ergs, terraced mesas, impact craters, basalt plains, iron-oxide badlands
+        // "Weniger ist mehr": 78% open sweeping rust-ochre plains & dust basins for majestic Martian scale!
         int band = h % 100;
-        if (band < 34)
+        if (band < 58)
         {
-            // Sweeping Rust-Dune Erg Basins
-            return (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.None, (h2 % 7) * 0.02f);
+            // Sweeping wind-rippled Rust-Dune Erg Plains
+            return (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.None, (h2 % 5) * 0.015f);
         }
-        if (band < 54)
+        if (band < 78)
         {
-            // Stratified Terracotta Canyon Mesas & Buttes
-            return (BiomeKind.RockyMesa, ElevationTier.L2Highland,
-                h2 % 7 == 0 ? ResourceKind.Copper : ResourceKind.None, 0.24f + (h2 % 5) * 0.03f);
+            // Smooth Ochre Regolith Dust Basins (Hellas / Acidalia style vast flats)
+            return (BiomeKind.SaltFlats, ElevationTier.L1Lowland, ResourceKind.None, 0.02f);
         }
-        if (band < 70)
+        if (band < 90)
         {
-            // Dark Basalt Lava Plains
-            return (BiomeKind.BasaltCliffs, ElevationTier.L2Highland,
-                h2 % 6 == 0 ? ResourceKind.CopperIron : ResourceKind.None, 0.18f + (h2 % 4) * 0.03f);
-        }
-        if (band < 82)
-        {
-            // Impact Crater Rings
-            return (BiomeKind.CopperCrag, ElevationTier.L2Highland,
-                h2 % 4 == 0 ? ResourceKind.CopperIron : (h2 % 9 == 0 ? ResourceKind.Silver : ResourceKind.None),
-                0.15f);
-        }
-        if (band < 92)
-        {
-            // Iron-Oxide Badlands & Mineral Ridges
-            ResourceKind res = (h2 % 10) switch
+            // Subtle Iron-Oxide Regolith Ridges
+            ResourceKind res = (h2 % 16) switch
             {
                 0 => ResourceKind.Gold,
                 1 => ResourceKind.Silver,
-                2 => ResourceKind.Diamonds,
-                3 => ResourceKind.Copper,
+                2 => ResourceKind.Copper,
                 _ => ResourceKind.None,
             };
-            return (BiomeKind.GoldHill, ElevationTier.L2Highland, res, 0.20f);
+            return (BiomeKind.GoldHill, ElevationTier.L1Lowland, res, 0.10f);
         }
 
-        // Smooth Ochre Dust Basins (Hellas / Acidalia style regolith flats)
-        return (BiomeKind.SaltFlats, ElevationTier.L1Lowland, ResourceKind.None, 0.04f);
+        // Sparse Dark Basalt Lava Plains (zero random crater/butte spam!)
+        return (BiomeKind.BasaltCliffs, ElevationTier.L2Highland,
+            h2 % 12 == 0 ? ResourceKind.CopperIron : ResourceKind.None, 0.12f);
     }
 }

@@ -102,12 +102,15 @@ void fragment() {
 	canopy_grad = mix(canopy_grad, tint_top, smoothstep(0.42, 0.90, h_grad * 0.55 + sun_bias * 0.52));
 
 	float grove_n = fbm_soft(v_world_pos.xz * 0.19 + vec2(1.7, -2.3));
-	vec3 grove_shift = mix(vec3(0.86, 0.94, 1.06), vec3(1.14, 1.03, 0.86), smoothstep(0.24, 0.78, grove_n));
-	float leaf_dapple = 0.86 + 0.28 * vnoise(v_world_pos.xz * 2.8 + vec2(v_world_pos.y * 1.9, 0.0));
+	vec3 grove_shift = mix(vec3(0.82, 0.92, 1.10), vec3(1.18, 1.04, 0.84), smoothstep(0.22, 0.78, grove_n));
+	float leaf_dapple = 0.84 + 0.30 * vnoise(v_world_pos.xz * 2.8 + vec2(v_world_pos.y * 1.9, 0.0));
+	float paper_tooth = 0.92 + 0.16 * vnoise(v_world_pos.xz * 6.4 + vec2(v_world_pos.y * 4.2, 0.0));
 	float leaf_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
 
-	vec3 base_col = canopy_grad * grove_shift * leaf_dapple * mix(0.86, 1.14, clamp(leaf_luma * 1.15, 0.0, 1.0));
-	base_col *= mix(0.48, 1.06, canopy_ao);
+	// Subtle wet-on-wet watercolor pigment pooling along canopy value transitions
+	float edge_pool = 1.0 - 0.12 * smoothstep(0.32, 0.62, 1.0 - abs(h_grad - 0.48) * 2.0);
+	vec3 base_col = canopy_grad * grove_shift * leaf_dapple * paper_tooth * edge_pool * mix(0.85, 1.15, clamp(leaf_luma * 1.15, 0.0, 1.0));
+	base_col *= mix(0.48, 1.07, canopy_ao);
 
 	// Winter snow dusting on upper sunlit canopy lobes (#120)
 	if (season_frost_mix > 0.01) {
@@ -148,8 +151,10 @@ void light() {
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	float rim = clamp(fresnel * smoothstep(0.0, 0.52, ndl) * rim_strength * v_vcol.b * ATTENUATION, 0.0, 0.20);
 
-	vec3 shade = mix(shadow_cool * 0.58, vec3(1.02, 0.96, 0.84), lit);
-	shade += vec3(0.12, 0.09, 0.03) * sunlit_pop;
+	// Rich warm-sunlit vs cool-cerulean/lavender painterly shadow color separation
+	vec3 cool_shadow = mix(shadow_cool * 0.62, vec3(0.34, 0.46, 0.78), 0.35);
+	vec3 shade = mix(cool_shadow, vec3(1.05, 0.97, 0.83), lit);
+	shade += vec3(0.14, 0.10, 0.03) * sunlit_pop;
 
 	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * shade * light_energy_scale;
 	DIFFUSE_LIGHT += (ALBEDO * vec3(1.04, 0.92, 0.56) * sss + rim_color * rim) * LIGHT_COLOR * light_energy_scale;

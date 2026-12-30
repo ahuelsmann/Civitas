@@ -194,15 +194,19 @@ func update(elapsed_time: float) -> void:
 	if not _bunny_mms.is_empty():
 		for i in range(_bunny_hops.size()):
 			var bn: Dictionary = _bunny_hops[i]
-			_steer_and_resolve_land_agent(bn, _bunny_hops, i, dt, 0.14, true)
-			var pos: Vector2 = bn["pos"]
 			var ph: float = bn["phase"]
-			var hop_phase := elapsed_time * 4.2 + ph * 2.1
+			# Alternate smoothly between cute forward hops (activity=1) and sitting up & twitching ears (activity=0)!
+			var activity := _eval_behavior_activity(elapsed_time, ph, float(bn.get("walk_dur", 4.5)), float(bn.get("pause_dur", 3.2)))
+			_steer_and_resolve_land_agent(bn, _bunny_hops, i, dt * activity, 0.14, true)
+			var pos: Vector2 = bn["pos"]
+			var hop_phase := elapsed_time * 4.4 + ph * 2.1
 			var hop := absf(sin(hop_phase))
-			var hop_y := pow(hop, 1.35) * 0.15
-			var hop_pitch := -cos(hop_phase) * 0.12 * signf(sin(hop_phase))
+			var hop_y := pow(hop, 1.35) * 0.15 * activity
+			var sit_pitch := -0.22 * (1.0 - activity)
+			var hop_pitch := (-cos(hop_phase) * 0.12 * signf(sin(hop_phase))) * activity + sit_pitch
+			var ear_twitch := sin(elapsed_time * 5.8 + ph * 3.1) * 0.08 * (1.0 - activity)
 			var ground_y := _loader_ref.terrain_height(pos.x, pos.y) if _loader_ref else float(bn["center"].y)
-			var xf := Transform3D(Basis.from_euler(Vector3(hop_pitch, float(bn["heading"]), 0.0)).scaled(Vector3.ONE * float(bn["scale"])), Vector3(pos.x, maxf(ground_y, WATER_Y + 0.04) + hop_y, pos.y))
+			var xf := Transform3D(Basis.from_euler(Vector3(hop_pitch, float(bn["heading"]) + ear_twitch, 0.0)).scaled(Vector3.ONE * float(bn["scale"])), Vector3(pos.x, maxf(ground_y, WATER_Y + 0.04) + hop_y, pos.y))
 			for part in _bunny_mms:
 				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
 
@@ -237,7 +241,7 @@ func update(elapsed_time: float) -> void:
 			for part in _tuna_mms:
 				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
 
-	# Civitas #119-Polish — Unified Forward-Facing Living Animal, Insect & Arachnid Kingdom
+	# Civitas #119-Polish + Grand Visual Polish — Multi-Part Behavior Cycles (Walk <-> Graze, Dart <-> Hover, Hop <-> Sit)
 	# All sculpted .glb assets face strictly +Z and steer smoothly around all registered obstacles & water!
 	for grp in _wildlife_groups:
 		var mms: Array = grp["mms"]
@@ -253,6 +257,7 @@ func update(elapsed_time: float) -> void:
 			var pitch := 0.0
 			var roll := 0.0
 			var y := 0.0
+			var activity := 1.0
 
 			if motion == "whale":
 				var center: Vector3 = ag["center"]
@@ -269,24 +274,28 @@ func update(elapsed_time: float) -> void:
 				y = WATER_Y - 0.14 + breach * 0.16
 				pitch = -cos(elapsed_time * 0.55 + ph) * 0.12
 			elif motion == "dragonfly":
+				# Alternate smoothly between quick curved darts over water (activity=1) and hovering in place (activity=0)!
+				activity = _eval_behavior_activity(elapsed_time, ph, float(ag.get("walk_dur", 3.4)), float(ag.get("pause_dur", 2.6)))
 				var center: Vector3 = ag["center"]
 				var spd: float = ag["speed"]
 				var rx: float = ag["rx"]
 				var rz: float = ag["rz"]
-				var ang := ph + elapsed_time * spd
+				var orbit_ang: float = float(ag.get("orbit_ang", ph)) + dt * spd * (0.06 + 0.94 * activity)
+				ag["orbit_ang"] = orbit_ang
 				var dart := sin(elapsed_time * 3.8 + ph * 1.7)
-				x = center.x + cos(ang) * rx + cos(ang * 2.0) * 0.16
-				z = center.z + sin(ang) * rz + sin(ang * 2.0) * 0.16
-				var vx := -sin(ang) * rx * spd
-				var vz := cos(ang) * rz * spd
+				x = center.x + cos(orbit_ang) * rx + cos(orbit_ang * 2.0) * 0.16
+				z = center.z + sin(orbit_ang) * rz + sin(orbit_ang * 2.0) * 0.16
+				var vx := -sin(orbit_ang) * rx * spd
+				var vz := cos(orbit_ang) * rz * spd
 				yaw = atan2(vx, vz)
 				var gy := _loader_ref.terrain_height(x, z) if _loader_ref else WATER_Y
-				y = maxf(gy, WATER_Y) + 0.58 + dart * 0.16
-				roll = sin(elapsed_time * 5.2 + ph) * 0.14
+				y = maxf(gy, WATER_Y) + 0.58 + dart * (0.16 * activity + 0.045 * (1.0 - activity))
+				roll = sin(elapsed_time * 5.2 + ph) * 0.14 * activity
 			else:
+				activity = _eval_behavior_activity(elapsed_time, ph, float(ag.get("walk_dur", 5.0)), float(ag.get("pause_dur", 3.2)))
 				var min_h := -0.06 if motion == "wade" else 0.12
 				var check_riv := (motion != "wade")
-				_steer_and_resolve_land_agent(ag, agents, i, dt, min_h, check_riv)
+				_steer_and_resolve_land_agent(ag, agents, i, dt * activity, min_h, check_riv)
 				var pos: Vector2 = ag["pos"]
 				x = pos.x
 				z = pos.y
@@ -296,23 +305,27 @@ func update(elapsed_time: float) -> void:
 				if motion == "hop":
 					var hp := elapsed_time * 4.4 + ph * 2.3
 					var h_abs := absf(sin(hp))
-					y = maxf(gy, WATER_Y + 0.02) + pow(h_abs, 1.4) * 0.14
-					pitch = -cos(hp) * 0.15 * signf(sin(hp))
+					y = maxf(gy, WATER_Y + 0.02) + pow(h_abs, 1.4) * 0.14 * activity
+					pitch = (-cos(hp) * 0.15 * signf(sin(hp))) * activity
 				elif motion == "slither":
 					y = maxf(gy, WATER_Y + 0.02) + 0.008
-					yaw += sin(elapsed_time * 5.2 + ph) * 0.16
+					yaw += sin(elapsed_time * 5.2 + ph) * 0.16 * activity
 				elif motion == "wade":
 					y = maxf(gy, WATER_Y - 0.04)
-					roll = sin(elapsed_time * 1.8 + ph) * 0.03
+					roll = sin(elapsed_time * 1.8 + ph) * 0.03 * activity
 				else:
 					var gait_f: float = ag.get("gait_freq", 5.2)
 					var gait_amp: float = ag.get("gait_amp", 0.018)
-					y = maxf(gy, WATER_Y + 0.02) + absf(sin(elapsed_time * gait_f + ph)) * gait_amp
-					roll = sin(elapsed_time * gait_f + ph) * 0.035
+					y = maxf(gy, WATER_Y + 0.02) + absf(sin(elapsed_time * gait_f + ph)) * gait_amp * activity
+					roll = sin(elapsed_time * gait_f + ph) * 0.035 * activity
 
 			var xf := Transform3D(Basis.from_euler(Vector3(pitch, yaw, roll)).scaled(Vector3.ONE * sc), Vector3(x, y, z))
+			var cdata := Color(ph, float(ag.get("gait_freq", 5.0)), float(ag.get("custom_amp", 1.0)), activity)
 			for part in mms:
-				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
+				var mm: MultiMesh = part["mm"] as MultiMesh
+				mm.set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
+				if mm.use_custom_data:
+					mm.set_instance_custom_data(i, cdata)
 
 
 func cleanup() -> void:
@@ -585,7 +598,7 @@ func _find_clear_land_point(
 		var ang := rng.randf_range(0.0, TAU)
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
-		if check_river and loader.distance_to_river(px, pz) < 1.12:
+		if check_river and loader.distance_to_river(px, pz) < 1.48:
 			continue
 		var py := loader.terrain_height(px, pz)
 		if py < min_h or py > 2.35:
@@ -594,7 +607,7 @@ func _find_clear_land_point(
 			continue
 		var clear_animals := true
 		for other in _spawned_land_animals:
-			var min_sep := animal_r + other.z + 0.45
+			var min_sep := animal_r + other.z + 1.10
 			var dx := px - other.x
 			var dz := pz - other.y
 			if dx * dx + dz * dz < min_sep * min_sep:
@@ -688,13 +701,13 @@ func _steer_and_resolve_land_agent(ag: Dictionary, peers: Array, self_idx: int, 
 				steer += to_home.normalized() * 4.5
 			ag["target"] = _pick_next_land_target(ag, min_h, check_river)
 
-	# 3. Gentle separation from peer animals in the same species group
+	# 3. Gentle separation from peer animals in the same species group (calm, roomy spacing!)
 	for j in range(peers.size()):
 		if j == self_idx:
 			continue
 		var other: Dictionary = peers[j]
 		var opos: Vector2 = other["pos"]
-		var sep_d := animal_r + float(other["animal_r"]) + 0.20
+		var sep_d := animal_r + float(other["animal_r"]) + 0.65
 		var diff := pos - opos
 		var d2 := diff.length_squared()
 		if d2 < sep_d * sep_d and d2 > 1e-5:
@@ -816,7 +829,6 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 	if loader.is_mars():
 		for tile in loader.tiles:
 			_populate_mars_tile(rng, loader, tile)
-			_populate_tile_resource(rng, loader, tile)
 		return
 	var is_24 := loader.width >= 20
 	var is_large := loader.width >= 10
@@ -915,112 +927,97 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 		_populate_tile_resource(rng, loader, tile)
 
 
-# --- Civitas #121: 24x24 Mars Sculpted Hero Geology Placement (ZERO Earth Flora / ZERO Animals!) ---
+# --- Civitas Grand Visual Polish: Mars "Weniger ist mehr" Sweeping Open Desert (70-75% Breathing Room!) ---
 func _populate_mars_tile(rng: RandomNumberGenerator, loader: BlueprintLoader, tile: Dictionary) -> void:
 	var biome: String = tile["biome"]
 	var cx := float(tile["cx"])
 	var cz := float(tile["cz"])
+	var q := int(tile["q"])
+	var r := int(tile["r"])
 	var base_y := loader.terrain_height(cx, cz)
 	var yaw := deg_to_rad(float(tile.get("rotation_deg", 0.0))) + rng.randf_range(-0.35, 0.35)
 
 	match biome:
 		"volcanicCaldera":
-			# Olympus Mons & Tharsis terraced shield volcano summit (Blender 5.3.1 sculpted!)
+			# ONLY ONE monumental Olympus Mons shield volcano on the north-west Tharsis highland!
 			var s_volc := _glb_norm_scale(loader, "mars-olympus-volcano", 1.0)
-			var h_volc := rng.randf_range(3.8, 4.8)
+			var h_volc := 5.6
 			var sc := h_volc * s_volc
 			_queue_prop(
 				"mars_olympus_volcano",
 				"mars-olympus-volcano",
-				_make_xform(Vector3(cx, base_y - 0.55, cz), yaw, Vector3(sc * 1.45, sc, sc * 1.40)),
-				{"*": _mat_cache["geology_alpine"]}
-			)
-		"alpineMountain":
-			# Towering Martian Tharsis volcanic flanks (sculpted massif tinted Martian rust via mars_mix!)
-			var use_a := (int(absf(cx + cz)) % 2 == 0)
-			var mid := "geology-alpine-massif-a" if use_a else "geology-alpine-massif-b"
-			var mkey := "alpine_massif_a" if use_a else "alpine_massif_b"
-			var s_m := _glb_norm_scale(loader, mid, 1.0)
-			var sc_m := rng.randf_range(3.6, 4.5) * s_m
-			_queue_prop(
-				mkey,
-				mid,
-				_make_xform(Vector3(cx, base_y - 1.10, cz), yaw, Vector3(sc_m * 1.25, sc_m * 0.85, sc_m * 1.20)),
+				_make_xform(Vector3(cx, base_y - 0.68, cz), yaw, Vector3(sc * 1.85, sc, sc * 1.80)),
 				{"*": _mat_cache["geology_alpine"]}
 			)
 		"rockyMesa":
-			# Layered stratified terracotta Valles Marineris canyon buttes (Blender 5.3.1 sculpted!)
-			var s_butte := _glb_norm_scale(loader, "mars-canyon-butte", 1.0)
-			var h_butte := rng.randf_range(1.9, 2.7)
+			# Clean angular Humankind-style canyon cliff outcrops along Valles Marineris rim (ZERO sombrero hats!)
+			var use_a := ((q + r) % 2 == 0)
+			var mid := "geology-mesa-cliff-a" if use_a else "geology-mesa-cliff-b"
+			var mkey := "mesa_cliff_a" if use_a else "mesa_cliff_b"
+			var s_butte := _glb_norm_scale(loader, mid, 1.0)
+			var h_butte := rng.randf_range(2.6, 3.4)
 			var sc_b := h_butte * s_butte
 			_queue_prop(
-				"mars_canyon_butte",
-				"mars-canyon-butte",
-				_make_xform(Vector3(cx, base_y - 0.42, cz), yaw, Vector3(sc_b * 1.12, sc_b, sc_b * 1.05)),
+				mkey,
+				mid,
+				_make_xform(Vector3(cx, base_y - 1.35, cz), yaw, Vector3(sc_b * 1.18, sc_b * 0.85, sc_b * 1.05)),
 				{"*": _mat_cache["geology_mesa"]}
 			)
 		"copperCrag":
-			# Organic weathered impact crater ring with ejecta boulders (Blender 5.3.1 sculpted!)
+			# ONLY the 5 subtle weathered impact craters scattered far apart across the vast plains!
 			var s_crater := _glb_norm_scale(loader, "mars-crater-rim", 1.0)
-			var sc_c := rng.randf_range(0.95, 1.30) * s_crater
+			var sc_c := rng.randf_range(0.68, 0.92) * s_crater
 			_queue_prop(
 				"mars_crater_rim",
 				"mars-crater-rim",
-				_make_xform(Vector3(cx, base_y - 0.14, cz), yaw, Vector3(sc_c * 1.75, sc_c * 1.05, sc_c * 1.75)),
+				_make_xform(Vector3(cx, base_y - 0.16, cz), yaw, Vector3(sc_c * 1.95, sc_c * 0.62, sc_c * 1.95)),
 				{"*": _mat_cache["geology_mesa"]}
 			)
 		"snowGlacier":
-			# Sculpted polar CO2 dry-ice & frost ridge formations (Blender 5.3.1 sculpted!)
-			var s_ice := _glb_norm_scale(loader, "mars-ice-spire", 1.0)
-			var count := 2 if rng.randf() < 0.65 else 3
-			for i in range(count):
-				var ang := (float(i) / float(count)) * TAU + rng.randf_range(-0.35, 0.35)
-				var rad := rng.randf_range(0.35, 1.65)
-				var px := cx + cos(ang) * rad
-				var pz := cz + sin(ang) * rad
-				var py := loader.terrain_height(px, pz)
-				var sc_i := rng.randf_range(0.95, 1.55) * s_ice
+			# Sparse delicate polar CO2 frost crystals on every 3rd polar tile only (never a dense wall!)
+			if (q * 5 + r * 3) % 3 == 0:
+				var s_ice := _glb_norm_scale(loader, "mars-ice-spire", 1.0)
+				var sc_i := rng.randf_range(0.65, 1.05) * s_ice
 				_queue_prop(
 					"mars_ice_spire",
 					"mars-ice-spire",
-					_make_xform(Vector3(px, py - 0.10, pz), rng.randf_range(0.0, TAU), Vector3(sc_i * 1.25, sc_i, sc_i * 1.15)),
+					_make_xform(Vector3(cx + rng.randf_range(-0.8, 0.8), base_y - 0.10, cz + rng.randf_range(-0.8, 0.8)), yaw, Vector3(sc_i * 1.25, sc_i * 0.80, sc_i * 1.15)),
 					{"*": _mat_cache["ice_spire"]}
 				)
 		"marbleOutcrop":
-			# Subsurface ice pocket frost ridges + weathered red boulders
+			# Subtle polar-margin frost crystal pocket
 			var s_ice2 := _glb_norm_scale(loader, "mars-ice-spire", 1.0)
-			var sc_i2 := rng.randf_range(0.68, 1.05) * s_ice2
+			var sc_i2 := rng.randf_range(0.62, 0.90) * s_ice2
 			_queue_prop(
 				"mars_ice_spire",
 				"mars-ice-spire",
-				_make_xform(Vector3(cx, base_y - 0.08, cz), yaw, Vector3(sc_i2 * 1.10, sc_i2 * 0.85, sc_i2 * 1.10)),
+				_make_xform(Vector3(cx, base_y - 0.08, cz), yaw, Vector3(sc_i2 * 1.15, sc_i2 * 0.78, sc_i2 * 1.15)),
 				{"*": _mat_cache["ice_spire"]}
 			)
 		"basaltCliffs":
-			# Dark volcanic basalt columns & boulders
-			var s_bas := _glb_norm_scale(loader, "biome-basalt-columns", 1.0)
-			var sc_bas := rng.randf_range(1.15, 1.75) * s_bas
-			_queue_prop(
-				"basalt_columns",
-				"biome-basalt-columns",
-				_make_xform(Vector3(cx, base_y - 0.12, cz), yaw, Vector3(sc_bas * 1.15, sc_bas, sc_bas * 1.10)),
-				{}
-			)
+			# Very sparse low dark basalt volcanic outcrops (only 22% of basalt tiles)
+			if (q * 7 + r * 11) % 5 == 0:
+				var s_bas := _glb_norm_scale(loader, "biome-basalt-columns", 1.0)
+				var sc_bas := rng.randf_range(0.72, 1.05) * s_bas
+				_queue_prop(
+					"basalt_columns",
+					"biome-basalt-columns",
+					_make_xform(Vector3(cx, base_y - 0.16, cz), yaw, Vector3(sc_bas * 1.25, sc_bas * 0.72, sc_bas * 1.15)),
+					{}
+				)
 		_:
-			# Rust-dune ergs, iron-oxide badlands, dry riverbeds & dust basins: sparse weathered boulders
-			if rng.randf() < 0.55:
+			# Sweeping open rust-ochre desert plains (88% completely open breathing room, 12% sparse lone boulder!)
+			if rng.randf() < 0.12:
 				var s_b := _glb_norm_scale(loader, "biome-boulder-namaqualand", 1.0)
-				var b_count := 2 if biome == "goldHill" or biome == "geyserBasin" else 1
-				for bi in range(b_count):
-					var px := cx + rng.randf_range(-1.6, 1.6)
-					var pz := cz + rng.randf_range(-1.6, 1.6)
-					var py := loader.terrain_height(px, pz)
-					var sc_b := rng.randf_range(0.35, 0.72) * s_b
-					_queue_prop(
-						"namaqualand",
-						"biome-boulder-namaqualand",
-						_make_xform(Vector3(px, py - 0.08, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc_b)
-					)
+				var px := cx + rng.randf_range(-1.5, 1.5)
+				var pz := cz + rng.randf_range(-1.5, 1.5)
+				var py := loader.terrain_height(px, pz)
+				var sc_b := rng.randf_range(0.28, 0.56) * s_b
+				_queue_prop(
+					"namaqualand",
+					"biome-boulder-namaqualand",
+					_make_xform(Vector3(px, py - 0.08, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc_b)
+				)
 
 
 # --- Dense Overlapping Forest Canopy Clouds ---
@@ -2346,6 +2343,18 @@ func _enable_mesh_vertex_colors(mesh: Mesh) -> void:
 # ---------------------------------------------------------------------------
 # Living Wildlife (GPU MultiMesh-Batched): Articulated GPU Shader + Obstacle Avoidance!
 # ---------------------------------------------------------------------------
+func _eval_behavior_activity(elapsed_time: float, phase: float, walk_dur: float, pause_dur: float) -> float:
+	# Smooth deterministic multi-part behavior cycle: active stride/hop/dart (1.0) <-> calm graze/sit/hover (0.0)
+	var period := maxf(walk_dur + pause_dur, 1.0)
+	var local_t := fposmod(elapsed_time + phase * 1.9, period)
+	var fade := 0.55
+	if local_t < walk_dur:
+		var ramp_in := smoothstep(0.0, fade, local_t)
+		var ramp_out := 1.0 - smoothstep(walk_dur - fade, walk_dur, local_t)
+		return clampf(minf(ramp_in, ramp_out), 0.0, 1.0)
+	return 0.0
+
+
 func _make_wildlife_anim_mat(anim_mode: int, roughness: float = 0.60, metallic: float = 0.0, emission: float = 0.0, anim_amp: float = 1.0) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/wegC_wildlife_anim.gdshader")
@@ -2422,7 +2431,7 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 				bird_idx += 1
 		_bird_mms = _build_wildlife_multimeshes(container, "AlpineBird", bird_parts, _bird_orbits.size())
 
-	# 2. Cute White Ducks on EVERY Crystal Pond!
+	# 2. Cute White Ducks on EVERY Crystal Pond (calmly spaced: 2 per pond!)
 	var duck_parts := _extract_glb_parts(loader, "wildlife-pond-duck")
 	var duck_idx := 0
 	if not duck_parts.is_empty():
@@ -2431,22 +2440,23 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 				continue
 			var px := float(tile["cx"])
 			var pz := float(tile["cz"])
-			for i in range(4):
+			for i in range(2):
 				_duck_orbits.append({
-					"center": Vector3(px + (float(i % 2) - 0.5) * 0.68, WATER_Y, pz + (float(i / 2) - 0.5) * 0.58),
+					"center": Vector3(px + (float(i) - 0.5) * 0.92, WATER_Y, pz + (float(i) - 0.5) * 0.62),
 					"scale": 0.38 + float(i % 2) * 0.06,
-					"radius": 0.42 + float(i) * 0.15,
-					"speed": 0.36 + float(i % 2) * 0.12,
+					"radius": 0.48 + float(i) * 0.18,
+					"speed": 0.34 + float(i % 2) * 0.10,
 					"phase": float(duck_idx) * 1.5,
 				})
 				duck_idx += 1
 		_duck_mms = _build_wildlife_multimeshes(container, "PondDuck", duck_parts, _duck_orbits.size())
 
-	# 3. Hopping Bunnies on Sunlit Wildflower & Lavender Meadows (obstacle-avoiding!)
+	# 3. Hopping Bunnies on Sunlit Wildflower & Lavender Meadows (calmer 1 per hex + hop/sit-up behavior!)
+	var tile_animal_counts: Dictionary = {} # Vector2i(q, r) -> int (strict cap <= 2 animals per hex!)
 	if loader.width >= 10:
 		var bunny_parts := _extract_glb_parts(loader, "wildlife-meadow-bunny")
 		var bunny_idx := 0
-		var max_bunnies := 36 if loader.width >= 20 else 14
+		var max_bunnies := 22 if loader.width >= 20 else 10
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 2026115
 		if not bunny_parts.is_empty():
@@ -2455,30 +2465,33 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 					continue
 				if bunny_idx >= max_bunnies:
 					break
+				var qr := Vector2i(int(tile["q"]), int(tile["r"]))
 				var mx := float(tile["cx"])
 				var mz := float(tile["cz"])
-				for i in range(2):
-					var clear_pt := _find_clear_land_point(loader, mx, mz, 1.45, 0.22, rng, 0.18, true)
-					if is_nan(clear_pt.x):
-						continue
-					var start_pos := Vector2(clear_pt.x, clear_pt.z)
-					var hd := rng.randf_range(0.0, TAU)
-					var ag := {
-						"center": clear_pt,
-						"home": start_pos,
-						"pos": start_pos,
-						"target": start_pos,
-						"heading": hd,
-						"patrol_r": rng.randf_range(0.65, 1.15),
-						"move_speed": rng.randf_range(0.32, 0.52),
-						"animal_r": 0.20,
-						"scale": rng.randf_range(0.62, 0.82),
-						"phase": float(bunny_idx) * 1.37,
-						"waypoint_seed": float(bunny_idx) * 1.91,
-					}
-					ag["target"] = _pick_next_land_target(ag, 0.14, true)
-					_bunny_hops.append(ag)
-					bunny_idx += 1
+				var clear_pt := _find_clear_land_point(loader, mx, mz, 1.55, 0.22, rng, 0.18, true)
+				if is_nan(clear_pt.x):
+					continue
+				var start_pos := Vector2(clear_pt.x, clear_pt.z)
+				var hd := rng.randf_range(0.0, TAU)
+				var ag := {
+					"center": clear_pt,
+					"home": start_pos,
+					"pos": start_pos,
+					"target": start_pos,
+					"heading": hd,
+					"patrol_r": rng.randf_range(0.65, 1.15),
+					"move_speed": rng.randf_range(0.32, 0.50),
+					"animal_r": 0.20,
+					"scale": rng.randf_range(0.62, 0.80),
+					"phase": float(bunny_idx) * 1.37,
+					"walk_dur": rng.randf_range(3.6, 5.2),
+					"pause_dur": rng.randf_range(2.6, 4.0),
+					"waypoint_seed": float(bunny_idx) * 1.91,
+				}
+				ag["target"] = _pick_next_land_target(ag, 0.14, true)
+				_bunny_hops.append(ag)
+				tile_animal_counts[qr] = int(tile_animal_counts.get(qr, 0)) + 1
+				bunny_idx += 1
 			_bunny_mms = _build_wildlife_multimeshes(container, "MeadowBunny", bunny_parts, _bunny_hops.size())
 
 	# 4. STRICT Water-Only Coastal Fish Shoals & Open-Water Tuna Schools (ZERO Fish on Land!)
@@ -2534,118 +2547,134 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 				tuna_idx += 1
 		_tuna_mms = _build_wildlife_multimeshes(container, "TunaSchool", tuna_parts, _tuna_orbits.size())
 
-	# 5. Living Animal, Insect & Arachnid Kingdom (Civitas #119-Polish — Organic, GPU-Animated & Obstacle-Safe!)
-	_spawn_kingdom_wildlife(container, loader)
+	# 5. Living Animal, Insect & Arachnid Kingdom (Calmer 1-2 per hex + Multi-Part Behavior Cycles!)
+	_spawn_kingdom_wildlife(container, loader, tile_animal_counts)
 
 	# Initialize frame-0 transforms so wildlife is positioned immediately on first render
 	update(0.0)
 
 
-func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader) -> void:
+func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_animal_counts: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = loader.seed_value + 11907
 	var is_24 := loader.width >= 20
 
-	# Species table with GPU anim_mode + obstacle collision radius + smooth organic shading:
-	# anim_mode: 0=Quadruped, 1=Winged, 2=Snake, 3=Whale, 4=Spider/Scorpion, 5=Penguin/Frog
+	# Species table with GPU anim_mode + calmer 1-2 per-hex cap + multi-part behavior cycles:
+	# anim_mode: 0=Quadruped, 1=Winged/Dragonfly, 2=Snake, 3=Whale, 4=Spider/Scorpion, 5=Penguin, 6=Frog
 	var species_specs := [
 		# --- 11 Large & Medium Hero Wildlife ---
 		{
-			"id": "wildlife-lion", "prefix": "AnimalLion", "motion": "walk", "anim_mode": 0, "sub_mode": 0.0,
+			"id": "wildlife-lion", "prefix": "AnimalLion", "motion": "walk", "anim_mode": 0,
 			"rough": 0.62, "metal": 0.0, "emit": 0.0, "anim_amp": 1.0, "animal_r": 0.34,
-			"biomes": ["acaciaSavanna"], "target_h": 0.78, "per_tile": 2, "max_total": 18 if is_24 else 4,
-			"r_min": 0.85, "r_max": 1.45, "spd_min": 0.32, "spd_max": 0.52, "gait_freq": 4.8, "gait_amp": 0.018,
+			"biomes": ["acaciaSavanna"], "target_h": 0.78, "per_tile": 1, "max_total": 12 if is_24 else 3,
+			"r_min": 0.85, "r_max": 1.45, "spd_min": 0.30, "spd_max": 0.48, "gait_freq": 4.8, "gait_amp": 0.018,
+			"walk_min": 4.2, "walk_max": 6.0, "pause_min": 2.8, "pause_max": 4.2,
 		},
 		{
-			"id": "wildlife-elephant", "prefix": "AnimalElephant", "motion": "walk", "anim_mode": 0, "sub_mode": 0.0,
+			"id": "wildlife-elephant", "prefix": "AnimalElephant", "motion": "walk", "anim_mode": 0,
 			"rough": 0.68, "metal": 0.0, "emit": 0.0, "anim_amp": 0.82, "animal_r": 0.44,
-			"biomes": ["acaciaSavanna", "tropicalJungle", "fernJungle"], "target_h": 0.95, "per_tile": 1, "max_total": 14 if is_24 else 3,
-			"r_min": 0.65, "r_max": 1.15, "spd_min": 0.18, "spd_max": 0.30, "gait_freq": 3.0, "gait_amp": 0.015,
+			"biomes": ["acaciaSavanna", "tropicalJungle", "fernJungle"], "target_h": 0.95, "per_tile": 1, "max_total": 10 if is_24 else 3,
+			"r_min": 0.65, "r_max": 1.15, "spd_min": 0.18, "spd_max": 0.28, "gait_freq": 3.0, "gait_amp": 0.015,
+			"walk_min": 4.5, "walk_max": 6.5, "pause_min": 3.0, "pause_max": 4.5,
 		},
 		{
-			"id": "wildlife-horse", "prefix": "AnimalHorse", "motion": "walk", "anim_mode": 0, "sub_mode": 0.0,
+			"id": "wildlife-horse", "prefix": "AnimalHorse", "motion": "walk", "anim_mode": 0,
 			"rough": 0.56, "metal": 0.0, "emit": 0.0, "anim_amp": 1.15, "animal_r": 0.36,
-			"biomes": ["wildflowerMeadow", "sunflowerMeadow", "cottonPlains", "goldenWheat"], "target_h": 0.88, "per_tile": 2, "max_total": 24 if is_24 else 6,
-			"r_min": 0.95, "r_max": 1.55, "spd_min": 0.46, "spd_max": 0.72, "gait_freq": 6.4, "gait_amp": 0.024,
+			"biomes": ["wildflowerMeadow", "sunflowerMeadow", "cottonPlains", "goldenWheat"], "target_h": 0.88, "per_tile": 2, "max_total": 16 if is_24 else 4,
+			"r_min": 0.95, "r_max": 1.55, "spd_min": 0.44, "spd_max": 0.66, "gait_freq": 6.2, "gait_amp": 0.024,
+			"walk_min": 4.2, "walk_max": 6.0, "pause_min": 2.6, "pause_max": 4.0,
 		},
 		{
-			"id": "wildlife-deer", "prefix": "AnimalDeer", "motion": "walk", "anim_mode": 0, "sub_mode": 0.0,
+			"id": "wildlife-deer", "prefix": "AnimalDeer", "motion": "walk", "anim_mode": 0,
 			"rough": 0.60, "metal": 0.0, "emit": 0.0, "anim_amp": 1.05, "animal_r": 0.30,
-			"biomes": ["mixedForest", "birchForest", "oakForest", "wildflowerMeadow", "lavenderMeadow"], "target_h": 0.84, "per_tile": 2, "max_total": 24 if is_24 else 6,
-			"r_min": 0.65, "r_max": 1.15, "spd_min": 0.36, "spd_max": 0.58, "gait_freq": 5.4, "gait_amp": 0.020,
+			"biomes": ["mixedForest", "birchForest", "oakForest", "wildflowerMeadow", "lavenderMeadow"], "target_h": 0.84, "per_tile": 1, "max_total": 16 if is_24 else 4,
+			"r_min": 0.65, "r_max": 1.15, "spd_min": 0.34, "spd_max": 0.52, "gait_freq": 5.4, "gait_amp": 0.020,
+			"walk_min": 4.0, "walk_max": 5.8, "pause_min": 2.6, "pause_max": 4.0,
 		},
 		{
-			"id": "wildlife-bear", "prefix": "AnimalBear", "motion": "walk", "anim_mode": 0, "sub_mode": 0.0,
+			"id": "wildlife-bear", "prefix": "AnimalBear", "motion": "walk", "anim_mode": 0,
 			"rough": 0.68, "metal": 0.0, "emit": 0.0, "anim_amp": 0.85, "animal_r": 0.38,
-			"biomes": ["pineTaiga", "mixedForest", "orchardHillside"], "target_h": 0.80, "per_tile": 1, "max_total": 16 if is_24 else 4,
-			"r_min": 0.62, "r_max": 1.05, "spd_min": 0.22, "spd_max": 0.36, "gait_freq": 3.6, "gait_amp": 0.016,
+			"biomes": ["pineTaiga", "mixedForest", "orchardHillside"], "target_h": 0.80, "per_tile": 1, "max_total": 12 if is_24 else 3,
+			"r_min": 0.62, "r_max": 1.05, "spd_min": 0.20, "spd_max": 0.34, "gait_freq": 3.6, "gait_amp": 0.016,
+			"walk_min": 4.4, "walk_max": 6.2, "pause_min": 2.8, "pause_max": 4.2,
 		},
 		{
-			"id": "wildlife-wolf", "prefix": "AnimalWolf", "motion": "walk", "anim_mode": 0, "sub_mode": 0.0,
+			"id": "wildlife-wolf", "prefix": "AnimalWolf", "motion": "walk", "anim_mode": 0,
 			"rough": 0.64, "metal": 0.0, "emit": 0.0, "anim_amp": 1.10, "animal_r": 0.28,
-			"biomes": ["pineTaiga", "mixedForest", "snowGlacier"], "target_h": 0.68, "per_tile": 2, "max_total": 18 if is_24 else 4,
-			"r_min": 0.72, "r_max": 1.25, "spd_min": 0.42, "spd_max": 0.68, "gait_freq": 6.0, "gait_amp": 0.020,
+			"biomes": ["pineTaiga", "mixedForest", "snowGlacier"], "target_h": 0.68, "per_tile": 1, "max_total": 12 if is_24 else 3,
+			"r_min": 0.72, "r_max": 1.25, "spd_min": 0.40, "spd_max": 0.62, "gait_freq": 5.8, "gait_amp": 0.020,
+			"walk_min": 4.5, "walk_max": 6.0, "pause_min": 2.4, "pause_max": 3.6,
 		},
 		{
-			"id": "wildlife-camel", "prefix": "AnimalCamel", "motion": "walk", "anim_mode": 0, "sub_mode": 0.0,
+			"id": "wildlife-camel", "prefix": "AnimalCamel", "motion": "walk", "anim_mode": 0,
 			"rough": 0.66, "metal": 0.0, "emit": 0.0, "anim_amp": 0.92, "animal_r": 0.36,
-			"biomes": ["desertDunes", "desertOasis"], "target_h": 0.92, "per_tile": 2, "max_total": 16 if is_24 else 4,
-			"r_min": 0.85, "r_max": 1.45, "spd_min": 0.24, "spd_max": 0.40, "gait_freq": 3.8, "gait_amp": 0.018,
+			"biomes": ["desertDunes", "desertOasis"], "target_h": 0.92, "per_tile": 1, "max_total": 12 if is_24 else 3,
+			"r_min": 0.85, "r_max": 1.45, "spd_min": 0.22, "spd_max": 0.38, "gait_freq": 3.8, "gait_amp": 0.018,
+			"walk_min": 4.6, "walk_max": 6.4, "pause_min": 2.8, "pause_max": 4.0,
 		},
 		{
-			"id": "wildlife-penguin", "prefix": "AnimalPenguin", "motion": "walk", "anim_mode": 5, "sub_mode": 0.0,
+			"id": "wildlife-penguin", "prefix": "AnimalPenguin", "motion": "walk", "anim_mode": 5,
 			"rough": 0.50, "metal": 0.0, "emit": 0.0, "anim_amp": 1.0, "animal_r": 0.24,
-			"biomes": ["snowGlacier", "glacialLake", "chalkCliffs"], "target_h": 0.62, "per_tile": 2, "max_total": 18 if is_24 else 4,
-			"r_min": 0.55, "r_max": 1.05, "spd_min": 0.26, "spd_max": 0.40, "gait_freq": 6.4, "gait_amp": 0.012,
+			"biomes": ["snowGlacier", "glacialLake", "chalkCliffs"], "target_h": 0.62, "per_tile": 2, "max_total": 14 if is_24 else 4,
+			"r_min": 0.55, "r_max": 1.05, "spd_min": 0.24, "spd_max": 0.38, "gait_freq": 6.4, "gait_amp": 0.012,
+			"walk_min": 3.8, "walk_max": 5.4, "pause_min": 2.4, "pause_max": 3.6,
 		},
 		{
-			"id": "wildlife-fox", "prefix": "AnimalFox", "motion": "walk", "anim_mode": 0, "sub_mode": 0.0,
+			"id": "wildlife-fox", "prefix": "AnimalFox", "motion": "walk", "anim_mode": 0,
 			"rough": 0.58, "metal": 0.0, "emit": 0.0, "anim_amp": 1.12, "animal_r": 0.24,
-			"biomes": ["crimsonMapleGrove", "cherryBlossomGrove", "birchForest", "mixedForest"], "target_h": 0.58, "per_tile": 2, "max_total": 20 if is_24 else 5,
-			"r_min": 0.65, "r_max": 1.15, "spd_min": 0.44, "spd_max": 0.70, "gait_freq": 6.6, "gait_amp": 0.018,
+			"biomes": ["crimsonMapleGrove", "cherryBlossomGrove", "birchForest", "mixedForest"], "target_h": 0.58, "per_tile": 1, "max_total": 14 if is_24 else 4,
+			"r_min": 0.65, "r_max": 1.15, "spd_min": 0.42, "spd_max": 0.64, "gait_freq": 6.4, "gait_amp": 0.018,
+			"walk_min": 4.0, "walk_max": 5.6, "pause_min": 2.5, "pause_max": 3.8,
 		},
 		{
-			"id": "wildlife-flamingo", "prefix": "AnimalFlamingo", "motion": "wade", "anim_mode": 1, "sub_mode": 0.0,
+			"id": "wildlife-flamingo", "prefix": "AnimalFlamingo", "motion": "wade", "anim_mode": 1,
 			"rough": 0.52, "metal": 0.0, "emit": 0.0, "anim_amp": 0.55, "animal_r": 0.24,
-			"biomes": ["coralReefAtoll", "coralLagoon", "saltFlats"], "target_h": 0.74, "per_tile": 2, "max_total": 16 if is_24 else 4,
-			"r_min": 0.55, "r_max": 1.05, "spd_min": 0.18, "spd_max": 0.30, "gait_freq": 3.4, "gait_amp": 0.010,
+			"biomes": ["coralReefAtoll", "coralLagoon", "saltFlats"], "target_h": 0.74, "per_tile": 2, "max_total": 12 if is_24 else 3,
+			"r_min": 0.55, "r_max": 1.05, "spd_min": 0.16, "spd_max": 0.28, "gait_freq": 3.4, "gait_amp": 0.010,
+			"walk_min": 3.6, "walk_max": 5.2, "pause_min": 3.0, "pause_max": 4.4,
 		},
 		{
-			"id": "wildlife-whale", "prefix": "AnimalWhale", "motion": "whale", "anim_mode": 3, "sub_mode": 0.0,
+			"id": "wildlife-whale", "prefix": "AnimalWhale", "motion": "whale", "anim_mode": 3,
 			"rough": 0.34, "metal": 0.0, "emit": 0.0, "anim_amp": 1.0, "animal_r": 0.85,
-			"biomes": ["ocean"], "target_h": 1.35, "per_tile": 1, "max_total": 10 if is_24 else 2,
+			"biomes": ["ocean"], "target_h": 1.35, "per_tile": 1, "max_total": 8 if is_24 else 2,
 			"r_min": 1.15, "r_max": 1.95, "spd_min": 0.14, "spd_max": 0.24, "gait_freq": 2.4, "gait_amp": 0.0,
+			"walk_min": 6.0, "walk_max": 6.0, "pause_min": 0.0, "pause_max": 0.0,
 		},
-		# --- 5 1/4-Scale Diorama Critters (Insects, Arachnids & Small Reptiles!) ---
+		# --- 5 Cooler, Cuter 1/4-Scale Diorama Critters (Insects, Arachnids & Small Reptiles!) ---
 		{
-			"id": "critter-spider", "prefix": "CritterSpider", "motion": "walk", "anim_mode": 4, "sub_mode": 0.0,
-			"rough": 0.45, "metal": 0.0, "emit": 0.0, "anim_amp": 1.05, "animal_r": 0.16,
-			"biomes": ["orchidRainforest", "fernJungle", "tropicalJungle", "mistySwamp", "mixedForest"], "target_h": 0.21, "per_tile": 2, "max_total": 24 if is_24 else 6,
-			"r_min": 0.45, "r_max": 0.85, "spd_min": 0.36, "spd_max": 0.58, "gait_freq": 10.5, "gait_amp": 0.006,
-		},
-		{
-			"id": "critter-dragonfly", "prefix": "CritterDragonfly", "motion": "dragonfly", "anim_mode": 1, "sub_mode": 0.0,
-			"rough": 0.28, "metal": 0.20, "emit": 0.12, "anim_amp": 1.15, "animal_r": 0.12,
-			"biomes": ["crystalPond", "mangroveDelta", "mistySwamp", "orchidRainforest"], "target_h": 0.068, "per_tile": 3, "max_total": 28 if is_24 else 8,
-			"r_min": 0.52, "r_max": 1.25, "spd_min": 0.95, "spd_max": 1.55, "gait_freq": 22.0, "gait_amp": 0.0,
+			"id": "critter-spider", "prefix": "CritterSpider", "motion": "walk", "anim_mode": 4,
+			"rough": 0.32, "metal": 0.0, "emit": 0.0, "anim_amp": 1.10, "animal_r": 0.16,
+			"biomes": ["orchidRainforest", "fernJungle", "tropicalJungle", "mistySwamp", "mixedForest"], "target_h": 0.22, "per_tile": 1, "max_total": 16 if is_24 else 4,
+			"r_min": 0.45, "r_max": 0.85, "spd_min": 0.34, "spd_max": 0.54, "gait_freq": 10.5, "gait_amp": 0.006,
+			"walk_min": 3.0, "walk_max": 4.6, "pause_min": 2.2, "pause_max": 3.4,
 		},
 		{
-			"id": "critter-snake", "prefix": "CritterSnake", "motion": "slither", "anim_mode": 2, "sub_mode": 0.0,
-			"rough": 0.40, "metal": 0.0, "emit": 0.0, "anim_amp": 1.05, "animal_r": 0.18,
-			"biomes": ["orchidRainforest", "fernJungle", "tropicalJungle", "acaciaSavanna"], "target_h": 0.125, "per_tile": 2, "max_total": 22 if is_24 else 5,
-			"r_min": 0.55, "r_max": 0.95, "spd_min": 0.28, "spd_max": 0.46, "gait_freq": 6.2, "gait_amp": 0.0,
+			"id": "critter-dragonfly", "prefix": "CritterDragonfly", "motion": "dragonfly", "anim_mode": 1,
+			"rough": 0.22, "metal": 0.26, "emit": 0.18, "anim_amp": 1.22, "animal_r": 0.12,
+			"biomes": ["crystalPond", "mangroveDelta", "mistySwamp", "orchidRainforest", "wildflowerMeadow"], "target_h": 0.082, "per_tile": 2, "max_total": 22 if is_24 else 6,
+			"r_min": 0.52, "r_max": 1.25, "spd_min": 0.95, "spd_max": 1.50, "gait_freq": 24.0, "gait_amp": 0.0,
+			"walk_min": 2.8, "walk_max": 4.2, "pause_min": 2.0, "pause_max": 3.2,
 		},
 		{
-			"id": "critter-scorpion", "prefix": "CritterScorpion", "motion": "walk", "anim_mode": 4, "sub_mode": 0.0,
-			"rough": 0.38, "metal": 0.0, "emit": 0.0, "anim_amp": 1.0, "animal_r": 0.18,
-			"biomes": ["desertDunes", "rockyMesa", "saltFlats"], "target_h": 0.24, "per_tile": 2, "max_total": 22 if is_24 else 5,
-			"r_min": 0.55, "r_max": 0.95, "spd_min": 0.30, "spd_max": 0.50, "gait_freq": 9.0, "gait_amp": 0.005,
+			"id": "critter-snake", "prefix": "CritterSnake", "motion": "slither", "anim_mode": 2,
+			"rough": 0.36, "metal": 0.0, "emit": 0.0, "anim_amp": 1.05, "animal_r": 0.18,
+			"biomes": ["orchidRainforest", "fernJungle", "tropicalJungle", "acaciaSavanna"], "target_h": 0.135, "per_tile": 1, "max_total": 14 if is_24 else 4,
+			"r_min": 0.55, "r_max": 0.95, "spd_min": 0.26, "spd_max": 0.44, "gait_freq": 6.2, "gait_amp": 0.0,
+			"walk_min": 4.0, "walk_max": 5.8, "pause_min": 2.6, "pause_max": 3.8,
 		},
 		{
-			"id": "critter-frog", "prefix": "CritterFrog", "motion": "hop", "anim_mode": 5, "sub_mode": 1.0,
-			"rough": 0.35, "metal": 0.0, "emit": 0.0, "anim_amp": 1.05, "animal_r": 0.16,
-			"biomes": ["crystalPond", "mangroveDelta", "orchidRainforest", "mistySwamp"], "target_h": 0.19, "per_tile": 2, "max_total": 24 if is_24 else 6,
-			"r_min": 0.50, "r_max": 0.92, "spd_min": 0.34, "spd_max": 0.54, "gait_freq": 4.4, "gait_amp": 0.0,
+			"id": "critter-scorpion", "prefix": "CritterScorpion", "motion": "walk", "anim_mode": 4,
+			"rough": 0.34, "metal": 0.14, "emit": 0.0, "anim_amp": 1.02, "animal_r": 0.18,
+			"biomes": ["desertDunes", "rockyMesa", "saltFlats"], "target_h": 0.24, "per_tile": 1, "max_total": 14 if is_24 else 4,
+			"r_min": 0.55, "r_max": 0.95, "spd_min": 0.28, "spd_max": 0.46, "gait_freq": 9.0, "gait_amp": 0.005,
+			"walk_min": 3.4, "walk_max": 5.0, "pause_min": 2.4, "pause_max": 3.6,
+		},
+		{
+			"id": "critter-frog", "prefix": "CritterFrog", "motion": "hop", "anim_mode": 6,
+			"rough": 0.30, "metal": 0.0, "emit": 0.0, "anim_amp": 1.08, "animal_r": 0.16,
+			"biomes": ["crystalPond", "mangroveDelta", "orchidRainforest", "mistySwamp"], "target_h": 0.20, "per_tile": 1, "max_total": 16 if is_24 else 4,
+			"r_min": 0.50, "r_max": 0.92, "spd_min": 0.32, "spd_max": 0.50, "gait_freq": 4.4, "gait_amp": 0.0,
+			"walk_min": 2.8, "walk_max": 4.2, "pause_min": 2.5, "pause_max": 3.8,
 		},
 	]
 
@@ -2671,6 +2700,7 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader) -> void
 				continue
 			var q := int(tile["q"])
 			var r := int(tile["r"])
+			var qr := Vector2i(q, r)
 			var cx := float(tile["cx"])
 			var cz := float(tile["cz"])
 
@@ -2685,6 +2715,7 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader) -> void
 					continue
 				var ph_w := rng.randf_range(0.0, TAU)
 				var dir_w := 1.0 if (agents.size() % 2 == 0) else -1.0
+				var amp_w := rng.randf_range(0.88, 1.12)
 				agents.append({
 					"center": Vector3(float(valid_w["cx"]), WATER_Y, float(valid_w["cz"])),
 					"scale": norm_s * rng.randf_range(0.92, 1.12),
@@ -2694,18 +2725,25 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader) -> void
 					"phase": ph_w,
 					"gait_freq": float(spec["gait_freq"]),
 					"gait_amp": 0.0,
+					"custom_amp": amp_w,
 				})
-				custom_data_list.append(Color(ph_w, float(spec["gait_freq"]), rng.randf_range(0.88, 1.12), float(spec["sub_mode"])))
+				custom_data_list.append(Color(ph_w, float(spec["gait_freq"]), amp_w, 1.0))
 				continue
 
 			for k in range(per_tile):
 				if agents.size() >= max_total:
 					break
+				# Strict calmer spacing: NEVER more than 2 land animals total on any single hex!
+				if motion != "dragonfly" and int(tile_animal_counts.get(qr, 0)) >= 2:
+					break
 				var ph := rng.randf_range(0.0, TAU)
 				var gait_f := float(spec["gait_freq"]) * rng.randf_range(0.90, 1.12)
+				var cust_amp := rng.randf_range(0.88, 1.12)
+				var walk_dur := rng.randf_range(float(spec["walk_min"]), float(spec["walk_max"]))
+				var pause_dur := rng.randf_range(float(spec["pause_min"]), float(spec["pause_max"]))
 				if motion == "dragonfly":
 					var off_ang := rng.randf_range(0.0, TAU)
-					var off_rad := rng.randf_range(0.20, 0.85)
+					var off_rad := rng.randf_range(0.25, 0.95)
 					var ax := cx + cos(off_ang) * off_rad
 					var az := cz + sin(off_ang) * off_rad
 					var ay := loader.terrain_height(ax, az)
@@ -2714,20 +2752,24 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader) -> void
 					var dir_sign := 1.0 if (agents.size() % 2 == 0) else -1.0
 					agents.append({
 						"center": Vector3(ax, ay, az),
-						"scale": norm_s * rng.randf_range(0.90, 1.12),
+						"scale": norm_s * rng.randf_range(0.92, 1.14),
 						"rx": rx,
 						"rz": rz,
 						"speed": rng.randf_range(float(spec["spd_min"]), float(spec["spd_max"])) * dir_sign,
 						"phase": ph,
+						"orbit_ang": ph,
 						"gait_freq": gait_f,
 						"gait_amp": 0.0,
+						"custom_amp": cust_amp,
+						"walk_dur": walk_dur,
+						"pause_dur": pause_dur,
 					})
-					custom_data_list.append(Color(ph, gait_f, rng.randf_range(0.90, 1.15), float(spec["sub_mode"])))
+					custom_data_list.append(Color(ph, gait_f, cust_amp, 1.0))
 					continue
 
 				var min_h := -0.05 if motion == "wade" else 0.14
 				var check_riv := (motion != "wade")
-				var spawn_pt := _find_clear_land_point(loader, cx, cz, 1.25, animal_r, rng, min_h, check_riv)
+				var spawn_pt := _find_clear_land_point(loader, cx, cz, 1.55, animal_r, rng, min_h, check_riv)
 				if is_nan(spawn_pt.x):
 					continue
 				var start_pos := Vector2(spawn_pt.x, spawn_pt.z)
@@ -2745,11 +2787,15 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader) -> void
 					"phase": ph,
 					"gait_freq": gait_f,
 					"gait_amp": float(spec["gait_amp"]),
+					"custom_amp": cust_amp,
+					"walk_dur": walk_dur,
+					"pause_dur": pause_dur,
 					"waypoint_seed": rng.randf_range(0.0, TAU),
 				}
 				ag["target"] = _pick_next_land_target(ag, min_h, check_riv)
 				agents.append(ag)
-				custom_data_list.append(Color(ph, gait_f, rng.randf_range(0.88, 1.12), float(spec["sub_mode"])))
+				tile_animal_counts[qr] = int(tile_animal_counts.get(qr, 0)) + 1
+				custom_data_list.append(Color(ph, gait_f, cust_amp, 1.0))
 
 		if not agents.is_empty():
 			var anim_mat := _make_wildlife_anim_mat(

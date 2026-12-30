@@ -444,16 +444,15 @@ func _switch_planet(planet_key: String) -> void:
 
 
 func _resolve_blueprint_path_for_world(preset_key: String, map_size: int) -> String:
-	if map_size <= 5:
-		return DEFAULT_BLUEPRINT_EARTH_5
+	# Minimum playable world/moon size is 12x12 (144 hexes) — NEVER 5x5!
+	if preset_key == "mars":
+		return DEFAULT_BLUEPRINT_MARS
 	if map_size <= 12:
 		if preset_key == "kepler":
 			return DEFAULT_BLUEPRINT_KEPLER_12
 		return DEFAULT_BLUEPRINT_EARTH_12
 	if preset_key == "kepler":
 		return DEFAULT_BLUEPRINT_KEPLER
-	if preset_key == "mars":
-		return DEFAULT_BLUEPRINT_MARS
 	return DEFAULT_BLUEPRINT_EARTH
 
 
@@ -970,7 +969,7 @@ func _on_system_planet_selected(planet: Dictionary) -> void:
 	var is_moon := bool(planet.get("isMoon", false))
 	var pid := str(planet.get("id", ""))
 	var bp_meta: Dictionary = _galaxy_layer.get_surface_blueprint_for_body(pid) if _galaxy_layer else {}
-	var map_sz := int(bp_meta.get("map_size", 5 if is_moon else 12))
+	var map_sz := maxi(12, int(bp_meta.get("map_size", 12 if is_moon else 24)))
 	var moon_line := ""
 	var moons_raw: Variant = planet.get("moons", [])
 	if moons_raw is Array and not (moons_raw as Array).is_empty():
@@ -994,7 +993,7 @@ func _on_system_planet_land(planet: Dictionary) -> void:
 	var surf_id := str(bp_meta.get("preset", planet.get("surfaceBlueprintId", "earth")))
 	var target_planet := _normalize_planet_key(surf_id)
 	var is_moon := bool(planet.get("isMoon", bp_meta.get("is_moon", false)))
-	var map_sz := int(bp_meta.get("map_size", 5 if is_moon else 24))
+	var map_sz := maxi(12, int(bp_meta.get("map_size", 12 if is_moon else 24)))
 	var target_bp := _resolve_blueprint_path_for_world(target_planet, map_sz)
 
 	var p_name := str(planet.get("name", ""))
@@ -1162,7 +1161,7 @@ func _execute_transition_swap() -> void:
 				var bp_meta: Dictionary = _galaxy_layer.get_surface_blueprint_for_body(pid) if _galaxy_layer else {}
 				var preset := _normalize_planet_key(str(bp_meta.get("preset", _transition_target_planet)))
 				var is_moon := bool(_transition_target_planet_body.get("isMoon", bp_meta.get("is_moon", false)))
-				var map_sz := int(bp_meta.get("map_size", 5 if is_moon else 24))
+				var map_sz := maxi(12, int(bp_meta.get("map_size", 12 if is_moon else 24)))
 				var target_bp := _resolve_blueprint_path_for_world(preset, map_sz)
 				if pid == "sol-earth" or pid == "sol-mars" or pid == "kepler-442b":
 					_active_planet_display_name = ""
