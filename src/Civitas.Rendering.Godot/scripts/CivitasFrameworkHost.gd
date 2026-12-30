@@ -1023,8 +1023,68 @@ func _step_zoom_transitions_self_test(delta: float) -> void:
 					print("[Civitas114] [PASS 4/4] system -> surface | landing_dist=%.1f m (hysteresis < %.1f m)" % [
 						dist, exit_th
 					])
-					print("[Civitas114] ALL 4 ZOOM TRANSITION STAGES PASSED (0 bounce-backs, %.2f s elapsed)." % _zoom_test_elapsed)
+					if not _verify_zoom_to_mouse_all_layers():
+						get_tree().quit(1)
+						return
+					print("[Civitas114] ALL 4 ZOOM TRANSITION STAGES + 3-LAYER ZOOM-TO-MOUSE PASSED (0 bounce-backs, %.2f s elapsed)." % _zoom_test_elapsed)
 					get_tree().quit(0)
+
+
+func _verify_zoom_to_mouse_all_layers() -> bool:
+	var vp_size := get_viewport().get_visible_rect().size
+	var cursor := Vector2(vp_size.x * 0.74, vp_size.y * 0.34)
+	var checks := [
+		{"layer": "surface", "plane_y": 0.35},
+		{"layer": "system", "plane_y": 0.0},
+		{"layer": "galaxy", "plane_y": 0.0},
+	]
+	for chk in checks:
+		var lname: String = chk["layer"]
+		var plane_y: float = chk["plane_y"]
+		_switch_layer(lname)
+		var layer_cam: Camera3D = null
+		var focus_before := Vector3.ZERO
+		match lname:
+			"surface":
+				_cam_hud.apply_preset("hero", true)
+				layer_cam = _cam_hud.cam
+				focus_before = _cam_hud._current_focus
+			"system":
+				_system_layer.set_zoom_distance(PlanetarySystemLayerScript.DEFAULT_DIST, true)
+				layer_cam = _system_layer.cam
+				focus_before = _system_layer._current_focus
+			"galaxy":
+				_galaxy_layer.set_zoom_distance(GalaxyMapLayerScript.DEFAULT_DIST, true)
+				layer_cam = _galaxy_layer.cam
+				focus_before = _galaxy_layer._current_focus
+		var origin := layer_cam.project_ray_origin(cursor)
+		var dir := layer_cam.project_ray_normal(cursor)
+		var t_hit := (plane_y - origin.y) / dir.y
+		var anchor_world := origin + dir * t_hit
+		for _i in range(4):
+			var mb := InputEventMouseButton.new()
+			mb.button_index = MOUSE_BUTTON_WHEEL_UP
+			mb.pressed = true
+			mb.position = cursor
+			_unhandled_input(mb)
+		for _f in range(30):
+			match lname:
+				"surface": _cam_hud.update(0.016)
+				"system": _system_layer.update(0.016)
+				"galaxy": _galaxy_layer.update(0.016)
+		var focus_after := Vector3.ZERO
+		match lname:
+			"surface": focus_after = _cam_hud._current_focus
+			"system": focus_after = _system_layer._current_focus
+			"galaxy": focus_after = _galaxy_layer._current_focus
+		var after_screen := layer_cam.unproject_position(anchor_world)
+		var px_err := after_screen.distance_to(cursor)
+		var focus_shift := focus_after.distance_to(focus_before)
+		if focus_shift < 1.0 or px_err > 1.5:
+			push_error("[Civitas114] Zoom-to-Mouse FAILED on '%s': focus_shift=%.2f px_err=%.2f" % [lname, focus_shift, px_err])
+			return false
+		print("[Civitas114] [PASS Zoom-to-Mouse] %-7s | focus_shift=%.2f m | cursor_lock_err=%.3f px" % [lname, focus_shift, px_err])
+	return true
 
 
 func _parse_args() -> bool:

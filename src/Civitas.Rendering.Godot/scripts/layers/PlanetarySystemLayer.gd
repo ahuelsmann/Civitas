@@ -42,6 +42,9 @@ var _zoom_transition_locked: bool = false
 var _is_orbiting := false
 var _mouse_down_pos := Vector2.ZERO
 var _mouse_dragged := false
+var _zoom_anchor_active := false
+var _zoom_anchor_world := Vector3.ZERO
+var _zoom_anchor_ray_dir := Vector3.DOWN
 var _last_click_time_ms: int = 0
 var _last_click_id: String = ""
 
@@ -249,6 +252,7 @@ func set_zoom_transition_locked(locked: bool) -> void:
 func set_zoom_distance(dist: float, instant: bool = true) -> void:
 	_pending_enter_down = false
 	_pending_exit_up = false
+	_zoom_anchor_active = false
 	_target_dist = clampf(dist, COMFORTABLE_MIN_DIST, COMFORTABLE_MAX_DIST)
 	if instant:
 		_current_dist = _target_dist
@@ -262,7 +266,6 @@ func update(delta: float) -> void:
 	_update_planet_positions()
 
 	var t := clampf(delta * 8.0, 0.0, 1.0)
-	_current_focus = _current_focus.lerp(_target_focus, t)
 	_current_yaw = lerp_angle(_current_yaw, _target_yaw, t)
 	_current_pitch = lerpf(_current_pitch, _target_pitch, t)
 	var zoom_blend := 1.0 - exp(-10.0 * delta)
@@ -270,6 +273,21 @@ func update(delta: float) -> void:
 	var tgt_log := log(maxf(0.01, _target_dist))
 	var next_dist := exp(lerpf(cur_log, tgt_log, zoom_blend))
 	_current_dist = _target_dist if absf(next_dist - _target_dist) <= 1e-4 else next_dist
+	if _zoom_anchor_active and absf(_zoom_anchor_ray_dir.y) > 0.01:
+		var cos_p := cos(_current_pitch)
+		var offset_dir := Vector3(sin(_current_yaw) * cos_p, sin(_current_pitch), cos(_current_yaw) * cos_p)
+		var t_cur := (0.0 - (_current_focus.y + offset_dir.y * _current_dist)) / _zoom_anchor_ray_dir.y
+		if t_cur > 0.0:
+			var cur_cam_pos := _zoom_anchor_world - _zoom_anchor_ray_dir * t_cur
+			_current_focus = Vector3(
+				clampf(cur_cam_pos.x - offset_dir.x * _current_dist, -28.0, 28.0),
+				0.0,
+				clampf(cur_cam_pos.z - offset_dir.z * _current_dist, -28.0, 28.0)
+			)
+		if absf(_current_dist - _target_dist) <= 1e-3:
+			_zoom_anchor_active = false
+	else:
+		_current_focus = _current_focus.lerp(_target_focus, t)
 	_sync_camera()
 	_update_labels()
 
@@ -290,17 +308,9 @@ func handle_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			var min_allowed := COMFORTABLE_MIN_DIST if _zoom_transition_locked else ENTER_SURFACE_TARGET_MIN
-			_target_dist = clampf(_target_dist * 0.88, min_allowed, EXIT_GALAXY_TARGET_MAX)
-			_pending_exit_up = false
-			if not _zoom_transition_locked and _target_dist < COMFORTABLE_MIN_DIST:
-				_pending_enter_down = true
+			_zoom_toward_mouse(mb.position, 0.88)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			var max_allowed := COMFORTABLE_MAX_DIST if _zoom_transition_locked else EXIT_GALAXY_TARGET_MAX
-			_target_dist = clampf(_target_dist * 1.14, ENTER_SURFACE_TARGET_MIN, max_allowed)
-			_pending_enter_down = false
-			if not _zoom_transition_locked and _target_dist > COMFORTABLE_MAX_DIST:
-				_pending_exit_up = true
+			_zoom_toward_mouse(mb.position, 1.14)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_mouse_down_pos = mb.position
@@ -317,8 +327,51 @@ func handle_input(event: InputEvent) -> void:
 		if _is_orbiting and mm.position.distance_to(_mouse_down_pos) > 5.0:
 			_mouse_dragged = true
 		if _is_orbiting:
+			_zoom_anchor_active = false
 			_target_yaw -= mm.relative.x * 0.0052
 			_target_pitch = clampf(_target_pitch + mm.relative.y * 0.0046, 0.16, 1.28)
+
+
+func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
+	var old_dist := _target_dist
+	var min_allowed := COMFORTABLE_MIN_DIST if _zoom_transition_locked else ENTER_SURFACE_TARGET_MIN
+	var max_allowed := COMFORTABLE_MAX_DIST if _zoom_transition_locked else EXIT_GALAXY_TARGET_MAX
+	var new_dist := clampf(old_dist * zoom_factor, min_allowed, max_allowed)
+	if zoom_factor < 1.0:
+		_pending_exit_up = false
+		if not _zoom_transition_locked and new_dist < COMFORTABLE_MIN_DIST:
+			_pending_enter_down = true
+	else:
+		_pending_enter_down = false
+		if not _zoom_transition_locked and new_dist > COMFORTABLE_MAX_DIST:
+			_pending_exit_up = true
+	if absf(new_dist - old_dist) < 0.001:
+		return
+	_target_dist = new_dist
+	if cam == null:
+		return
+	var origin := cam.project_ray_origin(screen_pos)
+	var ray_dir := cam.project_ray_normal(screen_pos)
+	if ray_dir.y > -0.01:
+		return
+	var t_hit := (0.0 - origin.y) / ray_dir.y
+	if t_hit <= 0.0:
+		return
+	var anchor_world := origin + ray_dir * t_hit
+	_zoom_anchor_active = true
+	_zoom_anchor_world = anchor_world
+	_zoom_anchor_ray_dir = ray_dir
+
+	var cos_p := cos(_target_pitch)
+	var offset_dir := Vector3(sin(_target_yaw) * cos_p, sin(_target_pitch), cos(_target_yaw) * cos_p)
+	var t_new := (0.0 - (_target_focus.y + offset_dir.y * new_dist)) / ray_dir.y
+	if t_new > 0.0:
+		var new_cam_pos := anchor_world - ray_dir * t_new
+		_target_focus = Vector3(
+			clampf(new_cam_pos.x - offset_dir.x * new_dist, -28.0, 28.0),
+			0.0,
+			clampf(new_cam_pos.z - offset_dir.z * new_dist, -28.0, 28.0)
+		)
 
 
 func get_zoom_telemetry() -> Dictionary:

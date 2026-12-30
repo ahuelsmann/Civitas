@@ -136,6 +136,10 @@ var _is_orbiting := false
 var _is_panning := false
 var _mouse_down_pos := Vector2.ZERO
 var _mouse_dragged := false
+var _zoom_anchor_active := false
+var _zoom_anchor_world := Vector3.ZERO
+var _zoom_anchor_ray_dir := Vector3.DOWN
+var _zoom_anchor_plane_y: float = 0.35
 var _selected_tile: Dictionary = {}
 var on_hex_selected: Callable
 var on_zoom_exit_up: Callable
@@ -219,6 +223,7 @@ func get_landing_from_system_dist() -> float:
 
 func set_zoom_distance(dist: float, instant: bool = true) -> void:
 	_pending_exit_up = false
+	_zoom_anchor_active = false
 	_target_dist = clampf(dist, _min_dist, _max_dist)
 	if instant:
 		_current_dist = _target_dist
@@ -252,6 +257,7 @@ func apply_preset(preset_name: String, instant: bool = false) -> void:
 	_target_focus = tgt
 	_target_dist = clampf(offset.length(), _min_dist, _max_dist)
 	_pending_exit_up = false
+	_zoom_anchor_active = false
 	_target_yaw = atan2(offset.x, offset.z)
 	_target_pitch = clampf(asin(clampf(offset.y / maxf(_target_dist, 0.01), -0.98, 0.98)), 0.18, 1.38)
 	_target_fov = float(p.get("fov", 38.5))
@@ -269,7 +275,6 @@ func update(delta: float) -> void:
 	_handle_keyboard_pan(delta)
 
 	var t := clampf(delta * 8.5, 0.0, 1.0)
-	_current_focus = _current_focus.lerp(_target_focus, t)
 	_current_yaw = lerp_angle(_current_yaw, _target_yaw, t)
 	_current_pitch = lerpf(_current_pitch, _target_pitch, t)
 	var zoom_blend := 1.0 - exp(-10.0 * delta)
@@ -277,6 +282,21 @@ func update(delta: float) -> void:
 	var tgt_log := log(maxf(0.01, _target_dist))
 	var next_dist := exp(lerpf(cur_log, tgt_log, zoom_blend))
 	_current_dist = _target_dist if absf(next_dist - _target_dist) <= 1e-4 else next_dist
+	if _zoom_anchor_active and absf(_zoom_anchor_ray_dir.y) > 0.01:
+		var cos_p := cos(_current_pitch)
+		var offset_dir := Vector3(sin(_current_yaw) * cos_p, sin(_current_pitch), cos(_current_yaw) * cos_p)
+		var t_cur := (_zoom_anchor_plane_y - (_current_focus.y + offset_dir.y * _current_dist)) / _zoom_anchor_ray_dir.y
+		if t_cur > 0.0:
+			var cur_cam_pos := _zoom_anchor_world - _zoom_anchor_ray_dir * t_cur
+			_current_focus = Vector3(
+				clampf(cur_cam_pos.x - offset_dir.x * _current_dist, -_pan_limit_x, _pan_limit_x),
+				_current_focus.y,
+				clampf(cur_cam_pos.z - offset_dir.z * _current_dist, -_pan_limit_z, _pan_limit_z)
+			)
+		if absf(_current_dist - _target_dist) <= 1e-3:
+			_zoom_anchor_active = false
+	else:
+		_current_focus = _current_focus.lerp(_target_focus, t)
 	_current_fov = lerpf(_current_fov, _target_fov, t)
 	_sync_camera()
 
@@ -384,9 +404,11 @@ func handle_input(event: InputEvent) -> void:
 		if (_is_orbiting or _is_panning) and mm.position.distance_to(_mouse_down_pos) > 5.0:
 			_mouse_dragged = true
 		if _is_orbiting:
+			_zoom_anchor_active = false
 			_target_yaw -= mm.relative.x * 0.0055
 			_target_pitch = clampf(_target_pitch + mm.relative.y * 0.0048, 0.20, 1.38)
 		elif _is_panning:
+			_zoom_anchor_active = false
 			var pan_scale := _target_dist * 0.0014
 			var right := Vector3(cos(_current_yaw), 0.0, -sin(_current_yaw))
 			var fwd := Vector3(-sin(_current_yaw), 0.0, -cos(_current_yaw))
@@ -405,6 +427,7 @@ func _handle_keyboard_pan(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 		move_dir.x += 1.0
 	if move_dir.length_squared() > 0.001:
+		_zoom_anchor_active = false
 		move_dir = move_dir.normalized()
 		var speed := _target_dist * 0.45 * delta
 		var right := Vector3(cos(_current_yaw), 0.0, -sin(_current_yaw))
@@ -460,29 +483,33 @@ func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
 	_target_dist = new_dist
 	if cam == null:
 		return
-	# Raycast mouse cursor onto ground plane (Y = 0.35) BEFORE & AFTER applying zoom step
-	# so zooming in dives smoothly directly into the exact hex/mountain/pond under the cursor!
-	var saved_xform := cam.global_transform
-	var saved_fov := cam.fov
+	# Pixel-locked analytical Zoom-to-Mouse:
+	# Intersect the untouched live camera ray at screen_pos with ground plane Y=0.35,
+	# then solve the exact focus point that keeps anchor_world glued to screen_pos at new_dist.
+	var origin := cam.project_ray_origin(screen_pos)
+	var ray_dir := cam.project_ray_normal(screen_pos)
+	if ray_dir.y > -0.01:
+		return
+	var plane_y := 0.35
+	var t_hit := (plane_y - origin.y) / ray_dir.y
+	if t_hit <= 0.0:
+		return
+	var anchor_world := origin + ray_dir * t_hit
+	_zoom_anchor_active = true
+	_zoom_anchor_world = anchor_world
+	_zoom_anchor_ray_dir = ray_dir
+	_zoom_anchor_plane_y = plane_y
+
 	var cos_p := cos(_target_pitch)
 	var offset_dir := Vector3(sin(_target_yaw) * cos_p, sin(_target_pitch), cos(_target_yaw) * cos_p)
-
-	cam.position = _target_focus + offset_dir * old_dist
-	cam.fov = _target_fov
-	cam.look_at(_target_focus, Vector3.UP)
-	var hit_before := _raycast_ground(screen_pos, 0.35)
-
-	cam.position = _target_focus + offset_dir * new_dist
-	cam.look_at(_target_focus, Vector3.UP)
-	var hit_after := _raycast_ground(screen_pos, 0.35)
-
-	cam.global_transform = saved_xform
-	cam.fov = saved_fov
-
-	if not hit_before.is_empty() and not hit_after.is_empty():
-		var delta_xz: Vector3 = (hit_before["pos"] as Vector3) - (hit_after["pos"] as Vector3)
-		delta_xz.y = 0.0
-		_target_focus += delta_xz
+	var t_new := (plane_y - (_target_focus.y + offset_dir.y * new_dist)) / ray_dir.y
+	if t_new > 0.0:
+		var new_cam_pos := anchor_world - ray_dir * t_new
+		_target_focus = Vector3(
+			new_cam_pos.x - offset_dir.x * new_dist,
+			_target_focus.y,
+			new_cam_pos.z - offset_dir.z * new_dist
+		)
 		_clamp_focus()
 
 
