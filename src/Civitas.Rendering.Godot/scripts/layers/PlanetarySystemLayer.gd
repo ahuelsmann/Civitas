@@ -265,6 +265,20 @@ func handle_input(event: InputEvent) -> void:
 			_target_pitch = clampf(_target_pitch + mm.relative.y * 0.0046, 0.16, 1.28)
 
 
+func get_zoom_telemetry() -> Dictionary:
+	var min_d := 16.0
+	var max_d := 96.0
+	var pct := clampf((1.0 - (_current_dist - min_d) / (max_d - min_d)) * 100.0, 0.0, 100.0)
+	var tier := "Planeten-Orbit" if pct >= 70.0 else ("Inneres System" if pct >= 35.0 else "Sektor-Übersicht")
+	return {
+		"dist": _current_dist,
+		"min_dist": min_d,
+		"max_dist": max_d,
+		"pct": pct,
+		"tier": tier,
+	}
+
+
 func cleanup() -> void:
 	_clear_system_nodes()
 	if is_instance_valid(world_env):

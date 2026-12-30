@@ -15,14 +15,17 @@ const NO_SHADOW_BATCH_KEYS := {
 	"wheat_stalk": true,
 	"flower_warm": true,
 	"flower_pink": true,
+	"flower_lavender": true,
 	"fern": true,
 	"reed": true,
 	"lilypad": true,
+	"vine_trellis": true,
 }
 
 var foliage_materials: Array[ShaderMaterial] = []
 var wheat_material: ShaderMaterial
 
+var _loader_ref: BlueprintLoader
 var _tex_cache: Dictionary = {}
 var _mat_cache: Dictionary = {}
 var _glb_parts_cache: Dictionary = {}
@@ -37,6 +40,7 @@ var _bunny_hops: Array[Dictionary] = []
 
 
 func build(parent: Node3D, loader: BlueprintLoader) -> void:
+	_loader_ref = loader
 	_build_materials(loader)
 	_populate_all_tiles(loader)
 	_flush_multimeshes(parent, loader)
@@ -53,6 +57,8 @@ func restore_leckerbissen_materials(parent: Node3D) -> void:
 		Color(0.42, 0.15, 0.04), Color(0.84, 0.44, 0.07), Color(0.98, 0.78, 0.18), Color(1.00, 0.90, 0.48))
 	_reset_foliage(_mat_cache.get("cherry_leaf"), leck_foliage,
 		Color(0.58, 0.24, 0.36), Color(0.88, 0.52, 0.64), Color(0.99, 0.86, 0.90), Color(1.00, 0.95, 0.96))
+	_reset_foliage(_mat_cache.get("maple_leaf"), leck_foliage,
+		Color(0.46, 0.08, 0.08), Color(0.78, 0.16, 0.12), Color(0.96, 0.38, 0.16), Color(1.00, 0.72, 0.36))
 	_reset_foliage(_mat_cache.get("pine_leaf"), leck_foliage,
 		Color(0.02, 0.11, 0.09), Color(0.06, 0.24, 0.14), Color(0.17, 0.38, 0.18), Color(0.76, 0.86, 0.55))
 	_reset_foliage(_mat_cache.get("jungle_leaf"), leck_foliage,
@@ -73,6 +79,7 @@ func restore_leckerbissen_materials(parent: Node3D) -> void:
 	_reset_prop(_mat_cache.get("vine_burgundy"), Color(0.22, 0.12, 0.16), Color(0.50, 0.12, 0.28), 0.56, 0.0, 0.0)
 	_reset_prop(_mat_cache.get("flower_warm"), Color(0.18, 0.46, 0.14), Color(0.98, 0.80, 0.20), 0.62, 0.0, 0.0)
 	_reset_prop(_mat_cache.get("flower_pink"), Color(0.16, 0.44, 0.15), Color(0.92, 0.36, 0.66), 0.62, 0.0, 0.0)
+	_reset_prop(_mat_cache.get("flower_lavender"), Color(0.22, 0.36, 0.24), Color(0.58, 0.34, 0.92), 0.68, 0.0, 0.0)
 	_reset_prop(_mat_cache.get("gold_crystal"), Color(0.86, 0.62, 0.12), Color(1.00, 0.86, 0.28), 0.20, 0.92, 0.35)
 	_reset_prop(_mat_cache.get("marble_rock"), Color(0.76, 0.78, 0.80), Color(0.96, 0.96, 0.95), 0.48, 0.0, 0.0)
 	_reset_prop(_mat_cache.get("copper_rock"), Color(0.46, 0.24, 0.16), Color(0.76, 0.44, 0.24), 0.52, 0.35, 0.05)
@@ -131,18 +138,24 @@ func update(elapsed_time: float) -> void:
 			var spd: float = bn["speed"]
 			var rad: float = bn["radius"]
 			var ang := ph + elapsed_time * spd
-			var hop := absf(sin(elapsed_time * 3.8 + ph * 2.1))
-			var hop_y := pow(hop, 1.4) * 0.14
+			var hop_phase := elapsed_time * 4.2 + ph * 2.1
+			var hop := absf(sin(hop_phase))
+			var hop_y := pow(hop, 1.35) * 0.15
+			var hop_pitch := -cos(hop_phase) * 0.12 * signf(sin(hop_phase))
 			var x := center.x + cos(ang) * rad
 			var z := center.z + sin(ang) * rad
+			var ground_y := _loader_ref.terrain_height(x, z) if _loader_ref else center.y
+			# Velocity tangent (vx, vz): sculpted animal_bunny.glb nose/eyes face +Z, tail faces -Z,
+			# so yaw = atan2(vx, vz) aligns +Z strictly FORWARD along the hop trajectory!
 			var vx := -sin(ang) * rad
 			var vz := cos(ang) * rad
-			var xf := Transform3D(Basis.from_euler(Vector3(0.0, atan2(vx, vz), 0.0)).scaled(Vector3.ONE * float(bn["scale"])), Vector3(x, center.y + hop_y, z))
+			var xf := Transform3D(Basis.from_euler(Vector3(hop_pitch, atan2(vx, vz), 0.0)).scaled(Vector3.ONE * float(bn["scale"])), Vector3(x, ground_y + hop_y, z))
 			for part in _bunny_mms:
 				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
 
 
 func cleanup() -> void:
+	_loader_ref = null
 	_tex_cache.clear()
 	_mat_cache.clear()
 	_glb_parts_cache.clear()
@@ -251,6 +264,10 @@ func _build_materials(loader: BlueprintLoader) -> void:
 		tex_birch,
 		Color(0.58, 0.24, 0.36), Color(0.88, 0.52, 0.64), Color(0.99, 0.86, 0.90), Color(1.00, 0.95, 0.96)
 	)
+	_mat_cache["maple_leaf"] = _make_foliage_mat(
+		tex_oak,
+		Color(0.46, 0.08, 0.08), Color(0.78, 0.16, 0.12), Color(0.96, 0.38, 0.16), Color(1.00, 0.72, 0.36)
+	)
 	_mat_cache["pine_leaf"] = _make_foliage_mat(
 		tex_pine,
 		Color(0.02, 0.11, 0.09), Color(0.06, 0.24, 0.14), Color(0.17, 0.38, 0.18), Color(0.76, 0.86, 0.55)
@@ -275,6 +292,7 @@ func _build_materials(loader: BlueprintLoader) -> void:
 	_mat_cache["vine_burgundy"] = _make_prop_mat(Color(0.22, 0.12, 0.16), Color(0.50, 0.12, 0.28), 0.56, 0.0, 0.0, 0.015)
 	_mat_cache["flower_warm"] = _make_prop_mat(Color(0.18, 0.46, 0.14), Color(0.98, 0.80, 0.20), 0.62, 0.0, 0.0, 0.02)
 	_mat_cache["flower_pink"] = _make_prop_mat(Color(0.16, 0.44, 0.15), Color(0.92, 0.36, 0.66), 0.62, 0.0, 0.0, 0.02)
+	_mat_cache["flower_lavender"] = _make_prop_mat(Color(0.22, 0.38, 0.24), Color(0.58, 0.34, 0.92), 0.68, 0.0, 0.0, 0.02)
 	_mat_cache["gold_crystal"] = _make_prop_mat(Color(0.86, 0.62, 0.12), Color(1.00, 0.86, 0.28), 0.20, 0.92, 0.35, 0.0)
 	_mat_cache["marble_rock"] = _make_prop_mat(Color(0.76, 0.78, 0.80), Color(0.96, 0.96, 0.95), 0.48, 0.0, 0.0, 0.0)
 	_mat_cache["copper_rock"] = _make_prop_mat(Color(0.46, 0.24, 0.16), Color(0.76, 0.44, 0.24), 0.52, 0.35, 0.05, 0.0)
@@ -328,6 +346,10 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 				_populate_overlapping_forest(rng, loader, cx, cz, "birch", tree_count, 0.70, 1.18, true)
 			"cherryBlossomGrove":
 				_populate_cherry_blossom_grove(rng, loader, cx, cz, tree_count)
+			"crimsonMapleGrove":
+				_populate_crimson_maple_grove(rng, loader, cx, cz, tree_count)
+			"lavenderMeadow":
+				_populate_lavender_meadow(rng, loader, cx, cz, flower_count)
 			"pineTaiga":
 				if (not is_large) and q == 3 and r == 0:
 					_populate_alpine_pine_foothills(rng, loader, cx, cz)
@@ -444,7 +466,6 @@ func _populate_overlapping_forest(
 # --- Wild Cherry-Blossom Spring Groves (Pure Tiny Glade Magic!) ---
 func _populate_cherry_blossom_grove(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
 	var s_oak_a := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
-	var s_oak_b := _glb_norm_scale(loader, "biome-oak-tree-b", 1.0)
 	var s_fb := _glb_norm_scale(loader, "biome-wildflower-b", 1.0)
 
 	var placed: Array[Vector2] = []
@@ -472,12 +493,10 @@ func _populate_cherry_blossom_grove(rng: RandomNumberGenerator, loader: Blueprin
 
 		var core_t := 1.0 - clampf(rad / 2.55, 0.0, 1.0)
 		var target_h := rng.randf_range(0.72, 1.20) * lerpf(0.84, 1.14, core_t)
-		var is_a := (placed.size() % 2 == 0)
-		var asset_id := "biome-oak-tree-a" if is_a else "biome-oak-tree-b"
-		var sc := target_h * (s_oak_a if is_a else s_oak_b)
+		var sc := target_h * s_oak_a
 		_queue_prop(
-			"cherry_%d" % (placed.size() % 2),
-			asset_id,
+			"cherry_0",
+			"biome-oak-tree-a",
 			_make_xform(Vector3(px, py - 0.03, pz), rng.randf_range(0.0, TAU), Vector3(sc, sc * rng.randf_range(0.92, 1.08), sc)),
 			{"leaf": _mat_cache["cherry_leaf"], "bark": _mat_cache["bark_birch"]}
 		)
@@ -494,6 +513,85 @@ func _populate_cherry_blossom_grove(rng: RandomNumberGenerator, loader: Blueprin
 		if py < 0.15:
 			continue
 		_queue_prop("flower_pink", "biome-wildflower-b", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.16, 0.26) * s_fb)), {"*": _mat_cache["flower_pink"]})
+
+
+# --- Crimson Maple Autumn Groves (Civitas #117 Micro-Variation #1) ---
+func _populate_crimson_maple_grove(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+	var s_oak_a := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
+	var s_fa := _glb_norm_scale(loader, "biome-wildflower-a", 1.0)
+
+	var placed: Array[Vector2] = []
+	for _i in range(count * 10):
+		if placed.size() >= count:
+			break
+		var ang := rng.randf_range(0.0, TAU)
+		var max_r := 2.40 + 0.30 * sin(ang * 3.0 + cx)
+		var rad := sqrt(rng.randf()) * max_r
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.85:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.14 or py > 2.45:
+			continue
+		var ok := true
+		for prev in placed:
+			if prev.distance_to(Vector2(px, pz)) < 0.48:
+				ok = false
+				break
+		if not ok:
+			continue
+		placed.append(Vector2(px, pz))
+
+		var core_t := 1.0 - clampf(rad / 2.55, 0.0, 1.0)
+		var target_h := rng.randf_range(0.74, 1.24) * lerpf(0.84, 1.14, core_t)
+		var sc := target_h * s_oak_a
+		_queue_prop(
+			"maple_0",
+			"biome-oak-tree-a",
+			_make_xform(Vector3(px, py - 0.03, pz), rng.randf_range(0.0, TAU), Vector3(sc, sc * rng.randf_range(0.92, 1.10), sc)),
+			{"leaf": _mat_cache["maple_leaf"], "bark": _mat_cache["bark_oak"]}
+		)
+
+	# Warm golden-amber fallen-leaf ground accents
+	for _fl in range(18):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := sqrt(rng.randf()) * 2.25
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.78:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.15:
+			continue
+		_queue_prop("flower_warm", "biome-wildflower-a", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.15, 0.24) * s_fa)), {"*": _mat_cache["flower_warm"]})
+
+
+# --- Fragrant Lavender Meadows (Civitas #117 Micro-Variation #2) ---
+func _populate_lavender_meadow(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+	var s_fb := _glb_norm_scale(loader, "biome-wildflower-b", 1.0)
+	var s_fa := _glb_norm_scale(loader, "biome-wildflower-a", 1.0)
+	var row_angle := rng.randf_range(-0.4, 0.4)
+	var cos_a := cos(row_angle)
+	var sin_a := sin(row_angle)
+	for i in range(count):
+		var u := rng.randf_range(-2.15, 2.15)
+		var row_idx := float(i % 7) - 3.0
+		var v := row_idx * 0.62 + rng.randf_range(-0.18, 0.18)
+		if Vector2(u, v).length() > 2.42:
+			continue
+		var px := cx + u * cos_a - v * sin_a
+		var pz := cz + u * sin_a + v * cos_a
+		if loader.distance_to_river(px, pz) < 0.80:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.15:
+			continue
+		var target_h := rng.randf_range(0.20, 0.34)
+		if i % 6 == 0:
+			_queue_prop("flower_pink", "biome-wildflower-b", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (target_h * 0.85 * s_fa)), {"*": _mat_cache["flower_pink"]})
+		else:
+			_queue_prop("flower_lavender", "biome-wildflower-b", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3(target_h * 1.15, target_h * 1.20, target_h * 1.15) * s_fb), {"*": _mat_cache["flower_lavender"]})
 
 
 func _populate_alpine_pine_foothills(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -571,24 +669,24 @@ func _populate_curved_vineyard_terraces(rng: RandomNumberGenerator, loader: Blue
 	var s_boulder := _glb_norm_scale(loader, "biome-boulder-stylized-a", 1.0)
 
 	var pivot := Vector2(cx + 0.55, cz - 2.35)
-	var row_radii: Array[float] = [1.02, 1.56, 2.10, 2.64, 3.18]
+	var row_radii: Array[float] = [0.96, 1.48, 2.00, 2.52, 3.04]
 	for ri in range(row_radii.size()):
 		var r_arc := row_radii[ri]
-		var steps := 11 + ri * 3
+		var steps := 12 + ri * 3
 		for si in range(steps):
 			var t := float(si) / float(steps - 1)
-			var ang := lerpf(0.70, 2.44, t)
-			var px := pivot.x + cos(ang) * r_arc + rng.randf_range(-0.05, 0.05)
-			var pz := pivot.y + sin(ang) * r_arc + rng.randf_range(-0.05, 0.05)
+			var ang := lerpf(0.68, 2.46, t)
+			var px := pivot.x + cos(ang) * r_arc + rng.randf_range(-0.04, 0.04)
+			var pz := pivot.y + sin(ang) * r_arc + rng.randf_range(-0.04, 0.04)
 			if Vector2(px - cx, pz - cz).length() > 2.42:
 				continue
 			var py := loader.terrain_height(px, pz)
 			if py < 0.22:
 				continue
 			var tangent_yaw := ang + PI * 0.5
-			var sc := rng.randf_range(0.30, 0.44) * s_vine
-			var xf := _make_xform(Vector3(px, py - 0.02, pz), tangent_yaw, Vector3(sc * 1.25, sc, sc))
-			var mat_key := "vine_burgundy" if ((si + ri) % 3 == 0) else "vine_green"
+			var sc := rng.randf_range(0.32, 0.46) * s_vine
+			var xf := _make_xform(Vector3(px, py - 0.02, pz), tangent_yaw, Vector3(sc * 1.30, sc * 1.08, sc))
+			var mat_key := "vine_burgundy" if ((si + ri) % 2 == 0) else "vine_green"
 			_queue_prop(mat_key, "biome-grapevine", xf, {"*": _mat_cache[mat_key]})
 
 	for _r in range(3):
@@ -748,17 +846,22 @@ func _populate_glacial_lake(rng: RandomNumberGenerator, loader: BlueprintLoader,
 
 func _populate_alpine_mountain_accents(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
 	var s_bm := _glb_norm_scale(loader, "biome-boulder-mossy", 1.0)
-	for _i in range(7):
-		var ang := rng.randf_range(0.0, TAU)
-		var rad := rng.randf_range(1.80, 2.75)
+	var s_ba := _glb_norm_scale(loader, "biome-boulder-stylized-a", 1.0)
+	for i in range(11):
+		var ang := (float(i) / 11.0) * TAU + rng.randf_range(-0.22, 0.22)
+		var rad := rng.randf_range(1.55, 2.85)
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		if loader.distance_to_river(px, pz) < 0.65:
 			continue
 		var py := loader.terrain_height(px, pz)
-		if py < 0.25 or py > 1.95:
+		if py < 0.25 or py > 2.25:
 			continue
-		_queue_prop("boulder_mossy", "biome-boulder-mossy", _make_xform(Vector3(px, py - 0.06, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.28, 0.48) * s_bm)))
+		if i % 2 == 0:
+			_queue_prop("boulder_mossy", "biome-boulder-mossy", _make_xform(Vector3(px, py - 0.06, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.28, 0.52) * s_bm)))
+		else:
+			# Rocky scree boulders tucked around the snow-peak bases
+			_queue_prop("boulder_a", "biome-boulder-stylized-a", _make_xform(Vector3(px, py - 0.05, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.20, 0.38) * s_ba)))
 
 
 func _populate_crystal_pond(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -1065,9 +1168,9 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 		rng.seed = 2026115
 		if not bunny_parts.is_empty():
 			for tile in loader.tiles:
-				if tile["biome"] != "wildflowerMeadow":
+				if tile["biome"] != "wildflowerMeadow" and tile["biome"] != "lavenderMeadow":
 					continue
-				if bunny_idx >= 12:
+				if bunny_idx >= 14:
 					break
 				var mx := float(tile["cx"])
 				var mz := float(tile["cz"])

@@ -165,6 +165,47 @@ func apply_profile_to_shaders(
 		wheat_mat.set_shader_parameter("cloud_drift_speed", cloud_spd)
 
 
+func set_time_of_day(mode: String) -> void:
+	var norm := mode.strip_edges().to_lower()
+	if not is_instance_valid(sun) or not is_instance_valid(world_env) or world_env.environment == null:
+		return
+	var env := world_env.environment
+	var sm: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial if (env.sky and env.sky.sky_material is ProceduralSkyMaterial) else null
+	if norm == "sunset":
+		sun.rotation_degrees = Vector3(-16.0, 118.0, 0.0)
+		sun.light_color = Color(1.00, 0.58, 0.34)
+		sun.light_energy = 1.92
+		if is_instance_valid(sky_fill):
+			sky_fill.light_color = Color(0.44, 0.34, 0.78)
+			sky_fill.light_energy = 0.42
+		env.fog_light_color = Color(0.90, 0.54, 0.40)
+		if sm:
+			sm.sky_top_color = Color(0.18, 0.16, 0.44)
+			sm.sky_horizon_color = Color(0.98, 0.54, 0.34)
+	elif norm == "night":
+		sun.rotation_degrees = Vector3(-38.0, 152.0, 0.0)
+		sun.light_color = Color(0.56, 0.72, 1.00)
+		sun.light_energy = 0.78
+		if is_instance_valid(sky_fill):
+			sky_fill.light_color = Color(0.18, 0.28, 0.56)
+			sky_fill.light_energy = 0.32
+		env.fog_light_color = Color(0.08, 0.14, 0.26)
+		if sm:
+			sm.sky_top_color = Color(0.02, 0.04, 0.11)
+			sm.sky_horizon_color = Color(0.09, 0.16, 0.30)
+	else:
+		sun.rotation_degrees = Vector3(-26.0, 142.0, 0.0)
+		sun.light_color = Color(1.0, 0.91, 0.74)
+		sun.light_energy = 1.65
+		if is_instance_valid(sky_fill):
+			sky_fill.light_color = Color(0.32, 0.42, 0.60)
+			sky_fill.light_energy = 0.36
+		env.fog_light_color = Color(0.78, 0.84, 0.90)
+		if sm:
+			sm.sky_top_color = Color(0.16, 0.42, 0.78)
+			sm.sky_horizon_color = Color(0.86, 0.84, 0.76)
+
+
 func detach() -> void:
 	if is_instance_valid(sun):
 		if sun.get_parent() == null:

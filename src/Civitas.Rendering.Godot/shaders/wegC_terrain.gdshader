@@ -154,10 +154,14 @@ void fragment() {
 	if (w_rock > 0.005) {
 		float legacy_mesa = smoothstep(7.2, 11.0, wp_xz.x) * smoothstep(-8.4, -5.0, wp_xz.y) * smoothstep(-0.6, -3.5, wp_xz.y);
 		float mesa_t = (board_size.x > 6.0) ? clamp(COLOR.b, 0.0, 1.0) : legacy_mesa;
-		float strata = 0.5 + 0.5 * sin(v_world_pos.y * 5.2 + macro_p * 3.0);
-		vec3 slate_lo = mix(vec3(0.115, 0.128, 0.225), vec3(0.125, 0.095, 0.255), exoplanet_mix);
-		vec3 slate_hi = mix(vec3(0.335, 0.320, 0.405), vec3(0.325, 0.285, 0.465), exoplanet_mix);
-		vec3 alpine_stone = mix(slate_lo, slate_hi, clamp(COLOR.r * 0.65 + strata * 0.22 + v_world_nrm.y * 0.24, 0.0, 1.0));
+		float strata = 0.5 + 0.5 * sin(v_world_pos.y * 5.6 + macro_p * 3.2);
+		float ridge_crest = smoothstep(0.42, 0.78, COLOR.r) * smoothstep(1.2, 3.8, v_world_pos.y);
+		vec3 slate_lo = mix(vec3(0.095, 0.110, 0.210), vec3(0.110, 0.085, 0.245), exoplanet_mix);
+		vec3 slate_hi = mix(vec3(0.365, 0.352, 0.435), vec3(0.355, 0.310, 0.495), exoplanet_mix);
+		vec3 alpine_stone = mix(slate_lo, slate_hi, clamp(COLOR.r * 0.62 + strata * 0.24 + v_world_nrm.y * 0.26, 0.0, 1.0));
+		// Crisp frost-dusted alpine ridge contrast near snow line
+		vec3 frost_rim = mix(vec3(0.84, 0.88, 0.96), vec3(0.58, 0.90, 0.98), exoplanet_mix);
+		alpine_stone = mix(alpine_stone, frost_rim, ridge_crest * smoothstep(0.32, 0.66, v_world_nrm.y) * 0.36);
 		vec3 mesa_lo = mix(vec3(0.390, 0.118, 0.058), vec3(0.420, 0.135, 0.205), exoplanet_mix);
 		vec3 mesa_hi = mix(vec3(0.665, 0.275, 0.135), vec3(0.720, 0.335, 0.345), exoplanet_mix);
 		vec3 mesa_stone = mix(mesa_lo, mesa_hi, clamp(strata * 0.55 + macro_p * 0.45, 0.0, 1.0));
@@ -166,11 +170,11 @@ void fragment() {
 	}
 	// 4. Crisp Luminous Snow Caps (Earth) <-> Glowing Ice-Cyan Crystalline Peaks (Exoplanet)
 	if (w_snow > 0.005) {
-		vec3 snow_shadow = mix(vec3(0.56, 0.66, 0.86), vec3(0.28, 0.66, 0.86), exoplanet_mix);
-		vec3 snow_sun = mix(vec3(0.95, 0.96, 0.99), vec3(0.72, 0.97, 1.00), exoplanet_mix);
-		vec3 s_col = mix(snow_shadow, snow_sun, smoothstep(0.40, 0.85, v_world_nrm.y)) * (0.97 + 0.03 * medium_p);
+		vec3 snow_shadow = mix(vec3(0.48, 0.60, 0.84), vec3(0.24, 0.62, 0.86), exoplanet_mix);
+		vec3 snow_sun = mix(vec3(0.98, 0.98, 1.00), vec3(0.78, 0.98, 1.00), exoplanet_mix);
+		vec3 s_col = mix(snow_shadow, snow_sun, smoothstep(0.32, 0.72, v_world_nrm.y)) * (0.97 + 0.03 * medium_p);
 		albedo += s_col * w_snow;
-		rough  += 0.48 * w_snow;
+		rough  += 0.44 * w_snow;
 	}
 	// 5. Soft Cream-Gold Dunes (Earth) <-> Warm Ochre-Rose Dunes (Exoplanet)
 	if (w_sand > 0.005) {

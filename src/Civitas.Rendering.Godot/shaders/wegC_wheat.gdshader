@@ -4,6 +4,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
 // Civitas #115 Weg C — Rich Warm Honey-Gold Swaying Wheat (Matte-Velvet Stylized)
 uniform vec3 stalk_base : source_color = vec3(0.72, 0.50, 0.16);
 uniform vec3 ear_gold   : source_color = vec3(0.98, 0.82, 0.32);
+uniform vec3 ear_tip    : source_color = vec3(1.00, 0.94, 0.58);
 uniform float wind_amp = 0.075;
 uniform float cloud_shadow_opacity : hint_range(0.0, 0.7) = 0.14;
 uniform float cloud_drift_speed : hint_range(0.0, 2.0) = 0.24;
@@ -41,7 +42,9 @@ void vertex() {
 
 void fragment() {
 	float var = 0.90 + 0.20 * sin(v_world_pos.x * 2.8 + v_world_pos.z * 2.4);
-	vec3 col = mix(stalk_base, ear_gold, smoothstep(0.15, 0.85, v_h)) * var;
+	vec3 col = mix(stalk_base, ear_gold, smoothstep(0.14, 0.76, v_h));
+	float tip_mask = smoothstep(0.66, 0.98, v_h);
+	col = mix(col, ear_tip, tip_mask * 0.72) * var;
 
 	float cloud_shade = 1.0;
 	if (cloud_shadow_opacity > 0.001) {
@@ -50,7 +53,8 @@ void fragment() {
 		cloud_shade = 1.0 - smoothstep(0.48, 0.78, cn) * cloud_shadow_opacity;
 	}
 
-	ALBEDO = clamp(col * cloud_shade, vec3(0.05), vec3(0.98));
-	ROUGHNESS = 0.78;
-	SPECULAR = 0.16;
+	ALBEDO = clamp(col * cloud_shade, vec3(0.05), vec3(0.99));
+	EMISSION = ear_tip * tip_mask * 0.06 * cloud_shade;
+	ROUGHNESS = 0.74;
+	SPECULAR = 0.18;
 }

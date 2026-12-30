@@ -178,6 +178,20 @@ func handle_input(event: InputEvent) -> void:
 			_target_focus.z = clampf(_target_focus.z, -24.0, 24.0)
 
 
+func get_zoom_telemetry() -> Dictionary:
+	var min_d := 28.0
+	var max_d := 128.0
+	var pct := clampf((1.0 - (_current_dist - min_d) / (max_d - min_d)) * 100.0, 0.0, 100.0)
+	var tier := "Sternen-Cluster" if pct >= 70.0 else ("Spiralarm" if pct >= 35.0 else "Galaxie-Totale")
+	return {
+		"dist": _current_dist,
+		"min_dist": min_d,
+		"max_dist": max_d,
+		"pct": pct,
+		"tier": tier,
+	}
+
+
 func cleanup() -> void:
 	_system_nodes.clear()
 	systems_by_id.clear()

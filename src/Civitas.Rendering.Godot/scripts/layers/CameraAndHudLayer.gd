@@ -141,6 +141,19 @@ func refresh_hud() -> void:
 	_update_hud_text()
 
 
+func get_zoom_telemetry() -> Dictionary:
+	var span := maxf(_max_dist - _min_dist, 0.01)
+	var pct := clampf((1.0 - (_current_dist - _min_dist) / span) * 100.0, 0.0, 100.0)
+	var tier := "Nahaufnahme" if pct >= 70.0 else ("Region" if pct >= 35.0 else "Kontinent")
+	return {
+		"dist": _current_dist,
+		"min_dist": _min_dist,
+		"max_dist": _max_dist,
+		"pct": pct,
+		"tier": tier,
+	}
+
+
 func apply_preset(preset_name: String, instant: bool = false) -> void:
 	if not _presets.has(preset_name):
 		return
@@ -230,9 +243,9 @@ func handle_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			_target_dist = clampf(_target_dist * 0.88, _min_dist, _max_dist)
+			_zoom_toward_mouse(mb.position, 0.88)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			_target_dist = clampf(_target_dist * 1.14, _min_dist, _max_dist)
+			_zoom_toward_mouse(mb.position, 1.14)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_mouse_down_pos = mb.position
@@ -305,26 +318,76 @@ func _sync_camera() -> void:
 	cam.look_at(_current_focus, Vector3.UP)
 
 
-func _pick_hex_at(screen_pos: Vector2) -> void:
-	if cam == null or _loader == null:
-		return
+func _raycast_ground(screen_pos: Vector2, plane_y: float = 0.35) -> Dictionary:
+	if cam == null:
+		return {}
 	var origin := cam.project_ray_origin(screen_pos)
 	var dir := cam.project_ray_normal(screen_pos)
 	if absf(dir.y) < 0.001:
-		return
-	var t := (0.35 - origin.y) / dir.y
+		return {}
+	var t := (plane_y - origin.y) / dir.y
 	if t <= 0.0:
+		return {}
+	return {"pos": origin + dir * t}
+
+
+func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
+	var old_dist := _target_dist
+	var new_dist := clampf(old_dist * zoom_factor, _min_dist, _max_dist)
+	if absf(new_dist - old_dist) < 0.001:
 		return
-	var hit := origin + dir * t
+	_target_dist = new_dist
+	if cam == null:
+		return
+	# Raycast mouse cursor onto ground plane (Y = 0.35) BEFORE & AFTER applying zoom step
+	# so zooming in dives smoothly directly into the exact hex/mountain/pond under the cursor!
+	var saved_xform := cam.global_transform
+	var saved_fov := cam.fov
+	var cos_p := cos(_target_pitch)
+	var offset_dir := Vector3(sin(_target_yaw) * cos_p, sin(_target_pitch), cos(_target_yaw) * cos_p)
+
+	cam.position = _target_focus + offset_dir * old_dist
+	cam.fov = _target_fov
+	cam.look_at(_target_focus, Vector3.UP)
+	var hit_before := _raycast_ground(screen_pos, 0.35)
+
+	cam.position = _target_focus + offset_dir * new_dist
+	cam.look_at(_target_focus, Vector3.UP)
+	var hit_after := _raycast_ground(screen_pos, 0.35)
+
+	cam.global_transform = saved_xform
+	cam.fov = saved_fov
+
+	if not hit_before.is_empty() and not hit_after.is_empty():
+		var delta_xz: Vector3 = (hit_before["pos"] as Vector3) - (hit_after["pos"] as Vector3)
+		delta_xz.y = 0.0
+		_target_focus += delta_xz
+		_clamp_focus()
+
+
+func select_hex(q: int, r: int) -> void:
+	if _loader == null:
+		return
+	var tile := _loader.get_tile(q, r)
+	if tile.is_empty():
+		return
+	_selected_tile = tile
+	if _terrain_mat:
+		_terrain_mat.set_shader_parameter("selected_hex_qr", Vector2(float(q), float(r)))
+	_update_hud_text()
+	if on_hex_selected.is_valid():
+		on_hex_selected.call(_selected_tile)
+
+
+func _pick_hex_at(screen_pos: Vector2) -> void:
+	if cam == null or _loader == null:
+		return
+	var hit_res := _raycast_ground(screen_pos, 0.35)
+	if hit_res.is_empty():
+		return
+	var hit: Vector3 = hit_res["pos"]
 	var qr := _loader.world_to_hex(hit.x, hit.z)
-	var tile := _loader.get_tile(qr.x, qr.y)
-	if not tile.is_empty():
-		_selected_tile = tile
-		if _terrain_mat:
-			_terrain_mat.set_shader_parameter("selected_hex_qr", Vector2(float(qr.x), float(qr.y)))
-		_update_hud_text()
-		if on_hex_selected.is_valid():
-			on_hex_selected.call(_selected_tile)
+	select_hex(qr.x, qr.y)
 
 
 func _build_hud(parent: Node3D) -> void:

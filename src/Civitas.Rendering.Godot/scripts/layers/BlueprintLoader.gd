@@ -29,6 +29,42 @@ const BIOME_LABELS := {
 	"coralLagoon": ["Korallen-Lagune", "Turquoise Coral Lagoon"],
 	"marbleOutcrop": ["Marmor-Felswand", "White Marble Outcrop"],
 	"copperCrag": ["Kupfer-Felsklippe", "Copper & Iron Crag"],
+	"lavenderMeadow": ["Lavendel-Wiese", "Lavender Meadow"],
+	"crimsonMapleGrove": ["Herbst-Ahorn-Hain", "Crimson Maple Grove"],
+}
+
+const ELEVATION_LABELS := {
+	"l0Ocean": "Ozean (L0)",
+	"l1Lowland": "Tiefland (L1)",
+	"l2Highland": "Hochland (L2)",
+	"l3Alpine": "Hochgebirge (L3)",
+}
+
+const BIOME_BASE_YIELDS := {
+	"ocean": [1, 0, 1],
+	"snowGlacier": [0, 1, 3],
+	"alpineMountain": [0, 3, 3],
+	"pineTaiga": [1, 2, 2],
+	"oakForest": [1, 2, 2],
+	"birchForest": [1, 2, 3],
+	"wildflowerMeadow": [2, 1, 2],
+	"goldenWheat": [3, 1, 2],
+	"crystalPond": [2, 0, 3],
+	"mistySwamp": [1, 1, 2],
+	"tropicalJungle": [2, 2, 2],
+	"rockyMesa": [0, 3, 2],
+	"desertDunes": [0, 1, 2],
+	"desertOasis": [2, 1, 3],
+	"coastalCove": [2, 1, 2],
+	"goldHill": [0, 3, 2],
+	"wineHills": [2, 1, 3],
+	"cherryBlossomGrove": [2, 1, 4],
+	"glacialLake": [1, 0, 4],
+	"coralLagoon": [2, 0, 3],
+	"marbleOutcrop": [0, 3, 3],
+	"copperCrag": [0, 3, 2],
+	"lavenderMeadow": [2, 1, 4],
+	"crimsonMapleGrove": [1, 2, 4],
 }
 
 const RESOURCE_LABELS := {
@@ -318,6 +354,46 @@ func world_to_hex(wx: float, wz: float) -> Vector2i:
 
 func get_tile(q: int, r: int) -> Dictionary:
 	return tile_map.get("%d,%d" % [q, r], {})
+
+
+func get_elevation_label(elev_key: String) -> String:
+	return str(ELEVATION_LABELS.get(elev_key, elev_key))
+
+
+func get_tile_yields(tile: Dictionary) -> Dictionary:
+	var biome := str(tile.get("biome", "ocean"))
+	var res := str(tile.get("resource", "none"))
+	var has_river := bool(tile.get("has_river", false))
+	var base: Array = BIOME_BASE_YIELDS.get(biome, [1, 1, 1])
+	var food: int = int(base[0])
+	var prod: int = int(base[1])
+	var beauty: int = int(base[2])
+	var fresh_water := has_river or biome == "crystalPond" or biome == "glacialLake" or biome == "desertOasis"
+	if has_river:
+		food += 1
+		beauty += 1
+	match res:
+		"goldOre":
+			prod += 1
+			beauty += 1
+		"wildWine":
+			food += 1
+			beauty += 1
+		"wildWheat":
+			food += 1
+		"marble":
+			prod += 1
+			beauty += 1
+		"copperIron":
+			prod += 1
+		"coralFish":
+			food += 1
+	return {
+		"food": food,
+		"production": prod,
+		"beauty": beauty,
+		"fresh_water": fresh_water,
+	}
 
 
 func terrain_height(gx: float, gz: float) -> float:

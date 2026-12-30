@@ -14,6 +14,15 @@ var world_env: WorldEnvironment
 var cam_attrs: CameraAttributesPractical
 
 var _is_large_map: bool = true
+var _is_exoplanet: bool = false
+var _time_mode: String = "day" # "day" | "sunset" | "night"
+var _time_blend_done: bool = true
+var _target_tod: Dictionary = {}
+var _current_tod: Dictionary = {}
+var _ocean_mat: ShaderMaterial
+var _cloud_mat: StandardMaterial3D
+var _pollen_mat: StandardMaterial3D
+var _night_stars_mmi: MultiMeshInstance3D
 var _cloud_mm: MultiMesh
 var _cloud_instances: Array[Dictionary] = []
 var _pollen_mm: MultiMesh
@@ -22,6 +31,7 @@ var _pollen_seeds: Array[Dictionary] = []
 
 func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exoplanet: bool = false) -> void:
 	_is_large_map = (loader != null and loader.width >= 10)
+	_is_exoplanet = is_exoplanet
 
 	# 1. Soft, Luminous Morning Sunlight (Earth: warm ivory-gold | Exoplanet: twin-dawn peach-amber)
 	sun = DirectionalLight3D.new()
@@ -91,9 +101,9 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	env.ssil_radius = 1.65
 	env.ssil_intensity = 0.46
 
-	# Lightweight crisp SSR for glassy pastel water reflections (8 steps -> >= 38 FPS on iGPU!)
+	# Lightweight crisp SSR for glassy pastel water reflections (6 steps -> >= 45 FPS on iGPU!)
 	env.ssr_enabled = true
-	env.ssr_max_steps = 8 if _is_large_map else 12
+	env.ssr_max_steps = 6 if _is_large_map else 12
 	env.ssr_fade_in = 0.16
 	env.ssr_fade_out = 1.50
 	env.ssr_depth_tolerance = 0.32
@@ -117,6 +127,11 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	world_env.name = "WegC_WorldEnvironment"
 	world_env.environment = env
 	parent.add_child(world_env)
+
+	_current_tod = _get_tod_preset("day")
+	_target_tod = _current_tod.duplicate()
+	_time_mode = "day"
+	_time_blend_done = true
 
 
 func attach_tilt_shift_dof(cam: Camera3D) -> void:
@@ -177,6 +192,7 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 	# 2. Swap Ocean Shader -> Weg C Serene Glassy Water (Earth turquoise vs. Exoplanet teal-indigo)
 	if terrain_water and terrain_water.ocean_mat:
 		var omat: ShaderMaterial = terrain_water.ocean_mat
+		_ocean_mat = omat
 		omat.shader = load("res://shaders/wegC_ocean.gdshader")
 		if is_exoplanet:
 			omat.set_shader_parameter("shallow_tint", Color(0.16, 0.78, 0.84))
@@ -224,6 +240,9 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 			_tune_foliage(mc.get("cherry_leaf"), wegC_foliage_shader,
 				Color(0.64, 0.22, 0.46), Color(0.92, 0.44, 0.68), Color(1.00, 0.78, 0.88),
 				Color(1.00, 0.94, 0.96), lavender_bounce)
+			_tune_foliage(mc.get("maple_leaf"), wegC_foliage_shader,
+				Color(0.56, 0.12, 0.34), Color(0.88, 0.22, 0.48), Color(1.00, 0.56, 0.62),
+				Color(1.00, 0.86, 0.84), lavender_bounce)
 			_tune_foliage(mc.get("pine_leaf"), wegC_foliage_shader,
 				Color(0.08, 0.22, 0.36), Color(0.16, 0.38, 0.52), Color(0.32, 0.62, 0.72),
 				Color(0.76, 0.92, 0.98), lavender_bounce)
@@ -242,6 +261,7 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 				props.wheat_material.shader = wegC_wheat_shader
 				props.wheat_material.set_shader_parameter("stalk_base", Color(0.62, 0.28, 0.44))
 				props.wheat_material.set_shader_parameter("ear_gold", Color(0.98, 0.64, 0.56))
+				props.wheat_material.set_shader_parameter("ear_tip", Color(1.00, 0.86, 0.78))
 				props.wheat_material.set_shader_parameter("cloud_shadow_opacity", 0.14)
 				props.wheat_material.set_shader_parameter("cloud_drift_speed", 0.24)
 		else:
@@ -259,6 +279,11 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 			_tune_foliage(mc.get("cherry_leaf"), wegC_foliage_shader,
 				Color(0.76, 0.38, 0.52), Color(0.96, 0.66, 0.76), Color(1.00, 0.91, 0.94),
 				Color(1.00, 0.96, 0.98), lavender_bounce)
+
+			# Crimson Maple Autumn Groves: luminous ruby-scarlet & vermilion canopy clouds!
+			_tune_foliage(mc.get("maple_leaf"), wegC_foliage_shader,
+				Color(0.56, 0.11, 0.12), Color(0.86, 0.20, 0.16), Color(0.99, 0.46, 0.22),
+				Color(1.00, 0.80, 0.48), lavender_bounce)
 
 			# Pine Taiga: deep cozy teal-emerald!
 			_tune_foliage(mc.get("pine_leaf"), wegC_foliage_shader,
@@ -282,14 +307,16 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 			if props.wheat_material:
 				props.wheat_material.shader = wegC_wheat_shader
 				props.wheat_material.set_shader_parameter("stalk_base", Color(0.80, 0.58, 0.18))
-				props.wheat_material.set_shader_parameter("ear_gold", Color(1.00, 0.88, 0.38))
+				props.wheat_material.set_shader_parameter("ear_gold", Color(1.00, 0.86, 0.34))
+				props.wheat_material.set_shader_parameter("ear_tip", Color(1.00, 0.96, 0.64))
 				props.wheat_material.set_shader_parameter("cloud_shadow_opacity", 0.14)
 				props.wheat_material.set_shader_parameter("cloud_drift_speed", 0.24)
 
-		_tune_prop(mc.get("vine_green"), Color(0.22, 0.48, 0.20), Color(0.48, 0.72, 0.32), 0.84, 0.0, 0.0)
-		_tune_prop(mc.get("vine_burgundy"), Color(0.44, 0.18, 0.34), Color(0.72, 0.28, 0.50), 0.76, 0.0, 0.0)
+		_tune_prop(mc.get("vine_green"), Color(0.20, 0.34, 0.16), Color(0.46, 0.72, 0.30), 0.82, 0.0, 0.0)
+		_tune_prop(mc.get("vine_burgundy"), Color(0.26, 0.14, 0.16), Color(0.62, 0.16, 0.48), 0.72, 0.0, 0.02)
 		_tune_prop(mc.get("flower_warm"), Color(0.32, 0.58, 0.26), Color(1.00, 0.88, 0.38), 0.78, 0.0, 0.14)
 		_tune_prop(mc.get("flower_pink"), Color(0.30, 0.56, 0.28), Color(0.98, 0.56, 0.72), 0.78, 0.0, 0.14)
+		_tune_prop(mc.get("flower_lavender"), Color(0.24, 0.42, 0.28), Color(0.66, 0.42, 0.98), 0.76, 0.0, 0.16)
 		_tune_prop(mc.get("gold_crystal"), Color(0.90, 0.68, 0.20), Color(1.00, 0.90, 0.44), 0.24, 0.82, 0.32)
 		_tune_prop(mc.get("marble_rock"), Color(0.80, 0.82, 0.86), Color(0.98, 0.98, 0.99), 0.54, 0.0, 0.04)
 		_tune_prop(mc.get("copper_rock"), Color(0.62, 0.32, 0.20), Color(0.88, 0.54, 0.30), 0.48, 0.32, 0.08)
@@ -315,9 +342,33 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
 	_spawn_drifting_clouds(parent, loader)
 	_spawn_golden_pollen_motes(parent, loader)
+	_spawn_night_starfield(parent)
 
 
-func update(elapsed_time: float) -> void:
+func set_time_of_day(mode: String, instant: bool = false) -> void:
+	var norm := mode.strip_edges().to_lower()
+	if norm != "sunset" and norm != "night":
+		norm = "day"
+	_time_mode = norm
+	_target_tod = _get_tod_preset(norm)
+	if instant or _current_tod.is_empty():
+		_current_tod = _target_tod.duplicate()
+		_time_blend_done = true
+		_apply_tod_state(_current_tod)
+	else:
+		_time_blend_done = false
+
+
+func update(elapsed_time: float, delta: float = 0.016) -> void:
+	if not _time_blend_done and not _current_tod.is_empty() and not _target_tod.is_empty():
+		var t := clampf(delta * 3.8, 0.0, 1.0)
+		_lerp_tod_state(t)
+		_apply_tod_state(_current_tod)
+		if t >= 0.99 or (_current_tod["sun_rot"] as Vector3).distance_to(_target_tod["sun_rot"] as Vector3) < 0.05:
+			_current_tod = _target_tod.duplicate()
+			_apply_tod_state(_current_tod)
+			_time_blend_done = true
+
 	if _cloud_mm:
 		for i in range(_cloud_instances.size()):
 			var c: Dictionary = _cloud_instances[i]
@@ -351,6 +402,10 @@ func cleanup() -> void:
 	_cloud_mm = null
 	_pollen_seeds.clear()
 	_pollen_mm = null
+	_ocean_mat = null
+	_cloud_mat = null
+	_pollen_mat = null
+	_night_stars_mmi = null
 	if is_instance_valid(world_env):
 		if world_env.get_parent() != null:
 			world_env.get_parent().remove_child(world_env)
@@ -384,7 +439,188 @@ func detach(parent: Node3D, cam: Camera3D = null) -> void:
 	var pollen_node := parent.get_node_or_null("WegC_GoldenPollenMotes")
 	if is_instance_valid(pollen_node):
 		pollen_node.queue_free()
+	var stars_node := parent.get_node_or_null("WegC_NightStars")
+	if is_instance_valid(stars_node):
+		stars_node.queue_free()
 	cleanup()
+
+
+func _get_tod_preset(mode: String) -> Dictionary:
+	if mode == "sunset":
+		if _is_exoplanet:
+			return {
+				"sun_rot": Vector3(-15.5, 118.0, 0.0),
+				"sun_col": Color(1.00, 0.54, 0.44),
+				"sun_energy": 1.92,
+				"fill_col": Color(0.46, 0.30, 0.82),
+				"fill_energy": 0.44,
+				"sky_top": Color(0.14, 0.12, 0.42),
+				"sky_horizon": Color(0.96, 0.46, 0.48),
+				"ground_bottom": Color(0.10, 0.12, 0.34),
+				"ground_horizon": Color(0.76, 0.42, 0.52),
+				"ambient_col": Color(0.56, 0.38, 0.72),
+				"ambient_energy": 0.42,
+				"fog_col": Color(0.88, 0.48, 0.50),
+				"glow_intensity": 0.30,
+				"glow_bloom": 0.18,
+				"exposure": 0.98,
+				"cloud_col": Color(1.00, 0.76, 0.68),
+				"cloud_emit": 0.34,
+				"ocean_sheen": Color(0.96, 0.58, 0.48),
+				"night_shimmer": 0.0,
+				"pollen_col": Color(1.00, 0.78, 0.48),
+				"pollen_emit": 2.0,
+				"stars_vis": 0.0,
+			}
+		return {
+			"sun_rot": Vector3(-16.0, 118.0, 0.0),
+			"sun_col": Color(1.00, 0.58, 0.34),
+			"sun_energy": 1.96,
+			"fill_col": Color(0.44, 0.34, 0.78),
+			"fill_energy": 0.42,
+			"sky_top": Color(0.18, 0.16, 0.44),
+			"sky_horizon": Color(0.98, 0.54, 0.34),
+			"ground_bottom": Color(0.14, 0.18, 0.36),
+			"ground_horizon": Color(0.88, 0.50, 0.40),
+			"ambient_col": Color(0.54, 0.42, 0.72),
+			"ambient_energy": 0.40,
+			"fog_col": Color(0.92, 0.56, 0.42),
+			"glow_intensity": 0.28,
+			"glow_bloom": 0.16,
+			"exposure": 0.98,
+			"cloud_col": Color(1.00, 0.78, 0.62),
+			"cloud_emit": 0.32,
+			"ocean_sheen": Color(0.98, 0.62, 0.44),
+			"night_shimmer": 0.0,
+			"pollen_col": Color(1.00, 0.80, 0.42),
+			"pollen_emit": 2.1,
+			"stars_vis": 0.0,
+		}
+	elif mode == "night":
+		return {
+			"sun_rot": Vector3(-38.0, 152.0, 0.0),
+			"sun_col": Color(0.56, 0.72, 1.00),
+			"sun_energy": 0.82,
+			"fill_col": Color(0.18, 0.28, 0.56),
+			"fill_energy": 0.34,
+			"sky_top": Color(0.015, 0.030, 0.095),
+			"sky_horizon": Color(0.08, 0.15, 0.30),
+			"ground_bottom": Color(0.02, 0.05, 0.12),
+			"ground_horizon": Color(0.07, 0.14, 0.28),
+			"ambient_col": Color(0.18, 0.28, 0.54),
+			"ambient_energy": 0.36,
+			"fog_col": Color(0.08, 0.14, 0.26),
+			"glow_intensity": 0.24,
+			"glow_bloom": 0.14,
+			"exposure": 0.94,
+			"cloud_col": Color(0.24, 0.32, 0.52),
+			"cloud_emit": 0.10,
+			"ocean_sheen": Color(0.46, 0.74, 0.98),
+			"night_shimmer": 1.0,
+			"pollen_col": Color(0.76, 1.00, 0.48),
+			"pollen_emit": 3.2,
+			"stars_vis": 1.0,
+		}
+	# Default: "day"
+	if _is_exoplanet:
+		return {
+			"sun_rot": Vector3(-29.0, 146.0, 0.0),
+			"sun_col": Color(1.0, 0.87, 0.78),
+			"sun_energy": 1.58,
+			"fill_col": Color(0.42, 0.56, 0.92),
+			"fill_energy": 0.38,
+			"sky_top": Color(0.14, 0.24, 0.58),
+			"sky_horizon": Color(0.76, 0.64, 0.82),
+			"ground_bottom": Color(0.08, 0.20, 0.44),
+			"ground_horizon": Color(0.44, 0.72, 0.84),
+			"ambient_col": Color(0.46, 0.64, 0.90),
+			"ambient_energy": 0.44,
+			"fog_col": Color(0.68, 0.80, 0.94),
+			"glow_intensity": 0.20,
+			"glow_bloom": 0.12,
+			"exposure": 0.97,
+			"cloud_col": Color(0.96, 0.95, 1.00),
+			"cloud_emit": 0.25,
+			"ocean_sheen": Color(0.46, 0.76, 0.92),
+			"night_shimmer": 0.0,
+			"pollen_col": Color(1.00, 0.92, 0.66),
+			"pollen_emit": 1.65,
+			"stars_vis": 0.0,
+		}
+	return {
+		"sun_rot": Vector3(-32.0, 138.0, 0.0),
+		"sun_col": Color(1.0, 0.95, 0.85),
+		"sun_energy": 1.64,
+		"fill_col": Color(0.56, 0.68, 0.96),
+		"fill_energy": 0.34,
+		"sky_top": Color(0.32, 0.58, 0.88),
+		"sky_horizon": Color(0.92, 0.90, 0.84),
+		"ground_bottom": Color(0.18, 0.44, 0.62),
+		"ground_horizon": Color(0.68, 0.82, 0.90),
+		"ambient_col": Color(0.62, 0.72, 0.94),
+		"ambient_energy": 0.44,
+		"fog_col": Color(0.80, 0.88, 0.94),
+		"glow_intensity": 0.16,
+		"glow_bloom": 0.10,
+		"exposure": 0.96,
+		"cloud_col": Color(0.98, 0.98, 1.00),
+		"cloud_emit": 0.25,
+		"ocean_sheen": Color(0.45, 0.72, 0.88),
+		"night_shimmer": 0.0,
+		"pollen_col": Color(1.00, 0.92, 0.56),
+		"pollen_emit": 1.65,
+		"stars_vis": 0.0,
+	}
+
+
+func _lerp_tod_state(t: float) -> void:
+	for k in _target_tod.keys():
+		var a: Variant = _current_tod.get(k, _target_tod[k])
+		var b: Variant = _target_tod[k]
+		if a is Color and b is Color:
+			_current_tod[k] = (a as Color).lerp(b as Color, t)
+		elif a is Vector3 and b is Vector3:
+			_current_tod[k] = (a as Vector3).lerp(b as Vector3, t)
+		elif (a is float or a is int) and (b is float or b is int):
+			_current_tod[k] = lerpf(float(a), float(b), t)
+
+
+func _apply_tod_state(st: Dictionary) -> void:
+	if is_instance_valid(sun):
+		sun.rotation_degrees = st["sun_rot"]
+		sun.light_color = st["sun_col"]
+		sun.light_energy = float(st["sun_energy"])
+	if is_instance_valid(sky_fill):
+		sky_fill.light_color = st["fill_col"]
+		sky_fill.light_energy = float(st["fill_energy"])
+	if is_instance_valid(world_env) and world_env.environment:
+		var env := world_env.environment
+		env.ambient_light_color = st["ambient_col"]
+		env.ambient_light_energy = float(st["ambient_energy"])
+		env.fog_light_color = st["fog_col"]
+		env.glow_intensity = float(st["glow_intensity"])
+		env.glow_bloom = float(st["glow_bloom"])
+		env.tonemap_exposure = float(st["exposure"])
+		if env.sky and env.sky.sky_material is ProceduralSkyMaterial:
+			var sm := env.sky.sky_material as ProceduralSkyMaterial
+			sm.sky_top_color = st["sky_top"]
+			sm.sky_horizon_color = st["sky_horizon"]
+			sm.ground_bottom_color = st["ground_bottom"]
+			sm.ground_horizon_color = st["ground_horizon"]
+	if _cloud_mat:
+		_cloud_mat.albedo_color = st["cloud_col"]
+		_cloud_mat.emission = st["cloud_col"]
+		_cloud_mat.emission_energy_multiplier = float(st["cloud_emit"])
+	if _ocean_mat:
+		_ocean_mat.set_shader_parameter("sky_sheen_color", st["ocean_sheen"])
+		_ocean_mat.set_shader_parameter("night_shimmer", float(st["night_shimmer"]))
+	if _pollen_mat:
+		var pc: Color = st["pollen_col"]
+		_pollen_mat.albedo_color = pc
+		_pollen_mat.emission = pc
+		_pollen_mat.emission_energy_multiplier = float(st["pollen_emit"])
+	if is_instance_valid(_night_stars_mmi):
+		_night_stars_mmi.visible = (float(st["stars_vis"]) > 0.15)
 
 
 func _tune_foliage(mat: Variant, shader: Shader, deep: Color, mid: Color, top: Color, rim: Color, shadow_c: Color) -> void:
@@ -437,6 +673,7 @@ func _spawn_drifting_clouds(parent: Node3D, loader: BlueprintLoader) -> void:
 	cloud_mat.emission_enabled = true
 	cloud_mat.emission = Color(0.96, 0.97, 1.00)
 	cloud_mat.emission_energy_multiplier = 0.25
+	_cloud_mat = cloud_mat
 
 	var puff_mesh := SphereMesh.new()
 	puff_mesh.radius = 1.0
@@ -515,6 +752,7 @@ func _spawn_golden_pollen_motes(parent: Node3D, loader: BlueprintLoader) -> void
 	mote_mat.emission_energy_multiplier = 1.65
 	mote_mat.roughness = 0.4
 	mote_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_pollen_mat = mote_mat
 
 	var is_large := loader != null and loader.width >= 10
 	var count := 130 if is_large else 72
@@ -547,3 +785,48 @@ func _spawn_golden_pollen_motes(parent: Node3D, loader: BlueprintLoader) -> void
 	mmi.material_override = mote_mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mmi)
+
+
+func _spawn_night_starfield(parent: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026116
+
+	var star_mesh := SphereMesh.new()
+	star_mesh.radius = 0.42
+	star_mesh.height = 0.84
+	star_mesh.radial_segments = 6
+	star_mesh.rings = 4
+
+	var star_mat := StandardMaterial3D.new()
+	star_mat.albedo_color = Color(0.92, 0.96, 1.00, 1.0)
+	star_mat.emission_enabled = true
+	star_mat.emission = Color(0.88, 0.94, 1.00)
+	star_mat.emission_energy_multiplier = 2.6
+	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	star_mat.disable_fog = true
+
+	var count := 260
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = star_mesh
+	mm.instance_count = count
+
+	for i in range(count):
+		var az := rng.randf_range(0.0, TAU)
+		var elev := rng.randf_range(0.08, 1.28)
+		var dist := rng.randf_range(210.0, 320.0)
+		var pos := Vector3(
+			cos(az) * cos(elev) * dist,
+			sin(elev) * dist,
+			sin(az) * cos(elev) * dist
+		)
+		var sc := rng.randf_range(0.45, 1.35)
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), pos))
+
+	_night_stars_mmi = MultiMeshInstance3D.new()
+	_night_stars_mmi.name = "WegC_NightStars"
+	_night_stars_mmi.multimesh = mm
+	_night_stars_mmi.material_override = star_mat
+	_night_stars_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_night_stars_mmi.visible = (_time_mode == "night")
+	parent.add_child(_night_stars_mmi)

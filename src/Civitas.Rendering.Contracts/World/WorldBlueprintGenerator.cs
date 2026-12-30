@@ -129,10 +129,10 @@ public static class WorldBlueprintGenerator
     }
 
     /// <summary>
-    /// Creates the curated 12x12 (144-hex) "Living Miniature Worlds" continent featuring 22 distinct
-    /// natural biome/landmark variations, 5 chiseled Alpine Mountain Peaks, Cherry-Blossom Spring Groves,
-    /// a Glacial Highland Lake, 2 Crystal Duck Ponds, 2 Desert Oases, 2 continuous mountain-to-sea rivers,
-    /// and zero human structures.
+    /// Creates the curated 12x12 (144-hex) "Living Miniature Worlds" continent featuring 24 distinct
+    /// natural biome/landmark variations (including Cherry-Blossom Spring Groves, Lavender Meadows,
+    /// and Crimson Maple Groves), 5 chiseled Alpine Mountain Peaks, a Glacial Highland Lake,
+    /// 2 Crystal Duck Ponds, 2 Desert Oases, 2 continuous mountain-to-sea rivers, and zero human structures.
     /// </summary>
     public static WorldMapBlueprint CreateShowcase12x12MiniatureWorlds(IGraphicStyleProfile? profile = null)
     {
@@ -187,26 +187,26 @@ public static class WorldBlueprintGenerator
                 (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 300f),
                 (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
             ],
-            // Row 3 (Upper Midlands - Marble Outcrop, Gold Hill, Blossoms, Copper Crag & Terracotta Mesa)
+            // Row 3 (Upper Midlands - Marble Outcrop, Gold Hill, Blossoms, Crimson Maple, Copper Crag & Terracotta Mesa)
             [
                 (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
                 (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.58f, 0f),
                 (BiomeKind.MarbleOutcrop, ElevationTier.L2Highland, ResourceKind.Marble, 0.86f, 60f),
                 (BiomeKind.GoldHill, ElevationTier.L2Highland, ResourceKind.GoldOre, 0.92f, 120f),
-                (BiomeKind.OakForest, ElevationTier.L2Highland, ResourceKind.None, 0.56f, 180f),
+                (BiomeKind.CrimsonMapleGrove, ElevationTier.L2Highland, ResourceKind.None, 0.56f, 180f),
                 (BiomeKind.PineTaiga, ElevationTier.L2Highland, ResourceKind.None, 0.60f, 240f),
                 (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.42f, 300f),
                 (BiomeKind.BirchForest, ElevationTier.L1Lowland, ResourceKind.None, 0.44f, 0f),
-                (BiomeKind.BirchForest, ElevationTier.L2Highland, ResourceKind.None, 0.50f, 60f),
+                (BiomeKind.CrimsonMapleGrove, ElevationTier.L2Highland, ResourceKind.None, 0.50f, 60f),
                 (BiomeKind.CopperCrag, ElevationTier.L2Highland, ResourceKind.CopperIron, 0.88f, 120f),
                 (BiomeKind.RockyMesa, ElevationTier.L2Highland, ResourceKind.CopperIron, 0.96f, 180f),
                 (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
             ],
-            // Row 4 (Upper Midlands - Overlapping Oak/Birch/Cherry-Blossom Groves, Gold Hill & Canyon Mesa)
+            // Row 4 (Upper Midlands - Overlapping Oak/Birch/Crimson-Maple/Cherry-Blossom Groves, Gold Hill & Canyon Mesa)
             [
                 (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
                 (BiomeKind.OakForest, ElevationTier.L1Lowland, ResourceKind.None, 0.36f, 240f),
-                (BiomeKind.BirchForest, ElevationTier.L1Lowland, ResourceKind.None, 0.38f, 300f),
+                (BiomeKind.CrimsonMapleGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.38f, 300f),
                 (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.38f, 0f),
                 (BiomeKind.OakForest, ElevationTier.L1Lowland, ResourceKind.None, 0.40f, 60f),
                 (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.34f, 120f),
@@ -217,12 +217,12 @@ public static class WorldBlueprintGenerator
                 (BiomeKind.RockyMesa, ElevationTier.L2Highland, ResourceKind.CopperIron, 0.92f, 60f),
                 (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
             ],
-            // Row 5 (Heartland North - Sunlit Vineyards, Crystal Duck Pond #1, Meadows & Marble)
+            // Row 5 (Heartland North - Sunlit Vineyards, Lavender Meadow, Crystal Duck Pond #1, Meadows & Marble)
             [
                 (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 120f),
                 (BiomeKind.WineHills, ElevationTier.L2Highland, ResourceKind.WildWine, 0.72f, 180f),
                 (BiomeKind.WineHills, ElevationTier.L2Highland, ResourceKind.WildWine, 0.76f, 240f),
-                (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.28f, 300f),
+                (BiomeKind.LavenderMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.28f, 300f),
                 (BiomeKind.OakForest, ElevationTier.L1Lowland, ResourceKind.None, 0.34f, 0f),
                 (BiomeKind.CrystalPond, ElevationTier.L1Lowland, ResourceKind.None, 0.16f, 60f),
                 (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.26f, 120f),
@@ -232,16 +232,16 @@ public static class WorldBlueprintGenerator
                 (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 0f),
                 (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
             ],
-            // Row 6 (Lush Heartland - Golden Wheat, Vineyards, Wildflower Meadows & Misty Swamp)
+            // Row 6 (Lush Heartland - Golden Wheat, Vineyards, Lavender & Wildflower Meadows & Misty Swamp)
             [
                 (BiomeKind.Ocean, ElevationTier.L0Ocean, ResourceKind.None, 0.00f, 0f),
                 (BiomeKind.CoastalCove, ElevationTier.L1Lowland, ResourceKind.CoralFish, 0.10f, 60f),
                 (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, ResourceKind.WildWheat, 0.24f, 120f),
                 (BiomeKind.WineHills, ElevationTier.L2Highland, ResourceKind.WildWine, 0.68f, 180f),
-                (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.26f, 240f),
+                (BiomeKind.LavenderMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.26f, 240f),
                 (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.24f, 300f),
                 (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, ResourceKind.WildWheat, 0.24f, 0f),
-                (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.24f, 60f),
+                (BiomeKind.LavenderMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.24f, 60f),
                 (BiomeKind.MistySwamp, ElevationTier.L1Lowland, ResourceKind.None, 0.14f, 120f),
                 (BiomeKind.OakForest, ElevationTier.L1Lowland, ResourceKind.None, 0.32f, 180f),
                 (BiomeKind.DesertDunes, ElevationTier.L1Lowland, ResourceKind.None, 0.30f, 240f),

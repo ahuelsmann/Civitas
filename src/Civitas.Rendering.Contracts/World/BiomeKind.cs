@@ -24,4 +24,6 @@ public enum BiomeKind
     CoralLagoon = 19,
     MarbleOutcrop = 20,
     CopperCrag = 21,
+    LavenderMeadow = 22,
+    CrimsonMapleGrove = 23,
 }

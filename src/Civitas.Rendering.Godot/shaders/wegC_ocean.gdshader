@@ -14,11 +14,13 @@ uniform vec3 mid_ocean    : source_color = vec3(0.14, 0.56, 0.72); // serene lag
 uniform vec3 deep_marine  : source_color = vec3(0.10, 0.38, 0.62); // calm rich cerulean
 uniform vec3 river_tint   : source_color = vec3(0.32, 0.82, 0.78); // crystal pond & river aqua
 uniform vec3 foam_color   : source_color = vec3(0.97, 0.99, 1.00); // crisp ivory-white wave rings
+uniform vec3 sky_sheen_color : source_color = vec3(0.45, 0.72, 0.88); // day sky / sunset rose-gold / night moonlight
 
 uniform float caustics_intensity : hint_range(0.0, 1.5) = 0.42;
 uniform float wave_amplitude : hint_range(0.0, 0.4) = 0.06;
 uniform float cloud_shadow_opacity : hint_range(0.0, 0.7) = 0.12;
 uniform float cloud_drift_speed : hint_range(0.0, 2.0) = 0.24;
+uniform float night_shimmer : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
 
@@ -123,7 +125,20 @@ void fragment() {
 	// Delicate stylized whitewater ribbons along the flowing river
 	float river_streak = river_mask * smoothstep(0.68, 0.86, vnoise(wp_xz * 3.4 + vec2(0.0, -t * 1.65))) * 0.54;
 
-	float total_foam = clamp(max(max(crisp_rings, shore_collar), river_streak), 0.0, 0.95);
+	// Subtle animated concentric pond ripple rings around ducks & lotus lily pads (inland ponds)
+	float pond_ripple = 0.0;
+	if (inland_water > 0.05) {
+		vec2 cell_id = floor(wp_xz * 1.15);
+		vec2 cell_f = fract(wp_xz * 1.15) - 0.5;
+		float h_seed = hash21(cell_id);
+		vec2 center_off = (vec2(h_seed, hash21(cell_id + vec2(17.3, 9.1))) - 0.5) * 0.42;
+		float d_rip = length(cell_f - center_off);
+		float rip_t = fract(t * 0.34 + h_seed * 4.0);
+		float rip_ring = exp(-pow((d_rip - rip_t * 0.46) * 26.0, 2.0)) * (1.0 - rip_t);
+		pond_ripple = rip_ring * inland_water * (1.0 - river_mask * 0.55) * 0.52;
+	}
+
+	float total_foam = clamp(max(max(max(crisp_rings, shore_collar), river_streak), pond_ripple), 0.0, 0.95);
 
 	// Subtle drifting cloud shadow
 	float cloud_shade = 1.0;
@@ -134,11 +149,22 @@ void fragment() {
 
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.4);
 	vec3 final_col = mix(water_col * cloud_shade, foam_color, total_foam);
-	// Soft pastel sky reflection sheen at grazing angles
-	final_col = mix(final_col, vec3(0.45, 0.72, 0.88), fresnel * 0.28 * (1.0 - total_foam));
+	// Soft sky / sunset rose-gold / moonlight reflection sheen at grazing angles
+	final_col = mix(final_col, sky_sheen_color, fresnel * 0.34 * (1.0 - total_foam));
+
+	// Soft bioluminescent / moonlit river & pond shimmer in Night mode (clean, zero periodic grid!)
+	vec3 night_emit = vec3(0.0);
+	if (night_shimmer > 0.001) {
+		float shimmer_zone = max(inland_water, coast_shallow * 0.40);
+		if (shimmer_zone > 0.02) {
+			float moon_wave = 0.5 + 0.5 * sin(wp_xz.x * 1.4 + t * 0.65) * cos(wp_xz.y * 1.7 - t * 0.85);
+			night_emit = vec3(0.12, 0.42, 0.72) * shimmer_zone * (0.12 + 0.16 * moon_wave) * night_shimmer;
+		}
+		night_emit += vec3(0.32, 0.58, 0.88) * fresnel * 0.12 * night_shimmer;
+	}
 
 	ALBEDO = final_col;
-	EMISSION = foam_color * total_foam * 0.05;
+	EMISSION = foam_color * total_foam * mix(0.05, 0.015, night_shimmer) + night_emit;
 	ROUGHNESS = mix(0.055, 0.50, total_foam);
 	METALLIC = 0.0;
 	SPECULAR = mix(0.88, 1.00, fresnel);

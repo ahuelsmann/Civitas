@@ -47,6 +47,11 @@ var _active_layer: String = "surface"
 var _active_planet: String = "earth"
 var _active_system_id: String = "sol"
 var _active_style: String = "tinyglade"
+var _active_time: String = "day"
+var _select_hex_arg: String = ""
+var _show_dev_panel_arg: bool = false
+var _dev_refresh_accum: float = 0.0
+var _smooth_dt_ms: float = 16.6
 var _blueprint_path: String = ""
 var _capture_dir: String = ""
 var _capture_file: String = ""
@@ -119,10 +124,16 @@ func _ready() -> void:
 		Callable(self, "_switch_layer"),
 		Callable(self, "_switch_planet"),
 		Callable(self, "_toggle_hex_grid"),
-		Callable(self, "_on_inspector_action")
+		Callable(self, "_on_inspector_action"),
+		Callable(self, "_cycle_time_of_day"),
+		Callable(self, "_toggle_dev_panel")
 	)
+	if _show_dev_panel_arg:
+		_zoom_hud.set_dev_visible(true)
 
+	_apply_time_of_day(_active_time, true)
 	_switch_layer(_active_layer)
+	_apply_initial_hex_selection()
 
 	var vp_size := get_viewport().get_visible_rect().size
 	_last_usec = Time.get_ticks_usec()
@@ -165,6 +176,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F7:
 				_switch_layer("galaxy")
 				return
+			KEY_F8:
+				if _active_layer == "surface":
+					_cycle_time_of_day()
+				return
+			KEY_F12:
+				_toggle_dev_panel()
+				return
 			KEY_F1:
 				if _active_layer == "surface":
 					_apply_surface_style("tinyglade", _active_planet == "kepler")
@@ -205,7 +223,7 @@ func _process(delta: float) -> void:
 			if _props:
 				_props.update(_elapsed_time)
 			if _wegC and _active_style == "tinyglade":
-				_wegC.update(_elapsed_time)
+				_wegC.update(_elapsed_time, delta)
 			if _cam_hud:
 				_cam_hud.update(delta)
 		"system":
@@ -214,6 +232,12 @@ func _process(delta: float) -> void:
 		"galaxy":
 			if _galaxy_layer:
 				_galaxy_layer.update(delta)
+
+	_smooth_dt_ms = lerpf(_smooth_dt_ms, clampf(dt_ms, 1.0, 200.0), 0.12)
+	_dev_refresh_accum += delta
+	if _zoom_hud and _zoom_hud.is_dev_visible() and _dev_refresh_accum >= 0.10:
+		_dev_refresh_accum = 0.0
+		_refresh_dev_panel()
 
 	if _auto_quit and not _captured_done:
 		_step_single_capture(dt_ms)
@@ -322,6 +346,67 @@ func _toggle_hex_grid() -> void:
 	_refresh_surface_hud()
 
 
+func _toggle_dev_panel() -> void:
+	if _zoom_hud == null:
+		return
+	_zoom_hud.set_dev_visible(not _zoom_hud.is_dev_visible())
+	if _zoom_hud.is_dev_visible():
+		_refresh_dev_panel()
+
+
+func _refresh_dev_panel() -> void:
+	if _zoom_hud == null or not _zoom_hud.is_dev_visible():
+		return
+	var layer_lbl := "Oberfläche"
+	if _active_layer == "system":
+		layer_lbl = "Planetensystem"
+	elif _active_layer == "galaxy":
+		layer_lbl = "Galaxie"
+	var surf_z: Dictionary = _cam_hud.get_zoom_telemetry() if _cam_hud else {}
+	var sys_z: Dictionary = _system_layer.get_zoom_telemetry() if _system_layer else {}
+	var gal_z: Dictionary = _galaxy_layer.get_zoom_telemetry() if _galaxy_layer else {}
+	var fps := 1000.0 / maxf(_smooth_dt_ms, 0.01)
+	var draw_calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var vram_mb := float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) / (1024.0 * 1024.0)
+	var style_lbl := "Leckerbissen" if _active_style == "leckerbissen" else "Weg C (Tiny Glade)"
+	var time_lbl := "Tag" if _active_time == "day" else ("Abend" if _active_time == "sunset" else "Nacht")
+	_zoom_hud.update_dev_telemetry(
+		layer_lbl, surf_z, sys_z, gal_z,
+		fps, _smooth_dt_ms, draw_calls, vram_mb,
+		style_lbl, time_lbl
+	)
+
+
+func _cycle_time_of_day() -> void:
+	match _active_time:
+		"day":
+			_active_time = "sunset"
+		"sunset":
+			_active_time = "night"
+		_:
+			_active_time = "day"
+	_apply_time_of_day(_active_time, false)
+	if _active_layer == "surface":
+		_refresh_surface_hud()
+
+
+func _apply_time_of_day(mode: String, instant: bool) -> void:
+	if _wegC and _active_style == "tinyglade":
+		_wegC.set_time_of_day(mode, instant)
+	elif _style and _active_style == "leckerbissen":
+		_style.set_time_of_day(mode)
+
+
+func _apply_initial_hex_selection() -> void:
+	if _select_hex_arg.is_empty() or _cam_hud == null:
+		return
+	var parts := _select_hex_arg.split(",")
+	if parts.size() >= 2:
+		var q := int(parts[0].strip_edges())
+		var r := int(parts[1].strip_edges())
+		_cam_hud.select_hex(q, r)
+
+
 func _apply_surface_style(style_key: String, is_exoplanet: bool) -> void:
 	var normalized := style_key.strip_edges().to_lower()
 	if normalized == "leckerbissen" or normalized == "miniature-worlds-leckerbissen":
@@ -380,6 +465,7 @@ func _apply_surface_style(style_key: String, is_exoplanet: bool) -> void:
 
 	if _cam_hud:
 		_cam_hud.refresh_hud()
+	_apply_time_of_day(_active_time, true)
 	if _active_layer == "surface":
 		_refresh_surface_hud()
 	else:
@@ -392,7 +478,7 @@ func _refresh_surface_hud() -> void:
 	var style_tag := "LECKERBISSEN" if _active_style == "leckerbissen" else "WEG C"
 	var title := "KEPLER-442B — 12x12 EXOPLANET (%s)" % style_tag if _active_planet == "kepler" else "ERDE — 12x12 PLANETEN-OBERFLÄCHE (%s)" % style_tag
 	var grid_on: bool = bool(_cam_hud.hex_grid_enabled) if _cam_hud else false
-	_zoom_hud.set_layer_state("surface", _active_planet, title, grid_on)
+	_zoom_hud.set_layer_state("surface", _active_planet, title, grid_on, _active_time)
 
 	if _cam_hud and not _cam_hud._selected_tile.is_empty():
 		_on_surface_hex_selected(_cam_hud._selected_tile)
@@ -421,12 +507,15 @@ func _refresh_galaxy_hud() -> void:
 
 
 func _on_surface_hex_selected(tile: Dictionary) -> void:
-	if _zoom_hud == null or _active_layer != "surface":
+	if _zoom_hud == null or _active_layer != "surface" or _loader == null:
 		return
-	var river_txt := " · Fluss" if bool(tile.get("has_river", false)) else ""
-	var title := "Hex (%d,%d) — %s" % [int(tile.get("q", 0)), int(tile.get("r", 0)), str(tile.get("name_de", ""))]
-	var body := "%s · Ressource: %s%s" % [str(tile.get("elevation", "")), str(tile.get("res_de", "")), river_txt]
-	_zoom_hud.set_inspector(title, body, "Zurück ins Planetensystem")
+	var planet_name := "Kepler-442b" if _active_planet == "kepler" else "Erde"
+	var cx := float(tile.get("cx", 0.0))
+	var cz := float(tile.get("cz", 0.0))
+	var height_m: float = _loader.terrain_height(cx, cz)
+	var elev_label: String = _loader.get_elevation_label(str(tile.get("elevation", "l1Lowland")))
+	var yields: Dictionary = _loader.get_tile_yields(tile)
+	_zoom_hud.set_hex_inspector(tile, planet_name, elev_label, height_m, yields, "Zurück ins Planetensystem")
 
 
 func _on_system_planet_selected(planet: Dictionary) -> void:
@@ -501,6 +590,12 @@ func _parse_args() -> bool:
 			_active_system_id = arg.substr("--system=".length()).strip_edges().to_lower()
 		elif arg.begins_with("--style="):
 			_active_style = arg.substr("--style=".length()).strip_edges().to_lower()
+		elif arg.begins_with("--time="):
+			_active_time = arg.substr("--time=".length()).strip_edges().to_lower()
+		elif arg.begins_with("--select-hex="):
+			_select_hex_arg = arg.substr("--select-hex=".length()).strip_edges()
+		elif arg == "--dev-panel":
+			_show_dev_panel_arg = true
 		elif arg.begins_with("--blueprint="):
 			_blueprint_path = arg.substr("--blueprint=".length()).strip_edges()
 		elif arg == "--auto-quit":

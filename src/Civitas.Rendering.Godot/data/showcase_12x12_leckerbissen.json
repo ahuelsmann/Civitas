@@ -600,7 +600,7 @@
         "q": 4,
         "r": 3
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
@@ -652,7 +652,7 @@
         "q": 8,
         "r": 3
       },
-      "biome": "birchForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": true,
@@ -730,7 +730,7 @@
         "q": 2,
         "r": 4
       },
-      "biome": "birchForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -899,7 +899,7 @@
         "q": 3,
         "r": 5
       },
-      "biome": "wildflowerMeadow",
+      "biome": "lavenderMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -1068,7 +1068,7 @@
         "q": 4,
         "r": 6
       },
-      "biome": "wildflowerMeadow",
+      "biome": "lavenderMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -1107,7 +1107,7 @@
         "q": 7,
         "r": 6
       },
-      "biome": "wildflowerMeadow",
+      "biome": "lavenderMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,

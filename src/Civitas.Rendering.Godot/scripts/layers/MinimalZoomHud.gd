@@ -1,12 +1,13 @@
 extends RefCounted
 
-# Civitas #114 — Minimal Sleek Translucent Dark-Charcoal + Teal-Cyan 3-Zoom-Layer HUD
+# Civitas #114 + #116 — Minimal Sleek Translucent Dark-Charcoal + Teal-Cyan 3-Zoom-Layer HUD
 # Strictly scoped to the 3 map zoom layers with ZERO settlements, ZERO buildings, ZERO units:
 #   - Top bar: 3-Layer Zoom Tabs ([F5] Oberfläche · [F6] Planetensystem · [F7] Galaxie),
-#              active planet/system title, Surface-only Planet Toggle (Erde / Kepler-442b) + [G] Hex Grid,
-#              and minimal 1-line camera controls hint.
-#   - Bottom-left: Compact context inspector card (Hex biome on Surface, Planet + "Oberfläche betreten"
-#                  in System, Star/Wormhole + "System öffnen" in Galaxy).
+#              active planet/system title, Surface-only Planet Toggle (Erde / Kepler-442b),
+#              [F8] Day/Sunset/Night cycle pill, [G] Hex Grid toggle, and minimal camera hint.
+#   - Bottom-left: Rich Selected-Hex Field Properties Panel (Feld-Eigenschaften-Fenster) on Surface
+#                  with DE/EN biome name, (q,r) coords, planet, elevation tier & height (m),
+#                  natural resource, visual natural-yield pills, and "Zurück ins Planetensystem".
 
 var canvas: CanvasLayer
 
@@ -17,25 +18,41 @@ var _title_label: Label
 var _surface_tools_box: HBoxContainer
 var _btn_earth: Button
 var _btn_kepler: Button
+var _btn_time: Button
 var _btn_grid: Button
+var _btn_dev: Button
 var _hint_label: Label
 
+var _dev_panel: PanelContainer
+var _dev_body: Label
+var _dev_visible: bool = false
+
+var _inspector_card: PanelContainer
 var _inspector_title: Label
+var _inspector_subtitle: Label
+var _inspector_meta: Label
 var _inspector_body: Label
+var _inspector_pills: HFlowContainer
 var _inspector_action: Button
 
 var _style_tab_active: StyleBoxFlat
 var _style_tab_idle: StyleBoxFlat
 var _style_pill_active: StyleBoxFlat
 var _style_pill_idle: StyleBoxFlat
+var _style_time_day: StyleBoxFlat
+var _style_time_sunset: StyleBoxFlat
+var _style_time_night: StyleBoxFlat
 
 var _active_layer: String = "surface"
 var _active_planet: String = "earth"
+var _active_time: String = "day"
 var _hex_grid_on: bool = false
 
 var _on_layer_requested: Callable
 var _on_planet_requested: Callable
 var _on_grid_toggled: Callable
+var _on_time_cycled: Callable
+var _on_dev_toggled: Callable
 var _on_inspector_action: Callable
 
 
@@ -44,12 +61,16 @@ func build(
 	on_layer_requested: Callable,
 	on_planet_requested: Callable,
 	on_grid_toggled: Callable,
-	on_inspector_action: Callable
+	on_inspector_action: Callable,
+	on_time_cycled: Callable = Callable(),
+	on_dev_toggled: Callable = Callable()
 ) -> void:
 	_on_layer_requested = on_layer_requested
 	_on_planet_requested = on_planet_requested
 	_on_grid_toggled = on_grid_toggled
 	_on_inspector_action = on_inspector_action
+	_on_time_cycled = on_time_cycled
+	_on_dev_toggled = on_dev_toggled
 
 	canvas = CanvasLayer.new()
 	canvas.name = "CivitasMinimalZoomHud"
@@ -59,12 +80,20 @@ func build(
 	_init_styles()
 	_build_top_bar()
 	_build_inspector_card()
+	_build_dev_panel()
 
 
-func set_layer_state(layer_key: String, planet_key: String, title_text: String, hex_grid_on: bool) -> void:
+func set_layer_state(
+	layer_key: String,
+	planet_key: String,
+	title_text: String,
+	hex_grid_on: bool,
+	time_mode: String = "day"
+) -> void:
 	_active_layer = layer_key
 	_active_planet = planet_key
 	_hex_grid_on = hex_grid_on
+	_active_time = time_mode
 
 	_apply_tab_style(_tab_surface, layer_key == "surface")
 	_apply_tab_style(_tab_system, layer_key == "system")
@@ -77,10 +106,13 @@ func set_layer_state(layer_key: String, planet_key: String, title_text: String, 
 	_apply_pill_style(_btn_kepler, planet_key == "kepler")
 	_apply_pill_style(_btn_grid, hex_grid_on)
 	_btn_grid.text = "[G] Hex-Gitter: AN" if hex_grid_on else "[G] Hex-Gitter: AUS"
+	_update_time_button(time_mode)
+	if _btn_dev:
+		_apply_pill_style(_btn_dev, _dev_visible)
 
 	match layer_key:
 		"surface":
-			_hint_label.text = "LMB Orbit · Scroll Zoom · WASD Pan · Klick Hex"
+			_hint_label.text = "LMB Orbit · Scroll Zoom-Maus · WASD Pan · Klick Hex"
 		"system":
 			_hint_label.text = "LMB Orbit · Scroll Zoom · Klick Planet · Doppelklick Landen"
 		"galaxy":
@@ -91,7 +123,65 @@ func set_inspector(title_text: String, body_text: String, action_text: String = 
 	if _inspector_title == null:
 		return
 	_inspector_title.text = title_text
+	_inspector_subtitle.visible = false
+	_inspector_meta.visible = false
+	_inspector_pills.visible = false
+	_clear_pills()
 	_inspector_body.text = body_text
+	_inspector_body.visible = not body_text.is_empty()
+	if action_text.is_empty():
+		_inspector_action.visible = false
+	else:
+		_inspector_action.text = action_text
+		_inspector_action.visible = true
+
+
+func set_hex_inspector(
+	tile: Dictionary,
+	planet_name: String,
+	elev_label: String,
+	height_m: float,
+	yields: Dictionary,
+	action_text: String = "Zurück ins Planetensystem"
+) -> void:
+	if _inspector_title == null:
+		return
+	var q := int(tile.get("q", 0))
+	var r := int(tile.get("r", 0))
+	var name_de := str(tile.get("name_de", ""))
+	var name_en := str(tile.get("name_en", ""))
+	var res_de := str(tile.get("res_de", "Keine"))
+	var res_en := str(tile.get("res_en", "None"))
+	var has_river := bool(tile.get("has_river", false))
+
+	_inspector_title.text = "%s" % name_de
+	_inspector_subtitle.text = "%s  ·  Hex (%d, %d)  ·  %s" % [name_en, q, r, planet_name]
+	_inspector_subtitle.visible = true
+
+	var sign_str := "+" if height_m >= 0.0 else ""
+	var h_str := ("%s%.1f m" % [sign_str, height_m]).replace(".", ",")
+	var res_display := res_de if res_de == "Keine" else "%s (%s)" % [res_de, res_en]
+	var river_line := "  ·  Flusslauf" if has_river else ""
+	_inspector_meta.text = "Höhe: %s · %s%s\nRessource: %s" % [elev_label, h_str, river_line, res_display]
+	_inspector_meta.visible = true
+	_inspector_body.visible = false
+
+	_clear_pills()
+	var food := int(yields.get("food", 0))
+	var prod := int(yields.get("production", 0))
+	var beauty := int(yields.get("beauty", 0))
+	var fresh_water := bool(yields.get("fresh_water", false))
+
+	if food > 0:
+		_add_yield_pill("Nahrung +%d" % food, Color(0.28, 0.24, 0.08, 0.92), Color(0.96, 0.80, 0.34, 0.90), Color(1.00, 0.93, 0.68))
+	if prod > 0:
+		_add_yield_pill("Produktion +%d" % prod, Color(0.24, 0.16, 0.12, 0.92), Color(0.88, 0.56, 0.36, 0.90), Color(0.98, 0.84, 0.72))
+	if beauty > 0:
+		_add_yield_pill("Natur-Schönheit +%d" % beauty, Color(0.10, 0.26, 0.24, 0.92), Color(0.36, 0.88, 0.78, 0.90), Color(0.78, 0.98, 0.94))
+	if fresh_water:
+		_add_yield_pill("Süßwasser", Color(0.08, 0.22, 0.34, 0.92), Color(0.34, 0.78, 0.98, 0.92), Color(0.80, 0.94, 1.00))
+	_inspector_pills.visible = (_inspector_pills.get_child_count() > 0)
+
 	if action_text.is_empty():
 		_inspector_action.visible = false
 	else:
@@ -102,6 +192,53 @@ func set_inspector(title_text: String, body_text: String, action_text: String = 
 func set_visible(vis: bool) -> void:
 	if canvas:
 		canvas.visible = vis
+
+
+func set_dev_visible(vis: bool) -> void:
+	_dev_visible = vis
+	if _dev_panel:
+		_dev_panel.visible = vis
+	if _btn_dev:
+		_apply_pill_style(_btn_dev, vis)
+
+
+func is_dev_visible() -> bool:
+	return _dev_visible
+
+
+func update_dev_telemetry(
+	active_layer_label: String,
+	surf_zoom: Dictionary,
+	sys_zoom: Dictionary,
+	gal_zoom: Dictionary,
+	fps: float,
+	frame_ms: float,
+	draw_calls: int,
+	vram_mb: float,
+	style_label: String,
+	time_label: String
+) -> void:
+	if _dev_body == null or not _dev_visible:
+		return
+	var s_mark := ">" if active_layer_label == "Oberfläche" else " "
+	var p_mark := ">" if active_layer_label == "Planetensystem" else " "
+	var g_mark := ">" if active_layer_label == "Galaxie" else " "
+	_dev_body.text = (
+		"Aktive Ebene: %s\n"
+		+ "Zoom-Stufe pro Ebene:\n"
+		+ "%s Oberfläche:     %3.0f%%  (%.1f m · %s)\n"
+		+ "%s Planetensystem: %3.0f%%  (%.1f AE · %s)\n"
+		+ "%s Galaxie:        %3.0f%%  (%.1f Lj · %s)\n"
+		+ "Leistung: %.1f FPS (%.2f ms) · %d Draw Calls · %.1f MB VRAM\n"
+		+ "Stil: %s  ·  Tageszeit: %s"
+	) % [
+		active_layer_label,
+		s_mark, float(surf_zoom.get("pct", 0.0)), float(surf_zoom.get("dist", 0.0)), str(surf_zoom.get("tier", "")),
+		p_mark, float(sys_zoom.get("pct", 0.0)), float(sys_zoom.get("dist", 0.0)), str(sys_zoom.get("tier", "")),
+		g_mark, float(gal_zoom.get("pct", 0.0)), float(gal_zoom.get("dist", 0.0)), str(gal_zoom.get("tier", "")),
+		fps, frame_ms, draw_calls, vram_mb,
+		style_label, time_label,
+	]
 
 
 func cleanup() -> void:
@@ -142,6 +279,18 @@ func _init_styles() -> void:
 	_style_pill_idle.content_margin_right = 10
 	_style_pill_idle.content_margin_top = 4
 	_style_pill_idle.content_margin_bottom = 4
+
+	_style_time_day = _style_pill_active.duplicate() as StyleBoxFlat
+	_style_time_day.bg_color = Color(0.32, 0.26, 0.08, 0.90)
+	_style_time_day.border_color = Color(0.96, 0.82, 0.36, 0.95)
+
+	_style_time_sunset = _style_pill_active.duplicate() as StyleBoxFlat
+	_style_time_sunset.bg_color = Color(0.38, 0.16, 0.12, 0.92)
+	_style_time_sunset.border_color = Color(0.98, 0.56, 0.34, 0.95)
+
+	_style_time_night = _style_pill_active.duplicate() as StyleBoxFlat
+	_style_time_night.bg_color = Color(0.10, 0.16, 0.34, 0.92)
+	_style_time_night.border_color = Color(0.46, 0.74, 0.98, 0.95)
 
 
 func _build_top_bar() -> void:
@@ -187,19 +336,31 @@ func _build_top_bar() -> void:
 	_title_label.add_theme_color_override("font_color", Color(0.84, 0.96, 0.98))
 	hbox.add_child(_title_label)
 
-	# Surface-only quick Planet Toggle (Erde / Kepler-442b) + [G] Hex Grid toggle
+	# Surface-only quick Planet Toggle + [F8] Time-of-Day + [G] Hex Grid toggle
 	_surface_tools_box = HBoxContainer.new()
 	_surface_tools_box.add_theme_constant_override("separation", 6)
 	hbox.add_child(_surface_tools_box)
 
 	_btn_earth = _make_button("Erde", func() -> void: _on_planet_requested.call("earth"))
 	_btn_kepler = _make_button("Kepler-442b", func() -> void: _on_planet_requested.call("kepler"))
+	_btn_time = _make_button("[F8] Tag", func() -> void:
+		if _on_time_cycled.is_valid():
+			_on_time_cycled.call()
+	)
 	_btn_grid = _make_button("[G] Hex-Gitter: AUS", func() -> void: _on_grid_toggled.call())
 	_surface_tools_box.add_child(_btn_earth)
 	_surface_tools_box.add_child(_btn_kepler)
+	_surface_tools_box.add_child(_btn_time)
 	_surface_tools_box.add_child(_btn_grid)
 
-	# Top-right minimal 1-line camera controls hint
+	# Top-right [F12] Dev toggle + minimal 1-line camera controls hint
+	_btn_dev = _make_button("[F12] Dev", func() -> void:
+		if _on_dev_toggled.is_valid():
+			_on_dev_toggled.call()
+	)
+	_apply_pill_style(_btn_dev, false)
+	hbox.add_child(_btn_dev)
+
 	_hint_label = Label.new()
 	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_hint_label.add_theme_font_size_override("font_size", 12)
@@ -208,36 +369,50 @@ func _build_top_bar() -> void:
 
 
 func _build_inspector_card() -> void:
-	var card := PanelContainer.new()
-	card.anchor_left = 0.0
-	card.anchor_top = 1.0
-	card.anchor_right = 0.0
-	card.anchor_bottom = 1.0
-	card.offset_left = 18.0
-	card.offset_top = -132.0
-	card.offset_right = 376.0
-	card.offset_bottom = -18.0
+	_inspector_card = PanelContainer.new()
+	_inspector_card.anchor_left = 0.0
+	_inspector_card.anchor_top = 1.0
+	_inspector_card.anchor_right = 0.0
+	_inspector_card.anchor_bottom = 1.0
+	_inspector_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_inspector_card.offset_left = 18.0
+	_inspector_card.offset_right = 412.0
+	_inspector_card.offset_bottom = -18.0
+	_inspector_card.custom_minimum_size = Vector2(394.0, 0.0)
 
 	var card_style := StyleBoxFlat.new()
-	card_style.bg_color = Color(0.04, 0.07, 0.11, 0.84)
-	card_style.border_color = Color(0.20, 0.72, 0.74, 0.68)
+	card_style.bg_color = Color(0.04, 0.07, 0.11, 0.88)
+	card_style.border_color = Color(0.20, 0.74, 0.76, 0.74)
 	card_style.set_border_width_all(1)
-	card_style.set_corner_radius_all(7)
-	card_style.content_margin_left = 14
-	card_style.content_margin_right = 14
-	card_style.content_margin_top = 10
-	card_style.content_margin_bottom = 10
-	card.add_theme_stylebox_override("panel", card_style)
-	canvas.add_child(card)
+	card_style.set_corner_radius_all(8)
+	card_style.content_margin_left = 16
+	card_style.content_margin_right = 16
+	card_style.content_margin_top = 12
+	card_style.content_margin_bottom = 12
+	_inspector_card.add_theme_stylebox_override("panel", card_style)
+	canvas.add_child(_inspector_card)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 5)
-	card.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 6)
+	_inspector_card.add_child(vbox)
 
 	_inspector_title = Label.new()
-	_inspector_title.add_theme_font_size_override("font_size", 14)
-	_inspector_title.add_theme_color_override("font_color", Color(0.44, 0.96, 0.92))
+	_inspector_title.add_theme_font_size_override("font_size", 16)
+	_inspector_title.add_theme_color_override("font_color", Color(0.46, 0.96, 0.92))
 	vbox.add_child(_inspector_title)
+
+	_inspector_subtitle = Label.new()
+	_inspector_subtitle.add_theme_font_size_override("font_size", 12)
+	_inspector_subtitle.add_theme_color_override("font_color", Color(0.68, 0.84, 0.90))
+	_inspector_subtitle.visible = false
+	vbox.add_child(_inspector_subtitle)
+
+	_inspector_meta = Label.new()
+	_inspector_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_inspector_meta.add_theme_font_size_override("font_size", 12)
+	_inspector_meta.add_theme_color_override("font_color", Color(0.88, 0.93, 0.97))
+	_inspector_meta.visible = false
+	vbox.add_child(_inspector_meta)
 
 	_inspector_body = Label.new()
 	_inspector_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -245,10 +420,106 @@ func _build_inspector_card() -> void:
 	_inspector_body.add_theme_color_override("font_color", Color(0.84, 0.90, 0.96))
 	vbox.add_child(_inspector_body)
 
+	_inspector_pills = HFlowContainer.new()
+	_inspector_pills.add_theme_constant_override("h_separation", 6)
+	_inspector_pills.add_theme_constant_override("v_separation", 5)
+	_inspector_pills.visible = false
+	vbox.add_child(_inspector_pills)
+
 	_inspector_action = _make_button("Aktion", func() -> void: _on_inspector_action.call())
 	_inspector_action.visible = false
 	_apply_tab_style(_inspector_action, true)
 	vbox.add_child(_inspector_action)
+
+
+func _build_dev_panel() -> void:
+	_dev_panel = PanelContainer.new()
+	_dev_panel.anchor_left = 1.0
+	_dev_panel.anchor_top = 0.0
+	_dev_panel.anchor_right = 1.0
+	_dev_panel.anchor_bottom = 0.0
+	_dev_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_dev_panel.offset_top = 56.0
+	_dev_panel.offset_right = -18.0
+	_dev_panel.custom_minimum_size = Vector2(400.0, 0.0)
+	_dev_panel.visible = false
+
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.03, 0.06, 0.10, 0.88)
+	st.border_color = Color(0.22, 0.78, 0.80, 0.74)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(8)
+	st.content_margin_left = 14
+	st.content_margin_right = 14
+	st.content_margin_top = 10
+	st.content_margin_bottom = 10
+	_dev_panel.add_theme_stylebox_override("panel", st)
+	canvas.add_child(_dev_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 4)
+	_dev_panel.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "DEV TELEMETRIE [F12]"
+	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_color_override("font_color", Color(0.46, 0.96, 0.92))
+	vbox.add_child(title)
+
+	_dev_body = Label.new()
+	_dev_body.add_theme_font_size_override("font_size", 12)
+	_dev_body.add_theme_color_override("font_color", Color(0.86, 0.92, 0.97))
+	vbox.add_child(_dev_body)
+
+
+func _clear_pills() -> void:
+	if _inspector_pills == null:
+		return
+	for child in _inspector_pills.get_children():
+		child.queue_free()
+
+
+func _add_yield_pill(text: String, bg_col: Color, border_col: Color, font_col: Color) -> void:
+	var p := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg_col
+	st.border_color = border_col
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(10)
+	st.content_margin_left = 9
+	st.content_margin_right = 9
+	st.content_margin_top = 3
+	st.content_margin_bottom = 3
+	p.add_theme_stylebox_override("panel", st)
+
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", font_col)
+	p.add_child(lbl)
+	_inspector_pills.add_child(p)
+
+
+func _update_time_button(mode: String) -> void:
+	if _btn_time == null:
+		return
+	var st := _style_time_day
+	var col := Color(1.00, 0.95, 0.78)
+	var label := "[F8] Tag"
+	if mode == "sunset":
+		st = _style_time_sunset
+		col = Color(1.00, 0.88, 0.78)
+		label = "[F8] Abend"
+	elif mode == "night":
+		st = _style_time_night
+		col = Color(0.84, 0.94, 1.00)
+		label = "[F8] Nacht"
+	_btn_time.text = label
+	_btn_time.add_theme_stylebox_override("normal", st)
+	_btn_time.add_theme_stylebox_override("hover", st)
+	_btn_time.add_theme_stylebox_override("pressed", st)
+	_btn_time.add_theme_color_override("font_color", col)
+	_btn_time.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
 
 
 func _make_button(label_text: String, cb: Callable) -> Button:
