@@ -155,6 +155,7 @@ var max_x: float = 42.0
 var min_z: float = -38.0
 var max_z: float = 38.0
 var _hm_data: PackedFloat32Array = PackedFloat32Array()
+var _coast_sdf_img: Image = null
 
 
 func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
@@ -398,6 +399,11 @@ func _load_heightmap_metadata(blueprint_path: String) -> bool:
 		if sdf_res.is_empty() or not FileAccess.file_exists(sdf_res):
 			record_asset_failure("[BlueprintLoader] Package coastSdfFile '%s' is invalid or missing for %s." % [coast_sdf_file, blueprint_path])
 			return false
+		var sdf_img := Image.new()
+		if sdf_img.load(ProjectSettings.globalize_path(sdf_res)) == OK:
+			_coast_sdf_img = sdf_img
+	else:
+		_coast_sdf_img = null
 
 	var meta_text := FileAccess.get_file_as_string(hm_json_path)
 	if meta_text.is_empty():
@@ -569,6 +575,19 @@ func terrain_height(gx: float, gz: float) -> float:
 	var h01 := _hm_data[z1 * grid_n + x0]
 	var h11 := _hm_data[z1 * grid_n + x1]
 	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+
+func coast_sdf_offshore(gx: float, gz: float) -> float:
+	# Returns signed offshore distance in meters (> 0.0 is open water offshore, <= 0.0 is land/inland),
+	# matching wegC_ocean.gdshader: sdf_m = cs.r * 16.0 - 6.0.
+	if _coast_sdf_img == null:
+		return -terrain_height(gx, gz) * 4.0
+	var u := clampf((gx - min_x) / (max_x - min_x), 0.001, 0.999)
+	var v := clampf((gz - min_z) / (max_z - min_z), 0.001, 0.999)
+	var px := clampi(int(roundf(u * float(_coast_sdf_img.get_width() - 1))), 0, _coast_sdf_img.get_width() - 1)
+	var pz := clampi(int(roundf(v * float(_coast_sdf_img.get_height() - 1))), 0, _coast_sdf_img.get_height() - 1)
+	var c := _coast_sdf_img.get_pixel(px, pz)
+	return c.r * 16.0 - 6.0
 
 
 func _dist_to_spline(spline: PackedVector2Array, p: Vector2) -> float:

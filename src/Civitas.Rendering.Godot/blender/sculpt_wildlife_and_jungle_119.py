@@ -1,5 +1,6 @@
-# Civitas #119 — Living Animal, Insect & Arachnid Kingdom + Exotic Jungle Flora
-# Blender 5.3.1 headless sculptor exporting 19 clean, charming, painterly low-poly .glb assets.
+# Civitas #119-Polish — Organic Non-Wooden Animal, Insect & Arachnid Kingdom + Exotic Jungle Flora
+# Blender 5.3.1 headless sculptor exporting 19 smooth, organic, charming low-poly .glb assets
+# with clean COLOR_0 vertex colors AND baked UV2 (TEXCOORD_1) articulated limb-animation weights!
 #
 # Orientation guarantee:
 #   Helper pt(x, fwd, up) maps to Blender (x, -fwd, up).
@@ -8,6 +9,15 @@
 #     Blender +Z  -> glTF/Godot +Y (Up, feet rest at y=0)
 #     Blender -Y  -> glTF/Godot +Z (FORWARD! Nose/head/eyes strictly face +Z)
 #   So Godot locomotion yaw = atan2(vx, vz) ALWAYS moves strictly forward!
+#
+# UV2 (TEXCOORD_1) Articulation Encoding (read in wegC_wildlife_anim.gdshader):
+#   UV2.x = limb group phase:
+#     -1.0 = front-left & back-right legs / left wing / left flipper
+#     +1.0 = front-right & back-left legs / right wing / right flipper
+#      0.0 = torso/spine (anchored)
+#      0.5 = head/neck/tail (head/neck has VERTEX.z > 0, tail has VERTEX.z < 0)
+#   UV2.y = articulation weight (0.0 at hip/shoulder/root joint -> 1.0 at hoof/paw/wingtip/tailtip)
+#   Note: glTF 2.0 flips V (v_gltf = 1.0 - v_blender), so we write (phase, 1.0 - weight) in Blender.
 #
 # Run headless:
 #   "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python sculpt_wildlife_and_jungle_119.py
@@ -40,7 +50,7 @@ def reset_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def make_vcol_material(name, roughness=0.56, metallic=0.0, emission_strength=0.0):
+def make_vcol_material(name, roughness=0.58, metallic=0.0, emission_strength=0.0):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -78,122 +88,255 @@ def paint_verts(bm, verts, col_layer, color_or_fn):
                 )
 
 
-def add_ellipsoid(bm, center_xyz, radii_xyz, rot_xyz=(0.0, 0.0, 0.0), subdivs=1):
-    """Add an ellipsoid at Blender coords center_xyz with radii (rx, ry, rz)."""
+def tag_uv2(uv2_map, verts, phase, weight):
+    """Assign constant (phase, weight) UV2 articulation to a set of vertices."""
+    for v in verts:
+        if v.is_valid:
+            uv2_map[v] = (float(phase), clamp(float(weight), 0.0, 1.0))
+
+
+def tag_uv2_fn(uv2_map, verts, fn):
+    """Assign per-vertex (phase, weight) from vertex position fn(v.co)."""
+    for v in verts:
+        if v.is_valid:
+            ph, wt = fn(v.co)
+            uv2_map[v] = (float(ph), clamp(float(wt), 0.0, 1.0))
+
+
+def add_ellipsoid(bm, center_xyz, radii_xyz, rot_xyz=(0.0, 0.0, 0.0), subdivs=2):
+    """Add a smooth organic ellipsoid at Blender coords center_xyz with radii (rx, ry, rz)."""
     ret = bmesh.ops.create_icosphere(bm, subdivisions=subdivs, radius=1.0)
+    verts = [v for v in ret["verts"] if v.is_valid]
     rm = Euler(rot_xyz, "XYZ").to_matrix()
     c = Vector(center_xyz)
-    for v in ret["verts"]:
+    for v in verts:
         p = v.co
         local = Vector((p.x * radii_xyz[0], p.y * radii_xyz[1], p.z * radii_xyz[2]))
         v.co = c + rm @ local
-    return ret["verts"]
+    return verts
 
 
-def add_limb(bm, p0, p1, r0, r1, segs=5, cap_bottom=True, cap_top=True):
-    """Add a clean low-poly tapered limb/tube from p0 to p1 in Blender coordinates."""
-    v0 = Vector(p0)
-    v1 = Vector(p1)
-    vec = v1 - v0
-    if vec.length < 1e-4:
+def add_organic_sweep(
+    bm,
+    points,
+    radii_xy,
+    segs=8,
+    cap_start=True,
+    cap_end=True,
+    uv2_map=None,
+    uv2_phase=0.0,
+    uv2_weights=None,
+    dome_start=0.55,
+    dome_end=0.55,
+):
+    """
+    Sweep a smooth organic anatomical cross-section along a 3D spine with rounded domed caps.
+    radii_xy: list of floats (circular) or (rx, rz) tuples (elliptical) per spine point.
+    uv2_weights: optional list of articulation weights [0..1] per spine point.
+    """
+    n_pts = len(points)
+    if n_pts < 2:
         return []
-    z_ax = vec.normalized()
-    up = Vector((0.0, 0.0, 1.0)) if abs(z_ax.z) < 0.92 else Vector((1.0, 0.0, 0.0))
-    x_ax = up.cross(z_ax).normalized()
-    y_ax = z_ax.cross(x_ax).normalized()
 
-    ring0, ring1 = [], []
-    for i in range(segs):
-        ang = (i / float(segs)) * math.tau
-        d = x_ax * math.cos(ang) + y_ax * math.sin(ang)
-        ring0.append(bm.verts.new(v0 + d * r0))
-        ring1.append(bm.verts.new(v1 + d * r1))
-    for i in range(segs):
-        inext = (i + 1) % segs
-        bm.faces.new((ring0[i], ring0[inext], ring1[inext], ring1[i]))
-    if cap_bottom:
-        bm.faces.new(list(reversed(ring0)))
-    if cap_top:
-        bm.faces.new(ring1)
-    return ring0 + ring1
+    def _get_r(idx):
+        r = radii_xy[idx]
+        return (r, r) if isinstance(r, (int, float)) else (r[0], r[1])
 
-
-def add_polyline_tube(bm, points, radii, segs=5, cap_ends=True):
-    """Sweep a low-poly tapered tube along a list of 3D points."""
-    if len(points) < 2:
-        return []
     all_verts = []
     rings = []
+    ring_weights = []
+
     for idx, p in enumerate(points):
         pv = Vector(p)
         if idx == 0:
             tan = (Vector(points[1]) - pv).normalized()
-        elif idx == len(points) - 1:
+        elif idx == n_pts - 1:
             tan = (pv - Vector(points[idx - 1])).normalized()
         else:
             tan = (Vector(points[idx + 1]) - Vector(points[idx - 1])).normalized()
-        up = Vector((0.0, 0.0, 1.0)) if abs(tan.z) < 0.92 else Vector((1.0, 0.0, 0.0))
-        x_ax = up.cross(tan).normalized()
+        if tan.length < 1e-5:
+            tan = Vector((0.0, 0.0, 1.0))
+
+        # Keep consistent frame orientation (prefer +X right axis when moving along Y/Z)
+        ref = Vector((0.0, 0.0, 1.0)) if abs(tan.z) < 0.88 else Vector((0.0, -1.0, 0.0))
+        x_ax = ref.cross(tan).normalized()
+        if x_ax.length < 1e-5:
+            x_ax = Vector((1.0, 0.0, 0.0))
         y_ax = tan.cross(x_ax).normalized()
-        r = radii[idx]
+
+        rx, ry = _get_r(idx)
+        w = uv2_weights[idx] if (uv2_weights is not None) else 0.0
         ring = []
         for s in range(segs):
             ang = (s / float(segs)) * math.tau
-            d = x_ax * math.cos(ang) + y_ax * math.sin(ang)
-            v = bm.verts.new(pv + d * r)
+            d = x_ax * (math.cos(ang) * rx) + y_ax * (math.sin(ang) * ry)
+            v = bm.verts.new(pv + d)
             ring.append(v)
             all_verts.append(v)
+            if uv2_map is not None:
+                uv2_map[v] = (float(uv2_phase), clamp(float(w), 0.0, 1.0))
         rings.append(ring)
+        ring_weights.append(w)
 
     for idx in range(len(rings) - 1):
         r0, r1 = rings[idx], rings[idx + 1]
         for s in range(segs):
             sn = (s + 1) % segs
             bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
-    if cap_ends:
-        bm.faces.new(list(reversed(rings[0])))
-        bm.faces.new(rings[-1])
+
+    # Rounded organic domes instead of flat wooden cylinder caps!
+    if cap_start:
+        tan0 = (Vector(points[1]) - Vector(points[0])).normalized()
+        rx0, ry0 = _get_r(0)
+        tip0 = bm.verts.new(Vector(points[0]) - tan0 * (min(rx0, ry0) * dome_start))
+        all_verts.append(tip0)
+        if uv2_map is not None:
+            uv2_map[tip0] = (float(uv2_phase), clamp(float(ring_weights[0]), 0.0, 1.0))
+        r0 = rings[0]
+        for s in range(segs):
+            sn = (s + 1) % segs
+            bm.faces.new((r0[sn], r0[s], tip0))
+
+    if cap_end:
+        tan1 = (Vector(points[-1]) - Vector(points[-2])).normalized()
+        rx1, ry1 = _get_r(-1)
+        tip1 = bm.verts.new(Vector(points[-1]) + tan1 * (min(rx1, ry1) * dome_end))
+        all_verts.append(tip1)
+        if uv2_map is not None:
+            uv2_map[tip1] = (float(uv2_phase), clamp(float(ring_weights[-1]), 0.0, 1.0))
+        r1 = rings[-1]
+        for s in range(segs):
+            sn = (s + 1) % segs
+            bm.faces.new((r1[s], r1[sn], tip1))
+
     return all_verts
 
 
-def add_cone(bm, base_pos, tip_pos, radius, segs=5):
-    v0 = Vector(base_pos)
-    v1 = Vector(tip_pos)
-    vec = v1 - v0
-    if vec.length < 1e-4:
-        return []
-    z_ax = vec.normalized()
-    up = Vector((0.0, 0.0, 1.0)) if abs(z_ax.z) < 0.92 else Vector((1.0, 0.0, 0.0))
-    x_ax = up.cross(z_ax).normalized()
-    y_ax = z_ax.cross(x_ax).normalized()
-    ring = []
-    for i in range(segs):
-        ang = (i / float(segs)) * math.tau
-        d = x_ax * math.cos(ang) + y_ax * math.sin(ang)
-        ring.append(bm.verts.new(v0 + d * radius))
-    tip = bm.verts.new(v1)
-    for i in range(segs):
-        inext = (i + 1) % segs
-        bm.faces.new((ring[i], ring[inext], tip))
-    bm.faces.new(list(reversed(ring)))
-    return ring + [tip]
+def add_organic_leg(
+    bm,
+    uv2_map,
+    x_hip,
+    fwd_hip,
+    z_hip,
+    phase,
+    r_thigh,
+    r_knee,
+    r_ankle,
+    r_foot,
+    knee_fwd_off=0.03,
+    is_front=True,
+    segs=7,
+):
+    """
+    Build a sculpted anatomical quadruped leg from hip/shoulder (weight=0.0) down to hoof/paw (weight=1.0).
+    No straight pegs! Features muscular upper thigh/shoulder, subtle knee/hock curve, slender ankle, rounded paw/hoof.
+    """
+    z_knee = z_hip * 0.48
+    z_ankle = z_hip * 0.14
+    fwd_k = fwd_hip + (knee_fwd_off if is_front else -knee_fwd_off * 1.15)
+    fwd_a = fwd_hip + (0.01 if is_front else -0.025)
+    pts = [
+        pt(x_hip, fwd_hip, z_hip),
+        pt(x_hip * 1.02, (fwd_hip + fwd_k) * 0.5, z_hip * 0.74),
+        pt(x_hip * 1.00, fwd_k, z_knee),
+        pt(x_hip * 0.98, fwd_a, z_ankle),
+        pt(x_hip * 0.98, fwd_a + 0.012, 0.025),
+    ]
+    radii = [
+        (r_thigh, r_thigh * 1.12),
+        (r_thigh * 0.84, r_thigh * 0.92),
+        (r_knee, r_knee * 1.04),
+        (r_ankle, r_ankle * 1.04),
+        (r_foot, r_foot * 1.16),
+    ]
+    weights = [0.0, 0.22, 0.52, 0.86, 1.0]
+    return add_organic_sweep(
+        bm,
+        pts,
+        radii,
+        segs=segs,
+        cap_start=True,
+        cap_end=True,
+        uv2_map=uv2_map,
+        uv2_phase=phase,
+        uv2_weights=weights,
+        dome_start=0.35,
+        dome_end=0.40,
+    )
 
 
-def add_eyes(bm, col_layer, x_off, fwd, up, r=0.032, col=(0.06, 0.05, 0.05)):
+def add_limb(bm, p0, p1, r0, r1, segs=6, cap_bottom=True, cap_top=True):
+    """Legacy simple limb helper used for flora roots/antlers."""
+    return add_organic_sweep(
+        bm,
+        [p0, p1],
+        [r0, r1],
+        segs=segs,
+        cap_start=cap_bottom,
+        cap_end=cap_top,
+        dome_start=0.25,
+        dome_end=0.25,
+    )
+
+
+def add_polyline_tube(bm, points, radii, segs=6, cap_ends=True, uv2_map=None, uv2_phase=0.0, uv2_weights=None):
+    return add_organic_sweep(
+        bm,
+        points,
+        radii,
+        segs=segs,
+        cap_start=cap_ends,
+        cap_end=cap_ends,
+        uv2_map=uv2_map,
+        uv2_phase=uv2_phase,
+        uv2_weights=uv2_weights,
+        dome_start=0.45,
+        dome_end=0.45,
+    )
+
+
+def add_cone(bm, base_pos, tip_pos, radius, segs=6, uv2_map=None, uv2_phase=0.0, uv2_w0=0.0, uv2_w1=0.0):
+    mid = (Vector(base_pos) + Vector(tip_pos)) * 0.5
+    return add_organic_sweep(
+        bm,
+        [base_pos, mid, tip_pos],
+        [radius, radius * 0.54, radius * 0.14],
+        segs=segs,
+        cap_start=True,
+        cap_end=True,
+        uv2_map=uv2_map,
+        uv2_phase=uv2_phase,
+        uv2_weights=[uv2_w0, (uv2_w0 + uv2_w1) * 0.5, uv2_w1],
+        dome_start=0.25,
+        dome_end=0.55,
+    )
+
+
+def add_eyes(bm, col_layer, uv2_map, x_off, fwd, up, r=0.030, col=(0.06, 0.05, 0.05), phase=0.5, weight=0.85):
     for sx in (-1.0, 1.0):
         ev = add_ellipsoid(bm, pt(sx * x_off, fwd, up), (r, r, r), subdivs=1)
         paint_verts(bm, ev, col_layer, col)
+        tag_uv2(uv2_map, ev, phase, weight)
 
 
-def finalize_and_export(bm, obj_name, mat, out_dir, filename, smooth=False):
+def finalize_and_export(bm, obj_name, mat, out_dir, filename, smooth=True, uv2_map=None):
     bm.normal_update()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    uv_layer = bm.loops.layers.uv.verify()
+    uv1_layer = bm.loops.layers.uv.new("UVMap")
+    uv2_layer = bm.loops.layers.uv.new("UV2") if uv2_map is not None else None
+
     for f in bm.faces:
         f.smooth = smooth
         for loop in f.loops:
             v = loop.vert
-            loop[uv_layer].uv = (clamp(v.co.x * 0.4 + 0.5, 0.0, 1.0), clamp(v.co.y * 0.4 + 0.5, 0.0, 1.0))
+            loop[uv1_layer].uv = (
+                clamp(v.co.x * 0.4 + 0.5, 0.0, 1.0),
+                clamp(v.co.y * 0.4 + 0.5, 0.0, 1.0),
+            )
+            if uv2_layer is not None:
+                ph, wt = uv2_map.get(v, (0.0, 0.0))
+                # glTF 2.0 flips V on export (v_gltf = 1.0 - v_blender), so store 1.0 - wt
+                loop[uv2_layer].uv = (ph, 1.0 - wt)
 
     mesh = bpy.data.meshes.new(f"{obj_name}Mesh")
     obj = bpy.data.objects.new(obj_name, mesh)
@@ -223,452 +366,697 @@ def finalize_and_export(bm, obj_name, mat, out_dir, filename, smooth=False):
         export_apply=True,
     )
     tris = sum(max(1, len(p.vertices) - 2) for p in mesh.polygons)
-    xs = [v.co.x for v in mesh.vertices]
     ys = [v.co.y for v in mesh.vertices]
     zs = [v.co.z for v in mesh.vertices]
+    uv_cnt = len(mesh.uv_layers)
     print(
-        f"[OK] {filename:28s} | {tris:4d} tris | "
+        f"[OK] {filename:28s} | {tris:4d} tris | UVs={uv_cnt} | smooth={smooth} | "
         f"godot_fwd=[{-max(ys):.2f}..{-min(ys):.2f}] h=[{min(zs):.2f}..{max(zs):.2f}]"
     )
 
 
 # ===========================================================================
-# PART 1A — LARGE & MEDIUM WILDLIFE (11 Animals, ALL facing +Z in Godot!)
+# PART 1A — LARGE & MEDIUM WILDLIFE (11 Smooth Organic Animals, ALL facing +Z!)
 # ===========================================================================
 
 def build_animal_lion():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Torso
-    body = add_ellipsoid(bm, pt(0.0, 0.0, 0.56), (0.24, 0.44, 0.23), subdivs=2)
-    paint_verts(bm, body, col, lambda p: (0.86, 0.67, 0.28) if p.z > 0.50 else (0.93, 0.80, 0.46))
+    # Muscular feline torso (broad chest, tucked waist, powerful haunches)
+    torso = add_organic_sweep(
+        bm,
+        [pt(0.0, -0.40, 0.56), pt(0.0, -0.22, 0.58), pt(0.0, 0.04, 0.56), pt(0.0, 0.28, 0.60)],
+        [(0.18, 0.19), (0.22, 0.22), (0.19, 0.20), (0.24, 0.24)],
+        segs=8,
+        uv2_map=uv2,
+        uv2_phase=0.0,
+        uv2_weights=[0.0, 0.0, 0.0, 0.0],
+        dome_start=0.65,
+        dome_end=0.55,
+    )
+    paint_verts(bm, torso, col, lambda p: (0.87, 0.67, 0.28) if p.z > 0.50 else (0.94, 0.82, 0.48))
 
-    # Fluffy russet mane ring around chest/neck
-    mane = add_ellipsoid(bm, pt(0.0, 0.34, 0.66), (0.29, 0.26, 0.29), subdivs=2)
-    paint_verts(bm, mane, col, lambda p: (0.58, 0.27, 0.10) if p.z > 0.62 else (0.45, 0.19, 0.07))
+    # Rich layered russet mane framing neck & chest
+    mane = add_ellipsoid(bm, pt(0.0, 0.34, 0.67), (0.28, 0.25, 0.28), subdivs=2)
+    paint_verts(bm, mane, col, lambda p: (0.60, 0.28, 0.10) if p.z > 0.62 else (0.44, 0.18, 0.07))
+    tag_uv2(uv2, mane, 0.5, 0.35)
 
-    # Head & muzzle (+fwd)
-    head = add_ellipsoid(bm, pt(0.0, 0.52, 0.70), (0.17, 0.18, 0.16), subdivs=2)
-    paint_verts(bm, head, col, (0.88, 0.69, 0.30))
-    muzzle = add_ellipsoid(bm, pt(0.0, 0.67, 0.65), (0.10, 0.10, 0.08), subdivs=1)
-    paint_verts(bm, muzzle, col, (0.94, 0.82, 0.52))
-    nose = add_ellipsoid(bm, pt(0.0, 0.75, 0.68), (0.045, 0.035, 0.032), subdivs=1)
+    # Expressive feline head, soft cheeks, muzzle & dark nose
+    head = add_ellipsoid(bm, pt(0.0, 0.53, 0.71), (0.165, 0.175, 0.155), subdivs=2)
+    paint_verts(bm, head, col, (0.89, 0.70, 0.31))
+    tag_uv2(uv2, head, 0.5, 0.72)
+
+    muzzle = add_ellipsoid(bm, pt(0.0, 0.67, 0.65), (0.098, 0.098, 0.078), subdivs=1)
+    paint_verts(bm, muzzle, col, (0.95, 0.84, 0.56))
+    tag_uv2(uv2, muzzle, 0.5, 0.88)
+
+    nose = add_ellipsoid(bm, pt(0.0, 0.75, 0.68), (0.044, 0.034, 0.030), subdivs=1)
     paint_verts(bm, nose, col, (0.18, 0.11, 0.08))
-    add_eyes(bm, col, 0.095, 0.63, 0.74, r=0.028)
+    tag_uv2(uv2, nose, 0.5, 0.92)
+    add_eyes(bm, col, uv2, 0.092, 0.63, 0.75, r=0.026)
 
-    # Round ears
     for sx in (-1.0, 1.0):
-        ear = add_ellipsoid(bm, pt(sx * 0.13, 0.47, 0.84), (0.055, 0.045, 0.055), subdivs=1)
+        ear = add_ellipsoid(bm, pt(sx * 0.125, 0.48, 0.84), (0.052, 0.042, 0.052), subdivs=1)
         paint_verts(bm, ear, col, (0.80, 0.58, 0.22))
+        tag_uv2(uv2, ear, 0.5, 0.80)
 
-    # 4 sturdy legs
-    for sx in (-0.14, 0.14):
-        for fy in (0.28, -0.30):
-            leg = add_limb(bm, pt(sx, fy, 0.0), pt(sx, fy, 0.46), 0.068, 0.085, segs=5)
-            paint_verts(bm, leg, col, (0.83, 0.63, 0.25))
+    # 4 anatomical diagonal-phase legs: FL(-1), FR(+1), BL(+1), BR(-1)
+    leg_defs = [
+        (-0.145, 0.26, 0.52, -1.0, True),
+        (0.145, 0.26, 0.52, +1.0, True),
+        (-0.140, -0.28, 0.52, +1.0, False),
+        (0.140, -0.28, 0.52, -1.0, False),
+    ]
+    for lx, lfwd, lz, ph, is_f in leg_defs:
+        leg = add_organic_leg(bm, uv2, lx, lfwd, lz, ph, 0.088, 0.064, 0.054, 0.068, knee_fwd_off=0.035, is_front=is_f, segs=6)
+        paint_verts(bm, leg, col, lambda p: (0.85, 0.65, 0.27) if p.z > 0.12 else (0.92, 0.78, 0.44))
 
-    # Sweeping tail with dark russet tuft
-    tail = add_polyline_tube(bm, [pt(0.0, -0.40, 0.56), pt(0.0, -0.62, 0.46), pt(0.0, -0.78, 0.54)], [0.042, 0.032, 0.026], segs=5)
-    paint_verts(bm, tail, col, (0.82, 0.62, 0.24))
-    tuft = add_ellipsoid(bm, pt(0.0, -0.82, 0.56), (0.065, 0.085, 0.065), subdivs=1)
+    # Graceful S-curved tail with dark tuft (UV2.x = 0.5, weight 0 -> 1)
+    tail = add_organic_sweep(
+        bm,
+        [pt(0.0, -0.40, 0.56), pt(0.0, -0.56, 0.48), pt(0.0, -0.70, 0.46), pt(0.0, -0.82, 0.54)],
+        [0.042, 0.034, 0.028, 0.024],
+        segs=6,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.35, 0.72, 1.0],
+    )
+    paint_verts(bm, tail, col, (0.83, 0.63, 0.25))
+    tuft = add_ellipsoid(bm, pt(0.0, -0.85, 0.56), (0.064, 0.084, 0.062), subdivs=1)
     paint_verts(bm, tuft, col, (0.44, 0.18, 0.07))
+    tag_uv2(uv2, tuft, 0.5, 1.0)
 
     mat = make_vcol_material("LionMat", roughness=0.62)
-    finalize_and_export(bm, "AnimalLion", mat, WILDLIFE_DIR, "animal_lion.glb")
+    finalize_and_export(bm, "AnimalLion", mat, WILDLIFE_DIR, "animal_lion.glb", smooth=True, uv2_map=uv2)
 
 
 def build_animal_wolf():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Sleek silver-slate torso
-    body = add_ellipsoid(bm, pt(0.0, 0.0, 0.52), (0.19, 0.42, 0.20), subdivs=2)
-    paint_verts(bm, body, col, lambda p: (0.44, 0.48, 0.54) if p.z > 0.50 else (0.76, 0.78, 0.80))
+    # Sleek agile canine torso
+    torso = add_organic_sweep(
+        bm,
+        [pt(0.0, -0.38, 0.50), pt(0.0, -0.18, 0.52), pt(0.0, 0.06, 0.52), pt(0.0, 0.28, 0.56)],
+        [(0.15, 0.16), (0.17, 0.18), (0.16, 0.18), (0.19, 0.20)],
+        segs=8,
+        uv2_map=uv2,
+        uv2_phase=0.0,
+        uv2_weights=[0.0, 0.0, 0.0, 0.0],
+    )
+    paint_verts(bm, torso, col, lambda p: (0.43, 0.47, 0.53) if p.z > 0.49 else (0.78, 0.80, 0.83))
 
-    # Neck & chest fluff
-    chest = add_ellipsoid(bm, pt(0.0, 0.32, 0.60), (0.18, 0.18, 0.19), subdivs=1)
-    paint_verts(bm, chest, col, (0.74, 0.77, 0.80))
+    # Curved fluffy neck & chest ruff
+    neck = add_organic_sweep(
+        bm,
+        [pt(0.0, 0.26, 0.56), pt(0.0, 0.37, 0.64), pt(0.0, 0.46, 0.72)],
+        [(0.16, 0.17), (0.13, 0.14), (0.11, 0.12)],
+        segs=7,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.35, 0.65],
+    )
+    paint_verts(bm, neck, col, lambda p: (0.74, 0.77, 0.80) if p.z < 0.63 else (0.48, 0.52, 0.58))
 
-    # Head + pointed snout
-    head = add_ellipsoid(bm, pt(0.0, 0.48, 0.72), (0.14, 0.16, 0.14), subdivs=2)
+    head = add_ellipsoid(bm, pt(0.0, 0.50, 0.74), (0.135, 0.155, 0.130), subdivs=2)
     paint_verts(bm, head, col, (0.46, 0.50, 0.56))
-    snout = add_limb(bm, pt(0.0, 0.56, 0.69), pt(0.0, 0.76, 0.66), 0.085, 0.042, segs=5)
-    paint_verts(bm, snout, col, (0.68, 0.71, 0.75))
-    nose = add_ellipsoid(bm, pt(0.0, 0.77, 0.67), (0.032, 0.028, 0.026), subdivs=1)
-    paint_verts(bm, nose, col, (0.10, 0.10, 0.12))
-    add_eyes(bm, col, 0.082, 0.58, 0.76, r=0.024, col=(0.95, 0.75, 0.18))
+    tag_uv2(uv2, head, 0.5, 0.75)
 
-    # Pointed Nordic ears
+    snout = add_organic_sweep(
+        bm,
+        [pt(0.0, 0.56, 0.71), pt(0.0, 0.68, 0.69), pt(0.0, 0.78, 0.68)],
+        [(0.082, 0.070), (0.062, 0.054), (0.038, 0.034)],
+        segs=6,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.80, 0.88, 0.94],
+    )
+    paint_verts(bm, snout, col, (0.70, 0.73, 0.77))
+    nose = add_ellipsoid(bm, pt(0.0, 0.79, 0.69), (0.030, 0.026, 0.024), subdivs=1)
+    paint_verts(bm, nose, col, (0.10, 0.10, 0.12))
+    tag_uv2(uv2, nose, 0.5, 0.95)
+    add_eyes(bm, col, uv2, 0.080, 0.59, 0.77, r=0.024, col=(0.95, 0.75, 0.18))
+
     for sx in (-1.0, 1.0):
-        ear = add_cone(bm, pt(sx * 0.09, 0.44, 0.81), pt(sx * 0.12, 0.47, 0.96), 0.052, segs=4)
+        ear = add_cone(bm, pt(sx * 0.088, 0.46, 0.82), pt(sx * 0.118, 0.49, 0.97), 0.048, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.78, uv2_w1=0.86)
         paint_verts(bm, ear, col, (0.36, 0.40, 0.46))
 
-    # 4 legs
-    for sx in (-0.11, 0.11):
-        for fy in (0.27, -0.28):
-            leg = add_limb(bm, pt(sx, fy, 0.0), pt(sx, fy, 0.44), 0.048, 0.065, segs=5)
-            paint_verts(bm, leg, col, (0.52, 0.56, 0.61))
+    leg_defs = [
+        (-0.115, 0.25, 0.48, -1.0, True),
+        (0.115, 0.25, 0.48, +1.0, True),
+        (-0.110, -0.26, 0.48, +1.0, False),
+        (0.110, -0.26, 0.48, -1.0, False),
+    ]
+    for lx, lfwd, lz, ph, is_f in leg_defs:
+        leg = add_organic_leg(bm, uv2, lx, lfwd, lz, ph, 0.068, 0.048, 0.040, 0.052, knee_fwd_off=0.032, is_front=is_f, segs=6)
+        paint_verts(bm, leg, col, lambda p: (0.52, 0.56, 0.61) if p.z > 0.12 else (0.76, 0.78, 0.82))
 
-    # Bushy silver tail
-    tail = add_polyline_tube(bm, [pt(0.0, -0.38, 0.50), pt(0.0, -0.60, 0.36), pt(0.0, -0.76, 0.30)], [0.055, 0.075, 0.035], segs=5)
-    paint_verts(bm, tail, col, (0.40, 0.44, 0.50))
+    tail = add_organic_sweep(
+        bm,
+        [pt(0.0, -0.36, 0.50), pt(0.0, -0.54, 0.42), pt(0.0, -0.70, 0.34), pt(0.0, -0.82, 0.31)],
+        [0.050, 0.074, 0.068, 0.028],
+        segs=6,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.35, 0.72, 1.0],
+    )
+    paint_verts(bm, tail, col, lambda p: (0.38, 0.42, 0.48) if p.y < 0.66 else (0.78, 0.80, 0.83))
 
     mat = make_vcol_material("WolfMat", roughness=0.64)
-    finalize_and_export(bm, "AnimalWolf", mat, WILDLIFE_DIR, "animal_wolf.glb")
+    finalize_and_export(bm, "AnimalWolf", mat, WILDLIFE_DIR, "animal_wolf.glb", smooth=True, uv2_map=uv2)
 
 
 def build_animal_bear():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Cozy chunky brown body
-    body = add_ellipsoid(bm, pt(0.0, -0.02, 0.56), (0.32, 0.48, 0.31), subdivs=2)
-    paint_verts(bm, body, col, lambda p: (0.42, 0.25, 0.13) if p.z > 0.50 else (0.34, 0.20, 0.10))
+    # Plump cozy sculpted bear body with muscular shoulder hump
+    torso = add_organic_sweep(
+        bm,
+        [pt(0.0, -0.44, 0.52), pt(0.0, -0.18, 0.56), pt(0.0, 0.10, 0.60), pt(0.0, 0.34, 0.64)],
+        [(0.24, 0.25), (0.31, 0.31), (0.32, 0.33), (0.26, 0.28)],
+        segs=8,
+        uv2_map=uv2,
+        uv2_phase=0.0,
+        uv2_weights=[0.0, 0.0, 0.0, 0.0],
+        dome_start=0.65,
+        dome_end=0.55,
+    )
+    paint_verts(bm, torso, col, lambda p: (0.43, 0.26, 0.13) if p.z > 0.50 else (0.34, 0.20, 0.10))
 
-    # Shoulder hump
-    hump = add_ellipsoid(bm, pt(0.0, 0.22, 0.72), (0.25, 0.22, 0.20), subdivs=1)
-    paint_verts(bm, hump, col, (0.39, 0.23, 0.12))
+    head = add_ellipsoid(bm, pt(0.0, 0.53, 0.69), (0.205, 0.205, 0.185), subdivs=2)
+    paint_verts(bm, head, col, (0.45, 0.27, 0.14))
+    tag_uv2(uv2, head, 0.5, 0.68)
 
-    # Round head + lighter snout
-    head = add_ellipsoid(bm, pt(0.0, 0.52, 0.68), (0.21, 0.21, 0.19), subdivs=2)
-    paint_verts(bm, head, col, (0.44, 0.27, 0.14))
-    snout = add_ellipsoid(bm, pt(0.0, 0.70, 0.63), (0.11, 0.12, 0.095), subdivs=1)
-    paint_verts(bm, snout, col, (0.66, 0.48, 0.30))
-    nose = add_ellipsoid(bm, pt(0.0, 0.80, 0.66), (0.045, 0.036, 0.034), subdivs=1)
+    snout = add_ellipsoid(bm, pt(0.0, 0.71, 0.64), (0.108, 0.118, 0.092), subdivs=1)
+    paint_verts(bm, snout, col, (0.68, 0.50, 0.31))
+    tag_uv2(uv2, snout, 0.5, 0.85)
+
+    nose = add_ellipsoid(bm, pt(0.0, 0.81, 0.67), (0.044, 0.034, 0.032), subdivs=1)
     paint_verts(bm, nose, col, (0.12, 0.08, 0.06))
-    add_eyes(bm, col, 0.115, 0.66, 0.73, r=0.028)
+    tag_uv2(uv2, nose, 0.5, 0.90)
+    add_eyes(bm, col, uv2, 0.112, 0.66, 0.74, r=0.027)
 
-    # Round bear ears
     for sx in (-1.0, 1.0):
-        ear = add_ellipsoid(bm, pt(sx * 0.16, 0.47, 0.85), (0.065, 0.045, 0.065), subdivs=1)
+        ear = add_ellipsoid(bm, pt(sx * 0.155, 0.48, 0.85), (0.062, 0.044, 0.062), subdivs=1)
         paint_verts(bm, ear, col, (0.36, 0.21, 0.10))
+        tag_uv2(uv2, ear, 0.5, 0.78)
 
-    # 4 thick cozy legs
-    for sx in (-0.18, 0.18):
-        for fy in (0.28, -0.32):
-            leg = add_limb(bm, pt(sx, fy, 0.0), pt(sx, fy, 0.44), 0.095, 0.115, segs=5)
-            paint_verts(bm, leg, col, (0.36, 0.21, 0.10))
+    leg_defs = [
+        (-0.185, 0.26, 0.46, -1.0, True),
+        (0.185, 0.26, 0.46, +1.0, True),
+        (-0.180, -0.30, 0.46, +1.0, False),
+        (0.180, -0.30, 0.46, -1.0, False),
+    ]
+    for lx, lfwd, lz, ph, is_f in leg_defs:
+        leg = add_organic_leg(bm, uv2, lx, lfwd, lz, ph, 0.115, 0.095, 0.086, 0.102, knee_fwd_off=0.022, is_front=is_f, segs=6)
+        paint_verts(bm, leg, col, (0.36, 0.21, 0.10))
 
-    # Stubby cute tail
-    tail = add_ellipsoid(bm, pt(0.0, -0.49, 0.56), (0.065, 0.070, 0.065), subdivs=1)
+    tail = add_ellipsoid(bm, pt(0.0, -0.52, 0.54), (0.064, 0.068, 0.064), subdivs=1)
     paint_verts(bm, tail, col, (0.36, 0.21, 0.10))
+    tag_uv2(uv2, tail, 0.5, 0.65)
 
     mat = make_vcol_material("BearMat", roughness=0.68)
-    finalize_and_export(bm, "AnimalBear", mat, WILDLIFE_DIR, "animal_bear.glb")
+    finalize_and_export(bm, "AnimalBear", mat, WILDLIFE_DIR, "animal_bear.glb", smooth=True, uv2_map=uv2)
 
 
 def build_animal_deer():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
     # Graceful warm-fawn torso
-    body = add_ellipsoid(bm, pt(0.0, 0.0, 0.60), (0.18, 0.40, 0.19), subdivs=2)
-    paint_verts(bm, body, col, lambda p: (0.72, 0.47, 0.25) if p.z > 0.56 else (0.92, 0.86, 0.74))
+    torso = add_organic_sweep(
+        bm,
+        [pt(0.0, -0.38, 0.60), pt(0.0, -0.16, 0.61), pt(0.0, 0.08, 0.59), pt(0.0, 0.28, 0.62)],
+        [(0.15, 0.16), (0.18, 0.19), (0.16, 0.18), (0.17, 0.19)],
+        segs=8,
+        uv2_map=uv2,
+        uv2_phase=0.0,
+        uv2_weights=[0.0, 0.0, 0.0, 0.0],
+    )
+    paint_verts(bm, torso, col, lambda p: (0.73, 0.48, 0.25) if p.z > 0.56 else (0.93, 0.87, 0.75))
 
-    # Slender neck
-    neck = add_limb(bm, pt(0.0, 0.28, 0.64), pt(0.0, 0.44, 0.96), 0.105, 0.075, segs=5)
-    paint_verts(bm, neck, col, (0.74, 0.49, 0.27))
+    # Graceful curved slender neck
+    neck = add_organic_sweep(
+        bm,
+        [pt(0.0, 0.26, 0.64), pt(0.0, 0.36, 0.78), pt(0.0, 0.44, 0.96)],
+        [(0.105, 0.115), (0.082, 0.090), (0.068, 0.072)],
+        segs=7,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.40, 0.78],
+    )
+    paint_verts(bm, neck, col, (0.75, 0.50, 0.27))
 
-    # Head & muzzle
-    head = add_ellipsoid(bm, pt(0.0, 0.50, 1.00), (0.105, 0.15, 0.10), subdivs=2)
-    paint_verts(bm, head, col, (0.74, 0.49, 0.27))
+    head = add_ellipsoid(bm, pt(0.0, 0.50, 1.00), (0.100, 0.148, 0.096), subdivs=2)
+    paint_verts(bm, head, col, (0.75, 0.50, 0.27))
+    tag_uv2(uv2, head, 0.5, 0.85)
+
     nose = add_ellipsoid(bm, pt(0.0, 0.64, 0.97), (0.036, 0.032, 0.028), subdivs=1)
     paint_verts(bm, nose, col, (0.14, 0.10, 0.08))
-    add_eyes(bm, col, 0.072, 0.56, 1.03, r=0.022)
+    tag_uv2(uv2, nose, 0.5, 0.92)
+    add_eyes(bm, col, uv2, 0.072, 0.56, 1.03, r=0.022, weight=0.88)
 
-    # Large ears + cute branching antlers
     for sx in (-1.0, 1.0):
-        ear = add_cone(bm, pt(sx * 0.08, 0.44, 1.05), pt(sx * 0.20, 0.42, 1.15), 0.042, segs=4)
-        paint_verts(bm, ear, col, (0.78, 0.56, 0.34))
-        a1 = add_limb(bm, pt(sx * 0.05, 0.48, 1.08), pt(sx * 0.16, 0.46, 1.32), 0.022, 0.014, segs=4)
-        a2 = add_limb(bm, pt(sx * 0.11, 0.47, 1.20), pt(sx * 0.19, 0.56, 1.30), 0.016, 0.010, segs=4)
-        a3 = add_limb(bm, pt(sx * 0.13, 0.46, 1.24), pt(sx * 0.09, 0.52, 1.36), 0.015, 0.009, segs=4)
-        paint_verts(bm, a1 + a2 + a3, col, (0.86, 0.80, 0.68))
+        ear = add_cone(bm, pt(sx * 0.075, 0.44, 1.05), pt(sx * 0.20, 0.42, 1.15), 0.040, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.84, uv2_w1=0.92)
+        paint_verts(bm, ear, col, (0.79, 0.57, 0.35))
+        a1 = add_organic_sweep(bm, [pt(sx * 0.05, 0.48, 1.08), pt(sx * 0.11, 0.47, 1.20), pt(sx * 0.16, 0.46, 1.32)], [0.020, 0.016, 0.011], segs=4, uv2_map=uv2, uv2_phase=0.5, uv2_weights=[0.85, 0.92, 1.0])
+        a2 = add_organic_sweep(bm, [pt(sx * 0.11, 0.47, 1.20), pt(sx * 0.19, 0.56, 1.30)], [0.014, 0.008], segs=4, uv2_map=uv2, uv2_phase=0.5, uv2_weights=[0.92, 1.0])
+        a3 = add_organic_sweep(bm, [pt(sx * 0.13, 0.46, 1.24), pt(sx * 0.09, 0.52, 1.36)], [0.013, 0.008], segs=4, uv2_map=uv2, uv2_phase=0.5, uv2_weights=[0.94, 1.0])
+        paint_verts(bm, a1 + a2 + a3, col, (0.88, 0.82, 0.70))
 
-    # 4 slender legs
-    for sx in (-0.10, 0.10):
-        for fy in (0.26, -0.26):
-            leg = add_limb(bm, pt(sx, fy, 0.0), pt(sx, fy, 0.54), 0.036, 0.052, segs=5)
-            paint_verts(bm, leg, col, (0.66, 0.42, 0.22))
+    leg_defs = [
+        (-0.105, 0.24, 0.56, -1.0, True),
+        (0.105, 0.24, 0.56, +1.0, True),
+        (-0.100, -0.26, 0.56, +1.0, False),
+        (0.100, -0.26, 0.56, -1.0, False),
+    ]
+    for lx, lfwd, lz, ph, is_f in leg_defs:
+        leg = add_organic_leg(bm, uv2, lx, lfwd, lz, ph, 0.056, 0.038, 0.030, 0.038, knee_fwd_off=0.032, is_front=is_f, segs=6)
+        paint_verts(bm, leg, col, lambda p: (0.68, 0.44, 0.23) if p.z > 0.09 else (0.20, 0.15, 0.12))
 
-    # White-tipped tail
-    tail = add_ellipsoid(bm, pt(0.0, -0.41, 0.62), (0.055, 0.075, 0.055), subdivs=1)
-    paint_verts(bm, tail, col, (0.95, 0.92, 0.86))
+    tail = add_ellipsoid(bm, pt(0.0, -0.42, 0.62), (0.052, 0.072, 0.052), subdivs=1)
+    paint_verts(bm, tail, col, (0.96, 0.93, 0.87))
+    tag_uv2(uv2, tail, 0.5, 0.80)
 
     mat = make_vcol_material("DeerMat", roughness=0.60)
-    finalize_and_export(bm, "AnimalDeer", mat, WILDLIFE_DIR, "animal_deer.glb")
+    finalize_and_export(bm, "AnimalDeer", mat, WILDLIFE_DIR, "animal_deer.glb", smooth=True, uv2_map=uv2)
 
 
 def build_animal_horse():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Spirited chestnut-bay barrel torso
-    body = add_ellipsoid(bm, pt(0.0, 0.0, 0.66), (0.23, 0.48, 0.24), subdivs=2)
-    paint_verts(bm, body, col, lambda p: (0.58, 0.28, 0.12) if p.z > 0.60 else (0.50, 0.23, 0.10))
+    # Spirited sculpted chestnut-bay equine torso (broad chest, arched back, rounded croup)
+    torso = add_organic_sweep(
+        bm,
+        [pt(0.0, -0.46, 0.66), pt(0.0, -0.20, 0.68), pt(0.0, 0.08, 0.65), pt(0.0, 0.34, 0.69)],
+        [(0.20, 0.21), (0.23, 0.24), (0.21, 0.23), (0.23, 0.25)],
+        segs=8,
+        uv2_map=uv2,
+        uv2_phase=0.0,
+        uv2_weights=[0.0, 0.0, 0.0, 0.0],
+        dome_start=0.65,
+        dome_end=0.55,
+    )
+    paint_verts(bm, torso, col, lambda p: (0.59, 0.29, 0.12) if p.z > 0.60 else (0.50, 0.23, 0.10))
 
-    # Arched neck
-    neck = add_limb(bm, pt(0.0, 0.34, 0.72), pt(0.0, 0.52, 1.08), 0.145, 0.105, segs=5)
-    paint_verts(bm, neck, col, (0.56, 0.27, 0.12))
+    # Elegantly arched equine neck
+    neck = add_organic_sweep(
+        bm,
+        [pt(0.0, 0.32, 0.72), pt(0.0, 0.43, 0.90), pt(0.0, 0.52, 1.08)],
+        [(0.145, 0.165), (0.115, 0.135), (0.092, 0.105)],
+        segs=7,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.42, 0.78],
+    )
+    paint_verts(bm, neck, col, (0.57, 0.27, 0.12))
 
-    # Dark flowing mane along back of neck
-    mane = add_polyline_tube(bm, [pt(0.0, 0.26, 0.86), pt(0.0, 0.37, 1.00), pt(0.0, 0.47, 1.15)], [0.055, 0.062, 0.048], segs=5)
+    # Flowing dark mane along crest of neck
+    mane = add_organic_sweep(
+        bm,
+        [pt(0.0, 0.24, 0.84), pt(0.0, 0.35, 0.98), pt(0.0, 0.45, 1.13), pt(0.0, 0.52, 1.18)],
+        [0.052, 0.060, 0.052, 0.036],
+        segs=5,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.25, 0.50, 0.75, 0.85],
+    )
     paint_verts(bm, mane, col, (0.14, 0.09, 0.07))
 
-    # Sculpted head & snout
-    head = add_ellipsoid(bm, pt(0.0, 0.56, 1.10), (0.115, 0.15, 0.115), subdivs=2)
-    paint_verts(bm, head, col, (0.58, 0.29, 0.13))
-    muzzle = add_limb(bm, pt(0.0, 0.62, 1.07), pt(0.0, 0.82, 0.96), 0.092, 0.062, segs=5)
-    paint_verts(bm, muzzle, col, (0.52, 0.26, 0.12))
-    blaze = add_ellipsoid(bm, pt(0.0, 0.71, 1.06), (0.032, 0.075, 0.025), subdivs=1)
-    paint_verts(bm, blaze, col, (0.95, 0.93, 0.88))
-    add_eyes(bm, col, 0.085, 0.62, 1.13, r=0.024)
+    # Sculpted equine head & tapered muzzle + white forehead blaze
+    head = add_ellipsoid(bm, pt(0.0, 0.56, 1.10), (0.112, 0.148, 0.110), subdivs=2)
+    paint_verts(bm, head, col, (0.59, 0.30, 0.13))
+    tag_uv2(uv2, head, 0.5, 0.82)
 
-    # Pointed horse ears
+    muzzle = add_organic_sweep(
+        bm,
+        [pt(0.0, 0.62, 1.07), pt(0.0, 0.74, 1.01), pt(0.0, 0.83, 0.95)],
+        [(0.088, 0.084), (0.070, 0.068), (0.058, 0.056)],
+        segs=6,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.84, 0.90, 0.96],
+    )
+    paint_verts(bm, muzzle, col, (0.52, 0.26, 0.12))
+
+    blaze = add_ellipsoid(bm, pt(0.0, 0.71, 1.06), (0.030, 0.072, 0.024), subdivs=1)
+    paint_verts(bm, blaze, col, (0.95, 0.93, 0.88))
+    tag_uv2(uv2, blaze, 0.5, 0.88)
+    add_eyes(bm, col, uv2, 0.084, 0.62, 1.13, r=0.024, weight=0.86)
+
     for sx in (-1.0, 1.0):
-        ear = add_cone(bm, pt(sx * 0.065, 0.52, 1.18), pt(sx * 0.085, 0.55, 1.30), 0.036, segs=4)
+        ear = add_cone(bm, pt(sx * 0.064, 0.52, 1.18), pt(sx * 0.084, 0.55, 1.30), 0.034, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.84, uv2_w1=0.92)
         paint_verts(bm, ear, col, (0.52, 0.25, 0.11))
 
-    # 4 legs with dark hooves
-    for sx in (-0.13, 0.13):
-        for fy in (0.31, -0.32):
-            leg = add_limb(bm, pt(sx, fy, 0.10), pt(sx, fy, 0.60), 0.048, 0.072, segs=5)
-            paint_verts(bm, leg, col, (0.50, 0.24, 0.10))
-            hoof = add_limb(bm, pt(sx, fy, 0.0), pt(sx, fy, 0.11), 0.052, 0.048, segs=5)
-            paint_verts(bm, hoof, col, (0.16, 0.13, 0.11))
+    # 4 sculpted equine legs with dark hooves & diagonal trot phase!
+    leg_defs = [
+        (-0.132, 0.30, 0.62, -1.0, True),
+        (0.132, 0.30, 0.62, +1.0, True),
+        (-0.128, -0.32, 0.62, +1.0, False),
+        (0.128, -0.32, 0.62, -1.0, False),
+    ]
+    for lx, lfwd, lz, ph, is_f in leg_defs:
+        leg = add_organic_leg(bm, uv2, lx, lfwd, lz, ph, 0.078, 0.052, 0.042, 0.054, knee_fwd_off=0.036, is_front=is_f, segs=6)
+        paint_verts(bm, leg, col, lambda p: (0.52, 0.25, 0.11) if p.z > 0.12 else (0.16, 0.13, 0.11))
 
-    # Flowing dark tail
-    tail = add_polyline_tube(bm, [pt(0.0, -0.46, 0.68), pt(0.0, -0.62, 0.52), pt(0.0, -0.66, 0.26)], [0.058, 0.075, 0.038], segs=5)
+    # Flowing dark horse tail
+    tail = add_organic_sweep(
+        bm,
+        [pt(0.0, -0.46, 0.68), pt(0.0, -0.58, 0.56), pt(0.0, -0.64, 0.40), pt(0.0, -0.66, 0.22)],
+        [0.054, 0.072, 0.066, 0.032],
+        segs=6,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.35, 0.72, 1.0],
+    )
     paint_verts(bm, tail, col, (0.14, 0.09, 0.07))
 
     mat = make_vcol_material("HorseMat", roughness=0.56)
-    finalize_and_export(bm, "AnimalHorse", mat, WILDLIFE_DIR, "animal_horse.glb")
+    finalize_and_export(bm, "AnimalHorse", mat, WILDLIFE_DIR, "animal_horse.glb", smooth=True, uv2_map=uv2)
 
 
 def build_animal_elephant():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Plump dusty-grey body
-    body = add_ellipsoid(bm, pt(0.0, -0.04, 0.66), (0.36, 0.50, 0.36), subdivs=2)
-    paint_verts(bm, body, col, lambda p: (0.55, 0.56, 0.58) if p.z > 0.60 else (0.46, 0.47, 0.49))
-
-    # Big round head
-    head = add_ellipsoid(bm, pt(0.0, 0.46, 0.78), (0.27, 0.26, 0.27), subdivs=2)
-    paint_verts(bm, head, col, (0.57, 0.58, 0.60))
-    add_eyes(bm, col, 0.18, 0.64, 0.84, r=0.032)
-
-    # Big charming floppy ears
-    for sx in (-1.0, 1.0):
-        ear = add_ellipsoid(bm, pt(sx * 0.34, 0.38, 0.78), (0.07, 0.22, 0.26), rot_xyz=(0.0, 0.0, sx * 0.35), subdivs=1)
-        paint_verts(bm, ear, col, (0.52, 0.52, 0.55))
-
-    # Curved trunk facing +fwd!
-    trunk = add_polyline_tube(
+    # Plump gently sloped elephant torso
+    torso = add_organic_sweep(
         bm,
-        [pt(0.0, 0.66, 0.72), pt(0.0, 0.84, 0.56), pt(0.0, 0.88, 0.32), pt(0.0, 0.96, 0.24)],
-        [0.105, 0.082, 0.062, 0.048],
-        segs=6,
+        [pt(0.0, -0.48, 0.60), pt(0.0, -0.18, 0.68), pt(0.0, 0.12, 0.72), pt(0.0, 0.36, 0.72)],
+        [(0.28, 0.28), (0.36, 0.36), (0.37, 0.38), (0.30, 0.32)],
+        segs=8,
+        uv2_map=uv2,
+        uv2_phase=0.0,
+        uv2_weights=[0.0, 0.0, 0.0, 0.0],
+        dome_start=0.65,
+        dome_end=0.55,
+    )
+    paint_verts(bm, torso, col, lambda p: (0.56, 0.57, 0.59) if p.z > 0.60 else (0.46, 0.47, 0.49))
+
+    head = add_ellipsoid(bm, pt(0.0, 0.47, 0.79), (0.265, 0.255, 0.265), subdivs=2)
+    paint_verts(bm, head, col, (0.58, 0.59, 0.61))
+    tag_uv2(uv2, head, 0.5, 0.45)
+    add_eyes(bm, col, uv2, 0.175, 0.64, 0.84, r=0.030, weight=0.50)
+
+    # Charming big floppy ears
+    for sx in (-1.0, 1.0):
+        ear = add_ellipsoid(bm, pt(sx * 0.33, 0.38, 0.79), (0.068, 0.22, 0.255), rot_xyz=(0.0, 0.0, sx * 0.35), subdivs=2)
+        paint_verts(bm, ear, col, (0.52, 0.53, 0.56))
+        tag_uv2(uv2, ear, 0.5, 0.60)
+
+    # Expressive curved swaying trunk (+fwd)
+    trunk = add_organic_sweep(
+        bm,
+        [pt(0.0, 0.66, 0.73), pt(0.0, 0.82, 0.58), pt(0.0, 0.88, 0.36), pt(0.0, 0.96, 0.24)],
+        [0.105, 0.082, 0.062, 0.046],
+        segs=7,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.45, 0.68, 0.88, 1.0],
     )
     paint_verts(bm, trunk, col, (0.54, 0.55, 0.57))
 
-    # Bright ivory tusks
+    # Bright curved ivory tusks
     for sx in (-1.0, 1.0):
-        tusk = add_polyline_tube(
+        tusk = add_organic_sweep(
             bm,
             [pt(sx * 0.12, 0.62, 0.64), pt(sx * 0.16, 0.80, 0.58), pt(sx * 0.18, 0.94, 0.64)],
-            [0.036, 0.028, 0.012],
+            [0.036, 0.026, 0.012],
             segs=5,
+            uv2_map=uv2,
+            uv2_phase=0.5,
+            uv2_weights=[0.48, 0.55, 0.62],
         )
         paint_verts(bm, tusk, col, (0.96, 0.93, 0.84))
 
-    # 4 sturdy pillar legs
-    for sx in (-0.21, 0.21):
-        for fy in (0.28, -0.34):
-            leg = add_limb(bm, pt(sx, fy, 0.0), pt(sx, fy, 0.48), 0.115, 0.125, segs=6)
-            paint_verts(bm, leg, col, (0.49, 0.50, 0.52))
+    leg_defs = [
+        (-0.21, 0.26, 0.52, -1.0, True),
+        (0.21, 0.26, 0.52, +1.0, True),
+        (-0.20, -0.32, 0.52, +1.0, False),
+        (0.20, -0.32, 0.52, -1.0, False),
+    ]
+    for lx, lfwd, lz, ph, is_f in leg_defs:
+        leg = add_organic_leg(bm, uv2, lx, lfwd, lz, ph, 0.125, 0.112, 0.105, 0.118, knee_fwd_off=0.018, is_front=is_f, segs=7)
+        paint_verts(bm, leg, col, (0.49, 0.50, 0.52))
 
-    # Little tail
-    tail = add_limb(bm, pt(0.0, -0.52, 0.62), pt(0.0, -0.66, 0.36), 0.032, 0.022, segs=4)
+    tail = add_organic_sweep(
+        bm,
+        [pt(0.0, -0.52, 0.60), pt(0.0, -0.60, 0.48), pt(0.0, -0.66, 0.34)],
+        [0.034, 0.026, 0.020],
+        segs=5,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.50, 1.0],
+    )
     paint_verts(bm, tail, col, (0.44, 0.45, 0.47))
 
     mat = make_vcol_material("ElephantMat", roughness=0.68)
-    finalize_and_export(bm, "AnimalElephant", mat, WILDLIFE_DIR, "animal_elephant.glb")
+    finalize_and_export(bm, "AnimalElephant", mat, WILDLIFE_DIR, "animal_elephant.glb", smooth=True, uv2_map=uv2)
 
 
 def build_animal_camel():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Warm sand-tan body + iconic hump
-    body = add_ellipsoid(bm, pt(0.0, 0.0, 0.68), (0.22, 0.44, 0.23), subdivs=2)
-    paint_verts(bm, body, col, (0.82, 0.66, 0.40))
-    hump = add_ellipsoid(bm, pt(0.0, -0.02, 0.96), (0.19, 0.24, 0.22), subdivs=2)
-    paint_verts(bm, hump, col, (0.76, 0.58, 0.33))
-
-    # Long sweeping U-curved neck
-    neck = add_polyline_tube(
+    torso = add_organic_sweep(
         bm,
-        [pt(0.0, 0.34, 0.66), pt(0.0, 0.54, 0.62), pt(0.0, 0.64, 0.88), pt(0.0, 0.66, 1.12)],
-        [0.12, 0.10, 0.088, 0.082],
-        segs=5,
+        [pt(0.0, -0.40, 0.68), pt(0.0, -0.14, 0.70), pt(0.0, 0.12, 0.68), pt(0.0, 0.34, 0.68)],
+        [(0.18, 0.19), (0.23, 0.24), (0.22, 0.23), (0.19, 0.20)],
+        segs=8,
+        uv2_map=uv2,
+        uv2_phase=0.0,
+        uv2_weights=[0.0, 0.0, 0.0, 0.0],
+    )
+    paint_verts(bm, torso, col, (0.82, 0.66, 0.40))
+
+    hump = add_ellipsoid(bm, pt(0.0, -0.04, 0.96), (0.185, 0.24, 0.22), subdivs=2)
+    paint_verts(bm, hump, col, (0.76, 0.58, 0.33))
+    tag_uv2(uv2, hump, 0.0, 0.0)
+
+    # Iconic U-curved camel neck
+    neck = add_organic_sweep(
+        bm,
+        [pt(0.0, 0.32, 0.66), pt(0.0, 0.52, 0.62), pt(0.0, 0.63, 0.88), pt(0.0, 0.66, 1.12)],
+        [0.118, 0.098, 0.086, 0.078],
+        segs=7,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.28, 0.62, 0.85],
     )
     paint_verts(bm, neck, col, (0.80, 0.64, 0.38))
 
-    # Head + gentle muzzle
-    head = add_ellipsoid(bm, pt(0.0, 0.72, 1.14), (0.095, 0.17, 0.095), subdivs=2)
+    head = add_ellipsoid(bm, pt(0.0, 0.72, 1.14), (0.094, 0.168, 0.092), subdivs=2)
     paint_verts(bm, head, col, (0.84, 0.68, 0.42))
-    add_eyes(bm, col, 0.072, 0.76, 1.17, r=0.022)
+    tag_uv2(uv2, head, 0.5, 0.90)
+    add_eyes(bm, col, uv2, 0.070, 0.76, 1.17, r=0.022, weight=0.92)
     for sx in (-1.0, 1.0):
-        ear = add_ellipsoid(bm, pt(sx * 0.085, 0.63, 1.21), (0.032, 0.025, 0.038), subdivs=1)
+        ear = add_ellipsoid(bm, pt(sx * 0.082, 0.63, 1.21), (0.030, 0.024, 0.036), subdivs=1)
         paint_verts(bm, ear, col, (0.74, 0.56, 0.32))
+        tag_uv2(uv2, ear, 0.5, 0.88)
 
-    # 4 tall slender legs
-    for sx in (-0.12, 0.12):
-        for fy in (0.28, -0.28):
-            leg = add_limb(bm, pt(sx, fy, 0.0), pt(sx, fy, 0.60), 0.044, 0.062, segs=5)
-            paint_verts(bm, leg, col, (0.76, 0.60, 0.36))
+    leg_defs = [
+        (-0.125, 0.26, 0.62, -1.0, True),
+        (0.125, 0.26, 0.62, +1.0, True),
+        (-0.120, -0.28, 0.62, +1.0, False),
+        (0.120, -0.28, 0.62, -1.0, False),
+    ]
+    for lx, lfwd, lz, ph, is_f in leg_defs:
+        leg = add_organic_leg(bm, uv2, lx, lfwd, lz, ph, 0.068, 0.048, 0.040, 0.056, knee_fwd_off=0.038, is_front=is_f, segs=6)
+        paint_verts(bm, leg, col, (0.76, 0.60, 0.36))
 
-    # Tufted tail
-    tail = add_limb(bm, pt(0.0, -0.43, 0.68), pt(0.0, -0.54, 0.42), 0.030, 0.022, segs=4)
+    tail = add_organic_sweep(
+        bm,
+        [pt(0.0, -0.42, 0.68), pt(0.0, -0.50, 0.55), pt(0.0, -0.54, 0.40)],
+        [0.032, 0.026, 0.022],
+        segs=5,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.50, 1.0],
+    )
     paint_verts(bm, tail, col, (0.68, 0.50, 0.28))
 
     mat = make_vcol_material("CamelMat", roughness=0.66)
-    finalize_and_export(bm, "AnimalCamel", mat, WILDLIFE_DIR, "animal_camel.glb")
+    finalize_and_export(bm, "AnimalCamel", mat, WILDLIFE_DIR, "animal_camel.glb", smooth=True, uv2_map=uv2)
 
 
 def build_animal_penguin():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Plump upright body (black back, white front belly!)
+    # Plump smooth upright teardrop body
     body = add_ellipsoid(bm, pt(0.0, 0.0, 0.40), (0.20, 0.19, 0.32), subdivs=2)
     paint_verts(bm, body, col, lambda p: (0.95, 0.96, 0.98) if p.y < -0.02 else (0.12, 0.15, 0.20))
+    tag_uv2(uv2, body, 0.0, 0.0)
 
-    # Cute round dark head + white cheeks
     head = add_ellipsoid(bm, pt(0.0, 0.02, 0.74), (0.15, 0.15, 0.15), subdivs=2)
     paint_verts(bm, head, col, lambda p: (0.96, 0.88, 0.55) if (p.y < -0.03 and p.z < 0.71) else (0.11, 0.14, 0.19))
+    tag_uv2(uv2, head, 0.5, 0.55)
 
-    # Bright orange beak (+fwd)
-    beak = add_cone(bm, pt(0.0, 0.14, 0.72), pt(0.0, 0.29, 0.69), 0.050, segs=5)
+    beak = add_cone(bm, pt(0.0, 0.14, 0.72), pt(0.0, 0.29, 0.69), 0.048, segs=6, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.60, uv2_w1=0.75)
     paint_verts(bm, beak, col, (0.96, 0.50, 0.10))
-    add_eyes(bm, col, 0.075, 0.13, 0.77, r=0.022, col=(0.04, 0.04, 0.06))
+    add_eyes(bm, col, uv2, 0.075, 0.13, 0.77, r=0.022, col=(0.04, 0.04, 0.06), weight=0.65)
 
-    # Flippers
+    # Smooth flapping flippers (UV2.x = -1.0 left, +1.0 right, weight 0 at shoulder -> 1 at tip)
     for sx in (-1.0, 1.0):
-        flip = add_ellipsoid(bm, pt(sx * 0.22, -0.01, 0.42), (0.045, 0.095, 0.21), rot_xyz=(0.0, sx * 0.24, 0.0), subdivs=1)
+        flip = add_ellipsoid(bm, pt(sx * 0.22, -0.01, 0.42), (0.045, 0.095, 0.21), rot_xyz=(0.0, sx * 0.24, 0.0), subdivs=2)
         paint_verts(bm, flip, col, (0.12, 0.15, 0.20))
+        tag_uv2_fn(uv2, flip, lambda p, s=sx: (s, clamp((0.58 - p.z) / 0.38, 0.0, 1.0)))
 
-    # Orange webbed feet
-    for sx in (-0.085, 0.085):
-        foot = add_ellipsoid(bm, pt(sx, 0.06, 0.04), (0.065, 0.10, 0.036), subdivs=1)
+    # Cute orange webbed feet (alternating waddle step)
+    for sx in (-1.0, 1.0):
+        foot = add_ellipsoid(bm, pt(sx * 0.085, 0.06, 0.04), (0.065, 0.10, 0.036), subdivs=1)
         paint_verts(bm, foot, col, (0.95, 0.48, 0.10))
+        tag_uv2(uv2, foot, sx, 0.85)
 
     mat = make_vcol_material("PenguinMat", roughness=0.50)
-    finalize_and_export(bm, "AnimalPenguin", mat, WILDLIFE_DIR, "animal_penguin.glb")
+    finalize_and_export(bm, "AnimalPenguin", mat, WILDLIFE_DIR, "animal_penguin.glb", smooth=True, uv2_map=uv2)
 
 
 def build_animal_fox():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Bright russet-red body with cream underside
-    body = add_ellipsoid(bm, pt(0.0, 0.0, 0.42), (0.16, 0.34, 0.16), subdivs=2)
-    paint_verts(bm, body, col, lambda p: (0.86, 0.33, 0.10) if p.z > 0.39 else (0.96, 0.92, 0.85))
+    torso = add_organic_sweep(
+        bm,
+        [pt(0.0, -0.32, 0.42), pt(0.0, -0.10, 0.43), pt(0.0, 0.12, 0.43), pt(0.0, 0.28, 0.46)],
+        [(0.13, 0.14), (0.16, 0.16), (0.15, 0.15), (0.14, 0.15)],
+        segs=8,
+        uv2_map=uv2,
+        uv2_phase=0.0,
+        uv2_weights=[0.0, 0.0, 0.0, 0.0],
+    )
+    paint_verts(bm, torso, col, lambda p: (0.87, 0.34, 0.10) if p.z > 0.39 else (0.96, 0.92, 0.85))
 
-    # Cream chest
-    chest = add_ellipsoid(bm, pt(0.0, 0.26, 0.46), (0.14, 0.13, 0.14), subdivs=1)
-    paint_verts(bm, chest, col, (0.96, 0.92, 0.85))
-
-    # Cute triangular head + pointed snout
-    head = add_ellipsoid(bm, pt(0.0, 0.40, 0.58), (0.13, 0.14, 0.12), subdivs=2)
+    head = add_ellipsoid(bm, pt(0.0, 0.41, 0.58), (0.128, 0.138, 0.118), subdivs=2)
     paint_verts(bm, head, col, (0.88, 0.34, 0.10))
-    snout = add_cone(bm, pt(0.0, 0.48, 0.55), pt(0.0, 0.68, 0.52), 0.068, segs=5)
-    paint_verts(bm, snout, col, lambda p: (0.95, 0.90, 0.82) if p.z < 0.54 else (0.88, 0.34, 0.10))
-    nose = add_ellipsoid(bm, pt(0.0, 0.68, 0.52), (0.026, 0.024, 0.022), subdivs=1)
-    paint_verts(bm, nose, col, (0.08, 0.07, 0.07))
-    add_eyes(bm, col, 0.075, 0.49, 0.61, r=0.022)
+    tag_uv2(uv2, head, 0.5, 0.72)
 
-    # Big pointed dark-tipped ears
+    snout = add_cone(bm, pt(0.0, 0.48, 0.55), pt(0.0, 0.68, 0.52), 0.066, segs=6, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.78, uv2_w1=0.92)
+    paint_verts(bm, snout, col, lambda p: (0.95, 0.90, 0.82) if p.z < 0.54 else (0.88, 0.34, 0.10))
+    nose = add_ellipsoid(bm, pt(0.0, 0.68, 0.52), (0.025, 0.023, 0.021), subdivs=1)
+    paint_verts(bm, nose, col, (0.08, 0.07, 0.07))
+    tag_uv2(uv2, nose, 0.5, 0.94)
+    add_eyes(bm, col, uv2, 0.074, 0.49, 0.61, r=0.021, weight=0.80)
+
     for sx in (-1.0, 1.0):
-        ear = add_cone(bm, pt(sx * 0.085, 0.36, 0.66), pt(sx * 0.12, 0.39, 0.82), 0.050, segs=4)
+        ear = add_cone(bm, pt(sx * 0.082, 0.36, 0.66), pt(sx * 0.12, 0.39, 0.82), 0.048, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.78, uv2_w1=0.88)
         paint_verts(bm, ear, col, lambda p: (0.16, 0.12, 0.10) if p.z > 0.76 else (0.86, 0.33, 0.10))
 
-    # 4 dark-stocking legs
-    for sx in (-0.09, 0.09):
-        for fy in (0.21, -0.22):
-            leg = add_limb(bm, pt(sx, fy, 0.0), pt(sx, fy, 0.34), 0.036, 0.050, segs=5)
-            paint_verts(bm, leg, col, lambda p: (0.18, 0.13, 0.11) if p.z < 0.18 else (0.84, 0.32, 0.10))
+    leg_defs = [
+        (-0.092, 0.20, 0.38, -1.0, True),
+        (0.092, 0.20, 0.38, +1.0, True),
+        (-0.088, -0.22, 0.38, +1.0, False),
+        (0.088, -0.22, 0.38, -1.0, False),
+    ]
+    for lx, lfwd, lz, ph, is_f in leg_defs:
+        leg = add_organic_leg(bm, uv2, lx, lfwd, lz, ph, 0.052, 0.038, 0.032, 0.040, knee_fwd_off=0.026, is_front=is_f, segs=6)
+        paint_verts(bm, leg, col, lambda p: (0.18, 0.13, 0.11) if p.z < 0.18 else (0.85, 0.33, 0.10))
 
-    # Big iconic white-tipped bushy tail
-    tail = add_polyline_tube(
+    tail = add_organic_sweep(
         bm,
         [pt(0.0, -0.30, 0.42), pt(0.0, -0.52, 0.40), pt(0.0, -0.74, 0.36), pt(0.0, -0.88, 0.38)],
-        [0.065, 0.115, 0.105, 0.045],
-        segs=6,
+        [0.062, 0.112, 0.102, 0.042],
+        segs=7,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.35, 0.72, 1.0],
     )
     paint_verts(bm, tail, col, lambda p: (0.97, 0.95, 0.90) if p.y > 0.68 else (0.88, 0.34, 0.10))
 
     mat = make_vcol_material("FoxMat", roughness=0.58)
-    finalize_and_export(bm, "AnimalFox", mat, WILDLIFE_DIR, "animal_fox.glb")
+    finalize_and_export(bm, "AnimalFox", mat, WILDLIFE_DIR, "animal_fox.glb", smooth=True, uv2_map=uv2)
 
 
 def build_animal_flamingo():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Long slender pink wading legs
+    # Graceful slender wading legs with subtle ankle knee
     for sx, fy in ((-0.055, 0.02), (0.055, -0.02)):
-        leg = add_limb(bm, pt(sx, fy, 0.0), pt(sx, fy, 0.56), 0.020, 0.022, segs=4)
+        leg = add_organic_sweep(
+            bm,
+            [pt(sx, fy, 0.56), pt(sx, fy - 0.02, 0.28), pt(sx, fy + 0.01, 0.02)],
+            [0.022, 0.018, 0.022],
+            segs=5,
+            uv2_map=uv2,
+            uv2_phase=0.0,
+            uv2_weights=[0.0, 0.0, 0.0],
+        )
         paint_verts(bm, leg, col, (0.94, 0.52, 0.56))
 
-    # Graceful teardrop coral-pink body
     body = add_ellipsoid(bm, pt(0.0, 0.0, 0.64), (0.15, 0.28, 0.15), subdivs=2)
     paint_verts(bm, body, col, lambda p: (0.98, 0.46, 0.56) if p.z > 0.64 else (0.96, 0.64, 0.70))
+    tag_uv2(uv2, body, 0.0, 0.0)
 
     # S-curved slender neck
-    neck = add_polyline_tube(
+    neck = add_organic_sweep(
         bm,
         [pt(0.0, 0.22, 0.66), pt(0.0, 0.34, 0.78), pt(0.0, 0.26, 0.96), pt(0.0, 0.30, 1.12)],
-        [0.052, 0.036, 0.034, 0.038],
-        segs=5,
+        [0.050, 0.036, 0.034, 0.038],
+        segs=6,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.35, 0.70, 0.92],
     )
     paint_verts(bm, neck, col, (0.98, 0.54, 0.62))
 
-    # Small head + distinctive downward-curved black-tipped beak
-    head = add_ellipsoid(bm, pt(0.0, 0.33, 1.14), (0.058, 0.072, 0.058), subdivs=1)
+    head = add_ellipsoid(bm, pt(0.0, 0.33, 1.14), (0.058, 0.072, 0.058), subdivs=2)
     paint_verts(bm, head, col, (0.98, 0.56, 0.64))
-    beak = add_polyline_tube(bm, [pt(0.0, 0.38, 1.13), pt(0.0, 0.46, 1.11), pt(0.0, 0.48, 1.04)], [0.032, 0.026, 0.012], segs=4)
-    paint_verts(bm, beak, col, lambda p: (0.10, 0.10, 0.12) if p.z < 1.08 else (0.96, 0.88, 0.82))
-    add_eyes(bm, col, 0.042, 0.36, 1.16, r=0.015)
+    tag_uv2(uv2, head, 0.5, 0.95)
 
-    # Folded wing accents
+    beak = add_organic_sweep(
+        bm,
+        [pt(0.0, 0.38, 1.13), pt(0.0, 0.46, 1.11), pt(0.0, 0.48, 1.04)],
+        [0.032, 0.026, 0.012],
+        segs=5,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.95, 0.98, 1.0],
+    )
+    paint_verts(bm, beak, col, lambda p: (0.10, 0.10, 0.12) if p.z < 1.08 else (0.96, 0.88, 0.82))
+    add_eyes(bm, col, uv2, 0.042, 0.36, 1.16, r=0.015, weight=0.95)
+
+    # Smooth flapping wings (UV2.x = -1/+1, weight 0 at body -> 1 at outer wing edge)
     for sx in (-1.0, 1.0):
-        wing = add_ellipsoid(bm, pt(sx * 0.13, -0.02, 0.65), (0.045, 0.22, 0.10), subdivs=1)
+        wing = add_ellipsoid(bm, pt(sx * 0.16, -0.02, 0.66), (0.10, 0.24, 0.065), rot_xyz=(0.0, sx * -0.18, 0.0), subdivs=2)
         paint_verts(bm, wing, col, (0.94, 0.34, 0.46))
+        tag_uv2_fn(uv2, wing, lambda p, s=sx: (s, clamp((abs(p.x) - 0.09) / 0.18, 0.0, 1.0)))
 
     mat = make_vcol_material("FlamingoMat", roughness=0.52)
-    finalize_and_export(bm, "AnimalFlamingo", mat, WILDLIFE_DIR, "animal_flamingo.glb")
+    finalize_and_export(bm, "AnimalFlamingo", mat, WILDLIFE_DIR, "animal_flamingo.glb", smooth=True, uv2_map=uv2)
 
 
 def build_animal_whale():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Majestic deep-blue whale body (streamlined, nose at +fwd, flukes at -fwd)
-    body = add_polyline_tube(
+    # Streamlined majestic deep-blue whale body (weight 0 at head -> 1 at tail flukes for vertical swimming wave!)
+    body = add_organic_sweep(
         bm,
         [
             pt(0.0, 0.92, 0.28),
@@ -676,43 +1064,48 @@ def build_animal_whale():
             pt(0.0, 0.25, 0.34),
             pt(0.0, -0.25, 0.30),
             pt(0.0, -0.68, 0.24),
-            pt(0.0, -0.95, 0.22),
+            pt(0.0, -0.98, 0.22),
         ],
-        [0.14, 0.30, 0.36, 0.28, 0.16, 0.08],
-        segs=8,
+        [(0.14, 0.13), (0.30, 0.28), (0.36, 0.34), (0.28, 0.26), (0.16, 0.15), (0.08, 0.07)],
+        segs=10,
+        uv2_map=uv2,
+        uv2_phase=0.0,
+        uv2_weights=[0.0, 0.05, 0.12, 0.42, 0.78, 1.0],
+        dome_start=0.80,
+        dome_end=0.50,
     )
     paint_verts(bm, body, col, lambda p: (0.14, 0.28, 0.48) if p.z > 0.26 else (0.76, 0.84, 0.90))
 
-    # Wide sweeping pectoral flippers
+    # Sweeping pectoral flippers (UV2.x = -1/+1, weight 0 -> 1 toward tip)
     for sx in (-1.0, 1.0):
-        fin = add_ellipsoid(bm, pt(sx * 0.44, 0.26, 0.18), (0.28, 0.13, 0.042), rot_xyz=(0.0, sx * 0.18, sx * -0.40), subdivs=1)
+        fin = add_ellipsoid(bm, pt(sx * 0.44, 0.26, 0.18), (0.28, 0.13, 0.042), rot_xyz=(0.0, sx * 0.18, sx * -0.40), subdivs=2)
         paint_verts(bm, fin, col, (0.16, 0.32, 0.52))
+        tag_uv2_fn(uv2, fin, lambda p, s=sx: (s, clamp((abs(p.x) - 0.22) / 0.48, 0.0, 1.0)))
 
-    # Horizontal sweeping tail flukes
+    # Horizontal sweeping tail flukes (weight = 1.0 for smooth vertical tail-fluke stroke!)
     for sx in (-1.0, 1.0):
-        fluke = add_ellipsoid(bm, pt(sx * 0.26, -1.04, 0.23), (0.24, 0.14, 0.032), rot_xyz=(0.0, 0.0, sx * 0.32), subdivs=1)
+        fluke = add_ellipsoid(bm, pt(sx * 0.26, -1.04, 0.23), (0.24, 0.14, 0.032), rot_xyz=(0.0, 0.0, sx * 0.32), subdivs=2)
         paint_verts(bm, fluke, col, (0.12, 0.25, 0.44))
+        tag_uv2(uv2, fluke, 0.0, 1.0)
 
-    # Small dorsal fin
-    dorsal = add_cone(bm, pt(0.0, -0.35, 0.54), pt(0.0, -0.46, 0.70), 0.075, segs=4)
+    dorsal = add_cone(bm, pt(0.0, -0.35, 0.54), pt(0.0, -0.46, 0.70), 0.072, segs=5, uv2_map=uv2, uv2_phase=0.0, uv2_w0=0.45, uv2_w1=0.55)
     paint_verts(bm, dorsal, col, (0.12, 0.24, 0.42))
-
-    add_eyes(bm, col, 0.24, 0.62, 0.30, r=0.028, col=(0.04, 0.06, 0.10))
+    add_eyes(bm, col, uv2, 0.24, 0.62, 0.30, r=0.028, col=(0.04, 0.06, 0.10), phase=0.0, weight=0.05)
 
     mat = make_vcol_material("WhaleMat", roughness=0.34)
-    finalize_and_export(bm, "AnimalWhale", mat, WILDLIFE_DIR, "animal_whale.glb")
+    finalize_and_export(bm, "AnimalWhale", mat, WILDLIFE_DIR, "animal_whale.glb", smooth=True, uv2_map=uv2)
 
 
 # ===========================================================================
-# PART 1B — 1/4-SCALE DIORAMA CRITTERS (5 Insects, Arachnids & Small Reptiles)
+# PART 1B — 1/4-SCALE DIORAMA CRITTERS (5 Smooth Organic Insects/Arachnids/Reptiles)
 # ===========================================================================
 
 def build_critter_spider():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Striped golden-obsidian orb-weaver abdomen (rear, -fwd)
     abdomen = add_ellipsoid(bm, pt(0.0, -0.22, 0.30), (0.24, 0.30, 0.22), subdivs=2)
     paint_verts(
         bm,
@@ -720,16 +1113,16 @@ def build_critter_spider():
         col,
         lambda p: (0.94, 0.72, 0.14) if (math.sin(p.y * 28.0) > 0.15 and p.z > 0.28) else (0.14, 0.12, 0.16),
     )
+    tag_uv2(uv2, abdomen, 0.5, 0.35)
 
-    # Round cephalothorax (front, +fwd)
     ceph = add_ellipsoid(bm, pt(0.0, 0.18, 0.24), (0.16, 0.17, 0.14), subdivs=2)
     paint_verts(bm, ceph, col, (0.18, 0.15, 0.20))
+    tag_uv2(uv2, ceph, 0.0, 0.0)
 
-    # Cute bright spider eyes facing +fwd
-    add_eyes(bm, col, 0.065, 0.32, 0.27, r=0.028, col=(0.98, 0.85, 0.25))
-    add_eyes(bm, col, 0.115, 0.29, 0.26, r=0.018, col=(0.95, 0.78, 0.22))
+    add_eyes(bm, col, uv2, 0.065, 0.32, 0.27, r=0.028, col=(0.98, 0.85, 0.25), phase=0.0, weight=0.0)
+    add_eyes(bm, col, uv2, 0.115, 0.29, 0.26, r=0.018, col=(0.95, 0.78, 0.22), phase=0.0, weight=0.0)
 
-    # 8 arched spider legs (4 per side)
+    # 8 arched alternating-phase spider legs
     leg_angles = (0.62, 0.22, -0.22, -0.62)
     for sx in (-1.0, 1.0):
         for idx, la in enumerate(leg_angles):
@@ -737,33 +1130,37 @@ def build_critter_spider():
             p0 = pt(sx * 0.12, 0.14 + sa * 0.12, 0.24)
             p1 = pt(sx * (0.38 * ca + 0.10), 0.12 + sa * 0.44, 0.42)
             p2 = pt(sx * (0.58 * ca + 0.12), 0.10 + sa * 0.64, 0.02)
-            leg = add_polyline_tube(bm, [p0, p1, p2], [0.032, 0.026, 0.016], segs=4)
+            ph = sx * (1.0 if idx % 2 == 0 else -1.0)
+            leg = add_organic_sweep(bm, [p0, p1, p2], [0.032, 0.025, 0.015], segs=5, uv2_map=uv2, uv2_phase=ph, uv2_weights=[0.0, 0.55, 1.0])
             paint_verts(bm, leg, col, (0.18, 0.14, 0.18) if idx % 2 == 0 else (0.28, 0.22, 0.16))
 
     mat = make_vcol_material("SpiderMat", roughness=0.45)
-    finalize_and_export(bm, "CritterSpider", mat, WILDLIFE_DIR, "critter_spider.glb")
+    finalize_and_export(bm, "CritterSpider", mat, WILDLIFE_DIR, "critter_spider.glb", smooth=True, uv2_map=uv2)
 
 
 def build_critter_dragonfly():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Iridescent teal-amber thorax
     thorax = add_ellipsoid(bm, pt(0.0, 0.14, 0.22), (0.11, 0.16, 0.11), subdivs=2)
     paint_verts(bm, thorax, col, (0.10, 0.72, 0.68))
+    tag_uv2(uv2, thorax, 0.0, 0.0)
 
-    # Head with big iridescent amber compound eyes
-    head = add_ellipsoid(bm, pt(0.0, 0.34, 0.23), (0.095, 0.085, 0.090), subdivs=1)
+    head = add_ellipsoid(bm, pt(0.0, 0.34, 0.23), (0.095, 0.085, 0.090), subdivs=2)
     paint_verts(bm, head, col, (0.14, 0.78, 0.72))
-    add_eyes(bm, col, 0.072, 0.37, 0.25, r=0.048, col=(0.96, 0.68, 0.14))
+    tag_uv2(uv2, head, 0.5, 0.20)
+    add_eyes(bm, col, uv2, 0.072, 0.37, 0.25, r=0.048, col=(0.96, 0.68, 0.14), phase=0.5, weight=0.20)
 
-    # Long slender segmented abdomen tail (-fwd)
-    tail = add_polyline_tube(
+    tail = add_organic_sweep(
         bm,
         [pt(0.0, 0.0, 0.22), pt(0.0, -0.28, 0.21), pt(0.0, -0.58, 0.20), pt(0.0, -0.84, 0.19)],
         [0.068, 0.052, 0.042, 0.026],
-        segs=5,
+        segs=6,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.30, 0.65, 1.0],
     )
     paint_verts(
         bm,
@@ -772,34 +1169,39 @@ def build_critter_dragonfly():
         lambda p: (0.12, 0.80, 0.74) if math.sin(p.y * 26.0) > 0.0 else (0.18, 0.42, 0.62),
     )
 
-    # 4 outstretched translucent-tinted shimmering wings
+    # 4 crisp flapping translucent wings (UV2.x = -1/+1, weight 0 at thorax -> 1 at wingtip!)
     for sx in (-1.0, 1.0):
-        w_front = add_ellipsoid(bm, pt(sx * 0.42, 0.18, 0.27), (0.38, 0.085, 0.014), rot_xyz=(0.0, sx * -0.08, sx * 0.12), subdivs=1)
-        w_back = add_ellipsoid(bm, pt(sx * 0.36, 0.02, 0.26), (0.32, 0.075, 0.014), rot_xyz=(0.0, sx * -0.06, sx * -0.14), subdivs=1)
-        paint_verts(bm, w_front + w_back, col, (0.76, 0.94, 0.98))
+        w_front = add_ellipsoid(bm, pt(sx * 0.42, 0.18, 0.27), (0.38, 0.085, 0.014), rot_xyz=(0.0, sx * -0.08, sx * 0.12), subdivs=2)
+        paint_verts(bm, w_front, col, (0.76, 0.94, 0.98))
+        tag_uv2_fn(uv2, w_front, lambda p, s=sx: (s, clamp((abs(p.x) - 0.08) / 0.68, 0.0, 1.0)))
+        w_back = add_ellipsoid(bm, pt(sx * 0.36, 0.02, 0.26), (0.32, 0.075, 0.014), rot_xyz=(0.0, sx * -0.06, sx * -0.14), subdivs=2)
+        paint_verts(bm, w_back, col, (0.76, 0.94, 0.98))
+        tag_uv2_fn(uv2, w_back, lambda p, s=sx: (s, clamp((abs(p.x) - 0.08) / 0.68, 0.0, 1.0)))
 
     mat = make_vcol_material("DragonflyMat", roughness=0.25, metallic=0.22, emission_strength=0.12)
-    finalize_and_export(bm, "CritterDragonfly", mat, WILDLIFE_DIR, "critter_dragonfly.glb")
+    finalize_and_export(bm, "CritterDragonfly", mat, WILDLIFE_DIR, "critter_dragonfly.glb", smooth=True, uv2_map=uv2)
 
 
 def build_critter_snake():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # S-curved emerald-gold snake resting on ground, raised head facing +fwd!
+    # Smooth S-curved emerald-gold snake resting on ground, raised head facing +fwd!
     spine = [
-        pt(0.00, 0.48, 0.22),
-        pt(0.02, 0.34, 0.16),
-        pt(0.14, 0.18, 0.09),
+        pt(0.00, 0.48, 0.20),
+        pt(0.02, 0.34, 0.15),
+        pt(0.12, 0.18, 0.09),
         pt(0.04, 0.00, 0.09),
-        pt(-0.16, -0.16, 0.08),
+        pt(-0.14, -0.16, 0.08),
         pt(-0.08, -0.34, 0.07),
-        pt(0.10, -0.48, 0.05),
-        pt(0.18, -0.60, 0.03),
+        pt(0.08, -0.48, 0.05),
+        pt(0.16, -0.62, 0.03),
     ]
-    radii = [0.065, 0.072, 0.082, 0.084, 0.076, 0.062, 0.042, 0.018]
-    body = add_polyline_tube(bm, spine, radii, segs=6)
+    radii = [0.064, 0.072, 0.082, 0.084, 0.076, 0.062, 0.042, 0.018]
+    weights = [0.25, 0.40, 0.60, 0.78, 0.88, 0.95, 1.0, 1.0]
+    body = add_organic_sweep(bm, spine, radii, segs=8, uv2_map=uv2, uv2_phase=0.0, uv2_weights=weights)
     paint_verts(
         bm,
         body,
@@ -807,49 +1209,57 @@ def build_critter_snake():
         lambda p: (0.94, 0.78, 0.18) if (math.sin((p.y + p.x) * 20.0) > 0.45 and p.z > 0.08) else (0.14, 0.62, 0.24),
     )
 
-    # Raised wedge head facing +fwd
-    head = add_ellipsoid(bm, pt(0.0, 0.56, 0.24), (0.095, 0.12, 0.065), subdivs=2)
+    head = add_ellipsoid(bm, pt(0.0, 0.56, 0.22), (0.092, 0.122, 0.062), subdivs=2)
     paint_verts(bm, head, col, (0.12, 0.56, 0.20))
-    add_eyes(bm, col, 0.062, 0.61, 0.27, r=0.022, col=(0.98, 0.80, 0.10))
+    tag_uv2(uv2, head, 0.5, 0.22)
+    add_eyes(bm, col, uv2, 0.060, 0.61, 0.25, r=0.022, col=(0.98, 0.80, 0.10), phase=0.5, weight=0.22)
 
     mat = make_vcol_material("SnakeMat", roughness=0.40)
-    finalize_and_export(bm, "CritterSnake", mat, WILDLIFE_DIR, "critter_snake.glb")
+    finalize_and_export(bm, "CritterSnake", mat, WILDLIFE_DIR, "critter_snake.glb", smooth=True, uv2_map=uv2)
 
 
 def build_critter_scorpion():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Segmented amber-obsidian carapace
     body = add_ellipsoid(bm, pt(0.0, 0.02, 0.14), (0.18, 0.28, 0.10), subdivs=2)
     paint_verts(bm, body, col, lambda p: (0.68, 0.36, 0.10) if p.z > 0.14 else (0.24, 0.14, 0.08))
+    tag_uv2(uv2, body, 0.0, 0.0)
 
-    # Two raised front pincers (chelae) reaching +fwd!
+    # Raised front pincers (UV2.x = 0.5 for pincer bob)
     for sx in (-1.0, 1.0):
-        arm = add_polyline_tube(
+        arm = add_organic_sweep(
             bm,
             [pt(sx * 0.14, 0.20, 0.14), pt(sx * 0.30, 0.34, 0.18), pt(sx * 0.24, 0.50, 0.20)],
             [0.042, 0.046, 0.064],
-            segs=5,
+            segs=6,
+            uv2_map=uv2,
+            uv2_phase=0.5,
+            uv2_weights=[0.0, 0.45, 0.85],
         )
-        claw_a = add_cone(bm, pt(sx * 0.24, 0.50, 0.20), pt(sx * 0.16, 0.64, 0.22), 0.036, segs=4)
-        claw_b = add_cone(bm, pt(sx * 0.24, 0.50, 0.20), pt(sx * 0.30, 0.62, 0.20), 0.030, segs=4)
+        claw_a = add_cone(bm, pt(sx * 0.24, 0.50, 0.20), pt(sx * 0.16, 0.64, 0.22), 0.036, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.85, uv2_w1=1.0)
+        claw_b = add_cone(bm, pt(sx * 0.24, 0.50, 0.20), pt(sx * 0.30, 0.62, 0.20), 0.030, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.85, uv2_w1=1.0)
         paint_verts(bm, arm + claw_a + claw_b, col, (0.76, 0.42, 0.12))
 
-    # 8 desert legs
+    # 8 alternating desert legs
     for sx in (-1.0, 1.0):
-        for fy in (0.14, 0.04, -0.06, -0.16):
-            leg = add_polyline_tube(
+        for idx, fy in enumerate((0.14, 0.04, -0.06, -0.16)):
+            ph = sx * (1.0 if idx % 2 == 0 else -1.0)
+            leg = add_organic_sweep(
                 bm,
                 [pt(sx * 0.15, fy, 0.12), pt(sx * 0.32, fy, 0.18), pt(sx * 0.40, fy, 0.02)],
                 [0.024, 0.020, 0.014],
-                segs=4,
+                segs=5,
+                uv2_map=uv2,
+                uv2_phase=ph,
+                uv2_weights=[0.0, 0.55, 1.0],
             )
             paint_verts(bm, leg, col, (0.42, 0.22, 0.08))
 
-    # High arched stinging tail curving forward over back!
-    tail = add_polyline_tube(
+    # High arched stinging tail curving forward over back
+    tail = add_organic_sweep(
         bm,
         [
             pt(0.0, -0.24, 0.14),
@@ -859,45 +1269,60 @@ def build_critter_scorpion():
             pt(0.0, 0.04, 0.54),
         ],
         [0.068, 0.056, 0.048, 0.042, 0.038],
-        segs=5,
+        segs=6,
+        uv2_map=uv2,
+        uv2_phase=0.5,
+        uv2_weights=[0.0, 0.25, 0.55, 0.82, 0.96],
     )
     paint_verts(bm, tail, col, (0.72, 0.38, 0.10))
-    stinger = add_cone(bm, pt(0.0, 0.04, 0.54), pt(0.0, 0.18, 0.48), 0.032, segs=4)
+    stinger = add_cone(bm, pt(0.0, 0.04, 0.54), pt(0.0, 0.18, 0.48), 0.032, segs=5, uv2_map=uv2, uv2_phase=0.5, uv2_w0=0.96, uv2_w1=1.0)
     paint_verts(bm, stinger, col, (0.14, 0.09, 0.08))
 
     mat = make_vcol_material("ScorpionMat", roughness=0.38)
-    finalize_and_export(bm, "CritterScorpion", mat, WILDLIFE_DIR, "critter_scorpion.glb")
+    finalize_and_export(bm, "CritterScorpion", mat, WILDLIFE_DIR, "critter_scorpion.glb", smooth=True, uv2_map=uv2)
 
 
 def build_critter_frog():
     reset_scene()
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
+    uv2 = {}
 
-    # Plump cute emerald frog body
     body = add_ellipsoid(bm, pt(0.0, 0.0, 0.18), (0.20, 0.24, 0.14), rot_xyz=(-0.22, 0.0, 0.0), subdivs=2)
     paint_verts(bm, body, col, lambda p: (0.18, 0.72, 0.22) if p.z > 0.15 else (0.86, 0.92, 0.62))
+    tag_uv2(uv2, body, 0.0, 0.0)
 
-    # Big cute golden-amber bulging frog eyes facing +fwd!
     for sx in (-1.0, 1.0):
-        socket = add_ellipsoid(bm, pt(sx * 0.11, 0.16, 0.30), (0.065, 0.065, 0.065), subdivs=1)
+        socket = add_ellipsoid(bm, pt(sx * 0.11, 0.16, 0.30), (0.065, 0.065, 0.065), subdivs=2)
         paint_verts(bm, socket, col, (0.20, 0.76, 0.24))
+        tag_uv2(uv2, socket, 0.5, 0.25)
         pupil = add_ellipsoid(bm, pt(sx * 0.12, 0.21, 0.31), (0.036, 0.036, 0.036), subdivs=1)
         paint_verts(bm, pupil, col, (0.96, 0.74, 0.10))
+        tag_uv2(uv2, pupil, 0.5, 0.25)
 
     # Front legs
     for sx in (-1.0, 1.0):
-        fleg = add_limb(bm, pt(sx * 0.14, 0.16, 0.02), pt(sx * 0.13, 0.12, 0.16), 0.036, 0.032, segs=4)
+        fleg = add_organic_sweep(
+            bm,
+            [pt(sx * 0.13, 0.12, 0.16), pt(sx * 0.15, 0.15, 0.09), pt(sx * 0.14, 0.17, 0.02)],
+            [0.032, 0.028, 0.036],
+            segs=5,
+            uv2_map=uv2,
+            uv2_phase=0.5,
+            uv2_weights=[0.0, 0.35, 0.65],
+        )
         paint_verts(bm, fleg, col, (0.16, 0.66, 0.20))
 
-    # Folded jumping hind legs
+    # Powerful folded jumping hind legs (UV2.x = -1/+1, weight 0.4 at thigh -> 1.0 at foot for hop kick!)
     for sx in (-1.0, 1.0):
-        thigh = add_ellipsoid(bm, pt(sx * 0.21, -0.10, 0.14), (0.075, 0.13, 0.075), rot_xyz=(0.0, 0.0, sx * -0.35), subdivs=1)
+        thigh = add_ellipsoid(bm, pt(sx * 0.21, -0.10, 0.14), (0.075, 0.13, 0.075), rot_xyz=(0.0, 0.0, sx * -0.35), subdivs=2)
         foot = add_ellipsoid(bm, pt(sx * 0.24, -0.04, 0.03), (0.065, 0.11, 0.028), subdivs=1)
         paint_verts(bm, thigh + foot, col, (0.14, 0.60, 0.18))
+        tag_uv2(uv2, thigh, sx, 0.55)
+        tag_uv2(uv2, foot, sx, 1.0)
 
     mat = make_vcol_material("FrogMat", roughness=0.35)
-    finalize_and_export(bm, "CritterFrog", mat, WILDLIFE_DIR, "critter_frog.glb")
+    finalize_and_export(bm, "CritterFrog", mat, WILDLIFE_DIR, "critter_frog.glb", smooth=True, uv2_map=uv2)
 
 
 # ===========================================================================
@@ -909,18 +1334,15 @@ def build_flora_giant_fern():
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
 
-    # Mossy basal crown
     base = add_ellipsoid(bm, (0.0, 0.0, 0.10), (0.18, 0.18, 0.12), subdivs=1)
     paint_verts(bm, base, col, (0.18, 0.28, 0.10))
 
-    # 9 lush spreading arched tropical giant fern fronds
     rng = random.Random(11901)
     for i in range(9):
         ang = (i / 9.0) * math.tau + rng.uniform(-0.15, 0.15)
         ca, sa = math.cos(ang), math.sin(ang)
         reach = rng.uniform(0.95, 1.25)
         peak_h = rng.uniform(0.62, 0.92)
-        # Build flat arched frond blade from 5 cross-segments
         segs = [
             (0.08, 0.08, 0.06),
             (0.32, peak_h * 0.68, 0.22),
@@ -957,7 +1379,7 @@ def build_flora_giant_fern():
         )
 
     mat = make_vcol_material("GiantFernMat", roughness=0.58)
-    finalize_and_export(bm, "FloraGiantFern", mat, GLB_DIR, "flora_giant_fern.glb")
+    finalize_and_export(bm, "FloraGiantFern", mat, GLB_DIR, "flora_giant_fern.glb", smooth=True)
 
 
 def build_flora_exotic_orchids():
@@ -965,20 +1387,18 @@ def build_flora_exotic_orchids():
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
 
-    # Broad glossy dark-green tropical basal leaves
     for i in range(6):
         ang = (i / 6.0) * math.tau + 0.25
         ca, sa = math.cos(ang), math.sin(ang)
         leaf = add_ellipsoid(bm, (ca * 0.32, sa * 0.32, 0.14), (0.34, 0.16, 0.045), rot_xyz=(0.0, -0.32, ang), subdivs=1)
         paint_verts(bm, leaf, col, (0.06, 0.36, 0.14))
 
-    # 5 arching orchid stems with vivid magenta, violet & gold blossom clusters!
     palette = [
-        (0.94, 0.18, 0.62),  # vivid magenta
-        (0.66, 0.22, 0.92),  # royal violet
-        (0.98, 0.72, 0.14),  # tropical gold
-        (0.96, 0.32, 0.54),  # coral-rose
-        (0.78, 0.24, 0.88),  # orchid purple
+        (0.94, 0.18, 0.62),
+        (0.66, 0.22, 0.92),
+        (0.98, 0.72, 0.14),
+        (0.96, 0.32, 0.54),
+        (0.78, 0.24, 0.88),
     ]
     for i in range(5):
         ang = (i / 5.0) * math.tau
@@ -992,7 +1412,7 @@ def build_flora_exotic_orchids():
         paint_verts(bm, stem, col, (0.14, 0.44, 0.16))
 
         petal_col = palette[i % len(palette)]
-        for b_idx, (t, rad) in enumerate(((0.62, 0.13), (0.82, 0.15))):
+        for t, rad in ((0.62, 0.13), (0.82, 0.15)):
             bx = ca * (0.20 + t * 0.22)
             by = sa * (0.20 + t * 0.22)
             bz = 0.22 + t * 0.66
@@ -1002,7 +1422,7 @@ def build_flora_exotic_orchids():
             paint_verts(bm, core, col, (0.99, 0.86, 0.20))
 
     mat = make_vcol_material("ExoticOrchidsMat", roughness=0.48, emission_strength=0.06)
-    finalize_and_export(bm, "FloraExoticOrchids", mat, GLB_DIR, "flora_exotic_orchids.glb")
+    finalize_and_export(bm, "FloraExoticOrchids", mat, GLB_DIR, "flora_exotic_orchids.glb", smooth=True)
 
 
 def build_flora_liana_canopy():
@@ -1010,7 +1430,6 @@ def build_flora_liana_canopy():
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
 
-    # Sculpted rainforest trunk with flared buttress roots
     trunk = add_polyline_tube(
         bm,
         [(0.0, 0.0, 0.0), (0.06, -0.04, 0.65), (-0.05, 0.05, 1.35), (0.0, 0.0, 1.95)],
@@ -1024,7 +1443,6 @@ def build_flora_liana_canopy():
         root = add_limb(bm, (math.cos(ang) * 0.42, math.sin(ang) * 0.42, 0.0), (math.cos(ang) * 0.12, math.sin(ang) * 0.12, 0.55), 0.08, 0.06, segs=4)
         paint_verts(bm, root, col, (0.30, 0.22, 0.14))
 
-    # Broad layered tropical rainforest canopy puffs
     canopy_puffs = [
         ((0.0, 0.0, 2.22), (0.92, 0.88, 0.46)),
         ((0.58, 0.32, 1.98), (0.64, 0.60, 0.38)),
@@ -1045,7 +1463,6 @@ def build_flora_liana_canopy():
             ),
         )
 
-    # Draping mossy hanging liana vines from canopy rim!
     for i in range(6):
         ang = (i / 6.0) * math.tau + 0.3
         r = 0.72 + (i % 2) * 0.16
@@ -1060,12 +1477,12 @@ def build_flora_liana_canopy():
         paint_verts(bm, vine, col, (0.20, 0.52, 0.18))
 
     mat = make_vcol_material("LianaCanopyMat", roughness=0.62)
-    finalize_and_export(bm, "FloraLianaCanopy", mat, GLB_DIR, "flora_liana_canopy.glb")
+    finalize_and_export(bm, "FloraLianaCanopy", mat, GLB_DIR, "flora_liana_canopy.glb", smooth=True)
 
 
 def main():
-    print("=== Civitas #119 Blender 5.3.1 Wildlife, Critters & Exotic Jungle Sculptor ===")
-    # 11 Large & Medium Wildlife
+    print("=== Civitas #119-Polish Blender 5.3.1 Organic Wildlife, Critters & Jungle Sculptor ===")
+    # 11 Smooth Organic Large & Medium Wildlife (with UV2 limb weights)
     build_animal_lion()
     build_animal_wolf()
     build_animal_bear()
@@ -1078,7 +1495,7 @@ def main():
     build_animal_flamingo()
     build_animal_whale()
 
-    # 5 1/4-Scale Diorama Critters
+    # 5 Smooth Organic 1/4-Scale Diorama Critters (with UV2 limb weights)
     build_critter_spider()
     build_critter_dragonfly()
     build_critter_snake()
@@ -1089,7 +1506,7 @@ def main():
     build_flora_giant_fern()
     build_flora_exotic_orchids()
     build_flora_liana_canopy()
-    print("=== Done! All 19 Civitas #119 .glb assets exported cleanly. ===")
+    print("=== Done! All 19 Civitas #119-Polish .glb assets exported cleanly. ===")
 
 
 if __name__ == "__main__":

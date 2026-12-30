@@ -49,6 +49,24 @@ const CAMERA_PRESETS_24X24 := {
 		"target": Vector3(7.2, 0.5, 22.0),
 		"fov": 35.5,
 	},
+	"horses_close": {
+		"label": "8: Tight Close-Up Organic Horses, Deer & Meadow Bunnies",
+		"pos": Vector3(15.5, 4.6, -4.8),
+		"target": Vector3(18.0, 0.5, -12.0),
+		"fov": 35.0,
+	},
+	"savanna_close": {
+		"label": "9: Tight Close-Up Savanna Lions, Elephants, Camels & 1/4-Scale Critters",
+		"pos": Vector3(11.5, 5.6, 29.8),
+		"target": Vector3(10.8, 0.5, 21.2),
+		"fov": 35.0,
+	},
+	"coast_fish": {
+		"label": "10: Coastal Cove Water-Only Fish, Tuna & Whale Verification",
+		"pos": Vector3(-32.0, 9.5, -28.0),
+		"target": Vector3(-34.0, 0.1, -41.5),
+		"fov": 36.0,
+	},
 }
 
 const CAMERA_PRESETS_12X12 := {
