@@ -11,6 +11,7 @@ public static class GraphicStyleProfiles
     [
         TinyGladeStylizedProfile.Instance,
         ExoplanetWegCProfile.Instance,
+        MarsWegCProfile.Instance,
         MiniatureWorldsLeckerbissenProfile.Instance,
         SunlitCartographicProfile.Instance,
         PainterlyPbrFusionProfile.Instance,

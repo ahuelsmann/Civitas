@@ -28,7 +28,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Sonnennaher, krater\u00FCbers\u00E4ter Gesteinsplanet.",
-          "summaryEn": "Sun-scorched cratered rocky world."
+          "summaryEn": "Sun-scorched cratered rocky world.",
+          "moons": null
         },
         {
           "id": "sol-venus",
@@ -42,7 +43,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Dichte goldene Schwefelwolken \u00FCber vulkanischer Kruste.",
-          "summaryEn": "Dense golden cloud deck over volcanic plains."
+          "summaryEn": "Dense golden cloud deck over volcanic plains.",
+          "moons": null
         },
         {
           "id": "sol-earth",
@@ -55,42 +57,103 @@
           "hasRings": false,
           "canLand": true,
           "surfaceBlueprintId": "earth",
-          "summaryDe": "Blaue Heimatwelt \u2014 12\u00D712 Weg-C-Kontinent mit Alpen, W\u00E4ldern \u0026 Ozeanen.",
-          "summaryEn": "Blue homeworld \u2014 12x12 Weg C continent with Alps, forests \u0026 oceans."
+          "summaryDe": "Blaue Heimatwelt \u2014 24\u00D724 Weg-C-Kontinent mit Alpen, W\u00E4ldern \u0026 Ozeanen.",
+          "summaryEn": "Blue homeworld \u2014 24x24 Weg C continent with Alps, forests \u0026 oceans.",
+          "moons": [
+            {
+              "id": "sol-moon",
+              "name": "Mond",
+              "kind": "barrenRock",
+              "orbitRadius": 1.35,
+              "orbitSpeed": 1.25,
+              "initialAngleDegrees": 45,
+              "radius": 0.24,
+              "summaryDe": "Nat\u00FCrlicher Trabant der Erde mit dunklen Mare-Basaltebenen.",
+              "summaryEn": "Earth\u0027s natural satellite with ancient basalt maria."
+            }
+          ]
         },
         {
           "id": "sol-mars",
           "name": "Mars",
           "kind": "desertWorld",
-          "orbitRadius": 16.8,
+          "orbitRadius": 17.2,
           "orbitSpeed": 0.16,
           "initialAngleDegrees": 212,
-          "radius": 0.6,
+          "radius": 0.66,
           "hasRings": false,
-          "canLand": false,
-          "surfaceBlueprintId": null,
-          "summaryDe": "Rostrote W\u00FCstenwelt mit tiefen Canyons und Polkappen.",
-          "summaryEn": "Rust-red desert world with deep canyons and polar caps."
+          "canLand": true,
+          "surfaceBlueprintId": "mars",
+          "summaryDe": "Rostrote W\u00FCstenwelt \u2014 landbare 24\u00D724 Weg-C-Oberfl\u00E4che mit Olympus Mons, Valles Marineris \u0026 Polkappen.",
+          "summaryEn": "Rust-red desert world \u2014 landable 24x24 Weg C surface with Olympus Mons, Valles Marineris \u0026 polar ice caps.",
+          "moons": [
+            {
+              "id": "sol-phobos",
+              "name": "Phobos",
+              "kind": "barrenRock",
+              "orbitRadius": 1.05,
+              "orbitSpeed": 2.05,
+              "initialAngleDegrees": 120,
+              "radius": 0.14,
+              "summaryDe": "Innerer, kraterreicher Marsmond auf enger Umlaufbahn.",
+              "summaryEn": "Inner cratered Martian moon in a close orbit."
+            }
+          ]
         },
         {
           "id": "sol-jupiter",
           "name": "Jupiter",
           "kind": "gasGiantRinged",
-          "orbitRadius": 22.4,
+          "orbitRadius": 23.2,
           "orbitSpeed": 0.1,
           "initialAngleDegrees": 308,
           "radius": 1.72,
           "hasRings": false,
           "canLand": false,
           "surfaceBlueprintId": null,
-          "summaryDe": "Gewaltiger Gasriese mit wirbelnden Sturmb\u00E4ndern.",
-          "summaryEn": "Colossal gas giant with swirling storm bands."
+          "summaryDe": "Gewaltiger Gasriese mit wirbelnden Sturmb\u00E4ndern und Galileischen Monden.",
+          "summaryEn": "Colossal gas giant with swirling storm bands and Galilean moons.",
+          "moons": [
+            {
+              "id": "sol-io",
+              "name": "Io",
+              "kind": "desertWorld",
+              "orbitRadius": 2.55,
+              "orbitSpeed": 1.65,
+              "initialAngleDegrees": 25,
+              "radius": 0.22,
+              "summaryDe": "Vulkanisch aktivster Mond im Sol-System mit gelber Schwefelkruste.",
+              "summaryEn": "Most volcanically active moon in Sol with sulfurous plains."
+            },
+            {
+              "id": "sol-europa",
+              "name": "Europa",
+              "kind": "iceWorld",
+              "orbitRadius": 3.3,
+              "orbitSpeed": 1.15,
+              "initialAngleDegrees": 148,
+              "radius": 0.21,
+              "summaryDe": "Eismond mit tiefem subglazialem Ozean unter zerkl\u00FCfteter Eiskruste.",
+              "summaryEn": "Icy moon harboring a deep subsurface ocean beneath fractured ice."
+            },
+            {
+              "id": "sol-ganymede",
+              "name": "Ganymed",
+              "kind": "barrenRock",
+              "orbitRadius": 4.15,
+              "orbitSpeed": 0.78,
+              "initialAngleDegrees": 276,
+              "radius": 0.29,
+              "summaryDe": "Gr\u00F6\u00DFter Mond des Sol-Systems mit eigenem Magnetfeld.",
+              "summaryEn": "Largest moon in the Sol system with its own magnetosphere."
+            }
+          ]
         },
         {
           "id": "sol-saturn",
           "name": "Saturn",
           "kind": "gasGiantRinged",
-          "orbitRadius": 29,
+          "orbitRadius": 30.8,
           "orbitSpeed": 0.075,
           "initialAngleDegrees": 162,
           "radius": 1.44,
@@ -98,13 +161,26 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Majest\u00E4tischer Gasriese mit goldenen Eis- und Staubringen.",
-          "summaryEn": "Majestic gas giant encircled by luminous ice rings."
+          "summaryEn": "Majestic gas giant encircled by luminous ice rings.",
+          "moons": [
+            {
+              "id": "sol-titan",
+              "name": "Titan",
+              "kind": "desertWorld",
+              "orbitRadius": 4.35,
+              "orbitSpeed": 0.86,
+              "initialAngleDegrees": 64,
+              "radius": 0.28,
+              "summaryDe": "Gr\u00F6\u00DFter Saturnmond mit dichter goldener Stickstoff-Methan-Atmosph\u00E4re.",
+              "summaryEn": "Saturn\u0027s largest moon shrouded in a dense golden haze."
+            }
+          ]
         },
         {
           "id": "sol-uranus",
           "name": "Uranus",
           "kind": "iceWorld",
-          "orbitRadius": 34.8,
+          "orbitRadius": 37.2,
           "orbitSpeed": 0.055,
           "initialAngleDegrees": 255,
           "radius": 1.02,
@@ -112,21 +188,47 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Cyanfarbener Eisriese mit zartem Ringsystem.",
-          "summaryEn": "Pale cyan ice giant with delicate rings."
+          "summaryEn": "Pale cyan ice giant with delicate rings.",
+          "moons": [
+            {
+              "id": "sol-titania",
+              "name": "Titania",
+              "kind": "iceWorld",
+              "orbitRadius": 3.05,
+              "orbitSpeed": 0.96,
+              "initialAngleDegrees": 195,
+              "radius": 0.19,
+              "summaryDe": "Gr\u00F6\u00DFter Uranusmond aus Wassereis und Gesteinsschluchten.",
+              "summaryEn": "Largest moon of Uranus carved by icy canyons."
+            }
+          ]
         },
         {
           "id": "sol-neptune",
           "name": "Neptun",
           "kind": "oceanWorld",
-          "orbitRadius": 40,
+          "orbitRadius": 42,
           "orbitSpeed": 0.042,
-          "initialAngleDegrees": 336,
+          "initialAngleDegrees": 218,
           "radius": 0.98,
           "hasRings": false,
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Tiefblauer Eis- und Sturmriese am Rand des Sol-Systems.",
-          "summaryEn": "Deep cobalt ice giant at the edge of the Sol system."
+          "summaryEn": "Deep cobalt ice giant at the edge of the Sol system.",
+          "moons": [
+            {
+              "id": "sol-triton",
+              "name": "Triton",
+              "kind": "iceWorld",
+              "orbitRadius": 2.25,
+              "orbitSpeed": -1.08,
+              "initialAngleDegrees": 310,
+              "radius": 0.22,
+              "summaryDe": "R\u00FCckl\u00E4ufiger Eismond mit Stickstoff-Geysiren am Rand des Sol-Systems.",
+              "summaryEn": "Retrograde icy moon with nitrogen geysers at Sol\u0027s frontier."
+            }
+          ]
         }
       ]
     },
@@ -154,7 +256,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "proxima-2",
@@ -168,7 +271,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "proxima-3",
@@ -182,7 +286,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -210,7 +315,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "sirius-2",
@@ -224,7 +330,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "sirius-3",
@@ -238,7 +345,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "sirius-4",
@@ -252,7 +360,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -280,7 +389,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "orion-2",
@@ -294,7 +404,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "orion-3",
@@ -308,7 +419,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing."
+          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "moons": null
         },
         {
           "id": "orion-4",
@@ -322,7 +434,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "orion-5",
@@ -336,7 +449,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -364,7 +478,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "ceti-2",
@@ -378,7 +493,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "ceti-3",
@@ -392,7 +508,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "ceti-4",
@@ -406,7 +523,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -434,7 +552,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "rigel-2",
@@ -448,7 +567,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "rigel-3",
@@ -462,7 +582,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -490,7 +611,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "capella-2",
@@ -504,7 +626,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "capella-3",
@@ -518,7 +641,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "capella-4",
@@ -532,7 +656,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -560,7 +685,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "polaris-2",
@@ -574,7 +700,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing."
+          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "moons": null
         },
         {
           "id": "polaris-3",
@@ -588,7 +715,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "polaris-4",
@@ -602,7 +730,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "polaris-5",
@@ -616,7 +745,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -644,7 +774,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "auriga-2",
@@ -658,7 +789,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "auriga-3",
@@ -672,7 +804,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -700,7 +833,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "perseus-2",
@@ -714,7 +848,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "perseus-3",
@@ -728,7 +863,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "perseus-4",
@@ -742,7 +878,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -770,7 +907,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Hei\u00DFer innerer Gesteinsplanet nahe dem K-Stern.",
-          "summaryEn": "Hot inner rocky planet orbiting close to the K-star."
+          "summaryEn": "Hot inner rocky planet orbiting close to the K-star.",
+          "moons": null
         },
         {
           "id": "kepler-442b",
@@ -784,7 +922,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "\u00DCppiger Super-Erde-Exoplanet \u2014 12\u00D712 Weg-C-Welt mit Amethyst-W\u00E4ldern \u0026 T\u00FCrkis-Ozeanen.",
-          "summaryEn": "Lush super-Earth exoplanet \u2014 12x12 Weg C world with amethyst canopies \u0026 teal-indigo oceans."
+          "summaryEn": "Lush super-Earth exoplanet \u2014 12x12 Weg C world with amethyst canopies \u0026 teal-indigo oceans.",
+          "moons": null
         },
         {
           "id": "kepler-442c",
@@ -798,7 +937,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Beringter Gasriese mit violett-t\u00FCrkisen Wolkenb\u00E4ndern.",
-          "summaryEn": "Ringed gas giant with violet-teal atmospheric bands."
+          "summaryEn": "Ringed gas giant with violet-teal atmospheric bands.",
+          "moons": null
         },
         {
           "id": "kepler-442d",
@@ -812,7 +952,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Leuchtende Eiswelt mit gefrorenen Methan-Gletschern.",
-          "summaryEn": "Luminous ice world with frozen glaciers."
+          "summaryEn": "Luminous ice world with frozen glaciers.",
+          "moons": null
         },
         {
           "id": "kepler-442e",
@@ -826,7 +967,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Ockerfarbene D\u00FCnenwelt am \u00E4u\u00DFeren Rand des Systems.",
-          "summaryEn": "Ochre desert world at the outer rim of the system."
+          "summaryEn": "Ochre desert world at the outer rim of the system.",
+          "moons": null
         }
       ]
     },
@@ -854,7 +996,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "lyra-2",
@@ -868,7 +1011,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing."
+          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "moons": null
         },
         {
           "id": "lyra-3",
@@ -882,7 +1026,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "lyra-4",
@@ -896,7 +1041,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -924,7 +1070,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "vega-2",
@@ -938,7 +1085,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "vega-3",
@@ -952,7 +1100,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "vega-4",
@@ -966,7 +1115,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "vega-5",
@@ -980,7 +1130,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -1008,7 +1159,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "deneb-2",
@@ -1022,7 +1174,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "deneb-3",
@@ -1036,7 +1189,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "deneb-4",
@@ -1050,7 +1204,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing."
+          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "moons": null
         }
       ]
     },
@@ -1078,7 +1233,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "cygnus-2",
@@ -1092,7 +1248,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "cygnus-3",
@@ -1106,7 +1263,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing."
+          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "moons": null
         },
         {
           "id": "cygnus-4",
@@ -1120,7 +1278,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "cygnus-5",
@@ -1134,7 +1293,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -1162,7 +1322,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "altair-2",
@@ -1176,7 +1337,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "altair-3",
@@ -1190,7 +1352,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing."
+          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "moons": null
         },
         {
           "id": "altair-4",
@@ -1204,7 +1367,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -1232,7 +1396,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "aquila-2",
@@ -1246,7 +1411,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "aquila-3",
@@ -1260,7 +1426,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -1288,7 +1455,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "draco-2",
@@ -1302,7 +1470,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing."
+          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "moons": null
         },
         {
           "id": "draco-3",
@@ -1316,7 +1485,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "draco-4",
@@ -1330,7 +1500,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -1358,7 +1529,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "arcturus-2",
@@ -1372,7 +1544,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "arcturus-3",
@@ -1386,7 +1559,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "arcturus-4",
@@ -1400,7 +1574,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "arcturus-5",
@@ -1414,7 +1589,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -1442,7 +1618,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "antares-2",
@@ -1456,7 +1633,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "antares-3",
@@ -1470,7 +1648,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "antares-4",
@@ -1484,7 +1663,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -1512,7 +1692,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "spica-2",
@@ -1526,7 +1707,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "spica-3",
@@ -1540,7 +1722,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing."
+          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "moons": null
         }
       ]
     },
@@ -1568,7 +1751,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "regulus-2",
@@ -1582,7 +1766,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "regulus-3",
@@ -1596,7 +1781,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing."
+          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "moons": null
         },
         {
           "id": "regulus-4",
@@ -1610,7 +1796,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -1638,7 +1825,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "hydra-2",
@@ -1652,7 +1840,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "hydra-3",
@@ -1666,7 +1855,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "hydra-4",
@@ -1680,7 +1870,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "hydra-5",
@@ -1694,7 +1885,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -1722,7 +1914,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "corvus-2",
@@ -1736,7 +1929,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing."
+          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "moons": null
         },
         {
           "id": "corvus-3",
@@ -1750,7 +1944,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing."
+          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "moons": null
         }
       ]
     },
@@ -1778,7 +1973,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "carina-2",
@@ -1792,7 +1988,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "carina-3",
@@ -1806,7 +2003,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "carina-4",
@@ -1820,7 +2018,8 @@
           "canLand": true,
           "surfaceBlueprintId": "kepler",
           "summaryDe": "Bewohnbarer Exoplanet \u2014 Landung auf 12\u00D712 Weg-C-Oberfl\u00E4che m\u00F6glich.",
-          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing."
+          "summaryEn": "Habitable exoplanet \u2014 ready for 12x12 Weg C surface landing.",
+          "moons": null
         }
       ]
     },
@@ -1848,7 +2047,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "vela-2",
@@ -1862,7 +2062,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "vela-3",
@@ -1876,7 +2077,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -1904,7 +2106,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "phoenix-2",
@@ -1918,7 +2121,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -1946,7 +2150,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "centauri-2",
@@ -1960,7 +2165,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "centauri-3",
@@ -1974,7 +2180,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "centauri-4",
@@ -1988,7 +2195,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -2016,7 +2224,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "cassiopeia-2",
@@ -2030,7 +2239,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "cassiopeia-3",
@@ -2044,7 +2254,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },
@@ -2072,7 +2283,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "andromeda-gate-2",
@@ -2086,7 +2298,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "andromeda-gate-3",
@@ -2100,7 +2313,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         },
         {
           "id": "andromeda-gate-4",
@@ -2114,7 +2328,8 @@
           "canLand": false,
           "surfaceBlueprintId": null,
           "summaryDe": "Unbewohnter Himmelsk\u00F6rper im Planetensystem.",
-          "summaryEn": "Uninhabited celestial body in this star system."
+          "summaryEn": "Uninhabited celestial body in this star system.",
+          "moons": null
         }
       ]
     },

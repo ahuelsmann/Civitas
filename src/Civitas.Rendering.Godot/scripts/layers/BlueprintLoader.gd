@@ -50,6 +50,20 @@ const BIOME_LABELS := {
 	"fernJungle": ["Riesenfarn-Dschungel", "Giant Fern Jungle"],
 }
 
+const MARS_BIOME_LABELS := {
+	"volcanicCaldera": ["Olympus-Schildvulkan", "Martian Shield Volcano"],
+	"alpineMountain": ["Tharsis-Vulkanmassiv", "Tharsis Volcanic Ridge"],
+	"rockyMesa": ["Valles-Marineris-Canyon", "Stratified Canyon Butte"],
+	"copperCrag": ["Einschlagskrater", "Impact Crater Ring"],
+	"desertDunes": ["Rote Dünen-Ebene", "Rust-Dune Erg Basin"],
+	"snowGlacier": ["CO₂-Polarkappe", "Polar CO2 & Water Ice Cap"],
+	"basaltCliffs": ["Basalt-Lavaebene", "Basalt Lava Plain"],
+	"goldHill": ["Eisenoxid-Ödland", "Iron-Oxide Badlands"],
+	"marbleOutcrop": ["Untergrund-Eiskluft", "Subsurface Ice Pocket"],
+	"geyserBasin": ["Urzeit-Trockenfluss", "Ancient Dry Riverbed"],
+	"saltFlats": ["Regolith-Staubbecken", "Ochre Regolith Basin"],
+}
+
 const ELEVATION_LABELS := {
 	"l0Ocean": "Ozean (L0)",
 	"l1Lowland": "Tiefland (L1)",
@@ -224,6 +238,7 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 
 	tiles.clear()
 	tile_map.clear()
+	var mars_mode := is_mars()
 	for t in bp.get("tiles", []):
 		if not (t is Dictionary):
 			continue
@@ -233,7 +248,7 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 		var center := hex_to_world(q, r)
 		var biome := str(t.get("biome", "ocean"))
 		var resource := str(t.get("resource", "none"))
-		var labels: Array = BIOME_LABELS.get(biome, [biome, biome])
+		var labels: Array = MARS_BIOME_LABELS.get(biome, BIOME_LABELS.get(biome, [biome, biome])) if mars_mode else BIOME_LABELS.get(biome, [biome, biome])
 		var res_labels: Array = RESOURCE_LABELS.get(resource, [resource, resource])
 
 		var entry := {
@@ -257,6 +272,11 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 		tile_map["%d,%d" % [q, r]] = entry
 
 	return true
+
+
+func is_mars() -> bool:
+	var sid := str(style_profile.get("id", "")).to_lower()
+	return sid.contains("mars") or world_name.to_lower().contains("mars")
 
 
 func clear_asset_failures() -> void:

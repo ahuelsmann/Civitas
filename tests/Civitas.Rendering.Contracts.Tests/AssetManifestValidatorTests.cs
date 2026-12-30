@@ -169,16 +169,35 @@ internal sealed class AssetManifestValidatorTests
 
         TileAssetDescriptor[] manifest24x24Earth = ShowcaseAssetManifest.CreateCanonical24x24Earth();
         TileAssetDescriptor[] manifest24x24Kepler = ShowcaseAssetManifest.CreateCanonical24x24Kepler();
+        TileAssetDescriptor[] manifest24x24Mars = ShowcaseAssetManifest.CreateCanonical24x24Mars();
         AssetValidationResult validation24x24Earth = AssetManifestValidator.Validate(manifest24x24Earth);
         AssetValidationResult validation24x24Kepler = AssetManifestValidator.Validate(manifest24x24Kepler);
+        AssetValidationResult validation24x24Mars = AssetManifestValidator.Validate(manifest24x24Mars);
+        WorldMapBlueprint marsBlueprint = WorldBlueprintGenerator.CreateShowcase24x24Mars() with
+        {
+            AssetManifest = manifest24x24Mars,
+        };
         using (Assert.EnterMultipleScope())
         {
             Assert.That(validation24x24Earth.IsValid, Is.True);
             Assert.That(validation24x24Earth.Errors, Is.Empty);
             Assert.That(validation24x24Kepler.IsValid, Is.True);
             Assert.That(validation24x24Kepler.Errors, Is.Empty);
+            Assert.That(validation24x24Mars.IsValid, Is.True);
+            Assert.That(validation24x24Mars.Errors, Is.Empty);
             Assert.That(manifest24x24Earth.All(static a => !a.IsProceduralPlaceholder), Is.True);
             Assert.That(manifest24x24Kepler.All(static a => !a.IsProceduralPlaceholder), Is.True);
+            Assert.That(manifest24x24Mars.All(static a => !a.IsProceduralPlaceholder), Is.True);
+            Assert.That(manifest24x24Mars.Any(a => a.RelativePath.Contains("terrain_wegC_24x24_mars.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest24x24Mars.Any(a => a.RelativePath.Contains("mars_olympus_volcano.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest24x24Mars.Any(a => a.RelativePath.Contains("mars_crater_rim.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest24x24Mars.Any(a => a.RelativePath.Contains("mars_canyon_butte.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(manifest24x24Mars.Any(a => a.RelativePath.Contains("mars_ice_spire.glb", StringComparison.Ordinal)), Is.True);
+            Assert.That(marsBlueprint.Width, Is.EqualTo(24));
+            Assert.That(marsBlueprint.Height, Is.EqualTo(24));
+            Assert.That(marsBlueprint.Tiles, Has.Count.EqualTo(576));
+            Assert.That(marsBlueprint.Tiles.All(static t => t.Biome != BiomeKind.Ocean), Is.True);
+            Assert.That(marsBlueprint.Tiles.All(static t => t.HumanStructureCount == 0), Is.True);
         }
     }
 }

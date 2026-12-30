@@ -7,6 +7,9 @@ namespace Civitas.Rendering.Contracts.Tests;
 [TestFixture]
 internal sealed class GalaxyBlueprintTests
 {
+    private static readonly string[] ExpectedSolMoons =
+        ["Mond", "Phobos", "Io", "Europa", "Ganymed", "Titan", "Titania", "Triton"];
+
     [Test]
     public void CanonicalGalaxyHas30StarSystemsAnd3WormholesWithSolAndKepler()
     {
@@ -27,7 +30,15 @@ internal sealed class GalaxyBlueprintTests
             Assert.That(sol, Is.Not.Null);
             Assert.That(sol!.Planets, Has.Count.EqualTo(8));
             Assert.That(sol.Planets.Any(p => p.Name == "Erde" && p.CanLand && p.SurfaceBlueprintId == "earth"), Is.True);
+            Assert.That(sol.Planets.Any(p => p.Name == "Mars" && p.CanLand && p.SurfaceBlueprintId == "mars"), Is.True);
             Assert.That(sol.Planets.Any(p => p.Name == "Saturn" && p.HasRings), Is.True);
+            Assert.That(sol.Planets.Any(p => p.Name == "Uranus" && p.HasRings), Is.True);
+
+            HashSet<string> solMoonNames = [.. sol.Planets
+                .Where(p => p.Moons is not null)
+                .SelectMany(p => p.Moons!)
+                .Select(m => m.Name)];
+            Assert.That(solMoonNames, Is.SupersetOf(ExpectedSolMoons));
 
             Assert.That(kepler, Is.Not.Null);
             Assert.That(kepler!.Planets.Any(p => p.Name == "Kepler-442b" && p.Kind == PlanetKind.ExoplanetLush && p.CanLand && p.SurfaceBlueprintId == "kepler"), Is.True);
@@ -83,6 +94,20 @@ internal sealed class GalaxyBlueprintTests
             Assert.That(resolved, Is.SameAs(ExoplanetWegCProfile.Instance));
             Assert.That(ExoplanetWegCProfile.Instance.Id, Is.Not.EqualTo(TinyGladeStylizedProfile.Instance.Id));
             Assert.That(ExoplanetWegCProfile.Instance.Water.DeepColor, Is.Not.EqualTo(TinyGladeStylizedProfile.Instance.Water.DeepColor));
+        }
+    }
+
+    [Test]
+    public void MarsWegCProfileIsRegisteredAndDistinctFromEarthProfile()
+    {
+        IGraphicStyleProfile? resolved = GraphicStyleProfiles.FindById("mars-wegc");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(resolved, Is.SameAs(MarsWegCProfile.Instance));
+            Assert.That(MarsWegCProfile.Instance.Id, Is.Not.EqualTo(TinyGladeStylizedProfile.Instance.Id));
+            Assert.That(MarsWegCProfile.Instance.Water.EnableCaustics, Is.False);
+            Assert.That(MarsWegCProfile.Instance.Water.WaveAmplitude, Is.EqualTo(0.0f));
         }
     }
 }

@@ -17,6 +17,7 @@ var _tab_galaxy: Button
 var _title_label: Label
 var _surface_tools_box: HBoxContainer
 var _btn_earth: Button
+var _btn_mars: Button
 var _btn_kepler: Button
 var _btn_time: Button
 var _btn_season: Button
@@ -123,6 +124,7 @@ func set_layer_state(
 	_surface_tools_box.visible = (layer_key == "surface")
 
 	_apply_pill_style(_btn_earth, planet_key == "earth")
+	_apply_pill_style(_btn_mars, planet_key == "mars")
 	_apply_pill_style(_btn_kepler, planet_key == "kepler")
 	_apply_pill_style(_btn_grid, hex_grid_on)
 	match layer_key:
@@ -398,6 +400,7 @@ func _build_top_bar() -> void:
 	hbox.add_child(_surface_tools_box)
 
 	_btn_earth = _make_button("Erde", func() -> void: _on_planet_requested.call("earth"))
+	_btn_mars = _make_button("Mars", func() -> void: _on_planet_requested.call("mars"))
 	_btn_kepler = _make_button("Kepler-442b", func() -> void: _on_planet_requested.call("kepler"))
 	_btn_time = _make_button("[F8] Tag", func() -> void:
 		if _on_time_cycled.is_valid():
@@ -412,6 +415,7 @@ func _build_top_bar() -> void:
 			_on_weather_cycled.call()
 	)
 	_surface_tools_box.add_child(_btn_earth)
+	_surface_tools_box.add_child(_btn_mars)
 	_surface_tools_box.add_child(_btn_kepler)
 	_surface_tools_box.add_child(_btn_time)
 	_surface_tools_box.add_child(_btn_season)

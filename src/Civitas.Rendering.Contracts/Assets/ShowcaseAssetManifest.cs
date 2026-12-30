@@ -164,6 +164,15 @@ public static class ShowcaseAssetManifest
         ..SharedShowcaseAssets,
     ];
 
+    private static readonly TileAssetDescriptor[] MarsHeroGeologyAssets =
+    [
+        // Civitas #121 — Dedicated Martian Hero Geology Meshes (Authored Original, Blender 5.3.1)
+        new("mars-olympus-volcano", BiomeKind.VolcanicCaldera, "assets/glb/mars_olympus_volcano.glb", AuthoredCivitas),
+        new("mars-crater-rim", BiomeKind.CopperCrag, "assets/glb/mars_crater_rim.glb", AuthoredCivitas),
+        new("mars-canyon-butte", BiomeKind.RockyMesa, "assets/glb/mars_canyon_butte.glb", AuthoredCivitas),
+        new("mars-ice-spire", BiomeKind.SnowGlacier, "assets/glb/mars_ice_spire.glb", AuthoredCivitas),
+    ];
+
     public static TileAssetDescriptor[] CreateCanonical24x24Kepler() =>
     [
         new("terrain-mesh", BiomeKind.WildflowerMeadow, "assets/glb/terrain_wegC_24x24_kepler.glb", AuthoredCivitas),
@@ -171,6 +180,16 @@ public static class ShowcaseAssetManifest
         new("terrain-splat-b", BiomeKind.WildflowerMeadow, "assets/textures/splat_b_24x24_kepler.png", AuthoredCivitas),
         new("terrain-coast-sdf", BiomeKind.CoastalCove, "assets/textures/coast_sdf_24x24_kepler.png", AuthoredCivitas),
         new("wildlife-meadow-bunny", BiomeKind.WildflowerMeadow, "assets/wildlife/animal_bunny.glb", AuthoredCivitas),
+        ..SharedShowcaseAssets,
+    ];
+
+    public static TileAssetDescriptor[] CreateCanonical24x24Mars() =>
+    [
+        new("terrain-mesh", BiomeKind.RockyMesa, "assets/glb/terrain_wegC_24x24_mars.glb", AuthoredCivitas),
+        new("terrain-splat-a", BiomeKind.RockyMesa, "assets/textures/splat_a_24x24_mars.png", AuthoredCivitas),
+        new("terrain-splat-b", BiomeKind.DesertDunes, "assets/textures/splat_b_24x24_mars.png", AuthoredCivitas),
+        new("terrain-coast-sdf", BiomeKind.SaltFlats, "assets/textures/coast_sdf_24x24_mars.png", AuthoredCivitas),
+        ..MarsHeroGeologyAssets,
         ..SharedShowcaseAssets,
     ];
 }

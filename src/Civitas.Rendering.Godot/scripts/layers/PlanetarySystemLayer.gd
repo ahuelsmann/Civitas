@@ -7,7 +7,7 @@ extends RefCounted
 
 const COMFORTABLE_MIN_DIST := 18.0
 const COMFORTABLE_MAX_DIST := 98.0
-const DEFAULT_DIST := 52.0
+const DEFAULT_DIST := 60.0
 const ENTER_SURFACE_TARGET_MIN := 14.5
 const ENTER_SURFACE_THRESHOLD := 16.5
 const LANDING_FROM_SURFACE_DIST := 26.0
@@ -24,6 +24,7 @@ var active_system: Dictionary = {}
 var selected_planet: Dictionary = {}
 
 var _planet_entries: Array[Dictionary] = []
+var _moon_entries: Array[Dictionary] = []
 var _orbit_ring_nodes: Array[MeshInstance3D] = []
 var orbit_rings_enabled: bool = true
 var _selection_ring: MeshInstance3D
@@ -477,6 +478,7 @@ func cleanup() -> void:
 
 func _clear_system_nodes() -> void:
 	_planet_entries.clear()
+	_moon_entries.clear()
 	_orbit_ring_nodes.clear()
 	_selection_ring = null
 	if is_instance_valid(world_env):
@@ -560,6 +562,83 @@ func _spawn_planet(p_dict: Dictionary, idx: int) -> void:
 		"visual_radius": vis_r,
 	})
 
+	# Spawn iconic orbiting 3D moons around this planet (e.g. Mond, Phobos, Io, Europa, Ganymed, Titan, Titania, Triton)
+	var moons_raw: Variant = p_dict.get("moons", [])
+	if moons_raw is Array:
+		var m_idx := 0
+		for m_var in (moons_raw as Array):
+			if m_var is Dictionary:
+				_spawn_moon(m_var as Dictionary, pivot, str(p_dict.get("id", "")), vis_r, has_rings, idx, m_idx)
+				m_idx += 1
+
+
+func _spawn_moon(
+	m_dict: Dictionary,
+	parent_pivot: Node3D,
+	parent_id: String,
+	parent_vis_r: float,
+	parent_has_rings: bool,
+	planet_idx: int,
+	moon_idx: int
+) -> void:
+	var raw_orbit := float(m_dict.get("orbitRadius", 1.4))
+	var min_orbit := parent_vis_r * (2.52 if parent_has_rings else 1.55)
+	var m_orbit_r := maxf(raw_orbit, min_orbit + float(moon_idx) * 0.72)
+	var m_spd := float(m_dict.get("orbitSpeed", 1.0)) * 0.45
+	var m_init_deg := float(m_dict.get("initialAngleDegrees", float(moon_idx) * 115.0))
+	var m_vis_r := clampf(float(m_dict.get("radius", 0.20)) * 1.18, 0.14, 0.36)
+	var m_kind := str(m_dict.get("kind", "barrenRock"))
+	var m_name := str(m_dict.get("name", "Mond"))
+
+	# Delicate translucent mini-orbit ring around parent planet (respects [G] Bahnen: AN/AUS!)
+	var moon_ring := _create_orbit_ring_mesh(m_orbit_r, 0.011, Color(0.58, 0.76, 0.94, 0.17), 48)
+	moon_ring.name = "MoonOrbitRing_%s" % str(m_dict.get("id", moon_idx))
+	moon_ring.visible = orbit_rings_enabled
+	parent_pivot.add_child(moon_ring)
+	_orbit_ring_nodes.append(moon_ring)
+
+	var m_sphere := SphereMesh.new()
+	m_sphere.radius = m_vis_r
+	m_sphere.height = m_vis_r * 2.0
+	m_sphere.radial_segments = 20
+	m_sphere.rings = 12
+
+	var m_mat := ShaderMaterial.new()
+	m_mat.shader = load("res://shaders/planet_surface_3d.gdshader")
+	m_mat.set_shader_parameter("planet_kind", _planet_kind_index(m_kind))
+	m_mat.set_shader_parameter("seed_offset", float(planet_idx) * 5.3 + float(moon_idx) * 1.9 + 0.4)
+	m_mat.set_shader_parameter("spin_speed", 0.18 + float(moon_idx) * 0.05)
+	m_mat.set_shader_parameter("accent_tint", _moon_accent_tint(m_name))
+
+	var m_body := MeshInstance3D.new()
+	m_body.name = "Moon_%s" % str(m_dict.get("id", moon_idx))
+	m_body.mesh = m_sphere
+	m_body.material_override = m_mat
+	parent_pivot.add_child(m_body)
+
+	var m_lbl := Label.new()
+	m_lbl.text = m_name
+	m_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	m_lbl.add_theme_font_size_override("font_size", 10)
+	m_lbl.add_theme_color_override("font_color", Color(0.74, 0.88, 0.96, 0.86))
+	m_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.92))
+	m_lbl.add_theme_constant_override("outline_size", 3)
+	m_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label_layer.add_child(m_lbl)
+
+	_moon_entries.append({
+		"data": m_dict,
+		"node": m_body,
+		"parent_pivot": parent_pivot,
+		"parent_id": parent_id,
+		"label": m_lbl,
+		"orbit_r": m_orbit_r,
+		"orbit_speed": m_spd,
+		"init_rad": deg_to_rad(m_init_deg),
+		"visual_radius": m_vis_r,
+		"inclination": 0.14 * float((moon_idx % 3) - 1),
+	})
+
 
 func _update_planet_positions() -> void:
 	var sel_id := str(selected_planet.get("id", ""))
@@ -571,6 +650,13 @@ func _update_planet_positions() -> void:
 		node.position = pos
 		if _selection_ring and str(pe["data"].get("id", "")) == sel_id:
 			_selection_ring.position = pos
+
+	for me in _moon_entries:
+		var m_ang: float = float(me["init_rad"]) + _orbit_time * float(me["orbit_speed"])
+		var mr: float = float(me["orbit_r"])
+		var inc: float = float(me["inclination"])
+		var m_node: Node3D = me["node"]
+		m_node.position = Vector3(cos(m_ang) * mr, sin(m_ang) * inc, sin(m_ang) * mr * 0.92)
 
 
 func _update_labels() -> void:
@@ -591,6 +677,27 @@ func _update_labels() -> void:
 		lbl.visible = true
 		var sz := lbl.get_minimum_size()
 		lbl.position = Vector2(screen_pos.x - sz.x * 0.5, screen_pos.y - sz.y)
+
+	var sel_id := str(selected_planet.get("id", ""))
+	for me in _moon_entries:
+		var m_node: Node3D = me["node"]
+		var m_lbl: Label = me["label"]
+		var is_sel_parent: bool = (str(me["parent_id"]) == sel_id)
+		var show_moon_lbl := (_current_dist <= 62.0) or (is_sel_parent and _current_dist <= 78.0)
+		if not show_moon_lbl:
+			m_lbl.visible = false
+			continue
+		var m_world := m_node.global_position + Vector3(0.0, float(me["visual_radius"]) + 0.34, 0.0)
+		if cam.is_position_behind(m_world):
+			m_lbl.visible = false
+			continue
+		var m_screen := cam.unproject_position(m_world)
+		if m_screen.x < 10 or m_screen.x > vp_rect.size.x - 10 or m_screen.y < 54 or m_screen.y > vp_rect.size.y - 16:
+			m_lbl.visible = false
+			continue
+		m_lbl.visible = true
+		var m_sz := m_lbl.get_minimum_size()
+		m_lbl.position = Vector2(m_screen.x - m_sz.x * 0.5, m_screen.y - m_sz.y)
 
 
 func _pick_planet_at(screen_pos: Vector2) -> void:
@@ -733,9 +840,26 @@ func _planet_accent_tint(planet_name: String, kind_str: String) -> Color:
 	if n.contains("venus"):
 		return Color(1.12, 0.92, 0.64)
 	if n.contains("mars"):
-		return Color(1.05, 0.72, 0.54)
+		return Color(1.18, 0.56, 0.34)
 	if n.contains("saturn"):
 		return Color(1.05, 0.96, 0.82)
 	if n.contains("kepler") and kind_str == "gasGiantRinged":
 		return Color(0.76, 0.68, 1.05)
 	return Color(1.0, 1.0, 1.0)
+
+
+func _moon_accent_tint(moon_name: String) -> Color:
+	var n := moon_name.to_lower()
+	if n.contains("io"):
+		return Color(1.24, 1.02, 0.44)
+	if n.contains("titan"):
+		return Color(1.16, 0.86, 0.46)
+	if n.contains("europa"):
+		return Color(0.96, 1.04, 1.12)
+	if n.contains("phobos"):
+		return Color(0.86, 0.72, 0.64)
+	if n.contains("mond"):
+		return Color(1.08, 1.08, 1.10)
+	if n.contains("triton"):
+		return Color(0.92, 0.96, 1.06)
+	return Color(0.96, 0.94, 0.92)

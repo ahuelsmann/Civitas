@@ -18,6 +18,7 @@ import math
 import json
 import struct
 import os
+import sys
 import time
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -166,6 +167,7 @@ def eval_spline_fast(seg_pack, x, z):
 
 def build_planet_package(blueprint_filename: str, suffix: str):
     t0 = time.time()
+    is_mars = (suffix == "mars")
     bp_path = os.path.join(DATA_DIR, blueprint_filename)
     with open(bp_path, "r", encoding="utf-8-sig") as fp:
         blueprint = json.load(fp)
@@ -246,16 +248,21 @@ def build_planet_package(blueprint_filename: str, suffix: str):
 
     def eval_height_and_splats(x, z):
         nearby = get_nearby_tiles(x, z)
-        coast_sdf = eval_coast_sdf(x, z, nearby)
-        land_mask = 1.0 - smoothstep(-0.90, 0.78, coast_sdf)
-        shelf_mask = 1.0 - smoothstep(0.40, 4.40, coast_sdf)
+        if is_mars:
+            coast_sdf = -8.0
+            land_mask = 1.0
+            h = 0.72 + 0.18 * fbm(x * 0.34, z * 0.34)
+        else:
+            coast_sdf = eval_coast_sdf(x, z, nearby)
+            land_mask = 1.0 - smoothstep(-0.90, 0.78, coast_sdf)
+            shelf_mask = 1.0 - smoothstep(0.40, 4.40, coast_sdf)
 
-        deep_floor = -4.20 + 0.16 * fbm(x * 0.26, z * 0.26)
-        shallow_shelf = -0.68 + 0.12 * fbm(x * 0.48, z * 0.48)
-        land_base = 0.52 + 0.15 * fbm(x * 0.45, z * 0.45)
+            deep_floor = -4.20 + 0.16 * fbm(x * 0.26, z * 0.26)
+            shallow_shelf = -0.68 + 0.12 * fbm(x * 0.48, z * 0.48)
+            land_base = 0.52 + 0.15 * fbm(x * 0.45, z * 0.45)
 
-        h = deep_floor + (shallow_shelf - deep_floor) * shelf_mask
-        h = h + (land_base - h) * land_mask
+            h = deep_floor + (shallow_shelf - deep_floor) * shelf_mask
+            h = h + (land_base - h) * land_mask
 
         w_grass = 0.0
         w_forest = 0.0
@@ -336,11 +343,20 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                         mesa_warmth = max(mesa_warmth, gh_env * 0.55)
 
                 elif biome == "copperCrag":
-                    cc_env = 1.0 - smoothstep(0.0, 0.96, hd)
-                    if cc_env > 0.001:
-                        crag_h = math.pow(cc_env, 1.08) * 1.85 + 0.34 * ridged_noise(x * 1.55, z * 1.55) * cc_env
-                        h += crag_h
-                        mesa_warmth = max(mesa_warmth, cc_env * 0.85)
+                    if is_mars:
+                        # Sculpted Martian impact crater ring: sunken floor + raised circular rim!
+                        cr_env = 1.0 - smoothstep(0.0, 1.05, dist / 3.45)
+                        if cr_env > 0.001:
+                            rim = math.exp(-((dist - 1.85) ** 2) / 0.62) * 1.35
+                            bowl = (1.0 - smoothstep(0.35, 1.48, dist)) * 0.68
+                            h += rim - bowl + 0.14 * ridged_noise(x * 1.3, z * 1.3) * cr_env
+                            mesa_warmth = max(mesa_warmth, cr_env * 0.90)
+                    else:
+                        cc_env = 1.0 - smoothstep(0.0, 0.96, hd)
+                        if cc_env > 0.001:
+                            crag_h = math.pow(cc_env, 1.08) * 1.85 + 0.34 * ridged_noise(x * 1.55, z * 1.55) * cc_env
+                            h += crag_h
+                            mesa_warmth = max(mesa_warmth, cc_env * 0.85)
 
                 elif biome == "marbleOutcrop":
                     mo_env = 1.0 - smoothstep(0.0, 0.96, hd)
@@ -422,7 +438,12 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                 elif biome == "geyserBasin":
                     gb_env = 1.0 - smoothstep(0.0, 0.96, hd)
                     if gb_env > 0.001:
-                        h += 0.36 * gb_env + 0.14 * fbm(x * 1.2, z * 1.2) * gb_env
+                        if is_mars:
+                            # Deep sunken Valles Marineris rift canyon floor (dry, zero water!)
+                            h = h * (1.0 - gb_env * 0.78) + (-0.28 + 0.10 * fbm(x * 1.5, z * 1.5)) * (gb_env * 0.78)
+                            mesa_warmth = max(mesa_warmth, gb_env * 0.70)
+                        else:
+                            h += 0.36 * gb_env + 0.14 * fbm(x * 1.2, z * 1.2) * gb_env
 
                 elif biome == "saltFlats":
                     sf_env = 1.0 - smoothstep(0.0, 0.96, hd)
@@ -531,7 +552,7 @@ def build_planet_package(blueprint_filename: str, suffix: str):
             mc = (1.0 - smoothstep(r_half_w * 0.30, r_half_w * 1.42, r_dist)) * r_active
             mb = (1.0 - smoothstep(r_half_w * 0.78, r_half_w * 2.25, r_dist)) * r_active
             if mc > 0.001:
-                bed_y = -0.56 - 0.18 * smoothstep(0.20, 0.90, r_t) + 0.03 * fbm(x * 3.0, z * 3.0)
+                bed_y = (0.04 + 0.05 * fbm(x * 2.5, z * 2.5)) if is_mars else (-0.56 - 0.18 * smoothstep(0.20, 0.90, r_t) + 0.03 * fbm(x * 3.0, z * 3.0))
                 h = h * (1.0 - mc) + min(h, bed_y) * mc
             river_carve = max(river_carve, mc)
             river_bank = max(river_bank, mb)
@@ -755,6 +776,15 @@ def build_planet_package(blueprint_filename: str, suffix: str):
 
 
 if __name__ == "__main__":
-    build_planet_package("showcase_24x24_wegC.json", "earth")
-    build_planet_package("exoplanet_24x24_wegC.json", "kepler")
-    print("[WegC 24x24] All Earth & Kepler-442b 24x24 assets generated successfully.")
+    only_arg = ""
+    for arg in sys.argv:
+        if arg.startswith("--only="):
+            only_arg = arg.split("=", 1)[1].strip().lower()
+
+    if not only_arg or only_arg == "earth":
+        build_planet_package("showcase_24x24_wegC.json", "earth")
+    if not only_arg or only_arg == "kepler":
+        build_planet_package("exoplanet_24x24_wegC.json", "kepler")
+    if not only_arg or only_arg == "mars":
+        build_planet_package("mars_24x24_wegC.json", "mars")
+    print("[WegC 24x24] Requested 24x24 planetary terrain assets generated successfully.")

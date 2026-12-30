@@ -15,4 +15,5 @@ public sealed record PlanetBodyBlueprint(
     bool CanLand,
     string? SurfaceBlueprintId,
     string SummaryDe,
-    string SummaryEn);
+    string SummaryEn,
+    IReadOnlyList<MoonBlueprint>? Moons = null);

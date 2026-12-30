@@ -38,6 +38,7 @@ uniform float season_frost_mix : hint_range(0.0, 1.0) = 0.0;
 
 uniform float caustics_intensity : hint_range(0.0, 1.5) = 0.42;
 uniform float exoplanet_mix : hint_range(0.0, 1.0) = 0.0;
+uniform float mars_mix : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
@@ -166,6 +167,8 @@ void fragment() {
 
 	vec3 pig_cool = mix(vec3(0.84, 0.90, 1.06), vec3(0.82, 0.88, 1.12), exoplanet_mix);
 	vec3 pig_warm = mix(vec3(1.12, 1.04, 0.88), vec3(1.10, 0.95, 1.04), exoplanet_mix);
+	pig_cool = mix(pig_cool, vec3(0.94, 0.82, 0.88), mars_mix);
+	pig_warm = mix(pig_warm, vec3(1.14, 0.96, 0.80), mars_mix);
 	vec3 pigment_wash = mix(pig_cool, pig_warm, smoothstep(0.20, 0.80, wash_field)) * pigment_pool * paper_tooth;
 
 	vec3 albedo = vec3(0.0);
@@ -206,7 +209,7 @@ void fragment() {
 		vec3 ochre_band = mix(vec3(0.425, 0.295, 0.190), vec3(0.390, 0.235, 0.380), exoplanet_mix);
 		vec3 alpine_stone = mix(slate_dark, slate_mid, clamp(flute * 0.48 + strata_major * 0.32 + COLOR.r * 0.28 - (1.0 - crack) * 0.18, 0.0, 1.0));
 		alpine_stone = mix(alpine_stone, ochre_band, smoothstep(0.56, 0.84, strata_fine) * steep_cliff * 0.44);
-		float snow_ledge = smoothstep(1.35 + season_snow_shift, 2.85 + season_snow_shift, v_world_pos.y) * smoothstep(0.46, 0.76, wn.y) * (0.50 + 0.50 * strata_major);
+		float snow_ledge = smoothstep(1.35 + season_snow_shift, 2.85 + season_snow_shift, v_world_pos.y) * smoothstep(0.46, 0.76, wn.y) * (0.50 + 0.50 * strata_major) * (1.0 - mars_mix);
 		vec3 frost_col = mix(vec3(0.86, 0.90, 0.98), vec3(0.60, 0.90, 0.99), exoplanet_mix);
 		alpine_stone = mix(alpine_stone, frost_col, clamp(snow_ledge * 0.72, 0.0, 0.80));
 
@@ -216,22 +219,29 @@ void fragment() {
 		vec3 mesa_stone = mix(mesa_dark, mesa_mid, clamp(strata_major * 0.52 + flute * 0.34 - (1.0 - crack) * 0.16, 0.0, 1.0));
 		mesa_stone = mix(mesa_stone, mesa_ochre, smoothstep(0.58, 0.86, strata_fine) * steep_cliff * 0.50);
 
-		albedo += mix(alpine_stone, mesa_stone, mesa_t) * pigment_wash * w_rock;
+		vec3 mars_basalt = mix(vec3(0.18, 0.09, 0.07), vec3(0.38, 0.16, 0.10), clamp(flute * 0.5 + strata_major * 0.5, 0.0, 1.0));
+		vec3 mars_rock = mix(mars_basalt, mesa_stone, clamp(mesa_t * 0.85 + 0.30, 0.0, 1.0));
+		vec3 final_rock = mix(mix(alpine_stone, mesa_stone, mesa_t), mars_rock, mars_mix);
+		albedo += final_rock * pigment_wash * w_rock;
 		rough  += 0.88 * w_rock;
 	}
-	// 4. Crisp Luminous Snow
+	// 4. Crisp Luminous Snow / Martian Polar CO2 Ice
 	if (w_snow > 0.005) {
 		vec3 snow_shadow = mix(vec3(0.40, 0.54, 0.80), vec3(0.22, 0.58, 0.86), exoplanet_mix);
 		vec3 snow_sun    = mix(vec3(0.95, 0.96, 1.00), vec3(0.76, 0.96, 1.00), exoplanet_mix);
+		snow_shadow = mix(snow_shadow, vec3(0.68, 0.52, 0.56), mars_mix);
+		snow_sun = mix(snow_sun, vec3(0.96, 0.91, 0.89), mars_mix);
 		vec3 s_col = mix(snow_shadow, snow_sun, smoothstep(0.26, 0.72, wn.y)) * (0.94 + 0.08 * wash_field);
 		albedo += s_col * w_snow;
 		rough  += 0.48 * w_snow;
 	}
-	// 5. Golden Sand
+	// 5. Golden Sand / Martian Rust-Dune Erg
 	if (w_sand > 0.005) {
 		float ripple = 0.5 + 0.5 * sin(wp_xz.x * 4.4 + wp_xz.y * 2.9 + 0.75 * sin(wp_xz.y * 1.9));
 		vec3 sand_a = mix(vec3(0.540, 0.365, 0.165), vec3(0.520, 0.245, 0.265), exoplanet_mix);
 		vec3 sand_b = mix(vec3(0.785, 0.615, 0.335), vec3(0.785, 0.465, 0.415), exoplanet_mix);
+		sand_a = mix(sand_a, vec3(0.465, 0.185, 0.092), mars_mix);
+		sand_b = mix(sand_b, vec3(0.765, 0.385, 0.195), mars_mix);
 		vec3 sand_col = mix(sand_a, sand_b, ripple * 0.34 + wash_field * 0.66) * pigment_wash;
 		albedo += sand_col * w_sand;
 		rough  += 0.86 * w_sand;
@@ -250,10 +260,12 @@ void fragment() {
 		albedo += mix(wh_a, wh_b, wash_field) * pigment_wash * w_wheat;
 		rough  += 0.88 * w_wheat;
 	}
-	// 8. Riverbank Pebbles
+	// 8. Riverbank Pebbles / Martian Dry Riverbed Gravel
 	if (w_pebble > 0.005) {
 		vec3 peb_a = mix(vec3(0.320, 0.280, 0.215), vec3(0.285, 0.265, 0.375), exoplanet_mix);
 		vec3 peb_b = mix(vec3(0.545, 0.480, 0.365), vec3(0.495, 0.475, 0.595), exoplanet_mix);
+		peb_a = mix(peb_a, vec3(0.320, 0.135, 0.075), mars_mix);
+		peb_b = mix(peb_b, vec3(0.560, 0.265, 0.145), mars_mix);
 		albedo += mix(peb_a, peb_b, wash_field) * pigment_wash * w_pebble;
 		rough  += 0.84 * w_pebble;
 	}
@@ -279,17 +291,18 @@ void fragment() {
 		rough = mix(rough, 0.52, seasonal_snow_cover);
 	}
 
-	// Carved riverbank moss/sand edge darkening + sunlit coastal wet sand
-	float river_bank_band = cs.b * smoothstep(-0.10, 0.25, dist_above_water) * (1.0 - smoothstep(0.28, 0.85, dist_above_water));
+	// Carved riverbank moss/sand edge darkening + sunlit coastal wet sand (disabled on dry Mars!)
+	float dry_factor = 1.0 - mars_mix;
+	float river_bank_band = cs.b * smoothstep(-0.10, 0.25, dist_above_water) * (1.0 - smoothstep(0.28, 0.85, dist_above_water)) * dry_factor;
 	vec3 bank_tint = mix(vec3(0.36, 0.32, 0.20), vec3(0.24, 0.30, 0.34), exoplanet_mix);
 	albedo = mix(albedo, mix(albedo * 0.72, bank_tint, 0.38), river_bank_band * 0.78);
 
-	float wet = 1.0 - smoothstep(-0.04, 0.20, dist_above_water);
+	float wet = (1.0 - smoothstep(-0.04, 0.20, dist_above_water)) * dry_factor;
 	albedo = mix(albedo, albedo * vec3(0.76, 0.74, 0.66), wet * 0.58);
 	rough = mix(rough, 0.36, wet * 0.62);
 
-	// Soft underwater caustics on shallow turquoise shoals
-	float submerged = smoothstep(0.02, -0.06, dist_above_water) * (1.0 - w_swamp);
+	// Soft underwater caustics on shallow turquoise shoals (disabled on Mars)
+	float submerged = smoothstep(0.02, -0.06, dist_above_water) * (1.0 - w_swamp) * dry_factor;
 	if (submerged > 0.01 && caustics_intensity > 0.01) {
 		float caust = voronoi_caustics(wp_xz * 1.65 + vec2(TIME * 0.12, -TIME * 0.09), TIME);
 		float shallow_fade = smoothstep(-1.45, -0.04, dist_above_water);
@@ -306,9 +319,10 @@ void fragment() {
 		cloud_shade = 1.0 - shadow_mask * cloud_shadow_opacity;
 	}
 
-	// Rich valley & forest-floor AO with subtle cool cerulean tint in shadowed crevices
+	// Rich valley & forest-floor AO with subtle cool cerulean (or dusty-violet on Mars) tint in shadowed crevices
 	float ao_v = clamp(COLOR.a, 0.24, 1.0);
-	vec3 ao_tint = mix(vec3(0.62, 0.70, 0.84), vec3(1.04, 1.02, 0.99), ao_v);
+	vec3 ao_shadow_col = mix(vec3(0.62, 0.70, 0.84), vec3(0.58, 0.44, 0.58), mars_mix);
+	vec3 ao_tint = mix(ao_shadow_col, vec3(1.04, 1.02, 0.99), ao_v);
 	vec3 final_albedo = albedo * ao_tint * cloud_shade;
 	vec3 emit = vec3(0.0);
 

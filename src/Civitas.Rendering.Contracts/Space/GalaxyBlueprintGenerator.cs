@@ -191,23 +191,65 @@ public static class GalaxyBlueprintGenerator
                 "Dichte goldene Schwefelwolken über vulkanischer Kruste.",
                 "Dense golden cloud deck over volcanic plains."),
             new("sol-earth", "Erde", PlanetKind.TerrestrialEarth, 13.0f, 0.21f, 38.0f, 0.86f, false, true, "earth",
-                "Blaue Heimatwelt — 12×12 Weg-C-Kontinent mit Alpen, Wäldern & Ozeanen.",
-                "Blue homeworld — 12x12 Weg C continent with Alps, forests & oceans."),
-            new("sol-mars", "Mars", PlanetKind.DesertWorld, 16.8f, 0.16f, 212.0f, 0.60f, false, false, null,
-                "Rostrote Wüstenwelt mit tiefen Canyons und Polkappen.",
-                "Rust-red desert world with deep canyons and polar caps."),
-            new("sol-jupiter", "Jupiter", PlanetKind.GasGiantRinged, 22.4f, 0.10f, 308.0f, 1.72f, false, false, null,
-                "Gewaltiger Gasriese mit wirbelnden Sturmbändern.",
-                "Colossal gas giant with swirling storm bands."),
-            new("sol-saturn", "Saturn", PlanetKind.GasGiantRinged, 29.0f, 0.075f, 162.0f, 1.44f, true, false, null,
+                "Blaue Heimatwelt — 24×24 Weg-C-Kontinent mit Alpen, Wäldern & Ozeanen.",
+                "Blue homeworld — 24x24 Weg C continent with Alps, forests & oceans.",
+                Moons:
+                [
+                    new("sol-moon", "Mond", PlanetKind.BarrenRock, 1.35f, 1.25f, 45.0f, 0.24f,
+                        "Natürlicher Trabant der Erde mit dunklen Mare-Basaltebenen.",
+                        "Earth's natural satellite with ancient basalt maria."),
+                ]),
+            new("sol-mars", "Mars", PlanetKind.DesertWorld, 17.2f, 0.16f, 212.0f, 0.66f, false, true, "mars",
+                "Rostrote Wüstenwelt — landbare 24×24 Weg-C-Oberfläche mit Olympus Mons, Valles Marineris & Polkappen.",
+                "Rust-red desert world — landable 24x24 Weg C surface with Olympus Mons, Valles Marineris & polar ice caps.",
+                Moons:
+                [
+                    new("sol-phobos", "Phobos", PlanetKind.BarrenRock, 1.05f, 2.05f, 120.0f, 0.14f,
+                        "Innerer, kraterreicher Marsmond auf enger Umlaufbahn.",
+                        "Inner cratered Martian moon in a close orbit."),
+                ]),
+            new("sol-jupiter", "Jupiter", PlanetKind.GasGiantRinged, 23.2f, 0.10f, 308.0f, 1.72f, false, false, null,
+                "Gewaltiger Gasriese mit wirbelnden Sturmbändern und Galileischen Monden.",
+                "Colossal gas giant with swirling storm bands and Galilean moons.",
+                Moons:
+                [
+                    new("sol-io", "Io", PlanetKind.DesertWorld, 2.55f, 1.65f, 25.0f, 0.22f,
+                        "Vulkanisch aktivster Mond im Sol-System mit gelber Schwefelkruste.",
+                        "Most volcanically active moon in Sol with sulfurous plains."),
+                    new("sol-europa", "Europa", PlanetKind.IceWorld, 3.30f, 1.15f, 148.0f, 0.21f,
+                        "Eismond mit tiefem subglazialem Ozean unter zerklüfteter Eiskruste.",
+                        "Icy moon harboring a deep subsurface ocean beneath fractured ice."),
+                    new("sol-ganymede", "Ganymed", PlanetKind.BarrenRock, 4.15f, 0.78f, 276.0f, 0.29f,
+                        "Größter Mond des Sol-Systems mit eigenem Magnetfeld.",
+                        "Largest moon in the Sol system with its own magnetosphere."),
+                ]),
+            new("sol-saturn", "Saturn", PlanetKind.GasGiantRinged, 30.8f, 0.075f, 162.0f, 1.44f, true, false, null,
                 "Majestätischer Gasriese mit goldenen Eis- und Staubringen.",
-                "Majestic gas giant encircled by luminous ice rings."),
-            new("sol-uranus", "Uranus", PlanetKind.IceWorld, 34.8f, 0.055f, 255.0f, 1.02f, true, false, null,
+                "Majestic gas giant encircled by luminous ice rings.",
+                Moons:
+                [
+                    new("sol-titan", "Titan", PlanetKind.DesertWorld, 4.35f, 0.86f, 64.0f, 0.28f,
+                        "Größter Saturnmond mit dichter goldener Stickstoff-Methan-Atmosphäre.",
+                        "Saturn's largest moon shrouded in a dense golden haze."),
+                ]),
+            new("sol-uranus", "Uranus", PlanetKind.IceWorld, 37.2f, 0.055f, 255.0f, 1.02f, true, false, null,
                 "Cyanfarbener Eisriese mit zartem Ringsystem.",
-                "Pale cyan ice giant with delicate rings."),
-            new("sol-neptune", "Neptun", PlanetKind.OceanWorld, 40.0f, 0.042f, 336.0f, 0.98f, false, false, null,
+                "Pale cyan ice giant with delicate rings.",
+                Moons:
+                [
+                    new("sol-titania", "Titania", PlanetKind.IceWorld, 3.05f, 0.96f, 195.0f, 0.19f,
+                        "Größter Uranusmond aus Wassereis und Gesteinsschluchten.",
+                        "Largest moon of Uranus carved by icy canyons."),
+                ]),
+            new("sol-neptune", "Neptun", PlanetKind.OceanWorld, 42.0f, 0.042f, 218.0f, 0.98f, false, false, null,
                 "Tiefblauer Eis- und Sturmriese am Rand des Sol-Systems.",
-                "Deep cobalt ice giant at the edge of the Sol system."),
+                "Deep cobalt ice giant at the edge of the Sol system.",
+                Moons:
+                [
+                    new("sol-triton", "Triton", PlanetKind.IceWorld, 2.25f, -1.08f, 310.0f, 0.22f,
+                        "Rückläufiger Eismond mit Stickstoff-Geysiren am Rand des Sol-Systems.",
+                        "Retrograde icy moon with nitrogen geysers at Sol's frontier."),
+                ]),
         ];
     }
 

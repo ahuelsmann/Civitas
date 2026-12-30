@@ -9,6 +9,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 
 uniform int geology_mode = 0; // 0 = Alpine Massif, 1 = Terracotta Mesa, 2 = Coastal Cliff
 uniform float exoplanet_mix : hint_range(0.0, 1.0) = 0.0;
+uniform float mars_mix : hint_range(0.0, 1.0) = 0.0;
 uniform float cloud_shadow_opacity : hint_range(0.0, 0.7) = 0.16;
 uniform float cloud_drift_speed : hint_range(0.0, 2.0) = 0.22;
 uniform vec2 cloud_shadow_offset = vec2(0.0, 0.0);
@@ -91,6 +92,10 @@ void fragment() {
 		vec3 rock_mid     = mix(vec3(0.242, 0.224, 0.208), vec3(0.225, 0.195, 0.320), exoplanet_mix);
 		vec3 rock_sunlit  = mix(vec3(0.435, 0.398, 0.352), vec3(0.385, 0.345, 0.485), exoplanet_mix);
 		vec3 rock_umber   = mix(vec3(0.305, 0.242, 0.195), vec3(0.285, 0.215, 0.355), exoplanet_mix);
+		rock_crevice = mix(rock_crevice, vec3(0.16, 0.07, 0.05), mars_mix);
+		rock_mid     = mix(rock_mid, vec3(0.42, 0.18, 0.10), mars_mix);
+		rock_sunlit  = mix(rock_sunlit, vec3(0.68, 0.36, 0.19), mars_mix);
+		rock_umber   = mix(rock_umber, vec3(0.50, 0.22, 0.11), mars_mix);
 
 		float diag_flute_a = vnoise(vec2(side_uv.x * 3.4 + side_uv.y * 0.72 + macro_wash * 1.6, side_uv.y * 0.38));
 		float diag_flute_b = vnoise(vec2(side_uv.x * 5.8 - side_uv.y * 0.95 - macro_wash * 1.1, side_uv.y * 0.62));
@@ -114,7 +119,7 @@ void fragment() {
 			- steep * 0.52,
 			0.0, 1.0
 		);
-		snow_mask = smoothstep(0.38, 0.60, snow_ledge + (brush - 0.5) * 0.18);
+		snow_mask = smoothstep(0.38, 0.60, snow_ledge + (brush - 0.5) * 0.18) * (1.0 - mars_mix);
 
 		vec3 snow_shadow = mix(vec3(0.44, 0.58, 0.82), vec3(0.26, 0.60, 0.88), exoplanet_mix);
 		vec3 snow_sun    = mix(vec3(0.95, 0.97, 1.00), vec3(0.78, 0.96, 1.00), exoplanet_mix);
@@ -128,6 +133,8 @@ void fragment() {
 		vec3 cliff_ochre = mix(vec3(0.715, 0.415, 0.185), vec3(0.680, 0.345, 0.405), exoplanet_mix);
 		vec3 plateau_top = mix(vec3(0.545, 0.445, 0.210), vec3(0.395, 0.355, 0.460), exoplanet_mix);
 		vec3 plateau_olive = mix(vec3(0.315, 0.385, 0.145), vec3(0.185, 0.365, 0.345), exoplanet_mix);
+		plateau_top = mix(plateau_top, vec3(0.68, 0.36, 0.18), mars_mix);
+		plateau_olive = mix(plateau_olive, vec3(0.52, 0.24, 0.12), mars_mix);
 
 		float cliff_val = clamp(strata * 0.50 + flute_n * 0.34 + v_vcol.r * 0.24 - (1.0 - crack_n) * 0.18, 0.0, 1.0);
 		vec3 cliff_col = mix(cliff_dark, cliff_terra, smoothstep(0.15, 0.55, cliff_val));

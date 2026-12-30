@@ -813,6 +813,11 @@ func _make_xform(pos: Vector3, yaw: float, scale_v: Vector3, tilt_x: float = 0.0
 func _populate_all_tiles(loader: BlueprintLoader) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = loader.seed_value + 11502
+	if loader.is_mars():
+		for tile in loader.tiles:
+			_populate_mars_tile(rng, loader, tile)
+			_populate_tile_resource(rng, loader, tile)
+		return
 	var is_24 := loader.width >= 20
 	var is_large := loader.width >= 10
 	var tree_count := 15 if is_24 else (24 if is_large else 30)
@@ -908,6 +913,114 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 				_populate_fern_jungle(rng, loader, cx, cz, tree_count - 3)
 
 		_populate_tile_resource(rng, loader, tile)
+
+
+# --- Civitas #121: 24x24 Mars Sculpted Hero Geology Placement (ZERO Earth Flora / ZERO Animals!) ---
+func _populate_mars_tile(rng: RandomNumberGenerator, loader: BlueprintLoader, tile: Dictionary) -> void:
+	var biome: String = tile["biome"]
+	var cx := float(tile["cx"])
+	var cz := float(tile["cz"])
+	var base_y := loader.terrain_height(cx, cz)
+	var yaw := deg_to_rad(float(tile.get("rotation_deg", 0.0))) + rng.randf_range(-0.35, 0.35)
+
+	match biome:
+		"volcanicCaldera":
+			# Olympus Mons & Tharsis terraced shield volcano summit (Blender 5.3.1 sculpted!)
+			var s_volc := _glb_norm_scale(loader, "mars-olympus-volcano", 1.0)
+			var h_volc := rng.randf_range(3.8, 4.8)
+			var sc := h_volc * s_volc
+			_queue_prop(
+				"mars_olympus_volcano",
+				"mars-olympus-volcano",
+				_make_xform(Vector3(cx, base_y - 0.55, cz), yaw, Vector3(sc * 1.45, sc, sc * 1.40)),
+				{"*": _mat_cache["geology_alpine"]}
+			)
+		"alpineMountain":
+			# Towering Martian Tharsis volcanic flanks (sculpted massif tinted Martian rust via mars_mix!)
+			var use_a := (int(absf(cx + cz)) % 2 == 0)
+			var mid := "geology-alpine-massif-a" if use_a else "geology-alpine-massif-b"
+			var mkey := "alpine_massif_a" if use_a else "alpine_massif_b"
+			var s_m := _glb_norm_scale(loader, mid, 1.0)
+			var sc_m := rng.randf_range(3.6, 4.5) * s_m
+			_queue_prop(
+				mkey,
+				mid,
+				_make_xform(Vector3(cx, base_y - 1.10, cz), yaw, Vector3(sc_m * 1.25, sc_m * 0.85, sc_m * 1.20)),
+				{"*": _mat_cache["geology_alpine"]}
+			)
+		"rockyMesa":
+			# Layered stratified terracotta Valles Marineris canyon buttes (Blender 5.3.1 sculpted!)
+			var s_butte := _glb_norm_scale(loader, "mars-canyon-butte", 1.0)
+			var h_butte := rng.randf_range(1.9, 2.7)
+			var sc_b := h_butte * s_butte
+			_queue_prop(
+				"mars_canyon_butte",
+				"mars-canyon-butte",
+				_make_xform(Vector3(cx, base_y - 0.42, cz), yaw, Vector3(sc_b * 1.12, sc_b, sc_b * 1.05)),
+				{"*": _mat_cache["geology_mesa"]}
+			)
+		"copperCrag":
+			# Organic weathered impact crater ring with ejecta boulders (Blender 5.3.1 sculpted!)
+			var s_crater := _glb_norm_scale(loader, "mars-crater-rim", 1.0)
+			var sc_c := rng.randf_range(0.95, 1.30) * s_crater
+			_queue_prop(
+				"mars_crater_rim",
+				"mars-crater-rim",
+				_make_xform(Vector3(cx, base_y - 0.14, cz), yaw, Vector3(sc_c * 1.75, sc_c * 1.05, sc_c * 1.75)),
+				{"*": _mat_cache["geology_mesa"]}
+			)
+		"snowGlacier":
+			# Sculpted polar CO2 dry-ice & frost ridge formations (Blender 5.3.1 sculpted!)
+			var s_ice := _glb_norm_scale(loader, "mars-ice-spire", 1.0)
+			var count := 2 if rng.randf() < 0.65 else 3
+			for i in range(count):
+				var ang := (float(i) / float(count)) * TAU + rng.randf_range(-0.35, 0.35)
+				var rad := rng.randf_range(0.35, 1.65)
+				var px := cx + cos(ang) * rad
+				var pz := cz + sin(ang) * rad
+				var py := loader.terrain_height(px, pz)
+				var sc_i := rng.randf_range(0.95, 1.55) * s_ice
+				_queue_prop(
+					"mars_ice_spire",
+					"mars-ice-spire",
+					_make_xform(Vector3(px, py - 0.10, pz), rng.randf_range(0.0, TAU), Vector3(sc_i * 1.25, sc_i, sc_i * 1.15)),
+					{"*": _mat_cache["ice_spire"]}
+				)
+		"marbleOutcrop":
+			# Subsurface ice pocket frost ridges + weathered red boulders
+			var s_ice2 := _glb_norm_scale(loader, "mars-ice-spire", 1.0)
+			var sc_i2 := rng.randf_range(0.68, 1.05) * s_ice2
+			_queue_prop(
+				"mars_ice_spire",
+				"mars-ice-spire",
+				_make_xform(Vector3(cx, base_y - 0.08, cz), yaw, Vector3(sc_i2 * 1.10, sc_i2 * 0.85, sc_i2 * 1.10)),
+				{"*": _mat_cache["ice_spire"]}
+			)
+		"basaltCliffs":
+			# Dark volcanic basalt columns & boulders
+			var s_bas := _glb_norm_scale(loader, "biome-basalt-columns", 1.0)
+			var sc_bas := rng.randf_range(1.15, 1.75) * s_bas
+			_queue_prop(
+				"basalt_columns",
+				"biome-basalt-columns",
+				_make_xform(Vector3(cx, base_y - 0.12, cz), yaw, Vector3(sc_bas * 1.15, sc_bas, sc_bas * 1.10)),
+				{}
+			)
+		_:
+			# Rust-dune ergs, iron-oxide badlands, dry riverbeds & dust basins: sparse weathered boulders
+			if rng.randf() < 0.55:
+				var s_b := _glb_norm_scale(loader, "biome-boulder-namaqualand", 1.0)
+				var b_count := 2 if biome == "goldHill" or biome == "geyserBasin" else 1
+				for bi in range(b_count):
+					var px := cx + rng.randf_range(-1.6, 1.6)
+					var pz := cz + rng.randf_range(-1.6, 1.6)
+					var py := loader.terrain_height(px, pz)
+					var sc_b := rng.randf_range(0.35, 0.72) * s_b
+					_queue_prop(
+						"namaqualand",
+						"biome-boulder-namaqualand",
+						_make_xform(Vector3(px, py - 0.08, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc_b)
+					)
 
 
 # --- Dense Overlapping Forest Canopy Clouds ---
@@ -2281,6 +2394,8 @@ func _build_wildlife_multimeshes(
 
 
 func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
+	if loader.is_mars():
+		return
 	var container := Node3D.new()
 	container.name = "LivingWildlife"
 	parent.add_child(container)

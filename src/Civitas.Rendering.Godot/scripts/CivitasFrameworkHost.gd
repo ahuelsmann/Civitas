@@ -26,6 +26,7 @@ const GalaxyMapLayerScript := preload("res://scripts/layers/GalaxyMapLayer.gd")
 const MinimalZoomHudScript := preload("res://scripts/layers/MinimalZoomHud.gd")
 
 const DEFAULT_BLUEPRINT_EARTH := "res://data/showcase_24x24_wegC.json"
+const DEFAULT_BLUEPRINT_MARS := "res://data/mars_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_KEPLER := "res://data/exoplanet_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_LECKERBISSEN := "res://data/showcase_24x24_leckerbissen.json"
 
@@ -121,7 +122,7 @@ func _ready() -> void:
 	_cam_hud.on_hex_selected = Callable(self, "_on_surface_hex_selected")
 	_cam_hud.on_zoom_exit_up = Callable(self, "_on_surface_zoom_exit_up")
 
-	_apply_surface_style(_active_style, _active_planet == "kepler")
+	_apply_surface_style(_active_style, _active_planet == "kepler", _active_planet == "mars")
 
 	# 2. Build Galaxy Layer (Master of Orion Spiral Galaxy)
 	_galaxy_layer = GalaxyMapLayerScript.new()
@@ -254,11 +255,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			KEY_F1:
 				if _active_layer == "surface":
-					_apply_surface_style("tinyglade", _active_planet == "kepler")
+					_apply_surface_style("tinyglade", _active_planet == "kepler", _active_planet == "mars")
 				return
 			KEY_F2:
 				if _active_layer == "surface":
-					_apply_surface_style("leckerbissen", false)
+					_apply_surface_style("leckerbissen", false, _active_planet == "mars")
 				return
 			KEY_G:
 				_toggle_hex_grid()
@@ -366,8 +367,17 @@ func _set_surface_active(enabled: bool) -> void:
 		_cam_hud.cam.current = true
 
 
+func _normalize_planet_key(raw_key: String) -> String:
+	var k := raw_key.strip_edges().to_lower()
+	if k.begins_with("kepler"):
+		return "kepler"
+	if k.begins_with("mars"):
+		return "mars"
+	return "earth"
+
+
 func _switch_planet(planet_key: String) -> void:
-	var norm := "kepler" if planet_key.strip_edges().to_lower().begins_with("kepler") else "earth"
+	var norm := _normalize_planet_key(planet_key)
 	if not _reload_surface_blueprint_atomic(norm, "tinyglade"):
 		push_error("[CivitasFrameworkHost] Planet switch to '%s' aborted; keeping live planet '%s' untouched." % [norm, _active_planet])
 		return
@@ -381,12 +391,14 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 		target_bp = DEFAULT_BLUEPRINT_EARTH
 		if planet_key == "kepler":
 			target_bp = DEFAULT_BLUEPRINT_KEPLER
+		elif planet_key == "mars":
+			target_bp = DEFAULT_BLUEPRINT_MARS
 		elif style_key == "leckerbissen":
 			target_bp = DEFAULT_BLUEPRINT_LECKERBISSEN
 
 	if target_bp == _blueprint_path:
 		_active_planet = planet_key
-		_apply_surface_style(style_key, _active_planet == "kepler")
+		_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars")
 		return true
 
 	# Stage & validate completely in an isolated BlueprintLoader + detached Node3D before touching live state!
@@ -440,7 +452,7 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 	if _cam_hud:
 		_cam_hud.reconfigure_for_loader(_loader, _terrain_water.terrain_mat)
 
-	_apply_surface_style(style_key, _active_planet == "kepler")
+	_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars")
 	return true
 
 
@@ -576,7 +588,7 @@ func _apply_initial_hex_selection() -> void:
 		_cam_hud.select_hex(q, r)
 
 
-func _apply_surface_style(style_key: String, is_exoplanet: bool) -> void:
+func _apply_surface_style(style_key: String, is_exoplanet: bool, is_mars: bool = false) -> void:
 	var normalized := style_key.strip_edges().to_lower()
 	if normalized == "leckerbissen" or normalized == "miniature-worlds-leckerbissen":
 		normalized = "leckerbissen"
@@ -595,7 +607,7 @@ func _apply_surface_style(style_key: String, is_exoplanet: bool) -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 
 	if _active_style == "tinyglade":
-		if _loader and not is_exoplanet:
+		if _loader and not is_exoplanet and not is_mars:
 			_loader.set_active_style_profile("tinyglade")
 		if _terrain_water:
 			_terrain_water.restore_leckerbissen_materials(_loader)
@@ -603,8 +615,8 @@ func _apply_surface_style(style_key: String, is_exoplanet: bool) -> void:
 			_props.restore_leckerbissen_materials(_surface_root)
 
 		_wegC = WegCStyleApplierScript.new()
-		_wegC.build_environment(_surface_root, _loader, is_exoplanet)
-		_wegC.apply_stylized_palette(_surface_root, _terrain_water, _props, is_exoplanet)
+		_wegC.build_environment(_surface_root, _loader, is_exoplanet, is_mars)
+		_wegC.apply_stylized_palette(_surface_root, _terrain_water, _props, is_exoplanet, is_mars)
 		_wegC.spawn_atmospheric_magic(_surface_root, _loader)
 
 		if _cam_hud:
@@ -650,14 +662,22 @@ func _refresh_surface_hud() -> void:
 	var map_w: int = _loader.width if _loader else 24
 	var map_h: int = _loader.height if _loader else 24
 	var tile_count: int = map_w * map_h
-	var title := "KEPLER-442B — %dx%d EXOPLANET (%s)" % [map_w, map_h, style_tag] if _active_planet == "kepler" else "ERDE — %dx%d PLANETEN-OBERFLÄCHE (%s)" % [map_w, map_h, style_tag]
+	var title := "ERDE — %dx%d PLANETEN-OBERFLÄCHE (%s)" % [map_w, map_h, style_tag]
+	if _active_planet == "kepler":
+		title = "KEPLER-442B — %dx%d EXOPLANET (%s)" % [map_w, map_h, style_tag]
+	elif _active_planet == "mars":
+		title = "MARS — %dx%d ROTER PLANET (%s)" % [map_w, map_h, style_tag]
 	var grid_on: bool = bool(_cam_hud.hex_grid_enabled) if _cam_hud else false
 	_zoom_hud.set_layer_state("surface", _active_planet, title, grid_on, _active_time, _active_season, _active_weather)
 
 	if _cam_hud and not _cam_hud._selected_tile.is_empty():
 		_on_surface_hex_selected(_cam_hud._selected_tile)
 	else:
-		var planet_name := "Kepler-442b (Exoplanet)" if _active_planet == "kepler" else "Erde (Sol-System)"
+		var planet_name := "Erde (Sol-System)"
+		if _active_planet == "kepler":
+			planet_name = "Kepler-442b (Exoplanet)"
+		elif _active_planet == "mars":
+			planet_name = "Mars (Sol-System)"
 		var desc := "%d Miniatur-Welten (%dx%d Weg C). Klicke ein Hex für Biom-Details oder wechsle oben die Zoom-Ebene." % [tile_count, map_w, map_h]
 		_zoom_hud.set_inspector(planet_name, desc, "Zurück ins Planetensystem")
 
@@ -683,7 +703,11 @@ func _refresh_galaxy_hud() -> void:
 func _on_surface_hex_selected(tile: Dictionary) -> void:
 	if _zoom_hud == null or _active_layer != "surface" or _loader == null:
 		return
-	var planet_name := "Kepler-442b" if _active_planet == "kepler" else "Erde"
+	var planet_name := "Erde"
+	if _active_planet == "kepler":
+		planet_name = "Kepler-442b"
+	elif _active_planet == "mars":
+		planet_name = "Mars"
 	var cx := float(tile.get("cx", 0.0))
 	var cz := float(tile.get("cz", 0.0))
 	var height_m: float = _loader.terrain_height(cx, cz)
@@ -702,13 +726,22 @@ func _on_system_planet_selected(planet: Dictionary) -> void:
 	var summary := str(planet.get("summaryDe", ""))
 	var orbit_r := float(planet.get("orbitRadius", 0.0))
 	var can_land := bool(planet.get("canLand", false))
-	var body := "Orbit %.1f AE · %s" % [orbit_r * 0.1, summary]
+	var moon_line := ""
+	var moons_raw: Variant = planet.get("moons", [])
+	if moons_raw is Array and not (moons_raw as Array).is_empty():
+		var m_names: PackedStringArray = PackedStringArray()
+		for m_var in (moons_raw as Array):
+			if m_var is Dictionary:
+				m_names.append(str((m_var as Dictionary).get("name", "")))
+		if not m_names.is_empty():
+			moon_line = "\nMonde: %s" % ", ".join(m_names)
+	var body := "Orbit %.1f AE · %s%s" % [orbit_r * 0.1, summary, moon_line]
 	_zoom_hud.set_inspector(p_name, body, "Oberfläche betreten" if can_land else "")
 
 
 func _on_system_planet_land(planet: Dictionary) -> void:
 	var surf_id := str(planet.get("surfaceBlueprintId", "earth"))
-	var target_planet := "kepler" if surf_id == "kepler" else "earth"
+	var target_planet := _normalize_planet_key(surf_id)
 	if not _reload_surface_blueprint_atomic(target_planet, "tinyglade"):
 		push_error("[CivitasFrameworkHost] Landing on '%s' aborted; surface reload failed." % target_planet)
 		return
@@ -897,12 +930,12 @@ func _on_system_zoom_enter_down(selected_planet: Dictionary) -> void:
 	var target_planet := _active_planet
 	if not selected_planet.is_empty() and bool(selected_planet.get("canLand", false)):
 		var surf_id := str(selected_planet.get("surfaceBlueprintId", _active_planet))
-		target_planet = "kepler" if surf_id == "kepler" else "earth"
+		target_planet = _normalize_planet_key(surf_id)
 	elif _system_layer and _system_layer.active_system.get("planets", []) is Array:
 		for p_var in (_system_layer.active_system.get("planets", []) as Array):
 			if p_var is Dictionary and bool((p_var as Dictionary).get("canLand", false)):
 				var surf_id := str((p_var as Dictionary).get("surfaceBlueprintId", _active_planet))
-				target_planet = "kepler" if surf_id == "kepler" else "earth"
+				target_planet = _normalize_planet_key(surf_id)
 				break
 	var landing_dist: float = _cam_hud.get_landing_from_system_dist() if _cam_hud else 155.0
 	_begin_scroll_transition(
@@ -1192,7 +1225,12 @@ func _verify_zoom_to_mouse_all_layers() -> bool:
 	if str(picked_planet.get("surfaceBlueprintId", "")) != "earth":
 		push_error("[Civitas114] Cursor-targeted System lookup FAILED: expected 'earth', got '%s'" % str(picked_planet.get("surfaceBlueprintId", "")))
 		return false
-	print("[Civitas114] [PASS Cursor-Target] system->earth & lift-off focus aligned.")
+	_system_layer.focus_on_planet("mars", true)
+	var picked_mars: Dictionary = _system_layer.find_closest_planet_to_world(_system_layer._current_focus, true)
+	if str(picked_mars.get("surfaceBlueprintId", "")) != "mars":
+		push_error("[Civitas114] Cursor-targeted System lookup FAILED: expected 'mars', got '%s'" % str(picked_mars.get("surfaceBlueprintId", "")))
+		return false
+	print("[Civitas114] [PASS Cursor-Target] system->earth & system->mars & lift-off focus aligned.")
 	return true
 
 
@@ -1252,8 +1290,7 @@ func _parse_args() -> bool:
 			_auto_quit = true
 		idx += 1
 
-	if _active_planet != "kepler":
-		_active_planet = "earth"
+	_active_planet = _normalize_planet_key(_active_planet)
 	if _active_layer != "system" and _active_layer != "galaxy":
 		_active_layer = "surface"
 
@@ -1262,6 +1299,8 @@ func _parse_args() -> bool:
 			_blueprint_path = DEFAULT_BLUEPRINT_LECKERBISSEN
 		elif _active_planet == "kepler":
 			_blueprint_path = DEFAULT_BLUEPRINT_KEPLER
+		elif _active_planet == "mars":
+			_blueprint_path = DEFAULT_BLUEPRINT_MARS
 		else:
 			_blueprint_path = DEFAULT_BLUEPRINT_EARTH
 

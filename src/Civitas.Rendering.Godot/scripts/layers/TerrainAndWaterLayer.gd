@@ -18,9 +18,12 @@ var _swamp_base_mat: StandardMaterial3D
 func build(parent: Node3D, loader: BlueprintLoader) -> bool:
 	if not _build_terrain(parent, loader):
 		return false
-	_build_opaque_ssr_ocean(parent, loader)
-	_build_alpine_waterfall_cascades(parent, loader)
-	_build_swamp_water_and_mist(parent, loader)
+	if loader.is_mars():
+		_build_mars_dry_horizon_skirt(parent)
+	else:
+		_build_opaque_ssr_ocean(parent, loader)
+		_build_alpine_waterfall_cascades(parent, loader)
+		_build_swamp_water_and_mist(parent, loader)
 	return not loader.has_asset_failures()
 
 
@@ -181,6 +184,26 @@ func _build_opaque_ssr_ocean(parent: Node3D, loader: BlueprintLoader) -> void:
 	ocean_mi.position = Vector3(0.0, WATER_Y, 0.0)
 	ocean_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ocean_mi)
+
+
+func _build_mars_dry_horizon_skirt(parent: Node3D) -> void:
+	# Seamless dry rusty-ochre Martian regolith horizon plane beneath & beyond the 24x24 crust (ZERO ocean water!)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2400.0, 2400.0)
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.56, 0.25, 0.13, 1.0)
+	mat.roughness = 0.94
+	mat.metallic = 0.0
+	mat.metallic_specular = 0.08
+
+	var mi := MeshInstance3D.new()
+	mi.name = "MarsDryHorizonSkirt"
+	mi.mesh = plane
+	mi.material_override = mat
+	mi.position = Vector3(0.0, -0.45, 0.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
 
 
 func _build_alpine_waterfall_cascades(parent: Node3D, loader: BlueprintLoader) -> void:
