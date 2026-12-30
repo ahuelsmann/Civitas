@@ -247,8 +247,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_apply_surface_style("leckerbissen", false)
 				return
 			KEY_G:
-				if _active_layer == "surface":
-					_toggle_hex_grid()
+				_toggle_hex_grid()
 				return
 			KEY_H:
 				if _zoom_hud and _zoom_hud.canvas:
@@ -427,10 +426,22 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 
 
 func _toggle_hex_grid() -> void:
-	if _cam_hud == null:
-		return
-	_cam_hud.hex_grid_enabled = not _cam_hud.hex_grid_enabled
-	_refresh_surface_hud()
+	match _active_layer:
+		"surface":
+			if _cam_hud == null:
+				return
+			_cam_hud.hex_grid_enabled = not _cam_hud.hex_grid_enabled
+			_refresh_surface_hud()
+		"system":
+			if _system_layer == null:
+				return
+			_system_layer.toggle_orbit_rings()
+			_refresh_system_hud()
+		"galaxy":
+			if _galaxy_layer == null:
+				return
+			_galaxy_layer.toggle_star_lanes()
+			_refresh_galaxy_hud()
 
 
 func _toggle_dev_panel() -> void:
@@ -586,14 +597,14 @@ func _refresh_system_hud() -> void:
 	var sys_name := str(sys.get("name", "SOL")).to_upper()
 	var p_count := (sys.get("planets", []) as Array).size() if sys.get("planets", []) is Array else 0
 	var title := "%s-SYSTEM — %d PLANETEN" % [sys_name, p_count]
-	_zoom_hud.set_layer_state("system", _active_planet, title, false)
+	_zoom_hud.set_layer_state("system", _active_planet, title, bool(_system_layer.orbit_rings_enabled))
 	_on_system_planet_selected(_system_layer.selected_planet)
 
 
 func _refresh_galaxy_hud() -> void:
 	if _zoom_hud == null or _galaxy_layer == null:
 		return
-	_zoom_hud.set_layer_state("galaxy", _active_planet, "GALAXIE — 30 STERNENSYSTEME · 3 WURMLÖCHER", false)
+	_zoom_hud.set_layer_state("galaxy", _active_planet, "GALAXIE — 30 STERNENSYSTEME · 3 WURMLÖCHER", bool(_galaxy_layer.star_lanes_enabled))
 	_on_galaxy_system_selected(_galaxy_layer.selected_system)
 
 

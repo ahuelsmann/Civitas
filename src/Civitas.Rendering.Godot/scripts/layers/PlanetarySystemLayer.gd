@@ -24,6 +24,8 @@ var active_system: Dictionary = {}
 var selected_planet: Dictionary = {}
 
 var _planet_entries: Array[Dictionary] = []
+var _orbit_ring_nodes: Array[MeshInstance3D] = []
+var orbit_rings_enabled: bool = true
 var _selection_ring: MeshInstance3D
 var _orbit_time: float = 0.0
 var _is_active: bool = false
@@ -285,6 +287,18 @@ func find_closest_planet_to_world(world_xz: Vector3, landable_only: bool = true)
 	return best_data
 
 
+func set_orbit_rings_visible(enabled: bool) -> void:
+	orbit_rings_enabled = enabled
+	for ring_mi in _orbit_ring_nodes:
+		if is_instance_valid(ring_mi):
+			ring_mi.visible = enabled
+
+
+func toggle_orbit_rings() -> bool:
+	set_orbit_rings_visible(not orbit_rings_enabled)
+	return orbit_rings_enabled
+
+
 func set_zoom_transition_locked(locked: bool) -> void:
 	_zoom_transition_locked = locked
 	if locked:
@@ -463,6 +477,7 @@ func cleanup() -> void:
 
 func _clear_system_nodes() -> void:
 	_planet_entries.clear()
+	_orbit_ring_nodes.clear()
 	_selection_ring = null
 	if is_instance_valid(world_env):
 		if world_env.get_parent() != null:
@@ -488,11 +503,13 @@ func _spawn_planet(p_dict: Dictionary, idx: int) -> void:
 	var can_land := bool(p_dict.get("canLand", false))
 	var p_name := str(p_dict.get("name", "Planet"))
 
-	# Crisp subtle orbital ring
-	var ring_col := Color(0.26, 0.86, 0.90, 0.34) if can_land else Color(0.46, 0.58, 0.76, 0.18)
-	var orbit_mesh := _create_orbit_ring_mesh(orbit_r, 0.042 if can_land else 0.028, ring_col, 112)
+	# Filigree, softly translucent orbital ring (toggleable with [G])
+	var ring_col := Color(0.26, 0.86, 0.90, 0.18) if can_land else Color(0.48, 0.60, 0.78, 0.09)
+	var orbit_mesh := _create_orbit_ring_mesh(orbit_r, 0.022 if can_land else 0.015, ring_col, 112)
 	orbit_mesh.name = "OrbitRing_%d" % idx
+	orbit_mesh.visible = orbit_rings_enabled
 	root.add_child(orbit_mesh)
+	_orbit_ring_nodes.append(orbit_mesh)
 
 	var pivot := Node3D.new()
 	pivot.name = "Planet_%s" % str(p_dict.get("id", idx))

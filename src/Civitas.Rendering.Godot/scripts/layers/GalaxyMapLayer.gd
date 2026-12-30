@@ -27,6 +27,8 @@ var selected_system: Dictionary = {}
 
 var _system_nodes: Array[Dictionary] = []
 var _selection_ring: MeshInstance3D
+var _star_lanes_mesh: MeshInstance3D
+var star_lanes_enabled: bool = true
 var _is_active: bool = false
 
 var _target_focus := Vector3(0.0, 0.0, 1.0)
@@ -171,6 +173,17 @@ func find_closest_system_to_world(world_xz: Vector3, max_radius: float = 28.0) -
 			best_d2 = d2
 			best_sys = data
 	return best_sys
+
+
+func set_star_lanes_visible(enabled: bool) -> void:
+	star_lanes_enabled = enabled
+	if is_instance_valid(_star_lanes_mesh):
+		_star_lanes_mesh.visible = enabled
+
+
+func toggle_star_lanes() -> bool:
+	set_star_lanes_visible(not star_lanes_enabled)
+	return star_lanes_enabled
 
 
 func set_zoom_transition_locked(locked: bool) -> void:
@@ -528,7 +541,7 @@ func _build_star_lanes() -> void:
 		var is_wh := bool(lane.get("isWormholeLink", false))
 		var accent := str(lane.get("accentColor", "slate"))
 		var col := _lane_color(accent, is_wh)
-		var width := 0.085 if is_wh else 0.072
+		var width := 0.034 if is_wh else 0.026
 
 		var dir := (p1 - p0).normalized()
 		var side := dir.cross(Vector3.UP).normalized() * width
@@ -556,7 +569,9 @@ func _build_star_lanes() -> void:
 	mi.mesh = st.commit()
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = star_lanes_enabled
 	root.add_child(mi)
+	_star_lanes_mesh = mi
 
 
 func _append_ribbon_quad(st: SurfaceTool, p0: Vector3, p1: Vector3, side: Vector3, col: Color) -> void:
@@ -686,10 +701,10 @@ func _label_accent_color(accent: String, is_wormhole: bool) -> Color:
 
 func _lane_color(accent: String, is_wormhole: bool) -> Color:
 	if is_wormhole:
-		return Color(1.0, 0.58, 0.18, 0.44)
+		return Color(1.0, 0.58, 0.18, 0.24)
 	match accent:
-		"cyan":    return Color(0.26, 0.76, 0.96, 0.46)
-		"violet":  return Color(0.68, 0.38, 0.92, 0.44)
-		"emerald": return Color(0.26, 0.84, 0.62, 0.44)
-		"amber":   return Color(0.94, 0.62, 0.24, 0.42)
-		_:         return Color(0.42, 0.56, 0.78, 0.34)
+		"cyan":    return Color(0.26, 0.76, 0.96, 0.22)
+		"violet":  return Color(0.68, 0.38, 0.92, 0.21)
+		"emerald": return Color(0.26, 0.84, 0.62, 0.21)
+		"amber":   return Color(0.94, 0.62, 0.24, 0.20)
+		_:         return Color(0.46, 0.62, 0.84, 0.15)

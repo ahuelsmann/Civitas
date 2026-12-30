@@ -105,7 +105,13 @@ func set_layer_state(
 	_apply_pill_style(_btn_earth, planet_key == "earth")
 	_apply_pill_style(_btn_kepler, planet_key == "kepler")
 	_apply_pill_style(_btn_grid, hex_grid_on)
-	_btn_grid.text = "[G] Hex-Gitter: AN" if hex_grid_on else "[G] Hex-Gitter: AUS"
+	match layer_key:
+		"system":
+			_btn_grid.text = "[G] Bahnen: AN" if hex_grid_on else "[G] Bahnen: AUS"
+		"galaxy":
+			_btn_grid.text = "[G] Linien: AN" if hex_grid_on else "[G] Linien: AUS"
+		_:
+			_btn_grid.text = "[G] Hex-Gitter: AN" if hex_grid_on else "[G] Hex-Gitter: AUS"
 	_update_time_button(time_mode)
 	if _btn_dev:
 		_apply_pill_style(_btn_dev, _dev_visible)
@@ -350,11 +356,13 @@ func _build_top_bar() -> void:
 		if _on_time_cycled.is_valid():
 			_on_time_cycled.call()
 	)
-	_btn_grid = _make_button("[G] Hex-Gitter: AUS", func() -> void: _on_grid_toggled.call())
 	_surface_tools_box.add_child(_btn_earth)
 	_surface_tools_box.add_child(_btn_kepler)
 	_surface_tools_box.add_child(_btn_time)
-	_surface_tools_box.add_child(_btn_grid)
+
+	# Layer-aware [G] overlay toggle (Hex-Gitter / Planetenbahnen / Sternen-Linien)
+	_btn_grid = _make_button("[G] Hex-Gitter: AUS", func() -> void: _on_grid_toggled.call())
+	hbox.add_child(_btn_grid)
 
 	# Top-right [F12] Dev toggle + minimal 1-line camera controls hint
 	_btn_dev = _make_button("[F12] Dev", func() -> void:
