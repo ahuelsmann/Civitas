@@ -557,14 +557,14 @@ func _spawn_planet(p_dict: Dictionary, idx: int) -> void:
 		ring_mi.rotation_degrees = Vector3(24.0, 0.0, 16.0)
 		pivot.add_child(ring_mi)
 
-	# 2D projected label above planet
+	# Larger, crisper 2D projected label above planet
 	var lbl := Label.new()
 	lbl.text = p_name.to_upper() + ("  [LAND]" if can_land else "")
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 13 if can_land else 11)
-	lbl.add_theme_color_override("font_color", Color(0.56, 0.98, 0.94) if can_land else Color(0.76, 0.84, 0.94, 0.88))
-	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.92))
-	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.add_theme_font_size_override("font_size", 15 if can_land else 13)
+	lbl.add_theme_color_override("font_color", Color(0.56, 0.98, 0.94) if can_land else Color(0.80, 0.88, 0.96, 0.92))
+	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	lbl.add_theme_constant_override("outline_size", 5)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label_layer.add_child(lbl)
 
@@ -635,10 +635,10 @@ func _spawn_moon(
 	var m_lbl := Label.new()
 	m_lbl.text = m_name
 	m_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	m_lbl.add_theme_font_size_override("font_size", 10)
-	m_lbl.add_theme_color_override("font_color", Color(0.74, 0.88, 0.96, 0.86))
-	m_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.92))
-	m_lbl.add_theme_constant_override("outline_size", 3)
+	m_lbl.add_theme_font_size_override("font_size", 12)
+	m_lbl.add_theme_color_override("font_color", Color(0.78, 0.90, 0.98, 0.92))
+	m_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
+	m_lbl.add_theme_constant_override("outline_size", 4)
 	m_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label_layer.add_child(m_lbl)
 
@@ -684,7 +684,7 @@ func _update_labels() -> void:
 	for pe in _planet_entries:
 		var node: Node3D = pe["node"]
 		var lbl: Label = pe["label"]
-		var world_pos := node.position + Vector3(0.0, float(pe["visual_radius"]) + 0.85, 0.0)
+		var world_pos := node.position + Vector3(0.0, float(pe["visual_radius"]) + 1.05, 0.0)
 		if cam.is_position_behind(world_pos):
 			lbl.visible = false
 			continue

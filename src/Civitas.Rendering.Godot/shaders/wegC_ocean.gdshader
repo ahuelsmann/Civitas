@@ -68,13 +68,29 @@ float eval_clear_mask(vec2 wp_xz) {
 }
 
 float voronoi_caustics(vec2 p, float t) {
-	vec2 p1 = p * 1.30 + vec2(t * 0.32, -t * 0.22);
-	vec2 p2 = p * 1.85 + vec2(-t * 0.26, t * 0.35);
-	float w1 = abs(sin(p1.x + sin(p1.y * 1.2 + t * 0.68)) + cos(p1.y + cos(p1.x * 1.1 - t * 0.52)));
-	float w2 = abs(sin(p2.x - cos(p2.y * 1.15 - t * 0.60)) + cos(p2.y + sin(p2.x * 1.3 + t * 0.45)));
-	float c1 = pow(clamp(1.0 - w1 * 0.58, 0.0, 1.0), 2.8);
-	float c2 = pow(clamp(1.0 - w2 * 0.58, 0.0, 1.0), 2.6);
-	return clamp(c1 * 0.60 + c2 * 0.46, 0.0, 1.0);
+	// Fast dual-layer counter-scrolling cellular Voronoi ridge caustics (iGPU-friendly)
+	vec2 p1 = p * 1.35 + vec2(t * 0.22, -t * 0.16);
+	vec2 p2 = p * 1.95 + vec2(-t * 0.18, t * 0.25);
+	vec2 i1 = floor(p1);
+	vec2 f1 = fract(p1);
+	vec2 i2 = floor(p2);
+	vec2 f2 = fract(p2);
+	float d1 = 1.0;
+	float d2 = 1.0;
+	for (int y = 0; y <= 1; y++) {
+		for (int x = 0; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			float h1 = hash21(i1 + g);
+			vec2 o1 = 0.5 + 0.38 * sin(t * 0.62 + 6.2831 * vec2(h1, fract(h1 * 17.3)));
+			d1 = min(d1, length(g + o1 - f1 - 0.5));
+			float h2 = hash21(i2 + g + vec2(19.7, 7.3));
+			vec2 o2 = 0.5 + 0.38 * sin(-t * 0.52 + 6.2831 * vec2(h2, fract(h2 * 13.7)));
+			d2 = min(d2, length(g + o2 - f2 - 0.5));
+		}
+	}
+	float ridge1 = pow(clamp(d1 * 1.15, 0.0, 1.0), 2.8);
+	float ridge2 = pow(clamp(d2 * 1.15, 0.0, 1.0), 2.6);
+	return clamp((ridge1 * 0.58 + ridge2 * 0.54) * 1.30, 0.0, 1.0);
 }
 
 // Dual-phase Flow-Map advection for seamless downstream river currents (#124-5)
@@ -152,12 +168,12 @@ void fragment() {
 	float sss_amount = clamp(shallow_sss_zone * (0.16 + 0.08 * detail_wash) * (1.0 - night_shimmer * 0.75), 0.0, 0.24);
 	water_col += vec3(0.08, 0.42, 0.40) * sss_amount;
 
-	// Subtle underwater sunlit caustics in shallow turquoise coves & rivers
-	float shallow_caust_zone = max(coast_shallow * smoothstep(1.6, 0.05, water_depth_m), inland_water);
+	// Subtle underwater sunlit Voronoi caustics in shallow turquoise coves, ponds & rivers (+12% sunlit lift, depth-attenuated)
+	float shallow_caust_zone = max(coast_shallow * smoothstep(1.65, 0.05, water_depth_m), inland_water * smoothstep(1.4, 0.05, water_depth_m));
 	if (caustics_intensity > 0.01 && shallow_caust_zone > 0.01) {
-		vec2 caust_p = wp_xz * 1.70 + vec2(0.0, -t * 0.45 * river_mask) + vec2(t * 0.10, -t * 0.08);
+		vec2 caust_p = wp_xz * 1.45 + vec2(0.0, -t * 0.38 * river_mask);
 		float caust = voronoi_caustics(caust_p, t);
-		water_col += vec3(0.28, 0.64, 0.58) * caust * shallow_caust_zone * caustics_intensity * mix(0.32, 0.12, night_shimmer);
+		water_col += vec3(0.24, 0.56, 0.52) * caust * shallow_caust_zone * caustics_intensity * mix(0.32, 0.10, night_shimmer);
 	}
 
 	// Delicate organic coastal foam

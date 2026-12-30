@@ -939,14 +939,14 @@ func _populate_mars_tile(rng: RandomNumberGenerator, loader: BlueprintLoader, ti
 
 	match biome:
 		"volcanicCaldera":
-			# ONLY ONE monumental Olympus Mons shield volcano on the north-west Tharsis highland!
+			# ONLY ONE monumental craggy Olympus Mons shield massif on the north-west Tharsis highland!
 			var s_volc := _glb_norm_scale(loader, "mars-olympus-volcano", 1.0)
-			var h_volc := 5.6
+			var h_volc := 5.8
 			var sc := h_volc * s_volc
 			_queue_prop(
 				"mars_olympus_volcano",
 				"mars-olympus-volcano",
-				_make_xform(Vector3(cx, base_y - 0.68, cz), yaw, Vector3(sc * 1.85, sc, sc * 1.80)),
+				_make_xform(Vector3(cx, base_y - 0.82, cz), yaw, Vector3(sc * 1.92, sc, sc * 1.85)),
 				{"*": _mat_cache["geology_alpine"]}
 			)
 		"rockyMesa":
@@ -964,15 +964,21 @@ func _populate_mars_tile(rng: RandomNumberGenerator, loader: BlueprintLoader, ti
 				{"*": _mat_cache["geology_mesa"]}
 			)
 		"copperCrag":
-			# ONLY the 5 subtle weathered impact craters scattered far apart across the vast plains!
-			var s_crater := _glb_norm_scale(loader, "mars-crater-rim", 1.0)
-			var sc_c := rng.randf_range(0.68, 0.92) * s_crater
-			_queue_prop(
-				"mars_crater_rim",
-				"mars-crater-rim",
-				_make_xform(Vector3(cx, base_y - 0.16, cz), yaw, Vector3(sc_c * 1.95, sc_c * 0.62, sc_c * 1.95)),
-				{"*": _mat_cache["geology_mesa"]}
-			)
+			# Impact craters are carved directly into the 300x300 Mars terrain mesh (NO raised donut props!).
+			# Scatter 3 small weathered ejecta boulders along the outer crater ejecta lip only.
+			var s_eb := _glb_norm_scale(loader, "biome-boulder-namaqualand", 1.0)
+			for ei in range(3):
+				var e_ang := yaw + float(ei) * 2.15 + rng.randf_range(-0.35, 0.35)
+				var e_rad := rng.randf_range(2.85, 3.55)
+				var ex := cx + cos(e_ang) * e_rad
+				var ez := cz + sin(e_ang) * e_rad
+				var ey := loader.terrain_height(ex, ez)
+				var sc_eb := rng.randf_range(0.24, 0.44) * s_eb
+				_queue_prop(
+					"namaqualand",
+					"biome-boulder-namaqualand",
+					_make_xform(Vector3(ex, ey - 0.08, ez), rng.randf_range(0.0, TAU), Vector3.ONE * sc_eb)
+				)
 		"snowGlacier":
 			# Sparse delicate polar CO2 frost crystals on every 3rd polar tile only (never a dense wall!)
 			if (q * 5 + r * 3) % 3 == 0:

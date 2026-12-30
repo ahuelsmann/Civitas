@@ -74,6 +74,12 @@ float eval_clear_mask(vec2 wp_xz) {
 
 void vertex() {
 	v_vcol = COLOR;
+	// Normal-Transferred "Fluffy Ghibli" Canopy-Dome Normals (75% smooth dome / 25% mesh normal)
+	// Eliminates harsh polygonal leaf facets so every tree crown reads like a plush hand-painted brushstroke cloud!
+	float r_xz = length(VERTEX.xz);
+	vec3 dome_n = normalize(vec3(VERTEX.x, (COLOR.r - 0.32) * max(r_xz * 1.45, 0.85) + 0.28, VERTEX.z));
+	NORMAL = normalize(mix(NORMAL, dome_n, 0.75));
+
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Coherent travelling 2D Global Wind Wave Field (#124-3)
 	float gust_wave = sin(wp.x * 0.14 + wp.z * 0.09 - TIME * 1.65);
@@ -148,8 +154,8 @@ void light() {
 	float wrap_trans = clamp((0.35 + 0.65 * ndl) * 0.14, 0.0, 0.14) * ATTENUATION;
 	float sss = clamp(pow(back_dot, 2.4) * sss_strength * (0.35 + 0.65 * v_vcol.r) + wrap_trans, 0.0, 0.28);
 
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	float rim = clamp(fresnel * smoothstep(0.0, 0.52, ndl) * rim_strength * v_vcol.b * ATTENUATION, 0.0, 0.20);
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
+	float rim = clamp(fresnel * smoothstep(-0.08, 0.50, ndl) * (rim_strength * 1.28) * (0.35 + 0.65 * v_vcol.b) * ATTENUATION, 0.0, 0.24);
 
 	// Rich warm-sunlit vs cool-cerulean/lavender painterly shadow color separation
 	vec3 cool_shadow = mix(shadow_cool * 0.62, vec3(0.34, 0.46, 0.78), 0.35);

@@ -284,7 +284,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_cycle_season()
 				return
 			KEY_F10:
-				if _active_layer == "surface":
+				if _active_layer == "surface" and _active_planet != "mars":
 					_cycle_weather()
 				return
 			KEY_F12:
@@ -752,6 +752,8 @@ func _apply_season(mode: String, instant: bool) -> void:
 
 
 func _cycle_weather() -> void:
+	if _active_planet == "mars":
+		return
 	var before_state := _capture_history_state() if not _is_applying_history else {}
 	match _active_weather:
 		"clear": _active_weather = "rain"
@@ -767,8 +769,11 @@ func _cycle_weather() -> void:
 
 
 func _apply_weather(mode: String, instant: bool) -> void:
+	var eff_mode := "clear" if _active_planet == "mars" else mode
+	if _active_planet == "mars":
+		_active_weather = "clear"
 	if _wegC and _active_style == "tinyglade":
-		_wegC.set_weather(mode, instant)
+		_wegC.set_weather(eff_mode, instant)
 
 
 func _cycle_time_of_day() -> void:

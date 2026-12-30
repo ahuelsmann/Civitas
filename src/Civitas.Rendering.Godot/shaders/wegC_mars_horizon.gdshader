@@ -43,12 +43,12 @@ void fragment() {
 	// Identical domain-warped watercolor wash & wind-ripple math as wegC_terrain.gdshader (mars_mix = 1.0)
 	float warp_a = fbm_soft(wp_xz * 0.16 + vec2(1.4, -2.1));
 	float warp_b = fbm_soft(wp_xz * 0.16 + vec2(-3.2, 4.7));
-	vec2 stroke_warp = vec2(warp_a - 0.5, warp_b - 0.5) * 3.8;
-	float stroke_broad = fbm_soft((wp_xz + stroke_warp) * vec2(0.38, 0.19) + vec2(3.1, -1.7));
-	float stroke_med = vnoise((wp_xz - stroke_warp * 0.45) * vec2(0.75, 1.35) + vec2(-1.8, 4.2));
+	vec2 stroke_warp = vec2(warp_a - 0.5, warp_b - 0.5) * 4.4;
+	float stroke_broad = fbm_soft((wp_xz + stroke_warp) * vec2(0.36, 0.18) + vec2(3.1, -1.7));
+	float stroke_med = vnoise((wp_xz - stroke_warp * 0.45) * vec2(0.78, 1.42) + vec2(-1.8, 4.2));
 	float paper_tooth = 0.92 + 0.14 * vnoise(wp_xz * 4.8);
 
-	float wash_field = clamp(stroke_broad * 0.68 + stroke_med * 0.32, 0.0, 1.0);
+	float wash_field = clamp(stroke_broad * 0.66 + stroke_med * 0.34, 0.0, 1.0);
 	float wash_edge = 1.0 - abs(wash_field - 0.5) * 2.0;
 	float pigment_pool = 1.0 - 0.16 * smoothstep(0.55, 0.94, wash_edge);
 
@@ -71,8 +71,8 @@ void fragment() {
 	float cloud_shade = 1.0 - smoothstep(0.45, 0.78, fbm_soft(cloud_uv)) * cloud_shadow_opacity;
 	vec3 final_albedo = albedo * cloud_shade;
 
-	// Smooth dusty Martian aerial perspective melting seamlessly into the endless horizon
-	float aerial_t = smoothstep(65.0, 220.0, cam_dist) * aerial_strength;
+	// Smooth far-horizon Martian aerial perspective matching wegC_terrain.gdshader (ZERO seam!)
+	float aerial_t = smoothstep(135.0, 320.0, cam_dist) * aerial_strength;
 	final_albedo = mix(final_albedo, aerial_color, aerial_t);
 
 	ALBEDO = clamp(final_albedo, vec3(0.02), vec3(0.98));

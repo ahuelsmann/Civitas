@@ -147,6 +147,8 @@ func set_layer_state(
 	_update_time_button(time_mode)
 	_update_season_button(season_mode)
 	_update_weather_button(weather_mode)
+	if _btn_weather:
+		_btn_weather.visible = (planet_key != "mars")
 	if _btn_dev:
 		_apply_pill_style(_btn_dev, _dev_visible)
 

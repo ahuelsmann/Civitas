@@ -72,49 +72,76 @@ def noise2(x, y, seed=0.0):
 
 
 def build_mars_olympus_volcano():
-    """Broad, terraced Martian shield volcano (Olympus Mons) with radial lava ribs & sunken caldera."""
+    """Broad, jagged, craggy volcanic shield massif (Olympus Mons) with radial basalt ridges & stepped caldera rim."""
     clear_scene()
     mesh = bpy.data.meshes.new("MarsOlympusVolcanoMesh")
     obj = bpy.data.objects.new("MarsOlympusVolcano", mesh)
     bpy.context.collection.objects.link(obj)
 
     bm = bmesh.new()
-    rings = 28
-    segs = 48
-    max_r = 3.25
+    rings = 38
+    segs = 68
+    max_r = 3.65
+
+    def ridged2(x, y, seed=0.0):
+        n1 = 1.0 - abs(math.sin(x * 1.45 + y * 0.85 + seed))
+        n2 = 1.0 - abs(math.cos(x * 2.85 - y * 2.25 - seed * 1.3))
+        n3 = 1.0 - abs(math.sin(x * 5.20 + y * 4.65 + seed * 0.7))
+        return n1 * 0.52 + n2 * 0.32 + n3 * 0.16
 
     ring_verts = []
-    # Center caldera floor vertex
-    center_v = bm.verts.new((0.0, 0.0, 1.55))
+    # Jagged sunken caldera floor center
+    center_v = bm.verts.new((0.0, 0.0, 1.42))
+
+    # 7 asymmetric major radial basalt ridge directions
+    ridge_angles = [0.22, 1.18, 2.05, 2.94, 3.88, 4.72, 5.58]
 
     for ri in range(1, rings + 1):
         t = ri / float(rings)  # 0 at center -> 1 at outer skirt
         row = []
         for si in range(segs):
             ang = (si / float(segs)) * math.tau
-            # Organic asymmetrical shield footprint
-            wobble = 1.0 + 0.11 * math.sin(ang * 3.0 + 0.6) + 0.06 * math.cos(ang * 5.0 - 1.1)
+            # Irregular, craggy volcanic massif footprint (NOT a circular cake-tin!)
+            wobble = (
+                1.0
+                + 0.16 * math.sin(ang * 3.0 + 0.5)
+                + 0.11 * math.cos(ang * 5.0 - 1.3)
+                + 0.06 * math.sin(ang * 7.0 + 2.1)
+            )
             r = t * max_r * wobble
             x = math.cos(ang) * r
             y = math.sin(ang) * r
 
-            # Shield volcano profile: sunken caldera -> sharp rim -> terraced shield flanks -> basal scarp
-            if t < 0.24:
-                # Sunken caldera floor & inner cliff
-                u = t / 0.24
-                z = 1.55 + 0.92 * smoothstep(0.45, 1.0, u)
-            else:
-                u = (t - 0.24) / 0.76
-                # Broad convex shield slope with 3 volcanic lava terraces & outer Olympus basal scarp
-                base_h = 2.48 * math.pow(1.0 - u, 0.78)
-                terrace = 0.14 * math.sin(u * math.pi * 6.0) * (1.0 - u)
-                scarp = -0.22 * smoothstep(0.74, 0.96, u)
-                radial_rib = 0.16 * math.sin(ang * 11.0 + u * 2.4) * smoothstep(0.05, 0.40, u) * (1.0 - u)
-                z = base_h + terrace + scarp + radial_rib
+            # Sharp radial basalt buttresses & eroded lava gullies
+            buttress = 0.0
+            for ra in ridge_angles:
+                da = abs(math.atan2(math.sin(ang - ra), math.cos(ang - ra)))
+                buttress = max(buttress, math.exp(-(da * da) / 0.085))
+            gully = 1.0 - buttress
 
-            z += 0.11 * noise2(x * 0.9, y * 0.9, 1.7) * (1.0 - smoothstep(0.85, 1.0, t))
+            crag = ridged2(x * 0.92, y * 0.92, 1.4)
+            fine_crag = ridged2(x * 2.1, y * 2.1, 3.7)
+
+            if t < 0.25:
+                # Stepped nested collapse caldera floor & jagged inner caldera wall
+                u = t / 0.25
+                bench = 0.34 * smoothstep(0.32, 0.52, u) + 0.72 * smoothstep(0.68, 0.96, u)
+                rim_jag = 0.18 * (crag - 0.45) * smoothstep(0.55, 1.0, u)
+                z = 1.42 + bench + rim_jag
+            else:
+                u = (t - 0.25) / 0.75
+                # Broad rugged shield profile with stepped basalt scarps & sharp radiating ridges
+                base_h = 2.46 * math.pow(1.0 - u, 0.92)
+                # 3 distinct geological lava-flow cliff terraces
+                step1 = 0.20 * (1.0 - smoothstep(0.24, 0.34, u))
+                step2 = 0.16 * (1.0 - smoothstep(0.54, 0.65, u))
+                scarp = -0.26 * smoothstep(0.76, 0.92, u)
+                ridge_boost = (buttress * 0.52 - gully * 0.18) * smoothstep(0.02, 0.28, u) * (1.0 - smoothstep(0.78, 1.0, u))
+                crag_disp = (crag * 0.32 + fine_crag * 0.14 - 0.20) * (1.0 - smoothstep(0.84, 1.0, u))
+                z = base_h + step1 + step2 + scarp + ridge_boost + crag_disp
+
             if ri == rings:
-                z = -0.25  # Deep skirt so it grounds cleanly on sloped hexes
+                z = -0.38  # Deep grounding skirt into NW Tharsis highland
             row.append(bm.verts.new((x, y, z)))
         ring_verts.append(row)
 
@@ -132,18 +159,21 @@ def build_mars_olympus_volcano():
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     col_layer = bm.loops.layers.color.new("Color")
     for face in bm.faces:
-        face.smooth = True
+        # Flat-faceted craggy rock look on steep basalt cliffs, smooth on gentle aprons
+        face.smooth = (face.normal.z > 0.72)
         for loop in face.loops:
             v = loop.vert
             r_norm = clamp(math.hypot(v.co.x, v.co.y) / max_r, 0.0, 1.0)
-            h_norm = clamp((v.co.z + 0.1) / 2.6, 0.0, 1.0)
-            # Painterly Martian volcanic rust & dark basalt caldera rim colors
+            h_norm = clamp((v.co.z + 0.1) / 2.8, 0.0, 1.0)
             is_caldera = 1.0 - smoothstep(0.18, 0.30, r_norm)
-            n_val = 0.5 + 0.5 * noise2(v.co.x * 1.4, v.co.y * 1.4, 3.1)
-            cr = clamp(0.46 + 0.24 * h_norm - 0.18 * is_caldera + 0.08 * n_val, 0.12, 0.88)
-            cg = clamp(0.20 + 0.14 * h_norm - 0.09 * is_caldera + 0.05 * n_val, 0.06, 0.56)
-            cb = clamp(0.11 + 0.08 * h_norm - 0.04 * is_caldera + 0.03 * n_val, 0.04, 0.36)
-            loop[col_layer] = (cr, cg, cb, 1.0)
+            n_val = ridged2(v.co.x * 1.3, v.co.y * 1.3, 2.1)
+            # Encode geological channels expected by wegC_geology.gdshader:
+            # R = ridge highlight, G = snow/ledge, B = AO, A = facet contrast
+            r_ch = clamp(h_norm * 0.65 + n_val * 0.35, 0.0, 1.0)
+            g_ch = clamp(0.12 * (1.0 - is_caldera), 0.0, 1.0)
+            b_ch = clamp(0.42 + 0.56 * (1.0 - is_caldera * 0.55) * (0.55 + 0.45 * h_norm), 0.30, 1.0)
+            a_ch = clamp(n_val, 0.0, 1.0)
+            loop[col_layer] = (r_ch, g_ch, b_ch, a_ch)
 
     bm.to_mesh(mesh)
     bm.free()

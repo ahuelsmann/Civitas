@@ -81,7 +81,11 @@ void fragment() {
 	vec2 warp = vec2(macro_wash - 0.5, flute_n - 0.5) * 1.2;
 	float brush = fbm((wp.xz + warp) * 0.72 + vec2(0.0, wp.y * 0.35));
 	float edge_pool = 1.0 - 0.14 * smoothstep(0.18, 0.42, abs(brush - 0.5) * 2.0);
-	vec3 pigment_temp = mix(vec3(0.90, 0.94, 1.08), vec3(1.10, 1.02, 0.90), smoothstep(0.22, 0.78, brush));
+	// Shadow-locked watercolor paper grain & granulation (keeps sunlit rock highlights clean & crisp!)
+	float granulation = vnoise(side_uv * 5.2 + warp * 0.5) * 0.62 + vnoise(side_uv * 13.0) * 0.38;
+	float shadow_grain_w = clamp(1.0 - smoothstep(0.45, 0.88, up * v_vcol.b), 0.18, 1.0);
+	float paper_tooth = mix(1.0, 0.89 + 0.20 * granulation, shadow_grain_w);
+	vec3 pigment_temp = mix(vec3(0.90, 0.94, 1.08), vec3(1.10, 1.02, 0.90), smoothstep(0.22, 0.78, brush)) * paper_tooth;
 
 	vec3 albedo = vec3(0.25);
 	float rough = 0.86;
@@ -167,6 +171,20 @@ void fragment() {
 		rough = mix(0.45, 0.88, smoothstep(-0.05, 0.55, wp.y));
 	}
 
+	// Curvature Dry-Brush Convex Cliff Edges & Warm-Tinted Contact Cavities!
+	vec3 dndx = dFdx(wn);
+	vec3 dndy = dFdy(wn);
+	vec3 dpdx = dFdx(wp);
+	vec3 dpdy = dFdy(wp);
+	float denom = max(dot(dpdx, dpdx) + dot(dpdy, dpdy), 1e-5);
+	float curv_raw = (dot(dndx, dpdx) + dot(dndy, dpdy)) / denom;
+	float convex_edge = smoothstep(0.16, 0.92, curv_raw) * (1.0 - snow_mask * 0.75);
+	float concave_crev = smoothstep(0.16, 0.92, -curv_raw) * (1.0 - snow_mask * 0.70);
+	vec3 dry_brush_tint = mix(vec3(1.09, 1.07, 1.02), vec3(1.11, 1.05, 0.95), mars_mix);
+	albedo = mix(albedo, albedo * dry_brush_tint + vec3(0.036, 0.028, 0.018), convex_edge * 0.85);
+	vec3 warm_cavity = mix(vec3(0.72, 0.56, 0.42), vec3(0.64, 0.40, 0.30), mars_mix);
+	albedo = mix(albedo, albedo * warm_cavity, concave_crev * 0.52);
+
 	// Drifting high-altitude cloud shadow wash with Soft Focus & Settlement Clear-Mask (#124-1)
 	float cloud_shade = 1.0;
 	if (cloud_shadow_opacity > 0.001) {
@@ -178,9 +196,9 @@ void fragment() {
 	float ao = clamp(mix(0.42, 1.04, v_vcol.b), 0.38, 1.04);
 	vec3 col = albedo * ao * cloud_shade;
 
-	// Distance-only Painterly Aerial Perspective (#124-6)
+	// Distance-only Painterly Aerial Perspective (Far horizon only on Mars!)
 	float cam_dist = length(CAMERA_POSITION_WORLD - wp);
-	float aerial_t = smoothstep(85.0, 290.0, cam_dist) * aerial_strength;
+	float aerial_t = smoothstep(mix(85.0, 135.0, mars_mix), mix(290.0, 320.0, mars_mix), cam_dist) * aerial_strength;
 	col = mix(col, aerial_color, aerial_t);
 
 	ALBEDO = clamp(col, vec3(0.02), vec3(0.98));

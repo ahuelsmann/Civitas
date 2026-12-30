@@ -922,14 +922,14 @@ func _build_systems_and_lanes() -> void:
 			flare_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(flare_mi)
 
-			# Subtle glowing faction/discovery ring around key systems
+			# Refined filigree glowing faction/discovery ring around key systems
 			if ring_accent != "none":
 				var rcol := _accent_color(ring_accent)
-				var ring_mi := _create_ring_mesh(1.55 if not is_wormhole else 1.75, 0.068, rcol, 48)
+				var ring_mi := _create_ring_mesh(1.55 if not is_wormhole else 1.75, 0.044, rcol, 56)
 				ring_mi.position = Vector3(0.0, -0.04, 0.0)
 				node.add_child(ring_mi)
 
-			# Crisp 2D projected label with tiny planet-count pips (••••) above system name!
+			# Crisp, larger 2D projected label with planet-count pips (••••) cleanly above rings!
 			var vbox := VBoxContainer.new()
 			vbox.add_theme_constant_override("separation", -2)
 			vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -941,20 +941,20 @@ func _build_systems_and_lanes() -> void:
 				var pips_lbl := Label.new()
 				pips_lbl.text = "•".repeat(pip_count)
 				pips_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				pips_lbl.add_theme_font_size_override("font_size", 11)
+				pips_lbl.add_theme_font_size_override("font_size", 13)
 				pips_lbl.add_theme_color_override("font_color", _label_accent_color(ring_accent, is_wormhole).lerp(Color.WHITE, 0.35))
-				pips_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.09, 0.95))
-				pips_lbl.add_theme_constant_override("outline_size", 3)
+				pips_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.09, 0.96))
+				pips_lbl.add_theme_constant_override("outline_size", 4)
 				pips_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				vbox.add_child(pips_lbl)
 
 			var name_lbl := Label.new()
 			name_lbl.text = str(s.get("name", sid)).to_upper()
 			name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			name_lbl.add_theme_font_size_override("font_size", 12 if (sid == "sol" or sid == "kepler") else 11)
+			name_lbl.add_theme_font_size_override("font_size", 16 if (sid == "sol" or sid == "kepler") else 15)
 			name_lbl.add_theme_color_override("font_color", _label_accent_color(ring_accent, is_wormhole))
-			name_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.09, 0.96))
-			name_lbl.add_theme_constant_override("outline_size", 4)
+			name_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.09, 0.98))
+			name_lbl.add_theme_constant_override("outline_size", 5)
 			name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			vbox.add_child(name_lbl)
 
@@ -967,8 +967,8 @@ func _build_systems_and_lanes() -> void:
 	# Build crisp glowing Star-Lane constellation web (ribbons on galactic plane)
 	_build_star_lanes()
 
-	# Selection reticle ring
-	_selection_ring = _create_ring_mesh(2.15, 0.09, Color(0.32, 0.98, 0.94, 0.95), 56)
+	# Refined filigree selection reticle ring
+	_selection_ring = _create_ring_mesh(2.15, 0.056, Color(0.32, 0.98, 0.94, 0.95), 64)
 	_selection_ring.name = "GalaxySelectionRing"
 	_selection_ring.visible = false
 	root.add_child(_selection_ring)
@@ -1049,7 +1049,8 @@ func _update_labels() -> void:
 	for entry in _system_nodes:
 		var pos: Vector3 = entry["pos"]
 		var ctrl: Control = entry["control"]
-		var world_pos := pos + Vector3(0.0, 1.35, -0.55)
+		# Sit cleanly above the selection & sector rings with zero overlap!
+		var world_pos := pos + Vector3(0.0, 2.35, -1.65)
 		if cam.is_position_behind(world_pos):
 			ctrl.visible = false
 			continue
@@ -1059,7 +1060,7 @@ func _update_labels() -> void:
 			continue
 		ctrl.visible = true
 		var sz := ctrl.get_minimum_size()
-		ctrl.position = Vector2(screen_pos.x - sz.x * 0.5, screen_pos.y - sz.y)
+		ctrl.position = Vector2(screen_pos.x - sz.x * 0.5, screen_pos.y - sz.y - 6.0)
 
 
 func _pick_system_at(screen_pos: Vector2) -> void:

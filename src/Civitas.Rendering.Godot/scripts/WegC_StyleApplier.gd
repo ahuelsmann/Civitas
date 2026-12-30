@@ -179,14 +179,14 @@ func build_environment(parent: Node3D, loader: BlueprintLoader = null, is_exopla
 	env.glow_hdr_threshold = 1.08
 	env.glow_hdr_scale = 1.5
 
-	# Far-only depth fog (warm dusty Martian horizon fog melts Mars seamlessly into the endless red horizon!)
+	# Far-only depth fog (push Mars fog to far horizon ONLY so foreground/midground stay razor-crisp!)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color(0.84, 0.56, 0.40) if is_mars else (Color(0.56, 0.70, 0.86) if is_exoplanet else Color(0.68, 0.78, 0.88))
 	env.fog_light_energy = 0.94 if is_mars else 0.92
-	env.fog_depth_begin = 95.0 if is_mars else (195.0 if _is_24x24_map else (140.0 if _is_large_map else 100.0))
-	env.fog_depth_end = 260.0 if is_mars else (520.0 if _is_24x24_map else (400.0 if _is_large_map else 300.0))
-	env.fog_depth_curve = 1.28 if is_mars else 1.48
+	env.fog_depth_begin = 175.0 if is_mars else (195.0 if _is_24x24_map else (140.0 if _is_large_map else 100.0))
+	env.fog_depth_end = 360.0 if is_mars else (520.0 if _is_24x24_map else (400.0 if _is_large_map else 300.0))
+	env.fog_depth_curve = 1.45 if is_mars else 1.48
 
 	world_env = WorldEnvironment.new()
 	world_env.name = "WegC_WorldEnvironment"
@@ -410,13 +410,12 @@ func apply_stylized_palette(parent: Node3D, terrain_water: RefCounted, props: Re
 
 func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
 	if _is_mars:
-		# Mars: drifting rusty dust wisps & starry Martian night (ZERO water mist, ZERO Earth fireflies/petals!)
-		_spawn_peripheral_cloud_banks(parent, loader)
+		# Mars: subtle floating dust motes & starry Martian night (ZERO valley mist, ZERO floating cloud banks, ZERO Earth fireflies/petals!)
 		_spawn_golden_pollen_motes(parent, loader)
 		if _pollen_mat:
-			_pollen_mat.albedo_color = Color(0.92, 0.56, 0.36, 0.65)
+			_pollen_mat.albedo_color = Color(0.92, 0.56, 0.36, 0.55)
 			_pollen_mat.emission = Color(0.86, 0.48, 0.30)
-			_pollen_mat.emission_energy_multiplier = 0.85
+			_pollen_mat.emission_energy_multiplier = 0.75
 		_spawn_night_starfield(parent)
 		_apply_season_state()
 		_apply_weather_state()
@@ -475,6 +474,11 @@ func set_season(mode: String, _instant: bool = false) -> void:
 
 
 func set_weather(mode: String, _instant: bool = false) -> void:
+	if _is_mars:
+		_weather_mode = "clear"
+		_apply_weather_state()
+		_apply_tod_state(_current_tod)
+		return
 	var norm := mode.strip_edges().to_lower()
 	if norm != "rain" and norm != "snow" and norm != "storm":
 		norm = "clear"
@@ -851,29 +855,37 @@ func _apply_weather_state() -> void:
 	var show_rain := false
 	var show_snow := false
 
-	match _weather_mode:
-		"rain":
-			cloud_op = 0.28
-			bank_op = 0.42
-			wind_boost = 1.55
-			show_rain = true
-		"snow":
-			cloud_op = 0.24
-			bank_op = 0.38
-			wind_boost = 1.25
-			show_snow = true
-		"storm":
-			cloud_op = 0.38
-			bank_op = 0.56
-			wind_boost = 2.15
-			show_rain = true
-		_: # clear
-			cloud_op = 0.15
-			bank_op = 0.20
-			wind_boost = 1.0
+	if _is_mars:
+		_weather_mode = "clear"
+		cloud_op = 0.08
+		bank_op = 0.0
+		wind_boost = 1.0
+	else:
+		match _weather_mode:
+			"rain":
+				cloud_op = 0.28
+				bank_op = 0.42
+				wind_boost = 1.55
+				show_rain = true
+			"snow":
+				cloud_op = 0.24
+				bank_op = 0.38
+				wind_boost = 1.25
+				show_snow = true
+			"storm":
+				cloud_op = 0.38
+				bank_op = 0.56
+				wind_boost = 2.15
+				show_rain = true
+			_: # clear
+				cloud_op = 0.15
+				bank_op = 0.20
+				wind_boost = 1.0
 
 	if _terrain_mat:
 		_terrain_mat.set_shader_parameter("cloud_shadow_opacity", cloud_op)
+	if _mars_horizon_mat:
+		_mars_horizon_mat.set_shader_parameter("cloud_shadow_opacity", cloud_op)
 	if _ocean_mat:
 		_ocean_mat.set_shader_parameter("cloud_shadow_opacity", cloud_op)
 	if _wheat_mat:
@@ -904,31 +916,32 @@ func _apply_weather_state() -> void:
 func _get_tod_preset(mode: String) -> Dictionary:
 	if _is_mars:
 		if mode == "sunset":
-			# Real Martian physics: blue-tinted sunset glow from iron-oxide dust forward scattering!
+			# Blue Martian Sunset: crisp warm sunlit terracotta-ochre foreground/midground with deep plum-violet shadows;
+			# ONLY the far horizon sky glows dusty twilight blue!
 			return {
-				"sun_rot": Vector3(-13.5, 118.0, 0.0),
-				"sun_col": Color(0.74, 0.88, 1.00),
-				"sun_energy": 1.66,
-				"fill_col": Color(0.46, 0.34, 0.54),
-				"fill_energy": 0.42,
-				"sky_top": Color(0.14, 0.14, 0.30),
-				"sky_horizon": Color(0.44, 0.68, 0.94),
-				"ground_bottom": Color(0.18, 0.09, 0.10),
-				"ground_horizon": Color(0.42, 0.54, 0.72),
-				"ambient_col": Color(0.44, 0.54, 0.76),
-				"ambient_energy": 0.44,
-				"fog_col": Color(0.44, 0.62, 0.82),
-				"aerial_col": Color(0.42, 0.58, 0.78),
-				"aerial_str": 0.42,
-				"glow_intensity": 0.28,
-				"glow_bloom": 0.15,
+				"sun_rot": Vector3(-15.0, 120.0, 0.0),
+				"sun_col": Color(1.00, 0.74, 0.50),
+				"sun_energy": 1.80,
+				"fill_col": Color(0.46, 0.28, 0.58),
+				"fill_energy": 0.36,
+				"sky_top": Color(0.11, 0.13, 0.30),
+				"sky_horizon": Color(0.42, 0.66, 0.94),
+				"ground_bottom": Color(0.24, 0.10, 0.09),
+				"ground_horizon": Color(0.44, 0.56, 0.76),
+				"ambient_col": Color(0.48, 0.34, 0.54),
+				"ambient_energy": 0.34,
+				"fog_col": Color(0.42, 0.58, 0.80),
+				"aerial_col": Color(0.42, 0.54, 0.74),
+				"aerial_str": 0.22,
+				"glow_intensity": 0.22,
+				"glow_bloom": 0.11,
 				"exposure": 0.98,
 				"cloud_col": Color(0.56, 0.70, 0.88),
 				"ocean_sheen": Color(0.46, 0.68, 0.92),
 				"night_shimmer": 0.0,
 				"firefly_vis": 0.0,
-				"pollen_vis": 0.55,
-				"stars_vis": 0.28,
+				"pollen_vis": 0.45,
+				"stars_vis": 0.32,
 			}
 		elif mode == "night":
 			return {
@@ -971,7 +984,7 @@ func _get_tod_preset(mode: String) -> Dictionary:
 			"ambient_energy": 0.42,
 			"fog_col": Color(0.84, 0.56, 0.40),
 			"aerial_col": Color(0.80, 0.52, 0.38),
-			"aerial_str": 0.46,
+			"aerial_str": 0.26,
 			"glow_intensity": 0.16,
 			"glow_bloom": 0.09,
 			"exposure": 0.96,

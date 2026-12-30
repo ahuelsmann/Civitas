@@ -352,13 +352,16 @@ def build_planet_package(blueprint_filename: str, suffix: str):
 
                 elif biome == "copperCrag":
                     if is_mars:
-                        # Sculpted Martian impact crater ring: sunken floor + raised circular rim!
-                        cr_env = 1.0 - smoothstep(0.0, 1.05, dist / 3.45)
-                        if cr_env > 0.001:
-                            rim = math.exp(-((dist - 1.85) ** 2) / 0.62) * 1.35
-                            bowl = (1.0 - smoothstep(0.35, 1.48, dist)) * 0.68
-                            h += rim - bowl + 0.14 * ridged_noise(x * 1.3, z * 1.3) * cr_env
-                            mesa_warmth = max(mesa_warmth, cr_env * 0.90)
+                        # Authentic wide terrain-carved sunken impact crater: gentle outer ejecta lip + wide flat sunken bowl floor!
+                        cr_r = 3.25 + 0.25 * math.sin(math.atan2(dz, dx) * 3.0 + q * 1.1)
+                        outer_lip = math.exp(-((dist - cr_r * 0.86) ** 2) / 0.85) * 0.62
+                        inner_bowl = (1.0 - smoothstep(cr_r * 0.56, cr_r * 0.82, dist)) * 1.25
+                        flat_floor = (1.0 - smoothstep(0.0, cr_r * 0.52, dist))
+                        inner_wall = smoothstep(cr_r * 0.48, cr_r * 0.66, dist) * (1.0 - smoothstep(cr_r * 0.78, cr_r * 0.96, dist))
+                        h += outer_lip - inner_bowl + 0.06 * fbm(x * 1.6, z * 1.6) * flat_floor + 0.14 * ridged_noise(x * 1.8, z * 1.8) * inner_wall
+                        mesa_warmth = max(mesa_warmth, clamp(inner_wall * 1.15 + outer_lip * 0.8, 0.0, 1.0))
+                        w_rock += inner_wall * 2.2
+                        w_pebble += flat_floor * 1.35
                     else:
                         cc_env = 1.0 - smoothstep(0.0, 0.96, hd)
                         if cc_env > 0.001:
@@ -432,11 +435,16 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                     h = h * (1.0 - md_t) + (-0.18 + 0.05 * fbm(x * 2.1, z * 2.1)) * md_t
 
                 elif biome == "volcanicCaldera":
-                    vc_env = 1.0 - smoothstep(0.0, 1.05, dist / 4.25)
+                    vc_env = 1.0 - smoothstep(0.0, 1.05, dist / (6.4 if is_mars else 4.25))
                     if vc_env > 0.001:
-                        rim = math.exp(-((dist - 1.75) ** 2) / 1.15) * 2.10
-                        bowl = (1.0 - smoothstep(0.4, 1.45, dist)) * 0.95
-                        h += math.pow(vc_env, 0.90) * 1.45 + rim - bowl * 0.65
+                        if is_mars:
+                            # Broad smooth Tharsis volcanic apron so craggy Olympus Mons GLB grounds seamlessly!
+                            h += math.pow(vc_env, 1.15) * 1.05
+                            mesa_warmth = max(mesa_warmth, vc_env * 0.75)
+                        else:
+                            rim = math.exp(-((dist - 1.75) ** 2) / 1.15) * 2.10
+                            bowl = (1.0 - smoothstep(0.4, 1.45, dist)) * 0.95
+                            h += math.pow(vc_env, 0.90) * 1.45 + rim - bowl * 0.65
 
                 elif biome in ("basaltCliffs", "chalkCliffs"):
                     cl_env = 1.0 - smoothstep(0.0, 0.98, hd)
@@ -452,9 +460,17 @@ def build_planet_package(blueprint_filename: str, suffix: str):
                     gb_env = 1.0 - smoothstep(0.0, 0.96, hd)
                     if gb_env > 0.001:
                         if is_mars:
-                            # Deep sunken Valles Marineris rift canyon floor (dry, zero water!)
-                            h = h * (1.0 - gb_env * 0.78) + (-0.28 + 0.10 * fbm(x * 1.5, z * 1.5)) * (gb_env * 0.78)
-                            mesa_warmth = max(mesa_warmth, gb_env * 0.70)
+                            # Dramatic Humankind-style stepped-terrace Valles Marineris rift canyon!
+                            # Raise surrounding rim shoulder slightly, then plunge down 2 crisp stratified canyon steps!
+                            rim_lift = (1.0 - smoothstep(2.4, 4.6, dist)) * smoothstep(1.3, 2.5, dist) * 1.35
+                            step_outer = 1.0 - smoothstep(1.55, 2.45, dist)
+                            step_inner = 1.0 - smoothstep(0.75, 1.40, dist)
+                            canyon_drop = step_outer * 1.15 + step_inner * 1.10
+                            h += rim_lift - canyon_drop + 0.12 * ridged_noise(x * 1.6, z * 1.6) * step_outer
+                            mesa_warmth = max(mesa_warmth, clamp(step_outer * 1.15 + rim_lift * 0.6, 0.0, 1.0))
+                            canyon_wall = clamp((step_outer - step_inner * 0.85) + (1.0 - step_outer) * rim_lift * 0.7, 0.0, 1.0)
+                            w_rock += canyon_wall * 2.4
+                            w_pebble += step_inner * 1.35
                         else:
                             h += 0.36 * gb_env + 0.14 * fbm(x * 1.2, z * 1.2) * gb_env
 
@@ -560,21 +576,50 @@ def build_planet_package(blueprint_filename: str, suffix: str):
         river_bank = 0.0
 
         r_dist, r_t = eval_spline_fast(main_seg_pack, x, z)
-        if r_dist < 4.8:
-            r_half_w = 0.68 + 0.65 * smoothstep(0.06, 0.92, r_t)
-            r_active = smoothstep(0.02, 0.10, r_t)
-            # Broad sunken valley trough surrounding the river channel
-            val_t = (1.0 - smoothstep(r_half_w * 0.95, r_half_w * 3.10, r_dist)) * r_active
-            if val_t > 0.001 and h > 0.35:
-                h = h * (1.0 - val_t * 0.58) + (0.32 + 0.08 * fbm(x * 1.4, z * 1.4)) * (val_t * 0.58)
-            mc = (1.0 - smoothstep(r_half_w * 0.30, r_half_w * 1.42, r_dist)) * r_active
-            mb = (1.0 - smoothstep(r_half_w * 0.78, r_half_w * 2.25, r_dist)) * r_active
-            if mc > 0.001:
-                bed_y = (0.04 + 0.05 * fbm(x * 2.5, z * 2.5)) if is_mars else (-0.56 - 0.18 * smoothstep(0.20, 0.90, r_t) + 0.03 * fbm(x * 3.0, z * 3.0))
-                h = h * (1.0 - mc) + min(h, bed_y) * mc
-            river_carve = max(river_carve, mc)
-            river_bank = max(river_bank, mb)
-            canopy_ao = max(canopy_ao, (mb - mc * 0.5) * 0.45)
+        if r_dist < (6.8 if is_mars else 4.8):
+            if is_mars:
+                # Continuous deep stepped-terrace Valles Marineris main rift gorge along the Martian highland!
+                r_active = smoothstep(0.0, 0.08, r_t) * (1.0 - smoothstep(0.92, 1.0, r_t))
+                meander_w = 1.55 + 0.45 * math.sin(r_t * 14.0) + 0.25 * fbm(x * 0.55, z * 0.55)
+                plateau_shoulder = (1.0 - smoothstep(meander_w * 1.5, meander_w * 3.6, r_dist)) * smoothstep(meander_w * 0.85, meander_w * 1.65, r_dist) * r_active
+                bench_outer = (1.0 - smoothstep(meander_w * 0.95, meander_w * 1.55, r_dist)) * r_active
+                bench_inner = (1.0 - smoothstep(meander_w * 0.42, meander_w * 0.88, r_dist)) * r_active
+                h += plateau_shoulder * 1.45 - bench_outer * 1.30 - bench_inner * 1.15
+                c_wall = clamp((bench_outer - bench_inner * 0.85) + plateau_shoulder * 0.65, 0.0, 1.0)
+                w_rock += c_wall * 3.2
+                w_pebble += bench_inner * 1.8
+                mesa_warmth = max(mesa_warmth, clamp(bench_outer + plateau_shoulder * 0.85, 0.0, 1.0))
+                canopy_ao = max(canopy_ao, bench_inner * 0.42)
+            else:
+                r_half_w = 0.68 + 0.65 * smoothstep(0.06, 0.92, r_t)
+                r_active = smoothstep(0.02, 0.10, r_t)
+                # Broad sunken valley trough surrounding the river channel
+                val_t = (1.0 - smoothstep(r_half_w * 0.95, r_half_w * 3.10, r_dist)) * r_active
+                if val_t > 0.001 and h > 0.35:
+                    h = h * (1.0 - val_t * 0.58) + (0.32 + 0.08 * fbm(x * 1.4, z * 1.4)) * (val_t * 0.58)
+                mc = (1.0 - smoothstep(r_half_w * 0.30, r_half_w * 1.42, r_dist)) * r_active
+                mb = (1.0 - smoothstep(r_half_w * 0.78, r_half_w * 2.25, r_dist)) * r_active
+                if mc > 0.001:
+                    bed_y = -0.56 - 0.18 * smoothstep(0.20, 0.90, r_t) + 0.03 * fbm(x * 3.0, z * 3.0)
+                    h = h * (1.0 - mc) + min(h, bed_y) * mc
+                river_carve = max(river_carve, mc)
+                river_bank = max(river_bank, mb)
+                canopy_ao = max(canopy_ao, (mb - mc * 0.5) * 0.45)
+
+        # Extra 6th natural sunken impact crater on the broad SW Martian plain!
+        if is_mars:
+            ex_dx = x - (-24.5)
+            ex_dz = z - 20.5
+            ex_dist = math.hypot(ex_dx, ex_dz)
+            if ex_dist < 6.5:
+                ex_r = 3.85 + 0.28 * math.sin(math.atan2(ex_dz, ex_dx) * 3.0 + 1.2)
+                ex_lip = math.exp(-((ex_dist - ex_r * 0.86) ** 2) / 0.95) * 0.65
+                ex_bowl = (1.0 - smoothstep(ex_r * 0.56, ex_r * 0.82, ex_dist)) * 1.32
+                ex_wall = smoothstep(ex_r * 0.48, ex_r * 0.66, ex_dist) * (1.0 - smoothstep(ex_r * 0.78, ex_r * 0.96, ex_dist))
+                h += ex_lip - ex_bowl + 0.14 * ridged_noise(x * 1.8, z * 1.8) * ex_wall
+                mesa_warmth = max(mesa_warmth, clamp(ex_wall * 1.15 + ex_lip * 0.8, 0.0, 1.0))
+                w_rock += ex_wall * 2.2
+                w_pebble += (1.0 - smoothstep(0.0, ex_r * 0.52, ex_dist)) * 1.35
 
         for seg_pack in trib_seg_packs:
             td, tt = eval_spline_fast(seg_pack, x, z)

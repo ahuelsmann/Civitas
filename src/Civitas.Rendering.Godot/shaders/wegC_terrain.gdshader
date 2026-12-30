@@ -77,13 +77,29 @@ float eval_clear_mask(vec2 wp_xz) {
 }
 
 float voronoi_caustics(vec2 p, float t) {
-	vec2 p1 = p * 1.35 + vec2(t * 0.34, -t * 0.24);
-	vec2 p2 = p * 1.95 + vec2(-t * 0.28, t * 0.38);
-	float w1 = abs(sin(p1.x + sin(p1.y * 1.2 + t * 0.72)) + cos(p1.y + cos(p1.x * 1.1 - t * 0.58)));
-	float w2 = abs(sin(p2.x - cos(p2.y * 1.15 - t * 0.64)) + cos(p2.y + sin(p2.x * 1.3 + t * 0.48)));
-	float c1 = pow(clamp(1.0 - w1 * 0.58, 0.0, 1.0), 2.8);
-	float c2 = pow(clamp(1.0 - w2 * 0.58, 0.0, 1.0), 2.6);
-	return clamp(c1 * 0.62 + c2 * 0.48, 0.0, 1.0);
+	// Fast dual-layer counter-scrolling cellular Voronoi ridge caustics (iGPU-friendly)
+	vec2 p1 = p * 1.45 + vec2(t * 0.24, -t * 0.18);
+	vec2 p2 = p * 2.05 + vec2(-t * 0.20, t * 0.27);
+	vec2 i1 = floor(p1);
+	vec2 f1 = fract(p1);
+	vec2 i2 = floor(p2);
+	vec2 f2 = fract(p2);
+	float d1 = 1.0;
+	float d2 = 1.0;
+	for (int y = 0; y <= 1; y++) {
+		for (int x = 0; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			float h1 = hash21(i1 + g);
+			vec2 o1 = 0.5 + 0.38 * sin(t * 0.65 + 6.2831 * vec2(h1, fract(h1 * 17.3)));
+			d1 = min(d1, length(g + o1 - f1 - 0.5));
+			float h2 = hash21(i2 + g + vec2(19.7, 7.3));
+			vec2 o2 = 0.5 + 0.38 * sin(-t * 0.55 + 6.2831 * vec2(h2, fract(h2 * 13.7)));
+			d2 = min(d2, length(g + o2 - f2 - 0.5));
+		}
+	}
+	float ridge1 = pow(clamp(d1 * 1.15, 0.0, 1.0), 2.8);
+	float ridge2 = pow(clamp(d2 * 1.15, 0.0, 1.0), 2.6);
+	return clamp((ridge1 * 0.58 + ridge2 * 0.54) * 1.30, 0.0, 1.0);
 }
 
 vec3 eval_hex_grid(vec2 wp_xz) {
@@ -155,20 +171,23 @@ void fragment() {
 	w_grass  /= w_sum; w_forest /= w_sum; w_rock   /= w_sum; w_snow   /= w_sum;
 	w_sand   /= w_sum; w_swamp  /= w_sum; w_wheat  /= w_sum; w_pebble /= w_sum;
 
-	// Painterly watercolor/gouache brush strokes, wet-on-wet biome pigment edge blooms & cold-pressed paper tooth!
+	// Painterly watercolor/gouache brush strokes, wet-on-wet biome pigment edge blooms & shadow-locked paper grain!
 	vec2 stroke_warp = vec2(warp_a - 0.5, warp_b - 0.5) * 4.4;
 	float stroke_broad = fbm_soft((wp_xz + stroke_warp) * vec2(0.36, 0.18) + vec2(3.1, -1.7));
 	float stroke_med = vnoise((wp_xz - stroke_warp * 0.45) * vec2(0.78, 1.42) + vec2(-1.8, 4.2));
 	float granulation = vnoise(wp_xz * 4.8 + stroke_warp * 0.35) * 0.65 + vnoise(wp_xz * 12.4) * 0.35;
-	float paper_tooth = 0.90 + 0.18 * granulation;
+	float ao_v = clamp(COLOR.a, 0.24, 1.0);
+	// Shadow-locked cold-pressed watercolor paper grain: rich in shadows/midtones, crisp & clean in sunlit highlights!
+	float shadow_grain_w = clamp(1.0 - smoothstep(0.48, 0.90, wn.y * ao_v), 0.16, 1.0);
+	float paper_tooth = mix(1.0, 0.88 + 0.22 * granulation, shadow_grain_w);
 
 	float wash_field = clamp(stroke_broad * 0.66 + stroke_med * 0.34, 0.0, 1.0);
 	float wash_edge = 1.0 - abs(wash_field - 0.5) * 2.0;
 
-	// Wet-on-wet watercolor pigment edge bloom along biome transitions (soft darker pooling at color borders!)
+	// Wet-on-wet watercolor pigment edge bloom along biome transitions (ZERO cow-spot borders on Mars!)
 	float max_w = max(max(max(w_grass, w_forest), max(w_rock, w_snow)), max(max(w_sand, w_swamp), max(w_wheat, w_pebble)));
-	float biome_border = clamp(4.0 * max_w * (1.0 - max_w), 0.0, 1.0);
-	float pigment_pool = (1.0 - 0.18 * smoothstep(0.50, 0.92, wash_edge)) * (1.0 - 0.20 * biome_border * (0.55 + 0.45 * wash_edge));
+	float biome_border = clamp(4.0 * max_w * (1.0 - max_w), 0.0, 1.0) * (1.0 - mars_mix);
+	float pigment_pool = (1.0 - mix(0.18, 0.08, mars_mix) * smoothstep(0.50, 0.92, wash_edge)) * (1.0 - 0.20 * biome_border * (0.55 + 0.45 * wash_edge));
 
 	// Richer warm-sunlit vs cool-cerulean/lavender painterly pigment wash separation
 	vec3 pig_cool = mix(vec3(0.78, 0.86, 1.12), vec3(0.78, 0.86, 1.16), exoplanet_mix);
@@ -297,22 +316,41 @@ void fragment() {
 		rough = mix(rough, 0.52, seasonal_snow_cover);
 	}
 
-	// Carved riverbank moss/sand edge darkening + sunlit coastal wet sand (disabled on dry Mars!)
+	// Curvature Dry-Brush Convex Cliff Edges & Warm-Tinted Contact Cavities (Earth cliffs & Mars canyons!)
+	float cliff_curv_mask = clamp(w_rock * 0.85 + smoothstep(0.10, 0.36, slope) * 0.85, 0.0, 1.0);
+	if (cliff_curv_mask > 0.02) {
+		vec3 dndx = dFdx(wn);
+		vec3 dndy = dFdy(wn);
+		vec3 dpdx = dFdx(v_world_pos);
+		vec3 dpdy = dFdy(v_world_pos);
+		float denom = max(dot(dpdx, dpdx) + dot(dpdy, dpdy), 1e-5);
+		float curv_raw = (dot(dndx, dpdx) + dot(dndy, dpdy)) / denom;
+		float convex_edge = smoothstep(0.16, 0.95, curv_raw);
+		float concave_crev = smoothstep(0.16, 0.95, -curv_raw);
+		// +9% sun-bleached dry-brush accent on convex ridges/cliff rims
+		vec3 dry_brush_tint = mix(vec3(1.09, 1.07, 1.02), vec3(1.11, 1.05, 0.95), mars_mix);
+		albedo = mix(albedo, albedo * dry_brush_tint + vec3(0.035, 0.028, 0.018), convex_edge * cliff_curv_mask * 0.82);
+		// Warm umber/ochre contact cavities (never muddy grey!)
+		vec3 warm_cavity = mix(vec3(0.72, 0.58, 0.44), vec3(0.66, 0.42, 0.32), mars_mix);
+		albedo = mix(albedo, albedo * warm_cavity, concave_crev * cliff_curv_mask * 0.52);
+	}
+
+	// Carved riverbank moss/sand edge darkening + Porous Wet-Sand Darkening (0.0m to +0.42m, disabled on Mars!)
 	float dry_factor = 1.0 - mars_mix;
 	float river_bank_band = cs.b * smoothstep(-0.10, 0.25, dist_above_water) * (1.0 - smoothstep(0.28, 0.85, dist_above_water)) * dry_factor;
 	vec3 bank_tint = mix(vec3(0.36, 0.32, 0.20), vec3(0.24, 0.30, 0.34), exoplanet_mix);
 	albedo = mix(albedo, mix(albedo * 0.72, bank_tint, 0.38), river_bank_band * 0.78);
 
-	float wet = (1.0 - smoothstep(-0.04, 0.20, dist_above_water)) * dry_factor;
-	albedo = mix(albedo, albedo * vec3(0.76, 0.74, 0.66), wet * 0.58);
-	rough = mix(rough, 0.36, wet * 0.62);
+	float wet = (1.0 - smoothstep(0.0, 0.42, dist_above_water)) * dry_factor;
+	albedo = mix(albedo, albedo * vec3(0.61, 0.62, 0.64), wet * 0.88);
+	rough = mix(rough, 0.16, wet * 0.86);
 
-	// Soft underwater caustics on shallow turquoise shoals (disabled on Mars)
-	float submerged = smoothstep(0.02, -0.06, dist_above_water) * (1.0 - w_swamp) * dry_factor;
+	// Animated shallow-water Voronoi caustics (+12% sunlit lift, depth-attenuated, disabled on Mars)
+	float submerged = smoothstep(0.02, -0.05, dist_above_water) * (1.0 - w_swamp * 0.85) * dry_factor;
 	if (submerged > 0.01 && caustics_intensity > 0.01) {
-		float caust = voronoi_caustics(wp_xz * 1.65 + vec2(TIME * 0.12, -TIME * 0.09), TIME);
-		float shallow_fade = smoothstep(-1.45, -0.04, dist_above_water);
-		albedo += vec3(0.38, 0.72, 0.68) * caust * submerged * shallow_fade * caustics_intensity * 0.45;
+		float caust = voronoi_caustics(wp_xz * 1.45, TIME);
+		float shallow_fade = smoothstep(-1.55, -0.04, dist_above_water);
+		albedo += vec3(0.34, 0.68, 0.64) * caust * submerged * shallow_fade * caustics_intensity * 0.34;
 	}
 
 	// Coherent Drifting Cloud Shadows with Soft Focus & Settlement Clear-Mask (#124-1)
@@ -325,16 +363,15 @@ void fragment() {
 		cloud_shade = 1.0 - shadow_mask * cloud_shadow_opacity;
 	}
 
-	// Rich valley & forest-floor AO with luminous cerulean-lavender (or dusty-violet on Mars) shadow tint instead of grey!
-	float ao_v = clamp(COLOR.a, 0.24, 1.0);
-	vec3 ao_shadow_col = mix(vec3(0.54, 0.65, 0.90), vec3(0.56, 0.40, 0.60), mars_mix);
+	// Rich valley & forest-floor AO with luminous cerulean-lavender (or plum-violet on Mars) shadow tint instead of grey!
+	vec3 ao_shadow_col = mix(vec3(0.54, 0.65, 0.90), vec3(0.56, 0.36, 0.56), mars_mix);
 	vec3 ao_tint = mix(ao_shadow_col, vec3(1.06, 1.03, 0.98), ao_v);
 	vec3 final_albedo = albedo * ao_tint * cloud_shade;
 	vec3 emit = vec3(0.0);
 
-	// Distance-only Painterly Aerial Perspective (Cool Watercolor-Blue Distant Ridges, Zero Foreground Milkiness! #124-6)
+	// Distance-only Painterly Aerial Perspective (Far horizon only on Mars so foreground/midground stay razor-crisp!)
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-	float aerial_t = smoothstep(mix(85.0, 65.0, mars_mix), mix(290.0, 220.0, mars_mix), cam_dist) * aerial_strength;
+	float aerial_t = smoothstep(mix(85.0, 135.0, mars_mix), mix(290.0, 320.0, mars_mix), cam_dist) * aerial_strength;
 	final_albedo = mix(final_albedo, aerial_color, aerial_t);
 
 	// Seamless Mars outer-perimeter blend: mathematically matches wegC_mars_horizon.gdshader at edge_d = 0 (ZERO border!)
@@ -379,10 +416,10 @@ void fragment() {
 
 	ALBEDO = clamp(final_albedo, vec3(0.02), vec3(0.98));
 	EMISSION = emit;
-	ROUGHNESS = clamp(rough, 0.34, 0.95);
+	ROUGHNESS = clamp(rough, 0.15, 0.95);
 	AO = mix(clamp(mix(0.45, 1.0, ao_v), 0.38, 1.0), 1.0, mars_edge_blend);
 	METALLIC = 0.0;
-	SPECULAR = mix(mix(0.16, 0.42, wet), 0.10, mars_edge_blend);
+	SPECULAR = mix(mix(0.16, 0.58, wet), 0.10, mars_edge_blend);
 	// Subtle non-blinding snow subsurface glow (#124-4)
 	float snow_total = clamp(w_snow + seasonal_snow_cover * 0.75, 0.0, 1.0);
 	BACKLIGHT = vec3(0.14, 0.18, 0.22) * snow_total;
