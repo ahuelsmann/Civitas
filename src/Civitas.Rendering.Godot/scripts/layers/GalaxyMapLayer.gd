@@ -53,6 +53,9 @@ var zoom_speed_mult: float = 1.0
 var pan_speed_mult: float = 1.0
 
 var _system_nodes: Array[Dictionary] = []
+var _deep_space_resources: Array[Dictionary] = []
+var selected_deep_space_resource: Dictionary = {}
+var _deep_space_root: Node3D
 var _anim_time: float = 0.0
 var _selection_ring: MeshInstance3D
 var _star_lanes_mesh: MeshInstance3D
@@ -84,6 +87,7 @@ var _last_click_id: String = ""
 
 var _on_system_selected: Callable
 var _on_system_open_requested: Callable
+var on_deep_space_resource_selected: Callable
 var on_zoom_enter_down: Callable
 var on_zoom_enter_surface: Callable
 var on_space_scale_changed: Callable
@@ -761,6 +765,9 @@ func _step_embedded_system(delta: float) -> void:
 		if show_lanes and _star_lanes_mesh.material_override is StandardMaterial3D:
 			(_star_lanes_mesh.material_override as StandardMaterial3D).albedo_color.a = gal_overlay_alpha
 
+	if is_instance_valid(_deep_space_root):
+		_deep_space_root.visible = (reveal < 0.72)
+
 	if label_layer:
 		label_layer.visible = _is_active and (reveal < 0.55)
 
@@ -796,6 +803,7 @@ func set_active(enabled: bool) -> void:
 func select_system(system_id: String) -> void:
 	if not systems_by_id.has(system_id):
 		return
+	selected_deep_space_resource = {}
 	selected_system = systems_by_id[system_id]
 	var pos := Vector3(
 		float(selected_system.get("galaxyX", 0.0)),
@@ -804,9 +812,26 @@ func select_system(system_id: String) -> void:
 	)
 	if _selection_ring:
 		_selection_ring.position = pos
+		_selection_ring.scale = Vector3.ONE
 		_selection_ring.visible = (_last_reveal_weight < 0.55)
 	if _on_system_selected.is_valid():
 		_on_system_selected.call(selected_system)
+
+
+func select_deep_space_resource(res_id: String) -> void:
+	for entry in _deep_space_resources:
+		var data: Dictionary = entry["data"]
+		if str(data.get("id", "")) == res_id:
+			selected_system = {}
+			selected_deep_space_resource = data
+			var pos: Vector3 = entry["pos"]
+			if _selection_ring:
+				_selection_ring.position = pos
+				_selection_ring.scale = Vector3.ONE * 0.62
+				_selection_ring.visible = (_last_reveal_weight < 0.55)
+			if on_deep_space_resource_selected.is_valid():
+				on_deep_space_resource_selected.call(data)
+			return
 
 
 func focus_on_system(system_id: String, instant: bool = true) -> void:
@@ -966,6 +991,21 @@ func _animate_stars(delta: float) -> void:
 			var base_fl_s: float = float(entry.get("base_flare_scale", 1.0))
 			flare_mi.scale = Vector3.ONE * (base_fl_s * (1.0 + 0.11 * sin(_anim_time * spd + ph)))
 
+	# Gentle cosmic animation for interstellar deep-space resources
+	for re in _deep_space_resources:
+		var rnode: Node3D = re.get("node", null)
+		if not is_instance_valid(rnode):
+			continue
+		var rph: float = float(re.get("phase", 0.0))
+		var rspd: float = float(re.get("spin_speed", 0.35))
+		var base_pos: Vector3 = re.get("pos", Vector3.ZERO)
+		rnode.rotation.y += delta * rspd
+		rnode.position.y = base_pos.y + sin(_anim_time * 1.15 + rph) * 0.14
+		var halo: MeshInstance3D = re.get("halo_mi", null)
+		if is_instance_valid(halo):
+			var base_hs: float = float(re.get("halo_scale", 1.0))
+			halo.scale = Vector3.ONE * (base_hs * (1.0 + 0.10 * sin(_anim_time * 1.6 + rph)))
+
 
 func handle_input(event: InputEvent) -> void:
 	if not _is_active:
@@ -1074,6 +1114,8 @@ func get_zoom_telemetry() -> Dictionary:
 
 func cleanup() -> void:
 	_system_nodes.clear()
+	_deep_space_resources.clear()
+	selected_deep_space_resource = {}
 	systems_by_id.clear()
 	surface_blueprints_by_body_id.clear()
 	if is_instance_valid(world_env):
@@ -1286,6 +1328,9 @@ func _build_systems_and_lanes() -> void:
 	# Build crisp glowing Star-Lane constellation web (ribbons on galactic plane)
 	_build_star_lanes()
 
+	# Build rich 3D interstellar deep-space resources scattered between the stars
+	_build_deep_space_resources()
+
 	# Refined filigree selection reticle ring
 	_selection_ring = _create_ring_mesh(2.15, 0.056, Color(0.32, 0.98, 0.94, 0.95), 64)
 	_selection_ring.name = "GalaxySelectionRing"
@@ -1348,6 +1393,311 @@ func _build_star_lanes() -> void:
 	_star_lanes_mesh = mi
 
 
+func _build_deep_space_resources() -> void:
+	_deep_space_resources.clear()
+	_deep_space_root = Node3D.new()
+	_deep_space_root.name = "InterstellarDeepSpaceResources"
+	root.add_child(_deep_space_root)
+
+	var catalog := [
+		{
+			"kind": "durantiumAsteroids",
+			"nameDe": "Durantium-Asteroidenfeld",
+			"shortDe": "Durantium",
+			"categoryDe": "Strategisches Erz",
+			"color": Color(0.95, 0.72, 0.34),
+			"strategicYield": 3, "researchYield": 0, "energyYield": 1,
+			"descriptionDe": "Dichtes interstellares Asteroidenfeld voller Durantium-Erz für Raumschiff-Panzerungen und Werften.",
+		},
+		{
+			"kind": "promethionNebula",
+			"nameDe": "Promethion-Nebel",
+			"shortDe": "Promethion",
+			"categoryDe": "Kosmische Gaswolke",
+			"color": Color(0.26, 0.94, 0.74),
+			"strategicYield": 2, "researchYield": 2, "energyYield": 3,
+			"descriptionDe": "Leuchtender smaragdfarbener Plasma-Nebel zwischen den Sternen — wertvoll für Medizin und Antriebstechnik.",
+		},
+		{
+			"kind": "antimatterCloud",
+			"nameDe": "Antimaterie-Anomalie",
+			"shortDe": "Antimaterie",
+			"categoryDe": "Hochenergie-Feld",
+			"color": Color(0.84, 0.36, 1.0),
+			"strategicYield": 1, "researchYield": 2, "energyYield": 4,
+			"descriptionDe": "Pulsierende Antimaterie-Konzentration im Tiefraum — liefert gewaltige Energie für Großprojekte.",
+		},
+		{
+			"kind": "eleriumCrystal",
+			"nameDe": "Elerium-Kristallhaufen",
+			"shortDe": "Elerium",
+			"categoryDe": "Quanten-Kristall",
+			"color": Color(0.32, 0.88, 1.0),
+			"strategicYield": 1, "researchYield": 3, "energyYield": 2,
+			"descriptionDe": "Frei schwebende Quanten-Kristalle mit starker Resonanz — begehrt für Sensorik und Forschung.",
+		},
+		{
+			"kind": "precursorRelic",
+			"nameDe": "Vorläufer-Relikt",
+			"shortDe": "Relikt",
+			"categoryDe": "Uraltes Artefakt",
+			"color": Color(1.0, 0.84, 0.36),
+			"strategicYield": 2, "researchYield": 4, "energyYield": 1,
+			"descriptionDe": "Rätselhaftes Relikt einer vergessenen Zivilisation — birgt uraltes Wissen im interstellaren Raum.",
+		},
+		{
+			"kind": "helium3Cloud",
+			"nameDe": "Helium-3-Gaswolke",
+			"shortDe": "Helium-3",
+			"categoryDe": "Fusions-Treibstoff",
+			"color": Color(1.0, 0.62, 0.30),
+			"strategicYield": 1, "researchYield": 0, "energyYield": 3,
+			"descriptionDe": "Warme, goldschimmernde Gaswolke reich an Helium-3 für effiziente Fusionsreaktoren.",
+		},
+		{
+			"kind": "darkMatterRift",
+			"nameDe": "Dunkle-Materie-Riss",
+			"shortDe": "Dunkle Materie",
+			"categoryDe": "Exotische Anomalie",
+			"color": Color(0.60, 0.44, 1.0),
+			"strategicYield": 0, "researchYield": 3, "energyYield": 3,
+			"descriptionDe": "Seltene Gravitations-Verwerfung zwischen den Spiralarmen — erschließt exotische Physik.",
+		},
+		{
+			"kind": "iceCometCluster",
+			"nameDe": "Kometen-Eisreservoir",
+			"shortDe": "Eiskometen",
+			"categoryDe": "Tiefraum-Wasser",
+			"color": Color(0.64, 0.94, 1.0),
+			"strategicYield": 2, "researchYield": 1, "energyYield": 1,
+			"descriptionDe": "Glitzernder Schwarm aus Wassereis-Kometen und gefrorenen Mineralien im interstellaren Korridor.",
+		},
+	]
+
+	# Shared lightweight meshes for compact VRAM & draw-call budget
+	var rock_mesh := SphereMesh.new()
+	rock_mesh.radius = 0.24
+	rock_mesh.height = 0.36
+	rock_mesh.radial_segments = 8
+	rock_mesh.rings = 5
+
+	var crystal_mesh := PrismMesh.new()
+	crystal_mesh.size = Vector3(0.28, 0.72, 0.28)
+
+	var puff_mesh := SphereMesh.new()
+	puff_mesh.radius = 0.48
+	puff_mesh.height = 0.78
+	puff_mesh.radial_segments = 14
+	puff_mesh.rings = 8
+
+	var relic_mesh := BoxMesh.new()
+	relic_mesh.size = Vector3(0.42, 0.42, 0.42)
+
+	var core_sphere := SphereMesh.new()
+	core_sphere.radius = 0.28
+	core_sphere.height = 0.56
+	core_sphere.radial_segments = 14
+	core_sphere.rings = 8
+
+	var flare_quad := QuadMesh.new()
+	flare_quad.size = Vector2(2.1, 2.1)
+
+	# Collect candidate positions between stars (near star-lane midpoints + spiral-arm pockets)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026129
+	var candidates: Array[Vector3] = []
+
+	var lanes_raw: Variant = galaxy_data.get("starLanes", [])
+	if lanes_raw is Array:
+		for l_var in (lanes_raw as Array):
+			if not (l_var is Dictionary):
+				continue
+			var lane: Dictionary = l_var
+			var a_d: Dictionary = systems_by_id.get(str(lane.get("fromSystemId", "")), {})
+			var b_d: Dictionary = systems_by_id.get(str(lane.get("toSystemId", "")), {})
+			if a_d.is_empty() or b_d.is_empty():
+				continue
+			var p0 := Vector3(float(a_d.get("galaxyX", 0.0)), 0.0, float(a_d.get("galaxyZ", 0.0)))
+			var p1 := Vector3(float(b_d.get("galaxyX", 0.0)), 0.0, float(b_d.get("galaxyZ", 0.0)))
+			if p0.distance_to(p1) < 8.5:
+				continue
+			var mid := p0.lerp(p1, rng.randf_range(0.38, 0.62))
+			var dir := (p1 - p0).normalized()
+			var perp := Vector3(-dir.z, 0.0, dir.x)
+			var offset := perp * rng.randf_range(1.6, 3.0) * (1.0 if rng.randf() > 0.5 else -1.0)
+			candidates.append(mid + offset + Vector3(0.0, rng.randf_range(-0.35, 0.45), 0.0))
+
+	# Add off-lane spiral-arm exploration pockets
+	var g_rad := float(galaxy_data.get("galaxyRadius", 48.0))
+	for _k in range(32):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(11.5, g_rad * 0.86)
+		candidates.append(Vector3(cos(ang) * rad, rng.randf_range(-0.35, 0.45), sin(ang) * rad * 0.70))
+
+	var placed_positions: Array[Vector3] = []
+	var target_count := mini(22, maxi(14, int(round(float(_star_system_count) * 0.6))))
+	var res_idx := 0
+
+	for cand in candidates:
+		if placed_positions.size() >= target_count:
+			break
+		if Vector2(cand.x, cand.z).length() < 9.5:
+			continue
+		var clear := true
+		for sn in _system_nodes:
+			var spos: Vector3 = sn["pos"]
+			if Vector2(cand.x - spos.x, cand.z - spos.z).length() < 4.3:
+				clear = false
+				break
+		if not clear:
+			continue
+		for prev in placed_positions:
+			if Vector2(cand.x - prev.x, cand.z - prev.z).length() < 5.2:
+				clear = false
+				break
+		if not clear:
+			continue
+
+		placed_positions.append(cand)
+		var tpl: Dictionary = catalog[res_idx % catalog.size()]
+		var kind := str(tpl["kind"])
+		var col: Color = tpl["color"]
+		var rid := "deep-res-%02d-%s" % [res_idx + 1, kind]
+		var res_data := tpl.duplicate(true)
+		res_data["id"] = rid
+		res_data["isDeepSpaceResource"] = true
+
+		var node := Node3D.new()
+		node.name = "DeepSpaceRes_%s" % rid
+		node.position = cand
+		_deep_space_root.add_child(node)
+
+		var solid_mat := StandardMaterial3D.new()
+		solid_mat.albedo_color = col
+		solid_mat.emission_enabled = true
+		solid_mat.emission = col
+		solid_mat.emission_energy_multiplier = 0.75 if kind == "durantiumAsteroids" else 1.45
+		solid_mat.roughness = 0.78 if kind == "durantiumAsteroids" else 0.25
+		solid_mat.metallic = 0.55 if (kind == "durantiumAsteroids" or kind == "precursorRelic") else 0.15
+
+		match kind:
+			"durantiumAsteroids":
+				var rock_offsets := [
+					Vector3(0.0, 0.04, 0.0), Vector3(0.46, 0.14, 0.22), Vector3(-0.42, -0.08, 0.30),
+					Vector3(0.20, -0.10, -0.44), Vector3(-0.34, 0.16, -0.32),
+				]
+				for ri in range(rock_offsets.size()):
+					var rmi := MeshInstance3D.new()
+					rmi.mesh = rock_mesh
+					rmi.position = rock_offsets[ri]
+					rmi.scale = Vector3(rng.randf_range(0.75, 1.35), rng.randf_range(0.65, 1.15), rng.randf_range(0.75, 1.30))
+					rmi.rotation = Vector3(rng.randf_range(0.0, TAU), rng.randf_range(0.0, TAU), rng.randf_range(0.0, TAU))
+					rmi.material_override = solid_mat
+					rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					node.add_child(rmi)
+			"eleriumCrystal", "iceCometCluster":
+				var spire_count := 4 if kind == "eleriumCrystal" else 3
+				for ci in range(spire_count):
+					var cmi := MeshInstance3D.new()
+					cmi.mesh = crystal_mesh
+					var cang := float(ci) * (TAU / float(spire_count))
+					cmi.position = Vector3(cos(cang) * 0.28, 0.04 * float(ci % 2), sin(cang) * 0.28)
+					cmi.rotation = Vector3(0.35 * cos(cang), cang, 0.35 * sin(cang))
+					cmi.scale = Vector3.ONE * rng.randf_range(0.78, 1.15)
+					cmi.material_override = solid_mat
+					cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					node.add_child(cmi)
+			"promethionNebula", "helium3Cloud":
+				var neb_mat := StandardMaterial3D.new()
+				neb_mat.albedo_color = Color(col.r, col.g, col.b, 0.34)
+				neb_mat.emission_enabled = true
+				neb_mat.emission = col
+				neb_mat.emission_energy_multiplier = 1.25
+				neb_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				neb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				neb_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+				var puff_pts := [Vector3(0.0, 0.0, 0.0), Vector3(0.45, 0.10, 0.22), Vector3(-0.42, -0.06, 0.26), Vector3(0.12, 0.08, -0.42)]
+				for pi in range(puff_pts.size()):
+					var pmi := MeshInstance3D.new()
+					pmi.mesh = puff_mesh
+					pmi.position = puff_pts[pi]
+					pmi.scale = Vector3(1.25 - float(pi) * 0.14, 0.72, 1.15 - float(pi) * 0.12)
+					pmi.material_override = neb_mat
+					pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					node.add_child(pmi)
+			"precursorRelic":
+				var mon := MeshInstance3D.new()
+				mon.mesh = relic_mesh
+				mon.rotation = Vector3(0.62, 0.45, 0.78)
+				mon.material_override = solid_mat
+				mon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				node.add_child(mon)
+				var r1 := _create_ring_mesh(0.68, 0.036, Color(col.r, col.g, col.b, 0.88), 32)
+				r1.rotation = Vector3(0.48, 0.0, 0.22)
+				node.add_child(r1)
+			_:
+				# antimatterCloud / darkMatterRift
+				var core := MeshInstance3D.new()
+				core.mesh = core_sphere
+				if kind == "darkMatterRift":
+					var dark_mat := StandardMaterial3D.new()
+					dark_mat.albedo_color = Color(0.06, 0.03, 0.14)
+					dark_mat.emission_enabled = true
+					dark_mat.emission = Color(0.32, 0.14, 0.65)
+					dark_mat.emission_energy_multiplier = 0.9
+					core.material_override = dark_mat
+				else:
+					core.material_override = solid_mat
+				core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				node.add_child(core)
+				var ring_a := _create_ring_mesh(0.62, 0.034, Color(col.r, col.g, col.b, 0.85), 32)
+				ring_a.rotation = Vector3(0.55, 0.0, 0.35)
+				node.add_child(ring_a)
+				var ring_b := _create_ring_mesh(0.80, 0.026, Color(col.r, col.g, col.b, 0.55), 32)
+				ring_b.rotation = Vector3(-0.42, 0.65, -0.25)
+				node.add_child(ring_b)
+
+		# Subtle glowing cosmic flare billboard so resources read crisply from Galaxy overview
+		var fmat := ShaderMaterial.new()
+		fmat.shader = load("res://shaders/space_flare_billboard.gdshader")
+		fmat.set_shader_parameter("flare_color", col)
+		fmat.set_shader_parameter("intensity", 0.92 if (kind == "promethionNebula" or kind == "helium3Cloud") else 0.72)
+		fmat.set_shader_parameter("is_wormhole", false)
+		fmat.set_shader_parameter("pulse_phase", float(res_idx) * 0.83)
+		fmat.set_shader_parameter("pulse_speed", 1.15)
+		var halo_mi := MeshInstance3D.new()
+		halo_mi.mesh = flare_quad
+		var halo_s := 1.05 if (kind == "promethionNebula" or kind == "helium3Cloud") else 0.78
+		halo_mi.scale = Vector3.ONE * halo_s
+		halo_mi.material_override = fmat
+		halo_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(halo_mi)
+
+		# Compact, color-tinted 2D badge (shown on medium/close galaxy zoom or when selected!)
+		var rlbl := Label.new()
+		rlbl.text = "◆ " + str(tpl["shortDe"]).to_upper()
+		rlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rlbl.add_theme_font_size_override("font_size", 11)
+		rlbl.add_theme_color_override("font_color", col.lerp(Color.WHITE, 0.30))
+		rlbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.09, 0.95))
+		rlbl.add_theme_constant_override("outline_size", 4)
+		rlbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rlbl.visible = false
+		label_layer.add_child(rlbl)
+
+		_deep_space_resources.append({
+			"data": res_data,
+			"node": node,
+			"pos": cand,
+			"label": rlbl,
+			"halo_mi": halo_mi,
+			"halo_scale": halo_s,
+			"phase": float(res_idx) * 1.17,
+			"spin_speed": rng.randf_range(0.18, 0.45) * (1.0 if (res_idx % 2 == 0) else -1.0),
+		})
+		res_idx += 1
+
+
 func _append_ribbon_quad(st: SurfaceTool, p0: Vector3, p1: Vector3, side: Vector3, col: Color) -> void:
 	var v0 := p0 - side
 	var v1 := p0 + side
@@ -1381,12 +1731,33 @@ func _update_labels() -> void:
 		var sz := ctrl.get_minimum_size()
 		ctrl.position = Vector2(screen_pos.x - sz.x * 0.5, screen_pos.y - sz.y - 6.0)
 
+	var sel_res_id := str(selected_deep_space_resource.get("id", ""))
+	for re in _deep_space_resources:
+		var rlbl: Label = re["label"]
+		var rid := str((re["data"] as Dictionary).get("id", ""))
+		var show_rlbl := (rid == sel_res_id) or (_current_dist < 58.0 and _last_reveal_weight < 0.45)
+		if not show_rlbl:
+			rlbl.visible = false
+			continue
+		var rpos: Vector3 = (re["node"] as Node3D).position + Vector3(0.0, 1.05, 0.0)
+		if cam.is_position_behind(rpos):
+			rlbl.visible = false
+			continue
+		var rsp := cam.unproject_position(rpos)
+		if rsp.x < 12 or rsp.x > vp_rect.size.x - 12 or rsp.y < 54 or rsp.y > vp_rect.size.y - 16:
+			rlbl.visible = false
+			continue
+		rlbl.visible = true
+		var rsz := rlbl.get_minimum_size()
+		rlbl.position = Vector2(rsp.x - rsz.x * 0.5, rsp.y - rsz.y)
+
 
 func _pick_system_at(screen_pos: Vector2) -> void:
 	if cam == null:
 		return
 	var best_px := 34.0
 	var best_id := ""
+	var best_is_resource := false
 	for entry in _system_nodes:
 		var pos: Vector3 = entry["pos"]
 		if cam.is_position_behind(pos):
@@ -1396,8 +1767,23 @@ func _pick_system_at(screen_pos: Vector2) -> void:
 		if d < best_px:
 			best_px = d
 			best_id = str((entry["data"] as Dictionary).get("id", ""))
+			best_is_resource = false
+
+	for re in _deep_space_resources:
+		var rpos: Vector3 = (re["node"] as Node3D).position
+		if cam.is_position_behind(rpos):
+			continue
+		var rsp := cam.unproject_position(rpos)
+		var rd := rsp.distance_to(screen_pos)
+		if rd < best_px:
+			best_px = rd
+			best_id = str((re["data"] as Dictionary).get("id", ""))
+			best_is_resource = true
 
 	if not best_id.is_empty():
+		if best_is_resource:
+			select_deep_space_resource(best_id)
+			return
 		var now_ms := Time.get_ticks_msec()
 		var is_double := (best_id == _last_click_id and (now_ms - _last_click_time_ms) < 420)
 		_last_click_id = best_id

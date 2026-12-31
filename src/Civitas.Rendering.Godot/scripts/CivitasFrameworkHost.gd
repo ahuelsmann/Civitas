@@ -207,6 +207,7 @@ func _ready() -> void:
 	_galaxy_layer.on_zoom_enter_down = Callable(self, "_on_galaxy_zoom_enter_down")
 	_galaxy_layer.on_zoom_enter_surface = Callable(self, "_on_system_zoom_enter_down")
 	_galaxy_layer.on_space_scale_changed = Callable(self, "_on_space_scale_changed")
+	_galaxy_layer.on_deep_space_resource_selected = Callable(self, "_on_galaxy_resource_selected")
 
 	# 3. Build Embedded Planetary System Layer INSIDE Unified Galaxy 3D Space (seamless continuous zoom!)
 	_system_layer = PlanetarySystemLayerScript.new()
@@ -1707,7 +1708,7 @@ func _on_galaxy_system_selected(sys: Dictionary) -> void:
 	if _zoom_hud == null or _active_layer != "galaxy":
 		return
 	if sys.is_empty():
-		_zoom_hud.set_inspector("Galaxie", "Klicke ein Sternensystem oder Wurmloch.", "")
+		_zoom_hud.set_inspector("Galaxie", "Klicke ein Sternensystem, Wurmloch oder eine Weltraumressource.", "")
 		return
 	var s_name := str(sys.get("name", "System"))
 	var spectral := str(sys.get("spectralKind", "yellowG"))
@@ -1717,6 +1718,26 @@ func _on_galaxy_system_selected(sys: Dictionary) -> void:
 		_zoom_hud.set_inspector("WURMLOCH — Tiefraum-Anomalie", desc, "")
 	else:
 		_zoom_hud.set_inspector("%s (%d Planeten)" % [s_name, p_count], desc, "System öffnen")
+
+
+func _on_galaxy_resource_selected(res: Dictionary) -> void:
+	if _zoom_hud == null or _active_layer != "galaxy" or res.is_empty():
+		return
+	var r_name := str(res.get("nameDe", "Weltraumressource"))
+	var r_cat := str(res.get("categoryDe", "Tiefraum-Ressource"))
+	var strat := int(res.get("strategicYield", 0))
+	var sci := int(res.get("researchYield", 0))
+	var eng := int(res.get("energyYield", 0))
+	var yields: Array[String] = []
+	if strat > 0:
+		yields.append("+%d Strategie" % strat)
+	if sci > 0:
+		yields.append("+%d Forschung" % sci)
+	if eng > 0:
+		yields.append("+%d Energie" % eng)
+	var yield_str := " · ".join(yields)
+	var desc := "%s (%s)\n%s" % [r_cat, yield_str, str(res.get("descriptionDe", ""))]
+	_zoom_hud.set_inspector("◆ %s" % r_name, desc, "")
 
 
 func _on_galaxy_system_open(sys: Dictionary) -> void:
