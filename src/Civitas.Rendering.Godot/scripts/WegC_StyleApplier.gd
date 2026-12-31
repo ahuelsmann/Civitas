@@ -745,15 +745,19 @@ func set_season(mode: String, instant: bool = false, cinematic: bool = false) ->
 func set_weather(mode: String, _instant: bool = false) -> void:
 	if _is_mars or _is_moon or _is_europa or _is_titan:
 		_weather_mode = "clear"
-		_apply_weather_state()
 		_apply_tod_state(_current_tod)
+		_apply_weather_state()
 		return
 	var norm := mode.strip_edges().to_lower()
 	if norm != "rain" and norm != "snow" and norm != "storm":
 		norm = "clear"
 	_weather_mode = norm
-	_apply_weather_state()
+	# Apply Time-of-Day FIRST, then Weather SECOND so storm fog, dark tempest sky & mood lighting are NEVER overwritten!
 	_apply_tod_state(_current_tod)
+	_apply_weather_state()
+	if _weather_mode == "storm":
+		# Guarantee an immediate dramatic lightning strike when entering Storm!
+		_lightning_cooldown = 0.0
 
 
 func update(elapsed_time: float, delta: float = 0.016) -> void:
@@ -865,17 +869,18 @@ func update(elapsed_time: float, delta: float = 0.016) -> void:
 			var fl := maxf(0.0, float(cl.get("flash", 0.0)) - dt_step * 3.8)
 			cl["flash"] = fl
 
-			# Allow 3D lightning strikes from dark supercell fronts safely outside Clear-Zones!
-			if is_dark and is_storm_mode and min_clear_ratio > 0.88:
+			# Allow dramatic 3D branching lightning strikes from ANY active dark storm front!
+			if (is_dark or is_storm_mode) and is_storm_mode and min_clear_ratio > 0.35:
 				storm_candidates.append(cl_i)
 
 			var show_this := (not is_clear_mode) or (not is_dark)
-			var eff_darkness := 0.05 if not is_dark else (1.00 if is_storm_mode else (0.68 if _weather_mode == "rain" else 0.34))
+			var eff_darkness := 0.96 if is_storm_mode else (0.05 if not is_dark else (0.72 if _weather_mode == "rain" else 0.36))
 			var puffs: Array = cl["puffs"]
 			for pf in puffs:
 				if show_this:
 					var off: Vector3 = pf["offset"]
-					var sc: Vector3 = pf["scale"] * (0.85 if is_clear_mode else 1.0)
+					var storm_swell := 1.16 if is_storm_mode else (0.85 if is_clear_mode else 1.0)
+					var sc: Vector3 = pf["scale"] * storm_swell
 					_diorama_cloud_mm.set_instance_transform(
 						puff_idx,
 						Transform3D(Basis.IDENTITY.scaled(sc), center + off)
@@ -891,7 +896,7 @@ func update(elapsed_time: float, delta: float = 0.016) -> void:
 				var curt_w: float = cl["curtain_w"]
 				var yaw_c: float = cl["curtain_yaw"]
 				var curt_y := cy - 0.50 - curt_h * 0.5
-				var show_curt := (not is_clear_mode) and (is_dark or _weather_mode == "snow")
+				var show_curt := (not is_clear_mode) and (is_dark or is_storm_mode or _weather_mode == "snow")
 				for co in curt_offsets:
 					var c_off: Vector2 = co
 					if show_curt:
@@ -2248,13 +2253,14 @@ func _spawn_diorama_weather_clouds(parent: Node3D, loader: BlueprintLoader) -> v
 	_aura_world_half_x = maxf(absf(loader.max_x), 48.0) * 1.12
 	_aura_world_half_z = maxf(absf(loader.max_z), 42.0) * 1.12
 
-	# 2 natural, organic Diorama Cloud Fronts (Ömer & Andreas feedback):
-	#   1. Land Weather Front: glides naturally right across the continent with rain/snow/thunderstorm
-	#   2. Flank / Sea Front:  a calm companion bank drifting over the sea / neighbor island flank
+	# 4 cohesive, towering Diorama Supercell Weather Fronts (3 dramatic dark thunderstorm anvil
+	# fronts across the continent & coastline + 1 bright companion cumulus bank that also darkens in Storm!).
 	# As soon as the player zooms in via Zoom-to-Mouse, AURA smoothly disperses clouds from the focus!
 	var front_specs := [
-		{"pos": Vector2(-18.0, -8.0), "is_dark": true,  "span": 38.0, "width": 18.0, "alt": 8.6},
-		{"pos": Vector2(56.0, 22.0),  "is_dark": false, "span": 30.0, "width": 14.0, "alt": 9.2},
+		{"pos": Vector2(-22.0, -14.0), "is_dark": true,  "span": 42.0, "width": 20.0, "alt": 8.8},
+		{"pos": Vector2(22.0, -6.0),   "is_dark": true,  "span": 38.0, "width": 18.0, "alt": 9.4},
+		{"pos": Vector2(-6.0, 22.0),   "is_dark": true,  "span": 36.0, "width": 17.0, "alt": 9.1},
+		{"pos": Vector2(52.0, 24.0),   "is_dark": false, "span": 32.0, "width": 15.0, "alt": 9.6},
 	]
 	if loader.width < 20:
 		for fs in front_specs:
@@ -2397,16 +2403,16 @@ func _spawn_diorama_weather_clouds(parent: Node3D, loader: BlueprintLoader) -> v
 	_diorama_curtain_mmi.visible = false
 	parent.add_child(_diorama_curtain_mmi)
 
-	# 2. Build 5 crisp, thick, multi-branched 3D HDR lightning bolts for dramatic supercell storm strikes
+	# 2. Build 5 vivid, thick, multi-branched 3D HDR lightning bolts for spectacular supercell storm strikes
 	_lightning_mat = StandardMaterial3D.new()
 	_lightning_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_lightning_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_lightning_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_lightning_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_lightning_mat.albedo_color = Color(0.94, 0.96, 1.0, 0.98)
+	_lightning_mat.albedo_color = Color(0.92, 0.98, 1.0, 1.0)
 	_lightning_mat.emission_enabled = true
-	_lightning_mat.emission = Color(0.82, 0.90, 1.0)
-	_lightning_mat.emission_energy_multiplier = 4.6
+	_lightning_mat.emission = Color(0.76, 0.92, 1.0)
+	_lightning_mat.emission_energy_multiplier = 7.5
 
 	_lightning_bolts.clear()
 	for bi in range(5):
@@ -2446,16 +2452,16 @@ func _build_jagged_lightning_mesh(seed_val: int) -> ArrayMesh:
 		)
 		main_pts.append(cur)
 
-	_append_bolt_ribbon(st, main_pts, 0.082)
+	_append_bolt_ribbon(st, main_pts, 0.052)
 
-	# Three crisp side branches for dramatic diorama supercell lightning forks
-	for b_idx in [1, 3, 5]:
+	# Four crisp jagged side branches for dramatic diorama supercell lightning forks
+	for b_idx in [1, 2, 4, 5]:
 		if b_idx < main_pts.size():
 			var start_p: Vector3 = main_pts[b_idx]
-			var side_dir := Vector3(rng.randf_range(-0.22, 0.22), -0.15, rng.randf_range(-0.22, 0.22))
+			var side_dir := Vector3(rng.randf_range(-0.28, 0.28), -0.15, rng.randf_range(-0.28, 0.28))
 			var mid_p := start_p + side_dir
-			var end_p := mid_p + Vector3(side_dir.x * 0.95, -0.17, side_dir.z * 0.95)
-			_append_bolt_ribbon(st, [start_p, mid_p, end_p], 0.042)
+			var end_p := mid_p + Vector3(side_dir.x * 1.05, -0.19, side_dir.z * 1.05)
+			_append_bolt_ribbon(st, [start_p, mid_p, end_p], 0.026)
 
 	return st.commit()
 
@@ -2505,25 +2511,25 @@ func _step_coastal_lightning(delta: float, is_storm_mode: bool, storm_candidates
 	if _lightning_cooldown > 0.0:
 		return
 
-	_lightning_cooldown = _lightning_rng.randf_range(0.95, 2.40)
+	_lightning_cooldown = _lightning_rng.randf_range(0.45, 1.35)
 	for lb in _lightning_bolts:
 		if float(lb["timer"]) <= 0.0:
 			var cl_idx: int = storm_candidates[_lightning_rng.randi_range(0, storm_candidates.size() - 1)]
 			var cl: Dictionary = _diorama_cloud_clusters[cl_idx]
 			var cpos: Vector3 = cl["live_pos"]
 			# Strike from a random offset along the wide supercell front belly!
-			var strike_off := Vector2(_lightning_rng.randf_range(-10.0, 10.0), _lightning_rng.randf_range(-5.0, 5.0))
-			var bolt_h := maxf(cpos.y - 0.15, 5.2)
+			var strike_off := Vector2(_lightning_rng.randf_range(-11.0, 11.0), _lightning_rng.randf_range(-5.5, 5.5))
+			var bolt_h := maxf(cpos.y - 0.15, 5.6)
 			var node: Node3D = lb["node"]
 			node.position = Vector3(cpos.x + strike_off.x, cpos.y - 0.30, cpos.z + strike_off.y)
 			node.rotation = Vector3(0.0, _lightning_rng.randf_range(0.0, TAU), 0.0)
 			node.scale = Vector3(bolt_h, bolt_h, bolt_h)
 			node.visible = true
-			lb["duration"] = _lightning_rng.randf_range(0.24, 0.38)
+			lb["duration"] = _lightning_rng.randf_range(0.42, 0.65)
 			lb["timer"] = lb["duration"]
 			lb["cluster_idx"] = cl_idx
-			cl["flash"] = 2.10
-			_lightning_light_boost = 1.0
+			cl["flash"] = 2.60
+			_lightning_light_boost = 1.25
 			if on_thunder_strike.is_valid():
 				var pan := clampf(node.position.x / maxf(_aura_world_half_x * 0.65, 35.0), -0.75, 0.75)
 				on_thunder_strike.call(_lightning_rng.randf_range(0.70, 1.0), pan)

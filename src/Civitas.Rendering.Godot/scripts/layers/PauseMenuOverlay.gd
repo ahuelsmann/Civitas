@@ -32,6 +32,10 @@ var _slider_zoom: HSlider
 var _lbl_zoom_val: Label
 var _slider_pan: HSlider
 var _lbl_pan_val: Label
+var _slider_min_zoom: HSlider
+var _lbl_min_zoom_val: Label
+var _slider_exit_zoom: HSlider
+var _lbl_exit_zoom_val: Label
 var _slider_volume: HSlider
 var _lbl_volume_val: Label
 var _chk_muted: CheckBox
@@ -208,6 +212,15 @@ func sync_state(state: Dictionary) -> void:
 	var pan_spd := float(state.get("pan_speed", 1.0))
 	_slider_pan.value = pan_spd
 	_lbl_pan_val.text = "%.2f×" % pan_spd
+
+	if _slider_min_zoom:
+		var min_z := float(state.get("surface_min_dist", 28.0))
+		_slider_min_zoom.value = min_z
+		_lbl_min_zoom_val.text = "%.0f m" % min_z
+	if _slider_exit_zoom:
+		var exit_z := float(state.get("surface_exit_dist", 290.0))
+		_slider_exit_zoom.value = exit_z
+		_lbl_exit_zoom_val.text = "%.0f m" % exit_z
 
 	var vol_pct := float(state.get("audio_volume", 50.0))
 	_slider_volume.value = vol_pct
@@ -396,6 +409,20 @@ func _build_settings_view(parent: VBoxContainer) -> void:
 	)
 	_slider_pan = p_res[0]
 	_lbl_pan_val = p_res[1]
+
+	var mz_res := _add_slider_row(_settings_view, "Nahzoom-Grenze (Qualität)", 18.0, 60.0, 2.0, 28.0, func(val: float) -> void:
+		_lbl_min_zoom_val.text = "%.0f m" % val
+		_emit_change("surface_min_dist", val)
+	)
+	_slider_min_zoom = mz_res[0]
+	_lbl_min_zoom_val = mz_res[1]
+
+	var ez_res := _add_slider_row(_settings_view, "Schwelle → Planetensystem", 150.0, 340.0, 10.0, 290.0, func(val: float) -> void:
+		_lbl_exit_zoom_val.text = "%.0f m" % val
+		_emit_change("surface_exit_dist", val)
+	)
+	_slider_exit_zoom = ez_res[0]
+	_lbl_exit_zoom_val = ez_res[1]
 
 	var v_res := _add_slider_row(_settings_view, "Ambient-Lautstärke", 0.0, 100.0, 5.0, 50.0, func(val: float) -> void:
 		_lbl_volume_val.text = "%d%%" % int(roundf(val))

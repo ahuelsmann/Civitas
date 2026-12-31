@@ -54,6 +54,9 @@ var _ui2_top_center_pill: PanelContainer
 var _ui2_top_right_pill: PanelContainer
 var _ui2_dock_panel: PanelContainer
 var _ui2_zoom_rail_panel: PanelContainer
+var _zoom_progress_bar: Control
+var _zoom_progress_norm: float = 0.15
+var _last_drawn_zoom_prog: float = -1.0
 var _btn_rail_galaxy: Button
 var _btn_rail_system: Button
 var _btn_rail_surface: Button
@@ -79,6 +82,13 @@ var _compass_canvas: Control
 var _compass_yaw_rad: float = 0.0
 var _last_drawn_yaw: float = -999.0
 var _last_drawn_uv := Vector2(-1.0, -1.0)
+var _turn_number: int = 1
+var _hourglass_active: bool = false
+var _hourglass_time: float = 0.0
+const HOURGLASS_FLIP_DUR: float = 0.45
+const HOURGLASS_FLOW_DUR: float = 1.80
+const HOURGLASS_FADE_DUR: float = 0.30
+const HOURGLASS_TOTAL_DUR: float = 2.55
 
 var _on_compass_north: Callable
 var _on_zoom_step: Callable
@@ -383,6 +393,17 @@ func show_toast(message: String, duration: float = 2.2) -> void:
 
 
 func update_toast(delta: float) -> void:
+	if _hourglass_active:
+		_hourglass_time += delta
+		if _hourglass_time >= HOURGLASS_TOTAL_DUR:
+			_hourglass_active = false
+			_hourglass_time = 0.0
+			_turn_number += 1
+			if _compass_btn:
+				_compass_btn.tooltip_text = "Runde %d beenden (Linksklick) · Norden ausrichten (Rechtsklick)" % _turn_number
+			show_toast("⏳ Runde %d gestartet" % _turn_number, 2.0)
+		if is_instance_valid(_compass_canvas):
+			_compass_canvas.queue_redraw()
 	if _toast_panel == null or not _toast_panel.visible:
 		return
 	_toast_timer -= delta
@@ -955,6 +976,7 @@ func _build_bottom_right_dock() -> void:
 	_minimap_tex_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_minimap_tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_minimap_tex_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_minimap_tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_minimap_tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mm_holder.add_child(_minimap_tex_rect)
 
@@ -964,15 +986,26 @@ func _build_bottom_right_dock() -> void:
 	_minimap_overlay.draw.connect(_draw_minimap_overlay)
 	mm_holder.add_child(_minimap_overlay)
 
-	# Vertical 3-Zone Zoom-Scale Rail (GAL / SYS / MAP)
+	# Vertical 3-Zone Zoom-Scale Rail + Civitas 1 Live Zoom-Progress Gauge!
 	_ui2_zoom_rail_panel = PanelContainer.new()
 	_ui2_zoom_rail_panel.name = "Ui2ZoomScaleRail"
 	_ui2_zoom_rail_panel.size_flags_vertical = Control.SIZE_SHRINK_END
 	top_br_row.add_child(_ui2_zoom_rail_panel)
 
+	var rail_hb := HBoxContainer.new()
+	rail_hb.add_theme_constant_override("separation", 6)
+	_ui2_zoom_rail_panel.add_child(rail_hb)
+
+	_zoom_progress_bar = Control.new()
+	_zoom_progress_bar.name = "Ui2ZoomProgressGauge"
+	_zoom_progress_bar.custom_minimum_size = Vector2(10, 114)
+	_zoom_progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_zoom_progress_bar.draw.connect(_draw_zoom_progress_bar)
+	rail_hb.add_child(_zoom_progress_bar)
+
 	var rail_vb := VBoxContainer.new()
-	rail_vb.add_theme_constant_override("separation", 4)
-	_ui2_zoom_rail_panel.add_child(rail_vb)
+	rail_vb.add_theme_constant_override("separation", 5)
+	rail_hb.add_child(rail_vb)
 
 	_btn_rail_galaxy = _make_button("GAL", func() -> void: _on_layer_requested.call("galaxy"))
 	_btn_rail_galaxy.tooltip_text = "Ebene 3: Galaxie [F7]"
@@ -1014,11 +1047,13 @@ func _build_bottom_right_dock() -> void:
 	hbox.add_child(_btn_zoom_in)
 	hbox.add_child(_btn_cam_reset)
 
-	# 3. Iconic Civitas 1 Circular Rotating Compass Rose (1-click Align North!)
+	# 3. Iconic Civitas 3 Dual-Function Compass Rose & End-Turn Hourglass Medallion!
+	#    Left-click  -> Runde beenden (flips animated Antique-Brass Hourglass & trickles golden sand!)
+	#    Right-click -> Align Camera North
 	_compass_btn = Button.new()
 	_compass_btn.name = "Ui2CompassRoseButton"
 	_compass_btn.text = ""
-	_compass_btn.tooltip_text = "Kompass — Klick richtet Kamera nach Norden aus"
+	_compass_btn.tooltip_text = "Runde 1 beenden (Linksklick) · Norden ausrichten (Rechtsklick)"
 	_compass_btn.custom_minimum_size = Vector2(64, 64)
 	_compass_btn.focus_mode = Control.FOCUS_NONE
 	_compass_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -1033,7 +1068,14 @@ func _build_bottom_right_dock() -> void:
 	_compass_btn.add_theme_stylebox_override("normal", c_st)
 	_compass_btn.add_theme_stylebox_override("hover", c_hov)
 	_compass_btn.add_theme_stylebox_override("pressed", c_hov)
-	_compass_btn.pressed.connect(func(): if _on_compass_north.is_valid(): _on_compass_north.call())
+	_compass_btn.pressed.connect(_trigger_end_turn_hourglass)
+	_compass_btn.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton:
+			var mb := ev as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+				if _on_compass_north.is_valid():
+					_on_compass_north.call()
+	)
 	row.add_child(_compass_btn)
 
 	_compass_canvas = Control.new()
@@ -1065,28 +1107,199 @@ func rebuild_minimap(loader: RefCounted) -> void:
 	var max_x := -1e9
 	var min_z := 1e9
 	var max_z := -1e9
+	var is_mars: bool = loader.is_mars()
+	var is_moon: bool = loader.is_moon()
+	var is_exo: bool = (_active_planet == "kepler")
+
+	# Populate fast O(1) tile lookup tables for razor-sharp 196x196 cartographic atlas rendering
+	var n_tiles := w * h
+	var tile_cols := PackedColorArray()
+	tile_cols.resize(n_tiles)
+	var tile_elev := PackedFloat32Array()
+	tile_elev.resize(n_tiles)
+	var tile_water := PackedByteArray()
+	tile_water.resize(n_tiles)
+	var tile_river := PackedByteArray()
+	tile_river.resize(n_tiles)
+	var tile_cx := PackedFloat32Array()
+	tile_cx.resize(n_tiles)
+	var tile_cz := PackedFloat32Array()
+	tile_cz.resize(n_tiles)
+
+	var default_ocean := Color(0.10, 0.30, 0.48) if is_exo else Color(0.10, 0.27, 0.48)
+	for i in range(n_tiles):
+		tile_cols[i] = default_ocean
+		tile_elev[i] = 0.0
+		tile_water[i] = 1
+		tile_river[i] = 0
+
 	for t in loader.tiles:
+		var q := clampi(int(t.get("q", 0)), 0, w - 1)
+		var r := clampi(int(t.get("r", 0)), 0, h - 1)
 		var tx := float(t.get("cx", 0.0))
 		var tz := float(t.get("cz", 0.0))
 		min_x = minf(min_x, tx)
 		max_x = maxf(max_x, tx)
 		min_z = minf(min_z, tz)
 		max_z = maxf(max_z, tz)
-	_minimap_world_min = Vector2(min_x - 2.0, min_z - 2.0)
-	_minimap_world_max = Vector2(max_x + 2.0, max_z + 2.0)
-
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	var is_mars: bool = loader.is_mars()
-	var is_moon: bool = loader.is_moon()
-	var is_exo: bool = (_active_planet == "kepler")
-	for t in loader.tiles:
-		var q := clampi(int(t.get("q", 0)), 0, w - 1)
-		var r := clampi(int(t.get("r", 0)), 0, h - 1)
+		var idx := r * w + q
 		var biome := str(t.get("biome", "ocean"))
-		var col := _minimap_biome_color(biome, is_mars, is_moon, is_exo)
-		if bool(t.get("has_river", false)) and not is_mars and not is_moon:
-			col = col.lerp(Color(0.26, 0.68, 0.92), 0.55)
-		img.set_pixel(q, r, col)
+		tile_cols[idx] = _minimap_biome_color(biome, is_mars, is_moon, is_exo)
+		tile_cx[idx] = tx
+		tile_cz[idx] = tz
+		var is_w := (not is_mars) and (not is_moon) and (biome == "ocean" or biome == "deepOcean")
+		tile_water[idx] = 1 if is_w else 0
+		tile_river[idx] = 1 if (bool(t.get("has_river", false)) and not is_mars and not is_moon) else 0
+		var el := float(t.get("elevation", 0.25))
+		if biome == "alpineMountain" or biome == "snowGlacier":
+			el = maxf(el, 0.92)
+		elif biome == "volcanicCaldera" or biome == "basaltCliffs":
+			el = maxf(el, 0.80)
+		elif biome.contains("Hill") or biome.contains("Mesa") or biome.contains("Ridge"):
+			el = maxf(el, 0.56)
+		elif is_w:
+			el = 0.0
+		tile_elev[idx] = el
+
+	var pad := maxf((max_x - min_x) / float(maxi(w, 1)) * 0.65, 1.5)
+	_minimap_world_min = Vector2(min_x - pad, min_z - pad)
+	_minimap_world_max = Vector2(max_x + pad, max_z + pad)
+	var span_x := maxf(_minimap_world_max.x - _minimap_world_min.x, 1.0)
+	var span_z := maxf(_minimap_world_max.y - _minimap_world_min.y, 1.0)
+
+	# Render crisp native 196x196 Hi-Res Cartographer's Atlas (exact 1:1 display pixels -> ZERO blur!)
+	const RES := 196
+	var img := Image.create(RES, RES, false, Image.FORMAT_RGBA8)
+	var land_mask := PackedByteArray()
+	land_mask.resize(RES * RES)
+	var elev_buf := PackedFloat32Array()
+	elev_buf.resize(RES * RES)
+
+	# Pass 1: Crisp Voronoi-Hex biome & elevation rasterization
+	for py in range(RES):
+		var vz := _minimap_world_min.y + (float(py) + 0.5) / float(RES) * span_z
+		var r_est := clampi(int(round(((vz - min_z) / maxf(max_z - min_z, 0.001)) * float(h - 1))), 0, h - 1)
+		var r0 := maxi(0, r_est - 1)
+		var r1 := mini(h - 1, r_est + 1)
+		for px in range(RES):
+			var vx := _minimap_world_min.x + (float(px) + 0.5) / float(RES) * span_x
+			var q_est := clampi(int(round(((vx - min_x) / maxf(max_x - min_x, 0.001)) * float(w - 1))), 0, w - 1)
+			var q0 := maxi(0, q_est - 1)
+			var q1 := mini(w - 1, q_est + 1)
+
+			var best_idx := r_est * w + q_est
+			var best_d2 := 1e18
+			for rr in range(r0, r1 + 1):
+				var row_off := rr * w
+				for qq in range(q0, q1 + 1):
+					var tidx := row_off + qq
+					var dx := vx - tile_cx[tidx]
+					var dz := vz - tile_cz[tidx]
+					var d2 := dx * dx + dz * dz
+					if d2 < best_d2:
+						best_d2 = d2
+						best_idx = tidx
+
+			var pidx := py * RES + px
+			var is_land := 1 if tile_water[best_idx] == 0 else 0
+			land_mask[pidx] = is_land
+			elev_buf[pidx] = tile_elev[best_idx]
+			img.set_pixel(px, py, tile_cols[best_idx])
+
+	# Pass 2: Crisp Cartographic Coastline Ink, Shallow Turquoise Shelf, NW Relief Hillshade & Graticule
+	var ink_coast := Color(0.11, 0.19, 0.27, 1.0)
+	var shelf_col := Color(0.22, 0.62, 0.74, 1.0) if not is_exo else Color(0.18, 0.66, 0.72, 1.0)
+	var deep_sea := Color(0.07, 0.21, 0.39, 1.0) if not is_exo else Color(0.06, 0.24, 0.38, 1.0)
+	var grid_col := Color(0.88, 0.78, 0.56, 1.0)
+
+	for py in range(RES):
+		for px in range(RES):
+			var pidx := py * RES + px
+			var col := img.get_pixel(px, py)
+			var is_land := land_mask[pidx] == 1
+
+			if is_land:
+				# Crisp 1px dark cartographer's ink outline on exact coastline boundary
+				var touches_sea := false
+				if px > 0 and land_mask[pidx - 1] == 0: touches_sea = true
+				elif px < RES - 1 and land_mask[pidx + 1] == 0: touches_sea = true
+				elif py > 0 and land_mask[pidx - RES] == 0: touches_sea = true
+				elif py < RES - 1 and land_mask[pidx + RES] == 0: touches_sea = true
+
+				if touches_sea:
+					col = col.lerp(ink_coast, 0.72)
+				else:
+					# Directional NW topographic relief shading so mountains & plateaus pop crisply!
+					var e_l := elev_buf[pidx - 1] if px > 0 else elev_buf[pidx]
+					var e_r := elev_buf[pidx + 1] if px < RES - 1 else elev_buf[pidx]
+					var e_u := elev_buf[pidx - RES] if py > 0 else elev_buf[pidx]
+					var e_d := elev_buf[pidx + RES] if py < RES - 1 else elev_buf[pidx]
+					var slope := (e_l - e_r) + (e_u - e_d)
+					var shade := clampf(1.0 + slope * 0.55, 0.74, 1.24)
+					col = Color(clampf(col.r * shade, 0.0, 1.0), clampf(col.g * shade, 0.0, 1.0), clampf(col.b * shade, 0.0, 1.0), 1.0)
+			else:
+				# Crisp shallow-water turquoise coastal halo (within 4px of land) + deep-sea bathymetry
+				var near_land := false
+				var mid_land := false
+				for dy in [-2, 0, 2]:
+					var ny := clampi(py + dy, 0, RES - 1)
+					for dx in [-2, 0, 2]:
+						var nx := clampi(px + dx, 0, RES - 1)
+						if land_mask[ny * RES + nx] == 1:
+							near_land = true
+							break
+					if near_land:
+						break
+				if not near_land:
+					for dy in [-5, 0, 5]:
+						var ny := clampi(py + dy, 0, RES - 1)
+						for dx in [-5, 0, 5]:
+							var nx := clampi(px + dx, 0, RES - 1)
+							if land_mask[ny * RES + nx] == 1:
+								mid_land = true
+								break
+						if mid_land:
+							break
+				if near_land:
+					col = col.lerp(shelf_col, 0.62)
+				elif mid_land:
+					col = col.lerp(shelf_col, 0.24)
+				else:
+					col = col.lerp(deep_sea, 0.45)
+
+			# Subtle cartographic lat/lon graticule hairlines every 49px
+			if px == 49 or px == 98 or px == 147 or py == 49 or py == 98 or py == 147:
+				col = col.lerp(grid_col, 0.11)
+			img.set_pixel(px, py, col)
+
+	# Pass 3: Crisp 2px Azure Rivers drawn cleanly between adjacent river tiles
+	if not is_mars and not is_moon:
+		var river_col := Color(0.24, 0.72, 0.96, 1.0)
+		var river_bank := Color(0.12, 0.42, 0.68, 1.0)
+		for r in range(h):
+			for q in range(w):
+				var idx := r * w + q
+				if tile_river[idx] == 0:
+					continue
+				var px0 := clampi(int(round(((tile_cx[idx] - _minimap_world_min.x) / span_x) * float(RES - 1))), 1, RES - 2)
+				var py0 := clampi(int(round(((tile_cz[idx] - _minimap_world_min.y) / span_z) * float(RES - 1))), 1, RES - 2)
+				# Connect to adjacent river tiles with crisp Bresenham line
+				for nr in range(maxi(0, r - 1), mini(h - 1, r + 1) + 1):
+					for nq in range(maxi(0, q - 1), mini(w - 1, q + 1) + 1):
+						var nidx := nr * w + nq
+						if nidx <= idx or tile_river[nidx] == 0:
+							continue
+						var px1 := clampi(int(round(((tile_cx[nidx] - _minimap_world_min.x) / span_x) * float(RES - 1))), 1, RES - 2)
+						var py1 := clampi(int(round(((tile_cz[nidx] - _minimap_world_min.y) / span_z) * float(RES - 1))), 1, RES - 2)
+						var steps := maxi(absi(px1 - px0), absi(py1 - py0))
+						for s in range(steps + 1):
+							var u := float(s) / float(maxi(steps, 1))
+							var rx := clampi(int(round(lerpf(float(px0), float(px1), u))), 1, RES - 2)
+							var ry := clampi(int(round(lerpf(float(py0), float(py1), u))), 1, RES - 2)
+							img.set_pixel(rx, ry, river_col)
+							img.set_pixel(rx + 1, ry, river_bank)
+
+	img.generate_mipmaps()
 	_minimap_tex_rect.texture = ImageTexture.create_from_image(img)
 	if _minimap_overlay:
 		_minimap_overlay.queue_redraw()
@@ -1166,12 +1379,60 @@ func _draw_minimap_overlay() -> void:
 	if not is_instance_valid(_minimap_overlay):
 		return
 	var sz := _minimap_overlay.size
+	# Crisp 1px antique-brass inner frame around the cartographic atlas
+	_minimap_overlay.draw_rect(Rect2(Vector2(0.5, 0.5), sz - Vector2(1.0, 1.0)), Color(0.76, 0.62, 0.34, 0.65), false, 1.0)
 	var pt := Vector2(_minimap_focus_uv.x * sz.x, _minimap_focus_uv.y * sz.y)
-	var box_s := Vector2(28.0, 20.0)
+	var box_s := Vector2(30.0, 22.0)
 	var rect := Rect2(pt - box_s * 0.5, box_s)
-	_minimap_overlay.draw_rect(rect, Color(0.32, 0.96, 0.92, 0.14), true)
-	_minimap_overlay.draw_rect(rect, Color(0.96, 0.86, 0.44, 0.92), false, 1.6)
-	_minimap_overlay.draw_circle(pt, 2.5, Color(0.98, 0.92, 0.56, 0.98))
+	# Crisp dark shadow + razor-sharp ivory-gold viewport frame
+	_minimap_overlay.draw_rect(rect.grow(1.0), Color(0.06, 0.08, 0.12, 0.72), false, 1.5)
+	_minimap_overlay.draw_rect(rect, Color(0.98, 0.92, 0.66, 0.12), true)
+	_minimap_overlay.draw_rect(rect, Color(1.00, 0.92, 0.52, 0.98), false, 1.6)
+	# Subtle crisp center crosshair
+	_minimap_overlay.draw_line(pt - Vector2(4.0, 0.0), pt + Vector2(4.0, 0.0), Color(1.0, 0.96, 0.72, 0.92), 1.2)
+	_minimap_overlay.draw_line(pt - Vector2(0.0, 4.0), pt + Vector2(0.0, 4.0), Color(1.0, 0.96, 0.72, 0.92), 1.2)
+
+
+func update_zoom_progress(norm_01: float) -> void:
+	_zoom_progress_norm = clampf(norm_01, 0.0, 1.0)
+	if absf(_zoom_progress_norm - _last_drawn_zoom_prog) > 0.004 and is_instance_valid(_zoom_progress_bar):
+		_last_drawn_zoom_prog = _zoom_progress_norm
+		_zoom_progress_bar.queue_redraw()
+
+
+func _draw_zoom_progress_bar() -> void:
+	if not is_instance_valid(_zoom_progress_bar):
+		return
+	var sz := _zoom_progress_bar.size
+	var cx := sz.x * 0.5
+	var pad := 4.0
+	var h := maxf(sz.y - pad * 2.0, 10.0)
+	# Track
+	var track_col := Color(0.58, 0.46, 0.28, 0.32) if _is_surface_theme else Color(0.32, 0.46, 0.58, 0.38)
+	_zoom_progress_bar.draw_rect(Rect2(cx - 2.0, pad, 4.0, h), track_col, true)
+	# Zone threshold dividers at 33% (Surface->System) and 66% (System->Galaxy)
+	var tick_col := Color(0.42, 0.30, 0.14, 0.72) if _is_surface_theme else Color(0.76, 0.64, 0.38, 0.72)
+	for frac: float in [0.333, 0.666]:
+		var ty: float = pad + h * (1.0 - frac)
+		_zoom_progress_bar.draw_line(Vector2(cx - 4.5, ty), Vector2(cx + 4.5, ty), tick_col, 1.4)
+	# Live filled progress from bottom (MAP=0.0) upward to top (GAL=1.0)
+	var fill_h := h * _zoom_progress_norm
+	var fill_col := Color(0.76, 0.54, 0.20, 0.96) if _is_surface_theme else Color(0.28, 0.88, 0.86, 0.95)
+	_zoom_progress_bar.draw_rect(Rect2(cx - 2.2, pad + h - fill_h, 4.4, fill_h), fill_col, true)
+	# Glowing marker bead at exact live camera scale!
+	var py := pad + h - fill_h
+	_zoom_progress_bar.draw_circle(Vector2(cx, py), 4.6, fill_col)
+	_zoom_progress_bar.draw_circle(Vector2(cx, py), 2.1, Color(1.0, 0.98, 0.90, 1.0))
+
+
+func _trigger_end_turn_hourglass() -> void:
+	if _hourglass_active:
+		return
+	_hourglass_active = true
+	_hourglass_time = 0.0
+	show_toast("⏳ Runde %d wird abgeschlossen …" % _turn_number, 1.8)
+	if is_instance_valid(_compass_canvas):
+		_compass_canvas.queue_redraw()
 
 
 func _draw_compass_rose() -> void:
@@ -1179,21 +1440,116 @@ func _draw_compass_rose() -> void:
 		return
 	var c := _compass_canvas.size * 0.5
 	var r := minf(c.x, c.y) - 5.0
+
+	# Fade compass smoothly down while the Antique-Brass Hourglass flips & trickles sand!
+	var hg_alpha := 0.0
+	if _hourglass_active:
+		if _hourglass_time < 0.18:
+			hg_alpha = clampf(_hourglass_time / 0.18, 0.0, 1.0)
+		elif _hourglass_time > HOURGLASS_TOTAL_DUR - HOURGLASS_FADE_DUR:
+			hg_alpha = clampf((HOURGLASS_TOTAL_DUR - _hourglass_time) / HOURGLASS_FADE_DUR, 0.0, 1.0)
+		else:
+			hg_alpha = 1.0
+	var comp_alpha := 1.0 - hg_alpha * 0.88
+
 	# Subtle inner brass/teal dial ring
-	_compass_canvas.draw_arc(c, r, 0.0, TAU, 36, Color(0.45, 0.72, 0.76, 0.35), 1.2, true)
-	# Cardinal tick marks rotated by camera yaw so North points toward map North!
-	var north_dir := Vector2(-sin(_compass_yaw_rad), -cos(_compass_yaw_rad))
-	var east_dir := Vector2(cos(_compass_yaw_rad), -sin(_compass_yaw_rad))
-	for d_vec in [east_dir, -east_dir, -north_dir]:
-		_compass_canvas.draw_line(c + d_vec * (r - 4.0), c + d_vec * (r + 1.0), Color(0.68, 0.78, 0.86, 0.55), 1.3, true)
-	# Crimson-Gold North Needle + Slate South Counter-Needle
-	var tip_n := c + north_dir * (r - 2.0)
-	var tip_s := c - north_dir * (r - 5.0)
-	var side_l := c - east_dir * 4.2
-	var side_r := c + east_dir * 4.2
-	_compass_canvas.draw_colored_polygon(PackedVector2Array([tip_n, side_r, side_l]), Color(0.96, 0.34, 0.28, 0.96))
-	_compass_canvas.draw_colored_polygon(PackedVector2Array([tip_s, side_l, side_r]), Color(0.56, 0.66, 0.76, 0.72))
-	_compass_canvas.draw_circle(c, 3.0, Color(0.96, 0.84, 0.44, 1.0))
+	var ring_col := Color(0.68, 0.52, 0.24, 0.42 * comp_alpha) if _is_surface_theme else Color(0.45, 0.72, 0.76, 0.35 * comp_alpha)
+	_compass_canvas.draw_arc(c, r, 0.0, TAU, 36, ring_col, 1.3, true)
+
+	if comp_alpha > 0.05:
+		# Cardinal tick marks rotated by camera yaw so North points toward map North!
+		var north_dir := Vector2(-sin(_compass_yaw_rad), -cos(_compass_yaw_rad))
+		var east_dir := Vector2(cos(_compass_yaw_rad), -sin(_compass_yaw_rad))
+		var tick_col := Color(0.42, 0.32, 0.18, 0.65 * comp_alpha) if _is_surface_theme else Color(0.68, 0.78, 0.86, 0.55 * comp_alpha)
+		for d_vec in [east_dir, -east_dir, -north_dir]:
+			_compass_canvas.draw_line(c + d_vec * (r - 4.0), c + d_vec * (r + 1.0), tick_col, 1.3, true)
+		# Crimson-Gold North Needle + Slate South Counter-Needle
+		var tip_n := c + north_dir * (r - 2.0)
+		var tip_s := c - north_dir * (r - 5.0)
+		var side_l := c - east_dir * 4.2
+		var side_r := c + east_dir * 4.2
+		_compass_canvas.draw_colored_polygon(PackedVector2Array([tip_n, side_r, side_l]), Color(0.88, 0.26, 0.20, 0.96 * comp_alpha))
+		_compass_canvas.draw_colored_polygon(PackedVector2Array([tip_s, side_l, side_r]), Color(0.48, 0.56, 0.64, 0.76 * comp_alpha))
+		_compass_canvas.draw_circle(c, 3.0, Color(0.96, 0.84, 0.44, comp_alpha))
+		# Crisp tiny turn number badge at bottom rim (R1, R2, ...)
+		var fnt := ThemeDB.fallback_font
+		if fnt:
+			var t_str := "R%d" % _turn_number
+			var t_col := Color(0.28, 0.20, 0.10, 0.90 * comp_alpha) if _is_surface_theme else Color(0.94, 0.86, 0.62, 0.92 * comp_alpha)
+			_compass_canvas.draw_string(fnt, Vector2(c.x - 9.0, c.y + r - 1.0), t_str, HORIZONTAL_ALIGNMENT_CENTER, 18.0, 10, t_col)
+
+	# Animated Antique-Brass Hourglass (Sanduhr): flips 180° then golden sand trickles smoothly!
+	if hg_alpha > 0.01:
+		var flip_t := clampf(_hourglass_time / HOURGLASS_FLIP_DUR, 0.0, 1.0)
+		# Smooth ease-out-cubic 180° rotation
+		var ease_flip := 1.0 - pow(1.0 - flip_t, 3.0)
+		var angle := ease_flip * PI
+		var flow_p := clampf((_hourglass_time - HOURGLASS_FLIP_DUR) / HOURGLASS_FLOW_DUR, 0.0, 1.0)
+
+		var xform := Transform2D(angle, c)
+		_compass_canvas.draw_set_transform_matrix(xform)
+
+		var brass := Color(0.76, 0.56, 0.22, hg_alpha)
+		var brass_hi := Color(0.98, 0.86, 0.52, hg_alpha)
+		var glass_bg := Color(0.94, 0.97, 1.00, 0.24 * hg_alpha)
+		var glass_rim := Color(0.86, 0.92, 0.98, 0.78 * hg_alpha)
+		var sand_col := Color(0.92, 0.72, 0.26, 0.96 * hg_alpha)
+		var sand_hi := Color(1.00, 0.90, 0.54, 0.98 * hg_alpha)
+
+		# Glass bulbs (upper & lower triangles meeting at narrow waist)
+		var top_bulb := PackedVector2Array([Vector2(-10.5, -14.0), Vector2(10.5, -14.0), Vector2(1.4, -1.0), Vector2(-1.4, -1.0)])
+		var bot_bulb := PackedVector2Array([Vector2(-1.4, 1.0), Vector2(1.4, 1.0), Vector2(10.5, 14.0), Vector2(-10.5, 14.0)])
+		_compass_canvas.draw_colored_polygon(top_bulb, glass_bg)
+		_compass_canvas.draw_colored_polygon(bot_bulb, glass_bg)
+
+		# During Flip (before 180° completes), sand starts in the bottom bulb (which rotates to the top!)
+		# After Flip (angle == PI), local +Y is visually UP and local -Y is visually DOWN!
+		var top_sand_frac := 1.0 - flow_p
+		var bot_sand_frac := flow_p
+
+		# Upper sand (in local +Y bulb, which sits at the top after the 180° flip!)
+		if top_sand_frac > 0.02:
+			var y_lvl := lerpf(1.5, 13.4, top_sand_frac)
+			var w_lvl := lerpf(1.6, 9.6, top_sand_frac)
+			var upper_sand := PackedVector2Array([
+				Vector2(-1.2, 1.2), Vector2(1.2, 1.2),
+				Vector2(w_lvl, y_lvl), Vector2(-w_lvl, y_lvl)
+			])
+			_compass_canvas.draw_colored_polygon(upper_sand, sand_col)
+
+		# Lower sand mound (in local -Y bulb, which sits at the bottom after the 180° flip!)
+		if bot_sand_frac > 0.02:
+			var h_mound := lerpf(0.0, 11.2, bot_sand_frac)
+			var w_base := lerpf(3.0, 9.8, sqrt(bot_sand_frac))
+			var lower_sand := PackedVector2Array([
+				Vector2(-w_base, -13.6), Vector2(w_base, -13.6),
+				Vector2(0.0, -13.6 + h_mound)
+			])
+			_compass_canvas.draw_colored_polygon(lower_sand, sand_col)
+
+		# Trickling golden sand stream & animated falling sparkle grains (after flip completes!)
+		if flow_p > 0.0 and flow_p < 0.99:
+			var stream_end_y := -13.6 + lerpf(0.0, 10.6, bot_sand_frac)
+			_compass_canvas.draw_line(Vector2(0.0, 1.2), Vector2(0.0, stream_end_y), sand_hi, 1.5, true)
+			for gi in range(4):
+				var g_u := fmod(_hourglass_time * 3.8 + float(gi) * 0.25, 1.0)
+				var gy := lerpf(0.5, stream_end_y, g_u)
+				var gx := sin(_hourglass_time * 14.0 + float(gi) * 2.1) * 0.9
+				_compass_canvas.draw_circle(Vector2(gx, gy), 1.15, sand_hi)
+
+		# Crisp glass outline
+		_compass_canvas.draw_polyline(PackedVector2Array([Vector2(-10.5, -14.0), Vector2(-1.4, -1.0), Vector2(-1.4, 1.0), Vector2(-10.5, 14.0)]), glass_rim, 1.2, true)
+		_compass_canvas.draw_polyline(PackedVector2Array([Vector2(10.5, -14.0), Vector2(1.4, -1.0), Vector2(1.4, 1.0), Vector2(10.5, 14.0)]), glass_rim, 1.2, true)
+
+		# Antique-Brass Top & Bottom Caps + Side Pillars
+		_compass_canvas.draw_rect(Rect2(-13.5, -17.0, 27.0, 3.2), brass, true)
+		_compass_canvas.draw_rect(Rect2(-13.5, 13.8, 27.0, 3.2), brass, true)
+		_compass_canvas.draw_line(Vector2(-13.0, -15.4), Vector2(13.0, -15.4), brass_hi, 1.0, true)
+		_compass_canvas.draw_line(Vector2(-13.0, 15.4), Vector2(13.0, 15.4), brass_hi, 1.0, true)
+		_compass_canvas.draw_line(Vector2(-11.8, -14.0), Vector2(-11.8, 14.0), brass, 1.4, true)
+		_compass_canvas.draw_line(Vector2(11.8, -14.0), Vector2(11.8, 14.0), brass, 1.4, true)
+
+		_compass_canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _apply_ui2_theme(is_surface: bool) -> void:

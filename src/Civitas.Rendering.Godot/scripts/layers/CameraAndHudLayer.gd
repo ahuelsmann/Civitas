@@ -275,6 +275,8 @@ var _pending_exit_up: bool = false
 var _zoom_transition_locked: bool = false
 var _pan_limit_x: float = 36.0
 var _pan_limit_z: float = 32.0
+var _custom_min_dist_override: float = -1.0
+var _custom_exit_up_override: float = -1.0
 var zoom_speed_mult: float = 1.0
 var pan_speed_mult: float = 1.0
 
@@ -329,7 +331,7 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 
 	if loader.width >= 36:
 		_presets = CAMERA_PRESETS_40X40
-		_min_dist = 16.5
+		_min_dist = 28.0
 		_max_dist = 275.0
 		_exit_up_threshold = 290.0
 		_exit_up_target_max = 305.0
@@ -338,7 +340,7 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 		_pan_limit_z = 102.0
 	elif loader.width >= 28:
 		_presets = CAMERA_PRESETS_32X32
-		_min_dist = 16.5
+		_min_dist = 28.0
 		_max_dist = 235.0
 		_exit_up_threshold = 248.0
 		_exit_up_target_max = 260.0
@@ -347,7 +349,7 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 		_pan_limit_z = 78.0
 	elif loader.width >= 20:
 		_presets = CAMERA_PRESETS_24X24
-		_min_dist = 16.0
+		_min_dist = 26.0
 		_max_dist = 185.0
 		_exit_up_threshold = 196.0
 		_exit_up_target_max = 205.0
@@ -356,7 +358,7 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 		_pan_limit_z = 58.0
 	elif loader.width >= 10:
 		_presets = CAMERA_PRESETS_12X12
-		_min_dist = 14.5
+		_min_dist = 22.0
 		_max_dist = 115.0
 		_exit_up_threshold = 122.0
 		_exit_up_target_max = 128.0
@@ -365,13 +367,29 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 		_pan_limit_z = 32.0
 	else:
 		_presets = CAMERA_PRESETS_5X5
-		_min_dist = 6.5
+		_min_dist = 18.0
 		_max_dist = 65.0
 		_exit_up_threshold = 70.0
 		_exit_up_target_max = 74.0
 		_landing_from_system_dist = 54.0
 		_pan_limit_x = 16.0
 		_pan_limit_z = 14.0
+
+	if _custom_min_dist_override > 0.0:
+		apply_custom_zoom_bounds(_custom_min_dist_override, _custom_exit_up_override)
+
+
+func apply_custom_zoom_bounds(min_dist_m: float, exit_up_m: float = -1.0) -> void:
+	_custom_min_dist_override = clampf(min_dist_m, 18.0, 65.0)
+	_min_dist = _custom_min_dist_override
+	if exit_up_m > 0.0:
+		_custom_exit_up_override = clampf(exit_up_m, maxf(_min_dist + 60.0, 140.0), 340.0)
+		_exit_up_threshold = _custom_exit_up_override
+		_max_dist = _exit_up_threshold - 14.0
+		_exit_up_target_max = _exit_up_threshold + 16.0
+		_landing_from_system_dist = clampf(_exit_up_threshold * 0.78, _min_dist + 25.0, _max_dist - 18.0)
+	_target_dist = clampf(_target_dist, _min_dist, _max_dist)
+	_current_dist = clampf(_current_dist, _min_dist, _max_dist)
 
 
 func refresh_hud() -> void:

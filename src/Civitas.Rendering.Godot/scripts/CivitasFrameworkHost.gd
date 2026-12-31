@@ -86,6 +86,8 @@ var _show_pause_menu_arg: bool = false
 var _window_mode: String = "windowed"
 var _zoom_speed_mult: float = 1.0
 var _pan_speed_mult: float = 1.0
+var _surface_min_dist: float = 28.0
+var _surface_exit_dist: float = 290.0
 var _audio_volume_pct: float = 50.0
 var _history: RefCounted
 var _audio: RefCounted
@@ -491,6 +493,20 @@ func _process(delta: float) -> void:
 			_history != null and _history.can_undo(),
 			_history != null and _history.can_redo()
 		)
+		# Continuous 3-Zone Zoom-Progress (0.0=Close Surface -> 0.33=System -> 0.66=Galaxy -> 1.0=Wide Galaxy)
+		var zp := 0.15
+		if _active_layer == "surface" and _cam_hud:
+			var s_pct := clampf((_cam_hud._current_dist - _cam_hud._min_dist) / maxf(_cam_hud._max_dist - _cam_hud._min_dist, 1.0), 0.0, 1.0)
+			zp = s_pct * 0.333
+		elif _galaxy_layer:
+			var gd := float(_galaxy_layer._current_dist)
+			if gd <= GalaxyMapLayerScript.SYSTEM_HUD_THRESHOLD:
+				var sys_t := clampf((gd - GalaxyMapLayerScript.COMFORTABLE_MIN_DIST) / maxf(GalaxyMapLayerScript.SYSTEM_HUD_THRESHOLD - GalaxyMapLayerScript.COMFORTABLE_MIN_DIST, 0.1), 0.0, 1.0)
+				zp = 0.333 + sys_t * 0.333
+			else:
+				var gal_t := clampf((gd - GalaxyMapLayerScript.SYSTEM_HUD_THRESHOLD) / maxf(GalaxyMapLayerScript.COMFORTABLE_MAX_DIST - GalaxyMapLayerScript.SYSTEM_HUD_THRESHOLD, 1.0), 0.0, 1.0)
+				zp = 0.666 + gal_t * 0.334
+		_zoom_hud.update_zoom_progress(zp)
 
 	_smooth_dt_ms = lerpf(_smooth_dt_ms, clampf(dt_ms, 1.0, 200.0), 0.12)
 	_dev_refresh_accum += delta
@@ -887,6 +903,8 @@ func _build_pause_menu_state() -> Dictionary:
 		"has_living_climate": _has_living_climate(),
 		"zoom_speed": _zoom_speed_mult,
 		"pan_speed": _pan_speed_mult,
+		"surface_min_dist": _surface_min_dist,
+		"surface_exit_dist": _surface_exit_dist,
 		"audio_volume": _audio_volume_pct,
 		"audio_muted": _audio.is_muted() if _audio else false,
 		"resources_on": _resource_medallions_enabled,
@@ -949,6 +967,14 @@ func _on_pause_setting_changed(key: String, value: Variant) -> void:
 		"pan_speed":
 			_pan_speed_mult = clampf(float(value), 0.5, 2.0)
 			_apply_camera_speeds()
+		"surface_min_dist":
+			_surface_min_dist = clampf(float(value), 18.0, 60.0)
+			if _cam_hud:
+				_cam_hud.apply_custom_zoom_bounds(_surface_min_dist, _surface_exit_dist)
+		"surface_exit_dist":
+			_surface_exit_dist = clampf(float(value), 150.0, 340.0)
+			if _cam_hud:
+				_cam_hud.apply_custom_zoom_bounds(_surface_min_dist, _surface_exit_dist)
 		"audio_volume":
 			_audio_volume_pct = clampf(float(value), 0.0, 100.0)
 			if _audio:
@@ -987,6 +1013,10 @@ func _reset_user_settings() -> void:
 	_window_mode = "windowed"
 	_zoom_speed_mult = 1.0
 	_pan_speed_mult = 1.0
+	_surface_min_dist = 28.0
+	_surface_exit_dist = 290.0
+	if _cam_hud:
+		_cam_hud.apply_custom_zoom_bounds(_surface_min_dist, _surface_exit_dist)
 	_audio_volume_pct = 50.0
 	_time_auto = true
 	_season_auto = true
@@ -1006,6 +1036,8 @@ func _reset_user_settings() -> void:
 		_yield_overlay.set_medallions_active(true)
 		_yield_overlay.set_enabled(false)
 	_apply_camera_speeds()
+	if _cam_hud:
+		_cam_hud.apply_custom_zoom_bounds(_surface_min_dist, _surface_exit_dist)
 	_apply_window_mode()
 	if _active_style != "tinyglade" and _active_layer == "surface":
 		_apply_surface_style("tinyglade", _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon", _active_planet == "europa", _active_planet == "titan")
@@ -1047,6 +1079,8 @@ func _save_user_settings() -> void:
 		"window_mode": _window_mode,
 		"zoom_speed": _zoom_speed_mult,
 		"pan_speed": _pan_speed_mult,
+		"surface_min_dist": _surface_min_dist,
+		"surface_exit_dist": _surface_exit_dist,
 		"audio_volume": _audio_volume_pct,
 		"audio_muted": _audio.is_muted() if _audio else false,
 		"resources_on": _resource_medallions_enabled,
@@ -1071,6 +1105,8 @@ func _load_user_settings() -> void:
 	_window_mode = str(d.get("window_mode", "windowed"))
 	_zoom_speed_mult = clampf(float(d.get("zoom_speed", 1.0)), 0.5, 2.0)
 	_pan_speed_mult = clampf(float(d.get("pan_speed", 1.0)), 0.5, 2.0)
+	_surface_min_dist = clampf(float(d.get("surface_min_dist", 28.0)), 18.0, 60.0)
+	_surface_exit_dist = clampf(float(d.get("surface_exit_dist", 225.0)), 150.0, 340.0)
 	_audio_volume_pct = clampf(float(d.get("audio_volume", 50.0)), 0.0, 100.0)
 	_resource_medallions_enabled = bool(d.get("resources_on", true))
 	_yield_overlay_enabled = bool(d.get("yields_on", false))
@@ -1086,6 +1122,8 @@ func _load_user_settings() -> void:
 		_yield_overlay.set_medallions_active(_resource_medallions_enabled)
 		_yield_overlay.set_enabled(_yield_overlay_enabled)
 	_apply_camera_speeds()
+	if _cam_hud:
+		_cam_hud.apply_custom_zoom_bounds(_surface_min_dist, _surface_exit_dist)
 	_apply_window_mode()
 
 

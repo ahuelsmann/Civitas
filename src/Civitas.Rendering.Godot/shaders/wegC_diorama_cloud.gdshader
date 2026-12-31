@@ -65,39 +65,48 @@ void vertex() {
 void fragment() {
 	float clear_mask = eval_clear_mask(v_world_pos.xz);
 	float cam_fade = smoothstep(12.0, 24.0, length(CAMERA_POSITION_WORLD - v_world_pos));
-	// Soft rim-feathering so overlapping puff-spheres blend like painterly diorama cotton clouds
+	// Ultra-soft volumetric cotton edge feathering so overlapping puffs fuse seamlessly (ZERO sphere seams!)
 	float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
-	float soft_edge = smoothstep(0.05, 0.56, ndv);
+	float soft_edge = pow(smoothstep(0.08, 0.78, ndv), 1.45);
 
-	float n = vnoise(v_world_pos.xz * 0.36 + vec2(TIME * 0.14 + v_inst_seed * 7.3, v_world_pos.y * 0.4));
-	float up_grad = clamp(v_local_normal.y * 0.54 + 0.50 + (n - 0.5) * 0.24, 0.0, 1.0);
+	// 2-octave world-space billowing FBM cloud turbulence (shared across ALL puffs -> unified supercell mass!)
+	vec2 w_uv = v_world_pos.xz * 0.14 + vec2(TIME * 0.045, TIME * 0.022);
+	float n1 = vnoise(w_uv + vec2(v_world_pos.y * 0.18, 0.0));
+	float n2 = vnoise(w_uv * 2.35 - vec2(TIME * 0.06, v_world_pos.y * 0.35));
+	float fbm = n1 * 0.65 + n2 * 0.35;
+
+	// Unified world-space altitude gradient (instead of per-sphere normal!) so spheres melt into ONE anvil cloud
+	float world_h = clamp((v_world_pos.y - 7.4) / 5.4, 0.0, 1.0);
+	float up_grad = clamp(world_h * 0.72 + v_local_normal.y * 0.18 + (fbm - 0.5) * 0.34, 0.0, 1.0);
 
 	// Blend between bright sunlit coastal cumulus (v_inst_darkness=0) and brooding black-indigo storm fronts (v_inst_darkness=1)
 	vec3 base_c = mix(bright_base_color, cloud_base_color, v_inst_darkness);
 	vec3 top_c = mix(bright_top_color, cloud_top_color, v_inst_darkness);
-	vec3 mid_col = mix(base_c, top_c, 0.44);
-	vec3 col = mix(base_c, mid_col, smoothstep(0.10, 0.52, up_grad));
-	col = mix(col, top_c, smoothstep(0.46, 0.88, up_grad));
+	vec3 mid_col = mix(base_c, top_c, 0.42);
+	vec3 col = mix(base_c, mid_col, smoothstep(0.08, 0.48, up_grad));
+	col = mix(col, top_c, smoothstep(0.45, 0.90, up_grad));
 
-	// Painterly silver-lining rim highlight on upper cloud edges for strong Chiaroscuro silhouette!
-	float rim = pow(1.0 - ndv, 2.2) * smoothstep(0.32, 0.88, up_grad);
-	vec3 rim_col = mix(vec3(1.00, 0.96, 0.88), vec3(0.62, 0.70, 0.88), v_inst_darkness);
-	col += rim_col * rim * mix(0.22, 0.42, v_inst_darkness);
+	// Subtle painterly silver-lining rim highlight on upper anvil crests only
+	float rim = pow(1.0 - ndv, 2.4) * smoothstep(0.48, 0.92, up_grad);
+	vec3 rim_col = mix(vec3(1.00, 0.96, 0.88), vec3(0.68, 0.78, 0.96), v_inst_darkness);
+	col += rim_col * rim * mix(0.18, 0.36, v_inst_darkness);
 
-	// Dramatic internal storm-lantern lightning glow synced with 3D lightning forks
-	float live_flash = v_inst_flash * (0.48 + 0.52 * smoothstep(0.78, 0.06, up_grad));
+	// Dramatic internal storm-lantern lightning glow synced with 3D branching lightning forks
+	float live_flash = v_inst_flash * (0.45 + 0.55 * smoothstep(0.75, 0.05, up_grad)) * (0.65 + 0.55 * fbm);
 	if (lightning_intensity > 0.01 && v_inst_darkness > 0.45) {
-		float cyc = fract(TIME * 0.16 + v_inst_seed * 5.71);
-		float ambient_flash = exp(-pow((cyc - 0.28) * 30.0, 2.0)) * 0.55;
-		float belly = smoothstep(0.70, 0.08, up_grad);
+		float cyc = fract(TIME * 0.22 + v_inst_seed * 5.71);
+		float ambient_flash = exp(-pow((cyc - 0.28) * 24.0, 2.0)) * 0.65;
+		float belly = smoothstep(0.68, 0.08, up_grad);
 		live_flash += ambient_flash * lightning_intensity * (0.35 + 0.65 * belly);
 	}
 	col += lightning_color * live_flash;
 
-	float alpha = soft_edge * cloud_opacity * clear_mask * cam_fade * mix(0.88, 1.0, n);
+	// Wispy FBM alpha erosion breaks up any geometric silhouette into soft watercolor storm mist
+	float wisp = smoothstep(0.18, 0.76, fbm * 0.65 + soft_edge * 0.65);
+	float alpha = soft_edge * wisp * cloud_opacity * clear_mask * cam_fade;
 	if (alpha < 0.012) {
 		discard;
 	}
-	ALBEDO = clamp(col, vec3(0.01), vec3(2.4));
-	ALPHA = clamp(alpha, 0.0, 0.95);
+	ALBEDO = clamp(col, vec3(0.01), vec3(2.6));
+	ALPHA = clamp(alpha, 0.0, 0.86);
 }
