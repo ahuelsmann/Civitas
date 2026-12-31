@@ -91,17 +91,10 @@ void fragment() {
 	arm_col = mix(col_mid_ivory, arm_col, smoothstep(0.14, 0.36, r));
 	arm_col *= (1.0 - dust_lanes * 0.52);
 
-	// Embedded micro-stars glittering along spiral arms
-	vec2 star_cell = floor(rp * 130.0);
-	vec2 star_loc = fract(rp * 130.0) - 0.5;
-	float sr = hash21(star_cell);
-	float micro_star = step(0.945, sr) * exp(-dot(star_loc, star_loc) * 42.0) * (0.35 + 0.65 * arm_ridge) * outer_fade;
-
 	vec3 final_col = vec3(0.0);
 	final_col += col_core_white * core_tight * core_intensity * 1.25;
 	final_col += col_core_gold * core_halo * core_intensity * 0.68;
 	final_col += arm_col * arm_density * mid_disc * 1.28;
-	final_col += vec3(0.84, 0.90, 1.00) * micro_star * 0.85;
 
 	ALBEDO = final_col * outer_fade;
 	ALPHA = clamp(length(final_col) * outer_fade, 0.0, 1.0);
