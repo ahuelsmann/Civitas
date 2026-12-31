@@ -6,6 +6,8 @@ render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
 uniform vec3 flare_color : source_color = vec3(1.0, 0.90, 0.62);
 uniform float intensity = 1.8;
 uniform bool is_wormhole = false;
+uniform float pulse_phase = 0.0;
+uniform float pulse_speed = 1.35;
 
 varying vec2 v_uv;
 
@@ -41,12 +43,14 @@ void fragment() {
 		ALBEDO = col * glow * intensity;
 		ALPHA = clamp(glow, 0.0, 1.0);
 	} else {
-		// Radiant star glow + crisp 4-point diffraction cross
-		float core = exp(-r * r * 26.0);
-		float halo = exp(-r * r * 4.8);
-		float spike_x = exp(-abs(p.y) * 28.0) * exp(-abs(p.x) * 3.4);
-		float spike_y = exp(-abs(p.x) * 28.0) * exp(-abs(p.y) * 3.4);
-		float flare = core * 1.45 + halo * 0.62 + (spike_x + spike_y) * 0.48;
+		// Gently pulsing radiant star glow + subtly breathing 4-point diffraction cross
+		float pulse = 1.0 + 0.16 * sin(TIME * pulse_speed + pulse_phase) + 0.06 * sin(TIME * pulse_speed * 2.13 + pulse_phase * 1.7);
+		float spike_len = 3.4 / clamp(pulse, 0.82, 1.24);
+		float core = exp(-r * r * (26.0 / pulse));
+		float halo = exp(-r * r * (4.8 / pulse));
+		float spike_x = exp(-abs(p.y) * 28.0) * exp(-abs(p.x) * spike_len);
+		float spike_y = exp(-abs(p.x) * 28.0) * exp(-abs(p.y) * spike_len);
+		float flare = (core * 1.45 + halo * 0.64 + (spike_x + spike_y) * (0.48 * pulse)) * pulse;
 		vec3 col = mix(flare_color, vec3(1.0, 0.99, 0.96), clamp(core, 0.0, 1.0));
 		ALBEDO = col * flare * intensity;
 		ALPHA = clamp(flare, 0.0, 1.0);

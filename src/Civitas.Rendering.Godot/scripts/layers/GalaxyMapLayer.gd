@@ -45,6 +45,7 @@ var zoom_speed_mult: float = 1.0
 var pan_speed_mult: float = 1.0
 
 var _system_nodes: Array[Dictionary] = []
+var _anim_time: float = 0.0
 var _selection_ring: MeshInstance3D
 var _star_lanes_mesh: MeshInstance3D
 var star_lanes_enabled: bool = true
@@ -707,6 +708,7 @@ func update(delta: float) -> void:
 	if not _is_active:
 		return
 	_handle_keyboard_pan(delta)
+	_animate_stars(delta)
 	var t := clampf(delta * 8.0, 0.0, 1.0)
 	_current_yaw = lerp_angle(_current_yaw, _target_yaw, t)
 	_current_pitch = lerpf(_current_pitch, _target_pitch, t)
@@ -768,6 +770,33 @@ func _handle_keyboard_pan(delta: float) -> void:
 		_target_yaw -= 1.2 * delta
 	if Input.is_key_pressed(KEY_E):
 		_target_yaw += 1.2 * delta
+
+
+func _animate_stars(delta: float) -> void:
+	_anim_time += delta
+	for entry in _system_nodes:
+		var ph: float = float(entry.get("pulse_phase", 0.0))
+		var spd: float = float(entry.get("pulse_speed", 1.2))
+		var breath := 1.0 + 0.065 * sin(_anim_time * spd + ph) + 0.025 * sin(_anim_time * spd * 2.1 + ph * 1.4)
+		var core_mi: MeshInstance3D = entry.get("core_mi", null)
+		var base_core_s: float = float(entry.get("base_core_scale", 1.0))
+		if is_instance_valid(core_mi):
+			core_mi.scale = Vector3.ONE * (base_core_s * breath)
+			core_mi.rotation.y += delta * 0.18
+		var bin_mi: MeshInstance3D = entry.get("bin_mi", null)
+		if is_instance_valid(bin_mi):
+			var base_bin_s: float = float(entry.get("base_bin_scale", 0.6))
+			var b_breath := 1.0 + 0.075 * sin(_anim_time * (spd * 1.25) + ph + 1.9)
+			bin_mi.scale = Vector3.ONE * (base_bin_s * b_breath)
+			var ang := _anim_time * 0.42 + ph
+			var sep := 0.34
+			if is_instance_valid(core_mi):
+				core_mi.position = Vector3(cos(ang) * sep * 0.8, 0.0, sin(ang) * sep * 0.8)
+			bin_mi.position = Vector3(-cos(ang) * sep, 0.0, -sin(ang) * sep)
+		var flare_mi: MeshInstance3D = entry.get("flare_mi", null)
+		if is_instance_valid(flare_mi):
+			var base_fl_s: float = float(entry.get("base_flare_scale", 1.0))
+			flare_mi.scale = Vector3.ONE * (base_fl_s * (1.0 + 0.11 * sin(_anim_time * spd + ph)))
 
 
 func handle_input(event: InputEvent) -> void:
@@ -973,25 +1002,39 @@ func _build_systems_and_lanes() -> void:
 			node.position = pos
 			root.add_child(node)
 
+			var pulse_phase := float(abs(sid.hash()) % 628) * 0.01
+			var pulse_speed := 0.85 if spectral == "redSupergiant" else (1.75 if spectral == "blueWhiteB" else (1.50 if spectral == "binaryCyanViolet" else 1.18))
+			var core_mi: MeshInstance3D = null
+			var bin_mi: MeshInstance3D = null
+			var base_core_scale := star_r
+			var base_bin_scale := star_r * 0.58
+
 			if not is_wormhole:
 				var is_bin := bool(s.get("isBinary", false)) or (spectral == "binaryCyanViolet")
-				var core_mat := StandardMaterial3D.new()
-				core_mat.albedo_color = star_col.lerp(Color.WHITE, 0.45)
-				core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				var core_mi := MeshInstance3D.new()
+				base_core_scale = star_r * (0.72 if is_bin else 1.0)
+				var core_mat := ShaderMaterial.new()
+				core_mat.shader = load("res://shaders/star_corona_3d.gdshader")
+				core_mat.set_shader_parameter("core_color", star_col.lerp(Color.WHITE, 0.55))
+				core_mat.set_shader_parameter("plasma_color", star_col)
+				core_mat.set_shader_parameter("emission_boost", 1.65)
+				core_mat.set_shader_parameter("pulse_phase", pulse_phase)
+				core_mi = MeshInstance3D.new()
 				core_mi.mesh = sphere_mesh
-				core_mi.scale = Vector3.ONE * (star_r * (0.72 if is_bin else 1.0))
+				core_mi.scale = Vector3.ONE * base_core_scale
 				core_mi.position = Vector3(-0.28, 0.0, 0.0) if is_bin else Vector3.ZERO
 				core_mi.material_override = core_mat
 				core_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				node.add_child(core_mi)
 				if is_bin:
-					var bin_mat := StandardMaterial3D.new()
-					bin_mat.albedo_color = Color(0.88, 0.48, 1.0)
-					bin_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-					var bin_mi := MeshInstance3D.new()
+					var bin_mat := ShaderMaterial.new()
+					bin_mat.shader = load("res://shaders/star_corona_3d.gdshader")
+					bin_mat.set_shader_parameter("core_color", Color(0.96, 0.78, 1.0))
+					bin_mat.set_shader_parameter("plasma_color", Color(0.86, 0.40, 1.0))
+					bin_mat.set_shader_parameter("emission_boost", 1.75)
+					bin_mat.set_shader_parameter("pulse_phase", pulse_phase + 1.9)
+					bin_mi = MeshInstance3D.new()
 					bin_mi.mesh = sphere_mesh
-					bin_mi.scale = Vector3.ONE * (star_r * 0.58)
+					bin_mi.scale = Vector3.ONE * base_bin_scale
 					bin_mi.position = Vector3(0.32, 0.0, 0.14)
 					bin_mi.material_override = bin_mat
 					bin_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1002,10 +1045,13 @@ func _build_systems_and_lanes() -> void:
 			fmat.set_shader_parameter("flare_color", star_col)
 			fmat.set_shader_parameter("intensity", 2.05 if is_wormhole else 1.55)
 			fmat.set_shader_parameter("is_wormhole", is_wormhole)
+			fmat.set_shader_parameter("pulse_phase", pulse_phase)
+			fmat.set_shader_parameter("pulse_speed", pulse_speed)
 
+			var base_flare_scale := 1.28 if is_wormhole else star_r * 0.92
 			var flare_mi := MeshInstance3D.new()
 			flare_mi.mesh = flare_mesh
-			flare_mi.scale = Vector3.ONE * (1.28 if is_wormhole else star_r * 0.92)
+			flare_mi.scale = Vector3.ONE * base_flare_scale
 			flare_mi.material_override = fmat
 			flare_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(flare_mi)
@@ -1050,6 +1096,14 @@ func _build_systems_and_lanes() -> void:
 				"data": s,
 				"pos": pos,
 				"control": vbox,
+				"core_mi": core_mi,
+				"bin_mi": bin_mi,
+				"flare_mi": flare_mi,
+				"base_core_scale": base_core_scale,
+				"base_bin_scale": base_bin_scale,
+				"base_flare_scale": base_flare_scale,
+				"pulse_phase": pulse_phase,
+				"pulse_speed": pulse_speed,
 			})
 
 	# Build crisp glowing Star-Lane constellation web (ribbons on galactic plane)

@@ -6,6 +6,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, unshaded;
 uniform vec3 core_color : source_color = vec3(1.0, 0.96, 0.82);
 uniform vec3 plasma_color : source_color = vec3(1.0, 0.64, 0.18);
 uniform float emission_boost = 2.4;
+uniform float pulse_phase = 0.0;
 
 varying vec3 v_obj_pos;
 
@@ -47,6 +48,7 @@ void fragment() {
 
 	float view_dot = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float limb = pow(view_dot, 0.55);
+	float pulse = 1.0 + 0.10 * sin(TIME * 1.35 + pulse_phase) + 0.04 * sin(TIME * 2.85 + pulse_phase * 1.9);
 	vec3 col = mix(plasma_color, core_color, clamp(limb * 0.72 + gran * 0.38, 0.0, 1.0));
-	ALBEDO = col * emission_boost;
+	ALBEDO = col * emission_boost * pulse;
 }

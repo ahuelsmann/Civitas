@@ -59,7 +59,7 @@ float star_layer(vec3 dir, float scale, float threshold) {
 		hash31(cell + 53.1) - 0.5
 	) * 0.62;
 	float d = length(local - jitter);
-	float sparkle = 0.85 + 0.15 * sin(TIME * (1.5 + rnd * 3.0) + rnd * 40.0);
+	float sparkle = 0.68 + 0.32 * sin(TIME * (1.1 + rnd * 2.4) + rnd * 40.0);
 	float brightness = smoothstep(threshold, 1.0, rnd);
 	return exp(-d * d * 58.0) * brightness * sparkle;
 }
