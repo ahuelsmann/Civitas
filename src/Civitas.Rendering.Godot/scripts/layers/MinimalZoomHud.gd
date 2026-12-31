@@ -48,6 +48,17 @@ var _inspector_body: Label
 var _inspector_pills: HFlowContainer
 var _inspector_action: Button
 
+# Civitas 3 UI 2.0 ("Cartographer's Glass & Antique Brass") Floating Capsules & Dual-Theme
+var _ui2_top_left_pill: PanelContainer
+var _ui2_top_center_pill: PanelContainer
+var _ui2_top_right_pill: PanelContainer
+var _ui2_dock_panel: PanelContainer
+var _ui2_zoom_rail_panel: PanelContainer
+var _btn_rail_galaxy: Button
+var _btn_rail_system: Button
+var _btn_rail_surface: Button
+var _is_surface_theme: bool = true
+
 # Civitas 1 -> UI 2.0 Bottom-Right Dock: Interactive Minimap, Quick-Nav Bar & Live Rotating Compass Rose
 var _bottom_right_box: VBoxContainer
 var _minimap_panel: PanelContainer
@@ -193,11 +204,19 @@ func set_layer_state(
 	_active_season = season_mode
 	_active_weather = weather_mode
 
+	_apply_ui2_theme(layer_key == "surface")
+
 	_apply_tab_style(_tab_surface, layer_key == "surface")
 	_apply_tab_style(_tab_system, layer_key == "system")
 	_apply_tab_style(_tab_galaxy, layer_key == "galaxy")
+	if _btn_rail_surface:
+		_apply_pill_style(_btn_rail_surface, layer_key == "surface")
+		_apply_pill_style(_btn_rail_system, layer_key == "system")
+		_apply_pill_style(_btn_rail_galaxy, layer_key == "galaxy")
 
-	_title_label.text = title_text
+	# Compact, crisp cartouche title (never bloats into neighboring capsules!)
+	var short_title := title_text.replace(" PLANETEN-OBERFLÄCHE (WEG C)", "").replace(" (WEG C)", "").replace(" (LECKERBISSEN)", "")
+	_title_label.text = short_title
 	_surface_tools_box.visible = (layer_key == "surface")
 	if _minimap_panel:
 		_minimap_panel.visible = (layer_key == "surface")
@@ -210,38 +229,41 @@ func set_layer_state(
 	_apply_pill_style(_btn_grid, hex_grid_on)
 	match layer_key:
 		"system":
-			_btn_grid.text = "[G] Bahnen: AN" if hex_grid_on else "[G] Bahnen: AUS"
+			_btn_grid.text = "◎ Bahnen"
+			_btn_grid.tooltip_text = "Umlaufbahnen ein/aus [G]"
 		"galaxy":
-			_btn_grid.text = "[G] Linien: AN" if hex_grid_on else "[G] Linien: AUS"
+			_btn_grid.text = "✦ Linien"
+			_btn_grid.tooltip_text = "Sternenstraßen ein/aus [G]"
 		_:
-			_btn_grid.text = "[G] Gitter: AN" if hex_grid_on else "[G] Gitter: AUS"
+			_btn_grid.text = "⬡ Gitter"
+			_btn_grid.tooltip_text = "Hex-Gitter ein/aus [G]"
 	if _btn_resources:
 		_btn_resources.visible = (layer_key == "surface")
-		_btn_resources.text = "[R] Ress.: AN" if resources_on else "[R] Ress.: AUS"
+		_btn_resources.text = "◆ Ress."
+		_btn_resources.tooltip_text = "Ressourcen-Medaillons ein/aus [R]"
 		_apply_pill_style(_btn_resources, resources_on)
 	if _btn_yields:
 		_btn_yields.visible = (layer_key == "surface")
-		_btn_yields.text = "[Y] Erträge: AN" if yields_on else "[Y] Erträge: AUS"
+		_btn_yields.text = "★ Erträge"
+		_btn_yields.tooltip_text = "Feld-Erträge ein/aus [Y]"
 		_apply_pill_style(_btn_yields, yields_on)
+	if _btn_audio:
+		_btn_audio.text = "♪" if not _audio_muted else "♪×"
+		_btn_audio.tooltip_text = "Audio an/aus [M]"
+		_apply_pill_style(_btn_audio, not _audio_muted)
+	if _btn_menu:
+		_apply_pill_style(_btn_menu, false)
 	_update_time_button(time_mode, time_auto)
 	_update_season_button(season_mode, season_auto)
 	_update_weather_button(weather_mode, weather_auto)
 	if _btn_season:
-		_btn_season.visible = (planet_key != "mars" and planet_key != "moon" and planet_key != "europa" and planet_key != "titan")
+		_btn_season.visible = (layer_key == "surface" and planet_key != "mars" and planet_key != "moon" and planet_key != "europa" and planet_key != "titan")
 	if _btn_weather:
-		_btn_weather.visible = (planet_key != "mars" and planet_key != "moon" and planet_key != "europa" and planet_key != "titan")
+		_btn_weather.visible = (layer_key == "surface" and planet_key != "mars" and planet_key != "moon" and planet_key != "europa" and planet_key != "titan")
 	if _btn_dev:
 		_apply_pill_style(_btn_dev, _dev_visible)
 
-	match layer_key:
-		"surface":
-			_hint_label.visible = false
-		"system":
-			_hint_label.visible = true
-			_hint_label.text = "LMB Orbit · Shift+LMB/MMB/WASD Pan · Scroll Zoom"
-		"galaxy":
-			_hint_label.visible = true
-			_hint_label.text = "LMB Orbit · Shift+LMB/MMB/WASD Pan · Scroll Zoom"
+	_hint_label.visible = false
 
 
 func set_inspector(title_text: String, body_text: String, action_text: String = "") -> void:
@@ -342,7 +364,8 @@ func set_dev_visible(vis: bool) -> void:
 func set_audio_muted(muted: bool) -> void:
 	_audio_muted = muted
 	if _btn_audio:
-		_btn_audio.text = "[M] Audio: AUS" if muted else "[M] Audio: AN"
+		_btn_audio.text = "♪×" if muted else "♪"
+		_btn_audio.tooltip_text = "Audio an/aus [M]"
 		_apply_pill_style(_btn_audio, not muted)
 
 
@@ -495,57 +518,83 @@ func _init_styles() -> void:
 
 
 func _build_top_bar() -> void:
-	var bar := PanelContainer.new()
-	bar.anchor_left = 0.0
-	bar.anchor_top = 0.0
-	bar.anchor_right = 1.0
-	bar.anchor_bottom = 0.0
-	bar.offset_left = 0.0
-	bar.offset_top = 0.0
-	bar.offset_right = 0.0
-	bar.offset_bottom = 46.0
+	# Civitas 3 UI 2.0: Airy Floating Cartographer's Glass Capsules (ZERO full-width bar!)
+	# 1. Top-Left Floating Breadcrumb & World Switcher Capsule
+	_ui2_top_left_pill = PanelContainer.new()
+	_ui2_top_left_pill.name = "Ui2TopLeftBreadcrumb"
+	_ui2_top_left_pill.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_ui2_top_left_pill.offset_left = 14
+	_ui2_top_left_pill.offset_top = 12
+	canvas.add_child(_ui2_top_left_pill)
 
-	var bar_style := StyleBoxFlat.new()
-	bar_style.bg_color = Color(0.04, 0.06, 0.10, 0.84)
-	bar_style.border_color = Color(0.18, 0.64, 0.68, 0.62)
-	bar_style.border_width_bottom = 1
-	bar_style.content_margin_left = 16
-	bar_style.content_margin_right = 16
-	bar_style.content_margin_top = 6
-	bar_style.content_margin_bottom = 6
-	bar.add_theme_stylebox_override("panel", bar_style)
-	canvas.add_child(bar)
+	var left_row := HBoxContainer.new()
+	left_row.add_theme_constant_override("separation", 4)
+	_ui2_top_left_pill.add_child(left_row)
 
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 6)
-	bar.add_child(hbox)
+	_tab_galaxy = _make_button("Galaxie", func() -> void: _on_layer_requested.call("galaxy"))
+	_tab_galaxy.tooltip_text = "Galaxie [F7]"
+	var sep1 := Label.new()
+	sep1.text = "›"
+	sep1.add_theme_color_override("font_color", Color(0.68, 0.54, 0.30, 0.85))
+	_tab_system = _make_button("System", func() -> void: _on_layer_requested.call("system"))
+	_tab_system.tooltip_text = "Planetensystem [F6]"
+	var sep2 := Label.new()
+	sep2.text = "›"
+	sep2.add_theme_color_override("font_color", Color(0.68, 0.54, 0.30, 0.85))
+	_tab_surface = _make_button("Oberfläche", func() -> void: _on_layer_requested.call("surface"))
+	_tab_surface.tooltip_text = "Planeten-Oberfläche [F5]"
 
-	# 3-Layer Zoom Tabs
-	_tab_surface = _make_button("[F5] Oberfläche", func() -> void: _on_layer_requested.call("surface"))
-	_tab_system = _make_button("[F6] Planetensystem", func() -> void: _on_layer_requested.call("system"))
-	_tab_galaxy = _make_button("[F7] Galaxie", func() -> void: _on_layer_requested.call("galaxy"))
-	hbox.add_child(_tab_surface)
-	hbox.add_child(_tab_system)
-	hbox.add_child(_tab_galaxy)
+	left_row.add_child(_tab_galaxy)
+	left_row.add_child(sep1)
+	left_row.add_child(_tab_system)
+	left_row.add_child(sep2)
+	left_row.add_child(_tab_surface)
 
-	# Center active system/planet title
-	_title_label = Label.new()
-	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title_label.add_theme_font_size_override("font_size", 14)
-	_title_label.add_theme_color_override("font_color", Color(0.84, 0.96, 0.98))
-	hbox.add_child(_title_label)
-
-	# Surface-only quick Planet Toggle + [F8] Time-of-Day + [G] Hex Grid toggle
+	# Surface-only quick Planet Switcher nestled cleanly inside the left capsule
 	_surface_tools_box = HBoxContainer.new()
-	_surface_tools_box.add_theme_constant_override("separation", 6)
-	hbox.add_child(_surface_tools_box)
+	_surface_tools_box.add_theme_constant_override("separation", 4)
+	left_row.add_child(_surface_tools_box)
+
+	var vsep := VSeparator.new()
+	vsep.modulate = Color(0.72, 0.56, 0.30, 0.55)
+	_surface_tools_box.add_child(vsep)
 
 	_btn_earth = _make_button("Erde", func() -> void: _on_planet_requested.call("earth"))
 	_btn_moon = _make_button("Mond", func() -> void: _on_planet_requested.call("moon"))
 	_btn_mars = _make_button("Mars", func() -> void: _on_planet_requested.call("mars"))
-	_btn_kepler = _make_button("Kepler-442b", func() -> void: _on_planet_requested.call("kepler"))
+	_btn_kepler = _make_button("Kepler", func() -> void: _on_planet_requested.call("kepler"))
+	_surface_tools_box.add_child(_btn_earth)
+	_surface_tools_box.add_child(_btn_moon)
+	_surface_tools_box.add_child(_btn_mars)
+	_surface_tools_box.add_child(_btn_kepler)
+
+	# 2. Top-Center Floating Cartouche Title Pill
+	_ui2_top_center_pill = PanelContainer.new()
+	_ui2_top_center_pill.name = "Ui2TopCenterTitle"
+	_ui2_top_center_pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_ui2_top_center_pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_ui2_top_center_pill.offset_top = 12
+	canvas.add_child(_ui2_top_center_pill)
+
+	_title_label = Label.new()
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title_label.add_theme_font_size_override("font_size", 13)
+	_ui2_top_center_pill.add_child(_title_label)
+
+	# 3. Top-Right Floating Instrument Cluster (Atmosphere, Lenses, Audio, Dev, Menu)
+	_ui2_top_right_pill = PanelContainer.new()
+	_ui2_top_right_pill.name = "Ui2TopRightInstruments"
+	_ui2_top_right_pill.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_ui2_top_right_pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_ui2_top_right_pill.offset_right = -14
+	_ui2_top_right_pill.offset_top = 12
+	canvas.add_child(_ui2_top_right_pill)
+
+	var right_row := HBoxContainer.new()
+	right_row.add_theme_constant_override("separation", 5)
+	_ui2_top_right_pill.add_child(right_row)
+
 	_btn_time = _make_button("[F8] Tag", func() -> void:
 		if _on_time_cycled.is_valid():
 			_on_time_cycled.call()
@@ -558,61 +607,48 @@ func _build_top_bar() -> void:
 		if _on_weather_cycled.is_valid():
 			_on_weather_cycled.call()
 	)
-	_surface_tools_box.add_child(_btn_earth)
-	_surface_tools_box.add_child(_btn_moon)
-	_surface_tools_box.add_child(_btn_mars)
-	_surface_tools_box.add_child(_btn_kepler)
-	_surface_tools_box.add_child(_btn_time)
-	_surface_tools_box.add_child(_btn_season)
-	_surface_tools_box.add_child(_btn_weather)
+	right_row.add_child(_btn_time)
+	right_row.add_child(_btn_season)
+	right_row.add_child(_btn_weather)
 
-	# Layer-aware [G] overlay toggle (Hex-Gitter / Planetenbahnen / Sternen-Linien)
-	_btn_grid = _make_button("[G] Hex-Gitter: AUS", func() -> void: _on_grid_toggled.call())
-	hbox.add_child(_btn_grid)
+	_btn_grid = _make_button("[G] Gitter", func() -> void: _on_grid_toggled.call())
+	right_row.add_child(_btn_grid)
 
-	# Surface-only [R] Resource Medallions & [Y] Hex Yields toggles
-	_btn_resources = _make_button("[R] Ressourcen: AN", func() -> void:
+	_btn_resources = _make_button("[R] Ress.", func() -> void:
 		if _on_resources_toggled.is_valid():
 			_on_resources_toggled.call()
 	)
-	_apply_pill_style(_btn_resources, _resources_on)
-	hbox.add_child(_btn_resources)
+	right_row.add_child(_btn_resources)
 
-	_btn_yields = _make_button("[Y] Erträge: AUS", func() -> void:
+	_btn_yields = _make_button("[Y] Erträge", func() -> void:
 		if _on_yields_toggled.is_valid():
 			_on_yields_toggled.call()
 	)
-	_apply_pill_style(_btn_yields, _yields_on)
-	hbox.add_child(_btn_yields)
+	right_row.add_child(_btn_yields)
 
-	# Quick [M] Audio mute toggle
-	_btn_audio = _make_button("[M] Audio: AN", func() -> void:
+	_btn_audio = _make_button("[M] Ton", func() -> void:
 		if _on_audio_toggled.is_valid():
 			_on_audio_toggled.call()
 	)
-	_apply_pill_style(_btn_audio, not _audio_muted)
-	hbox.add_child(_btn_audio)
+	right_row.add_child(_btn_audio)
 
-	# Top-right [F12] Dev toggle + [ESC] Menü + minimal 1-line camera controls hint
-	_btn_dev = _make_button("[F12] Dev", func() -> void:
+	_btn_dev = _make_button("[F12]", func() -> void:
 		if _on_dev_toggled.is_valid():
 			_on_dev_toggled.call()
 	)
-	_apply_pill_style(_btn_dev, false)
-	hbox.add_child(_btn_dev)
+	_btn_dev.tooltip_text = "Dev-Telemetrie [F12]"
+	right_row.add_child(_btn_dev)
 
-	_btn_menu = _make_button("[ESC] Menü", func() -> void:
+	_btn_menu = _make_button("☰ Menü", func() -> void:
 		if _on_menu_requested.is_valid():
 			_on_menu_requested.call()
 	)
-	_apply_pill_style(_btn_menu, false)
-	hbox.add_child(_btn_menu)
+	_btn_menu.tooltip_text = "Pausenmenü & Einstellungen [ESC]"
+	right_row.add_child(_btn_menu)
 
 	_hint_label = Label.new()
-	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hint_label.add_theme_font_size_override("font_size", 12)
-	_hint_label.add_theme_color_override("font_color", Color(0.64, 0.78, 0.86, 0.88))
-	hbox.add_child(_hint_label)
+	_hint_label.visible = false
+	right_row.add_child(_hint_label)
 
 
 func _build_inspector_card() -> void:
@@ -781,77 +817,61 @@ func _add_yield_pill(text: String, bg_col: Color, border_col: Color, font_col: C
 func _update_time_button(mode: String, is_auto: bool = false) -> void:
 	if _btn_time == null:
 		return
-	var st := _style_time_day
-	var col := Color(1.00, 0.95, 0.78)
+	var icon := "☀"
 	var name_txt := "Tag"
 	if mode == "sunset":
-		st = _style_time_sunset
-		col = Color(1.00, 0.88, 0.78)
+		icon = "◐"
 		name_txt = "Abend"
 	elif mode == "night":
-		st = _style_time_night
-		col = Color(0.84, 0.94, 1.00)
+		icon = "☾"
 		name_txt = "Nacht"
-	_btn_time.text = ("[F8] Auto: %s" if is_auto else "[F8] %s") % name_txt
-	_btn_time.add_theme_stylebox_override("normal", st)
-	_btn_time.add_theme_stylebox_override("hover", st)
-	_btn_time.add_theme_stylebox_override("pressed", st)
-	_btn_time.add_theme_color_override("font_color", col)
-	_btn_time.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+	_btn_time.text = "%s %s" % [icon, name_txt]
+	_btn_time.tooltip_text = ("Tageszeit: Auto (%s) [F8]" if is_auto else "Tageszeit: %s [F8]") % name_txt
+	_apply_pill_style(_btn_time, false)
 
 
 func _update_season_button(mode: String, is_auto: bool = false) -> void:
 	if _btn_season == null:
 		return
-	var st := _style_season_summer
-	var col := Color(0.96, 0.98, 0.78)
+	var icon := "☀"
 	var name_txt := "Sommer"
 	match mode:
 		"spring":
-			st = _style_season_spring
-			col = Color(0.84, 1.00, 0.88)
+			icon = "✿"
 			name_txt = "Frühling"
 		"autumn":
-			st = _style_season_autumn
-			col = Color(1.00, 0.88, 0.74)
+			icon = "❦"
 			name_txt = "Herbst"
 		"winter":
-			st = _style_season_winter
-			col = Color(0.88, 0.96, 1.00)
+			icon = "❄"
 			name_txt = "Winter"
-	_btn_season.text = ("[F9] Auto: %s" if is_auto else "[F9] %s") % name_txt
-	_btn_season.add_theme_stylebox_override("normal", st)
-	_btn_season.add_theme_stylebox_override("hover", st)
-	_btn_season.add_theme_stylebox_override("pressed", st)
-	_btn_season.add_theme_color_override("font_color", col)
-	_btn_season.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+	_btn_season.text = "%s %s" % [icon, name_txt]
+	_btn_season.tooltip_text = ("Jahreszeit: Auto (%s) [F9]" if is_auto else "Jahreszeit: %s [F9]") % name_txt
+	_apply_pill_style(_btn_season, false)
 
 
 func _update_weather_button(mode: String, is_auto: bool = false) -> void:
 	if _btn_weather == null:
 		return
-	var st := _style_weather_clear
-	var col := Color(0.76, 0.86, 0.94)
+	var icon := "○"
 	var name_txt := "Klar"
+	var is_active := false
 	match mode:
 		"rain":
-			st = _style_weather_active
-			col = Color(0.86, 0.95, 1.00)
+			icon = "☂"
 			name_txt = "Schauer"
+			is_active = true
 		"snow":
-			st = _style_weather_active
-			col = Color(0.92, 0.97, 1.00)
+			icon = "❄"
 			name_txt = "Schnee"
+			is_active = true
 		"storm":
-			st = _style_weather_active
-			col = Color(0.96, 0.90, 1.00)
+			icon = "⚡"
 			name_txt = "Sturm"
-	_btn_weather.text = ("[F10] Auto: %s" if is_auto else "[F10] %s") % name_txt
-	_btn_weather.add_theme_stylebox_override("normal", st)
-	_btn_weather.add_theme_stylebox_override("hover", _style_weather_active)
-	_btn_weather.add_theme_stylebox_override("pressed", _style_weather_active)
-	_btn_weather.add_theme_color_override("font_color", col)
-	_btn_weather.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+			is_active = true
+	_btn_weather.text = "%s %s" % [icon, name_txt]
+	_btn_weather.tooltip_text = ("Wetter: Auto (%s) [F10]" if is_auto else "Wetter: %s [F10]") % name_txt
+	_apply_pill_style(_btn_weather, is_active)
 
 
 func _make_button(label_text: String, cb: Callable) -> Button:
@@ -865,22 +885,30 @@ func _make_button(label_text: String, cb: Callable) -> Button:
 
 func _apply_tab_style(btn: Button, is_active: bool) -> void:
 	var st := _style_tab_active if is_active else _style_tab_idle
-	var col := Color(0.88, 1.0, 0.98) if is_active else Color(0.70, 0.80, 0.88)
+	var col: Color
+	if _is_surface_theme:
+		col = Color(1.0, 0.98, 0.92) if is_active else Color(0.24, 0.19, 0.14)
+	else:
+		col = Color(0.96, 0.98, 0.96) if is_active else Color(0.76, 0.84, 0.90)
 	btn.add_theme_stylebox_override("normal", st)
 	btn.add_theme_stylebox_override("hover", _style_tab_active)
 	btn.add_theme_stylebox_override("pressed", _style_tab_active)
 	btn.add_theme_color_override("font_color", col)
-	btn.add_theme_color_override("font_hover_color", Color(0.96, 1.0, 1.0))
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.98, 0.94))
 
 
 func _apply_pill_style(btn: Button, is_active: bool) -> void:
 	var st := _style_pill_active if is_active else _style_pill_idle
-	var col := Color(0.88, 1.0, 0.98) if is_active else Color(0.72, 0.82, 0.90)
+	var col: Color
+	if _is_surface_theme:
+		col = Color(1.0, 0.98, 0.92) if is_active else Color(0.24, 0.19, 0.14)
+	else:
+		col = Color(0.96, 0.98, 0.96) if is_active else Color(0.76, 0.84, 0.90)
 	btn.add_theme_stylebox_override("normal", st)
 	btn.add_theme_stylebox_override("hover", _style_pill_active)
 	btn.add_theme_stylebox_override("pressed", _style_pill_active)
 	btn.add_theme_color_override("font_color", col)
-	btn.add_theme_color_override("font_hover_color", Color(0.96, 1.0, 1.0))
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.98, 0.94))
 
 
 # ==============================================================================
@@ -900,24 +928,20 @@ func _build_bottom_right_dock() -> void:
 	_bottom_right_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(_bottom_right_box)
 
-	# 1. Interactive Painterly World Minimap (Surface only)
+	# 1. Interactive Painterly World Minimap + Vertical 3-Zone Zoom-Scale Rail
+	var top_br_row := HBoxContainer.new()
+	top_br_row.alignment = BoxContainer.ALIGNMENT_END
+	top_br_row.add_theme_constant_override("separation", 8)
+	top_br_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bottom_right_box.add_child(top_br_row)
+
 	_minimap_panel = PanelContainer.new()
 	_minimap_panel.name = "Ui2WorldMinimap"
 	_minimap_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
-	var mm_style := StyleBoxFlat.new()
-	mm_style.bg_color = Color(0.06, 0.08, 0.12, 0.86)
-	mm_style.border_color = Color(0.32, 0.72, 0.76, 0.58)
-	mm_style.set_border_width_all(1)
-	mm_style.set_corner_radius_all(10)
-	mm_style.content_margin_left = 5
-	mm_style.content_margin_right = 5
-	mm_style.content_margin_top = 5
-	mm_style.content_margin_bottom = 5
-	_minimap_panel.add_theme_stylebox_override("panel", mm_style)
-	_bottom_right_box.add_child(_minimap_panel)
+	top_br_row.add_child(_minimap_panel)
 
 	var mm_holder := Control.new()
-	mm_holder.custom_minimum_size = Vector2(164, 164)
+	mm_holder.custom_minimum_size = Vector2(156, 156)
 	mm_holder.mouse_filter = Control.MOUSE_FILTER_STOP
 	mm_holder.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	mm_holder.gui_input.connect(_on_minimap_gui_input)
@@ -936,6 +960,29 @@ func _build_bottom_right_dock() -> void:
 	_minimap_overlay.draw.connect(_draw_minimap_overlay)
 	mm_holder.add_child(_minimap_overlay)
 
+	# Vertical 3-Zone Zoom-Scale Rail (GAL / SYS / MAP)
+	_ui2_zoom_rail_panel = PanelContainer.new()
+	_ui2_zoom_rail_panel.name = "Ui2ZoomScaleRail"
+	_ui2_zoom_rail_panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	top_br_row.add_child(_ui2_zoom_rail_panel)
+
+	var rail_vb := VBoxContainer.new()
+	rail_vb.add_theme_constant_override("separation", 4)
+	_ui2_zoom_rail_panel.add_child(rail_vb)
+
+	_btn_rail_galaxy = _make_button("GAL", func() -> void: _on_layer_requested.call("galaxy"))
+	_btn_rail_galaxy.tooltip_text = "Ebene 3: Galaxie [F7]"
+	_btn_rail_galaxy.custom_minimum_size = Vector2(40, 26)
+	_btn_rail_system = _make_button("SYS", func() -> void: _on_layer_requested.call("system"))
+	_btn_rail_system.tooltip_text = "Ebene 2: Planetensystem [F6]"
+	_btn_rail_system.custom_minimum_size = Vector2(40, 26)
+	_btn_rail_surface = _make_button("MAP", func() -> void: _on_layer_requested.call("surface"))
+	_btn_rail_surface.tooltip_text = "Ebene 1: Oberfläche [F5]"
+	_btn_rail_surface.custom_minimum_size = Vector2(40, 26)
+	rail_vb.add_child(_btn_rail_galaxy)
+	rail_vb.add_child(_btn_rail_system)
+	rail_vb.add_child(_btn_rail_surface)
+
 	# 2. Compact Quick-Action Dock + Live Rotating Civitas 1 Compass Rose
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
@@ -943,23 +990,13 @@ func _build_bottom_right_dock() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bottom_right_box.add_child(row)
 
-	var bar_panel := PanelContainer.new()
-	var bar_st := StyleBoxFlat.new()
-	bar_st.bg_color = Color(0.06, 0.08, 0.12, 0.84)
-	bar_st.border_color = Color(0.32, 0.72, 0.76, 0.50)
-	bar_st.set_border_width_all(1)
-	bar_st.set_corner_radius_all(10)
-	bar_st.content_margin_left = 6
-	bar_st.content_margin_right = 6
-	bar_st.content_margin_top = 5
-	bar_st.content_margin_bottom = 5
-	bar_panel.add_theme_stylebox_override("panel", bar_st)
-	bar_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(bar_panel)
+	_ui2_dock_panel = PanelContainer.new()
+	_ui2_dock_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_ui2_dock_panel)
 
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 4)
-	bar_panel.add_child(hbox)
+	_ui2_dock_panel.add_child(hbox)
 
 	_btn_undo = _make_dock_icon_btn("↺", "Rückgängig (Strg+Z)", func(): if _on_undo_clicked.is_valid(): _on_undo_clicked.call())
 	_btn_redo = _make_dock_icon_btn("↻", "Wiederholen (Strg+Y)", func(): if _on_redo_clicked.is_valid(): _on_redo_clicked.call())
@@ -1153,3 +1190,93 @@ func _draw_compass_rose() -> void:
 	_compass_canvas.draw_colored_polygon(PackedVector2Array([tip_n, side_r, side_l]), Color(0.96, 0.34, 0.28, 0.96))
 	_compass_canvas.draw_colored_polygon(PackedVector2Array([tip_s, side_l, side_r]), Color(0.56, 0.66, 0.76, 0.72))
 	_compass_canvas.draw_circle(c, 3.0, Color(0.96, 0.84, 0.44, 1.0))
+
+
+func _apply_ui2_theme(is_surface: bool) -> void:
+	_is_surface_theme = is_surface
+
+	# Dual-theme Cartographer's Glass:
+	#   Surface -> Warm Parchment Frosted Glass (#F4ECE0) + Antique Brass (#AD8444) + Espresso Ink (#282018)
+	#   Space   -> Deep Night-Sky Glass (#0C121E) + Antique Gold (#C8A25C) + Starlight Ivory (#F2EDE2)
+	var bg_col := Color(0.95, 0.91, 0.84, 0.86) if is_surface else Color(0.05, 0.08, 0.14, 0.84)
+	var border_col := Color(0.68, 0.52, 0.26, 0.82) if is_surface else Color(0.76, 0.62, 0.36, 0.66)
+	var title_col := Color(0.18, 0.14, 0.10, 0.98) if is_surface else Color(0.94, 0.92, 0.86, 0.98)
+	var body_col := Color(0.28, 0.23, 0.18, 0.92) if is_surface else Color(0.78, 0.84, 0.90, 0.92)
+
+	# Update shared button styles for warm/cold glass harmony
+	if is_surface:
+		_style_tab_active.bg_color = Color(0.74, 0.54, 0.22, 0.94)
+		_style_tab_active.border_color = Color(0.52, 0.36, 0.12, 0.95)
+		_style_tab_idle.bg_color = Color(0.88, 0.83, 0.74, 0.65)
+		_style_tab_idle.border_color = Color(0.68, 0.54, 0.32, 0.45)
+	else:
+		_style_tab_active.bg_color = Color(0.10, 0.32, 0.38, 0.92)
+		_style_tab_active.border_color = Color(0.82, 0.68, 0.40, 0.92)
+		_style_tab_idle.bg_color = Color(0.08, 0.12, 0.18, 0.78)
+		_style_tab_idle.border_color = Color(0.32, 0.44, 0.56, 0.46)
+
+	_style_pill_active.bg_color = _style_tab_active.bg_color
+	_style_pill_active.border_color = _style_tab_active.border_color
+	_style_pill_idle.bg_color = _style_tab_idle.bg_color
+	_style_pill_idle.border_color = _style_tab_idle.border_color
+	_style_tab_active.set_corner_radius_all(8)
+	_style_tab_idle.set_corner_radius_all(8)
+	_style_pill_active.set_corner_radius_all(7)
+	_style_pill_idle.set_corner_radius_all(7)
+
+	var make_glass := func(pad_x: int, pad_y: int, rad: int = 12) -> StyleBoxFlat:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = bg_col
+		sb.border_color = border_col
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(rad)
+		sb.content_margin_left = pad_x
+		sb.content_margin_right = pad_x
+		sb.content_margin_top = pad_y
+		sb.content_margin_bottom = pad_y
+		sb.shadow_color = Color(0.02, 0.03, 0.05, 0.22)
+		sb.shadow_size = 6
+		return sb
+
+	if _ui2_top_left_pill:
+		_ui2_top_left_pill.add_theme_stylebox_override("panel", make_glass.call(10, 6, 12))
+	if _ui2_top_center_pill:
+		_ui2_top_center_pill.add_theme_stylebox_override("panel", make_glass.call(16, 7, 12))
+	if _ui2_top_right_pill:
+		_ui2_top_right_pill.add_theme_stylebox_override("panel", make_glass.call(10, 6, 12))
+	if _inspector_card:
+		_inspector_card.add_theme_stylebox_override("panel", make_glass.call(14, 12, 12))
+	if _minimap_panel:
+		_minimap_panel.add_theme_stylebox_override("panel", make_glass.call(5, 5, 11))
+	if _ui2_dock_panel:
+		_ui2_dock_panel.add_theme_stylebox_override("panel", make_glass.call(6, 5, 11))
+	if _ui2_zoom_rail_panel:
+		_ui2_zoom_rail_panel.add_theme_stylebox_override("panel", make_glass.call(5, 5, 11))
+
+	if _title_label:
+		_title_label.add_theme_color_override("font_color", title_col)
+	if _inspector_title:
+		_inspector_title.add_theme_color_override("font_color", title_col)
+	if _inspector_body:
+		_inspector_body.add_theme_color_override("font_color", body_col)
+	if _inspector_action:
+		_apply_tab_style(_inspector_action, true)
+	if _btn_time:
+		_btn_time.visible = is_surface
+	if _btn_undo:
+		_apply_pill_style(_btn_undo, false)
+		_apply_pill_style(_btn_redo, false)
+		_apply_pill_style(_btn_zoom_out, false)
+		_apply_pill_style(_btn_zoom_in, false)
+		_apply_pill_style(_btn_cam_reset, false)
+	if _compass_btn:
+		var c_st := StyleBoxFlat.new()
+		c_st.bg_color = bg_col
+		c_st.border_color = border_col
+		c_st.set_border_width_all(2)
+		c_st.set_corner_radius_all(26)
+		var c_hov := c_st.duplicate() as StyleBoxFlat
+		c_hov.border_color = Color(0.76, 0.56, 0.22, 0.98) if is_surface else Color(0.38, 0.94, 0.92, 0.95)
+		_compass_btn.add_theme_stylebox_override("normal", c_st)
+		_compass_btn.add_theme_stylebox_override("hover", c_hov)
+		_compass_btn.add_theme_stylebox_override("pressed", c_hov)
