@@ -83,10 +83,14 @@ var _pollen_mmi: MultiMeshInstance3D
 var _pollen_mm: MultiMesh
 var _pollen_seeds: Array[Dictionary] = []
 
-var _firefly_mat: StandardMaterial3D
+var _firefly_mat: ShaderMaterial
 var _firefly_mmi: MultiMeshInstance3D
 var _firefly_mm: MultiMesh
 var _firefly_seeds: Array[Dictionary] = []
+
+var _soaring_birds_mat: ShaderMaterial
+var _soaring_birds_mmi: MultiMeshInstance3D
+var _soaring_birds_mm: MultiMesh
 
 var _petal_mmi: MultiMeshInstance3D
 var _petal_mm: MultiMesh
@@ -619,6 +623,7 @@ func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
 	_spawn_natures_fury_storm_phenomena(parent, loader)
 	_spawn_golden_pollen_motes(parent, loader)
 	_spawn_warm_fireflies(parent, loader)
+	_spawn_civitas1_soaring_birds(parent, loader)
 	_spawn_blossom_petals_and_maple_leaves(parent, loader)
 	_spawn_geyser_steam_and_volcanic_embers(parent, loader)
 	_spawn_fish_water_ripples(parent, loader)
@@ -909,19 +914,7 @@ func update(elapsed_time: float, delta: float = 0.016) -> void:
 			var pulse := sc * (0.78 + 0.28 * sin(elapsed_time * 2.2 + ph * 2.3))
 			_pollen_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * pulse), Vector3(x, y, z)))
 
-	# Warm Glowing Fireflies during Sunset & Night (#124-7)
-	if _firefly_mm and is_instance_valid(_firefly_mmi) and _firefly_mmi.visible:
-		for i in range(_firefly_seeds.size()):
-			var f: Dictionary = _firefly_seeds[i]
-			var base: Vector3 = f["pos"]
-			var ph: float = f["phase"]
-			var spd: float = f["speed"]
-			var sc: float = f["scale"]
-			var x := base.x + sin(elapsed_time * spd + ph) * 0.95 + cos(elapsed_time * spd * 0.45 + ph) * 0.40
-			var y := base.y + sin(elapsed_time * (spd * 1.35) + ph * 1.9) * 0.42
-			var z := base.z + cos(elapsed_time * (spd * 0.82) + ph * 1.3) * 0.95
-			var blink := 0.55 + 0.65 * pow(0.5 + 0.5 * sin(elapsed_time * (2.4 + spd) + ph * 3.1), 1.6)
-			_firefly_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * (sc * blink)), Vector3(x, y, z)))
+	# Warm Glowing Fireflies are now 100% GPU-animated via shaders/civitas1_fireflies.gdshader (0 CPU cost!)
 
 	# Floating Cherry Blossom Petals & Autumn Maple Leaves (#124-7)
 	if _petal_mm and is_instance_valid(_petal_mmi) and _petal_mmi.visible:
@@ -1085,6 +1078,9 @@ func cleanup() -> void:
 	_firefly_mm = null
 	_firefly_mmi = null
 	_firefly_mat = null
+	_soaring_birds_mm = null
+	_soaring_birds_mmi = null
+	_soaring_birds_mat = null
 	_petal_seeds.clear()
 	_petal_mm = null
 	_petal_mmi = null
@@ -2007,9 +2003,13 @@ func _apply_tod_state(st: Dictionary) -> void:
 
 	var firefly_vis := float(st.get("firefly_vis", 0.0))
 	if is_instance_valid(_firefly_mmi):
-		_firefly_mmi.visible = (firefly_vis > 0.05)
+		_firefly_mmi.visible = (_season_mode != "winter")
 	if _firefly_mat:
-		_firefly_mat.emission_energy_multiplier = lerpf(2.2, 4.4, clampf((firefly_vis - 0.5) * 2.0, 0.0, 1.0))
+		# Soft magical shimmer in shaded groves by day (1.65), radiant golden lanterns at sunset & night (5.4)!
+		_firefly_mat.set_shader_parameter("glow_boost", lerpf(1.65, 5.4, clampf(firefly_vis, 0.0, 1.0)))
+
+	if is_instance_valid(_soaring_birds_mmi):
+		_soaring_birds_mmi.visible = (_time_mode != "night" and _weather_mode != "storm")
 
 	var pollen_vis := float(st.get("pollen_vis", 1.0))
 	if is_instance_valid(_pollen_mmi):
@@ -2564,7 +2564,7 @@ func _spawn_golden_pollen_motes(parent: Node3D, loader: BlueprintLoader) -> void
 
 
 func _spawn_warm_fireflies(parent: Node3D, loader: BlueprintLoader) -> void:
-	# Andreas's beloved Warm Glowing Fireflies (#124-7) — golden-amber orbs over meadows, ponds & forests at Sunset & Night!
+	# Original Civitas 1 Warm Glowing Fireflies — 100% GPU-animated MultiMesh (1 draw call, 0 CPU overhead!)
 	if loader == null:
 		return
 	var rng := RandomNumberGenerator.new()
@@ -2575,7 +2575,7 @@ func _spawn_warm_fireflies(parent: Node3D, loader: BlueprintLoader) -> void:
 		var b: String = tile["biome"]
 		if b in [
 			"wildflowerMeadow", "lavenderMeadow", "sunflowerMeadow", "orchardHillside",
-			"crystalPond", "glacialLake", "mistySwamp",
+			"crystalPond", "glacialLake", "mistySwamp", "grassland", "meadow",
 			"oakForest", "birchForest", "mixedForest", "cherryBlossomGrove", "crimsonMapleGrove",
 		]:
 			habitat_tiles.append(tile)
@@ -2583,48 +2583,144 @@ func _spawn_warm_fireflies(parent: Node3D, loader: BlueprintLoader) -> void:
 		return
 
 	var ff_mesh := SphereMesh.new()
-	ff_mesh.radius = 0.095
-	ff_mesh.height = 0.190
+	ff_mesh.radius = 0.115
+	ff_mesh.height = 0.230
 	ff_mesh.radial_segments = 8
 	ff_mesh.rings = 5
 
-	_firefly_mat = StandardMaterial3D.new()
-	_firefly_mat.albedo_color = Color(1.00, 0.88, 0.38, 1.0)
-	_firefly_mat.emission_enabled = true
-	_firefly_mat.emission = Color(1.00, 0.78, 0.22)
-	_firefly_mat.emission_energy_multiplier = 4.4
-	_firefly_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_firefly_mat.disable_fog = true
+	_firefly_mat = ShaderMaterial.new()
+	_firefly_mat.shader = load("res://shaders/civitas1_fireflies.gdshader")
+	_firefly_mat.set_shader_parameter("glow_boost", 5.2 if _time_mode != "day" else 1.65)
 
-	var target_count := 320 if _is_24x24_map else 180
+	var target_count := 380 if _is_24x24_map else 200
 	_firefly_mm = MultiMesh.new()
 	_firefly_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_firefly_mm.use_custom_data = true
 	_firefly_mm.mesh = ff_mesh
 	_firefly_mm.instance_count = target_count
 	_firefly_seeds.clear()
 
 	for i in range(target_count):
 		var tile: Dictionary = habitat_tiles[i % habitat_tiles.size()]
-		var cx := float(tile["cx"]) + rng.randf_range(-2.4, 2.4)
-		var cz := float(tile["cz"]) + rng.randf_range(-2.4, 2.4)
+		var cx := float(tile["cx"]) + rng.randf_range(-2.6, 2.6)
+		var cz := float(tile["cz"]) + rng.randf_range(-2.6, 2.6)
 		var gy := maxf(loader.terrain_height(cx, cz), 0.12)
-		var py := gy + rng.randf_range(0.55, 2.65)
-		var sc := rng.randf_range(0.75, 1.45)
-		_firefly_seeds.append({
-			"pos": Vector3(cx, py, cz),
-			"phase": rng.randf_range(0.0, TAU),
-			"speed": rng.randf_range(0.45, 0.95),
-			"scale": sc,
-		})
-		_firefly_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), Vector3(cx, py, cz)))
+		var py := gy + rng.randf_range(0.65, 2.85)
+		var sc := rng.randf_range(0.80, 1.45)
+		_firefly_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cx, py, cz)))
+		_firefly_mm.set_instance_custom_data(i, Color(
+			rng.randf_range(0.0, TAU),
+			rng.randf_range(0.45, 0.95),
+			sc,
+			rng.randf_range(0.85, 1.55)
+		))
 
 	_firefly_mmi = MultiMeshInstance3D.new()
 	_firefly_mmi.name = "WegC_Fireflies"
 	_firefly_mmi.multimesh = _firefly_mm
 	_firefly_mmi.material_override = _firefly_mat
 	_firefly_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_firefly_mmi.visible = (_time_mode != "day")
+	_firefly_mmi.visible = (_season_mode != "winter")
 	parent.add_child(_firefly_mmi)
+
+
+func _spawn_civitas1_soaring_birds(parent: Node3D, loader: BlueprintLoader) -> void:
+	# Original Civitas 1 Soaring Bird Flocks (ported from WildlifeController.Prototypes.cs + WildlifeShaderFactory.cs)
+	# 100% GPU vertex-animated wing-flapping bursts + thermal gliding in 1 single draw call!
+	if loader == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026119
+
+	var sky_tiles: Array[Dictionary] = []
+	for tile in loader.tiles:
+		var b: String = tile["biome"]
+		if not (b in ["deepOcean", "ocean", "volcano"]):
+			sky_tiles.append(tile)
+	if sky_tiles.is_empty():
+		return
+
+	# Build exact original Civitas 1 swept-wing bird mesh (scaled 4.8x to our Weg C world units)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var s := 4.8
+	var c_body := Color("#2B3542")
+	var c_inner := Color("#4A586B")
+	var c_tip := Color("#909EAE")
+
+	# Sleek fuselage wedge & tail fan
+	var _add_tri := func(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+		var n := (b - a).cross(c - a)
+		n = n.normalized() if n.length_squared() > 1e-6 else Vector3.UP
+		st.set_normal(n); st.set_color(col); st.add_vertex(a * s)
+		st.set_normal(n); st.set_color(col); st.add_vertex(b * s)
+		st.set_normal(n); st.set_color(col); st.add_vertex(c * s)
+
+	# Fuselage top + keel
+	_add_tri.call(Vector3(0.0, 0.012, -0.060), Vector3(-0.020, 0.0, 0.030), Vector3(0.020, 0.0, 0.030), c_body)
+	_add_tri.call(Vector3(0.0, -0.012, -0.052), Vector3(0.020, 0.0, 0.030), Vector3(-0.020, 0.0, 0.030), c_body)
+	# Tail fan
+	_add_tri.call(Vector3(-0.030, 0.006, 0.078), Vector3(0.030, 0.006, 0.078), Vector3(0.0, 0.002, 0.022), c_inner)
+	# Left swept wing (inner + outer tip)
+	_add_tri.call(Vector3(-0.016, 0.005, -0.028), Vector3(-0.180, 0.015, 0.030), Vector3(-0.016, 0.005, 0.034), c_inner)
+	_add_tri.call(Vector3(-0.016, 0.005, -0.028), Vector3(-0.140, 0.011, -0.020), Vector3(-0.180, 0.015, 0.030), c_tip)
+	# Right swept wing (inner + outer tip)
+	_add_tri.call(Vector3(0.016, 0.005, -0.028), Vector3(0.016, 0.005, 0.034), Vector3(0.180, 0.015, 0.030), c_inner)
+	_add_tri.call(Vector3(0.016, 0.005, -0.028), Vector3(0.180, 0.015, 0.030), Vector3(0.140, 0.011, -0.020), c_tip)
+
+	var bird_mesh := st.commit()
+
+	_soaring_birds_mat = ShaderMaterial.new()
+	_soaring_birds_mat.shader = load("res://shaders/civitas1_soaring_bird.gdshader")
+
+	var flock_count := 16 if _is_24x24_map else 9
+	var birds: Array[Dictionary] = []
+	for fi in range(flock_count):
+		var tile: Dictionary = sky_tiles[rng.randi_range(0, sky_tiles.size() - 1)]
+		var base_x := float(tile["cx"])
+		var base_z := float(tile["cz"])
+		var gy := maxf(loader.terrain_height(base_x, base_z), 0.5)
+		var base_y := gy + rng.randf_range(7.8, 13.8)
+		var flock_phase := rng.randf_range(0.0, TAU)
+		var flock_orbit := rng.randf_range(3.2, 6.4)
+		var flock_size := rng.randi_range(3, 5)
+		for bi in range(flock_size):
+			# V-formation spacing inside the soaring flock
+			var wing_idx := float(bi) - float(flock_size - 1) * 0.5
+			var off := Vector3(wing_idx * 1.45, absf(wing_idx) * 0.18 + rng.randf_range(-0.25, 0.25), absf(wing_idx) * 1.15)
+			birds.append({
+				"pos": Vector3(base_x, base_y, base_z) + off,
+				"scale": rng.randf_range(0.86, 1.18),
+				"phase": flock_phase + float(bi) * 0.32,
+				"flap_speed": rng.randf_range(4.4, 5.8),
+				"glide_amp": rng.randf_range(0.32, 0.58),
+				"orbit_r": flock_orbit + float(bi) * 0.28,
+			})
+
+	_soaring_birds_mm = MultiMesh.new()
+	_soaring_birds_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_soaring_birds_mm.use_custom_data = true
+	_soaring_birds_mm.mesh = bird_mesh
+	_soaring_birds_mm.instance_count = birds.size()
+
+	for i in range(birds.size()):
+		var b_entry: Dictionary = birds[i]
+		var sc: float = float(b_entry["scale"])
+		_soaring_birds_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), b_entry["pos"]))
+		_soaring_birds_mm.set_instance_custom_data(i, Color(
+			float(b_entry["phase"]),
+			float(b_entry["flap_speed"]),
+			float(b_entry["glide_amp"]),
+			float(b_entry["orbit_r"])
+		))
+
+	_soaring_birds_mmi = MultiMeshInstance3D.new()
+	_soaring_birds_mmi.name = "WegC_Civitas1SoaringBirds"
+	_soaring_birds_mmi.multimesh = _soaring_birds_mm
+	_soaring_birds_mmi.material_override = _soaring_birds_mat
+	_soaring_birds_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_soaring_birds_mmi.visible = (_time_mode != "night" and _weather_mode != "storm")
+	parent.add_child(_soaring_birds_mmi)
 
 
 func _spawn_blossom_petals_and_maple_leaves(parent: Node3D, loader: BlueprintLoader) -> void:
