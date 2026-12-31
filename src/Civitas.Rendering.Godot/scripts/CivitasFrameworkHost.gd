@@ -33,7 +33,8 @@ const ExoplanetIdentityGeneratorScript := preload("res://scripts/layers/Exoplane
 
 const SETTINGS_FILE_PATH := "user://civitas3_settings.json"
 
-const DEFAULT_BLUEPRINT_EARTH := "res://data/showcase_32x32_wegC.json"
+const DEFAULT_BLUEPRINT_EARTH := "res://data/showcase_40x40_wegC.json"
+const DEFAULT_BLUEPRINT_EARTH_32 := "res://data/showcase_32x32_wegC.json"
 const DEFAULT_BLUEPRINT_EARTH_24 := "res://data/showcase_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_EARTH_12 := "res://data/showcase_12x12_wegC.json"
 const DEFAULT_BLUEPRINT_EARTH_5 := "res://data/showcase_5x5_wegC.json"
@@ -43,7 +44,7 @@ const DEFAULT_BLUEPRINT_TITAN := "res://data/titan_12x12_wegC.json"
 const DEFAULT_BLUEPRINT_MARS := "res://data/mars_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_KEPLER := "res://data/exoplanet_24x24_wegC.json"
 const DEFAULT_BLUEPRINT_KEPLER_12 := "res://data/exoplanet_12x12_wegC.json"
-const DEFAULT_BLUEPRINT_LECKERBISSEN := "res://data/showcase_32x32_leckerbissen.json"
+const DEFAULT_BLUEPRINT_LECKERBISSEN := "res://data/showcase_40x40_leckerbissen.json"
 
 const WARMUP_FRAMES := 16
 const SAMPLE_FRAMES := 24
@@ -1179,14 +1180,15 @@ func _refresh_dev_panel() -> void:
 	var weather_lbl := "Deaktiviert (%s)" % non_living_name
 	if has_living_climate:
 		var w_cur_lbl := _format_weather_label(_active_weather)
+		var aura_tag: String = _wegC.get_aura_status_summary() if (_wegC and _active_style == "tinyglade") else "AURA"
 		if _weather_auto and not _auto_quit and not _test_zoom_transitions:
 			var w_rem := maxf(0.0, AUTO_WEATHER_DURATION - _weather_cycle_elapsed)
 			var pattern: Array = AUTO_WEATHER_PATTERNS.get(_active_season, ["clear"])
 			var next_idx := (_weather_cycle_idx + 1) % maxi(pattern.size(), 1)
 			var next_w := _get_auto_weather_for_season(_active_season, next_idx)
-			weather_lbl = "Auto: %s (→ %s in %s)" % [w_cur_lbl, _format_weather_label(next_w), _format_countdown(w_rem)]
+			weather_lbl = "%s · Auto: %s (→ %s in %s)" % [aura_tag, w_cur_lbl, _format_weather_label(next_w), _format_countdown(w_rem)]
 		else:
-			weather_lbl = "%s (Manuell)" % w_cur_lbl
+			weather_lbl = "%s · %s (Manuell)" % [aura_tag, w_cur_lbl]
 
 	var trans_lbl := _format_transition_status(surf_z, sys_z, gal_z)
 	var universe_line: String = _galaxy_layer.get_hardware_telemetry_line() if _galaxy_layer else ""

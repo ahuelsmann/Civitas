@@ -445,7 +445,7 @@ func get_style_profile_for(style_key: String) -> Dictionary:
 	if _style_profiles_cache.has(key):
 		return _style_profiles_cache[key]
 
-	var size_tag := "32x32" if width >= 28 else ("24x24" if width >= 20 else ("12x12" if width >= 10 else "5x5"))
+	var size_tag := "40x40" if width >= 36 else ("32x32" if width >= 28 else ("24x24" if width >= 20 else ("12x12" if width >= 10 else "5x5")))
 	var suffix := "wegC" if key == "tinyglade" else "leckerbissen"
 	var sibling_path := "res://data/showcase_%s_%s.json" % [size_tag, suffix]
 	var raw_text := FileAccess.get_file_as_string(sibling_path)

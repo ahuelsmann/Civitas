@@ -6,6 +6,39 @@ const BlueprintLoader := preload("res://scripts/layers/BlueprintLoader.gd")
 # + [G] subtle land-only Hex Grid toggle + [H] HUD toggle + [F1/F2] live style HUD refresh
 # + Left-Click Hex Selection Ring & Bilingual German/English HUD reading directly from C# Blueprint!
 
+const CAMERA_PRESETS_40X40 := {
+	"hero": {
+		"label": "1: 40x40 Grand Continent & Wide Meadows (46 deg Startup Vista)",
+		"pos": Vector3(-30.0, 80.0, 76.0),
+		"target": Vector3(-22.0, 0.0, -4.0),
+		"fov": 38.5,
+	},
+	"wide": {
+		"label": "2: Full 40x40 Earth — Grand Main Continent & Separate Eastern Neighbor Island (1,600 Hexes)",
+		"pos": Vector3(-68.0, 122.0, 158.0),
+		"target": Vector3(6.0, 1.0, 4.0),
+		"fov": 40.5,
+	},
+	"alpine": {
+		"label": "3: Northern Alpine Range, Glacial Lakes & Pine Taiga",
+		"pos": Vector3(-44.0, 22.0, -18.0),
+		"target": Vector3(-24.0, 3.5, -62.0),
+		"fov": 35.5,
+	},
+	"close": {
+		"label": "4: Wide Contiguous Horse Pastures & Open Green Meadows",
+		"pos": Vector3(-42.0, 14.5, 22.0),
+		"target": Vector3(-28.0, 0.5, -4.0),
+		"fov": 35.5,
+	},
+	"south": {
+		"label": "5: Eastern Sea Strait & Separate Neighbor Island (Volcano, Bay & Vineyards)",
+		"pos": Vector3(36.0, 38.0, 72.0),
+		"target": Vector3(66.0, 1.2, 10.0),
+		"fov": 37.5,
+	},
+}
+
 const CAMERA_PRESETS_32X32 := {
 	"hero": {
 		"label": "1: 32x32 4X Strategy Overview (46 deg Startup Vista — Alpine Peaks, 4 Rivers, Heartland & Inland Sea)",
@@ -294,7 +327,16 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 	_loader = loader
 	_terrain_mat = terrain_mat
 
-	if loader.width >= 28:
+	if loader.width >= 36:
+		_presets = CAMERA_PRESETS_40X40
+		_min_dist = 8.0
+		_max_dist = 275.0
+		_exit_up_threshold = 290.0
+		_exit_up_target_max = 305.0
+		_landing_from_system_dist = 225.0
+		_pan_limit_x = 118.0
+		_pan_limit_z = 102.0
+	elif loader.width >= 28:
 		_presets = CAMERA_PRESETS_32X32
 		_min_dist = 8.0
 		_max_dist = 235.0

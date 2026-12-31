@@ -65,10 +65,14 @@ var _diorama_curtain_mat: ShaderMaterial
 var _diorama_curtain_mmi: MultiMeshInstance3D
 var _diorama_curtain_mm: MultiMesh
 var _diorama_cloud_clusters: Array[Dictionary] = []
-var _coastal_ring_points: PackedVector2Array = PackedVector2Array()
+var _aura_world_half_x: float = 105.0
+var _aura_world_half_z: float = 92.0
+var _aura_clear_zones: Dictionary = {} # id -> {"pos": Vector2, "radius": float} for future cities, land units & ships!
+var _aura_wind_dir: Vector2 = Vector2(0.86, -0.51).normalized()
 var _lightning_bolts: Array[Dictionary] = []
 var _lightning_mat: StandardMaterial3D
-var _lightning_cooldown: float = 0.8
+var _lightning_cooldown: float = 0.75
+var _lightning_light_boost: float = 0.0
 var _lightning_rng := RandomNumberGenerator.new()
 var on_thunder_strike: Callable
 
@@ -639,6 +643,32 @@ func set_settlement_clear_zones(zones: Array) -> void:
 	_push_clear_focus_uniforms()
 
 
+func register_clear_zone(zone_id: String, pos_xz: Vector2, radius: float = 16.0) -> void:
+	# AURA Adaptive Weather System API: register any city, land unit, or ship so weather fronts steer around it!
+	_aura_clear_zones[zone_id] = {"pos": pos_xz, "radius": maxf(radius, 8.0)}
+	_sync_aura_shader_clear_zones()
+
+
+func unregister_clear_zone(zone_id: String) -> void:
+	if _aura_clear_zones.erase(zone_id):
+		_sync_aura_shader_clear_zones()
+
+
+func get_aura_status_summary() -> String:
+	var zone_cnt := 1 + _aura_clear_zones.size() # 1 = active camera focus / selected hex
+	return "AURA (Adaptiv · %d Schutzzone%s)" % [zone_cnt, "" if zone_cnt == 1 else "n"]
+
+
+func _sync_aura_shader_clear_zones() -> void:
+	var list: Array = []
+	for z in _aura_clear_zones.values():
+		if list.size() >= 4:
+			break
+		var p: Vector2 = z["pos"]
+		list.append(Vector4(p.x, p.y, float(z["radius"]), 1.0))
+	set_settlement_clear_zones(list)
+
+
 func set_time_of_day(mode: String, instant: bool = false, cinematic: bool = false) -> void:
 	var norm := mode.strip_edges().to_lower()
 	if norm != "sunset" and norm != "night":
@@ -732,43 +762,82 @@ func update(elapsed_time: float, delta: float = 0.016) -> void:
 				Transform3D(Basis.from_euler(Vector3(0.0, yaw, 0.0)).scaled(sc), base_pos + Vector3(dx, dy, dz))
 			)
 
-	# Low-hanging drifting 3D coastal diorama clouds (bright + dark), rain curtains & 3D lightning (Earth & Kepler ONLY!)
-	if _diorama_cloud_mm and is_instance_valid(_diorama_cloud_mmi) and _diorama_cloud_mmi.visible and _coastal_ring_points.size() >= 8:
-		var w_mult := 1.65 if _weather_mode == "storm" else (1.15 if _weather_mode == "rain" else 0.72)
+	# AURA — Adaptives Wetter-System (AWS):
+	# Wind-driven low-hanging 3D diorama clouds (bright + dark) flowing naturally across the map,
+	# dynamically steering & parting around the camera focus, selected hex, and future cities/units/ships!
+	if _diorama_cloud_mm and is_instance_valid(_diorama_cloud_mmi) and _diorama_cloud_mmi.visible and not _diorama_cloud_clusters.is_empty():
+		var w_mult := 1.75 if _weather_mode == "storm" else (1.20 if _weather_mode == "rain" else 0.78)
 		var is_clear_mode := (_weather_mode == "clear")
 		var is_storm_mode := (_weather_mode == "storm")
 		var puff_idx := 0
 		var curt_idx := 0
 		var storm_candidates: Array[int] = []
+		var dt_step := clampf(delta, 0.001, 0.05)
+
+		# Collect all active Clear-Zones (camera focus + registered cities/units/ships)
+		var clear_zones: Array[Dictionary] = [{"pos": _clear_focus_xz, "radius": maxf(_clear_radius, 22.0)}]
+		for cz in _aura_clear_zones.values():
+			clear_zones.append(cz)
 
 		for cl_i in range(_diorama_cloud_clusters.size()):
 			var cl: Dictionary = _diorama_cloud_clusters[cl_i]
-			var base_u: float = cl["ring_u"]
-			var spd: float = cl["speed"]
-			var ph: float = cl["phase"]
-			var radial_off: float = cl["radial_off"]
+			var pos_xz: Vector2 = cl["pos_xz"]
+			var spd: float = float(cl["speed"]) * w_mult
+			var ph: float = float(cl["phase"])
 			var is_dark: bool = bool(cl["is_dark"])
-			var u := fposmod(base_u + elapsed_time * spd * w_mult, 1.0)
-			var pt2 := _sample_coastal_ring(u, radial_off)
-			var cy := float(cl["alt_y"]) + sin(elapsed_time * 0.48 + ph) * 0.28
-			var center := Vector3(pt2.x, cy, pt2.y)
+
+			# Natural prevailing wind flow (SW -> NE) with gentle organic cross-breeze undulation
+			var perp_wind := Vector2(-_aura_wind_dir.y, _aura_wind_dir.x)
+			var vel := _aura_wind_dir * spd + perp_wind * sin(elapsed_time * 0.18 + ph) * (spd * 0.18)
+
+			# Potential-Flow Clear-Zone Steering: clouds glide smoothly around focus, cities, land & sea units!
+			var min_clear_ratio := 10.0
+			for cz in clear_zones:
+				var z_pos: Vector2 = cz["pos"]
+				var z_rad: float = float(cz["radius"])
+				var avoid_r := z_rad * 1.48
+				var offset := pos_xz - z_pos
+				var dist := offset.length()
+				if dist < avoid_r:
+					min_clear_ratio = minf(min_clear_ratio, dist / maxf(z_rad, 1.0))
+					var dir_out := offset.normalized() if dist > 0.1 else perp_wind
+					var strength := pow(1.0 - dist / avoid_r, 1.35)
+					# Split cleanly left or right around the clear zone based on which side of the wind line the cloud is on
+					var side := 1.0 if (_aura_wind_dir.x * offset.y - _aura_wind_dir.y * offset.x) >= 0.0 else -1.0
+					var tangent := Vector2(-dir_out.y, dir_out.x) * side
+					vel += (dir_out * 1.35 + tangent * 1.65) * (spd * 2.4 * strength)
+
+			pos_xz += vel * dt_step
+
+			# Seamless toroidal wrap across the expansive world bounds so weather fronts roll endlessly
+			if pos_xz.x > _aura_world_half_x:
+				pos_xz.x -= _aura_world_half_x * 2.0
+			elif pos_xz.x < -_aura_world_half_x:
+				pos_xz.x += _aura_world_half_x * 2.0
+			if pos_xz.y > _aura_world_half_z:
+				pos_xz.y -= _aura_world_half_z * 2.0
+			elif pos_xz.y < -_aura_world_half_z:
+				pos_xz.y += _aura_world_half_z * 2.0
+			cl["pos_xz"] = pos_xz
+
+			var cy := float(cl["alt_y"]) + sin(elapsed_time * 0.45 + ph) * 0.28
+			var center := Vector3(pos_xz.x, cy, pos_xz.y)
 			cl["live_pos"] = center
 
-			# Decay per-cloud lightning flash smoothly
-			var fl := maxf(0.0, float(cl.get("flash", 0.0)) - delta * 4.8)
+			var fl := maxf(0.0, float(cl.get("flash", 0.0)) - dt_step * 4.8)
 			cl["flash"] = fl
 
-			if is_dark and is_storm_mode:
+			# Only allow 3D lightning strikes from dark storm clouds safely outside Clear-Zones!
+			if is_dark and is_storm_mode and min_clear_ratio > 0.92:
 				storm_candidates.append(cl_i)
 
-			# In clear weather, show only bright sunlit coastal cumulus (hide dark storm clouds cleanly)
 			var show_this := (not is_clear_mode) or (not is_dark)
-			var eff_darkness := 0.08 if not is_dark else (0.94 if is_storm_mode else (0.58 if _weather_mode == "rain" else 0.32))
+			var eff_darkness := 0.08 if not is_dark else (0.94 if is_storm_mode else (0.58 if _weather_mode == "rain" else 0.30))
 			var puffs: Array = cl["puffs"]
 			for pf in puffs:
 				if show_this:
 					var off: Vector3 = pf["offset"]
-					var sc: Vector3 = pf["scale"] * (0.86 if is_clear_mode else 1.0)
+					var sc: Vector3 = pf["scale"] * (0.88 if is_clear_mode else 1.0)
 					_diorama_cloud_mm.set_instance_transform(
 						puff_idx,
 						Transform3D(Basis.IDENTITY.scaled(sc), center + off)
@@ -795,8 +864,13 @@ func update(elapsed_time: float, delta: float = 0.016) -> void:
 						_diorama_curtain_mm.set_instance_transform(curt_idx, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), center))
 					curt_idx += 1
 
-		# Step 3D coastal lightning bolts + synchronized thunder audio during Storm!
-		_step_coastal_lightning(delta, is_storm_mode, storm_candidates)
+		# Step 3D lightning bolts, world sheet-lightning glint & synchronized rolling thunder
+		_step_coastal_lightning(dt_step, is_storm_mode, storm_candidates)
+		if _lightning_light_boost > 0.001:
+			_lightning_light_boost = maxf(0.0, _lightning_light_boost - dt_step * 6.5)
+			if is_instance_valid(sun):
+				var base_e := float(_current_tod.get("sun_e", 1.35))
+				sun.light_energy = base_e + _lightning_light_boost * 0.72
 
 	# Daytime golden pollen motes
 	if _pollen_mm and is_instance_valid(_pollen_mmi) and _pollen_mmi.visible:
@@ -967,7 +1041,7 @@ func cleanup() -> void:
 	_peripheral_cloud_mmi = null
 	_peripheral_cloud_mat = null
 	_diorama_cloud_clusters.clear()
-	_coastal_ring_points = PackedVector2Array()
+	_aura_clear_zones.clear()
 	for lb in _lightning_bolts:
 		var n: Node3D = lb.get("node", null)
 		if is_instance_valid(n):
@@ -2082,62 +2156,37 @@ func _spawn_peripheral_cloud_banks(parent: Node3D, loader: BlueprintLoader) -> v
 
 
 func _spawn_diorama_weather_clouds(parent: Node3D, loader: BlueprintLoader) -> void:
+	# AURA — Adaptives Wetter-System (AWS):
 	# Low-hanging sculpted 3D Diorama clouds (mix of bright sunlit cumulus & dark storm clouds)
-	# gliding smoothly ALONG THE ISLAND COASTLINE (altitude 5.8-9.2m) so the island interior stays
-	# 100% readable, complete with coastal rain/snow curtains & 3D lightning bolts + thunder!
+	# drifting naturally with the wind across the world while dynamically steering & parting around
+	# the camera focus, selected hex, and future cities/land-units/ships — plus 3D lightning & thunder!
 	if loader == null or _is_mars or _is_moon or _is_europa or _is_titan:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261209
 	_lightning_rng.seed = 20261231
 
-	# 1. Trace a smooth closed coastal ring hugging the island's outer shoreline via coast_sdf_offshore
-	var ring_samples := 48
-	var max_r := maxf(absf(loader.max_x), absf(loader.max_z)) * 1.15
-	var raw_pts := PackedVector2Array()
-	raw_pts.resize(ring_samples)
-	for i in range(ring_samples):
-		var ang := (float(i) / float(ring_samples)) * TAU
-		var dir := Vector2(cos(ang), sin(ang))
-		var best_r := max_r * 0.72
-		# March inward from ocean toward land to find the outer shoreline (sdf ≈ +2.6 m offshore)
-		var r := max_r
-		while r >= 10.0:
-			var px := dir.x * r
-			var pz := dir.y * r
-			var sdf: float = loader.coast_sdf_offshore(px, pz)
-			if sdf <= 2.6:
-				best_r = r + 2.8
-				break
-			r -= 1.6
-		raw_pts[i] = dir * best_r
+	_aura_world_half_x = maxf(absf(loader.max_x), 48.0) * 1.08
+	_aura_world_half_z = maxf(absf(loader.max_z), 42.0) * 1.08
 
-	# 3-pass laplacian smoothing so coastal clouds glide along a graceful organic shoreline path
-	var smooth_pts := raw_pts
-	for _pass in range(3):
-		var next_pts := PackedVector2Array()
-		next_pts.resize(ring_samples)
-		for i in range(ring_samples):
-			var prev_p := smooth_pts[(i - 1 + ring_samples) % ring_samples]
-			var cur_p := smooth_pts[i]
-			var next_p := smooth_pts[(i + 1) % ring_samples]
-			next_pts[i] = prev_p * 0.25 + cur_p * 0.50 + next_p * 0.25
-		smooth_pts = next_pts
-	_coastal_ring_points = smooth_pts
-
-	var cluster_count := 18 if _is_24x24_map else (12 if _is_large_map else 8)
+	var cluster_count := 22 if loader.width >= 36 else (18 if _is_24x24_map else (12 if _is_large_map else 8))
 	var puffs_per_cluster := 6
 
 	_diorama_cloud_clusters.clear()
 	for i in range(cluster_count):
-		var ring_u := float(i) / float(cluster_count)
 		var is_dark := (i % 2 == 0) or (i % 5 == 0)
-		var radial_off := rng.randf_range(-1.8, 4.2) if is_dark else rng.randf_range(-0.8, 5.2)
-		var pt2 := _sample_coastal_ring(ring_u, radial_off)
-		var alt_y := rng.randf_range(5.8, 8.6) if is_dark else rng.randf_range(6.6, 9.4)
+		# Distribute organically across the full map area (not circling!), starting clear of center focus
+		var px := rng.randf_range(-_aura_world_half_x * 0.92, _aura_world_half_x * 0.92)
+		var pz := rng.randf_range(-_aura_world_half_z * 0.92, _aura_world_half_z * 0.92)
+		var pos_xz := Vector2(px, pz)
+		if pos_xz.distance_to(_clear_focus_xz) < 28.0:
+			var push_dir := (pos_xz - _clear_focus_xz).normalized() if pos_xz.distance_to(_clear_focus_xz) > 0.5 else Vector2(1.0, 0.3).normalized()
+			pos_xz = _clear_focus_xz + push_dir * rng.randf_range(30.0, 48.0)
+
+		var alt_y := rng.randf_range(6.4, 9.2) if is_dark else rng.randf_range(7.2, 10.0)
 
 		var puffs: Array = []
-		var main_r := rng.randf_range(2.2, 3.1) if is_dark else rng.randf_range(1.75, 2.45)
+		var main_r := rng.randf_range(2.3, 3.2) if is_dark else rng.randf_range(1.85, 2.55)
 		puffs.append({"offset": Vector3(0.0, 0.44, 0.0), "scale": Vector3(main_r * 1.18, main_r * 0.62, main_r * 0.96)})
 		for p_i in range(puffs_per_cluster - 1):
 			var pa := (float(p_i) / float(puffs_per_cluster - 1)) * TAU + rng.randf_range(-0.32, 0.32)
@@ -2147,13 +2196,12 @@ func _spawn_diorama_weather_clouds(parent: Node3D, loader: BlueprintLoader) -> v
 			var oy := rng.randf_range(-0.28, 0.36)
 			puffs.append({"offset": Vector3(ox, oy, oz), "scale": Vector3(pr * 1.12, pr * 0.56, pr * 0.92)})
 
-		var curt_h := clampf(alt_y - 0.35, 5.2, 9.2)
+		var curt_h := clampf(alt_y - 0.35, 5.4, 9.6)
 		_diorama_cloud_clusters.append({
-			"ring_u": ring_u,
-			"radial_off": radial_off,
+			"pos_xz": pos_xz,
 			"alt_y": alt_y,
-			"live_pos": Vector3(pt2.x, alt_y, pt2.y),
-			"speed": rng.randf_range(0.0055, 0.0085),
+			"live_pos": Vector3(pos_xz.x, alt_y, pos_xz.y),
+			"speed": rng.randf_range(1.45, 2.35),
 			"phase": rng.randf_range(0.0, TAU),
 			"is_dark": is_dark,
 			"flash": 0.0,
@@ -2267,19 +2315,6 @@ func _spawn_diorama_weather_clouds(parent: Node3D, loader: BlueprintLoader) -> v
 		})
 
 
-func _sample_coastal_ring(u: float, radial_off: float) -> Vector2:
-	var n := _coastal_ring_points.size()
-	if n == 0:
-		return Vector2.ZERO
-	var f := fposmod(u, 1.0) * float(n)
-	var i0 := int(floorf(f)) % n
-	var i1 := (i0 + 1) % n
-	var frac := f - floorf(f)
-	var p := _coastal_ring_points[i0].lerp(_coastal_ring_points[i1], frac)
-	var dir := p.normalized() if p.length_squared() > 0.01 else Vector2(1.0, 0.0)
-	return p + dir * radial_off
-
-
 func _build_jagged_lightning_mesh(seed_val: int) -> ArrayMesh:
 	# Normalized vertical bolt from y = 0.0 (cloud belly) down to y = -1.0 (sea surface) with 2 side forks
 	var rng := RandomNumberGenerator.new()
@@ -2376,8 +2411,9 @@ func _step_coastal_lightning(delta: float, is_storm_mode: bool, storm_candidates
 			lb["timer"] = lb["duration"]
 			lb["cluster_idx"] = cl_idx
 			cl["flash"] = 1.65
+			_lightning_light_boost = 1.0
 			if on_thunder_strike.is_valid():
-				var pan := clampf(cpos.x / 55.0, -0.75, 0.75)
+				var pan := clampf(cpos.x / maxf(_aura_world_half_x * 0.65, 35.0), -0.75, 0.75)
 				on_thunder_strike.call(_lightning_rng.randf_range(0.65, 1.0), pan)
 			break
 

@@ -187,6 +187,16 @@ public static class ShowcaseAssetManifest
         ..SharedShowcaseAssets,
     ];
 
+    public static TileAssetDescriptor[] CreateCanonical40x40Earth() =>
+    [
+        new("terrain-mesh", BiomeKind.WildflowerMeadow, "assets/glb/terrain_wegC_40x40_earth.glb", AuthoredCivitas),
+        new("terrain-splat-a", BiomeKind.WildflowerMeadow, "assets/textures/splat_a_40x40_earth.png", AuthoredCivitas),
+        new("terrain-splat-b", BiomeKind.WildflowerMeadow, "assets/textures/splat_b_40x40_earth.png", AuthoredCivitas),
+        new("terrain-coast-sdf", BiomeKind.CoastalCove, "assets/textures/coast_sdf_40x40_earth.png", AuthoredCivitas),
+        new("wildlife-meadow-bunny", BiomeKind.WildflowerMeadow, "assets/wildlife/animal_bunny.glb", AuthoredCivitas),
+        ..SharedShowcaseAssets,
+    ];
+
     public static TileAssetDescriptor[] CreateCanonical32x32Earth() =>
     [
         new("terrain-mesh", BiomeKind.WildflowerMeadow, "assets/glb/terrain_wegC_32x32_earth.glb", AuthoredCivitas),

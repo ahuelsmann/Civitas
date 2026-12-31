@@ -8,6 +8,7 @@ TileAssetDescriptor[] manifest5x5 = ShowcaseAssetManifest.CreateCanonical5x5();
 TileAssetDescriptor[] manifest12x12 = ShowcaseAssetManifest.CreateCanonical12x12();
 TileAssetDescriptor[] manifest24x24Earth = ShowcaseAssetManifest.CreateCanonical24x24Earth();
 TileAssetDescriptor[] manifest32x32Earth = ShowcaseAssetManifest.CreateCanonical32x32Earth();
+TileAssetDescriptor[] manifest40x40Earth = ShowcaseAssetManifest.CreateCanonical40x40Earth();
 TileAssetDescriptor[] manifest24x24Kepler = ShowcaseAssetManifest.CreateCanonical24x24Kepler();
 TileAssetDescriptor[] manifest24x24Mars = ShowcaseAssetManifest.CreateCanonical24x24Mars();
 TileAssetDescriptor[] manifest12x12Moon = ShowcaseAssetManifest.CreateCanonical12x12Moon();
@@ -18,6 +19,7 @@ if (!ValidateManifest("5x5", manifest5x5) ||
     !ValidateManifest("12x12", manifest12x12) ||
     !ValidateManifest("24x24-earth", manifest24x24Earth) ||
     !ValidateManifest("32x32-earth", manifest32x32Earth) ||
+    !ValidateManifest("40x40-earth", manifest40x40Earth) ||
     !ValidateManifest("24x24-kepler", manifest24x24Kepler) ||
     !ValidateManifest("24x24-mars", manifest24x24Mars) ||
     !ValidateManifest("12x12-moon", manifest12x12Moon) ||
@@ -58,6 +60,18 @@ foreach (string arg in args)
 
 if (requestedStyle is null && requestedOutput is null && requestedSize is null)
 {
+    ExportBlueprint(
+        WorldBlueprintGenerator.CreateShowcase40x40GrandContinent(TinyGladeStylizedProfile.Instance),
+        Path.Combine(defaultDataDir, "showcase_40x40_wegC.json"),
+        manifest40x40Earth,
+        heightmapFile: "data/terrain_heightmap_40x40_earth.bin",
+        coastSdfFile: "data/coast_sdf_40x40_earth.bin");
+    ExportBlueprint(
+        WorldBlueprintGenerator.CreateShowcase40x40GrandContinent(MiniatureWorldsLeckerbissenProfile.Instance),
+        Path.Combine(defaultDataDir, "showcase_40x40_leckerbissen.json"),
+        manifest40x40Earth,
+        heightmapFile: "data/terrain_heightmap_40x40_earth.bin",
+        coastSdfFile: "data/coast_sdf_40x40_earth.bin");
     ExportBlueprint(
         WorldBlueprintGenerator.CreateShowcase32x32MiniatureWorlds(TinyGladeStylizedProfile.Instance),
         Path.Combine(defaultDataDir, "showcase_32x32_wegC.json"),
