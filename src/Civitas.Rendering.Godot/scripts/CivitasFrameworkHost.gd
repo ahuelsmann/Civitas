@@ -1015,6 +1015,11 @@ func _sync_audio_context() -> void:
 	_audio.set_context(_active_layer, _active_planet, _active_time, _active_weather)
 
 
+func _on_coastal_thunder_strike(intensity: float, pan: float) -> void:
+	if _audio and _active_layer == "surface":
+		_audio.trigger_thunder(intensity, pan)
+
+
 func _capture_history_state() -> Dictionary:
 	var overlay_on := false
 	match _active_layer:
@@ -1445,6 +1450,7 @@ func _apply_surface_style(
 			_props.restore_leckerbissen_materials(_surface_root)
 
 		_wegC = WegCStyleApplierScript.new()
+		_wegC.on_thunder_strike = Callable(self, "_on_coastal_thunder_strike")
 		_wegC.build_environment(_surface_root, _loader, is_exoplanet, is_mars, is_moon, is_europa, is_titan, _active_exo_profile)
 		_wegC.apply_stylized_palette(_surface_root, _terrain_water, _props, is_exoplanet, is_mars, is_moon, is_europa, is_titan, _active_exo_profile)
 		_wegC.spawn_atmospheric_magic(_surface_root, _loader)

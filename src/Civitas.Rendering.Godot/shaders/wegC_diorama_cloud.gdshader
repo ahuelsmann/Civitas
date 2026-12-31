@@ -5,11 +5,13 @@ render_mode blend_mix, depth_draw_never, cull_back, unshaded;
 // Soft volumetric puff-spheres drifting at 8-14 m over coastlines, valleys & mountains during Rain, Snow & Storm,
 // smoothly parting & fading around the active focus / selected hex & settlements (clear-mask).
 
-uniform vec3 cloud_base_color : source_color = vec3(0.40, 0.46, 0.56);
-uniform vec3 cloud_top_color : source_color = vec3(0.92, 0.94, 0.98);
-uniform vec3 lightning_color : source_color = vec3(0.88, 0.86, 1.00);
-uniform float cloud_opacity : hint_range(0.0, 0.95) = 0.78;
-uniform float lightning_intensity : hint_range(0.0, 2.0) = 0.0;
+uniform vec3 bright_base_color : source_color = vec3(0.76, 0.82, 0.90);
+uniform vec3 bright_top_color : source_color = vec3(0.99, 0.98, 0.96);
+uniform vec3 cloud_base_color : source_color = vec3(0.16, 0.20, 0.30);
+uniform vec3 cloud_top_color : source_color = vec3(0.56, 0.62, 0.74);
+uniform vec3 lightning_color : source_color = vec3(0.88, 0.92, 1.00);
+uniform float cloud_opacity : hint_range(0.0, 0.95) = 0.82;
+uniform float lightning_intensity : hint_range(0.0, 2.5) = 0.0;
 
 uniform vec2 clear_focus_xz = vec2(0.0, -14.0);
 uniform float clear_radius = 19.0;
@@ -18,6 +20,8 @@ uniform vec4 settlement_clear_zones[4];
 varying vec3 v_world_pos;
 varying vec3 v_local_normal;
 varying float v_inst_seed;
+varying float v_inst_darkness;
+varying float v_inst_flash;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(127.1, 311.7));
@@ -37,7 +41,7 @@ float vnoise(vec2 p) {
 }
 
 float eval_clear_mask(vec2 wp_xz) {
-	float m = smoothstep(clear_radius * 0.58, clear_radius * 1.48, length(wp_xz - clear_focus_xz));
+	float m = smoothstep(clear_radius * 0.45, clear_radius * 1.15, length(wp_xz - clear_focus_xz));
 	for (int i = 0; i < 4; i++) {
 		if (settlement_clear_zones[i].w > 0.5) {
 			float r = max(settlement_clear_zones[i].z, 6.0);
@@ -51,35 +55,42 @@ float eval_clear_mask(vec2 wp_xz) {
 void vertex() {
 	v_local_normal = normalize(NORMAL);
 	v_inst_seed = INSTANCE_CUSTOM.x;
+	v_inst_darkness = clamp(INSTANCE_CUSTOM.y, 0.0, 1.0);
+	v_inst_flash = clamp(INSTANCE_CUSTOM.z, 0.0, 2.0);
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
 	float clear_mask = eval_clear_mask(v_world_pos.xz);
-	float cam_fade = smoothstep(16.0, 32.0, length(CAMERA_POSITION_WORLD - v_world_pos));
-	// Soft rim-feathering so overlapping puff-spheres blend like painterly cotton clouds
+	float cam_fade = smoothstep(12.0, 24.0, length(CAMERA_POSITION_WORLD - v_world_pos));
+	// Soft rim-feathering so overlapping puff-spheres blend like painterly diorama cotton clouds
 	float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
-	float soft_edge = smoothstep(0.06, 0.58, ndv);
+	float soft_edge = smoothstep(0.05, 0.56, ndv);
 
 	float n = vnoise(v_world_pos.xz * 0.36 + vec2(TIME * 0.14 + v_inst_seed * 7.3, v_world_pos.y * 0.4));
-	float up_grad = clamp(v_local_normal.y * 0.52 + 0.50 + (n - 0.5) * 0.24, 0.0, 1.0);
+	float up_grad = clamp(v_local_normal.y * 0.54 + 0.50 + (n - 0.5) * 0.24, 0.0, 1.0);
 
-	vec3 mid_col = mix(cloud_base_color, cloud_top_color, 0.48);
-	vec3 col = mix(cloud_base_color, mid_col, smoothstep(0.12, 0.55, up_grad));
-	col = mix(col, cloud_top_color, smoothstep(0.48, 0.90, up_grad));
+	// Blend between bright sunlit coastal cumulus (v_inst_darkness=0) and dark storm clouds (v_inst_darkness=1)
+	vec3 base_c = mix(bright_base_color, cloud_base_color, v_inst_darkness);
+	vec3 top_c = mix(bright_top_color, cloud_top_color, v_inst_darkness);
+	vec3 mid_col = mix(base_c, top_c, 0.48);
+	vec3 col = mix(base_c, mid_col, smoothstep(0.12, 0.55, up_grad));
+	col = mix(col, top_c, smoothstep(0.48, 0.90, up_grad));
 
-	// Subtle inner sheet-lightning glow during Storm
-	if (lightning_intensity > 0.01) {
-		float cyc = fract(TIME * 0.26 + v_inst_seed * 5.71);
-		float flash = exp(-pow((cyc - 0.28) * 32.0, 2.0)) + 0.65 * exp(-pow((cyc - 0.35) * 42.0, 2.0));
-		float belly = smoothstep(0.65, 0.10, up_grad);
-		col += lightning_color * flash * lightning_intensity * (0.45 + 0.55 * belly);
+	// Per-cloud live lightning flash synced with 3D coastal lightning bolts + subtle ambient sheet flicker
+	float live_flash = v_inst_flash * (0.55 + 0.45 * smoothstep(0.75, 0.08, up_grad));
+	if (lightning_intensity > 0.01 && v_inst_darkness > 0.45) {
+		float cyc = fract(TIME * 0.24 + v_inst_seed * 5.71);
+		float ambient_flash = exp(-pow((cyc - 0.28) * 34.0, 2.0)) * 0.45;
+		float belly = smoothstep(0.68, 0.10, up_grad);
+		live_flash += ambient_flash * lightning_intensity * (0.35 + 0.65 * belly);
 	}
+	col += lightning_color * live_flash;
 
-	float alpha = soft_edge * cloud_opacity * clear_mask * cam_fade * mix(0.84, 1.0, n);
+	float alpha = soft_edge * cloud_opacity * clear_mask * cam_fade * mix(0.86, 1.0, n);
 	if (alpha < 0.012) {
 		discard;
 	}
-	ALBEDO = clamp(col, vec3(0.02), vec3(1.6));
-	ALPHA = clamp(alpha, 0.0, 0.88);
+	ALBEDO = clamp(col, vec3(0.02), vec3(2.2));
+	ALPHA = clamp(alpha, 0.0, 0.92);
 }

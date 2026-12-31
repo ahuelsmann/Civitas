@@ -44,6 +44,13 @@ var _lp_mars: float = 0.0
 var _lp_river: float = 0.0
 var _lp_rain: float = 0.0
 var _lp_rumble: float = 0.0
+var _lp_thunder1: float = 0.0
+var _lp_thunder2: float = 0.0
+var _thunder_delay: float = 0.0
+var _thunder_env: float = 0.0
+var _thunder_intensity: float = 0.0
+var _thunder_pan: float = 0.0
+var _thunder_age: float = 0.0
 
 # Sparse birdsong state (natural 4.5s - 12.0s quiet pauses between varied chirps!)
 var _bird_cooldown: float = 3.2
@@ -108,6 +115,18 @@ func set_context(layer_key: String, planet_key: String, time_mode: String, weath
 	_planet = planet_key
 	_time_of_day = time_mode
 	_weather = weather_mode
+
+
+func trigger_thunder(intensity: float = 0.85, pan: float = 0.0) -> void:
+	if _muted or _auto_silent or _layer != "surface":
+		return
+	if _planet == "mars" or _planet == "moon" or _planet == "europa" or _planet == "titan":
+		return
+	# Short natural speed-of-sound delay before the rolling coastal thunderclap arrives
+	_thunder_delay = _rng.randf_range(0.18, 0.42)
+	_thunder_intensity = clampf(intensity, 0.35, 1.0)
+	_thunder_pan = clampf(pan, -0.75, 0.75)
+	_thunder_age = 0.0
 
 
 func is_muted() -> bool:
@@ -260,8 +279,27 @@ func update(delta: float) -> void:
 					var storm_swell := 0.45 + 0.55 * sin(_sample_clock * 0.42)
 					rain_sig += _lp_rumble * storm_swell * 0.32 * _w_storm
 
-			out_l += (wind * 0.92 + river * 1.06 + bird_l + crik_l + rain_sig * 0.96) * _w_earth
-			out_r += (wind * 1.08 + river * 0.94 + bird_r + crik_r + rain_sig * 1.04) * _w_earth
+			# Synchronized coastal thunderclap + rolling decay
+			var th_l := 0.0
+			var th_r := 0.0
+			if _thunder_delay > 0.0:
+				_thunder_delay -= dt_sample
+				if _thunder_delay <= 0.0:
+					_thunder_env = _thunder_intensity
+					_thunder_age = 0.0
+			if _thunder_env > 0.002:
+				_thunder_age += dt_sample
+				_thunder_env *= exp(-dt_sample * 1.15)
+				_lp_thunder1 += (white - _lp_thunder1) * 0.028
+				_lp_thunder2 += (_lp_thunder1 - _lp_thunder2) * 0.045
+				var crack := _lp_thunder1 * exp(-_thunder_age * 7.5) * 0.55
+				var roll := _lp_thunder2 * (0.72 + 0.28 * sin(_thunder_age * 11.5)) * 0.75
+				var th_sig := (crack + roll) * _thunder_env
+				th_l = th_sig * (0.55 - _thunder_pan * 0.35)
+				th_r = th_sig * (0.55 + _thunder_pan * 0.35)
+
+			out_l += (wind * 0.92 + river * 1.06 + bird_l + crik_l + rain_sig * 0.96 + th_l) * _w_earth
+			out_r += (wind * 1.08 + river * 0.94 + bird_r + crik_r + rain_sig * 1.04 + th_r) * _w_earth
 
 		# 2. Surface (Mars): deep, subtle low Martian desert wind whisper with quiet lulls
 		if _w_mars > 0.005:
