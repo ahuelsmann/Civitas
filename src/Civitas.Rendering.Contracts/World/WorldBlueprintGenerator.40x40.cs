@@ -388,7 +388,7 @@ public static partial class WorldBlueprintGenerator
 
             // Heartland Scenic Accents (sparse & breathing amidst wide horse pastures!)
             [new(17, 18)] = (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.Silk, 0.36f),
-            [new(26, 19)] = (BiomeKind.OrchardHillside, ElevationTier.L2Highland, ResourceKind.Wine, 0.56f),
+            [new(26, 19)] = (BiomeKind.WineHills, ElevationTier.L2Highland, ResourceKind.Wine, 0.56f),
             [new(15, 22)] = (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, ResourceKind.WildWheat, 0.20f),
             [new(24, 24)] = (BiomeKind.LavenderMeadow, ElevationTier.L1Lowland, ResourceKind.Honey, 0.24f),
             [new(34, 18)] = (BiomeKind.CrimsonMapleGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.36f),
@@ -403,7 +403,7 @@ public static partial class WorldBlueprintGenerator
 
             // Neighbor Island Landmarks (East across the strait!)
             [new(55, 20)] = (BiomeKind.VolcanicCaldera, ElevationTier.L3Alpine, ResourceKind.Obsidian, 1.55f),
-            [new(51, 22)] = (BiomeKind.OrchardHillside, ElevationTier.L2Highland, ResourceKind.Wine, 0.56f),
+            [new(51, 22)] = (BiomeKind.WineHills, ElevationTier.L2Highland, ResourceKind.Wine, 0.56f),
             [new(49, 26)] = (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.34f),
             [new(53, 29)] = (BiomeKind.GoldHill, ElevationTier.L2Highland, ResourceKind.Gold, 0.82f),
             [new(48, 31)] = (BiomeKind.ShellLagoon, ElevationTier.L1Lowland, ResourceKind.Pearls, 0.08f),

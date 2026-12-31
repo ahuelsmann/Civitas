@@ -1039,7 +1039,11 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 			"goldenWheat":
 				_populate_feathered_wheat(rng, loader, cx, cz, wheat_count)
 			"wildflowerMeadow":
-				_populate_feathered_meadow(rng, loader, cx, cz, flower_count)
+				var wf_res := str(tile.get("resource", "none"))
+				if wf_res == "wine" or wf_res == "wildWine":
+					_populate_curved_vineyard_terraces(rng, loader, cx, cz)
+				else:
+					_populate_feathered_meadow(rng, loader, cx, cz, flower_count)
 			"goldHill":
 				_populate_gold_hill(rng, loader, cx, cz)
 			"marbleOutcrop":
@@ -1087,7 +1091,11 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 			"volcanicCaldera":
 				_populate_volcanic_caldera(rng, loader, cx, cz)
 			"orchardHillside":
-				_populate_orchard_hillside(rng, loader, cx, cz)
+				var tile_res := str(tile.get("resource", "none"))
+				if tile_res == "wine" or tile_res == "wildWine":
+					_populate_curved_vineyard_terraces(rng, loader, cx, cz)
+				else:
+					_populate_orchard_hillside(rng, loader, cx, cz)
 			"chalkCliffs":
 				_populate_chalk_cliffs(rng, loader, cx, cz)
 			"mixedForest":

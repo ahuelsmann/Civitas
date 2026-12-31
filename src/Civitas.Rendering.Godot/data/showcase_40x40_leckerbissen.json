@@ -17468,14 +17468,14 @@
         "q": 26,
         "r": 19
       },
-      "biome": "orchardHillside",
+      "biome": "wineHills",
       "elevation": "l2Highland",
       "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.56,
       "rotationDegrees": 300,
-      "archetypeId": "apfelblueten_talhain"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
@@ -20506,7 +20506,7 @@
         "q": 51,
         "r": 22
       },
-      "biome": "orchardHillside",
+      "biome": "wineHills",
       "elevation": "l2Highland",
       "resource": "wine",
       "hasRiver": false,
