@@ -246,6 +246,15 @@ func _ready() -> void:
 		Callable(self, "_open_pause_menu")
 	)
 	_zoom_hud.set_audio_muted(_audio.is_muted())
+	_zoom_hud.set_civitas1_callbacks(
+		Callable(self, "_align_camera_north"),
+		Callable(self, "_zoom_step_from_hud"),
+		Callable(self, "_reset_camera_from_hud"),
+		Callable(self, "_perform_undo"),
+		Callable(self, "_perform_redo"),
+		Callable(self, "_jump_camera_from_minimap")
+	)
+	_zoom_hud.rebuild_minimap(_loader)
 	if _show_dev_panel_arg:
 		_zoom_hud.set_dev_visible(true)
 
@@ -468,6 +477,20 @@ func _process(delta: float) -> void:
 		_audio.update(delta)
 	if _zoom_hud:
 		_zoom_hud.update_toast(delta)
+		var hud_yaw := 0.0
+		var hud_focus := Vector2.ZERO
+		if _active_layer == "surface" and _cam_hud:
+			hud_yaw = _cam_hud._current_yaw
+			hud_focus = Vector2(_cam_hud._current_focus.x, _cam_hud._current_focus.z)
+		elif _galaxy_layer:
+			hud_yaw = _galaxy_layer._current_yaw
+			hud_focus = Vector2(_galaxy_layer._current_focus.x, _galaxy_layer._current_focus.z)
+		_zoom_hud.update_camera_telemetry(
+			hud_yaw,
+			hud_focus,
+			_history != null and _history.can_undo(),
+			_history != null and _history.can_redo()
+		)
 
 	_smooth_dt_ms = lerpf(_smooth_dt_ms, clampf(dt_ms, 1.0, 200.0), 0.12)
 	_dev_refresh_accum += delta
@@ -704,9 +727,52 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 	if _yield_overlay:
 		_yield_overlay.rebuild_for_loader(_loader)
 		_yield_overlay.clear_selected_hex()
+	if _zoom_hud:
+		_zoom_hud.rebuild_minimap(_loader)
 
 	_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon", _active_planet == "europa", _active_planet == "titan")
 	return true
+
+
+func _align_camera_north() -> void:
+	if _active_layer == "surface" and _cam_hud:
+		_cam_hud._target_yaw = 0.0
+		_cam_hud._zoom_anchor_active = false
+	elif _galaxy_layer:
+		_galaxy_layer._target_yaw = 0.0
+		_galaxy_layer._zoom_anchor_active = false
+	if _zoom_hud:
+		_zoom_hud.show_toast("Kompass: Norden ausgerichtet")
+
+
+func _zoom_step_from_hud(factor: float) -> void:
+	var vp_center := get_viewport().get_visible_rect().size * 0.5
+	if _active_layer == "surface" and _cam_hud:
+		_cam_hud._zoom_toward_mouse(vp_center, factor)
+	elif _galaxy_layer:
+		_galaxy_layer._zoom_toward_mouse(vp_center, factor)
+
+
+func _reset_camera_from_hud() -> void:
+	match _active_layer:
+		"surface":
+			if _cam_hud:
+				_cam_hud.apply_preset("hero", false)
+		"system":
+			if _galaxy_layer:
+				_galaxy_layer.glide_to_system(_active_system_id, false)
+		"galaxy":
+			if _galaxy_layer:
+				_galaxy_layer.glide_to_galaxy(false)
+	if _zoom_hud:
+		_zoom_hud.show_toast("Kamera zentriert")
+
+
+func _jump_camera_from_minimap(world_xz: Vector2) -> void:
+	if _active_layer != "surface" or _cam_hud == null:
+		return
+	_cam_hud._zoom_anchor_active = false
+	_cam_hud._target_focus = Vector3(world_xz.x, _cam_hud._target_focus.y, world_xz.y)
 
 
 func _toggle_hex_grid() -> void:

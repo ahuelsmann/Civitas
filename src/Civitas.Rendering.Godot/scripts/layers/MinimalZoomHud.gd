@@ -48,6 +48,34 @@ var _inspector_body: Label
 var _inspector_pills: HFlowContainer
 var _inspector_action: Button
 
+# Civitas 1 -> UI 2.0 Bottom-Right Dock: Interactive Minimap, Quick-Nav Bar & Live Rotating Compass Rose
+var _bottom_right_box: VBoxContainer
+var _minimap_panel: PanelContainer
+var _minimap_tex_rect: TextureRect
+var _minimap_overlay: Control
+var _minimap_dragging: bool = false
+var _minimap_world_min := Vector2(-40.0, -40.0)
+var _minimap_world_max := Vector2(40.0, 40.0)
+var _minimap_focus_uv := Vector2(0.5, 0.5)
+
+var _btn_undo: Button
+var _btn_redo: Button
+var _btn_zoom_out: Button
+var _btn_zoom_in: Button
+var _btn_cam_reset: Button
+var _compass_btn: Button
+var _compass_canvas: Control
+var _compass_yaw_rad: float = 0.0
+var _last_drawn_yaw: float = -999.0
+var _last_drawn_uv := Vector2(-1.0, -1.0)
+
+var _on_compass_north: Callable
+var _on_zoom_step: Callable
+var _on_camera_reset: Callable
+var _on_undo_clicked: Callable
+var _on_redo_clicked: Callable
+var _on_minimap_jump: Callable
+
 var _style_tab_active: StyleBoxFlat
 var _style_tab_idle: StyleBoxFlat
 var _style_pill_active: StyleBoxFlat
@@ -121,8 +149,25 @@ func build(
 	_init_styles()
 	_build_top_bar()
 	_build_inspector_card()
+	_build_bottom_right_dock()
 	_build_dev_panel()
 	_build_toast_banner()
+
+
+func set_civitas1_callbacks(
+	on_compass_north: Callable,
+	on_zoom_step: Callable,
+	on_camera_reset: Callable,
+	on_undo_clicked: Callable,
+	on_redo_clicked: Callable,
+	on_minimap_jump: Callable
+) -> void:
+	_on_compass_north = on_compass_north
+	_on_zoom_step = on_zoom_step
+	_on_camera_reset = on_camera_reset
+	_on_undo_clicked = on_undo_clicked
+	_on_redo_clicked = on_redo_clicked
+	_on_minimap_jump = on_minimap_jump
 
 
 func set_layer_state(
@@ -154,6 +199,8 @@ func set_layer_state(
 
 	_title_label.text = title_text
 	_surface_tools_box.visible = (layer_key == "surface")
+	if _minimap_panel:
+		_minimap_panel.visible = (layer_key == "surface")
 
 	_apply_pill_style(_btn_earth, planet_key == "earth")
 	if _btn_moon:
@@ -834,3 +881,275 @@ func _apply_pill_style(btn: Button, is_active: bool) -> void:
 	btn.add_theme_stylebox_override("pressed", _style_pill_active)
 	btn.add_theme_color_override("font_color", col)
 	btn.add_theme_color_override("font_hover_color", Color(0.96, 1.0, 1.0))
+
+
+# ==============================================================================
+# Civitas 1 -> UI 2.0 Bottom-Right Dock: Live Painterly Minimap + Quick-Nav + Compass Rose
+# ==============================================================================
+
+func _build_bottom_right_dock() -> void:
+	_bottom_right_box = VBoxContainer.new()
+	_bottom_right_box.name = "Ui2BottomRightDock"
+	_bottom_right_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_bottom_right_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_bottom_right_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_bottom_right_box.offset_right = -16
+	_bottom_right_box.offset_bottom = -16
+	_bottom_right_box.alignment = BoxContainer.ALIGNMENT_END
+	_bottom_right_box.add_theme_constant_override("separation", 8)
+	_bottom_right_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(_bottom_right_box)
+
+	# 1. Interactive Painterly World Minimap (Surface only)
+	_minimap_panel = PanelContainer.new()
+	_minimap_panel.name = "Ui2WorldMinimap"
+	_minimap_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var mm_style := StyleBoxFlat.new()
+	mm_style.bg_color = Color(0.06, 0.08, 0.12, 0.86)
+	mm_style.border_color = Color(0.32, 0.72, 0.76, 0.58)
+	mm_style.set_border_width_all(1)
+	mm_style.set_corner_radius_all(10)
+	mm_style.content_margin_left = 5
+	mm_style.content_margin_right = 5
+	mm_style.content_margin_top = 5
+	mm_style.content_margin_bottom = 5
+	_minimap_panel.add_theme_stylebox_override("panel", mm_style)
+	_bottom_right_box.add_child(_minimap_panel)
+
+	var mm_holder := Control.new()
+	mm_holder.custom_minimum_size = Vector2(164, 164)
+	mm_holder.mouse_filter = Control.MOUSE_FILTER_STOP
+	mm_holder.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	mm_holder.gui_input.connect(_on_minimap_gui_input)
+	_minimap_panel.add_child(mm_holder)
+
+	_minimap_tex_rect = TextureRect.new()
+	_minimap_tex_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_minimap_tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_minimap_tex_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_minimap_tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mm_holder.add_child(_minimap_tex_rect)
+
+	_minimap_overlay = Control.new()
+	_minimap_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_minimap_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_minimap_overlay.draw.connect(_draw_minimap_overlay)
+	mm_holder.add_child(_minimap_overlay)
+
+	# 2. Compact Quick-Action Dock + Live Rotating Civitas 1 Compass Rose
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bottom_right_box.add_child(row)
+
+	var bar_panel := PanelContainer.new()
+	var bar_st := StyleBoxFlat.new()
+	bar_st.bg_color = Color(0.06, 0.08, 0.12, 0.84)
+	bar_st.border_color = Color(0.32, 0.72, 0.76, 0.50)
+	bar_st.set_border_width_all(1)
+	bar_st.set_corner_radius_all(10)
+	bar_st.content_margin_left = 6
+	bar_st.content_margin_right = 6
+	bar_st.content_margin_top = 5
+	bar_st.content_margin_bottom = 5
+	bar_panel.add_theme_stylebox_override("panel", bar_st)
+	bar_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(bar_panel)
+
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 4)
+	bar_panel.add_child(hbox)
+
+	_btn_undo = _make_dock_icon_btn("↺", "Rückgängig (Strg+Z)", func(): if _on_undo_clicked.is_valid(): _on_undo_clicked.call())
+	_btn_redo = _make_dock_icon_btn("↻", "Wiederholen (Strg+Y)", func(): if _on_redo_clicked.is_valid(): _on_redo_clicked.call())
+	_btn_zoom_out = _make_dock_icon_btn("−", "Herauszoomen", func(): if _on_zoom_step.is_valid(): _on_zoom_step.call(1.35))
+	_btn_zoom_in = _make_dock_icon_btn("+", "Hineinzoomen", func(): if _on_zoom_step.is_valid(): _on_zoom_step.call(0.74))
+	_btn_cam_reset = _make_dock_icon_btn("⌖", "Kamera zentrieren", func(): if _on_camera_reset.is_valid(): _on_camera_reset.call())
+
+	hbox.add_child(_btn_undo)
+	hbox.add_child(_btn_redo)
+	hbox.add_child(_btn_zoom_out)
+	hbox.add_child(_btn_zoom_in)
+	hbox.add_child(_btn_cam_reset)
+
+	# 3. Iconic Civitas 1 Circular Rotating Compass Rose (1-click Align North!)
+	_compass_btn = Button.new()
+	_compass_btn.name = "Ui2CompassRoseButton"
+	_compass_btn.text = ""
+	_compass_btn.tooltip_text = "Kompass — Klick richtet Kamera nach Norden aus"
+	_compass_btn.custom_minimum_size = Vector2(52, 52)
+	_compass_btn.focus_mode = Control.FOCUS_NONE
+	_compass_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var c_st := StyleBoxFlat.new()
+	c_st.bg_color = Color(0.06, 0.08, 0.12, 0.88)
+	c_st.border_color = Color(0.84, 0.72, 0.42, 0.78)
+	c_st.set_border_width_all(2)
+	c_st.set_corner_radius_all(26)
+	var c_hov := c_st.duplicate() as StyleBoxFlat
+	c_hov.bg_color = Color(0.10, 0.16, 0.22, 0.94)
+	c_hov.border_color = Color(0.38, 0.94, 0.92, 0.95)
+	_compass_btn.add_theme_stylebox_override("normal", c_st)
+	_compass_btn.add_theme_stylebox_override("hover", c_hov)
+	_compass_btn.add_theme_stylebox_override("pressed", c_hov)
+	_compass_btn.pressed.connect(func(): if _on_compass_north.is_valid(): _on_compass_north.call())
+	row.add_child(_compass_btn)
+
+	_compass_canvas = Control.new()
+	_compass_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_compass_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_compass_canvas.draw.connect(_draw_compass_rose)
+	_compass_btn.add_child(_compass_canvas)
+
+
+func _make_dock_icon_btn(icon_txt: String, tip: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = icon_txt
+	b.tooltip_text = tip
+	b.custom_minimum_size = Vector2(30, 30)
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", 15)
+	_apply_pill_style(b, false)
+	b.pressed.connect(cb)
+	return b
+
+
+func rebuild_minimap(loader: RefCounted) -> void:
+	if loader == null or _minimap_tex_rect == null:
+		return
+	var w: int = maxi(1, int(loader.width))
+	var h: int = maxi(1, int(loader.height))
+	var min_x := 1e9
+	var max_x := -1e9
+	var min_z := 1e9
+	var max_z := -1e9
+	for t in loader.tiles:
+		var tx := float(t.get("cx", 0.0))
+		var tz := float(t.get("cz", 0.0))
+		min_x = minf(min_x, tx)
+		max_x = maxf(max_x, tx)
+		min_z = minf(min_z, tz)
+		max_z = maxf(max_z, tz)
+	_minimap_world_min = Vector2(min_x - 2.0, min_z - 2.0)
+	_minimap_world_max = Vector2(max_x + 2.0, max_z + 2.0)
+
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var is_mars: bool = loader.is_mars()
+	var is_moon: bool = loader.is_moon()
+	var is_exo: bool = (_active_planet == "kepler")
+	for t in loader.tiles:
+		var q := clampi(int(t.get("q", 0)), 0, w - 1)
+		var r := clampi(int(t.get("r", 0)), 0, h - 1)
+		var biome := str(t.get("biome", "ocean"))
+		var col := _minimap_biome_color(biome, is_mars, is_moon, is_exo)
+		if bool(t.get("has_river", false)) and not is_mars and not is_moon:
+			col = col.lerp(Color(0.26, 0.68, 0.92), 0.55)
+		img.set_pixel(q, r, col)
+	_minimap_tex_rect.texture = ImageTexture.create_from_image(img)
+	if _minimap_overlay:
+		_minimap_overlay.queue_redraw()
+
+
+func _minimap_biome_color(biome: String, is_mars: bool, is_moon: bool, is_exo: bool) -> Color:
+	if is_moon:
+		if biome == "volcanicCaldera" or biome == "copperCrag":
+			return Color(0.32, 0.35, 0.40)
+		if biome == "basaltCliffs" or biome == "rockyMesa":
+			return Color(0.50, 0.53, 0.58)
+		return Color(0.68, 0.71, 0.76)
+	if is_mars:
+		if biome == "snowGlacier":
+			return Color(0.88, 0.84, 0.82)
+		if biome == "geyserBasin":
+			return Color(0.46, 0.20, 0.12)
+		if biome == "volcanicCaldera" or biome == "basaltCliffs":
+			return Color(0.54, 0.22, 0.12)
+		return Color(0.78, 0.38, 0.20)
+	if biome == "ocean" or biome == "deepOcean":
+		return Color(0.10, 0.36, 0.52) if is_exo else Color(0.12, 0.32, 0.54)
+	if biome == "coastalCove" or biome == "coralLagoon" or biome == "shellLagoon" or biome == "coralReefAtoll":
+		return Color(0.22, 0.64, 0.72)
+	if biome == "snowGlacier" or biome == "alpineMountain":
+		return Color(0.82, 0.88, 0.94)
+	if biome == "volcanicCaldera":
+		return Color(0.58, 0.24, 0.18)
+	if biome == "desertDunes" or biome == "rockyMesa" or biome == "saltFlats" or biome == "sandstoneCanyon":
+		return Color(0.80, 0.68, 0.44)
+	if biome.contains("Forest") or biome.contains("Jungle") or biome.contains("Grove") or biome.contains("Taiga"):
+		return Color(0.40, 0.24, 0.66) if is_exo else Color(0.18, 0.44, 0.20)
+	return Color(0.24, 0.64, 0.54) if is_exo else Color(0.42, 0.68, 0.30)
+
+
+func update_camera_telemetry(yaw_rad: float, focus_xz: Vector2, undo_avail: bool, redo_avail: bool) -> void:
+	_compass_yaw_rad = yaw_rad
+	if absf(_compass_yaw_rad - _last_drawn_yaw) > 0.015 and is_instance_valid(_compass_canvas):
+		_last_drawn_yaw = _compass_yaw_rad
+		_compass_canvas.queue_redraw()
+	if _btn_undo:
+		_btn_undo.disabled = not undo_avail
+		_btn_undo.modulate.a = 1.0 if undo_avail else 0.42
+	if _btn_redo:
+		_btn_redo.disabled = not redo_avail
+		_btn_redo.modulate.a = 1.0 if redo_avail else 0.42
+	if _active_layer == "surface" and is_instance_valid(_minimap_overlay):
+		var span := (_minimap_world_max - _minimap_world_min).max(Vector2(1.0, 1.0))
+		var uv := ((focus_xz - _minimap_world_min) / span).clamp(Vector2.ZERO, Vector2.ONE)
+		if uv.distance_to(_last_drawn_uv) > 0.005:
+			_last_drawn_uv = uv
+			_minimap_focus_uv = uv
+			_minimap_overlay.queue_redraw()
+
+
+func _on_minimap_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_minimap_dragging = mb.pressed
+			if mb.pressed:
+				_jump_from_minimap_pos(mb.position)
+	elif event is InputEventMouseMotion and _minimap_dragging:
+		_jump_from_minimap_pos((event as InputEventMouseMotion).position)
+
+
+func _jump_from_minimap_pos(local_pos: Vector2) -> void:
+	if not _on_minimap_jump.is_valid():
+		return
+	var sz := _minimap_overlay.size if is_instance_valid(_minimap_overlay) else Vector2(164, 164)
+	var uv := Vector2(clampf(local_pos.x / maxf(sz.x, 1.0), 0.0, 1.0), clampf(local_pos.y / maxf(sz.y, 1.0), 0.0, 1.0))
+	var world_xz := _minimap_world_min + (_minimap_world_max - _minimap_world_min) * uv
+	_on_minimap_jump.call(world_xz)
+
+
+func _draw_minimap_overlay() -> void:
+	if not is_instance_valid(_minimap_overlay):
+		return
+	var sz := _minimap_overlay.size
+	var pt := Vector2(_minimap_focus_uv.x * sz.x, _minimap_focus_uv.y * sz.y)
+	var box_s := Vector2(28.0, 20.0)
+	var rect := Rect2(pt - box_s * 0.5, box_s)
+	_minimap_overlay.draw_rect(rect, Color(0.32, 0.96, 0.92, 0.14), true)
+	_minimap_overlay.draw_rect(rect, Color(0.96, 0.86, 0.44, 0.92), false, 1.6)
+	_minimap_overlay.draw_circle(pt, 2.5, Color(0.98, 0.92, 0.56, 0.98))
+
+
+func _draw_compass_rose() -> void:
+	if not is_instance_valid(_compass_canvas):
+		return
+	var c := _compass_canvas.size * 0.5
+	var r := minf(c.x, c.y) - 5.0
+	# Subtle inner brass/teal dial ring
+	_compass_canvas.draw_arc(c, r, 0.0, TAU, 36, Color(0.45, 0.72, 0.76, 0.35), 1.2, true)
+	# Cardinal tick marks rotated by camera yaw so North points toward map North!
+	var north_dir := Vector2(-sin(_compass_yaw_rad), -cos(_compass_yaw_rad))
+	var east_dir := Vector2(cos(_compass_yaw_rad), -sin(_compass_yaw_rad))
+	for d_vec in [east_dir, -east_dir, -north_dir]:
+		_compass_canvas.draw_line(c + d_vec * (r - 4.0), c + d_vec * (r + 1.0), Color(0.68, 0.78, 0.86, 0.55), 1.3, true)
+	# Crimson-Gold North Needle + Slate South Counter-Needle
+	var tip_n := c + north_dir * (r - 2.0)
+	var tip_s := c - north_dir * (r - 5.0)
+	var side_l := c - east_dir * 4.2
+	var side_r := c + east_dir * 4.2
+	_compass_canvas.draw_colored_polygon(PackedVector2Array([tip_n, side_r, side_l]), Color(0.96, 0.34, 0.28, 0.96))
+	_compass_canvas.draw_colored_polygon(PackedVector2Array([tip_s, side_l, side_r]), Color(0.56, 0.66, 0.76, 0.72))
+	_compass_canvas.draw_circle(c, 3.0, Color(0.96, 0.84, 0.44, 1.0))
