@@ -27,21 +27,22 @@ void vertex() {
 
 	if (anim_mode == 0) {
 		// Quadrupeds (Horses, Deer, Wolves, Foxes, Camels, Bears, Lions, Elephants):
-		// 100% solid torso! ONLY gentle lower-leg stride while walking + calm breathing & subtle grazing nod while paused.
-		float leg_mask = smoothstep(0.36, 0.04, VERTEX.y);
+		// 100% solid torso! Clear, lively, natural 4-leg diagonal stride while walking + calm breathing & grazing nod while paused.
+		float leg_mask = smoothstep(0.45, 0.05, VERTEX.y);
 		float diag_phase = (VERTEX.x * VERTEX.z >= 0.0) ? 1.0 : -1.0;
-		float stride = sin(t * 0.82) * diag_phase * leg_mask * activity;
-		VERTEX.z += stride * 0.052 * inst_amp;
-		VERTEX.y += max(0.0, stride) * 0.020 * inst_amp;
+		float stride = sin(t * 1.15) * diag_phase * leg_mask * activity;
+		VERTEX.z += stride * 0.175 * inst_amp;
+		VERTEX.y += max(0.0, stride) * 0.072 * inst_amp;
 
-		// Subtle calm chest breathing
-		VERTEX.y += sin(TIME * 1.8 + phase) * 0.005 * smoothstep(0.25, 0.60, VERTEX.y);
+		// Natural subtle walking gait bob & calm chest breathing (zero torso shearing!)
+		float walk_bob = abs(sin(t * 1.15)) * 0.018 * activity * smoothstep(0.28, 0.55, VERTEX.y);
+		VERTEX.y += walk_bob + sin(TIME * 1.8 + phase) * 0.006 * smoothstep(0.25, 0.60, VERTEX.y);
 
-		// Gentle, realistic head-dip while grazing (strictly front muzzle only, never smashing into floor)
-		float head_mask = smoothstep(0.20, 0.44, VERTEX.z) * smoothstep(0.45, 0.72, VERTEX.y);
-		float nibble = sin(TIME * 2.2 + phase * 1.7) * 0.010;
-		VERTEX.y -= (0.038 + nibble) * head_mask * idle * inst_amp;
-		VERTEX.x += sin(TIME * 1.0 + phase * 2.1) * 0.012 * head_mask * idle * inst_amp;
+		// Gentle, realistic head-dip while grazing (strictly front muzzle only, facing +Z!)
+		float head_mask = smoothstep(0.18, 0.48, VERTEX.z) * smoothstep(0.42, 0.72, VERTEX.y);
+		float nibble = sin(TIME * 2.4 + phase * 1.7) * 0.014;
+		VERTEX.y -= (0.048 + nibble) * head_mask * idle * inst_amp;
+		VERTEX.x += sin(TIME * 1.1 + phase * 2.1) * 0.016 * head_mask * idle * inst_amp;
 	} else if (anim_mode == 1) {
 		// Butterflies / Dragonflies: crisp shimmering wingbeats
 		float wing_boost = mix(1.25, 1.0, activity);
