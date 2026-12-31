@@ -646,7 +646,19 @@ static func build_profile(body_id: String, display_name: String = "") -> Diction
 	var h2 := _fnv1a_32(norm_id + ":palette")
 	var theme_idx := h1 % THEMES.size()
 	if norm_id == "kepler" or norm_id == "kepler-442b":
-		theme_idx = 1 # GiantMushroomJungle — iconic lush alien Kepler-442b!
+		theme_idx = 12 # CoralAtollKarstWorld — iconic aerial Coral Atoll & Karst Lagoon showcase!
+	elif norm_id == "azuria-atoll":
+		theme_idx = 12 # CoralAtollKarstWorld
+	elif norm_id == "smaragd-delta":
+		theme_idx = 13 # EmeraldMangroveDelta
+	elif norm_id == "rubin-canyon":
+		theme_idx = 14 # TerracottaCanyonWorld
+	elif norm_id == "iris-terraces":
+		theme_idx = 15 # IrisMirrorTerraces
+	elif norm_id == "karmin-herbst":
+		theme_idx = 16 # EternalIndianSummer
+	elif norm_id == "alpen-seen":
+		theme_idx = 17 # AlpineGoldenLakes
 	elif norm_id == "antares-1" or norm_id.begins_with("antares"):
 		theme_idx = 0 # CrystalSpireWorld — iconic faceted crystal world!
 	elif norm_id == "vega-2" or norm_id.begins_with("vega"):

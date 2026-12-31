@@ -30,6 +30,7 @@ const PauseMenuOverlayScript := preload("res://scripts/layers/PauseMenuOverlay.g
 const UndoRedoHistoryScript := preload("res://scripts/layers/UndoRedoHistory.gd")
 const CivitasAmbientAudioLayerScript := preload("res://scripts/layers/CivitasAmbientAudioLayer.gd")
 const ExoplanetIdentityGeneratorScript := preload("res://scripts/layers/ExoplanetIdentityGenerator.gd")
+const ProceduralPlanetTerrainScript := preload("res://scripts/layers/ProceduralPlanetTerrainGenerator.gd")
 
 const SETTINGS_FILE_PATH := "user://civitas3_settings.json"
 
@@ -172,15 +173,17 @@ func _ready() -> void:
 		_fail_hard_asset_gate("Failed to load or validate C# blueprint '%s'." % _blueprint_path, _loader.asset_failures)
 		return
 
+	var startup_proc_terrain: Dictionary = {}
 	if _active_planet == "kepler":
 		var exo_id := _active_planet_body_id if not _active_planet_body_id.is_empty() else "kepler-442b"
 		_active_exo_profile = ExoplanetIdentityGeneratorScript.build_profile(exo_id, _active_planet_display_name)
+		startup_proc_terrain = ProceduralPlanetTerrainScript.generate_for_loader(_loader, _active_exo_profile)
 		ExoplanetIdentityGeneratorScript.apply_to_loader(_loader, _active_exo_profile)
 	else:
 		_active_exo_profile = {}
 
 	_terrain_water = TerrainAndWaterLayerScript.new()
-	var terrain_ok: bool = _terrain_water.build(_surface_root, _loader)
+	var terrain_ok: bool = _terrain_water.build(_surface_root, _loader, startup_proc_terrain)
 
 	_props = MiniatureWorldPropsLayerScript.new()
 	var props_ok: bool = _props.build(_surface_root, _loader)
@@ -689,13 +692,15 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 		push_error("[CivitasFrameworkHost] Atomic reload staging failed for '%s'; live scene preserved." % target_bp)
 		return false
 
+	var staged_proc_terrain: Dictionary = {}
 	if planet_key == "kepler" and not next_exo_profile.is_empty():
+		staged_proc_terrain = ProceduralPlanetTerrainScript.generate_for_loader(staged_loader, next_exo_profile)
 		ExoplanetIdentityGeneratorScript.apply_to_loader(staged_loader, next_exo_profile)
 
 	var staged_root := Node3D.new()
 	staged_root.name = "SurfaceStagedRoot"
 	var staged_terrain: RefCounted = TerrainAndWaterLayerScript.new()
-	var staged_terrain_ok: bool = staged_terrain.build(staged_root, staged_loader)
+	var staged_terrain_ok: bool = staged_terrain.build(staged_root, staged_loader, staged_proc_terrain)
 	var staged_props: RefCounted = MiniatureWorldPropsLayerScript.new()
 	var staged_props_ok: bool = staged_props.build(staged_root, staged_loader)
 

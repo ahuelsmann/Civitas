@@ -168,8 +168,9 @@ func get_wormhole_count() -> int:
 func get_hardware_telemetry_line() -> String:
 	var tier := str(hardware_profile.get("tier", "Standard"))
 	var threads := int(hardware_profile.get("threads", OS.get_processor_count()))
-	var max_map := int(hardware_profile.get("max_exoplanet_map_size", 24))
-	return "Universum: %d Systeme · Tier: %s (%d Threads · Max %dx%d)" % [_star_system_count, tier, threads, max_map, max_map]
+	var ram_gib := int(hardware_profile.get("ram_gib", 16))
+	var gpu_tag := "dGPU" if bool(hardware_profile.get("is_discrete_gpu", false)) else "iGPU"
+	return "Universum: %d Systeme · Stufe: %s (%d Threads · %d GB RAM · %s)" % [_star_system_count, tier, threads, ram_gib, gpu_tag]
 
 
 func get_surface_blueprint_for_body(body_id: String) -> Dictionary:
@@ -186,30 +187,50 @@ func _detect_hardware_profile() -> Dictionary:
 	var ram_gib := int(round(float(phys_bytes) / (1024.0 * 1024.0 * 1024.0))) if phys_bytes > 0 else 16
 	ram_gib = maxi(2, ram_gib)
 	var is_discrete := _detect_discrete_gpu(gpu_name)
+	var low_gpu := gpu_name.to_lower()
+	var is_software_gpu := low_gpu.contains("microsoft basic") or low_gpu.contains("llvmpipe") or low_gpu.contains("swiftshader")
 
-	var tier := "Compact"
-	var target_systems := 24
-	var pregen_target := 6
+	var tier := "Minimal"
+	var target_systems := 8
+	var max_planets_per_sys := 3
+	var pregen_target := 4
 	var max_map_size := 12
-	var galaxy_radius := 48.0 * GALAXY_SPREAD_MULT
-	if (threads >= 16 and ram_gib >= 32 and is_discrete) or (threads >= 24 and ram_gib >= 32):
+	var galaxy_radius := 38.0 * GALAXY_SPREAD_MULT
+	if is_software_gpu or threads <= 2 or ram_gib < 6:
+		tier = "Minimal"
+		target_systems = 8
+		max_planets_per_sys = 3
+		pregen_target = 4
+		max_map_size = 12
+		galaxy_radius = 36.0 * GALAXY_SPREAD_MULT
+	elif (threads >= 16 and ram_gib >= 32 and is_discrete) or (threads >= 24 and ram_gib >= 32):
 		tier = "Epic"
 		target_systems = 72
+		max_planets_per_sys = 8
 		pregen_target = 24
 		max_map_size = 24
 		galaxy_radius = 58.0 * GALAXY_SPREAD_MULT
 	elif (threads >= 12 and ram_gib >= 16) or (threads >= 8 and ram_gib >= 16 and is_discrete):
 		tier = "Grand"
 		target_systems = 54
+		max_planets_per_sys = 7
 		pregen_target = 18
 		max_map_size = 24
 		galaxy_radius = 53.0 * GALAXY_SPREAD_MULT
 	elif (threads >= 6 and ram_gib >= 8) or (threads >= 4 and ram_gib >= 8 and is_discrete):
 		tier = "Standard"
 		target_systems = 36
+		max_planets_per_sys = 6
 		pregen_target = 12
-		max_map_size = 12
+		max_map_size = 24
 		galaxy_radius = 48.0 * GALAXY_SPREAD_MULT
+	else:
+		tier = "Compact"
+		target_systems = 16
+		max_planets_per_sys = 4
+		pregen_target = 6
+		max_map_size = 12
+		galaxy_radius = 42.0 * GALAXY_SPREAD_MULT
 
 	_pan_limit_x = galaxy_radius * 0.85
 	_pan_limit_z = galaxy_radius * 0.62
@@ -220,6 +241,7 @@ func _detect_hardware_profile() -> Dictionary:
 		"gpu": gpu_name,
 		"is_discrete_gpu": is_discrete,
 		"target_star_systems": target_systems,
+		"max_planets_per_system": max_planets_per_sys,
 		"pregen_target": pregen_target,
 		"max_exoplanet_map_size": max_map_size,
 		"galaxy_radius": galaxy_radius,

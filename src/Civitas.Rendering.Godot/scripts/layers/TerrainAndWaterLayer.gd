@@ -14,9 +14,11 @@ var mars_horizon_mat: ShaderMaterial
 var swamp_water_mmi: MultiMeshInstance3D
 var _tex_cache: Dictionary = {}
 var _swamp_base_mat: StandardMaterial3D
+var _proc_terrain: Dictionary = {}
 
 
-func build(parent: Node3D, loader: BlueprintLoader) -> bool:
+func build(parent: Node3D, loader: BlueprintLoader, procedural_terrain: Dictionary = {}) -> bool:
+	_proc_terrain = procedural_terrain
 	if not _build_terrain(parent, loader):
 		return false
 	if loader.is_mars():
@@ -29,8 +31,9 @@ func build(parent: Node3D, loader: BlueprintLoader) -> bool:
 		_build_opaque_ssr_ocean(parent, loader)
 	else:
 		_build_opaque_ssr_ocean(parent, loader)
-		_build_alpine_waterfall_cascades(parent, loader)
-		_build_swamp_water_and_mist(parent, loader)
+		if _proc_terrain.is_empty():
+			_build_alpine_waterfall_cascades(parent, loader)
+			_build_swamp_water_and_mist(parent, loader)
 	return not loader.has_asset_failures()
 
 
@@ -78,9 +81,14 @@ func _load_tex(res_path: String, loader: BlueprintLoader = null) -> ImageTexture
 
 
 func _apply_base_terrain_params(loader: BlueprintLoader) -> void:
-	terrain_mat.set_shader_parameter("splat_a", _load_tex(loader.resolve_asset("terrain-splat-a"), loader))
-	terrain_mat.set_shader_parameter("splat_b", _load_tex(loader.resolve_asset("terrain-splat-b"), loader))
-	terrain_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf"), loader))
+	if not _proc_terrain.is_empty():
+		terrain_mat.set_shader_parameter("splat_a", _proc_terrain.get("splat_a"))
+		terrain_mat.set_shader_parameter("splat_b", _proc_terrain.get("splat_b"))
+		terrain_mat.set_shader_parameter("coast_sdf", _proc_terrain.get("coast_sdf"))
+	else:
+		terrain_mat.set_shader_parameter("splat_a", _load_tex(loader.resolve_asset("terrain-splat-a"), loader))
+		terrain_mat.set_shader_parameter("splat_b", _load_tex(loader.resolve_asset("terrain-splat-b"), loader))
+		terrain_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf"), loader))
 
 	terrain_mat.set_shader_parameter("grass_albedo", _load_tex(loader.resolve_asset("texture-meadow-grass-diff"), loader))
 	terrain_mat.set_shader_parameter("grass_normal", _load_tex(loader.resolve_asset("texture-meadow-grass-nor"), loader))
@@ -108,21 +116,29 @@ func _apply_base_terrain_params(loader: BlueprintLoader) -> void:
 
 
 func _build_terrain(parent: Node3D, loader: BlueprintLoader) -> bool:
-	var gltf := GLTFDocument.new()
-	var state := GLTFState.new()
-	var terrain_res := loader.resolve_asset("terrain-mesh")
-	if terrain_res.is_empty():
-		return false
-	var abs_path := ProjectSettings.globalize_path(terrain_res)
-	if gltf.append_from_file(abs_path, state) != OK:
-		loader.record_asset_failure("[TerrainAndWaterLayer] Failed to import terrain GLB: %s" % abs_path)
-		return false
-	var root_node := gltf.generate_scene(state)
-	if root_node == null:
-		loader.record_asset_failure("[TerrainAndWaterLayer] GLTF scene generation returned null for: %s" % abs_path)
-		return false
-	root_node.name = "TerrainContinentMesh"
-	parent.add_child(root_node)
+	var root_node: Node3D
+	if not _proc_terrain.is_empty() and _proc_terrain.get("mesh") is Mesh:
+		var mi := MeshInstance3D.new()
+		mi.name = "TerrainContinentMesh"
+		mi.mesh = _proc_terrain["mesh"] as Mesh
+		root_node = mi
+		parent.add_child(root_node)
+	else:
+		var gltf := GLTFDocument.new()
+		var state := GLTFState.new()
+		var terrain_res := loader.resolve_asset("terrain-mesh")
+		if terrain_res.is_empty():
+			return false
+		var abs_path := ProjectSettings.globalize_path(terrain_res)
+		if gltf.append_from_file(abs_path, state) != OK:
+			loader.record_asset_failure("[TerrainAndWaterLayer] Failed to import terrain GLB: %s" % abs_path)
+			return false
+		root_node = gltf.generate_scene(state)
+		if root_node == null:
+			loader.record_asset_failure("[TerrainAndWaterLayer] GLTF scene generation returned null for: %s" % abs_path)
+			return false
+		root_node.name = "TerrainContinentMesh"
+		parent.add_child(root_node)
 
 	terrain_mat = ShaderMaterial.new()
 	terrain_mat.shader = load("res://shaders/leckerbissen_terrain.gdshader")
@@ -185,7 +201,8 @@ func _build_opaque_ssr_ocean(parent: Node3D, loader: BlueprintLoader) -> void:
 
 	ocean_mat = ShaderMaterial.new()
 	ocean_mat.shader = load("res://shaders/leckerbissen_ocean.gdshader")
-	ocean_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf")))
+	var sdf_tex: Variant = _proc_terrain.get("coast_sdf", null) if not _proc_terrain.is_empty() else _load_tex(loader.resolve_asset("terrain-coast-sdf"))
+	ocean_mat.set_shader_parameter("coast_sdf", sdf_tex)
 	ocean_mat.set_shader_parameter("terrain_min", Vector2(loader.min_x, loader.min_z))
 	ocean_mat.set_shader_parameter("terrain_max", Vector2(loader.max_x, loader.max_z))
 
