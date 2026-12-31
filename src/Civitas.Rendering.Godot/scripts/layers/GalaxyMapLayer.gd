@@ -9,9 +9,17 @@ extends RefCounted
 # - Crisp 2D projected HUD labels with tiny planet-count pips (••••) above each star name!
 
 const GALAXY_BLUEPRINT_PATH := "res://data/galaxy_blueprint.json"
-const COMFORTABLE_MIN_DIST := 24.0
+const COMFORTABLE_MIN_DIST := 2.4
 const COMFORTABLE_MAX_DIST := 148.0
 const DEFAULT_DIST := 76.0
+const SYSTEM_FOCUS_DIST := 5.6
+const GALAXY_OVERVIEW_DIST := 76.0
+const ENTER_SURFACE_TARGET_MIN := 1.85
+const ENTER_SURFACE_THRESHOLD := 2.15
+const LANDING_FROM_SURFACE_DIST := 3.6
+const SYSTEM_REVEAL_START_DIST := 24.0
+const SYSTEM_REVEAL_FULL_DIST := 11.0
+const SYSTEM_HUD_THRESHOLD := 15.0
 const ENTER_SYSTEM_TARGET_MIN := 19.0
 const ENTER_SYSTEM_THRESHOLD := 22.0
 const LANDING_FROM_SYSTEM_DIST := 34.0
@@ -77,6 +85,13 @@ var _last_click_id: String = ""
 var _on_system_selected: Callable
 var _on_system_open_requested: Callable
 var on_zoom_enter_down: Callable
+var on_zoom_enter_surface: Callable
+var on_space_scale_changed: Callable
+
+var _embedded_system: RefCounted
+var _mounted_system_id: String = ""
+var _in_system_scale: bool = false
+var _last_reveal_weight: float = 0.0
 
 
 func build(parent: Node3D, on_selected: Callable, on_open_requested: Callable) -> bool:
@@ -113,7 +128,7 @@ func build(parent: Node3D, on_selected: Callable, on_open_requested: Callable) -
 	cam = Camera3D.new()
 	cam.name = "GalaxyMapCamera"
 	cam.fov = 39.0
-	cam.near = 0.2
+	cam.near = 0.04
 	cam.far = 1600.0
 	root.add_child(cam)
 
@@ -606,15 +621,167 @@ func _resolve_default_season_for_kind(kind: String, body_id: String) -> String:
 			return "summer"
 
 
+func attach_embedded_system(sys_layer: RefCounted) -> void:
+	_embedded_system = sys_layer
+	_mounted_system_id = ""
+
+
+func is_in_system_scale() -> bool:
+	return _in_system_scale
+
+
+func get_mounted_system_id() -> String:
+	return _mounted_system_id
+
+
+func glide_to_system(system_id: String, instant: bool = false) -> void:
+	if not systems_by_id.has(system_id):
+		system_id = "sol"
+	if not systems_by_id.has(system_id):
+		return
+	var sys: Dictionary = systems_by_id[system_id]
+	select_system(system_id)
+	_mount_embedded_system(sys)
+	var pos := Vector3(
+		clampf(float(sys.get("galaxyX", 0.0)), -_pan_limit_x, _pan_limit_x),
+		0.0,
+		clampf(float(sys.get("galaxyZ", 0.0)), -_pan_limit_z, _pan_limit_z)
+	)
+	_zoom_anchor_active = false
+	_has_last_zoom_world = false
+	_pending_enter_down = false
+	_target_focus = pos
+	_target_dist = SYSTEM_FOCUS_DIST
+	_target_pitch = 0.56
+	if instant:
+		_current_focus = _target_focus
+		_current_dist = _target_dist
+		_current_pitch = _target_pitch
+		_sync_camera()
+		_step_embedded_system(0.0)
+
+
+func glide_to_galaxy(instant: bool = false) -> void:
+	_zoom_anchor_active = false
+	_has_last_zoom_world = false
+	_pending_enter_down = false
+	_target_dist = GALAXY_OVERVIEW_DIST
+	_target_pitch = 0.92
+	if instant:
+		_current_dist = _target_dist
+		_current_pitch = _target_pitch
+		_sync_camera()
+		_step_embedded_system(0.0)
+
+
+func focus_on_embedded_planet(system_id: String, planet_id_or_surface_id: String, landing_dist: float = LANDING_FROM_SURFACE_DIST) -> void:
+	if not systems_by_id.has(system_id):
+		system_id = "sol"
+	if systems_by_id.has(system_id):
+		var sys: Dictionary = systems_by_id[system_id]
+		select_system(system_id)
+		_mount_embedded_system(sys)
+		if _embedded_system:
+			_embedded_system.update_embedded(0.0, 1.0, landing_dist / 0.095)
+			var p_pos: Vector3 = _embedded_system.get_planet_global_pos(planet_id_or_surface_id)
+			_zoom_anchor_active = false
+			_has_last_zoom_world = false
+			_pending_enter_down = false
+			_target_focus = Vector3(clampf(p_pos.x, -_pan_limit_x, _pan_limit_x), 0.0, clampf(p_pos.z, -_pan_limit_z, _pan_limit_z))
+			_current_focus = _target_focus
+			_target_dist = clampf(landing_dist, COMFORTABLE_MIN_DIST, COMFORTABLE_MAX_DIST)
+			_current_dist = _target_dist
+			_target_pitch = 0.56
+			_current_pitch = _target_pitch
+			_sync_camera()
+			_step_embedded_system(0.0)
+
+
+func _mount_embedded_system(sys: Dictionary) -> void:
+	if _embedded_system == null or sys.is_empty():
+		return
+	var sid := str(sys.get("id", ""))
+	if sid.is_empty() or str(sys.get("spectralKind", "")) == "wormhole":
+		return
+	if sid == _mounted_system_id:
+		return
+	_mounted_system_id = sid
+	_embedded_system.load_system(sys)
+
+
+func _step_embedded_system(delta: float) -> void:
+	if _embedded_system == null:
+		return
+	var reveal := 0.0
+	if _current_dist < SYSTEM_REVEAL_START_DIST:
+		var nearest := find_closest_system_to_world(_current_focus, 14.0)
+		if not nearest.is_empty():
+			var n_id := str(nearest.get("id", ""))
+			if n_id != _mounted_system_id:
+				_mount_embedded_system(nearest)
+				if on_space_scale_changed.is_valid():
+					on_space_scale_changed.call(true, n_id)
+		reveal = clampf((SYSTEM_REVEAL_START_DIST - _current_dist) / (SYSTEM_REVEAL_START_DIST - SYSTEM_REVEAL_FULL_DIST), 0.0, 1.0)
+		reveal = reveal * reveal * (3.0 - 2.0 * reveal)
+	_last_reveal_weight = reveal
+	_embedded_system.update_embedded(delta, reveal, _current_dist / 0.095)
+
+	# Hide galaxy placeholder star core, faction ring, selection ring & star lanes smoothly as the 3D system unfolds!
+	var gal_overlay_alpha := clampf(1.0 - reveal * 1.55, 0.0, 1.0)
+	for entry in _system_nodes:
+		var sid := str((entry["data"] as Dictionary).get("id", ""))
+		var hide_placeholder := (sid == _mounted_system_id and reveal > 0.25)
+		var core_mi: MeshInstance3D = entry.get("core_mi", null)
+		var bin_mi: MeshInstance3D = entry.get("bin_mi", null)
+		var flare_mi: MeshInstance3D = entry.get("flare_mi", null)
+		var ring_mi: MeshInstance3D = entry.get("ring_mi", null)
+		if is_instance_valid(core_mi):
+			core_mi.visible = not hide_placeholder
+		if is_instance_valid(bin_mi):
+			bin_mi.visible = not hide_placeholder
+		if is_instance_valid(flare_mi):
+			flare_mi.visible = not hide_placeholder
+		if is_instance_valid(ring_mi):
+			var hide_ring := (sid == _mounted_system_id and reveal > 0.15) or (gal_overlay_alpha <= 0.02)
+			ring_mi.visible = not hide_ring
+			if not hide_ring and ring_mi.material_override is StandardMaterial3D:
+				var rmat := ring_mi.material_override as StandardMaterial3D
+				var base_a := float(entry.get("ring_base_alpha", 0.9))
+				rmat.albedo_color.a = base_a * gal_overlay_alpha
+
+	if is_instance_valid(_selection_ring):
+		var show_sel := (not selected_system.is_empty()) and (gal_overlay_alpha > 0.02)
+		_selection_ring.visible = show_sel
+		if show_sel and _selection_ring.material_override is StandardMaterial3D:
+			(_selection_ring.material_override as StandardMaterial3D).albedo_color.a = 0.95 * gal_overlay_alpha
+
+	if is_instance_valid(_star_lanes_mesh):
+		var show_lanes := star_lanes_enabled and (gal_overlay_alpha > 0.02)
+		_star_lanes_mesh.visible = show_lanes
+		if show_lanes and _star_lanes_mesh.material_override is StandardMaterial3D:
+			(_star_lanes_mesh.material_override as StandardMaterial3D).albedo_color.a = gal_overlay_alpha
+
+	if label_layer:
+		label_layer.visible = _is_active and (reveal < 0.55)
+
+	var now_sys_scale := (_current_dist <= SYSTEM_HUD_THRESHOLD and not _mounted_system_id.is_empty())
+	if now_sys_scale != _in_system_scale:
+		_in_system_scale = now_sys_scale
+		if on_space_scale_changed.is_valid():
+			on_space_scale_changed.call(_in_system_scale, _mounted_system_id)
+
+
 func set_active(enabled: bool) -> void:
 	_is_active = enabled
 	if not enabled:
 		_is_orbiting = false
 		_is_panning = false
+		if _embedded_system:
+			_embedded_system.update_embedded(0.0, 0.0, 99.0)
 	if root:
 		root.visible = enabled
 	if label_layer:
-		label_layer.visible = enabled
+		label_layer.visible = enabled and (_last_reveal_weight < 0.55)
 	if world_env:
 		if enabled and world_env.get_parent() == null:
 			root.add_child(world_env)
@@ -637,7 +804,7 @@ func select_system(system_id: String) -> void:
 	)
 	if _selection_ring:
 		_selection_ring.position = pos
-		_selection_ring.visible = true
+		_selection_ring.visible = (_last_reveal_weight < 0.55)
 	if _on_system_selected.is_valid():
 		_on_system_selected.call(selected_system)
 
@@ -733,18 +900,19 @@ func update(delta: float) -> void:
 	else:
 		_current_focus = _current_focus.lerp(_target_focus, t)
 	_sync_camera()
+	_step_embedded_system(delta)
 	_update_labels()
 
-	if not _zoom_transition_locked and _pending_enter_down and _current_dist <= ENTER_SYSTEM_THRESHOLD:
+	if not _zoom_transition_locked and _pending_enter_down and _current_dist <= ENTER_SURFACE_THRESHOLD:
 		_pending_enter_down = false
-		var probe_xz := _last_zoom_world_xz if _has_last_zoom_world else _current_focus
-		var target_sys := find_closest_system_to_world(probe_xz)
-		if target_sys.is_empty():
-			target_sys = selected_system
-		if not target_sys.is_empty():
-			select_system(str(target_sys.get("id", "")))
-		if on_zoom_enter_down.is_valid():
-			on_zoom_enter_down.call(target_sys)
+		if _embedded_system and on_zoom_enter_surface.is_valid():
+			var probe_xz := _last_zoom_world_xz if _has_last_zoom_world else _current_focus
+			var target_planet: Dictionary = _embedded_system.find_closest_planet_to_world_global(probe_xz, true)
+			if target_planet.is_empty():
+				target_planet = _embedded_system.selected_planet
+			if not target_planet.is_empty():
+				_embedded_system.select_planet(str(target_planet.get("id", "")))
+				on_zoom_enter_surface.call(target_planet)
 
 
 func _handle_keyboard_pan(delta: float) -> void:
@@ -818,7 +986,11 @@ func handle_input(event: InputEvent) -> void:
 					_is_orbiting = true
 			else:
 				if not _mouse_dragged and not _is_panning:
-					_pick_system_at(mb.position)
+					var picked_planet := false
+					if _embedded_system and _last_reveal_weight > 0.45:
+						picked_planet = _embedded_system.pick_embedded(mb.position)
+					if not picked_planet:
+						_pick_system_at(mb.position)
 				_is_orbiting = false
 				_is_panning = false
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
@@ -845,7 +1017,7 @@ func handle_input(event: InputEvent) -> void:
 
 func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
 	var old_dist := _target_dist
-	var min_allowed := COMFORTABLE_MIN_DIST if _zoom_transition_locked else ENTER_SYSTEM_TARGET_MIN
+	var min_allowed := COMFORTABLE_MIN_DIST if _zoom_transition_locked else ENTER_SURFACE_TARGET_MIN
 	var new_dist := clampf(old_dist * zoom_factor, min_allowed, COMFORTABLE_MAX_DIST)
 	if zoom_factor < 1.0:
 		if not _zoom_transition_locked and new_dist < COMFORTABLE_MIN_DIST:
@@ -886,14 +1058,14 @@ func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
 func get_zoom_telemetry() -> Dictionary:
 	var min_d := COMFORTABLE_MIN_DIST
 	var max_d := COMFORTABLE_MAX_DIST
-	var pct := clampf((1.0 - (_current_dist - min_d) / (max_d - min_d)) * 100.0, 0.0, 100.0)
-	var tier := "Sternen-Cluster" if pct >= 70.0 else ("Spiralarm" if pct >= 35.0 else "Galaxie-Totale")
+	var pct := clampf((1.0 - (log(_current_dist) - log(min_d)) / (log(max_d) - log(min_d))) * 100.0, 0.0, 100.0)
+	var tier := "Planeten-Orbit" if _current_dist <= 8.0 else ("Sternensystem" if _current_dist <= SYSTEM_HUD_THRESHOLD else ("Spiralarm" if _current_dist <= 65.0 else "Galaxie-Totale"))
 	return {
 		"dist": _current_dist,
 		"target_dist": _target_dist,
 		"min_dist": min_d,
 		"max_dist": max_d,
-		"enter_down_threshold": ENTER_SYSTEM_THRESHOLD,
+		"enter_down_threshold": ENTER_SURFACE_THRESHOLD,
 		"pending_enter_down": _pending_enter_down,
 		"pct": pct,
 		"tier": tier,
@@ -1057,9 +1229,12 @@ func _build_systems_and_lanes() -> void:
 			node.add_child(flare_mi)
 
 			# Refined filigree glowing faction/discovery ring around key systems
+			var ring_mi: MeshInstance3D = null
+			var ring_base_alpha := 0.9
 			if ring_accent != "none":
 				var rcol := _accent_color(ring_accent)
-				var ring_mi := _create_ring_mesh(1.55 if not is_wormhole else 1.75, 0.044, rcol, 56)
+				ring_base_alpha = rcol.a
+				ring_mi = _create_ring_mesh(1.55 if not is_wormhole else 1.75, 0.044, rcol, 56)
 				ring_mi.position = Vector3(0.0, -0.04, 0.0)
 				node.add_child(ring_mi)
 
@@ -1099,6 +1274,8 @@ func _build_systems_and_lanes() -> void:
 				"core_mi": core_mi,
 				"bin_mi": bin_mi,
 				"flare_mi": flare_mi,
+				"ring_mi": ring_mi,
+				"ring_base_alpha": ring_base_alpha,
 				"base_core_scale": base_core_scale,
 				"base_bin_scale": base_bin_scale,
 				"base_flare_scale": base_flare_scale,

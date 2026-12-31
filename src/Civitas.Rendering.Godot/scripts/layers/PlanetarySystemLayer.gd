@@ -15,11 +15,13 @@ const EXIT_GALAXY_TARGET_MAX := 112.0
 const EXIT_GALAXY_THRESHOLD := 104.0
 const LANDING_FROM_GALAXY_DIST := 84.0
 const PAN_LIMIT := 46.0
+const EMBEDDED_SCALE := 0.095
 
 var root: Node3D
 var cam: Camera3D
 var world_env: WorldEnvironment
 var label_layer: CanvasLayer
+var embedded_mode: bool = false
 
 var active_system: Dictionary = {}
 var selected_planet: Dictionary = {}
@@ -70,6 +72,7 @@ var on_zoom_exit_up: Callable
 
 
 func build(parent: Node3D, on_selected: Callable, on_land_requested: Callable) -> void:
+	embedded_mode = false
 	_on_planet_selected = on_selected
 	_on_planet_land_requested = on_land_requested
 
@@ -92,42 +95,132 @@ func build(parent: Node3D, on_selected: Callable, on_land_requested: Callable) -
 	parent.add_child(label_layer)
 
 
+func build_embedded(
+	galaxy_root: Node3D,
+	shared_cam: Camera3D,
+	label_parent: Node,
+	on_selected: Callable,
+	on_land_requested: Callable
+) -> void:
+	embedded_mode = true
+	_on_planet_selected = on_selected
+	_on_planet_land_requested = on_land_requested
+
+	root = Node3D.new()
+	root.name = "EmbeddedPlanetarySystemRoot"
+	root.visible = false
+	root.scale = Vector3.ONE * EMBEDDED_SCALE
+	galaxy_root.add_child(root)
+
+	cam = shared_cam
+
+	label_layer = CanvasLayer.new()
+	label_layer.name = "PlanetarySystemLabels"
+	label_layer.layer = 5
+	label_layer.visible = false
+	label_parent.add_child(label_layer)
+
+
+func update_embedded(delta: float, reveal_weight: float, equiv_dist: float) -> void:
+	if not embedded_mode or root == null:
+		return
+	var vis := reveal_weight > 0.01
+	root.visible = vis
+	if not vis:
+		_is_active = false
+		if label_layer:
+			label_layer.visible = false
+		return
+	root.scale = Vector3.ONE * (EMBEDDED_SCALE * clampf(reveal_weight, 0.01, 1.0))
+	_orbit_time += delta
+	_current_dist = equiv_dist
+	_update_planet_positions()
+	var show_lbls := reveal_weight > 0.35
+	_is_active = show_lbls
+	if label_layer:
+		label_layer.visible = show_lbls
+	if show_lbls:
+		_update_labels()
+
+
+func pick_embedded(screen_pos: Vector2) -> bool:
+	if not embedded_mode or root == null or not root.visible:
+		return false
+	return _pick_planet_at(screen_pos)
+
+
+func find_closest_planet_to_world_global(world_xz: Vector3, landable_only: bool = true) -> Dictionary:
+	_update_planet_positions()
+	var best_d2 := 1e12
+	var best_data: Dictionary = {}
+	for pe in _planet_entries:
+		var d: Dictionary = pe["data"]
+		if landable_only and not bool(d.get("canLand", false)):
+			continue
+		var gpos := (pe["node"] as Node3D).global_position
+		var dx := gpos.x - world_xz.x
+		var dz := gpos.z - world_xz.z
+		var d2 := dx * dx + dz * dz
+		if d2 < best_d2:
+			best_d2 = d2
+			best_data = d
+	return best_data
+
+
+func get_planet_global_pos(planet_id_or_surface_id: String) -> Vector3:
+	_update_planet_positions()
+	for pe in _planet_entries:
+		var d: Dictionary = pe["data"]
+		var pid := str(d.get("id", ""))
+		var sid := str(d.get("surfaceBlueprintId", ""))
+		if pid == planet_id_or_surface_id or (not sid.is_empty() and sid == planet_id_or_surface_id):
+			return (pe["node"] as Node3D).global_position
+	return root.global_position if root else Vector3.ZERO
+
+
 func load_system(system_dict: Dictionary) -> void:
 	active_system = system_dict
 	selected_planet = {}
 	_orbit_time = 0.0
 	_clear_system_nodes()
 
-	# 1. Crimson-Copper & Deep-Cobalt Space Nebula Environment
-	var sky_mat := ShaderMaterial.new()
-	sky_mat.shader = load("res://shaders/space_nebula_sky.gdshader")
-	sky_mat.set_shader_parameter("nebula_intensity", 1.15)
-	sky_mat.set_shader_parameter("warm_nebula_weight", 1.12)
-	sky_mat.set_shader_parameter("star_density", 1.15)
+	# 1. Crimson-Copper & Deep-Cobalt Space Nebula Environment (skipped in unified embedded galaxy mode)
+	if embedded_mode:
+		root.position = Vector3(
+			float(system_dict.get("galaxyX", 0.0)),
+			float(system_dict.get("galaxyY", 0.0)),
+			float(system_dict.get("galaxyZ", 0.0))
+		)
+	else:
+		var sky_mat := ShaderMaterial.new()
+		sky_mat.shader = load("res://shaders/space_nebula_sky.gdshader")
+		sky_mat.set_shader_parameter("nebula_intensity", 1.15)
+		sky_mat.set_shader_parameter("warm_nebula_weight", 1.12)
+		sky_mat.set_shader_parameter("star_density", 1.15)
 
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
 
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.18, 0.22, 0.34)
-	env.ambient_light_energy = 0.38
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.05
-	env.tonemap_white = 6.5
-	env.glow_enabled = true
-	env.glow_intensity = 0.42
-	env.glow_strength = 0.85
-	env.glow_bloom = 0.18
-	env.glow_hdr_threshold = 0.95
+		var env := Environment.new()
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.18, 0.22, 0.34)
+		env.ambient_light_energy = 0.38
+		env.tonemap_mode = Environment.TONE_MAPPER_AGX
+		env.tonemap_exposure = 1.05
+		env.tonemap_white = 6.5
+		env.glow_enabled = true
+		env.glow_intensity = 0.42
+		env.glow_strength = 0.85
+		env.glow_bloom = 0.18
+		env.glow_hdr_threshold = 0.95
 
-	world_env = WorldEnvironment.new()
-	world_env.name = "SystemSpaceEnvironment"
-	world_env.environment = env
-	if _is_active:
-		root.add_child(world_env)
+		world_env = WorldEnvironment.new()
+		world_env.name = "SystemSpaceEnvironment"
+		world_env.environment = env
+		if _is_active:
+			root.add_child(world_env)
 
 	# 2. Radiant Central Star (Varied Size & Color, or Twin Orbiting Binary Suns!) + Corona Halo
 	var spectral := str(system_dict.get("spectralKind", "yellowG"))
@@ -178,17 +271,18 @@ func load_system(system_dict: Dictionary) -> void:
 		sun_light.name = "CentralStarLight"
 		sun_light.light_color = star_colors[0].lerp(star_colors[1], 0.30)
 		sun_light.light_energy = 10.5 if spectral == "redSupergiant" else 8.8
-		sun_light.omni_range = 180.0
+		sun_light.omni_range = 180.0 * (EMBEDDED_SCALE if embedded_mode else 1.0)
 		sun_light.omni_attenuation = 0.22
 		root.add_child(sun_light)
 
 	# Subtle cool rim directional light so night sides of planets remain legible against deep space
-	var fill_light := DirectionalLight3D.new()
-	fill_light.name = "NebulaFillLight"
-	fill_light.light_color = Color(0.36, 0.52, 0.88)
-	fill_light.light_energy = 0.34
-	fill_light.rotation_degrees = Vector3(-35.0, -140.0, 0.0)
-	root.add_child(fill_light)
+	if not embedded_mode:
+		var fill_light := DirectionalLight3D.new()
+		fill_light.name = "NebulaFillLight"
+		fill_light.light_color = Color(0.36, 0.52, 0.88)
+		fill_light.light_energy = 0.34
+		fill_light.rotation_degrees = Vector3(-35.0, -140.0, 0.0)
+		root.add_child(fill_light)
 
 	# 3. Orbiting 3D Planets + Terminator Atmospheres + Crisp Elliptical Orbit Rings + Labels
 	var planets_raw: Variant = system_dict.get("planets", [])
@@ -250,7 +344,8 @@ func load_system(system_dict: Dictionary) -> void:
 	_pending_enter_down = false
 	_pending_exit_up = false
 	_update_planet_positions()
-	_sync_camera()
+	if not embedded_mode:
+		_sync_camera()
 
 	if not default_pick.is_empty():
 		select_planet(str(default_pick.get("id", "")))
@@ -835,11 +930,12 @@ func _update_planet_positions() -> void:
 func _update_labels() -> void:
 	if cam == null or not _is_active:
 		return
+	var s := root.scale.x if (embedded_mode and root) else 1.0
 	var vp_rect := cam.get_viewport().get_visible_rect()
 	for pe in _planet_entries:
 		var node: Node3D = pe["node"]
 		var lbl: Label = pe["label"]
-		var world_pos := node.position + Vector3(0.0, float(pe["visual_radius"]) + 1.05, 0.0)
+		var world_pos := node.global_position + Vector3(0.0, (float(pe["visual_radius"]) + 1.05) * s, 0.0)
 		if cam.is_position_behind(world_pos):
 			lbl.visible = false
 			continue
@@ -861,7 +957,7 @@ func _update_labels() -> void:
 		if not show_moon_lbl:
 			m_lbl.visible = false
 			continue
-		var m_world := m_node.global_position + Vector3(0.0, float(me["visual_radius"]) + 0.34, 0.0)
+		var m_world := m_node.global_position + Vector3(0.0, (float(me["visual_radius"]) + 0.34) * s, 0.0)
 		if cam.is_position_behind(m_world):
 			m_lbl.visible = false
 			continue
@@ -881,7 +977,7 @@ func _update_labels() -> void:
 		if not (is_sel_res or _current_dist < 44.0):
 			r_lbl.visible = false
 			continue
-		var r_world := r_node.position + Vector3(0.0, 1.35, 0.0)
+		var r_world := r_node.global_position + Vector3(0.0, 1.35 * s, 0.0)
 		if cam.is_position_behind(r_world):
 			r_lbl.visible = false
 			continue
@@ -894,9 +990,10 @@ func _update_labels() -> void:
 		r_lbl.position = Vector2(r_screen.x - r_sz.x * 0.5, r_screen.y - r_sz.y)
 
 
-func _pick_planet_at(screen_pos: Vector2) -> void:
+func _pick_planet_at(screen_pos: Vector2) -> bool:
 	if cam == null:
-		return
+		return false
+	var s := root.scale.x if (embedded_mode and root) else 1.0
 	var ro := cam.project_ray_origin(screen_pos)
 	var rd := cam.project_ray_normal(screen_pos)
 	var best_dist := 1e9
@@ -904,8 +1001,8 @@ func _pick_planet_at(screen_pos: Vector2) -> void:
 	var best_data: Dictionary = {}
 
 	for pe in _planet_entries:
-		var center: Vector3 = (pe["node"] as Node3D).position
-		var pick_r := maxf(float(pe["visual_radius"]) * 1.65, 1.35)
+		var center: Vector3 = (pe["node"] as Node3D).global_position
+		var pick_r := maxf(float(pe["visual_radius"]) * 1.65, 1.35) * s
 		var oc := center - ro
 		var proj := oc.dot(rd)
 		if proj < 0.0:
@@ -918,7 +1015,7 @@ func _pick_planet_at(screen_pos: Vector2) -> void:
 
 	for me in _moon_entries:
 		var m_center: Vector3 = (me["node"] as Node3D).global_position
-		var m_pick_r := maxf(float(me["visual_radius"]) * 2.4, 0.72)
+		var m_pick_r := maxf(float(me["visual_radius"]) * 2.4, 0.72) * s
 		var moc := m_center - ro
 		var mproj := moc.dot(rd)
 		if mproj < 0.0:
@@ -936,8 +1033,8 @@ func _pick_planet_at(screen_pos: Vector2) -> void:
 			best_id = str(md.get("id", ""))
 
 	for re in _resource_entries:
-		var r_center: Vector3 = (re["node"] as Node3D).position
-		var r_pick_r := 1.65
+		var r_center: Vector3 = (re["node"] as Node3D).global_position
+		var r_pick_r := 1.65 * s
 		var roc := r_center - ro
 		var rproj := roc.dot(rd)
 		if rproj < 0.0:
@@ -959,6 +1056,8 @@ func _pick_planet_at(screen_pos: Vector2) -> void:
 		select_planet(best_id)
 		if is_double and bool(best_data.get("canLand", false)) and _on_planet_land_requested.is_valid():
 			_on_planet_land_requested.call(best_data)
+		return true
+	return false
 
 
 func _sync_camera() -> void:
@@ -1193,7 +1292,12 @@ func _attach_terminator_atmosphere(parent_node: Node3D, body_radius: float, body
 	amat.shader = load("res://shaders/planet_atmosphere_rim.gdshader")
 	amat.set_shader_parameter("atmo_color", atmo_col)
 	amat.set_shader_parameter("terminator_tint", term_col)
-	amat.set_shader_parameter("star_world_pos", Vector3.ZERO)
+	var star_pos := Vector3(
+		float(active_system.get("galaxyX", 0.0)),
+		float(active_system.get("galaxyY", 0.0)),
+		float(active_system.get("galaxyZ", 0.0))
+	) if embedded_mode else Vector3.ZERO
+	amat.set_shader_parameter("star_world_pos", star_pos)
 	amat.set_shader_parameter("atmo_intensity", strength)
 	amat.set_shader_parameter("rim_power", 2.5)
 	amat.set_shader_parameter("terminator_warmth", 0.30)
