@@ -1930,10 +1930,17 @@ func _execute_transition_swap() -> void:
 			_switch_layer("system", true)
 			if _galaxy_layer:
 				var land_d := _transition_landing_dist if _transition_landing_dist > 0.0 else GalaxyMapLayerScript.LANDING_FROM_SURFACE_DIST
-				var close_emerge := maxf(2.75, land_d * 0.78)
+				var close_emerge := maxf(3.2, land_d * 0.62)
 				if not _transition_target_planet.is_empty():
+					# Emerge over the planet you just left, then glide smoothly into the centered hero solar-system vista!
 					_galaxy_layer.focus_on_embedded_planet(_active_system_id, _transition_target_planet, close_emerge)
+					var sys_d: Dictionary = _galaxy_layer.get_system(_active_system_id)
+					if not sys_d.is_empty():
+						var sx := clampf(float(sys_d.get("galaxyX", 0.0)), -_galaxy_layer._pan_limit_x, _galaxy_layer._pan_limit_x)
+						var sz := clampf(float(sys_d.get("galaxyZ", 0.0)), -_galaxy_layer._pan_limit_z, _galaxy_layer._pan_limit_z)
+						_galaxy_layer._target_focus = Vector3(sx, 0.0, sz)
 					_galaxy_layer._target_dist = land_d
+					_galaxy_layer._target_pitch = 0.58
 				else:
 					_galaxy_layer.glide_to_system(_active_system_id, true)
 					_galaxy_layer.set_zoom_distance(close_emerge, true)
