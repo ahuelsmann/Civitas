@@ -164,11 +164,12 @@ static func generate_for_loader(loader: RefCounted, profile: Dictionary) -> Dict
 
 			hm[iz * GRID_N + ix] = h
 
-			# Compute Coast SDF & Water Depth for crisp turquoise ocean shore & surf foam
-			var sdf_est := clampf(-land_field * 6.0, -8.0, 10.0)
+			# Compute Coast SDF matching wegC_ocean.gdshader exact formula: sdf_m = cs.r * 16.0 - 6.0
+			# (-6.0m deep inland, 0.0m exact coastline -> r=0.375, +10.0m deep open ocean -> r=1.0)
+			var sdf_est := clampf(-land_field * 14.0, -6.0, 10.0)
 			if h < 0.0 and land_field > 0.0:
-				sdf_est = clampf(-h * 2.5, 0.0, 4.0)
-			var r_sdf := clampf((sdf_est + 8.0) / 18.0, 0.0, 1.0)
+				sdf_est = clampf(-h * 2.0, 0.0, 3.5)
+			var r_sdf := clampf((sdf_est + 6.0) / 16.0, 0.0, 1.0)
 			var g_depth := clampf(-h / 4.2, 0.0, 1.0)
 			var b_riv := clampf(river_mask, 0.0, 1.0)
 			var a_land := 1.0 if h >= 0.0 else 0.0
@@ -338,3 +339,295 @@ static func _ridged(x: float, z: float) -> float:
 	var n2 := 1.0 - absf(cos(x * 1.84 - z * 1.48 + 0.35 * sin(x * 1.62)))
 	var n3 := 1.0 - absf(sin(x * 3.55 + z * 3.12 - 0.6))
 	return clampf(n1 * 0.54 + n2 * 0.30 + n3 * 0.16, 0.0, 1.0)
+
+
+# ==============================================================================
+# Baustein 2 — Real World Map (Echte Erdkarte 40x40 in Storybook Watercolor 3D!)
+# ==============================================================================
+static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
+	if loader == null:
+		return {}
+	var t0 := Time.get_ticks_msec()
+	const RW_N := 144
+
+	var min_x: float = loader.min_x
+	var max_x: float = loader.max_x
+	var min_z: float = loader.min_z
+	var max_z: float = loader.max_z
+	var span_x := maxf(max_x - min_x, 1.0)
+	var span_z := maxf(max_z - min_z, 1.0)
+
+	var hm := PackedFloat32Array()
+	hm.resize(RW_N * RW_N)
+	var splat_a_img := Image.create(RW_N, RW_N, false, Image.FORMAT_RGBA8)
+	var splat_b_img := Image.create(RW_N, RW_N, false, Image.FORMAT_RGBA8)
+	var coast_img := Image.create(RW_N, RW_N, false, Image.FORMAT_RGBA8)
+
+	var inv_n := 1.0 / float(RW_N - 1)
+	for iz in range(RW_N):
+		var v := float(iz) * inv_n # 0 = North Pole, 1 = South Pole
+		var wz := min_z + v * span_z
+		for ix in range(RW_N):
+			var u := float(ix) * inv_n # 0 = West Pacific, 1 = East Pacific
+			var wx := min_x + u * span_x
+
+			var n_coast := (_fbm(u * 16.0 + 1.3, v * 12.0 - 2.1) - 0.5) * 0.042
+			var n_detail := (_fbm(u * 34.0 - 4.2, v * 28.0 + 1.7) - 0.5) * 0.018
+			var n_ridge := _ridged(u * 18.0 + 2.4, v * 14.0 - 1.1)
+
+			var land := _eval_real_world_land(u, v) + n_coast + n_detail
+			# Frame border stays clean ocean
+			var edge_m := minf(minf(u, 1.0 - u), minf(v, 1.0 - v))
+			if edge_m < 0.045:
+				land -= (0.045 - edge_m) * 14.0
+
+			var h := -3.2
+			var river_mask := 0.0
+			var is_desert := false
+			var is_jungle := false
+			var is_taiga := false
+			var is_polar := false
+			var mtn_boost := 0.0
+
+			if land > 0.0:
+				h = 0.28 + clampf(land * 2.2, 0.0, 0.95) + n_detail * 4.0
+
+				# Iconic Real-World Mountain Ranges (Rockies, Andes, Alps, Himalayas!)
+				var rockies := _blob(u, v, 0.17, 0.30, 0.035, 0.12)
+				var andes := _blob(u, v, 0.285, 0.67, 0.024, 0.15)
+				var alps := _blob(u, v, 0.515, 0.305, 0.042, 0.022)
+				var himalayas := _blob(u, v, 0.725, 0.39, 0.075, 0.032)
+				var east_africa := _blob(u, v, 0.58, 0.57, 0.035, 0.08)
+				mtn_boost = maxf(maxf(rockies, andes), maxf(maxf(alps, himalayas), east_africa * 0.65))
+				if mtn_boost > 0.05:
+					h += mtn_boost * (2.65 + n_ridge * 1.15)
+
+				# Iconic Major Rivers (Nile, Amazon, Mississippi, Yangtze!)
+				var nile_d := absf(u - (0.562 + sin(v * 24.0) * 0.008)) if (v > 0.39 and v < 0.59) else 9.0
+				var amaz_d := absf(v - (0.585 + sin(u * 26.0) * 0.012)) if (u > 0.28 and u < 0.385) else 9.0
+				var miss_d := absf(u - (0.228 + sin(v * 28.0) * 0.009)) if (v > 0.27 and v < 0.40) else 9.0
+				var yang_d := absf(v - (0.375 + sin(u * 22.0) * 0.010)) if (u > 0.75 and u < 0.855) else 9.0
+				var min_riv := minf(minf(nile_d, amaz_d), minf(miss_d, yang_d))
+				if min_riv < 0.014:
+					river_mask = 1.0 - smoothstep(0.005, 0.014, min_riv)
+					h = lerpf(h, -0.52, river_mask)
+
+				# Real-World Climate Zones
+				if v < 0.17 or (u > 0.33 and u < 0.44 and v < 0.23):
+					is_polar = true
+				elif _blob(u, v, 0.52, 0.45, 0.10, 0.065) > 0.22 or _blob(u, v, 0.63, 0.45, 0.05, 0.05) > 0.22 or _blob(u, v, 0.84, 0.72, 0.06, 0.05) > 0.25 or _blob(u, v, 0.72, 0.32, 0.07, 0.04) > 0.32:
+					is_desert = true
+				elif _blob(u, v, 0.33, 0.59, 0.07, 0.07) > 0.22 or _blob(u, v, 0.53, 0.57, 0.055, 0.06) > 0.25 or _blob(u, v, 0.80, 0.54, 0.07, 0.06) > 0.22:
+					is_jungle = true
+				elif v < 0.27:
+					is_taiga = true
+			else:
+				h = maxf(-3.6, land * 6.5 - 0.16)
+
+			hm[iz * RW_N + ix] = h
+
+			var sdf_est := clampf(-land * 28.0, -6.0, 10.0)
+			if h < 0.0 and land > 0.0:
+				sdf_est = clampf(-h * 2.0, 0.0, 3.5)
+			coast_img.set_pixel(ix, iz, Color(
+				clampf((sdf_est + 6.0) / 16.0, 0.0, 1.0),
+				clampf(-h / 4.2, 0.0, 1.0),
+				clampf(river_mask, 0.0, 1.0),
+				1.0 if h >= 0.0 else 0.0
+			))
+
+			var w_grass := 0.0
+			var w_forest := 0.0
+			var w_rock := 0.0
+			var w_snow := 0.0
+			var w_sand := 0.0
+			var w_swamp := 0.0
+			var w_wheat := 0.0
+			var w_pebble := 0.0
+
+			if h < 0.0:
+				w_sand = 0.70
+				w_pebble = 0.30
+			elif is_polar or h > 2.35:
+				w_snow = 0.85
+				w_rock = 0.15
+			elif h > 1.45:
+				w_rock = 0.75
+				w_grass = 0.25
+			elif is_desert:
+				w_sand = 0.88
+				w_wheat = 0.12
+			elif is_jungle:
+				w_forest = 0.86
+				w_grass = 0.14
+			elif is_taiga:
+				w_forest = 0.70
+				w_snow = 0.20
+				w_grass = 0.10
+			elif h < 0.35:
+				w_sand = 0.65
+				w_grass = 0.35
+			else:
+				if n_detail > 0.002:
+					w_forest = 0.55
+					w_grass = 0.45
+				else:
+					w_grass = 0.74
+					w_wheat = 0.26
+
+			if river_mask > 0.15:
+				w_pebble = maxf(w_pebble, 0.85)
+			var sa_s := maxf(w_grass + w_forest + w_rock + w_snow, 0.001)
+			var sb_s := maxf(w_sand + w_swamp + w_wheat + w_pebble, 0.001)
+			splat_a_img.set_pixel(ix, iz, Color(w_grass / sa_s, w_forest / sa_s, w_rock / sa_s, w_snow / sa_s))
+			splat_b_img.set_pixel(ix, iz, Color(w_sand / sb_s, w_swamp / sb_s, w_wheat / sb_s, w_pebble / sb_s))
+
+	var mesh := _build_terrain_mesh(hm, RW_N, min_x, max_x, min_z, max_z)
+	loader.grid_n = RW_N
+	loader._hm_data = hm
+	loader._coast_sdf_img = coast_img
+
+	# Synchronize tiles with real-world continents, biomes & iconic global resources!
+	for tile in loader.tiles:
+		var cx := float(tile.get("cx", 0.0))
+		var cz := float(tile.get("cz", 0.0))
+		var u := clampf((cx - min_x) / span_x, 0.0, 1.0)
+		var v := clampf((cz - min_z) / span_z, 0.0, 1.0)
+		var th: float = float(loader.terrain_height(cx, cz))
+		tile["height_offset"] = maxf(th, 0.0)
+		tile["is_custom_archetype"] = false
+		tile["prop_rules"] = []
+		tile["resource"] = "none"
+
+		if th < -0.04:
+			tile["biome"] = "ocean"
+			tile["elevation"] = "l0Ocean"
+			tile["is_forest"] = false
+		elif th > 2.20:
+			tile["biome"] = "alpineMountain"
+			tile["elevation"] = "l3Alpine"
+			tile["is_forest"] = false
+		elif v < 0.17 or (u > 0.33 and u < 0.44 and v < 0.23):
+			tile["biome"] = "snowGlacier"
+			tile["elevation"] = "l2Highland"
+			tile["is_forest"] = false
+		elif _blob(u, v, 0.52, 0.45, 0.10, 0.065) > 0.22 or _blob(u, v, 0.63, 0.45, 0.05, 0.05) > 0.22 or _blob(u, v, 0.84, 0.72, 0.06, 0.05) > 0.25:
+			tile["biome"] = "desertDunes"
+			tile["elevation"] = "l1Lowland"
+			tile["is_forest"] = false
+		elif _blob(u, v, 0.33, 0.59, 0.07, 0.07) > 0.22 or _blob(u, v, 0.53, 0.57, 0.055, 0.06) > 0.25 or _blob(u, v, 0.80, 0.54, 0.07, 0.06) > 0.22:
+			tile["biome"] = "tropicalJungle"
+			tile["elevation"] = "l1Lowland"
+			tile["is_forest"] = true
+		elif v < 0.27:
+			tile["biome"] = "pineTaiga"
+			tile["elevation"] = "l1Lowland"
+			tile["is_forest"] = true
+		elif th < 0.34:
+			tile["biome"] = "coastalCove"
+			tile["elevation"] = "l1Lowland"
+			tile["is_forest"] = false
+		else:
+			var q := int(tile.get("q", 0))
+			var r := int(tile.get("r", 0))
+			var f_wave := sin(float(q) * 0.42) * cos(float(r) * 0.38)
+			if f_wave > 0.28:
+				tile["biome"] = "oakForest"
+				tile["is_forest"] = true
+			else:
+				tile["biome"] = "wildflowerMeadow"
+				tile["is_forest"] = false
+			tile["elevation"] = "l1Lowland"
+
+	# Place 14 iconic Real-World landmark resources across the continents!
+	var world_res := [
+		[0.21, 0.31, "wheat"],      # Great Plains
+		[0.16, 0.33, "gold"],       # California / Rockies
+		[0.33, 0.58, "cocoa"],      # Amazon / Brazil
+		[0.29, 0.68, "silver"],     # Andes
+		[0.49, 0.30, "wine"],       # France / Italy
+		[0.54, 0.26, "wheat"],      # Central/Eastern Europe
+		[0.56, 0.44, "wheat"],      # Nile Valley
+		[0.54, 0.69, "diamonds"],   # Southern Africa
+		[0.63, 0.44, "oil"],        # Middle East
+		[0.67, 0.27, "horses"],     # Eurasian Steppe
+		[0.72, 0.47, "spices"],     # India
+		[0.80, 0.38, "silk"],       # China
+		[0.88, 0.34, "tea"],        # Japan
+		[0.85, 0.72, "copper"],     # Australia
+	]
+	for wr in world_res:
+		var tx := min_x + float(wr[0]) * span_x
+		var tz := min_z + float(wr[1]) * span_z
+		var best_t: Dictionary = {}
+		var best_d := 1e9
+		for tile in loader.tiles:
+			if str(tile.get("biome", "ocean")) == "ocean":
+				continue
+			var d := Vector2(float(tile.get("cx", 0.0)) - tx, float(tile.get("cz", 0.0)) - tz).length()
+			if d < best_d:
+				best_d = d
+				best_t = tile
+		if not best_t.is_empty():
+			best_t["resource"] = str(wr[2])
+
+	var elapsed_ms := Time.get_ticks_msec() - t0
+	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (144x144)" % elapsed_ms)
+
+	return {
+		"mesh": mesh,
+		"splat_a": ImageTexture.create_from_image(splat_a_img),
+		"splat_b": ImageTexture.create_from_image(splat_b_img),
+		"coast_sdf": ImageTexture.create_from_image(coast_img),
+	}
+
+
+static func _blob(u: float, v: float, cu: float, cv: float, ru: float, rv: float) -> float:
+	var du := (u - cu) / maxf(ru, 0.001)
+	var dv := (v - cv) / maxf(rv, 0.001)
+	return exp(-(du * du + dv * dv))
+
+
+static func _eval_real_world_land(u: float, v: float) -> float:
+	# Analytic multi-continent Real World Earth field (Americas, Greenland, Europe, Africa, Asia, Japan, Australia!)
+	var c := -0.34
+	# North America (Alaska -> Canada -> USA -> Mexico -> Central America)
+	c = maxf(c, _blob(u, v, 0.13, 0.21, 0.055, 0.040) - 0.34)
+	c = maxf(c, _blob(u, v, 0.21, 0.24, 0.085, 0.070) - 0.34)
+	c = maxf(c, _blob(u, v, 0.21, 0.34, 0.070, 0.065) - 0.34)
+	c = maxf(c, _blob(u, v, 0.23, 0.43, 0.032, 0.045) - 0.34)
+	c = maxf(c, _blob(u, v, 0.265, 0.485, 0.025, 0.028) - 0.36)
+	# Greenland
+	c = maxf(c, _blob(u, v, 0.385, 0.15, 0.048, 0.062) - 0.36)
+	# South America (Amazon -> Brazil -> Argentina/Patagonia)
+	c = maxf(c, _blob(u, v, 0.325, 0.58, 0.060, 0.075) - 0.34)
+	c = maxf(c, _blob(u, v, 0.355, 0.63, 0.050, 0.065) - 0.34)
+	c = maxf(c, _blob(u, v, 0.315, 0.75, 0.032, 0.095) - 0.35)
+	# Europe (UK, Iberia, Western/Central Europe, Italy, Scandinavia)
+	c = maxf(c, _blob(u, v, 0.465, 0.27, 0.018, 0.026) - 0.38)
+	c = maxf(c, _blob(u, v, 0.525, 0.29, 0.065, 0.045) - 0.34)
+	c = maxf(c, _blob(u, v, 0.525, 0.19, 0.042, 0.055) - 0.36)
+	c = maxf(c, _blob(u, v, 0.522, 0.345, 0.016, 0.028) - 0.38)
+	# Africa (Maghreb/Sahara -> West bulge -> Horn -> Congo -> South Africa + Madagascar)
+	c = maxf(c, _blob(u, v, 0.515, 0.455, 0.080, 0.060) - 0.34)
+	c = maxf(c, _blob(u, v, 0.555, 0.56, 0.058, 0.085) - 0.34)
+	c = maxf(c, _blob(u, v, 0.548, 0.68, 0.042, 0.075) - 0.34)
+	c = maxf(c, _blob(u, v, 0.625, 0.66, 0.016, 0.036) - 0.38)
+	# Middle East / Arabia
+	c = maxf(c, _blob(u, v, 0.625, 0.445, 0.042, 0.048) - 0.35)
+	# Asia (Russia/Siberia -> Central Asia -> India -> China -> SE Asia -> Japan -> Indonesia)
+	c = maxf(c, _blob(u, v, 0.70, 0.22, 0.155, 0.075) - 0.34)
+	c = maxf(c, _blob(u, v, 0.74, 0.34, 0.115, 0.075) - 0.34)
+	c = maxf(c, _blob(u, v, 0.715, 0.465, 0.036, 0.062) - 0.35)
+	c = maxf(c, _blob(u, v, 0.795, 0.485, 0.035, 0.052) - 0.36)
+	c = maxf(c, _blob(u, v, 0.885, 0.35, 0.018, 0.045) - 0.38)
+	c = maxf(c, _blob(u, v, 0.825, 0.575, 0.055, 0.022) - 0.38)
+	# Australia & New Zealand
+	c = maxf(c, _blob(u, v, 0.845, 0.725, 0.068, 0.055) - 0.34)
+	c = maxf(c, _blob(u, v, 0.935, 0.79, 0.016, 0.032) - 0.38)
+
+	# Carve crisp Mediterranean Sea & Red Sea between Europe, Africa & Arabia!
+	var med_sea := _blob(u, v, 0.535, 0.372, 0.062, 0.022)
+	var red_sea := _blob(u, v, 0.592, 0.455, 0.014, 0.048)
+	c -= med_sea * 0.65 + red_sea * 0.55
+	return c

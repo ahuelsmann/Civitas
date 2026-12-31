@@ -17,6 +17,7 @@ var _tab_galaxy: Button
 var _title_label: Label
 var _surface_tools_box: HBoxContainer
 var _btn_earth: Button
+var _btn_realworld: Button
 var _btn_moon: Button
 var _btn_mars: Button
 var _btn_kepler: Button
@@ -232,6 +233,8 @@ func set_layer_state(
 		_minimap_panel.visible = (layer_key == "surface")
 
 	_apply_pill_style(_btn_earth, planet_key == "earth")
+	if _btn_realworld:
+		_apply_pill_style(_btn_realworld, planet_key == "realworld")
 	if _btn_moon:
 		_apply_pill_style(_btn_moon, planet_key == "moon")
 	_apply_pill_style(_btn_mars, planet_key == "mars")
@@ -585,10 +588,13 @@ func _build_top_bar() -> void:
 	_surface_tools_box.add_child(vsep)
 
 	_btn_earth = _make_button("Erde", func() -> void: _on_planet_requested.call("earth"))
+	_btn_realworld = _make_button("Weltkarte", func() -> void: _on_planet_requested.call("realworld"))
+	_btn_realworld.tooltip_text = "Echte Weltkarte (Amerika, Europa, Afrika, Asien, Australien)"
 	_btn_moon = _make_button("Mond", func() -> void: _on_planet_requested.call("moon"))
 	_btn_mars = _make_button("Mars", func() -> void: _on_planet_requested.call("mars"))
 	_btn_kepler = _make_button("Kepler", func() -> void: _on_planet_requested.call("kepler"))
 	_surface_tools_box.add_child(_btn_earth)
+	_surface_tools_box.add_child(_btn_realworld)
 	_surface_tools_box.add_child(_btn_moon)
 	_surface_tools_box.add_child(_btn_mars)
 	_surface_tools_box.add_child(_btn_kepler)

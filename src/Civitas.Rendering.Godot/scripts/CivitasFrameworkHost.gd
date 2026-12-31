@@ -174,7 +174,10 @@ func _ready() -> void:
 		return
 
 	var startup_proc_terrain: Dictionary = {}
-	if _active_planet == "kepler":
+	if _active_planet == "realworld":
+		_active_exo_profile = {}
+		startup_proc_terrain = ProceduralPlanetTerrainScript.generate_real_world_earth(_loader)
+	elif _active_planet == "kepler":
 		var exo_id := _active_planet_body_id if not _active_planet_body_id.is_empty() else "kepler-442b"
 		_active_exo_profile = ExoplanetIdentityGeneratorScript.build_profile(exo_id, _active_planet_display_name)
 		startup_proc_terrain = ProceduralPlanetTerrainScript.generate_for_loader(_loader, _active_exo_profile)
@@ -608,6 +611,8 @@ func _normalize_planet_key(raw_key: String) -> String:
 	var k := raw_key.strip_edges().to_lower()
 	if k.is_empty() or k == "earth" or k == "erde" or k == "sol-earth":
 		return "earth"
+	if k == "realworld" or k == "weltkarte" or k == "real-world":
+		return "realworld"
 	if k.begins_with("europa") or k == "sol-europa":
 		return "europa"
 	if k.begins_with("titan") or k == "sol-titan":
@@ -693,7 +698,9 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 		return false
 
 	var staged_proc_terrain: Dictionary = {}
-	if planet_key == "kepler" and not next_exo_profile.is_empty():
+	if planet_key == "realworld":
+		staged_proc_terrain = ProceduralPlanetTerrainScript.generate_real_world_earth(staged_loader)
+	elif planet_key == "kepler" and not next_exo_profile.is_empty():
 		staged_proc_terrain = ProceduralPlanetTerrainScript.generate_for_loader(staged_loader, next_exo_profile)
 		ExoplanetIdentityGeneratorScript.apply_to_loader(staged_loader, next_exo_profile)
 
@@ -1629,7 +1636,9 @@ func _refresh_surface_hud() -> void:
 	var map_h: int = _loader.height if _loader else 24
 	var tile_count: int = map_w * map_h
 	var title := "ERDE — %dx%d PLANETEN-OBERFLÄCHE (%s)" % [map_w, map_h, style_tag]
-	if _active_planet == "europa":
+	if _active_planet == "realworld":
+		title = "WELTKARTE — %dx%d ECHTE ERDKARTE (%s)" % [map_w, map_h, style_tag]
+	elif _active_planet == "europa":
 		title = "EUROPA — %dx%d EISMOND (%s)" % [map_w, map_h, style_tag]
 	elif _active_planet == "titan":
 		title = "TITAN — %dx%d GOLDENER SATURNMOND (%s)" % [map_w, map_h, style_tag]

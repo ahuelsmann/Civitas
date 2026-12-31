@@ -43,7 +43,8 @@ func restore_leckerbissen_materials(loader: BlueprintLoader) -> void:
 		_apply_base_terrain_params(loader)
 	if ocean_mat:
 		ocean_mat.shader = load("res://shaders/leckerbissen_ocean.gdshader")
-		ocean_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf")))
+		var sdf_tex: Variant = _proc_terrain.get("coast_sdf", null) if not _proc_terrain.is_empty() else _load_tex(loader.resolve_asset("terrain-coast-sdf"))
+		ocean_mat.set_shader_parameter("coast_sdf", sdf_tex)
 		ocean_mat.set_shader_parameter("terrain_min", Vector2(loader.min_x, loader.min_z))
 		ocean_mat.set_shader_parameter("terrain_max", Vector2(loader.max_x, loader.max_z))
 	if _swamp_base_mat and is_instance_valid(swamp_water_mmi):
