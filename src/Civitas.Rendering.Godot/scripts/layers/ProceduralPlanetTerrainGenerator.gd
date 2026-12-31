@@ -348,7 +348,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	if loader == null:
 		return {}
 	var t0 := Time.get_ticks_msec()
-	const RW_N := 144
+	const RW_N := 168
 
 	var min_x: float = loader.min_x
 	var max_x: float = loader.max_x
