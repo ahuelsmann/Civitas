@@ -9,14 +9,15 @@ extends RefCounted
 # - Crisp 2D projected HUD labels with tiny planet-count pips (••••) above each star name!
 
 const GALAXY_BLUEPRINT_PATH := "res://data/galaxy_blueprint.json"
+const GALAXY_SPREAD_MULT := 1.42
 const COMFORTABLE_MIN_DIST := 2.4
-const COMFORTABLE_MAX_DIST := 148.0
-const DEFAULT_DIST := 76.0
+const COMFORTABLE_MAX_DIST := 185.0
+const DEFAULT_DIST := 98.0
 const SYSTEM_FOCUS_DIST := 5.6
-const GALAXY_OVERVIEW_DIST := 76.0
+const GALAXY_OVERVIEW_DIST := 98.0
 const ENTER_SURFACE_TARGET_MIN := 1.85
 const ENTER_SURFACE_THRESHOLD := 2.15
-const LANDING_FROM_SURFACE_DIST := 3.6
+const LANDING_FROM_SURFACE_DIST := 4.2
 const SYSTEM_REVEAL_START_DIST := 24.0
 const SYSTEM_REVEAL_FULL_DIST := 11.0
 const SYSTEM_HUD_THRESHOLD := 15.0
@@ -190,28 +191,28 @@ func _detect_hardware_profile() -> Dictionary:
 	var target_systems := 24
 	var pregen_target := 6
 	var max_map_size := 12
-	var galaxy_radius := 48.0
+	var galaxy_radius := 48.0 * GALAXY_SPREAD_MULT
 	if (threads >= 16 and ram_gib >= 32 and is_discrete) or (threads >= 24 and ram_gib >= 32):
 		tier = "Epic"
 		target_systems = 72
 		pregen_target = 24
 		max_map_size = 24
-		galaxy_radius = 58.0
+		galaxy_radius = 58.0 * GALAXY_SPREAD_MULT
 	elif (threads >= 12 and ram_gib >= 16) or (threads >= 8 and ram_gib >= 16 and is_discrete):
 		tier = "Grand"
 		target_systems = 54
 		pregen_target = 18
 		max_map_size = 24
-		galaxy_radius = 53.0
+		galaxy_radius = 53.0 * GALAXY_SPREAD_MULT
 	elif (threads >= 6 and ram_gib >= 8) or (threads >= 4 and ram_gib >= 8 and is_discrete):
 		tier = "Standard"
 		target_systems = 36
 		pregen_target = 12
 		max_map_size = 12
-		galaxy_radius = 48.0
+		galaxy_radius = 48.0 * GALAXY_SPREAD_MULT
 
-	_pan_limit_x = galaxy_radius * 0.80
-	_pan_limit_z = galaxy_radius * 0.56
+	_pan_limit_x = galaxy_radius * 0.85
+	_pan_limit_z = galaxy_radius * 0.62
 	return {
 		"tier": tier,
 		"threads": threads,
@@ -249,6 +250,9 @@ func _scale_galaxy_for_hardware(profile: Dictionary) -> void:
 		if not (s_var is Dictionary):
 			continue
 		var s: Dictionary = (s_var as Dictionary).duplicate(true)
+		# Give generous breathing room between star systems across the galaxy!
+		s["galaxyX"] = float(s.get("galaxyX", 0.0)) * GALAXY_SPREAD_MULT
+		s["galaxyZ"] = float(s.get("galaxyZ", 0.0)) * GALAXY_SPREAD_MULT
 		if str(s.get("spectralKind", "")) == "wormhole":
 			wormholes.append(s)
 		else:
@@ -329,14 +333,14 @@ func _append_outer_spiral_systems(star_systems: Array, extra_count: int, galaxy_
 			var ang := arm_base + r * 0.055 + rng.randf_range(-0.29, 0.29)
 			var cx := cos(ang) * r
 			var cz := sin(ang) * r * 0.72
-			if cx * cx + cz * cz < 11.0 * 11.0:
+			if cx * cx + cz * cz < 15.0 * 15.0:
 				continue
 			var too_close := false
 			for ex_var in star_systems:
 				var ex := ex_var as Dictionary
 				var dx := float(ex.get("galaxyX", 0.0)) - cx
 				var dz := float(ex.get("galaxyZ", 0.0)) - cz
-				if dx * dx + dz * dz < 4.4 * 4.4:
+				if dx * dx + dz * dz < 6.8 * 6.8:
 					too_close = true
 					break
 			gx = cx
@@ -904,7 +908,7 @@ func update(delta: float) -> void:
 	var t := clampf(delta * 8.0, 0.0, 1.0)
 	_current_yaw = lerp_angle(_current_yaw, _target_yaw, t)
 	_current_pitch = lerpf(_current_pitch, _target_pitch, t)
-	var zoom_blend := 1.0 - exp(-10.0 * delta)
+	var zoom_blend := 1.0 - exp(-15.0 * delta)
 	var cur_log := log(maxf(0.01, _current_dist))
 	var tgt_log := log(maxf(0.01, _target_dist))
 	var next_dist := exp(lerpf(cur_log, tgt_log, zoom_blend))
@@ -1013,9 +1017,9 @@ func handle_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			_zoom_toward_mouse(mb.position, pow(0.88, zoom_speed_mult))
+			_zoom_toward_mouse(mb.position, pow(0.72, zoom_speed_mult))
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			_zoom_toward_mouse(mb.position, pow(1.14, zoom_speed_mult))
+			_zoom_toward_mouse(mb.position, pow(1.38, zoom_speed_mult))
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_mouse_down_pos = mb.position
@@ -1541,18 +1545,18 @@ func _build_deep_space_resources() -> void:
 	for cand in candidates:
 		if placed_positions.size() >= target_count:
 			break
-		if Vector2(cand.x, cand.z).length() < 9.5:
+		if Vector2(cand.x, cand.z).length() < 12.5:
 			continue
 		var clear := true
 		for sn in _system_nodes:
 			var spos: Vector3 = sn["pos"]
-			if Vector2(cand.x - spos.x, cand.z - spos.z).length() < 4.3:
+			if Vector2(cand.x - spos.x, cand.z - spos.z).length() < 5.6:
 				clear = false
 				break
 		if not clear:
 			continue
 		for prev in placed_positions:
-			if Vector2(cand.x - prev.x, cand.z - prev.z).length() < 5.2:
+			if Vector2(cand.x - prev.x, cand.z - prev.z).length() < 6.4:
 				clear = false
 				break
 		if not clear:

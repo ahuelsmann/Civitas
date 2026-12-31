@@ -447,7 +447,7 @@ func update(delta: float) -> void:
 	var t := clampf(delta * 8.5, 0.0, 1.0)
 	_current_yaw = lerp_angle(_current_yaw, _target_yaw, t)
 	_current_pitch = lerpf(_current_pitch, _target_pitch, t)
-	var zoom_blend := 1.0 - exp(-10.0 * delta)
+	var zoom_blend := 1.0 - exp(-15.0 * delta)
 	var cur_log := log(maxf(0.01, _current_dist))
 	var tgt_log := log(maxf(0.01, _target_dist))
 	var next_dist := exp(lerpf(cur_log, tgt_log, zoom_blend))
@@ -549,9 +549,9 @@ func handle_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			_zoom_toward_mouse(mb.position, pow(0.88, zoom_speed_mult))
+			_zoom_toward_mouse(mb.position, pow(0.76, zoom_speed_mult))
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			_zoom_toward_mouse(mb.position, pow(1.14, zoom_speed_mult))
+			_zoom_toward_mouse(mb.position, pow(1.31, zoom_speed_mult))
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_mouse_down_pos = mb.position

@@ -2236,7 +2236,8 @@ func _verify_zoom_to_mouse_all_layers() -> bool:
 			push_error("[Civitas114] Cursor-targeted Galaxy lookup FAILED: expected 'kepler', got '%s'" % str(picked_sys.get("id", "")))
 			return false
 		_galaxy_layer.focus_on_system("kepler", true)
-		if _galaxy_layer._current_focus.distance_to(Vector3(clampf(kpos.x, -36.0, 36.0), 0.0, clampf(kpos.z, -24.0, 24.0))) > 0.05:
+		var exp_focus := Vector3(clampf(kpos.x, -_galaxy_layer._pan_limit_x, _galaxy_layer._pan_limit_x), 0.0, clampf(kpos.z, -_galaxy_layer._pan_limit_z, _galaxy_layer._pan_limit_z))
+		if _galaxy_layer._current_focus.distance_to(exp_focus) > 0.05:
 			push_error("[Civitas114] Galaxy lift-off focus_on_system('kepler') FAILED.")
 			return false
 		print("[Civitas114] [PASS Cursor-Target] galaxy->kepler & lift-off focus aligned.")
