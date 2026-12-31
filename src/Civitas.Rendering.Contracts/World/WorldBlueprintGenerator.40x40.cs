@@ -123,26 +123,26 @@ public static partial class WorldBlueprintGenerator
     {
         bool isOuterFrame = q <= 1 || r <= 1 || q >= 38 || r >= 38;
 
-        // 1. Grand Main Continent (centered around q=14, r=19; wide & organic)
-        float cx = (q - 14.0f) / 11.4f;
-        float cy = (r - 19.2f) / 14.2f;
+        // 1. Grand Main Continent (centered around q=13.8, r=19.6; expansive Arctic-to-Tropics landmass!)
+        float cx = (q - 13.8f) / 12.6f;
+        float cy = (r - 19.6f) / 15.8f;
         float mainRadial = MathF.Sqrt((cx * cx * 0.96f) + (cy * cy * 1.02f));
         float warp = (SampleFbm(q + 5, r + 9, seed ^ 0x1B27, 0.11f) - 0.5f) * 0.44f;
         float detail = (SampleFbm(q + 29, r + 19, seed ^ 0x6C43, 0.28f) - 0.5f) * 0.14f;
-        float mainLand = (1.06f - mainRadial) + warp + detail;
+        float mainLand = (1.10f - mainRadial) + warp + detail;
 
         // Sheltered bays on the main continent
-        float westBay = MathF.Exp(-(((q - 3.8f) * (q - 3.8f) / 11.0f) + ((r - 18.5f) * (r - 18.5f) / 16.0f)));
-        float southBay = MathF.Exp(-(((q - 13.5f) * (q - 13.5f) / 14.0f) + ((r - 33.8f) * (r - 33.8f) / 8.0f)));
-        mainLand -= (westBay * 0.54f) + (southBay * 0.40f);
+        float westBay = MathF.Exp(-(((q - 3.2f) * (q - 3.2f) / 11.0f) + ((r - 18.5f) * (r - 18.5f) / 16.0f)));
+        float southBay = MathF.Exp(-(((q - 13.5f) * (q - 13.5f) / 12.0f) + ((r - 36.2f) * (r - 36.2f) / 6.5f)));
+        mainLand -= (westBay * 0.48f) + (southBay * 0.34f);
 
-        // 2. Separate Neighbor Island in the East/Southeast (centered at q=32.5, r=21.5)
-        // Separated by a clear navigable sea strait around q=25..28!
-        float ix = (q - 32.6f) / 4.8f;
-        float iy = (r - 21.8f) / 8.4f;
+        // 2. Separate Tropical & Volcanic Neighbor Island in the East/Southeast (centered at q=32.8, r=22.0)
+        // Separated by a clear navigable sea strait around q=26..27!
+        float ix = (q - 32.8f) / 5.6f;
+        float iy = (r - 22.0f) / 10.2f;
         float islandRadial = MathF.Sqrt((ix * ix * 1.02f) + (iy * iy * 0.96f));
         float islandWarp = (SampleFbm(q + 41, r + 13, seed ^ 0x3D91, 0.14f) - 0.5f) * 0.36f;
-        float islandLand = (1.00f - islandRadial) + islandWarp + detail * 0.7f;
+        float islandLand = (1.04f - islandRadial) + islandWarp + detail * 0.7f;
         // Crescent bay on the west coast of the neighbor island facing the main continent
         float islandBay = MathF.Exp(-(((q - 28.4f) * (q - 28.4f) / 4.5f) + ((r - 21.5f) * (r - 21.5f) / 7.5f)));
         islandLand -= islandBay * 0.36f;
@@ -318,20 +318,25 @@ public static partial class WorldBlueprintGenerator
             return (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.22f);
         }
 
-        // 3. Southern Warm Zone (lat > 0.68): Contiguous Savanna Plains, Cohesive Jungle & Warm Coast
-        if (q >= 18 && macroForest < 0.44f)
+        // 3. Southern Warm & Tropical Zone (lat > 0.68): Lush Tropical Rainforest, Mangrove Deltas & Savanna!
+        if (q >= 19 && macroForest < 0.40f)
         {
             return macroPasture > 0.50f
                 ? (BiomeKind.DesertDunes, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Oil : ResourceKind.None, 0.24f)
                 : (BiomeKind.RedCanyon, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Copper : ResourceKind.None, 0.78f);
         }
 
-        if (macroForest > 0.54f)
+        if (landScore < 0.28f && (hasRiver || macroPasture > 0.52f))
         {
-            return (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Cocoa : ResourceKind.None, 0.30f);
+            return (BiomeKind.MangroveDelta, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Spices : ResourceKind.None, 0.12f);
         }
 
-        if (macroPasture < 0.48f)
+        if (macroForest > 0.44f || lat > 0.78f)
+        {
+            return (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, allowSparseRes ? (roll < 50 ? ResourceKind.Cocoa : ResourceKind.Coffee) : ResourceKind.None, 0.30f);
+        }
+
+        if (macroPasture < 0.52f)
         {
             return (BiomeKind.AcaciaSavanna, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Ivory : ResourceKind.None, 0.24f);
         }

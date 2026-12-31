@@ -1872,12 +1872,12 @@
         "q": 8,
         "r": 3
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -1886,12 +1886,12 @@
         "q": 9,
         "r": 3
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "chalkCliffs",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.54,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -1900,26 +1900,26 @@
         "q": 10,
         "r": 3
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "chalkCliffs",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.54,
       "rotationDegrees": 120,
-      "archetypeId": null
+      "archetypeId": "amethyst_fels_hoehle"
     },
     {
       "coord": {
         "q": 11,
         "r": 3
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "chalkCliffs",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.54,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -1928,12 +1928,12 @@
         "q": 12,
         "r": 3
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -1942,12 +1942,12 @@
         "q": 13,
         "r": 3
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -1956,14 +1956,14 @@
         "q": 14,
         "r": 3
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 60,
-      "archetypeId": null
+      "archetypeId": "goldener_laerchen_hang"
     },
     {
       "coord": {
@@ -2418,12 +2418,12 @@
         "q": 7,
         "r": 4
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -2432,12 +2432,12 @@
         "q": 8,
         "r": 4
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -2446,12 +2446,12 @@
         "q": 9,
         "r": 4
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "chalkCliffs",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.54,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -2460,26 +2460,26 @@
         "q": 10,
         "r": 4
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "chalkCliffs",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.54,
       "rotationDegrees": 120,
-      "archetypeId": null
+      "archetypeId": "dolomiten_kalkturm"
     },
     {
       "coord": {
         "q": 11,
         "r": 4
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "chalkCliffs",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.54,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -2488,26 +2488,26 @@
         "q": 12,
         "r": 4
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 120,
-      "archetypeId": null
+      "archetypeId": "basalt_orgel_kueste"
     },
     {
       "coord": {
         "q": 13,
         "r": 4
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -2516,26 +2516,26 @@
         "q": 14,
         "r": 4
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 300,
-      "archetypeId": null
+      "archetypeId": "basalt_orgel_kueste"
     },
     {
       "coord": {
         "q": 15,
         "r": 4
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "chalkCliffs",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.54,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -2544,12 +2544,12 @@
         "q": 16,
         "r": 4
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -2558,509 +2558,19 @@
         "q": 17,
         "r": 4
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 0,
-      "archetypeId": null
+      "archetypeId": "basalt_orgel_kueste"
     },
     {
       "coord": {
         "q": 18,
         "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 300,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 19,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 0,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 20,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "fishShoal",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 60,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 21,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 240,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 22,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 180,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 23,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 60,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 24,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 0,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 25,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 180,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 26,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 120,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 27,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 240,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 28,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 240,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 29,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 300,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 30,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 120,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 31,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 120,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 32,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 300,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 33,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 300,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 34,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 0,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 35,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 60,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 36,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 0,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 37,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 0,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 38,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 120,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 39,
-        "r": 4
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 240,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 0,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 240,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 1,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 120,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 2,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 300,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 3,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 240,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 4,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 240,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 5,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 120,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 6,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "fishShoal",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 180,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 7,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 120,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 8,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 0,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 9,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 0,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 10,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 240,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 11,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 0,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 12,
-        "r": 5
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 60,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 13,
-        "r": 5
       },
       "biome": "chalkCliffs",
       "elevation": "l2Highland",
@@ -3070,6 +2580,496 @@
       "heightOffset": 0.54,
       "rotationDegrees": 300,
       "archetypeId": "kreide_brandungs_tor"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "fishShoal",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 60,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 240,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 180,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 60,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 180,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 120,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 27,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 240,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 28,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 240,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 29,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 300,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 30,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 120,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 31,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 120,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 32,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 300,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 33,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 300,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 34,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 35,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 60,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 36,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 37,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 0,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 38,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 120,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 39,
+        "r": 4
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 240,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 5
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 240,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 5
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 120,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 5
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 300,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 5
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 240,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 5
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 240,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 5
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 120,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 5
+      },
+      "biome": "ocean",
+      "elevation": "l0Ocean",
+      "resource": "fishShoal",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0,
+      "rotationDegrees": 180,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 5
+      },
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.62,
+      "rotationDegrees": 120,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 5
+      },
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.62,
+      "rotationDegrees": 0,
+      "archetypeId": "flussgold_sandbank"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 5
+      },
+      "biome": "snowGlacier",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.58,
+      "rotationDegrees": 0,
+      "archetypeId": "quarzader_felswand"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 5
+      },
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.54,
+      "rotationDegrees": 240,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 5
+      },
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.54,
+      "rotationDegrees": 0,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 5
+      },
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.54,
+      "rotationDegrees": 60,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 5
+      },
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.54,
+      "rotationDegrees": 300,
+      "archetypeId": "goldener_laerchen_hang"
     },
     {
       "coord": {
@@ -3090,7 +3090,7 @@
         "q": 15,
         "r": 5
       },
-      "biome": "chalkCliffs",
+      "biome": "pineTaiga",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
@@ -3104,21 +3104,21 @@
         "q": 16,
         "r": 5
       },
-      "biome": "fjordCliff",
+      "biome": "pineTaiga",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.54,
       "rotationDegrees": 60,
-      "archetypeId": "basalt_orgel_kueste"
+      "archetypeId": "silbertannen_schlucht"
     },
     {
       "coord": {
         "q": 17,
         "r": 5
       },
-      "biome": "chalkCliffs",
+      "biome": "pineTaiga",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
@@ -3132,28 +3132,28 @@
         "q": 18,
         "r": 5
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 0,
-      "archetypeId": null
+      "archetypeId": "basalt_orgel_kueste"
     },
     {
       "coord": {
         "q": 19,
         "r": 5
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 0,
-      "archetypeId": null
+      "archetypeId": "mammutbaum_riesenhain"
     },
     {
       "coord": {
@@ -3538,12 +3538,12 @@
         "q": 7,
         "r": 6
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -3552,12 +3552,12 @@
         "q": 8,
         "r": 6
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "edelweissMeadow",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.54,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -3566,7 +3566,7 @@
         "q": 9,
         "r": 6
       },
-      "biome": "chalkCliffs",
+      "biome": "edelweissMeadow",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
@@ -3580,7 +3580,7 @@
         "q": 10,
         "r": 6
       },
-      "biome": "chalkCliffs",
+      "biome": "edelweissMeadow",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
@@ -3622,14 +3622,14 @@
         "q": 13,
         "r": 6
       },
-      "biome": "chalkCliffs",
+      "biome": "pineTaiga",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.54,
+      "heightOffset": 0.56,
       "rotationDegrees": 0,
-      "archetypeId": "kreide_brandungs_tor"
+      "archetypeId": "goldener_laerchen_hang"
     },
     {
       "coord": {
@@ -3678,40 +3678,40 @@
         "q": 17,
         "r": 6
       },
-      "biome": "fjordCliff",
+      "biome": "edelweissMeadow",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.54,
       "rotationDegrees": 0,
-      "archetypeId": "basalt_orgel_kueste"
+      "archetypeId": "enzian_hochwiese"
     },
     {
       "coord": {
         "q": 18,
         "r": 6
       },
-      "biome": "fjordCliff",
+      "biome": "edelweissMeadow",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.54,
       "rotationDegrees": 240,
-      "archetypeId": "basalt_orgel_kueste"
+      "archetypeId": "alpenrosen_grat"
     },
     {
       "coord": {
         "q": 19,
         "r": 6
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -4084,12 +4084,12 @@
         "q": 6,
         "r": 7
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -4098,12 +4098,12 @@
         "q": 7,
         "r": 7
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "chalkCliffs",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.54,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -4126,7 +4126,7 @@
         "q": 9,
         "r": 7
       },
-      "biome": "chalkCliffs",
+      "biome": "edelweissMeadow",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
@@ -4252,28 +4252,28 @@
         "q": 18,
         "r": 7
       },
-      "biome": "chalkCliffs",
+      "biome": "edelweissMeadow",
       "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.54,
       "rotationDegrees": 300,
-      "archetypeId": "kreide_brandungs_tor"
+      "archetypeId": "enzian_hochwiese"
     },
     {
       "coord": {
         "q": 19,
         "r": 7
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "fjordCliff",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.62,
       "rotationDegrees": 0,
-      "archetypeId": null
+      "archetypeId": "basalt_orgel_kueste"
     },
     {
       "coord": {
@@ -4644,28 +4644,28 @@
         "q": 6,
         "r": 8
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 300,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
         "q": 7,
         "r": 8
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "edelweissMeadow",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.54,
       "rotationDegrees": 120,
-      "archetypeId": null
+      "archetypeId": "enzian_hochwiese"
     },
     {
       "coord": {
@@ -4812,12 +4812,12 @@
         "q": 18,
         "r": 8
       },
-      "biome": "coastalCove",
-      "elevation": "l1Lowland",
+      "biome": "edelweissMeadow",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.54,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -4840,12 +4840,12 @@
         "q": 20,
         "r": 8
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -5204,12 +5204,12 @@
         "q": 6,
         "r": 9
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
+      "resource": "crabs",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -5372,14 +5372,14 @@
         "q": 18,
         "r": 9
       },
-      "biome": "coastalCove",
-      "elevation": "l1Lowland",
+      "biome": "edelweissMeadow",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.54,
       "rotationDegrees": 0,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": "enzian_hochwiese"
     },
     {
       "coord": {
@@ -5400,14 +5400,14 @@
         "q": 20,
         "r": 9
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
@@ -5428,12 +5428,12 @@
         "q": 22,
         "r": 9
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -5764,12 +5764,12 @@
         "q": 6,
         "r": 10
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -5946,12 +5946,12 @@
         "q": 19,
         "r": 10
       },
-      "biome": "coastalCove",
-      "elevation": "l1Lowland",
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.56,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -5960,12 +5960,12 @@
         "q": 20,
         "r": 10
       },
-      "biome": "coastalCove",
-      "elevation": "l1Lowland",
+      "biome": "pineTaiga",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.56,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -5988,12 +5988,12 @@
         "q": 22,
         "r": 10
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -6310,26 +6310,26 @@
         "q": 5,
         "r": 11
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
         "q": 6,
         "r": 11
       },
-      "biome": "coastalCove",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
-      "resource": "crabs",
+      "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -6534,26 +6534,26 @@
         "q": 21,
         "r": 11
       },
-      "biome": "coastalCove",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 300,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": "eiben_dunkelwald"
     },
     {
       "coord": {
         "q": 22,
         "r": 11
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -6562,14 +6562,14 @@
         "q": 23,
         "r": 11
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 120,
-      "archetypeId": null
+      "archetypeId": "bernstein_spuelsaum_strand"
     },
     {
       "coord": {
@@ -6856,34 +6856,6 @@
         "q": 4,
         "r": 12
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 0,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 5,
-        "r": 12
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 180,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 6,
-        "r": 12
-      },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
       "resource": "none",
@@ -6892,6 +6864,34 @@
       "heightOffset": 0.1,
       "rotationDegrees": 0,
       "archetypeId": "schwarzer_vulkan_strand"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 12
+      },
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.2,
+      "rotationDegrees": 180,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 12
+      },
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.2,
+      "rotationDegrees": 0,
+      "archetypeId": "roter_klatschmohn_hang"
     },
     {
       "coord": {
@@ -7094,26 +7094,26 @@
         "q": 21,
         "r": 12
       },
-      "biome": "coastalCove",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 240,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": "eiben_dunkelwald"
     },
     {
       "coord": {
         "q": 22,
         "r": 12
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -7122,14 +7122,14 @@
         "q": 23,
         "r": 12
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
-      "archetypeId": null
+      "archetypeId": "bernstein_spuelsaum_strand"
     },
     {
       "coord": {
@@ -7402,12 +7402,12 @@
         "q": 3,
         "r": 13
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -7416,28 +7416,28 @@
         "q": 4,
         "r": 13
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 120,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 5,
-        "r": 13
-      },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
-      "rotationDegrees": 180,
+      "rotationDegrees": 120,
       "archetypeId": "schwarzer_vulkan_strand"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 13
+      },
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.2,
+      "rotationDegrees": 180,
+      "archetypeId": "roter_klatschmohn_hang"
     },
     {
       "coord": {
@@ -7668,28 +7668,28 @@
         "q": 22,
         "r": 13
       },
-      "biome": "coastalCove",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 240,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": "eiben_dunkelwald"
     },
     {
       "coord": {
         "q": 23,
         "r": 13
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 0,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
@@ -7794,12 +7794,12 @@
         "q": 31,
         "r": 13
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -7808,12 +7808,12 @@
         "q": 32,
         "r": 13
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -7822,26 +7822,26 @@
         "q": 33,
         "r": 13
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 300,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
         "q": 34,
         "r": 13
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -7976,12 +7976,12 @@
         "q": 4,
         "r": 14
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -7990,14 +7990,14 @@
         "q": 5,
         "r": 14
       },
-      "biome": "coastalCove",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
-      "archetypeId": "bernstein_spuelsaum_strand"
+      "archetypeId": "kamillen_sommerwiese"
     },
     {
       "coord": {
@@ -8228,12 +8228,12 @@
         "q": 22,
         "r": 14
       },
-      "biome": "coastalCove",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -8242,12 +8242,12 @@
         "q": 23,
         "r": 14
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -8354,12 +8354,12 @@
         "q": 31,
         "r": 14
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -8368,12 +8368,12 @@
         "q": 32,
         "r": 14
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.58,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -8382,12 +8382,12 @@
         "q": 33,
         "r": 14
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "fishShoal",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
+      "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.58,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -8396,26 +8396,26 @@
         "q": 34,
         "r": 14
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 0,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
         "q": 35,
         "r": 14
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -8536,12 +8536,12 @@
         "q": 4,
         "r": 15
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -8550,12 +8550,12 @@
         "q": 5,
         "r": 15
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -8802,26 +8802,26 @@
         "q": 23,
         "r": 15
       },
-      "biome": "coastalCove",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 60,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": "eiben_dunkelwald"
     },
     {
       "coord": {
         "q": 24,
         "r": 15
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -8914,40 +8914,40 @@
         "q": 31,
         "r": 15
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 120,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
         "q": 32,
         "r": 15
       },
-      "biome": "coastalCove",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.58,
       "rotationDegrees": 60,
-      "archetypeId": "bernstein_spuelsaum_strand"
+      "archetypeId": "kastanien_sonnenhang"
     },
     {
       "coord": {
         "q": 33,
         "r": 15
       },
-      "biome": "coastalCove",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.58,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -8956,12 +8956,12 @@
         "q": 34,
         "r": 15
       },
-      "biome": "coastalCove",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.58,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -8970,12 +8970,12 @@
         "q": 35,
         "r": 15
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -9110,12 +9110,12 @@
         "q": 5,
         "r": 16
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -9124,12 +9124,12 @@
         "q": 6,
         "r": 16
       },
-      "biome": "coastalCove",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -9362,12 +9362,12 @@
         "q": 23,
         "r": 16
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 240,
       "archetypeId": "salz_spiegel_pfanne"
     },
@@ -9376,14 +9376,14 @@
         "q": 24,
         "r": 16
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 300,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": "moos_farn_urwald"
     },
     {
       "coord": {
@@ -9460,26 +9460,26 @@
         "q": 30,
         "r": 16
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 60,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 31,
-        "r": 16
-      },
       "biome": "coastalCove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.1,
+      "rotationDegrees": 60,
+      "archetypeId": "schwarzer_vulkan_strand"
+    },
+    {
+      "coord": {
+        "q": 31,
+        "r": 16
+      },
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.58,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -9530,12 +9530,12 @@
         "q": 35,
         "r": 16
       },
-      "biome": "coastalCove",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.58,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -9544,12 +9544,12 @@
         "q": 36,
         "r": 16
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -9670,12 +9670,12 @@
         "q": 5,
         "r": 17
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -9684,14 +9684,14 @@
         "q": 6,
         "r": 17
       },
-      "biome": "coastalCove",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": "roter_klatschmohn_hang"
     },
     {
       "coord": {
@@ -9936,12 +9936,12 @@
         "q": 24,
         "r": 17
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 0,
       "archetypeId": "dattel_quellen_oase"
     },
@@ -10020,12 +10020,12 @@
         "q": 30,
         "r": 17
       },
-      "biome": "coastalCove",
-      "elevation": "l1Lowland",
+      "biome": "orchardHillside",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.58,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -10090,12 +10090,12 @@
         "q": 35,
         "r": 17
       },
-      "biome": "coastalCove",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.26,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -10104,12 +10104,12 @@
         "q": 36,
         "r": 17
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.26,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -10230,12 +10230,12 @@
         "q": 5,
         "r": 18
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -10244,14 +10244,14 @@
         "q": 6,
         "r": 18
       },
-      "biome": "coastalCove",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
-      "archetypeId": "bernstein_spuelsaum_strand"
+      "archetypeId": "kamillen_sommerwiese"
     },
     {
       "coord": {
@@ -10496,12 +10496,12 @@
         "q": 24,
         "r": 18
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -10664,12 +10664,12 @@
         "q": 36,
         "r": 18
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -10678,14 +10678,14 @@
         "q": 37,
         "r": 18
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
@@ -10790,12 +10790,12 @@
         "q": 5,
         "r": 19
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -10804,12 +10804,12 @@
         "q": 6,
         "r": 19
       },
-      "biome": "coastalCove",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -11070,12 +11070,12 @@
         "q": 25,
         "r": 19
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -11224,12 +11224,12 @@
         "q": 36,
         "r": 19
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -11238,12 +11238,12 @@
         "q": 37,
         "r": 19
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "oakForest",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.36,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -11350,12 +11350,12 @@
         "q": 5,
         "r": 20
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -11364,14 +11364,14 @@
         "q": 6,
         "r": 20
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 240,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": "moos_farn_urwald"
     },
     {
       "coord": {
@@ -11630,12 +11630,12 @@
         "q": 25,
         "r": 20
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -11798,12 +11798,12 @@
         "q": 37,
         "r": 20
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "oakForest",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.36,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -11896,26 +11896,26 @@
         "q": 4,
         "r": 21
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 240,
-      "archetypeId": null
+      "archetypeId": "bernstein_spuelsaum_strand"
     },
     {
       "coord": {
         "q": 5,
         "r": 21
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "oakForest",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.36,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -12190,12 +12190,12 @@
         "q": 25,
         "r": 21
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -12358,12 +12358,12 @@
         "q": 37,
         "r": 21
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "oakForest",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.36,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -12442,12 +12442,12 @@
         "q": 3,
         "r": 22
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -12456,12 +12456,12 @@
         "q": 4,
         "r": 22
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -12470,12 +12470,12 @@
         "q": 5,
         "r": 22
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -12736,14 +12736,14 @@
         "q": 24,
         "r": 22
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 180,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": "moos_farn_urwald"
     },
     {
       "coord": {
@@ -12918,12 +12918,12 @@
         "q": 37,
         "r": 22
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -12988,26 +12988,26 @@
         "q": 2,
         "r": 23
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
-      "archetypeId": null
+      "archetypeId": "bernstein_spuelsaum_strand"
     },
     {
       "coord": {
         "q": 3,
         "r": 23
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -13016,12 +13016,12 @@
         "q": 4,
         "r": 23
       },
-      "biome": "coastalCove",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -13030,12 +13030,12 @@
         "q": 5,
         "r": 23
       },
-      "biome": "coastalCove",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -13296,14 +13296,14 @@
         "q": 24,
         "r": 23
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 240,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": "moos_farn_urwald"
     },
     {
       "coord": {
@@ -13478,12 +13478,12 @@
         "q": 37,
         "r": 23
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -13548,12 +13548,12 @@
         "q": 2,
         "r": 24
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -13562,12 +13562,12 @@
         "q": 3,
         "r": 24
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -13576,12 +13576,12 @@
         "q": 4,
         "r": 24
       },
-      "biome": "coastalCove",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -13590,14 +13590,14 @@
         "q": 5,
         "r": 24
       },
-      "biome": "coastalCove",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": "roter_klatschmohn_hang"
     },
     {
       "coord": {
@@ -13856,12 +13856,12 @@
         "q": 24,
         "r": 24
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -13926,12 +13926,12 @@
         "q": 29,
         "r": 24
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -14038,14 +14038,14 @@
         "q": 37,
         "r": 24
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
-      "archetypeId": null
+      "archetypeId": "kamillen_sommerwiese"
     },
     {
       "coord": {
@@ -14108,46 +14108,18 @@
         "q": 2,
         "r": 25
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 300,
-      "archetypeId": null
+      "archetypeId": "bernstein_spuelsaum_strand"
     },
     {
       "coord": {
         "q": 3,
-        "r": 25
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 60,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 4,
-        "r": 25
-      },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
-      "hasRiver": false,
-      "humanStructureCount": 0,
-      "heightOffset": 0,
-      "rotationDegrees": 0,
-      "archetypeId": null
-    },
-    {
-      "coord": {
-        "q": 5,
         "r": 25
       },
       "biome": "coastalCove",
@@ -14157,7 +14129,35 @@
       "humanStructureCount": 0,
       "heightOffset": 0.1,
       "rotationDegrees": 60,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 25
+      },
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.2,
+      "rotationDegrees": 0,
+      "archetypeId": null
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 25
+      },
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
+      "resource": "none",
+      "hasRiver": false,
+      "humanStructureCount": 0,
+      "heightOffset": 0.2,
+      "rotationDegrees": 60,
+      "archetypeId": "roter_klatschmohn_hang"
     },
     {
       "coord": {
@@ -14402,26 +14402,26 @@
         "q": 23,
         "r": 25
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 60,
-      "archetypeId": "bernstein_spuelsaum_strand"
+      "archetypeId": "buchen_dom_lichtung"
     },
     {
       "coord": {
         "q": 24,
         "r": 25
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -14486,14 +14486,14 @@
         "q": 29,
         "r": 25
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
-      "archetypeId": null
+      "archetypeId": "roter_klatschmohn_hang"
     },
     {
       "coord": {
@@ -14584,26 +14584,26 @@
         "q": 36,
         "r": 25
       },
-      "biome": "coralLagoon",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.08,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
-      "archetypeId": null
+      "archetypeId": "kamillen_sommerwiese"
     },
     {
       "coord": {
         "q": 37,
         "r": 25
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -14682,12 +14682,12 @@
         "q": 3,
         "r": 26
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -14696,12 +14696,12 @@
         "q": 4,
         "r": 26
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "wildflowerMeadow",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -14710,12 +14710,12 @@
         "q": 5,
         "r": 26
       },
-      "biome": "coastalCove",
+      "biome": "wildflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -14948,12 +14948,12 @@
         "q": 22,
         "r": 26
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -14962,12 +14962,12 @@
         "q": 23,
         "r": 26
       },
-      "biome": "coastalCove",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.36,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -14976,14 +14976,14 @@
         "q": 24,
         "r": 26
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 300,
-      "archetypeId": null
+      "archetypeId": "bernstein_spuelsaum_strand"
     },
     {
       "coord": {
@@ -15046,14 +15046,14 @@
         "q": 29,
         "r": 26
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.28,
       "rotationDegrees": 240,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
@@ -15144,12 +15144,12 @@
         "q": 36,
         "r": 26
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.28,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -15158,12 +15158,12 @@
         "q": 37,
         "r": 26
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.28,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -15256,26 +15256,26 @@
         "q": 4,
         "r": 27
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
         "q": 5,
         "r": 27
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -15284,26 +15284,26 @@
         "q": 6,
         "r": 27
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
-      "archetypeId": "schwarzer_vulkan_strand"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 7,
         "r": 27
       },
-      "biome": "acaciaSavanna",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -15312,12 +15312,12 @@
         "q": 8,
         "r": 27
       },
-      "biome": "acaciaSavanna",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -15326,12 +15326,12 @@
         "q": 9,
         "r": 27
       },
-      "biome": "acaciaSavanna",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -15340,26 +15340,26 @@
         "q": 10,
         "r": 27
       },
-      "biome": "acaciaSavanna",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
-      "archetypeId": "baobab_savanne"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 11,
         "r": 27
       },
-      "biome": "acaciaSavanna",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -15368,12 +15368,12 @@
         "q": 12,
         "r": 27
       },
-      "biome": "acaciaSavanna",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -15508,12 +15508,12 @@
         "q": 22,
         "r": 27
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -15522,12 +15522,12 @@
         "q": 23,
         "r": 27
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -15536,14 +15536,14 @@
         "q": 24,
         "r": 27
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 120,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
@@ -15606,14 +15606,14 @@
         "q": 29,
         "r": 27
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 240,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
@@ -15690,12 +15690,12 @@
         "q": 35,
         "r": 27
       },
-      "biome": "coralLagoon",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.08,
+      "heightOffset": 0.28,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -15704,12 +15704,12 @@
         "q": 36,
         "r": 27
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.28,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -15718,12 +15718,12 @@
         "q": 37,
         "r": 27
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -15816,12 +15816,12 @@
         "q": 4,
         "r": 28
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -15830,68 +15830,68 @@
         "q": 5,
         "r": 28
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 300,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 6,
         "r": 28
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
-      "archetypeId": "bernstein_spuelsaum_strand"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 7,
         "r": 28
       },
-      "biome": "acaciaSavanna",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
-      "archetypeId": "baobab_savanne"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 8,
         "r": 28
       },
-      "biome": "acaciaSavanna",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
-      "archetypeId": "baobab_savanne"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 9,
         "r": 28
       },
-      "biome": "acaciaSavanna",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -15900,12 +15900,12 @@
         "q": 10,
         "r": 28
       },
-      "biome": "acaciaSavanna",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -16040,26 +16040,26 @@
         "q": 20,
         "r": 28
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
-      "archetypeId": "bernstein_spuelsaum_strand"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 21,
         "r": 28
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -16068,12 +16068,12 @@
         "q": 22,
         "r": 28
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -16082,14 +16082,14 @@
         "q": 23,
         "r": 28
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
-      "archetypeId": null
+      "archetypeId": "bernstein_spuelsaum_strand"
     },
     {
       "coord": {
@@ -16166,12 +16166,12 @@
         "q": 29,
         "r": 28
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -16180,12 +16180,12 @@
         "q": 30,
         "r": 28
       },
-      "biome": "coralLagoon",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "pearls",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.08,
+      "heightOffset": 0.28,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -16236,12 +16236,12 @@
         "q": 34,
         "r": 28
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.28,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -16250,26 +16250,26 @@
         "q": 35,
         "r": 28
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.28,
       "rotationDegrees": 120,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 36,
         "r": 28
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.28,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -16278,12 +16278,12 @@
         "q": 37,
         "r": 28
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -16390,12 +16390,12 @@
         "q": 5,
         "r": 29
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -16404,26 +16404,26 @@
         "q": 6,
         "r": 29
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 7,
         "r": 29
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -16432,12 +16432,12 @@
         "q": 8,
         "r": 29
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -16460,12 +16460,12 @@
         "q": 10,
         "r": 29
       },
-      "biome": "acaciaSavanna",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -16488,12 +16488,12 @@
         "q": 12,
         "r": 29
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -16600,12 +16600,12 @@
         "q": 20,
         "r": 29
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -16614,26 +16614,26 @@
         "q": 21,
         "r": 29
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 22,
         "r": 29
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -16642,12 +16642,12 @@
         "q": 23,
         "r": 29
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -16740,26 +16740,26 @@
         "q": 30,
         "r": 29
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.28,
       "rotationDegrees": 0,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 31,
         "r": 29
       },
-      "biome": "coralLagoon",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.08,
+      "heightOffset": 0.28,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -16768,12 +16768,12 @@
         "q": 32,
         "r": 29
       },
-      "biome": "coralLagoon",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
-      "resource": "pearls",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.08,
+      "heightOffset": 0.28,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -16782,12 +16782,12 @@
         "q": 33,
         "r": 29
       },
-      "biome": "coralLagoon",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.08,
+      "heightOffset": 0.28,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -16796,12 +16796,12 @@
         "q": 34,
         "r": 29
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "tuna",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
+      "resource": "spices",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.28,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -16810,12 +16810,12 @@
         "q": 35,
         "r": 29
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.28,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -16824,12 +16824,12 @@
         "q": 36,
         "r": 29
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -16950,12 +16950,12 @@
         "q": 5,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -16964,12 +16964,12 @@
         "q": 6,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -16978,12 +16978,12 @@
         "q": 7,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -16992,26 +16992,26 @@
         "q": 8,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 9,
         "r": 30
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -17020,12 +17020,12 @@
         "q": 10,
         "r": 30
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -17034,12 +17034,12 @@
         "q": 11,
         "r": 30
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -17048,26 +17048,26 @@
         "q": 12,
         "r": 30
       },
-      "biome": "coralLagoon",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.08,
+      "heightOffset": 0.3,
       "rotationDegrees": 300,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 13,
         "r": 30
       },
-      "biome": "coralLagoon",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.08,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -17104,12 +17104,12 @@
         "q": 16,
         "r": 30
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -17118,12 +17118,12 @@
         "q": 17,
         "r": 30
       },
-      "biome": "coralLagoon",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.08,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -17132,12 +17132,12 @@
         "q": 18,
         "r": 30
       },
-      "biome": "coastalCove",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.1,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -17146,40 +17146,40 @@
         "q": 19,
         "r": 30
       },
-      "biome": "coralLagoon",
+      "biome": "mangroveDelta",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.08,
+      "heightOffset": 0.12,
       "rotationDegrees": 300,
-      "archetypeId": null
+      "archetypeId": "schilf_vogel_delta"
     },
     {
       "coord": {
         "q": 20,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 21,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -17188,26 +17188,26 @@
         "q": 22,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 120,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
         "q": 23,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -17300,12 +17300,12 @@
         "q": 30,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -17314,12 +17314,12 @@
         "q": 31,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.28,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -17328,12 +17328,12 @@
         "q": 32,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.28,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -17342,26 +17342,26 @@
         "q": 33,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.28,
       "rotationDegrees": 120,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 34,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -17370,12 +17370,12 @@
         "q": 35,
         "r": 30
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -17538,12 +17538,12 @@
         "q": 7,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -17552,12 +17552,12 @@
         "q": 8,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -17566,12 +17566,12 @@
         "q": 9,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -17580,12 +17580,12 @@
         "q": 10,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -17594,12 +17594,12 @@
         "q": 11,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -17608,12 +17608,12 @@
         "q": 12,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -17622,12 +17622,12 @@
         "q": 13,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -17650,26 +17650,26 @@
         "q": 15,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 16,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -17678,26 +17678,26 @@
         "q": 17,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 18,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "mangroveDelta",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.12,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -17706,12 +17706,12 @@
         "q": 19,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "mangroveDelta",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.12,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -17720,14 +17720,14 @@
         "q": 20,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 240,
-      "archetypeId": null
+      "archetypeId": "bernstein_spuelsaum_strand"
     },
     {
       "coord": {
@@ -17748,12 +17748,12 @@
         "q": 22,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -17778,7 +17778,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "tuna",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,
@@ -17874,40 +17874,40 @@
         "q": 31,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 240,
-      "archetypeId": null
+      "archetypeId": "bernstein_spuelsaum_strand"
     },
     {
       "coord": {
         "q": 32,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 60,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
         "q": 33,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -17916,12 +17916,12 @@
         "q": 34,
         "r": 31
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -18112,12 +18112,12 @@
         "q": 8,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -18126,26 +18126,26 @@
         "q": 9,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
-      "archetypeId": null
+      "archetypeId": "schwarzer_vulkan_strand"
     },
     {
       "coord": {
         "q": 10,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -18154,26 +18154,26 @@
         "q": 11,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
-      "archetypeId": null
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 12,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -18182,12 +18182,12 @@
         "q": 13,
         "r": 32
       },
-      "biome": "acaciaSavanna",
+      "biome": "mangroveDelta",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.12,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -18196,12 +18196,12 @@
         "q": 14,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -18210,12 +18210,12 @@
         "q": 15,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -18224,12 +18224,12 @@
         "q": 16,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -18238,12 +18238,12 @@
         "q": 17,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
+      "biome": "tropicalJungle",
+      "elevation": "l1Lowland",
+      "resource": "cocoa",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -18252,12 +18252,12 @@
         "q": 18,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -18266,12 +18266,12 @@
         "q": 19,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -18280,12 +18280,12 @@
         "q": 20,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -18448,12 +18448,12 @@
         "q": 32,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -18462,12 +18462,12 @@
         "q": 33,
         "r": 32
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -18700,12 +18700,12 @@
         "q": 10,
         "r": 33
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -18714,12 +18714,12 @@
         "q": 11,
         "r": 33
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
-      "resource": "none",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
+      "resource": "pearls",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -18728,12 +18728,12 @@
         "q": 12,
         "r": 33
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -18742,26 +18742,26 @@
         "q": 13,
         "r": 33
       },
-      "biome": "acaciaSavanna",
+      "biome": "mangroveDelta",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.12,
       "rotationDegrees": 0,
-      "archetypeId": "baobab_savanne"
+      "archetypeId": "schilf_vogel_delta"
     },
     {
       "coord": {
         "q": 14,
         "r": 33
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -18770,12 +18770,12 @@
         "q": 15,
         "r": 33
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -18784,12 +18784,12 @@
         "q": 16,
         "r": 33
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -18798,26 +18798,26 @@
         "q": 17,
         "r": 33
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coastalCove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.1,
       "rotationDegrees": 180,
-      "archetypeId": null
+      "archetypeId": "bernstein_spuelsaum_strand"
     },
     {
       "coord": {
         "q": 18,
         "r": 33
       },
-      "biome": "ocean",
-      "elevation": "l0Ocean",
+      "biome": "coralLagoon",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0,
+      "heightOffset": 0.08,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -19542,7 +19542,7 @@
       },
       "biome": "ocean",
       "elevation": "l0Ocean",
-      "resource": "none",
+      "resource": "fishShoal",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0,

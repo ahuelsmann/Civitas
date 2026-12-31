@@ -92,6 +92,10 @@ var _soaring_birds_mat: ShaderMaterial
 var _soaring_birds_mmi: MultiMeshInstance3D
 var _soaring_birds_mm: MultiMesh
 
+var _mosquito_mat: ShaderMaterial
+var _mosquito_mmi: MultiMeshInstance3D
+var _mosquito_mm: MultiMesh
+
 var _petal_mmi: MultiMeshInstance3D
 var _petal_mm: MultiMesh
 var _petal_seeds: Array[Dictionary] = []
@@ -632,6 +636,7 @@ func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
 	_spawn_golden_pollen_motes(parent, loader)
 	_spawn_warm_fireflies(parent, loader)
 	_spawn_civitas1_soaring_birds(parent, loader)
+	_spawn_tropical_mosquito_swarms(parent, loader)
 	_spawn_blossom_petals_and_maple_leaves(parent, loader)
 	_spawn_geyser_steam_and_volcanic_embers(parent, loader)
 	_spawn_fish_water_ripples(parent, loader)
@@ -1089,6 +1094,9 @@ func cleanup() -> void:
 	_soaring_birds_mm = null
 	_soaring_birds_mmi = null
 	_soaring_birds_mat = null
+	_mosquito_mm = null
+	_mosquito_mmi = null
+	_mosquito_mat = null
 	_petal_seeds.clear()
 	_petal_mm = null
 	_petal_mmi = null
@@ -2018,6 +2026,8 @@ func _apply_tod_state(st: Dictionary) -> void:
 
 	if is_instance_valid(_soaring_birds_mmi):
 		_soaring_birds_mmi.visible = (_time_mode != "night" and _weather_mode != "storm")
+	if is_instance_valid(_mosquito_mmi):
+		_mosquito_mmi.visible = (_season_mode != "winter" and _weather_mode != "storm")
 
 	var pollen_vis := float(st.get("pollen_vis", 1.0))
 	if is_instance_valid(_pollen_mmi):
@@ -2729,6 +2739,65 @@ func _spawn_civitas1_soaring_birds(parent: Node3D, loader: BlueprintLoader) -> v
 	_soaring_birds_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_soaring_birds_mmi.visible = (_time_mode != "night" and _weather_mode != "storm")
 	parent.add_child(_soaring_birds_mmi)
+
+
+func _spawn_tropical_mosquito_swarms(parent: Node3D, loader: BlueprintLoader) -> void:
+	# 100% GPU-animated Tropical & Marsh Mosquito Swarms (1 draw call, 0 CPU overhead!)
+	if loader == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261299
+
+	var marsh_tiles: Array[Dictionary] = []
+	for tile in loader.tiles:
+		var b: String = tile["biome"]
+		if b in ["tropicalJungle", "mangroveDelta", "mistySwamp", "crystalPond", "cypressSwamp"]:
+			marsh_tiles.append(tile)
+	if marsh_tiles.is_empty():
+		return
+
+	var mq_mesh := SphereMesh.new()
+	mq_mesh.radius = 0.042
+	mq_mesh.height = 0.064
+	mq_mesh.radial_segments = 6
+	mq_mesh.rings = 4
+
+	_mosquito_mat = ShaderMaterial.new()
+	_mosquito_mat.shader = load("res://shaders/civitas1_mosquitoes.gdshader")
+
+	var swarms := mini(marsh_tiles.size(), 18 if _is_24x24_map else 8)
+	var per_swarm := 10
+	var total := swarms * per_swarm
+	_mosquito_mm = MultiMesh.new()
+	_mosquito_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_mosquito_mm.use_custom_data = true
+	_mosquito_mm.mesh = mq_mesh
+	_mosquito_mm.instance_count = total
+
+	var idx := 0
+	for si in range(swarms):
+		var tile: Dictionary = marsh_tiles[(si * 3) % marsh_tiles.size()]
+		var cx := float(tile["cx"]) + rng.randf_range(-1.2, 1.2)
+		var cz := float(tile["cz"]) + rng.randf_range(-1.2, 1.2)
+		var gy := maxf(loader.terrain_height(cx, cz), 0.15)
+		for _mi in range(per_swarm):
+			var pos := Vector3(cx + rng.randf_range(-0.45, 0.45), gy + rng.randf_range(0.55, 1.55), cz + rng.randf_range(-0.45, 0.45))
+			_mosquito_mm.set_instance_transform(idx, Transform3D(Basis.IDENTITY, pos))
+			_mosquito_mm.set_instance_custom_data(idx, Color(
+				rng.randf_range(0.0, TAU),
+				rng.randf_range(2.6, 4.4),
+				rng.randf_range(0.75, 1.25),
+				rng.randf_range(0.35, 0.85)
+			))
+			idx += 1
+
+	_mosquito_mmi = MultiMeshInstance3D.new()
+	_mosquito_mmi.name = "WegC_TropicalMosquitoSwarms"
+	_mosquito_mmi.multimesh = _mosquito_mm
+	_mosquito_mmi.material_override = _mosquito_mat
+	_mosquito_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mosquito_mmi.visible = (_season_mode != "winter" and _weather_mode != "storm")
+	parent.add_child(_mosquito_mmi)
 
 
 func _spawn_blossom_petals_and_maple_leaves(parent: Node3D, loader: BlueprintLoader) -> void:

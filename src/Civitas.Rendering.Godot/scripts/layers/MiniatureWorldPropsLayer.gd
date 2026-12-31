@@ -3239,25 +3239,25 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 			"r_min": 1.15, "r_max": 1.95, "spd_min": 0.14, "spd_max": 0.24, "gait_freq": 2.4, "gait_amp": 0.0,
 			"walk_min": 6.0, "walk_max": 6.0, "pause_min": 0.0, "pause_max": 0.0,
 		},
-		# --- 5 Cooler, Cuter 1/4-Scale Diorama Critters (Insects, Arachnids & Small Reptiles!) ---
+		# --- 5 Cooler, Cuter 1/4-Scale Diorama Critters (Insects, Arachnids & Small Reptiles — thriving in Tropical Jungle & Mangroves!) ---
 		{
-			"id": "critter-spider", "prefix": "CritterSpider", "motion": "walk", "anim_mode": 4,
+			"id": "critter-spider", "prefix": "CritterSpider", "motion": "walk", "anim_mode": 4, "allow_jungle": true,
 			"rough": 0.32, "metal": 0.0, "emit": 0.0, "anim_amp": 1.10, "animal_r": 0.18,
-			"biomes": ["mistySwamp", "rockyMesa", "basaltCliffs", "rollingHills", "wildflowerMeadow"], "target_h": 0.30, "per_tile": 1, "max_total": 18 if is_24 else 5,
+			"biomes": ["tropicalJungle", "mangroveDelta", "mistySwamp", "rockyMesa", "basaltCliffs", "rollingHills"], "target_h": 0.30, "per_tile": 1, "max_total": 24 if is_24 else 6,
 			"r_min": 0.45, "r_max": 0.90, "spd_min": 0.34, "spd_max": 0.54, "gait_freq": 10.5, "gait_amp": 0.008,
 			"walk_min": 3.0, "walk_max": 4.6, "pause_min": 2.2, "pause_max": 3.4,
 		},
 		{
-			"id": "critter-dragonfly", "prefix": "CritterDragonfly", "motion": "dragonfly", "anim_mode": 1,
+			"id": "critter-dragonfly", "prefix": "CritterDragonfly", "motion": "dragonfly", "anim_mode": 1, "allow_jungle": true,
 			"rough": 0.22, "metal": 0.26, "emit": 0.22, "anim_amp": 1.22, "animal_r": 0.14,
-			"biomes": ["crystalPond", "mistySwamp", "wildflowerMeadow", "glacialLake", "meadow", "grassland", "lavenderMeadow"], "target_h": 0.16, "per_tile": 1, "max_total": 24 if is_24 else 7,
+			"biomes": ["tropicalJungle", "mangroveDelta", "crystalPond", "mistySwamp", "wildflowerMeadow", "glacialLake"], "target_h": 0.17, "per_tile": 1, "max_total": 28 if is_24 else 8,
 			"r_min": 0.55, "r_max": 1.35, "spd_min": 0.95, "spd_max": 1.50, "gait_freq": 24.0, "gait_amp": 0.0,
 			"walk_min": 2.8, "walk_max": 4.2, "pause_min": 2.0, "pause_max": 3.2,
 		},
 		{
-			"id": "critter-snake", "prefix": "CritterSnake", "motion": "slither", "anim_mode": 2,
+			"id": "critter-snake", "prefix": "CritterSnake", "motion": "slither", "anim_mode": 2, "allow_jungle": true,
 			"rough": 0.36, "metal": 0.0, "emit": 0.0, "anim_amp": 1.05, "animal_r": 0.20,
-			"biomes": ["acaciaSavanna", "desertDunes", "rockyMesa", "meadow", "wildflowerMeadow", "sunflowerMeadow"], "target_h": 0.18, "per_tile": 1, "max_total": 16 if is_24 else 4,
+			"biomes": ["tropicalJungle", "mangroveDelta", "acaciaSavanna", "desertDunes", "rockyMesa"], "target_h": 0.19, "per_tile": 1, "max_total": 22 if is_24 else 5,
 			"r_min": 0.55, "r_max": 0.95, "spd_min": 0.26, "spd_max": 0.44, "gait_freq": 6.2, "gait_amp": 0.0,
 			"walk_min": 4.0, "walk_max": 5.8, "pause_min": 2.6, "pause_max": 3.8,
 		},
@@ -3269,9 +3269,9 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 			"walk_min": 3.4, "walk_max": 5.0, "pause_min": 2.4, "pause_max": 3.6,
 		},
 		{
-			"id": "critter-frog", "prefix": "CritterFrog", "motion": "hop", "anim_mode": 6,
+			"id": "critter-frog", "prefix": "CritterFrog", "motion": "hop", "anim_mode": 6, "allow_jungle": true,
 			"rough": 0.30, "metal": 0.0, "emit": 0.0, "anim_amp": 1.08, "animal_r": 0.18,
-			"biomes": ["crystalPond", "mistySwamp", "glacialLake", "meadow", "coastalCove"], "target_h": 0.26, "per_tile": 1, "max_total": 18 if is_24 else 5,
+			"biomes": ["tropicalJungle", "mangroveDelta", "crystalPond", "mistySwamp", "glacialLake"], "target_h": 0.28, "per_tile": 1, "max_total": 24 if is_24 else 6,
 			"r_min": 0.50, "r_max": 0.92, "spd_min": 0.32, "spd_max": 0.50, "gait_freq": 4.4, "gait_amp": 0.0,
 			"walk_min": 2.8, "walk_max": 4.2, "pause_min": 2.5, "pause_max": 3.8,
 		},
@@ -3302,7 +3302,7 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 		for tile in loader.tiles:
 			if agents.size() >= max_total:
 				break
-			if motion != "whale" and motion != "dragonfly" and bool(tile.get("is_forest", false)):
+			if motion != "whale" and motion != "dragonfly" and not bool(spec.get("allow_jungle", false)) and bool(tile.get("is_forest", false)):
 				continue
 			var b: String = tile["biome"]
 			if not biomes.has(b):
