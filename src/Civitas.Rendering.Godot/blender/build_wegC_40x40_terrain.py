@@ -80,19 +80,22 @@ def hex_norm_dist(dx, dz, radius=HEX_RADIUS):
 
 def build_catmull_rom_spline(river_coords, hex_center_fn, phase_seed: float = 0.6):
     raw_pts = []
+    n_rc = len(river_coords)
     for idx, rc in enumerate(river_coords):
         cx, cz = hex_center_fn(int(rc["q"]), int(rc["r"]))
-        if idx == 0:
-            raw_pts.append((cx + 0.25, cz + 1.45))
+        if idx == 0 or idx == n_rc - 1:
+            raw_pts.append((cx, cz))
         else:
-            meander = 0.82 * math.sin(idx * 1.42 + phase_seed)
-            raw_pts.append((cx + meander, cz))
-    if len(raw_pts) >= 2:
+            # Dual-frequency organic aerial meander (wide graceful S-bends + natural local curvature!)
+            meander_x = 1.45 * math.sin(idx * 0.95 + phase_seed) + 0.65 * math.cos(idx * 1.85 - phase_seed * 0.7)
+            meander_z = 0.55 * math.cos(idx * 1.15 + phase_seed * 1.3)
+            raw_pts.append((cx + meander_x, cz + meander_z))
+    if len(raw_pts) >= 2 and n_rc >= 12:
         lx, lz = raw_pts[-1]
         px, pz = raw_pts[-2]
         dx, dz = lx - px, lz - pz
         mag = max(math.hypot(dx, dz), 0.001)
-        raw_pts.append((lx + (dx / mag) * 2.4, lz + (dz / mag) * 2.4 + 0.9))
+        raw_pts.append((lx + (dx / mag) * 2.8, lz + (dz / mag) * 2.8))
 
     pts = [raw_pts[0]] + raw_pts + [raw_pts[-1]]
     dense = []
@@ -288,11 +291,13 @@ def build_40x40_earth():
                         couloir_accum = max(couloir_accum, 0.35 * m_env)
 
                 elif biome in ("glacialLake", "craterLake"):
-                    basin_r = 2.15 + 0.20 * math.sin(math.atan2(dz, dx) * 3.0 + 0.7)
-                    basin_t = 1.0 - smoothstep(basin_r * 0.42, basin_r * 1.12, dist)
-                    rim_t = math.exp(-((dist - basin_r * 1.14) ** 2) / 0.75)
-                    h = h * (1.0 - basin_t) + (-0.74 + 0.05 * fbm(x * 1.8, z * 1.8)) * basin_t
-                    h += (0.58 if biome == "craterLake" else 0.42) * rim_t
+                    # Unified multi-hex Alpine Lake basin (Allgäu / Seenplatte!) with gentle natural shore
+                    basin_r = 3.45 + 0.28 * math.sin(math.atan2(dz, dx) * 3.0 + 0.7)
+                    basin_t = 1.0 - smoothstep(basin_r * 0.48, basin_r * 1.08, dist)
+                    h = h * (1.0 - basin_t) + (-0.82 + 0.05 * fbm(x * 1.6, z * 1.6)) * basin_t
+                    if biome == "craterLake":
+                        rim_t = math.exp(-((dist - basin_r * 1.05) ** 2) / 0.85)
+                        h += 0.48 * rim_t
 
                 elif biome == "goldHill":
                     gh_env = 1.0 - smoothstep(0.0, 0.96, hd)
@@ -479,9 +484,10 @@ def build_40x40_earth():
         river_bank = 0.0
 
         r_dist, r_t = eval_spline_fast(main_seg_pack, x, z)
-        if r_dist < 4.8:
-            r_half_w = 0.68 + 0.65 * smoothstep(0.06, 0.92, r_t)
-            r_active = smoothstep(0.02, 0.10, r_t)
+        if r_dist < 5.6:
+            # Natural hydrology width: narrow mountain brook -> broad meandering lowland river -> wide coastal estuary!
+            r_half_w = 0.58 + 0.92 * smoothstep(0.06, 0.88, r_t) + 0.55 * smoothstep(0.84, 1.0, r_t)
+            r_active = smoothstep(0.01, 0.08, r_t)
             val_t = (1.0 - smoothstep(r_half_w * 0.95, r_half_w * 3.10, r_dist)) * r_active
             if val_t > 0.001 and h > 0.35:
                 h = h * (1.0 - val_t * 0.58) + (0.32 + 0.08 * fbm(x * 1.4, z * 1.4)) * (val_t * 0.58)

@@ -6,33 +6,43 @@ namespace Civitas.Rendering.Contracts.World;
 
 public static partial class WorldBlueprintGenerator
 {
-    // Three long, calm rivers flowing from the northern alpine range across sweeping meadows to the sea
+    // World Generator 2.0 — True Branching Aerial Hydrology (inspired by Andreas's 10 Aerial Photos!):
+    //   1. Grand S-Meandering Main River: Alpine source -> Grand Alpine Lake -> sweeping Western Meadow Meander
+    //      -> Horseshoe-Bend Red Canyon -> Southern Coastal Bay
     private static readonly HexCoord[] Showcase40x40MainRiver =
     [
-        new(14, 5), new(14, 6), new(14, 7), new(13, 8), new(13, 9),
-        new(13, 10), new(14, 11), new(14, 12), new(14, 13), new(13, 14),
-        new(13, 15), new(13, 16), new(14, 17), new(14, 18), new(14, 19),
-        new(13, 20), new(13, 21), new(13, 22), new(14, 23), new(14, 24),
-        new(14, 25), new(13, 26), new(13, 27), new(13, 28), new(14, 29),
-        new(14, 30), new(14, 31), new(13, 32), new(13, 33),
+        new(14, 6), new(14, 7), new(14, 8), new(14, 9), new(14, 10),
+        new(13, 11), new(13, 12), new(12, 13), new(11, 14), new(9, 15),
+        new(8, 16), new(7, 17), new(6, 18), new(6, 19), new(7, 20),
+        new(8, 21), new(9, 22), new(10, 23), new(12, 24), new(14, 24),
+        new(15, 25), new(16, 26), new(16, 27), new(16, 28), new(15, 29),
+        new(14, 30), new(13, 31), new(13, 32), new(12, 33),
     ];
 
+    //   2. NW Alpine Feeder Stream flowing diagonally into the Grand Central Alpine Lake!
     private static readonly HexCoord[] Showcase40x40WestRiver =
     [
-        new(8, 7), new(8, 8), new(7, 9), new(7, 10), new(7, 11),
-        new(8, 12), new(8, 13), new(8, 14), new(7, 15), new(7, 16),
-        new(7, 17), new(8, 18), new(8, 19), new(8, 20), new(7, 21),
-        new(7, 22), new(7, 23), new(8, 24), new(8, 25), new(8, 26),
-        new(7, 27), new(7, 28),
+        new(8, 7), new(9, 8), new(10, 9), new(11, 10), new(12, 11),
     ];
 
+    //   3. Eastern Highland Tributary winding diagonally SW to CONFLUENCE with the Main River at (16, 26)!
     private static readonly HexCoord[] Showcase40x40EastRiver =
     [
-        new(20, 6), new(20, 7), new(21, 8), new(21, 9), new(21, 10),
-        new(20, 11), new(20, 12), new(20, 13), new(21, 14), new(21, 15),
-        new(21, 16), new(20, 17), new(20, 18), new(20, 19), new(21, 20),
-        new(21, 21), new(21, 22), new(20, 23), new(20, 24), new(20, 25),
-        new(21, 26), new(21, 27),
+        new(20, 7), new(21, 8), new(22, 10), new(22, 12), new(21, 14),
+        new(20, 16), new(19, 18), new(18, 20), new(18, 22), new(17, 24),
+        new(16, 26),
+    ];
+
+    //   4. Southern Mangrove Delta Branch splitting from the Main River at (15, 29) -> SE Lagoon!
+    private static readonly HexCoord[] Showcase40x40DeltaBranch =
+    [
+        new(15, 29), new(16, 30), new(17, 31), new(18, 32), new(19, 33),
+    ];
+
+    //   5. Scenic Neighbor Island Brook winding from central hills into the sheltered western lagoon!
+    private static readonly HexCoord[] Showcase40x40IslandBrook =
+    [
+        new(33, 19), new(32, 20), new(31, 21), new(30, 22), new(29, 22),
     ];
 
     /// <summary>
@@ -51,6 +61,8 @@ public static partial class WorldBlueprintGenerator
         [
             Showcase40x40WestRiver,
             Showcase40x40EastRiver,
+            Showcase40x40DeltaBranch,
+            Showcase40x40IslandBrook,
         ];
 
         var riverSet = new HashSet<HexCoord>(Showcase40x40MainRiver);
@@ -357,6 +369,22 @@ public static partial class WorldBlueprintGenerator
             [new(10, 7)] = (BiomeKind.CraterLake, ElevationTier.L2Highland, ResourceKind.None, 0.26f),
             [new(19, 8)] = (BiomeKind.GoldHill, ElevationTier.L2Highland, ResourceKind.Gold, 0.90f),
             [new(9, 8)] = (BiomeKind.CopperCrag, ElevationTier.L2Highland, ResourceKind.Copper, 0.86f),
+
+            // Grand Central Alpine Lake (Allgäu / Seenplatte Binnensee — 9-hex unified blue alpine lake!)
+            [new(12, 10)] = (BiomeKind.GlacialLake, ElevationTier.L1Lowland, ResourceKind.None, 0.10f),
+            [new(13, 10)] = (BiomeKind.GlacialLake, ElevationTier.L1Lowland, ResourceKind.None, 0.10f),
+            [new(14, 10)] = (BiomeKind.GlacialLake, ElevationTier.L1Lowland, ResourceKind.None, 0.10f),
+            [new(12, 11)] = (BiomeKind.GlacialLake, ElevationTier.L1Lowland, ResourceKind.None, 0.10f),
+            [new(13, 11)] = (BiomeKind.GlacialLake, ElevationTier.L1Lowland, ResourceKind.None, 0.10f),
+            [new(14, 11)] = (BiomeKind.GlacialLake, ElevationTier.L1Lowland, ResourceKind.None, 0.10f),
+            [new(15, 11)] = (BiomeKind.GlacialLake, ElevationTier.L1Lowland, ResourceKind.None, 0.10f),
+            [new(13, 12)] = (BiomeKind.GlacialLake, ElevationTier.L1Lowland, ResourceKind.None, 0.10f),
+            [new(14, 12)] = (BiomeKind.GlacialLake, ElevationTier.L1Lowland, ResourceKind.None, 0.10f),
+
+            // Horseshoe-Bend Red Sandstone Canyon Bluffs cradling the sweeping central-south river bend!
+            [new(13, 25)] = (BiomeKind.RedCanyon, ElevationTier.L2Highland, ResourceKind.Copper, 0.92f),
+            [new(14, 25)] = (BiomeKind.RedCanyon, ElevationTier.L2Highland, ResourceKind.None, 0.88f),
+            [new(14, 26)] = (BiomeKind.RedCanyon, ElevationTier.L2Highland, ResourceKind.None, 0.84f),
 
             // Heartland Scenic Accents (sparse & breathing amidst wide horse pastures!)
             [new(11, 14)] = (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, ResourceKind.Silk, 0.36f),
