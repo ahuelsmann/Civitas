@@ -14,6 +14,7 @@ const LANDING_FROM_SURFACE_DIST := 26.0
 const EXIT_GALAXY_TARGET_MAX := 112.0
 const EXIT_GALAXY_THRESHOLD := 104.0
 const LANDING_FROM_GALAXY_DIST := 84.0
+const PAN_LIMIT := 46.0
 
 var root: Node3D
 var cam: Camera3D
@@ -49,6 +50,7 @@ var _pending_enter_down: bool = false
 var _pending_exit_up: bool = false
 var _zoom_transition_locked: bool = false
 var _is_orbiting := false
+var _is_panning := false
 var _mouse_down_pos := Vector2.ZERO
 var _mouse_dragged := false
 var _zoom_anchor_active := false
@@ -254,6 +256,9 @@ func load_system(system_dict: Dictionary) -> void:
 
 func set_active(enabled: bool) -> void:
 	_is_active = enabled
+	if not enabled:
+		_is_orbiting = false
+		_is_panning = false
 	if root:
 		root.visible = enabled
 	if label_layer:
@@ -327,7 +332,7 @@ func focus_on_planet(planet_id_or_surface_id: String, instant: bool = true) -> v
 	var d: Dictionary = target_entry["data"]
 	select_planet(str(d.get("id", "")))
 	var node: Node3D = target_entry["node"]
-	var pos := Vector3(clampf(node.position.x, -28.0, 28.0), 0.0, clampf(node.position.z, -28.0, 28.0))
+	var pos := Vector3(clampf(node.position.x, -PAN_LIMIT, PAN_LIMIT), 0.0, clampf(node.position.z, -PAN_LIMIT, PAN_LIMIT))
 	_zoom_anchor_active = false
 	_has_last_zoom_world = false
 	_target_focus = pos
@@ -387,6 +392,7 @@ func set_zoom_distance(dist: float, instant: bool = true) -> void:
 func update(delta: float) -> void:
 	if not _is_active:
 		return
+	_handle_keyboard_pan(delta)
 	_orbit_time += delta
 	_update_planet_positions()
 
@@ -405,9 +411,9 @@ func update(delta: float) -> void:
 		if t_cur > 0.0:
 			var cur_cam_pos := _zoom_anchor_world - _zoom_anchor_ray_dir * t_cur
 			_current_focus = Vector3(
-				clampf(cur_cam_pos.x - offset_dir.x * _current_dist, -28.0, 28.0),
+				clampf(cur_cam_pos.x - offset_dir.x * _current_dist, -PAN_LIMIT, PAN_LIMIT),
 				0.0,
-				clampf(cur_cam_pos.z - offset_dir.z * _current_dist, -28.0, 28.0)
+				clampf(cur_cam_pos.z - offset_dir.z * _current_dist, -PAN_LIMIT, PAN_LIMIT)
 			)
 		if absf(_current_dist - _target_dist) <= 1e-3:
 			_zoom_anchor_active = false
@@ -433,6 +439,31 @@ func update(delta: float) -> void:
 				on_zoom_exit_up.call()
 
 
+func _handle_keyboard_pan(delta: float) -> void:
+	var move_dir := Vector2.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		move_dir.y += 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		move_dir.y -= 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		move_dir.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		move_dir.x += 1.0
+	if move_dir.length_squared() > 0.001:
+		_zoom_anchor_active = false
+		move_dir = move_dir.normalized()
+		var speed := _target_dist * 0.45 * delta
+		var right := Vector3(cos(_current_yaw), 0.0, -sin(_current_yaw))
+		var fwd := Vector3(-sin(_current_yaw), 0.0, -cos(_current_yaw))
+		_target_focus += (right * move_dir.x + fwd * move_dir.y) * speed
+		_target_focus.x = clampf(_target_focus.x, -PAN_LIMIT, PAN_LIMIT)
+		_target_focus.z = clampf(_target_focus.z, -PAN_LIMIT, PAN_LIMIT)
+	if Input.is_key_pressed(KEY_Q):
+		_target_yaw -= 1.2 * delta
+	if Input.is_key_pressed(KEY_E):
+		_target_yaw += 1.2 * delta
+
+
 func handle_input(event: InputEvent) -> void:
 	if not _is_active:
 		return
@@ -446,21 +477,35 @@ func handle_input(event: InputEvent) -> void:
 			if mb.pressed:
 				_mouse_down_pos = mb.position
 				_mouse_dragged = false
-				_is_orbiting = true
+				if mb.shift_pressed:
+					_is_panning = true
+				else:
+					_is_orbiting = true
 			else:
-				if not _mouse_dragged:
+				if not _mouse_dragged and not _is_panning:
 					_pick_planet_at(mb.position)
 				_is_orbiting = false
+				_is_panning = false
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			_is_orbiting = mb.pressed
+		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_is_panning = mb.pressed
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		if _is_orbiting and mm.position.distance_to(_mouse_down_pos) > 5.0:
+		if (_is_orbiting or _is_panning) and mm.position.distance_to(_mouse_down_pos) > 5.0:
 			_mouse_dragged = true
 		if _is_orbiting:
 			_zoom_anchor_active = false
 			_target_yaw -= mm.relative.x * 0.0052
 			_target_pitch = clampf(_target_pitch + mm.relative.y * 0.0046, 0.16, 1.28)
+		elif _is_panning:
+			_zoom_anchor_active = false
+			var pan_scale := _target_dist * 0.0014
+			var right := Vector3(cos(_current_yaw), 0.0, -sin(_current_yaw))
+			var fwd := Vector3(-sin(_current_yaw), 0.0, -cos(_current_yaw))
+			_target_focus += (-right * mm.relative.x + fwd * mm.relative.y) * pan_scale
+			_target_focus.x = clampf(_target_focus.x, -PAN_LIMIT, PAN_LIMIT)
+			_target_focus.z = clampf(_target_focus.z, -PAN_LIMIT, PAN_LIMIT)
 
 
 func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
@@ -501,9 +546,9 @@ func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
 	if t_new > 0.0:
 		var new_cam_pos := anchor_world - ray_dir * t_new
 		_target_focus = Vector3(
-			clampf(new_cam_pos.x - offset_dir.x * new_dist, -28.0, 28.0),
+			clampf(new_cam_pos.x - offset_dir.x * new_dist, -PAN_LIMIT, PAN_LIMIT),
 			0.0,
-			clampf(new_cam_pos.z - offset_dir.z * new_dist, -28.0, 28.0)
+			clampf(new_cam_pos.z - offset_dir.z * new_dist, -PAN_LIMIT, PAN_LIMIT)
 		)
 
 

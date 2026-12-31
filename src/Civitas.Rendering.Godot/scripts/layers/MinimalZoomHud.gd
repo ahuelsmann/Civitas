@@ -173,11 +173,11 @@ func set_layer_state(
 
 	match layer_key:
 		"surface":
-			_hint_label.text = "LMB Orbit · Scroll Zoom · WASD · Klick Hex"
+			_hint_label.text = "LMB Orbit · Shift+LMB/MMB/WASD Pan · Scroll Zoom · Klick Hex"
 		"system":
-			_hint_label.text = "LMB Orbit · Scroll Zoom · Klick Planet · Doppelklick Landen"
+			_hint_label.text = "LMB Orbit · Shift+LMB/MMB/WASD Pan · Scroll Zoom · Klick Planet"
 		"galaxy":
-			_hint_label.text = "LMB Orbit · Shift+LMB Pan · Scroll Zoom · Klick System"
+			_hint_label.text = "LMB Orbit · Shift+LMB/MMB/WASD Pan · Scroll Zoom · Klick System"
 
 
 func set_inspector(title_text: String, body_text: String, action_text: String = "") -> void:

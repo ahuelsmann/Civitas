@@ -605,6 +605,9 @@ func _resolve_default_season_for_kind(kind: String, body_id: String) -> String:
 
 func set_active(enabled: bool) -> void:
 	_is_active = enabled
+	if not enabled:
+		_is_orbiting = false
+		_is_panning = false
 	if root:
 		root.visible = enabled
 	if label_layer:
@@ -642,9 +645,9 @@ func focus_on_system(system_id: String, instant: bool = true) -> void:
 	select_system(system_id)
 	var sys: Dictionary = systems_by_id[system_id]
 	var pos := Vector3(
-		clampf(float(sys.get("galaxyX", 0.0)), -36.0, 36.0),
+		clampf(float(sys.get("galaxyX", 0.0)), -_pan_limit_x, _pan_limit_x),
 		0.0,
-		clampf(float(sys.get("galaxyZ", 0.0)), -24.0, 24.0)
+		clampf(float(sys.get("galaxyZ", 0.0)), -_pan_limit_z, _pan_limit_z)
 	)
 	_zoom_anchor_active = false
 	_has_last_zoom_world = false
@@ -701,6 +704,7 @@ func set_zoom_distance(dist: float, instant: bool = true) -> void:
 func update(delta: float) -> void:
 	if not _is_active:
 		return
+	_handle_keyboard_pan(delta)
 	var t := clampf(delta * 8.0, 0.0, 1.0)
 	_current_yaw = lerp_angle(_current_yaw, _target_yaw, t)
 	_current_pitch = lerpf(_current_pitch, _target_pitch, t)
@@ -716,9 +720,9 @@ func update(delta: float) -> void:
 		if t_cur > 0.0:
 			var cur_cam_pos := _zoom_anchor_world - _zoom_anchor_ray_dir * t_cur
 			_current_focus = Vector3(
-				clampf(cur_cam_pos.x - offset_dir.x * _current_dist, -36.0, 36.0),
+				clampf(cur_cam_pos.x - offset_dir.x * _current_dist, -_pan_limit_x, _pan_limit_x),
 				0.0,
-				clampf(cur_cam_pos.z - offset_dir.z * _current_dist, -24.0, 24.0)
+				clampf(cur_cam_pos.z - offset_dir.z * _current_dist, -_pan_limit_z, _pan_limit_z)
 			)
 		if absf(_current_dist - _target_dist) <= 1e-3:
 			_zoom_anchor_active = false
@@ -737,6 +741,31 @@ func update(delta: float) -> void:
 			select_system(str(target_sys.get("id", "")))
 		if on_zoom_enter_down.is_valid():
 			on_zoom_enter_down.call(target_sys)
+
+
+func _handle_keyboard_pan(delta: float) -> void:
+	var move_dir := Vector2.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		move_dir.y += 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		move_dir.y -= 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		move_dir.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		move_dir.x += 1.0
+	if move_dir.length_squared() > 0.001:
+		_zoom_anchor_active = false
+		move_dir = move_dir.normalized()
+		var speed := _target_dist * 0.45 * delta
+		var right := Vector3(cos(_current_yaw), 0.0, -sin(_current_yaw))
+		var fwd := Vector3(-sin(_current_yaw), 0.0, -cos(_current_yaw))
+		_target_focus += (right * move_dir.x + fwd * move_dir.y) * speed
+		_target_focus.x = clampf(_target_focus.x, -_pan_limit_x, _pan_limit_x)
+		_target_focus.z = clampf(_target_focus.z, -_pan_limit_z, _pan_limit_z)
+	if Input.is_key_pressed(KEY_Q):
+		_target_yaw -= 1.2 * delta
+	if Input.is_key_pressed(KEY_E):
+		_target_yaw += 1.2 * delta
 
 
 func handle_input(event: InputEvent) -> void:
@@ -779,8 +808,8 @@ func handle_input(event: InputEvent) -> void:
 			var right := Vector3(cos(_current_yaw), 0.0, -sin(_current_yaw))
 			var fwd := Vector3(-sin(_current_yaw), 0.0, -cos(_current_yaw))
 			_target_focus += (-right * mm.relative.x + fwd * mm.relative.y) * pan_scale
-			_target_focus.x = clampf(_target_focus.x, -36.0, 36.0)
-			_target_focus.z = clampf(_target_focus.z, -24.0, 24.0)
+			_target_focus.x = clampf(_target_focus.x, -_pan_limit_x, _pan_limit_x)
+			_target_focus.z = clampf(_target_focus.z, -_pan_limit_z, _pan_limit_z)
 
 
 func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
@@ -817,9 +846,9 @@ func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
 	if t_new > 0.0:
 		var new_cam_pos := anchor_world - ray_dir * t_new
 		_target_focus = Vector3(
-			clampf(new_cam_pos.x - offset_dir.x * new_dist, -36.0, 36.0),
+			clampf(new_cam_pos.x - offset_dir.x * new_dist, -_pan_limit_x, _pan_limit_x),
 			0.0,
-			clampf(new_cam_pos.z - offset_dir.z * new_dist, -24.0, 24.0)
+			clampf(new_cam_pos.z - offset_dir.z * new_dist, -_pan_limit_z, _pan_limit_z)
 		)
 
 
