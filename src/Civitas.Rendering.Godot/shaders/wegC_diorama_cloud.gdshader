@@ -70,27 +70,32 @@ void fragment() {
 	float n = vnoise(v_world_pos.xz * 0.36 + vec2(TIME * 0.14 + v_inst_seed * 7.3, v_world_pos.y * 0.4));
 	float up_grad = clamp(v_local_normal.y * 0.54 + 0.50 + (n - 0.5) * 0.24, 0.0, 1.0);
 
-	// Blend between bright sunlit coastal cumulus (v_inst_darkness=0) and dark storm clouds (v_inst_darkness=1)
+	// Blend between bright sunlit coastal cumulus (v_inst_darkness=0) and brooding black-indigo storm fronts (v_inst_darkness=1)
 	vec3 base_c = mix(bright_base_color, cloud_base_color, v_inst_darkness);
 	vec3 top_c = mix(bright_top_color, cloud_top_color, v_inst_darkness);
-	vec3 mid_col = mix(base_c, top_c, 0.48);
-	vec3 col = mix(base_c, mid_col, smoothstep(0.12, 0.55, up_grad));
-	col = mix(col, top_c, smoothstep(0.48, 0.90, up_grad));
+	vec3 mid_col = mix(base_c, top_c, 0.44);
+	vec3 col = mix(base_c, mid_col, smoothstep(0.10, 0.52, up_grad));
+	col = mix(col, top_c, smoothstep(0.46, 0.88, up_grad));
 
-	// Per-cloud live lightning flash synced with 3D coastal lightning bolts + subtle ambient sheet flicker
-	float live_flash = v_inst_flash * (0.55 + 0.45 * smoothstep(0.75, 0.08, up_grad));
+	// Painterly silver-lining rim highlight on upper cloud edges for strong Chiaroscuro silhouette!
+	float rim = pow(1.0 - ndv, 2.2) * smoothstep(0.32, 0.88, up_grad);
+	vec3 rim_col = mix(vec3(1.00, 0.96, 0.88), vec3(0.62, 0.70, 0.88), v_inst_darkness);
+	col += rim_col * rim * mix(0.22, 0.42, v_inst_darkness);
+
+	// Dramatic internal storm-lantern lightning glow synced with 3D lightning forks
+	float live_flash = v_inst_flash * (0.48 + 0.52 * smoothstep(0.78, 0.06, up_grad));
 	if (lightning_intensity > 0.01 && v_inst_darkness > 0.45) {
-		float cyc = fract(TIME * 0.24 + v_inst_seed * 5.71);
-		float ambient_flash = exp(-pow((cyc - 0.28) * 34.0, 2.0)) * 0.45;
-		float belly = smoothstep(0.68, 0.10, up_grad);
+		float cyc = fract(TIME * 0.16 + v_inst_seed * 5.71);
+		float ambient_flash = exp(-pow((cyc - 0.28) * 30.0, 2.0)) * 0.55;
+		float belly = smoothstep(0.70, 0.08, up_grad);
 		live_flash += ambient_flash * lightning_intensity * (0.35 + 0.65 * belly);
 	}
 	col += lightning_color * live_flash;
 
-	float alpha = soft_edge * cloud_opacity * clear_mask * cam_fade * mix(0.86, 1.0, n);
+	float alpha = soft_edge * cloud_opacity * clear_mask * cam_fade * mix(0.88, 1.0, n);
 	if (alpha < 0.012) {
 		discard;
 	}
-	ALBEDO = clamp(col, vec3(0.02), vec3(2.2));
-	ALPHA = clamp(alpha, 0.0, 0.92);
+	ALBEDO = clamp(col, vec3(0.01), vec3(2.4));
+	ALPHA = clamp(alpha, 0.0, 0.95);
 }

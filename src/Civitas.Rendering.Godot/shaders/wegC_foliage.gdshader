@@ -111,21 +111,21 @@ void fragment() {
 	// Grounded Humankind 2 mossy interior depth -> luminous sunlit outer crown tips
 	float under_bough_ao = mix(0.66, 1.06, smoothstep(0.05, 0.72, h_grad));
 
-	vec3 deep_bough = mix(tint_deep, tint_deep * vec3(0.82, 0.90, 1.08), 0.24);
-	vec3 canopy_grad = mix(deep_bough, tint_mid, smoothstep(0.10, 0.56, h_grad));
-	canopy_grad = mix(canopy_grad, tint_top, smoothstep(0.42, 0.90, h_grad * 0.58 + sun_bias * 0.48));
+	vec3 deep_bough = mix(tint_deep, tint_deep * vec3(0.76, 0.88, 1.14), 0.30);
+	vec3 canopy_grad = mix(deep_bough, tint_mid * 1.08, smoothstep(0.10, 0.54, h_grad));
+	canopy_grad = mix(canopy_grad, tint_top * 1.12, smoothstep(0.40, 0.88, h_grad * 0.58 + sun_bias * 0.48));
 
-	// Subtle per-grove organic hue variation (rich earthy olive <-> warm sage-emerald)
-	float grove_n = fbm_soft(v_world_pos.xz * 0.16 + vec2(1.7, -2.3));
-	vec3 grove_shift = mix(vec3(0.88, 0.95, 1.05), vec3(1.12, 1.04, 0.88), smoothstep(0.20, 0.80, grove_n));
-	float leaf_dapple = 0.92 + 0.16 * vnoise(v_world_pos.xz * 2.5 + vec2(v_world_pos.y * 1.8, 0.0));
+	// Bolder per-grove hand-painted watercolor hue variation (cool emerald-teal <-> warm sunlit gold-olive)
+	float grove_n = fbm_soft(v_world_pos.xz * 0.14 + vec2(1.7, -2.3));
+	vec3 grove_shift = mix(vec3(0.82, 0.96, 1.12), vec3(1.18, 1.06, 0.82), smoothstep(0.18, 0.82, grove_n));
+	float leaf_dapple = 0.89 + 0.22 * vnoise(v_world_pos.xz * 2.5 + vec2(v_world_pos.y * 1.8, 0.0));
 
-	// Preserve hand-painted leaf-cluster tonal relief from foliage_painterly_tuft.png
+	// Crisp hand-painted leaf-cluster tonal relief + sunlit watercolor rim highlight
 	float leaf_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-	float tuft_relief = mix(0.72, 1.18, smoothstep(0.36, 0.96, leaf_luma));
+	float tuft_relief = mix(0.68, 1.24, smoothstep(0.34, 0.96, leaf_luma));
 
 	vec3 base_col = canopy_grad * grove_shift * leaf_dapple * tuft_relief;
-	base_col *= mix(0.62, 1.06, canopy_ao) * under_bough_ao;
+	base_col *= mix(0.58, 1.08, canopy_ao) * under_bough_ao;
 
 	// Winter snow dusting on upper sunlit canopy lobes (#120)
 	if (season_frost_mix > 0.01) {

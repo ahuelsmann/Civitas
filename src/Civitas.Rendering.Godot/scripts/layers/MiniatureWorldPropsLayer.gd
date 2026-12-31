@@ -992,7 +992,8 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 	var is_large := loader.width >= 10
 	var tree_count := 9 if is_32 else (15 if is_24 else (24 if is_large else 30))
 	var wheat_count := 46 if is_32 else (78 if is_24 else (165 if is_large else 340))
-	var flower_count := 20 if is_32 else (32 if is_24 else (62 if is_large else 110))
+	var is_40 := loader.width >= 36
+	var flower_count := 12 if is_40 else (20 if is_32 else (32 if is_24 else (62 if is_large else 110)))
 
 	for tile in loader.tiles:
 		var biome: String = tile["biome"]

@@ -20,6 +20,8 @@ uniform float cloud_wisp_strength : hint_range(0.0, 0.5) = 0.14;
 uniform vec3 cloud_wisp_color : source_color = vec3(1.00, 0.96, 0.90);
 
 uniform float night_mix : hint_range(0.0, 1.0) = 0.0;
+uniform float storm_mix : hint_range(0.0, 1.0) = 0.0;
+uniform float storm_flash : hint_range(0.0, 1.5) = 0.0;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(127.1, 311.7));
@@ -59,6 +61,23 @@ void sky() {
 		col = mix(sky_horizon_color, sky_mid_color, mid_t);
 		col = mix(col, sky_top_color, top_t);
 		col = mix(col, sky_horizon_color * 1.05, horizon_band * 0.42);
+
+		// Dramatic storm-black / brooding ink-indigo tempest sky with moody rolling cloud-deck contrast
+		if (storm_mix > 0.01) {
+			vec3 st_hor = vec3(0.18, 0.22, 0.32);
+			vec3 st_mid = vec3(0.07, 0.10, 0.18);
+			vec3 st_top = vec3(0.03, 0.04, 0.09);
+			vec3 st_col = mix(st_hor, st_mid, mid_t);
+			st_col = mix(st_col, st_top, top_t);
+			vec2 st_uv = dir.xz / (y + 0.24);
+			float st_deck = fbm(st_uv * 1.15 + vec2(TIME * 0.008, -TIME * 0.005));
+			st_col *= mix(0.68, 1.22, smoothstep(0.28, 0.78, st_deck));
+			// Subtle dramatic golden-amber sunbreak slit low on the horizon
+			st_col += vec3(0.32, 0.22, 0.12) * pow(horizon_band, 2.2) * (1.0 - night_mix * 0.85) * 0.45;
+			// Electric sheet-lightning glint across the brooding storm sky
+			st_col += vec3(0.52, 0.62, 0.92) * storm_flash * smoothstep(0.02, 0.45, y) * (0.45 + 0.55 * st_deck);
+			col = mix(col, st_col, storm_mix);
+		}
 
 		// Subtle Mie solar aureole & soft painterly sun disc
 		if (LIGHT0_ENABLED) {
@@ -100,9 +119,12 @@ void sky() {
 	} else {
 		// Smooth ground/ocean reflection below horizon
 		float g_t = pow(clamp(-y, 0.0, 1.0), 0.58);
-		col = mix(ground_horizon_color, ground_bottom_color, g_t);
+		vec3 gh = mix(ground_horizon_color, vec3(0.14, 0.18, 0.28), storm_mix * 0.85);
+		vec3 gb = mix(ground_bottom_color, vec3(0.04, 0.07, 0.14), storm_mix * 0.85);
+		vec3 sh = mix(sky_horizon_color, vec3(0.18, 0.22, 0.32), storm_mix * 0.85);
+		col = mix(gh, gb, g_t);
 		float seam_glow = exp(y * 18.0);
-		col = mix(col, sky_horizon_color, seam_glow * 0.45);
+		col = mix(col, sh, seam_glow * 0.45);
 	}
 
 	COLOR = col;
