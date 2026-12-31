@@ -329,7 +329,7 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 
 	if loader.width >= 36:
 		_presets = CAMERA_PRESETS_40X40
-		_min_dist = 8.0
+		_min_dist = 16.5
 		_max_dist = 275.0
 		_exit_up_threshold = 290.0
 		_exit_up_target_max = 305.0
@@ -338,7 +338,7 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 		_pan_limit_z = 102.0
 	elif loader.width >= 28:
 		_presets = CAMERA_PRESETS_32X32
-		_min_dist = 8.0
+		_min_dist = 16.5
 		_max_dist = 235.0
 		_exit_up_threshold = 248.0
 		_exit_up_target_max = 260.0
@@ -347,7 +347,7 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 		_pan_limit_z = 78.0
 	elif loader.width >= 20:
 		_presets = CAMERA_PRESETS_24X24
-		_min_dist = 8.0
+		_min_dist = 16.0
 		_max_dist = 185.0
 		_exit_up_threshold = 196.0
 		_exit_up_target_max = 205.0
@@ -356,7 +356,7 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 		_pan_limit_z = 58.0
 	elif loader.width >= 10:
 		_presets = CAMERA_PRESETS_12X12
-		_min_dist = 8.0
+		_min_dist = 14.5
 		_max_dist = 115.0
 		_exit_up_threshold = 122.0
 		_exit_up_target_max = 128.0

@@ -15,6 +15,12 @@ public static class ShowcaseAssetManifest
         License: AssetLicenseKind.Cc0PublicDomain,
         SourceReference: "https://polyhaven.com/license");
 
+    private static readonly AssetProvenance Cc0Quaternius = new(
+        SourceName: "Quaternius Ultimate Animated Animals & Fish CC0 1.0",
+        Author: "Tomas Laulhe (Quaternius)",
+        License: AssetLicenseKind.Cc0PublicDomain,
+        SourceReference: "https://quaternius.com/packs/ultimateanimatedanimals.html");
+
     private static readonly AssetProvenance AuthoredCivitas = new(
         SourceName: "Civitas Studio Original",
         Author: "Civitas Art Pipeline",
@@ -71,8 +77,8 @@ public static class ShowcaseAssetManifest
         new("res-cotton-bolls", BiomeKind.CottonPlains, "assets/glb/res_cotton_bolls.glb", AuthoredCivitas),
         new("res-pearl-oysters", BiomeKind.CoralReefAtoll, "assets/glb/res_pearl_oysters.glb", AuthoredCivitas),
         new("res-crabs-cluster", BiomeKind.CoastalCove, "assets/glb/res_crabs_cluster.glb", AuthoredCivitas),
-        new("res-fish-shoal", BiomeKind.Ocean, "assets/glb/res_fish_shoal.glb", AuthoredCivitas),
-        new("res-tuna-school", BiomeKind.Ocean, "assets/glb/res_tuna_school.glb", AuthoredCivitas),
+        new("res-fish-shoal", BiomeKind.Ocean, "assets/glb/res_fish_shoal.glb", Cc0Quaternius),
+        new("res-tuna-school", BiomeKind.Ocean, "assets/glb/res_tuna_school.glb", Cc0Quaternius),
         new("res-amber-resin", BiomeKind.ChalkCliffs, "assets/glb/res_amber_resin.glb", AuthoredCivitas),
         new("res-spice-blossoms", BiomeKind.TropicalJungle, "assets/glb/res_spice_blossoms.glb", AuthoredCivitas),
         new("res-jade-outcrop", BiomeKind.BambooGrove, "assets/glb/res_jade_outcrop.glb", AuthoredCivitas),
@@ -117,16 +123,16 @@ public static class ShowcaseAssetManifest
 
         // Civitas #119 — Living Animal Kingdom (+Z-Facing Authored Original, Blender 5.3.1)
         new("wildlife-lion", BiomeKind.AcaciaSavanna, "assets/wildlife/animal_lion.glb", AuthoredCivitas),
-        new("wildlife-wolf", BiomeKind.MixedForest, "assets/wildlife/animal_wolf.glb", AuthoredCivitas),
+        new("wildlife-wolf", BiomeKind.MixedForest, "assets/wildlife/animal_wolf.glb", Cc0Quaternius),
         new("wildlife-bear", BiomeKind.PineTaiga, "assets/wildlife/animal_bear.glb", AuthoredCivitas),
-        new("wildlife-deer", BiomeKind.MixedForest, "assets/wildlife/animal_deer.glb", AuthoredCivitas),
-        new("wildlife-horse", BiomeKind.WildflowerMeadow, "assets/wildlife/animal_horse.glb", AuthoredCivitas),
+        new("wildlife-deer", BiomeKind.MixedForest, "assets/wildlife/animal_deer.glb", Cc0Quaternius),
+        new("wildlife-horse", BiomeKind.WildflowerMeadow, "assets/wildlife/animal_horse.glb", Cc0Quaternius),
         new("wildlife-elephant", BiomeKind.AcaciaSavanna, "assets/wildlife/animal_elephant.glb", AuthoredCivitas),
         new("wildlife-camel", BiomeKind.DesertDunes, "assets/wildlife/animal_camel.glb", AuthoredCivitas),
         new("wildlife-penguin", BiomeKind.SnowGlacier, "assets/wildlife/animal_penguin.glb", AuthoredCivitas),
-        new("wildlife-fox", BiomeKind.CrimsonMapleGrove, "assets/wildlife/animal_fox.glb", AuthoredCivitas),
+        new("wildlife-fox", BiomeKind.CrimsonMapleGrove, "assets/wildlife/animal_fox.glb", Cc0Quaternius),
         new("wildlife-flamingo", BiomeKind.CoralReefAtoll, "assets/wildlife/animal_flamingo.glb", AuthoredCivitas),
-        new("wildlife-whale", BiomeKind.Ocean, "assets/wildlife/animal_whale.glb", AuthoredCivitas),
+        new("wildlife-whale", BiomeKind.Ocean, "assets/wildlife/animal_whale.glb", Cc0Quaternius),
 
         // Civitas #119 — 1/4-Scale Diorama Insects, Arachnids & Small Reptiles (Authored Original, Blender 5.3.1)
         new("critter-spider", BiomeKind.OrchidRainforest, "assets/wildlife/critter_spider.glb", AuthoredCivitas),
