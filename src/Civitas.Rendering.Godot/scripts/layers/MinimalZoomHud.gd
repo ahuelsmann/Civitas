@@ -460,32 +460,32 @@ func _init_styles() -> void:
 	_style_tab_active.border_color = Color(0.24, 0.88, 0.86, 0.95)
 	_style_tab_active.set_border_width_all(1)
 	_style_tab_active.set_corner_radius_all(5)
-	_style_tab_active.content_margin_left = 12
-	_style_tab_active.content_margin_right = 12
-	_style_tab_active.content_margin_top = 5
-	_style_tab_active.content_margin_bottom = 5
+	_style_tab_active.content_margin_left = 13
+	_style_tab_active.content_margin_right = 13
+	_style_tab_active.content_margin_top = 6
+	_style_tab_active.content_margin_bottom = 6
 
 	_style_tab_idle = StyleBoxFlat.new()
 	_style_tab_idle.bg_color = Color(0.08, 0.11, 0.16, 0.78)
 	_style_tab_idle.border_color = Color(0.26, 0.38, 0.48, 0.48)
 	_style_tab_idle.set_border_width_all(1)
 	_style_tab_idle.set_corner_radius_all(5)
-	_style_tab_idle.content_margin_left = 12
-	_style_tab_idle.content_margin_right = 12
-	_style_tab_idle.content_margin_top = 5
-	_style_tab_idle.content_margin_bottom = 5
+	_style_tab_idle.content_margin_left = 13
+	_style_tab_idle.content_margin_right = 13
+	_style_tab_idle.content_margin_top = 6
+	_style_tab_idle.content_margin_bottom = 6
 
 	_style_pill_active = _style_tab_active.duplicate() as StyleBoxFlat
-	_style_pill_active.content_margin_left = 8
-	_style_pill_active.content_margin_right = 8
-	_style_pill_active.content_margin_top = 4
-	_style_pill_active.content_margin_bottom = 4
+	_style_pill_active.content_margin_left = 10
+	_style_pill_active.content_margin_right = 10
+	_style_pill_active.content_margin_top = 6
+	_style_pill_active.content_margin_bottom = 6
 
 	_style_pill_idle = _style_tab_idle.duplicate() as StyleBoxFlat
-	_style_pill_idle.content_margin_left = 8
-	_style_pill_idle.content_margin_right = 8
-	_style_pill_idle.content_margin_top = 4
-	_style_pill_idle.content_margin_bottom = 4
+	_style_pill_idle.content_margin_left = 10
+	_style_pill_idle.content_margin_right = 10
+	_style_pill_idle.content_margin_top = 6
+	_style_pill_idle.content_margin_bottom = 6
 
 	_style_time_day = _style_pill_active.duplicate() as StyleBoxFlat
 	_style_time_day.bg_color = Color(0.32, 0.26, 0.08, 0.90)
@@ -583,7 +583,7 @@ func _build_top_bar() -> void:
 	_title_label = Label.new()
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title_label.add_theme_font_size_override("font_size", 13)
+	_title_label.add_theme_font_size_override("font_size", 16)
 	_ui2_top_center_pill.add_child(_title_label)
 
 	# 3. Top-Right Floating Instrument Cluster (Atmosphere, Lenses, Audio, Dev, Menu)
@@ -663,9 +663,9 @@ func _build_inspector_card() -> void:
 	_inspector_card.anchor_bottom = 1.0
 	_inspector_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_inspector_card.offset_left = 18.0
-	_inspector_card.offset_right = 412.0
+	_inspector_card.offset_right = 464.0
 	_inspector_card.offset_bottom = -18.0
-	_inspector_card.custom_minimum_size = Vector2(394.0, 0.0)
+	_inspector_card.custom_minimum_size = Vector2(446.0, 0.0)
 
 	var card_style := StyleBoxFlat.new()
 	card_style.bg_color = Color(0.04, 0.07, 0.11, 0.88)
@@ -684,26 +684,26 @@ func _build_inspector_card() -> void:
 	_inspector_card.add_child(vbox)
 
 	_inspector_title = Label.new()
-	_inspector_title.add_theme_font_size_override("font_size", 16)
+	_inspector_title.add_theme_font_size_override("font_size", 19)
 	_inspector_title.add_theme_color_override("font_color", Color(0.46, 0.96, 0.92))
 	vbox.add_child(_inspector_title)
 
 	_inspector_subtitle = Label.new()
-	_inspector_subtitle.add_theme_font_size_override("font_size", 12)
+	_inspector_subtitle.add_theme_font_size_override("font_size", 14)
 	_inspector_subtitle.add_theme_color_override("font_color", Color(0.68, 0.84, 0.90))
 	_inspector_subtitle.visible = false
 	vbox.add_child(_inspector_subtitle)
 
 	_inspector_meta = Label.new()
 	_inspector_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_inspector_meta.add_theme_font_size_override("font_size", 12)
+	_inspector_meta.add_theme_font_size_override("font_size", 15)
 	_inspector_meta.add_theme_color_override("font_color", Color(0.88, 0.93, 0.97))
 	_inspector_meta.visible = false
 	vbox.add_child(_inspector_meta)
 
 	_inspector_body = Label.new()
 	_inspector_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_inspector_body.add_theme_font_size_override("font_size", 12)
+	_inspector_body.add_theme_font_size_override("font_size", 14)
 	_inspector_body.add_theme_color_override("font_color", Color(0.84, 0.90, 0.96))
 	vbox.add_child(_inspector_body)
 
@@ -784,7 +784,7 @@ func _build_toast_banner() -> void:
 
 	_toast_label = Label.new()
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.add_theme_font_size_override("font_size", 12)
+	_toast_label.add_theme_font_size_override("font_size", 14)
 	_toast_label.add_theme_color_override("font_color", Color(0.88, 0.98, 0.98))
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.add_child(_toast_label)
@@ -882,7 +882,7 @@ func _make_button(label_text: String, cb: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
 	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 12)
+	btn.add_theme_font_size_override("font_size", 14)
 	btn.pressed.connect(cb)
 	return btn
 
@@ -945,7 +945,7 @@ func _build_bottom_right_dock() -> void:
 	top_br_row.add_child(_minimap_panel)
 
 	var mm_holder := Control.new()
-	mm_holder.custom_minimum_size = Vector2(156, 156)
+	mm_holder.custom_minimum_size = Vector2(196, 196)
 	mm_holder.mouse_filter = Control.MOUSE_FILTER_STOP
 	mm_holder.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	mm_holder.gui_input.connect(_on_minimap_gui_input)
@@ -976,13 +976,13 @@ func _build_bottom_right_dock() -> void:
 
 	_btn_rail_galaxy = _make_button("GAL", func() -> void: _on_layer_requested.call("galaxy"))
 	_btn_rail_galaxy.tooltip_text = "Ebene 3: Galaxie [F7]"
-	_btn_rail_galaxy.custom_minimum_size = Vector2(40, 26)
+	_btn_rail_galaxy.custom_minimum_size = Vector2(50, 34)
 	_btn_rail_system = _make_button("SYS", func() -> void: _on_layer_requested.call("system"))
 	_btn_rail_system.tooltip_text = "Ebene 2: Planetensystem [F6]"
-	_btn_rail_system.custom_minimum_size = Vector2(40, 26)
+	_btn_rail_system.custom_minimum_size = Vector2(50, 34)
 	_btn_rail_surface = _make_button("MAP", func() -> void: _on_layer_requested.call("surface"))
 	_btn_rail_surface.tooltip_text = "Ebene 1: Oberfläche [F5]"
-	_btn_rail_surface.custom_minimum_size = Vector2(40, 26)
+	_btn_rail_surface.custom_minimum_size = Vector2(50, 34)
 	rail_vb.add_child(_btn_rail_galaxy)
 	rail_vb.add_child(_btn_rail_system)
 	rail_vb.add_child(_btn_rail_surface)
@@ -1019,14 +1019,14 @@ func _build_bottom_right_dock() -> void:
 	_compass_btn.name = "Ui2CompassRoseButton"
 	_compass_btn.text = ""
 	_compass_btn.tooltip_text = "Kompass — Klick richtet Kamera nach Norden aus"
-	_compass_btn.custom_minimum_size = Vector2(52, 52)
+	_compass_btn.custom_minimum_size = Vector2(64, 64)
 	_compass_btn.focus_mode = Control.FOCUS_NONE
 	_compass_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var c_st := StyleBoxFlat.new()
 	c_st.bg_color = Color(0.06, 0.08, 0.12, 0.88)
 	c_st.border_color = Color(0.84, 0.72, 0.42, 0.78)
 	c_st.set_border_width_all(2)
-	c_st.set_corner_radius_all(26)
+	c_st.set_corner_radius_all(32)
 	var c_hov := c_st.duplicate() as StyleBoxFlat
 	c_hov.bg_color = Color(0.10, 0.16, 0.22, 0.94)
 	c_hov.border_color = Color(0.38, 0.94, 0.92, 0.95)
@@ -1047,10 +1047,10 @@ func _make_dock_icon_btn(icon_txt: String, tip: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = icon_txt
 	b.tooltip_text = tip
-	b.custom_minimum_size = Vector2(30, 30)
+	b.custom_minimum_size = Vector2(38, 38)
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_font_size_override("font_size", 15)
+	b.add_theme_font_size_override("font_size", 18)
 	_apply_pill_style(b, false)
 	b.pressed.connect(cb)
 	return b
@@ -1286,7 +1286,7 @@ func _apply_ui2_theme(is_surface: bool) -> void:
 		c_st.bg_color = bg_col
 		c_st.border_color = border_col
 		c_st.set_border_width_all(2)
-		c_st.set_corner_radius_all(26)
+		c_st.set_corner_radius_all(32)
 		var c_hov := c_st.duplicate() as StyleBoxFlat
 		c_hov.border_color = Color(0.76, 0.56, 0.22, 0.98) if is_surface else Color(0.38, 0.94, 0.92, 0.95)
 		_compass_btn.add_theme_stylebox_override("normal", c_st)

@@ -86,7 +86,7 @@ func build(
 
 	_modal_panel = PanelContainer.new()
 	_modal_panel.name = "PauseModalPanel"
-	_modal_panel.custom_minimum_size = Vector2(470.0, 0.0)
+	_modal_panel.custom_minimum_size = Vector2(560.0, 0.0)
 	_modal_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var panel_style := StyleBoxFlat.new()
@@ -299,14 +299,14 @@ func _build_main_view(parent: VBoxContainer) -> void:
 	var title := Label.new()
 	title.text = "CIVITAS 3 — PAUSE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_color_override("font_color", Color(0.24, 0.16, 0.08))
 	_main_view.add_child(title)
 
 	_context_label = Label.new()
 	_context_label.text = "Oberfläche  ·  Erde"
 	_context_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_context_label.add_theme_font_size_override("font_size", 13)
+	_context_label.add_theme_font_size_override("font_size", 15)
 	_context_label.add_theme_color_override("font_color", Color(0.46, 0.36, 0.24))
 	_main_view.add_child(_context_label)
 
@@ -496,7 +496,7 @@ func _make_menu_button(text: String, cb: Callable, primary: bool = false) -> But
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_size_override("font_size", 15)
 	b.add_theme_color_override("font_color", Color(1.0, 0.98, 0.92) if primary else Color(0.22, 0.16, 0.10))
 	b.add_theme_color_override("font_hover_color", Color(1.0, 0.98, 0.92))
 	b.add_theme_stylebox_override("normal", _style_btn_primary if primary else _style_btn_normal)
@@ -517,12 +517,12 @@ func _add_option_row_with_container(parent: VBoxContainer, label_text: String, i
 	var lbl := Label.new()
 	lbl.text = label_text
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_font_size_override("font_size", 14)
 	lbl.add_theme_color_override("font_color", Color(0.22, 0.18, 0.13))
 	var opt := OptionButton.new()
-	opt.custom_minimum_size = Vector2(210.0, 28.0)
+	opt.custom_minimum_size = Vector2(230.0, 34.0)
 	opt.focus_mode = Control.FOCUS_NONE
-	opt.add_theme_font_size_override("font_size", 12)
+	opt.add_theme_font_size_override("font_size", 14)
 	opt.add_theme_color_override("font_color", Color(0.20, 0.15, 0.10))
 	opt.add_theme_stylebox_override("normal", _style_btn_normal)
 	opt.add_theme_stylebox_override("hover", _style_btn_hover)
@@ -540,8 +540,8 @@ func _add_slider_row(parent: VBoxContainer, label_text: String, min_v: float, ma
 	row.add_theme_constant_override("separation", 10)
 	var lbl := Label.new()
 	lbl.text = label_text
-	lbl.custom_minimum_size = Vector2(180.0, 0.0)
-	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.custom_minimum_size = Vector2(205.0, 0.0)
+	lbl.add_theme_font_size_override("font_size", 14)
 	lbl.add_theme_color_override("font_color", Color(0.22, 0.18, 0.13))
 
 	var slider := HSlider.new()
@@ -577,7 +577,7 @@ func _make_inline_checkbox(label_text: String, init_val: bool, on_toggled: Calla
 	chk.text = label_text
 	chk.button_pressed = init_val
 	chk.focus_mode = Control.FOCUS_NONE
-	chk.add_theme_font_size_override("font_size", 12)
+	chk.add_theme_font_size_override("font_size", 14)
 	chk.add_theme_color_override("font_color", Color(0.22, 0.18, 0.13))
 	chk.add_theme_color_override("font_hover_color", Color(0.46, 0.30, 0.10))
 	chk.add_theme_color_override("font_pressed_color", Color(0.22, 0.18, 0.13))
