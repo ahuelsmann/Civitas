@@ -20,6 +20,7 @@ var _playback: AudioStreamGeneratorPlayback
 var _muted: bool = false
 var _auto_silent: bool = false
 var _is_built: bool = false
+var _volume_percent: float = 50.0
 
 var _layer: String = "surface"
 var _planet: String = "earth"
@@ -111,6 +112,20 @@ func set_context(layer_key: String, planet_key: String, time_mode: String, weath
 
 func is_muted() -> bool:
 	return _muted
+
+
+func get_volume_percent() -> float:
+	return _volume_percent
+
+
+func set_volume_percent(pct: float) -> void:
+	_volume_percent = clampf(pct, 0.0, 100.0)
+	if is_instance_valid(_player):
+		if _volume_percent <= 0.5:
+			_player.volume_db = -60.0
+		else:
+			# 50% -> DEFAULT_VOLUME_DB (-20 dB), 100% -> -12 dB, 10% -> -34 dB
+			_player.volume_db = DEFAULT_VOLUME_DB + linear_to_db(_volume_percent / 50.0) * 1.15
 
 
 func set_muted(muted: bool) -> void:

@@ -25,9 +25,13 @@ const PlanetarySystemLayerScript := preload("res://scripts/layers/PlanetarySyste
 const GalaxyMapLayerScript := preload("res://scripts/layers/GalaxyMapLayer.gd")
 const MinimalZoomHudScript := preload("res://scripts/layers/MinimalZoomHud.gd")
 const ResourceMedallionOverlayScript := preload("res://scripts/layers/ResourceMedallionOverlay.gd")
+const TileYieldOverlayScript := preload("res://scripts/layers/TileYieldOverlay.gd")
+const PauseMenuOverlayScript := preload("res://scripts/layers/PauseMenuOverlay.gd")
 const UndoRedoHistoryScript := preload("res://scripts/layers/UndoRedoHistory.gd")
 const CivitasAmbientAudioLayerScript := preload("res://scripts/layers/CivitasAmbientAudioLayer.gd")
 const ExoplanetIdentityGeneratorScript := preload("res://scripts/layers/ExoplanetIdentityGenerator.gd")
+
+const SETTINGS_FILE_PATH := "user://civitas3_settings.json"
 
 const DEFAULT_BLUEPRINT_EARTH := "res://data/showcase_32x32_wegC.json"
 const DEFAULT_BLUEPRINT_EARTH_24 := "res://data/showcase_24x24_wegC.json"
@@ -74,6 +78,14 @@ var _galaxy_layer: RefCounted
 var _zoom_hud: RefCounted
 var _resource_overlay: RefCounted
 var _resource_medallions_enabled: bool = true
+var _yield_overlay: RefCounted
+var _yield_overlay_enabled: bool = false
+var _pause_menu: RefCounted
+var _show_pause_menu_arg: bool = false
+var _window_mode: String = "windowed"
+var _zoom_speed_mult: float = 1.0
+var _pan_speed_mult: float = 1.0
+var _audio_volume_pct: float = 50.0
 var _history: RefCounted
 var _audio: RefCounted
 var _is_applying_history: bool = false
@@ -224,7 +236,9 @@ func _ready() -> void:
 		Callable(self, "_cycle_season"),
 		Callable(self, "_cycle_weather"),
 		Callable(self, "_toggle_audio"),
-		Callable(self, "_toggle_resource_medallions")
+		Callable(self, "_toggle_resource_medallions"),
+		Callable(self, "_toggle_yield_overlay"),
+		Callable(self, "_open_pause_menu")
 	)
 	_zoom_hud.set_audio_muted(_audio.is_muted())
 	if _show_dev_panel_arg:
@@ -234,9 +248,24 @@ func _ready() -> void:
 	_resource_overlay.enabled = _resource_medallions_enabled
 	_resource_overlay.build(self, _loader, Callable(self, "_on_medallion_hex_clicked"))
 
+	_yield_overlay = TileYieldOverlayScript.new()
+	_yield_overlay.enabled = _yield_overlay_enabled
+	_yield_overlay.set_medallions_active(_resource_medallions_enabled)
+	_yield_overlay.build(self, _loader)
+
+	_pause_menu = PauseMenuOverlayScript.new()
+	_pause_menu.build(
+		self,
+		Callable(self, "_on_pause_setting_changed"),
+		Callable(self, "_reset_user_settings"),
+		Callable(self, "_quit_application")
+	)
+
 	_build_transition_overlay()
 
 	_is_applying_history = true
+	if not _auto_quit and not _test_zoom_transitions:
+		_load_user_settings()
 	_apply_season(_active_season, true)
 	_apply_weather(_active_weather, true)
 	_apply_time_of_day(_active_time, true)
@@ -244,6 +273,8 @@ func _ready() -> void:
 	_apply_initial_hex_selection()
 	_is_applying_history = false
 	_sync_audio_context()
+	if _show_pause_menu_arg and _pause_menu:
+		_pause_menu.open_menu(_build_pause_menu_state())
 
 	var vp_size := get_viewport().get_visible_rect().size
 	_last_usec = Time.get_ticks_usec()
@@ -294,6 +325,12 @@ func _exit_tree() -> void:
 	if _resource_overlay:
 		_resource_overlay.cleanup()
 		_resource_overlay = null
+	if _yield_overlay:
+		_yield_overlay.cleanup()
+		_yield_overlay = null
+	if _pause_menu:
+		_pause_menu.cleanup()
+		_pause_menu = null
 	if _galaxy_layer:
 		_galaxy_layer.cleanup()
 	if _system_layer:
@@ -310,6 +347,11 @@ func _exit_tree() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			_handle_escape()
+			return
+		if _pause_menu and _pause_menu.is_open:
+			return
 		if event.ctrl_pressed:
 			if event.keycode == KEY_Z and not event.shift_pressed:
 				_perform_undo()
@@ -360,13 +402,22 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _active_layer == "surface":
 					_toggle_resource_medallions()
 				return
+			KEY_Y:
+				if _active_layer == "surface":
+					_toggle_yield_overlay()
+				return
 			KEY_H:
 				if _zoom_hud and _zoom_hud.canvas:
 					var next_hud: bool = not bool(_zoom_hud.canvas.visible)
 					_zoom_hud.set_visible(next_hud)
 					if _resource_overlay:
 						_resource_overlay.set_layer_active(next_hud and _active_layer == "surface")
+					if _yield_overlay:
+						_yield_overlay.set_layer_active(next_hud and _active_layer == "surface")
 				return
+
+	if _pause_menu and _pause_menu.is_open:
+		return
 
 	match _active_layer:
 		"surface":
@@ -394,7 +445,10 @@ func _process(delta: float) -> void:
 				_cam_hud.update(delta)
 				if _resource_overlay:
 					_resource_overlay.update(_cam_hud.cam, _cam_hud._current_dist)
-			_step_auto_cycles(delta)
+				if _yield_overlay:
+					_yield_overlay.update(_cam_hud.cam, _cam_hud._current_dist)
+			if not (_pause_menu and _pause_menu.is_open):
+				_step_auto_cycles(delta)
 			if _wegC and _active_style == "tinyglade":
 				if _cam_hud:
 					var focus_xz := Vector2(_cam_hud._current_focus.x, _cam_hud._current_focus.z)
@@ -444,9 +498,11 @@ func _switch_layer(layer_key: String, from_scroll_transition: bool = false) -> v
 	var is_galaxy := (norm == "galaxy")
 
 	_set_surface_active(is_surface)
+	var hud_vis: bool = true if (_zoom_hud == null or _zoom_hud.canvas == null) else bool(_zoom_hud.canvas.visible)
 	if _resource_overlay:
-		var hud_vis: bool = true if (_zoom_hud == null or _zoom_hud.canvas == null) else bool(_zoom_hud.canvas.visible)
 		_resource_overlay.set_layer_active(is_surface and hud_vis)
+	if _yield_overlay:
+		_yield_overlay.set_layer_active(is_surface and hud_vis)
 	if _system_layer:
 		_system_layer.set_active(is_system)
 	if _galaxy_layer:
@@ -625,6 +681,9 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 	if _resource_overlay:
 		_resource_overlay.rebuild_for_loader(_loader)
 		_resource_overlay.clear_selected_hex()
+	if _yield_overlay:
+		_yield_overlay.rebuild_for_loader(_loader)
+		_yield_overlay.clear_selected_hex()
 
 	_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon", _active_planet == "europa", _active_planet == "titan")
 	return true
@@ -673,9 +732,275 @@ func _toggle_resource_medallions() -> void:
 		_resource_overlay.set_enabled(_resource_medallions_enabled)
 		if _resource_medallions_enabled and _cam_hud:
 			_resource_overlay.update(_cam_hud.cam, _cam_hud._current_dist)
+	if _yield_overlay:
+		_yield_overlay.set_medallions_active(_resource_medallions_enabled)
 	_refresh_surface_hud()
 	if _zoom_hud:
 		_zoom_hud.show_toast("Ressourcen-Medaillons: AN" if _resource_medallions_enabled else "Ressourcen-Medaillons: AUS")
+
+
+func _toggle_yield_overlay() -> void:
+	if _active_layer != "surface":
+		return
+	_yield_overlay_enabled = not _yield_overlay_enabled
+	if _yield_overlay:
+		_yield_overlay.set_medallions_active(_resource_medallions_enabled)
+		_yield_overlay.set_enabled(_yield_overlay_enabled)
+		if _yield_overlay_enabled and _cam_hud:
+			_yield_overlay.update(_cam_hud.cam, _cam_hud._current_dist)
+	_refresh_surface_hud()
+	if _zoom_hud:
+		_zoom_hud.show_toast("Ertrags-Overlay: AN" if _yield_overlay_enabled else "Ertrags-Overlay: AUS")
+
+
+func _open_pause_menu() -> void:
+	if _pause_menu == null:
+		return
+	if _pause_menu.is_open:
+		_pause_menu.close_menu()
+	else:
+		_pause_menu.open_menu(_build_pause_menu_state())
+
+
+func _handle_escape() -> void:
+	if _pause_menu == null:
+		return
+	_pause_menu.handle_escape(_build_pause_menu_state())
+
+
+func _quit_application() -> void:
+	_save_user_settings()
+	get_tree().quit(0)
+
+
+func _build_pause_menu_state() -> Dictionary:
+	var layer_lbl := "Oberfläche"
+	if _active_layer == "system":
+		layer_lbl = "Planetensystem"
+	elif _active_layer == "galaxy":
+		layer_lbl = "Galaxie"
+	var world_lbl := _active_planet_display_name if not _active_planet_display_name.is_empty() else _active_planet.capitalize()
+	if _active_planet == "earth" and _active_planet_display_name.is_empty():
+		world_lbl = "Erde (%dx%d)" % [_loader.width, _loader.height] if _loader else "Erde"
+	var grid_on := false
+	match _active_layer:
+		"surface": grid_on = bool(_cam_hud.hex_grid_enabled) if _cam_hud else false
+		"system": grid_on = bool(_system_layer.orbit_rings_enabled) if _system_layer else true
+		"galaxy": grid_on = bool(_galaxy_layer.star_lanes_enabled) if _galaxy_layer else true
+	return {
+		"layer_label": layer_lbl,
+		"world_label": world_lbl,
+		"style": _active_style,
+		"window_mode": _window_mode,
+		"time": _active_time,
+		"time_auto": _time_auto,
+		"season": _active_season,
+		"season_auto": _season_auto,
+		"weather": _active_weather,
+		"weather_auto": _weather_auto,
+		"has_living_climate": _has_living_climate(),
+		"zoom_speed": _zoom_speed_mult,
+		"pan_speed": _pan_speed_mult,
+		"audio_volume": _audio_volume_pct,
+		"audio_muted": _audio.is_muted() if _audio else false,
+		"resources_on": _resource_medallions_enabled,
+		"yields_on": _yield_overlay_enabled,
+		"grid_on": grid_on,
+	}
+
+
+func _on_pause_setting_changed(key: String, value: Variant) -> void:
+	match key:
+		"style":
+			var s_key := str(value)
+			if _active_layer == "surface":
+				_apply_surface_style(s_key, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon", _active_planet == "europa", _active_planet == "titan")
+			else:
+				_active_style = s_key
+		"window_mode":
+			_window_mode = str(value)
+			_apply_window_mode()
+		"time_mode":
+			var tm := str(value)
+			if tm == "auto":
+				_time_auto = true
+				_time_cycle_elapsed = 0.0
+			else:
+				_time_auto = false
+				_active_time = tm
+				_apply_time_of_day(_active_time, false)
+			if _active_layer == "surface":
+				_refresh_surface_hud()
+			_sync_audio_context()
+		"season_mode":
+			if _has_living_climate():
+				var sm := str(value)
+				if sm == "auto":
+					_season_auto = true
+					_season_cycle_elapsed = 0.0
+				else:
+					_season_auto = false
+					_active_season = sm
+					_apply_season(_active_season, false)
+				if _active_layer == "surface":
+					_refresh_surface_hud()
+		"weather_mode":
+			if _has_living_climate():
+				var wm := str(value)
+				if wm == "auto":
+					_weather_auto = true
+					_weather_cycle_elapsed = 0.0
+				else:
+					_weather_auto = false
+					_active_weather = wm
+					_apply_weather(_active_weather, false)
+				if _active_layer == "surface":
+					_refresh_surface_hud()
+				_sync_audio_context()
+		"zoom_speed":
+			_zoom_speed_mult = clampf(float(value), 0.5, 2.0)
+			_apply_camera_speeds()
+		"pan_speed":
+			_pan_speed_mult = clampf(float(value), 0.5, 2.0)
+			_apply_camera_speeds()
+		"audio_volume":
+			_audio_volume_pct = clampf(float(value), 0.0, 100.0)
+			if _audio:
+				_audio.set_volume_percent(_audio_volume_pct)
+		"audio_muted":
+			var m := bool(value)
+			if _audio:
+				_audio.set_muted(m)
+			if _zoom_hud:
+				_zoom_hud.set_audio_muted(m)
+		"resources_on":
+			_resource_medallions_enabled = bool(value)
+			if _resource_overlay:
+				_resource_overlay.set_enabled(_resource_medallions_enabled)
+			if _yield_overlay:
+				_yield_overlay.set_medallions_active(_resource_medallions_enabled)
+			if _active_layer == "surface":
+				_refresh_surface_hud()
+		"yields_on":
+			_yield_overlay_enabled = bool(value)
+			if _yield_overlay:
+				_yield_overlay.set_medallions_active(_resource_medallions_enabled)
+				_yield_overlay.set_enabled(_yield_overlay_enabled)
+			if _active_layer == "surface":
+				_refresh_surface_hud()
+		"grid_on":
+			var g_on := bool(value)
+			if _cam_hud:
+				_cam_hud.hex_grid_enabled = g_on
+			if _active_layer == "surface":
+				_refresh_surface_hud()
+	_save_user_settings()
+
+
+func _reset_user_settings() -> void:
+	_window_mode = "windowed"
+	_zoom_speed_mult = 1.0
+	_pan_speed_mult = 1.0
+	_audio_volume_pct = 50.0
+	_time_auto = true
+	_season_auto = true
+	_weather_auto = true
+	_resource_medallions_enabled = true
+	_yield_overlay_enabled = false
+	if _cam_hud:
+		_cam_hud.hex_grid_enabled = false
+	if _audio:
+		_audio.set_volume_percent(_audio_volume_pct)
+		_audio.set_muted(false)
+	if _zoom_hud:
+		_zoom_hud.set_audio_muted(false)
+	if _resource_overlay:
+		_resource_overlay.set_enabled(true)
+	if _yield_overlay:
+		_yield_overlay.set_medallions_active(true)
+		_yield_overlay.set_enabled(false)
+	_apply_camera_speeds()
+	_apply_window_mode()
+	if _active_style != "tinyglade" and _active_layer == "surface":
+		_apply_surface_style("tinyglade", _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon", _active_planet == "europa", _active_planet == "titan")
+	if _active_layer == "surface":
+		_refresh_surface_hud()
+	if _pause_menu:
+		_pause_menu.sync_state(_build_pause_menu_state())
+	_save_user_settings()
+
+
+func _apply_camera_speeds() -> void:
+	if _cam_hud:
+		_cam_hud.zoom_speed_mult = _zoom_speed_mult
+		_cam_hud.pan_speed_mult = _pan_speed_mult
+	if _system_layer:
+		_system_layer.zoom_speed_mult = _zoom_speed_mult
+		_system_layer.pan_speed_mult = _pan_speed_mult
+	if _galaxy_layer:
+		_galaxy_layer.zoom_speed_mult = _zoom_speed_mult
+		_galaxy_layer.pan_speed_mult = _pan_speed_mult
+
+
+func _apply_window_mode() -> void:
+	if _auto_quit or _test_zoom_transitions:
+		return
+	match _window_mode:
+		"borderless":
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		"fullscreen":
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+		_:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func _save_user_settings() -> void:
+	if _auto_quit or _test_zoom_transitions:
+		return
+	var data := {
+		"window_mode": _window_mode,
+		"zoom_speed": _zoom_speed_mult,
+		"pan_speed": _pan_speed_mult,
+		"audio_volume": _audio_volume_pct,
+		"audio_muted": _audio.is_muted() if _audio else false,
+		"resources_on": _resource_medallions_enabled,
+		"yields_on": _yield_overlay_enabled,
+	}
+	var f := FileAccess.open(SETTINGS_FILE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data, "  "))
+		f.close()
+
+
+func _load_user_settings() -> void:
+	if not FileAccess.file_exists(SETTINGS_FILE_PATH):
+		return
+	var raw := FileAccess.get_file_as_string(SETTINGS_FILE_PATH)
+	if raw.is_empty():
+		return
+	var parsed: Variant = JSON.parse_string(raw)
+	if not (parsed is Dictionary):
+		return
+	var d := parsed as Dictionary
+	_window_mode = str(d.get("window_mode", "windowed"))
+	_zoom_speed_mult = clampf(float(d.get("zoom_speed", 1.0)), 0.5, 2.0)
+	_pan_speed_mult = clampf(float(d.get("pan_speed", 1.0)), 0.5, 2.0)
+	_audio_volume_pct = clampf(float(d.get("audio_volume", 50.0)), 0.0, 100.0)
+	_resource_medallions_enabled = bool(d.get("resources_on", true))
+	_yield_overlay_enabled = bool(d.get("yields_on", false))
+	var muted := bool(d.get("audio_muted", false))
+	if _audio:
+		_audio.set_volume_percent(_audio_volume_pct)
+		_audio.set_muted(muted)
+	if _zoom_hud:
+		_zoom_hud.set_audio_muted(muted)
+	if _resource_overlay:
+		_resource_overlay.set_enabled(_resource_medallions_enabled)
+	if _yield_overlay:
+		_yield_overlay.set_medallions_active(_resource_medallions_enabled)
+		_yield_overlay.set_enabled(_yield_overlay_enabled)
+	_apply_camera_speeds()
+	_apply_window_mode()
 
 
 func _on_medallion_hex_clicked(q: int, r: int) -> void:
@@ -1194,7 +1519,7 @@ func _refresh_surface_hud() -> void:
 		"surface", _active_planet, title, grid_on,
 		_active_time, _active_season, _active_weather,
 		show_time_auto, show_season_auto, show_weather_auto,
-		_resource_medallions_enabled
+		_resource_medallions_enabled, _yield_overlay_enabled
 	)
 
 	if _cam_hud and not _cam_hud._selected_tile.is_empty():
@@ -1250,6 +1575,8 @@ func _on_surface_hex_selected(tile: Dictionary) -> void:
 	var hex_vec := Vector2i(int(tile.get("q", 0)), int(tile.get("r", 0)))
 	if _resource_overlay:
 		_resource_overlay.set_selected_hex(hex_vec.x, hex_vec.y)
+	if _yield_overlay:
+		_yield_overlay.set_selected_hex(hex_vec.x, hex_vec.y)
 	if not _is_applying_history and (not _has_recorded_hex or hex_vec != _last_recorded_hex):
 		var before_hex := _capture_history_state()
 		before_hex["hex_selected"] = _has_recorded_hex
@@ -1938,6 +2265,11 @@ func _parse_args() -> bool:
 			var eq_idx := arg.find("=")
 			var r_val := arg.substr(eq_idx + 1).strip_edges().to_lower()
 			_resource_medallions_enabled = not (r_val == "off" or r_val == "false" or r_val == "0" or r_val == "aus")
+		elif arg.begins_with("--yields="):
+			var y_val := arg.substr("--yields=".length()).strip_edges().to_lower()
+			_yield_overlay_enabled = (y_val == "on" or y_val == "true" or y_val == "1" or y_val == "an")
+		elif arg == "--pause-menu":
+			_show_pause_menu_arg = true
 		elif arg == "--dev-panel":
 			_show_dev_panel_arg = true
 		elif arg.begins_with("--blueprint="):

@@ -25,8 +25,10 @@ var _btn_season: Button
 var _btn_weather: Button
 var _btn_grid: Button
 var _btn_resources: Button
+var _btn_yields: Button
 var _btn_audio: Button
 var _btn_dev: Button
+var _btn_menu: Button
 var _hint_label: Label
 var _audio_muted: bool = false
 
@@ -67,11 +69,14 @@ var _active_season: String = "summer"
 var _active_weather: String = "clear"
 var _hex_grid_on: bool = false
 var _resources_on: bool = true
+var _yields_on: bool = false
 
 var _on_layer_requested: Callable
 var _on_planet_requested: Callable
 var _on_grid_toggled: Callable
 var _on_resources_toggled: Callable
+var _on_yields_toggled: Callable
+var _on_menu_requested: Callable
 var _on_time_cycled: Callable
 var _on_season_cycled: Callable
 var _on_weather_cycled: Callable
@@ -91,12 +96,16 @@ func build(
 	on_season_cycled: Callable = Callable(),
 	on_weather_cycled: Callable = Callable(),
 	on_audio_toggled: Callable = Callable(),
-	on_resources_toggled: Callable = Callable()
+	on_resources_toggled: Callable = Callable(),
+	on_yields_toggled: Callable = Callable(),
+	on_menu_requested: Callable = Callable()
 ) -> void:
 	_on_layer_requested = on_layer_requested
 	_on_planet_requested = on_planet_requested
 	_on_grid_toggled = on_grid_toggled
 	_on_resources_toggled = on_resources_toggled
+	_on_yields_toggled = on_yields_toggled
+	_on_menu_requested = on_menu_requested
 	_on_inspector_action = on_inspector_action
 	_on_time_cycled = on_time_cycled
 	_on_dev_toggled = on_dev_toggled
@@ -127,12 +136,14 @@ func set_layer_state(
 	time_auto: bool = false,
 	season_auto: bool = false,
 	weather_auto: bool = false,
-	resources_on: bool = true
+	resources_on: bool = true,
+	yields_on: bool = false
 ) -> void:
 	_active_layer = layer_key
 	_active_planet = planet_key
 	_hex_grid_on = hex_grid_on
 	_resources_on = resources_on
+	_yields_on = yields_on
 	_active_time = time_mode
 	_active_season = season_mode
 	_active_weather = weather_mode
@@ -156,11 +167,15 @@ func set_layer_state(
 		"galaxy":
 			_btn_grid.text = "[G] Linien: AN" if hex_grid_on else "[G] Linien: AUS"
 		_:
-			_btn_grid.text = "[G] Hex-Gitter: AN" if hex_grid_on else "[G] Hex-Gitter: AUS"
+			_btn_grid.text = "[G] Gitter: AN" if hex_grid_on else "[G] Gitter: AUS"
 	if _btn_resources:
 		_btn_resources.visible = (layer_key == "surface")
-		_btn_resources.text = "[R] Ressourcen: AN" if resources_on else "[R] Ressourcen: AUS"
+		_btn_resources.text = "[R] Ress.: AN" if resources_on else "[R] Ress.: AUS"
 		_apply_pill_style(_btn_resources, resources_on)
+	if _btn_yields:
+		_btn_yields.visible = (layer_key == "surface")
+		_btn_yields.text = "[Y] Erträge: AN" if yields_on else "[Y] Erträge: AUS"
+		_apply_pill_style(_btn_yields, yields_on)
 	_update_time_button(time_mode, time_auto)
 	_update_season_button(season_mode, season_auto)
 	_update_weather_button(weather_mode, weather_auto)
@@ -173,11 +188,13 @@ func set_layer_state(
 
 	match layer_key:
 		"surface":
-			_hint_label.text = "LMB Orbit · Shift+LMB/MMB/WASD Pan · Scroll Zoom · Klick Hex"
+			_hint_label.visible = false
 		"system":
-			_hint_label.text = "LMB Orbit · Shift+LMB/MMB/WASD Pan · Scroll Zoom · Klick Planet"
+			_hint_label.visible = true
+			_hint_label.text = "LMB Orbit · Shift+LMB/MMB/WASD Pan · Scroll Zoom"
 		"galaxy":
-			_hint_label.text = "LMB Orbit · Shift+LMB/MMB/WASD Pan · Scroll Zoom · Klick System"
+			_hint_label.visible = true
+			_hint_label.text = "LMB Orbit · Shift+LMB/MMB/WASD Pan · Scroll Zoom"
 
 
 func set_inspector(title_text: String, body_text: String, action_text: String = "") -> void:
@@ -385,14 +402,14 @@ func _init_styles() -> void:
 	_style_tab_idle.content_margin_bottom = 5
 
 	_style_pill_active = _style_tab_active.duplicate() as StyleBoxFlat
-	_style_pill_active.content_margin_left = 10
-	_style_pill_active.content_margin_right = 10
+	_style_pill_active.content_margin_left = 8
+	_style_pill_active.content_margin_right = 8
 	_style_pill_active.content_margin_top = 4
 	_style_pill_active.content_margin_bottom = 4
 
 	_style_pill_idle = _style_tab_idle.duplicate() as StyleBoxFlat
-	_style_pill_idle.content_margin_left = 10
-	_style_pill_idle.content_margin_right = 10
+	_style_pill_idle.content_margin_left = 8
+	_style_pill_idle.content_margin_right = 8
 	_style_pill_idle.content_margin_top = 4
 	_style_pill_idle.content_margin_bottom = 4
 
@@ -453,7 +470,7 @@ func _build_top_bar() -> void:
 	canvas.add_child(bar)
 
 	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
+	hbox.add_theme_constant_override("separation", 6)
 	bar.add_child(hbox)
 
 	# 3-Layer Zoom Tabs
@@ -506,13 +523,20 @@ func _build_top_bar() -> void:
 	_btn_grid = _make_button("[G] Hex-Gitter: AUS", func() -> void: _on_grid_toggled.call())
 	hbox.add_child(_btn_grid)
 
-	# Surface-only [R] Resource Medallions overlay toggle (Civitas #127)
+	# Surface-only [R] Resource Medallions & [Y] Hex Yields toggles
 	_btn_resources = _make_button("[R] Ressourcen: AN", func() -> void:
 		if _on_resources_toggled.is_valid():
 			_on_resources_toggled.call()
 	)
 	_apply_pill_style(_btn_resources, _resources_on)
 	hbox.add_child(_btn_resources)
+
+	_btn_yields = _make_button("[Y] Erträge: AUS", func() -> void:
+		if _on_yields_toggled.is_valid():
+			_on_yields_toggled.call()
+	)
+	_apply_pill_style(_btn_yields, _yields_on)
+	hbox.add_child(_btn_yields)
 
 	# Quick [M] Audio mute toggle
 	_btn_audio = _make_button("[M] Audio: AN", func() -> void:
@@ -522,13 +546,20 @@ func _build_top_bar() -> void:
 	_apply_pill_style(_btn_audio, not _audio_muted)
 	hbox.add_child(_btn_audio)
 
-	# Top-right [F12] Dev toggle + minimal 1-line camera controls hint
+	# Top-right [F12] Dev toggle + [ESC] Menü + minimal 1-line camera controls hint
 	_btn_dev = _make_button("[F12] Dev", func() -> void:
 		if _on_dev_toggled.is_valid():
 			_on_dev_toggled.call()
 	)
 	_apply_pill_style(_btn_dev, false)
 	hbox.add_child(_btn_dev)
+
+	_btn_menu = _make_button("[ESC] Menü", func() -> void:
+		if _on_menu_requested.is_valid():
+			_on_menu_requested.call()
+	)
+	_apply_pill_style(_btn_menu, false)
+	hbox.add_child(_btn_menu)
 
 	_hint_label = Label.new()
 	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

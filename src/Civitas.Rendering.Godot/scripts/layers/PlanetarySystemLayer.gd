@@ -51,6 +51,8 @@ var _pending_exit_up: bool = false
 var _zoom_transition_locked: bool = false
 var _is_orbiting := false
 var _is_panning := false
+var zoom_speed_mult: float = 1.0
+var pan_speed_mult: float = 1.0
 var _mouse_down_pos := Vector2.ZERO
 var _mouse_dragged := false
 var _zoom_anchor_active := false
@@ -452,7 +454,7 @@ func _handle_keyboard_pan(delta: float) -> void:
 	if move_dir.length_squared() > 0.001:
 		_zoom_anchor_active = false
 		move_dir = move_dir.normalized()
-		var speed := _target_dist * 0.45 * delta
+		var speed := _target_dist * 0.45 * pan_speed_mult * delta
 		var right := Vector3(cos(_current_yaw), 0.0, -sin(_current_yaw))
 		var fwd := Vector3(-sin(_current_yaw), 0.0, -cos(_current_yaw))
 		_target_focus += (right * move_dir.x + fwd * move_dir.y) * speed
@@ -470,9 +472,9 @@ func handle_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			_zoom_toward_mouse(mb.position, 0.88)
+			_zoom_toward_mouse(mb.position, pow(0.88, zoom_speed_mult))
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			_zoom_toward_mouse(mb.position, 1.14)
+			_zoom_toward_mouse(mb.position, pow(1.14, zoom_speed_mult))
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_mouse_down_pos = mb.position
@@ -500,7 +502,7 @@ func handle_input(event: InputEvent) -> void:
 			_target_pitch = clampf(_target_pitch + mm.relative.y * 0.0046, 0.16, 1.28)
 		elif _is_panning:
 			_zoom_anchor_active = false
-			var pan_scale := _target_dist * 0.0014
+			var pan_scale := _target_dist * 0.0014 * pan_speed_mult
 			var right := Vector3(cos(_current_yaw), 0.0, -sin(_current_yaw))
 			var fwd := Vector3(-sin(_current_yaw), 0.0, -cos(_current_yaw))
 			_target_focus += (-right * mm.relative.x + fwd * mm.relative.y) * pan_scale
