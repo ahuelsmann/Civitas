@@ -398,7 +398,7 @@ func update(elapsed_time: float, is_day: bool = true) -> void:
 				y = maxf(gy, WATER_Y) + 0.58 + dart * (0.16 * activity + 0.045 * (1.0 - activity))
 				roll = sin(elapsed_time * 5.2 + ph) * 0.14 * activity
 			else:
-				activity = _eval_behavior_activity(elapsed_time, ph, float(ag.get("walk_dur", 5.0)), float(ag.get("pause_dur", 3.2)))
+				activity = _eval_behavior_activity(elapsed_time, ph, float(ag.get("walk_dur", 4.5)), float(ag.get("pause_dur", 6.5)))
 				var min_h := -0.06 if motion == "wade" else 0.12
 				var check_riv := (motion != "wade")
 				_steer_and_resolve_land_agent(ag, agents, i, dt * activity, min_h, check_riv)
@@ -410,32 +410,31 @@ func update(elapsed_time: float, is_day: bool = true) -> void:
 				var a_slope := _sample_animal_slope(x, z, yaw, 0.28, 0.22)
 
 				if motion == "hop":
-					var hp := elapsed_time * 4.4 + ph * 2.3
+					var hp := elapsed_time * 3.8 + ph * 2.3
 					var h_abs := absf(sin(hp))
-					y = maxf(gy - 0.02, WATER_Y + 0.01) + pow(h_abs, 1.4) * 0.14 * activity
-					pitch = (-cos(hp) * 0.15 * signf(sin(hp))) * activity + a_slope.x
+					y = maxf(gy - 0.02, WATER_Y + 0.01) + pow(h_abs, 1.4) * 0.10 * activity
+					pitch = (-cos(hp) * 0.10 * signf(sin(hp))) * activity + a_slope.x
 					roll = a_slope.y
 				elif motion == "slither":
 					y = maxf(gy - 0.015, WATER_Y + 0.01)
-					yaw += sin(elapsed_time * 5.2 + ph) * 0.16 * activity
+					yaw += sin(elapsed_time * 3.4 + ph) * 0.08 * activity
 					pitch = a_slope.x
 					roll = a_slope.y
 				elif motion == "wade":
 					y = maxf(gy - 0.02, WATER_Y - 0.05)
 					pitch = a_slope.x * 0.5
-					roll = sin(elapsed_time * 1.8 + ph) * 0.03 * activity + a_slope.y * 0.5
+					roll = sin(elapsed_time * 1.4 + ph) * 0.02 * activity + a_slope.y * 0.5
 				elif motion == "crab_scuttle":
-					# Articulated coastal crab scuttles sideways (+90 deg to travel heading) along wet sandy shores!
 					y = maxf(gy - 0.01, WATER_Y + 0.01)
 					yaw += PI * 0.5
 					pitch = a_slope.x * 0.6
-					roll = sin(elapsed_time * 11.0 + ph) * 0.06 * activity + a_slope.y * 0.6
+					roll = sin(elapsed_time * 6.0 + ph) * 0.03 * activity + a_slope.y * 0.6
 				else:
-					var gait_f: float = ag.get("gait_freq", 5.2)
-					var gait_amp: float = ag.get("gait_amp", 0.018)
+					var gait_f: float = ag.get("gait_freq", 4.2)
+					var gait_amp: float = minf(float(ag.get("gait_amp", 0.012)), 0.012)
 					y = maxf(gy - 0.02, WATER_Y + 0.01) + absf(sin(elapsed_time * gait_f + ph)) * gait_amp * activity
 					pitch = a_slope.x
-					roll = sin(elapsed_time * gait_f + ph) * 0.035 * activity + a_slope.y
+					roll = sin(elapsed_time * gait_f + ph) * 0.012 * activity + a_slope.y
 
 			var xf := Transform3D(Basis.from_euler(Vector3(pitch, yaw, roll)).scaled(Vector3.ONE * sc), Vector3(x, y, z))
 			var cdata := Color(ph, float(ag.get("gait_freq", 5.0)), float(ag.get("custom_amp", 1.0)), activity)
@@ -748,14 +747,17 @@ func _find_clear_land_point(
 
 func _pick_next_land_target(ag: Dictionary, min_h: float, check_river: bool) -> Vector2:
 	var home: Vector2 = ag["home"]
-	var patrol_r: float = ag["patrol_r"]
+	var pos: Vector2 = ag["pos"]
+	var patrol_r: float = maxf(float(ag["patrol_r"]) * 1.85, 2.2)
 	var animal_r: float = ag["animal_r"]
 	var base_ang := float(ag.get("waypoint_seed", 0.0)) + 2.399963
 	ag["waypoint_seed"] = base_ang
-	for k in range(10):
-		var ang := base_ang + float(k) * 0.628318
-		var r := patrol_r * (0.45 + 0.55 * float((k * 7) % 5) / 4.0)
+	for k in range(12):
+		var ang := base_ang + float(k) * 0.523598
+		var r := patrol_r * (0.55 + 0.45 * float((k * 7) % 5) / 4.0)
 		var cand := home + Vector2(cos(ang) * r, sin(ang) * r)
+		if cand.distance_to(pos) < 1.35:
+			continue
 		if _loader_ref != null:
 			if check_river and _loader_ref.distance_to_river(cand.x, cand.y) < 0.86:
 				continue
@@ -843,10 +845,15 @@ func _steer_and_resolve_land_agent(ag: Dictionary, peers: Array, self_idx: int, 
 
 	if steer.length_squared() > 1e-5:
 		var desired_heading := atan2(steer.x, steer.y)
-		heading = lerp_angle(heading, desired_heading, clampf(dt * 4.2, 0.0, 1.0))
+		# Strict gentle turn-rate clamp so animals NEVER spin rapidly in place!
+		var angle_diff := wrapf(desired_heading - heading, -PI, PI)
+		var max_turn := 1.45 * dt
+		heading = wrapf(heading + clampf(angle_diff, -max_turn, max_turn), -PI, PI)
 
 	var prev_pos := pos
-	var next_pos := pos + Vector2(sin(heading), cos(heading)) * move_speed * dt
+	# Calm, realistic walking speed (0.55x) and only step forward smoothly once turned toward target
+	var align_factor := clampf(cos(wrapf(atan2(steer.x, steer.y) - heading, -PI, PI)), 0.15, 1.0)
+	var next_pos := pos + Vector2(sin(heading), cos(heading)) * (move_speed * 0.55 * align_factor) * dt
 
 	# 4. Hard post-step collision projection (mathematically guarantees ZERO clipping into trunks/rocks!)
 	var ncx := int(floorf(next_pos.x / OBSTACLE_CELL_SIZE))

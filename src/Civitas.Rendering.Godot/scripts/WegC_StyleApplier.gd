@@ -632,7 +632,7 @@ func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
 	_spawn_peripheral_cloud_banks(parent, loader)
 	_spawn_diorama_weather_clouds(parent, loader)
 	_spawn_horizon_thunderclouds(parent, loader)
-	_spawn_natures_fury_storm_phenomena(parent, loader)
+	# Legacy flat-disc hurricane swirl & tornado cones retired (looked artificial on the ocean surface!).
 	_spawn_golden_pollen_motes(parent, loader)
 	_spawn_warm_fireflies(parent, loader)
 	_spawn_civitas1_soaring_birds(parent, loader)
