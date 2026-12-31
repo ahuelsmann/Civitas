@@ -2673,7 +2673,7 @@ func _spawn_civitas1_soaring_birds(parent: Node3D, loader: BlueprintLoader) -> v
 	_soaring_birds_mat = ShaderMaterial.new()
 	_soaring_birds_mat.shader = load("res://shaders/civitas1_soaring_bird.gdshader")
 
-	var flock_count := 10 if _is_24x24_map else 6
+	var flock_count := 13 if _is_24x24_map else 7
 	var birds: Array[Dictionary] = []
 	for fi in range(flock_count):
 		var tile: Dictionary = sky_tiles[rng.randi_range(0, sky_tiles.size() - 1)]

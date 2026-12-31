@@ -3462,38 +3462,8 @@ func _spawn_scaling_126_animations(container: Node3D, loader: BlueprintLoader) -
 				if child is MultiMeshInstance3D and child.name.begins_with("MM_MeadowButterfly_"):
 					_butterfly_mmi_nodes.append(child as MultiMeshInstance3D)
 
-	# 2. Wheeling Coastal Seagulls (wide banking thermals over coastal bays, fjords, shell lagoons & coral reefs!)
-	var sg_parts := _extract_glb_parts(loader, "wildlife-seagull")
-	if not sg_parts.is_empty():
-		var s_sg := _glb_norm_scale(loader, "wildlife-seagull", 0.46)
-		var max_sg := 26 if is_32 else (16 if is_24 else 6)
-		var sg_custom: Array[Color] = []
-		var sg_idx := 0
-		for tile in loader.tiles:
-			if _seagull_orbits.size() >= max_sg:
-				break
-			var b: String = tile["biome"]
-			if b != "coastalCove" and b != "fjordCliff" and b != "shellLagoon" and b != "coralReefAtoll" and b != "coralLagoon":
-				continue
-			if (int(tile["q"]) + int(tile["r"])) % 2 != 0:
-				continue
-			var cx := float(tile["cx"])
-			var cz := float(tile["cz"])
-			var ph := rng.randf_range(0.0, TAU)
-			var dir_s := 1.0 if (sg_idx % 2 == 0) else -1.0
-			_seagull_orbits.append({
-				"center": Vector3(cx, 4.4 + float(sg_idx % 4) * 0.85, cz),
-				"rx": rng.randf_range(3.2, 5.2),
-				"rz": rng.randf_range(2.6, 4.4),
-				"speed": rng.randf_range(0.32, 0.48) * dir_s,
-				"scale": s_sg * rng.randf_range(0.88, 1.18),
-				"phase": ph,
-			})
-			sg_custom.append(Color(ph, 6.2, 0.92, 1.0))
-			sg_idx += 1
-		if not _seagull_orbits.is_empty():
-			var sg_mat := _make_wildlife_anim_mat(1, 0.50, 0.0, 0.0, 0.88)
-			_seagull_mms = _build_wildlife_multimeshes(container, "CoastalSeagull", sg_parts, _seagull_orbits.size(), sg_mat, sg_custom)
+	# 2. Coastal birds are now handled by sleek GPU-animated Civitas 1 Soaring Bird Flocks in WegC_StyleApplier.gd
+	#    (retiring the bulky legacy wildlife-seagull procedural mesh — cleaner silhouette & 0 CPU orbit cost!).
 
 	# 3. Expanding Splash Rings synced to Leaping Fish Shoals & Tuna Schools (1 MultiMesh = 1 draw call!)
 	for f in _fish_orbits:
