@@ -122,10 +122,19 @@ void fragment() {
 
 	// Crisp hand-painted leaf-cluster tonal relief + sunlit watercolor rim highlight
 	float leaf_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-	float tuft_relief = mix(0.68, 1.24, smoothstep(0.34, 0.96, leaf_luma));
+	float tuft_relief = mix(0.64, 1.28, smoothstep(0.32, 0.94, leaf_luma));
 
-	vec3 base_col = canopy_grad * grove_shift * leaf_dapple * tuft_relief;
-	base_col *= mix(0.58, 1.08, canopy_ao) * under_bough_ao;
+	// Cozy Storybook Watercolor Ink Contour (delicate warm-indigo pigment rim around canopy lobes!)
+	float fresnel_edge = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.2);
+	float ink_rim = smoothstep(0.42, 0.86, fresnel_edge);
+	// Soft cold-press watercolor paper tooth inside shaded canopy undersides
+	float paper_tex = 0.92 + 0.16 * vnoise(v_world_pos.xz * 4.2 + vec2(v_world_pos.y * 3.1, -1.4));
+
+	vec3 base_col = canopy_grad * grove_shift * leaf_dapple * tuft_relief * paper_tex;
+	base_col *= mix(0.54, 1.12, canopy_ao) * under_bough_ao;
+	// Apply subtle painterly ink/pigment contour along outer canopy silhouettes (storybook diorama pop!)
+	vec3 ink_tint = mix(tint_deep * vec3(0.36, 0.44, 0.62), vec3(0.06, 0.12, 0.18), 0.45);
+	base_col = mix(base_col, ink_tint, ink_rim * 0.42);
 
 	// Winter snow dusting on upper sunlit canopy lobes (#120)
 	if (season_frost_mix > 0.01) {

@@ -182,33 +182,36 @@ void fragment() {
 	float stroke_med = fbm_soft((wp_xz - stroke_warp * 0.45) * 0.52 + vec2(-1.8, 4.2));
 	float granulation = vnoise(wp_xz * 3.6 + stroke_warp * 0.45) * 0.65 + vnoise(wp_xz * 8.2 - stroke_warp * 0.25) * 0.35;
 	float ao_v = clamp(COLOR.a, 0.24, 1.0);
-	// Subtle isotropic cold-pressed watercolor paper grain (clean in sunlit highlights, gentle in shadows)
-	float shadow_grain_w = clamp(1.0 - smoothstep(0.48, 0.90, wn.y * ao_v), 0.10, 0.75);
-	float paper_tooth = mix(1.0, 0.94 + 0.12 * granulation, shadow_grain_w);
+	// Expressive isotropic cold-pressed watercolor paper grain (clean in sunlit highlights, tactile in shadows)
+	float shadow_grain_w = clamp(1.0 - smoothstep(0.45, 0.92, wn.y * ao_v), 0.16, 0.82);
+	float paper_tooth = mix(1.0, 0.90 + 0.20 * granulation, shadow_grain_w);
 
 	float wash_field = clamp(stroke_broad * 0.66 + stroke_med * 0.34, 0.0, 1.0);
 	float wash_edge = 1.0 - abs(wash_field - 0.5) * 2.0;
 
-	// Bold wet-on-wet watercolor pigment edge bloom & cold-press granulation along biome transitions
+	// Bold wet-on-wet watercolor pigment edge bloom & ink-like contour pooling along biome & ridge transitions
 	float max_w = max(max(max(w_grass, w_forest), max(w_rock, w_snow)), max(max(w_sand, w_swamp), max(w_wheat, w_pebble)));
 	float biome_border = clamp(4.0 * max_w * (1.0 - max_w), 0.0, 1.0) * (1.0 - mars_mix);
-	float pigment_pool = (1.0 - mix(0.09, 0.03, mars_mix) * smoothstep(0.54, 0.94, wash_edge)) * (1.0 - 0.16 * biome_border * (0.52 + 0.48 * wash_edge));
+	float ridge_contour = smoothstep(0.18, 0.44, slope) * (1.0 - smoothstep(0.52, 0.78, slope)) * (1.0 - mars_mix);
+	float pigment_pool = (1.0 - mix(0.13, 0.04, mars_mix) * smoothstep(0.50, 0.92, wash_edge))
+		* (1.0 - 0.24 * biome_border * (0.48 + 0.52 * wash_edge))
+		* (1.0 - 0.18 * ridge_contour);
 
 	// Bolder, more luminous warm-gamboge vs cool-cerulean painterly watercolor wash separation!
-	vec3 pig_cool = mix(vec3(0.72, 0.85, 1.16), vec3(0.74, 0.84, 1.20), exoplanet_mix);
-	vec3 pig_warm = mix(vec3(1.22, 1.08, 0.82), vec3(1.18, 0.94, 1.08), exoplanet_mix);
+	vec3 pig_cool = mix(vec3(0.68, 0.84, 1.20), vec3(0.72, 0.84, 1.22), exoplanet_mix);
+	vec3 pig_warm = mix(vec3(1.26, 1.10, 0.78), vec3(1.20, 0.94, 1.10), exoplanet_mix);
 	pig_cool = mix(pig_cool, vec3(0.92, 0.78, 0.90), mars_mix);
 	pig_warm = mix(pig_warm, vec3(1.17, 0.96, 0.78), mars_mix);
-	vec3 pigment_wash = mix(pig_cool, pig_warm, smoothstep(0.16, 0.84, wash_field)) * pigment_pool * paper_tooth;
+	vec3 pigment_wash = mix(pig_cool, pig_warm, smoothstep(0.14, 0.86, wash_field)) * pigment_pool * paper_tooth;
 
 	vec3 albedo = vec3(0.0);
 	float rough = 0.0;
 
-	// 1. Meadows (bold, luminous emerald-viridian -> sunlit spring-gold watercolor harmony!)
+	// 1. Meadows (vibrant storybook apple-emerald -> warm sunlit spring-gold watercolor harmony!)
 	if (w_grass > 0.005) {
-		vec3 grass_cool = mix(vec3(0.105, 0.245, 0.105), vec3(0.048, 0.215, 0.225), exoplanet_mix);
-		vec3 grass_mid  = mix(vec3(0.235, 0.375, 0.125), vec3(0.125, 0.345, 0.315), exoplanet_mix);
-		vec3 grass_warm = mix(vec3(0.470, 0.490, 0.165), vec3(0.265, 0.385, 0.375), exoplanet_mix);
+		vec3 grass_cool = mix(vec3(0.095, 0.260, 0.110), vec3(0.048, 0.215, 0.225), exoplanet_mix);
+		vec3 grass_mid  = mix(vec3(0.245, 0.415, 0.120), vec3(0.125, 0.345, 0.315), exoplanet_mix);
+		vec3 grass_warm = mix(vec3(0.510, 0.525, 0.155), vec3(0.265, 0.385, 0.375), exoplanet_mix);
 		vec3 g_col = mix(grass_cool, grass_mid, smoothstep(0.16, 0.54, wash_field));
 		g_col = mix(g_col, grass_warm, smoothstep(0.52, 0.88, stroke_broad * 0.65 + warp_a * 0.35));
 		albedo += g_col * season_grass_tint * pigment_wash * w_grass;

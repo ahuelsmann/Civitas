@@ -993,7 +993,7 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 	var tree_count := 9 if is_32 else (15 if is_24 else (24 if is_large else 30))
 	var wheat_count := 46 if is_32 else (78 if is_24 else (165 if is_large else 340))
 	var is_40 := loader.width >= 36
-	var flower_count := 12 if is_40 else (20 if is_32 else (32 if is_24 else (62 if is_large else 110)))
+	var flower_count := 3 if is_40 else (6 if is_32 else (10 if is_24 else (24 if is_large else 48)))
 
 	for tile in loader.tiles:
 		var biome: String = tile["biome"]
@@ -1910,21 +1910,30 @@ func _populate_feathered_wheat(rng: RandomNumberGenerator, loader: BlueprintLoad
 
 
 func _populate_feathered_meadow(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+	# Calm, serene pastures: leave ~55% of meadow hexes as pure sweeping green grass,
+	# and group flowers into gentle small natural clusters rather than confetti scatter!
+	if rng.randf() < 0.55:
+		return
 	var s_fa := _glb_norm_scale(loader, "biome-wildflower-a", 1.0)
 	var s_fb := _glb_norm_scale(loader, "biome-wildflower-b", 1.0)
-	for i in range(count):
+	var cluster_ang := rng.randf_range(0.0, TAU)
+	var cluster_r := rng.randf_range(0.25, 1.45)
+	var cl_x := cx + cos(cluster_ang) * cluster_r
+	var cl_z := cz + sin(cluster_ang) * cluster_r
+	var use_warm := rng.randf() < 0.55
+	var n_flowers := mini(count, 4)
+	for i in range(n_flowers):
 		var ang := rng.randf_range(0.0, TAU)
-		var edge_r := 2.38 + 0.45 * sin(ang * 2.0 + cx) + 0.25 * cos(ang * 4.0 - cz)
-		var rad := sqrt(rng.randf()) * edge_r
-		var px := cx + cos(ang) * rad
-		var pz := cz + sin(ang) * rad
-		if loader.distance_to_river(px, pz) < 0.80:
+		var rad := rng.randf_range(0.08, 0.58)
+		var px := cl_x + cos(ang) * rad
+		var pz := cl_z + sin(ang) * rad
+		if loader.distance_to_river(px, pz) < 0.85:
 			continue
 		var py := loader.terrain_height(px, pz)
 		if py < 0.15:
 			continue
-		var target_h := rng.randf_range(0.17, 0.30)
-		if i % 2 == 0:
+		var target_h := rng.randf_range(0.14, 0.22)
+		if use_warm:
 			_queue_prop("flower_warm", "biome-wildflower-a", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (target_h * s_fa)), {"*": _mat_cache["flower_warm"]})
 		else:
 			_queue_prop("flower_pink", "biome-wildflower-b", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (target_h * s_fb)), {"*": _mat_cache["flower_pink"]})

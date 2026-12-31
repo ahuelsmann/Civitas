@@ -277,8 +277,8 @@ func build_environment(
 
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.00 if (is_exoplanet or is_titan) else 1.03
-	env.adjustment_contrast = 1.10
-	env.adjustment_saturation = 1.18 if (is_exoplanet or is_titan) else 1.24
+	env.adjustment_contrast = 1.14
+	env.adjustment_saturation = 1.24 if (is_exoplanet or is_titan) else 1.32
 
 	# Grounded Contact Shadows via SSAO (#124-2)
 	env.ssao_enabled = true
