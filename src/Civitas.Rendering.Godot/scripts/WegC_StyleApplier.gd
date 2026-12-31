@@ -640,6 +640,7 @@ func spawn_atmospheric_magic(parent: Node3D, loader: BlueprintLoader) -> void:
 	_spawn_blossom_petals_and_maple_leaves(parent, loader)
 	_spawn_geyser_steam_and_volcanic_embers(parent, loader)
 	_spawn_fish_water_ripples(parent, loader)
+	_spawn_blue_hole_atoll(parent, loader)
 	_spawn_peripheral_weather_precip(parent, loader)
 	_spawn_night_starfield(parent)
 	_apply_season_state()
@@ -1194,6 +1195,7 @@ func detach(parent: Node3D, cam: Camera3D = null) -> void:
 		"WegC_GeyserSteam",
 		"WegC_VolcanicEmbers",
 		"WegC_WaterRipples",
+		"WegC_BlueHoleAtoll",
 		"WegC_WeatherRain",
 		"WegC_WeatherSnow",
 		"WegC_NightStars",
@@ -1266,14 +1268,15 @@ func _get_season_preset(season: String) -> Dictionary:
 				"maple_deep": Color(0.16, 0.21, 0.10), "maple_mid": Color(0.36, 0.41, 0.17), "maple_top": Color(0.62, 0.58, 0.27), "maple_rim": Color(0.96, 0.88, 0.56),
 			}
 		"autumn":
+			# Indian Summer Aerial Masterpiece (Andreas Photo 6): blazing scarlet, crimson, tangerine & burnished gold!
 			return {
-				"grass_tint": Color(1.14, 0.92, 0.74),
+				"grass_tint": Color(1.18, 0.94, 0.70),
 				"snow_shift": -0.25,
 				"frost_mix": 0.0,
-				"oak_deep": Color(0.22, 0.14, 0.08), "oak_mid": Color(0.50, 0.32, 0.13), "oak_top": Color(0.76, 0.56, 0.22), "oak_rim": Color(0.98, 0.84, 0.50),
-				"birch_deep": Color(0.34, 0.18, 0.08), "birch_mid": Color(0.68, 0.44, 0.15), "birch_top": Color(0.88, 0.70, 0.26), "birch_rim": Color(1.00, 0.90, 0.58),
-				"cherry_deep": Color(0.32, 0.14, 0.13), "cherry_mid": Color(0.60, 0.29, 0.20), "cherry_top": Color(0.82, 0.52, 0.28), "cherry_rim": Color(0.96, 0.78, 0.52),
-				"maple_deep": Color(0.26, 0.06, 0.06), "maple_mid": Color(0.60, 0.15, 0.10), "maple_top": Color(0.84, 0.31, 0.14), "maple_rim": Color(0.98, 0.68, 0.38),
+				"oak_deep": Color(0.32, 0.12, 0.06), "oak_mid": Color(0.74, 0.34, 0.10), "oak_top": Color(0.96, 0.64, 0.18), "oak_rim": Color(1.00, 0.88, 0.46),
+				"birch_deep": Color(0.42, 0.22, 0.06), "birch_mid": Color(0.84, 0.56, 0.12), "birch_top": Color(1.00, 0.84, 0.26), "birch_rim": Color(1.00, 0.95, 0.58),
+				"cherry_deep": Color(0.40, 0.10, 0.10), "cherry_mid": Color(0.78, 0.26, 0.14), "cherry_top": Color(0.96, 0.52, 0.22), "cherry_rim": Color(1.00, 0.80, 0.48),
+				"maple_deep": Color(0.36, 0.04, 0.04), "maple_mid": Color(0.82, 0.14, 0.07), "maple_top": Color(0.98, 0.38, 0.12), "maple_rim": Color(1.00, 0.72, 0.34),
 			}
 		"winter":
 			return {
@@ -1372,19 +1375,20 @@ func _apply_earth_foliage_palette_for_season(season: String, shader: Shader, sha
 				Color(0.16, 0.21, 0.10), Color(0.36, 0.41, 0.17), Color(0.62, 0.58, 0.27),
 				Color(0.96, 0.88, 0.56), shadow_c)
 		"autumn":
+			# Indian Summer Aerial Masterpiece (Andreas Photo 6): blazing scarlet, crimson, tangerine & burnished gold!
 			_tune_foliage(_foliage_mats.get("oak_leaf"), shader,
-				Color(0.22, 0.14, 0.08), Color(0.50, 0.32, 0.13), Color(0.76, 0.56, 0.22),
-				Color(0.98, 0.84, 0.50), shadow_c)
+				Color(0.32, 0.12, 0.06), Color(0.74, 0.34, 0.10), Color(0.96, 0.64, 0.18),
+				Color(1.00, 0.88, 0.46), shadow_c)
 			_tune_foliage(_foliage_mats.get("birch_leaf"), shader,
-				Color(0.34, 0.18, 0.08), Color(0.68, 0.44, 0.15), Color(0.88, 0.70, 0.26),
-				Color(1.00, 0.90, 0.58), shadow_c)
+				Color(0.42, 0.22, 0.06), Color(0.84, 0.56, 0.12), Color(1.00, 0.84, 0.26),
+				Color(1.00, 0.95, 0.58), shadow_c)
 			_tune_foliage(_foliage_mats.get("cherry_leaf"), shader,
-				Color(0.32, 0.14, 0.13), Color(0.60, 0.29, 0.20), Color(0.82, 0.52, 0.28),
-				Color(0.96, 0.78, 0.52), shadow_c)
-			# Rich russet-crimson blaze ONLY in Autumn (Herbst)!
+				Color(0.40, 0.10, 0.10), Color(0.78, 0.26, 0.14), Color(0.96, 0.52, 0.22),
+				Color(1.00, 0.80, 0.48), shadow_c)
+			# Blazing Indian-Summer Crimson & Scarlet Maple canopy!
 			_tune_foliage(_foliage_mats.get("maple_leaf"), shader,
-				Color(0.26, 0.06, 0.06), Color(0.60, 0.15, 0.10), Color(0.84, 0.31, 0.14),
-				Color(0.98, 0.68, 0.38), shadow_c)
+				Color(0.36, 0.04, 0.04), Color(0.82, 0.14, 0.07), Color(0.98, 0.38, 0.12),
+				Color(1.00, 0.72, 0.34), shadow_c)
 		"winter":
 			_tune_foliage(_foliage_mats.get("oak_leaf"), shader,
 				Color(0.14, 0.17, 0.18), Color(0.28, 0.32, 0.32), Color(0.54, 0.58, 0.62),
@@ -3080,6 +3084,62 @@ func _spawn_fish_water_ripples(parent: Node3D, loader: BlueprintLoader) -> void:
 	_ripple_mmi.material_override = ripple_mat
 	_ripple_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(_ripple_mmi)
+
+
+func _spawn_blue_hole_atoll(parent: Node3D, loader: BlueprintLoader) -> void:
+	# Civitas 3 — Great Blue Hole & Coral Atoll Ocean Landmark (inspired by Andreas's Belize aerial photo!)
+	# Spawns in a guaranteed open-ocean pocket on Earth & CoralAtollKarstWorld exoplanets (1 draw call!).
+	if loader == null or _is_mars or _is_moon or _is_europa or _is_titan:
+		return
+	var is_atoll_exo := _is_exoplanet and str(_exo_profile.get("theme_id", "")) == "CoralAtollKarstWorld"
+	if _is_exoplanet and not is_atoll_exo:
+		return
+
+	# Build fast lookup of ocean tiles to find a clean open-water spot near the eastern strait
+	var ocean_set := {}
+	for tile in loader.tiles:
+		if str(tile.get("biome", "")) == "ocean":
+			ocean_set[Vector2i(int(tile.get("q", 0)), int(tile.get("r", 0)))] = tile
+
+	var best_pos := Vector3.ZERO
+	var best_score := -1e9
+	for key in ocean_set.keys():
+		var q: int = key.x
+		var r: int = key.y
+		var all_water := true
+		for dr in range(-2, 3):
+			for dq in range(-2, 3):
+				if not ocean_set.has(Vector2i(q + dq, r + dr)):
+					all_water = false
+					break
+			if not all_water:
+				break
+		if not all_water:
+			continue
+		var tile: Dictionary = ocean_set[key]
+		var cx := float(tile.get("cx", 0.0))
+		var cz := float(tile.get("cz", 0.0))
+		# Prefer visible eastern/northeastern ocean near the continent coast (around x=+36, z=-18)
+		var score := -Vector2(cx - 38.0, cz + 18.0).length()
+		if score > best_score:
+			best_score = score
+			best_pos = Vector3(cx, 0.045, cz)
+
+	if best_score < -1e8:
+		return
+
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(18.5, 18.5)
+	var atoll_mat := ShaderMaterial.new()
+	atoll_mat.shader = load("res://shaders/civitas3_blue_hole_atoll.gdshader")
+	var atoll_mi := MeshInstance3D.new()
+	atoll_mi.name = "WegC_BlueHoleAtoll"
+	atoll_mi.mesh = plane
+	atoll_mi.material_override = atoll_mat
+	atoll_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	atoll_mi.position = best_pos
+	atoll_mi.rotation = Vector3(0.0, 0.42, 0.0)
+	parent.add_child(atoll_mi)
 
 
 func _spawn_peripheral_weather_precip(parent: Node3D, loader: BlueprintLoader) -> void:
