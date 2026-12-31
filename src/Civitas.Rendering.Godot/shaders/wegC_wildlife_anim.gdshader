@@ -18,6 +18,7 @@ uniform float metallic_val : hint_range(0.0, 1.0) = 0.0;
 uniform float emission_strength : hint_range(0.0, 1.5) = 0.0;
 uniform vec3 rim_color : source_color = vec3(1.0, 0.92, 0.76);
 uniform float rim_strength : hint_range(0.0, 0.8) = 0.22;
+uniform vec3 albedo_tint = vec3(1.0, 1.0, 1.0);
 
 varying float v_local_y;
 
@@ -155,9 +156,9 @@ void vertex() {
 }
 
 void fragment() {
-	// Grounded painterly contact shading + warm sunlit rim (zero harsh plastic specular!)
+	// Grounded painterly contact shading + warm sunlit rim + optional Exoplanet alien fauna tint!
 	float ground_ao = mix(0.84, 1.04, smoothstep(0.0, 0.45, v_local_y));
-	vec3 base_col = COLOR.rgb * ground_ao;
+	vec3 base_col = COLOR.rgb * albedo_tint * ground_ao;
 
 	float ndotv = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
 	float rim = pow(1.0 - ndotv, 2.8) * rim_strength * smoothstep(0.08, 0.55, v_local_y);

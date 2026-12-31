@@ -561,6 +561,14 @@ func apply_stylized_palette(
 			if not (child is MultiMeshInstance3D):
 				continue
 			var mmi := child as MultiMeshInstance3D
+			if is_exoplanet and not _exo_profile.is_empty() and mmi.material_override is ShaderMaterial:
+				var wsm := mmi.material_override as ShaderMaterial
+				if wsm.shader and wsm.shader.resource_path.ends_with("wegC_wildlife_anim.gdshader"):
+					var wt: Color = _exo_profile.get("wildlife_tint", Color(0.92, 1.14, 1.24))
+					var we: float = float(_exo_profile.get("wildlife_emit", 0.24))
+					wsm.set_shader_parameter("albedo_tint", Vector3(wt.r, wt.g, wt.b))
+					wsm.set_shader_parameter("emission_strength", we)
+					wsm.set_shader_parameter("rim_color", wt.lerp(Color.WHITE, 0.45))
 			if mmi.material_override == null:
 				if mmi.name.begins_with("MM_boulder_") or mmi.name.begins_with("MM_namaqualand"):
 					if is_moon:

@@ -22,6 +22,7 @@ const INSPECTOR_SAFE_Y_OFFSET := 135.0
 const CATEGORY_GOLD := "gold"
 const CATEGORY_STRATEGIC := "strategic"
 const CATEGORY_FOOD := "food"
+const CATEGORY_FUTURE := "future"
 
 const RESOURCE_META := {
 	"gold": ["Au", CATEGORY_GOLD],
@@ -56,6 +57,18 @@ const RESOURCE_META := {
 	"cocoa": ["Kk", CATEGORY_FOOD],
 	"spices": ["Gw", CATEGORY_FOOD],
 	"honey": ["Ho", CATEGORY_FOOD],
+
+	# Rare-Earth & Future-Tech Exoplanet Deposits!
+	"aetherium": ["Ae", CATEGORY_FUTURE],
+	"neodymium": ["Ne", CATEGORY_FUTURE],
+	"quantumQuartz": ["Qr", CATEGORY_FUTURE],
+	"chronoAmber": ["Ch", CATEGORY_FUTURE],
+	"gravitonOre": ["Gr", CATEGORY_FUTURE],
+	"biolumResin": ["Bi", CATEGORY_FUTURE],
+	"plasmaThulium": ["Pl", CATEGORY_FUTURE],
+	"xenoMycelium": ["Xe", CATEGORY_FUTURE],
+	"starIridium": ["Sr", CATEGORY_FUTURE],
+	"psiAmethyst": ["Ps", CATEGORY_FUTURE],
 }
 
 const PALETTES := {
@@ -76,6 +89,12 @@ const PALETTES := {
 		"bg_hover": Color(0.10, 0.26, 0.16, 0.96),
 		"border": Color(0.44, 0.88, 0.54, 0.98),
 		"text": Color(0.84, 1.00, 0.86, 1.0),
+	},
+	CATEGORY_FUTURE: {
+		"bg": Color(0.11, 0.05, 0.16, 0.92),
+		"bg_hover": Color(0.26, 0.10, 0.34, 0.96),
+		"border": Color(0.86, 0.46, 1.00, 0.98),
+		"text": Color(0.96, 0.86, 1.00, 1.0),
 	},
 }
 
