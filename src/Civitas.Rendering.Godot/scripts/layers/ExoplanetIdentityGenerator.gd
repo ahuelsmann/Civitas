@@ -269,6 +269,30 @@ static func apply_to_loader(loader: RefCounted, profile: Dictionary) -> void:
 	if archetypes.is_empty():
 		return
 
+	var ph_x := float(seed_val % 997) * 0.013
+	var ph_z := float((seed_val / 7) % 991) * 0.017
+	var theme_id := str(profile.get("theme_id", "GiantMushroomJungle"))
+	var open_meadow_de := "Leuchtmoos-Weide"
+	var open_meadow_en := "Luminous Meadow"
+	match theme_id:
+		"CrystalSpireWorld":
+			open_meadow_de = "Kristall-Steppe"
+			open_meadow_en = "Crystal Steppe"
+		"PurpleSavannaWorld":
+			open_meadow_de = "Purpur-Savanne"
+			open_meadow_en = "Purple Savanna"
+		"IndigoOceanArchipelago":
+			open_meadow_de = "Indigo-Küstenwiese"
+			open_meadow_en = "Indigo Coastal Meadow"
+		"GoldenSporeMoor":
+			open_meadow_de = "Goldsporen-Ebene"
+			open_meadow_en = "Golden Spore Plain"
+		"BioluminescentTwilightWorld":
+			open_meadow_de = "Sternenlicht-Lichtung"
+			open_meadow_en = "Starlight Clearing"
+
+	# 1. Calm, coherent Earth-generator layout philosophy:
+	#    Wide sweeping contiguous alien pastures (~55% of lowland) framed by natural alien groves & dramatic highlands!
 	for tile in loader.tiles:
 		var biome := str(tile.get("biome", "ocean"))
 		if biome == "ocean":
@@ -286,6 +310,21 @@ static func apply_to_loader(loader: RefCounted, profile: Dictionary) -> void:
 		elif biome == "coastalCove" or biome == "coralLagoon" or biome == "coralReefAtoll" or biome == "shellLagoon" or biome == "crystalPond" or biome == "mangroveDelta":
 			category = "coast"
 
+		# Smooth low-frequency macro field creates broad serene open pastures vs cohesive alien forest groves
+		var grove_wave := sin(float(q) * 0.34 + ph_x) * cos(float(r) * 0.31 - ph_z) \
+			+ 0.45 * sin(float(q + r) * 0.22 + ph_x * 1.4)
+		var is_open_pasture := (category == "lowland" and grove_wave < 0.38) or (category == "forest" and grove_wave < -0.18)
+
+		if is_open_pasture:
+			tile["biome"] = "wildflowerMeadow"
+			tile["archetype_id"] = ""
+			tile["is_custom_archetype"] = false
+			tile["is_forest"] = false
+			tile["name_de"] = open_meadow_de
+			tile["name_en"] = open_meadow_en
+			tile["prop_rules"] = []
+			continue
+
 		var pool: Array = pools.get(category, pools.get("lowland", []))
 		if pool.is_empty():
 			continue
@@ -302,3 +341,36 @@ static func apply_to_loader(loader: RefCounted, profile: Dictionary) -> void:
 		tile["name_en"] = str(arch_def.get("displayNameEn", tile.get("name_en", biome)))
 		tile["is_forest"] = bool(arch_def.get("isForestOrJungle", is_forest))
 		tile["prop_rules"] = raw_rules as Array if raw_rules is Array else []
+
+	# 2. Calm, strategic resource spacing (matching our 40x40 Earth — ZERO medallion spam!)
+	var max_res := 16 if loader.width >= 20 else 9
+	var min_res_dist := 3.6 if loader.width >= 20 else 2.8
+	var kept_coords: Array[Vector2] = []
+	var res_tiles: Array[Dictionary] = []
+	for tile in loader.tiles:
+		var res := str(tile.get("resource", "none"))
+		if not res.is_empty() and res != "none":
+			res_tiles.append(tile)
+
+	# Prioritize rare strategic landmarks first, then food/wood/fish
+	var _prio := func(r_name: String) -> int:
+		if r_name in ["diamonds", "gold", "silver", "marble", "copperIron", "coal", "oil"]:
+			return 0
+		if r_name in ["wheat", "horses", "wine", "silk", "spices", "tea", "coffee"]:
+			return 1
+		return 2
+	res_tiles.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return _prio.call(str(a.get("resource", ""))) < _prio.call(str(b.get("resource", "")))
+	)
+
+	for tile in res_tiles:
+		var pt := Vector2(float(tile.get("q", 0)), float(tile.get("r", 0)))
+		var too_close := false
+		for kpt in kept_coords:
+			if pt.distance_to(kpt) < min_res_dist:
+				too_close = true
+				break
+		if kept_coords.size() < max_res and not too_close:
+			kept_coords.append(pt)
+		else:
+			tile["resource"] = "none"
