@@ -48,7 +48,7 @@ const DEFAULT_BLUEPRINT_LECKERBISSEN := "res://data/showcase_40x40_leckerbissen.
 
 const WARMUP_FRAMES := 16
 const SAMPLE_FRAMES := 24
-const TRANSITION_DURATION := 0.28
+const TRANSITION_DURATION := 0.54
 const TRANSITION_COOLDOWN := 0.35
 
 const AUTO_TIME_DURATIONS := {
@@ -1769,9 +1769,36 @@ func _build_transition_overlay() -> void:
 	_transition_veil.name = "ZoomTransitionVeil"
 	_transition_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_transition_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_transition_veil.color = Color(0.02, 0.04, 0.08, 0.0)
+	_transition_veil.color = Color(0.76, 0.89, 0.99, 1.0)
+	var dive_mat := ShaderMaterial.new()
+	dive_mat.shader = load("res://shaders/atmospheric_dive_veil.gdshader")
+	dive_mat.set_shader_parameter("progress", 0.0)
+	dive_mat.set_shader_parameter("parting", 0.0)
+	_transition_veil.material = dive_mat
 	_transition_veil.visible = false
 	_transition_canvas.add_child(_transition_veil)
+
+
+func _atmosphere_dive_tint(planet_key: String) -> Color:
+	match _normalize_planet_key(planet_key):
+		"mars":   return Color(0.88, 0.56, 0.42, 1.0)
+		"moon":   return Color(0.76, 0.82, 0.90, 1.0)
+		"europa": return Color(0.66, 0.92, 0.99, 1.0)
+		"titan":  return Color(0.95, 0.78, 0.44, 1.0)
+		"kepler": return Color(0.56, 0.90, 0.92, 1.0)
+		_:        return Color(0.76, 0.89, 0.99, 1.0)
+
+
+func _set_transition_veil_state(progress_val: float, parting_val: float) -> void:
+	if not is_instance_valid(_transition_veil):
+		return
+	var mat := _transition_veil.material as ShaderMaterial
+	if mat:
+		mat.set_shader_parameter("progress", clampf(progress_val, 0.0, 1.0))
+		mat.set_shader_parameter("parting", clampf(parting_val, 0.0, 1.0))
+		mat.set_shader_parameter("tint_color", _transition_tint)
+	else:
+		_transition_veil.color = Color(_transition_tint.r, _transition_tint.g, _transition_tint.b, clampf(progress_val, 0.0, 0.95))
 
 
 func _set_layers_transition_locked(locked: bool) -> void:
@@ -1794,7 +1821,7 @@ func _cancel_transition_state() -> void:
 	_transition_target_system = {}
 	_transition_label = ""
 	if is_instance_valid(_transition_veil):
-		_transition_veil.color.a = 0.0
+		_set_transition_veil_state(0.0, 0.0)
 		_transition_veil.visible = false
 	_set_layers_transition_locked(false)
 
@@ -1819,8 +1846,17 @@ func _begin_scroll_transition(
 	_transition_tint = tint
 	_transition_label = label
 	_set_layers_transition_locked(true)
+	# Give continuous dive/ascent camera momentum BEFORE the cloud-break swap!
+	if target_layer == "surface" and _galaxy_layer:
+		var dive_id := str(_transition_target_planet_body.get("id", target_planet))
+		if _system_layer and not dive_id.is_empty():
+			var p_pos: Vector3 = _system_layer.get_planet_global_pos(dive_id)
+			_galaxy_layer._target_focus = Vector3(p_pos.x, 0.0, p_pos.z)
+		_galaxy_layer._target_dist = maxf(0.85, _galaxy_layer._current_dist * 0.42)
+	elif target_layer == "system" and _cam_hud:
+		_cam_hud._target_dist = _cam_hud._current_dist * 1.18
 	if is_instance_valid(_transition_veil):
-		_transition_veil.color = Color(tint.r, tint.g, tint.b, 0.0)
+		_set_transition_veil_state(0.0, 0.0)
 		_transition_veil.visible = true
 
 
@@ -1831,25 +1867,23 @@ func _update_transition(delta: float) -> void:
 		_transition_elapsed += step
 		if _transition_phase == 1:
 			var t := clampf(_transition_elapsed / maxf(half, 0.001), 0.0, 1.0)
-			var alpha := smoothstep(0.0, 1.0, t) * 0.88
-			if is_instance_valid(_transition_veil):
-				_transition_veil.color = Color(_transition_tint.r, _transition_tint.g, _transition_tint.b, alpha)
+			var p_val := smoothstep(0.0, 1.0, t)
+			_set_transition_veil_state(p_val, 0.0)
 			if _transition_elapsed >= half:
 				_execute_transition_swap()
 				_transition_phase = 2
 				_transition_elapsed = 0.0
 		elif _transition_phase == 2:
 			var t := clampf(_transition_elapsed / maxf(half, 0.001), 0.0, 1.0)
-			var alpha := (1.0 - smoothstep(0.0, 1.0, t)) * 0.88
-			if is_instance_valid(_transition_veil):
-				_transition_veil.color = Color(_transition_tint.r, _transition_tint.g, _transition_tint.b, alpha)
+			var p_val := 1.0 - smoothstep(0.0, 1.0, t)
+			_set_transition_veil_state(p_val, 1.0)
 			if _transition_elapsed >= half:
 				_transition_active = false
 				_transition_phase = 0
 				_transition_elapsed = 0.0
 				_transition_cooldown = TRANSITION_COOLDOWN
 				if is_instance_valid(_transition_veil):
-					_transition_veil.color.a = 0.0
+					_set_transition_veil_state(0.0, 0.0)
 					_transition_veil.visible = false
 	elif _transition_cooldown > 0.0:
 		_transition_cooldown = maxf(0.0, _transition_cooldown - step)
@@ -1886,18 +1920,24 @@ func _execute_transition_swap() -> void:
 					push_error("[CivitasFrameworkHost] Scroll transition surface reload failed for '%s'." % _transition_target_planet)
 			_switch_layer("surface", true)
 			if _cam_hud and _transition_landing_dist > 0.0:
-				_cam_hud.set_zoom_distance(_transition_landing_dist, true)
+				# Emerge through the sunlit cloud-break gliding smoothly downward onto the continent!
+				var high_entry := minf(_cam_hud._max_dist - 4.0, _transition_landing_dist * 1.15)
+				_cam_hud.set_zoom_distance(high_entry, true)
+				_cam_hud._target_dist = _transition_landing_dist
 		"system":
 			if not _transition_target_system.is_empty():
 				_active_system_id = str(_transition_target_system.get("id", "sol"))
 			_switch_layer("system", true)
 			if _galaxy_layer:
 				var land_d := _transition_landing_dist if _transition_landing_dist > 0.0 else GalaxyMapLayerScript.LANDING_FROM_SURFACE_DIST
+				var close_emerge := maxf(2.75, land_d * 0.78)
 				if not _transition_target_planet.is_empty():
-					_galaxy_layer.focus_on_embedded_planet(_active_system_id, _transition_target_planet, land_d)
+					_galaxy_layer.focus_on_embedded_planet(_active_system_id, _transition_target_planet, close_emerge)
+					_galaxy_layer._target_dist = land_d
 				else:
 					_galaxy_layer.glide_to_system(_active_system_id, true)
-					_galaxy_layer.set_zoom_distance(land_d, true)
+					_galaxy_layer.set_zoom_distance(close_emerge, true)
+					_galaxy_layer._target_dist = land_d
 		"galaxy":
 			_switch_layer("galaxy", true)
 			if _galaxy_layer:
@@ -1914,8 +1954,8 @@ func _on_surface_zoom_exit_up() -> void:
 		GalaxyMapLayerScript.LANDING_FROM_SURFACE_DIST,
 		_active_planet,
 		sys,
-		Color(0.03, 0.06, 0.12, 0.0),
-		"Oberfläche ↑ Universum"
+		_atmosphere_dive_tint(_active_planet),
+		"Oberfläche ↑ Planetensystem"
 	)
 
 
@@ -1940,7 +1980,7 @@ func _on_system_zoom_enter_down(selected_planet: Dictionary) -> void:
 		landing_dist,
 		target_planet,
 		{},
-		Color(0.03, 0.07, 0.12, 0.0),
+		_atmosphere_dive_tint(target_planet),
 		"Planetensystem ↓ Oberfläche"
 	)
 
