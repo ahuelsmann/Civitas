@@ -69,6 +69,8 @@ var _aura_world_half_x: float = 105.0
 var _aura_world_half_z: float = 92.0
 var _aura_clear_zones: Dictionary = {} # id -> {"pos": Vector2, "radius": float} for future cities, land units & ships!
 var _aura_wind_dir: Vector2 = Vector2(0.86, -0.51).normalized()
+var _aura_camera_dist: float = 115.0
+var _aura_zoom_part_weight: float = 0.0
 var _lightning_bolts: Array[Dictionary] = []
 var _lightning_mat: StandardMaterial3D
 var _lightning_cooldown: float = 0.75
@@ -634,6 +636,20 @@ func set_clear_focus(focus_xz: Vector2, radius: float = 19.0) -> void:
 	_push_clear_focus_uniforms()
 
 
+func set_camera_distance(dist: float) -> void:
+	_aura_camera_dist = dist
+	# Zoom-to-Mouse Cloud Dispersal:
+	# Far overview (dist >= 115m) -> 0.0 (clouds drift naturally across the entire island!)
+	# Zooming closer (115m -> 48m) -> 1.0 (clouds smoothly part & disperse away from the zoom focus!)
+	var next_w := clampf((115.0 - dist) / (115.0 - 48.0), 0.0, 1.0)
+	if absf(next_w - _aura_zoom_part_weight) > 0.005:
+		_aura_zoom_part_weight = next_w
+		if _diorama_cloud_mat:
+			_diorama_cloud_mat.set_shader_parameter("clear_strength", _aura_zoom_part_weight)
+		if _diorama_curtain_mat:
+			_diorama_curtain_mat.set_shader_parameter("clear_strength", _aura_zoom_part_weight)
+
+
 func set_settlement_clear_zones(zones: Array) -> void:
 	for i in range(4):
 		if i < zones.size() and zones[i] is Vector4:
@@ -790,21 +806,27 @@ func update(elapsed_time: float, delta: float = 0.016) -> void:
 			var perp_wind := Vector2(-_aura_wind_dir.y, _aura_wind_dir.x)
 			var vel := _aura_wind_dir * spd + perp_wind * sin(elapsed_time * 0.08 + ph) * (spd * 0.14)
 
-			# Potential-Flow Clear-Zone Steering: cohesive fronts part & glide gently around focus, cities & units!
+			# Zoom-driven AURA Clear-Zone Steering:
+			# In wide overview (_aura_zoom_part_weight ≈ 0), clouds drift naturally right across the land!
+			# As the player zooms in toward the map, clouds actively part & disperse away from the focus!
 			var min_clear_ratio := 10.0
-			for cz in clear_zones:
+			for cz_i in range(clear_zones.size()):
+				var cz: Dictionary = clear_zones[cz_i]
+				var z_weight := _aura_zoom_part_weight if cz_i == 0 else maxf(_aura_zoom_part_weight, 0.45)
+				if z_weight <= 0.01:
+					continue
 				var z_pos: Vector2 = cz["pos"]
 				var z_rad: float = float(cz["radius"])
-				var avoid_r := z_rad * 1.65
+				var avoid_r := z_rad * 1.85
 				var offset := pos_xz - z_pos
 				var dist := offset.length()
 				if dist < avoid_r:
 					min_clear_ratio = minf(min_clear_ratio, dist / maxf(z_rad, 1.0))
 					var dir_out := offset.normalized() if dist > 0.1 else perp_wind
-					var strength := pow(1.0 - dist / avoid_r, 1.35)
+					var strength := pow(1.0 - dist / avoid_r, 1.25) * z_weight
 					var side := 1.0 if (_aura_wind_dir.x * offset.y - _aura_wind_dir.y * offset.x) >= 0.0 else -1.0
 					var tangent := Vector2(-dir_out.y, dir_out.x) * side
-					vel += (dir_out * 1.15 + tangent * 1.55) * (spd * 2.2 * strength)
+					vel += (dir_out * 2.1 + tangent * 1.45) * (maxf(spd * 4.5, 2.2) * strength)
 
 			pos_xz += vel * dt_step
 
@@ -2208,11 +2230,13 @@ func _spawn_diorama_weather_clouds(parent: Node3D, loader: BlueprintLoader) -> v
 	_aura_world_half_x = maxf(absf(loader.max_x), 48.0) * 1.12
 	_aura_world_half_z = maxf(absf(loader.max_z), 42.0) * 1.12
 
+	# 2 natural, organic Diorama Cloud Fronts (Ömer & Andreas feedback):
+	#   1. Land Weather Front: glides naturally right across the continent with rain/snow/thunderstorm
+	#   2. Flank / Sea Front:  a calm companion bank drifting over the sea / neighbor island flank
+	# As soon as the player zooms in via Zoom-to-Mouse, AURA smoothly disperses clouds from the focus!
 	var front_specs := [
-		{"pos": Vector2(-58.0, -34.0), "is_dark": true,  "span": 34.0, "width": 16.0, "alt": 8.6},
-		{"pos": Vector2(46.0, -28.0),  "is_dark": true,  "span": 38.0, "width": 18.0, "alt": 9.0},
-		{"pos": Vector2(-52.0, 42.0),  "is_dark": false, "span": 28.0, "width": 13.0, "alt": 9.4},
-		{"pos": Vector2(54.0, 34.0),   "is_dark": false, "span": 30.0, "width": 14.0, "alt": 9.2},
+		{"pos": Vector2(-18.0, -8.0), "is_dark": true,  "span": 38.0, "width": 18.0, "alt": 8.6},
+		{"pos": Vector2(56.0, 22.0),  "is_dark": false, "span": 30.0, "width": 14.0, "alt": 9.2},
 	]
 	if loader.width < 20:
 		for fs in front_specs:
@@ -2281,13 +2305,14 @@ func _spawn_diorama_weather_clouds(parent: Node3D, loader: BlueprintLoader) -> v
 	var puff_sphere := SphereMesh.new()
 	puff_sphere.radius = 1.0
 	puff_sphere.height = 2.0
-	puff_sphere.radial_segments = 10
-	puff_sphere.rings = 6
+	puff_sphere.radial_segments = 20
+	puff_sphere.rings = 12
 
 	_diorama_cloud_mat = ShaderMaterial.new()
 	_diorama_cloud_mat.shader = load("res://shaders/wegC_diorama_cloud.gdshader")
 	_diorama_cloud_mat.set_shader_parameter("clear_focus_xz", _clear_focus_xz)
 	_diorama_cloud_mat.set_shader_parameter("clear_radius", _clear_radius)
+	_diorama_cloud_mat.set_shader_parameter("clear_strength", _aura_zoom_part_weight)
 	_diorama_cloud_mat.set_shader_parameter("settlement_clear_zones", _settlement_clear_zones)
 
 	_diorama_cloud_mm = MultiMesh.new()
@@ -2303,6 +2328,7 @@ func _spawn_diorama_weather_clouds(parent: Node3D, loader: BlueprintLoader) -> v
 	_diorama_curtain_mat.shader = load("res://shaders/wegC_cloud_curtain.gdshader")
 	_diorama_curtain_mat.set_shader_parameter("clear_focus_xz", _clear_focus_xz)
 	_diorama_curtain_mat.set_shader_parameter("clear_radius", _clear_radius)
+	_diorama_curtain_mat.set_shader_parameter("clear_strength", _aura_zoom_part_weight)
 	_diorama_curtain_mat.set_shader_parameter("settlement_clear_zones", _settlement_clear_zones)
 
 	_diorama_curtain_mm = MultiMesh.new()

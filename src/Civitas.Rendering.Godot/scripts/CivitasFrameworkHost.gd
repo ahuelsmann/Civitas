@@ -455,7 +455,8 @@ func _process(delta: float) -> void:
 					var focus_xz := Vector2(_cam_hud._current_focus.x, _cam_hud._current_focus.z)
 					if not _cam_hud._selected_tile.is_empty():
 						focus_xz = Vector2(float(_cam_hud._selected_tile.get("cx", focus_xz.x)), float(_cam_hud._selected_tile.get("cz", focus_xz.y)))
-					_wegC.set_clear_focus(focus_xz, 19.0)
+					_wegC.set_clear_focus(focus_xz, 22.0)
+					_wegC.set_camera_distance(_cam_hud._current_dist)
 				_wegC.update(_elapsed_time, delta)
 		"system":
 			if _system_layer:

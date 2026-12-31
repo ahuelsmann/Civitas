@@ -15,6 +15,7 @@ uniform float lightning_intensity : hint_range(0.0, 2.5) = 0.0;
 
 uniform vec2 clear_focus_xz = vec2(0.0, -14.0);
 uniform float clear_radius = 19.0;
+uniform float clear_strength : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 settlement_clear_zones[4];
 
 varying vec3 v_world_pos;
@@ -41,12 +42,13 @@ float vnoise(vec2 p) {
 }
 
 float eval_clear_mask(vec2 wp_xz) {
-	float m = smoothstep(clear_radius * 0.45, clear_radius * 1.15, length(wp_xz - clear_focus_xz));
+	float focus_m = smoothstep(clear_radius * 0.45, clear_radius * 1.15, length(wp_xz - clear_focus_xz));
+	float m = mix(1.0, focus_m, clear_strength);
 	for (int i = 0; i < 4; i++) {
 		if (settlement_clear_zones[i].w > 0.5) {
 			float r = max(settlement_clear_zones[i].z, 6.0);
 			float sm = smoothstep(r * 0.58, r * 1.48, length(wp_xz - settlement_clear_zones[i].xy));
-			m = min(m, sm);
+			m = min(m, mix(1.0, sm, max(clear_strength, 0.35)));
 		}
 	}
 	return m;
