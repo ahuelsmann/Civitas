@@ -2003,10 +2003,10 @@ func _apply_tod_state(st: Dictionary) -> void:
 
 	var firefly_vis := float(st.get("firefly_vis", 0.0))
 	if is_instance_valid(_firefly_mmi):
-		_firefly_mmi.visible = (_season_mode != "winter")
+		_firefly_mmi.visible = (firefly_vis > 0.08 and _season_mode != "winter")
 	if _firefly_mat:
-		# Soft magical shimmer in shaded groves by day (1.65), radiant golden lanterns at sunset & night (5.4)!
-		_firefly_mat.set_shader_parameter("glow_boost", lerpf(1.65, 5.4, clampf(firefly_vis, 0.0, 1.0)))
+		# Saturated jewel-like glow calibrated for AGX (no white blowout!)
+		_firefly_mat.set_shader_parameter("glow_boost", lerpf(1.45, 2.25, clampf(firefly_vis, 0.0, 1.0)))
 
 	if is_instance_valid(_soaring_birds_mmi):
 		_soaring_birds_mmi.visible = (_time_mode != "night" and _weather_mode != "storm")
@@ -2583,16 +2583,16 @@ func _spawn_warm_fireflies(parent: Node3D, loader: BlueprintLoader) -> void:
 		return
 
 	var ff_mesh := SphereMesh.new()
-	ff_mesh.radius = 0.115
-	ff_mesh.height = 0.230
+	ff_mesh.radius = 0.092
+	ff_mesh.height = 0.184
 	ff_mesh.radial_segments = 8
 	ff_mesh.rings = 5
 
 	_firefly_mat = ShaderMaterial.new()
 	_firefly_mat.shader = load("res://shaders/civitas1_fireflies.gdshader")
-	_firefly_mat.set_shader_parameter("glow_boost", 5.2 if _time_mode != "day" else 1.65)
+	_firefly_mat.set_shader_parameter("glow_boost", 1.95)
 
-	var target_count := 380 if _is_24x24_map else 200
+	var target_count := 130 if _is_24x24_map else 65
 	_firefly_mm = MultiMesh.new()
 	_firefly_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_firefly_mm.use_custom_data = true
@@ -2620,7 +2620,7 @@ func _spawn_warm_fireflies(parent: Node3D, loader: BlueprintLoader) -> void:
 	_firefly_mmi.multimesh = _firefly_mm
 	_firefly_mmi.material_override = _firefly_mat
 	_firefly_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_firefly_mmi.visible = (_season_mode != "winter")
+	_firefly_mmi.visible = (_time_mode != "day" and _season_mode != "winter")
 	parent.add_child(_firefly_mmi)
 
 
@@ -2673,7 +2673,7 @@ func _spawn_civitas1_soaring_birds(parent: Node3D, loader: BlueprintLoader) -> v
 	_soaring_birds_mat = ShaderMaterial.new()
 	_soaring_birds_mat.shader = load("res://shaders/civitas1_soaring_bird.gdshader")
 
-	var flock_count := 16 if _is_24x24_map else 9
+	var flock_count := 10 if _is_24x24_map else 6
 	var birds: Array[Dictionary] = []
 	for fi in range(flock_count):
 		var tile: Dictionary = sky_tiles[rng.randi_range(0, sky_tiles.size() - 1)]

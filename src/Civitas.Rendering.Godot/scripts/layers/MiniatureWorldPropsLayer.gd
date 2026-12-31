@@ -3234,35 +3234,35 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 		{
 			"id": "critter-spider", "prefix": "CritterSpider", "motion": "walk", "anim_mode": 4,
 			"rough": 0.32, "metal": 0.0, "emit": 0.0, "anim_amp": 1.10, "animal_r": 0.18,
-			"biomes": ["mistySwamp", "rockyMesa", "basaltCliffs", "rollingHills", "wildflowerMeadow"], "target_h": 0.34, "per_tile": 1, "max_total": 36 if is_24 else 8,
+			"biomes": ["mistySwamp", "rockyMesa", "basaltCliffs", "rollingHills", "wildflowerMeadow"], "target_h": 0.30, "per_tile": 1, "max_total": 18 if is_24 else 5,
 			"r_min": 0.45, "r_max": 0.90, "spd_min": 0.34, "spd_max": 0.54, "gait_freq": 10.5, "gait_amp": 0.008,
 			"walk_min": 3.0, "walk_max": 4.6, "pause_min": 2.2, "pause_max": 3.4,
 		},
 		{
 			"id": "critter-dragonfly", "prefix": "CritterDragonfly", "motion": "dragonfly", "anim_mode": 1,
 			"rough": 0.22, "metal": 0.26, "emit": 0.22, "anim_amp": 1.22, "animal_r": 0.14,
-			"biomes": ["crystalPond", "mistySwamp", "wildflowerMeadow", "glacialLake", "meadow", "grassland", "lavenderMeadow"], "target_h": 0.18, "per_tile": 2, "max_total": 48 if is_24 else 12,
+			"biomes": ["crystalPond", "mistySwamp", "wildflowerMeadow", "glacialLake", "meadow", "grassland", "lavenderMeadow"], "target_h": 0.16, "per_tile": 1, "max_total": 24 if is_24 else 7,
 			"r_min": 0.55, "r_max": 1.35, "spd_min": 0.95, "spd_max": 1.50, "gait_freq": 24.0, "gait_amp": 0.0,
 			"walk_min": 2.8, "walk_max": 4.2, "pause_min": 2.0, "pause_max": 3.2,
 		},
 		{
 			"id": "critter-snake", "prefix": "CritterSnake", "motion": "slither", "anim_mode": 2,
 			"rough": 0.36, "metal": 0.0, "emit": 0.0, "anim_amp": 1.05, "animal_r": 0.20,
-			"biomes": ["acaciaSavanna", "desertDunes", "rockyMesa", "meadow", "wildflowerMeadow", "sunflowerMeadow"], "target_h": 0.20, "per_tile": 1, "max_total": 28 if is_24 else 6,
+			"biomes": ["acaciaSavanna", "desertDunes", "rockyMesa", "meadow", "wildflowerMeadow", "sunflowerMeadow"], "target_h": 0.18, "per_tile": 1, "max_total": 16 if is_24 else 4,
 			"r_min": 0.55, "r_max": 0.95, "spd_min": 0.26, "spd_max": 0.44, "gait_freq": 6.2, "gait_amp": 0.0,
 			"walk_min": 4.0, "walk_max": 5.8, "pause_min": 2.6, "pause_max": 3.8,
 		},
 		{
 			"id": "critter-scorpion", "prefix": "CritterScorpion", "motion": "walk", "anim_mode": 4,
 			"rough": 0.34, "metal": 0.14, "emit": 0.0, "anim_amp": 1.02, "animal_r": 0.20,
-			"biomes": ["desertDunes", "rockyMesa", "saltFlats", "sandstoneCanyon", "acaciaSavanna"], "target_h": 0.34, "per_tile": 1, "max_total": 28 if is_24 else 6,
+			"biomes": ["desertDunes", "rockyMesa", "saltFlats", "sandstoneCanyon", "acaciaSavanna"], "target_h": 0.30, "per_tile": 1, "max_total": 16 if is_24 else 4,
 			"r_min": 0.55, "r_max": 0.95, "spd_min": 0.28, "spd_max": 0.46, "gait_freq": 9.0, "gait_amp": 0.006,
 			"walk_min": 3.4, "walk_max": 5.0, "pause_min": 2.4, "pause_max": 3.6,
 		},
 		{
 			"id": "critter-frog", "prefix": "CritterFrog", "motion": "hop", "anim_mode": 6,
 			"rough": 0.30, "metal": 0.0, "emit": 0.0, "anim_amp": 1.08, "animal_r": 0.18,
-			"biomes": ["crystalPond", "mistySwamp", "glacialLake", "meadow", "coastalCove"], "target_h": 0.30, "per_tile": 1, "max_total": 32 if is_24 else 8,
+			"biomes": ["crystalPond", "mistySwamp", "glacialLake", "meadow", "coastalCove"], "target_h": 0.26, "per_tile": 1, "max_total": 18 if is_24 else 5,
 			"r_min": 0.50, "r_max": 0.92, "spd_min": 0.32, "spd_max": 0.50, "gait_freq": 4.4, "gait_amp": 0.0,
 			"walk_min": 2.8, "walk_max": 4.2, "pause_min": 2.5, "pause_max": 3.8,
 		},
@@ -3270,7 +3270,7 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 		{
 			"id": "res-crabs-cluster", "prefix": "ArticulatedCrab", "motion": "crab_scuttle", "anim_mode": 7,
 			"rough": 0.26, "metal": 0.05, "emit": 0.0, "anim_amp": 1.12, "animal_r": 0.20,
-			"biomes": ["coastalCove", "shellLagoon", "mangroveDelta"], "target_h": 0.34, "per_tile": 2, "max_total": 40 if is_24 else 10,
+			"biomes": ["coastalCove", "shellLagoon", "mangroveDelta"], "target_h": 0.30, "per_tile": 1, "max_total": 24 if is_24 else 7,
 			"r_min": 0.55, "r_max": 1.15, "spd_min": 0.32, "spd_max": 0.52, "gait_freq": 11.5, "gait_amp": 0.0,
 			"walk_min": 2.6, "walk_max": 4.2, "pause_min": 2.2, "pause_max": 3.6,
 		},
@@ -3422,8 +3422,8 @@ func _spawn_scaling_126_animations(container: Node3D, loader: BlueprintLoader) -
 	# 1. Fluttering Meadow Butterflies (Day only, figure-8 arcs over wildflower, lavender, heather, sunflower & meadow!)
 	var bf_parts := _extract_glb_parts(loader, "wildlife-butterfly")
 	if not bf_parts.is_empty():
-		var s_bf := _glb_norm_scale(loader, "wildlife-butterfly", 0.38)
-		var max_bf := 76 if is_32 else (44 if is_24 else 16)
+		var s_bf := _glb_norm_scale(loader, "wildlife-butterfly", 0.34)
+		var max_bf := 38 if is_32 else (24 if is_24 else 10)
 		var bf_custom: Array[Color] = []
 		for tile in loader.tiles:
 			if _butterfly_arcs.size() >= max_bf:
