@@ -333,7 +333,11 @@ func set_hex_inspector(
 	_inspector_subtitle.visible = false
 
 	_inspector_meta.text = "Ressource: %s" % res_de
-	var res_col := Color(0.62, 0.72, 0.80, 0.85) if res_de == "Keine" else Color(0.92, 0.96, 0.99, 1.0)
+	var res_col: Color
+	if _is_surface_theme:
+		res_col = Color(0.46, 0.39, 0.30, 0.88) if res_de == "Keine" else Color(0.20, 0.14, 0.08, 1.0)
+	else:
+		res_col = Color(0.62, 0.72, 0.80, 0.85) if res_de == "Keine" else Color(0.92, 0.96, 0.99, 1.0)
 	_inspector_meta.add_theme_color_override("font_color", res_col)
 	_inspector_meta.visible = true
 	_inspector_body.visible = false
@@ -1252,6 +1256,14 @@ func _apply_ui2_theme(is_surface: bool) -> void:
 		_ui2_dock_panel.add_theme_stylebox_override("panel", make_glass.call(6, 5, 11))
 	if _ui2_zoom_rail_panel:
 		_ui2_zoom_rail_panel.add_theme_stylebox_override("panel", make_glass.call(5, 5, 11))
+	if _toast_panel:
+		_toast_panel.add_theme_stylebox_override("panel", make_glass.call(14, 6, 10))
+	if _toast_label:
+		_toast_label.add_theme_color_override("font_color", title_col)
+	if _dev_panel:
+		_dev_panel.add_theme_stylebox_override("panel", make_glass.call(14, 10, 11))
+	if _dev_body:
+		_dev_body.add_theme_color_override("font_color", body_col)
 
 	if _title_label:
 		_title_label.add_theme_color_override("font_color", title_col)
