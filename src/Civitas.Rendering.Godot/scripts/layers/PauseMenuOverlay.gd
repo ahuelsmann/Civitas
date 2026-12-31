@@ -75,7 +75,7 @@ func build(
 	_backdrop = ColorRect.new()
 	_backdrop.name = "PauseBackdrop"
 	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_backdrop.color = Color(0.02, 0.04, 0.07, 0.72)
+	_backdrop.color = Color(0.08, 0.06, 0.04, 0.56)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	canvas.add_child(_backdrop)
 
@@ -86,20 +86,20 @@ func build(
 
 	_modal_panel = PanelContainer.new()
 	_modal_panel.name = "PauseModalPanel"
-	_modal_panel.custom_minimum_size = Vector2(460.0, 0.0)
+	_modal_panel.custom_minimum_size = Vector2(470.0, 0.0)
 	_modal_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.05, 0.08, 0.12, 0.96)
-	panel_style.border_color = Color(0.24, 0.80, 0.82, 0.82)
+	panel_style.bg_color = Color(0.95, 0.91, 0.84, 0.96)
+	panel_style.border_color = Color(0.68, 0.52, 0.26, 0.92)
 	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(10)
-	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
-	panel_style.shadow_size = 18
-	panel_style.content_margin_left = 24
-	panel_style.content_margin_right = 24
-	panel_style.content_margin_top = 20
-	panel_style.content_margin_bottom = 20
+	panel_style.set_corner_radius_all(14)
+	panel_style.shadow_color = Color(0.06, 0.04, 0.02, 0.42)
+	panel_style.shadow_size = 20
+	panel_style.content_margin_left = 26
+	panel_style.content_margin_right = 26
+	panel_style.content_margin_top = 22
+	panel_style.content_margin_bottom = 22
 	_modal_panel.add_theme_stylebox_override("panel", panel_style)
 	center.add_child(_modal_panel)
 
@@ -114,7 +114,7 @@ func build(
 	_status_label = Label.new()
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_label.add_theme_font_size_override("font_size", 11)
-	_status_label.add_theme_color_override("font_color", Color(0.56, 0.84, 0.86, 0.9))
+	_status_label.add_theme_color_override("font_color", Color(0.46, 0.34, 0.16, 0.95))
 	_status_label.visible = false
 	outer_vbox.add_child(_status_label)
 
@@ -251,44 +251,44 @@ func _emit_change(key: String, value: Variant) -> void:
 
 func _init_styles() -> void:
 	_style_btn_primary = StyleBoxFlat.new()
-	_style_btn_primary.bg_color = Color(0.08, 0.34, 0.38, 0.94)
-	_style_btn_primary.border_color = Color(0.28, 0.90, 0.88, 0.96)
+	_style_btn_primary.bg_color = Color(0.74, 0.54, 0.22, 0.96)
+	_style_btn_primary.border_color = Color(0.52, 0.36, 0.12, 0.96)
 	_style_btn_primary.set_border_width_all(1)
-	_style_btn_primary.set_corner_radius_all(6)
+	_style_btn_primary.set_corner_radius_all(8)
 	_style_btn_primary.content_margin_left = 14
 	_style_btn_primary.content_margin_right = 14
-	_style_btn_primary.content_margin_top = 8
-	_style_btn_primary.content_margin_bottom = 8
+	_style_btn_primary.content_margin_top = 9
+	_style_btn_primary.content_margin_bottom = 9
 
 	_style_btn_normal = StyleBoxFlat.new()
-	_style_btn_normal.bg_color = Color(0.09, 0.13, 0.19, 0.90)
-	_style_btn_normal.border_color = Color(0.28, 0.44, 0.56, 0.65)
+	_style_btn_normal.bg_color = Color(0.89, 0.84, 0.75, 0.88)
+	_style_btn_normal.border_color = Color(0.68, 0.54, 0.32, 0.62)
 	_style_btn_normal.set_border_width_all(1)
-	_style_btn_normal.set_corner_radius_all(6)
+	_style_btn_normal.set_corner_radius_all(8)
 	_style_btn_normal.content_margin_left = 14
 	_style_btn_normal.content_margin_right = 14
-	_style_btn_normal.content_margin_top = 8
-	_style_btn_normal.content_margin_bottom = 8
+	_style_btn_normal.content_margin_top = 9
+	_style_btn_normal.content_margin_bottom = 9
 
 	_style_btn_hover = StyleBoxFlat.new()
-	_style_btn_hover.bg_color = Color(0.12, 0.24, 0.32, 0.96)
-	_style_btn_hover.border_color = Color(0.36, 0.88, 0.90, 0.92)
+	_style_btn_hover.bg_color = Color(0.82, 0.64, 0.34, 0.94)
+	_style_btn_hover.border_color = Color(0.56, 0.38, 0.14, 0.95)
 	_style_btn_hover.set_border_width_all(1)
-	_style_btn_hover.set_corner_radius_all(6)
+	_style_btn_hover.set_corner_radius_all(8)
 	_style_btn_hover.content_margin_left = 14
 	_style_btn_hover.content_margin_right = 14
-	_style_btn_hover.content_margin_top = 8
-	_style_btn_hover.content_margin_bottom = 8
+	_style_btn_hover.content_margin_top = 9
+	_style_btn_hover.content_margin_bottom = 9
 
 	_style_btn_danger = StyleBoxFlat.new()
-	_style_btn_danger.bg_color = Color(0.24, 0.10, 0.12, 0.90)
-	_style_btn_danger.border_color = Color(0.84, 0.36, 0.38, 0.78)
+	_style_btn_danger.bg_color = Color(0.76, 0.34, 0.28, 0.90)
+	_style_btn_danger.border_color = Color(0.54, 0.20, 0.16, 0.92)
 	_style_btn_danger.set_border_width_all(1)
-	_style_btn_danger.set_corner_radius_all(6)
+	_style_btn_danger.set_corner_radius_all(8)
 	_style_btn_danger.content_margin_left = 14
 	_style_btn_danger.content_margin_right = 14
-	_style_btn_danger.content_margin_top = 8
-	_style_btn_danger.content_margin_bottom = 8
+	_style_btn_danger.content_margin_top = 9
+	_style_btn_danger.content_margin_bottom = 9
 
 
 func _build_main_view(parent: VBoxContainer) -> void:
@@ -300,14 +300,14 @@ func _build_main_view(parent: VBoxContainer) -> void:
 	title.text = "CIVITAS 3 — PAUSE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", Color(0.96, 0.82, 0.44))
+	title.add_theme_color_override("font_color", Color(0.24, 0.16, 0.08))
 	_main_view.add_child(title)
 
 	_context_label = Label.new()
 	_context_label.text = "Oberfläche  ·  Erde"
 	_context_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_context_label.add_theme_font_size_override("font_size", 13)
-	_context_label.add_theme_color_override("font_color", Color(0.70, 0.84, 0.90))
+	_context_label.add_theme_color_override("font_color", Color(0.46, 0.36, 0.24))
 	_main_view.add_child(_context_label)
 
 	_main_view.add_child(_make_divider())
@@ -323,6 +323,7 @@ func _build_main_view(parent: VBoxContainer) -> void:
 			_on_quit_requested.call()
 	)
 	quit_btn.add_theme_stylebox_override("normal", _style_btn_danger)
+	quit_btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.92))
 	_main_view.add_child(quit_btn)
 
 
@@ -336,14 +337,14 @@ func _build_settings_view(parent: VBoxContainer) -> void:
 	title.text = "EINSTELLUNGEN"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", Color(0.96, 0.82, 0.44))
+	title.add_theme_color_override("font_color", Color(0.24, 0.16, 0.08))
 	_settings_view.add_child(title)
 
 	var sub := Label.new()
 	sub.text = "Änderungen wirken sofort und werden automatisch gespeichert."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 11)
-	sub.add_theme_color_override("font_color", Color(0.64, 0.78, 0.86))
+	sub.add_theme_color_override("font_color", Color(0.48, 0.38, 0.26))
 	_settings_view.add_child(sub)
 
 	_settings_view.add_child(_make_divider())
@@ -447,7 +448,7 @@ func _build_controls_view(parent: VBoxContainer) -> void:
 	title.text = "TASTENBELEGUNG & STEUERUNG"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", Color(0.96, 0.82, 0.44))
+	title.add_theme_color_override("font_color", Color(0.24, 0.16, 0.08))
 	_controls_view.add_child(title)
 
 	_controls_view.add_child(_make_divider())
@@ -470,12 +471,12 @@ func _build_controls_view(parent: VBoxContainer) -> void:
 		k_lbl.text = str(pair[0])
 		k_lbl.custom_minimum_size = Vector2(210.0, 0.0)
 		k_lbl.add_theme_font_size_override("font_size", 12)
-		k_lbl.add_theme_color_override("font_color", Color(0.42, 0.92, 0.94))
+		k_lbl.add_theme_color_override("font_color", Color(0.56, 0.36, 0.10))
 		var v_lbl := Label.new()
 		v_lbl.text = str(pair[1])
 		v_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v_lbl.add_theme_font_size_override("font_size", 12)
-		v_lbl.add_theme_color_override("font_color", Color(0.88, 0.93, 0.96))
+		v_lbl.add_theme_color_override("font_color", Color(0.22, 0.18, 0.13))
 		hb.add_child(k_lbl)
 		hb.add_child(v_lbl)
 		_controls_view.add_child(hb)
@@ -487,7 +488,7 @@ func _build_controls_view(parent: VBoxContainer) -> void:
 func _make_divider() -> ColorRect:
 	var d := ColorRect.new()
 	d.custom_minimum_size = Vector2(0.0, 1.0)
-	d.color = Color(0.24, 0.56, 0.62, 0.35)
+	d.color = Color(0.68, 0.52, 0.26, 0.45)
 	return d
 
 
@@ -496,7 +497,8 @@ func _make_menu_button(text: String, cb: Callable, primary: bool = false) -> But
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 13)
-	b.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
+	b.add_theme_color_override("font_color", Color(1.0, 0.98, 0.92) if primary else Color(0.22, 0.16, 0.10))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.98, 0.92))
 	b.add_theme_stylebox_override("normal", _style_btn_primary if primary else _style_btn_normal)
 	b.add_theme_stylebox_override("hover", _style_btn_hover)
 	b.add_theme_stylebox_override("pressed", _style_btn_primary)
@@ -516,11 +518,14 @@ func _add_option_row_with_container(parent: VBoxContainer, label_text: String, i
 	lbl.text = label_text
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.add_theme_font_size_override("font_size", 12)
-	lbl.add_theme_color_override("font_color", Color(0.86, 0.92, 0.96))
+	lbl.add_theme_color_override("font_color", Color(0.22, 0.18, 0.13))
 	var opt := OptionButton.new()
 	opt.custom_minimum_size = Vector2(210.0, 28.0)
 	opt.focus_mode = Control.FOCUS_NONE
 	opt.add_theme_font_size_override("font_size", 12)
+	opt.add_theme_color_override("font_color", Color(0.20, 0.15, 0.10))
+	opt.add_theme_stylebox_override("normal", _style_btn_normal)
+	opt.add_theme_stylebox_override("hover", _style_btn_hover)
 	for item in items:
 		opt.add_item(str(item))
 	opt.item_selected.connect(on_selected)
@@ -537,7 +542,7 @@ func _add_slider_row(parent: VBoxContainer, label_text: String, min_v: float, ma
 	lbl.text = label_text
 	lbl.custom_minimum_size = Vector2(180.0, 0.0)
 	lbl.add_theme_font_size_override("font_size", 12)
-	lbl.add_theme_color_override("font_color", Color(0.86, 0.92, 0.96))
+	lbl.add_theme_color_override("font_color", Color(0.22, 0.18, 0.13))
 
 	var slider := HSlider.new()
 	slider.min_value = min_v
@@ -552,7 +557,7 @@ func _add_slider_row(parent: VBoxContainer, label_text: String, min_v: float, ma
 	val_lbl.custom_minimum_size = Vector2(52.0, 0.0)
 	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	val_lbl.add_theme_font_size_override("font_size", 12)
-	val_lbl.add_theme_color_override("font_color", Color(0.46, 0.92, 0.94))
+	val_lbl.add_theme_color_override("font_color", Color(0.56, 0.36, 0.10))
 
 	row.add_child(lbl)
 	row.add_child(slider)
@@ -573,6 +578,8 @@ func _make_inline_checkbox(label_text: String, init_val: bool, on_toggled: Calla
 	chk.button_pressed = init_val
 	chk.focus_mode = Control.FOCUS_NONE
 	chk.add_theme_font_size_override("font_size", 12)
-	chk.add_theme_color_override("font_color", Color(0.86, 0.92, 0.96))
+	chk.add_theme_color_override("font_color", Color(0.22, 0.18, 0.13))
+	chk.add_theme_color_override("font_hover_color", Color(0.46, 0.30, 0.10))
+	chk.add_theme_color_override("font_pressed_color", Color(0.22, 0.18, 0.13))
 	chk.toggled.connect(on_toggled)
 	return chk
