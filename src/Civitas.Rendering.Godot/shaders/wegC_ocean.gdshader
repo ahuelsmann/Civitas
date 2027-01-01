@@ -211,10 +211,12 @@ void fragment() {
 		cloud_shade = 1.0 - smoothstep(0.45, 0.78, fbm_soft(cloud_uv)) * cloud_shadow_opacity * 0.85 * clear_mask;
 	}
 
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.6);
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	vec3 effective_foam = mix(foam_color, vec3(0.40, 0.56, 0.76), night_shimmer * 0.70);
 	vec3 final_col = mix(water_col * cloud_shade, effective_foam, total_foam);
-	float sheen_w = mix(0.38, 0.18, night_shimmer * (0.45 + 0.55 * inland_water));
+	// #129: Clamp grazing sky sheen near coasts & shallows so shorelines stay crisp & readable when panning into the sun!
+	float coast_glare_guard = 1.0 - coast_shallow * 0.58;
+	float sheen_w = mix(0.20, 0.12, night_shimmer * (0.45 + 0.55 * inland_water)) * coast_glare_guard;
 	final_col = mix(final_col, sky_sheen_color, fresnel * sheen_w * (1.0 - total_foam));
 
 	// Horizon-only Painterly Aerial Perspective (ZERO milky veil even at 840m global overview!)
@@ -234,8 +236,11 @@ void fragment() {
 
 	ALBEDO = final_col;
 	EMISSION = effective_foam * total_foam * mix(0.03, 0.005, night_shimmer) + night_emit;
-	float base_rough = mix(0.24, 0.36, night_shimmer * (0.50 + 0.50 * inland_water));
-	ROUGHNESS = mix(base_rough, 0.66, total_foam);
+	// #129: Silky painterly water roughness & bounded specular (eliminates blinding white mirror blowout on sunny bays!)
+	float shore_rough = mix(0.36, 0.48, coast_shallow);
+	float base_rough = mix(shore_rough, 0.46, night_shimmer * (0.50 + 0.50 * inland_water));
+	ROUGHNESS = mix(base_rough, 0.72, total_foam);
 	METALLIC = 0.0;
-	SPECULAR = mix(mix(0.34, 0.58, fresnel), 0.18, night_shimmer * (0.55 + 0.45 * inland_water));
+	float day_spec = mix(0.24, 0.13, coast_shallow) + fresnel * 0.12 * coast_glare_guard;
+	SPECULAR = mix(day_spec, 0.12, night_shimmer * (0.55 + 0.45 * inland_water));
 }
