@@ -77,14 +77,47 @@ def add_tube(name, pts, radii, mat, sides=8):
     return obj
 
 
+def bake_vertex_colors_and_join():
+    meshes = [o for o in bpy.data.objects if o.type == 'MESH']
+    if not meshes:
+        return
+    for o in meshes:
+        col = (0.55, 0.42, 0.30, 1.0)
+        if o.data.materials and o.data.materials[0] and o.data.materials[0].use_nodes:
+            bsdf = o.data.materials[0].node_tree.nodes.get("Principled BSDF")
+            if bsdf:
+                bc = bsdf.inputs["Base Color"].default_value
+                col = (bc[0], bc[1], bc[2], 1.0)
+        me = o.data
+        if not me.color_attributes:
+            me.color_attributes.new(name="Color", type='BYTE_COLOR', domain='CORNER')
+        ca = me.color_attributes.active_color
+        # Bake warm storybook vertical AO tint into vertex colors so wegC_wildlife_anim.gdshader renders rich fur/skin!
+        for poly in me.polygons:
+            for li in poly.loop_indices:
+                vi = me.loops[li].vertex_index
+                vz = (o.matrix_world @ me.vertices[vi].co).z
+                shade = max(0.76, min(1.08, 0.78 + vz * 0.24))
+                ca.data[li].color = (min(1.0, col[0] * shade), min(1.0, col[1] * shade), min(1.0, col[2] * shade), 1.0)
+    # Join all parts into ONE clean mesh and flip 180° around world Z=(0,0,0) so animal faces +Z in Godot!
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    joined = bpy.context.active_object
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for v in joined.data.vertices:
+        v.co.x = -v.co.x
+        v.co.y = -v.co.y
+    joined.data.update()
+
+
 def export_glb(filename):
-    # Rotate all objects 180° around Z if needed? In Blender glTF export (+Y up), Blender -Y becomes Godot +Z!
-    # Wait: let's orient animals facing -Y in Blender so they face +Z in Godot!
-    for o in bpy.data.objects:
-        if o.type == 'MESH':
-            o.rotation_euler.z += math.pi
+    bake_vertex_colors_and_join()
     path = os.path.join(WILD_DIR, filename)
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_apply=True, export_materials='EXPORT')
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_apply=True, export_materials='EXPORT', export_vertex_color='ACTIVE')
     print(f"[WaveD] Exported {filename} ({os.path.getsize(path) // 1024} KB)")
 
 
