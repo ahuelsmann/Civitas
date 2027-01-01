@@ -489,12 +489,12 @@ const THEMES := [
 		"cloud_wisp": Color(1.00, 0.92, 0.82),
 		"sun_color": Color(1.00, 0.88, 0.70),
 		"sky_fill": Color(0.54, 0.68, 0.88),
-		"fog_color": Color(0.88, 0.72, 0.58),
-		"ocean_shallow": Color(0.10, 0.46, 0.74),
-		"ocean_deep": Color(0.05, 0.18, 0.44),
-		"ocean_foam": Color(0.96, 0.94, 0.88),
-		"terrain_tint_a": Color(1.24, 0.78, 0.56),
-		"terrain_tint_b": Color(1.14, 0.66, 0.46),
+		"fog_color": Color(0.86, 0.68, 0.56),
+		"ocean_shallow": Color(0.14, 0.44, 0.48),
+		"ocean_deep": Color(0.06, 0.20, 0.28),
+		"ocean_foam": Color(0.95, 0.91, 0.84),
+		"terrain_tint_a": Color(0.96, 0.72, 0.54),
+		"terrain_tint_b": Color(0.86, 0.62, 0.46),
 		"foliage_deep": Color(0.26, 0.24, 0.12),
 		"foliage_mid": Color(0.52, 0.44, 0.20),
 		"foliage_top": Color(0.84, 0.66, 0.30),
@@ -781,10 +781,14 @@ static func apply_to_loader(loader: RefCounted, profile: Dictionary) -> void:
 		elif biome == "coastalCove" or biome == "coralLagoon" or biome == "coralReefAtoll" or biome == "shellLagoon" or biome == "crystalPond" or biome == "mangroveDelta":
 			category = "coast"
 
-		# Smooth low-frequency macro field creates broad serene open pastures vs cohesive alien forest groves
+		# 60/30/10 Diorama Composition Rule (Art Director Gate):
+		# Keep ~60% breathing open terrain/canyon floor, 30% macro-clustered groves/formations, 10% hero landmarks!
 		var grove_wave := sin(float(q) * 0.34 + ph_x) * cos(float(r) * 0.31 - ph_z) \
 			+ 0.45 * sin(float(q + r) * 0.22 + ph_x * 1.4)
-		var is_open_pasture := (category == "lowland" and grove_wave < 0.38) or (category == "forest" and grove_wave < -0.18)
+		var is_open_pasture := (category == "lowland" and grove_wave < 0.56) \
+			or (category == "forest" and grove_wave < 0.14) \
+			or (category == "highland" and grove_wave < 0.48) \
+			or (category == "coast" and grove_wave < 0.36)
 
 		if is_open_pasture:
 			tile["biome"] = "wildflowerMeadow"

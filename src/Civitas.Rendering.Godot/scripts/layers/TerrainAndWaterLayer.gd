@@ -91,21 +91,9 @@ func _apply_base_terrain_params(loader: BlueprintLoader) -> void:
 		terrain_mat.set_shader_parameter("splat_b", _load_tex(loader.resolve_asset("terrain-splat-b"), loader))
 		terrain_mat.set_shader_parameter("coast_sdf", _load_tex(loader.resolve_asset("terrain-coast-sdf"), loader))
 
-	terrain_mat.set_shader_parameter("grass_albedo", _load_tex(loader.resolve_asset("texture-meadow-grass-diff"), loader))
-	terrain_mat.set_shader_parameter("grass_normal", _load_tex(loader.resolve_asset("texture-meadow-grass-nor"), loader))
-	terrain_mat.set_shader_parameter("grass_rough", _load_tex(loader.resolve_asset("texture-meadow-grass-rough"), loader))
-
-	terrain_mat.set_shader_parameter("forest_albedo", _load_tex(loader.resolve_asset("texture-forest-ground-04-diff"), loader))
-	terrain_mat.set_shader_parameter("forest_normal", _load_tex(loader.resolve_asset("texture-forest-ground-04-nor"), loader))
-	terrain_mat.set_shader_parameter("forest_arm", _load_tex(loader.resolve_asset("texture-forest-ground-04-arm"), loader))
-
-	terrain_mat.set_shader_parameter("rock_albedo", _load_tex(loader.resolve_asset("texture-cliff-rock-diff"), loader))
-	terrain_mat.set_shader_parameter("rock_normal", _load_tex(loader.resolve_asset("texture-cliff-rock-nor"), loader))
-	terrain_mat.set_shader_parameter("rock_rough", _load_tex(loader.resolve_asset("texture-cliff-rock-rough"), loader))
-
-	terrain_mat.set_shader_parameter("pebble_albedo", _load_tex(loader.resolve_asset("texture-river-rocks-diff"), loader))
-	terrain_mat.set_shader_parameter("pebble_normal", _load_tex(loader.resolve_asset("texture-river-rocks-nor"), loader))
-	terrain_mat.set_shader_parameter("pebble_arm", _load_tex(loader.resolve_asset("texture-river-rocks-arm"), loader))
+	# Performance & UMA VRAM Optimization: Weg C (default) uses purely procedural painterly watercolor shading
+	# and NEVER samples the 12 high-res Leckerbissen PBR textures (~80-120 MB VRAM saved, keeping 160x90 Earth
+	# comfortably inside Radeon 860M's fast 512 MB dedicated UMA buffer!). They load lazily in restore_leckerbissen_materials().
 
 	terrain_mat.set_shader_parameter("terrain_min", Vector2(loader.min_x, loader.min_z))
 	terrain_mat.set_shader_parameter("terrain_max", Vector2(loader.max_x, loader.max_z))

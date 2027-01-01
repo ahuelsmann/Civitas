@@ -994,13 +994,14 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 		for tile in loader.tiles:
 			_populate_moon_tile(rng, loader, tile)
 		return
+	var is_mega := loader.tiles.size() >= 10000
 	var is_32 := loader.width >= 28
 	var is_24 := loader.width >= 20
 	var is_large := loader.width >= 10
-	var tree_count := 9 if is_32 else (15 if is_24 else (24 if is_large else 30))
-	var wheat_count := 46 if is_32 else (78 if is_24 else (165 if is_large else 340))
+	var tree_count := 6 if is_mega else (9 if is_32 else (15 if is_24 else (24 if is_large else 30)))
+	var wheat_count := 20 if is_mega else (46 if is_32 else (78 if is_24 else (165 if is_large else 340)))
 	var is_40 := loader.width >= 36
-	var flower_count := 3 if is_40 else (6 if is_32 else (10 if is_24 else (24 if is_large else 48)))
+	var flower_count := 5 if is_40 else (6 if is_32 else (10 if is_24 else (24 if is_large else 48)))
 
 	for tile in loader.tiles:
 		var biome: String = tile["biome"]
@@ -2920,50 +2921,73 @@ func _flush_multimeshes(parent: Node3D, loader: BlueprintLoader) -> void:
 		var is_foliage_tree: bool = bk_low.contains("tree") or bk_low.contains("oak") or bk_low.contains("birch") or bk_low.contains("pine") or bk_low.contains("palm") or bk_low.contains("cherry") or bk_low.contains("maple") or bk_low.contains("jungle") or bk_low.contains("bamboo") or bk_low.contains("acacia") or bk_low.contains("cedar") or bk_low.contains("willow")
 		var disable_shadow: bool = NO_SHADOW_BATCH_KEYS.has(batch_key) or is_subpixel_clutter or is_meadow_clutter or (is_huge_map and is_mid_clutter) or (is_epic_map and is_foliage_tree)
 
+		# Spatial 6x3 Chunking on epic 128x72 / 160x90 worlds: restores hardware frustum culling &
+		# visibility_range_end distance culling (previously defeated by one globe-spanning MultiMesh AABB!)
+		var chunk_lists: Array = []
+		if is_epic_map and transforms.size() >= 180:
+			var span_x: float = maxf(loader.max_x - loader.min_x, 1.0)
+			var span_z: float = maxf(loader.max_z - loader.min_z, 1.0)
+			var buckets: Dictionary = {}
+			for xf in transforms:
+				var pos: Vector3 = (xf as Transform3D).origin
+				var bx: int = clampi(int(((pos.x - loader.min_x) / span_x) * 6.0), 0, 5)
+				var bz: int = clampi(int(((pos.z - loader.min_z) / span_z) * 3.0), 0, 2)
+				var bkey: int = bz * 6 + bx
+				if not buckets.has(bkey):
+					buckets[bkey] = []
+				(buckets[bkey] as Array).append(xf)
+			for b_arr in buckets.values():
+				chunk_lists.append(b_arr)
+		else:
+			chunk_lists.append(transforms)
+
 		for part_idx in range(parts.size()):
 			var part: Dictionary = parts[part_idx]
 			var mesh: Mesh = part["mesh"]
 			var pname: String = part["name"]
 			var local_xf: Transform3D = part["local_xf"]
 
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = mesh
-			mm.instance_count = transforms.size()
-			for i in range(transforms.size()):
-				mm.set_instance_transform(i, transforms[i] * local_xf)
-
-			var mmi := MultiMeshInstance3D.new()
-			mmi.name = "MM_%s_%d" % [batch_key, part_idx]
-			mmi.multimesh = mm
-			if disable_shadow:
-				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-			# Keep meadows, wheat fields, flowers & bushes VISIBLE from mid/overview (shadow-free = fast!)
-			# so huge 128x72 continents stay lush & painterly; cull only sub-pixel clutter far away.
-			if is_subpixel_clutter:
-				mmi.visibility_range_end = 95.0 if is_epic_map else (110.0 if is_huge_map else 165.0)
-				mmi.visibility_range_end_margin = 16.0
-				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			elif is_meadow_clutter:
-				mmi.visibility_range_end = 195.0 if is_epic_map else (265.0 if is_huge_map else 220.0)
-				mmi.visibility_range_end_margin = 28.0
-				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			elif is_mid_clutter:
-				mmi.visibility_range_end = 175.0 if is_epic_map else (220.0 if is_huge_map else 260.0)
-				mmi.visibility_range_end_margin = 25.0
-				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-
+			var chosen_mat: Material = null
 			if mat_map.has("*"):
-				mmi.material_override = mat_map["*"]
+				chosen_mat = mat_map["*"]
 			elif (pname.contains("leaf") or pname.contains("canopy") or pname.contains("crown") or pname.contains("foliage") or pname.contains("needle")) and mat_map.has("leaf"):
-				mmi.material_override = mat_map["leaf"]
+				chosen_mat = mat_map["leaf"]
 			elif (pname.contains("trunk") or pname.contains("bark") or pname.contains("stem") or pname.contains("wood")) and mat_map.has("bark"):
-				mmi.material_override = mat_map["bark"]
+				chosen_mat = mat_map["bark"]
 			else:
 				_enable_mesh_vertex_colors(mesh)
 
-			container.add_child(mmi)
+			for c_idx in range(chunk_lists.size()):
+				var c_xfs: Array = chunk_lists[c_idx]
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = mesh
+				mm.instance_count = c_xfs.size()
+				for i in range(c_xfs.size()):
+					mm.set_instance_transform(i, c_xfs[i] * local_xf)
+
+				var mmi := MultiMeshInstance3D.new()
+				mmi.name = "MM_%s_%d_c%d" % [batch_key, part_idx, c_idx]
+				mmi.multimesh = mm
+				if disable_shadow:
+					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+				if is_subpixel_clutter:
+					mmi.visibility_range_end = 95.0 if is_epic_map else (110.0 if is_huge_map else 165.0)
+					mmi.visibility_range_end_margin = 16.0
+					mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				elif is_meadow_clutter:
+					mmi.visibility_range_end = 195.0 if is_epic_map else (265.0 if is_huge_map else 220.0)
+					mmi.visibility_range_end_margin = 28.0
+					mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				elif is_mid_clutter:
+					mmi.visibility_range_end = 175.0 if is_epic_map else (220.0 if is_huge_map else 260.0)
+					mmi.visibility_range_end_margin = 25.0
+					mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
+				if chosen_mat != null:
+					mmi.material_override = chosen_mat
+				container.add_child(mmi)
 
 
 func _enable_mesh_vertex_colors(mesh: Mesh) -> void:
@@ -3060,13 +3084,20 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 	var bird_parts := _extract_glb_parts(loader, "wildlife-alpine-bird")
 	var bird_idx := 0
 	if not bird_parts.is_empty():
+		var bird_stride: int = maxi(1, loader.tiles.size() / 1600)
+		var b_tile_seen: int = 0
 		for tile in loader.tiles:
 			if tile["biome"] != "alpineMountain":
 				continue
+			b_tile_seen += 1
+			if (b_tile_seen % bird_stride) != 0 or _bird_orbits.size() >= 48:
+				continue
 			var cx := float(tile["cx"])
 			var cz := float(tile["cz"])
-			var count_per_peak := 3 if loader.width >= 10 else 7
+			var count_per_peak := 2 if loader.width >= 40 else (3 if loader.width >= 10 else 7)
 			for i in range(count_per_peak):
+				if _bird_orbits.size() >= 48:
+					break
 				_bird_orbits.append({
 					"center": Vector3(cx + (float(i % 3) - 1.0) * 1.8, 6.2 + float(bird_idx % 3) * 0.95, cz + 0.4),
 					"scale": 0.42 + float(bird_idx % 3) * 0.08,
@@ -3083,7 +3114,7 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 	var duck_idx := 0
 	if not duck_parts.is_empty():
 		for tile in loader.tiles:
-			if tile["biome"] != "crystalPond":
+			if tile["biome"] != "crystalPond" or _duck_orbits.size() >= 36:
 				continue
 			var px := float(tile["cx"])
 			var pz := float(tile["cz"])
@@ -3149,7 +3180,7 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 	if not fish_parts.is_empty():
 		var s_fish := _glb_norm_scale(loader, "res-fish-shoal", 0.42)
 		for tile in loader.tiles:
-			if str(tile.get("resource", "")) != "fishShoal":
+			if str(tile.get("resource", "")) != "fishShoal" or _fish_orbits.size() >= 48:
 				continue
 			var fx := float(tile["cx"])
 			var fz := float(tile["cz"])
@@ -3175,7 +3206,7 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 	if not tuna_parts.is_empty():
 		var s_tuna := _glb_norm_scale(loader, "res-tuna-school", 0.52)
 		for tile in loader.tiles:
-			if str(tile.get("resource", "")) != "tuna":
+			if str(tile.get("resource", "")) != "tuna" or _tuna_orbits.size() >= 36:
 				continue
 			var tx := float(tile["cx"])
 			var tz := float(tile["cz"])

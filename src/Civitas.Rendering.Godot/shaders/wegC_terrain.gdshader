@@ -537,6 +537,23 @@ void fragment() {
 		}
 	}
 
+	// Analytical World-Space Micro-Bump Relief (dunes, rock strata, snowdrifts & wet-sand coastal sheen — ZERO extra VRAM!)
+	float bump_fade = smoothstep(220.0, 48.0, cam_dist);
+	if (bump_fade > 0.02) {
+		float b_freq = mix(1.6, 3.2, clamp(w_rock + w_sand * 0.6, 0.0, 1.0));
+		float b_h0 = vnoise(wp_xz * b_freq + stroke_warp * 0.25);
+		float b_hx = vnoise((wp_xz + vec2(0.18, 0.0)) * b_freq + stroke_warp * 0.25);
+		float b_hz = vnoise((wp_xz + vec2(0.0, 0.18)) * b_freq + stroke_warp * 0.25);
+		float b_amp = mix(0.28, 0.68, clamp(w_rock * 0.9 + w_sand * 0.55 + w_snow * 0.45, 0.0, 1.0)) * bump_fade;
+		vec3 micro_n = normalize(vec3((b_h0 - b_hx) * b_amp, 1.0, (b_h0 - b_hz) * b_amp));
+		NORMAL_MAP = vec3(micro_n.x * 0.5 + 0.5, micro_n.z * 0.5 + 0.5, micro_n.y * 0.5 + 0.5);
+		NORMAL_MAP_DEPTH = 0.55 * bump_fade;
+	}
+	// Wet-sand coastal darkening + glossy low roughness right where waves touch the beach!
+	float wet_shore_rim = smoothstep(0.26, 0.02, dist_above_water) * smoothstep(-0.15, 0.03, dist_above_water) * (1.0 - mars_mix) * (1.0 - airless);
+	final_albedo *= mix(1.0, 0.78, wet_shore_rim * 0.85);
+	rough = mix(rough, 0.26, wet_shore_rim * 0.82);
+
 	float dry_edge_blend = max(mars_edge_blend, moon_edge_blend);
 	ALBEDO = clamp(final_albedo, vec3(0.02), vec3(0.98));
 	EMISSION = emit;

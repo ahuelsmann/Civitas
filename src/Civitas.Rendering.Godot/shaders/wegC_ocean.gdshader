@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
 // Civitas #115 + #124 — Painterly Coastal Ocean & Flow-Map Carved River Water Shader
 // - Dual-phase Flow-Map directional river currents & foam streaks (#124-5)
@@ -104,11 +104,12 @@ float flow_map_noise(vec2 p, vec2 flow_dir, float t) {
 }
 
 float wind_ripple(vec2 p, float t, float river_flow) {
+	// Broad, silky painterly watercolor swells (eliminates harsh crinkled aluminum-foil glare!)
 	vec2 flow_dir = vec2(0.18 * sin(p.y * 0.16), 1.0);
-	vec2 fp = p - flow_dir * (t * 0.95 * river_flow);
-	float h = vnoise(fp * 0.85 + vec2(t * 0.14, -t * 0.10)) * 0.52;
-	h += vnoise(fp * 2.15 + vec2(-t * 0.16, t * 0.18)) * 0.32;
-	h += vnoise(fp * 4.60 + vec2(t * 0.22, t * 0.12)) * 0.16;
+	vec2 fp = p - flow_dir * (t * 0.85 * river_flow);
+	float h = vnoise(fp * 0.42 + vec2(t * 0.11, -t * 0.08)) * 0.58;
+	h += vnoise(fp * 1.15 + vec2(-t * 0.14, t * 0.15)) * 0.32;
+	h += vnoise(fp * 2.35 + vec2(t * 0.16, t * 0.10)) * 0.10;
 	return h;
 }
 
@@ -132,14 +133,14 @@ void fragment() {
 	float river_mask = cs.b * in_bounds * smoothstep(1.2, -0.3, sdf_m);
 	float land_mask = cs.a * in_bounds;
 
-	// Fine painterly wind-rippled water normals
-	float eps = 0.08;
+	// Silky painterly wind-rippled water normals (smooth warm shimmer, ZERO crinkled foil glare!)
+	float eps = 0.14;
 	float h0 = wind_ripple(wp_xz, t, river_mask);
 	float hx = wind_ripple(wp_xz + vec2(eps, 0.0), t, river_mask);
 	float hz = wind_ripple(wp_xz + vec2(0.0, eps), t, river_mask);
-	vec3 ripple_nrm = normalize(vec3((h0 - hx) * 0.24 / eps, 1.0, (h0 - hz) * 0.24 / eps));
+	vec3 ripple_nrm = normalize(vec3((h0 - hx) * 0.16 / eps, 1.0, (h0 - hz) * 0.16 / eps));
 	NORMAL_MAP = vec3(ripple_nrm.x * 0.5 + 0.5, ripple_nrm.z * 0.5 + 0.5, ripple_nrm.y * 0.5 + 0.5);
-	NORMAL_MAP_DEPTH = mix(0.36, 0.52, river_mask);
+	NORMAL_MAP_DEPTH = mix(0.16, 0.28, river_mask);
 
 	// Painterly Watercolor Wash across the ocean
 	float wash = fbm_soft(wp_xz * 0.065 + vec2(t * 0.012, -t * 0.009));
@@ -176,21 +177,28 @@ void fragment() {
 		water_col += vec3(0.24, 0.56, 0.52) * caust * shallow_caust_zone * caustics_intensity * mix(0.32, 0.10, night_shimmer);
 	}
 
-	// Delicate organic coastal foam
-	float foam_noise = fbm_soft(wp_xz * 1.85 + vec2(t * 0.16, -t * 0.14));
-	float fine_lace = vnoise(wp_xz * 5.2 - vec2(t * 0.24, t * 0.18));
-	float shore_contact = smoothstep(0.22, 0.02, water_depth_m + (foam_noise - 0.5) * 0.14) * in_bounds * (1.0 - open_sea_t);
-	float delicate_foam = shore_contact * smoothstep(0.32, 0.74, foam_noise * 0.65 + fine_lace * 0.45) * 0.68;
+	// Crisp dual-band animated storybook shoreline surf foam (guarded so open ocean skips 4 vnoise taps!)
+	float delicate_foam = 0.0;
+	float subtle_lap = 0.0;
+	if (open_sea_t < 0.98 && in_bounds > 0.01) {
+		float foam_noise = fbm_soft(wp_xz * 1.45 + vec2(t * 0.14, -t * 0.12));
+		float fine_lace = vnoise(wp_xz * 4.2 - vec2(t * 0.20, t * 0.15));
+		float shore_contact = smoothstep(0.28, 0.02, water_depth_m + (foam_noise - 0.5) * 0.16) * in_bounds * (1.0 - open_sea_t);
+		delicate_foam = shore_contact * smoothstep(0.26, 0.68, foam_noise * 0.65 + fine_lace * 0.45) * 0.85;
 
-	float lap_wave = sin((sdf_m + (foam_noise - 0.5) * 0.85) * 4.2 - t * 1.25);
-	float lap_fade = smoothstep(1.15, 0.15, sdf_m) * smoothstep(-0.08, 0.18, sdf_m) * (1.0 - open_sea_t);
-	float subtle_lap = smoothstep(0.84, 0.96, lap_wave) * smoothstep(0.45, 0.78, fine_lace) * lap_fade * 0.34;
+		float lap_wave = sin((sdf_m + (foam_noise - 0.5) * 0.85) * 3.8 - t * 1.15);
+		float lap_fade = smoothstep(1.35, 0.14, sdf_m) * smoothstep(-0.08, 0.18, sdf_m) * (1.0 - open_sea_t);
+		subtle_lap = smoothstep(0.76, 0.94, lap_wave) * smoothstep(0.40, 0.74, fine_lace) * lap_fade * 0.52;
+	}
 
-	// Animated Flow-Map River Currents (directional downstream silk streaks & rapids foam, #124-5)
-	vec2 river_flow_dir = vec2(0.22 * sin(wp_xz.y * 0.18), 1.0);
-	float flow_a = flow_map_noise(wp_xz * vec2(3.6, 1.4), river_flow_dir, t * 1.35);
-	float flow_b = flow_map_noise(wp_xz * vec2(6.2, 2.2) + vec2(2.1, -3.4), river_flow_dir, t * 1.85);
-	float river_streak = river_mask * smoothstep(0.62, 0.88, flow_a * 0.62 + flow_b * 0.38) * mix(0.48, 0.16, night_shimmer);
+	// Animated Flow-Map River Currents (guarded so open ocean skips 4 vnoise taps!)
+	float river_streak = 0.0;
+	if (river_mask > 0.01) {
+		vec2 river_flow_dir = vec2(0.22 * sin(wp_xz.y * 0.18), 1.0);
+		float flow_a = flow_map_noise(wp_xz * vec2(3.6, 1.4), river_flow_dir, t * 1.35);
+		float flow_b = flow_map_noise(wp_xz * vec2(6.2, 2.2) + vec2(2.1, -3.4), river_flow_dir, t * 1.85);
+		river_streak = river_mask * smoothstep(0.62, 0.88, flow_a * 0.62 + flow_b * 0.38) * mix(0.48, 0.16, night_shimmer);
+	}
 
 	float total_foam = clamp(max(max(delicate_foam, subtle_lap), river_streak), 0.0, 0.78);
 
@@ -225,8 +233,8 @@ void fragment() {
 
 	ALBEDO = final_col;
 	EMISSION = effective_foam * total_foam * mix(0.03, 0.005, night_shimmer) + night_emit;
-	float base_rough = mix(0.085, 0.26, night_shimmer * (0.50 + 0.50 * inland_water));
-	ROUGHNESS = mix(base_rough, 0.62, total_foam);
+	float base_rough = mix(0.24, 0.36, night_shimmer * (0.50 + 0.50 * inland_water));
+	ROUGHNESS = mix(base_rough, 0.66, total_foam);
 	METALLIC = 0.0;
-	SPECULAR = mix(mix(0.76, 0.96, fresnel), 0.20, night_shimmer * (0.55 + 0.45 * inland_water));
+	SPECULAR = mix(mix(0.34, 0.58, fresnel), 0.18, night_shimmer * (0.55 + 0.45 * inland_water));
 }
