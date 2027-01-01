@@ -92,10 +92,11 @@ void fragment() {
 	float snow_mask = 0.0;
 
 	if (geology_mode == 0) {
-		vec3 rock_crevice = mix(vec3(0.082, 0.090, 0.112), vec3(0.095, 0.078, 0.175), exoplanet_mix);
-		vec3 rock_mid     = mix(vec3(0.242, 0.224, 0.208), vec3(0.225, 0.195, 0.320), exoplanet_mix);
-		vec3 rock_sunlit  = mix(vec3(0.435, 0.398, 0.352), vec3(0.385, 0.345, 0.485), exoplanet_mix);
-		vec3 rock_umber   = mix(vec3(0.305, 0.242, 0.195), vec3(0.285, 0.215, 0.355), exoplanet_mix);
+		// Civ 7 / Humankind warm earthy granite & sunlit ochre crags (selective snowcaps ONLY on upper summits!)
+		vec3 rock_crevice = mix(vec3(0.115, 0.098, 0.088), vec3(0.095, 0.078, 0.175), exoplanet_mix);
+		vec3 rock_mid     = mix(vec3(0.365, 0.305, 0.245), vec3(0.225, 0.195, 0.320), exoplanet_mix);
+		vec3 rock_sunlit  = mix(vec3(0.625, 0.525, 0.405), vec3(0.385, 0.345, 0.485), exoplanet_mix);
+		vec3 rock_umber   = mix(vec3(0.475, 0.335, 0.215), vec3(0.285, 0.215, 0.355), exoplanet_mix);
 		rock_crevice = mix(rock_crevice, vec3(0.16, 0.07, 0.05), mars_mix);
 		rock_mid     = mix(rock_mid, vec3(0.42, 0.18, 0.10), mars_mix);
 		rock_sunlit  = mix(rock_sunlit, vec3(0.68, 0.36, 0.19), mars_mix);
@@ -107,17 +108,17 @@ void fragment() {
 		float granite_grain = fbm(side_uv * vec2(2.6, 1.4) + vec2(macro_wash * 2.1, -macro_wash * 1.3));
 		float facet_contrast = clamp(diag_flute_a * 0.38 + diag_flute_b * 0.26 + v_vcol.a * 0.22 + v_vcol.r * 0.24 - (1.0 - vert_gully) * 0.22, 0.0, 1.0);
 
-		vec3 rock_col = mix(rock_crevice, rock_mid, smoothstep(0.14, 0.56, facet_contrast));
-		rock_col = mix(rock_col, rock_sunlit, smoothstep(0.54, 0.90, facet_contrast));
-		rock_col = mix(rock_col, rock_umber, smoothstep(0.45, 0.78, granite_grain) * steep * 0.32);
-		rock_col *= mix(0.74, 1.06, smoothstep(0.08, 0.72, vert_gully));
+		vec3 rock_col = mix(rock_crevice, rock_mid, smoothstep(0.12, 0.54, facet_contrast));
+		rock_col = mix(rock_col, rock_sunlit, smoothstep(0.52, 0.88, facet_contrast));
+		rock_col = mix(rock_col, rock_umber, smoothstep(0.40, 0.76, granite_grain) * steep * 0.42);
+		rock_col *= mix(0.70, 1.08, smoothstep(0.08, 0.72, vert_gully));
 
-		float snow_lo = max(0.35, 1.8 + season_snow_shift);
-		float snow_hi = max(snow_lo + 1.4, 4.6 + season_snow_shift);
-		float gully_snow = (1.0 - v_vcol.r) * smoothstep(0.36, 0.66, up) * smoothstep(snow_lo, snow_hi, wp.y) * 0.42;
+		float snow_lo = max(1.2, 3.35 + season_snow_shift);
+		float snow_hi = max(snow_lo + 1.6, 6.20 + season_snow_shift);
+		float gully_snow = (1.0 - v_vcol.r) * smoothstep(0.42, 0.72, up) * smoothstep(snow_lo, snow_hi, wp.y) * 0.38;
 		float snow_ledge = clamp(
-			smoothstep(0.46, 0.74, up) * smoothstep(snow_lo, snow_hi, wp.y) * 1.15
-			+ v_vcol.g * smoothstep(0.36, 0.68, up) * 0.58
+			smoothstep(0.52, 0.78, up) * smoothstep(snow_lo, snow_hi, wp.y) * 1.05
+			+ v_vcol.g * smoothstep(0.45, 0.74, up) * smoothstep(snow_lo - 0.4, snow_hi, wp.y) * 0.52
 			+ gully_snow
 			+ season_frost_mix * smoothstep(0.42, 0.76, up) * 0.40
 			- steep * 0.52,

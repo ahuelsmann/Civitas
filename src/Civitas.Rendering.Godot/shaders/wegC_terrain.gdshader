@@ -289,12 +289,12 @@ void fragment() {
 		albedo += s_col * w_snow;
 		rough  += mix(0.48, 0.74, mars_mix) * w_snow;
 	}
-	// 5. Golden Sand / Warm Ochre-Terracotta Sahara Erg (vivid sunlit dunes — ZERO washed-out grey-beige!)
+	// 5. Warm Peachy-Terracotta Sahara & Arabia Dunes (Civ 7 / Humankind sunlit desert glow!)
 	if (w_sand > 0.005) {
 		float dune_drift = fbm_soft(wp_xz * 0.28 + stroke_warp * 0.45 + vec2(4.2, -3.1));
 		float sand_ripple = 0.5 + 0.5 * sin(wp_xz.x * 2.1 + wp_xz.y * 1.2 + dune_drift * 5.2);
-		vec3 sand_a = mix(vec3(0.680, 0.425, 0.185), vec3(0.520, 0.245, 0.265), exoplanet_mix);
-		vec3 sand_b = mix(vec3(0.935, 0.745, 0.405), vec3(0.785, 0.465, 0.415), exoplanet_mix);
+		vec3 sand_a = mix(vec3(0.765, 0.465, 0.225), vec3(0.520, 0.245, 0.265), exoplanet_mix);
+		vec3 sand_b = mix(vec3(0.965, 0.775, 0.455), vec3(0.785, 0.465, 0.415), exoplanet_mix);
 		sand_a = mix(sand_a, vec3(0.465, 0.185, 0.092), mars_mix);
 		sand_b = mix(sand_b, vec3(0.765, 0.385, 0.195), mars_mix);
 		vec3 sand_col = mix(sand_a, sand_b, dune_drift * 0.32 + wash_field * 0.52 + sand_ripple * 0.16) * (0.93 + 0.14 * granulation) * pigment_wash;

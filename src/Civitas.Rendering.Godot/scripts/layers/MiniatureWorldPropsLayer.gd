@@ -1006,6 +1006,24 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 	for tile in loader.tiles:
 		var biome: String = tile["biome"]
 		if biome == "ocean":
+			# Humankind-style floating Arctic Sea-Ice Floes & Icebergs along far-northern polar waters!
+			var r_ice: int = int(tile["r"])
+			var q_ice: int = int(tile["q"])
+			if is_mega and r_ice >= 2 and r_ice <= 10 and ((q_ice * 7 + r_ice * 13) % 11 == 0):
+				var ix := float(tile["cx"])
+				var iz := float(tile["cz"])
+				var s_ice := _glb_norm_scale(loader, "biome-glacier-spire", 1.0)
+				if rng.randf() < 0.35:
+					# Sculpted floating Arctic Iceberg
+					var sc_b := rng.randf_range(0.75, 1.35) * s_ice
+					_queue_prop("glacier_spire", "biome-glacier-spire", _make_xform(Vector3(ix, WATER_Y - 0.14, iz), rng.randf_range(0.0, TAU), Vector3(sc_b * 1.15, sc_b * 0.72, sc_b * 1.15)))
+				else:
+					# Wide flat drifting sea-ice floe cluster
+					for _fl in range(3):
+						var fx := ix + rng.randf_range(-1.8, 1.8)
+						var fz := iz + rng.randf_range(-1.8, 1.8)
+						var sc_f := rng.randf_range(0.55, 1.05) * s_ice
+						_queue_prop("glacier_spire", "biome-glacier-spire", _make_xform(Vector3(fx, WATER_Y - 0.08, fz), rng.randf_range(0.0, TAU), Vector3(sc_f * 1.65, sc_f * 0.12, sc_f * 1.45)))
 			continue
 		var cx := float(tile["cx"])
 		var cz := float(tile["cz"])
@@ -1940,18 +1958,43 @@ func _populate_feathered_wheat(rng: RandomNumberGenerator, loader: BlueprintLoad
 
 
 func _populate_feathered_meadow(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
-	# Calm, serene pastures: leave ~55% of meadow hexes as pure sweeping green grass,
-	# and group flowers into gentle small natural clusters rather than confetti scatter!
-	if rng.randf() < 0.55:
-		return
+	# Civ 7 / Humankind "Mehr Liebe im Kleinen": living meadows with mossy field boulders, lone character trees & wildflower clusters!
 	var s_fa := _glb_norm_scale(loader, "biome-wildflower-a", 1.0)
 	var s_fb := _glb_norm_scale(loader, "biome-wildflower-b", 1.0)
+	var s_rock := _glb_norm_scale(loader, "biome-coast-rocks-01", 1.0)
+	var s_oak := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
+
+	# 1. Occasional lone character tree on meadow edge (breaks up flat open plains like Civ 7!)
+	if rng.randf() < 0.36:
+		var t_ang := rng.randf_range(0.0, TAU)
+		var t_rad := rng.randf_range(1.25, 2.25)
+		var tx := cx + cos(t_ang) * t_rad
+		var tz := cz + sin(t_ang) * t_rad
+		var ty := loader.terrain_height(tx, tz)
+		if ty > 0.18 and loader.distance_to_river(tx, tz) >= 0.85:
+			var sc := rng.randf_range(0.88, 1.38) * s_oak
+			var is_b := rng.randf() < 0.35
+			_queue_prop("birch_0" if is_b else "oak_0", "biome-oak-tree-a", _make_xform(Vector3(tx, ty - 0.12 - _slope_sink(loader, tx, tz, 0.30), tz), rng.randf_range(0.0, TAU), Vector3.ONE * sc), {"leaf": _mat_cache["birch_leaf" if is_b else "oak_leaf"], "bark": _mat_cache["bark_birch" if is_b else "bark_oak"]})
+
+	# 2. Tactile mossy field boulders (culled smoothly at distance via 6x3 chunks!)
+	if rng.randf() < 0.44:
+		var r_ang := rng.randf_range(0.0, TAU)
+		var r_rad := rng.randf_range(0.35, 1.85)
+		var rx := cx + cos(r_ang) * r_rad
+		var rz := cz + sin(r_ang) * r_rad
+		var ry := loader.terrain_height(rx, rz)
+		if ry > 0.16 and loader.distance_to_river(rx, rz) >= 0.75:
+			var rsc := rng.randf_range(0.24, 0.46) * s_rock
+			_queue_prop("boulder_meadow", "biome-coast-rocks-01", _make_xform(Vector3(rx, ry - 0.08, rz), rng.randf_range(0.0, TAU), Vector3(rsc * 1.2, rsc * 0.78, rsc)))
+
+	if rng.randf() < 0.28:
+		return
 	var cluster_ang := rng.randf_range(0.0, TAU)
 	var cluster_r := rng.randf_range(0.25, 1.45)
 	var cl_x := cx + cos(cluster_ang) * cluster_r
 	var cl_z := cz + sin(cluster_ang) * cluster_r
-	var use_warm := rng.randf() < 0.55
-	var n_flowers := mini(count, 4)
+	var use_warm := rng.randf() < 0.58
+	var n_flowers := mini(maxi(count, 5), 7)
 	for i in range(n_flowers):
 		var ang := rng.randf_range(0.0, TAU)
 		var rad := rng.randf_range(0.08, 0.58)

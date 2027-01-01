@@ -724,6 +724,12 @@ func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
 	_zoom_anchor_ray_dir = ray_dir
 	_zoom_anchor_plane_y = plane_y
 
+	# Dynamic Civ 7 / Humankind "Weite" pitch curve: glides smoothly down to a sweeping 33° horizon vista
+	# at close-up zoom, and rises to a clean 58° strategic globe view at high overview!
+	var zoom_frac := clampf((new_dist - _min_dist) / maxf(_max_dist - _min_dist, 1.0), 0.0, 1.0)
+	var ideal_pitch := lerpf(0.56, 1.02, pow(zoom_frac, 0.65))
+	_target_pitch = lerpf(_target_pitch, ideal_pitch, 0.28)
+
 	var cos_p := cos(_target_pitch)
 	var offset_dir := Vector3(sin(_target_yaw) * cos_p, sin(_target_pitch), cos(_target_yaw) * cos_p)
 	var t_new := (plane_y - (_target_focus.y + offset_dir.y * new_dist)) / ray_dir.y

@@ -869,6 +869,37 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			best_t["resource"] = str(wr[2])
 			placed_coords.append(Vector2(float(best_t.get("cx", 0.0)), float(best_t.get("cz", 0.0))))
 
+	# Iconic Real-World Natural Landmarks: Volcanic Calderas (Iceland, Etna/Sicily, Fuji/Japan, Krakatoa, Cotopaxi, St. Helens)
+	# and Coral Reef Atolls (Great Barrier Reef, Caribbean, Red Sea) for "Mehr Liebe im Großen"!
+	var natural_wonders := [
+		[-19.0, 64.5, "volcanicCaldera"],  # Iceland Volcano
+		[15.0, 37.7, "volcanicCaldera"],   # Mount Etna (Sicily)
+		[138.7, 35.4, "volcanicCaldera"],  # Mount Fuji (Japan)
+		[105.4, -6.1, "volcanicCaldera"],  # Krakatoa (Indonesia)
+		[-78.4, -0.7, "volcanicCaldera"],  # Cotopaxi (Andes)
+		[-122.2, 46.2, "volcanicCaldera"], # Mount St. Helens (US NW)
+		[147.0, -18.5, "coralReefAtoll"],  # Great Barrier Reef
+		[-76.5, 22.5, "coralReefAtoll"],   # Bahamas / Caribbean Atoll
+	]
+	for nw in natural_wonders:
+		var uv_nw := _geo_uv(float(nw[0]), float(nw[1]))
+		var nwx := min_x + uv_nw.x * span_x
+		var nwz := min_z + uv_nw.y * span_z
+		var best_nw: Dictionary = {}
+		var best_nd := 1e9
+		var want_land: bool = str(nw[2]) == "volcanicCaldera"
+		for tile in loader.tiles:
+			var is_land := str(tile.get("biome", "ocean")) != "ocean"
+			if want_land and not is_land:
+				continue
+			var d := Vector2(float(tile.get("cx", 0.0)) - nwx, float(tile.get("cz", 0.0)) - nwz).length()
+			if d < best_nd:
+				best_nd = d
+				best_nw = tile
+		if not best_nw.is_empty():
+			best_nw["biome"] = str(nw[2])
+			best_nw["is_forest"] = false
+
 	_sync_tile_labels(loader)
 	var elapsed_ms := Time.get_ticks_msec() - t0
 	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (144x144)" % elapsed_ms)
@@ -1240,6 +1271,37 @@ static func generate_mars_calm(loader: RefCounted) -> Dictionary:
 		if not best_t.is_empty():
 			best_t["resource"] = str(mr[2])
 
+	# Iconic Real-World Natural Landmarks: Volcanic Calderas (Iceland, Etna/Sicily, Fuji/Japan, Krakatoa, Cotopaxi, St. Helens)
+	# and Coral Reef Atolls (Great Barrier Reef, Caribbean, Red Sea) for "Mehr Liebe im Großen"!
+	var natural_wonders := [
+		[-19.0, 64.5, "volcanicCaldera"],  # Iceland Volcano
+		[15.0, 37.7, "volcanicCaldera"],   # Mount Etna (Sicily)
+		[138.7, 35.4, "volcanicCaldera"],  # Mount Fuji (Japan)
+		[105.4, -6.1, "volcanicCaldera"],  # Krakatoa (Indonesia)
+		[-78.4, -0.7, "volcanicCaldera"],  # Cotopaxi (Andes)
+		[-122.2, 46.2, "volcanicCaldera"], # Mount St. Helens (US NW)
+		[147.0, -18.5, "coralReefAtoll"],  # Great Barrier Reef
+		[-76.5, 22.5, "coralReefAtoll"],   # Bahamas / Caribbean Atoll
+	]
+	for nw in natural_wonders:
+		var uv_nw := _geo_uv(float(nw[0]), float(nw[1]))
+		var nwx := min_x + uv_nw.x * span_x
+		var nwz := min_z + uv_nw.y * span_z
+		var best_nw: Dictionary = {}
+		var best_nd := 1e9
+		var want_land: bool = str(nw[2]) == "volcanicCaldera"
+		for tile in loader.tiles:
+			var is_land := str(tile.get("biome", "ocean")) != "ocean"
+			if want_land and not is_land:
+				continue
+			var d := Vector2(float(tile.get("cx", 0.0)) - nwx, float(tile.get("cz", 0.0)) - nwz).length()
+			if d < best_nd:
+				best_nd = d
+				best_nw = tile
+		if not best_nw.is_empty():
+			best_nw["biome"] = str(nw[2])
+			best_nw["is_forest"] = false
+
 	_sync_tile_labels(loader)
 	var elapsed_ms := Time.get_ticks_msec() - t0
 	print("[Civitas3] Calm Simplified 3D Mars generated in %d ms (136x136)" % elapsed_ms)
@@ -1483,6 +1545,37 @@ static func generate_unique_moon_or_rocky(loader: RefCounted, body_id: String, v
 		if not best_t.is_empty():
 			best_t["resource"] = str(res_pool[r_idx])
 			placed_pts.append(Vector2(float(best_t.get("cx", 0.0)), float(best_t.get("cz", 0.0))))
+
+	# Iconic Real-World Natural Landmarks: Volcanic Calderas (Iceland, Etna/Sicily, Fuji/Japan, Krakatoa, Cotopaxi, St. Helens)
+	# and Coral Reef Atolls (Great Barrier Reef, Caribbean, Red Sea) for "Mehr Liebe im Großen"!
+	var natural_wonders := [
+		[-19.0, 64.5, "volcanicCaldera"],  # Iceland Volcano
+		[15.0, 37.7, "volcanicCaldera"],   # Mount Etna (Sicily)
+		[138.7, 35.4, "volcanicCaldera"],  # Mount Fuji (Japan)
+		[105.4, -6.1, "volcanicCaldera"],  # Krakatoa (Indonesia)
+		[-78.4, -0.7, "volcanicCaldera"],  # Cotopaxi (Andes)
+		[-122.2, 46.2, "volcanicCaldera"], # Mount St. Helens (US NW)
+		[147.0, -18.5, "coralReefAtoll"],  # Great Barrier Reef
+		[-76.5, 22.5, "coralReefAtoll"],   # Bahamas / Caribbean Atoll
+	]
+	for nw in natural_wonders:
+		var uv_nw := _geo_uv(float(nw[0]), float(nw[1]))
+		var nwx := min_x + uv_nw.x * span_x
+		var nwz := min_z + uv_nw.y * span_z
+		var best_nw: Dictionary = {}
+		var best_nd := 1e9
+		var want_land: bool = str(nw[2]) == "volcanicCaldera"
+		for tile in loader.tiles:
+			var is_land := str(tile.get("biome", "ocean")) != "ocean"
+			if want_land and not is_land:
+				continue
+			var d := Vector2(float(tile.get("cx", 0.0)) - nwx, float(tile.get("cz", 0.0)) - nwz).length()
+			if d < best_nd:
+				best_nd = d
+				best_nw = tile
+		if not best_nw.is_empty():
+			best_nw["biome"] = str(nw[2])
+			best_nw["is_forest"] = false
 
 	_sync_tile_labels(loader)
 	var elapsed_ms := Time.get_ticks_msec() - t0
