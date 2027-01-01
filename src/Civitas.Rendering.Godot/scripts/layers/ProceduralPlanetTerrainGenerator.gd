@@ -505,15 +505,17 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 					raw_hill = lerpf(raw_hill, 0.78 + terraced * 1.18, 0.42)
 				h = raw_hill
 
-				# Sleek, iconic, majestic Mountain Spines (1-2 hexes wide — framed by lush green foothills, NEVER thick walls!)
-				var rockies := _geo_ridge(lon, lat, -118.0, 55.0, -106.0, 35.0, 2.0)
-				var andes := _geo_ridge(lon, lat, -75.0, 3.0, -70.0, -46.0, 1.6)
-				var alps := _geo_ridge(lon, lat, 7.2, 46.1, 14.0, 46.6, 1.3)
-				var himalayas := _geo_ridge(lon, lat, 74.0, 35.0, 95.0, 28.5, 2.8)
-				var urals := _geo_ridge(lon, lat, 59.0, 64.0, 59.0, 51.0, 1.8)
-				var ethiopia := _geo_ridge(lon, lat, 37.5, 11.5, 39.8, 5.5, 2.2)
-				var atlas := _geo_ridge(lon, lat, -8.0, 31.0, 8.0, 35.0, 2.8)
-				var appalachians := _geo_ridge(lon, lat, -84.0, 34.0, -72.0, 44.0, 3.4)
+				# Sleek, iconic, organically curved Mountain Spines (domain-warped so ZERO straight ruler stripes!)
+				var m_lon := lon + (n_hills - 0.5) * 6.5
+				var m_lat := lat + (n_macro_h - 0.5) * 5.0
+				var rockies := _geo_ridge(m_lon, m_lat, -120.0, 56.0, -105.0, 33.0, 2.2)
+				var andes := _geo_ridge(m_lon, m_lat, -76.0, 4.0, -70.0, -47.0, 1.7)
+				var alps := _geo_ridge(m_lon, m_lat, 6.8, 46.0, 14.5, 46.8, 1.4)
+				var himalayas := _geo_ridge(m_lon, m_lat, 73.0, 35.5, 96.0, 28.0, 2.6)
+				var urals := _geo_ridge(m_lon, m_lat, 59.0, 65.0, 59.0, 50.0, 1.9)
+				var ethiopia := _geo_ridge(m_lon, m_lat, 37.5, 11.5, 39.8, 5.5, 2.2)
+				var atlas := _geo_ridge(m_lon, m_lat, -8.0, 31.0, 8.0, 35.0, 2.8)
+				var appalachians := _geo_ridge(m_lon, m_lat, -84.0, 34.0, -72.0, 44.0, 3.4)
 				mtn_boost = maxf(maxf(maxf(rockies, andes), maxf(alps, himalayas)), maxf(urals * 0.50, ethiopia * 0.62))
 				# Carve natural green mountain passes & alpine valleys between peaks (NEVER a solid grey brick wall!)
 				var pass_mod := lerpf(0.32, 1.15, n_ridge)
@@ -544,17 +546,18 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				if min_riv < 2.2:
 					river_bank = 1.0 - smoothstep(0.65, 2.2, min_riv)
 
-				# Exact Geographic Climate Zones with Organic Borders (ZERO straight ruler lines!)
-				var polar_lat := 69.5 + (n_hills - 0.5) * 8.0
-				if lat > polar_lat or (lon > -66.0 and lon < -18.0 and lat > 60.0):
+				# Exact Geographic Climate Zones with Organic Domain-Warped Borders (ZERO rectangles or straight ruler lines!)
+				var w_lat := lat + (n_hills - 0.5) * 11.0 + (n_macro_h - 0.5) * 7.5
+				var w_lon := lon + (n_macro_h - 0.5) * 12.0 - (n_hills - 0.5) * 8.0
+				if w_lat > 71.0 or (lon > -66.0 and lon < -18.0 and w_lat > 63.5):
 					is_polar = true
-				elif _is_geo_desert(lon, lat, n_hills) and river_bank < 0.35:
+				elif _is_geo_desert(w_lon, w_lat, n_hills) and river_bank < 0.35:
 					is_desert = true
 					# Sculpted golden sandstone mesas & dune undulations in deserts!
 					h += (n_ridge * 0.42 + sin(u * 64.0 + n_hills * 4.0) * 0.06) * smooth_inland
-				elif _is_geo_jungle(lon, lat, n_hills):
+				elif _is_geo_jungle(w_lon, w_lat, n_hills):
 					is_jungle = true
-				elif lat > 55.0 + (n_hills - 0.5) * 6.5:
+				elif w_lat > 55.5:
 					is_taiga = true
 			else:
 				h = maxf(-3.6, land * 58.0 - 0.16)
@@ -583,16 +586,20 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			if h < 0.0:
 				w_sand = 0.72
 				w_pebble = 0.28
-			elif is_polar or h > 2.85:
-				w_snow = 0.86
-				w_rock = 0.14
+			elif is_polar:
+				w_snow = 0.84
+				w_rock = 0.16
+			elif h > 3.55:
+				# High summit rock with only selective summit snow (NO white toothpaste stripes along mountain chains!)
+				w_rock = 0.68
+				w_snow = 0.32
 			elif is_desert:
 				w_sand = 0.88
 				w_wheat = 0.12
-			elif h > 2.15:
-				w_rock = 0.72
-				w_grass = 0.20
-				w_forest = 0.08
+			elif h > 1.95:
+				w_rock = 0.66
+				w_forest = 0.22
+				w_grass = 0.12
 			elif river_bank > 0.32:
 				# Lush emerald fertile river valleys (especially vivid along the Nile, Amazon & Danube!)
 				w_grass = 0.62
@@ -666,36 +673,40 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		tile["prop_rules"] = []
 		tile["resource"] = "none"
 
+		var t_w_lat := lat + (n_h - 0.5) * 11.0 + (n_reg - 0.5) * 7.5
+		var t_w_lon := lon + (n_reg - 0.5) * 12.0 - (n_h - 0.5) * 8.0
 		if th < -0.04:
 			tile["biome"] = "ocean"
 			tile["elevation"] = "l0Ocean"
 			tile["is_forest"] = false
-		elif th > 2.95:
+		elif th > 2.75:
 			tile["biome"] = "alpineMountain"
 			tile["elevation"] = "l3Alpine"
 			tile["is_forest"] = false
-		elif lat > 69.5 + (n_h - 0.5) * 8.0 or (lon > -66.0 and lon < -18.0 and lat > 60.0):
+		elif t_w_lat > 71.0 or (lon > -66.0 and lon < -18.0 and t_w_lat > 63.5):
 			tile["biome"] = "snowGlacier"
 			tile["elevation"] = "l2Highland"
 			tile["is_forest"] = false
-		elif _is_geo_desert(lon, lat, n_h) and nile_tile_d > 3.6:
+		elif _is_geo_desert(t_w_lon, t_w_lat, n_h) and nile_tile_d > 3.6:
 			# Rich desert diversity (ZERO monotonous sand slabs!): dunes, oases, savanna fringes, rocky mesas & red canyons
 			var n_d2 := _fbm(u * 62.0 - 4.7, v * 52.0 + 3.9)
 			var q_d := int(tile.get("q", 0))
 			var r_d := int(tile.get("r", 0))
 			if n_reg > 0.72 and ((q_d * 7 + r_d * 13) % 13 == 0):
 				tile["biome"] = "desertOasis"
-			elif n_reg < 0.16:
+			elif n_reg < 0.22:
 				tile["biome"] = "redCanyon"
-			elif n_d2 > 0.74:
+			elif n_d2 > 0.68:
 				tile["biome"] = "acaciaSavanna"
-			elif n_d2 < 0.18:
+			elif n_d2 < 0.24:
 				tile["biome"] = "rockyMesa"
+			elif n_reg > 0.84 and n_d2 > 0.45:
+				tile["biome"] = "saltFlats"
 			else:
 				tile["biome"] = "desertDunes"
 			tile["elevation"] = "l1Lowland"
 			tile["is_forest"] = false
-		elif _is_geo_jungle(lon, lat, n_h):
+		elif _is_geo_jungle(t_w_lon, t_w_lat, n_h):
 			# Rich tropical diversity (ZERO green monoculture!): orchids, bamboo, mangroves, sunlit clearings, ponds & jungle
 			var n_j2 := _fbm(u * 64.0 + 3.1, v * 54.0 - 6.2)
 			if n_j2 > 0.84:
@@ -717,7 +728,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				tile["biome"] = "tropicalJungle"
 				tile["is_forest"] = true
 			tile["elevation"] = "l1Lowland"
-		elif lat > 52.0 + (n_h - 0.5) * 7.0:
+		elif t_w_lat > 55.5:
 			# Rich northern boreal diversity (ZERO grey pine monoculture!): birch, cedar, glacial lakes, misty moors, maples & taiga
 			var n_t2 := _fbm(u * 60.0 - 8.3, v * 48.0 + 5.1)
 			if n_t2 > 0.84:
@@ -1080,27 +1091,37 @@ static func _geo_river_dist(lon: float, lat: float, x0: float, y0: float, x1: fl
 
 
 static func _is_geo_desert(lon: float, lat: float, n_h: float) -> bool:
-	var w := (n_h - 0.5) * 6.0
-	# Sahara, Arabia, Gobi/Central Asia, Australian Outback, SW USA
-	if lon > -17.0 and lon < 37.0 and lat > 14.0 + w and lat < 31.0 + w:
+	# Organic elliptical desert basins (ZERO rectangular boxes or straight horizontal lines!)
+	var jit := (n_h - 0.5) * 0.28
+	# 1. Sahara (tilted natural ellipse from Mauritania to Egypt)
+	if Vector2((lon - 10.5) / 27.5, (lat - (22.5 + (lon - 10.0) * 0.08)) / 8.8).length() + jit < 1.0:
 		return true
-	if lon > 37.0 and lon < 62.0 and lat > 13.0 and lat < 33.0 + w:
+	# 2. Arabian & Iranian Desert
+	if Vector2((lon - 47.0) / 14.5, (lat - 23.0) / 9.5).length() + jit < 1.0:
 		return true
-	if lon > 116.0 and lon < 144.0 and lat > -31.0 and lat < -18.0 + w:
+	# 3. Gobi & Taklamakan (organic Central Asian arc — NEVER a rectangle!)
+	if Vector2((lon - 88.0) / 18.5, (lat - 41.5) / 5.2).length() + jit < 1.0:
 		return true
-	if lon > 64.0 and lon < 104.0 and lat > 37.0 and lat < 46.0 + w:
+	# 4. Australian Outback
+	if Vector2((lon - 131.0) / 14.0, (lat + 24.5) / 6.5).length() + jit < 1.0:
+		return true
+	# 5. Sonora / SW North America Desert
+	if Vector2((lon + 111.0) / 8.5, (lat - 31.5) / 6.0).length() + jit < 1.0:
 		return true
 	return false
 
 
 static func _is_geo_jungle(lon: float, lat: float, n_h: float) -> bool:
-	var w := (n_h - 0.5) * 5.0
-	# Amazon, Congo Basin, SE Asia & Indonesia
-	if lon > -78.0 and lon < -42.0 and lat > -14.0 + w and lat < 9.0:
+	# Organic elliptical rainforest basins (ZERO rectangular boxes!)
+	var jit := (n_h - 0.5) * 0.28
+	# 1. Amazon Basin
+	if Vector2((lon + 60.0) / 18.5, (lat + 2.5) / 11.5).length() + jit < 1.0:
 		return true
-	if lon > 8.0 and lon < 30.0 and lat > -7.0 + w and lat < 7.0 + w:
+	# 2. Congo & West African Rainforest
+	if Vector2((lon - 18.5) / 13.5, (lat - 0.5) / 7.5).length() + jit < 1.0:
 		return true
-	if lon > 92.0 and lon < 148.0 and lat > -10.0 and lat < 21.0 + w:
+	# 3. SE Asia & Indonesian Archipelago
+	if Vector2((lon - 114.0) / 26.0, (lat - 5.0) / 15.5).length() + jit < 1.0:
 		return true
 	return false
 
@@ -1110,8 +1131,8 @@ static func _build_real_world_polygons() -> Array:
 	var raw_polys := [
 		# North & Central America (Alaska -> Canada -> Hudson -> US East -> Florida -> Gulf -> Mexico -> Panama -> California)
 		[[-166,60],[-160,70],[-136,69],[-110,70],[-92,63],[-82,63],[-78,52],[-64,58],[-55,51],[-66,44],[-75,38],[-81,25],[-83,29],[-90,29],[-97,26],[-96,19],[-88,21],[-84,10],[-78,8],[-80,10],[-87,13],[-98,16],[-105,20],[-112,31],[-117,32],[-124,42],[-126,50],[-138,59],[-152,60]],
-		# Greenland
-		[[-44,60],[-22,70],[-18,81],[-42,82],[-66,77],[-54,67]],
+		# Greenland (authentic organic fjord-indented silhouette — NEVER a flat white triangle!)
+		[[-44,60],[-40,63],[-36,66],[-28,68],[-22,71],[-19,75],[-18,79],[-26,81],[-38,81],[-52,79],[-64,76],[-58,72],[-54,68],[-51,64],[-48,61]],
 		# Iceland
 		[[-24,64],[-14,64],[-14,66],[-24,66]],
 		# Cuba & Hispaniola
@@ -1201,6 +1222,14 @@ static func _eval_real_world_land(u: float, v: float) -> float:
 		var d_casp := Vector2((geo.x - 50.6) / 2.6, (geo.y - 42.2) / 5.2).length()
 		if d_casp < 1.0:
 			sd = minf(sd, -(1.0 - d_casp) * 0.025)
+	# Carve the North American Great Lakes (Superior, Michigan, Huron) for iconic real-world detail!
+	if sd > 0.0 and u > 0.18 and u < 0.30 and v > 0.28 and v < 0.44:
+		var geo_gl := _uv_to_geo(u, v)
+		var d_sup := Vector2((geo_gl.x + 87.5) / 3.6, (geo_gl.y - 47.4) / 1.5).length()
+		var d_mic := Vector2((geo_gl.x + 85.2) / 2.2, (geo_gl.y - 44.2) / 2.2).length()
+		var d_gl := minf(d_sup, d_mic)
+		if d_gl < 1.0:
+			sd = minf(sd, -(1.0 - d_gl) * 0.020)
 	return sd
 
 
