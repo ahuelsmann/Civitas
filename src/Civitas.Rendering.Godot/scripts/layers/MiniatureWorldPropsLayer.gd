@@ -413,6 +413,9 @@ func update(elapsed_time: float, is_day: bool = true) -> void:
 				x = pos.x
 				z = pos.y
 				yaw = float(ag["heading"])
+				var real_spd: float = float(ag.get("actual_speed", 0.0))
+				var move_ratio: float = clampf(real_spd / maxf(float(ag.get("move_speed", 0.3)) * 0.65, 0.06), 0.0, 1.0)
+				activity *= move_ratio
 				var gy := _loader_ref.terrain_height(x, z) if _loader_ref else float(ag["center"].y)
 				var a_slope := _sample_animal_slope(x, z, yaw, 0.28, 0.22)
 
@@ -763,7 +766,7 @@ func _find_clear_land_point(
 			continue
 		var clear_animals := true
 		for other in _spawned_land_animals:
-			var min_sep := animal_r + other.z + 1.10
+			var min_sep := animal_r + other.z + 5.20
 			var dx := px - other.x
 			var dz := pz - other.y
 			if dx * dx + dz * dz < min_sep * min_sep:
@@ -881,9 +884,9 @@ func _steer_and_resolve_land_agent(ag: Dictionary, peers: Array, self_idx: int, 
 		heading = wrapf(heading + clampf(angle_diff, -max_turn, max_turn), -PI, PI)
 
 	var prev_pos := pos
-	# Calm, realistic walking speed (0.55x) and only step forward smoothly once turned toward target
-	var align_factor := clampf(cos(wrapf(atan2(steer.x, steer.y) - heading, -PI, PI)), 0.15, 1.0)
-	var next_pos := pos + Vector2(sin(heading), cos(heading)) * (move_speed * 0.55 * align_factor) * dt
+	# Natural ground-matched walking speed (1.15x) so stride length matches real ground travel!
+	var align_factor := clampf(cos(wrapf(atan2(steer.x, steer.y) - heading, -PI, PI)), 0.0, 1.0)
+	var next_pos := pos + Vector2(sin(heading), cos(heading)) * (move_speed * 1.15 * align_factor) * dt
 
 	# 4. Hard post-step collision projection (mathematically guarantees ZERO clipping into trunks/rocks!)
 	var ncx := int(floorf(next_pos.x / OBSTACLE_CELL_SIZE))
@@ -914,6 +917,7 @@ func _steer_and_resolve_land_agent(ag: Dictionary, peers: Array, self_idx: int, 
 
 	ag["pos"] = next_pos
 	ag["heading"] = heading
+	ag["actual_speed"] = next_pos.distance_to(prev_pos) / maxf(dt, 0.001)
 
 
 func _validate_deep_water_circle(
@@ -3535,13 +3539,13 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 		var parts := _extract_glb_parts(loader, asset_id)
 		if parts.is_empty():
 			continue
-		var scale_boost: float = 1.45 if loader.tiles.size() >= 6000 else 1.0
+		var scale_boost: float = 1.25 if loader.tiles.size() >= 6000 else 1.0
 		var norm_s := _glb_norm_scale(loader, asset_id, float(spec["target_h"]) * scale_boost)
 		var biomes: Array = spec["biomes"]
 		var motion: String = spec["motion"]
-		var per_tile: int = int(spec["per_tile"])
+		var per_tile: int = 1
 		var base_max: int = int(spec["max_total"])
-		var max_total: int = mini(260, int(roundf(float(base_max) * 10.0))) if loader.tiles.size() >= 6000 else (mini(56, int(roundf(float(base_max) * 2.4))) if loader.tiles.size() >= 1500 else base_max)
+		var max_total: int = mini(96, int(roundf(float(base_max) * 4.0))) if loader.tiles.size() >= 6000 else (mini(42, int(roundf(float(base_max) * 1.8))) if loader.tiles.size() >= 1500 else base_max)
 		if motion == "crab_scuttle":
 			max_total = mini(max_total, 26) # Keep coastal crabs cute & rare (NEVER a crab invasion!)
 		var animal_r: float = float(spec["animal_r"])
@@ -3596,11 +3600,11 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 			for k in range(per_tile):
 				if agents.size() >= max_total:
 					break
-				# Strict calmer spacing: NEVER more than 2 land animals total on any single hex!
-				if motion != "dragonfly" and int(tile_animal_counts.get(qr, 0)) >= 2:
+				# Strict calm spacing: NEVER more than 1 land animal on any single hex!
+				if motion != "dragonfly" and int(tile_animal_counts.get(qr, 0)) >= 1:
 					break
 				var ph := rng.randf_range(0.0, TAU)
-				var gait_f := float(spec["gait_freq"]) * rng.randf_range(0.90, 1.12)
+				var gait_f := float(spec["gait_freq"]) * 0.68 * rng.randf_range(0.90, 1.12)
 				var cust_amp := rng.randf_range(0.88, 1.12)
 				var walk_dur := rng.randf_range(float(spec["walk_min"]), float(spec["walk_max"]))
 				var pause_dur := rng.randf_range(float(spec["pause_min"]), float(spec["pause_max"]))
