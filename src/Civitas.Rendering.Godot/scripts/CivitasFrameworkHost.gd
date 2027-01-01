@@ -3,6 +3,8 @@ extends Node3D
 signal startup_phase_changed(message: String)
 signal startup_finished(success: bool, message: String)
 
+const StartupFrameGate = preload("res://scripts/CivitasStartupFrameGate.gd")
+
 var use_startup_overlay := false
 var _startup_phase_started_usec: int
 var _startup_previous_phase := ""
@@ -322,6 +324,9 @@ func _ready() -> void:
 
 	_build_transition_overlay()
 
+	if use_startup_overlay:
+		await _warm_startup_layers()
+
 	_is_applying_history = true
 	if not _auto_quit and not _test_zoom_transitions:
 		_load_user_settings()
@@ -350,10 +355,7 @@ func _ready() -> void:
 	])
 
 	if use_startup_overlay:
-		await _startup_checkpoint("Grafik wird vorbereitet", "first-render")
-		# The actual scene materials, meshes and render state have now been attached.
-		# Let Forward+ render behind the startup canvas before accepting input.
-		await RenderingServer.frame_post_draw
+		await _warm_startup_view("Startansicht wird vorbereitet", "warm-start-view")
 		_log_startup_phase()
 		_last_usec = Time.get_ticks_usec()
 		set_process(true)
@@ -379,10 +381,27 @@ func _ready() -> void:
 		return
 
 
+func _warm_startup_layers() -> void:
+	_galaxy_layer.set_active(false)
+	_set_surface_active(true)
+	await _warm_startup_view("Oberfläche wird vorbereitet", "warm-surface")
+	_set_surface_active(false)
+	_galaxy_layer.set_active(true)
+	await _galaxy_layer.warm_startup_views(_active_system_id, _warm_startup_view)
+	_galaxy_layer.set_active(false)
+	_set_surface_active(true)
+
+
+func _warm_startup_view(message: String, phase: String) -> void:
+	await _startup_checkpoint(message, phase)
+	if not await StartupFrameGate.wait_for_pipeline_quiet(get_tree()):
+		print("[CivitasStartup] %s: no stable pipeline sample before timeout" % phase)
+
+
 func _startup_checkpoint(message: String, phase: String) -> void:
 	_log_startup_phase()
 	startup_phase_changed.emit(message)
-	await RenderingServer.frame_post_draw
+	await StartupFrameGate.wait_for_draw(get_tree())
 	_startup_previous_phase = phase
 	_startup_phase_started_usec = Time.get_ticks_usec()
 
@@ -391,12 +410,11 @@ func _log_startup_phase() -> void:
 	if _startup_previous_phase.is_empty():
 		return
 	var elapsed_ms := float(Time.get_ticks_usec() - _startup_phase_started_usec) / 1000.0
-	print("[CivitasStartup] %s: %.1f ms | pipelines mesh=%d surface=%d draw=%d | GPU memory=%.1f MiB" % [
+	var counts := StartupFrameGate.pipeline_counts()
+	print("[CivitasStartup] %s: %.1f ms | pipelines mesh=%d surface=%d draw=%d specialization=%d canvas=%d | GPU memory=%.1f MiB" % [
 		_startup_previous_phase,
 		elapsed_ms,
-		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
-		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)),
-		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)),
+		counts[0], counts[1], counts[2], counts[3], counts[4],
 		float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) / 1048576.0,
 	])
 
@@ -2647,7 +2665,7 @@ func _fail_hard_asset_gate(summary: String, failures: Array) -> void:
 	if _auto_quit:
 		get_tree().quit(1)
 	if use_startup_overlay:
-		startup_finished.emit(false, "Ein benötigter Spielinhalt konnte nicht geladen werden.")
+		startup_finished.emit(false, "Ein Spielinhalt konnte nicht geladen werden (%s)." % _startup_previous_phase)
 
 
 func _resolve_telemetry_path(capture_out_path: String) -> String:

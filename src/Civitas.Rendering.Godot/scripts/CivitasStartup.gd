@@ -1,5 +1,7 @@
 extends Node
 
+const StartupFrameGate = preload("res://scripts/CivitasStartupFrameGate.gd")
+
 const HOST_SCENE := "res://scenes/CivitasFrameworkHost.tscn"
 
 @onready var _overlay: CanvasLayer = $Loading
@@ -35,8 +37,10 @@ func _start() -> void:
 		return
 
 	# Draw the lightweight UI before starting scene I/O or instantiation.
-	await RenderingServer.frame_post_draw
-	print("[CivitasStartup] first loading frame: %.1f ms" % _elapsed_ms())
+	if await StartupFrameGate.wait_for_draw(get_tree()):
+		print("[CivitasStartup] first loading frame: %.1f ms" % _elapsed_ms())
+	else:
+		print("[CivitasStartup] no visible loading frame before timeout")
 	_phase.text = "Grafik wird vorbereitet"
 	var load_error := ResourceLoader.load_threaded_request(HOST_SCENE, "PackedScene")
 	if load_error != OK:
@@ -78,6 +82,9 @@ func _on_phase_changed(message: String) -> void:
 
 
 func _on_host_finished(success: bool, message: String) -> void:
+	if not _loading:
+		return
+	_loading = false
 	if not success:
 		_show_failure.call_deferred(message)
 		return

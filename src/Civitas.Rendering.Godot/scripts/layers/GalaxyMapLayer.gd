@@ -690,6 +690,45 @@ func get_mounted_system_id() -> String:
 	return _mounted_system_id
 
 
+func warm_startup_views(system_id: String, wait_for_render: Callable) -> void:
+	var focus := _current_focus
+	var distance := _current_dist
+	var pitch := _current_pitch
+	var mounted := _mounted_system_id
+	var scale_callback := on_space_scale_changed
+	on_space_scale_changed = Callable()
+
+	_current_dist = GALAXY_OVERVIEW_DIST
+	_current_pitch = 0.92
+	_sync_camera()
+	_step_embedded_system(0.0)
+	await wait_for_render.call("Galaxie wird vorbereitet", "warm-galaxy")
+
+	var system: Dictionary = get_system(system_id)
+	if system.is_empty() or str(system.get("spectralKind", "")) == "wormhole":
+		system = get_system("sol")
+	if not system.is_empty():
+		_mount_embedded_system(system)
+		_current_focus = Vector3(
+			clampf(float(system.get("galaxyX", 0.0)), -_pan_limit_x, _pan_limit_x),
+			0.0,
+			clampf(float(system.get("galaxyZ", 0.0)), -_pan_limit_z, _pan_limit_z)
+		)
+		_current_dist = SYSTEM_FOCUS_DIST
+		_current_pitch = 0.56
+		_sync_camera()
+		_step_embedded_system(0.0)
+		await wait_for_render.call("Planetensystem wird vorbereitet", "warm-system")
+
+	_current_focus = focus
+	_current_dist = distance
+	_current_pitch = pitch
+	_sync_camera()
+	_step_embedded_system(0.0)
+	_mounted_system_id = mounted
+	on_space_scale_changed = scale_callback
+
+
 func glide_to_system(system_id: String, instant: bool = false) -> void:
 	if not systems_by_id.has(system_id):
 		system_id = "sol"
