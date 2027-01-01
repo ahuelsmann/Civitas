@@ -127,6 +127,7 @@ func _init() -> void:
 	var moon_cases := [
 		{"name": "moon_crater_exo_titanium", "biome": "rockyMesa", "resource": "exo_titanium", "custom": false, "height": -0.25, "batch": "res_silver_vein", "asset": "res-silver-vein"},
 		{"name": "moon_crater_silver", "biome": "rockyMesa", "resource": "silver", "custom": false, "height": -0.25, "batch": "res_silver_vein", "asset": "res-silver-vein"},
+		{"name": "moon_crater_marble", "biome": "rockyMesa", "resource": "marble", "custom": false, "height": -0.25, "batch": "marble_rock", "asset": "biome-boulder-stylized-a"},
 	]
 
 	var failures: Array[String] = []

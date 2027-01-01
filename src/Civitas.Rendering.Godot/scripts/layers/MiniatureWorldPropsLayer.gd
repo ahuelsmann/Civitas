@@ -2109,8 +2109,9 @@ func _populate_gold_hill(rng: RandomNumberGenerator, loader: BlueprintLoader, cx
 func _populate_marble_outcrop(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
 	# Unmistakable gleaming white Carrara marble quarry cluster (readable from strategic zoom even without labels!)
 	var s_ba := _glb_norm_scale(loader, "biome-boulder-stylized-a", 1.0)
+	var allow_low := loader.is_mars() or loader.is_moon()
 	var base_y := loader.terrain_height(cx, cz)
-	if base_y >= 0.05:
+	if allow_low or base_y >= 0.05:
 		_queue_prop("marble_rock", "biome-boulder-stylized-a", _make_xform(Vector3(cx, base_y - 0.12 - _slope_sink(loader, cx, cz, 0.55), cz), rng.randf_range(0.0, TAU), Vector3(1.55, 1.35, 1.25) * s_ba), {"*": _mat_cache["marble_rock"]})
 	for i in range(8):
 		var ang := (float(i) / 8.0) * TAU + rng.randf_range(-0.22, 0.22)
@@ -2118,7 +2119,7 @@ func _populate_marble_outcrop(rng: RandomNumberGenerator, loader: BlueprintLoade
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		var py := loader.terrain_height(px, pz)
-		if py < 0.05:
+		if not allow_low and py < 0.05:
 			continue
 		var th := rng.randf_range(0.75, 1.08) if i < 3 else rng.randf_range(0.42, 0.68)
 		_queue_prop("marble_rock", "biome-boulder-stylized-a", _make_xform(Vector3(px, py - 0.14 - _slope_sink(loader, px, pz, 0.45), pz), rng.randf_range(0.0, TAU), Vector3(th * 1.25, th * 1.15, th * 0.95) * s_ba), {"*": _mat_cache["marble_rock"]})
