@@ -613,6 +613,25 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 					var peak_t := smoothstep(0.14, 0.92, mtn_boost)
 					h += peak_t * (2.15 + n_ridge * 0.95)
 
+				# #129 Step 2: Localized Ligurian Coast / Maritime Alps Landforms (valley + coastal ridge + terraced headland)
+				# Strictly bounded by smooth Gaussian envelope (ZERO global terrain alteration); shares exact hm -> terrain_height()!
+				var lig_env := exp(-pow((lon - 7.4) / 3.4, 2.0) - pow((lat - 44.3) / 1.55, 2.0))
+				if lig_env > 0.01:
+					# 1. Cohesive Ligurian coastal ridge sweeping behind the Gulf of Genoa & Côte d'Azur
+					var lig_ridge := _geo_ridge(lon, lat, 5.4, 44.0, 10.6, 44.7, 0.85)
+					# 2. Sheltered green coastal valley descending between the Maritime Alps & Provence hills
+					var lig_val_d := _geo_river_dist(lon, lat, 6.9, 45.2, 6.8, 43.3, 0.35)
+					var lig_valley := 1.0 - smoothstep(0.35, 1.35, lig_val_d)
+					# 3. Crisp stepped terraced coastal hillside behind the sandy beach
+					var bluff := smoothstep(0.012, 0.045, land) * (1.0 - smoothstep(0.065, 0.13, land))
+					var lig_delta := (lig_ridge * 0.92 + bluff * 0.38 - lig_valley * 0.48) * lig_env
+					h = maxf(0.22, h + lig_delta)
+					# Subtle terraced limestone ledge shaping on the Ligurian coastal slope
+					if lig_ridge > 0.25 and h > 0.85:
+						var lt := clampf((h - 0.85) / 1.35, 0.0, 1.0)
+						var lstep := (floorf(lt * 3.0) + smoothstep(0.25, 0.75, fposmod(lt * 3.0, 1.0))) / 3.0
+						h = lerpf(h, 0.85 + lstep * 1.35, 0.45 * lig_env)
+
 				# Gentle lush green river valleys (NO wide jagged trench cuts — crisp 3D spline river ribbons sit on top!)
 				var miss_d := _geo_river_dist(lon, lat, -93.0, 46.0, -90.0, 29.0, 1.8)
 				var amaz_d := _geo_river_dist(lon, lat, -73.0, -4.5, -49.0, -0.5, 2.1)
