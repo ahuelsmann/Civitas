@@ -43,6 +43,12 @@ const CAMERA_PRESETS_40X40 := {
 		"target": Vector3(10.0, 1.5, -74.0),
 		"fov": 35.5,
 	},
+	"liguria_mid": {
+		"label": "6b: #129 Liguria Mid — Genoa Bay Headlands, Coastal Valley & Sweeping Ridge",
+		"pos": Vector3(6.2, 18.0, -45.0),
+		"target": Vector3(10.1, 1.5, -74.0),
+		"fov": 35.0,
+	},
 	"liguria_close": {
 		"label": "7: #129 Liguria Close — Genoa Shoreline, Coastal Valley & Rising Ridge",
 		"pos": Vector3(8.5, 11.5, -55.0),
