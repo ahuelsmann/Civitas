@@ -608,7 +608,7 @@ func _build_top_bar() -> void:
 	_title_label = Label.new()
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title_label.add_theme_font_size_override("font_size", 16)
+	_title_label.add_theme_font_size_override("font_size", 18)
 	_ui2_top_center_pill.add_child(_title_label)
 
 	# 3. Top-Right Floating Instrument Cluster (Atmosphere, Lenses, Audio, Dev, Menu)
@@ -709,26 +709,26 @@ func _build_inspector_card() -> void:
 	_inspector_card.add_child(vbox)
 
 	_inspector_title = Label.new()
-	_inspector_title.add_theme_font_size_override("font_size", 19)
+	_inspector_title.add_theme_font_size_override("font_size", 21)
 	_inspector_title.add_theme_color_override("font_color", Color(0.46, 0.96, 0.92))
 	vbox.add_child(_inspector_title)
 
 	_inspector_subtitle = Label.new()
-	_inspector_subtitle.add_theme_font_size_override("font_size", 14)
+	_inspector_subtitle.add_theme_font_size_override("font_size", 16)
 	_inspector_subtitle.add_theme_color_override("font_color", Color(0.68, 0.84, 0.90))
 	_inspector_subtitle.visible = false
 	vbox.add_child(_inspector_subtitle)
 
 	_inspector_meta = Label.new()
 	_inspector_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_inspector_meta.add_theme_font_size_override("font_size", 15)
+	_inspector_meta.add_theme_font_size_override("font_size", 17)
 	_inspector_meta.add_theme_color_override("font_color", Color(0.88, 0.93, 0.97))
 	_inspector_meta.visible = false
 	vbox.add_child(_inspector_meta)
 
 	_inspector_body = Label.new()
 	_inspector_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_inspector_body.add_theme_font_size_override("font_size", 14)
+	_inspector_body.add_theme_font_size_override("font_size", 16)
 	_inspector_body.add_theme_color_override("font_color", Color(0.84, 0.90, 0.96))
 	vbox.add_child(_inspector_body)
 
@@ -774,12 +774,12 @@ func _build_dev_panel() -> void:
 
 	var title := Label.new()
 	title.text = "DEV TELEMETRIE [F12]"
-	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", Color(0.46, 0.96, 0.92))
 	vbox.add_child(title)
 
 	_dev_body = Label.new()
-	_dev_body.add_theme_font_size_override("font_size", 12)
+	_dev_body.add_theme_font_size_override("font_size", 14)
 	_dev_body.add_theme_color_override("font_color", Color(0.86, 0.92, 0.97))
 	vbox.add_child(_dev_body)
 
@@ -809,7 +809,7 @@ func _build_toast_banner() -> void:
 
 	_toast_label = Label.new()
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.add_theme_font_size_override("font_size", 14)
+	_toast_label.add_theme_font_size_override("font_size", 16)
 	_toast_label.add_theme_color_override("font_color", Color(0.88, 0.98, 0.98))
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.add_child(_toast_label)
@@ -837,7 +837,7 @@ func _add_yield_pill(text: String, bg_col: Color, border_col: Color, font_col: C
 
 	var lbl := Label.new()
 	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.add_theme_color_override("font_color", font_col)
 	p.add_child(lbl)
 	_inspector_pills.add_child(p)
@@ -907,7 +907,7 @@ func _make_button(label_text: String, cb: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
 	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 14)
+	btn.add_theme_font_size_override("font_size", 16)
 	btn.pressed.connect(cb)
 	return btn
 
