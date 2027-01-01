@@ -874,26 +874,28 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 					tile["biome"] = "oakForest" if n_v2 > 0.45 else "orchardHillside"
 					tile["is_forest"] = (tile["biome"] == "oakForest")
 			# 2. Mediterranean Europe (Italy, Spain, Southern France, Greece) & North Africa Coast: 10 lush landscapes!
+			# Anti-clumping spatial gate so identical specialty tiles (lavender, vineyards, sunflowers) never stack in dense blocks!
 			elif lon > -10.0 and lon < 32.0 and lat > 34.0 and lat < 45.8:
+				var med_spec_slot := (((q * 7 + r * 13) & 3) == 0)
 				if th < 0.24 and n_v2 > 0.72:
 					tile["biome"] = "chalkCliffs"
 					tile["is_forest"] = false
-				elif n_v2 > 0.84:
+				elif n_v2 > 0.84 and med_spec_slot:
 					tile["biome"] = "marbleOutcrop"
 					tile["is_forest"] = false
 				elif f_wave > 0.20:
 					tile["biome"] = "oakForest" if n_v2 > 0.40 else "birchForest"
 					tile["is_forest"] = true
-				elif n_v2 > 0.68:
+				elif n_v2 > 0.68 and med_spec_slot:
 					tile["biome"] = "sunflowerMeadow"
 					tile["is_forest"] = false
-				elif n_reg > 0.64:
+				elif n_reg > 0.64 and med_spec_slot:
 					tile["biome"] = "wineHills"
 					tile["is_forest"] = false
-				elif n_reg < 0.24:
+				elif n_reg < 0.24 and med_spec_slot:
 					tile["biome"] = "lavenderMeadow"
 					tile["is_forest"] = false
-				elif n_v2 < 0.26:
+				elif n_v2 < 0.26 and med_spec_slot:
 					tile["biome"] = "goldenWheat"
 					tile["is_forest"] = false
 				elif n_reg > 0.42 and n_reg <= 0.58:
@@ -938,6 +940,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 					tile["is_forest"] = false
 			# 5. UK, France, Germany, Central/Eastern Europe & Temperate Heartlands (10 rich landscapes!)
 			else:
+				var temp_spec_slot := (((q * 7 + r * 13) & 3) == 0)
 				if n_v2 > 0.86:
 					tile["biome"] = "crystalPond"
 					tile["is_forest"] = false
@@ -947,10 +950,10 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				elif f_wave > -0.05:
 					tile["biome"] = "birchForest" if n_reg > 0.66 else ("crimsonMapleGrove" if n_reg < 0.18 else ("mixedForest" if lat > 49.0 else "oakForest"))
 					tile["is_forest"] = true
-				elif f_wave < -0.42:
+				elif f_wave < -0.42 and temp_spec_slot:
 					tile["biome"] = "sunflowerMeadow" if n_reg > 0.50 else "goldenWheat"
 					tile["is_forest"] = false
-				elif n_reg > 0.74:
+				elif n_reg > 0.74 and temp_spec_slot:
 					tile["biome"] = "lavenderMeadow"
 					tile["is_forest"] = false
 				elif n_reg < 0.26:
