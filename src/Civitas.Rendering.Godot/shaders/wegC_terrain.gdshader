@@ -148,10 +148,10 @@ void fragment() {
 	vec3 wn = normalize(v_world_nrm);
 	vec2 splat_uv = clamp((wp_xz - terrain_min) / (terrain_max - terrain_min), vec2(0.001), vec2(0.999));
 
-	// Domain-warped watercolor bleed across biome boundaries
-	float warp_a = fbm_soft(wp_xz * 0.16 + vec2(1.4, -2.1));
-	float warp_b = fbm_soft(wp_xz * 0.16 + vec2(-3.2, 4.7));
-	vec2 bleed_uv = clamp(splat_uv + (vec2(warp_a, warp_b) - 0.5) * 0.011, vec2(0.001), vec2(0.999));
+	// Crisp domain-warped watercolor bleed across biome boundaries (stays sharp even on 160x90 worlds!)
+	float warp_a = fbm_soft(wp_xz * 0.22 + vec2(1.4, -2.1));
+	float warp_b = fbm_soft(wp_xz * 0.22 + vec2(-3.2, 4.7));
+	vec2 bleed_uv = clamp(splat_uv + (vec2(warp_a, warp_b) - 0.5) * 0.0045, vec2(0.001), vec2(0.999));
 
 	vec4 sa = texture(splat_a, bleed_uv);
 	vec4 sb = texture(splat_b, bleed_uv);
@@ -207,13 +207,20 @@ void fragment() {
 	vec3 albedo = vec3(0.0);
 	float rough = 0.0;
 
-	// 1. Meadows (vibrant storybook apple-emerald -> warm sunlit spring-gold watercolor harmony!)
+	// 1. Meadows (vibrant storybook apple-emerald -> warm sunlit spring-gold watercolor harmony + crisp close-up brushwork!)
 	if (w_grass > 0.005) {
 		vec3 grass_cool = mix(vec3(0.095, 0.260, 0.110), vec3(0.048, 0.215, 0.225), exoplanet_mix);
 		vec3 grass_mid  = mix(vec3(0.245, 0.415, 0.120), vec3(0.125, 0.345, 0.315), exoplanet_mix);
 		vec3 grass_warm = mix(vec3(0.510, 0.525, 0.155), vec3(0.265, 0.385, 0.375), exoplanet_mix);
+		float close_tuft = vnoise(wp_xz * 2.15 + stroke_warp * 0.30) * 0.60 + vnoise(wp_xz * 5.40 - stroke_warp * 0.20) * 0.40;
+		float meadow_dapple = smoothstep(0.20, 0.82, close_tuft);
 		vec3 g_col = mix(grass_cool, grass_mid, smoothstep(0.16, 0.54, wash_field));
-		g_col = mix(g_col, grass_warm, smoothstep(0.52, 0.88, stroke_broad * 0.65 + warp_a * 0.35));
+		g_col = mix(g_col, grass_warm, smoothstep(0.50, 0.88, stroke_broad * 0.55 + warp_a * 0.25 + meadow_dapple * 0.20));
+		g_col *= mix(0.84, 1.12, meadow_dapple);
+		// Warm golden-sand shoreline rim right along sea level (0.0..0.32m) — ZERO grey plastic cliff edge!
+		float shore_sand = smoothstep(0.32, 0.04, v_world_pos.y) * (1.0 - smoothstep(0.16, 0.35, slope)) * (1.0 - mars_mix);
+		vec3 warm_beach = vec3(0.76, 0.67, 0.48) * (0.92 + 0.16 * granulation);
+		g_col = mix(g_col, warm_beach, shore_sand * 0.72);
 		albedo += g_col * season_grass_tint * pigment_wash * w_grass;
 		rough  += 0.88 * w_grass;
 	}
@@ -260,31 +267,37 @@ void fragment() {
 		albedo += final_rock * pigment_wash * w_rock;
 		rough  += 0.88 * w_rock;
 	}
-	// 4. Crisp Luminous Snow / Crusty Organic Martian Polar CO2 Frost
+	// 4. Crisp Luminous Snow with wind-sculpted snowdrifts & alpine granite ridge detail (ZERO blurry white sheet!)
 	if (w_snow > 0.005) {
 		vec3 snow_shadow = mix(vec3(0.40, 0.54, 0.80), vec3(0.22, 0.58, 0.86), exoplanet_mix);
 		vec3 snow_sun    = mix(vec3(0.95, 0.96, 1.00), vec3(0.76, 0.96, 1.00), exoplanet_mix);
 		snow_shadow = mix(snow_shadow, vec3(0.64, 0.46, 0.48), mars_mix);
 		snow_sun = mix(snow_sun, vec3(0.93, 0.87, 0.84), mars_mix);
-		vec3 s_col = mix(snow_shadow, snow_sun, smoothstep(0.26, 0.72, wn.y)) * (0.94 + 0.08 * wash_field);
+		float drift_n = fbm_soft(wp_xz * 0.85 + stroke_warp * 0.35) * 0.62 + vnoise(wp_xz * 2.85 - stroke_warp * 0.20) * 0.38;
+		vec3 s_col = mix(snow_shadow, snow_sun, smoothstep(0.22, 0.74, wn.y + (drift_n - 0.5) * 0.24)) * (0.91 + 0.14 * drift_n);
 		if (mars_mix > 0.5) {
-			// Break up Martian polar frost with wind-scoured rocky crevices & dusty basalt ridges
 			float crust_n = fbm_soft(wp_xz * 0.42 + vec2(2.7, -1.9)) * 0.62 + vnoise(wp_xz * 1.45 - vec2(1.1, 3.3)) * 0.38;
 			float rock_poke = smoothstep(0.48, 0.78, crust_n + slope * 1.15);
 			vec3 polar_basalt = mix(vec3(0.32, 0.14, 0.09), vec3(0.54, 0.27, 0.15), wash_field) * pigment_wash;
 			s_col = mix(s_col, polar_basalt, rock_poke * 0.72);
+		} else {
+			// Crisp exposed granite ridges on steep snowy slopes so Rockies/Andes/Alps stay sharp up close!
+			float alpine_poke = smoothstep(0.54, 0.82, drift_n * 0.55 + slope * 1.45);
+			vec3 granite_ridge = mix(vec3(0.18, 0.21, 0.28), vec3(0.36, 0.38, 0.44), drift_n) * pigment_wash;
+			s_col = mix(s_col, granite_ridge, alpine_poke * 0.62);
 		}
 		albedo += s_col * w_snow;
 		rough  += mix(0.48, 0.74, mars_mix) * w_snow;
 	}
-	// 5. Golden Sand / Martian Rust-Dune Erg (crisp luminous golden coastal sandbars!)
+	// 5. Golden Sand / Martian Rust-Dune Erg (crisp luminous golden coastal sandbars + fine wind ripples!)
 	if (w_sand > 0.005) {
 		float dune_drift = fbm_soft(wp_xz * 0.32 + stroke_warp * 0.45 + vec2(4.2, -3.1));
+		float sand_ripple = 0.5 + 0.5 * sin(wp_xz.x * 2.4 + wp_xz.y * 1.3 + dune_drift * 5.2);
 		vec3 sand_a = mix(vec3(0.585, 0.445, 0.235), vec3(0.520, 0.245, 0.265), exoplanet_mix);
 		vec3 sand_b = mix(vec3(0.845, 0.705, 0.435), vec3(0.785, 0.465, 0.415), exoplanet_mix);
 		sand_a = mix(sand_a, vec3(0.465, 0.185, 0.092), mars_mix);
 		sand_b = mix(sand_b, vec3(0.765, 0.385, 0.195), mars_mix);
-		vec3 sand_col = mix(sand_a, sand_b, dune_drift * 0.34 + wash_field * 0.66) * pigment_wash;
+		vec3 sand_col = mix(sand_a, sand_b, dune_drift * 0.30 + wash_field * 0.56 + sand_ripple * 0.14) * (0.93 + 0.14 * granulation) * pigment_wash;
 		albedo += sand_col * w_sand;
 		rough  += 0.86 * w_sand;
 	}

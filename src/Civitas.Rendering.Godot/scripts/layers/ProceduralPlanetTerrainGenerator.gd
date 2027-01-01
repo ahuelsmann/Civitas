@@ -540,6 +540,24 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			splat_a_img.set_pixel(ix, iz, Color(w_grass / sa_s, w_forest / sa_s, w_rock / sa_s, w_snow / sa_s))
 			splat_b_img.set_pixel(ix, iz, Color(w_sand / sb_s, w_swamp / sb_s, w_wheat / sb_s, w_pebble / sb_s))
 
+	# 2-pass Laplacian coastal smoothing so 160x90 shorelines curve gracefully with ZERO blocky staircase edges!
+	var hm_tmp := PackedFloat32Array()
+	hm_tmp.resize(RW_N * RW_N)
+	for _sp in range(2):
+		for iz in range(1, RW_N - 1):
+			var row_o := iz * RW_N
+			for ix in range(1, RW_N - 1):
+				var idx := row_o + ix
+				var hc := hm[idx]
+				if absf(hc) < 0.95:
+					hm_tmp[idx] = hc * 0.44 + (hm[idx - 1] + hm[idx + 1] + hm[idx - RW_N] + hm[idx + RW_N]) * 0.14
+				else:
+					hm_tmp[idx] = hc
+		for iz in range(1, RW_N - 1):
+			var row_o := iz * RW_N
+			for ix in range(1, RW_N - 1):
+				hm[row_o + ix] = hm_tmp[row_o + ix]
+
 	var mesh := _build_terrain_mesh(hm, RW_N, min_x, max_x, min_z, max_z)
 	loader.grid_n = RW_N
 	loader._hm_data = hm
@@ -606,50 +624,83 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			tile["elevation"] = "l1Lowland"
 			tile["is_forest"] = false
 		else:
-			# Distinct, colorful, iconic regional Real-World landscapes!
+			# Rich, painterly Storybook Diorama variety across EVERY continent (25+ distinct landscapes, ZERO monotonous repeats!)
 			var q := int(tile.get("q", 0))
 			var r := int(tile.get("r", 0))
 			var f_wave := sin(float(q) * 0.32 + 0.5) * cos(float(r) * 0.28 - 0.3)
-			# 1. Japan & East Asia: Cherry Blossom Groves, Bamboo & Terraced Tea Hills!
-			if lon > 105.0 and lon < 150.0 and lat > 20.0 and lat < 46.0:
-				if lon > 128.0 or n_reg > 0.66:
+			var n_v2 := _fbm(u * 58.0 + 9.1, v * 46.0 - 7.3)
+
+			# Alpine foothills ring right around major mountain ranges -> Edelweiss Meadows & Pine Foothills!
+			if th > 1.75:
+				tile["biome"] = "edelweissMeadow" if n_v2 > 0.45 else "cedarHighland"
+				tile["is_forest"] = (tile["biome"] == "cedarHighland")
+			# 1. Japan & East Asia: Cherry Blossom Groves, Bamboo, Crystal Ponds & Sunlit Hills!
+			elif lon > 105.0 and lon < 150.0 and lat > 20.0 and lat < 46.0:
+				if lon > 128.0 or n_reg > 0.72:
 					tile["biome"] = "cherryBlossomGrove"
 					tile["is_forest"] = true
-				elif n_reg < 0.36:
-					tile["biome"] = "terracedHills"
+				elif n_v2 > 0.80:
+					tile["biome"] = "crystalPond"
 					tile["is_forest"] = false
-				else:
+				elif n_reg < 0.34:
+					tile["biome"] = "goldenWheat" if n_v2 > 0.50 else "sunflowerMeadow"
+					tile["is_forest"] = false
+				elif n_reg < 0.54:
 					tile["biome"] = "bambooGrove"
 					tile["is_forest"] = true
-			# 2. Mediterranean & Southern France (Spain, France, Italy, Greece): Vineyards, Oak Groves, Lavender & Orchards!
-			elif lon > -10.0 and lon < 30.0 and lat > 35.0 and lat < 46.0:
-				if f_wave > 0.18:
-					tile["biome"] = "oakForest"
-					tile["is_forest"] = true
-				elif n_reg > 0.66:
-					tile["biome"] = "wineHills"
-					tile["is_forest"] = false
-				elif n_reg < 0.28:
-					tile["biome"] = "lavenderMeadow"
-					tile["is_forest"] = false
 				else:
-					tile["biome"] = "orchardHillside"
-					tile["is_forest"] = false
-			# 3. Eastern North America (New England / Canada): Crimson Maple & Mixed Autumnal Forests!
-			elif lon > -92.0 and lon < -55.0 and lat > 36.0 and lat < 52.0:
-				if n_reg > 0.52:
-					tile["biome"] = "crimsonMapleGrove"
+					tile["biome"] = "oakForest" if n_v2 > 0.45 else "orchardHillside"
+					tile["is_forest"] = (tile["biome"] == "oakForest")
+			# 2. Mediterranean Europe & North Africa Coast: 8 vibrant, varied landscapes (NO monotonous orchard bands!)
+			elif lon > -10.0 and lon < 32.0 and lat > 34.0 and lat < 45.8:
+				if f_wave > 0.22:
+					tile["biome"] = "oakForest" if n_v2 > 0.42 else "birchForest"
 					tile["is_forest"] = true
-				elif n_reg < 0.30:
+				elif n_v2 > 0.78:
 					tile["biome"] = "sunflowerMeadow"
 					tile["is_forest"] = false
+				elif n_reg > 0.72:
+					tile["biome"] = "wineHills"
+					tile["is_forest"] = false
+				elif n_reg < 0.22:
+					tile["biome"] = "lavenderMeadow"
+					tile["is_forest"] = false
+				elif n_v2 < 0.24:
+					tile["biome"] = "goldenWheat"
+					tile["is_forest"] = false
+				elif n_reg > 0.48 and n_reg <= 0.62:
+					tile["biome"] = "orchardHillside"
+					tile["is_forest"] = false
 				else:
-					tile["biome"] = "mixedForest"
+					tile["biome"] = "wildflowerMeadow"
+					tile["is_forest"] = false
+			# 3. North America: Yellowstone Geysers, Great Lakes, Crimson Maples, Golden Prairies & Mixed Forests!
+			elif lon > -135.0 and lon < -52.0 and lat > 28.0 and lat < 56.0:
+				if lon > -114.0 and lon < -104.0 and lat > 40.0 and lat < 47.0 and n_v2 > 0.55:
+					tile["biome"] = "geyserBasin"
+					tile["is_forest"] = false
+				elif lon > -94.0 and lon < -76.0 and lat > 42.0 and lat < 49.0 and n_v2 > 0.74:
+					tile["biome"] = "glacialLake"
+					tile["is_forest"] = false
+				elif lon > -92.0 and n_reg > 0.54:
+					tile["biome"] = "crimsonMapleGrove" if n_v2 > 0.42 else "mixedForest"
 					tile["is_forest"] = true
-			# 4. Africa / South America / India Warm Savanna, Acacia Woodlands & Golden Meadows (ZERO repetitive cones!)
+				elif lon < -92.0 and n_reg < 0.46:
+					tile["biome"] = "goldenWheat" if n_v2 > 0.48 else "sunflowerMeadow"
+					tile["is_forest"] = false
+				elif n_v2 > 0.72:
+					tile["biome"] = "crystalPond"
+					tile["is_forest"] = false
+				else:
+					tile["biome"] = "oakForest" if f_wave > 0.0 else "wildflowerMeadow"
+					tile["is_forest"] = (tile["biome"] == "oakForest")
+			# 4. Africa / South America / India Warm Savanna, Acacia Woodlands, Ponds & Golden Meadows
 			elif absf(lat) < 28.0:
-				if n_reg > 0.64:
-					tile["biome"] = "oakForest"
+				if n_v2 > 0.84:
+					tile["biome"] = "crystalPond"
+					tile["is_forest"] = false
+				elif n_reg > 0.60:
+					tile["biome"] = "oakForest" if n_v2 > 0.45 else "mixedForest"
 					tile["is_forest"] = true
 				elif n_reg < 0.28:
 					tile["biome"] = "sunflowerMeadow"
@@ -657,18 +708,24 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				else:
 					tile["biome"] = "acaciaSavanna"
 					tile["is_forest"] = false
-			# 5. Central/Eastern Europe, Great Plains & Temperate Heartlands — LUSH forests + colorful meadows (ZERO bare slabs!)
+			# 5. UK, France, Germany, Central/Eastern Europe & Temperate Heartlands (10 rich landscapes!)
 			else:
-				if f_wave > -0.08:
-					tile["biome"] = "birchForest" if n_reg > 0.62 else ("crimsonMapleGrove" if n_reg < 0.18 else ("mixedForest" if lat > 48.0 else "oakForest"))
+				if n_v2 > 0.86:
+					tile["biome"] = "crystalPond"
+					tile["is_forest"] = false
+				elif n_v2 < 0.11 and lat > 50.0:
+					tile["biome"] = "mistySwamp"
+					tile["is_forest"] = false
+				elif f_wave > -0.05:
+					tile["biome"] = "birchForest" if n_reg > 0.66 else ("crimsonMapleGrove" if n_reg < 0.18 else ("mixedForest" if lat > 49.0 else "oakForest"))
 					tile["is_forest"] = true
-				elif f_wave < -0.44:
+				elif f_wave < -0.42:
 					tile["biome"] = "sunflowerMeadow" if n_reg > 0.50 else "goldenWheat"
 					tile["is_forest"] = false
-				elif n_reg > 0.66:
+				elif n_reg > 0.74:
 					tile["biome"] = "lavenderMeadow"
 					tile["is_forest"] = false
-				elif n_reg < 0.34:
+				elif n_reg < 0.26:
 					tile["biome"] = "orchardHillside"
 					tile["is_forest"] = false
 				else:
@@ -789,48 +846,47 @@ static func _blob(u: float, v: float, cu: float, cv: float, ru: float, rv: float
 
 
 static func _geo_uv(lon: float, lat: float) -> Vector2:
-	# Balanced 1:1 Aspect Hero-Europe World Projection on 128x72!
-	# Gives UK (London+Edinburgh), France (Paris+Lyon/Marseille) & Germany/Benelux (Amsterdam, Hamburg,
-	# Berlin, Munich) spacious room for 2-4 cities each while keeping Africa, Americas & Asia natural!
+	# Balanced Global World Projection on 160x90 (Americas 35% | Atlantic 5% | Europe/Africa 21% | Asia/Oceania 35%)
+	# Keeps Americas bold & proportional to Africa while giving UK, France, Spain & Germany spacious room!
 	var u := 0.02
-	if lon <= -50.0:
-		u = 0.02 + ((lon + 178.0) / 128.0) * 0.28
+	if lon <= -35.0:
+		u = 0.02 + ((lon + 168.0) / 133.0) * 0.35
 	elif lon <= -11.0:
-		u = 0.30 + ((lon + 50.0) / 39.0) * 0.07
+		u = 0.37 + ((lon + 35.0) / 24.0) * 0.05
 	elif lon <= 36.0:
-		u = 0.37 + ((lon + 11.0) / 47.0) * 0.25
+		u = 0.42 + ((lon + 11.0) / 47.0) * 0.21
 	else:
-		u = 0.62 + ((lon - 36.0) / 142.0) * 0.36
+		u = 0.63 + ((lon - 36.0) / 142.0) * 0.35
 
 	var v := 0.03
 	if lat >= 61.0:
-		v = 0.03 + ((78.0 - lat) / 17.0) * 0.08
+		v = 0.03 + ((78.0 - lat) / 17.0) * 0.09
 	elif lat >= 35.0:
-		v = 0.11 + ((61.0 - lat) / 26.0) * 0.33
+		v = 0.12 + ((61.0 - lat) / 26.0) * 0.31
 	else:
-		v = 0.44 + ((35.0 - lat) / 90.0) * 0.53
+		v = 0.43 + ((35.0 - lat) / 90.0) * 0.54
 	return Vector2(clampf(u, 0.01, 0.99), clampf(v, 0.01, 0.99))
 
 
 static func _uv_to_geo(u: float, v: float) -> Vector2:
 	# Exact inverse of _geo_uv(lon, lat)
 	var lon := 0.0
-	if u <= 0.30:
-		lon = -178.0 + ((u - 0.02) / 0.28) * 128.0
-	elif u <= 0.37:
-		lon = -50.0 + ((u - 0.30) / 0.07) * 39.0
-	elif u <= 0.62:
-		lon = -11.0 + ((u - 0.37) / 0.25) * 47.0
+	if u <= 0.37:
+		lon = -168.0 + ((u - 0.02) / 0.35) * 133.0
+	elif u <= 0.42:
+		lon = -35.0 + ((u - 0.37) / 0.05) * 24.0
+	elif u <= 0.63:
+		lon = -11.0 + ((u - 0.42) / 0.21) * 47.0
 	else:
-		lon = 36.0 + ((u - 0.62) / 0.36) * 142.0
+		lon = 36.0 + ((u - 0.63) / 0.35) * 142.0
 
 	var lat := 0.0
-	if v <= 0.11:
-		lat = 78.0 - ((v - 0.03) / 0.08) * 17.0
-	elif v <= 0.44:
-		lat = 61.0 - ((v - 0.11) / 0.33) * 26.0
+	if v <= 0.12:
+		lat = 78.0 - ((v - 0.03) / 0.09) * 17.0
+	elif v <= 0.43:
+		lat = 61.0 - ((v - 0.12) / 0.31) * 26.0
 	else:
-		lat = 35.0 - ((v - 0.44) / 0.53) * 90.0
+		lat = 35.0 - ((v - 0.43) / 0.54) * 90.0
 	return Vector2(lon, lat)
 
 
@@ -902,7 +958,7 @@ static func _build_real_world_polygons() -> Array:
 		[[-10.4,51.8],[-6.4,52.2],[-6.0,54.8],[-7.6,55.3],[-10.1,54.2]],
 		# Mainland Europe: Unmistakable Iberian Square (Portugal + Spain + Gibraltar), Hexagon France (Biscay + Brittany + Normandy),
 		# Benelux (Amsterdam), German Bight + Denmark (Hamburg), Baltic (Berlin), Scandinavia, Italian Boot & Greece!
-		[[-9.1,37.0],[-9.4,38.8],[-8.9,41.8],[-9.2,43.3],[-5.0,43.6],[-1.7,43.4],[-1.4,45.6],[-2.4,47.4],[-4.8,48.3],[-1.7,49.4],[1.7,50.2],[4.5,52.3],[7.2,53.5],[8.6,54.1],[8.4,57.0],[10.6,57.4],[10.8,54.4],[14.2,54.0],[19.0,54.7],[21.2,57.5],[11.2,57.9],[5.2,61.0],[12.5,66.2],[22.0,70.2],[31.0,70.0],[40.0,66.0],[60.0,68.0],[60.0,46.0],[40.0,47.0],[34.0,46.0],[28.2,41.2],[24.0,37.2],[20.0,39.2],[18.2,40.4],[16.0,38.0],[13.5,41.6],[11.0,44.2],[8.8,44.4],[5.2,43.3],[3.1,42.5],[0.4,39.8],[-1.2,37.6],[-5.4,36.0],[-7.4,37.1]],
+		[[-9.1,37.0],[-9.4,38.8],[-8.9,41.8],[-9.2,43.3],[-5.0,43.6],[-1.7,43.4],[-1.4,45.6],[-2.4,47.4],[-4.8,48.3],[-1.7,49.4],[1.7,50.2],[4.5,52.3],[7.2,53.5],[8.6,54.1],[8.4,57.0],[10.6,57.4],[10.8,54.4],[14.2,54.0],[19.0,54.7],[21.5,56.5],[24.5,59.4],[28.0,60.2],[21.5,61.0],[24.0,65.2],[20.2,63.4],[18.0,59.2],[14.5,56.2],[11.5,57.8],[5.2,61.0],[12.5,66.2],[22.0,70.2],[31.0,70.0],[40.0,66.0],[60.0,68.0],[60.0,46.0],[40.0,47.0],[34.0,46.0],[28.2,41.2],[24.0,37.2],[20.0,39.2],[18.2,40.4],[16.0,38.0],[13.5,41.6],[11.0,44.2],[8.8,44.4],[5.2,43.3],[3.1,42.5],[0.4,39.8],[-1.2,37.6],[-5.4,36.0],[-7.4,37.1]],
 		# Africa (Morocco -> Tunisia -> Egypt/Sinai -> Red Sea -> Horn -> Tanzania -> Cape -> Namibia -> Congo -> Gulf of Guinea -> Senegal)
 		[[-17,15],[-12,28],[-6,35],[10,37],[16,31],[25,31],[33,31],[38,21],[43,12],[51,11],[41,-2],[40,-15],[33,-26],[20,-34],[15,-26],[12,-6],[9,4],[-8,5],[-15,11]],
 		# Madagascar

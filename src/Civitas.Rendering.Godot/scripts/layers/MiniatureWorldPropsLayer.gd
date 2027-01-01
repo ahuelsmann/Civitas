@@ -1602,14 +1602,16 @@ func _populate_crimson_maple_grove(rng: RandomNumberGenerator, loader: Blueprint
 func _populate_lavender_meadow(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
 	var s_fb := _glb_norm_scale(loader, "biome-wildflower-b", 1.0)
 	var s_fa := _glb_norm_scale(loader, "biome-wildflower-a", 1.0)
-	var row_angle := rng.randf_range(-0.4, 0.4)
+	var s_oak := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
+	var row_angle := rng.randf_range(-0.6, 0.6)
 	var cos_a := cos(row_angle)
 	var sin_a := sin(row_angle)
+	# Organic Provence lavender & wildflower drift (blends softly into the meadow — NOT a stamped oval!)
 	for i in range(count):
-		var u := rng.randf_range(-2.15, 2.15)
-		var row_idx := float(i % 7) - 3.0
-		var v := row_idx * 0.62 + rng.randf_range(-0.18, 0.18)
-		if Vector2(u, v).length() > 2.42:
+		var u := rng.randf_range(-2.35, 2.35)
+		var row_idx := float(i % 6) - 2.5
+		var v := row_idx * 0.72 + rng.randf_range(-0.34, 0.34)
+		if Vector2(u, v).length() > 2.55:
 			continue
 		var px := cx + u * cos_a - v * sin_a
 		var pz := cz + u * sin_a + v * cos_a
@@ -1618,11 +1620,23 @@ func _populate_lavender_meadow(rng: RandomNumberGenerator, loader: BlueprintLoad
 		var py := loader.terrain_height(px, pz)
 		if py < 0.15:
 			continue
-		var target_h := rng.randf_range(0.20, 0.34)
-		if i % 6 == 0:
+		var target_h := rng.randf_range(0.18, 0.34)
+		if i % 4 == 0:
+			_queue_prop("flower_warm", "biome-wildflower-a", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (target_h * 0.85 * s_fa)), {"*": _mat_cache["flower_warm"]})
+		elif i % 5 == 0:
 			_queue_prop("flower_pink", "biome-wildflower-b", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (target_h * 0.85 * s_fa)), {"*": _mat_cache["flower_pink"]})
 		else:
-			_queue_prop("flower_lavender", "biome-wildflower-b", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3(target_h * 1.15, target_h * 1.20, target_h * 1.15) * s_fb), {"*": _mat_cache["flower_lavender"]})
+			_queue_prop("flower_lavender", "biome-wildflower-b", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3(target_h * 1.05, target_h * 1.12, target_h * 1.05) * s_fb), {"*": _mat_cache["flower_lavender"]})
+	# Frame the lavender meadow with 2 picturesque varied trees along the rim!
+	for _t in range(2):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(1.65, 2.35)
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var py := loader.terrain_height(px, pz)
+		if py > 0.18 and loader.distance_to_river(px, pz) >= 0.85:
+			var sc := rng.randf_range(0.85, 1.25) * s_oak
+			_queue_prop("oak_0", "biome-oak-tree-a", _make_xform(Vector3(px, py - 0.12 - _slope_sink(loader, px, pz, 0.30), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc), {"leaf": _mat_cache["oak_leaf"], "bark": _mat_cache["bark_oak"]})
 
 
 func _populate_alpine_pine_foothills(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -2473,31 +2487,41 @@ func _populate_volcanic_caldera(rng: RandomNumberGenerator, loader: BlueprintLoa
 
 
 func _populate_orchard_hillside(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	# Organic storybook blossom & fruit orchard grove (varied canopies + wildflowers — ZERO soldier-grid rows!)
 	var s_oak := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
 	var s_fa := _glb_norm_scale(loader, "biome-wildflower-a", 1.0)
-	for row in range(-2, 3):
-		for col_i in range(-2, 3):
-			var px := cx + float(col_i) * 0.92 + rng.randf_range(-0.14, 0.14)
-			var pz := cz + float(row) * 0.88 + rng.randf_range(-0.14, 0.14)
-			if Vector2(px - cx, pz - cz).length() > 2.25:
-				continue
-			if loader.distance_to_river(px, pz) < 0.85:
-				continue
-			var py := loader.terrain_height(px, pz)
-			if py < 0.18:
-				continue
-			var sc := rng.randf_range(0.68, 0.92) * s_oak
-			var leaf_mat: Variant = _mat_cache["cherry_leaf"] if ((row + col_i) % 3 == 0) else _mat_cache["oak_leaf"]
-			var batch_k := "cherry_0" if ((row + col_i) % 3 == 0) else "oak_0"
-			_queue_prop(batch_k, "biome-oak-tree-a", _make_xform(Vector3(px, py - 0.12 - _slope_sink(loader, px, pz, 0.30), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc), {"leaf": leaf_mat, "bark": _mat_cache["bark_oak"]})
-	for _fl in range(10):
+	var placed: Array[Vector2] = []
+	for attempt in range(28):
+		if placed.size() >= 8:
+			break
 		var ang := rng.randf_range(0.0, TAU)
-		var rad := sqrt(rng.randf()) * 2.15
+		var rad := sqrt(rng.randf()) * 2.35
+		var px := cx + cos(ang) * rad
+		var pz := cz + sin(ang) * rad
+		var too_close := false
+		for p in placed:
+			if Vector2(px - p.x, pz - p.y).length() < 0.95:
+				too_close = true
+				break
+		if too_close or loader.distance_to_river(px, pz) < 0.85:
+			continue
+		var py := loader.terrain_height(px, pz)
+		if py < 0.18:
+			continue
+		placed.append(Vector2(px, pz))
+		var sc := rng.randf_range(0.84, 1.32) * s_oak
+		var is_blossom := (placed.size() % 3 == 0)
+		var leaf_mat: Variant = _mat_cache["cherry_leaf"] if is_blossom else _mat_cache["oak_leaf"]
+		var batch_k := "cherry_0" if is_blossom else "oak_0"
+		_queue_prop(batch_k, "biome-oak-tree-a", _make_xform(Vector3(px, py - 0.12 - _slope_sink(loader, px, pz, 0.30), pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc), {"leaf": leaf_mat, "bark": _mat_cache["bark_oak"]})
+	for _fl in range(14):
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := sqrt(rng.randf()) * 2.35
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		var py := loader.terrain_height(px, pz)
 		if py > 0.16:
-			_queue_prop("flower_warm", "biome-wildflower-a", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.16, 0.24) * s_fa)), {"*": _mat_cache["flower_warm"]})
+			_queue_prop("flower_warm", "biome-wildflower-a", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.18, 0.28) * s_fa)), {"*": _mat_cache["flower_warm"]})
 
 
 func _populate_chalk_cliffs(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
