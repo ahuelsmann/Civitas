@@ -2192,29 +2192,36 @@ func _populate_misty_swamp(rng: RandomNumberGenerator, loader: BlueprintLoader, 
 
 
 func _populate_desert_dunes(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	# Clean, sweeping golden Sahara dunes: only occasional sculptural sandstone outcrops (NO peppered dot clutter!)
+	if rng.randf() > 0.32:
+		return
 	var s_b := _glb_norm_scale(loader, "biome-boulder-namaqualand", 1.0)
-	for _i in range(4):
-		var ang := rng.randf_range(0.0, TAU)
-		var rad := rng.randf_range(0.6, 2.1)
-		var px := cx + cos(ang) * rad
-		var pz := cz + sin(ang) * rad
-		var py := loader.terrain_height(px, pz)
-		if py < 0.20:
-			continue
-		_queue_prop("namaqualand", "biome-boulder-namaqualand", _make_xform(Vector3(px, py - 0.06, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.26, 0.44) * s_b)))
+	var ang := rng.randf_range(0.0, TAU)
+	var rad := rng.randf_range(0.4, 1.8)
+	var px := cx + cos(ang) * rad
+	var pz := cz + sin(ang) * rad
+	var py := loader.terrain_height(px, pz)
+	if py < 0.22:
+		return
+	_queue_prop("namaqualand", "biome-boulder-namaqualand", _make_xform(Vector3(px, py - 0.06, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.36, 0.62) * s_b)))
 
 
 func _populate_desert_oasis(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	# Lush organic emerald palm grove oasis (NEVER a mechanical black dotted circle!)
 	var s_palm := _glb_norm_scale(loader, "biome-palm-tropical", 1.0)
-	for i in range(12):
-		var ang := (float(i) / 12.0) * TAU + rng.randf_range(-0.2, 0.2)
-		var rad := rng.randf_range(1.25, 1.96)
+	var s_oak := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
+	var py_c := loader.terrain_height(cx, cz)
+	if py_c >= 0.12:
+		_queue_prop("jungle_tree", "biome-oak-tree-a", _make_xform(Vector3(cx, py_c - 0.04, cz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.68, 0.92) * s_oak)))
+	for i in range(5):
+		var ang := (float(i) / 5.0) * TAU + rng.randf_range(-0.45, 0.45)
+		var rad := rng.randf_range(0.55, 1.55)
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		var py := loader.terrain_height(px, pz)
-		if py < 0.05:
+		if py < 0.08:
 			continue
-		_queue_prop("palm", "biome-palm-tropical", _make_xform(Vector3(px, py - 0.03, pz), ang + PI, Vector3.ONE * (rng.randf_range(0.82, 1.22) * s_palm)))
+		_queue_prop("palm", "biome-palm-tropical", _make_xform(Vector3(px, py - 0.03, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.95, 1.45) * s_palm)))
 
 
 func _populate_coral_lagoon(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -2874,6 +2881,7 @@ func _flush_multimeshes(parent: Node3D, loader: BlueprintLoader) -> void:
 	parent.add_child(container)
 
 	var is_huge_map: bool = loader.tiles.size() >= 1500
+	var is_epic_map: bool = loader.tiles.size() >= 6000
 	for batch_key in _batches.keys():
 		var batch: Dictionary = _batches[batch_key]
 		var transforms: Array = batch["transforms"]
@@ -2882,9 +2890,11 @@ func _flush_multimeshes(parent: Node3D, loader: BlueprintLoader) -> void:
 		var parts := _extract_glb_parts(loader, batch["asset_id"])
 		var mat_map: Dictionary = batch["mat_map"]
 		var bk_low: String = str(batch_key).to_lower()
-		var is_micro_clutter: bool = bk_low.contains("flower") or bk_low.contains("grass") or bk_low.contains("pebble") or bk_low.contains("fern") or bk_low.contains("reed") or bk_low.contains("mushroom") or bk_low.contains("lily") or bk_low.contains("wheat")
-		var is_mid_clutter: bool = bk_low.contains("bush") or bk_low.contains("shrub") or bk_low.contains("rock") or bk_low.contains("boulder") or bk_low.contains("stump") or bk_low.contains("cactus") or bk_low.contains("vine")
-		var disable_shadow: bool = NO_SHADOW_BATCH_KEYS.has(batch_key) or is_micro_clutter or (is_huge_map and is_mid_clutter)
+		var is_subpixel_clutter: bool = bk_low.contains("pebble") or bk_low.contains("fern") or bk_low.contains("reed") or bk_low.contains("mushroom") or bk_low.contains("lily") or bk_low.contains("grass")
+		var is_meadow_clutter: bool = bk_low.contains("flower") or bk_low.contains("wheat") or bk_low.contains("bush") or bk_low.contains("shrub") or bk_low.contains("vine")
+		var is_mid_clutter: bool = bk_low.contains("rock") or bk_low.contains("boulder") or bk_low.contains("stump") or bk_low.contains("cactus")
+		var is_foliage_tree: bool = bk_low.contains("tree") or bk_low.contains("oak") or bk_low.contains("birch") or bk_low.contains("pine") or bk_low.contains("palm") or bk_low.contains("cherry") or bk_low.contains("maple") or bk_low.contains("jungle") or bk_low.contains("bamboo") or bk_low.contains("acacia") or bk_low.contains("cedar") or bk_low.contains("willow")
+		var disable_shadow: bool = NO_SHADOW_BATCH_KEYS.has(batch_key) or is_subpixel_clutter or is_meadow_clutter or (is_huge_map and is_mid_clutter) or (is_epic_map and is_foliage_tree)
 
 		for part_idx in range(parts.size()):
 			var part: Dictionary = parts[part_idx]
@@ -2905,16 +2915,19 @@ func _flush_multimeshes(parent: Node3D, loader: BlueprintLoader) -> void:
 			if disable_shadow:
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-			# Sprint 1 & 5 System Resource Balancing: Godot 4 Forward+ Distance LOD Culling!
-			# Micro-clutter & small rocks fade cleanly at overview distance on huge 80x56 Earth
-			# so draw calls & shadow passes stay lean with ZERO visual loss at close/mid zoom!
-			if is_micro_clutter:
-				mmi.visibility_range_end = 92.0 if is_huge_map else 165.0
-				mmi.visibility_range_end_margin = 16.0 if is_huge_map else 25.0
+			# Keep meadows, wheat fields, flowers & bushes VISIBLE from mid/overview (shadow-free = fast!)
+			# so huge 128x72 continents stay lush & painterly; cull only sub-pixel clutter far away.
+			if is_subpixel_clutter:
+				mmi.visibility_range_end = 95.0 if is_epic_map else (110.0 if is_huge_map else 165.0)
+				mmi.visibility_range_end_margin = 16.0
+				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			elif is_meadow_clutter:
+				mmi.visibility_range_end = 195.0 if is_epic_map else (265.0 if is_huge_map else 220.0)
+				mmi.visibility_range_end_margin = 28.0
 				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			elif is_mid_clutter:
-				mmi.visibility_range_end = 128.0 if is_huge_map else 260.0
-				mmi.visibility_range_end_margin = 20.0 if is_huge_map else 30.0
+				mmi.visibility_range_end = 175.0 if is_epic_map else (220.0 if is_huge_map else 260.0)
+				mmi.visibility_range_end_margin = 25.0
 				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 			if mat_map.has("*"):

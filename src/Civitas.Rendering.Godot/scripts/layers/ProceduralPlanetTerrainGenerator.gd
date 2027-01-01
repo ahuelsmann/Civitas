@@ -421,36 +421,36 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				var terraced := raw_hill + sin(raw_hill * 6.2) * 0.045 * smooth_inland
 				h = terraced
 
-				# Exact Geographic Mountain Ranges WITH broad sculpted foothill aprons!
-				var rockies := _geo_ridge(lon, lat, -124.0, 56.0, -106.0, 32.0, 7.2)
-				var andes := _geo_ridge(lon, lat, -76.0, 4.0, -70.0, -48.0, 5.8)
-				var alps := _geo_ridge(lon, lat, 5.0, 46.0, 16.0, 47.0, 4.6)
-				var himalayas := _geo_ridge(lon, lat, 72.0, 35.0, 98.0, 28.0, 7.2)
-				var urals := _geo_ridge(lon, lat, 59.0, 64.0, 59.0, 51.0, 4.2)
-				var ethiopia := _geo_ridge(lon, lat, 37.0, 12.0, 40.0, 4.0, 5.4)
-				var atlas := _geo_ridge(lon, lat, -8.0, 31.0, 8.0, 35.0, 3.8)
-				var appalachians := _geo_ridge(lon, lat, -84.0, 34.0, -72.0, 44.0, 4.2)
-				mtn_boost = maxf(maxf(maxf(rockies, andes), maxf(alps, himalayas)), maxf(urals * 0.52, ethiopia * 0.68))
-				foothill_boost = maxf(maxf(atlas * 0.48, appalachians * 0.45), smoothstep(0.02, 0.35, mtn_boost) * 0.85)
+				# Exact Geographic Mountain Ranges WITH proportioned ridge widths (never swallowing Europe!)
+				var rockies := _geo_ridge(lon, lat, -124.0, 56.0, -106.0, 32.0, 5.2)
+				var andes := _geo_ridge(lon, lat, -76.0, 4.0, -70.0, -48.0, 4.4)
+				var alps := _geo_ridge(lon, lat, 6.5, 46.2, 15.0, 47.0, 2.5)
+				var himalayas := _geo_ridge(lon, lat, 73.0, 35.0, 96.0, 28.0, 5.2)
+				var urals := _geo_ridge(lon, lat, 59.0, 64.0, 59.0, 51.0, 3.0)
+				var ethiopia := _geo_ridge(lon, lat, 37.5, 11.5, 40.0, 5.0, 3.8)
+				var atlas := _geo_ridge(lon, lat, -8.0, 31.0, 8.0, 35.0, 2.8)
+				var appalachians := _geo_ridge(lon, lat, -84.0, 34.0, -72.0, 44.0, 3.4)
+				mtn_boost = maxf(maxf(maxf(rockies, andes), maxf(alps, himalayas)), maxf(urals * 0.50, ethiopia * 0.62))
+				foothill_boost = maxf(maxf(atlas * 0.45, appalachians * 0.42), smoothstep(0.02, 0.35, mtn_boost) * 0.80)
 				if foothill_boost > 0.02:
-					h += foothill_boost * (0.75 + n_hills * 0.45)
-				if mtn_boost > 0.08:
-					var peak_t := smoothstep(0.08, 0.92, mtn_boost)
-					h += peak_t * (2.65 + n_ridge * 1.25)
+					h += foothill_boost * (0.68 + n_hills * 0.42)
+				if mtn_boost > 0.12:
+					var peak_t := smoothstep(0.12, 0.92, mtn_boost)
+					h += peak_t * (2.55 + n_ridge * 1.15)
 
 				# Continuous, Glistening, Organic Meandering Major Rivers with Lush Fertile Banks!
-				var miss_d := _geo_river_dist(lon, lat, -93.0, 46.0, -90.0, 29.0, 2.4)
-				var amaz_d := _geo_river_dist(lon, lat, -73.0, -4.5, -49.0, -0.5, 2.8)
-				var nile_d := _geo_river_dist(lon, lat, 32.5, 1.5, 31.2, 31.6, 2.2)
-				var danube_d := _geo_river_dist(lon, lat, 8.5, 48.0, 29.8, 45.2, 1.9)
-				var yang_d := _geo_river_dist(lon, lat, 95.0, 33.0, 121.8, 31.2, 2.4)
-				var ganges_d := _geo_river_dist(lon, lat, 78.0, 30.0, 89.5, 22.0, 2.0)
+				var miss_d := _geo_river_dist(lon, lat, -93.0, 46.0, -90.0, 29.0, 2.0)
+				var amaz_d := _geo_river_dist(lon, lat, -73.0, -4.5, -49.0, -0.5, 2.4)
+				var nile_d := _geo_river_dist(lon, lat, 32.5, 1.5, 31.2, 31.6, 1.7)
+				var danube_d := _geo_river_dist(lon, lat, 9.5, 48.2, 29.2, 45.2, 1.15)
+				var yang_d := _geo_river_dist(lon, lat, 95.0, 33.0, 121.8, 31.2, 2.0)
+				var ganges_d := _geo_river_dist(lon, lat, 78.0, 30.0, 89.5, 22.0, 1.7)
 				var min_riv := minf(minf(minf(miss_d, amaz_d), minf(nile_d, danube_d)), minf(yang_d, ganges_d))
-				if min_riv < 1.95:
-					river_mask = 1.0 - smoothstep(0.55, 1.95, min_riv)
-					h = lerpf(h, -0.52, river_mask)
-				if min_riv < 4.6:
-					river_bank = 1.0 - smoothstep(1.5, 4.6, min_riv)
+				if min_riv < 1.55:
+					river_mask = 1.0 - smoothstep(0.45, 1.55, min_riv)
+					h = lerpf(h, -0.48, river_mask)
+				if min_riv < 4.2:
+					river_bank = 1.0 - smoothstep(1.3, 4.2, min_riv)
 
 				# Exact Geographic Climate Zones with Organic Borders (ZERO straight ruler lines!)
 				var polar_lat := 65.5 + (n_hills - 0.5) * 9.0
@@ -560,7 +560,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			tile["biome"] = "ocean"
 			tile["elevation"] = "l0Ocean"
 			tile["is_forest"] = false
-		elif th > 2.25:
+		elif th > 2.48:
 			tile["biome"] = "alpineMountain"
 			tile["elevation"] = "l3Alpine"
 			tile["is_forest"] = false
@@ -634,29 +634,30 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				else:
 					tile["biome"] = "mixedForest"
 					tile["is_forest"] = true
-			# 4. Africa / South America / India Warm Savanna, Terraced Hills & Lush Meadows (ZERO white snow-like patches!)
+			# 4. Africa / South America / India Warm Savanna, Acacia Woodlands & Golden Meadows (ZERO repetitive cones!)
 			elif absf(lat) < 28.0:
-				if n_reg > 0.68:
-					tile["biome"] = "terracedHills"
-				elif n_reg < 0.28:
-					tile["biome"] = "sunflowerMeadow"
-				elif n_reg > 0.46 and n_reg <= 0.56:
+				if n_reg > 0.64:
 					tile["biome"] = "oakForest"
 					tile["is_forest"] = true
+				elif n_reg < 0.28:
+					tile["biome"] = "sunflowerMeadow"
+					tile["is_forest"] = false
 				else:
 					tile["biome"] = "acaciaSavanna"
-				if tile["biome"] != "oakForest":
 					tile["is_forest"] = false
-			# 5. Central/Eastern Europe, Great Plains & Temperate Heartlands
+			# 5. Central/Eastern Europe, Great Plains & Temperate Heartlands — LUSH forests + colorful meadows (ZERO bare slabs!)
 			else:
-				if f_wave > 0.28:
-					tile["biome"] = "birchForest" if n_reg > 0.58 else ("mixedForest" if lat > 47.0 else "oakForest")
+				if f_wave > -0.08:
+					tile["biome"] = "birchForest" if n_reg > 0.62 else ("crimsonMapleGrove" if n_reg < 0.18 else ("mixedForest" if lat > 48.0 else "oakForest"))
 					tile["is_forest"] = true
-				elif f_wave < -0.34:
-					tile["biome"] = "sunflowerMeadow" if n_reg > 0.55 else "goldenWheat"
+				elif f_wave < -0.44:
+					tile["biome"] = "sunflowerMeadow" if n_reg > 0.50 else "goldenWheat"
 					tile["is_forest"] = false
-				elif n_reg > 0.72:
+				elif n_reg > 0.66:
 					tile["biome"] = "lavenderMeadow"
+					tile["is_forest"] = false
+				elif n_reg < 0.34:
+					tile["biome"] = "orchardHillside"
 					tile["is_forest"] = false
 				else:
 					tile["biome"] = "wildflowerMeadow"
