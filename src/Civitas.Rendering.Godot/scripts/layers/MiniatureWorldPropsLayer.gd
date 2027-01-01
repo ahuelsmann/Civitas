@@ -2873,6 +2873,7 @@ func _flush_multimeshes(parent: Node3D, loader: BlueprintLoader) -> void:
 	container.name = "MiniatureWorldMultiMeshes"
 	parent.add_child(container)
 
+	var is_huge_map: bool = loader.tiles.size() >= 1500
 	for batch_key in _batches.keys():
 		var batch: Dictionary = _batches[batch_key]
 		var transforms: Array = batch["transforms"]
@@ -2880,7 +2881,10 @@ func _flush_multimeshes(parent: Node3D, loader: BlueprintLoader) -> void:
 			continue
 		var parts := _extract_glb_parts(loader, batch["asset_id"])
 		var mat_map: Dictionary = batch["mat_map"]
-		var disable_shadow: bool = NO_SHADOW_BATCH_KEYS.has(batch_key)
+		var bk_low: String = str(batch_key).to_lower()
+		var is_micro_clutter: bool = bk_low.contains("flower") or bk_low.contains("grass") or bk_low.contains("pebble") or bk_low.contains("fern") or bk_low.contains("reed") or bk_low.contains("mushroom") or bk_low.contains("lily") or bk_low.contains("wheat")
+		var is_mid_clutter: bool = bk_low.contains("bush") or bk_low.contains("shrub") or bk_low.contains("rock") or bk_low.contains("boulder") or bk_low.contains("stump") or bk_low.contains("cactus") or bk_low.contains("vine")
+		var disable_shadow: bool = NO_SHADOW_BATCH_KEYS.has(batch_key) or is_micro_clutter or (is_huge_map and is_mid_clutter)
 
 		for part_idx in range(parts.size()):
 			var part: Dictionary = parts[part_idx]
@@ -2901,17 +2905,16 @@ func _flush_multimeshes(parent: Node3D, loader: BlueprintLoader) -> void:
 			if disable_shadow:
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-			# Sprint 1 System Resource Balancing: Godot 4 Forward+ Distance LOD Culling!
-			# Small micro-clutter (flowers, grass, pebbles, reeds, ferns) fades cleanly beyond 150m
-			# so huge Earth maps (64x48 / 80x56) run silky-smooth with ZERO overview visual loss!
-			var bk_low: String = str(batch_key).to_lower()
-			if bk_low.contains("flower") or bk_low.contains("grass") or bk_low.contains("pebble") or bk_low.contains("fern") or bk_low.contains("reed") or bk_low.contains("bush") or bk_low.contains("shrub") or bk_low.contains("mushroom") or bk_low.contains("lily") or bk_low.contains("wheat"):
-				mmi.visibility_range_end = 165.0
-				mmi.visibility_range_end_margin = 25.0
+			# Sprint 1 & 5 System Resource Balancing: Godot 4 Forward+ Distance LOD Culling!
+			# Micro-clutter & small rocks fade cleanly at overview distance on huge 80x56 Earth
+			# so draw calls & shadow passes stay lean with ZERO visual loss at close/mid zoom!
+			if is_micro_clutter:
+				mmi.visibility_range_end = 92.0 if is_huge_map else 165.0
+				mmi.visibility_range_end_margin = 16.0 if is_huge_map else 25.0
 				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			elif bk_low.contains("rock") or bk_low.contains("boulder") or bk_low.contains("stump") or bk_low.contains("cactus"):
-				mmi.visibility_range_end = 260.0
-				mmi.visibility_range_end_margin = 30.0
+			elif is_mid_clutter:
+				mmi.visibility_range_end = 128.0 if is_huge_map else 260.0
+				mmi.visibility_range_end_margin = 20.0 if is_huge_map else 30.0
 				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 			if mat_map.has("*"):
@@ -2997,11 +3000,12 @@ func _build_wildlife_multimeshes(
 		if anim_mat != null:
 			mmi.material_override = anim_mat
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# Distance-cull tiny wildlife & critters beyond 160m (whales/birds stay visible further out!)
+		# Distance-cull tiny wildlife & critters (whales/birds stay visible further out!)
 		var pf_low := prefix.to_lower()
+		var huge_wildlife_cull: bool = _loader_ref != null and _loader_ref.tiles.size() >= 1500
 		if not (pf_low.contains("whale") or pf_low.contains("bird") or pf_low.contains("dolphin")):
-			mmi.visibility_range_end = 155.0
-			mmi.visibility_range_end_margin = 20.0
+			mmi.visibility_range_end = 95.0 if huge_wildlife_cull else 155.0
+			mmi.visibility_range_end_margin = 16.0 if huge_wildlife_cull else 20.0
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		container.add_child(mmi)
 		result.append({"mm": mm, "local_xf": part["local_xf"]})

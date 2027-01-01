@@ -1062,3 +1062,246 @@ static func generate_mars_calm(loader: RefCounted) -> Dictionary:
 		"splat_b": ImageTexture.create_from_image(splat_b_img),
 		"coast_sdf": ImageTexture.create_from_image(coast_img),
 	}
+
+
+# ==============================================================================
+# Sprint 6 — 100% Unique Procedural Moons & Rocky Planets (Small-to-Medium Dioramas)
+# Generates unique 3D relief for Moon, Europa (Ice Lineae), Titan (Amber Dunes/Lakes),
+# and every rocky planet / moon across the hardware-scaled galaxy!
+# ==============================================================================
+static func generate_unique_moon_or_rocky(loader: RefCounted, body_id: String, variant: String = "moon") -> Dictionary:
+	if loader == null:
+		return {}
+	var t0 := Time.get_ticks_msec()
+	const B_N := 128
+
+	var min_x: float = loader.min_x
+	var max_x: float = loader.max_x
+	var min_z: float = loader.min_z
+	var max_z: float = loader.max_z
+	var span_x := maxf(max_x - min_x, 1.0)
+	var span_z := maxf(max_z - min_z, 1.0)
+
+	var rng := RandomNumberGenerator.new()
+	var seed_str := "%s_%s_civitas3_v2" % [body_id, variant]
+	rng.seed = abs(seed_str.hash())
+	var ox := rng.randf_range(-40.0, 40.0)
+	var oz := rng.randf_range(-40.0, 40.0)
+
+	var hm := PackedFloat32Array()
+	hm.resize(B_N * B_N)
+	var splat_a_img := Image.create(B_N, B_N, false, Image.FORMAT_RGBA8)
+	var splat_b_img := Image.create(B_N, B_N, false, Image.FORMAT_RGBA8)
+	var coast_img := Image.create(B_N, B_N, false, Image.FORMAT_RGBA8)
+
+	# Generate 7-9 unique well-spaced craters for lunar/rocky worlds (gentle diorama slopes, zero sawtooth!)
+	var craters: Array = []
+	var crater_count: int = 8 if variant == "moon" else (4 if variant == "europa" else 3)
+	for _ci in range(crater_count):
+		craters.append([
+			rng.randf_range(0.18, 0.82),
+			rng.randf_range(0.18, 0.82),
+			rng.randf_range(0.060, 0.105),
+			rng.randf_range(0.26, 0.44),
+			rng.randf() > 0.55, # central peak
+		])
+
+	# Generate 2-3 broad mare basins (Moon) or hydrocarbon lake basins (Titan)
+	var basins: Array = []
+	for _bi in range(3):
+		basins.append([
+			rng.randf_range(0.22, 0.78),
+			rng.randf_range(0.22, 0.78),
+			rng.randf_range(0.16, 0.26),
+		])
+
+	# Generate wide, smooth, curved tectonic ice lineae (Europa) or sinuous rilles (Moon)
+	var rilles: Array = []
+	var rille_count: int = 4 if variant == "europa" else 1
+	for _ri in range(rille_count):
+		var p0 := Vector2(rng.randf_range(0.12, 0.34), rng.randf_range(0.18, 0.82))
+		var p1 := Vector2(rng.randf_range(0.66, 0.88), rng.randf_range(0.18, 0.82))
+		var bend := rng.randf_range(-0.10, 0.10)
+		rilles.append([p0, p1, rng.randf_range(0.032, 0.045), bend])
+
+	var inv_n := 1.0 / float(B_N - 1)
+	for iz in range(B_N):
+		var v := float(iz) * inv_n
+		for ix in range(B_N):
+			var u := float(ix) * inv_n
+			var n_broad := _fbm(u * 8.0 + ox, v * 8.0 + oz)
+			var n_detail := _fbm(u * 24.0 - ox * 0.5, v * 24.0 + oz * 0.5)
+			var edge_m := minf(minf(u, 1.0 - u), minf(v, 1.0 - v))
+			var inner_mask := smoothstep(0.04, 0.14, edge_m)
+
+			var h := 0.28 + n_broad * 0.42 + (n_detail - 0.5) * 0.09
+			var is_basin := false
+			var is_lineae := false
+			var is_ridge := false
+
+			if variant == "europa":
+				# Bright glacial ice sheet with dramatic recessed tectonic cracks (lineae) & chaos ridges
+				h = 0.32 + n_broad * 0.22 + (n_detail - 0.5) * 0.07
+				var p := Vector2(u, v)
+				for rl in rilles:
+					var a: Vector2 = rl[0]
+					var b: Vector2 = rl[1]
+					var w: float = float(rl[2])
+					var bend: float = float(rl[3])
+					var ab := b - a
+					var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+					var perp := Vector2(-ab.y, ab.x).normalized()
+					var curve_pt := a + ab * t + perp * (sin(t * PI) * bend)
+					var d := (p - curve_pt).length()
+					if d < w * 2.2:
+						var end_taper := sin(t * PI)
+						var crack := (1.0 - smoothstep(w * 0.25, w * 1.45, d)) * end_taper
+						var lip := exp(-pow((d - w * 1.45) / maxf(w * 0.65, 0.008), 2.0)) * 0.16 * end_taper
+						h += (lip - crack * 0.38) * inner_mask
+						if crack > 0.22:
+							is_lineae = true
+				for cr in craters:
+					var dc := Vector2(u - float(cr[0]), v - float(cr[1])).length() / float(cr[2])
+					if dc < 1.65:
+						h += (exp(-pow((dc - 1.02) / 0.28, 2.0)) * 0.18 - (1.0 - smoothstep(0.32, 0.98, dc)) * 0.26) * inner_mask
+			elif variant == "titan":
+				# Golden-amber dunes, terraced icy mesas, and serene dark hydrocarbon lakes
+				var dune_wave := sin((u * 26.0 + n_broad * 3.2) * PI) * 0.055
+				h = 0.34 + n_broad * 0.48 + dune_wave
+				for bs in basins:
+					var db := Vector2(u - float(bs[0]), v - float(bs[1])).length() / float(bs[2])
+					if db < 1.25:
+						var lake_t := 1.0 - smoothstep(0.45, 1.05, db)
+						h -= lake_t * 0.92 * inner_mask
+						if lake_t > 0.42:
+							is_basin = true
+				if h > 0.68:
+					is_ridge = true
+			else:
+				# Classic Lunar / Rocky Planet: dark basalt maria + bright cratered highlands + rilles
+				for bs in basins:
+					var db := Vector2(u - float(bs[0]), v - float(bs[1])).length() / float(bs[2])
+					if db < 1.3:
+						var mare_t := 1.0 - smoothstep(0.52, 1.15, db)
+						h = lerpf(h, 0.20 + n_detail * 0.05, mare_t * 0.85 * inner_mask)
+						if mare_t > 0.38:
+							is_basin = true
+				for cr in craters:
+					var dc := Vector2(u - float(cr[0]), v - float(cr[1])).length() / float(cr[2])
+					if dc < 1.75:
+						var depth := float(cr[3])
+						var bowl := (1.0 - smoothstep(0.30, 0.98, dc)) * depth
+						var rim := exp(-pow((dc - 1.04) / 0.28, 2.0)) * (depth * 0.55)
+						var peak := (1.0 - smoothstep(0.0, 0.28, dc)) * (depth * 0.34) if bool(cr[4]) else 0.0
+						h += (rim - bowl + peak) * inner_mask
+						if rim > 0.09:
+							is_ridge = true
+				var p := Vector2(u, v)
+				for rl in rilles:
+					var a: Vector2 = rl[0]
+					var b: Vector2 = rl[1]
+					var w: float = float(rl[2])
+					var bend: float = float(rl[3])
+					var ab := b - a
+					var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+					var perp := Vector2(-ab.y, ab.x).normalized()
+					var curve_pt := a + ab * t + perp * (sin(t * PI) * bend)
+					var d := (p - curve_pt).length()
+					if d < w * 2.0:
+						var end_taper := sin(t * PI)
+						h -= (1.0 - smoothstep(w * 0.25, w * 1.55, d)) * 0.22 * end_taper * inner_mask
+
+			h = lerpf(0.244, h, inner_mask)
+			hm[iz * B_N + ix] = h
+
+			# Dry moon/rocky world (Titan lakes stay styled as dark basin terrain without ocean-foam artifacts)
+			coast_img.set_pixel(ix, iz, Color(0.0, 0.0, 0.0, 1.0))
+
+			# Painterly splat weights tailored to variant
+			var w_r := 0.55; var w_g := 0.25; var w_b := 0.15; var w_a := 0.05
+			if variant == "europa":
+				if is_lineae:
+					w_r = 0.08; w_g = 0.12; w_b = 0.72; w_a = 0.08
+				else:
+					w_r = 0.10; w_g = 0.08; w_b = 0.12; w_a = 0.70
+			elif variant == "titan":
+				if is_basin:
+					w_r = 0.12; w_g = 0.74; w_b = 0.14; w_a = 0.0
+				elif is_ridge:
+					w_r = 0.35; w_g = 0.10; w_b = 0.50; w_a = 0.05
+				else:
+					w_r = 0.78; w_g = 0.12; w_b = 0.10; w_a = 0.0
+			else:
+				if is_basin:
+					w_r = 0.18; w_g = 0.70; w_b = 0.12; w_a = 0.0
+				elif is_ridge:
+					w_r = 0.28; w_g = 0.12; w_b = 0.48; w_a = 0.12
+				else:
+					w_r = 0.58; w_g = 0.22; w_b = 0.18; w_a = 0.02
+			var s_sum := maxf(w_r + w_g + w_b + w_a, 0.001)
+			splat_a_img.set_pixel(ix, iz, Color(w_r / s_sum, w_g / s_sum, w_b / s_sum, w_a / s_sum))
+			splat_b_img.set_pixel(ix, iz, Color(0.75, 0.08, 0.12, 0.05))
+
+	var mesh := _build_terrain_mesh(hm, B_N, min_x, max_x, min_z, max_z)
+	loader.grid_n = B_N
+	loader._hm_data = hm
+	loader._coast_sdf_img = coast_img
+
+	for tile in loader.tiles:
+		var cx := float(tile.get("cx", 0.0))
+		var cz := float(tile.get("cz", 0.0))
+		var th: float = float(loader.terrain_height(cx, cz))
+		tile["height_offset"] = maxf(th, 0.0)
+		tile["is_forest"] = false
+		tile["is_custom_archetype"] = false
+		tile["prop_rules"] = []
+		tile["resource"] = "none"
+		if variant == "europa":
+			tile["biome"] = "snowGlacier" if th >= 0.24 else "geyserBasin"
+		elif variant == "titan":
+			tile["biome"] = "geyserBasin" if th < 0.05 else "desertDunes"
+		else:
+			tile["biome"] = "alpinePeak" if th > 0.72 else ("volcanicCaldera" if th < 0.16 else "desertDunes")
+		tile["elevation"] = "l2Highland" if th > 0.65 else "l1Lowland"
+
+	# Place 6 unique well-spaced resources tailored to this moon/rocky world
+	var res_pool: Array = (
+		["exo_cryonite", "diamonds", "silver", "marble", "copper", "exo_aether"] if variant == "europa"
+		else (["oil", "amber", "salt", "exo_solarite", "gold", "copper"] if variant == "titan"
+		else ["silver", "copper", "obsidian", "gold", "exo_titanium", "marble"])
+	)
+	var placed_pts: Array = []
+	for r_idx in range(res_pool.size()):
+		var tu := rng.randf_range(0.18, 0.82)
+		var tv := rng.randf_range(0.18, 0.82)
+		var tx := min_x + tu * span_x
+		var tz := min_z + tv * span_z
+		var best_t: Dictionary = {}
+		var best_d := 1e9
+		for tile in loader.tiles:
+			var cx := float(tile.get("cx", 0.0))
+			var cz := float(tile.get("cz", 0.0))
+			var too_close := false
+			for pp in placed_pts:
+				if Vector2(cx - pp.x, cz - pp.y).length() < 9.0:
+					too_close = true
+					break
+			if too_close:
+				continue
+			var d := Vector2(cx - tx, cz - tz).length()
+			if d < best_d:
+				best_d = d
+				best_t = tile
+		if not best_t.is_empty():
+			best_t["resource"] = str(res_pool[r_idx])
+			placed_pts.append(Vector2(float(best_t.get("cx", 0.0)), float(best_t.get("cz", 0.0))))
+
+	var elapsed_ms := Time.get_ticks_msec() - t0
+	print("[Civitas3] Unique 3D %s (%s) generated in %d ms (128x128)" % [variant.capitalize(), body_id, elapsed_ms])
+
+	return {
+		"mesh": mesh,
+		"splat_a": ImageTexture.create_from_image(splat_a_img),
+		"splat_b": ImageTexture.create_from_image(splat_b_img),
+		"coast_sdf": ImageTexture.create_from_image(coast_img),
+	}
