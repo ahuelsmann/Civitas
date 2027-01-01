@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="Civitas 4X Renderer — Living Miniature Worlds Leckerbissen"
-run/main_scene="res://scenes/CivitasFrameworkHost.tscn"
+run/main_scene="res://scenes/CivitasStartup.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [display]

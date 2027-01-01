@@ -1,5 +1,12 @@
 extends Node3D
 
+signal startup_phase_changed(message: String)
+signal startup_finished(success: bool, message: String)
+
+var use_startup_overlay := false
+var _startup_phase_started_usec: int
+var _startup_previous_phase := ""
+
 # Civitas #114 — Unified 3-Zoom-Layer Civitas 3 Client
 # Modular Godot 4.7 Forward+ orchestrator consuming C# Civitas.Rendering.Contracts JSON:
 #   Layer 1 [F5]: Planeten-Oberfläche (12x12 Weg C Earth & Kepler-442b Exoplanet, 144 miniature worlds)
@@ -162,7 +169,14 @@ var _captured_done: bool = false
 
 func _ready() -> void:
 	if not _parse_args():
+		if use_startup_overlay:
+			startup_finished.emit(false, "Die Starteinstellungen konnten nicht geladen werden.")
 		return
+
+	if use_startup_overlay:
+		set_process(false)
+		set_process_unhandled_input(false)
+		await _startup_checkpoint("Welt wird geladen", "blueprint")
 
 	# 1. Build Surface Root (24x24 Weg C Earth / Exoplanet — 576 miniature worlds)
 	_surface_root = Node3D.new()
@@ -173,6 +187,9 @@ func _ready() -> void:
 	if not _loader.load_all(_blueprint_path):
 		_fail_hard_asset_gate("Failed to load or validate C# blueprint '%s'." % _blueprint_path, _loader.asset_failures)
 		return
+
+	if use_startup_overlay:
+		await _startup_checkpoint("Gelände wird aufgebaut", "terrain-generation")
 
 	var startup_proc_terrain: Dictionary = {}
 	if _active_planet == "earth" or _active_planet == "realworld":
@@ -193,8 +210,14 @@ func _ready() -> void:
 	else:
 		_active_exo_profile = {}
 
+	if use_startup_overlay:
+		await _startup_checkpoint("Oberfläche wird geladen", "terrain-attach")
+
 	_terrain_water = TerrainAndWaterLayerScript.new()
 	var terrain_ok: bool = _terrain_water.build(_surface_root, _loader, startup_proc_terrain)
+
+	if use_startup_overlay:
+		await _startup_checkpoint("Landschaft wird vorbereitet", "props-attach")
 
 	_props = MiniatureWorldPropsLayerScript.new()
 	var props_ok: bool = _props.build(_surface_root, _loader)
@@ -210,6 +233,9 @@ func _ready() -> void:
 	_cam_hud.on_preset_applied = Callable(self, "_on_surface_preset_applied")
 
 	_apply_surface_style(_active_style, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon", _active_planet == "europa", _active_planet == "titan")
+
+	if use_startup_overlay:
+		await _startup_checkpoint("Galaxie wird geladen", "space-attach")
 
 	# 2. Build Galaxy Layer (Master of Orion Spiral Galaxy)
 	_galaxy_layer = GalaxyMapLayerScript.new()
@@ -239,6 +265,9 @@ func _ready() -> void:
 	if init_sys.is_empty():
 		init_sys = _galaxy_layer.get_system("sol")
 	_system_layer.load_system(init_sys)
+
+	if use_startup_overlay:
+		await _startup_checkpoint("Spieloberfläche wird geladen", "interface-attach")
 
 	# 4. Build Minimal Sleek 3-Layer Zoom HUD + Undo/Redo History + Subtle Ambient Audio + Cross-Fade Veil
 	_history = UndoRedoHistoryScript.new()
@@ -320,6 +349,17 @@ func _ready() -> void:
 		RenderingServer.get_video_adapter_name(),
 	])
 
+	if use_startup_overlay:
+		await _startup_checkpoint("Grafik wird vorbereitet", "first-render")
+		# The actual scene materials, meshes and render state have now been attached.
+		# Let Forward+ render behind the startup canvas before accepting input.
+		await RenderingServer.frame_post_draw
+		_log_startup_phase()
+		_last_usec = Time.get_ticks_usec()
+		set_process(true)
+		set_process_unhandled_input(true)
+		startup_finished.emit(true, "")
+
 	if not _test_invalid_reload_path.is_empty():
 		var prev_planet := _active_planet
 		var prev_bp := _blueprint_path
@@ -337,6 +377,28 @@ func _ready() -> void:
 			])
 			get_tree().quit(1)
 		return
+
+
+func _startup_checkpoint(message: String, phase: String) -> void:
+	_log_startup_phase()
+	startup_phase_changed.emit(message)
+	await RenderingServer.frame_post_draw
+	_startup_previous_phase = phase
+	_startup_phase_started_usec = Time.get_ticks_usec()
+
+
+func _log_startup_phase() -> void:
+	if _startup_previous_phase.is_empty():
+		return
+	var elapsed_ms := float(Time.get_ticks_usec() - _startup_phase_started_usec) / 1000.0
+	print("[CivitasStartup] %s: %.1f ms | pipelines mesh=%d surface=%d draw=%d | GPU memory=%.1f MiB" % [
+		_startup_previous_phase,
+		elapsed_ms,
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)),
+		float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) / 1048576.0,
+	])
 
 
 func _exit_tree() -> void:
@@ -2584,6 +2646,8 @@ func _fail_hard_asset_gate(summary: String, failures: Array) -> void:
 		_write_telemetry_file("", 0.0, 0.0, 0, 0.0, 1, failures)
 	if _auto_quit:
 		get_tree().quit(1)
+	if use_startup_overlay:
+		startup_finished.emit(false, "Ein benötigter Spielinhalt konnte nicht geladen werden.")
 
 
 func _resolve_telemetry_path(capture_out_path: String) -> String:
