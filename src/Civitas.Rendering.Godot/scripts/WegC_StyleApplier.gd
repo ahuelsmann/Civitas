@@ -330,9 +330,9 @@ func build_environment(
 	else:
 		env.fog_light_color = exo_profile.get("fog_color", Color(0.56, 0.70, 0.86)) if (is_exoplanet and not exo_profile.is_empty()) else (Color(0.56, 0.70, 0.86) if is_exoplanet else Color(0.68, 0.78, 0.88))
 		env.fog_light_energy = 0.92
-		env.fog_depth_begin = 235.0 if _is_32x32_map else (195.0 if _is_24x24_map else (140.0 if _is_large_map else 100.0))
-		env.fog_depth_end = 620.0 if _is_32x32_map else (520.0 if _is_24x24_map else (400.0 if _is_large_map else 300.0))
-		env.fog_depth_curve = 1.48
+		env.fog_depth_begin = 380.0 if _is_32x32_map else (240.0 if _is_24x24_map else (165.0 if _is_large_map else 100.0))
+		env.fog_depth_end = 980.0 if _is_32x32_map else (640.0 if _is_24x24_map else (440.0 if _is_large_map else 300.0))
+		env.fog_depth_curve = 1.65
 	if no_earth_climate:
 		_season_mode = "summer"
 		_weather_mode = "clear"

@@ -210,7 +210,7 @@ void fragment() {
 
 	// Distance-only Painterly Aerial Perspective (#124-6)
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-	float aerial_t = smoothstep(85.0, 290.0, cam_dist) * aerial_strength;
+	float aerial_t = smoothstep(260.0, 720.0, cam_dist) * aerial_strength * 0.55;
 	final_col = mix(final_col, aerial_color, aerial_t);
 
 	vec3 night_emit = vec3(0.0);

@@ -588,13 +588,11 @@ func _build_top_bar() -> void:
 	_surface_tools_box.add_child(vsep)
 
 	_btn_earth = _make_button("Erde", func() -> void: _on_planet_requested.call("earth"))
-	_btn_realworld = _make_button("Weltkarte", func() -> void: _on_planet_requested.call("realworld"))
-	_btn_realworld.tooltip_text = "Echte Weltkarte (Amerika, Europa, Afrika, Asien, Australien)"
+	_btn_earth.tooltip_text = "Echte 3D-Weltkarte der Erde (64x48)"
 	_btn_moon = _make_button("Mond", func() -> void: _on_planet_requested.call("moon"))
 	_btn_mars = _make_button("Mars", func() -> void: _on_planet_requested.call("mars"))
 	_btn_kepler = _make_button("Kepler", func() -> void: _on_planet_requested.call("kepler"))
 	_surface_tools_box.add_child(_btn_earth)
-	_surface_tools_box.add_child(_btn_realworld)
 	_surface_tools_box.add_child(_btn_moon)
 	_surface_tools_box.add_child(_btn_mars)
 	_surface_tools_box.add_child(_btn_kepler)

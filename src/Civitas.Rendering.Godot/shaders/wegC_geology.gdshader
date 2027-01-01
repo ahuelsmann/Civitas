@@ -198,7 +198,7 @@ void fragment() {
 
 	// Distance-only Painterly Aerial Perspective (Far horizon only on Mars!)
 	float cam_dist = length(CAMERA_POSITION_WORLD - wp);
-	float aerial_t = smoothstep(mix(85.0, 135.0, mars_mix), mix(290.0, 320.0, mars_mix), cam_dist) * aerial_strength;
+	float aerial_t = smoothstep(mix(260.0, 280.0, mars_mix), mix(720.0, 760.0, mars_mix), cam_dist) * aerial_strength * 0.55;
 	col = mix(col, aerial_color, aerial_t);
 
 	ALBEDO = clamp(col, vec3(0.02), vec3(0.98));

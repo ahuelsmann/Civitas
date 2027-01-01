@@ -457,7 +457,7 @@ void fragment() {
 
 	// Distance-only Painterly Aerial Perspective (disabled on airless Moon & Europa!)
 	float airless = clamp(moon_mix + europa_mix, 0.0, 1.0);
-	float aerial_t = smoothstep(mix(85.0, 135.0, mars_mix), mix(290.0, 320.0, mars_mix), cam_dist) * aerial_strength * (1.0 - airless);
+	float aerial_t = smoothstep(mix(260.0, 280.0, mars_mix), mix(720.0, 760.0, mars_mix), cam_dist) * aerial_strength * 0.55 * (1.0 - airless);
 	final_albedo = mix(final_albedo, aerial_color, aerial_t);
 
 	// Seamless Moon / Europa outer-perimeter blend matching wegC_mars_horizon.gdshader (ZERO seam!)

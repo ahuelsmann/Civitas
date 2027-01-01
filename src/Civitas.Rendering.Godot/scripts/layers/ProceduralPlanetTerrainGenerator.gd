@@ -349,6 +349,8 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		return {}
 	var t0 := Time.get_ticks_msec()
 	const RW_N := 168
+	if _rw_poly_cache.is_empty():
+		_rw_poly_cache = _build_real_world_polygons()
 
 	var min_x: float = loader.min_x
 	var max_x: float = loader.max_x
@@ -371,15 +373,15 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			var u := float(ix) * inv_n # 0 = West Pacific, 1 = East Pacific
 			var wx := min_x + u * span_x
 
-			var n_coast := (_fbm(u * 16.0 + 1.3, v * 12.0 - 2.1) - 0.5) * 0.042
-			var n_detail := (_fbm(u * 34.0 - 4.2, v * 28.0 + 1.7) - 0.5) * 0.018
+			var n_coast := (_fbm(u * 20.0 + 1.3, v * 15.0 - 2.1) - 0.5) * 0.0085
+			var n_detail := (_fbm(u * 38.0 - 4.2, v * 30.0 + 1.7) - 0.5) * 0.0055
 			var n_ridge := _ridged(u * 18.0 + 2.4, v * 14.0 - 1.1)
 
 			var land := _eval_real_world_land(u, v) + n_coast + n_detail
 			# Frame border stays clean ocean
 			var edge_m := minf(minf(u, 1.0 - u), minf(v, 1.0 - v))
-			if edge_m < 0.045:
-				land -= (0.045 - edge_m) * 14.0
+			if edge_m < 0.032:
+				land -= (0.032 - edge_m) * 4.0
 
 			var h := -3.2
 			var river_mask := 0.0
@@ -390,7 +392,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			var mtn_boost := 0.0
 
 			if land > 0.0:
-				h = 0.28 + clampf(land * 2.2, 0.0, 0.95) + n_detail * 4.0
+				h = 0.28 + clampf(land * 16.0, 0.0, 0.85) + n_detail * 12.0
 
 				# Iconic Real-World Mountain Ranges (Rockies, Andes, Alps, Himalayas!)
 				var rockies := _blob(u, v, 0.17, 0.30, 0.035, 0.12)
@@ -422,11 +424,11 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				elif v < 0.27:
 					is_taiga = true
 			else:
-				h = maxf(-3.6, land * 6.5 - 0.16)
+				h = maxf(-3.6, land * 62.0 - 0.16)
 
 			hm[iz * RW_N + ix] = h
 
-			var sdf_est := clampf(-land * 28.0, -6.0, 10.0)
+			var sdf_est := clampf(-land * 220.0, -6.0, 10.0)
 			if h < 0.0 and land > 0.0:
 				sdf_est = clampf(-h * 2.0, 0.0, 3.5)
 			coast_img.set_pixel(ix, iz, Color(
@@ -588,46 +590,97 @@ static func _blob(u: float, v: float, cu: float, cv: float, ru: float, rv: float
 	return exp(-(du * du + dv * dv))
 
 
-static func _eval_real_world_land(u: float, v: float) -> float:
-	# Analytic multi-continent Real World Earth field (Americas, Greenland, Europe, Africa, Asia, Japan, Australia!)
-	var c := -0.34
-	# North America (Alaska -> Canada -> USA -> Mexico -> Central America)
-	c = maxf(c, _blob(u, v, 0.13, 0.21, 0.055, 0.040) - 0.34)
-	c = maxf(c, _blob(u, v, 0.21, 0.24, 0.085, 0.070) - 0.34)
-	c = maxf(c, _blob(u, v, 0.21, 0.34, 0.070, 0.065) - 0.34)
-	c = maxf(c, _blob(u, v, 0.23, 0.43, 0.032, 0.045) - 0.34)
-	c = maxf(c, _blob(u, v, 0.265, 0.485, 0.025, 0.028) - 0.36)
-	# Greenland
-	c = maxf(c, _blob(u, v, 0.385, 0.15, 0.048, 0.062) - 0.36)
-	# South America (Amazon -> Brazil -> Argentina/Patagonia)
-	c = maxf(c, _blob(u, v, 0.325, 0.58, 0.060, 0.075) - 0.34)
-	c = maxf(c, _blob(u, v, 0.355, 0.63, 0.050, 0.065) - 0.34)
-	c = maxf(c, _blob(u, v, 0.315, 0.75, 0.032, 0.095) - 0.35)
-	# Europe (UK, Iberia, Western/Central Europe, Italy, Scandinavia)
-	c = maxf(c, _blob(u, v, 0.465, 0.27, 0.018, 0.026) - 0.38)
-	c = maxf(c, _blob(u, v, 0.525, 0.29, 0.065, 0.045) - 0.34)
-	c = maxf(c, _blob(u, v, 0.525, 0.19, 0.042, 0.055) - 0.36)
-	c = maxf(c, _blob(u, v, 0.522, 0.345, 0.016, 0.028) - 0.38)
-	# Africa (Maghreb/Sahara -> West bulge -> Horn -> Congo -> South Africa + Madagascar)
-	c = maxf(c, _blob(u, v, 0.515, 0.455, 0.080, 0.060) - 0.34)
-	c = maxf(c, _blob(u, v, 0.555, 0.56, 0.058, 0.085) - 0.34)
-	c = maxf(c, _blob(u, v, 0.548, 0.68, 0.042, 0.075) - 0.34)
-	c = maxf(c, _blob(u, v, 0.625, 0.66, 0.016, 0.036) - 0.38)
-	# Middle East / Arabia
-	c = maxf(c, _blob(u, v, 0.625, 0.445, 0.042, 0.048) - 0.35)
-	# Asia (Russia/Siberia -> Central Asia -> India -> China -> SE Asia -> Japan -> Indonesia)
-	c = maxf(c, _blob(u, v, 0.70, 0.22, 0.155, 0.075) - 0.34)
-	c = maxf(c, _blob(u, v, 0.74, 0.34, 0.115, 0.075) - 0.34)
-	c = maxf(c, _blob(u, v, 0.715, 0.465, 0.036, 0.062) - 0.35)
-	c = maxf(c, _blob(u, v, 0.795, 0.485, 0.035, 0.052) - 0.36)
-	c = maxf(c, _blob(u, v, 0.885, 0.35, 0.018, 0.045) - 0.38)
-	c = maxf(c, _blob(u, v, 0.825, 0.575, 0.055, 0.022) - 0.38)
-	# Australia & New Zealand
-	c = maxf(c, _blob(u, v, 0.845, 0.725, 0.068, 0.055) - 0.34)
-	c = maxf(c, _blob(u, v, 0.935, 0.79, 0.016, 0.032) - 0.38)
+static func _geo_uv(lon: float, lat: float) -> Vector2:
+	# Maps geographic (lon in -180..+180, lat in -58..+82) -> normalized map UV (0.04..0.96)
+	var u := 0.04 + ((lon + 178.0) / 356.0) * 0.92
+	var v := 0.05 + ((80.0 - lat) / 138.0) * 0.90
+	return Vector2(u, v)
 
-	# Carve crisp Mediterranean Sea & Red Sea between Europe, Africa & Arabia!
-	var med_sea := _blob(u, v, 0.535, 0.372, 0.062, 0.022)
-	var red_sea := _blob(u, v, 0.592, 0.455, 0.014, 0.048)
-	c -= med_sea * 0.65 + red_sea * 0.55
-	return c
+
+static func _build_real_world_polygons() -> Array:
+	# Crisp, unmistakable real-world continent & major island polygons in (lon, lat) degrees!
+	var raw_polys := [
+		# North & Central America (Alaska -> Canada -> Hudson -> US East -> Florida -> Gulf -> Mexico -> Panama -> California)
+		[[-166,60],[-160,70],[-136,69],[-110,70],[-92,63],[-82,63],[-78,52],[-64,58],[-55,51],[-66,44],[-75,38],[-81,25],[-83,29],[-90,29],[-97,26],[-96,19],[-88,21],[-84,10],[-78,8],[-80,10],[-87,13],[-98,16],[-105,20],[-112,31],[-117,32],[-124,42],[-126,50],[-138,59],[-152,60]],
+		# Greenland
+		[[-44,60],[-22,70],[-18,81],[-42,82],[-66,77],[-54,67]],
+		# Iceland
+		[[-24,64],[-14,64],[-14,66],[-24,66]],
+		# Cuba & Hispaniola
+		[[-84,22],[-75,20],[-74,21],[-83,23]],
+		# South America (Colombia -> Venezuela -> Brazil bulge -> Rio -> Patagonia -> Chile -> Peru -> Ecuador)
+		[[-78,9],[-70,11],[-60,8],[-50,1],[-35,-6],[-38,-14],[-42,-23],[-53,-34],[-65,-43],[-68,-54],[-74,-52],[-72,-35],[-71,-18],[-81,-5]],
+		# Great Britain & Ireland
+		[[-6,50],[1,51],[-2,58],[-6,57]],
+		[[-10,52],[-6,52],[-6,55],[-10,54]],
+		# Mainland Europe + Scandinavia + Italy + Greece (clean Mediterranean south coast!)
+		[[-9,37],[-9,43],[-2,44],[-4,48],[4,52],[9,55],[10,58],[5,61],[12,66],[22,70],[31,70],[40,66],[60,68],[60,46],[40,47],[34,46],[28,41],[24,37],[20,39],[18,41],[16,38],[13,42],[10,44],[5,43],[0,39],[-5,36]],
+		# Africa (Morocco -> Tunisia -> Egypt/Sinai -> Red Sea -> Horn -> Tanzania -> Cape -> Namibia -> Congo -> Gulf of Guinea -> Senegal)
+		[[-17,15],[-12,28],[-6,35],[10,37],[16,31],[25,31],[33,31],[38,21],[43,12],[51,11],[41,-2],[40,-15],[33,-26],[20,-34],[15,-26],[12,-6],[9,4],[-8,5],[-15,11]],
+		# Madagascar
+		[[44,-25],[47,-25],[50,-13],[47,-14],[44,-20]],
+		# Asia (Turkey -> Arabia -> Iran -> India -> Indochina -> China -> Korea -> Siberia -> Kamchatka)
+		[[27,40],[42,42],[60,46],[60,68],[95,74],[138,72],[172,66],[162,56],[142,54],[135,44],[129,35],[122,40],[121,31],[114,22],[108,17],[109,11],[103,2],[99,14],[91,22],[80,8],[72,21],[62,25],[56,26],[59,22],[44,13],[35,29],[36,36]],
+		# Sri Lanka
+		[[80,6],[82,7],[81,10],[79,9]],
+		# Japan
+		[[130,32],[136,34],[141,38],[145,44],[141,44],[138,38],[131,34]],
+		# Sumatra, Java, Borneo, New Guinea
+		[[95,5],[105,-6],[106,-4],[98,4]],
+		[[106,-6],[115,-8],[114,-7],[106,-5]],
+		[[109,1],[118,5],[118,-3],[110,-3]],
+		[[131,-2],[141,-2],[150,-10],[142,-9],[133,-5]],
+		# Australia & Tasmania
+		[[114,-22],[122,-17],[131,-12],[136,-12],[137,-16],[142,-11],[146,-18],[153,-27],[150,-37],[140,-38],[134,-33],[122,-34],[115,-34],[113,-26]],
+		[[145,-41],[148,-41],[147,-43],[145,-43]],
+		# New Zealand
+		[[167,-46],[172,-43],[178,-37],[174,-36],[172,-41],[166,-45]],
+	]
+	var out := []
+	for poly in raw_polys:
+		var pts := PackedVector2Array()
+		var min_u := 1e9; var max_u := -1e9; var min_v := 1e9; var max_v := -1e9
+		for p in poly:
+			var uv := _geo_uv(float(p[0]), float(p[1]))
+			pts.append(uv)
+			min_u = minf(min_u, uv.x); max_u = maxf(max_u, uv.x)
+			min_v = minf(min_v, uv.y); max_v = maxf(max_v, uv.y)
+		out.append({"pts": pts, "min_u": min_u - 0.08, "max_u": max_u + 0.08, "min_v": min_v - 0.08, "max_v": max_v + 0.08})
+	return out
+
+
+static func _signed_dist_to_polys(u: float, v: float, polys: Array) -> float:
+	# Returns POSITIVE inside land (distance to coast), NEGATIVE in ocean!
+	var best_signed := -0.25
+	var p := Vector2(u, v)
+	for poly in polys:
+		if u < poly["min_u"] or u > poly["max_u"] or v < poly["min_v"] or v > poly["max_v"]:
+			continue
+		var pts: PackedVector2Array = poly["pts"]
+		var n := pts.size()
+		var inside := false
+		var min_d2 := 1e9
+		var j := n - 1
+		for i in range(n):
+			var a := pts[i]
+			var b := pts[j]
+			if ((a.y > v) != (b.y > v)) and (u < (b.x - a.x) * (v - a.y) / ((b.y - a.y) + 1e-9) + a.x):
+				inside = not inside
+			var ab := b - a
+			var ab2 := ab.length_squared()
+			var t := clampf((p - a).dot(ab) / maxf(ab2, 1e-9), 0.0, 1.0)
+			var d2 := (p - (a + ab * t)).length_squared()
+			if d2 < min_d2:
+				min_d2 = d2
+			j = i
+		var sd := sqrt(min_d2) * (1.0 if inside else -1.0)
+		if sd > best_signed:
+			best_signed = sd
+	return best_signed
+
+
+static func _eval_real_world_land(u: float, v: float) -> float:
+	return _signed_dist_to_polys(u, v, _rw_poly_cache)
+
+
+static var _rw_poly_cache: Array = []

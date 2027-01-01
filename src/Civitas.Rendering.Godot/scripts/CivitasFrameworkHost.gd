@@ -174,7 +174,7 @@ func _ready() -> void:
 		return
 
 	var startup_proc_terrain: Dictionary = {}
-	if _active_planet == "realworld":
+	if _active_planet == "earth" or _active_planet == "realworld":
 		_active_exo_profile = {}
 		startup_proc_terrain = ProceduralPlanetTerrainScript.generate_real_world_earth(_loader)
 	elif _active_planet == "kepler":
@@ -609,10 +609,8 @@ func _has_living_climate() -> bool:
 
 func _normalize_planet_key(raw_key: String) -> String:
 	var k := raw_key.strip_edges().to_lower()
-	if k.is_empty() or k == "earth" or k == "erde" or k == "sol-earth":
+	if k.is_empty() or k == "earth" or k == "erde" or k == "sol-earth" or k == "realworld" or k == "weltkarte" or k == "real-world":
 		return "earth"
-	if k == "realworld" or k == "weltkarte" or k == "real-world":
-		return "realworld"
 	if k.begins_with("europa") or k == "sol-europa":
 		return "europa"
 	if k.begins_with("titan") or k == "sol-titan":
@@ -698,7 +696,7 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 		return false
 
 	var staged_proc_terrain: Dictionary = {}
-	if planet_key == "realworld":
+	if planet_key == "earth" or planet_key == "realworld":
 		staged_proc_terrain = ProceduralPlanetTerrainScript.generate_real_world_earth(staged_loader)
 	elif planet_key == "kepler" and not next_exo_profile.is_empty():
 		staged_proc_terrain = ProceduralPlanetTerrainScript.generate_for_loader(staged_loader, next_exo_profile)
