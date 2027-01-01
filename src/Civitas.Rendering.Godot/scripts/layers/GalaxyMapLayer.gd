@@ -578,8 +578,8 @@ func _pregenerate_surface_blueprints() -> void:
 			var p_rad := float(p.get("radius", 0.72))
 			if bool(p.get("canLand", false)):
 				var preset := str(p.get("surfaceBlueprintId", ""))
-				if preset.is_empty():
-					preset = _resolve_surface_preset_for_kind(p_kind)
+				if preset.is_empty() or (sid != "sol" and (preset == "earth" or preset == "mars")):
+					preset = _resolve_surface_preset_for_kind(p_kind, sid == "sol", false)
 				var map_sz := _resolve_world_map_size(pid, p_rad, false, max_map)
 				surface_blueprints_by_body_id[pid] = {
 					"body_id": pid,
@@ -601,7 +601,7 @@ func _pregenerate_surface_blueprints() -> void:
 					var mid := str(m.get("id", ""))
 					var m_kind := str(m.get("kind", "barrenRock"))
 					var explicit_mp := str(m.get("surfaceBlueprintId", ""))
-					var m_preset := explicit_mp if not explicit_mp.is_empty() else _resolve_surface_preset_for_kind(m_kind)
+					var m_preset := explicit_mp if (not explicit_mp.is_empty() and sid == "sol") else _resolve_surface_preset_for_kind(m_kind, sid == "sol", true)
 					surface_blueprints_by_body_id[mid] = {
 						"body_id": mid,
 						"display_name": str(m.get("name", mid)),
@@ -625,16 +625,38 @@ func _resolve_world_map_size(body_id: String, body_radius: float, is_moon: bool,
 	return 24
 
 
-func _resolve_surface_preset_for_kind(kind: String) -> String:
+func _resolve_surface_preset_for_kind(kind: String, is_sol: bool = false, is_moon: bool = false) -> String:
+	if is_sol:
+		match kind:
+			"terrestrialEarth", "oceanWorld":
+				return "earth"
+			"desertWorld", "barrenRock":
+				return "moon" if is_moon else "mars"
+			"iceWorld":
+				return "europa" if is_moon else "kepler"
+			"exoplanetLush":
+				return "kepler"
+			_:
+				return "moon" if is_moon else "earth"
+	# Foreign star systems NEVER reuse Sol's Earth or Sol's Mars!
+	# Every foreign planet/moon gets a 100% unique procedural 3D world seeded by its body_id.
+	if is_moon:
+		match kind:
+			"iceWorld":
+				return "europa"
+			"desertWorld":
+				return "titan"
+			"exoplanetLush", "terrestrialEarth", "oceanWorld":
+				return "kepler"
+			_:
+				return "moon"
 	match kind:
-		"terrestrialEarth", "oceanWorld":
-			return "earth"
-		"desertWorld", "barrenRock":
-			return "mars"
-		"exoplanetLush", "iceWorld":
+		"barrenRock":
+			return "moon"
+		"terrestrialEarth", "oceanWorld", "exoplanetLush", "desertWorld", "iceWorld":
 			return "kepler"
 		_:
-			return "earth"
+			return "kepler"
 
 
 func _resolve_default_season_for_kind(kind: String, body_id: String) -> String:

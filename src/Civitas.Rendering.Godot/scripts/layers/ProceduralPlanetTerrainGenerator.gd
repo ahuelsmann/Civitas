@@ -348,15 +348,15 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	if loader == null:
 		return {}
 	var t0 := Time.get_ticks_msec()
-	const RW_N := 180
+	const RW_N := 192
 	if _rw_poly_cache.is_empty():
 		_rw_poly_cache = _build_real_world_polygons()
 
-	# Auto-fit terrain bounds to actual blueprint grid size (supports 64x48 AND grand 80x56 = 4,480 hexes!)
+	# Auto-fit terrain bounds to actual blueprint grid size (grand wide 96x56 = 5,376 hexes!)
 	var hex_dx: float = sqrt(3.0) * float(loader.hex_radius)
 	var hex_dz: float = 1.5 * float(loader.hex_radius)
-	var half_x: float = maxf(float(loader.width) * hex_dx * 0.54, 126.0)
-	var half_z: float = maxf(float(loader.height) * hex_dz * 0.56, 108.0)
+	var half_x: float = maxf(float(loader.width) * hex_dx * 0.54, 148.0)
+	var half_z: float = maxf(float(loader.height) * hex_dz * 0.56, 112.0)
 	loader.min_x = -half_x
 	loader.max_x = half_x
 	loader.min_z = -half_z
@@ -378,79 +378,100 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	var inv_n := 1.0 / float(RW_N - 1)
 	for iz in range(RW_N):
 		var v := float(iz) * inv_n # 0 = North Pole, 1 = South Pole
-		var wz := min_z + v * span_z
 		for ix in range(RW_N):
 			var u := float(ix) * inv_n # 0 = West Pacific, 1 = East Pacific
-			var wx := min_x + u * span_x
 
-			var n_coast := (_fbm(u * 22.0 + 1.3, v * 16.0 - 2.1) - 0.5) * 0.011
-			var n_detail := (_fbm(u * 42.0 - 4.2, v * 32.0 + 1.7) - 0.5) * 0.006
-			var n_hills := _fbm(u * 26.0 + 5.7, v * 20.0 - 3.4)
-			var n_ridge := _ridged(u * 20.0 + 2.4, v * 16.0 - 1.1)
+			# Multi-octave Domain Warping: turns geometric continent polygons into organic coves,
+			# bays, fjords, peninsulas & natural Storybook Diorama coastlines!
+			var warp_u := (_fbm(u * 14.0 + 3.1, v * 10.0 - 1.7) - 0.5) * 0.024 + (_fbm(u * 34.0 - 2.2, v * 26.0 + 4.5) - 0.5) * 0.008
+			var warp_v := (_fbm(u * 14.0 - 5.4, v * 10.0 + 2.9) - 0.5) * 0.022 + (_fbm(u * 34.0 + 1.8, v * 26.0 - 3.3) - 0.5) * 0.008
+			var n_coast := (_fbm(u * 26.0 + 1.3, v * 18.0 - 2.1) - 0.5) * 0.014
+			var n_detail := (_fbm(u * 48.0 - 4.2, v * 36.0 + 1.7) - 0.5) * 0.007
+			var n_hills := _fbm(u * 24.0 + 5.7, v * 18.0 - 3.4)
+			var n_macro_h := _fbm(u * 9.5 - 1.9, v * 7.5 + 2.6)
+			var n_ridge := _ridged(u * 22.0 + 2.4, v * 17.0 - 1.1)
 
-			var land := _eval_real_world_land(u, v) + n_coast + n_detail
+			var land := _eval_real_world_land(u + warp_u, v + warp_v) + n_coast + n_detail
 			# Organic coastline margin (NEVER a straight horizontal ruler line!)
-			var edge_m := minf(minf(u, 1.0 - u), minf(v + n_coast * 1.8, 1.0 - v))
+			var edge_m := minf(minf(u, 1.0 - u), minf(v + n_coast * 1.6, 1.0 - v))
 			if edge_m < 0.020:
 				land -= (0.020 - edge_m) * 3.0
 
 			# Exact geographic (lon, lat) for accurate mountain ranges, rivers & climate zones!
-			var lon := -178.0 + ((u - 0.04) / 0.92) * 356.0
+			var lon := -178.0 + ((u - 0.03) / 0.94) * 356.0
 			var lat := 80.0 - ((v - 0.05) / 0.90) * 138.0
 
 			var h := -3.2
 			var river_mask := 0.0
+			var river_bank := 0.0
 			var is_desert := false
 			var is_jungle := false
 			var is_taiga := false
 			var is_polar := false
 			var mtn_boost := 0.0
+			var foothill_boost := 0.0
 
 			if land > 0.0:
-				# Rolling natural diorama hills & valleys across every continent (ZERO flat pancake!)
-				var inland_t := clampf(land * 28.0, 0.0, 1.0)
-				h = 0.24 + inland_t * (0.48 + n_hills * 0.56) + n_detail * 10.0
+				# Sculpted Storybook Diorama Relief: gentle sandy beaches -> rolling hills ->
+				# soft watercolor terraces -> alpine foothills (ZERO flat paper-cutout plateaus!)
+				var inland_t := clampf(land * 22.0, 0.0, 1.0)
+				var smooth_inland := inland_t * inland_t * (3.0 - 2.0 * inland_t)
+				var raw_hill := 0.24 + smooth_inland * (0.42 + n_macro_h * 0.65 + n_hills * 0.58) + n_detail * 12.0
+				# Subtle Humankind-style terraced contour feel on mid-hills
+				var terraced := raw_hill + sin(raw_hill * 6.2) * 0.045 * smooth_inland
+				h = terraced
 
-				# Exact Geographic Mountain Ranges (Rockies, Andes, Alps, Himalayas, Urals, Ethiopian Highlands!)
-				var rockies := _geo_ridge(lon, lat, -124.0, 56.0, -106.0, 32.0, 6.5)
-				var andes := _geo_ridge(lon, lat, -76.0, 4.0, -70.0, -48.0, 5.2)
-				var alps := _geo_ridge(lon, lat, 5.0, 46.0, 16.0, 47.0, 3.8)
-				var himalayas := _geo_ridge(lon, lat, 72.0, 35.0, 98.0, 28.0, 6.2)
-				var urals := _geo_ridge(lon, lat, 59.0, 64.0, 59.0, 51.0, 3.6)
-				var ethiopia := _geo_ridge(lon, lat, 37.0, 12.0, 40.0, 4.0, 4.8)
-				mtn_boost = maxf(maxf(maxf(rockies, andes), maxf(alps, himalayas)), maxf(urals * 0.55, ethiopia * 0.65))
-				if mtn_boost > 0.05:
-					h += mtn_boost * (2.55 + n_ridge * 1.15)
+				# Exact Geographic Mountain Ranges WITH broad sculpted foothill aprons!
+				var rockies := _geo_ridge(lon, lat, -124.0, 56.0, -106.0, 32.0, 7.2)
+				var andes := _geo_ridge(lon, lat, -76.0, 4.0, -70.0, -48.0, 5.8)
+				var alps := _geo_ridge(lon, lat, 5.0, 46.0, 16.0, 47.0, 4.6)
+				var himalayas := _geo_ridge(lon, lat, 72.0, 35.0, 98.0, 28.0, 7.2)
+				var urals := _geo_ridge(lon, lat, 59.0, 64.0, 59.0, 51.0, 4.2)
+				var ethiopia := _geo_ridge(lon, lat, 37.0, 12.0, 40.0, 4.0, 5.4)
+				var atlas := _geo_ridge(lon, lat, -8.0, 31.0, 8.0, 35.0, 3.8)
+				var appalachians := _geo_ridge(lon, lat, -84.0, 34.0, -72.0, 44.0, 4.2)
+				mtn_boost = maxf(maxf(maxf(rockies, andes), maxf(alps, himalayas)), maxf(urals * 0.52, ethiopia * 0.68))
+				foothill_boost = maxf(maxf(atlas * 0.48, appalachians * 0.45), smoothstep(0.02, 0.35, mtn_boost) * 0.85)
+				if foothill_boost > 0.02:
+					h += foothill_boost * (0.75 + n_hills * 0.45)
+				if mtn_boost > 0.08:
+					var peak_t := smoothstep(0.08, 0.92, mtn_boost)
+					h += peak_t * (2.65 + n_ridge * 1.25)
 
-				# Delicate, Narrow, Organic Meandering Major Rivers (NEVER wide sea-canals slicing continents!)
-				var miss_d := _geo_river_dist(lon, lat, -93.0, 46.0, -90.0, 29.5, 2.2)
-				var amaz_d := _geo_river_dist(lon, lat, -73.0, -4.5, -50.0, -1.0, 2.4)
-				var nile_d := _geo_river_dist(lon, lat, 32.5, 2.0, 31.2, 31.2, 1.8)
-				var danube_d := _geo_river_dist(lon, lat, 9.0, 48.0, 29.0, 45.0, 1.5)
-				var yang_d := _geo_river_dist(lon, lat, 96.0, 33.0, 121.0, 31.5, 2.0)
-				var min_riv := minf(minf(minf(miss_d, amaz_d), minf(nile_d, danube_d)), yang_d)
-				if min_riv < 1.25:
-					river_mask = 1.0 - smoothstep(0.42, 1.25, min_riv)
-					h = lerpf(h, -0.45, river_mask)
+				# Continuous, Glistening, Organic Meandering Major Rivers with Lush Fertile Banks!
+				var miss_d := _geo_river_dist(lon, lat, -93.0, 46.0, -90.0, 29.0, 2.4)
+				var amaz_d := _geo_river_dist(lon, lat, -73.0, -4.5, -49.0, -0.5, 2.8)
+				var nile_d := _geo_river_dist(lon, lat, 32.5, 1.5, 31.2, 31.6, 2.2)
+				var danube_d := _geo_river_dist(lon, lat, 8.5, 48.0, 29.8, 45.2, 1.9)
+				var yang_d := _geo_river_dist(lon, lat, 95.0, 33.0, 121.8, 31.2, 2.4)
+				var ganges_d := _geo_river_dist(lon, lat, 78.0, 30.0, 89.5, 22.0, 2.0)
+				var min_riv := minf(minf(minf(miss_d, amaz_d), minf(nile_d, danube_d)), minf(yang_d, ganges_d))
+				if min_riv < 1.95:
+					river_mask = 1.0 - smoothstep(0.55, 1.95, min_riv)
+					h = lerpf(h, -0.52, river_mask)
+				if min_riv < 4.6:
+					river_bank = 1.0 - smoothstep(1.5, 4.6, min_riv)
 
 				# Exact Geographic Climate Zones with Organic Borders (ZERO straight ruler lines!)
-				var polar_lat := 65.0 + (n_hills - 0.5) * 9.0
+				var polar_lat := 65.5 + (n_hills - 0.5) * 9.0
 				if lat > polar_lat or (lon > -66.0 and lon < -18.0 and lat > 59.0):
 					is_polar = true
-				elif _is_geo_desert(lon, lat, n_hills):
+				elif _is_geo_desert(lon, lat, n_hills) and river_bank < 0.35:
 					is_desert = true
+					# Sculpted golden sandstone mesas & dune undulations in deserts!
+					h += (n_ridge * 0.42 + sin(u * 64.0 + n_hills * 4.0) * 0.06) * smooth_inland
 				elif _is_geo_jungle(lon, lat, n_hills):
 					is_jungle = true
 				elif lat > 52.0 + (n_hills - 0.5) * 7.0:
 					is_taiga = true
 			else:
-				h = maxf(-3.6, land * 62.0 - 0.16)
+				h = maxf(-3.6, land * 58.0 - 0.16)
 
 			hm[iz * RW_N + ix] = h
 
-			var sdf_est := clampf(-land * 220.0, -6.0, 10.0)
+			var sdf_est := clampf(-land * 210.0, -6.0, 10.0)
 			if h < 0.0 and land > 0.0:
-				sdf_est = clampf(-h * 2.0, 0.0, 3.5)
+				sdf_est = clampf(-h * 2.2, 0.0, 3.8)
 			coast_img.set_pixel(ix, iz, Color(
 				clampf((sdf_est + 6.0) / 16.0, 0.0, 1.0),
 				clampf(-h / 4.2, 0.0, 1.0),
@@ -468,34 +489,43 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			var w_pebble := 0.0
 
 			if h < 0.0:
-				w_sand = 0.70
-				w_pebble = 0.30
-			elif is_polar or h > 2.35:
-				w_snow = 0.85
-				w_rock = 0.15
-			elif h > 1.45:
-				w_rock = 0.75
-				w_grass = 0.25
+				w_sand = 0.72
+				w_pebble = 0.28
+			elif is_polar or h > 2.55:
+				w_snow = 0.86
+				w_rock = 0.14
+			elif h > 1.65:
+				w_rock = 0.72
+				w_grass = 0.20
+				w_forest = 0.08
 			elif is_desert:
-				w_sand = 0.88
+				w_sand = 0.82
 				w_wheat = 0.12
+				w_rock = 0.06 if n_ridge > 0.65 else 0.0
+			elif river_bank > 0.32:
+				# Lush emerald fertile river valleys (especially vivid along the Nile, Amazon & Danube!)
+				w_grass = 0.62
+				w_forest = 0.38
 			elif is_jungle:
-				w_forest = 0.86
-				w_grass = 0.14
+				w_forest = 0.84
+				w_grass = 0.16
 			elif is_taiga:
-				w_forest = 0.70
-				w_snow = 0.20
-				w_grass = 0.10
-			elif h < 0.35:
-				w_sand = 0.65
-				w_grass = 0.35
+				w_forest = 0.72
+				w_snow = 0.16
+				w_grass = 0.12
+			elif h < 0.34:
+				w_sand = 0.62
+				w_grass = 0.38
 			else:
-				if n_detail > 0.002:
-					w_forest = 0.55
-					w_grass = 0.45
+				if n_hills > 0.54:
+					w_forest = 0.58
+					w_grass = 0.42
+				elif n_macro_h > 0.60:
+					w_grass = 0.58
+					w_wheat = 0.42
 				else:
-					w_grass = 0.74
-					w_wheat = 0.26
+					w_grass = 0.78
+					w_wheat = 0.22
 
 			if river_mask > 0.15:
 				w_pebble = maxf(w_pebble, 0.85)
@@ -515,11 +545,12 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		var cz := float(tile.get("cz", 0.0))
 		var u := clampf((cx - min_x) / span_x, 0.0, 1.0)
 		var v := clampf((cz - min_z) / span_z, 0.0, 1.0)
-		var lon := -178.0 + ((u - 0.04) / 0.92) * 356.0
+		var lon := -178.0 + ((u - 0.03) / 0.94) * 356.0
 		var lat := 80.0 - ((v - 0.05) / 0.90) * 138.0
-		var n_h := _fbm(u * 26.0 + 5.7, v * 20.0 - 3.4)
+		var n_h := _fbm(u * 24.0 + 5.7, v * 18.0 - 3.4)
 		var n_reg := _fbm(u * 42.0 - 2.3, v * 34.0 + 4.1)
 		var th: float = float(loader.terrain_height(cx, cz))
+		var nile_tile_d := _geo_river_dist(lon, lat, 32.5, 1.5, 31.2, 31.6, 2.2)
 		tile["height_offset"] = maxf(th, 0.0)
 		tile["is_custom_archetype"] = false
 		tile["prop_rules"] = []
@@ -529,22 +560,20 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			tile["biome"] = "ocean"
 			tile["elevation"] = "l0Ocean"
 			tile["is_forest"] = false
-		elif th > 2.05:
+		elif th > 2.25:
 			tile["biome"] = "alpineMountain"
 			tile["elevation"] = "l3Alpine"
 			tile["is_forest"] = false
-		elif lat > 65.0 + (n_h - 0.5) * 9.0 or (lon > -66.0 and lon < -18.0 and lat > 59.0):
+		elif lat > 65.5 + (n_h - 0.5) * 9.0 or (lon > -66.0 and lon < -18.0 and lat > 59.0):
 			tile["biome"] = "snowGlacier"
 			tile["elevation"] = "l2Highland"
 			tile["is_forest"] = false
-		elif _is_geo_desert(lon, lat, n_h):
-			# Rich desert variety: Palm Oases, Red Sandstone Canyons, Salt Flats & Golden Dunes!
-			if n_reg > 0.80:
+		elif _is_geo_desert(lon, lat, n_h) and nile_tile_d > 3.6:
+			# Rich desert variety: Palm Oases, Red Sandstone Canyons & Golden Dunes!
+			if n_reg > 0.78:
 				tile["biome"] = "desertOasis"
-			elif n_reg < 0.24 or (lon > 120.0 and lon < 142.0 and lat < -20.0):
+			elif n_reg < 0.28 or (lon > 120.0 and lon < 142.0 and lat < -20.0):
 				tile["biome"] = "redCanyon"
-			elif n_reg > 0.68 and n_reg <= 0.76:
-				tile["biome"] = "saltFlats"
 			else:
 				tile["biome"] = "desertDunes"
 			tile["elevation"] = "l1Lowland"
@@ -605,15 +634,19 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				else:
 					tile["biome"] = "mixedForest"
 					tile["is_forest"] = true
-			# 4. Africa / South America / India Warm Savanna & Cotton Plains
+			# 4. Africa / South America / India Warm Savanna, Terraced Hills & Lush Meadows (ZERO white snow-like patches!)
 			elif absf(lat) < 28.0:
-				if n_reg > 0.64:
-					tile["biome"] = "cottonPlains"
-				elif n_reg < 0.26:
+				if n_reg > 0.68:
+					tile["biome"] = "terracedHills"
+				elif n_reg < 0.28:
 					tile["biome"] = "sunflowerMeadow"
+				elif n_reg > 0.46 and n_reg <= 0.56:
+					tile["biome"] = "oakForest"
+					tile["is_forest"] = true
 				else:
 					tile["biome"] = "acaciaSavanna"
-				tile["is_forest"] = false
+				if tile["biome"] != "oakForest":
+					tile["is_forest"] = false
 			# 5. Central/Eastern Europe, Great Plains & Temperate Heartlands
 			else:
 				if f_wave > 0.28:
